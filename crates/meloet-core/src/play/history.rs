@@ -899,6 +899,17 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             piano_roll,
         ),
         StepKind::Legato { clip, count: n } => (StepName::Legato, notes(clip, n), piano_roll),
+        StepKind::Strum { clip, count: n } => (StepName::Strum, notes(clip, n), piano_roll),
+        StepKind::JitterStarts { clip, count: n } => {
+            (StepName::JitterStarts, notes(clip, n), piano_roll)
+        }
+        StepKind::Transpose { clip, count: n } => (StepName::Transpose, notes(clip, n), piano_roll),
+        StepKind::MirrorKeys { clip, count: n } => {
+            (StepName::MirrorKeys, notes(clip, n), piano_roll)
+        }
+        StepKind::ReverseStarts { clip, count: n } => {
+            (StepName::ReverseStarts, notes(clip, n), piano_roll)
+        }
         StepKind::DuplicateTrack { track } => (
             StepName::DuplicateTrack,
             StepWhat::Track {

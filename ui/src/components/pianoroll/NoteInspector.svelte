@@ -4,11 +4,12 @@
      Each change to the quantize settings sends setQuantize (all current settings). 「かける」 (「かけなおす」 after applying) sends quantize,
      「もとの位置へ戻す」 sends unquantize (the selected notes, or all if none). Scale sends setMusicalScale.
      「長さをそろえる」 and 「ベロシティをまとめて変える」, when opened, give one 「まとめて変える行」 row (spec 2). Enter or the button sends matchLength / matchVelocity.
+     「ノートを加工する」 (round 13, W5) sends shapeNotes; its boxes follow the P3 rules.
      Numbers in fields out of range are set to the nearest end and decided (B-68).
      On a drum track, the note is the drum piece name, and the scale is 「—」 with lock 「使えない」 (spec 3, mock R7-Drum). -->
 <script lang="ts">
   import { mapOf, meterAtOf } from "../../time/bars";
-  import type { Command, QuantizeAlign, QuantizeSettings, ScaleMode } from "../../bridge";
+  import type { Command, NoteShape, QuantizeAlign, QuantizeSettings, ScaleMode } from "../../bridge";
   import { songBusy } from "../../keys/attach";
   import { menuOpened } from "../../lib/menu";
   import ScrollArea from "../../lib/ScrollArea.svelte";
@@ -195,6 +196,8 @@
     rampFrom: toolInitial("rampFrom"),
     rampTo: toolInitial("rampTo"),
     spread: toolInitial("spread"),
+    strum: toolInitial("strum"),
+    jitter: toolInitial("jitter"),
   });
   /** The values last used, for 「もとの … のまま」 and Esc. */
   const toolKept: Record<ToolField, string> = {
@@ -202,6 +205,8 @@
     rampFrom: toolInitial("rampFrom"),
     rampTo: toolInitial("rampTo"),
     spread: toolInitial("spread"),
+    strum: toolInitial("strum"),
+    jitter: toolInitial("jitter"),
   };
   const toolBroken = (f: ToolField) => toolDrafts[f].trim() !== "" && readTool(f, toolDrafts[f]) === null;
 
@@ -239,6 +244,13 @@
   }
 
   const legato = () => toolUsable && send({ type: "legato", take: take!.id, notes: selected });
+  const shapeNotes = (shape: NoteShape) => toolUsable && send({ type: "shapeNotes", take: take!.id, notes: selected, shape });
+  const TRANSPOSE = [
+    [-12, "inspector.transposeDownOctave"],
+    [-1, "inspector.transposeDown"],
+    [1, "inspector.transposeUp"],
+    [12, "inspector.transposeUpOctave"],
+  ] as const;
 
   // ---- Quantize ----
 
@@ -397,7 +409,7 @@
   </div>
 {/snippet}
 
-{#snippet bulkHead(fold: "sameLength" | "velocityAll", label: string, test: string)}
+{#snippet bulkHead(fold: "sameLength" | "velocityAll" | "shapeNotes", label: string, test: string)}
   <button class="m-plain hd m-focus-in" aria-expanded={inspectorFolds[fold]} data-test={test} onclick={() => (inspectorFolds[fold] = !inspectorFolds[fold])}>
     <span class={inspectorFolds[fold] ? "m-hi" : "m-lbl"}>{inspectorFolds[fold] ? "▾" : "▸"}</span>
     <span class="m-hi grow">{label}</span>
@@ -572,6 +584,44 @@
       {@render toolRow("ramp", t("inspector.rampVelocity"), "inspector-ramp-velocity")}
       {@render toolRow("spread", t("inspector.randomVelocity"), "inspector-random-velocity")}
     {/if}
+    {@render bulkHead("shapeNotes", t("inspector.shapeNotes"), "inspector-shape-notes")}
+    {#if inspectorFolds.shapeNotes}
+      <div class="bulk-row">
+        <span class="m-lbl bulk-label" class:off={!toolUsable}>{t("inspector.strum")}</span>
+        <span class="tool-box">
+          {@render toolInput("strum", t("inspector.strum"), "inspector-strum-field", "strumTop")}
+          <span class="m-lbl">{t("inspector.msMark")}</span>
+        </span>
+      </div>
+      <div class="bulk-row end">
+        <button class="m-btn" aria-disabled={!toolUsable} data-test="inspector-strum-top" onclick={() => applyTool("strumTop")}>{t("inspector.strumFromTop")}</button>
+        <button class="m-btn" aria-disabled={!toolUsable} data-test="inspector-strum-bottom" onclick={() => applyTool("strumBottom")}
+          >{t("inspector.strumFromBottom")}</button
+        >
+      </div>
+      <div class="bulk-row">
+        <span class="m-lbl bulk-label" class:off={!toolUsable}>{t("inspector.jitter")}</span>
+        <span class="tool-box">
+          <span class="m-lbl">{t("inspector.spreadMark")}</span>
+          {@render toolInput("jitter", t("inspector.jitter"), "inspector-jitter-field", "jitter")}
+          <span class="m-lbl">{t("inspector.msMark")}</span>
+        </span>
+        <button class="m-btn" aria-disabled={!toolUsable} data-test="inspector-jitter" onclick={() => applyTool("jitter")}>{t("inspector.applyTool")}</button>
+      </div>
+      <div class="bulk-row tight">
+        <span class="m-lbl grow name" class:off={!toolUsable}>{t("inspector.transpose")}</span>
+        {#each TRANSPOSE as [semitones, key] (semitones)}
+          <button class="m-btn m-num" aria-disabled={!toolUsable} data-test="inspector-transpose-{semitones}" onclick={() => shapeNotes({ kind: "transpose", semitones })}
+            >{t(key)}</button
+          >
+        {/each}
+      </div>
+      <div class="bulk-row">
+        <span class="m-lbl grow name" class:off={!toolUsable}>{t("inspector.shape")}</span>
+        <button class="m-btn" aria-disabled={!toolUsable} data-test="inspector-mirror" onclick={() => shapeNotes({ kind: "mirror" })}>{t("inspector.mirror")}</button>
+        <button class="m-btn" aria-disabled={!toolUsable} data-test="inspector-reverse" onclick={() => shapeNotes({ kind: "reverse" })}>{t("inspector.reverse")}</button>
+      </div>
+    {/if}
   </ScrollArea>
 </div>
 
@@ -677,6 +727,17 @@
     padding: 0 var(--space-3) 0 var(--mock-inspector-indent);
     border-bottom: var(--line-hair) solid var(--color-line-row);
     white-space: nowrap;
+  }
+  /* The buttons of 「ストラム」 on a row of their own, at the right end (the panel is too narrow for the box and both). */
+  .bulk-row.end {
+    justify-content: flex-end;
+  }
+  /* 「移調」 「形」: the name keeps its width; four buttons of 「移調」 sit closer. */
+  .name {
+    flex-shrink: 0;
+  }
+  .bulk-row.tight {
+    gap: var(--space-1);
   }
   .bulk-label {
     width: var(--mock-inspector-bulk-label);

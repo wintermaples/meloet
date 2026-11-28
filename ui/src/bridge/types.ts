@@ -277,3 +277,6 @@ export type { ExportMidiTrack } from "./generated/ExportMidiTrack";
 export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
 // Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already.
 export type { ExportReplace } from "./generated/ExportReplace";
+// round 13 W5: 「ノートを加工する」 of the piano roll's right panel.
+export type { NoteShape } from "./generated/NoteShape";
+export type { StrumFrom } from "./generated/StrumFrom";

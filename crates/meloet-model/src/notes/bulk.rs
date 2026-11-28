@@ -140,8 +140,20 @@ fn change_picked(
     step: impl FnOnce(usize) -> StepKind,
     change: impl FnOnce(&mut [(usize, Note)]),
 ) -> Result<NotesEdited, EditError> {
+    change_picked_in(doc, clip, indexes, step, |_, _, picked| change(picked))
+}
+
+/// [`change_picked`], `change` also given the [`lifted`] clip and the lift.
+pub(super) fn change_picked_in(
+    doc: &Doc,
+    clip: ClipId,
+    indexes: &[usize],
+    step: impl FnOnce(usize) -> StepKind,
+    change: impl FnOnce(&Clip, u64, &mut [(usize, Note)]),
+) -> Result<NotesEdited, EditError> {
     let (ti, ci) = keys_clip_index(doc, clip)?;
-    let notes = song_notes(&lifted(&doc.tracks[ti].clips[ci]).0);
+    let (up, l) = lifted(&doc.tracks[ti].clips[ci]);
+    let notes = song_notes(&up);
     let flags = pick(indexes, notes.len())?;
     let count = indexes_count(&flags);
     let mut picked: Vec<(usize, Note)> = notes
@@ -150,7 +162,7 @@ fn change_picked(
         .filter(|&(i, _)| flags[i])
         .map(|(i, n)| (i, *n))
         .collect();
-    change(&mut picked);
+    change(&up, l, &mut picked);
     let mut changed = picked.into_iter().map(|(_, n)| n);
     let out = notes
         .into_iter()

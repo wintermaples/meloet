@@ -2505,6 +2505,9 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
+            Command::ShapeNotes { take, notes, shape } => {
+                self.play.shape_notes(take, &notes, shape, effects);
+            }
             Command::Legato { take, notes } => {
                 if let Some(n) = self.play.legato(take, &notes, effects) {
                     self.notice = Some(n);

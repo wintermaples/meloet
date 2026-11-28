@@ -363,6 +363,9 @@ BOARDS = {
     "paramsGate": None,
     "paramsDeEsser": None,
     "paramsSaturation": None,
+    # Round 13 P2: 「何の音で下げるか」 at the head of a compressor's parameters, and its list (no mock).
+    "r13P2": None,
+    "r13P2Menu": None,
     # Round 12 E3: the knobs of a built-in sound, and of a drum kit with two rows disabled (no mock).
     "paramsSoundKnobs": None,
     "paramsSoundDrums": None,
@@ -895,6 +898,7 @@ CLICKS = {
     "metronomeWindow": ("metronome", '[data-test="transport-metronome-stub"]'),
     "arpWindow": ("arpSettings", '[data-test="arp-open"]'),
     "presetsMenu": ("presets", '[data-test="preset-button"]'),
+    "r13P2Menu": ("r13P2", '[data-test="param-key-button"]'),
     "presetsSaving": ("presets", ('[data-test="preset-button"]', '[data-test="preset-save"]')),
     # P2 (round 12): 「ほかのトラックも見る」 on, then its list of tracks (the label shows at 1920x1080 100 %). Folded: where the label does not fit
     # (1280x800), only the ▾ is left and the switch is the first row of its list.
@@ -1126,6 +1130,8 @@ ONLY = {
     "paramsGate": [(1280, 800, 100)],
     "paramsDeEsser": [(1280, 800, 100)],
     "paramsSaturation": [(1280, 800, 100)],
+    "r13P2": [(1280, 800, 100)],
+    "r13P2Menu": [(1280, 800, 100)],
     "paramsSoundKnobs": [(1280, 800, 100), (1280, 800, 125)],
     "paramsSoundDrums": [(1280, 800, 100)],
     "mixerMuteSets": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],

@@ -20,6 +20,8 @@ struct Strip {
     /// 「アルペジオ」 of the track on the seat: not the mixer's, but the engine keeps it with
     /// the seat as it keeps the strip.
     arp: Option<Arp>,
+    /// The seat each slot hears in place of its own sound (round 13 P2).
+    keys: [Option<usize>; INSERT_SLOTS],
 }
 
 /// What the engine was told about each strip, to tell an engine made anew.
@@ -83,6 +85,13 @@ impl MixBook {
                 let strip = self.strips.entry(*strip).or_default();
                 move_slot(&mut strip.inserts, *from, *to);
                 move_slot(&mut strip.bypassed, *from, *to);
+                move_slot(&mut strip.keys, *from, *to);
+            }
+            EngineOp::Key { seat, slot, source } => {
+                let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
+                if let Some(mark) = strip.keys.get_mut(*slot) {
+                    *mark = *source;
+                }
             }
             EngineOp::Arp { seat, arp } => {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
@@ -129,6 +138,15 @@ impl MixBook {
                         strip,
                         slot,
                         bypassed: true,
+                    });
+                }
+            }
+            for (slot, source) in s.keys.iter().enumerate() {
+                if let (StripSeat::Track(seat), Some(_)) = (strip, source) {
+                    ops.push(EngineOp::Key {
+                        seat,
+                        slot,
+                        source: *source,
                     });
                 }
             }
@@ -197,6 +215,11 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             to,
         },
         EngineOp::Arp { seat, arp } => EngineCommand::SetArp { track: seat, arp },
+        EngineOp::Key { seat, slot, source } => EngineCommand::SetKey {
+            track: seat,
+            slot,
+            source,
+        },
         _ => return None,
     })
 }

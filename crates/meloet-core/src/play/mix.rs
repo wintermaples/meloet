@@ -62,11 +62,13 @@ impl Play {
     }
 
     /// The seats of the tracks that do not play, in order of seat. A lane of the mute that
-    /// moves it takes the place of the mute put by hand; solo stays.
+    /// moves it takes the place of the mute put by hand; solo stays, but for the tracks only
+    /// the keys hear.
     fn silent_tracks(&self) -> Vec<usize> {
         let doc = self.doc();
         let soloed = &self.song.session.soloed;
         let any_solo = doc.tracks.iter().any(|t| soloed.contains(&t.id));
+        let key_only = self.key_only_tracks();
         let mut seats: Vec<usize> = doc
             .tracks
             .iter()
@@ -75,6 +77,7 @@ impl Play {
                 (t.muted && !laned) || (any_solo && !soloed.contains(&t.id))
             })
             .filter_map(|t| self.seats.of(t.id))
+            .filter(|seat| !key_only.contains(seat))
             .collect();
         seats.sort_unstable();
         seats
@@ -92,6 +95,56 @@ impl Play {
         if self.silent_tracks() != self.silent_sent {
             self.send_silent(effects);
         }
+        if self.key_only_tracks() != self.key_only_sent {
+            self.send_key_only(effects);
+        }
+    }
+
+    /// The seats of the tracks only the keys hear (round 13 P2), in order of seat: solo
+    /// silences them (not mute), and a track that is heard listens to them, or to a track
+    /// that listens to them. Their song plays on for the keys, so a track soloed sounds as
+    /// it does in the whole song, and so does each file of 「トラックごと」.
+    fn key_only_tracks(&self) -> Vec<usize> {
+        let doc = self.doc();
+        let soloed = &self.song.session.soloed;
+        if !doc.tracks.iter().any(|t| soloed.contains(&t.id)) {
+            return Vec::new();
+        }
+        let muted = |t: &meloet_model::Track| {
+            let laned = t.lane(AutoTarget::Mute).is_some_and(|l| l.moves());
+            t.muted && !laned
+        };
+        // From the tracks that are heard, along what they listen to.
+        let mut next: Vec<TrackId> = (doc.tracks.iter())
+            .filter(|t| soloed.contains(&t.id) && !muted(t))
+            .map(|t| t.id)
+            .collect();
+        let mut seen = next.clone();
+        let mut only = Vec::new();
+        while let Some(at) = next.pop() {
+            let Some(t) = doc.track(at) else {
+                continue;
+            };
+            for source in t.channel.inserts.iter().flatten().filter_map(|i| i.key) {
+                if seen.contains(&source) {
+                    continue;
+                }
+                seen.push(source);
+                if let Some(s) = doc.track(source).filter(|s| !muted(s)) {
+                    only.extend(self.seats.of(s.id));
+                    next.push(source);
+                }
+            }
+        }
+        only.sort_unstable();
+        only
+    }
+
+    pub(super) fn send_key_only(&mut self, effects: &mut Vec<Effect>) {
+        self.key_only_sent = self.key_only_tracks();
+        effects.push(Effect::Engine(EngineOp::KeyOnly {
+            tracks: self.key_only_sent.clone(),
+        }));
     }
 }
 

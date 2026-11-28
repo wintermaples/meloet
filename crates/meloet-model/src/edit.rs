@@ -507,11 +507,13 @@ pub fn set_plugin_output(
 }
 
 /// The track goes with its clips. The last track can go too: a song may have none. `next_id`
-/// goes past the track's id, so that [`add_track`] never gives it to another track.
+/// goes past the track's id, so that [`add_track`] never gives it to another track. An insert
+/// that listened to the track listens to its own track again, in the same step.
 pub fn delete_track(doc: &Doc, track: TrackId) -> Result<Edit, EditError> {
     let ti = track_index(doc, track)?;
     let mut doc = doc.clone();
     doc.tracks.remove(ti);
+    crate::mixer::forget_key(&mut doc, track);
     doc.next_id = doc.next_id.max(track.0.saturating_add(1));
     Ok(Edit {
         doc,

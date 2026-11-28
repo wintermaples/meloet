@@ -403,6 +403,21 @@ struct InsertFile {
         skip_serializing_if = "is_false"
     )]
     bypassed: bool,
+    /// Round 13 P2 「何の音で下げるか」: the id of the track the compressor or the gate hears.
+    /// Left out for 「このトラック」; one that cannot be is dropped when read
+    /// (`mixer::drop_bad_keys`).
+    #[serde(
+        default,
+        deserialize_with = "id_or_none",
+        skip_serializing_if = "Option::is_none"
+    )]
+    key: Option<u32>,
+}
+
+fn id_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?
+        .as_u64()
+        .and_then(|id| u32::try_from(id).ok()))
 }
 
 /// `{"plugin": {"key": "lv2:…", "name": "MVerb", "vendor": "DISTRHO", "state": "<base64>"}}`,
@@ -540,6 +555,7 @@ fn slots_file(inserts: &Inserts) -> Vec<SlotFile> {
                     id: Some(insert.id.0),
                     effect: kind.name().into(),
                     bypassed: insert.bypassed,
+                    key: insert.key.map(|k| k.0),
                     params: params
                         .map(|(spec, &v)| (spec.name.to_owned(), param_file(spec, v)))
                         .collect(),
@@ -575,6 +591,7 @@ fn inserts_of(slots: Vec<SlotFile>) -> Inserts {
         };
         let mut insert = Insert::new(id(file.id), kind);
         insert.bypassed = file.bypassed;
+        insert.key = file.key.map(TrackId);
         for (name, value) in file.params {
             let Some(index) = kind.param_index(&name) else {
                 continue;
@@ -1862,6 +1879,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             || marker_ids.contains(&id)
             || other_id(id)
     })?;
+    meloet_model::mixer::drop_bad_keys(&mut doc);
     for (slot, files) in doc.tracks.iter_mut().zip(lane_files) {
         let track = Arc::make_mut(slot);
         track.automation = lanes_of(track, files, &mut doc.next_id)?;
@@ -2108,6 +2126,8 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
+mod key_tests;
 mod outputs;
 #[cfg(test)]
 mod tests;

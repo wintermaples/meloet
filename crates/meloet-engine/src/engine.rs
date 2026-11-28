@@ -18,7 +18,7 @@ use crate::effect::{Effect, EffectContext};
 use crate::input::{InputFeed, MAX_INPUT_CHANNELS};
 use crate::instrument::{Instrument, InstrumentEvent};
 use crate::knobs::{KNOB_DEFAULTS, KNOBS, knob_place};
-use crate::mixer::{INSERT_SLOTS, Io, MixStrip, RAMP_S, SlotAuto, Strip};
+use crate::mixer::{INSERT_SLOTS, Io, Keys, MixStrip, RAMP_S, Ramp, SlotAuto, Strip};
 use crate::plugin::{PLUGIN_WAIT_SHARE, PluginBlock};
 use crate::probe::probe_wave;
 use crate::rt;
@@ -337,6 +337,26 @@ pub enum EngineCommand {
     SetArp {
         track: usize,
         arp: Arp,
+    },
+    // round 13 P2
+    /// 「何の音で下げるか」: the effect in insert `slot` of `track` hears the sound of track
+    /// `source` after its fader and pan, over the same frames, in place of the sound it works
+    /// on ([`crate::Effect::process_keyed`]); `None`: its own sound. The engine renders
+    /// `source` before `track`. The mark belongs to the slot, as 「とばす」 does: an effect put
+    /// into it later hears the same, and `MoveEffect` takes it along. Only for a track's
+    /// slots; `source` being `track` itself is taken as `None`. Tracks that hear each other
+    /// round in a loop (the core never asks for one) are rendered in their order, and a
+    /// track not yet rendered in the stretch is heard as silence.
+    SetKey {
+        track: usize,
+        slot: usize,
+        source: Option<usize>,
+    },
+    /// The tracks only the keys hear (solo silences them, and a track that is heard listens
+    /// to them): their sequence plays, and nothing of them reaches the master, the returns or
+    /// their meter. In and out over [`RAMP_S`]. [`Engine::prepare`] empties the set.
+    SetKeyOnlyTracks {
+        tracks: TrackSet,
     },
 }
 
@@ -765,6 +785,9 @@ struct Track {
     clips: ClipPlayer,
     /// 「アルペジオ」 of the track; it runs while the track is the play target.
     arp: Arp,
+    /// 1: what the track gives goes to the master and the returns; 0: only the keys hear it
+    /// ([`EngineCommand::SetKeyOnlyTracks`]).
+    heard: Ramp,
 }
 
 struct VoiceState {
@@ -919,6 +942,7 @@ impl Track {
             voice: None,
             clips: ClipPlayer::new(),
             arp: Arp::default(),
+            heard: Ramp::at(1.0),
         }
     }
 
@@ -1008,6 +1032,11 @@ impl Track {
     }
 
     /// Nothing sounds here and nothing is about to: a change to the strip need not be smooth.
+    /// The other tracks the slots of this one, track `me` of `n`, hear.
+    fn hears(&self, me: usize, n: usize) -> impl Iterator<Item = usize> + '_ {
+        self.strip.keys().filter(move |&s| s < n && s != me)
+    }
+
     fn is_empty(&self) -> bool {
         self.instrument.is_none()
             && self.fading.is_none()
@@ -1025,6 +1054,7 @@ impl Track {
             }
         }
         self.fade_left = 0;
+        self.heard.snap();
         if !retired.is_full()
             && let Some(old) = self.fading.take()
         {
@@ -1532,6 +1562,15 @@ pub struct Engine {
     scratch: [Box<[f32]>; 6],
     /// Left and right of the master, of return A and of return B, as the strips add up.
     sums: [Box<[f32]>; 6],
+    /// Left and right of each track after its fader, over the stretch being rendered, for the
+    /// slots that hear it ([`EngineCommand::SetKey`]).
+    keys: Box<[[Box<[f32]>; 2]]>,
+    /// What a slot hears of a track that gave nothing in the stretch.
+    key_silence: Box<[f32]>,
+    /// The tracks some slot hears.
+    key_sources: TrackSet,
+    /// The order the tracks are rendered in: each after the tracks its slots hear.
+    order: Box<[usize]>,
     /// The metronome over the block. It joins the output after the master's meter is taken,
     /// so the meters show the song only, and the master's fader and limiter leave it alone.
     click_sum: Box<[f32]>,
@@ -1633,6 +1672,12 @@ impl Engine {
             meters: meters.clone(),
             scratch: std::array::from_fn(|_| buffer()),
             sums: std::array::from_fn(|_| buffer()),
+            keys: (0..=config.max_tracks)
+                .map(|_| [buffer(), buffer()])
+                .collect(),
+            key_silence: buffer(),
+            key_sources: TrackSet::default(),
+            order: (0..=config.max_tracks).collect(),
             click_sum: buffer(),
             sample_rate: config.sample_rate as f32,
             max_frames: config.max_frames,
@@ -1760,6 +1805,7 @@ impl Engine {
         t.set_pos(tick);
         t.silent = TrackSet::default();
         t.auto_silent = TrackSet::default();
+        self.set_key_only(TrackSet::default(), 0);
         self.tone = TestTone::idle();
         self.probe = Probe::new(sample_rate.max(1));
         self.audition = None;
@@ -2163,6 +2209,7 @@ impl Engine {
                     slot.mute_due = u64::MAX;
                     slot.voice = None;
                     slot.arp = Arp::default();
+                    slot.heard = Ramp::at(1.0);
                     if let Some(old) = slot.clips.clear(&mut self.retired_clips) {
                         let _ = self.retired_streams.push(old);
                     }
@@ -2187,6 +2234,7 @@ impl Engine {
                     if self.play_target == Some(track) {
                         self.arp_forget();
                     }
+                    self.order_tracks();
                 }
                 EngineCommand::PlaySample { instrument } => {
                     if let Some(old) = self.sample.instrument.replace(instrument) {
@@ -2412,7 +2460,58 @@ impl Engine {
                     }
                 }
                 EngineCommand::SetArp { track, arp } => self.set_arp(track, arp, timing),
+                EngineCommand::SetKey {
+                    track,
+                    slot,
+                    source,
+                } => {
+                    if let Some(t) = self.tracks.get_mut(track) {
+                        t.strip.set_key(slot, source.filter(|&s| s != track));
+                        self.order_tracks();
+                    }
+                }
+                EngineCommand::SetKeyOnlyTracks { tracks } => self.set_key_only(tracks, ramp),
             }
+        }
+    }
+
+    /// Puts every track after the tracks its slots hear, the others staying in their order
+    /// ([`EngineCommand::SetKey`]).
+    fn order_tracks(&mut self) {
+        let n = self.tracks.len();
+        self.key_sources = TrackSet::default();
+        for (i, track) in self.tracks.iter().enumerate() {
+            track.hears(i, n).for_each(|s| self.key_sources.insert(s));
+        }
+        let mut placed = TrackSet::default();
+        let mut k = 0;
+        loop {
+            let before = k;
+            for (i, track) in self.tracks.iter().enumerate() {
+                if !placed.contains(i) && track.hears(i, n).all(|s| placed.contains(s)) {
+                    self.order[k] = i;
+                    k += 1;
+                    placed.insert(i);
+                }
+            }
+            if k == before {
+                break;
+            }
+        }
+        // A loop: the tracks in it come last, in their own order.
+        for i in 0..n {
+            if !placed.contains(i) {
+                self.order[k] = i;
+                k += 1;
+            }
+        }
+    }
+
+    fn set_key_only(&mut self, tracks: TrackSet, ramp: u32) {
+        for (i, track) in self.tracks.iter_mut().enumerate() {
+            let heard = if tracks.contains(i) { 0.0 } else { 1.0 };
+            let frames = if track.is_empty() { 0 } else { ramp };
+            track.heard.set(heard, frames);
         }
     }
 
@@ -3101,11 +3200,13 @@ impl Engine {
                 master_l: &mut master_l[from..to],
                 master_r: &mut master_r[from..to],
                 returns: [[a_l, a_r], [b_l, b_r]],
+                keys: &mut self.keys,
+                written: TrackSet::default(),
+                key_sources: self.key_sources,
+                key_silence: &self.key_silence,
             };
-            for (i, (track, meter)) in
-                (self.tracks.iter_mut().zip(self.meters.tracks.iter())).enumerate()
-            {
-                mix.add(track, Some(meter), i);
+            for &i in self.order.iter() {
+                mix.add(&mut self.tracks[i], self.meters.tracks.get(i), i);
             }
             mix.add(&mut self.sample, None, usize::MAX);
             self.click.add(&mut self.click_sum[from..to]);
@@ -3136,6 +3237,7 @@ impl Engine {
                 dry_r,
                 ctx,
                 fade_frames: fade,
+                keys: Keys::NONE,
             };
             strip.inserts(&mut io, &mut self.retired_effects, None);
             let (peak, finite) = strip.level(io.left, io.right);
@@ -3161,6 +3263,7 @@ impl Engine {
             dry_r,
             ctx,
             fade_frames: fade,
+            keys: Keys::NONE,
         };
         self.master_strip
             .inserts(&mut io, &mut self.retired_effects, None);
@@ -3356,6 +3459,12 @@ struct Mix<'a> {
     master_r: &'a mut [f32],
     /// The same stretch of what goes to return A and to return B.
     returns: [[&'a mut [f32]; 2]; 2],
+    /// Each track after its fader, for the slots that hear it ([`EngineCommand::SetKey`]),
+    /// and the tracks that have given theirs in this stretch.
+    keys: &'a mut [[Box<[f32]>; 2]],
+    written: TrackSet,
+    key_sources: TrackSet,
+    key_silence: &'a [f32],
 }
 
 impl Mix<'_> {
@@ -3422,24 +3531,49 @@ impl Mix<'_> {
         }
 
         let mut io = Io {
-            left,
-            right,
+            left: &mut *left,
+            right: &mut *right,
             spare_l: old_l,
             spare_r: old_r,
             dry_l,
             dry_r,
             ctx: self.ctx,
             fade_frames: self.fade_frames,
+            keys: Keys {
+                bufs: &*self.keys,
+                written: self.written,
+                silence: self.key_silence,
+                from: 0,
+            },
         };
         let auto = (track.auto.as_deref_mut()).map(|set| SlotAuto {
             set,
             clock: self.clock,
         });
         track.strip.inserts(&mut io, self.retired_effects, auto);
-        let (peak, finite) = Mix::level(track, io.left, io.right, self.ticks, self.ramp_frames);
+        let (mut peak, finite) = Mix::level(track, left, right, self.ticks, self.ramp_frames);
         // An instrument that gives something that is not a number is left out of the sums:
-        // one track must not take the master and the returns with it.
+        // one track must not take the master and the returns with it, nor the tracks that
+        // hear it.
         if !finite {
+            return;
+        }
+        if self.key_sources.contains(index)
+            && let Some([key_l, key_r]) = self.keys.get_mut(index)
+        {
+            key_l[..frames].copy_from_slice(left);
+            key_r[..frames].copy_from_slice(right);
+            self.written.insert(index);
+        }
+        if !track.heard.steady() {
+            peak = [0.0; 2];
+            for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+                let heard = track.heard.next();
+                *l *= heard;
+                *r *= heard;
+                peak = [peak[0].max(l.abs()), peak[1].max(r.abs())];
+            }
+        } else if track.heard.silent() {
             return;
         }
         if let Some(meter) = meter {
@@ -3447,19 +3581,11 @@ impl Mix<'_> {
             raise(&meter[1], peak[1]);
         }
         for i in 0..frames {
-            self.master_l[i] += io.left[i];
-            self.master_r[i] += io.right[i];
+            self.master_l[i] += left[i];
+            self.master_r[i] += right[i];
         }
         for (bus, into) in self.returns.iter_mut().enumerate() {
-            Mix::send(
-                track,
-                bus,
-                io.left,
-                io.right,
-                into,
-                self.ticks,
-                self.ramp_frames,
-            );
+            Mix::send(track, bus, left, right, into, self.ticks, self.ramp_frames);
         }
     }
 

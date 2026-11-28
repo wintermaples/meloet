@@ -560,6 +560,13 @@ pub enum StepKind {
     SetPluginOutput {
         track: TrackId,
     },
+    // round 13 P2
+    /// 「下げる音を変える」: what the compressor or the gate in `slot` of the track listens to
+    /// ([`crate::Insert::key`]).
+    SetKey {
+        track: TrackId,
+        slot: usize,
+    },
 }
 
 #[derive(Debug, Clone)]

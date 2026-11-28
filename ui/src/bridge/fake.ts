@@ -27,6 +27,7 @@ import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
+import { fakeKeyChoices, reduceKey } from "./fakeP2";
 import {
   CLIP_CENTS_MAX,
   TUNE_STRENGTH_MAX,
@@ -444,7 +445,7 @@ const MAX_TRACKS = 64;
 export function builtinSlots(inserts: Inserts, firstId = NO_INSERT_ID): Slots {
   let id = firstId;
   return inserts.map((effect): InsertView | null =>
-    effect === null ? null : { id: firstId === NO_INSERT_ID ? NO_INSERT_ID : id++, effect: { kind: "builtin", effect }, bypassed: false },
+    effect === null ? null : { id: firstId === NO_INSERT_ID ? NO_INSERT_ID : id++, effect: { kind: "builtin", effect }, bypassed: false, key: null },
   ) as Slots;
 }
 
@@ -463,7 +464,7 @@ function settleSlots(inserts: Inserts, slots: Slots): Slots {
   return inserts.map((effect, i): InsertView | null => {
     const had = slots[i] ?? null;
     if (effect === null) return had?.effect.kind === "plugin" ? had : null;
-    return had?.effect.kind === "builtin" && had.effect.effect === effect ? had : { id: NO_INSERT_ID, effect: { kind: "builtin", effect }, bypassed: false };
+    return had?.effect.kind === "builtin" && had.effect.effect === effect ? had : { id: NO_INSERT_ID, effect: { kind: "builtin", effect }, bypassed: false, key: null };
   }) as Slots;
 }
 
@@ -1911,7 +1912,8 @@ const MIXER_STRIPS: Pick<TrackView, "gainDb" | "pan" | "sends" | "inserts">[] = 
 function mixerSong(s: AppState, selected: InsertRef, effect: EffectKind, row: number | null): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
   s.song.tracks = s.song.tracks.map((t, i) => ({ ...t, ...structuredClone(MIXER_STRIPS[i]!) }));
-  s.params = { selected: { kind: "builtin", insert: selected, effect, values: effectDefaults(effect), row, preset: null }, clips: null };
+  const keyChoices = fakeKeyChoices(s.song.tracks, selected, effect);
+  s.params = { selected: { kind: "builtin", insert: selected, effect, values: effectDefaults(effect), row, preset: null, keyChoices }, clips: null };
 }
 const MIXER_METERS: FakeMeters = {
   velocity: 83,
@@ -1953,7 +1955,8 @@ SCENES.presets = {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
     const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[1]!.id }, slot: 0 };
     const values = [...FACTORY_PRESETS.compressor[0]!.values];
-    s.params.selected = { kind: "builtin", insert, effect: "compressor", values, row: null, preset: { kind: "factory", id: "vocalEven" } };
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, "compressor");
+    s.params.selected = { kind: "builtin", insert, effect: "compressor", values, row: null, preset: { kind: "factory", id: "vocalEven" }, keyChoices };
     fakeUserPreset(s, "compressor", "いつものピアノ", effectDefaults("compressor"));
   },
   bands: ["mixer", "params"],
@@ -1965,7 +1968,8 @@ SCENES.presetsNone = {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
     s.song.tracks[0]!.inserts = firstInsert("gate");
     const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[0]!.id }, slot: 0 };
-    s.params.selected = { kind: "builtin", insert, effect: "gate", values: effectDefaults("gate"), row: null, preset: null };
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, "gate");
+    s.params.selected = { kind: "builtin", insert, effect: "gate", values: effectDefaults("gate"), row: null, preset: null, keyChoices };
   },
   bands: ["mixer", "params"],
   meters: QUIET,
@@ -1976,11 +1980,32 @@ const newEffectScene = (effect: EffectKind): SceneDef => ({
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
     s.song.tracks[0]!.inserts = firstInsert(effect);
     const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[0]!.id }, slot: 0 };
-    s.params.selected = { kind: "builtin", insert, effect, values: effectDefaults(effect), row: null, preset: null };
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, effect);
+    s.params.selected = { kind: "builtin", insert, effect, values: effectDefaults(effect), row: null, preset: null, keyChoices };
   },
   bands: ["mixer", "params"],
   meters: QUIET,
 });
+// Round 13 P2 (no mock): 「何の音で下げるか」 of the compressor of 2 ベース, which hears 3 ドラム, with 「キックでへこませる」; the gate
+// of 4 パッド hears 2 ベース, so 4 is disabled in the list of 2. shoot_ui.py opens the list (r13P2Menu).
+SCENES.r13P2 = {
+  setup(s) {
+    mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+    const [bass, drums, pad] = [1, 2, 3].map((i) => s.song.tracks[i]!);
+    bass.inserts = firstInsert("compressor");
+    bass.slots = builtinSlots(bass.inserts);
+    bass.slots[0]!.key = drums.id;
+    pad.inserts = firstInsert("gate");
+    pad.slots = builtinSlots(pad.inserts);
+    pad.slots[0]!.key = bass.id;
+    const insert: InsertRef = { strip: { kind: "track", id: bass.id }, slot: 0 };
+    const values = [...FACTORY_PRESETS.compressor.find((p) => p.id === "kickDuck")!.values];
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, "compressor");
+    s.params.selected = { kind: "builtin", insert, effect: "compressor", values, row: null, preset: { kind: "factory", id: "kickDuck" }, keyChoices };
+  },
+  bands: ["mixer", "params"],
+  meters: QUIET,
+};
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
@@ -2111,6 +2136,7 @@ const pluginSlot = (name: string, state: PluginState = "ready", bypassed = false
   id: NO_INSERT_ID,
   effect: { kind: "plugin", ...pluginView(name, state) },
   bypassed,
+  key: null,
 });
 
 /** The song of the mocks F5-Plugin*: the four tracks of the band and "5 Surge XT", a track of the plugin. */
@@ -5580,7 +5606,8 @@ export function reduceMixer(
     const effect = insert === null ? null : (stripOf(song, insert.strip)?.inserts[insert.slot] ?? null);
     if (insert === null || effect === null) params.selected = null;
     else if (!same(own()?.insert, insert)) {
-      params.selected = { kind: "builtin", insert, effect, values: insertDefaults(effect, insert.strip), row: null, preset: null };
+      const keyChoices = fakeKeyChoices(song.tracks, insert, effect);
+      params.selected = { kind: "builtin", insert, effect, values: insertDefaults(effect, insert.strip), row: null, preset: null, keyChoices };
     }
     showParams = params.selected !== null;
   };
@@ -6108,7 +6135,8 @@ export function createFakeTransport(initial?: AppState): Transport {
       const round10 =
         reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
         reduceArp(state, command) ??
-        reduceMuteSets(state, command);
+        reduceMuteSets(state, command) ??
+        reduceKey(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

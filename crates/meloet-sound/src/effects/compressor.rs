@@ -109,6 +109,33 @@ impl Effect for Compressor {
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], _ctx: &EffectContext) {
+        self.run(left, right, None);
+    }
+
+    fn process_keyed(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        key_l: &[f32],
+        key_r: &[f32],
+        _ctx: &EffectContext,
+    ) {
+        self.run(left, right, Some((key_l, key_r)));
+    }
+
+    fn reset(&mut self) {
+        self.reduction_db = 0.0;
+        self.fresh = true;
+    }
+
+    fn reduction_db(&self) -> f32 {
+        self.reduction_db.max(0.0)
+    }
+}
+
+impl Compressor {
+    /// `key`: what the detector hears in place of `left` and `right`.
+    fn run(&mut self, left: &mut [f32], right: &mut [f32], key: Option<(&[f32], &[f32])>) {
         if self.fresh {
             self.fresh = false;
             self.threshold.snap();
@@ -116,12 +143,16 @@ impl Effect for Compressor {
             self.makeup_db.snap();
         }
         let mut held = self.reduction_db;
-        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+        for (i, (l, r)) in left.iter_mut().zip(right.iter_mut()).enumerate() {
             let threshold = self.threshold.next();
             let slope = self.slope.next();
             let makeup = self.makeup_db.next();
 
-            let peak = l.abs().max(r.abs()).max(FLOOR);
+            let heard = match key {
+                Some((kl, kr)) => dsp::key_peak(kl, kr, i),
+                None => l.abs().max(r.abs()),
+            };
+            let peak = heard.max(FLOOR);
             let level_db = peak.ln() / LN10_OVER_20;
             let want = reduction(level_db, threshold, slope);
             let coef = if want > held {
@@ -140,14 +171,5 @@ impl Effect for Compressor {
             self.reset();
             dsp::silence(left, right);
         }
-    }
-
-    fn reset(&mut self) {
-        self.reduction_db = 0.0;
-        self.fresh = true;
-    }
-
-    fn reduction_db(&self) -> f32 {
-        self.reduction_db.max(0.0)
     }
 }

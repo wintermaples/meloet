@@ -902,6 +902,12 @@ export const texts = {
   "params.nothingInstrument": e("音源の枠をえらぶと、音源のパラメータが出ます。", "spec:3"),
   "params.bypass": e("とばす", "spec:3"),
   "params.bypassing": e("とばしている", "spec:3"),
+  // Round 13 P2: the row at the head of the compressor's and the gate's parameters, and its list.
+  "params.key": e("何の音で下げるか", "user:2026-11-29"),
+  "params.keyOwn": e("このトラック", "user:2026-11-29"),
+  "params.keyChoice": e("{name} ▾", "builder:2026-11-29", { name: "1 キック" }),
+  // Shown on hover over a track of the list that cannot be chosen: its sound comes from this track.
+  "params.keyLoop": e("このトラックの音を使っているので、えらべません", "builder:2026-11-29"),
   "key.bypass": e("B", "spec:4"),
   // Added after the name on hover over an insert slot (spec 2 "On mark of an insert slot").
   "mixer.bypassedTip": e("（とばしている）", "spec:2"),
@@ -1454,6 +1460,7 @@ export const texts = {
   "preset.compressor.drumPunch": e("ドラムをはっきり", "user:2026-11-23"),
   "preset.compressor.bassSolid": e("ベースをどっしり", "user:2026-11-23"),
   "preset.compressor.gentleGlue": e("やさしくまとめる", "user:2026-11-23"),
+  "preset.compressor.kickDuck": e("キックでへこませる", "user:2026-11-29"),
   "preset.reverb.smallRoom": e("小さな部屋", "user:2026-11-23"),
   "preset.reverb.hall": e("ホール", "user:2026-11-23"),
   "preset.reverb.behindVocal": e("歌のうしろに", "user:2026-11-23"),
@@ -3137,6 +3144,7 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   replaceEffect: e("エフェクトを入れかえる", "spec:3"),
   bypassEffect: e("エフェクトをとばす", "spec:3"),
   restoreEffect: e("エフェクトをもどす", "spec:3"),
+  setKey: e("下げる音を変える", "user:2026-11-29"),
   setParam: e("{effect}の「{param}」を変える", "spec:3", { effect: "コンプレッサー", param: "しきい値" }),
   setPluginParam: e("{effect}の「{param}」を変える", "spec:3", { effect: "コンプレッサー", param: "しきい値" }),
   setGain: e("音量を変える", "spec:3"),

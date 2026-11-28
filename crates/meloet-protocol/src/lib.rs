@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_p2;
 mod take;
 mod telemetry;
 mod theme;
@@ -76,6 +77,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_p2::KeyChoice;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1746,6 +1748,16 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 P2
+    /// 「何の音で下げるか」 of the compressor or the gate in `insert` of a track: the sound of
+    /// track `source` (`TrackView::id`) after its fader, or its own (`None`, 「このトラック」),
+    /// as one step (「下げる音を変える」). Nothing while counting in or recording, for another
+    /// effect, a return or the master, or a track that is not one of
+    /// `SelectedInsert::key_choices` that is `usable`.
+    SetKey {
+        insert: InsertRef,
+        source: Option<u32>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2464,6 +2476,11 @@ pub struct SelectedInsert {
     pub row: Option<u32>,
     /// M1 the preset whose values the insert has now: 「プリセット ▾」 shows its name.
     pub preset: Option<PresetRef>,
+    // round 13 P2
+    /// 「何の音で下げるか」 at the head of the list, for a compressor or a gate on a track:
+    /// every other track, in the order of the tracks. `None`: the effect has no such row.
+    /// What it hears now is `InsertView::key`.
+    pub key_choices: Option<Vec<KeyChoice>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

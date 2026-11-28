@@ -118,7 +118,7 @@ const EQ4: [FactoryPreset; 4] = [
     ),
 ];
 
-const COMPRESSOR: [FactoryPreset; 4] = [
+const COMPRESSOR: [FactoryPreset; 5] = [
     preset(
         "vocalEven",
         &[
@@ -157,6 +157,17 @@ const COMPRESSOR: [FactoryPreset; 4] = [
             ("attack", 30.0),
             ("release", 200.0),
             ("makeup", 2.0),
+        ],
+    ),
+    // round 13 P2: fast and deep, for 「何の音で下げるか」 set to a kick.
+    preset(
+        "kickDuck",
+        &[
+            ("threshold", -30.0),
+            ("ratio", 8.0),
+            ("attack", 1.0),
+            ("release", 150.0),
+            ("makeup", 0.0),
         ],
     ),
 ];
@@ -357,7 +368,7 @@ mod tests {
 
     #[test]
     fn the_spec_counts_and_every_parameter_named_but_the_one_left_as_is() {
-        let counts = [4, 4, 3, 3, 2, 2, 2, 2, 2];
+        let counts = [4, 5, 3, 3, 2, 2, 2, 2, 2];
         for (kind, count) in EffectKind::ALL.into_iter().zip(counts) {
             assert_eq!(factory(kind).len(), count, "{}", kind.name());
             for preset in factory(kind) {
@@ -374,6 +385,20 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_kick_ducking_compressor_is_fast_and_deep() {
+        use crate::effects::compressor as c;
+        let kind = EffectKind::Compressor;
+        let v = find(kind, "kickDuck").unwrap().values_of(kind);
+        assert!(v[c::ATTACK as usize] <= 2.0);
+        assert!(v[c::RELEASE as usize] <= 200.0);
+        // A kick whose peaks reach −12 dBFS takes the sound 12 dB down or more, and nothing
+        // lifts it back between the kicks.
+        let over = -12.0 - v[c::THRESHOLD as usize];
+        assert!(over * (1.0 - 1.0 / v[c::RATIO as usize]) >= 12.0);
+        assert_eq!(v[c::MAKEUP as usize], 0.0);
     }
 
     #[test]

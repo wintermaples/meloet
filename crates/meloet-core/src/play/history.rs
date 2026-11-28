@@ -1207,6 +1207,11 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             on_track(track),
         ),
+        StepKind::SetKey { track, slot } => (
+            StepName::SetKey,
+            Around::effect_what(a.after, StripId::Track(track), slot),
+            on_track(track),
+        ),
     }
 }
 

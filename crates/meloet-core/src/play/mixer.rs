@@ -771,6 +771,7 @@ impl Play {
                         values: insert.values().to_vec(),
                         row: self.mixer.row,
                         preset: self.preset_of(kind, insert.values()),
+                        key_choices: self.key_choices(*strip, *slot),
                     }))
                 }
                 Picked::Plugin(place, key) => {

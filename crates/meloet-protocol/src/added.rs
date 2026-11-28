@@ -321,6 +321,11 @@ pub struct InsertView {
     /// 「とばす」 (spec 3, 13-A): the mark at the left of the slot is empty and the name
     /// gray.7. Saved with the song.
     pub bypassed: bool,
+    // round 13 P2
+    /// 「何の音で下げるか」: the track (`TrackView::id`) whose sound after its fader the
+    /// compressor or the gate hears to know how far to bring the sound down. `None`: its own
+    /// sound, 「このトラック」. Saved with the song.
+    pub key: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -464,12 +469,13 @@ pub struct KeyCount {
 }
 
 impl InsertView {
-    /// An effect that comes with meloet, not passed by.
+    /// An effect that comes with meloet, not passed by, hearing its own sound.
     pub fn builtin(id: u32, effect: EffectKind) -> InsertView {
         InsertView {
             id,
             effect: InsertEffectView::Builtin { effect },
             bypassed: false,
+            key: None,
         }
     }
 }

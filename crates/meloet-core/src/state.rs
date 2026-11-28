@@ -2596,6 +2596,7 @@ impl Model {
             Command::RecallMuteSet { name } => self.play.recall_mute_set(&name, effects),
             Command::DeleteMuteSet { name } => self.play.delete_mute_set(&name, effects),
             Command::RenameMuteSet { name, to } => self.play.rename_mute_set(&name, &to, effects),
+            Command::SetKey { insert, source } => self.play.set_key(insert, source, effects),
         }
         None
     }

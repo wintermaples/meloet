@@ -29,6 +29,10 @@ use meloet_plugin::ipc::Transport as PluginTransport;
 
 mod arp;
 use arp::ArpPlayer;
+// round 13 P3
+mod reference;
+use reference::Reference;
+pub use reference::{REFERENCE_GAIN_MAX, REFERENCE_SEAT};
 
 const COMMAND_RING: usize = 256;
 const MIDI_RING: usize = 1024;
@@ -378,6 +382,16 @@ pub enum EngineCommand {
     /// their meter. In and out over [`RAMP_S`]. [`Engine::prepare`] empties the set.
     SetKeyOnlyTracks {
         tracks: TrackSet,
+    },
+    // round 13 P3
+    /// 「参考曲」: while `on` and the song plays (not counting in, not recording), what comes
+    /// out is the reference on [`REFERENCE_SEAT`] instead of the song, going over in 10 ms; the
+    /// song goes on under it, and its meters stay the song's. `gain` is linear (at most
+    /// [`REFERENCE_GAIN_MAX`]) and moves over [`RAMP_S`]. Only for listening: an export's
+    /// engine is never told.
+    SetReference {
+        on: bool,
+        gain: f32,
     },
 }
 
@@ -1645,6 +1659,8 @@ pub struct Engine {
     /// What goes out is cut to ±1.0 (0 dB), to spare ears and speakers.
     clamp_out: bool,
     mono: Mono,
+    // round 13 P3
+    reference: Reference,
 }
 
 impl Engine {
@@ -1678,7 +1694,8 @@ impl Engine {
         // Every command retires at most two tables, and commands wait while fewer fit.
         let (clips_tx, clips_rx) = RingBuffer::new(config.max_tracks.max(16) * 2);
         let (streams_tx, streams_rx) = RingBuffer::new(config.max_tracks.max(16));
-        let (wants_tx, wants_rx) = want_ring((config.max_tracks + 1) * WANTS_PER_TRACK);
+        // The tracks, and the reference.
+        let (wants_tx, wants_rx) = want_ring((config.max_tracks + 2) * WANTS_PER_TRACK);
         let (probes_tx, probes_rx) = RingBuffer::new(PROBE_RING);
         let (recorded_tx, recorded_rx) = RingBuffer::new(RECORDED_RING);
         let clock = Arc::new(TransportClock::default());
@@ -1748,6 +1765,7 @@ impl Engine {
             last_callback: None,
             clamp_out: true,
             mono: Mono::default(),
+            reference: Reference::new(config.max_frames, config.sample_rate),
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -1827,6 +1845,7 @@ impl Engine {
         if let Some(set) = self.master_auto.set.as_deref_mut() {
             set.forget();
         }
+        self.reference.prepare(sample_rate.max(1));
         self.sample.fade_left = 0;
         // What is still here when the ring is full is dropped, which is allowed on this thread.
         for track in self.tracks.iter_mut().chain([&mut self.sample]) {
@@ -1908,6 +1927,7 @@ impl Engine {
         for track in self.tracks.iter_mut() {
             track.clips.jump(false);
         }
+        self.reference.clips.jump(false);
     }
 
     fn aim_streams(&mut self) {
@@ -1915,6 +1935,7 @@ impl Engine {
         for (i, track) in self.tracks.iter_mut().enumerate() {
             track.clips.aim(i, track.lookahead, place, &mut self.wants);
         }
+        (self.reference.clips).aim(REFERENCE_SEAT, 0, place, &mut self.wants);
     }
 
     /// The strip, and whether a change to it is to be smooth.
@@ -2351,6 +2372,7 @@ impl Engine {
                     for track in self.tracks.iter_mut() {
                         track.clips.jump(false);
                     }
+                    self.reference.clips.jump(false);
                     if let Some(beat) = due
                         && t.next_click.tick != beat.tick
                         && t.click_audible()
@@ -2395,6 +2417,7 @@ impl Engine {
                 }
                 EngineCommand::SetStream { track, reader } => {
                     let old = match self.tracks.get_mut(track) {
+                        _ if track == REFERENCE_SEAT => self.reference.clips.set_reader(reader),
                         Some(slot) => slot.clips.set_reader(reader),
                         None => reader,
                     };
@@ -2408,6 +2431,10 @@ impl Engine {
                     table,
                     refeed,
                 } => match self.tracks.get_mut(track) {
+                    _ if track == REFERENCE_SEAT => {
+                        let clips = &mut self.reference.clips;
+                        clips.set_table(table, refeed, ramp, &mut self.retired_clips);
+                    }
                     Some(slot) => {
                         (slot.clips).set_table(table, refeed, ramp, &mut self.retired_clips);
                     }
@@ -2418,7 +2445,9 @@ impl Engine {
                     }
                 },
                 EngineCommand::SpliceClips { track } => {
-                    if let Some(slot) = self.tracks.get_mut(track) {
+                    if track == REFERENCE_SEAT {
+                        self.reference.clips.splice();
+                    } else if let Some(slot) = self.tracks.get_mut(track) {
                         slot.clips.splice();
                     }
                 }
@@ -2462,6 +2491,7 @@ impl Engine {
                 EngineCommand::SetMonoListen { on } => {
                     self.mono.target = if on { 1.0 } else { 0.0 }
                 }
+                EngineCommand::SetReference { on, gain } => self.reference.set(on, gain, ramp),
                 EngineCommand::SetClick {
                     sound,
                     gain,
@@ -3331,6 +3361,8 @@ impl Engine {
                 mix.add(&mut self.tracks[i], self.meters.tracks.get(i), i);
             }
             mix.add(&mut self.sample, None, usize::MAX);
+            let now = self.transport.stream_now(0);
+            self.reference.render(from, to, now, &mut mix.stream);
             self.click.add(&mut self.click_sum[from..to]);
             if self.transport.state.is_moving() {
                 self.transport.frames += (to - from) as u64;
@@ -3394,44 +3426,81 @@ impl Engine {
             raise(&self.meters.master_reduction, db);
         }
         self.meters.master_limited.store(limited.is_some(), Relaxed);
-        self.mono.mix(
-            io.left,
-            io.right,
-            1.0 / ramp_frames(self.sample_rate) as f32,
-        );
+        let mono_step = 1.0 / ramp_frames(self.sample_rate) as f32;
+        let song_plays = self.transport.state == TransportState::Playing;
+        let reference =
+            (self.reference).finish(frames, self.ear, (self.mono, mono_step), fade, song_plays);
+        self.mono.mix(io.left, io.right, mono_step);
         let playing = matches!(
             self.transport.state,
             TransportState::Playing | TransportState::Recording
         );
         self.analysis.write(io.left, io.right, playing);
+        if reference.written {
+            let (left, right) = (&self.reference.left, &self.reference.right);
+            self.analysis
+                .write_reference(&left[..frames], &right[..frames]);
+        }
         if self.tone.sounding() || self.probe.sounding() {
             self.meters.aside.store(true, Relaxed);
         }
-        // After the master's strip: the test tone tells whether the output sounds, whatever
-        // the song's mixer does.
-        self.tone.add(io.left, io.right, self.sample_rate);
-        self.probe.add(io.left, io.right);
 
         let mut peak = [0.0f32; 2];
-        for ((frame, (l, r)), click) in out
-            .as_chunks_mut::<2>()
-            .0
-            .iter_mut()
-            .zip(io.left.iter().zip(io.right.iter()))
-            .zip(&self.click_sum[..frames])
-        {
-            // What is not a number never reaches the output.
-            let (l, r) = if l.is_finite() && r.is_finite() {
-                (*l, *r)
-            } else {
-                (0.0, 0.0)
-            };
-            peak = [peak[0].max(l.abs()), peak[1].max(r.abs())];
-            frame[0] = l + click;
-            frame[1] = r + click;
-            if self.clamp_out {
-                frame[0] = frame[0].clamp(-1.0, 1.0);
-                frame[1] = frame[1].clamp(-1.0, 1.0);
+        if reference.heard {
+            // The test tone and the latency click join after the song and the reference are
+            // blended, so they sound whichever is heard; the meter still has them, as below.
+            let (aside_l, aside_r) = (&mut io.spare_l[..frames], &mut io.spare_r[..frames]);
+            aside_l.fill(0.0);
+            aside_r.fill(0.0);
+            self.tone.add(aside_l, aside_r, self.sample_rate);
+            self.probe.add(aside_l, aside_r);
+            for (i, frame) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                let (l, r) = (io.left[i], io.right[i]);
+                let (l, r) = if l.is_finite() && r.is_finite() {
+                    (l, r)
+                } else {
+                    (0.0, 0.0)
+                };
+                let (tone_l, tone_r) = (aside_l[i], aside_r[i]);
+                peak = [
+                    peak[0].max((l + tone_l).abs()),
+                    peak[1].max((r + tone_r).abs()),
+                ];
+                let x = self.reference.next_mix(fade);
+                let (ref_l, ref_r) = (self.reference.left[i], self.reference.right[i]);
+                let click = self.click_sum[i];
+                frame[0] = l + (ref_l - l) * x + tone_l + click;
+                frame[1] = r + (ref_r - r) * x + tone_r + click;
+                if self.clamp_out {
+                    frame[0] = frame[0].clamp(-1.0, 1.0);
+                    frame[1] = frame[1].clamp(-1.0, 1.0);
+                }
+            }
+        } else {
+            // After the master's strip: the test tone tells whether the output sounds,
+            // whatever the song's mixer does.
+            self.tone.add(io.left, io.right, self.sample_rate);
+            self.probe.add(io.left, io.right);
+            for ((frame, (l, r)), click) in out
+                .as_chunks_mut::<2>()
+                .0
+                .iter_mut()
+                .zip(io.left.iter().zip(io.right.iter()))
+                .zip(&self.click_sum[..frames])
+            {
+                // What is not a number never reaches the output.
+                let (l, r) = if l.is_finite() && r.is_finite() {
+                    (*l, *r)
+                } else {
+                    (0.0, 0.0)
+                };
+                peak = [peak[0].max(l.abs()), peak[1].max(r.abs())];
+                frame[0] = l + click;
+                frame[1] = r + click;
+                if self.clamp_out {
+                    frame[0] = frame[0].clamp(-1.0, 1.0);
+                    frame[1] = frame[1].clamp(-1.0, 1.0);
+                }
             }
         }
         raise(&self.meters.master[0], peak[0]);
@@ -3531,7 +3600,7 @@ impl MasterAuto {
 
 /// 「モノで聞く」: how far the master's left and right are mixed into one (0: not at all, 1:
 /// the same on both sides), on its way to `target`.
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 struct Mono {
     amount: f32,
     target: f32,

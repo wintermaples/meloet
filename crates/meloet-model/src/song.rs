@@ -476,6 +476,10 @@ pub struct Session {
     /// 「効果 ▾」 of the vocal tracks that have one on (round 13 V2). Saved with the song. A
     /// track deleted keeps its entry, so that undo brings the track back with it.
     pub monitor_fx: BTreeMap<TrackId, MonitorFx>,
+    // round 13 P3
+    /// 「参考曲」: where its file is on the PC (never copied into the song's folder). Saved
+    /// with the song; changing it is no step.
+    pub reference: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -517,6 +521,7 @@ impl Song {
                 folded_lanes: Vec::new(),
                 master_lane_folded: false,
                 monitor_fx: BTreeMap::new(),
+                reference: None,
             },
         }
     }

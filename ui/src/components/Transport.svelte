@@ -14,6 +14,7 @@
   import { PeakHold, peakNumberText, peakText, tempoText } from "./format";
   import { metrics } from "./metrics.svelte";
   import NumberField from "./NumberField.svelte";
+  import ReferenceButton from "./ReferenceButton.svelte";
   import { readMeter, readPosition, readTempo, type ClampNote } from "./valueClamp";
   import {
     clockText,
@@ -47,7 +48,8 @@
 
   // Fitting across: measure the shown parts and the hideable parts in a hidden copy (ruler), and hide in the order of spec 1.
   const COVER: GlSlot = { kind: "cover" };
-  const SPECTRUM: GlSlot = { kind: "spectrum" };
+  // P3: with the reference's marks while its toggle is on.
+  const SPECTRUM: GlSlot = { kind: "spectrum", reference: true };
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
   let parts = $state<TransportParts & { overdub: boolean; keepPlayed: boolean; spectrum: boolean }>({
@@ -520,6 +522,8 @@
   {/if}
 
   <div class="m-spacer"></div>
+
+  <ReferenceButton reference={transport.reference} />
 
   {#if parts.load}
     <div class="col end" data-part="load" use:glSlot={COVER}>{@render loadValue()}</div>

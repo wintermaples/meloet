@@ -27,7 +27,7 @@ pub const EXPORT_FOLDER_TITLE_EN: &str = "Choose a folder to export to";
 /// The title of the window of `pick`, in the language of the screen.
 pub fn title(pick: &Pick, language: Language) -> &'static str {
     let (ja, en) = match pick {
-        Pick::SongFile | Pick::Sf2 | Pick::Audio { .. } | Pick::Picture => {
+        Pick::SongFile | Pick::Sf2 | Pick::Audio { .. } | Pick::Picture | Pick::Reference => {
             (OPEN_TITLE, OPEN_TITLE_EN)
         }
         Pick::Folder | Pick::PluginPlace => (FOLDER_TITLE, FOLDER_TITLE_EN),
@@ -69,6 +69,9 @@ pub enum Pick {
     ExportFolder,
     /// The open window again, for the picture of an export's 「曲の情報」 (round 12 F2).
     Picture,
+    // round 13 P3
+    /// The open window again, for the file of 「参考曲」: one of the audio files that read.
+    Reference,
 }
 
 /// The ending of the files the SF2 window offers.
@@ -110,7 +113,7 @@ mod imp {
         answer: impl FnOnce(Vec<PathBuf>) + 'static,
     ) {
         let action = match pick {
-            Pick::SongFile | Pick::Sf2 | Pick::Audio { .. } | Pick::Picture => {
+            Pick::SongFile | Pick::Sf2 | Pick::Audio { .. } | Pick::Picture | Pick::Reference => {
                 gtk::FileChooserAction::Open
             }
             Pick::Folder | Pick::PluginPlace | Pick::ExportFolder => {
@@ -161,6 +164,16 @@ mod imp {
             filter.set_name(Some(&endings.map(|e| format!("*.{e}")).join(" ")));
             dialog.add_filter(filter);
             dialog.set_select_multiple(many);
+        }
+        if pick == Pick::Reference {
+            // wav, flac, mp3 and ogg (spec 3, P3 of round 13): the audio files that read.
+            let endings = meloet_protocol::AUDIO_EXTENSIONS;
+            let filter = gtk::FileFilter::new();
+            for pattern in patterns(&endings) {
+                filter.add_pattern(&pattern);
+            }
+            filter.set_name(Some(&endings.map(|e| format!("*.{e}")).join(" ")));
+            dialog.add_filter(filter);
         }
         if pick == Pick::Picture {
             let filter = gtk::FileFilter::new();

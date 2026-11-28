@@ -93,6 +93,8 @@ export type { PluginsView } from "./generated/PluginsView";
 export type { QuantizeAlign } from "./generated/QuantizeAlign";
 export type { QuantizeSettings } from "./generated/QuantizeSettings";
 export type { RecordingView } from "./generated/RecordingView";
+export type { ReferenceState } from "./generated/ReferenceState";
+export type { ReferenceView } from "./generated/ReferenceView";
 export type { ReturnView } from "./generated/ReturnView";
 export type { SamplePlaying } from "./generated/SamplePlaying";
 export type { ScaleMode } from "./generated/ScaleMode";

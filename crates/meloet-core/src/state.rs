@@ -8,6 +8,8 @@ mod buttons;
 mod export;
 mod pack;
 mod recovery;
+// round 13 P3
+mod reference;
 mod songs;
 mod ties;
 mod typed;
@@ -368,6 +370,15 @@ pub enum Input {
         velocity: u8,
         down: bool,
     },
+    // round 13 P3
+    /// The answer to [`Effect::PickReference`]; `None` when the window was put away.
+    ReferencePicked(Option<PathBuf>),
+    /// From the thread that makes the reference ready: the answer to
+    /// [`Effect::PrepareReference`].
+    Reference(crate::reference::ReferenceNews),
+    /// From the telemetry thread: the song's integrated loudness (LUFS) in the play going on,
+    /// once enough of it was measured (`analysis::Readings::song_lufs`).
+    SongLoudness(f32),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -764,6 +775,27 @@ pub enum Effect {
     /// 「モノで聞く」 (round 12 M3), for the engine that plays only (never an export's): only
     /// while a stream is open; [`Input::AudioOpened`] says it again.
     MonoListen(bool),
+    // round 13 P3
+    /// The PC's open window for the reference: wav, flac, mp3 or ogg. Answer with
+    /// [`Input::ReferencePicked`].
+    PickReference,
+    /// Make the file at `path` ready to be heard at `rate`, off the core thread; a later
+    /// ticket gives up the one before. Answer with [`Input::Reference`].
+    PrepareReference {
+        ticket: u64,
+        path: PathBuf,
+        rate: u32,
+    },
+    /// The reference's audio for the read-ahead thread and the engine that plays (never an
+    /// export's): its ring and its one clip; `None`: none. Only while a stream is open at
+    /// its rate; [`Input::AudioOpened`] has it said again.
+    ReferenceAudio(Option<crate::reference::Prepared>),
+    /// The 「参考曲」 toggle and the reference's gain (linear), for the engine that plays.
+    /// Only while a stream is open; said again after [`Input::AudioOpened`].
+    ReferenceHeard {
+        on: bool,
+        gain: f32,
+    },
 }
 
 pub struct Model {
@@ -895,6 +927,8 @@ pub struct Model {
     lyrics: crate::settings::LyricsSettings,
     /// 「モノで聞く」 (round 12, M3): only for listening; not kept anywhere, off at the start.
     mono_listen: bool,
+    // round 13 P3
+    reference: reference::ReferenceSide,
     /// 「ことば / Language」 (round 12, D4) as the settings have it.
     language: Option<meloet_protocol::Language>,
     /// The PC's language: the screen's until one is chosen. Japanese unless told
@@ -1032,6 +1066,7 @@ impl Model {
             spectrum: settings.spectrum,
             lyrics: settings.lyrics,
             mono_listen: false,
+            reference: reference::ReferenceSide::default(),
             language: settings.language,
             pc_language: meloet_protocol::Language::Ja,
             tuner: settings.tuner,
@@ -1091,8 +1126,10 @@ impl Model {
         let mixer = self.mixer_is_open();
         crate::analysis::Wants {
             spectrum: self.spectrum || mixer,
-            loudness: mixer,
+            // The song's loudness is what a reference is made as loud as.
+            loudness: mixer || self.reference_ready(),
             tuner: self.tuner.then(|| self.play.shown_vocal()).flatten(),
+            reference: self.spectrum && self.reference_heard(),
         }
     }
 
@@ -1163,6 +1200,7 @@ impl Model {
                     });
                     self.play.stream_opened(&mut effects);
                     effects.push(Effect::MonoListen(self.mono_listen));
+                    self.reference_opened();
                     self.play.set_plug_rate(sample_rate, &mut effects);
                 }
             }
@@ -1516,6 +1554,9 @@ impl Model {
                     self.notice = said;
                 }
             }
+            Input::ReferencePicked(path) => self.reference_picked(path),
+            Input::Reference(news) => self.reference_news(news),
+            Input::SongLoudness(lufs) => self.song_loudness(lufs),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1575,6 +1616,7 @@ impl Model {
         self.audio_follow(&mut effects);
         self.bounce_follow(&mut effects);
         self.play.want_voice(&mut effects);
+        self.reference_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
         if !self.ai_batch_open() {
@@ -2756,6 +2798,9 @@ impl Model {
                 self.play.remove_knob_tie(channel, cc, effects);
             }
             Command::SetKey { insert, source } => self.play.set_key(insert, source, effects),
+            Command::ChooseReference => self.choose_reference(effects),
+            Command::RemoveReference => self.remove_reference(),
+            Command::SetReference { on } => self.set_reference_on(on),
         }
         None
     }
@@ -3259,6 +3304,7 @@ impl Model {
             transport: {
                 let mut transport = self.play.transport_view(self.open.is_some());
                 transport.can_record &= !self.measuring();
+                transport.reference = self.reference_view();
                 transport
             },
             arrange: ArrangeView {
@@ -3530,6 +3576,9 @@ impl Model {
         if self.bands.side_is_open(SidePanel::Params)
             && let Some(m) = self.play.param_status()
         {
+            return Some(m);
+        }
+        if let Some(m) = self.reference_status() {
             return Some(m);
         }
         if self.mono_listen {

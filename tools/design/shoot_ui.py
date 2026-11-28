@@ -370,6 +370,9 @@ BOARDS = {
     # The bars at bars 10 and 100 (the position readout grows by one and two characters).
     "spectrumBar10": None,
     "spectrumBar100": None,
+    # Round 13 P3: 「参考曲」 on while the song plays, and its ▾ (the proposal page is not a board).
+    "r13P3": None,
+    "r13P3Menu": None,
     # Round 12 M3: 「仕上げのメーター」 right of the master strip; with 「モノで聞く」 on; stopped with nothing heard (the mock is in the same file).
     "finishMeters": None,
     "finishMetersMono": None,
@@ -973,6 +976,7 @@ CLICKS = {
     "meterFlagMenu": ("tempo", "js:" + CONTEXT_FLAG),
     "vocalInputMenu": ("vocalTrack", '[data-test="track-input"]'),
     "metronomeWindow": ("metronome", '[data-test="transport-metronome-stub"]'),
+    "r13P3Menu": ("r13P3", '[data-test="transport-reference-stub"]'),
     "arpWindow": ("arpSettings", '[data-test="arp-open"]'),
     "r13V2Window": ("r13V2", '[data-test="monitor-fx-open"]'),
     "presetsMenu": ("presets", '[data-test="preset-button"]'),
@@ -1150,6 +1154,8 @@ ONLY = {
     "spectrum": [(1024, 640, 100), (1280, 800, 100), (1280, 800, 125), (1920, 1080, 100), (1920, 1080, 125)],
     "spectrumBar10": [(1024, 640, 100), (1280, 800, 100)],
     "spectrumBar100": [(1024, 640, 100), (1280, 800, 100)],
+    "r13P3": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],
+    "r13P3Menu": [(1280, 800, 100)],
     "finishMeters": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],
     "finishMetersMono": [(1280, 800, 100)],
     "finishMetersSilent": [(1280, 800, 100)],

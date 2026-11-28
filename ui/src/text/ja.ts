@@ -1141,6 +1141,23 @@ export const texts = {
   // R1 (round 12): what was played while not recording becomes a clip.
   "transport.keepPlayed": e("さっきのを残す", "user:2026-11-23"),
   "msg.nothingToKeep": e("残せる演奏がありません", "user:2026-11-23"),
+  // P3 (round 13): the reference, heard in place of the song while it plays.
+  "transport.reference": e("参考曲", "spec:3"),
+  "transport.referenceTip": e("再生しているあいだ、曲の代わりに参考曲を聞きます", "builder:2026-11-29"),
+  "transport.referenceMenu": e("参考曲のファイル", "builder:2026-11-29"),
+  "transport.referenceChoose": e("参考曲を選ぶ…", "spec:3"),
+  "transport.referenceRemove": e("外す", "spec:3"),
+  "transport.referenceLoading": e("読みこんでいます…", "builder:2026-11-29"),
+  "transport.referenceMissing": e("参考曲が見つかりません", "spec:3"),
+  "transport.referenceUnreadable": e("参考曲にできないファイルです", "builder:2026-11-29"),
+  "msg.referenceMatched": e("大きさをそろえて聞いています（{gain} dB）", "spec:3", { gain: "−3.1" }),
+  "msg.referenceUnmatched": e("曲を 3 秒ほど再生すると、大きさをそろえます", "builder:2026-11-29"),
+  "msg.referenceMissing": e("参考曲が見つかりません", "spec:3"),
+  "msg.referenceUnreadable": e(
+    "「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg）。",
+    "builder:2026-11-29",
+    { file: "好きな曲.aac" },
+  ),
   "transport.position": e("小節 . 拍 . ティック", "mock:Main"),
   "transport.time": e("時間", "mock:Main"),
   "transport.tempo": e("テンポ", "mock:Main"),

@@ -36,6 +36,8 @@ struct Shared {
 /// The audio thread's end.
 pub(crate) struct AnalysisTap {
     ring: Producer<[f32; 2]>,
+    /// Round 13 P3: the reference as it is heard, while its toggle is on.
+    reference: Producer<[f32; 2]>,
     shared: Arc<Shared>,
     playing: bool,
 }
@@ -44,11 +46,13 @@ pub(crate) struct AnalysisTap {
 /// full ([`AnalysisReader::dropped`]).
 pub struct AnalysisReader {
     ring: Consumer<[f32; 2]>,
+    reference: Consumer<[f32; 2]>,
     shared: Arc<Shared>,
 }
 
 pub(crate) fn analysis_ring(sample_rate: u32) -> (AnalysisTap, AnalysisReader) {
     let (tx, rx) = RingBuffer::new(ANALYSIS_RING_FRAMES);
+    let (reference_tx, reference_rx) = RingBuffer::new(ANALYSIS_RING_FRAMES);
     let shared = Arc::new(Shared {
         reading: AtomicBool::new(false),
         dropped: AtomicU64::new(0),
@@ -59,10 +63,15 @@ pub(crate) fn analysis_ring(sample_rate: u32) -> (AnalysisTap, AnalysisReader) {
     (
         AnalysisTap {
             ring: tx,
+            reference: reference_tx,
             shared: shared.clone(),
             playing: false,
         },
-        AnalysisReader { ring: rx, shared },
+        AnalysisReader {
+            ring: rx,
+            reference: reference_rx,
+            shared,
+        },
     )
 }
 
@@ -85,19 +94,36 @@ impl AnalysisTap {
         if !self.shared.reading.load(Relaxed) {
             return;
         }
-        let frames = left.len().min(right.len());
-        let Ok(chunk) = self.ring.write_chunk_uninit(frames) else {
+        if !put(&mut self.ring, left, right) {
+            let frames = left.len().min(right.len());
             self.shared.dropped.fetch_add(frames as u64, Relaxed);
-            return;
-        };
-        chunk.fill_from_iter(left.iter().zip(right).map(|(&l, &r)| {
-            if l.is_finite() && r.is_finite() {
-                [l, r]
-            } else {
-                [0.0, 0.0]
-            }
-        }));
+        }
     }
+
+    /// On the audio thread, once a piece while the reference's toggle is on (round 13 P3):
+    /// the reference as it is heard. A piece that does not fit is dropped; the bars of the
+    /// reference only fall a little later.
+    pub fn write_reference(&mut self, left: &[f32], right: &[f32]) {
+        if self.shared.reading.load(Relaxed) {
+            put(&mut self.reference, left, right);
+        }
+    }
+}
+
+/// Whether the piece went into the ring whole; nothing of it goes in when it does not fit.
+fn put(ring: &mut Producer<[f32; 2]>, left: &[f32], right: &[f32]) -> bool {
+    let frames = left.len().min(right.len());
+    let Ok(chunk) = ring.write_chunk_uninit(frames) else {
+        return false;
+    };
+    chunk.fill_from_iter(left.iter().zip(right).map(|(&l, &r)| {
+        if l.is_finite() && r.is_finite() {
+            [l, r]
+        } else {
+            [0.0, 0.0]
+        }
+    }));
+    true
 }
 
 impl AnalysisReader {
@@ -111,6 +137,22 @@ impl AnalysisReader {
     /// Returns how many there were.
     pub fn read(&mut self, mut take: impl FnMut(&[[f32; 2]])) -> usize {
         let Ok(chunk) = self.ring.read_chunk(self.ring.slots()) else {
+            return 0;
+        };
+        let (first, second) = chunk.as_slices();
+        let frames = first.len() + second.len();
+        for part in [first, second] {
+            if !part.is_empty() {
+                take(part);
+            }
+        }
+        chunk.commit_all();
+        frames
+    }
+
+    /// As [`AnalysisReader::read`], for the reference's ring (round 13 P3).
+    pub fn read_reference(&mut self, mut take: impl FnMut(&[[f32; 2]])) -> usize {
+        let Ok(chunk) = self.reference.read_chunk(self.reference.slots()) else {
             return 0;
         };
         let (first, second) = chunk.as_slices();

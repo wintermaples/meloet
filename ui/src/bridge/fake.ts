@@ -6,7 +6,7 @@
 import type { Transport } from "./session";
 import { LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION } from "./lane";
 import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NOTE_LEN, TAKE_VERSION } from "./take";
-import { TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "./telemetry";
+import { SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "./telemetry";
 import { TICKS_PER_QUARTER as TPQ } from "../time/ticks";
 import { FLUID, emptyLibrary, fullLibrary, lv2Key, row as pluginRow, vst3Key } from "./fakeLibrary";
 import { FAKE_TABLES, FakeParamTables, SURGE_AUTOMATED, fakeParamCount } from "./fakeParams";
@@ -29,6 +29,7 @@ import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
+import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
@@ -640,6 +641,7 @@ export function fakeState(): AppState {
       clickVolumeDb: 0,
       clickSound: "beep",
       clickWhen: "always",
+      reference: { file: null, state: "none", on: false, gainDb: null },
     },
     arrange: arrangeOf(null),
     pianoRoll: {
@@ -738,6 +740,8 @@ export interface FakeMeters {
   lufsShort?: number | null;
   lufsIntegrated?: number | null;
   truePeakDb?: number | null;
+  /** P3 (round 13): the reference's 24 bands, while its toggle is on. */
+  referenceSpectrum?: number[];
 }
 
 interface Scene {
@@ -4477,6 +4481,24 @@ SCENES.spectrumOff = spectrumScene(false);
 // The same at bars 10 and 100, where the position readout is one and two characters longer.
 SCENES.spectrumBar10 = spectrumScene(true, "10.1.000");
 SCENES.spectrumBar100 = spectrumScene(true, "100.1.000");
+// ---- round 13 P3: 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
+// status line. shoot_ui.py r13P3Menu opens its ▾.
+SCENES.r13P3 = {
+  setup(s) {
+    bandSong(s);
+    s.transport.state = "playing";
+    s.workspace.spectrum = true;
+    s.transport.reference = { ...FAKE_REFERENCE, on: true };
+  },
+  after: (s) => (s.status.message = { id: "referenceMatched", gainDb: FAKE_REFERENCE.gainDb }),
+  meters: {
+    ...QUIET,
+    loadPermille: 140,
+    master: [dbfs(-6.2), dbfs(-7)],
+    referenceSpectrum: fakeReferenceSpectrum([dbfs(-6.2), dbfs(-7)]),
+    position: playingAt("9.1.000"),
+  },
+};
 // ---- round 12 M3: 「仕上げのメーター」 right of the master strip while the band plays (the numbers of the spec's picture); with
 // 「モノで聞く」 on; and stopped with nothing heard yet (「−∞」).
 const finishScene = (how: "playing" | "mono" | "silent"): SceneDef => ({
@@ -4975,7 +4997,8 @@ export function encodeTelemetry(
 ): ArrayBuffer {
   const H = TELEMETRY_HEADER_LEN;
   const mics = m.mics ?? [];
-  const buf = new ArrayBuffer(H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length);
+  const tail = H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length;
+  const buf = new ArrayBuffer(tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0));
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
   v.setUint8(1, TELEMETRY_VERSION);
@@ -4988,7 +5011,7 @@ export function encodeTelemetry(
   v.setUint8(32, m.velocity ?? 0);
   v.setUint8(33, m.sustain ?? 0);
   v.setUint8(34, m.modulation ?? 0);
-  v.setUint8(35, (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0));
+  v.setUint8(35, (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0));
   v.setInt16(36, m.pitchBend ?? 0, true);
   v.setUint16(38, m.loadPermille ?? 0, true);
   v.setFloat32(40, m.master?.[0] ?? 0, true);
@@ -5024,6 +5047,7 @@ export function encodeTelemetry(
     v.setFloat32(H + 8 * i, l, true);
     v.setFloat32(H + 4 + 8 * i, r, true);
   }
+  (m.referenceSpectrum ?? []).forEach((band, i) => v.setUint8(tail + i, band));
   return buf;
 }
 
@@ -6356,6 +6380,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??
         reduceMonoListen(state, command) ??
+        reduceReference(state, command) ??
         reduceLanguage(state, command) ??
         reduceMonitorEffects(state, command) ??
         reduceClips27(state, command) ??

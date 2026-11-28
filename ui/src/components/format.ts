@@ -15,6 +15,12 @@ export function dbNumber(db: number): string {
   return s === "-0.0" ? "0.0" : s.replace("-", MINUS);
 }
 
+/** A gain in dB with its sign and 1 decimal place ("+2.0", "0.0", "−3.1"; round 13 P3). */
+export function signedDb(db: number): string {
+  const s = dbNumber(db);
+  return s === "0.0" || s.startsWith(MINUS) ? s : `+${s}`;
+}
+
 /** A value where 1.0 = 0 dBFS, as text like 「−8.4 dB」. 「−∞ dB」 if too small. */
 export function peakText(peak: number): string {
   const db = peakDb(peak);

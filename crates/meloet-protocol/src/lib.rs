@@ -26,6 +26,7 @@ mod patterns;
 mod presets;
 mod r13_p11;
 mod r13_p2;
+mod r13_p3;
 mod r13_p5;
 mod r13_v1;
 mod r13_v2;
@@ -85,6 +86,7 @@ pub use params::{
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
 pub use r13_p2::KeyChoice;
+pub use r13_p3::{ReferenceState, ReferenceView};
 pub use r13_p5::{KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieName, KnobTieView};
 pub use r13_p11::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
@@ -1950,6 +1952,17 @@ pub enum Command {
         insert: InsertRef,
         source: Option<u32>,
     },
+    // round 13 P3
+    /// P3 「参考曲を選ぶ…」: the PC's open window for a wav, flac, mp3 or ogg file; the one chosen
+    /// becomes the song's reference (only its place is kept). Not a step.
+    ChooseReference,
+    /// P3 「外す」: the song has no reference any more. Not a step.
+    RemoveReference,
+    /// P3 the 「参考曲」 toggle: while the song plays, what is heard is the reference instead of
+    /// the song. Nothing for `on` unless `ReferenceView::state` is `Ready`. Not a step, not kept.
+    SetReference {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3010,6 +3023,9 @@ pub struct TransportView {
     /// since the last time it was let go (`Command::KeepPlayed`). Changes only when that
     /// turns, not with every key.
     pub can_keep_played: bool,
+    // round 13 P3
+    /// P3 「参考曲」.
+    pub reference: ReferenceView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4377,6 +4393,21 @@ pub enum StatusMessage {
     /// The knob that was turned is tied: 「つまみを割り当てました：CC 21 → 2 歌 の音量」.
     KnobTied {
         tie: KnobTieName,
+    },
+    // round 13 P3
+    /// P3 while the 「参考曲」 toggle is on: 「大きさをそろえて聞いています（−3.1 dB）」 with
+    /// `gain_db`; `None` while the song's loudness is not measured yet. In place of the
+    /// summary while it stays on.
+    ReferenceMatched {
+        gain_db: Option<f32>,
+    },
+    /// P3 「参考曲が見つかりません」: the file the song names is not there.
+    ReferenceMissing {
+        file: String,
+    },
+    /// P3 the file is there and does not read as audio.
+    ReferenceUnreadable {
+        file: String,
     },
 }
 

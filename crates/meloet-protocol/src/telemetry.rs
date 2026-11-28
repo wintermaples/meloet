@@ -23,6 +23,8 @@ const MIC_FLAG_PITCH: u8 = 1 << 2;
 const FLAG_RUNNING: u8 = 1 << 0;
 const FLAG_MASTER_CLIPPED: u8 = 1 << 1;
 const FLAG_POSITION: u8 = 1 << 2;
+// round 13 P3
+const FLAG_REFERENCE: u8 = 1 << 3;
 
 /// What the listener hears at the send time. The screen goes on from it with `ticks_per_us`
 /// until the next message: `tick + (now_us - sent_us) * ticks_per_us`.
@@ -142,6 +144,11 @@ pub struct Telemetry {
     /// M3 「トゥルーピーク」: the highest since the play started, in 0.01 dBTP, or
     /// `TELEMETRY_NO_VALUE`.
     pub true_peak: i16,
+    // round 13 P3
+    /// P3: the reference as it is heard, as `spectrum`, while the 「参考曲」 toggle is on and the
+    /// bars are shown; `None` otherwise. Its 24 bytes come after the mic meters, and a flag
+    /// says they are there.
+    pub reference_spectrum: Option<[u8; SPECTRUM_BANDS]>,
 }
 
 impl Default for Telemetry {
@@ -168,6 +175,7 @@ impl Default for Telemetry {
             lufs_short: TELEMETRY_NO_VALUE,
             lufs_integrated: TELEMETRY_NO_VALUE,
             true_peak: TELEMETRY_NO_VALUE,
+            reference_spectrum: None,
         }
     }
 }
@@ -209,7 +217,10 @@ impl std::error::Error for TelemetryError {}
 
 impl Telemetry {
     pub fn encoded_len(&self) -> usize {
-        TELEMETRY_HEADER_LEN + 8 * self.track_peaks.len() + TELEMETRY_MIC_LEN * self.mics.len()
+        TELEMETRY_HEADER_LEN
+            + 8 * self.track_peaks.len()
+            + TELEMETRY_MIC_LEN * self.mics.len()
+            + self.reference_spectrum.map_or(0, |_| SPECTRUM_BANDS)
     }
 
     /// Clears `out` and writes the message into it. The caller keeps one Vec and reuses it.
@@ -240,6 +251,9 @@ impl Telemetry {
         }
         if self.transport.is_some() {
             flags |= FLAG_POSITION;
+        }
+        if self.reference_spectrum.is_some() {
+            flags |= FLAG_REFERENCE;
         }
         out.push(flags);
         out.extend_from_slice(&self.pitch_bend.to_le_bytes());
@@ -290,6 +304,9 @@ impl Telemetry {
             let pitch = mic.pitch.unwrap_or_default();
             out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], 0]);
         }
+        if let Some(bars) = &self.reference_spectrum {
+            out.extend_from_slice(bars);
+        }
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Telemetry, TelemetryError> {
@@ -304,14 +321,16 @@ impl Telemetry {
         }
         let n = usize::from(u16::from_le_bytes(at(bytes, 2)));
         let m = usize::from(u16::from_le_bytes(at(bytes, 88)));
-        let expected = TELEMETRY_HEADER_LEN + 8 * n + TELEMETRY_MIC_LEN * m;
+        let flags = bytes[35];
+        let tail = TELEMETRY_HEADER_LEN + 8 * n + TELEMETRY_MIC_LEN * m;
+        let reference = flags & FLAG_REFERENCE != 0;
+        let expected = tail + if reference { SPECTRUM_BANDS } else { 0 };
         if bytes.len() != expected {
             return Err(TelemetryError::WrongLength {
                 len: bytes.len(),
                 expected,
             });
         }
-        let flags = bytes[35];
         let state = TransportState::from_u8(bytes[64])
             .ok_or(TelemetryError::WrongTransportState(bytes[64]))?;
         let pair = |pos: usize| {
@@ -363,6 +382,7 @@ impl Telemetry {
             true_peak: i16::from_le_bytes(at(bytes, 96)),
             master_reduction: bytes[98],
             spectrum: at(bytes, 100),
+            reference_spectrum: reference.then(|| at(bytes, tail)),
         })
     }
 
@@ -388,6 +408,7 @@ impl Telemetry {
             && self.lufs_short == other.lufs_short
             && self.lufs_integrated == other.lufs_integrated
             && self.true_peak == other.true_peak
+            && self.reference_spectrum == other.reference_spectrum
     }
 }
 

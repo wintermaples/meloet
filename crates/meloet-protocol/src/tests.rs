@@ -262,6 +262,12 @@ pub(super) fn sample_state() -> AppState {
             click_sound: ClickSound::Cowbell,
             click_when: ClickWhen::RecordingOnly,
             can_keep_played: true,
+            reference: ReferenceView {
+                file: Some("好きな曲.flac".into()),
+                state: ReferenceState::Ready,
+                on: true,
+                gain_db: Some(-3.1),
+            },
         },
         arrange: ArrangeView {
             selected_clips: vec![4, 9],
@@ -614,6 +620,7 @@ fn sample_telemetry() -> Telemetry {
         lufs_short: -1320,
         lufs_integrated: TELEMETRY_NO_VALUE,
         true_peak: -140,
+        reference_spectrum: None,
     }
 }
 

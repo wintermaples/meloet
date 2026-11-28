@@ -146,6 +146,7 @@ struct Rig {
     wants: rtrb_free::Wants,
     reader: StreamReader,
     generation: u32,
+    seat: usize,
 }
 
 /// The writing end of the ring of wants, without naming the ring's crate here.
@@ -176,18 +177,23 @@ const SEAT: usize = 5;
 
 impl Rig {
     fn new(store: Arc<Store>, clips: Vec<FeedClip>) -> Rig {
+        Rig::at(SEAT, store, clips)
+    }
+
+    fn at(seat: usize, store: Arc<Store>, clips: Vec<FeedClip>) -> Rig {
         let ahead = ReadAhead::spawn(store.clone());
         let (wants, rx) = rtrb_free::Wants::new();
         ahead.set_wants(rx);
         ahead.set_map(map(), 1);
         let (writer, reader) = stream_ring(RATE);
-        ahead.set_track(SEAT, Some((writer, RATE)), clips);
+        ahead.set_track(seat, Some((writer, RATE)), clips);
         Rig {
             ahead,
             store,
             wants,
             reader,
             generation: 0,
+            seat,
         }
     }
 
@@ -195,7 +201,7 @@ impl Rig {
     fn jump(&mut self, anchor_sec: f64, frame: u64, loop_ticks: Option<(u64, u64)>) {
         self.generation += 1;
         self.wants.say(StreamWant {
-            track: SEAT as u32,
+            track: self.seat as u32,
             generation: self.generation,
             map_gen: 1,
             anchor_sec,
@@ -336,6 +342,38 @@ fn the_turns_of_the_loop_are_laid_out_ahead() {
             sample(2, song - 30_000)
         };
         assert_eq!(frame[0], want, "frame {f}");
+    }
+}
+
+#[test]
+fn the_reference_goes_down_and_up_again_where_the_loop_turns() {
+    let mut rig = Rig::at(
+        meloet_engine::REFERENCE_SEAT,
+        Store::new(),
+        vec![clip(0, 900_000, 1, 0)],
+    );
+    rig.jump(0.25, 0, Some((1_920, 3_840)));
+    rig.wait_full(96_000);
+    let (out, missing) = rig.read(0, 96_000);
+    assert_eq!(missing, 0);
+    // 5 ms at 48 kHz each way, around frame 36000 (and every 24000 after it).
+    let turn = 240;
+    for (f, frame) in out.iter().enumerate() {
+        let f = f as u64;
+        let (song, gain) = if f < 36_000 {
+            let left = 36_000 - f;
+            (12_000 + f, (left.min(turn) as f32) / turn as f32)
+        } else {
+            let into = (f - 36_000) % 24_000;
+            let near = (24_000 - into).min(into + 1).min(turn);
+            (24_000 + into, near as f32 / turn as f32)
+        };
+        let want = sample(1, song) * gain;
+        assert!(
+            (frame[0] - want).abs() <= want.abs() * 1e-6,
+            "frame {f}: {} {want}",
+            frame[0]
+        );
     }
 }
 

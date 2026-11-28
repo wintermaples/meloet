@@ -15,7 +15,7 @@
 //! ([`Analysis::set_input`]), while 「チューナー」 is on and a vocal track is shown.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI16, AtomicU8, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI16, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -39,6 +39,10 @@ pub const ANALYSIS_TICK: Duration = Duration::from_millis(10);
 /// by the time: longer than a block of the largest quantum the PC may force (8192 at 44.1 kHz).
 const STALLED_WAKES: u32 = 20;
 
+/// Round 13 P3: how much of a play is measured before its loudness is what a reference is
+/// made as loud as.
+const SONG_LUFS_AFTER_S: u32 = 3;
+
 /// What the analysis found last, in the telemetry's units. Only the analysis thread writes.
 pub struct Readings {
     spectrum: [AtomicU8; SPECTRUM_BANDS],
@@ -49,6 +53,12 @@ pub struct Readings {
     frames: AtomicU64,
     /// The tuner's reading ([`tuner_word`]).
     tuner: AtomicU64,
+    // round 13 P3
+    /// The bars of the reference as it is heard, while they are worked.
+    reference: [AtomicU8; SPECTRUM_BANDS],
+    reference_on: AtomicBool,
+    /// `lufs_integrated` once [`SONG_LUFS_AFTER_S`] of the play were measured.
+    song_lufs: AtomicI16,
 }
 
 impl Default for Readings {
@@ -60,6 +70,9 @@ impl Default for Readings {
             true_peak: AtomicI16::new(TELEMETRY_NO_VALUE),
             frames: AtomicU64::new(0),
             tuner: AtomicU64::new(0),
+            reference: std::array::from_fn(|_| AtomicU8::new(0)),
+            reference_on: AtomicBool::new(false),
+            song_lufs: AtomicI16::new(TELEMETRY_NO_VALUE),
         }
     }
 }
@@ -93,6 +106,18 @@ impl Readings {
     pub fn tuner(&self) -> TunerReading {
         tuner_reading(self.tuner.load(Relaxed))
     }
+
+    /// Round 13 P3: the reference's 24 bands as `spectrum`, while they are worked.
+    pub fn reference_spectrum(&self) -> Option<[u8; SPECTRUM_BANDS]> {
+        (self.reference_on.load(Relaxed))
+            .then(|| std::array::from_fn(|band| self.reference[band].load(Relaxed)))
+    }
+
+    /// Round 13 P3: the integrated loudness of the play going on in 0.01 LU, once
+    /// [`SONG_LUFS_AFTER_S`] of it were measured; `TELEMETRY_NO_VALUE` before.
+    pub fn song_lufs(&self) -> i16 {
+        self.song_lufs.load(Relaxed)
+    }
 }
 
 /// A reading of the tuner in one word, so that the track and its pitch are read together:
@@ -124,10 +149,14 @@ fn tuner_reading(word: u64) -> TunerReading {
 pub struct Wants {
     /// The 24 bands: 「音の動きを見せる」 (E7), or the mixer's 「仕上げのメーター」 (M3).
     pub spectrum: bool,
-    /// The loudness and the true peak: 「仕上げのメーター」.
+    /// The loudness and the true peak: 「仕上げのメーター」, and a reference that can be heard
+    /// (round 13 P3: it is made as loud as the song).
     pub loudness: bool,
     /// The pitch of what comes into this vocal track, from these channels: 「チューナー」.
     pub tuner: Option<(TrackId, VocalInput)>,
+    // round 13 P3
+    /// The reference's bands: its toggle is on and 「音の動きを見せる」 is.
+    pub reference: bool,
 }
 
 enum Msg {
@@ -218,6 +247,11 @@ struct Side {
     /// Wakes in a row that found no frames.
     idle: u32,
     tuner: Tuner,
+    // round 13 P3
+    reference: Spectrum,
+    reference_on: bool,
+    /// Frames of the play going on fed to the loudness.
+    play_fed: usize,
 }
 
 impl Side {
@@ -235,6 +269,9 @@ impl Side {
             unread: 0,
             idle: 0,
             tuner: Tuner::default(),
+            reference: Spectrum::new(0),
+            reference_on: false,
+            play_fed: 0,
         }
     }
 
@@ -246,6 +283,7 @@ impl Side {
                     self.set_spectrum(wants.spectrum);
                     self.set_loudness(wants.loudness);
                     self.tuner.want(wants.tuner);
+                    self.set_reference(wants.reference);
                 }
                 Ok(Msg::Input(input)) => self.tuner.set_input(input),
                 Ok(Msg::Quit) | Err(RecvTimeoutError::Disconnected) => return,
@@ -271,6 +309,14 @@ impl Side {
         }
     }
 
+    fn set_reference(&mut self, on: bool) {
+        if on != self.reference_on {
+            self.reference_on = on;
+            self.reference.restart(self.sample_rate);
+            self.write_spectrum();
+        }
+    }
+
     fn set_loudness(&mut self, on: bool) {
         if on != self.loudness_on {
             self.loudness_on = on;
@@ -286,6 +332,7 @@ impl Side {
     /// What was heard before does not join what comes next.
     fn afresh(&mut self) {
         self.spectrum.restart(self.sample_rate);
+        self.reference.restart(self.sample_rate);
         self.write_spectrum();
         if self.loudness_on {
             self.restart_loudness();
@@ -299,6 +346,7 @@ impl Side {
             _ => self.loudness = Loudness::new(self.sample_rate),
         }
         self.unread = 0;
+        self.play_fed = 0;
         self.write_loudness();
     }
 
@@ -323,6 +371,7 @@ impl Side {
             if let Some(loudness) = &mut self.loudness {
                 loudness.start_play();
                 self.unread = 0;
+                self.play_fed = 0;
                 self.write_loudness();
             }
         }
@@ -345,8 +394,19 @@ impl Side {
                 }
             })
         }) + dropped_frames;
+        let (reference_on, reference) = (self.reference_on, &mut self.reference);
+        let reference_frames = self.reader.as_mut().map_or(0, |r| {
+            r.read_reference(|frames| {
+                if reference_on {
+                    reference.push(frames);
+                }
+            })
+        });
         self.readings.frames.fetch_add(frames as u64, Relaxed);
         self.unread += fed;
+        if playing {
+            self.play_fed += fed;
+        }
         // The readings sum the last 3 s: ten times a second is often enough.
         if self.unread >= (self.sample_rate / 10).max(1) as usize {
             self.unread = 0;
@@ -357,10 +417,13 @@ impl Side {
         } else {
             0
         };
-        if spectrum_on {
-            if self.idle > STALLED_WAKES {
-                self.spectrum.fall_for(ANALYSIS_TICK);
-            }
+        if self.reference_on && reference_frames == 0 && self.idle > STALLED_WAKES {
+            self.reference.fall_for(ANALYSIS_TICK);
+        }
+        if spectrum_on && self.idle > STALLED_WAKES {
+            self.spectrum.fall_for(ANALYSIS_TICK);
+        }
+        if spectrum_on || self.reference_on {
             self.write_spectrum();
         }
         if self.idle == STALLED_WAKES + 1
@@ -387,6 +450,9 @@ impl Side {
             hundredths(loudness.and_then(Loudness::true_peak_db)),
             Relaxed,
         );
+        let settled = self.play_fed >= (SONG_LUFS_AFTER_S * self.sample_rate) as usize;
+        let song = loudness.filter(|_| settled).and_then(Loudness::integrated);
+        r.song_lufs.store(hundredths(song), Relaxed);
     }
 
     fn write_spectrum(&self) {
@@ -394,6 +460,11 @@ impl Side {
         for (band, bar) in self.readings.spectrum.iter().zip(bars) {
             band.store(bar, Relaxed);
         }
+        let bars = self.reference.bars();
+        for (band, bar) in self.readings.reference.iter().zip(bars) {
+            band.store(bar, Relaxed);
+        }
+        (self.readings.reference_on).store(self.reference_on, Relaxed);
     }
 }
 

@@ -3,6 +3,7 @@ import type { ClickSound } from "./ClickSound";
 import type { ClickWhen } from "./ClickWhen";
 import type { RecordingFaults } from "./RecordingFaults";
 import type { RecordingView } from "./RecordingView";
+import type { ReferenceView } from "./ReferenceView";
 import type { TransportState } from "./TransportState";
 import type { VocalRecordingView } from "./VocalRecordingView";
 
@@ -72,4 +73,8 @@ clickWhen: ClickWhen,
  * since the last time it was let go (`Command::KeepPlayed`). Changes only when that
  * turns, not with every key.
  */
-canKeepPlayed: boolean, };
+canKeepPlayed: boolean, 
+/**
+ * P3 「参考曲」.
+ */
+reference: ReferenceView, };

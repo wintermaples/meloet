@@ -106,6 +106,10 @@ struct Places {
     redone: Vec<[u8; 16]>,
     /// How many times [`AudioStore::drop_cache`] was called.
     drops: u64,
+    // round 13 P3
+    /// The reference's audio at the engine's rate (`crate::reference::Prepared`): its uid,
+    /// which no audio of the song has, and the wav it is read from.
+    reference: Option<([u8; 16], PathBuf)>,
 }
 
 /// A name of the audio table is followed only as a plain file name.
@@ -479,9 +483,23 @@ impl AudioStore {
     }
 }
 
+impl AudioStore {
+    /// Round 13 P3: the reference's audio, for the read-ahead thread; `None`: no reference.
+    pub fn set_reference(&self, reference: Option<([u8; 16], PathBuf)>) {
+        self.lock().reference = reference;
+        self.touch();
+    }
+}
+
 impl PcmStore for AudioStore {
     fn open(&self, uid: &[u8; 16], sample_rate: u32) -> Option<Box<dyn PcmFile>> {
         let places = self.lock();
+        if let Some((_, path)) = places.reference.as_ref().filter(|(u, _)| u == uid) {
+            let path = path.clone();
+            drop(places);
+            let wav = wav::WavPcm::open(&path).ok()?;
+            return (wav.sample_rate() == sample_rate).then(|| Box::new(wav) as Box<dyn PcmFile>);
+        }
         let name = &places.sources.iter().find(|(u, _)| u == uid)?.1;
         let path = places.find(name)?;
         drop(places);

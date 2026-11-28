@@ -1113,6 +1113,15 @@ struct SessionFile {
     /// Round 13 V2 (`monitor.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     monitor_effects: Vec<serde_json::Value>,
+    // round 13 P3
+    /// 「参考曲」: the whole path of its file on the PC. Left out without one; one that is not
+    /// a whole path, or not text, is skipped.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    reference: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1403,6 +1412,9 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .chain(s.master_lane_folded.then(wave3::master_fold_file))
                 .collect(),
             monitor_effects: monitor::monitor_fx_file(&s.monitor_fx, doc),
+            reference: (s.reference.as_deref())
+                .and_then(|p| p.to_str())
+                .map(str::to_owned),
         },
     };
     let mut bytes = serde_json::to_vec(&file).expect("a song always serializes");
@@ -1969,6 +1981,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             })
             .collect(),
         monitor_fx: monitor::monitor_fx_of(s.monitor_effects, &doc),
+        reference: (s.reference.map(PathBuf::from)).filter(|p| p.is_absolute()),
     };
     Some(Song { doc, session })
 }

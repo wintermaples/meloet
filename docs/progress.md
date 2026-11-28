@@ -56,6 +56,7 @@ Items from rounds 7 and 8 that are still open. Older items that rounds 7 and 8 d
 
 - `readahead::tests::other_audio_for_the_same_clips_comes_in_over_ten_ms_where_the_ring_ends` (only on a busy PC, the number of swaps is 3 where the test waits for 2). On 2026-11-24 it failed once in a full `check-all.sh` with no helper building (load about 7), then 0 of 6 full runs of the crate's tests and 0 of 20 alone.
 - `meloet-midi`: `plugging_and_unplugging_after_start_is_reported_with_the_same_id` (the port name came out as `…:portet`).
+- `meloet-midi`: `a_failed_thread_says_stopped_last_and_its_sink_starts_again` (sequencer.rs:494, 1 where 2 was waited for): failed once in a full `check-all.sh` on 2026-11-28, then 3 of 3 alone and the next full run passed.
 - Seen in round 12 on a busy PC (they pass alone): `meloet-ai --test analyze` and `--test link` ("another measurement is running"; perhaps a race of `Worker::ai_jobs` between two measurements of one test), `meloet-ai` `track_ids::lists_take_numbers_and_ids_together`, `meloet-core` `sounds::fetch_tests::a_stopped_fetch_keeps_its_part_and_goes_on_later`.
 
 ### Sound and timing

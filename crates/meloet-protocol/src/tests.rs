@@ -224,6 +224,11 @@ pub(super) fn sample_state() -> AppState {
                 name: "サビ".into(),
                 as_now: true,
             }],
+            punch_range: Some(TickSpan {
+                start: 7_680,
+                end: 15_360,
+            }),
+            punch_on: true,
         },
         timeline: sample_timeline(),
         transport: TransportView {

@@ -1461,6 +1461,89 @@ fn the_tracks_muted_while_recording_can_change() {
 }
 
 #[test]
+fn a_recording_with_a_range_mutes_the_tracks_only_inside_it() {
+    for block in [64, 256, 1024] {
+        let mut rig = Rig::new(block, 0);
+        let mut tape = rig.tape(0);
+        // A note on every beat that lasts to the next: one is held over each edge.
+        let song: Vec<_> = (0..16u64)
+            .flat_map(|i| [(i * Q + Q / 2, on(60)), (i * Q + Q + Q / 2 - 10, off(60))])
+            .collect();
+        rig.sequence(0, &song);
+        rig.send(EngineCommand::RecordRange {
+            start: BAR,
+            end: 2 * BAR,
+        });
+        rig.send(EngineCommand::Record {
+            from: 0,
+            count_in_beats: 0,
+            muted: [0].into_iter().collect(),
+        });
+        rig.run(frame_of(3 * BAR, 0, 12_000));
+        let got = drain(&mut tape);
+        let (start, end) = (frame_of(BAR, 0, 12_000), frame_of(2 * BAR, 0, 12_000));
+        let inside: Vec<_> = (got.iter())
+            .filter(|(frame, _)| (start..end).contains(frame))
+            .collect();
+        assert_eq!(
+            inside,
+            [&(start, off(60))],
+            "block {block}: the held note is let go on the range's start, and nothing sounds inside"
+        );
+        let before = got.iter().filter(|(frame, _)| *frame < start).count();
+        assert_eq!(before, 7, "block {block}: plays before the range");
+        // The note that began inside the range is not started late.
+        let first_after = (got.iter()).find(|(frame, e)| *frame >= end && *e == on(60));
+        assert_eq!(
+            first_after,
+            Some(&(frame_of(2 * BAR + Q / 2, 0, 12_000), on(60))),
+            "block {block}: picks up after the range"
+        );
+
+        // The range was for that recording only.
+        rig.send(EngineCommand::Record {
+            from: 0,
+            count_in_beats: 0,
+            muted: [0].into_iter().collect(),
+        });
+        rig.run(RATE);
+        let again = drain(&mut tape);
+        assert!(!again.iter().any(|e| e.1 == on(60)), "block {block}");
+    }
+}
+
+#[test]
+fn a_recording_begun_while_playing_takes_the_range_too() {
+    let mut rig = Rig::new(256, 0);
+    let mut tape = rig.tape(0);
+    let song: Vec<_> = (0..16u64)
+        .flat_map(|i| [(i * Q, on(60)), (i * Q + Q - 10, off(60))])
+        .collect();
+    rig.sequence(0, &song);
+    rig.send(EngineCommand::Play { from: 0 });
+    rig.run(frame_of(Q / 2, 0, 12_000));
+    rig.send(EngineCommand::RecordRange {
+        start: BAR,
+        end: 2 * BAR,
+    });
+    rig.send(EngineCommand::RecordHere {
+        muted: [0].into_iter().collect(),
+    });
+    rig.run(frame_of(3 * BAR, 0, 12_000) - rig.frames);
+    let got = drain(&mut tape);
+    let (start, end) = (frame_of(BAR, 0, 12_000), frame_of(2 * BAR, 0, 12_000));
+    let ons = |from: u64, to: u64| {
+        (got.iter())
+            .filter(|(frame, e)| (from..to).contains(frame) && *e == on(60))
+            .count()
+    };
+    assert_eq!(
+        (ons(0, start), ons(start, end), ons(end, u64::MAX)),
+        (4, 0, 4)
+    );
+}
+
+#[test]
 fn locate_while_playing_moves_and_chases() {
     let mut rig = Rig::new(256, 0);
     let mut tape = rig.tape(0);

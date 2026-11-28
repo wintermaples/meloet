@@ -5,6 +5,7 @@ use crate::song::{CC_MODULATION, CC_SUSTAIN, ControlPoint, ControlValue, Note};
 use crate::time::TickRange;
 
 mod overdub;
+mod punch;
 pub use overdub::overdub_recording;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

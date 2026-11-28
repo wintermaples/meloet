@@ -1865,6 +1865,8 @@ impl Model {
                 effects.push(Effect::SaveSettings(self.settings()));
             }
             Command::ToggleLoop => self.play.toggle_loop(effects),
+            Command::TogglePunch => self.play.toggle_punch(),
+            Command::SetPunchRange { start, end } => self.play.set_punch_range(start, end),
             Command::SetLoop { from_bar, to_bar } => self.play.set_loop(from_bar, to_bar, effects),
             Command::SelectClip { clip } => {
                 let before = self.play.selected_vocal();
@@ -3512,6 +3514,8 @@ fn song_view(
         loop_on: song.session.loop_on,
         file,
         mute_sets: play.mute_sets_view(),
+        punch_range: play.punch_span(),
+        punch_on: song.session.punch_on,
     }
 }
 

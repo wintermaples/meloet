@@ -357,6 +357,7 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
         loop_range: None,
         roll: Some((0.0, 0.0)),
         laps: Vec::new(),
+        punch: None,
     };
     let rec_note = RecNote::new(None, 48_000, RecordFormat::Bits24, files, marks);
     write_note(&dir, &rec_note).unwrap();

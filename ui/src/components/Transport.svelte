@@ -399,6 +399,14 @@
       use:term={"ループ"}
       onclick={() => send({ type: "toggleLoop" })}>{t("transport.loop")}{@render key(3)}</button
     >
+    <!-- V4 (round 13): right of 「ループ」 (spec 3), so 「重ねる」 comes after it. Never hides, as 「ループ」; no key. -->
+    <button
+      class="m-btn"
+      class:on={song.punchOn}
+      aria-pressed={song.punchOn}
+      data-test="transport-punch"
+      onclick={() => send({ type: "togglePunch" })}>{t("transport.punch")}</button
+    >
     {#if parts.overdub}
       <!-- Stays accent while recording (7 A-27); no key for now. -->
       <button

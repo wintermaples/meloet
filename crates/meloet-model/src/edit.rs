@@ -136,6 +136,29 @@ pub fn add_recording(
     takes: Vec<NewTake>,
     active: usize,
 ) -> Result<(Edit, RecordingAdded), EditError> {
+    add_recording_cut(doc, track, takes, active, false)
+}
+
+/// As [`add_recording`] for a recording with 「パンチ」, whose takes fill the place recorded
+/// (spec 3, V4): a clip that reaches over an edge of that place is first cut there
+/// ([`crate::arrange::split_clips`]), so only what lies inside is merged with the takes and
+/// the clips outside stay as they are.
+pub fn add_punch_recording(
+    doc: &Doc,
+    track: TrackId,
+    takes: Vec<NewTake>,
+    active: usize,
+) -> Result<(Edit, RecordingAdded), EditError> {
+    add_recording_cut(doc, track, takes, active, true)
+}
+
+fn add_recording_cut(
+    doc: &Doc,
+    track: TrackId,
+    takes: Vec<NewTake>,
+    active: usize,
+    cut: bool,
+) -> Result<(Edit, RecordingAdded), EditError> {
     let ti = track_index(doc, track)?;
     if doc.tracks[ti].kind.is_vocal() {
         return Err(EditError::NotKeys);
@@ -156,17 +179,19 @@ pub fn add_recording(
         .expect("not empty");
 
     let old = &doc.tracks[ti];
-    let (hit, mut clips): (Vec<_>, Vec<_>) = old
-        .clips
-        .iter()
-        .cloned()
+    let mut ids = Ids(doc.next_id);
+    let before = match cut {
+        true => crate::arrange::cut_at_edges(&old.clips, new_range, &mut ids)?,
+        false => old.clips.clone(),
+    };
+    let (hit, mut clips): (Vec<_>, Vec<_>) = before
+        .into_iter()
         .partition(|c| c.range().overlaps(new_range));
     let range = hit
         .iter()
         .map(|c| c.range())
         .fold(new_range, TickRange::union);
 
-    let mut ids = Ids(doc.next_id);
     let (id, name) = match hit.first() {
         Some(c) => (c.id, c.name.clone()),
         None => (ClipId(ids.next()?), old.name.clone()),

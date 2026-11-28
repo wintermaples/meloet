@@ -1121,6 +1121,9 @@ export const texts = {
   "transport.stop": e("停止", "mock:Main"),
   "transport.record": e("録音", "mock:Main"),
   "transport.loop": e("ループ", "mock:Main"),
+  // V4 (round 13): punch in. The switch, and the name of the red range on the ruler.
+  "transport.punch": e("パンチ", "spec:3"),
+  "arrange.punchRange": e("録音の範囲", "spec:3"),
   // The overdub switch (mock P10-Overdub, option A; the owner kept the mock's words).
   "transport.overdub": e("重ねる", "user:2026-11-23"),
   // R1 (round 12): what was played while not recording becomes a clip.

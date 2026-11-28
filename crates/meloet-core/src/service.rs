@@ -4283,10 +4283,15 @@ fn telemetry_loop(
             return_peaks: [meters.take_return_peak(0), meters.take_return_peak(1)],
             track_peaks,
             mics: {
-                let (mics, clipped) = input::mic_meters(shared);
+                let (mut mics, clipped) = input::mic_meters(shared);
                 if clipped && said_loud.is_none_or(|at: Instant| at.elapsed() >= MIC_LOUD_EVERY) {
                     said_loud = Some(Instant::now());
                     let _ = tx.send(Msg::Input(Input::MicClipped, None));
+                }
+                if let Some((track, pitch)) = readings.tuner()
+                    && let Some(mic) = mics.iter_mut().find(|m| m.track == track.0)
+                {
+                    mic.pitch = pitch;
                 }
                 mics
             },

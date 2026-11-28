@@ -78,7 +78,11 @@ fn the_analysis_works_what_the_screen_shows() {
             height: 1080.0,
         },
     );
-    let wants = |spectrum, loudness| Wants { spectrum, loudness };
+    let wants = |spectrum, loudness| Wants {
+        spectrum,
+        loudness,
+        tuner: None,
+    };
     assert_eq!(m.analysis_wants(), wants(true, false));
     cmd(&mut m, Command::ToggleBand { band: Band::Mixer });
     assert_eq!(m.analysis_wants(), wants(true, true));

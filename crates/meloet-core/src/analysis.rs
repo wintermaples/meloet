@@ -10,6 +10,9 @@
 //! Only what the screen shows is worked ([`Analysis::want`]): the bands ([`spectrum`]) while
 //! 「音の動きを見せる」 is on or the mixer is open, the loudness ([`loudness`]) while the mixer
 //! is open. What is not worked reads 0 (the bands) or none (the loudness).
+//!
+//! The thread also works the tuner ([`tuner`], round 13 V9) from a ring of the PC's input
+//! ([`Analysis::set_input`]), while 「チューナー」 is on and a vocal track is shown.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI16, AtomicU8, AtomicU64, Ordering::Relaxed};
@@ -18,13 +21,16 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use meloet_engine::AnalysisReader;
-use meloet_protocol::{SPECTRUM_BANDS, TELEMETRY_NO_VALUE};
+use meloet_model::{TrackId, VocalInput};
+use meloet_protocol::{MicPitch, SPECTRUM_BANDS, TELEMETRY_NO_VALUE};
 
 use loudness::Loudness;
 use spectrum::Spectrum;
+use tuner::{Tuner, TunerInput, TunerReading};
 
 pub mod loudness;
 pub mod spectrum;
+pub mod tuner;
 
 /// How often the thread takes what is in the ring: a tenth of what the ring holds at 96 kHz.
 pub const ANALYSIS_TICK: Duration = Duration::from_millis(10);
@@ -41,6 +47,8 @@ pub struct Readings {
     true_peak: AtomicI16,
     /// Frames taken from the ring so far.
     frames: AtomicU64,
+    /// The tuner's reading ([`tuner_word`]).
+    tuner: AtomicU64,
 }
 
 impl Default for Readings {
@@ -51,6 +59,7 @@ impl Default for Readings {
             lufs_integrated: AtomicI16::new(TELEMETRY_NO_VALUE),
             true_peak: AtomicI16::new(TELEMETRY_NO_VALUE),
             frames: AtomicU64::new(0),
+            tuner: AtomicU64::new(0),
         }
     }
 }
@@ -79,6 +88,35 @@ impl Readings {
     pub fn frames(&self) -> u64 {
         self.frames.load(Relaxed)
     }
+
+    /// Round 13 V9: the track the tuner listens to and the pitch it hears there.
+    pub fn tuner(&self) -> TunerReading {
+        tuner_reading(self.tuner.load(Relaxed))
+    }
+}
+
+/// A reading of the tuner in one word, so that the track and its pitch are read together:
+/// bit 63 a track is listened to, bits 0..32 its id, bit 62 a pitch was found, bits 32..40
+/// the note, bits 40..48 the cents.
+fn tuner_word(reading: TunerReading) -> u64 {
+    let Some((track, pitch)) = reading else {
+        return 0;
+    };
+    let mut word = 1 << 63 | u64::from(track.0);
+    if let Some(p) = pitch {
+        word |= 1 << 62 | u64::from(p.note) << 32 | u64::from(p.cents.to_le_bytes()[0]) << 40;
+    }
+    word
+}
+
+fn tuner_reading(word: u64) -> TunerReading {
+    (word >> 63 == 1).then(|| {
+        let pitch = (word >> 62 & 1 == 1).then(|| MicPitch {
+            note: (word >> 32) as u8,
+            cents: i8::from_le_bytes([(word >> 40) as u8]),
+        });
+        (TrackId(word as u32), pitch)
+    })
 }
 
 /// What the screen shows of the analysis: only that is worked.
@@ -88,11 +126,14 @@ pub struct Wants {
     pub spectrum: bool,
     /// The loudness and the true peak: 「仕上げのメーター」.
     pub loudness: bool,
+    /// The pitch of what comes into this vocal track, from these channels: 「チューナー」.
+    pub tuner: Option<(TrackId, VocalInput)>,
 }
 
 enum Msg {
     Reader(AnalysisReader),
     Wants(Wants),
+    Input(Option<TunerInput>),
     Quit,
 }
 
@@ -129,6 +170,11 @@ impl Analysis {
     /// The reader of an engine made anew: the one before is dropped.
     pub fn set_reader(&self, reader: AnalysisReader) {
         let _ = self.tx.send(Msg::Reader(reader));
+    }
+
+    /// The PC's input was opened (its tuner ring), or closed.
+    pub fn set_input(&self, input: Option<TunerInput>) {
+        let _ = self.tx.send(Msg::Input(input));
     }
 
     /// Nothing is wanted at the start. The same again is not sent.
@@ -171,6 +217,7 @@ struct Side {
     unread: usize,
     /// Wakes in a row that found no frames.
     idle: u32,
+    tuner: Tuner,
 }
 
 impl Side {
@@ -187,6 +234,7 @@ impl Side {
             plays: 0,
             unread: 0,
             idle: 0,
+            tuner: Tuner::default(),
         }
     }
 
@@ -197,7 +245,9 @@ impl Side {
                 Ok(Msg::Wants(wants)) => {
                     self.set_spectrum(wants.spectrum);
                     self.set_loudness(wants.loudness);
+                    self.tuner.want(wants.tuner);
                 }
+                Ok(Msg::Input(input)) => self.tuner.set_input(input),
                 Ok(Msg::Quit) | Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {}
             }
@@ -320,6 +370,8 @@ impl Side {
             loudness.stop_hearing();
             self.write_loudness();
         }
+        let tuner = tuner_word(self.tuner.pump());
+        self.readings.tuner.store(tuner, Relaxed);
         frames
     }
 

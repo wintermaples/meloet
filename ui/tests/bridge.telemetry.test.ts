@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decodeTelemetry, keyIsDown, positionAt } from "../src/bridge/telemetry";
 // Both files are written by `cargo test -p meloet-protocol` from the Rust encoder.
-import expected from "./fixtures/telemetry-v5.json";
+import expected from "./fixtures/telemetry-v6.json";
 
 function fixtureBytes(): Uint8Array {
   const here = decodeURIComponent(new URL(import.meta.url).pathname);
   const dir = here.slice(0, here.lastIndexOf("/"));
-  return new Uint8Array(readFileSync(`${dir}/fixtures/telemetry-v5.bin`));
+  return new Uint8Array(readFileSync(`${dir}/fixtures/telemetry-v6.bin`));
 }
 
-describe("telemetry binary, version 5", () => {
+describe("telemetry binary, version 6", () => {
   it("(d) reads what Rust wrote", () => {
     const bytes = fixtureBytes();
     expect(bytes.length).toBe(124 + 8 * (expected.trackPeaks.length / 2) + 16 * expected.mics.length);
@@ -42,6 +42,8 @@ describe("telemetry binary, version 5", () => {
     }).toEqual(expected);
     // The sample has a reading of each kind and one with none.
     expect([expected.lufsShort, expected.lufsIntegrated, expected.truePeakDb]).toEqual([-13.2, null, -1.4]);
+    // Round 13 V9: one mic meter with the tuner's reading (A4 −12), one without.
+    expect(expected.mics.map((m) => m.pitch)).toEqual([{ note: 69, cents: -12 }, null]);
   });
 
   it("reads the same from a view that does not start at byte 0", () => {
@@ -59,7 +61,7 @@ describe("telemetry binary, version 5", () => {
     kind[0] = 2;
     expect(() => decodeTelemetry(kind)).toThrow(/kind/);
     const version = good.slice();
-    version[1] = 4;
+    version[1] = 5;
     expect(() => decodeTelemetry(version)).toThrow(/version/);
     const state = good.slice();
     state[64] = 4;

@@ -10,6 +10,7 @@ mod blobs;
 mod ffi;
 mod fix;
 mod follow;
+mod live;
 mod pitch;
 mod render;
 mod tune;
@@ -17,6 +18,7 @@ mod tune;
 pub use blobs::{BLOB_VERSION, Blob, blobs, mean_note};
 pub use fix::{FIX_MOST_SEMITONES, FIX_VERSION, Fix, fix_curve};
 pub use follow::{Follower, Latency, Seek, Step};
+pub use live::LivePitch;
 pub use pitch::{
     PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_VERSION, PitchTrack, Yin, note_of_hz, track_pitch,
 };

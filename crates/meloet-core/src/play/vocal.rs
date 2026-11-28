@@ -189,6 +189,15 @@ impl Play {
             .collect()
     }
 
+    /// The vocal track the input meter shows, with the channels it reads: the selected track
+    /// when it is one, else the first with its ● on (round 13 V9: the tuner listens to it).
+    pub fn shown_vocal(&self) -> Option<(TrackId, VocalInput)> {
+        let session = &self.song.session;
+        (session.play_target)
+            .and_then(|t| Some((t, self.vocal_input(t)?)))
+            .or_else(|| (self.vocal_tracks()).find(|(id, _)| session.armed_vocals.contains(id)))
+    }
+
     /// The selected track is a vocal track.
     pub fn vocal_selected(&self) -> bool {
         (self.song.session.play_target).is_some_and(|t| self.vocal_input(t).is_some())

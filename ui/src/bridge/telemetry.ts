@@ -1,16 +1,16 @@
-// Telemetry binary, version 5, little-endian. The layout is fixed in
+// Telemetry binary, version 6, little-endian. The layout is fixed in
 // crates/meloet-protocol/src/telemetry.rs (table: docs/architecture.md 3-3).
 
 import type { TransportState } from "./types";
 
 export const TELEMETRY_KIND = 1;
-export const TELEMETRY_VERSION = 5;
+export const TELEMETRY_VERSION = 6;
 export const TELEMETRY_HEADER_LEN = 124;
 /** The 16-bit value of `lufsShort`, `lufsIntegrated` and `truePeakDb` when there is none. */
 export const TELEMETRY_NO_VALUE = -32768;
 /** E7: the bars of `spectrum`, low to high. */
 export const SPECTRUM_BANDS = 24;
-/** One mic meter: the track's id, the peak left and right, the flags and 3 spare bytes. */
+/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and a spare byte. */
 export const TELEMETRY_MIC_LEN = 16;
 const HEADER_LEN = TELEMETRY_HEADER_LEN;
 const STATES: readonly TransportState[] = ["stopped", "countIn", "playing", "recording"];
@@ -41,6 +41,16 @@ export interface MicMeter {
   clipped: boolean;
   /** The track records two channels (「入口 1 ・ 2 ・ ステレオ」). */
   stereo: boolean;
+  /**
+   * Round 13 V9: what 「チューナー」 hears on this input: the nearest note (MIDI, 69 is A4) and the cents from it
+   * (−50..50). Only on the track the input meter shows, while the tuner is on and a pitch is found; else null.
+   */
+  pitch: MicPitch | null;
+}
+
+export interface MicPitch {
+  note: number;
+  cents: number;
 }
 
 export interface Telemetry {
@@ -116,6 +126,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
       peak: [view.getFloat32(p + 4, true), view.getFloat32(p + 8, true)],
       clipped: (micFlags & 1) !== 0,
       stereo: (micFlags & 2) !== 0,
+      pitch: (micFlags & 4) !== 0 ? { note: view.getUint8(p + 13), cents: view.getInt8(p + 14) } : null,
     });
   }
   const hundredths = (at: number): number | null => {

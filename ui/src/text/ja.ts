@@ -2714,6 +2714,10 @@ export const texts = {
   "meter.micScaleLow": e("−60", "mock:F7-VocalTrack"),
   "meter.micScaleMid": e("−12", "mock:F7-VocalTrack"),
   "meter.micScaleTop": e("0", "mock:F7-VocalTrack"),
+  // Round 13 V9: 「チューナー」 right of the dB reading; while on, the nearest note and the cents (「−」 is U+2212; 0 is 「+0」).
+  "meter.tuner": e("チューナー", "spec:3"),
+  "meter.tunerReading": e("{note} {cents}", "spec:3", { note: "A4", cents: "+12" }),
+  "meter.tunerNone": e("—", "spec:3"),
   // There is no play target (not a single keyboard track; B-94-1).
   "meter.playTargetNone": e("—", "spec:3"),
   // Sound settings ▸ advanced settings (mock F7-SettingsAdv).

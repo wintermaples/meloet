@@ -61,4 +61,8 @@ lyricsLane: boolean,
 /**
  * 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
  */
-lyricsBig: boolean, };
+lyricsBig: boolean, 
+/**
+ * 「チューナー」 is on (`Command::SetTuner`). Off at first.
+ */
+tuner: boolean, };

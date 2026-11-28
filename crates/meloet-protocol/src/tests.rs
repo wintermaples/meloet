@@ -352,6 +352,7 @@ pub(super) fn sample_state() -> AppState {
             spectrum: true,
             lyrics_lane: false,
             lyrics_big: true,
+            tuner: false,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -569,12 +570,17 @@ fn sample_telemetry() -> Telemetry {
                 peak: [0.375, 0.375],
                 clipped: false,
                 stereo: false,
+                pitch: Some(MicPitch {
+                    note: 69,
+                    cents: -12,
+                }),
             },
             MicMeter {
                 track: 0x0a0b_0c0d,
                 peak: [1.25, 0.03125],
                 clipped: true,
                 stereo: true,
+                pitch: None,
             },
         ],
         seq: 0x0102_0304,
@@ -3240,7 +3246,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b.len(), 124 + 8 * 2 + 16 * 2);
     assert_eq!(b.len(), t.encoded_len());
     assert_eq!(b[0], 1, "kind");
-    assert_eq!(b[1], 5, "version");
+    assert_eq!(b[1], 6, "version");
     assert_eq!(b[2..4], 2u16.to_le_bytes(), "track count");
     assert_eq!(b[4..8], [0x04, 0x03, 0x02, 0x01], "seq, little-endian");
     assert_eq!(b[8..16], 123_456_789_012_345u64.to_le_bytes(), "sent time");
@@ -3283,7 +3289,11 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[140..144], 6u32.to_le_bytes(), "mic 1 track");
     assert_eq!(b[144..148], 0.375f32.to_le_bytes(), "mic 1 left");
     assert_eq!(b[148..152], 0.375f32.to_le_bytes(), "mic 1 right");
-    assert_eq!(b[152..156], [0, 0, 0, 0], "mic 1 flags and spare");
+    assert_eq!(
+        b[152..156],
+        [0b100, 69, (-12i8) as u8, 0],
+        "mic 1: a pitch, A4 −12"
+    );
     assert_eq!(b[156..160], [0x0d, 0x0c, 0x0b, 0x0a], "mic 2 track");
     assert_eq!(b[160..164], 1.25f32.to_le_bytes(), "mic 2 left");
     assert_eq!(b[164..168], 0.03125f32.to_le_bytes(), "mic 2 right");
@@ -3514,7 +3524,7 @@ fn write_fixtures_for_the_ui() {
     let hundredths = |v: i16| (v != TELEMETRY_NO_VALUE).then(|| f64::from(v) / 100.0);
     let tr = t.transport.unwrap();
     write(
-        "telemetry-v5",
+        "telemetry-v6",
         &bytes,
         json!({
             "seq": t.seq,
@@ -3542,6 +3552,7 @@ fn write_fixtures_for_the_ui() {
             "mics": t.mics.iter().map(|m| json!({
                 "track": m.track, "peak": m.peak.map(f64::from),
                 "clipped": m.clipped, "stereo": m.stereo,
+                "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
             })).collect::<Vec<_>>(),
             "masterReductionDb": f64::from(t.master_reduction) / 10.0,
             "spectrum": t.spectrum,

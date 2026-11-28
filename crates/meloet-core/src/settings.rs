@@ -61,6 +61,8 @@ pub struct Settings {
     /// 「取りにいく」 was answered for the sound pack and its fetch is not over: the next start
     /// goes on with it. 「あとで」 and 「やめる」 take it back, so the next start asks again.
     pub pack_fetch: bool,
+    /// 「チューナー」 of the input meter (round 13, V9; `Command::SetTuner`).
+    pub tuner: bool,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -222,6 +224,7 @@ impl Default for Settings {
             shelf: ShelfSettings::default(),
             sound: SoundSettings::default(),
             pack_fetch: false,
+            tuner: false,
         }
     }
 }
@@ -308,6 +311,8 @@ struct OnDisk {
     measured_latency_2: Vec<MeasuredLatency>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pack_fetch: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    tuner: bool,
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -477,6 +482,7 @@ pub fn load(dir: &Path) -> Settings {
             ai_link: disk.ai_link,
             check_updates: disk.check_updates,
             pack_fetch: disk.pack_fetch,
+            tuner: disk.tuner,
             fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
                 disk.fixed_velocity
             } else {
@@ -586,6 +592,7 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         manual_latency_us: settings.sound.manual_latency_us,
         measured_latency_2: settings.sound.measured.clone(),
         pack_fetch: settings.pack_fetch,
+        tuner: settings.tuner,
     };
     let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
     text.push('\n');
@@ -728,6 +735,7 @@ mod tests {
                 }],
             },
             pack_fetch: true,
+            tuner: true,
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -814,6 +822,7 @@ mod tests {
                 shelf: ShelfSettings::default(),
                 sound: SoundSettings::default(),
                 pack_fetch: false,
+                tuner: false,
             }
         );
     }

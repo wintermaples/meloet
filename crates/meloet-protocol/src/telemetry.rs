@@ -1,4 +1,4 @@
-//! Telemetry binary, version 5, little-endian. The layout table is docs/architecture.md 3-3;
+//! Telemetry binary, version 6, little-endian. The layout table is docs/architecture.md 3-3;
 //! this file is the one place that fixes it. `ui/src/bridge/telemetry.ts` reads it.
 
 use std::fmt;
@@ -6,17 +6,19 @@ use std::fmt;
 use crate::TransportState;
 
 pub const TELEMETRY_KIND: u8 = 1;
-pub const TELEMETRY_VERSION: u8 = 5;
+pub const TELEMETRY_VERSION: u8 = 6;
 pub const TELEMETRY_HEADER_LEN: usize = 124;
 /// The value of `lufs_short`, `lufs_integrated` and `true_peak` when there is none.
 pub const TELEMETRY_NO_VALUE: i16 = i16::MIN;
 /// E7: the bars of `Telemetry::spectrum`, low to high.
 pub const SPECTRUM_BANDS: usize = 24;
-/// One mic meter: the track's id, the peak left and right, the flags and 3 spare bytes.
+/// One mic meter: the track's id, the peak left and right, the flags, the tuner's note and
+/// cents, and a spare byte.
 pub const TELEMETRY_MIC_LEN: usize = 16;
 
 const MIC_FLAG_CLIPPED: u8 = 1 << 0;
 const MIC_FLAG_STEREO: u8 = 1 << 1;
+const MIC_FLAG_PITCH: u8 = 1 << 2;
 
 const FLAG_RUNNING: u8 = 1 << 0;
 const FLAG_MASTER_CLIPPED: u8 = 1 << 1;
@@ -71,6 +73,32 @@ pub struct MicMeter {
     pub clipped: bool,
     /// The track records two channels (「入口 1 ・ 2 ・ ステレオ」).
     pub stereo: bool,
+    /// Round 13 V9: what the tuner hears on this track's input. Only on the track the input
+    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) and a pitch is found.
+    pub pitch: Option<MicPitch>,
+}
+
+/// The nearest note and how far from it, as the tuner shows it (「A4 +12」).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MicPitch {
+    /// MIDI note number (69 is A4).
+    pub note: u8,
+    /// −50..=50.
+    pub cents: i8,
+}
+
+impl MicPitch {
+    /// `note`: a MIDI note number with its fraction. `None` outside 0..=127.
+    pub fn of_note(note: f64) -> Option<MicPitch> {
+        let nearest = note.round();
+        if !(0.0..=127.0).contains(&nearest) {
+            return None;
+        }
+        Some(MicPitch {
+            note: nearest as u8,
+            cents: ((note - nearest) * 100.0).round().clamp(-50.0, 50.0) as i8,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -256,7 +284,11 @@ impl Telemetry {
             if mic.stereo {
                 flags |= MIC_FLAG_STEREO;
             }
-            out.extend_from_slice(&[flags, 0, 0, 0]);
+            if mic.pitch.is_some() {
+                flags |= MIC_FLAG_PITCH;
+            }
+            let pitch = mic.pitch.unwrap_or_default();
+            out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], 0]);
         }
     }
 
@@ -319,6 +351,10 @@ impl Telemetry {
                         peak: pair(pos + 4),
                         clipped: flags & MIC_FLAG_CLIPPED != 0,
                         stereo: flags & MIC_FLAG_STEREO != 0,
+                        pitch: (flags & MIC_FLAG_PITCH != 0).then(|| MicPitch {
+                            note: bytes[pos + 13],
+                            cents: i8::from_le_bytes([bytes[pos + 14]]),
+                        }),
                     }
                 })
                 .collect(),

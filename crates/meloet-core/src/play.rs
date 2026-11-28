@@ -603,6 +603,8 @@ pub struct Play {
     faults: Option<meloet_protocol::RecordingFaults>,
     /// What is known of the song's audio files (found, being read, missing).
     audio: audio::AudioBook,
+    /// Round 13 V5: the voices of vocal takes, for the piano roll.
+    voice: voice::VoiceBook,
     /// 「自分で残したもの」 of the PC (round 12, M1).
     user_presets: crate::presets::UserPresets,
     /// The plugins kept with their settings (round 13, P11).
@@ -674,6 +676,7 @@ impl Play {
             names: meloet_model::Language::Ja,
             faults: None,
             audio: audio::AudioBook::default(),
+            voice: voice::VoiceBook::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -2314,6 +2317,7 @@ impl Play {
             clipboard_notes: self.clipboard.len() as u32,
             patterns: self.pattern_views(),
             pattern_sample: self.pattern_sample_view(),
+            voice: self.voice_view(),
         }
     }
 
@@ -3048,6 +3052,7 @@ mod sounds;
 mod timeline;
 mod tracks;
 pub(crate) mod vocal;
+mod voice;
 pub(crate) mod wave3;
 mod windows;
 

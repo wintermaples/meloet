@@ -132,6 +132,7 @@ fn plan(
     };
     MadePlan {
         tune: None,
+        fixes: Vec::new(),
         key: [key; 32],
         clip: u32::from(key),
         audio: 100 + u32::from(key),
@@ -226,6 +227,38 @@ fn a_tuned_clip_is_made_as_long_as_it_is_with_its_voice_on_the_note() {
         let was = click_at(&file[..24_000]);
         assert!((click - was).abs() < 48.0, "{click} {was}");
     }
+}
+
+#[test]
+fn a_take_with_fixes_is_made_with_the_fixed_note_moved_and_the_other_as_it_was() {
+    use meloet_stretch::Fix;
+    let mut rig = Rig::new("maker-fix");
+    // Half a second of silence, a second at 220 Hz, a second at 330 Hz.
+    let mut file = vec![0.0f32; 24_000];
+    file.extend(voice(48_000, 220.0));
+    file.extend(voice(48_000, 330.0));
+    let uid = rig.file(1, &file);
+    let song = steady(12_000);
+    // Five beats at 120: 2.5 s. The first note goes up two semitones.
+    let fixed = MadePlan {
+        fixes: vec![Fix {
+            from: 24_000.0,
+            to: 72_000.0,
+            semitones: 2.0,
+            flatten: 0.0,
+        }],
+        ..plan(uid, 1, &song, None, (0, 5 * 1_920), 0.0)
+    };
+    rig.want(&[&fixed]);
+    rig.until_ready(fixed.key);
+    let made = rig.made(&fixed.key);
+    assert_eq!(made.len(), 120_000);
+    let moved = peak_hz(&made[33_600..62_400], 200.0, 280.0);
+    let stayed = peak_hz(&made[81_600..110_400], 300.0, 360.0);
+    println!("the fixed note {moved:.2} Hz, the other {stayed:.2} Hz");
+    let want = 220.0 * 2f64.powf(2.0 / 12.0);
+    assert!((1200.0 * (moved / want).log2()).abs() < 10.0, "{moved}");
+    assert!((1200.0 * (stayed / 330.0).log2()).abs() < 10.0, "{stayed}");
 }
 
 /// A click: a few milliseconds of a decaying 3 kHz burst starting at `at`.

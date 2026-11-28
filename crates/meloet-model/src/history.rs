@@ -556,6 +556,11 @@ pub enum StepKind {
     SetClipTune {
         clip: ClipId,
     },
+    /// 「音程を直す」 of a vocal clip (round 13, V5): the clip shows a new take with the same
+    /// audio and other fixes. The `Doc` before the step has the old take.
+    FixPitch {
+        clip: ClipId,
+    },
     /// The level, the pan or the on/off of one output set of the plugin that is the track's
     /// instrument (docs/architecture.md 20-15).
     SetPluginOutput {

@@ -544,6 +544,7 @@ fn main() {
             #[cfg(feature = "dev-hooks")]
             ui_script,
             takes::take_notes,
+            takes::voice_pitch,
             takes::peaks,
             takes::lane,
             takes::history_rows,

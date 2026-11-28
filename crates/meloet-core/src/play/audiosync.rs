@@ -163,6 +163,7 @@ mod tests {
                         first_frame: 1_000,
                         frames: 400_000,
                         sync: None,
+                        fixes: Vec::new(),
                     }),
                     offset: 0,
                 }],

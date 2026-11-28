@@ -1,0 +1,328 @@
+use std::sync::Arc;
+
+use meloet_model::song::{Clip, ClipTake, ClipTakes, Track};
+use meloet_model::{
+    AudioId, AudioShape, AudioSource, AudioTake, BlobFix, ClipId, TakeId, TrackColor, TrackId,
+    TrackKind,
+};
+use meloet_protocol::{
+    Command, PitchFix, StepName, StretchChange, VoicePitch, VoiceState, VoiceView,
+};
+use meloet_stretch::PitchTrack;
+
+use super::super::tests::{cmd, ready};
+use crate::state::{Effect, Input, Model};
+use crate::voice::{Voice, VoiceAsk, VoiceDone, VoiceKey};
+
+const Q: u64 = meloet_model::TICKS_PER_QUARTER;
+const BAR: u64 = 4 * Q;
+const CLIP: u32 = 31;
+const TAKE: u32 = 33;
+const KEY: VoiceKey = VoiceKey {
+    uid: [3; 16],
+    first_frame: 0,
+    frames: 400_000,
+};
+/// The blobs of [`voice`], by where they start.
+const FIRST: u64 = 9_360;
+const SECOND: u64 = 47_760;
+
+/// The new song (C major) with a vocal track (id 3) whose one clip (id 31) is bars 1 to 4
+/// and shows the take 33 of a file of 48 kHz.
+fn song() -> Model {
+    let mut m = ready();
+    let mut song = m.play().song().clone();
+    let keys = Track::clone(&song.doc.tracks[0]);
+    let source = Arc::new(AudioSource {
+        id: AudioId(30),
+        uid: KEY.uid,
+        file: "歌.wav".into(),
+        frames: 4_800_000,
+        sample_rate: 48_000,
+        channels: 1,
+        bits: Some(24),
+        sha256: None,
+    });
+    song.doc.tracks.push(Arc::new(Track {
+        id: TrackId(3),
+        name: "歌".into(),
+        color: TrackColor::for_index(2),
+        kind: TrackKind::Vocal {
+            input: meloet_model::VocalInput::Mono1,
+        },
+        clips: vec![Arc::new(Clip {
+            id: ClipId(CLIP),
+            name: "歌".into(),
+            start: 0,
+            end: 4 * BAR,
+            takes: ClipTakes::Vocal {
+                takes: vec![ClipTake {
+                    take: Arc::new(AudioTake {
+                        id: TakeId(TAKE),
+                        source: source.clone(),
+                        first_frame: KEY.first_frame,
+                        frames: KEY.frames,
+                        sync: None,
+                        fixes: Vec::new(),
+                    }),
+                    offset: 0,
+                }],
+                shape: AudioShape::RECORDED,
+            },
+            active: 0,
+            comp: Vec::new(),
+        })],
+        ..keys
+    }));
+    song.doc.audio = Arc::new(vec![source]);
+    song.doc.next_id = 40;
+    m.play_mut().replace_song(song, false, &mut Vec::new());
+    m
+}
+
+/// 0.2 s of silence, 0.8 s at 59.7 (a C sung 30 cents under), 0.8 s at 62.4.
+fn voice() -> Voice {
+    let mut notes = vec![f32::NAN; 20];
+    notes.extend(vec![59.7f32; 80]);
+    notes.extend(vec![62.4f32; 80]);
+    notes.extend(vec![f32::NAN; 20]);
+    let track = PitchTrack {
+        first: 0,
+        hop: 480,
+        notes,
+    };
+    Voice::new(48_000, 48_000, track)
+}
+
+fn asks(effects: &[Effect]) -> Vec<VoiceAsk> {
+    (effects.iter())
+        .filter_map(|e| match e {
+            Effect::ListenVoice(ask) => Some(*ask),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The song with the clip shown in the piano roll and its voice found.
+fn shown() -> Model {
+    let mut m = song();
+    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    let done = VoiceDone::Found(voice());
+    m.handle(Input::VoiceListened { key: KEY, done });
+    m
+}
+
+fn view(m: &Model) -> Option<VoiceView> {
+    m.view().piano_roll.voice
+}
+
+fn take(m: &Model) -> u32 {
+    view(m).unwrap().take
+}
+
+/// The shown take's fixes as (from, cents, flatten).
+fn fixes(m: &Model) -> Vec<(u64, i16, u8)> {
+    let (_, clip) = m.play().song().doc.clip(ClipId(CLIP)).unwrap();
+    let fixes = &clip.active_audio().unwrap().take.fixes;
+    fixes.iter().map(|f| (f.from, f.cents, f.flatten)).collect()
+}
+
+fn steps(m: &Model) -> u32 {
+    m.view().song.undo_count
+}
+
+fn fix(m: &mut Model, take: u32, blobs: &[u64], change: PitchFix) -> Vec<Effect> {
+    cmd(
+        m,
+        Command::FixPitch {
+            clip: CLIP,
+            take,
+            blobs: blobs.to_vec(),
+            change,
+        },
+    )
+}
+
+#[test]
+fn the_voice_of_the_shown_vocal_clip_is_asked_for_once_and_then_is_there() {
+    let mut m = song();
+    // A keys clip, or no clip, in the piano roll: no voice.
+    assert_eq!(view(&m), None);
+
+    let effects = cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    assert_eq!(
+        asks(&effects),
+        [VoiceAsk {
+            key: KEY,
+            source_rate: 48_000,
+            sample_rate: 48_000
+        }]
+    );
+    let listening = VoiceView {
+        clip: CLIP,
+        take: TAKE,
+        state: VoiceState::Listening,
+    };
+    assert_eq!(view(&m), Some(listening));
+    assert_eq!(m.voice_pitch(TAKE), None);
+    // Not asked for again while it is looked for.
+    assert!(asks(&m.handle(Input::Tick)).is_empty());
+    // A fix before the voice is there does nothing.
+    fix(&mut m, TAKE, &[FIRST], PitchFix::Move { cents: 100 });
+    assert_eq!(steps(&m), 0);
+
+    let done = VoiceDone::Found(voice());
+    let effects = m.handle(Input::VoiceListened { key: KEY, done });
+    assert!(asks(&effects).is_empty());
+    assert_eq!(view(&m).unwrap().state, VoiceState::Ready);
+    let got = VoicePitch::decode(&m.voice_pitch(TAKE).unwrap()).unwrap();
+    assert_eq!((got.take, got.first, got.hop), (TAKE, 0.0, 480.0));
+    assert_eq!(got.notes.len(), 200);
+    let blobs: Vec<(u64, u64)> = got.blobs.iter().map(|b| (b.from, b.to)).collect();
+    assert_eq!(blobs, [(FIRST, SECOND), (SECOND, 86_160)]);
+    assert_eq!(m.voice_pitch(999), None);
+
+    // Shown again later, it is still here.
+    cmd(&mut m, Command::SelectClip { clip: None });
+    let effects = cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    assert!(asks(&effects).is_empty());
+    assert_eq!(view(&m).unwrap().state, VoiceState::Ready);
+}
+
+#[test]
+fn audio_that_does_not_read_is_not_asked_for_again_until_the_files_change() {
+    let mut m = song();
+    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    let done = VoiceDone::Unreadable;
+    let effects = m.handle(Input::VoiceListened { key: KEY, done });
+    assert!(asks(&effects).is_empty());
+    assert_eq!(view(&m).unwrap().state, VoiceState::Unreadable);
+    assert!(asks(&m.handle(Input::Tick)).is_empty());
+
+    // Given up for another one: asked for again when it is wanted.
+    let mut m = song();
+    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    let done = VoiceDone::GivenUp;
+    let effects = m.handle(Input::VoiceListened { key: KEY, done });
+    assert_eq!(asks(&effects).len(), 1);
+    assert_eq!(view(&m).unwrap().state, VoiceState::Listening);
+}
+
+#[test]
+fn moving_a_blob_is_one_step_with_a_new_take_and_undo_brings_the_old_one_back() {
+    let mut m = shown();
+    let effects = fix(&mut m, TAKE, &[SECOND], PitchFix::Move { cents: -100 });
+    assert_eq!(steps(&m), 1);
+    let n = steps(&m);
+    assert_eq!(m.history_rows(n, n)[0].name, StepName::FixPitch);
+    let new = take(&m);
+    assert_ne!(new, TAKE);
+    assert_eq!(fixes(&m), [(SECOND, -100, 0)]);
+    // The same audio: its voice is here already, and the engine gets the clip again.
+    assert!(asks(&effects).is_empty());
+    assert_eq!(view(&m).unwrap().state, VoiceState::Ready);
+    assert!(
+        (effects.iter()).any(|e| matches!(e, Effect::Engine(crate::play::EngineOp::Clips { .. })))
+    );
+    let got = VoicePitch::decode(&m.voice_pitch(new).unwrap()).unwrap();
+    assert_eq!((got.blobs[0].cents, got.blobs[1].cents), (0, -100));
+    assert_eq!(got.blobs[1].note, 62.4);
+    // The take that was there is not in the song now.
+    assert_eq!(m.voice_pitch(TAKE), None);
+
+    // An intent made for the old take does nothing.
+    fix(&mut m, TAKE, &[FIRST], PitchFix::Move { cents: 100 });
+    assert_eq!((steps(&m), take(&m)), (1, new));
+    // Neither does a blob that is not there, nor a clip that is not.
+    fix(&mut m, new, &[12_345], PitchFix::Move { cents: 100 });
+    cmd(
+        &mut m,
+        Command::FixPitch {
+            clip: 999,
+            take: new,
+            blobs: vec![FIRST],
+            change: PitchFix::Move { cents: 100 },
+        },
+    );
+    assert_eq!(steps(&m), 1);
+
+    // Moves add up and stop at an octave; back at 0 the fix is gone.
+    fix(&mut m, new, &[FIRST, SECOND], PitchFix::Move { cents: 100 });
+    assert_eq!(fixes(&m), [(FIRST, 100, 0)]);
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::Move { cents: 5_000 });
+    assert_eq!(fixes(&m), [(FIRST, BlobFix::CENTS_MAX, 0)]);
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::Move { cents: 1 });
+    assert_eq!((steps(&m), take(&m)), (3, now), "nothing changes");
+
+    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Undo);
+    assert_eq!((take(&m), fixes(&m)), (new, vec![(SECOND, -100, 0)]));
+    cmd(&mut m, Command::Undo);
+    assert_eq!((take(&m), fixes(&m)), (TAKE, Vec::new()));
+    assert!(m.voice_pitch(TAKE).is_some());
+    cmd(&mut m, Command::Redo);
+    assert_eq!(take(&m), new);
+}
+
+#[test]
+fn flattening_and_bringing_to_the_scale() {
+    let mut m = shown();
+    fix(
+        &mut m,
+        TAKE,
+        &[FIRST, SECOND],
+        PitchFix::Flatten { percent: 60 },
+    );
+    assert_eq!(fixes(&m), [(FIRST, 0, 60), (SECOND, 0, 60)]);
+    assert_eq!(steps(&m), 1);
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::Flatten { percent: 200 });
+    assert_eq!(fixes(&m), [(FIRST, 0, 100), (SECOND, 0, 60)]);
+    let now = take(&m);
+    fix(
+        &mut m,
+        now,
+        &[FIRST, SECOND],
+        PitchFix::Flatten { percent: 0 },
+    );
+    assert_eq!(fixes(&m), []);
+
+    // C major: 59.7 goes up 30 cents to C, 62.4 down 40 to D.
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST, SECOND], PitchFix::ToScale);
+    assert_eq!(fixes(&m), [(FIRST, 30, 0), (SECOND, -40, 0)]);
+    // On the notes already: nothing to do.
+    let (now, before) = (take(&m), steps(&m));
+    fix(&mut m, now, &[FIRST, SECOND], PitchFix::ToScale);
+    assert_eq!((take(&m), steps(&m)), (now, before));
+    // Moved a semitone up by hand, the C is a C♯: the scale takes it back to C (the lower
+    // of the two notes as near).
+    fix(&mut m, now, &[FIRST], PitchFix::Move { cents: 100 });
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::ToScale);
+    assert_eq!(fixes(&m), [(FIRST, 30, 0), (SECOND, -40, 0)]);
+
+    // The clip two semitones up: the voice sounds at 61.7 and 64.4, nearest to D and E.
+    let mut m = shown();
+    let change = StretchChange::Semitones { semitones: 2.0 };
+    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    fix(&mut m, TAKE, &[FIRST, SECOND], PitchFix::ToScale);
+    assert_eq!(fixes(&m), [(FIRST, 30, 0), (SECOND, -40, 0)]);
+    let mut m = shown();
+    let change = StretchChange::Semitones { semitones: 1.0 };
+    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    // 60.7 is nearest to D♭'s neighbours C (−70) and D (+130): C. 63.4 to E (+60).
+    fix(&mut m, TAKE, &[FIRST, SECOND], PitchFix::ToScale);
+    assert_eq!(fixes(&m), [(FIRST, -70, 0), (SECOND, 60, 0)]);
+}
+
+#[test]
+fn nothing_is_fixed_while_recording() {
+    let mut m = shown();
+    cmd(&mut m, Command::Record);
+    assert!(m.play().busy());
+    fix(&mut m, TAKE, &[FIRST], PitchFix::Move { cents: 100 });
+    assert_eq!(fixes(&m), []);
+}

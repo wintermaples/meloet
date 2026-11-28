@@ -219,6 +219,7 @@ fn every_step_kind() -> Vec<StepKind> {
         SetClipFade { clip },
         SetClipFollow { clip },
         SetSourceTempo { clip },
+        FixPitch { clip },
         SetClipPitch { clip },
         SetClipsGain { count: 3 },
         SetClipsFollow { count: 2 },
@@ -367,6 +368,7 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetClipFade { .. }
             | SetClipFollow { .. }
             | SetSourceTempo { .. }
+            | FixPitch { .. }
             | SetClipPitch { .. }
             | SetClipsGain { .. }
             | SetClipsFollow { .. }

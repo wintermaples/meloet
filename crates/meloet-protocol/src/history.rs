@@ -251,6 +251,9 @@ pub enum StepName {
     DeleteLyric,
     /// `Command::PasteLyrics`.
     PasteLyrics,
+    // round 13 V5
+    /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
+    FixPitch,
 }
 
 impl StepName {
@@ -382,6 +385,7 @@ impl StepName {
             MoveLyric,
             DeleteLyric,
             PasteLyrics,
+            FixPitch,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -500,7 +504,8 @@ impl StepName {
                 | EditLyric
                 | MoveLyric
                 | DeleteLyric
-                | PasteLyrics => {}
+                | PasteLyrics
+                | FixPitch => {}
             }
         }
         all

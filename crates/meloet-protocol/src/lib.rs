@@ -26,6 +26,7 @@ mod patterns;
 mod presets;
 mod r13_p11;
 mod r13_v1;
+mod r13_v5;
 mod take;
 mod telemetry;
 mod theme;
@@ -84,6 +85,10 @@ pub use r13_p11::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
 };
 pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
+pub use r13_v5::{
+    FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, PitchFix, VOICE_BLOB_LEN, VOICE_HEADER_LEN,
+    VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
+};
 pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
@@ -1857,6 +1862,20 @@ pub enum Command {
     DeletePluginFavorite {
         id: u32,
     },
+    // round 13 V5
+    /// 「音程を直す」: the blobs of the shown take of the vocal clip `clip` that start at the
+    /// file frames `blobs` (`VoiceBlob::from`) are moved, made flat or brought to the scale
+    /// (`change`). One step (`StepName::FixPitch`): the clip shows a take with a new id over
+    /// the same audio, and the sound is made in the background as for 「音程を寄せる」.
+    /// Nothing when `take` is not the clip's shown take any more, for a blob that is not
+    /// there, when nothing would change, while the pitch is not found yet
+    /// (`VoiceState::Ready` only), and while counting in or recording.
+    FixPitch {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+        change: PitchFix,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2977,6 +2996,9 @@ pub struct PianoRollView {
     pub patterns: Vec<PatternView>,
     /// P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
     pub pattern_sample: Option<PatternSampleView>,
+    // round 13 V5
+    /// `Some` when `ArrangeView::piano_roll_clip` is a vocal clip: its voice as blobs.
+    pub voice: Option<VoiceView>,
 }
 
 /// `[start, end)`.

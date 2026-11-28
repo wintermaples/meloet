@@ -39,6 +39,7 @@ pub use audio::clips::{
 };
 pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
+pub use audio::fix::fix_pitch;
 pub use audio::follow::{FileClock, tempo_piece};
 pub use audio::record::{
     NewAudio, NewAudioTake, VocalRecording, add_punch_vocal_recordings, add_vocal_recordings,
@@ -53,8 +54,8 @@ pub use audio::stretch::{
     set_source_tempo, source_tempo_guesses,
 };
 pub use audio::{
-    AudioId, AudioShape, AudioSource, AudioTake, ClipGain, CompPiece, SourceTempo,
-    TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, vocal_track_name,
+    AudioId, AudioShape, AudioSource, AudioTake, BlobFix, ClipGain, CompPiece, SourceTempo,
+    TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, fixes_are_valid, vocal_track_name,
 };
 pub use automation::{AutoPoint, AutoTarget, Lane, LaneHome, LaneId};
 pub use chunked::ChunkedVec;

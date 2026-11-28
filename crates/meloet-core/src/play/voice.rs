@@ -1,0 +1,211 @@
+//! 「音程を直す」 (round 13, V5): the voice of the vocal clip the piano roll shows, and the
+//! intent that moves its blobs. What a fix is: `meloet_model::audio::fix`; what is found in
+//! the audio: `crate::voice`; how it sounds: `made::plan_take`.
+
+use std::sync::Arc;
+
+use meloet_model::song::Clip;
+use meloet_model::{AudioTake, BlobFix, ClipId, TakeId, fix_pitch};
+use meloet_protocol::{AudioClipState, PitchFix, VoiceBlob, VoiceState, VoiceView};
+use meloet_stretch::Tune;
+
+use super::Play;
+use crate::state::Effect;
+use crate::voice::{Voice, VoiceAsk, VoiceDone, VoiceKey};
+
+/// How many voices are kept: going back and forth between a few clips asks for nothing.
+const KEPT: usize = 4;
+
+/// The voices found so far and the one being looked for.
+#[derive(Debug, Default)]
+pub(super) struct VoiceBook {
+    /// The newest last.
+    ready: Vec<(VoiceKey, Arc<Voice>)>,
+    asked: Option<VoiceKey>,
+    /// The audio of this one could not be read; not asked again until the files change.
+    failed: Option<VoiceKey>,
+}
+
+impl VoiceBook {
+    fn get(&self, key: &VoiceKey) -> Option<&Arc<Voice>> {
+        (self.ready.iter()).find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    /// The files of the song are found, read or lost: what could not be read may be now.
+    pub(super) fn files_changed(&mut self) {
+        self.failed = None;
+    }
+}
+
+fn key_of(take: &AudioTake) -> VoiceKey {
+    VoiceKey {
+        uid: take.source.uid,
+        first_frame: take.first_frame,
+        frames: take.frames,
+    }
+}
+
+impl Play {
+    /// The vocal clip the piano roll shows.
+    fn voice_clip(&self) -> Option<&Arc<Clip>> {
+        let (_, clip) = self.doc().clip(self.piano_roll?)?;
+        clip.active_audio().map(|_| clip)
+    }
+
+    /// `PianoRollView::voice`.
+    pub(super) fn voice_view(&self) -> Option<VoiceView> {
+        let clip = self.voice_clip()?;
+        let take = &clip.active_audio()?.take;
+        let key = key_of(take);
+        let state = if self.voice.get(&key).is_some() {
+            VoiceState::Ready
+        } else if self.voice.failed == Some(key)
+            || self.audio_state(&take.source) != AudioClipState::Ready
+        {
+            VoiceState::Unreadable
+        } else {
+            VoiceState::Listening
+        };
+        Some(VoiceView {
+            clip: clip.id.0,
+            take: take.id.0,
+            state,
+        })
+    }
+
+    /// After every input: asks for the voice of the shown vocal clip when it is neither
+    /// here nor asked for.
+    pub fn want_voice(&mut self, effects: &mut Vec<Effect>) {
+        let Some(take) = self.voice_clip().and_then(|c| c.active_audio()) else {
+            return;
+        };
+        let take = &take.take;
+        let key = key_of(take);
+        let book = &self.voice;
+        if book.get(&key).is_some()
+            || book.asked == Some(key)
+            || book.failed == Some(key)
+            || self.audio_state(&take.source) != AudioClipState::Ready
+        {
+            return;
+        }
+        let source_rate = take.source.sample_rate;
+        let ask = VoiceAsk {
+            key,
+            source_rate,
+            sample_rate: self.audio_rate().unwrap_or(source_rate),
+        };
+        self.voice.asked = Some(key);
+        effects.push(Effect::ListenVoice(ask));
+    }
+
+    /// The answer to `Effect::ListenVoice`.
+    pub fn voice_listened(&mut self, key: VoiceKey, done: VoiceDone) {
+        let book = &mut self.voice;
+        if book.asked == Some(key) {
+            book.asked = None;
+        }
+        match done {
+            VoiceDone::Found(voice) => {
+                book.ready.retain(|(k, _)| *k != key);
+                book.ready.push((key, Arc::new(voice)));
+                if book.ready.len() > KEPT {
+                    book.ready.remove(0);
+                }
+            }
+            VoiceDone::Unreadable => book.failed = Some(key),
+            VoiceDone::GivenUp => {}
+        }
+    }
+
+    /// The voice binary of the take `take` of the song as it is now (`voice_pitch`); `None`
+    /// for a take that is not a vocal clip's, and while its voice is not found.
+    pub fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        let take = (self.doc().tracks.iter())
+            .flat_map(|t| t.clips.iter())
+            .flat_map(|c| c.takes.vocal().iter())
+            .find(|t| t.take.id == TakeId(take))?;
+        let voice = self.voice.get(&key_of(&take.take))?;
+        Some(voice.encode(take.take.id.0, &take.take.fixes))
+    }
+
+    /// `Command::FixPitch`.
+    pub fn fix_pitch(
+        &mut self,
+        clip: u32,
+        take: u32,
+        blobs: &[u64],
+        change: PitchFix,
+        effects: &mut Vec<Effect>,
+    ) {
+        if self.busy() {
+            return;
+        }
+        let Some((_, c)) = self.doc().clip(ClipId(clip)) else {
+            return;
+        };
+        let (Some(shown), Some(shape)) = (c.active_audio(), c.takes.shape()) else {
+            return;
+        };
+        let Some(voice) = self.voice.get(&key_of(&shown.take)) else {
+            return;
+        };
+        if shown.take.id != TakeId(take) {
+            return;
+        }
+        let scale = self.song.session.roll.scale;
+        let mut notes = [false; 12];
+        for step in scale.mode.steps() {
+            notes[usize::from((scale.root() + step) % 12)] = true;
+        }
+        let to_scale = Tune {
+            scale: notes,
+            strength: 1.0,
+            transpose: f32::from(shape.semitones) + f32::from(shape.cents) / 100.0,
+        };
+        let fixes: Vec<BlobFix> = (voice.shown(&shown.take.fixes).into_iter())
+            .map(|b| match blobs.contains(&b.from) {
+                true => changed(b, change, &to_scale),
+                false => b,
+            })
+            .filter(|b| b.cents != 0 || b.flatten != 0)
+            .map(|b| BlobFix {
+                from: b.from,
+                to: b.to,
+                cents: b.cents,
+                flatten: b.flatten,
+            })
+            .collect();
+        if let Ok((e, _)) = fix_pitch(self.doc(), ClipId(clip), TakeId(take), fixes) {
+            self.apply(e, effects);
+        }
+    }
+}
+
+/// The blob after `change`.
+fn changed(blob: VoiceBlob, change: PitchFix, to_scale: &Tune) -> VoiceBlob {
+    let most = i32::from(BlobFix::CENTS_MAX);
+    match change {
+        PitchFix::Move { cents } => VoiceBlob {
+            cents: (i32::from(blob.cents).saturating_add(cents)).clamp(-most, most) as i16,
+            ..blob
+        },
+        PitchFix::Flatten { percent } => VoiceBlob {
+            flatten: percent.min(BlobFix::FLATTEN_MAX),
+            ..blob
+        },
+        // A blob with no pitch found in it has no note to bring anywhere.
+        PitchFix::ToScale if blob.note.is_nan() => blob,
+        PitchFix::ToScale => {
+            let heard = blob.note + to_scale.transpose + f32::from(blob.cents) / 100.0;
+            let cents = i32::from(blob.cents) + (to_scale.off_by(heard) * 100.0).round() as i32;
+            VoiceBlob {
+                cents: cents.clamp(-most, most) as i16,
+                ..blob
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

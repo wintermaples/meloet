@@ -11,19 +11,19 @@ use crate::pitch::PitchTrack;
 pub const TUNE_VERSION: u32 = 1;
 
 /// Seconds between two points of the curve.
-const POINT_SECONDS: f64 = 0.01;
+pub(crate) const POINT_SECONDS: f64 = 0.01;
 /// The curve is the wanted move under `exp(−|t| / SMOOTH_SECONDS)`: a sudden change of the
 /// wanted move is spread over about 50 ms (from 18 % to 82 % of it in 50 ms), half before and
 /// half after.
-const SMOOTH_SECONDS: f64 = 0.025;
+pub(crate) const SMOOTH_SECONDS: f64 = 0.025;
 /// Points without a voice this near to a voice move with it (the spectral blocks that make the
 /// start and the end of a note reach this far out); further away nothing moves.
 const HOLD_POINTS: usize = 6;
 /// A move under half a cent is none.
-const NOTHING: f32 = 0.005;
+pub(crate) const NOTHING: f32 = 0.005;
 /// No scale has two notes further apart than three semitones, so no move is longer than 1.5;
 /// this only stops a wrong number from going further.
-const MOST_SEMITONES: f32 = 2.0;
+pub(crate) const MOST_SEMITONES: f32 = 2.0;
 
 /// What a clip is tuned to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -59,8 +59,8 @@ impl Tune {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TuneCurve {
     /// Clip frames from one point to the next.
-    step: f64,
-    points: Vec<f32>,
+    pub(crate) step: f64,
+    pub(crate) points: Vec<f32>,
 }
 
 impl TuneCurve {
@@ -148,7 +148,7 @@ pub fn tune_curve(
 /// The wanted moves with each gap of no voice filled: the points within `HOLD_POINTS` of a
 /// voice take the move of the nearest voiced point (the earlier one when two are as near), the
 /// others 0.
-fn held(wanted: &[Option<f32>]) -> Vec<f32> {
+pub(crate) fn held(wanted: &[Option<f32>]) -> Vec<f32> {
     let n = wanted.len();
     let mut out = vec![0.0f32; n];
     // The nearest voiced point at or before each point, then at or after.

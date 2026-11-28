@@ -8,12 +8,14 @@ import { ParamTableBook } from "./paramTable";
 import { PeakStore, songAudioIds, type LevelPeaks } from "./peaks";
 import { connectWith, type Connection, type Handlers, type Transport } from "./session";
 import { songTakeIds, TakeStore, type TakeNotes } from "./take";
+import { VoiceStore, type Voice } from "./voice";
 import { tauriMeasureEnabled, tauriMeasureReport, tauriTransport, tauriUiScript } from "./tauri";
 import { PROTOCOL_VERSION, type AppState, type Command, type HelloReply, type HistoryRow, type Language } from "./types";
 
 export type * from "./types";
 export { DRUM_ROWS, INSTRUMENT_GROUPS, LATENCY_CLICKS, PROTOCOL_VERSION, RECORD_FORMATS, STEP_NAME_KINDS, VOCAL_INPUTS } from "./types";
 export { AUDIO_EXTENSIONS, CLIP_CENTS_MAX, CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB, CLIP_SEMITONES_MAX, PEAK_LEVELS, SOURCE_BPM_MAX, SOURCE_BPM_MIN } from "./types";
+export { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS } from "./types";
 export { EXPORT_FORMATS, EXPORT_TAIL_MAX_S } from "./types";
 export {
   CLICK_SOUNDS,
@@ -61,6 +63,7 @@ export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./types"
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type Telemetry, type TransportReading } from "./telemetry";
 export { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type TakeNotes } from "./take";
+export type { Voice, VoiceBlob } from "./voice";
 export type { LanePoints } from "./lane";
 export type { HistoryRowStore } from "./historyRows";
 export type { LiveNotesBook } from "./live";
@@ -98,6 +101,7 @@ export function pageLanguage(): Promise<Language> {
 }
 
 const takes = new TakeStore((id) => connected().takeNotes(id));
+const voices = new VoiceStore((take) => connected().voicePitch(take));
 const lanes = new LaneStore((id) => connected().lane(id));
 const peakStore = new PeakStore((audio, level, first, count) => connected().peaks(audio, level, first, count));
 const historyBook = new HistoryRowStore(async (from, to) => connected().historyRows(from, to));
@@ -143,6 +147,7 @@ export async function connect(handlers: Handlers): Promise<Connection> {
         if (song.serial !== serial) {
           serial = song.serial;
           takes.clear();
+          voices.clear();
           lanes.clear();
           peakStore.clear();
           newSong = true;
@@ -176,6 +181,11 @@ export async function connect(handlers: Handlers): Promise<Connection> {
 /** The notes of a take, fetched once and kept by id. */
 export function takeNotes(id: number): Promise<TakeNotes> {
   return takes.get(id);
+}
+
+/** The voice of a vocal take (round 13, V5), fetched once and kept by the take's id. Rejects while its pitch is not found. */
+export function voicePitch(take: number): Promise<Voice> {
+  return voices.get(take);
 }
 
 /** The notes of a take if they are here already. */

@@ -13,10 +13,10 @@ use std::sync::Arc;
 use meloet_model::effects::{EffectKind, ParamShape, ParamSpec};
 use meloet_model::mute_sets::MuteSet;
 use meloet_model::{
-    AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BuiltinInstrument, Bus,
-    Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc, Gain,
-    Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId, MAX_TICK, Marker, MarkerId,
-    Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan, PluginOutputs, PluginRef,
+    AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BlobFix, BuiltinInstrument,
+    Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc,
+    Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId, MAX_TICK, Marker,
+    MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan, PluginOutputs, PluginRef,
     QuantizeAlign, QuantizeSettings, Return, RollSettings, ScaleMode, Session, Sf2Ref, Song,
     SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint, TickRange, Timeline, Track,
     TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
@@ -148,6 +148,10 @@ struct AudioTakeFile {
     frames: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sync: Option<SyncFile>,
+    /// 「音程を直す」 (round 13, V5): `[from, to, cents, flatten]` for each fixed note, the
+    /// frames of the file at its own rate. Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    fixes: Vec<(u64, u64, i16, u8)>,
 }
 
 /// As the song's own tempo: hundredths, and the points in ticks from the take's tick 0.
@@ -1493,6 +1497,9 @@ fn audio_take_file(take: &AudioTake) -> AudioTakeFile {
                 })
                 .collect(),
         }),
+        fixes: (take.fixes.iter())
+            .map(|f| (f.from, f.to, f.cents, f.flatten))
+            .collect(),
     }
 }
 
@@ -1543,12 +1550,24 @@ fn audio_take(t: AudioTakeFile, audio: &HashMap<u32, Arc<AudioSource>>) -> Optio
             })
         }
     };
+    // Fixes that cannot be read as fixes are none: the take sounds as it was sung.
+    let fixes: Vec<BlobFix> = (t.fixes.into_iter())
+        .map(|(from, to, cents, flatten)| BlobFix {
+            from,
+            to,
+            cents,
+            flatten,
+        })
+        .collect();
     Some(AudioTake {
         id: TakeId(t.id),
         source,
         first_frame: t.first_frame,
         frames: t.frames,
         sync,
+        fixes: Some(fixes)
+            .filter(|f| meloet_model::fixes_are_valid(f))
+            .unwrap_or_default(),
     })
 }
 

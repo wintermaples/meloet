@@ -24,12 +24,27 @@ pub struct PatternView {
 pub enum PatternGroup {
     /// 「基本」.
     Basic,
+    /// 「ロック ・ ポップ」.
+    RockPop,
+    /// 「ダンス」.
+    Dance,
+    /// 「ファンク ・ ヒップホップ」.
+    FunkHipHop,
+    /// 「レゲエ ・ ラテン ・ ジャズ」.
+    World,
     /// 「フィルイン」.
     Fill,
 }
 
 impl PatternGroup {
-    pub const ALL: [PatternGroup; 2] = [PatternGroup::Basic, PatternGroup::Fill];
+    pub const ALL: [PatternGroup; 6] = [
+        PatternGroup::Basic,
+        PatternGroup::RockPop,
+        PatternGroup::Dance,
+        PatternGroup::FunkHipHop,
+        PatternGroup::World,
+        PatternGroup::Fill,
+    ];
 }
 
 /// The pattern the ▶ plays (`Command::PlayPattern`), as `SoundSampleView` for a sound.

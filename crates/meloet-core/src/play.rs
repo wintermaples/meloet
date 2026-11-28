@@ -2218,6 +2218,19 @@ impl Play {
             click_volume_db: self.click.volume_db,
             click_sound: self.click.sound,
             click_when: self.click.when,
+            // The model's (`state/reference.rs`).
+            reference: meloet_protocol::ReferenceView::default(),
+        }
+    }
+
+    // round 13 P3
+    /// 「参考曲」: the song keeps the place of `path` (`None`: it has none). No step; the
+    /// song counts as changed, so it is saved and kept in the recovery file.
+    pub fn set_reference(&mut self, path: Option<std::path::PathBuf>) {
+        if self.song.session.reference != path {
+            self.song.session.reference = path;
+            self.unsaved_anyway = true;
+            self.changes += 1;
         }
     }
 

@@ -379,6 +379,7 @@ fn shell_request(
             (pcwindow::Pick::ExportFile { name }, folder)
         }
         ShellRequest::PickExportPicture { folder } => (pcwindow::Pick::Picture, folder),
+        ShellRequest::PickReference { folder } => (pcwindow::Pick::Reference, folder),
     };
     let answer = {
         let (core, pick) = (core.clone(), pick.clone());
@@ -399,6 +400,7 @@ fn shell_request(
                         core.export_place_picked(path);
                     }
                     pcwindow::Pick::Picture => core.export_picture_picked(path),
+                    pcwindow::Pick::Reference => core.reference_picked(path),
                     pcwindow::Pick::Audio { .. } => {}
                 }
             }

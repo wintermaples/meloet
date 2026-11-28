@@ -103,6 +103,7 @@ fn overdub_is_a_command_and_a_field_of_the_transport() {
         click_sound: ClickSound::Beep,
         click_when: ClickWhen::Always,
         can_keep_played: false,
+        reference: ReferenceView::default(),
     };
     assert_eq!(to_json(&transport)["overdub"], true);
 }

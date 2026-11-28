@@ -134,6 +134,8 @@ export class Engine {
   private velocity = 0;
   /** The telemetry's last bands (E7). */
   private readonly spectrum = new Uint8Array(SPECTRUM_BANDS);
+  /** P3: the reference's last bands; null while its toggle is off. */
+  private referenceSpectrum: Uint8Array | null = null;
   /** The telemetry's last short-term loudness (M3). */
   private lufsShort: number | null = null;
   private scale: Scale = 100;
@@ -330,6 +332,19 @@ export class Engine {
       if (band === this.spectrum[i]) continue;
       this.spectrum[i] = band;
       changed = true;
+    }
+    const reference = t.referenceSpectrum ?? null;
+    if (reference === null) {
+      changed ||= this.referenceSpectrum !== null;
+      this.referenceSpectrum = null;
+    } else {
+      const kept = (this.referenceSpectrum ??= new Uint8Array(SPECTRUM_BANDS));
+      for (let i = 0; i < SPECTRUM_BANDS; i++) {
+        const band = reference[i] ?? 0;
+        if (band === kept[i]) continue;
+        kept[i] = band;
+        changed = true;
+      }
     }
     if (changed) this.touch("spectrum");
     if (t.lufsShort !== this.lufsShort) {
@@ -693,7 +708,7 @@ export class Engine {
         break;
       }
       case "spectrum":
-        paintSpectrum(out, box, this.spectrum, slot.color);
+        paintSpectrum(out, box, this.spectrum, slot.color, slot.reference ? this.referenceSpectrum : null);
         break;
       case "loudness":
         paintLoudness(out, box, this.lufsShort);

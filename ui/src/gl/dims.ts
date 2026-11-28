@@ -71,7 +71,9 @@ export const SPECTRUM = {
   ground: "color.meter.ground",
   bars: ["color.track.1", "color.track.2", "color.track.3", "color.track.4", "color.track.5"],
   perColor: 5,
-} as const satisfies { ground: ColorName; bars: readonly ColorName[]; perColor: number };
+  /** P3 (round 13): the reference's mark over each bar, the white of a meter's peak line. */
+  reference: "color.meter.peak",
+} as const satisfies { ground: ColorName; bars: readonly ColorName[]; perColor: number; reference: ColorName };
 
 /** Spec 3, "Scale marks of the mic meter" (38-B) and "Background and line of the mic meter": the dB in the middle, the ground, the white line of the 1 s peak. */
 export const MIC_MID_DB = -12;

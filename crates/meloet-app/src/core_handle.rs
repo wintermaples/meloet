@@ -75,6 +75,10 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The answer of the PC's open window for the picture of an export. Does not wait.
     fn export_picture_picked(&self, path: Option<PathBuf>);
 
+    // round 13 P3
+    /// The answer of the PC's open window for the file of 「参考曲」. Does not wait.
+    fn reference_picked(&self, path: Option<PathBuf>);
+
     /// The answer of the PC's open window for audio files: none when it was put away. Does
     /// not wait.
     fn audio_picked(&self, paths: Vec<PathBuf>);
@@ -184,6 +188,10 @@ impl CoreHandle for meloet_core::Core {
 
     fn export_picture_picked(&self, path: Option<PathBuf>) {
         meloet_core::Core::export_picture_picked(self, path);
+    }
+
+    fn reference_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::reference_picked(self, path);
     }
 
     fn audio_picked(&self, paths: Vec<PathBuf>) {

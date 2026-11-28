@@ -34,7 +34,7 @@
   import { about } from "./about/about.svelte";
   import { keyList } from "./keylist/keyList.svelte";
   import { runShown } from "./export/exportText";
-  import { gridText, msText, noteLengthText, pitchClassName, rangeText, scaleName, tempoText, termParts, textParts, type TextPart } from "./format";
+  import { gridText, msText, noteLengthText, pitchClassName, rangeText, scaleName, signedDb, tempoText, termParts, textParts, type TextPart } from "./format";
   import { laneNameText, stepNameText, stepWhatText } from "./history/stepText";
   import { laneAddOpenFor } from "./automation/laneAdd.svelte";
   import { stripName } from "./mixer/stripName";
@@ -499,6 +499,13 @@
         return { parts: joined(textParts("msg.typedKeysOn", {}), textParts("msg.typedKeysIme", {})), strong: [], button: null };
       case "monoListening":
         return plain("msg.monoListening");
+      // P3 (round 13)
+      case "referenceMatched":
+        return m.gainDb === null ? plain("msg.referenceUnmatched") : plain("msg.referenceMatched", { gain: signedDb(m.gainDb) });
+      case "referenceMissing":
+        return plain("msg.referenceMissing");
+      case "referenceUnreadable":
+        return plain("msg.referenceUnreadable", { file: m.file });
       case "instrumentReplaced":
         return withLanes(
           plain("msg.instrumentReplaced", {

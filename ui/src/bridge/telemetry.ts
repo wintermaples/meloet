@@ -78,6 +78,8 @@ export interface Telemetry {
   lufsIntegrated: number | null;
   /** M3 「トゥルーピーク」: dBTP, the highest since the play started; null when there is none. */
   truePeakDb: number | null;
+  /** P3 (round 13): the reference as it is heard, as `spectrum`, while its toggle is on and the bars are shown; else null. */
+  referenceSpectrum: Uint8Array | null;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -95,7 +97,11 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   }
   const tracks = view.getUint16(2, true);
   const micCount = view.getUint16(88, true);
-  const expected = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const flags = view.getUint8(35);
+  // P3: the reference's bars come after the mic meters when flag 8 says so.
+  const tail = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const reference = (flags & 8) !== 0;
+  const expected = tail + (reference ? SPECTRUM_BANDS : 0);
   if (view.byteLength !== expected) {
     throw new Error(`telemetry is ${view.byteLength} bytes, expected ${expected}`);
   }
@@ -124,7 +130,11 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   };
   const spectrum = new Uint8Array(SPECTRUM_BANDS);
   for (let i = 0; i < SPECTRUM_BANDS; i++) spectrum[i] = view.getUint8(100 + i);
-  const flags = view.getUint8(35);
+  let referenceSpectrum: Uint8Array | null = null;
+  if (reference) {
+    referenceSpectrum = new Uint8Array(SPECTRUM_BANDS);
+    for (let i = 0; i < SPECTRUM_BANDS; i++) referenceSpectrum[i] = view.getUint8(tail + i);
+  }
   const state = STATES[view.getUint8(64)];
   if (state === undefined) throw new Error(`telemetry transport state ${view.getUint8(64)}`);
 
@@ -159,6 +169,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     lufsShort: hundredths(92),
     lufsIntegrated: hundredths(94),
     truePeakDb: hundredths(96),
+    referenceSpectrum,
   };
 }
 

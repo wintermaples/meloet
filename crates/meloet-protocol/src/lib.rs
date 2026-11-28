@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_p3;
 mod take;
 mod telemetry;
 mod theme;
@@ -76,6 +77,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_p3::{ReferenceState, ReferenceView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1746,6 +1748,17 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 P3
+    /// P3 「参考曲を選ぶ…」: the PC's open window for a wav, flac, mp3 or ogg file; the one chosen
+    /// becomes the song's reference (only its place is kept). Not a step.
+    ChooseReference,
+    /// P3 「外す」: the song has no reference any more. Not a step.
+    RemoveReference,
+    /// P3 the 「参考曲」 toggle: while the song plays, what is heard is the reference instead of
+    /// the song. Nothing for `on` unless `ReferenceView::state` is `Ready`. Not a step, not kept.
+    SetReference {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2778,6 +2791,9 @@ pub struct TransportView {
     /// since the last time it was let go (`Command::KeepPlayed`). Changes only when that
     /// turns, not with every key.
     pub can_keep_played: bool,
+    // round 13 P3
+    /// P3 「参考曲」.
+    pub reference: ReferenceView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4102,6 +4118,21 @@ pub enum StatusMessage {
     /// 「{count} つの音は、この音源にないキーなので書きませんでした。」
     PatternKeysMissing {
         count: u32,
+    },
+    // round 13 P3
+    /// P3 while the 「参考曲」 toggle is on: 「大きさをそろえて聞いています（−3.1 dB）」 with
+    /// `gain_db`; `None` while the song's loudness is not measured yet. In place of the
+    /// summary while it stays on.
+    ReferenceMatched {
+        gain_db: Option<f32>,
+    },
+    /// P3 「参考曲が見つかりません」: the file the song names is not there.
+    ReferenceMissing {
+        file: String,
+    },
+    /// P3 the file is there and does not read as audio.
+    ReferenceUnreadable {
+        file: String,
     },
 }
 

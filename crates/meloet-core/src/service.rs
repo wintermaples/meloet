@@ -31,7 +31,7 @@ use meloet_plugin::wire::Notice;
 use meloet_plugin::{PluginKey, PluginRole, ScanCache};
 use meloet_protocol::{
     Command, Event, HistoryRow, LiveNotesSnapshot, ParamTable, PluginWindowKind, Snapshot,
-    Telemetry, TransportReading, TransportState,
+    TELEMETRY_NO_VALUE, Telemetry, TransportReading, TransportState,
 };
 use meloet_sound::phrases::{self, PhrasePlayer};
 use meloet_sound::sampler::{LoadError, SampleBank};
@@ -88,6 +88,10 @@ const HOUSEKEEPING: Duration = Duration::from_millis(100);
 /// -60 dBFS.
 const SOUND_THRESHOLD: f32 = 0.001;
 const LOAD_STEP: u16 = 10;
+/// Round 13 P3: the song's loudness goes to the core thread when it moved by this much (0.01
+/// LU) and the last went at least this long ago.
+const SONG_LUFS_STEP: u16 = 5;
+const SONG_LUFS_EVERY: Duration = Duration::from_millis(500);
 /// A key-to-sound time above this is a key that waited for a stream, not a measurement.
 const LATENCY_SANE_US: u64 = 1_000_000;
 /// How long a save waits for the plugins of the song to say their states. One that has not
@@ -225,6 +229,10 @@ pub enum ShellRequest {
     OpenUrl { url: String },
     /// Open this file with the PC's own app for it (round 12, E9 「PC のプレーヤーで聞く」).
     OpenFile { path: PathBuf },
+    // round 13 P3
+    /// The PC's open window for the reference (wav, flac, mp3, ogg), starting in `folder`.
+    /// Answer with [`Core::reference_picked`].
+    PickReference { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -730,6 +738,7 @@ impl Core {
                 ai_jobs: 0,
                 held_replies: VecDeque::new(),
                 typed: typed::TypedHands::default(),
+                reference_ticket: Arc::default(),
             };
             std::thread::Builder::new()
                 .name("meloet-core".into())
@@ -808,6 +817,12 @@ impl Core {
     /// The answer to [`ShellRequest::PickSf2`]. Does not wait.
     pub fn sf2_picked(&self, path: Option<PathBuf>) {
         let _ = self.tx.send(Msg::Input(Input::Sf2Picked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickReference`]; `None` when the window was put away.
+    /// Does not wait.
+    pub fn reference_picked(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Msg::Input(Input::ReferencePicked(path), None));
     }
 
     /// The answer to [`ShellRequest::PickAudio`]: the files chosen, none when the window
@@ -1491,6 +1506,9 @@ struct Audio {
     voices: Vec<(usize, VoiceSpec)>,
     /// The vocal clips of the seats, for every stream that opens and every map that comes.
     clips: Vec<SeatClips>,
+    // round 13 P3
+    /// The reference's ring is in the engine and the thread, for the stream that runs.
+    reference_live: bool,
     /// The song's audio table as last told.
     sources: Arc<Vec<Arc<meloet_model::AudioSource>>>,
     store: Arc<AudioStore>,
@@ -1641,6 +1659,7 @@ impl Audio {
             wish_rate,
             voices: Vec::new(),
             clips: Vec::new(),
+            reference_live: false,
             sources: Arc::default(),
             readahead: ReadAhead::spawn(store.clone()),
             store,
@@ -1685,6 +1704,7 @@ impl Audio {
         for entry in self.clips.iter_mut() {
             entry.live = false;
         }
+        self.reference_live = false;
         self.by_hand = Some(rate);
     }
 
@@ -2111,6 +2131,7 @@ impl Audio {
                 for entry in self.clips.iter_mut() {
                     entry.live = false;
                 }
+                self.reference_live = false;
                 Some(sample_rate)
             }
             Err(e) => {
@@ -2488,6 +2509,9 @@ struct Worker {
     held_replies: VecDeque<(u64, mpsc::Sender<u64>)>,
     /// What the PC keyboard holds (R2).
     typed: typed::TypedHands,
+    // round 13 P3
+    /// The ticket of the reference being made ready; the thread of an older one gives up.
+    reference_ticket: Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// The threads behind the plugins. Dropped when the core ends: scanning children are killed,
@@ -3534,6 +3558,22 @@ impl Worker {
                             }
                         }
                     }
+                    // round 13 P3
+                    Effect::PickReference => {
+                        let folder =
+                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickReference { folder }) {
+                            inputs.push_back(Input::ReferencePicked(None));
+                        }
+                    }
+                    Effect::PrepareReference { ticket, path, rate } => {
+                        let current = self.reference_ticket.clone();
+                        self.prepare_reference(&current, ticket, path, rate);
+                    }
+                    Effect::ReferenceAudio(prepared) => self.audio.set_reference(prepared),
+                    Effect::ReferenceHeard { on, gain } => {
+                        self.audio.command(EngineCommand::SetReference { on, gain });
+                    }
                 }
             }
             if let Some(side) = &mut self.plugins {
@@ -4123,6 +4163,7 @@ fn telemetry_loop(
     let started = Instant::now();
     let mut too_loud = tooloud::Watch::default();
     let mut callbacks_seen = meters.callbacks();
+    let mut song_lufs_told = None;
 
     while !shared.stop.load(Relaxed) {
         let stream = &shared.stream;
@@ -4233,7 +4274,19 @@ fn telemetry_loop(
             lufs_short: readings.lufs_short(),
             lufs_integrated: readings.lufs_integrated(),
             true_peak: readings.true_peak(),
+            reference_spectrum: readings.reference_spectrum(),
         };
+        // round 13 P3: what a reference is made as loud as, now and then.
+        let lufs = readings.song_lufs();
+        if lufs != TELEMETRY_NO_VALUE
+            && song_lufs_told.is_none_or(|(told, at): (i16, Instant)| {
+                told.abs_diff(lufs) >= SONG_LUFS_STEP && at.elapsed() >= SONG_LUFS_EVERY
+            })
+        {
+            song_lufs_told = Some((lufs, Instant::now()));
+            let said = Input::SongLoudness(f32::from(lufs) / 100.0);
+            let _ = tx.send(Msg::Input(said, None));
+        }
         let fresh = hub.take_telemetry_fresh();
         if fresh || !last.as_ref().is_some_and(|l| l.same_readings(&now)) {
             now.encode_into(&mut bytes);
@@ -4287,6 +4340,9 @@ mod input;
 mod keys;
 #[cfg(test)]
 mod plug_tests;
+mod reference;
+#[cfg(test)]
+mod reference_tests;
 #[cfg(test)]
 mod shell_tests;
 #[cfg(test)]

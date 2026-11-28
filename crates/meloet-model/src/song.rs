@@ -458,6 +458,10 @@ pub struct Session {
     pub folded_lanes: Vec<(TrackId, AutoTarget)>,
     /// The master's lane is folded. Saved with the song.
     pub master_lane_folded: bool,
+    // round 13 P3
+    /// 「参考曲」: where its file is on the PC (never copied into the song's folder). Saved
+    /// with the song; changing it is no step.
+    pub reference: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -496,6 +500,7 @@ impl Song {
                 soloed: BTreeSet::new(),
                 folded_lanes: Vec::new(),
                 master_lane_folded: false,
+                reference: None,
             },
         }
     }

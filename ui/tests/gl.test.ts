@@ -141,6 +141,7 @@ const telemetry = (over: Partial<Telemetry> = {}): Telemetry => ({
   lufsShort: null,
   lufsIntegrated: null,
   truePeakDb: null,
+  referenceSpectrum: null,
   ...over,
 });
 

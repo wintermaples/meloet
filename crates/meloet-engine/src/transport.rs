@@ -173,6 +173,8 @@ impl TrackSet {
     /// Tracks 0 to 255; others are ignored.
     pub const CAPACITY: usize = 256;
 
+    pub const EMPTY: TrackSet = TrackSet { bits: [0; 4] };
+
     pub fn insert(&mut self, track: usize) {
         if track < Self::CAPACITY {
             self.bits[track / 64] |= 1 << (track % 64);

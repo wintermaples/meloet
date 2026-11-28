@@ -260,6 +260,9 @@ pub enum StepName {
     // round 13 P5
     /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
     RemoveKnob,
+    // round 13 P2
+    /// `Command::SetKey`: 「下げる音を変える」, at the insert's track.
+    SetKey,
 }
 
 impl StepName {
@@ -394,6 +397,7 @@ impl StepName {
             DeleteLyric,
             PasteLyrics,
             FixPitch,
+            SetKey,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -515,7 +519,8 @@ impl StepName {
                 | PasteLyrics
                 | FixPitch
                 | AssignKnob
-                | RemoveKnob => {}
+                | RemoveKnob
+                | SetKey => {}
             }
         }
         all

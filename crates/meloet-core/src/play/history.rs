@@ -1269,6 +1269,11 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         StepKind::RemoveKnob { channel, cc } => {
             (StepName::RemoveKnob, a.knob(a.before, channel, cc), mixer)
         }
+        StepKind::SetKey { track, slot } => (
+            StepName::SetKey,
+            Around::effect_what(a.after, StripId::Track(track), slot),
+            on_track(track),
+        ),
     }
 }
 

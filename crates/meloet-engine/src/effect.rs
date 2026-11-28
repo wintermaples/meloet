@@ -66,4 +66,19 @@ pub trait Effect: Send {
     fn is_limiter(&self) -> bool {
         false
     }
+    /// As `process`, for an effect that is to hear another sound than the one it works on to
+    /// know how far to bring it down (a key: 「何の音で下げるか」, round 13 P2). `key_l` and
+    /// `key_r` are as long as `left` and always finite. An effect with no use for a key
+    /// works on its own sound, as `process` does.
+    fn process_keyed(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        key_l: &[f32],
+        key_r: &[f32],
+        ctx: &EffectContext,
+    ) {
+        let _ = (key_l, key_r);
+        self.process(left, right, ctx);
+    }
 }

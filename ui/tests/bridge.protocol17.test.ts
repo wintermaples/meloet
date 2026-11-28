@@ -61,7 +61,7 @@ describe("protocol 17 shape", () => {
     const t = s.song.tracks[0]!;
     expect([t.sound, t.standIn, t.drumKeys]).toEqual([{ kind: "builtin", instrument: "grandPiano" }, null, null]);
     expect(t.slots).toEqual([null, null, null, null]);
-    expect(s.song.master.slots[0]).toEqual({ id: 3, effect: { kind: "builtin", effect: "limiter" }, bypassed: false });
+    expect(s.song.master.slots[0]).toEqual({ id: 3, effect: { kind: "builtin", effect: "limiter" }, bypassed: false, key: null });
   });
 
   it("heading order follows spec 3 (16 SF2 families + drum kits, the kinds of 14-A)", () => {

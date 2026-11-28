@@ -120,5 +120,6 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "moveLyric",
   "deleteLyric",
   "pasteLyrics",
-  "fixPitch"
+  "fixPitch",
+  "setKey"
 ];

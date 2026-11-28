@@ -15,4 +15,10 @@ id: number, effect: InsertEffectView,
  * 「とばす」 (spec 3, 13-A): the mark at the left of the slot is empty and the name
  * gray.7. Saved with the song.
  */
-bypassed: boolean, };
+bypassed: boolean, 
+/**
+ * 「何の音で下げるか」: the track (`TrackView::id`) whose sound after its fader the
+ * compressor or the gate hears to know how far to bring the sound down. `None`: its own
+ * sound, 「このトラック」. Saved with the song.
+ */
+key: number | null, };

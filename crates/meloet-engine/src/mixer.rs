@@ -7,6 +7,7 @@ use rtrb::Producer;
 
 use crate::automation::{AutoClock, AutoSet, EFFECT_STEP};
 use crate::effect::{Effect, EffectContext};
+use crate::transport::TrackSet;
 
 /// The insert slots of a strip. Sound goes through them from the first to the last.
 pub const INSERT_SLOTS: usize = 4;
@@ -124,6 +125,10 @@ struct Slot {
     lifted: bool,
     /// Frames until the slot is all the way passed by, or all the way heard again.
     pass_left: u32,
+    /// The track whose sound after its fader the effect hears to know how far to bring the
+    /// sound down ([`Effect::process_keyed`]); `None`: the sound it works on. Belongs to the
+    /// slot, as `bypassed` does.
+    key: Option<usize>,
 }
 
 impl Slot {
@@ -194,10 +199,22 @@ impl Slot {
             before_l.copy_from_slice(&io.left[..n]);
             before_r.copy_from_slice(&io.right[..n]);
             if let Some(old) = self.old.as_mut() {
-                old.process(before_l, before_r, &io.ctx);
+                run(
+                    old.as_mut(),
+                    before_l,
+                    before_r,
+                    io.keys.of(self.key, n),
+                    &io.ctx,
+                );
             }
             if let Some(effect) = self.effect.as_mut() {
-                effect.process(io.left, io.right, &io.ctx);
+                run(
+                    effect.as_mut(),
+                    io.left,
+                    io.right,
+                    io.keys.of(self.key, frames),
+                    &io.ctx,
+                );
             }
             for i in 0..n {
                 let level = (self.fade_left - i as u32) as f32 / io.fade_frames as f32;
@@ -206,7 +223,13 @@ impl Slot {
             }
             self.fade_left -= n as u32;
         } else if let Some(effect) = self.effect.as_mut() {
-            effect.process(io.left, io.right, &io.ctx);
+            run(
+                effect.as_mut(),
+                io.left,
+                io.right,
+                io.keys.of(self.key, frames),
+                &io.ctx,
+            );
         }
         if around {
             let n = frames.min(self.pass_left as usize);
@@ -232,6 +255,63 @@ impl Slot {
     }
 }
 
+fn run(
+    effect: &mut dyn Effect,
+    left: &mut [f32],
+    right: &mut [f32],
+    key: Option<[&[f32]; 2]>,
+    ctx: &EffectContext,
+) {
+    match key {
+        Some([key_l, key_r]) => effect.process_keyed(left, right, key_l, key_r, ctx),
+        None => effect.process(left, right, ctx),
+    }
+}
+
+/// The sounds of the tracks after their faders, over the stretch being rendered, as far as
+/// the slots that hear one of them are to have them (「何の音で下げるか」, round 13 P2).
+#[derive(Clone, Copy)]
+pub(crate) struct Keys<'a> {
+    /// Left and right of each track, from the head of the stretch.
+    pub bufs: &'a [[Box<[f32]>; 2]],
+    /// The tracks whose sound is in `bufs` for this stretch.
+    pub written: TrackSet,
+    /// What a slot hears of a track that has given nothing in this stretch.
+    pub silence: &'a [f32],
+    /// Where the sound of the `Io` begins in the stretch.
+    pub from: usize,
+}
+
+impl Keys<'static> {
+    /// For a strip whose slots hear only their own sound.
+    pub const NONE: Keys<'static> = Keys {
+        bufs: &[],
+        written: TrackSet::EMPTY,
+        silence: &[],
+        from: 0,
+    };
+}
+
+impl<'a> Keys<'a> {
+    /// What a slot that hears `key` hears over `frames` from `from`; `None`: its own sound.
+    fn of(&self, key: Option<usize>, frames: usize) -> Option<[&'a [f32]; 2]> {
+        let track = key?;
+        let span = self.from..self.from + frames;
+        let side = |at: usize| match self.bufs.get(track) {
+            Some(bufs) if self.written.contains(track) => bufs[at].get(span.clone()),
+            _ => self.silence.get(..frames),
+        };
+        Some([side(0)?, side(1)?])
+    }
+
+    fn at(self, from: usize) -> Keys<'a> {
+        Keys {
+            from: self.from + from,
+            ..self
+        }
+    }
+}
+
 /// The sound a strip works on, in place, and what its slots need for it.
 pub(crate) struct Io<'a> {
     pub left: &'a mut [f32],
@@ -244,6 +324,7 @@ pub(crate) struct Io<'a> {
     pub dry_r: &'a mut [f32],
     pub ctx: EffectContext,
     pub fade_frames: u32,
+    pub keys: Keys<'a>,
 }
 
 /// An effect on its way to another slot of its strip.
@@ -421,6 +502,19 @@ impl Strip {
         }
     }
 
+    /// What the effect in the slot hears to know how far to bring the sound down: the sound of
+    /// track `key` after its fader, or its own (`None`).
+    pub fn set_key(&mut self, slot: usize, key: Option<usize>) {
+        if let Some(slot) = self.slot_mut(slot) {
+            slot.key = key;
+        }
+    }
+
+    /// The tracks the slots hear in place of their own sound.
+    pub fn keys(&self) -> impl Iterator<Item = usize> + '_ {
+        self.slots.iter().filter_map(|slot| slot.key)
+    }
+
     /// 「とばす」 and 「もどす」. `fade` 0: at once.
     pub fn set_bypass(&mut self, slot: usize, bypassed: bool, fade: u32) {
         if let Some(slot) = self.slot_mut(slot) {
@@ -508,6 +602,7 @@ impl Strip {
                     dry_r: &mut *io.dry_r,
                     ctx: io.ctx,
                     fade_frames: io.fade_frames,
+                    keys: io.keys.at(from),
                 };
                 slot.process(&mut piece, retired);
                 from = to;
@@ -598,6 +693,7 @@ impl Strip {
             }
             slot.fade_left = 0;
             slot.pass(false, false, 0);
+            slot.key = None;
         }
         self.moving = None;
         self.left = Ramp::at(1.0);

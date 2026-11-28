@@ -96,6 +96,29 @@ impl Effect for Gate {
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], _ctx: &EffectContext) {
+        self.run(left, right, None);
+    }
+
+    fn process_keyed(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        key_l: &[f32],
+        key_r: &[f32],
+        _ctx: &EffectContext,
+    ) {
+        self.run(left, right, Some((key_l, key_r)));
+    }
+
+    fn reset(&mut self) {
+        self.hold = 0;
+        self.fresh = true;
+    }
+}
+
+impl Gate {
+    /// `key`: what opens and closes the gate in place of `left` and `right`.
+    fn run(&mut self, left: &mut [f32], right: &mut [f32], key: Option<(&[f32], &[f32])>) {
         if self.fresh {
             self.fresh = false;
             self.threshold.snap();
@@ -104,10 +127,13 @@ impl Effect for Gate {
         }
         let closing = db_to_gain(-HYSTERESIS_DB);
         let (mut hold, mut gain) = (self.hold, self.gain);
-        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+        for (i, (l, r)) in left.iter_mut().zip(right.iter_mut()).enumerate() {
             let threshold = self.threshold.next();
             let floor = self.floor.next();
-            let peak = l.abs().max(r.abs());
+            let peak = match key {
+                Some((kl, kr)) => dsp::key_peak(kl, kr, i),
+                None => l.abs().max(r.abs()),
+            };
             if peak > threshold || (hold > 0 && peak > threshold * closing) {
                 hold = self.hold_frames;
             } else {
@@ -127,10 +153,5 @@ impl Effect for Gate {
             self.reset();
             dsp::silence(left, right);
         }
-    }
-
-    fn reset(&mut self) {
-        self.hold = 0;
-        self.fresh = true;
     }
 }

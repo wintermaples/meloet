@@ -37,6 +37,13 @@ pub fn all_finite(left: &[f32], right: &[f32]) -> bool {
     acc == 0.0
 }
 
+/// The louder side of a key at frame `i`; nothing past its end.
+#[inline]
+pub fn key_peak(left: &[f32], right: &[f32], i: usize) -> f32 {
+    let at = |side: &[f32]| side.get(i).map_or(0.0, |x| x.abs());
+    at(left).max(at(right))
+}
+
 pub fn silence(left: &mut [f32], right: &mut [f32]) {
     left.fill(0.0);
     right.fill(0.0);

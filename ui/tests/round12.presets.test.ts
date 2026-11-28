@@ -23,7 +23,7 @@ describe("the presets that come with meloet", () => {
   it("the spec's names, in its order; every name in ja.ts; two each for the gate, de-esser and saturation", () => {
     const names = (kind: keyof typeof FACTORY_PRESETS) => FACTORY_PRESETS[kind].map((p) => presetName(kind, { kind: "factory", id: p.id }));
     expect(names("eq4")).toEqual(["歌をくっきり", "こもりを取る", "低い音をすっきり", "ベースを太く"]);
-    expect(names("compressor")).toEqual(["歌をそろえる", "ドラムをはっきり", "ベースをどっしり", "やさしくまとめる"]);
+    expect(names("compressor")).toEqual(["歌をそろえる", "ドラムをはっきり", "ベースをどっしり", "やさしくまとめる", "キックでへこませる"]);
     expect(names("reverb")).toEqual(["小さな部屋", "ホール", "歌のうしろに"]);
     expect(names("delay")).toEqual(["やまびこ", "短いはね返り", "左右にとぶ"]);
     expect(names("chorus")).toEqual(["うすく広げる", "深くゆらす"]);
@@ -143,11 +143,12 @@ describe("「プリセット ▾」 in the params panel", () => {
       "ドラムをはっきり",
       "ベースをどっしり",
       "やさしくまとめる",
+      "キックでへこませる",
       "自分で残したもの",
       "いつものピアノ",
       "いまの設定を残す…",
     ]);
-    expect(all("preset-factory").map((b) => b.classList.contains("now"))).toEqual([true, false, false, false]);
+    expect(all("preset-factory").map((b) => b.classList.contains("now"))).toEqual([true, false, false, false, false]);
     all("preset-factory")[1]!.click();
     flushSync();
     const s = app.current.state!;

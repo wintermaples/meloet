@@ -2219,7 +2219,8 @@ impl Audio {
             | EngineOp::Param { .. }
             | EngineOp::Bypass { .. }
             | EngineOp::MoveInsert { .. }
-            | EngineOp::Arp { .. } => {
+            | EngineOp::Arp { .. }
+            | EngineOp::Key { .. } => {
                 self.seat_op(op);
                 return;
             }
@@ -2310,6 +2311,9 @@ impl Audio {
             }
             EngineOp::StopSample => EngineCommand::StopSample,
             EngineOp::SilentTracks { tracks } => EngineCommand::SetSilentTracks {
+                tracks: tracks.into_iter().collect::<TrackSet>(),
+            },
+            EngineOp::KeyOnly { tracks } => EngineCommand::SetKeyOnlyTracks {
                 tracks: tracks.into_iter().collect::<TrackSet>(),
             },
             EngineOp::Automation { seat, lanes } => {

@@ -20,6 +20,8 @@ pub(crate) mod fixture;
 mod info_tests;
 pub(crate) mod job;
 #[cfg(test)]
+mod key_tests;
+#[cfg(test)]
 mod kit_tests;
 pub(crate) mod loudness;
 #[cfg(test)]

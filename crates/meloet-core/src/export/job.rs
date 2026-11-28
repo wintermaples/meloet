@@ -424,7 +424,7 @@ fn render(
                     _ => doc,
                 };
                 let solo = Told::of(doc, Some(*track), &setup.known, &job.skip);
-                engine.set_silent(solo.silent());
+                engine.set_silent(solo.silent(), solo.key_only());
             }
             let listen = match &job.measure {
                 Some(m) => {

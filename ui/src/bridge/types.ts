@@ -100,6 +100,8 @@ export type { ScanStopReason } from "./generated/ScanStopReason";
 export type { ScanView } from "./generated/ScanView";
 export type { SelectMode } from "./generated/SelectMode";
 export type { SelectedInsert } from "./generated/SelectedInsert";
+// round 13 P2: the rows of 「何の音で下げるか」 (SelectedInsert.keyChoices).
+export type { KeyChoice } from "./generated/KeyChoice";
 export type { SelectedParams } from "./generated/SelectedParams";
 export type { SelectedPlugin } from "./generated/SelectedPlugin";
 export type { SendBus } from "./generated/SendBus";

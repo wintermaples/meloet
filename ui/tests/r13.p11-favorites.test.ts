@@ -186,13 +186,13 @@ describe("the shelf's 「お気に入り」", () => {
 describe("「設定ごとお気に入りに…」 of a slot", () => {
   it("is in the menu of an insert slot that holds a plugin, not of a built-in effect; disabled for a plugin this PC does not have", () => {
     const insert: InsertRef = { strip: { kind: "track", id: 5 }, slot: 0 };
-    const plugin = { id: 1, effect: { kind: "plugin" as const, key: lv2Key("MVerb"), name: "MVerb", format: "lv2" as const, state: "ready" as const }, bypassed: false };
+    const plugin = { id: 1, effect: { kind: "plugin" as const, key: lv2Key("MVerb"), name: "MVerb", format: "lv2" as const, state: "ready" as const }, bypassed: false, key: null };
     const labels = (rows: ReturnType<typeof insertMenu>) => rows.map((r) => (r.kind === "row" ? r.label : "-"));
     const rows = insertMenu(insert, plugin, () => {}, { x: 3, y: 4 });
     expect(labels(rows)).toEqual(["insert.replace", "insert.moveUp", "insert.moveDown", "params.bypass", "-", "favorite.keep", "-", "mixer.removeEffect"]);
     (rows[5] as MenuRow).run();
     expect(favoriteBox.open).toEqual({ kind: "keep", slot: { kind: "insert", insert }, plugin: "MVerb", at: { x: 3, y: 4 } });
-    const builtin = { id: 2, effect: { kind: "builtin" as const, effect: "reverb" as const }, bypassed: false };
+    const builtin = { id: 2, effect: { kind: "builtin" as const, effect: "reverb" as const }, bypassed: false, key: null };
     expect(labels(insertMenu(insert, builtin, () => {}))).not.toContain("favorite.keep");
     const missing = { ...plugin, effect: { ...plugin.effect, state: "missing" as const } };
     expect((insertMenu(insert, missing, () => {})[5] as MenuRow).usable).toBe(false);

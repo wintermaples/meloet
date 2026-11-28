@@ -316,6 +316,20 @@ pub enum EngineOp {
     AudioSources {
         sources: Arc<Vec<Arc<meloet_model::AudioSource>>>,
     },
+    // round 13 P2
+    /// 「何の音で下げるか」: the effect in insert `slot` of the track on `seat` hears the sound
+    /// of the track on seat `source` after its fader, or its own (`None`). The mark is the
+    /// slot's, as 「とばす」 is.
+    Key {
+        seat: usize,
+        slot: usize,
+        source: Option<usize>,
+    },
+    /// The seats only the keys hear: solo silences them, and a track that is heard listens
+    /// to them (`play/mix.rs`).
+    KeyOnly {
+        tracks: Vec<usize>,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -615,6 +629,8 @@ pub struct Play {
     names: meloet_model::Language,
     /// 「1 音ずつ」 (round 13 W4).
     step: step::StepInput,
+    /// What the engine was last told by `EngineOp::KeyOnly` (round 13 P2).
+    key_only_sent: Vec<usize>,
 }
 
 impl Play {
@@ -683,6 +699,7 @@ impl Play {
             audio: audio::AudioBook::default(),
             voice: voice::VoiceBook::default(),
             step: step::StepInput::default(),
+            key_only_sent: Vec::new(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -1547,6 +1564,9 @@ impl Play {
             }
         }
         self.send_silent(effects);
+        // A new stream's engine starts with none (`Engine::prepare`).
+        self.key_only_sent.clear();
+        self.sync_silent(effects);
         self.send_target(effects);
         self.send_automation(true, effects);
     }
@@ -3057,6 +3077,7 @@ mod recent;
 mod reverse;
 mod seats;
 mod shelf;
+mod sidechain;
 mod sounds;
 mod step;
 pub(crate) mod ties;

@@ -448,6 +448,7 @@ pub(super) fn sample_state() -> AppState {
                 preset: Some(PresetRef::Factory {
                     id: "smallRoom".into(),
                 }),
+                key_choices: None,
             })),
             clips: None,
         },
@@ -1532,7 +1533,7 @@ fn state_json_is_camel_case_and_round_trips() {
     assert_eq!(
         track["slots"],
         json!([null, {"id": 12, "effect": {"kind": "builtin", "effect": "compressor"},
-                      "bypassed": false},
+                      "bypassed": false, "key": null},
                null, null])
     );
     assert_eq!(
@@ -1542,7 +1543,10 @@ fn state_json_is_camel_case_and_round_trips() {
     assert_eq!(track["standIn"], json!(null));
     assert_eq!(track["drumKeys"], json!(null));
     assert_eq!(track["keyNames"], json!(null));
-    let slot = |id: u32, effect: &str| json!({"id": id, "effect": {"kind": "builtin", "effect": effect}, "bypassed": false});
+    let slot = |id: u32, effect: &str| {
+        json!({"id": id, "effect": {"kind": "builtin", "effect": effect}, "bypassed": false,
+               "key": null})
+    };
     assert_eq!(
         v["state"]["song"]["returns"],
         json!([{"gainDb": 0.0, "pan": 0, "muted": false,
@@ -2250,12 +2254,13 @@ fn added_things_json_shape() {
                 state: PluginState::Missing,
             }),
             bypassed: true,
+            key: None,
         })
         .unwrap(),
         json!({"id": 9,
                "effect": {"kind": "plugin", "key": "clap:org.example.verb", "name": "Some Verb",
                           "format": null, "state": "missing"},
-               "bypassed": true}),
+               "bypassed": true, "key": null}),
     );
     check(
         serde_json::to_value([
@@ -4049,7 +4054,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 118);
+    assert_eq!(kinds.len(), 119);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

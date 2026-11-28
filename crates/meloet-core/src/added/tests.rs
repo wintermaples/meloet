@@ -271,6 +271,7 @@ fn the_song_s_sounds_and_slots_as_the_screen_names_them() {
                     effect: EffectKind::Limiter
                 },
                 bypassed: true,
+                key: None,
             }),
             None,
             Some(InsertView {
@@ -282,6 +283,7 @@ fn the_song_s_sounds_and_slots_as_the_screen_names_them() {
                     state: PluginState::Stopped,
                 }),
                 bypassed: false,
+                key: None,
             }),
             None,
         ]

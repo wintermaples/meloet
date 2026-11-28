@@ -175,6 +175,11 @@ pub struct Insert {
     effect: InsertEffect,
     /// 「とばす」 (spec 3, 13-A): the sound passes the slot by. The values stay.
     pub bypassed: bool,
+    /// 「何の音で下げるか」 (spec 3, round 13 P2): the track whose sound after its fader the
+    /// compressor or the gate of a track listens to, to know how far to bring its own sound
+    /// down. `None`: its own sound, 「このトラック」. Only [`EffectKind::takes_key`] effects on
+    /// a track have one ([`set_key`]).
+    pub key: Option<TrackId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -193,6 +198,7 @@ impl Insert {
                 values: kind.params().iter().map(|p| p.default).collect(),
             },
             bypassed: false,
+            key: None,
         }
     }
 
@@ -201,6 +207,7 @@ impl Insert {
             id,
             effect: InsertEffect::Plugin(plugin),
             bypassed: false,
+            key: None,
         }
     }
 
@@ -885,6 +892,10 @@ pub fn toggle_return_mute(doc: &Doc, bus: Bus) -> Edit {
         step: StepKind::MuteReturn { bus, muted },
     }
 }
+
+mod keys;
+pub(crate) use keys::forget_key;
+pub use keys::{can_listen, depends_on, drop_bad_keys, set_key};
 
 #[cfg(test)]
 mod tests;

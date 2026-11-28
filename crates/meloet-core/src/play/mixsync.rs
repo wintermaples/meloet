@@ -29,6 +29,8 @@ struct Told {
     bypassed: [bool; INSERT_SLOTS],
     /// The knobs of a track's sound.
     knobs: SoundKnobs,
+    /// The seat each slot was told to hear (round 13 P2). A mark of the slot, as `bypassed`.
+    keys: [Option<usize>; INSERT_SLOTS],
 }
 
 impl Told {
@@ -40,6 +42,7 @@ impl Told {
             inserts: Inserts::default(),
             bypassed: [false; INSERT_SLOTS],
             knobs: SoundKnobs::default(),
+            keys: [None; INSERT_SLOTS],
         }
     }
 }
@@ -113,6 +116,8 @@ struct Wanted<'a> {
     sends: Sends,
     /// A muted return: its fader counts as −∞.
     muted: bool,
+    /// The seat each slot hears in place of its own sound.
+    keys: [Option<usize>; INSERT_SLOTS],
 }
 
 /// An insert slot and the plugin the song has in it now; `None` when it held one before and
@@ -151,6 +156,14 @@ fn sync_strip(
     if let (StripSeat::Track(seat), true) = (strip, sends != told.sends) {
         told.sends = sends;
         effects.push(Effect::Engine(EngineOp::Sends { seat, sends }));
+    }
+    if let StripSeat::Track(seat) = strip {
+        for (slot, (told, source)) in told.keys.iter_mut().zip(want.keys).enumerate() {
+            if *told != source {
+                *told = source;
+                effects.push(Effect::Engine(EngineOp::Key { seat, slot, source }));
+            }
+        }
     }
     let told_bypassed = &mut told.bypassed;
     for (slot, (told, insert)) in (told.inserts.iter_mut())
@@ -257,12 +270,18 @@ impl Play {
             let Some(seat) = self.seats.of(t.id) else {
                 continue;
             };
+            let keys = (t.channel.inserts.each_ref()).map(|i| {
+                i.as_ref()
+                    .and_then(|i| i.key)
+                    .and_then(|k| self.seats.of(k))
+            });
             let want = Wanted {
                 seat: StripSeat::Track(seat),
                 id: Some(StripId::Track(t.id)),
                 channel: &t.channel,
                 sends: t.sends,
                 muted: false,
+                keys,
             };
             sync_strip(&mut told.tracks[seat], want, previews, asks, effects);
             let knobs = knobs_of(t, previews);
@@ -287,6 +306,7 @@ impl Play {
                 _ => [Gain::SILENT; 2],
             },
             muted: false,
+            keys: [None; INSERT_SLOTS],
         };
         sync_strip(
             &mut told.tracks[AUDITION_SEAT],
@@ -303,6 +323,7 @@ impl Play {
                 channel: &r.channel,
                 sends: [Gain::SILENT; 2],
                 muted: r.muted,
+                keys: [None; INSERT_SLOTS],
             };
             sync_strip(
                 &mut told.returns[bus.index()],
@@ -318,6 +339,7 @@ impl Play {
             channel: &doc.master,
             sends: [Gain::SILENT; 2],
             muted: false,
+            keys: [None; INSERT_SLOTS],
         };
         sync_strip(&mut told.master, master, previews, asks, effects);
         for (strip, slot, plugin) in std::mem::take(asks) {
@@ -372,6 +394,7 @@ impl Play {
             if let Some(told) = self.mix_told.strip_mut(seat) {
                 move_slot(&mut told.inserts, from, to);
                 move_slot(&mut told.bypassed, from, to);
+                move_slot(&mut told.keys, from, to);
             }
             self.plugs_follow(seat, from, to);
             effects.push(Effect::Engine(EngineOp::MoveInsert {

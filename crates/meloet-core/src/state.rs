@@ -2755,6 +2755,7 @@ impl Model {
             Command::RemoveKnobTie { channel, cc } => {
                 self.play.remove_knob_tie(channel, cc, effects);
             }
+            Command::SetKey { insert, source } => self.play.set_key(insert, source, effects),
         }
         None
     }

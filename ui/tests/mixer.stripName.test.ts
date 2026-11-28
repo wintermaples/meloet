@@ -39,6 +39,13 @@ describe("strip names (B-86)", () => {
     expect(stripName(s, { kind: "return", bus: "a" }, withRows("reverb"))).toBe("A リバーブ");
     expect(stripName(s, { kind: "return", bus: "a" }, withRows("other"))).toBe("A Dragonfly Reverb");
   });
+  it("a plugin of both lists (14-A, user:2026-11-28) goes by the kind of its effect row", () => {
+    const s = song([null, null, null, null]);
+    s.returns[0].slots[0] = { id: 8, effect: { kind: "plugin", key: "vst3:both", name: "Both Piano", format: "vst3", state: "ready" }, bypassed: false };
+    const instrumentRow = { ...row("vst3:both", "Both Piano", "keys"), kind: { role: "instrument", category: "keys" } } as unknown as PluginRowView;
+    const both = { ...library, plugins: [instrumentRow, row("vst3:both", "Both Piano", "reverb")] } as LibraryView;
+    expect(stripName(s, { kind: "return", bus: "a" }, both)).toBe("A リバーブ");
+  });
   it("master", () => {
     expect(stripName(song([null, null, null, null]), { kind: "master" }, library)).toBe("マスター");
   });

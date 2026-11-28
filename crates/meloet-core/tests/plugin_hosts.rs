@@ -15,9 +15,9 @@ use meloet_engine::{
     BlockTiming, Chord, Engine, EngineCommand, EngineConfig, EngineParts, InstrumentEvent, MidiIn,
     MixStrip, PluginEffect, PluginInstrument, Recorded, TrackSet, monotonic_us,
 };
-use meloet_plugin::PluginKey;
 use meloet_plugin::ipc::HANG_MS;
 use meloet_plugin::wire::{OutputSetting, OutputSettings};
+use meloet_plugin::{PluginKey, PluginRole};
 
 use plughost::{alive, wait_for};
 
@@ -134,6 +134,7 @@ impl Side {
             bundle: "/nowhere/fake.lv2".into(),
             sample_rate: RATE,
             outputs,
+            role: PluginRole::Instrument,
         };
         let block = rig.parts.handle.plugin_block().clone();
         wait(|done| self.hosts.load(spec, block, done)).unwrap()

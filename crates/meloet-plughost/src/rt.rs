@@ -624,18 +624,20 @@ mod tests {
 
     use std::path::Path;
 
-    use meloet_plugin::PluginKey;
     use meloet_plugin::ipc::futex::monotonic_ns;
     use meloet_plugin::ipc::{EngineEnd, Geometry};
     use meloet_plugin::wire::{OutputSetting, OutputSettings};
+    use meloet_plugin::{PluginKey, PluginRole};
 
     use super::*;
     use crate::formats::{Activation, Loaded, fake, lv2, vst3};
 
+    /// For an instrument.
     const ACTIVATION: Activation = Activation {
         sample_rate: 48_000.0,
         max_frames: 256,
         offline: false,
+        role: PluginRole::Instrument,
     };
 
     /// 300 blocks with keys, parameters from meloet's ring and from the main thread, and a
@@ -944,9 +946,8 @@ mod tests {
             return None;
         }
         let activation = Activation {
-            sample_rate: 48_000.0,
             max_frames: 512,
-            offline: false,
+            ..ACTIVATION
         };
         let key: PluginKey = key.parse().unwrap();
         let defaults = OutputSettings::default();
@@ -1054,7 +1055,7 @@ mod tests {
     }
 
     /// `on`: the output set of this id is heard besides the ones heard by default.
-    fn real(key: &str, bundle: &str, on: Option<&str>) {
+    fn real(key: &str, bundle: &str, role: PluginRole, on: Option<&str>) {
         if !Path::new(bundle).exists() {
             eprintln!("{bundle} is not installed; nothing tested");
             return;
@@ -1071,8 +1072,9 @@ mod tests {
                 })
                 .collect(),
         };
+        let activation = Activation { role, ..ACTIVATION };
         let mut loaded =
-            crate::formats::load(&key, Path::new(bundle), ACTIVATION, &outputs).unwrap();
+            crate::formats::load(&key, Path::new(bundle), activation, &outputs).unwrap();
         if let Some(sets) = loaded.processor.outputs() {
             sets.set(&outputs, false);
         }
@@ -1090,6 +1092,7 @@ mod tests {
             real(
                 "vst3:ABCDEF019182FAEB566D624153675854",
                 "/usr/lib/vst3/Surge XT.vst3",
+                PluginRole::Instrument,
                 on,
             );
         }
@@ -1097,38 +1100,50 @@ mod tests {
             real(
                 "lv2:https://surge-synthesizer.github.io/lv2/surge-xt",
                 "/usr/lib/lv2/Surge XT.lv2",
+                PluginRole::Instrument,
                 on,
             );
         }
         real(
             "vst3:647370206B31732020202020756E7363",
             "/usr/lib/vst3/lsp-plugins.vst3",
+            PluginRole::Effect,
             None,
         );
         real(
             "lv2:http://lsp-plug.in/plugins/lv2/compressor_stereo",
             "/usr/lib/lv2/lsp-plugins.lv2",
+            PluginRole::Effect,
             None,
         );
         real(
             "vst3:2046504473616C63504D435A00000000",
             "/usr/lib/vst3/ZamComp.vst3",
+            PluginRole::Effect,
             None,
         );
-        real("lv2:urn:zamaudio:ZamComp", "/usr/lib/lv2/ZamComp.lv2", None);
+        real(
+            "lv2:urn:zamaudio:ZamComp",
+            "/usr/lib/lv2/ZamComp.lv2",
+            PluginRole::Effect,
+            None,
+        );
         // What the audio thread does for an LV2 plugin's window.
-        for (key, bundle) in [
+        for (key, bundle, role) in [
             (
                 "lv2:https://surge-synthesizer.github.io/lv2/surge-xt",
                 "/usr/lib/lv2/Surge XT.lv2",
+                PluginRole::Instrument,
             ),
             (
                 "lv2:http://lsp-plug.in/plugins/lv2/compressor_stereo",
                 "/usr/lib/lv2/lsp-plugins.lv2",
+                PluginRole::Effect,
             ),
         ] {
             let key: PluginKey = key.parse().unwrap();
-            let loaded = lv2::load_with_window(&key, Path::new(bundle), ACTIVATION).unwrap();
+            let activation = Activation { role, ..ACTIVATION };
+            let loaded = lv2::load_with_window(&key, Path::new(bundle), activation).unwrap();
             let (counted, _) = drive(loaded);
             assert_eq!(counted, 0, "{key:?} with a window");
         }

@@ -590,6 +590,8 @@ pub enum Effect {
         sample_rate: u32,
         /// The settings of its output sets from its first block on.
         outputs: meloet_model::PluginOutputs,
+        /// Where it goes: a track's (or the shelf's) instrument, or an insert slot's effect.
+        role: meloet_plugin::PluginRole,
     },
     /// The plugin loaded under `ticket` is not put into the engine after all: let go of it.
     DropPlugin {
@@ -2403,7 +2405,7 @@ impl Model {
             Command::ShelfChooseEffect { effect } => match effect {
                 Some(EffectRef::Plugin { key }) => {
                     if self.bands.side_is_open(SidePanel::Shelf) {
-                        let found = self.catalog.plugin(&key).filter(|f| !f.instrument);
+                        let found = (self.catalog).plugin(&key, meloet_plugin::PluginRole::Effect);
                         self.play.shelf_choose_plugin(found.map(|f| f.plugin));
                     }
                 }

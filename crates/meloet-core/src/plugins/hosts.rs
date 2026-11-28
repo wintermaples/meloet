@@ -45,7 +45,6 @@ use std::time::{Duration, Instant};
 
 use meloet_engine::{PluginBlock, PluginSlot, PluginWatch};
 pub use meloet_plugin::EditorKind;
-use meloet_plugin::PluginKey;
 use meloet_plugin::ipc::{EngineEnd, Geometry, Mapping};
 use meloet_plugin::launch::{self, PidFd};
 pub use meloet_plugin::wire::{
@@ -55,6 +54,7 @@ use meloet_plugin::wire::{
     FromHost, LoadedPlugin, MAX_BLOB_LEN, Notice, OutputSetting as WireSetting, ParamInfo, Reply,
     Request, ToHost, WIRE_VERSION, read_frame, write_frame,
 };
+use meloet_plugin::{PluginKey, PluginRole};
 
 /// How often the processes are looked at. A plugin that stopped is told at most this long
 /// after the engine gave up on it.
@@ -99,6 +99,8 @@ pub struct LoadSpec {
     pub sample_rate: u32,
     /// The settings of its output sets from the first block on (docs/architecture.md 20-15).
     pub outputs: OutputSettings,
+    /// On a track or in an insert slot.
+    pub role: PluginRole,
 }
 
 /// The settings of a plugin's output sets as the plugin host takes them: the level in dB
@@ -1130,6 +1132,7 @@ impl Run {
                     sample_rate: spec.sample_rate,
                     max_frames: self.options.geometry.max_frames,
                     outputs: spec.outputs.clone(),
+                    role: spec.role,
                 };
                 match self.request(at, load, &[], LOAD_WAIT)?.0 {
                     Reply::Loaded { plugin } => Ok((end, plugin)),
@@ -1381,6 +1384,7 @@ mod tests {
             bundle: "/nowhere/fake.lv2".into(),
             sample_rate: 48_000,
             outputs: settings(-3.0),
+            role: PluginRole::Instrument,
         };
         let id = SlotId(1);
         let slot = Slot {

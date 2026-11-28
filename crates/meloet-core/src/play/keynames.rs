@@ -171,7 +171,7 @@ impl Play {
             InstrumentRef::Sf2(preset) => sf2_keys(preset, catalog),
             InstrumentRef::Plugin(plugin) => {
                 self.key_plugin_sounds(PluginPlace::Instrument(id))?;
-                let drums = (catalog.plugin(&plugin.key))
+                let drums = (catalog.plugin(&plugin.key, meloet_plugin::PluginRole::Instrument))
                     .is_some_and(|found| found.phrase == InstrumentGroup::Drums);
                 let names = self.instrument_key_names(id);
                 plugin_keys(sound.clone(), names.as_deref().unwrap_or_default(), drums)

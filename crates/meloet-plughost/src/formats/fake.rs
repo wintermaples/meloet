@@ -777,7 +777,7 @@ fn info(name: &str, kind: PluginKind) -> PluginInfo {
         version: "1".into(),
         kind,
         editor: EditorKind::None,
-        audio_inputs: if kind.role() == meloet_plugin::PluginRole::Instrument {
+        audio_inputs: if kind.has_role(meloet_plugin::PluginRole::Instrument) {
             0
         } else {
             2
@@ -869,6 +869,7 @@ mod tests {
             sample_rate: 48_000.0,
             max_frames: 64,
             offline: false,
+            role: meloet_plugin::PluginRole::Instrument,
         };
         let mut loaded = make("outs", activation).unwrap();
         let ids: Vec<&str> = loaded

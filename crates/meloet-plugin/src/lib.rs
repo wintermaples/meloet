@@ -15,7 +15,7 @@ pub mod launch;
 pub mod scan;
 pub mod wire;
 
-pub use category::{EffectCategory, InstrumentCategory, PluginKind, PluginRole};
+pub use category::{EffectCategory, InstrumentCategory, Lv2Ports, PluginKind, PluginRole};
 pub use key::{MergeKey, PluginFormat, PluginKey};
 pub use scan::{
     BundleRecord, BundleStamp, EditorKind, PluginInfo, ScanCache, StopReason, StoppedEntry,

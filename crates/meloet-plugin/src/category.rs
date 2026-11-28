@@ -12,6 +12,10 @@ pub enum PluginRole {
     Effect,
 }
 
+impl PluginRole {
+    pub const ALL: [PluginRole; 2] = [PluginRole::Instrument, PluginRole::Effect];
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum EffectCategory {
@@ -65,20 +69,46 @@ impl InstrumentCategory {
     ];
 }
 
-/// The role of a plugin and its kind within that role.
+/// The role of a plugin and its kind within that role, or within each of the two.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "role", content = "category", rename_all = "camelCase")]
 pub enum PluginKind {
     Instrument(InstrumentCategory),
     Effect(EffectCategory),
+    /// In both lists (spec 3, 14-A, "Except"): put on a track it is an instrument, put in an
+    /// insert slot an effect.
+    Both {
+        instrument: InstrumentCategory,
+        effect: EffectCategory,
+    },
+}
+
+/// What [`PluginKind::from_lv2_ports`] reads of an LV2 plugin's ports: whether one of its
+/// atom inputs takes MIDI, and how many audio ports it has each way (side chains too).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lv2Ports {
+    pub midi_in: bool,
+    pub audio_inputs: usize,
+    pub audio_outputs: usize,
 }
 
 impl PluginKind {
-    pub fn role(self) -> PluginRole {
-        match self {
-            PluginKind::Instrument(_) => PluginRole::Instrument,
-            PluginKind::Effect(_) => PluginRole::Effect,
+    /// Its kind among the plugins of `role`; `None` when it is not one of them. Never `Both`.
+    pub fn as_role(self, role: PluginRole) -> Option<PluginKind> {
+        match (self, role) {
+            (
+                PluginKind::Instrument(c) | PluginKind::Both { instrument: c, .. },
+                PluginRole::Instrument,
+            ) => Some(PluginKind::Instrument(c)),
+            (PluginKind::Effect(c) | PluginKind::Both { effect: c, .. }, PluginRole::Effect) => {
+                Some(PluginKind::Effect(c))
+            }
+            _ => None,
         }
+    }
+
+    pub fn has_role(self, role: PluginRole) -> bool {
+        self.as_role(role).is_some()
     }
 
     /// From the classes an LV2 plugin is `a` member of: full URIs
@@ -101,6 +131,33 @@ impl PluginKind {
         PluginKind::Effect(category)
     }
 
+    /// As [`PluginKind::from_lv2`], then by the ports. An effect that takes MIDI and has
+    /// audio outputs but no audio inputs is an instrument. One whose classes name no effect
+    /// either, that takes MIDI and has more audio outputs than inputs, is both (Pianoteq,
+    /// whose class is a JUCE name left unexpanded). MIDI tools (no audio output) and effects
+    /// that take MIDI for control (as many outputs as inputs) stay effects.
+    pub fn from_lv2_ports<S: AsRef<str>>(classes: &[S], ports: Lv2Ports) -> PluginKind {
+        let Lv2Ports {
+            midi_in,
+            audio_inputs,
+            audio_outputs,
+        } = ports;
+        match PluginKind::from_lv2(classes) {
+            PluginKind::Effect(_) if midi_in && audio_inputs == 0 && audio_outputs > 0 => {
+                PluginKind::Instrument(InstrumentCategory::Other)
+            }
+            PluginKind::Effect(EffectCategory::Other)
+                if midi_in && audio_outputs > audio_inputs =>
+            {
+                PluginKind::Both {
+                    instrument: InstrumentCategory::Other,
+                    effect: EffectCategory::Other,
+                }
+            }
+            kind => kind,
+        }
+    }
+
     /// From the sub-categories of a VST3 Audio Module Class, as one string ("Fx|Dynamics") or
     /// already split ("Fx", "Dynamics", "Stereo" in `moduleinfo.json`).
     pub fn from_vst3<S: AsRef<str>>(sub_categories: &[S]) -> PluginKind {
@@ -111,19 +168,26 @@ impl PluginKind {
             .filter(|w| !w.is_empty())
             .collect();
         let has = |word: &str| words.contains(&word);
-        // "Fx|Instrument" is an effect that may also be put where an instrument goes.
-        if has("Instrument") && !has("Fx") {
-            let category = VST3_INSTRUMENTS
+        let instrument = || {
+            VST3_INSTRUMENTS
                 .iter()
                 .find(|(word, _)| has(word))
-                .map_or(InstrumentCategory::Other, |(_, c)| *c);
-            return PluginKind::Instrument(category);
+                .map_or(InstrumentCategory::Other, |(_, c)| *c)
+        };
+        let effect = || {
+            VST3_EFFECTS
+                .iter()
+                .find(|(word, _)| has(word))
+                .map_or(EffectCategory::Other, |(_, c)| *c)
+        };
+        match (has("Instrument"), has("Fx")) {
+            (true, false) => PluginKind::Instrument(instrument()),
+            (true, true) => PluginKind::Both {
+                instrument: instrument(),
+                effect: effect(),
+            },
+            (false, _) => PluginKind::Effect(effect()),
         }
-        let category = VST3_EFFECTS
-            .iter()
-            .find(|(word, _)| has(word))
-            .map_or(EffectCategory::Other, |(_, c)| *c);
-        PluginKind::Effect(category)
     }
 }
 
@@ -394,7 +458,6 @@ mod tests {
             ("Fx|Mastering", E::Other),
             ("Fx", E::Other),
             ("", E::Other),
-            ("Fx|Instrument", E::Other),
         ];
         for (text, category) in rows {
             assert_eq!(vst3(text), PluginKind::Effect(category), "{text}");
@@ -412,11 +475,109 @@ mod tests {
         }
     }
 
+    fn both(instrument: I, effect: E) -> PluginKind {
+        PluginKind::Both { instrument, effect }
+    }
+
+    // Spec 3, 14-A, "Except (user:2026-11-28)".
+    #[test]
+    fn a_vst3_that_says_instrument_and_fx_is_both() {
+        // Pianoteq 9's moduleinfo.json.
+        assert_eq!(
+            PluginKind::from_vst3(&["Instrument", "Fx"]),
+            both(I::Other, E::Other)
+        );
+        assert_eq!(vst3("Fx|Instrument"), both(I::Other, E::Other));
+        assert_eq!(
+            vst3("Instrument|Piano|Fx|Reverb"),
+            both(I::Keys, E::Reverb),
+            "each list by its own words"
+        );
+        assert_eq!(vst3("Instrument|Synth"), PluginKind::Instrument(I::Synth));
+        assert_eq!(vst3("Fx|Synth"), PluginKind::Effect(E::Other));
+    }
+
+    fn ports(midi_in: bool, audio_inputs: usize, audio_outputs: usize) -> Lv2Ports {
+        Lv2Ports {
+            midi_in,
+            audio_inputs,
+            audio_outputs,
+        }
+    }
+
+    #[test]
+    fn an_lv2_of_no_known_class_that_takes_midi_and_gives_more_than_it_takes_is_both() {
+        let by = |classes: &[&str], p: Lv2Ports| PluginKind::from_lv2_ports(classes, p);
+        // Pianoteq 9's dsp.ttl: a JUCE name left unexpanded, MIDI in, 1 audio in, 16 out.
+        let juce = ["http://lv2plug.in/ns/lv2core#JucePlugin_LV2PluginClass"];
+        assert_eq!(by(&juce, ports(true, 1, 16)), both(I::Other, E::Other));
+        assert_eq!(by(&[], ports(true, 1, 2)), both(I::Other, E::Other));
+        assert_eq!(
+            by(&["lv2:UtilityPlugin"], ports(true, 2, 4)),
+            both(I::Other, E::Other)
+        );
+        // A MIDI tool: no audio out.
+        assert_eq!(by(&juce, ports(true, 0, 0)), PluginKind::Effect(E::Other));
+        assert_eq!(
+            by(&["lv2:MIDIPlugin"], ports(true, 0, 0)),
+            PluginKind::Effect(E::Other)
+        );
+        // Takes MIDI for control: as many outputs as inputs, or fewer.
+        assert_eq!(by(&[], ports(true, 2, 2)), PluginKind::Effect(E::Other));
+        assert_eq!(by(&[], ports(true, 2, 1)), PluginKind::Effect(E::Other));
+        // No MIDI.
+        assert_eq!(by(&juce, ports(false, 1, 16)), PluginKind::Effect(E::Other));
+        // A known effect class keeps its heading.
+        assert_eq!(
+            by(&["lv2:ReverbPlugin"], ports(true, 1, 2)),
+            PluginKind::Effect(E::Reverb)
+        );
+        // An instrument stays one, whatever its ports.
+        for p in [ports(true, 1, 16), ports(true, 0, 2), ports(false, 2, 2)] {
+            assert_eq!(
+                by(&["lv2:InstrumentPlugin"], p),
+                PluginKind::Instrument(I::Other)
+            );
+        }
+        // An effect with MIDI and outputs but no inputs is an instrument.
+        assert_eq!(by(&[], ports(true, 0, 2)), PluginKind::Instrument(I::Other));
+        assert_eq!(
+            by(&["lv2:DelayPlugin"], ports(true, 0, 2)),
+            PluginKind::Instrument(I::Other)
+        );
+    }
+
+    #[test]
+    fn a_kind_of_both_is_in_each_list_by_its_own_kind() {
+        let kind = both(I::Keys, E::Reverb);
+        assert_eq!(
+            kind.as_role(PluginRole::Instrument),
+            Some(PluginKind::Instrument(I::Keys))
+        );
+        assert_eq!(
+            kind.as_role(PluginRole::Effect),
+            Some(PluginKind::Effect(E::Reverb))
+        );
+        let synth = PluginKind::Instrument(I::Synth);
+        assert_eq!(synth.as_role(PluginRole::Instrument), Some(synth));
+        assert!(!synth.has_role(PluginRole::Effect));
+        let reverb = PluginKind::Effect(E::Reverb);
+        assert!(!reverb.has_role(PluginRole::Instrument));
+        assert!(reverb.has_role(PluginRole::Effect));
+    }
+
     #[test]
     fn kind_json_shape() {
         let json = serde_json::to_string(&PluginKind::Effect(E::Reverb)).unwrap();
         assert_eq!(json, r#"{"role":"effect","category":"reverb"}"#);
         let json = serde_json::to_string(&PluginKind::Instrument(I::Keys)).unwrap();
         assert_eq!(json, r#"{"role":"instrument","category":"keys"}"#);
+        let json = serde_json::to_string(&both(I::Other, E::Delay)).unwrap();
+        assert_eq!(
+            json,
+            r#"{"role":"both","category":{"instrument":"other","effect":"delay"}}"#
+        );
+        let back: PluginKind = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, both(I::Other, E::Delay));
     }
 }

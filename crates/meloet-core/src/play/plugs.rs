@@ -15,6 +15,7 @@ use meloet_model::{
     InstrumentGroup, InstrumentRef, PluginChange, PluginOutputs, PluginPlace, PluginRef, StripId,
     TrackId,
 };
+use meloet_plugin::PluginRole;
 use meloet_plugin::wire::KeyName;
 use meloet_protocol::{InsertRef, PluginSlotRef, PluginState, PluginWindowKind, StatusMessage};
 
@@ -46,6 +47,16 @@ pub enum Spot {
     Insert(StripSeat, usize),
     /// The seat of the shelf's sample (▶).
     Sample,
+}
+
+impl Spot {
+    /// What a plugin is loaded as here, whatever the scan says it is.
+    pub fn role(self) -> PluginRole {
+        match self {
+            Spot::Seat(_) | Spot::Trial(_) | Spot::Sample => PluginRole::Instrument,
+            Spot::Insert(..) => PluginRole::Effect,
+        }
+    }
 }
 
 /// The state a plugin is loaded with.
@@ -498,6 +509,7 @@ impl Play {
             },
             sample_rate: self.plugs.rate,
             outputs,
+            role: spot.role(),
         });
         Want::Loading
     }
@@ -783,6 +795,7 @@ impl Play {
             state,
             sample_rate: plugs.rate,
             outputs: plug.told.clone(),
+            role: old.spot.role(),
         });
     }
 

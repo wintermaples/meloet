@@ -508,6 +508,13 @@ The owner's order: move the shelf's 「パターン」 into the piano roll, only
 - For the owner to check: the names and the sound of the new patterns and progressions (all `builder:2026-11-28`); chords off the scale are named with sharps (「C – A# – F – C」 for 「ロックの ♭VII」), as all chord names in meloet are.
 - Not done: nothing tried in the real app (fake scenes and tests only); the fake `playPattern` ignores `track`.
 - Next (asked by the owner, 2026-11-28): Pianoteq 9 shows as an effect. Its VST3 says `Instrument|Fx` (meloet takes that as an effect) and its LV2 class is the unexpanded `lv2:JucePlugin_LV2PluginClass`. Planned on a `fix/` branch: list `Instrument` + `Fx` VST3 plugins in both the instrument and effect lists, and an LV2 of unknown class with a MIDI input and more audio outputs than inputs as well.
+### Plugins that are both an instrument and an effect (2026-11-28, `fix/plugin-instrument-kind`)
+
+The owner's question: Pianoteq 9 showed only as an effect. Its VST3 says `Instrument|Fx`, its LV2 class is the unexpanded `lv2:JucePlugin_LV2PluginClass`.
+
+- Built: `PluginKind::Both`; such a plugin is a row in both shelf lists and is loaded by the role of the place (track, audition and ▶: instrument; insert: effect; export by `PluginPlace`). Scan cache 3, wire 10, protocol unchanged. Spec 3 (14-A) and spec 7 "Plugins that are both". A rescan of this PC's 861 plugins changed only Pianoteq (VST3 and LV2).
+- Not done: not looked at in the real app; the X tests (`real_windows`) and the `--ignored` tests of core and meloet-ai were not run. Two plughost `--ignored` tests did not finish in 900 s when run two at a time with the others (8.5 s alone; not checked whether this is older).
+- Follow-ups: the notice of missing plugins (`added.rs` `missing()`) counts a key once, with the role of its first use in the song, so a missing "both" plugin used as an instrument and as an insert shows in one list only. The screen fake (`ui/src/bridge/fake.ts`) and the plughost fake format do not know "both".
 
 ## 7. Notes for Windows and Mac
 

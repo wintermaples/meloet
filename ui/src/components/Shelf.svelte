@@ -20,7 +20,7 @@
   import { stripName } from "./mixer/stripName";
   import ScanStrip from "./plugins/ScanStrip.svelte";
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
-  import { effectRefName, formatName, formatsTip, rowHasKey, sameSound, soundRefName } from "./sounds";
+  import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "./sounds";
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
 
   const app = $derived(current.state!);
@@ -212,7 +212,7 @@
     if (shelf.mode.kind !== "insertEffect" || shelf.mode.strip.kind === "return" || !shelf.chosenEffect) return false;
     const e = shelf.chosenEffect;
     if (e.kind === "builtin") return e.effect === "reverb" || e.effect === "delay";
-    const row = library.plugins.find((r) => rowHasKey(r, e.key));
+    const row = pluginRowOf(library, e.key, "effect");
     return row?.kind.role === "effect" && (row.kind.category === "reverb" || row.kind.category === "delay");
   });
 

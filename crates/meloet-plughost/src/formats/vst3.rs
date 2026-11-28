@@ -545,8 +545,7 @@ pub fn load(
     );
     let in_buses = instance.buses(input);
     let out_buses = instance.buses(output);
-    let instrument =
-        PluginKind::from_vst3(&[class.sub_categories.as_str()]).role() == PluginRole::Instrument;
+    let instrument = activation.role == PluginRole::Instrument;
     let sets = instrument.then(|| {
         let (shapes, heard, places) = bus_sets(&out_buses);
         let ports: usize = (shapes.iter())
@@ -1824,6 +1823,7 @@ mod tests {
                 sample_rate: 48_000.0,
                 max_frames: 256,
                 offline,
+                role: PluginRole::Instrument,
             };
             let mut loaded = load(&key, bundle, activation, &OutputSettings::default()).unwrap();
             let silence = [0.0f32; 256];
@@ -1885,6 +1885,7 @@ mod tests {
             sample_rate: 48_000.0,
             max_frames: 256,
             offline,
+            role: PluginRole::Instrument,
         };
         let key: PluginKey = SURGE.0.parse().unwrap();
         let mut loaded = load(&key, bundle, activation, outputs).unwrap();

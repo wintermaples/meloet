@@ -17,7 +17,7 @@ use meloet_plugin::wire::{
     FromHost, KeyName, LoadedPlugin, Notice, OutputSettings, ParamNow, Reply, Request, ScanOutput,
     ToHost, WireError, read_frame, write_frame,
 };
-use meloet_plugin::{EditorKind, PluginFormat, PluginKey, launch};
+use meloet_plugin::{EditorKind, PluginFormat, PluginKey, PluginRole, launch};
 
 /// One block at 48 kHz, and how much of it the engine would wait.
 const BLOCK: Duration = Duration::from_micros(5333);
@@ -202,6 +202,7 @@ fn two_slots_run_side_by_side_and_a_slot_is_used_again() {
         sample_rate: 48_000,
         max_frames: 256,
         outputs: OutputSettings::default(),
+        role: PluginRole::Effect,
     };
     assert!(matches!(host.ask(again), Reply::Error { .. }));
     assert_eq!(host.ask(Request::Unload { slot: 3 }), Reply::Ok);
@@ -323,6 +324,7 @@ fn requests_that_cannot_be_done_are_answered_with_an_error() {
         sample_rate: 48_000,
         max_frames,
         outputs: OutputSettings::default(),
+        role: PluginRole::Effect,
     };
     for request in [
         load(0, "lv2:urn:meloet:fake:nothing", 256),

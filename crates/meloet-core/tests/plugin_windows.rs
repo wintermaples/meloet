@@ -12,8 +12,8 @@ use meloet_core::plugins::hosts::{
     Loaded, ParamNow, ParamShape, wait,
 };
 use meloet_engine::{Engine, EngineConfig, EngineParts};
-use meloet_plugin::PluginKey;
 use meloet_plugin::wire::Notice;
+use meloet_plugin::{PluginKey, PluginRole};
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -48,6 +48,7 @@ impl Side {
             bundle: "/nowhere/fake.lv2".into(),
             sample_rate: 48_000,
             outputs: Default::default(),
+            role: PluginRole::Instrument,
         };
         let block = self.parts.handle.plugin_block().clone();
         wait(|done| self.hosts.load(spec, block, done)).unwrap()

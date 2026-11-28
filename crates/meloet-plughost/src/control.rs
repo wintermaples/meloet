@@ -158,6 +158,7 @@ impl Host {
             sample_rate,
             max_frames,
             outputs,
+            role,
             ..
         } = request
         else {
@@ -176,6 +177,7 @@ impl Host {
             sample_rate: f64::from(*sample_rate),
             max_frames: *max_frames as usize,
             offline: self.offline,
+            role: *role,
         };
         let mut loaded = match formats::load(key, bundle, activation, outputs) {
             Ok(loaded) => loaded,

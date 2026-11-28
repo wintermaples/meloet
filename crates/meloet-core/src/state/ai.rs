@@ -562,8 +562,7 @@ impl Model {
                 let put = match effect {
                     AiEffect::Builtin(kind) => AiPut::Builtin(kind),
                     AiEffect::Plugin(key) => {
-                        let found = (self.catalog.plugin(&key))
-                            .filter(|f| !f.instrument)
+                        let found = (self.catalog.plugin(&key, meloet_plugin::PluginRole::Effect))
                             .ok_or(AiRefusal::NoSuchEffect)?;
                         AiPut::Plugin(found.plugin)
                     }

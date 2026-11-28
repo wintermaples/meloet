@@ -17,7 +17,26 @@ use meloet_plugin::wire::{
     FromHost, LoadedPlugin, Notice, OutputSettings, Reply, Request, ToHost, WIRE_VERSION,
     read_frame, write_frame,
 };
-use meloet_plugin::{PluginKey, launch};
+use meloet_plugin::{PluginKey, PluginRole, launch};
+
+/// The instruments among the plugins these tests load; the others are effects, and the fake
+/// plugins take no notice of where they are put.
+const INSTRUMENTS: [&str; 6] = [
+    "vst3:ABCDEF019182FAEB566D624153675854",
+    "lv2:https://surge-synthesizer.github.io/lv2/surge-xt",
+    "lv2:http://gareus.org/oss/lv2/avldrums#BlackPearl",
+    "lv2:http://gareus.org/oss/lv2/avldrums#BuskmansHoliday",
+    "lv2:http://gareus.org/oss/lv2/b_synth",
+    "lv2:http://zynaddsubfx.sourceforge.net",
+];
+
+/// Where the plugin of `key` is put: on a track (an instrument) or in an insert slot.
+pub fn role_of(key: &PluginKey) -> PluginRole {
+    match INSTRUMENTS.contains(&key.to_string().as_str()) {
+        true => PluginRole::Instrument,
+        false => PluginRole::Effect,
+    }
+}
 
 /// The binary of this build with its fake plugins (feature `dev-hooks`). The binary Cargo
 /// builds for these tests has none, so it is built again here, into the same place; that does
@@ -171,6 +190,7 @@ impl Host {
             sample_rate: 48_000,
             max_frames: geometry.max_frames,
             outputs: OutputSettings::default(),
+            role: role_of(key),
         });
         match reply {
             Reply::Loaded { plugin } => Ok((engine, plugin)),

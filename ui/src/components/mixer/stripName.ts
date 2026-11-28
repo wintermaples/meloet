@@ -11,7 +11,7 @@ import { insertName, pluginRowOf } from "../sounds";
 export function returnEffectName(insert: InsertView, library: LibraryView): string {
   const effect = insert.effect;
   if (effect.kind === "builtin") return insertName(insert);
-  const kind = pluginRowOf(library, effect.key)?.kind;
+  const kind = pluginRowOf(library, effect.key, "effect")?.kind;
   return kind?.role === "effect" && kind.category !== "other" ? t(`pluginKind.effect.${kind.category}`) : effect.name;
 }
 

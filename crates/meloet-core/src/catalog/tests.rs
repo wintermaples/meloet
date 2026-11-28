@@ -16,7 +16,7 @@ pub(crate) fn info(
     kind: PluginKind,
     window: bool,
 ) -> PluginInfo {
-    let instrument = kind.role() == PluginRole::Instrument;
+    let instrument = kind.has_role(PluginRole::Instrument);
     PluginInfo {
         key: key.parse::<PluginKey>().unwrap(),
         name: name.into(),
@@ -94,6 +94,30 @@ pub(crate) fn scanned() -> ScanCache {
         cache.put(record);
     }
     cache
+}
+
+pub(crate) const PIANO_VST3: &str = "vst3:565354507439717069616E6F74657120";
+pub(crate) const PIANO_LV2: &str = "lv2:https://www.modartt.com/lv2/Pianoteq9";
+
+/// [`scanned`] and Pianoteq 9 in both formats, each of both lists (spec 3, 14-A, "Except"),
+/// the VST3 one with `vst3` as its kind.
+pub(crate) fn scanned_with_both(vst3: PluginKind) -> ScanCache {
+    let both = PluginKind::Both {
+        instrument: InstrumentCategory::Other,
+        effect: EffectCategory::Other,
+    };
+    let mut cache = scanned();
+    let piano = |key, kind| vec![info(key, "Pianoteq 9", "Modartt", kind, true)];
+    cache.put(bundle("/p/vst3/Pianoteq 9.vst3", piano(PIANO_VST3, vst3)));
+    cache.put(bundle("/p/lv2/Pianoteq 9.lv2", piano(PIANO_LV2, both)));
+    cache
+}
+
+pub(crate) fn pianoteq() -> PluginKind {
+    PluginKind::Both {
+        instrument: InstrumentCategory::Other,
+        effect: EffectCategory::Other,
+    }
 }
 
 fn catalog() -> Catalog {
@@ -214,19 +238,24 @@ fn a_plugin_is_starred_as_a_row_and_effects_start_with_two_stars() {
 #[test]
 fn a_plugin_is_taken_into_a_song_with_its_bundle_and_its_phrase() {
     let catalog = catalog();
-    let surge = catalog.plugin(SURGE_LV2).unwrap();
-    assert!(surge.instrument);
+    let surge = catalog.plugin(SURGE_LV2, PluginRole::Instrument).unwrap();
     assert_eq!(&*surge.plugin.key, SURGE_LV2);
     assert_eq!(&*surge.plugin.name, "Surge XT");
     assert_eq!(&*surge.plugin.path, "/p/lv2/Surge XT.lv2");
     assert!(surge.plugin.state.is_empty());
     assert_eq!(surge.phrase, InstrumentGroup::Synth);
+    assert!(catalog.plugin(SURGE_LV2, PluginRole::Effect).is_none());
     assert_eq!(
-        catalog.plugin(DRUMS_LV2).unwrap().phrase,
+        (catalog.plugin(DRUMS_LV2, PluginRole::Instrument).unwrap()).phrase,
         InstrumentGroup::Drums
     );
-    assert!(!catalog.plugin(COMP_LV2).unwrap().instrument);
-    assert!(catalog.plugin("lv2:urn:not:there").is_none());
+    assert!(catalog.plugin(COMP_LV2, PluginRole::Effect).is_some());
+    assert!(catalog.plugin(COMP_LV2, PluginRole::Instrument).is_none());
+    assert!(
+        catalog
+            .plugin("lv2:urn:not:there", PluginRole::Instrument)
+            .is_none()
+    );
     // An effect is no sound for a track.
     assert!(
         catalog
@@ -236,4 +265,131 @@ fn a_plugin_is_taken_into_a_song_with_its_bundle_and_its_phrase() {
             .is_none()
     );
     assert_eq!(catalog.bundles().len(), 6);
+}
+
+fn with_both(vst3: PluginKind) -> Catalog {
+    let mut catalog = Catalog::new(ShelfSettings::default());
+    catalog.set_plugins(&scanned_with_both(vst3));
+    catalog
+}
+
+fn rows<'a>(view: &'a LibraryView, name: &str) -> Vec<&'a PluginRowView> {
+    view.plugins.iter().filter(|r| r.name == name).collect()
+}
+
+#[test]
+fn a_plugin_of_both_lists_is_a_row_in_each_with_its_kind_there() {
+    let keys = PluginKind::Both {
+        instrument: InstrumentCategory::Keys,
+        effect: EffectCategory::Reverb,
+    };
+    let view = with_both(keys).view(&[], false);
+    let piano = rows(&view, "Pianoteq 9");
+    let kinds: Vec<PluginKindView> = piano.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            PluginKindView::Instrument(PluginInstrumentCategory::Keys),
+            PluginKindView::Effect(PluginEffectCategory::Reverb),
+        ],
+        "each list by the first kind there that says something"
+    );
+    for row in &piano {
+        assert_eq!(row.key, PIANO_VST3);
+        let formats: Vec<&str> = row.formats.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(formats, [PIANO_VST3, PIANO_LV2]);
+    }
+    let view = with_both(pianoteq()).view(&[], false);
+    let kinds: Vec<PluginKindView> = (rows(&view, "Pianoteq 9").iter()).map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            PluginKindView::Instrument(PluginInstrumentCategory::Other),
+            PluginKindView::Effect(PluginEffectCategory::Other),
+        ]
+    );
+    // The other plugins stay in their one list.
+    assert_eq!(rows(&view, "Surge XT").len(), 1);
+    assert_eq!(rows(&view, "ZamComp").len(), 1);
+}
+
+#[test]
+fn a_plugin_of_both_lists_is_taken_as_either() {
+    let mut catalog = with_both(pianoteq());
+    for key in [PIANO_VST3, PIANO_LV2] {
+        let sound = SoundRef::Plugin { key: key.into() };
+        let (made, group) = catalog.instrument(&sound).unwrap();
+        assert!(matches!(made, InstrumentRef::Plugin(p) if &*p.key == key));
+        assert_eq!(group, InstrumentGroup::Synth);
+        let effect = catalog.plugin(key, PluginRole::Effect).unwrap();
+        assert_eq!(&*effect.plugin.key, key);
+        assert_eq!(&*effect.plugin.name, "Pianoteq 9");
+    }
+    let keys = PluginKind::Both {
+        instrument: InstrumentCategory::Keys,
+        effect: EffectCategory::Other,
+    };
+    let found = with_both(keys).plugin(PIANO_LV2, PluginRole::Instrument);
+    assert_eq!(found.unwrap().phrase, InstrumentGroup::PianoKeys);
+
+    // A star in one list is not one in the other.
+    let sound = SoundRef::Plugin {
+        key: PIANO_LV2.into(),
+    };
+    let effect = EffectRef::Plugin {
+        key: PIANO_LV2.into(),
+    };
+    // Named by the key the row uses.
+    let shown_sound = SoundRef::Plugin {
+        key: PIANO_VST3.into(),
+    };
+    let shown_effect = EffectRef::Plugin {
+        key: PIANO_VST3.into(),
+    };
+    assert!(catalog.toggle_sound(sound.clone()));
+    assert!(catalog.toggle_effect(effect));
+    assert_eq!(catalog.favorite_sounds(&[]), [shown_sound]);
+    assert!(catalog.favorite_effects(&[]).contains(&shown_effect));
+    assert!(catalog.toggle_sound(sound));
+    assert_eq!(catalog.favorite_sounds(&[]), []);
+    assert!(catalog.favorite_effects(&[]).contains(&shown_effect));
+
+    // The format chosen is the one of both rows.
+    assert!(catalog.use_format(PIANO_LV2));
+    let view = catalog.view(&[], false);
+    let used: Vec<&str> = (rows(&view, "Pianoteq 9").iter())
+        .map(|r| r.key.as_str())
+        .collect();
+    assert_eq!(used, [PIANO_LV2, PIANO_LV2]);
+    assert!(catalog.use_format(PIANO_VST3));
+    let view = catalog.view(&[], false);
+    let used: Vec<&str> = (rows(&view, "Pianoteq 9").iter())
+        .map(|r| r.key.as_str())
+        .collect();
+    assert_eq!(used, [PIANO_VST3, PIANO_VST3]);
+    assert_eq!(catalog.settings().plugin_formats, [PIANO_VST3]);
+
+    // Each key once.
+    let bundles = catalog.bundles();
+    assert_eq!(bundles.len(), 8);
+    let pianos = (bundles.iter()).filter(|(key, ..)| [PIANO_VST3, PIANO_LV2].contains(&&**key));
+    assert_eq!(pianos.count(), 2);
+}
+
+#[test]
+fn a_plugin_one_format_says_is_both_is_in_both_lists_by_that_format_only() {
+    let effect = PluginKind::Effect(EffectCategory::Other);
+    let view = with_both(effect).view(&[], false);
+    let piano = rows(&view, "Pianoteq 9");
+    assert_eq!(piano.len(), 2);
+    let formats = |row: &PluginRowView| {
+        row.formats
+            .iter()
+            .map(|f| f.key.clone())
+            .collect::<Vec<_>>()
+    };
+    assert!(matches!(piano[0].kind, PluginKindView::Instrument(_)));
+    assert_eq!(formats(piano[0]), [PIANO_LV2]);
+    assert!(matches!(piano[1].kind, PluginKindView::Effect(_)));
+    assert_eq!(formats(piano[1]), [PIANO_VST3, PIANO_LV2]);
 }

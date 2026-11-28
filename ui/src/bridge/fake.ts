@@ -25,6 +25,7 @@ import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
+import { reduceTuner } from "./fakeV9";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import {
@@ -644,6 +645,7 @@ export function fakeState(): AppState {
       spectrum: true,
       monoListen: false,
       language: "ja",
+      tuner: false,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -3366,7 +3368,7 @@ const USB_MIC: EndpointView = {
 };
 
 /** What comes in on the vocal track of the scenes: a mono input at `db`. */
-const micAt = (db: number, clipped = false): MicMeter => ({ track: VOCAL_TRACK_ID, peak: [dbfs(db), dbfs(db)], clipped, stereo: false });
+const micAt = (db: number, clipped = false): MicMeter => ({ track: VOCAL_TRACK_ID, peak: [dbfs(db), dbfs(db)], clipped, stereo: false, pitch: null });
 
 /**
  * The five keys tracks of the band and 「6 歌」 below them, with a USB microphone of two channels as the input.
@@ -3478,6 +3480,17 @@ SCENES.twoRec = {
       { lap: 0, index: 2, key: 67, velocity: 83, start: 6 * BAR, length: null },
     ],
   },
+};
+
+// Round 13 V9: F7-VocalRec with 「チューナー」 on: the voice is a little sharp of A4 (「A4 +12」).
+SCENES.r13V9 = {
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    vocalRecording(s, false);
+    s.workspace.tuner = true;
+    s.status.message = { id: "recordingVocals", keys: null, vocals: [{ track: VOCAL_REF, input: "mono1" }], monitor: true };
+  },
+  meters: { ...QUIET, loadPermille: 90, mics: [{ ...micAt(-12), pitch: { note: 69, cents: 12 } }], position: VOCAL_REC_AT },
 };
 
 /** The four tracks of the mocks F7-Latency and F7-SettingsAdv, with the advanced sound settings open. */
@@ -4805,7 +4818,11 @@ export function encodeTelemetry(
     v.setUint32(p, mic.track, true);
     v.setFloat32(p + 4, mic.peak[0], true);
     v.setFloat32(p + 8, mic.peak[1], true);
-    v.setUint8(p + 12, (mic.clipped ? 1 : 0) | (mic.stereo ? 2 : 0));
+    v.setUint8(p + 12, (mic.clipped ? 1 : 0) | (mic.stereo ? 2 : 0) | (mic.pitch ? 4 : 0));
+    if (mic.pitch) {
+      v.setUint8(p + 13, mic.pitch.note);
+      v.setInt8(p + 14, mic.pitch.cents);
+    }
   });
   for (let i = 0; i < trackCount; i++) {
     const [l, r] = m.tracks?.[i] ?? [0, 0];
@@ -6118,6 +6135,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reducePack(state, command) ??
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
+        reduceTuner(state, command) ??
         reduceMonoListen(state, command) ??
         reduceLanguage(state, command) ??
         reduceClips27(state, command) ??

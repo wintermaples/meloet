@@ -46,6 +46,8 @@ pub const RECORD_RING_SECONDS: f64 = 4.0;
 /// How much the monitor ring holds. The output takes a block out every cycle; more than a
 /// few blocks waiting only means the output stopped.
 pub const MONITOR_RING_SECONDS: f64 = 0.5;
+/// How much the tuner's ring holds (round 13 V9): its reader takes what waits every 10 ms.
+pub const TUNER_RING_SECONDS: f64 = 0.5;
 
 /// One call of the input callback, as a reader finds it in a ring.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,9 +209,10 @@ pub struct InputMeters {
     xruns: AtomicU64,
     stream_lost: AtomicBool,
     sink_monitor: AtomicBool,
-    /// The two switches of the tap, set from outside the callback.
+    /// The switches of the tap, set from outside the callback.
     monitoring: AtomicBool,
     recording: AtomicBool,
+    tuning: AtomicBool,
 }
 
 impl InputMeters {
@@ -246,6 +249,16 @@ impl InputMeters {
     /// recording from the next by `InputBlock::first_frame`.
     pub fn set_recording(&self, on: bool) {
         self.recording.store(on, Relaxed);
+    }
+
+    /// Whether the callback feeds the tuner's ring ([`InputTap::take_tuner`]): while the
+    /// tuner listens (round 13 V9). Off, the ring stays empty.
+    pub fn set_tuning(&self, on: bool) {
+        self.tuning.store(on, Relaxed);
+    }
+
+    pub fn tuning(&self) -> bool {
+        self.tuning.load(Relaxed)
     }
 
     pub fn monitoring(&self) -> bool {
@@ -329,11 +342,14 @@ impl InputMeters {
     }
 }
 
-/// What the input callback owns: the two rings and the meters. `block` is the whole of the
+/// What the input callback owns: the rings and the meters. `block` is the whole of the
 /// callback.
 pub struct InputTap {
     monitor: InputRingWriter,
     record: InputRingWriter,
+    tuner: InputRingWriter,
+    /// The tuner ring's reader, until it is taken.
+    tuner_reader: Option<InputRingReader>,
     meters: Arc<InputMeters>,
     channels: u16,
     next_frame: u64,
@@ -365,6 +381,16 @@ impl InputTap {
         if self.meters.recording() && !self.record.push(block, data) {
             self.meters.count_record_dropped(frames);
         }
+        if self.meters.tuning() {
+            // A block that does not fit is left out; its header tells the reader.
+            self.tuner.push(block, data);
+        }
+    }
+
+    /// The reader of the tuner's ring (round 13 V9), once, before the tap goes into the
+    /// callback. The callback feeds it only while [`InputMeters::set_tuning`] is on.
+    pub fn take_tuner(&mut self) -> Option<InputRingReader> {
+        self.tuner_reader.take()
     }
 }
 
@@ -383,11 +409,14 @@ pub struct InputEnds {
 pub fn input_ends(channels: u16, sample_rate: u32) -> InputEnds {
     let (monitor_tx, monitor) = input_ring(channels, sample_rate, MONITOR_RING_SECONDS);
     let (record_tx, record) = input_ring(channels, sample_rate, RECORD_RING_SECONDS);
+    let (tuner_tx, tuner) = input_ring(channels, sample_rate, TUNER_RING_SECONDS);
     let meters = Arc::new(InputMeters::default());
     InputEnds {
         tap: InputTap {
             monitor: monitor_tx,
             record: record_tx,
+            tuner: tuner_tx,
+            tuner_reader: Some(tuner),
             meters: meters.clone(),
             channels,
             next_frame: 0,
@@ -479,6 +508,7 @@ impl AudioInput {
             record,
             meters,
         } = input_ends(channels, sample_rate);
+        let tuner = tap.take_tuner();
         meters.set_sink_monitor(target.sink_monitor);
         let config = cpal::StreamConfig {
             channels,
@@ -512,6 +542,7 @@ impl AudioInput {
             meters,
             monitor: Some(monitor),
             record: Some(record),
+            tuner,
         })
     }
 }
@@ -525,6 +556,7 @@ pub struct RunningInput {
     meters: Arc<InputMeters>,
     monitor: Option<InputRingReader>,
     record: Option<InputRingReader>,
+    tuner: Option<InputRingReader>,
 }
 
 impl RunningInput {
@@ -549,6 +581,11 @@ impl RunningInput {
     /// The record ring's reader, once: it goes to the disk writer.
     pub fn take_record(&mut self) -> Option<InputRingReader> {
         self.record.take()
+    }
+
+    /// The tuner ring's reader, once: it goes to the analysis thread (round 13 V9).
+    pub fn take_tuner(&mut self) -> Option<InputRingReader> {
+        self.tuner.take()
     }
 
     /// Stops the stream. Do not call this from inside a stream callback.
@@ -821,6 +858,44 @@ mod tests {
             );
             assert_eq!(ring.pop(&mut into), None);
         }
+    }
+
+    #[test]
+    fn the_tuner_ring_is_fed_only_while_the_tuner_listens() {
+        let mut ends = input_ends(2, 48_000);
+        let mut tuner = ends.tap.take_tuner().expect("the reader, once");
+        assert!(ends.tap.take_tuner().is_none());
+        assert_eq!((tuner.channels(), tuner.sample_rate()), (2, 48_000));
+        ends.tap.block(&[0.5; 8], 100, 110);
+        let mut into = [0.0f32; 8];
+        assert_eq!(tuner.pop(&mut into), None);
+
+        ends.meters.set_tuning(true);
+        ends.tap.block(&[0.25, -0.25, 0.125, -0.125], 200, 210);
+        let block = tuner.pop(&mut into).expect("a block");
+        assert_eq!(
+            (block.first_frame, block.frames, block.dropped),
+            (4, 2, false)
+        );
+        assert_eq!(into[..4], [0.25, -0.25, 0.125, -0.125]);
+        // Nobody takes them: half a second fits, the rest is left out and says so.
+        let tenth = [0.0f32; 2 * 4_800];
+        for _ in 0..8 {
+            ends.tap.block(&tenth, 0, 0);
+        }
+        let (mut whole, mut lost) = (0, 0);
+        let mut room = vec![0.0f32; 2 * 4_800];
+        while let Some(b) = tuner.pop(&mut room) {
+            if b.dropped {
+                lost += b.frames;
+            } else {
+                whole += b.frames;
+            }
+        }
+        assert_eq!((whole, lost), (24_000, 3 * 4_800));
+        ends.meters.set_tuning(false);
+        ends.tap.block(&[0.5; 8], 0, 0);
+        assert_eq!(tuner.pop(&mut into), None);
     }
 
     #[test]

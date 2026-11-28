@@ -232,6 +232,8 @@ BOARDS = {
     "vocalNoPianoRoll": None,
     "vocalRec": "F7-VocalRec",
     "twoRec": "F7-TwoRec",
+    # Round 13 V9: the tuner in the input meter (no mock).
+    "r13V9": None,
     "settingsAdv7": "F7-SettingsAdv",
     "latency": "F7-Latency",
     "latencyDone": None,
@@ -1101,6 +1103,8 @@ ONLY = {
     "vocalNoPianoRoll": [(1280, 800, 100)],
     "vocalRec": [(1280, 800, 100), (1280, 800, 125)],
     "twoRec": [(1280, 800, 100), (1280, 800, 125)],
+    # The smallest window too: the right half is 512 there.
+    "r13V9": [(1280, 800, 100), (1280, 800, 125), (1024, 640, 100)],
     "settingsAdv7": [(1280, 800, 100), (1280, 800, 125)],
     "latency": [(1280, 800, 100), (1280, 800, 125)],
     "latencyDone": [(1280, 800, 100)],

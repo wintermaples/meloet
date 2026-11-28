@@ -52,4 +52,8 @@ monoListen: boolean,
  * D4 the language the settings name (`Command::SetLanguage`). The screen loads itself
  * again when it differs from `HelloReply::language`.
  */
-language: Language, };
+language: Language, 
+/**
+ * 「チューナー」 is on (`Command::SetTuner`). Off at first.
+ */
+tuner: boolean, };

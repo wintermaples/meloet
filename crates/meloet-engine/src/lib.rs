@@ -38,7 +38,7 @@ pub use engine::{
 pub use input::{
     AudioInput, InputBlock, InputEnds, InputError, InputFeed, InputMeters, InputRingReader,
     InputRingWriter, InputTap, InputTarget, MAX_INPUT_CHANNELS, MONITOR_RING_SECONDS,
-    RECORD_RING_SECONDS, RunningInput, input_ends, input_ring,
+    RECORD_RING_SECONDS, RunningInput, TUNER_RING_SECONDS, input_ends, input_ring,
 };
 pub use instrument::{Instrument, InstrumentEvent, SongPlace};
 pub use knobs::{KNOB_DEFAULTS, KNOB_GLIDE_S, KNOBS, VoiceKnobs};

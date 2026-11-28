@@ -15,7 +15,7 @@ pub const PITCH_MIN_HZ: f64 = 70.0;
 pub const PITCH_MAX_HZ: f64 = 1000.0;
 
 /// Points per second (one every 10 ms; a little under at rates the step does not divide).
-const POINTS_PER_SECOND: f64 = 100.0;
+pub(crate) const POINTS_PER_SECOND: f64 = 100.0;
 /// The integration window of the difference function, in seconds (the paper's 25 ms).
 const WINDOW_SECONDS: f64 = 0.025;
 /// The rate the detector works at is the file's rate over the largest whole number that keeps it
@@ -174,13 +174,13 @@ impl Yin {
 }
 
 /// The file's rate over this is the rate the detector works at.
-fn decimation(sample_rate: u32) -> usize {
+pub(crate) fn decimation(sample_rate: u32) -> usize {
     ((f64::from(sample_rate) / WORK_RATE).floor() as usize).max(1)
 }
 
 /// A low-pass (a sinc under a Hann window) for bringing the rate down by `factor`; the taps sum
 /// to 1. One tap (no filter) for factor 1.
-fn lowpass(factor: usize) -> Vec<f32> {
+pub(crate) fn lowpass(factor: usize) -> Vec<f32> {
     if factor == 1 {
         return vec![1.0];
     }

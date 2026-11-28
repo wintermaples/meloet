@@ -81,7 +81,7 @@ pub use take::{
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
 };
 pub use telemetry::{
-    MicMeter, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN,
+    MicMeter, MicPitch, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN,
     TELEMETRY_NO_VALUE, TELEMETRY_VERSION, Telemetry, TelemetryError, TransportReading,
 };
 
@@ -1746,6 +1746,14 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 V9
+    /// 「チューナー」 in the right part of the input meter (`WorkspaceView::tuner`): while on,
+    /// the telemetry's mic meter of the vocal track the input meter shows carries the pitch of
+    /// its input (`MicMeter::pitch`). A meloet setting (settings.json), not part of the song,
+    /// and not a step; also while counting in and recording.
+    SetTuner {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2932,6 +2940,9 @@ pub struct WorkspaceView {
     /// D4 the language the settings name (`Command::SetLanguage`). The screen loads itself
     /// again when it differs from `HelloReply::language`.
     pub language: Language,
+    // round 13 V9
+    /// 「チューナー」 is on (`Command::SetTuner`). Off at first.
+    pub tuner: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4341,3 +4352,5 @@ mod tests38;
 mod tests39;
 #[cfg(test)]
 mod tests40;
+#[cfg(test)]
+mod tests_r13_v9;

@@ -103,13 +103,13 @@ describe("shape of protocol 23", () => {
   });
 });
 
-describe("meter binary (version 4, and 5 from protocol 32): mic meter", () => {
+describe("meter binary (version 4, 5 from protocol 32, 6 from round 13): mic meter", () => {
   it("after the tracks, 16 bytes per vocal track. The fake writes it and the screen reads it", () => {
-    expect(TELEMETRY_VERSION).toBe(5);
+    expect(TELEMETRY_VERSION).toBe(6);
     expect([TELEMETRY_HEADER_LEN, TELEMETRY_MIC_LEN]).toEqual([124, 16]);
     const mics = [
-      { track: VOCAL, peak: [0.25, 0.25] as [number, number], clipped: false, stereo: false },
-      { track: 99, peak: [1, 0.5] as [number, number], clipped: true, stereo: true },
+      { track: VOCAL, peak: [0.25, 0.25] as [number, number], clipped: false, stereo: false, pitch: { note: 61, cents: -50 } },
+      { track: 99, peak: [1, 0.5] as [number, number], clipped: true, stereo: true, pitch: null },
     ];
     const bytes = encodeTelemetry({ tracks: [[0.5, 0.125]], mics }, 7, 1000, 1);
     expect(bytes.byteLength).toBe(124 + 8 + 2 * 16);
@@ -161,7 +161,7 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
     expect(s.inputs.open).toBe(true);
     expect(s.inputs.list.find((i) => i.id === s.inputs.chosen)).toMatchObject({ name: "USB マイク", channels: 2 });
     expect(s.status.message).toEqual({ id: "vocalTrackAdded", track: { number: 6, name: "歌" }, input: "mono1" });
-    expect(meters.mics).toEqual([{ track: VOCAL, peak: [expect.closeTo(10 ** (-32 / 20)), expect.closeTo(10 ** (-32 / 20))], clipped: false, stereo: false }]);
+    expect(meters.mics).toEqual([{ track: VOCAL, peak: [expect.closeTo(10 ** (-32 / 20)), expect.closeTo(10 ** (-32 / 20))], clipped: false, stereo: false, pitch: null }]);
   });
 
   it("no input, first monitor, reached 0 dB, no piano roll", () => {

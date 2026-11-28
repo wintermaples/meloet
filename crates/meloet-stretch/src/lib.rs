@@ -8,11 +8,13 @@
 
 mod ffi;
 mod follow;
+mod live;
 mod pitch;
 mod render;
 mod tune;
 
 pub use follow::{Follower, Latency, Seek, Step};
+pub use live::LivePitch;
 pub use pitch::{
     PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_VERSION, PitchTrack, Yin, note_of_hz, track_pitch,
 };

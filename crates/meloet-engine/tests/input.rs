@@ -1,5 +1,5 @@
-//! The input callback takes no memory: blocks of every length, both rings fed, the record
-//! ring running full, with a reader on another thread.
+//! The input callback takes no memory: blocks of every length, every ring fed, the record
+//! ring running full, with a reader on another thread, and the tuner's ring now full, now not.
 
 mod common;
 
@@ -15,6 +15,8 @@ fn the_input_callback_never_allocates() {
     } = input_ends(2, 48_000);
     meters.set_monitoring(true);
     meters.set_recording(true);
+    let mut tuner = tap.take_tuner().expect("the tuner's reader");
+    meters.set_tuning(true);
 
     // The disk writer's side: reads for a while, then stalls so that the ring runs full.
     let reader = std::thread::spawn(move || {
@@ -42,8 +44,14 @@ fn the_input_callback_never_allocates() {
         given += frames as u64;
         t_us += frames as u64 * 1_000_000 / 48_000;
         // The output's side, once a block as it would.
-        let _rt = meloet_engine::rt::enter();
-        while monitor.pop(&mut into).is_some() {}
+        {
+            let _rt = meloet_engine::rt::enter();
+            while monitor.pop(&mut into).is_some() {}
+        }
+        // The analysis thread's side: for a few seconds at a time it takes nothing.
+        if (given / 48_000) % 6 < 3 {
+            while tuner.pop(&mut into).is_some() {}
+        }
     }
     assert!(reader.join().unwrap() >= 480_000);
 

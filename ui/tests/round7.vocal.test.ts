@@ -186,12 +186,12 @@ describe("input meter band (split left and right; spec 2, spec 3 (31-C), mocks F
     const s = scene("vocalTrack");
     show(InputMeter, s);
     const id = vocalOf(s).id;
-    app.setTelemetry(app.telemetryWith({ mics: [{ track: id, peak: [0.025, 0.025], clipped: false, stereo: false }] }));
+    app.setTelemetry(app.telemetryWith({ mics: [{ track: id, peak: [0.025, 0.025], clipped: false, stereo: false, pitch: null }] }));
     flushSync();
     expect(text(q('[data-test="mic-db"]'))).toBe("−32 dB");
     expect(q('[data-test="mic-db"]')!.classList.contains("rec")).toBe(false);
     expect(slots.get(q('[data-test="mic-db"]')!.parentElement!)).toMatchObject({ kind: "cover" });
-    app.setTelemetry(app.telemetryWith({ mics: [{ track: id, peak: [1, 1], clipped: true, stereo: false }] }));
+    app.setTelemetry(app.telemetryWith({ mics: [{ track: id, peak: [1, 1], clipped: true, stereo: false, pitch: null }] }));
     flushSync();
     expect(text(q('[data-test="mic-db"]'))).toBe("0 dB");
     expect(q('[data-test="mic-db"]')!.classList.contains("rec")).toBe(true);
@@ -281,7 +281,7 @@ describe("status line text (spec 6)", () => {
   it("mic too loud (how long): back to the usual summary 4 s after it last reached 0 dB. Shown again if it reaches it again", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const vocal = vocalOf(scene("vocalTrack")).id;
-    const mic = (clipped: boolean) => app.setTelemetry(app.telemetryWith({ mics: [{ track: vocal, peak: [1, 1], clipped, stereo: false }] }));
+    const mic = (clipped: boolean) => app.setTelemetry(app.telemetryWith({ mics: [{ track: vocal, peak: [1, 1], clipped, stereo: false, pitch: null }] }));
     try {
       expect(say({ id: "micTooLoud" })).toBe(t("msg.micTooLoud"));
       vi.advanceTimersByTime(3000);
@@ -452,7 +452,7 @@ describe("WebGL: the mic meter (no more slots or contexts)", () => {
   it("Levels look up vocal track inputs by track id. -1 while not measuring", () => {
     const levels = new Levels();
     expect(levels.micChannel(16)).toBe(-1);
-    levels.onTelemetry(app.telemetryWith({ trackPeaks: new Float32Array(4), mics: [{ track: 16, peak: [0.5, 0.25], clipped: true, stereo: true }] }), 0);
+    levels.onTelemetry(app.telemetryWith({ trackPeaks: new Float32Array(4), mics: [{ track: 16, peak: [0.5, 0.25], clipped: true, stereo: true, pitch: null }] }), 0);
     const c = levels.micChannel(16);
     expect(c).toBe(6 + 4);
     expect(levels.bar(c, 0).clipped).toBe(true);

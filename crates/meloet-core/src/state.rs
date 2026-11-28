@@ -861,6 +861,8 @@ pub struct Model {
     /// The PC's language: the screen's until one is chosen. Japanese unless told
     /// ([`Model::with_pc_language`]).
     pc_language: meloet_protocol::Language,
+    /// 「チューナー」 (round 13, V9): a meloet setting.
+    tuner: bool,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -991,6 +993,7 @@ impl Model {
             mono_listen: false,
             language: settings.language,
             pc_language: meloet_protocol::Language::Ja,
+            tuner: settings.tuner,
         };
         model.start_names();
         model
@@ -1041,12 +1044,14 @@ impl Model {
     }
 
     /// What the analysis thread works: the bands while 「音の動きを見せる」 is on or the mixer
-    /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open.
+    /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open,
+    /// the pitch of the vocal track the input meter shows while 「チューナー」 is on.
     pub fn analysis_wants(&self) -> crate::analysis::Wants {
         let mixer = self.mixer_is_open();
         crate::analysis::Wants {
             spectrum: self.spectrum || mixer,
             loudness: mixer,
+            tuner: self.tuner.then(|| self.play.shown_vocal()).flatten(),
         }
     }
 
@@ -2596,6 +2601,12 @@ impl Model {
             Command::RecallMuteSet { name } => self.play.recall_mute_set(&name, effects),
             Command::DeleteMuteSet { name } => self.play.delete_mute_set(&name, effects),
             Command::RenameMuteSet { name, to } => self.play.rename_mute_set(&name, &to, effects),
+
+            Command::SetTuner { on } if on == self.tuner => {}
+            Command::SetTuner { on } => {
+                self.tuner = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
         }
         None
     }
@@ -2929,6 +2940,7 @@ impl Model {
             pack_fetch: self.pack.wanted,
             spectrum: self.spectrum,
             language: self.language,
+            tuner: self.tuner,
         })
     }
 
@@ -3120,6 +3132,7 @@ impl Model {
                 spectrum: self.spectrum,
                 mono_listen: self.mono_listen,
                 language: self.language(),
+                tuner: self.tuner,
             },
             shelf: self.shelf_view(&library),
             library,
@@ -3592,6 +3605,8 @@ mod speed;
 mod tests;
 #[cfg(test)]
 mod tooloud_tests;
+#[cfg(test)]
+mod tuner_tests;
 #[cfg(test)]
 mod typed_tests;
 #[cfg(test)]

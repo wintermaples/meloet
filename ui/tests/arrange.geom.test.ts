@@ -56,6 +56,7 @@ const track = (number: number, clips: ReturnType<typeof clip>[], color = number)
   lanes: [],
   clips,
   arp: { on: false, shape: "up", rate: "sixteenth", triplet: false, octaves: 1, hold: false },
+  voice: null,
 });
 
 describe("clip picture (spec 2 (Clip), mock Main)", () => {

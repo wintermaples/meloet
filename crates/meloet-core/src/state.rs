@@ -2596,6 +2596,17 @@ impl Model {
             Command::RecallMuteSet { name } => self.play.recall_mute_set(&name, effects),
             Command::DeleteMuteSet { name } => self.play.delete_mute_set(&name, effects),
             Command::RenameMuteSet { name, to } => self.play.rename_mute_set(&name, &to, effects),
+            // round 13 V3
+            Command::SetVoicePreset { track, preset } => {
+                self.say(|p| p.set_voice_preset(track, preset, effects));
+            }
+            Command::SetVoiceStrength {
+                track,
+                strength,
+                commit,
+            } => self
+                .play
+                .set_voice_strength(track, strength, commit, effects),
         }
         None
     }
@@ -3501,6 +3512,7 @@ fn song_view(
                     lanes: play.lanes_of(t.id),
                     clips: play.clips_of(t.id),
                     arp: crate::play::wave3::arp_view(&t.arp),
+                    voice: crate::play::voice::voice_view(t),
                 }
             })
             .collect(),

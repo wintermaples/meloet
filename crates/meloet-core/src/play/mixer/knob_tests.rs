@@ -37,6 +37,7 @@ fn two_sounds(m: &mut Model) {
         automation: Vec::new(),
         arp: Default::default(),
         knobs: Default::default(),
+        voice: None,
     }));
     cmd(m, Command::OpenSong);
     let path = PathBuf::from("/nowhere/曲/つまみ.meloet");

@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_v3;
 mod take;
 mod telemetry;
 mod theme;
@@ -76,6 +77,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_v3::{VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoiceView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1746,6 +1748,28 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 V3
+    /// 「声の音 ▾」 of a vocal track's strip: the inserts a voice preset put go, and with
+    /// `preset` its chain of built-in effects goes into the first slots, at the track's 「強さ」
+    /// (`VOICE_STRENGTH_DEFAULT` when none was chosen), the person's inserts after it in their
+    /// order; `None` is 「なし」. One step (「声の音を選ぶ」). When the chain and the person's
+    /// inserts do not fit: `StatusMessage::VoiceNoRoom`. Nothing for a keys track, when it is so
+    /// already, and while counting in or recording.
+    SetVoicePreset {
+        track: u32,
+        preset: Option<VoicePresetId>,
+    },
+    // round 13 V3
+    /// 「強さ」 of the chosen preset, 0..=`VOICE_STRENGTH_MAX` percent, as the mixer's drags
+    /// (`commit` as in `SetGain`; Esc: `CancelMixPreview`): the parameters of the preset's
+    /// inserts move as `meloet_model::voice` scales them, but one changed by hand and one a
+    /// lane moves. Release is one step (「声の音の強さを変える」). Nothing with no preset
+    /// chosen, for a keys track, and while counting in or recording.
+    SetVoiceStrength {
+        track: u32,
+        strength: u8,
+        commit: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2393,6 +2417,9 @@ pub struct TrackView {
     pub clips: Vec<ClipView>,
     /// Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
     pub arp: Arp,
+    // round 13 V3
+    /// 「声の音 ▾」 of a vocal track; `None` for a keys track.
+    pub voice: Option<VoiceView>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.
@@ -4102,6 +4129,12 @@ pub enum StatusMessage {
     /// 「{count} つの音は、この音源にないキーなので書きませんでした。」
     PatternKeysMissing {
         count: u32,
+    },
+    // round 13 V3
+    /// `Command::SetVoicePreset`: the chain and the person's inserts do not fit in the slots;
+    /// `free` more slots are to be emptied. Nothing changed.
+    VoiceNoRoom {
+        free: u8,
     },
 }
 

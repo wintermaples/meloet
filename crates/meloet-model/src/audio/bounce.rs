@@ -137,6 +137,7 @@ pub fn bounce_track(
         automation,
         arp: Default::default(),
         knobs: Default::default(),
+        voice: None,
     };
     let mut new = doc.clone();
     new.tracks[ti] = Arc::new(Track {

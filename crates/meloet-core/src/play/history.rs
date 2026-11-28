@@ -1207,6 +1207,33 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             on_track(track),
         ),
+        StepKind::SetVoicePreset { track } => (
+            StepName::SetVoicePreset,
+            StepWhat::Voice {
+                track: a.track(track),
+                preset: (a.after.track(track))
+                    .and_then(|t| t.voice)
+                    .map(|c| super::voice::preset_id(c.preset)),
+            },
+            a.strip_place(StripId::Track(track)),
+        ),
+        StepKind::SetVoiceStrength { track } => {
+            let strength = |doc: &Doc| doc.track(track).and_then(|t| t.voice).map(|c| c.strength);
+            (
+                StepName::SetVoiceStrength,
+                match (strength(a.before), strength(a.after)) {
+                    (Some(from), Some(to)) => StepWhat::VoiceStrength {
+                        track: a.track(track),
+                        from,
+                        to,
+                    },
+                    _ => StepWhat::Track {
+                        track: a.track(track),
+                    },
+                },
+                a.strip_place(StripId::Track(track)),
+            )
+        }
     }
 }
 

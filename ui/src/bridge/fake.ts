@@ -26,6 +26,7 @@ import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { fakeFadeOut } from "./fakeFade";
+import { FAKE_VOICE_NONE, fakeVoice, reduceVoice } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import {
   CLIP_CENTS_MAX,
@@ -573,6 +574,7 @@ export function fakeState(): AppState {
           lanes: [],
           clips: [],
           arp: FAKE_ARP_OFF,
+          voice: null,
         },
       ],
       ...newSongMixer(),
@@ -1759,6 +1761,7 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
       return fakeClip(++id, name, from, to, 1, [take.id]);
     }),
     arp: FAKE_ARP_OFF,
+    voice: null,
   }));
   s.song.playTarget = BAND_TRACK_ID + 1;
   s.song.undoCount = 14;
@@ -3388,6 +3391,7 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     sends: [null, null],
     sendDefaults: [null, null],
     clips: [],
+    voice: { ...FAKE_VOICE_NONE },
   });
   s.song.playTarget = vocal.selected ? VOCAL_TRACK_ID : keys.id;
   s.song.keysTarget = keys.id;
@@ -4021,6 +4025,7 @@ function midiSong(s: AppState): void {
     sends: [null, null],
     sendDefaults: [null, null],
     clips: [],
+    voice: { ...FAKE_VOICE_NONE },
   });
   s.song.tracks.forEach((t, i) => (t.number = i + 1));
   s.song.name = "はじめての曲";
@@ -4245,6 +4250,26 @@ const arpScene = (arp: Partial<Arp>, bands: Band[]): SceneDef => ({
 });
 SCENES.arpOn = arpScene({}, ["mixer"]);
 SCENES.arpSettings = arpScene({ shape: "upDown", rate: "eighth", triplet: true, octaves: 2, hold: true }, ["mixer"]);
+// ---- round 13 V3: 「声の音 ▾」 above the inserts of the vocal tracks, the mixer open. 「6 歌」 has 「くっきり」 at 60 %, 「7 コーラス」
+// 「やさしく」 at 75 % changed by hand after it (the name is cut, whole on hover), 「8 歌 3」 nothing yet; every strip keeps the two
+// rows, empty on the keys tracks, the returns and the master. r13V3Menu (shoot_ui.py) opens the list of 「6 歌」.
+SCENES.r13V3 = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: true });
+    s.song.tracks.splice(4, 1);
+    const sung = s.song.tracks[4]!;
+    fakeVoice(sung, "clear");
+    s.song.tracks.push(
+      { ...structuredClone(sung), id: VOCAL_TRACK_ID + 1, name: "コーラス", color: 2, inserts: noInserts(), voiceSlots: [] } as FakeTrack,
+      { ...structuredClone(sung), id: VOCAL_TRACK_ID + 2, name: "歌 3", color: 3, inserts: noInserts(), voice: { ...FAKE_VOICE_NONE } } as FakeTrack,
+    );
+    fakeVoice(s.song.tracks[5]!, "gentle", 75, true);
+    s.song.tracks[5]!.inserts[3] = "limiter";
+    s.song.tracks.forEach((t, i) => (t.number = i + 1));
+  },
+  bands: ["mixer"],
+  meters: { ...QUIET, mics: [micAt(-24)] },
+};
 // ---- round 12 M2: 「音が大きすぎます」 while the band plays. With the master's limiter holding the sound down (the mock),
 // and with the limiter passed by, the master going over 0 dB.
 const tooLoudScene = (limiter: boolean): SceneDef => ({
@@ -4643,6 +4668,7 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         lanes: [],
         clips: [],
         arp: FAKE_ARP_OFF,
+        voice: { ...FAKE_VOICE_NONE },
         instrument: "sine",
         inserts: noInserts(),
       });
@@ -5462,6 +5488,7 @@ export function reduceTracks(
           lanes: [],
           clips: [],
           arp: FAKE_ARP_OFF,
+          voice: null,
         });
         renumber();
         song.playTarget = id;
@@ -5585,6 +5612,10 @@ export function reduceMixer(
     showParams = params.selected !== null;
   };
   switch (command.type) {
+    case "setVoicePreset":
+    case "setVoiceStrength":
+      notice = reduceVoice(song.tracks, command, state.transport.state === "recording" || state.transport.state === "countIn");
+      break;
     case "setGain": {
       const strip = stripOf(song, command.strip);
       if (strip && command.commit) strip.gainDb = clampDb(command.db);

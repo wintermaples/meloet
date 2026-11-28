@@ -94,6 +94,7 @@ fn song(rng: &mut Rng) -> Song {
         automation: Vec::new(),
         arp: Default::default(),
         knobs: Default::default(),
+        voice: None,
     }));
     let take = |rng: &mut Rng, origin: u64, length: u64| NewTake {
         origin,

@@ -42,6 +42,7 @@ pub(crate) fn three_tracks(m: &mut Model) -> Vec<Effect> {
             automation: Vec::new(),
             arp: Default::default(),
             knobs: Default::default(),
+            voice: None,
         }));
     }
     cmd(m, Command::OpenSong);

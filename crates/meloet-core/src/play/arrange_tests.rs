@@ -227,6 +227,7 @@ fn three_clips() -> (Play, ClipId, ClipId, ClipId) {
         automation: Vec::new(),
         arp: Default::default(),
         knobs: Default::default(),
+        voice: None,
     }));
     let mut ids = Vec::new();
     for (track, origin, key) in [(1, 0, 60), (1, 4 * BAR, 62), (2, 2 * BAR, 40)] {

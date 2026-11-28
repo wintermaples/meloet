@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BarSpan, ControlKind, EffectKind, EffectName, LaneName, SendBus, SoundKnob, SoundName,
-    TrackRef, VocalInput,
+    TrackRef, VocalInput, VoicePresetId,
 };
 
 /// The section `history`.
@@ -228,6 +228,11 @@ pub enum StepName {
     Batch {
         count: u32,
     },
+    // round 13 V3
+    /// `Command::SetVoicePreset`.
+    SetVoicePreset,
+    /// `Command::SetVoiceStrength`.
+    SetVoiceStrength,
 }
 
 impl StepName {
@@ -349,6 +354,8 @@ impl StepName {
             DeleteMuteSet,
             RenameMuteSet,
             Batch { count: 15 },
+            SetVoicePreset,
+            SetVoiceStrength,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -457,7 +464,9 @@ impl StepName {
                 | RecallMuteSet
                 | DeleteMuteSet
                 | RenameMuteSet
-                | Batch { .. } => {}
+                | Batch { .. }
+                | SetVoicePreset
+                | SetVoiceStrength => {}
             }
         }
         all
@@ -645,6 +654,18 @@ pub enum StepWhat {
     Section {
         name: String,
         bars: u32,
+    },
+    // round 13 V3
+    /// `StepName::SetVoicePreset`: "6 歌 ・ くっきり"; `None` is 「なし」.
+    Voice {
+        track: TrackRef,
+        preset: Option<VoicePresetId>,
+    },
+    /// `StepName::SetVoiceStrength`: "6 歌 ・ 60 → 85 %".
+    VoiceStrength {
+        track: TrackRef,
+        from: u8,
+        to: u8,
     },
 }
 

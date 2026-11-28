@@ -14,6 +14,7 @@ use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
 use crate::tempo_map::Timeline;
 use crate::time::{Meter, Tempo, TickRange};
+use crate::voice::VoiceChoice;
 use crate::{InstrumentRef, TrackColor, TrackId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -333,6 +334,9 @@ pub struct Track {
     pub arp: Arp,
     /// The knobs of a built-in sound (round 12, E3). Another sound starts them again.
     pub knobs: SoundKnobs,
+    /// 「声の音」 of a vocal track (round 13, V3); `None` is 「なし」, and always so on a keys
+    /// track.
+    pub voice: Option<VoiceChoice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -401,6 +405,7 @@ impl Doc {
                 automation: Vec::new(),
                 arp: Arp::default(),
                 knobs: SoundKnobs::default(),
+                voice: None,
             })],
             returns: mixer::new_song_returns(),
             master: mixer::new_song_master(),

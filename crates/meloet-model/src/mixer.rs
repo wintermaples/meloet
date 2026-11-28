@@ -175,6 +175,8 @@ pub struct Insert {
     effect: InsertEffect,
     /// 「とばす」 (spec 3, 13-A): the sound passes the slot by. The values stay.
     pub bypassed: bool,
+    /// A voice preset put it (round 13, V3, `crate::voice`): another preset replaces it.
+    pub voice: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -193,6 +195,7 @@ impl Insert {
                 values: kind.params().iter().map(|p| p.default).collect(),
             },
             bypassed: false,
+            voice: false,
         }
     }
 
@@ -201,6 +204,7 @@ impl Insert {
             id,
             effect: InsertEffect::Plugin(plugin),
             bypassed: false,
+            voice: false,
         }
     }
 

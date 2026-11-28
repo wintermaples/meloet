@@ -277,3 +277,7 @@ export type { ExportMidiTrack } from "./generated/ExportMidiTrack";
 export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
 // Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already.
 export type { ExportReplace } from "./generated/ExportReplace";
+// Round 13 V3: 「声の音 ▾」 of a vocal track's strip.
+export type { VoicePresetId } from "./generated/VoicePresetId";
+export type { VoiceView } from "./generated/VoiceView";
+export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./generated/voice";

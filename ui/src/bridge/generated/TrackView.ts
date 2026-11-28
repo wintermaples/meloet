@@ -7,6 +7,7 @@ import type { PluginKeyName } from "./PluginKeyName";
 import type { SoundView } from "./SoundView";
 import type { StandIn } from "./StandIn";
 import type { TrackKindView } from "./TrackKindView";
+import type { VoiceView } from "./VoiceView";
 
 export type TrackView = { 
 /**
@@ -87,4 +88,8 @@ clips: Array<ClipView>,
 /**
  * Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
  */
-arp: Arp, };
+arp: Arp, 
+/**
+ * 「声の音 ▾」 of a vocal track; `None` for a keys track.
+ */
+voice: VoiceView | null, };

@@ -52,6 +52,7 @@ fn eight_tracks() -> Doc {
             automation: Vec::new(),
             arp: Default::default(),
             knobs: Default::default(),
+            voice: None,
         }));
     }
     doc

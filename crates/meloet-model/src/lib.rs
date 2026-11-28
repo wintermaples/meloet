@@ -28,6 +28,7 @@ pub mod song;
 pub mod tempo_map;
 pub mod time;
 pub mod timeline;
+pub mod voice;
 
 pub use arp::{ARP_GATE_PERCENT, ARP_KEYS_MAX, ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape};
 pub use arrange::{ClipEdge, ClipEdited, ClipsSplit};
@@ -76,6 +77,7 @@ pub use song::{
 };
 pub use tempo_map::{Beat, MeterAt, MeterChange, TempoMap, TempoPoint, Timeline, TimelineError};
 pub use time::{Meter, TICKS_PER_QUARTER, Tempo, TickRange};
+pub use voice::{VoiceChoice, VoicePreset};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackId(pub u32);

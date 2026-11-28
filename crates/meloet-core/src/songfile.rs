@@ -326,6 +326,13 @@ struct TrackFile {
         skip_serializing_if = "Option::is_none"
     )]
     knobs: Option<wave3::KnobsFile>,
+    /// Round 13 V3 (`r13_v3`).
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    voice: Option<r13_v3::VoiceFile>,
 }
 
 /// `{"target": {"kind": "volume"}, "step": false, "resting": false, "points": [[0, 0.8],
@@ -403,6 +410,13 @@ struct InsertFile {
         skip_serializing_if = "is_false"
     )]
     bypassed: bool,
+    /// Round 13 V3: a voice preset put it there (`r13_v3`). As `bypassed`.
+    #[serde(
+        default,
+        deserialize_with = "bool_or_false",
+        skip_serializing_if = "is_false"
+    )]
+    voice: bool,
 }
 
 /// `{"plugin": {"key": "lv2:…", "name": "MVerb", "vendor": "DISTRHO", "state": "<base64>"}}`,
@@ -540,6 +554,7 @@ fn slots_file(inserts: &Inserts) -> Vec<SlotFile> {
                     id: Some(insert.id.0),
                     effect: kind.name().into(),
                     bypassed: insert.bypassed,
+                    voice: insert.voice,
                     params: params
                         .map(|(spec, &v)| (spec.name.to_owned(), param_file(spec, v)))
                         .collect(),
@@ -575,6 +590,7 @@ fn inserts_of(slots: Vec<SlotFile>) -> Inserts {
         };
         let mut insert = Insert::new(id(file.id), kind);
         insert.bypassed = file.bypassed;
+        insert.voice = file.voice;
         for (name, value) in file.params {
             let Some(index) = kind.param_index(&name) else {
                 continue;
@@ -1264,6 +1280,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .collect(),
             arp: wave3::arp_file(&t.arp),
             knobs: wave3::knobs_file(&t.knobs),
+            voice: r13_v3::voice_file(t.voice),
         })
         .collect();
     let s = &song.session;
@@ -1754,6 +1771,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             automation: Vec::new(),
             arp: wave3::arp_of(t.arp),
             knobs: wave3::knobs_of(t.knobs),
+            voice: r13_v3::voice_of(t.voice, kind.is_vocal()),
         }));
         lane_files.push(t.automation);
     }
@@ -2109,6 +2127,9 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
 }
 
 mod outputs;
+mod r13_v3;
+#[cfg(test)]
+mod r13_v3_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

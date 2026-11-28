@@ -45,6 +45,8 @@
 
   // ---- Automation (docs/architecture.md 21-8: the screen works out the value itself from the lane points and the play line) ----
 
+  /** Round 13 V3: with a vocal track every strip keeps the row of 「声の音 ▾」, and with a preset chosen on one the row of 「強さ」, so the rows stay level. */
+  const voiceRows = $derived(!song.tracks.some((tr) => tr.voice !== null) ? 0 : song.tracks.some((tr) => tr.voice?.preset != null) ? 2 : 1);
   /** If any track has a volume lane, every strip shows the row under the value. */
   const autoRow = $derived(song.master.lanes.length > 0 || song.tracks.some((tr) => laneOf(tr, { kind: "volume" }) !== undefined));
   function lookOf(track: LaneOwner, target: AutoTarget): AutoLook {
@@ -219,6 +221,8 @@
             ? { on: track.kind.armed, usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }) }
             : { on: song.keysTarget === track.id, usable: true, run: () => send({ type: "selectTrack", track: track.id, fromArm: true }) }}
           arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
+          voice={track.voice}
+          {voiceRows}
         />
       {/each}
       {#each BUSES as bus, i (bus)}
@@ -242,6 +246,7 @@
           solo={off}
           arm={off}
           auto={noAuto}
+          {voiceRows}
         />
       {/each}
       <Strip
@@ -262,6 +267,7 @@
         arm={off}
         auto={masterAuto}
         live={liveValues(master, masterAuto)}
+        {voiceRows}
       />
       <FinishMeters />
     </div>

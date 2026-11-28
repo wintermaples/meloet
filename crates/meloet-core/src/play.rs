@@ -2982,6 +2982,7 @@ mod sounds;
 mod timeline;
 mod tracks;
 pub(crate) mod vocal;
+pub(crate) mod voice;
 pub(crate) mod wave3;
 mod windows;
 

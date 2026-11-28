@@ -170,6 +170,7 @@ pub(super) fn sample_state() -> AppState {
                     octaves: 2,
                     hold: true,
                 },
+                voice: None,
             }],
             returns: [
                 ReturnView {
@@ -4014,7 +4015,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 105);
+    assert_eq!(kinds.len(), 107);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use meloet_model::notes;
+use meloet_model::notes::{self, WriteAt};
 use meloet_model::{EditError, Note};
 use meloet_protocol::{NoteAt, StatusMessage};
 
@@ -24,6 +24,14 @@ impl Play {
             return None;
         }
         let at = self.write_at(take)?;
+        let notes = self.fitting_notes(at, given)?;
+        self.write_notes(at, &notes, effects)
+    }
+
+    /// What `add_notes_at` writes of `given` at `at`: keys past 127 left out, a note given
+    /// twice once, and none from the first start that would make the clip overlap the next
+    /// one. `None` when nothing is left.
+    pub(super) fn fitting_notes(&self, at: WriteAt, given: &[NoteAt]) -> Option<Vec<Note>> {
         let kept: BTreeSet<(u64, u8, u64, u8)> = (given.iter())
             .filter(|n| n.key <= 127)
             .map(|n| (n.start, n.key, n.length.max(1), n.velocity.clamp(1, 127)))
@@ -49,7 +57,7 @@ impl Play {
                 notes::write_notes(self.doc(), at, &notes),
                 Err(EditError::Overlap)
             ) {
-                return self.write_notes(at, &notes, effects);
+                return Some(notes);
             }
             notes.retain(|n| n.start < last);
         }

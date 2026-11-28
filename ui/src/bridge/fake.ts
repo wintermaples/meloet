@@ -417,9 +417,6 @@ function closedShelf(): ShelfView {
     favoriteEffects: [builtinEffect("reverb"), builtinEffect("delay")],
     missing: [],
     notYet: [],
-    patterns: [...FAKE_PATTERNS],
-    selectedPattern: null,
-    patternSample: null,
   };
 }
 
@@ -517,9 +514,6 @@ function settleShelf(shelf: ShelfView): ShelfView {
         : shelf.soundSample,
     chosenEffect: shelf.selectedEffect !== null ? builtinEffect(shelf.selectedEffect) : shelf.chosenEffect?.kind === "builtin" ? null : shelf.chosenEffect,
     favoriteSounds: [...shelf.favorites.map(builtinSound), ...shelf.favoriteSounds.filter((s) => s.kind !== "builtin")],
-    patterns: shelf.mode.kind === "newTrack" ? [...FAKE_PATTERNS] : [],
-    selectedPattern: shelf.mode.kind === "newTrack" ? shelf.selectedPattern : null,
-    patternSample: shelf.sample || shelf.soundSample ? null : shelf.patternSample,
   };
 }
 
@@ -629,6 +623,8 @@ export function fakeState(): AppState {
       scale: { root: 0, mode: "major", lock: false, highlight: true },
       quantize: { division: 16, triplet: false, strength: 100, swing: 0, align: "start" },
       clipboardNotes: 0,
+      patterns: [...FAKE_PATTERNS],
+      patternSample: null,
     },
     workspace: {
       scale: 100,
@@ -1056,6 +1052,8 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     scale: { root: 0, mode: "major", lock: scaleLock, highlight: true },
     quantize: { division: 16, triplet: false, strength: 75, swing: 0, align: "start" },
     clipboardNotes: 0,
+    patterns: [...FAKE_PATTERNS],
+    patternSample: null,
   };
 }
 
@@ -1873,7 +1871,8 @@ SCENES.shelfNewTrack = { setup: (s) => shelfSong(s, {}), bands: ["shelf"], meter
 // selected and the play line is at bar 17: 「16 ビート」 is chosen and its ▶ plays.
 SCENES.shelfPatterns = {
   setup(s) {
-    shelfSong(s, { selectedPattern: "sixteenBeat", patternSample: { id: "sixteenBeat", playing: { startedUs: 0, lengthUs: 2_000_000 } } });
+    shelfSong(s, {});
+    s.pianoRoll.patternSample = { id: "sixteenBeat", playing: { startedUs: 0, lengthUs: 2_000_000 } };
     s.song.playTarget = BAND_TRACK_ID + 3;
     s.transport.position = 16 * BAR;
   },
@@ -1883,7 +1882,7 @@ SCENES.shelfPatterns = {
 // P4: 「1 ピアノ」 is selected, so 「ここに置く」 makes a studio kit track; the play line is in a bar of 3/4, which says so.
 SCENES.shelfPatternsNewTrack = {
   setup(s) {
-    shelfSong(s, { selectedPattern: "tomFill" });
+    shelfSong(s, {});
     s.song.playTarget = BAND_TRACK_ID + 1;
     s.timeline.meterChanges = [{ bar: 8, meterNum: 3, meterDen: 4 }];
     s.transport.position = 8 * BAR;
@@ -5186,40 +5185,6 @@ const trackNameOf = (i: InstrumentKind) =>
   i.startsWith("organ") ? "オルガン" : i === "vibraphone" || i === "marimba" ? "マレット" : GROUP_TRACK_NAMES[groupOf(i)]!;
 const SAMPLE_US = 4_000_000;
 
-/** P4: a new studio kit track at `place`, as `shelfConfirm` makes one; the tracks after it are numbered again. */
-function newKitTrack(tracks: TrackView[], place: number): TrackView {
-  const base = trackNameOf("studioKit");
-  const names = new Set(tracks.map((t) => t.name));
-  let name = base;
-  for (let n = 2; names.has(name); n++) name = `${base} ${n}`;
-  const track: TrackView = {
-    id: Math.max(0, ...tracks.map((t) => t.id)) + 1,
-    number: place + 1,
-    name,
-    color: (place % 5) + 1,
-    instrument: "studioKit",
-    arp: FAKE_ARP_OFF,
-    kind: { kind: "keys" },
-    sound: builtinSound("studioKit"),
-    standIn: null,
-    drumKeys: null,
-    keyNames: null,
-    gainDb: 0,
-    pan: 0,
-    sends: newTrackSends("studioKit"),
-    sendDefaults: newTrackSends("studioKit"),
-    inserts: noInserts(),
-    slots: builtinSlots(noInserts()),
-    muted: false,
-    soloed: false,
-    lanes: [],
-    clips: [],
-  };
-  tracks.splice(place, 0, track);
-  tracks.forEach((t, i) => (t.number = i + 1));
-  return track;
-}
-
 /** Whether the shelf has the sound: one that comes with meloet, a preset of a file that was added, or a plugin in one of its formats. */
 function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   if (sound.kind === "builtin") return true;
@@ -6145,7 +6110,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         return { rev };
       }
       const round10 =
-        reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, newKitTrack, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
+        reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
         reduceArp(state, command) ??
         reduceMuteSets(state, command);
       if (round10?.row) {

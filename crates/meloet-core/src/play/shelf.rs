@@ -64,8 +64,6 @@ pub(super) struct Shelf {
     pub(super) effect: Option<Chosen>,
     /// The plugin selected last did not load.
     pub(super) unreadable: Option<SoundRef>,
-    /// P4 the chosen row of 「パターン」.
-    pub(super) pattern: Option<String>,
 }
 
 fn builtin(instrument: &InstrumentRef) -> Option<InstrumentKind> {
@@ -159,9 +157,6 @@ impl Play {
         self.shelf.mode = mode;
         self.shelf.effect = None;
         self.shelf.unreadable = None;
-        if mode != Mode::NewTrack {
-            self.shelf.pattern = None;
-        }
         true
     }
 
@@ -390,15 +385,16 @@ impl Play {
         self.shelf.unreadable = None;
     }
 
-    /// The shelf is not open (any more).
+    /// The shelf is not open (any more). A drum pattern of the piano roll plays on.
     pub fn shelf_closed(&mut self, effects: &mut Vec<Effect>) {
         self.end_audition(effects);
-        self.stop_sample(effects);
+        if !self.plays_pattern() {
+            self.stop_sample(effects);
+        }
         self.shelf.before = None;
         self.shelf.mode = Mode::NewTrack;
         self.shelf.effect = None;
         self.shelf.unreadable = None;
-        self.shelf.pattern = None;
     }
 
     /// The `Doc` changed under the shelf: a trial on a track that is gone, or whose own
@@ -483,9 +479,6 @@ impl Play {
         });
         let (starred_sounds, favorite_effects) = stars;
         ShelfView {
-            patterns: self.pattern_views(),
-            selected_pattern: self.shelf.pattern.clone(),
-            pattern_sample: self.pattern_sample_view(),
             selected_sound: trial.map(sound_ref),
             current_sound: current.map(sound_ref),
             loading_sound: loading.map(sound_ref),

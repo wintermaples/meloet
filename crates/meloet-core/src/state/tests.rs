@@ -1789,9 +1789,6 @@ fn the_shelf_starts_closed_with_the_two_favorites_and_a_star_is_a_setting() {
     assert_eq!(
         shelf,
         ShelfView {
-            patterns: crate::patterns::all().iter().map(|p| p.view()).collect(),
-            selected_pattern: None,
-            pattern_sample: None,
             mode: ShelfMode::NewTrack,
             available: vec![InstrumentKind::Sine],
             selected_sound: None,
@@ -2050,12 +2047,11 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
     assert_eq!(before.presets, PresetsView::default());
     assert_eq!(
         (
-            before.shelf.patterns.len(),
-            &before.shelf.selected_pattern,
-            &before.shelf.pattern_sample
+            before.piano_roll.patterns.len(),
+            &before.piano_roll.pattern_sample
         ),
-        (12, &None, &None),
-        "the patterns of the shelf of a new track (P4)"
+        (crate::patterns::all().len(), &None),
+        "the patterns of the piano roll (P4)"
     );
     let commands = [
         // Played by the service; nothing for the rules.
@@ -2064,14 +2060,14 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
             down: true,
             t_us: 1_000,
         },
-        Command::ShelfSelectPattern {
-            id: Some("eightBeat".into()),
-        },
         Command::PlayPattern {
             id: "eightBeat".into(),
+            track: None,
         },
-        Command::PlacePattern {
+        Command::AddPattern {
+            take: None,
             id: "eightBeat".into(),
+            start: 0,
         },
         Command::RepeatClips {
             clips: vec![99],

@@ -15,11 +15,6 @@ where
 }
 
 #[test]
-fn the_version() {
-    assert_eq!(PROTOCOL_VERSION, 39);
-}
-
-#[test]
 fn the_recovery_file_question() {
     both_ways(
         SongDialogView {

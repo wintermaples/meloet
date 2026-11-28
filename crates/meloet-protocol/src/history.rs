@@ -185,7 +185,7 @@ pub enum StepName {
     // Protocol 32 (round 12, wave 2).
     /// R1 `Command::KeepPlayed`.
     KeepPlayed,
-    /// P4 `Command::PlacePattern`.
+    /// P4 `Command::AddPattern`.
     PlacePattern,
     /// A1 `Command::RepeatClips`.
     RepeatClips,

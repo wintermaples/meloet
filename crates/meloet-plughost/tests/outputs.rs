@@ -6,11 +6,11 @@
 mod common;
 
 use common::{FAKE, GEOMETRY, Host, block, note_on};
-use meloet_plugin::PluginKey;
 use meloet_plugin::ipc::EngineEnd;
 use meloet_plugin::wire::{
     CapturedSet, MAX_BLOB_LEN, OutputSet, OutputSetting, OutputSettings, Reply, Request,
 };
+use meloet_plugin::{PluginKey, PluginRole};
 
 /// What each output of `outs` gives while a key is held.
 const A: (f32, f32) = (0.0625, 0.125);
@@ -40,6 +40,7 @@ fn load(host: &mut Host, slot: u32, outputs: OutputSettings) -> Reply {
         sample_rate: 48_000,
         max_frames: geometry.max_frames,
         outputs,
+        role: PluginRole::Instrument,
     })
 }
 
@@ -220,6 +221,7 @@ fn the_output_buses_of_a_vst3_instrument_through_the_wire() {
         sample_rate: 48_000,
         max_frames: GEOMETRY.max_frames,
         outputs: scene_a.clone(),
+        role: PluginRole::Instrument,
     });
     let Reply::Loaded { plugin } = reply else {
         panic!("{reply:?}");

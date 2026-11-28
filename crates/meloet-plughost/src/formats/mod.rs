@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 
 use meloet_plugin::ipc::{FromPlugin, ToPlugin, Transport};
 use meloet_plugin::wire::{KeyName, LoadedPlugin, OutputSettings, ParamInfo, ParamNow, PresetInfo};
-use meloet_plugin::{PluginFormat, PluginKey};
+use meloet_plugin::{PluginFormat, PluginKey, PluginRole};
 
 use outputs::Outputs;
 
@@ -41,6 +41,9 @@ pub struct Activation {
     /// For an export: the blocks come as fast as the plugin answers them, not as time
     /// passes (VST3 `kOffline`, LV2 `lv2:freeWheeling`).
     pub offline: bool,
+    /// On a track or in an insert slot: which outputs are heard, and whether they are
+    /// output sets, follow this, not what the plugin says it is.
+    pub role: PluginRole,
 }
 
 /// Keeps the audio thread and the main thread out of a plugin at the same time, for the calls

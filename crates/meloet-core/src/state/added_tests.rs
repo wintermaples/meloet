@@ -1455,3 +1455,107 @@ fn the_rows_of_the_shelf_follow_a_scan_now_and_then_and_not_bundle_by_bundle() {
     m.handle(Input::PluginScan(ScanNews::Done { job }));
     assert_eq!(rows(&m), 4);
 }
+
+/// The loads asked for: key and the role each is loaded as.
+fn roles(effects: &[Effect]) -> Vec<(String, meloet_plugin::PluginRole)> {
+    (effects.iter())
+        .filter_map(|e| match e {
+            Effect::LoadPlugin { key, role, .. } => Some((key.to_string(), *role)),
+            _ => None,
+        })
+        .collect()
+}
+
+// Spec 3, 14-A, "Except (user:2026-11-28)".
+#[test]
+fn a_plugin_of_both_lists_is_loaded_as_an_instrument_on_a_track_and_as_an_effect_in_a_slot() {
+    use crate::ai::{AiAnswer, AiAsk, AiEffect, AiInstrument};
+    use crate::catalog::tests::{PIANO_LV2, PIANO_VST3, pianoteq, scanned_with_both};
+    use meloet_model::{StripId, TrackId};
+    use meloet_plugin::PluginRole::{Effect as AsEffect, Instrument as AsInstrument};
+    let mut m = ready().with_plugin_places(vec!["/p/lv2".into(), "/p/vst3".into()]);
+    m.handle(Input::PluginsStart {
+        cache: Box::new(scanned_with_both(pianoteq())),
+        first: false,
+    });
+    use meloet_protocol::{PluginEffectCategory, PluginInstrumentCategory, PluginKindView};
+    let library = m.view().library;
+    let piano: Vec<_> = (library.plugins.iter())
+        .filter(|r| r.name == "Pianoteq 9")
+        .map(|r| r.kind)
+        .collect();
+    assert_eq!(
+        piano,
+        [
+            PluginKindView::Instrument(PluginInstrumentCategory::Other),
+            PluginKindView::Effect(PluginEffectCategory::Other),
+        ],
+        "one row in each list"
+    );
+
+    // From the shelf, on a new track.
+    cmd(&mut m, open(ShelfMode::NewTrack));
+    let effects = cmd(&mut m, select(plugin(PIANO_LV2)));
+    assert_eq!(roles(&effects), [(PIANO_LV2.to_owned(), AsInstrument)]);
+    loaded(&mut m, one_load(&effects));
+    cmd(&mut m, Command::ShelfConfirm);
+    let tracks = m.view().song.tracks;
+    assert_eq!(tracks.len(), 2);
+    assert!(
+        tracks
+            .iter()
+            .any(|t| matches!(&t.sound, SoundView::Plugin(p) if p.name == "Pianoteq 9")),
+        "{tracks:?}"
+    );
+
+    // From the shelf, into a slot of the first track.
+    let track = tracks[0].id;
+    let seat = m.track_seats()[0].unwrap();
+    let strip = StripRef::Track { id: track };
+    cmd(&mut m, open(ShelfMode::InsertEffect { strip, slot: 0 }));
+    let chosen = EffectRef::Plugin {
+        key: PIANO_VST3.into(),
+    };
+    let choose = Command::ShelfChooseEffect {
+        effect: Some(chosen.clone()),
+    };
+    cmd(&mut m, choose);
+    assert_eq!(m.view().shelf.chosen_effect, Some(chosen));
+    let effects = cmd(&mut m, Command::ShelfConfirm);
+    assert_eq!(roles(&effects), [(PIANO_VST3.to_owned(), AsEffect)]);
+    let ticket = one_load(&effects);
+    let spot = Spot::Insert(StripSeat::Track(seat), 0);
+    assert_eq!(
+        ops(&loaded(&mut m, ticket)),
+        [EngineOp::Plug { ticket, spot }]
+    );
+
+    // The same through the AI link.
+    let effects = m.handle(Input::Ai(AiAsk::AddTrack {
+        instrument: AiInstrument::Plugin(PIANO_VST3.into()),
+    }));
+    assert!(matches!(m.take_ai_answer(), Some(AiAnswer::Done(_))));
+    assert_eq!(roles(&effects), [(PIANO_VST3.to_owned(), AsInstrument)]);
+    let effects = m.handle(Input::Ai(AiAsk::PutEffect {
+        strip: StripId::Track(TrackId(track)),
+        slot: 1,
+        effect: AiEffect::Plugin(PIANO_LV2.into()),
+        replace: false,
+    }));
+    assert!(matches!(m.take_ai_answer(), Some(AiAnswer::Done(_))));
+    assert_eq!(roles(&effects), [(PIANO_LV2.to_owned(), AsEffect)]);
+    // An effect only is still no instrument, an instrument only no effect.
+    let refused = m.handle(Input::Ai(AiAsk::AddTrack {
+        instrument: AiInstrument::Plugin(COMP_LV2.into()),
+    }));
+    assert!(roles(&refused).is_empty());
+    assert!(!matches!(m.take_ai_answer(), Some(AiAnswer::Done(_))));
+    let refused = m.handle(Input::Ai(AiAsk::PutEffect {
+        strip: StripId::Track(TrackId(track)),
+        slot: 2,
+        effect: AiEffect::Plugin(SURGE_LV2.into()),
+        replace: false,
+    }));
+    assert!(roles(&refused).is_empty());
+    assert!(!matches!(m.take_ai_answer(), Some(AiAnswer::Done(_))));
+}

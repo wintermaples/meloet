@@ -28,7 +28,7 @@ use meloet_model::{
     PluginPlace, Song,
 };
 use meloet_plugin::wire::Notice;
-use meloet_plugin::{PluginKey, ScanCache};
+use meloet_plugin::{PluginKey, PluginRole, ScanCache};
 use meloet_protocol::{
     Command, Event, HistoryRow, LiveNotesSnapshot, ParamTable, PluginWindowKind, Snapshot,
     Telemetry, TransportReading, TransportState,
@@ -3375,8 +3375,9 @@ impl Worker {
                         state,
                         sample_rate,
                         outputs,
+                        role,
                     } => {
-                        let spec = (bundle, sample_rate, &outputs);
+                        let spec = (bundle, sample_rate, &outputs, role);
                         if !self.load_plugin(ticket, &key, spec, state) {
                             inputs.push_back(Input::PluginUnreadable { ticket });
                         }
@@ -3681,13 +3682,13 @@ impl Worker {
         side.hosts.preset(id, ask, Box::new(done));
     }
 
-    /// [`Effect::LoadPlugin`]: its bundle, its sample rate and the settings of its output
-    /// sets in `spec`. Returns whether the load was asked for.
+    /// [`Effect::LoadPlugin`]: its bundle, its sample rate, the settings of its output sets
+    /// and its role in `spec`. Returns whether the load was asked for.
     fn load_plugin(
         &self,
         ticket: u64,
         key: &str,
-        (bundle, sample_rate, outputs): (PathBuf, u32, &PluginOutputs),
+        (bundle, sample_rate, outputs, role): (PathBuf, u32, &PluginOutputs, PluginRole),
         state: PlugState,
     ) -> bool {
         let (Some(side), Ok(key)) = (&self.plugins, key.parse::<PluginKey>()) else {
@@ -3706,6 +3707,7 @@ impl Worker {
             bundle,
             sample_rate,
             outputs: output_settings(outputs),
+            role,
         };
         let block = self.audio.handle.plugin_block().clone();
         (side.hosts).load_with(spec, start, block, self.loaded_sink(ticket));

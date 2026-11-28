@@ -5,6 +5,7 @@ import type {
   InsertView,
   LibraryView,
   PluginFormat,
+  PluginRole,
   PluginRowView,
   SoundName,
   SoundRef,
@@ -32,8 +33,9 @@ export function rowHasKey(row: PluginRowView, key: string): boolean {
   return row.key === key || row.formats.some((f) => f.key === key);
 }
 
-export function pluginRowOf(library: LibraryView, key: string): PluginRowView | null {
-  return library.plugins.find((r) => rowHasKey(r, key)) ?? null;
+/** A plugin of both lists has a row in each; `role` picks the one of that list. */
+export function pluginRowOf(library: LibraryView, key: string, role?: PluginRole): PluginRowView | null {
+  return library.plugins.find((r) => (role === undefined || r.kind.role === role) && rowHasKey(r, key)) ?? null;
 }
 
 /** The instrument name of a track (built-in ones in Japanese; SF2 and plugins keep their own names). */

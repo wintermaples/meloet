@@ -16,10 +16,11 @@ use std::path::PathBuf;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::category::PluginRole;
 use crate::key::PluginKey;
 use crate::scan::{EditorKind, PluginInfo};
 
-pub const WIRE_VERSION: u32 = 9;
+pub const WIRE_VERSION: u32 = 10;
 
 /// No message's text is longer than this.
 pub const MAX_TEXT_LEN: usize = 16 << 20;
@@ -47,7 +48,8 @@ pub enum Request {
     Hello { version: u32 },
     /// Loads a plugin into a slot of the shared memory and makes it ready to run. The engine's
     /// end of the slot exists already. Answered by `Loaded` once the audio thread runs it.
-    /// `outputs` holds from the first block on, with no ramp.
+    /// `outputs` holds from the first block on, with no ramp. `role` is where it is put (on a
+    /// track or in an insert slot), whatever the plugin says it is.
     Load {
         slot: u32,
         key: PluginKey,
@@ -55,6 +57,7 @@ pub enum Request {
         sample_rate: u32,
         max_frames: u32,
         outputs: OutputSettings,
+        role: PluginRole,
     },
     /// Takes the plugin out of the slot (closing its window). After the `Ok` the host does not
     /// touch the slot any more.
@@ -558,6 +561,7 @@ mod tests {
                 sample_rate: 48_000,
                 max_frames: 1024,
                 outputs: OutputSettings::default(),
+                role: PluginRole::Effect,
             },
         };
         let set = ToHost {
@@ -642,10 +646,11 @@ mod tests {
                 sample_rate: 48_000,
                 max_frames: 256,
                 outputs: OutputSettings::default(),
+                role: PluginRole::Instrument,
             }),
             json!({ "id": 1, "request": { "type": "load", "slot": 0, "key": "vst3:647370206B31732020202020756E7363",
                 "bundle": "/usr/lib/vst3/lsp-plugins.vst3", "sampleRate": 48000, "maxFrames": 256,
-                "outputs": { "rule": 1, "sets": [] } } })
+                "outputs": { "rule": 1, "sets": [] }, "role": "instrument" } })
         );
         assert_eq!(
             to(Request::SetOutputs {
@@ -853,6 +858,7 @@ mod tests {
                         on: Some(true),
                     }],
                 },
+                role: PluginRole::Instrument,
             },
             Request::Unload { slot: 1 },
             Request::GetState { slot: 1 },

@@ -1,7 +1,7 @@
 //! 「あとから入れたもの」 as the rules know it: the SF2 files that were added, the scanned
 //! plugins merged into the rows of the shelf, the format each row uses, and the stars.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -9,7 +9,7 @@ use meloet_model::{InstrumentGroup, InstrumentRef, Kept, PluginRef, Sf2Ref};
 use meloet_plugin::scan::EditorKind;
 use meloet_plugin::{
     EffectCategory, InstrumentCategory, MergeKey, PluginFormat as Format, PluginInfo, PluginKind,
-    ScanCache,
+    PluginRole, ScanCache,
 };
 use meloet_protocol::{
     EffectRef, LibraryView, PluginEffectCategory, PluginFormat, PluginFormatView,
@@ -28,6 +28,7 @@ struct Entry {
     key: String,
     name: String,
     vendor: String,
+    /// In the row's role.
     kind: PluginKind,
     bundle: PathBuf,
     /// meloet can open its window.
@@ -35,11 +36,14 @@ struct Entry {
     window_kind: PluginWindowKind,
 }
 
-/// One plugin in every format it was found in, VST3 before LV2.
+/// One plugin in every format it was found in, VST3 before LV2, in one of the two lists. A
+/// plugin of both lists is a row in each.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Row {
     name: String,
     vendor: String,
+    role: PluginRole,
+    /// Never `Both`.
     kind: PluginKind,
     entries: Vec<Entry>,
 }
@@ -47,6 +51,10 @@ struct Row {
 impl Row {
     fn has(&self, key: &str) -> bool {
         self.entries.iter().any(|e| e.key == key)
+    }
+
+    fn is(&self, role: PluginRole, key: &str) -> bool {
+        self.role == role && self.has(key)
     }
 
     /// The format the row uses: the one the person chose, else one the song uses already,
@@ -64,8 +72,7 @@ impl Row {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     pub plugin: Arc<PluginRef>,
-    pub instrument: bool,
-    /// The group whose phrase ▶ plays (spec 3 Y14).
+    /// The group whose phrase ▶ plays (spec 3 Y14); `Synth` for an effect.
     pub phrase: InstrumentGroup,
 }
 
@@ -84,19 +91,22 @@ fn format_view(format: Format) -> PluginFormat {
     }
 }
 
+/// Of a row, whose kind is never `Both`; one would show as its instrument kind.
 fn kind_view(kind: PluginKind) -> PluginKindView {
     use EffectCategory as E;
     use InstrumentCategory as I;
     use PluginEffectCategory as PE;
     use PluginInstrumentCategory as PI;
     match kind {
-        PluginKind::Instrument(c) => PluginKindView::Instrument(match c {
-            I::Synth => PI::Synth,
-            I::Sampler => PI::Sampler,
-            I::Drum => PI::Drum,
-            I::Keys => PI::Keys,
-            I::Other => PI::Other,
-        }),
+        PluginKind::Instrument(c) | PluginKind::Both { instrument: c, .. } => {
+            PluginKindView::Instrument(match c {
+                I::Synth => PI::Synth,
+                I::Sampler => PI::Sampler,
+                I::Drum => PI::Drum,
+                I::Keys => PI::Keys,
+                I::Other => PI::Other,
+            })
+        }
         PluginKind::Effect(c) => PluginKindView::Effect(match c {
             E::Eq => PE::Eq,
             E::Dynamics => PE::Dynamics,
@@ -121,13 +131,13 @@ fn is_other(kind: PluginKind) -> bool {
     )
 }
 
-fn entry(bundle: &std::path::Path, info: &PluginInfo) -> Entry {
+fn entry(bundle: &std::path::Path, info: &PluginInfo, kind: PluginKind) -> Entry {
     Entry {
         format: info.key.format(),
         key: info.key.to_string(),
         name: info.name.clone(),
         vendor: info.vendor.clone(),
-        kind: info.kind,
+        kind,
         bundle: bundle.to_path_buf(),
         window: info.editor == EditorKind::X11,
         window_kind: match info.editor {
@@ -184,18 +194,23 @@ impl Catalog {
     pub fn set_plugins(&mut self, cache: &ScanCache) {
         let mut merged: BTreeMap<MergeKey, Vec<Entry>> = BTreeMap::new();
         for (bundle, info) in cache.plugins() {
-            let entries = merged
-                .entry(MergeKey::new(info.kind.role(), &info.name, &info.vendor))
-                .or_default();
-            // The same plugin found in two places is one.
-            if !entries.iter().any(|e| e.key == info.key.to_string()) {
-                entries.push(entry(&bundle.path, info));
+            for role in PluginRole::ALL {
+                let Some(kind) = info.kind.as_role(role) else {
+                    continue;
+                };
+                let entries = merged
+                    .entry(MergeKey::new(role, &info.name, &info.vendor))
+                    .or_default();
+                // The same plugin found in two places is one.
+                if !entries.iter().any(|e| e.key == info.key.to_string()) {
+                    entries.push(entry(&bundle.path, info, kind));
+                }
             }
         }
         let place = |format: Format| Format::PREFERENCE.iter().position(|f| *f == format);
         self.rows = merged
-            .into_values()
-            .map(|mut entries| {
+            .into_iter()
+            .map(|(merge, mut entries)| {
                 entries.sort_by(|a, b| (place(a.format), &a.key).cmp(&(place(b.format), &b.key)));
                 let first = &entries[0];
                 // Of the kinds the formats say, the first that says something
@@ -206,6 +221,7 @@ impl Catalog {
                 Row {
                     name: first.name.clone(),
                     vendor: first.vendor.clone(),
+                    role: merge.role,
                     kind,
                     entries,
                 }
@@ -218,27 +234,29 @@ impl Catalog {
         });
     }
 
-    fn row_of(&self, key: &str) -> Option<&Row> {
-        self.rows.iter().find(|row| row.has(key))
+    fn row_of(&self, role: PluginRole, key: &str) -> Option<&Row> {
+        self.rows.iter().find(|row| row.is(role, key))
     }
 
     /// Every plugin by its exact key, with the bundle it is loaded from and what the scan
     /// says of its window.
     pub fn bundles(&self) -> Vec<(Arc<str>, PathBuf, PluginWindowKind)> {
+        let mut seen = BTreeSet::new();
         (self.rows.iter())
             .flat_map(|row| &row.entries)
+            .filter(|e| seen.insert(e.key.as_str()))
             .map(|e| (Arc::from(e.key.as_str()), e.bundle.clone(), e.window_kind))
             .collect()
     }
 
-    /// The plugin of `key` as it is put into a song from the shelf.
-    pub fn plugin(&self, key: &str) -> Option<Found> {
-        let row = self.row_of(key)?;
+    /// The plugin of `key` among the plugins of `role`, as it is put into a song from the
+    /// shelf.
+    pub fn plugin(&self, key: &str, role: PluginRole) -> Option<Found> {
+        let row = self.row_of(role, key)?;
         let e = row.entries.iter().find(|e| e.key == key)?;
         let path = e.bundle.to_string_lossy();
         Some(Found {
             plugin: Arc::new(PluginRef::new(&e.key, &e.name, &e.vendor, &path)),
-            instrument: matches!(row.kind, PluginKind::Instrument(_)),
             phrase: match row.kind {
                 PluginKind::Instrument(InstrumentCategory::Drum) => InstrumentGroup::Drums,
                 PluginKind::Instrument(InstrumentCategory::Keys) => InstrumentGroup::PianoKeys,
@@ -270,22 +288,21 @@ impl Catalog {
                 Some((made, group))
             }
             SoundRef::Plugin { key } => {
-                let found = self.plugin(key).filter(|f| f.instrument)?;
+                let found = self.plugin(key, PluginRole::Instrument)?;
                 Some((InstrumentRef::Plugin(found.plugin), found.phrase))
             }
         }
     }
 
-    /// `UsePluginFormat`. Returns whether the setting changed.
+    /// `UsePluginFormat`, in every row that has the key: a plugin of both lists uses the same
+    /// format in each. Returns whether the setting changed.
     pub fn use_format(&mut self, key: &str) -> bool {
-        let Some(row) = self.rows.iter().find(|row| row.has(key)) else {
-            return false;
-        };
+        let rows: Vec<&Row> = self.rows.iter().filter(|row| row.has(key)).collect();
         let chosen = &mut self.shelf.plugin_formats;
-        if chosen.iter().any(|k| k == key) {
+        if rows.is_empty() || chosen.iter().any(|k| k == key) {
             return false;
         }
-        chosen.retain(|k| !row.has(k));
+        chosen.retain(|k| !rows.iter().any(|row| row.has(k)));
         chosen.push(key.to_owned());
         true
     }
@@ -301,7 +318,7 @@ impl Catalog {
         let before = stars.len();
         match &sound {
             SoundRef::Plugin { key } => {
-                let row = self.rows.iter().find(|row| row.has(key));
+                let row = (self.rows.iter()).find(|row| row.is(PluginRole::Instrument, key));
                 stars.retain(|s| match s {
                     SoundRef::Plugin { key: k } => k != key && !row.is_some_and(|r| r.has(k)),
                     _ => true,
@@ -319,13 +336,13 @@ impl Catalog {
     pub fn toggle_effect(&mut self, effect: EffectRef) -> bool {
         let there = match &effect {
             EffectRef::Builtin { .. } => true,
-            EffectRef::Plugin { key } => self.plugin(key).is_some_and(|f| !f.instrument),
+            EffectRef::Plugin { key } => self.plugin(key, PluginRole::Effect).is_some(),
         };
         let stars = &mut self.shelf.favorite_effects;
         let before = stars.len();
         match &effect {
             EffectRef::Plugin { key } => {
-                let row = self.rows.iter().find(|row| row.has(key));
+                let row = (self.rows.iter()).find(|row| row.is(PluginRole::Effect, key));
                 stars.retain(|s| match s {
                     EffectRef::Plugin { key: k } => k != key && !row.is_some_and(|r| r.has(k)),
                     EffectRef::Builtin { .. } => true,
@@ -339,9 +356,10 @@ impl Catalog {
         stars.len() != before
     }
 
-    /// The key the row of `key` uses now; `key` itself when no row has it.
-    fn shown_key(&self, key: &str, song: &[&str]) -> String {
-        self.row_of(key).map_or_else(
+    /// The key the row of `key` among the plugins of `role` uses now; `key` itself when no
+    /// row has it.
+    fn shown_key(&self, role: PluginRole, key: &str, song: &[&str]) -> String {
+        self.row_of(role, key).map_or_else(
             || key.to_owned(),
             |row| row.used(&self.shelf.plugin_formats, song).key.clone(),
         )
@@ -352,7 +370,7 @@ impl Catalog {
         (self.shelf.favorite_sounds.iter())
             .map(|s| match s {
                 SoundRef::Plugin { key } => SoundRef::Plugin {
-                    key: self.shown_key(key, song),
+                    key: self.shown_key(PluginRole::Instrument, key, song),
                 },
                 other => other.clone(),
             })
@@ -363,7 +381,7 @@ impl Catalog {
         (self.shelf.favorite_effects.iter())
             .map(|e| match e {
                 EffectRef::Plugin { key } => EffectRef::Plugin {
-                    key: self.shown_key(key, song),
+                    key: self.shown_key(PluginRole::Effect, key, song),
                 },
                 other => other.clone(),
             })

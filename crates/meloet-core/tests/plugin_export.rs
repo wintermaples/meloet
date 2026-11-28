@@ -19,8 +19,8 @@ use meloet_engine::{
     PluginInstrument, monotonic_us,
 };
 use meloet_model::{OutputSetting, PluginOutputs, PluginPlace, StripId, TrackId};
-use meloet_plugin::PluginKey;
 use meloet_plugin::ipc::HANG_MS;
+use meloet_plugin::{PluginKey, PluginRole};
 
 use plughost::{alive, wait_for};
 
@@ -142,6 +142,7 @@ fn an_export_has_offline_processes_of_its_own_and_they_end_with_the_seats() {
             bundle: "/nowhere/fake.lv2".into(),
             sample_rate: RATE,
             outputs: Default::default(),
+            role: PluginRole::Instrument,
         };
         wait(|done| playing.load(spec, block.clone(), done)).unwrap()
     };
@@ -476,6 +477,7 @@ fn real_plugins_export_fast_while_the_playing_one_sounds() {
         bundle: SURGE_VST3.1.into(),
         sample_rate: RATE,
         outputs: Default::default(),
+        role: PluginRole::Instrument,
     };
     let surge = wait(|done| playing.load(spec, block.clone(), done)).unwrap();
     // A state of its own: much quieter than a Surge XT just made.

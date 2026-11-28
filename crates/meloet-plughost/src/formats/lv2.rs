@@ -42,9 +42,7 @@ use livi::lilv;
 use livi::{EmptyPortConnections, Features, FeaturesBuilder, PortIndex, PortType};
 use meloet_plugin::ipc::{FromPlugin, MAX_LATENCY_FRAMES, ToPlugin, Transport};
 use meloet_plugin::wire::{KeyName, LoadedPlugin, ParamInfo, ParamNow, ParamShape, PresetInfo};
-use meloet_plugin::{
-    EditorKind, InstrumentCategory, PluginInfo, PluginKey, PluginKind, PluginRole,
-};
+use meloet_plugin::{EditorKind, Lv2Ports, PluginInfo, PluginKey, PluginKind, PluginRole};
 
 use super::outputs::{Outputs, Ports, SetShape, Side};
 use super::{
@@ -630,7 +628,7 @@ fn output_sets(ports: &[AudioPort], heard: &[(usize, Side)]) -> Vec<SetShape> {
     sets
 }
 
-fn layout(world: &World, plugin: &livi::Plugin, features: &Features) -> Layout {
+fn layout(world: &World, plugin: &livi::Plugin, features: &Features, role: PluginRole) -> Layout {
     let raw = plugin.raw();
     let has = |port: &lilv::port::Port, property: &str| port.has_property(&world.uri(property));
     let designated = |port: &lilv::port::Port, what: &str| {
@@ -810,7 +808,7 @@ fn layout(world: &World, plugin: &livi::Plugin, features: &Features) -> Layout {
         .collect();
     let mut main_in = main_group(&audio_ports(world, plugin, PortType::AudioInput));
     main_in.truncate(2);
-    let instrument = plugin_kind(world, plugin).role() == PluginRole::Instrument;
+    let instrument = role == PluginRole::Instrument;
     let outputs = audio_ports(world, plugin, PortType::AudioOutput);
     let heard_out = heard_outputs(&outputs, instrument);
     Layout {
@@ -912,8 +910,7 @@ fn window(world: &World, raw: &lilv::plugin::Plugin) -> (EditorKind, Option<UiFi
     (kind, None)
 }
 
-/// By the plugin's classes; an effect that hears MIDI and has audio outputs but no audio
-/// inputs is an instrument.
+/// By the plugin's classes and its ports ([`PluginKind::from_lv2_ports`]).
 fn plugin_kind(world: &World, plugin: &livi::Plugin) -> PluginKind {
     let raw = plugin.raw();
     let classes: Vec<String> = raw
@@ -923,19 +920,25 @@ fn plugin_kind(world: &World, plugin: &livi::Plugin) -> PluginKind {
         .collect();
     let counts = *plugin.port_counts();
     let midi = world.uri(MIDI_EVENT);
-    let hears_midi = plugin
+    let midi_in = plugin
         .ports_with_type(PortType::AtomSequenceInput)
         .filter_map(|port| raw.port_by_index(port.index.0))
         .any(|port| port.supports_event(&midi));
-    let kind = PluginKind::from_lv2(&classes);
-    if kind.role() == PluginRole::Effect
-        && hears_midi
-        && counts.audio_inputs == 0
-        && counts.audio_outputs > 0
-    {
-        return PluginKind::Instrument(InstrumentCategory::Other);
+    let ports = Lv2Ports {
+        midi_in,
+        audio_inputs: counts.audio_inputs,
+        audio_outputs: counts.audio_outputs,
+    };
+    PluginKind::from_lv2_ports(&classes, ports)
+}
+
+/// The role a plugin is made in when nothing puts it anywhere (the scan): a plugin of both
+/// is an instrument.
+fn first_role(kind: PluginKind) -> PluginRole {
+    match kind.has_role(PluginRole::Instrument) {
+        true => PluginRole::Instrument,
+        false => PluginRole::Effect,
     }
-    kind
 }
 
 /// Reads one plugin of [`list`]; `Err` when that plugin cannot be read. The plugin is made
@@ -977,6 +980,7 @@ pub fn probe(bundle: &Path, id: &str) -> Result<PluginInfo, String> {
         sample_rate: 48_000.0,
         max_frames: 256,
         offline: false,
+        role: first_role(kind),
     };
     let (_shared, mut processor, _link) = instantiate(&lv2_world, &plugin, activation)?;
     info.audio_inputs = processor.main_in.len() as u32;
@@ -1259,7 +1263,7 @@ fn instantiate(
     activation: Activation,
 ) -> Result<(Arc<Shared>, Lv2Processor, Box<Link>), String> {
     let features = world.features(activation.max_frames)?;
-    let layout = layout(world, plugin, &features);
+    let layout = layout(world, plugin, &features, activation.role);
     let midnam_update = midnam::Update::new();
     // SAFETY: running a plugin's code is what this process is for; livi's own conditions (one
     // user of the instance at a time, buffers that outlive each `run`) are kept by the gate
@@ -2638,6 +2642,7 @@ mod piece_tests {
             sample_rate: 48_000.0,
             max_frames: 256,
             offline: false,
+            role: PluginRole::Effect,
         };
         let mut loaded = load(&key, bundle, activation).unwrap();
         // −70 to +70 dB: 0.5 is 0 dB, 0.5 − 20/140 is −20 dB.
@@ -2726,6 +2731,7 @@ mod piece_tests {
                 sample_rate: 48_000.0,
                 max_frames: 256,
                 offline,
+                role: PluginRole::Instrument,
             };
             let (shared, mut processor, _link) =
                 instantiate(&lv2_world, &plugin, activation).unwrap();
@@ -3254,11 +3260,13 @@ mod output_tests {
         assert_eq!(right, [5.0, 5.0, 5.0, 0.0, 5.0]);
     }
 
+    /// For an instrument.
     fn activation(offline: bool) -> Activation {
         Activation {
             sample_rate: 48_000.0,
             max_frames: 256,
             offline,
+            role: PluginRole::Instrument,
         }
     }
 
@@ -3306,6 +3314,31 @@ mod output_tests {
             "http://lsp-plug.in/plugins/lv2/multisampler_x12_do",
         );
         assert!(lsp.is_none() || lsp == pair, "{lsp:?}");
+    }
+
+    /// What is heard follows where the plugin is put, not what it says it is.
+    #[test]
+    #[ignore = "needs DrumGizmo (LV2)"]
+    fn a_plugin_is_heard_as_the_role_it_is_loaded_in() {
+        let bundle = Path::new("/usr/lib/lv2/drumgizmo.lv2");
+        if !bundle.exists() {
+            eprintln!("{bundle:?} is not installed; nothing tested");
+            return;
+        }
+        let lv2_world = world(bundle).unwrap();
+        let plugin = (lv2_world.world)
+            .plugin_by_uri("http://drumgizmo.org/lv2")
+            .unwrap();
+        let heard = |role| {
+            let activation = Activation {
+                role,
+                ..activation(false)
+            };
+            let (_shared, processor, _link) = instantiate(&lv2_world, &plugin, activation).unwrap();
+            processor.outputs.heard().len()
+        };
+        assert_eq!(heard(PluginRole::Instrument), 16);
+        assert_eq!(heard(PluginRole::Effect), 2, "the first two of its outputs");
     }
 
     /// Black Pearl Multi plays its cymbals out of outputs 6 and 7 and its percussion out of 8
@@ -3983,7 +4016,7 @@ mod output_tests {
                 for plugin in lv2_world.world.iter_plugins() {
                     let ports = audio_ports(&lv2_world, &plugin, PortType::AudioOutput);
                     let instrument =
-                        plugin_kind(&lv2_world, &plugin).role() == PluginRole::Instrument;
+                        first_role(plugin_kind(&lv2_world, &plugin)) == PluginRole::Instrument;
                     let heard = heard_outputs(&ports, instrument);
                     let sets = output_sets(&ports, &heard);
                     assert_eq!(heard_by_default(&sets), heard, "{}", plugin.uri());

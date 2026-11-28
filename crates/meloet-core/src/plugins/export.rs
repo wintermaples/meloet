@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use meloet_engine::{Effect, Instrument, PluginBlock, PluginWatch};
 use meloet_model::{PluginOutputs, PluginPlace};
-use meloet_plugin::PluginKey;
+use meloet_plugin::{PluginKey, PluginRole};
 
 use meloet_engine::{PluginEffect, PluginInstrument};
 
@@ -182,6 +182,10 @@ pub fn export_seats(
             outputs: match place {
                 PluginPlace::Instrument(_) => output_settings(&outputs),
                 PluginPlace::Insert(..) => output_settings(&PluginOutputs::default()),
+            },
+            role: match place {
+                PluginPlace::Instrument(_) => PluginRole::Instrument,
+                PluginPlace::Insert(..) => PluginRole::Effect,
             },
         };
         let state = if state.is_empty() {

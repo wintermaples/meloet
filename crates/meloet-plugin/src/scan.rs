@@ -183,7 +183,8 @@ impl BundleRecord {
 
 /// A cache of another version is thrown away and every bundle is scanned again. 2: the host
 /// reads VST3 and LV2 (version 1 came from a host that could not, and marked them broken).
-pub const SCAN_CACHE_VERSION: u32 = 2;
+/// 3: a plugin may be both an instrument and an effect (`PluginKind::Both`).
+pub const SCAN_CACHE_VERSION: u32 = 3;
 const SCAN_FILE: &str = "scan.json";
 
 /// Everything the last scans found, and what stopped them.
@@ -390,7 +391,30 @@ mod tests {
                         reason: StopReason::Crashed,
                     }],
                 },
+                BundleRecord {
+                    path: "/usr/lib/vst3/Pianoteq 9.vst3".into(),
+                    format: PluginFormat::Vst3,
+                    stamp,
+                    plugins: vec![pianoteq()],
+                    stopped: vec![],
+                },
             ],
+        }
+    }
+
+    fn pianoteq() -> PluginInfo {
+        PluginInfo {
+            key: "vst3:565354507439717069616E6F74657120".parse().unwrap(),
+            name: "Pianoteq 9".into(),
+            vendor: "Modartt".into(),
+            version: "9.3.1".into(),
+            kind: PluginKind::Both {
+                instrument: InstrumentCategory::Other,
+                effect: EffectCategory::Other,
+            },
+            editor: EditorKind::X11,
+            audio_inputs: 1,
+            audio_outputs: 2,
         }
     }
 
@@ -415,7 +439,7 @@ mod tests {
         cache.save(&dir).unwrap();
         assert_eq!(ScanCache::load(&dir), cache);
         assert!(!dir.join("scan.json.tmp").exists());
-        assert_eq!(cache.plugins().count(), 3);
+        assert_eq!(cache.plugins().count(), 4);
         let stopped: Vec<_> = cache.stopped().collect();
         assert_eq!(stopped.len(), 2);
         assert_eq!(stopped[0].0.file_name(), "OldChorus");
@@ -468,6 +492,16 @@ mod tests {
                 "audioOutputs": 2,
             })
         );
+        let json = serde_json::to_value(&cache.bundles[4]).unwrap();
+        assert_eq!(
+            json["plugins"][0]["kind"],
+            serde_json::json!({
+                "role": "both",
+                "category": { "instrument": "other", "effect": "other" },
+            })
+        );
+        let back: BundleRecord = serde_json::from_value(json).unwrap();
+        assert_eq!(back, cache.bundles[4]);
     }
 
     #[test]
@@ -476,6 +510,13 @@ mod tests {
         std::fs::write(dir.join("scan.json"), "{ not json").unwrap();
         assert_eq!(ScanCache::load(&dir), ScanCache::default());
         std::fs::write(dir.join("scan.json"), r#"{"version":999,"bundles":[]}"#).unwrap();
+        assert_eq!(ScanCache::load(&dir), ScanCache::default());
+        // A scan from before plugins could be both: Pianoteq was an effect only.
+        let old = r#"{"version":2,"bundles":[{"path":"/x.vst3","format":"vst3","stamp":{"modifiedNs":1,"size":1},
+            "plugins":[{"key":"vst3:565354507439717069616E6F74657120","name":"Pianoteq 9","vendor":"Modartt",
+            "version":"9.3.1","kind":{"role":"effect","category":"other"},"editor":"x11","audioInputs":1,
+            "audioOutputs":2}],"stopped":[]}]}"#;
+        std::fs::write(dir.join("scan.json"), old).unwrap();
         assert_eq!(ScanCache::load(&dir), ScanCache::default());
         // One record with a key this meloet cannot read spoils the file: scan again.
         let bad = r#"{"version":1,"bundles":[{"path":"/x.lv2","format":"lv2","stamp":{"modifiedNs":1,"size":1},
@@ -493,7 +534,7 @@ mod tests {
         let mut again = cache.bundles[2].clone();
         again.stopped.clear();
         cache.put(again.clone());
-        assert_eq!(cache.bundles.len(), 4);
+        assert_eq!(cache.bundles.len(), 5);
         assert_eq!(cache.get(&again.path), Some(&again));
         assert_eq!(cache.stopped().count(), 1);
         assert!(cache.remove(&again.path).is_some());

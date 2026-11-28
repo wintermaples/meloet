@@ -1931,6 +1931,10 @@ export const texts = {
   "status.noClip": e("{track} ・ クリップなし", "mock:F-PREmpty", {
     track: "1 ピアノ",
   }),
+  // While 「1 音ずつ」 is on (round 13 W4), in place of the usual left text.
+  "status.stepInput": e("1 音ずつ ・ 弾くと再生ラインに {grid} のノートを書きます。← → で動かします", "builder:2026-11-29", {
+    grid: "1/16",
+  }),
   "msg.outOfScale": s6(
     "Tried to write outside the scale",
     "{key} は {scale}の外の音です（スケール固定 ・ オン）",
@@ -1956,6 +1960,9 @@ export const texts = {
   "pr.toolErase": e("消す", "mock:A-PianoRoll"),
   "pr.grid": e("グリッド", "mock:A-PianoRoll"),
   "pr.scaleLock": e("スケール固定", "mock:A-PianoRoll"),
+  // Round 13 W4: step input, a toggle after the tools.
+  "pr.stepInput": e("1 音ずつ", "spec:3"),
+  "pr.stepInputBusy": e("止まっているあいだだけ使えます。", "builder:2026-11-29"),
   // Chord help: the words of docs/design/proposals/P10-ChordStamp and P10-ChordTable (option A), as the mocks have them.
   "pr.chordShapes": e("和音の形", "user:2026-11-23"),
   "pr.chordRootC": e("根音が C のとき", "user:2026-11-23"),

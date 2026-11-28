@@ -152,6 +152,38 @@ fn an_amended_step_stays_one_step() {
 }
 
 #[test]
+fn an_amended_step_can_take_another_kind() {
+    let mut h = History::new();
+    let mut doc = Doc::new_default();
+    let first = doc.clone();
+    let (e, id) = crate::timeline::add_marker(&doc, 0, "マーカー 1").unwrap();
+    h.apply(&mut doc, e);
+    let mut renamed = crate::timeline::rename_marker(&doc, id, "サビ").unwrap();
+    renamed.step = StepKind::RenameMarker { marker: id };
+    assert!(h.amend_step(&mut doc, renamed));
+    assert_eq!((h.undo_count(), h.redo_count()), (1, 0));
+    assert_eq!(
+        h.undo(&mut doc),
+        Some(StepKind::RenameMarker { marker: id })
+    );
+    assert_eq!(held(&doc), held(&first));
+    let now = crate::timeline::rename_marker(&doc, id, "A");
+    assert!(now.is_err(), "the marker is gone with the step");
+    let again = Edit {
+        doc: doc.clone(),
+        step: StepKind::RenameMarker { marker: id },
+    };
+    assert!(
+        !h.amend_step(&mut doc, again),
+        "not while a step could be redone"
+    );
+    assert_eq!(
+        h.redo(&mut doc),
+        Some(StepKind::RenameMarker { marker: id })
+    );
+}
+
+#[test]
 fn ids_undone_are_not_given_again() {
     let mut h = History::new();
     let mut doc = Doc::new_default();

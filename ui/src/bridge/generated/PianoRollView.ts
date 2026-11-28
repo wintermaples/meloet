@@ -38,4 +38,8 @@ patterns: Array<PatternView>,
 /**
  * P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
  */
-patternSample: PatternSampleView | null, };
+patternSample: PatternSampleView | null, 
+/**
+ * W4 「1 音ずつ」 is on (`Command::SetStepInput`).
+ */
+stepInput: boolean, };

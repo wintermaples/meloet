@@ -1746,6 +1746,23 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 W4
+    /// W4 「1 音ずつ」 of the piano roll's tool row (`PianoRollView::step_input`). Taken only
+    /// while the song stands still; it goes off when play, a count-in or a recording starts,
+    /// when the piano roll closes, and with another song. Not a step. While on, each key
+    /// pressed on a keyboard (or the PC keyboard) writes a note at the play line, one grid
+    /// step long, at the velocity played; the keys held together are one chord and one step
+    /// (「ノートを書く」), into the shown clip (it grows as pasting does), else on the play
+    /// target track as `AddNote` with no take. When all are let go, the play line moves one
+    /// grid step on. The keys sound as always.
+    SetStepInput {
+        on: bool,
+    },
+    /// W4 ← and → while 「1 音ずつ」 is on: the play line to the line of the grid
+    /// (`PianoRollView::grid`) before or after it. Nothing while it is off.
+    StepPlayLine {
+        forward: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2850,6 +2867,9 @@ pub struct PianoRollView {
     pub patterns: Vec<PatternView>,
     /// P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
     pub pattern_sample: Option<PatternSampleView>,
+    // round 13 W4
+    /// W4 「1 音ずつ」 is on (`Command::SetStepInput`).
+    pub step_input: bool,
 }
 
 /// `[start, end)`.
@@ -4303,6 +4323,8 @@ pub struct SendReply {
     pub rev: u64,
 }
 
+#[cfg(test)]
+mod r13_w4_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

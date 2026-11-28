@@ -120,6 +120,8 @@ BOARDS = {
     "keepPlayedReady": None,
     "nothingToKeep": None,
     "typedKeys": None,
+    # Round 13 W4: 「1 音ずつ」 on in the piano roll tool row.
+    "r13W4": None,
     "typedKeysSettings": None,
     "arpOn": None,
     "arpSettings": None,

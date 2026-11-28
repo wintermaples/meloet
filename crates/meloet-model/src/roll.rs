@@ -1,6 +1,7 @@
 //! The piano roll's settings: grid, scale and quantize. Kept in the `Session`, so undo leaves
 //! them alone, and saved with the song.
 
+use crate::tempo_map::TempoMap;
 use crate::time::Meter;
 
 /// Steps to a whole note the grid and the quantize settings take; 0 is one bar.
@@ -31,6 +32,33 @@ impl Grid {
             d => 4 * crate::time::TICKS_PER_QUARTER / u64::from(d),
         };
         if self.triplet { step * 2 / 3 } else { step }
+    }
+
+    /// Where the step that starts at `tick` ends: one step on with the meter there, but not
+    /// past the next meter change.
+    pub fn step_end(self, tick: u64, map: &TempoMap) -> u64 {
+        let (_, meter, next) = map.meter_stretch(tick);
+        let end = tick.saturating_add(self.ticks(meter).max(1));
+        next.filter(|&n| n > tick).map_or(end, |n| end.min(n))
+    }
+
+    /// The first line of the grid after `tick`. The lines are counted as quantize counts them:
+    /// from the head of the bar of each meter change, and every change starts on one.
+    pub fn line_after(self, tick: u64, map: &TempoMap) -> u64 {
+        let (head, meter, next) = map.meter_stretch(tick);
+        let g = self.ticks(meter).max(1);
+        let line = head + ((tick - head) / g + 1) * g;
+        next.map_or(line, |n| line.min(n))
+    }
+
+    /// The last line of the grid before `tick`; 0 at 0.
+    pub fn line_before(self, tick: u64, map: &TempoMap) -> u64 {
+        let Some(t) = tick.checked_sub(1) else {
+            return 0;
+        };
+        let (head, meter, _) = map.meter_stretch(t);
+        let g = self.ticks(meter).max(1);
+        head + (t - head) / g * g
     }
 }
 
@@ -228,6 +256,55 @@ mod tests {
         for mode in ScaleMode::ALL {
             assert_eq!(c(mode), mode.steps(), "{mode:?}");
         }
+    }
+
+    #[test]
+    fn grid_lines_and_steps_start_again_at_a_meter_change() {
+        use crate::tempo_map::{MeterChange, Timeline};
+        use crate::time::{TICKS_PER_QUARTER as Q, Tempo};
+        // 4/4 for two bars, then 3/4 from 2 bars on.
+        let mut timeline = Timeline::new(Tempo::from_centi(12_000).unwrap(), Meter::FOUR_FOUR);
+        timeline.meter_changes.push(MeterChange {
+            bar: 2,
+            meter: Meter::new(3, 4).unwrap(),
+        });
+        let map = TempoMap::new(&timeline);
+        let three = 8 * Q;
+        let sixteenth = Grid::new(16, false).unwrap();
+        assert_eq!(sixteenth.step_end(0, &map), Q / 4);
+        assert_eq!(
+            sixteenth.step_end(100, &map),
+            100 + Q / 4,
+            "from where it is"
+        );
+        assert_eq!(sixteenth.line_after(0, &map), Q / 4);
+        assert_eq!(sixteenth.line_after(100, &map), Q / 4, "to the line");
+        assert_eq!(sixteenth.line_before(Q / 4, &map), 0);
+        assert_eq!(sixteenth.line_before(100, &map), 0);
+        assert_eq!(sixteenth.line_before(0, &map), 0);
+        // A step that would pass the change ends at it.
+        let bar = Grid::new(0, false).unwrap();
+        assert_eq!(bar.step_end(three - Q, &map), three);
+        assert_eq!(bar.step_end(three, &map), three + 3 * Q, "the bar of 3/4");
+        assert_eq!(bar.line_after(three - 1, &map), three);
+        assert_eq!(bar.line_after(three, &map), three + 3 * Q);
+        assert_eq!(bar.line_before(three + 3 * Q, &map), three);
+        assert_eq!(bar.line_before(three, &map), 4 * Q);
+        // Triplets of an eighth: 3 to a quarter.
+        let triplet = Grid::new(8, true).unwrap();
+        assert_eq!(triplet.step_end(Q, &map), Q + Q / 3);
+        assert_eq!(triplet.line_after(Q + 1, &map), Q + Q / 3);
+        assert_eq!(triplet.line_before(Q + Q / 3, &map), Q);
+        // A bar of triplets in 4/4 is 2/3 of the bar, counted from the head of the meter.
+        let bars3 = Grid::new(0, true).unwrap();
+        assert_eq!(bars3.line_after(0, &map), 4 * Q * 2 / 3);
+        assert_eq!(bars3.line_after(4 * Q * 2 / 3, &map), 4 * Q * 4 / 3);
+        assert_eq!(bars3.line_after(4 * Q * 4 / 3, &map), three);
+        assert_eq!(
+            bars3.step_end(4 * Q * 4 / 3 + Q, &map),
+            three,
+            "not past the change"
+        );
     }
 
     #[test]

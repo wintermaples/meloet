@@ -290,6 +290,7 @@ pub(super) fn sample_state() -> AppState {
                 id: "eightBeat".into(),
                 playing: None,
             }),
+            step_input: false,
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -1582,7 +1583,7 @@ fn state_json_is_camel_case_and_round_trips() {
                             "align": "start"},
                "clipboardNotes": 0,
                "patterns": [{"id": "eightBeat", "group": "basic", "bars": 1}],
-               "patternSample": {"id": "eightBeat", "playing": null}})
+               "patternSample": {"id": "eightBeat", "playing": null}, "stepInput": false})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],

@@ -574,6 +574,8 @@ pub struct Play {
     user_presets: crate::presets::UserPresets,
     /// The language the names of new songs and tracks are made in (round 12, D4).
     names: meloet_model::Language,
+    /// 「1 音ずつ」 (round 13 W4).
+    step: step::StepInput,
 }
 
 impl Play {
@@ -638,6 +640,7 @@ impl Play {
             names: meloet_model::Language::Ja,
             faults: None,
             audio: audio::AudioBook::default(),
+            step: step::StepInput::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -2251,6 +2254,7 @@ impl Play {
             clipboard_notes: self.clipboard.len() as u32,
             patterns: self.pattern_views(),
             pattern_sample: self.pattern_sample_view(),
+            step_input: self.step_input_on(),
         }
     }
 
@@ -2979,6 +2983,7 @@ mod reverse;
 mod seats;
 mod shelf;
 mod sounds;
+mod step;
 mod timeline;
 mod tracks;
 pub(crate) mod vocal;

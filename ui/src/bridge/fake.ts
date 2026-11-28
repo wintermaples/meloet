@@ -625,6 +625,7 @@ export function fakeState(): AppState {
       clipboardNotes: 0,
       patterns: [...FAKE_PATTERNS],
       patternSample: null,
+      stepInput: false,
     },
     workspace: {
       scale: 100,
@@ -1054,6 +1055,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     clipboardNotes: 0,
     patterns: [...FAKE_PATTERNS],
     patternSample: null,
+    stepInput: false,
   };
 }
 
@@ -2435,6 +2437,18 @@ SCENES.patternMenu = {
     s.pianoRoll.patternSample = { id: "sixteenBeat", playing: { startedUs: 0, lengthUs: 2_000_000 } };
     s.transport.position = 2 * BAR;
   },
+};
+// Round 13 W4: 「1 音ずつ」 on in A-PianoRoll, with a chord held, the grid at 1/8 triplets; the clip has two takes, so the
+// tool row also carries the take switch (the widest row of a keys clip).
+SCENES.r13W4 = {
+  ...SCENES.pianoRoll!,
+  setup(s) {
+    SCENES.pianoRoll!.setup(s);
+    s.song.tracks[0]!.clips = [fakeClip(10, "イントロ", 1, 5, 2, [QUANTIZED_TAKE, QUANTIZED_TAKE])];
+    s.pianoRoll.stepInput = true;
+    s.pianoRoll.grid = { division: 8, triplet: true };
+  },
+  meters: { ...QUIET, keys: [62, 65, 69], velocity: 90 },
 };
 // P4: the same on the SF2 kit, after 「置く」 left out the notes on keys the kit does not have.
 SCENES.patternKeysMissing = {
@@ -5827,6 +5841,19 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
       if (command.band === "mixer" && !mixerWasOpen && bands.bottom.includes("mixer")) notice = passedBy(state.song);
       if (fold?.why === "third") notice = { id: "bandFoldedThird", opened: command.band, folded: fold.band };
       if (fold?.why === "tooLow") notice = { id: "bandFoldedToOpen", opened: command.band, folded: fold.band };
+      if (!bands.bottom.includes("pianoRoll")) pianoRoll.stepInput = false;
+      break;
+    }
+    // Round 13 W4: only while stopped. The fake writes no notes; the arrows go to the grid lines of 4/4.
+    case "setStepInput":
+      if (transport.state === "stopped") pianoRoll.stepInput = command.on;
+      break;
+    case "stepPlayLine": {
+      if (!pianoRoll.stepInput || transport.state !== "stopped") break;
+      const { division, triplet } = pianoRoll.grid;
+      const step = Math.round(((division === 0 ? BAR : BAR / division) * (triplet ? 2 : 3)) / 3);
+      const at = transport.position;
+      transport.position = command.forward ? (Math.floor(at / step) + 1) * step : Math.max(0, Math.ceil(at / step) - 1) * step;
       break;
     }
     case "clampValue":

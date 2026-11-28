@@ -9,7 +9,7 @@ use super::dsp::{self, Ramp, SMOOTH_S};
 const SHELF_Q: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Shape {
+pub(super) enum Shape {
     LowShelf,
     Peak,
     HighShelf,
@@ -25,19 +25,19 @@ struct Coefs {
     m2: f32,
 }
 
-struct Band {
+pub(super) struct Band {
     shape: Shape,
     /// The natural log of the frequency, so a sweep takes the same time per octave.
-    log_freq: Ramp,
-    gain_db: Ramp,
+    pub(super) log_freq: Ramp,
+    pub(super) gain_db: Ramp,
     width: Ramp,
     coefs: Coefs,
     /// Per channel: the two integrator states.
-    state: [[f32; 2]; 2],
+    pub(super) state: [[f32; 2]; 2],
 }
 
 impl Band {
-    fn new(shape: Shape) -> Band {
+    pub(super) fn new(shape: Shape) -> Band {
         Band {
             shape,
             log_freq: Ramp::new(0.0),
@@ -48,17 +48,17 @@ impl Band {
         }
     }
 
-    fn ramping(&self) -> bool {
+    pub(super) fn ramping(&self) -> bool {
         self.log_freq.active() || self.gain_db.active() || self.width.active()
     }
 
-    fn snap(&mut self) {
+    pub(super) fn snap(&mut self) {
         self.log_freq.snap();
         self.gain_db.snap();
         self.width.snap();
     }
 
-    fn update(&mut self, sample_rate: f32) {
+    pub(super) fn update(&mut self, sample_rate: f32) {
         let freq = self.log_freq.get().exp().min(0.45 * sample_rate);
         let a = (self.gain_db.get() * (std::f32::consts::LN_10 / 40.0)).exp();
         let t = (std::f32::consts::PI * freq / sample_rate).tan();
@@ -99,7 +99,7 @@ impl Band {
         c.m0 * v0 + c.m1 * v1 + c.m2 * v2
     }
 
-    fn process(&mut self, left: &mut [f32], right: &mut [f32], sample_rate: f32) {
+    pub(super) fn process(&mut self, left: &mut [f32], right: &mut [f32], sample_rate: f32) {
         let mut i = 0;
         while i < left.len() && self.ramping() {
             self.log_freq.next();

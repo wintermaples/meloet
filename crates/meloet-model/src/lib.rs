@@ -16,6 +16,7 @@ pub mod instrument;
 pub mod knobs;
 pub mod lyrics;
 pub mod mixer;
+pub mod monitor;
 pub mod mute_sets;
 pub mod names;
 pub mod notes;
@@ -71,6 +72,7 @@ pub use mixer::{
     Bus, Channel, Gain, INSERT_SLOTS, Insert, InsertId, Inserts, Pan, PluginChange, PluginPlace,
     Return, Sends, StripId,
 };
+pub use monitor::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorFx};
 pub use mute_sets::MuteSet;
 pub use names::{Language, first_song_name};
 pub use notes::{NoteField, NotesEdited, WriteAt};

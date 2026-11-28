@@ -3,6 +3,7 @@ import type { Arp } from "./Arp";
 import type { ClipView } from "./ClipView";
 import type { InsertView } from "./InsertView";
 import type { LaneView } from "./LaneView";
+import type { MonitorEffects } from "./MonitorEffects";
 import type { PluginKeyName } from "./PluginKeyName";
 import type { SoundView } from "./SoundView";
 import type { StandIn } from "./StandIn";
@@ -87,4 +88,9 @@ clips: Array<ClipView>,
 /**
  * Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
  */
-arp: Arp, };
+arp: Arp, 
+/**
+ * 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
+ * values of a drag are not in here). `None` for a keys track.
+ */
+monitorEffects: MonitorEffects | null, };

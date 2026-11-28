@@ -203,6 +203,7 @@ fn a_new_song() {
             lanes: vec![],
             clips: vec![],
             arp: Default::default(),
+            monitor_effects: None,
         }]
     );
     assert!(state.library.pack_missing);

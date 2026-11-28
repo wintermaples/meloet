@@ -344,6 +344,21 @@ pub enum EngineCommand {
         track: usize,
         arp: Arp,
     },
+    // round 13 V2
+    /// Use [`EngineHandle::set_voice_effects`]. What the track's voice goes through before it
+    /// is heard (`None`: nothing), in place of what it went through before, which comes back
+    /// on the effects' retired ring. Only the voice: never the vocal clips, nor the recording.
+    SetVoiceEffects {
+        track: usize,
+        effects: Option<Box<dyn Effect>>,
+    },
+    // round 13 V2
+    /// A value of the track's voice effects ([`Effect::set_param`]). Nothing when it has none.
+    SetVoiceEffectParam {
+        track: usize,
+        index: u32,
+        value: f32,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -771,17 +786,24 @@ struct Track {
     clips: ClipPlayer,
     /// 「アルペジオ」 of the track; it runs while the track is the play target.
     arp: Arp,
+    /// Round 13 V2: what the voice goes through before it is heard (`SetVoiceEffects`); the
+    /// vocal clips and the recording never do.
+    voice_fx: Option<Box<dyn Effect>>,
 }
 
 struct VoiceState {
     voice: Voice,
     /// 0 to 1, on its way to where `voice.on` and the input put it.
     gain: f32,
+    /// The voice went through its effects since it was last silent.
+    fx_ran: bool,
 }
 
 impl VoiceState {
     /// `live`: the input has frames for this block. `bus`: the input's channels over the
-    /// stretch.
+    /// stretch. `fx`: what the voice goes through before its gain, so that it comes and goes
+    /// with its reverb.
+    #[allow(clippy::too_many_arguments)]
     fn render(
         &mut self,
         left: &mut [f32],
@@ -790,25 +812,49 @@ impl VoiceState {
         from: usize,
         live: bool,
         ramp: u32,
+        fx: Option<&mut (dyn Effect + 'static)>,
+        ctx: &EffectContext,
     ) {
         let target = if self.voice.on && live { 1.0 } else { 0.0 };
         if self.gain == 0.0 && target == 0.0 {
             left.fill(0.0);
             right.fill(0.0);
+            // What the effects still hold is not heard when the voice comes back.
+            if let (true, Some(fx)) = (std::mem::take(&mut self.fx_ran), fx) {
+                fx.reset();
+            }
             return;
         }
         let step = 1.0 / ramp.max(1) as f32;
         let channel = |ch: u8| &bus[usize::from(ch).min(MAX_INPUT_CHANNELS - 1)][from..];
         let (in_l, in_r) = (channel(self.voice.left), channel(self.voice.right));
+        if let Some(fx) = fx.filter(|_| !left.is_empty()) {
+            let frames = left.len();
+            left.copy_from_slice(&in_l[..frames]);
+            right.copy_from_slice(&in_r[..frames]);
+            fx.process(left, right, ctx);
+            self.fx_ran = true;
+            for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+                self.step_gain(target, step);
+                *l *= self.gain;
+                *r *= self.gain;
+            }
+            return;
+        }
         for (i, (l, r)) in left.iter_mut().zip(right.iter_mut()).enumerate() {
-            self.gain = if target > self.gain {
-                (self.gain + step).min(1.0)
-            } else {
-                (self.gain - step).max(target)
-            };
+            self.step_gain(target, step);
             *l = in_l[i] * self.gain;
             *r = in_r[i] * self.gain;
         }
+    }
+
+    #[inline]
+    fn step_gain(&mut self, target: f32, step: f32) {
+        self.gain = if target > self.gain {
+            (self.gain + step).min(1.0)
+        } else {
+            (self.gain - step).max(target)
+        };
     }
 }
 
@@ -929,6 +975,7 @@ impl Track {
             voice: None,
             clips: ClipPlayer::new(),
             arp: Arp::default(),
+            voice_fx: None,
         }
     }
 
@@ -1752,6 +1799,13 @@ impl Engine {
         {
             strip.prepare(rate, max_frames, &mut self.retired_effects);
         }
+        for fx in self
+            .tracks
+            .iter_mut()
+            .filter_map(|t| t.voice_fx.as_deref_mut())
+        {
+            fx.prepare(rate, max_frames);
+        }
         let t = &mut self.transport;
         let tick = snap(t.tick()).floor().max(0.0);
         t.sample_rate = f64::from(sample_rate.max(1));
@@ -1905,7 +1959,7 @@ impl Engine {
         let fade = fade_frames(self.sample_rate);
         let ramp = ramp_frames(self.sample_rate);
         while self.retired.slots() >= 3
-            && self.retired_effects.slots() >= 2 * INSERT_SLOTS
+            && self.retired_effects.slots() > 2 * INSERT_SLOTS
             && !self.retired_sequences.is_full()
             && !self.retired_maps.is_full()
             && !self.retired_autos.is_full()
@@ -2175,6 +2229,9 @@ impl Engine {
                     slot.sends_steered = [false; 2];
                     slot.mute_due = u64::MAX;
                     slot.voice = None;
+                    if let Some(old) = slot.voice_fx.take() {
+                        let _ = self.retired_effects.push(old);
+                    }
                     slot.arp = Arp::default();
                     if let Some(old) = slot.clips.clear(&mut self.retired_clips) {
                         let _ = self.retired_streams.push(old);
@@ -2271,12 +2328,20 @@ impl Engine {
                 }
                 EngineCommand::SetVoice { track, voice } => {
                     if let Some(slot) = self.tracks.get_mut(track) {
+                        let (gain, fx_ran) = match &slot.voice {
+                            Some(before) => (before.gain, before.fx_ran),
+                            None => {
+                                // Nothing it held from a voice before is heard in this one.
+                                if let Some(fx) = slot.voice_fx.as_deref_mut() {
+                                    fx.reset();
+                                }
+                                (0.0, false)
+                            }
+                        };
                         slot.voice = voice.map(|voice| VoiceState {
                             voice,
-                            gain: match &slot.voice {
-                                Some(before) => before.gain,
-                                None => 0.0,
-                            },
+                            gain,
+                            fx_ran,
                         });
                     }
                 }
@@ -2429,6 +2494,26 @@ impl Engine {
                     }
                 }
                 EngineCommand::SetArp { track, arp } => self.set_arp(track, arp, timing),
+                EngineCommand::SetVoiceEffects { track, effects } => {
+                    let old = match self.tracks.get_mut(track) {
+                        Some(slot) => std::mem::replace(&mut slot.voice_fx, effects),
+                        None => effects,
+                    };
+                    if let Some(old) = old {
+                        // Cannot fail: checked above, and this is the only producer.
+                        let _ = self.retired_effects.push(old);
+                    }
+                }
+                EngineCommand::SetVoiceEffectParam {
+                    track,
+                    index,
+                    value,
+                } => {
+                    let slot = self.tracks.get_mut(track);
+                    if let Some(fx) = slot.and_then(|t| t.voice_fx.as_deref_mut()) {
+                        fx.set_param(index, value);
+                    }
+                }
             }
         }
     }
@@ -3413,6 +3498,8 @@ impl Mix<'_> {
                 self.input_from,
                 self.input_live,
                 self.ramp_frames,
+                track.voice_fx.as_deref_mut(),
+                &self.ctx,
             ),
             (None, Some(instrument)) => instrument.render(left, right),
             (None, None) if fading || track.clips.is_active() => {
@@ -3668,6 +3755,20 @@ impl EngineHandle {
             slot,
             effect,
         })
+    }
+
+    /// What the voice of the vocal track on `track` goes through before it is heard (round 13
+    /// V2), prepared here for the stream's rate; the one before comes back through
+    /// [`EngineHandle::take_retired_effect`].
+    pub fn set_voice_effects(
+        &mut self,
+        track: usize,
+        mut effects: Option<Box<dyn Effect>>,
+    ) -> Result<(), EngineCommand> {
+        if let Some(effects) = effects.as_mut() {
+            effects.prepare(self.meters.sample_rate() as f32, self.max_frames);
+        }
+        self.send(EngineCommand::SetVoiceEffects { track, effects })
     }
 
     /// The number of the audition track, the one after the tracks.

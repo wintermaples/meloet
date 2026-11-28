@@ -1527,6 +1527,8 @@ struct Audio {
     wish_rate: u32,
     /// The seats that sound the input, for the same as `seats`.
     voices: Vec<(usize, VoiceSpec)>,
+    /// Round 13 V2: the seats whose voice has its effects in the engine (`service/voicefx.rs`).
+    voice_fx: Vec<usize>,
     /// The vocal clips of the seats, for every stream that opens and every map that comes.
     clips: Vec<SeatClips>,
     /// The song's audio table as last told.
@@ -1678,6 +1680,7 @@ impl Audio {
             wish_frames,
             wish_rate,
             voices: Vec::new(),
+            voice_fx: Vec::new(),
             clips: Vec::new(),
             sources: Arc::default(),
             readahead: ReadAhead::spawn(store.clone()),
@@ -1988,6 +1991,8 @@ impl Audio {
         self.mix.note(&op);
         if let EngineOp::ClearSeat { seat } = &op {
             self.clips_gone(*seat);
+            // The engine lets go of the voice's effects with the seat.
+            self.voice_fx.retain(|s| s != seat);
         }
         if self.stream.is_none() && self.engine.is_none() {
             // The engine is lost; the one made in its place gets what the book says.
@@ -2128,6 +2133,8 @@ impl Audio {
                 self.push(voice_command(seat, Some(voice)));
                 self.settle();
             }
+            self.voice_fx_anew();
+            self.settle();
             self.engine.take().expect("put there above")
         });
         let target = OutputTarget {
@@ -2269,6 +2276,7 @@ impl Audio {
                 self.voices.extend(voice.map(|v| (seat, v)));
                 if self.stream.is_some() || self.engine.is_some() {
                     self.push(voice_command(seat, voice));
+                    self.voice_fx(seat, voice.map(|v| v.fx));
                     self.settle();
                 }
                 return;
@@ -4388,5 +4396,6 @@ mod typed;
 mod typed_tests;
 #[cfg(test)]
 mod updates_tests;
+mod voicefx;
 #[cfg(test)]
 mod window_tests;

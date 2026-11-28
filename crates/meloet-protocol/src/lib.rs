@@ -26,6 +26,7 @@ mod patterns;
 mod presets;
 mod r13_p11;
 mod r13_v1;
+mod r13_v2;
 mod r13_v5;
 mod take;
 mod telemetry;
@@ -85,6 +86,7 @@ pub use r13_p11::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
 };
 pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
+pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
 pub use r13_v5::{
     FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, PitchFix, VOICE_BLOB_LEN, VOICE_HEADER_LEN,
     VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
@@ -1901,6 +1903,19 @@ pub enum Command {
     StepPlayLine {
         forward: bool,
     },
+    // round 13 V2
+    /// 「効果 ▾」 of a vocal track (the right part of the input meter): 「リバーブ」 and 「明るさ」
+    /// of what is heard through its 「モニター」. Not a step; taken while counting in and
+    /// recording. `commit: false` (a drag, at most once a frame): only the sound changes.
+    /// `commit: true` (the release, a key, a typed value; Esc sends the value from before):
+    /// the song keeps it (`TrackView::monitor_effects`). Values are rounded to whole percent
+    /// and tenths of a dB and brought into their ranges. Nothing for a keys track, or for a
+    /// vocal track whose 「モニター」 is off.
+    SetMonitorEffects {
+        track: u32,
+        effects: MonitorEffects,
+        commit: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2559,6 +2574,10 @@ pub struct TrackView {
     pub clips: Vec<ClipView>,
     /// Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
     pub arp: Arp,
+    // round 13 V2
+    /// 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
+    /// values of a drag are not in here). `None` for a keys track.
+    pub monitor_effects: Option<MonitorEffects>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.

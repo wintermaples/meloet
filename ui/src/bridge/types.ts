@@ -278,6 +278,9 @@ export { MUTE_SET_NAME_MAX, MUTE_SETS_MAX } from "./generated/muteSets";
 // Round 13 V1: the lyrics lane.
 export type { LyricView } from "./generated/LyricView";
 export { LYRIC_CHARS_MAX, LYRIC_LAST_BARS } from "./generated/lyrics";
+// Round 13 V2: 「効果 ▾」 of a vocal track (what is heard through 「モニター」).
+export type { MonitorEffects } from "./generated/MonitorEffects";
+export { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./generated/r13V2";
 // Protocol 36 (the owner, 2026-11-24): MIDI export from the dialog 「書き出し」.
 export type { ExportMidiProblem } from "./generated/ExportMidiProblem";
 export type { ExportMidiTrack } from "./generated/ExportMidiTrack";

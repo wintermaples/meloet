@@ -1280,4 +1280,6 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
 }
 
 // round 13 V4
+#[path = "vocal_monitor_tests.rs"]
+mod monitor;
 mod punch;

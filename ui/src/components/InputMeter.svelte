@@ -29,6 +29,7 @@
   import { packBand } from "./pack/pack";
   import PackBand from "./pack/PackBand.svelte";
   import MicTuner from "./MicTuner.svelte";
+  import MonitorFxButton from "./monitorfx/MonitorFxButton.svelte";
   import { keysDrums, keysLabel } from "./pianoroll/drums";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { readVelocity, type Read } from "./valueClamp";
@@ -179,7 +180,7 @@
   const micDb = $derived(micPeak > 0 ? Math.round(20 * Math.log10(micPeak)) : -Infinity);
   const micText = $derived(micDb < -60 ? t("common.dbSilent") : t("common.db", { value: dbNumber(micDb).replace(/\.0$/, "") }));
 
-  let splitFit = $state({ target: true, monitor: true, keys: true, tuner: true, tunerReading: true });
+  let splitFit = $state({ target: true, monitor: true, keys: true, tuner: true, tunerReading: true, fx: true });
   const tunerOn = $derived(app?.workspace.tuner ?? false);
 
   // The held keys come from the telemetry; key on/off is applied without waiting for it.
@@ -327,8 +328,10 @@
   /**
    * Split form: whether the uncut widths fit in each half box. If not, hide 「弾くと鳴る先」, then the 「モニター」 text, then the keyboard picture
    * (keyboard name up to 88), in that order, and stop when both halves fit.
-   * 「チューナー」 (round 13 V9) is fitted after that, only in the room the right half has left: while it is on, the 「モニター」 text gives it
+   * ããã¥ã¼ãã¼ã (round 13 V9) is fitted after that, only in the room the right half has left: while it is on, the ãã¢ãã¿ã¼ã text gives it
    * its room first (it is the first thing the right half hides); where its reading still does not fit, only its switch shows.
+   * ãå¹æ â¾ã (round 13 V2) is fitted as if it were not there and shown only in the room the ããã¥ã¼ãã¼ã has left (as ãã¢ã«ãã¸ãªã in
+   * the full form).
    */
   function measureSplit(): void {
     const width = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth ?? 0;
@@ -341,21 +344,26 @@
     left.push(left[2]! - width("keys") - gap - Math.max(0, width("who") - metrics.px("part.meter.name.split-narrow")));
     const tuner = width("tuner") + gap;
     const monitor = width("monitor") + gap;
-    const rest = width("right") - tuner;
+    const fxW = width("fx") > 0 ? width("fx") + gap : 0;
+    const rest = width("right") - tuner - fxW;
     const right = [rest, rest, rest - monitor, rest - monitor];
     const [boxL, boxR] = [box("left"), box("right")];
     let stage = 0;
     while (stage < 3 && (left[stage]! > boxL || right[stage]! > boxR)) stage++;
     const room = boxR - right[stage]!;
-    const need = tunerOn ? tuner : width("tuner-switch") + gap;
+    const tunerSwitch = width("tuner-switch") + gap;
+    const need = tunerOn ? tuner : tunerSwitch;
     const giveWay = stage < 2 && room < need && room + monitor >= need;
     const whole = room >= need || giveWay;
+    const tunerShown = whole || room >= tunerSwitch;
+    const fxRoom = room + (giveWay ? monitor : 0) - (whole ? need : tunerShown ? tunerSwitch : 0);
     const next = {
       target: stage < 1,
       monitor: stage < 2 && !giveWay,
       keys: stage < 3,
-      tuner: whole || room >= width("tuner-switch") + gap,
+      tuner: tunerShown,
       tunerReading: whole,
+      fx: fxRoom >= fxW,
     };
     if ((Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== splitFit[k])) splitFit = next;
   }
@@ -714,6 +722,9 @@
     <div class="spacer"></div>
     {#if measuring || splitFit.monitor}
       <span class="label" data-part="monitor" data-test="mic-monitor">{vocal!.monitor ? t("meter.monitorOn") : t("meter.monitorOff")}</span>
+    {/if}
+    {#if measuring || splitFit.fx}
+      <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} {measuring} />
     {/if}
   </div>
 {/snippet}

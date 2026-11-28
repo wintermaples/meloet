@@ -26,6 +26,7 @@ pub mod roll;
 pub mod sections;
 pub mod song;
 pub mod tempo_map;
+pub mod ties;
 pub mod time;
 pub mod timeline;
 
@@ -75,6 +76,7 @@ pub use song::{
     OriginIndex, Session, Song, Take, TakeId, TakeOrigin, Track,
 };
 pub use tempo_map::{Beat, MeterAt, MeterChange, TempoMap, TempoPoint, Timeline, TimelineError};
+pub use ties::{KnobTarget, KnobTie};
 pub use time::{Meter, TICKS_PER_QUARTER, Tempo, TickRange};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

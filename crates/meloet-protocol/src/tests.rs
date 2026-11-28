@@ -224,6 +224,7 @@ pub(super) fn sample_state() -> AppState {
                 name: "サビ".into(),
                 as_now: true,
             }],
+            knob_ties: Vec::new(),
         },
         timeline: sample_timeline(),
         transport: TransportView {
@@ -449,6 +450,7 @@ pub(super) fn sample_state() -> AppState {
                 value: DEFAULT_FIXED_VELOCITY,
             },
             typed_keys: false,
+            knob_learning: None,
         },
         outputs: OutputsView {
             list: vec![EndpointView {
@@ -4014,7 +4016,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 105);
+    assert_eq!(kinds.len(), 107);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

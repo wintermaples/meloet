@@ -15,6 +15,7 @@ import { advancePack, fakeClipsPanel, fakeSolo, fakeSounds, packAsking, packFail
 import { reduceRound10 } from "./fakeRound10";
 import { reduceSections, withSections } from "./fakeSections";
 import { FAKE_PATTERNS, reduceP4 } from "./fakeP4";
+import { fakeKnobTie, reduceKnobs } from "./fakeR13P5";
 import { reduceUpdates } from "./fakeUpdates";
 import { FakeTypedKeys, typedOn } from "./fakeTyped";
 import { CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, REPEAT_COUNT_MAX } from "./types";
@@ -582,6 +583,7 @@ export function fakeState(): AppState {
       loopOn: false,
       file: "neverSaved",
       muteSets: [],
+      knobTies: [],
     },
     timeline: {
       tempoBpm: 96,
@@ -651,7 +653,7 @@ export function fakeState(): AppState {
     plugins: fakePlugins(),
     windows: { list: [] },
     presets: { user: [] },
-    keyboards: { list: [], active: null, lost: null, inputStopped: false, velocityFixed: { on: false, value: 100 }, typedKeys: false },
+    keyboards: { list: [], active: null, lost: null, inputStopped: false, velocityFixed: { on: false, value: 100 }, typedKeys: false, knobLearning: null },
     outputs: { list: OUTPUTS.map((o) => ({ ...o })), chosen: null, chosenState: null },
     inputs: { list: [], chosen: null, open: false },
     audio: {
@@ -2436,6 +2438,38 @@ SCENES.patternMenu = {
     s.transport.position = 2 * BAR;
   },
 };
+// Round 13 P5: the mixer, its song with three keyboard knobs (「つまみ：3 つ ▾」 at the right end of the input meter): the volume of
+// 「2 ベース」 as in the spec's example, the mix of return A's reverb, and the master's fader on the second channel.
+function knobsSong(s: AppState): void {
+  mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+  s.params = { selected: null, clips: null };
+  const second = s.song.tracks[1]!.id;
+  const reverb = s.song.returns[0].slots[0]!.id;
+  s.song.knobTies = [
+    fakeKnobTie(s, 0, 21, { kind: "gain", strip: { kind: "track", id: second } }, { kind: "volume" }),
+    fakeKnobTie(s, 0, 22, { kind: "insert", strip: RETURN_A, insert: reverb, param: 6 }, { kind: "builtin", effect: "reverb", param: 6 }),
+    fakeKnobTie(s, 1, 7, { kind: "gain", strip: { kind: "master" } }, { kind: "volume" }),
+  ].filter((t) => t !== null);
+}
+SCENES.r13P5 = { setup: knobsSong, bands: ["mixer"], meters: QUIET };
+// 「鍵盤のつまみで動かす」 chosen on the fader of 「3 ドラム」: the status line asks for a knob.
+SCENES.r13P5Learning = {
+  setup(s) {
+    knobsSong(s);
+    s.keyboards.knobLearning = { kind: "gain", strip: { kind: "track", id: s.song.tracks[2]!.id } };
+  },
+  bands: ["mixer"],
+  meters: QUIET,
+  after: (s) => (s.status.message = { id: "knobLearning" }),
+};
+// A knob just tied: the status line names it.
+SCENES.r13P5Tied = {
+  setup: knobsSong,
+  bands: ["mixer"],
+  meters: QUIET,
+  after: (s) => (s.status.message = { id: "knobTied", tie: s.song.knobTies[0]!.name }),
+};
+
 // P4: the same on the SF2 kit, after 「置く」 left out the notes on keys the kit does not have.
 SCENES.patternKeysMissing = {
   ...SCENES.drumRollSf2!,
@@ -6108,7 +6142,8 @@ export function createFakeTransport(initial?: AppState): Transport {
       const round10 =
         reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
         reduceArp(state, command) ??
-        reduceMuteSets(state, command);
+        reduceMuteSets(state, command) ??
+        reduceKnobs(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

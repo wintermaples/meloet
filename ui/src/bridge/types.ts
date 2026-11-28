@@ -277,3 +277,7 @@ export type { ExportMidiTrack } from "./generated/ExportMidiTrack";
 export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
 // Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already.
 export type { ExportReplace } from "./generated/ExportReplace";
+// Round 13 P5: keyboard knobs.
+export type { KnobTarget } from "./generated/KnobTarget";
+export type { KnobTieName } from "./generated/KnobTieName";
+export type { KnobTieView } from "./generated/KnobTieView";

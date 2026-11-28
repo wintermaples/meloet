@@ -60,6 +60,8 @@ fn hold_of(input: &Input) -> Hold {
         Input::Command(_)
         | Input::KeyboardButton(_)
         | Input::KeyboardFader { .. }
+        | Input::KeyboardKnob { .. }
+        | Input::KnobLearned { .. }
         | Input::OpenGiven(_)
         | Input::Audio(_) => Hold::Wait,
         Input::PluginSaid { said, .. } if !answers_only(said) => Hold::Wait,

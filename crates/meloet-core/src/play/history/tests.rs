@@ -261,6 +261,8 @@ fn every_step_kind() -> Vec<StepKind> {
         ClearComp { clip },
         SetClipTune { clip },
         SetPluginOutput { track },
+        AssignKnob { channel: 0, cc: 21 },
+        RemoveKnob { channel: 0, cc: 21 },
     ];
     for kind in &all {
         match kind {
@@ -376,7 +378,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetComp { .. }
             | ClearComp { .. }
             | SetClipTune { .. }
-            | SetPluginOutput { .. } => {}
+            | SetPluginOutput { .. }
+            | AssignKnob { .. }
+            | RemoveKnob { .. } => {}
         }
     }
     all

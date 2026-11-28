@@ -39,6 +39,7 @@ import { startClipRename } from "../components/clipName.svelte";
 import { historyFocused, historyHome, historyJumpCommand, historyStep } from "../components/history/historyUi.svelte";
 import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../components/timeline/pick";
+import { knobEsc } from "../components/knobs/learnMenu";
 import { closeMenu, menuVisible } from "../lib/menu";
 import { hideTip, tipVisible } from "../lib/tip.svelte";
 import { current } from "../state/app.svelte";
@@ -591,7 +592,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       return;
     }
     if (typing) (doc.activeElement as HTMLElement | null)?.blur();
-    else if (!closeMenus() && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
+    else if (!closeMenus() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
       deps.send(
         context === "history"
           ? { type: "toggleBand", band: "history" }

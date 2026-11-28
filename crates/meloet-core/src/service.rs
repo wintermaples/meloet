@@ -293,6 +293,9 @@ enum Msg {
     },
     /// The MIDI thread moved a keyboard's fader; the newest value is in `Shared::fader`.
     Fader,
+    // round 13 P5
+    /// The MIDI thread saw a knob turned; what came is in `Shared::knobs`.
+    Knobs,
     /// The MIDI thread ended by itself.
     MidiStopped {
         reason: String,
@@ -479,6 +482,10 @@ struct Shared {
     /// The PC keyboard was played (R2) or turned off since the MIDI thread last said which
     /// keyboard is played: it says so at its next key, even of the same keyboard.
     typed_played: AtomicBool,
+    // round 13 P5
+    /// The keyboard knobs: the core thread writes which are tied, the MIDI thread their
+    /// values.
+    knobs: ties::KnobWatch,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -617,6 +624,7 @@ impl Core {
             fader: AtomicU16::new(NO_FADER),
             mics: Mutex::new(None),
             typed_played: AtomicBool::new(false),
+            knobs: ties::KnobWatch::default(),
         });
         let meters = parts.handle.meters().clone();
         *lock(&shared.stream.track_seats) = model.track_seats();
@@ -1210,9 +1218,18 @@ impl Links {
         Box::new(move |message: MidiMessage| match message {
             MidiMessage::Event {
                 keyboard,
+                channel,
                 event,
                 t_us,
             } => {
+                if let MidiEvent::Control { controller, value } = event
+                    && let Some(tell) = shared.knobs.saw(channel, controller, value)
+                {
+                    if tell {
+                        let _ = tx.send(Msg::Knobs);
+                    }
+                    return;
+                }
                 let reset = match event {
                     MidiEvent::Control {
                         controller: keys::FADER,
@@ -2729,6 +2746,15 @@ impl Worker {
                         self.handle(Input::KeyboardFader { value });
                     }
                 }
+                Ok(Msg::Knobs) => {
+                    let turned = self.shared.knobs.take();
+                    if let Some((channel, cc)) = turned.learned {
+                        self.handle(Input::KnobLearned { channel, cc });
+                    }
+                    for (channel, cc, value) in turned.moved {
+                        self.handle(Input::KeyboardKnob { channel, cc, value });
+                    }
+                }
                 Ok(Msg::MidiStopped { reason }) => {
                     if let Some(midi) = &mut self.midi {
                         midi.stopped(&reason);
@@ -3552,6 +3578,8 @@ impl Worker {
         self.shared
             .fixed_velocity
             .store(self.model.fixed_velocity().unwrap_or(0), Relaxed);
+        let (learning, tied) = self.model.knob_watch();
+        (self.shared.knobs).publish(learning, &ties::tied_bits(tied));
         let seats = self.model.track_seats();
         let mut told = lock(&self.shared.stream.track_seats);
         if *told != seats {
@@ -4291,6 +4319,9 @@ mod plug_tests;
 mod shell_tests;
 #[cfg(test)]
 mod tests;
+mod ties;
+#[cfg(test)]
+mod ties_tests;
 mod typed;
 #[cfg(test)]
 mod typed_tests;

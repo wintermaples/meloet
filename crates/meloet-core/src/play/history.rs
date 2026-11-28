@@ -126,6 +126,15 @@ impl Around<'_> {
         }
     }
 
+    /// The tie of a keyboard knob as `doc` has it (round 13 P5).
+    fn knob(&self, doc: &Doc, channel: u8, cc: u8) -> StepWhat {
+        let tie = doc.knob_tie(channel, cc);
+        match tie.and_then(|tie| super::ties::tie_name(doc, tie, |_, _| None)) {
+            Some(tie) => StepWhat::Knob { tie },
+            None => StepWhat::None,
+        }
+    }
+
     fn plugin_name(&self, place: PluginPlace) -> String {
         (self.after.plugin(place))
             .or_else(|| self.before.plugin(place))
@@ -1207,6 +1216,13 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             on_track(track),
         ),
+        // round 13 P5
+        StepKind::AssignKnob { channel, cc } => {
+            (StepName::AssignKnob, a.knob(a.after, channel, cc), mixer)
+        }
+        StepKind::RemoveKnob { channel, cc } => {
+            (StepName::RemoveKnob, a.knob(a.before, channel, cc), mixer)
+        }
     }
 }
 

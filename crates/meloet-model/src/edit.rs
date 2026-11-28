@@ -56,6 +56,9 @@ pub enum EditError {
     NotKeys,
     /// A clip of notes would go on a vocal track, or a clip of audio on a keys track.
     WrongKind,
+    /// A keyboard knob that moves nothing, a number that is no knob's, or a target the song
+    /// does not have (round 13 P5).
+    NoSuchKnob,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.

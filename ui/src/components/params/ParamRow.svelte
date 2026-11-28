@@ -24,6 +24,7 @@
   import ValueField from "./ValueField.svelte";
   import AutoMark from "./AutoMark.svelte";
   import { knobSpec, knobText, typedKnob, type KnobRef } from "./knobRows";
+  import { insertKnob, openLearnMenu } from "../knobs/learnMenu";
 
   interface Props {
     /** A parameter of an effect that comes with meloet in an insert slot… */
@@ -216,6 +217,8 @@
   data-param={param}
   data-test="param-row"
   onpointerdown={() => disabled || onselect()}
+  oncontextmenu={(e) =>
+    openLearnMenu(e, disabled ? null : knob ? { kind: "instrument", track: knob.track, param } : current.state && insertKnob(current.state, insert!, param))}
 >
   {#if findTerm(name)}
     <span class="name" use:term={name}>{name}</span>

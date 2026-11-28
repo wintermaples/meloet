@@ -10,8 +10,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BarSpan, ControlKind, EffectKind, EffectName, LaneName, SendBus, SoundKnob, SoundName,
-    TrackRef, VocalInput,
+    BarSpan, ControlKind, EffectKind, EffectName, KnobTieName, LaneName, SendBus, SoundKnob,
+    SoundName, TrackRef, VocalInput,
 };
 
 /// The section `history`.
@@ -228,6 +228,12 @@ pub enum StepName {
     Batch {
         count: u32,
     },
+    // round 13 P5
+    /// `Command::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
+    AssignKnob,
+    // round 13 P5
+    /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
+    RemoveKnob,
 }
 
 impl StepName {
@@ -348,6 +354,8 @@ impl StepName {
             RecallMuteSet,
             DeleteMuteSet,
             RenameMuteSet,
+            AssignKnob,
+            RemoveKnob,
             Batch { count: 15 },
         ];
         // A kind added to the enum and not to the list above does not build.
@@ -457,6 +465,8 @@ impl StepName {
                 | RecallMuteSet
                 | DeleteMuteSet
                 | RenameMuteSet
+                | AssignKnob
+                | RemoveKnob
                 | Batch { .. } => {}
             }
         }
@@ -645,6 +655,11 @@ pub enum StepWhat {
     Section {
         name: String,
         bars: u32,
+    },
+    // round 13 P5
+    /// 「CC 21 → 2 歌 の音量」 (`StepName::AssignKnob`, `StepName::RemoveKnob`).
+    Knob {
+        tie: KnobTieName,
     },
 }
 

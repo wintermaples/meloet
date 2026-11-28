@@ -225,7 +225,7 @@
   </div>
   <div class="gain-box" use:coverIf={movingTrack}>
     <div class="level" style:min-height="{metrics.scaled(FADER_MIN)}px">
-      <Fader control={fader} auto={moving} />
+      <Fader control={fader} auto={moving} {strip} />
       <div class="meter" use:glSlot={{ kind: "meter", vertical: true, source: meter, gap: meterGap }}></div>
     </div>
     <div class="value" use:askLive={moving && valueSeen ? trackId : null} use:whenSeen={(seen) => (valueSeen = seen)}>

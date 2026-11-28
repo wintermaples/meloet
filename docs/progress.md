@@ -498,6 +498,16 @@ The owner's order: highlight the row in focus in the piano roll and put note let
 - Not done: nothing tried in the real app. To measure there: `tools/measure/webkit-damage.sh` while the pointer crosses rows (stopped, playing, with the mixer open) — a row change redraws the whole `pianoRoll` canvas, `pianoRollKeys` and the name field's band; `webkit-layout.sh` while the labels scroll.
 - Known: with the pointer resting on the key column while the band's place changes, the row can be one off until the pointer enters the note area (the box is not read again there). The rows are highlighted under the horizontal scroll bar too.
 
+### Patterns in the piano roll, more progressions, common tone (2026-11-28, `fea/pianoroll-patterns`)
+
+The owner's order: move the shelf's 「パターン」 into the piano roll, only for drum kits; many more drum patterns and chord progressions found on the internet; place progressions with common tones too.
+
+- Built: 「パターン ▾」 in the piano roll tool row (drum rows only: meloet kits, SF2 kits, plugins that name their keys), 49 patterns under six headings, written into the shown clip as one step; notes on keys an SF2 kit or plugin does not have are left out and counted (user:2026-11-28). The shelf has no 「パターン」. Protocol 40. 「進行から並べる」 has 21 rows under four headings (sevenths and borrowed chords) and 「並べ方」 「基本形 ／ コモン・トーン」. Spec 3 P4 and P6, spec 7 P4 and P6; research in `docs/research/2026-11-28-drum-patterns.md` and `2026-11-28-chord-progressions.md` (no primary source for the drum steps).
+- Changed meaning: 「循環」 is now I vi ii V (the Japanese 循環コード); the old I vi IV V is 「50 年代」.
+- For the owner to check: the names and the sound of the new patterns and progressions (all `builder:2026-11-28`); chords off the scale are named with sharps (「C – A# – F – C」 for 「ロックの ♭VII」), as all chord names in meloet are.
+- Not done: nothing tried in the real app (fake scenes and tests only); the fake `playPattern` ignores `track`.
+- Next (asked by the owner, 2026-11-28): Pianoteq 9 shows as an effect. Its VST3 says `Instrument|Fx` (meloet takes that as an effect) and its LV2 class is the unexpanded `lv2:JucePlugin_LV2PluginClass`. Planned on a `fix/` branch: list `Instrument` + `Fx` VST3 plugins in both the instrument and effect lists, and an LV2 of unknown class with a MIDI input and more audio outputs than inputs as well.
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

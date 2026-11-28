@@ -553,6 +553,9 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | No clip shown | The chords go from the play line's bar onto the play-target track (as the write tool does). | the developers' decision |
 | Chords left out | Not said on the status line (「書けませんでした」 would be wrong when some were written). | the developers' decision |
 | Sounds and names | ▶ plays at C4..B4 (as the chord row), placing is at C3..B3 (the request). Chord names as the chord row's. The chosen row starts at 「王道」 each time. The play line is the position of the last state (not the moving line while playing). | the developers' decision |
+| The rows (builder:2026-11-28) | Degrees in the major key (`b` a lowered degree; `M7` major seventh, `7` seventh, `m7` minor seventh, `°` diminished). 「定番」: 「王道」 IV V iii vi, 「カノン」 I V vi iii IV I IV V, 「小室」 vi IV V I, 「循環」 I vi ii V (was I vi IV V; the Japanese 循環コード is 1-6-2-5), 「ポップ」 I V vi IV, 「切ない」 vi V IV V. 「ほかにも」: 「50 年代」 I vi IV V, 「マイナーから」 vi IV I V, 「のぼって着地」 IV V vi I, 「逆循環」 ii V I vi, 「スリーコード」 I IV V IV, 「5 度めぐり」 I IV vii° iii vi ii V I. 「セブンス」: 「王道（セブンス）」 IVM7 V7 iiim7 vim7, 「丸サ」 IVM7 III7 vim7 I7, 「ツー ・ ファイブ ・ ワン」 iim7 V7 IM7 IM7, 「循環（セブンス）」 IM7 vim7 iim7 V7, 「12 小節ブルース」 I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 I7. 「ロック ・ マイナー」: 「ロックの ♭VII」 I bVII IV I, 「♭VI ・ ♭VII ・ I」 I bVI bVII I, 「アンダルシア」 vi V IV III, 「マイナーの 5 度」 vi ii V I. Chord names: 「FM7」, 「E7」, 「Am7」 as the chord shapes of the draw tool. Research: `docs/research/2026-11-28-chord-progressions.md`. | the developers' decision (user:2026-11-28: the developers choose, the owner checks after) |
+| 「コモン・トーン」 (user:2026-11-28) | The root: one note from C3 to B3. Above it, all the chord's notes (3 or 4) in close position (less than an octave from lowest to highest), the lowest between G3 and G4 and above the root note. The first chord: the voicing whose lowest note is nearest to C4 (a tie: the lower). Each next chord: the voicing with the least movement, the sum of semitones over the voices paired in order from the bottom (between 3 and 4 notes, the pairing that costs least, each voice used); a tie: the lowest note nearer to C4, then the lower. Notes shared with the chord before stay when the window allows (they cost nothing). The window keeps a long progression from drifting. | the research (Berklee, Tymoczko, tonal.js); the numbers the developers' decision |
+| ▶ with 「コモン・トーン」 | Plays the placed notes, root included. | the developers' decision |
 
 ### A9 Reverse and normalize
 
@@ -655,14 +658,27 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 
 ### P4 Drum patterns
 
+The patterns moved from the shelf into the piano roll on 2026-11-28 (user:2026-11-28). Research: `docs/research/2026-11-28-drum-patterns.md`.
+
 | Where | Rule | Basis |
 |---|---|---|
-| Drum track | The instrument's group is ドラム (the three kits, an SF2 drum kit). A plugin drum track is not one: 「ここに置く」 makes a studio kit track and ▶ plays the studio kit (meloet does not know a plugin's key map). | the developers' decision; decided by the owner as it is (user:2026-11-24) |
-| Over a clip | The existing 「ほかのクリップと重なるので、書けませんでした。」 (of the overlap notices, the one about writing). | the developers' reading |
-| After placing | The clip is selected and shown in the piano roll (as pasted clips). The tempo of ▶ is the one at the bar where it would be placed. ▶ does not choose the row. | the developers' decision |
-| What the list shows | No mode line, search box, 「すべて ／ お気に入り」, stars or 「0:01 / 0:02」 time (the mock shows none); no status line while a pattern plays (■ on the row shows it). The headings start open. The bottom line's bar is the play line's start position. | the mock |
-| The patterns | Written by the developers (which drum where, velocities), checked by rules in a data test; heard by the owner, good as it is. | the developers' decision; heard by the owner (user:2026-11-24) |
-| Wording | 「トラック {number}（{instrument}）を作って、{bar} 小節めに置きます」 (the bottom line when a studio kit track will be made), 「パターンを聞く」 (the ▶ button for screen readers). | builder:2026-11-23 |
+| Drum track | The roll shows drum rows: a kit of meloet, an SF2 drum kit, or a plugin instrument that names its keys (LV2 midnam). The notes are written on the General MIDI keys (`DrumPiece::note`). On an SF2 kit or a plugin, notes on keys the kit does not have (its rows) are left out and counted on the status line; with every note left out nothing is written and no step is made. ▶ on a plugin plays the studio kit (the sample player cannot play a plugin). | user:2026-11-28 (plugins, keys it does not have); the SF2 part and ▶ the developers' decision |
+| Where it goes | As 「進行から並べる」: the first bar is the play line's bar inside the shown clip, else the clip's first bar whose head is inside it; with no clip, the play line's bar on the play-target track. Every bar the pattern covers must be 4/4. A note on the same key and start as one there is written once. | user:2026-11-28 (into the shown clip); the details the developers' reading |
+| After placing | The play line goes to the head of the bar after the pattern; the list stays open and the chosen row stays. | the developers' decision |
+| What the list shows | No search box, stars or time. The headings start open; the list scrolls past its height. The tempo of ▶ is the one at the bar where it would be placed. ▶ does not choose the row. | the developers' decision (the shelf's list, kept) |
+| The patterns | Written by the developers from the research (which drum where, velocities), checked by rules in a data test. Grooves tied to one recording (the Amen break, Funky Drummer, the Purdie shuffle) are not copied; generic forms of their style are given. | the developers' decision (user:2026-11-28: the developers choose, the owner checks after) |
+| Wording | 「パターン ▾」, 「パターンはドラムのトラックで使えます。」, 「▶ で聞く ・ Enter で置く」, 「置く」, 「{count} つの音は、この音源にないキーなので書きませんでした。」, the headings and names below. | builder:2026-11-28 (the owner checks after) |
+
+The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
+
+| Heading | Rows |
+|---|---|
+| 「基本」 (`basic`) | 「8 ビート」, 「8 ビート（ハイハット開き）」, 「16 ビート」, 「4 つ打ち」, 「シャッフル」, 「ハーフタイム」, 「ライドで 8 ビート」, 「バラード」 (as before) |
+| 「ロック ・ ポップ」 (`rockPop`) | 「ゆったりロック」 `slowRock`, 「パンク」 `punk`, 「スネアを 4 つ」 `motown`, 「シティポップ」 `cityPop`, 「裏打ちスネア」 `polka`, 「D ビート」 `dBeat`, 「ツーバス」 `doubleBass`, 「ギャロップ」 `gallop` |
+| 「ダンス」 (`dance`) | 「ディスコ」 `disco`, 「ハウス」 `house`, 「テクノ」 `techno`, 「ドラムンベース」 `drumAndBass`, 「ブレイクビーツ」 `breakbeat` (2 bars) |
+| 「ファンク ・ ヒップホップ」 (`funkHipHop`) | 「ファンク」 `funk`, 「ファンク 16 ビート」 `funkSixteen`, 「ハーフタイム ・ シャッフル」 `halfTimeShuffle`, 「ブーンバップ」 `boomBap`, 「ネオソウル」 `neoSoul`, 「トラップ」 `trap` (2 bars) |
+| 「レゲエ ・ ラテン ・ ジャズ」 (`world`) | 「ワンドロップ」 `oneDrop`, 「ステッパーズ」 `steppers`, 「スカ」 `ska`, 「ボサノバ」 `bossaNova` (2 bars), 「サンバ」 `samba`, 「マンボ」 `mambo` (2 bars), 「ジャズのスウィング」 `swing`, 「12/8 のスロー」 `slowTwelveEight`, 「マーチ」 `march` |
+| 「フィルイン」 (`fill`) | 「スネアの連打」, 「タムまわし」, 「クラッシュで止める」, 「小さなフィル」 (as before), 「スネアの 16 分（半小節）」 `snareHalf`, 「タムを 8 分で」 `tomEighths`, 「タムを 16 分で」 `tomSixteenths`, 「スネアからタムへ」 `snareToTom`, 「フラム」 `flamFill`, 「3 連のフィル」 `tripletFill`, 「ハイハットの 3 連」 `hiHatTriplets`, 「3 発で終わる」 `endingStabs`, 「盛り上げ」 `buildUp` (4 bars) |
 
 ### A1 Repeating clips
 

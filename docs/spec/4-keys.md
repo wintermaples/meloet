@@ -80,4 +80,4 @@
 | Repeat the chosen clips (a box of digits; round 12) | <kbd>Mod</kbd> <kbd>R</kbd> | <kbd>Mod</kbd> <kbd>R</kbd> | Works |
 | Close 「書き出しました」 (round 12) | <kbd>Esc</kbd> / <kbd>Enter</kbd> | <kbd>Esc</kbd> / <kbd>Enter</kbd> | Works |
 | In the metronome window: move the volume by 1 dB / tap the tempo on 「タップ」 (round 12) | <kbd>←</kbd> <kbd>→</kbd> / <kbd>Space</kbd> <kbd>Enter</kbd> | <kbd>←</kbd> <kbd>→</kbd> / <kbd>Space</kbd> <kbd>Enter</kbd> | Works (when it has focus) |
-| In the shelf's 「パターン」: choose a row / play or stop it / place it (round 12) | <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Space</kbd> / <kbd>Enter</kbd> | <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Space</kbd> / <kbd>Enter</kbd> | Works |
+| In the piano roll's 「パターン ▾」: choose a row / play or stop it / place it (round 12; moved 2026-11-28) | <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Space</kbd> / <kbd>Enter</kbd> | <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Space</kbd> / <kbd>Enter</kbd> | Works |

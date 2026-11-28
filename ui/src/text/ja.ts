@@ -2033,6 +2033,14 @@ export const texts = {
   "pr.ghostDrums": e("ドラムのトラックでは、ほかのトラックは見られません。", "builder:2026-11-23"),
   "pr.noteList": e("ノートの一覧", "mock:A-PianoRoll"),
   "pr.selectedNotes": e("選んだノート", "mock:A-PianoRoll"),
+  // Round 13, V5: the voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
+  "voice.flatten": e("揺れを平らに", "user:2026-11-29"),
+  "voice.toScale": e("スケールに寄せる", "user:2026-11-29"),
+  "voice.none": e("—", "builder:2026-11-29"),
+  "voice.hint": e("声のノートを選ぶと使えます。上下に引くと半音ずつ、Shift を押しながらだと細かく動きます", "builder:2026-11-29"),
+  "voice.listening": e("声の高さを調べています", "builder:2026-11-29"),
+  "voice.unreadable": e("音のファイルが読めないので、声の高さを出せません", "builder:2026-11-29"),
+  "voice.moveReading": e("{cents} セント", "builder:2026-11-29", { cents: "+100" }),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
   "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
   "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
@@ -3201,6 +3209,7 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // The spec names only the step of 「いいとこ取り」; this one undoes it with the verb of 「もとに戻す」 (「外し」).
   clearComp: e("いいとこ取りを外す", "builder:2026-11-24"),
   setClipTune: e("音程を寄せる", "user:2026-11-23"),
+  fixPitch: e("音程を直す", "user:2026-11-29"),
   saveMuteSet: e("ミュートのセットを保存する", "user:2026-11-24"),
   recallMuteSet: e("ミュートのセットを呼び出す", "user:2026-11-24"),
   deleteMuteSet: e("ミュートのセットを消す", "user:2026-11-24"),

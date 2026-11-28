@@ -1,0 +1,143 @@
+// The fake's 「音程を直す」 (round 13, V5): a made-up voice for a vocal take (`voice_pitch`), and `fixPitch` as one step
+// with Rust's rules: the blobs are named by where they start, the fixed take gets a new id over the same audio, a blob
+// with no move and no flattening has no fix.
+
+import type { FakeState } from "./fake";
+import { FIX_CENTS_MAX } from "./generated/r13v5";
+import type { Change, ClipView, Command, MusicalScale } from "./types";
+import { encodeVoice, type Voice, type VoiceBlob } from "./voice";
+
+/** Frames from one point of the made-up pitch to the next (10 ms at 48 kHz). */
+const HOP = 480;
+
+/** The notes of the made-up line: steps of C major around A3, as (seconds, MIDI note, cents sung off). */
+const LINE: readonly (readonly [number, number, number])[] = [
+  [0.7, 57, -18],
+  [0.5, 60, 12],
+  [0.9, 62, -32],
+  [0.4, 60, 6],
+  [1.1, 64, 22],
+  [0.6, 62, -8],
+  [0.8, 59, -26],
+  [1.3, 57, 10],
+];
+/** Silence between two notes of the line, in seconds, every third note. */
+const BREATH = 0.25;
+
+/** What the fake keeps of a take: its audio's frames, and the fixes by the blob's first frame. */
+interface FakeFixes {
+  frames: number;
+  fixes: Map<number, { cents: number; flatten: number }>;
+}
+const takes = new Map<number, FakeFixes>();
+
+/** The take `take` plays `frames` frames of audio and has these fixes (a scene's setup). */
+export function fakeVoiceTake(take: number, frames: number, fixes: readonly (readonly [from: number, cents: number, flatten: number])[] = []): void {
+  takes.set(take, { frames, fixes: new Map(fixes.map(([from, cents, flatten]) => [from, { cents, flatten }])) });
+}
+
+/** The made-up voice of `frames` frames: the line over and over, each note with a vibrato, a breath now and then. */
+function sung(frames: number): { blobs: VoiceBlob[]; notes: Float32Array } {
+  const points = Math.floor(frames / HOP) + 1;
+  const notes = new Float32Array(points).fill(Number.NaN);
+  const blobs: VoiceBlob[] = [];
+  let at = Math.round(0.3 * 100);
+  for (let k = 0; at < points; k++) {
+    const [seconds, note, off] = LINE[k % LINE.length]!;
+    const length = Math.round(seconds * 100);
+    const end = Math.min(points, at + length);
+    if (end - at < 6) break;
+    const centre = note + off / 100;
+    let sum = 0;
+    for (let i = at; i < end; i++) {
+      const t = (i - at) / 100;
+      // A scoop into the note, then a vibrato that grows.
+      const scoop = -0.6 * Math.exp(-t * 30);
+      const depth = 0.25 * Math.min(1, t / 0.4);
+      notes[i] = centre + scoop + depth * Math.sin(2 * Math.PI * 5.5 * t);
+      sum += notes[i]!;
+    }
+    blobs.push({ from: at * HOP - HOP / 2, to: end * HOP - HOP / 2, note: sum / (end - at), cents: 0, flatten: 0 });
+    at = end + (k % 3 === 2 ? Math.round(BREATH * 100) : 0);
+  }
+  return { blobs, notes };
+}
+
+function voiceOf(take: number): Voice | null {
+  const kept = takes.get(take);
+  if (!kept) return null;
+  const { blobs, notes } = sung(kept.frames);
+  for (const b of blobs) Object.assign(b, kept.fixes.get(b.from) ?? {});
+  return { take, first: 0, hop: HOP, blobs, notes };
+}
+
+/** What the `voice_pitch` invoke of the fake answers. */
+export function fakeVoicePitch(take: number): ArrayBuffer {
+  const voice = voiceOf(take);
+  if (!voice) throw new Error(`fake: no voice of take ${take}`);
+  return encodeVoice(voice);
+}
+
+const STEPS: Record<MusicalScale["mode"], readonly number[]> = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+  melodicMinor: [0, 2, 3, 5, 7, 9, 11],
+  majorPentatonic: [0, 2, 4, 7, 9],
+  minorPentatonic: [0, 3, 5, 7, 10],
+  blues: [0, 3, 5, 6, 7, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+};
+
+/** From `note` to the nearest note of the scale, in semitones; the lower one when two are as near (`Tune::off_by`). */
+function offBy(note: number, scale: MusicalScale): number {
+  const steps = STEPS[scale.mode];
+  const base = Math.floor(note);
+  let best: number | null = null;
+  for (let n = base - 3; n <= base + 4; n++) {
+    if (!steps.includes((((n - scale.root) % 12) + 12) % 12)) continue;
+    const d = n - note;
+    if (best === null || Math.abs(d) < Math.abs(best)) best = d;
+  }
+  return best ?? 0;
+}
+
+/** `fixPitch`. `null`: not that command. */
+export function reduceVoice(state: FakeState, command: Command): Change[] | null {
+  if (command.type !== "fixPitch") return null;
+  const busy = state.transport.state === "countIn" || state.transport.state === "recording";
+  const found = state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === command.clip);
+  const voice = voiceOf(command.take);
+  if (busy || !found?.audio || found.takeId !== command.take || !voice) return [];
+
+  const transpose = found.audio.stretch.semitones + found.audio.stretch.cents / 100;
+  const clamp = (cents: number) => Math.min(FIX_CENTS_MAX, Math.max(-FIX_CENTS_MAX, cents));
+  const fixes = new Map<number, { cents: number; flatten: number }>();
+  let changed = false;
+  for (const b of voice.blobs) {
+    let { cents, flatten } = b;
+    if (command.blobs.includes(b.from)) {
+      const change = command.change;
+      if (change.kind === "move") cents = clamp(cents + change.cents);
+      else if (change.kind === "flatten") flatten = Math.min(100, Math.max(0, change.percent));
+      else cents = clamp(cents + Math.round(offBy(b.note + transpose + cents / 100, state.pianoRoll.scale) * 100));
+      changed ||= cents !== b.cents || flatten !== b.flatten;
+    }
+    if (cents !== 0 || flatten !== 0) fixes.set(b.from, { cents, flatten });
+  }
+  if (!changed) return [];
+
+  const song = structuredClone(state.song);
+  const clip: ClipView = song.tracks.flatMap((t) => t.clips).find((c) => c.id === command.clip)!;
+  const take = Math.max(...takes.keys(), ...song.tracks.flatMap((t) => t.clips.map((c) => c.takeId))) + 1;
+  takes.set(take, { frames: takes.get(command.take)!.frames, fixes });
+  for (const t of clip.audio!.takes) if (t.takeId === clip.takeId) t.takeId = take;
+  clip.takeId = take;
+  Object.assign(song, { undoCount: song.undoCount + 1, redoCount: 0, file: "changed" });
+  const changes: Change[] = [{ section: "song", value: song }];
+  if (state.pianoRoll.voice?.clip === clip.id) {
+    changes.push({ section: "pianoRoll", value: { ...state.pianoRoll, voice: { ...state.pianoRoll.voice, take } } });
+  }
+  return changes;
+}

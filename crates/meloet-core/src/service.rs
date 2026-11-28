@@ -301,6 +301,9 @@ enum Msg {
     DevicesLost,
     LiveNotes(Sender<LiveNotesSnapshot>),
     TakeNotes(u32, Sender<Option<Vec<u8>>>),
+    VoicePitch(u32, Sender<Option<Vec<u8>>>),
+    /// From a thread that looked for the pitch of a take.
+    Voice(crate::voice::VoiceKey, crate::voice::VoiceDone),
     Lane(u32, Sender<Option<Vec<u8>>>),
     MadeCounts(Sender<MadeCounts>),
     PeaksPlace(u32, Sender<Option<crate::peaks::PeaksPlace>>),
@@ -707,6 +710,8 @@ impl Core {
                 audio_store,
                 keeper,
                 song_told: None,
+                voice_stop: None,
+                voice_tx: tx.clone(),
                 exports: export::Exports::new(options.state_dir.as_deref()),
                 fetcher,
                 updates: options.updates.clone(),
@@ -946,6 +951,14 @@ impl Core {
     pub fn take_notes(&self, id: u32) -> Option<Vec<u8>> {
         let (reply, answer) = mpsc::channel();
         self.tx.send(Msg::TakeNotes(id, reply)).ok()?;
+        answer.recv().ok().flatten()
+    }
+
+    /// The voice binary (`meloet_protocol::VoicePitch`) of a vocal take of the song as it is
+    /// now; `None` while its pitch is not found.
+    pub fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        let (reply, answer) = mpsc::channel();
+        self.tx.send(Msg::VoicePitch(take, reply)).ok()?;
         answer.recv().ok().flatten()
     }
 
@@ -2473,6 +2486,10 @@ struct Worker {
     keeper: Option<crate::audiofiles::keeper::Keeper>,
     /// The song and the folder of its file that `audio_store` was last told.
     song_told: Option<(u32, Option<PathBuf>)>,
+    /// Set to give up the pitch that is being looked for (round 13, V5).
+    voice_stop: Option<Arc<AtomicBool>>,
+    /// Where the thread that looks for it answers.
+    voice_tx: Sender<Msg>,
     /// The jobs of the export, each on its thread.
     exports: export::Exports,
     /// The thread that fetches the sound pack.
@@ -2748,6 +2765,12 @@ impl Worker {
                 }
                 Ok(Msg::TakeNotes(id, reply)) => {
                     let _ = reply.send(self.model.take_notes(id));
+                }
+                Ok(Msg::VoicePitch(take, reply)) => {
+                    let _ = reply.send(self.model.voice_pitch(take));
+                }
+                Ok(Msg::Voice(key, done)) => {
+                    self.handle(Input::VoiceListened { key, done });
                 }
                 Ok(Msg::Lane(id, reply)) => {
                     let _ = reply.send(self.model.lane(id));
@@ -3145,6 +3168,32 @@ impl Worker {
         rev
     }
 
+    /// [`Effect::ListenVoice`]: the pitch of a take's audio is looked for on a thread of
+    /// its own, which answers with [`Msg::Voice`]. The one asked for before is given up.
+    fn listen_voice(&mut self, ask: crate::voice::VoiceAsk) {
+        if let Some(stop) = self.voice_stop.take() {
+            stop.store(true, Relaxed);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let store = self.audio_store.clone();
+        let tx = self.voice_tx.clone();
+        let cancel = stop.clone();
+        let spawned = std::thread::Builder::new()
+            .name("meloet-voice".into())
+            .spawn(move || {
+                let done = crate::voice::listen(&*store, &ask, &cancel);
+                let _ = tx.send(Msg::Voice(ask.key, done));
+            });
+        match spawned {
+            Ok(_) => self.voice_stop = Some(stop),
+            Err(e) => {
+                eprintln!("meloet: no thread to look for the pitch of a take: {e}");
+                let done = crate::voice::VoiceDone::Unreadable;
+                let _ = self.voice_tx.send(Msg::Voice(ask.key, done));
+            }
+        }
+    }
+
     /// One input, the effects it asks for, and the inputs those answer with. Returns the rev.
     fn handle_now(&mut self, input: Input) -> u64 {
         let mut inputs = VecDeque::from([input]);
@@ -3506,6 +3555,7 @@ impl Worker {
                     Effect::ClearWorkAudio => self.audio_store.clear_work(),
                     Effect::Export(ask) => inputs.extend(self.export_ask(ask)),
                     Effect::Bounce(ask) => inputs.extend(self.bounce_ask(ask)),
+                    Effect::ListenVoice(ask) => self.listen_voice(ask),
                     Effect::TakeBounced {
                         ticket,
                         temp,

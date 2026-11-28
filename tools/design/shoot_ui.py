@@ -252,6 +252,7 @@ BOARDS = {
     "menuAudioClip": None,
     # 「いいとこ取り」 (round 12, A8): the clip alone, its band open, and a drag over a take's row.
     "compTakes": None,
+    "r13V5": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -993,6 +994,7 @@ ONLY = {
     "menuRecentEmpty": [(1280, 800, 100)],
     "menuAudioClip": [(1280, 800, 100)],
     "compTakes": [(1280, 800, 100)],
+    "r13V5": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

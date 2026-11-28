@@ -19,7 +19,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use meloet_stretch::{RenderError, render, render_tuned};
+use meloet_stretch::{RenderError, render, render_fixed, render_tuned};
 
 use crate::audiofiles::wav::CacheWav;
 use crate::audiofiles::{AudioStore, CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, hex};
@@ -479,8 +479,8 @@ fn render_plan(
         Ok(())
     };
     let p = |j: u64| plan.file_frame_at(j);
-    let made = match plan.tuning() {
-        None => render(
+    let made = match (plan.fixes.is_empty(), plan.tuning()) {
+        (true, None) => render(
             &mut stretcher,
             plan.frames,
             p,
@@ -489,12 +489,28 @@ fn render_plan(
             progress,
             cancel,
         ),
-        Some(tune) => render_tuned(
+        (true, Some(tune)) => render_tuned(
             &mut stretcher,
             plan.frames,
             p,
             plan.sample_rate,
             &tune,
+            read,
+            &mut write,
+            |percent| {
+                (wrote.borrow_mut())();
+                progress(percent);
+            },
+            cancel,
+        ),
+        (false, tune) => render_fixed(
+            &mut stretcher,
+            plan.frames,
+            p,
+            plan.sample_rate,
+            &plan.fixes,
+            tune.as_ref(),
+            plan.semitones,
             read,
             &mut write,
             |percent| {
@@ -550,7 +566,7 @@ pub fn make_now(store: &AudioStore, plan: &MadePlan, stop: &AtomicBool) -> io::R
 
 /// Fills `into` with the frames of `file` from `start` on; silence before frame 0 and from
 /// `end` on.
-fn read_frames(
+pub(crate) fn read_frames(
     file: &mut dyn PcmFile,
     start: i64,
     end: i64,

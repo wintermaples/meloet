@@ -228,6 +228,9 @@ pub enum StepName {
     Batch {
         count: u32,
     },
+    // round 13 V5
+    /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
+    FixPitch,
 }
 
 impl StepName {
@@ -349,6 +352,7 @@ impl StepName {
             DeleteMuteSet,
             RenameMuteSet,
             Batch { count: 15 },
+            FixPitch,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -457,6 +461,7 @@ impl StepName {
                 | RecallMuteSet
                 | DeleteMuteSet
                 | RenameMuteSet
+                | FixPitch
                 | Batch { .. } => {}
             }
         }

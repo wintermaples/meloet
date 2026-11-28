@@ -38,6 +38,7 @@ fn song() -> Song {
                 head_ramp: false,
                 points: Vec::new(),
             }),
+            fixes: Vec::new(),
         }),
         offset: 0,
     };

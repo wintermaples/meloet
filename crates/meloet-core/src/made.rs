@@ -14,7 +14,8 @@ use meloet_engine::ClipTable;
 use meloet_model::song::Clip;
 use meloet_model::{FileClock, TempoMap, Timeline, tempo_piece};
 use meloet_stretch::{
-    PITCH_VERSION, Preset, RENDER_STEP, STRETCH_VERSION, Stretcher, TUNE_VERSION, Tune,
+    FIX_VERSION, Fix, PITCH_VERSION, Preset, RENDER_STEP, STRETCH_VERSION, Stretcher, TUNE_VERSION,
+    Tune,
 };
 use sha2::{Digest, Sha256};
 
@@ -81,6 +82,8 @@ pub struct MadePlan {
     pub keep_formant: bool,
     /// `None`: the pitch is the same all along the clip.
     pub tune: Option<TunePlan>,
+    /// 「音程を直す」 of the take, in frames of the file at `sample_rate`; empty for none.
+    pub fixes: Vec<Fix>,
 }
 
 impl MadePlan {
@@ -102,9 +105,9 @@ impl MadePlan {
     /// The part that stretches, set up for this plan with `channels` channels.
     pub fn stretcher(&self, channels: usize) -> Result<Stretcher, meloet_stretch::Error> {
         let rate = self.sample_rate as f32;
-        let preset = match self.tune {
-            Some(_) => Preset::for_tuning(rate),
-            None => PRESET.0,
+        let preset = match self.tune.is_some() || !self.fixes.is_empty() {
+            true => Preset::for_tuning(rate),
+            false => PRESET.0,
         };
         let mut stretcher = Stretcher::new(channels, rate, preset)?;
         stretcher.set_transpose_semitones(self.semitones, None);
@@ -184,12 +187,22 @@ pub fn plan_take(
     let sync = (take.sync.as_ref())
         .filter(|sync| shape.follow && !sync.is_the_songs(timeline, zero, take_ticks));
     let frames = feed.end.saturating_sub(feed.start);
-    if (!pitched && sync.is_none() && tune.is_none()) || frames == 0 {
+    let fixed = !take.fixes.is_empty();
+    if (!pitched && sync.is_none() && tune.is_none() && !fixed) || frames == 0 {
         return None;
     }
     // The formant step does nothing while the pitch stays.
-    let keep_formant = shape.keep_formant && (pitched || tune.is_some());
+    let keep_formant = shape.keep_formant && (pitched || tune.is_some() || fixed);
     let rate = f64::from(sample_rate);
+    let to_rate = rate / f64::from(take.source.sample_rate.max(1));
+    let fixes: Vec<Fix> = (take.fixes.iter())
+        .map(|f| Fix {
+            from: f.from as f64 * to_rate,
+            to: f.to as f64 * to_rate,
+            semitones: f32::from(f.cents) / 100.0,
+            flatten: f32::from(f.flatten) / 100.0,
+        })
+        .collect();
 
     let mut key = Digest32(Sha256::new());
     key.bytes(b"meloet made audio");
@@ -253,6 +266,21 @@ pub fn plan_take(
         key.int((0..12).fold(0, |bits, n| bits | (i64::from(tune.scale[n]) << n)));
         key.int(i64::from(tune.strength));
     }
+    // And only a take with fixes these.
+    if fixed {
+        key.bytes(b"fix");
+        key.bytes(TUNE_PRESET.as_bytes());
+        key.int(i64::from(PITCH_VERSION));
+        key.int(i64::from(FIX_VERSION));
+        key.int(i64::from(take.source.sample_rate));
+        key.int(take.fixes.len() as i64);
+        for f in &take.fixes {
+            key.int(f.from as i64);
+            key.int(f.to as i64);
+            key.int(i64::from(f.cents));
+            key.int(i64::from(f.flatten));
+        }
+    }
     Some(MadePlan {
         key: key.0.finalize().into(),
         clip: clip.id.0,
@@ -267,6 +295,7 @@ pub fn plan_take(
         semitones: f32::from(shape.semitones) + f32::from(shape.cents) / 100.0,
         keep_formant,
         tune,
+        fixes,
     })
 }
 

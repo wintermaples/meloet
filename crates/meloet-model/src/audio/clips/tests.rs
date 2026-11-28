@@ -40,6 +40,7 @@ fn doc() -> Doc {
                 head_ramp: false,
                 points: Vec::new(),
             }),
+            fixes: Vec::new(),
         }),
         offset: 0,
     };

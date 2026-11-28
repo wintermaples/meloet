@@ -111,6 +111,43 @@ pub struct AudioTake {
     pub frames: u64,
     /// `None`: the audio has no tempo (a file brought in, 「—」).
     pub sync: Option<SourceTempo>,
+    /// 「音程を直す」 (round 13, V5): the notes of the voice moved or made flat by hand, in
+    /// the order of `from`, none over another ([`fixes_are_valid`]). Changing them gives the
+    /// clip a take with a new id over the same audio (`audio::fix::fix_pitch`). The file
+    /// stays as it is: the sound with the fixes is made from it.
+    pub fixes: Vec<BlobFix>,
+}
+
+/// One note of the voice moved or made flat by hand (round 13, V5): the frames `from..to` of
+/// the take's file, at the file's own rate. The range is the one the note had when it was
+/// first touched; it says by itself what is moved, whatever is found in the audio later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BlobFix {
+    pub from: u64,
+    pub to: u64,
+    /// How far the note is moved, in cents: −`CENTS_MAX`..=`CENTS_MAX`.
+    pub cents: i16,
+    /// 「揺れを平らに」 in percent, 0..=100.
+    pub flatten: u8,
+}
+
+impl BlobFix {
+    /// An octave up or down.
+    pub const CENTS_MAX: i16 = 1200;
+    pub const FLATTEN_MAX: u8 = 100;
+
+    /// A fix that changes nothing is not kept.
+    pub fn is_valid(&self) -> bool {
+        self.from < self.to
+            && self.cents.abs() <= Self::CENTS_MAX
+            && self.flatten <= Self::FLATTEN_MAX
+            && (self.cents != 0 || self.flatten != 0)
+    }
+}
+
+/// Whether `fixes` may be the fixes of a take: each valid, in order, none over another.
+pub fn fixes_are_valid(fixes: &[BlobFix]) -> bool {
+    fixes.iter().all(BlobFix::is_valid) && fixes.windows(2).all(|w| w[0].to <= w[1].from)
 }
 
 /// A vocal clip's volume: −60.00 to +12.00 dB in steps of 0.01 (spec 3 「クリップの音量」).
@@ -221,6 +258,7 @@ pub mod bounce;
 pub mod clips;
 pub mod comp;
 pub mod fade;
+pub mod fix;
 pub mod follow;
 pub mod record;
 pub mod reverse;

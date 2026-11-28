@@ -29,6 +29,8 @@ pub trait CoreHandle: Send + Sync + 'static {
 
     /// The take binary of a take in the song now.
     fn take_notes(&self, id: u32) -> Option<Vec<u8>>;
+    /// The voice binary of a vocal take (round 13, V5).
+    fn voice_pitch(&self, take: u32) -> Option<Vec<u8>>;
 
     /// The point binary of an automation lane in the song now.
     fn lane(&self, lane_id: u32) -> Option<Vec<u8>>;
@@ -124,6 +126,10 @@ impl CoreHandle for meloet_core::Core {
 
     fn take_notes(&self, id: u32) -> Option<Vec<u8>> {
         meloet_core::Core::take_notes(self, id)
+    }
+
+    fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        meloet_core::Core::voice_pitch(self, take)
     }
 
     fn lane(&self, lane_id: u32) -> Option<Vec<u8>> {

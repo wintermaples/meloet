@@ -41,6 +41,7 @@ pub mod state;
 pub mod tooloud;
 pub mod updates;
 pub mod vocalrec;
+pub mod voice;
 
 pub use hub::{MessageSink, TelemetrySink};
 pub use service::{Core, CoreOptions, MadeCounts, ShellRequest, ShellSink};

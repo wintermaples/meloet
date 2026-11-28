@@ -23,6 +23,7 @@ import { fakeMidiTaken } from "./fakeMidi";
 import { reduceA7 } from "./fakeA7";
 import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
+import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "./fakeR13V5";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { fakeFadeOut } from "./fakeFade";
@@ -625,6 +626,7 @@ export function fakeState(): AppState {
       clipboardNotes: 0,
       patterns: [...FAKE_PATTERNS],
       patternSample: null,
+      voice: null,
     },
     workspace: {
       scale: 100,
@@ -1054,6 +1056,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     clipboardNotes: 0,
     patterns: [...FAKE_PATTERNS],
     patternSample: null,
+    voice: null,
   };
 }
 
@@ -3733,6 +3736,28 @@ SCENES.compTakes = {
   meters: QUIET,
 };
 
+/** The clip of `r13V5`; its take has the id after it. */
+const VOICE_CLIP = 96;
+// Round 13, V5: 「歌 テイク 1」 over bars 5–8 in the piano roll: its voice as blobs on the key rows with the measured
+// pitch as a line. The third blob was moved down a semitone and the fifth made flat by 60 %. Which blobs are chosen is
+// the screen's own.
+SCENES.r13V5 = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: true });
+    vocalTrackOf(s).clips = [fakeVocalClip(VOICE_CLIP, "歌 テイク 1", 4 * BAR, 8 * BAR, fakeAudioClip(TAKE_1))];
+    fakeVoiceTake(VOICE_CLIP + 1, TAKE_1.frames, [
+      [71760, -100, 0],
+      [146160, 0, 60],
+    ]);
+    s.arrange = arrangeOf(VOICE_CLIP);
+    s.pianoRoll.voice = { clip: VOICE_CLIP, take: VOICE_CLIP + 1, state: "ready" };
+    s.transport.position = 4 * BAR;
+    s.song.undoCount = 24;
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
+
 // Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {
@@ -6122,6 +6147,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceLanguage(state, command) ??
         reduceClips27(state, command) ??
         reduceComp(state, command, FAKE_AUDIO) ??
+        reduceVoice(state, command) ??
         reduceA9(state, command, FAKE_AUDIO) ??
         reduceA7(state, command, FAKE_AUDIO, (from, to) => {
           const points = FAKE_LANES.get(from);
@@ -6185,6 +6211,9 @@ export function createFakeTransport(initial?: AppState): Transport {
       const take = FAKE_TAKES.get(id);
       if (!take) throw new Error(`fake: no take ${id}`);
       return encodeTake(take);
+    },
+    async voicePitch(take) {
+      return fakeVoicePitch(take);
     },
     async lane(laneId) {
       const lane = FAKE_LANES.get(laneId);

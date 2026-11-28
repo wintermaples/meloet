@@ -42,6 +42,7 @@ fn song() -> Model {
                 first_frame: i as u64 * 400_000,
                 frames: 400_000,
                 sync: None,
+                fixes: Vec::new(),
             }),
             offset: 0,
         })

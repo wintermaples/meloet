@@ -327,6 +327,11 @@ pub enum Input {
     /// From the thread that makes the audio of stretched and pitched clips: every clip
     /// whose audio is being made or waits to be, for 「音を作っています」.
     AudioMaking(Vec<crate::maker::MakerJob>),
+    /// The answer to [`Effect::ListenVoice`] (round 13, V5).
+    VoiceListened {
+        key: crate::voice::VoiceKey,
+        done: crate::voice::VoiceDone,
+    },
     /// From the export's worker and from the shell: the answers to [`Effect::Export`].
     Export(crate::export::ExportNews),
     /// The answer to [`Effect::Bounce`] when the AI link's export runs: the job did not start.
@@ -713,6 +718,9 @@ pub enum Effect {
     /// the export renders and writes a file; its news come as [`Input::Export`].
     /// [`Input::BounceBusy`] when the AI link's export runs.
     Bounce(bounce::BounceAsk),
+    /// Round 13 V5: look for the pitch of a take's audio on a thread of its own, giving up
+    /// the one asked for before. Answer with [`Input::VoiceListened`].
+    ListenVoice(crate::voice::VoiceAsk),
     /// 「音のクリップにする」: the thread that reads audio files in takes the file at `temp`
     /// (the work place) for the song under the name wanted, or one like it. `taken`: names a
     /// new file must not get. Answer with `AudioNews::Adopted`.
@@ -1436,6 +1444,7 @@ impl Model {
             Input::AudioPicked(paths) => self.audio_picked(paths, &mut effects),
             Input::Audio(news) => self.audio_news(news),
             Input::AudioMaking(jobs) => self.play.set_audio_making(jobs),
+            Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
             Input::Export(news) => self.export_news(news),
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
@@ -1506,6 +1515,7 @@ impl Model {
         }
         self.audio_follow(&mut effects);
         self.bounce_follow(&mut effects);
+        self.play.want_voice(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
         if !self.ai_batch_open() {
@@ -1556,6 +1566,10 @@ impl Model {
 
     pub fn take_notes(&self, id: u32) -> Option<Vec<u8>> {
         self.play.take_notes(id)
+    }
+
+    pub fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        self.play.voice_pitch(take)
     }
 
     /// Where the peaks of an audio file of the song are; `None` for an `audio` that is no
@@ -2580,6 +2594,12 @@ impl Model {
                 self.play.set_comp(clip, span, &pieces, effects);
             }
             Command::ClearComp { clip } => self.play.clear_comp(clip, effects),
+            Command::FixPitch {
+                clip,
+                take,
+                blobs,
+                change,
+            } => self.play.fix_pitch(clip, take, &blobs, change, effects),
 
             // A setting, not a step; the screen loads itself again in the new language.
             Command::SetLanguage { language } => {

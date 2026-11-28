@@ -1,0 +1,96 @@
+// The voice of the vocal clip the piano roll shows (round 13, V5): what Rust found in its audio, where that is heard
+// in the song, and which blobs are chosen. The note area, and the right panel read this.
+//
+// Usage: the piano roll band part calls `followVoice()` once at the start, after `followShownTake()`.
+
+import { untrack } from "svelte";
+import { voicePitch, type Command, type Voice, type VoiceView } from "../../bridge";
+import { current, send } from "../../state/app.svelte";
+import { mapOf } from "../../time/bars";
+import { shown } from "./shown.svelte";
+import { layoutVoice, type PlacedBlob, type VoiceLayout } from "./voice";
+
+// $state.raw: the pitch is a large typed array.
+let data = $state.raw<Voice | null>(null);
+let selected = $state.raw<readonly number[]>([]);
+/** A fix that was sent and is not in the shown voice yet: drawn as if it were, so the blobs do not jump back. */
+let sent = $state.raw<{ take: number; froms: ReadonlySet<number>; cents: number } | null>(null);
+
+const view = $derived(current.state?.pianoRoll.voice ?? null);
+const layout = $derived.by((): VoiceLayout | null => {
+  const clip = shown.clip;
+  const timeline = current.state?.timeline;
+  if (!data || !view || !clip?.audio || !timeline || clip.id !== view.clip) return null;
+  return layoutVoice(data, clip, mapOf(timeline));
+});
+
+export const voice = {
+  /** `PianoRollView.voice`: null when the piano roll shows no vocal clip. */
+  get view(): VoiceView | null {
+    return view;
+  },
+  /** The voice placed in the song. Null until it is fetched; while a fixed take's voice is fetched, the one before stays. */
+  get layout(): VoiceLayout | null {
+    return layout;
+  },
+  /** The chosen blobs, by the file frame they start at. */
+  get selected(): readonly number[] {
+    return selected;
+  },
+  set selected(froms: readonly number[]) {
+    selected = froms;
+  },
+  /** The move that was sent and waits for its take. */
+  get sent(): { froms: ReadonlySet<number>; cents: number } | null {
+    return sent && layout?.take === sent.take ? sent : null;
+  },
+  /** The chosen blobs that are in the clip. */
+  get chosen(): PlacedBlob[] {
+    return layout ? layout.blobs.filter((b) => selected.includes(b.from)) : [];
+  },
+};
+
+/** Sends a `fixPitch`. A move is drawn until the fixed take's voice is here (or Rust did nothing with it). */
+export function sendFix(command: Command): void {
+  if (command.type !== "fixPitch") return;
+  const take = command.take;
+  if (command.change.kind === "move") sent = { take, froms: new Set(command.blobs), cents: command.change.cents };
+  void send(command).then(() => {
+    if (sent?.take === take && current.state?.pianoRoll.voice?.take === take) sent = null;
+  });
+}
+
+/** Call once at the start of the part. Keeps `voice` in step each time the state changes. */
+export function followVoice(): void {
+  let asked = 0;
+  let clip: number | null = null;
+  $effect(() => {
+    const v = view;
+    const serial = current.state?.song.serial ?? 0;
+    const ticket = ++asked;
+    untrack(() => {
+      if ((v?.clip ?? null) !== clip) {
+        clip = v?.clip ?? null;
+        selected = [];
+        data = null;
+        sent = null;
+      }
+    });
+    void serial;
+    if (!v) {
+      data = null;
+      return;
+    }
+    if (v.state !== "ready" || !current.connected || untrack(() => data)?.take === v.take) return;
+    void voicePitch(v.take).then(
+      (got) => {
+        if (ticket !== asked) return;
+        data = got;
+        if (sent && sent.take !== got.take) sent = null;
+      },
+      () => {
+        // Refused (the take is gone by now): the state that follows asks again.
+      },
+    );
+  });
+}

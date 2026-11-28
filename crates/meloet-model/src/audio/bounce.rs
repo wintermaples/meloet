@@ -97,6 +97,7 @@ pub fn bounce_track(
                     frames: source.frames,
                     source: source.clone(),
                     sync: None,
+                    fixes: Vec::new(),
                 }),
                 offset: 0,
             }],

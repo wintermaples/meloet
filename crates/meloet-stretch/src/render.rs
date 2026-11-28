@@ -1,7 +1,8 @@
 //! Makes the sound of one whole clip: reads the file where [`Follower`] says, writes the clip.
 
-use crate::pitch::track_pitch;
-use crate::tune::{Tune, tune_curve};
+use crate::fix::{Fix, fix_curve};
+use crate::pitch::{PitchTrack, track_pitch};
+use crate::tune::{Tune, TuneCurve, tune_curve};
 use crate::{Error, Follower, Stretcher};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -161,9 +162,9 @@ pub fn render_tuned<P, R, W, E>(
     p: P,
     sample_rate: u32,
     tune: &Tune,
-    mut read: R,
+    read: R,
     write: W,
-    mut progress: impl FnMut(u8),
+    progress: impl FnMut(u8),
     cancel: &AtomicBool,
 ) -> Result<(), RenderError<E>>
 where
@@ -171,8 +172,92 @@ where
     R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
     W: FnMut(&[&[f32]]) -> Result<(), E>,
 {
+    let range = (p(0).floor() as i64, p(out_frames).ceil() as i64);
+    let curve = |track: &PitchTrack| tune_curve(track, tune, sample_rate, out_frames, &p);
+    render_curved(
+        stretcher,
+        out_frames,
+        &p,
+        sample_rate,
+        range,
+        tune.transpose,
+        curve,
+        read,
+        write,
+        progress,
+        cancel,
+    )
+}
+
+/// [`render`] with 「音程を直す」 (and 「音程を寄せる」 when `tune` is there): as
+/// [`render_tuned`], with the curve of [`fix_curve`]. `transpose`: what the stretcher's
+/// transpose is without the curve (`tune.transpose` when there is a tune). The pitch is looked
+/// for over the part of the file the clip plays and over the whole of every fix that reaches
+/// into it, so a note has the same mean wherever the clip is cut.
+#[allow(clippy::too_many_arguments)]
+pub fn render_fixed<P, R, W, E>(
+    stretcher: &mut Stretcher,
+    out_frames: u64,
+    p: P,
+    sample_rate: u32,
+    fixes: &[Fix],
+    tune: Option<&Tune>,
+    transpose: f32,
+    read: R,
+    write: W,
+    progress: impl FnMut(u8),
+    cancel: &AtomicBool,
+) -> Result<(), RenderError<E>>
+where
+    P: Fn(u64) -> f64,
+    R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
+    W: FnMut(&[&[f32]]) -> Result<(), E>,
+{
+    let (start, end) = (p(0), p(out_frames));
+    let mut range = (start.floor() as i64, end.ceil() as i64);
+    for f in fixes.iter().filter(|f| f.from < end && f.to > start) {
+        range.0 = range.0.min(f.from.floor() as i64);
+        range.1 = range.1.max(f.to.ceil() as i64);
+    }
+    let curve = |track: &PitchTrack| fix_curve(track, fixes, tune, sample_rate, out_frames, &p);
+    render_curved(
+        stretcher,
+        out_frames,
+        &p,
+        sample_rate,
+        range,
+        transpose,
+        curve,
+        read,
+        write,
+        progress,
+        cancel,
+    )
+}
+
+/// Looks for the pitch of the file frames `range`, makes the curve from it and renders the
+/// clip with the transpose `base` plus the curve.
+#[allow(clippy::too_many_arguments)]
+fn render_curved<P, C, R, W, E>(
+    stretcher: &mut Stretcher,
+    out_frames: u64,
+    p: P,
+    sample_rate: u32,
+    (from, to): (i64, i64),
+    base: f32,
+    curve: C,
+    mut read: R,
+    write: W,
+    mut progress: impl FnMut(u8),
+    cancel: &AtomicBool,
+) -> Result<(), RenderError<E>>
+where
+    P: Fn(u64) -> f64,
+    C: FnOnce(&PitchTrack) -> TuneCurve,
+    R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
+    W: FnMut(&[&[f32]]) -> Result<(), E>,
+{
     progress(0);
-    let (from, to) = (p(0).floor() as i64, p(out_frames).ceil() as i64);
     let track = track_pitch(
         sample_rate,
         stretcher.channels(),
@@ -182,8 +267,7 @@ where
         |part| progress((part * f64::from(LISTEN_PERCENT)) as u8),
         cancel,
     )?;
-    let curve = tune_curve(&track, tune, sample_rate, out_frames, &p);
-    let base = tune.transpose;
+    let curve = curve(&track);
     let bend = |stretcher: &mut Stretcher, frame: f64| {
         stretcher.set_transpose_semitones(base + curve.at(frame), None);
     };

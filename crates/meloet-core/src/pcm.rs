@@ -213,6 +213,7 @@ mod tests {
                         first_frame: u64::from(source_rate) / 4,
                         frames: 8 * u64::from(source_rate),
                         sync: None,
+                        fixes: Vec::new(),
                     }),
                     offset,
                 }],

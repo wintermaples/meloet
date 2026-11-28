@@ -267,6 +267,81 @@ fn a_tuned_clip_is_made_and_strength_nothing_is_the_old_way() {
 }
 
 #[test]
+fn a_take_with_fixes_is_made_and_its_fixes_are_in_the_key() {
+    use meloet_model::{BlobFix, ScaleMode, fix_pitch, set_clip_tune_strength};
+    let (doc, track) = ramped();
+    let (doc, clip) = record(&doc, track, BAR, BAR);
+    assert!(plan_of(&doc, clip, RATE).is_none());
+    let take = |doc: &Doc| doc.clip(clip).unwrap().1.active_audio().unwrap().take.id;
+    let fixed =
+        |doc: &Doc, fixes: Vec<BlobFix>| fix_pitch(doc, clip, take(doc), fixes).unwrap().0.doc;
+    let fix = |from, to, cents, flatten| BlobFix {
+        from,
+        to,
+        cents,
+        flatten,
+    };
+
+    let one = fixed(&doc, vec![fix(48_000, 96_000, -100, 50)]);
+    let made = plan_of(&one, clip, RATE).unwrap();
+    assert_eq!(
+        made.fixes,
+        [Fix {
+            from: 48_000.0,
+            to: 96_000.0,
+            semitones: -1.0,
+            flatten: 0.5
+        }]
+    );
+    // At the file's speed, not tuned, and the voice keeps its character.
+    assert!(matches!(made.place, Place::Straight { .. }));
+    assert_eq!((made.semitones, made.keep_formant), (0.0, true));
+    assert_eq!((made.tune, made.tuning()), (None, None));
+    // At another rate of the audio the fixes are where the same sound is.
+    let at_44 = plan_of(&one, clip, 44_100).unwrap();
+    assert_eq!(
+        (at_44.fixes[0].from, at_44.fixes[0].to),
+        (44_100.0, 88_200.0)
+    );
+
+    // Every number of a fix is in the key; a take with a new id and the same fixes is the
+    // same audio.
+    let mut keys = vec![made.key];
+    for other in [
+        fix(48_001, 96_000, -100, 50),
+        fix(48_000, 96_001, -100, 50),
+        fix(48_000, 96_000, -90, 50),
+        fix(48_000, 96_000, -100, 51),
+    ] {
+        keys.push(plan_of(&fixed(&doc, vec![other]), clip, RATE).unwrap().key);
+    }
+    let two = fixed(
+        &one,
+        vec![fix(48_000, 96_000, -100, 50), fix(96_000, 99_000, 0, 1)],
+    );
+    keys.push(plan_of(&two, clip, RATE).unwrap().key);
+    let back = fixed(&two, vec![fix(48_000, 96_000, -100, 50)]);
+    assert_ne!(take(&back), take(&one));
+    assert_eq!(plan_of(&back, clip, RATE).unwrap().key, made.key);
+    // Tuned as well: one run with both.
+    let tuned = set_clip_tune_strength(&one, clip, 60, 0, ScaleMode::Major)
+        .unwrap()
+        .doc;
+    let both = plan_of(&tuned, clip, RATE).unwrap();
+    assert!(both.tune.is_some() && both.fixes.len() == 1);
+    keys.push(both.key);
+    let only_tuned = set_clip_tune_strength(&doc, clip, 60, 0, ScaleMode::Major)
+        .unwrap()
+        .doc;
+    keys.push(plan_of(&only_tuned, clip, RATE).unwrap().key);
+    for (i, a) in keys.iter().enumerate() {
+        assert!(keys[i + 1..].iter().all(|b| a != b), "key {i}");
+    }
+    // Without its fixes the clip plays its file again.
+    assert!(plan_of(&fixed(&one, Vec::new()), clip, RATE).is_none());
+}
+
+#[test]
 fn the_key_is_what_the_audio_is_made_from_and_nothing_else() {
     let (doc, track) = ramped();
     let (doc, clip) = record(&doc, track, 0, BAR);

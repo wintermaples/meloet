@@ -34,6 +34,8 @@ export interface Transport {
   clock(): Promise<number>;
   /** The take binary (docs/architecture.md 3-4). */
   takeNotes(id: number): Promise<ArrayBuffer>;
+  /** The voice binary of a vocal take (round 13, V5). Rejects while its pitch is not found (`VoiceView.state`). */
+  voicePitch(take: number): Promise<ArrayBuffer>;
   /** The points of a lane (`LaneView.laneId`), binary. Rejects when `laneId` is no lane's. */
   lane(laneId: number): Promise<ArrayBuffer>;
   /**
@@ -71,6 +73,7 @@ export interface Connection {
   clockOffsetUs(rounds?: number): Promise<number>;
   rev(): number;
   takeNotes(id: number): Promise<ArrayBuffer>;
+  voicePitch(take: number): Promise<ArrayBuffer>;
   lane(laneId: number): Promise<ArrayBuffer>;
   peaks(audio: number, level: number, first: number, count: number): Promise<ArrayBuffer>;
   historyRows(from: number, to: number): Promise<HistoryRow[]>;
@@ -207,6 +210,7 @@ export async function connectWith(
     },
     rev: () => current?.rev ?? 0,
     takeNotes: (id) => transport.takeNotes(id),
+    voicePitch: (take) => transport.voicePitch(take),
     lane: (laneId) => transport.lane(laneId),
     peaks: (audio, level, first, count) => transport.peaks(audio, level, first, count),
     historyRows: (from, to) => transport.historyRows(from, to),

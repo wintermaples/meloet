@@ -264,6 +264,7 @@ pub fn import_audio(
                         frames: source.frames,
                         source: source.clone(),
                         sync: None,
+                        fixes: Vec::new(),
                     }),
                     offset: 0,
                 }],

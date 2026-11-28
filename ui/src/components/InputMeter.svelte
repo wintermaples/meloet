@@ -329,9 +329,9 @@
   /**
    * Split form: whether the uncut widths fit in each half box. If not, hide 「弾くと鳴る先」, then the 「モニター」 text, then the keyboard picture
    * (keyboard name up to 88), in that order, and stop when both halves fit.
-   * ããã¥ã¼ãã¼ã (round 13 V9) is fitted after that, only in the room the right half has left: while it is on, the ãã¢ãã¿ã¼ã text gives it
+   * 「チューナー」 (round 13 V9) is fitted after that, only in the room the right half has left: while it is on, the 「モニター」 text gives it
    * its room first (it is the first thing the right half hides); where its reading still does not fit, only its switch shows.
-   * ãå¹æ â¾ã (round 13 V2) is fitted as if it were not there and shown only in the room the ããã¥ã¼ãã¼ã has left (as ãã¢ã«ãã¸ãªã in
+   * 「効果 ▾」 (round 13 V2) is fitted as if it were not there and shown only in the room the 「チューナー」 has left (as 「アルペジオ」 in
    * the full form).
    */
   function measureSplit(): void {

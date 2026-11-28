@@ -12,6 +12,8 @@ pub const SIZE_OVERVIEW: f64 = 40.0;
 /// Ruler 72 + one track 64: from this height on the arrange view shows track rows.
 pub const ARRANGE_ROWS: f64 = 136.0;
 pub const SIZE_LANE: f64 = 48.0;
+/// `size.row`: the 「歌詞」 lane of the arrange (round 13, V1).
+pub const SIZE_ROW: f64 = 24.0;
 /// Tools 32 + chord row 24 + ruler 20 + 10 rows 120 + velocity 72 + CC row 24.
 pub const PIANO_ROLL_MIN: f64 = 292.0;
 /// 49 keys.
@@ -124,6 +126,22 @@ pub struct Layout {
     pub side_open: Vec<SidePanel>,
     /// Show "Esc ・ ひとつ戻る…" at the right end of the band row.
     pub show_back_hint: bool,
+    /// Round 13 V1: the 「歌詞」 lane is under the ruler.
+    pub lyrics_lane: bool,
+    /// Round 13 V1: the strip of the line being sung is under the input meter, its
+    /// `size.meter.slim` taken out of the arrange view and the bottom bands.
+    pub lyrics_strip: bool,
+}
+
+/// What the arrange view and the top hold besides their own rows ([`Bands::layout_for`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Extras {
+    /// The tempo band is open in the arrange view, a lane above the first track row.
+    pub timeline_open: bool,
+    /// Round 13 V1: the 「歌詞」 lane, a row under the ruler.
+    pub lyrics_lane: bool,
+    /// Round 13 V1: the strip of the line being sung is wanted under the input meter.
+    pub lyrics_strip: bool,
 }
 
 /// A bottom band folded by the rules, not by the user.
@@ -233,8 +251,41 @@ impl Bands {
     /// track row. Spec 3 (94-92) keeps the arrange view's 40 first, so the track rows come only
     /// when one track still fits under it; lower, the arrange view is the overview.
     pub fn layout_with(&self, timeline_open: bool) -> Layout {
-        let rows_from = ARRANGE_ROWS + if timeline_open { SIZE_LANE } else { 0.0 };
-        let mut spare = self.spare();
+        self.layout_for(Extras {
+            timeline_open,
+            ..Extras::default()
+        })
+    }
+
+    /// As [`Bands::layout_with`], with the lyrics of round 13 V1. The strip under the input
+    /// meter comes only where its height comes out of the arrange view and the bottom bands
+    /// with every band at its smallest or more and the arrange view in the same form (track
+    /// rows stay rows), so it never folds a band or turns the arrange into the overview.
+    pub fn layout_for(&self, extras: Extras) -> Layout {
+        let rows_from = ARRANGE_ROWS
+            + if extras.timeline_open { SIZE_LANE } else { 0.0 }
+            + if extras.lyrics_lane { SIZE_ROW } else { 0.0 };
+        let without = Layout {
+            lyrics_lane: extras.lyrics_lane,
+            ..self.layout_taking(rows_from, 0.0)
+        };
+        if !extras.lyrics_strip || self.spare() < SIZE_METER_SLIM {
+            return without;
+        }
+        let with = self.layout_taking(rows_from, SIZE_METER_SLIM);
+        if with.arrange_overview != without.arrange_overview {
+            return without;
+        }
+        Layout {
+            lyrics_lane: extras.lyrics_lane,
+            lyrics_strip: true,
+            ..with
+        }
+    }
+
+    /// `taken`: px under the input meter, out of what the bands would have.
+    fn layout_taking(&self, rows_from: f64, taken: f64) -> Layout {
+        let mut spare = self.spare() - taken;
         let mut bottom: Vec<OpenBand> = Vec::with_capacity(self.bottom_open.len());
         // Newest first: it grows first.
         for &band in self.bottom_open.iter().rev() {
@@ -260,6 +311,8 @@ impl Bands {
             side_front: self.side_open.last().copied(),
             side_open: self.side_open.clone(),
             show_back_hint: !self.bottom_open.is_empty(),
+            lyrics_lane: false,
+            lyrics_strip: false,
         }
     }
 
@@ -905,5 +958,98 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn sum(l: &Layout) -> f64 {
+        l.arrange_height + l.bottom.iter().map(|b| b.height).sum::<f64>()
+    }
+
+    /// Round 13 V1: the strip's 24 come out of the arrange and the bands, at 1280 × 800 with
+    /// every band that opens there, and the lane is counted in the arrange's rows.
+    #[test]
+    fn the_lyrics_strip_fits_1280_by_800() {
+        let strip = Extras {
+            lyrics_strip: true,
+            ..Extras::default()
+        };
+        let orders: [&[BottomBand]; 5] = [
+            &[],
+            &[PianoRoll],
+            &[Mixer],
+            &[History],
+            &[PianoRoll, History],
+        ];
+        for order in orders {
+            let b = opened(800.0, order);
+            let without = b.layout();
+            let with = b.layout_for(strip);
+            assert!(with.lyrics_strip, "{order:?}");
+            assert!(!without.lyrics_strip);
+            assert_eq!(sum(&with), sum(&without) - SIZE_METER_SLIM, "{order:?}");
+            assert_eq!(open_bottom(&with), order.to_vec());
+            assert_eq!(with.arrange_overview, without.arrange_overview, "{order:?}");
+            for open in &with.bottom {
+                assert!(open.height >= smallest(open.band), "{order:?}");
+            }
+        }
+        // No lower band: 628 → 604, still track rows.
+        let l = bands(800.0).layout_for(strip);
+        assert_eq!((l.arrange_height, l.arrange_overview), (604.0, false));
+        // The piano roll: the arrange stays the overview, the roll gives the 24.
+        let l = opened(800.0, &[PianoRoll]).layout_for(strip);
+        assert_eq!(l.arrange_height, SIZE_OVERVIEW);
+        assert_eq!(height_of(&l, PianoRoll), 616.0 - SIZE_METER_SLIM);
+    }
+
+    /// Never a band below its smallest, nor track rows turned into the overview: then the
+    /// strip is not shown.
+    #[test]
+    fn the_lyrics_strip_never_squeezes() {
+        let orders: [&[BottomBand]; 5] = [
+            &[],
+            &[PianoRoll],
+            &[Mixer, History],
+            &[History, Mixer],
+            &[PianoRoll, History],
+        ];
+        for h in (448..1400).step_by(3).map(f64::from) {
+            for order in orders {
+                for lane in [false, true] {
+                    let b = opened(h, order);
+                    let extras = Extras {
+                        lyrics_lane: lane,
+                        lyrics_strip: true,
+                        ..Extras::default()
+                    };
+                    let without = b.layout_for(Extras {
+                        lyrics_strip: false,
+                        ..extras
+                    });
+                    let with = b.layout_for(extras);
+                    assert_eq!(with.lyrics_lane, lane);
+                    assert_eq!(
+                        with.arrange_overview, without.arrange_overview,
+                        "{h} {order:?}"
+                    );
+                    if with.lyrics_strip {
+                        assert_eq!(sum(&with), sum(&without) - SIZE_METER_SLIM, "{h} {order:?}");
+                        assert!(with.arrange_height >= SIZE_OVERVIEW);
+                        for open in &with.bottom {
+                            assert!(open.height >= smallest(open.band), "{h} {order:?}");
+                        }
+                    } else {
+                        assert_eq!(with, without, "{h} {order:?}");
+                    }
+                }
+            }
+        }
+        // The lane is a row of the arrange: one track no longer fits under it.
+        let b = bands(24.0 + 48.0 + 52.0 + 24.0 + 24.0 + ARRANGE_ROWS + 10.0);
+        assert!(!b.layout().arrange_overview);
+        let lane = Extras {
+            lyrics_lane: true,
+            ..Extras::default()
+        };
+        assert!(b.layout_for(lane).arrange_overview);
     }
 }

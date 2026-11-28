@@ -13,6 +13,7 @@ use crate::automation::{AutoTarget, LaneHome};
 use crate::edit::Edit;
 use crate::effects::EffectKind;
 use crate::knobs::SoundKnob;
+use crate::lyrics::LyricId;
 use crate::mixer::{Bus, PluginPlace, StripId};
 use crate::notes::NoteField;
 use crate::song::{ClipId, Doc, MarkerId};
@@ -559,6 +560,27 @@ pub enum StepKind {
     /// instrument (docs/architecture.md 20-15).
     SetPluginOutput {
         track: TrackId,
+    },
+    // round 13 V1
+    /// 「歌詞を書く」: the `Doc` after the step has the line, for its text.
+    WriteLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を直す」: either `Doc` has the line, the one before the step the old text.
+    EditLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を動かす」. A line that was where it went is gone; the `Doc` before has it.
+    MoveLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を消す」: the `Doc` before the step has the line.
+    DeleteLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を貼る」: `count` lines put in.
+    PasteLyrics {
+        count: usize,
     },
 }
 

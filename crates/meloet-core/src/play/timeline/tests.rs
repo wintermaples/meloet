@@ -1234,6 +1234,7 @@ fn the_section_as_the_screen_gets_it() {
             selected: marker(id),
             renaming: Some(id),
             open: true,
+            lyrics: vec![],
         }
     );
     cmd(m, Command::SetTimelineOpen { open: false });

@@ -228,6 +228,18 @@ pub enum StepName {
     Batch {
         count: u32,
     },
+    // round 13 V1: the 「歌詞」 lane. 「（何を）」 the line's text (`StepWhat::Name`, and
+    // `Renamed` for `EditLyric`); for `PasteLyrics` how many lines (`StepWhat::Lines`).
+    /// `Command::AddLyric`.
+    WriteLyric,
+    /// `Command::SetLyric`.
+    EditLyric,
+    /// `Command::MoveLyric`.
+    MoveLyric,
+    /// `Command::DeleteTimeline` of a line.
+    DeleteLyric,
+    /// `Command::PasteLyrics`.
+    PasteLyrics,
 }
 
 impl StepName {
@@ -349,6 +361,11 @@ impl StepName {
             DeleteMuteSet,
             RenameMuteSet,
             Batch { count: 15 },
+            WriteLyric,
+            EditLyric,
+            MoveLyric,
+            DeleteLyric,
+            PasteLyrics,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -457,7 +474,12 @@ impl StepName {
                 | RecallMuteSet
                 | DeleteMuteSet
                 | RenameMuteSet
-                | Batch { .. } => {}
+                | Batch { .. }
+                | WriteLyric
+                | EditLyric
+                | MoveLyric
+                | DeleteLyric
+                | PasteLyrics => {}
             }
         }
         all
@@ -645,6 +667,11 @@ pub enum StepWhat {
     Section {
         name: String,
         bars: u32,
+    },
+    // round 13 V1
+    /// `StepName::PasteLyrics`: how many lines were put in.
+    Lines {
+        count: u32,
     },
 }
 

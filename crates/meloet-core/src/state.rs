@@ -854,6 +854,8 @@ pub struct Model {
     updates: updates::UpdatesSide,
     /// 「音の動きを見せる」 (round 12, E7): a meloet setting.
     spectrum: bool,
+    /// Round 13 V1: 「歌詞の帯」 and 「再生中に歌詞を大きく出す」, meloet settings.
+    lyrics: crate::settings::LyricsSettings,
     /// 「モノで聞く」 (round 12, M3): only for listening; not kept anywhere, off at the start.
     mono_listen: bool,
     /// 「ことば / Language」 (round 12, D4) as the settings have it.
@@ -988,6 +990,7 @@ impl Model {
             check_updates: settings.check_updates,
             updates: updates::UpdatesSide::default(),
             spectrum: settings.spectrum,
+            lyrics: settings.lyrics,
             mono_listen: false,
             language: settings.language,
             pc_language: meloet_protocol::Language::Ja,
@@ -2596,6 +2599,24 @@ impl Model {
             Command::RecallMuteSet { name } => self.play.recall_mute_set(&name, effects),
             Command::DeleteMuteSet { name } => self.play.delete_mute_set(&name, effects),
             Command::RenameMuteSet { name, to } => self.play.rename_mute_set(&name, &to, effects),
+
+            // round 13 V1
+            Command::AddLyric { tick, text } => self.play.add_lyric(tick, &text, effects),
+            Command::SetLyric { id, text } => self.play.set_lyric(id, &text, effects),
+            Command::MoveLyric { id, tick } => self.play.move_lyric(id, tick, effects),
+            Command::PasteLyrics { tick, text } => {
+                self.say(|p| p.paste_lyrics(tick, &text, effects));
+            }
+            Command::SetLyricsLane { on } if on == self.lyrics.lane => {}
+            Command::SetLyricsLane { on } => {
+                self.lyrics.lane = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
+            Command::SetLyricsBig { on } if on == self.lyrics.big => {}
+            Command::SetLyricsBig { on } => {
+                self.lyrics.big = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
         }
         None
     }
@@ -2928,6 +2949,7 @@ impl Model {
             sound: self.sound.clone(),
             pack_fetch: self.pack.wanted,
             spectrum: self.spectrum,
+            lyrics: self.lyrics,
             language: self.language,
         })
     }
@@ -3071,7 +3093,12 @@ impl Model {
         let recovery = self.recovery_view().filter(|_| !self.chooser_shown());
         let library = self.library_view();
         let timeline = self.play.timeline_view();
-        let layout = self.bands.layout_with(timeline.open);
+        let has_lyrics = !timeline.lyrics.is_empty();
+        let layout = self.bands.layout_for(layout::Extras {
+            timeline_open: timeline.open,
+            lyrics_lane: has_lyrics || self.lyrics.lane,
+            lyrics_strip: has_lyrics && self.lyrics.big && !self.play.is_stopped(),
+        });
         AppState {
             song: song_view(
                 &self.play,
@@ -3120,6 +3147,8 @@ impl Model {
                 spectrum: self.spectrum,
                 mono_listen: self.mono_listen,
                 language: self.language(),
+                lyrics_lane: self.lyrics.lane,
+                lyrics_big: self.lyrics.big,
             },
             shelf: self.shelf_view(&library),
             library,
@@ -3408,6 +3437,8 @@ fn layout_view(layout: &layout::Layout) -> LayoutView {
         },
         arrange_height: layout.arrange_height as f32,
         arrange_overview: layout.arrange_overview,
+        lyrics_lane: layout.lyrics_lane,
+        lyrics_strip: layout.lyrics_strip,
         lower: layout
             .bottom
             .iter()

@@ -26,6 +26,7 @@ import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { fakeFadeOut } from "./fakeFade";
+import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import {
   CLIP_CENTS_MAX,
@@ -148,6 +149,8 @@ const METER_FULL = 52;
 const METER_SLIM = 24;
 const OVERVIEW = 40;
 const ARRANGE_ROWS = 136;
+/** size.row: the 「歌詞」 lane (round 13 V1). */
+const ROW = 24;
 const SMALLEST: Partial<Record<Band, number>> = { pianoRoll: 292, mixer: 516, history: 248 };
 const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, history: 248 };
 const BAND_TOOLS = 32;
@@ -228,8 +231,18 @@ export class FakeBands {
     if (this.side.pop() === undefined) this.bottom.pop();
   }
 
-  layout(): LayoutView {
-    let spare = this.spare();
+  /** Round 13 V1: the lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
+  layout(extras: { lyricsLane: boolean; lyricsStrip: boolean } = { lyricsLane: false, lyricsStrip: false }): LayoutView {
+    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0);
+    const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane };
+    if (!extras.lyricsStrip || this.spare() < METER_SLIM) return without;
+    const withStrip = this.taking(rows, METER_SLIM);
+    if (withStrip.arrangeOverview !== without.arrangeOverview) return without;
+    return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true };
+  }
+
+  private taking(rows: number, taken: number): LayoutView {
+    let spare = this.spare() - taken;
     const heights = new Map<Band, number>();
     // Newest first: it grows first.
     for (const band of [...this.bottom].reverse()) {
@@ -247,11 +260,13 @@ export class FakeBands {
     return {
       meter: this.meterHeight() === METER_FULL ? "full" : "slim",
       arrangeHeight,
-      arrangeOverview: arrangeHeight < ARRANGE_ROWS,
+      arrangeOverview: arrangeHeight < rows,
       lower: BOTTOM_ORDER.filter((b) => heights.has(b)).map((band) => ({ band, height: heights.get(band)! })),
       rightOpen: [...this.side],
       rightFront: this.side.at(-1) ?? null,
       showBackHint: this.bottom.length > 0,
+      lyricsLane: false,
+      lyricsStrip: false,
     };
   }
 }
@@ -594,6 +609,7 @@ export function fakeState(): AppState {
       selected: null,
       renaming: null,
       open: false,
+      lyrics: [],
     },
     automation: { folded: [], armed: [], writing: [], held: [], selected: null },
     history: { total: 0, redo: 0, current: 0, newest: 0 },
@@ -644,6 +660,8 @@ export function fakeState(): AppState {
       spectrum: true,
       monoListen: false,
       language: "ja",
+      lyricsLane: false,
+      lyricsBig: true,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -2461,7 +2479,7 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   state.workspace.viewportWidth = viewport.width;
   state.workspace.viewportHeight = viewport.height;
   state.workspace.unfitScales = unfit;
-  state.workspace.layout = bands.layout();
+  state.workspace.layout = bands.layout(fakeLyricsExtras(state));
   def.after?.(state);
   if (theme) state.workspace.theme = theme;
   state.song = withMuteSets(settleSong(state.song));
@@ -3420,6 +3438,24 @@ SCENES.vocalMonitorOn = {
   setup: (s) => vocalSong(s, { armed: true, monitor: true, selected: true }),
   after: (s) => (s.status.message = { id: "monitorFirstOn", latencyMs: 13 }),
   meters: { ...QUIET, mics: [micAt(-18)] },
+};
+
+// Round 13 V1 (not from a mock; the proposal's picture): the vocal track while the song plays, four lyric lines in the lane under the
+// ruler, the second chosen; the strip under the input meter shows it with its first characters lit, and the next line on the right.
+SCENES.r13V1 = {
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    s.timeline.lyrics = [
+      { id: 901, tick: 0, text: "きみのこえがとどくまで" },
+      { id: 902, tick: 2 * BAR, text: "あしたのそらへ" },
+      { id: 903, tick: 4 * BAR, text: "ほら いま" },
+      { id: 904, tick: 6 * BAR, text: "はしりだそう" },
+    ];
+    s.timeline.selected = { kind: "lyric", id: 902 };
+    s.transport.state = "playing";
+    s.transport.position = 0;
+  },
+  meters: { ...QUIET, mics: [micAt(-20)], position: { tick: 2 * BAR + BAR, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
 };
 
 // The input reached 0 dB: the right end of the meter and the dB reading are rec.
@@ -6108,7 +6144,8 @@ export function createFakeTransport(initial?: AppState): Transport {
       const round10 =
         reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
         reduceArp(state, command) ??
-        reduceMuteSets(state, command);
+        reduceMuteSets(state, command) ??
+        reduceLyrics(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;
@@ -6169,6 +6206,15 @@ export function createFakeTransport(initial?: AppState): Transport {
           if (at >= 0) changes.splice(at, 1);
           changes.push({ section: "status", value: { message: said } });
         }
+      }
+      // Round 13 V1: the lyrics lane and strip follow the lines, the settings and the transport.
+      const after = { ...state } as AppState;
+      for (const c of changes) (after as Record<string, unknown>)[c.section] = c.value;
+      const laid = bands.layout(fakeLyricsExtras(after));
+      if (JSON.stringify(laid) !== JSON.stringify(after.workspace.layout)) {
+        const at = changes.findIndex((c) => c.section === "workspace");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "workspace", value: { ...after.workspace, layout: laid } });
       }
       land(changes);
       if (state.sounds.fetch.state === "fetching") fetchTimer ??= setInterval(fetchTick, FETCH_TICK_MS);

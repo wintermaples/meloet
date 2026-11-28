@@ -2965,6 +2965,7 @@ mod clips;
 mod comp;
 mod history;
 pub mod keynames;
+mod lyrics;
 mod mix;
 pub(crate) mod mixer;
 mod mixsync;

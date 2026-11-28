@@ -107,5 +107,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "recallMuteSet",
   "deleteMuteSet",
   "renameMuteSet",
-  "batch"
+  "batch",
+  "writeLyric",
+  "editLyric",
+  "moveLyric",
+  "deleteLyric",
+  "pasteLyrics"
 ];

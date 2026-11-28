@@ -348,6 +348,9 @@ impl Play {
                 TimelineRef::TempoPoint { tick } => timeline_edit::delete_tempo_point(doc, tick),
                 TimelineRef::MeterChange { bar } => timeline_edit::delete_meter_change(doc, bar),
                 TimelineRef::Marker { id } => timeline_edit::delete_marker(doc, MarkerId(id)),
+                TimelineRef::Lyric { id } => {
+                    meloet_model::lyrics::delete_lyric(doc, meloet_model::LyricId(id))
+                }
             }
             .map(drop),
             C::RenameMarker { id, name } => {

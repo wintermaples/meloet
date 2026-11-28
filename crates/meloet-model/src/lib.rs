@@ -14,6 +14,7 @@ pub mod history;
 mod id_book;
 pub mod instrument;
 pub mod knobs;
+pub mod lyrics;
 pub mod mixer;
 pub mod mute_sets;
 pub mod names;
@@ -62,6 +63,7 @@ pub use instrument::{
     PluginOutputs, PluginRef, SF2_DRUM_BANK, Sf2Ref,
 };
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobs, knob_usable};
+pub use lyrics::{LAST_LINE_BARS, LYRIC_CHARS_MAX, Lyric, LyricId};
 pub use mixer::{
     Bus, Channel, Gain, INSERT_SLOTS, Insert, InsertId, Inserts, Pan, PluginChange, PluginPlace,
     Return, Sends, StripId,

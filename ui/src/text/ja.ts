@@ -1564,6 +1564,9 @@ export const texts = {
   "arrange.title": e("アレンジ", "mock:F-Empty"),
   "arrange.grid": e("グリッド", "mock:F-Empty"),
   "arrange.marker": e("マーカー", "mock:F-Empty"),
+  // Round 13 V1: the lyrics lane under the ruler, and the strip under the input meter while playing.
+  "arrange.lyrics": e("歌詞", "user:2026-11-29"),
+  "lyrics.next": e("つぎ：{text}", "builder:2026-11-29", { text: "あしたのそらへ" }),
   "arrange.tempoChanges": e("テンポ ・ 拍子の変更", "mock:F-Empty"),
   "arrange.changeCount": e("{count} 件", "mock:F-Empty", { count: "0" }),
   "arrange.mute": e("ミュート", "mock:F-Empty"),
@@ -2120,6 +2123,8 @@ export const texts = {
   "menu.scale": e("拡大率", "user:2026-11-18"),
   "menu.theme": e("テーマ", "user:2026-11-23"),
   "menu.spectrum": e("音の動きを見せる", "user:2026-11-23"),
+  "menu.lyricsLane": e("歌詞の帯", "user:2026-11-29"),
+  "menu.lyricsBig": e("再生中に歌詞を大きく出す", "user:2026-11-29"),
   "theme.dark": e("ダーク", "user:2026-11-23"),
   "theme.light": e("ライト", "user:2026-11-23"),
   "theme.pinkDark": e("桜 ・ ダーク", "user:2026-11-24"),
@@ -2159,6 +2164,11 @@ export const texts = {
   "menu.renameClip": e("名前を変える", "spec:3"),
   "menu.createClipHere": e("ここにクリップを作る", "spec:3"),
   "menu.addMarkerHere": e("ここにマーカーを足す", "spec:3"),
+  "menu.pasteLyrics": e("歌詞を貼る…", "user:2026-11-29"),
+  "menu.editLyric": e("歌詞を直す", "builder:2026-11-29"),
+  "lyrics.pasteHint": e("1 行ずつ、1 小節ごとに並べます。空の行はとばします。", "builder:2026-11-29"),
+  "lyrics.paste": e("貼る", "builder:2026-11-29"),
+  "lyrics.readPaste": e("{count} 行を {bar} 小節目から並べます", "builder:2026-11-29", { count: "12", bar: "5" }),
   "menu.splitClip": e("クリップを切る", "spec:3"),
   "menu.joinClips": e("クリップをつなげる", "spec:3"),
   // Round 12 A1: repeating clips (the handle at the right end of the name strip, and the menus' row with its box).
@@ -2357,6 +2367,7 @@ export const texts = {
   "history.controlPoints": e("{control} ・ {count} 点", "spec:3", { control: "サステイン", count: "4" }),
   "history.color": e("{track} ・ 色 {color}", "spec:3", { track: "4 パッド", color: "3" }),
   "history.section": e("{name} ・ {bars} 小節", "builder:2026-11-24", { name: "A メロ", bars: "8" }),
+  "history.lines": e("{count} 行", "builder:2026-11-29", { count: "12" }),
   "history.soundReplaced": e("{track} ・ {from} → {to}", "spec:3", { track: "1 ピアノ", from: "グランドピアノ", to: "オルガン" }),
   // Input list of a vocal track (spec 3, the vocal track head).
   "vocal.input.mono1": e("入口 1 ・ モノ", "spec:3"),
@@ -3207,6 +3218,11 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   renameMuteSet: e("ミュートのセットの名前を変える", "user:2026-11-24"),
   // A batch of the AI link: how many steps it made one.
   batch: e("まとめて変える（{count} 個）", "user:2026-11-24", { count: "15" }),
+  writeLyric: e("歌詞を書く", "user:2026-11-29"),
+  editLyric: e("歌詞を直す", "user:2026-11-29"),
+  moveLyric: e("歌詞を動かす", "user:2026-11-29"),
+  deleteLyric: e("歌詞を消す", "user:2026-11-29"),
+  pasteLyrics: e("歌詞を貼る", "user:2026-11-29"),
 };
 
 export interface Term {

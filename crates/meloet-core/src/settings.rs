@@ -32,6 +32,8 @@ pub struct Settings {
     pub export_artist: String,
     /// 「表示 ▸ 音の動きを見せる」 (round 12, E7; `Command::SetSpectrum`).
     pub spectrum: bool,
+    /// Round 13 V1: 「表示 ▸ 歌詞の帯」 and 「表示 ▸ 再生中に歌詞を大きく出す」.
+    pub lyrics: LyricsSettings,
     /// 「ことば / Language」 (round 12, D4; `Command::SetLanguage`). `None`: not chosen yet, the
     /// PC's language decides.
     pub language: Option<Language>,
@@ -173,6 +175,24 @@ impl Default for ShelfSettings {
 }
 
 pub const DEFAULT_COUNT_IN_BARS: u8 = 1;
+
+/// Round 13 V1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LyricsSettings {
+    /// 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane even in a song with no lines.
+    pub lane: bool,
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+    pub big: bool,
+}
+
+impl Default for LyricsSettings {
+    fn default() -> Self {
+        LyricsSettings {
+            lane: false,
+            big: true,
+        }
+    }
+}
 /// Spec 3: 「お気に入りの印は、はじめはグランドピアノとスタジオキットについている」.
 pub const DEFAULT_FAVORITES: [BuiltinInstrument; 2] =
     [BuiltinInstrument::GrandPiano, BuiltinInstrument::StudioKit];
@@ -187,6 +207,7 @@ impl Default for Settings {
             note_glow: true,
             export_artist: String::new(),
             spectrum: true,
+            lyrics: LyricsSettings::default(),
             language: None,
             metronome: false,
             click: ClickSettings::default(),
@@ -224,6 +245,10 @@ struct OnDisk {
     export_artist: String,
     #[serde(default = "yes")]
     spectrum: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lyrics_lane: bool,
+    #[serde(default = "yes")]
+    lyrics_big: bool,
     /// `"ja"` or `"en"`; missing, or a name this meloet does not know: not chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     language: Option<String>,
@@ -436,6 +461,10 @@ pub fn load(dir: &Path) -> Settings {
             note_glow: disk.note_glow,
             export_artist: disk.export_artist,
             spectrum: disk.spectrum,
+            lyrics: LyricsSettings {
+                lane: disk.lyrics_lane,
+                big: disk.lyrics_big,
+            },
             language: disk.language.as_deref().and_then(Language::from_name),
             metronome: disk.metronome,
             count_in_bars: if crate::play::COUNT_IN_BARS.contains(&disk.count_in_bars) {
@@ -492,6 +521,8 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         note_glow: settings.note_glow,
         export_artist: settings.export_artist.clone(),
         spectrum: settings.spectrum,
+        lyrics_lane: settings.lyrics.lane,
+        lyrics_big: settings.lyrics.big,
         language: settings.language.map(|l| l.name().to_owned()),
         metronome: settings.metronome,
         click_volume_db: Some(settings.click.volume_db),
@@ -642,6 +673,10 @@ mod tests {
             note_glow: false,
             export_artist: "わたし".into(),
             spectrum: false,
+            lyrics: LyricsSettings {
+                lane: true,
+                big: false,
+            },
             language: Some(Language::En),
             metronome: true,
             click: ClickSettings {
@@ -760,6 +795,7 @@ mod tests {
                 note_glow: true,
                 export_artist: String::new(),
                 spectrum: true,
+                lyrics: LyricsSettings::default(),
                 language: None,
                 metronome: false,
                 click: ClickSettings {
@@ -864,6 +900,27 @@ mod tests {
             let settings = Settings {
                 language,
                 spectrum: false,
+                ..Settings::default()
+            };
+            save(&dir, &settings).unwrap();
+            assert_eq!(load(&dir), settings);
+        }
+    }
+
+    /// Round 13 V1: missing, the lane is off and the big lyrics on.
+    #[test]
+    fn the_lyrics_settings_read_back() {
+        let dir = temp_dir("lyrics");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version":1,"output":null,"scale":100}"#,
+        )
+        .unwrap();
+        let loaded = load(&dir).lyrics;
+        assert_eq!((loaded.lane, loaded.big), (false, true));
+        for (lane, big) in [(true, true), (false, false), (true, false)] {
+            let settings = Settings {
+                lyrics: LyricsSettings { lane, big },
                 ..Settings::default()
             };
             save(&dir, &settings).unwrap();

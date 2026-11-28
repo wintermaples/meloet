@@ -408,20 +408,21 @@ impl Play {
 
     /// The name of a parameter a lane moves. The names are gathered at the end of an input;
     /// for a lane made within it, the table of the panel is looked at.
-    fn plugin_param_name(&self, place: PluginPlace, param: u32) -> Option<String> {
+    pub(super) fn plugin_param_name(&self, place: PluginPlace, param: u32) -> Option<String> {
         let known = (self.doc().plugin(place)).and_then(|p| self.auto.names.get(&p.key, param));
         known.or_else(|| self.shown_param(place, param).map(|row| row.name.clone()))
     }
 
-    /// The lanes of the song that move a parameter of a plugin: the plugin's key and its
-    /// own number for the parameter.
+    /// The lanes of the song that move a parameter of a plugin, and the keyboard knobs that
+    /// do (round 13 P5): the plugin's key and its own number for the parameter.
     fn plugin_lanes(&self) -> impl Iterator<Item = (&Arc<str>, u32)> {
-        self.doc().tracks.iter().flat_map(move |t| {
+        let lanes = self.doc().tracks.iter().flat_map(move |t| {
             t.automation.iter().filter_map(move |l| {
                 let (place, param) = self.plugin_of_lane(t.id, l.target)?;
                 Some((&self.doc().plugin(place)?.key, param))
             })
-        })
+        });
+        lanes.chain(self.knob_plugin_params())
     }
 
     /// Gathers the names of the parameters that have lanes and no name yet.

@@ -208,6 +208,7 @@ fn notes_controllers_and_bend_arrive_in_order() {
         let (got, t_us) = wait_for(&rx, |m| match m {
             MidiMessage::Event {
                 keyboard,
+                channel: 0,
                 event,
                 t_us,
             } if *keyboard == id => Some((*event, *t_us)),
@@ -219,6 +220,34 @@ fn notes_controllers_and_bend_arrive_in_order() {
             "the time is on the monotonic clock"
         );
     }
+    input.stop();
+}
+
+#[test]
+fn the_channel_comes_with_the_event() {
+    if sequencer_missing() {
+        return;
+    }
+    let name = unique("channel");
+    let keys = VirtualKeyboard::open(&name).unwrap();
+    let (input, rx) = start(only(&name));
+    let id = wait_for(&rx, added(&name)).id;
+    wait_for(&rx, |m| (*m == MidiMessage::Ready).then_some(()));
+    let knob = MidiEvent::Control {
+        controller: 21,
+        value: 64,
+    };
+    keys.send_on(9, knob).unwrap();
+    let got = wait_for(&rx, |m| match m {
+        MidiMessage::Event {
+            keyboard,
+            channel,
+            event,
+            ..
+        } if *keyboard == id => Some((*channel, *event)),
+        _ => None,
+    });
+    assert_eq!(got, (9, knob));
     input.stop();
 }
 
@@ -274,6 +303,7 @@ fn button_port_notes_come_as_buttons_and_never_as_keys() {
             },
             MidiMessage::Event {
                 keyboard: id.clone(),
+                channel: 0,
                 event: press(61),
                 t_us: match &got[2] {
                     MidiMessage::Event { t_us, .. } => *t_us,
@@ -368,6 +398,7 @@ fn vkeys_tool_plays_and_logs_what_it_sent() {
                 keyboard,
                 event,
                 t_us,
+                ..
             } if *keyboard == id => Some((*event, *t_us)),
             _ => None,
         }));

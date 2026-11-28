@@ -2231,6 +2231,18 @@ export const texts = {
   // E2 (round 12): the arpeggio of the track the keyboards play (the input meter, its ▾ window, the mixer strip).
   "input.arp": e("アルペジオ", "user:2026-11-23"),
   "input.arpMenu": e("アルペジオの設定", "builder:2026-11-24"),
+  // P5 (round 13): keyboard knobs. The row of the right-click menus of a fader, a pan, a send, a parameter row and the
+  // master's fader; the status line while waiting; the list at the right end of the input meter (spec 3, "Rules added in round 13").
+  "knob.learn": e("鍵盤のつまみで動かす", "user:2026-11-29"),
+  "msg.knobLearning": e("鍵盤のつまみを回してください（Esc でやめる）", "user:2026-11-29"),
+  "msg.knobTied": e("つまみを割り当てました：{tie}", "builder:2026-11-29", { tie: "CC 21 → 2 歌 の音量" }),
+  "knob.count": e("つまみ：{count} つ", "user:2026-11-29", { count: "3" }),
+  "knob.listLabel": e("鍵盤のつまみ", "builder:2026-11-29"),
+  "knob.tie": e("{cc} → {strip} の{what}", "user:2026-11-29", { cc: "CC 21", strip: "2 歌", what: "音量" }),
+  "knob.cc": e("CC {cc}", "user:2026-11-29", { cc: "21" }),
+  // A knob on another channel than the first: the same number on two channels are two knobs.
+  "knob.ccChannel": e("CC {cc}（チャンネル {channel}）", "builder:2026-11-29", { cc: "21", channel: "2" }),
+  "knob.remove": e("外す", "user:2026-11-29"),
   // The 「再生」 menu row for the same on/off as 「アルペジオ」 (B-98-6, the lead's proposal chosen by the owner).
   "menu.arp": e("アルペジオ", "user:2026-11-24"),
   "arp.on": e("オン", "user:2026-11-23"),
@@ -3292,6 +3304,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   recallMuteSet: e("ミュートのセットを呼び出す", "user:2026-11-24"),
   deleteMuteSet: e("ミュートのセットを消す", "user:2026-11-24"),
   renameMuteSet: e("ミュートのセットの名前を変える", "user:2026-11-24"),
+  assignKnob: e("つまみを割り当てる", "user:2026-11-29"),
+  removeKnob: e("つまみを外す", "user:2026-11-29"),
   // A batch of the AI link: how many steps it made one.
   batch: e("まとめて変える（{count} 個）", "user:2026-11-24", { count: "15" }),
   writeLyric: e("歌詞を書く", "user:2026-11-29"),

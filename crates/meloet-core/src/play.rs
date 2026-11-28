@@ -3059,6 +3059,7 @@ mod seats;
 mod shelf;
 mod sounds;
 mod step;
+pub(crate) mod ties;
 mod timeline;
 mod tracks;
 pub(crate) mod vocal;
@@ -3096,3 +3097,5 @@ mod punch_tests;
 mod roll_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod ties_tests;

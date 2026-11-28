@@ -10,8 +10,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BarSpan, ControlKind, EffectKind, EffectName, LaneName, SendBus, SoundKnob, SoundName,
-    TrackRef, VocalInput,
+    BarSpan, ControlKind, EffectKind, EffectName, KnobTieName, LaneName, SendBus, SoundKnob,
+    SoundName, TrackRef, VocalInput,
 };
 
 /// The section `history`.
@@ -254,6 +254,12 @@ pub enum StepName {
     // round 13 V5
     /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
     FixPitch,
+    // round 13 P5
+    /// `Command::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
+    AssignKnob,
+    // round 13 P5
+    /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
+    RemoveKnob,
 }
 
 impl StepName {
@@ -374,6 +380,8 @@ impl StepName {
             RecallMuteSet,
             DeleteMuteSet,
             RenameMuteSet,
+            AssignKnob,
+            RemoveKnob,
             Batch { count: 15 },
             Strum,
             JitterStarts,
@@ -505,7 +513,9 @@ impl StepName {
                 | MoveLyric
                 | DeleteLyric
                 | PasteLyrics
-                | FixPitch => {}
+                | FixPitch
+                | AssignKnob
+                | RemoveKnob => {}
             }
         }
         all
@@ -698,6 +708,11 @@ pub enum StepWhat {
     /// `StepName::PasteLyrics`: how many lines were put in.
     Lines {
         count: u32,
+    },
+    // round 13 P5
+    /// 「CC 21 → 2 歌 の音量」 (`StepName::AssignKnob`, `StepName::RemoveKnob`).
+    Knob {
+        tie: KnobTieName,
     },
 }
 

@@ -385,6 +385,12 @@ BOARDS = {
     # sets and of a batch of the AI link.
     "mixerMuteSets": None,
     "mixerMuteSetsFull": None,
+    # Round 13 P5 (no mock): three keyboard knobs, 「つまみ：3 つ ▾」 and its list, the right-click of a fader, waiting for a knob, a knob tied.
+    "r13P5": None,
+    "r13P5List": None,
+    "r13P5Menu": None,
+    "r13P5Learning": None,
+    "r13P5Tied": None,
     "mixerMuteSetsMenu": None,
     "mixerMuteSetsRename": None,
     "mixerMuteSetsSaving": None,
@@ -569,6 +575,15 @@ await new Promise((r) => setTimeout(r, 200));
 PRESS_ENTER_IN_REPEAT_BOX = """
 document.querySelector('[data-test="repeat-count-field"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 300));
+"""
+
+
+# Round 13 P5: right-clicks the fader of the third strip.
+CONTEXT_FADER = """
+const fader = document.querySelectorAll('[data-test="mixer-fader"]')[2];
+const r = fader.getBoundingClientRect();
+fader.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 4, clientY: r.top + 40 }));
+await new Promise((r) => setTimeout(r, 100));
 """
 
 
@@ -896,6 +911,8 @@ CLICKS = {
     # P4 (round 12): 「パターン ▾」 of the piano roll opened on a drum track; on 「1 ピアノ」 it is 「使えない」 (the pointer on it
     # shows the tip).
     "patternMenu": ("patternMenu", '[data-test="pr-pattern-open"]'),
+    "r13P5List": ("r13P5", '[data-test="knob-ties"]'),
+    "r13P5Menu": ("r13P5", "js:" + CONTEXT_FADER),
     "patternKeysMissing": ("patternKeysMissing", '[data-test="pr-pattern-open"]'),
     "r13V1Edit": ("r13V1", "js:" + EDIT_LYRIC),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
@@ -986,6 +1003,11 @@ ONLY = {
     "r13V1": [(1280, 800, 100), (1280, 800, 125)],
     "r13V1Edit": [(1280, 800, 100)],
     "r13V1Paste": [(1280, 800, 100)],
+    "r13P5": [(1280, 800, 100)],
+    "r13P5List": [(1280, 800, 100)],
+    "r13P5Menu": [(1280, 800, 100)],
+    "r13P5Learning": [(1280, 800, 100)],
+    "r13P5Tied": [(1280, 800, 100)],
     "shelfSearch": [(1280, 800, 100)],
     "shelfPlugins": [(1280, 800, 100)],
     "pluginLoading": [(1280, 800, 100)],

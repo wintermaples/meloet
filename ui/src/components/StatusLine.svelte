@@ -35,7 +35,7 @@
   import { keyList } from "./keylist/keyList.svelte";
   import { runShown } from "./export/exportText";
   import { gridText, msText, noteLengthText, pitchClassName, rangeText, scaleName, tempoText, termParts, textParts, type TextPart } from "./format";
-  import { laneNameText, stepNameText, stepWhatText } from "./history/stepText";
+  import { knobTieText, laneNameText, stepNameText, stepWhatText } from "./history/stepText";
   import { laneAddOpenFor } from "./automation/laneAdd.svelte";
   import { stripName } from "./mixer/stripName";
   import { paramName, valueText } from "./params/paramRows";
@@ -462,6 +462,10 @@
         return plain("msg.patternNeedsFourFour");
       case "patternKeysMissing":
         return plain("msg.patternKeysMissing", { count: m.count });
+      case "knobLearning":
+        return plain("msg.knobLearning");
+      case "knobTied":
+        return plain("msg.knobTied", { tie: knobTieText(m.tie, app) });
       case "notesNotResized":
         return plain("msg.notesNotResized");
       case "outputChosen":

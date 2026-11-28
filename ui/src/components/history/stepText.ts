@@ -2,7 +2,7 @@
 // the values that fill 「（何を）」, and the text is made here. Pure functions that do not know the DOM.
 
 import { EFFECT_PARAMS } from "../../bridge/types";
-import type { EffectName, HistoryRow, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
+import type { EffectName, HistoryRow, KnobTieName, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
 import { fill, stepNameText as rawStepName, t, textLanguage } from "../../text";
 import { gridText, tempoText } from "../format";
 import { noteName } from "../meterFormat";
@@ -52,6 +52,12 @@ export function laneNameText(name: LaneName): string {
     case "knob":
       return t(`knob.${name.knob}`);
   }
+}
+
+/** A keyboard knob and what it moves (「CC 21 → 2 歌 の音量」; round 13 P5). The channel is named when it is not the first. */
+export function knobTieText(tie: KnobTieName, ctx: StepContext): string {
+  const cc = tie.channel === 0 ? t("knob.cc", { cc: tie.cc }) : t("knob.ccChannel", { cc: tie.cc, channel: tie.channel + 1 });
+  return t("knob.tie", { cc, strip: stripText(tie.strip, ctx), what: laneNameText(tie.what) });
 }
 
 /** The step name (「ノートを動かす」「コンプレッサーの「しきい値」を変える」). */
@@ -171,6 +177,8 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       return t("history.section", { name: what.name, bars: what.bars });
     case "lines":
       return t("history.lines", { count: what.count });
+    case "knob":
+      return knobTieText(what.tie, ctx);
   }
 }
 

@@ -613,6 +613,17 @@ pub enum StepKind {
     PasteLyrics {
         count: usize,
     },
+    // round 13 P5
+    /// 「つまみを割り当てる」: the tie is in the `Doc` after the step.
+    AssignKnob {
+        channel: u8,
+        cc: u8,
+    },
+    /// 「つまみを外す」: the tie is in the `Doc` before the step.
+    RemoveKnob {
+        channel: u8,
+        cc: u8,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -694,7 +705,9 @@ impl History {
     /// Puts `edit.doc` in `doc` as a new step. Steps that could be redone are dropped. The new
     /// `Doc` gives out no id given out before, even by a `Doc` it does not come from.
     pub fn apply(&mut self, doc: &mut Doc, edit: Edit) {
-        let before = std::mem::replace(doc, edit.doc);
+        let mut new = edit.doc;
+        crate::ties::drop_gone_ties(doc, &mut new);
+        let before = std::mem::replace(doc, new);
         self.next_id = self.next_id.max(before.next_id).max(doc.next_id);
         doc.next_id = self.next_id;
         self.undo.push(Step {
@@ -715,6 +728,8 @@ impl History {
             return false;
         }
         self.next_id = self.next_id.max(doc.next_id).max(new.next_id);
+        let mut new = new;
+        crate::ties::drop_gone_ties(doc, &mut new);
         *doc = new;
         doc.next_id = self.next_id;
         self.version = self.next_version;

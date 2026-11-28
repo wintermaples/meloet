@@ -25,6 +25,7 @@ mod params;
 mod patterns;
 mod presets;
 mod r13_p11;
+mod r13_p5;
 mod r13_v1;
 mod r13_v2;
 mod r13_v5;
@@ -82,6 +83,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_p5::{KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieName, KnobTieView};
 pub use r13_p11::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
 };
@@ -1916,6 +1918,26 @@ pub enum Command {
         effects: MonitorEffects,
         commit: bool,
     },
+    // round 13 P5
+    /// 「鍵盤のつまみで動かす」 of the right-click menu of a fader, a pan, a send knob, a
+    /// parameter row or the master's fader: the next control change of a keyboard (channel
+    /// and number) is tied to `target` (`KeyboardsView::knob_learning`; the status line says
+    /// `StatusMessage::KnobLearning`). The tie is one step (「つまみを割り当てる」); a knob that
+    /// moved something else moves `target` now, and a knob that moved `target` lets go of it.
+    /// Not while counting in or recording. Nothing for a target the song does not have.
+    LearnKnob {
+        target: KnobTarget,
+    },
+    // round 13 P5
+    /// Esc while `KeyboardsView::knob_learning`: nothing is tied.
+    CancelKnobLearn,
+    // round 13 P5
+    /// 「外す」 of a row of 「つまみ：3 つ ▾」: one step (「つまみを外す」). Not while counting in
+    /// or recording. Nothing for a knob that moves nothing.
+    RemoveKnobTie {
+        channel: u8,
+        cc: u8,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2495,6 +2517,9 @@ pub struct SongView {
     // round 13 V4
     /// 「パンチ」.
     pub punch_on: bool,
+    // round 13 P5
+    /// The keyboard knobs (「つまみ：3 つ ▾」), in the order they were tied.
+    pub knob_ties: Vec<KnobTieView>,
 }
 
 /// The song against its file.
@@ -3288,6 +3313,10 @@ pub struct KeyboardsView {
     /// R2 「キーで弾く」 is on (`Command::TypedKeys`): `list` then has 「パソコンのキーボード」
     /// with the id `TYPED_KEYBOARD_ID`.
     pub typed_keys: bool,
+    // round 13 P5
+    /// `Command::LearnKnob` waits for a knob to be turned for this target; Esc sends
+    /// `Command::CancelKnobLearn`.
+    pub knob_learning: Option<KnobTarget>,
 }
 
 /// `value` 1..=127, kept while off; 100 until the user changes it.
@@ -4323,6 +4352,14 @@ pub enum StatusMessage {
     /// `Command::KeepPluginFavorite` kept the plugin: 「「（名前）」をお気に入りに残しました」.
     PluginFavoriteKept {
         name: String,
+    },
+    // round 13 P5
+    /// 「鍵盤のつまみを回してください（Esc でやめる）」, while `KeyboardsView::knob_learning`.
+    KnobLearning,
+    // round 13 P5
+    /// The knob that was turned is tied: 「つまみを割り当てました：CC 21 → 2 歌 の音量」.
+    KnobTied {
+        tie: KnobTieName,
     },
 }
 

@@ -465,7 +465,7 @@ impl Play {
     /// another one is over, what the plugin's window changed until now is a step of its
     /// own, and a plugin the song has "as it starts" says what that is. So the state the
     /// step is made of holds this one change.
-    fn before_param(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
+    pub(super) fn before_param(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
         self.cancel_plugin_drags(effects);
         self.cut_visit(ticket, effects);
         self.want_base(ticket, effects);
@@ -478,7 +478,7 @@ impl Play {
 
     /// The panel set a parameter for good: the plugin's state is asked for, and the answer
     /// makes the step.
-    fn param_set(&mut self, ticket: u64, param: u32, effects: &mut Vec<Effect>) {
+    pub(super) fn param_set(&mut self, ticket: u64, param: u32, effects: &mut Vec<Effect>) {
         let puts = self.plugs.of(ticket).map_or(0, |plug| plug.puts);
         let ai = None;
         effects.push(Effect::AskPlugin {

@@ -15,6 +15,7 @@ use crate::monitor::MonitorFx;
 use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
 use crate::tempo_map::Timeline;
+use crate::ties::KnobTie;
 use crate::time::{Meter, Tempo, TickRange};
 use crate::{InstrumentRef, TrackColor, TrackId};
 
@@ -373,6 +374,9 @@ pub struct Doc {
     pub audio: Arc<Vec<Arc<AudioSource>>>,
     /// The next clip, take, marker, insert or audio id to give out.
     pub next_id: u32,
+    // round 13 P5
+    /// The keyboard knobs, in the order they were tied (`ties`).
+    pub knob_ties: Arc<Vec<KnobTie>>,
 }
 
 impl Doc {
@@ -412,6 +416,7 @@ impl Doc {
             master_lanes: Vec::new(),
             audio: Arc::default(),
             next_id: mixer::NEW_SONG_NEXT_ID,
+            knob_ties: Arc::default(),
         }
     }
 

@@ -296,3 +296,7 @@ export type { StrumFrom } from "./generated/StrumFrom";
 export type { PluginFavoriteView } from "./generated/PluginFavoriteView";
 export type { PluginFavoritesView } from "./generated/PluginFavoritesView";
 export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./generated/pluginFavorites";
+// Round 13 P5: keyboard knobs.
+export type { KnobTarget } from "./generated/KnobTarget";
+export type { KnobTieName } from "./generated/KnobTieName";
+export type { KnobTieView } from "./generated/KnobTieView";

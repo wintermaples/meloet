@@ -280,6 +280,8 @@ fn every_step_kind() -> Vec<StepKind> {
             lyric: meloet_model::LyricId(9),
         },
         PasteLyrics { count: 3 },
+        AssignKnob { channel: 0, cc: 21 },
+        RemoveKnob { channel: 0, cc: 21 },
     ];
     for kind in &all {
         match kind {
@@ -406,7 +408,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | EditLyric { .. }
             | MoveLyric { .. }
             | DeleteLyric { .. }
-            | PasteLyrics { .. } => {}
+            | PasteLyrics { .. }
+            | AssignKnob { .. }
+            | RemoveKnob { .. } => {}
         }
     }
     all

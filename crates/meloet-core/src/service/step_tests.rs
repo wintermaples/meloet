@@ -34,6 +34,7 @@ fn a_keyboards_keys_are_said_only_while_it_is_on_with_no_output_too() {
     let mut sink = links.midi_sink(parts.midi_in);
     let event = |event| MidiMessage::Event {
         keyboard: "a".into(),
+        channel: 0,
         event,
         t_us: 1_000,
     };

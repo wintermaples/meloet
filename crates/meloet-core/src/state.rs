@@ -9,6 +9,7 @@ mod export;
 mod pack;
 mod recovery;
 mod songs;
+mod ties;
 mod typed;
 mod updates;
 mod vocal;
@@ -107,6 +108,19 @@ pub enum Input {
     /// A keyboard's fader (CC 7) moved to `value`, 0..=127.
     KeyboardFader {
         value: u8,
+    },
+    // round 13 P5
+    /// A tied keyboard knob was turned to `value`, 0..=127: its newest value.
+    KeyboardKnob {
+        channel: u8,
+        cc: u8,
+        value: u8,
+    },
+    // round 13 P5
+    /// The first knob turned while `Command::LearnKnob` waited.
+    KnobLearned {
+        channel: u8,
+        cc: u8,
     },
     Devices(DevicesPicture),
     /// The answer to [`Effect::OpenOutput`].
@@ -836,6 +850,8 @@ pub struct Model {
     /// A meloet setting, not part of the song.
     velocity_fixed: VelocityFixed,
     fader: buttons::Fader,
+    // round 13 P5
+    knobs: ties::Knobs,
     /// The starred instruments of the shelf. A meloet setting too.
     favorites: Vec<BuiltinInstrument>,
     plugins: Plugins,
@@ -989,6 +1005,7 @@ impl Model {
                 value: settings.fixed_velocity.clamp(1, 127),
             },
             fader: buttons::Fader::default(),
+            knobs: ties::Knobs::default(),
             favorites: settings.favorites,
             plugins: Plugins::new(|name| std::env::var_os(name), settings.plugin_places),
             catalog: Catalog::new(settings.shelf),
@@ -1121,6 +1138,10 @@ impl Model {
                 }
             }
             Input::KeyboardFader { value } => self.keyboard_fader(value, &mut effects),
+            Input::KeyboardKnob { channel, cc, value } => {
+                self.keyboard_knob(channel, cc, value, &mut effects);
+            }
+            Input::KnobLearned { channel, cc } => self.knob_learned(channel, cc, &mut effects),
             Input::Devices(mut picture) => {
                 sort_for_choice(&mut picture.outputs);
                 self.devices = Some(picture);
@@ -1232,6 +1253,7 @@ impl Model {
                 // The fader's step waits for the batch, as the person's intents do.
                 if !self.ai_batch_open() {
                     self.fader_due(&mut effects);
+                    self.knob_due(&mut effects);
                 }
                 self.play.overdub_due(&mut effects);
             }
@@ -2211,10 +2233,17 @@ impl Model {
                 self.say(|p| p.restore_lane(home, target, effects));
             }
             Command::HistoryJump { index, step } => {
+                self.commit_knobs(effects);
                 self.notice = self.play.history_jump(index, step, effects);
             }
-            Command::Undo => self.notice = self.play.undo(effects),
-            Command::Redo => self.notice = self.play.redo(effects),
+            Command::Undo => {
+                self.commit_knobs(effects);
+                self.notice = self.play.undo(effects);
+            }
+            Command::Redo => {
+                self.commit_knobs(effects);
+                self.notice = self.play.redo(effects);
+            }
             Command::NewSong => self.new_song(effects),
             Command::OpenSong => self.open_song(effects),
             Command::SaveSong => self.save_song(effects),
@@ -2721,6 +2750,11 @@ impl Model {
             }
             Command::SetStepInput { on } => self.play.set_step_input(on),
             Command::StepPlayLine { forward } => self.play.step_play_line(forward, effects),
+            Command::LearnKnob { target } => self.learn_knob(target, effects),
+            Command::CancelKnobLearn => self.cancel_knob_learn(),
+            Command::RemoveKnobTie { channel, cc } => {
+                self.play.remove_knob_tie(channel, cc, effects);
+            }
         }
         None
     }
@@ -3101,7 +3135,10 @@ impl Model {
     pub fn wake_at_us(&self) -> Option<u64> {
         let waits = match self.ai_batch_due_us() {
             Some(due) => Some(due),
-            None => self.fader_wake_us(),
+            None => [self.fader_wake_us(), self.knob_wake_us()]
+                .into_iter()
+                .flatten()
+                .min(),
         };
         [self.play.wake_at_us(), waits].into_iter().flatten().min()
     }
@@ -3271,6 +3308,7 @@ impl Model {
                 input_stopped: self.midi_restarting.is_some(),
                 velocity_fixed: self.velocity_fixed,
                 typed_keys: self.typed_keys(),
+                knob_learning: self.knob_learning_view(),
             },
             outputs: OutputsView {
                 list: self.outputs().iter().map(endpoint_view).collect(),
@@ -3435,6 +3473,9 @@ impl Model {
                     sound: added::sound_name(other),
                 },
             });
+        }
+        if self.knob_learning_view().is_some() {
+            return Some(StatusMessage::KnobLearning);
         }
         if let Some(m) = self.play.window_status() {
             return Some(m);
@@ -3655,6 +3696,7 @@ fn song_view(
         mute_sets: play.mute_sets_view(),
         punch_range: play.punch_span(),
         punch_on: song.session.punch_on,
+        knob_ties: play.knob_ties_view(),
     }
 }
 

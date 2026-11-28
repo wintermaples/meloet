@@ -11,6 +11,7 @@
   import { clockOffsetUs, keyIsDown, type TrackView } from "../bridge";
   import { menuOpened } from "../lib/menu";
   import ArpWindow from "./ArpWindow.svelte";
+  import KnobTies from "./knobs/KnobTies.svelte";
   import { arpBusy, arpTarget, arpToggle } from "./arpTarget";
   import type { Scale } from "../design/tokens";
   import { keyboardLayout } from "../gl/keyboard";
@@ -379,7 +380,7 @@
   });
   $effect(() => {
     // Measure again when the state changes (so it follows the rules even where there is no ResizeObserver).
-    void [slim, scale, name, more, keyboard, right, message, split, vocal, typedOn, tunerOn];
+    void [slim, scale, name, more, keyboard, right, message, split, vocal, typedOn, tunerOn, app?.song.knobTies.length];
     measure();
   });
 
@@ -621,6 +622,7 @@
       </span>
     </div>
   {/if}
+  <KnobTies {measuring} />
 {/snippet}
 
 {#snippet splitBody(measuring: boolean)}
@@ -726,6 +728,7 @@
     {#if measuring || splitFit.fx}
       <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} {measuring} />
     {/if}
+    <KnobTies {measuring} />
   </div>
 {/snippet}
 

@@ -114,6 +114,8 @@ pub enum MidiMessage {
     Event {
         /// [`Keyboard::id`] of the sender.
         keyboard: String,
+        /// The MIDI channel the event came on, 0..=15 (shown as 1..=16).
+        channel: u8,
         event: MidiEvent,
         /// CLOCK_MONOTONIC in microseconds, taken when the event was read.
         t_us: u64,

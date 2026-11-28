@@ -96,6 +96,18 @@ pub(crate) fn convert(event: &Event<'_>) -> Option<MidiEvent> {
     }
 }
 
+/// The MIDI channel of a note, controller or bend event, 0..=15; 0 for other events.
+pub(crate) fn channel_of(event: &Event<'_>) -> u8 {
+    let channel = match event.get_type() {
+        EventType::Noteon | EventType::Noteoff => event.get_data::<EvNote>().map(|n| n.channel),
+        EventType::Controller | EventType::Pitchbend => {
+            event.get_data::<EvCtrl>().map(|c| c.channel)
+        }
+        _ => None,
+    };
+    channel.map_or(0, |c| c & 0x0f)
+}
+
 fn note(on: bool, note: u8, velocity: u8) -> MidiEvent {
     let (note, velocity) = (note.min(127), velocity.min(127));
     // A note-on with velocity 0 is how many keyboards say "released".
@@ -393,6 +405,22 @@ mod tests {
             convert(&ctrl_event(EventType::Pitchbend, 0, 9000)),
             Some(MidiEvent::PitchBend { value: 8191 })
         );
+    }
+
+    #[test]
+    fn the_channel_is_read_from_notes_and_controllers() {
+        assert_eq!(channel_of(&note_event(EventType::Noteon, 60, 90)), 3);
+        let ctrl = Event::new(
+            EventType::Controller,
+            &EvCtrl {
+                channel: 9,
+                param: 21,
+                value: 64,
+            },
+        );
+        assert_eq!(channel_of(&ctrl), 9);
+        assert_eq!(channel_of(&ctrl_event(EventType::Pitchbend, 0, 0)), 0);
+        assert_eq!(channel_of(&ctrl_event(EventType::Pgmchange, 0, 5)), 0);
     }
 
     #[test]

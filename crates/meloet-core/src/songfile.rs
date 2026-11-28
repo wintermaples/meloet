@@ -116,6 +116,10 @@ struct DocFile {
     /// The audio table: every audio file a take of the song plays.
     #[serde(default)]
     audio: Vec<AudioFile>,
+    // round 13 P5
+    /// The keyboard knobs (`ties.rs`), left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    knob_ties: Vec<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -1341,6 +1345,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     sha256: a.sha256.as_ref().map(|h| hex(h)),
                 })
                 .collect(),
+            knob_ties: ties::ties_file(doc),
         },
         takes,
         audio_takes,
@@ -1888,6 +1893,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         master_lanes: Vec::new(),
         audio: Arc::new(audio_table),
         next_id: d.next_id,
+        knob_ties: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -1915,6 +1921,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     }
     doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
     doc.lyrics = Arc::new(lyrics::lyrics_of(lyric_files, &mut doc.next_id)?);
+    doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
     let punch_range = (s.punch)
@@ -2168,6 +2175,7 @@ mod outputs;
 mod punch_tests;
 #[cfg(test)]
 mod tests;
+mod ties;
 #[cfg(test)]
 mod vocal_tests;
 mod wave3;

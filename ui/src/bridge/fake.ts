@@ -1196,6 +1196,8 @@ export const SCENES: Record<string, SceneDef> = {
   twoKeyboards: { setup: twoKeyboards, meters: QUIET },
   longName: { setup: (s) => (ready(s), withKeyboard(s, "Arturia KeyLab Essential 61 mk3 MIDI 1")), meters: QUIET },
   pianoRoll: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
+  // Round 13 W5: 「ノートを加工する」 (shot with the heading opened, tools/design/shoot_ui.py).
+  r13W5: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
   // The same at a window of 1280x720: open it in a window of that size.
   pianoRoll720: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
   pianoRoll125: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET, scale: 125 },
@@ -5865,6 +5867,9 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
       break;
     case "legato":
       if (command.take === pianoRoll.take && command.notes.length > 0) notice = { id: "notesLegato", count: command.notes.length };
+      break;
+    // W5: Rust shapes the notes; the fake leaves them and says nothing, as Rust says nothing.
+    case "shapeNotes":
       break;
     case "setVelocityFixed":
       keyboards.velocityFixed = { on: command.on, value: Math.min(127, Math.max(1, command.value)) };

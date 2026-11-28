@@ -29,6 +29,8 @@ mod telemetry;
 mod theme;
 mod timeline;
 mod vocal;
+// round 13 W5
+mod r13_w5;
 
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +78,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1746,6 +1749,16 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 W5
+    /// 「ノートを加工する」 of the right panel: `shape` on the notes (indexes in `take`, the
+    /// shown take) as one step; the notes stay selected. Starts stay inside the clip (a note
+    /// already outside only cannot go further out). Nothing while counting in or recording,
+    /// nor for an old `take` or no notes.
+    ShapeNotes {
+        take: u32,
+        notes: Vec<u32>,
+        shape: NoteShape,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -1903,6 +1916,11 @@ pub enum ValueField {
     /// A2 「この前に空きを入れる…」 (1..=`INSERT_SPACE_BARS_MAX`) and M5 「フェードアウト」
     /// (1..=`FADE_OUT_BARS_MAX`).
     Bars,
+    // round 13 W5
+    /// 「ストラム」 of 「ノートを加工する」, 5..=200 ms (`NoteShape::Strum::ms`).
+    Strum,
+    /// 「ゆれ」, ±1..=50 ms (`NoteShape::Jitter::ms`).
+    Jitter,
 }
 
 /// A strip of the mixer. The returns are always these two, and there is one master.

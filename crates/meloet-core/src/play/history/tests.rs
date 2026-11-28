@@ -231,6 +231,11 @@ fn every_step_kind() -> Vec<StepKind> {
         RampVelocity { clip, count },
         RandomVelocity { clip, count },
         Legato { clip, count },
+        Strum { clip, count },
+        JitterStarts { clip, count },
+        Transpose { clip, count },
+        MirrorKeys { clip, count },
+        ReverseStarts { clip, count },
         DuplicateTrack { track },
         NormalizeClips { count: 2 },
         ReverseClips { count: 1 },
@@ -376,7 +381,12 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetComp { .. }
             | ClearComp { .. }
             | SetClipTune { .. }
-            | SetPluginOutput { .. } => {}
+            | SetPluginOutput { .. }
+            | Strum { .. }
+            | JitterStarts { .. }
+            | Transpose { .. }
+            | MirrorKeys { .. }
+            | ReverseStarts { .. } => {}
         }
     }
     all

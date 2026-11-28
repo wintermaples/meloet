@@ -279,3 +279,6 @@ export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
 export type { ExportReplace } from "./generated/ExportReplace";
 // Round 13 P4: 「マスター」 of a 「トラックごと」 export.
 export type { ExportMaster } from "./generated/ExportMaster";
+// round 13 W5: 「ノートを加工する」 of the piano roll's right panel.
+export type { NoteShape } from "./generated/NoteShape";
+export type { StrumFrom } from "./generated/StrumFrom";

@@ -560,6 +560,32 @@ pub enum StepKind {
     SetPluginOutput {
         track: TrackId,
     },
+    // round 13 W5
+    /// 「ストラム」 of 「ノートを加工する」 (round 13, W5).
+    Strum {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「タイミングをゆらす」.
+    JitterStarts {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「移調」.
+    Transpose {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「上下を反対にする」.
+    MirrorKeys {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「後ろからにする」.
+    ReverseStarts {
+        clip: ClipId,
+        count: usize,
+    },
 }
 
 #[derive(Debug, Clone)]

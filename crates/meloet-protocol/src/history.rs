@@ -228,6 +228,17 @@ pub enum StepName {
     Batch {
         count: u32,
     },
+    // round 13 W5
+    /// `NoteShape::Strum`.
+    Strum,
+    /// `NoteShape::Jitter`.
+    JitterStarts,
+    /// `NoteShape::Transpose`.
+    Transpose,
+    /// `NoteShape::Mirror`.
+    MirrorKeys,
+    /// `NoteShape::Reverse`.
+    ReverseStarts,
 }
 
 impl StepName {
@@ -349,6 +360,11 @@ impl StepName {
             DeleteMuteSet,
             RenameMuteSet,
             Batch { count: 15 },
+            Strum,
+            JitterStarts,
+            Transpose,
+            MirrorKeys,
+            ReverseStarts,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -457,7 +473,12 @@ impl StepName {
                 | RecallMuteSet
                 | DeleteMuteSet
                 | RenameMuteSet
-                | Batch { .. } => {}
+                | Batch { .. }
+                | Strum
+                | JitterStarts
+                | Transpose
+                | MirrorKeys
+                | ReverseStarts => {}
             }
         }
         all

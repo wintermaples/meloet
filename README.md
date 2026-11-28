@@ -24,7 +24,7 @@ meloet is a music app (a DAW) for people who have just bought their first MIDI k
   - Metronome settings: volume, three sounds (beep, tick, cowbell), clicking only while recording, and tap tempo.
 - Piano roll: write, move and quantize notes, velocity and CC lanes (sustain, pitch bend, modulation, …), scale fixing, chord stamps and the chord table of the key.
   - The keys of the scale can be colored (9 kinds: major, minor, harmonic and melodic minor, major and minor pentatonic, blues, dorian, mixolydian). With scale lock on, only those keys can be written.
-  - Chord progressions: with the scale fixed, pick one of six common progressions (royal road, Canon, Komuro, …), listen to it, and place it one chord a bar.
+  - Chord progressions: with the scale fixed, pick one of 21 common progressions (royal road, Canon, Komuro, 12-bar blues, …), listen to it, and place it one chord a bar; "Common tone" keeps the shared notes and moves the others to the nearest note.
   - Velocity tools for the selected notes: scale by a percent, ramp from one value to another, add a random spread; and "extend to the next note" (legato).
   - The notes of other tracks can be shown faintly behind the clip you edit (「ほかのトラックも見る」), to write a part that fits the others.
   - While a song plays, the notes under the play line light up in the track's color (「表示 ▸ 鳴っている音を光らせる」, on at first).
@@ -33,7 +33,7 @@ meloet is a music app (a DAW) for people who have just bought their first MIDI k
   - Move whole sections: right-click a marker to copy its section right after itself, take the section out and close the gap, or put empty bars in before it. Clips, automation, tempo, time signatures and markers move together, as one undo step (the section must start and end on bar lines).
   - Duplicate a track (right-click its head): a copy right below with the same sound, effects, mixer settings, clips and automation. Plugins start from how they sound right now.
   - Turn a keys track, or some of its clips, into audio (right-click menu): it is rendered through its sound and effects onto a new audio track below, and the keys track is muted. Can be undone.
-  - Drum patterns: the shelf has twelve one-bar drum patterns (8 beat, 16 beat, four on the floor, shuffle, fills…). Listen with ▶ and put one at the play line with Enter; press Enter again to add the next one after it.
+  - Drum patterns: "Patterns ▾" in the piano roll of a drum track has 49 drum patterns (8 beat, rock, dance, funk, reggae, Latin, jazz, fills…). Listen with ▶ and put one at the play line with Enter; press Enter again to add the next one after it.
 - A mixer with nine built-in effects: 4-band EQ, compressor, reverb, delay, chorus, limiter, and now a gate (cuts noise between sounds), a de-esser (softens harsh "s" sounds of a voice) and saturation (warmth or grit).
   - Presets for the built-in effects: a few ready-made settings for each (for example "Even out vocals" on the compressor), and your own settings kept under a name on your PC.
   - Automation of the master volume, and one-step fade-outs: Edit ▸ add a fade-out at the end of the song, type the length in bars, and the master fader goes down to silence over the last bars. The line can be edited like any automation lane, and the exported file has the fade.

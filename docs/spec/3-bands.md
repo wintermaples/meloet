@@ -488,6 +488,59 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - Writing takes no time: the dialog closes and the status line says 「はじめての曲.mid を書き出しました（MIDI ・ 3 トラック）。」 with 「フォルダをひらく」. The dialog 「書き出しました」 does not open. A file that cannot be written says so as an audio export does.
   - The choices of 「入れるトラック」 and the numbers are kept while meloet runs, as the other choices of the dialog. Not a step.
 
+**Rules added in round 13 (the owner chose them from the proposal of 2026-11-28, user:2026-11-29)**
+
+- Common: as round 12, every change of the song below is one undo step, refused while counting in and recording unless said; intents name things by id; a drag moves only the screen and sends one intent on release, Esc cancels it (the mixer's rule for sound during a drag holds for the new knobs). Texts not given here are made by the developers (`builder:2026-11-29`) and listed in spec 7, "Round 13"; the owner checks them after. New song data is left out at its default, and the song file stays version 7. The proposal page (with its mockups) is the picture of each item; the spec wins where they differ.
+- **V1, the lyrics lane**:
+  - The arrange has a 「歌詞」 lane right under the ruler, shown when the song has lyrics or when 「表示 ▸ 歌詞の帯」 is on (a check row, off at first; a meloet setting, not a step). A lyric line is a text of at most 80 characters at a tick; it lasts until the next line (the last one, 4 bars).
+  - Double-click an empty place of the lane: a new line at that bar's head with a text box (Enter keeps, Esc drops; empty keeps nothing). Double-click a line: edit it. Drag a line: move it (to the grid; Esc puts it back). Delete with the line chosen: remove. Right-click 「歌詞を貼る…」: a box for many lines; each line that is not empty goes one bar apart from the bar clicked. Steps 「歌詞を書く」, 「歌詞を直す」, 「歌詞を動かす」, 「歌詞を消す」, 「歌詞を貼る」.
+  - While playing, counting in and recording, when the song has lyrics and 「表示 ▸ 再生中に歌詞を大きく出す」 is on (on at first), a strip under the input meter shows the current line large (`color.gray.8`), its characters up to the play position in the accent (one character at a time, linearly in time from the line's start to the next line's start), and the next line small on the right. Not shown while stopped.
+  - The song keeps the lines. They are not in the audio export.
+- **V2, effects on what you hear while singing**:
+  - In the input meter's right part (the vocal track), right of 「モニター」: 「効果 ▾」. Its list: 「リバーブ」 0–100 % (0 at first), 「明るさ」 −6.0–+6.0 dB (0.0), and the line 「録音には入りません。プラグインは通りません」. Usable only while 「モニター」 is on.
+  - Only what is heard through 「モニター」 gets them; the recorded sound stays as it came in. The reverb is the built-in reverb; 「明るさ」 is a high shelf. They add no delay. Values move smoothly (20 ms).
+  - Kept per vocal track in the song. Not a step (like 「モニター」); usable while recording.
+- **V3, voice presets**:
+  - A vocal track's strip has 「声の音 ▾」 above its inserts: 「なし」 and the presets 「くっきり」, 「やさしく」, 「ラジオ」, 「広いホール」, 「ラップ」. Under it, 「強さ」 0–100 % (60 at first), only while a preset is chosen.
+  - Choosing a preset puts its chain of built-in effects (from gate, de-esser, EQ, compressor, saturation, reverb, delay) into the inserts. Only the inserts a voice preset put there before are replaced; inserts the person put stay, and the preset's chain goes before them. 「なし」 takes the preset's inserts away. One step 「声の音を選ぶ」.
+  - 「強さ」 scales how much the chain does: 0 % does nothing, 60 % is the preset as written, 100 % is stronger (how each value scales: spec 7). A drag of 「強さ」 follows the mixer's drag rule; release is one step 「声の音の強さを変える」.
+  - After a parameter of one of the preset's inserts is changed by hand, the button reads 「くっきり（変えてあります）」. The values are in `crates/meloet-model` (developers', checked by a data test).
+- **V4, punch in**:
+  - A recording range apart from the loop: 「録音の範囲」. Transport: 「パンチ」 (a toggle right of 「ループ」). The range is drawn on the ruler as a red bar under the loop bar; drag in the ruler's lower half with Alt to draw it, drag its edges to change it (to the grid). Turning 「パンチ」 on with no range makes one: the chosen clips' span, else 2 bars from the play line's bar.
+  - Recording with 「パンチ」 on: play starts from the play line as always (with count-in when on); only what is played or sung inside the range is recorded, on keys and vocal tracks alike. Outside the range nothing changes. Inside, the new recording replaces what was heard there: a clip under the range is cut at the range's edges and the new take's clip fills the range (one step 「録音」; undo puts everything back). With the loop on as well, each pass inside the range is a take of that clip, as loop recording does now.
+  - The range and the switch are kept in the song. Changing them is not a step.
+- **V5, fixing a sung pitch note by note**:
+  - When the piano roll shows a vocal clip, the note area shows the voice as note blobs on the key rows (from the clip's pitch, the same detector as 「音程を寄せる」), and the measured pitch as a thin `color.gray.8` line. Blobs can be chosen like notes (click, Shift, a box).
+  - Dragging blobs up and down moves them by semitones (Shift: by 10 cents); 「揺れを平らに」 (0–100 %, in the right panel) flattens the wobble inside the chosen blobs; 「スケールに寄せる」 moves the chosen blobs to the nearest note of the fixed scale. Each is one step 「音程を直す」. The new sound is made in the background as for 「音程を寄せる」 (a new take; the take that was there does not change); while it is made the clip shows the old sound.
+  - The vertical zoom, the key column and the scroll are those of the piano roll. No new WebGL region.
+- **V9, tuner**:
+  - In the input meter's right part (the vocal track), 「チューナー」 (a toggle, off at first; a meloet setting). While on and sound comes in, the pitch of the input is shown as 「A4 +12」 (the nearest note and cents) and a short bar from −50 to +50 cents. 「—」 when no pitch is found. Not a step; usable while recording.
+- **W4, step input**:
+  - Piano roll tool row: 「1 音ずつ」 (a toggle after the tool keys; not while playing or recording; it turns off when play starts). While on and stopped, each key pressed on a keyboard (or the PC keyboard while 「キーで弾く」 is on) writes a note at the play line, one grid step long (the grid as set, triplets too), with the velocity played (the fixed one when on). Keys held together are one chord; when all are let go, the play line moves one grid step on. ← and → move the play line one grid step. Each chord is one step 「ノートを書く」.
+  - Notes go into the shown clip (it grows as pasting does), else onto the play-target track as the draw tool does.
+- **W5, shaping chosen notes**:
+  - The right panel of the piano roll has 「ノートを加工する」 after 「ベロシティをまとめて変える」: 「ストラム」 (a box 5–200 ms, 30 at first; 「上から」 「下から」: notes that start together are spread, the highest or the lowest first), 「ゆれ」 (a box ± 1–50 ms, 10; 「かける」: each start moves by a random amount), 「移調」 (−12, −1, +1, +12), 「形」 (「上下を反対に」: each pitch mirrored around the middle of the chosen ones; 「後ろから」: the order of the starts reversed inside the chosen span). Each is one step (「ストラム」, 「タイミングをゆらす」, 「移調」, 「上下を反対にする」, 「後ろからにする」); with nothing chosen they are 「使えない」. Boxes follow the P3 rules (range, Enter, Esc, ↑ ↓).
+- **P1, folders**:
+  - 「フォルダにまとめる」 in a track's right-click menu puts the chosen tracks into a new folder (one level: a folder holds tracks, not folders), right above the first of them. A folder is a row in the arrange with ▾ / ▸ (fold; not a step) and its name; folded, its tracks are hidden and the folder row shows their clips thin. Dragging a track onto or out of a folder moves it in or out. 「フォルダをほどく」 takes the tracks out and removes the folder. Steps 「フォルダにまとめる」, 「フォルダをほどく」, 「フォルダに入れる」, 「フォルダから出す」, 「フォルダの名前を変える」.
+  - In the mixer a folder is a bus strip, left of the return strips (spec 3, the place kept for groups and buses): fader, pan, mute, solo, inserts. Its tracks go to the folder instead of the master; the folder goes to the master. Mute and solo of the folder act on all its tracks. Sends stay where they were.
+  - At most 16 folders. The song keeps them.
+- **P2, sidechain**:
+  - The compressor and the gate (built-in) have a row 「何の音で下げるか」 at the head of their parameters: 「このトラック」 (at first) or another track (its sound after its fader). One step 「下げる音を変える」. A track cannot choose a track whose sound comes from itself (none can now, except through a folder: a track in a folder cannot choose its folder). A factory compressor preset 「キックでへこませる」 (fast, deep) is added.
+- **P3, a reference track**:
+  - The top band has 「参考曲」 (a toggle) and its ▾: 「参考曲を選ぶ…」 (the PC file window; wav, flac, mp3, ogg), 「外す」. With no file it is 「使えない」 except the ▾.
+  - While on, what is heard is the reference file at the same time from the song's start (looping with the loop), instead of the song, made as loud as the song (both measured in LUFS; the gain is shown, 「大きさをそろえて聞いています（−3.1 dB）」). The spectrum of the top band shows the song and the reference. Never in an export, never recorded.
+  - The song keeps only the file's place (not copied into the song folder). A file not found: 「参考曲が見つかりません」 and the toggle is 「使えない」. Not a step.
+- **P4, per-track export without the master**:
+  - When 「範囲」 is 「トラックごと」 (audio formats), a row 「マスター」 with 「通さない」 (at first) and 「通す」. 「通さない」: each file is the track after its fader and pan, with its sends' returns, without the master's inserts, fader and automation. 「通す」: as now. Kept while meloet runs.
+- **P5, keyboard knobs (MIDI learn)**:
+  - Right-click on a fader, a pan, a send knob, a parameter row (built-in effect, plugin, instrument knob) or the master fader: 「鍵盤のつまみで動かす」. The status line says 「鍵盤のつまみを回してください（Esc でやめる）」; the first control change that comes (channel and number) is tied to it. One knob moves one thing; tying it again moves it to the new thing.
+  - Moving the knob moves the value at once (the sound follows as in a drag); 300 ms after it stops, one step 「パラメータを変える」 (or the step of that kind) is made. Values jump to where the knob is.
+  - The input meter's right end has 「つまみ：3 つ ▾」 (spec 3, the place kept for MIDI mapping) when the song has ties: one row per tie (「CC 21 → 2 歌 の音量」) with 「外す」. The song keeps the ties; tying and untying are steps (「つまみを割り当てる」, 「つまみを外す」). A tie whose target is gone is dropped.
+- **P11, plugins saved with their settings as favorites**:
+  - Right-click on a plugin in an insert slot or an instrument slot: 「設定ごとお気に入りに…」. A small window: 「名前」 (at first 「（プラグイン） ・ 1」, the next free number; 40 characters at most), 「カテゴリ」 (a list of the categories made so far and 「新しく作る…」; 「カテゴリなし」 at first), 「残す」 and 「やめる」. The plugin's state is kept as it is now.
+  - The shelf's 「お気に入り」 shows these under their category headings (in the order made; 「カテゴリなし」 last), before the starred rows. The same plugin can be kept any number of times. Choosing one loads the plugin and then puts the kept state in (as a new track, a replaced instrument or an insert, as choosing a plugin does now).
+  - Right-click on such a row: 「名前を変える」, 「カテゴリを変える ▸」, 「消す」. Not steps; kept on the PC beside the settings, not in the song. A plugin not found on this PC: the row is gray with 「このパソコンにありません」.
+
 ## Adding up the piano roll height
 
 With only the velocity band open, 356px is used around the note area (menu bar 24, transport 48, input meter 24, shrunk arrange 40, toolbar 32, chord row 24, ruler 20, velocity 72, CC tabs 24, band tabs 24, status line 24). The largest piano roll height is 49 keys, so the rows stop at 49, and the rest goes to the arrange.

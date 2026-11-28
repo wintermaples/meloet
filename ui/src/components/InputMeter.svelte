@@ -28,6 +28,7 @@
   import NumberField from "./NumberField.svelte";
   import { packBand } from "./pack/pack";
   import PackBand from "./pack/PackBand.svelte";
+  import MonitorFxButton from "./monitorfx/MonitorFxButton.svelte";
   import { keysDrums, keysLabel } from "./pianoroll/drums";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { readVelocity, type Read } from "./valueClamp";
@@ -178,7 +179,7 @@
   const micDb = $derived(micPeak > 0 ? Math.round(20 * Math.log10(micPeak)) : -Infinity);
   const micText = $derived(micDb < -60 ? t("common.dbSilent") : t("common.db", { value: dbNumber(micDb).replace(/\.0$/, "") }));
 
-  let splitFit = $state({ target: true, monitor: true, keys: true });
+  let splitFit = $state({ target: true, monitor: true, keys: true, fx: true });
 
   // The held keys come from the telemetry; key on/off is applied without waiting for it.
   let held = $state<number[]>([]);
@@ -324,7 +325,8 @@
 
   /**
    * Split form: whether the uncut widths fit in each half box. If not, hide 「弾くと鳴る先」, then the 「モニター」 text, then the keyboard picture
-   * (keyboard name up to 88), in that order, and stop when both halves fit.
+   * (keyboard name up to 88), in that order, and stop when both halves fit. 「効果 ▾」 (round 13 V2) is fitted as if it were not there and
+   * shown only in the room the right half has left (as 「アルペジオ」 in the full form).
    */
   function measureSplit(): void {
     const width = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth ?? 0;
@@ -335,12 +337,20 @@
     left.push(left[0]! - (width("target") > 0 ? width("target") + gap : 0));
     left.push(left[1]!);
     left.push(left[2]! - width("keys") - gap - Math.max(0, width("who") - metrics.px("part.meter.name.split-narrow")));
-    const right = [width("right"), width("right"), width("right") - width("monitor") - gap, width("right") - width("monitor") - gap];
+    const fxW = width("fx") > 0 ? width("fx") + gap : 0;
+    const whole = width("right") - fxW;
+    const right = [whole, whole, whole - width("monitor") - gap, whole - width("monitor") - gap];
     const [boxL, boxR] = [box("left"), box("right")];
     let stage = 0;
     while (stage < 3 && (left[stage]! > boxL || right[stage]! > boxR)) stage++;
-    const next = { target: stage < 1, monitor: stage < 2, keys: stage < 3 };
-    if (next.target !== splitFit.target || next.monitor !== splitFit.monitor || next.keys !== splitFit.keys) splitFit = next;
+    const next = { target: stage < 1, monitor: stage < 2, keys: stage < 3, fx: right[stage]! + fxW <= boxR };
+    if (
+      next.target !== splitFit.target ||
+      next.monitor !== splitFit.monitor ||
+      next.keys !== splitFit.keys ||
+      next.fx !== splitFit.fx
+    )
+      splitFit = next;
   }
 
   $effect(() => {
@@ -694,6 +704,9 @@
     <div class="spacer"></div>
     {#if measuring || splitFit.monitor}
       <span class="label" data-part="monitor" data-test="mic-monitor">{vocal!.monitor ? t("meter.monitorOn") : t("meter.monitorOff")}</span>
+    {/if}
+    {#if measuring || splitFit.fx}
+      <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} {measuring} />
     {/if}
   </div>
 {/snippet}

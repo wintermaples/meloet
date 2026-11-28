@@ -6,7 +6,8 @@ use std::path::Path;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    ClipId, FileClock, NewAudio, TempoMap, TrackId, TrackKind, VocalInput, VocalRecording, edit,
+    ClipId, FileClock, MonitorFx, NewAudio, TempoMap, TrackId, TrackKind, VocalInput,
+    VocalRecording, edit,
 };
 use meloet_protocol::{
     AudioClipState, AudioClipView, RecordFormat, SourceTempoView, StatusMessage, StretchView,
@@ -82,6 +83,8 @@ pub struct VoiceSpec {
     pub input: VocalInput,
     /// The ● and the monitor are on, and the input has the channels.
     pub on: bool,
+    /// Round 13 V2: what the voice goes through before it is heard.
+    pub fx: MonitorFx,
 }
 
 /// A file a recording asks the disk writer for.
@@ -295,7 +298,15 @@ impl Play {
                 let on = input.is_some_and(|i| kind.fits(i.channels))
                     && session.armed_vocals.contains(&id)
                     && session.monitored.contains(&id);
-                Some((self.seats.of(id)?, VoiceSpec { input: kind, on }))
+                let fx = self.monitor_fx_heard(id);
+                Some((
+                    self.seats.of(id)?,
+                    VoiceSpec {
+                        input: kind,
+                        on,
+                        fx,
+                    },
+                ))
             })
             .collect();
         wanted.sort_by_key(|(seat, _)| *seat);

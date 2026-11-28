@@ -564,6 +564,8 @@ pub struct Play {
     autosync: autosync::AutoSync,
     /// What the engine was last told by `EngineOp::Voice`, in the order of the seats.
     voices_sent: Vec<(usize, VoiceSpec)>,
+    /// Round 13 V2: the values of 「効果 ▾」 being dragged, heard but not yet in the song.
+    monitor_preview: Option<(TrackId, meloet_model::MonitorFx)>,
     uid_seed: u64,
     /// Blocks of the vocal recording going on, or of the last one, that are not what came
     /// in.
@@ -633,6 +635,7 @@ impl Play {
             silent_sent: Vec::new(),
             saving: None,
             voices_sent: Vec::new(),
+            monitor_preview: None,
             uid_seed: 0,
             user_presets: crate::presets::UserPresets::default(),
             names: meloet_model::Language::Ja,
@@ -2092,6 +2095,7 @@ impl Play {
         self.stop_sample(effects);
         self.forget_copy();
         self.song = song;
+        self.monitor_preview = None;
         self.saving = None;
         self.forget_mixer();
         self.forget_automation(effects);
@@ -2968,6 +2972,7 @@ pub mod keynames;
 mod mix;
 pub(crate) mod mixer;
 mod mixsync;
+mod monitor_fx;
 mod mute_sets;
 mod params;
 mod patterns;

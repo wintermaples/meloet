@@ -2650,6 +2650,13 @@ export const texts = {
   // Right of the input meter (the microphone meter). The scale marks use the mock's text.
   "meter.monitorOn": e("モニター オン", "mock:F7-VocalRec"),
   "meter.monitorOff": e("モニター オフ", "mock:F7-VocalTrack"),
+  // Round 13 V2: right of 「モニター」, 「効果 ▾」 and its small window (only what is heard through 「モニター」 gets them).
+  "meter.monitorFx": e("効果 ▾", "spec:3"),
+  "meter.monitorFxMenu": e("モニターの効果", "builder:2026-11-29"),
+  "meter.monitorFxReverb": e("リバーブ", "spec:3"),
+  "meter.monitorFxBrightness": e("明るさ", "spec:3"),
+  "meter.monitorFxNote": e("録音には入りません。プラグインは通りません", "spec:3"),
+  "meter.monitorFxOff": e("「モニター」がオンのときに使えます", "builder:2026-11-29"),
   "meter.micScaleLow": e("−60", "mock:F7-VocalTrack"),
   "meter.micScaleMid": e("−12", "mock:F7-VocalTrack"),
   "meter.micScaleTop": e("0", "mock:F7-VocalTrack"),

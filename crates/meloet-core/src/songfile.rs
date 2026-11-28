@@ -920,6 +920,8 @@ fn instrument_of(file: InstrumentFile) -> InstrumentRef {
     known.unwrap_or(InstrumentRef::SINE)
 }
 
+mod monitor;
+
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
 mod base64 {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -1069,6 +1071,9 @@ struct SessionFile {
     /// master's. One that is not understood, or names no lane, is skipped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     folded_lanes: Vec<serde_json::Value>,
+    /// Round 13 V2 (`monitor.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    monitor_effects: Vec<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1351,6 +1356,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 })
                 .chain(s.master_lane_folded.then(wave3::master_fold_file))
                 .collect(),
+            monitor_effects: monitor::monitor_fx_file(&s.monitor_fx, doc),
         },
     };
     let mut bytes = serde_json::to_vec(&file).expect("a song always serializes");
@@ -1890,6 +1896,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 t.lane(target).map(|_| (t.id, target))
             })
             .collect(),
+        monitor_fx: monitor::monitor_fx_of(s.monitor_effects, &doc),
     };
     Some(Song { doc, session })
 }

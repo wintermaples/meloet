@@ -25,6 +25,7 @@ import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
+import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import {
@@ -573,6 +574,7 @@ export function fakeState(): AppState {
           lanes: [],
           clips: [],
           arp: FAKE_ARP_OFF,
+          monitorEffects: null,
         },
       ],
       ...newSongMixer(),
@@ -1759,6 +1761,7 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
       return fakeClip(++id, name, from, to, 1, [take.id]);
     }),
     arp: FAKE_ARP_OFF,
+    monitorEffects: null,
   }));
   s.song.playTarget = BAND_TRACK_ID + 1;
   s.song.undoCount = 14;
@@ -3382,6 +3385,7 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     name: "歌",
     color: 1,
     kind: { kind: "vocal", input: "mono1", inputReady: vocal.inputReady ?? true, armed: vocal.armed, monitor: vocal.monitor },
+    monitorEffects: { ...FAKE_MONITOR_FX_OFF },
     instrument: "sine",
     sound: builtinSound("sine"),
     gainDb: 0,
@@ -3419,6 +3423,15 @@ SCENES.vocalNoInput = {
 SCENES.vocalMonitorOn = {
   setup: (s) => vocalSong(s, { armed: true, monitor: true, selected: true }),
   after: (s) => (s.status.message = { id: "monitorFirstOn", latencyMs: 13 }),
+  meters: { ...QUIET, mics: [micAt(-18)] },
+};
+
+// Round 13 V2: 「モニター」 on, and 「効果 ▾」 right of it holding 「リバーブ」 30 % and 「明るさ」 +1.5 dB (shoot_ui.py r13V2Window opens its window).
+SCENES.r13V2 = {
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    s.song.tracks.find((t) => t.id === VOCAL_TRACK_ID)!.monitorEffects = { reverb: 30, brightnessDb: 1.5 };
+  },
   meters: { ...QUIET, mics: [micAt(-18)] },
 };
 
@@ -4643,6 +4656,7 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         lanes: [],
         clips: [],
         arp: FAKE_ARP_OFF,
+        monitorEffects: { ...FAKE_MONITOR_FX_OFF },
         instrument: "sine",
         inserts: noInserts(),
       });
@@ -5462,6 +5476,7 @@ export function reduceTracks(
           lanes: [],
           clips: [],
           arp: FAKE_ARP_OFF,
+          monitorEffects: null,
         });
         renumber();
         song.playTarget = id;
@@ -6120,6 +6135,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceSpectrum(state, command) ??
         reduceMonoListen(state, command) ??
         reduceLanguage(state, command) ??
+        reduceMonitorEffects(state, command) ??
         reduceClips27(state, command) ??
         reduceComp(state, command, FAKE_AUDIO) ??
         reduceA9(state, command, FAKE_AUDIO) ??

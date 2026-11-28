@@ -1972,6 +1972,7 @@ impl Model {
             | Command::SetVocalInput { .. }
             | Command::ToggleVocalArm { .. }
             | Command::ToggleMonitor { .. }
+            | Command::SetMonitorEffects { .. }
             | Command::SettingsSelectInput { .. }
             | Command::SettingsSetBuffer { .. }
             | Command::SettingsSetSampleRate { .. }
@@ -3501,6 +3502,7 @@ fn song_view(
                     lanes: play.lanes_of(t.id),
                     clips: play.clips_of(t.id),
                     arp: crate::play::wave3::arp_view(&t.arp),
+                    monitor_effects: play.monitor_effects_view(t.id),
                 }
             })
             .collect(),

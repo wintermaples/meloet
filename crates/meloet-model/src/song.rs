@@ -1,6 +1,6 @@
 //! The song: what undo covers (`Doc`) and what it does not (`Session`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use crate::automation::{AutoTarget, Lane};
 use crate::chunked::ChunkedVec;
 use crate::knobs::SoundKnobs;
 use crate::mixer::{self, Channel, Return, Sends};
+use crate::monitor::MonitorFx;
 use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
 use crate::tempo_map::Timeline;
@@ -458,6 +459,9 @@ pub struct Session {
     pub folded_lanes: Vec<(TrackId, AutoTarget)>,
     /// The master's lane is folded. Saved with the song.
     pub master_lane_folded: bool,
+    /// 「効果 ▾」 of the vocal tracks that have one on (round 13 V2). Saved with the song. A
+    /// track deleted keeps its entry, so that undo brings the track back with it.
+    pub monitor_fx: BTreeMap<TrackId, MonitorFx>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -496,6 +500,7 @@ impl Song {
                 soloed: BTreeSet::new(),
                 folded_lanes: Vec::new(),
                 master_lane_folded: false,
+                monitor_fx: BTreeMap::new(),
             },
         }
     }

@@ -170,6 +170,7 @@ pub(super) fn sample_state() -> AppState {
                     octaves: 2,
                     hold: true,
                 },
+                monitor_effects: None,
             }],
             returns: [
                 ReturnView {

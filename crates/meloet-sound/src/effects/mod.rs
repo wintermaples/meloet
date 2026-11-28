@@ -1,5 +1,6 @@
 //! The built-in effects: EQ 4 bands, compressor, reverb, delay, chorus, limiter, gate,
-//! de-esser, saturation (docs/architecture.md 19-2, 19-3).
+//! de-esser, saturation (docs/architecture.md 19-2, 19-3), and what is heard through a vocal
+//! track's 「モニター」 (`monitor`).
 //!
 //! Each one keeps the promises of `meloet_engine::Effect`. Parameter positions, ranges and
 //! defaults come from `meloet_model::effects`.
@@ -12,6 +13,7 @@ pub(crate) mod dsp;
 mod eq4;
 mod gate;
 mod limiter;
+pub mod monitor;
 mod reverb;
 mod saturation;
 
@@ -25,6 +27,7 @@ pub use delay::Delay;
 pub use eq4::Eq4;
 pub use gate::Gate;
 pub use limiter::Limiter;
+pub use monitor::MonitorFx;
 pub use reverb::Reverb;
 pub use saturation::{REFERENCE as SATURATION_REFERENCE, Saturation, bend_for as saturation_bend};
 

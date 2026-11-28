@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_v2;
 mod take;
 mod telemetry;
 mod theme;
@@ -76,6 +77,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1746,6 +1748,19 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 V2
+    /// 「効果 ▾」 of a vocal track (the right part of the input meter): 「リバーブ」 and 「明るさ」
+    /// of what is heard through its 「モニター」. Not a step; taken while counting in and
+    /// recording. `commit: false` (a drag, at most once a frame): only the sound changes.
+    /// `commit: true` (the release, a key, a typed value; Esc sends the value from before):
+    /// the song keeps it (`TrackView::monitor_effects`). Values are rounded to whole percent
+    /// and tenths of a dB and brought into their ranges. Nothing for a keys track, or for a
+    /// vocal track whose 「モニター」 is off.
+    SetMonitorEffects {
+        track: u32,
+        effects: MonitorEffects,
+        commit: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2393,6 +2408,10 @@ pub struct TrackView {
     pub clips: Vec<ClipView>,
     /// Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
     pub arp: Arp,
+    // round 13 V2
+    /// 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
+    /// values of a drag are not in here). `None` for a keys track.
+    pub monitor_effects: Option<MonitorEffects>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.

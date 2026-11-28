@@ -1278,3 +1278,6 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
     m.handle(Input::InputLost);
     assert!(!matches!(status(&m), Some(StatusMessage::InputLost { .. })));
 }
+
+#[path = "vocal_monitor_tests.rs"]
+mod monitor;

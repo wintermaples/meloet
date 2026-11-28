@@ -1,5 +1,5 @@
 <!-- The order of the screen (spec 3), from the top: menu bar (docs/history/design-notes.ja.md B-59), transport, input meter,
-     arrange, the open lower bands, band tab row, status line. On the right, the open panels and their vertical headings.
+     the strip of the line being sung (round 13 V1, while playing), arrange, the open lower bands, band tab row, status line. On the right, the open panels and their vertical headings.
      Stacking order: the parts of the screen (WebGL surfaces inside their own boxes) < hints and the output chooser (20)
      < dialogs (30) < lists (menu bar, context menu; 40) < term tips. -->
 <script lang="ts">
@@ -18,6 +18,7 @@
   import InputMeter from "./components/InputMeter.svelte";
   import LatencyDialog from "./components/LatencyDialog.svelte";
   import LowerBand from "./components/LowerBand.svelte";
+  import LyricsStrip from "./components/LyricsStrip.svelte";
   import ContextMenu from "./components/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
@@ -73,6 +74,7 @@
     <div class="meter" style:height={layout.meter === "full" ? "var(--size-meter-full)" : "var(--size-meter-slim)"}>
       <InputMeter />
     </div>
+    {#if layout.lyricsStrip}<LyricsStrip />{/if}
     <div class="middle">
       <div class="work">
         <Arrange>

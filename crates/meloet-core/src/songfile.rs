@@ -99,6 +99,9 @@ struct DocFile {
     /// it. A set that is not understood is skipped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     mute_sets: Vec<serde_json::Value>,
+    /// Round 13 V1 (`lyrics`), left out when the song has no lines.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    lyrics: Vec<serde_json::Value>,
     #[serde(default, rename = "loop")]
     loop_range: Option<SpanFile>,
     next_id: u32,
@@ -1309,6 +1312,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 })
                 .collect(),
             mute_sets: doc.mute_sets.iter().map(mute_set_file).collect(),
+            lyrics: lyrics::lyrics_file(doc),
             loop_range: doc.loop_range.map(|r| SpanFile {
                 start: r.start(),
                 end: r.end(),
@@ -1809,6 +1813,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     // Out of order, two at one place, or one at the head.
     timeline.check().ok()?;
     let loop_range = d.loop_range;
+    let lyric_files = std::mem::take(&mut d.lyrics);
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -1837,6 +1842,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         mute_sets: Arc::new(mute_sets_of(d.mute_sets, |id| {
             track_ids.contains(&id) || id < d.next_id
         })),
+        lyrics: Arc::default(),
         loop_range: match loop_range {
             Some(r) => Some(TickRange::new(r.start, r.end).filter(|_| r.end <= MAX_TICK)?),
             None => None,
@@ -1883,6 +1889,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         track.automation = lanes_of(track, files, &mut doc.next_id)?;
     }
     doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
+    doc.lyrics = Arc::new(lyrics::lyrics_of(lyric_files, &mut doc.next_id)?);
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
     let punch_range = (s.punch)
@@ -2129,6 +2136,7 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
+mod lyrics;
 mod outputs;
 #[cfg(test)]
 mod punch_tests;

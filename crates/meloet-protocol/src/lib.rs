@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_v1;
 mod take;
 mod telemetry;
 mod theme;
@@ -79,6 +80,7 @@ pub use params::{
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
 pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
+pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1773,6 +1775,44 @@ pub enum Command {
         start: u64,
         end: u64,
     },
+    // round 13 V1: the 「歌詞」 lane. Each that changes the song is one step and does nothing
+    // while counting in or recording; `AddLyric`, `SetLyric` and `MoveLyric` select the line
+    // (`TimelineRef::Lyric`, as a part of the step). A text is kept as `LyricView::text` says
+    // (cut at `LYRIC_CHARS_MAX` characters); one with nothing in it does nothing.
+    /// Enter in the box of a double click on an empty place of the lane: a new line at the
+    /// head of the bar `tick` is in (「歌詞を書く」). Nothing when that tick has a line.
+    AddLyric {
+        tick: u64,
+        text: String,
+    },
+    /// Enter in the box of a double click on a line (「歌詞を直す」). Nothing for the text it
+    /// has.
+    SetLyric {
+        id: u32,
+        text: String,
+    },
+    /// The end of a drag of a line, at `tick` as the screen snapped it to the grid
+    /// (「歌詞を動かす」). A line that was at `tick` goes.
+    MoveLyric {
+        id: u32,
+        tick: u64,
+    },
+    /// 「歌詞を貼る…」 of the lane's right-click menu: each line of `text` that is not empty goes
+    /// one bar apart from the head of the bar `tick` is in, one step (「歌詞を貼る」); lines at
+    /// those ticks go. Nothing past the song's limit (`StatusMessage::SongTooLong`).
+    PasteLyrics {
+        tick: u64,
+        text: String,
+    },
+    /// 「表示 ▸ 歌詞の帯」 (`WorkspaceView::lyrics_lane`). A meloet setting, not a step.
+    SetLyricsLane {
+        on: bool,
+    },
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`WorkspaceView::lyrics_big`). A meloet setting, not a
+    /// step.
+    SetLyricsBig {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2970,6 +3010,12 @@ pub struct WorkspaceView {
     /// D4 the language the settings name (`Command::SetLanguage`). The screen loads itself
     /// again when it differs from `HelloReply::language`.
     pub language: Language,
+    // round 13 V1
+    /// 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane is shown even when the song has
+    /// no lines (`LayoutView::lyrics_lane`).
+    pub lyrics_lane: bool,
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+    pub lyrics_big: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3053,6 +3099,17 @@ pub struct LayoutView {
     pub right_open: Vec<Band>,
     pub right_front: Option<Band>,
     pub show_back_hint: bool,
+    // round 13 V1
+    /// The arrange has the 「歌詞」 lane under the ruler (`size.row`, counted in
+    /// `arrange_overview`): the song has lines, or `WorkspaceView::lyrics_lane`.
+    pub lyrics_lane: bool,
+    /// The strip under the input meter (`size.meter.slim`) that shows the line being sung:
+    /// while playing, counting in or recording, when the song has lines and
+    /// `WorkspaceView::lyrics_big` is on, and only where its height comes out of the arrange
+    /// and the open lower bands without the arrange's track rows turning into the overview
+    /// and without any band below its smallest. Its height is taken out of `arrange_height`
+    /// and the heights in `lower`.
+    pub lyrics_strip: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

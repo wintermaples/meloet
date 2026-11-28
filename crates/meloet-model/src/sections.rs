@@ -13,8 +13,8 @@
 //! whole bars only.
 //!
 //! What has a place in the song follows the rule: clips (cut at `keep` and `resume` first),
-//! the points of every lane (the master's too), markers, tempo points, meter changes and the
-//! loop. Notes, control points, the offsets of takes, fades and what an audio take holds are
+//! the points of every lane (the master's too), markers, lyric lines, tempo points, meter
+//! changes and the loop. Notes, control points, the offsets of takes, fades and what an audio take holds are
 //! counted from their clip or take and stay as they are.
 //!
 //! At a seam the lines on both sides stay what they were. Where the two do not meet, a lane
@@ -30,6 +30,7 @@ use crate::automation::{AutoPoint, Lane, LaneId, line_at, on_line};
 use crate::chunked::ChunkedVec;
 use crate::edit::{Edit, EditError, Ids, MAX_TICK};
 use crate::history::StepKind;
+use crate::lyrics::{Lyric, LyricId};
 use crate::song::{Clip, ClipId, Doc, Marker, MarkerId};
 use crate::tempo_map::{MeterChange, TempoMap, TempoPoint, Timeline};
 use crate::time::{Tempo, TickRange};
@@ -246,6 +247,9 @@ fn spliced(doc: &Doc, cut: Splice, bars: Bars) -> Result<Doc, EditError> {
         new.master_lanes = lanes;
     }
     new.markers = Arc::new(splice_markers(&doc.markers, cut, &mut ids)?);
+    if !doc.lyrics.is_empty() {
+        new.lyrics = Arc::new(splice_lyrics(&doc.lyrics, cut, &mut ids)?);
+    }
     let timeline = splice_timeline(&doc.timeline, cut, bars)?;
     debug_assert_eq!(timeline.check(), Ok(()));
     if timeline != *doc.timeline {
@@ -325,6 +329,28 @@ fn splice_markers(
         });
     }
     out.sort_by_key(|m| (m.tick, m.id));
+    Ok(out)
+}
+
+/// As the markers. Ticks stay apart: the lines that move keep their order, and those
+/// copied land where nothing stayed.
+fn splice_lyrics(lyrics: &[Lyric], cut: Splice, ids: &mut Ids) -> Result<Vec<Lyric>, EditError> {
+    let mut out: Vec<Lyric> = (lyrics.iter())
+        .filter(|l| cut.keeps(l.tick))
+        .cloned()
+        .collect();
+    for l in lyrics.iter().filter(|l| cut.resumes(l.tick)) {
+        let id = match cut.keeps(l.tick) {
+            true => LyricId(ids.next()?),
+            false => l.id,
+        };
+        out.push(Lyric {
+            id,
+            tick: cut.moved(l.tick)?,
+            text: l.text.clone(),
+        });
+    }
+    out.sort_by_key(|l| l.tick);
     Ok(out)
 }
 

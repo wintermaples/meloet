@@ -9,6 +9,7 @@ use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, Track
 use crate::automation::{AutoTarget, Lane};
 use crate::chunked::ChunkedVec;
 use crate::knobs::SoundKnobs;
+use crate::lyrics::Lyric;
 use crate::mixer::{self, Channel, Return, Sends};
 use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
@@ -357,6 +358,8 @@ pub struct Doc {
     pub markers: Arc<Vec<Marker>>,
     /// In the order they were made.
     pub mute_sets: Arc<Vec<MuteSet>>,
+    /// Round 13 V1: the lyric lines, in the order of tick, one at a tick at most.
+    pub lyrics: Arc<Vec<Lyric>>,
     /// The loop's range; whether the loop is on is in the `Session`.
     pub loop_range: Option<TickRange>,
     pub tracks: Vec<Arc<Track>>,
@@ -387,6 +390,7 @@ impl Doc {
             )),
             markers: Arc::new(Vec::new()),
             mute_sets: Arc::default(),
+            lyrics: Arc::default(),
             loop_range: None,
             tracks: vec![Arc::new(Track {
                 id: TrackId(1),

@@ -266,6 +266,19 @@ fn every_step_kind() -> Vec<StepKind> {
         ClearComp { clip },
         SetClipTune { clip },
         SetPluginOutput { track },
+        WriteLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        EditLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        MoveLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        DeleteLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        PasteLyrics { count: 3 },
     ];
     for kind in &all {
         match kind {
@@ -386,7 +399,12 @@ fn every_step_kind() -> Vec<StepKind> {
             | JitterStarts { .. }
             | Transpose { .. }
             | MirrorKeys { .. }
-            | ReverseStarts { .. } => {}
+            | ReverseStarts { .. }
+            | WriteLyric { .. }
+            | EditLyric { .. }
+            | MoveLyric { .. }
+            | DeleteLyric { .. }
+            | PasteLyrics { .. } => {}
         }
     }
     all

@@ -59,6 +59,7 @@
   import { shownTick, ticksPerBar, ticksPerBeat } from "./time";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
+  import LyricsRow from "./timeline/LyricsRow.svelte";
   import MarkerRow from "./timeline/MarkerRow.svelte";
   import PunchRange from "./timeline/PunchRange.svelte";
   import TempoBand from "./timeline/TempoBand.svelte";
@@ -1370,7 +1371,7 @@
     stillPx: still(),
   });
 
-  /** The ends of a drag over the band 「いいとこ取り」 go to the grid lines in view: beats when they are drawn, else bars. */
+  /** The ends of a drag over the band 「いいとこ取り」 (and a lyric line moved) go to the grid lines in view: beats when they are drawn, else bars. */
   const compSnap = (tick: number) => (gridBeats ? nearestBeatTick(map, tick) : nearestBarTick(map, tick));
 
   /** Press in an empty place and move to select by a box (B-71). x0, y0 are the pressed place; add is Shift. */
@@ -1755,6 +1756,9 @@
         </span>
         <span class="m-lbl" use:term={"グリッド"}>{t("arrange.grid")} <span class="m-num m-hi">{gridText(0, false)}</span></span>
       </div>
+      {#if layout.lyricsLane}
+        <div class="row" data-test="lyrics-head"><span class="m-lbl">{t("arrange.lyrics")}</span></div>
+      {/if}
       <div class="row">
         <span class="m-lbl" use:term={"マーカー"}>
           {#if shownLoop}
@@ -1811,6 +1815,9 @@
         <FadeBox tracks={song.tracks} {view} shut={busy || layout.arrangeOverview} />
         <PunchRange {view} range={song.punchRange} on={song.punchOn} {busy} snap={rulerLine} />
       </div>
+      {#if layout.lyricsLane}
+        <LyricsRow {view} {map} lyrics={timeline.lyrics} selected={timeline.selected} {busy} snap={compSnap} />
+      {/if}
       <MarkerRow {view} {map} {timeline} {busy} />
       <!-- The tempo band lines and points are drawn on the same arrangeLanes sheet as the clips (no extra slot). The slot box holds the band and the clip area. -->
       <div class="lanes-wrap" use:glRegion={"arrangeLanes"}>

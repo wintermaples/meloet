@@ -385,6 +385,10 @@ BOARDS = {
     "menuTrackMuteSets": None,
     "menuTrackMuteSetsSaving": None,
     "historyMuteSets": None,
+    # Round 13 V1: the lyrics lane and the strip under the input meter while playing; a line's text box; 「歌詞を貼る…」.
+    "r13V1": None,
+    "r13V1Edit": None,
+    "r13V1Paste": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 TYPE_KEY_FILTER = """
@@ -589,6 +593,32 @@ if (typed) {
 }
 field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 400));
+"""
+
+
+# Round 13 V1: double-clicks the line 「ほら いま」 and types into its box; right-clicks the lane right of the last line, presses
+# 「歌詞を貼る…」 and types three lines into the box.
+EDIT_LYRIC = """
+const line = [...document.querySelectorAll('[data-test="lyric-line"]')].find((el) => el.textContent.trim() === "ほら いま");
+line.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 200));
+const field = document.querySelector('[data-test="lyric-field"]');
+field.value = "ほら いま きこえる";
+field.dispatchEvent(new Event("input", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 200));
+"""
+PASTE_LYRICS = """
+const lines = [...document.querySelectorAll('[data-test="lyric-line"]')];
+const last = lines[lines.length - 1].getBoundingClientRect();
+const lane = document.querySelector('[data-test="lyrics-row"]');
+lane.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: last.right + 60, clientY: last.top + 4 }));
+await new Promise((r) => setTimeout(r, 100));
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("歌詞を貼る")).click();
+await new Promise((r) => setTimeout(r, 300));
+const field = document.querySelector('[data-test="lyrics-paste-field"]');
+field.value = "かぜのなかで\\n\\nうたをうたう\\nどこまでも";
+field.dispatchEvent(new Event("input", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 200));
 """
 
 
@@ -847,6 +877,8 @@ CLICKS = {
     # shows the tip).
     "patternMenu": ("patternMenu", '[data-test="pr-pattern-open"]'),
     "patternKeysMissing": ("patternKeysMissing", '[data-test="pr-pattern-open"]'),
+    "r13V1Edit": ("r13V1", "js:" + EDIT_LYRIC),
+    "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -929,6 +961,9 @@ ONLY = {
     "sf2DropNotAddable": [(1280, 800, 100)],
     "shelfFx": [(1280, 800, 100)],
     "patternKeysMissing": [(1280, 800, 100)],
+    "r13V1": [(1280, 800, 100), (1280, 800, 125)],
+    "r13V1Edit": [(1280, 800, 100)],
+    "r13V1Paste": [(1280, 800, 100)],
     "shelfSearch": [(1280, 800, 100)],
     "shelfPlugins": [(1280, 800, 100)],
     "pluginLoading": [(1280, 800, 100)],

@@ -366,6 +366,7 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
     let notes = |clip: ClipId, n: usize| a.notes_what(clip, n);
     let clips = |n: usize| a.clips_what(n);
     let marker_name = |doc: &Doc, id| doc.marker(id).map(|m| m.name.clone());
+    let lyric_text = |doc: &Doc, id| doc.lyric(id).map(|l| l.text.clone());
     let set_name = |doc: &Doc, index: usize| doc.mute_sets.get(index).map(|s| s.name.clone());
     let named = |name: Option<String>| match name {
         Some(name) => StepWhat::Name { name },
@@ -1217,6 +1218,35 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             StepWhat::None,
             on_track(track),
+        ),
+        // round 13 V1
+        StepKind::WriteLyric { lyric } => (
+            StepName::WriteLyric,
+            named(lyric_text(a.after, lyric)),
+            arrange,
+        ),
+        StepKind::EditLyric { lyric } => (
+            StepName::EditLyric,
+            match (lyric_text(a.before, lyric), lyric_text(a.after, lyric)) {
+                (Some(from), Some(to)) => StepWhat::Renamed { from, to },
+                (_, to) => named(to),
+            },
+            arrange,
+        ),
+        StepKind::MoveLyric { lyric } => (
+            StepName::MoveLyric,
+            named(lyric_text(a.after, lyric)),
+            arrange,
+        ),
+        StepKind::DeleteLyric { lyric } => (
+            StepName::DeleteLyric,
+            named(lyric_text(a.before, lyric)),
+            arrange,
+        ),
+        StepKind::PasteLyrics { count: n } => (
+            StepName::PasteLyrics,
+            StepWhat::Lines { count: count(n) },
+            arrange,
         ),
     }
 }

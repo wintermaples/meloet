@@ -38,6 +38,9 @@ pub struct TimelineView {
     /// The row "テンポ ・ 拍子の変更" of the arrange view is open (`SetTimelineOpen`). Not a
     /// part of the song; closed after a start, a new song and an open.
     pub open: bool,
+    // round 13 V1
+    /// The lyric lines, in the order of `tick`. Not in the audio export.
+    pub lyrics: Vec<crate::LyricView>,
 }
 
 /// A tempo from `tick` on. With `ramp` the tempo goes in a straight line over ticks to the
@@ -97,7 +100,7 @@ pub enum SectionUse {
 pub const INSERT_SPACE_BARS_DEFAULT: u32 = 4;
 pub const INSERT_SPACE_BARS_MAX: u32 = 64;
 
-/// A tempo point, a meter change or a marker.
+/// A tempo point, a meter change, a marker or a lyric line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -112,4 +115,7 @@ pub enum TimelineRef {
     MeterChange { bar: u32 },
     /// `MarkerView::id`.
     Marker { id: u32 },
+    // round 13 V1
+    /// `LyricView::id`.
+    Lyric { id: u32 },
 }

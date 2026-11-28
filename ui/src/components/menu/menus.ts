@@ -185,6 +185,9 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
     plain("menu.language", !busy, undefined, {
       sub: LANGUAGES.map((l) => choice(t(`language.${l}`), l === state.workspace.language, !busy, send({ type: "setLanguage", language: l }))),
     }),
+    // Round 13 V1: settings, not steps; usable while recording. Before E1 and E7, which stays last.
+    plain("menu.lyricsLane", true, send({ type: "setLyricsLane", on: !state.workspace.lyricsLane }), { checked: state.workspace.lyricsLane }),
+    plain("menu.lyricsBig", true, send({ type: "setLyricsBig", on: !state.workspace.lyricsBig }), { checked: state.workspace.lyricsBig }),
     plain("menu.noteGlow", true, send({ type: "setNoteGlow", on: !state.workspace.noteGlow }), { checked: state.workspace.noteGlow }),
     // Round 12 E7: the bars left of 「マスター」 in the top band.
     plain("menu.spectrum", true, send({ type: "setSpectrum", on: !state.workspace.spectrum }), { checked: state.workspace.spectrum }),

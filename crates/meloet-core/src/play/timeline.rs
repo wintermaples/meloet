@@ -6,7 +6,7 @@
 use meloet_model::edit::{Edit, EditError};
 use meloet_model::sections;
 use meloet_model::timeline as edits;
-use meloet_model::{Doc, MAX_TICK, MarkerId, Meter, Tempo, TickRange};
+use meloet_model::{Doc, LyricId, MAX_TICK, MarkerId, Meter, Tempo, TickRange};
 use meloet_protocol::{
     INSERT_SPACE_BARS_MAX, MarkerView, MeterChangeView, StatusMessage, TempoPointView, TimelineRef,
     TimelineView,
@@ -38,6 +38,7 @@ fn has(doc: &Doc, at: TimelineRef) -> bool {
             bar == 0 || t.meter_changes.iter().any(|c| c.bar == bar)
         }
         TimelineRef::Marker { id } => doc.marker(MarkerId(id)).is_some(),
+        TimelineRef::Lyric { id } => doc.lyric(LyricId(id)).is_some(),
     }
 }
 
@@ -103,6 +104,7 @@ impl Play {
             selected: self.tl.selected,
             renaming: self.tl.renaming.map(|m| m.0),
             open: self.tl.open,
+            lyrics: super::lyrics::views(doc),
         }
     }
 
@@ -155,13 +157,13 @@ impl Play {
                     meter_den: meter.den(),
                 })
             }
-            TimelineRef::Marker { .. } => None,
+            TimelineRef::Marker { .. } | TimelineRef::Lyric { .. } => None,
         }
     }
 
     /// Selects `at`, as a part of the step just made when there is one: undo and redo bring
     /// the selection back with it.
-    fn select_in_step(&mut self, at: TimelineRef, stepped: bool) {
+    pub(super) fn select_in_step(&mut self, at: TimelineRef, stepped: bool) {
         self.tl.selected = Some(at).filter(|&a| has(self.doc(), a));
         if stepped && let Some((_, after)) = self.sel_undo.last_mut() {
             after.timeline = self.tl.selected;
@@ -170,7 +172,7 @@ impl Play {
 
     /// Makes the step, when there is one to make, and selects `at`. An edit that would leave
     /// the song as it is still selects. Returns what the status line says of the selection.
-    fn timeline_step(
+    pub(super) fn timeline_step(
         &mut self,
         edited: Result<Edit, EditError>,
         at: TimelineRef,
@@ -359,6 +361,7 @@ impl Play {
             TimelineRef::TempoPoint { tick } => edits::delete_tempo_point(doc, tick),
             TimelineRef::MeterChange { bar } => edits::delete_meter_change(doc, bar),
             TimelineRef::Marker { id } => edits::delete_marker(doc, MarkerId(id)),
+            TimelineRef::Lyric { id } => meloet_model::lyrics::delete_lyric(doc, LyricId(id)),
         };
         if let Ok(e) = edited {
             self.apply(e, effects);

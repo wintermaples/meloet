@@ -112,5 +112,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "jitterStarts",
   "transpose",
   "mirrorKeys",
-  "reverseStarts"
+  "reverseStarts",
+  "writeLyric",
+  "editLyric",
+  "moveLyric",
+  "deleteLyric",
+  "pasteLyrics"
 ];

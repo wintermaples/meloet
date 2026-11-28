@@ -57,6 +57,11 @@ fn sample_timeline() -> TimelineView {
         selected: Some(TimelineRef::Marker { id: 4 }),
         renaming: Some(4),
         open: true,
+        lyrics: vec![LyricView {
+            id: 9,
+            tick: 2 * BAR,
+            text: "きみのこえがとどくまで".into(),
+        }],
     }
 }
 
@@ -315,6 +320,8 @@ pub(super) fn sample_state() -> AppState {
                 right_open: vec![Band::Shelf],
                 right_front: Some(Band::Shelf),
                 show_back_hint: false,
+                lyrics_lane: true,
+                lyrics_strip: false,
             },
             settings: None,
             chooser: None,
@@ -342,6 +349,8 @@ pub(super) fn sample_state() -> AppState {
             language: Language::Ja,
             mono_listen: true,
             spectrum: true,
+            lyrics_lane: false,
+            lyrics_big: true,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -1459,7 +1468,8 @@ fn state_json_is_camel_case_and_round_trips() {
                             "section": "notOnBars"}],
                "selected": {"kind": "marker", "id": 4},
                "renaming": 4,
-               "open": true})
+               "open": true,
+               "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}]})
     );
     assert_eq!(v["state"]["song"]["tracks"][0]["id"], 7);
     assert_eq!(v["state"]["song"]["tracks"][0]["number"], 1);
@@ -4019,7 +4029,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 110);
+    assert_eq!(kinds.len(), 115);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

@@ -169,6 +169,8 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       });
     case "section":
       return t("history.section", { name: what.name, bars: what.bars });
+    case "lines":
+      return t("history.lines", { count: what.count });
   }
 }
 

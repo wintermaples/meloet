@@ -564,6 +564,10 @@ impl Core {
             )
             .with_user_presets(
                 (options.config_dir.as_deref()).map_or_else(Default::default, crate::presets::load),
+            )
+            .with_plugin_favorites(
+                (options.config_dir.as_deref())
+                    .map_or_else(Default::default, crate::plugin_favorites::load),
             );
         let audio_store = Arc::new(
             crate::audiofiles::AudioStore::new(options.state_dir.clone())
@@ -3249,6 +3253,14 @@ impl Worker {
                             && let Err(e) = crate::presets::save(dir, &presets)
                         {
                             eprintln!("meloet: presets not saved in {}: {e}", dir.display());
+                        }
+                    }
+                    Effect::SavePluginFavorites(favorites) => {
+                        if let Some(dir) = &self.config_dir
+                            && let Err(e) = crate::plugin_favorites::save(dir, &favorites)
+                        {
+                            let dir = dir.display();
+                            eprintln!("meloet: plugin favorites not saved in {dir}: {e}");
                         }
                     }
                     Effect::SaveRecentSongs(songs) => {

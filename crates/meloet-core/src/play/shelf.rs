@@ -64,6 +64,9 @@ pub(super) struct Shelf {
     pub(super) effect: Option<Chosen>,
     /// The plugin selected last did not load.
     pub(super) unreadable: Option<SoundRef>,
+    /// The favorite with settings chosen last, and its plugin as it was tried or chosen
+    /// (round 13, P11).
+    pub(super) favorite: Option<(u32, Arc<PluginRef>)>,
 }
 
 fn builtin(instrument: &InstrumentRef) -> Option<InstrumentKind> {
@@ -157,6 +160,7 @@ impl Play {
         self.shelf.mode = mode;
         self.shelf.effect = None;
         self.shelf.unreadable = None;
+        self.shelf.favorite = None;
         true
     }
 
@@ -169,6 +173,7 @@ impl Play {
     pub fn shelf_select_effect(&mut self, effect: Option<EffectKind>) {
         if self.shelf.mode.lists_effects() {
             self.shelf.effect = effect.map(|kind| Chosen::Builtin(model_effect(kind)));
+            self.shelf.favorite = None;
         }
     }
 
@@ -176,6 +181,7 @@ impl Play {
     pub fn shelf_choose_plugin(&mut self, plugin: Option<Arc<PluginRef>>) {
         if self.shelf.mode.lists_effects() {
             self.shelf.effect = plugin.map(Chosen::Plugin);
+            self.shelf.favorite = None;
         }
     }
 
@@ -198,6 +204,7 @@ impl Play {
         if self.busy() || self.shelf.mode.lists_effects() {
             return;
         }
+        self.shelf.favorite = None;
         let Some(instrument) = instrument else {
             self.end_audition(effects);
             return;
@@ -395,6 +402,7 @@ impl Play {
         self.shelf.mode = Mode::NewTrack;
         self.shelf.effect = None;
         self.shelf.unreadable = None;
+        self.shelf.favorite = None;
     }
 
     /// The `Doc` changed under the shelf: a trial on a track that is gone, or whose own
@@ -509,6 +517,7 @@ impl Play {
             available: (self.sounds.shelf_rows().into_iter())
                 .map(instruments::kind_of)
                 .collect(),
+            picked_favorite: self.picked_favorite(),
         }
     }
 

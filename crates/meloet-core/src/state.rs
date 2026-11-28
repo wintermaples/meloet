@@ -487,6 +487,8 @@ pub enum StateAsk {
     /// instrument, which is to hold its state. `at`: the song and the number of its `Doc`
     /// right after that step; `puts` as for `Param`.
     Confirm { at: (u32, u64), puts: u32 },
+    /// For 「設定ごとお気に入りに…」 (round 13, P11); the number of the ask.
+    Favorite(u64),
 }
 
 /// Where [`Effect::SaveSong`] writes.
@@ -516,6 +518,9 @@ pub enum Effect {
     SaveRecentSongs(Vec<PathBuf>),
     /// Keep 「自分で残したもの」 of the effects (`crate::presets`) next to the settings.
     SavePresets(Box<crate::presets::UserPresets>),
+    /// Keep the plugins kept with their settings (`crate::plugin_favorites`) next to the
+    /// settings.
+    SavePluginFavorites(Box<crate::plugin_favorites::PluginFavorites>),
     /// Answer with [`Input::AudioRetry`] after this long.
     RetryAudio {
         after: Duration,
@@ -2622,6 +2627,34 @@ impl Model {
                 self.lyrics.big = on;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
+            // round 13 P11
+            Command::KeepPluginFavorite {
+                slot,
+                name,
+                category,
+            } => {
+                let category = category.as_deref();
+                self.notice = self.play.keep_favorite(slot, &name, category, effects);
+            }
+            Command::ShelfChooseFavorite { id } => {
+                if self.bands.side_is_open(SidePanel::Shelf) {
+                    let favorite = self.play.plugin_favorites().get(id);
+                    let plugin = favorite.and_then(|f| {
+                        let found = self.catalog.plugin(&f.plugin.key, f.role)?;
+                        Some(Arc::new(found.plugin.with_state(f.plugin.state.clone())))
+                    });
+                    if let Some(plugin) = plugin {
+                        self.play.shelf_choose_favorite(id, plugin, effects);
+                    }
+                }
+            }
+            Command::RenamePluginFavorite { id, name } => {
+                self.play.rename_favorite(id, &name, effects);
+            }
+            Command::SetPluginFavoriteCategory { id, category } => {
+                (self.play).set_favorite_category(id, category.as_deref(), effects);
+            }
+            Command::DeletePluginFavorite { id } => self.play.delete_favorite(id, effects),
         }
         None
     }
@@ -2979,7 +3012,10 @@ impl Model {
     /// catalog last took them in.
     fn library_view(&self) -> LibraryView {
         let used = added::plugin_keys(&self.play.song().doc);
-        self.catalog.view(&used, self.play.pack_missing())
+        let mut view = self.catalog.view(&used, self.play.pack_missing());
+        view.favorites = (self.play.plugin_favorites())
+            .view(|key, role| self.catalog.plugin(key, role).is_some());
+        view
     }
 
     /// The plugins of the song that sound, by the ticket each was loaded under.

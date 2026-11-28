@@ -589,14 +589,14 @@ describe("the rest of 86 in the mixer", () => {
     expect(target.querySelectorAll("[data-test=window-mark]")).toHaveLength(2);
   });
 
-  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user:2026-11-19)", () => {
+  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user:2026-11-19) and 「設定ごとお気に入りに…」 (round 13 P11)", () => {
     const s = scene("windowOpen");
     show(s, MixerStrips);
     const frame = target.querySelector<HTMLElement>('[data-strip^="track-"] [data-test=mixer-frame]')!;
     frame.click();
     frame.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     const rows = contextMenu.open!.entries as MenuRow[];
-    expect(rows.map((r) => r.label)).toEqual(["track.replaceSound"]);
+    expect(rows.map((r) => r.label)).toEqual(["track.replaceSound", "favorite.keep"]);
     rows[0]!.run();
     const id = s.song.tracks[0]!.id;
     expect(app.sent).toEqual([{ type: "selectInstrument", track: id }, { type: "openShelf", mode: { kind: "replace", track: id } }]);

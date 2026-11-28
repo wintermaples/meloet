@@ -28,6 +28,7 @@ import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUr
 import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
+import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
 import {
   CLIP_CENTS_MAX,
   TUNE_STRENGTH_MAX,
@@ -432,6 +433,7 @@ function closedShelf(): ShelfView {
     favoriteEffects: [builtinEffect("reverb"), builtinEffect("delay")],
     missing: [],
     notYet: [],
+    pickedFavorite: null,
   };
 }
 
@@ -2285,6 +2287,26 @@ SCENES.pluginAudition = {
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "auditionNewTrackSound", sound: { kind: "plugin", name: "Surge XT" } }),
   meters: { ...QUIET, ...playingKeys },
+};
+// Round 13 P11 (no mock in the repository): the plugins kept with their settings, before the starred rows of 「お気に入り」, under
+// their category headings in the order made and 「カテゴリなし」 last; 「古いシンセ」 is of a plugin this PC does not have. 「太いベース」 is
+// tried for a new track. tools/design/shoot_ui.py presses 「お気に入り」 (the screen keeps it) and opens 「設定ごとお気に入りに…」 of
+// 「Calf Reverb」 in the first slot of 「5 Surge XT」.
+SCENES.r13P11 = {
+  setup(s) {
+    surgeMixer(s);
+    const surge = { key: lv2Key("Surge XT"), name: "Surge XT", vendor: "Surge Synth Team", role: "instrument" as const, there: true };
+    shelfOpen(s, { selectedSound: { kind: "plugin", key: surge.key }, pickedFavorite: 2 }, fullLibrary());
+    fakeFavorite(s, "Surge XT ・ 1", "ベース", surge);
+    fakeFavorite(s, "太いベース", "ベース", surge);
+    fakeFavorite(s, "やわらかいパッド", "パッド", { ...surge, key: lv2Key("Dexed"), name: "Dexed", vendor: "Digital Suburban" });
+    fakeFavorite(s, "歌のホール", "歌", { key: lv2Key("Dragonfly Hall Reverb"), name: "Dragonfly Hall Reverb", vendor: "Michael Willis", role: "effect", there: true });
+    fakeFavorite(s, "Vital ・ 1", null, { ...surge, key: vst3Key("Vital"), name: "Vital", vendor: "Vital Audio" });
+    fakeFavorite(s, "古いシンセ", null, { ...surge, key: vst3Key("Old Synth"), name: "Old Synth", vendor: "Example Audio", there: false });
+  },
+  bands: ["mixer", "shelf"],
+  after: (s) => (s.status.message = { id: "auditionNewTrackSound", sound: { kind: "plugin", name: "Surge XT" } }),
+  meters: QUIET,
 };
 // Not from a mock (spec 6 「プラグインを読みこめない」): it did not load; nothing is selected.
 SCENES.pluginUnreadable = {
@@ -4898,6 +4920,7 @@ const NOTICES: StatusMessage["id"][] = [
   "notesNotResized",
   "patternNeedsFourFour",
   "patternKeysMissing",
+  "pluginFavoriteKept",
   "armMoved",
   "trackAdded",
   "trackDeleted",
@@ -6056,6 +6079,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   if (mixer && JSON.stringify(mixer.windows) !== JSON.stringify(state.windows)) changes.push({ section: "windows", value: mixer.windows });
   let shelf = structuredClone(mixer?.shelf ?? tracks?.shelf ?? state.shelf);
   reduceAdded(command, shelf, library, ws);
+  forgetPickedFavorite(command, shelf);
   // A closed shelf has no mode, audition or sample (protocol 13, ShelfView). Its stars and what is missing stay.
   if (!ws.layout.rightOpen.includes("shelf")) {
     const { available, notYet, favorites, favoriteSounds, favoriteEffects, missing } = shelf;
@@ -6179,6 +6203,7 @@ export function createFakeTransport(initial?: AppState): Transport {
       const changes =
         round10?.changes ??
         reducePack(state, command) ??
+        reduceP11(state, command) ??
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
         reduceMonoListen(state, command) ??

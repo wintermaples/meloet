@@ -285,3 +285,7 @@ export type { ExportMaster } from "./generated/ExportMaster";
 // round 13 W5: 「ノートを加工する」 of the piano roll's right panel.
 export type { NoteShape } from "./generated/NoteShape";
 export type { StrumFrom } from "./generated/StrumFrom";
+// Round 13 P11: plugins kept with their settings as favorites.
+export type { PluginFavoriteView } from "./generated/PluginFavoriteView";
+export type { PluginFavoritesView } from "./generated/PluginFavoritesView";
+export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./generated/pluginFavorites";

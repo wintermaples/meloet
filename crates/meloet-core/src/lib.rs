@@ -25,6 +25,7 @@ mod patterns;
 pub mod pcm;
 pub mod peaks;
 pub mod play;
+pub mod plugin_favorites;
 pub mod plugins;
 pub mod presets;
 pub mod readahead;

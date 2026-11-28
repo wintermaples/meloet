@@ -5,10 +5,12 @@
      In a shelf opened from 「空き ＋」 (insertEffect), press an effect row or choose with ↑ ↓, then put it in with Enter or 「入れる」. Effects in the instrument mode are view only (docs/history/design-notes.ja.md A-14).
      A shelf opened from 「入れかえる…」 in the context menu (replaceEffect; spec 3 (86-3), mock R9-Inserts) has the same form: the current row shows 「いまのエフェクト」, and the box has the replace text and 「入れかえる」.
      A box under the chosen row (audition, loading, cannot load, put in the insert). When the row of the effect to put in is not visible, at the bottom of the list.
-     While scanning, the scan strip sits right under the 「あとから入れたもの」 heading (Y13). Stopped plugins get a box with a red border under the shelf (spec 6 "a plugin stopped"). -->
+     While scanning, the scan strip sits right under the 「あとから入れたもの」 heading (Y13). Stopped plugins get a box with a red border under the shelf (spec 6 "a plugin stopped").
+     「お気に入り」 lists the plugins kept with their settings first (round 13 P11): no star and no ▶, the plugin's name and format on the right, gray
+     with 「このパソコンにありません」 when this PC does not have it; right-click 「名前を変える」, 「カテゴリを変える ▸」, 「消す」. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { clockOffsetUs, type EffectRef, type MissingView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
+  import { clockOffsetUs, type EffectRef, type MissingView, type PluginFavoriteView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
   import ScrollArea from "../lib/ScrollArea.svelte";
   import { term, tip } from "../lib/tip.svelte";
   import { current, send } from "../state/app.svelte";
@@ -21,6 +23,7 @@
   import ScanStrip from "./plugins/ScanStrip.svelte";
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
   import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "./sounds";
+  import { favoriteRowMenu } from "./plugins/favorites.svelte";
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
 
   const app = $derived(current.state!);
@@ -206,7 +209,12 @@
 
   // ---- Box ----
 
-  const pickedName = $derived(picked?.sound ? soundRefName(picked.sound, library) : (picked?.name ?? ""));
+  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library) : (picked?.name ?? ""));
+  function favoriteMenu(e: MouseEvent, favorite: PluginFavoriteView): void {
+    e.preventDefault();
+    const at = { x: e.clientX, y: e.clientY };
+    openContextMenu(at.x, at.y, favoriteRowMenu(favorite, library.favorites, send, at));
+  }
   /** The mix of reverb and delay put on a track or the master starts at 30 % (spec 3 (86); the text is from mock F5-ShelfFx). */
   const mixStart = $derived.by(() => {
     if (shelf.mode.kind !== "insertEffect" || shelf.mode.strip.kind === "return" || !shelf.chosenEffect) return false;
@@ -268,6 +276,29 @@
     <span class="star-hit"></span>
     <span class="name gone">{r.name}</span>
     <span class="m-lbl" data-test="shelf-not-yet-state">{t(r.notYet === "fetching" ? "shelf.packFetching" : "shelf.packNotYet")}</span>
+  </div>
+{/snippet}
+
+<!-- A plugin kept with its settings (round 13 P11). The name starts where a plugin row's does. -->
+{#snippet favoriteRow(r: ShelfRow, f: PluginFavoriteView)}
+  <div
+    class="row added"
+    class:selected={picked?.id === r.id && boxShown}
+    class:look={!picks || !f.there}
+    role="presentation"
+    data-favorite={f.id}
+    data-test="shelf-favorite-row"
+    onclick={() => pick(r)}
+    oncontextmenu={(e) => favoriteMenu(e, f)}
+  >
+    <span class="star-hit"></span>
+    <span class="name" class:gone={!f.there}>{f.name}</span>
+    {#if f.there}
+      <span class="m-lbl vendor">{f.plugin}</span>
+      {#if f.format}<span class="m-num mark used">{formatName(f.format)}</span>{/if}
+    {:else}
+      <span class="m-lbl" data-test="shelf-favorite-missing">{t("favorite.missing")}</span>
+    {/if}
   </div>
 {/snippet}
 
@@ -494,6 +525,8 @@
     {#each visible as e (e.id)}
       {#if e.kind === "row" && e.notYet}
         {@render notYetRow(e)}
+      {:else if e.kind === "row" && e.favorite}
+        {@render favoriteRow(e, e.favorite)}
       {:else if e.kind === "row"}
         {@render row(e)}
       {:else if e.kind === "heading"}

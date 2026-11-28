@@ -189,6 +189,9 @@ pub struct LibraryView {
     /// The sound pack that comes with meloet is not found (spec 3, 85): the shelf says so
     /// above its instruments, and `ShelfView::available` holds only what needs no pack.
     pub pack_missing: bool,
+    // round 13 P11
+    /// The plugins kept with their settings, for the shelf's 「お気に入り」.
+    pub favorites: crate::PluginFavoritesView,
 }
 
 /// An SF2 file that was added, by the name of the file ("FluidR3_GM.sf2"), which is also

@@ -136,7 +136,13 @@ export function fakePluginRows(): PluginRowView[] {
 }
 
 /** Nothing added: the shelf of a meloet that was just installed. */
-export const emptyLibrary = (): LibraryView => ({ sf2: [], plugins: [], openedSf2: null, packMissing: false });
+export const emptyLibrary = (): LibraryView => ({ sf2: [], plugins: [], openedSf2: null, packMissing: false, favorites: { categories: [], list: [] } });
 
 /** F5-ShelfFx, F5-PluginLoading: FluidR3 and 540 plugins. */
-export const fullLibrary = (): LibraryView => ({ sf2: [fluidFile()], plugins: fakePluginRows(), openedSf2: null, packMissing: false });
+export const fullLibrary = (): LibraryView => ({
+  sf2: [fluidFile()],
+  plugins: fakePluginRows(),
+  openedSf2: null,
+  packMissing: false,
+  favorites: { categories: [], list: [] },
+});

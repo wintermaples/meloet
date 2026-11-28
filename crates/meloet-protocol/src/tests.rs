@@ -388,6 +388,7 @@ pub(super) fn sample_state() -> AppState {
             }],
             opened_sf2: Some("FluidR3_GM.sf2".into()),
             pack_missing: false,
+            favorites: PluginFavoritesView::default(),
         },
         shelf: ShelfView {
             mode: ShelfMode::Replace { track: 7 },
@@ -428,6 +429,7 @@ pub(super) fn sample_state() -> AppState {
                 tracks: 2,
             }],
             not_yet: Vec::new(),
+            picked_favorite: None,
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -1491,7 +1493,7 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": []})
+               "notYet": [], "pickedFavorite": null})
     );
     assert_eq!(
         v["state"]["library"],
@@ -1503,7 +1505,8 @@ fn state_json_is_camel_case_and_round_trips() {
                             "key": SURGE_LV2,
                             "formats": [{"format": "vst3", "key": SURGE_VST3},
                                         {"format": "lv2", "key": SURGE_LV2}]}],
-               "openedSf2": "FluidR3_GM.sf2", "packMissing": false})
+               "openedSf2": "FluidR3_GM.sf2", "packMissing": false,
+               "favorites": {"categories": [], "list": []}})
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],

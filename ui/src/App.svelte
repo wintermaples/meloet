@@ -21,6 +21,7 @@
   import LyricsStrip from "./components/LyricsStrip.svelte";
   import ContextMenu from "./components/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
+  import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
   import { metrics, watchDevicePixelRatio } from "./components/metrics.svelte";
   import OutputChooser from "./components/OutputChooser.svelte";
@@ -139,6 +140,7 @@
 {/if}
 <ContextMenu />
 <MuteSetBox />
+<FavoriteBox />
 <Tip />
 <Surface />
 

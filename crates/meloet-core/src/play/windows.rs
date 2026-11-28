@@ -347,7 +347,8 @@ impl Play {
             | StateAsk::Ai
             | StateAsk::Param { .. }
             | StateAsk::Copy(_)
-            | StateAsk::Confirm { .. } => {}
+            | StateAsk::Confirm { .. }
+            | StateAsk::Favorite(_) => {}
         }
     }
 

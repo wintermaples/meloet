@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_p11;
 mod r13_v1;
 mod take;
 mod telemetry;
@@ -79,8 +80,11 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
-pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
+pub use r13_p11::{
+    PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
+};
 pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
+pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1813,6 +1817,46 @@ pub enum Command {
     SetLyricsBig {
         on: bool,
     },
+    // round 13 P11: plugins kept with their settings as favorites (`LibraryView::favorites`).
+    // They belong to the PC, not to the song: none of these is a step, and each works while
+    // counting in and recording.
+    /// 「残す」 of 「設定ごとお気に入りに…」 (the right-click menu of a plugin in an insert
+    /// slot or an instrument slot): the plugin is asked for its whole state, which is kept
+    /// as a favorite of the role of the slot with `name` (the spaces at its ends taken off,
+    /// at most `PLUGIN_FAVORITE_NAME_MAX` characters) under `category` (`None`:
+    /// 「カテゴリなし」; a name not made yet makes it), then
+    /// `StatusMessage::PluginFavoriteKept`. A plugin that cannot say (not loaded, stopped)
+    /// is kept with the state the song has for it. Nothing for a slot that holds no plugin
+    /// or a name that is no name.
+    KeepPluginFavorite {
+        slot: PluginSlotRef,
+        name: String,
+        category: Option<String>,
+    },
+    /// A favorite's row of the shelf, as `ShelfSelectSound` (the instruments) or
+    /// `ShelfChooseEffect` (the effects) does with its plugin: the plugin is loaded and has
+    /// the kept state before it sounds; `ShelfView::picked_favorite` names the row while it
+    /// is the chosen one. Enter then makes the track, replaces the instrument or fills the
+    /// slot as for a plugin. Nothing for one this PC does not have
+    /// (`PluginFavoriteView::there`) or of the list the shelf does not choose from now.
+    ShelfChooseFavorite {
+        id: u32,
+    },
+    /// 「名前を変える」 of a favorite's row, `name` as for `KeepPluginFavorite`.
+    RenamePluginFavorite {
+        id: u32,
+        name: String,
+    },
+    /// 「カテゴリを変える ▸」 of a favorite's row: `None` is 「カテゴリなし」, a name not made
+    /// yet makes it. A category left with no favorite is gone.
+    SetPluginFavoriteCategory {
+        id: u32,
+        category: Option<String>,
+    },
+    /// 「消す」 of a favorite's row.
+    DeletePluginFavorite {
+        id: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2776,6 +2820,11 @@ pub struct ShelfView {
     /// audition. They are not in `available`; the shelf shows both in its order. Empty when
     /// the pack is all there.
     pub not_yet: Vec<InstrumentKind>,
+    // round 13 P11
+    /// The chosen row is the favorite of this id (`PluginFavoriteView::id`): the plugin of
+    /// `selected_sound`, `loading_sound`, `unreadable` or `chosen_effect` is its plugin with
+    /// the kept state, not the plugin's own row.
+    pub picked_favorite: Option<u32>,
 }
 
 /// What Enter does in the shelf.
@@ -4197,6 +4246,11 @@ pub enum StatusMessage {
     /// 「{count} つの音は、この音源にないキーなので書きませんでした。」
     PatternKeysMissing {
         count: u32,
+    },
+    // round 13 P11
+    /// `Command::KeepPluginFavorite` kept the plugin: 「「（名前）」をお気に入りに残しました」.
+    PluginFavoriteKept {
+        name: String,
     },
 }
 

@@ -57,6 +57,7 @@ export {
 } from "./types";
 export { MUTE_SET_NAME_MAX, MUTE_SETS_MAX } from "./types";
 export { LYRIC_CHARS_MAX, LYRIC_LAST_BARS } from "./types";
+export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./types";
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type Telemetry, type TransportReading } from "./telemetry";
 export { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type TakeNotes } from "./take";

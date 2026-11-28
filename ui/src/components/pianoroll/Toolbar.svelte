@@ -1,6 +1,7 @@
 <!-- The piano roll toolbar (the top row of the band in mock A-PianoRoll, F-PRPlay, F-PRRec).
      「▾ ピアノロール」 (pressing folds it; B-74), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
      grid (a list), triplet, scale lock and the scale ▾ (B-65). On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150, B-73).
+     After the tools, 「1 音ずつ」 (round 13 W4; always shown, so it is part of what the row keeps; 「使えない」 while the song moves).
      Right of the track name, 「ほかのトラックも見る ▾」 (round 12 P2; 「使えない」 on a drum track), then 「パターン ▾」 (round 12 P4;
      only on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
      When keys go to the piano roll, an accent line on the top edge (B-72). -->
@@ -115,6 +116,9 @@
     closeMenu();
   }
   const toggleTriplet = () => send({ type: "setGrid", division: pr.grid.division, triplet: !pr.grid.triplet });
+  // 「1 音ずつ」 (round 13 W4): only while stopped; Rust turns it off when play starts.
+  const stepUsable = $derived(app.transport.state === "stopped");
+  const toggleStepInput = () => send({ type: "setStepInput", on: !pr.stepInput });
   const toggleLock = () => send({ type: "setMusicalScale", root: pr.scale.root, mode: pr.scale.mode, lock: !pr.scale.lock, highlight: pr.scale.highlight } satisfies Command);
   const zoom = (steps: number) => zoomBy(steps, metrics.scale);
 
@@ -336,6 +340,15 @@
       {/if}
     {/each}
   </div>
+  {#if stepUsable}
+    <button class="m-btn" class:on={pr.stepInput} aria-pressed={pr.stepInput} onclick={toggleStepInput} data-test="pr-step-input"
+      >{t("pr.stepInput")}</button
+    >
+  {:else}
+    <button class="m-btn" aria-disabled="true" aria-pressed="false" use:tip={t("pr.stepInputBusy")} data-test="pr-step-input"
+      >{t("pr.stepInput")}</button
+    >
+  {/if}
   <div class="zoom">
     <button class="m-btn square" aria-label={t("zoom.out")} onclick={() => zoom(-1)} data-test="pr-zoom-out">{t("zoom.outMark")}</button>
     <button class="m-btn square" aria-label={t("zoom.in")} onclick={() => zoom(1)} data-test="pr-zoom-in">{t("zoom.inMark")}</button>

@@ -1035,6 +1035,12 @@
       };
     // While making the sound (spec 6 "Making the sound", mock F7-Stretch). The progress is audioWork, so the screen makes the text. It replaces the usual summary and comes after other messages.
     if (rendering && usual) return { parts: textParts("msg.audioRendering", rendering), strong: [], button: null };
+    // While 「1 音ずつ」 is on (round 13 W4): what the keys do, and the keys held, in place of the usual summary.
+    if (app.pianoRoll.stepInput && usual) {
+      const grid = gridText(app.pianoRoll.grid.division, app.pianoRoll.grid.triplet);
+      const keys = held.length > 0 ? textParts("status.held", { keys: keysLabel(held, heldDrums) }) : [];
+      return { parts: joined(textParts("status.stepInput", { grid }), keys), strong: [], button: null };
+    }
     if (playingInPianoRoll && (m === null || m.id === "summary")) {
       const parts = playingParts();
       if (parts) return { parts, strong: [], button: null };

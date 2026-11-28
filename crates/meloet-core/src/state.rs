@@ -346,6 +346,14 @@ pub enum Input {
     NewVersion(String),
     /// The PC handed over a song file to open (a double click, `meloet <file>`).
     OpenGiven(PathBuf),
+    // round 13 W4
+    /// A key pressed (`down`) or let go on a keyboard or the PC keyboard while
+    /// [`Model::step_input_on`], at the velocity it sounded with.
+    StepKey {
+        key: u8,
+        velocity: u8,
+        down: bool,
+    },
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -1470,6 +1478,22 @@ impl Model {
             Input::OpenGiven(path) => self.open_given(path, &mut effects),
             Input::AiPort(port) => self.ai.port_said(port),
             Input::Ai(ask) => self.ai_ask(ask, &mut effects),
+            // A batch of the AI link is one step: what is played meanwhile writes nothing.
+            Input::StepKey { down: true, .. } if self.ai_batch_open() => {}
+            Input::StepKey {
+                key,
+                velocity,
+                down,
+            } => {
+                let said = self.play.step_key(key, velocity, down, &mut effects);
+                let written = matches!(
+                    self.notice,
+                    Some(StatusMessage::OutOfScale { .. } | StatusMessage::NotesNotWritten)
+                );
+                if said.is_some() || (down && written) {
+                    self.notice = said;
+                }
+            }
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1534,10 +1558,19 @@ impl Model {
         if !self.ai_batch_open() {
             self.recovery_tick(&mut effects);
         }
+        if effects.iter().any(|e| matches!(e, Effect::AllNotesOff)) {
+            self.play.step_keys_lost();
+        }
+        (self.play).step_follow(self.bands.bottom_is_open(BottomBand::PianoRoll));
         if tone_on.is_some() && tone_on == self.wanted {
             effects.push(Effect::TestTone);
         }
         effects
+    }
+
+    /// 「1 音ずつ」 is on: the keys played are said with [`Input::StepKey`].
+    pub fn step_input_on(&self) -> bool {
+        self.play.step_input_on()
     }
 
     /// The vocal tracks whose input is metered now, in the order of the song.
@@ -2685,6 +2718,8 @@ impl Model {
                 self.tuner = on;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
+            Command::SetStepInput { on } => self.play.set_step_input(on),
+            Command::StepPlayLine { forward } => self.play.step_play_line(forward, effects),
         }
         None
     }

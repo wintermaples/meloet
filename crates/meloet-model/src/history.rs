@@ -722,6 +722,17 @@ impl History {
         true
     }
 
+    /// [`History::amend`] with `edit.doc`, and the last step is `edit.step` from then on.
+    pub fn amend_step(&mut self, doc: &mut Doc, edit: Edit) -> bool {
+        if !self.amend(doc, edit.doc) {
+            return false;
+        }
+        if let Some(last) = self.undo.last_mut() {
+            last.kind = edit.step;
+        }
+        true
+    }
+
     pub fn mark(&self) -> Mark {
         Mark {
             undo: self.undo.len(),

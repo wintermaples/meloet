@@ -611,6 +611,8 @@ pub struct Play {
     favorites: plugin_favorites::Favorites,
     /// The language the names of new songs and tracks are made in (round 12, D4).
     names: meloet_model::Language,
+    /// 「1 音ずつ」 (round 13 W4).
+    step: step::StepInput,
 }
 
 impl Play {
@@ -677,6 +679,7 @@ impl Play {
             faults: None,
             audio: audio::AudioBook::default(),
             voice: voice::VoiceBook::default(),
+            step: step::StepInput::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -2318,6 +2321,7 @@ impl Play {
             patterns: self.pattern_views(),
             pattern_sample: self.pattern_sample_view(),
             voice: self.voice_view(),
+            step_input: self.step_input_on(),
         }
     }
 
@@ -3049,6 +3053,7 @@ mod reverse;
 mod seats;
 mod shelf;
 mod sounds;
+mod step;
 mod timeline;
 mod tracks;
 pub(crate) mod vocal;

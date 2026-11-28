@@ -482,6 +482,9 @@ struct Shared {
     /// The PC keyboard was played (R2) or turned off since the MIDI thread last said which
     /// keyboard is played: it says so at its next key, even of the same keyboard.
     typed_played: AtomicBool,
+    /// 「1 音ずつ」 is on (W4): every key played is also said to the core thread
+    /// ([`Input::StepKey`]). The core thread writes it.
+    step_input: AtomicBool,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -624,6 +627,7 @@ impl Core {
             fader: AtomicU16::new(NO_FADER),
             mics: Mutex::new(None),
             typed_played: AtomicBool::new(false),
+            step_input: AtomicBool::new(false),
         });
         let meters = parts.handle.meters().clone();
         *lock(&shared.stream.track_seats) = model.track_seats();
@@ -1433,6 +1437,23 @@ fn play_key(
     }
     shared.held.note(event);
     hub.event(protocol_event(event, t_us));
+    if shared.step_input.load(Relaxed) {
+        let step = match event {
+            MidiEvent::NoteOn { note, velocity } => Some((note, velocity, velocity > 0)),
+            MidiEvent::NoteOff { note, .. } => Some((note, 0, false)),
+            _ => None,
+        };
+        if let Some((key, velocity, down)) = step {
+            let _ = tx.send(Msg::Input(
+                Input::StepKey {
+                    key,
+                    velocity,
+                    down,
+                },
+                None,
+            ));
+        }
+    }
 }
 
 /// [`Shared::fader`] when no value waits.
@@ -3615,6 +3636,7 @@ impl Worker {
         self.shared
             .fixed_velocity
             .store(self.model.fixed_velocity().unwrap_or(0), Relaxed);
+        (self.shared.step_input).store(self.model.step_input_on(), Relaxed);
         let seats = self.model.track_seats();
         let mut told = lock(&self.shared.stream.track_seats);
         if *told != seats {
@@ -4357,6 +4379,8 @@ mod keys;
 mod plug_tests;
 #[cfg(test)]
 mod shell_tests;
+#[cfg(test)]
+mod step_tests;
 #[cfg(test)]
 mod tests;
 mod typed;

@@ -153,7 +153,7 @@ fn a_typed_key_reaches_the_sound_the_meter_and_the_screen_and_off_lets_go_of_it(
     core.stop();
 }
 
-fn shared(fixed_velocity: u8) -> Arc<Shared> {
+pub(super) fn shared(fixed_velocity: u8) -> Arc<Shared> {
     Arc::new(Shared {
         held: Held::default(),
         fixed_velocity: AtomicU8::new(fixed_velocity),
@@ -171,6 +171,7 @@ fn shared(fixed_velocity: u8) -> Arc<Shared> {
         fader: AtomicU16::new(NO_FADER),
         mics: Mutex::new(None),
         typed_played: AtomicBool::new(false),
+        step_input: AtomicBool::new(false),
     })
 }
 

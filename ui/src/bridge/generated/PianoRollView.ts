@@ -43,4 +43,8 @@ patternSample: PatternSampleView | null,
 /**
  * `Some` when `ArrangeView::piano_roll_clip` is a vocal clip: its voice as blobs.
  */
-voice: VoiceView | null, };
+voice: VoiceView | null, 
+/**
+ * W4 「1 音ずつ」 is on (`Command::SetStepInput`).
+ */
+stepInput: boolean, };

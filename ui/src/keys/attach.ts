@@ -91,6 +91,8 @@ function pianoRollKey(
   deps: KeyDeps,
   toPianoRoll: boolean,
 ): Command | null | undefined {
+  // 「1 音ずつ」 (round 13 W4): ← → move the play line one grid step, wherever the keys go (it is on only with the piano roll open).
+  if (action.kind === "nudge" && action.keys === 0 && state.pianoRoll.stepInput) return { type: "stepPlayLine", forward: action.steps > 0 };
   let key: PianoRollKey;
   switch (action.kind) {
     case "nudge":

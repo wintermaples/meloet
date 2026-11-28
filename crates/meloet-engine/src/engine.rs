@@ -322,6 +322,12 @@ pub enum EngineCommand {
     SetRecordMuted {
         muted: TrackSet,
     },
+    /// 「パンチ」, for the next `Record` or `RecordHere` only: the `muted` tracks go quiet
+    /// only where the song is inside `[start, end)` ticks, and play their sequence around it.
+    RecordRange {
+        start: u64,
+        end: u64,
+    },
     /// `t_us` is when the person asked to stop ([`monotonic_us`]). Keys after it are not recorded.
     Stop {
         t_us: u64,
@@ -862,6 +868,10 @@ struct Transport {
     silent: TrackSet,
     /// Muted by their mute lane, where it is read.
     auto_silent: TrackSet,
+    /// `EngineCommand::RecordRange`, until the next recording starts and takes it.
+    next_rec_range: Option<(f64, f64)>,
+    /// The range of the recording going on: `muted` counts only inside it.
+    rec_range: Option<(f64, f64)>,
     session: u32,
     lap: u32,
     /// [`Recorded::Recent`]: the run going on, and how often the loop went round in it.
@@ -1079,6 +1089,8 @@ impl Transport {
             muted: TrackSet::default(),
             silent: TrackSet::default(),
             auto_silent: TrackSet::default(),
+            next_rec_range: None,
+            rec_range: None,
             session: 0,
             lap: 0,
             run: 0,
@@ -1280,7 +1292,8 @@ impl Transport {
         }
         match self.state {
             TransportState::Playing => true,
-            TransportState::Recording => !self.muted.contains(track),
+            // With a range, the tracks inside it are in `auto_silent`.
+            TransportState::Recording => !self.muted.contains(track) || self.rec_range.is_some(),
             _ => false,
         }
     }
@@ -2373,6 +2386,7 @@ impl Engine {
                     t.record_from = from;
                     t.run_from = from;
                     t.muted = muted;
+                    t.rec_range = t.next_rec_range.take();
                     let frame = self.block_frame;
                     self.push_recorded(Recorded::Started {
                         from,
@@ -2395,6 +2409,9 @@ impl Engine {
                 }
                 EngineCommand::RecordHere { muted } => self.record_here(muted, timing),
                 EngineCommand::SetRecordMuted { muted } => self.set_record_muted(muted),
+                EngineCommand::RecordRange { start, end } => {
+                    self.transport.next_rec_range = Some((start as f64, end as f64));
+                }
                 EngineCommand::Stop { t_us } => self.stop(t_us, timing),
                 EngineCommand::Locate { tick } => {
                     self.end_recording(timing);
@@ -2530,6 +2547,8 @@ impl Engine {
         let now = timing.callback_us as f64;
         let t = &self.transport;
         if t.state != TransportState::Playing {
+            self.transport.next_rec_range = None;
+            let t = &self.transport;
             let from = t.tick().max(0.0).floor() as u64;
             let frame = self.block_frame;
             self.push_recorded(Recorded::Started {
@@ -2560,8 +2579,11 @@ impl Engine {
         t.aim_record_beat();
         t.run_from = from;
         t.muted = muted;
+        t.rec_range = t.next_rec_range.take();
         t.state = TransportState::Recording;
         let (frame, tick) = (self.block_frame, t.tick());
+        // With a range, `mute_lanes` quiets the tracks that are inside it.
+        let ranged = t.rec_range.is_some();
         self.push_recorded(Recorded::Started {
             from,
             count_in_beats: 0,
@@ -2569,7 +2591,7 @@ impl Engine {
         });
         self.push_recorded(Recorded::Rolling { frame, tick });
         for (i, slot) in self.tracks.iter_mut().enumerate() {
-            if muted.contains(i) {
+            if muted.contains(i) && !ranged {
                 slot.lane.silence(slot.instrument.as_deref_mut());
             }
         }
@@ -2941,6 +2963,8 @@ impl Engine {
 
     /// The mute lanes, read where the sequences are read: a track whose lane mutes it lets
     /// go of what its sequence holds, one whose lane lets it play picks up at the position.
+    /// The range of a recording (`Transport::rec_range`) mutes the recorded tracks the same
+    /// way while they are inside it.
     fn mute_lanes(&mut self) {
         for i in 0..self.tracks.len() {
             let t = &self.transport;
@@ -2955,6 +2979,19 @@ impl Engine {
                     (set.mute_at(tick).unwrap_or(false), due)
                 }
                 None => (false, u64::MAX),
+            };
+            let ranged = (t.rec_range)
+                .filter(|_| t.state == TransportState::Recording && t.muted.contains(i));
+            let (muted, due) = match ranged {
+                Some((start, end)) => {
+                    let tick = t.tick_ahead(ahead);
+                    let edge = [start, end].into_iter().find(|edge| tick < *edge);
+                    let edge_due = edge
+                        .and_then(|edge| t.frames_to(edge, ahead))
+                        .map_or(u64::MAX, |frames| t.frames + frames);
+                    (muted || (start..end).contains(&tick), due.min(edge_due))
+                }
+                None => (muted, due),
             };
             track.mute_due = due;
             if muted == t.auto_silent.contains(i) {

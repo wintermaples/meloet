@@ -1759,6 +1759,20 @@ pub enum Command {
         notes: Vec<u32>,
         shape: NoteShape,
     },
+    // round 13 V4
+    /// 「パンチ」 (spec 3, V4): a recording keeps only what is played or sung inside
+    /// 「録音の範囲」 (`SongView::punch_range`). Turned on with no range, it makes one: the
+    /// span of the selected clips, else 2 bars from the bar of the play line. Kept in the
+    /// song; not a step. Nothing while counting in or recording.
+    TogglePunch,
+    // round 13 V4
+    /// 「録音の範囲」 is `[start, end)` in ticks, as they are (the screen snaps to the grid).
+    /// 「パンチ」 is turned on. Kept in the song; not a step. Nothing for an empty range,
+    /// and nothing while counting in or recording.
+    SetPunchRange {
+        start: u64,
+        end: u64,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2332,6 +2346,12 @@ pub struct SongView {
     pub file: SongFile,
     /// The song's mute sets, in the order the song keeps them (a new one goes last).
     pub mute_sets: Vec<MuteSetView>,
+    // round 13 V4
+    /// 「録音の範囲」. Kept while 「パンチ」 is off.
+    pub punch_range: Option<TickSpan>,
+    // round 13 V4
+    /// 「パンチ」.
+    pub punch_on: bool,
 }
 
 /// The song against its file.

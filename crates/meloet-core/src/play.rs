@@ -153,6 +153,12 @@ pub enum EngineOp {
     RecordMuted {
         muted: TrackSet,
     },
+    /// 「パンチ」, sent before the `Record` or `RecordHere` it is for: the `muted` seats are
+    /// quiet only inside `[start, end)`.
+    RecordRange {
+        start: u64,
+        end: u64,
+    },
     /// Sounds keys on this seat, and stops the keys it sounded before.
     Audition {
         track: usize,
@@ -389,6 +395,12 @@ struct Rec {
     clip: Option<ClipId>,
     count_in_beats: u32,
     loop_range: Option<TickRange>,
+    /// 「録音の範囲」 when the recording began with 「パンチ」 on: only what is played or sung
+    /// inside it is kept ([`Rec::window`]).
+    punch: Option<TickRange>,
+    /// A key pressed this many ticks before the range and held into it is kept
+    /// (`meloet_model::record`'s `punched`).
+    punch_catch: u64,
     lap: u32,
     /// Made when the engine says it started.
     recorder: Option<Recorder>,
@@ -428,15 +440,36 @@ impl Rec {
         muted
     }
 
-    fn floor(&self, lap: u32) -> i64 {
+    /// With 「パンチ」: where what is played is kept, the range inside the loop when there
+    /// is one. `None` without 「パンチ」, and when the loop never comes to the range.
+    fn window(&self) -> Option<TickRange> {
+        let p = self.punch?;
         match self.loop_range {
-            Some(r) if lap > 0 => r.start() as i64,
-            _ => 0,
+            Some(l) => TickRange::new(p.start().max(l.start()), p.end().min(l.end())),
+            None => Some(p),
         }
     }
 
+    /// A key pressed at `tick` shows as a note of the recording.
+    fn takes_key(&self, tick: i64) -> bool {
+        match (self.punch, self.window()) {
+            (None, _) => true,
+            (Some(_), Some(w)) => (w.start() as i64..w.end() as i64).contains(&tick),
+            (Some(_), None) => false,
+        }
+    }
+
+    fn floor(&self, lap: u32) -> i64 {
+        let floor = match self.loop_range {
+            Some(r) if lap > 0 => r.start() as i64,
+            _ => 0,
+        };
+        self.window().map_or(floor, |w| floor.max(w.start() as i64))
+    }
+
     fn ceil(&self) -> i64 {
-        self.loop_range.map_or(i64::MAX, |r| r.end() as i64)
+        let ceil = self.loop_range.map_or(i64::MAX, |r| r.end() as i64);
+        self.window().map_or(ceil, |w| ceil.min(w.end() as i64))
     }
 
     /// Cuts the notes still held from earlier laps at the loop end. Returns what changed.
@@ -835,15 +868,18 @@ impl Play {
             (from, beats)
         };
         let loop_range = self.loop_on().filter(|r| r.end() > from);
-        let (vocals, no_input) =
-            self.vocals_to_record(input.map(|(open, ..)| open), from, loop_range);
+        let punch = self.punch_on();
+        // The clip a take would join: with 「パンチ」, the one under the range.
+        let joined = punch.or(loop_range);
+        let (vocals, no_input) = self.vocals_to_record(input.map(|(open, ..)| open), from, joined);
         let notice = no_input.then_some(StatusMessage::NoInput);
         if track.is_none() && vocals.is_empty() {
             return notice;
         }
-        let overdub = self.overdub && track.is_some();
+        // A recording with 「パンチ」 replaces what its range holds: nothing goes on top.
+        let overdub = self.overdub && track.is_some() && punch.is_none();
         let clip = track.and_then(|t| self.doc().track(t)).and_then(|t| {
-            let span = loop_range.unwrap_or_else(|| TickRange::new(from, from + 1).expect("1"));
+            let span = joined.unwrap_or_else(|| TickRange::new(from, from + 1).expect("1"));
             t.clips.iter().find(|c| c.range().overlaps(span)).map(|c| {
                 let take = if overdub { c.active } else { c.takes.len() };
                 (c.id, take as u32)
@@ -870,6 +906,7 @@ impl Play {
                 tracks: vocals,
                 sample_rate: setup.map_or(0, |(open, ..)| open.sample_rate),
                 format: setup.map_or(RecordFormat::default(), |(_, format, _)| format),
+                punch: punch.map(|p| (p.start(), p.end())),
                 ..vocal::VocalPart::default()
             },
             from,
@@ -877,6 +914,10 @@ impl Play {
             clip: clip.map(|(c, _)| c),
             count_in_beats,
             loop_range,
+            punch,
+            punch_catch: punch.map_or(0, |p| {
+                self.map().meter_at(p.start()).meter.ticks_per_click() / 2
+            }),
             lap: 0,
             recorder: None,
             stopped: None,
@@ -899,6 +940,12 @@ impl Play {
             TransportState::Recording
         };
         self.last_heard = None;
+        if let Some(p) = punch {
+            effects.push(Effect::Engine(EngineOp::RecordRange {
+                start: p.start(),
+                end: p.end(),
+            }));
+        }
         effects.push(Effect::Engine(if playing {
             EngineOp::RecordHere { muted }
         } else {
@@ -1645,7 +1692,9 @@ impl Play {
         match kind {
             RecEventKind::NoteOn { key, velocity } if key <= 127 && velocity > 0 => {
                 rec.release(key, t, &mut changed);
-                rec.press(key, velocity.min(127), t, lap, &mut changed);
+                if rec.takes_key(t) {
+                    rec.press(key, velocity.min(127), t, lap, &mut changed);
+                }
             }
             RecEventKind::NoteOn { key, .. } | RecEventKind::NoteOff { key } if key <= 127 => {
                 rec.release(key, t, &mut changed);
@@ -1692,13 +1741,22 @@ impl Play {
             .recorder
             .take()
             .and_then(|r| r.finish(tick.round() as i64, lap));
+        let recorded = match rec.punch {
+            Some(_) => (rec.window().zip(recorded))
+                .and_then(|(window, r)| r.punched(window, rec.punch_catch)),
+            None => recorded,
+        };
         // The files' ids were counted from the `Doc` as it was: the vocals go in first, and
         // the keys on top of them. The step is the keys' when there are keys.
         let mut unused = unused;
         let (mut edit, mut pick, mut shown) = (None, None, None);
         if !vocals.is_empty() {
             let files: Vec<String> = vocals.iter().map(|v| v.audio.file.clone()).collect();
-            match meloet_model::add_vocal_recordings(self.doc(), vocals, None) {
+            let added = match rec.window() {
+                Some(w) => meloet_model::add_punch_vocal_recordings(self.doc(), vocals, w.end()),
+                None => meloet_model::add_vocal_recordings(self.doc(), vocals, None),
+            };
+            match added {
                 Ok((e, added)) => {
                     pick = added.first().map(|a| a.clip);
                     edit = Some(e);
@@ -1721,6 +1779,8 @@ impl Play {
                     }
                 }
                 done.ok_or(EditError::NoTakes)
+            } else if rec.punch.is_some() {
+                edit::add_punch_recording(base, track, recorded.takes, recorded.active)
             } else {
                 edit::add_recording(base, track, recorded.takes, recorded.active)
             };
@@ -1856,10 +1916,10 @@ impl Play {
     /// step each. When 「重ねる」 was turned on during passes that make takes, those takes go
     /// in as one step, and the next passes add to the last of them.
     fn pass_over(&mut self, upto: u32, effects: &mut Vec<Effect>) {
-        let next = self.overdub;
         let Some(rec) = &mut self.rec else {
             return;
         };
+        let next = self.overdub && rec.punch.is_none();
         let Some(track) = rec.track else {
             return;
         };
@@ -2974,6 +3034,7 @@ mod patterns;
 mod plugs;
 mod presets;
 mod progression;
+mod punch;
 mod recent;
 mod reverse;
 mod seats;
@@ -3009,6 +3070,8 @@ mod buttons_tests;
 mod clips_tests;
 #[cfg(test)]
 mod overdub_tests;
+#[cfg(test)]
+mod punch_tests;
 #[cfg(test)]
 mod roll_tests;
 #[cfg(test)]

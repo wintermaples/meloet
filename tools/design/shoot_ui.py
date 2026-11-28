@@ -218,6 +218,8 @@ BOARDS = {
     "history5000": None,
     # The answers to 92 (F7-Answers92, R11-Answers92).
     "laneScale": "F7-Answers92",
+    # Round 13, V4: 「パンチ」 and the red range on the ruler (no board).
+    "r13V4": None,
     "answers92": "F7-Answers92",
     "historyLatest": "R11-Answers92",
     "historyAllUndone": "R11-Answers92",
@@ -1093,6 +1095,7 @@ ONLY = {
     "historyKeys": [(1280, 800, 100), (1280, 800, 125)],
     "history5000": [(1280, 800, 100)],
     "laneScale": [(1280, 800, 100), (1280, 800, 125)],
+    "r13V4": [(1280, 800, 100)],
     "answers92": [(1280, 800, 100), (1280, 800, 125)],
     "historyLatest": [(1280, 800, 100)],
     "historyAllUndone": [(1280, 800, 100)],

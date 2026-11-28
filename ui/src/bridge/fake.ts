@@ -582,6 +582,8 @@ export function fakeState(): AppState {
       loopOn: false,
       file: "neverSaved",
       muteSets: [],
+      punchRange: null,
+      punchOn: false,
     },
     timeline: {
       tempoBpm: 96,
@@ -4315,6 +4317,15 @@ SCENES.finishMeters = finishScene("playing");
 SCENES.finishMetersMono = finishScene("mono");
 SCENES.finishMetersSilent = finishScene("silent");
 
+// V4 (round 13): 「パンチ」 on in the transport, and the red 「録音の範囲」 (bars 6–8) under the loop bar (bars 5–9) on the ruler.
+SCENES.r13V4 = {
+  setup(s) {
+    SCENES.loop!.setup!(s);
+    s.song.punchRange = { start: 5 * BAR, end: 7 * BAR };
+    s.song.punchOn = true;
+  },
+  meters: QUIET,
+};
 // F8-MultiClip: the two clips of 「6 歌」 and one of 「7 歌 2」 selected; their volumes differ.
 SCENES.multiClip = {
   setup(s) {

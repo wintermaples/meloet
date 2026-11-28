@@ -2173,6 +2173,7 @@ impl Audio {
             },
             EngineOp::RecordHere { muted } => EngineCommand::RecordHere { muted },
             EngineOp::RecordMuted { muted } => EngineCommand::SetRecordMuted { muted },
+            EngineOp::RecordRange { start, end } => EngineCommand::RecordRange { start, end },
             EngineOp::Stop { t_us } => EngineCommand::Stop { t_us },
             EngineOp::Locate { tick } => EngineCommand::Locate { tick },
             EngineOp::Timeline { timeline } => {

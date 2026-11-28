@@ -152,6 +152,8 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
             monitored: std::collections::BTreeSet::new(),
             play_target: Some(TrackId(1)),
             loop_on: true,
+            punch_on: false,
+            punch_range: None,
             roll: RollSettings {
                 grid: Grid::new(8, true).unwrap(),
                 scale: MusicalScale::new(2, ScaleMode::Minor, true).unwrap(),

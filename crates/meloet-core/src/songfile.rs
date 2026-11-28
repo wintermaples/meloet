@@ -1069,6 +1069,17 @@ struct SessionFile {
     /// master's. One that is not understood, or names no lane, is skipped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     folded_lanes: Vec<serde_json::Value>,
+    /// 「パンチ」 (round 13, V4). Left out while off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    punch_on: bool,
+    /// 「録音の範囲」, in ticks. Left out when there is none; one that is not
+    /// understood is none.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    punch: Option<SpanFile>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1323,6 +1334,11 @@ pub fn encode(song: &Song) -> Vec<u8> {
         session: SessionFile {
             play_target: s.play_target.map(|t| t.0),
             loop_on: s.loop_on,
+            punch_on: s.punch_on && s.punch_range.is_some(),
+            punch: s.punch_range.map(|r| SpanFile {
+                start: r.start(),
+                end: r.end(),
+            }),
             grid: Some(grid_file(s.roll.grid)),
             scale: Some(ScaleFile {
                 root: s.roll.scale.root(),
@@ -1869,6 +1885,9 @@ fn to_song(file: SongFile) -> Option<Song> {
     doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
+    let punch_range = (s.punch)
+        .filter(|p| p.end <= meloet_model::MAX_TICK)
+        .and_then(|p| meloet_model::TickRange::new(p.start, p.end));
     let session = Session {
         // A target that is gone falls back to the first track rather than failing the song.
         play_target: s
@@ -1879,6 +1898,8 @@ fn to_song(file: SongFile) -> Option<Song> {
         armed_vocals: BTreeSet::new(),
         monitored: BTreeSet::new(),
         loop_on: s.loop_on,
+        punch_on: s.punch_on && punch_range.is_some(),
+        punch_range,
         roll,
         soloed: BTreeSet::new(),
         master_lane_folded: (s.folded_lanes.iter()).any(|v| wave3::is_master_fold(v, &doc)),
@@ -2109,6 +2130,8 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
 }
 
 mod outputs;
+#[cfg(test)]
+mod punch_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

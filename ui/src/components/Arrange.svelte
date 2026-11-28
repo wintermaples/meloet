@@ -60,6 +60,7 @@
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
   import MarkerRow from "./timeline/MarkerRow.svelte";
+  import PunchRange from "./timeline/PunchRange.svelte";
   import TempoBand from "./timeline/TempoBand.svelte";
   import { changeCount, summaries } from "./timeline/tempoGeom";
   import { pickClips } from "./timeline/pick";
@@ -1808,6 +1809,7 @@
           <div class="loop-mark" style:left="{loopX(shownLoop.start)}px" style:width="{loopX(shownLoop.end) - loopX(shownLoop.start)}px"></div>
         {/if}
         <FadeBox tracks={song.tracks} {view} shut={busy || layout.arrangeOverview} />
+        <PunchRange {view} range={song.punchRange} on={song.punchOn} {busy} snap={rulerLine} />
       </div>
       <MarkerRow {view} {map} {timeline} {busy} />
       <!-- The tempo band lines and points are drawn on the same arrangeLanes sheet as the clips (no extra slot). The slot box holds the band and the clip area. -->

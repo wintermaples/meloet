@@ -13,9 +13,7 @@ use meloet_engine::{
     AudioInput, EngineCommand, EngineHandle, InputFeed, InputMeters, InputTarget, ProbeHeard,
     Recorded, RunningInput, probe_wave,
 };
-use meloet_model::{
-    Doc, NewAudio, TempoMap, TrackId, VocalInput, VocalRecording, add_vocal_recordings, edit,
-};
+use meloet_model::{Doc, NewAudio, TempoMap, TrackId, VocalInput, VocalRecording, edit};
 use meloet_protocol::{DiskStop, KeptVocals, RecordFormat};
 use sha2::{Digest, Sha256};
 
@@ -724,7 +722,7 @@ pub(super) fn keep_vocals(
     if count == 0 {
         return None;
     }
-    match add_vocal_recordings(doc, recordings, None) {
+    match vocalrec::add_takes(doc, recordings, &note.marks) {
         Ok((e, _)) => {
             *doc = e.doc;
             Some(KeptVocals { count, until })

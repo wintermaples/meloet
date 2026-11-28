@@ -282,6 +282,7 @@ impl ExportEngine {
             | EngineOp::Record { .. }
             | EngineOp::RecordHere { .. }
             | EngineOp::RecordMuted { .. }
+            | EngineOp::RecordRange { .. }
             | EngineOp::Audition { .. }
             | EngineOp::AuditionOff
             | EngineOp::TryInstrument { .. }

@@ -804,6 +804,7 @@ fn left_recording(dir: &Path, frames: usize) {
             loop_range: None,
             roll: Some((0.0, 0.0)),
             laps: Vec::new(),
+            punch: None,
         },
     );
     write_note(dir, &note).unwrap();

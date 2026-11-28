@@ -451,6 +451,11 @@ pub struct Session {
     pub monitored: BTreeSet<TrackId>,
     /// The range is in the `Doc`: changing it is a step.
     pub loop_on: bool,
+    /// 「パンチ」 (spec 3, V4): a recording keeps only what is played or sung inside
+    /// `punch_range`. Saved with the song; changing it is no step.
+    pub punch_on: bool,
+    /// 「録音の範囲」. Kept while 「パンチ」 is off.
+    pub punch_range: Option<TickRange>,
     pub roll: RollSettings,
     /// While any track of the song is here, only these play (a muted one still does not).
     pub soloed: BTreeSet<TrackId>,
@@ -492,6 +497,8 @@ impl Song {
                 armed_vocals: BTreeSet::new(),
                 monitored: BTreeSet::new(),
                 loop_on: false,
+                punch_on: false,
+                punch_range: None,
                 roll: RollSettings::default(),
                 soloed: BTreeSet::new(),
                 folded_lanes: Vec::new(),

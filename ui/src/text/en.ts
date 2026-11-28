@@ -412,6 +412,8 @@ export const enTexts: Record<TextKey, EnText> = {
   "transport.stop": "Stop",
   "transport.record": "Record",
   "transport.loop": "Loop",
+  "transport.punch": "Punch",
+  "arrange.punchRange": "Recording range",
   "transport.overdub": "Overdub",
   "transport.keepPlayed": "Keep last",
   "msg.nothingToKeep": "Nothing played to keep",

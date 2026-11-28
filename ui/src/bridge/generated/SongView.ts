@@ -40,4 +40,12 @@ loopRange: TickSpan | null, loopOn: boolean, file: SongFile,
 /**
  * The song's mute sets, in the order the song keeps them (a new one goes last).
  */
-muteSets: Array<MuteSetView>, };
+muteSets: Array<MuteSetView>, 
+/**
+ * 「録音の範囲」. Kept while 「パンチ」 is off.
+ */
+punchRange: TickSpan | null, 
+/**
+ * 「パンチ」.
+ */
+punchOn: boolean, };

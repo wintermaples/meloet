@@ -39,7 +39,9 @@ pub use audio::clips::{
 pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
 pub use audio::follow::{FileClock, tempo_piece};
-pub use audio::record::{NewAudio, NewAudioTake, VocalRecording, add_vocal_recordings};
+pub use audio::record::{
+    NewAudio, NewAudioTake, VocalRecording, add_punch_vocal_recordings, add_vocal_recordings,
+};
 pub use audio::reverse::{
     ClipsReversed, NORMALIZE_TO_DB, PlayedFrames, Reversed, normalize_clips, normalize_gain,
     played_frames, reverse_clips,

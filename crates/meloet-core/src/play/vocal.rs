@@ -114,6 +114,8 @@ pub(super) struct VocalPart {
     pub tracks: Vec<VocalRec>,
     pub sample_rate: u32,
     pub format: RecordFormat,
+    /// 「録音の範囲」 of a recording with 「パンチ」 (`Marks::punch`).
+    pub punch: Option<(u64, u64)>,
     /// The engine's frame the song rolled at, the tick it was at, and the files' frame
     /// that was sung then.
     pub roll: Option<(u64, f64, Option<f64>)>,
@@ -145,6 +147,7 @@ impl VocalPart {
                     .collect(),
                 None => Vec::new(),
             },
+            punch: self.punch,
         }
     }
 }

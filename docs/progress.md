@@ -498,6 +498,14 @@ The owner's order: highlight the row in focus in the piano roll and put note let
 - Not done: nothing tried in the real app. To measure there: `tools/measure/webkit-damage.sh` while the pointer crosses rows (stopped, playing, with the mixer open) — a row change redraws the whole `pianoRoll` canvas, `pianoRollKeys` and the name field's band; `webkit-layout.sh` while the labels scroll.
 - Known: with the pointer resting on the key column while the band's place changes, the row can be one off until the pointer enters the note area (the box is not read again there). The rows are highlighted under the horizontal scroll bar too.
 
+### Plugins that are both an instrument and an effect (2026-11-28, `fix/plugin-instrument-kind`)
+
+The owner's question: Pianoteq 9 showed only as an effect. Its VST3 says `Instrument|Fx`, its LV2 class is the unexpanded `lv2:JucePlugin_LV2PluginClass`.
+
+- Built: `PluginKind::Both`; such a plugin is a row in both shelf lists and is loaded by the role of the place (track, audition and ▶: instrument; insert: effect; export by `PluginPlace`). Scan cache 3, wire 10, protocol unchanged. Spec 3 (14-A) and spec 7 "Plugins that are both". A rescan of this PC's 861 plugins changed only Pianoteq (VST3 and LV2).
+- Not done: not looked at in the real app; the X tests (`real_windows`) and the `--ignored` tests of core and meloet-ai were not run. Two plughost `--ignored` tests did not finish in 900 s when run two at a time with the others (8.5 s alone; not checked whether this is older).
+- Follow-ups: the notice of missing plugins (`added.rs` `missing()`) counts a key once, with the role of its first use in the song, so a missing "both" plugin used as an instrument and as an insert shows in one list only. The screen fake (`ui/src/bridge/fake.ts`) and the plughost fake format do not know "both".
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

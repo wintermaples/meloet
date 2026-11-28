@@ -807,7 +807,7 @@ Research: `docs/history/research/plugin-formats.md`, `plugin-ipc.md`, `sf2-playb
 - **One child process per bundle**, 30 s timeout per bundle (spec Y13). VST3 `moduleinfo.json` gives the class list without loading the module.
 - Results are remembered by path, modified time and size; later scans look only at changed bundles.
 - The scan child unloads each plugin after probing: slower (38 s vs 17 s for 309 bundles) but at most 0.33 GB per child instead of 1.5 GB (LSP). Memory won. (With an X display it is slower still: 20-14.)
-- A cache with another `SCAN_CACHE_VERSION` (now 2, `crates/meloet-plugin/src/scan.rs`) is dropped and everything is rescanned.
+- A cache with another `SCAN_CACHE_VERSION` (now 3, `crates/meloet-plugin/src/scan.rs`; 3 since a plugin can be both an instrument and an effect, 2026-11-28) is dropped and everything is rescanned.
 
 ### 20-5. Keys for one plugin in several formats
 
@@ -1122,7 +1122,7 @@ pub struct Lane {
   - The core says `PluginAsk::Watch { on: true }` to that plugin while it is running (`sync_panel` in `play/params.rs`; `on: false` when the panel shows something else or the plugin stops). `Hosts::watch` sends `Request::Watch { slot, on }` to the plugin host and remembers it for `reload`.
   - On plughost's audio thread, only watched slots put engine parameter points (= automation; points for parameters the user is holding in the window were already dropped, 21-10) into a per-slot ring (`Moved` in `rt.rs`, 512, newest dropped on overflow). No seat lock is taken (if the main thread held it, the audio thread would skip that slot's block). Every 33 ms the main thread empties the ring and sends the last value per parameter with the plugin's text (`Controller::text`) as `Notice::ParamAutomated { slot, id, value, text }`.
   - `ParamChanged` is not used for this: it means "the user moved it in the window", which makes the core rest or write (21-10). `ParamAutomated` becomes `PluginSaid::Param` in the core and joins the `paramValues` path. It is not stored as a value for reload (`Hosts::params`); the lane sends it again.
-  - `WIRE_VERSION` went to 4 here (**now 9**: 5 in 22-12, 6 and 7 in 24-16, 8 in 20-16, 9 in 24-16 E). meloet and `meloet-plughost` are always built together, so there is no version negotiation: a child with a different version in the greeting is not used.
+  - `WIRE_VERSION` went to 4 here (**now 10**: 5 in 22-12, 6 and 7 in 24-16, 8 in 20-16, 9 in 24-16 E, 10 when `Load` began to carry the role of the place, 2026-11-28). meloet and `meloet-plughost` are always built together, so there is no version negotiation: a child with a different version in the greeting is not used.
   - **`params.selected.automated`**: the parameters of the shown plugin that have a lane on that track (resting lanes too, like the mark on the screen), in list order (`automated_rows` in `play/params.rs`).
 - **Names of plugin parameters in lanes**: the lane heading, the status line and history rows need the parameter name. The core remembers names **only for parameters with lanes** (`LaneNames` in `play/automation.rs`, keyed by plugin key and parameter id).
   - Two sources: the panel's table if it has the same plugin key; otherwise one running plugin with that key is asked once for its list (`PluginAsk::Params { ask: NAMES_ASK }`; panel requests count from 1, so the answer is told apart by number). Only the needed names are kept; a parameter not in the list is remembered as "no name" and not asked again.

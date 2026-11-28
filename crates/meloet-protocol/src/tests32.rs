@@ -47,43 +47,6 @@ fn the_commands_of_the_keys() {
 }
 
 #[test]
-fn the_patterns_of_the_shelf() {
-    both_ways(
-        Command::ShelfSelectPattern {
-            id: Some("eightBeat".into()),
-        },
-        json!({"type": "shelfSelectPattern", "id": "eightBeat"}),
-    );
-    both_ways(
-        Command::ShelfSelectPattern { id: None },
-        json!({"type": "shelfSelectPattern", "id": null}),
-    );
-    both_ways(
-        Command::PlayPattern {
-            id: "shuffle".into(),
-        },
-        json!({"type": "playPattern", "id": "shuffle"}),
-    );
-    both_ways(
-        Command::PlacePattern {
-            id: "tomFill".into(),
-        },
-        json!({"type": "placePattern", "id": "tomFill"}),
-    );
-    assert_eq!(to_json(&PatternGroup::ALL), json!(["basic", "fill"]));
-    let shelf = to_json(&tests::sample_state().shelf);
-    assert_eq!(
-        shelf["patterns"],
-        json!([{"id": "eightBeat", "group": "basic", "bars": 1}])
-    );
-    assert_eq!(shelf["selectedPattern"], json!("eightBeat"));
-    assert_eq!(
-        shelf["patternSample"],
-        json!({"id": "eightBeat", "playing": null})
-    );
-}
-
-#[test]
 fn repeating_clips() {
     both_ways(
         Command::RepeatClips {
@@ -361,7 +324,7 @@ fn export_round12_wave2_numbers() {
              /** 「くり返す…」: at most this many copies; the box starts at the default. */\n\
              export const REPEAT_COUNT_MAX = {REPEAT_COUNT_MAX};\n\
              export const REPEAT_COUNT_DEFAULT = {REPEAT_COUNT_DEFAULT};\n\n\
-             /** The headings of the shelf's 「パターン」, in their order. */\n\
+             /** The headings of the piano roll's 「パターン ▾」, in their order. */\n\
              export const PATTERN_GROUPS: readonly PatternGroup[] = {};\n\n\
              /** 「いまの設定を残す…」: the longest name, and how many presets one kind of effect keeps. */\n\
              export const PRESET_NAME_MAX = {PRESET_NAME_MAX};\n\

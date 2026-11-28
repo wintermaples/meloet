@@ -8,8 +8,8 @@ export const TYPED_KEYBOARD_ID = "typedKeys";
 export const REPEAT_COUNT_MAX = 99;
 export const REPEAT_COUNT_DEFAULT = 3;
 
-/** The headings of the shelf's 「パターン」, in their order. */
-export const PATTERN_GROUPS: readonly PatternGroup[] = ["basic","fill"];
+/** The headings of the piano roll's 「パターン ▾」, in their order. */
+export const PATTERN_GROUPS: readonly PatternGroup[] = ["basic","rockPop","dance","funkHipHop","world","fill"];
 
 /** 「いまの設定を残す…」: the longest name, and how many presets one kind of effect keeps. */
 export const PRESET_NAME_MAX = 40;

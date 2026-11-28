@@ -331,7 +331,7 @@ fn the_section_and_the_status_line() {
         run: Some(ExportRunView::Cancelled),
     };
     both_ways(
-        Change::Export(view.clone()),
+        Change::Export(Box::new(view.clone())),
         json!({"section": "export", "value": {"dialog": null, "run": {"state": "cancelled"}}}),
     );
     both_ways(
@@ -343,7 +343,7 @@ fn the_section_and_the_status_line() {
     let mut new = old.clone();
     new.export = view.clone();
     let changes = AppState::changes_from(&old, &new);
-    assert_eq!(changes, [Change::Export(view)]);
+    assert_eq!(changes, [Change::Export(Box::new(view))]);
     let mut applied = old;
     for change in changes {
         applied.apply(change);

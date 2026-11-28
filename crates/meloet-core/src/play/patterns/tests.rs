@@ -1,16 +1,24 @@
+use std::collections::BTreeSet;
+
 use meloet_model::BuiltinInstrument as B;
 use meloet_model::InstrumentRef;
+use meloet_model::drums::DrumPiece;
+use meloet_plugin::wire::KeyName;
 use meloet_protocol::{
-    Band, ClipView, Command, InstrumentKind, PatternGroup, ShelfMode, SoundRef, StatusMessage,
-    TakeNotes, TrackKindView,
+    Band, ClipView, Command, ShelfMode, StatusMessage, StepName, StepPlace, TakeNotes,
+    TransportState,
 };
 
-use crate::patterns;
+use crate::ai::{AiAnswer, AiAsk, AiInstrument};
+use crate::patterns::{self, Pattern};
 use crate::play::EngineOp;
 use crate::play::tests::{cmd, ready, status};
-use crate::state::{Effect, Input, Model};
+use crate::play::windows::tests::{FakeHost, Rig};
+use crate::state::added_tests::{rigged, sf2, tiny};
+use crate::state::{Effect, Input, Model, PluginSaid};
 
-const BAR: u64 = 4 * meloet_model::TICKS_PER_QUARTER;
+const Q: u64 = meloet_model::TICKS_PER_QUARTER;
+const BAR: u64 = 4 * Q;
 
 fn ops(effects: &[Effect]) -> Vec<EngineOp> {
     (effects.iter())
@@ -21,36 +29,66 @@ fn ops(effects: &[Effect]) -> Vec<EngineOp> {
         .collect()
 }
 
-/// A new song (track 1 グランドピアノ) on a PC with the three kits, the shelf open as for a
-/// new track.
-fn shelf() -> Model {
-    let mut m = ready().with_sounds(vec![B::GrandPiano, B::StudioKit, B::ElectroKit]);
-    cmd(
-        &mut m,
-        Command::OpenShelf {
-            mode: ShelfMode::NewTrack,
-        },
-    );
-    m
+/// A new track with `instrument`; its id.
+fn add(m: &mut Model, instrument: AiInstrument) -> u32 {
+    m.handle(Input::Ai(AiAsk::AddTrack { instrument }));
+    let number = match m.take_ai_answer() {
+        Some(AiAnswer::Done(done)) => done.track.expect("a track"),
+        other => panic!("{other:?}"),
+    };
+    m.view().song.tracks[number as usize - 1].id
 }
 
-fn place(m: &mut Model, id: &str) -> Vec<Effect> {
-    cmd(m, Command::PlacePattern { id: id.into() })
+fn select(m: &mut Model, track: u32) {
+    cmd(
+        m,
+        Command::SelectTrack {
+            track,
+            from_arm: false,
+        },
+    );
+}
+
+/// A new song (track 1 グランドピアノ) and a studio kit track, selected, on a PC with the
+/// three kits; nothing in the piano roll.
+fn kit_song() -> (Model, u32) {
+    let mut m = ready().with_sounds(vec![B::GrandPiano, B::StudioKit, B::ElectroKit]);
+    let kit = add(&mut m, AiInstrument::Builtin(B::StudioKit));
+    select(&mut m, kit);
+    assert_eq!(m.view().piano_roll.take, None);
+    (m, kit)
+}
+
+fn put(m: &mut Model, take: Option<u32>, id: &str, start: u64) -> Vec<Effect> {
+    cmd(
+        m,
+        Command::AddPattern {
+            take,
+            id: id.into(),
+            start,
+        },
+    )
+}
+
+fn shown(m: &Model) -> Option<u32> {
+    m.view().piano_roll.take
 }
 
 fn steps(m: &Model) -> u32 {
     m.view().song.undo_count
 }
 
-fn clips(m: &Model, track: usize) -> Vec<ClipView> {
-    m.view().song.tracks[track].clips.clone()
+fn clips_of(m: &Model, track: u32) -> Vec<ClipView> {
+    let view = m.view();
+    let t = view.song.tracks.iter().find(|t| t.id == track).unwrap();
+    t.clips.clone()
 }
 
-/// (song tick, key, length, velocity) of the clip's notes.
+/// (song tick, key, length, velocity) of the clip's notes, in order.
 fn notes_of(m: &Model, clip: &ClipView) -> Vec<(u64, u8, u64, u8)> {
     let notes = TakeNotes::decode(&m.take_notes(clip.take_id).unwrap()).unwrap();
     let zero = (clip.start as i64 + clip.take_offset) as u64;
-    (notes.notes.iter())
+    let mut notes: Vec<_> = (notes.notes.iter())
         .map(|n| {
             (
                 zero + u64::from(n.start),
@@ -59,176 +97,191 @@ fn notes_of(m: &Model, clip: &ClipView) -> Vec<(u64, u8, u64, u8)> {
                 n.velocity,
             )
         })
-        .collect()
+        .collect();
+    notes.sort();
+    notes
 }
 
-fn expected(id: &str, start: u64) -> Vec<(u64, u8, u64, u8)> {
-    let mut want: Vec<_> = (patterns::find(id).unwrap().notes_at(start).into_iter())
+fn expected(p: &Pattern, start: u64) -> Vec<(u64, u8, u64, u8)> {
+    let mut want: Vec<_> = (p.notes_at(start).into_iter())
         .map(|n| (n.start, n.key, n.length, n.velocity))
         .collect();
-    want.sort_by_key(|n| (n.0, n.1));
+    want.sort();
     want
 }
 
-#[test]
-fn the_shelf_lists_the_patterns_only_for_a_new_track() {
-    let m = &mut shelf();
-    let view = m.view().shelf;
-    assert_eq!(view.patterns.len(), 12);
-    assert_eq!(view.patterns[0].id, "eightBeat");
-    assert_eq!(view.patterns[0].bars, 1);
-    assert_eq!(view.patterns[11].group, PatternGroup::Fill);
+/// The first pattern `bars` long.
+fn long(bars: u32) -> &'static Pattern {
+    (patterns::all().iter())
+        .find(|p| p.bars == bars)
+        .expect("a pattern of that length")
+}
 
-    cmd(
-        m,
-        Command::ShelfSelectPattern {
-            id: Some("shuffle".into()),
-        },
-    );
-    assert_eq!(m.view().shelf.selected_pattern.as_deref(), Some("shuffle"));
-    cmd(
-        m,
-        Command::ShelfSelectPattern {
-            id: Some("nope".into()),
-        },
-    );
-    assert_eq!(m.view().shelf.selected_pattern, None);
-    cmd(
-        m,
-        Command::ShelfSelectPattern {
-            id: Some("shuffle".into()),
-        },
-    );
+/// What the status line says for the moment, not what it says the rest of the time.
+fn notice(m: &Model) -> Option<StatusMessage> {
+    status(m).filter(|s| {
+        !matches!(
+            s,
+            StatusMessage::Summary { .. } | StatusMessage::CountingIn { .. }
+        )
+    })
+}
 
-    // Replacing a track's sound: no patterns.
-    cmd(
-        m,
-        Command::OpenShelf {
-            mode: ShelfMode::Replace { track: 1 },
-        },
-    );
-    assert!(m.view().shelf.patterns.is_empty());
-    assert_eq!(m.view().shelf.selected_pattern, None);
-    cmd(
-        m,
-        Command::ShelfSelectPattern {
-            id: Some("shuffle".into()),
-        },
-    );
-    assert_eq!(m.view().shelf.selected_pattern, None);
-
-    // Closing the shelf forgets the row.
-    cmd(
-        m,
-        Command::OpenShelf {
-            mode: ShelfMode::NewTrack,
-        },
-    );
-    cmd(
-        m,
-        Command::ShelfSelectPattern {
-            id: Some("ballad".into()),
-        },
-    );
-    cmd(m, Command::ToggleBand { band: Band::Shelf });
-    assert_eq!(m.view().shelf.selected_pattern, None);
-    // And with the shelf closed nothing is chosen or placed.
-    cmd(
-        m,
-        Command::ShelfSelectPattern {
-            id: Some("ballad".into()),
-        },
-    );
-    assert_eq!(m.view().shelf.selected_pattern, None);
-    place(m, "ballad");
-    assert_eq!(steps(m), 0);
+fn selected(m: &Model) -> u32 {
+    (m.view().piano_roll.selected_notes.iter())
+        .map(|r| r.end - r.start)
+        .sum()
 }
 
 #[test]
-fn on_a_track_that_is_no_drum_track_it_makes_a_studio_kit_track_in_the_same_step() {
-    let m = &mut shelf();
-    cmd(m, Command::Locate { tick: BAR + 960 });
-    assert!(place(m, "eightBeat").iter().any(|e| matches!(
-        e,
-        Effect::Engine(EngineOp::Locate { tick }) if *tick == 2 * BAR
-    )));
-    assert_eq!(status(m), None);
-    assert_eq!(steps(m), 1);
+fn the_piano_roll_lists_every_pattern() {
+    let m = ready();
     let view = m.view();
-    assert_eq!(view.song.tracks.len(), 2);
-    let kit = &view.song.tracks[1];
-    assert_eq!(kit.name, "ドラム");
-    assert!(matches!(kit.kind, TrackKindView::Keys));
-    assert_eq!(
-        kit.sound,
-        meloet_protocol::SoundView::Builtin {
-            instrument: InstrumentKind::StudioKit
-        }
-    );
-    // The new track is selected, the clip too, and the shelf stays open for the next one.
-    assert_eq!(view.song.play_target, Some(kit.id));
-    let clip = &clips(m, 1)[0];
-    assert_eq!((clip.start, clip.end), (BAR, 2 * BAR));
-    assert_eq!(notes_of(m, clip), expected("eightBeat", BAR));
-    assert_eq!(view.arrange.selected_clips, vec![clip.id]);
-    assert!(view.workspace.layout.right_open.contains(&Band::Shelf));
-    assert_eq!(view.transport.position, 2 * BAR);
-
-    // Enter again: on the kit track, after the first one.
-    place(m, "tomFill");
-    assert_eq!(steps(m), 2);
-    assert_eq!(m.view().song.tracks.len(), 2);
-    let second = &clips(m, 1)[1];
-    assert_eq!((second.start, second.end), (2 * BAR, 3 * BAR));
-    assert_eq!(notes_of(m, second), expected("tomFill", 2 * BAR));
-    assert_eq!(m.view().transport.position, 3 * BAR);
-
-    // One undo each: the second clip, then the track with the first.
-    cmd(m, Command::Undo);
-    assert_eq!(clips(m, 1).len(), 1);
-    cmd(m, Command::Undo);
-    assert_eq!(m.view().song.tracks.len(), 1);
-    assert!(clips(m, 0).is_empty());
-    cmd(m, Command::Redo);
-    assert_eq!(m.view().song.tracks.len(), 2);
-    assert_eq!(notes_of(m, &clips(m, 1)[0]), expected("eightBeat", BAR));
+    let rows = &view.piano_roll.patterns;
+    assert_eq!(rows.len(), patterns::all().len());
+    assert_eq!(rows[0], patterns::all()[0].view());
+    assert_eq!(view.piano_roll.pattern_sample, None);
 }
 
 #[test]
-fn where_it_would_overlap_a_clip_nothing_is_placed() {
-    let m = &mut shelf();
-    place(m, "eightBeat");
-    cmd(m, Command::Locate { tick: BAR / 2 });
-    let effects = place(m, "sixteenBeat");
-    assert_eq!(status(m), Some(StatusMessage::NotesNotWritten));
-    assert_eq!(steps(m), 1);
-    assert_eq!(clips(m, 1).len(), 1);
-    assert!(ops(&effects).is_empty());
-    // Right before a clip it fits.
-    let kit = m.view().song.tracks[1].id;
+fn into_the_shown_clip_as_one_step_and_the_play_line_goes_after_it() {
+    let (mut m, kit) = kit_song();
+    let m = &mut m;
     cmd(
         m,
         Command::CreateClip {
             track: kit,
-            tick: 3 * BAR,
+            tick: 0,
         },
     );
-    cmd(m, Command::Locate { tick: 2 * BAR });
+    let clip = clips_of(m, kit)[0].clone();
+    assert_eq!((clip.start, clip.end), (0, 4 * BAR));
+    // A note on the key and start of the pattern's first note is there already.
+    let p = patterns::find("eightBeat").unwrap();
+    let first = p.notes[0];
+    let there = (BAR + first.at, first.piece.note(), 100, 90);
+    cmd(
+        m,
+        Command::AddNote {
+            take: shown(m),
+            start: there.0,
+            length: there.2,
+            key: there.1,
+            velocity: there.3,
+        },
+    );
     let n = steps(m);
-    place(m, "sixteenBeat");
+    let effects = put(m, shown(m), &p.id, BAR);
+    assert_eq!(notice(m), None);
     assert_eq!(steps(m), n + 1);
-    let placed: Vec<_> = clips(m, 1).iter().map(|c| (c.start, c.end)).collect();
-    assert_eq!(placed, [(0, BAR), (2 * BAR, 3 * BAR), (3 * BAR, 7 * BAR)]);
-    // Inside that clip it does not.
-    cmd(m, Command::Locate { tick: 5 * BAR });
-    place(m, "sixteenBeat");
+    let now = clips_of(m, kit)[0].clone();
+    assert_eq!((now.id, now.start, now.end), (clip.id, 0, 4 * BAR));
+    let mut want = expected(p, BAR);
+    want.retain(|w| (w.0, w.1) != (there.0, there.1));
+    want.push(there);
+    want.sort();
+    assert_eq!(notes_of(m, &now), want, "the note there stays, once");
+    assert_eq!(selected(m) as usize, p.notes.len() - 1, "the notes written");
+    assert_eq!(m.view().arrange.piano_roll_clip, Some(clip.id));
+    // The play line goes to the end of the pattern.
+    assert!(ops(&effects).contains(&EngineOp::Locate { tick: 2 * BAR }));
+    assert_eq!(m.view().transport.position, 2 * BAR);
+    let rows = m.history_rows(1, 100);
+    let row = rows.last().unwrap();
+    assert_eq!(
+        (&row.name, &row.place),
+        (&StepName::PlacePattern, &Some(StepPlace::PianoRoll))
+    );
+
+    // The same again there: nothing is new, so nothing.
+    put(m, shown(m), &p.id, BAR);
     assert_eq!(steps(m), n + 1);
-    assert_eq!(status(m), Some(StatusMessage::NotesNotWritten));
+
+    // One undo.
+    cmd(m, Command::Undo);
+    assert_eq!(notes_of(m, &clips_of(m, kit)[0]), [there]);
+    cmd(m, Command::Redo);
+    assert_eq!(notes_of(m, &clips_of(m, kit)[0]), want);
 }
 
 #[test]
-fn only_where_the_meter_is_four_four() {
-    let m = &mut shelf();
+fn on_the_track_with_no_clip_shown_the_clip_made_is_chosen_and_shown() {
+    let (mut m, kit) = kit_song();
+    let m = &mut m;
+    let p = patterns::find("tomFill").unwrap();
+    put(m, None, &p.id, BAR);
+    assert_eq!(steps(m), 2, "the track and the pattern");
+    let clips = clips_of(m, kit);
+    assert_eq!(clips.len(), 1);
+    assert_eq!(clips[0].start, BAR);
+    assert_eq!(notes_of(m, &clips[0]), expected(p, BAR));
+    let view = m.view();
+    assert_eq!(view.arrange.selected_clips, [clips[0].id]);
+    assert_eq!(view.arrange.piano_roll_clip, Some(clips[0].id));
+    assert_eq!(view.piano_roll.take, Some(clips[0].take_id));
+    assert_eq!(view.transport.position, 2 * BAR);
+}
+
+#[test]
+fn the_clip_grows_by_bars_and_nothing_goes_from_where_the_next_clip_is_hit() {
+    let (mut m, kit) = kit_song();
+    let m = &mut m;
+    cmd(
+        m,
+        Command::CreateClip {
+            track: kit,
+            tick: 0,
+        },
+    );
+    cmd(
+        m,
+        Command::CreateClip {
+            track: kit,
+            tick: 6 * BAR + Q,
+        },
+    );
+    let clips = clips_of(m, kit);
+    assert_eq!((clips[0].end, clips[1].start), (4 * BAR, 6 * BAR));
+    cmd(
+        m,
+        Command::SelectClip {
+            clip: Some(clips[0].id),
+        },
+    );
+    // Right after the clip: it grows by a bar.
+    let one = long(1);
+    put(m, shown(m), &one.id, 4 * BAR);
+    let now = clips_of(m, kit)[0].clone();
+    assert_eq!((now.id, now.end), (clips[0].id, 5 * BAR));
+    assert_eq!(notes_of(m, &now), expected(one, 4 * BAR));
+
+    // Four bars from bar 6: only what fits before the next clip.
+    let n = steps(m);
+    let four = long(4);
+    put(m, shown(m), &four.id, 5 * BAR);
+    assert_eq!(steps(m), n + 1);
+    let now = clips_of(m, kit)[0].clone();
+    assert_eq!(now.end, 6 * BAR);
+    let all = expected(four, 5 * BAR);
+    let cut = (all.iter())
+        .filter(|w| w.0 + w.2 > 6 * BAR)
+        .map(|w| w.0)
+        .min()
+        .unwrap();
+    let want: Vec<_> = all.into_iter().filter(|w| w.0 < cut).collect();
+    assert!(!want.is_empty());
+    let placed: Vec<_> = (notes_of(m, &now).into_iter())
+        .filter(|w| w.0 >= 5 * BAR)
+        .collect();
+    assert_eq!(placed, want);
+    assert_eq!(clips_of(m, kit)[1].start, 6 * BAR);
+    assert_eq!(m.view().transport.position, 9 * BAR);
+}
+
+#[test]
+fn only_where_every_bar_it_covers_is_four_four() {
+    let (mut m, kit) = kit_song();
+    let m = &mut m;
     cmd(
         m,
         Command::AddMeterChange {
@@ -238,64 +291,215 @@ fn only_where_the_meter_is_four_four() {
         },
     );
     let n = steps(m);
-    cmd(m, Command::Locate { tick: 2 * BAR + 10 });
-    place(m, "eightBeat");
+    let two = long(2);
+    // Bars 2 and 3: the second is 3/4.
+    put(m, None, &two.id, BAR);
     assert_eq!(status(m), Some(StatusMessage::PatternNeedsFourFour));
-    assert_eq!((steps(m), m.view().song.tracks.len()), (n, 1));
-    // Bar 2 is 4/4.
-    cmd(m, Command::Locate { tick: BAR });
-    place(m, "eightBeat");
-    assert_eq!(status(m), None);
+    assert_eq!(steps(m), n);
+    assert!(clips_of(m, kit).is_empty());
+    put(m, None, "eightBeat", 2 * BAR);
+    assert_eq!(status(m), Some(StatusMessage::PatternNeedsFourFour));
+    assert_eq!(steps(m), n);
+    // Bars 1 and 2.
+    put(m, None, &two.id, 0);
+    assert_eq!(notice(m), None);
     assert_eq!(steps(m), n + 1);
+    assert_eq!(notes_of(m, &clips_of(m, kit)[0]), expected(two, 0));
 }
 
 #[test]
-fn nothing_while_counting_in_and_an_old_id_does_nothing() {
-    let m = &mut shelf();
-    place(m, "nope");
-    assert_eq!(steps(m), 0);
+fn nothing_off_the_drum_rows_while_counting_in_or_for_an_old_take() {
+    let (mut m, kit) = kit_song();
+    let m = &mut m;
+    let piano = m.view().song.tracks[0].id;
+    select(m, piano);
+    let n = steps(m);
+    put(m, None, "eightBeat", 0);
+    assert_eq!(steps(m), n, "the piano has no drum rows");
+    assert!(clips_of(m, piano).is_empty());
+    select(m, kit);
+    put(m, None, "nope", 0);
+    assert_eq!(steps(m), n);
+    cmd(
+        m,
+        Command::CreateClip {
+            track: kit,
+            tick: 0,
+        },
+    );
+    let take = shown(m).unwrap();
+    let n = steps(m);
+    put(m, Some(take + 1000), "eightBeat", 0);
+    assert_eq!(steps(m), n);
     cmd(m, Command::SetCountIn { bars: 1 });
     cmd(m, Command::Record);
-    assert_eq!(
-        m.view().transport.state,
-        meloet_protocol::TransportState::CountIn
-    );
-    place(m, "eightBeat");
-    assert_eq!(steps(m), 0);
+    assert_eq!(m.view().transport.state, TransportState::CountIn);
+    put(m, Some(take), "eightBeat", 0);
+    assert_eq!(steps(m), n);
+    assert_eq!(notice(m), None);
 }
 
 #[test]
-fn on_a_drum_track_it_goes_on_that_track() {
-    let m = &mut shelf();
-    place(m, "eightBeat");
-    let kit = m.view().song.tracks[1].id;
-    let select = |m: &mut Model, track: u32| {
-        cmd(
-            m,
-            Command::SelectTrack {
-                track,
-                from_arm: false,
-            },
-        )
+fn on_an_sf2_kit_the_keys_it_does_not_have_are_left_out_and_counted() {
+    let mut m = ready().with_sf2(vec![tiny()]);
+    let m = &mut m;
+    cmd(
+        m,
+        Command::OpenShelf {
+            mode: ShelfMode::NewTrack,
+        },
+    );
+    cmd(
+        m,
+        Command::ShelfSelectSound {
+            sound: Some(sf2(128, 0)),
+        },
+    );
+    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::ToggleBand { band: Band::Shelf });
+    let view = m.view();
+    let kit = view.song.tracks[1].id;
+    assert_eq!(view.song.play_target, Some(kit));
+    let has: BTreeSet<u8> = view.song.tracks[1]
+        .drum_keys
+        .clone()
+        .unwrap()
+        .into_iter()
+        .collect();
+    // A pattern with keys the kit has and keys it does not.
+    let p = (patterns::all().iter())
+        .find(|p| {
+            let keys: BTreeSet<u8> = p.notes.iter().map(|h| h.piece.note()).collect();
+            !keys.is_disjoint(&has) && !keys.is_subset(&has)
+        })
+        .unwrap();
+    let n = steps(m);
+    put(m, None, &p.id, 0);
+    let all = expected(p, 0);
+    let missing = all.iter().filter(|w| !has.contains(&w.1)).count() as u32;
+    assert_eq!(
+        status(m),
+        Some(StatusMessage::PatternKeysMissing { count: missing })
+    );
+    assert_eq!(steps(m), n + 1);
+    let want: Vec<_> = all.into_iter().filter(|w| has.contains(&w.1)).collect();
+    assert_eq!(notes_of(m, &clips_of(m, kit)[0]), want);
+    assert_eq!(m.view().transport.position, p.ticks());
+
+    // ▶ plays the kit itself, once its samples are read.
+    m.set_now(1_000_000, None);
+    let effects = cmd(
+        m,
+        Command::PlayPattern {
+            id: p.id.clone(),
+            track: Some(kit),
+        },
+    );
+    let played = |effects: &[Effect]| {
+        ops(effects).into_iter().find_map(|op| match op {
+            EngineOp::PlayPattern { instrument, .. } => Some(instrument),
+            _ => None,
+        })
     };
-    select(m, 1);
-    cmd(m, Command::Locate { tick: 4 * BAR });
-    place(m, "halfTime");
-    let tracks = m.view().song.tracks;
-    assert_eq!(tracks.len(), 3, "the piano is no drum track");
-    assert_eq!(tracks[2].id, kit, "the new one is right below the piano");
-    select(m, kit);
-    cmd(m, Command::Locate { tick: 6 * BAR });
-    place(m, "halfTime");
-    assert_eq!(m.view().song.tracks.len(), 3);
-    let on_kit: Vec<u64> = clips(m, 2).iter().map(|c| c.start).collect();
-    assert_eq!(on_kit, [0, 6 * BAR]);
+    let kit_sound = match played(&effects) {
+        Some(sound) => sound,
+        None => {
+            let sample = m.view().piano_roll.pattern_sample.unwrap();
+            assert_eq!((&sample.id, sample.playing), (&p.id, None));
+            let key = crate::sf2store::Sf2Key {
+                file: crate::state::added_tests::TINY.into(),
+                bank: 128,
+                program: 0,
+            };
+            played(&m.handle(Input::Sf2Loaded(key))).expect("it plays once read")
+        }
+    };
+    assert!(matches!(kit_sound, InstrumentRef::Sf2(s) if s.bank == 128));
+}
+
+#[test]
+fn on_a_plugin_only_the_keys_it_names_and_with_none_of_them_nothing() {
+    let mut r = Rig {
+        m: rigged().with_sounds(vec![B::StudioKit]),
+        host: FakeHost::default(),
+    };
+    let (ticket, track, _) = r.surge();
+    cmd(&mut r.m, Command::ToggleBand { band: Band::Shelf });
+    let name = |key: u8| KeyName {
+        key,
+        name: format!("Key {key}"),
+    };
+    let named = |r: &mut Rig, keys: &[u8]| {
+        r.said(
+            ticket,
+            PluginSaid::KeyNames(Some(keys.iter().map(|&k| name(k)).collect())),
+        );
+    };
+    let p = patterns::find("eightBeat").unwrap();
+    let n = r.undo_count();
+    // Before it names its keys it is no kit.
+    put(&mut r.m, None, &p.id, 0);
+    assert_eq!(r.undo_count(), n);
+
+    let has = [DrumPiece::Kick.note(), DrumPiece::Snare.note()];
+    named(&mut r, &has);
+    assert!(r.m.view().song.tracks[0].key_names.is_some());
+    put(&mut r.m, None, &p.id, 0);
+    let all = expected(p, 0);
+    let missing = all.iter().filter(|w| !has.contains(&w.1)).count() as u32;
+    assert!(missing > 0);
+    assert_eq!(
+        status(&r.m),
+        Some(StatusMessage::PatternKeysMissing { count: missing })
+    );
+    assert_eq!(r.undo_count(), n + 1);
+    let want: Vec<_> = all.into_iter().filter(|w| has.contains(&w.1)).collect();
+    assert_eq!(notes_of(&r.m, &clips_of(&r.m, track)[0]), want);
+
+    // It names none of the pattern's keys: nothing is written, and that is said.
+    named(&mut r, &[60]);
+    let take = shown(&r.m);
+    put(&mut r.m, take, &p.id, BAR);
+    assert_eq!(
+        status(&r.m),
+        Some(StatusMessage::PatternKeysMissing {
+            count: p.notes.len() as u32
+        })
+    );
+    assert_eq!(r.undo_count(), n + 1);
+    assert_eq!(r.m.view().transport.position, BAR);
+
+    // ▶ on a plugin plays the studio kit.
+    let effects = cmd(
+        &mut r.m,
+        Command::PlayPattern {
+            id: p.id.clone(),
+            track: Some(track),
+        },
+    );
+    let effects = match ops(&effects)
+        .iter()
+        .any(|op| matches!(op, EngineOp::PlayPattern { .. }))
+    {
+        true => effects,
+        false => r.go(Input::SoundLoaded(B::StudioKit)),
+    };
+    assert!(ops(&effects).iter().any(|op| matches!(
+        op,
+        EngineOp::PlayPattern {
+            instrument: InstrumentRef::Builtin(B::StudioKit),
+            ..
+        }
+    )));
 }
 
 #[test]
 fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
-    let m = &mut shelf();
-    m.handle(Input::AudioFrames(Some(256)));
+    let mut m = ready().with_sounds(vec![B::GrandPiano, B::StudioKit, B::ElectroKit]);
+    let m = &mut m;
+    let electro = add(m, AiInstrument::Builtin(B::ElectroKit));
+    m.handle(Input::SoundLoaded(B::ElectroKit));
+    let piano = m.view().song.tracks[0].id;
     cmd(m, Command::SetTempo { bpm: 60.0 });
     m.set_now(1_000_000, None);
     let played = |effects: &[Effect]| {
@@ -304,123 +508,85 @@ fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
             _ => None,
         })
     };
-    // The kit is read first.
-    assert!(
-        played(&cmd(
+    let play = |m: &mut Model, id: &str, track: Option<u32>| {
+        cmd(
             m,
             Command::PlayPattern {
-                id: "eightBeat".into()
-            }
-        ))
-        .is_none()
-    );
-    let waiting = m.view().shelf.pattern_sample.unwrap();
+                id: id.into(),
+                track,
+            },
+        )
+    };
+    // The piano is no kit: the studio kit, read first.
+    assert!(played(&play(m, "eightBeat", Some(piano))).is_none());
+    let waiting = m.view().piano_roll.pattern_sample.unwrap();
     assert_eq!((&waiting.id[..], waiting.playing), ("eightBeat", None));
     let (kit, hits) = played(&m.handle(Input::SoundLoaded(B::StudioKit))).unwrap();
-    assert_eq!(
-        kit,
-        InstrumentRef::Builtin(B::StudioKit),
-        "the piano is no kit"
-    );
+    assert_eq!(kit, InstrumentRef::Builtin(B::StudioKit));
     let p = patterns::find("eightBeat").unwrap();
     assert_eq!(hits.len(), p.notes.len());
-    // At 60 a quarter is a second: the snare on beat 2 is at 1 s.
-    let snare = hits.iter().find(|h| h.2 == 38).unwrap();
-    assert!((snare.0 - 1.0).abs() < 1e-9 && (snare.1 - 0.125).abs() < 1e-9);
-    assert_eq!(snare.3, 110);
+    // At 60 a quarter is a second.
+    let snare = p
+        .notes
+        .iter()
+        .find(|h| h.piece == DrumPiece::Snare)
+        .unwrap();
+    let heard = hits.iter().find(|h| h.2 == 38).unwrap();
+    let s = |ticks: u64| ticks as f64 / Q as f64;
+    assert!((heard.0 - s(snare.at)).abs() < 1e-9);
+    assert!((heard.1 - s(snare.length)).abs() < 1e-9);
+    assert_eq!(heard.3, snare.velocity);
 
-    let view = m.view().shelf;
-    let sample = view.pattern_sample.unwrap();
+    let view = m.view();
+    let sample = view.piano_roll.pattern_sample.unwrap();
     assert_eq!(sample.id, "eightBeat");
     let playing = sample.playing.unwrap();
     assert_eq!(playing.length_us, 4_000_000);
-    assert_eq!(view.sound_sample, None);
+    assert_eq!(view.shelf.sound_sample, None);
     assert!(
         !matches!(status(m), Some(StatusMessage::SamplePlaying { .. })),
         "no status of a sound's sample"
     );
-    assert_eq!(steps(m), 1, "only the tempo");
+    // The shelf is closed, and that does not stop it.
+    assert!(ops(&m.handle(Input::Tick)).is_empty());
+    assert!(m.view().piano_roll.pattern_sample.is_some());
 
     // It ends by itself after the bar and the tail.
     m.set_now(playing.started_us + 5_999_000, None);
     assert!(ops(&m.handle(Input::Tick)).is_empty());
     m.set_now(playing.started_us + 6_000_000, None);
     assert_eq!(ops(&m.handle(Input::Tick)), [EngineOp::StopSample]);
-    assert_eq!(m.view().shelf.pattern_sample, None);
+    assert_eq!(m.view().piano_roll.pattern_sample, None);
 
-    // On a drum track, with its kit; StopSample stops it.
-    cmd(
-        m,
-        Command::ShelfSelectSound {
-            sound: Some(SoundRef::Builtin {
-                instrument: InstrumentKind::ElectroKit,
-            }),
-        },
-    );
-    m.handle(Input::SoundLoaded(B::ElectroKit));
-    cmd(m, Command::ShelfConfirm);
-    assert_eq!(m.view().song.tracks.len(), 2);
-    let (kit, _) = played(&cmd(
-        m,
-        Command::PlayPattern {
-            id: "shuffle".into(),
-        },
-    ))
-    .unwrap();
+    // With the kit of a drum track; StopSample stops it.
+    let (kit, _) = played(&play(m, "shuffle", Some(electro))).unwrap();
     assert_eq!(kit, InstrumentRef::Builtin(B::ElectroKit));
     assert_eq!(ops(&cmd(m, Command::StopSample)), [EngineOp::StopSample]);
-    assert_eq!(m.view().shelf.pattern_sample, None);
+    assert_eq!(m.view().piano_roll.pattern_sample, None);
+    // An old id: nothing.
+    assert!(ops(&play(m, "nope", Some(electro))).is_empty());
+    assert_eq!(m.view().piano_roll.pattern_sample, None);
 
-    // A sound's ▶ in place of the pattern: one sample at a time.
-    cmd(
-        m,
-        Command::PlayPattern {
-            id: "shuffle".into(),
-        },
-    );
-    cmd(
-        m,
-        Command::PlaySample {
-            instrument: InstrumentKind::GrandPiano,
-        },
-    );
-    assert_eq!(m.view().shelf.pattern_sample, None);
-    assert!(m.view().shelf.sound_sample.is_some());
-}
-
-#[test]
-fn a_new_track_past_sixty_four_is_refused() {
-    use std::sync::Arc;
-
-    use meloet_model::{Track, TrackColor, TrackId};
-
-    let m = &mut shelf();
-    let mut song = crate::play::tests::new_song_without_pack();
-    for id in 2..=crate::play::MAX_TRACKS as u32 {
-        let track = Track {
-            id: TrackId(id),
-            name: format!("トラック {id}"),
-            color: TrackColor::for_index(id as usize - 1),
-            ..Track::clone(&song.doc.tracks[0])
-        };
-        song.doc.tracks.push(Arc::new(track));
-    }
-    cmd(m, Command::OpenSong);
-    let path = std::path::PathBuf::from("/nowhere/曲/曲.meloet");
-    m.handle(Input::SongFilePicked(Some(path.clone())));
-    m.handle(Input::SongRead {
-        path,
-        song: Box::new(song),
-        from_previous: false,
-    });
+    // With the shelf open, a sound's ▶ in place of the pattern: one sample at a time.
     cmd(
         m,
         Command::OpenShelf {
             mode: ShelfMode::NewTrack,
         },
     );
-    place(m, "eightBeat");
-    assert_eq!(status(m), Some(StatusMessage::TooManyTracks));
-    assert_eq!(m.view().song.tracks.len(), crate::play::MAX_TRACKS);
-    assert_eq!(steps(m), 0);
+    play(m, "shuffle", Some(electro));
+    assert!(m.view().piano_roll.pattern_sample.is_some());
+    cmd(
+        m,
+        Command::PlaySample {
+            instrument: meloet_protocol::InstrumentKind::ElectroKit,
+        },
+    );
+    assert_eq!(m.view().piano_roll.pattern_sample, None);
+    assert!(m.view().shelf.sound_sample.is_some());
+    // Closing the shelf stops the sound's sample.
+    assert_eq!(
+        ops(&cmd(m, Command::ToggleBand { band: Band::Shelf })),
+        [EngineOp::StopSample]
+    );
 }

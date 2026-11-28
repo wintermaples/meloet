@@ -2089,6 +2089,7 @@ impl Play {
     /// file. Only while not busy.
     pub fn replace_song(&mut self, song: Song, unsaved: bool, effects: &mut Vec<Effect>) {
         self.shelf_closed(effects);
+        self.stop_sample(effects);
         self.forget_copy();
         self.song = song;
         self.saving = None;
@@ -2248,6 +2249,8 @@ impl Play {
                 },
             },
             clipboard_notes: self.clipboard.len() as u32,
+            patterns: self.pattern_views(),
+            pattern_sample: self.pattern_sample_view(),
         }
     }
 

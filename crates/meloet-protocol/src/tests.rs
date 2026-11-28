@@ -281,6 +281,15 @@ pub(super) fn sample_state() -> AppState {
                 align: QuantizeAlign::Start,
             },
             clipboard_notes: 0,
+            patterns: vec![PatternView {
+                id: "eightBeat".into(),
+                group: PatternGroup::Basic,
+                bars: 1,
+            }],
+            pattern_sample: Some(PatternSampleView {
+                id: "eightBeat".into(),
+                playing: None,
+            }),
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -405,16 +414,6 @@ pub(super) fn sample_state() -> AppState {
                 tracks: 2,
             }],
             not_yet: Vec::new(),
-            patterns: vec![PatternView {
-                id: "eightBeat".into(),
-                group: PatternGroup::Basic,
-                bars: 1,
-            }],
-            selected_pattern: Some("eightBeat".into()),
-            pattern_sample: Some(PatternSampleView {
-                id: "eightBeat".into(),
-                playing: None,
-            }),
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -1477,10 +1476,7 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": [],
-               "patterns": [{"id": "eightBeat", "group": "basic", "bars": 1}],
-               "selectedPattern": "eightBeat",
-               "patternSample": {"id": "eightBeat", "playing": null}})
+               "notYet": []})
     );
     assert_eq!(
         v["state"]["library"],
@@ -1584,7 +1580,9 @@ fn state_json_is_camel_case_and_round_trips() {
                "scale": {"root": 0, "mode": "major", "lock": true, "highlight": true},
                "quantize": {"division": 16, "triplet": false, "strength": 75, "swing": 0,
                             "align": "start"},
-               "clipboardNotes": 0})
+               "clipboardNotes": 0,
+               "patterns": [{"id": "eightBeat", "group": "basic", "bars": 1}],
+               "patternSample": {"id": "eightBeat", "playing": null}})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],
@@ -3154,7 +3152,7 @@ fn change_section_names_match_state_keys() {
         Change::Inputs(state.inputs.clone()),
         Change::Audio(state.audio.clone()),
         Change::AudioWork(state.audio_work.clone()),
-        Change::Export(state.export.clone()),
+        Change::Export(Box::new(state.export.clone())),
         Change::Sounds(state.sounds.clone()),
         Change::AiLink(state.ai_link),
         Change::Recent(state.recent.clone()),

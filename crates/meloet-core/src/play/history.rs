@@ -400,7 +400,7 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::Track {
                 track: a.track(track),
             },
-            arrange,
+            piano_roll,
         ),
         StepKind::RepeatClips { count: n } => (StepName::RepeatClips, clips(n), arrange),
         StepKind::ApplyPreset { strip, kind, .. } => (

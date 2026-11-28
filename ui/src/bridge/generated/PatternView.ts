@@ -2,7 +2,7 @@
 import type { PatternGroup } from "./PatternGroup";
 
 /**
- * A row of the shelf's 「パターン」.
+ * A row of 「パターン ▾」.
  */
 export type PatternView = { id: string, group: PatternGroup, 
 /**

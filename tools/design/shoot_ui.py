@@ -325,6 +325,8 @@ BOARDS = {
     "exportReplaceTracks": None,
     "exportReplaceClips": None,
     "exportReplaceMidi": None,
+    # 「マスター」 of 「トラックごと」 (round 13 P4; the spec has no mock).
+    "r13P4": None,
     # Two or more clips, the check before export.
     "multiClip": "F8-MultiClip",
     "exportCheck": "F8-ExportCheck",
@@ -1111,6 +1113,7 @@ ONLY = {
     "exportMidi": [(1280, 800, 100), (1024, 640, 100)],
     "exportMidiNumbers": [(1280, 800, 100), (1280, 800, 125), (1024, 640, 100), (1024, 640, 150)],
     "exportMidiProblem": [(1280, 800, 100)],
+    "r13P4": [(1280, 800, 100)],
     "packAsk": [(1280, 800, 100), (1280, 800, 125)],
     "packGet": [(1280, 800, 100), (1280, 800, 125)],
     "packFailOffline": [(1280, 800, 100), (1280, 800, 125)],

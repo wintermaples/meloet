@@ -3907,6 +3907,7 @@ function fakeExportDialog(song: SongView, over: Partial<ExportDialogView> = {}):
     midiTaken: [],
     midiVocal: [],
     midiProblem: null,
+    master: "without",
     ...over,
   };
   // Round 12 F2: a wav holds no picture, nor does a MIDI file.
@@ -4001,6 +4002,14 @@ SCENES.exportReplaceTracks = exportDialogScene({ range: "tracks", place: "~/音�
 SCENES.exportReplaceClips = exportDialogScene({
   check: { state: "done", peakDb: 1.2, clips: true, over: 3, lufs: null, truePeakDb: null },
   replace: { count: 1, file: "はじめての曲.wav" },
+});
+
+// Round 13 P4: 「トラックごと」 with 「マスター」 「通さない」. A track alone goes over 0 dB, and the hint points at the track faders.
+SCENES.r13P4 = exportDialogScene({
+  range: "tracks",
+  place: "~/音楽/",
+  master: "without",
+  check: { state: "done", peakDb: 1.4, clips: true, over: 2, lufs: null, truePeakDb: null },
 });
 
 // ---- MIDI export (protocol 36; spec 3 "MIDI export", spec 7 A-31) ----
@@ -4406,6 +4415,7 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
         if (c.tracks === "selected" && !d.midiSelectedUsable) return [];
         d.midiTracks = c.tracks;
       } else if (c.kind === "midiNumbers") d.midiNumbers = c.text;
+      else if (c.kind === "master") d.master = c.master;
       else if (c.kind === "mp3Kbps") d.mp3Kbps = d.mp3KbpsChoices.includes(c.kbps) ? c.kbps : d.mp3Kbps;
       else if (c.kind === "title") d.title = c.title;
       else if (c.kind === "artist") d.artist = c.artist;

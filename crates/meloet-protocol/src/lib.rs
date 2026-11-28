@@ -60,9 +60,9 @@ pub use export::{
     EXPORT_MATCH_LUFS, EXPORT_MATCH_QUIETEST_LUFS, EXPORT_MATCH_TRUE_PEAK_DB,
     EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, EXPORT_PICTURE_MAX_BYTES,
     EXPORT_TAIL_MAX_S, EXPORT_WAVE_BARS, ExportChange, ExportCheck, ExportDialogView,
-    ExportFailure, ExportFormat, ExportLoudness, ExportLoudnessResult, ExportMidiProblem,
-    ExportMidiTrack, ExportMidiTracks, ExportRange, ExportReplace, ExportRunView, ExportSolo,
-    ExportStoppedPlugin, ExportTail, ExportView,
+    ExportFailure, ExportFormat, ExportLoudness, ExportLoudnessResult, ExportMaster,
+    ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportReplace,
+    ExportRunView, ExportSolo, ExportStoppedPlugin, ExportTail, ExportView,
 };
 pub use history::{HistoryRow, HistoryView, MeterValue, StepName, StepPlace, StepWhat, StripName};
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobsView};
@@ -4341,3 +4341,6 @@ mod tests38;
 mod tests39;
 #[cfg(test)]
 mod tests40;
+// round 13 P4
+#[cfg(test)]
+mod tests_r13_p4;

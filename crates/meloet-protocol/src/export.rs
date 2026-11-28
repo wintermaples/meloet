@@ -132,6 +132,10 @@ pub struct ExportDialogView {
     /// Why the choice of 「入れるトラック」 cannot be written, in `color.rec`. While `Some`,
     /// `can_export` is false. Only under `ExportFormat::Midi`.
     pub midi_problem: Option<ExportMidiProblem>,
+    // round 13 P4
+    /// 「マスター」, shown only for 「トラックごと」 of an audio format. Kept while meloet runs,
+    /// whatever `range` and `format` are.
+    pub master: ExportMaster,
 }
 
 /// The question of `ExportDialogView::replace`, in `color.rec` in the place of the check (for
@@ -510,4 +514,26 @@ pub enum ExportChange {
     MidiNumbers {
         text: String,
     },
+    // round 13 P4
+    /// 「マスター」 「通さない」 / 「通す」. Taken whatever `ExportDialogView::range` is; only
+    /// 「トラックごと」 of an audio format is written another way.
+    Master {
+        master: ExportMaster,
+    },
+}
+
+// round 13 P4
+/// 「マスター」 of 「トラックごと」 (an audio format): whether each track's file goes through
+/// the master.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ExportMaster {
+    /// 「通さない」: the track after its fader and pan, with what its sends bring back from
+    /// the returns; nothing of the master (its inserts, fader, pan and lane), and no plugin
+    /// on it runs.
+    #[default]
+    Without,
+    /// 「通す」: through the master as it plays, the other tracks silent.
+    Through,
 }

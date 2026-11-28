@@ -2573,7 +2573,11 @@ export const texts = {
   "export.rangeSong": e("曲ぜんぶ", "mock:F7-Export"),
   "export.rangeLoop": e("ループ {from}〜{to}", "mock:F7-Export", { from: "5", to: "9" }),
   "export.rangeTracks": e("トラックごと", "mock:F7-Export"),
-  "export.spanSong": e("曲ぜんぶ ・ {start} 〜 {end} と、音が消えるまで", "mock:F7-Export", {
+  // 「マスター」 of 「トラックごと」 in an audio format (round 13 P4).
+  "export.master": e("マスター", "spec:3"),
+  "export.masterWithout": e("通さない", "spec:3"),
+  "export.masterThrough": e("通す", "spec:3"),
+  "export.spanSong":e("曲ぜんぶ ・ {start} 〜 {end} と、音が消えるまで", "mock:F7-Export", {
     start: "1. 1. 0000",
     end: "17. 1. 0000",
   }),
@@ -2985,6 +2989,8 @@ export const texts = {
   "export.checkPeakSoFar": e("ここまでのいちばん大きい所 {peak}", "spec:3", { peak: "−3.5 dB" }),
   "export.checkOver": e("0 dB をこえる所が {count} か所あります（いちばん大きい所 {peak} dB）。音が割れます。", "spec:3", { count: "3", peak: "+1.2" }),
   "export.checkOverHint": e("マスターのフェーダーを下げるか、リミッターの上限を見てください。", "spec:3"),
+  // In its place for 「トラックごと」 with 「マスター」 「通さない」 (round 13 P4): the master's fader and limiter do not reach those files.
+  "export.checkOverHintTracks": e("マスターを通さないので、トラックのフェーダーを下げてください。", "builder:2026-11-29"),
   "export.solo": e("いま {track} をソロにしています。書き出しには入れません（曲ぜんぶを書き出します）。", "spec:3", { track: "2 ベース" }),
   "export.soloMore": e("{track} ほか {count} 本", "spec:3", { track: "2 ベース", count: "1" }),
   // 「音の大きさ」 of the export and its lines in the check (round 12 F1). {lufs}, {peak} and {db} are numbers like 「−18.6」.

@@ -138,6 +138,7 @@ describe("fake scenes (mock F7-Export, F7-Exporting, R11-Fit)", () => {
       ],
       midiVocal: [],
       midiProblem: null,
+      master: "without",
     });
     expect(s.status.message).toEqual({ id: "exportDialogOpen" });
     expect([s.song.name, s.song.file, s.song.undoCount]).toEqual(["はじめての曲", "saved", 14]);

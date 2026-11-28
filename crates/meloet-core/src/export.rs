@@ -22,6 +22,8 @@ pub(crate) mod job;
 #[cfg(test)]
 mod kit_tests;
 pub(crate) mod loudness;
+#[cfg(test)]
+mod master_tests;
 pub(crate) mod midi;
 #[cfg(test)]
 mod midi_tests;
@@ -41,12 +43,12 @@ pub(crate) mod wave;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use meloet_model::{Doc, TickRange, TrackId};
+use meloet_model::{Channel, Doc, TickRange, TrackId};
 use meloet_protocol::{
     Command, EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, ExportChange,
-    ExportCheck, ExportDialogView, ExportFailure, ExportFormat, ExportLoudness, ExportMidiTracks,
-    ExportRange, ExportReplace, ExportRunView, ExportSolo, ExportStoppedPlugin, ExportTail,
-    ExportView, PluginSlotRef, RecordFormat, StatusMessage, TickSpan, TrackRef,
+    ExportCheck, ExportDialogView, ExportFailure, ExportFormat, ExportLoudness, ExportMaster,
+    ExportMidiTracks, ExportRange, ExportReplace, ExportRunView, ExportSolo, ExportStoppedPlugin,
+    ExportTail, ExportView, PluginSlotRef, RecordFormat, StatusMessage, TickSpan, TrackRef,
 };
 use midi::MidiOut;
 
@@ -91,6 +93,8 @@ pub enum ExportAsk {
 pub struct ExportJob {
     pub id: u64,
     /// The song as it was when the job was asked for. What changes afterwards is not in it.
+    /// For 「トラックごと」 with 「マスター」 「通さない」 its master has nothing
+    /// ([`without_master`]).
     pub doc: Arc<Doc>,
     pub span: TickRange,
     /// A rendering for each track, soloed, in the order of `doc.tracks`.
@@ -259,6 +263,9 @@ struct Asked {
     per_track: bool,
     tail: ExportTail,
     realtime: bool,
+    /// What is rendered goes through the master: always but for 「トラックごと」 with
+    /// 「通さない」.
+    through_master: bool,
 }
 
 #[derive(Debug)]
@@ -353,6 +360,8 @@ pub struct Exporting {
     /// 「入れるトラック」 of MIDI, and the text of its number field as last sent.
     midi_tracks: ExportMidiTracks,
     midi_numbers: String,
+    /// Round 13 P4 「マスター」 of 「トラックごと」.
+    master: ExportMaster,
     dialog: Option<Dialog>,
     run: Option<Run>,
     last_job: u64,
@@ -389,6 +398,7 @@ impl Exporting {
             left: Vec::new(),
             midi_tracks: ExportMidiTracks::All,
             midi_numbers: String::new(),
+            master: ExportMaster::Without,
             dialog: None,
             run: None,
             last_job: 0,
@@ -594,6 +604,7 @@ impl Exporting {
                 }
             }
             ExportChange::MidiNumbers { text } => self.midi_numbers = text,
+            ExportChange::Master { master } => self.master = master,
         }
     }
 
@@ -752,9 +763,14 @@ impl Exporting {
             return;
         };
         self.last_job += 1;
+        let doc = if asked.through_master {
+            scene.doc.clone()
+        } else {
+            without_master(scene.doc)
+        };
         asks.push(ExportAsk::Render(Box::new(ExportJob {
             id: self.last_job,
-            doc: Arc::new(scene.doc.clone()),
+            doc: Arc::new(doc),
             span,
             per_track: asked.per_track,
             tail: asked.tail,
@@ -959,6 +975,7 @@ impl Exporting {
             per_track,
             tail: self.tail,
             realtime: self.realtime,
+            through_master: !per_track || self.master == ExportMaster::Through,
         })
     }
 
@@ -1155,6 +1172,7 @@ impl Exporting {
                 midi_taken: midi::listed(scene.doc, &taken.places),
                 midi_vocal: midi::listed(scene.doc, &taken.vocal),
                 midi_problem: taken.problem.filter(|_| midi),
+                master: self.master,
             }
         });
         let run = self.run.as_ref().map(|run| match run {
@@ -1202,6 +1220,18 @@ fn mp3_rate(rate: u32) -> u32 {
         _ if EXPORT_MP3_SAMPLE_RATES.contains(&rate) => rate,
         _ if rate.is_multiple_of(11_025) => 44_100,
         _ => 48_000,
+    }
+}
+
+/// The song with a master that does nothing (round 13 P4, 「通さない」): no inserts, so no
+/// plugin of the master is loaded and its delay is not cut from the head; the fader at 0 dB
+/// and the pan in the middle, which the engine passes through as they are; no lane, so no
+/// fade-out.
+pub(crate) fn without_master(doc: &Doc) -> Doc {
+    Doc {
+        master: Arc::new(Channel::default()),
+        master_lanes: Vec::new(),
+        ..doc.clone()
     }
 }
 

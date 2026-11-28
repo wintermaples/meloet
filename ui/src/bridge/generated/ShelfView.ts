@@ -83,4 +83,10 @@ missing: Array<MissingView>,
  * audition. They are not in `available`; the shelf shows both in its order. Empty when
  * the pack is all there.
  */
-notYet: Array<InstrumentKind>, };
+notYet: Array<InstrumentKind>, 
+/**
+ * The chosen row is the favorite of this id (`PluginFavoriteView::id`): the plugin of
+ * `selected_sound`, `loading_sound`, `unreadable` or `chosen_effect` is its plugin with
+ * the kept state, not the plugin's own row.
+ */
+pickedFavorite: number | null, };

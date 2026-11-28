@@ -792,6 +792,8 @@
         };
       case "presetOverwritten":
         return plain("msg.presetOverwritten", { name: m.name });
+      case "pluginFavoriteKept":
+        return plain("msg.pluginFavoriteKept", { name: m.name });
       case "presetLanesKept":
         return plain("msg.presetLanesKept", { count: m.count });
       case "tooManyPresets":

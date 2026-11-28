@@ -277,3 +277,7 @@ export type { ExportMidiTrack } from "./generated/ExportMidiTrack";
 export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
 // Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already.
 export type { ExportReplace } from "./generated/ExportReplace";
+// Round 13 P11: plugins kept with their settings as favorites.
+export type { PluginFavoriteView } from "./generated/PluginFavoriteView";
+export type { PluginFavoritesView } from "./generated/PluginFavoritesView";
+export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./generated/pluginFavorites";

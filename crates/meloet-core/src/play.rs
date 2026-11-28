@@ -572,6 +572,8 @@ pub struct Play {
     audio: audio::AudioBook,
     /// 「自分で残したもの」 of the PC (round 12, M1).
     user_presets: crate::presets::UserPresets,
+    /// The plugins kept with their settings (round 13, P11).
+    favorites: plugin_favorites::Favorites,
     /// The language the names of new songs and tracks are made in (round 12, D4).
     names: meloet_model::Language,
 }
@@ -635,6 +637,7 @@ impl Play {
             voices_sent: Vec::new(),
             uid_seed: 0,
             user_presets: crate::presets::UserPresets::default(),
+            favorites: plugin_favorites::Favorites::default(),
             names: meloet_model::Language::Ja,
             faults: None,
             audio: audio::AudioBook::default(),
@@ -2971,6 +2974,7 @@ mod mixsync;
 mod mute_sets;
 mod params;
 mod patterns;
+mod plugin_favorites;
 mod plugs;
 mod presets;
 mod progression;

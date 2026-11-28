@@ -909,6 +909,8 @@ export const texts = {
   "insert.moveUp": e("上へ動かす", "spec:3"),
   "insert.moveDown": e("下へ動かす", "spec:3"),
   "track.replaceSound": e("音源を入れかえる…", "user:2026-11-19"),
+  // Round 13 P11: a plugin kept with its settings (spec 3, "Rules added in round 13"). The row of the right-click menu of an insert or instrument slot.
+  "favorite.keep": e("設定ごとお気に入りに…", "spec:3"),
   "shelf.titleReplaceEffect": e("{strip} のインサート {slot} を入れかえる", "mock:R9-Inserts", { strip: "2 ベース", slot: "1" }),
   "shelf.currentEffect": e("いまのエフェクト", "spec:3"),
 
@@ -1295,6 +1297,20 @@ export const texts = {
     length: "0:04",
   }),
   "shelf.current": e("いまの音源", "mock:F4-ShelfReplace"),
+  // Round 13 P11: the small window of 「設定ごとお気に入りに…」, the rows of the shelf's 「お気に入り」 and their right-click menu.
+  "favorite.name": e("名前", "spec:3"),
+  "favorite.defaultName": e("{plugin} ・ {number}", "spec:3", { plugin: "（プラグイン）", number: "1" }),
+  "favorite.category": e("カテゴリ", "spec:3"),
+  "favorite.newCategory": e("新しく作る…", "spec:3"),
+  "favorite.noCategory": e("カテゴリなし", "spec:3"),
+  "favorite.keepButton": e("残す", "spec:3"),
+  "favorite.rename": e("名前を変える", "spec:3"),
+  "favorite.changeCategory": e("カテゴリを変える", "spec:3"),
+  "favorite.delete": e("消す", "spec:3"),
+  "favorite.missing": e("このパソコンにありません", "spec:3"),
+  "favorite.nameLabel": e("お気に入りの名前", "builder:2026-11-29"),
+  "favorite.categoryLabel": e("カテゴリの名前", "builder:2026-11-29"),
+  "msg.pluginFavoriteKept": e("「{name}」をお気に入りに残しました", "builder:2026-11-29", { name: "Surge XT ・ 1" }),
   "shelf.auditioning": e("ためし弾き中", "mock:F4-ShelfAudition"),
   "shelf.instrumentCount": e("音源 {count}", "mock:F4-ShelfSample", {
     count: "11",

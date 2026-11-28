@@ -12,6 +12,7 @@
   import { t } from "../../text";
   import { soundRefName, soundViewName, standInTip } from "../sounds";
   import { openContextMenu } from "../menu/contextMenu.svelte";
+  import { keepFavoriteRow } from "../plugins/favorites.svelte";
   import { selectedInsert, windowOf } from "../params/selected";
   import { openShelf } from "../tracks.svelte";
   import { vocalInputRows } from "../trackMenu";
@@ -134,7 +135,9 @@
         run: () => send({ type: "selectInstrument", track: track.id }),
         context: (e: MouseEvent) => {
           e.preventDefault();
-          openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", usable: !busy, run: replace }]);
+          const plugin = track.sound.kind === "plugin" ? track.sound : null;
+          const keep = plugin ? [keepFavoriteRow(slot, plugin.name, plugin.state !== "missing", { x: e.clientX, y: e.clientY })] : [];
+          openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", usable: !busy, run: replace }, ...keep]);
         },
       };
     }

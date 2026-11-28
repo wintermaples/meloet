@@ -890,6 +890,10 @@ impl Play {
                 let (track, states) = self.copy_state_said(ticket, serial, state)?;
                 return self.make_copy(track, states, effects);
             }
+            PluginSaid::State {
+                ask: StateAsk::Favorite(serial),
+                state,
+            } => return self.favorite_state_said(ticket, serial, state, effects),
             PluginSaid::State { ask, state } => self.state_said(ticket, ask, state, effects),
             PluginSaid::KeyNames(names) => self.plug_key_names_said(ticket, names),
             PluginSaid::StatePut(put) => self.ai_state_put(ticket, put, effects),
@@ -943,7 +947,7 @@ impl Play {
                 self.confirm_state_said(ticket, (at, puts), state, effects);
             }
             (StateAsk::Base | StateAsk::Param { .. } | StateAsk::Confirm { .. }, None)
-            | (StateAsk::Copy(_), _) => {}
+            | (StateAsk::Copy(_) | StateAsk::Favorite(_), _) => {}
             (StateAsk::Entered(_) | StateAsk::Left(_), state) => {
                 self.visit_state(ticket, ask, state, effects);
             }

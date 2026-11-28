@@ -346,6 +346,8 @@ BOARDS = {
     "presetsMenu": None,
     "presetsSaving": None,
     "presetsNone": None,
+    # Round 13 P11: the plugins kept with their settings in the shelf's 「お気に入り」, and the small window of 「設定ごとお気に入りに…」.
+    "r13P11": None,
     # Round 12 M2: 「音が大きすぎます」 with the limiter and without (the mock is in the same file).
     "tooLoudLimiter": None,
     "tooLoudOver": None,
@@ -468,6 +470,17 @@ def drag_dialog(dialog, dx, dy):
 HOVER = """
 document.querySelector('%s').dispatchEvent(new PointerEvent("pointerenter"));
 await new Promise((r) => setTimeout(r, 800));
+"""
+
+
+# Round 13 P11: right-clicks the first insert slot of 「5 Surge XT」 and presses 「設定ごとお気に入りに…」 (the small window opens there).
+KEEP_FAVORITE = """
+const slot = document.querySelectorAll('[data-test="mixer-strip"]')[4].querySelector('[data-test="mixer-insert"][data-slot="0"]');
+const r = slot.getBoundingClientRect();
+slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 8, clientY: r.top + 8 }));
+await new Promise((r) => setTimeout(r, 100));
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("設定ごと")).click();
+await new Promise((r) => setTimeout(r, 300));
 """
 
 
@@ -896,6 +909,7 @@ CLICKS = {
     "arpWindow": ("arpSettings", '[data-test="arp-open"]'),
     "presetsMenu": ("presets", '[data-test="preset-button"]'),
     "presetsSaving": ("presets", ('[data-test="preset-button"]', '[data-test="preset-save"]')),
+    "r13P11": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + KEEP_FAVORITE)),
     # P2 (round 12): 「ほかのトラックも見る」 on, then its list of tracks (the label shows at 1920x1080 100 %). Folded: where the label does not fit
     # (1280x800), only the ▾ is left and the switch is the first row of its list.
     "pianoRollGhost": ("pianoRollGhost", '[data-test="pr-ghost"]'),
@@ -1123,6 +1137,7 @@ ONLY = {
     "presetsMenu": [(1280, 800, 100), (1280, 800, 125)],
     "presetsSaving": [(1280, 800, 100)],
     "presetsNone": [(1280, 800, 100)],
+    "r13P11": [(1280, 800, 100)],
     "paramsGate": [(1280, 800, 100)],
     "paramsDeEsser": [(1280, 800, 100)],
     "paramsSaturation": [(1280, 800, 100)],
@@ -1321,6 +1336,7 @@ EN_WORDS = {
     "消して詰める": "close the gap",
     "複製": "Duplicate",
     "空きを入れる": "Insert space",
+    'includes("設定ごと")': 'includes("with its settings")',
     'input.value = "ループ"': 'input.value = "Loop"',
 }
 

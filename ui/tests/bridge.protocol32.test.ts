@@ -32,20 +32,20 @@ async function opened() {
 }
 
 describe("shape of protocol 32", () => {
-  it("version 32. A new state: nothing to keep, the PC keyboard off, the glow on, the patterns of a new track's shelf, no own presets yet", () => {
+  it("version 32. A new state: nothing to keep, the PC keyboard off, the glow on, the patterns of the piano roll (protocol 40), no own presets yet", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(32);
     const s = fakeState();
     expect(s.transport.canKeepPlayed).toBe(false);
     expect(s.keyboards.typedKeys).toBe(false);
     expect(s.workspace.noteGlow).toBe(true);
-    expect([s.shelf.patterns.length, s.shelf.selectedPattern, s.shelf.patternSample]).toEqual([12, null, null]);
+    expect([s.pianoRoll.patterns.length, s.pianoRoll.patternSample]).toEqual([49, null]);
     expect(s.presets).toEqual({ user: [] });
   });
 
   it("the numbers and lists of Rust", () => {
     expect(TYPED_KEYBOARD_ID).toBe("typedKeys");
     expect([REPEAT_COUNT_DEFAULT, REPEAT_COUNT_MAX]).toEqual([3, 99]);
-    expect(PATTERN_GROUPS).toEqual(["basic", "fill"]);
+    expect(PATTERN_GROUPS).toEqual(["basic", "rockPop", "dance", "funkHipHop", "world", "fill"]);
     expect([PRESET_NAME_MAX, PRESETS_PER_EFFECT]).toEqual([40, 100]);
     expect(EXPORT_MP3_KBPS).toEqual([128, 192, 256, 320]);
     expect(EXPORT_MP3_DEFAULT_KBPS).toBe(192);

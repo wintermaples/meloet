@@ -10,10 +10,9 @@ import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import NoteListPanel from "../src/components/pianoroll/NoteListPanel.svelte";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { drumKeyOf, drumKeysOf, drumName, isPluginKit, keyLabel, keysDrums, keysLabel, pianoRollDrums, trackDrums } from "../src/components/pianoroll/drums";
+import { drumKeyOf, drumKeysOf, drumName, isPluginKit, keyLabel, keysDrums, keysLabel, pianoRollDrums, rollShowsDrums, trackDrums } from "../src/components/pianoroll/drums";
 import { ghostCandidates } from "../src/components/pianoroll/ghosts";
 import { drumView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
-import { placeText } from "../src/components/shelfPatterns";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
@@ -66,11 +65,11 @@ describe("drums.ts for a plugin that names its keys", () => {
     expect(keysDrums(s)).toBe(false);
   });
 
-  it("not offered as a ghost track, as other kits; a pattern goes on it when it is selected, as core places it", () => {
+  it("not offered as a ghost track, as other kits; 「パターン ▾」 is usable on it with no clip shown too", () => {
     const s = named();
     expect(ghostCandidates(s.song.tracks, s.song.tracks[0]!.id).map((x) => x.id)).not.toContain(kitOf(s).id);
-    s.song.playTarget = kitOf(s).id;
-    expect(placeText(s)).toContain(kitOf(s).name);
+    s.song.keysTarget = kitOf(s).id;
+    expect(rollShowsDrums(s, null, null)).toBeTruthy();
   });
 });
 

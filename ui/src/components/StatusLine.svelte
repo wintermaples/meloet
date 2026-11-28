@@ -458,6 +458,8 @@
         return plain("msg.notesNotWritten");
       case "patternNeedsFourFour":
         return plain("msg.patternNeedsFourFour");
+      case "patternKeysMissing":
+        return plain("msg.patternKeysMissing", { count: m.count });
       case "notesNotResized":
         return plain("msg.notesNotResized");
       case "outputChosen":

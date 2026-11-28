@@ -1867,30 +1867,6 @@ SCENES.tooManyTracks = {
 };
 // F4-ShelfSample without the sample: 「＋ トラックを追加」 opened the shelf, no row picked yet.
 SCENES.shelfNewTrack = { setup: (s) => shelfSong(s, {}), bands: ["shelf"], meters: QUIET };
-// P4 (round 12): 「パターン」 of the shelf (tools/design/shoot_ui.py clicks the switch, a screen-only state). 「3 ドラム」 is
-// selected and the play line is at bar 17: 「16 ビート」 is chosen and its ▶ plays.
-SCENES.shelfPatterns = {
-  setup(s) {
-    shelfSong(s, {});
-    s.pianoRoll.patternSample = { id: "sixteenBeat", playing: { startedUs: 0, lengthUs: 2_000_000 } };
-    s.song.playTarget = BAND_TRACK_ID + 3;
-    s.transport.position = 16 * BAR;
-  },
-  bands: ["shelf"],
-  meters: QUIET,
-};
-// P4: 「1 ピアノ」 is selected, so 「ここに置く」 makes a studio kit track; the play line is in a bar of 3/4, which says so.
-SCENES.shelfPatternsNewTrack = {
-  setup(s) {
-    shelfSong(s, {});
-    s.song.playTarget = BAND_TRACK_ID + 1;
-    s.timeline.meterChanges = [{ bar: 8, meterNum: 3, meterDen: 4 }];
-    s.transport.position = 8 * BAR;
-  },
-  bands: ["shelf"],
-  after: (s) => (s.status.message = { id: "patternNeedsFourFour" }),
-  meters: QUIET,
-};
 // R8-Shelf84: the 31 instruments of the shelf (spec 3, 84). The folded groups are the screen's own
 // (tools/design/shoot_ui.py folds all but 「ピアノ ・ 鍵盤」 and 「ギター」 by clicking their headings).
 SCENES.shelf84 = { setup: (s) => shelfSong(s, {}), bands: ["shelf"], meters: QUIET };
@@ -2449,6 +2425,25 @@ SCENES.drumRollPluginUnnamed = {
     SCENES.drumRoll!.setup(s);
     blackPearl(s, false);
   },
+};
+// P4 (round 12): 「パターン ▾」 of the piano roll on 「3 ドラム」 (tools/design/shoot_ui.py opens the list, a screen-only state).
+// The play line is at bar 3 of the clip; the ▶ of 「16 ビート」 plays.
+SCENES.patternMenu = {
+  ...SCENES.drumRoll!,
+  setup(s) {
+    SCENES.drumRoll!.setup(s);
+    s.pianoRoll.patternSample = { id: "sixteenBeat", playing: { startedUs: 0, lengthUs: 2_000_000 } };
+    s.transport.position = 2 * BAR;
+  },
+};
+// P4: the same on the SF2 kit, after 「置く」 left out the notes on keys the kit does not have.
+SCENES.patternKeysMissing = {
+  ...SCENES.drumRollSf2!,
+  setup(s) {
+    SCENES.drumRollSf2!.setup(s);
+    s.transport.position = 2 * BAR;
+  },
+  after: (s) => (s.status.message = { id: "patternKeysMissing", count: 3 }),
 };
 
 /** `theme`: the scene in other colors (to shoot each theme); else the scene's own, which is dark. */
@@ -4843,6 +4838,7 @@ const NOTICES: StatusMessage["id"][] = [
   "notesNotWritten",
   "notesNotResized",
   "patternNeedsFourFour",
+  "patternKeysMissing",
   "armMoved",
   "trackAdded",
   "trackDeleted",

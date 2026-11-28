@@ -5,7 +5,7 @@ import { fakeScene, reduceClips } from "../src/bridge/fake";
 
 describe("shape of protocol 39", () => {
   it("version 39; the kind is keys or vocal, null with nothing kept", () => {
-    expect(PROTOCOL_VERSION).toBe(39);
+    expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(39);
     const kinds: ClipKind[] = ["keys", "vocal"];
     expect(kinds).toHaveLength(2);
     const kept: ArrangeView = fakeScene("arrangeSelect")!.state.arrange;

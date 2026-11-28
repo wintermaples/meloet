@@ -123,6 +123,20 @@ export function toolbarWithGhost(
   return { ...toolbarParts(available, widths), ghost: all + ghost <= available };
 }
 
+/**
+ * The tool row with the label of 「パターン ▾」 too (round 12 P4): it hides before everything else, leaving a ▾ of its own, so
+ * it never pushes out what the row showed before. widths.base has that ▾; pattern is the width the label adds.
+ */
+export function toolbarWithPattern(
+  available: number,
+  widths: { base: number } & Record<ToolbarPart, number>,
+  ghost: number,
+  pattern: number,
+): ToolbarParts & { ghost: boolean; pattern: boolean } {
+  const all = TOOLBAR_ORDER.reduce((sum, k) => sum + widths[k], widths.base) + ghost;
+  return { ...toolbarWithGhost(available, widths, ghost), pattern: all + pattern <= available };
+}
+
 /** The advance of one IBM Plex Mono character (with the font size as 1). */
 const MONO_ADVANCE = 0.6;
 

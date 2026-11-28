@@ -1,7 +1,8 @@
 <!-- The piano roll toolbar (the top row of the band in mock A-PianoRoll, F-PRPlay, F-PRRec).
      「▾ ピアノロール」 (pressing folds it; B-74), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
      grid (a list), triplet, scale lock and the scale ▾ (B-65). On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150, B-73).
-     Right of the track name, 「ほかのトラックも見る ▾」 (round 12 P2; 「使えない」 on a drum track); its label is hidden first, leaving the ▾.
+     Right of the track name, 「ほかのトラックも見る ▾」 (round 12 P2; 「使えない」 on a drum track), then 「パターン ▾」 (round 12 P4;
+     only on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
      When keys go to the piano roll, an accent line on the top edge (B-72). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
@@ -12,12 +13,15 @@
   import { current, send } from "../../state/app.svelte";
   import { t, type TextKey } from "../../text";
   import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { toolbarWithGhost, type ToolbarParts } from "../fit";
+  import { mapOf } from "../../time/bars";
+  import { toolbarWithPattern, type ToolbarParts } from "../fit";
   import { gridText, scaleName, termParts, textParts } from "../format";
   import { metrics } from "../metrics.svelte";
   import { rollShowsDrums } from "./drums";
   import * as G from "./geom";
   import { ghostCandidates, ghostHidden, shownTrackId, toggleGhostTrack } from "./ghosts";
+  import PatternMenu from "./PatternMenu.svelte";
+  import { listenCommand, placeCommand } from "./patterns";
   import ScaleMenu from "./ScaleMenu.svelte";
   import { chooseChord, chordPick } from "./chordPick.svelte";
   import { CHORD_SHAPES, pickName, shapeName, shapeOnC, type ChordShape } from "./chords";
@@ -47,8 +51,9 @@
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
   let ghostRuler = $state<HTMLElement>();
+  let patternRuler = $state<HTMLElement>();
   let infoNode = $state<HTMLElement>();
-  let parts = $state<ToolbarParts & { ghost: boolean }>({ keys: true, info: true, ghost: true });
+  let parts = $state<ToolbarParts & { ghost: boolean; pattern: boolean }>({ keys: true, info: true, ghost: true, pattern: true });
   const infoFits = $derived(parts.info);
 
   function measure(): void {
@@ -61,8 +66,10 @@
     const widths = fixed.reduce((sum, el) => sum + (el.classList.contains("m-spacer") ? 0 : el.offsetWidth), 0);
     const keys = [...ruler.children].reduce((sum, el) => sum + (el as HTMLElement).offsetWidth + metrics.px("space.1"), 0);
     const ghost = ghostRuler ? ghostRuler.offsetWidth + gap : 0;
-    const base = pad + widths + gap * Math.max(0, fixed.length - 1) - (parts.keys ? keys : 0) - (parts.ghost ? ghost : 0);
-    parts = toolbarWithGhost(row.clientWidth, { base, keys, info: infoNode ? infoNode.scrollWidth + gap : 0 }, ghost);
+    const pattern = patternRuler ? Math.max(0, patternRuler.offsetWidth - metrics.px("part.metronomemenu.width")) : 0;
+    const base =
+      pad + widths + gap * Math.max(0, fixed.length - 1) - (parts.keys ? keys : 0) - (parts.ghost ? ghost : 0) - (parts.pattern ? pattern : 0);
+    parts = toolbarWithPattern(row.clientWidth, { base, keys, info: infoNode ? infoNode.scrollWidth + gap : 0 }, ghost, pattern);
   }
   onMount(() => {
     const observer = new ResizeObserver(() => measure());
@@ -144,14 +151,17 @@
   }
 
   // The grid list and the scale list (spec 2 "List"; opens just below or above what was pressed; Esc or pressing outside closes it).
-  type Menu = "grid" | "scale" | "chord" | "ghost";
+  type Menu = "grid" | "scale" | "chord" | "ghost" | "pattern";
   let menu = $state<Menu | null>(null);
   const menuOpen = $derived(menu === "grid");
   let gridButton = $state<HTMLButtonElement>();
   let scaleButton = $state<HTMLButtonElement>();
   let chordButton = $state<HTMLButtonElement>();
   let ghostButton = $state<HTMLButtonElement>();
-  const menuButton = $derived(menu === "scale" ? scaleButton : menu === "chord" ? chordButton : menu === "ghost" ? ghostButton : gridButton);
+  let patternButton = $state<HTMLButtonElement>();
+  const menuButton = $derived(
+    menu === "scale" ? scaleButton : menu === "chord" ? chordButton : menu === "ghost" ? ghostButton : menu === "pattern" ? patternButton : gridButton,
+  );
   let popup = $state<HTMLElement>();
   let anchor = $state<{ left: number; top: number | null; bottom: number | null; maxHeight: number | null }>({
     left: 0,
@@ -166,6 +176,12 @@
     const button = menuButton;
     if (!button) return;
     const r = button.getBoundingClientRect();
+    // The list of patterns is long: just below, as high as there is room, moved inside the window on the right.
+    if (menu === "pattern") {
+      const left = Math.max(0, Math.min(r.left, window.innerWidth - metrics.px("part.list.width")));
+      anchor = { left, top: r.bottom, bottom: null, maxHeight: Math.max(0, window.innerHeight - r.bottom) };
+      return;
+    }
     if (menu !== "scale") {
       anchor = { left: r.left, top: r.bottom, bottom: null, maxHeight: null };
       return;
@@ -195,6 +211,18 @@
     const open = untrack(() => menu);
     if (drums && (open === "scale" || open === "chord")) menu = null;
     if (!ghostMenuUsable && open === "ghost") menu = null;
+    if (!drums && open === "pattern") menu = null;
+  });
+
+  // 「パターン ▾」 (round 12 P4): ▶ plays with the kit of the shown track; 「置く」 keeps the list open. Closing the list stops ▶.
+  const shownTrack = $derived(shownTrackId(clip, track, app.song.keysTarget));
+  const listenPattern = (id: string) => send(listenCommand(pr.patternSample, id, shownTrack));
+  const placePattern = (id: string) => send(placeCommand(mapOf(app.timeline), app.transport.position, clip, id));
+  $effect(() => {
+    if (menu !== "pattern") return;
+    return () => {
+      if (untrack(() => current.state?.pianoRoll.patternSample ?? null) !== null) send({ type: "stopSample" });
+    };
   });
   $effect(() => {
     if (!menu) return;
@@ -266,6 +294,19 @@
     bind:this={ghostButton}
     onclick={() => ghostMenuUsable && toggleMenu("ghost")}
     data-test="pr-ghost-menu">▾</button
+  >
+  <button
+    class="m-btn pattern"
+    class:stub={!parts.pattern}
+    class:open={menu === "pattern"}
+    aria-disabled={drums ? undefined : "true"}
+    aria-haspopup="listbox"
+    aria-expanded={menu === "pattern"}
+    aria-label={parts.pattern ? undefined : t("pr.patterns")}
+    bind:this={patternButton}
+    use:tip={!drums ? t("pr.patternDrums") : parts.pattern ? null : t("pr.patterns")}
+    onclick={() => drums && toggleMenu("pattern")}
+    data-test="pr-pattern-open">{parts.pattern ? t("pr.patternOpen") : "▾"}</button
   >
   <div class="tools">
     {#each TOOLS as tool (tool.tool)}
@@ -339,6 +380,7 @@
     {#each TOOLS as tool (tool.tool)}<span class="m-num">{t(tool.hotkey)}</span>{/each}
   </div>
   <div class="ruler" aria-hidden="true"><span class="m-btn" bind:this={ghostRuler}>{t("pr.ghost")}</span></div>
+  <div class="ruler" aria-hidden="true"><span class="m-btn" bind:this={patternRuler}>{t("pr.patternOpen")}</span></div>
 </div>
 
 {#if menu}
@@ -351,7 +393,9 @@
     use:toBody
     bind:this={popup}
   >
-    {#if menu === "scale"}
+    {#if menu === "pattern"}
+      <PatternMenu patterns={pr.patterns} sample={pr.patternSample} onlisten={listenPattern} onplace={placePattern} />
+    {:else if menu === "scale"}
       <ScaleMenu scale={pr.scale} onpick={pickScale} />
     {:else if menu === "ghost"}
       <ChoiceMenu heading={t("pr.ghostTracks")} rows={ghostRows} onpick={pickGhost} test="pr-ghost-tracks" />
@@ -496,6 +540,11 @@
   }
   /* The ▾ of 「ほかのトラックも見る」: the same form as the scale ▾ while the label is there; a ▾ of its own when the label does not fit. */
   .ghost-menu {
+    width: var(--part-metronomemenu-width);
+    padding: 0;
+  }
+  /* 「パターン ▾」 when its label does not fit: a ▾ of the same form as the one of 「ほかのトラックも見る」. */
+  .pattern.stub {
     width: var(--part-metronomemenu-width);
     padding: 0;
   }

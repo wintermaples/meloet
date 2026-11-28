@@ -5,7 +5,7 @@ import { createFakeTransport, fakeScene } from "../src/bridge/fake";
 
 describe("shape of protocol 39", () => {
   it("version 39; the dialog kind and its two answers", () => {
-    expect(PROTOCOL_VERSION).toBe(39);
+    expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(39);
     const dialog: SongDialogView = { id: 1, kind: "deleteRecovery", title: "はじめての曲", previous: false };
     const answers: Command[] = [
       { type: "answerSongDialog", dialog: dialog.id, answer: "delete" },

@@ -5,7 +5,10 @@ import { barAt } from "../../time/bars";
 import type { TempoMap } from "../../time/tempoMap";
 import { TICKS_PER_QUARTER } from "../../time/ticks";
 import { ticksToMs, type Timer } from "./audition";
-import { auditionKeys, placedKeys, type Triad } from "./chords";
+import { progressionKeys, type Chord, type ProgressionGroup, type Voicing } from "./chords";
+
+/** What the list keeps while the app runs (screen only): 「並べ方」 and the folded headings. */
+export const progressionUi: { voicing: Voicing; folded: ReadonlySet<ProgressionGroup> } = { voicing: "root", folded: new Set() };
 
 /**
  * The bar (from 0) the first chord goes in: the bar of the play line when it is inside the clip, else the clip's first bar.
@@ -18,12 +21,12 @@ export function firstBar(map: TempoMap, playLine: number, clip: { start: number;
   return m.barTick < clip.start ? m.bar + 1 : m.bar;
 }
 
-/** One chord a bar from bar `first` (from 0), each the whole bar long (bars follow the meter changes). */
-export function progressionNotes(chords: readonly { root: number; triad: Triad }[], first: number, map: TempoMap, velocity: number): NoteAt[] {
-  return chords.flatMap((c, i) => {
+/** One chord a bar from bar `first` (from 0), each the whole bar long (bars follow the meter changes), voiced as 「並べ方」 says. */
+export function progressionNotes(chords: readonly Chord[], first: number, map: TempoMap, velocity: number, voicing: Voicing): NoteAt[] {
+  return progressionKeys(chords, voicing).flatMap((keys, i) => {
     const start = barAt(map, first + i + 1).head;
     const length = barAt(map, first + i + 2).head - start;
-    return placedKeys(c.root, c.triad).map((key) => ({ start, length, key, velocity }));
+    return keys.map((key) => ({ start, length, key, velocity }));
   });
 }
 
@@ -48,17 +51,18 @@ export class ChordSequence {
     private readonly clock: Timer = realTimer,
   ) {}
 
-  play(id: string, chords: readonly { root: number; triad: Triad }[], velocity: number, ms: number): void {
+  /** `chords`: the keys of each chord. */
+  play(id: string, chords: readonly (readonly number[])[], velocity: number, ms: number): void {
     this.clearTimer();
     this.playing = id;
     this.onChange(id);
     const step = (i: number) => {
-      const c = chords[i];
-      if (!c) {
+      const keys = chords[i];
+      if (!keys) {
         this.stop();
         return;
       }
-      this.send({ type: "audition", keys: auditionKeys(c.root, c.triad), velocity });
+      this.send({ type: "audition", keys: [...keys], velocity });
       this.sounding = true;
       this.timer = this.clock.set(() => step(i + 1), ms);
     };

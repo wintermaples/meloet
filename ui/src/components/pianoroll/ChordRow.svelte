@@ -12,7 +12,7 @@
   import { scaleName } from "../format";
   import { Auditioner, fixedOr100 } from "./audition";
   import { chooseChord, chordPick } from "./chordPick.svelte";
-  import { auditionKeys, keyChords, progressionChords, samePick, triadName, type ChordPick, type Progression } from "./chords";
+  import { auditionKeys, keyChords, listenKeys, progressionChords, samePick, triadName, type ChordPick, type Progression, type Voicing } from "./chords";
   import { rollShowsDrums } from "./drums";
   import { ChordSequence, chordMs, firstBar, progressionNotes } from "./progression";
   import ProgressionMenu from "./ProgressionMenu.svelte";
@@ -41,7 +41,7 @@
   let open = $state(false);
   let opener = $state<HTMLButtonElement>();
   let popup = $state<HTMLElement>();
-  let place = $state({ right: 0, top: 0 });
+  let place = $state({ right: 0, top: 0, maxHeight: 0 });
   let playing = $state<Progression | null>(null);
   const sequence = new ChordSequence(
     (c) => void send(c),
@@ -52,7 +52,7 @@
   function placeMenu(): void {
     if (!opener) return;
     const r = opener.getBoundingClientRect();
-    place = { right: window.innerWidth - r.right, top: r.bottom };
+    place = { right: window.innerWidth - r.right, top: r.bottom, maxHeight: Math.max(0, window.innerHeight - r.bottom) };
   }
 
   function closeList(): void {
@@ -61,16 +61,16 @@
     if (hadFocus) opener?.focus();
   }
 
-  function listen(id: Progression): void {
+  function listen(id: Progression, voicing: Voicing): void {
     if (playing === id) sequence.stop();
-    else sequence.play(id, progressionChords(id, scale), fixedOr100(app), chordMs(app.timeline.tempoBpm));
+    else sequence.play(id, listenKeys(progressionChords(id, scale), voicing), fixedOr100(app), chordMs(app.timeline.tempoBpm));
   }
 
-  function placeChords(id: Progression): void {
+  function placeChords(id: Progression, voicing: Voicing): void {
     const clip = shown.clip;
     const map = mapOf(app.timeline);
     const first = firstBar(map, app.transport.position, clip);
-    const notes = progressionNotes(progressionChords(id, scale), first, map, fixedOr100(app));
+    const notes = progressionNotes(progressionChords(id, scale), first, map, fixedOr100(app), voicing);
     send({ type: "addNotesAt", take: clip?.takeId ?? null, notes });
     closeList();
   }
@@ -144,7 +144,7 @@
 </div>
 
 {#if open}
-  <div class="popup" use:toBody bind:this={popup} style:right="{place.right}px" style:top="{place.top}px">
+  <div class="popup" use:toBody bind:this={popup} style:right="{place.right}px" style:top="{place.top}px" style:max-height="{place.maxHeight}px">
     <ProgressionMenu {scale} {playing} onlisten={listen} onplace={placeChords} />
   </div>
 {/if}
@@ -192,6 +192,9 @@
   .popup {
     position: fixed;
     z-index: 40;
+    max-width: 100vw;
+    display: flex;
+    flex-direction: column;
   }
   .off {
     color: var(--color-gray-7);

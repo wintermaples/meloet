@@ -2,6 +2,8 @@
 import type { Grid } from "./Grid";
 import type { IndexRange } from "./IndexRange";
 import type { MusicalScale } from "./MusicalScale";
+import type { PatternSampleView } from "./PatternSampleView";
+import type { PatternView } from "./PatternView";
 import type { QuantizeSettings } from "./QuantizeSettings";
 
 /**
@@ -28,4 +30,12 @@ quantize: QuantizeSettings,
 /**
  * How many notes `PasteNotes` would put in; 0 when there is nothing to paste.
  */
-clipboardNotes: number, };
+clipboardNotes: number, 
+/**
+ * P4 the rows of 「パターン ▾」, in their order.
+ */
+patterns: Array<PatternView>, 
+/**
+ * P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
+ */
+patternSample: PatternSampleView | null, };

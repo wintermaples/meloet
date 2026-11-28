@@ -12,7 +12,7 @@ Branch: each piece of work is done on its own branch made from `main` (`fea/`, `
 
 | What | Version | Where |
 |---|---|---|
-| Contract between Rust and the screen (protocol) | 39 | `crates/meloet-protocol/src/lib.rs` (`PROTOCOL_VERSION`), architecture 24-5, 24-11, 24-15, 25-1, 25-2, 25-3, 25-37, 25-38 and 25-39 |
+| Contract between Rust and the screen (protocol) | 40 | `crates/meloet-protocol/src/lib.rs` (`PROTOCOL_VERSION`), architecture 24-5, 24-11, 24-15, 25-1, 25-2, 25-3, 25-37, 25-38 and 25-39 |
 | Telemetry binary | 5 | architecture 3-3 and 25-2 |
 | Take content binary | 2 | architecture 3-4 |
 | Peaks answer | kind 4, version 1 | `crates/meloet-protocol/src/audio.rs` |
@@ -56,6 +56,7 @@ Items from rounds 7 and 8 that are still open. Older items that rounds 7 and 8 d
 
 - `readahead::tests::other_audio_for_the_same_clips_comes_in_over_ten_ms_where_the_ring_ends` (only on a busy PC, the number of swaps is 3 where the test waits for 2). On 2026-11-24 it failed once in a full `check-all.sh` with no helper building (load about 7), then 0 of 6 full runs of the crate's tests and 0 of 20 alone.
 - `meloet-midi`: `plugging_and_unplugging_after_start_is_reported_with_the_same_id` (the port name came out as `…:portet`).
+- `meloet-midi`: `a_failed_thread_says_stopped_last_and_its_sink_starts_again` (sequencer.rs:494, 1 where 2 was waited for): failed once in a full `check-all.sh` on 2026-11-28, then 3 of 3 alone and the next full run passed.
 - Seen in round 12 on a busy PC (they pass alone): `meloet-ai --test analyze` and `--test link` ("another measurement is running"; perhaps a race of `Worker::ai_jobs` between two measurements of one test), `meloet-ai` `track_ids::lists_take_numbers_and_ids_together`, `meloet-core` `sounds::fetch_tests::a_stopped_fetch_keeps_its_part_and_goes_on_later`.
 
 ### Sound and timing
@@ -497,6 +498,16 @@ The owner's order: highlight the row in focus in the piano roll and put note let
 - The owner chose `color.gray.5` for the band from pictures of gray.5 and gray.4; the pairs under the contrast minimum on the band are the owner's exceptions in `tools/design/contrast-pairs.json`.
 - Not done: nothing tried in the real app. To measure there: `tools/measure/webkit-damage.sh` while the pointer crosses rows (stopped, playing, with the mixer open) — a row change redraws the whole `pianoRoll` canvas, `pianoRollKeys` and the name field's band; `webkit-layout.sh` while the labels scroll.
 - Known: with the pointer resting on the key column while the band's place changes, the row can be one off until the pointer enters the note area (the box is not read again there). The rows are highlighted under the horizontal scroll bar too.
+
+### Patterns in the piano roll, more progressions, common tone (2026-11-28, `fea/pianoroll-patterns`)
+
+The owner's order: move the shelf's 「パターン」 into the piano roll, only for drum kits; many more drum patterns and chord progressions found on the internet; place progressions with common tones too.
+
+- Built: 「パターン ▾」 in the piano roll tool row (drum rows only: meloet kits, SF2 kits, plugins that name their keys), 49 patterns under six headings, written into the shown clip as one step; notes on keys an SF2 kit or plugin does not have are left out and counted (user:2026-11-28). The shelf has no 「パターン」. Protocol 40. 「進行から並べる」 has 21 rows under four headings (sevenths and borrowed chords) and 「並べ方」 「基本形 ／ コモン・トーン」. Spec 3 P4 and P6, spec 7 P4 and P6; research in `docs/research/2026-11-28-drum-patterns.md` and `2026-11-28-chord-progressions.md` (no primary source for the drum steps).
+- Changed meaning: 「循環」 is now I vi ii V (the Japanese 循環コード); the old I vi IV V is 「50 年代」.
+- For the owner to check: the names and the sound of the new patterns and progressions (all `builder:2026-11-28`); chords off the scale are named with sharps (「C – A# – F – C」 for 「ロックの ♭VII」), as all chord names in meloet are.
+- Not done: nothing tried in the real app (fake scenes and tests only); the fake `playPattern` ignores `track`.
+- Next (asked by the owner, 2026-11-28): Pianoteq 9 shows as an effect. Its VST3 says `Instrument|Fx` (meloet takes that as an effect) and its LV2 class is the unexpanded `lv2:JucePlugin_LV2PluginClass`. Planned on a `fix/` branch: list `Instrument` + `Fx` VST3 plugins in both the instrument and effect lists, and an LV2 of unknown class with a MIDI input and more audio outputs than inputs as well.
 
 ## 7. Notes for Windows and Mac
 

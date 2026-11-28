@@ -72,7 +72,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 ### Piano roll
 
 - With scale lock on, the rows of the notes of the scale look lighter and you can write only those notes (nine kinds: major, minor, harmonic minor, melodic minor, major pentatonic, minor pentatonic, blues, Dorian, Mixolydian).
-- Chord progressions (Royal road, Canon, Komuro, Circle, Pop, Sad): listen to one and place it, one chord per bar (with scale lock on).
+- Chord progressions (21, such as Royal road, Canon, Komuro and the 12-bar blues): listen to one and place it, one chord per bar (with scale lock on). "Common tone" keeps the notes two chords share and moves the others to the nearest note.
 - Change the velocity of the selected notes by percent, ramp it, or spread it. "Stretch to next" makes each note last until the next one.
 - See the notes of other tracks faintly ("Show other tracks"). Use it to write along with other parts. Choose the tracks to show with the ▾.
 - While playing, the notes the play line passes light up in the track's color (switch it with "View ▸ Light up sounding notes"; on at first).
@@ -83,7 +83,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Move whole sections: right-click a marker to duplicate its section (up to the next marker) right after it, delete it and close the gap, or insert empty bars before it. Clips, automation, tempo, time signature and markers move together, and one undo takes it back. It can be used when both ends of the section are at the start of a bar.
 - Duplicate a track (right-click the track head ▸ "Duplicate track"): copies it right below, with its instrument, effects, mixer settings, clips and automation. Plugins start from the state they are in now.
 - Turn a keys track or clips into audio clips (from the right-click menu). The sound through the instrument and effects is put on a new vocal (audio) track right below, and the original track is muted. It can be undone.
-- Drum patterns: "Patterns" on the shelf has 12 one-bar drum patterns (8 beat, 16 beat, four on the floor, shuffle, fills…). Listen with ▶ and put one at the bar of the play line with Enter. Press Enter again to put the next one in the next bar.
+- Drum patterns: "Patterns ▾" in the piano roll of a drum track has 49 drum patterns (8 beat, rock, dance, funk, reggae, Latin, jazz, fills…). Listen with ▶ and put one at the bar of the play line with Enter. Press Enter again to put the next one in the next bar.
 
 ### Vocal clips
 

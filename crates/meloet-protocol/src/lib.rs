@@ -96,7 +96,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 39;
+pub const PROTOCOL_VERSION: u32 = 40;
 
 /// Screen → Rust. Intent only; Rust decides what the state becomes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1538,27 +1538,28 @@ pub enum Command {
     SetNoteGlow {
         on: bool,
     },
-    /// P4 a row of the shelf's 「パターン」, ↑ ↓: the row becomes
-    /// `ShelfView::selected_pattern`. `None`, or an id the shelf does not have: no row.
-    ShelfSelectPattern {
-        id: Option<String>,
-    },
-    /// P4 the ▶ of a pattern's row: the pattern once, at the song's tempo, as `PlaySample`
-    /// plays (through the master fader, not recorded), with the kit of the selected track
-    /// when it is a drum track, else the studio kit (`ShelfView::pattern_sample`).
-    /// `StopSample` stops it.
+    /// P4 the ▶ of a row of the piano roll's 「パターン ▾」: the pattern once, at the tempo of
+    /// the bar of the play line, as `PlaySample` plays (through the master fader, not
+    /// recorded), with the kit of `track` (`TrackView::id`) when it is a kit of meloet or an
+    /// SF2 kit, else (none, a plugin, not a kit) the studio kit
+    /// (`PianoRollView::pattern_sample`). `StopSample` stops it.
     PlayPattern {
         id: String,
+        track: Option<u32>,
     },
-    /// P4 「ここに置く」 (Enter): on the selected track when it is a drum track, else on a new
-    /// studio kit track (made with it in the same step), a clip as long as the pattern at the
-    /// head of the bar of the play line, with its notes. The play line goes to the clip's end;
-    /// the shelf stays open. One step (「パターンを置く」). Nothing where it would overlap a
-    /// clip (the notice of an overlap), where the meter is not 4/4
-    /// (`StatusMessage::PatternNeedsFourFour`), or for a new track past 64
-    /// (`StatusMessage::TooManyTracks`).
-    PlacePattern {
+    /// P4 「置く」 (Enter) of 「パターン ▾」: the pattern's notes from `start` (the head of its
+    /// first bar, which the screen finds as for 「並べる」), written as `AddNotesAt` writes
+    /// (`take` the same way; notes there stay, a note on the key and start of one there is
+    /// not written again), only where the piano roll shows drum rows: a kit of meloet, an
+    /// SF2 kit or a plugin that names its keys. On an SF2 kit or such a plugin, notes on keys
+    /// it does not have are left out (`StatusMessage::PatternKeysMissing`; with every note
+    /// left out, nothing is written). The play line goes to the end of the pattern. One step
+    /// (「パターンを置く」). Nothing while counting in or recording, nor where a bar it covers is
+    /// not 4/4 (`StatusMessage::PatternNeedsFourFour`).
+    AddPattern {
+        take: Option<u32>,
         id: String,
+        start: u64,
     },
     /// A1 the handle of a clip and 「くり返す…」 (Mod R): `count` copies of `clips` as one
     /// block (the earliest start to the latest end), each right after the one before; new
@@ -2227,7 +2228,7 @@ impl AppState {
             out.push(Change::AudioWork(new.audio_work.clone()));
         }
         if old.export != new.export {
-            out.push(Change::Export(new.export.clone()));
+            out.push(Change::Export(Box::new(new.export.clone())));
         }
         if old.sounds != new.sounds {
             out.push(Change::Sounds(new.sounds.clone()));
@@ -2271,7 +2272,7 @@ impl AppState {
             Change::Inputs(v) => self.inputs = v,
             Change::Audio(v) => self.audio = v,
             Change::AudioWork(v) => self.audio_work = v,
-            Change::Export(v) => self.export = v,
+            Change::Export(v) => self.export = *v,
             Change::Sounds(v) => self.sounds = v,
             Change::AiLink(v) => self.ai_link = v,
             Change::Recent(v) => self.recent = v,
@@ -2697,12 +2698,6 @@ pub struct ShelfView {
     /// audition. They are not in `available`; the shelf shows both in its order. Empty when
     /// the pack is all there.
     pub not_yet: Vec<InstrumentKind>,
-    /// P4 the rows of 「パターン」 (in the shelf's `NewTrack` mode), in their order.
-    pub patterns: Vec<PatternView>,
-    /// P4 the chosen row (`Command::ShelfSelectPattern`): 「ここに置く」 places it.
-    pub selected_pattern: Option<String>,
-    /// P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
-    pub pattern_sample: Option<PatternSampleView>,
 }
 
 /// What Enter does in the shelf.
@@ -2851,6 +2846,10 @@ pub struct PianoRollView {
     pub quantize: QuantizeSettings,
     /// How many notes `PasteNotes` would put in; 0 when there is nothing to paste.
     pub clipboard_notes: u32,
+    /// P4 the rows of 「パターン ▾」, in their order.
+    pub patterns: Vec<PatternView>,
+    /// P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
+    pub pattern_sample: Option<PatternSampleView>,
 }
 
 /// `[start, end)`.
@@ -3998,7 +3997,7 @@ pub enum StatusMessage {
     /// Z ／ X でオクターブ、Esc でやめる」 (and that keys do not sound while the input method
     /// is on).
     TypedKeysOn,
-    /// P4 `Command::PlacePattern` where the meter is not 4/4: 「4/4 のところにだけ置けます」.
+    /// P4 `Command::AddPattern` where a bar is not 4/4: 「4/4 のところにだけ置けます」.
     PatternNeedsFourFour,
     /// M1 `Command::SavePreset` wrote over the preset of that name.
     PresetOverwritten {
@@ -4098,6 +4097,12 @@ pub enum StatusMessage {
     AudioNotCopied {
         file: String,
     },
+    // Protocol 40 (2026-11-28).
+    /// P4 `Command::AddPattern` left out `count` notes on keys the kit does not have:
+    /// 「{count} つの音は、この音源にないキーなので書きませんでした。」
+    PatternKeysMissing {
+        count: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.
@@ -4172,7 +4177,8 @@ pub enum Change {
     Inputs(InputsView),
     Audio(AudioView),
     AudioWork(AudioWorkView),
-    Export(ExportView),
+    /// Boxed as `Song`: its dialog makes it far larger than most sections.
+    Export(Box<ExportView>),
     Sounds(SoundsView),
     AiLink(AiLinkView),
     Recent(Vec<RecentSong>),
@@ -4333,3 +4339,5 @@ mod tests37;
 mod tests38;
 #[cfg(test)]
 mod tests39;
+#[cfg(test)]
+mod tests40;

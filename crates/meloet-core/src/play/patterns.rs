@@ -1,37 +1,61 @@
-//! The shelf's 「パターン」 (round 12, P4): a drum pattern is heard once with ▶ and put in the
-//! song with 「ここに置く」 (Enter).
+//! The piano roll's 「パターン ▾」 (P4): a drum pattern is heard once with ▶ and its notes are
+//! written into the drum rows with 「置く」 (Enter).
+
+use std::collections::BTreeSet;
 
 use meloet_model::notes::{self, WriteAt};
 use meloet_model::{
-    BuiltinInstrument, Edit, EditError, InstrumentGroup, InstrumentRef, MAX_TICK, Meter, StepKind,
-    TrackId, edit,
+    BuiltinInstrument, Edit, InstrumentGroup, InstrumentRef, MAX_TICK, Meter, StepKind, Track,
+    TrackId,
 };
-use meloet_protocol::{PatternSampleView, PatternView, SamplePlaying, StatusMessage};
+use meloet_protocol::{NoteAt, PatternSampleView, PatternView, SamplePlaying, StatusMessage};
 use meloet_sound::phrases::Hits;
 
-use super::seats::MAX_TRACKS;
-use super::shelf::Mode;
 use super::{ClipPick, Play};
+use crate::catalog::Catalog;
 use crate::patterns::{self, Pattern};
 use crate::state::Effect;
 
 const STUDIO_KIT: InstrumentRef = InstrumentRef::Builtin(BuiltinInstrument::StudioKit);
 
 impl Play {
-    /// The selected track when it is a drum track, a plugin that names its keys included.
-    fn drum_target(&self) -> Option<TrackId> {
-        let track = self.doc().track(self.song.session.play_target?)?;
-        let drums = track.instrument.group() == InstrumentGroup::Drums
-            || self.instrument_key_names(track.id).is_some();
-        (drums && !track.kind.is_vocal()).then_some(track.id)
+    /// The piano roll shows the track's clips with drum rows: a kit of meloet, an SF2 kit, or a
+    /// plugin that names its keys.
+    fn shows_drums(&self, track: &Track) -> bool {
+        !track.kind.is_vocal()
+            && (track.instrument.group() == InstrumentGroup::Drums
+                || self.instrument_key_names(track.id).is_some())
     }
 
-    /// The rows of 「パターン」: only in the shelf of a new track.
-    pub(super) fn pattern_views(&self) -> Vec<PatternView> {
-        match self.shelf.mode {
-            Mode::NewTrack => patterns::all().iter().map(Pattern::view).collect(),
-            _ => Vec::new(),
+    /// The keys the kit has when its drum rows are those keys (an SF2 kit the catalog knows, a
+    /// plugin that names its keys); `None` when every key of a pattern is a row.
+    fn kit_keys(&self, track: &Track, catalog: &Catalog) -> Option<BTreeSet<u8>> {
+        match &track.instrument {
+            InstrumentRef::Sf2(s) => (catalog.sf2_preset(&s.file, s.bank, s.program))
+                .map(|(_, preset)| preset.keys.iter().copied().collect()),
+            InstrumentRef::Plugin(_) => (self.instrument_key_names(track.id))
+                .map(|names| names.iter().map(|n| n.key).collect()),
+            InstrumentRef::Builtin(_) => None,
         }
+    }
+
+    /// Every bar that `[start, end)` touches is 4/4.
+    fn four_four(&self, start: u64, end: u64) -> bool {
+        let map = self.map();
+        let mut at = start;
+        while at < end {
+            let bar = map.meter_at(at);
+            if bar.meter != Meter::FOUR_FOUR {
+                return false;
+            }
+            at = map.tick_of_bar(bar.bar + 1);
+        }
+        true
+    }
+
+    /// The rows of 「パターン ▾」.
+    pub(super) fn pattern_views(&self) -> Vec<PatternView> {
+        patterns::all().iter().map(Pattern::view).collect()
     }
 
     pub(super) fn pattern_sample_view(&self) -> Option<PatternSampleView> {
@@ -54,15 +78,13 @@ impl Play {
         playing.or(waiting)
     }
 
-    /// `ShelfSelectPattern`.
-    pub fn select_pattern(&mut self, id: Option<String>) {
-        self.shelf.pattern = id
-            .filter(|id| patterns::find(id).is_some())
-            .filter(|_| self.shelf.mode == Mode::NewTrack);
+    /// A drum pattern plays, or waits for its kit to be read.
+    pub(super) fn plays_pattern(&self) -> bool {
+        self.pattern_sample_view().is_some()
     }
 
-    /// The notes of `p` in seconds from its head, and its length, at the tempo of where
-    /// 「ここに置く」 would put it.
+    /// The notes of `p` in seconds from its head, and its length, at the tempo of the bar of
+    /// the play line.
     pub(super) fn pattern_hits(&self, p: &Pattern) -> (Hits, u64) {
         let map = self.map();
         let head = self.bar_head(self.play_line());
@@ -78,17 +100,18 @@ impl Play {
         (hits, (at(p.ticks()) * 1e6).round() as u64)
     }
 
-    /// `PlayPattern`: with the kit of the selected track when it is a drum track that the
-    /// sample can play (a sound of meloet or an SF2 kit), else with the studio kit. Nothing
-    /// without the kit's sound, or without an output.
+    /// `PlayPattern`: with the kit of `track` when it is a kit the sample can play (one of
+    /// meloet's or an SF2 kit), else with the studio kit. Nothing without the kit's sound, or
+    /// without an output.
     pub fn play_pattern(
         &mut self,
         id: &str,
+        track: Option<u32>,
         open: bool,
         latency_us: u64,
         effects: &mut Vec<Effect>,
     ) {
-        if !open || self.shelf.mode != Mode::NewTrack || patterns::find(id).is_none() {
+        if !open || patterns::find(id).is_none() {
             return;
         }
         let available = self.sounds.available();
@@ -97,64 +120,91 @@ impl Play {
             InstrumentRef::Sf2(_) => true,
             InstrumentRef::Plugin(_) => false,
         };
-        let own = (self.drum_target())
-            .and_then(|t| self.doc().track(t))
+        let own = (track.and_then(|t| self.doc().track(TrackId(t))))
             .map(|t| t.instrument.clone())
-            .filter(can);
+            .filter(|i| i.group() == InstrumentGroup::Drums && can(i));
         let Some(kit) = own.or(Some(STUDIO_KIT).filter(can)) else {
             return;
         };
         self.sample_when_read(kit, latency_us, Some(id.to_owned()), effects);
     }
 
-    /// `PlacePattern`. Returns the notice to show.
-    pub fn place_pattern(&mut self, id: &str, effects: &mut Vec<Effect>) -> Option<StatusMessage> {
-        if self.busy() || self.shelf.mode != Mode::NewTrack {
+    /// `AddPattern`: the notes of `p` from `start`, as `add_notes_at` writes them, as one step
+    /// 「パターンを置く」. Returns the notice to show.
+    pub(crate) fn add_pattern(
+        &mut self,
+        take: Option<u32>,
+        p: &Pattern,
+        start: u64,
+        catalog: &Catalog,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
+        if self.busy() {
             return None;
         }
-        let p = patterns::find(id)?;
-        let start = self.bar_head(self.play_line());
-        let end = start + p.ticks();
-        if end > MAX_TICK {
+        let at = self.write_at(take)?;
+        let track = match at {
+            WriteAt::Clip(clip) => self.doc().clip(clip).map(|(t, _)| t),
+            WriteAt::Track(track) => self.doc().track(track),
+        }?;
+        if !self.shows_drums(track) {
             return None;
         }
-        let map = self.map();
-        let bar = Meter::FOUR_FOUR.ticks_per_bar();
-        let four_four =
-            (0..u64::from(p.bars)).all(|b| map.meter_at(start + b * bar).meter == Meter::FOUR_FOUR);
-        if !four_four {
+        let end = start
+            .checked_add(p.ticks())
+            .filter(|&end| end <= MAX_TICK)?;
+        if !self.four_four(start, end) {
             return Some(StatusMessage::PatternNeedsFourFour);
         }
-        let (doc, track, new) = match self.drum_target() {
-            Some(track) => (self.doc().clone(), track, false),
-            None => {
-                if self.doc().tracks.len() >= MAX_TRACKS {
-                    return Some(StatusMessage::TooManyTracks);
-                }
-                let below = self.song.session.play_target;
-                let (e, id) = edit::add_track(self.doc(), below, STUDIO_KIT, self.names).ok()?;
-                (e.doc, id, true)
-            }
+        let keys = self.kit_keys(track, catalog);
+        let (given, left_out): (Vec<NoteAt>, Vec<NoteAt>) = (p.notes_at(start).into_iter())
+            .map(|n| NoteAt {
+                start: n.start,
+                length: n.length,
+                key: n.key,
+                velocity: n.velocity,
+            })
+            .partition(|n| keys.as_ref().is_none_or(|k| k.contains(&n.key)));
+        let missing = (!left_out.is_empty()).then_some(StatusMessage::PatternKeysMissing {
+            count: left_out.len() as u32,
+        });
+        let Some(first) = given.iter().map(|n| n.start).min() else {
+            return missing;
         };
-        let (made, clip) = match notes::create_clip_to(&doc, track, start, end) {
-            Ok(made) => made,
-            Err(EditError::Overlap) => return Some(StatusMessage::NotesNotWritten),
-            Err(_) => return None,
+        // Into the clip that is there, so that the notes it has are known and not doubled.
+        let into = match at {
+            WriteAt::Clip(clip) => self.doc().clip(clip).map(|(_, c)| c),
+            WriteAt::Track(_) => (track.clips.iter()).find(|c| c.start <= first && first < c.end),
         };
-        let written =
-            notes::write_notes(&made.doc, WriteAt::Clip(clip), &p.notes_at(start)).ok()?;
+        let there: BTreeSet<(i64, u8)> = into.map_or_else(BTreeSet::new, |c| {
+            let Some(shown) = c.keys().get(c.active) else {
+                return BTreeSet::new();
+            };
+            let zero = c.zero(shown);
+            (shown.take.notes.iter())
+                .map(|n| (zero + n.start as i64, n.key))
+                .collect()
+        });
+        let write = into.map_or(at, |c| WriteAt::Clip(c.id));
+        let given: Vec<NoteAt> = (given.into_iter())
+            .filter(|n| !there.contains(&(n.start as i64, n.key)))
+            .collect();
+        let Some(fitting) = self.fitting_notes(write, &given) else {
+            return missing;
+        };
+        let Ok(written) = notes::write_notes(self.doc(), write, &fitting) else {
+            return missing;
+        };
+        let clip = written.clip;
+        let track = written.edit.doc.clip(clip).map(|(t, _)| t.id)?;
         let e = Edit {
             doc: written.edit.doc,
             step: StepKind::PlacePattern { track, clip },
         };
-        let before = new.then(|| self.song.session.play_target.replace(track));
-        self.apply_selecting(e, None, Some(ClipPick::one(clip)), effects);
-        if let Some(before) = before {
-            self.selected_track_changed(before);
-            self.sync_target(effects);
-        }
+        let pick = matches!(at, WriteAt::Track(_)).then(|| ClipPick::one(clip));
+        self.apply_selecting(e, Some((written.selected, false)), pick, effects);
         self.locate(end, effects);
-        None
+        missing
     }
 }
 

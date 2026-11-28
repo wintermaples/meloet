@@ -1637,21 +1637,17 @@ impl Model {
                 self.note_glow = on;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
-            Command::ShelfSelectPattern { id } => {
-                if self.bands.side_is_open(SidePanel::Shelf) {
-                    self.play.select_pattern(id);
-                }
+            Command::PlayPattern { id, track } => {
+                let ms = self.audio_view().latency_ms.unwrap_or(0.0);
+                let latency_us = (ms * 1000.0) as u64;
+                self.play
+                    .play_pattern(&id, track, can_play, latency_us, effects);
             }
-            Command::PlayPattern { id } => {
-                if self.bands.side_is_open(SidePanel::Shelf) {
-                    let ms = self.audio_view().latency_ms.unwrap_or(0.0);
-                    let latency_us = (ms * 1000.0) as u64;
-                    self.play.play_pattern(&id, can_play, latency_us, effects);
-                }
-            }
-            Command::PlacePattern { id } => {
-                if self.bands.side_is_open(SidePanel::Shelf) {
-                    self.notice = self.play.place_pattern(&id, effects);
+            Command::AddPattern { take, id, start } => {
+                if let Some(p) = crate::patterns::find(&id) {
+                    self.notice = self
+                        .play
+                        .add_pattern(take, p, start, &self.catalog, effects);
                 }
             }
             Command::RepeatClips { clips, count } => {

@@ -23,7 +23,7 @@ function after(state: FakeState, ...commands: Command[]): FakeState {
 
 describe("shape of protocol 39", () => {
   it("version 39; one file by its name, more by their count", () => {
-    expect(PROTOCOL_VERSION).toBe(39);
+    expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(39);
     const one: ExportReplace = { count: 1, file: "はじめての曲.wav" };
     expect(replaceText(one)).toBe("「はじめての曲.wav」はもうあります。上書きします。");
     expect(replaceText({ count: 3, file: "ピアノ.wav" })).toBe("同じ名前のファイルが 3 個もうあります。上書きします。");

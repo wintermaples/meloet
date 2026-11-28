@@ -490,7 +490,7 @@ pub enum StepKind {
         takes: usize,
     },
     /// 「パターンを置く」 (round 12, P4): `clip` on `track`, which the `Doc` after the step has
-    /// (the track may be new with it).
+    /// (the clip may be new with it).
     PlacePattern {
         track: TrackId,
         clip: ClipId,

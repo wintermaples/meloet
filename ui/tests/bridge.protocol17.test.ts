@@ -186,7 +186,7 @@ describe("protocol 17 fake scenes", () => {
 
   it("sf2DropAddable / sf2DropNotAddable (mock F5-SF2Drop): can add / cannot add. Esc cancels", async () => {
     const s = state("sf2DropAddable");
-    expect(s.workspace.fileDrop).toEqual({ name: FLUID, addable: true, files: 1, sf2: 1, audio: 0 });
+    expect(s.workspace.fileDrop).toEqual({ name: FLUID, addable: true, files: 1, sf2: 1, audio: 0, midi: 0 });
     expect(s.status.message).toEqual({ id: "sf2Dragging" });
     expect(s.library.sf2).toEqual([]);
     const mock = mockScreenText("F5-SF2Drop");
@@ -194,7 +194,7 @@ describe("protocol 17 fake scenes", () => {
     expect(mock).toContain(squash("FluidR3_GM.sf2 ここに落とすと、棚に SF2 を足します。"));
     expect(state("sf2DropNotAddable").workspace.fileDrop?.addable).toBe(false);
     expect(state("sf2DropNotAddable").status.message).toEqual({ id: "notSf2Dragging" });
-    expect(state("sf2DropMany").workspace.fileDrop).toEqual({ name: FLUID, addable: true, files: 3, sf2: 2, audio: 0 });
+    expect(state("sf2DropMany").workspace.fileDrop).toEqual({ name: FLUID, addable: true, files: 3, sf2: 2, audio: 0, midi: 0 });
     expect(specText()).toContain(squash("SF2 のファイルではないので、足せません。"));
     const { held, send } = await open("sf2DropAddable");
     await send({ type: "cancelFileDrop" });

@@ -552,6 +552,12 @@ From the top, the screen has the transport, the input meter, the arrange, the op
 **Rules added in round 14 (the owner chose them from the proposal for intermediate and advanced users, user:2026-11-29)**
 
 - **Tracks**: at most 1024 tracks (was 64). Speed is promised up to 128 tracks (user:2026-11-29).
+- **X1, MIDI files from the screen**: a standard MIDI file (.mid, .midi; format 0 or 1) comes in by dropping it on the window or by 「ファイル ▸ MIDI を読みこむ…」 (the PC's open window) (user:2026-11-29).
+  - Each track of the file becomes a new keyboard track at the end of the tracks, with one clip; a track of the file that has notes on several channels (a format 0 file) becomes one keyboard track for each channel. The track takes the file track's name (with 「 2」 when the song has it), or else its sound's name. The clip goes from the place to the end of the bar of the last note's end.
+  - Channel 10 is a drum kit (the studio kit; the electro kit for GM2 kits 25 and 26, the brush kit for 41). Another channel takes the built-in sound nearest to its General MIDI program; a program with none near (timpani, the percussion and sound effects groups), or none at all, is the grand piano.
+  - Where it goes: dropped, from the head of the bar under the pointer, and the gray.7 frame shows there on a new row while it is held; from the menu, bar 1. Only the first MIDI file of a drop is read.
+  - When the file's tempo or time signature differ from the song's from that place on, a dialog 「テンポと拍子」 asks first, with 「やめる」, 「入れない」 and 「入れる」 (Enter; Esc is 「やめる」). 「入れる」 puts the file's tempos and time signatures in place of the song's from that place on (before it the song keeps its own); a time signature meloet does not have is passed by.
+  - One step 「MIDI を読みこむ」 (the tracks, the clips and the tempo together). The clips made are selected. Nothing while counting in or recording, and nothing past the track limit (the line says so). The status line says what went in, or that the file could not be read, has no notes, or has more than 50000 notes.
 
 ## Adding up the piano roll height
 

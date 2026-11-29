@@ -88,6 +88,10 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The answer of the PC's open window for 「設定を読み込む…」. Does not wait.
     fn settings_import_picked(&self, path: Option<PathBuf>);
 
+    // round 14 X1
+    /// The answer of the PC's open window for 「MIDI を読みこむ…」. Does not wait.
+    fn midi_picked(&self, path: Option<PathBuf>);
+
     /// The answer of the PC's open window for audio files: none when it was put away. Does
     /// not wait.
     fn audio_picked(&self, paths: Vec<PathBuf>);
@@ -213,6 +217,10 @@ impl CoreHandle for meloet_core::Core {
 
     fn settings_import_picked(&self, path: Option<PathBuf>) {
         meloet_core::Core::settings_import_picked(self, path);
+    }
+
+    fn midi_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::midi_picked(self, path);
     }
 
     fn audio_picked(&self, paths: Vec<PathBuf>) {

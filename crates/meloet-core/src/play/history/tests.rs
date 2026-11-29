@@ -308,6 +308,10 @@ fn every_step_kind() -> Vec<StepKind> {
             folder: meloet_model::FolderId(90),
             muted: true,
         },
+        ImportMidi {
+            tracks: 2,
+            notes: 40,
+        },
     ];
     for kind in &all {
         match kind {
@@ -446,7 +450,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | IntoFolder { .. }
             | OutOfFolder { .. }
             | RenameFolder { .. }
-            | MuteFolder { .. } => {}
+            | MuteFolder { .. }
+            | ImportMidi { .. } => {}
         }
     }
     all

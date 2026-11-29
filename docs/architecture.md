@@ -3176,3 +3176,11 @@ The owner (user:2026-11-29) heard the fixed notes of V5 and of 「音程を寄�
 ## 27. Round 14
 
 The owner chose 39 items from the proposal for intermediate and advanced users (user:2026-11-29), and the track limit of 1024 (speed promised up to 128). Protocol 42 for the whole round. Each item has its own section below.
+
+### 27-5. X1 MIDI files from the screen
+
+- **What**: 「ファイル ▸ MIDI を読みこむ…」 and a MIDI file dropped on the window make a keys track (and one clip) for each part of the file, as one step `StepKind::ImportMidi`; the file's tempo and meters go in too when the person says so (spec 3, X1).
+- **Where**: the reader `midi/smf.rs` now keeps program changes. `crates/meloet-core/src/midi/import.rs` is the shared part: `read_path` (8 MiB at most) and `placed` (a file note in meloet's ticks) are what the AI link's `import_midi` uses too, so both read and place notes the same way; `parts`, `gm_instrument`, `timeline_taken` and `import_edit` (the whole edit, built from `edit::add_track`, `notes::create_clip_to` and `notes::write_notes_told`) are for the screen. `play/midi_import.rs` applies it and selects the clips; `state/midi_import.rs` holds the file while `WorkspaceView::midi_ask` asks (`Command::AnswerMidiImport`, `CancelMidiImport`, and `Back`). The file is read on the core thread by `Effect::ReadMidi` (as the settings file is), from `ShellRequest::PickMidi` (GTK's open window, `pcwindow::Pick::Midi`) or a drop.
+- **Drop**: `FileDropView::midi` counts the MIDI files; `Event::FileDrag` and `FileDrop` come for them as for audio, and the screen answers with the same `Command::DropAudio`; core floors its tick to the head of the bar (`DropFrame` draws the frame there, on a new row). `PendingDrop` keeps the first MIDI file.
+- **Why**: the AI tool already read MIDI files; the screen's import makes new tracks instead of filling one, so only reading and placing are shared, and the import edit lives in core; the song file shape does not change. The question is asked only when the file would change the timeline: comparing the timeline with the file's taken in (`timeline_taken`) to the song's own is the whole test.
+

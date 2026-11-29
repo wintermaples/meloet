@@ -3200,6 +3200,38 @@ export const texts = {
   "export.midiVocal": e("{track} は声のトラックなので入りません", "builder:2026-11-24", { track: "3 ボーカル" }),
   "export.midiNoSuchTrack": e("{number} 番のトラックはありません", "builder:2026-11-24", { number: "8" }),
   "export.midiUnreadable": e("番号は「1-3, 5」のように書きます", "builder:2026-11-24"),
+  // round 14 X1: the menu row is the card's (the owner chose it); the rest is made up (to ask).
+  "menu.importMidi": e("MIDI を読みこむ…", "user:2026-11-29"),
+  // round 14 X1 (to ask)
+  "midiAsk.title": e("テンポと拍子", "builder:2026-11-29"),
+  // round 14 X1 (to ask)
+  "midiAsk.body": e("{file} のテンポと拍子を、曲に入れますか？", "builder:2026-11-29", { file: "ドラム.mid" }),
+  // round 14 X1 (to ask)
+  "midiAsk.file": e("ファイル　{bpm} ・ {meter}", "builder:2026-11-29", { bpm: "100.00", meter: "3/4" }),
+  // round 14 X1 (to ask)
+  "midiAsk.song": e("曲　{bpm} ・ {meter}", "builder:2026-11-29", { bpm: "96.00", meter: "4/4" }),
+  // round 14 X1 (to ask)
+  "midiAsk.changes": e("ファイルの中で {count} 回変わります", "builder:2026-11-29", { count: "2" }),
+  // round 14 X1 (to ask)
+  "midiAsk.take": e("入れる", "builder:2026-11-29"),
+  // round 14 X1 (to ask)
+  "midiAsk.keep": e("入れない", "builder:2026-11-29"),
+  // round 14 X1 (to ask)
+  "msg.midiImported": e("{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。", "builder:2026-11-29", {
+    file: "ドラム.mid",
+    tracks: "3",
+    notes: "812",
+  }),
+  // round 14 X1 (to ask)
+  "msg.midiUnreadable": e("{file} は MIDI のファイルとして読めませんでした。", "builder:2026-11-29", { file: "ドラム.mid" }),
+  // round 14 X1 (to ask)
+  "msg.midiNoNotes": e("{file} にはノートがありません。", "builder:2026-11-29", { file: "ドラム.mid" }),
+  // round 14 X1 (to ask)
+  "msg.midiTooManyNotes": e("{file} はノートが多すぎます（{max} まで）。", "builder:2026-11-29", { file: "ドラム.mid", max: "50000" }),
+  // round 14 X1 (to ask)
+  "msg.midiDragging": e("MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます", "builder:2026-11-29"),
+  // round 14 X1 (to ask): under the name in the box of a MIDI file held over the window.
+  "drop.midiSay": e("落とした小節から、新しい鍵盤のトラックに入れます。", "builder:2026-11-29"),
   "export.midiNoTrack": e("入れるトラックがありません", "builder:2026-11-24"),
   // 「書き出す」 asks before it writes over files that are there already (the owner, 2026-11-25), from 「「{name}」はもうあります」 and 「上書き」.
   // One file by its name; two or more (「トラックごと」) by their count.
@@ -3392,6 +3424,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // Round 13 V3 (the round's rules in spec 3, which the owner chose).
   setVoicePreset: e("声の音を選ぶ", "user:2026-11-29"),
   setVoiceStrength: e("声の音の強さを変える", "user:2026-11-29"),
+  // round 14 X1 (to ask)
+  importMidi: e("MIDI を読みこむ", "builder:2026-11-29"),
 };
 
 export interface Term {

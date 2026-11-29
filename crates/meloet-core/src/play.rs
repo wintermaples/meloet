@@ -3118,6 +3118,8 @@ mod voice;
 pub(crate) mod voice_preset;
 pub(crate) mod wave3;
 mod windows;
+// round 14 X1
+mod midi_import;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

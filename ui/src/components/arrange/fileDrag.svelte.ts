@@ -4,7 +4,8 @@
 
 import type { DropMode, Event } from "../../bridge";
 import { current, onEvent, send } from "../../state/app.svelte";
-import { dropModeAt } from "./audioClipGeom";
+import type { TempoMap } from "../../time/tempoMap";
+import { dropModeAt, type DropTarget } from "./audioClipGeom";
 
 /** Where to drop: a vocal track (null is a new vocal track) and the tick snapped to a beat. */
 export interface DropPlace {
@@ -33,6 +34,11 @@ export function dropPlaceAt(pageX: number, pageY: number, mode: DropMode): DropP
 /** With two or more audio files, the left and right halves of the window split as in 30-C. With one, it goes to the track where it is dropped (spec 3 (29-A)). */
 export function dropModeFor(audio: number, pageX: number, windowWidth: number): DropMode {
   return audio >= 2 ? dropModeAt(pageX, windowWidth) : "inRow";
+}
+
+/** Round 14 X1: where a MIDI file let go of at `tick` goes: a new track row from the head of that bar, as Rust takes it. */
+export function midiDropTarget(map: TempoMap, tick: number, rows: number): DropTarget {
+  return { track: null, row: rows, tick: map.meterAt(Math.max(0, tick)).barTick };
 }
 
 /** The number of audio files last dragged in (when dropped, the notice box may already be closed). */

@@ -17,6 +17,8 @@ mod ties;
 mod typed;
 mod updates;
 mod vocal;
+// round 14 X1
+mod midi_import;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -391,6 +393,16 @@ pub enum Input {
     /// The answer to [`Effect::ReadSettingsFile`]; `None`: the file does not read as a
     /// meloet settings file.
     SettingsFileRead(Option<Box<crate::settings_file::SettingsFile>>),
+    // round 14 X1
+    /// The answer to [`Effect::PickMidi`]; `None` when the window was put away.
+    MidiPicked(Option<PathBuf>),
+    /// The answer to [`Effect::ReadMidi`]: the file's `name` (without its folder), and the
+    /// file, `None` when it is no MIDI file meloet reads.
+    MidiRead {
+        name: String,
+        origin: u64,
+        file: Option<Box<crate::midi::smf::Smf>>,
+    },
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -823,6 +835,15 @@ pub enum Effect {
     /// Read the settings file at `path` (`settings_file::read`). Answer with
     /// [`Input::SettingsFileRead`].
     ReadSettingsFile(PathBuf),
+    // round 14 X1
+    /// The PC's open window for a MIDI file. Answer with [`Input::MidiPicked`].
+    PickMidi,
+    /// Read the MIDI file at `path` (`midi::import::read_path`), to go in at `origin`.
+    /// Answer with [`Input::MidiRead`].
+    ReadMidi {
+        path: PathBuf,
+        origin: u64,
+    },
 }
 
 pub struct Model {
@@ -963,6 +984,8 @@ pub struct Model {
     pc_language: meloet_protocol::Language,
     /// 「チューナー」 (round 13, V9): a meloet setting.
     tuner: bool,
+    // round 14 X1
+    midi: midi_import::MidiSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -971,6 +994,9 @@ struct PendingDrop {
     id: u32,
     /// As they were held.
     paths: Vec<PathBuf>,
+    // round 14 X1
+    /// The first MIDI file among them.
+    midi: Option<PathBuf>,
 }
 
 /// The SF2 files of one drop of several files, said as one once the last is answered.
@@ -1097,6 +1123,7 @@ impl Model {
             language: settings.language,
             pc_language: meloet_protocol::Language::Ja,
             tuner: settings.tuner,
+            midi: midi_import::MidiSide::default(),
         };
         model.start_names();
         model
@@ -1403,19 +1430,29 @@ impl Model {
                 let audio = (paths.iter())
                     .filter(|p| audiofiles::looks_like_audio(p))
                     .count() as u32;
-                self.file_drop = first_audio.or(paths.first()).map(|path| FileDropView {
-                    name: (path.file_name())
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    addable: sf2 + audio > 0,
+                let first_midi = paths
+                    .iter()
+                    .find(|p| crate::midi::import::looks_like_midi(p));
+                let midi = (paths.iter())
+                    .filter(|p| crate::midi::import::looks_like_midi(p))
+                    .count() as u32;
+                let first = first_audio.or(first_midi).or(paths.first());
+                self.file_drop = first.map(|path| FileDropView {
+                    name: crate::midi::import::file_name(path),
+                    addable: sf2 + audio + midi > 0,
                     files: paths.len() as u32,
                     sf2,
                     audio,
+                    midi,
                 });
             }
             Input::FilesAt { x, y } => {
                 self.drop_at = (x, y);
-                if self.file_drop.as_ref().is_some_and(|d| d.audio > 0) {
+                if self
+                    .file_drop
+                    .as_ref()
+                    .is_some_and(|d| d.audio + d.midi > 0)
+                {
                     effects.push(Effect::FileEvent(meloet_protocol::Event::FileDrag { x, y }));
                 }
             }
@@ -1432,7 +1469,9 @@ impl Model {
                     // The audio files wait for the screen to say where they were let go of.
                     let (audio, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| audiofiles::looks_like_audio(p));
-                    if !audio.is_empty() {
+                    let (midi, paths): (Vec<PathBuf>, Vec<PathBuf>) =
+                        (paths.into_iter()).partition(|p| crate::midi::import::looks_like_midi(p));
+                    if !audio.is_empty() || !midi.is_empty() {
                         self.drop_serial = self.drop_serial.wrapping_add(1);
                         let (x, y) = self.drop_at;
                         effects.push(Effect::FileEvent(meloet_protocol::Event::FileDrop {
@@ -1443,6 +1482,7 @@ impl Model {
                         self.pending_drop = Some(PendingDrop {
                             id: self.drop_serial,
                             paths: audio,
+                            midi: midi.into_iter().next(),
                         });
                     }
                     let (sf2, others): (Vec<PathBuf>, Vec<PathBuf>) =
@@ -1588,6 +1628,10 @@ impl Model {
             Input::SettingsExportWritten(written) => self.settings_export_written(written),
             Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
             Input::SettingsFileRead(file) => self.settings_file_read(file, &mut effects),
+            Input::MidiPicked(path) => self.midi_picked(path, &mut effects),
+            Input::MidiRead { name, origin, file } => {
+                self.midi_read(name, origin, file, &mut effects);
+            }
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1645,6 +1689,7 @@ impl Model {
             self.loading_said = None;
         }
         self.audio_follow(&mut effects);
+        self.midi_follow();
         self.bounce_follow(&mut effects);
         self.play.want_voice(&mut effects);
         self.reference_follow(&mut effects);
@@ -1873,6 +1918,7 @@ impl Model {
             Command::GoArrange => self.bands.go_arrange(),
             Command::Back => {
                 if !self.plugins.close_stopped()
+                    && !self.cancel_midi_import()
                     && !self.cancel_song_dialog()
                     && !self.settings_back()
                     && !self.play.end_audition(effects)
@@ -2863,6 +2909,14 @@ impl Model {
             }
             Command::ExportSettings => self.export_settings(effects),
             Command::ImportSettings => self.import_settings(effects),
+            // round 14 X1
+            Command::ImportMidi => self.import_midi(effects),
+            Command::AnswerMidiImport { ask, take_timeline } => {
+                self.answer_midi_import(ask, take_timeline, effects);
+            }
+            Command::CancelMidiImport => {
+                self.cancel_midi_import();
+            }
             // round 13 (user:2026-11-29)
             Command::SetBandSizes { sizes } => {
                 let mut changed = false;
@@ -3420,6 +3474,7 @@ impl Model {
                 lyrics_lane: self.lyrics.lane,
                 lyrics_big: self.lyrics.big,
                 tuner: self.tuner,
+                midi_ask: self.midi.view(),
             },
             shelf: self.shelf_view(&library),
             library,
@@ -3570,6 +3625,11 @@ impl Model {
                     audio: drop.audio,
                     sf2: *sf2,
                 },
+                FileDropView {
+                    audio: 0,
+                    midi: 1..,
+                    ..
+                } => StatusMessage::MidiDragging,
                 FileDropView { addable: true, .. } => StatusMessage::Sf2Dragging,
                 _ => StatusMessage::NotSf2Dragging,
             });
@@ -3923,3 +3983,6 @@ mod typed_tests;
 mod vocal_tests;
 #[cfg(test)]
 mod wave3_tests;
+// round 14 X1
+#[cfg(test)]
+mod midi_import_tests;

@@ -43,6 +43,7 @@ fn audio_files_held_over_the_window_say_where_the_pointer_is() {
             files: 4,
             sf2: 1,
             audio: 2,
+            midi: 0,
         })
     );
     assert_eq!(

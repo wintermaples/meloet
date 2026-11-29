@@ -1265,3 +1265,20 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 ## A-33 Round 14 (the owner's request of 2026-11-29)
 
 Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)".
+
+### X1 MIDI files from the screen
+
+| What | Reading or text | Source |
+|---|---|---|
+| Menu row | 「MIDI を読みこむ…」 under 「音のファイルを入れる…」 | the card (user:2026-11-29) |
+| Step name | 「MIDI を読みこむ」 | developers (to ask) |
+| Dialog heading | 「テンポと拍子」 | developers (to ask) |
+| Dialog text | 「{file} のテンポと拍子を、曲に入れますか？」, 「ファイル　{bpm} ・ {meter}」, 「曲　{bpm} ・ {meter}」, 「ファイルの中で {count} 回変わります」 | developers (to ask) |
+| Dialog buttons | 「やめる」, 「入れない」, 「入れる」 (bright, Enter) | developers (to ask) |
+| Box of a held MIDI file | 「落とした小節から、新しい鍵盤のトラックに入れます。」 | developers (to ask) |
+| Status line | 「{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。」, 「{file} は MIDI のファイルとして読めませんでした。」, 「{file} にはノートがありません。」, 「{file} はノートが多すぎます（{max} まで）。」, 「MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます」 | developers (to ask) |
+| When to ask | Only when taking the file's tempo and meter would change the song's timeline (a file with no tempo is 120 in 4/4, as the standard says) | developers |
+| Program to sound | A small table (`gm_instrument` in crates/meloet-core/src/midi/import.rs): pianos, mallets, organs, guitars, basses, strings, pads, brass, reeds and pipes, synth leads to the nearest built-in sound; 47 and 113 to 127 to the grand piano | developers |
+| Several MIDI files dropped | Only the first is read (each would ask its own question) | developers (to ask) |
+| MIDI and audio files dropped together | The audio files go as before, the MIDI file at the bar of the same place; the box and the line speak only of the audio files | developers |
+

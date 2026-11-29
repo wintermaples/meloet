@@ -9,7 +9,7 @@
   import { nearestBeatTick } from "../../time/bars";
   import { type LaneDims, type View } from "../arrangeGeom";
   import { dropFrameBox, dropTarget, type DropTarget } from "./audioClipGeom";
-  import { dropModeFor, fileDrag, setDropResolver } from "./fileDrag.svelte";
+  import { dropModeFor, fileDrag, midiDropTarget, setDropResolver } from "./fileDrag.svelte";
 
   let {
     view,
@@ -39,11 +39,13 @@
 
   const frame = $derived.by(() => {
     const at = fileDrag.at;
-    if (!drop || drop.audio === 0 || !at || !root) return null;
+    if (!drop || drop.audio + drop.midi === 0 || !at || !root) return null;
     // Show no frame outside the visible clip area (the vertical scroll box).
     const seen = (root.closest("[data-gl-clip]") ?? root).getBoundingClientRect();
     if (at.x < seen.left || at.x >= seen.right || at.y < seen.top || at.y >= seen.bottom) return null;
-    const target = targetAt(at.x, at.y, dropModeFor(drop.audio, at.x, window.innerWidth));
+    const audioTarget = targetAt(at.x, at.y, dropModeFor(drop.audio, at.x, window.innerWidth));
+    // Round 14 X1: a MIDI file goes on new keys tracks from the head of the bar (Rust floors the tick to it).
+    const target = drop.audio === 0 ? midiDropTarget(map, audioTarget.tick, tracks.length) : audioTarget;
     const box = dropFrameBox(view, dims, target, tracks.length, 2 * perBar, tracksBottom);
     const name = drop.audio > 1 ? t("drop.frameMore", { file: drop.name, more: drop.audio - 1 }) : drop.name;
     return { box, name };

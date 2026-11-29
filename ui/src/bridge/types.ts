@@ -315,3 +315,5 @@ export type { KnobTieView } from "./generated/KnobTieView";
 export type { VoicePresetId } from "./generated/VoicePresetId";
 export type { VoicePresetView } from "./generated/VoicePresetView";
 export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./generated/voice";
+// Round 14 X1: the question about a MIDI file's tempo and time signature.
+export type { MidiAskView } from "./generated/MidiAskView";

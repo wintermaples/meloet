@@ -560,6 +560,10 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       // The bright button on the right, 「閉じる」 (the same rule as the save dialogs of spec 3).
       ev.preventDefault();
       deps.send({ type: "closeScanStopped" });
+    } else if (plainEnter && front === "midiAsk" && state.workspace.midiAsk) {
+      // Round 14 X1: the bright button 「入れる」.
+      ev.preventDefault();
+      deps.send({ type: "answerMidiImport", ask: state.workspace.midiAsk.id, takeTimeline: true });
     } else if (plainEnter && front === "song" && state.workspace.songDialog) {
       ev.preventDefault();
       const d = state.workspace.songDialog;

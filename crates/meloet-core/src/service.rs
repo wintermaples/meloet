@@ -244,6 +244,10 @@ pub enum ShellRequest {
     /// The PC's open window for a settings file (`.json`), starting in `folder`. Answer with
     /// [`Core::settings_import_picked`].
     PickSettingsImport { folder: Option<PathBuf> },
+    // round 14 X1
+    /// The PC's open window for a standard MIDI file (`.mid`, `.midi`), starting in
+    /// `folder`. Answer with [`Core::midi_picked`].
+    PickMidi { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -872,6 +876,12 @@ impl Core {
     pub fn settings_import_picked(&self, path: Option<PathBuf>) {
         let input = Input::SettingsImportPicked(path);
         let _ = self.tx.send(Msg::Input(input, None));
+    }
+
+    /// The answer to [`ShellRequest::PickMidi`]; `None` when the window was put away. Does
+    /// not wait.
+    pub fn midi_picked(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Msg::Input(Input::MidiPicked(path), None));
     }
 
     /// The answer to [`ShellRequest::PickAudio`]: the files chosen, none when the window
@@ -3749,6 +3759,24 @@ impl Worker {
                     Effect::ReadSettingsFile(path) => {
                         let file = crate::settings_file::read(&path).map(Box::new);
                         inputs.push_back(Input::SettingsFileRead(file));
+                    }
+                    Effect::PickMidi => {
+                        let folder =
+                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickMidi { folder }) {
+                            inputs.push_back(Input::MidiPicked(None));
+                        }
+                    }
+                    Effect::ReadMidi { path, origin } => {
+                        let read = crate::midi::import::read_path(&path);
+                        if let Err(why) = &read {
+                            eprintln!("meloet: {why}");
+                        }
+                        inputs.push_back(Input::MidiRead {
+                            name: crate::midi::import::file_name(&path),
+                            origin,
+                            file: read.ok().map(Box::new),
+                        });
                     }
                 }
             }

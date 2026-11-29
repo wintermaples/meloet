@@ -5,6 +5,7 @@ import type { Hint } from "./Hint";
 import type { Language } from "./Language";
 import type { LatencyDialogView } from "./LatencyDialogView";
 import type { LayoutView } from "./LayoutView";
+import type { MidiAskView } from "./MidiAskView";
 import type { RecoveryView } from "./RecoveryView";
 import type { SettingsDialogView } from "./SettingsDialogView";
 import type { SongDialogView } from "./SongDialogView";
@@ -65,4 +66,9 @@ lyricsBig: boolean,
 /**
  * 「チューナー」 is on (`Command::SetTuner`). Off at first.
  */
-tuner: boolean, };
+tuner: boolean, 
+/**
+ * The question of a MIDI file being brought in whose tempo or meter differ from the
+ * song's where it goes (`Command::AnswerMidiImport`, `CancelMidiImport`).
+ */
+midiAsk: MidiAskView | null, };

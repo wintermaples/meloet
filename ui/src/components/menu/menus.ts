@@ -126,6 +126,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
     { kind: "separator" },
     // At the play line of the selected vocal track, or a new vocal track if none (spec 3 29-A; Rust decides).
     plain("menu.importAudio", !busy, () => deps.send({ type: "importAudio", track: vocalTarget(state) })),
+    // round 14 X1: new keys tracks from bar 1 (Rust decides, and asks about the file's tempo).
+    plain("menu.importMidi", !busy, () => deps.send({ type: "importMidi" })),
     act("menu.export", { kind: "export" }, k.modShift(t("key.export"))),
     act("menu.audioSettings", { kind: "audioSettings" }, k.mod(t("key.audioSettings"))),
     { kind: "separator" },

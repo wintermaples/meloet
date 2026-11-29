@@ -1811,6 +1811,24 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.tuneDragging": "Pull to scale {percent} % (dragging)",
   "settings.latencyUnit": "ms",
   "status.exportShort": "Export {percent} %",
+  "menu.importMidi": "Import a MIDI file…",
+  "midiAsk.title": "Tempo and time signature",
+  "midiAsk.body": "Take the tempo and time signature of {file} into the song?",
+  "midiAsk.file": "File  {bpm} · {meter}",
+  "midiAsk.song": "Song  {bpm} · {meter}",
+  "midiAsk.changes": n("count", "They change {count} time in the file", "They change {count} times in the file"),
+  "midiAsk.take": "Take them",
+  "midiAsk.keep": "Keep the song's",
+  "msg.midiImported": n(
+    "tracks",
+    "Imported {file} as {tracks} keyboard track ({notes} notes).",
+    "Imported {file} as {tracks} keyboard tracks ({notes} notes).",
+  ),
+  "msg.midiUnreadable": "Could not read {file} as a MIDI file.",
+  "msg.midiNoNotes": "{file} has no notes.",
+  "msg.midiTooManyNotes": "{file} has too many notes (up to {max}).",
+  "msg.midiDragging": "Dragging in a MIDI file · drop it to put it on new keyboard tracks from the bar of the frame",
+  "drop.midiSay": "Goes on new keyboard tracks from the bar where you drop it.",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -1942,6 +1960,7 @@ export const enStepNames: Record<StepName["kind"], string> = {
   pasteLyrics: "Paste lyrics",
   setVoicePreset: "Choose the voice",
   setVoiceStrength: "Change the voice amount",
+  importMidi: "Import a MIDI file",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

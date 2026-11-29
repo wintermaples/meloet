@@ -2,6 +2,7 @@
 //! as a file of format 1. The export dialog (spec 3 "MIDI export") and the AI link's
 //! `export_midi` write the same file (docs/architecture.md 25-39).
 
+pub mod import;
 pub mod smf;
 
 use std::io::{self, Write};

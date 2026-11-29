@@ -5,7 +5,7 @@ import { about } from "../components/about/about.svelte";
 import { exportedOpen } from "../components/export/exported";
 import { keyList } from "../components/keylist/keyList.svelte";
 
-export type FrontDialog = "about" | "keyList" | "scanStopped" | "song" | "export" | "exported" | "latency" | "settings";
+export type FrontDialog = "about" | "keyList" | "scanStopped" | "midiAsk" | "song" | "export" | "exported" | "latency" | "settings";
 
 /** The dialog that has the keys, in the Esc order (the screen's own dialogs first, then the order core's Back closes them). null when none is open. */
 export function dialogInFront(state: AppState): FrontDialog | null {
@@ -13,6 +13,8 @@ export function dialogInFront(state: AppState): FrontDialog | null {
   if (about.open) return "about";
   if (keyList.open) return "keyList";
   if (state.plugins.stoppedOpen) return "scanStopped";
+  // Round 14 X1: core's Back puts it away right after the scan's list.
+  if (ws.midiAsk !== null) return "midiAsk";
   if (ws.songDialog !== null) return "song";
   if (state.export.dialog !== null) return "export";
   if (exportedOpen(state) !== null) return "exported";

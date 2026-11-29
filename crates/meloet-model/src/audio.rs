@@ -260,6 +260,7 @@ pub mod comp;
 pub mod fade;
 pub mod fix;
 pub mod follow;
+pub mod join;
 pub mod record;
 pub mod reverse;
 pub mod stretch;

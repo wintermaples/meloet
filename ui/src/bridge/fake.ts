@@ -709,7 +709,7 @@ export function fakeState(): AppState {
       recordFormat: "bits24",
       latency: { reportedMs: null, measuredMs: null, manualMs: null, used: "reported", usedMs: null },
     },
-    audioWork: { jobs: [], bounce: null },
+    audioWork: { jobs: [], bounce: null, joining: false },
     export: { dialog: null, run: null },
     sounds: fakeSounds(),
     aiLink: { on: false, port: "closed" },
@@ -3876,7 +3876,7 @@ SCENES.audioLoading = {
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: true });
     vocalTrackOf(s).clips = [fakeVocalClip(LEFT_CLIP, "ドラム", 4 * BAR, 76 * BAR, fakeAudioClip(LONG_MP3, fakeStretch(null, FAKE_SONG_BPM)))];
-    s.audioWork = { jobs: [{ kind: "loading", audio: LONG_MP3.id, clip: null, percent: 40 }], bounce: null };
+    s.audioWork = { jobs: [{ kind: "loading", audio: LONG_MP3.id, clip: null, percent: 40 }], bounce: null, joining: false };
     s.song.undoCount = 15;
   },
   after: (s) => (s.status.message = { id: "audioImported", file: LONG_MP3.file, track: VOCAL_REF, tick: 4 * BAR, count: 1, skipped: 0 }),
@@ -3897,7 +3897,7 @@ SCENES.audioKinds = {
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
     s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
-    s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null };
+    s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
   meters: QUIET,
@@ -4006,7 +4006,7 @@ SCENES.stretch = { setup: (s) => stretchSong(s, "歌 テイク 1", STRETCHED()),
 SCENES.stretchRendering = {
   setup(s) {
     stretchSong(s, "歌 テイク 1", STRETCHED());
-    s.audioWork = { jobs: [{ kind: "rendering", audio: TAKE_1.id, clip: LEFT_CLIP, percent: 34 }], bounce: null };
+    s.audioWork = { jobs: [{ kind: "rendering", audio: TAKE_1.id, clip: LEFT_CLIP, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
   meters: QUIET,

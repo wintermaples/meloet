@@ -2668,6 +2668,8 @@ export const texts = {
   "msg.bounceBusy": e("書き出しか「音にする」の途中なので、終わってからもう一度ためしてください。", "builder:2026-11-23"),
   "msg.nothingToBounce": e("このトラックにはクリップがありません。", "builder:2026-11-23"),
   "msg.exportWaitsForBounce": e("音にしているあいだは書き出せません。終わってからひらいてください。", "builder:2026-11-23"),
+  // 「クリップをつなげる」 of audio clips (round 13): on the status line while the joined file is written (spec 3 "Joining clips").
+  "msg.joining": e("つなげています…", "user:2026-11-29"),
   "latency.measuring": s6("Measuring the latency", "測っています {done} / {total}", { done: "3", total: "5" }),
   "latency.failed": s6("Latency cannot be measured", "音が小さくて測れませんでした。ヘッドホンの音量を上げて、もう一度測ってください。"),
   "button.useThisValue": e("この数を使う", "spec:6"),

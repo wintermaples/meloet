@@ -185,8 +185,9 @@ fn keys_made_audio() {
                 },
                 percent: 40,
             }),
+            joining: false,
         },
-        json!({"jobs": [], "bounce": {"track": {"number": 1, "name": "ピアノ"}, "percent": 40}}),
+        json!({"jobs": [], "bounce": {"track": {"number": 1, "name": "ピアノ"}, "percent": 40}, "joining": false}),
     );
 }
 

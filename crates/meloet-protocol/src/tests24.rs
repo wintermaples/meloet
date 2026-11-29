@@ -273,11 +273,12 @@ fn drag_events_and_sections_json_shape() {
                 },
             ],
             bounce: None,
+            joining: false,
         }),
         json!({"section": "audioWork", "value": {"jobs": [
             {"kind": "loading", "audio": 31, "clip": null, "percent": 40},
             {"kind": "rendering", "audio": 31, "clip": 9, "percent": 34}],
-            "bounce": null}}),
+            "bounce": null, "joining": false}}),
     );
     both_ways(
         SelectedParams::Clip(SelectedClip {

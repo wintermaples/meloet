@@ -1046,6 +1046,8 @@
         strong: [],
         button: { label: t("button.cancel"), command: { type: "cancelBounce" } },
       };
+    // While vocal clips are joined into one file (round 13): 「つなげています…」, the same way.
+    if (app.audioWork.joining && usual) return { parts: textParts("msg.joining", {}), strong: [], button: null };
     // While making the sound (spec 6 "Making the sound", mock F7-Stretch). The progress is audioWork, so the screen makes the text. It replaces the usual summary and comes after other messages.
     if (rendering && usual) return { parts: textParts("msg.audioRendering", rendering), strong: [], button: null };
     // While 「1 音ずつ」 is on (round 13 W4): what the keys do, and the keys held, in place of the usual summary.

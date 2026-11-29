@@ -752,16 +752,17 @@ pub enum Effect {
     ClearWorkAudio,
     /// For the export's worker and its window for a place. Answer with [`Input::Export`].
     Export(crate::export::ExportAsk),
-    /// 「音のクリップにする」 (round 12, A7): render the job into a file of the work place, as
-    /// the export renders and writes a file; its news come as [`Input::Export`].
+    /// 「音のクリップにする」 (round 12, A7) and 「クリップをつなげる」 of vocal clips (round 13):
+    /// render the job into a file of the work place, as the export renders and writes a
+    /// file; its news come as [`Input::Export`].
     /// [`Input::BounceBusy`] when the AI link's export runs.
     Bounce(bounce::BounceAsk),
     /// Round 13 V5: look for the pitch of a take's audio on a thread of its own, giving up
     /// the one asked for before. Answer with [`Input::VoiceListened`].
     ListenVoice(crate::voice::VoiceAsk),
-    /// 「音のクリップにする」: the thread that reads audio files in takes the file at `temp`
-    /// (the work place) for the song under the name wanted, or one like it. `taken`: names a
-    /// new file must not get. Answer with `AudioNews::Adopted`.
+    /// 「音のクリップにする」, 「クリップをつなげる」: the thread that reads audio files in takes
+    /// the file at `temp` (the work place) for the song under the name wanted, or one like it.
+    /// `taken`: names a new file must not get. Answer with `AudioNews::Adopted`.
     TakeBounced {
         ticket: u64,
         temp: PathBuf,
@@ -2129,7 +2130,7 @@ impl Model {
             Command::SplitClipAt { clip, tick } => {
                 self.say(|p| p.split_clip_at(clip, tick, effects));
             }
-            Command::JoinClips { clips } => self.play.join_clips(&clips, effects),
+            Command::JoinClips { clips } => self.join_clips(&clips, effects),
             Command::RenameClip { clip, name } => self.play.rename_clip(clip, &name, effects),
             Command::CreateClip { track, tick } => {
                 if self.play.create_clip(track, tick, effects)
@@ -3397,6 +3398,7 @@ impl Model {
             audio,
             audio_work: meloet_protocol::AudioWorkView {
                 bounce: self.bounce_view(),
+                joining: self.joining(),
                 ..self.play.audio_work_view()
             },
             presets: self.play.presets_view(),

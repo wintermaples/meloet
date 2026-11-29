@@ -1262,7 +1262,13 @@ pub enum Command {
     /// two or more keys clips of one track become one clip, which keeps the id and the name of
     /// the earliest. The gaps between them become empty parts of the clip. The clip has one
     /// take: the shown takes joined; the other takes are not kept (undo brings them back).
-    /// Nothing happens with fewer than two clips, a vocal clip among them, or clips of
+    /// Two or more vocal clips of one track (round 13) become one clip the same way, which
+    /// plays a new file of what they sound like now, with silence in the gaps: the step is
+    /// made once the file is written (`AudioWorkView::joining` meanwhile), and not when the
+    /// clips are gone or other by then; a file that cannot be read or written leaves them
+    /// as they are (`StatusMessage::ClipWorkFailed`), as does another render of a second
+    /// engine (`StatusMessage::BounceBusy`). Nothing happens with fewer than two clips, keys
+    /// and vocal clips together, a clip that is not given between them, or clips of
     /// different tracks. One step (`StepName::JoinClips`, 「（何を）」 the count of clips). Not
     /// while counting in or recording.
     JoinClips {
@@ -4750,6 +4756,8 @@ mod tests40;
 #[cfg(test)]
 mod tests41;
 // round 13 P4
+#[cfg(test)]
+mod tests_r13_join;
 #[cfg(test)]
 mod tests_r13_p4;
 #[cfg(test)]

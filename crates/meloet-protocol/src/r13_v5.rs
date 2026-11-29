@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub const FIX_CENTS_MAX: i16 = 1200;
 /// What one row of a drag moves a note by, and what it moves by with Shift.
 pub const FIX_STEP_CENTS: i16 = 100;
-pub const FIX_FINE_CENTS: i16 = 10;
+pub const FIX_FINE_CENTS: i16 = 1;
 
 /// `PianoRollView::voice`: the piano roll shows a vocal clip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,10 +45,14 @@ pub enum VoiceState {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PitchFix {
-    /// A drag up or down: `cents` is added to each blob's move (a row is `FIX_STEP_CENTS`,
-    /// with Shift `FIX_FINE_CENTS` a step), and the result is put into
-    /// −`FIX_CENTS_MAX`..=`FIX_CENTS_MAX`.
+    /// A drag up or down with Shift: `cents` is added to each blob's move (a step is
+    /// `FIX_FINE_CENTS`), and the result is put into −`FIX_CENTS_MAX`..=`FIX_CENTS_MAX`.
     Move { cents: i32 },
+    /// A drag up or down by `semitones` rows: each blob's pitch as it sounds (as for
+    /// `ToScale`) is first put on the nearest key, the lower one when two are as near, then
+    /// moved by `semitones`; each blob's move is put into −`FIX_CENTS_MAX`..=`FIX_CENTS_MAX`.
+    /// A blob with no pitch found in it stays as it is.
+    ToKey { semitones: i32 },
     /// 「揺れを平らに」: 0..=100 percent, put into that range.
     Flatten { percent: u8 },
     /// 「スケールに寄せる」: each blob's move becomes the one that brings its pitch (as it
@@ -234,6 +238,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(PitchFix::ToScale).unwrap(),
             json!({"kind": "toScale"})
+        );
+        assert_eq!(
+            serde_json::to_value(PitchFix::ToKey { semitones: -2 }).unwrap(),
+            json!({"kind": "toKey", "semitones": -2})
         );
         let view = VoiceView {
             clip: 7,

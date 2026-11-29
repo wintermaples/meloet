@@ -98,7 +98,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Comping: from several recorded takes of a vocal, join only the best parts into one. Right-click a vocal clip and choose "Comping", and the takes line up under the track. Drag sideways over the take you want, and that take plays in that range. The joins are smoothed automatically. "Undo comping" goes back to one take at any time.
 - Pull to scale: pulls the pitch of a vocal clip toward the notes of the scale (strength 0 to 100 %). For a single voice, or an instrument that plays one note at a time. Set the strength in "Pull to scale" of "Selected clip" in the right panel. It pulls toward the song's scale at the moment you raise the strength from 0. To change it later, press "Use the current scale".
 - Reverse an audio clip, or normalize it (bring its loudest point to −1.0 dB). From the clip's right-click menu. Both can be undone.
-- Fix a sung pitch note by note: open a vocal clip in the piano roll, and the voice shows as notes on the key rows, with the sung pitch as a thin line. Choose notes like keys' notes and drag them up or down (by semitones; with Shift by 10 cents), or use "Flatten wobble" and "Snap to scale" in the right panel. Each change can be undone; the new sound is made in the background.
+- Fix a sung pitch note by note: open a vocal clip in the piano roll, and the voice shows as notes on the key rows, with the sung pitch as a thin line. Choose notes like keys' notes and drag them up or down (each lands on a key and moves by semitones; with Shift it moves by 1 cent), or use "Flatten wobble" and "Snap to scale" in the right panel. Each change can be undone; the new sound is made in the background.
 
 ### Sounds and the mixer
 

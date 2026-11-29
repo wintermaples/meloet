@@ -8,13 +8,13 @@ import { voicePitch, type Command, type Voice, type VoiceView } from "../../brid
 import { current, send } from "../../state/app.svelte";
 import { mapOf } from "../../time/bars";
 import { shown } from "./shown.svelte";
-import { layoutVoice, type PlacedBlob, type VoiceLayout } from "./voice";
+import { layoutVoice, type DragFix, type PlacedBlob, type VoiceLayout, type VoiceMoving } from "./voice";
 
 // $state.raw: the pitch is a large typed array.
 let data = $state.raw<Voice | null>(null);
 let selected = $state.raw<readonly number[]>([]);
 /** A fix that was sent and is not in the shown voice yet: drawn as if it were, so the blobs do not jump back. */
-let sent = $state.raw<{ take: number; froms: ReadonlySet<number>; cents: number } | null>(null);
+let sent = $state.raw<{ take: number; froms: ReadonlySet<number>; change: DragFix } | null>(null);
 
 const view = $derived(current.state?.pianoRoll.voice ?? null);
 const layout = $derived.by((): VoiceLayout | null => {
@@ -41,7 +41,7 @@ export const voice = {
     selected = froms;
   },
   /** The move that was sent and waits for its take. */
-  get sent(): { froms: ReadonlySet<number>; cents: number } | null {
+  get sent(): VoiceMoving | null {
     return sent && layout?.take === sent.take ? sent : null;
   },
   /** The chosen blobs that are in the clip. */
@@ -54,7 +54,8 @@ export const voice = {
 export function sendFix(command: Command): void {
   if (command.type !== "fixPitch") return;
   const take = command.take;
-  if (command.change.kind === "move") sent = { take, froms: new Set(command.blobs), cents: command.change.cents };
+  const change = command.change;
+  if (change.kind === "move" || change.kind === "toKey") sent = { take, froms: new Set(command.blobs), change };
   void send(command).then(() => {
     if (sent?.take === take && current.state?.pianoRoll.voice?.take === take) sent = null;
   });

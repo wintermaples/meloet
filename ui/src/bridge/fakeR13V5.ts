@@ -130,6 +130,12 @@ function offBy(note: number, scale: MusicalScale): number {
   return best ?? 0;
 }
 
+/** From `heard` to the nearest key, in cents; the lower one when two are as near (Rust's `cents_to_key`). */
+function centsToKey(heard: number): number {
+  const off = (Math.ceil(heard - 0.5) - heard) * 100;
+  return Math.sign(off) * Math.round(Math.abs(off)) + 0;
+}
+
 /** `fixPitch`. `null`: not that command. */
 export function reduceVoice(state: FakeState, command: Command): Change[] | null {
   if (command.type !== "fixPitch") return null;
@@ -147,6 +153,7 @@ export function reduceVoice(state: FakeState, command: Command): Change[] | null
     if (command.blobs.includes(b.from)) {
       const change = command.change;
       if (change.kind === "move") cents = clamp(cents + change.cents);
+      else if (change.kind === "toKey") cents = Number.isNaN(b.note) ? cents : clamp(cents + centsToKey(Math.fround(b.note) + transpose + cents / 100) + change.semitones * 100);
       else if (change.kind === "flatten") flatten = Math.min(100, Math.max(0, change.percent));
       else cents = clamp(cents + Math.round(offBy(b.note + transpose + cents / 100, state.pianoRoll.scale) * 100));
       changed ||= cents !== b.cents || flatten !== b.flatten;

@@ -59,7 +59,7 @@
   import { shown } from "./shown.svelte";
   import { originFor, shownFor } from "./shownNotes";
   import { keysOf, sameKeys, soundingNotes } from "./sounding";
-  import { VoiceDrag } from "./voice";
+  import { dragFixCents, VoiceDrag } from "./voice";
   import { sendFix, voice } from "./voice.svelte";
   import { paintVoice, type VoicePicture } from "./voicePaint";
   import {
@@ -345,7 +345,7 @@
   function voiceChanged(e: MouseEvent | null): void {
     voiceVersion += 1;
     const moving = voiceDrag.moving();
-    dragReading.text = moving ? t("voice.moveReading", { cents: G.signed(moving.cents) }) : null;
+    dragReading.text = moving ? t("voice.moveReading", { cents: G.signed(dragFixCents(moving.change)) }) : null;
     onreading?.(dragReading.text && e ? { x: e.clientX, y: e.clientY } : null);
   }
   function voiceCancel(): boolean {
@@ -805,7 +805,7 @@
   });
 
   // The voice of a vocal clip, over the rows and the grid of the same canvas. Drawn again when a blob is chosen or fixed,
-  // and when a drag moves to another row (or another 10 cents); not every frame.
+  // and when a drag moves to another row (or another cent); not every frame.
   $effect(() => {
     void voiceVersion;
     const layout = voiceMode ? voice.layout : null;

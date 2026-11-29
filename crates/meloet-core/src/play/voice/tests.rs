@@ -106,9 +106,13 @@ fn asks(effects: &[Effect]) -> Vec<VoiceAsk> {
 
 /// The song with the clip shown in the piano roll and its voice found.
 fn shown() -> Model {
+    shown_with(voice())
+}
+
+fn shown_with(voice: Voice) -> Model {
     let mut m = song();
     cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
-    let done = VoiceDone::Found(voice());
+    let done = VoiceDone::Found(voice);
     m.handle(Input::VoiceListened { key: KEY, done });
     m
 }
@@ -317,6 +321,87 @@ fn flattening_and_bringing_to_the_scale() {
     // 60.7 is nearest to D♭'s neighbours C (−70) and D (+130): C. 63.4 to E (+60).
     fix(&mut m, TAKE, &[FIRST, SECOND], PitchFix::ToScale);
     assert_eq!(fixes(&m), [(FIRST, -70, 0), (SECOND, 60, 0)]);
+}
+
+#[test]
+fn a_drag_puts_each_blob_on_a_key_then_moves_it_by_rows() {
+    let mut m = shown();
+    // 59.7 is 30 cents under C, 62.4 is 40 over D: a row up, C♯ and D♯.
+    fix(
+        &mut m,
+        TAKE,
+        &[FIRST, SECOND],
+        PitchFix::ToKey { semitones: 1 },
+    );
+    assert_eq!(fixes(&m), [(FIRST, 130, 0), (SECOND, 60, 0)]);
+    assert_eq!(steps(&m), 1);
+    assert_eq!(m.history_rows(1, 1)[0].name, StepName::FixPitch);
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::ToKey { semitones: -2 });
+    assert_eq!(fixes(&m), [(FIRST, -70, 0), (SECOND, 60, 0)]);
+    // On keys already and no row: nothing changes.
+    let (now, before) = (take(&m), steps(&m));
+    fix(
+        &mut m,
+        now,
+        &[FIRST, SECOND],
+        PitchFix::ToKey { semitones: 0 },
+    );
+    assert_eq!((take(&m), steps(&m)), (now, before));
+
+    // Moved off the key by cents, the blob is put on the nearest key first. 59.7 + 0.8 is a
+    // hair over halfway (counted as the screen counts it): C♯.
+    fix(&mut m, now, &[FIRST], PitchFix::Move { cents: 150 });
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::ToKey { semitones: 0 });
+    assert_eq!(fixes(&m), [(FIRST, 130, 0), (SECOND, 60, 0)]);
+    // An octave at most either way.
+    let now = take(&m);
+    fix(&mut m, now, &[FIRST], PitchFix::ToKey { semitones: 20 });
+    assert_eq!(fixes(&m)[0], (FIRST, BlobFix::CENTS_MAX, 0));
+    let now = take(&m);
+    let change = PitchFix::ToKey {
+        semitones: i32::MIN,
+    };
+    fix(&mut m, now, &[FIRST, SECOND], change);
+    let most = BlobFix::CENTS_MAX;
+    assert_eq!(fixes(&m), [(FIRST, -most, 0), (SECOND, -most, 0)]);
+    cmd(&mut m, Command::Undo);
+    assert_eq!(fixes(&m)[0], (FIRST, most, 0));
+
+    // The clip a semitone and 30 cents up: 59.7 sounds at 61.0 (C♯), 62.4 at 63.7 (nearest
+    // to E). A row down: C and D♯.
+    let mut m = shown();
+    let change = StretchChange::Semitones { semitones: 1.0 };
+    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    let change = StretchChange::Cents { cents: 30.0 };
+    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    fix(
+        &mut m,
+        TAKE,
+        &[FIRST, SECOND],
+        PitchFix::ToKey { semitones: -1 },
+    );
+    assert_eq!(fixes(&m), [(FIRST, -100, 0), (SECOND, -70, 0)]);
+}
+
+#[test]
+fn a_blob_halfway_between_two_keys_goes_to_the_lower_one() {
+    let mut notes = vec![f32::NAN; 20];
+    notes.extend(vec![59.5f32; 80]);
+    notes.extend(vec![62.4f32; 80]);
+    notes.extend(vec![f32::NAN; 20]);
+    let track = PitchTrack {
+        first: 0,
+        hop: 480,
+        notes,
+    };
+    let mut m = shown_with(Voice::new(48_000, 48_000, track));
+    fix(&mut m, TAKE, &[FIRST], PitchFix::ToKey { semitones: 0 });
+    assert_eq!(fixes(&m), [(FIRST, -50, 0)]);
+    cmd(&mut m, Command::Undo);
+    fix(&mut m, TAKE, &[FIRST], PitchFix::ToKey { semitones: 2 });
+    assert_eq!(fixes(&m), [(FIRST, 150, 0)]);
 }
 
 #[test]

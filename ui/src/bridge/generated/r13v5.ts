@@ -8,4 +8,4 @@ export const VOICE_BLOB_LEN = 24;
 /** 「音程を直す」: the furthest move, a row of a drag, a step with Shift, in cents. */
 export const FIX_CENTS_MAX = 1200;
 export const FIX_STEP_CENTS = 100;
-export const FIX_FINE_CENTS = 10;
+export const FIX_FINE_CENTS = 1;

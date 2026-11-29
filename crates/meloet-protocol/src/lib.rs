@@ -1882,8 +1882,8 @@ pub enum Command {
     },
     // round 13 V5
     /// 「音程を直す」: the blobs of the shown take of the vocal clip `clip` that start at the
-    /// file frames `blobs` (`VoiceBlob::from`) are moved, made flat or brought to the scale
-    /// (`change`). One step (`StepName::FixPitch`): the clip shows a take with a new id over
+    /// file frames `blobs` (`VoiceBlob::from`) are moved, put on keys, made flat or brought
+    /// to the scale (`change`). One step (`StepName::FixPitch`): the clip shows a take with a new id over
     /// the same audio, and the sound is made in the background as for 「音程を寄せる」.
     /// Nothing when `take` is not the clip's shown take any more, for a blob that is not
     /// there, when nothing would change, while the pitch is not found yet

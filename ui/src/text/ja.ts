@@ -287,8 +287,9 @@ export const texts = {
     "{track} を消しました。取り消せます（{undoKey}）",
     { track: "3 ドラム", undoKey: "Mod Z" },
   ),
-  // A3: a song has 64 tracks and one more was asked for (not in the spec; in the words of 「SF2 のファイルではないので、足せません。」).
-  "msg.tooManyTracks": e("トラックは 64 本までなので、これ以上足せません。", "builder:2026-11-23"),
+  // A3: a song has 1024 tracks and one more was asked for (not in the spec; in the words of 「SF2 のファイルではないので、足せません。」).
+  // The number was 64 (user:2026-11-29: 1024).
+  "msg.tooManyTracks": e("トラックは 1024 本までなので、これ以上足せません。", "builder:2026-11-23"),
   "msg.drumsNoScaleLock": s6(
     "Drums and 「スケール固定」",
     "ドラムには音階がないので、スケール固定は使えません。",

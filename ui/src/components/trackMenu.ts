@@ -91,7 +91,7 @@ export function trackContextMenu(
           { kind: "separator" },
         ] satisfies MenuEntry[])
       : ([
-          // A7: in the same place, keys tracks only. A track with no clip, another job running or 64 tracks: core says so
+          // A7: in the same place, keys tracks only. A track with no clip, another job running or 1024 tracks: core says so
           // on the status line.
           { kind: "row", label: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
           { kind: "separator" },
@@ -99,7 +99,7 @@ export function trackContextMenu(
           ...pluginKeepRows(track, at),
         ] satisfies MenuEntry[])),
     rows.rename,
-    // A3: only here, with no key. At 64 tracks core says so on the status line.
+    // A3: only here, with no key. At 1024 tracks core says so on the status line.
     { kind: "row", label: "menu.duplicateTrack", usable: !songBusy(state), run: () => send({ type: "duplicateTrack", track: track.id }) },
     rows.color,
     rows.up,

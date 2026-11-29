@@ -171,11 +171,12 @@ fn one_file_let_go_of_over_a_vocal_track_goes_there_as_one_step() {
 }
 
 #[test]
-fn a_file_that_needs_a_new_track_past_sixty_four_is_said() {
+fn a_file_that_needs_a_new_track_past_the_last_is_said() {
     let mut m = model();
-    while m.view().song.tracks.len() < crate::play::MAX_TRACKS {
-        vocal_track(&mut m);
-    }
+    let full = crate::play::MAX_TRACKS;
+    crate::play::tests::open_song(&mut m, crate::play::tests::song_of(full - 1));
+    vocal_track(&mut m);
+    assert_eq!(m.view().song.tracks.len(), full);
     let steps = undo_count(&m);
     drop_files(
         &mut m,

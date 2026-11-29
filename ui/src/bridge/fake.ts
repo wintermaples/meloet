@@ -504,7 +504,7 @@ function builtinEffect(effect: EffectKind): EffectRef {
 const NO_INSERT_ID = 0;
 
 /** A song has at most this many tracks (`MAX_TRACKS` in meloet-core/src/play/seats.rs). */
-const MAX_TRACKS = 64;
+const MAX_TRACKS = 1024;
 
 /**
  * The slots of a strip that holds only effects that come with meloet, none passed by. The inserts get the ids
@@ -1948,7 +1948,7 @@ SCENES.nothingToKeep = {
   after: (s) => (s.status.message = { id: "nothingToKeep" }),
   meters: QUIET,
 };
-// A3: 「トラックを複製」 in a song of 64 tracks.
+// A3: 「トラックを複製」 in a song of 1024 tracks.
 SCENES.tooManyTracks = {
   setup(s) {
     bandSong(s, Array.from({ length: MAX_TRACKS }, (_, i) => ({ ...BAND_TRACKS[i % BAND_TRACKS.length]!, name: `トラック ${i + 1}`, clips: [] })));
@@ -1957,6 +1957,25 @@ SCENES.tooManyTracks = {
   after: (s) => (s.status.message = { id: "tooManyTracks" }),
   meters: QUIET,
 };
+// Round 14: songs of 64, 128 and 1024 tracks of the band's clips, playing, every meter lit, the mixer open; for measuring the
+// screen (?measure=1 keeps the frame profile).
+function manyTracks(n: number): SceneDef {
+  return {
+    setup(s) {
+      bandSong(s, Array.from({ length: n }, (_, i) => ({ ...BAND_TRACKS[i % BAND_TRACKS.length]!, name: `トラック ${i + 1}` })));
+      s.transport.state = "playing";
+    },
+    bands: ["mixer"],
+    meters: {
+      master: [dbfs(-6), dbfs(-7)],
+      tracks: Array.from({ length: n }, (_, i): [number, number] => [dbfs(-12 - (i % 7)), dbfs(-13 - (i % 5))]),
+      position: { tick: 4 * BAR, ticksPerUs: (2 * TPQ) / 1e6, state: "playing", countInBeatsLeft: 0, lap: 0 },
+    },
+  };
+}
+SCENES.manyTracks64 = manyTracks(64);
+SCENES.manyTracks128 = manyTracks(128);
+SCENES.manyTracks1024 = manyTracks(1024);
 // F4-ShelfSample without the sample: 「＋ トラックを追加」 opened the shelf, no row picked yet.
 SCENES.shelfNewTrack = { setup: (s) => shelfSong(s, {}), bands: ["shelf"], meters: QUIET };
 // R8-Shelf84: the 31 instruments of the shelf (spec 3, 84). The folded groups are the screen's own

@@ -1977,16 +1977,12 @@ impl Audio {
         if let Some(maker) = &self.maker {
             maker.retry();
         }
-        let unopened = self
-            .readahead
-            .stats()
-            .unopened
-            .load(std::sync::atomic::Ordering::SeqCst);
-        if unopened == 0 {
+        let unopened = self.readahead.stats().unopened.seats();
+        if unopened.is_empty() {
             return;
         }
         self.readahead.store_changed();
-        for seat in (0..64).filter(|seat| unopened & (1u64 << seat) != 0) {
+        for seat in unopened {
             self.send_clips(seat, true);
         }
     }

@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::analyze::numbers;
-use super::{MAX_MEASURE_S, Tools, closing, done, failed, refusal_text};
+use super::{MAX_MEASURE_S, MAX_TRACKS, Tools, closing, done, failed, refusal_text};
 use crate::MAX_BAR;
 use crate::trackref::TrackRef;
 
@@ -34,7 +34,7 @@ pub struct RenderArgs {
     /// Tracks (numbers from 1 or ids like "id:7") to render; the mix then holds only these.
     /// Leave out for every track.
     #[serde(default)]
-    #[schemars(length(min = 1, max = 64))]
+    #[schemars(length(min = 1, max = MAX_TRACKS))]
     pub tracks: Option<Vec<TrackRef>>,
     /// A file for each track (played alone with its sends and the master) in place of one
     /// mix.
@@ -219,9 +219,11 @@ impl Tools {
         }
         if a.tracks
             .as_ref()
-            .is_some_and(|t| t.is_empty() || t.len() > 64)
+            .is_some_and(|t| t.is_empty() || t.len() > MAX_TRACKS)
         {
-            return Ok(failed("give 1 to 64 track numbers, or leave `tracks` out"));
+            return Ok(failed(format!(
+                "give 1 to {MAX_TRACKS} track numbers, or leave `tracks` out"
+            )));
         }
         let read = check!(self.read().await);
         let map = TempoMap::new(&read.song.doc.timeline);

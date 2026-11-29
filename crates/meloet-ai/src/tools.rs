@@ -65,6 +65,8 @@ pub const MAX_NAME: usize = 64;
 pub const MAX_LENGTH: u64 = 1920 * 4 * 64;
 /// What one `measure_mix` may render, in seconds of the song.
 pub const MAX_MEASURE_S: f64 = 600.0;
+/// Tracks a list of tracks may name: as many as a song has at most.
+pub const MAX_TRACKS: usize = meloet_core::play::MAX_TRACKS;
 /// Calls in a burst, and calls a second after it, over every connection together.
 const BURST: f64 = 30.0;
 const PER_SECOND: f64 = 10.0;

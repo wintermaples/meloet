@@ -119,6 +119,10 @@ BOARDS = {
     # Round 12, A3.
     "trackDuplicated": None,
     "tooManyTracks": None,
+    # Round 14: many tracks, playing (for measuring the screen).
+    "manyTracks64": None,
+    "manyTracks128": None,
+    "manyTracks1024": None,
     "keepPlayedReady": None,
     "nothingToKeep": None,
     "typedKeys": None,
@@ -1065,6 +1069,11 @@ ONLY = {
     "missingPack": [(1280, 800, 100)],
     "missingSf2": [(1280, 800, 100)],
     "missingPlugin": [(1280, 800, 100)],
+    # Round 14: 1024 tracks take long to open in a headless Chrome; one size is enough.
+    "tooManyTracks": [(1280, 800, 100)],
+    "manyTracks64": [(1280, 800, 100)],
+    "manyTracks128": [(1280, 800, 100)],
+    "manyTracks1024": [(1280, 800, 100)],
     "drumPlay": [(1280, 800, 100)],
     "drumRollSf2": [(1280, 800, 100)],
     "windowOpen": [(1280, 800, 100)],

@@ -1,4 +1,4 @@
-// A3 「トラックを複製」: the row of the track head's right-click menu, the fake's answer, and the status line at 64 tracks.
+// A3 「トラックを複製」: the row of the track head's right-click menu, the fake's answer, and the status line at 1024 tracks.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
@@ -91,12 +91,12 @@ describe("the fake's 「トラックを複製」", () => {
     expect(copy.kind).toEqual({ ...vocal.kind, armed: true, monitor: false });
   });
 
-  it("says so at 64 tracks, and does nothing while recording or for a track that is not there", () => {
+  it("says so at 1024 tracks, and does nothing while recording or for a track that is not there", () => {
     const full = scene("tooManyTracks");
-    expect(full.song.tracks).toHaveLength(64);
+    expect(full.song.tracks).toHaveLength(1024);
     expect(full.status.message).toEqual({ id: "tooManyTracks" });
     const r = run(full, { type: "duplicateTrack", track: full.song.tracks[0]!.id })!;
-    expect(r.song.tracks).toHaveLength(64);
+    expect(r.song.tracks).toHaveLength(1024);
     expect(r.notice).toEqual({ id: "tooManyTracks" });
     const s = scene("tracks6");
     expect(run(s, { type: "duplicateTrack", track: 999 })).toBeNull();
@@ -104,7 +104,7 @@ describe("the fake's 「トラックを複製」", () => {
     expect(run(s, { type: "duplicateTrack", track: s.song.tracks[0]!.id })).toBeNull();
   });
 
-  it("through the fake transport: the copy comes in the song, and at 64 tracks the status line says so", async () => {
+  it("through the fake transport: the copy comes in the song, and at 1024 tracks the status line says so", async () => {
     const changes = async (start: FakeState, c: Command) => {
       const transport = createFakeTransport(start);
       let state = (await transport.snapshot()).state;
@@ -127,10 +127,10 @@ describe("the fake's 「トラックを複製」", () => {
     full.status.message = null;
     const said = await changes(full, { type: "duplicateTrack", track: full.song.tracks[0]!.id });
     expect(said.status.message).toEqual({ id: "tooManyTracks" });
-    expect(said.song.tracks).toHaveLength(64);
+    expect(said.song.tracks).toHaveLength(1024);
   });
 
-  it("at 64 tracks 「＋ 歌のトラック」 and the shelf's new track say so too, and add nothing", async () => {
+  it("at 1024 tracks 「＋ 歌のトラック」 and the shelf's new track say so too, and add nothing", async () => {
     const full = scene("tooManyTracks");
     full.status.message = null;
     const transport = createFakeTransport(full);
@@ -145,13 +145,13 @@ describe("the fake's 「トラックを複製」", () => {
     );
     await transport.send({ type: "addVocalTrack" });
     expect(state.status.message).toEqual({ id: "tooManyTracks" });
-    expect(state.song.tracks).toHaveLength(64);
+    expect(state.song.tracks).toHaveLength(1024);
     state.status.message = null;
     await transport.send({ type: "openShelf", mode: { kind: "newTrack" } });
     await transport.send({ type: "shelfSelect", instrument: "organ" });
     await transport.send({ type: "shelfConfirm" });
     expect(state.status.message).toEqual({ id: "tooManyTracks" });
-    expect(state.song.tracks).toHaveLength(64);
+    expect(state.song.tracks).toHaveLength(1024);
     expect(state.shelf.selectedSound).toEqual({ kind: "builtin", instrument: "organ" });
   });
 
@@ -162,7 +162,7 @@ describe("the fake's 「トラックを複製」", () => {
   });
 });
 
-describe("the status line at 64 tracks", () => {
+describe("the status line at 1024 tracks", () => {
   let mounted: Record<string, unknown> | null = null;
   let target: HTMLElement;
   beforeEach(() => {
@@ -176,10 +176,10 @@ describe("the status line at 64 tracks", () => {
     target.remove();
   });
 
-  it("「トラックは 64 本までなので、これ以上足せません。」", () => {
+  it("「トラックは 1024 本までなので、これ以上足せません。」", () => {
     app.setState(scene("tooManyTracks"));
     mounted = mount(StatusLine, { target });
     flushSync();
-    expect(target.querySelector(".message")?.textContent?.trim()).toBe("トラックは 64 本までなので、これ以上足せません。");
+    expect(target.querySelector(".message")?.textContent?.trim()).toBe("トラックは 1024 本までなので、これ以上足せません。");
   });
 });

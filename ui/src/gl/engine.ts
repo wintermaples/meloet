@@ -53,7 +53,15 @@ interface Slot {
   vy0: number;
   vx1: number;
   vy1: number;
+  /** A meter: the page shows its box (`seenBy`). Always true where the page cannot tell. */
+  seen: boolean;
 }
+
+/**
+ * A region with more meters than this (those of 128 tracks and the strips beside them) measures and draws only the
+ * meters the page shows: with 1024 tracks, measuring every meter box would take a large part of each frame.
+ */
+export const MANY_METERS = 160;
 
 /** The one canvas of a region box, covering the part of the box (and the window) that its slots cover. */
 interface Region {
@@ -156,6 +164,21 @@ export class Engine {
   private readonly box: Box = { x0: 0, y0: 0, x1: 0, y1: 0 };
   /** The page gives no place to put a copy of a canvas: regions below 60 Hz are drawn whole, less often. */
   private noTiles = false;
+  /** Tells which meters show (inside every box that scrolls them, and not in skipped content). */
+  private readonly seenBy =
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((entries) => {
+          const changed = new Set<Region>();
+          for (const e of entries) {
+            const s = this.slots.get(e.target as HTMLElement);
+            if (!s || s.seen === e.isIntersecting) continue;
+            s.seen = e.isIntersecting;
+            if (s.region) changed.add(s.region);
+          }
+          for (const r of changed) if (meterCount(r) > MANY_METERS) r.dirty = r.urgent = true;
+          if (changed.size > 0) this.invalidate();
+        });
 
   constructor() {
     const scrolled = { capture: true, passive: true } as const;
@@ -171,6 +194,7 @@ export class Engine {
         update: (node, slot) => {
           const s = this.slots.get(node);
           if (!s) return;
+          if (slot.kind === "meter") this.seenBy?.observe(node);
           const stamped = slot.kind === "cover" && s.slot.kind === "cover" && slot.stamp !== s.slot.stamp;
           s.slot = slot;
           if (s.region) s.region.dirty = s.region.urgent = true;
@@ -194,6 +218,7 @@ export class Engine {
   destroy(): void {
     for (const stop of this.stop) stop();
     for (const node of [...this.slots.keys()]) this.detach(node);
+    this.seenBy?.disconnect();
     for (const r of [...this.regions.values()]) this.close(r);
     this.pendingRegions.clear();
     this.sizes.disconnect();
@@ -202,10 +227,11 @@ export class Engine {
   }
 
   private attach(node: HTMLElement, slot: GlSlot): void {
-    const s: Slot = { node, slot, region: null, x0: 0, y0: 0, x1: 0, y1: 0, clip: null, vx0: 0, vy0: 0, vx1: 0, vy1: 0 };
+    const s: Slot = { node, slot, region: null, x0: 0, y0: 0, x1: 0, y1: 0, clip: null, vx0: 0, vy0: 0, vx1: 0, vy1: 0, seen: true };
     this.slots.set(node, s);
     this.pending.add(s);
     this.sizes.observe(node);
+    if (slot.kind === "meter") this.seenBy?.observe(node);
     this.invalidate();
   }
 
@@ -215,6 +241,7 @@ export class Engine {
     this.slots.delete(node);
     this.pending.delete(s);
     if (!this.regions.has(node)) this.sizes.unobserve(node);
+    this.seenBy?.unobserve(node);
     const r = s.region;
     if (!r) return;
     r.slots.splice(r.slots.indexOf(s), 1);
@@ -249,8 +276,7 @@ export class Engine {
       }
       const r = this.regions.get(found.host) ?? this.open(found.host, found.name);
       if (!r) continue;
-      const after = r.slots.findIndex((o) => o.node.compareDocumentPosition(s.node) & Node.DOCUMENT_POSITION_PRECEDING);
-      r.slots.splice(after < 0 ? r.slots.length : after, 0, s);
+      r.slots.splice(placeOf(r.slots, s.node), 0, s);
       s.region = r;
       const clip = s.node.closest<HTMLElement>("[data-gl-clip]");
       s.clip = clip && found.host.contains(clip) && clip !== found.host ? clip : null;
@@ -384,7 +410,13 @@ export class Engine {
       r.dirty = false;
       due.set(r, r.host.getBoundingClientRect());
       this.clips.clear();
-      for (const s of r.slots) measure(s, dpr, this.clips);
+      const shownOnly = this.seenBy !== null && meterCount(r) > MANY_METERS;
+      for (const s of r.slots) {
+        if (shownOnly && !s.seen && s.slot.kind === "meter") {
+          s.vx1 = s.vx0;
+          s.vy1 = s.vy0;
+        } else measure(s, dpr, this.clips);
+      }
     };
     let held = false;
     for (const r of this.regions.values()) {
@@ -763,6 +795,30 @@ function put(canvas: HTMLCanvasElement, h: HTMLElement, host: DOMRect, x0: numbe
   style.top = `${y0 / dpr - host.top - h.clientTop + h.scrollTop}px`;
   style.width = `${width / dpr}px`;
   style.height = `${height / dpr}px`;
+}
+
+function meterCount(r: Region): number {
+  let n = 0;
+  for (const s of r.slots) if (s.slot.kind === "meter") n += 1;
+  return n;
+}
+
+/**
+ * Where `node` goes in `slots` (in the order of the page): after the last one when it follows it (slots mostly come in
+ * that order), else found by halves.
+ */
+export function placeOf(slots: readonly { node: Node }[], node: Node): number {
+  const before = (i: number) => (slots[i]!.node.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+  let hi = slots.length;
+  if (hi === 0 || !before(hi - 1)) return hi;
+  let lo = 0;
+  hi -= 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (before(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
 }
 
 function measure(s: Slot, dpr: number, clips: Map<HTMLElement, DOMRect>): void {

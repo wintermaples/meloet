@@ -554,6 +554,10 @@ pub struct LatencyRecord {
     pub playback_us: u64,
 }
 
+/// The most tracks an engine has ([`EngineConfig::max_tracks`] is cut to it): those of a song,
+/// before its audition track.
+pub const MAX_TRACKS: usize = 1024;
+
 #[derive(Clone, Copy, Debug)]
 pub struct EngineConfig {
     pub sample_rate: u32,
@@ -1170,6 +1174,18 @@ impl Track {
         self.strip.keys().filter(move |&s| s < n && s != me)
     }
 
+    /// As [`Track::empty`] made it, in all that the work of every stretch reads.
+    fn is_pristine(&self) -> bool {
+        self.is_empty()
+            && self.voice_fx.is_none()
+            && self.auto.is_none()
+            && self.lane.is_empty()
+            && self.route.to.is_none()
+            && self.route.from.is_none()
+            && self.mute_due == u64::MAX
+            && self.lookahead == 0
+    }
+
     fn is_empty(&self) -> bool {
         self.instrument.is_none()
             && self.fading.is_none()
@@ -1202,6 +1218,85 @@ fn fade_frames(sample_rate: f32) -> u32 {
 
 fn ramp_frames(sample_rate: f32) -> u32 {
     ((RAMP_S * sample_rate) as u32).max(1)
+}
+
+/// The song's seats below `high` and the audition seat (the last one), with their numbers.
+fn in_use(tracks: &mut [Track], high: usize) -> impl Iterator<Item = (usize, &mut Track)> {
+    let audition = tracks.len() - 1;
+    let (song, last) = tracks.split_at_mut(audition);
+    (song[..high].iter_mut().enumerate()).chain(last.iter_mut().map(move |t| (audition, t)))
+}
+
+/// The highest seat below `below` (the audition seat) that `command` names. Every command is
+/// listed, so that a new one has to say which seats it touches.
+fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
+    use EngineCommand as C;
+    let highest = |seats: &[Option<usize>]| {
+        seats
+            .iter()
+            .flatten()
+            .filter(|&&s| s < below)
+            .max()
+            .copied()
+    };
+    let strip = |strip: &MixStrip| match strip {
+        MixStrip::Track(track) => highest(&[Some(*track)]),
+        MixStrip::Return(_) | MixStrip::Master | MixStrip::Folder(_) => None,
+    };
+    match command {
+        C::SwapInstrument { track, .. }
+        | C::SetSends { track, .. }
+        | C::SetKnobs { track, .. }
+        | C::SetPlayTarget { track }
+        | C::TryInstrument { track, .. }
+        | C::EndTrial { track, .. }
+        | C::ClearTrack { track }
+        | C::Audition { track, .. }
+        | C::SwapSequence { track, .. }
+        | C::GrowSequence { track, .. }
+        | C::SetAutomation { track, .. }
+        | C::HoldLane { track, .. }
+        | C::SetVoice { track, .. }
+        | C::SetStream { track, .. }
+        | C::SetClips { track, .. }
+        | C::SpliceClips { track }
+        | C::SetArp { track, .. }
+        | C::SetVoiceEffects { track, .. }
+        | C::SetVoiceEffectParam { track, .. }
+        | C::SetTrackFolder { track, .. } => highest(&[Some(*track)]),
+        C::SetStrip { strip: s, .. }
+        | C::SetEffect { strip: s, .. }
+        | C::SetBypass { strip: s, .. }
+        | C::MoveEffect { strip: s, .. }
+        | C::SetEffectParam { strip: s, .. } => strip(s),
+        C::MoveInstrument { from, to } => highest(&[Some(*from), Some(*to)]),
+        C::SetKey { track, source, .. } => highest(&[Some(*track), *source]),
+        C::SetSilentTracks { tracks } | C::SetKeyOnlyTracks { tracks } => tracks.last_below(below),
+        C::Record { muted, .. } | C::RecordHere { muted } | C::SetRecordMuted { muted } => {
+            muted.last_below(below)
+        }
+        C::ClearPlayTarget
+        | C::PlaySample { .. }
+        | C::StopSample
+        | C::TestTone
+        | C::AllNotesOff
+        | C::AuditionOff
+        | C::SetTempoMap { .. }
+        | C::SetMasterAutomation { .. }
+        | C::HoldMasterLane { .. }
+        | C::SetInput { .. }
+        | C::Probe
+        | C::SetLoop { .. }
+        | C::SetMetronome { .. }
+        | C::SetMonoListen { .. }
+        | C::SetClick { .. }
+        | C::Play { .. }
+        | C::RecordRange { .. }
+        | C::Stop { .. }
+        | C::Locate { .. }
+        | C::SetReference { .. }
+        | C::ClearFolder { .. } => None,
+    }
 }
 
 impl Transport {
@@ -1639,6 +1734,10 @@ pub struct EngineParts {
 /// The part the audio thread owns.
 pub struct Engine {
     tracks: Box<[Track]>,
+    /// The song's seats below this may hold something; those from it up to the audition seat
+    /// were never named by a command and are as [`Track::empty`] makes them. What runs for
+    /// every stretch goes over the seats below it and the audition seat only ([`in_use`]).
+    high: usize,
     /// The sample seat ([`EngineCommand::PlaySample`]); only its instrument and its fade are used.
     sample: Track,
     play_target: Option<usize>,
@@ -1739,7 +1838,7 @@ impl Engine {
         let config = EngineConfig {
             sample_rate: config.sample_rate.max(1),
             max_frames: config.max_frames.max(1),
-            max_tracks: config.max_tracks.max(1),
+            max_tracks: config.max_tracks.clamp(1, MAX_TRACKS),
         };
         let meters = Arc::new(EngineMeters::new(&config));
         Engine::assemble(config, meters, Arc::new(PluginBlock::default()))
@@ -1779,6 +1878,7 @@ impl Engine {
         let map = transport.map.clone();
         let engine = Engine {
             tracks: (0..=config.max_tracks).map(|_| Track::empty()).collect(),
+            high: 0,
             sample: Track::empty(),
             play_target: Some(0),
             arp: ArpPlayer::new(),
@@ -1890,6 +1990,16 @@ impl Engine {
     /// what comes out, and what an export cuts off there.
     pub fn master_latency(&self) -> u32 {
         self.master_strip.latency()
+    }
+
+    /// For tests: every song seat no command has named is still as new, and so may be left
+    /// out of the work of every stretch.
+    #[doc(hidden)]
+    pub fn unnamed_seats_are_empty(&self) -> bool {
+        let audition = self.tracks.len() - 1;
+        self.tracks[self.high..audition]
+            .iter()
+            .all(Track::is_pristine)
     }
 
     /// What goes out is no longer cut to ±1.0: for an export, which counts the places over
@@ -2015,7 +2125,7 @@ impl Engine {
 
     fn aim_streams(&mut self) {
         let place = self.transport.stream_place();
-        for (i, track) in self.tracks.iter_mut().enumerate() {
+        for (i, track) in in_use(&mut self.tracks, self.high) {
             track.clips.aim(i, track.lookahead, place, &mut self.wants);
         }
         (self.reference.clips).aim(REFERENCE_SEAT, 0, place, &mut self.wants);
@@ -2074,13 +2184,14 @@ impl Engine {
                 frame: self.block_frame,
             });
         }
-        let voices = (self.tracks.iter().filter_map(|t| t.voice.as_ref()))
+        let voices = (in_use(&mut self.tracks, self.high))
+            .filter_map(|(_, t)| t.voice.as_ref())
             .any(|v| v.voice.on || v.gain > 0.0);
         self.input_live = match self.input.as_deref_mut() {
             Some(feed) => feed.begin(frames, voices),
             None => false,
         };
-        for track in self.tracks.iter_mut() {
+        for (_, track) in in_use(&mut self.tracks, self.high) {
             let instrument = track.instrument.as_ref().map_or(0, |i| i.latency());
             let bus = (track.route.to)
                 .and_then(|b| self.buses.get(b))
@@ -2131,6 +2242,9 @@ impl Engine {
             let Ok(command) = self.commands.pop() else {
                 break;
             };
+            if let Some(seat) = seat_named(&command, self.tracks.len() - 1) {
+                self.high = self.high.max(seat + 1);
+            }
             match command {
                 EngineCommand::SwapInstrument { track, instrument } => {
                     match self.tracks.get_mut(track) {
@@ -3288,7 +3402,7 @@ impl Engine {
 
         self.mute_lanes();
         let t = &self.transport;
-        for (i, track) in self.tracks.iter_mut().enumerate() {
+        for (i, track) in in_use(&mut self.tracks, self.high) {
             if t.lane_plays(i) {
                 track.play_due(t);
             }
@@ -3312,7 +3426,8 @@ impl Engine {
     /// The range of a recording (`Transport::rec_range`) mutes the recorded tracks the same
     /// way while they are inside it.
     fn mute_lanes(&mut self) {
-        for i in 0..self.tracks.len() {
+        let audition = self.tracks.len() - 1;
+        for i in (0..self.high).chain([audition]) {
             let t = &self.transport;
             let track = &mut self.tracks[i];
             let ahead = u64::from(track.lookahead);
@@ -3373,7 +3488,9 @@ impl Engine {
         if looped {
             n = n.min(t.loop_end_frame.saturating_sub(t.frames));
         }
-        for (i, track) in self.tracks.iter().enumerate() {
+        let audition = self.tracks.len() - 1;
+        for i in (0..self.high).chain([audition]) {
+            let track = &self.tracks[i];
             n = n.min(track.mute_due.saturating_sub(t.frames));
             if !t.lane_plays(i) {
                 continue;
@@ -3393,7 +3510,7 @@ impl Engine {
     fn automate(&mut self, frames: usize) {
         let t = &self.transport;
         let mut mixing = false;
-        for track in self.tracks.iter_mut() {
+        for (_, track) in in_use(&mut self.tracks, self.high) {
             let Some(set) = track.auto.as_deref_mut() else {
                 continue;
             };
@@ -3427,7 +3544,8 @@ impl Engine {
         for sum in &mut self.sums {
             sum[..frames].fill(0.0);
         }
-        self.buses_used = self.tracks.iter().fold(0, |used, t| used | t.route.buses());
+        self.buses_used =
+            in_use(&mut self.tracks, self.high).fold(0, |used, (_, t)| used | t.route.buses());
         // The ring has room for the effects of a strip, or the bus waits for the next piece.
         let mut done = self.buses_to_clear & !self.buses_used;
         while done != 0 && self.retired_effects.slots() >= 2 * INSERT_SLOTS {
@@ -3468,7 +3586,8 @@ impl Engine {
             self.automate(to - from);
             self.master_auto.mark(&self.transport, from, to);
             // Every instrument that renders in another process starts on this stretch now.
-            for track in self.tracks.iter_mut().chain([&mut self.sample]) {
+            let seats = in_use(&mut self.tracks, self.high).map(|(_, t)| t);
+            for track in seats.chain([&mut self.sample]) {
                 if let Some(instrument) = track.instrument.as_mut() {
                     instrument.ask(to - from);
                 }
@@ -3506,8 +3625,11 @@ impl Engine {
                 key_sources: self.key_sources,
                 key_silence: &self.key_silence,
             };
+            let audition = self.tracks.len() - 1;
             for &i in self.order.iter() {
-                mix.add(&mut self.tracks[i], self.meters.tracks.get(i), i);
+                if i < self.high || i == audition {
+                    mix.add(&mut self.tracks[i], self.meters.tracks.get(i), i);
+                }
             }
             mix.add(&mut self.sample, None, usize::MAX);
             let now = self.transport.stream_now(0);
@@ -4132,6 +4254,9 @@ pub struct EngineHandle {
     plugin_block: Arc<PluginBlock>,
 }
 
+// A command that does not fit is given back whole, to be sent again. Boxing the large ones (a
+// `TrackSet` of every seat) would leave the audio thread a box to free.
+#[allow(clippy::result_large_err)]
 impl EngineHandle {
     /// Gives the command back if the ring is full.
     pub fn send(&mut self, command: EngineCommand) -> Result<(), EngineCommand> {

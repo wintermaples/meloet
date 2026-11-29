@@ -163,17 +163,22 @@ fn seed(tick: u64, key: u8, order: u32) -> u32 {
     (x ^ (x >> 31)) as u32
 }
 
+const TRACK_WORDS: usize = (crate::MAX_TRACKS + 1).div_ceil(64);
+
 /// A set of track indexes (the tracks that do not play their sequence).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TrackSet {
-    bits: [u64; 4],
+    bits: [u64; TRACK_WORDS],
 }
 
 impl TrackSet {
-    /// Tracks 0 to 255; others are ignored.
-    pub const CAPACITY: usize = 256;
+    /// Every track of an engine and its audition track ([`crate::MAX_TRACKS`]); others are
+    /// ignored.
+    pub const CAPACITY: usize = TRACK_WORDS * 64;
 
-    pub const EMPTY: TrackSet = TrackSet { bits: [0; 4] };
+    pub const EMPTY: TrackSet = TrackSet {
+        bits: [0; TRACK_WORDS],
+    };
 
     pub fn insert(&mut self, track: usize) {
         if track < Self::CAPACITY {
@@ -189,6 +194,19 @@ impl TrackSet {
 
     pub fn contains(&self, track: usize) -> bool {
         track < Self::CAPACITY && self.bits[track / 64] & 1 << (track % 64) != 0
+    }
+
+    /// The highest track in the set below `limit`.
+    pub fn last_below(&self, limit: usize) -> Option<usize> {
+        let limit = limit.min(Self::CAPACITY);
+        (0..limit.div_ceil(64)).rev().find_map(|at| {
+            let keep = match limit - at * 64 {
+                64.. => u64::MAX,
+                n => (1u64 << n) - 1,
+            };
+            let word = self.bits[at] & keep;
+            (word != 0).then(|| at * 64 + 63 - word.leading_zeros() as usize)
+        })
     }
 }
 
@@ -213,6 +231,11 @@ pub(crate) struct Lane {
 }
 
 impl Lane {
+    /// No sequence, and nothing it left sounding or moved.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.sequence.is_none() && self.sounding == [0; 2] && self.moved == 0
+    }
+
     fn send(
         &mut self,
         event: InstrumentEvent,

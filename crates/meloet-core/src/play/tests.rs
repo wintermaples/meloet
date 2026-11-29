@@ -53,6 +53,33 @@ pub(crate) fn new_song_without_pack() -> Song {
     song
 }
 
+/// [`new_song_without_pack`] with copies of its track up to `n` tracks, ids from 1.
+pub(crate) fn song_of(n: usize) -> Song {
+    let mut song = new_song_without_pack();
+    for id in 2..=n as u32 {
+        let track = meloet_model::Track {
+            id: TrackId(id),
+            name: format!("トラック {id}"),
+            color: meloet_model::TrackColor::for_index(id as usize - 1),
+            ..meloet_model::Track::clone(&song.doc.tracks[0])
+        };
+        song.doc.tracks.push(Arc::new(track));
+    }
+    song
+}
+
+/// Opens `song` from a file, as the person does.
+pub(crate) fn open_song(m: &mut Model, song: Song) -> Vec<Effect> {
+    cmd(m, Command::OpenSong);
+    let path = std::path::PathBuf::from("/nowhere/曲/曲.meloet");
+    m.handle(Input::SongFilePicked(Some(path.clone())));
+    m.handle(Input::SongRead {
+        path,
+        song: Box::new(song),
+        from_previous: false,
+    })
+}
+
 /// The headphones chosen before, a keyboard, and the stream open: ready to play and record.
 pub(crate) fn ready() -> Model {
     let mut m = Model::new(Settings {

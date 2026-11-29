@@ -22,7 +22,7 @@
   import { openContextMenu } from "./menu/contextMenu.svelte";
   import { metrics } from "./metrics.svelte";
   import { onDragCancel } from "./pianoroll/view.svelte";
-  import { trackContextMenu, vocalInputRows } from "./trackMenu";
+  import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { openShelf, trackEdit } from "./tracks.svelte";
   import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
@@ -214,7 +214,7 @@
     const armed = track.kind.kind === "keys" && song.keysTarget === track.id;
     if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
     const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
-    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed || select, send, shiftKey, chosen));
+    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed || select, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
   }
 
   // ---- Folders (round 13 P1) ----
@@ -267,7 +267,10 @@
   function instrumentContext(e: MouseEvent, track: TrackView): void {
     e.preventDefault();
     e.stopPropagation();
-    openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", usable: !busy, run: () => replaceInstrument(track) }]);
+    openContextMenu(e.clientX, e.clientY, [
+      { kind: "row", label: "track.replaceSound", usable: !busy, run: () => replaceInstrument(track) },
+      ...pluginKeepRows(track, { x: e.clientX, y: e.clientY }).filter((r) => r.kind === "row"),
+    ]);
   }
   function addTrack(): void {
     if (!busy) send(openShelf({ kind: "newTrack" }));

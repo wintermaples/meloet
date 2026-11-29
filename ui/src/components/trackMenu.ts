@@ -6,6 +6,7 @@ import { MAX_FOLDERS } from "../bridge/types";
 import { songBusy } from "../keys/attach";
 import { t } from "../text";
 import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
+import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { startRename } from "./tracks.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
@@ -61,6 +62,7 @@ export function trackContextMenu(
   send: (c: Command) => void,
   shiftKey: (letter: string) => string,
   chosen: readonly number[] = [track.id],
+  at: BoxAt | null = null,
 ): MenuEntry[] {
   const rows = trackRows(state, track, send);
   const folders = state.song.folders;
@@ -93,6 +95,8 @@ export function trackContextMenu(
           // on the status line.
           { kind: "row", label: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
           { kind: "separator" },
+          // P11: a plugin instrument kept with its settings, as from the mixer's instrument slot.
+          ...pluginKeepRows(track, at),
         ] satisfies MenuEntry[])),
     rows.rename,
     // A3: only here, with no key. At 64 tracks core says so on the status line.
@@ -104,6 +108,13 @@ export function trackContextMenu(
     { kind: "separator" },
     rows.remove,
   ];
+}
+
+/** 「設定ごとお気に入りに…」 and a line, for a track whose instrument is a plugin (not a stand-in); nothing otherwise. */
+export function pluginKeepRows(track: TrackView, at: BoxAt | null): MenuEntry[] {
+  if (at === null || track.sound.kind !== "plugin" || track.standIn) return [];
+  const slot = { kind: "instrument", track: track.id } as const;
+  return [keepFavoriteRow(slot, track.sound.name, track.sound.state !== "missing", at), { kind: "separator" }];
 }
 
 /**

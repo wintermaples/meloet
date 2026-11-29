@@ -392,3 +392,22 @@ describe("the fake", () => {
     expect(reduceP11(s, { type: "shelfChooseFavorite", id: 4 }), "an effect among the instruments").toEqual([]);
   });
 });
+
+describe("「設定ごとお気に入りに…」 in the arrange (user:2026-11-29)", () => {
+  it("the track menu and the instrument name's menu have the row for a plugin track only", async () => {
+    const { trackContextMenu, pluginKeepRows } = await import("../src/components/trackMenu");
+    const s = scene("r13P11");
+    const plugin = s.song.tracks.find((tr) => tr.sound.kind === "plugin" && !tr.standIn)!;
+    const builtin = s.song.tracks.find((tr) => tr.sound.kind === "builtin")!;
+    const at = { x: 10, y: 20 };
+    const labels = (rows: ReturnType<typeof trackContextMenu>) => rows.flatMap((r) => (r.kind === "row" ? [r.label] : []));
+    expect(labels(trackContextMenu(s, plugin, false, () => {}, (l) => l, [plugin.id], at))).toContain("favorite.keep");
+    expect(labels(trackContextMenu(s, builtin, false, () => {}, (l) => l, [builtin.id], at))).not.toContain("favorite.keep");
+    // Without a place to open the box (the menu bar), nothing.
+    expect(labels(trackContextMenu(s, plugin, false, () => {}, (l) => l, [plugin.id]))).not.toContain("favorite.keep");
+    const rows = pluginKeepRows(plugin, at).filter((r): r is MenuRow => r.kind === "row");
+    expect(rows.map((r) => r.label)).toEqual(["favorite.keep"]);
+    rows[0]!.run();
+    expect(favoriteBox.open).toMatchObject({ kind: "keep", slot: { kind: "instrument", track: plugin.id } });
+  });
+});

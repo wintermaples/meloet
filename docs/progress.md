@@ -38,7 +38,7 @@ Short lists. The numbers after "arch" are chapters of [`architecture.md`](archit
 - **Outputs and inputs** (arch 4, 6, 8-1): sound through cpal; output and input names from PipeWire Routes; the buffer shown is the one really running. meloet never changes PC-wide settings.
 - **Undo, saving, recovery** (arch 13, 14, 15): every song change is one undo step (`meloet_model::History`); the selection is in the core and comes back with undo. Song file version 7 (reads 6) with safe writing and `.prev`. The recovery file (version 3) is written when the PC shuts down and 2 seconds after a change. File ▸ 「最近ひらいた曲」 (25-7).
 - **Piano roll** (arch 16): notes, velocity, CC lanes, drums, quantize. A drag moves only the screen first and sends one intent on release. Editing notes makes a new take with a new id in the same place. Round 12: nine scales (25-9; 「色をつける」 was taken away again on 2026-11-24), velocity tools and legato (25-10), chord progressions (25-11), other tracks' notes faintly (25-18), sounding notes lit in the track color (25-19). Round 13: 「ノートを加工する」 (strum, timing shake, transpose, upside down, backwards, 26-9); a vocal clip's notes fixed one by one (「音程を直す」, 26-6).
-- **Arrange** (arch 17, 18, 23-13): moving clips, takes, mute and solo, fixed velocity, save as. Scrolling is tuned for the CPU path of WebKit. Round 12: duplicate a track (25-6), repeat clips (25-21), whole sections by marker (25-30), keys into audio (25-31), comping of vocal clips (25-33). Round 13: the 「歌詞」 lane and the big line while playing (26-2).
+- **Arrange** (arch 17, 18, 23-13): moving clips, takes, mute and solo, fixed velocity, save as. Scrolling is tuned for the CPU path of WebKit. Round 12: duplicate a track (25-6), repeat clips (25-21), whole sections by marker (25-30), keys into audio (25-31), comping of vocal clips (25-33). Round 13: the 「歌詞」 lane and the big line while playing (26-2); folders of tracks with a bus strip in the mixer (26-15).
 - **Tempo, time signature, markers, automation, undo history band** (arch 21). Round 12: the master's volume lane and the fade-out (25-32).
 - **Mixer** (arch 19-11, 21-11): faders, pan, sends, returns, inserts, master. While dragging, the sound changes too (`commit: false`, at most one per frame); release commits one step; Esc sends `CancelMixPreview`. Round 12: presets of the built-in effects (25-22), 「音が大きすぎます」 with 「全部のトラックを下げる」 (25-24), the finishing meters and 「モノで聞く」 (25-29), the spectrum in the top band (25-28). Round 13: voice presets 「声の音 ▾」 with 「強さ」 (26-4); 「何の音で下げるか」, the sidechain of the compressor and the gate (26-10). 「参考曲」, a reference file heard in place of the song, as loud as the song (26-11).
 - **Sounds and the shelf** (arch 19, 23-1, 23-9): 31 built-in sounds (26 from samples, 5 made by calculation) with four knobs each (25-27), 9 built-in effects written by us (`crates/meloet-sound/src/effects/`; gate, de-esser and saturation are new, 25-23), audition on the shelf, twelve drum patterns on the shelf (25-20). The sound pack is fetched one sound at a time from the GitHub Release; a sound plays as soon as it has arrived. Song notes always sound the same from wherever play starts (round robin and randomness come from the place in the song; arch 22-25).
@@ -525,7 +525,7 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 
 **Branch**: `fea/round13` (from `main` after `fix/plugin-instrument-kind`). Not merged into `main` and not pushed. App version still 0.7.0.
 
-**Built** (13 of 14; one line each):
+**Built** (all 14; one line each):
 
 - V1 The 「歌詞」 lane under the ruler (write, edit, move, delete, paste many lines one bar apart) and the big line under the input meter while playing (26-2).
 - V2 「効果 ▾」 in the input meter: reverb and brightness on what is heard through 「モニター」, never recorded (26-3).
@@ -540,9 +540,9 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - P4 Per-track export leaves out the master at first (「マスター」 「通さない」 ／ 「通す」) (26-12).
 - P5 「鍵盤のつまみで動かす」: keyboard knobs tied to faders, pans, sends and parameters (MIDI learn), the list 「つまみ：N つ ▾」 (26-13).
 - P11 「設定ごとお気に入りに…」: plugins kept with their state under categories in the shelf's 「お気に入り」 (26-14).
-- Not yet: P1 folders (another helper builds it; architecture and spec 7 leave room for it).
+- P1 Folders: 「フォルダにまとめる」 puts chosen tracks (Shift-click) under a folder row that folds; in the mixer each folder is a bus strip between its tracks and the master (26-15).
 
-**Not tried**: nothing was tried in the real app by hand or by ear (Rust tests, screen tests and fake scenes only); no real microphone (V2, V5, V9, V4 vocal) and no real keyboard (W4, P5, V4 keys); `tools/measure/webkit-damage.sh` was not run for V1's strip, V9's reading and P3's bands; nothing was measured for speed.
+**Not tried**: nothing was tried in the real app by hand or by ear (Rust tests, screen tests and fake scenes only); no real microphone (V2, V5, V9, V4 vocal) and no real keyboard (W4, P5, V4 keys); P1 with P4's 「通さない」 not tested; `tools/measure/webkit-damage.sh` was not run for V1's strip, V9's reading and P3's bands; nothing was measured for speed.
 
 **Questions to the owner** (also in spec 7 A-32, marked "(to ask)"):
 
@@ -552,6 +552,7 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - V5: the thin line is drawn as the pitch after the fix, not as sung; the choice of blobs is not undone.
 - P2: a track that solo silences still feeds a key, but then its played keys are not heard either (against B-70, played notes sound under mute and solo); 「キックでへこませる」 with 「このトラック」 only squashes its own sound: pick a drum track by itself?
 - P3: removing the reference while it is heard is about 20 ms thin; a reference shorter than the song gives silence after its end (not the song).
+- P1: folders have no automation lanes; mute sets do not hold folder M; keyboard knobs can be tied to folder strips (the lead's decision at the merge).
 - P5: the value on the screen moves only after the 300 ms step, not while the knob turns (spec 3 says at once); at 1280 × 800 the arpeggio's ▾ hides while there are ties.
 
 **Left for later** (from the helpers' notes):
@@ -564,8 +565,9 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - V5: the pitch is found twice (screen and render).
 - P11: no limit on the number of favorites (file size, fsync on the core thread); no time limit on asking a plugin for its state (`Favorites::waiting`); CSS subgrid not checked on WebKitGTK.
 - P3: audio tracks' `SetStream(None)` cuts abruptly (older).
-- P4 with P1: 「通さない」 files are to go through folder buses.
+- P4 with P1: 「通さない」 keeps the folder buses (only the master is left out); not tested.
 - `webkit-damage.sh` for V1, V9 and P3.
+- P1: AI tools for folders; no automation lanes for folders; mute sets do not hold folder M; recording into a folded folder shows no clip; folder rows cannot be dragged; the audition of a new track does not go through its folder.
 
 ## 7. Notes for Windows and Mac
 

@@ -8,7 +8,10 @@
 //! further apart. Each grain keeps its own shape, so the character of the voice (its formants),
 //! its breath and its phase stay as they were sung. What is kept as the rule of this file:
 //!
-//! - the length never changes: a grain is laid within half a period of where it was taken;
+//! - the length never changes: a grain is laid within half a period of where it was taken
+//!   (within one period by [`VoiceWay::Matched`]);
+//! - a period is what the wave itself takes to come again, which is two of the periods the
+//!   detector heard where it heard the voice an octave up ([`hears_twice`]);
 //! - where nothing moves the samples of the file are the answer, bit for bit: everything without
 //!   a pitch, and every period between two marks that stayed where they were;
 //! - a stretch that moves starts on a mark that stays (it is "locked"), and comes back to one
@@ -22,12 +25,118 @@
 //!
 //! Not for the audio thread.
 
+mod matched;
+
 use crate::pitch::PitchTrack;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Goes into the key of made sounds: another number when the same audio, points and curve may
 /// give other samples.
-pub const PSOLA_VERSION: u32 = 1;
+pub const PSOLA_VERSION: u32 = 2;
+
+/// How the engine sets its marks and lays its grains. The product makes with
+/// [`VoiceWay::PRODUCT`]; the others are kept to be heard side by side
+/// (`examples/voice_ab.rs`, docs/architecture.md 26-16).
+///
+/// What all but [`VoiceWay::First`] set right: the detector now and then hears a voice an
+/// octave up (a vowel whose second partial is the strongest: the wave nearly comes again
+/// after half a period). With marks half a period apart the two halves of each period keep
+/// taking turns at the pace of the file while the grains are laid at the new one, so only
+/// what the halves have in common moves; the note's own partial stays where it was sung,
+/// and the two beat against each other (23 times a second for a semitone at 196 Hz).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceWay {
+    /// As `PSOLA_VERSION` 1 made it: marks one detected period apart, the nearest period
+    /// laid. Kept to be heard beside the others.
+    First,
+    /// The marks follow the period the wave itself has: where it comes again clearly better
+    /// two detected periods on than one, a mark is set every two.
+    TruePeriod,
+    /// The marks as [`VoiceWay::TruePeriod`]; a period follows the one before it as in the
+    /// file, and where periods must be repeated or dropped it is done at the grain nearby
+    /// where the wave changes least, as many periods at once as it takes to come again.
+    Matched,
+    /// The marks as [`VoiceWay::TruePeriod`]; no period is repeated or dropped whole: each
+    /// laid grain is a blend of the two periods it lies between.
+    Blended,
+    /// The marks as [`VoiceWay::TruePeriod`], moved onto the middle of each period's
+    /// energy; the windows reach from one laid grain to the next.
+    Centred,
+    /// [`VoiceWay::Centred`] with the grains blended as [`VoiceWay::Blended`] does.
+    CentredBlended,
+}
+
+impl VoiceWay {
+    /// What the product makes with.
+    pub const PRODUCT: VoiceWay = VoiceWay::Centred;
+
+    /// Every way, the product's among them.
+    pub const ALL: [VoiceWay; 6] = [
+        VoiceWay::First,
+        VoiceWay::TruePeriod,
+        VoiceWay::Matched,
+        VoiceWay::Blended,
+        VoiceWay::Centred,
+        VoiceWay::CentredBlended,
+    ];
+
+    fn how(self) -> How {
+        let plain = How {
+            true_period: false,
+            centred: false,
+            matched: false,
+            blended: false,
+            reaching: false,
+        };
+        match self {
+            VoiceWay::First => plain,
+            VoiceWay::TruePeriod => How {
+                true_period: true,
+                ..plain
+            },
+            VoiceWay::Matched => How {
+                true_period: true,
+                matched: true,
+                ..plain
+            },
+            VoiceWay::Blended => How {
+                true_period: true,
+                blended: true,
+                ..plain
+            },
+            VoiceWay::Centred => How {
+                true_period: true,
+                centred: true,
+                reaching: true,
+                ..plain
+            },
+            VoiceWay::CentredBlended => How {
+                true_period: true,
+                centred: true,
+                blended: true,
+                reaching: true,
+                ..plain
+            },
+        }
+    }
+}
+
+/// The parts a [`VoiceWay`] is made of.
+#[derive(Clone, Copy, Debug)]
+struct How {
+    /// A mark is set every two detected periods where the wave comes again clearly better
+    /// that far on.
+    true_period: bool,
+    /// The marks are moved onto the middle of each period's energy.
+    centred: bool,
+    /// Periods are repeated and dropped as many at once as makes the wave most alike.
+    matched: bool,
+    /// A laid grain is a blend of the two periods it lies between.
+    blended: bool,
+    /// The window of a grain that moved reaches to the grains laid beside it and no
+    /// further, so the windows of grains nearer than a period sum to one.
+    reaching: bool,
+}
 
 /// The next mark is looked for this far around one period (as the detector heard it) ahead.
 const SEARCH_LOW: f64 = 0.87;
@@ -42,6 +151,26 @@ const CLEARLY: f32 = 0.1;
 /// Outside the runs a period may be this much shorter or longer than any the detector heard.
 const OUTSIDE_LOW: f64 = 0.8;
 const OUTSIDE_HIGH: f64 = 1.2;
+/// Two periods on is looked for this far around twice the step.
+const TWICE_LOW: f64 = 0.94;
+const TWICE_HIGH: f64 = 1.06;
+/// The wave has two detected periods to its own where it is this many times less unlike two
+/// periods on than one, and by [`TWICE_FLOOR`] more: under that the wave one period on is
+/// the same wave, whatever it is two periods on (two pulses that are not quite alike take
+/// turns and each is a period, not one pulse and what rings after it).
+const TWICE_CLEARLY: f32 = 3.0;
+const TWICE_FLOOR: f32 = 0.03;
+/// What it costs when the period at a point is not near the one at the point before it, in
+/// the measure of how unlike two waves are; and how far apart two periods are then, as a
+/// logarithm (1.5 times).
+const TWICE_JUMP: f32 = 0.075;
+const TWICE_JUMP_LN: f64 = 0.4;
+/// The middle of a period's energy is taken over this many marks each way.
+const CENTRE_MARKS: usize = 4;
+/// Under this much of the energy pointing one way there is no middle to speak of.
+const CENTRE_CLEAR: f64 = 0.05;
+/// From one mark to the next the middle moves by at most this part of a period.
+const CENTRE_STEP: f64 = 0.01;
 /// Runs of pitch with at most this much between them are tried as one voice.
 const GAP_SECONDS: f64 = 0.06;
 /// A row of runs that is tried as one voice is cut after this long, at a gap.
@@ -84,6 +213,68 @@ struct Syn {
     src: usize,
     /// `at` is the mark itself: the grain is where it was.
     stays: bool,
+    /// Where `at` is among the marks: mark `place.floor()`, and that part of the period
+    /// after it.
+    place: f64,
+}
+
+impl Syn {
+    /// The grain of mark `src`, where it was.
+    fn stayed(at: f64, src: usize) -> Syn {
+        Syn {
+            at,
+            src,
+            stays: true,
+            place: src as f64,
+        }
+    }
+}
+
+/// The channels as one wave.
+struct Mix<'a>(&'a [Vec<f32>]);
+
+impl Mix<'_> {
+    fn len(&self) -> usize {
+        self.0.first().map_or(0, Vec::len)
+    }
+
+    fn at(&self, k: usize) -> f32 {
+        let v: f32 = self.0.iter().map(|c| c[k]).sum();
+        if v.is_finite() { v } else { 0.0 }
+    }
+
+    /// [`unlike`] of this wave around the frames `a` and `b`.
+    fn unlike(&self, a: usize, b: usize, half: usize) -> Option<f32> {
+        unlike(&|k| self.at(k), self.len(), a, b, half)
+    }
+}
+
+/// How unlike the wave (`len` frames of it) is around frame `a` and around frame `b`, over
+/// `half` frames each way: 0.0 the same wave at whatever level, 1.0 nothing in common, 2.0
+/// the same wave upside down. `None` where the wave ends, and for silence.
+fn unlike(
+    wave: &impl Fn(usize) -> f32,
+    len: usize,
+    a: usize,
+    b: usize,
+    half: usize,
+) -> Option<f32> {
+    if a.min(b) < half || a.max(b) + half >= len {
+        return None;
+    }
+    let stride = (2 * half / COMPARE_SAMPLES).max(1);
+    let (mut xx, mut xy, mut yy) = (0.0f32, 0.0f32, 0.0f32);
+    for (k, j) in (a - half..=a + half)
+        .zip(b - half..=b + half)
+        .step_by(stride)
+    {
+        let (x, y) = (wave(k), wave(j));
+        xx += x * x;
+        xy += x * y;
+        yy += y * y;
+    }
+    let scale = (xx * yy).sqrt();
+    (scale > 0.0).then(|| 1.0 - xy / scale)
 }
 
 /// Samples to put over the audio from frame `at` on.
@@ -136,9 +327,35 @@ pub fn shift_voice(
     sample_rate: u32,
     track: &PitchTrack,
     move_at: impl Fn(f64) -> f32,
+    progress: impl FnMut(f64),
+    cancel: &AtomicBool,
+) -> bool {
+    let way = VoiceWay::PRODUCT;
+    shift_voice_as(
+        way,
+        audio,
+        first,
+        sample_rate,
+        track,
+        move_at,
+        progress,
+        cancel,
+    )
+}
+
+/// [`shift_voice`] made another way than the product's.
+#[allow(clippy::too_many_arguments)]
+pub fn shift_voice_as(
+    way: VoiceWay,
+    audio: &mut [Vec<f32>],
+    first: i64,
+    sample_rate: u32,
+    track: &PitchTrack,
+    move_at: impl Fn(f64) -> f32,
     mut progress: impl FnMut(f64),
     cancel: &AtomicBool,
 ) -> bool {
+    let how = way.how();
     let len = audio.first().map_or(0, Vec::len);
     let rate = f64::from(sample_rate);
     let guard = (GUARD_PERIODS * rate / crate::pitch::PITCH_MIN_HZ).ceil() as usize + 2 * TAPS;
@@ -209,11 +426,15 @@ pub fn shift_voice(
         let hi = (chain[chain.len() - 1].to + heard.reach).min(ceiling);
         let moving = Moving::new(lo, hi, (rate / 400.0).max(1.0), &moved);
         if moving.any(lo, hi) {
-            for marks in find_marks(&heard, chain, lo, hi, &moving) {
+            for marks in find_marks(&heard, chain, lo, hi, &moving, &how) {
                 floor = floor.max(marks[marks.len() - 1]);
                 if marks.len() >= 4 {
-                    let (syn, free) = lay_out(&marks, &moved);
-                    patches.extend(overlap_add(heard.audio, &marks, &syn, free, &sinc));
+                    let (mut syn, free) = lay_out(&marks, &moved);
+                    if how.matched {
+                        matched::match_sources(&Mix(heard.audio), &marks, &mut syn);
+                    }
+                    let made = overlap_add(heard.audio, &marks, &syn, free, &sinc, &how);
+                    patches.extend(made);
                 }
             }
         }
@@ -272,7 +493,14 @@ impl Moving {
 /// start and the end of a note, where the detector was not sure, and the gaps) the marks go
 /// on only as long as the wave does come again, and only to a little after the last thing
 /// that moves; the runs after such an end are another piece.
-fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -> Vec<Vec<f64>> {
+fn find_marks(
+    heard: &Heard,
+    chain: &[Run],
+    lo: f64,
+    hi: f64,
+    moving: &Moving,
+    how: &How,
+) -> Vec<Vec<f64>> {
     let audio = heard.audio;
     let points = chain.iter().flat_map(|r| &heard.periods[r.first..=r.last]);
     let (shortest, longest) = points.fold((f64::MAX, 0.0f64), |(a, b), &p| (a.min(p), b.max(p)));
@@ -286,6 +514,9 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
     if e <= s || m1 > audio[0].len() {
         return Vec::new();
     }
+    // Room to look some periods further, as far as there is audio.
+    let more = if how.true_period { 3 * pad } else { 0 };
+    let (m0, m1) = (m0.saturating_sub(more), (m1 + more).min(audio[0].len()));
     let gain = 1.0 / audio.len() as f32;
     let mono: Vec<f32> = (m0..m1)
         .map(|k| {
@@ -297,6 +528,24 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
         let k = chain.partition_point(|r| r.to < x);
         (k < chain.len() && chain[k].from <= x).then_some(k)
     };
+    let twice = match how.true_period {
+        true => hears_twice(&mono, m0, heard, chain),
+        false => Vec::new(),
+    };
+    // The period of the wave itself at `x`, a position inside run `k`: the one the detector
+    // heard, or two of them where the wave takes two to come again.
+    let period_at = |k: usize, x: f64| {
+        let run = &chain[k];
+        let point = ((x - heard.origin) / heard.hop).round();
+        let point = (point.max(run.first as f64) as usize).min(run.last);
+        let both = twice.get(point - chain[0].first) == Some(&true);
+        heard.period(run, x) * if both { 2.0 } else { 1.0 }
+    };
+    let longest = if twice.contains(&true) {
+        2.0 * longest
+    } else {
+        longest
+    };
 
     // How far the wave around `a` comes again near `period` away, `forward` or back, and
     // how alike it is there (1.0: the same wave).
@@ -305,6 +554,14 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
         let half = (period / 2.0).ceil() as usize;
         let low = ((period * SEARCH_LOW).floor() as usize).max(2);
         let high = ((period * SEARCH_HIGH).ceil() as usize).max(low + 2);
+        // Only a step of two periods can ask for more than was mixed: then there is none.
+        let room = match forward {
+            true => mono.len().saturating_sub(c + half + 1),
+            false => c.saturating_sub(half),
+        };
+        if c < half || c + half >= mono.len() || room < high {
+            return (period, 0.0);
+        }
         let stride = (2 * half / COMPARE_SAMPLES).max(1);
         let own: f32 = (c - half..=c + half)
             .step_by(stride)
@@ -348,7 +605,7 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
     // is an octave up for a moment.
     let next = |a: f64, last: f64, forward: bool| -> Option<f64> {
         let last = last.clamp(shortest, longest);
-        let Some(period) = run_at(a).map(|k| heard.period(&chain[k], a)) else {
+        let Some(period) = run_at(a).map(|k| period_at(k, a)) else {
             let (lag, alike) = step(a, last, forward);
             return (alike >= WEAK).then_some(lag);
         };
@@ -386,7 +643,7 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
             }
         }
         let anchor = anchor as f64;
-        let heard_here = heard.period(run, anchor);
+        let heard_here = period_at(seed, anchor);
         let mut back = Vec::new();
         let (mut a, mut lag) = (anchor, heard_here);
         while let Some(d) = next(a, lag, false) {
@@ -408,6 +665,9 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
             marks.push(a);
             seed = seed.max(run_at(a).unwrap_or(seed));
         }
+        if how.centred {
+            centre(&mono, m0, &mut marks, lo, hi);
+        }
         let before = if marks.len() >= 2 {
             marks[1] - marks[0]
         } else {
@@ -421,6 +681,198 @@ fn find_marks(heard: &Heard, chain: &[Run], lo: f64, hi: f64, moving: &Moving) -
         pieces.push(marks);
     }
     pieces
+}
+
+/// For each point of `chain` (from its first run's first point on): whether the wave takes
+/// two of the periods the detector heard there to come again ([`How::true_period`]).
+/// `mono[k - m0]` is the wave at frame `k`.
+///
+/// The detector takes the first lag at which the wave comes again well enough. A vowel whose
+/// second partial is the strongest nearly comes again after half its period (one pulse, and
+/// what rings after it), and is heard an octave up, for a point or for a whole note. What
+/// tells the two apart is how unlike the wave is one detected period on and two: a voice at
+/// the pitch that was heard is as alike two periods on as one; this one is clearly more
+/// alike two periods on. The wave is looked at without its top (under about 3 kHz, at a
+/// quarter of the rate), over three periods, on both sides of the point.
+///
+/// The answer for all the points is the row of ones and twos that costs the least: a point
+/// costs how unlike the wave is one period on, or [`TWICE_CLEARLY`] times how unlike it is
+/// two periods on and [`TWICE_FLOOR`]; a period that jumps from one point to the next costs
+/// [`TWICE_JUMP`]. So a point or two heard an octave away from their neighbours are brought
+/// back also where the wave is changing, and one doubtful point changes nothing.
+fn hears_twice(mono: &[f32], m0: usize, heard: &Heard, chain: &[Run]) -> Vec<bool> {
+    const BY: usize = 4;
+    const LOW_PASS: [f32; 8] = [1.0, 2.0, 3.0, 4.0, 4.0, 3.0, 2.0, 1.0];
+    let low: Vec<f32> = (0..mono.len().saturating_sub(LOW_PASS.len()) / BY)
+        .map(|k| {
+            (LOW_PASS.iter().zip(&mono[k * BY..]))
+                .map(|(t, v)| t * v)
+                .sum()
+        })
+        .collect();
+    let wave = |k: usize| low[k];
+    // How unlike the wave around `c` is the wave near `lag` on or back: the least over the
+    // lags from `from` to `to`, and between two lags where the three around it say so.
+    let least = |c: usize, half: usize, from: usize, to: usize, forward: bool| -> Option<f32> {
+        let at = |d: usize| {
+            let other = if forward { c + d } else { c.checked_sub(d)? };
+            unlike(&wave, low.len(), c, other, half)
+        };
+        let values: Vec<f32> = (from.max(1) - 1..=to + 1).map(at).collect::<Option<_>>()?;
+        let best = (1..values.len() - 1).min_by(|a, b| values[*a].total_cmp(&values[*b]))?;
+        let (p, q, r) = (values[best - 1], values[best], values[best + 1]);
+        let bend = p - 2.0 * q + r;
+        let dip = if bend > 0.0 && q <= p && q <= r {
+            q - (p - r) * (p - r) / (8.0 * bend)
+        } else {
+            q
+        };
+        Some(dip.max(0.0))
+    };
+    // How unlike the wave around a point is one period on and two, the mean of both sides.
+    let unlikes = |point: usize| -> Option<[f32; 2]> {
+        let lag = heard.periods[point] / BY as f64;
+        let frame = heard.origin + point as f64 * heard.hop;
+        let c = ((frame - m0 as f64) / BY as f64).round().max(0.0) as usize;
+        let half = (1.5 * lag).round() as usize;
+        let near = lag.round() as usize;
+        let far = (
+            (2.0 * lag * TWICE_LOW).floor() as usize,
+            (2.0 * lag * TWICE_HIGH).ceil() as usize,
+        );
+        let mut sums = [0.0f32; 2];
+        let mut sides = 0;
+        for forward in [false, true] {
+            let once = least(c, half, near.saturating_sub(1), near + 1, forward);
+            let again = least(c, half, far.0, far.1, forward);
+            if let (Some(once), Some(again)) = (once, again) {
+                sums[0] += once;
+                sums[1] += again;
+                sides += 1;
+            }
+        }
+        (sides > 0).then(|| sums.map(|sum| sum / sides as f32))
+    };
+    let (first, last) = (chain[0].first, chain[chain.len() - 1].last);
+    let points: Vec<usize> = (chain.iter())
+        .flat_map(|run| run.first..=run.last)
+        .collect();
+    // What the row costs up to each point when it ends there on one period and on two, and
+    // for each point which of the two came before it on the cheapest way.
+    let mut cost = [0.0f32, TWICE_JUMP];
+    let mut came: Vec<[bool; 2]> = Vec::with_capacity(points.len());
+    let mut before: Option<f64> = None;
+    for &point in &points {
+        let period = heard.periods[point];
+        let here = match unlikes(point) {
+            Some([once, again]) => [once, TWICE_CLEARLY * again + TWICE_FLOOR],
+            None => [0.0, f32::INFINITY],
+        };
+        let mut now = [0.0f32; 2];
+        let mut from = [false; 2];
+        for to in 0..2 {
+            let way = |was: usize| {
+                let ratio =
+                    before.map_or(1.0, |b| period * (to + 1) as f64 / (b * (was + 1) as f64));
+                let jump = ratio.ln().abs() > TWICE_JUMP_LN;
+                cost[was] + if jump { TWICE_JUMP } else { 0.0 }
+            };
+            let (one, two) = (way(0), way(1));
+            from[to] = two < one;
+            now[to] = one.min(two) + here[to];
+        }
+        cost = now;
+        came.push(from);
+        before = Some(period);
+    }
+    let mut twice = vec![false; last - first + 1];
+    let mut both = cost[1] < cost[0];
+    for (k, &point) in points.iter().enumerate().rev() {
+        twice[point - first] = both;
+        both = came[k][usize::from(both)];
+    }
+    twice
+}
+
+/// Moves the marks of one piece onto the middle of each period's energy, each nearly as far
+/// as its neighbours ([`How::centred`]). `mono[k - m0]` is the wave at frame `k`, a period
+/// and more beyond `lo..=hi`; the marks stay inside `lo..=hi`.
+///
+/// A grain around the middle holds the most of its period whole: what lies at the ends of a
+/// window is shared out between two grains, and those two halves do not meet again as they
+/// parted once the grains are laid at another distance. The middle of a period is the
+/// direction of the mean of its energy laid around a circle, one period a turn. The marks
+/// start as far from where they were as the middles of the whole piece say, and then follow
+/// the middles of [`CENTRE_MARKS`] marks each way, by at most [`CENTRE_STEP`] from mark to
+/// mark, so they still follow the same place of every period.
+fn centre(mono: &[f32], m0: usize, marks: &mut Vec<f64>, lo: f64, hi: f64) {
+    let n = marks.len();
+    if n < 3 {
+        return;
+    }
+    let period = |k: usize| match k {
+        0 => marks[1] - marks[0],
+        k if k + 1 == n => marks[k] - marks[k - 1],
+        k => (marks[k + 1] - marks[k - 1]) / 2.0,
+    };
+    // For each mark: how many frames after it the middle of its period is, and how much of
+    // the period's energy points that way (none where it points no way clearly). Frames,
+    // not a part of the period: a pulse is as far from its mark where a mark is set every
+    // two detected periods.
+    let middles: Vec<(f64, f64)> = (0..n)
+        .map(|k| {
+            let (at, period) = (marks[k], period(k));
+            let first = (at - period / 2.0).ceil().max(m0 as f64) as usize;
+            let (mut re, mut im, mut all) = (0.0f64, 0.0f64, 0.0f64);
+            for t in first..first + period.floor() as usize {
+                let Some(&v) = mono.get(t - m0) else { break };
+                let energy = f64::from(v) * f64::from(v);
+                let angle = std::f64::consts::TAU * (t as f64 - at) / period;
+                re += energy * angle.cos();
+                im += energy * angle.sin();
+                all += energy;
+            }
+            let clear = re.hypot(im);
+            match clear > CENTRE_CLEAR * all {
+                true => (im.atan2(re) / std::f64::consts::TAU * period, clear),
+                false => (0.0, 0.0),
+            }
+        })
+        .collect();
+    // How far the middles of the marks `from..to` are from `after`, each the nearest way
+    // round its period: their mean, the clearer ones counting more.
+    let off = |from: usize, to: usize, after: f64| -> Option<f64> {
+        let (mut sum, mut all) = (0.0f64, 0.0f64);
+        for (k, (middle, clear)) in middles.iter().enumerate().take(to).skip(from) {
+            let step = middle - after;
+            sum += clear * (step - (step / period(k)).round() * period(k));
+            all += clear;
+        }
+        (all > 0.0).then(|| sum / all)
+    };
+    // From the clearest middle to the mean of all. It may be past half a period where the
+    // marks were drifting.
+    let clearest = (middles.iter()).fold((0.0f64, 0.0f64), |a, b| if b.1 > a.1 { *b } else { a });
+    let mut after = clearest.0;
+    after += off(0, n, after).unwrap_or(0.0);
+    let mut kept: Vec<f64> = Vec::with_capacity(n);
+    for (k, mark) in marks.iter().enumerate() {
+        let most = CENTRE_STEP * period(k);
+        let near = (
+            k.saturating_sub(CENTRE_MARKS),
+            (k + CENTRE_MARKS + 1).min(n),
+        );
+        if let Some(step) = off(near.0, near.1, after) {
+            after += step.clamp(-most, most);
+        }
+        let at = mark + after;
+        if at >= lo && at <= hi && kept.last().is_none_or(|last| at > last + 1.0) {
+            kept.push(at);
+        }
+    }
+    if kept.len() >= 2 {
+        *marks = kept;
+    }
 }
 
 /// Where each grain goes. `marks[k]..marks[k + 1]` is one period of the file; over it the voice
@@ -444,20 +896,12 @@ fn lay_out(marks: &[f64], moved: &dyn Fn(f64) -> f64) -> (Vec<Syn>, bool) {
         }
     }
 
-    let mut syn = vec![Syn {
-        at: marks[0],
-        src: 0,
-        stays: true,
-    }];
+    let mut syn = vec![Syn::stayed(marks[0], 0)];
     let mut free = false;
     let mut k = 0;
     while k < n {
         if stays[k] {
-            syn.push(Syn {
-                at: marks[k + 1],
-                src: k + 1,
-                stays: true,
-            });
+            syn.push(Syn::stayed(marks[k + 1], k + 1));
             k += 1;
             continue;
         }
@@ -492,6 +936,7 @@ fn lay_out(marks: &[f64], moved: &dyn Fn(f64) -> f64) -> (Vec<Syn>, bool) {
                     at: marks[i] + part * len,
                     src: if part < 0.5 { i } else { i + 1 },
                     stays: false,
+                    place: i as f64 + part,
                 });
                 next += 1;
             }
@@ -499,17 +944,15 @@ fn lay_out(marks: &[f64], moved: &dyn Fn(f64) -> f64) -> (Vec<Syn>, bool) {
             last = (made, len);
         }
         if lock.is_some() {
-            syn.push(Syn {
-                at: marks[end],
-                src: end,
-                stays: true,
-            });
+            syn.push(Syn::stayed(marks[end], end));
         } else {
             // One more at or after the last mark, so the grains are whole up to it.
+            let past = (next as f64 - done) / last.0;
             syn.push(Syn {
-                at: marks[n] + (next as f64 - done) / last.0 * last.1,
+                at: marks[n] + past * last.1,
                 src: n,
                 stays: false,
+                place: n as f64 + past,
             });
             free = true;
         }
@@ -530,6 +973,7 @@ fn overlap_add(
     syn: &[Syn],
     free: bool,
     sinc: &Sinc,
+    how: &How,
 ) -> Vec<Patch> {
     let n = marks.len() - 1;
     let len = audio[0].len();
@@ -547,6 +991,25 @@ fn overlap_add(
             marks[j + 1] - marks[j]
         }
     };
+    // How far the window of grain `i`, taken around mark `src`, goes each way: over the
+    // period before the mark and the one after it. With `how.reaching`, on a side where the
+    // grain or the one beside it moved, it goes to that grain and no further: where grains
+    // are laid nearer than a period their windows sum to one, and where they are laid
+    // further apart each is as it was.
+    let sides = |i: usize, src: usize| -> (f64, f64) {
+        let grain = &syn[i];
+        let (mut rise, mut fall) = (before(src), after(src));
+        if how.reaching {
+            let moved = |other: &&Syn| !(other.stays && grain.stays);
+            if let Some(prev) = i.checked_sub(1).map(|p| &syn[p]).filter(moved) {
+                rise = rise.min(grain.at - prev.at);
+            }
+            if let Some(next) = syn.get(i + 1).filter(moved) {
+                fall = fall.min(next.at - grain.at);
+            }
+        }
+        (rise.max(f64::MIN_POSITIVE), fall.max(f64::MIN_POSITIVE))
+    };
     let lo = marks[0].floor().max(0.0) as usize;
     let last = syn[syn.len() - 1];
     let hi = ((last.at + after(last.src)).ceil() as usize + 1).min(len);
@@ -555,16 +1018,8 @@ fn overlap_add(
     let mut touched = vec![false; n];
 
     for (i, grain) in syn.iter().enumerate() {
-        let (rise, fall) = (before(grain.src), after(grain.src));
-        let (start, end) = (grain.at - rise, grain.at + fall);
-        let t0 = (start.floor() as i64 + 1).max(lo as i64) as usize;
-        let t1 = (end.ceil() as usize).min(hi);
         if grain.stays {
             stayed[grain.src] = true;
-        } else {
-            let a = marks.partition_point(|&m| m <= start).saturating_sub(1);
-            let b = marks.partition_point(|&m| m < end).min(n);
-            touched[a.min(n)..b].fill(true);
         }
         let gain = if grain.stays {
             1.0
@@ -576,33 +1031,58 @@ fn overlap_add(
             } else {
                 2.0
             };
-            let ratio = (next - prev) / spans / ((rise + fall) / 2.0);
+            let period = (before(grain.src) + after(grain.src)) / 2.0;
+            let ratio = (next - prev) / spans / period;
             let ratio = ratio.clamp(1.0 / MOST_RATIO, MOST_RATIO);
             ratio.sqrt() * (1.0 + LOSS * (1.0 - 2f64.powf(-12.0 * ratio.log2().abs())))
         };
-        // Output frame `t` holds the file's frame `t + shift`.
-        let shift = marks[grain.src] - grain.at;
-        let whole = shift.floor();
-        let mut phase = ((shift - whole) * PHASES as f64).round() as usize;
-        let mut offset = whole as i64;
-        if phase == PHASES {
-            phase = 0;
-            offset += 1;
-        }
-        let taps = &sinc.taps[phase];
-        for t in t0..t1 {
-            let u = t as f64 - grain.at;
-            let over = if u < 0.0 { rise } else { fall };
-            let window = (0.5 + 0.5 * (std::f64::consts::PI * u / over).cos()) * gain;
-            let window = window as f32;
-            let k = t as i64 + offset;
-            for (c, out) in audio.iter().zip(sum.iter_mut()) {
-                let v = if grain.stays || phase == 0 {
-                    usize::try_from(k).ok().and_then(|k| c.get(k)).copied()
-                } else {
-                    Some(sinc.at(c, k, taps))
-                };
-                out[t - lo] += window * v.unwrap_or(0.0);
+        // What is laid at `grain.at`: the period around one mark, or (`how.blended`) the two
+        // periods the place lies between, each as much as the place is near it.
+        let part = grain.place - grain.place.floor();
+        let laid = match how.blended && !grain.stays && grain.place < n as f64 {
+            true => [
+                (grain.place as usize, 1.0 - part),
+                (grain.place as usize + 1, part),
+            ],
+            false => [(grain.src, 1.0), (grain.src, 0.0)],
+        };
+        for (src, share) in laid {
+            if share <= 0.0 {
+                continue;
+            }
+            let (rise, fall) = sides(i, src);
+            let (start, end) = (grain.at - rise, grain.at + fall);
+            let t0 = (start.floor() as i64 + 1).max(lo as i64) as usize;
+            let t1 = (end.ceil() as usize).min(hi);
+            if !grain.stays {
+                let a = marks.partition_point(|&m| m <= start).saturating_sub(1);
+                let b = marks.partition_point(|&m| m < end).min(n);
+                touched[a.min(n)..b].fill(true);
+            }
+            // Output frame `t` holds the file's frame `t + shift`.
+            let shift = marks[src] - grain.at;
+            let whole = shift.floor();
+            let mut phase = ((shift - whole) * PHASES as f64).round() as usize;
+            let mut offset = whole as i64;
+            if phase == PHASES {
+                phase = 0;
+                offset += 1;
+            }
+            let taps = &sinc.taps[phase];
+            for t in t0..t1 {
+                let u = t as f64 - grain.at;
+                let over = if u < 0.0 { rise } else { fall };
+                let window = (0.5 + 0.5 * (std::f64::consts::PI * u / over).cos()) * gain * share;
+                let window = window as f32;
+                let k = t as i64 + offset;
+                for (c, out) in audio.iter().zip(sum.iter_mut()) {
+                    let v = if grain.stays || phase == 0 {
+                        usize::try_from(k).ok().and_then(|k| c.get(k)).copied()
+                    } else {
+                        Some(sinc.at(c, k, taps))
+                    };
+                    out[t - lo] += window * v.unwrap_or(0.0);
+                }
             }
         }
     }
@@ -733,7 +1213,8 @@ mod tests {
         let (mut syn, _) = lay_out(&m, &|_| 0.0);
         // Not marked as staying, so the sum is asked for.
         syn.iter_mut().skip(1).for_each(|s| s.stays = false);
-        let patches = overlap_add(&audio, &m, &syn, false, &Sinc::new());
+        let how = VoiceWay::First.how();
+        let patches = overlap_add(&audio, &m, &syn, false, &Sinc::new(), &how);
         assert_eq!(patches.len(), 1);
         let p = &patches[0];
         // Whole from the second mark to the last.
@@ -830,5 +1311,208 @@ mod tests {
             );
         }
         assert_eq!(sinc.at(&x, 200, &sinc.taps[0]), x[200]);
+    }
+
+    /// Pulses every `period` frames from frame 1000 on, each ringing at `ring` frames a
+    /// turn and, shorter, at 30 frames a turn. `turns(k)`: how loud pulse `k` is.
+    fn pulses(len: usize, period: f64, ring: f64, turns: impl Fn(usize) -> f64) -> Vec<f32> {
+        let mut x = vec![0.0f64; len];
+        let mut k = 0;
+        while 1000.0 + k as f64 * period < len as f64 {
+            let at = 1000.0 + k as f64 * period;
+            for (t, v) in x.iter_mut().enumerate().skip(at.ceil() as usize) {
+                let after = t as f64 - at;
+                if after > 12.0 * ring {
+                    break;
+                }
+                *v += turns(k)
+                    * ((-after / 100.0).exp() * (std::f64::consts::TAU * after / ring).sin()
+                        + 0.6
+                            * (-after / 20.0).exp()
+                            * (std::f64::consts::TAU * after / 30.0).sin());
+            }
+            k += 1;
+        }
+        x.into_iter().map(|v| (v * 0.3) as f32).collect()
+    }
+
+    /// Whether each point of a voice from frame 4800 to frame 52800 has two of the periods
+    /// `heard(point)` to its own.
+    fn twice_of(mono: &[f32], heard: impl Fn(usize) -> f64) -> Vec<bool> {
+        let periods: Vec<f64> = (0..120).map(heard).collect();
+        let audio = [mono.to_vec()];
+        let run = Run {
+            from: 4800.0,
+            to: 52_800.0,
+            first: 10,
+            last: 110,
+        };
+        let heard = Heard {
+            audio: &audio,
+            periods: &periods,
+            origin: 0.0,
+            hop: 480.0,
+            reach: 4800.0,
+        };
+        hears_twice(mono, 0, &heard, &[run])
+    }
+
+    #[test]
+    fn a_pulse_and_its_ring_heard_as_two_periods_are_one() {
+        // One pulse every 146 frames that rings 73 frames a turn: the wave nearly comes
+        // again after 73 frames, and that is what the detector hears.
+        let mono = pulses(60_000, 146.0, 73.0, |_| 1.0);
+        assert!(twice_of(&mono, |_| 73.0).iter().all(|twice| *twice));
+        // Heard as it is, it is as it was heard.
+        assert!(twice_of(&mono, |_| 146.0).iter().all(|twice| !*twice));
+        // Two points heard an octave up among points heard right: only those two.
+        let twice = twice_of(&mono, |point| {
+            if point == 50 || point == 51 {
+                73.0
+            } else {
+                146.0
+            }
+        });
+        for (i, twice) in twice.iter().enumerate() {
+            assert_eq!(*twice, i == 40 || i == 41, "point {}", i + 10);
+        }
+    }
+
+    #[test]
+    fn two_pulses_that_are_not_quite_alike_stay_two_periods() {
+        // Every second pulse a tenth quieter: each is a period still.
+        let mono = pulses(60_000, 146.0, 41.0, |k| if k % 2 == 0 { 1.0 } else { 0.9 });
+        assert!(twice_of(&mono, |_| 146.0).iter().all(|twice| !*twice));
+    }
+
+    #[test]
+    fn marks_are_moved_onto_the_middle_of_the_energy() {
+        let mono = pulses(30_000, 200.0, 20.0, |_| 1.0);
+        // The energy of a pulse dies away: its middle is a little after the pulse, where the
+        // mean of the energy points when one period (from the pulse at 5000 on) is a turn.
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for t in 0..200 {
+            let energy = f64::from(mono[5000 + t]).powi(2);
+            let angle = std::f64::consts::TAU * t as f64 / 200.0;
+            (re, im) = (re + energy * angle.cos(), im + energy * angle.sin());
+        }
+        let after = im.atan2(re) / std::f64::consts::TAU * 200.0;
+        assert!(after > 5.0 && after < 60.0, "{after}");
+        let mut marks: Vec<f64> = (5..120).map(|k| 1000.0 + k as f64 * 200.0 + 60.0).collect();
+        let before = marks.clone();
+        centre(&mono, 0, &mut marks, 0.0, 30_000.0);
+        assert_eq!(marks.len(), before.len());
+        for (k, (now, was)) in marks.iter().zip(&before).enumerate() {
+            let middle = was - 60.0 + after;
+            assert!((now - middle).abs() < 1.5, "mark {k}: {now} for {middle}");
+        }
+        // Marks that are there stay there, and marks that would leave the piece are left out.
+        let there = marks.clone();
+        centre(&mono, 0, &mut marks, 0.0, 30_000.0);
+        for (now, was) in marks.iter().zip(&there) {
+            assert!((now - was).abs() < 1.0, "{now} {was}");
+        }
+        let mut late = before.clone();
+        centre(&mono, 0, &mut late, before[0] - 20.0, 30_000.0);
+        assert_eq!(late.len(), before.len() - 1);
+        assert!(late.windows(2).all(|pair| pair[1] > pair[0]));
+    }
+
+    #[test]
+    fn marks_move_as_far_where_every_second_pulse_is_marked() {
+        // Short pulses 200 frames apart, every second one lower. First every pulse has a
+        // mark, then every loud one (as where the wave takes two detected periods to come
+        // again): the pulse is as far from its mark in both.
+        let pulse = |k: usize| 1000.0 + k as f64 * 200.0;
+        let mut mono = vec![0.0f32; 40_000];
+        for k in 0..190 {
+            let loud = if k % 2 == 0 { 1.0 } else { 0.6 };
+            for t in 0..80 {
+                let ring = (-(t as f64) / 12.0).exp() * (t as f64 * 0.3).sin();
+                mono[pulse(k) as usize + t] += (loud * ring) as f32;
+            }
+        }
+        let before: Vec<f64> = (10..60)
+            .map(pulse)
+            .chain((30..90).map(|k| pulse(2 * k)))
+            .map(|at| at + 60.0)
+            .collect();
+        let mut marks = before.clone();
+        centre(&mono, 0, &mut marks, 0.0, 40_000.0);
+        assert_eq!(marks.len(), before.len());
+        let moved: Vec<f64> = marks
+            .iter()
+            .zip(&before)
+            .map(|(now, was)| now - was)
+            .collect();
+        let (least, most) =
+            (moved.iter()).fold((f64::MAX, f64::MIN), |(a, b), m| (a.min(*m), b.max(*m)));
+        assert!(
+            most - least < 3.0 && (most + 54.0).abs() < 4.0,
+            "{least} {most}"
+        );
+    }
+
+    /// A wave of ones with a move of `semitones` in its middle, laid `how`: the least and
+    /// the most of what is laid where the move stands still.
+    fn laid_ones(semitones: f64, how: &How) -> (f32, f32) {
+        let audio = vec![vec![1.0f32; 60_000]];
+        let m = marks(218.2, 200);
+        let (syn, free) = lay_out(&m, &bump(m[40], m[120], semitones));
+        let patches = overlap_add(&audio, &m, &syn, free, &Sinc::new(), how);
+        assert_eq!(patches.len(), 1);
+        let p = &patches[0];
+        let steady = &p.channels[0][m[60] as usize - p.at..m[100] as usize - p.at];
+        let least = steady.iter().copied().fold(f32::MAX, f32::min);
+        let most = steady.iter().copied().fold(f32::MIN, f32::max);
+        (least, most)
+    }
+
+    #[test]
+    fn windows_that_reach_to_their_neighbours_sum_to_one() {
+        // Laid nearer than they were taken, the windows of the first engine sum to more
+        // between two grains than on them.
+        for semitones in [1.0, 2.0] {
+            let (least, most) = laid_ones(semitones, &VoiceWay::First.how());
+            assert!(most > least * 1.01, "{semitones}: {least} {most}");
+        }
+        for semitones in [0.5, 1.0, 2.0, 4.0, 7.0] {
+            let (least, most) = laid_ones(semitones, &VoiceWay::Centred.how());
+            assert!(most < least * 1.0001, "{semitones}: {least} {most}");
+        }
+        // Laid further apart, each window is as it was.
+        let first = laid_ones(-3.0, &VoiceWay::First.how());
+        assert_eq!(laid_ones(-3.0, &VoiceWay::Centred.how()), first);
+    }
+
+    /// 220 Hz and two of its partials: the same wave every 48000 / 220 frames.
+    fn steady(len: usize) -> Vec<Vec<f32>> {
+        let one = (0..len)
+            .map(|i| {
+                let turn = i as f64 / 48_000.0 * 220.0 * std::f64::consts::TAU;
+                (turn.sin() * 0.4 + (3.0 * turn).sin() * 0.2 + (9.0 * turn).sin() * 0.1) as f32
+            })
+            .collect();
+        vec![one]
+    }
+
+    #[test]
+    fn a_blend_of_two_periods_that_are_the_same_is_that_period() {
+        let audio = steady(60_000);
+        let m = marks(48_000.0 / 220.0, 200);
+        for semitones in [1.0, -2.0] {
+            let (syn, free) = lay_out(&m, &bump(m[40], m[120], semitones));
+            let lay = |way: VoiceWay| {
+                let patches = overlap_add(&audio, &m, &syn, free, &Sinc::new(), &way.how());
+                assert_eq!(patches.len(), 1);
+                patches.into_iter().next().unwrap()
+            };
+            let (plain, blended) = (lay(VoiceWay::TruePeriod), lay(VoiceWay::Blended));
+            assert_eq!(plain.at, blended.at);
+            let worst = (plain.channels[0].iter().zip(&blended.channels[0]))
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f32::max);
+            assert!(worst < 5e-3, "{semitones}: {worst}");
+        }
     }
 }

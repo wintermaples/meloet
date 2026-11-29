@@ -23,9 +23,10 @@ pub use live::LivePitch;
 pub use pitch::{
     PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_VERSION, PitchTrack, Yin, note_of_hz, track_pitch,
 };
-pub use psola::{PSOLA_VERSION, shift_voice};
+pub use psola::{PSOLA_VERSION, VoiceWay, shift_voice, shift_voice_as};
 pub use render::{
     RENDER_STEP, RenderError, render, render_bent, render_fixed, render_tuned, render_voice,
+    render_voice_as,
 };
 pub use tune::{TUNE_VERSION, Tune, TuneCurve, tune_curve};
 

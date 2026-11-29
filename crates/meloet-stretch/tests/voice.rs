@@ -4,10 +4,11 @@
 
 mod common;
 
-use common::voice::{Sound, band_db, rms_db, sing};
+use common::voice::{Sound, band_db, hz_of, rms_db, sing};
 use common::*;
 use meloet_stretch::{
-    Fix, PitchTrack, Preset, RenderError, Stretcher, Tune, render_fixed, render_voice, track_pitch,
+    Fix, PitchTrack, Preset, RenderError, Stretcher, Tune, VoiceWay, render_fixed, render_voice,
+    render_voice_as, track_pitch,
 };
 use std::convert::Infallible;
 use std::sync::atomic::AtomicBool;
@@ -75,7 +76,14 @@ fn mean_note(track: &PitchTrack, from: f64, to: f64) -> f64 {
     notes.iter().sum::<f64>() / notes.len() as f64
 }
 
-fn made(file: &[Vec<f32>], fixes: &[Fix], tune: Option<&Tune>) -> Vec<Vec<f32>> {
+/// The clip made `way`, moved as a whole by `transpose` semitones.
+fn made_as(
+    way: VoiceWay,
+    file: &[Vec<f32>],
+    fixes: &[Fix],
+    tune: Option<&Tune>,
+    transpose: f32,
+) -> Vec<Vec<f32>> {
     let frames = file[0].len() as u64;
     let mut out = vec![Vec::with_capacity(frames as usize); file.len()];
     let write = |block: &[&[f32]]| {
@@ -85,13 +93,15 @@ fn made(file: &[Vec<f32>], fixes: &[Fix], tune: Option<&Tune>) -> Vec<Vec<f32>> 
         }
         Ok(())
     };
-    let done: Result<(), RenderError<Infallible>> = render_voice(
+    let done: Result<(), RenderError<Infallible>> = render_voice_as(
+        way,
         file.len(),
         frames,
         0,
         RATE,
         fixes,
         tune,
+        transpose,
         read_from(file),
         write,
         |_| {},
@@ -101,8 +111,36 @@ fn made(file: &[Vec<f32>], fixes: &[Fix], tune: Option<&Tune>) -> Vec<Vec<f32>> 
     out
 }
 
+fn made(file: &[Vec<f32>], fixes: &[Fix], tune: Option<&Tune>) -> Vec<Vec<f32>> {
+    made_as(VoiceWay::PRODUCT, file, fixes, tune, 0.0)
+}
+
+fn fixed_as(way: VoiceWay, file: &[f32], fixes: &[Fix]) -> Vec<f32> {
+    made_as(way, &[file.to_vec()], fixes, None, 0.0).remove(0)
+}
+
 fn fixed(file: &[f32], fixes: &[Fix]) -> Vec<f32> {
-    made(&[file.to_vec()], fixes, None).remove(0)
+    fixed_as(VoiceWay::PRODUCT, file, fixes)
+}
+
+/// How alike the wave around frame `t` is with the wave near `lag` frames on (the best
+/// within 6 %), over half of `lag` each way: 1.0 the same wave.
+fn alike(x: &[f32], t: usize, lag: f64) -> f64 {
+    let half = (lag / 2.0).round() as usize;
+    let a = &x[t - half..=t + half];
+    let own: f64 = a.iter().map(|v| f64::from(*v).powi(2)).sum();
+    let mut best = -1.0f64;
+    for d in (lag * 0.94).floor() as usize..=(lag * 1.06).ceil() as usize {
+        let b = &x[t + d - half..=t + d + half];
+        let (xy, yy) = (a.iter().zip(b)).fold((0.0, 0.0), |(xy, yy), (p, q)| {
+            (
+                xy + f64::from(*p) * f64::from(*q),
+                yy + f64::from(*q).powi(2),
+            )
+        });
+        best = best.max(xy / (own * yy).sqrt().max(1e-30));
+    }
+    best
 }
 
 /// The same through the stretcher, as a clip that is also stretched or transposed is made.
@@ -148,18 +186,20 @@ fn first_difference(a: &[f32], b: &[f32]) -> Option<usize> {
 fn a_moved_note_lands_within_a_few_cents() {
     let file = voice();
     let before = pitch_of(&file);
-    for note in [NOTE_A, NOTE_C] {
-        let was = mean_note(&before, note.0 + 0.15, note.1 - 0.15);
-        for cents in [100.0f32, -100.0, 200.0, -200.0, -500.0, -1200.0] {
-            let out = fixed(&file, &[fix(note, cents / 100.0)]);
-            assert!(out.iter().all(|s| s.is_finite()));
-            let is = mean_note(&pitch_of(&out), note.0 + 0.15, note.1 - 0.15);
-            let off = (is - was) * 100.0 - f64::from(cents);
-            println!(
-                "note at {:.2} s, {cents:+} cents: off by {off:+.2} cents",
-                note.0
-            );
-            assert!(off.abs() < 3.0, "{cents}: off by {off}");
+    for way in VoiceWay::ALL {
+        for note in [NOTE_A, NOTE_C] {
+            let was = mean_note(&before, note.0 + 0.15, note.1 - 0.15);
+            for cents in [100.0f32, -100.0, 200.0, -200.0, -500.0, -1200.0] {
+                let out = fixed_as(way, &file, &[fix(note, cents / 100.0)]);
+                assert!(out.iter().all(|s| s.is_finite()));
+                let is = mean_note(&pitch_of(&out), note.0 + 0.15, note.1 - 0.15);
+                let off = (is - was) * 100.0 - f64::from(cents);
+                println!(
+                    "{way:?}: note at {:.2} s, {cents:+} cents: off by {off:+.2} cents",
+                    note.0
+                );
+                assert!(off.abs() < 3.0, "{way:?}, {cents}: off by {off}");
+            }
         }
     }
 }
@@ -181,8 +221,10 @@ fn the_stretcher_lands_within_a_few_cents_too() {
 #[test]
 fn nothing_to_move_gives_the_file_back() {
     let file = voice();
-    assert_eq!(fixed(&file, &[]), file);
-    assert_eq!(fixed(&file, &[fix(NOTE_B, 0.0)]), file);
+    for way in VoiceWay::ALL {
+        assert_eq!(fixed_as(way, &file, &[]), file);
+        assert_eq!(fixed_as(way, &file, &[fix(NOTE_B, 0.0)]), file);
+    }
     // A voice already on the notes of the scale: 「音程を寄せる」 has nothing to do.
     let straight = sing(SR, at(1.5), |t| match t {
         t if t < 0.2 || t > 1.2 => Sound::Silence,
@@ -207,22 +249,24 @@ fn nothing_to_move_gives_the_file_back() {
 #[test]
 fn the_neighbours_of_a_moved_note_keep_their_samples() {
     let file = voice();
-    // The last note, alone between silences: only it changes.
-    let out = fixed(&file, &[fix(NOTE_C, 2.0)]);
-    assert_eq!(out[..at(2.0)], file[..at(2.0)]);
-    assert_eq!(out[at(2.95)..], file[at(2.95)..]);
-    assert_ne!(out[at(2.2)..at(2.7)], file[at(2.2)..at(2.7)]);
+    for way in VoiceWay::ALL {
+        // The last note, alone between silences: only it changes.
+        let out = fixed_as(way, &file, &[fix(NOTE_C, 2.0)]);
+        assert_eq!(out[..at(2.0)], file[..at(2.0)]);
+        assert_eq!(out[at(2.95)..], file[at(2.95)..]);
+        assert_ne!(out[at(2.2)..at(2.7)], file[at(2.2)..at(2.7)]);
 
-    // The middle note: the note sung right before it is the file's until the slide, and the
-    // "s" and the note after it are the file's.
-    let out = fixed(&file, &[fix(NOTE_B, -2.0)]);
-    let from = first_difference(&out, &file).unwrap();
-    println!(
-        "the first sample that differs is at {:.3} s",
-        from as f64 / SR
-    );
-    assert!(from > at(0.85), "{from}");
-    assert_eq!(out[at(1.83)..], file[at(1.83)..]);
+        // The middle note: the note sung right before it is the file's until the slide, and
+        // the "s" and the note after it are the file's.
+        let out = fixed_as(way, &file, &[fix(NOTE_B, -2.0)]);
+        let from = first_difference(&out, &file).unwrap();
+        println!(
+            "{way:?}: the first sample that differs is at {:.3} s",
+            from as f64 / SR
+        );
+        assert!(from > at(0.85), "{way:?}: {from}");
+        assert_eq!(out[at(1.83)..], file[at(1.83)..]);
+    }
 
     // The first note: after a small move the note sung right after it comes back to the
     // file's samples; after a large one it may stay the same voice a part of a period early
@@ -257,18 +301,20 @@ fn no_clicks_at_the_seams() {
         (NOTE_C, -2.0),
         (NOTE_C, 12.0),
     ] {
-        let out = fixed(&file, &[fix(note, semitones)]);
-        assert!(out.iter().all(|s| s.is_finite()));
-        // Around the ends of the note, where the made samples meet the file's.
-        for edge in [note.0, note.1] {
-            let got = steepest(&out[at(edge - 0.15)..at(edge + 0.15)]);
-            println!(
-                "{semitones:+} at {edge:.2} s: steepest step {got:.4} (the file's {steep:.4})"
-            );
-            assert!(
-                got < steep * 1.6,
-                "{semitones} at {edge}: {got} over {steep}"
-            );
+        for way in VoiceWay::ALL {
+            let out = fixed_as(way, &file, &[fix(note, semitones)]);
+            assert!(out.iter().all(|s| s.is_finite()));
+            // Around the ends of the note, where the made samples meet the file's.
+            for edge in [note.0, note.1] {
+                let got = steepest(&out[at(edge - 0.15)..at(edge + 0.15)]);
+                println!(
+                    "{way:?}: {semitones:+} at {edge:.2} s: steepest step {got:.4} (the file's {steep:.4})"
+                );
+                assert!(
+                    got < steep * 1.6,
+                    "{way:?}, {semitones} at {edge}: {got} over {steep}"
+                );
+            }
         }
     }
 }
@@ -388,6 +434,104 @@ fn a_tuned_voice_comes_to_the_scale() {
     assert_eq!(out[at(1.5)..], file[at(1.5)..]);
 }
 
+/// The second partial of a note a little above E (64.7) lies on the first resonance of the
+/// made voice (700 Hz):
+/// the wave nearly comes again after half a period, and the detector hears the note an
+/// octave up. With marks half a period apart the two halves of each period keep taking
+/// turns at the pace of the file while the grains are laid at the new one: only what the
+/// halves have in common moves, the note's own partial stays where it was sung, and the two
+/// beat against each other.
+#[test]
+fn a_note_heard_an_octave_up_is_not_broken_up() {
+    let file = sing(SR, at(1.6), |t| match t {
+        t if t < 0.2 || t > 1.4 => Sound::Silence,
+        _ => Sound::Note(64.7),
+    });
+    // If the detector ever hears this note where it is, this test says nothing any more.
+    let heard = mean_note(&pitch_of(&file), 0.4, 1.2);
+    assert!((heard - 76.7).abs() < 0.1, "{heard}");
+    let period = SR / hz_of(64.7);
+    let moments = || (at(0.45)..at(1.15)).step_by(120);
+    let sung = (moments().map(|t| alike(&file, t, period))).fold(1.0, f64::min);
+    assert!(sung > 0.99, "{sung}");
+    for semitones in [1.0f32, 2.0, -2.0, -5.0] {
+        let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+        for way in VoiceWay::ALL {
+            let out = fixed_as(way, &file, &[fix((0.15, 1.45), semitones)]);
+            // One period on, at every moment of the note: the same wave.
+            let least = (moments().map(|t| alike(&out, t, period / ratio))).fold(1.0, f64::min);
+            // The note itself, not its second partial alone.
+            let hz = peak_freq(&out[at(0.5)..at(1.1)], 250.0, 420.0);
+            let off = 1200.0 * (hz / (hz_of(64.7) * ratio)).log2();
+            println!("{way:?}, {semitones:+}: least alike {least:.3}, {off:+.1} cents");
+            match way {
+                VoiceWay::First => assert!(off.abs() > 50.0, "{semitones}: {off}"),
+                _ => {
+                    assert!(least > 0.99, "{way:?}, {semitones}: {least}");
+                    assert!(off.abs() < 2.0, "{way:?}, {semitones}: {off}");
+                }
+            }
+        }
+    }
+}
+
+/// A clip moved as a whole: every voiced part moves by that much (and by its fixes and its
+/// tune), and what has no pitch is the file's samples.
+#[test]
+fn a_clip_moved_as_a_whole_moves_its_voice_and_keeps_the_rest() {
+    let file = voice();
+    let before = pitch_of(&file);
+    let notes = [(0.35, 0.85), (1.3, 1.7), (2.2, 2.7)];
+    for way in VoiceWay::ALL {
+        for transpose in [3.0f32, -4.0] {
+            let out = made_as(way, std::slice::from_ref(&file), &[], None, transpose).remove(0);
+            assert!(out.iter().all(|s| s.is_finite()));
+            let after = pitch_of(&out);
+            for (from, to) in notes {
+                let moved = (mean_note(&after, from, to) - mean_note(&before, from, to)) * 100.0;
+                let off = moved - f64::from(transpose) * 100.0;
+                println!("{way:?}, {transpose:+}: the note at {from} s is off by {off:+.2} cents");
+                assert!(off.abs() < 4.0, "{way:?}, {transpose} at {from}: {off}");
+            }
+            // The silences and the "s".
+            assert_eq!(out[..at(0.18)], file[..at(0.18)]);
+            assert_eq!(out[at(1.84)..at(2.0)], file[at(1.84)..at(2.0)]);
+            assert_eq!(out[at(2.95)..], file[at(2.95)..]);
+        }
+    }
+    // A fix on top of it.
+    let out = made_as(
+        VoiceWay::PRODUCT,
+        std::slice::from_ref(&file),
+        &[fix(NOTE_C, 1.0)],
+        None,
+        3.0,
+    );
+    let after = pitch_of(&out[0]);
+    for ((from, to), cents) in notes.iter().zip([300.0, 300.0, 400.0]) {
+        let moved = (mean_note(&after, *from, *to) - mean_note(&before, *from, *to)) * 100.0;
+        assert!(
+            (moved - cents).abs() < 4.0,
+            "at {from}: {moved} for {cents}"
+        );
+    }
+    // A tune on top of it: 30 cents under C, two semitones up, is 30 cents under D.
+    let flat = sing(SR, at(1.6), |t| match t {
+        t if t < 0.2 || t > 1.4 => Sound::Silence,
+        _ => Sound::Note(59.7),
+    });
+    let tune = Tune {
+        scale: [
+            true, false, true, false, true, true, false, true, false, true, false, true,
+        ],
+        strength: 1.0,
+        transpose: 2.0,
+    };
+    let out = made_as(VoiceWay::PRODUCT, &[flat], &[], Some(&tune), 2.0).remove(0);
+    let is = mean_note(&pitch_of(&out), 0.4, 1.2);
+    assert!((is - 62.0).abs() < 0.03, "{is}");
+}
+
 /// Three minutes of singing with a fix on every other note. `--release -- --ignored --nocapture`.
 #[test]
 #[ignore]
@@ -428,6 +572,7 @@ fn three_minutes_are_made_in_a_moment() {
             RATE,
             fixes,
             tune,
+            0.0,
             read_from(&file),
             |block: &[&[f32]]| {
                 frames_out += block[0].len();

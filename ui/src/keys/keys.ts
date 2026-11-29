@@ -86,7 +86,9 @@ export type KeyAction =
   // The undo history band (spec 4). ↑ goes to a newer step (the row above), ↓ to an older one. Home goes to the current step, Enter undoes back to here.
   | { kind: "historyStep"; delta: 1 | -1 }
   | { kind: "historyHome" }
-  | { kind: "historyConfirm" };
+  | { kind: "historyConfirm" }
+  /** Mod Shift P: open or close the command palette (round 14 F1). */
+  | { kind: "palette" };
 
 const TOOL_DIGITS: Record<string, "select" | "draw" | "erase"> = { "1": "select", "2": "draw", "3": "erase" };
 const NUDGES: Record<string, { steps: number; keys: number }> = {
@@ -155,7 +157,7 @@ export function keyAction(k: KeyInput, typing: boolean, platform: Platform, cont
     const zoom = k.alt ? null : zoomKey(k);
     if (zoom) return { kind: "zoom", delta: zoom };
     const l = k.alt ? null : letter(k);
-    if (k.shift) return l === "z" ? { kind: "redo" } : l === "s" ? { kind: "saveSongAs" } : l === "e" ? { kind: "export" } : null;
+    if (k.shift) return l === "z" ? { kind: "redo" } : l === "s" ? { kind: "saveSongAs" } : l === "e" ? { kind: "export" } : l === "p" ? { kind: "palette" } : null;
     if (l === "n") return { kind: "newSong" };
     if (l === "o") return { kind: "openSong" };
     if (l === "s") return { kind: "saveSong" };

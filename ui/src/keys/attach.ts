@@ -41,6 +41,7 @@ import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../components/timeline/pick";
 import { knobEsc } from "../components/knobs/learnMenu";
 import { closeMenu, menuVisible } from "../lib/menu";
+import { togglePalette } from "../components/palette/palette.svelte";
 import { hideTip, tipVisible } from "../lib/tip.svelte";
 import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";
@@ -313,7 +314,8 @@ function screenOnly(action: KeyAction): boolean {
     action.kind === "menuBar" ||
     action.kind === "renameTrack" ||
     action.kind === "historyStep" ||
-    action.kind === "historyHome"
+    action.kind === "historyHome" ||
+    action.kind === "palette"
   );
 }
 
@@ -389,6 +391,9 @@ export function runKeyAction(
     case "typedKeys":
       switchTypedKeys(!state.keyboards.typedKeys, { ...typedDeps(deps), send: (c) => deps.send(c) });
       return true;
+    case "palette":
+      togglePalette();
+      return true;
   }
   const c = keyCommand(action, state, deps, toPianoRoll);
   if (c) deps.send(c);
@@ -430,6 +435,7 @@ const WITH_MOD = new Set<KeyAction["kind"]>([
   "joinClips",
   "repeatClips",
   "typedKeys",
+  "palette",
 ]);
 
 /**

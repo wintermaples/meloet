@@ -91,6 +91,7 @@ export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
   zoom: [row("view", ["menu.zoomIn", "menu.zoomOut"], (k) => or(k.mod(t("key.zoomIn")), k.mod(t("key.zoomOut"))))],
   scale: [row("view", "menu.scale", (k) => or(k.modAlt("1"), "2"))],
   menuBar: [row("view", "keyList.menuBar", () => t("key.f10"))],
+  palette: [row("view", "menu.palette", (k) => k.modShift(t("key.palette")))],
 };
 
 /** Keys spec 4 lists that are taken outside keys.ts (the timeline, the mixer, the parameters panel, drags, boxes, windows and dialogs). */

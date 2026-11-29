@@ -136,6 +136,9 @@ BOARDS = {
     # The key list (round 12 G1; no mock board).
     "keyList": None,
     "keyListFiltered": None,
+    # Round 14 F1: the command palette (no mock board).
+    "r14Palette": None,
+    "r14PaletteTyped": None,
     # The parameters panel and the effects in the shelf.
     "paramsDelay": "R6-Delay",
     "shelfEffects": None,
@@ -421,6 +424,16 @@ BOARDS = {
     "r13V3Menu": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
+# Round 14 F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
+PALETTE = """
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "P", code: "KeyP", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+await new Promise((r) => setTimeout(r, 300));
+const input = document.querySelector('[data-test="palette-search"]');
+input.value = "%s";
+input.dispatchEvent(new Event("input", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 300));
+"""
+
 TYPE_KEY_FILTER = """
 const input = document.querySelector('[data-test="keylist-search"]');
 input.value = "%s";
@@ -974,6 +987,8 @@ CLICKS = {
     # Help ▸ the key list, and the same with 「ループ」 typed in its filter box.
     "keyList": ("tracks6", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]')),
     "keyListFiltered": ("tracks6", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]', "js:" + TYPE_KEY_FILTER % "ループ")),
+    "r14Palette": ("tracks6", "js:" + PALETTE % ""),
+    "r14PaletteTyped": ("tracks6", "js:" + PALETTE % "べー"),
     # 「meloet について」 with the line of a newer version (round 12, D1).
     "aboutNewVersion": ("newVersion", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="3"]')),
     "settingsAdv": ("settings", '[data-test="settings-advanced"]'),
@@ -1172,6 +1187,8 @@ ONLY = {
     "aboutPart": [(1280, 800, 100), (1920, 1080, 125)],
     "keyList": [(1280, 800, 100), (1280, 800, 125)],
     "keyListFiltered": [(1280, 800, 100)],
+    "r14Palette": [(1280, 800, 100), (1280, 800, 125)],
+    "r14PaletteTyped": [(1280, 800, 100), (1280, 800, 150)],
     "aboutNewVersion": [(1280, 800, 100), (1280, 800, 125)],
     # The mixer (F4-Mixer is 1280x800 at 100 %). 125 % is to see that it fits.
     "mixer": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],

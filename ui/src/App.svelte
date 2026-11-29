@@ -8,6 +8,8 @@
   import { about } from "./components/about/about.svelte";
   import KeyListDialog from "./components/keylist/KeyListDialog.svelte";
   import { keyList } from "./components/keylist/keyList.svelte";
+  import Palette from "./components/palette/Palette.svelte";
+  import { palette } from "./components/palette/palette.svelte";
   import Arrange from "./components/Arrange.svelte";
   import AutoClock from "./components/automation/AutoClock.svelte";
   import BandRow from "./components/BandRow.svelte";
@@ -141,6 +143,7 @@
 {:else if current.failure}
   <pre class="failure">{current.failure}</pre>
 {/if}
+{#if palette.open && current.state}<Palette />{/if}
 <ContextMenu />
 <MuteSetBox />
 <FavoriteBox />

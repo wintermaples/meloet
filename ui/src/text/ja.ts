@@ -3250,6 +3250,17 @@ export const texts = {
   "settings.latencyUnit": e("ms", "spec:3"),
   // Short, at the end of the status line left while recording during export (spec 3 (94-84)).
   "status.exportShort": s6("Recording while exporting", "書き出し {percent} %", { percent: "46" }, "part"),
+  // round 14 F1 (to ask): the command palette.
+  "key.palette": e("P", "builder:2026-11-29"),
+  "menu.palette": e("名前でさがして実行…", "builder:2026-11-29"),
+  "palette.search": e("操作やトラック、マーカーの名前…", "builder:2026-11-29"),
+  "palette.none": e("見つかりません", "builder:2026-11-29"),
+  "palette.toTrack": e("→ トラック「{name}」へ飛ぶ", "builder:2026-11-29", { name: "3 ノイズ" }),
+  "palette.toMarker": e("→ マーカー「{name}」へ飛ぶ", "builder:2026-11-29", { name: "サビ" }),
+  "palette.nextMarker": e("次のマーカーへ", "builder:2026-11-29"),
+  "palette.prevMarker": e("前のマーカーへ", "builder:2026-11-29"),
+  "palette.whereClip": e("選んだクリップ", "builder:2026-11-29"),
+  "palette.whereTrack": e("選んだトラック", "builder:2026-11-29"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

@@ -83,6 +83,11 @@ export function t(key: TextKey, values?: Values): string {
   return fill(rawText(key, values), values);
 }
 
+/** The text of `key` in `lang`, whatever the page's language (the command palette looks names up in both, round 14 F1). */
+export function textIn(lang: Language, key: TextKey, values?: Values): string {
+  return fill(lang === "en" ? english(enTexts[key], values) : texts[key].text, values);
+}
+
 /** Whether `key` is a key of the table (keys made from data, as the names of presets). */
 export function hasText(key: string): key is TextKey {
   return key in texts;

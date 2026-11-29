@@ -345,7 +345,12 @@
   function voiceChanged(e: MouseEvent | null): void {
     voiceVersion += 1;
     const moving = voiceDrag.moving();
-    dragReading.text = moving ? t("voice.moveReading", { cents: G.signed(dragFixCents(moving.change)) }) : null;
+    const change = moving?.change ?? null;
+    dragReading.text = !moving
+      ? null
+      : change?.kind === "toKey"
+        ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
+        : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
     onreading?.(dragReading.text && e ? { x: e.clientX, y: e.clientY } : null);
   }
   function voiceCancel(): boolean {

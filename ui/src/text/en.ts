@@ -1049,6 +1049,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "voice.listening": "Finding the pitch of the voice",
   "voice.unreadable": "The audio file cannot be read, so the pitch of the voice cannot be shown",
   "voice.moveReading": "{cents} cents",
+  "voice.moveKeys": "{semitones} semitones",
   "pr.ccList": "CC list",
   "pr.velocity": "Velocity",
   "pr.velocitySelected": "Sel. {values}",

@@ -1143,6 +1143,16 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Tools on a vocal clip | 「書く」, 「消す」, 「和音の形 ▾」, 「調の和音」 and 「進行から並べる ▾」 are 「使えない」 (as on drums); 「選ぶ」 shows lit; 「1 音ずつ」 is 「使えない」 but can be turned off when on. Scale lock and the scale list stay usable (「スケールに寄せる」 needs them). No tip text on the disabled tools. | the developers' decision |
 | 「ピアノロールでひらく」 | Not added to vocal tracks' heads or audio clips' menus (spec 3 lists it for keyboard tracks). | the developers' reading |
 
+### V5 「作り方」 of the pitch (user:2026-11-29)
+
+| Where | Rule | Basis |
+|---|---|---|
+| The row | The first row of the right panel (it belongs to the clip, not to the chosen blobs, and the hint below the tools speaks of the tools): 「作り方」 and the choice, which opens a list (spec 2 "List", as 「揃える」 of 「選んだノート」). Picking the choice it has sends nothing. While counting in or recording the row is 「使えない」 and still shows the choice. | the developers' decision |
+| When 「声向き（PSOLA）」 cannot be used | When the clip is stretched to the song's tempo, and also when its 「音の高さ」 is moved with 「声の感じを保つ」 off (the voice's engine keeps the character, so the stretcher makes it then, as before): the row shows 「なめらか（Stretch）」, which is what makes the sound, and 「声向き（PSOLA）」 is disabled in the list. No note says why (the wording is not decided; the disabled look only). The clip keeps its choice: once the engine can be used again, 「声向き（PSOLA）」 comes back. | the developers' reading of user:2026-11-29 |
+| What is made again | The made sound's key holds the engine that makes it, so a change of 「作り方」 makes the sound again only where it changes the engine (a tuned or fixed clip that plays its file at its own speed). A clip that is neither tuned nor fixed has nothing made for it either way. | the developers' decision |
+| The song file | `shape.pitchMethod: "stretch"`, left out at 「声向き（PSOLA）」; a value meloet does not know reads as 「声向き（PSOLA）」. The file stays version 7; older meloet drops it when it saves. | the developers' decision |
+| Wording | 「作り方」 (`voice.method`), 「声向き（PSOLA）」 (`voice.methodPsola`), 「なめらか（Stretch）」 (`voice.methodStretch`), the step 「音程の作り方を変える」; English "Method", "Voice (PSOLA)", "Smooth (Stretch)". The English step name "Change the pitch method" is the developers'. | user:2026-11-29 |
+
 ### P1 Folders
 
 | Where | Rule | Basis |

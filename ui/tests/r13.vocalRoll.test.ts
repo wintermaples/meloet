@@ -52,7 +52,7 @@ describe("E, the tab and the menu on a vocal track", () => {
     expect(s.workspace.layout.lower.map((b) => b.band)).toEqual(["pianoRoll"]);
     expect(s.status.message).not.toEqual({ id: "vocalHasNoPianoRoll" });
     expect(s.arrange.pianoRollClip).toBe(CLIP);
-    expect(s.pianoRoll.voice).toEqual({ clip: CLIP, take: TAKE, state: "ready" });
+    expect(s.pianoRoll.voice).toEqual({ clip: CLIP, take: TAKE, state: "ready", method: "psola", psola: true });
     // The arrange's choice is not changed.
     expect(s.arrange.selectedClips).toEqual([]);
     // Pressed again it closes, as on a keys track.
@@ -113,7 +113,7 @@ describe("the parts that write notes, on a vocal clip", () => {
     const v = vocalTrack(s);
     s.song.playTarget = v.id;
     s.arrange = { ...s.arrange, selectedClips: [CLIP], selectedClip: CLIP, pianoRollClip: CLIP };
-    s.pianoRoll = { ...s.pianoRoll, voice: { clip: CLIP, take: TAKE, state: "ready" }, scale: { ...s.pianoRoll.scale, lock: true } };
+    s.pianoRoll = { ...s.pianoRoll, voice: { clip: CLIP, take: TAKE, state: "ready", method: "psola", psola: true }, scale: { ...s.pianoRoll.scale, lock: true } };
     s.workspace.layout = { ...s.workspace.layout, lower: [{ band: "pianoRoll", height: 640 }] };
     app.setState(s);
     shown.setShown({ clip: v.clips[0]!, track: v, take: null });

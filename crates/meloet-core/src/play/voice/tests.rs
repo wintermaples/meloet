@@ -6,8 +6,8 @@ use meloet_model::{
     TrackKind,
 };
 use meloet_protocol::{
-    Band, Command, PitchFix, SelectMode, StatusMessage, StepName, StretchChange, VoicePitch,
-    VoiceState, VoiceView,
+    Band, Command, PitchFix, PitchMethod, SelectMode, StatusMessage, StepName, StretchChange,
+    VoicePitch, VoiceState, VoiceView,
 };
 use meloet_stretch::PitchTrack;
 
@@ -167,6 +167,8 @@ fn the_voice_of_the_shown_vocal_clip_is_asked_for_once_and_then_is_there() {
         clip: CLIP,
         take: TAKE,
         state: VoiceState::Listening,
+        method: PitchMethod::Psola,
+        psola: true,
     };
     assert_eq!(view(&m), Some(listening));
     assert_eq!(m.voice_pitch(TAKE), None);
@@ -413,6 +415,94 @@ fn nothing_is_fixed_while_recording() {
     assert_eq!(fixes(&m), []);
 }
 
+fn method(m: &mut Model, method: PitchMethod) -> Vec<Effect> {
+    cmd(m, Command::SetPitchMethod { clip: CLIP, method })
+}
+
+/// What the clip's shape says of 「作り方」.
+fn shape_method(m: &Model) -> meloet_model::PitchMethod {
+    let (_, clip) = m.play().song().doc.clip(ClipId(CLIP)).unwrap();
+    clip.takes.shape().unwrap().method
+}
+
+#[test]
+fn the_method_is_one_step_and_undo_brings_it_back() {
+    let mut m = shown();
+    let v = view(&m).unwrap();
+    assert_eq!((v.method, v.psola), (PitchMethod::Psola, true));
+    // The method it has: nothing.
+    method(&mut m, PitchMethod::Psola);
+    assert_eq!(steps(&m), 0);
+
+    method(&mut m, PitchMethod::Stretch);
+    assert_eq!(steps(&m), 1);
+    assert_eq!(m.history_rows(1, 1)[0].name, StepName::SetPitchMethod);
+    assert_eq!(shape_method(&m), meloet_model::PitchMethod::Stretch);
+    let v = view(&m).unwrap();
+    assert_eq!(
+        (v.method, v.psola, v.take),
+        (PitchMethod::Stretch, true, TAKE)
+    );
+    method(&mut m, PitchMethod::Stretch);
+    assert_eq!(steps(&m), 1);
+
+    cmd(&mut m, Command::Undo);
+    assert_eq!(shape_method(&m), meloet_model::PitchMethod::Psola);
+    assert_eq!(view(&m).unwrap().method, PitchMethod::Psola);
+    cmd(&mut m, Command::Redo);
+    assert_eq!(view(&m).unwrap().method, PitchMethod::Stretch);
+
+    // A fixed clip whose engine changes is sent to the engine again (its sound is made
+    // again); the take stays.
+    let mut m = shown();
+    fix(&mut m, TAKE, &[SECOND], PitchFix::Move { cents: -100 });
+    let fixed = take(&m);
+    let effects = method(&mut m, PitchMethod::Stretch);
+    assert_eq!((steps(&m), take(&m)), (2, fixed));
+    assert!(
+        (effects.iter()).any(|e| matches!(e, Effect::Engine(crate::play::EngineOp::Clips { .. })))
+    );
+}
+
+#[test]
+fn the_method_is_not_changed_while_recording_nor_for_a_clip_that_is_not_there() {
+    let mut m = shown();
+    cmd(
+        &mut m,
+        Command::SetPitchMethod {
+            clip: 999,
+            method: PitchMethod::Stretch,
+        },
+    );
+    assert_eq!(steps(&m), 0);
+    cmd(&mut m, Command::Record);
+    assert!(m.play().busy());
+    method(&mut m, PitchMethod::Stretch);
+    assert_eq!(shape_method(&m), meloet_model::PitchMethod::Psola);
+}
+
+#[test]
+fn psola_cannot_be_used_for_a_clip_stretched_in_time_nor_moved_without_its_character() {
+    let mut m = shown();
+    let stretch = |m: &mut Model, change: StretchChange| {
+        cmd(m, Command::SetClipStretch { clip: CLIP, change });
+    };
+    // Moved as a whole with 「声の感じを保つ」 on: the voice's engine still.
+    stretch(&mut m, StretchChange::Semitones { semitones: 2.0 });
+    assert!(view(&m).unwrap().psola);
+    stretch(&mut m, StretchChange::KeepFormant { on: false });
+    assert!(!view(&m).unwrap().psola);
+    stretch(&mut m, StretchChange::Semitones { semitones: 0.0 });
+    assert!(view(&m).unwrap().psola);
+    // The audio was played at 100 a minute and the clip follows the song's 120.
+    stretch(&mut m, StretchChange::SourceBpm { bpm: 100.0 });
+    let v = view(&m).unwrap();
+    assert_eq!((v.method, v.psola), (PitchMethod::Psola, false));
+    // At the file's own speed again.
+    stretch(&mut m, StretchChange::Follow { on: false });
+    assert!(view(&m).unwrap().psola);
+}
+
 /// The song of [`song`] with two clips more on the vocal track over the same take: 34 at
 /// bars 5 to 8 and 35 at bars 9 to 12.
 fn three_clips() -> Model {
@@ -526,7 +616,9 @@ fn a_vocal_clip_chosen_while_the_piano_roll_is_open_is_shown_there() {
         Some(VoiceView {
             clip: 35,
             take: TAKE,
-            state: VoiceState::Listening
+            state: VoiceState::Listening,
+            method: PitchMethod::Psola,
+            psola: true,
         })
     );
     // E closes it as on a keys track.

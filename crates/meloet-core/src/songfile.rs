@@ -16,9 +16,9 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BlobFix, BuiltinInstrument,
     Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc,
     Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId, MAX_TICK, Marker,
-    MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan, PluginOutputs, PluginRef,
-    QuantizeAlign, QuantizeSettings, Return, RollSettings, ScaleMode, Session, Sf2Ref, Song,
-    SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint, TickRange, Timeline, Track,
+    MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan, PitchMethod, PluginOutputs,
+    PluginRef, QuantizeAlign, QuantizeSettings, Return, RollSettings, ScaleMode, Session, Sf2Ref,
+    Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint, TickRange, Timeline, Track,
     TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
 };
 use serde::de::DeserializeOwned;
@@ -190,6 +190,21 @@ struct ShapeFile {
         skip_serializing_if = "Option::is_none"
     )]
     tune: Option<wave3::TuneFile>,
+    /// 「作り方」 (round 13, user:2026-11-29): `"stretch"`; left out at 「声向き（PSOLA）」, and
+    /// read as it when it is not understood.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pitch_method: Option<PitchMethodFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum PitchMethodFile {
+    Psola,
+    Stretch,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1332,6 +1347,10 @@ pub fn encode(song: &Song) -> Vec<u8> {
                         cents: s.cents,
                         keep_formant: s.keep_formant,
                         tune: wave3::tune_file(s.tune),
+                        pitch_method: match s.method {
+                            PitchMethod::Psola => None,
+                            PitchMethod::Stretch => Some(PitchMethodFile::Stretch),
+                        },
                     }),
                     comp: Some(wave3::comp_file(c)).filter(|p| !p.is_empty()),
                 })
@@ -1817,6 +1836,10 @@ fn to_song(file: SongFile) -> Option<Song> {
                         cents: shape.cents,
                         keep_formant: shape.keep_formant,
                         tune: wave3::tune_of(shape.tune.as_ref()),
+                        method: match shape.pitch_method {
+                            None | Some(PitchMethodFile::Psola) => PitchMethod::Psola,
+                            Some(PitchMethodFile::Stretch) => PitchMethod::Stretch,
+                        },
                     };
                     let fades = shape.fade_in.checked_add(shape.fade_out)?;
                     (shape.is_valid() && fades <= c.end - c.start).then_some(())?;

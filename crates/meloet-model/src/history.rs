@@ -562,6 +562,10 @@ pub enum StepKind {
     FixPitch {
         clip: ClipId,
     },
+    /// 「音程の作り方を変える」 (round 13, user:2026-11-29): 「作り方」 of a vocal clip.
+    SetPitchMethod {
+        clip: ClipId,
+    },
     /// The level, the pan or the on/off of one output set of the plugin that is the track's
     /// instrument (docs/architecture.md 20-15).
     SetPluginOutput {

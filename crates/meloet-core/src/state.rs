@@ -2754,6 +2754,9 @@ impl Model {
                 blobs,
                 change,
             } => self.play.fix_pitch(clip, take, &blobs, change, effects),
+            Command::SetPitchMethod { clip, method } => {
+                self.play.set_pitch_method(clip, method, effects)
+            }
 
             // A setting, not a step; the screen loads itself again in the new language.
             Command::SetLanguage { language } => {

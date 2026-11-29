@@ -11,8 +11,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use meloet_engine::ClipTable;
-use meloet_model::song::Clip;
-use meloet_model::{FileClock, TempoMap, Timeline, tempo_piece};
+use meloet_model::song::{Clip, ClipTake};
+use meloet_model::{
+    AudioTake, FileClock, PitchMethod, SourceTempo, TempoMap, Timeline, tempo_piece,
+};
 use meloet_stretch::{
     FIX_VERSION, Fix, PITCH_VERSION, PSOLA_VERSION, Preset, RENDER_STEP, STRETCH_VERSION,
     Stretcher, TONALITY_LIMIT_HZ, TUNE_VERSION, Tune,
@@ -87,6 +89,8 @@ pub struct MadePlan {
     pub tune: Option<TunePlan>,
     /// 「音程を直す」 of the take, in frames of the file at `sample_rate`; empty for none.
     pub fixes: Vec<Fix>,
+    /// 「作り方」 of the clip.
+    pub method: PitchMethod,
 }
 
 impl MadePlan {
@@ -128,12 +132,14 @@ impl MadePlan {
     /// 直す」 of a clip that plays its file at the file's own speed. A clip that is moved as
     /// a whole as well is among them while 「声の感じを保つ」 is on: the engine moves the
     /// voiced parts by all of it and keeps the character. With it off the character is to
-    /// move with the pitch, which only the stretcher does.
+    /// move with the pitch, which only the stretcher does. 「なめらか（Stretch）」 of 「作り方」
+    /// leaves every clip to the stretcher.
     pub fn voice_frame(&self) -> Option<i64> {
         let curved = self.tune.is_some() || !self.fixes.is_empty();
         let kept = self.semitones == 0.0 || self.keep_formant;
+        let psola = self.method == PitchMethod::Psola;
         match self.place {
-            Place::Straight { file_frame } if curved && kept => Some(file_frame),
+            Place::Straight { file_frame } if curved && kept && psola => Some(file_frame),
             _ => None,
         }
     }
@@ -159,6 +165,33 @@ impl Digest32 {
     fn int(&mut self, n: i64) {
         self.0.update(n.to_le_bytes());
     }
+}
+
+/// The tempo the audio of `shown` (a take of `clip`) was played to, when the clip stretches it
+/// in time: it follows the song's tempo, and the song's tempo under it is another one.
+fn stretched_by<'a>(
+    timeline: &Timeline,
+    clip: &Clip,
+    shown: &'a ClipTake<AudioTake>,
+) -> Option<&'a SourceTempo> {
+    let follow = clip.takes.shape()?.follow;
+    let zero = clip.zero(shown);
+    let take_ticks = u64::try_from(clip.end as i64 - zero).unwrap_or(0);
+    // Audio that was played to the song's own tempo is where it belongs already.
+    (shown.take.sync.as_ref())
+        .filter(|sync| follow && !sync.is_the_songs(timeline, zero, take_ticks))
+}
+
+/// Whether the voice's own engine can make the pitch of the shown take of `clip` as it is
+/// now (「声向き（PSOLA）」 of 「作り方」 can be chosen): a vocal clip that plays its file at the
+/// file's own speed and, moved as a whole, keeps 「声の感じを保つ」 on. As
+/// [`MadePlan::voice_frame`] says for a plan of a clip that is tuned or fixed.
+pub fn voice_usable(timeline: &Timeline, clip: &Clip) -> bool {
+    let (Some(shown), Some(shape)) = (clip.active_audio(), clip.takes.shape()) else {
+        return false;
+    };
+    let pitched = shape.semitones != 0 || shape.cents != 0;
+    stretched_by(timeline, clip, shown).is_none() && (!pitched || shape.keep_formant)
 }
 
 /// What to make for `clip`, whose plain audio the read-ahead thread plays as `feed`, with
@@ -200,10 +233,7 @@ pub fn plan_take(
             strength: tune.strength,
         }
     });
-    let take_ticks = u64::try_from(clip.end as i64 - zero).unwrap_or(0);
-    // Audio that was played to the song's own tempo is where it belongs already.
-    let sync = (take.sync.as_ref())
-        .filter(|sync| shape.follow && !sync.is_the_songs(timeline, zero, take_ticks));
+    let sync = stretched_by(timeline, clip, shown);
     let frames = feed.end.saturating_sub(feed.start);
     let fixed = !take.fixes.is_empty();
     if (!pitched && sync.is_none() && tune.is_none() && !fixed) || frames == 0 {
@@ -238,8 +268,13 @@ pub fn plan_take(
     key.int(i64::from(shape.cents));
     key.int(i64::from(keep_formant));
     // The voice's own engine makes it (as `MadePlan::voice_frame` says): it keeps the
-    // character of the voice whatever the clip says.
-    let voice = sync.is_none() && (tune.is_some() || fixed) && (semitones == 0.0 || keep_formant);
+    // character of the voice whatever the clip says. 「作り方」 is in the key through the
+    // engine it chooses (`psola` or `curved` below): the sound is made again only where the
+    // engine changes.
+    let voice = sync.is_none()
+        && (tune.is_some() || fixed)
+        && (semitones == 0.0 || keep_formant)
+        && shape.method == PitchMethod::Psola;
     // Only a transposed clip the stretcher makes has this in its key.
     if pitched && !voice {
         key.bytes(b"tonality");
@@ -335,6 +370,7 @@ pub fn plan_take(
         keep_formant,
         tune,
         fixes,
+        method: shape.method,
     })
 }
 

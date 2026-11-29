@@ -423,7 +423,7 @@ impl Play {
     pub fn vocals_not_started(&mut self) -> Option<bool> {
         let rec = self.rec.as_mut().filter(|r| !r.vocal.tracks.is_empty())?;
         rec.vocal.tracks.clear();
-        Some(rec.track.is_some())
+        Some(rec.track.is_some() || !rec.also.is_empty())
     }
 
     /// The disk writer stopped and says what it wrote: a recording that waited for it goes

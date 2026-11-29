@@ -195,7 +195,11 @@ impl Rig {
 
     fn key(&mut self, t_us: f64, event: InstrumentEvent) {
         let t_us = t_us.round() as u64;
-        self.keys.push(MidiIn { event, t_us });
+        self.keys.push(MidiIn {
+            event,
+            t_us,
+            source: 0,
+        });
         self.keys.sort_by_key(|k| k.t_us);
     }
 
@@ -337,6 +341,7 @@ fn keys_played_by_hand_are_not_sent_early() {
         let key = MidiIn {
             event: on(60),
             t_us: 1_000_000 + rig.frames * 1_000_000 / RATE,
+            source: 0,
         };
         rig.parts.midi_in.push(key).expect("midi ring full");
         rig.run(20);

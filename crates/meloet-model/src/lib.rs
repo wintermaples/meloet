@@ -15,6 +15,7 @@ pub mod history;
 #[cfg(test)]
 mod id_book;
 pub mod instrument;
+pub mod keys_in;
 pub mod knobs;
 pub mod lyrics;
 pub mod mixer;
@@ -76,6 +77,7 @@ pub use instrument::{
     BuiltinInstrument, GmFamily, InstrumentGroup, InstrumentRef, Kept, OutputSetting,
     PluginOutputs, PluginRef, SF2_DRUM_BANK, Sf2Ref,
 };
+pub use keys_in::{KeysArmError, KeysArmed, KeysIn, MAX_ARMED_KEYS};
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobs, knob_usable};
 pub use lyrics::{LAST_LINE_BARS, LYRIC_CHARS_MAX, Lyric, LyricId};
 pub use mixer::{

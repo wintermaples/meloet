@@ -1876,6 +1876,15 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.midiTooManyNotes": "{file} has too many notes (up to {max}).",
   "msg.midiDragging": "Dragging in a MIDI file · drop it to put it on new keyboard tracks from the bar of the frame",
   "drop.midiSay": "Goes on new keyboard tracks from the bar where you drop it.",
+  // round 14 R1 (to ask)
+  "menu.armAlso": "Record together with other tracks",
+  "menu.keysFrom": "Keyboard to take",
+  "keysIn.all": "All keyboards",
+  "keysIn.keyboard": "{keyboard}",
+  "keysIn.missing": "{keyboard} (not plugged in)",
+  "keysIn.choose": "{keyboard} ▾",
+  "msg.tooManyArmedKeys": "Up to {max} keyboard tracks can record together.",
+  "msg.recordingTracks": "to {count} tracks · {stopKey} to stop",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

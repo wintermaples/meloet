@@ -133,6 +133,11 @@ pub enum EngineCommand {
     /// Keyboard input plays no track (a song with no tracks). The track that was the target
     /// gets `AllNotesOff`.
     ClearPlayTarget,
+    /// Which keyboard the play target takes, and the other tracks that sound keyboards. A
+    /// track whose keyboard changes lets go of what the keyboards held on it.
+    SetKeyRoutes {
+        routes: KeyRoutes,
+    },
     /// Use [`EngineHandle::try_instrument`]. Puts the instrument on the track for a trial: the
     /// track's own instrument fades out and is set aside, silent, and `EndTrial` brings it back.
     /// A trial instrument that is there already fades out and comes back on the retired ring.
@@ -483,6 +488,9 @@ pub enum Recorded {
         /// Heard position, with the fraction. May be up to half a beat before `from`.
         tick: f64,
         lap: u32,
+        /// The tracks it sounded on: [`ROUTE_TARGET`], and bit `i + 1` for
+        /// `KeyRoutes::also[i]`. Never 0.
+        routes: u16,
     },
     /// The loop went round while recording. `t_us` is when the first frame of the new lap
     /// reaches the DAC.
@@ -518,6 +526,25 @@ pub enum Recorded {
     },
 }
 
+/// How many tracks besides the play target can sound keyboards ([`KeyRoutes`]).
+pub const MAX_ALSO_KEYS: usize = 8;
+
+/// The bit of the play target in the `routes` of [`Recorded::Event`]; the track of
+/// `KeyRoutes::also[i]` has bit `i + 1`.
+pub const ROUTE_TARGET: u16 = 1;
+
+/// Which keyboards sound where. A keyboard is its [`MidiIn::source`], from 1; a `from` of 0
+/// takes every keyboard. Events with source 0 (the PC keyboard) sound on the play target
+/// only, whatever it takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeyRoutes {
+    /// The keyboard the play target takes.
+    pub target_from: u8,
+    /// Tracks that sound keyboards beside the play target, each with the keyboard it takes.
+    /// None of them is the play target.
+    pub also: [Option<(u16, u8)>; MAX_ALSO_KEYS],
+}
+
 /// Where in the song the listener was when a key of [`Recorded::Recent`] was played.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RecentAt {
@@ -533,6 +560,8 @@ pub struct MidiIn {
     pub event: InstrumentEvent,
     /// When the event was received, [`monotonic_us`].
     pub t_us: u64,
+    /// The keyboard it came from, from 1 ([`KeyRoutes`]); 0: none in particular.
+    pub source: u8,
 }
 
 /// The end of a ring of keys into the engine: the MIDI thread's, or the PC keyboard's
@@ -808,6 +837,25 @@ impl Hand {
             } => self.modulation = value > 0,
             InstrumentEvent::PitchBend { value } => self.bend = value != 0,
             _ => {}
+        }
+    }
+
+    /// Tells `instrument` that everything held here is let go: the keys, and the pedal, the
+    /// bend and the modulation back to rest.
+    fn let_go(self, instrument: &mut dyn Instrument) {
+        for note in (0..128u8).filter(|n| self.keys & (1 << n) != 0) {
+            instrument.event(InstrumentEvent::NoteOff { note });
+        }
+        if self.bend {
+            instrument.event(InstrumentEvent::PitchBend { value: 0 });
+        }
+        if self.modulation {
+            let (controller, value) = (MODULATION, 0);
+            instrument.event(InstrumentEvent::Control { controller, value });
+        }
+        if self.sustain {
+            let (controller, value) = (SUSTAIN, 0);
+            instrument.event(InstrumentEvent::Control { controller, value });
         }
     }
 }
@@ -1275,6 +1323,10 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         C::Record { muted, .. } | C::RecordHere { muted } | C::SetRecordMuted { muted } => {
             muted.last_below(below)
         }
+        C::SetKeyRoutes { routes } => (routes.also.iter().flatten())
+            .map(|(t, _)| usize::from(*t))
+            .filter(|s| *s < below)
+            .max(),
         C::ClearPlayTarget
         | C::PlaySample { .. }
         | C::StopSample
@@ -1741,6 +1793,9 @@ pub struct Engine {
     /// The sample seat ([`EngineCommand::PlaySample`]); only its instrument and its fade are used.
     sample: Track,
     play_target: Option<usize>,
+    key_routes: KeyRoutes,
+    /// What the keyboards hold on the tracks of `key_routes.also`.
+    also_hands: [Hand; MAX_ALSO_KEYS],
     /// The arpeggio of the play target.
     arp: ArpPlayer,
     commands: Consumer<EngineCommand>,
@@ -1881,6 +1936,8 @@ impl Engine {
             high: 0,
             sample: Track::empty(),
             play_target: Some(0),
+            key_routes: KeyRoutes::default(),
+            also_hands: Default::default(),
             arp: ArpPlayer::new(),
             commands: command_rx,
             retired: retired_tx,
@@ -2086,6 +2143,7 @@ impl Engine {
         self.audition = None;
         self.arp_reset();
         self.hand = Hand::default();
+        self.also_hands = Default::default();
         self.click = Click::idle();
         self.last_callback = None;
     }
@@ -2097,6 +2155,7 @@ impl Engine {
     pub fn settle(&mut self) {
         self.arp_reset();
         self.hand = Hand::default();
+        self.also_hands = Default::default();
         self.read_commands(BlockTiming::default());
         for track in self.tracks.iter_mut().chain([&mut self.sample]) {
             track.end_fades(&mut self.retired);
@@ -2438,6 +2497,7 @@ impl Engine {
                     }
                 }
                 EngineCommand::ClearPlayTarget => self.set_play_target(None),
+                EngineCommand::SetKeyRoutes { routes } => self.set_key_routes(routes, timing),
                 EngineCommand::TryInstrument { track, instrument } => {
                     match self.tracks.get_mut(track) {
                         Some(slot) => {
@@ -2541,6 +2601,11 @@ impl Engine {
                     }
                     if self.play_target == Some(track) {
                         self.arp_forget();
+                    }
+                    for (hand, route) in self.also_hands.iter_mut().zip(self.key_routes.also) {
+                        if route.is_some_and(|(t, _)| usize::from(t) == track) {
+                            *hand = Hand::default();
+                        }
                     }
                     self.order_tracks();
                 }
@@ -2895,28 +2960,47 @@ impl Engine {
 
     /// [`EngineCommand::AllNotesOff`].
     fn keyboards_let_go(&mut self, timing: BlockTiming) {
+        self.target_let_go(timing);
+        for i in 0..MAX_ALSO_KEYS {
+            self.also_let_go(i);
+        }
+    }
+
+    /// What the keyboards hold on the play target is let go, and its arpeggio ends.
+    fn target_let_go(&mut self, timing: BlockTiming) {
         self.arp_all_off(timing);
         let hand = std::mem::take(&mut self.hand);
-        let Some(instrument) = self
+        if let Some(instrument) = self
             .play_target
             .and_then(|t| self.tracks[t].instrument.as_mut())
-        else {
-            return;
-        };
-        for note in (0..128u8).filter(|n| hand.keys & (1 << n) != 0) {
-            instrument.event(InstrumentEvent::NoteOff { note });
+        {
+            hand.let_go(instrument.as_mut());
         }
-        if hand.bend {
-            instrument.event(InstrumentEvent::PitchBend { value: 0 });
+    }
+
+    /// What the keyboards hold on the track of `key_routes.also[i]` is let go.
+    fn also_let_go(&mut self, i: usize) {
+        let hand = std::mem::take(&mut self.also_hands[i]);
+        if let Some(instrument) = self.key_routes.also[i]
+            .and_then(|(t, _)| self.tracks.get_mut(usize::from(t)))
+            .and_then(|t| t.instrument.as_mut())
+        {
+            hand.let_go(instrument.as_mut());
         }
-        if hand.modulation {
-            let (controller, value) = (MODULATION, 0);
-            instrument.event(InstrumentEvent::Control { controller, value });
+    }
+
+    /// [`EngineCommand::SetKeyRoutes`]. A key held on a track whose keyboard changes would
+    /// never get its release: it is let go now.
+    fn set_key_routes(&mut self, routes: KeyRoutes, timing: BlockTiming) {
+        if routes.target_from != self.key_routes.target_from {
+            self.target_let_go(timing);
         }
-        if hand.sustain {
-            let (controller, value) = (SUSTAIN, 0);
-            instrument.event(InstrumentEvent::Control { controller, value });
+        for i in 0..MAX_ALSO_KEYS {
+            if routes.also[i] != self.key_routes.also[i] {
+                self.also_let_go(i);
+            }
         }
+        self.key_routes = routes;
     }
 
     fn set_play_target(&mut self, target: Option<usize>) {
@@ -3224,27 +3308,55 @@ impl Engine {
         }
     }
 
-    /// One event of a keyboard: it sounds on the play target and is written down as played.
+    /// One event of a keyboard: it sounds on the tracks that take that keyboard
+    /// ([`KeyRoutes`]) and is written down as played there.
     fn key_in(&mut self, midi: MidiIn, timing: BlockTiming, record_until: u64) {
-        if self.arp_key(midi, timing) {
-            return;
+        let routes = self.key_routes;
+        let mut on = 0u16;
+        if midi.source != 0 {
+            for (i, route) in routes.also.iter().enumerate() {
+                let Some((track, from)) = *route else {
+                    continue;
+                };
+                if from != 0 && from != midi.source {
+                    continue;
+                }
+                self.also_hands[i].saw(midi.event);
+                if let Some(instrument) =
+                    (self.tracks.get_mut(usize::from(track))).and_then(|t| t.instrument.as_mut())
+                {
+                    instrument.event(midi.event);
+                }
+                on |= ROUTE_TARGET << (i + 1);
+            }
         }
-        self.hand.saw(midi.event);
-        if let Some(instrument) = self
-            .play_target
-            .and_then(|t| self.tracks[t].instrument.as_mut())
-        {
-            instrument.event(midi.event);
+        let target =
+            midi.source == 0 || routes.target_from == 0 || routes.target_from == midi.source;
+        if target && !self.arp_key(midi, timing) {
+            self.hand.saw(midi.event);
+            if let Some(instrument) = self
+                .play_target
+                .and_then(|t| self.tracks[t].instrument.as_mut())
+            {
+                instrument.event(midi.event);
+            }
+            on |= ROUTE_TARGET;
         }
-        self.stamp_played(midi, timing, record_until);
+        if on != 0 {
+            self.stamp_played(midi, timing, record_until, on);
+        }
     }
 
-    /// Writes down an event that sounded on the play target at `midi.t_us`: for the recording
-    /// going on, or else as what can be kept afterwards. Whatever plays notes there by hand
-    /// comes through here.
-    fn stamp_played(&mut self, midi: MidiIn, timing: BlockTiming, record_until: u64) {
+    /// Writes down an event that sounded at `midi.t_us` on the tracks of `routes` (as in
+    /// [`Recorded::Event`]): for the recording going on, or else, when the play target is
+    /// one of them, as what can be kept afterwards. Whatever plays notes there by hand comes
+    /// through here.
+    fn stamp_played(&mut self, midi: MidiIn, timing: BlockTiming, record_until: u64, routes: u16) {
         if midi.t_us <= record_until {
-            self.stamp(midi);
+            self.stamp(midi, routes);
+        }
+        if routes & ROUTE_TARGET == 0 {
+            return;
         }
         // Played after the stop that is being taken: in the run that stop begins.
         let after_stop = midi.t_us > record_until && self.transport.state.is_moving();
@@ -3275,7 +3387,7 @@ impl Engine {
 
     /// Sends a keyboard event to the recording with the position the person heard when they
     /// played it. Keys from the count-in are kept only within half a beat of the start.
-    fn stamp(&mut self, midi: MidiIn) {
+    fn stamp(&mut self, midi: MidiIn, routes: u16) {
         let t = &self.transport;
         if !matches!(t.state, TransportState::CountIn | TransportState::Recording) {
             return;
@@ -3302,6 +3414,7 @@ impl Engine {
                 t_us: midi.t_us,
                 tick: h.tick,
                 lap: if punched { 0 } else { h.lap },
+                routes,
             });
         }
     }

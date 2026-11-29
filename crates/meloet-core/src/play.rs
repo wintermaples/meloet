@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use meloet_engine::TrackSet;
+use meloet_engine::{MAX_ALSO_KEYS, ROUTE_TARGET, TrackSet};
 use meloet_model::arrange::KeptClip;
 use meloet_model::controls::{self, ControlKind as ModelControlKind};
 use meloet_model::edit::{self, Edit, EditError, RecordingAdded};
@@ -67,13 +67,19 @@ pub enum RecordReport {
     Started {
         /// Where the recording starts; while playing, the engine says where the listener was.
         from: u64,
+        /// What the keyboards of the keys target hold of the controllers.
         held: HeldControls,
+        /// The same for the tracks of `EngineOp::KeyRoutes::also`.
+        also_held: [HeldControls; MAX_ALSO_KEYS],
     },
     Event {
         kind: RecEventKind,
         t_us: u64,
         tick: f64,
         lap: u32,
+        /// The tracks it sounded on: `ROUTE_TARGET` for the keys target, bit `i + 1` for
+        /// `EngineOp::KeyRoutes::also[i]`.
+        routes: u16,
     },
     /// The song is at `tick` at the engine's frame `frame`, and is recorded from there.
     /// `file_frame`: the frame of the files of the input that was sung when it was heard
@@ -200,6 +206,13 @@ pub enum EngineOp {
     /// The seat the keys play; `None` in a song with no tracks.
     PlayTarget {
         seat: Option<usize>,
+    },
+    /// Round 14 R1: the keyboard the play target takes (`None`: every keyboard), and the
+    /// other seats that sound keyboards, each with the one it takes; at most
+    /// `MAX_ALSO_KEYS`. Keyboards are named by `meloet_midi::Keyboard::id`.
+    KeyRoutes {
+        target_from: Option<String>,
+        also: Vec<(usize, Option<String>)>,
     },
     /// 「アルペジオ」 of the track on the seat.
     Arp {
@@ -453,6 +466,11 @@ struct Rec {
     keys_seat: Option<usize>,
     /// The seats of the vocal tracks recorded.
     vocal_seats: TrackSet,
+    /// The keys tracks recorded beside `track` (round 14 R1).
+    also: Vec<keys_in::AlsoKeys>,
+    /// 「重ねる」 for them, as it was when the recording began: their passes go on top of
+    /// what the track holds when the recording stops.
+    also_overdub: bool,
 }
 
 impl Rec {
@@ -464,6 +482,11 @@ impl Rec {
             && let Some(seat) = self.keys_seat
         {
             muted.insert(seat);
+        }
+        if !self.also_overdub {
+            for a in &self.also {
+                muted.insert(a.seat);
+            }
         }
         muted
     }
@@ -645,6 +668,8 @@ pub struct Play {
     step: step::StepInput,
     /// What the engine was last told by `EngineOp::KeyOnly` (round 13 P2).
     key_only_sent: Vec<usize>,
+    /// What the engine was last told by `EngineOp::KeyRoutes` (round 14 R1).
+    key_routes_sent: EngineOp,
 }
 
 impl Play {
@@ -714,6 +739,11 @@ impl Play {
             voice: voice::VoiceBook::default(),
             step: step::StepInput::default(),
             key_only_sent: Vec::new(),
+            // As the engine starts.
+            key_routes_sent: EngineOp::KeyRoutes {
+                target_from: None,
+                also: Vec::new(),
+            },
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -889,9 +919,11 @@ impl Play {
             _ if self.rec.is_some() || !can_play || self.auditioning() => return None,
             _ => {}
         }
-        let track = self.song.keys_target();
+        // The engine names the other keys tracks by their place in what it was last told.
+        self.sync_key_routes(effects);
+        let track = self.song.keys_armed().target;
         let any_armed = !self.song.session.armed_vocals.is_empty();
-        if track.is_none() && !any_armed {
+        if track.is_none() && !any_armed && self.song.keys_armed().also.is_empty() {
             return Some(StatusMessage::NoArmedTrack);
         }
         let keys_seat = match track {
@@ -916,7 +948,9 @@ impl Play {
         let joined = punch.or(loop_range);
         let (vocals, no_input) = self.vocals_to_record(input.map(|(open, ..)| open), from, joined);
         let notice = no_input.then_some(StatusMessage::NoInput);
-        if track.is_none() && vocals.is_empty() {
+        let also_overdub = self.overdub && punch.is_none();
+        let also = self.also_to_record(from, joined, also_overdub);
+        if track.is_none() && vocals.is_empty() && also.is_empty() {
             return notice;
         }
         // A recording with 「パンチ」 replaces what its range holds: nothing goes on top.
@@ -974,6 +1008,8 @@ impl Play {
             ahead: None,
             keys_seat,
             vocal_seats,
+            also,
+            also_overdub,
         });
         let muted = self.rec.as_ref().expect("just made").muted();
         self.position = from;
@@ -1520,6 +1556,7 @@ impl Play {
             self.selected_track_changed(None);
         }
         self.drop_gone_vocals();
+        self.drop_gone_keys();
         self.recent_follow_target();
         let doc = &self.song.doc;
         if doc.timeline != before.timeline {
@@ -1620,6 +1657,7 @@ impl Play {
         let keys: Vec<u8> = (0..128u8)
             .filter(|&k| rec.held[usize::from(k)].is_some())
             .collect();
+        rec.also_let_go(tick, h.lap);
         let Some(recorder) = &mut rec.recorder else {
             return;
         };
@@ -1641,13 +1679,18 @@ impl Play {
 
     pub fn report(&mut self, report: RecordReport, effects: &mut Vec<Effect>) {
         match report {
-            RecordReport::Started { from, held } => {
+            RecordReport::Started {
+                from,
+                held,
+                also_held,
+            } => {
                 if let Some(rec) = &mut self.rec
                     && rec.recorder.is_none()
                 {
                     rec.from = from;
                     rec.loop_range = rec.loop_range.filter(|r| r.end() > from);
                     rec.recorder = Some(Recorder::new(from, rec.loop_range, held));
+                    rec.also_started(from, &also_held);
                     rec.vocal.roll = None;
                     rec.vocal.lap_frames.clear();
                     if self.state != TransportState::Stopped {
@@ -1660,7 +1703,8 @@ impl Play {
                 t_us,
                 tick,
                 lap,
-            } => self.record_event(kind, t_us, tick, lap, effects),
+                routes,
+            } => self.record_event(kind, t_us, tick, lap, routes, effects),
             RecordReport::Rolling {
                 frame,
                 tick,
@@ -1719,6 +1763,7 @@ impl Play {
         t_us: u64,
         tick: f64,
         lap: u32,
+        routes: u16,
         effects: &mut Vec<Effect>,
     ) {
         let Some(rec) = &mut self.rec else {
@@ -1727,11 +1772,15 @@ impl Play {
         if rec.stop_us.is_some_and(|s| t_us > s) {
             return;
         }
+        let lap = if rec.loop_range.is_some() { lap } else { 0 };
+        let t = tick.round() as i64;
+        rec.also_event(RecEvent { tick: t, lap, kind }, routes);
+        if routes & ROUTE_TARGET == 0 {
+            return;
+        }
         let Some(recorder) = &mut rec.recorder else {
             return;
         };
-        let lap = if rec.loop_range.is_some() { lap } else { 0 };
-        let t = tick.round() as i64;
         recorder.push(RecEvent { tick: t, lap, kind });
         let mut changed = Vec::new();
         rec.enter_lap(lap, &mut changed);
@@ -1813,23 +1862,15 @@ impl Play {
         if !unused.is_empty() {
             effects.push(Effect::DropVocalFiles(unused));
         }
+        // The other keys tracks next, and the keys target on top of them: the step and
+        // the clip picked are its own when it has notes.
+        let also = rec.also_finish(self.doc(), tick.round() as i64, lap, &mut edit);
+        pick = also.or(pick);
         if let Some((track, recorded)) = rec.track.zip(recorded) {
             let base = edit.as_ref().map_or(self.doc(), |e| &e.doc);
-            let added = if rec.overdub {
-                // What is left of the passes, each on top of the one before, as one step.
-                let mut done: Option<(Edit, RecordingAdded)> = None;
-                for take in recorded.takes {
-                    let on = done.as_ref().map_or(base, |(e, _)| &e.doc);
-                    if let Ok(d) = overdub_recording(on, track, take) {
-                        done = Some(d);
-                    }
-                }
-                done.ok_or(EditError::NoTakes)
-            } else if rec.punch.is_some() {
-                edit::add_punch_recording(base, track, recorded.takes, recorded.active)
-            } else {
-                edit::add_recording(base, track, recorded.takes, recorded.active)
-            };
+            // With 「重ねる」: what is left of the passes, as one step.
+            let punch = rec.punch.is_some();
+            let added = keys_in::add_keys(base, track, recorded, rec.overdub, punch);
             if let Ok((e, added)) = added {
                 pick = Some(added.clip);
                 shown = Some(added.active as u32 + 1);
@@ -2306,7 +2347,8 @@ impl Play {
             can_keep_played: self.can_keep_played(),
             can_record: open
                 && (self.song.keys_target().is_some()
-                    || !self.song.session.armed_vocals.is_empty())
+                    || !self.song.session.armed_vocals.is_empty()
+                    || !self.song.keys_armed().also.is_empty())
                 && !self.auditioning(),
             recording: self.rec.as_ref().and_then(|r| {
                 Some(RecordingView {
@@ -2327,6 +2369,7 @@ impl Play {
             click_when: self.click.when,
             // The model's (`state/reference.rs`).
             reference: meloet_protocol::ReferenceView::default(),
+            recording_keys: self.recording_keys_view(),
         }
     }
 
@@ -2409,10 +2452,19 @@ impl Play {
                 beats: rec.count_in_beats,
             });
         }
+        let count = usize::from(rec.track.is_some()) + rec.also.len() + rec.vocal.tracks.len();
+        if !rec.also.is_empty() && count > 1 {
+            return Some(StatusMessage::RecordingTracks {
+                count: count as u32,
+            });
+        }
         if let Some(said) = self.vocal_recording_status(rec) {
             return Some(said);
         }
-        let track = self.track_ref(rec.track?)?;
+        // One keys track that is not the keys target.
+        let alone = rec.also.first();
+        let track = self.track_ref(rec.track.or(alone.map(|a| a.track))?)?;
+        let take = alone.map_or(rec.take, |a| a.take);
         Some(match rec.loop_range {
             Some(r) => {
                 let bars = self.bars(r);
@@ -2423,10 +2475,7 @@ impl Play {
                     lap: rec.lap + 1,
                 }
             }
-            None => StatusMessage::Recording {
-                track,
-                take: rec.take,
-            },
+            None => StatusMessage::Recording { track, take },
         })
     }
 
@@ -3089,8 +3138,10 @@ mod clips;
 mod comp;
 mod folders;
 mod history;
+// round 14 R1
 pub(crate) mod join;
 pub mod keynames;
+mod keys_in;
 mod lyrics;
 mod mix;
 pub(crate) mod mixer;
@@ -3144,6 +3195,8 @@ mod arrange_tests;
 mod buttons_tests;
 #[cfg(test)]
 mod clips_tests;
+#[cfg(test)]
+mod keys_in_tests;
 #[cfg(test)]
 mod overdub_tests;
 #[cfg(test)]

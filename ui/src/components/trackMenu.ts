@@ -8,6 +8,7 @@ import { t } from "../text";
 import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
 import { trackDrums } from "./pianoroll/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
+import { armCommand, keysInRows } from "./keysIn";
 import { startRename } from "./tracks.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
@@ -84,7 +85,9 @@ export function trackContextMenu(
     track.kind.kind === "vocal"
       ? // The ● of a vocal track is set and cleared on its own, even when not selected (spec 3 (24-C)). Selecting sets it.
         { kind: "row", label: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
-      : { kind: "row", label: "menu.arm", usable: true, run: () => send({ type: "selectTrack", track: track.id, fromArm: true }), checked: selected },
+      : { kind: "row", label: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
+    // Round 14 R1: keys tracks only.
+    ...keysInRows(track, state.keyboards.list, songBusy(state), send),
     { kind: "separator" },
     // Vocal tracks only: put a sound file at the playhead on that track (spec 3 (29-A)).
     ...(track.kind.kind === "vocal"

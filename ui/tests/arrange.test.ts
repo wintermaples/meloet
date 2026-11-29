@@ -508,6 +508,9 @@ describe("context menu (B-60)", () => {
       ["menu.mute", "Shift M", true, false],
       ["menu.solo", "Shift S", true, false],
       ["menu.arm", undefined, true, true],
+      // Round 14 R1.
+      ["menu.armAlso", undefined, true, false],
+      ["menu.keysFrom", undefined, true, undefined],
       ["menu.bounceTrack", undefined, true, undefined],
       ["menu.renameTrack", "F2", true, undefined],
       ["menu.duplicateTrack", undefined, true, undefined],
@@ -518,7 +521,7 @@ describe("context menu (B-60)", () => {
       ["menu.followChords", undefined, true, false],
       ["menu.deleteTrack", undefined, true, undefined],
     ]);
-    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
+    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
     const colors = rows().find((r) => r.label === "menu.trackColor")!.sub!.filter((e) => e.kind === "row");
     expect(colors.map((r) => [r.text, r.swatch, r.checked])).toEqual([
       ["色 1", 1, true],
@@ -529,7 +532,7 @@ describe("context menu (B-60)", () => {
     ]);
     for (const r of rows().slice(1, 4)) r.run();
     colors[2]!.run();
-    for (const r of rows().slice(8).filter((r) => r.usable)) r.run();
+    for (const r of rows().slice(10).filter((r) => r.usable)) r.run();
     expect(app.sent.slice(1)).toEqual([
       { type: "toggleMute", track: 1 },
       { type: "toggleSolo", track: 1 },

@@ -161,6 +161,7 @@ pub(crate) fn event(
             t_us,
             tick,
             lap,
+            routes: 1,
         },
     )
 }
@@ -173,6 +174,7 @@ pub(crate) fn started(m: &mut Model) -> Vec<Effect> {
         RecordReport::Started {
             from,
             held: HeldControls::default(),
+            also_held: Default::default(),
         },
     )
 }
@@ -626,6 +628,7 @@ fn record_while_playing_starts_where_the_listener_is() {
         RecordReport::Started {
             from: 3012,
             held: HeldControls::default(),
+            also_held: Default::default(),
         },
     );
     let t = m.view().transport;

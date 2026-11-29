@@ -2,6 +2,7 @@
 import type { Arp } from "./Arp";
 import type { ClipView } from "./ClipView";
 import type { InsertView } from "./InsertView";
+import type { KeysInView } from "./KeysInView";
 import type { LaneView } from "./LaneView";
 import type { MonitorEffects } from "./MonitorEffects";
 import type { PluginKeyName } from "./PluginKeyName";
@@ -98,4 +99,8 @@ monitorEffects: MonitorEffects | null,
 /**
  * 「声の音 ▾」 of a vocal track; `None` for a keys track.
  */
-voice: VoicePresetView | null, };
+voice: VoicePresetView | null, 
+/**
+ * The ● and the keyboard of a keys track; `None` for a vocal track.
+ */
+keysIn: KeysInView | null, };

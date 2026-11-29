@@ -120,13 +120,24 @@ impl Rig {
     }
 
     fn key(&mut self, t_us: u64, event: InstrumentEvent) {
-        self.keys.push(MidiIn { event, t_us });
+        self.keys.push(MidiIn {
+            event,
+            t_us,
+            source: 0,
+        });
         self.keys.sort_by_key(|k| k.t_us);
     }
 
     /// A key of the PC keyboard played at `t_us` that reaches the engine's ring at `arrive_us`.
     fn typed_key(&mut self, t_us: u64, arrive_us: u64, event: InstrumentEvent) {
-        self.typed.push((arrive_us, MidiIn { event, t_us }));
+        self.typed.push((
+            arrive_us,
+            MidiIn {
+                event,
+                t_us,
+                source: 0,
+            },
+        ));
         self.typed.sort_by_key(|(arrive, _)| *arrive);
     }
 

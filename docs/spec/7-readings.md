@@ -1362,3 +1362,23 @@ No new text: the one of A3 now says 1024 (user:2026-11-29: 1024; the row of B-98
 | A song file of more than 1024 tracks | Does not open; it reads as broken (as one of more than 64 did). A song of 65 to 1024 tracks reads as broken in meloet of round 13 and before; the file's version stays 7. | the developers' decision |
 | The AI link's lists of tracks | `render_audio`, `measure_mix`, `analyze_bands` and `export_midi` take 1 to 1024 tracks (they took 1 to 64, the most a song had). | the developers' reading of user:2026-11-29 |
 | "Slower" past 128 tracks | Nothing is left out or shown otherwise past 128; it takes longer. One thing shows: with more than 160 meters in the track heads or the mixer, a meter that scrolls into view may come a frame or two late (only the meters in view are measured). | the developers' decision |
+
+### R1 Several tracks recorded at once
+
+| What | Reading or text | Source |
+|---|---|---|
+| Status line while recording | 「{count} 本に録っています ・ 止めるには {stopKey}」 after the tag 「● 録音中」 | 「3 本に録っています」 is the card's (user:2026-11-29); the rest as the lines of 24-C, developers (to ask) |
+| Row of a keyboard track's right-click list | 「ほかのトラックといっしょに録る」 (a check row), after 「録音待機」 | developers (to ask) |
+| Row of the same list | 「受ける鍵盤 ▸」 with 「すべての鍵盤」, the keyboards' names, and 「{keyboard}（つながっていません）」 | the card says 「どの鍵盤から受けるか」; the texts are the developers' (to ask) |
+| Head of a keyboard track | 「{keyboard} ▾」 after the sound's name, cut with 「…」 at 40 % of the line | developers (to ask); the form of 「入口 1 ・ モノ ▾」 |
+| Status line | 「いっしょに録れる鍵盤のトラックは {max} 本までです。」 | developers (to ask) |
+| How a second ● is set | Shift and a press on a ●, or the row above; from then on a plain press on any ● of a keyboard track is a switch | developers (to ask): 12-A (a press on a ● selects the track) stays as it is until then |
+| The selected track without a ● | Once a ● is set by hand the selected keyboard track sounds what is played and is not recorded unless its ● is lit (the card: 「● のついたトラックだけに録る」) | developers' reading of the card |
+| 8 keyboard tracks at most | The engine keeps a fixed table of the tracks that take keyboards (the audio thread allocates nothing) | developers |
+| Two keyboards of one name | The list tells them apart by their address (「Keystation 49 MK3（24:0）」) | developers |
+| 「トラック」 menu | No new row (its rows are the spec's); 「録音待機」 there is the switch of the selected track once a ● is set by hand | developers |
+| The pedal held when a recording starts | A track that takes one keyboard starts with what that keyboard holds (pedal, bend, modulation), not with another keyboard's | developers |
+| 「重ねる」 on the other keyboard tracks | All passes go on top of what the track holds when the recording stops (one step with the rest); pass by pass only on the selected track | developers (a limit, to ask) |
+| The arpeggio on the other keyboard tracks | Not played: they sound and record the keys as played | developers (a limit, to ask) |
+| The take number on the clip being recorded | Of a keyboard track other than the selected one: the number its first take of this recording gets (it does not count the passes of a loop) | developers (a limit) |
+| A keyboard pulled out | As before, everything the keyboards hold is let go in the sound (also the other keyboard's keys); in the recording only the pulled keyboard's keys end there | developers; the old rule kept (to ask) |

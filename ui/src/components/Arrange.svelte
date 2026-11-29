@@ -25,6 +25,7 @@
   import { WAVE } from "../gl/dims";
   import { everyGlFrame, glRegion, glSlot, type GlRect, type GlSlot, type GlWave } from "../gl/slot";
   import { audioShapeOf, fadeHandleBox, handleRects, waveArea } from "./arrange/audioClipGeom";
+  import { alsoKeysClips } from "./keysIn";
   import { closeRepeatBox, openRepeatBox, repeatBox } from "./arrange/repeatBox.svelte";
   import { reveal } from "./arrange/reveal.svelte";
   import { clipMarks, NO_MARKS } from "./params/clipFields";
@@ -309,8 +310,10 @@
   /**
    * Vocal tracks being recorded (spec 3 (24-C): every clip being recorded is rec colored; mock F7-VocalRec, F7-TwoRec).
    * The waveform is in protocol 24, so for now it is a rec clip without content. Like keyboards, finished bars go on the big face and the growing tip (up to 2 bars) on recordingClip.
+   * The keys tracks recorded beside the keys target (round 14 R1) are drawn the same way, with no waveform.
    */
-  const recVocals = $derived(transport.state === "recording" ? transport.recordingVocals : []);
+  const recKeys = $derived(transport.state === "recording" ? transport.recordingKeys : []);
+  const recVocals = $derived(transport.state === "recording" ? [...transport.recordingVocals, ...alsoKeysClips(recKeys)] : []);
   /** How far the audio clip has been moved to the big face (bar by bar). */
   let vocalCommit = $state(0);
   /** The lap being drawn now, and how far it has been moved to the big face (bar by bar). */
@@ -713,6 +716,7 @@
         if (box.x1 < 0 || box.x0 > view.width) continue;
         // Do not show the names of clips under a recording clip.
         if (rec && shown && rec.track === track.id && clip.start < shown.commit + perBar && clip.end > shown.lapFrom) continue;
+        if (recKeys.some((k) => k.track === track.id && clip.start < Math.max(vocalCommit, k.from) + perBar && clip.end > k.from)) continue;
         // The names of clips being moved or trimmed are shown on the moving picture side.
         if (dragIds.has(clip.id) && dragFrame) continue;
         if (naming?.clip.id === clip.id) continue;

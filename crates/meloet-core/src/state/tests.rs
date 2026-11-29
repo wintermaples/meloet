@@ -206,6 +206,13 @@ fn a_new_song() {
             arp: Default::default(),
             monitor_effects: None,
             voice: None,
+            keys_in: Some(meloet_protocol::KeysInView {
+                armed: true,
+                by_hand: false,
+                from: None,
+                from_name: None,
+                from_ready: true,
+            }),
         }]
     );
     assert!(state.library.pack_missing);

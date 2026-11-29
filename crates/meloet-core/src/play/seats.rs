@@ -129,6 +129,7 @@ impl Play {
         if seat != self.target_sent {
             self.send_target(effects);
         }
+        self.sync_key_routes(effects);
     }
 
     pub(super) fn send_target(&mut self, effects: &mut Vec<Effect>) {

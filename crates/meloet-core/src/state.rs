@@ -2177,6 +2177,8 @@ impl Model {
             Command::AddVocalTrack
             | Command::SetVocalInput { .. }
             | Command::ToggleVocalArm { .. }
+            | Command::ToggleKeysArm { .. }
+            | Command::SetKeysFrom { .. }
             | Command::ToggleMonitor { .. }
             | Command::SetMonitorEffects { .. }
             | Command::SettingsSelectInput { .. }
@@ -3473,13 +3475,13 @@ impl Model {
                 || self.chords_lane,
         });
         AppState {
-            song: song_view(
+            song: self.with_keyboards(song_view(
                 &self.play,
                 self.song_file(),
                 &library,
                 &self.catalog,
                 self.input_channels(),
-            ),
+            )),
             timeline,
             automation: self.play.automation_view(),
             history: self.play.history_view(),
@@ -3931,6 +3933,7 @@ fn song_view(
                     arp: crate::play::wave3::arp_view(&t.arp),
                     monitor_effects: play.monitor_effects_view(t.id),
                     voice: crate::play::voice_preset::voice_view(t),
+                    keys_in: play.keys_in_view(t.id),
                 }
             })
             .collect(),

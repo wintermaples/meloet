@@ -174,6 +174,7 @@ impl Rig {
         self.keys.push(MidiIn {
             event: on(note),
             t_us,
+            source: 0,
         });
         self.keys.sort_by_key(|k| k.t_us);
     }

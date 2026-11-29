@@ -105,7 +105,11 @@ impl Rig {
     /// A key played now: the next block takes it.
     fn key(&mut self, event: InstrumentEvent) {
         let t_us = self.now_us();
-        self.keys.push(MidiIn { event, t_us });
+        self.keys.push(MidiIn {
+            event,
+            t_us,
+            source: 0,
+        });
     }
 
     /// Renders whole device blocks until at least `frames` more frames are done.
@@ -1063,10 +1067,12 @@ fn the_arpeggio_stays_off_the_allocator_on_every_path() {
             rig.keys.push(MidiIn {
                 event: on(50 + k as u8),
                 t_us,
+                source: 0,
             });
             rig.keys.push(MidiIn {
                 event: off(50 + k as u8),
                 t_us: t_us + 30_000 + k * 7_000,
+                source: 0,
             });
         }
         rig.keys.sort_by_key(|k| k.t_us);
@@ -1104,6 +1110,7 @@ fn the_keys_of_the_pc_keyboard_go_through_it_as_the_midi_keys_do() {
         .push(MidiIn {
             event: on(64),
             t_us,
+            source: 0,
         })
         .unwrap();
     rig.key(on(60));
@@ -1114,6 +1121,7 @@ fn the_keys_of_the_pc_keyboard_go_through_it_as_the_midi_keys_do() {
         .push(MidiIn {
             event: off(64),
             t_us,
+            source: 0,
         })
         .unwrap();
     rig.run(12_000);

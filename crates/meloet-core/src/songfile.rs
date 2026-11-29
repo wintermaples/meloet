@@ -1036,6 +1036,8 @@ fn instrument_of(file: InstrumentFile) -> InstrumentRef {
     known.unwrap_or(InstrumentRef::SINE)
 }
 
+// round 14 R1
+mod keys_in;
 mod monitor;
 
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
@@ -1201,6 +1203,9 @@ struct SessionFile {
     /// Round 13 V2 (`monitor.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     monitor_effects: Vec<serde_json::Value>,
+    /// Round 14 R1 (`keys_in.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    keys_from: Vec<serde_json::Value>,
     // round 13 P3
     /// 「参考曲」: the whole path of its file on the PC. Left out without one; one that is not
     /// a whole path, or not text, is skipped.
@@ -1514,6 +1519,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .chain(s.master_lane_folded.then(wave3::master_fold_file))
                 .collect(),
             monitor_effects: monitor::monitor_fx_file(&s.monitor_fx, doc),
+            keys_from: keys_in::keys_from_file(&s.keys_in.from, doc),
             reference: (s.reference.as_deref())
                 .and_then(|p| p.to_str())
                 .map(str::to_owned),
@@ -2097,6 +2103,10 @@ fn to_song(file: SongFile) -> Option<Song> {
             })
             .collect(),
         monitor_fx: monitor::monitor_fx_of(s.monitor_effects, &doc),
+        keys_in: meloet_model::KeysIn {
+            armed: BTreeSet::new(),
+            from: keys_in::keys_from_of(s.keys_from, &doc),
+        },
         reference: (s.reference.map(PathBuf::from)).filter(|p| p.is_absolute()),
         folded_folders,
     };

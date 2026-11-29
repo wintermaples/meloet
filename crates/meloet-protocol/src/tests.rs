@@ -190,6 +190,7 @@ pub(super) fn sample_state() -> AppState {
                 },
                 monitor_effects: None,
                 voice: None,
+                keys_in: None,
             }],
             returns: [
                 ReturnView {
@@ -283,6 +284,7 @@ pub(super) fn sample_state() -> AppState {
                 on: true,
                 gain_db: Some(-3.1),
             },
+            recording_keys: Vec::new(),
         },
         arrange: ArrangeView {
             selected_clips: vec![4, 9],

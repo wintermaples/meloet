@@ -34,8 +34,9 @@ pub use clock::{HeardPosition, TransportClock, TransportState};
 pub use effect::{Effect, EffectContext};
 pub use engine::{
     BlockTiming, Chord, Engine, EngineCommand, EngineConfig, EngineHandle, EngineMeters,
-    EngineParts, FADE_S, LatencyRecord, MAX_TRACKS, MidiFeed, MidiIn, ProbeSent,
-    REFERENCE_GAIN_MAX, REFERENCE_SEAT, RecentAt, Recorded, Voice, monotonic_us,
+    EngineParts, FADE_S, KeyRoutes, LatencyRecord, MAX_ALSO_KEYS, MAX_TRACKS, MidiFeed, MidiIn,
+    ProbeSent, REFERENCE_GAIN_MAX, REFERENCE_SEAT, ROUTE_TARGET, RecentAt, Recorded, Voice,
+    monotonic_us,
 };
 pub use input::{
     AudioInput, InputBlock, InputEnds, InputError, InputFeed, InputMeters, InputRingReader,

@@ -398,6 +398,8 @@ enum Msg {
 /// thread reads.
 #[derive(Default)]
 struct Held {
+    /// Round 14 R1: the keyboards by number, and what each holds of the controllers.
+    sources: sources::KeySources,
     keys_low: AtomicU64,
     keys_high: AtomicU64,
     last_velocity: AtomicU8,
@@ -1289,6 +1291,7 @@ impl Links {
         let (hub, shared, tx) = (self.hub.clone(), self.shared.clone(), self.tx.clone());
         let mut last_played = String::new();
         let mut hands = keys::Hands::default();
+        let mut numbers = sources::SourceCache::default();
         Box::new(move |message: MidiMessage| match message {
             MidiMessage::Event {
                 keyboard,
@@ -1296,6 +1299,7 @@ impl Links {
                 event,
                 t_us,
             } => {
+                let source = numbers.of(&shared.held.sources, &keyboard);
                 if let MidiEvent::Control { controller, value } = event
                     && let Some(tell) = shared.knobs.saw(channel, controller, value)
                 {
@@ -1326,13 +1330,15 @@ impl Links {
                 };
                 if let Some(reset) = reset {
                     for event in hands.let_go(&keyboard, reset) {
-                        play_key(event, t_us, &shared, &mut midi_in, &hub, &tx);
+                        shared.held.sources.saw(source, event);
+                        play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
                     }
                     return;
                 }
                 hands.saw(&keyboard, event);
+                shared.held.sources.saw(source, event);
                 let event = fixed(event, shared.fixed_velocity.load(Relaxed));
-                play_key(event, t_us, &shared, &mut midi_in, &hub, &tx);
+                play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
                 // Only a change of keyboard goes to the core thread.
                 if matches!(event, MidiEvent::NoteOn { .. })
                     && (shared.typed_played.swap(false, Relaxed) | (keyboard != last_played))
@@ -1349,6 +1355,14 @@ impl Links {
                 let _ = tx.send(Msg::Input(Input::KeyboardButton(button), None));
             }
             MidiMessage::Removed { id } => {
+                // What the keyboard held is let go where it was pulled out, on the tracks
+                // that take it: a recording going on has its keys end there.
+                let source = numbers.of(&shared.held.sources, &id);
+                let t_us = meloet_engine::monotonic_us();
+                for event in hands.let_go(&id, true) {
+                    play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
+                }
+                shared.held.sources.let_go(source);
                 hands.forget(&id);
                 if id == last_played {
                     last_played.clear();
@@ -1362,6 +1376,7 @@ impl Links {
                 // The next thread reports every keyboard again, the played one too.
                 last_played.clear();
                 hands.clear();
+                shared.held.sources.let_go_all();
                 let _ = tx.send(Msg::MidiStopped { reason });
             }
         })
@@ -1481,11 +1496,13 @@ enum DevicesState {
     },
 }
 
-/// A key, pedal or bend to the instrument of the selected track (so to a recording too), to
-/// the meters and to the screen.
+/// A key, pedal or bend to the instruments of the tracks that take keyboard `source` (so to
+/// a recording too; 0: the PC keyboard, which the selected track takes), to the meters and to
+/// the screen.
 fn play_key(
     event: MidiEvent,
     t_us: u64,
+    source: u8,
     shared: &Shared,
     midi_in: &mut MidiFeed,
     hub: &Hub,
@@ -1496,6 +1513,7 @@ fn play_key(
         let _ = midi_in.push(MidiIn {
             event: instrument_event(event),
             t_us,
+            source,
         });
         let stream = &shared.stream;
         if matches!(event, MidiEvent::NoteOn { .. })
@@ -1595,6 +1613,8 @@ struct Audio {
     /// The frames and the rate asked of the PC (the advanced sound settings).
     wish_frames: u32,
     wish_rate: u32,
+    /// Round 14 R1: which keyboards sound where, for the same as `seats`.
+    key_routes: meloet_engine::KeyRoutes,
     /// The seats that sound the input, for the same as `seats`.
     voices: Vec<(usize, VoiceSpec)>,
     /// Round 13 V2: the seats whose voice has its effects in the engine (`service/voicefx.rs`).
@@ -1752,6 +1772,7 @@ impl Audio {
             sf2,
             wish_frames,
             wish_rate,
+            key_routes: meloet_engine::KeyRoutes::default(),
             voices: Vec::new(),
             voice_fx: Vec::new(),
             clips: Vec::new(),
@@ -2055,6 +2076,18 @@ impl Audio {
         }
     }
 
+    /// `EngineOp::KeyRoutes`, with the keyboards as numbers: for the engine also when no
+    /// stream runs.
+    fn set_key_routes(&mut self, routes: meloet_engine::KeyRoutes) {
+        self.key_routes = routes;
+        if self.stream.is_none() && self.engine.is_none() {
+            // The engine is lost; the one made in its place gets what is kept here.
+            return;
+        }
+        self.push(EngineCommand::SetKeyRoutes { routes });
+        self.settle();
+    }
+
     /// An op about instruments, the play target or the mixer: for the engine also when no
     /// stream runs.
     fn seat_op(&mut self, op: EngineOp) {
@@ -2200,6 +2233,9 @@ impl Audio {
                 self.send_seat_op(op);
                 self.settle();
             }
+            let routes = self.key_routes;
+            self.push(EngineCommand::SetKeyRoutes { routes });
+            self.settle();
             for (seat, voice) in self.voices.clone() {
                 self.push(voice_command(seat, Some(voice)));
                 self.settle();
@@ -2281,6 +2317,8 @@ impl Audio {
                 self.seat_op(op);
                 return;
             }
+            // The core thread names the keyboards by number first (`Audio::set_key_routes`).
+            EngineOp::KeyRoutes { .. } => return,
             EngineOp::Play { from } => EngineCommand::Play { from },
             EngineOp::Record {
                 from,
@@ -2484,22 +2522,37 @@ pub(crate) fn sequence_event(e: PlayEvent) -> SequenceEvent {
     }
 }
 
-fn record_report(r: Recorded, held: &Held, file_frame: Option<f64>) -> Option<RecordReport> {
+fn record_report(
+    r: Recorded,
+    held: &Held,
+    routes: &meloet_engine::KeyRoutes,
+    file_frame: Option<f64>,
+) -> Option<RecordReport> {
     Some(match r {
-        Recorded::Started { from, .. } => RecordReport::Started {
-            from,
-            held: held.controls(),
-        },
+        Recorded::Started { from, .. } => {
+            // A track that takes one keyboard starts with what that keyboard holds.
+            let all = held.controls();
+            let of = |from: u8| held.sources.held(from, all);
+            RecordReport::Started {
+                from,
+                held: of(routes.target_from),
+                also_held: routes
+                    .also
+                    .map(|route| route.map_or(all, |(_, from)| of(from))),
+            }
+        }
         Recorded::Event {
             event,
             t_us,
             tick,
             lap,
+            routes,
         } => RecordReport::Event {
             kind: rec_event_kind(event)?,
             t_us,
             tick,
             lap,
+            routes,
         },
         Recorded::Rolling { frame, tick } => RecordReport::Rolling {
             frame,
@@ -3205,7 +3258,8 @@ impl Worker {
                 self.handle(Input::Played { items, held });
             }
             let file_frame = self.vocal_mark(&r);
-            if let Some(report) = record_report(r, &self.shared.held, file_frame) {
+            let routes = self.audio.key_routes;
+            if let Some(report) = record_report(r, &self.shared.held, &routes, file_frame) {
                 self.handle(Input::Record(report));
             }
         }
@@ -3395,6 +3449,11 @@ impl Worker {
                     }
                     Effect::RetryAudio { after } => {
                         self.audio_retry_at = Some(Instant::now() + after);
+                    }
+                    Effect::Engine(EngineOp::KeyRoutes { target_from, also }) => {
+                        let sources = &self.shared.held.sources;
+                        let routes = sources.routes(target_from.as_deref(), &also);
+                        self.audio.set_key_routes(routes);
                     }
                     Effect::Engine(EngineOp::Plug { ticket, spot }) => self.plug(ticket, spot),
                     Effect::Engine(EngineOp::PlugSample { ticket, group }) => {
@@ -4561,10 +4620,14 @@ mod keys;
 #[cfg(test)]
 mod plug_tests;
 mod reference;
+// round 14 R1
+#[cfg(test)]
+mod keys_in_tests;
 #[cfg(test)]
 mod reference_tests;
 #[cfg(test)]
 mod shell_tests;
+mod sources;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]

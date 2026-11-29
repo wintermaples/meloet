@@ -1140,7 +1140,7 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Where | Rule | Basis |
 |---|---|---|
 | What is heard | The other track's sound after its fader and pan (as sends take it), the louder of left and right; no delay. | the developers' reading |
-| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to B-70 (played notes sound under mute and solo). (to ask) | the developers' decision |
+| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to B-70 of `docs/history/design-notes.ja.md` (played notes sound under mute and solo). (to ask) | the developers' decision |
 | Loops | A track whose sound already depends on this one is gray in the list with a tip. A song file with a loop keeps the upper track's key. | the developers' decision |
 | Where the row is | Only on track inserts (not the returns or the master). Hidden by the parameter search when it does not match. Replacing the effect resets the key; moving the slot keeps it; deleting the source track resets it in the same step. | the developers' decision |
 | The button | 「{name} ▾」; accent when another track is chosen. | the developers' decision |

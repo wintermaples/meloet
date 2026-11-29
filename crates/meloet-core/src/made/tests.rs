@@ -539,3 +539,46 @@ fn only_other_audio_in_the_same_places_is_laid_over() {
     assert!(!only_audio_differs(&old, &[old[0], feed(201, Some(2), 0)]));
     assert!(!only_audio_differs(&old, &old[..1]));
 }
+
+/// Round 14 R4: the pitch and the timing of one sung line fixed together.
+#[test]
+fn a_fixed_take_that_is_warped_is_made_by_the_voices_engine_and_then_warped() {
+    use meloet_model::{
+        BlobFix, PitchMethod, StepKind, WarpMarker, fix_pitch, set_clip_pitch_method, set_warp,
+    };
+    let (doc, track) = ramped();
+    let (doc, clip) = record(&doc, track, BAR, BAR);
+    let shown = |doc: &Doc| doc.clip(clip).unwrap().1.active_audio().unwrap().take.id;
+    let fix = BlobFix {
+        from: 48_000,
+        to: 96_000,
+        cents: -100,
+        flatten: 0,
+    };
+    let m = |src: u64, at: u64| WarpMarker { src, at };
+    let markers = [m(48_000, 48_000), m(60_000, 61_000), m(96_000, 96_000)];
+    let warp = |doc: &Doc| {
+        let step = StepKind::MoveVoiceTime { clip };
+        set_warp(doc, clip, shown(doc), &markers, step)
+            .unwrap()
+            .0
+            .doc
+    };
+    let fixed = fix_pitch(&doc, clip, shown(&doc), vec![fix]).unwrap().0.doc;
+    let both = warp(&fixed);
+    let plan = plan_of(&both, clip, RATE).unwrap();
+    // Not the voice's engine alone, which keeps every length: its notes, then the warp.
+    assert_eq!(plan.voice_frame(), None);
+    assert!(plan.voice_then_warp());
+    assert!(voice_usable(&both.timeline, both.clip(clip).unwrap().1));
+    assert_ne!(plan.key, plan_of(&fixed, clip, RATE).unwrap().key);
+    // 「なめらか（Stretch）」: one run of the stretcher, and other audio.
+    let smooth = (set_clip_pitch_method(&both, clip, PitchMethod::Stretch).unwrap()).doc;
+    let made = plan_of(&smooth, clip, RATE).unwrap();
+    assert!(!made.voice_then_warp() && made.voice_frame().is_none());
+    assert_ne!(made.key, plan.key);
+    // Warped only: there is no pitch to make, the stretcher alone.
+    let only = plan_of(&warp(&doc), clip, RATE).unwrap();
+    assert!(!only.voice_then_warp() && only.voice_frame().is_none());
+    assert_ne!(only.key, plan.key);
+}

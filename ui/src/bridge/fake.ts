@@ -24,7 +24,7 @@ import { fakeMidiTaken } from "./fakeMidi";
 import { reduceA7 } from "./fakeA7";
 import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
-import { fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
+import { fakeSetVoiceLead, fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
@@ -38,6 +38,7 @@ import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
+import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
@@ -4169,6 +4170,20 @@ SCENES.r13V5Smooth = {
   meters: QUIET,
 };
 
+// Round 14 R4: r13V5 with a second vocal track 「7 歌 2」 that is chosen as 「主旋律」, and the head of the fourth blob moved
+// 50 ms later (the gray.7 border is where it was sung). The shot presses the clip and E as r13V5 does, then that blob.
+SCENES.r14R4 = {
+  setup(s) {
+    SCENES.r13V5!.setup(s);
+    const own = vocalTrackOf(s);
+    const lead = VOCAL_TRACK_ID + 1;
+    s.song.tracks.push({ ...structuredClone(own), id: lead, number: 7, name: "歌 2", clips: [fakeVocalClip(VOICE_CLIP + 4, "歌 2 テイク 1", 4 * BAR, 8 * BAR, fakeAudioClip(TAKE_1))] });
+    fakeSetVoiceLead(lead);
+    own.clips[0]!.audio!.warp = fakeHeadMoved(VOICE_CLIP + 1, 3, 2400);
+  },
+  meters: QUIET,
+};
+
 // Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {
@@ -6782,6 +6797,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         }) ??
         reduceExport(state, command) ??
         fakeWarpCommand(state, command) ??
+        reduceVoiceTime(state, command) ??
         reduceAudio(state, command) ??
         reduceRound7(state, command, vocalMemo) ??
         reduceRound6(state, command, historyRows) ??

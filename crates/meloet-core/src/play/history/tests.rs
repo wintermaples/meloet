@@ -370,6 +370,9 @@ fn every_step_kind() -> Vec<StepKind> {
             folder: meloet_model::FolderId(9),
             to: meloet_model::OutTo::Master,
         },
+        MoveVoiceTime { clip },
+        SnapVoice { clip },
+        AlignVoice { clip },
     ];
     for kind in &all {
         match kind {
@@ -531,7 +534,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | RemoveReturn { .. }
             | SetSendPre { .. }
             | SetTrackOutput { .. }
-            | SetFolderOutput { .. } => {}
+            | SetFolderOutput { .. }
+            | MoveVoiceTime { .. }
+            | SnapVoice { .. }
+            | AlignVoice { .. } => {}
         }
     }
     all

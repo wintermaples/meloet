@@ -293,6 +293,7 @@ pub mod join;
 pub mod record;
 pub mod reverse;
 pub mod stretch;
+pub mod timing;
 pub mod warp;
 
 #[cfg(test)]

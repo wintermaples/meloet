@@ -275,6 +275,8 @@ BOARDS = {
     "compTakes": None,
     "r13V5": None,
     "r13V5Smooth": None,
+    # Round 14 R4: the timing of a sung line (a blob moved in time, 「主旋律」 chosen, a blob pressed).
+    "r14R4": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -607,6 +609,16 @@ for (const type of ["pointerdown", "pointerup"]) {
 PRESS_E = """
 document.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE", bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 500));
+"""
+
+# Round 14 R4: presses the blob of the scene r14R4 whose head was moved (the fourth of the voice), so it is chosen.
+PRESS_BLOB = """
+const area = document.querySelector(".notes > .area");
+const r = area.getBoundingClientRect();
+for (const type of ["pointerdown", "pointerup"]) {
+  area.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: r.left + 182, clientY: r.top + 115 }));
+}
+await new Promise((r) => setTimeout(r, 300));
 """
 
 # Right-clicks 「歌 1」 of the scene compTakes and presses 「いいとこ取り」 (the band opens under the track); then the given lines.
@@ -1016,6 +1028,7 @@ CLICKS = {
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
+    "r14R4": ("r14R4", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, "js:" + PRESS_BLOB)),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -1206,6 +1219,7 @@ ONLY = {
     "compTakes": [(1280, 800, 100)],
     "r13V5": [(1280, 800, 100)],
     "r13V5Smooth": [(1280, 800, 100)],
+    "r14R4": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

@@ -146,7 +146,7 @@ pub struct WarpMove {
 
 /// `markers` with a marker at `src` wherever the audio of `src` sounds now: the map stays
 /// as it is (but for the rounding to a whole frame).
-fn pinned(markers: &mut Vec<WarpMarker>, src: u64) {
+pub(super) fn pinned(markers: &mut Vec<WarpMarker>, src: u64) {
     let i = markers.partition_point(|m| m.src < src);
     if markers.get(i).is_some_and(|m| m.src == src) {
         return;

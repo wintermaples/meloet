@@ -51,8 +51,13 @@ mod tests {
                 state: VoiceState::Ready,
                 method: PitchMethod::Psola,
                 psola: false,
+                lead: Some(crate::VoiceLeadView {
+                    track: 2,
+                    state: VoiceState::Listening,
+                }),
             },
-            json!({"clip": 7, "take": 41, "state": "ready", "method": "psola", "psola": false}),
+            json!({"clip": 7, "take": 41, "state": "ready", "method": "psola", "psola": false,
+                   "lead": {"track": 2, "state": "listening"}}),
         );
         both_ways(StepName::SetPitchMethod, json!({"kind": "setPitchMethod"}));
         assert!(StepName::every_kind().contains(&StepName::SetPitchMethod));

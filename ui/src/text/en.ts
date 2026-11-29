@@ -1109,6 +1109,18 @@ export const enTexts: Record<TextKey, EnText> = {
   "voice.method": "Method",
   "voice.methodPsola": "Voice (PSOLA)",
   "voice.methodStretch": "Smooth (Stretch)",
+  "voice.snapHeads": "Move onsets to the beat",
+  "voice.align": "Align to the lead",
+  "voice.headLate": "{ms} ms late",
+  "voice.headEarly": "{ms} ms early",
+  "voice.headOn": "On the beat",
+  "voice.head": "Onset",
+  "voice.lead": "Lead",
+  "voice.leadNone": "None",
+  "voice.leadListening": "Finding the pitch of the lead",
+  "voice.leadUnreadable": "The lead track's singing at this place cannot be read",
+  "voice.timeReading": "{ms} ms",
+  "voice.hintTime": "Drag left or right to move the timing (hold Shift to stay off the grid lines). Drag an end to change the length",
   "pr.ccList": "CC list",
   "pr.velocity": "Velocity",
   "pr.velocitySelected": "Sel. {values}",
@@ -2121,6 +2133,9 @@ export const enStepNames: Record<StepName["kind"], string> = {
   sendBeforeFader: "Send from before the fader",
   sendAfterFader: "Send from after the fader",
   setOutput: "Change the output",
+  moveVoiceTime: "Move the timing of a voice",
+  snapVoice: "Move onsets to the beat",
+  alignVoice: "Align to the lead",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

@@ -898,3 +898,60 @@ fn three_minutes_of_voice_are_made_soon_after_a_fix() {
     };
     time("tuned", tuned, 4);
 }
+
+/// The first frame from `from` on at which `x` is loud: the mean square over 5 ms is past a
+/// quarter of that of a steady note of [`voice`].
+fn loud_from(x: &[f32], from: usize) -> usize {
+    let win = 240;
+    let power = |at: usize| x[at..at + win].iter().map(|v| v * v).sum::<f32>() / win as f32;
+    let steady = 0.25f32 * 0.25 * 0.775;
+    (from..x.len() - win)
+        .step_by(24)
+        .find(|&at| power(at) > steady / 4.0)
+        .unwrap_or(x.len())
+}
+
+/// Round 14 R4: a take with a note fixed in pitch and another moved in time. The pitch is
+/// the voice's engine's, the time the stretcher's, in two runs.
+#[test]
+fn a_fixed_and_warped_take_has_its_notes_where_and_as_they_are_put() {
+    use meloet_model::{WarpMap, WarpMarker};
+    use meloet_stretch::Fix;
+    let mut rig = Rig::new("maker-voice-warp");
+    // Half a second of silence, a second at 220 Hz, half a second of silence, a second at
+    // 330 Hz, half a second of silence.
+    let mut file = vec![0.0f32; 24_000];
+    file.extend(voice(48_000, 220.0));
+    file.extend(vec![0.0f32; 24_000]);
+    file.extend(voice(48_000, 330.0));
+    file.extend(vec![0.0f32; 24_000]);
+    let uid = rig.file(1, &file);
+    let m = |src: u64, at: u64| WarpMarker { src, at };
+    // The first note two semitones up; the second 0.1 s earlier, as long as it was.
+    let markers = [m(24_000, 24_000), m(96_000, 91_200), m(144_000, 139_200)];
+    let both = MadePlan {
+        fixes: vec![Fix {
+            from: 24_000.0,
+            to: 72_000.0,
+            semitones: 2.0,
+            flatten: 0.0,
+        }],
+        warp: WarpMap::new(&markers, 1.0),
+        ..plan(uid, 1, &steady(12_000), None, (0, 7 * 1_920), 0.0)
+    };
+    assert!(both.voice_then_warp());
+    assert_eq!(both.voice_frame(), None);
+    rig.want(&[&both]);
+    rig.until_ready(both.key);
+    let made = rig.made(&both.key);
+    assert_eq!(made.len(), 168_000);
+    let first = peak_hz(&made[33_600..62_400], 200.0, 280.0);
+    let second = peak_hz(&made[100_800..129_600], 300.0, 360.0);
+    let want = 220.0 * 2f64.powf(2.0 / 12.0);
+    assert!((1200.0 * (first / want).log2()).abs() < 10.0, "{first}");
+    assert!((1200.0 * (second / 330.0).log2()).abs() < 10.0, "{second}");
+    let heads = (loud_from(&made, 0), loud_from(&made, 80_000));
+    eprintln!("voice then warp: {first:.2} Hz and {second:.2} Hz, the heads at {heads:?}");
+    assert!(heads.0.abs_diff(24_000) < 480, "{heads:?}");
+    assert!(heads.1.abs_diff(91_200) < 480, "{heads:?}");
+}

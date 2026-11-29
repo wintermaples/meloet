@@ -612,6 +612,14 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - Both have 「何の音で下げるか」 (round 13 P2) on a track, with the same rules. With another track chosen, each band listens to that track in its own range (the multiband compressor: the same band of it; the dynamic EQ: around the band's 「高さ」), so a kick lowers only the low band of a bass.
   - Neither delays the sound. They have no presets of their own.
   - The song file stays at version 7; the two are written by their names, like the three of M6.
+- **R4, the timing of a sung line** (「歌のタイミングを直す」): in the piano roll of a vocal clip (V5) the blobs of the voice also move left and right. A blob is drawn where it is heard; where it was sung keeps a `color.gray.7` border, in time as in pitch.
+  - A drag of a blob to the side moves it, as long as it was; a drag up or down is still the pitch (which of the two a drag is, is decided when it leaves the press: further to the side than up or down is time). A drag of the left end of a blob moves only its head, of the right end only its end: the blob gets longer or shorter. The chosen blobs move together.
+  - Without Shift the dragged head (or end) goes to the lines of the piano roll's grid; with Shift anywhere. The reading beside the pointer says how far, in ms.
+  - What holds: the heads of the blobs before and after stay where they are heard, and the audio between is stretched, the pitch kept, to no more than twice or half its speed; the drag stops there. Before the first blob and after the last one nothing holds: the audio there moves along.
+  - 「頭を拍に寄せる」 (the right panel): the head of each chosen blob goes to the nearest line of the grid, as one step. A blob keeps its length when the silence after it can take that up; else only its head moves. The row 「頭」 says how far the first chosen blob is from the line (「28 ms おそい」, 「28 ms はやい」, 「拍の上」).
+  - 「主旋律にそろえる」: 「主旋律」 chooses another vocal track (「なし」 at first; not part of the song). The head of each chosen blob goes to the head of the lead's blob it is matched to: in the order of both, each to the nearest, none further than 150 ms away; a blob with no partner stays. One step. 「使えない」 until a lead is chosen and its voice is found.
+  - One drag, 「頭を拍に寄せる」 and 「主旋律にそろえる」 are one step each (「歌のタイミングを動かす」, 「頭を拍に寄せる」, 「主旋律にそろえる」); Esc stops a drag. Nothing moves while counting in or recording. The file is never changed, and the moves are the same warp as E3's: 「ワープを消す」 takes them away, and the export sounds as the song plays.
+  - 「作り方」 still chooses how the pitch is made for a clip whose timing was moved: with 「声向き（PSOLA）」 the voice's own engine makes the notes and the stretch is laid over them.
 
 ## Adding up the piano roll height
 

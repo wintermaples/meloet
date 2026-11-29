@@ -462,10 +462,13 @@ fn a_warped_clip_has_audio_made_for_it_and_the_markers_are_in_its_key() {
         plan.place,
         made::Place::Straight { file_frame: 0 }
     ));
-    // The voice's own engine keeps the file's speed: it is not for a warped clip.
+    // The voice's own engine keeps the file's speed: alone it is not for a warped clip, and
+    // a clip that is only warped has no pitch for it to make. 「声向き（PSOLA）」 can still be
+    // chosen: with a fix it makes the notes and the warp is laid over them (round 14 R4).
     assert_eq!(plan.voice_frame(), None);
+    assert!(!plan.voice_then_warp());
     let (_, clip) = m.play().song().doc.clip(ClipId(CLIP)).unwrap();
-    assert!(!made::voice_usable(&m.play().song().doc.timeline, clip));
+    assert!(made::voice_usable(&m.play().song().doc.timeline, clip));
     // Frame `j` of the clip is the file's frame `j` with no warp: the beat has the onset.
     let beat = frame_of(&m, 2 * Q);
     assert!((plan.file_frame_at(beat) - late as f64).abs() < 1e-6);

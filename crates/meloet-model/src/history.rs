@@ -786,6 +786,20 @@ pub enum StepKind {
         folder: FolderId,
         to: OutTo,
     },
+    // round 14 R4
+    /// Blobs of a vocal clip's voice are dragged left or right, or made longer or shorter:
+    /// the clip shows a new take with the same audio and other warp markers.
+    MoveVoiceTime {
+        clip: ClipId,
+    },
+    /// 「頭を拍に寄せる」 of the chosen blobs of a vocal clip's voice.
+    SnapVoice {
+        clip: ClipId,
+    },
+    /// 「主旋律にそろえる」 of the chosen blobs of a vocal clip's voice.
+    AlignVoice {
+        clip: ClipId,
+    },
 }
 
 #[derive(Debug, Clone)]

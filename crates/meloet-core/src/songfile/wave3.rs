@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape, AutoPoint, AutoTarget, CompPiece, Lane, LaneId,
-    MAX_TICK, SoundKnob, SoundKnobs, TUNE_STRENGTH_MAX, Tune,
+    ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape, AutoTarget, CompPiece, Lane, LaneId, SoundKnob,
+    SoundKnobs, TUNE_STRENGTH_MAX, Tune,
 };
 use serde::{Deserialize, Serialize};
 
@@ -191,20 +191,15 @@ pub(super) fn master_lanes_file(lanes: &[Arc<Lane>]) -> Vec<serde_json::Value> {
     (lanes.iter())
         .filter(|l| l.target == AutoTarget::Volume)
         .map(|l| {
-            let file = LaneFile {
-                target: serde_json::json!({"kind": "volume"}),
-                step: l.step,
-                resting: l.resting,
-                points: l.points.iter().map(|p| (p.tick, p.value)).collect(),
-            };
+            let file = LaneFile::new(serde_json::json!({"kind": "volume"}), l);
             serde_json::to_value(file).expect("a lane always serializes")
         })
         .collect()
 }
 
 /// The master's lanes, each with an id from `next_id`. A lane of another target, or one not
-/// understood, is skipped. `None` for two lanes of the volume, and for points out of order, on
-/// one tick, past the end of the song, or with a value outside 0..=1.
+/// understood, is skipped. `None` for two lanes of the volume, and for points or curves that
+/// cannot be (`LaneFile::points`).
 pub(super) fn master_lanes_of(
     files: Vec<serde_json::Value>,
     next_id: &mut u32,
@@ -220,14 +215,7 @@ pub(super) fn master_lanes_of(
         if !lanes.is_empty() {
             return None;
         }
-        let points: Vec<AutoPoint> = (file.points.into_iter())
-            .map(|(tick, value)| AutoPoint { tick, value })
-            .collect();
-        let ordered = points.windows(2).all(|w| w[0].tick < w[1].tick);
-        let inside = (points.iter()).all(|p| p.tick <= MAX_TICK && (0.0..=1.0).contains(&p.value));
-        if !ordered || !inside {
-            return None;
-        }
+        let points = file.points(false)?;
         let id = LaneId(*next_id);
         *next_id = next_id.checked_add(1)?;
         lanes.push(Arc::new(Lane {

@@ -2296,6 +2296,28 @@ impl Model {
             Command::DeleteAutoPoints { lane, points } => {
                 self.play.delete_auto_points(lane, &points, effects);
             }
+            Command::SetAutoCurve { lane, point, curve } => {
+                self.play.set_auto_curve(lane, point, curve, effects);
+            }
+            Command::InsertAutoShape {
+                lane,
+                shape,
+                start,
+                end,
+                rate,
+                from,
+                to,
+            } => self
+                .play
+                .insert_auto_shape(lane, shape, (start, end), rate, (from, to), effects),
+            Command::ScaleAutoPoints {
+                lane,
+                points,
+                pivot,
+                factor,
+            } => self
+                .play
+                .scale_auto_points(lane, &points, pivot, factor, effects),
             Command::SelectAutoPoints { lane, points } => {
                 self.play.select_auto_points(lane, points);
             }

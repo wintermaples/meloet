@@ -13,7 +13,7 @@ const S1: StripId = StripId::Track(T1);
 const Q: u64 = TICKS_PER_QUARTER;
 
 fn p(tick: u64, value: f32) -> AutoPoint {
-    AutoPoint { tick, value }
+    AutoPoint::new(tick, value)
 }
 
 fn lane_with(points: Vec<AutoPoint>, step: bool) -> Lane {

@@ -14,12 +14,12 @@ use meloet_model::effects::{EffectKind, ParamShape, ParamSpec};
 use meloet_model::mute_sets::MuteSet;
 use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BlobFix, BuiltinInstrument,
-    Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc,
-    Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId, MAX_TICK, Marker,
-    MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan, PitchMethod, PluginOutputs,
-    PluginRef, QuantizeAlign, QuantizeSettings, Return, RollSettings, ScaleMode, Session, Sf2Ref,
-    Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint, TickRange, Timeline, Track,
-    TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
+    Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Curve,
+    CurveKind, Doc, Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId,
+    MAX_TICK, Marker, MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan,
+    PitchMethod, PluginOutputs, PluginRef, QuantizeAlign, QuantizeSettings, Return, RollSettings,
+    ScaleMode, Session, Sf2Ref, Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint,
+    TickRange, Timeline, Track, TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -370,7 +370,10 @@ struct TrackFile {
 /// own number) and `{"kind": "insert", "insert": 7, "param": "threshold" | 12}` (the insert's
 /// id; the parameter's name for an effect of meloet, the plugin's own number for a plugin).
 /// The points are `[tick, value]`, the value the place of the knob, 0..=1. A lane's id is
-/// not written: it is given when the song is read.
+/// not written: it is given when the song is read. `curves` (round 14 E2; left out when
+/// every line is straight) has the lines that are bent, in the order of the points:
+/// `{"at": 0, "amount": 0.5}` bends the line that leaves the point 0, `"s": true` makes it
+/// an S (docs/architecture.md 27-4).
 #[derive(Serialize, Deserialize)]
 struct LaneFile {
     target: serde_json::Value,
@@ -379,6 +382,58 @@ struct LaneFile {
     #[serde(default)]
     resting: bool,
     points: Vec<(u64, f32)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    curves: Vec<CurveFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CurveFile {
+    at: usize,
+    amount: f32,
+    #[serde(default, skip_serializing_if = "is_false")]
+    s: bool,
+}
+
+impl LaneFile {
+    fn new(target: serde_json::Value, lane: &Lane) -> LaneFile {
+        let curved = (lane.points.iter().enumerate()).filter(|(_, p)| !p.curve.is_line());
+        LaneFile {
+            target,
+            step: lane.step,
+            resting: lane.resting,
+            points: lane.points.iter().map(|p| (p.tick, p.value)).collect(),
+            curves: curved
+                .map(|(at, p)| CurveFile {
+                    at,
+                    amount: p.curve.amount(),
+                    s: p.curve.kind() == CurveKind::S,
+                })
+                .collect(),
+        }
+    }
+
+    /// The points with their curves. `None` for points out of order, on one tick, past the
+    /// end of the song or with a value outside 0..=1, and for a curve of a point that is
+    /// not there, out of order, with an amount outside −1..=1, or on a lane of steps.
+    fn points(&self, step: bool) -> Option<Vec<AutoPoint>> {
+        let mut points: Vec<AutoPoint> = (self.points.iter())
+            .map(|&(tick, value)| AutoPoint::new(tick, value))
+            .collect();
+        let ordered = points.windows(2).all(|w| w[0].tick < w[1].tick);
+        let inside = (points.iter()).all(|p| p.tick <= MAX_TICK && (0.0..=1.0).contains(&p.value));
+        let curves = self.curves.windows(2).all(|w| w[0].at < w[1].at)
+            && (self.curves.iter())
+                .all(|c| c.at < points.len() && (-1.0..=1.0).contains(&c.amount))
+            && !(step && !self.curves.is_empty());
+        if !ordered || !inside || !curves {
+            return None;
+        }
+        for c in &self.curves {
+            let kind = if c.s { CurveKind::S } else { CurveKind::Bend };
+            points[c.at].curve = Curve::new(kind, c.amount);
+        }
+        Some(points)
+    }
 }
 
 /// `{"track": 1, "target": {…}}`, the target as in `LaneFile`.
@@ -791,20 +846,14 @@ fn lanes_of(
         if lanes.iter().any(|l| l.target == target) {
             return None;
         }
-        let points: Vec<AutoPoint> = (file.points.into_iter())
-            .map(|(tick, value)| AutoPoint { tick, value })
-            .collect();
-        let ordered = points.windows(2).all(|w| w[0].tick < w[1].tick);
-        let inside = (points.iter()).all(|p| p.tick <= MAX_TICK && (0.0..=1.0).contains(&p.value));
-        if !ordered || !inside {
-            return None;
-        }
+        let step = steps_of(track, target, file.step);
+        let points = file.points(step)?;
         let id = LaneId(*next_id);
         *next_id = next_id.checked_add(1)?;
         lanes.push(Arc::new(Lane {
             id,
             target,
-            step: steps_of(track, target, file.step),
+            step,
             points: points.into(),
             resting: file.resting,
         }));
@@ -1358,12 +1407,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
             plugins: Vec::new(),
             automation: (t.automation.iter())
                 .map(|l| {
-                    let file = LaneFile {
-                        target: target_json(t, l.target),
-                        step: l.step,
-                        resting: l.resting,
-                        points: l.points.iter().map(|p| (p.tick, p.value)).collect(),
-                    };
+                    let file = LaneFile::new(target_json(t, l.target), l);
                     serde_json::to_value(file).expect("a lane always serializes")
                 })
                 .collect(),

@@ -3001,6 +3001,8 @@ interface FakeLane {
   id: number;
   step: boolean;
   points: [number, number][];
+  /** Round 14 E2: the curve of the line that leaves the point of that place, `[kind (0 bend, 1 s), amount in steps]`. */
+  curves?: Record<number, [number, number]>;
 }
 
 /** Writes the lane binary (docs/architecture.md 21-15). */
@@ -3017,6 +3019,10 @@ export function encodeLane(l: FakeLane): ArrayBuffer {
     view.setUint32(p, tick % 2 ** 32, true);
     view.setUint32(p + 4, Math.floor(tick / 2 ** 32), true);
     view.setFloat32(p + 8, value, true);
+    const curve = l.curves?.[i];
+    if (!curve) return;
+    view.setInt16(p + 12, curve[1], true);
+    view.setUint8(p + 14, curve[0]);
   });
   return out;
 }
@@ -3206,6 +3212,15 @@ SCENES.autoAdd = { setup: (s) => autoEditSong(s, EDIT_VOLUME_ADDED, [{ start: 3,
 SCENES.autoMove = { setup: (s) => autoEditSong(s, EDIT_VOLUME, [{ start: 1, end: 2 }]), meters: QUIET };
 // R10-AutoEdit, 「囲んでえらんだ」: three points are selected.
 SCENES.autoBox = { setup: (s) => autoEditSong(s, EDIT_VOLUME, [{ start: 1, end: 4 }]), meters: QUIET };
+// Round 14 E2: the same lane with its lines bent: a slow start, an S, a fast start.
+SCENES.autoCurves = {
+  setup(s) {
+    const lane: FakeLane = { ...EDIT_VOLUME, id: 530, curves: { 0: [0, 26000], 1: [1, 22000], 2: [0, -26000] } };
+    FAKE_LANES.set(lane.id, lane);
+    autoEditSong(s, lane, []);
+  },
+  meters: QUIET,
+};
 
 // F6-ParamMany: Surge XT is the sound of 「1 ピアノ」; the lanes of its two parameters are folded under the volume
 // lane (「▸ プラグインのパラメータ 2」), and the panel lists them first, under 「オートメーションに書いている」.
@@ -3473,8 +3488,27 @@ function reduceRound6(state: AppState, command: Command, rows: readonly HistoryR
       step();
       break;
     }
+    // Round 14 E2: the line bent under a new lane id, as `auto::set_curve` in Rust does. The amount is kept in steps.
+    case "setAutoCurve": {
+      const home = [...song.tracks, song.master].find((t) => t.lanes.some((l) => l.laneId === command.lane));
+      const old = FAKE_LANES.get(command.lane);
+      if (!home || !old || old.step || command.point + 1 >= old.points.length) return [];
+      const steps = Math.round(Math.min(1, Math.max(-1, command.curve.amount)) * 32767);
+      const had = old.curves?.[command.point] ?? [0, 0];
+      const next: [number, number] = steps === 0 ? [0, 0] : [command.curve.kind === "s" ? 1 : 0, steps];
+      if (had[0] === next[0] && had[1] === next[1]) return [];
+      const made: FakeLane = { ...old, id: Math.max(600, ...FAKE_LANES.keys()) + 1, curves: { ...old.curves, [command.point]: next } };
+      FAKE_LANES.set(made.id, made);
+      const at = home.lanes.findIndex((l) => l.laneId === command.lane);
+      home.lanes[at] = { ...home.lanes[at]!, laneId: made.id };
+      if (automation.selected?.laneId === command.lane) automation.selected = { ...automation.selected, laneId: made.id };
+      step();
+      break;
+    }
     case "addAutoPoint":
     case "deleteAutoPoints":
+    case "insertAutoShape":
+    case "scaleAutoPoints":
       return [];
     // Round 12 M5: the points of the master's lane are made anew under a new id, as Rust does; no row of the history.
     case "addFadeOut": {

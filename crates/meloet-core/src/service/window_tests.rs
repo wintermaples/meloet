@@ -859,6 +859,7 @@ impl Core {
                         target: lane.target,
                         step: lane.step,
                         points: lane.points,
+                        curves: lane.curves,
                         slot: lane.slot,
                         effect: lane.effect,
                     })

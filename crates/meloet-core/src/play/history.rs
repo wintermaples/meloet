@@ -1141,6 +1141,25 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             a.lane(home, target, Some(n)),
             on_home(home),
         ),
+        StepKind::SetAutoCurve { home, target } => (
+            StepName::SetAutoCurve,
+            a.lane(home, target, None),
+            on_home(home),
+        ),
+        StepKind::InsertAutoShape { home, target } => (
+            StepName::InsertAutoShape,
+            a.lane(home, target, None),
+            on_home(home),
+        ),
+        StepKind::ScaleAutoPoints {
+            home,
+            target,
+            count: n,
+        } => (
+            StepName::ScaleAutoPoints,
+            a.lane(home, target, Some(n)),
+            on_home(home),
+        ),
         StepKind::DeleteAutoPoints {
             home,
             target,
@@ -1382,6 +1401,9 @@ fn lane_of(kind: &StepKind) -> Option<(LaneHome, ModelTarget)> {
         | StepKind::AddAutoPoint { home, target }
         | StepKind::MoveAutoPoints { home, target, .. }
         | StepKind::DeleteAutoPoints { home, target, .. }
+        | StepKind::SetAutoCurve { home, target }
+        | StepKind::InsertAutoShape { home, target }
+        | StepKind::ScaleAutoPoints { home, target, .. }
         | StepKind::WriteAutomation { home, target }
         | StepKind::RestLane { home, target }
         | StepKind::RestoreLane { home, target } => Some((home, target)),

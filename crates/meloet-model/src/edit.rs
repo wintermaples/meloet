@@ -64,6 +64,11 @@ pub enum EditError {
     NoSuchFolder,
     /// The song has [`crate::folders::MAX_FOLDERS`] folders already.
     TooManyFolders,
+    // round 14 E2
+    /// A curve on a lane of steps.
+    BadCurve,
+    /// A shape that cannot be put in: see [`crate::automation::insert_shape`].
+    BadShape,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.

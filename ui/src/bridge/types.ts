@@ -264,6 +264,10 @@ export type { SoundKnobsView } from "./generated/SoundKnobsView";
 export type { TuneView } from "./generated/TuneView";
 export type { PitchFix } from "./generated/PitchFix";
 export type { PitchMethod } from "./generated/PitchMethod";
+// round 14 E2
+export type { AutoCurve } from "./generated/AutoCurve";
+export type { AutoShape } from "./generated/AutoShape";
+export type { CurveKind } from "./generated/CurveKind";
 export type { VoiceState } from "./generated/VoiceState";
 export type { VoiceView } from "./generated/VoiceView";
 export { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS } from "./generated/r13v5";

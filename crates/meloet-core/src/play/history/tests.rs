@@ -308,6 +308,13 @@ fn every_step_kind() -> Vec<StepKind> {
             folder: meloet_model::FolderId(90),
             muted: true,
         },
+        SetAutoCurve { home, target },
+        InsertAutoShape { home, target },
+        ScaleAutoPoints {
+            home,
+            target,
+            count,
+        },
     ];
     for kind in &all {
         match kind {
@@ -446,7 +453,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | IntoFolder { .. }
             | OutOfFolder { .. }
             | RenameFolder { .. }
-            | MuteFolder { .. } => {}
+            | MuteFolder { .. }
+            | SetAutoCurve { .. }
+            | InsertAutoShape { .. }
+            | ScaleAutoPoints { .. } => {}
         }
     }
     all

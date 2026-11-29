@@ -129,5 +129,8 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "ungroupFolder",
   "intoFolder",
   "outOfFolder",
-  "renameFolder"
+  "renameFolder",
+  "setAutoCurve",
+  "insertAutoShape",
+  "scaleAutoPoints"
 ];

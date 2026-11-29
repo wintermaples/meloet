@@ -1265,3 +1265,25 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 ## A-33 Round 14 (the owner's request of 2026-11-29)
 
 Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)".
+
+### E2 Automation curves and shapes
+
+| Text or reading | Where | Basis |
+|---|---|---|
+| 「線の曲がり方」 | The row of a lane's right-click list that opens the four ways a line goes | made up (to ask) |
+| 「まっすぐ」 | A row of 「線の曲がり方」 | made up (to ask) |
+| 「ゆっくり始まる」「速く始まる」「S 字」 | Rows of 「線の曲がり方」 | the words of the proposal card (to ask) |
+| 「形を入れる」 | The row that opens the four shapes | made up (to ask) |
+| 「波」「のこぎり」「階段」「だんだん」 | Rows of 「形を入れる」 | the words of the proposal card (to ask) |
+| 「先に、形を入れる範囲を囲んでえらびます」 | Inside a shape's row while no box was dragged | made up (to ask) |
+| 「形の速さ」, 「1/4」 | The row that opens the rates, and a rate | made up; the card's sketch says 「速さ 1/4」 (to ask) |
+| 「曲がり 40 %」 | The reading while a line is bent: the amount, −100 to 100 | made up (to ask) |
+| 「のび縮み 150 %」 | The reading while points are scaled with Alt | made up (to ask) |
+| 「オートメーションの線を曲げる」「オートメーションに形を入れる」「オートメーションの点をのび縮みさせる」 | Step names in the history | made up (to ask) |
+| The tools are in the right-click list | The card's sketch has 「形 ▾」 and 「速さ」 in the lane's heading; the heading's two lines are full (write, value, points), so the list of the right click has them. | the developers' decision (to ask) |
+| The place a line is held by | An empty square of `part.cc.point` with a `color.gray.10` border, `color.gray.0` inside; hovered: the `color.accent.ink` border a hovered point has. Lines narrower than 4 points on the screen, flat lines and lines of a stepped lane have none. The card's sketch has a white circle; the lane draws rectangles only. | the developers' decision (to ask) |
+| The stretch of a shape | The box that selects points. Its left and right edges snap to beats (ticks with Shift) as points do; the shape starts at the value of its left corner and goes to the value of its right corner, so the way the box was dragged gives a rising or a falling shape and its depth. | the developers' decision (to ask) |
+| 「のび縮み」 | Read as scaling the values (the lead's reading). Stretching the points in time is not built. | the developers' reading (to ask) |
+| Scaling | Alt while dragging a selected point. The pivot is the lowest selected value, or the highest when the held point is in the lower half of the group. | the developers' decision (to ask) |
+| 「S 字」 and a new point | A point put on an S makes it two bends with a point in its middle, so the line stays as it was. | the developers' decision |
+| 「波」 | Two points a turn with an S of the amount 0.43 between them: within 2.7 % of the wave's height from a sine wave. | the developers' decision |

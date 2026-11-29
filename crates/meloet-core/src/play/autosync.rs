@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use meloet_model::effects::EffectKind;
-use meloet_model::{AutoTarget, InstrumentRef, Lane, LaneHome, Track};
+use meloet_model::{AutoTarget, Curve, InstrumentRef, Lane, LaneHome, Track};
 
 use super::{EngineOp, Play, StripSeat};
 use crate::state::Effect;
@@ -22,6 +22,9 @@ pub struct SeatLane {
     pub step: bool,
     /// Tick and place (0..=1), ticks rising.
     pub points: Vec<(u64, f32)>,
+    /// How the line leaves each point (docs/architecture.md 27-4): one for each point, or
+    /// none at all when every line is straight.
+    pub curves: Vec<Curve>,
     /// For a parameter of an insert: the slot it is in now.
     pub slot: usize,
     /// For a parameter of an insert that comes with meloet: its kind, whose table gives the
@@ -63,6 +66,7 @@ fn master_lanes(lane: Option<&Lane>) -> Vec<SeatLane> {
             target: AutoTarget::Volume,
             step: l.step,
             points: l.points.iter().map(|p| (p.tick, p.value)).collect(),
+            curves: curves_of(l),
             slot: 0,
             effect: None,
         })
@@ -76,6 +80,14 @@ fn heads_of(track: &Track) -> Vec<(AutoTarget, bool, u32)> {
         .filter(|l| l.moves())
         .map(|l| (l.target, l.step, l.id.0))
         .collect()
+}
+
+/// The curves of a lane's points; none when every line is straight.
+fn curves_of(lane: &Lane) -> Vec<Curve> {
+    match lane.points.iter().any(|p| !p.curve.is_line()) {
+        true => lane.points.iter().map(|p| p.curve).collect(),
+        false => Vec::new(),
+    }
 }
 
 /// The points of the lane of `target` of a track: tick and place.
@@ -118,6 +130,10 @@ fn seat_lanes(track: &Track, heads: &[Head]) -> Vec<SeatLane> {
             target: h.target,
             step: h.step,
             points: points_of(track, h.target),
+            curves: track
+                .lane(h.target)
+                .map(|l| curves_of(l))
+                .unwrap_or_default(),
             slot: h.slot,
             effect: h.effect,
         })

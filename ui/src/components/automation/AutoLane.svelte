@@ -2,7 +2,10 @@
      Lines and points are WebGL (one canvas of the arrange's arrangeLanes region; no new region); the reading and the border of the part being written are HTML.
      Pressing and releasing on an empty place adds a point (with the value on the line at that place, snapped to the start of a beat). Holding a point and moving it changes the value up and down, and the position sideways.
      Holding and moving from an empty place chooses by a box. A point is removed by pressing it twice, or by choosing it and pressing Delete (laneKeys.ts).
-     While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in pianoroll/view.svelte.ts). -->
+     While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in pianoroll/view.svelte.ts).
+     Round 14 E2 (docs/architecture.md 27-4): the empty square on a line is held and moved up or down to bend the line (a press without a move puts a point, as anywhere on the line);
+     holding a selected point with Alt scales the selected points; the box dragged from an empty place is also the stretch a shape goes into
+     (it stays drawn until the next press), and the list of a right click has 「線の曲がり方」「形を入れる」「形の速さ」. -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import { peekLanePoints, type LaneView } from "../../bridge";
@@ -17,6 +20,8 @@
   import { positionText as placeText, ticksPerBar, ticksPerBeat } from "../time";
   import { pickLane } from "../timeline/pick";
   import * as A from "./autoGeom";
+  import { amountOf, kindName } from "./curve";
+  import * as C from "./curveGeom";
   import { playTick, pointsOf } from "./autoState.svelte";
   import { laneMenu } from "./laneMenu";
   import { bareText, handPosition, hasLaneRef, isOnTrack, positionText, valueAt, type LaneOwner } from "./laneValue";
@@ -37,14 +42,14 @@
   const points = $derived(pointsOf(lane.laneId));
   const pts = $derived(points && points.id === lane.laneId ? A.pointList(points) : []);
   /** The look kept after release and sending the intent, until the answer arrives (so the point does not jump back to the original place for a moment). */
-  let pending = $state.raw<{ drag: A.PointDrag; laneId: number; rev: number | null } | null>(null);
+  let pending = $state.raw<{ drag: A.PointDrag | null; bend: C.CurveDrag | null; laneId: number; rev: number | null } | null>(null);
   /** The kept look with the points it was made on: the answer gives the lane a new id (architecture 21-5), whose points come a moment later. */
   const kept = $derived.by(() => {
     const p = pending;
     if (!p) return null;
-    if (p.laneId === lane.laneId) return { drag: p.drag, pts };
+    if (p.laneId === lane.laneId) return { drag: p.drag, bend: p.bend, pts };
     const old = points ? undefined : peekLanePoints(p.laneId);
-    return old ? { drag: p.drag, pts: A.pointList(old) } : null;
+    return old ? { drag: p.drag, bend: p.bend, pts: A.pointList(old) } : null;
   });
   /** The points drawn: the lane's, or the ones the kept look was made on while the new ones are on their way. */
   const drawn = $derived(kept?.pts ?? pts);
@@ -77,6 +82,11 @@
   // ---- Dragging ----
 
   let drag = $state.raw<A.PointDrag | null>(null);
+  /** The line being bent (round 14 E2). Its index means the points of `dragLane`, as the held point's. */
+  let bend = $state.raw<C.CurveDrag | null>(null);
+  let hoveredLine = $state(-1);
+  /** The stretch the last box chose, for 「形を入れる」: the screen's own, until the next press. */
+  let stretch = $state.raw<C.ShapeRange | null>(null);
   /** The lane id the held point was pressed on: its indexes mean nothing in the points of another id. */
   let dragLane = $state(0);
   let box = $state.raw<{ x0: number; y0: number; x: number; y: number; moved: boolean; shift: boolean } | null>(null);
@@ -89,14 +99,22 @@
   });
 
   const shownDrag = $derived((dragLane === lane.laneId ? drag : null) ?? kept?.drag ?? null);
-  const shown = $derived(A.draggedPoints(drawn, shownDrag));
+  const shownBend = $derived((dragLane === lane.laneId ? bend : null) ?? kept?.bend ?? null);
+  const shown = $derived.by(() => {
+    if (!shownBend?.moved) return A.draggedPoints(drawn, shownDrag);
+    return { pts: C.bentPoints(drawn, shownBend), moving: drawn.map(() => false) };
+  });
   const rects = $derived.by(() => {
     const d = shownDrag?.moved ? shownDrag : null;
+    const b = shownBend?.moved ? shownBend : null;
     return A.laneRects(view, shown.pts, lane.step, dims, {
       resting,
       armed,
       selected: (i) => (d ? shown.moving[i]! : selected.has(i)),
-      hovered: d ? -1 : hovered,
+      hovered: d || b ? -1 : hovered,
+      holds: !busy && !d,
+      hoveredLine: d ? -1 : (b?.line ?? hoveredLine),
+      fromLine: b ? C.heldPlace(view, drawn, dims, b) : null,
       from: d ? d.points.flatMap((i) => drawn[i] ?? []) : [],
       flat: drawn.length === 0 ? handPosition(track, lane.target, values) : null,
     });
@@ -114,8 +132,13 @@
     reading = next;
   }
 
+  const percent = (share: number) => t("param.value.percent", { value: String(Math.round(share * 100)) });
   function moveReading(d: A.PointDrag, p: { x: number; y: number }): void {
     const grab = pts[d.grab]!;
+    if (d.scale) {
+      read({ text: t("lane.readScale", { value: percent(d.scale.factor) }), x: p.x, y: p.y });
+      return;
+    }
     const to = Math.min(1, Math.max(0, grab.value + d.dValue));
     const m = meterAt(grab.tick);
     const delta = A.deltaText(d.dTick, ticksPerBar(m), ticksPerBeat(m));
@@ -138,6 +161,15 @@
     const i = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
     pickLane();
     node!.setPointerCapture?.(e.pointerId);
+    stretch = null;
+    const line = i < 0 && !busy ? A.lineAt(view, pts, lane.step, dims, p.x, p.y, dims.point) : -1;
+    const held = line < 0 ? null : C.startCurveDrag(pts, line, p.y);
+    if (held) {
+      pending = null;
+      dragLane = lane.laneId;
+      bend = held;
+      return;
+    }
     if (i < 0) {
       box = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, shift: e.shiftKey };
       if (!busy) addReading(p, e.shiftKey);
@@ -153,12 +185,18 @@
   function move(e: PointerEvent): void {
     const p = at(e);
     const d = drag;
-    if (d && dragLane !== lane.laneId) {
+    if ((d || bend) && dragLane !== lane.laneId) {
       cancel();
       return;
     }
+    if (bend) {
+      const next = C.dragCurve(bend, pts, dims, p.y, still());
+      if (next !== bend) bend = next;
+      if (next.moved) read({ text: t("lane.readCurve", { value: percent(amountOf(next.steps)) }), x: p.x, y: p.y });
+      return;
+    }
     if (d) {
-      const next = A.dragPoints(d, pts, view, dims, map, p.x, p.y, still(), e.shiftKey);
+      const next = A.dragPoints(d, pts, view, dims, map, p.x, p.y, still(), e.shiftKey, e.altKey);
       if (next !== d) drag = next;
       if (next.moved) moveReading(next, p);
       return;
@@ -171,33 +209,61 @@
       return;
     }
     hovered = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
+    hoveredLine = hovered < 0 && !busy ? A.lineAt(view, pts, lane.step, dims, p.x, p.y, dims.point) : -1;
   }
   function up(e: PointerEvent): void {
     const p = at(e);
     read(null);
+    const keep = (made: NonNullable<typeof pending>, sent: Promise<number | null | undefined | void>): void => {
+      pending = made;
+      void sent.then((rev) => {
+        if (pending === made) pending = { ...made, rev: rev ?? -Infinity };
+      });
+    };
+    const bent = bend;
+    if (bent) {
+      bend = null;
+      const was = pts[bent.line];
+      if (dragLane !== lane.laneId || !was) return;
+      if (!bent.moved) {
+        // A press without a move is a press on the line.
+        send({ type: "addAutoPoint", lane: lane.laneId, tick: A.addTick(view, map, p.x, e.shiftKey), value: null });
+        return;
+      }
+      if (bent.steps === (was.steps ?? 0)) return;
+      const curve = { kind: kindName(bent.kind), amount: amountOf(bent.steps) };
+      keep({ drag: null, bend: bent, laneId: lane.laneId, rev: null }, send({ type: "setAutoCurve", lane: lane.laneId, point: bent.line, curve }));
+      return;
+    }
     const d = drag;
     if (d) {
       drag = null;
-      if (dragLane !== lane.laneId || !d.moved || (d.dTick === 0 && d.dValue === 0)) return;
-      const made = { drag: d, laneId: lane.laneId, rev: null as number | null };
-      pending = made;
-      void send({ type: "moveAutoPoints", lane: lane.laneId, points: d.points, dTick: d.dTick, dValue: d.dValue }).then((rev) => {
-        if (pending === made) pending = { ...made, rev: rev ?? -Infinity };
-      });
+      if (dragLane !== lane.laneId || !d.moved) return;
+      if (d.scale) {
+        if (d.scale.factor === 1) return;
+        const scale = { type: "scaleAutoPoints" as const, lane: lane.laneId, points: d.points, pivot: d.scale.pivot, factor: d.scale.factor };
+        keep({ drag: d, bend: null, laneId: lane.laneId, rev: null }, send(scale));
+        return;
+      }
+      if (d.dTick === 0 && d.dValue === 0) return;
+      const move = { type: "moveAutoPoints" as const, lane: lane.laneId, points: d.points, dTick: d.dTick, dValue: d.dValue };
+      keep({ drag: d, bend: null, laneId: lane.laneId, rev: null }, send(move));
       return;
     }
     const b = box;
     if (!b) return;
     box = null;
     if (b.moved) {
+      stretch = C.boxRange(view, map, dims, b.x0, b.y0, p.x, p.y, b.shift);
       send({ type: "selectAutoPoints", lane: lane.laneId, points: A.pointsInBox(view, pts, dims, b.x0, b.y0, p.x, p.y) });
     } else if (!busy) {
       send({ type: "addAutoPoint", lane: lane.laneId, tick: A.addTick(view, map, p.x, b.shift), value: null });
     }
   }
   function cancel(): boolean {
-    if (!drag && !box) return false;
+    if (!drag && !box && !bend) return false;
     drag = null;
+    bend = null;
     box = null;
     read(null);
     return true;
@@ -215,9 +281,12 @@
   function context(e: MouseEvent): void {
     e.preventDefault();
     e.stopPropagation();
-    if (drag || box) return;
-    laneMenu(e, track, lane, busy);
+    if (drag || box || bend) return;
+    const line = A.lineUnder(view, pts, lane.step, at(e).x);
+    const first = pts[line];
+    laneMenu(e, track, lane, busy, { line: first ? { point: line, kind: first.kind ?? 0, steps: first.steps ?? 0 } : null, range: stretch });
   }
+  const rangeFrame = $derived(stretch ? C.rangeBox(view, dims, stretch) : null);
 
   const boxFrame = $derived(
     box?.moved ? { x: Math.min(box.x0, box.x), y: Math.min(box.y0, box.y), w: Math.abs(box.x - box.x0), h: Math.abs(box.y - box.y0) } : null,
@@ -266,7 +335,10 @@
   onpointermove={move}
   onpointerup={up}
   onpointercancel={cancel}
-  onpointerleave={() => !drag && (hovered = -1)}
+  onpointerleave={() => {
+    if (!drag) hovered = -1;
+    if (!bend) hoveredLine = -1;
+  }}
   ondblclick={double}
   oncontextmenu={context}
   data-test="auto-lane"
@@ -277,6 +349,16 @@
   {/if}
   {#if writing}
     <div class="rec-frame" bind:this={recFrame} style:left="{Math.max(0, tickToX(view, writing.fromTick))}px" data-test="auto-writing"></div>
+  {/if}
+  {#if rangeFrame && !boxFrame}
+    <div
+      class="box-frame"
+      style:left="{rangeFrame.x}px"
+      style:top="{rangeFrame.y}px"
+      style:width="{rangeFrame.w}px"
+      style:height="{rangeFrame.h}px"
+      data-test="auto-range"
+    ></div>
   {/if}
   {#if boxFrame}
     <div class="box-frame" style:left="{boxFrame.x}px" style:top="{boxFrame.y}px" style:width="{boxFrame.w}px" style:height="{boxFrame.h}px" data-test="auto-box"></div>

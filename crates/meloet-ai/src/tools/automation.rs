@@ -312,10 +312,7 @@ impl Tools {
                 return Ok(failed("a value is 0 to 1"));
             }
             let tick = check!(at_or_tick(&map, p.at.as_deref(), p.tick));
-            points.push(AutoPoint {
-                tick,
-                value: p.value,
-            });
+            points.push(AutoPoint::new(tick, p.value));
         }
         Ok(self
             .write(AiAsk::WriteAutomation {

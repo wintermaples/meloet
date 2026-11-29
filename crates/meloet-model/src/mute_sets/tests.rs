@@ -248,10 +248,7 @@ fn a_mute_lane_that_moves_the_mute_rests_when_the_recall_changes_it() {
     let mut doc = mute(&doc, t2);
     for t in [t2, t3] {
         doc = add_lane(&doc, t, AutoTarget::Mute, true).unwrap().0.doc;
-        let point = AutoPoint {
-            tick: 0,
-            value: 1.0,
-        };
+        let point = AutoPoint::new(0, 1.0);
         doc = put_points(&doc, t, AutoTarget::Mute, &[point])
             .unwrap()
             .0

@@ -84,6 +84,7 @@ impl Rig {
             target: AutoTarget::Instrument { param },
             step: false,
             points: vec![(0, place)],
+            curves: Vec::new(),
             slot: 0,
             effect: None,
         };

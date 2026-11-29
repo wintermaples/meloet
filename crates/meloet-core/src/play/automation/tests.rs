@@ -806,6 +806,7 @@ fn a_song_keeps_its_lanes_and_folds_through_the_file() {
     );
 }
 
+mod curves;
 mod master;
 
 mod random {

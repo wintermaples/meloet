@@ -2451,6 +2451,7 @@ pub(crate) fn auto_lanes(lanes: Vec<crate::play::SeatLane>) -> Vec<meloet_engine
             target: lane.target,
             step: lane.step,
             points: lane.points,
+            curves: lane.curves,
             slot: lane.slot,
             effect: lane.effect,
         })

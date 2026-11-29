@@ -285,6 +285,13 @@ pub enum StepName {
     /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
     /// after.
     RenameFolder,
+    // round 14 E2
+    /// `Command::SetAutoCurve`: 「（何を）」 the lane.
+    SetAutoCurve,
+    /// `Command::InsertAutoShape`: 「（何を）」 the lane.
+    InsertAutoShape,
+    /// `Command::ScaleAutoPoints`: 「（何を）」 the lane and how many points.
+    ScaleAutoPoints,
 }
 
 impl StepName {
@@ -428,6 +435,9 @@ impl StepName {
             IntoFolder,
             OutOfFolder,
             RenameFolder,
+            SetAutoCurve,
+            InsertAutoShape,
+            ScaleAutoPoints,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -558,7 +568,10 @@ impl StepName {
                 | UngroupFolder
                 | IntoFolder
                 | OutOfFolder
-                | RenameFolder => {}
+                | RenameFolder
+                | SetAutoCurve
+                | InsertAutoShape
+                | ScaleAutoPoints => {}
             }
         }
         all

@@ -213,6 +213,8 @@ pub(crate) fn model_effect(kind: EffectKind) -> ModelEffect {
         EffectKind::Gate => ModelEffect::Gate,
         EffectKind::DeEsser => ModelEffect::DeEsser,
         EffectKind::Saturation => ModelEffect::Saturation,
+        EffectKind::Multiband => ModelEffect::Multiband,
+        EffectKind::DynamicEq => ModelEffect::DynamicEq,
     }
 }
 
@@ -227,6 +229,8 @@ pub(crate) fn effect_kind(kind: ModelEffect) -> EffectKind {
         ModelEffect::Gate => EffectKind::Gate,
         ModelEffect::DeEsser => EffectKind::DeEsser,
         ModelEffect::Saturation => EffectKind::Saturation,
+        ModelEffect::Multiband => EffectKind::Multiband,
+        ModelEffect::DynamicEq => EffectKind::DynamicEq,
     }
 }
 

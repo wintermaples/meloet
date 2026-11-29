@@ -78,6 +78,8 @@ pub(super) fn screen_effect(kind: EffectKind) -> ScreenEffect {
         EffectKind::Gate => ScreenEffect::Gate,
         EffectKind::DeEsser => ScreenEffect::DeEsser,
         EffectKind::Saturation => ScreenEffect::Saturation,
+        EffectKind::Multiband => ScreenEffect::Multiband,
+        EffectKind::DynamicEq => ScreenEffect::DynamicEq,
     }
 }
 
@@ -289,7 +291,7 @@ pub struct EffectArgs {
     #[schemars(range(min = 1, max = 4))]
     pub slot: u32,
     /// A built-in effect (eq4, compressor, reverb, delay, chorus, limiter, gate, deEsser,
-    /// saturation) or an effect plugin's key from list_effects.
+    /// saturation, multiband, dynamicEq) or an effect plugin's key from list_effects.
     #[schemars(length(min = 1, max = 1024))]
     pub effect: String,
 }

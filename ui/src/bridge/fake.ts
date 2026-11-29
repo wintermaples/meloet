@@ -2172,6 +2172,9 @@ SCENES.r14M1Mixer = {
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
+// Round 14 M3 (no mock): the multiband compressor and the dynamic EQ in the first slot of track 1, as they are new.
+SCENES.paramsMultiband = newEffectScene("multiband");
+SCENES.paramsDynamicEq = newEffectScene("dynamicEq");
 // Round 12, the owner's answers (B-97-3; no mock): the mixer band, its song with three mute sets for the menu at the
 // head of the band. 「シンセなし」 is as the song is now (「5 シンセ」 is muted); the others are not.
 function mixerWithSets(s: AppState): void {

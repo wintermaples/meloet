@@ -1479,3 +1479,21 @@ The card: 「いまのリターンは A と B の 2 本だけ。これを 8 本�
 | Wording (to ask) | 「出し先 ・ {name}」 (`mixer.outTo`, the tip and the name read aloud), 「→ {name}」 (`mixer.outToShort`, the row), 「音がひとまわりして戻ってくるので選べません」 (`mixer.outLoop`), 「リターンを足す」 (`mixer.addReturn`, step `addReturn`), 「＋」 (`mixer.addReturnShort`), 「このリターンを消す」 (`mixer.removeReturn`), 「リターンを消す」 (step `removeReturn`), 「リターンは {max} 本までです」 (`mixer.returnsFull`), 「A と B は消せません」 (`mixer.returnStays`), 「出し先を変える」 (step `setOutput`), 「音がひとまわりして戻ってくるので、出し先は変えませんでした」 (`msg.outputLoop`), 「リターンは {max} 本までなので、これ以上足せません」 (`msg.tooManyReturns`), 「{track} ・ センド {bus}」 (`history.sendOf`), 「{strip} → {to}」 (`history.output`). | builder:2026-11-29 |
 | Looks (to ask) | The letter of a send taken before the fader: `color.accent.ink` with a hair line under it. 「＋」 after the returns: a button (spec 2) of `size.row` in a narrow column of the returns' gray. 「出し先」: the look of the instrument slot of a strip. No new color or size. | the developers' decision |
 | Not done | Sends on a folder's bus or on a return; a return into a bus; the audition of a new track through its output; mute sets for returns C to H; the AI tools that add or delete returns, put a send before the fader or choose outputs (`get_mixer` reads them, `set_send` and the `bus` arguments take `c` to `h`); the delay of a bus's plugins is not made up for in the sends (as before). | the developers' decision |
+
+### M3 Multiband compressor and dynamic EQ
+
+The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ（低・中・高の 3 つに分けて別々におさえる）と、ダイナミック EQ（決めた帯域が大きくなった時だけ下げる）。どちらもサイドチェイン（「何の音で下げるか」）が使える。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| How many bands | The multiband compressor has three (the card). The dynamic EQ has three bells, each free over a wide range. | the card; the developers' decision for the dynamic EQ |
+| The rows of the multiband compressor | Two borders, one 「おさえるまで」 and 「もどるまで」 for all bands, and 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」 for each band: the compressor's rows and ranges. As it is new: −18 dB, 2 : 1 (the compressor has 4 : 1; three bands at 4 : 1 change the tone much more than one compressor does). | the developers' decision (to ask) |
+| The rows of the dynamic EQ | 「高さ」 and 「幅」 as the EQ's peaks, 「しきい値」 and 「下げる量」 as the de-esser, whose rule it follows (what is over the threshold is taken off, at most the amount). Attack 3 ms and release 80 ms are fixed, as the de-esser's are. | the developers' decision (to ask) |
+| Only down | The card says 「下げる」; a band cannot raise. | the card |
+| As it is new | The dynamic EQ lowers nothing (「下げる量」 0 dB on every band), as the EQ is flat when new. The multiband compressor works at once, as the compressor does. | the developers' decision (to ask) |
+| The key in bands | Each band listens to the key in its own range, not to the whole key. | the developers' decision |
+| Presets | None (the card asks for none). 「プリセット ▾」 shows only 「自分で残したもの」. | the card |
+| Wording from the card | 「マルチバンドコンプ」 (`effect.multiband`), 「ダイナミック EQ」 (`effect.dynamicEq`). | user:2026-11-29 (the proposal card M3) |
+| Wording (to ask) | 「低と中の境目」 (`param.multiband.lowSplit`), 「中と高の境目」 (`param.multiband.highSplit`), the band heading 「中の音」 (`param.multiband.group.mid`, `param.dynamicEq.group.mid`). The other rows and headings reuse words the owner gave for the EQ (「低い音」, 「高い音」, 「高さ」, 「幅」), the compressor (「おさえるまで」, 「もどるまで」, 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」) and the de-esser (「しきい値」, 「下げる量」), under new keys. | builder:2026-11-29 |
+| The shelf's count | 「エフェクト 11」 where it was 9 (the mocks show 9). | follows from the card |
+| Not done | A band that raises; attack and release per band; a meter of how far each band is held down; presets. The AI link needs nothing new (the insert tool takes `multiband` and `dynamicEq`). | — |

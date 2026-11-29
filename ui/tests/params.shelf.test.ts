@@ -50,9 +50,9 @@ describe("effect rows on the shelf", () => {
     return shelfModel("effects", s.shelf, s.library, look).rows.map((r) => (r.effect?.kind === "builtin" ? r.effect.effect : null));
   };
   it("in EFFECT_KINDS order. The search text matches inside the name", () => {
-    expect(effects("")).toEqual(["eq4", "compressor", "reverb", "delay", "chorus", "limiter", "gate", "deEsser", "saturation"]);
+    expect(effects("")).toEqual(["eq4", "compressor", "reverb", "delay", "chorus", "limiter", "gate", "deEsser", "saturation", "multiband", "dynamicEq"]);
     expect(effects("ー")).toEqual(["compressor", "reverb", "chorus", "limiter", "gate", "deEsser", "saturation"]);
-    expect(effects("eq")).toEqual(["eq4"]);
+    expect(effects("eq")).toEqual(["eq4", "dynamicEq"]);
   });
 });
 
@@ -73,9 +73,11 @@ describe("shelf opened from 「空き ＋」 (insertEffect)", () => {
       "ゲート 最初から入っている",
       "ディエッサー 最初から入っている",
       "サチュレーション 最初から入っている",
+      "マルチバンドコンプ 最初から入っている",
+      "ダイナミック EQ 最初から入っている",
     ]);
     expect(q("[data-effect] [data-test=shelf-sample]")).toBeNull();
-    expect(qa("[data-effect] [aria-label=お気に入り]").map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true", "true", "false", "false", "false", "false", "false"]);
+    expect(qa("[data-effect] [aria-label=お気に入り]").map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true", "true", "false", "false", "false", "false", "false", "false", "false"]);
     expect(qa("[data-effect].selected").map((r) => r.dataset.effect)).toEqual(["compressor"]);
   });
 
@@ -145,12 +147,12 @@ describe("shelf opened from 「空き ＋」 (insertEffect)", () => {
 });
 
 describe("effects in instrument mode are view only (A-14)", () => {
-  it("「エフェクト 9」 shows the list. Pressing, ↑ ↓ and Enter do not add", () => {
+  it("「エフェクト 11」 shows the list. Pressing, ↑ ↓ and Enter do not add", () => {
     const s = scene("shelfNewTrack");
     show(RightRail, s);
     q("[data-test=shelf-effects]")!.click();
     flushSync();
-    expect(qa("[data-effect]").length).toBe(9);
+    expect(qa("[data-effect]").length).toBe(11);
     expect(q("[data-test=shelf-insert-confirm]")).toBeNull();
     expect(text(q("[data-test=shelf-mode]"))).toBe("新しいトラックの音源をえらぶ");
     q("[data-effect=reverb]")!.click();
@@ -172,9 +174,9 @@ describe("effects in instrument mode are view only (A-14)", () => {
     expect(q("[data-row]")).not.toBeNull();
   });
 
-  it("shelf counts: the heading and the vertical heading are 「音源 11 ・ エフェクト 9」 (spec 4)", () => {
+  it("shelf counts: the heading and the vertical heading are 「音源 11 ・ エフェクト 11」 (spec 4)", () => {
     const s = scene("mixer");
     show(RightRail, s);
-    expect(text(q("nav [data-band=shelf]"))).toBe(`▸ 棚 音源 ${s.shelf.available.length} ・ エフェクト 9 P`);
+    expect(text(q("nav [data-band=shelf]"))).toBe(`▸ 棚 音源 ${s.shelf.available.length} ・ エフェクト 11 P`);
   });
 });

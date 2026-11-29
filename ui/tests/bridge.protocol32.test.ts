@@ -53,7 +53,7 @@ describe("shape of protocol 32", () => {
   });
 
   it("three more effects; the presets that come with meloet have every parameter of their effect", () => {
-    expect(EFFECT_KINDS.slice(6)).toEqual(["gate", "deEsser", "saturation"]);
+    expect(EFFECT_KINDS.slice(6, 9)).toEqual(["gate", "deEsser", "saturation"]);
     expect(Object.keys(FACTORY_PRESETS).sort()).toEqual([...EFFECT_KINDS].sort());
     for (const kind of EFFECT_KINDS) {
       for (const preset of FACTORY_PRESETS[kind]) expect(preset.values.length, `${kind} ${preset.id}`).toBe(EFFECT_PARAMS[kind].length);

@@ -17,6 +17,10 @@ pub enum EffectKind {
     Gate,
     DeEsser,
     Saturation,
+    /// Round 14 M3: 「マルチバンドコンプ」.
+    Multiband,
+    /// Round 14 M3: 「ダイナミック EQ」.
+    DynamicEq,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -301,6 +305,49 @@ pub mod saturation {
     pub const OUTPUT: u32 = 3;
 }
 
+/// Positions in the multiband compressor's table. The three bands (low, mid, high) follow the
+/// shared parameters, [`multiband::BAND_PARAMS`] each.
+pub mod multiband {
+    /// Where low and mid meet.
+    pub const LOW_SPLIT: u32 = 0;
+    /// Where mid and high meet.
+    pub const HIGH_SPLIT: u32 = 1;
+    pub const ATTACK: u32 = 2;
+    pub const RELEASE: u32 = 3;
+    /// The first parameter of the low band.
+    pub const BANDS: u32 = 4;
+    pub const BAND_PARAMS: u32 = 3;
+    pub const BAND_COUNT: usize = 3;
+    /// Within a band.
+    pub const THRESHOLD: u32 = 0;
+    pub const RATIO: u32 = 1;
+    pub const MAKEUP: u32 = 2;
+
+    /// The position of a band's parameter: `band` 0 is low, 2 is high.
+    pub const fn of(band: u32, param: u32) -> u32 {
+        BANDS + band * BAND_PARAMS + param
+    }
+}
+
+/// Positions in the dynamic EQ's table: three bands (low, mid, high),
+/// [`dynamic_eq::BAND_PARAMS`] each.
+pub mod dynamic_eq {
+    pub const BAND_PARAMS: u32 = 4;
+    pub const BAND_COUNT: usize = 3;
+    /// Within a band.
+    pub const FREQUENCY: u32 = 0;
+    pub const WIDTH: u32 = 1;
+    /// 「しきい値」.
+    pub const THRESHOLD: u32 = 2;
+    /// 「下げる量」: the most the band is lowered; 0 leaves the band alone.
+    pub const REDUCTION: u32 = 3;
+
+    /// The position of a band's parameter: `band` 0 is low, 2 is high.
+    pub const fn of(band: u32, param: u32) -> u32 {
+        band * BAND_PARAMS + param
+    }
+}
+
 /// One step of the delay's interval: its name in the song file and its length in quarter notes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DelayInterval {
@@ -422,8 +469,39 @@ const SATURATION: [ParamSpec; 4] = [
     cont("output", Unit::Db, -24.0, 6.0, 0.0),
 ];
 
+const MULTIBAND: [ParamSpec; 13] = [
+    cont("lowSplit", Unit::Hz, 40.0, 1000.0, 200.0),
+    cont("highSplit", Unit::Hz, 1000.0, 16000.0, 3000.0),
+    cont("attack", Unit::Ms, 0.1, 100.0, 10.0),
+    cont("release", Unit::Ms, 10.0, 1000.0, 100.0),
+    band("low", "lowThreshold", Unit::Db, -60.0, 0.0, -18.0),
+    band("low", "lowRatio", Unit::Ratio, 1.0, 20.0, 2.0),
+    band("low", "lowMakeup", Unit::Db, 0.0, 24.0, 0.0),
+    band("mid", "midThreshold", Unit::Db, -60.0, 0.0, -18.0),
+    band("mid", "midRatio", Unit::Ratio, 1.0, 20.0, 2.0),
+    band("mid", "midMakeup", Unit::Db, 0.0, 24.0, 0.0),
+    band("high", "highThreshold", Unit::Db, -60.0, 0.0, -18.0),
+    band("high", "highRatio", Unit::Ratio, 1.0, 20.0, 2.0),
+    band("high", "highMakeup", Unit::Db, 0.0, 24.0, 0.0),
+];
+
+const DYNAMIC_EQ: [ParamSpec; 12] = [
+    band("low", "lowFreq", Unit::Hz, 20.0, 2000.0, 150.0),
+    band("low", "lowWidth", Unit::Octaves, 0.2, 4.0, 1.0),
+    band("low", "lowThreshold", Unit::Db, -60.0, 0.0, -30.0),
+    band("low", "lowReduction", Unit::Db, 0.0, 18.0, 0.0),
+    band("mid", "midFreq", Unit::Hz, 100.0, 10000.0, 1000.0),
+    band("mid", "midWidth", Unit::Octaves, 0.2, 4.0, 1.0),
+    band("mid", "midThreshold", Unit::Db, -60.0, 0.0, -30.0),
+    band("mid", "midReduction", Unit::Db, 0.0, 18.0, 0.0),
+    band("high", "highFreq", Unit::Hz, 1000.0, 20000.0, 5000.0),
+    band("high", "highWidth", Unit::Octaves, 0.2, 4.0, 1.0),
+    band("high", "highThreshold", Unit::Db, -60.0, 0.0, -30.0),
+    band("high", "highReduction", Unit::Db, 0.0, 18.0, 0.0),
+];
+
 impl EffectKind {
-    pub const ALL: [EffectKind; 9] = [
+    pub const ALL: [EffectKind; 11] = [
         EffectKind::Eq4,
         EffectKind::Compressor,
         EffectKind::Reverb,
@@ -433,6 +511,8 @@ impl EffectKind {
         EffectKind::Gate,
         EffectKind::DeEsser,
         EffectKind::Saturation,
+        EffectKind::Multiband,
+        EffectKind::DynamicEq,
     ];
 
     /// The name written to the song file.
@@ -447,6 +527,8 @@ impl EffectKind {
             EffectKind::Gate => "gate",
             EffectKind::DeEsser => "deEsser",
             EffectKind::Saturation => "saturation",
+            EffectKind::Multiband => "multiband",
+            EffectKind::DynamicEq => "dynamicEq",
         }
     }
 
@@ -466,6 +548,8 @@ impl EffectKind {
             EffectKind::Gate => &GATE,
             EffectKind::DeEsser => &DE_ESSER,
             EffectKind::Saturation => &SATURATION,
+            EffectKind::Multiband => &MULTIBAND,
+            EffectKind::DynamicEq => &DYNAMIC_EQ,
         }
     }
 
@@ -488,7 +572,13 @@ impl EffectKind {
     /// Whether the effect can listen to another track to know how far to bring the sound down
     /// (「何の音で下げるか」, spec 3, round 13 P2).
     pub fn takes_key(self) -> bool {
-        matches!(self, EffectKind::Compressor | EffectKind::Gate)
+        matches!(
+            self,
+            EffectKind::Compressor
+                | EffectKind::Gate
+                | EffectKind::Multiband
+                | EffectKind::DynamicEq
+        )
     }
 }
 
@@ -611,6 +701,80 @@ mod tests {
                 ("output", Unit::Db, -24.0, 6.0, 0.0),
             ]
         );
+    }
+
+    /// Round 14 M3: the bands' positions and the names in the song file.
+    #[test]
+    fn the_two_of_round_14() {
+        let names = |kind: EffectKind| kind.params().iter().map(|p| p.name).collect::<Vec<_>>();
+        assert_eq!(EffectKind::Multiband.name(), "multiband");
+        assert_eq!(EffectKind::DynamicEq.name(), "dynamicEq");
+        assert_eq!(
+            names(EffectKind::Multiband),
+            [
+                "lowSplit",
+                "highSplit",
+                "attack",
+                "release",
+                "lowThreshold",
+                "lowRatio",
+                "lowMakeup",
+                "midThreshold",
+                "midRatio",
+                "midMakeup",
+                "highThreshold",
+                "highRatio",
+                "highMakeup",
+            ]
+        );
+        assert_eq!(
+            names(EffectKind::DynamicEq),
+            [
+                "lowFreq",
+                "lowWidth",
+                "lowThreshold",
+                "lowReduction",
+                "midFreq",
+                "midWidth",
+                "midThreshold",
+                "midReduction",
+                "highFreq",
+                "highWidth",
+                "highThreshold",
+                "highReduction",
+            ]
+        );
+        let at = |kind: EffectKind, i: u32| kind.param(i).unwrap();
+        for (b, group) in ["low", "mid", "high"].into_iter().enumerate() {
+            let b = b as u32;
+            let m = |p: u32| at(EffectKind::Multiband, multiband::of(b, p));
+            assert_eq!(m(multiband::THRESHOLD).group, Some(group));
+            assert!(m(multiband::THRESHOLD).name.ends_with("Threshold"));
+            assert!(m(multiband::RATIO).name.ends_with("Ratio"));
+            assert!(m(multiband::MAKEUP).name.ends_with("Makeup"));
+            let d = |p: u32| at(EffectKind::DynamicEq, dynamic_eq::of(b, p));
+            assert_eq!(d(dynamic_eq::FREQUENCY).group, Some(group));
+            assert!(d(dynamic_eq::FREQUENCY).name.ends_with("Freq"));
+            assert!(d(dynamic_eq::WIDTH).name.ends_with("Width"));
+            assert!(d(dynamic_eq::THRESHOLD).name.ends_with("Threshold"));
+            assert!(d(dynamic_eq::REDUCTION).name.ends_with("Reduction"));
+            assert_eq!(d(dynamic_eq::REDUCTION).default, 0.0, "untouched: no cut");
+        }
+        assert_eq!(
+            at(EffectKind::Multiband, multiband::LOW_SPLIT).name,
+            "lowSplit"
+        );
+        assert_eq!(
+            at(EffectKind::Multiband, multiband::HIGH_SPLIT).name,
+            "highSplit"
+        );
+        assert_eq!(at(EffectKind::Multiband, multiband::ATTACK).name, "attack");
+        assert_eq!(
+            at(EffectKind::Multiband, multiband::RELEASE).name,
+            "release"
+        );
+        assert!(EffectKind::Multiband.takes_key() && EffectKind::DynamicEq.takes_key());
+        assert!(!EffectKind::Eq4.takes_key() && !EffectKind::DeEsser.takes_key());
     }
 
     #[test]

@@ -38,6 +38,7 @@ pub fn factory(kind: EffectKind) -> &'static [FactoryPreset] {
         EffectKind::Gate => &GATE,
         EffectKind::DeEsser => &DE_ESSER,
         EffectKind::Saturation => &SATURATION,
+        EffectKind::Multiband | EffectKind::DynamicEq => &[],
     }
 }
 

@@ -606,6 +606,12 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - One step 「出し先を変える」. Returns and outputs are not changed while counting in or recording. When a folder goes (ungrouped, or its last track left), the tracks and buses that were sent into it by choice go where they would by themselves, in the same step.
   - The order of the sound in one block: the tracks (each after the tracks its compressor or gate listens to), then the buses of the folders (each after the buses that go into it), then the returns, then the master. Nothing in this order adds a delay.
   - A song saved before opens with its two returns and sounds as it did. The export sounds as the song plays.
+- **M3, multiband compressor and dynamic EQ** (two more built-in effects, 11 in all; user:2026-11-29):
+  - 「マルチバンドコンプ」 (`multiband`): the sound is split into 「低い音」, 「中の音」 and 「高い音」, and each is held down by its own compressor. 「低と中の境目」 40–1000 Hz (200), 「中と高の境目」 1000–16000 Hz (3000), 「おさえるまで」 0.1–100.0 ms (10.0) and 「もどるまで」 10–1000 ms (100) for all three; then for each band 「おさえはじめ」 −60.0–0.0 dB (−18.0), 「おさえる強さ」 1.0–20.0 : 1 (2.0), 「持ち上げ」 0.0–24.0 dB (0.0). Each band follows the rule of the compressor (the same knee). Left and right together. With nothing held down and nothing lifted, every frequency comes out as loud as it went in (within 0.01 dB), wherever the two borders are.
+  - 「ダイナミック EQ」 (`dynamicEq`): three bands, 「低い音」, 「中の音」 and 「高い音」, each with 「高さ」 (20–2000 Hz (150), 100–10000 Hz (1000), 1000–20000 Hz (5000)), 「幅」 0.2–4.0 oct (1.0), 「しきい値」 −60.0–0.0 dB (−30.0) and 「下げる量」 0.0–18.0 dB (0.0). A band watches the sound around its 「高さ」; what is over 「しきい値」 is taken off there (the peak of the EQ, going down), at most 「下げる量」. It goes down in 3 ms and comes back in 80 ms (fixed). Left and right together. A band with 「下げる量」 0 dB, or with nothing over its threshold, leaves the sound untouched; as it is new, the effect does nothing.
+  - Both have 「何の音で下げるか」 (round 13 P2) on a track, with the same rules. With another track chosen, each band listens to that track in its own range (the multiband compressor: the same band of it; the dynamic EQ: around the band's 「高さ」), so a kick lowers only the low band of a bass.
+  - Neither delays the sound. They have no presets of their own.
+  - The song file stays at version 7; the two are written by their names, like the three of M6.
 
 ## Adding up the piano roll height
 

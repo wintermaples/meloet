@@ -33,7 +33,7 @@ pub fn static_gain_db(level_db: f32, threshold_db: f32, ratio: f32) -> f32 {
 }
 
 #[inline]
-fn reduction(level_db: f32, threshold_db: f32, slope: f32) -> f32 {
+pub(super) fn reduction(level_db: f32, threshold_db: f32, slope: f32) -> f32 {
     let over = level_db - threshold_db;
     if 2.0 * over < -KNEE_DB {
         0.0

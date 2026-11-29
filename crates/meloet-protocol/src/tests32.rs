@@ -136,7 +136,9 @@ fn three_more_effects() {
             "limiter",
             "gate",
             "deEsser",
-            "saturation"
+            "saturation",
+            "multiband",
+            "dynamicEq"
         ])
     );
 }

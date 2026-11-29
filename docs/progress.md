@@ -602,7 +602,7 @@ Follow-ups noted by the wave 2 helpers (not done):
 
 Wave 3, first half, runs on `9fb81b68` with M7: E4 (27-12), X3 (27-13), M3 (27-14), R4 (27-15), R5 (27-16). M5, M10, K1 and R2 wait: M5 and M10 touch the mixer and the listen-only state with M7 and M3; K1 moves sections that R4 and R5 also change; R2 builds on R4's blob timing.
 
-The owner (user:2026-11-29): stop after wave 3 (wave 3 is done when the owner has answered its questions and the fixes are merged), because the usage limit is close. Waves 4 and 5 wait for a later request.
+The owner (user:2026-11-29): stop when the first half of wave 3 (E4, X3, M3, R4, R5) and M7 are merged, because the usage limit is close (this replaces "stop after wave 3"). M5, M10, K1, R2 and waves 4 and 5 wait for a later request.
 
 ## 7. Notes for Windows and Mac
 

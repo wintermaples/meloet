@@ -604,6 +604,19 @@ Wave 3, first half, runs on `9fb81b68` with M7: E4 (27-12), X3 (27-13), M3 (27-1
 
 The owner (user:2026-11-29): stop when the first half of wave 3 (E4, X3, M3, R4, R5) and M7 are merged, because the usage limit is close (this replaces "stop after wave 3"). M5, M10, K1, R2 and waves 4 and 5 wait for a later request.
 
+Wave 3 first half and M7 merged (2026-11-29): M7 (27-11), E4 (27-12), X3 (27-13), M3 (27-14), R4 (27-15), R5 (27-16); `scripts/check-all.sh` passed on `43247127`. Step names 163. Questions in open-questions B-101. **Stopped here (user:2026-11-29).** Not merged into main.
+
+Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.
+
+Follow-ups noted by these helpers (not done):
+- Flaky under load: `recovery::tests::the_writer_says_written_only_when_the_file_is_written`, `meloet-midi --test sequencer a_failed_thread_says_stopped_last_and_its_sink_starts_again`, `meloet-ai --test link` (`the_export_writes_over_a_file_only_when_asked`: "another measurement is running"), `--test analyze`, `service::window_tests::a_plugins_parameters_…`. Each passes alone.
+- M7: `sync_freeze` walks every track on each input when any baked sound exists; a frozen track does not sound when played on keys; frozen plugins show as 「読みこみ中」 in the panel; export always renders the plugins.
+- M3: the heaviest built-in effects (multiband 12.7 µs, dynamic EQ 3 bands 17 µs a block, measured under load); no per-band reduction meter; the old EQ's peak width jump over a steady tone is loud for 20 ms (pre-existing).
+- R4: warped takes go through Stretch even where the speed does not change; `render_voice_warped` holds a clip twice in memory; lead blobs are not drawn.
+- X3: no repeat preview, no transposing to the key, no folder watching; tempo guesses are not kept across starts; mp3 without tags shows no length until previewed.
+- R5: the waveform does not follow the level line; normalize ignores it; points are fixed in ticks.
+- E4: removing an audio file a sampler uses leaves the sampler pointing nowhere; changing a setting swaps the instrument and stops held notes.
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

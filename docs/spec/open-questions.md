@@ -37,3 +37,14 @@ Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 
 - **F2 keys the person sets**: a key another action uses is refused (not moved). The key list rows 「次 / 前のテイク」 and 「横に拡大 / 縮小」 are split in two rows each.
 
 Answer (user:2026-11-29): every B-100 item stays as it is.
+
+## B-101: round 14, wave 3 first half and M7 (2026-11-29)
+
+Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 27-11 to 27-16. Every made-up text there is `builder:2026-11-29` "(to ask)".
+
+- **M7 freeze**: edits that change a frozen track's sound are refused with a message (not unfrozen by themselves). ❄ with a plugin window open and its state not yet in the song makes two steps. The stand-in: 3 xruns in 10 s switch to baked sound; tracks untouched for 20 s while stopped are baked in the background. Only keys tracks have ❄. Plugins missing on this PC get no stand-in unless frozen.
+- **M3 multiband / dynamic EQ**: the dynamic EQ only cuts (the card) — is boosting wanted? Multiband starts at −18 dB, 2 : 1; attack and release are shared by its bands; the dynamic EQ has 3 bells with fixed 3 / 80 ms. The shelf counts 11 effects (mock 9).
+- **R4 vocal timing**: the frame of the place before a drag is `accent.ink` (as the V5 pitch drag); the gray.7 frame always shows the sung place. CLAUDE.md says the original place is gray.7 — change? PSOLA-made takes are now made with PSOLA first and then warped (E3 had "a warped take is made by Stretch"). The step 「頭を拍に寄せる」 has the same text as E3's.
+- **X3 material shelf**: the folders and stars are in the settings file (like plugin places). Placing a material is the step 「音のファイルを入れる」. The row says 「2 小節 ・ 120 → 96」 (the card's 「に合わせる」 left out for width).
+- **R5 vocal level**: words are cut by the pauses in the sound, not by lyrics or blobs. Target (middle or a typed value) and the most change are not on the card. Alt + click adds a point; a double click deletes it.
+- **E4 sampler**: 「この曲の音色」 lists only sounds some track plays (it goes when no track uses it) — keep unused ones? Slicing does not also make a notes clip that plays the slices in the original rhythm (it would sound twice with the audio) — wanted? No waveform editor for start, end, loop and slices yet (number rows only).

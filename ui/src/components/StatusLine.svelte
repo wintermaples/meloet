@@ -875,6 +875,11 @@
         return plain("msg.levelNoWords", { clip: m.clip });
       case "levelFailed":
         return plain("msg.levelFailed", { clip: m.clip });
+      // round 14 E4
+      case "samplerUnreadable":
+        return plain("msg.samplerUnreadable", { name: m.name });
+      case "samplerNoBeat":
+        return plain("msg.samplerNoBeat");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

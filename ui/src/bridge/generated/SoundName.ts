@@ -4,4 +4,4 @@ import type { InstrumentKind } from "./InstrumentKind";
 /**
  * A sound by the name the status line gives it.
  */
-export type SoundName = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", name: string, file: string, } | { "kind": "plugin", name: string, };
+export type SoundName = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", name: string, file: string, } | { "kind": "plugin", name: string, } | { "kind": "sampler", name: string, };

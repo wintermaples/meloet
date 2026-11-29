@@ -35,6 +35,7 @@ impl Play {
                 .map(|(_, preset)| preset.keys.iter().copied().collect()),
             InstrumentRef::Plugin(_) => (self.instrument_key_names(track.id))
                 .map(|names| names.iter().map(|n| n.key).collect()),
+            InstrumentRef::Sampler(s) => s.drum_rows().map(|keys| keys.into_iter().collect()),
             InstrumentRef::Builtin(_) => None,
         }
     }
@@ -117,7 +118,7 @@ impl Play {
         let available = self.sounds.available();
         let can = |i: &InstrumentRef| match i {
             InstrumentRef::Builtin(b) => available.contains(b),
-            InstrumentRef::Sf2(_) => true,
+            InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => true,
             InstrumentRef::Plugin(_) => false,
         };
         let own = (track.and_then(|t| self.doc().track(TrackId(t))))

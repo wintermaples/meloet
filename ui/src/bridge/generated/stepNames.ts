@@ -163,5 +163,7 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "moveLevelPoint",
   "deleteLevelPoint",
   "clearLevel",
-  "evenLevel"
+  "evenLevel",
+  "makeSampler",
+  "setSampler"
 ];

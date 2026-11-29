@@ -270,10 +270,11 @@ impl Catalog {
     }
 
     /// A sound of 「あとから入れたもの」 as a track takes it; `None` when the shelf does not
-    /// have it, or it is no instrument.
+    /// have it, or it is no instrument. A sound of the song's audio is the song's, not the
+    /// catalog's.
     pub fn instrument(&self, sound: &SoundRef) -> Option<(InstrumentRef, InstrumentGroup)> {
         match sound {
-            SoundRef::Builtin { .. } => None,
+            SoundRef::Builtin { .. } | SoundRef::Sampler { .. } => None,
             SoundRef::Sf2 {
                 file,
                 bank,

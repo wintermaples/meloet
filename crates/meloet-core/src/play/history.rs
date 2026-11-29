@@ -1584,6 +1584,21 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             on_track(track),
         ),
+        // round 14 E4
+        StepKind::MakeSampler { track } => (
+            StepName::MakeSampler,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::SetSampler { track } => (
+            StepName::SetSampler,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
     }
 }
 

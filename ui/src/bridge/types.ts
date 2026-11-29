@@ -367,3 +367,9 @@ export type { LevelInto } from "./generated/LevelInto";
 export type { LevelPointView } from "./generated/LevelPointView";
 export type { LevelingView } from "./generated/LevelingView";
 export { LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN, LEVEL_STRENGTH_DEFAULT } from "./generated/r14r5";
+// Round 14 E4: sounds of the song's own audio.
+export type { SamplerFormView } from "./generated/SamplerFormView";
+export type { SamplerKeysView } from "./generated/SamplerKeysView";
+export type { SamplerLayout } from "./generated/SamplerLayout";
+export type { SamplerView } from "./generated/SamplerView";
+export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./generated/sampler";

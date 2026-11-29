@@ -76,6 +76,10 @@ pub enum EditError {
     TooManyReturns,
     /// The bus of a folder would get its own sound back.
     OutputLoop,
+    // round 14 E4
+    /// A sound of the song's audio whose piece or form cannot be played
+    /// ([`crate::sampler::SamplerRef::is_valid`]).
+    BadSampler,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.

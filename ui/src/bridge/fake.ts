@@ -33,6 +33,7 @@ import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
+import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -106,6 +107,7 @@ import {
   type PluginView,
   type PluginWindowView,
   type PluginsView,
+  type SamplerView,
   type SelectedPlugin,
   type ServerMessage,
   type ShelfView as WireShelf,
@@ -503,6 +505,7 @@ function closedShelf(): ShelfView {
     notYet: [],
     pickedFavorite: null,
     material: null,
+    samplers: [],
   };
 }
 
@@ -5014,6 +5017,51 @@ SCENES.r14M11 = compareScene(false, 1.8, false);
 SCENES.r14M11Measuring = compareScene(true, null, true);
 SCENES.r14M11Quieter = compareScene(true, -1.2, false);
 
+// Round 14 E4: 「ドラム」 of the vocal track made into a sound on the track below it, selected, its panel open.
+function samplerSong(s: AppState, form: "keys" | "slices"): FakeTrack {
+  stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
+  const frames = 4 * FAKE_SAMPLER_RATE;
+  const view: SamplerView = {
+    id: 90,
+    name: "ドラム",
+    audio: DRUMS_WAV.id,
+    frames,
+    sampleRate: FAKE_SAMPLER_RATE,
+    channels: 2,
+    form:
+      form === "keys"
+        ? { kind: "keys", ...fakeKeysForm(frames), start: 2_400, looped: [96_000, 168_000], root: 57, sustain: 70, releaseMs: 450 }
+        : fakeForm("onsets", frames, 0.3125 * FAKE_SAMPLER_RATE),
+  };
+  const at = s.song.tracks.findIndex((t) => t.id === VOCAL_TRACK_ID);
+  const made = fakeSamplerTrack(s.song.tracks[0]!, 80, "ドラム", view);
+  s.song.tracks.splice(at + 1, 0, made);
+  s.song.tracks.forEach((t, i) => (t.number = i + 1));
+  s.song.playTarget = made.id;
+  s.song.keysTarget = made.id;
+  s.shelf.samplers = [view];
+  s.params.selected = { kind: "sound", track: made.id, sound: { kind: "sampler", name: view.name }, knobs: null };
+  s.arrange = { ...s.arrange, selectedClips: [], pianoRollClip: null };
+  return made;
+}
+SCENES.r14E4Keys = { setup: (s) => void samplerSong(s, "keys"), bands: ["params"], meters: QUIET };
+SCENES.r14E4Slices = { setup: (s) => void samplerSong(s, "slices"), bands: ["pianoRoll", "params"], meters: QUIET };
+// A vocal clip 「歌 テイク 1」 to open 「音色にする ▸」 on (shoot_ui's r14E4Menu).
+SCENES.r14E4Clip = {
+  setup: (s) => stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, fakeStretch(null, FAKE_SONG_BPM))),
+  meters: QUIET,
+};
+// The shelf lists the song's own sounds last, under 「この曲の音色」 with 「音のファイルから作る…」.
+SCENES.r14E4Shelf = {
+  setup(s) {
+    const made = samplerSong(s, "slices");
+    s.shelf.mode = { kind: "replace", track: s.song.tracks[0]!.id };
+    s.shelf.selectedSound = { kind: "sampler", id: (made.sound as SamplerView).id };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
  * that stays at the percent of the check; 「やめる」 ends it. The fake's check is done at once, and 「えらぶ…」 and
@@ -5873,6 +5921,8 @@ const SAMPLE_US = 4_000_000;
 /** Whether the shelf has the sound: one that comes with meloet, a preset of a file that was added, or a plugin in one of its formats. */
 function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   if (sound.kind === "builtin") return true;
+  // Round 14 E4: a sound of the song is the song's (fakeR14E4.ts).
+  if (sound.kind === "sampler") return false;
   if (sound.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && r.formats.some((f) => f.key === sound.key));
   return library.sf2.some((f) => f.file === sound.file && f.presets.some((p) => p.bank === sound.bank && p.program === sound.program));
 }
@@ -5880,6 +5930,7 @@ function inLibrary(sound: SoundRef, library: LibraryView): boolean {
 /** The name the status line gives a sound of the shelf. */
 function soundName(sound: SoundRef, library: LibraryView): SoundName {
   if (sound.kind === "builtin") return sound;
+  if (sound.kind === "sampler") return { kind: "sampler", name: "" };
   if (sound.kind === "plugin") return { kind: "plugin", name: library.plugins.find((r) => r.formats.some((f) => f.key === sound.key))?.name ?? sound.key };
   const preset = library.sf2.find((f) => f.file === sound.file)?.presets.find((p) => p.bank === sound.bank && p.program === sound.program);
   return { kind: "sf2", name: preset?.name ?? "", file: sound.file };
@@ -5887,6 +5938,7 @@ function soundName(sound: SoundRef, library: LibraryView): SoundName {
 
 function soundNameOf(view: SoundView): SoundName {
   if (view.kind === "builtin") return view;
+  if (view.kind === "sampler") return { kind: "sampler", name: view.name };
   return view.kind === "plugin" ? { kind: "plugin", name: view.name } : { kind: "sf2", name: view.name, file: view.file };
 }
 
@@ -6840,7 +6892,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceKnobs(state, command) ??
         reduceKey(state, command) ??
         reduceFolders(state, command) ??
-        reduceM1(state, command);
+        reduceM1(state, command) ??
+        reduceSampler(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

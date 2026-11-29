@@ -7,6 +7,7 @@ import type {
   PluginFormat,
   PluginRole,
   PluginRowView,
+  SamplerView,
   SoundName,
   SoundRef,
   SoundView,
@@ -19,6 +20,7 @@ export function sameSound(a: SoundRef | null | undefined, b: SoundRef | null | u
   if (!a || !b || a.kind !== b.kind) return false;
   if (a.kind === "builtin") return a.instrument === (b as typeof a).instrument;
   if (a.kind === "plugin") return a.key === (b as typeof a).key;
+  if (a.kind === "sampler") return a.id === (b as typeof a).id;
   const c = b as typeof a;
   return a.file === c.file && a.bank === c.bank && a.program === c.program;
 }
@@ -44,10 +46,11 @@ export function soundViewName(sound: SoundView): string {
   return sound.name;
 }
 
-/** The instrument name of a shelf row. Things not in the shelf show the key. */
-export function soundRefName(sound: SoundRef, library: LibraryView): string {
+/** The instrument name of a shelf row. Things not in the shelf show the key. `samplers`: the song's own sounds (`ShelfView.samplers`). */
+export function soundRefName(sound: SoundRef, library: LibraryView, samplers: readonly SamplerView[] = []): string {
   if (sound.kind === "builtin") return t(`instrument.${sound.instrument}`);
   if (sound.kind === "plugin") return pluginRowOf(library, sound.key)?.name ?? sound.key;
+  if (sound.kind === "sampler") return samplers.find((s) => s.id === sound.id)?.name ?? "";
   const preset = library.sf2.find((f) => f.file === sound.file)?.presets.find((p) => p.bank === sound.bank && p.program === sound.program);
   return preset?.name ?? sound.file;
 }

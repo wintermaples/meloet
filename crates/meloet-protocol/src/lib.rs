@@ -68,6 +68,8 @@ mod r14_m7;
 mod r14_x3;
 // round 14 R5
 mod r14_r5;
+// round 14 E4
+mod r14_e4;
 
 use serde::{Deserialize, Serialize};
 
@@ -137,6 +139,10 @@ pub use r14_e2::{
     SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
 };
 pub use r14_e3::{OnsetsState, WARP_SPEED_MOST, WarpMarkerView, WarpView};
+pub use r14_e4::{
+    FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS, SamplerFormView,
+    SamplerKeysView, SamplerLayout, SamplerView,
+};
 pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
@@ -2488,6 +2494,34 @@ pub enum Command {
         clip: u32,
         ask: EvenLevelAsk,
     },
+    // round 14 E4: sounds of the song's own audio (`SamplerView`). Not while counting in or
+    // recording.
+    /// 「音色にする ▸」 of a vocal clip: what the clip sounds (its first 60 seconds) becomes
+    /// a sound, the instrument of a new keys track right below the clip's track, which is
+    /// selected and played by the keys. One step 「音色にする」, made once the audio is read
+    /// (`StatusMessage::SamplerUnreadable` when it does not read).
+    MakeSampler {
+        clip: u32,
+        layout: SamplerLayout,
+    },
+    /// 「音のファイルから作る…」 of the shelf: the PC's window for one audio file, which is
+    /// brought in (as 「音のファイルを入れる…」 copies it) and becomes a sound as
+    /// `MakeSampler` makes one, on a new keys track below the last.
+    MakeSamplerFromFile {
+        layout: SamplerLayout,
+    },
+    /// 「並べ方」 of the panel: the sound of `track` laid out anew (the cuts worked out
+    /// again from its audio), for every track that plays it; one step 「音色を変える」.
+    SetSamplerLayout {
+        track: u32,
+        layout: SamplerLayout,
+    },
+    /// A value of a sound on every key (the panel's rows); one step 「音色を変える」. Nothing
+    /// for a sound in slices.
+    SetSamplerKeys {
+        track: u32,
+        keys: SamplerKeysView,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3521,6 +3555,11 @@ pub struct ShelfView {
     /// The material chosen (`Command::SelectMaterial`) and its trial; `None` also while the
     /// shelf is closed.
     pub material: Option<MaterialPickView>,
+    // round 14 E4
+    /// 「この曲の音色」: the sounds of the song's own audio, each once, in the order of the
+    /// tracks. Picked by `SoundRef::Sampler`.
+    #[serde(default)]
+    pub samplers: Vec<SamplerView>,
 }
 
 /// What Enter does in the shelf.
@@ -5134,6 +5173,14 @@ pub enum StatusMessage {
         clip: String,
         words: u32,
     },
+    // round 14 E4
+    /// The audio of `Command::MakeSampler` (the clip's or the file's name) did not read, or
+    /// is not there: no sound was made.
+    SamplerUnreadable {
+        name: String,
+    },
+    /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
+    SamplerNoBeat,
 }
 
 /// The selected notes of the piano roll, for the status line.

@@ -2037,6 +2037,30 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.levelEvened": n("words", "Evened out the level of {words} word in {clip}", "Evened out the level of {words} words in {clip}"),
   "msg.levelNoWords": "No sung words were found in {clip}, so it was left as it was",
   "msg.levelFailed": "Could not read the sound of {clip}, so its level was not evened out",
+  "menu.makeSampler": "Make a sound of it",
+  "sampler.layoutKeys": "Spread over the keys",
+  "sampler.layoutOnsets": "Cut at the onsets",
+  "sampler.layoutBeats": "Cut at the beats",
+  "shelf.songSounds": "Sounds of this song",
+  "button.samplerFromFile": "Make from an audio file…",
+  "shelf.sliceCount": n("count", "{count} slice", "{count} slices"),
+  "sampler.mark": "From the song's audio",
+  "sampler.piece": "{seconds} s of sound · {channels}",
+  "sampler.mono": "mono",
+  "sampler.stereo": "stereo",
+  "sampler.layout": "Layout",
+  "sampler.start": "Start",
+  "sampler.end": "End",
+  "sampler.loop": "Loop",
+  "sampler.loopStart": "Loop start",
+  "sampler.loopEnd": "Loop end",
+  "sampler.root": "Own pitch",
+  "sampler.decay": "Settle time",
+  "sampler.sustain": "Settled level",
+  "sampler.slices": n("count", "{count} slice · one on each key from C1 up", "{count} slices · one on each key from C1 up"),
+  "sampler.slice": "Slice {number}",
+  "msg.samplerUnreadable": "The audio of “{name}” could not be read, so no sound was made of it",
+  "msg.samplerNoBeat": "No beat was found, so it was cut at the onsets",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2202,6 +2226,8 @@ export const enStepNames: Record<StepName["kind"], string> = {
   deleteLevelPoint: "Delete a volume point",
   clearLevel: "Clear the volume line",
   evenLevel: "Even out the level",
+  makeSampler: "Make a sound",
+  setSampler: "Change the sound",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

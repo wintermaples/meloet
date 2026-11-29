@@ -485,6 +485,7 @@ pub(super) fn sample_state() -> AppState {
             not_yet: Vec::new(),
             picked_favorite: None,
             material: None,
+            samplers: Vec::new(),
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -1564,7 +1565,7 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": [], "pickedFavorite": null, "material": null})
+               "notYet": [], "pickedFavorite": null, "material": null, "samplers": []})
     );
     assert_eq!(
         v["state"]["library"],
@@ -4157,7 +4158,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 161);
+    assert_eq!(kinds.len(), 163);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

@@ -107,6 +107,17 @@ pub fn sound_name(instrument: &InstrumentRef) -> String {
             "sf2: {} ({} bank {} program {})",
             s.name, s.file, s.bank, s.program
         ),
+        InstrumentRef::Sampler(s) => match &s.form {
+            meloet_model::SamplerForm::Keys(_) => {
+                format!("sampler: {} (on every key, from {})", s.name, s.audio.file)
+            }
+            meloet_model::SamplerForm::Slices(c) => format!(
+                "sampler: {} ({} slices from key 36, from {})",
+                s.name,
+                c.cuts.len(),
+                s.audio.file
+            ),
+        },
     }
 }
 

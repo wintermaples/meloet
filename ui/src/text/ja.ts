@@ -3581,6 +3581,54 @@ export const texts = {
   "msg.levelEvened": e("{clip} の {words} 個の言葉の大きさをそろえました", "builder:2026-11-29", { clip: "歌 テイク 1", words: "24" }),
   "msg.levelNoWords": e("{clip} には歌の言葉が見つからなかったので、そのままにしました", "builder:2026-11-29", { clip: "歌 テイク 1" }),
   "msg.levelFailed": e("{clip} の音を読めなかったので、大きさをそろえられませんでした", "builder:2026-11-29", { clip: "歌 テイク 1" }),
+  // round 14 E4 (to ask): the rows of a vocal clip's right-click menu.
+  "menu.makeSampler": e("音色にする", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.layoutKeys": e("鍵盤に並べる", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.layoutOnsets": e("音の頭で切る", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.layoutBeats": e("拍で切る", "builder:2026-11-29"),
+  // round 14 E4 (to ask): the shelf's section of the song's own sounds, and its button.
+  "shelf.songSounds": e("この曲の音色", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "button.samplerFromFile": e("音のファイルから作る…", "builder:2026-11-29"),
+  // round 14 E4 (to ask): the number on the right of a shelf row of slices.
+  "shelf.sliceCount": e("{count} 切れ", "builder:2026-11-29", { count: "12" }),
+  // round 14 E4 (to ask): the mark beside the name in the parameters panel.
+  "sampler.mark": e("曲の音から", "builder:2026-11-29"),
+  // round 14 E4 (to ask): what the sound is made of, under the name.
+  "sampler.piece": e("{seconds} 秒の音 ・ {channels}", "builder:2026-11-29", { seconds: "1.52", channels: "ステレオ" }),
+  // round 14 E4 (to ask)
+  "sampler.mono": e("モノ", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.stereo": e("ステレオ", "builder:2026-11-29"),
+  // round 14 E4 (to ask): the heading of the choice of layout.
+  "sampler.layout": e("並べ方", "builder:2026-11-29"),
+  // round 14 E4 (to ask): the rows of a sound on every key.
+  "sampler.start": e("はじめ", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.end": e("おわり", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.loop": e("ループ", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.loopStart": e("ループのはじめ", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.loopEnd": e("ループのおわり", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.root": e("もとの高さ", "builder:2026-11-29"),
+  // round 14 E4 (to ask): between the knobs' 「立ち上がり」 and 「のび」 (`knob.attack`, `knob.release`), which the panel uses too.
+  "sampler.decay": e("おちつくまで", "builder:2026-11-29"),
+  // round 14 E4 (to ask)
+  "sampler.sustain": e("おちつく大きさ", "builder:2026-11-29"),
+  // round 14 E4 (to ask): the slices, under the choice of layout.
+  "sampler.slices": e("{count} 切れ ・ C1 から上の鍵盤に 1 つずつ", "builder:2026-11-29", { count: "12" }),
+  // round 14 E4 (to ask): the name of a slice's row in the drum piano roll.
+  "sampler.slice": e("切れ {number}", "builder:2026-11-29", { number: "1" }),
+  // round 14 E4 (to ask)
+  "msg.samplerUnreadable": e("「{name}」の音が読めなかったので、音色にできませんでした", "builder:2026-11-29", { name: "ループ" }),
+  // round 14 E4 (to ask)
+  "msg.samplerNoBeat": e("拍が見つからなかったので、音の頭で切りました", "builder:2026-11-29"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3765,6 +3813,9 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   deleteLevelPoint: e("音量の点を消す", "builder:2026-11-29"),
   clearLevel: e("音量の線を消す", "builder:2026-11-29"),
   evenLevel: e("大きさをそろえる", "user:2026-11-29"),
+  // round 14 E4 (to ask)
+  makeSampler: e("音色にする", "builder:2026-11-29"),
+  setSampler: e("音色を変える", "builder:2026-11-29"),
 };
 
 export interface Term {

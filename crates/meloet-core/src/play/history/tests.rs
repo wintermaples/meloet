@@ -381,6 +381,8 @@ fn every_step_kind() -> Vec<StepKind> {
         ClearLevel { clip },
         EvenLevel { clip },
         EvenLevelVolume { track },
+        MakeSampler { track },
+        SetSampler { track },
     ];
     for kind in &all {
         match kind {
@@ -553,7 +555,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | DeleteLevelPoint { .. }
             | ClearLevel { .. }
             | EvenLevel { .. }
-            | EvenLevelVolume { .. } => {}
+            | EvenLevelVolume { .. }
+            | MakeSampler { .. }
+            | SetSampler { .. } => {}
         }
     }
     all

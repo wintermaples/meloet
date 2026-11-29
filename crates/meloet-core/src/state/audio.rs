@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use meloet_model::{AudioSource, ImportPlan, NewAudio, PlayedFrames, TrackId};
 use meloet_protocol::{
-    AudioClipState, Command, DropMode, MissingAudioView, ParamsView, SelectedClip, SelectedParams,
-    StatusMessage,
+    AudioClipState, Command, DropMode, MissingAudioView, ParamsView, SamplerLayout, SelectedClip,
+    SelectedParams, StatusMessage,
 };
 
 use super::{Effect, Model};
@@ -25,6 +25,8 @@ struct Target {
     mode: DropMode,
     /// Round 14 X3: the tempo the files were played at; their clips then follow the song's.
     tempo: Option<meloet_model::Tempo>,
+    /// Round 14 E4: the file becomes a sound laid out so, and no clip.
+    sampler: Option<SamplerLayout>,
 }
 
 #[derive(Debug)]
@@ -42,6 +44,8 @@ enum Picking {
     Import { track: Option<u32> },
     /// 「さがす…」 for this file of the audio table.
     Find { audio: u32 },
+    /// 「音のファイルから作る…」 of the shelf (round 14, E4).
+    Sampler { layout: SamplerLayout },
 }
 
 /// 「ノーマライズ」 (`reverse` false) or 「逆にする」 asked of the audio thread.
@@ -138,6 +142,38 @@ impl Model {
         effects.push(Effect::PickAudio { many: true });
     }
 
+    /// 「音のファイルから作る…」 (round 14, E4): one file, which becomes a sound once it is
+    /// brought in and read.
+    pub(super) fn make_sampler_from_file(
+        &mut self,
+        layout: SamplerLayout,
+        effects: &mut Vec<Effect>,
+    ) {
+        if self.play.busy() || self.audio.picking.is_some() {
+            return;
+        }
+        self.audio.picking = Some(Picking::Sampler { layout });
+        effects.push(Effect::PickAudio { many: false });
+    }
+
+    /// What making a sound of the song's audio answered: a track made is selected and the
+    /// panel shows its sound; the notice is said.
+    pub(super) fn sampler_answer(
+        &mut self,
+        said: Option<StatusMessage>,
+        made: Option<TrackId>,
+        effects: &mut Vec<Effect>,
+    ) {
+        if let Some(track) = made {
+            self.audio.clip_panel = false;
+            let selecting = self.play.select_instrument(track.0);
+            self.selected(selecting, effects);
+        }
+        if said.is_some() {
+            self.notice = said;
+        }
+    }
+
     /// 「さがす…」.
     pub(super) fn find_audio(&mut self, audio: u32, effects: &mut Vec<Effect>) {
         let missing = self.play.missing_audio().iter().any(|s| s.id.0 == audio);
@@ -159,8 +195,19 @@ impl Model {
                     tick: self.play.play_line_tick(),
                     mode: DropMode::InRow,
                     tempo: None,
+                    sampler: None,
                 };
                 self.bring(paths, target, effects);
+            }
+            Some(Picking::Sampler { layout }) if !paths.is_empty() => {
+                let target = Target {
+                    track: None,
+                    tick: 0,
+                    mode: DropMode::InRow,
+                    tempo: None,
+                    sampler: Some(layout),
+                };
+                self.bring(paths.into_iter().take(1).collect(), target, effects);
             }
             Some(Picking::Find { audio }) => {
                 let source = self
@@ -200,6 +247,7 @@ impl Model {
                 tick,
                 mode,
                 tempo: None,
+                sampler: None,
             };
             self.bring(pending.paths, target, effects);
         }
@@ -226,6 +274,7 @@ impl Model {
             tick,
             mode: DropMode::InRow,
             tempo,
+            sampler: None,
         };
         self.audio.clip_panel = true;
         self.bring(vec![path], target, effects);
@@ -245,6 +294,7 @@ impl Model {
             tick,
             mode: DropMode::InRow,
             tempo: None,
+            sampler: None,
         };
         self.bring(vec![path], target, effects);
         self.audio.last_ticket
@@ -280,6 +330,7 @@ impl Model {
                     Finding::Taken => {
                         // Looked at again: the clips sound.
                         self.audio.watched = None;
+                        self.play.pieces_found(audio);
                         self.play.audio_found(audio)
                     }
                     Finding::Mismatch => Some(StatusMessage::AudioFoundMismatch),
@@ -343,7 +394,15 @@ impl Model {
             tick,
             mode,
             tempo,
+            sampler,
         } = bringing.target;
+        if let Some(layout) = sampler {
+            for file in read {
+                let (said, made) = self.play.make_sampler_of_file(file, layout, effects);
+                self.sampler_answer(said, made, effects);
+            }
+            return;
+        }
         let plan = match (mode, read.len()) {
             (DropMode::Separate, 2..) => ImportPlan::Separate,
             _ => ImportPlan::InRow(track.map(TrackId)),

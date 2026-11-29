@@ -647,10 +647,12 @@ impl Play {
             },
             Some(Picked::Sound(_, instrument)) => Selecting {
                 panel: true,
-                notice: (!matches!(instrument, InstrumentRef::Builtin(_))).then(|| {
-                    StatusMessage::NoParams {
-                        sound: sound_name(instrument),
-                    }
+                notice: (!matches!(
+                    instrument,
+                    InstrumentRef::Builtin(_) | InstrumentRef::Sampler(_)
+                ))
+                .then(|| StatusMessage::NoParams {
+                    sound: sound_name(instrument),
                 }),
                 ..Selecting::default()
             },

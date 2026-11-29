@@ -437,6 +437,14 @@ pub enum Input {
         key: crate::level::LevelKey,
         done: crate::level::LevelDone,
     },
+    // round 14 E4
+    /// The answer to [`Effect::LoadPiece`]: the piece is in memory, with what was found in it.
+    PieceLoaded(
+        crate::samplerstore::PieceKey,
+        crate::samplerstore::PieceFacts,
+    ),
+    /// The other answer to [`Effect::LoadPiece`]: its file is not there or does not read.
+    PieceUnreadable(crate::samplerstore::PieceKey),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -905,6 +913,12 @@ pub enum Effect {
     /// Find the sung words of a take's audio on a thread of its own (`level::listen`).
     /// Answer with [`Input::LevelListened`].
     ListenLevel(crate::level::LevelFileAsk),
+    // round 14 E4
+    /// Read a piece of a file of the song's audio into memory, with its onsets, for the
+    /// sounds made of it. Answer with [`Input::PieceLoaded`] or [`Input::PieceUnreadable`].
+    LoadPiece(crate::samplerstore::PieceKey),
+    /// Let go of the piece: no sound wants it any more.
+    DropPiece(crate::samplerstore::PieceKey),
 }
 
 pub struct Model {
@@ -1727,6 +1741,16 @@ impl Model {
             Input::MaterialsScan(news) => self.materials_scan_news(news),
             Input::MaterialTrial(news) => self.material_trial_news(news, &mut effects),
             Input::LevelListened { key, done } => self.level_listened(key, done, &mut effects),
+            // round 14 E4
+            Input::PieceLoaded(key, facts) => {
+                let (said, made) = self.play.piece_loaded(&key, facts, &mut effects);
+                self.sampler_answer(said, made, &mut effects);
+            }
+            Input::PieceUnreadable(key) => {
+                if let Some(said) = self.play.piece_unreadable(&key, &mut effects) {
+                    self.notice = Some(said);
+                }
+            }
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1788,6 +1812,8 @@ impl Model {
             self.loading_said = None;
         }
         self.audio_follow(&mut effects);
+        // round 14 E4: a file just brought in for a sound wants its piece.
+        self.play.sync_pieces(&mut effects);
         self.midi_follow();
         self.bounce_follow(&mut effects);
         // A baked sound that was just made is heard at once.
@@ -2704,6 +2730,12 @@ impl Model {
                     let instrument = Some(instrument);
                     return self.command(Command::ShelfSelect { instrument }, effects);
                 }
+                Some(SoundRef::Sampler { id }) => {
+                    if self.bands.side_is_open(SidePanel::Shelf) {
+                        let found = self.play.sampler_by_id(id);
+                        self.play.shelf_select_sound(found, effects);
+                    }
+                }
                 // A sound the shelf does not have is no row: as `ShelfCancel`.
                 sound => {
                     if self.bands.side_is_open(SidePanel::Shelf) {
@@ -2715,6 +2747,17 @@ impl Model {
             Command::PlaySampleOf { sound } => match sound {
                 SoundRef::Builtin { instrument } => {
                     return self.command(Command::PlaySample { instrument }, effects);
+                }
+                SoundRef::Sampler { id } => {
+                    if self.bands.side_is_open(SidePanel::Shelf)
+                        && let Some(instrument) = self.play.sampler_by_id(id)
+                    {
+                        let ms = self.audio_view().latency_ms.unwrap_or(0.0);
+                        let latency_us = (ms * 1000.0) as u64;
+                        let group = instrument.group();
+                        (self.play)
+                            .play_sample_of(instrument, group, can_play, latency_us, effects);
+                    }
                 }
                 sound => {
                     if self.bands.side_is_open(SidePanel::Shelf)
@@ -3166,6 +3209,20 @@ impl Model {
             }
             Command::ClearLevel { clip } => self.play.clear_level(clip, effects),
             Command::EvenLevel { clip, ask } => self.even_level(clip, ask, effects),
+            // round 14 E4
+            Command::MakeSampler { clip, layout } => {
+                let (said, made) = self.play.make_sampler_of_clip(clip, layout, effects);
+                self.sampler_answer(said, made, effects);
+            }
+            Command::MakeSamplerFromFile { layout } => {
+                self.make_sampler_from_file(layout, effects);
+            }
+            Command::SetSamplerLayout { track, layout } => {
+                self.say(|p| p.set_sampler_layout(track, layout, effects));
+            }
+            Command::SetSamplerKeys { track, keys } => {
+                self.play.set_sampler_keys(track, &keys, effects);
+            }
         }
         None
     }
@@ -4121,6 +4178,7 @@ fn song_view(
                             .sf2_preset(&s.file, s.bank, s.program)
                             .map(|(_, preset)| gm_kit_rows(&preset.keys)),
                         InstrumentRef::Plugin(_) => key_names.as_deref().map(keys::drum_rows),
+                        InstrumentRef::Sampler(s) => s.drum_rows(),
                         _ => None,
                     },
                     key_names: key_names.map(|names| {

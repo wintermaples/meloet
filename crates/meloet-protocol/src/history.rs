@@ -365,6 +365,11 @@ pub enum StepName {
     ClearLevel,
     /// `Command::EvenLevel`, 「大きさをそろえる」.
     EvenLevel,
+    // round 14 E4: 「（何を）」 the track (`StepWhat::Track`).
+    /// `Command::MakeSampler`, `Command::MakeSamplerFromFile`, 「音色にする」.
+    MakeSampler,
+    /// `Command::SetSamplerLayout`, `Command::SetSamplerKeys`, 「音色を変える」.
+    SetSampler,
 }
 
 impl StepName {
@@ -542,6 +547,8 @@ impl StepName {
             DeleteLevelPoint,
             ClearLevel,
             EvenLevel,
+            MakeSampler,
+            SetSampler,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -706,7 +713,9 @@ impl StepName {
                 | MoveLevelPoint
                 | DeleteLevelPoint
                 | ClearLevel
-                | EvenLevel => {}
+                | EvenLevel
+                | MakeSampler
+                | SetSampler => {}
             }
         }
         all

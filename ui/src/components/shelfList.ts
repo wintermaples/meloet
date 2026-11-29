@@ -71,10 +71,10 @@ export interface ShelfHeading {
   category?: string | null;
 }
 
-/** The 「あとから入れたもの ・ 1」 row. */
+/** The 「あとから入れたもの ・ 1」 row, and (round 14 E4) 「この曲の音色 ・ 2」. */
 export interface ShelfSection {
   kind: "section";
-  id: "section:added";
+  id: "section:added" | "section:song";
   label: string;
 }
 
@@ -106,7 +106,13 @@ export interface ShelfModel {
 }
 
 const soundId = (s: SoundRef) =>
-  s.kind === "builtin" ? `b:${s.instrument}` : s.kind === "sf2" ? `s:${s.file}:${s.bank}:${s.program}` : `p:${s.key}`;
+  s.kind === "builtin"
+    ? `b:${s.instrument}`
+    : s.kind === "sf2"
+      ? `s:${s.file}:${s.bank}:${s.program}`
+      : s.kind === "sampler"
+        ? `m:${s.id}`
+        : `p:${s.key}`;
 const pluginId = (r: PluginRowView) => `p:${r.name}\u0000${r.vendor}`;
 
 /** The numbers of instruments and effects (「音源 182」 「エフェクト 512」 in the heading, the vertical heading). */
@@ -114,7 +120,8 @@ export function shelfCounts(shelf: ShelfView, library: LibraryView): { instrumen
   const plugins = (role: PluginRole) => library.plugins.filter((r) => r.kind.role === role).length;
   const sf2 = library.sf2.reduce((n, f) => n + f.presets.length, 0);
   const builtin = shelf.available.length + shelf.notYet.length;
-  return { instruments: builtin + sf2 + plugins("instrument"), effects: EFFECT_KINDS.length + plugins("effect") };
+  const song = shelf.samplers?.length ?? 0;
+  return { instruments: builtin + sf2 + plugins("instrument") + song, effects: EFFECT_KINDS.length + plugins("effect") };
 }
 
 /** The number of favorites (only the ones in the shelf; of the plugins kept with their settings, the ones this PC has). */
@@ -129,6 +136,7 @@ export function favoriteCount(list: ShelfList, shelf: ShelfView, library: Librar
   return kept + shelf.favoriteSounds.filter((s) => {
     if (s.kind === "builtin") return shelf.available.includes(s.instrument);
     if (s.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && rowHasKey(r, s.key));
+    if (s.kind === "sampler") return false;
     return library.sf2.some((f) => f.file === s.file && f.presets.some((p) => p.bank === s.bank && p.program === s.program));
   }).length;
 }
@@ -352,6 +360,24 @@ export function shelfModel(
   shown += addedShown;
   entries.push({ kind: "section", id: "section:added", label: t("shelf.sectionCount", { name: t("shelf.added"), count: count(addedShown, addedTotal) }) });
   entries.push(...addedEntries);
+
+  // ---- Round 14 E4: the song's own sounds, last; they have no star ----
+  if (list === "instruments") {
+    const all = shelf.samplers ?? [];
+    const items = all
+      .filter((m) => !look.favoritesOnly && (!searching || hit(m.name)))
+      .map((m): ShelfRow => {
+        const sound: SoundRef = { kind: "sampler", id: m.id };
+        const number = m.form.kind === "slices" ? t("shelf.sliceCount", { count: m.form.cuts.length }) : null;
+        return { kind: "row", id: soundId(sound), sound, effect: null, name: m.name, builtin: false, number, plugin: null, added: true };
+      });
+    shown += items.length;
+    entries.push({ kind: "section", id: "section:song", label: t("shelf.sectionCount", { name: t("shelf.songSounds"), count: count(items.length, all.length) }) });
+    for (const r of items) {
+      entries.push(r);
+      rows.push(r);
+    }
+  }
 
   return { entries, rows, shown, open };
 }

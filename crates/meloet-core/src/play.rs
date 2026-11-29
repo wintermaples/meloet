@@ -707,6 +707,9 @@ pub struct Play {
     // round 14 M7
     /// 「フリーズ」: the baked sounds as the engine was told them (`play/freeze.rs`).
     freeze: freeze::FreezeSide,
+    // round 14 E4
+    /// The sounds of the song's audio being made (`play/sampler.rs`).
+    sampler: sampler::SamplerSide,
 }
 
 impl Play {
@@ -784,6 +787,7 @@ impl Play {
             },
             listen: listen::ListenSide::default(),
             freeze: freeze::FreezeSide::new(),
+            sampler: sampler::SamplerSide::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3227,6 +3231,8 @@ mod compare;
 pub(crate) mod listen;
 // round 14 R5
 pub(crate) mod level;
+// round 14 E4
+mod sampler;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

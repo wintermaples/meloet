@@ -68,7 +68,7 @@
   /** The id of the track being auditioned for a replacement, and the auditioned instrument. */
   const auditioned = $derived(
     shelf.mode.kind === "replace" && shelf.selectedSound !== null
-      ? { track: shelf.mode.track, name: soundRefName(shelf.selectedSound, current.state!.library) }
+      ? { track: shelf.mode.track, name: soundRefName(shelf.selectedSound, current.state!.library, shelf.samplers) }
       : null,
   );
 

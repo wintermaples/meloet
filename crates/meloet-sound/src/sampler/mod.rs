@@ -6,11 +6,13 @@
 
 mod bank;
 mod load;
+mod own;
 mod player;
 mod shape;
 
 pub use bank::SampleBank;
 pub(crate) use bank::ZoneSpec;
 pub use load::{LoadError, Pack, load_instrument, read_pack};
+pub use own::OwnAudio;
 pub use player::Sampler;
 pub(crate) use shape::{EnvShape, LfoShape};

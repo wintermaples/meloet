@@ -65,6 +65,7 @@ use crate::plugins::scanner::Scanner;
 use crate::plugins::{PluginOptions, ScanJob, ScanNews};
 use crate::readahead::ReadAhead;
 use crate::recovery;
+use crate::samplerstore::SamplerStore;
 use crate::settings::{self, Settings};
 use crate::sf2store::{self, Sf2Done, Sf2Store};
 use crate::songfile;
@@ -403,6 +404,12 @@ enum Msg {
     AiDrop(u64),
     AiSwitch(AiSwitch),
     Stop,
+    // round 14 E4
+    /// From the thread that reads the pieces of the song's own sounds.
+    Piece(
+        crate::samplerstore::PieceKey,
+        Result<Arc<crate::samplerstore::Piece>, String>,
+    ),
 }
 
 /// What the MIDI thread and the PC keyboard (on the core thread) write, and the telemetry
@@ -748,7 +755,14 @@ impl Core {
             wishes,
         )
         .with_store(audio_store.clone())
-        .with_maker(maker);
+        .with_maker(maker)
+        .with_samplers({
+            let tx = Mutex::new(tx.clone());
+            let done = move |key, read| {
+                let _ = lock(&tx).send(Msg::Piece(key, read));
+            };
+            SamplerStore::new(audio_store.clone(), Box::new(done))
+        });
         audio.analysis.want(model.analysis_wants());
         let readings = audio.analysis.readings().clone();
         let core = {
@@ -1633,6 +1647,9 @@ struct Audio {
     sounds: Library,
     /// The same for the presets of the added SF2 files.
     sf2: Sf2Store,
+    /// Round 14 E4: the same for the sounds of the song's audio; `None` until
+    /// `with_samplers` (a test without one has them silent).
+    samplers: Option<SamplerStore>,
     /// The frames and the rate asked of the PC (the advanced sound settings).
     wish_frames: u32,
     wish_rate: u32,
@@ -1795,6 +1812,7 @@ impl Audio {
             mix: MixBook::default(),
             sounds,
             sf2,
+            samplers: None,
             wish_frames,
             wish_rate,
             key_routes: meloet_engine::KeyRoutes::default(),
@@ -1861,6 +1879,11 @@ impl Audio {
 
     fn with_maker(mut self, maker: Option<Maker>) -> Audio {
         self.maker = maker;
+        self
+    }
+
+    fn with_samplers(mut self, samplers: SamplerStore) -> Audio {
+        self.samplers = Some(samplers);
         self
     }
 
@@ -2139,6 +2162,10 @@ impl Audio {
             InstrumentRef::Builtin(b) => self.sounds.samples(*b),
             InstrumentRef::Sf2(preset) => self.sf2.samples(preset),
             InstrumentRef::Plugin(_) => instruments::Samples::NotRead,
+            InstrumentRef::Sampler(sound) => match &self.samplers {
+                Some(samplers) => samplers.samples(sound),
+                None => instruments::Samples::NotRead,
+            },
         };
         instruments::make(instrument, samples)
     }
@@ -3116,6 +3143,25 @@ impl Worker {
                 Ok(Msg::Made(MadeNews::Work(jobs))) => {
                     self.handle(Input::AudioMaking(jobs));
                 }
+                Ok(Msg::Piece(key, read)) => {
+                    let input = match read {
+                        Ok(piece) => {
+                            let facts = piece.facts();
+                            if let Some(samplers) = &mut self.audio.samplers {
+                                samplers.keep(key.clone(), piece);
+                            }
+                            Input::PieceLoaded(key, facts)
+                        }
+                        Err(e) => {
+                            eprintln!("meloet: the audio of a sound does not read: {e}");
+                            if let Some(samplers) = &mut self.audio.samplers {
+                                samplers.unreadable(key.clone());
+                            }
+                            Input::PieceUnreadable(key)
+                        }
+                    };
+                    self.handle(input);
+                }
                 Ok(Msg::Sf2(done)) => {
                     let input = match done {
                         Sf2Done::Added(Ok(info)) => {
@@ -3774,6 +3820,15 @@ impl Worker {
                         self.audio.sf2.load(key, rate);
                     }
                     Effect::DropSf2(key) => self.audio.sf2.let_go(&key),
+                    Effect::LoadPiece(key) => match &mut self.audio.samplers {
+                        Some(samplers) => samplers.load(key),
+                        None => inputs.push_back(Input::PieceUnreadable(key)),
+                    },
+                    Effect::DropPiece(key) => {
+                        if let Some(samplers) = &mut self.audio.samplers {
+                            samplers.let_go(&key);
+                        }
+                    }
                     Effect::PickSf2 => {
                         let folder = dirs::home_dir().filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickSf2 { folder }) {
@@ -4501,9 +4556,11 @@ impl Worker {
                 };
                 let sounds = audio.sounds.held().into_iter();
                 let sf2 = audio.sf2.held().into_iter();
+                let samplers = audio.samplers.as_ref().map(|s| s.held()).unwrap_or_default();
                 serde_json::json!({
                     "sounds": sounds.map(|(i, b, h)| bank(i.name().to_owned(), b, h)).collect::<Vec<_>>(),
                     "sf2": sf2.map(|(k, b, h)| bank(k, b, h)).collect::<Vec<_>>(),
+                    "samplers": samplers.into_iter().map(|(k, b, h)| bank(k, b, h)).collect::<Vec<_>>(),
                     "model": model.memory_counts(),
                     "malloc": meloet_sound::memory::malloc_counts().map(|m| serde_json::json!({
                         "inUseMb": m.in_use as f64 / 1048576.0,
@@ -4763,6 +4820,9 @@ mod reference;
 mod keys_in_tests;
 #[cfg(test)]
 mod reference_tests;
+// round 14 E4
+#[cfg(test)]
+mod sampler_tests;
 #[cfg(test)]
 mod shell_tests;
 mod sources;

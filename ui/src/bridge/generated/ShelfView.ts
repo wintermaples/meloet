@@ -3,6 +3,7 @@ import type { EffectRef } from "./EffectRef";
 import type { InstrumentKind } from "./InstrumentKind";
 import type { MaterialPickView } from "./MaterialPickView";
 import type { MissingView } from "./MissingView";
+import type { SamplerView } from "./SamplerView";
 import type { ShelfMode } from "./ShelfMode";
 import type { SoundRef } from "./SoundRef";
 import type { SoundSampleView } from "./SoundSampleView";
@@ -95,4 +96,9 @@ pickedFavorite: number | null,
  * The material chosen (`Command::SelectMaterial`) and its trial; `None` also while the
  * shelf is closed.
  */
-material: MaterialPickView | null, };
+material: MaterialPickView | null, 
+/**
+ * 「この曲の音色」: the sounds of the song's own audio, each once, in the order of the
+ * tracks. Picked by `SoundRef::Sampler`.
+ */
+samplers: Array<SamplerView>, };

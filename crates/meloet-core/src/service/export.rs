@@ -213,6 +213,10 @@ impl Worker {
                 InstrumentRef::Builtin(b) => self.audio.sounds.samples(*b),
                 InstrumentRef::Sf2(preset) => self.audio.sf2.samples(preset),
                 InstrumentRef::Plugin(_) => continue,
+                InstrumentRef::Sampler(sound) => match &self.audio.samplers {
+                    Some(samplers) => samplers.samples(sound),
+                    None => Samples::NotInstalled,
+                },
             };
             read &= !matches!(samples, Samples::NotRead);
             all.push((track.instrument.clone(), samples));

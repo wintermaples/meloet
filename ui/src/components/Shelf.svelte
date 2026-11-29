@@ -218,7 +218,7 @@
 
   // ---- Box ----
 
-  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library) : (picked?.name ?? ""));
+  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library, shelf.samplers) : (picked?.name ?? ""));
   function favoriteMenu(e: MouseEvent, favorite: PluginFavoriteView): void {
     e.preventDefault();
     const at = { x: e.clientX, y: e.clientY };
@@ -331,16 +331,20 @@
     data-test="shelf-row"
     onclick={() => pick(r)}
   >
-    <button
-      class="m-plain star-hit m-focus-in"
-      aria-label={t("shelf.favorite")}
-      aria-pressed={isFavorite(r)}
-      data-test="shelf-star"
-      onclick={(e) => {
-        e.stopPropagation();
-        toggleFavorite(r);
-      }}>{@render star(isFavorite(r))}</button
-    >
+    {#if r.sound?.kind === "sampler"}
+      <span class="star-hit" aria-hidden="true"></span>
+    {:else}
+      <button
+        class="m-plain star-hit m-focus-in"
+        aria-label={t("shelf.favorite")}
+        aria-pressed={isFavorite(r)}
+        data-test="shelf-star"
+        onclick={(e) => {
+          e.stopPropagation();
+          toggleFavorite(r);
+        }}>{@render star(isFavorite(r))}</button
+      >
+    {/if}
     {#if r.sound}
       {@const sound = r.sound}
       <button
@@ -410,7 +414,7 @@
   {:else if shelf.selectedSound === null && shelf.loadingSound === null && shelf.unreadable}
     <!-- Under a row that could not load, the box of the notice of missing things (spec 3 (89-12)). -->
     <div class="notice" data-test="shelf-unreadable">
-      <span class="say">{t("plugin.loadFailedShelf", { name: soundRefName(shelf.unreadable, library) })}</span>
+      <span class="say">{t("plugin.loadFailedShelf", { name: soundRefName(shelf.unreadable, library, shelf.samplers) })}</span>
       <div class="buttons">
         <Button onclick={() => send({ type: "shelfCancel" })} test="shelf-cancel"
           >{t("button.cancel")} <span class="m-num m-lbl">{t("key.esc")}</span></Button
@@ -582,6 +586,10 @@
             {:else}
               <Button disabled={busy} onclick={() => send({ type: "addSf2" })} test="shelf-add-sf2">{t("button.addSf2")}</Button>
             {/if}
+          {:else if e.id === "section:song"}
+            <Button disabled={busy} onclick={() => send({ type: "makeSamplerFromFile", layout: "keys" })} test="shelf-sampler-from-file"
+              >{t("button.samplerFromFile")}</Button
+            >
           {/if}
         </div>
       {:else if e.kind === "box"}

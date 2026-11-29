@@ -448,6 +448,12 @@ BOARDS = {
     "r14E7Roll": None,
     "r14E7Picker": None,
     "r14E7Key": None,
+    # Round 14 E4: a sound of the song's audio on every key and in slices (its panel, the drum rows), the shelf's 「この曲の音色」,
+    # and 「音色にする ▸」 of a vocal clip's right-click menu.
+    "r14E4Keys": None,
+    "r14E4Slices": None,
+    "r14E4Shelf": None,
+    "r14E4Menu": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 # Round 14 F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
@@ -1117,6 +1123,8 @@ CLICKS = {
     "r13V3Menu": ("r13V3", '[data-test="mixer-voice-button"]'),
     # Round 14 X3: the shelf's 「素材」 with no folder yet.
     "shelfMaterialsEmpty": ("shelfMaterialsEmpty", '[data-test="shelf-materials"]'),
+    "r14E4Menu": ("r14E4Clip", ("js:" + CONTEXT_AUDIO_CLIP, MARKER_ROW % "音色にする")),
+    "r14E4Shelf": ("r14E4Shelf", "js:" + FOLD_SHELF % '["pianoKeys", "guitar", "bass", "drums", "padStrings", "wind", "synth"]'),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]
@@ -1136,6 +1144,10 @@ ONLY = {
     "r14E7Roll": [(1920, 1080, 100)],
     "r14E7Picker": [(1280, 800, 100)],
     "r14E7Key": [(1280, 800, 100)],
+    "r14E4Keys": [(1280, 800, 100), (1280, 800, 125)],
+    "r14E4Slices": [(1920, 1080, 100)],
+    "r14E4Shelf": [(1280, 800, 100)],
+    "r14E4Menu": [(1280, 800, 100)],
     "r13P5": [(1280, 800, 100)],
     "r13P5List": [(1280, 800, 100)],
     "r13P5Menu": [(1280, 800, 100)],

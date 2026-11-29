@@ -28,6 +28,12 @@ pub enum SoundRef {
     Plugin {
         key: String,
     },
+    // round 14 E4
+    /// A sound of the song's own audio, by `SamplerView::id`. Never starred: it belongs to
+    /// the song, not to the PC.
+    Sampler {
+        id: u32,
+    },
 }
 
 /// An effect an insert slot can hold, and so a row of the shelf's effects.
@@ -266,6 +272,8 @@ pub enum SoundView {
         family: GmFamily,
     },
     Plugin(PluginView),
+    // round 14 E4
+    Sampler(crate::SamplerView),
 }
 
 /// A plugin where it sits in the song: as the instrument of a track, or in an insert slot.
@@ -437,6 +445,9 @@ pub enum SoundName {
     Sf2 { name: String, file: String },
     /// "Surge XT".
     Plugin { name: String },
+    // round 14 E4
+    /// The sound's own name (`SamplerView::name`).
+    Sampler { name: String },
 }
 
 /// Files are held over the window (spec 2 「ファイルを持ってきている間の知らせ」): the box in

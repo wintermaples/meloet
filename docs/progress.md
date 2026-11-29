@@ -551,7 +551,7 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 **Left for later** (from the helpers' notes):
 
 - Joining audio clips (2026-11-29): the joined file is always stereo (mono sources too; `ExportTarget` has no channel count); while joining, `BounceBusy` and `ExportWaitsForBounce` still speak of 「音にする」; a join dropped because the clips changed meanwhile says nothing; the AI link cannot join vocal clips.
-- A7 「音のクリップにする」 (`bounce_doc`) keeps the song's folders, so a keys track inside a folder is bounced through the folder bus (fader, pan, inserts); found while joining audio clips, not fixed.
+- Fixed (2026-11-29): A7 「音のクリップにする」 (`bounce_doc`) kept the song's folders, so a keys track inside a folder was bounced through the folder bus; it now sounds alone, and the new vocal track joins the folder, so the bus is heard once.
 - V5 on vocal tracks: `write_at(None)` and the step input target write to the selected track, not to where the keys sound (older); `want_voice` reads a vocal clip's pitch each time it is pressed, even with the roll closed (about 3.5 s for 3 minutes).
 
 - AI tools for lyrics, punch and keys (sidechain); lyric events in MIDI files.

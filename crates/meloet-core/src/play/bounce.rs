@@ -148,6 +148,8 @@ pub fn bounce_doc(song: &Doc, track: TrackId) -> Option<Doc> {
         master: Arc::new(Channel::default()),
         master_lanes: Vec::new(),
         audio: Arc::default(),
+        // Not through a folder's bus: the new track goes into the folder and gets it there.
+        folders: Vec::new(),
         ..song.clone()
     })
 }

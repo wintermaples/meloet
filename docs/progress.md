@@ -600,6 +600,8 @@ Follow-ups noted by the wave 2 helpers (not done):
 - F2: right-click menus do not show set keys; rename rows still show F2; Enter, Space, arrows and marks cannot be set.
 - The flaky `recovery::tests::the_writer_says_written_only_when_the_file_is_written` failed for four helpers this wave.
 
+Wave 3, first half, runs on `9fb81b68` with M7: E4 (27-12), X3 (27-13), M3 (27-14), R4 (27-15), R5 (27-16). M5, M10, K1 and R2 wait: M5 and M10 touch the mixer and the listen-only state with M7 and M3; K1 moves sections that R4 and R5 also change; R2 builds on R4's blob timing.
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

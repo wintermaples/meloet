@@ -294,8 +294,13 @@ describe("the fake's fixPitch", () => {
       },
       () => {},
     );
+    // The scene's clip is not shown yet: it is chosen, then the piano roll opens on it.
+    expect(state.pianoRoll.voice).toBeNull();
+    await transport.send({ type: "selectClip", clip: 96 });
+    await transport.send({ type: "toggleBand", band: "pianoRoll" });
+    expect(state.workspace.layout.lower.map((b) => b.band)).toEqual(["pianoRoll"]);
     const view = state.pianoRoll.voice!;
-    expect(view.state).toBe("ready");
+    expect(view).toEqual({ clip: 96, take: 97, state: "ready" });
     const got = decodeVoice(await transport.voicePitch(view.take));
     expect(got.blobs.length).toBeGreaterThan(8);
     const moved = got.blobs.filter((b) => b.cents !== 0);

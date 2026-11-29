@@ -142,8 +142,8 @@ pub enum Command {
     SetScale {
         percent: u16,
     },
-    /// With `Band::PianoRoll` while a vocal track is selected, the piano roll does not open:
-    /// the status line says `StatusMessage::VocalHasNoPianoRoll`.
+    /// Opening `Band::PianoRoll` while a vocal track is selected shows one of its clips
+    /// (`ArrangeView::piano_roll_clip`; spec 3, round 13 V5).
     ToggleBand {
         band: Band,
     },
@@ -3145,7 +3145,8 @@ pub struct ArrangeView {
     /// the take buttons (`StepTake`) and the take label act on. `None` after a box or Mod A
     /// unless that leaves exactly one clip selected, which is then this one.
     pub selected_clip: Option<u32>,
-    /// The clip the piano roll shows: the one clicked last, kept after it is unselected.
+    /// The clip the piano roll shows: the one clicked last, kept after it is unselected, or
+    /// the vocal clip `Command::ToggleBand` picked when it opened the piano roll.
     pub piano_roll_clip: Option<u32>,
     /// How many clips `PasteClips` would put in; 0 when there is nothing to paste.
     pub clipboard_clips: u32,
@@ -4163,7 +4164,8 @@ pub enum StatusMessage {
     /// "マイクの音が大きすぎます（0 dB に届きました）。…": the input of an armed or selected
     /// vocal track reached 0 dB.
     MicTooLoud,
-    /// E, the menu, or `ToggleBand` for the piano roll with a vocal track selected.
+    /// Not sent: the piano roll opens on vocal tracks too (round 13 V5). Kept so that the
+    /// shape of `StatusMessage` stays as it is.
     VocalHasNoPianoRoll,
     /// Recording with vocal tracks, in place of `Recording` and `LoopRecording`. With `keys`
     /// "● 録音中 ・ 1 ピアノ（鍵盤）と 6 歌（入口 1）に録っています ・ 止めるには Space",

@@ -52,6 +52,35 @@ impl Play {
         clip.active_audio().map(|_| clip)
     }
 
+    /// The piano roll opens while a vocal track is selected (E, the band's tab, the menu;
+    /// spec 3): it shows the track's chosen clip, else its clip under the play line, else its
+    /// first clip. The clips chosen in the arrange stay as they are; with no clip on the
+    /// track, the piano roll keeps what it showed.
+    pub fn show_selected_vocal(&mut self) {
+        let Some(track) = self.selected_vocal().and_then(|t| self.doc().track(t)) else {
+            return;
+        };
+        let at = self.play_line();
+        let clips = &track.clips;
+        let mine = |id: ClipId| clips.iter().any(|c| c.id == id);
+        let pick = (self.selected.filter(|&c| mine(c)))
+            .or_else(|| {
+                (clips.iter())
+                    .find(|c| self.clips_sel.contains(&c.id))
+                    .map(|c| c.id)
+            })
+            .or_else(|| {
+                (clips.iter())
+                    .find(|c| c.start <= at && at < c.end)
+                    .map(|c| c.id)
+            })
+            .or_else(|| clips.first().map(|c| c.id));
+        if let Some(id) = pick {
+            self.piano_roll = Some(id);
+            self.fix_selection();
+        }
+    }
+
     /// `PianoRollView::voice`.
     pub(super) fn voice_view(&self) -> Option<VoiceView> {
         let clip = self.voice_clip()?;

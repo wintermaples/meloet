@@ -128,7 +128,6 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
     "vocalNoInput",
     "vocalMonitorOn",
     "vocalTooLoud",
-    "vocalNoPianoRoll",
     "vocalRec",
     "twoRec",
     "settingsAdv7",
@@ -164,7 +163,7 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
     expect(meters.mics).toEqual([{ track: VOCAL, peak: [expect.closeTo(10 ** (-32 / 20)), expect.closeTo(10 ** (-32 / 20))], clipped: false, stereo: false, pitch: null }]);
   });
 
-  it("no input, first monitor, reached 0 dB, no piano roll", () => {
+  it("no input, first monitor, reached 0 dB", () => {
     const none = scene("vocalNoInput").state;
     expect(kindOf(none).inputReady).toBe(false);
     expect([none.inputs.chosen, none.inputs.open]).toEqual([null, false]);
@@ -175,7 +174,6 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
     const loud = scene("vocalTooLoud");
     expect(loud.meters.mics![0]).toMatchObject({ peak: [1, 1], clipped: true });
     expect(loud.state.status.message).toEqual({ id: "micTooLoud" });
-    expect(scene("vocalNoPianoRoll").state.status.message).toEqual({ id: "vocalHasNoPianoRoll" });
   });
 
   it("F7-VocalRec: recording only vocals. No keyboard recording, one vocal track", () => {

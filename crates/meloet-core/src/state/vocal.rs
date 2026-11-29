@@ -448,7 +448,8 @@ impl Model {
                     .bands
                     .bottom_is_open(crate::layout::BottomBand::PianoRoll) =>
             {
-                self.notice = Some(StatusMessage::VocalHasNoPianoRoll);
+                self.play.show_selected_vocal();
+                self.toggle_band(meloet_protocol::Band::PianoRoll);
             }
             other => return Some(other),
         }

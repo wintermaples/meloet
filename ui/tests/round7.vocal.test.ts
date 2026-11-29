@@ -410,11 +410,8 @@ describe("fake answers (protocol 23 intents)", () => {
     expect(next.status.message).toEqual({ id: "vocalTrackAdded", track: { number: added.number, name: "歌" }, input: "mono1" });
   });
 
-  it("E on a vocal track: the piano roll does not open, the status line says so", () => {
-    const s = scene("vocalTrack");
-    const next = apply(s, { type: "toggleBand", band: "pianoRoll" });
-    expect(next.status.message).toEqual({ id: "vocalHasNoPianoRoll" });
-    expect(next.workspace.layout).toEqual(s.workspace.layout);
+  it("E on a vocal track is left to the band rules, which open the piano roll (tests/r13.vocalRoll.test.ts)", () => {
+    expect(reduceRound7(scene("vocalTrack"), { type: "toggleBand", band: "pianoRoll" }, memo())).toBeNull();
   });
 
   it("said only the first time monitor is turned on", () => {

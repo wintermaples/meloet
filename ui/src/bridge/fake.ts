@@ -24,7 +24,7 @@ import { fakeMidiTaken } from "./fakeMidi";
 import { reduceA7 } from "./fakeA7";
 import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
-import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "./fakeR13V5";
+import { fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
@@ -3612,13 +3612,6 @@ SCENES.vocalTooLoud = {
   meters: { ...QUIET, mics: [micAt(0, true)] },
 };
 
-// E with 「6 歌」 selected.
-SCENES.vocalNoPianoRoll = {
-  setup: (s) => vocalSong(s, { armed: true, monitor: false, selected: true }),
-  after: (s) => (s.status.message = { id: "vocalHasNoPianoRoll" }),
-  meters: { ...QUIET, mics: [micAt(-32)] },
-};
-
 /** Recording from bar 5, the play line at 7. 2. 0000 (the mocks F7-VocalRec and F7-TwoRec). */
 function vocalRecording(s: AppState, keys: boolean): void {
   s.transport.state = "recording";
@@ -3929,23 +3922,21 @@ SCENES.compTakes = {
 
 /** The clip of `r13V5`; its take has the id after it. */
 const VOICE_CLIP = 96;
-// Round 13, V5: 「歌 テイク 1」 over bars 5–8 in the piano roll: its voice as blobs on the key rows with the measured
-// pitch as a line. The third blob was moved down a semitone and the fifth made flat by 60 %. Which blobs are chosen is
-// the screen's own.
+// Round 13, V5: 「歌 テイク 1」 over bars 5–8 of 「6 歌」, not chosen yet, the piano roll closed. The shot r13V5 of
+// shoot_ui.py presses the clip and then E, so the piano roll opens on it through the fake's own rules: its voice as blobs
+// on the key rows with the measured pitch as a line. The third blob was moved down a semitone and the fifth made flat by
+// 60 %. Which blobs are chosen is the screen's own.
 SCENES.r13V5 = {
   setup(s) {
-    vocalSong(s, { armed: false, monitor: false, selected: true });
+    vocalSong(s, { armed: false, monitor: false, selected: false });
     vocalTrackOf(s).clips = [fakeVocalClip(VOICE_CLIP, "歌 テイク 1", 4 * BAR, 8 * BAR, fakeAudioClip(TAKE_1))];
     fakeVoiceTake(VOICE_CLIP + 1, TAKE_1.frames, [
       [71760, -100, 0],
       [146160, 0, 60],
     ]);
-    s.arrange = arrangeOf(VOICE_CLIP);
-    s.pianoRoll.voice = { clip: VOICE_CLIP, take: VOICE_CLIP + 1, state: "ready" };
     s.transport.position = 4 * BAR;
     s.song.undoCount = 24;
   },
-  bands: ["pianoRoll"],
   meters: QUIET,
 };
 
@@ -4960,12 +4951,6 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
       if (!v || busy) return null;
       song.playTarget = command.track;
       v.kind.armed = true;
-      break;
-    }
-    case "toggleBand": {
-      const selected = song.tracks.find((t) => t.id === song.playTarget);
-      if (command.band !== "pianoRoll" || selected?.kind.kind !== "vocal" || state.workspace.layout.lower.some((b) => b.band === "pianoRoll")) return null;
-      message = { id: "vocalHasNoPianoRoll" };
       break;
     }
     case "settingsSelectInput":
@@ -6078,6 +6063,8 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   const transport = structuredClone(state.transport);
   const pianoRoll = structuredClone(state.pianoRoll);
   const plugins = structuredClone(state.plugins);
+  /** The clip the piano roll opened on, when it opened while a vocal track was selected. */
+  let rollShows: number | undefined;
   reducePianoRoll(pianoRoll, command);
   const tracks = reduceTracks(state, bands, command, nowUs);
   if (tracks) transport.canRecord = tracks.canRecord;
@@ -6118,11 +6105,13 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
       break;
     case "toggleBand": {
       const mixerWasOpen = bands.bottom.includes("mixer");
+      const rollWasOpen = bands.bottom.includes("pianoRoll");
       const fold = bands.toggle(command.band);
       if (command.band === "mixer" && !mixerWasOpen && bands.bottom.includes("mixer")) notice = passedBy(state.song);
       if (fold?.why === "third") notice = { id: "bandFoldedThird", opened: command.band, folded: fold.band };
       if (fold?.why === "tooLow") notice = { id: "bandFoldedToOpen", opened: command.band, folded: fold.band };
       if (!bands.bottom.includes("pianoRoll")) pianoRoll.stepInput = false;
+      else if (!rollWasOpen) rollShows = vocalRollClip(state);
       break;
     }
     // Round 13 W4: only while stopped. The fake writes no notes; the arrows go to the grid lines of 4/4.
@@ -6282,6 +6271,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     if (JSON.stringify(clips.song) !== JSON.stringify(state.song)) changes.push({ section: "song", value: clips.song });
     if (JSON.stringify(clips.arrange) !== JSON.stringify(state.arrange)) changes.push({ section: "arrange", value: clips.arrange });
   }
+  if (rollShows !== undefined && rollShows !== state.arrange.pianoRollClip) changes.push({ section: "arrange", value: { ...state.arrange, pianoRollClip: rollShows } });
   const mixer = reduceMixer(state, tracks?.shelf ?? state.shelf, tracks?.song ?? clips?.song ?? state.song, command);
   if (mixer?.showParams && bands.side.at(-1) !== "params") {
     bands.side = [...bands.side.filter((b) => b !== "params"), "params"];
@@ -6456,6 +6446,14 @@ export function createFakeTransport(initial?: AppState): Transport {
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;
       const songNow = (changes.find((c) => c.section === "song")?.value ?? state.song) as SongView;
+      // Round 13 V5: the voice of the vocal clip the piano roll shows, whatever made it the one shown.
+      const rollNow = (changes.find((c) => c.section === "pianoRoll")?.value ?? state.pianoRoll) as PianoRollView;
+      const voiceNow = fakeVoiceView(songNow, arranged);
+      if (JSON.stringify(voiceNow) !== JSON.stringify(rollNow.voice)) {
+        const at = changes.findIndex((c) => c.section === "pianoRoll");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "pianoRoll", value: { ...rollNow, voice: voiceNow } });
+      }
       const paramsNow = (changes.find((c) => c.section === "params")?.value ?? state.params) as AppState["params"];
       const clips = fakeClipsPanel({ ...state, arrange: arranged, song: songNow });
       if (JSON.stringify(clips) !== JSON.stringify(paramsNow.clips ?? null)) {

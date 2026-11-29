@@ -1012,3 +1012,191 @@ Spec 3, "MIDI export". The owner chose the form (「形」 has 「MIDI」, the r
 |---|---|---|
 | Why | Pianoteq 9 showed only as an effect: its VST3 says `Instrument` and `Fx`, and its LV2 class is `lv2:JucePlugin_LV2PluginClass` (a JUCE name left unexpanded). | the owner's question (user:2026-11-28) |
 | Both lists | A VST3 with `Instrument` and `Fx` in its sub-categories. An LV2 whose classes give no instrument and no known effect class, with a MIDI input, at least one audio output and more audio outputs than inputs. Such a plugin is in the instrument list and in the effect list; it is one entry of the scan, used either way. LV2 MIDI tools (no audio out) and effects that take MIDI for control (as many outputs as inputs) stay effects. An LV2 of unknown class with a MIDI input, no audio input and an audio output stays an instrument only (the older rule comes first). | user:2026-11-28; the LV2 condition the developers' decision |
+
+## A-32 Round 13 (the owner's request of 2026-11-29)
+
+The rules are in spec 3, "Rules added in round 13"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder:2026-11-29`, the owner checks them after; the step names are `user:2026-11-29`). Points marked "(to ask)" wait for the owner. P1 (folders) was still being built when this was written; its readings come with it. In "Basis", "the lead" is the developers' lead.
+
+### How the round was run
+
+| Where | Rule | Basis |
+|---|---|---|
+| Protocol and telemetry | One bump for the whole round: protocol 41, telemetry 6 (V9's tuner bytes in the mic meters, P3's reference bands after them behind flag bit 3). The song file stays 7, as spec 3 says. | the developers' decision (the lead) |
+| Shapes and features | Each feature helper made its own shapes and its feature together, in its own worktree, and kept notes for the lead; the lead merged them one by one and wrote these documents at the end. | the developers' decision (the lead) |
+| Not checked | Nothing was tried in the real app by hand or by ear; no real microphone or keyboard was used. `tools/measure/webkit-damage.sh` was not run for V1, V9 and P3. | the developers' note |
+
+### V1 The lyrics lane
+
+| Where | Rule | Basis |
+|---|---|---|
+| One line per tick | A tick holds one line. Moving a line onto a taken tick replaces the line there; a paste replaces lines on the same ticks. Writing on a taken tick does nothing (the screen opens the edit box of that line instead). | the developers' decision |
+| The text | Control characters become spaces, the ends are trimmed, at most 80 characters; Enter on an empty box keeps nothing. | the developers' decision |
+| Choosing, dragging | A click chooses a line without moving the play line. A drag snaps to beats while they are shown, else to bars; Shift does not free it. | the developers' decision |
+| Paste | The k-th non-empty line goes to the clicked bar + k. If any line would go past the song's limit, the whole paste is refused. Ctrl Enter keeps; the box is `size.shelf` wide; the status line says how many lines go from which bar. | the developers' decision |
+| Right-click | On an empty place: 「歌詞を貼る…」. On a line: 「歌詞を直す」, 「歌詞を貼る…」, 「消す」. | the developers' decision |
+| The lane's look | As the marker lane. | the developers' decision |
+| The strip | `size.meter.slim` high, under the input meter; shown only when no band falls under its smallest height and the arrange keeps its track rows. Face `color.gray.0`, the line in `text.l` weight 600 `color.gray.8`, the lit part in `accent.ink`, 「つぎ：…」 in `text.s`. Lit characters = floor(part of the line's time × n) + 1 (counted as graphemes). Before the first line: the first line, unlit; after the last line's time: nothing. During a count-in the record start is used. | the developers' decision |
+| The arrange moves | Because the strip takes its height only while playing, the arrange moves 24 px when play starts and stops. (to ask) | the developers' note |
+| 「表示」 | The two rows come before 「鳴っている音を光らせる」. | the developers' decision |
+| History rows | 「（何を）」 is the line's text; an edit shows 「前 → 後」; a paste shows 「N 行」. | the developers' decision |
+| Sections | Whole-section operations (A2) move and delete lyric lines with the bars. Line ids are not in the song file. | the developers' decision |
+| Not done | AI tools for lyrics; lyric events in MIDI files. | the developers' note |
+| Wording | 「つぎ：{text}」 (`lyrics.next`), 「歌詞を直す」 (`menu.editLyric`), 「1 行ずつ、1 小節ごとに並べます。空の行はとばします。」 (`lyrics.pasteHint`), 「貼る」 (`lyrics.paste`), 「{count} 行を {bar} 小節目から並べます」 (`lyrics.readPaste`), 「{count} 行」 (`history.lines`). | builder:2026-11-29 |
+
+### V2 Effects on what you hear while singing
+
+| Where | Rule | Basis |
+|---|---|---|
+| Where in the path | Right after the voice input, before the track's inserts and clips; the recording ring is not touched. | the developers' decision |
+| Plugins | The monitored voice still goes through the track's inserts (plugins too) as before, while the list's line says 「プラグインは通りません」. (to ask) | the developers' note |
+| The reverb | A fixed room: decay 1.8 s, size 70 %, predelay 25 ms, high cut 6 kHz, low cut 250 Hz, width 100 %. The dry voice is kept and the wet sound added at %/100 × 2 (10 % is −22 dB under the voice, 100 % −2 dB). | the developers' decision |
+| 「明るさ」 | A high shelf at 4 kHz, Q 0.707. | the developers' decision |
+| Keys and steps of the values | 1 % and 0.1 dB a step; ← → change and keep each step; a double-click types a value. | the developers' decision |
+| While 「モニター」 is off | The list is disabled with a tip; the values stay as they were. | the developers' decision |
+| The song | Kept per track in the session (left out at 0 % and 0.0 dB). Not a step, but it marks the song changed (so the recovery file has it). A duplicated track does not get them. | the developers' decision |
+| Where it is shown | Only when the right half of the input meter has room (as the arpeggio's button). | the developers' decision |
+| Questions | Should 「効果 ▾」 look lit while an effect is on (it does not now)? Should session data that is not a step mark the song changed? V2 does, V4's punch does not; one rule is wanted. (to ask) | the developers' note |
+| Wording | 「モニターの効果」 (`meter.monitorFxMenu`, the list's name for screen readers), 「「モニター」がオンのときに使えます」 (`meter.monitorFxOff`). | builder:2026-11-29 |
+
+### V3 Voice presets
+
+| Where | Rule | Basis |
+|---|---|---|
+| How 「強さ」 scales | amount = strength / 60 up to 60 %, then half as fast, 1.5 at 100 %. Parameters that say how much an effect does move from their neutral value by the amount; the compressor's 「持ち上げ」 grows with it so that 100 % is not quieter. | the developers' decision |
+| 「（変えてあります）」 | Values moved by automation lanes do not count as a change by hand. | the developers' reading |
+| Preview | A drag of 「強さ」 goes through the mixer's previews; when the engine is busy, previews are dropped first. | the developers' decision |
+| The strips | While any vocal track exists, every strip keeps one or two rows above its inserts, so that inserts line up. The preset button has the accent; a long name is cut with an ellipsis and a tip. | the developers' decision |
+| 「強さ」 keys | ← → ↑ ↓ 1 %, with Shift 10 %, Home 60 %; Enter or a double-click types a value. | the developers' decision |
+| The song | Track `voice: {preset, strength}`, inserts the preset put `voice: true`. The strength is written even at 60 %. (to ask) | the developers' decision |
+| Questions | With automation writing on, 「強さ」 writes no points. Choosing the preset that is on again puts its chain in again: hand changes and lanes on those inserts are gone. 「ラジオ」 at 100 % lifts the sound about 20 dB, and noise with it (to be heard). (to ask) | the developers' note |
+| Wording | 「インサートがいっぱいで、声の音を入れられません。インサートをあと {free} つ空けてください」 (`msg.voiceNoRoom`), 「{track} ・ {preset}」 (`history.voice`), 「{track} ・ 強さ {from} → {to} %」 (`history.voiceStrength`). English: Voice, Amount, Clear, Gentle, Radio, Big hall, Rap. | builder:2026-11-29 |
+
+### V4 Punch in
+
+| Where | Rule | Basis |
+|---|---|---|
+| The take's place | From the range's start (or where recording began, when inside the range) to the range's end. | the developers' reading |
+| What is kept | A key pressed inside (start in, end out), its length cut at the end. A key pressed within half a click before the start and held to it is kept from the start; earlier ones are not. Controllers: their moves inside, and the value at the start written at the head. No take when nothing is kept. | the developers' decision |
+| With the loop | The window is where the loop and the range overlap; a loop that does not reach the range keeps nothing; one take per pass. | the developers' reading |
+| 「重ねる」 | Does nothing while 「パンチ」 is on: inside the range the new take replaces. | the developers' reading |
+| Clips at the edges | Cut first (as 「クリップを切る」), all in the one step 「録音」; over an empty place, a clip of the range's length. | the developers' decision |
+| Vocal tracks | The file holds the whole pass; the take points at the frames inside the range. Stopped inside the range: the clip still fills the range. Stopped before it: nothing. The recovery file goes the same way. | the developers' decision |
+| What is heard | The recording track is silent only inside the range; outside it the old clip plays. | the developers' reading |
+| The switch and the range | With no range, turning it on makes one (the chosen clips' span, else 2 bars from the play line's bar). Drawing a range turns 「パンチ」 on. An empty range is not kept. Not while counting in or recording. | the developers' decision |
+| The screen | 「パンチ」 right of 「ループ」 (「重ねる」 moved right), no key. The red range is shown only while 「パンチ」 is on; Alt-drag draws it, edges drag, to the grid, Shift without it; one intent on release, Esc cancels, no drag while recording. | the developers' decision |
+| The song | `session.punchOn`, `session.punch` (left out at their defaults). Older meloet drops them on save. | the developers' decision |
+| Not done | AI tools for punch. | the developers' note |
+| Wording | No new Japanese text. English: Punch, Recording range. | builder:2026-11-29 |
+
+### V5 Fixing a sung pitch note by note
+
+| Where | Rule | Basis |
+|---|---|---|
+| Blobs | Points every 10 ms; unvoiced over 30 ms splits; a new blob where the pitch, averaged over 150 ms, leaves the blob's mean by 0.6 semitones; blobs under 60 ms join a neighbour; in-between slides under 150 ms join; edges moved within ±10 points to where the pitch crosses. | the developers' decision |
+| The fixes | Kept on the take (`fixes`: from, to, cents, flatten, in frames of the file); each fix makes a take with a new id. Moves within ±1200 cents. 「スケールに寄せる」 uses the song's scale even with the lock off, to the nearest note (the lower on a tie). Comped clips can be fixed. | the developers' decision |
+| The line | The thin line is drawn as the pitch after the fix, not as sung. (to ask) | the developers' decision |
+| Choosing blobs | The choice is the screen's only and does not come back with undo (as the note selection does). (to ask) | the developers' decision |
+| Known limit | The pitch is found twice (for the screen and for the made sound). A 3-minute take: 3.5 s to find, 5.7 s to make. | the developers' note |
+| Wording | 「—」 (`voice.none`), 「声のノートを選ぶと使えます。上下に引くと半音ずつ、Shift を押しながらだと細かく動きます」 (`voice.hint`), 「声の高さを調べています」 (`voice.listening`), 「音のファイルが読めないので、声の高さを出せません」 (`voice.unreadable`), 「{cents} セント」 (`voice.moveReading`). | builder:2026-11-29 |
+
+### V9 Tuner
+
+| Where | Rule | Basis |
+|---|---|---|
+| Which track | The selected vocal track, else the first armed vocal track (the one the input meter shows). | the developers' reading |
+| The reading | A pitch point every 10 ms on the input; about 20 readings a second, each the middle of the voiced points among the last five when there are three or more, else 「—」. | the developers' decision |
+| Where it is drawn | Under the input meter's canvas (a cover slot), as other 60 Hz parts. | the developers' decision |
+| Narrow windows | The label 「モニター」 hides first; the switch hides only when there is no room for it. | the developers' decision |
+| The setting | In `settings.json` (a meloet setting, as spec 3 says). | spec 3 |
+| Wording | No new text. | — |
+
+### W4 Step input
+
+| Where | Rule | Basis |
+|---|---|---|
+| Which keys | The keys as pressed (not as the engine plays them): with the arpeggio on, the pressed key is written. It works with no output. With a fixed velocity, the velocity as it sounds. | the developers' reading |
+| A chord | The first key writes the note at once; keys pressed while it is held are added to the same step (「ノートを書く（N 個）」), and all its notes are chosen. | the developers' decision |
+| Moving on | When all keys are let go, the play line goes to the chord's start + one grid step; not when nothing was written, when the line moved meanwhile, or when another step was made. A grid step stops at the next time-signature change. ← → go to the previous or next grid line (1-bar triplets count 2/3 bar). Undo does not move the play line back. | the developers' decision |
+| Scale lock | Keys outside the scale are not written (not for drums, and not for plugins that name their keys). Drum keys without a row are written. | the developers' decision |
+| Not written | While a shelf row is auditioned, while an AI batch is open, or while the roll shows a vocal clip. 「さっきのを残す」 collects nothing while it is on. | the developers' decision |
+| The switch | Always shown (the fit of the tool row does not change); disabled unless stopped, with a tip. Esc does not turn it off. It turns off on play, count-in, record, closing the roll and another song. | the developers' decision |
+| Known | The first chord that makes a new clip makes the roll fit its view again. | the developers' note |
+| Wording | 「1 音ずつ ・ 弾くと再生ラインに {grid} のノートを書きます。← → で動かします」 (`status.stepInput`), 「止まっているあいだだけ使えます。」 (`pr.stepInputBusy`). | builder:2026-11-29 |
+
+### W5 Shaping chosen notes
+
+| Where | Rule | Basis |
+|---|---|---|
+| 「ストラム」 | Notes that start within 120 ticks (a 64th) of a chord's first note are one chord; the k-th note starts at the first + k × ms (in time). Ends stay unless a start would pass its end (then the note moves, keeping its length). A one-note chord does not change. Enter in the box is 「上から」. | the developers' decision |
+| 「ゆれ」 | A whole number of ms within ± the box; lengths kept; a new random seed each press (as 「ばらつき」). | the developers' decision |
+| Inside the clip | Starts of 「ストラム」 and 「ゆれ」 stay inside the clip (its start to its end − 1); a note already outside is not pushed further; the clip does not grow; nothing goes before the song's start. | the developers' decision |
+| 「移調」 | All chosen notes move the same; at the end of 0–127 they stop where the first note reaches it; no move is no step. | the developers' decision |
+| 「上下を反対に」, 「後ろから」 | New key = lowest + highest − old. Starts are mirrored around the middle of the earliest and the latest start; lengths kept; chords stay chords. | the developers' reading |
+| The panel | The heading folds and is closed at first; 「上から」 「下から」 go on the next line (the panel is 240 px). No result on the status line. | the developers' decision |
+| Wording | 「5〜200」 (`value.strumRange`), 「1〜50」 (`value.jitterRange`), used in the range texts (「ストラムは 5〜200 なので…」). English: Shape notes, Strum, From top, From bottom, Shake, Transpose, Shape, Upside down, Backwards; steps Strum, Shake the timing, Transpose, Turn upside down, Make it backwards. | builder:2026-11-29 |
+
+### P2 Sidechain
+
+| Where | Rule | Basis |
+|---|---|---|
+| What is heard | The other track's sound after its fader and pan (as sends take it), the louder of left and right; no delay. | the developers' reading |
+| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to B-70 (played notes sound under mute and solo). (to ask) | the developers' decision |
+| Loops | A track whose sound already depends on this one is gray in the list with a tip. A song file with a loop keeps the upper track's key. | the developers' decision |
+| Where the row is | Only on track inserts (not the returns or the master). Hidden by the parameter search when it does not match. Replacing the effect resets the key; moving the slot keeps it; deleting the source track resets it in the same step. | the developers' decision |
+| The button | 「{name} ▾」; accent when another track is chosen. | the developers' decision |
+| 「キックでへこませる」 | −30 dB, 8:1, 1 ms, 150 ms, 持ち上げ 0. With 「このトラック」 it only squashes its own sound; should choosing it pick a drum track? (to ask) | the developers' decision |
+| Known limit | A plugin with latency after a keyed compressor delays the key. | the developers' note |
+| Wording | 「{name} ▾」 (`params.keyChoice`), 「このトラックの音を使っているので、えらべません」 (`params.keyLoop`). | builder:2026-11-29 |
+
+### P3 A reference track
+
+| Where | Rule | Basis |
+|---|---|---|
+| Where it is mixed | After the master's inserts, delayed to match the master's latency; 10 ms to switch, 20 ms gain moves. It keeps sounding for the listening delay after stop. | the developers' decision |
+| The song's loudness | Integrated loudness of the play going on, once 3 s were measured; between plays the last one holds. Until then the reference goes to the export's target loudness and the status line says the gain comes with playing. | the developers' decision |
+| Shorter than the song | After the reference ends there is silence (not the song). (to ask) | the developers' decision |
+| Removing while heard | The reference fades out in 10 ms, then the song in 10 ms (about 20 ms thin). (to ask) | the developers' decision |
+| Seeking while heard | A short silence until the read-ahead catches up. | the developers' note |
+| The song | `session.reference` (the file's place), left out when there is none. | spec 3 |
+| Wording | 「再生しているあいだ、曲の代わりに参考曲を聞きます」 (`transport.referenceTip`), 「参考曲のファイル」 (`transport.referenceMenu`), 「読みこんでいます…」 (`transport.referenceLoading`), 「参考曲にできないファイルです」 (`transport.referenceUnreadable`), 「曲を 3 秒ほど再生すると、大きさをそろえます」 (`msg.referenceUnmatched`), 「「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg）。」 (`msg.referenceUnreadable`). | builder:2026-11-29 |
+
+### P4 Per-track export without the master
+
+| Where | Rule | Basis |
+|---|---|---|
+| The row | Under 「形」, above 「音の大きさ」. The choice is kept whenever the dialog is open; it changes the sound only for 「トラックごと」 with an audio format. | the developers' decision |
+| 「通さない」 | Leaves out the whole master, its pan too. | the developers' reading |
+| The check | As before: the largest of all files; counts summed; stopped master plugins still listed. | the developers' decision |
+| The AI link | `render_audio` per track still goes through the master. | the developers' decision |
+| With P1 | Files of 「通さない」 will go through folder buses (not the master). | the developers' decision |
+| Wording | 「マスターを通さないので、トラックのフェーダーを下げてください。」 (`export.checkOverHintTracks`, the over-0-dB hint). English: Master, Leave out, Go through; "The files do not go through the master: lower the track faders." | builder:2026-11-29 |
+
+### P5 Keyboard knobs (MIDI learn)
+
+| Where | Rule | Basis |
+|---|---|---|
+| A knob | Channel 1–16 and CC 0–119 (the mode messages are not knobs). One to one both ways: tying a knob to a new target unties the old one in the same step. The control change that ties does not move the value. | the developers' decision |
+| What a tied CC reaches | Tied CCs, and every CC while learning, stop at the MIDI thread: not the instrument, a recording or the pedal display. A tie wins over CC 7, 64 and 1. | the developers' decision |
+| Learning | Not while counting in or recording. The status line while learning wins over other notices. Untying says nothing. | the developers' decision |
+| Value mapping | Faders and sends: v/127 on the fader's scale (0 is −∞, 127 is +6 dB). Pan: 64 is C, 0 L100, 127 R100. Built-in parameters as their panel bar (log for Hz). Sound knobs: v/127 × 100 %. Plugins: v/127 normalized. Values jump. | the developers' decision |
+| Steps | One 300 ms timer for all knobs; one step per knob that moved. Undo, redo and 「ここまで戻す」 keep the waiting values first; a replaced song drops them. Lanes as the mixer's drag. A new instrument unties its parameters. Ties that are unknown, doubled or gone are skipped on read. | the developers' decision |
+| The screen value | The value on the screen moves only with the step (after 300 ms), not while the knob turns; spec 3 says at once. (to ask) | the developers' note |
+| Names | Channel 1 is 「CC 21」, the others 「CC 21（チャンネル 2）」. The history's place is 「ミキサー」. | the developers' decision |
+| Menus | One row; also on returns; not on stopped plugins or disabled knobs. Esc: after menus and tips, before 「キーで弾く」. | the developers' decision |
+| The list's room | The list counts in the meter row's width, so at 1280 × 800 the arpeggio's ▾ hides while there are ties. (to ask) | the developers' note |
+| Not tested | The plugin parameter path with a fake plugin. | the developers' note |
+| Wording | 「つまみを割り当てました：{tie}」 (`msg.knobTied`, e.g. 「CC 21 → 2 ベース の音量」), 「鍵盤のつまみ」 (`knob.listLabel`), 「CC {cc}（チャンネル {channel}）」 (`knob.ccChannel`). | builder:2026-11-29 |
+
+### P11 Plugins saved with their settings as favorites
+
+| Where | Rule | Basis |
+|---|---|---|
+| The file | `plugin-favorites.json`, version 1, beside the settings, written the safe way. Ids are only for the running meloet. Names may repeat. Only the state is kept (not a plugin instrument's output sets). The role comes from the slot. | the developers' decision |
+| The default name | 「（プラグイン） ・ N」, the smallest free N; the plugin's name cut to fit 40 characters. Categories at most 40 characters; a category that becomes empty goes away; categories in the order made. | the developers' decision |
+| In the shelf | Only in 「お気に入り」, under the notices of missing things and before the starred rows; headings open; the count adds those on this PC. The search looks at name, plugin, maker and category. A row has no star and no ▶, and shows the plugin's name and its format mark. | the developers' decision |
+| A missing plugin | `color.gray.8` with 「このパソコンにありません」; ↑ ↓ pass it by; right-click works; F and Space do nothing on it. | the developers' decision |
+| Menus | In the insert menu after 「とばす」, between separators; in the instrument slot under 「音源を入れかえる…」; disabled for a missing plugin. | the developers' decision |
+| The box | At the click, `part.zoomlist.width` wide, rows `size.toolbar`; 「残す」 Enter, 「やめる」 Esc. 「消す」 asks nothing. Everything works while recording. | the developers' decision |
+| Loading | Load, then the state is put in, then the plugin plays (the state is in before the first sound). A refused state counts as a failed load. | the developers' decision |
+| Known limits | No limit on the number (file size; the file is written on the core thread). No time limit on asking a plugin for its state. CSS subgrid not checked on WebKitGTK. | the developers' note |
+| Wording | 「お気に入りの名前」 (`favorite.nameLabel`), 「カテゴリの名前」 (`favorite.categoryLabel`), 「「{name}」をお気に入りに残しました」 (`msg.pluginFavoriteKept`). | builder:2026-11-29 |

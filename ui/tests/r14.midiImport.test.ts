@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage } from "../src/bridge";
 import { fakeScene, type FakeState } from "../src/bridge/fake";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "../src/bridge/fakeR14X1";
-import { midiDropTarget } from "../src/components/arrange/fileDrag.svelte";
+import { dropFramed, midiDropTarget } from "../src/components/arrange/fileDrag.svelte";
 import FileDropNotice from "../src/components/FileDropNotice.svelte";
 import MidiAskDialog from "../src/components/MidiAskDialog.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
@@ -120,6 +120,17 @@ describe("a MIDI file dropped", () => {
     expect(midiDropTarget(map, 5760 * 2 + 1920, 4)).toEqual({ track: null, row: 4, tick: 5760 * 2 });
     expect(midiDropTarget(map, -10, 0)).toEqual({ track: null, row: 0, tick: 0 });
   });
+
+  it("two or more MIDI files go nowhere: no frame, the box and the line say to drop one at a time; audio with them still has its frame", () => {
+    const many = { ...FAKE_MIDI_DROP, addable: false, files: 2, midi: 2 };
+    expect(dropFramed(FAKE_MIDI_DROP)).toBe(true);
+    expect(dropFramed(many)).toBe(false);
+    expect(dropFramed({ ...many, name: "kick.wav", addable: true, files: 3, audio: 1 })).toBe(true);
+    show(FileDropNotice, scene("midiDrop"), { drop: many });
+    expect(q('[data-test="file-drop-midi-say"]')).toBeNull();
+    expect(text(q('[data-test="file-drop-midi-many"]'))).toBe("MIDI のファイルは 1 つずつ落としてください。");
+    expect(q(".box.no")).not.toBeNull();
+  });
 });
 
 describe("the status line", () => {
@@ -129,6 +140,7 @@ describe("the status line", () => {
     [{ id: "midiNoNotes", file: "a.mid" }, "a.mid にはノートがありません。"],
     [{ id: "midiTooManyNotes", file: "a.mid", max: 50000 }, "a.mid はノートが多すぎます（50000 まで）。"],
     [{ id: "midiDragging" }, "MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます"],
+    [{ id: "midiManyDragging" }, "MIDI のファイルは 1 つずつ落としてください"],
   ];
   for (const [message, said] of cases) {
     it(`says ${message.id}`, () => {

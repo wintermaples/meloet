@@ -99,6 +99,10 @@ mod tests {
             json!({"id": "midiTooManyNotes", "file": "a.mid", "max": 50_000}),
         );
         both_ways(StatusMessage::MidiDragging, json!({"id": "midiDragging"}));
+        both_ways(
+            StatusMessage::MidiManyDragging,
+            json!({"id": "midiManyDragging"}),
+        );
     }
 
     #[test]

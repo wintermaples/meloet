@@ -174,6 +174,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
     act("menu.history", { kind: "toggleBand", band: "history" }, t("key.history"), { checked: bandOpen("history") }),
     act("menu.shelf", { kind: "toggleBand", band: "shelf" }, t("key.shelf"), { checked: bandOpen("shelf") }),
     act("menu.params", { kind: "toggleBand", band: "params" }, t("key.params"), { checked: bandOpen("params") }),
+    // Round 14 F1 (user:2026-11-29): with the band rows, so 「表示」 keeps its two separators (mock R5-Menus).
+    act("menu.palette", { kind: "palette" }, k.modShift(t("key.palette"))),
     { kind: "separator" },
     act("menu.zoomIn", { kind: "zoom", delta: 1 }, k.mod(t("key.zoomIn"))),
     act("menu.zoomOut", { kind: "zoom", delta: -1 }, k.mod(t("key.zoomOut"))),

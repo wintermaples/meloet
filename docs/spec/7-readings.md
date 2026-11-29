@@ -1271,7 +1271,7 @@ Readings and texts the developers made up for round 14. Each item has its own ta
 | Where | Rule | Basis |
 |---|---|---|
 | The key | <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd> was free in spec 4 (<kbd>P</kbd> alone is the shelf; <kbd>Mod</kbd> <kbd>Shift</kbd> was only Z, S, E). Pressing it again closes the box. Not while a dialog is in front, like the other keys that act behind it. | the proposal card; the developers' decision |
-| No menu row | The menu bar has no row for it (spec 3 lists the 「ヘルプ」 rows); it is found in the key list (「表示」). (to ask: a row in 「ヘルプ」 or 「表示」?) | the developers' decision |
+| Menu row | 「表示」 has the row 「名前でさがして実行…」 with its key (<kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd>), after 「パラメータ」 in the band rows, so 「表示」 keeps its two separators (mock R5-Menus); it is also in the key list (「表示」). The palette does not list its own row. | user:2026-11-29 (the row in 「表示」); the place in the list: the developers' decision |
 | Look | A box under the menu bar, at the middle: `part.dialog.width` wide, the search bar of the key list on top, List rows (spec 2) under it; the cursor row has the List hover look. No mock board. | the developers' reading of spec 2 |
 | What it finds | Japanese and English names both, hiragana and katakana alike (so 「のーま」 finds 「ノーマライズ」), full and half width alike, case and marks left out; the key text too (「ctrl z」). Hiragana does not find a name written in kanji (「とりけす」 does not find 「取り消す」): there is no reading table. | the developers' decision |
 | Order | The ones used lately (newest first), then names that start with the text, then names that have it, then table order; the jumps last; at most 50 rows. With nothing typed: the recent ones, then the table. | the developers' decision |
@@ -1285,7 +1285,7 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | Key | Japanese | English |
 |---|---|---|
 | `key.palette` | P | P |
-| `menu.palette` (key list row, the box's name) | 名前でさがして実行… | Find and run by name… |
+| `menu.palette` (the 「表示」 row, the key list row, the box's name) | 名前でさがして実行… | Find and run by name… |
 | `palette.search` (placeholder) | 操作やトラック、マーカーの名前… | Name of an action, track or marker… |
 | `palette.none` | 見つかりません | Nothing found |
 | `palette.toTrack` | → トラック「{name}」へ飛ぶ (from the proposal card's sample) | → Go to track “{name}” |
@@ -1306,8 +1306,8 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | Status line | 「{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。」, 「{file} は MIDI のファイルとして読めませんでした。」, 「{file} にはノートがありません。」, 「{file} はノートが多すぎます（{max} まで）。」, 「MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます」 | developers (to ask) |
 | When to ask | Only when taking the file's tempo and meter would change the song's timeline (a file with no tempo is 120 in 4/4, as the standard says) | developers |
 | Program to sound | A small table (`gm_instrument` in crates/meloet-core/src/midi/import.rs): pianos, mallets, organs, guitars, basses, strings, pads, brass, reeds and pipes, synth leads to the nearest built-in sound; 47 and 113 to 127 to the grand piano | developers |
-| Several MIDI files dropped | Only the first is read (each would ask its own question) | developers (to ask) |
-| MIDI and audio files dropped together | The audio files go as before, the MIDI file at the bar of the same place; the box and the line speak only of the audio files | developers |
+| Several MIDI files dropped | None is read (each would ask its own question); while they are held no frame shows and the box has the gray.8 border of a file that cannot be added. Text 「MIDI のファイルは 1 つずつ落としてください」 (status line, `msg.midiMany`) and the same with 「。」 in the box (`drop.midiMany`) | user:2026-11-29 (nothing goes in); the text: developers, builder:2026-11-29 (to ask) |
+| MIDI and audio files dropped together | The audio files go as before, one MIDI file at the bar of the same place (two or more MIDI files: none); the box and the line speak only of the audio files | developers |
 
 ### E2 Automation curves and shapes
 
@@ -1327,6 +1327,7 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | The place a line is held by | An empty square of `part.cc.point` with a `color.gray.10` border, `color.gray.0` inside; hovered: the `color.accent.ink` border a hovered point has. Lines narrower than 4 points on the screen, flat lines and lines of a stepped lane have none. The card's sketch has a white circle; the lane draws rectangles only. | the developers' decision (to ask) |
 | The stretch of a shape | The box that selects points. Its left and right edges snap to beats (ticks with Shift) as points do; the shape starts at the value of its left corner and goes to the value of its right corner, so the way the box was dragged gives a rising or a falling shape and its depth. | the developers' decision (to ask) |
 | 「のび縮み」 | Read as scaling the values (the lead's reading). Stretching the points in time is not built. | the developers' reading (to ask) |
+| Stretching points in time | Not now. | user:2026-11-29 |
 | Scaling | Alt while dragging a selected point. The pivot is the lowest selected value, or the highest when the held point is in the lower half of the group. | the developers' decision (to ask) |
 | 「S 字」 and a new point | A point put on an S makes it two bends with a point in its middle, so the line stays as it was. | the developers' decision |
 | 「波」 | Two points a turn with an S of the amount 0.43 between them: within 2.7 % of the wave's height from a sine wave. | the developers' decision |
@@ -1336,7 +1337,7 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 
 | Where | Rule | Basis |
 |---|---|---|
-| Where the lane is | Under the 「歌詞」 lane, so that 「歌詞」 stays right under the ruler (round 13 V1); with no lyrics lane, under the ruler. A row of `size.row`, counted as a row of the arrange as the lyrics lane is. | the developers' decision (to ask: chord charts put chords above the words) |
+| Where the lane is | Right under the ruler, above the 「歌詞」 lane, as chord charts put chords above the words; with the chord lane hidden, the 「歌詞」 lane stays right under the ruler. A row of `size.row`, counted as a row of the arrange as the lyrics lane is. | user:2026-11-29 |
 | A chord's span | Until the next chord; the last one until the end of the bar where the last clip ends, at least to the end of its own bar. It is worked out each time, never kept. | the developers' decision |
 | Where a chord goes | A written chord goes to the head of the beat (Rust floors to it); a moved one to the grid as drawn (beats, else bars), as a lyric line. A key change goes to the head of the bar. | the developers' decision |
 | The kinds | The nine the piano roll knows (major, m, 7, M7, m7, sus4, dim, aug) and sus2, m7(♭5), dim7, add9. No slash chords (on-bass) and no sixth chords this round: C E G A reads as Am7. | the developers' decision (to ask) |

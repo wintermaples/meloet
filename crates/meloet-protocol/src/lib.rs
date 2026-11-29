@@ -3578,9 +3578,9 @@ pub struct LayoutView {
     /// has in the smallest window with a panel open. Never under `size.shelf`.
     pub right_width_max: f32,
     // round 14 E7
-    /// The arrange has the 「コード」 lane (`size.row`, under the 「歌詞」 lane when that is
-    /// there, else under the ruler; counted in `arrange_overview`): the song has chords or key
-    /// changes, or `WorkspaceView::chords_lane`.
+    /// The arrange has the 「コード」 lane (`size.row`, right under the ruler, above the
+    /// 「歌詞」 lane; counted in `arrange_overview`): the song has chords or key changes, or
+    /// `WorkspaceView::chords_lane`.
     pub chords_lane: bool,
 }
 
@@ -4744,6 +4744,9 @@ pub enum StatusMessage {
     // round 14 E7
     /// `Command::ReadChords` found no chord in the track's notes.
     NoChordsRead,
+    /// Round 14 X1: two or more MIDI files and no audio or SF2 files are held over the
+    /// window; letting go puts nothing in (user:2026-11-29).
+    MidiManyDragging,
 }
 
 /// The selected notes of the piano roll, for the status line.

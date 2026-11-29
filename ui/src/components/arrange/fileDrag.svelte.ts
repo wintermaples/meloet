@@ -2,7 +2,7 @@
 // Rust owns the paths. The screen only decides where they are dropped: from the place it finds the track, the tick and the 30-C side, and fileDrop sends one DropAudio.
 // Page CSS px. The arrange part (DropFrame) registers how the target is found (with no arrange, tick 0 of a new vocal track).
 
-import type { DropMode, Event } from "../../bridge";
+import type { DropMode, Event, FileDropView } from "../../bridge";
 import { current, onEvent, send } from "../../state/app.svelte";
 import type { TempoMap } from "../../time/tempoMap";
 import { dropModeAt, type DropTarget } from "./audioClipGeom";
@@ -39,6 +39,11 @@ export function dropModeFor(audio: number, pageX: number, windowWidth: number): 
 /** Round 14 X1: where a MIDI file let go of at `tick` goes: a new track row from the head of that bar, as Rust takes it. */
 export function midiDropTarget(map: TempoMap, tick: number, rows: number): DropTarget {
   return { track: null, row: rows, tick: map.meterAt(Math.max(0, tick)).barTick };
+}
+
+/** Whether the held files get the gray.7 frame: audio files, or exactly one MIDI file (two or more go nowhere; user:2026-11-29). */
+export function dropFramed(drop: FileDropView): boolean {
+  return drop.audio > 0 || drop.midi === 1;
 }
 
 /** The number of audio files last dragged in (when dropped, the notice box may already be closed). */

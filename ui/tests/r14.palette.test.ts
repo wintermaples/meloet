@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene, fakeState } from "../src/bridge/fake";
 import { closeKeyList, openKeyList } from "../src/components/keylist/keyList.svelte";
+import { topMenus } from "../src/components/menu/menus";
 import Palette from "../src/components/palette/Palette.svelte";
 import { fold, jumpOperations, paletteOperations, paletteRows, SHOWN_MAX } from "../src/components/palette/operations";
 import { closePalette, noteUsed, openPalette, palette, RECENT_MAX } from "../src/components/palette/palette.svelte";
@@ -46,6 +47,15 @@ describe("the key (spec 4)", () => {
   it("is in the key list, in 「表示」", () => {
     expect(ACTION_ROWS.palette).toHaveLength(1);
     expect(ACTION_ROWS.palette[0]!.group).toBe("view");
+  });
+
+  it("「表示」 has its row with the key; the row opens it (user:2026-11-29)", () => {
+    const state = fakeState();
+    const view = topMenus(state, depsOf(state), "other")[2]!.entries;
+    const r = view.find((e) => e.kind === "row" && e.id === "menu.palette");
+    expect(r).toMatchObject({ label: "名前でさがして実行…", key: "Ctrl Shift P", usable: true });
+    if (r?.kind === "row") r.run!();
+    expect(palette.open).toBe(true);
   });
 
   it("handleKeydown opens and closes it; not while a dialog is in front", () => {

@@ -48,8 +48,10 @@
       <span class="name" data-test="file-drop-name">{title}</span>
       {#if mixed}
         <span class="say" data-test="file-drop-mixed">{mixed}</span>
-      {:else if drop.audio === 0 && drop.midi > 0 && drop.sf2 === 0}
+      {:else if drop.audio === 0 && drop.midi === 1 && drop.sf2 === 0}
         <span class="say" data-test="file-drop-midi-say">{t("drop.midiSay")}</span>
+      {:else if drop.audio === 0 && drop.midi > 1 && drop.sf2 === 0}
+        <span class="say" data-test="file-drop-midi-many">{t("drop.midiMany")}</span>
       {:else if drop.audio === 0}
         <span class="say">{drop.addable ? t("sf2.dropHere") : t("sf2.notSf2")}</span>
       {:else if intoTrack !== null}

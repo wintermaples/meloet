@@ -38,8 +38,8 @@ rightWidth: number,
  */
 rightWidthMax: number, 
 /**
- * The arrange has the 「コード」 lane (`size.row`, under the 「歌詞」 lane when that is
- * there, else under the ruler; counted in `arrange_overview`): the song has chords or key
- * changes, or `WorkspaceView::chords_lane`.
+ * The arrange has the 「コード」 lane (`size.row`, right under the ruler, above the
+ * 「歌詞」 lane; counted in `arrange_overview`): the song has chords or key changes, or
+ * `WorkspaceView::chords_lane`.
  */
 chordsLane: boolean, };

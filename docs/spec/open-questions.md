@@ -7,3 +7,7 @@ The numbers are the B numbers of [`docs/history/design-notes.ja.md`](../history/
 ## B-98: round 12 (the owner's request of 2026-11-23)
 
 The readings behind these are in [chapter 7](7-readings.md), A-29; how each is built is architecture chapter 25. The owner answered every item on 2026-11-24 (the listening questions after hearing the files); what was decided is in the spec body. Below are only the parts not decided yet or not yet built.
+
+## B-99: round 13, later requests (2026-11-29)
+
+- **The reading while dragging blobs without Shift (V5).** A plain drag now puts each blob on a key and then moves it by rows, so blobs move by different cents. The reading still says the rows × 100 (「+200 セント」, the wording `voice.moveReading`). Should it say semitones instead (for example 「+2 半音」), and with what wording?

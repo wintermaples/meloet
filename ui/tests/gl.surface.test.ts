@@ -235,7 +235,7 @@ describe("WebGL surfaces", () => {
     vi.spyOn(performance, "now").mockReturnValue(1000);
     // A box that scrolls sideways (visible x 100–500). 12 strips every 64: 9 tracks, returns A and B, master.
     const strips = region(box(new DOMRect(100, 300, 400, 200)), "mixerMeters");
-    const sources: MeterSource[] = [...Array.from({ length: 9 }, (_, i) => ({ track: i + 1 })), { ret: "a" }, { ret: "b" }, "master"];
+    const sources: MeterSource[] = [...Array.from({ length: 9 }, (_, i) => ({ track: i + 1 })), { ret: 0 }, { ret: 1 }, "master"];
     sources.forEach((source, i) => {
       const el = strips.appendChild(document.createElement("div"));
       el.getBoundingClientRect = () => new DOMRect(100 + 64 * i + 40 - strips.scrollLeft, 320, 9, 100);
@@ -312,7 +312,7 @@ describe("WebGL surfaces", () => {
     });
     // 15 strips every 64 (12 tracks, returns A and B, master). All visible.
     const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
-    const sources: MeterSource[] = [...Array.from({ length: 12 }, (_, i) => ({ track: i + 1 })), { ret: "a" }, { ret: "b" }, "master"];
+    const sources: MeterSource[] = [...Array.from({ length: 12 }, (_, i) => ({ track: i + 1 })), { ret: 0 }, { ret: 1 }, "master"];
     sources.forEach((source, i) => {
       const el = strips.appendChild(document.createElement("div"));
       el.getBoundingClientRect = () => new DOMRect(64 * i + 40, 320, 9, 100);

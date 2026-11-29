@@ -40,13 +40,15 @@ fn eight_tracks() -> Doc {
     let mut doc = Doc::new_default();
     for i in 2..=TRACKS {
         doc.tracks.push(Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             kind: meloet_model::TrackKind::Keys,
             id: TrackId(i),
             name: format!("トラック {i}"),
             color: TrackColor::for_index(i as usize - 1),
             instrument: InstrumentRef::SINE,
             channel: Default::default(),
-            sends: [meloet_model::Gain::SILENT; 2],
+            sends: meloet_model::NO_SENDS,
             muted: false,
             clips: Vec::new(),
             automation: Vec::new(),

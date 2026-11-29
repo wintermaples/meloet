@@ -11,11 +11,11 @@ use meloet_model::effects::EffectKind;
 use meloet_model::history::{Mark, StepKind};
 use meloet_model::notes::{self, CutAt, NotesEdited, WriteAt, WriteTold};
 use meloet_model::{
-    AutoPoint, AutoTarget, Bus, ClipGain, ClipId, FadeEnd, Gain, INSERT_SLOTS, InstrumentRef,
-    MarkerId, Meter, Note, Pan, PluginPlace, PluginRef, StripId, TakeId, Tempo, TempoMap, TrackId,
-    arrange, mixer, quantize, timeline as timeline_edit,
+    AutoPoint, AutoTarget, ClipGain, ClipId, FadeEnd, Gain, INSERT_SLOTS, InstrumentRef, MarkerId,
+    Meter, Note, Pan, PluginPlace, PluginRef, StripId, TakeId, Tempo, TempoMap, TrackId, arrange,
+    mixer, quantize, timeline as timeline_edit,
 };
-use meloet_protocol::{ClipField, Command, LaneHome, PluginState, SendBus, TimelineRef};
+use meloet_protocol::{ClipField, Command, LaneHome, PluginState, TimelineRef};
 
 use super::automation::model_target;
 use super::history::StepNotes;
@@ -117,6 +117,7 @@ fn refusal(e: EditError) -> AiRefusal {
         EditError::NoSuchPlugin => AiRefusal::NoSuchPlugin,
         EditError::NoSuchPoint => AiRefusal::NoSuchPoint,
         EditError::Unchanged => AiRefusal::Unchanged,
+        EditError::NoSuchReturn => cannot("the song has no such return; get_mixer lists them"),
         e => AiRefusal::Cannot(format!("meloet could not do it ({e:?})")),
     }
 }
@@ -125,12 +126,7 @@ fn cannot(why: &str) -> AiRefusal {
     AiRefusal::Cannot(why.to_owned())
 }
 
-fn bus_of(bus: SendBus) -> Bus {
-    match bus {
-        SendBus::A => Bus::A,
-        SendBus::B => Bus::B,
-    }
-}
+use super::mixer::bus_of;
 
 fn gain_of(db: Option<f32>) -> Gain {
     db.map_or(Gain::SILENT, |db| Gain::from_db(f64::from(db)))
@@ -160,7 +156,7 @@ impl Play {
         let session = &self.song.session;
         match command {
             Command::ToggleMute { track } => doc.track(TrackId(*track)).map(|t| t.muted),
-            Command::ToggleReturnMute { bus } => Some(doc.returns[bus_of(*bus).index()].muted),
+            Command::ToggleReturnMute { bus } => doc.returns.get(bus_of(*bus)).map(|r| r.muted),
             Command::ToggleSolo { track } => {
                 (doc.track(TrackId(*track))).map(|_| session.soloed.contains(&TrackId(*track)))
             }

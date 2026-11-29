@@ -40,7 +40,7 @@
   import { stripName } from "./mixer/stripName";
   import { paramName, valueText } from "./params/paramRows";
   import { paramUi } from "./params/paramUi.svelte";
-  import { EFFECT_PARAMS, PRESETS_PER_EFFECT } from "../bridge/types";
+  import { EFFECT_PARAMS, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
   import WindowMark from "./WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
   import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "./pianoroll/drums";
@@ -848,6 +848,10 @@
         return plain("msg.tooManyArmedKeys", { max: m.max });
       case "recordingTracks":
         return plain("msg.recordingTracks", { count: m.count, stopKey: t("key.playStop") });
+      case "outputLoop":
+        return plain("msg.outputLoop");
+      case "tooManyReturns":
+        return plain("msg.tooManyReturns", { max: MAX_RETURNS });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

@@ -329,6 +329,19 @@ pub enum StepName {
     SnapOnsets,
     /// `Command::ClearWarp`, 「ワープを消す」.
     ClearWarp,
+    // round 14 M1
+    /// `Command::AddReturn`: 「（何を）」 the return (`StepWhat::Strip`).
+    AddReturn,
+    /// `Command::RemoveReturn`, as `AddReturn`.
+    RemoveReturn,
+    /// `Command::SetSendPre` with `pre`: 「（何を）」 the track and the send
+    /// (`StepWhat::SendOf`).
+    SendBeforeFader,
+    /// `Command::SetSendPre` without `pre`, as `SendBeforeFader`.
+    SendAfterFader,
+    /// `Command::SetTrackOutput`, `Command::SetFolderOutput`: 「（何を）」 the strip and where
+    /// it goes now (`StepWhat::Output`).
+    SetOutput,
 }
 
 impl StepName {
@@ -491,6 +504,11 @@ impl StepName {
             WarpAudio,
             SnapOnsets,
             ClearWarp,
+            AddReturn,
+            RemoveReturn,
+            SendBeforeFader,
+            SendAfterFader,
+            SetOutput,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -640,7 +658,12 @@ impl StepName {
                 | UnfollowChords
                 | WarpAudio
                 | SnapOnsets
-                | ClearWarp => {}
+                | ClearWarp
+                | AddReturn
+                | RemoveReturn
+                | SendBeforeFader
+                | SendAfterFader
+                | SetOutput => {}
             }
         }
         all
@@ -885,6 +908,18 @@ pub enum StepWhat {
     /// "4 コード": how many chords went into the lane.
     Chords {
         count: u32,
+    },
+    // round 14 M1
+    /// "3 ベース ・ センド C": a send of a track (`StepName::SendBeforeFader`,
+    /// `SendAfterFader`).
+    SendOf {
+        track: TrackRef,
+        bus: SendBus,
+    },
+    /// "3 ベース → ドラム": a track or a folder's bus, and where its sound goes now.
+    Output {
+        strip: StripName,
+        to: crate::OutputName,
     },
 }
 

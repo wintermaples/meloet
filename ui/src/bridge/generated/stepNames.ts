@@ -148,5 +148,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "unfollowChords",
   "warpAudio",
   "snapOnsets",
-  "clearWarp"
+  "clearWarp",
+  "addReturn",
+  "removeReturn",
+  "sendBeforeFader",
+  "sendAfterFader",
+  "setOutput"
 ];

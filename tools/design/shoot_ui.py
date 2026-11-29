@@ -406,6 +406,9 @@ BOARDS = {
     # Round 13 P1: folders in the arrange (one open, one folded with its clips thin) and their bus strips in the mixer (no mock).
     "r13P1": None,
     "r13P1Mixer": None,
+    # Round 14 M1: returns C and D, sends before the fader, 「出し先」 of tracks and folders, and its list open (no mock).
+    "r14M1Mixer": None,
+    "r14M1OutMenu": None,
     # Round 12 E3: the knobs of a built-in sound, and of a drum kit with two rows disabled (no mock).
     "paramsSoundKnobs": None,
     "paramsSoundDrums": None,
@@ -918,6 +921,8 @@ def hover_row(label, x):
 # One that starts with "mouse:" is an expression for an element: the real pointer goes to its middle (CSS :hover).
 # Several selectors (a tuple) are clicked one after another.
 CLICKS = {
+    # Round 14 M1: 「出し先」 of the folder 「リズム」 opened (「うわもの」 marked, itself disabled).
+    "r14M1OutMenu": ("r14M1Mixer", '[data-strip="folder-901"] [data-test="mixer-out"]'),
     "songMenu": ("saved", '[data-test="transport-song"]'),
     "countInMenu": ("empty", '[data-test="transport-count-in"]'),
     "arrangeZoomIn": ("loop", '[aria-label="横に拡大"]'),
@@ -1349,6 +1354,8 @@ ONLY = {
     "r13P2Menu": [(1280, 800, 100)],
     "r13P1": [(1280, 800, 100)],
     "r13P1Mixer": [(1280, 800, 100)],
+    "r14M1Mixer": [(1280, 800, 100), (1920, 1080, 100)],
+    "r14M1OutMenu": [(1920, 1080, 100)],
     "paramsSoundKnobs": [(1280, 800, 100), (1280, 800, 125)],
     "paramsSoundDrums": [(1280, 800, 100)],
     "mixerMuteSets": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],

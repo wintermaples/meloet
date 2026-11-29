@@ -283,7 +283,10 @@ impl Doc {
     /// volume).
     pub fn has_lane_target(&self, home: LaneHome, target: AutoTarget) -> bool {
         match home {
-            LaneHome::Track(track) => self.track(track).is_some_and(|t| t.has_target(target)),
+            LaneHome::Track(track) => {
+                let sent = !matches!(target, AutoTarget::Send(bus) if !self.returns.has(bus));
+                sent && self.track(track).is_some_and(|t| t.has_target(target))
+            }
             LaneHome::Master => target == AutoTarget::Volume,
         }
     }

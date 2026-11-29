@@ -3,7 +3,8 @@
      Insert reorder (spec 3 (86-2)): hold a filled slot and move it up or down. An accent line where it goes in; release sends one MoveInsert; Esc cancels. Only inside the same strip. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { InsertView, StripRef, VoicePresetView } from "../../bridge";
+  import type { InsertView, SendBus, StripRef, VoicePresetView } from "../../bridge";
+  import { busIndex, type Sends, type SendsPre } from "../../bridge/sends";
   import { INSERT_SLOTS } from "../../bridge/types";
   import { glSlot, type MeterSource } from "../../gl/slot";
   import { term, tip } from "../../lib/tip.svelte";
@@ -56,8 +57,15 @@
     selectedSlot: number | null;
     /** The insert whose window is open (slot index). */
     windowSlots?: readonly number[];
-    /** Tracks only. homes is the amount Home goes back to (the amount when the track was added). */
-    sends: { track: number; dbs: readonly [number | null, number | null]; homes: readonly [number | null, number | null] } | null;
+    /** Tracks only. buses: the returns the song has. dbs, homes and pre are by the place of the letter; homes is the amount Home goes back to (the amount when the track was added). */
+    sends: { track: number; buses: readonly SendBus[]; dbs: Sends; homes: Sends; pre: SendsPre } | null;
+    /** How many send rows every strip keeps, so that the rows below stay level: one for each return of the song. */
+    sendRows?: number;
+    /** Round 14 M1 「出し先」: a track's and a folder's. `outRow`: every strip keeps the row (the song has a folder to go to). */
+    out?: { text: string; label: string; usable: boolean; open: (e: MouseEvent) => void } | null;
+    outRow?: boolean;
+    /** The right-click of the heading (a return's: add and take away). */
+    headMenu?: ((e: MouseEvent) => void) | null;
     pan: number;
     gainDb: number | null;
     meter: MeterSource;
@@ -73,8 +81,32 @@
     voice?: VoicePresetView | null;
     voiceRows?: number;
   }
-  let { strip, mark, name, color, frame, slots, selectedSlot, windowSlots = [], sends, pan, gainDb, meter, mute, solo, arm, auto = null, live = {}, arp = null, voice = null, voiceRows = 0 }: Props =
-    $props();
+  let {
+    strip,
+    mark,
+    name,
+    color,
+    frame,
+    slots,
+    selectedSlot,
+    windowSlots = [],
+    sends,
+    sendRows = 2,
+    out = null,
+    outRow = false,
+    headMenu = null,
+    pan,
+    gainDb,
+    meter,
+    mute,
+    solo,
+    arm,
+    auto = null,
+    live = {},
+    arp = null,
+    voice = null,
+    voiceRows = 0,
+  }: Props = $props();
   const moving = $derived(auto?.gain === "moving");
   // What lanes move (docs/architecture.md 7 "The Region collected during layout").
   // - The fader and value box (.gain-box) go under the mixerMeters canvas while a lane moves anything in this strip (coverIf).
@@ -83,7 +115,7 @@
   //   the 25 % rule). Only the rect of the row that moved is asked for (askIf). When both move, one is shown at a time (autoState).
   // The master's fader stands under the number `MASTER_HOME` where positions are kept by track (autoState).
   const trackId = $derived(strip.kind === "track" ? strip.id : strip.kind === "master" ? MASTER_HOME : null);
-  const sendsMove = $derived(auto?.sends[0] === "moving" || auto?.sends[1] === "moving");
+  const sendsMove = $derived(auto?.sends.some((look) => look === "moving") ?? false);
   const panMoves = $derived(auto?.pan === "moving");
   const movingTrack = $derived(moving || panMoves || sendsMove ? trackId : null);
 
@@ -164,7 +196,7 @@
 </script>
 
 <div class="strip {kind}" data-test="mixer-strip" data-strip={kind === "track" ? `track-${(strip as { id: number }).id}` : kind === "return" ? `return-${(strip as { bus: string }).bus}` : kind === "folder" ? `folder-${(strip as { id: number }).id}` : "master"}>
-  <div class="head" style:border-top-color={color}>
+  <div class="head" style:border-top-color={color} oncontextmenu={headMenu} role="presentation" data-test="mixer-head">
     <span class="m-num m-lbl">{mark}</span>
     <span class="m-name name">{name}</span>
   </div>
@@ -217,14 +249,32 @@
     <span class="m-lbl" use:term={"センド"}>{t("mixer.sends")}</span>
     <div class="sends-box" use:askIf={sendsMove && trackId !== null ? { track: trackId, part: "sends" } : null}>
       {#if sends}
-        <SendBar track={sends.track} bus="a" db={sends.dbs[0]} home={sends.homes[0]} auto={auto?.sends[0] === "moving"} />
-        <SendBar track={sends.track} bus="b" db={sends.dbs[1]} home={sends.homes[1]} auto={auto?.sends[1] === "moving"} />
+        {#each sends.buses as bus (bus)}
+          {@const at = busIndex(bus)}
+          <SendBar track={sends.track} {bus} db={sends.dbs[at] ?? null} home={sends.homes[at] ?? null} pre={sends.pre[at] ?? false} auto={auto?.sends[at] === "moving"} />
+        {/each}
       {:else}
-        <div class="empty-row"></div>
-        <div class="empty-row"></div>
+        {#each { length: sendRows } as _, row (row)}
+          <div class="empty-row"></div>
+        {/each}
       {/if}
     </div>
   </div>
+  {#if outRow}
+    <div class="out-row" data-test="mixer-out-row">
+      {#if out}
+        <button
+          class="m-plain frame"
+          class:usable={out.usable}
+          aria-disabled={!out.usable || undefined}
+          aria-label={out.label}
+          data-test="mixer-out"
+          use:tip={out.label}
+          onclick={(e) => out.usable && out.open(e)}><span class="cut">{out.text}</span></button
+        >
+      {/if}
+    </div>
+  {/if}
   <div class="pan-box" use:askIf={panMoves && trackId !== null ? { track: trackId, part: "pan" } : null}>
     <PanKnob {strip} {pan} auto={panMoves} />
   </div>
@@ -402,6 +452,16 @@
   }
   .empty-row {
     height: var(--size-row);
+  }
+  /* 「出し先」: every strip keeps the row while the song has a folder to go to, so the rows below stay level. */
+  .out-row {
+    height: var(--size-row);
+    flex-shrink: 0;
+    display: flex;
+  }
+  .out-row > .frame {
+    flex: 1;
+    min-width: 0;
   }
   /* The box of what lanes move. coverIf / askIf put an empty box filling it inside. That box reaches out left and right to the full strip width:
      joined with the boxes of the next strips, WebKit's collected rects become one (docs/architecture.md 7 "The Region collected during layout"). */

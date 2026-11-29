@@ -176,18 +176,30 @@ pub(super) fn strip_id(strip: StripRef) -> StripId {
 pub(super) fn strip_ref(strip: StripId) -> StripRef {
     match strip {
         StripId::Track(id) => StripRef::Track { id: id.0 },
-        StripId::Return(Bus::A) => StripRef::Return { bus: SendBus::A },
-        StripId::Return(Bus::B) => StripRef::Return { bus: SendBus::B },
+        StripId::Return(bus) => StripRef::Return { bus: send_bus(bus) },
         StripId::Master => StripRef::Master,
         StripId::Folder(id) => StripRef::Folder { id: id.0 },
     }
 }
 
-fn bus_of(bus: SendBus) -> Bus {
-    match bus {
-        SendBus::A => Bus::A,
-        SendBus::B => Bus::B,
-    }
+/// The one place where the letters of the screen and of the song meet.
+const BUSES: [(SendBus, Bus); meloet_model::MAX_RETURNS] = [
+    (SendBus::A, Bus::A),
+    (SendBus::B, Bus::B),
+    (SendBus::C, Bus::C),
+    (SendBus::D, Bus::D),
+    (SendBus::E, Bus::E),
+    (SendBus::F, Bus::F),
+    (SendBus::G, Bus::G),
+    (SendBus::H, Bus::H),
+];
+
+pub(crate) fn bus_of(bus: SendBus) -> Bus {
+    BUSES[bus as usize].1
+}
+
+pub(crate) fn send_bus(bus: Bus) -> SendBus {
+    BUSES[bus.index()].0
 }
 
 pub(crate) fn model_effect(kind: EffectKind) -> ModelEffect {
@@ -327,7 +339,7 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) {
         let (track, bus, gain) = (TrackId(track), bus_of(bus), gain_of(db));
-        if self.doc().track(track).is_none() {
+        if self.doc().track(track).is_none() || !self.doc().returns.has(bus) {
             return;
         }
         let edit = |p: &Play| mixer::set_send(p.doc(), track, bus, gain);
@@ -417,8 +429,9 @@ impl Play {
     }
 
     pub fn toggle_return_mute(&mut self, bus: SendBus, effects: &mut Vec<Effect>) {
-        let e = mixer::toggle_return_mute(self.doc(), bus_of(bus));
-        self.apply(e, effects);
+        if let Ok(e) = mixer::toggle_return_mute(self.doc(), bus_of(bus)) {
+            self.apply(e, effects);
+        }
     }
 
     /// `RemoveEffect`. Returns what the status line says of it.
@@ -804,16 +817,16 @@ impl Play {
         }
     }
 
-    pub fn returns_view(&self) -> [ReturnView; 2] {
-        Bus::ALL.map(|bus| {
-            let r = &self.doc().returns[bus.index()];
-            ReturnView {
+    pub fn returns_view(&self) -> Vec<ReturnView> {
+        (self.doc().returns.lettered())
+            .map(|(bus, r)| ReturnView {
+                bus: send_bus(bus),
                 gain_db: gain_view(r.channel.gain),
                 pan: r.channel.pan.get(),
                 muted: r.muted,
                 slots: self.slots_of(StripId::Return(bus), &r.channel.inserts),
-            }
-        })
+            })
+            .collect()
     }
 
     pub fn master_view(&self) -> MasterView {
@@ -863,7 +876,7 @@ impl Play {
         let strips = (doc.tracks.iter())
             .map(|t| (StripId::Track(t.id), &t.channel))
             .chain((doc.folders.iter()).map(|f| (StripId::Folder(f.id), &f.channel)))
-            .chain(Bus::ALL.map(|bus| (StripId::Return(bus), &doc.returns[bus.index()].channel)))
+            .chain((doc.returns.lettered()).map(|(bus, r)| (StripId::Return(bus), &r.channel)))
             .chain([(StripId::Master, &*doc.master)]);
         let (mut bypassed, mut stopped) = (Vec::new(), Vec::new());
         for (strip, channel) in strips {

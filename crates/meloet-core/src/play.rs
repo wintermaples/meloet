@@ -225,10 +225,12 @@ pub enum EngineOp {
         gain: Gain,
         pan: Pan,
     },
-    /// What the track on the seat sends to return A and to return B.
+    /// What the track on the seat sends to each return, and which of the sends are taken
+    /// before its fader.
     Sends {
         seat: usize,
         sends: Sends,
+        pre: meloet_model::SendsPre,
     },
     /// A new effect with these values in the insert slot, in place of what is there; `None`
     /// empties the slot.
@@ -365,6 +367,13 @@ pub enum EngineOp {
         heard: Gain,
         passed: Gain,
         serial: u32,
+    },
+    // round 14 M1
+    /// Where the bus `folder` goes after its strip: the bus `to` of another folder, or the
+    /// master (`None`).
+    FolderOut {
+        folder: usize,
+        to: Option<usize>,
     },
 }
 
@@ -3177,6 +3186,7 @@ mod progression;
 mod punch;
 mod recent;
 mod reverse;
+mod routing;
 mod seats;
 mod shelf;
 mod sidechain;

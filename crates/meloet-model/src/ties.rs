@@ -91,7 +91,7 @@ impl Doc {
     pub fn has_knob_target(&self, target: KnobTarget) -> bool {
         match target {
             KnobTarget::Gain(strip) | KnobTarget::Pan(strip) => self.channel(strip).is_some(),
-            KnobTarget::Send(track, _) => self.track(track).is_some(),
+            KnobTarget::Send(track, bus) => self.track(track).is_some() && self.returns.has(bus),
             KnobTarget::Insert {
                 strip,
                 insert,

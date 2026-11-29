@@ -222,7 +222,8 @@ fn sends_stay_where_they_were() {
     rig.instrument(0, Box::new(Dc(0.1, 0.1)));
     rig.send(EngineCommand::SetSends {
         track: 0,
-        sends: [1.0, 0.0],
+        sends: meloet_engine::sends_ab(1.0, 0.0),
+        pre: 0,
     });
     let before = rig.settled();
     // Return A is an empty strip at unity: the track is heard twice.

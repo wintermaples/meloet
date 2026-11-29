@@ -18,7 +18,7 @@ describe("shape of protocol 18", () => {
     expect(s.windows).toEqual({ list: [] });
     expect(s.params).toEqual({ selected: null, clips: null });
     expect(s.shelf.currentEffect).toBeNull();
-    expect(s.song.tracks[0]!.sendDefaults).toEqual([-15, null]);
+    expect(s.song.tracks[0]!.sendDefaults.slice(0, 2)).toEqual([-15, null]);
   });
 
   it("every scene loads", () => {
@@ -41,11 +41,11 @@ describe("fake scenes (the mock content)", () => {
     expect(selectedInstrument(s.params)).toBe(surge.track);
     expect(s.workspace.layout.rightOpen).not.toContain("params");
     expect(s.song.tracks.map((t) => [t.name, t.gainDb, t.pan, t.sends])).toEqual([
-      ["ピアノ", -4.8, -12, [-12, null]],
-      ["ベース", -7.5, 0, [null, null]],
-      ["ドラム", -6, 0, [-18, null]],
-      ["パッド", -12, 24, [-6, -15]],
-      ["ボーカル", -3.2, 0, [-9, -18]],
+      ["ピアノ", -4.8, -12, [-12, null, null, null, null, null, null, null]],
+      ["ベース", -7.5, 0, [null, null, null, null, null, null, null, null]],
+      ["ドラム", -6, 0, [-18, null, null, null, null, null, null, null]],
+      ["パッド", -12, 24, [-6, -15, null, null, null, null, null, null]],
+      ["ボーカル", -3.2, 0, [-9, -18, null, null, null, null, null, null]],
     ]);
     expect(s.song.tracks[2]!.slots[1]?.effect).toMatchObject({ kind: "plugin", name: "Brick EQ", state: "stopped" });
   });

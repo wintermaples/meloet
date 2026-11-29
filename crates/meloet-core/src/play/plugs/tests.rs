@@ -242,9 +242,8 @@ impl Mini {
             }
             self.check_slots(m, StripSeat::Track(seat), &t.channel.inserts, ctx);
         }
-        for bus in meloet_model::Bus::ALL {
-            let inserts = &doc.returns[bus.index()].channel.inserts;
-            self.check_slots(m, StripSeat::Return(bus), inserts, ctx);
+        for (bus, r) in doc.returns.lettered() {
+            self.check_slots(m, StripSeat::Return(bus), &r.channel.inserts, ctx);
         }
         self.check_slots(m, StripSeat::Master, &doc.master.inserts, ctx);
         // What the panel shows is in the song, where the panel says it is.

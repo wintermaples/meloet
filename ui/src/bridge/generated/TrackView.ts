@@ -5,6 +5,7 @@ import type { InsertView } from "./InsertView";
 import type { KeysInView } from "./KeysInView";
 import type { LaneView } from "./LaneView";
 import type { MonitorEffects } from "./MonitorEffects";
+import type { OutputRef } from "./OutputRef";
 import type { PluginKeyName } from "./PluginKeyName";
 import type { SoundView } from "./SoundView";
 import type { StandIn } from "./StandIn";
@@ -59,14 +60,24 @@ gainDb: number | null,
  */
 pan: number, 
 /**
- * How much goes to return A and to return B, as `gain_db`.
+ * How much goes to each return, as `gain_db`: A first, by the place of the letter
+ * (`None` for a return the song does not have).
  */
-sends: [number | null, number | null], 
+sends: [number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null], 
 /**
  * What Home puts the sends at (spec 3, 86-7): the amounts a new track with this sound
  * starts with.
  */
-sendDefaults: [number | null, number | null], slots: [InsertView | null, InsertView | null, InsertView | null, InsertView | null], 
+sendDefaults: [number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null], 
+/**
+ * The sends taken before the fader and pan (`Command::SetSendPre`), as `sends`.
+ */
+sendsPre: [boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean], 
+/**
+ * Where the sound goes after the fader: the bus of its folder or the master, unless
+ * the person chose (`Command::SetTrackOutput`).
+ */
+output: OutputRef, slots: [InsertView | null, InsertView | null, InsertView | null, InsertView | null], 
 /**
  * Saved with the song (`ToggleMute`).
  */

@@ -489,6 +489,9 @@ struct StreamFacts {
     track_seats: Mutex<Vec<Option<usize>>>,
     /// The engine's bus of each folder of the song (round 13 P1), as `track_seats`.
     folder_seats: Mutex<Vec<Option<usize>>>,
+    /// How many returns after B the meters go to the screen for (round 14 M1): up to the
+    /// last one the song has.
+    returns_past_b: std::sync::atomic::AtomicU8,
     /// The core thread wants one `SoundHeard`.
     wants_sound: AtomicBool,
     /// The core thread wants one `KeyWhileLoading`.
@@ -672,6 +675,7 @@ impl Core {
         let meters = parts.handle.meters().clone();
         *lock(&shared.stream.track_seats) = model.track_seats();
         *lock(&shared.stream.folder_seats) = model.folder_seats();
+        (shared.stream.returns_past_b).store(model.returns_past_b(), Relaxed);
 
         let links = Links {
             hub: hub.clone(),
@@ -2320,7 +2324,8 @@ impl Audio {
             | EngineOp::Key { .. }
             | EngineOp::TrackFolder { .. }
             | EngineOp::ClearFolder { .. }
-            | EngineOp::ListenSlot { .. } => {
+            | EngineOp::ListenSlot { .. }
+            | EngineOp::FolderOut { .. } => {
                 self.seat_op(op);
                 return;
             }
@@ -3907,6 +3912,7 @@ impl Worker {
             *told = seats;
         }
         drop(told);
+        (self.shared.stream.returns_past_b).store(self.model.returns_past_b(), Relaxed);
         self.sync_mics();
         self.follow_typed();
         self.audio.analysis.want(self.model.analysis_wants());
@@ -4518,6 +4524,10 @@ fn telemetry_loop(
         let bus_peaks: [[f32; 2]; meloet_engine::FOLDER_BUSES] =
             std::array::from_fn(|bus| meters.take_folder_peak(bus));
         let folder_peaks = peaks_in_song_order(&lock(&stream.folder_seats), &bus_peaks);
+        // Every return is read, as every bus is.
+        let return_peaks: [[f32; 2]; meloet_engine::RETURNS] =
+            std::array::from_fn(|bus| meters.take_return_peak(bus));
+        let past_b = usize::from(stream.returns_past_b.load(Relaxed));
         // Track peaks, not the master: the test tone is not what the keys played.
         let heard = seat_peaks.iter().flatten().any(|p| *p > SOUND_THRESHOLD);
         if open && heard && stream.wants_sound.swap(false, Relaxed) {
@@ -4572,7 +4582,7 @@ fn telemetry_loop(
             load_permille: steady_load(open, meters.load_permille(), last.as_ref()),
             master_peak,
             transport,
-            return_peaks: [meters.take_return_peak(0), meters.take_return_peak(1)],
+            return_peaks: [return_peaks[0], return_peaks[1]],
             track_peaks,
             mics: {
                 let (mut mics, clipped) = input::mic_meters(shared);
@@ -4595,6 +4605,7 @@ fn telemetry_loop(
             true_peak: readings.true_peak(),
             reference_spectrum: readings.reference_spectrum(),
             folder_peaks,
+            more_return_peaks: (return_peaks.iter().skip(2).take(past_b).copied()).collect(),
         };
         // round 13 P3: what a reference is made as loud as, now and then.
         let lufs = readings.song_lufs();

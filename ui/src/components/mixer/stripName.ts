@@ -1,8 +1,10 @@
 // The name a strip goes by in the mixer, the parameters panel and the status line (B-86).
 
 import type { InsertView, LibraryView, SongView, StripRef } from "../../bridge/types";
+import { returnOf } from "../../bridge/sends";
 import { t } from "../../text";
 import { insertName, pluginRowOf } from "../sounds";
+import { busLetter } from "./sends";
 
 /**
  * The name a return takes from its top-most effect: an effect that comes with meloet by its name, a plugin by its
@@ -21,7 +23,7 @@ export function stripSlots(song: SongView, strip: StripRef): SongView["master"][
     case "master":
       return song.master.slots;
     case "return":
-      return song.returns[strip.bus === "a" ? 0 : 1].slots;
+      return returnOf(song, strip.bus)?.slots;
     case "track":
       return song.tracks.find((t) => t.id === strip.id)?.slots;
     case "folder":
@@ -37,8 +39,8 @@ export function stripName(song: SongView, strip: StripRef, library: LibraryView)
       return track ? t("track.label", { number: track.number, name: track.name }) : "";
     }
     case "return": {
-      const bus = t(strip.bus === "a" ? "mixer.sendA" : "mixer.sendB");
-      const top = song.returns[strip.bus === "a" ? 0 : 1].slots.find((e) => e !== null);
+      const bus = busLetter(strip.bus);
+      const top = returnOf(song, strip.bus)?.slots.find((e) => e !== null);
       return top ? t("mixer.returnName", { bus, effect: returnEffectName(top, library) }) : bus;
     }
     case "master":

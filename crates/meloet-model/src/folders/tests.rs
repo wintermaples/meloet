@@ -296,6 +296,7 @@ fn a_song_from_a_file_is_mended() {
     let mut bad = doc.clone();
     let folder = |id: u32, tracks: Vec<TrackId>| {
         Arc::new(Folder {
+            output: None,
             id: FolderId(id),
             name: "f".to_owned(),
             tracks,

@@ -122,6 +122,8 @@ pub fn bounce_track(
     let clip_id = clip.id;
     let at = ti + 1;
     let new_track = Track {
+        output: source_track.output,
+        sends_pre: source_track.sends_pre,
         id: track,
         name,
         color: TrackColor::for_index(at),

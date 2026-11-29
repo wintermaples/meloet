@@ -71,12 +71,9 @@ fn ids(read: &AiSong, ids: &[TrackId]) -> Vec<String> {
 }
 
 fn returns(muted: [bool; 2]) -> Vec<&'static str> {
-    (Bus::ALL.into_iter())
-        .filter(|b| muted[b.index()])
-        .map(|b| match b {
-            Bus::A => "return_a",
-            Bus::B => "return_b",
-        })
+    ([(Bus::A, "return_a"), (Bus::B, "return_b")].into_iter())
+        .filter(|(b, _)| muted[b.index()])
+        .map(|(_, name)| name)
         .collect()
 }
 
@@ -220,7 +217,7 @@ impl Tools {
             "solo_changed": solo_changed,
             "muted": numbers(&after, &muted_ids),
             "muted_ids": ids(&after, &muted_ids),
-            "muted_returns": returns(after.song.doc.returns.each_ref().map(|r| r.muted)),
+            "muted_returns": returns([Bus::A, Bus::B].map(|b| after.song.doc.returns[b.index()].muted)),
             "soloed": numbers(&after, &soloed_ids),
             "soloed_ids": ids(&after, &soloed_ids),
             "deleted_track_ids": gone,

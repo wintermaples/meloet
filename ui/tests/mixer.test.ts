@@ -150,8 +150,8 @@ describe("strips (mock F4-Mixer)", () => {
         { track: 3 },
         { track: 4 },
         { track: 5 },
-        { ret: "a" },
-        { ret: "b" },
+        { ret: 0 },
+        { ret: 1 },
         "master",
       ]);
       expect(meters.every((m) => (m.slot as Extract<GlSlot, { kind: "meter" }>).vertical === true)).toBe(true);

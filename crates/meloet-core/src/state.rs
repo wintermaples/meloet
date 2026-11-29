@@ -3034,6 +3034,18 @@ impl Model {
             Command::EndCompare => {
                 self.play.end_compare();
             }
+            // round 14 M1
+            Command::AddReturn => self.say(|p| p.add_return(effects)),
+            Command::RemoveReturn { bus } => self.play.remove_return(bus, effects),
+            Command::SetSendPre { track, bus, pre } => {
+                self.play.set_send_pre(track, bus, pre, effects);
+            }
+            Command::SetTrackOutput { track, to } => {
+                self.play.set_track_output(track, to, effects);
+            }
+            Command::SetFolderOutput { folder, to } => {
+                self.say(|p| p.set_folder_output(folder, to, effects));
+            }
         }
         None
     }
@@ -3443,6 +3455,12 @@ impl Model {
     /// The engine's bus of each folder of the song, in the order of the folders.
     pub fn folder_seats(&self) -> Vec<Option<usize>> {
         self.play.folder_seats()
+    }
+
+    /// How many returns after B there are up to the last one the song has.
+    pub fn returns_past_b(&self) -> u8 {
+        let last = self.play.song().doc.returns.lettered().last();
+        last.map_or(0, |(bus, _)| bus.index().saturating_sub(1) as u8)
     }
 
     /// The velocity every key played takes now, if it is fixed.
@@ -3991,6 +4009,8 @@ fn song_view(
                     sends: t.sends.map(gain_view),
                     send_defaults: meloet_model::mixer::new_track_sends(&t.instrument)
                         .map(gain_view),
+                    sends_pre: t.sends_pre,
+                    output: play.track_output_view(t.id),
                     slots: play.slots_of(StripId::Track(t.id), &t.channel.inserts),
                     muted: t.muted,
                     soloed: play.is_soloed(t.id),

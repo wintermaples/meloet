@@ -47,7 +47,7 @@ function slotPlugin(state: FakeState, slot: PluginSlotRef): { key: string; name:
     strip.kind === "track"
       ? state.song.tracks.find((t) => t.id === strip.id)?.slots
       : strip.kind === "return"
-        ? state.song.returns[strip.bus === "a" ? 0 : 1].slots
+        ? state.song.returns.find((r) => r.bus === strip.bus)?.slots
         : state.song.master.slots;
   const effect = slots?.[slot.insert.slot]?.effect;
   return effect?.kind === "plugin" ? { key: effect.key, name: effect.name, role: "effect" } : null;

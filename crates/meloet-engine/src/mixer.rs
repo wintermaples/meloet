@@ -16,6 +16,16 @@ pub const INSERT_SLOTS: usize = 4;
 /// How long a fader, a pan or a send takes to reach a new value, in a straight line.
 pub const RAMP_S: f32 = 0.020;
 
+/// The returns, and the sends of a track (round 14 M1).
+pub const RETURNS: usize = 8;
+
+/// Sends to return A and to return B only, linear.
+pub fn sends_ab(a: f32, b: f32) -> [f32; RETURNS] {
+    let mut sends = [0.0; RETURNS];
+    (sends[0], sends[1]) = (a, b);
+    sends
+}
+
 /// The buses of folders (round 13 P1): what the tracks of a folder go through on their way
 /// to the master.
 pub const FOLDER_BUSES: usize = 16;
@@ -25,7 +35,7 @@ pub const FOLDER_BUSES: usize = 16;
 pub enum MixStrip {
     /// A track of the engine; the audition track too.
     Track(usize),
-    /// 0 is return A, 1 is return B.
+    /// 0 is return A, 1 is return B, up to [`RETURNS`].
     Return(usize),
     Master,
     // round 13 P1
@@ -501,11 +511,14 @@ pub(crate) struct Strip {
     /// Fader × pan, per side.
     left: Ramp,
     right: Ramp,
-    sends: [Ramp; 2],
+    sends: [Ramp; RETURNS],
+    /// How much of each send is taken before the fader and pan: 0 all after, 1 all before.
+    /// One way goes over into the other in a straight line, as a value does.
+    pre: [Ramp; RETURNS],
     /// The values the hand put, which automation that plays takes the place of: the gain
     /// (linear), the pan (−1..=1) and the sends (linear).
     hand: (f32, f32),
-    hand_sends: [f32; 2],
+    hand_sends: [f32; RETURNS],
 }
 
 /// The automation of an insert's parameters, with where the song is.
@@ -521,9 +534,10 @@ impl Strip {
             moving: None,
             left: Ramp::at(1.0),
             right: Ramp::at(1.0),
-            sends: [Ramp::at(0.0); 2],
+            sends: [Ramp::at(0.0); RETURNS],
+            pre: [Ramp::at(0.0); RETURNS],
             hand: (1.0, 0.0),
-            hand_sends: [0.0; 2],
+            hand_sends: [0.0; RETURNS],
         }
     }
 
@@ -588,7 +602,8 @@ impl Strip {
         self.right.set(gain * r, frames);
     }
 
-    pub fn set_sends(&mut self, sends: [f32; 2], frames: u32) {
+    /// `pre`: bit `bus` set when that send is taken before the fader and pan.
+    pub fn set_sends(&mut self, sends: [f32; RETURNS], pre: u8, frames: u32) {
         for (ramp, gain) in self.sends.iter_mut().zip(sends) {
             if gain.is_finite() {
                 ramp.set(gain.max(0.0), frames);
@@ -599,6 +614,40 @@ impl Strip {
                 *hand = gain.max(0.0);
             }
         }
+        for (bus, ramp) in self.pre.iter_mut().enumerate() {
+            let before = if pre & (1 << bus) != 0 { 1.0 } else { 0.0 };
+            // A send that gives nothing is where it is told at once: nothing is heard of it.
+            let frames = if self.sends[bus].silent() { 0 } else { frames };
+            ramp.set(before, frames);
+        }
+    }
+
+    /// Whether some send takes the sound before the fader, or is on its way between the
+    /// two: [`Strip::send`] is then to be given that sound. A send that gives nothing now
+    /// counts too: a lane may bring it up within the stretch.
+    pub fn wants_pre(&self) -> bool {
+        self.pre.iter().any(|pre| !pre.silent())
+    }
+
+    /// Whether the send to `bus` gives something now, or is about to.
+    pub fn sends_to(&self, bus: usize) -> bool {
+        !self.sends[bus].silent()
+    }
+
+    /// The send to `bus` gives nothing: it is taken where it was told, with no way there.
+    pub fn send_rests(&mut self, bus: usize) {
+        self.pre[bus].snap();
+    }
+
+    /// The strip is not rendered: its fader and pan are where they go, with no way there.
+    pub fn rest(&mut self) {
+        self.left.snap();
+        self.right.snap();
+    }
+
+    /// Whether some slot holds an effect, one that fades out too.
+    pub fn holds_effects(&self) -> bool {
+        self.slots.iter().any(Slot::holds)
     }
 
     /// The effect comes back on the ring when `slot` is not one.
@@ -787,19 +836,63 @@ impl Strip {
         (peak, finite)
     }
 
-    /// Adds what goes to return `bus` of `left` and `right` (the strip's sound after its
-    /// fader and pan) to `to`.
-    pub fn send(&mut self, bus: usize, left: &[f32], right: &[f32], to: [&mut [f32]; 2]) {
+    /// Adds what goes to return `bus` to `to`: of `post` (the strip's sound after its fader
+    /// and pan), of `pre` (its sound before them, after the slots), or of both while the send
+    /// goes over from one to the other. `pre` is there whenever [`Strip::wants_pre`] said so
+    /// before the fader was applied. Returns whether anything was added.
+    pub fn send(
+        &mut self,
+        bus: usize,
+        post: [&[f32]; 2],
+        pre: Option<[&[f32]; 2]>,
+        to: [&mut [f32]; 2],
+    ) -> bool {
         let ramp = &mut self.sends[bus];
+        let before = &mut self.pre[bus];
         if ramp.silent() {
-            return;
+            before.snap();
+            return false;
         }
         let [to_l, to_r] = to;
-        for i in 0..left.len() {
-            let gain = ramp.next();
-            to_l[i] += left[i] * gain;
-            to_r[i] += right[i] * gain;
+        let frames = post[0].len();
+        // All of one, or on the way from one to the other.
+        let [src_l, src_r] = match pre {
+            Some(pre) if !before.silent() => {
+                if !before.steady() {
+                    let ([post_l, post_r], [pre_l, pre_r]) = (post, pre);
+                    for i in 0..frames {
+                        let gain = ramp.next();
+                        let x = before.next();
+                        to_l[i] += (post_l[i] + (pre_l[i] - post_l[i]) * x) * gain;
+                        to_r[i] += (post_r[i] + (pre_r[i] - post_r[i]) * x) * gain;
+                    }
+                    return true;
+                }
+                pre
+            }
+            // With no sound from before the fader the way there cannot be heard: it is
+            // where it goes.
+            None => {
+                before.snap();
+                post
+            }
+            Some(_) => post,
+        };
+        if ramp.steady() {
+            let gain = ramp.now;
+            for (to, src) in [(to_l, src_l), (to_r, src_r)] {
+                for (to, src) in to.iter_mut().zip(src) {
+                    *to += src * gain;
+                }
+            }
+        } else {
+            for i in 0..frames {
+                let gain = ramp.next();
+                to_l[i] += src_l[i] * gain;
+                to_r[i] += src_r[i] * gain;
+            }
         }
+        true
     }
 
     /// Fader, pan, sends and the slots are where they are going, without the way there. An
@@ -807,7 +900,7 @@ impl Strip {
     pub fn end_fades(&mut self, retired: &mut Producer<Box<dyn Effect>>) {
         self.left.snap();
         self.right.snap();
-        for send in &mut self.sends {
+        for send in self.sends.iter_mut().chain(&mut self.pre) {
             send.snap();
         }
         self.land();
@@ -855,8 +948,9 @@ impl Strip {
         self.moving = None;
         self.left = Ramp::at(1.0);
         self.right = Ramp::at(1.0);
-        self.sends = [Ramp::at(0.0); 2];
+        self.sends = [Ramp::at(0.0); RETURNS];
+        self.pre = [Ramp::at(0.0); RETURNS];
         self.hand = (1.0, 0.0);
-        self.hand_sends = [0.0; 2];
+        self.hand_sends = [0.0; RETURNS];
     }
 }

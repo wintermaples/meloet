@@ -92,6 +92,8 @@ export interface Telemetry {
   referenceSpectrum: Uint8Array | null;
   /** Round 13 P1: left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
   folderPeaks?: Float32Array;
+  /** Round 14 M1: left, right of the returns after B, C first, up to the last one the song has. Always there when decoded. */
+  moreReturnPeaks?: Float32Array;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -110,10 +112,13 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   const tracks = view.getUint16(2, true);
   const micCount = view.getUint16(88, true);
   const flags = view.getUint8(35);
-  // After the mic meters: the folder peaks (their count at byte 90), then the reference's bars when flag 8 says so.
+  // After the mic meters: the folder peaks (their count at byte 90), the peaks of the returns after B (their count at byte 99),
+  // then the reference's bars when flag 8 says so.
   const folderCount = view.getUint16(90, true);
+  const moreReturns = view.getUint8(99);
   const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
-  const tail = foldersAt + 8 * folderCount;
+  const returnsAt = foldersAt + 8 * folderCount;
+  const tail = returnsAt + 8 * moreReturns;
   const reference = (flags & 8) !== 0;
   const expected = tail + (reference ? SPECTRUM_BANDS : 0);
   if (view.byteLength !== expected) {
@@ -141,6 +146,8 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   }
   const folderPeaks = new Float32Array(2 * folderCount);
   for (let i = 0; i < folderPeaks.length; i++) folderPeaks[i] = view.getFloat32(foldersAt + 4 * i, true);
+  const moreReturnPeaks = new Float32Array(2 * moreReturns);
+  for (let i = 0; i < moreReturnPeaks.length; i++) moreReturnPeaks[i] = view.getFloat32(returnsAt + 4 * i, true);
   const hundredths = (at: number): number | null => {
     const v = view.getInt16(at, true);
     return v === TELEMETRY_NO_VALUE ? null : v / 100;
@@ -188,6 +195,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     truePeakDb: hundredths(96),
     referenceSpectrum,
     folderPeaks,
+    moreReturnPeaks,
   };
 }
 

@@ -20,7 +20,8 @@ use crate::instrument::{Instrument, InstrumentEvent};
 use crate::knobs::{KNOB_DEFAULTS, KNOBS, knob_place};
 use crate::listen::ListenAid;
 use crate::mixer::{
-    FOLDER_BUSES, INSERT_SLOTS, Io, Keys, MixStrip, RAMP_S, Ramp, SlotAuto, SlotListen, Strip,
+    FOLDER_BUSES, INSERT_SLOTS, Io, Keys, MixStrip, RAMP_S, RETURNS, Ramp, SlotAuto, SlotListen,
+    Strip,
 };
 use crate::plugin::{PLUGIN_WAIT_SHARE, PluginBlock};
 use crate::probe::probe_wave;
@@ -32,6 +33,9 @@ use meloet_plugin::ipc::Transport as PluginTransport;
 
 mod arp;
 use arp::ArpPlayer;
+// round 14 M1
+mod routing;
+use routing::{BusRoutes, Route};
 // round 13 P3
 mod reference;
 use reference::Reference;
@@ -82,11 +86,13 @@ pub enum EngineCommand {
         gain: f32,
         pan: f32,
     },
-    /// How much of a track goes to return A and to return B, linear, taken after its fader
-    /// and pan. Gets there as `SetStrip` does.
+    /// How much of a track goes to each return (0 is A), linear. Bit `bus` of `pre` set: that
+    /// send is taken before the track's fader and pan (after its slots); else after them. Gets
+    /// there as `SetStrip` does, and a send goes over from one way to the other as smoothly.
     SetSends {
         track: usize,
-        sends: [f32; 2],
+        sends: [f32; RETURNS],
+        pre: u8,
     },
     /// Use [`EngineHandle::set_effect`]. Puts the effect into an insert slot, or empties the
     /// slot. What the slot sounded like before fades into what it sounds like now over
@@ -436,6 +442,15 @@ pub enum EngineCommand {
         passed: f32,
         serial: u32,
     },
+    // round 14 M1
+    /// Where the bus of a folder goes after its fader and pan: the bus of another folder, or
+    /// the master (`None`). The way before fades into the new one over [`FADE_S`]. A bus is
+    /// rendered after every bus that goes to it, in the same block. A way that would bring
+    /// the sound of the bus back to itself is not taken (the core never asks for one).
+    SetFolderOut {
+        folder: usize,
+        to: Option<usize>,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -635,7 +650,7 @@ impl Default for EngineConfig {
 /// only raises them, the reader takes the value and puts 0 back.
 pub struct EngineMeters {
     tracks: Box<[[AtomicU32; 2]]>,
-    returns: [[AtomicU32; 2]; 2],
+    returns: [[AtomicU32; 2]; RETURNS],
     folders: [[AtomicU32; 2]; FOLDER_BUSES],
     master: [AtomicU32; 2],
     clipped: AtomicBool,
@@ -714,7 +729,7 @@ impl EngineMeters {
             .map_or([0.0; 2], |t| [take(&t[0]), take(&t[1])])
     }
 
-    /// Left and right peak of a return (0 is A, 1 is B) since the last call, after its fader
+    /// Left and right peak of a return (0 is A, up to [`RETURNS`]) since the last call, after its fader
     /// and pan.
     pub fn take_return_peak(&self, bus: usize) -> [f32; 2] {
         self.returns
@@ -911,7 +926,7 @@ struct Track {
     /// Fader and pan, or a send, went where automation took them, not where the hand put
     /// them.
     steered: bool,
-    sends_steered: [bool; 2],
+    sends_steered: [bool; RETURNS],
     /// The frame, from the anchor, where the mute lane next changes (`u64::MAX`: never).
     mute_due: u64,
     /// A vocal track: the input is heard here, and the instrument is not.
@@ -928,40 +943,6 @@ struct Track {
     heard: Ramp,
     /// The master or the bus of a folder ([`EngineCommand::SetTrackFolder`]).
     route: Route,
-}
-
-/// Where a track's sound goes after its strip: `to`, and while `left` > 0 still a part of it
-/// to `from`, going down in a straight line. `None` is the master.
-#[derive(Clone, Copy, Default)]
-struct Route {
-    to: Option<usize>,
-    from: Option<usize>,
-    left: u32,
-}
-
-impl Route {
-    fn set(&mut self, to: Option<usize>, fade: u32) {
-        if to == self.to {
-            return;
-        }
-        if self.left > 0 && to == self.from {
-            // Back the way it came: the fade turns around where it is.
-            self.from = self.to;
-            self.to = to;
-            self.left = fade.saturating_sub(self.left);
-            return;
-        }
-        // A fade under way to a third way ends where it is: the way it fades from is dropped.
-        self.from = self.to;
-        self.to = to;
-        self.left = fade;
-    }
-
-    /// The buses that are to be summed in this piece.
-    fn buses(&self) -> u32 {
-        let bit = |b: Option<usize>| b.filter(|&b| b < FOLDER_BUSES).map_or(0, |b| 1u32 << b);
-        bit(self.to) | if self.left > 0 { bit(self.from) } else { 0 }
-    }
 }
 
 struct VoiceState {
@@ -1143,7 +1124,7 @@ impl Track {
             holds: [None; HOLDS],
             knobs: KNOB_DEFAULTS,
             steered: false,
-            sends_steered: [false; 2],
+            sends_steered: [false; RETURNS],
             mute_due: u64::MAX,
             voice: None,
             clips: ClipPlayer::new(),
@@ -1371,7 +1352,8 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::Stop { .. }
         | C::Locate { .. }
         | C::SetReference { .. }
-        | C::ClearFolder { .. } => None,
+        | C::ClearFolder { .. }
+        | C::SetFolderOut { .. } => None,
     }
 }
 
@@ -1848,10 +1830,19 @@ pub struct Engine {
     analysis: AnalysisTap,
     /// The ticks where the steps of the fader's lanes end, in the stretch being rendered.
     auto_ticks: Box<[f64]>,
-    returns: [Strip; 2],
-    /// The buses of folders (round 13 P1), and what their tracks add up to over the piece.
+    returns: [Strip; RETURNS],
+    /// What the tracks send to each return, over the piece. Only the ones in `returns_fed`
+    /// hold this piece's sound.
+    return_sums: Box<[[Box<[f32]>; 2]]>,
+    /// The returns some track has sent to in the piece being rendered.
+    returns_fed: u8,
+    /// The returns that were rendered in the last piece: they were sent to, or hold effects.
+    returns_live: u8,
+    /// The buses of folders (round 13 P1), and what goes to them over the piece.
     buses: Box<[Strip]>,
     bus_sums: Box<[[Box<[f32]>; 2]]>,
+    /// Where each bus goes, and the order they are rendered in.
+    bus_routes: BusRoutes,
     /// The buses some track goes to, or fades out of, in the piece being rendered.
     buses_used: u32,
     /// The buses to be made new once no track goes to them or fades out of them any more
@@ -1880,10 +1871,11 @@ pub struct Engine {
     meters: Arc<EngineMeters>,
     /// Left and right of the track being rendered, then left and right of what fades out on it
     /// (an instrument, or a slot before its effect changed), then left and right of the sound
-    /// that goes past a slot.
-    scratch: [Box<[f32]>; 6],
-    /// Left and right of the master, of return A and of return B, as the strips add up.
-    sums: [Box<[f32]>; 6],
+    /// that goes past a slot, then left and right of the track before its fader, for the
+    /// sends taken there.
+    scratch: [Box<[f32]>; 8],
+    /// Left and right of the master, as the strips add up.
+    sums: [Box<[f32]>; 2],
     /// Left and right of each track after its fader, over the stretch being rendered, for the
     /// slots that hear it ([`EngineCommand::SetKey`]).
     keys: Box<[[Box<[f32]>; 2]]>,
@@ -1939,7 +1931,7 @@ impl Engine {
         // Room for every effect of every strip at once; commands wait while those of one
         // strip do not fit.
         let (effects_tx, effects_rx) =
-            RingBuffer::new((config.max_tracks + 4 + FOLDER_BUSES) * 2 * INSERT_SLOTS);
+            RingBuffer::new((config.max_tracks + 2 + RETURNS + FOLDER_BUSES) * 2 * INSERT_SLOTS);
         let (sequences_tx, sequences_rx) = RingBuffer::new(config.max_tracks.max(16));
         let (maps_tx, maps_rx) = RingBuffer::new(MAP_RING);
         let (autos_tx, autos_rx) = RingBuffer::new(config.max_tracks.max(16));
@@ -1987,9 +1979,13 @@ impl Engine {
             probes: probes_tx,
             analysis: analysis_tap,
             auto_ticks: vec![0.0; config.max_frames.div_ceil(MIX_STEP) + 1].into_boxed_slice(),
-            returns: [Strip::new(), Strip::new()],
+            returns: std::array::from_fn(|_| Strip::new()),
+            return_sums: (0..RETURNS).map(|_| [buffer(), buffer()]).collect(),
+            returns_fed: 0,
+            returns_live: 0,
             buses: (0..FOLDER_BUSES).map(|_| Strip::new()).collect(),
             bus_sums: (0..FOLDER_BUSES).map(|_| [buffer(), buffer()]).collect(),
+            bus_routes: BusRoutes::new(),
             buses_used: 0,
             buses_to_clear: 0,
             master_strip: Strip::new(),
@@ -2147,6 +2143,7 @@ impl Engine {
         for track in self.tracks.iter_mut() {
             track.route.left = 0;
         }
+        self.bus_routes.end_fades();
         let t = &mut self.transport;
         let tick = snap(t.tick()).floor().max(0.0);
         t.sample_rate = f64::from(sample_rate.max(1));
@@ -2201,6 +2198,7 @@ impl Engine {
         for track in self.tracks.iter_mut() {
             track.route.left = 0;
         }
+        self.bus_routes.end_fades();
         self.aim_streams();
     }
 
@@ -2229,7 +2227,11 @@ impl Engine {
                 let smooth = !track.is_empty();
                 Some((&mut track.strip, smooth))
             }
-            MixStrip::Return(bus) => Some((self.returns.get_mut(bus)?, true)),
+            // A return that is not rendered takes values at once, as a bus does.
+            MixStrip::Return(bus) => {
+                let live = self.returns_live & (1u8 << bus.min(7)) != 0;
+                Some((self.returns.get_mut(bus)?, live))
+            }
             MixStrip::Master => Some((&mut self.master_strip, true)),
             // A bus no track goes to is not rendered: it takes values at once.
             MixStrip::Folder(bus) => {
@@ -2281,11 +2283,13 @@ impl Engine {
             Some(feed) => feed.begin(frames, voices),
             None => false,
         };
+        let buses = &self.buses;
+        let bus_delays = self.bus_routes.delays(|b| buses[b].latency());
         for (_, track) in in_use(&mut self.tracks, self.high) {
             let instrument = track.instrument.as_ref().map_or(0, |i| i.latency());
             let bus = (track.route.to)
-                .and_then(|b| self.buses.get(b))
-                .map_or(0, Strip::latency);
+                .and_then(|b| bus_delays.get(b))
+                .map_or(0, |delay| *delay);
             track.lookahead = instrument
                 .saturating_add(track.strip.latency())
                 .saturating_add(bus);
@@ -2320,8 +2324,9 @@ impl Engine {
         // be dropped here.
         let fade = fade_frames(self.sample_rate);
         let ramp = ramp_frames(self.sample_rate);
+        // The effects of two strips at most come back for one command (`SetFolderOut`).
         while self.retired.slots() >= 3
-            && self.retired_effects.slots() >= 3 * INSERT_SLOTS
+            && self.retired_effects.slots() >= 4 * INSERT_SLOTS
             && !self.retired_sequences.is_full()
             && !self.retired_maps.is_full()
             && !self.retired_autos.is_full()
@@ -2386,9 +2391,9 @@ impl Engine {
                         strip.set_level(gain, pan, if smooth { ramp } else { 0 });
                     }
                 }
-                EngineCommand::SetSends { track, sends } => {
+                EngineCommand::SetSends { track, sends, pre } => {
                     if let Some((strip, smooth)) = self.strip(MixStrip::Track(track)) {
-                        strip.set_sends(sends, if smooth { ramp } else { 0 });
+                        strip.set_sends(sends, pre, if smooth { ramp } else { 0 });
                     }
                 }
                 EngineCommand::SetEffect {
@@ -2402,12 +2407,16 @@ impl Engine {
                             let smooth = !t.is_empty();
                             (&mut t.strip, smooth)
                         }),
-                        MixStrip::Return(bus) => self.returns.get_mut(bus).map(|s| (s, true)),
+                        MixStrip::Return(bus) => {
+                            let live = self.returns_live & (1u8 << bus.min(7)) != 0;
+                            self.returns.get_mut(bus).map(|s| (s, live))
+                        }
                         MixStrip::Master => Some((&mut self.master_strip, true)),
                         MixStrip::Folder(bus) => {
                             if bus < FOLDER_BUSES && self.buses_to_clear & (1 << bus) != 0 {
                                 self.buses_to_clear &= !(1 << bus);
                                 self.buses[bus].clear(retired);
+                                self.bus_routes.reset(bus);
                             }
                             let used = self.buses_used & (1u32 << bus.min(31)) != 0;
                             self.buses.get_mut(bus).map(|s| (s, used))
@@ -2629,7 +2638,7 @@ impl Engine {
                     slot.holds = [None; HOLDS];
                     slot.knobs = KNOB_DEFAULTS;
                     slot.steered = false;
-                    slot.sends_steered = [false; 2];
+                    slot.sends_steered = [false; RETURNS];
                     slot.mute_due = u64::MAX;
                     slot.voice = None;
                     if let Some(old) = slot.voice_fx.take() {
@@ -2956,15 +2965,35 @@ impl Engine {
                     }
                 }
                 EngineCommand::ClearFolder { folder } if folder < FOLDER_BUSES => {
-                    let used = self.tracks.iter().fold(0, |used, t| used | t.route.buses());
-                    if used & (1 << folder) != 0 {
+                    let fed = self.tracks.iter().fold(0, |used, t| used | t.route.buses());
+                    if self.bus_routes.used(fed) & (1 << folder) != 0 {
                         self.buses_to_clear |= 1 << folder;
                     } else {
                         self.buses_to_clear &= !(1 << folder);
                         self.buses[folder].clear(&mut self.retired_effects);
+                        self.bus_routes.reset(folder);
                     }
                 }
                 EngineCommand::ClearFolder { .. } => {}
+                EngineCommand::SetFolderOut { folder, to } => {
+                    for bus in [Some(folder), to].into_iter().flatten() {
+                        self.clear_bus_now(bus);
+                    }
+                    // A bus further on that waits to be made new goes to the master once
+                    // it is: it counts as going there already, as the core has it.
+                    let mut at = to;
+                    for _ in 0..FOLDER_BUSES {
+                        let Some(bus) = at.filter(|b| *b < FOLDER_BUSES) else {
+                            break;
+                        };
+                        if self.buses_to_clear & (1 << bus) != 0 {
+                            self.bus_routes.reset(bus);
+                        }
+                        at = self.bus_routes.route_mut(bus).to;
+                    }
+                    let sounds = self.buses_used & (1u32 << folder.min(31)) != 0;
+                    (self.bus_routes).set(folder, to, if sounds { fade } else { 0 });
+                }
             }
         }
     }
@@ -2975,6 +3004,7 @@ impl Engine {
         if bus < FOLDER_BUSES && self.buses_to_clear & (1 << bus) != 0 {
             self.buses_to_clear &= !(1 << bus);
             self.buses[bus].clear(&mut self.retired_effects);
+            self.bus_routes.reset(bus);
         }
     }
 
@@ -3717,8 +3747,9 @@ impl Engine {
         for sum in &mut self.sums {
             sum[..frames].fill(0.0);
         }
-        self.buses_used =
+        let fed =
             in_use(&mut self.tracks, self.high).fold(0, |used, (_, t)| used | t.route.buses());
+        self.buses_used = self.bus_routes.used(fed);
         // The ring has room for the effects of a strip, or the bus waits for the next piece.
         let mut done = self.buses_to_clear & !self.buses_used;
         while done != 0 && self.retired_effects.slots() >= 2 * INSERT_SLOTS {
@@ -3726,7 +3757,9 @@ impl Engine {
             done &= !(1 << b);
             self.buses_to_clear &= !(1 << b);
             self.buses[b].clear(&mut self.retired_effects);
+            self.bus_routes.reset(b);
         }
+        self.returns_fed = 0;
         for (b, [l, r]) in self.bus_sums.iter_mut().enumerate() {
             if self.buses_used & (1 << b) != 0 {
                 l[..frames].fill(0.0);
@@ -3765,8 +3798,7 @@ impl Engine {
                     instrument.ask(to - from);
                 }
             }
-            let [master_l, master_r, sums @ ..] = &mut self.sums;
-            let [a_l, a_r, b_l, b_r] = sums.each_mut().map(|sum| &mut sum[from..to]);
+            let [master_l, master_r] = &mut self.sums;
             let mut mix = Mix {
                 scratch: &mut self.scratch,
                 retired: &mut self.retired,
@@ -3790,7 +3822,11 @@ impl Engine {
                 ctx,
                 master_l: &mut master_l[from..to],
                 master_r: &mut master_r[from..to],
-                returns: [[a_l, a_r], [b_l, b_r]],
+                returns: Sent {
+                    sums: &mut self.return_sums,
+                    fed: &mut self.returns_fed,
+                    piece: frames,
+                },
                 buses: &mut self.bus_sums,
                 span: from..to,
                 keys: &mut self.keys,
@@ -3819,16 +3855,18 @@ impl Engine {
         };
         self.plugin_block.set_transport(&told);
 
-        let [master_l, master_r, sums @ ..] = &mut self.sums;
+        let [master_l, master_r] = &mut self.sums;
         let (master_l, master_r) = (&mut master_l[..frames], &mut master_r[..frames]);
-        let [_, _, spare_l, spare_r, dry_l, dry_r] = &mut self.scratch;
-        for (b, (strip, [left, right])) in (self.buses.iter_mut())
-            .zip(self.bus_sums.iter_mut())
-            .enumerate()
-        {
+        let [out_l, out_r, spare_l, spare_r, dry_l, dry_r, ..] = &mut self.scratch;
+        // Each bus after the buses that go to it: what it was given is whole by now.
+        for b in self.bus_routes.order() {
+            let b = usize::from(b);
             if self.buses_used & (1 << b) == 0 {
+                self.bus_routes.route_mut(b).left = 0;
                 continue;
             }
+            let strip = &mut self.buses[b];
+            let [left, right] = &mut self.bus_sums[b];
             let mut io = Io {
                 left: &mut left[..frames],
                 right: &mut right[..frames],
@@ -3849,16 +3887,44 @@ impl Engine {
             let meter = &self.meters.folders[b];
             raise(&meter[0], peak[0]);
             raise(&meter[1], peak[1]);
-            for i in 0..frames {
-                master_l[i] += io.left[i];
-                master_r[i] += io.right[i];
+            let route = self.bus_routes.route_mut(b);
+            if route.to.is_none() && route.left == 0 {
+                for i in 0..frames {
+                    master_l[i] += io.left[i];
+                    master_r[i] += io.right[i];
+                }
+                continue;
             }
+            // Into another bus, which is rendered later: taken out of the sums first, as the
+            // sound goes back into them.
+            let (out_l, out_r) = (&mut out_l[..frames], &mut out_r[..frames]);
+            out_l.copy_from_slice(io.left);
+            out_r.copy_from_slice(io.right);
+            let targets = Targets {
+                master: [&mut *master_l, &mut *master_r],
+                buses: &mut self.bus_sums,
+                span: 0..frames,
+                fade,
+            };
+            targets.route(route, out_l, out_r);
         }
-        let sums = sums.as_chunks_mut::<2>().0;
-        for ((strip, [left, right]), meter) in (self.returns.iter_mut())
-            .zip(sums)
+        let mut live = 0u8;
+        for (b, ((strip, [left, right]), meter)) in (self.returns.iter_mut())
+            .zip(self.return_sums.iter_mut())
             .zip(&self.meters.returns)
+            .enumerate()
         {
+            // A return nothing was sent to has no sound of this piece; it still runs while
+            // it holds effects, for their tails.
+            if self.returns_fed & (1 << b) == 0 {
+                if !strip.holds_effects() {
+                    strip.rest();
+                    continue;
+                }
+                left[..frames].fill(0.0);
+                right[..frames].fill(0.0);
+            }
+            live |= 1 << b;
             let mut io = Io {
                 left: &mut left[..frames],
                 right: &mut right[..frames],
@@ -3883,6 +3949,8 @@ impl Engine {
                 master_r[i] += io.right[i];
             }
         }
+
+        self.returns_live = live;
 
         let ramp = ramp_frames(self.sample_rate);
         (self.master_auto).level(&mut self.master_strip, master_l, master_r, ramp);
@@ -4109,7 +4177,7 @@ impl Mono {
 
 /// One stretch of the master, and what it takes to render a track into it.
 struct Mix<'a> {
-    scratch: &'a mut [Box<[f32]>; 6],
+    scratch: &'a mut [Box<[f32]>; 8],
     retired: &'a mut Producer<Box<dyn Instrument>>,
     retired_effects: &'a mut Producer<Box<dyn Effect>>,
     fade_frames: u32,
@@ -4127,8 +4195,8 @@ struct Mix<'a> {
     ctx: EffectContext,
     master_l: &'a mut [f32],
     master_r: &'a mut [f32],
-    /// The same stretch of what goes to return A and to return B.
-    returns: [[&'a mut [f32]; 2]; 2],
+    /// What goes to each return, over the piece; the stretch is `span` of it.
+    returns: Sent<'a>,
     /// What goes to the bus of each folder, over the piece; the stretch is `span` of it.
     buses: &'a mut [[Box<[f32]>; 2]],
     span: std::ops::Range<usize>,
@@ -4148,7 +4216,7 @@ impl Mix<'_> {
     /// `index`: the track's number, for what its sequence and clips may do now.
     fn add(&mut self, track: &mut Track, meter: Option<&[AtomicU32; 2]>, index: usize) {
         let frames = self.master_l.len();
-        let [left, right, old_l, old_r, dry_l, dry_r] = &mut *self.scratch;
+        let [left, right, old_l, old_r, dry_l, dry_r, pre_l, pre_r] = &mut *self.scratch;
         let (left, right) = (&mut left[..frames], &mut right[..frames]);
         let aside_fading = track.aside_left > 0;
         let fading = track.fade_left > 0 || aside_fading;
@@ -4230,6 +4298,14 @@ impl Mix<'_> {
             clock: self.clock,
         });
         track.strip.inserts(&mut io, self.retired_effects, auto);
+        // The sound before the fader, for the sends taken there. What a frozen track
+        // would give in place of its instrument and slots comes in right here (M7).
+        let pre = track.strip.wants_pre().then(|| {
+            let (pre_l, pre_r) = (&mut pre_l[..frames], &mut pre_r[..frames]);
+            pre_l.copy_from_slice(left);
+            pre_r.copy_from_slice(right);
+            (pre_l, pre_r)
+        });
         let (mut peak, finite) = Mix::level(track, left, right, self.ticks, self.ramp_frames);
         // An instrument that gives something that is not a number is left out of the sums:
         // one track must not take the master and the returns with it, nor the tracks that
@@ -4244,13 +4320,18 @@ impl Mix<'_> {
             key_r[..frames].copy_from_slice(right);
             self.written.insert(index);
         }
+        let mut pre = pre;
         if !track.heard.steady() {
             peak = [0.0; 2];
-            for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            for i in 0..frames {
                 let heard = track.heard.next();
-                *l *= heard;
-                *r *= heard;
-                peak = [peak[0].max(l.abs()), peak[1].max(r.abs())];
+                left[i] *= heard;
+                right[i] *= heard;
+                if let Some((pre_l, pre_r)) = pre.as_mut() {
+                    pre_l[i] *= heard;
+                    pre_r[i] *= heard;
+                }
+                peak = [peak[0].max(left[i].abs()), peak[1].max(right[i].abs())];
             }
         } else if track.heard.silent() {
             track.route.left = 0;
@@ -4267,8 +4348,21 @@ impl Mix<'_> {
             fade: self.fade_frames,
         };
         targets.route(&mut track.route, left, right);
-        for (bus, into) in self.returns.iter_mut().enumerate() {
-            Mix::send(track, bus, left, right, into, self.ticks, self.ramp_frames);
+        let pre = pre.as_ref().map(|(l, r)| [&l[..], &r[..]]);
+        let sound = Sound {
+            post: [left, right],
+            pre,
+            span: self.span.clone(),
+        };
+        for bus in 0..RETURNS {
+            Mix::send(
+                track,
+                bus,
+                &sound,
+                &mut self.returns,
+                self.ticks,
+                self.ramp_frames,
+            );
         }
     }
 
@@ -4307,35 +4401,77 @@ impl Mix<'_> {
     fn send(
         track: &mut Track,
         bus: usize,
-        left: &[f32],
-        right: &[f32],
-        [to_l, to_r]: &mut [&mut [f32]; 2],
+        sound: &Sound<'_>,
+        returns: &mut Sent<'_>,
         ticks: &[f64],
         ramp: u32,
     ) {
+        let frames = sound.post[0].len();
         let Some(set) = track.auto.as_deref_mut().filter(|set| set.has_send(bus)) else {
             if std::mem::take(&mut track.sends_steered[bus]) {
                 let hand = track.strip.hand_send(bus);
                 track.strip.steer_send(bus, hand, ramp);
             }
-            track.strip.send(bus, left, right, [to_l, to_r]);
+            if track.strip.sends_to(bus) {
+                let into = returns.open(bus, sound.span.clone());
+                track.strip.send(bus, sound.post, sound.pre, into);
+            } else {
+                track.strip.send_rests(bus);
+            }
             return;
         };
         track.sends_steered[bus] = true;
         for (k, tick) in ticks.iter().enumerate() {
             let from = k * MIX_STEP;
-            if from >= left.len() {
+            if from >= frames {
                 break;
             }
-            let to = (from + MIX_STEP).min(left.len());
+            let to = (from + MIX_STEP).min(frames);
             let hand = track.strip.hand_send(bus);
             let gain = set.send(bus, *tick, to - from, ramp as f32, hand);
             track.strip.steer_send(bus, gain, (to - from) as u32);
-            let into = [&mut to_l[from..to], &mut to_r[from..to]];
-            track
-                .strip
-                .send(bus, &left[from..to], &right[from..to], into);
+            if !track.strip.sends_to(bus) {
+                track.strip.send_rests(bus);
+                continue;
+            }
+            let at = sound.span.start;
+            let into = returns.open(bus, at + from..at + to);
+            let post = sound.post.map(|side| &side[from..to]);
+            let pre = sound.pre.map(|pre| pre.map(|side| &side[from..to]));
+            track.strip.send(bus, post, pre, into);
         }
+    }
+}
+
+/// A track's sound over a stretch, for its sends: after its fader and pan, and before them
+/// when some send is taken there.
+struct Sound<'a> {
+    post: [&'a [f32]; 2],
+    pre: Option<[&'a [f32]; 2]>,
+    /// The stretch, in the piece.
+    span: std::ops::Range<usize>,
+}
+
+/// What the tracks send to the returns over a piece.
+struct Sent<'a> {
+    sums: &'a mut [[Box<[f32]>; 2]],
+    /// The returns that hold sound of this piece; the others hold what an earlier one left.
+    fed: &'a mut u8,
+    /// The frames of the piece.
+    piece: usize,
+}
+
+impl Sent<'_> {
+    /// The frames `span` of return `bus` to add to; a return nothing went to yet in this
+    /// piece is silent first.
+    fn open(&mut self, bus: usize, span: std::ops::Range<usize>) -> [&mut [f32]; 2] {
+        let [l, r] = &mut self.sums[bus];
+        if *self.fed & (1 << bus) == 0 {
+            *self.fed |= 1 << bus;
+            l[..self.piece].fill(0.0);
+            r[..self.piece].fill(0.0);
+        }
+        [&mut l[span.clone()], &mut r[span]]
     }
 }
 

@@ -3,10 +3,16 @@
      Meters are one surface in this box's WebGL region mixerMeters (docs/architecture.md 19-5). With more than 10 tracks, at 30 Hz, the left and right halves are drawn one frame each (gl/engine.ts, architecture 7).
      Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user:2026-11-19).
      A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)).
-     Round 13 P1: each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return). -->
+     Round 13 P1: each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return).
+     Round 14 M1: one return strip for each return of the song (A and B always, up to H), a 「＋」 after them that adds one, and the list of a return's
+     heading that adds or takes away; every track has a send row for each return; with a folder in the song, tracks and folders have 「出し先」. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { InsertRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
+  import type { InsertRef, OutputRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
+  import { busIndex, SEND_BUSES } from "../../bridge/sends";
+  import { MAX_RETURNS } from "../../bridge/types";
+  import { tip } from "../../lib/tip.svelte";
+  import { busLetter, outputName as outName, outputRows, returnRows } from "./sends";
   import { glRegion } from "../../gl/slot";
   import HScrollbar from "../../lib/HScrollbar.svelte";
   import { current, send } from "../../state/app.svelte";
@@ -63,13 +69,13 @@
     return {
       gain: lookOf(track, { kind: "volume" }),
       pan: lookOf(track, { kind: "pan" }),
-      sends: [lookOf(track, { kind: "send", bus: "a" }), lookOf(track, { kind: "send", bus: "b" })],
+      sends: SEND_BUSES.map((bus) => lookOf(track, { kind: "send", bus })),
       row: autoRow,
       restore: volume?.resting && !busy ? () => send({ type: "restoreLane", home: { kind: "track", track: track.id }, target: { kind: "volume" } }) : null,
     };
   }
   /** Returns have no lanes (A-19, item 7). Only the row under the value is shown, to keep the heights equal. */
-  const noAuto = $derived<StripAuto>({ gain: null, pan: null, sends: [null, null], row: autoRow, restore: null });
+  const noAuto = $derived<StripAuto>({ gain: null, pan: null, sends: [], row: autoRow, restore: null });
   /** The master has a lane of its volume only (round 12 M5): the fader follows it as a track's does, and the mark by the value makes it. */
   const master = $derived(masterOwner(song.master));
   const masterAuto = $derived.by((): StripAuto => {
@@ -90,11 +96,11 @@
     const pos = look === "moving" ? shownPosition(track.id, { kind: "pan" }) : null;
     return pos === null ? track.pan : panAt(pos);
   }
-  function shownSends(track: TrackView, auto: StripAuto): [number | null, number | null] {
-    return BUSES.map((bus, i) => {
+  function shownSends(track: TrackView, auto: StripAuto): TrackView["sends"] {
+    return SEND_BUSES.map((bus, i) => {
       const pos = auto.sends[i] === "moving" ? shownPosition(track.id, { kind: "send", bus }) : null;
       return pos === null ? track.sends[i]! : fracToDb(pos);
-    }) as [number | null, number | null];
+    }) as TrackView["sends"];
   }
   /** The newest value on the lane line for the fader value text (every frame). undefined when not moving. */
   function liveValues(track: LaneOwner, auto: StripAuto): { gainDb?: number | null } {
@@ -104,7 +110,28 @@
   const sameStrip = (a: StripRef, b: StripRef) => JSON.stringify(a) === JSON.stringify(b);
   const slotOf = (strip: StripRef, sel: InsertRef | null) => (sel && sameStrip(sel.strip, strip) ? sel.slot : null);
   const off = { on: false, usable: false, run: () => {} };
-  const BUSES = ["a", "b"] as const;
+  /** The returns the song has, by their letters: a send row for each on every track. */
+  const buses = $derived(song.returns.map((r) => r.bus));
+  const returnsFull = $derived(song.returns.length >= MAX_RETURNS);
+
+  // ---- 「出し先」 (round 14 M1): shown while the song has a folder, the only thing beside the master a strip can go to ----
+  const outRow = $derived(song.folders.length > 0);
+  function outOf(now: OutputRef, blocked: readonly number[], command: (to: OutputRef) => Parameters<typeof send>[0]) {
+    const name = outName(song, now);
+    return {
+      text: t("mixer.outToShort", { name }),
+      label: t("mixer.outTo", { name }),
+      usable: !busy,
+      open: (e: MouseEvent) => {
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        openContextMenu(r.left, r.bottom, outputRows(app, now, blocked, command, send));
+      },
+    };
+  }
+  function returnMenu(e: MouseEvent, bus: (typeof SEND_BUSES)[number]): void {
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, returnRows(app, bus, send));
+  }
 
   /**
    * During audition for a replace, the auditioned instrument's name is in accent (as in the track head).
@@ -214,7 +241,10 @@
           slots={track.slots}
           selectedSlot={slotOf(strip, selected)}
           windowSlots={windowSlots(strip)}
-          sends={{ track: track.id, dbs: shownSends(track, auto), homes: track.sendDefaults }}
+          sends={{ track: track.id, buses, dbs: shownSends(track, auto), homes: track.sendDefaults, pre: track.sendsPre }}
+          sendRows={buses.length}
+          {outRow}
+          out={outOf(track.output, [], (to) => ({ type: "setTrackOutput", track: track.id, to }))}
           pan={shownPan(track, auto.pan)}
           gainDb={shownGain(track, auto.gain)}
           meter={{ track: track.number }}
@@ -240,6 +270,9 @@
           selectedSlot={slotOf(strip, selected)}
           windowSlots={windowSlots(strip)}
           sends={null}
+          sendRows={buses.length}
+          {outRow}
+          out={outOf(folder.output, folder.outputBlocked, (to) => ({ type: "setFolderOutput", folder: folder.id, to }))}
           pan={folder.pan}
           gainDb={folder.gainDb}
           meter={{ folder: i }}
@@ -249,23 +282,26 @@
           auto={noAuto}
         />
       {/each}
-      {#each BUSES as bus, i (bus)}
-        {@const ret = song.returns[i]!}
+      {#each song.returns as ret (ret.bus)}
+        {@const bus = ret.bus}
         {@const strip: StripRef = { kind: "return", bus }}
         {@const top = ret.slots.find((e) => e !== null)}
         <Strip
           {strip}
-          mark={t(bus === "a" ? "mixer.sendA" : "mixer.sendB")}
+          mark={busLetter(bus)}
           name={top ? returnEffectName(top, app.library) : ""}
           color="var(--color-gray-8)"
-          frame={{ text: t("mixer.returnOf", { bus: t(bus === "a" ? "mixer.sendA" : "mixer.sendB") }) }}
+          frame={{ text: t("mixer.returnOf", { bus: busLetter(bus) }) }}
           slots={ret.slots}
           selectedSlot={slotOf(strip, selected)}
           windowSlots={windowSlots(strip)}
           sends={null}
+          sendRows={buses.length}
+          {outRow}
+          headMenu={(e) => returnMenu(e, bus)}
           pan={ret.pan}
           gainDb={ret.gainDb}
-          meter={{ ret: bus }}
+          meter={{ ret: busIndex(bus) }}
           mute={{ on: ret.muted, usable: true, run: () => send({ type: "toggleReturnMute", bus }) }}
           solo={off}
           arm={off}
@@ -273,6 +309,16 @@
           {voiceRows}
         />
       {/each}
+      <div class="add-return">
+        <button
+          class="m-btn add"
+          aria-label={t("mixer.addReturn")}
+          aria-disabled={busy || returnsFull || undefined}
+          data-test="mixer-add-return"
+          use:tip={returnsFull ? t("mixer.returnsFull", { max: MAX_RETURNS }) : t("mixer.addReturn")}
+          onclick={() => !busy && !returnsFull && send({ type: "addReturn" })}>{t("mixer.addReturnShort")}</button
+        >
+      </div>
       <Strip
         strip={{ kind: "master" }}
         mark=""
@@ -283,6 +329,8 @@
         selectedSlot={slotOf({ kind: "master" }, selected)}
         windowSlots={windowSlots({ kind: "master" })}
         sends={null}
+        sendRows={buses.length}
+        {outRow}
         pan={song.master.pan}
         gainDb={shownGain(master, masterAuto.gain)}
         meter="master"
@@ -319,5 +367,19 @@
     display: flex;
     width: max-content;
     min-height: 100%;
+  }
+  /* 「＋」 after the last return: a narrow column of the returns' gray, the button at the height of the headings. */
+  .add-return {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    padding: 0 var(--space-1);
+    background: var(--color-gray-2);
+    border-right: var(--line-hair) solid var(--color-line-thin);
+  }
+  .add {
+    height: var(--size-row);
+    min-width: var(--size-row);
+    padding: 0;
   }
 </style>

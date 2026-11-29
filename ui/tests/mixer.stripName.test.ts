@@ -8,8 +8,8 @@ const song = (returnA: (EffectKind | null)[]) =>
   ({
     tracks: [{ id: 7, number: 2, name: "ベース" }],
     returns: [
-      { gainDb: 0, pan: 0, muted: false, slots: slots(returnA) },
-      { gainDb: 0, pan: 0, muted: false, slots: slots(["delay", null, null, null]) },
+      { bus: "a", gainDb: 0, pan: 0, muted: false, slots: slots(returnA) },
+      { bus: "b", gainDb: 0, pan: 0, muted: false, slots: slots(["delay", null, null, null]) },
     ],
   }) as unknown as SongView;
 

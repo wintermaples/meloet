@@ -69,6 +69,13 @@ pub enum EditError {
     BadCurve,
     /// A shape that cannot be put in: see [`crate::automation::insert_shape`].
     BadShape,
+    // round 14 M1
+    /// No return of that letter.
+    NoSuchReturn,
+    /// The song has [`crate::mixer::MAX_RETURNS`] returns already.
+    TooManyReturns,
+    /// The bus of a folder would get its own sound back.
+    OutputLoop,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.
@@ -668,13 +675,15 @@ fn add_track_of(
     doc.tracks.insert(
         at,
         Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             id,
             name,
             color: TrackColor::for_index(at),
             kind,
             sends: match kind {
                 TrackKind::Keys => mixer::new_track_sends(&instrument),
-                TrackKind::Vocal { .. } => [mixer::Gain::SILENT; 2],
+                TrackKind::Vocal { .. } => mixer::NO_SENDS,
             },
             instrument,
             channel: Channel::default(),

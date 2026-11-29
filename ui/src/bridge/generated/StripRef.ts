@@ -2,6 +2,7 @@
 import type { SendBus } from "./SendBus";
 
 /**
- * A strip of the mixer. The returns are always these two, and there is one master.
+ * A strip of the mixer. The returns are those of `SongView::returns`, and there is one
+ * master.
  */
 export type StripRef = { "kind": "track", id: number, } | { "kind": "return", bus: SendBus, } | { "kind": "master" } | { "kind": "folder", id: number, };

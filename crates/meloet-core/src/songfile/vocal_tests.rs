@@ -94,7 +94,7 @@ pub(super) fn vocal_song() -> Song {
             input: VocalInput::Stereo12,
         },
         instrument: InstrumentRef::SINE,
-        sends: [Gain::SILENT; 2],
+        sends: meloet_model::NO_SENDS,
         clips: vec![
             clip(
                 41,

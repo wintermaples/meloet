@@ -59,6 +59,8 @@ mod r14_f2;
 mod r14_r1;
 // round 14 M11
 mod r14_m11;
+// round 14 M1
+mod r14_m1;
 
 use serde::{Deserialize, Serialize};
 
@@ -132,6 +134,7 @@ pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
+pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
@@ -519,8 +522,8 @@ pub enum Command {
         pan: i32,
         commit: bool,
     },
-    /// How much of a track goes to return A or B, taken after its fader and pan. `db` as in
-    /// `SetGain`.
+    /// How much of a track goes to a return, taken after its fader and pan or before them
+    /// (`SetSendPre`). `db` as in `SetGain`. Nothing for a return the song does not have.
     SetSend {
         track: u32,
         bus: SendBus,
@@ -2309,6 +2312,37 @@ pub enum Command {
     },
     /// The box closes (its ✕, Esc in the turn of `Back`): the sound is the song's again.
     EndCompare,
+    // round 14 M1
+    /// 「リターンを足す」: a new return on the first free letter (C to H), at 0 dB, in the
+    /// middle, with no effects; one step. `StatusMessage::TooManyReturns` at `MAX_RETURNS`.
+    AddReturn,
+    /// 「リターンを消す」: the return goes with its effects, and every track's send to it and
+    /// the lanes of those sends with it; one step. Nothing for A and B, which stay, and for
+    /// a return the song does not have.
+    RemoveReturn {
+        bus: SendBus,
+    },
+    /// 「フェーダーの前から送る」 (`pre`) and 「フェーダーの後から送る」: where the send of
+    /// `track` to `bus` is taken, before the track's fader and pan (after its inserts) or
+    /// after them; one step.
+    SetSendPre {
+        track: u32,
+        bus: SendBus,
+        pre: bool,
+    },
+    /// 「出し先」 of a track: where its sound goes after its fader, pan and sends; one step
+    /// (「出し先を変える」). The rows of the arrange do not change: the track stays in its
+    /// folder, or in none.
+    SetTrackOutput {
+        track: u32,
+        to: OutputRef,
+    },
+    /// 「出し先」 of a folder's bus. A way that would bring the bus its own sound back is
+    /// refused (`StatusMessage::OutputLoop`; `FolderView::output_blocked` lists them).
+    SetFolderOutput {
+        folder: u32,
+        to: OutputRef,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2473,7 +2507,8 @@ pub enum ValueField {
     Jitter,
 }
 
-/// A strip of the mixer. The returns are always these two, and there is one master.
+/// A strip of the mixer. The returns are those of `SongView::returns`, and there is one
+/// master.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -2497,13 +2532,20 @@ pub enum StripRef {
     },
 }
 
-/// Send A and send B, and the returns they go to.
+/// The sends and the returns they go to. A and B are always there; C to H once added
+/// (`Command::AddReturn`, round 14 M1), each keeping its letter until taken away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SendBus {
     A,
     B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
 }
 
 /// An insert slot of a strip. `slot` counts from 0, top first ("インサート 1" is 0).
@@ -2870,8 +2912,9 @@ pub struct SongView {
     /// longer shows it; it shows the track name).
     pub note_count: u32,
     pub tracks: Vec<TrackView>,
-    /// Return A, then return B.
-    pub returns: [ReturnView; 2],
+    /// The returns the song has, in the order of their letters: A and B always, then those
+    /// of C to H that were added (at most `MAX_RETURNS` in all).
+    pub returns: Vec<ReturnView>,
     pub master: MasterView,
     /// The selected track, by `TrackView::id` (B-70: its header is gray.4). `SelectTrack`,
     /// and a click on a clip, change it. `None` only when the song has no tracks.
@@ -2958,11 +3001,18 @@ pub struct TrackView {
     pub gain_db: Option<f32>,
     /// -100 (all left) to 100 (all right), 0 the middle.
     pub pan: i8,
-    /// How much goes to return A and to return B, as `gain_db`.
-    pub sends: [Option<f32>; 2],
+    /// How much goes to each return, as `gain_db`: A first, by the place of the letter
+    /// (`None` for a return the song does not have).
+    pub sends: [Option<f32>; MAX_RETURNS],
     /// What Home puts the sends at (spec 3, 86-7): the amounts a new track with this sound
     /// starts with.
-    pub send_defaults: [Option<f32>; 2],
+    pub send_defaults: [Option<f32>; MAX_RETURNS],
+    // round 14 M1
+    /// The sends taken before the fader and pan (`Command::SetSendPre`), as `sends`.
+    pub sends_pre: [bool; MAX_RETURNS],
+    /// Where the sound goes after the fader: the bus of its folder or the master, unless
+    /// the person chose (`Command::SetTrackOutput`).
+    pub output: OutputRef,
     pub slots: SlotsView,
     /// Saved with the song (`ToggleMute`).
     pub muted: bool,
@@ -3005,6 +3055,9 @@ pub struct PluginKeyName {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ReturnView {
+    // round 14 M1
+    /// Its letter: what `StripRef::Return` and the sends name it by.
+    pub bus: SendBus,
     pub gain_db: Option<f32>,
     pub pan: i8,
     /// Saved with the song (`ToggleReturnMute`).
@@ -4860,6 +4913,12 @@ pub enum StatusMessage {
     RecordingTracks {
         count: u32,
     },
+    // round 14 M1
+    /// `Command::SetFolderOutput`: the bus would get its own sound back, so its output stays
+    /// as it was.
+    OutputLoop,
+    /// `Command::AddReturn`: the song has `MAX_RETURNS` returns already.
+    TooManyReturns,
 }
 
 /// The selected notes of the piano roll, for the status line.

@@ -125,7 +125,8 @@ impl Rig {
     fn sends(&mut self, track: usize, a: f32, b: f32) {
         self.send(EngineCommand::SetSends {
             track,
-            sends: [a, b],
+            sends: meloet_engine::sends_ab(a, b),
+            pre: 0,
         });
     }
 
@@ -411,7 +412,7 @@ fn an_effect_fades_in_and_out_over_10_ms_and_comes_back_on_the_ring() {
     let lost = rig.fx(Op::Add, 1.0);
     rig.effect(MixStrip::Track(0), INSERT_SLOTS, lost);
     let lost = rig.fx(Op::Add, 1.0);
-    rig.effect(MixStrip::Return(2), 0, lost);
+    rig.effect(MixStrip::Return(meloet_engine::RETURNS), 0, lost);
     near(rig.settled(), (0.1, 0.2));
     assert_eq!(rig.parts.handle.drop_retired(), 2);
     rig.check_rules();

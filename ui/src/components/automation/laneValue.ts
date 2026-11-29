@@ -3,6 +3,7 @@
 // The screen works out the value on the line itself from the points and the play line position (values are not streamed).
 
 import type { AutoTarget, LaneHome, LaneName, LanePoints, LaneRef, LaneView, MasterView, TrackView } from "../../bridge";
+import { busIndex, sendsOf } from "../../bridge/sends";
 import { EFFECT_PARAMS, type EffectParam } from "../../bridge/types";
 import { t } from "../../text";
 import { dbToFrac, faderText, fracToDb, panText } from "../mixer/scale";
@@ -68,7 +69,7 @@ export const masterOwner = (master: MasterView): LaneOwner => ({
   lanes: master.lanes,
   gainDb: master.gainDb,
   pan: master.pan,
-  sends: [null, null],
+  sends: sendsOf(null, null),
   muted: false,
   slots: master.slots,
 });
@@ -157,7 +158,7 @@ export function handPosition(track: LaneOwner, target: AutoTarget, values: reado
     case "pan":
       return panPosition(track.pan);
     case "send":
-      return dbToFrac(track.sends[target.bus === "a" ? 0 : 1]);
+      return dbToFrac(track.sends[busIndex(target.bus)] ?? null);
     case "mute":
       return track.muted ? 1 : 0;
     case "insert": {
@@ -182,7 +183,8 @@ export type AutoLook = "moving" | "resting" | null;
 export interface StripAuto {
   gain: AutoLook;
   pan: AutoLook;
-  sends: readonly [AutoLook, AutoLook];
+  /** By the place of the send's letter (`busIndex`). */
+  sends: readonly AutoLook[];
   /** Whether to show the line below the fader value (if any track has a gain lane, it is shown in every strip so the heights line up). */
   row: boolean;
   /** 「もどす」 for the gain lane. */

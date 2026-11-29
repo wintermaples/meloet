@@ -76,7 +76,7 @@ fn the_song_to_render_has_only_the_clips_and_a_strip_that_does_nothing() {
     assert_eq!(t.clips, first_two.clips);
     assert!(!t.muted && t.automation.is_empty() && t.voice.is_none());
     assert_eq!(t.channel, Channel::default());
-    assert_eq!(t.sends, [Gain::SILENT; 2]);
+    assert_eq!(t.sends, meloet_model::NO_SENDS);
     assert_eq!(*alone.master, Channel::default());
     assert!(alone.master_lanes.is_empty() && alone.folders.is_empty());
     assert!(alone.returns.iter().all(|r| r.muted));

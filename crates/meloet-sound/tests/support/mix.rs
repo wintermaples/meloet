@@ -81,7 +81,8 @@ impl Song {
             if mixer {
                 song.send(EngineCommand::SetSends {
                     track,
-                    sends: [gain(-15.0), gain(-20.0)],
+                    sends: meloet_engine::sends_ab(gain(-15.0), gain(-20.0)),
+                    pre: 0,
                 });
             }
             song.block(64);

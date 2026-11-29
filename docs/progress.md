@@ -579,6 +579,15 @@ Order (the lead's decision, by what each stands on):
 4. Wave 4: R8, R9, N1, N2, E1, E11, E12, M12, O2, F3, F5, X2, X4, X6, X7.
 5. Wave 5, the AI link: AI1, AI3, AI4, N7.
 
+Wave 1 merged (2026-11-29): the track limit (27-1), E7 (27-2), F1 (27-3), E2 (27-4), X1 (27-5); `scripts/check-all.sh` passed on `6f286388`. Step names are now 143. Not tried in the real app: the agent user could not open the owner's screen and sound (`/run/user/1000`), so the 64/128/1024 measurements in the real app wait (commands in `docs/measurements/2026-11-29-round14-tracks.md`). The made-up texts and the questions are in `docs/spec/open-questions.md`, B-99.
+
+Follow-ups noted by the wave 1 helpers (not done):
+- Tracks: `sync_seats` and `Seats::of` are quadratic in tracks (1.6 ms a step at 1024); each mixer strip's `bind:clientHeight` lays out on mount (about 1.2 s for 1024); the whole `song` (0.7 MB at 1024) is sent on every change; the mixer's `place()` filters every slot each frame; stems of 1024 tracks have no free-space check.
+- E7: no slash or 6th chords; the scale lock does not follow key changes; no AI tools (AI1); chords not in MIDI export; the fake does not read or follow.
+- F1: the clip rows' "usable" rules are copied from `Arrange.svelte`'s `clipMenu`; jumps stop at 50 rows without saying so; recent ids live only while the page lives.
+- E2: the AI's `put_points` does not read or write curves; curves go to plugins as points every 64 frames; CC lanes of the piano roll have no curves; Alt drag is not in the key list; the fake does nothing for shapes and scaling.
+- X1: a second import with meter changes may shift bars in rare mixes (only the main forms tested); the fake adds no tracks.
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

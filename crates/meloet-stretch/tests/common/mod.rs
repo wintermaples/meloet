@@ -1,6 +1,8 @@
 //! Shared by the tests: sounds, rendering from memory, and simple measurements.
 #![allow(dead_code)]
 
+pub mod voice;
+
 use meloet_stretch::{Follower, Preset, RenderError, Stretcher, render};
 use std::convert::Infallible;
 use std::f64::consts::TAU;

@@ -342,6 +342,45 @@ fn a_take_with_fixes_is_made_and_its_fixes_are_in_the_key() {
 }
 
 #[test]
+fn a_voice_at_its_own_speed_and_pitch_is_made_by_its_own_engine() {
+    use meloet_model::{BlobFix, ScaleMode, fix_pitch, set_clip_tune_strength};
+    let (doc, track) = ramped();
+    let (doc, clip) = record(&doc, track, BAR, BAR);
+    let take = doc.clip(clip).unwrap().1.active_audio().unwrap().take.id;
+    let fix = BlobFix {
+        from: 48_000,
+        to: 96_000,
+        cents: -100,
+        flatten: 0,
+    };
+    let fixed = fix_pitch(&doc, clip, take, vec![fix]).unwrap().0.doc;
+    let tuned = set_clip_tune_strength(&doc, clip, 60, 0, ScaleMode::Major)
+        .unwrap()
+        .doc;
+    for doc in [&fixed, &tuned] {
+        let made = plan_of(doc, clip, RATE).unwrap();
+        let (_, c) = doc.clip(clip).unwrap();
+        let feed = feed_clip(&TempoMap::new(&doc.timeline), RATE, c).unwrap();
+        assert_eq!(made.voice_frame(), Some(feed.file_frame));
+        // Transposed as well, the stretcher makes all of it; that is other audio.
+        let up = set_clip_semitones(doc, clip, 2).unwrap().doc;
+        let pitched = plan_of(&up, clip, RATE).unwrap();
+        assert_eq!(pitched.voice_frame(), None);
+        assert_ne!(pitched.key, made.key);
+        let cents = set_clip_cents(doc, clip, 10).unwrap().doc;
+        assert_eq!(plan_of(&cents, clip, RATE).unwrap().voice_frame(), None);
+    }
+    // Stretched to the song as well: the stretcher.
+    let (e, _) = set_source_tempo(&fixed, clip, tempo(12_000)).unwrap();
+    let followed = plan_of(&e.doc, clip, RATE).unwrap();
+    assert!(matches!(followed.place, Place::Follow { .. }) && !followed.fixes.is_empty());
+    assert_eq!(followed.voice_frame(), None);
+    // A clip that is only transposed is not a voice to the engine.
+    let up = set_clip_semitones(&doc, clip, 2).unwrap().doc;
+    assert_eq!(plan_of(&up, clip, RATE).unwrap().voice_frame(), None);
+}
+
+#[test]
 fn the_key_is_what_the_audio_is_made_from_and_nothing_else() {
     let (doc, track) = ramped();
     let (doc, clip) = record(&doc, track, 0, BAR);

@@ -560,7 +560,8 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - V3 × P2: when a voice preset puts the person's inserts back after its chain, does a slot's key move with them? (not checked). `drop_voice_previews` also drops plain parameter previews of the same insert.
 - P2: bounce (A7) with keys not checked; no sidechain mark on the strip; a plugin with latency after a keyed compressor delays the key.
 - W4: the first chord that makes a new clip makes the roll fit its view again; the `drumRoll` scene's still picture is still out of line (timing).
-- V5: the pitch is found twice (screen and render).
+- V5: the pitch is found twice (screen and render; the render's part is only around the fixes now, 26-16).
+- The voice's own pitch engine (26-16, 2026-11-29): 「音程を直す」 and 「音程を寄せる」 of a clip at its file's own speed and pitch are made by pitch-synchronous overlap-add written in `meloet-stretch/src/psola.rs`, not by the stretcher; unmoved parts are the file's samples. Not heard by a person yet (the listening set is made by `examples/voice_ab.rs`). Open: a clip that also follows the tempo or is transposed still goes through the stretcher (with a tonality limit and the detector's pitch for the formant step); the maker waits 0.3 s (`SETTLE`) before it makes anything, which is now most of the wait after one moved note; `render_voice` holds the whole clip in memory; on noisy recordings where the detector is an octave off the marks can be wrong for a moment.
 - P11: no limit on the number of favorites (file size, fsync on the core thread); no time limit on asking a plugin for its state (`Favorites::waiting`); CSS subgrid not checked on WebKitGTK.
 - P3: audio tracks' `SetStream(None)` cuts abruptly (older).
 - P4 with P1: 「通さない」 keeps the folder buses (only the master is left out); not tested.

@@ -852,6 +852,17 @@
         return plain("msg.outputLoop");
       case "tooManyReturns":
         return plain("msg.tooManyReturns", { max: MAX_RETURNS });
+      // round 14 M7
+      case "freezeBlocked":
+        return plain(`freeze.blocked.${m.why}`);
+      case "frozenTrack":
+        return plain("msg.frozenTrack", { track: track(m.track) });
+      case "freezeFailed":
+        return plain("msg.freezeFailed", { track: track(m.track) });
+      case "frozenLost":
+        return plain("msg.frozenLost", { count: m.count });
+      case "stoodIn":
+        return plain(m.why === "pluginDown" ? "msg.stoodInPlugin" : "msg.stoodInOverload", { count: m.count });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

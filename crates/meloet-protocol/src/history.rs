@@ -349,6 +349,11 @@ pub enum StepName {
     SnapVoice,
     /// `Command::AlignVoiceBlobs`, 「主旋律にそろえる」.
     AlignVoice,
+    // round 14 M7
+    /// `Command::SetFrozen` with `on`: 「（何を）」 the track (`StepWhat::Track`).
+    Freeze,
+    /// `Command::SetFrozen` without `on`, as `Freeze`.
+    Unfreeze,
 }
 
 impl StepName {
@@ -519,6 +524,8 @@ impl StepName {
             MoveVoiceTime,
             SnapVoice,
             AlignVoice,
+            Freeze,
+            Unfreeze,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -676,7 +683,9 @@ impl StepName {
                 | SetOutput
                 | MoveVoiceTime
                 | SnapVoice
-                | AlignVoice => {}
+                | AlignVoice
+                | Freeze
+                | Unfreeze => {}
             }
         }
         all

@@ -6,6 +6,7 @@ mod audio;
 mod bounce;
 mod buttons;
 mod export;
+mod freeze;
 mod pack;
 mod recovery;
 // round 13 P3
@@ -23,6 +24,7 @@ mod midi_import;
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
+pub(crate) use bounce::is_bake_job;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -978,6 +980,8 @@ pub struct Model {
     audio: audio::AudioSide,
     /// 「音のクリップにする」 (round 12, A7).
     bounce: bounce::BounceSide,
+    /// Round 14 M7: when baked sounds are made and stand in.
+    freeze: freeze::FreezeBaker,
     export: crate::export::Exporting,
     pack: pack::PackSide,
     ai: ai::AiSide,
@@ -1130,6 +1134,7 @@ impl Model {
             monitor_said: false,
             audio: audio::AudioSide::default(),
             bounce: bounce::BounceSide::default(),
+            freeze: freeze::FreezeBaker::default(),
             export: crate::export::Exporting::default().with_artist(settings.export_artist.clone()),
             pack: pack::PackSide::new(settings.pack_fetch),
             ai: ai::AiSide::new(settings.ai_link),
@@ -1306,6 +1311,7 @@ impl Model {
             Input::AudioXruns { count } => {
                 if self.open.is_some() {
                     self.xruns = count;
+                    self.freeze_xruns(count);
                 }
             }
             Input::AudioRetry => {
@@ -1705,6 +1711,9 @@ impl Model {
         self.watch_buffer();
         self.play.sync_silent(&mut effects);
         self.play.sync_target(&mut effects);
+        self.freeze_follow(&mut effects);
+        self.play.sync_freeze(&mut effects);
+        self.freeze_said();
         self.play.sync_mix(&mut effects);
         self.play.sync_plugs(&mut effects);
         self.play.sync_windows(&mut effects);
@@ -1721,6 +1730,9 @@ impl Model {
         self.audio_follow(&mut effects);
         self.midi_follow();
         self.bounce_follow(&mut effects);
+        // A baked sound that was just made is heard at once.
+        self.play.sync_freeze(&mut effects);
+        self.freeze_said();
         self.play.want_voice(&mut effects);
         self.play.want_onsets(&mut effects);
         self.reference_follow(&mut effects);
@@ -3061,6 +3073,8 @@ impl Model {
             Command::SetTrackOutput { track, to } => {
                 self.play.set_track_output(track, to, effects);
             }
+            Command::SetFrozen { track, on } => self.set_frozen(track, on, effects),
+            Command::EndStandIn { track } => self.play.end_stand_in(track),
             Command::SetFolderOutput { folder, to } => {
                 self.say(|p| p.set_folder_output(folder, to, effects));
             }
@@ -3343,6 +3357,7 @@ impl Model {
             self.actual_frames = None;
             self.latencies.clear();
             self.xruns = 0;
+            self.freeze_stream_anew();
             self.input_reset(effects);
         }
     }
@@ -3571,13 +3586,13 @@ impl Model {
                 || self.chords_lane,
         });
         AppState {
-            song: self.with_keyboards(song_view(
+            song: self.with_baking(self.with_keyboards(song_view(
                 &self.play,
                 self.song_file(),
                 &library,
                 &self.catalog,
                 self.input_channels(),
-            )),
+            ))),
             timeline,
             automation: self.play.automation_view(),
             history: self.play.history_view(),
@@ -4038,6 +4053,7 @@ fn song_view(
                     monitor_effects: play.monitor_effects_view(t.id),
                     voice: crate::play::voice_preset::voice_view(t),
                     keys_in: play.keys_in_view(t.id),
+                    freeze: play.freeze_view(t),
                 }
             })
             .collect(),

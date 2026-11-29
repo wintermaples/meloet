@@ -149,6 +149,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
         session: Session {
             armed_vocals: std::collections::BTreeSet::new(),
             keys_in: meloet_model::KeysIn::default(),
+            baked: Vec::new(),
             last_keys: None,
             monitored: std::collections::BTreeSet::new(),
             play_target: Some(TrackId(1)),

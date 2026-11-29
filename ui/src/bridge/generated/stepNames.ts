@@ -156,5 +156,7 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "setOutput",
   "moveVoiceTime",
   "snapVoice",
-  "alignVoice"
+  "alignVoice",
+  "freeze",
+  "unfreeze"
 ];

@@ -337,6 +337,11 @@ export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./gen
 export type { MidiAskView } from "./generated/MidiAskView";
 // Round 14 M11: the box 「聞きくらべ」.
 export type { CompareView } from "./generated/CompareView";
+// round 14 M7
+export type { FreezeBlocked } from "./generated/FreezeBlocked";
+export type { FreezeState } from "./generated/FreezeState";
+export type { FreezeView } from "./generated/FreezeView";
+export type { StandInWhy } from "./generated/StandInWhy";
 // Round 14 E7: the chord lane.
 export type { ChordAt } from "./generated/ChordAt";
 export type { ChordLaneView } from "./generated/ChordLaneView";

@@ -106,6 +106,14 @@ impl Ramp {
         self.left == 0
     }
 
+    pub fn now(&self) -> f32 {
+        self.now
+    }
+
+    pub fn target(&self) -> f32 {
+        self.target
+    }
+
     /// Neither sounding nor about to.
     pub fn silent(&self) -> bool {
         self.now == 0.0 && self.target == 0.0
@@ -903,6 +911,22 @@ impl Strip {
         for send in self.sends.iter_mut().chain(&mut self.pre) {
             send.snap();
         }
+        self.land();
+        for slot in &mut self.slots {
+            slot.fade_left = 0;
+            slot.pass_left = 0;
+            slot.trim.snap();
+            if !retired.is_full()
+                && let Some(old) = slot.old.take()
+            {
+                let _ = retired.push(old);
+            }
+        }
+    }
+
+    /// The slots are where they are going, without the way there and without running: the
+    /// strip of a frozen track (M7). An old effect stays if the ring is full.
+    pub fn slots_rest(&mut self, retired: &mut Producer<Box<dyn Effect>>) {
         self.land();
         for slot in &mut self.slots {
             slot.fade_left = 0;

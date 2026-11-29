@@ -101,26 +101,25 @@ impl Play {
     }
 
     /// The song's audio table, when it is another one than `before` had.
-    pub(super) fn sync_audio_sources(&self, before: &Doc, effects: &mut Vec<Effect>) {
+    pub(super) fn sync_audio_sources(&mut self, before: &Doc, effects: &mut Vec<Effect>) {
         if !Arc::ptr_eq(&self.song.doc.audio, &before.audio) {
             self.send_audio_sources(effects);
         }
     }
 
-    fn send_audio_sources(&self, effects: &mut Vec<Effect>) {
-        effects.push(Effect::Engine(EngineOp::AudioSources {
-            sources: Arc::clone(&self.song.doc.audio),
-        }));
+    fn send_audio_sources(&mut self, effects: &mut Vec<Effect>) {
+        let sources = self.all_audio();
+        effects.push(Effect::Engine(EngineOp::AudioSources { sources }));
     }
 
     /// Another song is on the seats: the audio table, and the vocal clips of every seat.
     /// `fresh`: for an engine that was told of no clips yet, which needs to hear only of
     /// the ones there are.
-    pub(super) fn send_audio(&self, fresh: bool, effects: &mut Vec<Effect>) {
-        let doc = &self.song.doc;
-        if !(fresh && doc.audio.is_empty()) {
+    pub(super) fn send_audio(&mut self, fresh: bool, effects: &mut Vec<Effect>) {
+        if !(fresh && self.song.doc.audio.is_empty()) {
             self.send_audio_sources(effects);
         }
+        let doc = &self.song.doc;
         for (seat, id, _) in self.seats.taken() {
             let clips = doc.track(id).map(|t| audio_clips(t)).unwrap_or_default();
             if !(fresh && clips.is_empty()) {

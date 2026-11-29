@@ -120,6 +120,13 @@ fn the_whole_mixer_never_touches_the_allocator() {
             }
             _ => {}
         }
+        if round % 37 == 5 {
+            // 「フリーズ」 and back (round 14 M7); with no baked sound the track stays live.
+            song.send(EngineCommand::SetFrozen {
+                track: round % TRACKS,
+                on: round % 2 == 1,
+            });
+        }
         if round % 50 == 25 {
             // A tempo map with a ramp and a meter change, made here and swapped in by the
             // engine while the song plays (the delay follows the tempo it is told).

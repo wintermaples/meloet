@@ -62,6 +62,8 @@ mod r14_m11;
 mod r14_r4;
 // round 14 M1
 mod r14_m1;
+// round 14 M7
+mod r14_m7;
 
 use serde::{Deserialize, Serialize};
 
@@ -136,6 +138,7 @@ pub use r14_e7::{
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
+pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
@@ -2386,6 +2389,24 @@ pub enum Command {
     SetVoiceLead {
         track: Option<u32>,
     },
+    // round 14 M7
+    /// The ❄ of a keys track. `on`: 「フリーズ」, one step; the track goes on sounding through
+    /// its instrument and its inserts until its baked sound is made
+    /// (`FreezeState::Preparing`), then the baked sound takes over and its plugins are
+    /// stopped. Without `on`: 「フリーズをとく」, one step; the plugins come back with the
+    /// states they had, and the baked sound goes on sounding until they are loaded. Refused
+    /// with `StatusMessage::FreezeBlocked` for a track with no clip or with an insert that
+    /// listens to another track; nothing for a vocal track.
+    SetFrozen {
+        track: u32,
+        on: bool,
+    },
+    /// The ❄ of a track whose baked sound stands in by itself (`FreezeState::StandIn`): its
+    /// instrument and its inserts sound again, until meloet is started again or the track
+    /// changes. Not a step.
+    EndStandIn {
+        track: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3087,6 +3108,9 @@ pub struct TrackView {
     // round 14 R1
     /// The ● and the keyboard of a keys track; `None` for a vocal track.
     pub keys_in: Option<KeysInView>,
+    // round 14 M7
+    /// The ❄ of a keys track; `None` for a vocal track.
+    pub freeze: Option<FreezeView>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.
@@ -4968,6 +4992,31 @@ pub enum StatusMessage {
     OutputLoop,
     /// `Command::AddReturn`: the song has `MAX_RETURNS` returns already.
     TooManyReturns,
+    // round 14 M7
+    /// `Command::SetFrozen` with `on` on a track that cannot be frozen.
+    FreezeBlocked {
+        why: FreezeBlocked,
+    },
+    /// An intent would have changed what a frozen track sounds like (its notes, its sound,
+    /// its inserts or their lanes): nothing changed.
+    FrozenTrack {
+        track: TrackRef,
+    },
+    /// The baked sound of a frozen track could not be made: the track stays frozen in the
+    /// song and goes on sounding through its instrument and its inserts.
+    FreezeFailed {
+        track: TrackRef,
+    },
+    /// A song was opened whose baked sounds were not found for `count` frozen tracks: those
+    /// are not frozen any more (the song has unsaved changes).
+    FrozenLost {
+        count: u32,
+    },
+    /// The baked sounds of `count` tracks that are not frozen stand in from now on.
+    StoodIn {
+        count: u32,
+        why: StandInWhy,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

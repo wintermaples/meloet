@@ -373,6 +373,8 @@ fn every_step_kind() -> Vec<StepKind> {
         MoveVoiceTime { clip },
         SnapVoice { clip },
         AlignVoice { clip },
+        Freeze { track },
+        Unfreeze { track },
     ];
     for kind in &all {
         match kind {
@@ -537,7 +539,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetFolderOutput { .. }
             | MoveVoiceTime { .. }
             | SnapVoice { .. }
-            | AlignVoice { .. } => {}
+            | AlignVoice { .. }
+            | Freeze { .. }
+            | Unfreeze { .. } => {}
         }
     }
     all

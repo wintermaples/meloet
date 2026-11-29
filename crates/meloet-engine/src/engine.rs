@@ -451,6 +451,21 @@ pub enum EngineCommand {
         folder: usize,
         to: Option<usize>,
     },
+    // round 14 M7
+    /// 「フリーズ」: while `on`, the track's clips ([`EngineCommand::SetClips`]) are its baked
+    /// sound, the sound it gave after its slots. They stand for its instrument and its slots,
+    /// which are not run, and come in right after the slots; fader, pan, sends, key, meter
+    /// and output stay live. One goes over into the other in [`FADE_S`]: into the baked sound
+    /// once its audio is in the ring (until then the track sounds as before), back out of it
+    /// at once. While the baked sound is all that is heard the track's sequence is not sent
+    /// to its instrument; it picks up at the position when the track thaws. Not for a vocal
+    /// track. Send it (with `on` or without) before the baked sound is set as the track's
+    /// clips: clips set on a track that was never told this go through its slots, as a vocal
+    /// track's do.
+    SetFrozen {
+        track: usize,
+        on: bool,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -943,6 +958,41 @@ struct Track {
     heard: Ramp,
     /// The master or the bus of a folder ([`EngineCommand::SetTrackFolder`]).
     route: Route,
+    /// [`EngineCommand::SetFrozen`].
+    frozen: Frozen,
+    /// How far the clips read ahead: as the sequence does, or by the delay of the bus alone
+    /// while they are the baked sound (which has the delays of the track in it).
+    clip_ahead: u32,
+}
+
+/// [`EngineCommand::SetFrozen`] of a track.
+struct Frozen {
+    /// The track was frozen since it was made: its clips are the baked sound, which never
+    /// goes through the slots, heard or not.
+    known: bool,
+    on: bool,
+    /// 0: the instrument and the slots are heard; 1: the baked sound is.
+    level: Ramp,
+}
+
+impl Frozen {
+    fn off() -> Frozen {
+        Frozen {
+            known: false,
+            on: false,
+            level: Ramp::at(0.0),
+        }
+    }
+
+    /// The baked sound is heard, or about to be.
+    fn baked(&self) -> bool {
+        self.on || !self.level.silent()
+    }
+
+    /// Only the baked sound is heard: the instrument and the slots rest.
+    fn full(&self) -> bool {
+        self.on && self.level.steady() && self.level.now() == 1.0
+    }
 }
 
 struct VoiceState {
@@ -1068,6 +1118,9 @@ struct Transport {
     silent: TrackSet,
     /// Muted by their mute lane, where it is read.
     auto_silent: TrackSet,
+    /// The tracks whose baked sound is all that is heard ([`EngineCommand::SetFrozen`]):
+    /// their sequences are not sent.
+    frozen: TrackSet,
     /// `EngineCommand::RecordRange`, until the next recording starts and takes it.
     next_rec_range: Option<(f64, f64)>,
     /// The range of the recording going on: `muted` counts only inside it.
@@ -1132,6 +1185,8 @@ impl Track {
             voice_fx: None,
             heard: Ramp::at(1.0),
             route: Route::default(),
+            frozen: Frozen::off(),
+            clip_ahead: 0,
         }
     }
 
@@ -1236,6 +1291,7 @@ impl Track {
             && self.route.from.is_none()
             && self.mute_due == u64::MAX
             && self.lookahead == 0
+            && !self.frozen.known
     }
 
     fn is_empty(&self) -> bool {
@@ -1243,7 +1299,8 @@ impl Track {
             && self.fading.is_none()
             && self.aside.is_none()
             && self.voice.is_none()
-            && !self.clips.is_active()
+            && !(self.clips.is_active() && !self.frozen.known)
+            && !self.frozen.baked()
     }
 
     /// Ends the fades without rendering them. Not on the audio thread while a stream runs.
@@ -1256,6 +1313,8 @@ impl Track {
         }
         self.fade_left = 0;
         self.heard.snap();
+        let level = if self.frozen.on { 1.0 } else { 0.0 };
+        self.frozen.level = Ramp::at(level);
         if !retired.is_full()
             && let Some(old) = self.fading.take()
         {
@@ -1315,7 +1374,8 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::SetArp { track, .. }
         | C::SetVoiceEffects { track, .. }
         | C::SetVoiceEffectParam { track, .. }
-        | C::SetTrackFolder { track, .. } => highest(&[Some(*track)]),
+        | C::SetTrackFolder { track, .. }
+        | C::SetFrozen { track, .. } => highest(&[Some(*track)]),
         C::SetStrip { strip: s, .. }
         | C::SetEffect { strip: s, .. }
         | C::SetBypass { strip: s, .. }
@@ -1395,6 +1455,7 @@ impl Transport {
             muted: TrackSet::default(),
             silent: TrackSet::default(),
             auto_silent: TrackSet::default(),
+            frozen: TrackSet::default(),
             next_rec_range: None,
             rec_range: None,
             session: 0,
@@ -1592,7 +1653,13 @@ impl Transport {
             )
     }
 
+    /// The sequence of the track is sent to its instrument now.
     fn lane_plays(&self, track: usize) -> bool {
+        !self.frozen.contains(track) && self.clips_play(track)
+    }
+
+    /// The clips of the track sound now: as its sequence would, frozen or not.
+    fn clips_play(&self, track: usize) -> bool {
         if self.silent.contains(track) || self.auto_silent.contains(track) {
             return false;
         }
@@ -2214,7 +2281,7 @@ impl Engine {
     fn aim_streams(&mut self) {
         let place = self.transport.stream_place();
         for (i, track) in in_use(&mut self.tracks, self.high) {
-            track.clips.aim(i, track.lookahead, place, &mut self.wants);
+            track.clips.aim(i, track.clip_ahead, place, &mut self.wants);
         }
         (self.reference.clips).aim(REFERENCE_SEAT, 0, place, &mut self.wants);
     }
@@ -2285,7 +2352,7 @@ impl Engine {
         };
         let buses = &self.buses;
         let bus_delays = self.bus_routes.delays(|b| buses[b].latency());
-        for (_, track) in in_use(&mut self.tracks, self.high) {
+        for (i, track) in in_use(&mut self.tracks, self.high) {
             let instrument = track.instrument.as_ref().map_or(0, |i| i.latency());
             let bus = (track.route.to)
                 .and_then(|b| bus_delays.get(b))
@@ -2293,6 +2360,19 @@ impl Engine {
             track.lookahead = instrument
                 .saturating_add(track.strip.latency())
                 .saturating_add(bus);
+            track.clip_ahead = track.lookahead;
+            if track.frozen.known {
+                track.clip_ahead = bus;
+            }
+            let full = track.frozen.full();
+            if full {
+                // The mute lane is read where the baked sound is.
+                track.lookahead = bus;
+            }
+            if full && !self.transport.frozen.contains(i) {
+                self.transport.frozen.insert(i);
+                track.lane.silence(track.instrument.as_deref_mut());
+            }
         }
         let ear = self.master_strip.latency();
         if ear != self.ear {
@@ -2647,6 +2727,8 @@ impl Engine {
                     slot.arp = Arp::default();
                     slot.heard = Ramp::at(1.0);
                     slot.route = Route::default();
+                    slot.frozen = Frozen::off();
+                    self.transport.frozen.remove(track);
                     if let Some(old) = slot.clips.clear(&mut self.retired_clips) {
                         let _ = self.retired_streams.push(old);
                     }
@@ -2993,6 +3075,33 @@ impl Engine {
                     }
                     let sounds = self.buses_used & (1u32 << folder.min(31)) != 0;
                     (self.bus_routes).set(folder, to, if sounds { fade } else { 0 });
+                }
+                EngineCommand::SetFrozen { track, on } => {
+                    // The audition seat and the sample have no baked sound.
+                    let audition = self.tracks.len() - 1;
+                    let Some(slot) = self.tracks[..audition].get_mut(track) else {
+                        continue;
+                    };
+                    if on && !slot.frozen.baked() {
+                        // The ring was not read meanwhile: from the place the song is at.
+                        slot.clips.jump(true);
+                    }
+                    slot.frozen.known = true;
+                    slot.frozen.on = on;
+                    if on {
+                        continue;
+                    }
+                    slot.frozen.level.set(0.0, fade);
+                    if self.transport.frozen.contains(track) {
+                        self.transport.frozen.remove(track);
+                        // Nothing it was sent while it rested is held when it sounds again.
+                        if let Some(instrument) = slot.instrument.as_mut() {
+                            instrument.reset();
+                        }
+                        if self.transport.lane_plays(track) {
+                            self.seek_lane(track);
+                        }
+                    }
                 }
             }
         }
@@ -4220,6 +4329,8 @@ impl Mix<'_> {
         let (left, right) = (&mut left[..frames], &mut right[..frames]);
         let aside_fading = track.aside_left > 0;
         let fading = track.fade_left > 0 || aside_fading;
+        let baked = track.frozen.baked();
+        let full = track.frozen.full();
         match (track.voice.as_mut(), track.instrument.as_mut()) {
             (Some(voice), _) => voice.render(
                 left,
@@ -4231,15 +4342,17 @@ impl Mix<'_> {
                 track.voice_fx.as_deref_mut(),
                 &self.ctx,
             ),
-            (None, Some(instrument)) => instrument.render(left, right),
-            (None, None) if fading || track.clips.is_active() => {
-                left.fill(0.0);
-                right.fill(0.0);
-            }
-            (None, None) => {
+            (None, Some(instrument)) if !full => instrument.render(left, right),
+            (None, None)
+                if !(fading || baked || track.clips.is_active() && !track.frozen.known) =>
+            {
                 retire_faded(track, self.retired);
                 track.route.left = 0;
                 return;
+            }
+            (None, _) => {
+                left.fill(0.0);
+                right.fill(0.0);
             }
         }
         for (old, frames_left) in [
@@ -4267,13 +4380,17 @@ impl Mix<'_> {
             }
         }
         retire_faded(track, self.retired);
-        if track.clips.is_active() {
-            self.stream.now = self.clock.stream_now(track.lookahead);
-            let plays = self.clock.lane_plays(index);
+        if track.clips.is_active() && !track.frozen.known {
+            self.stream.now = self.clock.stream_now(track.clip_ahead);
+            let plays = self.clock.clips_play(index);
             let missing = track.clips.render(left, right, plays, &mut self.stream);
             if missing > 0 {
                 self.missing.fetch_add(u64::from(missing), Relaxed);
             }
+        }
+        if full {
+            // The slots rest; an effect taken out of one meanwhile still comes back.
+            track.strip.slots_rest(self.retired_effects);
         }
 
         let mut io = Io {
@@ -4297,9 +4414,44 @@ impl Mix<'_> {
             set,
             clock: self.clock,
         });
-        track.strip.inserts(&mut io, self.retired_effects, auto);
-        // The sound before the fader, for the sends taken there. What a frozen track
-        // would give in place of its instrument and slots comes in right here (M7).
+        if !full {
+            track.strip.inserts(&mut io, self.retired_effects, auto);
+        }
+        if baked {
+            // The baked sound stands for the instrument and the slots (M7).
+            let (baked_l, baked_r) = (&mut old_l[..frames], &mut old_r[..frames]);
+            baked_l.fill(0.0);
+            baked_r.fill(0.0);
+            self.stream.now = self.clock.stream_now(track.clip_ahead);
+            let moving = self.stream.now.is_some();
+            let mut ready = false;
+            if track.clips.is_active() {
+                // At its full level over the whole stretch.
+                ready = track.clips.ready(moving);
+                let plays = self.clock.clips_play(index);
+                let missing = (track.clips).render(baked_l, baked_r, plays, &mut self.stream);
+                if missing > 0 {
+                    self.missing.fetch_add(u64::from(missing), Relaxed);
+                }
+                ready &= track.clips.ready(moving);
+            }
+            let level = &mut track.frozen.level;
+            // Not before the audio is there: until then the track sounds as it did.
+            if track.frozen.on && ready && level.target() != 1.0 {
+                level.set(1.0, self.fade_frames);
+            }
+            if level.steady() && level.now() == 1.0 {
+                left.copy_from_slice(baked_l);
+                right.copy_from_slice(baked_r);
+            } else {
+                for i in 0..frames {
+                    let f = level.next();
+                    left[i] += (baked_l[i] - left[i]) * f;
+                    right[i] += (baked_r[i] - right[i]) * f;
+                }
+            }
+        }
+        // The sound before the fader, for the sends taken there.
         let pre = track.strip.wants_pre().then(|| {
             let (pre_l, pre_r) = (&mut pre_l[..frames], &mut pre_r[..frames]);
             pre_l.copy_from_slice(left);

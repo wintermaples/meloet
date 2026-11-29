@@ -117,6 +117,11 @@ impl Compare {
 }
 
 impl Play {
+    /// A slot of `strip` is compared now.
+    pub(super) fn compares_on(&self, strip: StripId) -> bool {
+        self.compare().is_some_and(|c| c.strip == strip)
+    }
+
     fn compare(&self) -> Option<&Compare> {
         match self.listening()? {
             Listening::Compare(compare) => Some(compare),
@@ -141,6 +146,10 @@ impl Play {
             return false;
         };
         let id = held.id;
+        // The slots of a frozen track do not run (round 14 M7): there is nothing to compare.
+        if matches!(strip, StripId::Track(track) if self.doc().is_frozen(track)) {
+            return false;
+        }
         if self
             .compare()
             .is_some_and(|c| (c.strip, c.insert) == (strip, id))

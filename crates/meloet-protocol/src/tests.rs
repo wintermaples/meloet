@@ -193,6 +193,7 @@ pub(super) fn sample_state() -> AppState {
                 monitor_effects: None,
                 voice: None,
                 keys_in: None,
+                freeze: None,
             }],
             returns: vec![
                 ReturnView {
@@ -4153,7 +4154,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 154);
+    assert_eq!(kinds.len(), 156);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

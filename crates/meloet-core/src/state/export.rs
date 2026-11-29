@@ -56,7 +56,11 @@ impl Model {
             effects.push(Effect::OpenFile(path.to_path_buf()));
             return;
         }
-        // One job of the second engine at a time (round 12, A7).
+        // One job of the second engine at a time (round 12, A7); a baked sound made by itself
+        // gives way.
+        if matches!(command, Command::OpenExport) {
+            self.drop_bake();
+        }
         if matches!(command, Command::OpenExport) && self.bouncing() {
             self.notice = Some(meloet_protocol::StatusMessage::ExportWaitsForBounce);
             return;

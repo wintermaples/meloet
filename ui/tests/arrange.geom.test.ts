@@ -62,6 +62,7 @@ const track = (number: number, clips: ReturnType<typeof clip>[], color = number)
   monitorEffects: null,
   voice: null,
   keysIn: null,
+  freeze: null,
 });
 
 describe("clip picture (spec 2 (Clip), mock Main)", () => {

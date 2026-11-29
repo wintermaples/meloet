@@ -3459,6 +3459,35 @@ export const texts = {
   "msg.tooManyArmedKeys": e("いっしょに録れる鍵盤のトラックは {max} 本までです。", "builder:2026-11-29", { max: "8" }),
   // round 14 R1 (to ask): after the tag 「● 録音中」 on the left of the status line.
   "msg.recordingTracks": e("{count} 本に録っています ・ 止めるには {stopKey}", "builder:2026-11-29", { count: "3", stopKey: "Space" }),
+  // round 14 M7: the mark and the word of the proposal card the owner chose.
+  "arrange.freezeShort": e("❄", "user:2026-11-29"),
+  "arrange.freeze": e("フリーズ", "user:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.tip.off": e("フリーズ ・ このトラックを音にして、プラグインを止めます", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.tip.frozen": e("フリーズ中 ・ もう一度押すと元に戻り、ノートを直せます", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.tip.preparing": e("音にしています… {percent}% ・ できるまでは今のまま鳴ります", "builder:2026-11-29", { percent: "40" }),
+  // round 14 M7 (to ask)
+  "freeze.tip.waiting": e("音にするのを待っています ・ できるまでは今のまま鳴ります", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.tip.standInOverload": e("PC が追いつかないので、音にしたもので鳴らしています ・ 押すとプラグインに戻します", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.tip.standInPlugin": e("プラグインが止まっているので、音にしたもので鳴らしています", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.blocked.nothing": e("クリップがないのでフリーズできません", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "freeze.blocked.keyed": e("ほかのトラックの音で動くエフェクトがあるのでフリーズできません", "builder:2026-11-29"),
+  // round 14 M7 (to ask)
+  "msg.frozenTrack": e("{track} はフリーズ中なので変えられません ・ ❄ をもう一度押すと直せます", "builder:2026-11-29", { track: "2 ベース" }),
+  // round 14 M7 (to ask)
+  "msg.freezeFailed": e("{track} を音にできなかったので、プラグインのまま鳴らしています", "builder:2026-11-29", { track: "2 ベース" }),
+  // round 14 M7 (to ask)
+  "msg.frozenLost": e("音にしたファイルが見つからないので、{count} 本のフリーズをときました", "builder:2026-11-29", { count: "1" }),
+  // round 14 M7 (to ask)
+  "msg.stoodInOverload": e("PC が追いつかないので、{count} 本を音にしたもので鳴らしています ・ トラックの ❄ を押すと戻ります", "builder:2026-11-29", { count: "2" }),
+  // round 14 M7 (to ask)
+  "msg.stoodInPlugin": e("プラグインが止まったので、{count} 本を音にしたもので鳴らしています", "builder:2026-11-29", { count: "1" }),
   // round 14 M11: the words of the proposal card's box the owner chose.
   "compare.title": e("聞きくらべ（聞くだけ。曲と書き出しは変わりません）", "user:2026-11-29"),
   "compare.in": e("入れる", "user:2026-11-29"),
@@ -3655,6 +3684,9 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   moveVoiceTime: e("歌のタイミングを動かす", "builder:2026-11-29"),
   snapVoice: e("頭を拍に寄せる", "user:2026-11-29"),
   alignVoice: e("主旋律にそろえる", "user:2026-11-29"),
+  // round 14 M7: the card's word, and its opposite (to ask).
+  freeze: e("フリーズ", "user:2026-11-29"),
+  unfreeze: e("フリーズをとく", "builder:2026-11-29"),
 };
 
 export interface Term {

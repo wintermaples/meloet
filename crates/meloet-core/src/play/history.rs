@@ -1537,6 +1537,20 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             mixer,
         ),
+        StepKind::Freeze { track } => (
+            StepName::Freeze,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::Unfreeze { track } => (
+            StepName::Unfreeze,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
     }
 }
 

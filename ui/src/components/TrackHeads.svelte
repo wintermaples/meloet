@@ -24,6 +24,7 @@
   import { onDragCancel } from "./pianoroll/view.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
   import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "./keysIn";
+  import { freezeButton } from "./freeze";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { openShelf, trackEdit } from "./tracks.svelte";
   import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
@@ -389,6 +390,23 @@
             data-test="track-lanes"
             onclick={(e) => !busy && openLaneAdd(e.currentTarget, track, busy, true)}>{t("arrange.laneShort")}</button
           >
+          <!-- Round 14 M7: lit while frozen; an outline while the baked sound stands in by itself. -->
+          {#if freezeButton(track, busy)}
+            {@const freeze = freezeButton(track, busy)!}
+            <button
+              class="tog freeze"
+              class:live={freeze.command !== null}
+              class:on={freeze.on}
+              class:stand-in={freeze.standIn}
+              aria-pressed={freeze.on}
+              aria-disabled={freeze.command === null || undefined}
+              aria-busy={freeze.preparing || undefined}
+              aria-label={t("arrange.freeze")}
+              data-test="track-freeze"
+              use:tip={freeze.tip}
+              onclick={() => freeze.command && send(freeze.command)}>{t("arrange.freezeShort")}</button
+            >
+          {/if}
           <!-- Usable while recording and during count-in too (A-14). -->
           <button
             class="tog live"
@@ -731,6 +749,11 @@
     border-color: var(--color-rec);
     background: var(--color-gray-1);
     color: var(--color-rec);
+  }
+  /* ❄ while the baked sound stands in by itself (round 14 M7): not on, so the accent is on the border and the mark only. */
+  .tog.freeze.stand-in {
+    border-color: var(--color-accent-ink);
+    color: var(--color-accent-ink);
   }
   /* Pressed (spec 2: bg gray.2, border gray.8). */
   .tog.live:active {

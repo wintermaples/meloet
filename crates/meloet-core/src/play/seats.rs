@@ -108,8 +108,10 @@ impl Play {
         });
         let mut mixer = Vec::new();
         self.mix_told = MixTold::new();
+        self.freeze_retell();
         self.sync_mix(&mut mixer);
         self.send_audio(true, &mut mixer);
+        self.sync_freeze(&mut mixer);
         ops.extend(mixer.into_iter().filter_map(|e| match e {
             Effect::Engine(op) => Some(op),
             _ => None,
@@ -196,6 +198,7 @@ impl Play {
     pub(super) fn reseat(&mut self, effects: &mut Vec<Effect>) {
         let old: Vec<usize> = self.seats.taken().map(|(seat, _, _)| seat).collect();
         self.seats = Seats::for_song(&self.song.doc);
+        self.freeze_reseated();
         let taken: Vec<(usize, InstrumentRef)> = (self.seats.taken())
             .map(|(seat, _, instrument)| (seat, instrument.clone()))
             .collect();

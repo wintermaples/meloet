@@ -145,7 +145,7 @@ describe("rules for join, split here and the target of F2 (clipEdits.ts)", () =>
 });
 
 describe("arrange right click (spec 3)", () => {
-  it("audio clip: no「ピアノロールでひらく」or「つなげる」. Reverse and normalize at the bottom", () => {
+  it("audio clip: no「ピアノロールでひらく」; 「つなげる」 (round 13). Reverse and normalize at the bottom", () => {
     show(Arrange, song([61], 61));
     mouse(lanes(), "contextmenu", 64, 150);
     expect(labels()).toEqual([
@@ -157,6 +157,7 @@ describe("arrange right click (spec 3)", () => {
       "menu.delete",
       "-",
       "menu.splitHere",
+      "menu.join",
       "menu.renameClip",
       "-",
       "menu.nextTake",

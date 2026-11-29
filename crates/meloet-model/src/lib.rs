@@ -45,6 +45,7 @@ pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
 pub use audio::fix::fix_pitch;
 pub use audio::follow::{FileClock, tempo_piece};
+pub use audio::join::{AudioJoin, audio_join, join_audio};
 pub use audio::record::{
     NewAudio, NewAudioTake, VocalRecording, add_punch_vocal_recordings, add_vocal_recordings,
 };

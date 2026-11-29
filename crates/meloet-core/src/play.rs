@@ -3088,6 +3088,7 @@ mod clips;
 mod comp;
 mod folders;
 mod history;
+pub(crate) mod join;
 pub mod keynames;
 mod lyrics;
 mod mix;

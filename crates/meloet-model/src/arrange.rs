@@ -575,32 +575,9 @@ pub fn rename_clip(doc: &Doc, clip: ClipId, name: &str) -> Result<Edit, EditErro
 /// `NotKeys` with a vocal clip among them. `Unchanged` with fewer than two, clips of different
 /// tracks, or a clip not given lying between them. `NoSuchClip` for a clip that is not there.
 pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditError> {
-    let mut at: Vec<(usize, usize)> = Vec::with_capacity(clips.len());
-    for &id in clips {
-        let place = clip_index(doc, id)?;
-        if !at.contains(&place) {
-            at.push(place);
-        }
-    }
-    let Some(&(ti, _)) = at.first() else {
-        return Err(EditError::Unchanged);
-    };
-    if at.len() < 2 || at.iter().any(|&(t, _)| t != ti) {
-        return Err(EditError::Unchanged);
-    }
+    let (ti, run) = joined_run(doc, clips, true)?;
     let track = &doc.tracks[ti];
-    if at.iter().any(|&(_, ci)| !track.clips[ci].is_keys()) {
-        return Err(EditError::NotKeys);
-    }
-    // The clips of a track are in order of start and never overlap: the ones given must be a
-    // run of neighbours.
-    let mut indexes: Vec<usize> = at.iter().map(|&(_, ci)| ci).collect();
-    indexes.sort_unstable();
-    let (low, high) = (indexes[0], indexes[indexes.len() - 1]);
-    if high - low + 1 != indexes.len() {
-        return Err(EditError::Unchanged);
-    }
-    let joined = &track.clips[low..=high];
+    let joined = &track.clips[run.clone()];
     let first = &joined[0];
     let (start, end) = (first.start, joined[joined.len() - 1].end);
     let mut notes: Vec<Note> = Vec::new();
@@ -656,7 +633,7 @@ pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditErr
         comp: Vec::new(),
     });
     let mut kept = track.clips.clone();
-    kept.splice(low..=high, [clip]);
+    kept.splice(run, [clip]);
     let mut new = with_track(
         doc,
         ti,
@@ -671,6 +648,47 @@ pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditErr
         count: joined.len(),
     };
     Ok((Edit { doc: new, step }, first.id))
+}
+
+/// The track (its index) and the indexes of its clips that `clips` names, when they are two
+/// or more neighbours of one track, all keys clips (`keys`) or all vocal clips. `Unchanged`
+/// with fewer than two, clips of different tracks, or a clip not given lying between them;
+/// `NotKeys` (`keys`) or `WrongKind` with a clip of the other kind; `NoSuchClip` for a clip
+/// that is not there.
+pub(crate) fn joined_run(
+    doc: &Doc,
+    clips: &[ClipId],
+    keys: bool,
+) -> Result<(usize, std::ops::RangeInclusive<usize>), EditError> {
+    let mut at: Vec<(usize, usize)> = Vec::with_capacity(clips.len());
+    for &id in clips {
+        let place = clip_index(doc, id)?;
+        if !at.contains(&place) {
+            at.push(place);
+        }
+    }
+    let Some(&(ti, _)) = at.first() else {
+        return Err(EditError::Unchanged);
+    };
+    if at.len() < 2 || at.iter().any(|&(t, _)| t != ti) {
+        return Err(EditError::Unchanged);
+    }
+    let track = &doc.tracks[ti];
+    if at.iter().any(|&(_, ci)| track.clips[ci].is_keys() != keys) {
+        return Err(match keys {
+            true => EditError::NotKeys,
+            false => EditError::WrongKind,
+        });
+    }
+    // The clips of a track are in order of start and never overlap: the ones given must be a
+    // run of neighbours.
+    let mut indexes: Vec<usize> = at.iter().map(|&(_, ci)| ci).collect();
+    indexes.sort_unstable();
+    let (low, high) = (indexes[0], indexes[indexes.len() - 1]);
+    if high - low + 1 != indexes.len() {
+        return Err(EditError::Unchanged);
+    }
+    Ok((ti, low..=high))
 }
 
 #[cfg(test)]

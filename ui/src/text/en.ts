@@ -1419,6 +1419,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.bounceBusy": "An export or a bounce is going on. Try again when it is done.",
   "msg.nothingToBounce": "This track has no clips.",
   "msg.exportWaitsForBounce": "You cannot export while turning into audio. Open it when that is done.",
+  "msg.joining": "Joining…",
   "latency.measuring": "Measuring {done} / {total}",
   "latency.failed": "The sound was too quiet to measure. Turn up the headphones and measure again.",
   "button.useThisValue": "Use this number",

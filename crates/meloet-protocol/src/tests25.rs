@@ -186,8 +186,9 @@ fn the_audio_being_made_json_shape() {
                 percent: 34,
             }],
             bounce: None,
+            joining: false,
         },
         json!({"jobs": [{"kind": "rendering", "audio": 60, "clip": 70, "percent": 34}],
-               "bounce": null}),
+               "bounce": null, "joining": false}),
     );
 }

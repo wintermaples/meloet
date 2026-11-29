@@ -1627,7 +1627,7 @@
       menuRow("menu.delete", change, () => send({ type: "deleteSelected" }), t("key.delete")),
       { kind: "separator" },
       menuRow("menu.splitHere", change && cutAt !== null, () => cutAt !== null && send({ type: "splitClipAt", clip: clip.id, tick: cutAt })),
-      ...(keys ? [menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join")))] : []),
+      menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join"))),
       menuRow("menu.renameClip", change, () => startClipRename(clip.id), t("key.renameTrack")),
       { kind: "separator" },
       menuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),

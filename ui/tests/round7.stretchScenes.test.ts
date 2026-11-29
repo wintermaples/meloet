@@ -152,7 +152,7 @@ describe("the 4 rows of stretch and pitch (protocol 25 scenes)", () => {
     unmount(mounted!);
     mounted = null;
     const other = scene("stretchRendering");
-    other.audioWork = { jobs: [{ kind: "rendering", audio: 1, clip: 9999, percent: 34 }], bounce: null };
+    other.audioWork = { jobs: [{ kind: "rendering", audio: 1, clip: 9999, percent: 34 }], bounce: null, joining: false };
     panel(other);
     expect(q('[data-test="clip-rendering"]')).toBeNull();
   });

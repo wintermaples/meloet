@@ -3,14 +3,17 @@
 
 import { REPEAT_COUNT_MAX, type AppState, type ClipView, type TrackView } from "../bridge";
 
-/** Two or more keyboard clips of one track, with no clip that is not chosen between them. */
+/**
+ * Two or more clips of one track, with no clip that is not chosen between them: keyboard clips, or audio clips of a vocal
+ * track (round 13), which a track never mixes.
+ */
 export function joinable(tracks: readonly TrackView[], ids: readonly number[]): boolean {
   const picked = new Set(ids);
   if (picked.size < 2) return false;
   const track = tracks.find((t) => t.clips.some((c) => picked.has(c.id)));
   if (!track) return false;
   const clips = track.clips.filter((c) => picked.has(c.id));
-  if (clips.length !== picked.size || clips.some((c) => c.audio !== null)) return false;
+  if (clips.length !== picked.size) return false;
   const start = Math.min(...clips.map((c) => c.start));
   const end = Math.max(...clips.map((c) => c.end));
   return !track.clips.some((c) => !picked.has(c.id) && c.start < end && c.end > start);

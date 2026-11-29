@@ -180,8 +180,9 @@ impl Play {
             });
         AudioWorkView {
             jobs: loading.chain(making).collect(),
-            // The rules hold 「音のクリップにする」 (`state/bounce.rs`).
+            // The rules hold 「音のクリップにする」 and joins (`state/bounce.rs`).
             bounce: None,
+            joining: false,
         }
     }
 

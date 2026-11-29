@@ -48,3 +48,10 @@ Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 
 - **X3 material shelf**: the folders and stars are in the settings file (like plugin places). Placing a material is the step 「音のファイルを入れる」. The row says 「2 小節 ・ 120 → 96」 (the card's 「に合わせる」 left out for width).
 - **R5 vocal level**: words are cut by the pauses in the sound, not by lyrics or blobs. Target (middle or a typed value) and the most change are not on the card. Alt + click adds a point; a double click deletes it.
 - **E4 sampler**: 「この曲の音色」 lists only sounds some track plays (it goes when no track uses it) — keep unused ones? Slicing does not also make a notes clip that plays the slices in the original rhythm (it would sound twice with the audio) — wanted? No waveform editor for start, end, loop and slices yet (number rows only).
+
+Answers (user:2026-11-29):
+- M7: refusing edits on a frozen track — OK.
+- M3: the dynamic EQ also boosts, up to +6 dB.
+- R4: the frame of the place before a drag is gray.7.
+- R4 PSOLA then warp, X3 folders and stars in the settings file, R5 words by pauses — OK.
+- E4: 「この曲の音色」 as it is; no notes clip on slicing.

@@ -1015,7 +1015,7 @@ Spec 3, "MIDI export". The owner chose the form (「形」 has 「MIDI」, the r
 
 ## A-32 Round 13 (the owner's request of 2026-11-29)
 
-The rules are in spec 3, "Rules added in round 13"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder:2026-11-29`, the owner checks them after; the step names are `user:2026-11-29`). Points marked "(to ask)" wait for the owner. P1 (folders) was still being built when this was written; its readings come with it. In "Basis", "the lead" is the developers' lead.
+The rules are in spec 3, "Rules added in round 13"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder:2026-11-29`, the owner checks them after; the step names are `user:2026-11-29`). Points marked "(to ask)" wait for the owner. In "Basis", "the lead" is the developers' lead.
 
 ### How the round was run
 
@@ -1134,6 +1134,25 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | 「上下を反対に」, 「後ろから」 | New key = lowest + highest − old. Starts are mirrored around the middle of the earliest and the latest start; lengths kept; chords stay chords. | the developers' reading |
 | The panel | The heading folds and is closed at first; 「上から」 「下から」 go on the next line (the panel is 240 px). No result on the status line. | the developers' decision |
 | Wording | 「5〜200」 (`value.strumRange`), 「1〜50」 (`value.jitterRange`), used in the range texts (「ストラムは 5〜200 なので…」). English: Shape notes, Strum, From top, From bottom, Shake, Transpose, Shape, Upside down, Backwards; steps Strum, Shake the timing, Transpose, Turn upside down, Make it backwards. | builder:2026-11-29 |
+
+### P1 Folders
+
+| Where | Rule | Basis |
+|---|---|---|
+| Choosing several tracks | Shift-click on track heads chooses several (the screen's only, not core's selection). | the developers' decision |
+| 「フォルダにまとめる」 | In a track's right-click menu after 「下へ動かす」. Disabled when a chosen track is already in a folder, at 16 folders, and while counting in or recording. New names 「フォルダ」, 「フォルダ 2」 … (「Folder」 in English). | the developers' decision |
+| The folder row | `size.row` high. Right-click: rename and 「フォルダをほどく」; a double-click renames. Folded, it draws its tracks' clips thin in the tracks' colors (in the `arrangeLanes` region). Folder rows cannot be dragged. | the developers' decision |
+| Dropping a track | On a track: upper half before it, lower half after it (in that track's folder). On a folder row: upper half outside, before the folder; lower half inside (first when open, last when folded). Below the last track of a folder: on that row inside, on the next row outside. The insert line is indented inside a folder. | the developers' decision |
+| Members stay together | A folder's tracks are always next to one another (moves are mended). Deleting or taking out its last track removes the folder in the same step. A new, duplicated or bounced track under a folder's track joins it. | the developers' decision |
+| M of a folder | A step (「ミュート」 / 「ミュートを外す」), kept in the song, usable while recording. It silences the bus and its tracks with their sends; the tracks' M buttons do not change. Mute sets do not hold folder M. (to ask) | the developers' decision |
+| S of a folder | Solos all its tracks (a toggle; not a step). | spec 3; the toggle the developers' reading |
+| The bus strip | The folder's name, 「{n} トラック」 in the instrument slot, a `color.gray.2` face as the returns, ● disabled. | the developers' decision |
+| Automation | Folders have no automation lanes (the returns have none either). (to ask) | the developers' decision |
+| Keyboard knobs (P5) | A knob can be tied to a folder's strip (`"folder"` in `knobTies`). | the developers' decision (the lead, at the merge) |
+| Export | The song and 「トラックごと」 go through the folder buses. With P4 「通さない」 the folder buses stay and only the master is left out (not tested). | the developers' decision |
+| Sidechain (P2) | A folder is never a key source; its inserts have no 「何の音で下げるか」 row. | the developers' decision |
+| Not done | AI tools for folders; recording into a folded folder shows no clip; the audition of a new track does not go through the folder. | the developers' note |
+| Wording | 「{n} トラック」 (`mixer.folderOf`), 「たたむ」 (`arrange.foldFolder`), 「ひらく」 (`arrange.unfoldFolder`), 「フォルダの名前」 (`arrange.folderName`), 「{folder} ・ {count} トラック」 (`history.folder`), 「{track} ・ {folder}」 (`history.trackFolder`). | builder:2026-11-29 |
 
 ### P2 Sidechain
 

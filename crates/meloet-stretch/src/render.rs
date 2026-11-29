@@ -2,7 +2,7 @@
 
 use crate::fix::{Fix, fix_curve};
 use crate::pitch::{PitchTrack, track_pitch};
-use crate::psola::{VoiceWay, margin, shift_voice_as};
+use crate::psola::{margin, shift_voice};
 use crate::tune::{Tune, TuneCurve, tune_curve};
 use crate::{Error, Follower, Stretcher, TONALITY_LIMIT_HZ};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -313,42 +313,6 @@ pub fn render_voice<R, W, E>(
     fixes: &[Fix],
     tune: Option<&Tune>,
     transpose: f32,
-    read: R,
-    write: W,
-    progress: impl FnMut(u8),
-    cancel: &AtomicBool,
-) -> Result<(), RenderError<E>>
-where
-    R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
-    W: FnMut(&[&[f32]]) -> Result<(), E>,
-{
-    render_voice_as(
-        VoiceWay::PRODUCT,
-        channels,
-        out_frames,
-        file_frame,
-        sample_rate,
-        fixes,
-        tune,
-        transpose,
-        read,
-        write,
-        progress,
-        cancel,
-    )
-}
-
-/// [`render_voice`] made another way than the product's.
-#[allow(clippy::too_many_arguments)]
-pub fn render_voice_as<R, W, E>(
-    way: VoiceWay,
-    channels: usize,
-    out_frames: u64,
-    file_frame: i64,
-    sample_rate: u32,
-    fixes: &[Fix],
-    tune: Option<&Tune>,
-    transpose: f32,
     mut read: R,
     mut write: W,
     mut progress: impl FnMut(u8),
@@ -402,8 +366,7 @@ where
         progress(LISTEN_PERCENT + (at as f64 / frames as f64 * 20.0) as u8);
     }
 
-    let whole = shift_voice_as(
-        way,
+    let whole = shift_voice(
         &mut audio,
         first,
         sample_rate,
@@ -434,8 +397,8 @@ where
 }
 
 /// The pitch is looked for this far around a fix, in seconds: the curve of a fix is nothing
-/// from 0.31 s outside it on (60 ms where it is held, then the smoothing down to less than
-/// half a cent of an octave), and the marks of the voice are followed a little further.
+/// from 0.11 s outside it on (60 ms where it is held, then the slide), where it lies depends
+/// on the pitch a little further out, and the marks of the voice are followed further still.
 const AROUND_FIX_SECONDS: f64 = 0.5;
 
 /// The pitch [`render_voice`] works from: of what the clip plays and the whole of every fix

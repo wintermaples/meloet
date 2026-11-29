@@ -4,22 +4,32 @@
 //! A [`Fix`] is a range of the file with two numbers: how far the whole range moves, and how
 //! much of its wobble around its own mean is taken away. The curve is the sum of two parts:
 //!
-//! - the step: the range's move (and, when the clip is also tuned, the move of 「音程を寄せる」
-//!   from where the voice is after the fix), smoothed over 50 ms exactly as [`tune_curve`]
-//!   does, so the edge between two notes that moved by different amounts is a short slide;
+//! - the step: the range's move, the same for the whole note. Where two notes that moved by
+//!   different amounts touch, the edge is a slide of [`SLIDE_POINTS`] (80 ms), half in each
+//!   note, and from its ends on each note has its own move exactly, however large the
+//!   difference. Where no voice sounds between them (longer than a blob reaches over), the
+//!   slide lies in that gap and every point with a pitch has its note's move. So does a note
+//!   that starts from silence or ends in it: the move comes and goes outside the voice;
+//! - when the clip is also tuned, the move of 「音程を寄せる」 from where the voice is after the
+//!   fix, smoothed exactly as [`tune_curve`] does;
 //! - the flattening: at each point, from the measured pitch back toward the range's mean,
 //!   times the amount. It is not smoothed (a smoothed curve could not follow a vibrato); it
 //!   fades in and out over [`EDGE_POINTS`] at the range's ends so that it starts from nothing.
 //!
 //! [`tune_curve`]: crate::tune_curve
 
-use crate::blobs::mean_note;
+use crate::blobs::{BRIDGE, mean_note};
 use crate::pitch::PitchTrack;
-use crate::tune::{MOST_SEMITONES, NOTHING, POINT_SECONDS, SMOOTH_SECONDS, Tune, TuneCurve, held};
+use crate::tune::{MOST_SEMITONES, NOTHING, POINT_SECONDS, Tune, TuneCurve, held, smooth};
 
 /// Goes into the key of made sounds: another number when the same points and fixes may give
 /// another curve.
-pub const FIX_VERSION: u32 = 1;
+pub const FIX_VERSION: u32 = 2;
+
+/// The slide between two notes that touch, in points (80 ms). It has an end: a smoothing
+/// whose tail dies away slowly bends a note a long way in when the move is large (an octave
+/// under `exp(−|t| / 25 ms)` is still 20 cents off 85 ms from the edge).
+const SLIDE_POINTS: usize = 8;
 
 /// The flattening comes in over this many points from each end of a range (30 ms).
 const EDGE_POINTS: usize = 3;
@@ -88,38 +98,34 @@ pub fn fix_curve(
         })
         .collect();
 
-    let wanted: Vec<Option<f32>> = (0..count)
-        .map(|k| {
-            let moved = inside[k].map(|i| {
-                let s = fixes[i].semitones;
-                if s.is_nan() {
-                    0.0
-                } else {
-                    s.clamp(-FIX_MOST_SEMITONES, FIX_MOST_SEMITONES)
-                }
-            });
-            let tuned = notes[k].zip(tune).map(|(note, t)| {
-                let heard = note + t.transpose + moved.unwrap_or(0.0) + flat[k];
-                (t.off_by(heard) * strength).clamp(-MOST_SEMITONES, MOST_SEMITONES)
-            });
-            match (moved, tuned) {
-                (None, None) => notes[k].map(|_| 0.0),
-                (m, t) => Some(m.unwrap_or(0.0) + t.unwrap_or(0.0)),
+    let moved = |k: usize| {
+        inside[k].map(|i| {
+            let s = fixes[i].semitones;
+            if s.is_nan() {
+                0.0
+            } else {
+                s.clamp(-FIX_MOST_SEMITONES, FIX_MOST_SEMITONES)
             }
         })
+    };
+    // A voice that is not fixed is to stay where it is.
+    let steps: Vec<Option<f32>> = (0..count)
+        .map(|k| moved(k).or(notes[k].map(|_| 0.0)))
         .collect();
-
-    let mut points = held(&wanted);
-    let a = (1.0 - (-POINT_SECONDS / SMOOTH_SECONDS).exp()) as f32;
-    let mut y = points.first().copied().unwrap_or(0.0);
-    for v in points.iter_mut() {
-        y += (*v - y) * a;
-        *v = y;
-    }
-    let mut y = points.last().copied().unwrap_or(0.0);
-    for v in points.iter_mut().rev() {
-        y += (*v - y) * a;
-        *v = y;
+    let voiced: Vec<bool> = notes.iter().map(Option::is_some).collect();
+    let mut points = slid(&held(&steps), &voiced);
+    if let Some(t) = tune {
+        let wanted: Vec<Option<f32>> = (0..count)
+            .map(|k| {
+                let heard = notes[k]? + t.transpose + moved(k).unwrap_or(0.0) + flat[k];
+                Some((t.off_by(heard) * strength).clamp(-MOST_SEMITONES, MOST_SEMITONES))
+            })
+            .collect();
+        let mut tuned = held(&wanted);
+        smooth(&mut tuned);
+        for (point, tuned) in points.iter_mut().zip(&tuned) {
+            *point += tuned;
+        }
     }
 
     // How many points each point is from the nearest end of its range, counting from 1.
@@ -140,6 +146,65 @@ pub fn fix_curve(
         }
     }
     TuneCurve { step, points }
+}
+
+/// The moves of `held` (one value for each stretch of points) with a slide at each change.
+///
+/// A change between two points with a voice is a slide of [`SLIDE_POINTS`] around it. A
+/// change beside a gap (points without a voice, more of them than a blob reaches over) is a
+/// slide inside the gap, as long as the gap has room for and no longer than
+/// [`SLIDE_POINTS`]: the voice on both sides keeps its own move to its last point. Outside
+/// the slides the points are those of `held`, bit for bit.
+fn slid(held: &[f32], voiced: &[bool]) -> Vec<f32> {
+    let n = held.len();
+    // For each point: how many points of a gap lie in a row up to it, and from it on.
+    let mut gap_to = vec![0usize; n];
+    let mut gap_from = vec![0usize; n];
+    let mut k = 0;
+    while k < n {
+        if voiced[k] {
+            k += 1;
+            continue;
+        }
+        let first = k;
+        while k < n && !voiced[k] {
+            k += 1;
+        }
+        if k - first > BRIDGE {
+            for i in first..k {
+                gap_to[i] = i - first + 1;
+                gap_from[i] = k - i;
+            }
+        }
+    }
+    let half = SLIDE_POINTS / 2;
+    let mut out = held.to_vec();
+    for e in 1..n {
+        let change = held[e] - held[e - 1];
+        if change == 0.0 {
+            continue;
+        }
+        // Points of the slide before the change and after it.
+        let (before, after) = match (gap_to[e - 1], gap_from[e]) {
+            (0, 0) => (half, half),
+            (b, a) if b.min(a) >= half => (half, half),
+            (b, a) if b < a => (b, a.min(SLIDE_POINTS - b)),
+            (b, a) => (b.min(SLIDE_POINTS - a), a),
+        };
+        // The change lies half a point before point `e`.
+        let start = e as f64 - 0.5 - before as f64;
+        let length = (before + after) as f64;
+        for (i, point) in (out.iter_mut().enumerate())
+            .take(e + after)
+            .skip(e - before.min(e))
+        {
+            let part = ((i as f64 - start) / length).clamp(0.0, 1.0);
+            let done = 0.5 - 0.5 * (std::f64::consts::PI * part).cos();
+            let had = if i < e { 0.0 } else { 1.0 };
+            *point += change * (done - had) as f32;
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -197,15 +262,103 @@ mod tests {
         notes.extend(vec![64.0f32; 60]);
         let c = curve(&notes, &[fix(60, 120, -1.0, 0.0)], None);
         let p = c.points();
-        // Away from its edges the note has the whole move and the others none, exactly.
-        assert!(p[..40].iter().all(|v| *v == 0.0), "{:?}", &p[..40]);
-        assert!(p[140..].iter().all(|v| *v == 0.0));
-        assert!(p[75..105].iter().all(|v| (v + 1.0).abs() < 0.01));
+        // From 40 ms off its edges the note has the whole move and the others none, exactly.
+        assert!(p[..56].iter().all(|v| *v == 0.0), "{:?}", &p[..56]);
+        assert!(p[124..].iter().all(|v| *v == 0.0));
+        assert!(p[64..116].iter().all(|v| *v == -1.0));
         // The edges are slides: no jump from one point to the next, half way at the edge.
         for w in p.windows(2) {
-            assert!((w[1] - w[0]).abs() < 0.35, "{w:?}");
+            assert!((w[1] - w[0]).abs() < 0.2, "{w:?}");
         }
-        assert!((p[59] + p[60]).abs() / 2.0 > 0.3 && (p[59] + p[60]).abs() / 2.0 < 0.7);
+        assert!(((p[59] + p[60]) / 2.0 + 0.5).abs() < 1e-6);
+        assert!(p[56..64].windows(2).all(|w| w[1] < w[0]));
+    }
+
+    #[test]
+    fn a_large_move_is_as_near_its_edges_as_a_small_one() {
+        let notes = vec![60.0f32; 180];
+        let small = curve(&notes, &[fix(60, 120, -1.0, 0.0)], None);
+        let large = curve(&notes, &[fix(60, 120, -12.0, 0.0)], None);
+        for (s, l) in small.points().iter().zip(large.points()) {
+            assert!((l - 12.0 * s).abs() < 1e-4, "{s} {l}");
+        }
+    }
+
+    #[test]
+    fn a_short_note_between_two_that_stay_bends_them_only_at_its_edges() {
+        // 70 ms, an octave down, sung between two notes without a break.
+        let notes = vec![60.0f32; 100];
+        let c = curve(&notes, &[fix(40, 47, -12.0, 0.0)], None);
+        let p = c.points();
+        assert!(p[..36].iter().all(|v| *v == 0.0));
+        assert!(p[51..].iter().all(|v| *v == 0.0));
+        // Its middle is within a semitone and a half of where it was put.
+        assert!(p[43] < -10.5 && p[43] >= -12.0, "{}", p[43]);
+        assert!(p.iter().all(|v| (-12.0..=0.0).contains(v)));
+    }
+
+    #[test]
+    fn between_two_notes_with_a_gap_the_slide_is_in_the_gap() {
+        for gap in [4usize, 5, 6, 9, 12, 13, 30] {
+            let mut notes = vec![60.0f32; 50];
+            notes.extend(vec![f32::NAN; gap]);
+            notes.extend(vec![62.0f32; 50]);
+            let second = 50 + gap;
+            // Only the first moves; only the second; both, by different amounts.
+            for (a, b) in [(-12.0f32, 0.0f32), (0.0, 5.0), (2.0, -12.0), (-5.0, -5.0)] {
+                let mut fixes = Vec::new();
+                if a != 0.0 {
+                    fixes.push(fix(0, 50, a, 0.0));
+                }
+                if b != 0.0 {
+                    fixes.push(fix(second, second + 50, b, 0.0));
+                }
+                let c = curve(&notes, &fixes, None);
+                let p = c.points();
+                // Every point with a pitch has its note's move, to the first and the last.
+                assert!(p[..50].iter().all(|v| *v == a), "{gap} {a} {b}: {p:?}");
+                assert!(p[second..].iter().all(|v| *v == b), "{gap} {a} {b}: {p:?}");
+                // In the gap the curve goes from the one to the other and nowhere else,
+                // unless the gap is long enough to come to rest at nothing.
+                let (low, high) = (a.min(b).min(0.0), a.max(b).max(0.0));
+                assert!(p[50..second].iter().all(|v| (low..=high).contains(v)));
+                if gap <= 12 {
+                    let (low, high) = (a.min(b), a.max(b));
+                    assert!(p[50..second].iter().all(|v| (low..=high).contains(v)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_note_from_silence_into_silence_moves_from_its_first_point_to_its_last() {
+        let mut notes = vec![f32::NAN; 40];
+        notes.extend(vec![60.0f32; 30]);
+        notes.extend(vec![f32::NAN; 40]);
+        let c = curve(&notes, &[fix(40, 70, -12.0, 0.0)], None);
+        let p = c.points();
+        // The note and 20 ms around it (where a voice starts before a pitch is heard).
+        assert!(p[38..72].iter().all(|v| *v == -12.0), "{p:?}");
+        // The move comes and goes within 110 ms of the note.
+        assert!(p[..29].iter().all(|v| *v == 0.0));
+        assert!(p[81..].iter().all(|v| *v == 0.0));
+        assert!(p[29..38].windows(2).all(|w| w[1] <= w[0]));
+    }
+
+    #[test]
+    fn a_point_or_two_without_a_pitch_between_two_notes_is_no_gap() {
+        // The detector was unsure for 30 ms where the voice went from one note to the next:
+        // a slide as between notes that touch, not a jump.
+        let mut notes = vec![60.0f32; 50];
+        notes.extend(vec![f32::NAN; 3]);
+        notes.extend(vec![62.0f32; 50]);
+        let c = curve(&notes, &[fix(0, 53, -12.0, 0.0)], None);
+        let p = c.points();
+        for w in p.windows(2) {
+            assert!((w[1] - w[0]).abs() < 2.4, "{w:?}");
+        }
+        assert!(p[..49].iter().all(|v| *v == -12.0));
+        assert!(p[57..].iter().all(|v| *v == 0.0));
     }
 
     #[test]
@@ -214,8 +367,8 @@ mod tests {
         let fixes = [fix(0, 100, 2.0, 0.0), fix(100, 200, -3.0, 0.0)];
         let c = curve(&notes, &fixes, None);
         let p = c.points();
-        assert!(p[..80].iter().all(|v| (v - 2.0).abs() < 0.02));
-        assert!(p[120..].iter().all(|v| (v + 3.0).abs() < 0.02));
+        assert!(p[..96].iter().all(|v| *v == 2.0));
+        assert!(p[104..].iter().all(|v| *v == -3.0));
         assert!(p.windows(2).all(|w| w[1] <= w[0] + 1e-5));
     }
 
@@ -229,10 +382,10 @@ mod tests {
         let c = curve(&notes, &[fix(40, 90, 1.0, 1.0)], None);
         let p = c.points();
         // The consonant in the middle moves with the note.
-        assert!(p[45..85].iter().all(|v| (v - 1.0).abs() < 0.03), "{p:?}");
-        // 200 ms away nothing moves, exactly.
-        assert!(p[..20].iter().all(|v| *v == 0.0));
-        assert!(p[110..].iter().all(|v| *v == 0.0));
+        assert!(p[40..90].iter().all(|v| *v == 1.0), "{p:?}");
+        // 110 ms away nothing moves, exactly.
+        assert!(p[..29].iter().all(|v| *v == 0.0));
+        assert!(p[101..].iter().all(|v| *v == 0.0));
     }
 
     #[test]

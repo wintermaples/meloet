@@ -4,17 +4,14 @@
 //!
 //! - `stretch`: the stretcher as a clip that is also stretched in time is made
 //!   (`render_fixed`);
-//! - `psola`: the voice's own engine as it first was (`VoiceWay::First`);
-//! - `v1` … `v5`: the other ways of the voice's own engine (`VoiceWay`), in the order of
-//!   `VoiceWay::ALL`.
+//! - `psola`: the voice's own engine (`render_voice`).
 //!
 //! For each: `all` moves every note, `alt` every second note (the seams between a moved note
 //! and one that stayed).
 //!
 //! Each voice is also written moved as a whole by +2, −2 and −5 semitones, as a clip with
 //! semitones of its own that is fixed or tuned too is made (`<voice>-whole-…`): by the
-//! stretcher, as it was until now, and by the product's way of the voice's own engine, which
-//! moves the voiced parts and leaves the rest.
+//! stretcher and by the voice's own engine, which moves the voiced parts and leaves the rest.
 //!
 //! ```text
 //! cargo run -p meloet-stretch --release --example voice_ab -- <out folder> [folder of 48 kHz wav files]
@@ -45,8 +42,8 @@
 mod voice;
 
 use meloet_stretch::{
-    Blob, Fix, PitchTrack, Preset, RenderError, Stretcher, VoiceWay, blobs, render_fixed,
-    render_voice_as, track_pitch,
+    Blob, Fix, PitchTrack, Preset, RenderError, Stretcher, blobs, render_fixed, render_voice,
+    track_pitch,
 };
 use std::convert::Infallible;
 use std::f64::consts::TAU;
@@ -180,25 +177,11 @@ fn pitch_of(file: &[Vec<f32>]) -> PitchTrack {
 #[derive(Clone, Copy, PartialEq)]
 enum Way {
     Stretch,
-    Voice(VoiceWay),
+    Voice,
 }
 
 /// The ways in the order they are written, with the name each has in the file names.
-fn ways() -> Vec<(Way, String)> {
-    let mut ways = vec![(Way::Stretch, "stretch".to_string())];
-    let mut number = 0;
-    for way in VoiceWay::ALL {
-        let label = match way {
-            VoiceWay::First => "psola".to_string(),
-            _ => {
-                number += 1;
-                format!("v{number}")
-            }
-        };
-        ways.push((Way::Voice(way), label));
-    }
-    ways
-}
+const WAYS: [(Way, &str); 2] = [(Way::Stretch, "stretch"), (Way::Voice, "psola")];
 
 /// The voice with `fixes`, and moved as a whole by `transpose` semitones.
 fn made(file: &[Vec<f32>], fixes: &[Fix], transpose: f32, way: Way) -> Vec<Vec<f32>> {
@@ -231,8 +214,7 @@ fn made(file: &[Vec<f32>], fixes: &[Fix], transpose: f32, way: Way) -> Vec<Vec<f
                 &stop,
             )
         }
-        Way::Voice(way) => render_voice_as(
-            way,
+        Way::Voice => render_voice(
             file.len(),
             frames,
             0,
@@ -587,7 +569,7 @@ fn main() {
             }
         }
     }
-    let ways = ways();
+    let ways = WAYS;
     // For each move and way: the sums of every row, and how many rows.
     let mut sums = vec![vec![(Measured::default(), 0.0f64, 0usize); ways.len()]; MOVES.len()];
     let mut table = String::from(
@@ -649,7 +631,6 @@ fn main() {
         }
         // Moved as a whole: no fixes, and every note is to be that much higher or lower.
         write_wav(&out_dir.join(format!("{name}-whole-original.wav")), file).expect("write");
-        let product = Way::Voice(VoiceWay::PRODUCT);
         for semitones in WHOLE_MOVES {
             let moved: Vec<(usize, Fix)> = (notes.iter().enumerate())
                 .map(|(index, blob)| {
@@ -663,8 +644,7 @@ fn main() {
                     (index, fix)
                 })
                 .collect();
-            let both = (ways.iter()).filter(|(way, _)| *way == Way::Stretch || *way == product);
-            for (way, label) in both {
+            for (way, label) in &ways {
                 let started = Instant::now();
                 let out = made(file, &[], semitones, *way);
                 let took = started.elapsed().as_secs_f64() * 1000.0;

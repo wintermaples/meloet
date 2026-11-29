@@ -3278,6 +3278,9 @@ export const texts = {
   "msg.midiDragging": e("MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます", "builder:2026-11-29"),
   // round 14 X1 (to ask): under the name in the box of a MIDI file held over the window.
   "drop.midiSay": e("落とした小節から、新しい鍵盤のトラックに入れます。", "builder:2026-11-29"),
+  // round 14 X1 (to ask): two or more MIDI files held go nowhere (user:2026-11-29); the status line and the box.
+  "msg.midiMany": e("MIDI のファイルは 1 つずつ落としてください", "builder:2026-11-29"),
+  "drop.midiMany": e("MIDI のファイルは 1 つずつ落としてください。", "builder:2026-11-29"),
   "export.midiNoTrack": e("入れるトラックがありません", "builder:2026-11-24"),
   // 「書き出す」 asks before it writes over files that are there already (the owner, 2026-11-25), from 「「{name}」はもうあります」 and 「上書き」.
   // One file by its name; two or more (「トラックごと」) by their count.

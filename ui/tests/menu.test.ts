@@ -95,6 +95,7 @@ describe("menu contents (B-59)", () => {
       "取り消しの履歴 H",
       "棚 P",
       "パラメータ U",
+      "名前でさがして実行… Ctrl Shift P",
       "横に拡大 Ctrl +",
       "横に縮小 Ctrl −",
       "縦に拡大",
@@ -625,7 +626,7 @@ describe("menu bar (mount)", () => {
     await settle();
     expect(menuBar.open).toBe(2);
     // View: vertical zoom in / out is disabled as the piano roll is closed. To the row 「拡大率 ▸」 (before 「テーマ ▸」).
-    for (let i = 0; i < 8; i++) keydown("ArrowDown");
+    for (let i = 0; i < 9; i++) keydown("ArrowDown");
     expect(document.activeElement?.textContent).toContain("拡大率");
     keydown("ArrowRight");
     await settle();

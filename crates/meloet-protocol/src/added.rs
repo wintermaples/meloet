@@ -460,10 +460,10 @@ pub struct FileDropView {
     /// more: the box is the two halves of 30-C. With `sf2` above 0 as well the box says
     /// "SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ" (spec 3 「読めるファイル」).
     pub audio: u32, // round 14 X1
-    /// How many of them are standard MIDI files (.mid, .midi). Above 0 the pointer's place
-    /// comes as `Event::FileDrag` as for audio files; the first of them goes in as new keys
-    /// tracks at the bar it is let go of (`Command::DropAudio` says where; its `track` and
-    /// `mode` do not matter to it), the others are passed over.
+    /// How many of them are standard MIDI files (.mid, .midi). With exactly one the pointer's
+    /// place comes as `Event::FileDrag` as for audio files, and it goes in as new keys tracks
+    /// at the bar it is let go of (`Command::DropAudio` says where; its `track` and `mode` do
+    /// not matter to it). Two or more go nowhere (user:2026-11-29).
     #[serde(default)]
     pub midi: u32,
 }

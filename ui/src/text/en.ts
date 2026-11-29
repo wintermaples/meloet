@@ -1876,6 +1876,8 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.midiTooManyNotes": "{file} has too many notes (up to {max}).",
   "msg.midiDragging": "Dragging in a MIDI file · drop it to put it on new keyboard tracks from the bar of the frame",
   "drop.midiSay": "Goes on new keyboard tracks from the bar where you drop it.",
+  "msg.midiMany": "Drop MIDI files one at a time",
+  "drop.midiMany": "Drop MIDI files one at a time.",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

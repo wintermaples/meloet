@@ -4777,6 +4777,17 @@ function chordLaneSong(s: AppState): void {
 }
 SCENES.r14E7 = { setup: chordLaneSong, meters: QUIET };
 SCENES.r14E7Roll = { setup: chordLaneSong, bands: ["pianoRoll"], meters: QUIET };
+// Both lanes: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29).
+SCENES.r14E7Lyrics = {
+  setup(s) {
+    chordLaneSong(s);
+    s.timeline.lyrics = [
+      { id: 901, tick: 0, text: "きみのこえがとどくまで" },
+      { id: 902, tick: 2 * BAR, text: "あしたのそらへ" },
+    ];
+  },
+  meters: QUIET,
+};
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run

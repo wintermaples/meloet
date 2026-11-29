@@ -1783,11 +1783,12 @@
         </span>
         <span class="m-lbl" use:term={"グリッド"}>{t("arrange.grid")} <span class="m-num m-hi">{gridText(0, false)}</span></span>
       </div>
-      {#if layout.lyricsLane}
-        <div class="row" data-test="lyrics-head"><span class="m-lbl">{t("arrange.lyrics")}</span></div>
-      {/if}
+      <!-- Round 14 E7: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29). -->
       {#if layout.chordsLane}
         <div class="row" data-test="chords-head"><span class="m-lbl">{t("arrange.chords")}</span></div>
+      {/if}
+      {#if layout.lyricsLane}
+        <div class="row" data-test="lyrics-head"><span class="m-lbl">{t("arrange.lyrics")}</span></div>
       {/if}
       <div class="row">
         <span class="m-lbl" use:term={"マーカー"}>
@@ -1845,9 +1846,6 @@
         <FadeBox tracks={song.tracks} {view} shut={busy || layout.arrangeOverview} />
         <PunchRange {view} range={song.punchRange} on={song.punchOn} {busy} snap={rulerLine} />
       </div>
-      {#if layout.lyricsLane}
-        <LyricsRow {view} {map} lyrics={timeline.lyrics} selected={timeline.selected} {busy} snap={compSnap} />
-      {/if}
       {#if layout.chordsLane}
         <ChordsRow
           {view}
@@ -1859,6 +1857,9 @@
           scale={current.state!.pianoRoll.scale}
           tracks={song.tracks}
         />
+      {/if}
+      {#if layout.lyricsLane}
+        <LyricsRow {view} {map} lyrics={timeline.lyrics} selected={timeline.selected} {busy} snap={compSnap} />
       {/if}
       <MarkerRow {view} {map} {timeline} {busy} />
       <!-- The tempo band lines and points are drawn on the same arrangeLanes sheet as the clips (no extra slot). The slot box holds the band and the clip area. -->

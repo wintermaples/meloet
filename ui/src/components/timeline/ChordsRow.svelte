@@ -1,4 +1,4 @@
-<!-- The 「コード」 lane of the arrange (spec 3 E7, round 14), under the 「歌詞」 lane (or the ruler). A chord is its name at its tick, its box
+<!-- The 「コード」 lane of the arrange (spec 3 E7, round 14), right under the ruler (the 「歌詞」 lane is under it). A chord is its name at its tick, its box
      reaching to the next place; a key change is its key, before the chord at the same tick. The look of the lyrics lane: a chosen one has an
      accent line on the left and a gray.4 background; a key change's text is gray.8.
      Pressing one chooses it (Delete then removes it, keys.ts); holding it and moving sideways moves it to the grid (one intent on release;

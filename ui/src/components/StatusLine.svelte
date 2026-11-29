@@ -839,6 +839,8 @@
         return plain("msg.midiTooManyNotes", { file: m.file, max: m.max });
       case "midiDragging":
         return plain("msg.midiDragging");
+      case "midiManyDragging":
+        return plain("msg.midiMany");
       case "noChordsRead":
         return plain("msg.noChordsRead");
       case "tooLoud":

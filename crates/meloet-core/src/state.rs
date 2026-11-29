@@ -1440,9 +1440,11 @@ impl Model {
                     .filter(|p| crate::midi::import::looks_like_midi(p))
                     .count() as u32;
                 let first = first_audio.or(first_midi).or(paths.first());
+                // Several MIDI files at once go nowhere (user:2026-11-29).
+                let midi_in = u32::from(midi == 1);
                 self.file_drop = first.map(|path| FileDropView {
                     name: crate::midi::import::file_name(path),
-                    addable: sf2 + audio + midi > 0,
+                    addable: sf2 + audio + midi_in > 0,
                     files: paths.len() as u32,
                     sf2,
                     audio,
@@ -1454,7 +1456,7 @@ impl Model {
                 if self
                     .file_drop
                     .as_ref()
-                    .is_some_and(|d| d.audio + d.midi > 0)
+                    .is_some_and(|d| d.audio > 0 || d.midi == 1)
                 {
                     effects.push(Effect::FileEvent(meloet_protocol::Event::FileDrag { x, y }));
                 }
@@ -1472,8 +1474,11 @@ impl Model {
                     // The audio files wait for the screen to say where they were let go of.
                     let (audio, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| audiofiles::looks_like_audio(p));
-                    let (midi, paths): (Vec<PathBuf>, Vec<PathBuf>) =
+                    let (mut midi, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| crate::midi::import::looks_like_midi(p));
+                    if midi.len() > 1 {
+                        midi.clear();
+                    }
                     if !audio.is_empty() || !midi.is_empty() {
                         self.drop_serial = self.drop_serial.wrapping_add(1);
                         let (x, y) = self.drop_at;
@@ -1485,7 +1490,7 @@ impl Model {
                         self.pending_drop = Some(PendingDrop {
                             id: self.drop_serial,
                             paths: audio,
-                            midi: midi.into_iter().next(),
+                            midi: midi.pop(),
                         });
                     }
                     let (sf2, others): (Vec<PathBuf>, Vec<PathBuf>) =
@@ -3677,10 +3682,14 @@ impl Model {
                     sf2: *sf2,
                 },
                 FileDropView {
-                    audio: 0,
-                    midi: 1..,
-                    ..
+                    audio: 0, midi: 1, ..
                 } => StatusMessage::MidiDragging,
+                FileDropView {
+                    audio: 0,
+                    midi: 2..,
+                    sf2: 0,
+                    ..
+                } => StatusMessage::MidiManyDragging,
                 FileDropView { addable: true, .. } => StatusMessage::Sf2Dragging,
                 _ => StatusMessage::NotSf2Dragging,
             });

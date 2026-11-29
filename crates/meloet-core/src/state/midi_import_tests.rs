@@ -180,13 +180,12 @@ fn a_file_that_does_not_read_or_has_no_notes_says_so() {
 fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
     let mut m = Model::new(Settings::default());
     let held = vec![
-        PathBuf::from("/home/me/a.MID"),
-        PathBuf::from("/home/me/b.mid"),
         PathBuf::from("/home/me/memo.txt"),
+        PathBuf::from("/home/me/a.MID"),
     ];
     m.handle(Input::FilesOver(held.clone()));
     let drop = m.view().workspace.file_drop.expect("held");
-    assert_eq!((drop.name.as_str(), drop.midi, drop.audio), ("a.MID", 2, 0));
+    assert_eq!((drop.name.as_str(), drop.midi, drop.audio), ("a.MID", 1, 0));
     assert!(drop.addable);
     assert_eq!(m.view().status.message, Some(StatusMessage::MidiDragging));
     assert_eq!(
@@ -209,9 +208,66 @@ fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
     assert_eq!(
         effects,
         [Effect::ReadMidi {
-            path: held[0].clone(),
+            path: held[1].clone(),
             origin: 2 * BAR
         }]
+    );
+}
+
+#[test]
+fn several_midi_files_dropped_go_nowhere() {
+    let mut m = Model::new(Settings::default());
+    let held = vec![
+        PathBuf::from("/home/me/a.mid"),
+        PathBuf::from("/home/me/b.mid"),
+    ];
+    m.handle(Input::FilesOver(held.clone()));
+    let drop = m.view().workspace.file_drop.expect("held");
+    assert_eq!((drop.midi, drop.audio, drop.addable), (2, 0, false));
+    assert_eq!(
+        m.view().status.message,
+        Some(StatusMessage::MidiManyDragging)
+    );
+    assert!(m.handle(Input::FilesAt { x: 10, y: 20 }).is_empty());
+    assert!(m.handle(Input::FilesDropped(held)).is_empty());
+    assert_eq!(m.view().song.tracks.len(), 1);
+}
+
+#[test]
+fn audio_dropped_with_several_midi_files_still_goes_in() {
+    let mut m = Model::new(Settings::default());
+    let held = vec![
+        PathBuf::from("/home/me/a.mid"),
+        PathBuf::from("/home/me/kick.wav"),
+        PathBuf::from("/home/me/b.mid"),
+    ];
+    m.handle(Input::FilesOver(held.clone()));
+    let drop = m.view().workspace.file_drop.expect("held");
+    assert_eq!(
+        (drop.name.as_str(), drop.midi, drop.audio),
+        ("kick.wav", 2, 1)
+    );
+    assert!(matches!(
+        m.view().status.message,
+        Some(StatusMessage::AudioDragging { audio: 1, sf2: 0 })
+    ));
+    let effects = m.handle(Input::FilesDropped(held));
+    let Some(Effect::FileEvent(Event::FileDrop { drop, .. })) = effects.first() else {
+        panic!("no drop: {effects:?}");
+    };
+    let effects = cmd(
+        &mut m,
+        Command::DropAudio {
+            drop: *drop,
+            track: None,
+            tick: 0,
+            mode: DropMode::InRow,
+        },
+    );
+    assert!(!effects.iter().any(|e| matches!(e, Effect::ReadMidi { .. })));
+    assert!(
+        !effects.is_empty(),
+        "the audio file is brought in: {effects:?}"
     );
 }
 

@@ -590,6 +590,16 @@ Follow-ups noted by the wave 1 helpers (not done):
 
 Wave 2 runs E3, M1, R1, M11 and F2 together on `0234dc69`; M7 waits for M1 (both change the mixer's routing in the engine; done in parallel they would clash in logic, not only in text).
 
+Wave 2 merged (2026-11-29): F2 (27-10), E3 (27-6), R1 (27-8), M11 (27-9), M1 (27-7); `scripts/check-all.sh` passed on `acf0e1e3`. Step names 151. Questions in open-questions B-100. M7 started on `acf0e1e3`.
+
+Follow-ups noted by the wave 2 helpers (not done):
+- R1: the timing device test (`record_two_keyboards_private`, `record_timing_private`) failed 1 in 4 under load 13-17 (BASE fails the same); run again on a quiet PC. Other keys tracks play no arpeggio; notes show only on the selected track while recording; meters show all keyboards.
+- E3: no marker where no onset, no single-marker delete, no triplet grid, no AI tools; reverse drops the markers; comp lanes show no warp.
+- M1: no sends from buses or returns; no AI tools to add or remove returns, set pre or outputs; mute sets keep only A and B; `make_song.py` writes no C-H.
+- M11: presets A/B, the whole-mix match for M10 and AI3, K1's song swap, mute/solo override and re-measuring on plugin-window changes are not built (27-9 says how).
+- F2: right-click menus do not show set keys; rename rows still show F2; Enter, Space, arrows and marks cannot be set.
+- The flaky `recovery::tests::the_writer_says_written_only_when_the_file_is_written` failed for four helpers this wave.
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

@@ -19,11 +19,13 @@ Branch: each piece of work is done on its own branch made from `main` (`fea/`, `
 | Lane points binary | 1 | `crates/meloet-protocol/src/automation.rs` |
 | Song file | 7 (reads 6 too; versions 5 and older cannot be read) | `crates/meloet-core/src/songfile.rs`, architecture 14, 22-3, 25-1 and 25-3 |
 | Recovery file | 3 (reads 2 too) | `crates/meloet-core/src/recovery.rs`, architecture 15 and 25-1 |
-| Wire to the plugin host | 7 | `crates/meloet-plugin/src/wire.rs`, architecture 24-16 E and I |
+| Wire to the plugin host | 10 | `crates/meloet-plugin/src/wire.rs`, architecture 21-8 (the list of bumps), 24-16 E and I |
+| Voice binary (pitch of a vocal take) | kind 5, version 1 | `crates/meloet-protocol/src/r13_v5.rs`, architecture 26-1 and 26-6 |
 | Sound pack catalog | format `meloet-sounds-catalog`, version 1; pack `2026.11.2` | `tools/sounds/catalog.json`, architecture 23-1 and 23-9 |
 | The person's effect presets (`presets.json`) | 1 | `crates/meloet-core/src/presets.rs`, architecture 25-22 |
+| Plugin favorites with their settings (`plugin-favorites.json`) | 1 | `crates/meloet-core/src/plugin_favorites.rs`, architecture 26-14 |
 | Drum patterns | format `meloet-drum-patterns`, version 1 | `tools/patterns/drums.json`, architecture 25-20 |
-| Settings | 1 (fields added in round 12) | `crates/meloet-core/src/settings.rs`, architecture 8 |
+| Settings | 1 (fields added in rounds 12 and 13) | `crates/meloet-core/src/settings.rs`, architecture 8 |
 | App | 0.7.0 (released as v0.x.y) | `crates/meloet-app/Cargo.toml` |
 
 Time base: a quarter note is 1920 ticks. Tempo is always quarter notes per minute, whatever the time signature (architecture 22-1, 22-2). The tempo map is `crates/meloet-model/src/tempo_map.rs` and `ui/src/time/tempoMap.ts`.
@@ -32,17 +34,17 @@ Time base: a quarter note is 1920 ticks. Tempo is always quarter notes per minut
 
 Short lists. The numbers after "arch" are chapters of [`architecture.md`](architecture.md).
 
-- **Keyboards and recording** (arch 5, 11, 12): MIDI keyboards through the ALSA sequencer, plug and unplug while running, two keyboards heard together. Play, record with count-in, loop recording into takes. A recorded key is put where it was heard at the moment it was pressed. Quantize is only an edit. Round 12: keep what was just played (Shift R, 25-16), the PC keyboard as a keyboard (Mod K, 25-17), the arpeggio in the engine (25-26), metronome volume, sounds, "only while recording" and tap tempo (25-8).
+- **Keyboards and recording** (arch 5, 11, 12): MIDI keyboards through the ALSA sequencer, plug and unplug while running, two keyboards heard together. Play, record with count-in, loop recording into takes. A recorded key is put where it was heard at the moment it was pressed. Quantize is only an edit. Round 12: keep what was just played (Shift R, 25-16), the PC keyboard as a keyboard (Mod K, 25-17), the arpeggio in the engine (25-26), metronome volume, sounds, "only while recording" and tap tempo (25-8). Round 13: punch in, a recording range apart from the loop (26-5); step input 「1 音ずつ」 (26-8); keyboard knobs tied to faders, pans, sends and parameters (MIDI learn, 26-13).
 - **Outputs and inputs** (arch 4, 6, 8-1): sound through cpal; output and input names from PipeWire Routes; the buffer shown is the one really running. meloet never changes PC-wide settings.
 - **Undo, saving, recovery** (arch 13, 14, 15): every song change is one undo step (`meloet_model::History`); the selection is in the core and comes back with undo. Song file version 7 (reads 6) with safe writing and `.prev`. The recovery file (version 3) is written when the PC shuts down and 2 seconds after a change. File ▸ 「最近ひらいた曲」 (25-7).
-- **Piano roll** (arch 16): notes, velocity, CC lanes, drums, quantize. A drag moves only the screen first and sends one intent on release. Editing notes makes a new take with a new id in the same place. Round 12: nine scales (25-9; 「色をつける」 was taken away again on 2026-11-24), velocity tools and legato (25-10), chord progressions (25-11), other tracks' notes faintly (25-18), sounding notes lit in the track color (25-19).
-- **Arrange** (arch 17, 18, 23-13): moving clips, takes, mute and solo, fixed velocity, save as. Scrolling is tuned for the CPU path of WebKit. Round 12: duplicate a track (25-6), repeat clips (25-21), whole sections by marker (25-30), keys into audio (25-31), comping of vocal clips (25-33).
+- **Piano roll** (arch 16): notes, velocity, CC lanes, drums, quantize. A drag moves only the screen first and sends one intent on release. Editing notes makes a new take with a new id in the same place. Round 12: nine scales (25-9; 「色をつける」 was taken away again on 2026-11-24), velocity tools and legato (25-10), chord progressions (25-11), other tracks' notes faintly (25-18), sounding notes lit in the track color (25-19). Round 13: 「ノートを加工する」 (strum, timing shake, transpose, upside down, backwards, 26-9); a vocal clip's notes fixed one by one (「音程を直す」, 26-6).
+- **Arrange** (arch 17, 18, 23-13): moving clips, takes, mute and solo, fixed velocity, save as. Scrolling is tuned for the CPU path of WebKit. Round 12: duplicate a track (25-6), repeat clips (25-21), whole sections by marker (25-30), keys into audio (25-31), comping of vocal clips (25-33). Round 13: the 「歌詞」 lane and the big line while playing (26-2).
 - **Tempo, time signature, markers, automation, undo history band** (arch 21). Round 12: the master's volume lane and the fade-out (25-32).
-- **Mixer** (arch 19-11, 21-11): faders, pan, sends, returns, inserts, master. While dragging, the sound changes too (`commit: false`, at most one per frame); release commits one step; Esc sends `CancelMixPreview`. Round 12: presets of the built-in effects (25-22), 「音が大きすぎます」 with 「全部のトラックを下げる」 (25-24), the finishing meters and 「モノで聞く」 (25-29), the spectrum in the top band (25-28).
+- **Mixer** (arch 19-11, 21-11): faders, pan, sends, returns, inserts, master. While dragging, the sound changes too (`commit: false`, at most one per frame); release commits one step; Esc sends `CancelMixPreview`. Round 12: presets of the built-in effects (25-22), 「音が大きすぎます」 with 「全部のトラックを下げる」 (25-24), the finishing meters and 「モノで聞く」 (25-29), the spectrum in the top band (25-28). Round 13: voice presets 「声の音 ▾」 with 「強さ」 (26-4); 「何の音で下げるか」, the sidechain of the compressor and the gate (26-10). 「参考曲」, a reference file heard in place of the song, as loud as the song (26-11).
 - **Sounds and the shelf** (arch 19, 23-1, 23-9): 31 built-in sounds (26 from samples, 5 made by calculation) with four knobs each (25-27), 9 built-in effects written by us (`crates/meloet-sound/src/effects/`; gate, de-esser and saturation are new, 25-23), audition on the shelf, twelve drum patterns on the shelf (25-20). The sound pack is fetched one sound at a time from the GitHub Release; a sound plays as soon as it has arrived. Song notes always sound the same from wherever play starts (round robin and randomness come from the place in the song; arch 22-25).
-- **Plugins and SF2** (arch 20): VST3 and LV2 (no CLAP) in a separate process `meloet-plughost`, one process per plugin, watched by time. Scanning, the "added later" part of the shelf, plugin windows (X11), parameters, latency compensation. SF2 instruments.
-- **Vocal tracks and audio** (arch 22): audio input, measuring the latency (「遅れを測る」), recording a voice, audio clips with waveforms, fades and gain, dragging in audio files, the song folder, stretch and pitch (`crates/meloet-stretch`, preset `cheaper`, ±12 semitones, keep formant on from the start). Round 12: reverse and normalize (25-12), 「音程を寄せる」 (25-34).
-- **Export** (arch 22-11, 23-16): export (wav, flac, mp3), with plugins, in the same path as playing. The export check counts places over 0 dB before the final cut, and tells about solo. Round 12: loudness and true peak, 「公開先に合わせる」 (25-13), the 「書き出しました」 dialog (25-14), title, artist and picture in the file (25-25). mp3 at 128 to 320 kbps, taken as it sounds (25-25, user:2026-11-24). MIDI export from the same dialog (「形」 ▸ 「MIDI」, 「入れるトラック」; 25-39, spec 3 "MIDI export", user:2026-11-24); the writer is shared with the AI link's `export_midi` (`meloet-core/src/midi.rs`).
+- **Plugins and SF2** (arch 20): VST3 and LV2 (no CLAP) in a separate process `meloet-plughost`, one process per plugin, watched by time. Scanning, the "added later" part of the shelf, plugin windows (X11), parameters, latency compensation. SF2 instruments. Round 13: plugins kept with their settings as favorites, under categories in the shelf (26-14).
+- **Vocal tracks and audio** (arch 22): audio input, measuring the latency (「遅れを測る」), recording a voice, audio clips with waveforms, fades and gain, dragging in audio files, the song folder, stretch and pitch (`crates/meloet-stretch`, preset `cheaper`, ±12 semitones, keep formant on from the start). Round 12: reverse and normalize (25-12), 「音程を寄せる」 (25-34). Round 13: reverb and brightness on what is heard through 「モニター」 (26-3); a tuner in the input meter (26-7).
+- **Export** (arch 22-11, 23-16): export (wav, flac, mp3), with plugins, in the same path as playing. The export check counts places over 0 dB before the final cut, and tells about solo. Round 12: loudness and true peak, 「公開先に合わせる」 (25-13), the 「書き出しました」 dialog (25-14), title, artist and picture in the file (25-25). mp3 at 128 to 320 kbps, taken as it sounds (25-25, user:2026-11-24). MIDI export from the same dialog (「形」 ▸ 「MIDI」, 「入れるトラック」; 25-39, spec 3 "MIDI export", user:2026-11-24); the writer is shared with the AI link's `export_midi` (`meloet-core/src/midi.rs`). Round 13: per-track export leaves out the master at first (26-12).
 - **Shipping** (arch 23): a deb for Ubuntu 24.04 and 26.04 (`scripts/build-deb.sh`), development hooks only in `dev-hooks` builds (`scripts/check-release.sh`), audio threads at SCHED_FIFO 20 when the PC allows it (arch 23-10), memory targets (arch 23-12), the app icon (`crates/meloet-app/icons/meloet.svg`). Round 12: the notice of a new version (25-15), the apt repository script (`scripts/make-apt-repo.sh`, not published), the AppImage trial (25-35, not published).
 - **Screen** (arch 7): WebGL for the large faces, one context per region, budget 12 (still at most 10 regions after round 12). WebKit draws on the CPU path (`WEBKIT_DISABLE_COMPOSITING_MODE=1`) and runs a Full GC every time (`JSC_useGenerationalGC=0`). Help ▸ 「キーの一覧」 and 「使い方をひらく」 (25-5).
 
@@ -111,6 +113,7 @@ Still open:
 3. **Clean-up**: delete `/var/crash/_usr_lib_x86_64-linux-gnu_webkit2gtk-4.1_WebKitWebProcess.1001.crash` (made when a helper stopped WebKit under gdb; while it is there, apport writes no new report). Remove meloet-agent from the docker group (`sudo gpasswd -d meloet-agent docker`; the image `meloet-deb-build` is already deleted).
 4. **Put the deb on a Release?** Make an app Release (for example `v0.1.0`) apart from the sound pack, and when.
 5. **Round 12**: merge `fea/round12` into `main`? The owner answered the questions on 2026-11-24; what is still open is in `docs/spec/open-questions.md`, and what to listen to (section 6, "Round 12").
+6. **Round 13**: the questions in section 6, "Round 13" (also spec 7 A-32, "(to ask)").
 
 A note given to the owner: the VS Code launch 「meloet（デバッグ）」 uses `--no-default-features`, so the development hooks (`MELOET_*`) do not work. Add `--features dev-hooks` to use them while debugging.
 
@@ -515,6 +518,54 @@ The owner's question: Pianoteq 9 showed only as an effect. Its VST3 says `Instru
 - Built: `PluginKind::Both`; such a plugin is a row in both shelf lists and is loaded by the role of the place (track, audition and ▶: instrument; insert: effect; export by `PluginPlace`). Scan cache 3, wire 10, protocol unchanged. Spec 3 (14-A) and spec 7 "Plugins that are both". A rescan of this PC's 861 plugins changed only Pianoteq (VST3 and LV2).
 - Not done: not looked at in the real app; the X tests (`real_windows`) and the `--ignored` tests of core and meloet-ai were not run. Two plughost `--ignored` tests did not finish in 900 s when run two at a time with the others (8.5 s alone; not checked whether this is older).
 - Follow-ups: the notice of missing plugins (`added.rs` `missing()`) counts a key once, with the role of its first use in the song, so a missing "both" plugin used as an instrument and as an insert shows in one list only. The screen fake (`ui/src/bridge/fake.ts`) and the plughost fake format do not know "both".
+
+### Round 13 (2026-11-29, `fea/round13`)
+
+The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The rules: spec 3, "Rules added in round 13". Readings, decisions and every text the developers made up: spec 7, A-32 (points marked "(to ask)" wait for the owner). How each is built: architecture chapter 26. Protocol 41 and telemetry 6 for the whole round; the song file stays 7 and the recovery file 3.
+
+**Branch**: `fea/round13` (from `main` after `fix/plugin-instrument-kind`). Not merged into `main` and not pushed. App version still 0.7.0.
+
+**Built** (13 of 14; one line each):
+
+- V1 The 「歌詞」 lane under the ruler (write, edit, move, delete, paste many lines one bar apart) and the big line under the input meter while playing (26-2).
+- V2 「効果 ▾」 in the input meter: reverb and brightness on what is heard through 「モニター」, never recorded (26-3).
+- V3 「声の音 ▾」 on a vocal track's strip: five presets that put a chain of built-in effects before the person's inserts, with 「強さ」 0–100 % (26-4).
+- V4 「パンチ」: a recording range apart from the loop; only what is played inside it is recorded, on keys and vocal tracks (26-5).
+- V5 「音程を直す」: the voice of a vocal clip shown as note blobs in the piano roll; move them by semitones or cents, flatten the wobble, pull them to the scale (26-6).
+- V9 「チューナー」 in the input meter: the nearest note and cents of the input (26-7).
+- W4 「1 音ずつ」: step input in the piano roll, a chord a step, the play line moves on (26-8).
+- W5 「ノートを加工する」: strum, timing shake, transpose, upside down, backwards on the chosen notes (26-9).
+- P2 「何の音で下げるか」: the compressor and the gate can listen to another track (sidechain), and the factory preset 「キックでへこませる」 (26-10).
+- P3 「参考曲」: a reference file heard in place of the song, as loud as the song, with its spectrum in the top band (26-11).
+- P4 Per-track export leaves out the master at first (「マスター」 「通さない」 ／ 「通す」) (26-12).
+- P5 「鍵盤のつまみで動かす」: keyboard knobs tied to faders, pans, sends and parameters (MIDI learn), the list 「つまみ：N つ ▾」 (26-13).
+- P11 「設定ごとお気に入りに…」: plugins kept with their state under categories in the shelf's 「お気に入り」 (26-14).
+- Not yet: P1 folders (another helper builds it; architecture and spec 7 leave room for it).
+
+**Not tried**: nothing was tried in the real app by hand or by ear (Rust tests, screen tests and fake scenes only); no real microphone (V2, V5, V9, V4 vocal) and no real keyboard (W4, P5, V4 keys); `tools/measure/webkit-damage.sh` was not run for V1's strip, V9's reading and P3's bands; nothing was measured for speed.
+
+**Questions to the owner** (also in spec 7 A-32, marked "(to ask)"):
+
+- V1: the arrange moves by 24 px when play starts and stops (the lyrics strip takes its height only while playing). Keep it?
+- V2: should 「効果 ▾」 look lit while an effect is on (it does not now)? The monitored voice still goes through the track's plugins while the list says 「プラグインは通りません」. Song data that is not a step: V2 marks the song changed, V4's punch does not; which way for both?
+- V3: 「強さ」 is written to the song even at 60 %; with automation writing on, 「強さ」 writes no points; choosing the same preset again puts its chain in again (hand changes and lanes on those inserts are lost); 「ラジオ」 at 100 % lifts the sound about 20 dB, with its noise (to be heard).
+- V5: the thin line is drawn as the pitch after the fix, not as sung; the choice of blobs is not undone.
+- P2: a track that solo silences still feeds a key, but then its played keys are not heard either (against B-70, played notes sound under mute and solo); 「キックでへこませる」 with 「このトラック」 only squashes its own sound: pick a drum track by itself?
+- P3: removing the reference while it is heard is about 20 ms thin; a reference shorter than the song gives silence after its end (not the song).
+- P5: the value on the screen moves only after the 300 ms step, not while the knob turns (spec 3 says at once); at 1280 × 800 the arpeggio's ▾ hides while there are ties.
+
+**Left for later** (from the helpers' notes):
+
+- AI tools for lyrics, punch and keys (sidechain); lyric events in MIDI files.
+- Tests that fail under load: `meloet-ai` tests ("another measurement is running", `tests/link.rs` once under load 26); `meloet-core` recovery `the_writer_says_written_only_when_the_file_is_written`.
+- V3 × P2: when a voice preset puts the person's inserts back after its chain, does a slot's key move with them? (not checked). `drop_voice_previews` also drops plain parameter previews of the same insert.
+- P2: bounce (A7) with keys not checked; no sidechain mark on the strip; a plugin with latency after a keyed compressor delays the key.
+- W4: the first chord that makes a new clip makes the roll fit its view again; the `drumRoll` scene's still picture is still out of line (timing).
+- V5: the pitch is found twice (screen and render).
+- P11: no limit on the number of favorites (file size, fsync on the core thread); no time limit on asking a plugin for its state (`Favorites::waiting`); CSS subgrid not checked on WebKitGTK.
+- P3: audio tracks' `SetStream(None)` cuts abruptly (older).
+- P4 with P1: 「通さない」 files are to go through folder buses.
+- `webkit-damage.sh` for V1, V9 and P3.
 
 ## 7. Notes for Windows and Mac
 

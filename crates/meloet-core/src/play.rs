@@ -635,6 +635,8 @@ pub struct Play {
     audio: audio::AudioBook,
     /// Round 13 V5: the voices of vocal takes, for the piano roll.
     voice: voice::VoiceBook,
+    /// Round 14 E3: 「ワープ」 and the onsets found.
+    warp: warp::WarpBook,
     /// 「自分で残したもの」 of the PC (round 12, M1).
     user_presets: crate::presets::UserPresets,
     /// The plugins kept with their settings (round 13, P11).
@@ -712,6 +714,7 @@ impl Play {
             faults: None,
             audio: audio::AudioBook::default(),
             voice: voice::VoiceBook::default(),
+            warp: warp::WarpBook::default(),
             step: step::StepInput::default(),
             key_only_sent: Vec::new(),
         };
@@ -3117,6 +3120,7 @@ mod tracks;
 pub(crate) mod vocal;
 mod voice;
 pub(crate) mod voice_preset;
+mod warp;
 pub(crate) mod wave3;
 mod windows;
 // round 14 X1

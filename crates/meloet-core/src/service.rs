@@ -330,6 +330,8 @@ enum Msg {
     VoicePitch(u32, Sender<Option<Vec<u8>>>),
     /// From a thread that looked for the pitch of a take.
     Voice(crate::voice::VoiceKey, crate::voice::VoiceDone),
+    /// From a thread that looked for the onsets of a take.
+    Onsets(crate::onsets::OnsetKey, crate::onsets::OnsetsDone),
     Lane(u32, Sender<Option<Vec<u8>>>),
     MadeCounts(Sender<MadeCounts>),
     PeaksPlace(u32, Sender<Option<crate::peaks::PeaksPlace>>),
@@ -754,6 +756,7 @@ impl Core {
                 song_told: None,
                 voice_stop: None,
                 voice_tx: tx.clone(),
+                onsets_stop: None,
                 exports: export::Exports::new(options.state_dir.as_deref()),
                 fetcher,
                 updates: options.updates.clone(),
@@ -2603,6 +2606,8 @@ struct Worker {
     voice_stop: Option<Arc<AtomicBool>>,
     /// Where the thread that looks for it answers.
     voice_tx: Sender<Msg>,
+    /// Set to give up the onsets that are being looked for (round 14, E3).
+    onsets_stop: Option<Arc<AtomicBool>>,
     /// The jobs of the export, each on its thread.
     exports: export::Exports,
     /// The thread that fetches the sound pack.
@@ -2896,6 +2901,9 @@ impl Worker {
                 }
                 Ok(Msg::Voice(key, done)) => {
                     self.handle(Input::VoiceListened { key, done });
+                }
+                Ok(Msg::Onsets(key, done)) => {
+                    self.handle(Input::OnsetsListened { key, done });
                 }
                 Ok(Msg::Lane(id, reply)) => {
                     let _ = reply.send(self.model.lane(id));
@@ -3319,6 +3327,33 @@ impl Worker {
         }
     }
 
+    /// [`Effect::ListenOnsets`]: the onsets of a take's audio are looked for on a thread
+    /// of its own, which answers with [`Msg::Onsets`]. The ones asked for before are given
+    /// up.
+    fn listen_onsets(&mut self, ask: crate::onsets::OnsetAsk) {
+        if let Some(stop) = self.onsets_stop.take() {
+            stop.store(true, Relaxed);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let store = self.audio_store.clone();
+        let tx = self.voice_tx.clone();
+        let cancel = stop.clone();
+        let spawned = std::thread::Builder::new()
+            .name("meloet-onsets".into())
+            .spawn(move || {
+                let done = crate::onsets::listen(&*store, &ask, &cancel);
+                let _ = tx.send(Msg::Onsets(ask.key, done));
+            });
+        match spawned {
+            Ok(_) => self.onsets_stop = Some(stop),
+            Err(e) => {
+                eprintln!("meloet: no thread to look for the onsets of a take: {e}");
+                let done = crate::onsets::OnsetsDone::Unreadable;
+                let _ = self.voice_tx.send(Msg::Onsets(ask.key, done));
+            }
+        }
+    }
+
     /// One input, the effects it asks for, and the inputs those answer with. Returns the rev.
     fn handle_now(&mut self, input: Input) -> u64 {
         let mut inputs = VecDeque::from([input]);
@@ -3689,6 +3724,7 @@ impl Worker {
                     Effect::Export(ask) => inputs.extend(self.export_ask(ask)),
                     Effect::Bounce(ask) => inputs.extend(self.bounce_ask(ask)),
                     Effect::ListenVoice(ask) => self.listen_voice(ask),
+                    Effect::ListenOnsets(ask) => self.listen_onsets(ask),
                     Effect::TakeBounced {
                         ticket,
                         temp,

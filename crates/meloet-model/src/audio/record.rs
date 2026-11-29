@@ -209,6 +209,7 @@ fn add_vocal_recordings_cut(
                     frames: t.frames,
                     sync: Some(SourceTempo::from_timeline(&doc.timeline, t.origin)),
                     fixes: Vec::new(),
+                    warp: Vec::new(),
                 }),
             });
         }

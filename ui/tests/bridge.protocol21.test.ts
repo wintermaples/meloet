@@ -57,7 +57,7 @@ describe("step names (spec 3 (Y19))", () => {
   const filled = (e: Entry) => fill(e.text, e.example ?? {});
 
   it("every kind in the protocol has a name, and no name is outside the protocol (fails if even one step has no name)", () => {
-    expect(STEP_NAME_KINDS.length).toBe(143);
+    expect(STEP_NAME_KINDS.length).toBe(146);
     expect(names.map(([kind]) => kind).sort()).toEqual([...STEP_NAME_KINDS].sort());
     for (const [kind, e] of names) {
       expect(e.text.trim(), kind).not.toBe("");
@@ -116,6 +116,8 @@ describe("step names (spec 3 (Y19))", () => {
   it("temporary names of steps not in the list (builder; returned to the design in docs/history/design-notes.ja.md B-92). The other temporary names went into the chapter 3 list in version 11 (92-7)", () => {
     expect(Object.fromEntries(names.filter(([, e]) => e.source.startsWith("builder:")).map(([kind, e]) => [kind, e.text]))).toEqual({
       clearComp: "いいとこ取りを外す",
+      clearWarp: "ワープを消す",
+      warpAudio: "音の頭を動かす",
       cutClips: "クリップを切り取る",
       cutNotes: "ノートを切り取る",
       importAudio: "音のファイルを入れる",

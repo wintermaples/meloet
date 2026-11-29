@@ -573,6 +573,14 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - The piano roll lights the rows of the notes of the chord sounding there (`color.gray.4`), over each chord's span; not on drums, not the highlighted row, not rows outside the locked scale.
   - A track's right-click menu has 「コードについて行く」 (a check row; keys tracks that are not drums), one step 「コードについて行く」 / 「コードについて行くのをやめる」. When a chord of the lane is changed, moved or deleted, the notes of the following tracks whose chord changed move to the new chord, in the same step (the rule: spec 7). Writing a new chord, 「ノートから読む」 and 「進行から並べる」 move no notes.
   - The song keeps the lane (the chords, the key changes and the following tracks). Whole-section operations move them with the bars.
+- **E3, warp** (「音のクリップを拍に合わせる」): the panel 「選んだクリップ」 has a group 「ワープ」 under 「のび縮み ・ 音の高さ」.
+  - 「音の頭を見せる」 (off at first; not part of the song): meloet looks for the onsets of the clip's audio (「さがしています」, then 「16 個」) and draws a `line.hair` line at each over the clip's waveform in the arrange: `color.accent` for an onset on the grid, `color.gray.10` for one off it. The grid is the one chosen beside 「頭を拍に寄せる」: 1/4, 1/8 (at first) or 1/16.
+  - Dragging an onset's line sideways moves that onset: only the audio between it and the onsets beside it stretches (the ends of the audio where there is none), the pitch kept, to no more than twice or half its speed. Near a line of the grid it sticks to it. Only the screen moves first (the waveform too, the start shown as a `color.gray.7` line; Esc puts it back); letting go is one step 「音の頭を動かす」.
+  - 「頭を拍に寄せる」: every onset of what the clip sounds goes to the nearest line of the grid, as one step. What the clip starts and ends with stays. Where two onsets cannot both go (the same line, or more than twice or half the speed), the stronger one goes and the other moves with its neighbours.
+  - 「ワープを消す」: the audio is as it was, one step.
+  - 「テンポの見立て」: the tempo the spacing of the onsets suggests (60.00 to 180.00; of "twice as fast" and "half as fast" the one nearer the song's tempo), 「—」 when they keep no beat. While it shows, 「さがす」 of 「この音のテンポ」 takes it in place of the tempo counted from the length; when the length gives a tempo within 2 % of it, that exact one.
+  - The file is never changed. A clip that follows the song's tempo keeps its onsets on their ticks when the tempo changes; one that does not keeps them at their seconds. While the stretched sound is made the clip sounds unwarped, as with 「のび縮み」; an export waits for it. A warped clip's pitch is always made 「なめらか（Stretch）」.
+  - Nothing can be dragged or pressed while counting in or recording.
 
 ## Adding up the piano roll height
 

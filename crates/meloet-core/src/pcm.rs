@@ -214,6 +214,7 @@ mod tests {
                         frames: 8 * u64::from(source_rate),
                         sync: None,
                         fixes: Vec::new(),
+                        warp: Vec::new(),
                     }),
                     offset,
                 }],

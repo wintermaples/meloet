@@ -55,13 +55,19 @@ pub use audio::reverse::{
     played_frames, reverse_clips,
 };
 pub use audio::stretch::{
-    TempoGuess, guess_source_tempo, pick_guess, set_clip_cents, set_clip_follow,
-    set_clip_keep_formant, set_clip_pitch_method, set_clip_semitones, set_clip_tune_scale,
-    set_clip_tune_strength, set_source_tempo, source_tempo_guesses,
+    TempoGuess, guess_source_tempo, guess_source_tempo_with, pick_guess, pick_onset_guess,
+    set_clip_cents, set_clip_follow, set_clip_keep_formant, set_clip_pitch_method,
+    set_clip_semitones, set_clip_tune_scale, set_clip_tune_strength, set_source_tempo,
+    source_tempo_guesses,
+};
+pub use audio::warp::{
+    WARP_MARKERS_MOST, WARP_SPEED_MOST, WarpMap, WarpMove, WarpTarget, clear_warp,
+    move_warp_marker, set_warp, snap_warp, warp_is_valid, warp_moved, warp_snapped, warp_tidied,
 };
 pub use audio::{
     AudioId, AudioShape, AudioSource, AudioTake, BlobFix, ClipGain, CompPiece, PitchMethod,
-    SourceTempo, TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, fixes_are_valid, vocal_track_name,
+    SourceTempo, TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, WarpMarker, fixes_are_valid,
+    vocal_track_name,
 };
 pub use automation::{AutoPoint, AutoTarget, Curve, CurveKind, Lane, LaneHome, LaneId, Shape};
 pub use chords::{

@@ -352,6 +352,11 @@ pub enum Input {
         key: crate::voice::VoiceKey,
         done: crate::voice::VoiceDone,
     },
+    /// The answer to [`Effect::ListenOnsets`] (round 14, E3).
+    OnsetsListened {
+        key: crate::onsets::OnsetKey,
+        done: crate::onsets::OnsetsDone,
+    },
     /// From the export's worker and from the shell: the answers to [`Effect::Export`].
     Export(crate::export::ExportNews),
     /// The answer to [`Effect::Bounce`] when the AI link's export runs: the job did not start.
@@ -784,6 +789,9 @@ pub enum Effect {
     /// Round 13 V5: look for the pitch of a take's audio on a thread of its own, giving up
     /// the one asked for before. Answer with [`Input::VoiceListened`].
     ListenVoice(crate::voice::VoiceAsk),
+    /// Round 14 E3: look for the onsets of a take's audio on a thread of its own, giving up
+    /// the ones asked for before. Answer with [`Input::OnsetsListened`].
+    ListenOnsets(crate::onsets::OnsetAsk),
     /// 「音のクリップにする」, 「クリップをつなげる」: the thread that reads audio files in takes
     /// the file at `temp` (the work place) for the song under the name wanted, or one like it.
     /// `taken`: names a new file must not get. Answer with `AudioNews::Adopted`.
@@ -1596,6 +1604,7 @@ impl Model {
             Input::Audio(news) => self.audio_news(news),
             Input::AudioMaking(jobs) => self.play.set_audio_making(jobs),
             Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
+            Input::OnsetsListened { key, done } => self.play.onsets_listened(key, done),
             Input::Export(news) => self.export_news(news),
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
@@ -1695,6 +1704,7 @@ impl Model {
         self.midi_follow();
         self.bounce_follow(&mut effects);
         self.play.want_voice(&mut effects);
+        self.play.want_onsets(&mut effects);
         self.reference_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
@@ -2973,6 +2983,17 @@ impl Model {
                 self.chords_lane = on;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
+            Command::ShowWarp { on } => self.play.show_warp(on),
+            Command::MoveWarpMarker {
+                clip,
+                take,
+                onset,
+                tick,
+            } => self.play.move_warp_marker(clip, take, onset, tick, effects),
+            Command::SnapOnsets { clip, take, grid } => {
+                self.play.snap_onsets(clip, take, grid, effects)
+            }
+            Command::ClearWarp { clip, take } => self.play.clear_warp(clip, take, effects),
         }
         None
     }

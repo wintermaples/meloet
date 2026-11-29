@@ -41,6 +41,7 @@ fn doc() -> Doc {
                 points: Vec::new(),
             }),
             fixes: Vec::new(),
+            warp: Vec::new(),
         }),
         offset: 0,
     };

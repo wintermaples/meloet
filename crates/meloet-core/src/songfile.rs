@@ -162,6 +162,10 @@ struct AudioTakeFile {
     /// frames of the file at its own rate. Left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fixes: Vec<(u64, u64, i16, u8)>,
+    /// Warp (round 14, E3): `[src, at]` for each marker, frames of the file at its own
+    /// rate. Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    warp: Vec<(u64, u64)>,
 }
 
 /// As the song's own tempo: hundredths, and the points in ticks from the take's tick 0.
@@ -1643,6 +1647,7 @@ fn audio_take_file(take: &AudioTake) -> AudioTakeFile {
         fixes: (take.fixes.iter())
             .map(|f| (f.from, f.to, f.cents, f.flatten))
             .collect(),
+        warp: take.warp.iter().map(|m| (m.src, m.at)).collect(),
     }
 }
 
@@ -1702,6 +1707,10 @@ fn audio_take(t: AudioTakeFile, audio: &HashMap<u32, Arc<AudioSource>>) -> Optio
             flatten,
         })
         .collect();
+    // And markers that cannot be are none: the take is not warped.
+    let warp: Vec<meloet_model::WarpMarker> = (t.warp.into_iter())
+        .map(|(src, at)| meloet_model::WarpMarker { src, at })
+        .collect();
     Some(AudioTake {
         id: TakeId(t.id),
         source,
@@ -1710,6 +1719,9 @@ fn audio_take(t: AudioTakeFile, audio: &HashMap<u32, Arc<AudioSource>>) -> Optio
         sync,
         fixes: Some(fixes)
             .filter(|f| meloet_model::fixes_are_valid(f))
+            .unwrap_or_default(),
+        warp: Some(warp)
+            .filter(|w| meloet_model::warp_is_valid(w))
             .unwrap_or_default(),
     })
 }

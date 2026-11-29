@@ -65,6 +65,7 @@ fn song() -> Model {
                         frames: KEY.frames,
                         sync: None,
                         fixes: Vec::new(),
+                        warp: Vec::new(),
                     }),
                     offset: 0,
                 }],

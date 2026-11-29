@@ -34,6 +34,7 @@ import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR1
 import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
+import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
@@ -3906,7 +3907,7 @@ function audioEditSong(s: AppState): void {
   ];
   vocalTrackOf(s).clips[1]!.takeId = LEFT_CLIP + 1;
   s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null };
   s.transport.position = 6 * BAR;
   s.song.undoCount = 22;
   s.status.message = { id: "clipSplit", name: "歌 テイク 1", tick: 6 * BAR, count: 1 };
@@ -3992,6 +3993,7 @@ SCENES.audioMissing = {
       clip: LEFT_CLIP,
       missing: { audio: 64, file: TAKE_1.file, wasAt: `はじめての曲/音/${TAKE_1.file}` },
       tuneUsable: false,
+      warp: null,
     };
   },
   bands: ["params"],
@@ -4024,7 +4026,7 @@ SCENES.audioKinds = {
       fakeVocalClip(76, "歌 テイク 1", 6 * BAR, 8 * BAR, fakeAudioClip(FAKE_AUDIO.get(64)!)),
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null };
     s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
@@ -4129,7 +4131,7 @@ function stretchSong(s: AppState, name: string, audio: AudioClipView): void {
   vocalSong(s, { armed: true, monitor: false, selected: true });
   vocalTrackOf(s).clips = [fakeVocalClip(LEFT_CLIP, name, 4 * BAR, 6 * BAR, audio)];
   s.arrange = { ...arrangeOf(LEFT_CLIP), pianoRollClip: null };
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: null };
   s.transport.position = 4 * BAR;
   s.song.undoCount = 14;
 }
@@ -4169,7 +4171,7 @@ SCENES.stretchTune = {
 SCENES.stretchTuneUnusable = {
   setup(s) {
     stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, fakeStretch(steadyTempo(FAKE_SONG_BPM), FAKE_SONG_BPM)));
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: false };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: false, warp: null };
   },
   bands: ["params"],
   meters: QUIET,
@@ -4177,6 +4179,40 @@ SCENES.stretchTuneUnusable = {
 // A file brought in: it does not follow, 「この音のテンポ」 is 「—」 with 「さがす」.
 SCENES.stretchNoTempo = {
   setup: (s) => stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM))),
+  bands: ["params"],
+  meters: QUIET,
+};
+// Round 14 E3 「ワープ」: a file brought in with 「ワープ」 on. Its onsets are drawn over the clip: on the eighth-note grid
+// in accent, off it in gray.10.
+function warpSong(s: AppState): void {
+  stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
+  const clip = vocalTrackOf(s).clips[0]!;
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: fakeWarpView(clip, FAKE_SONG_BPM) };
+  s.arrange = { ...s.arrange, tallTrack: VOCAL_TRACK_ID };
+}
+SCENES.warp = { setup: warpSong, bands: ["params"], meters: QUIET };
+// The onsets are still looked for.
+SCENES.warpListening = {
+  setup(s) {
+    warpSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind === "clip" && sel.warp) sel.warp = { ...sel.warp, state: "listening", onsets: [], tempoGuessCenti: null };
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// After 「頭を拍に寄せる」: every onset is on the grid, and the wave is stretched between them.
+SCENES.warpSnapped = {
+  setup(s) {
+    warpSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind !== "clip" || !sel.warp) return;
+    for (const change of fakeWarpCommand(s, { type: "snapOnsets", clip: LEFT_CLIP, take: sel.warp.take, grid: TPQ / 2 }) ?? []) {
+      // A copy of the fake's own song: it has what the fake keeps beside the views.
+      if (change.section === "song") s.song = change.value as typeof s.song;
+      if (change.section === "params") s.params = change.value;
+    }
+  },
   bands: ["params"],
   meters: QUIET,
 };
@@ -4207,7 +4243,7 @@ SCENES.stretchRamp = {
       fakeVocalClip(RIGHT_CLIP, "歌 テイク 2", 5 * BAR, 9 * BAR, fakeAudioClip(HARMONY, fakeStretch(steadyTempo(FAKE_SONG_BPM), 108))),
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null };
   },
   bands: ["params"],
   meters: QUIET,
@@ -6617,6 +6653,7 @@ export function createFakeTransport(initial?: AppState): Transport {
           if (points) FAKE_LANES.set(to, { ...points, id: to });
         }) ??
         reduceExport(state, command) ??
+        fakeWarpCommand(state, command) ??
         reduceAudio(state, command) ??
         reduceRound7(state, command, vocalMemo) ??
         reduceRound6(state, command, historyRows) ??

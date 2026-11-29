@@ -3,6 +3,7 @@ import type { AudioClipState } from "./AudioClipState";
 import type { AudioTakeView } from "./AudioTakeView";
 import type { SourceTempoView } from "./SourceTempoView";
 import type { StretchView } from "./StretchView";
+import type { WarpMarkerView } from "./WarpMarkerView";
 
 /**
  * What a clip of a vocal track has besides `ClipView` (`ClipView::audio`).
@@ -80,4 +81,9 @@ sourceTempo: SourceTempoView | null,
  * Round 12 A8: every take of the clip, in the order of the clip's takes (the shown one
  * too), for the rows of the band 「いいとこ取り」.
  */
-takes: Array<AudioTakeView>, };
+takes: Array<AudioTakeView>, 
+/**
+ * Round 14 E3: the warp markers of the shown take, in the order of `src`; none for
+ * audio that is not warped (`crate::r14_e3`).
+ */
+warp: Array<WarpMarkerView>, };

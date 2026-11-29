@@ -161,6 +161,7 @@ fn one_file_let_go_of_over_a_vocal_track_goes_there_as_one_step() {
             clip: clip.id,
             missing: None,
             tune_usable: true,
+            warp: None,
         }))
     );
     let rows = m.history_rows(steps + 1, steps + 1);
@@ -614,6 +615,7 @@ fn a_missing_file_is_said_looked_for_and_taken_out() {
                 was_at: None,
             }),
             tune_usable: false,
+            warp: None,
         }))
     );
     // 「さがす…」: the PC's window, then the audio thread; the song does not change.

@@ -245,5 +245,66 @@ pub fn guess_source_tempo(doc: &Doc, clip: ClipId) -> Result<Option<TempoGuess>,
     Ok(pick_guess(&guesses, map.tempo_at(c.start as f64)))
 }
 
+/// How near (as a ratio) a tempo the length of the audio gives must be to the one its
+/// onsets suggest to be taken in its place: a loop cut at its bars has exactly that tempo.
+const LENGTH_NEAR: f64 = 1.02;
+
+/// 「さがす」 for audio whose onsets suggest a tempo (round 14, E3): `onsets_bpm` is that
+/// tempo or any tempo twice or half as fast as it any number of times. Of those from 60 to
+/// 180 the one nearest to the song's `song_bpm` is taken (as [`pick_guess`]); when one of
+/// `by_length` ([`source_tempo_guesses`]) is within 2 % of it, that one, with its bars.
+/// A guess from the onsets alone has `bars` 0.
+pub fn pick_onset_guess(
+    onsets_bpm: f64,
+    by_length: &[TempoGuess],
+    song_bpm: f64,
+) -> Option<TempoGuess> {
+    if !(onsets_bpm.is_finite() && onsets_bpm > 0.0) {
+        return None;
+    }
+    let mut lowest = onsets_bpm;
+    while lowest * 100.0 >= f64::from(GUESS_MIN) * 2.0 {
+        lowest /= 2.0;
+    }
+    while lowest * 100.0 < f64::from(GUESS_MIN) {
+        lowest *= 2.0;
+    }
+    let octaves: Vec<TempoGuess> = [lowest, lowest * 2.0]
+        .into_iter()
+        .filter_map(Tempo::from_bpm)
+        .filter(|t| (GUESS_MIN..=GUESS_MAX).contains(&t.centi()))
+        .map(|tempo| TempoGuess { bars: 0, tempo })
+        .collect();
+    let heard = pick_guess(&octaves, song_bpm)?;
+    let near = |g: &&TempoGuess| (g.tempo.bpm() / heard.tempo.bpm()).ln().abs();
+    (by_length.iter())
+        .filter(|g| near(g) < LENGTH_NEAR.ln())
+        .min_by(|a, b| near(a).total_cmp(&near(b)))
+        .copied()
+        .or(Some(heard))
+}
+
+/// As [`guess_source_tempo`], with the tempo the onsets of the shown take suggest, when
+/// they were looked for and keep a beat ([`pick_onset_guess`]). Without it, or when it
+/// gives nothing, the length alone says.
+pub fn guess_source_tempo_with(
+    doc: &Doc,
+    clip: ClipId,
+    onsets_bpm: Option<f64>,
+) -> Result<Option<TempoGuess>, EditError> {
+    let (_, c) = doc.clip(clip).ok_or(EditError::NoSuchClip(clip))?;
+    let shown = c.active_audio().ok_or(EditError::WrongKind)?;
+    let map = TempoMap::new(&doc.timeline);
+    let by_length = source_tempo_guesses(
+        shown.take.frames,
+        shown.take.source.sample_rate,
+        map.meter_at(c.start).meter,
+    );
+    let song = map.tempo_at(c.start as f64);
+    Ok(onsets_bpm
+        .and_then(|bpm| pick_onset_guess(bpm, &by_length, song))
+        .or_else(|| pick_guess(&by_length, song)))
+}
+
 #[cfg(test)]
 mod tests;

@@ -21,6 +21,7 @@ pub mod maker;
 pub mod measure;
 pub mod midi;
 mod mixbook;
+pub mod onsets;
 mod patterns;
 pub mod pcm;
 pub mod peaks;

@@ -67,6 +67,7 @@ pub(super) fn audio_clip_view(
         },
         source_tempo,
         takes: Vec::new(),
+        warp: super::warp::markers_view(take),
     })
 }
 
@@ -668,6 +669,7 @@ mod tests {
                 frames: 400_000,
                 sync,
                 fixes: Vec::new(),
+                warp: Vec::new(),
             }),
             offset: -1_920,
         };
@@ -722,6 +724,7 @@ mod tests {
                 },
                 source_tempo: None,
                 takes: Vec::new(),
+                warp: Vec::new(),
             }
         );
         let sync = Some(SourceTempo {

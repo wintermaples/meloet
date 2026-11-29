@@ -133,6 +133,7 @@ fn plan(
     MadePlan {
         tune: None,
         fixes: Vec::new(),
+        warp: meloet_model::WarpMap::default(),
         key: [key; 32],
         clip: u32::from(key),
         audio: 100 + u32::from(key),
@@ -457,6 +458,45 @@ fn a_stretched_clip_is_made_after_a_while_and_its_clicks_are_where_the_song_has_
         let off = click_offsets(&faster, &file, &at, &made);
         eprintln!("a ramp, {semitones:+}: clicks off by {off:.1?} frames");
         assert!(off.iter().all(|o| o.abs() < 48.0), "{off:?}");
+    }
+}
+
+/// Round 14 E3: a warped clip at the file's own speed. The click a marker moved sounds where
+/// the marker says, and the clicks its neighbours hold stay where they were.
+#[test]
+fn a_warped_clip_is_made_with_its_clicks_where_the_markers_put_them() {
+    use meloet_model::{WarpMap, WarpMarker};
+    let mut rig = Rig::new("warp");
+    let (file, at) = clicks(8);
+    let uid = rig.file(1, &file);
+    let m = |src: u64, at: u64| WarpMarker { src, at };
+    // The click of 72 000 a sixteenth late; a click at 144 000 a little early.
+    let markers = [
+        m(48_000, 48_000),
+        m(72_000, 78_000),
+        m(96_000, 96_000),
+        m(120_000, 120_000),
+        m(144_000, 141_000),
+        m(168_000, 168_000),
+    ];
+    let warped = MadePlan {
+        warp: WarpMap::new(&markers, 1.0),
+        ..plan(uid, 1, &steady(12_000), None, (0, 2 * BAR), 0.0)
+    };
+    assert_eq!(warped.frames, 192_000);
+    rig.want(&[&warped]);
+    rig.until_ready(warped.key);
+    let made = rig.made(&warped.key);
+    assert_eq!(made.len(), 192_000);
+    let off = click_offsets(&warped, &file, &at, &made);
+    eprintln!("warp: clicks off by {off:.1?} frames");
+    assert!(off.iter().all(|o| o.abs() < 48.0), "{off:?}");
+    for want in [
+        24_000.0, 48_000.0, 78_000.0, 96_000.0, 120_000.0, 141_000.0, 168_000.0,
+    ] {
+        let (lo, hi) = (want as usize - 1_000, want as usize + 1_000);
+        let found = click_at(&made[lo..hi]) + lo as f64;
+        assert!((found - want).abs() < 48.0, "{found} for {want}");
     }
 }
 

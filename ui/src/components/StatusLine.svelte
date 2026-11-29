@@ -813,6 +813,14 @@
         return plain("msg.tooManyPresets", { effect: t(`effect.${m.effect}`), max: PRESETS_PER_EFFECT });
       case "voiceNoRoom":
         return plain("msg.voiceNoRoom", { free: m.free });
+      case "settingsExported":
+        return plain("msg.settingsExported");
+      case "settingsNotExported":
+        return plain("msg.settingsNotExported");
+      case "settingsImported":
+        return plain("msg.settingsImported");
+      case "settingsUnreadable":
+        return plain("msg.settingsUnreadable");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

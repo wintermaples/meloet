@@ -380,6 +380,10 @@ fn shell_request(
         }
         ShellRequest::PickExportPicture { folder } => (pcwindow::Pick::Picture, folder),
         ShellRequest::PickReference { folder } => (pcwindow::Pick::Reference, folder),
+        ShellRequest::PickSettingsExport { folder, name } => {
+            (pcwindow::Pick::SettingsExport { name }, folder)
+        }
+        ShellRequest::PickSettingsImport { folder } => (pcwindow::Pick::SettingsImport, folder),
     };
     let answer = {
         let (core, pick) = (core.clone(), pick.clone());
@@ -401,6 +405,8 @@ fn shell_request(
                     }
                     pcwindow::Pick::Picture => core.export_picture_picked(path),
                     pcwindow::Pick::Reference => core.reference_picked(path),
+                    pcwindow::Pick::SettingsExport { .. } => core.settings_export_picked(path),
+                    pcwindow::Pick::SettingsImport => core.settings_import_picked(path),
                     pcwindow::Pick::Audio { .. } => {}
                 }
             }

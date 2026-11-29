@@ -382,6 +382,9 @@
       </ScrollArea>
 
       <div class="foot">
+        <Button test="settings-export" onclick={() => send({ type: "exportSettings" })}>{t("button.exportSettings")}</Button>
+        <Button test="settings-import" onclick={() => send({ type: "importSettings" })}>{t("button.importSettings")}</Button>
+        <span class="spacer"></span>
         {#if advanced}
           <Button primary test="settings-done" onclick={() => send({ type: "settingsCancel" })}>{t("button.close")}</Button>
         {:else}

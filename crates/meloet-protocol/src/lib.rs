@@ -49,6 +49,8 @@ mod r13_panes;
 mod r13_pitch_method;
 // round 14 X1
 mod r14_midi_import;
+// round 14 E2
+mod r14_e2;
 
 use serde::{Deserialize, Serialize};
 
@@ -70,8 +72,8 @@ pub use audio::{
 };
 pub use automation::{
     AutoSelection, AutoTarget, AutomationView, FADE_OUT_BARS_DEFAULT, FADE_OUT_BARS_MAX,
-    LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION, LaneError, LaneHome, LaneName,
-    LanePoint, LanePoints, LaneRef, LaneView, WritingLane,
+    LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION, LANE_VERSION_STRAIGHT, LaneError,
+    LaneHome, LaneName, LanePoint, LanePoints, LaneRef, LaneView, WritingLane,
 };
 pub use bounce::BounceView;
 pub use click::{CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, ClickSound, ClickWhen};
@@ -114,6 +116,10 @@ pub use r13_v5::{
 };
 pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
 pub use r14_midi_import::MidiAskView;
+pub use r14_e2::{
+    AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
+    SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
+};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -2113,6 +2119,42 @@ pub enum Command {
     },
     /// 「やめる」 or Esc on `WorkspaceView::midi_ask` (`Command::Back` too): nothing goes in.
     CancelMidiImport,
+    // round 14 E2
+    /// A drag of the middle of the line between two points up or down, or a row of the
+    /// list on it: the line from the point `point` (its place in the lane, from 0) to the
+    /// next one goes as `curve` says. One step (`StepName::SetAutoCurve`); the points stay
+    /// selected as they were. Nothing for the last point, for a lane of steps, for the
+    /// curve the line has, and for a lane number that is no lane's now.
+    SetAutoCurve {
+        lane: u32,
+        point: u32,
+        curve: AutoCurve,
+    },
+    /// 「形を入れる」: `shape` from the tick `start` up to `end`, which it does not reach, a
+    /// turn every `rate` ticks (not looked at for `ramp`), between the places `from` and `to`
+    /// (0..=1). The points there go, and at both ends the line goes back to where it was, as
+    /// after 「● 書く」. One step (`StepName::InsertAutoShape`); the shape's points are
+    /// selected. Nothing for a stretch shorter than two ticks, a turn shorter than
+    /// `SHAPE_RATE_MIN` ticks, more than `SHAPE_TURNS_MAX` turns, and on a lane of steps
+    /// any shape but `stairs`.
+    InsertAutoShape {
+        lane: u32,
+        shape: AutoShape,
+        start: u64,
+        end: u64,
+        rate: u64,
+        from: f32,
+        to: f32,
+    },
+    /// A drag of selected points with Alt: their values go to `factor` times as far from
+    /// the place `pivot` as they were, the group stopping together at 0 and 1; a factor
+    /// below 0 is 0. One step (`StepName::ScaleAutoPoints`); the points stay selected.
+    ScaleAutoPoints {
+        lane: u32,
+        points: Vec<u32>,
+        pivot: f32,
+        factor: f32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

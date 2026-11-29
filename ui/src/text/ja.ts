@@ -2459,6 +2459,23 @@ export const texts = {
   "lane.rangeBottom": e("下 {value}", "spec:3", { value: "−9.0 dB" }),
   "lane.readAdd": e("{position} ・ {value}", "mock:R10-AutoEdit", { position: "5. 3. 000", value: "−8.4 dB" }),
   "lane.readMove": e("{delta} ・ {from} → {to}", "mock:R10-AutoEdit", { delta: "+0. 1. 000", from: "−2.1", to: "−0.6 dB" }),
+  // round 14 E2 (to ask): the list of a right click on a lane: how the line under the pointer goes, and the shapes put into the stretch chosen by a box.
+  "lane.curve": e("線の曲がり方", "builder:2026-11-29"),
+  "lane.curve.line": e("まっすぐ", "builder:2026-11-29"),
+  "lane.curve.slow": e("ゆっくり始まる", "builder:2026-11-29"),
+  "lane.curve.fast": e("速く始まる", "builder:2026-11-29"),
+  "lane.curve.s": e("S 字", "builder:2026-11-29"),
+  "lane.shape": e("形を入れる", "builder:2026-11-29"),
+  "lane.shape.wave": e("波", "builder:2026-11-29"),
+  "lane.shape.saw": e("のこぎり", "builder:2026-11-29"),
+  "lane.shape.stairs": e("階段", "builder:2026-11-29"),
+  "lane.shape.ramp": e("だんだん", "builder:2026-11-29"),
+  "lane.shapeNoRange": e("先に、形を入れる範囲を囲んでえらびます", "builder:2026-11-29"),
+  "lane.shapeRate": e("形の速さ", "builder:2026-11-29"),
+  "lane.shapeRateValue": e("1/{division}", "builder:2026-11-29", { division: "4" }),
+  // round 14 E2 (to ask): the reading while a line is bent, and while points are scaled with Alt.
+  "lane.readCurve": e("曲がり {value}", "builder:2026-11-29", { value: "40 %" }),
+  "lane.readScale": e("のび縮み {value}", "builder:2026-11-29", { value: "150 %" }),
   // Under the mixer fader value (spec 2 "Handle moved by automation"). Resting is lane.restingBare and lane.restore.
   "mixer.automation": e("オートメーション", "spec:2"),
   // The history row 「「（手の名前）」・ （何を）」 and the forms of 「（何を）」. Step names are in stepNames below.
@@ -3437,6 +3454,10 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   setVoiceStrength: e("声の音の強さを変える", "user:2026-11-29"),
   // round 14 X1 (to ask)
   importMidi: e("MIDI を読みこむ", "builder:2026-11-29"),
+  // round 14 E2 (to ask)
+  setAutoCurve: e("オートメーションの線を曲げる", "builder:2026-11-29"),
+  insertAutoShape: e("オートメーションに形を入れる", "builder:2026-11-29"),
+  scaleAutoPoints: e("オートメーションの点をのび縮みさせる", "builder:2026-11-29"),
 };
 
 export interface Term {

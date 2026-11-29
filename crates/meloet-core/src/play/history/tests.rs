@@ -312,6 +312,13 @@ fn every_step_kind() -> Vec<StepKind> {
             tracks: 2,
             notes: 40,
         },
+        SetAutoCurve { home, target },
+        InsertAutoShape { home, target },
+        ScaleAutoPoints {
+            home,
+            target,
+            count,
+        },
     ];
     for kind in &all {
         match kind {
@@ -451,7 +458,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | OutOfFolder { .. }
             | RenameFolder { .. }
             | MuteFolder { .. }
-            | ImportMidi { .. } => {}
+            | ImportMidi { .. }
+            | SetAutoCurve { .. }
+            | InsertAutoShape { .. }
+            | ScaleAutoPoints { .. } => {}
         }
     }
     all

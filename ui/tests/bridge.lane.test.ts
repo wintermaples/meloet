@@ -29,8 +29,8 @@ describe("lane binary, version 1", () => {
     kind[0] = 2;
     expect(() => decodeLane(kind)).toThrow(/kind 2/);
     const version = good.slice();
-    version[1] = 2;
-    expect(() => decodeLane(version)).toThrow(/version 2/);
+    version[1] = 3;
+    expect(() => decodeLane(version)).toThrow(/version 3/);
     expect(() => decodeLane(good.subarray(0, 15))).toThrow(/shorter/);
     expect(() => decodeLane(good.subarray(0, good.length - 1))).toThrow(/expected 64/);
   });

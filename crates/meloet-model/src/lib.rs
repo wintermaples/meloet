@@ -62,7 +62,7 @@ pub use audio::{
     AudioId, AudioShape, AudioSource, AudioTake, BlobFix, ClipGain, CompPiece, PitchMethod,
     SourceTempo, TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, fixes_are_valid, vocal_track_name,
 };
-pub use automation::{AutoPoint, AutoTarget, Lane, LaneHome, LaneId};
+pub use automation::{AutoPoint, AutoTarget, Curve, CurveKind, Lane, LaneHome, LaneId, Shape};
 pub use chunked::ChunkedVec;
 pub use edit::{Edit, EditError, MAX_TICK, NewTake, OutputChange, RecordingAdded};
 pub use folders::{Folder, FolderId, MAX_FOLDERS};

@@ -7,9 +7,13 @@ import { EFFECT_PARAMS, type EffectParam } from "../../bridge/types";
 import { t } from "../../text";
 import { dbToFrac, faderText, fracToDb, panText } from "../mixer/scale";
 import { fractionOf, unitText, valueAt as paramValueAt, valueText as paramValueText } from "../params/paramRows";
+import { curveShape } from "./curve";
 
-/** The value on the line. Before the first point, the first point; after the last point, the last point. Stepped: the nearest point at or before the position. Null if there are no points. */
-export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step">, tick: number): number | null {
+/**
+ * The value on the line. Before the first point, the first point; after the last point, the last point. Stepped: the nearest point at or before the position. Null if there are no points.
+ * Between two points the line goes as the curve of the first of them says (round 14 E2, curve.ts), straight when it has none.
+ */
+export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step" | "kinds" | "amounts">, tick: number): number | null {
   const n = p.ticks.length;
   if (n === 0) return null;
   if (tick <= p.ticks[0]!) return p.values[0]!;
@@ -25,6 +29,8 @@ export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step">, tick: 
   if (p.step) return a;
   const t0 = p.ticks[lo]!;
   const t1 = p.ticks[hi]!;
+  const steps = p.amounts?.[lo] ?? 0;
+  if (steps !== 0) return a + (p.values[hi]! - a) * curveShape(p.kinds?.[lo] ?? 0, steps, (tick - t0) / (t1 - t0));
   return a + ((p.values[hi]! - a) * (tick - t0)) / (t1 - t0);
 }
 

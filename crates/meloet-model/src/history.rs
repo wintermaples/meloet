@@ -678,6 +678,22 @@ pub enum StepKind {
     ImportMidi {
         tracks: usize,
         notes: usize,
+    }, // round 14 E2
+    /// The line between two points bent, or made straight again.
+    SetAutoCurve {
+        home: LaneHome,
+        target: AutoTarget,
+    },
+    /// 「波」「のこぎり」「階段」「だんだん」 put into a stretch of a lane.
+    InsertAutoShape {
+        home: LaneHome,
+        target: AutoTarget,
+    },
+    /// The values of `count` points scaled together.
+    ScaleAutoPoints {
+        home: LaneHome,
+        target: AutoTarget,
+        count: usize,
     },
 }
 

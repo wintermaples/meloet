@@ -130,5 +130,8 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "intoFolder",
   "outOfFolder",
   "renameFolder",
-  "importMidi"
+  "importMidi",
+  "setAutoCurve",
+  "insertAutoShape",
+  "scaleAutoPoints"
 ];

@@ -10,6 +10,7 @@ import { nearestBeatTick } from "../../time/bars";
 import type { TempoMap } from "../../time/tempoMap";
 import { tickToX, xToTick, type View } from "../arrangeGeom";
 import { tickText } from "../time";
+import { curveShape, handleShare } from "./curve";
 import { hasLaneRef, type LaneOwner } from "./laneValue";
 
 // ---- Track rows and the order of lanes ----
@@ -188,11 +189,18 @@ export const dyToValue = (d: LaneDims, dy: number) => (-dy / span(d)) * widthOf(
 export interface Pt {
   tick: number;
   value: number;
+  /** How the line leaves the point (round 14 E2, curve.ts): 0 a bend, 1 an S. Missing: a bend. */
+  kind?: number;
+  /** The amount of that curve in steps. Missing or 0: the line is straight. */
+  steps?: number;
 }
 
-export function pointList(p: Pick<LanePoints, "ticks" | "values">): Pt[] {
+export function pointList(p: Pick<LanePoints, "ticks" | "values" | "kinds" | "amounts">): Pt[] {
   const out: Pt[] = [];
-  for (let i = 0; i < p.ticks.length; i++) out.push({ tick: p.ticks[i]!, value: p.values[i]! });
+  for (let i = 0; i < p.ticks.length; i++) {
+    const steps = p.amounts?.[i] ?? 0;
+    out.push(steps === 0 ? { tick: p.ticks[i]!, value: p.values[i]! } : { tick: p.ticks[i]!, value: p.values[i]!, kind: p.kinds?.[i] ?? 0, steps });
+  }
   return out;
 }
 
@@ -208,24 +216,54 @@ export interface PointDrag {
   moved: boolean;
   dTick: number;
   dValue: number;
+  /** With Alt (round 14 E2): the values go `factor` times as far from `pivot` as they were, and no point moves sideways. */
+  scale?: { pivot: number; factor: number };
+}
+
+/**
+ * The scaling of a drag with Alt: the held point follows the pointer, and the others go with it around the lowest of them
+ * (around the highest when the held point is in the lower half). The group stops together at 0 and 1; the factor is not below 0
+ * (as `scale_points` in Rust). Null for one point, or points that all have the same value.
+ */
+export function scaleOf(values: readonly number[], grab: number, dValue: number): { pivot: number; factor: number } | null {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  if (values.length < 2 || hi === lo) return null;
+  const pivot = grab - lo >= hi - grab ? lo : hi;
+  const room = (v: number) => (v > pivot ? (1 - pivot) / (v - pivot) : v < pivot ? pivot / (pivot - v) : Infinity);
+  const most = Math.min(...values.map(room));
+  return { pivot, factor: Math.min(most, Math.max(0, (grab + dValue - pivot) / (grab - pivot))) };
 }
 
 /**
  * Sideways it snaps to the start of beats (ticks with Shift); up and down is position. The first point stops at the start of the song,
  * and the points stop together at 0 and 1, keeping their distances (as `move_points` in Rust).
  */
-export function dragPoints(drag: PointDrag, pts: readonly Pt[], v: View, d: LaneDims, map: TempoMap, x: number, y: number, still: number, shift: boolean): PointDrag {
+export function dragPoints(
+  drag: PointDrag,
+  pts: readonly Pt[],
+  v: View,
+  d: LaneDims,
+  map: TempoMap,
+  x: number,
+  y: number,
+  still: number,
+  shift: boolean,
+  alt = false,
+): PointDrag {
   const moved = drag.moved || Math.hypot(x - drag.downX, y - drag.downY) >= still;
   const grab = pts[drag.grab];
   if (!moved || !grab || drag.points.some((i) => !pts[i])) return drag;
+  const scale = alt ? scaleOf(drag.points.map((i) => pts[i]!.value), grab.value, dyToValue(d, y - drag.downY)) : null;
+  if (scale) return { ...drag, moved, dTick: 0, dValue: 0, scale };
   const at = grab.tick + (x - drag.downX) / v.pxPerTick;
   const first = Math.min(...drag.points.map((i) => pts[i]!.tick));
   const to = Math.max(0, shift ? Math.round(at) : nearestBeatTick(map, at));
   const dTick = Math.max(to - grab.tick, -first) || 0;
   const values = drag.points.map((i) => pts[i]!.value);
   const dValue = Math.min(1 - Math.max(0, ...values), Math.max(-Math.min(1, ...values), dyToValue(d, y - drag.downY)));
-  if (drag.moved && dTick === drag.dTick && dValue === drag.dValue) return drag;
-  return { ...drag, moved, dTick, dValue };
+  if (drag.moved && !drag.scale && dTick === drag.dTick && dValue === drag.dValue) return drag;
+  return { ...drag, moved, dTick, dValue, scale: undefined };
 }
 
 /** The points while dragging. If a moved point lands on the same tick as another point, it takes that point's place. moved marks the points being moved. */
@@ -233,7 +271,12 @@ export function draggedPoints(pts: readonly Pt[], drag: PointDrag | null): { pts
   if (drag?.moved && drag.points.some((i) => !pts[i])) return { pts: [...pts], moving: pts.map(() => false) };
   if (!drag?.moved) return { pts: [...pts], moving: pts.map((_, i) => drag?.points.includes(i) ?? false) };
   const chosen = new Set(drag.points);
-  const moved = drag.points.map((i) => ({ tick: pts[i]!.tick + drag.dTick, value: Math.min(1, Math.max(0, pts[i]!.value + drag.dValue)) }));
+  const s = drag.scale;
+  if (s) {
+    const scaled = pts.map((p, i) => (chosen.has(i) ? { ...p, value: Math.min(1, Math.max(0, s.pivot + (p.value - s.pivot) * s.factor)) } : p));
+    return { pts: scaled, moving: pts.map((_, i) => chosen.has(i)) };
+  }
+  const moved = drag.points.map((i) => ({ ...pts[i]!, tick: pts[i]!.tick + drag.dTick, value: Math.min(1, Math.max(0, pts[i]!.value + drag.dValue)) }));
   const taken = new Set(moved.map((p) => p.tick));
   const kept = pts.filter((p, i) => !chosen.has(i) && !taken.has(p.tick));
   const all = [...kept.map((p) => ({ p, moving: false })), ...moved.map((p) => ({ p, moving: true }))].sort((a, b) => a.p.tick - b.p.tick);
@@ -250,13 +293,19 @@ export interface LaneLook {
   /** The selected points (indexes in the lane; while dragging, the points being moved). */
   selected: (i: number) => boolean;
   hovered: number;
+  /** Round 14 E2: whether the places to hold the lines by are drawn. */
+  holds?: boolean;
+  /** Round 14 E2: the line whose middle the pointer is on (the index of its first point), or -1. */
+  hoveredLine?: number;
+  /** Round 14 E2: while the middle of a line is dragged, where it was (gray.7 border). */
+  fromLine?: { x: number; y: number } | null;
   /** While dragging, the original place of the points (accent border). */
   from: readonly Pt[];
   /** The flat line when there are no points (the value set by hand). Null if not known. */
   flat: number | null;
 }
 
-function lineRun(out: GlRect[], xa: number, ya: number, xb: number, yb: number, d: LaneDims, width: number, color: ColorName): void {
+function lineRun(out: GlRect[], xa: number, ya: number, xb: number, yb: number, d: LaneDims, width: number, color: ColorName, curve?: Pt): void {
   const h = d.hair;
   const from = Math.max(xa, -h);
   const to = Math.min(xb, width + h);
@@ -265,8 +314,13 @@ function lineRun(out: GlRect[], xa: number, ya: number, xb: number, yb: number, 
     out.push({ x: from, y: ya, w: to - from + h, h, color });
     return;
   }
-  // A slanted line as a row of hair rectangles, joining spans of the same height.
-  const at = (x: number) => Math.round((ya + ((yb - ya) * (x - xa)) / (xb - xa)) / h) * h;
+  // A slanted line as a row of hair rectangles, joining spans of the same height. A curved one the same way, its height from the curve.
+  const steps = curve?.steps ?? 0;
+  const kind = curve?.kind ?? 0;
+  const at =
+    steps === 0
+      ? (x: number) => Math.round((ya + ((yb - ya) * (x - xa)) / (xb - xa)) / h) * h
+      : (x: number) => Math.round((ya + (yb - ya) * curveShape(kind, steps, Math.min(1, Math.max(0, (x - xa) / (xb - xa))))) / h) * h;
   let runX = from;
   let runY = at(from);
   for (let x = from + h; x < to; x += h) {
@@ -299,23 +353,30 @@ export function laneRects(v: View, pts: readonly Pt[], step: boolean, d: LaneDim
       lineRun(out, x, ys[i]!, nx, ys[i]!, d, v.width, color);
       if (nx >= -d.hair && nx <= v.width + d.hair) out.push({ x: nx, y: Math.min(ys[i]!, ys[i + 1]!), w: d.hair, h: Math.abs(ys[i + 1]! - ys[i]!) + d.hair, color });
     } else {
-      lineRun(out, x, ys[i]!, nx, ys[i + 1]!, d, v.width, color);
+      lineRun(out, x, ys[i]!, nx, ys[i + 1]!, d, v.width, color, pts[i]);
     }
   }
   const last = pts.length - 1;
   lineRun(out, xs[last]!, ys[last]!, v.width, ys[last]!, d, v.width, color);
 
   const half = d.point / 2;
-  const frame = (x: number, y: number, size: number) => {
+  const frame = (x: number, y: number, size: number, ink: ColorName = "color.accent.ink") => {
     const x0 = x - size / 2;
     const y0 = y - size / 2;
     out.push(
-      { x: x0, y: y0, w: size, h: d.hair, color: "color.accent.ink" },
-      { x: x0, y: y0 + size - d.hair, w: size, h: d.hair, color: "color.accent.ink" },
-      { x: x0, y: y0, w: d.hair, h: size, color: "color.accent.ink" },
-      { x: x0 + size - d.hair, y: y0, w: d.hair, h: size, color: "color.accent.ink" },
+      { x: x0, y: y0, w: size, h: d.hair, color: ink },
+      { x: x0, y: y0 + size - d.hair, w: size, h: d.hair, color: ink },
+      { x: x0, y: y0, w: d.hair, h: size, color: ink },
+      { x: x0 + size - d.hair, y: y0, w: d.hair, h: size, color: ink },
     );
   };
+  // Round 14 E2: where a line is held to bend it, an empty square on the line (gray.0 inside, so the line does not cross it).
+  if (look.fromLine) frame(look.fromLine.x, look.fromLine.y, d.point, "color.gray.7");
+  for (const hd of look.holds ? lineHandles(v, pts, step, d) : []) {
+    out.push({ x: hd.x - half + d.hair, y: hd.y - half + d.hair, w: d.point - 2 * d.hair, h: d.point - 2 * d.hair, color: "color.gray.0" });
+    frame(hd.x, hd.y, d.point, "color.gray.10");
+    if (hd.i === look.hoveredLine) frame(hd.x, hd.y, d.point + 2 * d.hair);
+  }
   for (const p of look.from) {
     const x = tickToX(v, p.tick);
     if (x >= -d.point && x <= v.width + d.point) frame(x, valueToY(d, p.value), d.point);
@@ -330,6 +391,62 @@ export function laneRects(v: View, pts: readonly Pt[], step: boolean, d: LaneDim
     if (i === look.hovered && !on) frame(x, y, d.point + 2 * d.hair);
   });
   return out;
+}
+
+// ---- Round 14 E2: the middle of a line, held to bend it ----
+
+export interface LineHandle {
+  /** The index of the line's first point. */
+  i: number;
+  x: number;
+  y: number;
+}
+
+/** A line shorter than this many points wide has no place to hold. */
+export const HANDLE_ROOM = 4;
+
+/**
+ * Where each line in view is held: at its middle (an S: at the middle of its first half), on the line. Lines of a stepped lane,
+ * flat lines and lines too short on the screen have none.
+ */
+export function lineHandles(v: View, pts: readonly Pt[], step: boolean, d: LaneDims): LineHandle[] {
+  const out: LineHandle[] = [];
+  if (step) return out;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    if (a.value === b.value) continue;
+    const xa = tickToX(v, a.tick);
+    const xb = tickToX(v, b.tick);
+    if (xb - xa < HANDLE_ROOM * d.point) continue;
+    const share = handleShare(a.kind ?? 0);
+    const x = Math.round((xa + (xb - xa) * share) / d.hair) * d.hair;
+    if (x < -d.point || x > v.width + d.point) continue;
+    out.push({ i, x, y: valueToY(d, a.value + (b.value - a.value) * curveShape(a.kind ?? 0, a.steps ?? 0, share)) });
+  }
+  return out;
+}
+
+/** The line whose holding place is at (x, y) (up to grab px around its square): the index of its first point, or -1. */
+export function lineAt(v: View, pts: readonly Pt[], step: boolean, d: LaneDims, x: number, y: number, grab: number): number {
+  let best = -1;
+  let bestD = Infinity;
+  for (const h of lineHandles(v, pts, step, d)) {
+    const dx = Math.abs(h.x - x);
+    const dy = Math.abs(h.y - y);
+    if (dx <= grab && dy <= grab && dx + dy < bestD) {
+      best = h.i;
+      bestD = dx + dy;
+    }
+  }
+  return best;
+}
+
+/** The line a place sideways is on (for the list of a right click): the index of its first point, or -1 outside the points and on a stepped lane. */
+export function lineUnder(v: View, pts: readonly Pt[], step: boolean, x: number): number {
+  if (step) return -1;
+  for (let i = 0; i + 1 < pts.length; i++) if (x >= tickToX(v, pts[i]!.tick) && x < tickToX(v, pts[i + 1]!.tick)) return i;
+  return -1;
 }
 
 // ---- Where it was pressed ----

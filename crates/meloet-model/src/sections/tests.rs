@@ -60,7 +60,7 @@ fn lane(doc: &mut Doc, target: AutoTarget, step: bool, points: &[(u64, f32)]) ->
         step,
         points: points
             .iter()
-            .map(|&(tick, value)| AutoPoint { tick, value })
+            .map(|&(tick, value)| AutoPoint::new(tick, value))
             .collect(),
         resting: false,
     })

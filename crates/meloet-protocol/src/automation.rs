@@ -8,14 +8,16 @@
 //! A value is always the place of the knob a person sees, 0.0..=1.0: the fader's and a
 //! send's length (spec 2 「メーターとフェーダーの目盛」; 0 is −∞), `(pan + 100) / 200`, the
 //! bar of a parameter in the parameters panel, a step as n / (steps − 1), a switch and the
-//! mute 0 or 1. Between two points the value goes in a straight line over ticks; in a lane
-//! with `step` it stays at the point before. Before the first point it is the first point's
-//! value, after the last the last's.
+//! mute 0 or 1. Between two points the value goes over ticks in a straight line, or as the
+//! curve of the first of them says (round 14 E2, `crate::r14_e2`); in a lane with `step` it
+//! stays at the point before. Before the first point it is the first point's value, after
+//! the last the last's.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::r14_e2::{CurveKind, LaneCurve};
 use crate::{EffectKind, IndexRange, SendBus, SoundKnob};
 
 /// What a lane moves. The returns have no lanes, and the master only one of `Volume`.
@@ -187,11 +189,15 @@ pub struct AutoSelection {
 }
 
 pub const LANE_KIND: u8 = 3;
-pub const LANE_VERSION: u8 = 1;
+pub const LANE_VERSION: u8 = 2;
+/// The version before round 14, whose points have no curves: still read, every line straight.
+pub const LANE_VERSION_STRAIGHT: u8 = 1;
 pub const LANE_HEADER_LEN: usize = 16;
 pub const LANE_POINT_LEN: usize = 16;
 
 const FLAG_STEP: u8 = 1;
+const CURVE_BEND: u8 = 0;
+const CURVE_S: u8 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LanePoint {
@@ -199,10 +205,14 @@ pub struct LanePoint {
     pub tick: u64,
     /// 0.0..=1.0.
     pub value: f32,
+    /// How the line goes from here to the next point.
+    pub curve: LaneCurve,
 }
 
-/// The points of one lane, binary, version 1, little-endian: the reply of the `lane` invoke.
-/// The layout table is docs/architecture.md 21-15; `ui/src/bridge/lane.ts` reads it.
+/// The points of one lane, binary, version 2, little-endian: the reply of the `lane` invoke.
+/// The layout table is docs/architecture.md 21-15 and 27-4; `ui/src/bridge/lane.ts` reads
+/// it. Version 2 keeps the curve of a point in the four bytes version 1 left empty: `i16`
+/// the amount in steps (`CURVE_AMOUNT_STEPS` is 1), `u8` the kind (0 bend, 1 s), `u8` 0.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LanePoints {
     /// `LaneView::lane_id`.
@@ -219,6 +229,8 @@ pub enum LaneError {
     },
     WrongKind(u8),
     WrongVersion(u8),
+    /// A kind of curve that is none.
+    WrongCurve(u8),
     /// The length does not match the count in the header.
     WrongLength {
         len: usize,
@@ -232,6 +244,7 @@ impl fmt::Display for LaneError {
             Self::TooShort { len } => write!(f, "lane is {len} bytes, shorter than the header"),
             Self::WrongKind(k) => write!(f, "lane kind {k}, expected {LANE_KIND}"),
             Self::WrongVersion(v) => write!(f, "lane version {v}, expected {LANE_VERSION}"),
+            Self::WrongCurve(k) => write!(f, "lane curve of kind {k}"),
             Self::WrongLength { len, expected } => {
                 write!(f, "lane is {len} bytes, expected {expected}")
             }
@@ -261,7 +274,12 @@ impl LanePoints {
         for p in &self.points {
             out.extend_from_slice(&p.tick.to_le_bytes());
             out.extend_from_slice(&p.value.to_le_bytes());
-            out.extend_from_slice(&[0; 4]);
+            out.extend_from_slice(&p.curve.steps.to_le_bytes());
+            out.push(match p.curve.kind {
+                CurveKind::Bend => CURVE_BEND,
+                CurveKind::S => CURVE_S,
+            });
+            out.push(0);
         }
         out
     }
@@ -273,9 +291,10 @@ impl LanePoints {
         if bytes[0] != LANE_KIND {
             return Err(LaneError::WrongKind(bytes[0]));
         }
-        if bytes[1] != LANE_VERSION {
+        if bytes[1] != LANE_VERSION && bytes[1] != LANE_VERSION_STRAIGHT {
             return Err(LaneError::WrongVersion(bytes[1]));
         }
+        let curved = bytes[1] == LANE_VERSION;
         let u32_at = |pos: usize| u32::from_le_bytes(bytes[pos..pos + 4].try_into().expect("4"));
         let count = u32_at(8) as usize;
         let expected = count
@@ -288,18 +307,30 @@ impl LanePoints {
                 expected,
             });
         }
+        let curve_at = |p: usize| match (curved, bytes[p + 2]) {
+            (false, _) => Ok(LaneCurve::default()),
+            (true, kind @ (CURVE_BEND | CURVE_S)) => Ok(LaneCurve {
+                kind: if kind == CURVE_S {
+                    CurveKind::S
+                } else {
+                    CurveKind::Bend
+                },
+                steps: i16::from_le_bytes(bytes[p..p + 2].try_into().expect("2")),
+            }),
+            (true, kind) => Err(LaneError::WrongCurve(kind)),
+        };
+        let points = (0..count).map(|i| {
+            let p = LANE_HEADER_LEN + LANE_POINT_LEN * i;
+            Ok(LanePoint {
+                tick: u64::from_le_bytes(bytes[p..p + 8].try_into().expect("8")),
+                value: f32::from_le_bytes(bytes[p + 8..p + 12].try_into().expect("4")),
+                curve: curve_at(p + 12)?,
+            })
+        });
         Ok(LanePoints {
             id: u32_at(4),
             step: bytes[2] & FLAG_STEP != 0,
-            points: (0..count)
-                .map(|i| {
-                    let p = LANE_HEADER_LEN + LANE_POINT_LEN * i;
-                    LanePoint {
-                        tick: u64::from_le_bytes(bytes[p..p + 8].try_into().expect("8")),
-                        value: f32::from_le_bytes(bytes[p + 8..p + 12].try_into().expect("4")),
-                    }
-                })
-                .collect(),
+            points: points.collect::<Result<_, _>>()?,
         })
     }
 }

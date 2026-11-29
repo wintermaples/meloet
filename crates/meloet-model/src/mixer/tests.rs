@@ -786,7 +786,7 @@ fn lowering_every_track_is_one_step_that_leaves_returns_and_master() {
     ] {
         let (e, _) = add_lane(&doc, track, AutoTarget::Volume, false).unwrap();
         let put: Vec<_> = (points.iter())
-            .map(|&(tick, value)| AutoPoint { tick, value })
+            .map(|&(tick, value)| AutoPoint::new(tick, value))
             .collect();
         doc = put_points(&e.doc, track, AutoTarget::Volume, &put)
             .unwrap()

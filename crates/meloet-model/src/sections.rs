@@ -26,7 +26,7 @@
 use std::sync::Arc;
 
 use crate::arrange::split_clips;
-use crate::automation::{AutoPoint, Lane, LaneId, line_at, on_line};
+use crate::automation::{AutoPoint, Curve, Lane, LaneId, cut_line, line_at, on_line};
 use crate::chunked::ChunkedVec;
 use crate::edit::{Edit, EditError, Ids, MAX_TICK};
 use crate::history::StepKind;
@@ -414,38 +414,35 @@ fn splice_lanes(
 /// The points of a lane after the splice. First every point a seam could need is put in:
 /// one a tick before the seam with the old value there, one on the seam with the value the
 /// right side starts with (and, with a gap, one where the gap starts, holding the value from
-/// before it). Then those the line is the same without go again.
+/// before it). Then those the line is the same without go again. A curve that goes over a
+/// seam is cut there first, so that each side keeps its part of it ([`cut_line`]).
 fn splice_points(old: &[AutoPoint], step: bool, cut: Splice) -> Result<Vec<AutoPoint>, EditError> {
     if old.is_empty() {
         return Ok(Vec::new());
     }
     let value = |tick: u64| line_at(old, step, tick).expect("the lane has points");
     let x = cut.keep;
-    let mut out: Vec<AutoPoint> = old.iter().filter(|p| cut.keeps(p.tick)).copied().collect();
-    if x > 0 && out.last().is_none_or(|p| p.tick != x - 1) {
-        out.push(AutoPoint {
-            tick: x - 1,
-            value: value(x - 1),
-        });
+    let mut left = old.to_vec();
+    if let Some(before) = x.checked_sub(1) {
+        let made = old.binary_search_by_key(&before, |p| p.tick).is_err();
+        let at = cut_line(&mut left, step, before);
+        if made {
+            // The next point is a tick on.
+            left[at].curve = Curve::LINE;
+        }
     }
+    let mut out: Vec<AutoPoint> = (left.into_iter()).filter(|p| cut.keeps(p.tick)).collect();
     if cut.gap > 0 {
         // The value that came up to the gap: in steps, the one held just before it.
         let before = if step && x > 0 { x - 1 } else { x };
-        out.push(AutoPoint {
-            tick: x,
-            value: value(before),
-        });
+        out.push(AutoPoint::new(x, value(before)));
     }
-    if !old.iter().any(|p| p.tick == cut.resume) {
-        out.push(AutoPoint {
-            tick: cut.moved(cut.resume)?,
-            value: value(cut.resume),
-        });
-    }
-    for p in old.iter().filter(|p| cut.resumes(p.tick)) {
+    let mut right = old.to_vec();
+    cut_line(&mut right, step, cut.resume);
+    for p in right.iter().filter(|p| cut.resumes(p.tick)) {
         out.push(AutoPoint {
             tick: cut.moved(p.tick)?,
-            value: p.value,
+            ..*p
         });
     }
     let seams = [
@@ -471,6 +468,10 @@ fn not_needed(points: &[AutoPoint], i: usize, step: bool) -> bool {
     let after = points.get(i + 1).copied();
     match (before, after) {
         (Some(a), _) if step => near(a.value),
+        // Between curves only a flat line is the same without the point.
+        (Some(a), Some(b)) if !(a.curve.is_line() && p.curve.is_line()) => {
+            near(a.value) && near(b.value)
+        }
         (Some(a), Some(b)) => near(on_line(a, b, p.tick)),
         (Some(only), None) | (None, Some(only)) => near(only.value),
         (None, None) => false,

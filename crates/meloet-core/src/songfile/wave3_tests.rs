@@ -46,17 +46,7 @@ fn with_all() -> Song {
         id: LaneId(song.doc.next_id),
         target: AutoTarget::Volume,
         step: false,
-        points: vec![
-            AutoPoint {
-                tick: 0,
-                value: 0.75,
-            },
-            AutoPoint {
-                tick: 4 * BAR,
-                value: 0.0,
-            },
-        ]
-        .into(),
+        points: vec![AutoPoint::new(0, 0.75), AutoPoint::new(4 * BAR, 0.0)].into(),
         resting: true,
     })];
     song.doc.next_id += 1;

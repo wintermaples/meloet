@@ -288,6 +288,13 @@ pub enum StepName {
     // round 14 X1
     /// `Command::ImportMidi`, a MIDI file dropped: 「MIDI を読みこむ」; 「（何を）」 the notes.
     ImportMidi,
+    // round 14 E2
+    /// `Command::SetAutoCurve`: 「（何を）」 the lane.
+    SetAutoCurve,
+    /// `Command::InsertAutoShape`: 「（何を）」 the lane.
+    InsertAutoShape,
+    /// `Command::ScaleAutoPoints`: 「（何を）」 the lane and how many points.
+    ScaleAutoPoints,
 }
 
 impl StepName {
@@ -432,6 +439,9 @@ impl StepName {
             OutOfFolder,
             RenameFolder,
             ImportMidi,
+            SetAutoCurve,
+            InsertAutoShape,
+            ScaleAutoPoints,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -563,7 +573,10 @@ impl StepName {
                 | IntoFolder
                 | OutOfFolder
                 | RenameFolder
-                | ImportMidi => {}
+                | ImportMidi
+                | SetAutoCurve
+                | InsertAutoShape
+                | ScaleAutoPoints => {}
             }
         }
         all

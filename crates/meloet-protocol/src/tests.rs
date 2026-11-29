@@ -3587,15 +3587,18 @@ fn write_fixtures_for_the_ui() {
         }),
     );
 
+    // `lane-v1` stays as the version before round 14 wrote it: it is still read.
     let lane = sample_lane();
     write(
-        "lane-v1",
+        "lane-v2",
         &lane.encode(),
         json!({
             "id": lane.id,
             "step": lane.step,
             "points": lane.points.iter().map(|p| json!({
                 "tick": p.tick, "value": f64::from(p.value),
+                "kind": p.curve.kind,
+                "amount": f64::from(p.curve.steps) / f64::from(CURVE_AMOUNT_STEPS),
             })).collect::<Vec<_>>(),
         }),
     );
@@ -3628,14 +3631,23 @@ fn sample_lane() -> LanePoints {
             LanePoint {
                 tick: 0,
                 value: 0.8,
+                curve: LaneCurve {
+                    kind: CurveKind::S,
+                    steps: -12345,
+                },
             },
             LanePoint {
                 tick: 0x0000_0001_0000_1E00,
                 value: 0.0,
+                curve: LaneCurve {
+                    kind: CurveKind::Bend,
+                    steps: CURVE_AMOUNT_STEPS,
+                },
             },
             LanePoint {
                 tick: 9_007_199_254_740_991,
                 value: 1.0,
+                curve: LaneCurve::default(),
             },
         ],
     }
@@ -3649,7 +3661,7 @@ fn lane_layout_matches_the_table() {
     assert_eq!(b.len(), 16 + 16 * 3);
     assert_eq!(b.len(), l.encoded_len());
     assert_eq!(b[0], 3, "kind");
-    assert_eq!(b[1], 1, "version");
+    assert_eq!(b[1], 2, "version");
     assert_eq!(b[2], 1, "flags: step");
     assert_eq!(b[3], 0, "reserved");
     assert_eq!(b[4..8], [0x04, 0x03, 0x02, 0x01], "lane id");
@@ -3657,7 +3669,10 @@ fn lane_layout_matches_the_table() {
     assert_eq!(b[12..16], [0; 4], "reserved");
     assert_eq!(b[16..24], 0u64.to_le_bytes(), "point 1 tick");
     assert_eq!(b[24..28], 0.8f32.to_le_bytes(), "point 1 value");
-    assert_eq!(b[28..32], [0; 4], "point 1 reserved");
+    assert_eq!(b[28..30], (-12345i16).to_le_bytes(), "point 1 curve amount");
+    assert_eq!(b[30..32], [1, 0], "point 1 curve kind: s; reserved");
+    assert_eq!(b[44..48], [0xff, 0x7f, 0, 0], "point 2 curve: a bend of 1");
+    assert_eq!(b[60..64], [0; 4], "point 3: straight");
     assert_eq!(
         b[32..40],
         [0x00, 0x1E, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00],
@@ -3692,8 +3707,26 @@ fn lane_round_trips_and_rejects_bad_input() {
     wrong[0] = 2;
     assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongKind(2)));
     let mut wrong = b.clone();
-    wrong[1] = 2;
-    assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongVersion(2)));
+    wrong[1] = 3;
+    assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongVersion(3)));
+    let mut wrong = b.clone();
+    wrong[30] = 2;
+    assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongCurve(2)));
+    // Version 1 had nothing where the curves are: every line is straight.
+    let mut old = b.clone();
+    old[1] = 1;
+    let straight = LanePoints::decode(&old).unwrap();
+    assert!(
+        straight
+            .points
+            .iter()
+            .all(|p| p.curve == LaneCurve::default())
+    );
+    assert_eq!(straight.points[1].tick, l.points[1].tick);
+    let kept = include_bytes!("../../../ui/tests/fixtures/lane-v1.bin");
+    let kept = LanePoints::decode(kept).unwrap();
+    assert_eq!((kept.id, kept.step, kept.points.len()), (l.id, true, 3));
+    assert_eq!(kept.points[0].value, 0.8);
     assert_eq!(
         LanePoints::decode(&b[..b.len() - 1]),
         Err(LaneError::WrongLength {
@@ -4070,7 +4103,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 128);
+    assert_eq!(kinds.len(), 131);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

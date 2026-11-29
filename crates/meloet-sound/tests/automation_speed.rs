@@ -34,6 +34,7 @@ fn lanes(track: usize) -> Vec<AutoLane> {
         target,
         step: false,
         points,
+        curves: Vec::new(),
         slot: 0,
         effect: None,
     };

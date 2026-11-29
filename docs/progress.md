@@ -606,6 +606,8 @@ The owner (user:2026-11-29): stop when the first half of wave 3 (E4, X3, M3, R4,
 
 Wave 3 first half and M7 merged (2026-11-29): M7 (27-11), E4 (27-12), X3 (27-13), M3 (27-14), R4 (27-15), R5 (27-16); `scripts/check-all.sh` passed on `43247127`. Step names 163. Questions in open-questions B-101. **Stopped here (user:2026-11-29).** Not merged into main.
 
+B-101 answered (user:2026-11-29); the two fixes (dynamic EQ boosts up to +6 dB, R4's drag frame gray.7) merged as `9d4ea458`; check-all passed. Waiting for the usage limit to come back.
+
 Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.
 
 Follow-ups noted by these helpers (not done):

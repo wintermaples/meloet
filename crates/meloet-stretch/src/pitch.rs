@@ -102,17 +102,18 @@ impl Yin {
         if energy.is_nan() || energy <= QUIET * QUIET * w as f32 {
             return None;
         }
-        // Step 2: the difference function.
+        // Step 2: the difference function, lag by lag as far as it is looked at (a clear
+        // voice is found long before the longest lag).
         let head = &x[..w];
-        for tau in 1..self.diff.len() {
-            let lagged = &x[tau..tau + w];
-            self.diff[tau] = (head.iter().zip(lagged))
+        let difference = |tau: usize| -> f32 {
+            (head.iter().zip(&x[tau..tau + w]))
                 .map(|(a, b)| {
                     let d = a - b;
                     d * d
                 })
-                .sum();
-        }
+                .sum()
+        };
+        let mut have = 0;
         // Steps 3 and 4: the cumulative mean normalised difference; the first dip under the
         // threshold, else the lowest of all.
         let mut sum = 0.0f32;
@@ -121,6 +122,8 @@ impl Yin {
         let mut prev = 1.0f32;
         let mut falling: Option<(usize, f32)> = None;
         for tau in 1..=self.tau_max + 1 {
+            self.diff[tau] = difference(tau);
+            have = tau;
             sum += self.diff[tau];
             let norm = if sum > 0.0 {
                 self.diff[tau] * tau as f32 / sum
@@ -148,6 +151,9 @@ impl Yin {
         let (mut tau, depth) = found.or(falling).or(best)?;
         if depth >= UNSURE || tau > self.tau_max {
             return None;
+        }
+        for lag in have + 1..=(tau + 2).min(self.diff.len() - 1) {
+            self.diff[lag] = difference(lag);
         }
         // Step 5: a parabola through the dip of the raw difference and its neighbours. The
         // dip of the raw difference may be one lag beside the normalised one.

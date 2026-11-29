@@ -14,8 +14,8 @@ use meloet_engine::ClipTable;
 use meloet_model::song::Clip;
 use meloet_model::{FileClock, TempoMap, Timeline, tempo_piece};
 use meloet_stretch::{
-    FIX_VERSION, Fix, PITCH_VERSION, Preset, RENDER_STEP, STRETCH_VERSION, Stretcher, TUNE_VERSION,
-    Tune,
+    FIX_VERSION, Fix, PITCH_VERSION, PSOLA_VERSION, Preset, RENDER_STEP, STRETCH_VERSION,
+    Stretcher, TONALITY_LIMIT_HZ, TUNE_VERSION, Tune,
 };
 use sha2::{Digest, Sha256};
 
@@ -36,6 +36,9 @@ const FORMANT_BASE_HZ: Option<f32> = None;
 /// How the part that stretches is set up for a clip that is tuned (`Preset::for_tuning`),
 /// by its name in the key.
 const TUNE_PRESET: &str = "tune-120-20";
+/// How the stretcher is driven along a curve (`meloet_stretch::render_tuned`,
+/// `render_fixed`): another number when that changes.
+const CURVED_RECIPE: u32 = 2;
 
 /// 「音程を寄せる」 of a clip: the notes it is brought toward and how far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,7 +113,7 @@ impl MadePlan {
             false => PRESET.0,
         };
         let mut stretcher = Stretcher::new(channels, rate, preset)?;
-        stretcher.set_transpose_semitones(self.semitones, None);
+        stretcher.set_transpose_semitones(self.semitones, Some(TONALITY_LIMIT_HZ / rate));
         if self.keep_formant {
             stretcher.set_formant_factor(1.0, true);
             if let Some(hz) = FORMANT_BASE_HZ {
@@ -118,6 +121,17 @@ impl MadePlan {
             }
         }
         Ok(stretcher)
+    }
+
+    /// The first frame of the file, for a plan that is made by the voice's own engine
+    /// (`meloet_stretch::render_voice`) and not by the stretcher: 「音程を寄せる」 or 「音程を
+    /// 直す」 of a clip that plays its file at the file's own speed and pitch.
+    pub fn voice_frame(&self) -> Option<i64> {
+        let curved = self.tune.is_some() || !self.fixes.is_empty();
+        match self.place {
+            Place::Straight { file_frame } if curved && self.semitones == 0.0 => Some(file_frame),
+            _ => None,
+        }
     }
 
     /// What `meloet_stretch::render_tuned` is told for a tuned plan: the voice is brought
@@ -218,6 +232,13 @@ pub fn plan_take(
     key.int(i64::from(shape.semitones));
     key.int(i64::from(shape.cents));
     key.int(i64::from(keep_formant));
+    // Only a transposed clip has this in its key.
+    if pitched {
+        key.bytes(b"tonality");
+        key.int(i64::from(TONALITY_LIMIT_HZ.to_bits()));
+    }
+    // The voice's own engine keeps the character of the voice whatever the clip says.
+    let voice = !pitched && sync.is_none() && (tune.is_some() || fixed);
     let place = match sync {
         None => {
             key.bytes(b"straight");
@@ -258,6 +279,18 @@ pub fn plan_take(
     };
     // Only a tuned clip has these in its key: the key of every other clip is what it was.
     // The notes and not the scale's name: two scales of the same notes are the same audio.
+    if tune.is_some() || fixed {
+        match voice {
+            true => {
+                key.bytes(b"psola");
+                key.int(i64::from(PSOLA_VERSION));
+            }
+            false => {
+                key.bytes(b"curved");
+                key.int(i64::from(CURVED_RECIPE));
+            }
+        }
+    }
     if let Some(tune) = &tune {
         key.bytes(b"tune");
         key.bytes(TUNE_PRESET.as_bytes());

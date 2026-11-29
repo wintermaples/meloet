@@ -12,6 +12,7 @@ mod fix;
 mod follow;
 mod live;
 mod pitch;
+mod psola;
 mod render;
 mod tune;
 
@@ -22,7 +23,10 @@ pub use live::LivePitch;
 pub use pitch::{
     PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_VERSION, PitchTrack, Yin, note_of_hz, track_pitch,
 };
-pub use render::{RENDER_STEP, RenderError, render, render_bent, render_fixed, render_tuned};
+pub use psola::{PSOLA_VERSION, shift_voice};
+pub use render::{
+    RENDER_STEP, RenderError, render, render_bent, render_fixed, render_tuned, render_voice,
+};
 pub use tune::{TUNE_VERSION, Tune, TuneCurve, tune_curve};
 
 use std::ptr::NonNull;
@@ -30,6 +34,11 @@ use std::ptr::NonNull;
 /// The vendored version of Signalsmith Stretch (the git tag). Part of the key of made sounds:
 /// another version may give other samples.
 pub const STRETCH_VERSION: &str = "1.4.0";
+
+/// Above this frequency a transposed clip's partials are moved less and less
+/// (`setTransposeSemitones`'s tonality limit, the value of the library's own example): the
+/// noise of a voice and the top of a mix stay where they were.
+pub const TONALITY_LIMIT_HZ: f32 = 8000.0;
 
 const SEED: std::ffi::c_long = 0x6d65_6c6f;
 

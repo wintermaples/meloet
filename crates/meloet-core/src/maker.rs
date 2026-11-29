@@ -19,7 +19,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use meloet_stretch::{RenderError, render, render_fixed, render_tuned};
+use meloet_stretch::{RenderError, render, render_fixed, render_tuned, render_voice};
 
 use crate::audiofiles::wav::CacheWav;
 use crate::audiofiles::{AudioStore, CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, hex};
@@ -479,8 +479,23 @@ fn render_plan(
         Ok(())
     };
     let p = |j: u64| plan.file_frame_at(j);
-    let made = match (plan.fixes.is_empty(), plan.tuning()) {
-        (true, None) => render(
+    let made = match (plan.voice_frame(), plan.fixes.is_empty(), plan.tuning()) {
+        (Some(file_frame), _, tune) => render_voice(
+            channels,
+            plan.frames,
+            file_frame,
+            plan.sample_rate,
+            &plan.fixes,
+            tune.as_ref(),
+            read,
+            &mut write,
+            |percent| {
+                (wrote.borrow_mut())();
+                progress(percent);
+            },
+            cancel,
+        ),
+        (None, true, None) => render(
             &mut stretcher,
             plan.frames,
             p,
@@ -489,7 +504,7 @@ fn render_plan(
             progress,
             cancel,
         ),
-        (true, Some(tune)) => render_tuned(
+        (None, true, Some(tune)) => render_tuned(
             &mut stretcher,
             plan.frames,
             p,
@@ -503,7 +518,7 @@ fn render_plan(
             },
             cancel,
         ),
-        (false, tune) => render_fixed(
+        (None, false, tune) => render_fixed(
             &mut stretcher,
             plan.frames,
             p,

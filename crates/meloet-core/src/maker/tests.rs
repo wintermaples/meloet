@@ -712,3 +712,65 @@ fn how_fast_a_minute_of_stereo_is_made() {
         );
     }
 }
+
+/// How long a take of three minutes waits for its sound after a note is moved, and after
+/// the clip is tuned: from the plan being wanted to the made file being ready.
+/// `cargo test -p meloet-core --release --lib three_minutes_of_voice -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn three_minutes_of_voice_are_made_soon_after_a_fix() {
+    use crate::made::TunePlan;
+    use meloet_stretch::Fix;
+    let mut rig = Rig::new("maker-voice-timing");
+    // Notes of 0.45 s with 0.05 s of silence after each, up and down a scale.
+    let mut file = Vec::with_capacity(180 * 48_000);
+    for n in 0..360 {
+        let note = 57.0 + [0.0, 2.0, 4.0, 5.0, 7.0, 5.0, 4.0, 2.0][n % 8] + 0.2;
+        file.extend(voice(21_600, 440.0 * 2f64.powf((note - 69.0) / 12.0)));
+        file.extend(vec![0.0f32; 2_400]);
+    }
+    let uid = rig.file(1, &file);
+    let song = steady(12_000);
+    let whole = plan(uid, 1, &song, None, (0, 360 * 1_920), 0.0);
+    let fix = |n: usize, semitones: f32| Fix {
+        from: n as f64 * 24_000.0,
+        to: n as f64 * 24_000.0 + 21_600.0,
+        semitones,
+        flatten: 0.0,
+    };
+    let time = |what: &str, plan: MadePlan, key: u8| {
+        let plan = MadePlan {
+            key: [key; 32],
+            ..plan
+        };
+        let started = Instant::now();
+        rig.want(&[&plan]);
+        rig.until_ready(plan.key);
+        println!("{what}: {:.0} ms", started.elapsed().as_secs_f64() * 1000.0);
+    };
+    let one = MadePlan {
+        fixes: vec![fix(100, 1.0)],
+        ..whole.clone()
+    };
+    time("one note moved", one, 1);
+    let two = MadePlan {
+        fixes: vec![fix(100, 1.0), fix(200, -2.0)],
+        ..whole.clone()
+    };
+    time("a second note moved", two, 2);
+    let many = MadePlan {
+        fixes: (0..360).step_by(3).map(|n| fix(n, 0.5)).collect(),
+        ..whole.clone()
+    };
+    time("120 notes moved", many, 3);
+    let tuned = MadePlan {
+        tune: Some(TunePlan {
+            scale: [
+                true, false, true, false, true, true, false, true, false, true, false, true,
+            ],
+            strength: 100,
+        }),
+        ..whole.clone()
+    };
+    time("tuned", tuned, 4);
+}

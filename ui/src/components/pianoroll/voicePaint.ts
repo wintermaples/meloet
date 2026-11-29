@@ -5,6 +5,9 @@
 // A chosen blob is gray.10, as a chosen note. Where a moved blob was sung is a gray.7 border, as the position of a
 // note before aligning; while blobs are dragged, where they were is an accent border, as for notes.
 // The line is the pitch as it will sound: inside a blob, with the blob's move and with its wobble flattened.
+// Round 14 R4: a blob is drawn where the take's warp markers put it; the gray.7 border is where it was sung, in pitch
+// and in time. While blobs are dragged to the side, `layout` is the voice placed with the drag's markers and `before`
+// the voice as it is: where the dragged blobs were is the accent border.
 
 import { rgb } from "../../gl/color";
 import type { Batch } from "../../gl/batch";
@@ -24,6 +27,8 @@ export interface VoicePicture {
   moving: VoiceMoving | null;
   /** The blobs of `moving` are still held: where they were is framed. */
   dragging: boolean;
+  /** A drag in time is held: the voice before it, and the blobs that are dragged. */
+  before?: { layout: VoiceLayout; froms: ReadonlySet<number> } | null;
 }
 
 const LINE: ColorName = "color.gray.8";
@@ -84,13 +89,22 @@ export function paintVoice(out: Batch, box: Box, p: VoicePicture, dpr: number): 
     if (b.end < from || b.start > to) continue;
     const cents = movedCents(b, p.moving);
     const y = top(b.sung + cents / 100);
-    if (cents !== 0) frame(out, X(b.start), top(b.sung), X(b.end), top(b.sung) + noteH, SUNG);
+    const movedInTime = Math.abs(X(b.sungStart) - X(b.start)) >= 1 || Math.abs(X(b.sungEnd) - X(b.end)) >= 1;
+    if ((cents !== 0 || movedInTime) && b.sungEnd > b.sungStart) frame(out, X(b.sungStart), top(b.sung), X(b.sungEnd), top(b.sung) + noteH, SUNG);
     if (y > box.y1 || y + noteH < box.y0) continue;
     paintNote(out, X(b.start), X(b.end), y, noteH, edge, p.selected.has(b.from) ? "selected" : DRAW_VELOCITY);
   }
   if (p.moving && p.dragging) {
     for (const b of layout.blobs) {
       if (!p.moving.froms.has(b.from) || b.end < from || b.start > to || movedCents(b, p.moving) === b.cents) continue;
+      const y = top(b.sung + b.cents / 100);
+      frame(out, X(b.start), y, X(b.end), y + noteH, "color.accent.ink");
+    }
+  }
+
+  if (p.before) {
+    for (const b of p.before.layout.blobs) {
+      if (!p.before.froms.has(b.from) || b.end < from || b.start > to) continue;
       const y = top(b.sung + b.cents / 100);
       frame(out, X(b.start), y, X(b.end), y + noteH, "color.accent.ink");
     }

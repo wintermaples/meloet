@@ -7,6 +7,7 @@ import { untrack } from "svelte";
 import { voicePitch, type Command, type Voice, type VoiceView } from "../../bridge";
 import { current, send } from "../../state/app.svelte";
 import { mapOf } from "../../time/bars";
+import type { Marker } from "../../time/warpMap";
 import { shown } from "./shown.svelte";
 import { layoutVoice, type DragFix, type PlacedBlob, type VoiceLayout, type VoiceMoving } from "./voice";
 
@@ -15,13 +16,15 @@ let data = $state.raw<Voice | null>(null);
 let selected = $state.raw<readonly number[]>([]);
 /** A fix that was sent and is not in the shown voice yet: drawn as if it were, so the blobs do not jump back. */
 let sent = $state.raw<{ take: number; froms: ReadonlySet<number>; change: DragFix } | null>(null);
+/** A move in time (round 14 R4) that was sent and is not in the song yet: the voice is placed with its markers, so the blobs do not jump back. */
+let sentTime = $state.raw<{ take: number; markers: readonly Marker[] } | null>(null);
 
 const view = $derived(current.state?.pianoRoll.voice ?? null);
 const layout = $derived.by((): VoiceLayout | null => {
   const clip = shown.clip;
   const timeline = current.state?.timeline;
   if (!data || !view || !clip?.audio || !timeline || clip.id !== view.clip) return null;
-  return layoutVoice(data, clip, mapOf(timeline));
+  return layoutVoice(data, clip, mapOf(timeline), sentTime?.take === clip.takeId ? sentTime.markers : clip.audio.warp);
 });
 
 export const voice = {
@@ -50,8 +53,19 @@ export const voice = {
   },
 };
 
-/** Sends a `fixPitch`. A move is drawn until the fixed take's voice is here (or Rust did nothing with it). */
-export function sendFix(command: Command): void {
+/**
+ * Sends a `fixPitch`, or a command that moves blobs in time (round 14 R4). A move is drawn until the fixed take's voice is
+ * here (or Rust did nothing with it); a move in time with `markers` until the song has the moved take.
+ */
+export function sendFix(command: Command, markers?: readonly Marker[]): void {
+  if (command.type === "moveVoiceBlobs" || command.type === "snapVoiceBlobs" || command.type === "alignVoiceBlobs") {
+    const take = command.take;
+    if (markers) sentTime = { take, markers };
+    void send(command).then(() => {
+      if (sentTime?.take === take) sentTime = null;
+    });
+    return;
+  }
   if (command.type !== "fixPitch") return;
   const take = command.take;
   const change = command.change;
@@ -75,6 +89,7 @@ export function followVoice(): void {
         selected = [];
         data = null;
         sent = null;
+        sentTime = null;
       }
     });
     void serial;

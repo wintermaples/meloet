@@ -34,6 +34,9 @@ pub struct VoiceView {
     /// the file's own speed, and, moved as a whole, keeps 「声の感じを保つ」 on. `false`:
     /// 「声向き（PSOLA）」 is disabled, and the stretcher makes it whatever `method` says.
     pub psola: bool,
+    /// Round 14 R4: 「主旋律」, the track the chosen blobs are aligned to
+    /// (`Command::SetVoiceLead`); `None` for none.
+    pub lead: Option<crate::VoiceLeadView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,10 +260,12 @@ mod tests {
             state: VoiceState::Listening,
             method: PitchMethod::Stretch,
             psola: true,
+            lead: None,
         };
         assert_eq!(
             serde_json::to_value(view).unwrap(),
-            json!({"clip": 7, "take": 41, "state": "listening", "method": "stretch", "psola": true})
+            json!({"clip": 7, "take": 41, "state": "listening", "method": "stretch", "psola": true,
+                   "lead": null})
         );
         assert_eq!(
             serde_json::to_value(StepName::FixPitch).unwrap(),

@@ -114,9 +114,38 @@ export function fakeVoiceView(song: SongView, arrange: ArrangeView): VoiceView |
   if (!clip?.audio) return null;
   const method = methods.get(clip.id) ?? "psola";
   const psola = psolaUsable(clip.audio);
-  if (clip.audio.state !== "ready") return { clip: clip.id, take: clip.takeId, state: "unreadable", method, psola };
+  const lead = leadOf(song, clip);
+  if (clip.audio.state !== "ready") return { clip: clip.id, take: clip.takeId, state: "unreadable", method, psola, lead };
   if (!takes.has(clip.takeId)) fakeVoiceTake(clip.takeId, clip.audio.frames);
-  return { clip: clip.id, take: clip.takeId, state: "ready", method, psola };
+  return { clip: clip.id, take: clip.takeId, state: "ready", method, psola, lead };
+}
+
+/** The blobs of the take `take` (round 14 R4, fakeR4.ts); null for a take the fake has no voice of. */
+export function fakeVoiceBlobs(take: number): VoiceBlob[] | null {
+  return voiceOf(take)?.blobs ?? null;
+}
+
+/** A take with a new id over the voice and the fixes of `old`, as a move in time makes it: an id past `least` and past every take with a voice. Returns the id. */
+export function fakeVoiceRetake(old: number, least: number): number {
+  const take = Math.max(least, ...[...takes.keys()].map((id) => id + 1));
+  const kept = takes.get(old)!;
+  takes.set(take, { frames: kept.frames, fixes: new Map(kept.fixes) });
+  return take;
+}
+
+/** 「主旋律」 (round 14 R4, `setVoiceLead`): a track id, or none. Not part of the song. */
+let lead: number | null = null;
+
+export function fakeSetVoiceLead(track: number | null): void {
+  lead = track;
+}
+
+/** `VoiceView.lead` for `clip`: the chosen vocal track when it is not the clip's own; its voice is always found. */
+function leadOf(song: SongView, clip: ClipView): VoiceView["lead"] {
+  const track = song.tracks.find((t) => t.id === lead);
+  if (!track || track.kind.kind !== "vocal" || track.clips.some((c) => c.id === clip.id)) return null;
+  const under = track.clips.some((c) => c.audio && c.start < clip.end && clip.start < c.end);
+  return { track: track.id, state: under ? "ready" : "unreadable" };
 }
 
 /** What the `voice_pitch` invoke of the fake answers. */

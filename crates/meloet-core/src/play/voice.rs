@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use meloet_model::song::Clip;
-use meloet_model::{AudioTake, BlobFix, ClipId, TakeId, fix_pitch, set_clip_pitch_method};
+use meloet_model::{AudioTake, BlobFix, ClipId, TakeId, TrackId, fix_pitch, set_clip_pitch_method};
 use meloet_protocol::{AudioClipState, PitchFix, PitchMethod, VoiceBlob, VoiceState, VoiceView};
 use meloet_stretch::Tune;
 
@@ -14,8 +14,9 @@ use crate::made::voice_usable;
 use crate::state::Effect;
 use crate::voice::{Voice, VoiceAsk, VoiceDone, VoiceKey};
 
-/// How many voices are kept: going back and forth between a few clips asks for nothing.
-const KEPT: usize = 4;
+/// How many voices are kept: going back and forth between a few clips asks for nothing,
+/// and the shown clip's voice stays beside those of the lead's clips under it (round 14 R4).
+const KEPT: usize = 4 + super::voice_time::LEAD_CLIPS_MOST;
 
 /// The voices found so far and the one being looked for.
 #[derive(Debug, Default)]
@@ -25,11 +26,17 @@ pub(super) struct VoiceBook {
     asked: Option<VoiceKey>,
     /// The audio of this one could not be read; not asked again until the files change.
     failed: Option<VoiceKey>,
+    /// 「主旋律」 (round 14 R4, `Command::SetVoiceLead`). Not part of the song.
+    pub(super) lead: Option<TrackId>,
 }
 
 impl VoiceBook {
-    fn get(&self, key: &VoiceKey) -> Option<&Arc<Voice>> {
+    pub(super) fn get(&self, key: &VoiceKey) -> Option<&Arc<Voice>> {
         (self.ready.iter()).find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    pub(super) fn failed(&self, key: &VoiceKey) -> bool {
+        self.failed == Some(*key)
     }
 
     /// The files of the song are found, read or lost: what could not be read may be now.
@@ -38,7 +45,7 @@ impl VoiceBook {
     }
 }
 
-fn key_of(take: &AudioTake) -> VoiceKey {
+pub(super) fn key_of(take: &AudioTake) -> VoiceKey {
     VoiceKey {
         uid: take.source.uid,
         first_frame: take.first_frame,
@@ -106,25 +113,43 @@ impl Play {
             state,
             method,
             psola: voice_usable(&self.doc().timeline, clip),
+            lead: self.lead_view(clip),
         })
     }
 
     /// After every input: asks for the voice of the shown vocal clip when it is neither
-    /// here nor asked for.
+    /// here nor asked for; once that is settled, for the voices of the lead's clips under it,
+    /// one at a time.
     pub fn want_voice(&mut self, effects: &mut Vec<Effect>) {
-        let Some(take) = self.voice_clip().and_then(|c| c.active_audio()) else {
+        let Some(clip) = self.voice_clip() else {
             return;
         };
-        let take = &take.take;
-        let key = key_of(take);
         let book = &self.voice;
-        if book.get(&key).is_some()
-            || book.asked == Some(key)
-            || book.failed == Some(key)
-            || self.audio_state(&take.source) != AudioClipState::Ready
-        {
-            return;
-        }
+        // Neither here, nor asked for, nor known not to read.
+        let open = |take: &AudioTake| {
+            let key = key_of(take);
+            book.get(&key).is_none()
+                && book.asked != Some(key)
+                && book.failed != Some(key)
+                && self.audio_state(&take.source) == AudioClipState::Ready
+        };
+        let shown = clip.active_audio().map(|t| &t.take);
+        let take = match shown {
+            Some(take) if open(take) => take,
+            // The shown clip's own voice goes first.
+            Some(take) if book.asked == Some(key_of(take)) => return,
+            _ if book.asked.is_some() => return,
+            _ => {
+                let lead = (self.lead_clips(clip).into_iter())
+                    .filter_map(|c| c.active_audio().map(|t| &t.take))
+                    .find(|take| open(take));
+                match lead {
+                    Some(take) => take,
+                    None => return,
+                }
+            }
+        };
+        let key = key_of(take);
         let source_rate = take.source.sample_rate;
         let ask = VoiceAsk {
             key,

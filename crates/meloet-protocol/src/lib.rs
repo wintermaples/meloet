@@ -59,6 +59,7 @@ mod r14_f2;
 mod r14_r1;
 // round 14 M11
 mod r14_m11;
+mod r14_r4;
 // round 14 M1
 mod r14_m1;
 
@@ -138,6 +139,7 @@ pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
+pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -2342,6 +2344,47 @@ pub enum Command {
     SetFolderOutput {
         folder: u32,
         to: OutputRef,
+    },
+    // round 14 R4 (`crate::r14_r4`): the timing of a vocal clip's voice. Each of the three
+    // that move is one step and gives the clip a take with a new id over the same audio and
+    // other warp markers; an old `take`, a blob that is none, and a place the blobs are at
+    // already do nothing.
+    /// The blobs `blobs` (`VoiceBlob::from`) of the take `take` dragged left or right:
+    /// `part` of each moves by the same distance, the one that brings `part` of the blob
+    /// `anchor` (one of `blobs`) to `tick` of the song, as far as the audio beside them is
+    /// stretched to no more than twice or half its speed. The heads of the blobs before and
+    /// after stay where they sound. `StepName::MoveVoiceTime`.
+    MoveVoiceBlobs {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+        part: BlobPart,
+        anchor: u64,
+        tick: f64,
+    },
+    /// 「頭を拍に寄せる」 of the chosen blobs: the head of each goes to the nearest line of a
+    /// grid of `grid` ticks (from the song's head). A blob keeps its length when the silence
+    /// after it can take that up; else only its head moves. `StepName::SnapVoice`.
+    SnapVoiceBlobs {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+        grid: u64,
+    },
+    /// 「主旋律にそろえる」 of the chosen blobs: each head goes to the head of the lead
+    /// (`VoiceView::lead`, when it is `ready`) it is matched to, in the order of both and no
+    /// further than `ALIGN_REACH_MS` away; a blob with no partner stays.
+    /// `StepName::AlignVoice`.
+    AlignVoiceBlobs {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+    },
+    /// 「主旋律」 of the piano roll's voice panel: the vocal track whose voice the chosen blobs
+    /// are aligned to, or none. Its voice is looked for under the shown clip. Not part of the
+    /// song and not a step; none at first. Nothing for a track that is no vocal track.
+    SetVoiceLead {
+        track: Option<u32>,
     },
 }
 

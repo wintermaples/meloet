@@ -342,6 +342,13 @@ pub enum StepName {
     /// `Command::SetTrackOutput`, `Command::SetFolderOutput`: 「（何を）」 the strip and where
     /// it goes now (`StepWhat::Output`).
     SetOutput,
+    // round 14 R4: 「（何を）」 the clip's name.
+    /// `Command::MoveVoiceBlobs`, 「歌のタイミングを動かす」.
+    MoveVoiceTime,
+    /// `Command::SnapVoiceBlobs`, 「歌の頭を拍に寄せる」.
+    SnapVoice,
+    /// `Command::AlignVoiceBlobs`, 「主旋律にそろえる」.
+    AlignVoice,
 }
 
 impl StepName {
@@ -509,6 +516,9 @@ impl StepName {
             SendBeforeFader,
             SendAfterFader,
             SetOutput,
+            MoveVoiceTime,
+            SnapVoice,
+            AlignVoice,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -663,7 +673,10 @@ impl StepName {
                 | RemoveReturn
                 | SendBeforeFader
                 | SendAfterFader
-                | SetOutput => {}
+                | SetOutput
+                | MoveVoiceTime
+                | SnapVoice
+                | AlignVoice => {}
             }
         }
         all

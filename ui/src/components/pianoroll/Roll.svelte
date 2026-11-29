@@ -341,17 +341,22 @@
     select: (froms) => (voice.selected = froms),
     busy: () => busy,
     slopPx: () => metrics.px("space.1"),
+    edgePx: () => metrics.px("part.note.resize"),
+    snap: (tick) => gridTick(map, tick, stepAt(tick), false, pr.grid.division === 0),
     send: sendFix,
   });
   function voiceChanged(e: MouseEvent | null): void {
     voiceVersion += 1;
     const moving = voiceDrag.moving();
     const change = moving?.change ?? null;
-    dragReading.text = !moving
-      ? null
-      : change?.kind === "toKey"
-        ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
-        : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
+    const timing = voiceDrag.timing();
+    dragReading.text = timing
+      ? t("voice.timeReading", { ms: G.signed(Math.round(timing.ms)) })
+      : !moving
+        ? null
+        : change?.kind === "toKey"
+          ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
+          : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
     onreading?.(dragReading.text && e ? { x: e.clientX, y: e.clientY } : null);
   }
   function voiceCancel(): boolean {
@@ -521,7 +526,10 @@
     const p = at(e);
     if (voiceMode) {
       if (where !== "notes") return;
-      if (!voiceDrag.drag) cursor = !busy && voiceDrag.over(p.x, p.y) ? "ns-resize" : "default";
+      if (!voiceDrag.drag) {
+        const part = busy ? null : voiceDrag.partOver(p.x, p.y);
+        cursor = part === null ? "default" : part === "whole" ? "move" : "ew-resize";
+      }
       else if (voiceDrag.move(p.x, p.y, modsOf(e))) voiceChanged(e);
       else if (dragReading.text) onreading?.({ x: e.clientX, y: e.clientY });
       return;
@@ -817,8 +825,17 @@
     void voiceVersion;
     const layout = voiceMode ? voice.layout : null;
     const held = untrack(() => voiceDrag.moving());
+    const timing = untrack(() => voiceDrag.timing());
     const chosen = new Set(voiceDrag.shownSelected());
-    voicePicture = layout && { g, sizes, layout, selected: chosen, moving: held ?? voice.sent, dragging: held !== null };
+    voicePicture = layout && {
+      g,
+      sizes,
+      layout: timing ? layout.placed(timing.markers) : layout,
+      selected: chosen,
+      moving: held ?? voice.sent,
+      dragging: held !== null,
+      before: timing && { layout, froms: timing.froms },
+    };
     untrack(() => redraw("roll"));
   });
 

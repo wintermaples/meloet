@@ -52,7 +52,7 @@ describe("the fake's 「作り方」", () => {
 
   it("is 「声向き（PSOLA）」 at first; a change is one step, the same one is none", async () => {
     const { run, state } = await opened();
-    expect(state().pianoRoll.voice).toEqual({ clip: CLIP, take: TAKE, state: "ready", method: "psola", psola: true });
+    expect(state().pianoRoll.voice).toEqual({ clip: CLIP, take: TAKE, state: "ready", method: "psola", psola: true, lead: null });
     const steps = state().song.undoCount;
     await run({ type: "setPitchMethod", clip: CLIP, method: "stretch" });
     expect(state().pianoRoll.voice).toMatchObject({ method: "stretch", psola: true, take: TAKE });
@@ -105,7 +105,7 @@ describe("the row in the right panel", () => {
     const s = fakeScene("r13V5")!.state;
     const v = vocalTrack(s);
     s.arrange = { ...s.arrange, selectedClips: [CLIP], selectedClip: CLIP, pianoRollClip: CLIP };
-    s.pianoRoll = { ...s.pianoRoll, voice: { clip: CLIP, take: TAKE, state: "ready", ...voice } };
+    s.pianoRoll = { ...s.pianoRoll, voice: { clip: CLIP, take: TAKE, state: "ready", lead: null, ...voice } };
     edit(s);
     app.setState(s);
     shown.setShown({ clip: v.clips[0]!, track: v, take: null });

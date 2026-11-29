@@ -3025,6 +3025,24 @@ impl Model {
                 self.play.snap_onsets(clip, take, grid, effects)
             }
             Command::ClearWarp { clip, take } => self.play.clear_warp(clip, take, effects),
+            Command::MoveVoiceBlobs {
+                clip,
+                take,
+                blobs,
+                part,
+                anchor,
+                tick,
+            } => (self.play).move_voice_blobs(clip, take, &blobs, part, anchor, tick, effects),
+            Command::SnapVoiceBlobs {
+                clip,
+                take,
+                blobs,
+                grid,
+            } => (self.play).snap_voice_blobs(clip, take, &blobs, grid, effects),
+            Command::AlignVoiceBlobs { clip, take, blobs } => {
+                self.play.align_voice_blobs(clip, take, &blobs, effects)
+            }
+            Command::SetVoiceLead { track } => self.play.set_voice_lead(track),
             // round 14 M11
             Command::CompareInsert { insert } => {
                 self.play.compare_insert(insert);

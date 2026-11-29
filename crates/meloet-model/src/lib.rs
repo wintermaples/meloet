@@ -61,6 +61,10 @@ pub use audio::stretch::{
     set_clip_semitones, set_clip_tune_scale, set_clip_tune_strength, set_source_tempo,
     source_tempo_guesses,
 };
+pub use audio::timing::{
+    BlobPart, BlobSpan, HeadsTo, blobs_shifted, heads_placed, match_heads, move_blobs, place_heads,
+    warp_shifted,
+};
 pub use audio::warp::{
     WARP_MARKERS_MOST, WARP_SPEED_MOST, WarpMap, WarpMove, WarpTarget, clear_warp,
     move_warp_marker, set_warp, snap_warp, warp_is_valid, warp_moved, warp_snapped, warp_tidied,

@@ -42,6 +42,9 @@ const TUNE_PRESET: &str = "tune-120-20";
 /// `render_fixed`): another number when that changes.
 const CURVED_RECIPE: u32 = 2;
 
+/// How a plan of `MadePlan::voice_then_warp` is made: another number when that changes.
+const VOICE_WARP_RECIPE: u32 = 1;
+
 /// 「音程を寄せる」 of a clip: the notes it is brought toward and how far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TunePlan {
@@ -143,13 +146,35 @@ impl MadePlan {
     /// move with the pitch, which only the stretcher does. 「なめらか（Stretch）」 of 「作り方」
     /// leaves every clip to the stretcher.
     pub fn voice_frame(&self) -> Option<i64> {
-        let curved = self.tune.is_some() || !self.fixes.is_empty();
-        let kept = self.semitones == 0.0 || self.keep_formant;
-        let psola = self.method == PitchMethod::Psola && self.warp.is_empty();
         match self.place {
-            Place::Straight { file_frame } if curved && kept && psola => Some(file_frame),
+            Place::Straight { file_frame } if self.voiced() && self.warp.is_empty() => {
+                Some(file_frame)
+            }
             _ => None,
         }
+    }
+
+    /// The voice's own engine makes the pitch of this plan: what [`Self::voice_frame`] says,
+    /// whether the take is warped or not.
+    fn voiced(&self) -> bool {
+        let curved = self.tune.is_some() || !self.fixes.is_empty();
+        let kept = self.semitones == 0.0 || self.keep_formant;
+        let straight = matches!(self.place, Place::Straight { .. });
+        straight && curved && kept && self.method == PitchMethod::Psola
+    }
+
+    /// A plan as for [`Self::voice_frame`] whose take is warped as well (round 14, R4: a
+    /// sung line with its pitch and its timing fixed). It is made in two runs: the voice's
+    /// own engine makes the pitch over the file at the file's own speed, and the stretcher
+    /// lays the warp over what that made, with no transpose
+    /// ([`Self::plain_stretcher`]).
+    pub fn voice_then_warp(&self) -> bool {
+        self.voiced() && !self.warp.is_empty()
+    }
+
+    /// The part that stretches for the second run of [`Self::voice_then_warp`]: time only.
+    pub fn plain_stretcher(&self, channels: usize) -> Result<Stretcher, meloet_stretch::Error> {
+        Stretcher::new(channels, self.sample_rate as f32, PRESET.0)
     }
 
     /// What `meloet_stretch::render_tuned` is told for a tuned plan: the voice is brought
@@ -192,16 +217,15 @@ fn stretched_by<'a>(
 
 /// Whether the voice's own engine can make the pitch of the shown take of `clip` as it is
 /// now (「声向き（PSOLA）」 of 「作り方」 can be chosen): a vocal clip that plays its file at the
-/// file's own speed (not warped either) and, moved as a whole, keeps 「声の感じを保つ」 on. As
-/// [`MadePlan::voice_frame`] says for a plan of a clip that is tuned or fixed.
+/// file's own speed (it may be warped: `MadePlan::voice_then_warp`) and, moved as a whole,
+/// keeps 「声の感じを保つ」 on. As [`MadePlan::voice_frame`] says for a plan of a clip that is
+/// tuned or fixed.
 pub fn voice_usable(timeline: &Timeline, clip: &Clip) -> bool {
     let (Some(shown), Some(shape)) = (clip.active_audio(), clip.takes.shape()) else {
         return false;
     };
     let pitched = shape.semitones != 0 || shape.cents != 0;
-    stretched_by(timeline, clip, shown).is_none()
-        && shown.take.warp.is_empty()
-        && (!pitched || shape.keep_formant)
+    stretched_by(timeline, clip, shown).is_none() && (!pitched || shape.keep_formant)
 }
 
 /// What to make for `clip`, whose plain audio the read-ahead thread plays as `feed`, with
@@ -283,7 +307,6 @@ pub fn plan_take(
     // engine it chooses (`psola` or `curved` below): the sound is made again only where the
     // engine changes.
     let voice = sync.is_none()
-        && !warped
         && (tune.is_some() || fixed)
         && (semitones == 0.0 || keep_formant)
         && shape.method == PitchMethod::Psola;
@@ -369,6 +392,11 @@ pub fn plan_take(
     }
     // And only a warped take these: where its markers are.
     if warped {
+        // The voice's engine first, then the warp (`MadePlan::voice_then_warp`).
+        if voice {
+            key.bytes(b"voice-warp");
+            key.int(i64::from(VOICE_WARP_RECIPE));
+        }
         key.bytes(b"warp");
         key.int(i64::from(take.source.sample_rate));
         key.int(take.warp.len() as i64);

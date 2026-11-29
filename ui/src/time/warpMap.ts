@@ -48,7 +48,8 @@ export interface WarpMove {
   after: number;
 }
 
-function pinned(markers: Marker[], src: number): void {
+/** `markers` with a marker at `src` wherever the audio of `src` sounds now (`pinned` of the model). */
+export function pinned(markers: Marker[], src: number): void {
   let i = 0;
   while (i < markers.length && markers[i]!.src < src) i++;
   if (markers[i]?.src === src) return;

@@ -2162,6 +2162,20 @@ export const texts = {
   "voice.method": e("作り方", "user:2026-11-29"),
   "voice.methodPsola": e("声向き（PSOLA）", "user:2026-11-29"),
   "voice.methodStretch": e("なめらか（Stretch）", "user:2026-11-29"),
+  // round 14 R4: the words of the proposal card the owner chose.
+  "voice.snapHeads": e("頭を拍に寄せる", "user:2026-11-29"),
+  "voice.align": e("主旋律にそろえる", "user:2026-11-29"),
+  "voice.headLate": e("{ms} ms おそい", "user:2026-11-29", { ms: "28" }),
+  // round 14 R4 (to ask)
+  "voice.headEarly": e("{ms} ms はやい", "builder:2026-11-29", { ms: "28" }),
+  "voice.headOn": e("拍の上", "builder:2026-11-29"),
+  "voice.head": e("頭", "builder:2026-11-29"),
+  "voice.lead": e("主旋律", "builder:2026-11-29"),
+  "voice.leadNone": e("なし", "builder:2026-11-29"),
+  "voice.leadListening": e("主旋律の声の高さを調べています", "builder:2026-11-29"),
+  "voice.leadUnreadable": e("主旋律のトラックの、この場所の歌が読めません", "builder:2026-11-29"),
+  "voice.timeReading": e("{ms} ms", "builder:2026-11-29", { ms: "+28" }),
+  "voice.hintTime": e("左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります", "builder:2026-11-29"),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
   "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
   "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
@@ -3602,6 +3616,10 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   sendBeforeFader: e("フェーダーの前から送る", "user:2026-11-29"),
   sendAfterFader: e("フェーダーの後から送る", "user:2026-11-29"),
   setOutput: e("出し先を変える", "builder:2026-11-29"),
+  // round 14 R4 (to ask), but 「頭を拍に寄せる」 and 「主旋律にそろえる」, which are the proposal card's.
+  moveVoiceTime: e("歌のタイミングを動かす", "builder:2026-11-29"),
+  snapVoice: e("頭を拍に寄せる", "user:2026-11-29"),
+  alignVoice: e("主旋律にそろえる", "user:2026-11-29"),
 };
 
 export interface Term {

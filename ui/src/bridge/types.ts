@@ -281,6 +281,9 @@ export type { WarpMarkerView } from "./generated/WarpMarkerView";
 export type { WarpView } from "./generated/WarpView";
 export type { VoiceState } from "./generated/VoiceState";
 export type { VoiceView } from "./generated/VoiceView";
+export type { BlobPart } from "./generated/BlobPart";
+export type { VoiceLeadView } from "./generated/VoiceLeadView";
+export { ALIGN_REACH_MS } from "./generated/r14r4";
 export { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS } from "./generated/r13v5";
 export {
   ARP_KEYS_MAX,

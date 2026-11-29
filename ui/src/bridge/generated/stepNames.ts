@@ -153,5 +153,8 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "removeReturn",
   "sendBeforeFader",
   "sendAfterFader",
-  "setOutput"
+  "setOutput",
+  "moveVoiceTime",
+  "snapVoice",
+  "alignVoice"
 ];

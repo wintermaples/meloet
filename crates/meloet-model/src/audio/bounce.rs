@@ -109,6 +109,7 @@ pub fn bounce_track(
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut automation = Vec::new();
     for lane in source_track.automation.iter() {

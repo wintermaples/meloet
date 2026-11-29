@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use meloet_engine::{ClipRegion, ClipTable};
+use meloet_engine::{ClipRegion, ClipTable, LevelFrame, song_frame};
 use meloet_model::song::Clip;
 use meloet_model::{Doc, TempoMap, Track};
 
@@ -73,14 +73,30 @@ pub fn clip_tables_of(
         }
         fits
     });
-    let (regions, clips): (Vec<ClipRegion>, Vec<Arc<Clip>>) = both.into_iter().unzip();
+    let rate = f64::from(sample_rate);
+    let lined: Vec<(ClipRegion, Vec<LevelFrame>)> = (both.iter())
+        .map(|(region, clip)| {
+            let line = (clip.level.points().iter())
+                .map(|p| LevelFrame {
+                    frame: song_frame(map, (clip.start + p.tick) as f64, rate),
+                    db: p.gain.db() as f32,
+                })
+                .collect();
+            (*region, line)
+        })
+        .collect();
+    let clips: Vec<Arc<Clip>> = both.into_iter().map(|(_, clip)| clip).collect();
     let (feeds, kept) = (clips.iter())
         .flat_map(|clip| {
             (feed_pieces(map, sample_rate, clip).into_iter())
                 .map(move |(feed, take)| (feed, (Arc::clone(clip), take)))
         })
         .unzip();
-    (ClipTable::new(regions).unwrap_or_default(), feeds, kept)
+    (
+        ClipTable::with_lines(lined).unwrap_or_default(),
+        feeds,
+        kept,
+    )
 }
 
 impl Play {
@@ -171,6 +187,7 @@ mod tests {
             },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     }
 

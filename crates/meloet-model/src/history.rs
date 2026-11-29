@@ -809,6 +809,31 @@ pub enum StepKind {
     Unfreeze {
         track: TrackId,
     },
+    // round 14 R5
+    /// A point put on the volume line of a vocal clip (`audio::level`).
+    AddLevelPoint {
+        clip: ClipId,
+    },
+    /// A point of the volume line of a vocal clip dragged.
+    MoveLevelPoint {
+        clip: ClipId,
+    },
+    /// A point of the volume line of a vocal clip taken away.
+    DeleteLevelPoint {
+        clip: ClipId,
+    },
+    /// The volume line of a vocal clip taken away.
+    ClearLevel {
+        clip: ClipId,
+    },
+    /// 「大きさをそろえる」 into the clip's volume line.
+    EvenLevel {
+        clip: ClipId,
+    },
+    /// 「大きさをそろえる」 into the volume lane of the clip's track.
+    EvenLevelVolume {
+        track: TrackId,
+    },
 }
 
 #[derive(Debug, Clone)]

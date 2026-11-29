@@ -868,6 +868,13 @@
         return plain("msg.materialUnreadable", { file: m.file });
       case "tooManyMaterialFolders":
         return plain("msg.tooManyMaterialFolders", { max: m.max });
+      // round 14 R5
+      case "levelEvened":
+        return plain("msg.levelEvened", { clip: m.clip, words: m.words });
+      case "levelNoWords":
+        return plain("msg.levelNoWords", { clip: m.clip });
+      case "levelFailed":
+        return plain("msg.levelFailed", { clip: m.clip });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

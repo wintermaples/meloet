@@ -59,6 +59,7 @@ fn vocal_track(
             input: meloet_model::VocalInput::Mono1,
         },
         clips: vec![Arc::new(Clip {
+            level: meloet_model::ClipLevel::NONE,
             id: ClipId(clip),
             name: "歌".into(),
             start: 0,

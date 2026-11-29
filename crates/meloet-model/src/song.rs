@@ -5,6 +5,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::arp::Arp;
+use crate::audio::level::ClipLevel;
 use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, TrackKind};
 use crate::automation::{AutoTarget, Lane};
 use crate::chords::ChordLane;
@@ -244,6 +245,8 @@ pub struct Clip {
     /// 「いいとこ取り」 of a vocal clip (round 12, A8), in the order of `from`: which take
     /// sounds where. Empty: `active` sounds all along (always for a keys clip).
     pub comp: Vec<CompPiece>,
+    /// The volume line inside a vocal clip (round 14, R5); none for a keys clip.
+    pub level: ClipLevel,
 }
 
 impl Clip {

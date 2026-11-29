@@ -1551,6 +1551,39 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
+        // round 14 R5
+        StepKind::AddLevelPoint { clip } => (
+            StepName::AddLevelPoint,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::MoveLevelPoint { clip } => (
+            StepName::MoveLevelPoint,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::DeleteLevelPoint { clip } => (
+            StepName::DeleteLevelPoint,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::ClearLevel { clip } => (
+            StepName::ClearLevel,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::EvenLevel { clip } => (
+            StepName::EvenLevel,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::EvenLevelVolume { track } => (
+            StepName::EvenLevel,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            on_track(track),
+        ),
     }
 }
 

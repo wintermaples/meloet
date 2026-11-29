@@ -76,27 +76,122 @@ impl ClipRegion {
     }
 }
 
+/// One point of the volume line inside a clip (round 14, R5) as the engine has it: a song
+/// frame and the line's gain there in dB. Between two points the line goes straight in dB;
+/// before the first and after the last it keeps their values.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LevelFrame {
+    pub frame: u64,
+    pub db: f32,
+}
+
+/// The line's gain is worked out as a factor every this many song frames, on a grid that
+/// starts at the song's frame 0, and goes straight between: the same factor for a frame
+/// whatever block it is in, so the export hears what the playing does.
+pub const LEVEL_STEP: u64 = 64;
+
+/// The grid cell of a line whose two factors were worked out last, so a stretch works them
+/// out once per cell and not for every frame. Its own for each table.
+#[derive(Clone, Copy, Debug)]
+pub struct LineCursor {
+    region: usize,
+    cell: u64,
+    from: f32,
+    to: f32,
+}
+
+impl Default for LineCursor {
+    fn default() -> LineCursor {
+        LineCursor {
+            region: usize::MAX,
+            cell: 0,
+            from: 1.0,
+            to: 1.0,
+        }
+    }
+}
+
+/// The line's gain in dB at `frame`.
+fn line_db(points: &[LevelFrame], frame: u64) -> f64 {
+    let (Some(first), Some(last)) = (points.first(), points.last()) else {
+        return 0.0;
+    };
+    if frame <= first.frame {
+        return f64::from(first.db);
+    }
+    if frame >= last.frame {
+        return f64::from(last.db);
+    }
+    let i = points.partition_point(|p| p.frame <= frame);
+    let (a, b) = (points[i - 1], points[i]);
+    let share = (frame - a.frame) as f64 / (b.frame - a.frame) as f64;
+    f64::from(a.db) + (f64::from(b.db) - f64::from(a.db)) * share
+}
+
+fn line_factor(points: &[LevelFrame], frame: u64) -> f32 {
+    10f64.powf(line_db(points, frame) / 20.0) as f32
+}
+
 /// The clips of one vocal track, in the order they play. Made off the audio thread; the
 /// engine gets it boxed and hands the old one back on a retired ring, as a `Sequence`.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct ClipTable {
     regions: Box<[ClipRegion]>,
+    /// For each region, the range of `points` that is its line; empty for no line.
+    lines: Box<[(u32, u32)]>,
+    points: Box<[LevelFrame]>,
 }
 
 impl ClipTable {
     /// `None` when the regions are not in order, overlap, or one ends before it starts
     /// (clips of a track never overlap; spec 3, 82). Regions with no frames are left out.
     pub fn new(regions: Vec<ClipRegion>) -> Option<ClipTable> {
-        let regions: Vec<ClipRegion> = regions.into_iter().filter(|r| r.end != r.start).collect();
-        let in_order = regions.windows(2).all(|w| w[0].end <= w[1].start);
-        let whole = regions.iter().all(|r| r.start < r.end);
-        (in_order && whole).then(|| ClipTable {
-            regions: regions.into_boxed_slice(),
+        ClipTable::with_lines(regions.into_iter().map(|r| (r, Vec::new())).collect())
+    }
+
+    /// As [`ClipTable::new`], each region with its volume line: points in the order of
+    /// their frames (none for no line). `None` also for a line whose frames go back.
+    pub fn with_lines(regions: Vec<(ClipRegion, Vec<LevelFrame>)>) -> Option<ClipTable> {
+        let regions: Vec<(ClipRegion, Vec<LevelFrame>)> = (regions.into_iter())
+            .filter(|(r, _)| r.end != r.start)
+            .collect();
+        let in_order = regions.windows(2).all(|w| w[0].0.end <= w[1].0.start);
+        let whole = regions.iter().all(|(r, _)| r.start < r.end);
+        let lines_in_order =
+            (regions.iter()).all(|(_, line)| line.windows(2).all(|w| w[0].frame <= w[1].frame));
+        let count: usize = regions.iter().map(|(_, line)| line.len()).sum();
+        if !(in_order && whole && lines_in_order) || count > u32::MAX as usize {
+            return None;
+        }
+        let mut lines = Vec::with_capacity(regions.len());
+        let mut points = Vec::with_capacity(count);
+        let mut kept = Vec::with_capacity(regions.len());
+        for (region, line) in regions {
+            let first = points.len() as u32;
+            points.extend(line.iter().map(|p| LevelFrame {
+                db: if p.db.is_finite() { p.db } else { 0.0 },
+                ..*p
+            }));
+            lines.push((first, points.len() as u32));
+            kept.push(region);
+        }
+        Some(ClipTable {
+            regions: kept.into_boxed_slice(),
+            lines: lines.into_boxed_slice(),
+            points: points.into_boxed_slice(),
         })
     }
 
     pub fn regions(&self) -> &[ClipRegion] {
         &self.regions
+    }
+
+    /// The volume line of region `index`; none when it has no line.
+    pub fn line(&self, index: usize) -> &[LevelFrame] {
+        match self.lines.get(index) {
+            Some(&(from, to)) => &self.points[from as usize..to as usize],
+            None => &[],
+        }
     }
 
     /// The index of the first region that ends after `frame`: the one `frame` is in, or the
@@ -107,7 +202,30 @@ impl ClipTable {
 
     /// What a sample at song frame `frame` is multiplied by; 0 between the clips.
     pub fn gain_at(&self, frame: u64) -> f32 {
-        (self.regions.get(self.from(frame))).map_or(0.0, |r| r.gain_at(frame))
+        self.gain_in(self.from(frame), frame, &mut LineCursor::default())
+    }
+
+    /// What a sample of region `index` at song frame `frame` is multiplied by: its fades,
+    /// its volume and its line. 0 outside the region. `cursor` keeps the line's grid cell
+    /// for the next frame; it takes no memory.
+    pub fn gain_in(&self, index: usize, frame: u64, cursor: &mut LineCursor) -> f32 {
+        let Some(region) = self.regions.get(index) else {
+            return 0.0;
+        };
+        let gain = region.gain_at(frame);
+        let line = self.line(index);
+        if line.is_empty() || gain == 0.0 {
+            return gain;
+        }
+        let cell = frame / LEVEL_STEP;
+        if cursor.region != index || cursor.cell != cell {
+            cursor.region = index;
+            cursor.cell = cell;
+            cursor.from = line_factor(line, cell * LEVEL_STEP);
+            cursor.to = line_factor(line, (cell + 1) * LEVEL_STEP);
+        }
+        let share = (frame - cell * LEVEL_STEP) as f32 / LEVEL_STEP as f32;
+        gain * (cursor.from + (cursor.to - cursor.from) * share)
     }
 }
 

@@ -339,6 +339,8 @@ enum Msg {
     Voice(crate::voice::VoiceKey, crate::voice::VoiceDone),
     /// From a thread that looked for the onsets of a take.
     Onsets(crate::onsets::OnsetKey, crate::onsets::OnsetsDone),
+    /// From a thread that found the sung words of a take (round 14, R5).
+    Level(crate::level::LevelKey, crate::level::LevelDone),
     Lane(u32, Sender<Option<Vec<u8>>>),
     MadeCounts(Sender<MadeCounts>),
     PeaksPlace(u32, Sender<Option<crate::peaks::PeaksPlace>>),
@@ -2997,6 +2999,9 @@ impl Worker {
                 Ok(Msg::Onsets(key, done)) => {
                     self.handle(Input::OnsetsListened { key, done });
                 }
+                Ok(Msg::Level(key, done)) => {
+                    self.handle(Input::LevelListened { key, done });
+                }
                 Ok(Msg::Lane(id, reply)) => {
                     let _ = reply.send(self.model.lane(id));
                 }
@@ -3447,6 +3452,25 @@ impl Worker {
         }
     }
 
+    /// [`Effect::ListenLevel`] (round 14, R5): the words of a take's audio are found on a
+    /// thread of its own, which answers with [`Msg::Level`]. Nothing gives it up: it reads
+    /// one take once.
+    fn listen_level(&mut self, ask: crate::level::LevelFileAsk) {
+        let store = self.audio_store.clone();
+        let tx = self.voice_tx.clone();
+        let spawned = std::thread::Builder::new()
+            .name("meloet-level".into())
+            .spawn(move || {
+                let done = crate::level::listen(&*store, &ask, &AtomicBool::new(false));
+                let _ = tx.send(Msg::Level(ask.key, done));
+            });
+        if let Err(e) = spawned {
+            eprintln!("meloet: no thread to find the words of a take: {e}");
+            let done = crate::level::LevelDone::Unreadable;
+            let _ = self.voice_tx.send(Msg::Level(ask.key, done));
+        }
+    }
+
     /// One input, the effects it asks for, and the inputs those answer with. Returns the rev.
     fn handle_now(&mut self, input: Input) -> u64 {
         let mut inputs = VecDeque::from([input]);
@@ -3823,6 +3847,7 @@ impl Worker {
                     Effect::Bounce(ask) => inputs.extend(self.bounce_ask(ask)),
                     Effect::ListenVoice(ask) => self.listen_voice(ask),
                     Effect::ListenOnsets(ask) => self.listen_onsets(ask),
+                    Effect::ListenLevel(ask) => self.listen_level(ask),
                     Effect::TakeBounced {
                         ticket,
                         temp,

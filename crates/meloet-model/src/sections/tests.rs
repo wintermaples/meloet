@@ -973,6 +973,7 @@ fn vocal_track(doc: &mut Doc, start: u64, end: u64, shape: AudioShape) -> ClipId
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     doc.tracks.push(Arc::new(Track {
         id: T3,

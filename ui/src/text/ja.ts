@@ -3546,6 +3546,41 @@ export const texts = {
   "msg.materialUnreadable": e("{file} を鳴らせませんでした", "builder:2026-11-29", { file: "kick_808_long.wav" }),
   // round 14 X3 (to ask)
   "msg.tooManyMaterialFolders": e("素材のフォルダは {max} 個までです", "builder:2026-11-29", { max: "32" }),
+  // round 14 R5: the words of the proposal card the owner chose (its title, its mock: 「大きさをそろえる」「強さ」, and 「音量の線」).
+  "clipParams.groupLevel": e("音量の線", "user:2026-11-29"),
+  "clipParams.evenLevel": e("大きさをそろえる", "user:2026-11-29"),
+  "clipParams.levelStrength": e("強さ", "user:2026-11-29"),
+  // round 14 R5 (to ask)
+  "clipParams.levelPoints": e("点", "builder:2026-11-29"),
+  "clipParams.levelPointCount": e("{count} 個", "builder:2026-11-29", { count: "12" }),
+  "clipParams.levelNone": e("なし", "builder:2026-11-29"),
+  "clipParams.levelClear": e("線を消す", "builder:2026-11-29"),
+  "clipParams.levelTip": e(
+    "Alt を押しながら線を押すと、そこに点を足せます。点はドラッグで動かし、2 回押すと消えます。",
+    "builder:2026-11-29",
+  ),
+  "clipParams.levelMost": e("上げ下げの上限", "builder:2026-11-29"),
+  "clipParams.levelMostValue": e("± {value} dB", "builder:2026-11-29", { value: "6.0" }),
+  "clipParams.levelTarget": e("目標", "builder:2026-11-29"),
+  "clipParams.levelTargetMiddle": e("まんなか", "builder:2026-11-29"),
+  "clipParams.levelTargetOver": e("伴奏より {value}", "builder:2026-11-29", { value: "+3.0 dB" }),
+  "clipParams.levelInto": e("書く先", "builder:2026-11-29"),
+  "clipParams.levelIntoClip": e("クリップ", "builder:2026-11-29"),
+  "clipParams.levelIntoTrack": e("トラックの音量", "builder:2026-11-29"),
+  "clipParams.levelIntoTip": e(
+    "「トラックの音量」は、このクリップの所の音量のオートメーションに書きます。まわりの伴奏の大きさもはかって、歌がいつも同じくらい前に出るようにします。",
+    "builder:2026-11-29",
+  ),
+  "clipParams.levelListening": e("言葉をはかっています", "builder:2026-11-29"),
+  "clipParams.levelAccompaniment": e("伴奏をはかっています {percent} %", "builder:2026-11-29", { percent: "40" }),
+  "msg.levelPointDragging": e("{clip} の音量の点 {value}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}", "builder:2026-11-29", {
+    clip: "歌 テイク 1",
+    value: "+2.5 dB",
+    cancelKey: "Esc",
+  }),
+  "msg.levelEvened": e("{clip} の {words} 個の言葉の大きさをそろえました", "builder:2026-11-29", { clip: "歌 テイク 1", words: "24" }),
+  "msg.levelNoWords": e("{clip} には歌の言葉が見つからなかったので、そのままにしました", "builder:2026-11-29", { clip: "歌 テイク 1" }),
+  "msg.levelFailed": e("{clip} の音を読めなかったので、大きさをそろえられませんでした", "builder:2026-11-29", { clip: "歌 テイク 1" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3724,6 +3759,12 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // round 14 M7: the card's word, and its opposite (to ask).
   freeze: e("フリーズ", "user:2026-11-29"),
   unfreeze: e("フリーズをとく", "builder:2026-11-29"),
+  // round 14 R5 (to ask), but 「大きさをそろえる」, which is the proposal card's.
+  addLevelPoint: e("音量の点を書く", "builder:2026-11-29"),
+  moveLevelPoint: e("音量の点を動かす", "builder:2026-11-29"),
+  deleteLevelPoint: e("音量の点を消す", "builder:2026-11-29"),
+  clearLevel: e("音量の線を消す", "builder:2026-11-29"),
+  evenLevel: e("大きさをそろえる", "user:2026-11-29"),
 };
 
 export interface Term {

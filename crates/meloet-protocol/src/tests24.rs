@@ -102,6 +102,7 @@ fn sample_audio_clip() -> AudioClipView {
         }),
         takes: Vec::new(),
         warp: Vec::new(),
+        level: Vec::new(),
     }
 }
 
@@ -115,7 +116,7 @@ fn audio_clip_json_shape() {
                "stretch": {"follow": true, "sourceBpm": 120.0, "ratio": 1.0, "semitones": 0,
                            "cents": 0, "keepFormant": true, "tune": null},
                "sourceTempo": {"tempoBpm": 120.0, "headRamp": false, "tempoPoints": []},
-               "takes": [], "warp": []}),
+               "takes": [], "warp": [], "level": []}),
     );
     assert_eq!(
         json!([
@@ -293,11 +294,12 @@ fn drag_events_and_sections_json_shape() {
             }),
             tune_usable: false,
             warp: None,
+            leveling: None,
         }),
         json!({"kind": "clip", "track": 6, "clip": 9, "missing": {
             "audio": 31, "file": "歌 テイク 1.wav",
             "wasAt": "はじめての曲/音/歌 テイク 1.wav"}, "tuneUsable": false,
-            "warp": null}),
+            "warp": null, "leveling": null}),
     );
     both_ways(
         RecordingFaults {

@@ -354,6 +354,17 @@ pub enum StepName {
     Freeze,
     /// `Command::SetFrozen` without `on`, as `Freeze`.
     Unfreeze,
+    // round 14 R5: 「（何を）」 the clip's name; for `EvenLevel` into the lane, the track.
+    /// `Command::AddLevelPoint`.
+    AddLevelPoint,
+    /// `Command::MoveLevelPoint`.
+    MoveLevelPoint,
+    /// `Command::DeleteLevelPoint`.
+    DeleteLevelPoint,
+    /// `Command::ClearLevel`.
+    ClearLevel,
+    /// `Command::EvenLevel`, 「大きさをそろえる」.
+    EvenLevel,
 }
 
 impl StepName {
@@ -526,6 +537,11 @@ impl StepName {
             AlignVoice,
             Freeze,
             Unfreeze,
+            AddLevelPoint,
+            MoveLevelPoint,
+            DeleteLevelPoint,
+            ClearLevel,
+            EvenLevel,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -685,7 +701,12 @@ impl StepName {
                 | SnapVoice
                 | AlignVoice
                 | Freeze
-                | Unfreeze => {}
+                | Unfreeze
+                | AddLevelPoint
+                | MoveLevelPoint
+                | DeleteLevelPoint
+                | ClearLevel
+                | EvenLevel => {}
             }
         }
         all

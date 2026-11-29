@@ -22,11 +22,15 @@ mod vocal;
 mod midi_import;
 // round 14 X3
 mod materials;
+// round 14 R5
+mod level;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
 pub(crate) use bounce::is_bake_job;
+#[cfg(test)]
+pub(crate) use level::LEVEL_JOBS;
 pub use materials::MaterialTrialNews;
 
 use std::collections::VecDeque;
@@ -427,6 +431,12 @@ pub enum Input {
     MaterialsScan(crate::materials::ScanNews),
     /// The answer to [`Effect::PrepareMaterial`].
     MaterialTrial(MaterialTrialNews),
+    // round 14 R5
+    /// The answer to [`Effect::ListenLevel`].
+    LevelListened {
+        key: crate::level::LevelKey,
+        done: crate::level::LevelDone,
+    },
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -891,6 +901,10 @@ pub enum Effect {
     /// The trial on the engine's sample seat, at the next beat while the song moves. For an
     /// open stream only.
     PlayMaterial(std::sync::Arc<meloet_sound::material::MaterialSound>),
+    // round 14 R5
+    /// Find the sung words of a take's audio on a thread of its own (`level::listen`).
+    /// Answer with [`Input::LevelListened`].
+    ListenLevel(crate::level::LevelFileAsk),
 }
 
 pub struct Model {
@@ -1041,6 +1055,8 @@ pub struct Model {
     midi: midi_import::MidiSide,
     // round 14 X3
     materials: materials::MaterialSide,
+    // round 14 R5
+    level: level::LevelSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1183,6 +1199,7 @@ impl Model {
             tuner: settings.tuner,
             midi: midi_import::MidiSide::default(),
             materials: materials::MaterialSide::new(settings.materials.clone()),
+            level: level::LevelSide::default(),
         };
         model.start_names();
         model
@@ -1659,7 +1676,11 @@ impl Model {
             Input::AudioMaking(jobs) => self.play.set_audio_making(jobs),
             Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
             Input::OnsetsListened { key, done } => self.play.onsets_listened(key, done),
-            Input::Export(news) => self.export_news(news),
+            Input::Export(news) => {
+                if !self.level_export_news(&news, &mut effects) {
+                    self.export_news(news);
+                }
+            }
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
             Input::ScreenUp => {
@@ -1705,6 +1726,7 @@ impl Model {
             Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),
             Input::MaterialsScan(news) => self.materials_scan_news(news),
             Input::MaterialTrial(news) => self.material_trial_news(news, &mut effects),
+            Input::LevelListened { key, done } => self.level_listened(key, done, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -3129,6 +3151,21 @@ impl Model {
             Command::ToggleMaterialStar { material } => {
                 self.toggle_material_star(material, effects);
             }
+            // round 14 R5
+            Command::AddLevelPoint { clip, tick, db } => {
+                self.play.add_level_point(clip, tick, db, effects);
+            }
+            Command::MoveLevelPoint {
+                clip,
+                from,
+                tick,
+                db,
+            } => self.play.move_level_point(clip, from, tick, db, effects),
+            Command::DeleteLevelPoint { clip, tick } => {
+                self.play.delete_level_point(clip, tick, effects);
+            }
+            Command::ClearLevel { clip } => self.play.clear_level(clip, effects),
+            Command::EvenLevel { clip, ask } => self.even_level(clip, ask, effects),
         }
         None
     }

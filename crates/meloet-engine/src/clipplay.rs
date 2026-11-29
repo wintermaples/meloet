@@ -4,7 +4,7 @@
 
 use rtrb::Producer;
 
-use crate::clips::{ClipTable, song_frame_at};
+use crate::clips::{ClipTable, LineCursor, song_frame_at};
 use crate::stream::{STREAM_CHANNELS, StreamReader, StreamWant};
 
 /// Where the song is for a track, at the first frame of a stretch.
@@ -335,6 +335,7 @@ impl ClipPlayer {
             Some((end, _)) if now.at < end => frames.min((end - now.at) as usize),
             _ => frames,
         };
+        let (mut cursor, mut before_cursor) = (LineCursor::default(), LineCursor::default());
         for (from, to) in [(0, first), (first, frames)] {
             if from == to {
                 continue;
@@ -346,11 +347,12 @@ impl ClipPlayer {
                 while regions.get(index).is_some_and(|r| r.end <= at) {
                     index += 1;
                 }
-                let mut gain = regions.get(index).map_or(0.0, |r| r.gain_at(at));
+                let mut gain = table.gain_in(index, at, &mut cursor);
                 if self.blend_left > 0 {
                     if let Some(before) = self.before.as_deref() {
                         let old = self.blend_left as f32 / ramp;
-                        gain += (before.gain_at(at) - gain) * old.min(1.0);
+                        let was = before.gain_in(before.from(at), at, &mut before_cursor);
+                        gain += (was - gain) * old.min(1.0);
                     }
                     self.blend_left -= 1;
                 }

@@ -98,6 +98,7 @@ fn three_tracks(m: &mut Model) {
             },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     };
     song.doc.tracks.push(Arc::new(Track {

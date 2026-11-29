@@ -247,6 +247,7 @@ pub fn baked_clip(doc: &Doc, baked: &Baked) -> Option<Arc<Clip>> {
     let end = (map.tick_at(map.seconds_at(baked.start as f64) + seconds) - 1e-6).ceil() as u64;
     let id = baked_audio_id(baked.track).0;
     Some(Arc::new(Clip {
+        level: crate::ClipLevel::NONE,
         id: ClipId(id),
         name: String::new(),
         start: baked.start,

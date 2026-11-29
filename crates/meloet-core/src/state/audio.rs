@@ -534,6 +534,7 @@ impl Model {
                 warp: (missing.is_none())
                     .then(|| self.play.warp_view(clip))
                     .flatten(),
+                leveling: self.leveling_view(clip.0),
                 missing,
             })),
             clips: None,

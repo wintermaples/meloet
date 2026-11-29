@@ -375,6 +375,12 @@ fn every_step_kind() -> Vec<StepKind> {
         AlignVoice { clip },
         Freeze { track },
         Unfreeze { track },
+        AddLevelPoint { clip },
+        MoveLevelPoint { clip },
+        DeleteLevelPoint { clip },
+        ClearLevel { clip },
+        EvenLevel { clip },
+        EvenLevelVolume { track },
     ];
     for kind in &all {
         match kind {
@@ -541,7 +547,13 @@ fn every_step_kind() -> Vec<StepKind> {
             | SnapVoice { .. }
             | AlignVoice { .. }
             | Freeze { .. }
-            | Unfreeze { .. } => {}
+            | Unfreeze { .. }
+            | AddLevelPoint { .. }
+            | MoveLevelPoint { .. }
+            | DeleteLevelPoint { .. }
+            | ClearLevel { .. }
+            | EvenLevel { .. }
+            | EvenLevelVolume { .. } => {}
         }
     }
     all

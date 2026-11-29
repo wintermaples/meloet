@@ -1198,6 +1198,13 @@ struct ClipFile {
         skip_serializing_if = "Option::is_none"
     )]
     comp: Option<Vec<(u64, usize)>>,
+    /// Round 14 R5 (`r14_r5`).
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    level: Option<Vec<(u64, i32)>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1503,6 +1510,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                         },
                     }),
                     comp: Some(wave3::comp_file(c)).filter(|p| !p.is_empty()),
+                    level: r14_r5::level_file(c),
                 })
                 .collect(),
             plugins: Vec::new(),
@@ -2022,6 +2030,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 c.end - c.start,
                 c.takes.len(),
             );
+            let level = r14_r5::level_of(c.level, kind.is_vocal(), c.end - c.start);
             clips.push(Arc::new(Clip {
                 id: ClipId(c.id),
                 name: c.name,
@@ -2030,6 +2039,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 takes: clip_takes,
                 active: c.active,
                 comp,
+                level,
             }));
         }
         tracks.push(Arc::new(Track {
@@ -2474,3 +2484,7 @@ mod vocal_tests;
 mod wave3;
 #[cfg(test)]
 mod wave3_tests;
+// round 14 R5
+mod r14_r5;
+#[cfg(test)]
+mod r14_r5_tests;

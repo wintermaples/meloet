@@ -361,3 +361,9 @@ export type { MaterialTrial } from "./generated/MaterialTrial";
 export type { MaterialView } from "./generated/MaterialView";
 export type { MaterialsView } from "./generated/MaterialsView";
 export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./generated/materials";
+// Round 14 R5: the volume line inside a vocal clip and 「大きさをそろえる」.
+export type { EvenLevelAsk } from "./generated/EvenLevelAsk";
+export type { LevelInto } from "./generated/LevelInto";
+export type { LevelPointView } from "./generated/LevelPointView";
+export type { LevelingView } from "./generated/LevelingView";
+export { LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN, LEVEL_STRENGTH_DEFAULT } from "./generated/r14r5";

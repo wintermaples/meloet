@@ -244,6 +244,7 @@ pub fn reverse_clips(doc: &Doc, made: &[Reversed]) -> Result<ClipsReversed, Edit
                 takes,
                 shape: AudioShape { follow, ..*shape },
             },
+            level: super::level::level_mirrored(&c.level, c.end - c.start),
             ..Clip::clone(c)
         });
         new = with_track(

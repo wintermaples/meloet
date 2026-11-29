@@ -139,6 +139,7 @@ pub fn join_audio(
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut clips = track.clips.clone();
     clips.splice(low..=high, [clip]);

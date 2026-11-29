@@ -158,5 +158,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "snapVoice",
   "alignVoice",
   "freeze",
-  "unfreeze"
+  "unfreeze",
+  "addLevelPoint",
+  "moveLevelPoint",
+  "deleteLevelPoint",
+  "clearLevel",
+  "evenLevel"
 ];

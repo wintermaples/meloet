@@ -72,6 +72,7 @@ pub(super) fn vocal_song() -> Song {
             },
             active,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     };
     let shaped = AudioShape {

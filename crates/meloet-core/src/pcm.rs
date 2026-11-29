@@ -222,6 +222,7 @@ mod tests {
             },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         }
     }
 

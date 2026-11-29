@@ -2014,6 +2014,29 @@ export const enTexts: Record<TextKey, EnText> = {
   "material.keys": "Try {playKey} · star {favoriteKey}",
   "msg.materialUnreadable": "{file} could not be played",
   "msg.tooManyMaterialFolders": "The shelf takes up to {max} folders of loops",
+  "clipParams.groupLevel": "Volume line",
+  "clipParams.evenLevel": "Even out the level",
+  "clipParams.levelStrength": "Strength",
+  "clipParams.levelPoints": "Points",
+  "clipParams.levelPointCount": n("count", "{count} point", "{count} points"),
+  "clipParams.levelNone": "None",
+  "clipParams.levelClear": "Clear the line",
+  "clipParams.levelTip": "Hold Alt and press the line to add a point there. Drag a point to move it; press it twice to delete it.",
+  "clipParams.levelMost": "Most change",
+  "clipParams.levelMostValue": "± {value} dB",
+  "clipParams.levelTarget": "Target",
+  "clipParams.levelTargetMiddle": "The middle",
+  "clipParams.levelTargetOver": "{value} over the backing",
+  "clipParams.levelInto": "Write to",
+  "clipParams.levelIntoClip": "Clip",
+  "clipParams.levelIntoTrack": "Track volume",
+  "clipParams.levelIntoTip": "“Track volume” writes into the volume automation where this clip is. The backing around it is measured too, so the voice always stands out about as much.",
+  "clipParams.levelListening": "Measuring the words",
+  "clipParams.levelAccompaniment": "Measuring the backing {percent} %",
+  "msg.levelPointDragging": "Volume point of {clip} {value} (dragging) · release to set · {cancelKey} to cancel",
+  "msg.levelEvened": n("words", "Evened out the level of {words} word in {clip}", "Evened out the level of {words} words in {clip}"),
+  "msg.levelNoWords": "No sung words were found in {clip}, so it was left as it was",
+  "msg.levelFailed": "Could not read the sound of {clip}, so its level was not evened out",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2174,6 +2197,11 @@ export const enStepNames: Record<StepName["kind"], string> = {
   alignVoice: "Align to the lead",
   freeze: "Freeze",
   unfreeze: "Unfreeze",
+  addLevelPoint: "Write a volume point",
+  moveLevelPoint: "Move a volume point",
+  deleteLevelPoint: "Delete a volume point",
+  clearLevel: "Clear the volume line",
+  evenLevel: "Even out the level",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

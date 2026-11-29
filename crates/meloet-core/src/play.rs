@@ -3225,6 +3225,8 @@ mod midi_import;
 // round 14 M11
 mod compare;
 pub(crate) mod listen;
+// round 14 R5
+pub(crate) mod level;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

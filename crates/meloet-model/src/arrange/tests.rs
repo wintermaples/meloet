@@ -1038,6 +1038,7 @@ fn an_audio_clip_repeats_with_its_takes_and_shape() {
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     doc.tracks[1] = Arc::new(Track {
         kind: TrackKind::Vocal {

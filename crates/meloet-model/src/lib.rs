@@ -51,6 +51,10 @@ pub use audio::fade::{clip_fade_gain, fade_gain};
 pub use audio::fix::fix_pitch;
 pub use audio::follow::{FileClock, tempo_piece};
 pub use audio::join::{AudioJoin, audio_join, join_audio};
+pub use audio::level::{
+    ClipLevel, LEVEL_POINTS_MOST, LevelPoint, add_level_point, clear_level, delete_level_point,
+    even_level, level_db_at, level_is_valid, move_level_point,
+};
 pub use audio::record::{
     NewAudio, NewAudioTake, VocalRecording, add_punch_vocal_recordings, add_vocal_recordings,
 };

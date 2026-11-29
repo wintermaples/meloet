@@ -45,6 +45,8 @@ mod r13_w5;
 mod r13_settings_file;
 // round 13 (user:2026-11-29)
 mod r13_panes;
+// round 13 「作り方」 (user:2026-11-29)
+mod r13_pitch_method;
 
 use serde::{Deserialize, Serialize};
 
@@ -100,6 +102,7 @@ pub use r13_p11::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
 };
 pub use r13_panes::BandSize;
+pub use r13_pitch_method::PitchMethod;
 pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
 pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
 pub use r13_v3::{VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoicePresetView};
@@ -1899,6 +1902,15 @@ pub enum Command {
         take: u32,
         blobs: Vec<u64>,
         change: PitchFix,
+    },
+    // round 13 「作り方」 (user:2026-11-29)
+    /// 「作り方」 of the vocal clip `clip` (`VoiceView::method`). One step
+    /// (`StepName::SetPitchMethod`); the sound of a tuned or fixed clip is made again where
+    /// the engine changes. Nothing for the method the clip has, for a keys clip, and while
+    /// counting in or recording.
+    SetPitchMethod {
+        clip: u32,
+        method: PitchMethod,
     },
     // round 13 V9
     /// 「チューナー」 in the right part of the input meter (`WorkspaceView::tuner`): while on,

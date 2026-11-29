@@ -82,6 +82,7 @@ pub(super) fn vocal_song() -> Song {
         cents: 15,
         keep_formant: false,
         tune: None,
+        method: PitchMethod::Psola,
     };
     let keys = Track::clone(&song.doc.tracks[0]);
     song.doc.tracks.push(Arc::new(Track {
@@ -413,6 +414,39 @@ fn the_stretching_and_the_pitch_of_a_clip_come_back() {
         &json!({"id": 60, "audio": 50, "firstFrame": 1_234, "frames": 240_000,
                 "sync": {"tempo": 12_050, "headRamp": false, "points": []}})
     ));
+}
+
+#[test]
+fn the_pitch_method_is_written_only_when_it_is_stretch() {
+    let mut song = vocal_song();
+    song.doc = meloet_model::set_clip_pitch_method(&song.doc, ClipId(42), PitchMethod::Stretch)
+        .unwrap()
+        .doc;
+    let bytes = encode(&song);
+    assert_eq!(decode(&bytes).unwrap(), song);
+    let mut v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["version"], 7);
+    let clips = &v["song"]["tracks"][1]["clips"];
+    assert_eq!(clips[1]["shape"]["pitchMethod"], "stretch");
+    // At 「声向き（PSOLA）」 the shape is written as before.
+    assert_eq!(clips[0]["shape"].get("pitchMethod"), None);
+
+    // What is not understood reads as 「声向き（PSOLA）」.
+    let method = |v: &Value| {
+        let song = decode(&serde_json::to_vec(v).unwrap()).unwrap();
+        let (_, clip) = song.doc.clip(ClipId(42)).unwrap();
+        clip.takes.shape().unwrap().method
+    };
+    for (written, read) in [
+        (json!("psola"), PitchMethod::Psola),
+        (json!("stretch"), PitchMethod::Stretch),
+        (json!("phase"), PitchMethod::Psola),
+        (json!(3), PitchMethod::Psola),
+        (json!(null), PitchMethod::Psola),
+    ] {
+        v["song"]["tracks"][1]["clips"][1]["shape"]["pitchMethod"] = written;
+        assert_eq!(method(&v), read);
+    }
 }
 
 #[test]

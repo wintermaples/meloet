@@ -199,6 +199,8 @@ pub struct AudioShape {
     pub keep_formant: bool,
     /// 「音程を寄せる」 (round 12, M7). `None`: strength 0, the audio as it is.
     pub tune: Option<Tune>,
+    /// 「作り方」 of 「音程を寄せる」 and 「音程を直す」 (round 13, user:2026-11-29).
+    pub method: PitchMethod,
 }
 
 impl AudioShape {
@@ -215,6 +217,7 @@ impl AudioShape {
         cents: 0,
         keep_formant: true,
         tune: None,
+        method: PitchMethod::Psola,
     };
 
     pub fn is_valid(&self) -> bool {
@@ -222,6 +225,18 @@ impl AudioShape {
             && self.cents.abs() <= Self::CENTS_MAX
             && self.tune.is_none_or(|t| t.is_valid())
     }
+}
+
+/// 「作り方」 of the pitch of a vocal clip (round 13, user:2026-11-29): what makes its
+/// 「音程を寄せる」 and 「音程を直す」 (docs/architecture.md 26-16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum PitchMethod {
+    /// 「声向き（PSOLA）」: the voice's own engine, where it can be used (a clip that plays its
+    /// file at the file's own speed); the stretcher elsewhere.
+    #[default]
+    Psola,
+    /// 「なめらか（Stretch）」: always the stretcher.
+    Stretch,
 }
 
 /// 「音程を寄せる」 of a vocal clip (round 12, M7): the sung pitch is brought toward the

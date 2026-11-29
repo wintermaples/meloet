@@ -1,10 +1,10 @@
 // The fake's 「音程を直す」 (round 13, V5): a made-up voice for a vocal take (`voice_pitch`), and `fixPitch` as one step
 // with Rust's rules: the blobs are named by where they start, the fixed take gets a new id over the same audio, a blob
-// with no move and no flattening has no fix.
+// with no move and no flattening has no fix. 「作り方」 (user:2026-11-29): `setPitchMethod` as one step, kept by clip.
 
 import type { FakeState } from "./fake";
 import { FIX_CENTS_MAX } from "./generated/r13v5";
-import type { AppState, ArrangeView, Change, ClipView, Command, MusicalScale, SongView, VoiceView } from "./types";
+import type { AppState, ArrangeView, AudioClipView, Change, ClipView, Command, MusicalScale, PitchMethod, SongView, VoiceView } from "./types";
 import { encodeVoice, type Voice, type VoiceBlob } from "./voice";
 
 /** Frames from one point of the made-up pitch to the next (10 ms at 48 kHz). */
@@ -34,6 +34,25 @@ const takes = new Map<number, FakeFixes>();
 /** The take `take` plays `frames` frames of audio and has these fixes (a scene's setup). */
 export function fakeVoiceTake(take: number, frames: number, fixes: readonly (readonly [from: number, cents: number, flatten: number])[] = []): void {
   takes.set(take, { frames, fixes: new Map(fixes.map(([from, cents, flatten]) => [from, { cents, flatten }])) });
+}
+
+/** 「作り方」 of the clips that have 「なめらか（Stretch）」 or had it, by clip id; 「声向き（PSOLA）」 for the others. */
+const methods = new Map<number, PitchMethod>();
+
+/** The clip `clip` has 「作り方」 `method` (a scene's setup). */
+export function fakePitchMethod(clip: number, method: PitchMethod): void {
+  methods.set(clip, method);
+}
+
+/**
+ * `VoiceView.psola` as Rust's `made::voice_usable`: the clip plays its file at the file's own speed (it does not follow, or
+ * the song's tempo is the audio's) and, moved as a whole, keeps 「声の感じを保つ」 on.
+ */
+function psolaUsable(audio: AudioClipView): boolean {
+  const s = audio.stretch;
+  const stretched = s.follow && s.ratio !== null && Math.abs(s.ratio - 1) > 1e-9;
+  const pitched = s.semitones !== 0 || s.cents !== 0;
+  return !stretched && (!pitched || s.keepFormant);
 }
 
 /** The made-up voice of `frames` frames: the line over and over, each note with a vibrato, a breath now and then. */
@@ -93,9 +112,11 @@ export function vocalRollClip(state: Pick<AppState, "song" | "arrange" | "transp
 export function fakeVoiceView(song: SongView, arrange: ArrangeView): VoiceView | null {
   const clip = song.tracks.flatMap((t) => t.clips).find((c) => c.id === arrange.pianoRollClip);
   if (!clip?.audio) return null;
-  if (clip.audio.state !== "ready") return { clip: clip.id, take: clip.takeId, state: "unreadable" };
+  const method = methods.get(clip.id) ?? "psola";
+  const psola = psolaUsable(clip.audio);
+  if (clip.audio.state !== "ready") return { clip: clip.id, take: clip.takeId, state: "unreadable", method, psola };
   if (!takes.has(clip.takeId)) fakeVoiceTake(clip.takeId, clip.audio.frames);
-  return { clip: clip.id, take: clip.takeId, state: "ready" };
+  return { clip: clip.id, take: clip.takeId, state: "ready", method, psola };
 }
 
 /** What the `voice_pitch` invoke of the fake answers. */
@@ -136,8 +157,20 @@ function centsToKey(heard: number): number {
   return Math.sign(off) * Math.round(Math.abs(off)) + 0;
 }
 
-/** `fixPitch`. `null`: not that command. */
+/** `setPitchMethod`: one step; nothing for the method the clip has, for a keys clip, and while counting in or recording. */
+function reduceMethod(state: FakeState, command: Extract<Command, { type: "setPitchMethod" }>): Change[] {
+  const busy = state.transport.state === "countIn" || state.transport.state === "recording";
+  const found = state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === command.clip);
+  if (busy || !found?.audio || (methods.get(found.id) ?? "psola") === command.method) return [];
+  methods.set(found.id, command.method);
+  const song = structuredClone(state.song);
+  Object.assign(song, { undoCount: song.undoCount + 1, redoCount: 0, file: "changed" });
+  return [{ section: "song", value: song }];
+}
+
+/** `fixPitch` and `setPitchMethod`. `null`: not those commands. */
 export function reduceVoice(state: FakeState, command: Command): Change[] | null {
+  if (command.type === "setPitchMethod") return reduceMethod(state, command);
   if (command.type !== "fixPitch") return null;
   const busy = state.transport.state === "countIn" || state.transport.state === "recording";
   const found = state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === command.clip);

@@ -2123,6 +2123,10 @@ export const texts = {
   "voice.unreadable": e("音のファイルが読めないので、声の高さを出せません", "builder:2026-11-29"),
   "voice.moveReading": e("{cents} セント", "builder:2026-11-29", { cents: "+100" }),
   "voice.moveKeys": e("{semitones} 半音", "user:2026-11-29", { semitones: "+2" }),
+  // 「作り方」 of the pitch of the vocal clip (round 13; the owner's words).
+  "voice.method": e("作り方", "user:2026-11-29"),
+  "voice.methodPsola": e("声向き（PSOLA）", "user:2026-11-29"),
+  "voice.methodStretch": e("なめらか（Stretch）", "user:2026-11-29"),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
   "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
   "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
@@ -3371,6 +3375,7 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   clearComp: e("いいとこ取りを外す", "builder:2026-11-24"),
   setClipTune: e("音程を寄せる", "user:2026-11-23"),
   fixPitch: e("音程を直す", "user:2026-11-29"),
+  setPitchMethod: e("音程の作り方を変える", "user:2026-11-29"),
   saveMuteSet: e("ミュートのセットを保存する", "user:2026-11-24"),
   recallMuteSet: e("ミュートのセットを呼び出す", "user:2026-11-24"),
   deleteMuteSet: e("ミュートのセットを消す", "user:2026-11-24"),

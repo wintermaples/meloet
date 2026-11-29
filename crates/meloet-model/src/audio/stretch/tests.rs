@@ -144,6 +144,62 @@ fn the_switches_and_the_pitch_are_steps_and_stay_in_their_ranges() {
 }
 
 #[test]
+fn the_pitch_method_is_a_step_of_its_own_and_undoes() {
+    let (doc, clip) = doc();
+    assert_eq!(shape(&doc, clip).method, PitchMethod::Psola);
+    assert_eq!(PitchMethod::default(), PitchMethod::Psola);
+    assert_eq!(
+        set_clip_pitch_method(&doc, clip, PitchMethod::Psola).unwrap_err(),
+        EditError::Unchanged
+    );
+
+    let e = set_clip_pitch_method(&doc, clip, PitchMethod::Stretch).unwrap();
+    assert_eq!(e.step, StepKind::SetPitchMethod { clip });
+    // Nothing else of the shape moves, and the take is the same one.
+    assert_eq!(
+        shape(&e.doc, clip),
+        AudioShape {
+            method: PitchMethod::Stretch,
+            ..shape(&doc, clip)
+        }
+    );
+    assert!(Arc::ptr_eq(&shown(&doc, clip), &shown(&e.doc, clip)));
+
+    let mut now = doc.clone();
+    let mut history = History::new();
+    history.apply(&mut now, e);
+    assert_eq!(shape(&now, clip).method, PitchMethod::Stretch);
+    assert_eq!(
+        history.undo(&mut now),
+        Some(StepKind::SetPitchMethod { clip })
+    );
+    assert_eq!(shape(&now, clip).method, PitchMethod::Psola);
+    history.redo(&mut now);
+    assert_eq!(shape(&now, clip).method, PitchMethod::Stretch);
+
+    let keys = crate::edit::add_recording(
+        &doc,
+        TrackId(1),
+        vec![crate::NewTake {
+            origin: 0,
+            length: BAR,
+            notes: Vec::new(),
+            controls: Vec::new(),
+        }],
+        0,
+    )
+    .unwrap();
+    assert_eq!(
+        set_clip_pitch_method(&keys.0.doc, keys.1.clip, PitchMethod::Stretch).unwrap_err(),
+        EditError::WrongKind
+    );
+    assert_eq!(
+        set_clip_pitch_method(&doc, ClipId(999), PitchMethod::Stretch).unwrap_err(),
+        EditError::NoSuchClip(ClipId(999))
+    );
+}
+
+#[test]
 fn tuning_takes_the_scale_when_the_strength_leaves_nothing_and_keeps_it_after() {
     use crate::roll::ScaleMode;
     let (doc, clip) = doc();

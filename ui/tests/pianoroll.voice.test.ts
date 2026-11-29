@@ -334,7 +334,7 @@ describe("the fake's fixPitch", () => {
     await transport.send({ type: "toggleBand", band: "pianoRoll" });
     expect(state.workspace.layout.lower.map((b) => b.band)).toEqual(["pianoRoll"]);
     const view = state.pianoRoll.voice!;
-    expect(view).toEqual({ clip: 96, take: 97, state: "ready" });
+    expect(view).toEqual({ clip: 96, take: 97, state: "ready", method: "psola", psola: true });
     const got = decodeVoice(await transport.voicePitch(view.take));
     expect(got.blobs.length).toBeGreaterThan(8);
     const moved = got.blobs.filter((b) => b.cents !== 0);

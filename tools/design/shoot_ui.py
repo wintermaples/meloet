@@ -262,6 +262,7 @@ BOARDS = {
     # 「いいとこ取り」 (round 12, A8): the clip alone, its band open, and a drag over a take's row.
     "compTakes": None,
     "r13V5": None,
+    "r13V5Smooth": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -957,6 +958,7 @@ CLICKS = {
     "r13V1Edit": ("r13V1", "js:" + EDIT_LYRIC),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
+    "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -1128,6 +1130,7 @@ ONLY = {
     "menuAudioClip": [(1280, 800, 100)],
     "compTakes": [(1280, 800, 100)],
     "r13V5": [(1280, 800, 100)],
+    "r13V5Smooth": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

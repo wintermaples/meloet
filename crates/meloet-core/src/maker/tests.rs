@@ -145,6 +145,7 @@ fn plan(
         file_end: i64::MAX,
         semitones,
         keep_formant: semitones != 0.0,
+        method: meloet_model::PitchMethod::Psola,
     }
 }
 

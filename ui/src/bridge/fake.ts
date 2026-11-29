@@ -3984,6 +3984,17 @@ SCENES.r13V5 = {
   meters: QUIET,
 };
 
+// Round 13 (user:2026-11-29): r13V5 with the clip stretched to the song's tempo (it was played at 120, the song is at 96), so the
+// voice's own engine cannot be used for it. The shot r13V5Smooth opens 「作り方」: 「なめらか（Stretch）」 chosen, 「声向き（PSOLA）」
+// disabled.
+SCENES.r13V5Smooth = {
+  setup(s) {
+    SCENES.r13V5!.setup(s);
+    Object.assign(vocalTrackOf(s).clips[0]!.audio!, fakeStretch(steadyTempo(120), FAKE_SONG_BPM));
+  },
+  meters: QUIET,
+};
+
 // Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {

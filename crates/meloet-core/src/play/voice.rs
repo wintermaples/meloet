@@ -5,11 +5,12 @@
 use std::sync::Arc;
 
 use meloet_model::song::Clip;
-use meloet_model::{AudioTake, BlobFix, ClipId, TakeId, fix_pitch};
-use meloet_protocol::{AudioClipState, PitchFix, VoiceBlob, VoiceState, VoiceView};
+use meloet_model::{AudioTake, BlobFix, ClipId, TakeId, fix_pitch, set_clip_pitch_method};
+use meloet_protocol::{AudioClipState, PitchFix, PitchMethod, VoiceBlob, VoiceState, VoiceView};
 use meloet_stretch::Tune;
 
 use super::Play;
+use crate::made::voice_usable;
 use crate::state::Effect;
 use crate::voice::{Voice, VoiceAsk, VoiceDone, VoiceKey};
 
@@ -95,10 +96,16 @@ impl Play {
         } else {
             VoiceState::Listening
         };
+        let method = clip
+            .takes
+            .shape()
+            .map_or(PitchMethod::Psola, |s| method_view(s.method));
         Some(VoiceView {
             clip: clip.id.0,
             take: take.id.0,
             state,
+            method,
+            psola: voice_usable(&self.doc().timeline, clip),
         })
     }
 
@@ -209,6 +216,28 @@ impl Play {
         if let Ok((e, _)) = fix_pitch(self.doc(), ClipId(clip), TakeId(take), fixes) {
             self.apply(e, effects);
         }
+    }
+
+    /// `Command::SetPitchMethod`.
+    pub fn set_pitch_method(&mut self, clip: u32, method: PitchMethod, effects: &mut Vec<Effect>) {
+        if self.busy() {
+            return;
+        }
+        let method = match method {
+            PitchMethod::Psola => meloet_model::PitchMethod::Psola,
+            PitchMethod::Stretch => meloet_model::PitchMethod::Stretch,
+        };
+        if let Ok(e) = set_clip_pitch_method(self.doc(), ClipId(clip), method) {
+            self.apply(e, effects);
+        }
+    }
+}
+
+/// `VoiceView::method`.
+fn method_view(method: meloet_model::PitchMethod) -> PitchMethod {
+    match method {
+        meloet_model::PitchMethod::Psola => PitchMethod::Psola,
+        meloet_model::PitchMethod::Stretch => PitchMethod::Stretch,
     }
 }
 

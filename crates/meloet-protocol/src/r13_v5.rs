@@ -10,6 +10,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::PitchMethod;
+
 /// The furthest a note of the voice is moved, in cents (an octave).
 pub const FIX_CENTS_MAX: i16 = 1200;
 /// What one row of a drag moves a note by, and what it moves by with Shift.
@@ -26,6 +28,12 @@ pub struct VoiceView {
     /// The shown take (`ClipView::take_id`): what `voice_pitch` and `Command::FixPitch` take.
     pub take: u32,
     pub state: VoiceState,
+    /// 「作り方」 as the clip has it (`Command::SetPitchMethod`).
+    pub method: PitchMethod,
+    /// The voice's own engine can make the pitch of the clip as it is now: it plays its file at
+    /// the file's own speed, and, moved as a whole, keeps 「声の感じを保つ」 on. `false`:
+    /// 「声向き（PSOLA）」 is disabled, and the stretcher makes it whatever `method` says.
+    pub psola: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -247,10 +255,12 @@ mod tests {
             clip: 7,
             take: 41,
             state: VoiceState::Listening,
+            method: PitchMethod::Stretch,
+            psola: true,
         };
         assert_eq!(
             serde_json::to_value(view).unwrap(),
-            json!({"clip": 7, "take": 41, "state": "listening"})
+            json!({"clip": 7, "take": 41, "state": "listening", "method": "stretch", "psola": true})
         );
         assert_eq!(
             serde_json::to_value(StepName::FixPitch).unwrap(),

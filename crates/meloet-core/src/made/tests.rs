@@ -396,6 +396,84 @@ fn a_voice_at_its_own_speed_is_made_by_its_own_engine() {
 }
 
 #[test]
+fn smooth_leaves_every_clip_to_the_stretcher_and_the_key_follows_the_engine() {
+    use meloet_model::{
+        BlobFix, PitchMethod, ScaleMode, fix_pitch, set_clip_pitch_method, set_clip_tune_strength,
+    };
+    let (doc, track) = ramped();
+    let (doc, clip) = record(&doc, track, BAR, BAR);
+    let take = doc.clip(clip).unwrap().1.active_audio().unwrap().take.id;
+    let fix = BlobFix {
+        from: 48_000,
+        to: 96_000,
+        cents: -100,
+        flatten: 0,
+    };
+    let smooth = |doc: &Doc| (set_clip_pitch_method(doc, clip, PitchMethod::Stretch).unwrap()).doc;
+    let usable = |doc: &Doc| voice_usable(&doc.timeline, doc.clip(clip).unwrap().1);
+    // At first 「声向き（PSOLA）」, and the voice's engine can be used.
+    let first = doc.clip(clip).unwrap().1.takes.shape().unwrap().method;
+    assert_eq!(first, PitchMethod::Psola);
+    assert!(usable(&doc));
+
+    let fixed = fix_pitch(&doc, clip, take, vec![fix]).unwrap().0.doc;
+    let tuned = set_clip_tune_strength(&doc, clip, 60, 0, ScaleMode::Major)
+        .unwrap()
+        .doc;
+    for doc in [&fixed, &tuned] {
+        let psola = plan_of(doc, clip, RATE).unwrap();
+        assert!(psola.voice_frame().is_some() && usable(doc));
+        let made = plan_of(&smooth(doc), clip, RATE).unwrap();
+        assert_eq!(made.method, PitchMethod::Stretch);
+        assert_eq!(made.voice_frame(), None);
+        assert!(matches!(made.place, Place::Straight { .. }));
+        // The same everything else: only the engine differs, and so does the key.
+        assert_eq!(
+            (made.fixes.len(), made.tune),
+            (psola.fixes.len(), psola.tune)
+        );
+        assert_ne!(made.key, psola.key);
+        // The choice stays while the engine cannot be used, and comes back after.
+        assert!(usable(&smooth(doc)));
+        // Moved as a whole too: each its own audio.
+        let up = set_clip_semitones(doc, clip, 2).unwrap().doc;
+        let (up_psola, up_smooth) = (
+            plan_of(&up, clip, RATE).unwrap(),
+            plan_of(&smooth(&up), clip, RATE).unwrap(),
+        );
+        assert!(up_psola.voice_frame().is_some() && up_smooth.voice_frame().is_none());
+        assert_ne!(up_psola.key, up_smooth.key);
+        // Where the voice's engine cannot be used the stretcher makes it either way: the same
+        // audio, the same key.
+        let plain = set_clip_keep_formant(&up, clip, false).unwrap().doc;
+        assert!(!usable(&plain));
+        let (a, b) = (
+            plan_of(&plain, clip, RATE).unwrap(),
+            plan_of(&smooth(&plain), clip, RATE).unwrap(),
+        );
+        assert_eq!((a.voice_frame(), b.voice_frame()), (None, None));
+        assert_eq!(a.key, b.key);
+    }
+    // Stretched to the song's tempo: the stretcher, whatever is chosen.
+    let (e, _) = set_source_tempo(&fixed, clip, tempo(12_000)).unwrap();
+    assert!(!usable(&e.doc));
+    let (a, b) = (
+        plan_of(&e.doc, clip, RATE).unwrap(),
+        plan_of(&smooth(&e.doc), clip, RATE).unwrap(),
+    );
+    assert_eq!((a.voice_frame(), b.voice_frame()), (None, None));
+    assert_eq!(a.key, b.key);
+    // Neither tuned nor fixed: nothing is made for a choice, and a clip only moved as a whole
+    // keeps its key.
+    assert!(plan_of(&smooth(&doc), clip, RATE).is_none());
+    let up = set_clip_semitones(&doc, clip, 2).unwrap().doc;
+    assert_eq!(
+        plan_of(&up, clip, RATE).unwrap().key,
+        plan_of(&smooth(&up), clip, RATE).unwrap().key
+    );
+}
+
+#[test]
 fn the_key_is_what_the_audio_is_made_from_and_nothing_else() {
     let (doc, track) = ramped();
     let (doc, clip) = record(&doc, track, 0, BAR);

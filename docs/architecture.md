@@ -151,7 +151,7 @@ The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 | 68 | u32 | loop pass while recording (first is 0) |
 | 72 | f32 × 4 | return A peak left, right; return B peak left, right (after inserts, fader and pan; round 4) |
 | 88 | u16 | number of mic meters m (round 7; 0 while no input is open) |
-| 90 | u16 | 0 (spare) |
+| 90 | u16 | number of folder buses f (round 13 P1; 0 = none) |
 | 92 | i16 | short-term loudness, the last 3 s of the master (0.01 LU; −32768 = none) (round 12 M3) |
 | 94 | i16 | integrated loudness since the play started (0.01 LU; −32768 = none) (M3) |
 | 96 | i16 | true peak since the play started (0.01 dBTP; −32768 = none) (M3) |
@@ -160,9 +160,10 @@ The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 | 100 | u8 × 24 | the master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB as 0..255 (E7) |
 | 124 | f32 × 2n | per-track peak left, right (after fader and pan) |
 | 124 + 8n | 16 × m | mic meters (one per vocal track, in track order): track id u32; input peak left, right f32 × 2 (before the fader; mono has the same value in both); +12 flags u8 (bit0: reached 0 dB, bit1: stereo, bit2: the tuner found a pitch (round 13 V9)); +13 the tuner's nearest note u8 (MIDI number, 69 = A4); +14 its cents i8 (−50..50); +15 0. Bytes 13 and 14 are 0 while bit2 is 0 |
-| 124 + 8n + 16m | u8 × 24 | only when flags bit3 is on: the reference as it is heard, in the 24 bands of byte 100 (round 13 P3) |
+| 124 + 8n + 16m | f32 × 2f | folder bus peaks left, right (after its fader and pan; in the order of `SongView::folders`) (round 13 P1) |
+| 124 + 8n + 16m + 8f | u8 × 24 | only when flags bit3 is on: the reference as it is heard, in the 24 bands of byte 100 (round 13 P3) |
 
-Screen position = `tick + (Rust's now − send time) × ticks per µs`. While bit2 is 0 (sound not running yet), bytes 48–71 are 0 and the screen uses `transport.position`. Version 5 (protocol 32, round 12, 25-2) put bytes 92–123 before the tracks; every reading there is in `same_readings`, so a change in it alone is sent. Version 6 (round 13, 26-1) gave the mic meters the tuner's bytes and added the reference's bands at the end; the tuner's reading is only on the track the input meter shows, while 「チューナー」 is on. The screen reads the loudness as LUFS or dBTP (`null` for none) and the reduction as dB (`ui/src/bridge/telemetry.ts`). When stopped, the transport's numbers and the play line use `transport.position` (it comes at once as a change); when moving, the telemetry position (`shownTick` in `ui/src/components/time.ts`). The layout is fixed in one place, `crates/meloet-protocol/src/telemetry.rs`.
+Screen position = `tick + (Rust's now − send time) × ticks per µs`. While bit2 is 0 (sound not running yet), bytes 48–71 are 0 and the screen uses `transport.position`. Version 5 (protocol 32, round 12, 25-2) put bytes 92–123 before the tracks; every reading there is in `same_readings`, so a change in it alone is sent. Version 6 (round 13, 26-1) gave the mic meters the tuner's bytes, put the folder peaks after them (count at byte 90), and added the reference's bands at the end; the tuner's reading is only on the track the input meter shows, while 「チューナー」 is on. The screen reads the loudness as LUFS or dBTP (`null` for none) and the reduction as dB (`ui/src/bridge/telemetry.ts`). When stopped, the transport's numbers and the play line use `transport.position` (it comes at once as a change); when moving, the telemetry position (`shownTick` in `ui/src/components/time.ts`). The layout is fixed in one place, `crates/meloet-protocol/src/telemetry.rs`.
 
 ### 3-4. The take content binary (version 2, little-endian)
 
@@ -752,7 +753,8 @@ flowchart LR
   TT["Test tone"] --> O
 ```
 
-- **Track**: instrument → inserts → fader → pan → master sum; the meter is after the pan.
+- **Track**: instrument → inserts → fader → pan → master sum (or, since round 13, the bus of its folder, 26-15); the meter is after the pan.
+- **Folder buses** (round 13 P1, 26-15): 16 buses; the sum of their tracks → inserts → fader → pan → meter → master sum, after every track stretch of the block. Sends of a track in a folder still go to the returns straight. Not drawn in the picture above.
 - **Sends are post-fader** (spec: 「フェーダーを下げると、響きも下がる」) **and post-pan** (the send carries what you hear; a reverb of a left-panned part leans left).
 - **Mute and solo** stop the seat's lane (chapter 18), so sends go quiet too, at one check per seat. Returns ignore solo. A muted return is sent as fader 0; its effects keep running, so the tail is there when unmuted.
 - **Returns A/B**: sends → inserts → fader → pan → master sum; meters at the return output.
@@ -3044,7 +3046,7 @@ Spec 3 "MIDI export", spec 7 A-31. The shape is in `meloet-protocol/src/export.r
 
 ## 26. Round 13
 
-The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The rules are in spec 3, "Rules added in round 13"; readings, decisions and made-up wording are in spec 7, A-32. Each feature helper made its shapes and its feature together in its own worktree; the lead merged them one by one. P1 (folders) was still being built when this chapter was written and has no section yet. Unless a section says so, nothing was checked in the real app by hand or by ear.
+The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The rules are in spec 3, "Rules added in round 13"; readings, decisions and made-up wording are in spec 7, A-32. Each feature helper made its shapes and its feature together in its own worktree; the lead merged them one by one. Unless a section says so, nothing was checked in the real app by hand or by ear.
 
 ### 26-1 Protocol 41, telemetry 6, the voice binary
 - Protocol **41** holds every shape of the round, in one bump (the shapes are in `meloet-protocol/src/r13_*.rs`, tested there and in `tests_r13_p4.rs`, `tests_r13_v9.rs`, `r13_w4_tests.rs`; `tests41.rs` asserts the version). The song file stays **7** and the recovery file **3**: every new field is left out at its default, and older meloet drops what it does not know when it saves.
@@ -3052,7 +3054,7 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - **State**: `TimelineView::lyrics`, `LayoutView::lyrics_lane` and `lyrics_strip`, `WorkspaceView::lyrics_lane`, `lyrics_big` and `tuner`; `TrackView::monitor_effects` and `voice`; `SongView::punch_range`, `punch_on` and `knob_ties`; `PianoRollView::voice` and `step_input`; `SelectedInsert::key_choices`; `TransportView::reference`; `ExportDialogView::master`; `KeyboardsView::knob_learning`; `ShelfView::picked_favorite` and the shelf's `favorites`. `ValueField::Strum` and `Jitter` are W5's boxes.
 - **Status lines**: `PluginFavoriteKept`, `KnobLearning`, `KnobTied`, `ReferenceMatched`, `ReferenceMissing`, `ReferenceUnreadable`, `VoiceNoRoom`.
 - **Step names** (16 new): the lyric five, 「声の音を選ぶ」, 「声の音の強さを変える」, 「音程を直す」, the W5 five, 「下げる音を変える」, 「つまみを割り当てる」, 「つまみを外す」 (spec 3 Y19). A punched recording is 「録音」.
-- **Telemetry 6** (3-3): each mic meter carries the tuner's note and cents (flag bit 2), and the header's flag bit 3 says the reference's 24 bands follow the mic meters.
+- **Telemetry 6** (3-3), in this order after the header: the track peaks, the mic meters (16 bytes each, with the tuner's note and cents, flag bit 2), the folder peaks (P1; count at byte 90, f × two f32), and the reference's 24 bands when the header's flag bit 3 is on.
 - **The voice binary** (V5; kind 5, version 1, `r13_v5.rs` `VoicePitch`): the reply of the `voice_pitch` invoke (`meloet-app/src/takes.rs`), read by `ui/src/bridge/voice.ts`. A 32-byte header (kind, version, take id, blob count, point count, the file frame of point 0, frames between points), then the blobs (24 bytes each: from, to, mean note, cents, flatten), then one f32 pitch per point (NaN where no voice sounds). The screen keeps it by take id, as a keys take.
 - **New files on the PC**: `plugin-favorites.json` beside the settings (P11, version 1). Settings (still version 1) gain `lyrics: {lane, big}` and `tuner`.
 
@@ -3111,7 +3113,7 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - **Preparing** (thread `meloet-reference`): decode and rate conversion as audio clips (`audiofiles::decode`, `resample`); a wav at the engine's rate with one or two channels plays from where it is, anything else goes to the cache (`<cache>/reference/<key>-<rate>.wav`). Loudness (BS.1770-4, gated) and true peak are measured on what will be heard and kept beside the cached file.
 - **Engine**: one more `ClipPlayer` seat, `REFERENCE_SEAT`, fed by the read-ahead thread on a ring of its own with one clip from the song's head (the loop seam has a 5 ms dip). It is mixed after the master's inserts through a delay line that matches the master's latency, so switching is in time; 10 ms switch, 20 ms gain moves; the song is still rendered under it. A change of latency waits; after stop it holds for the listening delay; it is flushed 1 s after removal. Swap and removal go through `set_clips` and `SetClips` (refeed) with a 10 ms fade (no click). An export's engine is never told of it.
 - **Loudness match** (`state/reference.rs`): gain = song LUFS − reference LUFS, the song's from the analysis thread's integrated loudness after 3 s of play; until then the export target.
-- **Telemetry**: the reference's 24 bands behind flag bit 3; the top band draws them with the song's.
+- **Telemetry**: the reference's 24 bands behind flag bit 3, last (after the folder peaks); the top band draws them with the song's.
 - **Song**: `session.reference` (the file's place).
 - **Known**: removing while heard is about 20 ms thin; a reference shorter than the song gives silence after its end; seeking while heard is silent until the read-ahead catches up. Not checked with `webkit-damage.sh`.
 

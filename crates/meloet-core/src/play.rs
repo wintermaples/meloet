@@ -2481,7 +2481,8 @@ impl Play {
 
     // ---- the piano roll ----
 
-    /// The clip the piano roll shows. Never a vocal clip, which has no notes to show.
+    /// The keys clip the piano roll shows. A vocal clip there has no notes, only its voice
+    /// (`voice.rs`).
     fn shown(&self) -> Option<&Arc<Clip>> {
         let (_, clip) = self.doc().clip(self.piano_roll?)?;
         clip.is_keys().then_some(clip)

@@ -13,7 +13,8 @@ selectedClips: Array<number>,
  */
 selectedClip: number | null, 
 /**
- * The clip the piano roll shows: the one clicked last, kept after it is unselected.
+ * The clip the piano roll shows: the one clicked last, kept after it is unselected, or
+ * the vocal clip `Command::ToggleBand` picked when it opened the piano roll.
  */
 pianoRollClip: number | null, 
 /**

@@ -237,7 +237,6 @@ BOARDS = {
     "r13V2": None,
     "r13V2Window": None,
     "vocalTooLoud": None,
-    "vocalNoPianoRoll": None,
     "vocalRec": "F7-VocalRec",
     "twoRec": "F7-TwoRec",
     # Round 13 V9: the tuner in the input meter (no mock).
@@ -546,6 +545,20 @@ CONTEXT_AUDIO_CLIP = """
 const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("歌 テイク 1"));
 const r = label.getBoundingClientRect();
 document.querySelector(".lanes").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 4, clientY: r.top + 4 }));
+"""
+
+# Round 13 V5: presses 「歌 テイク 1」 in the arrange (the clip and its track are chosen), then E (the piano roll opens on its voice).
+PRESS_VOCAL_CLIP = """
+const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("歌 テイク 1"));
+const r = label.getBoundingClientRect();
+const lanes = document.querySelector(".lanes");
+for (const type of ["pointerdown", "pointerup"]) {
+  lanes.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: r.left + 8, clientY: r.top + r.height / 2 }));
+}
+"""
+PRESS_E = """
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE", bubbles: true, cancelable: true }));
+await new Promise((r) => setTimeout(r, 500));
 """
 
 # Right-clicks 「歌 1」 of the scene compTakes and presses 「いいとこ取り」 (the band opens under the track); then the given lines.
@@ -943,6 +956,7 @@ CLICKS = {
     "patternKeysMissing": ("patternKeysMissing", '[data-test="pr-pattern-open"]'),
     "r13V1Edit": ("r13V1", "js:" + EDIT_LYRIC),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
+    "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -1222,7 +1236,6 @@ ONLY = {
     "vocalNoInput": [(1280, 800, 100)],
     "vocalMonitorOn": [(1280, 800, 100)],
     "vocalTooLoud": [(1280, 800, 100)],
-    "vocalNoPianoRoll": [(1280, 800, 100)],
     "vocalRec": [(1280, 800, 100), (1280, 800, 125)],
     "twoRec": [(1280, 800, 100), (1280, 800, 125)],
     # The smallest window too: the right half is 512 there.

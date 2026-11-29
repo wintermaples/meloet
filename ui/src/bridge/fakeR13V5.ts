@@ -4,7 +4,7 @@
 
 import type { FakeState } from "./fake";
 import { FIX_CENTS_MAX } from "./generated/r13v5";
-import type { Change, ClipView, Command, MusicalScale } from "./types";
+import type { AppState, ArrangeView, Change, ClipView, Command, MusicalScale, SongView, VoiceView } from "./types";
 import { encodeVoice, type Voice, type VoiceBlob } from "./voice";
 
 /** Frames from one point of the made-up pitch to the next (10 ms at 48 kHz). */
@@ -69,6 +69,33 @@ function voiceOf(take: number): Voice | null {
   const { blobs, notes } = sung(kept.frames);
   for (const b of blobs) Object.assign(b, kept.fixes.get(b.from) ?? {});
   return { take, first: 0, hop: HOP, blobs, notes };
+}
+
+/**
+ * As Rust's `show_selected_vocal`: the clip the piano roll opens on while a vocal track is selected, its chosen clip, else
+ * its clip under the play line, else its first one. Undefined when no vocal track is selected or it has no clip.
+ */
+export function vocalRollClip(state: Pick<AppState, "song" | "arrange" | "transport">): number | undefined {
+  const track = state.song.tracks.find((t) => t.id === state.song.playTarget);
+  if (track?.kind.kind !== "vocal") return undefined;
+  const { selectedClip, selectedClips } = state.arrange;
+  const at = state.transport.position;
+  const clips = track.clips;
+  return (
+    clips.find((c) => c.id === selectedClip) ??
+    clips.find((c) => selectedClips.includes(c.id)) ??
+    clips.find((c) => c.start <= at && at < c.end) ??
+    clips[0]
+  )?.id;
+}
+
+/** `PianoRollView.voice` as Rust makes it: the vocal clip the piano roll shows. A take the fake has no voice for gets a made-up one. */
+export function fakeVoiceView(song: SongView, arrange: ArrangeView): VoiceView | null {
+  const clip = song.tracks.flatMap((t) => t.clips).find((c) => c.id === arrange.pianoRollClip);
+  if (!clip?.audio) return null;
+  if (clip.audio.state !== "ready") return { clip: clip.id, take: clip.takeId, state: "unreadable" };
+  if (!takes.has(clip.takeId)) fakeVoiceTake(clip.takeId, clip.audio.frames);
+  return { clip: clip.id, take: clip.takeId, state: "ready" };
 }
 
 /** What the `voice_pitch` invoke of the fake answers. */

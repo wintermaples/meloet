@@ -6,7 +6,8 @@ use meloet_model::{
     TrackKind,
 };
 use meloet_protocol::{
-    Command, PitchFix, StepName, StretchChange, VoicePitch, VoiceState, VoiceView,
+    Band, Command, PitchFix, SelectMode, StatusMessage, StepName, StretchChange, VoicePitch,
+    VoiceState, VoiceView,
 };
 use meloet_stretch::PitchTrack;
 
@@ -325,4 +326,126 @@ fn nothing_is_fixed_while_recording() {
     assert!(m.play().busy());
     fix(&mut m, TAKE, &[FIRST], PitchFix::Move { cents: 100 });
     assert_eq!(fixes(&m), []);
+}
+
+/// The song of [`song`] with two clips more on the vocal track over the same take: 34 at
+/// bars 5 to 8 and 35 at bars 9 to 12.
+fn three_clips() -> Model {
+    let mut m = song();
+    let mut song = m.play().song().clone();
+    let at = (song.doc.tracks.iter()).position(|t| t.id == TrackId(3));
+    let track = Arc::make_mut(&mut song.doc.tracks[at.unwrap()]);
+    let first = Clip::clone(&track.clips[0]);
+    for (id, bar) in [(34, 4), (35, 8)] {
+        track.clips.push(Arc::new(Clip {
+            id: ClipId(id),
+            start: bar * BAR,
+            end: (bar + 4) * BAR,
+            ..first.clone()
+        }));
+    }
+    m.play_mut().replace_song(song, false, &mut Vec::new());
+    m
+}
+
+fn toggle_roll(m: &mut Model) -> Vec<Effect> {
+    cmd(
+        m,
+        Command::ToggleBand {
+            band: Band::PianoRoll,
+        },
+    )
+}
+
+fn roll_open(m: &Model) -> bool {
+    let lower = m.view().workspace.layout.lower;
+    lower.iter().any(|b| b.band == Band::PianoRoll)
+}
+
+fn roll_clip(m: &Model) -> Option<u32> {
+    m.view().arrange.piano_roll_clip
+}
+
+#[test]
+fn e_on_a_vocal_track_shows_its_chosen_clip_else_the_one_under_the_play_line_else_its_first() {
+    let mut m = three_clips();
+    cmd(
+        &mut m,
+        Command::SelectTrack {
+            track: 3,
+            from_arm: false,
+        },
+    );
+    cmd(&mut m, Command::Locate { tick: 5 * BAR });
+    let effects = toggle_roll(&mut m);
+    assert!(roll_open(&m));
+    assert_ne!(
+        m.view().status.message,
+        Some(StatusMessage::VocalHasNoPianoRoll)
+    );
+    assert_eq!(roll_clip(&m), Some(34));
+    assert_eq!(view(&m).map(|v| (v.clip, v.take)), Some((34, TAKE)));
+    assert_eq!(asks(&effects).len(), 1, "its voice is looked for");
+    // The arrange's choice is not changed.
+    assert!(m.view().arrange.selected_clips.is_empty());
+    toggle_roll(&mut m);
+    assert!(!roll_open(&m));
+
+    // Past the last clip: the first one.
+    cmd(&mut m, Command::Locate { tick: 20 * BAR });
+    toggle_roll(&mut m);
+    assert_eq!(roll_clip(&m), Some(CLIP));
+    toggle_roll(&mut m);
+
+    // A chosen clip comes first: the one clicked, else the first of those in a box.
+    cmd(&mut m, Command::SelectClip { clip: Some(35) });
+    cmd(&mut m, Command::Locate { tick: 5 * BAR });
+    toggle_roll(&mut m);
+    assert_eq!(roll_clip(&m), Some(35));
+    toggle_roll(&mut m);
+    cmd(
+        &mut m,
+        Command::SelectClips {
+            clips: vec![35, 34],
+            mode: SelectMode::Replace,
+        },
+    );
+    assert_eq!(m.view().arrange.selected_clip, None);
+    cmd(&mut m, Command::Locate { tick: 0 });
+    toggle_roll(&mut m);
+    assert_eq!(roll_clip(&m), Some(34));
+    assert_eq!(m.view().arrange.selected_clips, [34, 35]);
+}
+
+#[test]
+fn a_vocal_clip_chosen_while_the_piano_roll_is_open_is_shown_there() {
+    let mut m = three_clips();
+    let keys = m.play().song().doc.tracks[0].id.0;
+    cmd(
+        &mut m,
+        Command::SelectTrack {
+            track: keys,
+            from_arm: false,
+        },
+    );
+    toggle_roll(&mut m);
+    assert!(roll_open(&m));
+    assert_eq!(view(&m), None);
+
+    let effects = cmd(&mut m, Command::SelectClip { clip: Some(35) });
+    assert!(roll_open(&m));
+    assert_eq!(roll_clip(&m), Some(35));
+    assert_eq!(asks(&effects).len(), 1);
+    assert_eq!(
+        view(&m),
+        Some(VoiceView {
+            clip: 35,
+            take: TAKE,
+            state: VoiceState::Listening
+        })
+    );
+    // E closes it as on a keys track.
+    toggle_roll(&mut m);
+    assert!(!roll_open(&m));
+    assert_eq!(roll_clip(&m), Some(35));
 }

@@ -9,6 +9,7 @@ export type { AutoTarget } from "./generated/AutoTarget";
 export type { AutomationView } from "./generated/AutomationView";
 export type { Availability } from "./generated/Availability";
 export type { Band } from "./generated/Band";
+export type { BandSize } from "./generated/BandSize";
 export type { BarSpan } from "./generated/BarSpan";
 export type { Change } from "./generated/Change";
 export type { ChooserView } from "./generated/ChooserView";

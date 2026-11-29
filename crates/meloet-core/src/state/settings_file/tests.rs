@@ -172,3 +172,15 @@ fn places_come_as_added_by_hand_and_places_that_go_are_taken_away() {
         .collect();
     assert_eq!(shown, ["/home/me/Plugins", "/opt/more"]);
 }
+
+#[test]
+fn the_pane_sizes_of_the_file_are_taken() {
+    let mut s = mine();
+    s.panes.right = Some(400.0);
+    let text = to_text(&s, &kept_favorites(), &kept_presets()).unwrap();
+    let file = from_text(&text).unwrap();
+    let mut m = playing();
+    assert_eq!(m.settings().panes.right, None);
+    m.handle(Input::SettingsFileRead(Some(Box::new(file))));
+    assert_eq!(m.settings().panes.right, Some(400.0));
+}

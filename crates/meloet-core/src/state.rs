@@ -1024,7 +1024,7 @@ impl Model {
             note_glow: settings.note_glow,
             viewport: START_VIEWPORT,
             screen: None,
-            bands: Bands::new(window(START_VIEWPORT, scale)),
+            bands: Bands::new(window(START_VIEWPORT, scale)).with_chosen(settings.panes),
             notice: None,
             disk_slow_said: false,
             too_loud: None,
@@ -2860,6 +2860,16 @@ impl Model {
             }
             Command::ExportSettings => self.export_settings(effects),
             Command::ImportSettings => self.import_settings(effects),
+            // round 13 (user:2026-11-29)
+            Command::SetBandSizes { sizes } => {
+                let mut changed = false;
+                for size in sizes {
+                    changed |= (self.bands).choose(band_of(size.band), size.size.map(f64::from));
+                }
+                if changed {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
         }
         None
     }
@@ -3195,6 +3205,7 @@ impl Model {
             lyrics: self.lyrics,
             language: self.language,
             tuner: self.tuner,
+            panes: self.bands.chosen(),
         })
     }
 
@@ -3715,6 +3726,11 @@ fn layout_view(layout: &layout::Layout) -> LayoutView {
         right_open: layout.side_open.iter().map(side).collect(),
         right_front: layout.side_front.as_ref().map(side),
         show_back_hint: layout.show_back_hint,
+        lower_smallest: (layout.bottom.iter())
+            .map(|open| layout::smallest(open.band) as f32)
+            .collect(),
+        right_width: layout.right_width as f32,
+        right_width_max: layout.right_width_max as f32,
     }
 }
 
@@ -3886,6 +3902,8 @@ mod language_tests;
 mod mono_tests;
 #[cfg(test)]
 mod pack_tests;
+#[cfg(test)]
+mod panes_tests;
 #[cfg(test)]
 mod plugin_tests;
 #[cfg(test)]

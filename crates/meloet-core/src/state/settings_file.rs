@@ -126,6 +126,7 @@ impl Model {
             }
             self.export = std::mem::take(&mut self.export).with_artist(s.export_artist);
             self.favorites = s.favorites;
+            self.bands = self.bands.clone().with_chosen(s.panes);
             self.catalog.set_settings(s.shelf);
             self.sound.manual_latency_us = s.sound.manual_latency_us;
             if (self.sound.buffer, self.sound.sample_rate) != (s.sound.buffer, s.sound.sample_rate)

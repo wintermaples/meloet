@@ -25,6 +25,8 @@
   import MenuBar from "./components/menu/MenuBar.svelte";
   import { metrics, watchDevicePixelRatio } from "./components/metrics.svelte";
   import OutputChooser from "./components/OutputChooser.svelte";
+  import PaneBorder from "./components/PaneBorder.svelte";
+  import { shownRows } from "./components/panes.svelte";
   import ScanStoppedDialog from "./components/plugins/ScanStoppedDialog.svelte";
   import RecoveryHint from "./components/RecoveryHint.svelte";
   import RightRail from "./components/RightRail.svelte";
@@ -83,7 +85,8 @@
           {#if state.workspace.hint}<SoundHint />{/if}
           {#if state.workspace.recovery}<RecoveryHint />{/if}
         </Arrange>
-        {#each layout.lower as lower (lower.band)}
+        {#each shownRows(layout).lower as lower, i (lower.band)}
+          <PaneBorder border={i === 0 ? 0 : 1} />
           <LowerBand band={lower.band} height={lower.height} />
         {/each}
       </div>

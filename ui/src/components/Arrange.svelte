@@ -46,6 +46,7 @@
   import * as G from "./arrangeGeom";
   import { gridText, tempoText, termParts, textParts } from "./format";
   import { metrics } from "./metrics.svelte";
+  import { shownRows } from "./panes.svelte";
   import {
     arrangeView,
     DEFAULT_ARRANGE_BAR,
@@ -89,7 +90,7 @@
   const layout = $derived(current.state!.workspace.layout);
   /** Whether keys go to the arrange (B-72; always the arrange when the piano roll is not open). */
   const keysHere = $derived(prView.focus === "arrange" || !layout.lower.some((l) => l.band === "pianoRoll"));
-  const height = $derived(metrics.scaled(layout.arrangeHeight));
+  const height = $derived(metrics.scaled(shownRows(layout).arrange));
 
   let timeWidth = $state(0);
   let overviewWidth = $state(0);

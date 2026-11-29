@@ -19,6 +19,7 @@
   import { textParts } from "./format";
   import { openContextMenu, type MenuEntry } from "./menu/contextMenu.svelte";
   import { metrics } from "./metrics.svelte";
+  import { shownRightWidth } from "./panes.svelte";
   import { stripName } from "./mixer/stripName";
   import ScanStrip from "./plugins/ScanStrip.svelte";
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
@@ -489,7 +490,7 @@
   {/if}
 {/snippet}
 
-<aside class="panel" data-band="shelf" data-shelf data-test="shelf">
+<aside class="panel" style:width="{metrics.scaled(shownRightWidth(current.state!.workspace.layout))}px" data-band="shelf" data-shelf data-test="shelf">
   <div class="head">
     <button class="m-plain fold m-focus-in" onclick={() => send({ type: "toggleBand", band: "shelf" })} data-test="rail-fold">
       <span class="m-hi">▾</span>
@@ -586,7 +587,6 @@
 
 <style>
   .panel {
-    width: var(--size-shelf);
     flex-shrink: 0;
     min-height: 0;
     display: flex;

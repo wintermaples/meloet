@@ -20,4 +20,20 @@ lyricsLane: boolean,
  * and without any band below its smallest. Its height is taken out of `arrange_height`
  * and the heights in `lower`.
  */
-lyricsStrip: boolean, };
+lyricsStrip: boolean, 
+/**
+ * The smallest height of each band of `lower`, in its order: a dragged border keeps each
+ * band at it (or at its height, when it is lower already) and the arrange at
+ * `size.overview`.
+ */
+lowerSmallest: Array<number>, 
+/**
+ * The width of the right panel in front (`size.shelf` until one is chosen). The shelf and
+ * the params panel share it.
+ */
+rightWidth: number, 
+/**
+ * The widest a drag makes the right panel in this window: the arrange keeps the width it
+ * has in the smallest window with a panel open. Never under `size.shelf`.
+ */
+rightWidthMax: number, };

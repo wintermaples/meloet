@@ -5,6 +5,7 @@
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
   import { metrics } from "./metrics.svelte";
+  import PaneBorder from "./PaneBorder.svelte";
   import ParamsPanel from "./params/ParamsPanel.svelte";
   import { allRows, rowCount } from "./params/paramRows";
   import { pluginAt } from "./params/selected";
@@ -64,6 +65,7 @@
   <span class="m-name">{band === "shelf" ? t("band.shelf") : t("band.params")}</span>
 {/snippet}
 
+{#if front}<PaneBorder border="right" />{/if}
 {#if front === "shelf"}
   <Shelf />
 {:else if front}

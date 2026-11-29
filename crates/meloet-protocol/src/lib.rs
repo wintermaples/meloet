@@ -43,6 +43,8 @@ mod r13_w5;
 // round 13 settings file
 #[cfg(test)]
 mod r13_settings_file;
+// round 13 (user:2026-11-29)
+mod r13_panes;
 
 use serde::{Deserialize, Serialize};
 
@@ -97,6 +99,7 @@ pub use r13_p5::{KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieNa
 pub use r13_p11::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
 };
+pub use r13_panes::BandSize;
 pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
 pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
 pub use r13_v3::{VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoicePresetView};
@@ -2066,6 +2069,16 @@ pub enum Command {
     /// that does not read as one: `SettingsUnreadable`, and nothing changes. Not a step.
     /// Nothing while counting in or recording.
     ImportSettings,
+    // round 13 (user:2026-11-29)
+    /// The release of a drag of a border (the one under the arrange, the one between two lower
+    /// bands, the left one of the right panel), or a double click on it (`size: None`): the
+    /// sizes are kept in the settings, for every song, and the layout takes them as wishes
+    /// (`LayoutView`; spec 3). A height is for an open lower band and a width for the right
+    /// panel while one is open; each is brought up to the smallest of spec 3 and down to what
+    /// fits the window now. Not a step; also while counting in and recording.
+    SetBandSizes {
+        sizes: Vec<BandSize>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3404,6 +3417,17 @@ pub struct LayoutView {
     /// and without any band below its smallest. Its height is taken out of `arrange_height`
     /// and the heights in `lower`.
     pub lyrics_strip: bool,
+    // round 13 (user:2026-11-29)
+    /// The smallest height of each band of `lower`, in its order: a dragged border keeps each
+    /// band at it (or at its height, when it is lower already) and the arrange at
+    /// `size.overview`.
+    pub lower_smallest: Vec<f32>,
+    /// The width of the right panel in front (`size.shelf` until one is chosen). The shelf and
+    /// the params panel share it.
+    pub right_width: f32,
+    /// The widest a drag makes the right panel in this window: the arrange keeps the width it
+    /// has in the smallest window with a panel open. Never under `size.shelf`.
+    pub right_width_max: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

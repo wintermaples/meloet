@@ -588,6 +588,8 @@ Follow-ups noted by the wave 1 helpers (not done):
 - E2: the AI's `put_points` does not read or write curves; curves go to plugins as points every 64 frames; CC lanes of the piano roll have no curves; Alt drag is not in the key list; the fake does nothing for shapes and scaling.
 - X1: a second import with meter changes may shift bars in rare mixes (only the main forms tested); the fake adds no tracks.
 
+Wave 2 runs E3, M1, R1, M11 and F2 together on `0234dc69`; M7 waits for M1 (both change the mixer's routing in the engine; done in parallel they would clash in logic, not only in text).
+
 ## 7. Notes for Windows and Mac
 
 From the end of round 8 (only what was noticed).

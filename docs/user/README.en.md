@@ -68,6 +68,11 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Play with PC keys (Ctrl K): even without a MIDI keyboard, you can play and record with the letter keys of the PC. A S D F G H J K L ; are the white keys, W E T Y U O P the black keys, and Z / X move the octave down and up. While it is on, one-letter shortcuts are off. Esc stops it. There is no sound while an input method (such as Japanese input) is on.
 - Arpeggio: turn on "Arpeggio" for the track and hold a chord, and it becomes a phrase in time with the song's tempo (up / down / up and down / random, 1/4 to 1/32 and triplets, 1 to 3 octaves, keep going after you let go). Holding one key repeats it. What sounds goes into the recording as notes. It does not change the notes already in the song.
 - Metronome settings (the ▾ of the metronome): volume, three sounds (beep, tick, cowbell), only when recording, and tapping the tempo (Tap).
+- Punch in: turn on "Punch" (right of "Loop") and record only inside the "Recording range", the red bar on the ruler. Hold Alt and drag in the lower half of the ruler to draw it; drag its ends to change it. Playing starts from the play line as always (with the count-in when it is on), but only what you play or sing inside the range is recorded: a clip there is cut at the range's ends and the new take fills the range. One undo puts it all back. Turning "Punch" on with no range makes one: the chosen clips, or 2 bars from the bar of the play line.
+- Step input ("Step input" in the piano roll's tool row): while stopped, each key you press writes a note at the play line, one grid step long, with the velocity you played. Keys held together are one chord. When you let go of them all, the play line moves one grid step on. ← → move the play line by a grid step. It turns off when you play.
+- Keyboard knobs: right-click a fader, a pan, a send, a parameter or the master fader, choose "Move with a keyboard knob", and turn a knob on your keyboard. From then on that knob moves it (the value jumps to where the knob is). "Knobs: 3 ▾" at the right end of the input meter lists them, each with "Remove". The song keeps them.
+- Effects on what you hear while singing: "Effects ▾" right of "Monitor" on a vocal track adds "Reverb" and "Brightness" to what you hear through "Monitor" only. The recording stays as it came in.
+- Tuner: turn on "Tuner" in the input meter of a vocal track to see the note you sing and how far from it ("A4 +12").
 
 ### Piano roll
 
@@ -76,6 +81,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Change the velocity of the selected notes by percent, ramp it, or spread it. "Stretch to next" makes each note last until the next one.
 - See the notes of other tracks faintly ("Show other tracks"). Use it to write along with other parts. Choose the tracks to show with the ▾.
 - While playing, the notes the play line passes light up in the track's color (switch it with "View ▸ Light up sounding notes"; on at first).
+- Shape notes ("Shape notes" in the right panel): with notes chosen, "Strum" spreads the notes of each chord ("From top" or "From bottom", 5 to 200 ms), "Shake" moves each start by a small random amount, "Transpose" moves them by −12, −1, +1 or +12, and "Shape" turns them "Upside down" or plays them "Backwards". Each can be undone.
 
 ### Arrange
 
@@ -83,6 +89,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Move whole sections: right-click a marker to duplicate its section (up to the next marker) right after it, delete it and close the gap, or insert empty bars before it. Clips, automation, tempo, time signature and markers move together, and one undo takes it back. It can be used when both ends of the section are at the start of a bar.
 - Duplicate a track (right-click the track head ▸ "Duplicate track"): copies it right below, with its instrument, effects, mixer settings, clips and automation. Plugins start from the state they are in now.
 - Turn a keys track or clips into audio clips (from the right-click menu). The sound through the instrument and effects is put on a new vocal (audio) track right below, and the original track is muted. It can be undone.
+- Lyrics: "View ▸ Lyrics lane" shows the "Lyrics" lane under the ruler. Double-click it to write a line at a bar, double-click a line to fix it, drag it to move it, Delete to remove it. Right-click ▸ "Paste lyrics…" puts many lines at once, one bar apart. While playing, the line being sung is shown large under the input meter, lit up as it goes, with the next line on the right ("View ▸ Show the lyrics large while playing"; on at first).
 - Drum patterns: "Patterns ▾" in the piano roll of a drum track has 49 drum patterns (8 beat, rock, dance, funk, reggae, Latin, jazz, fills…). Listen with ▶ and put one at the bar of the play line with Enter. Press Enter again to put the next one in the next bar.
 
 ### Vocal clips
@@ -90,6 +97,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Comping: from several recorded takes of a vocal, join only the best parts into one. Right-click a vocal clip and choose "Comping", and the takes line up under the track. Drag sideways over the take you want, and that take plays in that range. The joins are smoothed automatically. "Undo comping" goes back to one take at any time.
 - Pull to scale: pulls the pitch of a vocal clip toward the notes of the scale (strength 0 to 100 %). For a single voice, or an instrument that plays one note at a time. Set the strength in "Pull to scale" of "Selected clip" in the right panel. It pulls toward the song's scale at the moment you raise the strength from 0. To change it later, press "Use the current scale".
 - Reverse an audio clip, or normalize it (bring its loudest point to −1.0 dB). From the clip's right-click menu. Both can be undone.
+- Fix a sung pitch note by note: open a vocal clip in the piano roll, and the voice shows as notes on the key rows, with the sung pitch as a thin line. Choose notes like keys' notes and drag them up or down (by semitones; with Shift by 10 cents), or use "Flatten wobble" and "Snap to scale" in the right panel. Each change can be undone; the new sound is made in the background.
 
 ### Sounds and the mixer
 
@@ -100,6 +108,10 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - "Finishing meters" right of the master in the mixer: the loudness now (the last 3 seconds) and of the whole song (LUFS), the true peak (dBTP), 24 bars of the master's sound, and "Listen in mono", which mixes left and right (only for listening; the export does not change).
 - A notice when the sound is too loud (the master's limiter keeps holding it down, or the master went over 0 dB), with a button that lowers all tracks at once.
 - A picture that moves with the sound: left of "Master" in the top band, the master's sound in 24 bars from low to high (turn it off with "View ▸ Show the sound moving").
+- Voice presets: "Voice ▾" on a vocal track's strip puts a ready chain of built-in effects before your own inserts: "Clear", "Gentle", "Radio", "Big hall", "Rap". "Amount" (0 to 100 %, 60 at first) sets how strongly it works. "None" takes it away.
+- Sidechain: the compressor and the gate have "Brought down by" at the head of their parameters. Choose another track, and its sound brings this track down (for example the bass under the kick). The compressor preset "Duck under the kick" is made for it.
+- Reference: "Reference" in the top band plays a song file of yours (wav, flac, mp3, ogg; ▾ ▸ "Choose a reference…") in place of your song while it plays, as loud as your song, so you can compare them. It is never exported or recorded.
+- Favorites with settings: right-click a plugin in an insert or instrument slot ▸ "Keep as a favorite with its settings…", give it a name and a category, and it shows in the shelf's "Favorites" under that category. Choosing it loads the plugin with those settings. They are kept on this PC, not in the song.
 
 ### Export
 
@@ -107,6 +119,7 @@ If you forget a key, use Help ▸ Key list. Type "Loop" or "Ctrl" in the box at 
 - Choose "Match for release" in the export to bring the loudness of the whole song to −14 LUFS (with the true peak up to −1 dBTP). The check before export shows the loudness of the whole song (LUFS) and the true peak (dBTP).
 - In "Details" of the export, you can write the song info (title, artist, picture) into the file (the picture with flac and mp3; png or jpg, up to 5 MB). The artist is remembered.
 - When the export is done, "Exported" shows the waveform and the loudness (LUFS and true peak). "Play in the PC's player" plays it right there.
+- With "Each track", the row "Master" chooses "Leave out" (at first: each file is the track alone, without the master's effects and fader) or "Go through".
 
 ### Files
 

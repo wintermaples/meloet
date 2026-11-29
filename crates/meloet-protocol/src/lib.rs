@@ -120,7 +120,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 40;
+pub const PROTOCOL_VERSION: u32 = 41;
 
 /// Screen → Rust. Intent only; Rust decides what the state becomes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4682,6 +4682,8 @@ mod tests38;
 mod tests39;
 #[cfg(test)]
 mod tests40;
+#[cfg(test)]
+mod tests41;
 // round 13 P4
 #[cfg(test)]
 mod tests_r13_p4;

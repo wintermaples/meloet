@@ -18,11 +18,6 @@ where
 }
 
 #[test]
-fn the_version() {
-    assert_eq!(PROTOCOL_VERSION, 40);
-}
-
-#[test]
 fn the_patterns_of_the_piano_roll() {
     both_ways(
         Command::PlayPattern {

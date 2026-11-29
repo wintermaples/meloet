@@ -6,8 +6,8 @@ import { fakeState } from "../src/bridge/fake";
 import { t } from "../src/text";
 
 describe("shape of protocol 40", () => {
-  it("version 40; the rows and the ▶ of the patterns are in the piano roll, no longer in the shelf", () => {
-    expect(PROTOCOL_VERSION).toBe(40);
+  it("version 40 or later; the rows and the ▶ of the patterns are in the piano roll, no longer in the shelf", () => {
+    expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(40);
     const s: AppState = fakeState();
     expect(s.pianoRoll.patterns.length).toBe(49);
     expect(s.pianoRoll.patterns[0]).toEqual({ id: "eightBeat", group: "basic", bars: 1 });

@@ -71,7 +71,7 @@ flowchart LR
 
 ## 3. The contract between Rust and the screen (report 7-3)
 
-The contract is **version 40** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`; the versions of round 12: 25-1 to 25-3, 25-37 to 25-39; 37: `TrackView::key_names` and the drum rows of a plugin that names keys, 24-16 E; 38: the status line messages `VocalsNotRecorded`, `RecordingStoppedDisk` and `AudioNotCopied`, when the files of a recording or a file brought in cannot be written, 22-7 and 22-18 A2; 39: the song dialog `DeleteRecovery` with the answers `Delete` and `Keep`, asked right after 「戻さない」, 15, and `ExportDialogView::replace`, the export dialog asks before it writes over files that are there already, 22-11, and `ArrangeView::clipboard_kind`, the kind of the first clip kept, so 「貼りつけ」 is off over a track of the other kind; 40: the drum patterns move from the shelf into the piano roll's 「パターン ▾」, `PianoRollView::patterns` and `pattern_sample`, `Command::AddPattern` and `PlayPattern` with the track whose kit plays, `StatusMessage::PatternKeysMissing`; the shelf's `ShelfSelectPattern`, `PlacePattern` and its pattern fields are gone, spec 3 P4).
+The contract is **version 41** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`; the versions of round 12: 25-1 to 25-3, 25-37 to 25-39; of round 13: 26-1; 37: `TrackView::key_names` and the drum rows of a plugin that names keys, 24-16 E; 38: the status line messages `VocalsNotRecorded`, `RecordingStoppedDisk` and `AudioNotCopied`, when the files of a recording or a file brought in cannot be written, 22-7 and 22-18 A2; 39: the song dialog `DeleteRecovery` with the answers `Delete` and `Keep`, asked right after 「戻さない」, 15, and `ExportDialogView::replace`, the export dialog asks before it writes over files that are there already, 22-11, and `ArrangeView::clipboard_kind`, the kind of the first clip kept, so 「貼りつけ」 is off over a track of the other kind; 40: the drum patterns move from the shelf into the piano roll's 「パターン ▾」, `PianoRollView::patterns` and `pattern_sample`, `Command::AddPattern` and `PlayPattern` with the track whose kit plays, `StatusMessage::PatternKeysMissing`; the shelf's `ShelfSelectPattern`, `PlacePattern` and its pattern fields are gone, spec 3 P4; 41: the shapes of round 13, 26-1).
 
 ### 3-1. Steps
 
@@ -125,12 +125,12 @@ The screen's wording is not kept in Rust. Rust sends only "the kind of text (ID)
 
 The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 
-### 3-3. The telemetry binary (version 5, little-endian)
+### 3-3. The telemetry binary (version 6, little-endian)
 
 | Offset | Type | Content |
 |---|---|---|
 | 0 | u8 | kind = 1 (telemetry) |
-| 1 | u8 | version = 5 |
+| 1 | u8 | version = 6 |
 | 2 | u16 | number of tracks n |
 | 4 | u32 | serial number |
 | 8 | u64 | the time Rust sent it (CLOCK_MONOTONIC, ns) |
@@ -139,7 +139,7 @@ The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 | 32 | u8 | last velocity (0 = none yet) |
 | 33 | u8 | sustain (value of CC 64) |
 | 34 | u8 | modulation (value of CC 1) |
-| 35 | u8 | flags (bit0: sound is running, bit1: master clipped, bit2: there is a play position) |
+| 35 | u8 | flags (bit0: sound is running, bit1: master clipped, bit2: there is a play position, bit3: the reference's bands follow the mic meters (round 13 P3)) |
 | 36 | i16 | pitch bend (−8192…8191) |
 | 38 | u16 | processing load (per mille) |
 | 40 | f32 × 2 | master peak left, right (max since the last send; 1.0 = 0 dBFS) |
@@ -159,9 +159,10 @@ The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 | 99 | u8 | 0 (spare) |
 | 100 | u8 × 24 | the master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB as 0..255 (E7) |
 | 124 | f32 × 2n | per-track peak left, right (after fader and pan) |
-| 124 + 8n | 16 × m | mic meters (one per vocal track, in track order): track id u32; input peak left, right f32 × 2 (before the fader; mono has the same value in both); flags u8 (bit0: reached 0 dB, bit1: stereo); three 0 bytes |
+| 124 + 8n | 16 × m | mic meters (one per vocal track, in track order): track id u32; input peak left, right f32 × 2 (before the fader; mono has the same value in both); +12 flags u8 (bit0: reached 0 dB, bit1: stereo, bit2: the tuner found a pitch (round 13 V9)); +13 the tuner's nearest note u8 (MIDI number, 69 = A4); +14 its cents i8 (−50..50); +15 0. Bytes 13 and 14 are 0 while bit2 is 0 |
+| 124 + 8n + 16m | u8 × 24 | only when flags bit3 is on: the reference as it is heard, in the 24 bands of byte 100 (round 13 P3) |
 
-Screen position = `tick + (Rust's now − send time) × ticks per µs`. While bit2 is 0 (sound not running yet), bytes 48–71 are 0 and the screen uses `transport.position`. Version 5 (protocol 32, round 12, 25-2) put bytes 92–123 before the tracks; every reading there is in `same_readings`, so a change in it alone is sent. The screen reads the loudness as LUFS or dBTP (`null` for none) and the reduction as dB (`ui/src/bridge/telemetry.ts`). When stopped, the transport's numbers and the play line use `transport.position` (it comes at once as a change); when moving, the telemetry position (`shownTick` in `ui/src/components/time.ts`). The layout is fixed in one place, `crates/meloet-protocol/src/telemetry.rs`.
+Screen position = `tick + (Rust's now − send time) × ticks per µs`. While bit2 is 0 (sound not running yet), bytes 48–71 are 0 and the screen uses `transport.position`. Version 5 (protocol 32, round 12, 25-2) put bytes 92–123 before the tracks; every reading there is in `same_readings`, so a change in it alone is sent. Version 6 (round 13, 26-1) gave the mic meters the tuner's bytes and added the reference's bands at the end; the tuner's reading is only on the track the input meter shows, while 「チューナー」 is on. The screen reads the loudness as LUFS or dBTP (`null` for none) and the reduction as dB (`ui/src/bridge/telemetry.ts`). When stopped, the transport's numbers and the play line use `transport.position` (it comes at once as a change); when moving, the telemetry position (`shownTick` in `ui/src/components/time.ts`). The layout is fixed in one place, `crates/meloet-protocol/src/telemetry.rs`.
 
 ### 3-4. The take content binary (version 2, little-endian)
 

@@ -12,8 +12,8 @@ Branch: each piece of work is done on its own branch made from `main` (`fea/`, `
 
 | What | Version | Where |
 |---|---|---|
-| Contract between Rust and the screen (protocol) | 40 | `crates/meloet-protocol/src/lib.rs` (`PROTOCOL_VERSION`), architecture 24-5, 24-11, 24-15, 25-1, 25-2, 25-3, 25-37, 25-38 and 25-39 |
-| Telemetry binary | 5 | architecture 3-3 and 25-2 |
+| Contract between Rust and the screen (protocol) | 41 | `crates/meloet-protocol/src/lib.rs` (`PROTOCOL_VERSION`), architecture 24-5, 24-11, 24-15, 25-1, 25-2, 25-3, 25-37, 25-38, 25-39 and 26-1 |
+| Telemetry binary | 6 | architecture 3-3, 25-2 and 26-1 |
 | Take content binary | 2 | architecture 3-4 |
 | Peaks answer | kind 4, version 1 | `crates/meloet-protocol/src/audio.rs` |
 | Lane points binary | 1 | `crates/meloet-protocol/src/automation.rs` |

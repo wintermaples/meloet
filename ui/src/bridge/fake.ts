@@ -165,6 +165,10 @@ const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, his
 const BAND_TOOLS = 32;
 const MAX_BOTTOM_OPEN = 2;
 const MIN_WINDOW = { width: 1024, height: 640 };
+/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user:2026-11-29). */
+const SHELF = 320;
+const TAB_V = 24;
+const WORK_MIN_WIDTH = MIN_WINDOW.width - TAB_V - SHELF;
 const SCALES = [100, 125];
 const BOTTOM_ORDER: Band[] = ["pianoRoll", "mixer", "history"];
 const isBottom = (b: Band) => BOTTOM_ORDER.includes(b);
@@ -185,8 +189,41 @@ export class FakeBands {
   /** Oldest first; the last one is in front. */
   side: Band[] = [];
 
-  /** Window height in px at 100 %. */
-  constructor(public height: number) {}
+  /** The sizes chosen by dragging a border (px at 100 %); "right" is the right panel's width. */
+  chosen = new Map<Band | "right", number>();
+
+  /** Window height and width in px at 100 %. */
+  constructor(
+    public height: number,
+    public width = 1280,
+  ) {}
+
+  private rightWidthMax(): number {
+    return Math.max(SHELF, this.width - TAB_V - WORK_MIN_WIDTH);
+  }
+
+  /** As Rust's `Bands::choose`: true when a size changed. */
+  choose(band: Band, size: number | null): boolean {
+    const key = isBottom(band) ? band : "right";
+    let fitted: number | null = null;
+    if (size !== null) {
+      if (!Number.isFinite(size)) return false;
+      if (isBottom(band)) {
+        if (!this.bottom.includes(band)) return false;
+        const others = this.bottom.filter((b) => b !== band).reduce((sum, b) => sum + (SMALLEST[b] ?? 0), 0);
+        const fixed = MENU + TRANSPORT + this.meterHeight() + BAND_ROW + STATUS;
+        fitted = Math.max(SMALLEST[band] ?? 0, Math.min(size, this.height - fixed - OVERVIEW - others));
+      } else {
+        if (this.side.length === 0) return false;
+        fitted = Math.min(this.rightWidthMax(), Math.max(SHELF, size));
+      }
+      fitted = Math.round(fitted * 100) / 100;
+    }
+    if ((this.chosen.get(key) ?? null) === fitted) return false;
+    if (fitted === null) this.chosen.delete(key);
+    else this.chosen.set(key, fitted);
+    return true;
+  }
 
   private meterHeight(): number {
     return this.bottom.length === 0 ? METER_FULL : METER_SLIM;
@@ -256,7 +293,9 @@ export class FakeBands {
     // Newest first: it grows first.
     for (const band of [...this.bottom].reverse()) {
       const smallest = SMALLEST[band] ?? 0;
-      const grow = Math.max(0, Math.min(spare, (LARGEST[band] ?? smallest) - smallest));
+      const chosen = this.chosen.get(band);
+      const want = chosen === undefined ? (LARGEST[band] ?? smallest) : Math.max(chosen, smallest);
+      const grow = Math.max(0, Math.min(spare, want - smallest));
       spare -= grow;
       heights.set(band, smallest + grow);
     }
@@ -266,16 +305,21 @@ export class FakeBands {
       heights.set(only, Math.max(BAND_TOOLS, heights.get(only)! + spare));
     }
     const arrangeHeight = OVERVIEW + Math.max(0, spare);
+    const lower = BOTTOM_ORDER.filter((b) => heights.has(b));
+    const rightWidthMax = this.rightWidthMax();
     return {
       meter: this.meterHeight() === METER_FULL ? "full" : "slim",
       arrangeHeight,
       arrangeOverview: arrangeHeight < rows,
-      lower: BOTTOM_ORDER.filter((b) => heights.has(b)).map((band) => ({ band, height: heights.get(band)! })),
+      lower: lower.map((band) => ({ band, height: heights.get(band)! })),
       rightOpen: [...this.side],
       rightFront: this.side.at(-1) ?? null,
       showBackHint: this.bottom.length > 0,
       lyricsLane: false,
       lyricsStrip: false,
+      lowerSmallest: lower.map((b) => SMALLEST[b] ?? 0),
+      rightWidth: Math.min(rightWidthMax, Math.max(SHELF, this.chosen.get("right") ?? SHELF)),
+      rightWidthMax,
     };
   }
 }
@@ -2608,7 +2652,7 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   const unfit = def.screen ? unfitScales(def.screen) : [];
   const asked = scale ?? def.scale ?? 100;
   const s = SCALES.includes(asked) && !unfit.includes(asked) ? asked : 100;
-  const bands = new FakeBands((viewport.height * 100) / s);
+  const bands = new FakeBands((viewport.height * 100) / s, (viewport.width * 100) / s);
   for (const b of def.bands ?? []) bands.toggle(b);
   def.setup(state);
   state.workspace.scale = s;
@@ -6071,6 +6115,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   const choosable = outputs.list.filter((o) => o.unusable === null).map((o) => o.id);
   let notice = isNotice(state.status.message) && command.type === "setViewport" ? state.status.message : null;
   const fitWindow = (scale?: number) => {
+    bands.width = (ws.viewportWidth * 100) / ws.scale;
     const folded = bands.setHeight((ws.viewportHeight * 100) / ws.scale);
     if (folded) notice = scale ? { id: "bandFoldedScale", scale, band: folded } : { id: "bandFoldedWindowLow", band: folded };
   };
@@ -6182,6 +6227,10 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     }
     case "goArrange":
       bands.goArrange();
+      break;
+    // Round 13 (user:2026-11-29): a setting, not a step.
+    case "setBandSizes":
+      for (const { band, size } of command.sizes) bands.choose(band, size);
       break;
     case "back":
       if (plugins.stoppedOpen) plugins.stoppedOpen = false;
@@ -6347,7 +6396,7 @@ export function createFakeTransport(initial?: AppState): Transport {
   if (urlTheme) state.workspace.theme = urlTheme;
   const urlLanguage = initial ? null : languageFromUrl();
   if (urlLanguage) state.workspace.language = urlLanguage;
-  const bands = scene?.bands ?? new FakeBands((state.workspace.viewportHeight * 100) / state.workspace.scale);
+  const bands = scene?.bands ?? new FakeBands((state.workspace.viewportHeight * 100) / state.workspace.scale, (state.workspace.viewportWidth * 100) / state.workspace.scale);
   if (!scene) for (const l of state.workspace.layout.lower) bands.bottom.push(l.band);
   if (!scene) bands.side = [...state.workspace.layout.rightOpen];
   const rest = isNotice(state.status.message) || isShelfMessage(state.status.message) ? null : state.status.message;

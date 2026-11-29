@@ -63,6 +63,8 @@ pub struct Settings {
     pub pack_fetch: bool,
     /// 「チューナー」 of the input meter (round 13, V9; `Command::SetTuner`).
     pub tuner: bool,
+    /// The sizes chosen by dragging borders (user:2026-11-29; `Command::SetBandSizes`).
+    pub panes: crate::layout::PaneSizes,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -225,6 +227,7 @@ impl Default for Settings {
             sound: SoundSettings::default(),
             pack_fetch: false,
             tuner: false,
+            panes: crate::layout::PaneSizes::default(),
         }
     }
 }
@@ -313,6 +316,8 @@ struct OnDisk {
     pack_fetch: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     tuner: bool,
+    #[serde(default, skip_serializing_if = "crate::layout::PaneSizes::is_empty")]
+    pane_sizes: crate::layout::PaneSizes,
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -483,6 +488,7 @@ pub fn load(dir: &Path) -> Settings {
             check_updates: disk.check_updates,
             pack_fetch: disk.pack_fetch,
             tuner: disk.tuner,
+            panes: disk.pane_sizes.usable(),
             fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
                 disk.fixed_velocity
             } else {
@@ -593,6 +599,7 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         measured_latency_2: settings.sound.measured.clone(),
         pack_fetch: settings.pack_fetch,
         tuner: settings.tuner,
+        pane_sizes: settings.panes,
     };
     let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
     text.push('\n');
@@ -605,6 +612,9 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
     std::fs::rename(&temporary, dir.join(FILE_NAME))?;
     crate::songfile::sync_dir(dir)
 }
+
+#[cfg(test)]
+mod panes_tests;
 
 #[cfg(test)]
 const TEMP_PREFIX: &str = "meloet-core-test-";
@@ -736,6 +746,12 @@ mod tests {
             },
             pack_fetch: true,
             tuner: true,
+            panes: crate::layout::PaneSizes {
+                piano_roll: Some(400.0),
+                mixer: None,
+                history: Some(300.5),
+                right: Some(480.0),
+            },
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -823,6 +839,7 @@ mod tests {
                 sound: SoundSettings::default(),
                 pack_fetch: false,
                 tuner: false,
+                panes: crate::layout::PaneSizes::default(),
             }
         );
     }

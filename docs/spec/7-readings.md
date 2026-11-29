@@ -1227,3 +1227,18 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Loading | Load, then the state is put in, then the plugin plays (the state is in before the first sound). A refused state counts as a failed load. | the developers' decision |
 | Known limits | No limit on the number (file size; the file is written on the core thread). No time limit on asking a plugin for its state. CSS subgrid not checked on WebKitGTK. | the developers' note |
 | Wording | 「お気に入りの名前」 (`favorite.nameLabel`), 「カテゴリの名前」 (`favorite.categoryLabel`), 「「{name}」をお気に入りに残しました」 (`msg.pluginFavoriteKept`). | builder:2026-11-29 |
+
+### Dragged borders (user:2026-11-29)
+
+| Where | Rule | Basis |
+|---|---|---|
+| Which borders | The one under the arrange, the one between two open lower bands, and the left border of the right panel. The request named the shelf's right border; the shelf is on the right rail (spec 3), so the border it has toward the arrange is its left one, which it shares with the params panel. | the developers' reading of user:2026-11-29 |
+| One width for the right panel | The shelf and the params panel share one place and one border (spec 3), so they share one chosen width: bringing the other one to the front does not move the arrange's edge. | the developers' decision |
+| The strip that takes the pointer | `space.1` deep, lying just inside the band or panel it sizes (the top of a lower band, the left edge of the right panel), so the scroll bars at the arrange's bottom and right edges stay whole. It takes no room. The pointer has the OS shapes `row-resize` and `col-resize` (spec 2: other cursors use the OS shapes). | the developers' decision |
+| Hover and held | No look in the spec or the mocks: while hovered or held, the strip's first hair line is `color.gray.8`, the border of spec 2's hover. | spec 2 (hover) |
+| While dragging | The arrange and the bands (or the panel) are drawn at the dragged sizes, once a frame, in whole px at 100 %. The arrange keeps its form (the overview or track rows) until the release, so no WebGL region comes or goes during a drag; Rust decides the form for the released height. | the developers' decision |
+| The release | Keeps the heights of every open lower band as shown, not only the two at the border: the newest band grows first, so a band left automatic would take the room given to the arrange. A band can so keep a height it was given in a lower window; a double click gives the automatic heights back. Nothing is sent when nothing moved. | the developers' decision |
+| The double click | On either border of the lower bands: every open lower band to its automatic height. On the panel's border: the automatic width. | the developers' decision |
+| Heights | A chosen height may be more than the spec's largest (the undo history, 248 smallest and largest, could not change otherwise), never less than its smallest, and never more than fits with the arrange at 40 and the other band at its smallest. | the developers' reading of user:2026-11-29 |
+| Widths | From `size.shelf` up to where the arrange keeps 680 (1024 − 24 − 320: its width in the smallest window with a panel open). | the developers' reading of user:2026-11-29 |
+| Known limit | While the lyrics strip is shown (round 13 V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. | the developers' note |

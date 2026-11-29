@@ -17,6 +17,8 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
+  import { metrics } from "../metrics.svelte";
+  import { shownRightWidth } from "../panes.svelte";
   import { stripName, stripSlots } from "../mixer/stripName";
   import { formatName, soundNameText } from "../sounds";
   import { openShelf } from "../tracks.svelte";
@@ -84,7 +86,7 @@
   });
 </script>
 
-<aside class="panel" data-band="params" data-test="params">
+<aside class="panel" style:width="{metrics.scaled(shownRightWidth(current.state!.workspace.layout))}px" data-band="params" data-test="params">
   <button class="m-plain head m-focus-in" onclick={onfold} data-test="rail-fold">
     <span class="m-hi">▾</span>
     <span class="m-name">{t("band.params")}</span>
@@ -178,7 +180,6 @@
 
 <style>
   .panel {
-    width: var(--size-shelf);
     flex-shrink: 0;
     min-height: 0;
     display: flex;

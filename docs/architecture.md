@@ -3175,4 +3175,4 @@ The owner (user:2026-11-29) heard the fixed notes of V5 and of 「音程を寄�
 
 ## 27. Round 14
 
-The owner chose 39 items from the proposal for intermediate and advanced users (user:2026-11-29), and the track limit of 1024 (speed promised up to 128). Protocol 42 for the whole round. Each item has its own section below.
+The owner chose 38 items from the proposal for intermediate and advanced users (user:2026-11-29), and the track limit of 1024 (speed promised up to 128). Protocol 42 for the whole round. Each item has its own section below.

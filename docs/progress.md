@@ -570,14 +570,14 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 
 ### Round 14 (2026-11-29, `fea/round14`)
 
-The owner chose 39 items from the proposal page for intermediate and advanced users (the claude.ai page "meloet 機能提案 中級〜上級", the JSON pasted on 2026-11-29): R1 R2 R4 R5 R8 R9, E1 E2 E3 E4 E7 E11 E12, M1 M3 M5 M7 M10 M11 M12, K1, F1 F2 F3 F5, X1 X2 X3 X4 X6 X7, AI1 AI2 AI3 AI4, N1 N2 N7, O2; and the track limit raised from 64 to 1024, with speed promised up to 128 tracks (user:2026-11-29). Rules: spec 3, "Rules added in round 14". Readings and made-up texts: spec 7, A-33. How each is built: architecture chapter 27. Protocol 42 for the whole round.
+The owner chose 38 items from the proposal page for intermediate and advanced users (the claude.ai page "meloet 機能提案 中級〜上級", the JSON pasted on 2026-11-29): R1 R2 R4 R5 R8 R9, E1 E2 E3 E4 E7 E11 E12, M1 M3 M5 M7 M10 M11 M12, K1, F1 F2 F3 F5, X1 X2 X3 X4 X6 X7, AI1 AI3 AI4, N1 N2 N7, O2 (AI2, stem separation, was chosen and then taken back, user:2026-11-29); and the track limit raised from 64 to 1024, with speed promised up to 128 tracks (user:2026-11-29). Rules: spec 3, "Rules added in round 14". Readings and made-up texts: spec 7, A-33. How each is built: architecture chapter 27. Protocol 42 for the whole round.
 
 Order (the lead's decision, by what each stands on):
 1. Wave 1, foundations and small ones: the track limit (1024, measured at 128); E7 the chord lane (R2 and AI1 read it); F1 the command palette (F2 and F5 sit on it); E2 automation curves and shapes; X1 MIDI files from the screen.
 2. Wave 2: E3 warp (E4 and X3 stand on its onsets); M1 sends and buses (changes spec 3's two sends; the song file shape grows); M7 freeze (X7 shares its baked sound); R1 several tracks recorded at once; M11 level-matched A/B, with the one "listen-only other state" that M10, AI3 and K1 use; F2.
 3. Wave 3: E4, X3, M3, M5, M10, K1, R2, R4, R5.
 4. Wave 4: R8, R9, N1, N2, E1, E11, E12, M12, O2, F3, F5, X2, X4, X6, X7.
-5. Wave 5, the AI link: AI1, AI2 (the stem model's license and size first), AI3, AI4, N7.
+5. Wave 5, the AI link: AI1, AI3, AI4, N7.
 
 ## 7. Notes for Windows and Mac
 

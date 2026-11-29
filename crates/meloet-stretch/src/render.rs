@@ -2,7 +2,7 @@
 
 use crate::fix::{Fix, fix_curve};
 use crate::pitch::{PitchTrack, track_pitch};
-use crate::psola::{margin, shift_voice};
+use crate::psola::{VoiceWay, margin, shift_voice_as};
 use crate::tune::{Tune, TuneCurve, tune_curve};
 use crate::{Error, Follower, Stretcher, TONALITY_LIMIT_HZ};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -290,15 +290,18 @@ where
 /// Frames per read of [`render_voice`].
 const VOICE_CHUNK: usize = 16_384;
 
-/// 「音程を直す」 and 「音程を寄せる」 of a clip that plays its file at the file's own speed and
-/// pitch (frame `j` of the clip is file frame `file_frame + j`), made by the voice's own engine
-/// ([`shift_voice`]) and not by the stretcher: only the voiced parts whose pitch moves are
-/// made again, everything else is the file's samples.
+/// 「音程を直す」 and 「音程を寄せる」 of a clip that plays its file at the file's own speed
+/// (frame `j` of the clip is file frame `file_frame + j`), made by the voice's own engine
+/// ([`crate::shift_voice`]) and not by the stretcher: only the voiced parts whose pitch moves
+/// are made again, everything else is the file's samples.
 ///
 /// The pitch is looked for only where it is needed: with fixes alone, around each fix (a
-/// take with one moved note is made in a moment, however long it is); with a tune, all along.
+/// take with one moved note is made in a moment, however long it is); with a tune or a
+/// transpose, all along.
 ///
-/// - `tune`: its `transpose` must be 0.0.
+/// - `transpose`: what the clip as a whole is moved by, in semitones (`tune.transpose` when
+///   there is a tune). Every voiced part moves by it and by the curve; what has no pitch
+///   (consonants, breath, silence) is the file's samples still.
 /// - `read`, `write`, `progress`, `cancel`: as for [`render`]. The frames of the clip, and
 ///   about 0.06 s before and after, are held in memory at once.
 #[allow(clippy::too_many_arguments)]
@@ -309,6 +312,43 @@ pub fn render_voice<R, W, E>(
     sample_rate: u32,
     fixes: &[Fix],
     tune: Option<&Tune>,
+    transpose: f32,
+    read: R,
+    write: W,
+    progress: impl FnMut(u8),
+    cancel: &AtomicBool,
+) -> Result<(), RenderError<E>>
+where
+    R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
+    W: FnMut(&[&[f32]]) -> Result<(), E>,
+{
+    render_voice_as(
+        VoiceWay::PRODUCT,
+        channels,
+        out_frames,
+        file_frame,
+        sample_rate,
+        fixes,
+        tune,
+        transpose,
+        read,
+        write,
+        progress,
+        cancel,
+    )
+}
+
+/// [`render_voice`] made another way than the product's.
+#[allow(clippy::too_many_arguments)]
+pub fn render_voice_as<R, W, E>(
+    way: VoiceWay,
+    channels: usize,
+    out_frames: u64,
+    file_frame: i64,
+    sample_rate: u32,
+    fixes: &[Fix],
+    tune: Option<&Tune>,
+    transpose: f32,
     mut read: R,
     mut write: W,
     mut progress: impl FnMut(u8),
@@ -319,6 +359,11 @@ where
     W: FnMut(&[&[f32]]) -> Result<(), E>,
 {
     progress(0);
+    let transpose = if transpose.is_finite() {
+        transpose
+    } else {
+        0.0
+    };
     let p = |j: u64| file_frame as f64 + j as f64;
     let track = voice_pitch(
         channels,
@@ -326,7 +371,7 @@ where
         file_frame,
         sample_rate,
         fixes,
-        tune.is_some(),
+        tune.is_some() || transpose != 0.0,
         &mut read,
         |part| progress((part * f64::from(LISTEN_PERCENT)) as u8),
         cancel,
@@ -357,12 +402,13 @@ where
         progress(LISTEN_PERCENT + (at as f64 / frames as f64 * 20.0) as u8);
     }
 
-    let whole = shift_voice(
+    let whole = shift_voice_as(
+        way,
         &mut audio,
         first,
         sample_rate,
         track,
-        |frame| curve.at(frame - file_frame as f64),
+        |frame| transpose + curve.at(frame - file_frame as f64),
         |part| progress(40 + (part * 40.0) as u8),
         cancel,
     );

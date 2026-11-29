@@ -261,6 +261,89 @@ fn a_take_with_fixes_is_made_with_the_fixed_note_moved_and_the_other_as_it_was()
     assert!((1200.0 * (stayed / 330.0).log2()).abs() < 10.0, "{stayed}");
 }
 
+#[test]
+fn a_clip_moved_as_a_whole_with_a_fix_is_made_by_the_voices_engine() {
+    use meloet_stretch::Fix;
+    let mut rig = Rig::new("maker-voice-whole");
+    // A click in the silence, a second at 220 Hz, a second at 330 Hz.
+    let mut file = vec![0.0f32; 24_000];
+    add_click(&mut file, 12_000);
+    file.extend(voice(48_000, 220.0));
+    file.extend(voice(48_000, 330.0));
+    let uid = rig.file(1, &file);
+    let song = steady(12_000);
+    // Two semitones up as a whole, the voice keeping its character; the first note one more.
+    let both = MadePlan {
+        fixes: vec![Fix {
+            from: 24_000.0,
+            to: 72_000.0,
+            semitones: 1.0,
+            flatten: 0.0,
+        }],
+        ..plan(uid, 1, &song, None, (0, 5 * 1_920), 2.0)
+    };
+    assert!(both.keep_formant);
+    assert_eq!(both.voice_frame(), Some(0));
+    rig.want(&[&both]);
+    rig.until_ready(both.key);
+    let made = rig.made(&both.key);
+    assert_eq!(made.len(), 120_000);
+    let first = peak_hz(&made[33_600..62_400], 200.0, 300.0);
+    let second = peak_hz(&made[81_600..110_400], 300.0, 420.0);
+    println!("the fixed note {first:.2} Hz, the other {second:.2} Hz");
+    let want = (220.0 * 2f64.powf(3.0 / 12.0), 330.0 * 2f64.powf(2.0 / 12.0));
+    assert!((1200.0 * (first / want.0).log2()).abs() < 10.0, "{first}");
+    assert!((1200.0 * (second / want.1).log2()).abs() < 10.0, "{second}");
+    // What has no pitch is the file's samples: the stretcher would not leave them so.
+    assert_eq!(made[..20_000], file[..20_000]);
+    // With 「声の感じを保つ」 off the stretcher makes it.
+    let plain = MadePlan {
+        keep_formant: false,
+        ..both.clone()
+    };
+    assert_eq!(plain.voice_frame(), None);
+}
+
+#[test]
+fn a_moved_note_is_made_before_the_wait_of_the_stretcher_is_over() {
+    use meloet_stretch::Fix;
+    let mut rig = Rig::new("maker-voice-wait");
+    let mut file = vec![0.0f32; 12_000];
+    file.extend(voice(36_000, 220.0));
+    let uid = rig.file(1, &file);
+    let song = steady(12_000);
+    // At the play line a clip for the stretcher; four bars on, a clip with a moved note.
+    let pitched = MadePlan {
+        keep_formant: false,
+        ..plan(uid, 1, &song, None, (0, BAR / 2), 2.0)
+    };
+    let fixed = MadePlan {
+        fixes: vec![Fix {
+            from: 12_000.0,
+            to: 48_000.0,
+            semitones: 1.0,
+            flatten: 0.0,
+        }],
+        ..plan(uid, 2, &song, None, (4 * BAR, 4 * BAR + BAR / 2), 0.0)
+    };
+    assert!(fixed.voice_frame().is_some() && pitched.voice_frame().is_none());
+    let asked = Instant::now();
+    rig.want(&[&pitched, &fixed]);
+    let seen = rig.until_ready(fixed.key);
+    assert!(asked.elapsed() >= SETTLE_VOICE, "it waits a moment");
+    assert!(
+        !seen
+            .iter()
+            .any(|n| matches!(n, MadeNews::Ready(keys) if keys.contains(&pitched.key))),
+        "the nearer clip waits longer: {seen:?}"
+    );
+    rig.until_ready(pitched.key);
+    assert!(
+        asked.elapsed() >= SETTLE,
+        "the stretcher's wait is as it was"
+    );
+}
+
 /// A click: a few milliseconds of a decaying 3 kHz burst starting at `at`.
 fn add_click(buf: &mut [f32], at: usize) {
     for i in 0..96 {

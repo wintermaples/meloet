@@ -125,11 +125,15 @@ impl MadePlan {
 
     /// The first frame of the file, for a plan that is made by the voice's own engine
     /// (`meloet_stretch::render_voice`) and not by the stretcher: 「音程を寄せる」 or 「音程を
-    /// 直す」 of a clip that plays its file at the file's own speed and pitch.
+    /// 直す」 of a clip that plays its file at the file's own speed. A clip that is moved as
+    /// a whole as well is among them while 「声の感じを保つ」 is on: the engine moves the
+    /// voiced parts by all of it and keeps the character. With it off the character is to
+    /// move with the pitch, which only the stretcher does.
     pub fn voice_frame(&self) -> Option<i64> {
         let curved = self.tune.is_some() || !self.fixes.is_empty();
+        let kept = self.semitones == 0.0 || self.keep_formant;
         match self.place {
-            Place::Straight { file_frame } if curved && self.semitones == 0.0 => Some(file_frame),
+            Place::Straight { file_frame } if curved && kept => Some(file_frame),
             _ => None,
         }
     }
@@ -207,6 +211,7 @@ pub fn plan_take(
     }
     // The formant step does nothing while the pitch stays.
     let keep_formant = shape.keep_formant && (pitched || tune.is_some() || fixed);
+    let semitones = f32::from(shape.semitones) + f32::from(shape.cents) / 100.0;
     let rate = f64::from(sample_rate);
     let to_rate = rate / f64::from(take.source.sample_rate.max(1));
     let fixes: Vec<Fix> = (take.fixes.iter())
@@ -232,13 +237,14 @@ pub fn plan_take(
     key.int(i64::from(shape.semitones));
     key.int(i64::from(shape.cents));
     key.int(i64::from(keep_formant));
-    // Only a transposed clip has this in its key.
-    if pitched {
+    // The voice's own engine makes it (as `MadePlan::voice_frame` says): it keeps the
+    // character of the voice whatever the clip says.
+    let voice = sync.is_none() && (tune.is_some() || fixed) && (semitones == 0.0 || keep_formant);
+    // Only a transposed clip the stretcher makes has this in its key.
+    if pitched && !voice {
         key.bytes(b"tonality");
         key.int(i64::from(TONALITY_LIMIT_HZ.to_bits()));
     }
-    // The voice's own engine keeps the character of the voice whatever the clip says.
-    let voice = !pitched && sync.is_none() && (tune.is_some() || fixed);
     let place = match sync {
         None => {
             key.bytes(b"straight");
@@ -325,7 +331,7 @@ pub fn plan_take(
         frames,
         place,
         file_end: feed.file_end,
-        semitones: f32::from(shape.semitones) + f32::from(shape.cents) / 100.0,
+        semitones,
         keep_formant,
         tune,
         fixes,

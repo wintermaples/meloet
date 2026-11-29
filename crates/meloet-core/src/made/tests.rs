@@ -342,7 +342,7 @@ fn a_take_with_fixes_is_made_and_its_fixes_are_in_the_key() {
 }
 
 #[test]
-fn a_voice_at_its_own_speed_and_pitch_is_made_by_its_own_engine() {
+fn a_voice_at_its_own_speed_is_made_by_its_own_engine() {
     use meloet_model::{BlobFix, ScaleMode, fix_pitch, set_clip_tune_strength};
     let (doc, track) = ramped();
     let (doc, clip) = record(&doc, track, BAR, BAR);
@@ -362,13 +362,28 @@ fn a_voice_at_its_own_speed_and_pitch_is_made_by_its_own_engine() {
         let (_, c) = doc.clip(clip).unwrap();
         let feed = feed_clip(&TempoMap::new(&doc.timeline), RATE, c).unwrap();
         assert_eq!(made.voice_frame(), Some(feed.file_frame));
-        // Transposed as well, the stretcher makes all of it; that is other audio.
+        // Moved as a whole as well, the voice's engine moves it by all of that; that is
+        // other audio.
         let up = set_clip_semitones(doc, clip, 2).unwrap().doc;
         let pitched = plan_of(&up, clip, RATE).unwrap();
-        assert_eq!(pitched.voice_frame(), None);
+        assert_eq!(pitched.voice_frame(), Some(feed.file_frame));
+        assert_eq!((pitched.semitones, pitched.keep_formant), (2.0, true));
         assert_ne!(pitched.key, made.key);
         let cents = set_clip_cents(doc, clip, 10).unwrap().doc;
-        assert_eq!(plan_of(&cents, clip, RATE).unwrap().voice_frame(), None);
+        let fine = plan_of(&cents, clip, RATE).unwrap();
+        assert_eq!(fine.voice_frame(), Some(feed.file_frame));
+        assert!(fine.key != made.key && fine.key != pitched.key);
+        // With 「声の感じを保つ」 off the character is to move with the pitch: the stretcher
+        // makes all of it, and that is other audio again.
+        let plain = set_clip_keep_formant(&up, clip, false).unwrap().doc;
+        let plain = plan_of(&plain, clip, RATE).unwrap();
+        assert_eq!(plain.voice_frame(), None);
+        assert_ne!(plain.key, pitched.key);
+        // Off while the clip is not moved as a whole: the voice's engine, which keeps the
+        // character whatever is said.
+        let off = set_clip_keep_formant(doc, clip, false).unwrap().doc;
+        let off = plan_of(&off, clip, RATE).unwrap();
+        assert_eq!(off.voice_frame(), Some(feed.file_frame));
     }
     // Stretched to the song as well: the stretcher.
     let (e, _) = set_source_tempo(&fixed, clip, tempo(12_000)).unwrap();

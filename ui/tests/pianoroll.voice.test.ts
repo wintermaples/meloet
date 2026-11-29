@@ -7,7 +7,7 @@ import type { ClipView, Command } from "../src/bridge/types";
 import { decodeVoice, encodeVoice, KEEP_VOICES, VoiceStore, type Voice } from "../src/bridge/voice";
 import { clipFrameAt, cachedSourceMap, followClipOf } from "../src/components/arrange/follow";
 import type { RollGeom } from "../src/components/pianoroll/geom";
-import { blobsInBox, clipTickAt, dragCents, fixedNote, hitBlob, layoutVoice, movedCents, noteMidY, VoiceDrag, type VoiceLayout } from "../src/components/pianoroll/voice";
+import { blobsInBox, centsToKey, clipTickAt, dragFix, dragFixCents, fixedNote, hitBlob, layoutVoice, movedCents, noteMidY, VoiceDrag, type VoiceLayout } from "../src/components/pianoroll/voice";
 import { TempoMap } from "../src/time/tempoMap";
 
 const BAR = 7680;
@@ -142,11 +142,35 @@ describe("the voice laid in the song", () => {
     // Half of the wobble of 0.2 stays, and the note is a semitone down.
     expect(fixedNote(62.6, second, null)).toBeCloseTo(62.4 + 0.1 - 1, 5);
     expect(fixedNote(61, null, null)).toBe(61);
-    const moving = { froms: new Set([23760]), cents: 250 };
+    const moving = { froms: new Set([23760]), change: { kind: "move", cents: 250 } } as const;
     expect(movedCents(first, moving)).toBe(250);
     expect(movedCents(second, moving)).toBe(-100);
-    expect(movedCents(second, { froms: new Set([71760]), cents: -5000 })).toBe(-1200);
+    expect(movedCents(second, { froms: new Set([71760]), change: { kind: "move", cents: -5000 } })).toBe(-1200);
+    expect(movedCents(first, { froms: new Set([23760]), change: null })).toBe(0);
     expect(fixedNote(59.7, first, moving)).toBeCloseTo(62.2, 5);
+  });
+
+  it("a drag without Shift puts each blob on its nearest key, then moves it by the rows", () => {
+    const l = layoutVoice(voice(), clipOf(), song);
+    const [first, second] = l.blobs as [VoiceLayout["blobs"][0], VoiceLayout["blobs"][0]];
+    const both = new Set([23760, 71760]);
+    // 59.7 is 30 cents under C; the second sounds at 61.4, 40 over C♯. A row up: C♯ and D.
+    const up = { froms: both, change: { kind: "toKey", semitones: 1 } } as const;
+    expect([movedCents(first, up), movedCents(second, up)]).toEqual([130, -40]);
+    expect(fixedNote(59.7, first, up)).toBeCloseTo(61, 5);
+    // Each blob's line moves with it; the wobble that is left stays around the key.
+    expect(fixedNote(62.6, second, up)).toBeCloseTo(62 + 0.1, 5);
+    expect(movedCents(first, { froms: both, change: { kind: "toKey", semitones: 20 } })).toBe(1200);
+    expect(movedCents(second, { froms: both, change: { kind: "toKey", semitones: -20 } })).toBe(-1200);
+
+    // As Rust counts it: the f32 59.7 moved 80 cents is a hair over halfway, so C♯; exactly halfway, the lower key.
+    expect(centsToKey(Math.fround(59.7) + 0.8)).toBe(50);
+    expect(centsToKey(59.5)).toBe(-50);
+    expect(centsToKey(-0.5)).toBe(-50);
+    expect(Object.is(centsToKey(61), 0)).toBe(true);
+    const half = layoutVoice({ ...voice(), blobs: [{ from: 23760, to: 71760, note: 59.5, cents: 0, flatten: 0 }] }, clipOf(), song).blobs[0]!;
+    const at = (semitones: number) => movedCents(half, { froms: both, change: { kind: "toKey", semitones } });
+    expect([at(0), at(2)]).toEqual([-50, 150]);
   });
 });
 
@@ -193,14 +217,17 @@ describe("the mouse over the blobs", () => {
     expect(blobsInBox(layout, g, 0, 0, 800, 100)).toEqual([]);
   });
 
-  it("a drag moves by semitones, with Shift by 10 cents, an octave at most", () => {
-    expect(dragCents(-16, 16, false)).toBe(100);
-    expect(dragCents(-7, 16, false)).toBe(0);
-    expect(dragCents(41, 16, false)).toBe(-300);
-    expect(dragCents(-7, 16, true)).toBe(40);
-    expect(dragCents(1.7, 16, true)).toBe(-10);
-    expect(dragCents(-1000, 16, false)).toBe(1200);
-    expect(Object.is(dragCents(0.1, 16, false), 0)).toBe(true);
+  it("a drag moves by rows of a semitone onto the keys, with Shift by 1 cent, an octave at most", () => {
+    expect(dragFix(-16, 16, false)).toEqual({ kind: "toKey", semitones: 1 });
+    expect(dragFix(-7, 16, false)).toBeNull();
+    expect(dragFix(41, 16, false)).toEqual({ kind: "toKey", semitones: -3 });
+    expect(dragFix(-7, 16, true)).toEqual({ kind: "move", cents: 44 });
+    expect(dragFix(1.7, 16, true)).toEqual({ kind: "move", cents: -11 });
+    expect(dragFix(0.07, 16, true)).toBeNull();
+    expect(dragFix(-1000, 16, false)).toEqual({ kind: "toKey", semitones: 12 });
+    expect(dragFix(1000, 16, true)).toEqual({ kind: "move", cents: -1200 });
+    expect(dragFix(0.1, 16, false)).toBeNull();
+    expect([dragFixCents(dragFix(41, 16, false)), dragFixCents(dragFix(-7, 16, true)), dragFixCents(null)]).toEqual([-300, 44, 0]);
   });
 
   it("a click chooses one blob, Shift adds and takes away, a click on nothing lets go", () => {
@@ -252,15 +279,21 @@ describe("the mouse over the blobs", () => {
     expect(r.drag.move(first.x + 1, first.y - 1, none)).toBe(false);
     expect(r.drag.moving()).toBeNull();
     expect(r.drag.move(first.x, first.y - 30, none)).toBe(true);
-    expect(r.drag.moving()).toEqual({ froms: new Set([23760, 71760]), cents: 200 });
+    expect(r.drag.moving()).toEqual({ froms: new Set([23760, 71760]), change: { kind: "toKey", semitones: 2 } });
     // The same row again: nothing to draw.
     expect(r.drag.move(first.x + 3, first.y - 31, none)).toBe(false);
     expect(r.drag.move(first.x, first.y - 30, shift)).toBe(true);
-    expect(r.drag.moving()?.cents).toBe(190);
+    expect(r.drag.moving()?.change).toEqual({ kind: "move", cents: 188 });
+    expect(r.drag.move(first.x + 3, first.y - 30, shift)).toBe(false);
     expect(r.sent).toEqual([]);
-    expect(r.drag.up()).toEqual({ type: "fixPitch", clip: 30, take: 31, blobs: [23760, 71760], change: { kind: "move", cents: 190 } });
+    expect(r.drag.up()).toEqual({ type: "fixPitch", clip: 30, take: 31, blobs: [23760, 71760], change: { kind: "move", cents: 188 } });
     expect(r.sent.length).toBe(1);
     expect(r.selected()).toEqual([23760, 71760]);
+    // Without Shift on release: each onto its key, and the rows.
+    r.drag.down(first.x, first.y, none);
+    r.drag.move(first.x, first.y + 20, none);
+    expect(r.drag.up()).toEqual({ type: "fixPitch", clip: 30, take: 31, blobs: [23760, 71760], change: { kind: "toKey", semitones: -1 } });
+    expect(r.sent.length).toBe(2);
 
     r.drag.down(first.x, first.y, none);
     r.drag.move(first.x, first.y + 40, none);
@@ -270,8 +303,9 @@ describe("the mouse over the blobs", () => {
     r.drag.down(first.x, first.y, none);
     r.drag.move(first.x, first.y + 40, none);
     r.drag.move(first.x, first.y + 3, none);
+    expect(r.drag.moving()).toEqual({ froms: new Set([23760, 71760]), change: null });
     expect(r.drag.up()).toBeNull();
-    expect(r.sent.length).toBe(1);
+    expect(r.sent.length).toBe(2);
     expect(r.selected()).toEqual([23760, 71760]);
   });
 
@@ -327,6 +361,14 @@ describe("the fake's fixPitch", () => {
     // To the scale (C major): the first note was sung 18 cents under A and is two semitones up, at B less 18 cents.
     await fix(take, { kind: "toScale" });
     expect(decodeVoice(await transport.voicePitch(state.pianoRoll.voice!.take)).blobs[0]!.cents).toBe(200 + Math.round((59 - first.note - 2) * 100));
+    // A drag a row up: from B onto C, whatever cents it was off by; the third blob, moved down, comes up onto its key too.
+    const third = got.blobs[2]!;
+    await transport.send({ type: "fixPitch", clip: view.clip, take: state.pianoRoll.voice!.take, blobs: [first.from, third.from], change: { kind: "toKey", semitones: 1 } });
+    const onKeys = decodeVoice(await transport.voicePitch(state.pianoRoll.voice!.take)).blobs;
+    expect(state.song.undoCount).toBe(undo + 3);
+    expect(Math.abs(first.note + onKeys[0]!.cents / 100 - 60)).toBeLessThanOrEqual(0.005);
+    const heard = third.note + third.cents / 100;
+    expect(Math.abs(third.note + onKeys[2]!.cents / 100 - (Math.round(heard) + 1))).toBeLessThanOrEqual(0.005);
 
     fakeVoiceTake(500, 96000);
     expect(decodeVoice(fakeVoicePitch(500)).blobs.every((b) => b.cents === 0 && b.flatten === 0)).toBe(true);

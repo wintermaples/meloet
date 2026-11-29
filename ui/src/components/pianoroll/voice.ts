@@ -1,11 +1,11 @@
 // 「音程を直す」 in the piano roll (round 13, V5): the voice of a vocal clip laid on the song's ticks and the key rows,
 // and the mouse over its blobs. Does not know the DOM.
-// A blob is chosen like a note (click, Shift, a box). Dragging the chosen blobs up or down moves them by rows of a
-// semitone (with Shift by 10 cents); while moving only the look changes, and one intent is sent on release. Esc goes
-// back to before moving. Which blobs are chosen is the screen's own (they are named by the file frame they start at,
-// which stays the same through every fix).
+// A blob is chosen like a note (click, Shift, a box). Dragging the chosen blobs up or down puts each on its nearest key
+// and moves it by rows of a semitone (with Shift, steps of 1 cent are added to each); while moving only the look
+// changes, and one intent is sent on release. Esc goes back to before moving. Which blobs are chosen is the screen's
+// own (they are named by the file frame they start at, which stays the same through every fix).
 
-import { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, type ClipView, type Command, type Voice } from "../../bridge";
+import { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, type ClipView, type Command, type PitchFix, type Voice } from "../../bridge";
 import type { TempoMap } from "../../time/tempoMap";
 import { cachedSourceMap } from "../arrange/follow";
 import type { Mods } from "./drag";
@@ -80,9 +80,23 @@ export function layoutVoice(voice: Voice, clip: ClipView, song: TempoMap): Voice
 
 const clampCents = (cents: number) => Math.min(FIX_CENTS_MAX, Math.max(-FIX_CENTS_MAX, cents));
 
-/** How far a blob is moved while the chosen ones are dragged by `cents` (the same clamp as Rust's). */
+/** Rust's `f64::round`: a half goes away from 0 (`Math.round` takes it up); never −0. */
+const roundAway = (x: number) => Math.sign(x) * Math.round(Math.abs(x)) + 0;
+
+/** From pitch `heard` to the nearest key, in cents; the lower key when two are as near. The same steps as Rust's `cents_to_key`, so that a dragged blob lands where it was drawn. */
+export function centsToKey(heard: number): number {
+  return roundAway((Math.ceil(heard - 0.5) - heard) * 100);
+}
+
+/** What a drag does to the chosen blobs: with Shift `move` (the cents are added to each), else `toKey` (each is put on its nearest key, then moved by the rows). */
+export type DragFix = Extract<PitchFix, { kind: "move" | "toKey" }>;
+
+/** How far a blob is moved while the chosen ones are dragged, or after the fix was sent: what Rust's `changed` makes of it. */
 export function movedCents(blob: PlacedBlob, moving: VoiceMoving | null): number {
-  return moving && moving.froms.has(blob.from) ? clampCents(blob.cents + moving.cents) : blob.cents;
+  const change = moving?.froms.has(blob.from) ? moving.change : null;
+  if (!change) return blob.cents;
+  if (change.kind === "move") return clampCents(blob.cents + change.cents);
+  return clampCents(blob.cents + centsToKey(blob.sung + blob.cents / 100) + change.semitones * FIX_STEP_CENTS);
 }
 
 /** The pitch a point of the line sounds at with its blob's fix: the wobble around the blob's mean taken away by `flatten`, then moved. */
@@ -91,10 +105,11 @@ export function fixedNote(note: number, blob: PlacedBlob | null, moving: VoiceMo
   return blob.sung + (note - blob.sung) * (1 - blob.flatten / 100) + movedCents(blob, moving) / 100;
 }
 
-/** The blobs that move with a drag, and how far. */
+/** The blobs that move with a drag, and how. */
 export interface VoiceMoving {
   froms: ReadonlySet<number>;
-  cents: number;
+  /** Null while a drag is back where it began: nothing moves, and nothing is sent. */
+  change: DragFix | null;
 }
 
 /** The y (CSS px of the note area) of the middle of pitch `note`: a whole number is the middle of its key's row. */
@@ -127,13 +142,25 @@ export function blobsInBox(layout: VoiceLayout | null, g: RollGeom, ax: number, 
   return out;
 }
 
-/** How far a drag of `dy` px (down is positive) moves the pitch, in cents: whole rows of a semitone, with Shift steps of 10 cents. */
-export function dragCents(dy: number, rowH: number, fine: boolean): number {
-  const step = fine ? FIX_FINE_CENTS : FIX_STEP_CENTS;
-  const cents = Math.round(((-dy / rowH) * FIX_STEP_CENTS) / step) * step;
-  // −0 is 0.
-  return cents === 0 ? 0 : clampCents(cents);
+/** What a drag of `dy` px (down is positive) does, an octave at most: whole rows of a semitone, with Shift steps of 1 cent. Null for nothing. */
+export function dragFix(dy: number, rowH: number, fine: boolean): DragFix | null {
+  const rows = -dy / rowH;
+  if (fine) {
+    const cents = clampCents(Math.round((rows * FIX_STEP_CENTS) / FIX_FINE_CENTS) * FIX_FINE_CENTS);
+    return cents === 0 ? null : { kind: "move", cents };
+  }
+  const most = FIX_CENTS_MAX / FIX_STEP_CENTS;
+  const semitones = Math.min(most, Math.max(-most, Math.round(rows)));
+  return semitones === 0 ? null : { kind: "toKey", semitones };
 }
+
+/** What a drag reads as, in cents: a row is a semitone. */
+export function dragFixCents(change: DragFix | null): number {
+  if (!change) return 0;
+  return change.kind === "move" ? change.cents : change.semitones * FIX_STEP_CENTS;
+}
+
+const sameFix = (a: DragFix | null, b: DragFix | null) => a?.kind === b?.kind && dragFixCents(a) === dragFixCents(b);
 
 interface Press {
   x: number;
@@ -143,7 +170,7 @@ interface Press {
 
 export type VoiceDragState =
   /** `only`: the blob that alone stays chosen when the press ends without a move. */
-  | { kind: "move"; press: Press; froms: number[]; cents: number; only: number | null }
+  | { kind: "move"; press: Press; froms: number[]; change: DragFix | null; only: number | null }
   | { kind: "box"; press: Press; x: number; y: number; add: boolean; hits: number[] };
 
 export interface VoiceInput {
@@ -190,7 +217,7 @@ export class VoiceDrag {
       froms = [hit.from];
       this.input.select(froms);
     }
-    this.drag = this.input.busy() ? null : { kind: "move", press, froms, cents: 0, only };
+    this.drag = this.input.busy() ? null : { kind: "move", press, froms, change: null, only };
   }
 
   /** Returns whether the look changed. */
@@ -202,9 +229,9 @@ export class VoiceDrag {
       d.press.moved = true;
     }
     if (d.kind === "move") {
-      const cents = dragCents(y - d.press.y, this.input.geom().rowH, mods.shift);
-      if (cents === d.cents) return false;
-      d.cents = cents;
+      const change = dragFix(y - d.press.y, this.input.geom().rowH, mods.shift);
+      if (sameFix(change, d.change)) return false;
+      d.change = change;
       return true;
     }
     d.x = x;
@@ -232,8 +259,8 @@ export class VoiceDrag {
       return null;
     }
     const layout = this.input.layout();
-    if (d.cents === 0 || !layout) return null;
-    const command: Command = { type: "fixPitch", clip: layout.clip, take: layout.take, blobs: d.froms, change: { kind: "move", cents: d.cents } };
+    if (!d.change || !layout) return null;
+    const command: Command = { type: "fixPitch", clip: layout.clip, take: layout.take, blobs: d.froms, change: d.change };
     this.input.send(command);
     return command;
   }
@@ -245,10 +272,10 @@ export class VoiceDrag {
     return true;
   }
 
-  /** The blobs that move now, and how far. */
+  /** The blobs that move now, and how. */
   moving(): VoiceMoving | null {
     const d = this.drag;
-    return d && d.kind === "move" && d.press.moved ? { froms: new Set(d.froms), cents: d.cents } : null;
+    return d && d.kind === "move" && d.press.moved ? { froms: new Set(d.froms), change: d.change } : null;
   }
 
   /** The box being drawn (CSS px of the note area). */

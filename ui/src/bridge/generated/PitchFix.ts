@@ -3,4 +3,4 @@
 /**
  * What `Command::FixPitch` does to the named blobs.
  */
-export type PitchFix = { "kind": "move", cents: number, } | { "kind": "flatten", percent: number, } | { "kind": "toScale" };
+export type PitchFix = { "kind": "move", cents: number, } | { "kind": "toKey", semitones: number, } | { "kind": "flatten", percent: number, } | { "kind": "toScale" };

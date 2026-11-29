@@ -192,9 +192,10 @@ impl Play {
             strength: 1.0,
             transpose: f32::from(shape.semitones) + f32::from(shape.cents) / 100.0,
         };
+        let transpose = f64::from(shape.semitones) + f64::from(shape.cents) / 100.0;
         let fixes: Vec<BlobFix> = (voice.shown(&shown.take.fixes).into_iter())
             .map(|b| match blobs.contains(&b.from) {
-                true => changed(b, change, &to_scale),
+                true => changed(b, change, &to_scale, transpose),
                 false => b,
             })
             .filter(|b| b.cents != 0 || b.flatten != 0)
@@ -211,29 +212,37 @@ impl Play {
     }
 }
 
-/// The blob after `change`.
-fn changed(blob: VoiceBlob, change: PitchFix, to_scale: &Tune) -> VoiceBlob {
+/// The blob after `change`; `transpose` is the clip's semitones and cents.
+fn changed(blob: VoiceBlob, change: PitchFix, to_scale: &Tune, transpose: f64) -> VoiceBlob {
     let most = i32::from(BlobFix::CENTS_MAX);
+    let moved = |by: i32| VoiceBlob {
+        cents: (i32::from(blob.cents).saturating_add(by)).clamp(-most, most) as i16,
+        ..blob
+    };
     match change {
-        PitchFix::Move { cents } => VoiceBlob {
-            cents: (i32::from(blob.cents).saturating_add(cents)).clamp(-most, most) as i16,
-            ..blob
-        },
+        PitchFix::Move { cents } => moved(cents),
         PitchFix::Flatten { percent } => VoiceBlob {
             flatten: percent.min(BlobFix::FLATTEN_MAX),
             ..blob
         },
         // A blob with no pitch found in it has no note to bring anywhere.
-        PitchFix::ToScale if blob.note.is_nan() => blob,
+        PitchFix::ToScale | PitchFix::ToKey { .. } if blob.note.is_nan() => blob,
         PitchFix::ToScale => {
             let heard = blob.note + to_scale.transpose + f32::from(blob.cents) / 100.0;
-            let cents = i32::from(blob.cents) + (to_scale.off_by(heard) * 100.0).round() as i32;
-            VoiceBlob {
-                cents: cents.clamp(-most, most) as i16,
-                ..blob
-            }
+            moved((to_scale.off_by(heard) * 100.0).round() as i32)
+        }
+        PitchFix::ToKey { semitones } => {
+            moved(cents_to_key(&blob, transpose).saturating_add(semitones.saturating_mul(100)))
         }
     }
+}
+
+/// From the pitch of `blob` as it sounds to the nearest key, in cents, the lower key when two
+/// are as near. In f64 with the same steps as `centsToKey` of
+/// `ui/src/components/pianoroll/voice.ts`, so that a dragged blob lands where it was drawn.
+fn cents_to_key(blob: &VoiceBlob, transpose: f64) -> i32 {
+    let heard = f64::from(blob.note) + transpose + f64::from(blob.cents) / 100.0;
+    (((heard - 0.5).ceil() - heard) * 100.0).round() as i32
 }
 
 #[cfg(test)]

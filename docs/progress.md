@@ -550,6 +550,10 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 
 **Left for later** (from the helpers' notes):
 
+- Joining audio clips (2026-11-29): the joined file is always stereo (mono sources too; `ExportTarget` has no channel count); while joining, `BounceBusy` and `ExportWaitsForBounce` still speak of 「音にする」; a join dropped because the clips changed meanwhile says nothing; the AI link cannot join vocal clips.
+- A7 「音のクリップにする」 (`bounce_doc`) keeps the song's folders, so a keys track inside a folder is bounced through the folder bus (fader, pan, inserts); found while joining audio clips, not fixed.
+- V5 on vocal tracks: `write_at(None)` and the step input target write to the selected track, not to where the keys sound (older); `want_voice` reads a vocal clip's pitch each time it is pressed, even with the roll closed (about 3.5 s for 3 minutes).
+
 - AI tools for lyrics, punch and keys (sidechain); lyric events in MIDI files.
 - Tests that fail under load: `meloet-ai` tests ("another measurement is running", `tests/link.rs` once under load 26); `meloet-core` recovery `the_writer_says_written_only_when_the_file_is_written`.
 - V3 × P2: when a voice preset puts the person's inserts back after its chain, does a slot's key move with them? (not checked). `drop_voice_previews` also drops plain parameter previews of the same insert.

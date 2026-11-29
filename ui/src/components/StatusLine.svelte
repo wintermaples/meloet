@@ -828,6 +828,17 @@
         return plain("msg.settingsImported");
       case "settingsUnreadable":
         return plain("msg.settingsUnreadable");
+      // round 14 X1
+      case "midiImported":
+        return plain("msg.midiImported", { file: m.file, tracks: m.tracks, notes: m.notes });
+      case "midiUnreadable":
+        return plain("msg.midiUnreadable", { file: m.file });
+      case "midiNoNotes":
+        return plain("msg.midiNoNotes", { file: m.file });
+      case "midiTooManyNotes":
+        return plain("msg.midiTooManyNotes", { file: m.file, max: m.max });
+      case "midiDragging":
+        return plain("msg.midiDragging");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

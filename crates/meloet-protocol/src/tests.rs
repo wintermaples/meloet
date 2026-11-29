@@ -360,6 +360,7 @@ pub(super) fn sample_state() -> AppState {
                 files: 3,
                 sf2: 2,
                 audio: 0,
+                midi: 0,
             }),
             language: Language::Ja,
             mono_listen: true,
@@ -367,6 +368,7 @@ pub(super) fn sample_state() -> AppState {
             lyrics_lane: false,
             lyrics_big: true,
             tuner: false,
+            midi_ask: None,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -1535,7 +1537,8 @@ fn state_json_is_camel_case_and_round_trips() {
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],
-        json!({"name": "FluidR3_GM.sf2", "addable": true, "files": 3, "sf2": 2, "audio": 0})
+        json!({"name": "FluidR3_GM.sf2", "addable": true, "files": 3, "sf2": 2, "audio": 0,
+                "midi": 0})
     );
     let track = &v["state"]["song"]["tracks"][0];
     assert_eq!(track["gainDb"], -3.0);
@@ -4067,7 +4070,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 127);
+    assert_eq!(kinds.len(), 128);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

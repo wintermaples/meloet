@@ -1257,6 +1257,7 @@ fn an_sf2_file_is_added_from_the_window_or_by_dropping_it() {
             files,
             sf2,
             audio: 0,
+            midi: 0,
         })
     };
     assert_eq!(m.view().workspace.file_drop, held("FluidR3_GM.sf2", 2, 1));

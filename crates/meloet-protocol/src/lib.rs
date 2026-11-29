@@ -47,6 +47,8 @@ mod r13_settings_file;
 mod r13_panes;
 // round 13 「作り方」 (user:2026-11-29)
 mod r13_pitch_method;
+// round 14 X1
+mod r14_midi_import;
 
 use serde::{Deserialize, Serialize};
 
@@ -111,6 +113,7 @@ pub use r13_v5::{
     VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
 };
 pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
+pub use r14_midi_import::MidiAskView;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -2091,6 +2094,25 @@ pub enum Command {
     SetBandSizes {
         sizes: Vec<BandSize>,
     },
+    // round 14 X1
+    /// 「ファイル ▸ MIDI を読みこむ…」: the PC's open window for a standard MIDI file (.mid,
+    /// .midi); the file goes in at bar 1 as `Event::FileDrop` of a MIDI file does at its bar:
+    /// a keys track for each track of the file (for each channel of a track that has several,
+    /// as format 0 files do), channel 10 a drum kit, a General MIDI program the nearest
+    /// built-in sound (else the grand piano), one step 「MIDI を読みこむ」. When the file's
+    /// tempo or meter differ from the song's there, `WorkspaceView::midi_ask` asks first.
+    /// `StatusMessage::MidiImported`, `MidiUnreadable`, `MidiNoNotes`, `MidiTooManyNotes` or
+    /// `TooManyTracks`. Nothing while counting in or recording.
+    ImportMidi,
+    /// The answer to `WorkspaceView::midi_ask` of this `ask`: bring the file in, with the
+    /// file's tempos and meters in place of the song's from where it goes (`take_timeline`),
+    /// or keeping the song's. Both are the same one step.
+    AnswerMidiImport {
+        ask: u32,
+        take_timeline: bool,
+    },
+    /// 「やめる」 or Esc on `WorkspaceView::midi_ask` (`Command::Back` too): nothing goes in.
+    CancelMidiImport,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3334,7 +3356,10 @@ pub struct WorkspaceView {
     pub lyrics_big: bool,
     // round 13 V9
     /// 「チューナー」 is on (`Command::SetTuner`). Off at first.
-    pub tuner: bool,
+    pub tuner: bool, // round 14 X1
+    /// The question of a MIDI file being brought in whose tempo or meter differ from the
+    /// song's where it goes (`Command::AnswerMidiImport`, `CancelMidiImport`).
+    pub midi_ask: Option<MidiAskView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4576,7 +4601,29 @@ pub enum StatusMessage {
     SettingsImported,
     /// The file does not read, or is not a meloet settings file: 「設定のファイルを読めません
     /// でした」. Nothing changed.
-    SettingsUnreadable,
+    SettingsUnreadable, // round 14 X1
+    /// A MIDI file went in: `tracks` keys tracks with `notes` notes (`Command::ImportMidi`).
+    MidiImported {
+        file: String,
+        tracks: u32,
+        notes: u32,
+    },
+    /// The file is not a standard MIDI file meloet reads (format 2, SMPTE time, broken,
+    /// larger than 8 MiB). Nothing changed.
+    MidiUnreadable {
+        file: String,
+    },
+    /// The file has no notes. Nothing changed.
+    MidiNoNotes {
+        file: String,
+    },
+    /// The file has more than `max` notes. Nothing changed.
+    MidiTooManyNotes {
+        file: String,
+        max: u32,
+    },
+    /// MIDI files and no audio files are held over the window (`FileDropView::midi`).
+    MidiDragging,
 }
 
 /// The selected notes of the piano roll, for the status line.

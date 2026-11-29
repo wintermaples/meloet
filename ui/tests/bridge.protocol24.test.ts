@@ -112,11 +112,11 @@ describe("fake scenes (F7-AudioEdit, F7-AudioDrop, F7-AudioMissing, R11-Audio)",
 
   it("audioDrop*: one, eight (left and right), mixed with SF2. The place comes as a thing sent at once", () => {
     const one = scene("audioDropOne");
-    expect(one.state.workspace.fileDrop).toEqual({ name: "ドラム.wav", addable: true, files: 1, sf2: 0, audio: 1 });
+    expect(one.state.workspace.fileDrop).toEqual({ name: "ドラム.wav", addable: true, files: 1, sf2: 0, audio: 1, midi: 0 });
     expect(one.state.status.message).toEqual({ id: "audioDragging", audio: 1, sf2: 0 });
     expect(one.events).toEqual([{ type: "fileDrag", x: 600, y: 540 }]);
     const many = scene("audioDrop");
-    expect(many.state.workspace.fileDrop).toEqual({ name: "ドラム キック.wav", addable: true, files: 8, sf2: 0, audio: 8 });
+    expect(many.state.workspace.fileDrop).toEqual({ name: "ドラム キック.wav", addable: true, files: 8, sf2: 0, audio: 8, midi: 0 });
     expect(many.state.status.message).toEqual({ id: "audioDragging", audio: 8, sf2: 0 });
     expect([many.events[0], scene("audioDropRight").events[0]]).toEqual([
       { type: "fileDrag", x: 520, y: 385 },

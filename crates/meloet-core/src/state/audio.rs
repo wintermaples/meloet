@@ -188,7 +188,12 @@ impl Model {
         if self.play.busy() {
             return;
         }
-        self.bring(pending.paths, Target { track, tick, mode }, effects);
+        if let Some(midi) = pending.midi {
+            self.drop_midi(midi, tick, effects);
+        }
+        if !pending.paths.is_empty() {
+            self.bring(pending.paths, Target { track, tick, mode }, effects);
+        }
     }
 
     /// The AI link brings one file in, as 「音のファイルを入れる…」 does once it is picked.

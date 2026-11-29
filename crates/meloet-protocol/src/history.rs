@@ -285,6 +285,9 @@ pub enum StepName {
     /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
     /// after.
     RenameFolder,
+    // round 14 X1
+    /// `Command::ImportMidi`, a MIDI file dropped: 「MIDI を読みこむ」; 「（何を）」 the notes.
+    ImportMidi,
 }
 
 impl StepName {
@@ -428,6 +431,7 @@ impl StepName {
             IntoFolder,
             OutOfFolder,
             RenameFolder,
+            ImportMidi,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -558,7 +562,8 @@ impl StepName {
                 | UngroupFolder
                 | IntoFolder
                 | OutOfFolder
-                | RenameFolder => {}
+                | RenameFolder
+                | ImportMidi => {}
             }
         }
         all

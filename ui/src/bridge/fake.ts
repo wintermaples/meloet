@@ -28,6 +28,7 @@ import { fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollCli
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
+import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -726,6 +727,7 @@ export function fakeState(): AppState {
       lyricsLane: false,
       lyricsBig: true,
       tuner: false,
+      midiAsk: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -2292,7 +2294,7 @@ SCENES.sf2Unreadable = {
 SCENES.sf2DropAddable = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: FLUID, addable: true, files: 1, sf2: 1, audio: 0 };
+    s.workspace.fileDrop = { name: FLUID, addable: true, files: 1, sf2: 1, audio: 0, midi: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Dragging" }),
@@ -2302,7 +2304,7 @@ SCENES.sf2DropAddable = {
 SCENES.sf2DropNotAddable = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: "piano-demo.wav", addable: false, files: 1, sf2: 0, audio: 0 };
+    s.workspace.fileDrop = { name: "piano-demo.wav", addable: false, files: 1, sf2: 0, audio: 0, midi: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "notSf2Dragging" }),
@@ -2312,7 +2314,7 @@ SCENES.sf2DropNotAddable = {
 SCENES.sf2DropMany = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: FLUID, addable: true, files: 3, sf2: 2, audio: 0 };
+    s.workspace.fileDrop = { name: FLUID, addable: true, files: 3, sf2: 2, audio: 0, midi: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Dragging" }),
@@ -3869,7 +3871,7 @@ const audioDrop = (name: string, files: number, sf2: number, x: number, y: numbe
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: false });
     s.song.file = "saved";
-    s.workspace.fileDrop = { name, addable: true, files, sf2, audio: files - sf2 };
+    s.workspace.fileDrop = { name, addable: true, files, sf2, audio: files - sf2, midi: 0 };
   },
   after: (s) => (s.status.message = { id: "audioDragging", audio: files - sf2, sf2 }),
   meters: QUIET,
@@ -3884,6 +3886,35 @@ SCENES.audioDrop = audioDrop("ドラム キック.wav", 8, 0, 520, 385);
 SCENES.audioDropRight = audioDrop("ドラム キック.wav", 8, 0, 760, 385);
 // An SF2 file among them: 「SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ」.
 SCENES.audioDropMixed = audioDrop("ドラム キック.wav", 4, 1, 520, 385);
+// Round 14 X1: one MIDI file over a keys track: the frame is on a new row, from the head of the bar under the pointer.
+SCENES.midiDrop = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    s.song.file = "saved";
+    s.workspace.fileDrop = FAKE_MIDI_DROP;
+  },
+  after: (s) => (s.status.message = { id: "midiDragging" }),
+  meters: QUIET,
+  events: [{ type: "fileDrag", x: 640, y: 385 }],
+};
+// Round 14 X1: the question about the file's tempo and time signature.
+SCENES.midiAsk = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    s.song.file = "saved";
+    s.workspace.midiAsk = FAKE_MIDI_ASK;
+  },
+  meters: QUIET,
+};
+// Round 14 X1: what the status line says once the file went in.
+SCENES.midiImported = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    s.song.file = "saved";
+  },
+  after: (s) => (s.status.message = { id: "midiImported", file: "ドラム.mid", tracks: 3, notes: 812 }),
+  meters: QUIET,
+};
 
 // F7-AudioMissing: a song opened on a PC where two of its audio files are not found.
 SCENES.audioMissing = {
@@ -6486,6 +6517,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??
+        reduceMidiImport(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
         reduceLanguage(state, command) ??

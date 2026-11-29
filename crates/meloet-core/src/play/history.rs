@@ -1371,6 +1371,14 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             mixer,
         ),
+        // round 14 X1
+        StepKind::ImportMidi { notes, .. } => (
+            StepName::ImportMidi,
+            StepWhat::Notes {
+                count: notes as u32,
+            },
+            arrange,
+        ),
     }
 }
 

@@ -69,6 +69,7 @@ describe("menu contents (B-59)", () => {
       "保存 Ctrl S",
       "名前をつけて保存… Ctrl Shift S",
       "音のファイルを入れる…",
+      "MIDI を読みこむ…",
       "書き出し… Ctrl Shift E",
       "音の設定… Ctrl ,",
       "meloet を終わる Ctrl Q",

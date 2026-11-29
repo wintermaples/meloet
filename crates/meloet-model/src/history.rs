@@ -672,6 +672,12 @@ pub enum StepKind {
     MuteFolder {
         folder: FolderId,
         muted: bool,
+    }, // round 14 X1
+    /// 「MIDI を読みこむ」: `tracks` keys tracks made, holding `notes` notes; the song's tempo
+    /// and meter may have changed too.
+    ImportMidi {
+        tracks: usize,
+        notes: usize,
     },
 }
 

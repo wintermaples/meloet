@@ -140,6 +140,7 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
       ]
     }
   ],
+  "dynamicEq": [],
   "eq4": [
     {
       "id": "vocalClear",
@@ -238,6 +239,7 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
       ]
     }
   ],
+  "multiband": [],
   "reverb": [
     {
       "id": "smallRoom",

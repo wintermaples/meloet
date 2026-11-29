@@ -2691,10 +2691,14 @@ pub enum EffectKind {
     DeEsser,
     /// M6: 「サチュレーション」.
     Saturation,
+    /// Round 14 M3: 「マルチバンドコンプ」.
+    Multiband,
+    /// Round 14 M3: 「ダイナミック EQ」.
+    DynamicEq,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 9] = [
+    pub const ALL: [EffectKind; 11] = [
         EffectKind::Eq4,
         EffectKind::Compressor,
         EffectKind::Reverb,
@@ -2704,6 +2708,8 @@ impl EffectKind {
         EffectKind::Gate,
         EffectKind::DeEsser,
         EffectKind::Saturation,
+        EffectKind::Multiband,
+        EffectKind::DynamicEq,
     ];
 }
 

@@ -2439,6 +2439,8 @@ mod punch_tests;
 mod r13_v3;
 #[cfg(test)]
 mod r13_v3_tests;
+#[cfg(test)]
+mod r14_m3_tests;
 mod routing;
 #[cfg(test)]
 mod routing_tests;

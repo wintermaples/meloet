@@ -1013,7 +1013,9 @@ fn mixer_command_json_shape() {
             "limiter",
             "gate",
             "deEsser",
-            "saturation"
+            "saturation",
+            "multiband",
+            "dynamicEq"
         ])
     );
     assert_eq!(

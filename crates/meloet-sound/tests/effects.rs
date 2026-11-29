@@ -4,7 +4,8 @@ mod support;
 
 use meloet_engine::Effect;
 use meloet_model::effects::{
-    EffectKind, chorus, compressor, de_esser, delay, eq4, gate, limiter, reverb, saturation,
+    EffectKind, chorus, compressor, de_esser, delay, dynamic_eq, eq4, gate, limiter, multiband,
+    reverb, saturation,
 };
 use support::*;
 
@@ -665,6 +666,22 @@ fn lively(kind: EffectKind) -> Box<dyn Effect> {
         EffectKind::Saturation => {
             fx.set_param(saturation::DRIVE, 24.0);
             fx.set_param(saturation::TONE, 4000.0);
+        }
+        // 6 dB held down on the test's -12 dB sine: when a crossover moves over the tone, the
+        // band that takes it over starts from no reduction, and the tone is that much louder
+        // until the attack has passed (a level change, not a click).
+        EffectKind::Multiband => {
+            for band in 0..3 {
+                fx.set_param(multiband::of(band, multiband::THRESHOLD), -24.0);
+            }
+        }
+        // The low band is down all the way an octave over the test's 110 Hz sine, which its
+        // side lowers. (Right on the tone, a jump of the width from narrowest to widest lets
+        // the tone through for the 20 ms of the move, as the EQ's peak does.)
+        EffectKind::DynamicEq => {
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::FREQUENCY), 220.0);
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::THRESHOLD), -60.0);
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::REDUCTION), 18.0);
         }
     }
     fx

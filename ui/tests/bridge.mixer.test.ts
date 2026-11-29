@@ -62,7 +62,7 @@ describe("protocol 14: the effect table and its text", () => {
   const has = (key: string) => expect(key in texts, key).toBe(true);
 
   it("9 effects, and every parameter has a name", () => {
-    expect(EFFECT_KINDS).toEqual(["eq4", "compressor", "reverb", "delay", "chorus", "limiter", "gate", "deEsser", "saturation"]);
+    expect(EFFECT_KINDS).toEqual(["eq4", "compressor", "reverb", "delay", "chorus", "limiter", "gate", "deEsser", "saturation", "multiband", "dynamicEq"]);
     for (const kind of EFFECT_KINDS) {
       has(`effect.${kind}`);
       for (const p of EFFECT_PARAMS[kind]) {

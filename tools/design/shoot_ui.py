@@ -400,6 +400,9 @@ BOARDS = {
     "paramsGate": None,
     "paramsDeEsser": None,
     "paramsSaturation": None,
+    # Round 14 M3: the parameters of the multiband compressor and the dynamic EQ (no mock).
+    "paramsMultiband": None,
+    "paramsDynamicEq": None,
     # Round 13 P2: 「何の音で下げるか」 at the head of a compressor's parameters, and its list (no mock).
     "r13P2": None,
     "r13P2Menu": None,
@@ -1350,6 +1353,8 @@ ONLY = {
     "paramsGate": [(1280, 800, 100)],
     "paramsDeEsser": [(1280, 800, 100)],
     "paramsSaturation": [(1280, 800, 100)],
+    "paramsMultiband": [(1280, 800, 100)],
+    "paramsDynamicEq": [(1280, 800, 100)],
     "r13P2": [(1280, 800, 100)],
     "r13P2Menu": [(1280, 800, 100)],
     "r13P1": [(1280, 800, 100)],

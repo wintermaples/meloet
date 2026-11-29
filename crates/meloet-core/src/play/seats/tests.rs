@@ -911,7 +911,7 @@ fn a_song_takes_no_more_tracks_than_the_engine_has_seats() {
     assert_eq!(seats, (0..MAX_TRACKS).map(Some).collect::<Vec<_>>());
     let steps = m.view().song.undo_count;
 
-    // The 65th: the row is still auditioned, and nothing is added or said.
+    // One too many: the row is still auditioned, and nothing is added or said.
     add(m, &mut engine);
     engine.check(m, "one too many");
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);

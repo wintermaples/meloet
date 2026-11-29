@@ -1719,10 +1719,10 @@ pub enum Command {
     /// 「（元の名前）（音）」, the volume, pan and sends of the track; the track is muted.
     /// Nothing for clips of more than one track or no keys clip; refused
     /// (`StatusMessage::BounceBusy`) while an export, the AI link's export or another bounce
-    /// runs or the export dialog is open, and at 64 tracks (`StatusMessage::TooManyTracks`).
+    /// runs or the export dialog is open, and at 1024 tracks (`StatusMessage::TooManyTracks`).
     /// When the job is done: while counting in or recording, the step waits for the end; a
     /// track that is gone by then, or another song, throws the audio away
-    /// (`StatusMessage::BounceGone`); 64 tracks by then, too (`StatusMessage::TooManyTracks`).
+    /// (`StatusMessage::BounceGone`); 1024 tracks by then, too (`StatusMessage::TooManyTracks`).
     BounceToAudio {
         clips: Vec<u32>,
     },
@@ -4541,7 +4541,7 @@ pub enum StatusMessage {
         count: u32,
     },
     /// A3 (and every other way of adding a track): the song has as many tracks as meloet can
-    /// hold (64), so nothing was added.
+    /// hold (1024), so nothing was added.
     TooManyTracks,
     /// A9 `Command::NormalizeClips`: the volume of `count` clips stopped at an end of
     /// `CLIP_GAIN_MIN_DB..=CLIP_GAIN_MAX_DB` short of −1.0 dBFS.

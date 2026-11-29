@@ -70,7 +70,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.instrumentReplaced": "The instrument of {track} is now {instrument}. You can undo ({undoKey})",
   "msg.trackAdded": "Added {track}.",
   "msg.trackDeleted": "Deleted {track}. You can undo ({undoKey})",
-  "msg.tooManyTracks": "A song can have up to 64 tracks, so no more can be added.",
+  "msg.tooManyTracks": "A song can have up to 1024 tracks, so no more can be added.",
   "msg.drumsNoScaleLock": "Drums have no musical scale, so scale lock cannot be used.",
   "msg.auditionLoading": "Loading {name}… wait a moment and you can play it on the keyboard.",
   "msg.pluginMissing": "It used to be here: {path}. Its settings in the song are kept.",

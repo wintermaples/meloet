@@ -501,8 +501,8 @@ The rules are in spec 3, "Rules added in round 12"; how each is built is archite
 | ● of a vocal copy | "Not copied" is read as "the source's ● does not carry over"; the copy gets its ● because it is selected (24-C). A source that was armed stays armed, so R records the same input to both. | the developers' reading |
 | Monitor, mute sets | The monitor is not copied (session only). The copy is in no mute set, as any track added later. | the developers' decision |
 | Plugin state | The plugins are asked for their state first and the copy gets it in the same step (the request said to copy the state object); reason: architecture 25-6. A plugin that is loading, failed, stopped or missing: the copy has the song's state. | the developers' decision (changed from the request) |
-| The menu row at 64 tracks | Usable; core answers on the status line. Every way of adding a track says `TooManyTracks` (B-98-27, user:2026-11-24): 「トラックを複製」, 「音のクリップにする」, 「パターンを置く」, the shelf's new track (the row stays auditioned, so a track can be deleted and the row confirmed), 「＋ 歌のトラック」, audio files brought in onto a new track (nothing goes in; over a vocal track they still go in), and the AI link's tracks (the AI gets its refusal and the status line says it too). | user:2026-11-24; the details the developers' decision |
-| Wording | 「トラックは 64 本までなので、これ以上足せません。」 (`msg.tooManyTracks`, status line). | builder:2026-11-23 |
+| The menu row at 1024 tracks | Usable; core answers on the status line. Every way of adding a track says `TooManyTracks` (B-98-27, user:2026-11-24): 「トラックを複製」, 「音のクリップにする」, 「パターンを置く」, the shelf's new track (the row stays auditioned, so a track can be deleted and the row confirmed), 「＋ 歌のトラック」, audio files brought in onto a new track (nothing goes in; over a vocal track they still go in), and the AI link's tracks (the AI gets its refusal and the status line says it too). | user:2026-11-24; the details the developers' decision |
+| Wording | 「トラックは 1024 本までなので、これ以上足せません。」 (`msg.tooManyTracks`, status line). The number was 64 (user:2026-11-29: 1024). | builder:2026-11-23 |
 
 ### A5 Recently opened songs
 
@@ -1351,3 +1351,14 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | Wording (to ask) | 「コードを書く…」 (`menu.writeChord`), 「コードを変える…」 (`menu.changeChord`), 「転調を置く…」 (`menu.addKeyChange`), 「転調を変える…」 (`menu.changeKeyChange`), 「調 {key}」 (`chords.keyMark`), 「コード名」 (`chords.name`), 「Am7 など」 (`chords.typeHint`), 「このコード名は読めません」 (`chords.unread`), 「転調を置くか、スケール固定をオンにすると、その調の和音がならびます。」 (`chords.noKey`), 「ほかの形」 (`chords.shapes`), 「押しているあいだ鳴ります ・ はなすと、そのコードになります」 (`chords.pickHint`), 「{root}sus4」「{root}sus2」「{root}m7(♭5)」「{root}dim7」「{root}add9」, 「{count} コード」 (`history.chords`), 「ノートからコードが読めませんでした」 (`msg.noChordsRead`); the steps 「コードを書く」「コードを変える」「コードを動かす」「コードを消す」「ノートからコードを読む」「進行を並べる」「転調を置く」「転調を変える」「転調を動かす」「転調を消す」「コードについて行くのをやめる」. | builder:2026-11-29 |
 | Wording from the card | 「コード」 (the lane), 「コードの帯」 (`menu.chordsLane`), 「ノートから読む」, 「コードについて行く」 (menu row and step). | user:2026-11-29 (the proposal card E7) |
 | Not done | Slash chords; the piano roll's scale lock following the key changes; reading chords from audio; the AI tools (AI1) and harmonies (R2) reading the lane (the model gives `chord_at`, `chords_in`, `chord_spans`, `key_at`); chords in MIDI files; following on 「ノートから読む」 or 「進行から並べる」. | the developers' note |
+
+
+### Tracks (1024)
+
+No new text: the one of A3 now says 1024 (user:2026-11-29: 1024; the row of B-98-27 above).
+
+| What | Reading | Source |
+|---|---|---|
+| A song file of more than 1024 tracks | Does not open; it reads as broken (as one of more than 64 did). A song of 65 to 1024 tracks reads as broken in meloet of round 13 and before; the file's version stays 7. | the developers' decision |
+| The AI link's lists of tracks | `render_audio`, `measure_mix`, `analyze_bands` and `export_midi` take 1 to 1024 tracks (they took 1 to 64, the most a song had). | the developers' reading of user:2026-11-29 |
+| "Slower" past 128 tracks | Nothing is left out or shown otherwise past 128; it takes longer. One thing shows: with more than 160 meters in the track heads or the mixer, a meter that scrolls into view may come a frame or two late (only the meters in view are measured). | the developers' decision |

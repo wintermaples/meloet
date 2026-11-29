@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::notes::notes_line;
-use super::{Tools, at_or_tick, closing, done, failed, path_ok, refusal_text};
+use super::{MAX_TRACKS, Tools, at_or_tick, closing, done, failed, path_ok, refusal_text};
 use crate::song::{self, Place};
 use crate::trackref::{TrackRef, id_text};
 
@@ -78,7 +78,7 @@ pub struct ExportMidiArgs {
     pub to: Option<Place>,
     /// Keys tracks (numbers from 1, or ids) of the range to write. Default: every keys track.
     #[serde(default)]
-    #[schemars(length(min = 1, max = 64))]
+    #[schemars(length(min = 1, max = MAX_TRACKS))]
     pub tracks: Option<Vec<TrackRef>>,
     /// The file to write (.mid), an absolute path in a folder that is there. Leave out to
     /// get a file in the private temporary folder (deleted after an hour).

@@ -14,7 +14,7 @@ usage: python3 -I tools/measure/make_song.py OUT.meloet [--notes 200] [--bars 16
                                              [--lanes volume,pan,send:a,send:b,plugin:PARAM,effect:PARAM,builtin:EFFECT.ID]
                                              [--lane-points 16] [--lane-resting] [--lane-tracks 1,4]
 
---tracks N (1..64): a song with N tracks, each with one clip and one take of --notes
+--tracks N (1..1024): a song with N tracks, each with one clip and one take of --notes
 notes. The instruments go round BAND (the groups mixed), with the sends a new track of that
 group gets, an EQ and a compressor on some tracks, a reverb on return A, a delay on return B
 and the limiter on the master (every parameter at its default). The first track keeps the ids
@@ -391,8 +391,8 @@ def main(argv):
         p.error("lane-points >= 0")
     if a.notes < 0 or a.bars < 1 or a.cc < 0 or not 30 <= a.tempo <= 300:
         p.error("notes >= 0, bars >= 1, cc >= 0, tempo 30..300")
-    if a.tracks is not None and not 1 <= a.tracks <= 64:
-        p.error("tracks 1..64")
+    if a.tracks is not None and not 1 <= a.tracks <= 1024:
+        p.error("tracks 1..1024")
     words = a.instruments.split(",") if a.instruments else []
     if any(w not in ("plugin", "sf2", "builtin") for w in words):
         p.error("--instruments: plugin, sf2 or builtin, with commas between")

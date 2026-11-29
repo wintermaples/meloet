@@ -15,6 +15,10 @@ pub const INSERT_SLOTS: usize = 4;
 /// How long a fader, a pan or a send takes to reach a new value, in a straight line.
 pub const RAMP_S: f32 = 0.020;
 
+/// The buses of folders (round 13 P1): what the tracks of a folder go through on their way
+/// to the master.
+pub const FOLDER_BUSES: usize = 16;
+
 /// A strip of the mixer, as the engine numbers them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum MixStrip {
@@ -23,6 +27,9 @@ pub enum MixStrip {
     /// 0 is return A, 1 is return B.
     Return(usize),
     Master,
+    // round 13 P1
+    /// The bus of a folder, 0..[`FOLDER_BUSES`].
+    Folder(usize),
 }
 
 /// What a pan (−1.0 all left, 0.0 the middle, 1.0 all right) multiplies left and right by.

@@ -2,7 +2,8 @@
 // Just below a track's row come the open lanes (size.lane each) and the 「＋ 帯を足す ▾」 row (size.row).
 // Coordinates inside a lane are CSS px from the lane's top left. x is the same as arrangeGeom: "px from the song start − horizontal scroll".
 
-import type { LanePoints, LaneRef, LaneView, TrackView } from "../../bridge";
+import type { FolderView, LanePoints, LaneRef, LaneView, TrackView } from "../../bridge";
+import type { FolderSpot } from "../arrange/folders";
 import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
 import { nearestBeatTick } from "../../time/bars";
@@ -51,6 +52,8 @@ export interface ArrangeRows {
   tracksHeight: number;
   /** The top of the band 「いいとこ取り」, when one is open (round 12, A8). */
   bandTop: number | null;
+  /** The rows of folders (round 13 P1; size.row each), right above their first tracks. */
+  folders: { folder: FolderView; top: number; height: number }[];
   height: number;
 }
 
@@ -63,6 +66,7 @@ export const showsAddRow = (track: TrackView) => track.lanes.length > 0;
 /**
  * Lanes in the order they were added. Folded lanes are not shown (they are opened again from the 「＋ 帯を足す ▾」 list).
  * `band`: the band 「いいとこ取り」 that is open, right under its track's row and above the track's lanes.
+ * `spots`: the rows of folders before the tracks they say (`folderLayout`; `tracks` are then the shown ones).
  */
 export function arrangeRows(
   tracks: readonly TrackView[],
@@ -70,10 +74,19 @@ export function arrangeRows(
   d: RowDims,
   master: LaneOwner | null = null,
   band: { track: number; height: number } | null = null,
+  spots: readonly FolderSpot[] = [],
 ): ArrangeRows {
-  const out: ArrangeRows = { tops: [], bottoms: [], heights: [], lanes: [], rows: [], master: null, tracksHeight: 0, bandTop: null, height: 0 };
+  const out: ArrangeRows = { tops: [], bottoms: [], heights: [], lanes: [], rows: [], master: null, tracksHeight: 0, bandTop: null, folders: [], height: 0 };
   let y = 0;
-  for (const track of tracks) {
+  const foldersAt = (at: number) => {
+    for (const s of spots) {
+      if (s.at !== at) continue;
+      out.folders.push({ folder: s.folder, top: y, height: d.rowH });
+      y += d.rowH;
+    }
+  };
+  for (const [at, track] of tracks.entries()) {
+    foldersAt(at);
     const h = d.tall && d.tall.track === track.id ? d.tall.h : d.trackH;
     out.tops.push(y);
     out.heights.push(h);
@@ -93,6 +106,7 @@ export function arrangeRows(
     }
     out.bottoms.push(y);
   }
+  foldersAt(tracks.length);
   out.tracksHeight = y;
   const lane = master?.lanes[0];
   if (master && lane) {

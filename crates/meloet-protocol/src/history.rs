@@ -10,8 +10,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BarSpan, ControlKind, EffectKind, EffectName, KnobTieName, LaneName, SendBus, SoundKnob,
-    SoundName, TrackRef, VocalInput, VoicePresetId,
+    BarSpan, ControlKind, EffectKind, EffectName, FolderRef, KnobTieName, LaneName, SendBus,
+    SoundKnob, SoundName, TrackRef, VocalInput, VoicePresetId,
 };
 
 /// The section `history`.
@@ -268,6 +268,20 @@ pub enum StepName {
     SetVoicePreset,
     /// `Command::SetVoiceStrength`.
     SetVoiceStrength,
+    // round 13 P1
+    /// `Command::GroupTracks`: 「フォルダにまとめる」; 「（何を）」 the folder and how many
+    /// tracks (`StepWhat::Folder`).
+    GroupTracks,
+    /// `Command::UngroupFolder`: 「フォルダをほどく」; 「（何を）」 the folder.
+    UngroupFolder,
+    /// `Command::PlaceTrack` into a folder: 「フォルダに入れる」; 「（何を）」 the track and the
+    /// folder (`StepWhat::TrackFolder`).
+    IntoFolder,
+    /// `Command::PlaceTrack` out of a folder: 「フォルダから出す」, as `IntoFolder`.
+    OutOfFolder,
+    /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
+    /// after.
+    RenameFolder,
 }
 
 impl StepName {
@@ -405,6 +419,11 @@ impl StepName {
             SetKey,
             SetVoicePreset,
             SetVoiceStrength,
+            GroupTracks,
+            UngroupFolder,
+            IntoFolder,
+            OutOfFolder,
+            RenameFolder,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -529,7 +548,12 @@ impl StepName {
                 | RemoveKnob
                 | SetKey
                 | SetVoicePreset
-                | SetVoiceStrength => {}
+                | SetVoiceStrength
+                | GroupTracks
+                | UngroupFolder
+                | IntoFolder
+                | OutOfFolder
+                | RenameFolder => {}
             }
         }
         all
@@ -740,6 +764,18 @@ pub enum StepWhat {
         from: u8,
         to: u8,
     },
+    // round 13 P1
+    /// "ドラム ・ 3 トラック": a folder and how many tracks it got (`StepName::GroupTracks`);
+    /// `count` 0 for `StepName::UngroupFolder`, which says only the folder.
+    Folder {
+        folder: FolderRef,
+        count: u32,
+    },
+    /// "3 ベース ・ ドラム": a track and the folder it went into or out of.
+    TrackFolder {
+        track: TrackRef,
+        folder: FolderRef,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -763,6 +799,8 @@ pub enum StripName {
     Track { track: TrackRef },
     Return { bus: SendBus },
     Master,
+    // round 13 P1
+    Folder { folder: FolderRef },
 }
 
 /// Where the step was made, the right column of a row ("ピアノロール", "ミキサー", "アレンジ",

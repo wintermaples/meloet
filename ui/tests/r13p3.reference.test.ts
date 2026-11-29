@@ -141,6 +141,8 @@ describe("the telemetry", () => {
     expect(Array.from(tm.spectrum)).toEqual(expected.spectrum);
     expect(Array.from(tm.trackPeaks)).toEqual(expected.trackPeaks);
     expect(tm.mics[0]!.track).toBe(expected.micTrack);
+    expect(tm.mics[0]!.pitch).toEqual(expected.micPitch);
+    expect(Array.from(tm.folderPeaks!)).toEqual(expected.folderPeaks);
     // Without the flag the same bytes are too long.
     const flagless = bytes.slice();
     flagless[35] = flagless[35]! & ~8;

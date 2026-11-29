@@ -104,6 +104,11 @@ export type { SelectMode } from "./generated/SelectMode";
 export type { SelectedInsert } from "./generated/SelectedInsert";
 // round 13 P2: the rows of 「何の音で下げるか」 (SelectedInsert.keyChoices).
 export type { KeyChoice } from "./generated/KeyChoice";
+// round 13 P1: folders (SongView.folders) and their names in the history band.
+export type { FolderView } from "./generated/FolderView";
+export type { FolderRef } from "./generated/FolderRef";
+/** At most this many folders in a song (`meloet_protocol::MAX_FOLDERS`). */
+export const MAX_FOLDERS = 16;
 export type { SelectedParams } from "./generated/SelectedParams";
 export type { SelectedPlugin } from "./generated/SelectedPlugin";
 export type { SendBus } from "./generated/SendBus";

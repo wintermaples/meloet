@@ -123,5 +123,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "fixPitch",
   "setKey",
   "setVoicePreset",
-  "setVoiceStrength"
+  "setVoiceStrength",
+  "groupTracks",
+  "ungroupFolder",
+  "intoFolder",
+  "outOfFolder",
+  "renameFolder"
 ];

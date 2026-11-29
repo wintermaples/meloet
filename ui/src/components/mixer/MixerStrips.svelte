@@ -2,7 +2,8 @@
      scroll up and down (spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts). Keeps the position from the bottom when the height changes.
      Meters are one surface in this box's WebGL region mixerMeters (docs/architecture.md 19-5). With more than 10 tracks, at 30 Hz, the left and right halves are drawn one frame each (gl/engine.ts, architecture 7).
      Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user:2026-11-19).
-     A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)). -->
+     A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)).
+     Round 13 P1: each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return). -->
 <script lang="ts">
   import { onMount } from "svelte";
   import type { InsertRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
@@ -226,6 +227,27 @@
           arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
           voice={track.voice}
           {voiceRows}
+        />
+      {/each}
+      {#each song.folders as folder, i (folder.id)}
+        {@const strip: StripRef = { kind: "folder", id: folder.id }}
+        <Strip
+          {strip}
+          mark=""
+          name={folder.name}
+          color="var(--color-gray-8)"
+          frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
+          slots={folder.slots}
+          selectedSlot={slotOf(strip, selected)}
+          windowSlots={windowSlots(strip)}
+          sends={null}
+          pan={folder.pan}
+          gainDb={folder.gainDb}
+          meter={{ folder: i }}
+          mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
+          solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
+          arm={off}
+          auto={noAuto}
         />
       {/each}
       {#each BUSES as bus, i (bus)}

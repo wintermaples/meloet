@@ -847,6 +847,7 @@ impl Play {
             StripSeat::Track(seat) => StripId::Track(self.track_on(seat)?),
             StripSeat::Return(bus) => StripId::Return(bus),
             StripSeat::Master => StripId::Master,
+            StripSeat::Folder(seat) => StripId::Folder(self.mix_told.folder_on(seat)?),
         })
     }
 
@@ -859,6 +860,7 @@ impl Play {
             StripId::Track(track) => StripSeat::Track(self.seats.of(track)?),
             StripId::Return(bus) => StripSeat::Return(bus),
             StripId::Master => StripSeat::Master,
+            StripId::Folder(id) => StripSeat::Folder(self.mix_told.folder_seat(id)?),
         })
     }
 

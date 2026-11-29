@@ -147,3 +147,20 @@ fn what_cannot_be_kept_is_left_out() {
          song does not have"
     );
 }
+
+#[test]
+fn a_tie_to_a_folder_comes_back() {
+    let mut song = Song::new_default();
+    let (edit, folder) =
+        meloet_model::folders::group_tracks(&song.doc, &[T1], meloet_model::Language::Ja).unwrap();
+    song.doc = Doc {
+        knob_ties: Arc::new(vec![tie(0, 21, KnobTarget::Gain(StripId::Folder(folder)))]),
+        ..edit.doc
+    };
+    let v = json_of(&song);
+    assert_eq!(
+        v["song"]["knobTies"][0]["target"],
+        json!({"kind": "volume", "folder": folder.0})
+    );
+    assert_eq!(read(&v).doc.knob_ties, song.doc.knob_ties);
+}

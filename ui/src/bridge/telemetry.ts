@@ -90,6 +90,8 @@ export interface Telemetry {
   truePeakDb: number | null;
   /** P3 (round 13): the reference as it is heard, as `spectrum`, while its toggle is on and the bars are shown; else null. */
   referenceSpectrum: Uint8Array | null;
+  /** Round 13 P1: left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
+  folderPeaks?: Float32Array;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -108,8 +110,10 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   const tracks = view.getUint16(2, true);
   const micCount = view.getUint16(88, true);
   const flags = view.getUint8(35);
-  // P3: the reference's bars come after the mic meters when flag 8 says so.
-  const tail = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  // After the mic meters: the folder peaks (their count at byte 90), then the reference's bars when flag 8 says so.
+  const folderCount = view.getUint16(90, true);
+  const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const tail = foldersAt + 8 * folderCount;
   const reference = (flags & 8) !== 0;
   const expected = tail + (reference ? SPECTRUM_BANDS : 0);
   if (view.byteLength !== expected) {
@@ -135,6 +139,8 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
       pitch: (micFlags & 4) !== 0 ? { note: view.getUint8(p + 13), cents: view.getInt8(p + 14) } : null,
     });
   }
+  const folderPeaks = new Float32Array(2 * folderCount);
+  for (let i = 0; i < folderPeaks.length; i++) folderPeaks[i] = view.getFloat32(foldersAt + 4 * i, true);
   const hundredths = (at: number): number | null => {
     const v = view.getInt16(at, true);
     return v === TELEMETRY_NO_VALUE ? null : v / 100;
@@ -181,6 +187,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     lufsIntegrated: hundredths(94),
     truePeakDb: hundredths(96),
     referenceSpectrum,
+    folderPeaks,
   };
 }
 

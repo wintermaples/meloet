@@ -146,9 +146,12 @@ pub struct Telemetry {
     pub true_peak: i16,
     // round 13 P3
     /// P3: the reference as it is heard, as `spectrum`, while the 「参考曲」 toggle is on and the
-    /// bars are shown; `None` otherwise. Its 24 bytes come after the mic meters, and a flag
-    /// says they are there.
+    /// bars are shown; `None` otherwise. Its 24 bytes come last, after the folder peaks, and a
+    /// flag says they are there.
     pub reference_spectrum: Option<[u8; SPECTRUM_BANDS]>,
+    /// Round 13 P1: the bus of each folder, after its fader and pan, in the order of
+    /// `SongView::folders`; left, right, as `master_peak`.
+    pub folder_peaks: Vec<[f32; 2]>,
 }
 
 impl Default for Telemetry {
@@ -176,6 +179,7 @@ impl Default for Telemetry {
             lufs_integrated: TELEMETRY_NO_VALUE,
             true_peak: TELEMETRY_NO_VALUE,
             reference_spectrum: None,
+            folder_peaks: Vec::new(),
         }
     }
 }
@@ -220,6 +224,7 @@ impl Telemetry {
         TELEMETRY_HEADER_LEN
             + 8 * self.track_peaks.len()
             + TELEMETRY_MIC_LEN * self.mics.len()
+            + 8 * self.folder_peaks.len()
             + self.reference_spectrum.map_or(0, |_| SPECTRUM_BANDS)
     }
 
@@ -230,6 +235,7 @@ impl Telemetry {
     pub fn encode_into(&self, out: &mut Vec<u8>) {
         let n = u16::try_from(self.track_peaks.len()).expect("track count fits in u16");
         let m = u16::try_from(self.mics.len()).expect("mic count fits in u16");
+        let f = u16::try_from(self.folder_peaks.len()).expect("folder count fits in u16");
         out.clear();
         out.reserve(self.encoded_len());
         out.push(TELEMETRY_KIND);
@@ -274,7 +280,7 @@ impl Telemetry {
             }
         }
         out.extend_from_slice(&m.to_le_bytes());
-        out.extend_from_slice(&[0, 0]);
+        out.extend_from_slice(&f.to_le_bytes());
         out.extend_from_slice(&self.lufs_short.to_le_bytes());
         out.extend_from_slice(&self.lufs_integrated.to_le_bytes());
         out.extend_from_slice(&self.true_peak.to_le_bytes());
@@ -304,6 +310,13 @@ impl Telemetry {
             let pitch = mic.pitch.unwrap_or_default();
             out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], 0]);
         }
+        // After the header, in this order: the track peaks, the mic meters, the folder peaks
+        // (their count at byte 90), and last the reference's bars (when flag bit 3 is set).
+        for pair in &self.folder_peaks {
+            for v in pair {
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+        }
         if let Some(bars) = &self.reference_spectrum {
             out.extend_from_slice(bars);
         }
@@ -321,8 +334,10 @@ impl Telemetry {
         }
         let n = usize::from(u16::from_le_bytes(at(bytes, 2)));
         let m = usize::from(u16::from_le_bytes(at(bytes, 88)));
+        let f = usize::from(u16::from_le_bytes(at(bytes, 90)));
         let flags = bytes[35];
-        let tail = TELEMETRY_HEADER_LEN + 8 * n + TELEMETRY_MIC_LEN * m;
+        let folders_at = TELEMETRY_HEADER_LEN + 8 * n + TELEMETRY_MIC_LEN * m;
+        let tail = folders_at + 8 * f;
         let reference = flags & FLAG_REFERENCE != 0;
         let expected = tail + if reference { SPECTRUM_BANDS } else { 0 };
         if bytes.len() != expected {
@@ -383,6 +398,7 @@ impl Telemetry {
             master_reduction: bytes[98],
             spectrum: at(bytes, 100),
             reference_spectrum: reference.then(|| at(bytes, tail)),
+            folder_peaks: (0..f).map(|i| pair(folders_at + 8 * i)).collect(),
         })
     }
 
@@ -409,6 +425,7 @@ impl Telemetry {
             && self.lufs_integrated == other.lufs_integrated
             && self.true_peak == other.true_peak
             && self.reference_spectrum == other.reference_spectrum
+            && self.folder_peaks == other.folder_peaks
     }
 }
 

@@ -11,10 +11,12 @@ export const RETURN_B_CHANNEL = 4;
 /** Track i (in the order of the telemetry). */
 export const trackChannel = (i: number) => FIXED_CHANNELS + 2 * i;
 
-/** The levels on the screen, by channel. The inputs of the vocal tracks (`Telemetry.mics`) follow the tracks. */
+/** The levels on the screen, by channel. The inputs of the vocal tracks (`Telemetry.mics`) follow the tracks, and the folders' buses (round 13 P1) follow them. */
 export class Levels {
   private micTracks: readonly number[] = [];
   private micFrom = FIXED_CHANNELS;
+  private folderFrom = FIXED_CHANNELS;
+  private folderCount = 0;
   private target = new Float64Array(FIXED_CHANNELS).fill(-Infinity);
   private shown = new Float64Array(FIXED_CHANNELS).fill(-Infinity);
   private clipUntil = new Float64Array(FIXED_CHANNELS).fill(-Infinity);
@@ -38,10 +40,16 @@ export class Levels {
     const mics = t.mics ?? [];
     if (mics.length !== this.micTracks.length || mics.some((m, i) => m.track !== this.micTracks[i])) this.micTracks = mics.map((m) => m.track);
     this.micFrom = micFrom;
-    this.resize(micFrom + 2 * mics.length);
+    const folderFrom = micFrom + 2 * mics.length;
+    const folders = t.folderPeaks ?? new Float32Array(0);
+    this.folderFrom = folderFrom;
+    this.folderCount = folders.length >> 1;
+    this.resize(folderFrom + folders.length);
     for (let c = 0; c < this.target.length; c++) {
-      const mic = c >= micFrom ? mics[(c - micFrom) >> 1]! : null;
-      const peak = mic
+      const mic = c >= micFrom && c < folderFrom ? mics[(c - micFrom) >> 1]! : null;
+      const peak = c >= folderFrom
+        ? folders[c - folderFrom]!
+        : mic
         ? mic.peak[(c - micFrom) & 1]!
         : c < 2
           ? t.masterPeak[c]!
@@ -59,6 +67,11 @@ export class Levels {
   micChannel(track: number): number {
     const i = this.micTracks.indexOf(track);
     return i < 0 ? -1 : this.micFrom + 2 * i;
+  }
+
+  /** The left channel of the bus of the folder at `index` of `SongView.folders`; -1 for one that is not metered. */
+  folderChannel(index: number): number {
+    return index >= 0 && index < this.folderCount ? this.folderFrom + 2 * index : -1;
   }
 
   /** Lets the shown levels fall up to `nowMs`. Returns whether any is still falling. */

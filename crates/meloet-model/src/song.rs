@@ -8,6 +8,7 @@ use crate::arp::Arp;
 use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, TrackKind};
 use crate::automation::{AutoTarget, Lane};
 use crate::chunked::ChunkedVec;
+use crate::folders::{Folder, FolderId};
 use crate::knobs::SoundKnobs;
 use crate::lyrics::Lyric;
 use crate::mixer::{self, Channel, Return, Sends};
@@ -381,6 +382,9 @@ pub struct Doc {
     // round 13 P5
     /// The keyboard knobs, in the order they were tied (`ties`).
     pub knob_ties: Arc<Vec<KnobTie>>,
+    // round 13 P1
+    /// The folders, in the order of their rows (that of their first tracks).
+    pub folders: Vec<Arc<Folder>>,
 }
 
 impl Doc {
@@ -422,6 +426,7 @@ impl Doc {
             audio: Arc::default(),
             next_id: mixer::NEW_SONG_NEXT_ID,
             knob_ties: Arc::default(),
+            folders: Vec::new(),
         }
     }
 
@@ -485,6 +490,10 @@ pub struct Session {
     /// 「参考曲」: where its file is on the PC (never copied into the song's folder). Saved
     /// with the song; changing it is no step.
     pub reference: Option<std::path::PathBuf>,
+    // round 13 P1
+    /// The folders folded (▸): their tracks are not shown. Saved with the song; an id of a
+    /// folder the song does not have does nothing.
+    pub folded_folders: BTreeSet<FolderId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -527,6 +536,7 @@ impl Song {
                 master_lane_folded: false,
                 monitor_fx: BTreeMap::new(),
                 reference: None,
+                folded_folders: BTreeSet::new(),
             },
         }
     }

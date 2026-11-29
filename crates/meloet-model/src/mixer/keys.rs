@@ -85,7 +85,8 @@ pub(crate) fn forget_key(doc: &mut Doc, gone: TrackId) {
     }
 }
 
-/// What a song read from a file may not have: a key on an insert of a return or the master,
+/// What a song read from a file may not have: a key on an insert of a return, the master or a
+/// folder,
 /// on an effect that cannot listen, to its own track, to a track that is not there, or one
 /// that would make a track depend on itself. Each such insert listens to its own sound.
 pub fn drop_bad_keys(doc: &mut Doc) {
@@ -101,6 +102,11 @@ pub fn drop_bad_keys(doc: &mut Doc) {
     }
     if doc.master.inserts.iter().flatten().any(|i| i.key.is_some()) {
         strip_inserts(&mut Arc::make_mut(&mut doc.master).inserts);
+    }
+    for f in &mut doc.folders {
+        if f.channel.inserts.iter().flatten().any(|i| i.key.is_some()) {
+            strip_inserts(&mut Arc::make_mut(f).channel.inserts);
+        }
     }
     // One key at a time, in the order of the song, each only if it may be there with the ones
     // kept before it.

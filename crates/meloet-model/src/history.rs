@@ -12,6 +12,7 @@ use crate::audio::AudioId;
 use crate::automation::{AutoTarget, LaneHome};
 use crate::edit::Edit;
 use crate::effects::EffectKind;
+use crate::folders::FolderId;
 use crate::knobs::SoundKnob;
 use crate::lyrics::LyricId;
 use crate::mixer::{Bus, PluginPlace, StripId};
@@ -638,6 +639,35 @@ pub enum StepKind {
     /// 「声の音の強さを変える」 (round 13, V3).
     SetVoiceStrength {
         track: TrackId,
+    },
+    // round 13 P1
+    /// 「フォルダにまとめる」: `count` tracks into the new folder.
+    GroupTracks {
+        folder: FolderId,
+        count: usize,
+    },
+    /// 「フォルダをほどく」.
+    Ungroup {
+        folder: FolderId,
+    },
+    /// 「フォルダに入れる」: the track into `folder` (out of another one, if it was in one).
+    IntoFolder {
+        track: TrackId,
+        folder: FolderId,
+    },
+    /// 「フォルダから出す」: the track out of `folder`, into none.
+    OutOfFolder {
+        track: TrackId,
+        folder: FolderId,
+    },
+    /// 「フォルダの名前を変える」.
+    RenameFolder {
+        folder: FolderId,
+    },
+    /// The M of a folder's strip; `muted`: the folder is muted after the step.
+    MuteFolder {
+        folder: FolderId,
+        muted: bool,
     },
 }
 

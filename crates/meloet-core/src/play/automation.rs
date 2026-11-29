@@ -329,7 +329,8 @@ impl Play {
         match strip {
             StripId::Track(t) => Some(((t.into(), ModelTarget::Volume), gain.position())),
             StripId::Master => Some(((Home::Master, ModelTarget::Volume), gain.position())),
-            StripId::Return(_) => None,
+            // Folders have no lanes, as returns.
+            StripId::Return(_) | StripId::Folder(_) => None,
         }
     }
 

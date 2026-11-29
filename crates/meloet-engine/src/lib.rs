@@ -42,7 +42,7 @@ pub use input::{
 };
 pub use instrument::{Instrument, InstrumentEvent, SongPlace};
 pub use knobs::{KNOB_DEFAULTS, KNOB_GLIDE_S, KNOBS, VoiceKnobs};
-pub use mixer::{INSERT_SLOTS, MixStrip, RAMP_S, pan_gains};
+pub use mixer::{FOLDER_BUSES, INSERT_SLOTS, MixStrip, RAMP_S, pan_gains};
 pub use output::{AudioOutput, OpenError, OutputTarget, RunningOutput};
 pub use plugin::{
     PLUGIN_WAIT_SHARE, PluginBlock, PluginEffect, PluginInstrument, PluginSlot, PluginWatch,

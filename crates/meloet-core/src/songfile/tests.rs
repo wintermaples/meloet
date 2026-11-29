@@ -170,6 +170,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
             master_lane_folded: false,
             monitor_fx: Default::default(),
             reference: None,
+            folded_folders: BTreeSet::new(),
         },
     }
 }

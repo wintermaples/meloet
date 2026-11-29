@@ -15,6 +15,20 @@ export function returnEffectName(insert: InsertView, library: LibraryView): stri
   return kind?.role === "effect" && kind.category !== "other" ? t(`pluginKind.effect.${kind.category}`) : effect.name;
 }
 
+/** The insert slots of a strip as the song has them; undefined for a strip that is gone. */
+export function stripSlots(song: SongView, strip: StripRef): SongView["master"]["slots"] | undefined {
+  switch (strip.kind) {
+    case "master":
+      return song.master.slots;
+    case "return":
+      return song.returns[strip.bus === "a" ? 0 : 1].slots;
+    case "track":
+      return song.tracks.find((t) => t.id === strip.id)?.slots;
+    case "folder":
+      return song.folders.find((f) => f.id === strip.id)?.slots;
+  }
+}
+
 /** A track: 「2 ベース」. A return: its letter and its top-most effect (「A リバーブ」), or the letter alone. */
 export function stripName(song: SongView, strip: StripRef, library: LibraryView): string {
   switch (strip.kind) {
@@ -29,5 +43,7 @@ export function stripName(song: SongView, strip: StripRef, library: LibraryView)
     }
     case "master":
       return t("mixer.master");
+    case "folder":
+      return song.folders.find((f) => f.id === strip.id)?.name ?? "";
   }
 }

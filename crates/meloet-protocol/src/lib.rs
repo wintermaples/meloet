@@ -24,6 +24,7 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_p1;
 mod r13_p11;
 mod r13_p2;
 mod r13_p3;
@@ -86,6 +87,7 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_p1::{FolderRef, FolderView, MAX_FOLDERS};
 pub use r13_p2::KeyChoice;
 pub use r13_p3::{ReferenceState, ReferenceView};
 pub use r13_p5::{KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieName, KnobTieView};
@@ -1987,6 +1989,51 @@ pub enum Command {
         strength: u8,
         commit: bool,
     },
+    // round 13 P1
+    /// 「フォルダにまとめる」 (a track's right-click): the tracks (`TrackView::id`, at least
+    /// one) go into a new folder, right above the first of them; the others come up to right
+    /// below it, in their order. One step. Nothing while counting in or recording, for a
+    /// track that is in a folder already, or when the song has `MAX_FOLDERS` folders.
+    GroupTracks {
+        tracks: Vec<u32>,
+    },
+    /// 「フォルダをほどく」: the folder and its bus go; its tracks stay where they are. One
+    /// step. Nothing while counting in or recording.
+    UngroupFolder {
+        folder: u32,
+    },
+    /// The end of a drag of a track's head: the track goes to index `to` of the tracks as
+    /// they are afterwards (as `MoveTrack`) and is in `folder` there (`None`: in none). A drop
+    /// onto a folder's row or between its tracks is into it; a drop above its row or below its
+    /// last track is out of it. One step (「フォルダに入れる」, 「フォルダから出す」, or that of
+    /// `MoveTrack`). Nothing when it would not land next to a track of `folder`, when it lands
+    /// between two tracks of another folder, and while counting in or recording. A folder
+    /// left with no track goes in the same step.
+    PlaceTrack {
+        track: u32,
+        to: u32,
+        folder: Option<u32>,
+    },
+    /// 「フォルダの名前を変える」, as `RenameTrack`.
+    RenameFolder {
+        folder: u32,
+        name: String,
+    },
+    /// ▾ / ▸ of a folder's row. Not a step; saved with the song; works while recording.
+    FoldFolder {
+        folder: u32,
+        folded: bool,
+    },
+    /// The M of a folder's strip, as `ToggleReturnMute`: its tracks do not play (their sends
+    /// go quiet too) and the bus is silent. One step, saved; works while recording.
+    ToggleFolderMute {
+        folder: u32,
+    },
+    /// The S of a folder's strip: every track of it is soloed, or none when every one is.
+    /// As `ToggleSolo`, not a step and not saved.
+    ToggleFolderSolo {
+        folder: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2168,6 +2215,11 @@ pub enum StripRef {
         bus: SendBus,
     },
     Master,
+    // round 13 P1
+    /// `id` is `FolderView::id`.
+    Folder {
+        id: u32,
+    },
 }
 
 /// Send A and send B, and the returns they go to.
@@ -2569,6 +2621,9 @@ pub struct SongView {
     // round 13 P5
     /// The keyboard knobs (「つまみ：3 つ ▾」), in the order they were tied.
     pub knob_ties: Vec<KnobTieView>,
+    // round 13 P1
+    /// The folders, in the order of their rows (that of their first tracks).
+    pub folders: Vec<FolderView>,
 }
 
 /// The song against its file.

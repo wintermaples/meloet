@@ -111,7 +111,7 @@ mod tests {
     }
 
     /// Writes what `ui/tests/r13p3.reference.test.ts` reads with `ui/src/bridge/telemetry.ts`: a
-    /// message with a track, a mic and the reference's bars.
+    /// message with a track, a mic with a pitch, a folder and the reference's bars.
     #[test]
     fn write_the_fixture_for_the_ui() {
         let t = Telemetry {
@@ -122,8 +122,12 @@ mod tests {
                 peak: [0.125, 0.125],
                 clipped: false,
                 stereo: false,
-                pitch: None,
+                pitch: Some(crate::MicPitch {
+                    note: 69,
+                    cents: -12,
+                }),
             }],
+            folder_peaks: vec![[0.75, 0.5]],
             spectrum: std::array::from_fn(|i| (200 - i * 5) as u8),
             reference_spectrum: Some(std::array::from_fn(|i| (i * 10 + 1) as u8)),
             ..Telemetry::default()
@@ -138,6 +142,8 @@ mod tests {
             "referenceSpectrum": t.reference_spectrum.unwrap().to_vec(),
             "trackPeaks": [0.5, 0.25],
             "micTrack": 4,
+            "micPitch": {"note": 69, "cents": -12},
+            "folderPeaks": [0.75, 0.5],
         });
         let mut text = serde_json::to_string_pretty(&expected).unwrap();
         text.push('\n');

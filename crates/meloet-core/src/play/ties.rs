@@ -123,6 +123,11 @@ pub(crate) fn tie_name(
         },
         StripId::Return(bus) => StripName::Return { bus: send_bus(bus) },
         StripId::Master => StripName::Master,
+        StripId::Folder(id) => StripName::Folder {
+            folder: meloet_protocol::FolderRef {
+                name: doc.folder(id)?.name.clone(),
+            },
+        },
     };
     let what = match tie.target {
         KnobTarget::Gain(_) => LaneName::Volume,

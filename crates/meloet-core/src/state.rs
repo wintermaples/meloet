@@ -2812,6 +2812,18 @@ impl Model {
             } => self
                 .play
                 .set_voice_strength(track, strength, commit, effects),
+            // round 13 P1
+            Command::GroupTracks { tracks } => self.play.group_tracks(&tracks, effects),
+            Command::UngroupFolder { folder } => self.play.ungroup_folder(folder, effects),
+            Command::PlaceTrack { track, to, folder } => {
+                self.play.place_track(track, to, folder, effects);
+            }
+            Command::RenameFolder { folder, name } => {
+                self.play.rename_folder(folder, &name, effects);
+            }
+            Command::FoldFolder { folder, folded } => self.play.fold_folder(folder, folded),
+            Command::ToggleFolderMute { folder } => self.play.toggle_folder_mute(folder, effects),
+            Command::ToggleFolderSolo { folder } => self.play.toggle_folder_solo(folder),
         }
         None
     }
@@ -3213,6 +3225,11 @@ impl Model {
     /// The engine's track of each track of the song, in the order of the song.
     pub fn track_seats(&self) -> Vec<Option<usize>> {
         self.play.track_seats()
+    }
+
+    /// The engine's bus of each folder of the song, in the order of the folders.
+    pub fn folder_seats(&self) -> Vec<Option<usize>> {
+        self.play.folder_seats()
     }
 
     /// The velocity every key played takes now, if it is fixed.
@@ -3684,6 +3701,7 @@ fn song_view(
     let doc = &song.doc;
     let sounds = play.available_sounds();
     SongView {
+        folders: play.folder_views(),
         serial: play.serial(),
         name: doc.name.clone(),
         undo_count: play.undo_count(),

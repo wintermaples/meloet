@@ -120,6 +120,9 @@ struct DocFile {
     /// The keyboard knobs (`ties.rs`), left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     knob_ties: Vec<serde_json::Value>,
+    /// Round 13 P1 (`folders`), left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    folders: Vec<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -638,9 +641,11 @@ const NO_INSERT_ID: InsertId = InsertId(0);
 fn inserts_mut(doc: &mut Doc) -> impl Iterator<Item = &mut Insert> {
     let tracks = (doc.tracks.iter_mut()).map(|t| &mut Arc::make_mut(t).channel);
     let returns = (doc.returns.iter_mut()).map(|r| &mut Arc::make_mut(r).channel);
+    let folders = (doc.folders.iter_mut()).map(|f| &mut Arc::make_mut(f).channel);
     tracks
         .chain(returns)
         .chain(std::iter::once(Arc::make_mut(&mut doc.master)))
+        .chain(folders)
         .flat_map(|c| c.inserts.iter_mut().flatten())
 }
 
@@ -1138,6 +1143,18 @@ struct SessionFile {
         skip_serializing_if = "Option::is_none"
     )]
     reference: Option<String>,
+    /// Round 13 P1: the ids of the folders folded (`folders`).
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    folded_folders: Vec<u32>,
+}
+
+/// A list that is not understood is empty.
+fn or_empty<'de, D: Deserializer<'de>, T: DeserializeOwned>(d: D) -> Result<Vec<T>, D::Error> {
+    Ok(or_default(d)?.unwrap_or_default())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1389,6 +1406,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 })
                 .collect(),
             knob_ties: ties::ties_file(doc),
+            folders: folders::folders_file(doc),
         },
         takes,
         audio_takes,
@@ -1432,6 +1450,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
             reference: (s.reference.as_deref())
                 .and_then(|p| p.to_str())
                 .map(str::to_owned),
+            folded_folders: folders::folded_file(doc, &s.folded_folders),
         },
     };
     let mut bytes = serde_json::to_vec(&file).expect("a song always serializes");
@@ -1941,6 +1960,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         audio: Arc::new(audio_table),
         next_id: d.next_id,
         knob_ties: Arc::default(),
+        folders: folders::folders_of(d.folders),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -1956,12 +1976,14 @@ fn to_song(file: SongFile) -> Option<Song> {
             insert.id = NO_INSERT_ID;
         }
     }
-    give_insert_ids(&mut doc, |id| {
+    let taken = |id| {
         clip_ids.contains(&id)
             || takes.contains_key(&id)
             || marker_ids.contains(&id)
             || other_id(id)
-    })?;
+    };
+    give_insert_ids(&mut doc, taken)?;
+    let folded_folders = folders::settle_folders(&mut doc, s.folded_folders.clone(), taken)?;
     meloet_model::mixer::drop_bad_keys(&mut doc);
     for (slot, files) in doc.tracks.iter_mut().zip(lane_files) {
         let track = Arc::make_mut(slot);
@@ -2000,6 +2022,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             .collect(),
         monitor_fx: monitor::monitor_fx_of(s.monitor_effects, &doc),
         reference: (s.reference.map(PathBuf::from)).filter(|p| p.is_absolute()),
+        folded_folders,
     };
     Some(Song { doc, session })
 }
@@ -2218,6 +2241,9 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
+mod folders;
+#[cfg(test)]
+mod folders_tests;
 #[cfg(test)]
 mod key_tests;
 mod lyrics;

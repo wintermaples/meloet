@@ -163,7 +163,7 @@
   ] as const);
 </script>
 
-<div class="strip {kind}" data-test="mixer-strip" data-strip={kind === "track" ? `track-${(strip as { id: number }).id}` : kind === "return" ? `return-${(strip as { bus: string }).bus}` : "master"}>
+<div class="strip {kind}" data-test="mixer-strip" data-strip={kind === "track" ? `track-${(strip as { id: number }).id}` : kind === "return" ? `return-${(strip as { bus: string }).bus}` : kind === "folder" ? `folder-${(strip as { id: number }).id}` : "master"}>
   <div class="head" style:border-top-color={color}>
     <span class="m-num m-lbl">{mark}</span>
     <span class="m-name name">{name}</span>
@@ -290,7 +290,8 @@
        The width is fixed and the height follows the neighbors, so the size does not change. For Tab and find, the browser builds the inside. */
     content-visibility: auto;
   }
-  .strip.return {
+  .strip.return,
+  .strip.folder {
     background: var(--color-gray-2);
   }
   .strip.master {

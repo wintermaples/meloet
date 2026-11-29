@@ -105,6 +105,17 @@ impl Around<'_> {
             },
             StripId::Return(bus) => StripName::Return { bus: send_bus(bus) },
             StripId::Master => StripName::Master,
+            StripId::Folder(id) => StripName::Folder {
+                folder: self.folder(id),
+            },
+        }
+    }
+
+    /// The folder as it was named before the step (after it, for one the step made).
+    fn folder(&self, id: meloet_model::FolderId) -> meloet_protocol::FolderRef {
+        let f = (self.after.folder(id)).or_else(|| self.before.folder(id));
+        meloet_protocol::FolderRef {
+            name: f.map(|f| f.name.clone()).unwrap_or_default(),
         }
     }
 
@@ -115,7 +126,7 @@ impl Around<'_> {
             StripId::Track(id) => StepPlace::Track {
                 track: self.track(id),
             },
-            StripId::Return(_) | StripId::Master => StepPlace::Mixer,
+            StripId::Return(_) | StripId::Master | StripId::Folder(_) => StepPlace::Mixer,
         })
     }
 
@@ -1301,6 +1312,60 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
                 a.strip_place(StripId::Track(track)),
             )
         }
+        StepKind::GroupTracks { folder, count: n } => (
+            StepName::GroupTracks,
+            StepWhat::Folder {
+                folder: a.folder(folder),
+                count: count(n),
+            },
+            arrange,
+        ),
+        StepKind::Ungroup { folder } => (
+            StepName::UngroupFolder,
+            StepWhat::Folder {
+                folder: a.folder(folder),
+                count: 0,
+            },
+            arrange,
+        ),
+        StepKind::IntoFolder { track, folder } => (
+            StepName::IntoFolder,
+            StepWhat::TrackFolder {
+                track: a.track(track),
+                folder: a.folder(folder),
+            },
+            arrange,
+        ),
+        StepKind::OutOfFolder { track, folder } => (
+            StepName::OutOfFolder,
+            StepWhat::TrackFolder {
+                track: a.track(track),
+                folder: a.folder(folder),
+            },
+            arrange,
+        ),
+        StepKind::RenameFolder { folder } => (
+            StepName::RenameFolder,
+            match (a.before.folder(folder), a.after.folder(folder)) {
+                (Some(from), Some(to)) => StepWhat::Renamed {
+                    from: from.name.clone(),
+                    to: to.name.clone(),
+                },
+                _ => StepWhat::None,
+            },
+            arrange,
+        ),
+        StepKind::MuteFolder { folder, muted } => (
+            if muted {
+                StepName::Mute
+            } else {
+                StepName::Unmute
+            },
+            StepWhat::Strip {
+                strip: a.strip(StripId::Folder(folder)),
+            },
+            mixer,
+        ),
     }
 }
 

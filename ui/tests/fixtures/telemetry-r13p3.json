@@ -1,4 +1,12 @@
 {
+  "folderPeaks": [
+    0.75,
+    0.5
+  ],
+  "micPitch": {
+    "cents": -12,
+    "note": 69
+  },
   "micTrack": 4,
   "referenceSpectrum": [
     1,

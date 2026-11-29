@@ -237,6 +237,7 @@ pub(super) fn sample_state() -> AppState {
             }),
             punch_on: true,
             knob_ties: Vec::new(),
+            folders: Vec::new(),
         },
         timeline: sample_timeline(),
         transport: TransportView {
@@ -622,6 +623,7 @@ fn sample_telemetry() -> Telemetry {
         lufs_integrated: TELEMETRY_NO_VALUE,
         true_peak: -140,
         reference_spectrum: None,
+        folder_peaks: Vec::new(),
     }
 }
 
@@ -3290,7 +3292,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[80..84], 0.0f32.to_le_bytes(), "return B left");
     assert_eq!(b[84..88], 2.0f32.to_le_bytes(), "return B right");
     assert_eq!(b[88..90], 2u16.to_le_bytes(), "mic count");
-    assert_eq!(b[90..92], [0, 0], "spare");
+    assert_eq!(b[90..92], [0, 0], "folder count (round 13 P1)");
     assert_eq!(b[92..94], (-1320i16).to_le_bytes(), "short-term loudness");
     assert_eq!(b[94..96], [0x00, 0x80], "integrated loudness: none");
     assert_eq!(b[96..98], (-140i16).to_le_bytes(), "true peak");
@@ -4062,7 +4064,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 121);
+    assert_eq!(kinds.len(), 126);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

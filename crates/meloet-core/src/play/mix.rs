@@ -74,7 +74,9 @@ impl Play {
             .iter()
             .filter(|t| {
                 let laned = t.lane(AutoTarget::Mute).is_some_and(|l| l.moves());
-                (t.muted && !laned) || (any_solo && !soloed.contains(&t.id))
+                (t.muted && !laned)
+                    || self.folder_muted(t.id)
+                    || (any_solo && !soloed.contains(&t.id))
             })
             .filter_map(|t| self.seats.of(t.id))
             .filter(|seat| !key_only.contains(seat))
@@ -112,7 +114,7 @@ impl Play {
         }
         let muted = |t: &meloet_model::Track| {
             let laned = t.lane(AutoTarget::Mute).is_some_and(|l| l.moves());
-            t.muted && !laned
+            t.muted && !laned || self.folder_muted(t.id)
         };
         // From the tracks that are heard, along what they listen to.
         let mut next: Vec<TrackId> = (doc.tracks.iter())

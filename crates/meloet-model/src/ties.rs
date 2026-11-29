@@ -47,13 +47,13 @@ pub enum KnobTarget {
 }
 
 impl KnobTarget {
-    /// The track the target belongs to; `None` for a return or the master.
+    /// The track the target belongs to; `None` for a return, the master or a folder.
     pub fn track(self) -> Option<TrackId> {
         match self {
             KnobTarget::Gain(strip) | KnobTarget::Pan(strip) | KnobTarget::Insert { strip, .. } => {
                 match strip {
                     StripId::Track(track) => Some(track),
-                    StripId::Return(_) | StripId::Master => None,
+                    StripId::Return(_) | StripId::Master | StripId::Folder(_) => None,
                 }
             }
             KnobTarget::Send(track, _) | KnobTarget::Instrument { track, .. } => Some(track),

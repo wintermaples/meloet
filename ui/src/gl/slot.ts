@@ -64,7 +64,7 @@ export interface GridLine {
 }
 
 /** `ret`: the return strip of send A or B (mixer). `mic`: what comes into a vocal track (`TrackView.id`), before its fader. */
-export type MeterSource = "master" | { track: number } | { ret: "a" | "b" } | { mic: number };
+export type MeterSource = "master" | { track: number } | { ret: "a" | "b" } | { mic: number } | { folder: number };
 
 /** What a "paint" slot gets besides its box. */
 export interface PaintContext {

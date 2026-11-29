@@ -3,16 +3,16 @@
 //!
 //! `{"channel": 0, "cc": 21, "target": {"kind": "volume", "track": 2}}`
 //!
-//! `channel` 0..=15, `cc` 0..=119. The target's strip is `"track": <id>`, `"return": "a"` or
-//! `"master": true`, and its kind `"volume"`, `"pan"`, `"send"` (a track's, with `"bus"`),
-//! `"insert"` (with the insert's id as `"insert"` and the `"param"`, as a lane names them) or
-//! `"instrument"` (a track's, with `"param"`).
+//! `channel` 0..=15, `cc` 0..=119. The target's strip is `"track": <id>`, `"return": "a"`,
+//! `"master": true` or `"folder": <id>` (round 13 P1), and its kind `"volume"`, `"pan"`,
+//! `"send"` (a track's, with `"bus"`), `"insert"` (with the insert's id as `"insert"` and the
+//! `"param"`, as a lane names them) or `"instrument"` (a track's, with `"param"`).
 //!
 //! A tie that is not understood, that names a knob or a target a tie before it names, or
 //! whose target the song does not have, is left out: the song reads without it.
 
 use meloet_model::ties::{KnobTarget, KnobTie};
-use meloet_model::{Bus, Doc, InsertId, StripId, TrackId};
+use meloet_model::{Bus, Doc, FolderId, InsertId, StripId, TrackId};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -30,6 +30,7 @@ fn strip_file(strip: StripId, target: &mut Map<String, Value>) {
         StripId::Track(track) => ("track", json!(track.0)),
         StripId::Return(bus) => ("return", json!(bus_name(bus))),
         StripId::Master => ("master", json!(true)),
+        StripId::Folder(folder) => ("folder", json!(folder.0)),
     };
     target.insert(key.into(), value);
 }
@@ -49,6 +50,9 @@ fn strip_of(target: &Value) -> Option<StripId> {
     }
     if let Some(bus) = bus_of(target.get("return")) {
         return Some(StripId::Return(bus));
+    }
+    if let Some(folder) = id("folder") {
+        return Some(StripId::Folder(FolderId(folder)));
     }
     (target.get("master")?.as_bool()?).then_some(StripId::Master)
 }

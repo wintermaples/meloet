@@ -17,7 +17,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { stripName } from "../mixer/stripName";
+  import { stripName, stripSlots } from "../mixer/stripName";
   import { formatName, soundNameText } from "../sounds";
   import { openShelf } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
@@ -43,7 +43,7 @@
 
   function slotView(song: SongView, at: InsertRef): InsertView | null {
     const { strip, slot } = at;
-    const slots = strip.kind === "master" ? song.master.slots : strip.kind === "return" ? song.returns[strip.bus === "a" ? 0 : 1].slots : song.tracks.find((x) => x.id === strip.id)?.slots;
+    const slots = stripSlots(song, strip);
     return slots?.[slot] ?? null;
   }
   const held = $derived(insert ? slotView(app.song, insert) : null);

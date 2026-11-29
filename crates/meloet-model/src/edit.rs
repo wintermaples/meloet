@@ -59,6 +59,11 @@ pub enum EditError {
     /// A keyboard knob that moves nothing, a number that is no knob's, or a target the song
     /// does not have (round 13 P5).
     NoSuchKnob,
+    // round 13 P1
+    /// No folder of that id.
+    NoSuchFolder,
+    /// The song has [`crate::folders::MAX_FOLDERS`] folders already.
+    TooManyFolders,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.
@@ -542,6 +547,7 @@ pub fn delete_track(doc: &Doc, track: TrackId) -> Result<Edit, EditError> {
     let mut doc = doc.clone();
     doc.tracks.remove(ti);
     crate::mixer::forget_key(&mut doc, track);
+    crate::folders::forget_track(&mut doc, track);
     doc.next_id = doc.next_id.max(track.0.saturating_add(1));
     Ok(Edit {
         doc,
@@ -550,16 +556,24 @@ pub fn delete_track(doc: &Doc, track: TrackId) -> Result<Edit, EditError> {
 }
 
 /// Puts the track at index `to` of the tracks as they are afterwards; past the end is the
-/// end. The other tracks keep their order, and every track its color.
+/// end. The other tracks keep their order, and every track its color. The track is in the
+/// folder its new place gives it ([`crate::folders::landing`]).
 pub fn move_track(doc: &Doc, track: TrackId, to: usize) -> Result<Edit, EditError> {
     let from = track_index(doc, track)?;
     let to = to.min(doc.tracks.len() - 1);
     if to == from {
         return Err(EditError::Unchanged);
     }
-    let mut doc = doc.clone();
-    let t = doc.tracks.remove(from);
-    doc.tracks.insert(to, t);
+    let was = doc.folder_of(track).map(|f| f.id);
+    let mut moved = doc.clone();
+    let t = moved.tracks.remove(from);
+    moved.tracks.insert(to, t);
+    let lands = crate::folders::landing(&moved, to, was);
+    if lands != was {
+        return crate::folders::place_track(doc, track, to, lands);
+    }
+    let mut doc = moved;
+    crate::folders::tidy(&mut doc);
     Ok(Edit {
         doc,
         step: StepKind::MoveTrack { track },
@@ -668,6 +682,9 @@ fn add_track_of(
         }),
     );
     doc.next_id = ids.0;
+    if let Some(below) = below {
+        crate::folders::join_below(&mut doc, below, id);
+    }
     Ok((
         Edit {
             doc,
@@ -769,6 +786,7 @@ pub fn duplicate_track(doc: &Doc, track: TrackId) -> Result<Duplicated, EditErro
     let new = &mut made.edit.doc;
     new.tracks.insert(ti + 1, Arc::new(copy));
     new.next_id = ids.0;
+    crate::folders::join_below(new, track, id);
     Ok(made)
 }
 

@@ -38,7 +38,9 @@ mod seen;
 mod service;
 pub mod settings;
 pub mod settings_file;
+// round 14 F2
 pub mod sf2store;
+pub mod shortcuts;
 pub mod songfile;
 mod sounds;
 pub mod state;

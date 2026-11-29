@@ -5,6 +5,7 @@ import { THEME_IDS } from "../../design/themes";
 import { SCALES } from "../../design/tokens";
 import { arrangeDeleteUsable, keyActionUsable, pianoRollOpen, runKeyAction, songBusy, type KeyDeps } from "../../keys/attach";
 import type { KeyAction, Platform } from "../../keys/keys";
+import { chordText, shortcutMap } from "../../keys/shortcuts";
 import { t, type TextKey } from "../../text";
 import { gridText, pitchClassName, scaleModeName } from "../format";
 import { GRID_DIVISIONS, indexesOf } from "../pianoroll/geom";
@@ -88,8 +89,8 @@ function recentRows(state: AppState, canOpen: boolean, send: (c: Command) => () 
   ];
 }
 
-/** Builds the menus. Sends to deps.send. scale and unfit are for the scale child list. */
-export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): TopMenu[] {
+/** Builds the menus. Sends to deps.send. scale and unfit are for the scale child list. setKeys: rows show the keys set in 「キーの一覧」. */
+export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, setKeys = true): TopMenu[] {
   const k = keyNames(platform);
   const busy = songBusy(state);
   const prOpen = pianoRollOpen(state);
@@ -329,5 +330,21 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
     plain("menu.about", noDialog && !keyList.open, openAbout),
   ];
 
-  return [file, edit, view, play, notes, track, help].map((entries, i) => ({ label: t(TOP_MENUS[i]!), entries }));
+  const set = shortcutMap(setKeys ? state.workspace.shortcuts : []);
+  return [file, edit, view, play, notes, track, help].map((entries, i) => ({
+    label: t(TOP_MENUS[i]!),
+    entries: set.size === 0 ? entries : withSetKeys(entries, set, platform, null),
+  }));
+}
+
+/** Round 14 F2: the keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, operations.ts). */
+function withSetKeys(entries: ListEntry[], set: Map<string, string>, platform: Platform, parent: string | null): ListEntry[] {
+  return entries.map((e, i) => {
+    if (e.kind !== "row") return e;
+    const id = parent ? `${parent}/${i}` : e.id;
+    if (!id) return e;
+    if (e.sub) return { ...e, sub: withSetKeys(e.sub, set, platform, id) };
+    const chord = set.get(id);
+    return chord !== undefined && (e.action || !e.key) ? { ...e, key: chordText(chord, platform) } : e;
+  });
 }

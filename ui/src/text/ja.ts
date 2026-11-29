@@ -3342,6 +3342,16 @@ export const texts = {
   "palette.prevMarker": e("前のマーカーへ", "builder:2026-11-29"),
   "palette.whereClip": e("選んだクリップ", "builder:2026-11-29"),
   "palette.whereTrack": e("選んだトラック", "builder:2026-11-29"),
+  // round 14 F2 (to ask): keys set in 「キーの一覧」. 「はじめに戻す」 is the word of the proposal card the owner chose.
+  "keyList.group.others": e("そのほかの操作", "builder:2026-11-29"),
+  "keyList.setKey": e("押してから、新しいキーを押します", "builder:2026-11-29"),
+  "keyList.pressKey": e("新しいキーを押してください", "builder:2026-11-29"),
+  "keyList.noKey": e("キーなし", "builder:2026-11-29"),
+  "keyList.reset": e("はじめに戻す", "builder:2026-11-29"),
+  "keyList.resetAll": e("すべてはじめに戻す", "builder:2026-11-29"),
+  "keyList.taken": e("「{name}」で使われています", "builder:2026-11-29", { name: "ミキサー" }),
+  "keyList.takenOther": e("ほかの操作で使われています", "builder:2026-11-29"),
+  "keyList.notAllowed": e("このキーは使えません", "builder:2026-11-29"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

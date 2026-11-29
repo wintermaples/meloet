@@ -53,6 +53,8 @@ import {
   type KeyAction,
 } from "./keys";
 import { dialogInFront, latencyCancel } from "./front";
+import { paletteOperations, type Operation } from "../components/palette/operations";
+import { movedAway, shortcutFor, shortcutMap } from "./shortcuts";
 import { forgetTyped, letGoTyped, switchTypedKeys, typedKeyDown, typedKeyUp, type TypedDeps } from "./typed.svelte";
 
 export interface KeyDeps {
@@ -547,12 +549,23 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     }
   }
 
-  const action = keyAction(
-    keyInputOf(ev),
-    typing,
-    platformOf(deps.nav ?? navigator),
-    context,
-  );
+  // Round 14 F2: a key the person set runs its operation; a default key whose operation was given another key does nothing.
+  const platform = platformOf(deps.nav ?? navigator);
+  const shortcuts = state.workspace.shortcuts;
+  let table: readonly Operation[] | null = null;
+  const ops = () => (table ??= paletteOperations(state, deps, platform));
+  const set = shortcutFor(keyInputOf(ev), { typing, platform, context, dialog: front !== null, overDialogs: OVER_DIALOGS }, shortcuts, ops);
+  if (set) {
+    ev.preventDefault();
+    set.op?.run();
+    return;
+  }
+
+  const action = keyAction(keyInputOf(ev), typing, platform, context);
+  if (action && action.kind !== "back" && movedAway(action, shortcuts.length > 0 ? ops() : [], shortcutMap(shortcuts))) {
+    if (WITH_MOD.has(action.kind)) ev.preventDefault();
+    return;
+  }
 
   if (!action) {
     const plainEnter =

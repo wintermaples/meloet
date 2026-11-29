@@ -52,6 +52,8 @@ mod r13_pitch_method;
 mod r14_midi_import;
 // round 14 E2
 mod r14_e2;
+// round 14 F2
+mod r14_f2;
 
 use serde::{Deserialize, Serialize};
 
@@ -123,6 +125,7 @@ pub use r14_e2::{
 pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
+pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_midi_import::MidiAskView;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
@@ -2221,6 +2224,16 @@ pub enum Command {
     SetChordsLane {
         on: bool,
     },
+    // round 14 F2
+    /// 「キーの一覧」: `key` in place of the default key of the operation `id`; `None` gives
+    /// it back its default. Nothing when another id has `key` already, or past the limits
+    /// (`SHORTCUTS_MAX`, `SHORTCUT_ID_MAX`, `SHORTCUT_KEY_MAX`). A meloet setting, not a step.
+    SetShortcut {
+        id: String,
+        key: Option<String>,
+    },
+    /// 「すべてはじめに戻す」: every operation back to its default key.
+    ResetShortcuts,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3472,6 +3485,10 @@ pub struct WorkspaceView {
     /// 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
     /// has no chords (`LayoutView::chords_lane`).
     pub chords_lane: bool,
+    // round 14 F2
+    /// The keys the person set (`Command::SetShortcut`), by id; ids this meloet's screen does
+    /// not know (a newer meloet's) are among them.
+    pub shortcuts: Vec<Shortcut>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

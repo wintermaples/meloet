@@ -1878,6 +1878,15 @@ export const enTexts: Record<TextKey, EnText> = {
   "drop.midiSay": "Goes on new keyboard tracks from the bar where you drop it.",
   "msg.midiMany": "Drop MIDI files one at a time",
   "drop.midiMany": "Drop MIDI files one at a time.",
+  "keyList.group.others": "Other actions",
+  "keyList.setKey": "Click, then press the new key",
+  "keyList.pressKey": "Press the new key",
+  "keyList.noKey": "No key",
+  "keyList.reset": "Back to default",
+  "keyList.resetAll": "All back to defaults",
+  "keyList.taken": "Used by “{name}”",
+  "keyList.takenOther": "Used by another action",
+  "keyList.notAllowed": "This key cannot be used",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

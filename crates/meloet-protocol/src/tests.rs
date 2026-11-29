@@ -384,6 +384,10 @@ pub(super) fn sample_state() -> AppState {
             tuner: false,
             midi_ask: None,
             chords_lane: false,
+            shortcuts: vec![Shortcut {
+                id: "menu.mixer".into(),
+                key: "Shift+M".into(),
+            }],
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {

@@ -17,3 +17,11 @@ The readings are in [chapter 7](7-readings.md), A-33; how each is built is archi
 - **E2 automation curves**: the texts of the A-33 E2 table. Asked: 「のび縮み」 scales values only (no stretching in time) — is time wanted too? The card's 「形 ▾」 and 「速さ」 are in the right-click list, not the lane head (the head's two rows are full). The bend handle is a square (the card shows a white circle). The shape's depth and direction come from the corners of the box drawn.
 - **E7 the chord lane**: the texts of the A-33 E7 table. Asked: the lane is under the lyrics lane (spec 3 keeps lyrics just under the ruler; scores put chords above lyrics). A newly written chord does not move the following tracks' notes; changing, moving and deleting do. The chord-tone rows are always lit (`gray.4`) when the lane has chords, with no switch. 「並べる」 of 「進行から並べる ▾」 is now the step 「進行を並べる」.
 - **Tracks**: 「トラックは 1024 本までなので、これ以上足せません。」. Meloet 0.x before round 14 calls a song of 65 tracks or more broken; the song file stays version 7.
+
+Answers (user:2026-11-29):
+- F1: a menu row for the palette — yes (put in 「表示」). Hiragana finding kanji names — not built.
+- X1: several MIDI files dropped — nothing is imported (the owner: a warning or nothing, whichever is simpler).
+- E2: stretching points in time — not now (may come later; not ruled out). The right-click list for 「形」 and 「速さ」, and the square handle — OK.
+- E7: the chord lane goes above the lyrics lane. A newly written chord does not move notes — OK. The lit chord-tone rows need no switch.
+- Tracks: song file stays version 7 — OK.
+- The made-up texts: not answered yet.

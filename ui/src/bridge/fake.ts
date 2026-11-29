@@ -29,6 +29,7 @@ import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
+import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
@@ -498,6 +499,7 @@ function closedShelf(): ShelfView {
     missing: [],
     notYet: [],
     pickedFavorite: null,
+    material: null,
   };
 }
 
@@ -781,6 +783,7 @@ export function fakeState(): AppState {
     recent: [],
     updates: { check: true, newVersion: null },
     status: { message: NEW_SONG },
+    materials: { folders: [], items: [], scanning: false, cut: false },
   };
 }
 
@@ -2429,6 +2432,23 @@ SCENES.shelfPlugins = {
   setup(s) {
     surgeSong(s);
     shelfOpen(s, {}, fullLibrary());
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+// Round 14 X3 (no mock; the proposal card's picture): the materials of two folders, the loop of 120 chosen and sounding.
+SCENES.shelfMaterials = {
+  setup(s) {
+    shelfSong(s, { material: { material: 14, state: "playing" } });
+    s.materials = fakeMaterials();
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+// Round 14 X3: no folder yet (the list is chosen by a press on 「素材 0」).
+SCENES.shelfMaterialsEmpty = {
+  setup(s) {
+    shelfSong(s, {});
   },
   bands: ["shelf"],
   meters: QUIET,
@@ -6762,6 +6782,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??
         reduceMidiImport(state, command) ??
+        reduceMaterials(state, command) ??
         reduceShortcuts(state, command) ??
         reduceKeysIn(state, command) ??
         reduceCompare(state, command) ??

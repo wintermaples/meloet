@@ -112,6 +112,11 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The PC is ending: waits up to `timeout` for the recovery file. Returns whether it was
     /// written in time (or there was nothing to write).
     fn pc_ending(&self, timeout: Duration) -> bool;
+
+    // round 14 X3
+    /// The answer of the PC's folder window for a folder of the shelf's materials. Does not
+    /// wait.
+    fn material_folder_picked(&self, path: Option<PathBuf>);
 }
 
 impl CoreHandle for meloet_core::Core {
@@ -245,5 +250,9 @@ impl CoreHandle for meloet_core::Core {
 
     fn pc_ending(&self, timeout: Duration) -> bool {
         meloet_core::Core::pc_ending(self, timeout)
+    }
+
+    fn material_folder_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::material_folder_picked(self, path);
     }
 }

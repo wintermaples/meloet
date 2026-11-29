@@ -566,6 +566,20 @@ impl Play {
         skipped: u32,
         effects: &mut Vec<Effect>,
     ) -> Option<StatusMessage> {
+        let files = files.into_iter().map(|f| (f, None)).collect();
+        self.import_audio_with(files, plan, tick, skipped, effects)
+    }
+
+    /// As [`Play::import_audio`], each file with the tempo it was played at, when it has one
+    /// (round 14 X3: its clip follows the song's tempo).
+    pub fn import_audio_with(
+        &mut self,
+        files: Vec<(ImportedAudio, Option<meloet_model::Tempo>)>,
+        plan: ImportPlan,
+        tick: u64,
+        skipped: u32,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
         if self.busy() {
             return None;
         }
@@ -579,7 +593,7 @@ impl Play {
             plan => plan,
         };
         let (edit, made): (_, Vec<ImportedClip>) =
-            meloet_model::import_audio(self.doc(), files, plan, tick, self.names).ok()?;
+            meloet_model::import_audio_with(self.doc(), files, plan, tick, self.names).ok()?;
         if edit.doc.tracks.len() > super::MAX_TRACKS {
             return Some(StatusMessage::TooManyTracks);
         }

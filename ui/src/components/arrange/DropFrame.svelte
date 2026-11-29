@@ -9,7 +9,9 @@
   import { nearestBeatTick } from "../../time/bars";
   import { type LaneDims, type View } from "../arrangeGeom";
   import { dropFrameBox, dropTarget, type DropTarget } from "./audioClipGeom";
-  import { dropFramed, dropModeFor, fileDrag, midiDropTarget, setDropResolver } from "./fileDrag.svelte";
+  import { dropFramed, dropModeFor, fileDrag, midiDropTarget, setDropArea, setDropResolver } from "./fileDrag.svelte";
+  import { materialDrag } from "../materials/materialDrag.svelte";
+  import { TICKS_PER_QUARTER } from "../../time/ticks";
 
   let {
     view,
@@ -33,11 +35,24 @@
   }
 
   $effect(() => setDropResolver((x, y, mode) => targetAt(x, y, mode)));
+  $effect(() => setDropArea(() => (root ? (root.closest("[data-gl-clip]") ?? root).getBoundingClientRect() : null)));
   $effect(() => {
     if (!drop) fileDrag.at = null;
   });
 
+  /** Round 14 X3: a material of the shelf held over the arrange goes in a row as one audio file does, as long as it is (two bars when not known). */
+  const materialFrame = $derived.by(() => {
+    const at = materialDrag.at;
+    if (materialDrag.material === null || !at || !root) return null;
+    const seen = (root.closest("[data-gl-clip]") ?? root).getBoundingClientRect();
+    if (at.x < seen.left || at.x >= seen.right || at.y < seen.top || at.y >= seen.bottom) return null;
+    const ticks = materialDrag.quarters === null ? 2 * perBar : Math.max(1, materialDrag.quarters * TICKS_PER_QUARTER);
+    const box = dropFrameBox(view, dims, targetAt(at.x, at.y, "inRow"), tracks.length, ticks, tracksBottom);
+    return { box, name: materialDrag.name };
+  });
+
   const frame = $derived.by(() => {
+    if (materialFrame) return materialFrame;
     const at = fileDrag.at;
     if (!drop || !dropFramed(drop) || !at || !root) return null;
     // Show no frame outside the visible clip area (the vertical scroll box).

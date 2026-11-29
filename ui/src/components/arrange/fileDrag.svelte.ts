@@ -31,6 +31,22 @@ export function dropPlaceAt(pageX: number, pageY: number, mode: DropMode): DropP
   return resolver?.(pageX, pageY, mode) ?? null;
 }
 
+let area: (() => DOMRect | null) | null = null;
+
+/** Round 14 X3: the arrange part registers the box of its visible clip area. Call the returned function to remove it. */
+export function setDropArea(next: () => DOMRect | null): () => void {
+  area = next;
+  return () => {
+    if (area === next) area = null;
+  };
+}
+
+/** Whether this page place is over the visible clip area of the arrange. */
+export function overDropArea(pageX: number, pageY: number): boolean {
+  const r = area?.();
+  return !!r && pageX >= r.left && pageX < r.right && pageY >= r.top && pageY < r.bottom;
+}
+
 /** With two or more audio files, the left and right halves of the window split as in 30-C. With one, it goes to the track where it is dropped (spec 3 (29-A)). */
 export function dropModeFor(audio: number, pageX: number, windowWidth: number): DropMode {
   return audio >= 2 ? dropModeAt(pageX, windowWidth) : "inRow";

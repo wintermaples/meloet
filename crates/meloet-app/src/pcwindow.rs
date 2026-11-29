@@ -34,7 +34,7 @@ pub fn title(pick: &Pick, language: Language) -> &'static str {
         | Pick::Reference
         | Pick::SettingsImport
         | Pick::Midi => (OPEN_TITLE, OPEN_TITLE_EN),
-        Pick::Folder | Pick::PluginPlace => (FOLDER_TITLE, FOLDER_TITLE_EN),
+        Pick::Folder | Pick::PluginPlace | Pick::MaterialFolder => (FOLDER_TITLE, FOLDER_TITLE_EN),
         Pick::ExportFolder => (EXPORT_FOLDER_TITLE, EXPORT_FOLDER_TITLE_EN),
         Pick::SaveAs { .. } => (SAVE_AS_TITLE, SAVE_AS_TITLE_EN),
         Pick::ExportFile { .. } | Pick::SettingsExport { .. } => (EXPORT_TITLE, EXPORT_TITLE_EN),
@@ -87,6 +87,9 @@ pub enum Pick {
     // round 14 X1
     /// The open window again, for 「MIDI を読みこむ…」: the `.mid` and `.midi` files.
     Midi,
+    // round 14 X3
+    /// The folder window again, for a folder of the shelf's materials (the same title).
+    MaterialFolder,
 }
 
 /// The ending of the files the SF2 window offers.
@@ -137,7 +140,7 @@ mod imp {
             | Pick::Reference
             | Pick::SettingsImport
             | Pick::Midi => gtk::FileChooserAction::Open,
-            Pick::Folder | Pick::PluginPlace | Pick::ExportFolder => {
+            Pick::Folder | Pick::PluginPlace | Pick::ExportFolder | Pick::MaterialFolder => {
                 gtk::FileChooserAction::SelectFolder
             }
             Pick::SaveAs { .. } | Pick::ExportFile { .. } | Pick::SettingsExport { .. } => {

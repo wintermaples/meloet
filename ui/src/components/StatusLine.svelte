@@ -852,6 +852,11 @@
         return plain("msg.outputLoop");
       case "tooManyReturns":
         return plain("msg.tooManyReturns", { max: MAX_RETURNS });
+      // round 14 X3
+      case "materialUnreadable":
+        return plain("msg.materialUnreadable", { file: m.file });
+      case "tooManyMaterialFolders":
+        return plain("msg.tooManyMaterialFolders", { max: m.max });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

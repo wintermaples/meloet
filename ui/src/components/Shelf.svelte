@@ -26,6 +26,8 @@
   import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "./sounds";
   import { categoryHeadingMenu, favoriteRowMenu } from "./plugins/favorites.svelte";
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
+  import MaterialList from "./materials/MaterialList.svelte";
+  import { materialCounts } from "./materials/materialList";
 
   const app = $derived(current.state!);
   const shelf = $derived(app.shelf);
@@ -45,10 +47,14 @@
   );
   const inserting = $derived(shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect");
   const effectsView = $derived(shelfUi.view === "effects");
+  // Round 14 X3: the list of the person's materials.
+  const materialsView = $derived(shelfUi.view === "materials");
+  const listOf = $derived(shelfUi.view === "materials" ? "instruments" : shelfUi.view);
+  const materialNumbers = $derived(materialCounts(app.materials));
   const counts = $derived(shelfCounts(shelf, library));
-  const favorites = $derived(favoriteCount(shelfUi.view, shelf, library));
+  const favorites = $derived(materialsView ? materialNumbers.favorites : favoriteCount(listOf, shelf, library));
   const fetchingNow = $derived(app.sounds.fetch.state === "fetching" ? app.sounds.fetch.instrument : null);
-  const model = $derived(shelfModel(shelfUi.view, shelf, library, shelfUi, fetchingNow));
+  const model = $derived(shelfModel(listOf, shelf, library, shelfUi, fetchingNow));
   const picks = $derived(shelfPicks(app));
   const picked = $derived(pickedRow(app, model.rows));
   /** Whether to show the box: there is a chosen instrument (audition, loading, could not load). In a shelf for putting in an effect, always (「入れる」 is disabled until something is chosen). */
@@ -70,7 +76,9 @@
     void modeKey;
     untrack(() => {
       shelfUi.keys = true;
-      shelfUi.view = shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect" ? "effects" : "instruments";
+      // A material still chosen (the screen loaded again) keeps the list of materials.
+      shelfUi.view =
+        shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect" ? "effects" : shelf.material !== null ? "materials" : "instruments";
     });
   });
 
@@ -503,29 +511,45 @@
       <Button on={effectsView} onclick={() => (shelfUi.view = "effects")} test="shelf-effects"
         >{t("shelf.effectCount", { count: counts.effects })}</Button
       >
+      <Button on={materialsView} onclick={() => (shelfUi.view = "materials")} test="shelf-materials"
+        >{t("shelf.materialCount", { count: materialNumbers.all })}</Button
+      >
     </span>
     <span class="m-num m-lbl">{t("key.shelf")}</span>
   </div>
   <div class="mode" data-test="shelf-mode" data-cut-off>{title}</div>
   <label class="bar">
     <span class="m-lbl">{t("shelf.search")}</span>
-    <input class="search" type="text" placeholder={t("shelf.searchLabel")} bind:value={shelfUi.query} data-test="shelf-search" />
+    <input
+      class="search"
+      type="text"
+      placeholder={t(materialsView ? "material.searchLabel" : "shelf.searchLabel")}
+      bind:value={shelfUi.query}
+      data-test="shelf-search"
+    />
   </label>
   <div class="bar">
     <Button on={!shelfUi.favoritesOnly} onclick={() => (shelfUi.favoritesOnly = false)} test="shelf-all"
-      >{t("shelf.all")} <span class="m-num">{effectsView ? counts.effects : counts.instruments}</span></Button
+      >{t("shelf.all")} <span class="m-num">{materialsView ? materialNumbers.all : effectsView ? counts.effects : counts.instruments}</span></Button
     >
     <Button on={shelfUi.favoritesOnly} onclick={() => (shelfUi.favoritesOnly = true)} test="shelf-favorites"
       >{t("shelf.favorites")} <span class="m-num">{favorites}</span></Button
     >
     <span class="m-spacer"></span>
     <span class="m-lbl keys"
-      >{#each effectsView ? textParts("shelf.favoriteKey", { favoriteKey: t("key.favorite") }) : textParts("shelf.keys", {
-            sampleKey: t("key.playStop"),
-            favoriteKey: t("key.favorite"),
-          }) as part, i (i)}{#if part.hole !== null}<span class="m-num">{part.text}</span>{:else}{part.text}{/if}{/each}</span
+      >{#each materialsView
+        ? textParts("material.keys", { playKey: t("key.playStop"), favoriteKey: t("key.favorite") })
+        : effectsView
+          ? textParts("shelf.favoriteKey", { favoriteKey: t("key.favorite") })
+          : textParts("shelf.keys", {
+              sampleKey: t("key.playStop"),
+              favoriteKey: t("key.favorite"),
+            }) as part, i (i)}{#if part.hole !== null}<span class="m-num">{part.text}</span>{:else}{part.text}{/if}{/each}</span
     >
   </div>
+  {#if materialsView}
+    <MaterialList {app} />
+  {:else}
   <ScrollArea bind:viewport data-test="shelf-list">
     <div style:height="{offsets[range.from]}px"></div>
     {#each visible as e (e.id)}
@@ -572,6 +596,7 @@
     {/each}
     <div style:height="{offsets[entries.length]! - offsets[range.to]!}px"></div>
   </ScrollArea>
+  {/if}
   {#each stopped as s (JSON.stringify(s.slot))}
     <div class="stopped" data-test="shelf-stopped">
       <span class="stopped-head">{t("plugin.stoppedHead", { name: s.name, track: s.where })}</span>

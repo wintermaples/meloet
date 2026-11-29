@@ -69,6 +69,17 @@ pub struct Settings {
     pub chords_lane: bool,
     /// The keys set in 「キーの一覧」 (round 14, F2; `Command::SetShortcut`).
     pub shortcuts: crate::shortcuts::Shortcuts,
+    /// The materials of the shelf (round 14, X3).
+    pub materials: MaterialSettings,
+}
+
+/// The folders of the shelf's materials, in the order they were added, and the starred
+/// files, each by its place on this PC (round 14, X3). Both go into the settings file, as
+/// the places to look for plugins in do.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MaterialSettings {
+    pub folders: Vec<PathBuf>,
+    pub stars: Vec<PathBuf>,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -234,6 +245,7 @@ impl Default for Settings {
             panes: crate::layout::PaneSizes::default(),
             chords_lane: false,
             shortcuts: crate::shortcuts::Shortcuts::default(),
+            materials: MaterialSettings::default(),
         }
     }
 }
@@ -328,6 +340,15 @@ struct OnDisk {
     chords_lane: bool,
     #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
     shortcuts: serde_json::Map<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    material_folders: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    material_stars: Vec<PathBuf>,
+}
+
+/// Each place once, only those written out from the root.
+fn places_once(places: Vec<PathBuf>) -> Vec<PathBuf> {
+    once(places.into_iter().filter(|p| p.is_absolute()))
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -520,6 +541,10 @@ fn from_disk(mut disk: OnDisk) -> Settings {
         panes: disk.pane_sizes.usable(),
         chords_lane: disk.chords_lane,
         shortcuts: crate::shortcuts::Shortcuts::from_disk(std::mem::take(&mut disk.shortcuts)),
+        materials: MaterialSettings {
+            folders: places_once(std::mem::take(&mut disk.material_folders)),
+            stars: places_once(std::mem::take(&mut disk.material_stars)),
+        },
         fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
             disk.fixed_velocity
         } else {
@@ -655,6 +680,8 @@ fn to_disk(settings: &Settings) -> OnDisk {
         pane_sizes: settings.panes,
         chords_lane: settings.chords_lane,
         shortcuts: settings.shortcuts.to_disk(),
+        material_folders: settings.materials.folders.clone(),
+        material_stars: settings.materials.stars.clone(),
     }
 }
 
@@ -804,6 +831,10 @@ mod tests {
                 keys.set("menu.importMidi", Some("Mod+Shift+I"));
                 keys
             },
+            materials: MaterialSettings {
+                folders: vec!["/home/me/音の素材".into(), "/media/loops".into()],
+                stars: vec!["/media/loops/kick 120bpm.wav".into()],
+            },
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -894,6 +925,7 @@ mod tests {
                 panes: crate::layout::PaneSizes::default(),
                 chords_lane: false,
                 shortcuts: crate::shortcuts::Shortcuts::default(),
+                materials: MaterialSettings::default(),
             }
         );
     }

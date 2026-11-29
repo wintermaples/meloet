@@ -3431,6 +3431,43 @@ export const texts = {
   "compare.heardIn": e("入れて聞いています", "builder:2026-11-29"),
   // round 14 M11 (to ask): the row of an insert slot's right-click menu.
   "insert.compare": e("聞きくらべる…", "builder:2026-11-29"),
+  // round 14 X3: the words of the proposal card's picture the owner chose (「素材」, 「128 個」, 「0.4 秒」, 「2 小節」, the line under the list).
+  "shelf.materialCount": e("素材 {count}", "user:2026-11-29", { count: "128" }),
+  "material.count": e("{count} 個", "user:2026-11-29", { count: "128" }),
+  "material.seconds": e("{seconds} 秒", "user:2026-11-29", { seconds: "0.4" }),
+  "material.bars": e("{bars} 小節", "user:2026-11-29", { bars: "2" }),
+  "material.hint": e("↑ ↓ で選ぶと鳴る。ループは曲のテンポに合わせて鳴る。Enter で再生線の所に置く。", "user:2026-11-29"),
+  // round 14 X3 (to ask): the card's 「120 → 96 に合わせる」 without 「に合わせる」, which leaves the file's name no room in a row of the shelf.
+  "material.fit": e("{from} → {to}", "builder:2026-11-29", { from: "120", to: "96" }),
+  // round 14 X3 (to ask)
+  "material.section": e("自分のフォルダ", "builder:2026-11-29"),
+  // round 14 X3 (to ask)
+  "material.addFolder": e("フォルダを足す…", "builder:2026-11-29"),
+  // round 14 X3 (to ask)
+  "material.empty": e("ループやワンショットの入ったフォルダを足すと、中の音がここにならびます。", "builder:2026-11-29"),
+  // round 14 X3 (to ask)
+  "material.scanning": e("フォルダの中をさがしています…", "builder:2026-11-29"),
+  // round 14 X3 (to ask)
+  "material.cut": e("多すぎるので、はじめの {max} 個だけをならべています", "builder:2026-11-29", { max: "5000" }),
+  // round 14 X3 (to ask): on a folder's heading in place of the count.
+  "material.missing": e("見つかりません", "builder:2026-11-29"),
+  // round 14 X3 (to ask): the right-click menu of a folder's heading.
+  "material.rescan": e("さがしなおす", "builder:2026-11-29"),
+  // round 14 X3 (to ask)
+  "material.remove": e("棚から外す", "builder:2026-11-29"),
+  // round 14 X3 (to ask): the ▶ of a row.
+  "material.play": e("試し聞き", "builder:2026-11-29"),
+  // round 14 X3 (to ask): a row whose file does not read.
+  "material.unreadable": e("鳴らせません", "builder:2026-11-29"),
+  // round 14 X3 (to ask): the tip of a tempo read from the onsets.
+  "material.guessed": e("名前にテンポがないので、音の頭の間かくから見立てました", "builder:2026-11-29"),
+  // round 14 X3 (to ask): the search box and the keys in the bar while the list shows the materials.
+  "material.searchLabel": e("名前 ・ フォルダ", "builder:2026-11-29"),
+  "material.keys": e("試し聞き {playKey} ・ 印 {favoriteKey}", "builder:2026-11-29", { playKey: "Space", favoriteKey: "F" }),
+  // round 14 X3 (to ask)
+  "msg.materialUnreadable": e("{file} を鳴らせませんでした", "builder:2026-11-29", { file: "kick_808_long.wav" }),
+  // round 14 X3 (to ask)
+  "msg.tooManyMaterialFolders": e("素材のフォルダは {max} 個までです", "builder:2026-11-29", { max: "32" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

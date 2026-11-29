@@ -281,13 +281,13 @@ fn eq_band(
     freq: f32,
     width: f32,
     threshold: f32,
-    reduction: f32,
+    amount: f32,
 ) -> impl Fn(&mut dyn Effect) {
     move |fx| {
         fx.set_param(d::of(band, d::FREQUENCY), freq);
         fx.set_param(d::of(band, d::WIDTH), width);
         fx.set_param(d::of(band, d::THRESHOLD), threshold);
-        fx.set_param(d::of(band, d::REDUCTION), reduction);
+        fx.set_param(d::of(band, d::GAIN), amount);
     }
 }
 
@@ -295,35 +295,91 @@ fn eq_band(
 fn dynamic_eq_untouched_gives_the_very_same_samples() {
     let input = noise(0.9, frames(0.5), 44);
     assert!(render(EffectKind::DynamicEq, SR, &|_| {}, &input, None) == input);
-    // And a band that is set but never over its threshold.
-    let quiet = noise(gain(-40.0), frames(0.5), 45);
-    let setup = eq_band(1, 1000.0, 1.0, -20.0, 18.0);
-    assert!(render(EffectKind::DynamicEq, SR, &setup, &quiet, None) == quiet);
-    // A loud tone far from the band does not set it off.
-    let far = sine(100.0, gain(-6.0), frames(0.5));
-    let setup = eq_band(2, 3000.0, 1.0, -30.0, 18.0);
-    assert!(render(EffectKind::DynamicEq, SR, &setup, &far, None) == far);
+    for amount in [-18.0, 6.0] {
+        // And a band that is set but never over its threshold.
+        let quiet = noise(gain(-40.0), frames(0.5), 45);
+        let setup = eq_band(1, 1000.0, 1.0, -20.0, amount);
+        assert!(render(EffectKind::DynamicEq, SR, &setup, &quiet, None) == quiet);
+        // A loud tone far from the band does not set it off.
+        let far = sine(100.0, gain(-6.0), frames(0.5));
+        let setup = eq_band(2, 3000.0, 1.0, -30.0, amount);
+        assert!(render(EffectKind::DynamicEq, SR, &setup, &far, None) == far);
+    }
 }
 
 #[test]
-fn dynamic_eq_takes_off_what_is_over_up_to_the_reduction() {
+fn dynamic_eq_moves_by_what_is_over_up_to_its_amount() {
     for (band, freq) in [(0, 60.0), (1, 1000.0), (2, 9000.0)] {
         let input = sine(freq, gain(-10.0), frames(2.0));
-        for (threshold, reduction, want) in [
-            (-20.0, 18.0, -10.0),
-            (-20.0, 6.0, -6.0),
-            (-13.0, 18.0, -3.0),
-            (-10.0, 18.0, 0.0),
-            (-40.0, 18.0, -18.0),
+        for (threshold, amount, want) in [
+            (-20.0, -18.0, -10.0),
+            (-20.0, -6.0, -6.0),
+            (-13.0, -18.0, -3.0),
+            (-10.0, -18.0, 0.0),
+            (-40.0, -18.0, -18.0),
+            // Up: what is over, at most the amount, at most 6 dB.
+            (-13.0, 6.0, 3.0),
+            (-20.0, 6.0, 6.0),
+            (-20.0, 2.5, 2.5),
+            (-12.0, 6.0, 2.0),
+            (-10.0, 6.0, 0.0),
+            (-60.0, 6.0, 6.0),
+            (-60.0, 18.0, 6.0),
         ] {
-            let setup = eq_band(band, freq, 1.0, threshold, reduction);
+            let setup = eq_band(band, freq, 1.0, threshold, amount);
             let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
             let got = tone_gain_db(SR, &input, &out, freq);
             assert!(
                 (got - want).abs() < 0.1,
-                "{freq} Hz, threshold {threshold}, reduction {reduction}: {got} dB, want {want}"
+                "{freq} Hz, threshold {threshold}, amount {amount}: {got} dB, want {want}"
             );
         }
+    }
+}
+
+#[test]
+fn dynamic_eq_raises_no_more_than_6_db() {
+    // A loud tone right on the band, far over the threshold: +6 dB, from its first sample on.
+    let input = sine(1000.0, gain(-12.0), frames(2.0));
+    let setup = eq_band(1, 1000.0, 1.0, -60.0, 6.0);
+    let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
+    let got = tone_gain_db(SR, &input, &out, 1000.0);
+    assert!((got - 6.0).abs() < 0.02, "{got} dB");
+    let most = gain(-12.0 + 6.0) * 1.001;
+    assert!(peak(&out) <= most, "{} over {most}", peak(&out));
+    // Beside the band less, never more.
+    for step in -8..=8 {
+        let freq = 1000.0 * 2.0_f32.powf(step as f32 / 4.0);
+        let input = sine(freq, gain(-12.0), frames(2.0));
+        let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
+        let got = tone_gain_db(SR, &input, &out, freq);
+        assert!(got <= 6.01 && got > -0.01, "{freq} Hz: {got} dB");
+    }
+    // The amount never goes past 6 dB, however it is asked for.
+    let mut fx = prepared(EffectKind::DynamicEq);
+    eq_band(1, 1000.0, 1.0, -60.0, 40.0)(fx.as_mut());
+    let mut l = sine(1000.0, gain(-12.0), frames(1.0));
+    let mut r = l.clone();
+    run(fx.as_mut(), &mut l, &mut r);
+    assert!(peak(&l[frames(0.5)..]) <= most);
+    assert_eq!(fx.reduction_db(), 0.0, "raising is no reduction");
+}
+
+#[test]
+fn dynamic_eq_raises_only_around_its_frequency() {
+    let n = frames(2.0);
+    let input = mixed(&[
+        &sine(1000.0, gain(-10.0), n),
+        &sine(100.0, gain(-30.0), n),
+        &sine(10000.0, gain(-30.0), n),
+    ]);
+    let setup = eq_band(1, 1000.0, 1.0, -22.0, 6.0);
+    let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
+    let at = tone_gain_db(SR, &input, &out, 1000.0);
+    assert!((at - 6.0).abs() < 0.05, "at the frequency: {at} dB");
+    for freq in [100.0, 10000.0] {
+        let got = tone_gain_db(SR, &input, &out, freq);
+        assert!(got.abs() < 0.3, "{freq} Hz: {got} dB");
     }
 }
 
@@ -335,7 +391,7 @@ fn dynamic_eq_lowers_only_around_its_frequency() {
         &sine(100.0, gain(-30.0), n),
         &sine(10000.0, gain(-30.0), n),
     ]);
-    let setup = eq_band(1, 1000.0, 1.0, -22.0, 12.0);
+    let setup = eq_band(1, 1000.0, 1.0, -22.0, -12.0);
     let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
     let at = tone_gain_db(SR, &input, &out, 1000.0);
     assert!((at + 12.0).abs() < 0.2, "at the frequency: {at} dB");
@@ -346,7 +402,7 @@ fn dynamic_eq_lowers_only_around_its_frequency() {
     // A narrower band reaches less far: an octave away, 0.3 octaves wide against 3.
     let beside = mixed(&[&sine(1000.0, gain(-10.0), n), &sine(2000.0, gain(-40.0), n)]);
     let gain_beside = |width: f32| {
-        let setup = eq_band(1, 1000.0, width, -22.0, 12.0);
+        let setup = eq_band(1, 1000.0, width, -22.0, -12.0);
         let out = render(EffectKind::DynamicEq, SR, &setup, &beside, None);
         tone_gain_db(SR, &beside, &out, 2000.0)
     };
@@ -359,7 +415,7 @@ fn dynamic_eq_does_not_bend_a_low_tone_it_holds_down() {
     // On the band's frequency and beside it: the cut is steady, so no overtones appear.
     for (centre, freq) in [(40.0, 40.0), (40.0, 60.0), (100.0, 80.0)] {
         let input = sine(freq, gain(-6.0), frames(3.0));
-        let setup = eq_band(0, centre, 1.0, -40.0, 12.0);
+        let setup = eq_band(0, centre, 1.0, -40.0, -12.0);
         let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
         let last = &out[frames(2.0)..];
         let tone = tone_level(last, SR, freq);
@@ -375,9 +431,28 @@ fn dynamic_eq_does_not_bend_a_low_tone_it_holds_down() {
 }
 
 #[test]
+fn dynamic_eq_does_not_bend_a_low_tone_it_raises() {
+    for (centre, freq) in [(40.0, 40.0), (40.0, 60.0), (100.0, 80.0)] {
+        let input = sine(freq, gain(-12.0), frames(3.0));
+        let setup = eq_band(0, centre, 1.0, -40.0, 6.0);
+        let out = render(EffectKind::DynamicEq, SR, &setup, &input, None);
+        let last = &out[frames(2.0)..];
+        let tone = tone_level(last, SR, freq);
+        assert!(db(tone / gain(-12.0)) > 2.0, "{freq} Hz is raised");
+        for times in [2.0, 3.0] {
+            let over = db(tone_level(last, SR, freq * times) / tone);
+            assert!(
+                over < -80.0,
+                "{freq} Hz in a band at {centre}: x{times} at {over} dB"
+            );
+        }
+    }
+}
+
+#[test]
 fn dynamic_eq_moves_both_sides_together() {
     let mut fx = prepared(EffectKind::DynamicEq);
-    eq_band(1, 2000.0, 1.0, -30.0, 12.0)(fx.as_mut());
+    eq_band(1, 2000.0, 1.0, -30.0, -12.0)(fx.as_mut());
     let mut l = sine(2000.0, 0.5, frames(1.0));
     let mut r = sine(2000.0, 0.005, frames(1.0));
     run(fx.as_mut(), &mut l, &mut r);
@@ -393,7 +468,7 @@ fn dynamic_eq_moves_both_sides_together() {
 fn a_keyed_dynamic_eq_lowers_its_band_while_the_key_sounds_there() {
     let n = frames(2.0);
     let input = mixed(&[&sine(300.0, gain(-30.0), n), &sine(3000.0, gain(-30.0), n)]);
-    let setup = eq_band(1, 3000.0, 1.0, -26.0, 18.0);
+    let setup = eq_band(1, 3000.0, 1.0, -26.0, -18.0);
     // The sound itself is under the threshold.
     assert!(render(EffectKind::DynamicEq, SR, &setup, &input, None) == input);
     // A voice at the band's frequency, 10 dB over: the band goes down by 10.
@@ -409,6 +484,12 @@ fn a_keyed_dynamic_eq_lowers_its_band_while_the_key_sounds_there() {
     let loud = noise(0.9, n, 46);
     let silent = vec![0.0; n];
     assert!(render(EffectKind::DynamicEq, SR, &setup, &loud, Some(&silent)) == loud);
+    // A band that raises goes up while the key sounds there: 4 dB over, 4 dB up.
+    let setup = eq_band(1, 3000.0, 1.0, -20.0, 6.0);
+    let out = render(EffectKind::DynamicEq, SR, &setup, &input, Some(&voice));
+    let at = tone_gain_db(SR, &input, &out, 3000.0);
+    assert!((at - 4.0).abs() < 0.1, "{at} dB");
+    assert!(render(EffectKind::DynamicEq, SR, &setup, &input, Some(&bass)) == input);
 }
 
 #[test]
@@ -425,7 +506,7 @@ fn dynamic_eq_comes_back_when_the_sound_goes_quiet() {
         })
         .collect();
     let mut fx = prepared(EffectKind::DynamicEq);
-    eq_band(1, 1000.0, 1.0, -22.0, 12.0)(fx.as_mut());
+    eq_band(1, 1000.0, 1.0, -22.0, -12.0)(fx.as_mut());
     let (mut l, mut r) = (input.clone(), input.clone());
     run(fx.as_mut(), &mut l[..frames(0.5)], &mut r[..frames(0.5)]);
     assert!((fx.reduction_db() - 12.0).abs() < 0.01);
@@ -433,6 +514,17 @@ fn dynamic_eq_comes_back_when_the_sound_goes_quiet() {
     let after = db(peak(&l[frames(1.2)..]) / gain(-30.0));
     assert!(after.abs() < 0.05, "{after} dB");
     assert!(fx.reduction_db() < 0.01);
+
+    // Up as well: 6 dB up while loud, as it was once quiet.
+    let mut fx = prepared(EffectKind::DynamicEq);
+    eq_band(1, 1000.0, 1.0, -22.0, 6.0)(fx.as_mut());
+    let (mut l, mut r) = (input.clone(), input.clone());
+    run(fx.as_mut(), &mut l[..frames(0.5)], &mut r[..frames(0.5)]);
+    let loud = db(peak(&l[frames(0.3)..frames(0.5)]) / gain(-10.0));
+    assert!((loud - 6.0).abs() < 0.05, "{loud} dB");
+    run(fx.as_mut(), &mut l[frames(0.5)..], &mut r[frames(0.5)..]);
+    let after = db(peak(&l[frames(1.2)..]) / gain(-30.0));
+    assert!(after.abs() < 0.05, "{after} dB");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -448,9 +540,9 @@ fn at_work(kind: EffectKind) -> impl Fn(&mut dyn Effect) {
             }
         }
         _ => {
-            eq_band(0, 150.0, 1.0, -40.0, 12.0)(fx);
-            eq_band(1, 1000.0, 1.0, -40.0, 12.0)(fx);
-            eq_band(2, 6000.0, 1.0, -40.0, 12.0)(fx);
+            eq_band(0, 150.0, 1.0, -40.0, -12.0)(fx);
+            eq_band(1, 1000.0, 1.0, -40.0, -12.0)(fx);
+            eq_band(2, 6000.0, 1.0, -40.0, 6.0)(fx);
         }
     }
 }
@@ -486,7 +578,7 @@ fn the_two_do_the_same_at_every_rate() {
         assert!((got - want).abs() < 0.5, "multiband at {rate}: {got} dB");
 
         let input = sine_at(rate, 5000.0, gain(-10.0), n);
-        let setup = eq_band(2, 5000.0, 1.0, -18.0, 18.0);
+        let setup = eq_band(2, 5000.0, 1.0, -18.0, -18.0);
         let out = render(EffectKind::DynamicEq, rate, &setup, &input, None);
         let got = tone_gain_db(rate, &input, &out, 5000.0);
         assert!((got + 8.0).abs() < 0.1, "dynamic EQ at {rate}: {got} dB");

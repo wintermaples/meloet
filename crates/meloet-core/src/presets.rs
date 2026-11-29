@@ -175,6 +175,9 @@ pub(crate) fn from_value(value: serde_json::Value) -> Option<UserPresets> {
             }
             let mut values: Vec<(u32, f32)> = (file.params.into_iter())
                 .filter_map(|(param, value)| {
+                    if let Some(old) = kind.old_param(&param) {
+                        return Some((old.index, old.value(param_value(old.was, value)?)));
+                    }
                     let index = kind.param_index(&param)?;
                     let spec = kind.param(index)?;
                     Some((index, spec.clamp(param_value(spec, value)?)))

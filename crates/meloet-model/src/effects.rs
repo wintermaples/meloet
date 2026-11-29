@@ -339,8 +339,9 @@ pub mod dynamic_eq {
     pub const WIDTH: u32 = 1;
     /// 「しきい値」.
     pub const THRESHOLD: u32 = 2;
-    /// 「下げる量」: the most the band is lowered; 0 leaves the band alone.
-    pub const REDUCTION: u32 = 3;
+    /// 「上げ下げ」: the most the band goes down (below 0) or up (above 0) while it is over
+    /// the threshold; 0 leaves the band alone.
+    pub const GAIN: u32 = 3;
 
     /// The position of a band's parameter: `band` 0 is low, 2 is high.
     pub const fn of(band: u32, param: u32) -> u32 {
@@ -489,16 +490,48 @@ const DYNAMIC_EQ: [ParamSpec; 12] = [
     band("low", "lowFreq", Unit::Hz, 20.0, 2000.0, 150.0),
     band("low", "lowWidth", Unit::Octaves, 0.2, 4.0, 1.0),
     band("low", "lowThreshold", Unit::Db, -60.0, 0.0, -30.0),
-    band("low", "lowReduction", Unit::Db, 0.0, 18.0, 0.0),
+    band("low", "lowGain", Unit::Db, -18.0, 6.0, 0.0),
     band("mid", "midFreq", Unit::Hz, 100.0, 10000.0, 1000.0),
     band("mid", "midWidth", Unit::Octaves, 0.2, 4.0, 1.0),
     band("mid", "midThreshold", Unit::Db, -60.0, 0.0, -30.0),
-    band("mid", "midReduction", Unit::Db, 0.0, 18.0, 0.0),
+    band("mid", "midGain", Unit::Db, -18.0, 6.0, 0.0),
     band("high", "highFreq", Unit::Hz, 1000.0, 20000.0, 5000.0),
     band("high", "highWidth", Unit::Octaves, 0.2, 4.0, 1.0),
     band("high", "highThreshold", Unit::Db, -60.0, 0.0, -30.0),
+    band("high", "highGain", Unit::Db, -18.0, 6.0, 0.0),
+];
+
+/// The dynamic EQ's 「下げる量」 as round 14 first had it (0 to 18 dB down), in songs and presets
+/// of that time.
+const DYNAMIC_EQ_OLD: [ParamSpec; 3] = [
+    band("low", "lowReduction", Unit::Db, 0.0, 18.0, 0.0),
+    band("mid", "midReduction", Unit::Db, 0.0, 18.0, 0.0),
     band("high", "highReduction", Unit::Db, 0.0, 18.0, 0.0),
 ];
+
+/// A parameter that older songs and presets name differently: the dynamic EQ's 「下げる量」
+/// (`lowReduction` …, 0 to 18 dB down) is its 「上げ下げ」 now (`lowGain` …, down below 0), the
+/// value negated.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OldParam {
+    /// The parameter it is now.
+    pub index: u32,
+    /// Its row as it was.
+    pub was: &'static ParamSpec,
+    now: &'static ParamSpec,
+}
+
+impl OldParam {
+    /// An old value as the parameter has it now.
+    pub fn value(&self, old: f32) -> f32 {
+        self.now.clamp(-self.was.clamp(old))
+    }
+
+    /// An old place on the bar (an automation point) as the place of the same value now.
+    pub fn position(&self, old: f32) -> f32 {
+        self.now.position(self.value(self.was.value_at(old)))
+    }
+}
 
 impl EffectKind {
     pub const ALL: [EffectKind; 11] = [
@@ -562,6 +595,21 @@ impl EffectKind {
             .iter()
             .position(|p| p.name == name)
             .map(|i| i as u32)
+    }
+
+    /// What an older name of a parameter is now ([`OldParam`]); `None` for a name that is
+    /// not an older one.
+    pub fn old_param(self, name: &str) -> Option<OldParam> {
+        if self != EffectKind::DynamicEq {
+            return None;
+        }
+        let band = DYNAMIC_EQ_OLD.iter().position(|p| p.name == name)?;
+        let index = dynamic_eq::of(band as u32, dynamic_eq::GAIN);
+        Some(OldParam {
+            index,
+            was: &DYNAMIC_EQ_OLD[band],
+            now: &DYNAMIC_EQ[index as usize],
+        })
     }
 
     /// Brings a value into its parameter's range; `None` if the effect has no such parameter.
@@ -733,15 +781,15 @@ mod tests {
                 "lowFreq",
                 "lowWidth",
                 "lowThreshold",
-                "lowReduction",
+                "lowGain",
                 "midFreq",
                 "midWidth",
                 "midThreshold",
-                "midReduction",
+                "midGain",
                 "highFreq",
                 "highWidth",
                 "highThreshold",
-                "highReduction",
+                "highGain",
             ]
         );
         let at = |kind: EffectKind, i: u32| kind.param(i).unwrap();
@@ -757,8 +805,12 @@ mod tests {
             assert!(d(dynamic_eq::FREQUENCY).name.ends_with("Freq"));
             assert!(d(dynamic_eq::WIDTH).name.ends_with("Width"));
             assert!(d(dynamic_eq::THRESHOLD).name.ends_with("Threshold"));
-            assert!(d(dynamic_eq::REDUCTION).name.ends_with("Reduction"));
-            assert_eq!(d(dynamic_eq::REDUCTION).default, 0.0, "untouched: no cut");
+            assert!(d(dynamic_eq::GAIN).name.ends_with("Gain"));
+            assert_eq!(d(dynamic_eq::GAIN).default, 0.0, "untouched: nothing moves");
+            assert_eq!(
+                (d(dynamic_eq::GAIN).min, d(dynamic_eq::GAIN).max),
+                (-18.0, 6.0)
+            );
         }
         assert_eq!(
             at(EffectKind::Multiband, multiband::LOW_SPLIT).name,
@@ -775,6 +827,32 @@ mod tests {
         );
         assert!(EffectKind::Multiband.takes_key() && EffectKind::DynamicEq.takes_key());
         assert!(!EffectKind::Eq4.takes_key() && !EffectKind::DeEsser.takes_key());
+    }
+
+    /// The dynamic EQ's 「下げる量」 of songs and presets made before it could raise: an old
+    /// value is the same cut, an old place on the bar the place of that cut.
+    #[test]
+    fn the_old_reduction_reads_as_a_cut() {
+        let kind = EffectKind::DynamicEq;
+        for (band, name) in ["lowReduction", "midReduction", "highReduction"]
+            .into_iter()
+            .enumerate()
+        {
+            let old = kind.old_param(name).unwrap();
+            assert_eq!(old.index, dynamic_eq::of(band as u32, dynamic_eq::GAIN));
+            assert_eq!(old.value(9.0), -9.0);
+            assert_eq!(old.value(18.0), -18.0);
+            assert_eq!(old.value(0.0), 0.0);
+            assert_eq!(old.value(40.0), -18.0, "out of range: into range");
+            let now = kind.param(old.index).unwrap();
+            for (place, cut) in [(0.0, 0.0), (0.5, 9.0), (1.0, 18.0)] {
+                let p = old.position(place);
+                assert!((now.value_at(p) + cut).abs() < 1.0e-4, "{place}: {p}");
+            }
+        }
+        assert_eq!(kind.old_param("lowGain"), None);
+        assert_eq!(EffectKind::DeEsser.old_param("reduction"), None);
+        assert_eq!(kind.param_index("lowReduction"), None);
     }
 
     #[test]

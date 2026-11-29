@@ -59,10 +59,16 @@ describe("the tables of the two effects", () => {
     expect(spec("multiband", "midRatio")).toMatchObject({ min: 1, max: 20, default: 2, unit: "ratio" });
   });
 
-  it("the dynamic EQ: three bands of four, and nothing lowered as it is new", () => {
+  it("the dynamic EQ: three bands of four, and nothing moved as it is new; down to −18 dB, up to +6 dB", () => {
     const params = EFFECT_PARAMS.dynamicEq;
     expect(params.map((p) => p.group)).toEqual(["low", "low", "low", "low", "mid", "mid", "mid", "mid", "high", "high", "high", "high"]);
-    expect(params.filter((p) => p.id.endsWith("Reduction")).map((p) => p.default)).toEqual([0, 0, 0]);
+    const amounts = params.filter((p) => p.id.endsWith("Gain"));
+    expect(amounts.map((p) => p.id)).toEqual(["lowGain", "midGain", "highGain"]);
+    expect(amounts.map((p) => [p.min, p.max, p.default])).toEqual([
+      [-18, 6, 0],
+      [-18, 6, 0],
+      [-18, 6, 0],
+    ]);
     expect(spec("dynamicEq", "midFreq")).toMatchObject({ min: 100, max: 10000, default: 1000, unit: "hz" });
   });
 
@@ -84,7 +90,9 @@ describe("the tables of the two effects", () => {
     expect(valueText("multiband", spec("multiband", "lowRatio"), 2)).toBe("2.0 : 1");
     expect(valueText("multiband", spec("multiband", "highThreshold"), -18)).toBe("−18.0 dB");
     expect(valueText("dynamicEq", spec("dynamicEq", "lowWidth"), 1)).toBe("1.0 oct");
-    expect(valueText("dynamicEq", spec("dynamicEq", "highReduction"), 6)).toBe("6.0 dB");
+    expect(valueText("dynamicEq", spec("dynamicEq", "highGain"), -6)).toBe("−6.0 dB");
+    expect(valueText("dynamicEq", spec("dynamicEq", "highGain"), 6)).toBe("+6.0 dB");
+    expect(valueText("dynamicEq", spec("dynamicEq", "highGain"), 0)).toBe("0.0 dB");
   });
 });
 
@@ -118,7 +126,7 @@ describe("the two in the params panel", () => {
     const list = q("params-list")!;
     expect([...list.querySelectorAll("[data-group]")].map((g) => text(g.querySelector(".group-name")))).toEqual(["低い音", "中の音", "高い音"]);
     expect(qa("param-value").map(text).slice(0, 4)).toEqual(["150 Hz", "1.0 oct", "−30.0 dB", "0.0 dB"]);
-    expect(qa("param-row").map((r) => text(r.querySelector(".name"))).slice(0, 4)).toEqual(["高さ", "幅", "しきい値", "下げる量"]);
+    expect(qa("param-row").map((r) => text(r.querySelector(".name"))).slice(0, 4)).toEqual(["高さ", "幅", "しきい値", "上げ下げ"]);
   });
 });
 

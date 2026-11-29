@@ -9,8 +9,11 @@ import { fakeLeadOffsetMs } from "../src/bridge/fakeR4";
 import { fakeSetVoiceLead, fakeVoiceBlobs } from "../src/bridge/fakeR13V5";
 import type { ClipView } from "../src/bridge/types";
 import type { Voice } from "../src/bridge/voice";
+import { Batch } from "../src/gl/batch";
+import { rgb } from "../src/gl/color";
 import type { RollGeom } from "../src/components/pianoroll/geom";
 import { layoutVoice, noteMidY, partAt, timeMove, VoiceDrag, type VoiceLayout } from "../src/components/pianoroll/voice";
+import { paintVoice, type VoicePicture } from "../src/components/pianoroll/voicePaint";
 import { voice as voiceState } from "../src/components/pianoroll/voice.svelte";
 import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
 import { blobsShifted, warpTidied, type BlobPart, type BlobSpan } from "../src/components/pianoroll/voiceTime";
@@ -244,6 +247,56 @@ describe("a drag of blobs to the side", () => {
     expect(timeMove(layout, [A], "whole", B, 0)).toBeNull();
     expect(timeMove(layout, [5], "whole", 5, 0)).toBeNull();
     expect(timeMove(layout, [A], "whole", A, Number.NaN)).toBeNull();
+  });
+});
+
+describe("the frames of a drag to the side", () => {
+  const BOX = { x0: 0, y0: 0, x1: 800, y1: 400 };
+  const SIZES = { noteH: 11, edge: 2, velBar: 3, velCap: 7, velFull: 64, velMid: 36, endMark: 16, drumGap: 8 };
+  const colorOf = (r: number[]) => [r[4], r[5], r[6]].join(",");
+  const is = (name: Parameters<typeof rgb>[0]) => Array.from(Float32Array.from(rgb(name))).join(",");
+  const x = (frame: number) => Math.round((tickOfFrame(frame) - g.scrollTick) * g.ppt);
+  /** The four sides of `frame` in voicePaint.ts from x0 to x1, on the row of key 60. */
+  const sides = (x0: number, x1: number) => {
+    const y0 = Math.round(noteMidY(g, 60) - 11 / 2);
+    return [
+      [x0 + 1, y0, x1 - 1, y0 + 1],
+      [x0 + 1, y0 + 10, x1 - 1, y0 + 11],
+      [x0 + 1, y0, x0 + 2, y0 + 11],
+      [x1 - 2, y0, x1 - 1, y0 + 11],
+    ];
+  };
+  const moved = (warp: Marker[], d: number) => warpTidied(blobsShifted(warp, sung().blobs.map((b) => [b.from, b.to]), [0], "whole", d)!.markers);
+  /** The rectangles of one colour, drawn with the first blob dragged `d` frames on from `warp` (none: not dragged). */
+  function framesOf(color: Parameters<typeof rgb>[0], warp: Marker[], d: number | null): number[][] {
+    const layout = layoutVoice(sung(), clipOf(warp), song);
+    const out = new Batch();
+    out.clip(BOX.x0, BOX.y0, BOX.x1, BOX.y1);
+    const picture: VoicePicture = {
+      g,
+      sizes: SIZES,
+      layout: d === null ? layout : layout.placed(moved(warp, d)),
+      selected: new Set([A]),
+      moving: null,
+      dragging: false,
+      before: d === null ? null : { layout, froms: new Set([A]) },
+    };
+    paintVoice(out, BOX, picture, 1);
+    return out.rects().filter((r) => colorOf(r) === is(color)).map((r) => r.slice(0, 4));
+  }
+
+  it("where the blob was before the drag is the gray.7 frame, none of accent.ink", () => {
+    expect(framesOf("color.gray.7", [], 2400)).toEqual(sides(x(A), x(47_760)));
+    // The accent.ink of the blob's own face is where it is dragged to, not where it was.
+    const ink = framesOf("color.accent.ink", [], 2400);
+    expect(ink.some((r) => r[0] === x(A) + 1)).toBe(false);
+    expect(ink.some((r) => r[0] === x(A + 2400) + 1)).toBe(true);
+  });
+
+  it("a blob moved before: during the drag only where it was before the drag, once let go where it was sung", () => {
+    const warp = moved([], 2400);
+    expect(framesOf("color.gray.7", warp, 2400)).toEqual(sides(x(A + 2400), x(47_760 + 2400)));
+    expect(framesOf("color.gray.7", warp, null)).toEqual(sides(x(A), x(47_760)));
   });
 });
 

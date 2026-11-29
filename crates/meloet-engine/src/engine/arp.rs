@@ -20,8 +20,8 @@ use meloet_model::{
 };
 
 use super::{
-    BlockTiming, Engine, InstrumentEvent, MidiIn, RECORDED_HEADROOM, RecentAt, Recorded,
-    TICKS_PER_S_PER_BPM, Transport, TransportState,
+    BlockTiming, Engine, InstrumentEvent, MidiIn, RECORDED_HEADROOM, ROUTE_TARGET, RecentAt,
+    Recorded, TICKS_PER_S_PER_BPM, Transport, TransportState,
 };
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -359,7 +359,17 @@ impl Engine {
                             instrument.event(event);
                         }
                         let t_us = timing.callback_us;
-                        self.stamp_played(MidiIn { event, t_us }, timing, u64::MAX);
+                        let (source, on) = (0, ROUTE_TARGET);
+                        self.stamp_played(
+                            MidiIn {
+                                event,
+                                t_us,
+                                source,
+                            },
+                            timing,
+                            u64::MAX,
+                            on,
+                        );
                     }
                 }
                 self.hand.keys = 0;
@@ -435,6 +445,7 @@ impl Engine {
                     t_us,
                     tick,
                     lap,
+                    routes: ROUTE_TARGET,
                 });
                 return;
             }

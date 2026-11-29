@@ -1896,6 +1896,15 @@ export const enTexts: Record<TextKey, EnText> = {
   "keyList.taken": "Used by “{name}”",
   "keyList.takenOther": "Used by another action",
   "keyList.notAllowed": "This key cannot be used",
+  // round 14 R1 (to ask)
+  "menu.armAlso": "Record together with other tracks",
+  "menu.keysFrom": "Keyboard to take",
+  "keysIn.all": "All keyboards",
+  "keysIn.keyboard": "{keyboard}",
+  "keysIn.missing": "{keyboard} (not plugged in)",
+  "keysIn.choose": "{keyboard} ▾",
+  "msg.tooManyArmedKeys": "Up to {max} keyboard tracks can record together.",
+  "msg.recordingTracks": "to {count} tracks · {stopKey} to stop",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

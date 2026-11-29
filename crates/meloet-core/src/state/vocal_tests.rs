@@ -422,6 +422,7 @@ fn started(m: &mut Model, from: u64) {
     m.handle(Input::Record(RecordReport::Started {
         from,
         held: HeldControls::default(),
+        also_held: Default::default(),
     }));
 }
 
@@ -534,12 +535,14 @@ fn the_keys_and_the_voice_are_recorded_together_as_one_step() {
         t_us: 10,
         tick: 100.0,
         lap: 0,
+        routes: 1,
     }));
     m.handle(Input::Record(RecordReport::Event {
         kind: meloet_model::record::RecEventKind::NoteOff { key: 60 },
         t_us: 11,
         tick: 500.0,
         lap: 0,
+        routes: 1,
     }));
     cmd(&mut m, Command::PlayStop);
     let effects = m.handle(Input::Record(RecordReport::Stopped {
@@ -1297,3 +1300,5 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
 #[path = "vocal_monitor_tests.rs"]
 mod monitor;
 mod punch;
+// round 14 R1
+mod r14_r1;

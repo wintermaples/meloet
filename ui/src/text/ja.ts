@@ -3367,6 +3367,22 @@ export const texts = {
   "keyList.taken": e("「{name}」で使われています", "builder:2026-11-29", { name: "ミキサー" }),
   "keyList.takenOther": e("ほかの操作で使われています", "builder:2026-11-29"),
   "keyList.notAllowed": e("このキーは使えません", "builder:2026-11-29"),
+  // round 14 R1 (to ask): several tracks recorded at once. 「{count} 本に録っています」 is the proposal card's.
+  "menu.armAlso": e("ほかのトラックといっしょに録る", "builder:2026-11-29"),
+  // round 14 R1 (to ask)
+  "menu.keysFrom": e("受ける鍵盤", "builder:2026-11-29"),
+  // round 14 R1 (to ask)
+  "keysIn.all": e("すべての鍵盤", "builder:2026-11-29"),
+  // round 14 R1 (to ask): a keyboard's name as a row of the list.
+  "keysIn.keyboard": e("{keyboard}", "builder:2026-11-29", { keyboard: "Keystation 49 MK3" }),
+  // round 14 R1 (to ask): the keyboard a track takes is not plugged in.
+  "keysIn.missing": e("{keyboard}（つながっていません）", "builder:2026-11-29", { keyboard: "Keystation 49 MK3" }),
+  // round 14 R1 (to ask): the head of a keys track, as 「入口 1 ・ モノ ▾」 of a vocal track.
+  "keysIn.choose": e("{keyboard} ▾", "builder:2026-11-29", { keyboard: "すべての鍵盤" }),
+  // round 14 R1 (to ask)
+  "msg.tooManyArmedKeys": e("いっしょに録れる鍵盤のトラックは {max} 本までです。", "builder:2026-11-29", { max: "8" }),
+  // round 14 R1 (to ask): after the tag 「● 録音中」 on the left of the status line.
+  "msg.recordingTracks": e("{count} 本に録っています ・ 止めるには {stopKey}", "builder:2026-11-29", { count: "3", stopKey: "Space" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

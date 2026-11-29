@@ -208,6 +208,8 @@ impl ExportEngine {
                 self.push(EngineCommand::SetPlayTarget { track });
             }
             EngineOp::PlayTarget { seat: None } => self.push(EngineCommand::ClearPlayTarget),
+            // No keyboard plays into an export.
+            EngineOp::KeyRoutes { .. } => {}
             EngineOp::Insert {
                 strip,
                 slot,

@@ -155,6 +155,7 @@ fn it_is_switched_while_recording_too() {
     m.handle(Input::Record(RecordReport::Started {
         from: 0,
         held: meloet_model::record::HeldControls::default(),
+        also_held: Default::default(),
     }));
     m.handle(Input::VocalsStarted { names });
     assert!(m.play.busy());

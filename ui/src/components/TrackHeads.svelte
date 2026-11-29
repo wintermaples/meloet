@@ -23,6 +23,7 @@
   import { metrics } from "./metrics.svelte";
   import { onDragCancel } from "./pianoroll/view.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
+  import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "./keysIn";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { openShelf, trackEdit } from "./tracks.svelte";
   import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
@@ -211,10 +212,11 @@
     if (drag) return;
     const select = song.playTarget !== track.id && !busy;
     if (select) send({ type: "selectTrack", track: track.id, fromArm: false });
-    const armed = track.kind.kind === "keys" && song.keysTarget === track.id;
+    // Selecting a keys track gives it the ● only while none was set by hand (round 14 R1).
+    const armed = track.kind.kind === "keys" ? armOn(track) || (select && !armsByHand(song)) : select;
     if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
     const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
-    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed || select, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
+    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
   }
 
   // ---- Folders (round 13 P1) ----
@@ -279,11 +281,20 @@
     if (!busy) send({ type: "addVocalTrack" });
   }
 
-  /** The ● of a keyboard track is where playing sounds (SongView.keysTarget); the ● of a vocal track is the one set on it. */
-  const armOn = (track: TrackView) => (track.kind.kind === "vocal" ? track.kind.armed : song.keysTarget === track.id);
-  function arm(track: TrackView): void {
-    if (track.kind.kind === "vocal") send({ type: "toggleVocalArm", track: track.id });
-    else send({ type: "selectTrack", track: track.id, fromArm: true });
+  /**
+   * The ● of a keyboard track is where playing sounds (SongView.keysTarget) until one is set by hand (round 14 R1: Shift and a press, or
+   * 「ほかのトラックといっしょに録る」); the ● of a vocal track is the one set on it.
+   */
+  const armOn = (track: TrackView) => armLit(song, track);
+  function arm(track: TrackView, also: boolean): void {
+    send(armCommand(song, track, also));
+  }
+
+  /** The list of 「受ける鍵盤」 (round 14 R1), right under the button, as the input list of a vocal track. */
+  function openKeysFrom(e: MouseEvent, track: TrackView): void {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    openContextMenu(r.left, r.bottom, keysFromRows(track, current.state!.keyboards.list, busy, send));
   }
 
   /** The input list (mock F7-VocalTrack): 「入口 1 ・ モノ」 / 「入口 2 ・ モノ」 / 「入口 1 ・ 2 ・ ステレオ」 / 「音の設定…」. Opens right under the button. */
@@ -403,7 +414,7 @@
             aria-label={t("arrange.arm")}
             data-test="track-arm"
             use:term={"録音待機"}
-            onclick={() => arm(track)}>{t("arrange.armShort")}</button
+            onclick={(e) => arm(track, e.shiftKey)}>{t("arrange.armShort")}</button
           >
         </div>
         <div class="line gap2">
@@ -464,6 +475,15 @@
                 oncontextmenu={(e) => instrumentContext(e, track)}>{name}</button
               >
             {/if}
+          {/if}
+          {#if showsKeysFrom(track)}
+            <button
+              class="m-plain m-lbl keys-from"
+              class:missing={!track.keysIn?.fromReady}
+              aria-haspopup="menu"
+              data-test="track-keys-from"
+              onclick={(e) => openKeysFrom(e, track)}>{t("keysIn.choose", { keyboard: keysFromText(track, current.state!.keyboards.list) })}</button
+            >
           {/if}
           {#if track.kind.kind === "keys"}
             {#if typingGain === track.id}
@@ -722,6 +742,21 @@
   }
   /* 「入口なし ▾」 of a vocal track (spec 3: gray.8). */
   .instrument.no-input {
+    color: var(--color-gray-8);
+  }
+  /* The keyboard a keys track takes (round 14 R1): after the sound's name, cut before the name is; gray.8 while it is not plugged in. */
+  .keys-from {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .keys-from:hover {
+    color: var(--color-gray-10);
+  }
+  .keys-from.missing {
     color: var(--color-gray-8);
   }
   /* 「モニター」 (mock F7-VocalTrack: height 20; on is the On state of spec 2). */

@@ -1134,7 +1134,13 @@ impl SeatRig {
             },
             InstrumentEvent::NoteOff { note: 69 },
         ] {
-            self.midi.push(MidiIn { event, t_us: 0 }).unwrap();
+            self.midi
+                .push(MidiIn {
+                    event,
+                    t_us: 0,
+                    source: 0,
+                })
+                .unwrap();
             engine.process(&mut out, BlockTiming::default());
         }
         // Long enough for the released note to die away before the next key.

@@ -55,6 +55,8 @@ mod r14_e2;
 // round 14 F2
 mod r14_e3;
 mod r14_f2;
+// round 14 R1
+mod r14_r1;
 
 use serde::{Deserialize, Serialize};
 
@@ -129,6 +131,7 @@ pub use r14_e7::{
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_midi_import::MidiAskView;
+pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -2268,6 +2271,21 @@ pub enum Command {
         clip: u32,
         take: u32,
     },
+    // round 14 R1
+    /// Sets the ● of a keys track by hand, or takes it away (`KeysInView::by_hand`). The
+    /// first one set keeps the ● of the keys target too. Not a step, not saved; not taken
+    /// while counting in or recording. `StatusMessage::TooManyArmedKeys` when
+    /// `MAX_ARMED_KEYS` tracks have it already.
+    ToggleKeysArm {
+        track: u32,
+    },
+    /// The keyboard a keys track takes (`KeyboardView::id`; one that is not plugged in is
+    /// kept too); `None`: every keyboard. Saved with the song; not a step. Not taken while
+    /// counting in or recording.
+    SetKeysFrom {
+        track: u32,
+        keyboard: Option<String>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2944,6 +2962,9 @@ pub struct TrackView {
     // round 13 V3
     /// 「声の音 ▾」 of a vocal track; `None` for a keys track.
     pub voice: Option<VoicePresetView>,
+    // round 14 R1
+    /// The ● and the keyboard of a keys track; `None` for a vocal track.
+    pub keys_in: Option<KeysInView>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.
@@ -3342,6 +3363,10 @@ pub struct TransportView {
     // round 13 P3
     /// P3 「参考曲」.
     pub reference: ReferenceView,
+    // round 14 R1
+    /// The keys tracks recorded to beside the one of `recording`, in the order of the
+    /// tracks. Their notes come with the take when the recording stops.
+    pub recording_keys: Vec<KeysRecordingView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4798,6 +4823,17 @@ pub enum StatusMessage {
     /// Round 14 X1: two or more MIDI files and no audio or SF2 files are held over the
     /// window; letting go puts nothing in (user:2026-11-29).
     MidiManyDragging,
+    // round 14 R1
+    /// `Command::ToggleKeysArm` on one track more than `max`.
+    TooManyArmedKeys {
+        max: u8,
+    },
+    /// Recording to `count` tracks (two or more), one of them a keys track that is not the
+    /// keys target, in place of `Recording`, `LoopRecording` and `RecordingVocals`:
+    /// "● 録音中 ・ 3 本に録っています ・ 止めるには Space".
+    RecordingTracks {
+        count: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

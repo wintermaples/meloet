@@ -172,6 +172,9 @@ export type { SelectedSound } from "./generated/SelectedSound";
 export type { TrackKindView } from "./generated/TrackKindView";
 export type { VocalInput } from "./generated/VocalInput";
 export type { VocalRecordingView } from "./generated/VocalRecordingView";
+// Round 14 R1: several tracks recorded at once.
+export type { KeysInView } from "./generated/KeysInView";
+export type { KeysRecordingView } from "./generated/KeysRecordingView";
 export type { VocalRef } from "./generated/VocalRef";
 export { LATENCY_CLICKS, RECORD_FORMATS, VOCAL_INPUTS } from "./generated/vocal";
 // Protocol 24: vocal clips, audio files, the peaks.

@@ -83,7 +83,12 @@ fn left(
     let mut left = Vec::with_capacity(blocks * BLOCK);
     for block in 0..blocks {
         for event in at(block) {
-            (parts.midi_in.push(MidiIn { event, t_us: 0 })).expect("midi ring full");
+            (parts.midi_in.push(MidiIn {
+                event,
+                t_us: 0,
+                source: 0,
+            }))
+            .expect("midi ring full");
         }
         parts.engine.process(&mut out, BlockTiming::default());
         left.extend(out.chunks(2).map(|f| f[0]));

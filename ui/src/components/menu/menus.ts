@@ -16,6 +16,7 @@ import { about, openAbout } from "../about/about.svelte";
 import { exportedOpen } from "../export/exported";
 import { keyList, openKeyList } from "../keylist/keyList.svelte";
 import { trackRows } from "../trackMenu";
+import { armCommand, armOn } from "../keysIn";
 import { openShelf } from "../tracks.svelte";
 import { openFadeBox } from "../arrange/fadeBox.svelte";
 import { arpTarget, arpToggle } from "../arpTarget";
@@ -301,11 +302,10 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.mute", { kind: "trackMute" }, k.shift(t("key.mute")), { checked: target?.muted ?? false }),
     act("menu.solo", { kind: "trackSolo" }, k.shift(t("key.solo")), { checked: target?.soloed ?? false }),
     // Record arm is always on the selected track (spec 3). The ● of a vocal track toggles on and off (24-C).
-    target?.kind.kind === "vocal"
-      ? plain("menu.arm", !busy, () => deps.send({ type: "toggleVocalArm", track: target.id }), { checked: target.kind.armed })
-      : plain("menu.arm", target !== null && !busy, () => target && deps.send({ type: "selectTrack", track: target.id, fromArm: true }), {
-          checked: target !== null,
-        }),
+    // Round 14 R1: once a ● of a keys track was set by hand, this row is the switch of the selected track's.
+    plain("menu.arm", target !== null && !busy, () => target && deps.send(armCommand(state.song, target, false)), {
+      checked: target !== null && armOn(state.song, target),
+    }),
     // B-97-3: the list of 「ミュートのセット ▾」 at the head of the mixer band, which has no room in small windows.
     plain("menu.muteSets", true, undefined, { sub: listEntries(muteSetEntries(state, deps.send, null)) }),
     { kind: "separator" },

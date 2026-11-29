@@ -30,6 +30,7 @@ import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUr
 import { reduceTuner } from "./fakeV9";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
 import { reduceShortcuts } from "./fakeR14F2";
+import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -652,6 +653,7 @@ export function fakeState(): AppState {
           arp: FAKE_ARP_OFF,
           monitorEffects: null,
           voice: null,
+          keysIn: null,
         },
       ],
       ...newSongMixer(),
@@ -699,6 +701,7 @@ export function fakeState(): AppState {
       clickSound: "beep",
       clickWhen: "always",
       reference: { file: null, state: "none", on: false, gainDb: null },
+      recordingKeys: [],
     },
     arrange: arrangeOf(null),
     pianoRoll: {
@@ -1863,6 +1866,7 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
     arp: FAKE_ARP_OFF,
     monitorEffects: null,
     voice: null,
+    keysIn: null,
   }));
   s.song.playTarget = BAND_TRACK_ID + 1;
   s.song.undoCount = 14;
@@ -3653,6 +3657,7 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     sendDefaults: [null, null],
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
+    keysIn: null,
   });
   s.song.playTarget = vocal.selected ? VOCAL_TRACK_ID : keys.id;
   s.song.keysTarget = keys.id;
@@ -3752,6 +3757,40 @@ SCENES.twoRec = {
       vocals: [{ track: VOCAL_REF, input: "mono1" }],
       monitor: true,
     };
+  },
+  meters: { ...QUIET, keys: [60, 64, 67], mics: [micAt(-14)], position: VOCAL_REC_AT },
+  live: {
+    seq: 3,
+    recording: 1,
+    notes: [
+      { lap: 0, index: 0, key: 60, velocity: 83, start: 4 * BAR, length: TPQ },
+      { lap: 0, index: 1, key: 64, velocity: 83, start: 5 * BAR, length: TPQ },
+      { lap: 0, index: 2, key: 67, velocity: 83, start: 6 * BAR, length: null },
+    ],
+  },
+};
+
+/**
+ * Round 14 R1: two keyboards plugged in. 「1 ピアノ」 and 「3 ベース」 have their ● set by hand and take one keyboard each; 「2 …」 takes a
+ * keyboard that is not plugged in; 「6 歌」 has its ●.
+ */
+function twoKeyboardsArmed(s: AppState): number {
+  vocalSong(s, { armed: true, monitor: false, selected: false });
+  s.keyboards.list.push(keyboard("microKEY2-37", 2));
+  const [first, second] = s.keyboards.list;
+  const [piano, other, third] = s.song.tracks;
+  fakeKeysIn(s.song, s.keyboards.list, [piano!.id, third!.id], { [piano!.id]: first!.id, [other!.id]: "KeyLab 61", [third!.id]: second!.id });
+  return third!.id;
+}
+// Round 14 R1: three tracks wait for R.
+SCENES.r14R1 = { setup: (s) => void twoKeyboardsArmed(s), meters: QUIET };
+// Round 14 R1: recording to the three of them at once (the proposal card's 「3 本に録っています」).
+SCENES.r14R1Rec = {
+  setup(s) {
+    const third = twoKeyboardsArmed(s);
+    vocalRecording(s, true);
+    s.transport.recordingKeys = [{ track: third, from: 4 * BAR, take: 1, clip: null }];
+    s.status.message = { id: "recordingTracks", count: 3 };
   },
   meters: { ...QUIET, keys: [60, 64, 67], mics: [micAt(-14)], position: VOCAL_REC_AT },
   live: {
@@ -4436,6 +4475,7 @@ function midiSong(s: AppState): void {
     sendDefaults: [null, null],
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
+    keysIn: null,
   });
   s.song.tracks.forEach((t, i) => (t.number = i + 1));
   s.song.name = "はじめての曲";
@@ -5144,6 +5184,7 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         arp: FAKE_ARP_OFF,
         monitorEffects: { ...FAKE_MONITOR_FX_OFF },
         voice: { ...FAKE_VOICE_NONE },
+        keysIn: null,
         instrument: "sine",
         inserts: noInserts(),
       });
@@ -5971,6 +6012,7 @@ export function reduceTracks(
           arp: FAKE_ARP_OFF,
           monitorEffects: null,
           voice: null,
+          keysIn: null,
         });
         renumber();
         song.playTarget = id;
@@ -6668,6 +6710,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceTuner(state, command) ??
         reduceMidiImport(state, command) ??
         reduceShortcuts(state, command) ??
+        reduceKeysIn(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
         reduceLanguage(state, command) ??

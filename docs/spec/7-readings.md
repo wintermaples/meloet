@@ -1412,3 +1412,24 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | Wording from the card | 「ワープ」 (`clipParams.groupWarp`), 「頭を拍に寄せる」 (`clipParams.snapOnsets`, and the step), 「テンポの見立て」 (`clipParams.tempoGuess`), 「音の頭」 (`clipParams.onsets`). | user:2026-11-29 (the proposal card E3) |
 | Wording (to ask) | 「音の頭を見せる」 (`clipParams.warpShow`), 「{count} 個」 (`clipParams.onsetsCount`), 「さがしています」 (`clipParams.onsetsListening`), 「ワープを消す」 (`clipParams.clearWarp`, and the step), 「{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}」 (`msg.warpDragging`), the step 「音の頭を動かす」 (`warpAudio`). | builder:2026-11-29 |
 | Not done | Adding a marker where no onset was found, and taking one marker away; a status line for 「頭を拍に寄せる」 that moved nothing; the grid's triplets; the key list; the AI link; the warp of takes that are not shown in the waveform of 「いいとこ取り」. | — |
+
+
+### R1 Several tracks recorded at once
+
+| What | Reading or text | Source |
+|---|---|---|
+| Status line while recording | 「{count} 本に録っています ・ 止めるには {stopKey}」 after the tag 「● 録音中」 | 「3 本に録っています」 is the card's (user:2026-11-29); the rest as the lines of 24-C, developers (to ask) |
+| Row of a keyboard track's right-click list | 「ほかのトラックといっしょに録る」 (a check row), after 「録音待機」 | developers (to ask) |
+| Row of the same list | 「受ける鍵盤 ▸」 with 「すべての鍵盤」, the keyboards' names, and 「{keyboard}（つながっていません）」 | the card says 「どの鍵盤から受けるか」; the texts are the developers' (to ask) |
+| Head of a keyboard track | 「{keyboard} ▾」 after the sound's name, cut with 「…」 at 40 % of the line | developers (to ask); the form of 「入口 1 ・ モノ ▾」 |
+| Status line | 「いっしょに録れる鍵盤のトラックは {max} 本までです。」 | developers (to ask) |
+| How a second ● is set | Shift and a press on a ●, or the row above; from then on a plain press on any ● of a keyboard track is a switch | developers (to ask): 12-A (a press on a ● selects the track) stays as it is until then |
+| The selected track without a ● | Once a ● is set by hand the selected keyboard track sounds what is played and is not recorded unless its ● is lit (the card: 「● のついたトラックだけに録る」) | developers' reading of the card |
+| 8 keyboard tracks at most | The engine keeps a fixed table of the tracks that take keyboards (the audio thread allocates nothing) | developers |
+| Two keyboards of one name | The list tells them apart by their address (「Keystation 49 MK3（24:0）」) | developers |
+| 「トラック」 menu | No new row (its rows are the spec's); 「録音待機」 there is the switch of the selected track once a ● is set by hand | developers |
+| The pedal held when a recording starts | A track that takes one keyboard starts with what that keyboard holds (pedal, bend, modulation), not with another keyboard's | developers |
+| 「重ねる」 on the other keyboard tracks | All passes go on top of what the track holds when the recording stops (one step with the rest); pass by pass only on the selected track | developers (a limit, to ask) |
+| The arpeggio on the other keyboard tracks | Not played: they sound and record the keys as played | developers (a limit, to ask) |
+| The take number on the clip being recorded | Of a keyboard track other than the selected one: the number its first take of this recording gets (it does not count the passes of a loop) | developers (a limit) |
+| A keyboard pulled out | As before, everything the keyboards hold is let go in the sound (also the other keyboard's keys); in the recording only the pulled keyboard's keys end there | developers; the old rule kept (to ask) |

@@ -499,6 +499,9 @@ pub struct Session {
     /// The folders folded (▸): their tracks are not shown. Saved with the song; an id of a
     /// folder the song does not have does nothing.
     pub folded_folders: BTreeSet<FolderId>,
+    // round 14 R1
+    /// The keys tracks that record together, and the keyboard each one takes.
+    pub keys_in: crate::keys_in::KeysIn,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -542,6 +545,7 @@ impl Song {
                 monitor_fx: BTreeMap::new(),
                 reference: None,
                 folded_folders: BTreeSet::new(),
+                keys_in: crate::keys_in::KeysIn::default(),
             },
         }
     }

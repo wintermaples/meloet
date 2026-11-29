@@ -17,6 +17,7 @@
   import { selectedInsert, windowOf } from "../params/selected";
   import { openShelf } from "../tracks.svelte";
   import { vocalInputRows } from "../trackMenu";
+  import { armCommand, armOn } from "../keysIn";
   import Strip from "./Strip.svelte";
   import FinishMeters from "./FinishMeters.svelte";
   import { mixerLivePosition, shownMuted, shownPosition } from "../automation/autoState.svelte";
@@ -221,9 +222,7 @@
           {auto}
           live={liveValues(track, auto)}
           solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
-          arm={track.kind.kind === "vocal"
-            ? { on: track.kind.armed, usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }) }
-            : { on: song.keysTarget === track.id, usable: true, run: () => send({ type: "selectTrack", track: track.id, fromArm: true }) }}
+          arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
           arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
           voice={track.voice}
           {voiceRows}

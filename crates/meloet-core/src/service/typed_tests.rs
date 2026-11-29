@@ -216,7 +216,7 @@ fn a_typed_key_is_recorded_as_it_sounds_like_a_keyboards() {
     for (note, down, t_us) in [(60, true, 1_002_000), (60, false, 1_003_000)] {
         let event = hands.key(note, down, 0).expect("a change");
         let t_us = hands.time(t_us, 1_004_000);
-        play_key(event, t_us, &shared, parts.handle.typed_in(), &hub, &tx);
+        play_key(event, t_us, 0, &shared, parts.handle.typed_in(), &hub, &tx);
     }
     block(&mut parts.engine, 1_005_333);
 

@@ -31,7 +31,14 @@ fn render(set: Arp, keys: &[(u8, u8)], held_s: f64, still: bool) -> Vec<f32> {
     }
     for &(note, velocity) in keys {
         let event = InstrumentEvent::NoteOn { note, velocity };
-        parts.midi_in.push(MidiIn { event, t_us: 0 }).unwrap();
+        parts
+            .midi_in
+            .push(MidiIn {
+                event,
+                t_us: 0,
+                source: 0,
+            })
+            .unwrap();
     }
     let total = 5 * RATE as usize / BLOCK * BLOCK;
     let up_at = (held_s * f64::from(RATE)) as usize;
@@ -44,7 +51,14 @@ fn render(set: Arp, keys: &[(u8, u8)], held_s: f64, still: bool) -> Vec<f32> {
             for &(note, _) in keys {
                 let event = InstrumentEvent::NoteOff { note };
                 let t_us = callback_us;
-                parts.midi_in.push(MidiIn { event, t_us }).unwrap();
+                parts
+                    .midi_in
+                    .push(MidiIn {
+                        event,
+                        t_us,
+                        source: 0,
+                    })
+                    .unwrap();
             }
         }
         let timing = BlockTiming {

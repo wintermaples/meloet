@@ -104,6 +104,7 @@ fn overdub_is_a_command_and_a_field_of_the_transport() {
         click_when: ClickWhen::Always,
         can_keep_played: false,
         reference: ReferenceView::default(),
+        recording_keys: Vec::new(),
     };
     assert_eq!(to_json(&transport)["overdub"], true);
 }

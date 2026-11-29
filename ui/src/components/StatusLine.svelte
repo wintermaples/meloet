@@ -843,6 +843,11 @@
         return plain("msg.midiMany");
       case "noChordsRead":
         return plain("msg.noChordsRead");
+      // round 14 R1
+      case "tooManyArmedKeys":
+        return plain("msg.tooManyArmedKeys", { max: m.max });
+      case "recordingTracks":
+        return plain("msg.recordingTracks", { count: m.count, stopKey: t("key.playStop") });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

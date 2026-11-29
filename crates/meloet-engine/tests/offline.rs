@@ -39,7 +39,11 @@ impl Rig {
     fn midi(&mut self, event: InstrumentEvent) {
         self.parts
             .midi_in
-            .push(MidiIn { event, t_us: 0 })
+            .push(MidiIn {
+                event,
+                t_us: 0,
+                source: 0,
+            })
             .expect("midi ring full");
     }
 
@@ -368,6 +372,7 @@ fn note_on_leaves_a_latency_record() {
         .push(MidiIn {
             event: note_on(60, 100),
             t_us: 1_000,
+            source: 0,
         })
         .unwrap();
     rig.parts
@@ -375,6 +380,7 @@ fn note_on_leaves_a_latency_record() {
         .push(MidiIn {
             event: InstrumentEvent::NoteOff { note: 60 },
             t_us: 1_500,
+            source: 0,
         })
         .unwrap();
     let mut out = [0.0f32; 512];

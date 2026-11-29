@@ -1,6 +1,7 @@
-//! Tells the engine what the mixer is to sound like: the song's values with the previews of
-//! the controls being dragged on top. Only what differs from what the engine was told last
-//! is sent, strip by strip (docs/architecture.md 19-11).
+//! Tells the engine what the mixer is to sound like: the song's values, what is heard in their
+//! place while a listen-only state is on (round 14 M11, `listen.rs`), and the previews of the
+//! controls being dragged on top. Only what differs from what the engine was told last is
+//! sent, strip by strip (docs/architecture.md 19-11).
 
 use std::sync::Arc;
 
@@ -11,6 +12,7 @@ use meloet_model::{
     Sends, SoundKnobs, StripId, Track,
 };
 
+use super::listen::Listen;
 use super::mixer::Preview;
 use super::plugs::{Spot, Want};
 use super::seats::AUDITION_SEAT;
@@ -60,6 +62,16 @@ fn knobs_of(track: &Track, previews: &[Preview]) -> SoundKnobs {
     })
 }
 
+/// The slot the engine was told is heard in and out in turn (round 14 M11).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ToldListen {
+    at: (StripSeat, usize),
+    out: bool,
+    heard: Gain,
+    passed: Gain,
+    serial: u32,
+}
+
 #[derive(Debug)]
 pub(super) struct MixTold {
     /// By seat; the audition seat is the last.
@@ -75,6 +87,8 @@ pub(super) struct MixTold {
     folder_strips: Vec<Told>,
     /// The bus each track seat was told to go to (`EngineOp::TrackFolder`).
     routes: Vec<Option<usize>>,
+    // round 14 M11
+    listen: Option<ToldListen>,
 }
 
 impl MixTold {
@@ -87,6 +101,7 @@ impl MixTold {
             folders: [None; FOLDER_BUSES],
             folder_strips: vec![Told::new(); FOLDER_BUSES],
             routes: vec![None; AUDITION_SEAT + 1],
+            listen: None,
         }
     }
 
@@ -110,6 +125,7 @@ impl MixTold {
         if let Some(route) = self.routes.get_mut(seat) {
             *route = None;
         }
+        self.listen.take_if(|l| l.at.0 == StripSeat::Track(seat));
     }
 
     fn strip(&self, strip: StripSeat) -> Option<&Told> {
@@ -151,7 +167,7 @@ type PlugAsk = (StripSeat, usize, Option<Arc<PluginRef>>);
 fn sync_strip(
     told: &mut Told,
     want: Wanted,
-    previews: &[Preview],
+    (listen, previews): (&Listen, &[Preview]),
     plugs: &mut Vec<PlugAsk>,
     effects: &mut Vec<Effect>,
 ) {
@@ -159,6 +175,17 @@ fn sync_strip(
     let mut gain = want.channel.gain;
     let mut pan = want.channel.pan;
     let mut sends = want.sends;
+    if let Some(id) = want.id {
+        gain = listen.gain(id).unwrap_or(gain);
+        pan = listen.pan(id).unwrap_or(pan);
+        if let StripId::Track(track) = id {
+            for bus in Bus::ALL {
+                if let Some(g) = listen.send(track, bus) {
+                    sends[bus.index()] = g;
+                }
+            }
+        }
+    }
     for p in previews {
         match p {
             Preview::Gain(strip, g) if mine(strip) => gain = *g,
@@ -195,7 +222,8 @@ fn sync_strip(
         .enumerate()
     {
         let insert = insert.as_ref();
-        let bypassed = insert.is_some_and(|i| i.bypassed);
+        let heard = |i: &Insert| want.id.and_then(|id| listen.bypassed(id, i.id));
+        let bypassed = insert.is_some_and(|i| heard(i).unwrap_or(i.bypassed));
         if told_bypassed[slot] != bypassed {
             told_bypassed[slot] = bypassed;
             effects.push(Effect::Engine(EngineOp::Bypass {
@@ -224,6 +252,9 @@ fn sync_strip(
             plugs.push((strip, slot, None));
         }
         let previewed = |param: u32, value: f32| {
+            let value = (want.id.zip(insert))
+                .and_then(|(id, i)| listen.param(id, i.id, param))
+                .unwrap_or(value);
             let hit = previews.iter().find_map(|p| match p {
                 Preview::Param {
                     strip: s,
@@ -286,6 +317,7 @@ impl Play {
     /// Tells the engine what changed in the mixer since it was last told. After every input
     /// and every change of the song; when nothing changed it sends nothing.
     pub fn sync_mix(&mut self, effects: &mut Vec<Effect>) {
+        let listen = &self.heard_listen();
         let doc = &self.song.doc;
         let previews = self.mixer.previews();
         let told = &mut self.mix_told;
@@ -304,6 +336,7 @@ impl Play {
                 }
                 told.folders[seat] = None;
                 told.folder_strips[seat] = Told::new();
+                told.listen.take_if(|l| l.at.0 == StripSeat::Folder(seat));
                 freed.push(seat);
                 effects.push(Effect::Engine(EngineOp::ClearFolder { folder: seat }));
             }
@@ -333,7 +366,8 @@ impl Play {
                 muted: f.muted,
                 keys: [None; INSERT_SLOTS],
             };
-            sync_strip(&mut told.folder_strips[seat], want, previews, asks, effects);
+            let wanted = (listen, previews);
+            sync_strip(&mut told.folder_strips[seat], want, wanted, asks, effects);
         }
         for t in &doc.tracks {
             let Some(seat) = self.seats.of(t.id) else {
@@ -352,7 +386,13 @@ impl Play {
                 muted: false,
                 keys,
             };
-            sync_strip(&mut told.tracks[seat], want, previews, asks, effects);
+            sync_strip(
+                &mut told.tracks[seat],
+                want,
+                (listen, previews),
+                asks,
+                effects,
+            );
             let knobs = knobs_of(t, previews);
             if told.tracks[seat].knobs != knobs {
                 told.tracks[seat].knobs = knobs;
@@ -388,7 +428,7 @@ impl Play {
         sync_strip(
             &mut told.tracks[AUDITION_SEAT],
             audition,
-            previews,
+            (listen, previews),
             asks,
             effects,
         );
@@ -405,7 +445,7 @@ impl Play {
             sync_strip(
                 &mut told.returns[bus.index()],
                 want,
-                previews,
+                (listen, previews),
                 asks,
                 effects,
             );
@@ -418,7 +458,7 @@ impl Play {
             muted: false,
             keys: [None; INSERT_SLOTS],
         };
-        sync_strip(&mut told.master, master, previews, asks, effects);
+        sync_strip(&mut told.master, master, (listen, previews), asks, effects);
         for (strip, slot, plugin) in std::mem::take(asks) {
             let spot = Spot::Insert(strip, slot);
             let Some(plugin) = plugin else {
@@ -435,6 +475,44 @@ impl Play {
                 }));
             }
         }
+        self.sync_listen_slot(listen, effects);
+    }
+
+    /// The slot heard in and out in turn, where its insert is now (round 14 M11).
+    fn sync_listen_slot(&mut self, listen: &Listen, effects: &mut Vec<Effect>) {
+        let wanted = listen.slot.and_then(|l| {
+            let seat = self.strip_seat(l.strip)?;
+            let inserts = &self.song.doc.channel(l.strip)?.inserts;
+            let slot =
+                (inserts.iter()).position(|i| i.as_ref().is_some_and(|i| i.id == l.insert))?;
+            Some(ToldListen {
+                at: (seat, slot),
+                out: l.out,
+                heard: l.heard,
+                passed: l.passed,
+                serial: l.serial,
+            })
+        });
+        if wanted == self.mix_told.listen {
+            return;
+        }
+        self.mix_told.listen = wanted;
+        effects.push(Effect::Engine(match wanted {
+            Some(l) => EngineOp::ListenSlot {
+                at: Some(l.at),
+                out: l.out,
+                heard: l.heard,
+                passed: l.passed,
+                serial: l.serial,
+            },
+            None => EngineOp::ListenSlot {
+                at: None,
+                out: false,
+                heard: Gain::UNITY,
+                passed: Gain::UNITY,
+                serial: 0,
+            },
+        }));
     }
 
     /// The song is another `Doc` of its history (a step, one taken back, a jump over many):
@@ -477,6 +555,11 @@ impl Play {
                 move_slot(&mut told.inserts, from, to);
                 move_slot(&mut told.bypassed, from, to);
                 move_slot(&mut told.keys, from, to);
+            }
+            if let Some(listen) = self.mix_told.listen.as_mut()
+                && listen.at.0 == seat
+            {
+                listen.at.1 = moved_slot(listen.at.1, from, to);
             }
             self.plugs_follow(seat, from, to);
             effects.push(Effect::Engine(EngineOp::MoveInsert {

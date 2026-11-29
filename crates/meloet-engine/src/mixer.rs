@@ -7,6 +7,7 @@ use rtrb::Producer;
 
 use crate::automation::{AutoClock, AutoSet, EFFECT_STEP};
 use crate::effect::{Effect, EffectContext};
+use crate::listen::ListenAid;
 use crate::transport::TrackSet;
 
 /// The insert slots of a strip. Sound goes through them from the first to the last.
@@ -114,6 +115,51 @@ impl Ramp {
     }
 }
 
+/// Round 14 M11: listen-only gains of what a slot gives, while its effect is heard and while
+/// it is passed by. Belong to the slot, as 「とばす」 does.
+#[derive(Clone, Copy, Debug)]
+struct Trim {
+    heard: Ramp,
+    passed: Ramp,
+}
+
+impl Default for Trim {
+    fn default() -> Trim {
+        Trim {
+            heard: Ramp::at(1.0),
+            passed: Ramp::at(1.0),
+        }
+    }
+}
+
+impl Trim {
+    /// Both at 1.0 and staying there: nothing is multiplied.
+    fn plain(&self) -> bool {
+        let one = |r: &Ramp| r.steady() && r.now == 1.0;
+        one(&self.heard) && one(&self.passed)
+    }
+
+    #[inline]
+    fn next(&mut self) -> (f32, f32) {
+        (self.heard.next(), self.passed.next())
+    }
+
+    fn snap(&mut self) {
+        self.heard.snap();
+        self.passed.snap();
+    }
+}
+
+/// What the compared slot is to sound like (round 14 M11).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SlotListen {
+    /// 「切る」: passed by with its effect's delay kept.
+    pub out: bool,
+    /// Linear.
+    pub heard: f32,
+    pub passed: f32,
+}
+
 /// One insert slot. When its effect changes, what it sounded like before (the effect that
 /// was there, or the sound passing through untouched) fades into what it sounds like now.
 ///
@@ -136,11 +182,19 @@ struct Slot {
     /// sound down ([`Effect::process_keyed`]); `None`: the sound it works on. Belongs to the
     /// slot, as `bypassed` does.
     key: Option<usize>,
+    // round 14 M11
+    /// The one slot of the engine being compared: the sound around it goes through the delay
+    /// of [`ListenAid`], and what goes in and comes out goes to the compare ring.
+    compared: bool,
+    /// Passed by for listening (「切る」 of the comparison). Unlike `bypassed` its effect's delay
+    /// still counts, and the sound around it is delayed as much, so nothing moves in time.
+    out: bool,
+    trim: Trim,
 }
 
 impl Slot {
     fn passed_by(&self) -> bool {
-        self.bypassed || self.lifted
+        self.bypassed || self.lifted || self.out
     }
 
     fn holds(&self) -> bool {
@@ -154,9 +208,14 @@ impl Slot {
 
     /// `fade` 0: at once. A fade that is under way turns around where it is.
     fn pass(&mut self, bypassed: bool, lifted: bool, fade: u32) {
+        self.marks(bypassed, lifted, self.out, fade);
+    }
+
+    fn marks(&mut self, bypassed: bool, lifted: bool, out: bool, fade: u32) {
         let was = self.passed_by();
         self.bypassed = bypassed;
         self.lifted = lifted;
+        self.out = out;
         if self.passed_by() != was {
             self.pass_left = if self.holds() {
                 fade.saturating_sub(self.pass_left)
@@ -187,18 +246,61 @@ impl Slot {
         }
     }
 
+    /// Compared (round 14 M11): the gains go from where they are over `ramp`. Returns whether
+    /// the slot was not the compared one before.
+    fn listen(&mut self, listen: SlotListen, fade: u32, ramp: u32) -> bool {
+        let fresh = !self.compared;
+        self.compared = true;
+        self.marks(self.bypassed, self.lifted, listen.out, fade);
+        let gain = |g: f32| if g.is_finite() { g.max(0.0) } else { 1.0 };
+        self.trim.heard.set(gain(listen.heard), ramp);
+        self.trim.passed.set(gain(listen.passed), ramp);
+        fresh
+    }
+
+    /// Not compared any more: heard as its marks say, the gains back to 1.0 over `ramp`.
+    fn unlisten(&mut self, fade: u32, ramp: u32) {
+        self.compared = false;
+        self.marks(self.bypassed, self.lifted, false, fade);
+        self.trim.heard.set(1.0, ramp);
+        self.trim.passed.set(1.0, ramp);
+    }
+
     fn process(&mut self, io: &mut Io<'_>, retired: &mut Producer<Box<dyn Effect>>) {
+        let frames = io.left.len();
+        let plain = self.trim.plain();
         if !self.holds() {
             self.fade_left = 0;
             self.pass_left = 0;
+            if !plain {
+                let passed_by = self.passed_by();
+                for (l, r) in io.left.iter_mut().zip(io.right.iter_mut()) {
+                    let (heard, passed) = self.trim.next();
+                    let gain = if passed_by { passed } else { heard };
+                    *l *= gain;
+                    *r *= gain;
+                }
+            }
             return;
         }
-        let frames = io.left.len();
         let passed_by = self.passed_by();
-        let around = passed_by || self.pass_left > 0;
+        let mut aid = if self.compared {
+            io.listen.as_deref_mut()
+        } else {
+            None
+        };
+        let around = passed_by || self.pass_left > 0 || !plain || aid.is_some();
         if around {
             io.dry_l[..frames].copy_from_slice(io.left);
             io.dry_r[..frames].copy_from_slice(io.right);
+        }
+        if let Some(aid) = aid.as_deref_mut() {
+            // While its delay counts, the sound that goes past it is as late as the effect's.
+            let delay = match (&self.effect, self.bypassed) {
+                (Some(effect), false) => effect.latency(),
+                _ => 0,
+            };
+            (aid.delay).run(&mut io.dry_l[..frames], &mut io.dry_r[..frames], delay);
         }
         if self.fade_left > 0 {
             let n = io.left.len().min(self.fade_left as usize);
@@ -238,18 +340,37 @@ impl Slot {
                 &io.ctx,
             );
         }
+        if let Some(aid) = aid {
+            let (dry_l, dry_r) = (&io.dry_l[..frames], &io.dry_r[..frames]);
+            aid.tap.write(dry_l, dry_r, io.left, io.right);
+        }
         if around {
             let n = frames.min(self.pass_left as usize);
             for i in 0..n {
                 let to_go = (self.pass_left - i as u32) as f32 / io.fade_frames as f32;
                 let heard = if passed_by { to_go } else { 1.0 - to_go };
-                io.left[i] = io.dry_l[i] + (io.left[i] - io.dry_l[i]) * heard;
-                io.right[i] = io.dry_r[i] + (io.right[i] - io.dry_r[i]) * heard;
+                let (gain, pass) = if plain { (1.0, 1.0) } else { self.trim.next() };
+                let (dry_l, dry_r) = (io.dry_l[i] * pass, io.dry_r[i] * pass);
+                io.left[i] = dry_l + (io.left[i] * gain - dry_l) * heard;
+                io.right[i] = dry_r + (io.right[i] * gain - dry_r) * heard;
             }
             self.pass_left -= n as u32;
-            if passed_by {
-                io.left[n..].copy_from_slice(&io.dry_l[n..frames]);
-                io.right[n..].copy_from_slice(&io.dry_r[n..frames]);
+            if plain {
+                if passed_by {
+                    io.left[n..].copy_from_slice(&io.dry_l[n..frames]);
+                    io.right[n..].copy_from_slice(&io.dry_r[n..frames]);
+                }
+            } else {
+                for i in n..frames {
+                    let (gain, pass) = self.trim.next();
+                    if passed_by {
+                        io.left[i] = io.dry_l[i] * pass;
+                        io.right[i] = io.dry_r[i] * pass;
+                    } else {
+                        io.left[i] *= gain;
+                        io.right[i] *= gain;
+                    }
+                }
             }
         }
         if self.fade_left == 0
@@ -332,6 +453,8 @@ pub(crate) struct Io<'a> {
     pub ctx: EffectContext,
     pub fade_frames: u32,
     pub keys: Keys<'a>,
+    /// Round 14 M11: for the slot being compared, whichever strip it is on.
+    pub listen: Option<&'a mut ListenAid>,
 }
 
 /// An effect on its way to another slot of its strip.
@@ -446,7 +569,7 @@ impl Strip {
     /// still counts, and the effect a slot fades out from does not.
     pub fn limiting_db(&self) -> Option<f32> {
         (self.slots.iter())
-            .filter(|slot| !slot.bypassed)
+            .filter(|slot| !slot.bypassed && !slot.out)
             .filter_map(|slot| slot.effect.as_ref())
             .filter(|effect| effect.is_limiter())
             .map(|effect| effect.reduction_db())
@@ -527,6 +650,29 @@ impl Strip {
         if let Some(slot) = self.slot_mut(slot) {
             slot.pass(bypassed, slot.lifted, fade);
         }
+    }
+
+    /// Round 14 M11: `slot` (as the commands number it) is the one compared, sounding as
+    /// `listen` says, and a slot of the strip that was compared before is not any more; `None`:
+    /// no slot of the strip is. Returns whether `slot` was not compared before. `fade` and
+    /// `ramp` 0: at once.
+    pub fn set_listen(
+        &mut self,
+        slot: Option<usize>,
+        listen: SlotListen,
+        fade: u32,
+        ramp: u32,
+    ) -> bool {
+        let named = slot.map(|s| self.moving.map_or(s, |m| m.before(s)));
+        let mut fresh = false;
+        for (at, s) in self.slots.iter_mut().enumerate() {
+            if Some(at) == named {
+                fresh = s.listen(listen, fade, ramp);
+            } else if s.compared {
+                s.unlisten(fade, ramp);
+            }
+        }
+        fresh
     }
 
     /// The slot `from` goes to `to`, and the slots between move by one. `fade` 0: at once.
@@ -610,6 +756,7 @@ impl Strip {
                     ctx: io.ctx,
                     fade_frames: io.fade_frames,
                     keys: io.keys.at(from),
+                    listen: io.listen.as_deref_mut(),
                 };
                 slot.process(&mut piece, retired);
                 from = to;
@@ -667,6 +814,7 @@ impl Strip {
         for slot in &mut self.slots {
             slot.fade_left = 0;
             slot.pass_left = 0;
+            slot.trim.snap();
             if !retired.is_full()
                 && let Some(old) = slot.old.take()
             {
@@ -699,7 +847,9 @@ impl Strip {
                 let _ = retired.push(effect);
             }
             slot.fade_left = 0;
-            slot.pass(false, false, 0);
+            slot.compared = false;
+            slot.marks(false, false, false, 0);
+            slot.trim = Trim::default();
             slot.key = None;
         }
         self.moving = None;

@@ -18,7 +18,10 @@ use crate::effect::{Effect, EffectContext};
 use crate::input::{InputFeed, MAX_INPUT_CHANNELS};
 use crate::instrument::{Instrument, InstrumentEvent};
 use crate::knobs::{KNOB_DEFAULTS, KNOBS, knob_place};
-use crate::mixer::{FOLDER_BUSES, INSERT_SLOTS, Io, Keys, MixStrip, RAMP_S, Ramp, SlotAuto, Strip};
+use crate::listen::ListenAid;
+use crate::mixer::{
+    FOLDER_BUSES, INSERT_SLOTS, Io, Keys, MixStrip, RAMP_S, Ramp, SlotAuto, SlotListen, Strip,
+};
 use crate::plugin::{PLUGIN_WAIT_SHARE, PluginBlock};
 use crate::probe::probe_wave;
 use crate::rt;
@@ -407,6 +410,26 @@ pub enum EngineCommand {
     /// come back on the retired ring.
     ClearFolder {
         folder: usize,
+    },
+    // round 14 M11
+    /// The insert slot heard in and out in turn, at the same loudness (`None`: none is; at
+    /// most one in the engine, and the one before goes back to plain). Only for listening: an
+    /// export's engine is never told.
+    /// - `out`: heard passed by, with its effect's delay still counted and the sound that goes
+    ///   past it delayed as much (up to [`crate::LISTEN_DELAY_FRAMES`]), so nothing moves in
+    ///   time; one fades into the other over [`FADE_S`]. 「とばす」 is apart from it.
+    /// - `heard`, `passed`: listen-only gains (linear) of what the slot gives while its effect
+    ///   is heard and while it is passed by; they move over [`RAMP_S`]. They and `out` belong to
+    ///   the slot (`MoveEffect` takes them along); a slot that is not compared any more goes
+    ///   back to 1.0 over [`RAMP_S`].
+    /// - What goes into the slot and what comes out of its effect go to the compare ring of
+    ///   [`AnalysisReader`] under `serial` ([`AnalysisReader::compare_serial`]).
+    SetListenSlot {
+        at: Option<(MixStrip, usize)>,
+        out: bool,
+        heard: f32,
+        passed: f32,
+        serial: u32,
     },
 }
 
@@ -1269,6 +1292,7 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::SetBypass { strip: s, .. }
         | C::MoveEffect { strip: s, .. }
         | C::SetEffectParam { strip: s, .. } => strip(s),
+        C::SetListenSlot { at, .. } => at.as_ref().and_then(|(s, _)| strip(s)),
         C::MoveInstrument { from, to } => highest(&[Some(*from), Some(*to)]),
         C::SetKey { track, source, .. } => highest(&[Some(*track), *source]),
         C::SetSilentTracks { tracks } | C::SetKeyOnlyTracks { tracks } => tracks.last_below(below),
@@ -1830,6 +1854,10 @@ pub struct Engine {
     mono: Mono,
     // round 13 P3
     reference: Reference,
+    // round 14 M11
+    /// What the compared slot needs; and the strip it is on.
+    listen: ListenAid,
+    listen_strip: Option<MixStrip>,
 }
 
 impl Engine {
@@ -1872,7 +1900,7 @@ impl Engine {
         let (midi_tx, midi_rx) = RingBuffer::new(MIDI_RING);
         let (typed_tx, typed_rx) = RingBuffer::new(TYPED_RING);
         let (latency_tx, latency_rx) = RingBuffer::new(LATENCY_RING);
-        let (analysis_tap, analysis_reader) = analysis_ring(config.sample_rate);
+        let (analysis_tap, compare_writer, analysis_reader) = analysis_ring(config.sample_rate);
         let buffer = || vec![0.0f32; config.max_frames].into_boxed_slice();
         let transport = Transport::new(config.sample_rate);
         let map = transport.map.clone();
@@ -1941,6 +1969,8 @@ impl Engine {
             clamp_out: true,
             mono: Mono::default(),
             reference: Reference::new(config.max_frames, config.sample_rate),
+            listen: ListenAid::new(compare_writer),
+            listen_strip: None,
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -2015,6 +2045,7 @@ impl Engine {
         self.sample_rate = sample_rate.max(1) as f32;
         self.meters.sample_rate.store(sample_rate.max(1), Relaxed);
         self.analysis.set_sample_rate(sample_rate.max(1));
+        self.listen.delay.forget();
         for track in self.tracks.iter_mut() {
             for instrument in track.instrument.iter_mut().chain(track.aside.iter_mut()) {
                 instrument.prepare(self.sample_rate, self.max_frames);
@@ -2342,6 +2373,35 @@ impl Engine {
                 } => {
                     if let Some((strip, smooth)) = self.strip(strip) {
                         strip.set_bypass(slot, bypassed, if smooth { fade } else { 0 });
+                    }
+                }
+                EngineCommand::SetListenSlot {
+                    at,
+                    out,
+                    heard,
+                    passed,
+                    serial,
+                } => {
+                    let listen = SlotListen { out, heard, passed };
+                    let ramp = ramp_frames(self.sample_rate);
+                    let named = at.map(|(strip, _)| strip);
+                    if let Some(before) = self.listen_strip.filter(|s| Some(*s) != named)
+                        && let Some((strip, smooth)) = self.strip(before)
+                    {
+                        let (fade, ramp) = if smooth { (fade, ramp) } else { (0, 0) };
+                        strip.set_listen(None, listen, fade, ramp);
+                    }
+                    self.listen_strip = None;
+                    // The frames of what is compared now come after the number.
+                    self.listen.tap.set_serial(serial);
+                    if let Some((named, slot)) = at
+                        && let Some((strip, smooth)) = self.strip(named)
+                    {
+                        let (fade, ramp) = if smooth { (fade, ramp) } else { (0, 0) };
+                        if strip.set_listen(Some(slot), listen, fade, ramp) {
+                            self.listen.delay.forget();
+                        }
+                        self.listen_strip = Some(named);
                     }
                 }
                 EngineCommand::MoveEffect { strip, from, to } => {
@@ -3624,6 +3684,7 @@ impl Engine {
                 written: TrackSet::default(),
                 key_sources: self.key_sources,
                 key_silence: &self.key_silence,
+                listen: &mut self.listen,
             };
             let audition = self.tracks.len() - 1;
             for &i in self.order.iter() {
@@ -3665,6 +3726,7 @@ impl Engine {
                 ctx,
                 fade_frames: fade,
                 keys: Keys::NONE,
+                listen: Some(&mut self.listen),
             };
             strip.inserts(&mut io, &mut self.retired_effects, None);
             let (peak, finite) = strip.level(io.left, io.right);
@@ -3694,6 +3756,7 @@ impl Engine {
                 ctx,
                 fade_frames: fade,
                 keys: Keys::NONE,
+                listen: Some(&mut self.listen),
             };
             strip.inserts(&mut io, &mut self.retired_effects, None);
             let (peak, finite) = strip.level(io.left, io.right);
@@ -3720,6 +3783,7 @@ impl Engine {
             ctx,
             fade_frames: fade,
             keys: Keys::NONE,
+            listen: Some(&mut self.listen),
         };
         self.master_strip
             .inserts(&mut io, &mut self.retired_effects, None);
@@ -3961,6 +4025,8 @@ struct Mix<'a> {
     written: TrackSet,
     key_sources: TrackSet,
     key_silence: &'a [f32],
+    /// Round 14 M11: for the compared slot.
+    listen: &'a mut ListenAid,
 }
 
 impl Mix<'_> {
@@ -4044,6 +4110,7 @@ impl Mix<'_> {
                 silence: self.key_silence,
                 from: 0,
             },
+            listen: Some(&mut *self.listen),
         };
         let auto = (track.auto.as_deref_mut()).map(|set| SlotAuto {
             set,

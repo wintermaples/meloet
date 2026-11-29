@@ -384,6 +384,16 @@ pub(super) fn sample_state() -> AppState {
             tuner: false,
             midi_ask: None,
             chords_lane: false,
+            compare: Some(CompareView {
+                insert: InsertRef {
+                    strip: StripRef::Track { id: 1 },
+                    slot: 0,
+                },
+                heard_in: false,
+                matched: true,
+                louder_db: Some(-1.2),
+                measuring: false,
+            }),
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {

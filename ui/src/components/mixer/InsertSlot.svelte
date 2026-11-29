@@ -5,16 +5,20 @@
      Pressing a filled slot chooses that item (SelectInsert; a plugin also opens its window). Right-click opens the menu without choosing (insertMenu; rows point to this slot by InsertRef,
      because choosing opens the plugin window). Delete removes the chosen slot.
      Pressing an empty slot opens the shelf as 「（ストリップ）にエフェクトを入れる」. Also usable while recording and during count-in (A-14).
-     Strip owns the reorder drag (lift: the vertical offset of the slot being moved, line: the line where it goes in). -->
+     Strip owns the reorder drag (lift: the vertical offset of the slot being moved, line: the line where it goes in).
+     Round 14 M11: while the slot is compared and what is heard is not what the song has, 「切って聞いています」 (or 「入れて聞いています」) is
+     in place of its name (the strip has no room for both); the name is in the tip. The box 「聞きくらべ」 stands next to the slot
+     (data-compared). -->
 <script lang="ts">
   import type { InsertRef, InsertView } from "../../bridge";
   import { tipOf } from "../../lib/tip.svelte";
-  import { send } from "../../state/app.svelte";
-  import { t } from "../../text";
+  import { current, send } from "../../state/app.svelte";
+  import { BRACKET_CLOSE, BRACKET_OPEN, t } from "../../text";
   import { openContextMenu } from "../menu/contextMenu.svelte";
   import { insertName } from "../sounds";
   import { openShelf } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
+  import { comparedHere, slotListenText } from "./compare";
   import { insertMenu } from "./insertMenu";
 
   interface Props {
@@ -31,10 +35,14 @@
   const pluginState = $derived(view?.effect.kind === "plugin" ? view.effect.state : null);
   const marked = $derived(view !== null && pluginState !== "stopped");
   const name = $derived(view ? insertName(view) : "");
+  const compare = $derived(current.state?.workspace.compare ?? null);
+  const compared = $derived(comparedHere(compare, insert));
+  const listenText = $derived(slotListenText(compare, insert, view));
 
   let nameEl = $state<HTMLElement>();
   const tipText = () => {
     if (!view) return null;
+    if (listenText) return `${name}${BRACKET_OPEN}${t(listenText)}${BRACKET_CLOSE}`;
     if (view.bypassed) return `${name}${t("mixer.bypassedTip")}`;
     return nameEl && nameEl.scrollWidth > nameEl.clientWidth ? name : null;
   };
@@ -72,6 +80,7 @@
   role="presentation"
   data-test="mixer-insert"
   data-slot={insert.slot}
+  data-compared={compared || undefined}
   onpointerdown={(e) => view !== null && ondown?.(e)}
   onclick={press}
   onkeydown={key}
@@ -93,7 +102,9 @@
     >
   {/if}
   <button class="m-plain press" use:tipOf={tipText}>
-    {#if view !== null}
+    {#if view !== null && listenText}
+      <span class="name listen" data-test="mixer-insert-listen">{t(listenText)}</span>
+    {:else if view !== null}
       <span class="name" bind:this={nameEl}>{name}</span>
       {#if pluginState === "stopped"}<span>{t("mixer.stoppedMark")}</span>{/if}
       {#if windowOpen}<WindowMark />{/if}
@@ -136,7 +147,8 @@
   .slot.missing {
     color: var(--color-gray-8);
   }
-  .slot.bypassed .name {
+  .slot.bypassed .name,
+  .name.listen {
     color: var(--color-gray-7);
   }
   .slot.stopped,

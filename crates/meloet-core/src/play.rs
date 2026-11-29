@@ -341,6 +341,18 @@ pub enum EngineOp {
     ClearFolder {
         folder: usize,
     },
+    // round 14 M11
+    /// The insert slot heard in and out in turn (`None`: none is), as
+    /// `meloet_engine::EngineCommand::SetListenSlot`: `out` heard passed by with its delay
+    /// kept, `heard` and `passed` the listen-only gains of its two sounds, `serial` the number
+    /// its sound in and out is measured under. Only for listening (`play/listen.rs`).
+    ListenSlot {
+        at: Option<(StripSeat, usize)>,
+        out: bool,
+        heard: Gain,
+        passed: Gain,
+        serial: u32,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -645,6 +657,9 @@ pub struct Play {
     step: step::StepInput,
     /// What the engine was last told by `EngineOp::KeyOnly` (round 13 P2).
     key_only_sent: Vec<usize>,
+    // round 14 M11
+    /// What is heard in place of the song's mixer, while something is (`play/listen.rs`).
+    listen: listen::ListenSide,
 }
 
 impl Play {
@@ -714,6 +729,7 @@ impl Play {
             voice: voice::VoiceBook::default(),
             step: step::StepInput::default(),
             key_only_sent: Vec::new(),
+            listen: listen::ListenSide::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -2201,6 +2217,7 @@ impl Play {
         self.monitor_preview = None;
         self.saving = None;
         self.forget_mixer();
+        self.end_listening();
         self.forget_automation(effects);
         self.reseat(effects);
         self.changes += 1;
@@ -3121,6 +3138,9 @@ pub(crate) mod wave3;
 mod windows;
 // round 14 X1
 mod midi_import;
+// round 14 M11
+mod compare;
+pub(crate) mod listen;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

@@ -52,6 +52,8 @@ mod r13_pitch_method;
 mod r14_midi_import;
 // round 14 E2
 mod r14_e2;
+// round 14 M11
+mod r14_m11;
 
 use serde::{Deserialize, Serialize};
 
@@ -123,6 +125,7 @@ pub use r14_e2::{
 pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
+pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
@@ -2221,6 +2224,26 @@ pub enum Command {
     SetChordsLane {
         on: bool,
     },
+    // round 14 M11: 「聞きくらべ」 (spec 3, round 14 M11; `WorkspaceView::compare`). Listening
+    // only: none of these is a step, changes the song or the export, or is saved. They work
+    // while counting in and recording too.
+    /// 「聞きくらべる」 of the slot's right-click menu: the box opens for this insert, in place
+    /// of one open for another. Nothing for an empty slot, and for a plugin that is stopped or
+    /// not on this PC.
+    CompareInsert {
+        insert: InsertRef,
+    },
+    /// 「入れる」 (`true`) or 「切る」 of the box. 「切る」 passes the insert by with its delay
+    /// kept, so nothing moves in time; the two go over in 10 ms.
+    SetCompareIn {
+        heard_in: bool,
+    },
+    /// 「音量をそろえる」 of the box (on at first).
+    SetCompareMatch {
+        on: bool,
+    },
+    /// The box closes (its ✕, Esc in the turn of `Back`): the sound is the song's again.
+    EndCompare,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3472,6 +3495,9 @@ pub struct WorkspaceView {
     /// 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
     /// has no chords (`LayoutView::chords_lane`).
     pub chords_lane: bool,
+    // round 14 M11
+    /// The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
+    pub compare: Option<CompareView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

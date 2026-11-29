@@ -191,13 +191,13 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     const plugin = { id: 1, effect: { kind: "plugin" as const, key: lv2Key("MVerb"), name: "MVerb", format: "lv2" as const, state: "ready" as const }, bypassed: false, key: null };
     const labels = (rows: ReturnType<typeof insertMenu>) => rows.map((r) => (r.kind === "row" ? r.label : "-"));
     const rows = insertMenu(insert, plugin, () => {}, { x: 3, y: 4 });
-    expect(labels(rows)).toEqual(["insert.replace", "insert.moveUp", "insert.moveDown", "params.bypass", "-", "favorite.keep", "-", "mixer.removeEffect"]);
-    (rows[5] as MenuRow).run();
+    expect(labels(rows)).toEqual(["insert.replace", "insert.moveUp", "insert.moveDown", "params.bypass", "insert.compare", "-", "favorite.keep", "-", "mixer.removeEffect"]);
+    (rows[6] as MenuRow).run();
     expect(favoriteBox.open).toEqual({ kind: "keep", slot: { kind: "insert", insert }, plugin: "MVerb", at: { x: 3, y: 4 } });
     const builtin = { id: 2, effect: { kind: "builtin" as const, effect: "reverb" as const }, bypassed: false, key: null };
     expect(labels(insertMenu(insert, builtin, () => {}))).not.toContain("favorite.keep");
     const missing = { ...plugin, effect: { ...plugin.effect, state: "missing" as const } };
-    expect((insertMenu(insert, missing, () => {})[5] as MenuRow).usable).toBe(false);
+    expect((insertMenu(insert, missing, () => {})[6] as MenuRow).usable).toBe(false);
   });
 
   it("the small window starts with the name and 「カテゴリなし」, and 「残す」 sends one intent with the category chosen", () => {

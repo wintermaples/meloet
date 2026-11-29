@@ -3339,6 +3339,27 @@ export const texts = {
   "palette.prevMarker": e("前のマーカーへ", "builder:2026-11-29"),
   "palette.whereClip": e("選んだクリップ", "builder:2026-11-29"),
   "palette.whereTrack": e("選んだトラック", "builder:2026-11-29"),
+  // round 14 M11: the words of the proposal card's box the owner chose.
+  "compare.title": e("聞きくらべ（聞くだけ。曲と書き出しは変わりません）", "user:2026-11-29"),
+  "compare.in": e("入れる", "user:2026-11-29"),
+  "compare.out": e("切る", "user:2026-11-29"),
+  "compare.match": e("音量をそろえる", "user:2026-11-29"),
+  "compare.ifIn": e("入れると", "user:2026-11-29"),
+  "compare.louder": e("大きくなっていました", "user:2026-11-29"),
+  "compare.note": e("そろえて聞くと、ちがいは音の質だけになります", "user:2026-11-29"),
+  "compare.heardOut": e("切って聞いています", "user:2026-11-29"),
+  // round 14 M11 (to ask)
+  "compare.quieter": e("小さくなっていました", "builder:2026-11-29"),
+  // round 14 M11 (to ask)
+  "compare.same": e("入れても大きさは変わりませんでした", "builder:2026-11-29"),
+  // round 14 M11 (to ask)
+  "compare.measuring": e("大きさをはかっています。音が 3 秒ほど出ると出ます", "builder:2026-11-29"),
+  // round 14 M11 (to ask)
+  "compare.measuringAgain": e("変わったので、はかりなおしています", "builder:2026-11-29"),
+  // round 14 M11 (to ask)
+  "compare.heardIn": e("入れて聞いています", "builder:2026-11-29"),
+  // round 14 M11 (to ask): the row of an insert slot's right-click menu.
+  "insert.compare": e("聞きくらべる…", "builder:2026-11-29"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

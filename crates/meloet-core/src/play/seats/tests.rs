@@ -1,7 +1,7 @@
 use crate::seen::*;
 use std::collections::{HashMap, HashSet};
 
-use meloet_model::mixer::{move_slot, new_track_sends};
+use meloet_model::mixer::{move_slot, moved_slot, new_track_sends};
 use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::{Bus, Channel, Doc, Gain, Insert, InstrumentRef, Pan, Sends, StripId, TrackId};
 use meloet_protocol::{
@@ -78,10 +78,27 @@ impl Strip {
     }
 }
 
-/// What a strip is to sound like: the song's values under the previews.
+/// What a strip is to sound like: the song's values, what a listen-only state hears in their
+/// place (round 14 M11), and the previews.
 fn wanted(m: &Model, id: StripId, channel: &Channel, sends: Sends, muted: bool) -> StripValues {
     let (mut gain, mut pan, mut sends) = (channel.gain, channel.pan, sends);
     let mut inserts = channel.inserts.clone();
+    let listen = m.play().listen_now();
+    gain = listen.gain(id).unwrap_or(gain);
+    pan = listen.pan(id).unwrap_or(pan);
+    if let StripId::Track(track) = id {
+        for bus in Bus::ALL {
+            sends[bus.index()] = listen.send(track, bus).unwrap_or(sends[bus.index()]);
+        }
+    }
+    for insert in inserts.iter_mut().flatten() {
+        insert.bypassed = listen.bypassed(id, insert.id).unwrap_or(insert.bypassed);
+        for param in 0..insert.values().len() as u32 {
+            if let Some(value) = listen.param(id, insert.id, param) {
+                insert.set(param, value);
+            }
+        }
+    }
     for p in m.play().mix_previews() {
         match *p {
             Preview::Gain(strip, g) if strip == id => gain = g,
@@ -121,6 +138,8 @@ pub(crate) struct FakeEngine {
     made: u32,
     /// Effects made or put away.
     pub effects_made: u32,
+    /// Round 14 M11: the slot heard in and out (`EngineOp::ListenSlot`, one with a slot).
+    pub listen: Option<EngineOp>,
 }
 
 impl FakeEngine {
@@ -135,6 +154,7 @@ impl FakeEngine {
             silent: Vec::new(),
             made: 0,
             effects_made: 0,
+            listen: None,
         };
         for op in m.engine_seats() {
             engine.op(op);
@@ -185,7 +205,10 @@ impl FakeEngine {
                     self.target = Some(to);
                 }
             }
-            EngineOp::ClearSeat { seat } => self.seats[seat] = Seat::default(),
+            EngineOp::ClearSeat { seat } => {
+                self.seats[seat] = Seat::default();
+                self.forget_listen(StripSeat::Track(seat));
+            }
             EngineOp::PlayTarget { seat } => self.target = seat,
             EngineOp::Sequence { track, events } => self.seats[track].events = Some(events),
             EngineOp::SilentTracks { tracks } => self.silent = tracks,
@@ -238,13 +261,38 @@ impl FakeEngine {
             }
             EngineOp::MoveInsert { strip, from, to } => {
                 assert_ne!(from, to, "moved to where it is");
+                if let Some(EngineOp::ListenSlot {
+                    at: Some((s, slot)),
+                    ..
+                }) = self.listen.as_mut()
+                    && *s == strip
+                {
+                    *slot = moved_slot(*slot, from, to);
+                }
                 let strip = self.strip_mut(strip);
                 move_slot(&mut strip.inserts, from, to);
                 move_slot(&mut strip.bypassed, from, to);
             }
-            EngineOp::ClearFolder { folder } => self.folders[folder] = Strip::default(),
+            EngineOp::ClearFolder { folder } => {
+                self.folders[folder] = Strip::default();
+                self.forget_listen(StripSeat::Folder(folder));
+            }
+            EngineOp::ListenSlot { at, .. } => {
+                assert!(
+                    at.is_some() || self.listen.is_some(),
+                    "told none is heard in and out"
+                );
+                assert_ne!(self.listen.as_ref(), Some(&op), "told what it has");
+                self.listen = at.is_some().then_some(op);
+            }
             _ => {}
         }
+    }
+
+    fn forget_listen(&mut self, strip: StripSeat) {
+        self.listen.take_if(
+            |op| matches!(op, EngineOp::ListenSlot { at: Some((s, _)), .. } if *s == strip),
+        );
     }
 
     fn strip_mut(&mut self, strip: StripSeat) -> &mut Strip {

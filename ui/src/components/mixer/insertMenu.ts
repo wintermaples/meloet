@@ -2,6 +2,7 @@
 // Bypass (13-A) goes under 「下へ動かす」, as the mock's 「ここにも入る」 says (with a choice mark, key B).
 // A stopped plugin gets 「もう一度読みこむ」「外す」 (spec 6 「プラグインが止まった」).
 // A plugin also gets 「設定ごとお気に入りに…」 (round 13 P11) above 「外す」, its window opening where the menu was opened.
+// 「聞きくらべる…」 (round 14 M11) opens the box 「聞きくらべ」 of the slot; under 「とばす」, as it hears the slot with and without it.
 
 import type { Command, InsertRef, InsertView } from "../../bridge";
 import { INSERT_SLOTS } from "../../bridge/types";
@@ -9,6 +10,7 @@ import { t } from "../../text";
 import type { MenuEntry } from "../menu/contextMenu.svelte";
 import { keepFavoriteRow, type BoxAt } from "../plugins/favorites.svelte";
 import { openShelf } from "../tracks.svelte";
+import { compareRow } from "./compare";
 
 export function insertMenu(insert: InsertRef, view: InsertView | null, send: (c: Command) => void, at: BoxAt = { x: 0, y: 0 }): MenuEntry[] {
   if (view?.effect.kind === "plugin" && view.effect.state === "stopped") {
@@ -29,6 +31,7 @@ export function insertMenu(insert: InsertRef, view: InsertView | null, send: (c:
       run: () => send({ type: "moveInsert", insert, to: insert.slot + 1 }),
     },
     { kind: "row", label: "params.bypass", key: t("key.bypass"), checked: view?.bypassed === true, usable: filled, run: () => send({ type: "toggleBypass", insert }) },
+    compareRow(insert, view, send),
     { kind: "separator" },
     ...(view?.effect.kind === "plugin"
       ? [keepFavoriteRow({ kind: "insert", insert }, view.effect.name, view.effect.state !== "missing", at), { kind: "separator" } as const]

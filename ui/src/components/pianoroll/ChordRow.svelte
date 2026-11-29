@@ -1,7 +1,8 @@
 <!-- The row of the chords of the key, under the tool row (mock P10-ChordTable, option A). 24 high.
      With the scale fixed, a button for each chord of the key: pressing one sounds it while held and makes it the chord of
      the draw tool. Otherwise the row says how to get them. Disabled on drums and on a vocal clip (round 13 V5), which have no chords to write.
-     With the scale fixed, 「進行から並べる ▾」 at the right end opens the list of progressions (round 12, P6). -->
+     With the scale fixed, 「進行から並べる ▾」 at the right end opens the list of progressions (round 12, P6). 「並べる」 also puts the chords
+     into the 「コード」 lane, in the same step (round 14 E7). -->
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { menuOpened } from "../../lib/menu";
@@ -14,7 +15,7 @@
   import { chooseChord, chordPick } from "./chordPick.svelte";
   import { auditionKeys, keyChords, listenKeys, progressionChords, samePick, triadName, type ChordPick, type Progression, type Voicing } from "./chords";
   import { rollShowsDrums } from "./drums";
-  import { ChordSequence, chordMs, firstBar, progressionNotes } from "./progression";
+  import { ChordSequence, chordMs, firstBar, progressionLane, progressionNotes } from "./progression";
   import ProgressionMenu from "./ProgressionMenu.svelte";
   import { shown } from "./shown.svelte";
 
@@ -71,8 +72,9 @@
     const clip = shown.clip;
     const map = mapOf(app.timeline);
     const first = firstBar(map, app.transport.position, clip);
-    const notes = progressionNotes(progressionChords(id, scale), first, map, fixedOr100(app), voicing);
-    send({ type: "addNotesAt", take: clip?.takeId ?? null, notes });
+    const chords = progressionChords(id, scale);
+    const notes = progressionNotes(chords, first, map, fixedOr100(app), voicing);
+    send({ type: "placeProgression", take: clip?.takeId ?? null, notes, chords: progressionLane(chords, first, map) });
     closeList();
   }
 

@@ -414,8 +414,8 @@ describe("the button and the list", () => {
     expect(rows[2]!.getAttribute("aria-selected")).toBe("true");
     key(list, "Enter");
     flushSync();
-    const sent = app.sent.at(-1) as Extract<Command, { type: "addNotesAt" }>;
-    expect(sent.type).toBe("addNotesAt");
+    const sent = app.sent.at(-1) as Extract<Command, { type: "placeProgression" }>;
+    expect(sent.type).toBe("placeProgression");
     expect(sent.take).toBe(clip.takeId);
     expect(sent.notes.length).toBe(12);
     const head = Math.ceil(clip.start / BAR) * BAR;
@@ -444,7 +444,7 @@ describe("the button and the list", () => {
     q("[data-test=pr-progression-open]")!.click();
     flushSync();
     q("[data-test=pr-progression-place]")!.click();
-    const sent = app.sent.at(-1) as Extract<Command, { type: "addNotesAt" }>;
+    const sent = app.sent.at(-1) as Extract<Command, { type: "placeProgression" }>;
     expect(sent.notes[0]!.start).toBe(3 * BAR);
     expect(sent.notes.map((n) => n.key).slice(0, 3)).toEqual(placedKeys(5, "major"));
   });
@@ -465,8 +465,8 @@ describe("the button and the list", () => {
     flushSync();
     // Closing the list stops ▶ after the notes are sent.
     expect(app.sent.at(-1)).toEqual({ type: "audition", keys: [], velocity: 0 });
-    const sent = app.sent.at(-2) as Extract<Command, { type: "addNotesAt" }>;
-    expect(sent.type).toBe("addNotesAt");
+    const sent = app.sent.at(-2) as Extract<Command, { type: "placeProgression" }>;
+    expect(sent.type).toBe("placeProgression");
     expect(sent.notes.map((n) => n.key)).toEqual(commonToneKeys(progressionChords("royal", A_MINOR)).flat());
     expect(sent.notes.length).toBe(16);
     expect(q("[data-test=pr-progressions]")).toBeNull();

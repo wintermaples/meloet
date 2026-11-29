@@ -71,4 +71,9 @@ tuner: boolean,
  * The question of a MIDI file being brought in whose tempo or meter differ from the
  * song's where it goes (`Command::AnswerMidiImport`, `CancelMidiImport`).
  */
-midiAsk: MidiAskView | null, };
+midiAsk: MidiAskView | null, 
+/**
+ * 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
+ * has no chords (`LayoutView::chords_lane`).
+ */
+chordsLane: boolean, };

@@ -6,6 +6,7 @@ import { MAX_FOLDERS } from "../bridge/types";
 import { songBusy } from "../keys/attach";
 import { t } from "../text";
 import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
+import { trackDrums } from "./pianoroll/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { startRename } from "./tracks.svelte";
 
@@ -69,6 +70,7 @@ export function trackContextMenu(
   const groupable =
     !songBusy(state) && folders.length < MAX_FOLDERS && chosen.length > 0 && !chosen.some((id) => folders.some((f) => f.tracks.includes(id)));
   const open = (): void => send({ type: "openPianoRoll", track: track.id });
+  const following = state.timeline.chords.followers.includes(track.id);
   // Mute is taken while recording and during count-in too (A-14).
   return [
     ...(track.kind.kind === "keys"
@@ -105,6 +107,18 @@ export function trackContextMenu(
     rows.up,
     rows.down,
     { kind: "row", label: "menu.groupTracks", usable: groupable, run: () => send({ type: "groupTracks", tracks: [...chosen] }) },
+    // Round 14 E7: one step; keys tracks that are not drums.
+    ...(track.kind.kind === "keys" && !trackDrums(track)
+      ? ([
+          {
+            kind: "row",
+            label: "menu.followChords",
+            usable: !songBusy(state),
+            checked: following,
+            run: () => send({ type: "setFollowChords", track: track.id, on: !following }),
+          },
+        ] satisfies MenuEntry[])
+      : []),
     { kind: "separator" },
     rows.remove,
   ];

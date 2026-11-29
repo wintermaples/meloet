@@ -839,6 +839,8 @@
         return plain("msg.midiTooManyNotes", { file: m.file, max: m.max });
       case "midiDragging":
         return plain("msg.midiDragging");
+      case "noChordsRead":
+        return plain("msg.noChordsRead");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

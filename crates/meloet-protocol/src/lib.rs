@@ -40,6 +40,7 @@ mod timeline;
 mod vocal;
 // round 13 W5
 mod r13_w5;
+mod r14_e7;
 // round 13 settings file
 #[cfg(test)]
 mod r13_settings_file;
@@ -118,6 +119,9 @@ pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS
 pub use r14_e2::{
     AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
     SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
+};
+pub use r14_e7::{
+    ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
 pub use r14_midi_import::MidiAskView;
 pub use take::{
@@ -2155,6 +2159,68 @@ pub enum Command {
         pivot: f32,
         factor: f32,
     },
+    // round 14 E7: the 「コード」 lane. Each that changes the song is one step and does nothing
+    // while counting in or recording; adding, changing and moving select the chord or the key
+    // change (`TimelineRef::Chord`, `TimelineRef::KeyChange`), as a part of the step.
+    /// A new chord at the head of the beat `tick` is in (「コードを書く」). Nothing when that
+    /// tick has a chord. The tracks that follow the chords stay as they are.
+    AddChord {
+        tick: u64,
+        chord: ChordName,
+    },
+    /// Another chord in place of `id` (「コードを変える」). The notes of the tracks that follow
+    /// the chords under it move to the new chord, in the same step (spec 3, E7).
+    SetChord {
+        id: u32,
+        chord: ChordName,
+    },
+    /// The end of a drag of a chord, at `tick` as the screen snapped it (「コードを動かす」). A
+    /// chord that was at `tick` goes; the following tracks' notes whose chord changed move.
+    /// Deleting a chord (`DeleteTimeline`) moves them too.
+    MoveChord {
+        id: u32,
+        tick: u64,
+    },
+    /// A key change at the head of the bar `tick` is in (「転調を置く」). Nothing when that tick
+    /// has one.
+    AddKeyChange {
+        tick: u64,
+        key: KeyName,
+    },
+    /// 「転調を変える」.
+    SetKeyChange {
+        id: u32,
+        key: KeyName,
+    },
+    /// The end of a drag of a key change (「転調を動かす」).
+    MoveKeyChange {
+        id: u32,
+        tick: u64,
+    },
+    /// 「ノートから読む」: the chords of the notes of `track` (a keys track that is not drums)
+    /// into the lane, over the bars its notes are in (「ノートからコードを読む」).
+    /// `StatusMessage::NoChordsRead` when no chord comes out.
+    ReadChords {
+        track: u32,
+    },
+    /// 「並べる」 of 「進行から並べる ▾」: the notes as `AddNotesAt` writes them, and `chords` into
+    /// the lane from the first bar to the end of the last one, one step (「進行を並べる」).
+    /// The tracks that follow the chords stay as they are.
+    PlaceProgression {
+        take: Option<u32>,
+        notes: Vec<NoteAt>,
+        chords: Vec<ChordAt>,
+    },
+    /// 「コードについて行く」 of a track's menu: one step. Only a keys track that is not drums
+    /// can be set on.
+    SetFollowChords {
+        track: u32,
+        on: bool,
+    },
+    /// 「表示 ▸ コードの帯」 (`WorkspaceView::chords_lane`). A meloet setting, not a step.
+    SetChordsLane {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3402,6 +3468,10 @@ pub struct WorkspaceView {
     /// The question of a MIDI file being brought in whose tempo or meter differ from the
     /// song's where it goes (`Command::AnswerMidiImport`, `CancelMidiImport`).
     pub midi_ask: Option<MidiAskView>,
+    // round 14 E7
+    /// 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
+    /// has no chords (`LayoutView::chords_lane`).
+    pub chords_lane: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3507,6 +3577,11 @@ pub struct LayoutView {
     /// The widest a drag makes the right panel in this window: the arrange keeps the width it
     /// has in the smallest window with a panel open. Never under `size.shelf`.
     pub right_width_max: f32,
+    // round 14 E7
+    /// The arrange has the 「コード」 lane (`size.row`, under the 「歌詞」 lane when that is
+    /// there, else under the ruler; counted in `arrange_overview`): the song has chords or key
+    /// changes, or `WorkspaceView::chords_lane`.
+    pub chords_lane: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -4666,6 +4741,9 @@ pub enum StatusMessage {
     },
     /// MIDI files and no audio files are held over the window (`FileDropView::midi`).
     MidiDragging,
+    // round 14 E7
+    /// `Command::ReadChords` found no chord in the track's notes.
+    NoChordsRead,
 }
 
 /// The selected notes of the piano roll, for the status line.

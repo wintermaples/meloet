@@ -10,6 +10,7 @@ use crate::TrackId;
 use crate::arrange::ClipEdge;
 use crate::audio::AudioId;
 use crate::automation::{AutoTarget, LaneHome};
+use crate::chords::{ChordId, KeyChangeId};
 use crate::edit::Edit;
 use crate::effects::EffectKind;
 use crate::folders::FolderId;
@@ -694,6 +695,57 @@ pub enum StepKind {
         home: LaneHome,
         target: AutoTarget,
         count: usize,
+    },
+    // round 14 E7: the 「コード」 lane. For the chords, the `Doc` after the step has the chord
+    // (for `DeleteChord` the one before); `ChangeChord`, `MoveChord` and `DeleteChord` also
+    // move the notes of the tracks that follow the chords.
+    /// 「コードを書く」.
+    WriteChord {
+        chord: ChordId,
+    },
+    /// 「コードを変える」.
+    ChangeChord {
+        chord: ChordId,
+    },
+    /// 「コードを動かす」. A chord that was where it went is gone; the `Doc` before has it.
+    MoveChord {
+        chord: ChordId,
+    },
+    /// 「コードを消す」.
+    DeleteChord {
+        chord: ChordId,
+    },
+    /// 「ノートからコードを読む」: `count` chords put in from the notes of `track`.
+    ReadChords {
+        track: TrackId,
+        count: usize,
+    },
+    /// 「進行を並べる」: the notes of a progression into `clip` and its `count` chords into the
+    /// lane.
+    PlaceProgression {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「転調を置く」.
+    WriteKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「転調を変える」.
+    ChangeKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「転調を動かす」.
+    MoveKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「転調を消す」.
+    DeleteKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「コードについて行く」 on or off.
+    FollowChords {
+        track: TrackId,
+        on: bool,
     },
 }
 

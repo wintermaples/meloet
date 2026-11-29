@@ -1235,6 +1235,7 @@ fn the_section_as_the_screen_gets_it() {
             renaming: Some(id),
             open: true,
             lyrics: vec![],
+            chords: Default::default(),
         }
     );
     cmd(m, Command::SetTimelineOpen { open: false });

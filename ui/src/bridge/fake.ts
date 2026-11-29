@@ -33,6 +33,7 @@ import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
+import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
@@ -279,13 +280,16 @@ export class FakeBands {
   }
 
   /** Round 13 V1: the lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
-  layout(extras: { lyricsLane: boolean; lyricsStrip: boolean } = { lyricsLane: false, lyricsStrip: false }): LayoutView {
-    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0);
-    const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane };
+  layout(
+    extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean } = { lyricsLane: false, lyricsStrip: false },
+  ): LayoutView {
+    const chordsLane = extras.chordsLane ?? false;
+    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0) + (chordsLane ? ROW : 0);
+    const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane, chordsLane };
     if (!extras.lyricsStrip || this.spare() < METER_SLIM) return without;
     const withStrip = this.taking(rows, METER_SLIM);
     if (withStrip.arrangeOverview !== without.arrangeOverview) return without;
-    return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true };
+    return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true, chordsLane };
   }
 
   private taking(rows: number, taken: number): LayoutView {
@@ -321,6 +325,7 @@ export class FakeBands {
       lowerSmallest: lower.map((b) => SMALLEST[b] ?? 0),
       rightWidth: Math.min(rightWidthMax, Math.max(SHELF, this.chosen.get("right") ?? SHELF)),
       rightWidthMax,
+      chordsLane: false,
     };
   }
 }
@@ -671,6 +676,7 @@ export function fakeState(): AppState {
       renaming: null,
       open: false,
       lyrics: [],
+      chords: { chords: [], keys: [], followers: [] },
     },
     automation: { folded: [], armed: [], writing: [], held: [], selected: null },
     history: { total: 0, redo: 0, current: 0, newest: 0 },
@@ -728,6 +734,7 @@ export function fakeState(): AppState {
       lyricsBig: true,
       tuner: false,
       midiAsk: null,
+      chordsLane: false,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -2661,7 +2668,7 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   state.workspace.viewportWidth = viewport.width;
   state.workspace.viewportHeight = viewport.height;
   state.workspace.unfitScales = unfit;
-  state.workspace.layout = bands.layout(fakeLyricsExtras(state));
+  state.workspace.layout = bands.layout({ ...fakeLyricsExtras(state), ...fakeChordsExtras(state) });
   def.after?.(state);
   if (theme) state.workspace.theme = theme;
   state.song = withMuteSets(settleSong(state.song));
@@ -4727,6 +4734,31 @@ SCENES.exportCheck = checkScene({ state: "counting", percent: 38, peakDb: -3.5, 
 // F8-ExportClip: 「0 dB をこえる所が 3 か所あります（いちばん大きい所 +1.2 dB）。音が割れます。」
 SCENES.exportClip = checkScene({ state: "done", peakDb: 1.2, clips: true, over: 3, lufs: null, truePeakDb: null }, false);
 
+// Round 14 E7 (not from a mock; the proposal's picture): the 「コード」 lane under the ruler with C, Am, F and G7 a bar each and D from
+// bar 5, the key C major at the head and a key change to D major at bar 5; Am chosen; the piano follows the chords. r14E7Roll: the piano
+// roll shows the clip 「イントロ」, the rows of the chord sounding there lit.
+function chordLaneSong(s: AppState): void {
+  pianoRollSong(s);
+  const chords = [
+    { id: 951, tick: 0, chord: { root: 0, quality: "major" as const } },
+    { id: 952, tick: BAR, chord: { root: 9, quality: "minor" as const } },
+    { id: 953, tick: 2 * BAR, chord: { root: 5, quality: "major" as const } },
+    { id: 954, tick: 3 * BAR, chord: { root: 7, quality: "seventh" as const } },
+    { id: 955, tick: 4 * BAR, chord: { root: 2, quality: "major" as const } },
+  ];
+  s.timeline.chords = {
+    chords: fakeChordEnds(s, chords),
+    keys: [
+      { id: 961, tick: 0, key: { root: 0, mode: "major" } },
+      { id: 962, tick: 4 * BAR, key: { root: 2, mode: "major" } },
+    ],
+    followers: [1],
+  };
+  s.timeline.selected = { kind: "chord", id: 952 };
+}
+SCENES.r14E7 = { setup: chordLaneSong, meters: QUIET };
+SCENES.r14E7Roll = { setup: chordLaneSong, bands: ["pianoRoll"], meters: QUIET };
+
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
  * that stays at the percent of the check; 「やめる」 ends it. The fake's check is done at once, and 「えらぶ…」 and
@@ -6537,6 +6569,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceArp(state, command) ??
         reduceMuteSets(state, command) ??
         reduceLyrics(state, command) ??
+        reduceChords(state, command) ??
         reduceKnobs(state, command) ??
         reduceKey(state, command) ??
         reduceFolders(state, command);
@@ -6618,7 +6651,7 @@ export function createFakeTransport(initial?: AppState): Transport {
       // Round 13 V1: the lyrics lane and strip follow the lines, the settings and the transport.
       const after = { ...state } as AppState;
       for (const c of changes) (after as Record<string, unknown>)[c.section] = c.value;
-      const laid = bands.layout(fakeLyricsExtras(after));
+      const laid = bands.layout({ ...fakeLyricsExtras(after), ...fakeChordsExtras(after as FakeState) });
       if (JSON.stringify(laid) !== JSON.stringify(after.workspace.layout)) {
         const at = changes.findIndex((c) => c.section === "workspace");
         if (at >= 0) changes.splice(at, 1);

@@ -321,3 +321,11 @@ export type { VoicePresetView } from "./generated/VoicePresetView";
 export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./generated/voice";
 // Round 14 X1: the question about a MIDI file's tempo and time signature.
 export type { MidiAskView } from "./generated/MidiAskView";
+// Round 14 E7: the chord lane.
+export type { ChordAt } from "./generated/ChordAt";
+export type { ChordLaneView } from "./generated/ChordLaneView";
+export type { ChordName } from "./generated/ChordName";
+export type { ChordQuality } from "./generated/ChordQuality";
+export type { ChordView } from "./generated/ChordView";
+export type { KeyChangeView } from "./generated/KeyChangeView";
+export type { KeyName } from "./generated/KeyName";

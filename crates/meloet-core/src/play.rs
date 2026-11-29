@@ -3084,6 +3084,7 @@ mod autosync;
 pub(crate) mod bounce;
 mod bulk;
 mod buttons;
+mod chords;
 mod clips;
 mod comp;
 mod folders;

@@ -515,9 +515,10 @@ describe("context menu (B-60)", () => {
       ["menu.moveTrackUp", undefined, false, undefined],
       ["menu.moveTrackDown", undefined, true, undefined],
       ["menu.groupTracks", undefined, true, undefined],
+      ["menu.followChords", undefined, true, false],
       ["menu.deleteTrack", undefined, true, undefined],
     ]);
-    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "separator", "row"]);
+    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
     const colors = rows().find((r) => r.label === "menu.trackColor")!.sub!.filter((e) => e.kind === "row");
     expect(colors.map((r) => [r.text, r.swatch, r.checked])).toEqual([
       ["色 1", 1, true],
@@ -536,6 +537,7 @@ describe("context menu (B-60)", () => {
       { type: "setTrackColor", track: 1, color: 3 },
       { type: "moveTrack", track: 1, to: 1 },
       { type: "groupTracks", tracks: [1] },
+      { type: "setFollowChords", track: 1, on: true },
       { type: "deleteTrack", track: 1 },
     ]);
   });

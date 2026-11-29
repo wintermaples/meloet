@@ -6,6 +6,7 @@
 import type { FakeBands, FakeState, FakeTake } from "./fake";
 import type { Change, ClipView, Command, HistoryRow, StatusMessage, StepPlace } from "./types";
 import { TempoMap } from "../time/tempoMap";
+import { fakeChordEnds } from "./fakeChords";
 
 type AppState = FakeState;
 type Note = FakeTake["notes"][number];
@@ -254,7 +255,9 @@ export function reduceRound10(
       break;
     }
     // P6 (round 12) 「並べる」: only into the take the piano roll shows (the fake makes no clip for it). The clip grows to the
-    // right by bars; chords from the one that would reach the next clip are left out, as Rust.
+    // right by bars; chords from the one that would reach the next clip are left out, as Rust. Round 14 E7: 「並べる」 also puts the
+    // chords into the 「コード」 lane, from the first one to where the notes end.
+    case "placeProgression":
     case "addNotesAt": {
       const shown = command.take !== null && state.pianoRoll.take === command.take ? arrange.pianoRollClip : null;
       const f = shown === null ? null : found(shown);
@@ -279,6 +282,16 @@ export function reduceRound10(
       pianoRoll.take = clip.takeId;
       pianoRoll.selectedNotes = index.map((i) => ({ start: i, end: i + 1 }));
       row = { name: { kind: "writeNote" }, what: { kind: "notes", count: added.length }, place: PIANO_ROLL };
+      if (command.type === "placeProgression" && command.chords.length > 0) {
+        const from = Math.min(...command.chords.map((x) => x.tick));
+        const to = Math.max(...kept.map((n) => n.start + Math.max(1, n.length)));
+        let id = Math.max(0, ...timeline.chords.chords.map((x) => x.id), ...timeline.markers.map((m) => m.id)) + 3000;
+        const others = timeline.chords.chords.filter((x) => x.tick < from || x.tick >= to).map(({ id, tick, chord }) => ({ id, tick, chord }));
+        const placed = command.chords.filter((x) => x.tick >= from && x.tick < to).map((x) => ({ id: id++, tick: x.tick, chord: x.chord }));
+        const lane = [...others, ...placed].sort((a, b) => a.tick - b.tick);
+        timeline.chords = { ...timeline.chords, chords: fakeChordEnds({ timeline, song }, lane) };
+        row = { name: { kind: "placeProgression" }, what: { kind: "chords", count: placed.length }, place: PIANO_ROLL };
+      }
       break;
     }
     default:

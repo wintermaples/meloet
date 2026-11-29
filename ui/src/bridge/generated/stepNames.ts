@@ -133,5 +133,17 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "importMidi",
   "setAutoCurve",
   "insertAutoShape",
-  "scaleAutoPoints"
+  "scaleAutoPoints",
+  "writeChord",
+  "changeChord",
+  "moveChord",
+  "deleteChord",
+  "readChords",
+  "placeProgression",
+  "writeKeyChange",
+  "changeKeyChange",
+  "moveKeyChange",
+  "deleteKeyChange",
+  "followChords",
+  "unfollowChords"
 ];

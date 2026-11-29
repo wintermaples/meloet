@@ -197,6 +197,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
     // Round 13 V1: settings, not steps; usable while recording. Before E1 and E7, which stays last.
     plain("menu.lyricsLane", true, send({ type: "setLyricsLane", on: !state.workspace.lyricsLane }), { checked: state.workspace.lyricsLane }),
     plain("menu.lyricsBig", true, send({ type: "setLyricsBig", on: !state.workspace.lyricsBig }), { checked: state.workspace.lyricsBig }),
+    // Round 14 E7: a setting, not a step.
+    plain("menu.chordsLane", true, send({ type: "setChordsLane", on: !state.workspace.chordsLane }), { checked: state.workspace.chordsLane }),
     plain("menu.noteGlow", true, send({ type: "setNoteGlow", on: !state.workspace.noteGlow }), { checked: state.workspace.noteGlow }),
     // Round 12 E7: the bars left of 「マスター」 in the top band.
     plain("menu.spectrum", true, send({ type: "setSpectrum", on: !state.workspace.spectrum }), { checked: state.workspace.spectrum }),

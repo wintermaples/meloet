@@ -4,6 +4,7 @@ pub mod arp;
 pub mod arrange;
 pub mod audio;
 pub mod automation;
+pub mod chords;
 pub mod chunked;
 pub mod controls;
 pub mod drums;
@@ -63,6 +64,10 @@ pub use audio::{
     SourceTempo, TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, fixes_are_valid, vocal_track_name,
 };
 pub use automation::{AutoPoint, AutoTarget, Curve, CurveKind, Lane, LaneHome, LaneId, Shape};
+pub use chords::{
+    Chord, ChordId, ChordLane, ChordMark, ChordQuality, ChordSpan, KeyChange, KeyChangeId, SongKey,
+    chord_at, chord_spans, chords_in, key_at,
+};
 pub use chunked::ChunkedVec;
 pub use edit::{Edit, EditError, MAX_TICK, NewTake, OutputChange, RecordingAdded};
 pub use folders::{Folder, FolderId, MAX_FOLDERS};

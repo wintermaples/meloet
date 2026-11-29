@@ -973,6 +973,8 @@ pub struct Model {
     spectrum: bool,
     /// Round 13 V1: 「歌詞の帯」 and 「再生中に歌詞を大きく出す」, meloet settings.
     lyrics: crate::settings::LyricsSettings,
+    /// Round 14 E7: 「表示 ▸ コードの帯」, a meloet setting.
+    chords_lane: bool,
     /// 「モノで聞く」 (round 12, M3): only for listening; not kept anywhere, off at the start.
     mono_listen: bool,
     // round 13 P3
@@ -1118,6 +1120,7 @@ impl Model {
             updates: updates::UpdatesSide::default(),
             spectrum: settings.spectrum,
             lyrics: settings.lyrics,
+            chords_lane: settings.chords_lane,
             mono_listen: false,
             reference: reference::ReferenceSide::default(),
             language: settings.language,
@@ -2949,6 +2952,27 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 E7
+            Command::AddChord { tick, chord } => self.play.add_chord(tick, chord, effects),
+            Command::SetChord { id, chord } => self.play.set_chord(id, chord, effects),
+            Command::MoveChord { id, tick } => self.play.move_chord(id, tick, effects),
+            Command::AddKeyChange { tick, key } => self.play.add_key_change(tick, key, effects),
+            Command::SetKeyChange { id, key } => self.play.set_key_change(id, key, effects),
+            Command::MoveKeyChange { id, tick } => self.play.move_key_change(id, tick, effects),
+            Command::ReadChords { track } => self.say(|p| p.read_chords(track, effects)),
+            Command::PlaceProgression {
+                take,
+                notes,
+                chords,
+            } => self.say(|p| p.place_progression(take, &notes, &chords, effects)),
+            Command::SetFollowChords { track, on } => {
+                self.play.set_follow_chords(track, on, effects);
+            }
+            Command::SetChordsLane { on } if on == self.chords_lane => {}
+            Command::SetChordsLane { on } => {
+                self.chords_lane = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
         }
         None
     }
@@ -3282,6 +3306,7 @@ impl Model {
             pack_fetch: self.pack.wanted,
             spectrum: self.spectrum,
             lyrics: self.lyrics,
+            chords_lane: self.chords_lane,
             language: self.language,
             tuner: self.tuner,
             panes: self.bands.chosen(),
@@ -3443,6 +3468,9 @@ impl Model {
             timeline_open: timeline.open,
             lyrics_lane: has_lyrics || self.lyrics.lane,
             lyrics_strip: has_lyrics && self.lyrics.big && !self.play.is_stopped(),
+            chords_lane: !timeline.chords.chords.is_empty()
+                || !timeline.chords.keys.is_empty()
+                || self.chords_lane,
         });
         AppState {
             song: song_view(
@@ -3497,6 +3525,7 @@ impl Model {
                 lyrics_big: self.lyrics.big,
                 tuner: self.tuner,
                 midi_ask: self.midi.view(),
+                chords_lane: self.chords_lane,
             },
             shelf: self.shelf_view(&library),
             library,
@@ -3816,6 +3845,7 @@ fn layout_view(layout: &layout::Layout) -> LayoutView {
             .collect(),
         right_width: layout.right_width as f32,
         right_width_max: layout.right_width_max as f32,
+        chords_lane: layout.chords_lane,
     }
 }
 

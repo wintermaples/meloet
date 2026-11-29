@@ -18,6 +18,7 @@ import type { Drag } from "./drag";
 import { draggedVelocity } from "./drag";
 import { eachNoteIn, keyToY, movedFrom, noteEnd, noteStart, rowColor, rowsShown, velocityStrength, type RollGeom, type Shown } from "./geom";
 import { paintGhosts, type GhostPicture } from "./ghosts";
+import type { ChordRows } from "../timeline/chordLane";
 
 /** Sizes (CSS px, with the scale applied). */
 export interface RollSizes {
@@ -57,6 +58,8 @@ export interface RollPicture {
   ghosts?: GhostPicture | null;
   /** The key of the highlighted row (the row under the pointer, or where a dragged note lies), or none. */
   row?: number | null;
+  /** Round 14 E7: the chords of the 「コード」 lane; the rows of each one's notes are lit over its span. */
+  chords?: readonly ChordRows[] | null;
 }
 
 const FRAME: ColorName = "color.gray.7";
@@ -65,6 +68,34 @@ const FRAME: ColorName = "color.gray.7";
 export const ROW_HIGHLIGHT: ColorName = "color.gray.5";
 /** The highlighted row of the drum name column, whose rows are gray.5 already (its name is gray.10 there). */
 export const DRUM_NAME_HIGHLIGHT: ColorName = "color.gray.6";
+/** The ground of a row whose note is in the chord sounding there (round 14 E7): lighter than the rows, darker than the highlighted one. */
+export const CHORD_ROW: ColorName = "color.gray.4";
+
+/**
+ * The lit parts of the rows: for each chord that reaches into the view, the rows of its notes over its span. Not the highlighted row,
+ * nor rows that can not be written (outside the locked scale).
+ */
+export function chordRowRects(
+  g: Pick<RollGeom, "scrollTick" | "width" | "ppt" | "topKey">,
+  rows: number,
+  chords: readonly ChordRows[],
+  scale: MusicalScale,
+  row: number | null,
+): { from: number; to: number; key: number }[] {
+  const from = g.scrollTick;
+  const to = g.scrollTick + g.width / g.ppt;
+  const out: { from: number; to: number; key: number }[] = [];
+  for (const c of chords) {
+    if (c.to <= from || c.from >= to) continue;
+    for (let r = 0; r < rows; r++) {
+      const key = g.topKey - r;
+      if (key < 0) break;
+      if (key === row || !c.pcs.includes(key % 12) || rowColor(key, scale) === "color.row.out") continue;
+      out.push({ from: Math.max(from, c.from), to: Math.min(to, c.to), key });
+    }
+  }
+  return out;
+}
 
 /** The grid lines by kind: 0 bar, 1 beat, 2 other. */
 const GRID = ["color.line.bar", "color.line.beat", "color.line.grid"] as const satisfies readonly ColorName[];
@@ -268,6 +299,12 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
     if (key < 0) break;
     const y = Y(key);
     out.rect(box.x0, y, box.x1, y + rowH - HAIR, rgb(key === p.row ? ROW_HIGHLIGHT : rowColor(key, p.scale)));
+  }
+  if (p.chords && p.chords.length > 0) {
+    for (const lit of chordRowRects(g, rows, p.chords, p.scale, p.row ?? null)) {
+      const y = Y(lit.key);
+      out.rect(Math.round(X(lit.from)), y, Math.round(X(lit.to)), y + rowH - HAIR, rgb(CHORD_ROW));
+    }
   }
 
   const from = g.scrollTick;

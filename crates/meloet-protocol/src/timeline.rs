@@ -41,6 +41,9 @@ pub struct TimelineView {
     // round 13 V1
     /// The lyric lines, in the order of `tick`. Not in the audio export.
     pub lyrics: Vec<crate::LyricView>,
+    // round 14 E7
+    /// The 「コード」 lane.
+    pub chords: crate::ChordLaneView,
 }
 
 /// A tempo from `tick` on. With `ramp` the tempo goes in a straight line over ticks to the
@@ -100,7 +103,7 @@ pub enum SectionUse {
 pub const INSERT_SPACE_BARS_DEFAULT: u32 = 4;
 pub const INSERT_SPACE_BARS_MAX: u32 = 64;
 
-/// A tempo point, a meter change, a marker or a lyric line.
+/// A tempo point, a meter change, a marker, a lyric line, a chord or a key change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -118,4 +121,9 @@ pub enum TimelineRef {
     // round 13 V1
     /// `LyricView::id`.
     Lyric { id: u32 },
+    // round 14 E7
+    /// `ChordView::id`.
+    Chord { id: u32 },
+    /// `KeyChangeView::id`.
+    KeyChange { id: u32 },
 }

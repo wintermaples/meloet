@@ -268,6 +268,10 @@ export type { PitchMethod } from "./generated/PitchMethod";
 export type { AutoCurve } from "./generated/AutoCurve";
 export type { AutoShape } from "./generated/AutoShape";
 export type { CurveKind } from "./generated/CurveKind";
+// round 14 E3
+export type { OnsetsState } from "./generated/OnsetsState";
+export type { WarpMarkerView } from "./generated/WarpMarkerView";
+export type { WarpView } from "./generated/WarpView";
 export type { VoiceState } from "./generated/VoiceState";
 export type { VoiceView } from "./generated/VoiceView";
 export { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS } from "./generated/r13v5";

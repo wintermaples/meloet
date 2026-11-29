@@ -135,6 +135,7 @@ export function fakeAudioClip(a: FakeAudio, more: Partial<AudioClipView> = {}): 
     state: a.missing ? "missing" : a.growingTo !== undefined ? "loading" : "ready",
     ...fakeStretch(steadyTempo(FAKE_SONG_BPM), FAKE_SONG_BPM),
     takes: [],
+    warp: [],
     ...more,
   };
 }

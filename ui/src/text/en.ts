@@ -1430,6 +1430,15 @@ export const enTexts: Record<TextKey, EnText> = {
   "clipParams.tune": "Pull to scale",
   "clipParams.tuneToScale": "Use the current scale",
   "clipParams.tuneTip": "For a single voice, or an instrument that plays one note at a time",
+  "clipParams.groupWarp": "Warp",
+  "clipParams.snapOnsets": "Move onsets to the beat",
+  "clipParams.tempoGuess": "Tempo guess",
+  "clipParams.onsets": "Onsets",
+  "clipParams.warpShow": "Show the onsets",
+  "clipParams.onsetsCount": "{count}",
+  "clipParams.onsetsListening": "Searching",
+  "clipParams.clearWarp": "Remove the warp",
+  "msg.warpDragging": "Onset of {clip} {position} (dragging) · let go to set it · {cancelKey} to cancel",
   "clipParams.rendering": "Making the sound",
   "clipParams.renderingPercent": "{percent} %",
   "clip.ratioMark": "×{ratio}",
@@ -2034,6 +2043,9 @@ export const enStepNames: Record<StepName["kind"], string> = {
   deleteKeyChange: "Delete a key change",
   followChords: "Follow the chords",
   unfollowChords: "Stop following the chords",
+  warpAudio: "Move an onset",
+  snapOnsets: "Move onsets to the beat",
+  clearWarp: "Remove the warp",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

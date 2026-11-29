@@ -8,6 +8,9 @@
      twice. 「音程を寄せる」 (round 12, M7): the strength in percent, dragged or typed like the pitch, and under it the scale
      the clip is brought toward (its own, or at strength 0 the song's) with 「いまのスケールにする」. Both rows are shown
      disabled when `tuneUsable` is false.
+     The group 「ワープ」 (round 14 E3): the switch 「音の頭を見せる」 (ShowWarp: the onsets of the clip are looked for and
+     drawn over it in the arrange, where they are dragged); with it on, how many were found, 「テンポの見立て」, the grid and
+     「頭を拍に寄せる」 (SnapOnsets), and 「ワープを消す」 (ClearWarp).
      While the sound is being made, a progress bar above the panel (`rendering` of audioWork).
      When the audio file is not found, the notice of missing things (「さがす…」「曲から外す」) instead of the groups. -->
 <script lang="ts">
@@ -37,6 +40,7 @@
   import { signed } from "../pianoroll/geom";
   import { positionText } from "../time";
   import { centsText, clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition, parseSourceBpm, parseWhole, pitchReading } from "./clipFields";
+  import { SNAP_GRIDS, warpUi } from "../arrange/warpUi.svelte";
   import StretchNumber from "./StretchNumber.svelte";
   import ValueField from "./ValueField.svelte";
 
@@ -185,6 +189,14 @@
     if (field === "semitones" && v !== s.semitones) setStretch({ kind: "semitones", semitones: v });
     if (field === "cents" && v !== s.cents) setStretch({ kind: "cents", cents: v });
   }
+
+  // ---- 「ワープ」 (round 14 E3) ----
+  const warp = $derived(sel.warp);
+  const onsetsText = $derived(
+    warp === null ? "" : warp.state === "ready" ? t("clipParams.onsetsCount", { count: warp.onsets.length }) : warp.state === "listening" ? t("clipParams.onsetsListening") : t("params.unknownValue"),
+  );
+  const guessText = $derived(warp?.tempoGuessCenti == null ? t("params.unknownValue") : tempoText(warp.tempoGuessCenti / 100));
+  const warpReady = $derived(!busy && warp?.state === "ready");
 
   /** The render progress of this clip (`audioWork` of protocol 24, the job whose clip is this one; the % changes in the same frame as under the clip and in the status line). */
   const rendering = $derived(shownWork.current.rendering.get(sel.clip) ?? null);
@@ -395,6 +407,51 @@
             >{t("clipParams.tuneToScale")}</Button
           >
         </div>
+      {/if}
+      <button class="m-plain group m-focus-in" onclick={() => toggle("warp")} data-group="warp">
+        <span class={folded.includes("warp") ? "m-lbl" : "m-hi"}>{folded.includes("warp") ? "▸" : "▾"}</span>
+        <span class="m-hi group-name">{t("clipParams.groupWarp")}</span>
+        <span class="m-num m-lbl">{warp === null ? 1 : 5}</span>
+      </button>
+      {#if !folded.includes("warp")}
+        <div class="row" data-test="clip-warp">
+          <span class="m-lbl label">{t("clipParams.warpShow")}</span>
+          <button
+            class="m-plain switch"
+            class:on={warp !== null}
+            role="switch"
+            aria-checked={warp !== null}
+            aria-label={t("clipParams.warpShow")}
+            data-test="clip-switch-warp"
+            onclick={() => send({ type: "showWarp", on: warp === null })}><span></span></button
+          >
+          <span class="m-num m-hi value">{onOff(warp !== null)}</span>
+        </div>
+        {#if warp !== null}
+          <div class="row" data-test="clip-onsets">
+            <span class="m-lbl label">{t("clipParams.onsets")}</span>
+            <span class="m-num m-hi value">{onsetsText}</span>
+          </div>
+          <div class="row" data-test="clip-tempo-guess">
+            <span class="m-lbl label">{t("clipParams.tempoGuess")}</span>
+            <span class="m-num m-hi value">{guessText}</span>
+          </div>
+          <div class="row" data-test="clip-snap-onsets">
+            <Button test="clip-snap" disabled={!warpReady} onclick={() => send({ type: "snapOnsets", clip: clip.id, take: warp.take, grid: warpUi.grid })}
+              >{t("clipParams.snapOnsets")}</Button
+            >
+            <span class="label"></span>
+            {#each SNAP_GRIDS as g (g.division)}
+              <Button test="clip-snap-grid-{g.division}" on={warpUi.grid === g.ticks} onclick={() => (warpUi.grid = g.ticks)}>{t("grid.division", { division: g.division })}</Button>
+            {/each}
+          </div>
+          <div class="row" data-test="clip-clear-warp">
+            <span class="label"></span>
+            <Button test="clip-warp-clear" disabled={busy || clip.audio.warp.length === 0} onclick={() => send({ type: "clearWarp", clip: clip.id, take: clip.takeId })}
+              >{t("clipParams.clearWarp")}</Button
+            >
+          </div>
+        {/if}
       {/if}
     </div>
     </ScrollArea>

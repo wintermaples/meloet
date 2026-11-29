@@ -1260,6 +1260,21 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
             a.clip_track(clip),
         ),
+        StepKind::WarpAudio { clip } => (
+            StepName::WarpAudio,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::SnapOnsets { clip } => (
+            StepName::SnapOnsets,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::ClearWarp { clip } => (
+            StepName::ClearWarp,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
         StepKind::SetPluginOutput { track } => (
             StepName::SetPluginParam {
                 plugin: a.plugin_name(PluginPlace::Instrument(track)),

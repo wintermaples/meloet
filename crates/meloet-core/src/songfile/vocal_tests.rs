@@ -36,6 +36,7 @@ pub(super) fn vocal_song() -> Song {
             frames: 240_000,
             sync,
             fixes: Vec::new(),
+            warp: Vec::new(),
         })
     };
     let plain = Some(SourceTempo {
@@ -524,6 +525,72 @@ fn the_fixes_of_a_take_come_back_and_a_take_without_is_written_as_before() {
         song.doc.tracks[1].clips[2].takes.vocal()[0]
             .take
             .fixes
+            .is_empty()
+    );
+}
+
+/// Round 14 E3: the warp markers of a take are written with it and read back; a take with
+/// none is written as before.
+#[test]
+fn warp_markers_are_kept_and_left_out_when_there_are_none() {
+    use meloet_model::WarpMarker;
+    let warp = vec![
+        WarpMarker { src: 0, at: 0 },
+        WarpMarker {
+            src: 24_000,
+            at: 26_000,
+        },
+        WarpMarker {
+            src: 5_000_000_000,
+            at: 5_000_000_000,
+        },
+    ];
+    let mut song = vocal_song();
+    let mut track = Track::clone(&song.doc.tracks[1]);
+    let mut clip = Clip::clone(&track.clips[2]);
+    let ClipTakes::Vocal { takes, .. } = &mut clip.takes else {
+        unreachable!()
+    };
+    takes[0].take = Arc::new(AudioTake {
+        warp: warp.clone(),
+        ..AudioTake::clone(&takes[0].take)
+    });
+    track.clips[2] = Arc::new(clip);
+    song.doc.tracks[1] = Arc::new(track);
+
+    let back = decode(&encode(&song)).unwrap();
+    assert_eq!(back, song);
+    assert_eq!(back.doc.tracks[1].clips[2].takes.vocal()[0].take.warp, warp);
+    let v: Value = serde_json::from_slice(&encode(&song)).unwrap();
+    assert_eq!(v["version"], json!(7));
+    let takes = v["audioTakes"].as_array().unwrap();
+    let warped: Vec<&Value> = takes.iter().filter(|t| t.get("warp").is_some()).collect();
+    assert_eq!(warped.len(), 1);
+    assert_eq!(
+        warped[0]["warp"],
+        json!([
+            [0, 0],
+            [24_000, 26_000],
+            [5_000_000_000u64, 5_000_000_000u64]
+        ])
+    );
+    assert!(
+        vocal_json()["audioTakes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t.get("warp").is_none())
+    );
+
+    // Markers that cannot be are none; the take and the song still read.
+    let at = takes.iter().position(|t| t.get("warp").is_some()).unwrap();
+    let mut v = v.clone();
+    v["audioTakes"][at]["warp"] = json!([[24_000, 26_000], [0, 0]]);
+    let song = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
+    assert!(
+        song.doc.tracks[1].clips[2].takes.vocal()[0]
+            .take
+            .warp
             .is_empty()
     );
 }

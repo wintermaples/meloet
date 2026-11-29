@@ -747,6 +747,20 @@ pub enum StepKind {
         track: TrackId,
         on: bool,
     },
+    // round 14 E3
+    /// A warp marker of a vocal clip is dragged: the clip shows a new take with the same
+    /// audio and other markers. The `Doc` before the step has the old take.
+    WarpAudio {
+        clip: ClipId,
+    },
+    /// 「頭を拍に寄せる」 of a vocal clip.
+    SnapOnsets {
+        clip: ClipId,
+    },
+    /// The warp markers of a vocal clip are taken away.
+    ClearWarp {
+        clip: ClipId,
+    },
 }
 
 #[derive(Debug, Clone)]

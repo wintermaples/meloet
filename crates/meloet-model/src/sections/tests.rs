@@ -956,6 +956,7 @@ fn vocal_track(doc: &mut Doc, start: u64, end: u64, shape: AudioShape) -> ClipId
                 points: Vec::new(),
             }),
             fixes: Vec::new(),
+            warp: Vec::new(),
         }),
         offset: 0,
     };

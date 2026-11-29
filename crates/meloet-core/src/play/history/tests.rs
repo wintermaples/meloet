@@ -347,6 +347,9 @@ fn every_step_kind() -> Vec<StepKind> {
         },
         FollowChords { track, on: true },
         FollowChords { track, on: false },
+        WarpAudio { clip },
+        SnapOnsets { clip },
+        ClearWarp { clip },
     ];
     for kind in &all {
         match kind {
@@ -500,7 +503,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | ChangeKeyChange { .. }
             | MoveKeyChange { .. }
             | DeleteKeyChange { .. }
-            | FollowChords { .. } => {}
+            | FollowChords { .. }
+            | WarpAudio { .. }
+            | SnapOnsets { .. }
+            | ClearWarp { .. } => {}
         }
     }
     all

@@ -77,6 +77,9 @@
   import CompBand from "./comp/CompBand.svelte";
   import { closeComp, compBand, openComp, openCompOf } from "./comp/compState.svelte";
   import AudioClipHandles from "./arrange/AudioClipHandles.svelte";
+  import WarpMarks from "./arrange/WarpMarks.svelte";
+  import { clipOnsetMarks, markRects } from "./arrange/warp";
+  import { warpUi } from "./arrange/warpUi.svelte";
   import AudioClipNotes from "./arrange/AudioClipNotes.svelte";
   import DropFrame from "./arrange/DropFrame.svelte";
 
@@ -248,7 +251,19 @@
     }
     G.paintClip(rects, v, dims, box, G.clipColorsFor(colors, track.muted), [], { range: null });
     handleRects(handles, v, dims, box, W.waveClipOf(clip, drag)!, handleSize);
+    // Round 14 E3: the onsets of the clip of the panel while 「ワープ」 is on.
+    const warp = warpOf(clip);
+    if (warp) {
+      const markers = drag?.clip === clip.id && drag.warp ? drag.warp : clip.audio!.warp;
+      markRects(handles, waveArea(dims, box), clipOnsetMarks(map, v, clip, warp.onsets, markers, warpUi.grid), dims.hair);
+    }
     return true;
+  }
+
+  /** The onsets to draw over `clip`: it is the clip of the panel 「選んだクリップ」, 「ワープ」 is on and they are found. */
+  function warpOf(clip: ClipView) {
+    const sel = current.state!.params.selected;
+    return sel?.kind === "clip" && sel.clip === clip.id && sel.warp?.state === "ready" && sel.warp.take === clip.takeId ? sel.warp : null;
   }
 
   /** The waveform of an audio clip. `after` is the number of rectangles under the waveform. */
@@ -2069,6 +2084,7 @@
         {/if}
         <AudioClipNotes {view} {dims} tracks={rowTracks} askHost={timeBox} />
         <AudioClipHandles {view} {dims} tracks={rowTracks} selected={selectedSet} {busy} />
+        <WarpMarks {view} {dims} tracks={rowTracks} {busy} />
         <DropFrame {view} {dims} tracks={rowTracks} {map} {perBar} tracksBottom={rows.tracksHeight} />
         {#if boxFrame}
           <div

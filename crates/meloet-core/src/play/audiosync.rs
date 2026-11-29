@@ -164,6 +164,7 @@ mod tests {
                         frames: 400_000,
                         sync: None,
                         fixes: Vec::new(),
+                        warp: Vec::new(),
                     }),
                     offset: 0,
                 }],

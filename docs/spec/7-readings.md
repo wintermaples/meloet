@@ -1393,3 +1393,22 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | `keyList.taken` | 「{name}」で使われています | Used by “{name}” |
 | `keyList.takenOther` | ほかの操作で使われています | Used by another action |
 | `keyList.notAllowed` | このキーは使えません | This key cannot be used |
+
+
+### E3 Warp
+
+| What | Reading | Source |
+|---|---|---|
+| Where the parts are | The card's mock shows a bar of its own («3 ギター ・ テイク 2», 「ワープ」, 「頭を拍に寄せる」, 「1/8」, 「テンポの見立て 92.4」) and says it is not true to the screen. The parts are a group 「ワープ」 of the panel 「選んだクリップ」 (parameter rows, the 12×12 switch, Buttons), and the marks are drawn over the clip in the arrange (the `arrangeLanes` region; no new region). | the developers' decision |
+| The marks | `line.hair` wide, the height of the waveform; `color.accent` on the grid and `color.gray.10` off it (the card: 「だいだい色は拍に合っている頭、白はずれている頭」). "On the grid": within a hundredth of a quarter note (19 ticks). Only the clip of the panel shows them. | the proposal card E3; the tolerance is the developers' decision |
+| What stretches when a mark is dragged | The audio between the mark and the onsets beside it; where there is none on a side, up to the end of the audio (the take). A marker already between them is the nearer neighbour. | the proposal card E3 («印を引くと、その前後だけ伸び縮みする»); the ends are the developers' decision |
+| How far | A stretch between two markers is at most twice or half the file's speed (the stretcher keeps places right up to there); a drag stops there. | the developers' decision |
+| Sticking to the grid | A dragged onset within 6 px (`part.audioclip.handle`) of a line of the chosen grid goes onto it; elsewhere it is free. | the developers' decision |
+| 「頭を拍に寄せる」 | Over what the clip sounds; the clip's two ends are held, so a clip cut in two (S) still meets its other half. The grid counts from the song's head. Markers inside the clip are replaced; those outside stay. The stronger onset wins a line. | the developers' decision |
+| Follow | Warp does not turn 「曲のテンポについていく」 on. The markers say "this audio sounds when that frame would have sounded", so they follow whatever the clip does: ticks for a following clip, seconds for one that does not. | the developers' decision |
+| 「テンポの見立て」 | Shown only while 「音の頭を見せる」 is on (the onsets are looked for then). Bringing a file in does not set its tempo by itself (it stays 「—」): 「さがす」 takes the guess. | the developers' reading of the card («テンポの分からないファイルは、頭の並びからテンポを推す») |
+| 「作り方」 | A warped clip that is tuned or fixed is made by the stretcher, whatever 「作り方」 says (the voice's own engine keeps the file's speed); 「声向き（PSOLA）」 shows as not usable. | the developers' decision |
+| Other takes | Warp is of the shown take. A clip of 「いいとこ取り」 can be warped take by take; the waveform shows the warp of the shown take only. 「逆にする」 makes a new file without the markers, as it does with the pitch fixes. | the developers' decision |
+| Wording from the card | 「ワープ」 (`clipParams.groupWarp`), 「頭を拍に寄せる」 (`clipParams.snapOnsets`, and the step), 「テンポの見立て」 (`clipParams.tempoGuess`), 「音の頭」 (`clipParams.onsets`). | user:2026-11-29 (the proposal card E3) |
+| Wording (to ask) | 「音の頭を見せる」 (`clipParams.warpShow`), 「{count} 個」 (`clipParams.onsetsCount`), 「さがしています」 (`clipParams.onsetsListening`), 「ワープを消す」 (`clipParams.clearWarp`, and the step), 「{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}」 (`msg.warpDragging`), the step 「音の頭を動かす」 (`warpAudio`). | builder:2026-11-29 |
+| Not done | Adding a marker where no onset was found, and taking one marker away; a status line for 「頭を拍に寄せる」 that moved nothing; the grid's triplets; the key list; the AI link; the warp of takes that are not shown in the waveform of 「いいとこ取り」. | — |

@@ -81,6 +81,9 @@ pub struct AudioClipView {
     /// Round 12 A8: every take of the clip, in the order of the clip's takes (the shown one
     /// too), for the rows of the band 「いいとこ取り」.
     pub takes: Vec<AudioTakeView>,
+    /// Round 14 E3: the warp markers of the shown take, in the order of `src`; none for
+    /// audio that is not warped (`crate::r14_e3`).
+    pub warp: Vec<crate::WarpMarkerView>,
 }
 
 /// The tempo the audio of a take was played or sung at: `meloet_model::SourceTempo`. The
@@ -159,6 +162,8 @@ pub struct SelectedClip {
     pub missing: Option<MissingAudioView>,
     /// Round 12 M7: the row 「音程を寄せる」 can be used; `false` shows it disabled.
     pub tune_usable: bool,
+    /// Round 14 E3: `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
+    pub warp: Option<crate::WarpView>,
 }
 
 /// The panel 「選んだクリップ」 for two or more vocal clips (spec 3, 40-A; `ParamsView::clips`):

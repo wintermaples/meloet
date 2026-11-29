@@ -2670,6 +2670,21 @@ export const texts = {
   "clipParams.tune": e("音程を寄せる", "user:2026-11-23"),
   "clipParams.tuneToScale": e("いまのスケールにする", "user:2026-11-23"),
   "clipParams.tuneTip": e("ひとりの声や、音が1つずつの楽器に使えます", "user:2026-11-23"),
+  // round 14 E3: the words of the proposal card the owner chose.
+  "clipParams.groupWarp": e("ワープ", "user:2026-11-29"),
+  "clipParams.snapOnsets": e("頭を拍に寄せる", "user:2026-11-29"),
+  "clipParams.tempoGuess": e("テンポの見立て", "user:2026-11-29"),
+  "clipParams.onsets": e("音の頭", "user:2026-11-29"),
+  // round 14 E3 (to ask)
+  "clipParams.warpShow": e("音の頭を見せる", "builder:2026-11-29"),
+  "clipParams.onsetsCount": e("{count} 個", "builder:2026-11-29", { count: "12" }),
+  "clipParams.onsetsListening": e("さがしています", "builder:2026-11-29"),
+  "clipParams.clearWarp": e("ワープを消す", "builder:2026-11-29"),
+  "msg.warpDragging": e("{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}", "builder:2026-11-29", {
+    clip: "ギター テイク 2",
+    position: "3. 2. 0000",
+    cancelKey: "Esc",
+  }),
   // The progress bar row above the panel while the sound is being made (spec 2 "Selected clip", mock F7-Stretch).
   "clipParams.rendering": e("音を作っています", "mock:F7-Stretch"),
   "clipParams.renderingPercent": e("{percent} %", "mock:F7-Stretch", { percent: "34" }),
@@ -3513,6 +3528,10 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   deleteKeyChange: e("転調を消す", "builder:2026-11-29"),
   followChords: e("コードについて行く", "user:2026-11-29"),
   unfollowChords: e("コードについて行くのをやめる", "builder:2026-11-29"),
+  // round 14 E3 (to ask), but 「頭を拍に寄せる」, which is the proposal card's.
+  warpAudio: e("音の頭を動かす", "builder:2026-11-29"),
+  snapOnsets: e("頭を拍に寄せる", "user:2026-11-29"),
+  clearWarp: e("ワープを消す", "builder:2026-11-29"),
 };
 
 export interface Term {

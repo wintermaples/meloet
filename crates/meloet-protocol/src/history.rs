@@ -322,6 +322,13 @@ pub enum StepName {
     FollowChords,
     /// `Command::SetFollowChords` off.
     UnfollowChords,
+    // round 14 E3: 「（何を）」 the clip's name.
+    /// `Command::MoveWarpMarker`, 「音の頭を動かす」.
+    WarpAudio,
+    /// `Command::SnapOnsets`, 「頭を拍に寄せる」.
+    SnapOnsets,
+    /// `Command::ClearWarp`, 「ワープを消す」.
+    ClearWarp,
 }
 
 impl StepName {
@@ -481,6 +488,9 @@ impl StepName {
             DeleteKeyChange,
             FollowChords,
             UnfollowChords,
+            WarpAudio,
+            SnapOnsets,
+            ClearWarp,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -627,7 +637,10 @@ impl StepName {
                 | MoveKeyChange
                 | DeleteKeyChange
                 | FollowChords
-                | UnfollowChords => {}
+                | UnfollowChords
+                | WarpAudio
+                | SnapOnsets
+                | ClearWarp => {}
             }
         }
         all

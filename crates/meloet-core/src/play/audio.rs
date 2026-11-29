@@ -94,6 +94,7 @@ impl Play {
                 book.states = new;
                 if changed {
                     self.voice.files_changed();
+                    self.warp.files_changed();
                 }
                 changed
             }
@@ -524,7 +525,9 @@ impl Play {
         }
         let id = ClipId(clip);
         let doc = self.doc();
-        let guess = meloet_model::guess_source_tempo(doc, id).ok()?;
+        // The onsets say more than the length, when they were looked for (「ワープ」).
+        let heard = self.onsets_tempo(id);
+        let guess = meloet_model::guess_source_tempo_with(doc, id, heard).ok()?;
         let name = doc.clip(id)?.1.name.clone();
         let Some(guess) = guess else {
             return Some(StatusMessage::SourceTempoNotFound { name });

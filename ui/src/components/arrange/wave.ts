@@ -12,7 +12,8 @@ import type { TempoMap } from "../../time/tempoMap";
 import { tickToX, xToTick, type View } from "../arrangeGeom";
 import { clampGain, gainFactor, type WaveArea } from "./audioClipGeom";
 import type { AudioDragValue } from "./audioDrag.svelte";
-import { cachedSourceMap, clipFrameAt, type FollowClip } from "./follow";
+import { cachedSourceMap, clipFrameAt, clipTickAt, type FollowClip } from "./follow";
+import { srcAt, type Marker } from "./warp";
 
 /**
  * How song ticks match file frames (`FollowClip` in follow.ts). `source` is the map of the clip's own tempo for a clip that follows
@@ -20,10 +21,15 @@ import { cachedSourceMap, clipFrameAt, type FollowClip } from "./follow";
  */
 export interface WaveTiming extends FollowClip {
   source: TempoMap | null;
+  /** Round 14 E3: the warp markers of the take (`AudioClipView.warp`); left out or empty for audio that is not warped. */
+  warp?: readonly Marker[];
 }
 
-/** The file frame (fractional) heard at song tick `tick`. For a clip, the same answer as `fileFrameAt` in `audioClipGeom.ts`. */
-export const frameAtTick = (map: TempoMap, t: WaveTiming, tick: number) => clipFrameAt(map, t.source, t, tick);
+/** The file frame (fractional) heard at song tick `tick`. For a clip that is not warped, the same answer as `fileFrameAt` in `audioClipGeom.ts`. */
+export function frameAtTick(map: TempoMap, t: WaveTiming, tick: number): number {
+  const frame = clipFrameAt(map, t.source, t, tick);
+  return t.warp && t.warp.length > 0 ? srcAt(t.warp, frame) : frame;
+}
 
 /** What the shape needs from a clip (or audio being recorded) whose waveform is drawn. */
 export interface WaveClip {
@@ -47,7 +53,7 @@ export function waveClipOf(clip: ClipView, drag: AudioDragValue | null = null): 
   const d = drag?.clip === clip.id ? drag : null;
   const shifted = d === null && drag?.shift?.clips.includes(clip.id) ? clampGain(a.gainDb + drag.shift.byDb) : null;
   return {
-    timing: { start: clip.start, takeOffset: clip.takeOffset, firstFrame: a.firstFrame, sampleRate: a.sampleRate, source: cachedSourceMap(a.sourceTempo) },
+    timing: { start: clip.start, takeOffset: clip.takeOffset, firstFrame: a.firstFrame, sampleRate: a.sampleRate, source: cachedSourceMap(a.sourceTempo), warp: d?.warp ?? a.warp },
     start: clip.start,
     end: clip.end,
     fadeIn: d?.fadeIn ?? a.fadeIn,
@@ -67,6 +73,7 @@ export const takeTiming = (clip: ClipView, take: AudioTakeView): WaveTiming => (
   firstFrame: take.firstFrame,
   sampleRate: clip.audio!.sampleRate,
   source: cachedSourceMap(take.sourceTempo),
+  warp: take.takeId === clip.takeId ? clip.audio!.warp : undefined,
 });
 
 /** A part of a clip's wave: the wave of file `audio` placed as `shape` says, drawn over the ticks of `range` (all of the clip when null). */
@@ -153,6 +160,31 @@ export function straightParts(frame: (tick: number) => number, from: number, to:
   return out;
 }
 
+/** A warped clip shows this many separate stretches at most; past it (zoomed far out) the markers are not cut at one by one. */
+const WARP_CUTS_MOST = 256;
+
+/**
+ * As `straightParts`, for a clip that may be warped: the audio bends at every marker, so the visible markers are cut
+ * points first, and each stretch between them is split as usual.
+ */
+export function warpedParts(map: TempoMap, t: WaveTiming, frame: (tick: number) => number, from: number, to: number, tolerance: number): number[] {
+  const warp = t.warp;
+  if (!warp || warp.length === 0 || !(to > from)) return straightParts(frame, from, to, tolerance);
+  const at0 = clipFrameAt(map, t.source, t, from);
+  const at1 = clipFrameAt(map, t.source, t, to);
+  const inside = warp.filter((m) => m.at > at0 && m.at < at1);
+  if (inside.length > WARP_CUTS_MOST) return straightParts(frame, from, to, tolerance);
+  const edges = [from];
+  for (const m of inside) {
+    const tick = clipTickAt(map, t.source, t, m.at);
+    if (tick > edges[edges.length - 1]! && tick < to) edges.push(tick);
+  }
+  edges.push(to);
+  const out = [from];
+  for (let i = 0; i + 1 < edges.length; i++) out.push(...straightParts(frame, edges[i]!, edges[i + 1]!, tolerance).slice(1));
+  return out;
+}
+
 /**
  * Adds the clip's waveform rects to `out`. `area` is the waveform area (`waveArea`); `after` is the number of rects under this waveform.
  * Draws only inside the visible width, and inside `range` (the done part of a clip being recorded, and so on) if given.
@@ -178,7 +210,7 @@ export function clipWaves(
   const t1 = xToTick(v, x1);
   // Split when it is off by more than half a px of frames.
   const tolerance = Math.abs(frame(t1) - frame(t0)) / (2 * (x1 - x0));
-  const cuts = straightParts(frame, t0, t1, tolerance);
+  const cuts = warpedParts(map, c.timing, frame, t0, t1, tolerance);
   const faded = c.fadeIn > 0 || c.fadeOut > 0;
   for (let i = 0; i + 1 < cuts.length; i++) {
     const a = cuts[i]!;

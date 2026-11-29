@@ -485,6 +485,9 @@ impl Model {
                 clip: clip.0,
                 // Audio that is not found cannot be listened to.
                 tune_usable: missing.is_none() && self.play.tune_usable(clip),
+                warp: (missing.is_none())
+                    .then(|| self.play.warp_view(clip))
+                    .flatten(),
                 missing,
             })),
             clips: None,

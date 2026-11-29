@@ -54,6 +54,7 @@ mod r14_midi_import;
 mod r14_e2;
 // round 14 F2
 mod r14_f2;
+mod r14_e3;
 
 use serde::{Deserialize, Serialize};
 
@@ -122,6 +123,7 @@ pub use r14_e2::{
     AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
     SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
 };
+pub use r14_e3::{OnsetsState, WARP_SPEED_MOST, WarpMarkerView, WarpView};
 pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
@@ -2234,6 +2236,38 @@ pub enum Command {
     },
     /// 「すべてはじめに戻す」: every operation back to its default key.
     ResetShortcuts,
+    // round 14 E3
+    /// 「ワープ」 of the panel 「選んだクリップ」: the onsets of the panel's clip are looked for
+    /// and shown (`SelectedClip::warp`). Not part of the song and not a step; off at first.
+    ShowWarp {
+        on: bool,
+    },
+    /// A warp marker dragged: the audio of the onset `onset` (a frame of `WarpView::onsets`)
+    /// of the take `take` (the one the clip shows) is to sound at `tick` of the song. The
+    /// onsets beside it stay where they sound (the ends of the take where there is none), and
+    /// the audio between is stretched, to no more than twice or half its speed. One step
+    /// (`StepName::WarpAudio`): the clip shows a take with a new id over the same audio. An
+    /// old `take`, an `onset` that is none, a `tick` that is no number and a place it is at
+    /// already do nothing.
+    MoveWarpMarker {
+        clip: u32,
+        take: u32,
+        onset: u64,
+        tick: f64,
+    },
+    /// 「頭を拍に寄せる」: every onset of what the clip sounds goes to the nearest line of a
+    /// grid of `grid` ticks (from the song's head), the stronger first where two cannot
+    /// both go; the clip's two ends stay. One step (`StepName::SnapOnsets`).
+    SnapOnsets {
+        clip: u32,
+        take: u32,
+        grid: u64,
+    },
+    /// 「ワープを消す」: the take loses its markers. One step (`StepName::ClearWarp`).
+    ClearWarp {
+        clip: u32,
+        take: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

@@ -315,6 +315,10 @@ BOARDS = {
     "stretchTune": None,
     "stretchTuneUnusable": None,
     "stretchNoTempo": None,
+    # Round 14 E3 warp (the spec has no board for it).
+    "warp": None,
+    "warpListening": None,
+    "warpSnapped": None,
     "stretchRamp": None,
     "recoverVocal": None,
     # Export.

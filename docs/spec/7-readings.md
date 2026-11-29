@@ -1261,3 +1261,7 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Heights | A chosen height may be more than the spec's largest (the undo history, 248 smallest and largest, could not change otherwise), never less than its smallest, and never more than fits with the arrange at 40 and the other band at its smallest. | the developers' reading of user:2026-11-29 |
 | Widths | From `size.shelf` up to where the arrange keeps 680 (1024 − 24 − 320: its width in the smallest window with a panel open). | the developers' reading of user:2026-11-29 |
 | Known limit | While the lyrics strip is shown (round 13 V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. | the developers' note |
+
+## A-33 Round 14 (the owner's request of 2026-11-29)
+
+Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)".

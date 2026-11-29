@@ -549,6 +549,10 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - Reading a file puts its settings in place of these (the others stay) and keeps them; a place to look for plugins in that is new is checked as when it is added by hand. A file that does not read, or is not a meloet settings file, changes nothing. Not a step (the settings belong to the PC). Nothing while counting in or recording.
   - The status line says 「設定を書き出しました」, 「設定を書き出せませんでした」, 「設定を読み込みました」 or 「設定のファイルを読めませんでした」 (user:2026-11-29).
 
+**Rules added in round 14 (the owner chose them from the proposal for intermediate and advanced users, user:2026-11-29)**
+
+- **Tracks**: at most 1024 tracks (was 64). Speed is promised up to 128 tracks (user:2026-11-29).
+
 ## Adding up the piano roll height
 
 With only the velocity band open, 356px is used around the note area (menu bar 24, transport 48, input meter 24, shrunk arrange 40, toolbar 32, chord row 24, ruler 20, velocity 72, CC tabs 24, band tabs 24, status line 24). The largest piano roll height is 49 keys, so the rows stop at 49, and the rest goes to the arrange.

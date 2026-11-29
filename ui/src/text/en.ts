@@ -1494,7 +1494,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "meter.monitorFxMenu": "Monitor effects",
   "meter.monitorFxReverb": "Reverb",
   "meter.monitorFxBrightness": "Brightness",
-  "meter.monitorFxNote": "Not recorded. Plugins are not used",
+  "meter.monitorFxNote": "Not recorded. Only on the voice you hear",
   "meter.monitorFxOff": "Usable while “Monitor” is on",
   "meter.micScaleLow": "−60",
   "meter.micScaleMid": "−12",

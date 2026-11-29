@@ -1015,7 +1015,7 @@ Spec 3, "MIDI export". The owner chose the form (「形」 has 「MIDI」, the r
 
 ## A-32 Round 13 (the owner's request of 2026-11-29)
 
-The rules are in spec 3, "Rules added in round 13"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder:2026-11-29`, the owner checks them after; the step names are `user:2026-11-29`). Points marked "(to ask)" wait for the owner. In "Basis", "the lead" is the developers' lead.
+The rules are in spec 3, "Rules added in round 13"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder:2026-11-29`, the owner checks them after; the step names are `user:2026-11-29`). Points marked "(asked: as it is, user:2026-11-29)" were put to the owner, who kept them as built. In "Basis", "the lead" is the developers' lead.
 
 ### How the round was run
 
@@ -1036,7 +1036,7 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Right-click | On an empty place: 「歌詞を貼る…」. On a line: 「歌詞を直す」, 「歌詞を貼る…」, 「消す」. | the developers' decision |
 | The lane's look | As the marker lane. | the developers' decision |
 | The strip | `size.meter.slim` high, under the input meter; shown only when no band falls under its smallest height and the arrange keeps its track rows. Face `color.gray.0`, the line in `text.l` weight 600 `color.gray.8`, the lit part in `accent.ink`, 「つぎ：…」 in `text.s`. Lit characters = floor(part of the line's time × n) + 1 (counted as graphemes). Before the first line: the first line, unlit; after the last line's time: nothing. During a count-in the record start is used. | the developers' decision |
-| The arrange moves | Because the strip takes its height only while playing, the arrange moves 24 px when play starts and stops. (to ask) | the developers' note |
+| The arrange moves | Because the strip takes its height only while playing, the arrange moves 24 px when play starts and stops. (asked: as it is, user:2026-11-29) | the developers' note |
 | 「表示」 | The two rows come before 「鳴っている音を光らせる」. | the developers' decision |
 | History rows | 「（何を）」 is the line's text; an edit shows 「前 → 後」; a paste shows 「N 行」. | the developers' decision |
 | Sections | Whole-section operations (A2) move and delete lyric lines with the bars. Line ids are not in the song file. | the developers' decision |
@@ -1048,14 +1048,14 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Where | Rule | Basis |
 |---|---|---|
 | Where in the path | Right after the voice input, before the track's inserts and clips; the recording ring is not touched. | the developers' decision |
-| Plugins | The monitored voice still goes through the track's inserts (plugins too) as before, while the list's line says 「プラグインは通りません」. (to ask) | the developers' note |
+| Plugins | The monitored voice still goes through the track's inserts (plugins too) as before, so the list's line was changed to 「録音には入りません。聞こえる声だけにかかります」 (user:2026-11-29). | the developers' note |
 | The reverb | A fixed room: decay 1.8 s, size 70 %, predelay 25 ms, high cut 6 kHz, low cut 250 Hz, width 100 %. The dry voice is kept and the wet sound added at %/100 × 2 (10 % is −22 dB under the voice, 100 % −2 dB). | the developers' decision |
 | 「明るさ」 | A high shelf at 4 kHz, Q 0.707. | the developers' decision |
 | Keys and steps of the values | 1 % and 0.1 dB a step; ← → change and keep each step; a double-click types a value. | the developers' decision |
 | While 「モニター」 is off | The list is disabled with a tip; the values stay as they were. | the developers' decision |
 | The song | Kept per track in the session (left out at 0 % and 0.0 dB). Not a step, but it marks the song changed (so the recovery file has it). A duplicated track does not get them. | the developers' decision |
 | Where it is shown | Only when the right half of the input meter has room (as the arpeggio's button). | the developers' decision |
-| Questions | Should 「効果 ▾」 look lit while an effect is on (it does not now)? Should session data that is not a step mark the song changed? V2 does, V4's punch does not; one rule is wanted. (to ask) | the developers' note |
+| Questions | 「効果 ▾」 does not look lit while an effect is on. Session data that is not a step marks the song changed (V2's rule; V4's punch follows it, user:2026-11-29). The button is not lit (user:2026-11-29: as it is). | the developers' note |
 | Wording | 「モニターの効果」 (`meter.monitorFxMenu`, the list's name for screen readers), 「「モニター」がオンのときに使えます」 (`meter.monitorFxOff`). | builder:2026-11-29 |
 
 ### V3 Voice presets
@@ -1067,8 +1067,8 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Preview | A drag of 「強さ」 goes through the mixer's previews; when the engine is busy, previews are dropped first. | the developers' decision |
 | The strips | While any vocal track exists, every strip keeps one or two rows above its inserts, so that inserts line up. The preset button has the accent; a long name is cut with an ellipsis and a tip. | the developers' decision |
 | 「強さ」 keys | ← → ↑ ↓ 1 %, with Shift 10 %, Home 60 %; Enter or a double-click types a value. | the developers' decision |
-| The song | Track `voice: {preset, strength}`, inserts the preset put `voice: true`. The strength is written even at 60 %. (to ask) | the developers' decision |
-| Questions | With automation writing on, 「強さ」 writes no points. Choosing the preset that is on again puts its chain in again: hand changes and lanes on those inserts are gone. 「ラジオ」 at 100 % lifts the sound about 20 dB, and noise with it (to be heard). (to ask) | the developers' note |
+| The song | Track `voice: {preset, strength}`, inserts the preset put `voice: true`. The strength is written even at 60 %. (asked: as it is, user:2026-11-29) | the developers' decision |
+| Questions | With automation writing on, 「強さ」 writes no points. Choosing the preset that is on again puts its chain in again: hand changes and lanes on those inserts are gone. 「ラジオ」 at 100 % lifts the sound about 20 dB, and noise with it (to be heard). (asked: as it is, user:2026-11-29) | the developers' note |
 | Wording | 「インサートがいっぱいで、声の音を入れられません。インサートをあと {free} つ空けてください」 (`msg.voiceNoRoom`), 「{track} ・ {preset}」 (`history.voice`), 「{track} ・ 強さ {from} → {to} %」 (`history.voiceStrength`). English: Voice, Amount, Clear, Gentle, Radio, Big hall, Rap. | builder:2026-11-29 |
 
 ### V4 Punch in
@@ -1094,8 +1094,8 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 |---|---|---|
 | Blobs | Points every 10 ms; unvoiced over 30 ms splits; a new blob where the pitch, averaged over 150 ms, leaves the blob's mean by 0.6 semitones; blobs under 60 ms join a neighbour; in-between slides under 150 ms join; edges moved within ±10 points to where the pitch crosses. | the developers' decision |
 | The fixes | Kept on the take (`fixes`: from, to, cents, flatten, in frames of the file); each fix makes a take with a new id. Moves within ±1200 cents. 「スケールに寄せる」 uses the song's scale even with the lock off, to the nearest note (the lower on a tie). Comped clips can be fixed. | the developers' decision |
-| The line | The thin line is drawn as the pitch after the fix, not as sung. (to ask) | the developers' decision |
-| Choosing blobs | The choice is the screen's only and does not come back with undo (as the note selection does). (to ask) | the developers' decision |
+| The line | The thin line is drawn as the pitch after the fix, not as sung. (asked: as it is, user:2026-11-29) | the developers' decision |
+| Choosing blobs | The choice is the screen's only and does not come back with undo (as the note selection does). (asked: as it is, user:2026-11-29) | the developers' decision |
 | Known limit | The pitch is found twice (for the screen and for the made sound). A 3-minute take: 3.5 s to find, 5.7 s to make. | the developers' note |
 | Wording | 「—」 (`voice.none`), 「声のノートを選ぶと使えます。上下に引くと半音ずつ、Shift を押しながらだと細かく動きます」 (`voice.hint`), 「声の高さを調べています」 (`voice.listening`), 「音のファイルが読めないので、声の高さを出せません」 (`voice.unreadable`), 「{cents} セント」 (`voice.moveReading`). | builder:2026-11-29 |
 
@@ -1144,10 +1144,10 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | The folder row | `size.row` high. Right-click: rename and 「フォルダをほどく」; a double-click renames. Folded, it draws its tracks' clips thin in the tracks' colors (in the `arrangeLanes` region). Folder rows cannot be dragged. | the developers' decision |
 | Dropping a track | On a track: upper half before it, lower half after it (in that track's folder). On a folder row: upper half outside, before the folder; lower half inside (first when open, last when folded). Below the last track of a folder: on that row inside, on the next row outside. The insert line is indented inside a folder. | the developers' decision |
 | Members stay together | A folder's tracks are always next to one another (moves are mended). Deleting or taking out its last track removes the folder in the same step. A new, duplicated or bounced track under a folder's track joins it. | the developers' decision |
-| M of a folder | A step (「ミュート」 / 「ミュートを外す」), kept in the song, usable while recording. It silences the bus and its tracks with their sends; the tracks' M buttons do not change. Mute sets do not hold folder M. (to ask) | the developers' decision |
+| M of a folder | A step (「ミュート」 / 「ミュートを外す」), kept in the song, usable while recording. It silences the bus and its tracks with their sends; the tracks' M buttons do not change. Mute sets do not hold folder M. (asked: as it is, user:2026-11-29) | the developers' decision |
 | S of a folder | Solos all its tracks (a toggle; not a step). | spec 3; the toggle the developers' reading |
 | The bus strip | The folder's name, 「{n} トラック」 in the instrument slot, a `color.gray.2` face as the returns, ● disabled. | the developers' decision |
-| Automation | Folders have no automation lanes (the returns have none either). (to ask) | the developers' decision |
+| Automation | Folders have no automation lanes (the returns have none either). (asked: as it is, user:2026-11-29) | the developers' decision |
 | Keyboard knobs (P5) | A knob can be tied to a folder's strip (`"folder"` in `knobTies`). | the developers' decision (the lead, at the merge) |
 | Export | The song and 「トラックごと」 go through the folder buses. With P4 「通さない」 the folder buses stay and only the master is left out (not tested). | the developers' decision |
 | Sidechain (P2) | A folder is never a key source; its inserts have no 「何の音で下げるか」 row. | the developers' decision |
@@ -1159,11 +1159,11 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Where | Rule | Basis |
 |---|---|---|
 | What is heard | The other track's sound after its fader and pan (as sends take it), the louder of left and right; no delay. | the developers' reading |
-| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to B-70 of `docs/history/design-notes.ja.md` (played notes sound under mute and solo). (to ask) | the developers' decision |
+| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to B-70 of `docs/history/design-notes.ja.md` (played notes sound under mute and solo). (asked: as it is, user:2026-11-29) | the developers' decision |
 | Loops | A track whose sound already depends on this one is gray in the list with a tip. A song file with a loop keeps the upper track's key. | the developers' decision |
 | Where the row is | Only on track inserts (not the returns or the master). Hidden by the parameter search when it does not match. Replacing the effect resets the key; moving the slot keeps it; deleting the source track resets it in the same step. | the developers' decision |
 | The button | 「{name} ▾」; accent when another track is chosen. | the developers' decision |
-| 「キックでへこませる」 | −30 dB, 8:1, 1 ms, 150 ms, 持ち上げ 0. With 「このトラック」 it only squashes its own sound; should choosing it pick a drum track? (to ask) | the developers' decision |
+| 「キックでへこませる」 | −30 dB, 8:1, 1 ms, 150 ms, 持ち上げ 0. With 「このトラック」 it only squashes its own sound; should choosing it pick a drum track? (asked: as it is, user:2026-11-29) | the developers' decision |
 | Known limit | A plugin with latency after a keyed compressor delays the key. | the developers' note |
 | Wording | 「{name} ▾」 (`params.keyChoice`), 「このトラックの音を使っているので、えらべません」 (`params.keyLoop`). | builder:2026-11-29 |
 
@@ -1173,8 +1173,8 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 |---|---|---|
 | Where it is mixed | After the master's inserts, delayed to match the master's latency; 10 ms to switch, 20 ms gain moves. It keeps sounding for the listening delay after stop. | the developers' decision |
 | The song's loudness | Integrated loudness of the play going on, once 3 s were measured; between plays the last one holds. Until then the reference goes to the export's target loudness and the status line says the gain comes with playing. | the developers' decision |
-| Shorter than the song | After the reference ends there is silence (not the song). (to ask) | the developers' decision |
-| Removing while heard | The reference fades out in 10 ms, then the song in 10 ms (about 20 ms thin). (to ask) | the developers' decision |
+| Shorter than the song | After the reference ends there is silence (not the song). (asked: as it is, user:2026-11-29) | the developers' decision |
+| Removing while heard | The reference fades out in 10 ms, then the song in 10 ms (about 20 ms thin). (asked: as it is, user:2026-11-29) | the developers' decision |
 | Seeking while heard | A short silence until the read-ahead catches up. | the developers' note |
 | The song | `session.reference` (the file's place), left out when there is none. | spec 3 |
 | Wording | 「再生しているあいだ、曲の代わりに参考曲を聞きます」 (`transport.referenceTip`), 「参考曲のファイル」 (`transport.referenceMenu`), 「読みこんでいます…」 (`transport.referenceLoading`), 「参考曲にできないファイルです」 (`transport.referenceUnreadable`), 「曲を 3 秒ほど再生すると、大きさをそろえます」 (`msg.referenceUnmatched`), 「「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg）。」 (`msg.referenceUnreadable`). | builder:2026-11-29 |
@@ -1199,10 +1199,10 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Learning | Not while counting in or recording. The status line while learning wins over other notices. Untying says nothing. | the developers' decision |
 | Value mapping | Faders and sends: v/127 on the fader's scale (0 is −∞, 127 is +6 dB). Pan: 64 is C, 0 L100, 127 R100. Built-in parameters as their panel bar (log for Hz). Sound knobs: v/127 × 100 %. Plugins: v/127 normalized. Values jump. | the developers' decision |
 | Steps | One 300 ms timer for all knobs; one step per knob that moved. Undo, redo and 「ここまで戻す」 keep the waiting values first; a replaced song drops them. Lanes as the mixer's drag. A new instrument unties its parameters. Ties that are unknown, doubled or gone are skipped on read. | the developers' decision |
-| The screen value | The value on the screen moves only with the step (after 300 ms), not while the knob turns; spec 3 says at once. (to ask) | the developers' note |
+| The screen value | The value on the screen moves only with the step (after 300 ms), not while the knob turns; spec 3 says at once. (asked: as it is, user:2026-11-29) | the developers' note |
 | Names | Channel 1 is 「CC 21」, the others 「CC 21（チャンネル 2）」. The history's place is 「ミキサー」. | the developers' decision |
 | Menus | One row; also on returns; not on stopped plugins or disabled knobs. Esc: after menus and tips, before 「キーで弾く」. | the developers' decision |
-| The list's room | The list counts in the meter row's width, so at 1280 × 800 the arpeggio's ▾ hides while there are ties. (to ask) | the developers' note |
+| The list's room | The list counts in the meter row's width, so at 1280 × 800 the arpeggio's ▾ hides while there are ties. (asked: as it is, user:2026-11-29) | the developers' note |
 | Not tested | The plugin parameter path with a fake plugin. | the developers' note |
 | Wording | 「つまみを割り当てました：{tie}」 (`msg.knobTied`, e.g. 「CC 21 → 2 ベース の音量」), 「鍵盤のつまみ」 (`knob.listLabel`), 「CC {cc}（チャンネル {channel}）」 (`knob.ccChannel`). | builder:2026-11-29 |
 

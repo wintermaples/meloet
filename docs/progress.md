@@ -113,7 +113,7 @@ Still open:
 3. **Clean-up**: delete `/var/crash/_usr_lib_x86_64-linux-gnu_webkit2gtk-4.1_WebKitWebProcess.1001.crash` (made when a helper stopped WebKit under gdb; while it is there, apport writes no new report). Remove meloet-agent from the docker group (`sudo gpasswd -d meloet-agent docker`; the image `meloet-deb-build` is already deleted).
 4. **Put the deb on a Release?** Make an app Release (for example `v0.1.0`) apart from the sound pack, and when.
 5. **Round 12**: merge `fea/round12` into `main`? The owner answered the questions on 2026-11-24; what is still open is in `docs/spec/open-questions.md`, and what to listen to (section 6, "Round 12").
-6. **Round 13**: the questions in section 6, "Round 13" (also spec 7 A-32, "(to ask)").
+6. **Round 13**: answered on 2026-11-29 (section 6, "Round 13"). Still open: trying the round in the real app.
 
 A note given to the owner: the VS Code launch 「meloet（デバッグ）」 uses `--no-default-features`, so the development hooks (`MELOET_*`) do not work. Add `--features dev-hooks` to use them while debugging.
 
@@ -521,7 +521,7 @@ The owner's question: Pianoteq 9 showed only as an effect. Its VST3 says `Instru
 
 ### Round 13 (2026-11-29, `fea/round13`)
 
-The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The rules: spec 3, "Rules added in round 13". Readings, decisions and every text the developers made up: spec 7, A-32 (points marked "(to ask)" wait for the owner). How each is built: architecture chapter 26. Protocol 41 and telemetry 6 for the whole round; the song file stays 7 and the recovery file 3.
+The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The rules: spec 3, "Rules added in round 13". Readings, decisions and every text the developers made up: spec 7, A-32 (points the owner was asked about are marked "asked", user:2026-11-29). How each is built: architecture chapter 26. Protocol 41 and telemetry 6 for the whole round; the song file stays 7 and the recovery file 3.
 
 **Branch**: `fea/round13` (from `main` after `fix/plugin-instrument-kind`). Not merged into `main` and not pushed. App version still 0.7.0.
 
@@ -544,16 +544,9 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 
 **Not tried**: nothing was tried in the real app by hand or by ear (Rust tests, screen tests and fake scenes only); no real microphone (V2, V5, V9, V4 vocal) and no real keyboard (W4, P5, V4 keys); P1 with P4's 「通さない」 not tested; `tools/measure/webkit-damage.sh` was not run for V1's strip, V9's reading and P3's bands; nothing was measured for speed.
 
-**Questions to the owner** (also in spec 7 A-32, marked "(to ask)"):
+**Answered by the owner** (user:2026-11-29): every question below stays as built, except two. V2's line now reads 「録音には入りません。聞こえる声だけにかかります」 (the monitored voice still goes through the track's plugins). Song data that is not a step marks the song changed, as V2 did; V4's punch switch and range now do too.
 
-- V1: the arrange moves by 24 px when play starts and stops (the lyrics strip takes its height only while playing). Keep it?
-- V2: should 「効果 ▾」 look lit while an effect is on (it does not now)? The monitored voice still goes through the track's plugins while the list says 「プラグインは通りません」. Song data that is not a step: V2 marks the song changed, V4's punch does not; which way for both?
-- V3: 「強さ」 is written to the song even at 60 %; with automation writing on, 「強さ」 writes no points; choosing the same preset again puts its chain in again (hand changes and lanes on those inserts are lost); 「ラジオ」 at 100 % lifts the sound about 20 dB, with its noise (to be heard).
-- V5: the thin line is drawn as the pitch after the fix, not as sung; the choice of blobs is not undone.
-- P2: a track that solo silences still feeds a key, but then its played keys are not heard either (against B-70, played notes sound under mute and solo); 「キックでへこませる」 with 「このトラック」 only squashes its own sound: pick a drum track by itself?
-- P3: removing the reference while it is heard is about 20 ms thin; a reference shorter than the song gives silence after its end (not the song).
-- P1: folders have no automation lanes; mute sets do not hold folder M; keyboard knobs can be tied to folder strips (the lead's decision at the merge).
-- P5: the value on the screen moves only after the 300 ms step, not while the knob turns (spec 3 says at once); at 1280 × 800 the arpeggio's ▾ hides while there are ties.
+- Kept as built: V1 the arrange moving 24 px when play starts and stops; V2 「効果 ▾」 not lit; V3 strength written at 60 %, no automation points from 「強さ」, choosing the same preset again resets hand changes, 「ラジオ」 at 100 %; V5 the line drawn after the fix, blob choice not undone; P2 key-only tracks' played keys not heard, 「キックでへこませる」 does not pick a track; P3 removal about 20 ms thin, silence after a short reference; P1 no folder lanes, mute sets without folder M, knobs on folder strips; P5 the screen value moving after the 300 ms step, the arpeggio ▾ hidden at 1280 × 800 with ties.
 
 **Left for later** (from the helpers' notes):
 

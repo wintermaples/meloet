@@ -2785,7 +2785,7 @@ export const texts = {
   "meter.monitorFxMenu": e("モニターの効果", "builder:2026-11-29"),
   "meter.monitorFxReverb": e("リバーブ", "spec:3"),
   "meter.monitorFxBrightness": e("明るさ", "spec:3"),
-  "meter.monitorFxNote": e("録音には入りません。プラグインは通りません", "spec:3"),
+  "meter.monitorFxNote": e("録音には入りません。聞こえる声だけにかかります", "user:2026-11-29"),
   "meter.monitorFxOff": e("「モニター」がオンのときに使えます", "builder:2026-11-29"),
   "meter.micScaleLow": e("−60", "mock:F7-VocalTrack"),
   "meter.micScaleMid": e("−12", "mock:F7-VocalTrack"),

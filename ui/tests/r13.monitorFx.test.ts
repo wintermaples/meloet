@@ -33,7 +33,7 @@ describe("the numbers and the wording", () => {
 
   it("is the spec's", () => {
     expect([t("meter.monitorFx"), t("meter.monitorFxReverb"), t("meter.monitorFxBrightness")]).toEqual(["効果 ▾", "リバーブ", "明るさ"]);
-    expect(t("meter.monitorFxNote")).toBe("録音には入りません。プラグインは通りません");
+    expect(t("meter.monitorFxNote")).toBe("録音には入りません。聞こえる声だけにかかります");
   });
 });
 
@@ -125,7 +125,7 @@ describe("「効果 ▾」 in the input meter", () => {
   it("its window: the two bars with their values and the line; the monitor going off closes it", async () => {
     const win = await open(scene("r13V2"));
     const rows = [...win.querySelectorAll(".row")].map((r) => [...r.children].map(text).filter(Boolean).join(" "));
-    expect(rows).toEqual(["リバーブ 30 %", "明るさ +1.5 dB", "録音には入りません。プラグインは通りません"]);
+    expect(rows).toEqual(["リバーブ 30 %", "明るさ +1.5 dB", "録音には入りません。聞こえる声だけにかかります"]);
     expect(q('[data-test="monitor-fx-open"]')!.getAttribute("aria-expanded")).toBe("true");
     const off = scene("r13V2", (s) => {
       const kind = s.song.tracks.find((x) => x.id === VOCAL)!.kind;

@@ -28,11 +28,22 @@ impl Play {
         if self.busy() {
             return;
         }
+        let before = (self.song.session.punch_on, self.song.session.punch_range);
         let on = !self.song.session.punch_on;
         if on && self.song.session.punch_range.is_none() {
             self.song.session.punch_range = self.first_punch_range();
         }
         self.song.session.punch_on = on && self.song.session.punch_range.is_some();
+        self.punch_kept(before);
+    }
+
+    /// The song keeps the switch and the range, though no step does (as the monitor's
+    /// effects): its file needs writing again when they changed.
+    fn punch_kept(&mut self, before: (bool, Option<TickRange>)) {
+        if before != (self.song.session.punch_on, self.song.session.punch_range) {
+            self.unsaved_anyway = true;
+            self.changes += 1;
+        }
     }
 
     /// The span of the selected clips, else 2 bars from the bar of the play line.
@@ -57,9 +68,11 @@ impl Play {
             return;
         }
         if let Some(range) = TickRange::new(start, end.min(MAX_TICK)) {
+            let before = (self.song.session.punch_on, self.song.session.punch_range);
             self.song.session.punch_range = Some(range);
             // As a loop drawn on the ruler turns the loop on.
             self.song.session.punch_on = true;
+            self.punch_kept(before);
         }
     }
 }

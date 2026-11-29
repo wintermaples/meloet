@@ -127,7 +127,29 @@ fn punch_turned_on_with_no_range_makes_one_and_neither_is_a_step() {
         assert_eq!(m.view().song.punch_range, Some(drawn), "an empty range");
     }
     assert_eq!(m.view().song.undo_count, 0);
-    assert!(!m.play().has_unsaved_changes());
+    // The song keeps them, so its file needs writing again (as the monitor's effects).
+    assert!(m.play().has_unsaved_changes());
+}
+
+#[test]
+fn punch_that_changes_nothing_leaves_the_song_saved() {
+    let m = &mut ready();
+    cmd(
+        m,
+        Command::SetPunchRange {
+            start: BAR,
+            end: BAR,
+        },
+    );
+    assert!(!m.play().has_unsaved_changes(), "an empty range");
+    cmd(
+        m,
+        Command::SetPunchRange {
+            start: BAR,
+            end: 2 * BAR,
+        },
+    );
+    assert!(m.play().has_unsaved_changes());
 }
 
 #[test]

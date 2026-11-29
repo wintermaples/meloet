@@ -1414,7 +1414,7 @@
       {#if drums}
         <div class="drum-names" class:rec={transport.state === "recording"} data-test="pr-drum-names" bind:this={drumNamesBox}>
           {#each drumLabels as k (k.key)}
-            <span class="drum-name" class:used={k.used} style:top="{k.y}px" style:height="{rowH}px" use:tipAround={k.note} data-key={k.key}
+            <span class="drum-name" class:used={k.used} style:top="{k.y}px" style:height="{rowH}px" use:tipAround={k.note} data-key={k.key} data-cut-off
               >{#if k.term}{#each termParts(k.name, k.term) as piece, j (j)}{#if piece.term}<span use:term={k.term}>{piece.text}</span
                     >{:else}{piece.text}{/if}{/each}{:else}{k.name}{/if}</span
             >

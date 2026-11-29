@@ -118,7 +118,7 @@
     style:height="{n.bottom - n.top}px"
     use:askColumn={{ x: n.x, w: n.w, kind: n.kind, text: n.text }}
   >
-    <span class="m-lbl text">{n.text}</span>
+    <span class="m-lbl text" data-tip-through>{n.text}</span>
   </div>
 {/each}
 

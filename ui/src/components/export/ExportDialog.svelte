@@ -293,7 +293,7 @@
               {/if}
             {/each}
             {#if stopped}
-              <span class="stopped" data-test="export-stopped">
+              <span class="stopped" data-test="export-stopped" data-cut-off>
                 <span class="label">{t("export.stoppedPlugins")}</span>
                 <span class="rec">{stopped}</span>
                 <span class="label">{t("export.stoppedSkipped")}</span>

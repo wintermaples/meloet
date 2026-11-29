@@ -29,6 +29,7 @@ import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
+import { reduceShortcuts } from "./fakeR14F2";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -735,6 +736,7 @@ export function fakeState(): AppState {
       tuner: false,
       midiAsk: null,
       chordsLane: false,
+      shortcuts: [],
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -3957,6 +3959,20 @@ SCENES.midiDrop = {
   meters: QUIET,
   events: [{ type: "fileDrag", x: 640, y: 385 }],
 };
+// Round 14 F2: keys the person set (Save, the mixer, 「MIDI を読みこむ…」, a newer meloet's), for the key list.
+SCENES.r14Shortcuts = {
+  setup(s) {
+    bandSong(s);
+    s.song.playTarget = BAND_TRACK_ID + 2;
+    s.workspace.shortcuts = [
+      { id: "menu.importMidi", key: "Mod+Shift+I" },
+      { id: "menu.mixer", key: "Shift+X" },
+      { id: "menu.save", key: "Mod+Alt+S" },
+      { id: "newer.operation", key: "Mod+Alt+N" },
+    ];
+  },
+  meters: QUIET,
+};
 // Round 14 X1: the question about the file's tempo and time signature.
 SCENES.midiAsk = {
   setup(s) {
@@ -6604,6 +6620,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??
         reduceMidiImport(state, command) ??
+        reduceShortcuts(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
         reduceLanguage(state, command) ??

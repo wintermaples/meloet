@@ -2,6 +2,8 @@
 
 <kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Linux and Windows, and <kbd>Cmd</kbd> on Mac. This one table is read for both.
 
+The keys of this table are the defaults: in 「キーの一覧」 the person can give an operation another key, which then takes the place of its default (spec 3, round 14 F2).
+
 - Keys marked “one letter” (「一文字」) do not work while typing text (when the cursor is in a name, a search box, or a number box). Then they go in as plain characters.
 - Even while typing, <kbd>Esc</kbd> (stop typing), <kbd>Enter</kbd> (confirm), and keys with <kbd>Mod</kbd> work. <kbd>Space</kbd> does not work and goes in as a space. <kbd>Delete</kbd> and <kbd>Backspace</kbd> do not work either; they delete only the text in the box (they do not delete the chosen clips or notes).
 - While a plugin window is in front, all keys, <kbd>Space</kbd> and keys with <kbd>Mod</kbd> too, belong to the plugin. meloet does not receive them. To play and stop, go back to the meloet window first.

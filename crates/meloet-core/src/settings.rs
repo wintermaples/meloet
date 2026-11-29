@@ -67,6 +67,8 @@ pub struct Settings {
     pub panes: crate::layout::PaneSizes,
     /// 「表示 ▸ コードの帯」 (round 14, E7; `Command::SetChordsLane`).
     pub chords_lane: bool,
+    /// The keys set in 「キーの一覧」 (round 14, F2; `Command::SetShortcut`).
+    pub shortcuts: crate::shortcuts::Shortcuts,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -231,6 +233,7 @@ impl Default for Settings {
             tuner: false,
             panes: crate::layout::PaneSizes::default(),
             chords_lane: false,
+            shortcuts: crate::shortcuts::Shortcuts::default(),
         }
     }
 }
@@ -323,6 +326,8 @@ struct OnDisk {
     pane_sizes: crate::layout::PaneSizes,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     chords_lane: bool,
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    shortcuts: serde_json::Map<String, serde_json::Value>,
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -514,6 +519,7 @@ fn from_disk(mut disk: OnDisk) -> Settings {
         tuner: disk.tuner,
         panes: disk.pane_sizes.usable(),
         chords_lane: disk.chords_lane,
+        shortcuts: crate::shortcuts::Shortcuts::from_disk(std::mem::take(&mut disk.shortcuts)),
         fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
             disk.fixed_velocity
         } else {
@@ -648,6 +654,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
         tuner: settings.tuner,
         pane_sizes: settings.panes,
         chords_lane: settings.chords_lane,
+        shortcuts: settings.shortcuts.to_disk(),
     }
 }
 
@@ -791,6 +798,12 @@ mod tests {
                 right: Some(480.0),
             },
             chords_lane: true,
+            shortcuts: {
+                let mut keys = crate::shortcuts::Shortcuts::default();
+                keys.set("menu.mixer", Some("Shift+M"));
+                keys.set("menu.importMidi", Some("Mod+Shift+I"));
+                keys
+            },
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -880,6 +893,7 @@ mod tests {
                 tuner: false,
                 panes: crate::layout::PaneSizes::default(),
                 chords_lane: false,
+                shortcuts: crate::shortcuts::Shortcuts::default(),
             }
         );
     }

@@ -103,6 +103,10 @@ fn import_takes_the_file_keeps_it_once_and_leaves_the_output() {
     assert_eq!(now.plugin_places, wanted.plugin_places);
     assert_eq!(now.shelf, wanted.shelf);
     assert_eq!(now.tuner, wanted.tuner);
+    assert_eq!(
+        now.shortcuts, wanted.shortcuts,
+        "with what a newer meloet wrote"
+    );
     assert_eq!(now.sound.buffer, wanted.sound.buffer);
     assert_eq!(now.sound.sample_rate, wanted.sound.sample_rate);
     assert_eq!(now.sound.record_format, wanted.sound.record_format);

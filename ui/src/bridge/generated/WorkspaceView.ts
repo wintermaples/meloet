@@ -8,6 +8,7 @@ import type { LayoutView } from "./LayoutView";
 import type { MidiAskView } from "./MidiAskView";
 import type { RecoveryView } from "./RecoveryView";
 import type { SettingsDialogView } from "./SettingsDialogView";
+import type { Shortcut } from "./Shortcut";
 import type { SongDialogView } from "./SongDialogView";
 import type { Theme } from "./Theme";
 
@@ -76,4 +77,9 @@ midiAsk: MidiAskView | null,
  * 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
  * has no chords (`LayoutView::chords_lane`).
  */
-chordsLane: boolean, };
+chordsLane: boolean, 
+/**
+ * The keys the person set (`Command::SetShortcut`), by id; ids this meloet's screen does
+ * not know (a newer meloet's) are among them.
+ */
+shortcuts: Array<Shortcut>, };

@@ -1362,3 +1362,33 @@ No new text: the one of A3 now says 1024 (user:2026-11-29: 1024; the row of B-98
 | A song file of more than 1024 tracks | Does not open; it reads as broken (as one of more than 64 did). A song of 65 to 1024 tracks reads as broken in meloet of round 13 and before; the file's version stays 7. | the developers' decision |
 | The AI link's lists of tracks | `render_audio`, `measure_mix`, `analyze_bands` and `export_midi` take 1 to 1024 tracks (they took 1 to 64, the most a song had). | the developers' reading of user:2026-11-29 |
 | "Slower" past 128 tracks | Nothing is left out or shown otherwise past 128; it takes longer. One thing shows: with more than 160 meters in the track heads or the mixer, a meter that scrolls into view may come a frame or two late (only the meters in view are measured). | the developers' decision |
+
+### F2 Keys the person sets
+
+| What | Reading | Source |
+|---|---|---|
+| A key another operation has | Refused: nothing changes, and the row says who has it (「「ミキサー」で使われています」; 「ほかの操作で使われています」 for an operation of a newer meloet). The other way, moving the key and leaving the other operation with none, was not taken: an operation would lose its key without being looked at. To swap two keys, give one of them a free key first. (to ask: refuse, or move with a question?) | the developers' decision |
+| One key for one operation | A key set takes the place of all the default keys of that operation (Mod + also stands for Mod = and the number pad's +); the default keys then do nothing (a Mod key is still not passed to the browser). | the developers' decision |
+| Esc | Never set, never given up: it is 「ひとつ戻る」 and the end of a drag. While a row waits for its key, Esc gives up the waiting (the dialog stays open). | the brief of the lead; spec 4 |
+| Keys that cannot be set | Enter, Space, Tab, Backspace and the arrows (they belong to buttons, boxes, lists and the parts with focus), marks (they move between keyboard layouts), Mac's Ctrl. Always taken (their operations cannot take another key): K (a marker), Mod F (the parameters' search), the digits 1 2 3 (the tools), Mod Alt 1 2 (the scale), Mod Shift P (the palette). The other default keys are free once their operation has another key. | the developers' decision |
+| Operations without a key to give up | Rows whose default key no intent of keys.ts names (「再生」「停止」, the tools, 「マーカーを足す」, the marker steps, 「拡大率 ▸」, 「名前を変える」 of the track and clip menus) cannot take a key: their default would stay too. 「名前を変える」 is set through its key-list row (「トラック ／ クリップの名前を変える」). | the developers' decision |
+| Rows of the key list split | 「次のテイク ／ 前のテイク」 and 「横に拡大 ／ 横に縮小」 are two rows each, so that each key can be set. The other rows of the key list are as before. | the developers' decision |
+| 「そのほかの操作」 | The command palette's operations that are on no row of spec 4 (menu rows without a key, the right-click rows of the selected track and the chosen clip), with the menu or the part as thin text, as in the palette. A right-click row runs on what is selected when its key is pressed. | the developers' reading of the card |
+| Where keys work | As the default keys: one letter, digit, Shift or Alt with a letter: not while typing, nor while 「キーで弾く」 is on; Mod keys (but Mod A X C V, which belong to the text) and F keys: while typing too. In the shelf and the undo history band their own keys come first (F, Home). With a dialog in front, only the operations that work over dialogs (play and stop, the 「ファイル」 rows, undo, the view, 「キーで弾く」). Delete with points or a marker chosen, F2 with a marker chosen, K and Alt ← → keep going to the timeline first. | the developers' decision |
+| 「はじめに戻す」 | Gives the operation its default key back; refused (with who has it) while another operation has that key. 「すべてはじめに戻す」 forgets every key set, those of a newer meloet too. | the developers' decision |
+| Kept | A meloet setting, not a step: `settings.json` `"shortcuts": {"<id>": "<key>"}`, so also in the settings file. An entry of another shape (a newer meloet's) is kept and written back. Reading a settings file takes its keys as the other settings (a file without keys leaves none set). Ids are the command palette's (architecture 27-3). | the developers' decision |
+| How a key is written | 「Ctrl Shift K」, 「Cmd Option K」, as in the menus; Home and Delete as in spec 4; End, Insert, PageUp, PageDown, F1–F12 and letters as the key caps say. | the developers' decision |
+
+Texts (`builder:2026-11-29`, all "(to ask)"):
+
+| Key | Japanese | English |
+|---|---|---|
+| `keyList.group.others` | そのほかの操作 | Other actions |
+| `keyList.setKey` (tip of the key button) | 押してから、新しいキーを押します | Click, then press the new key |
+| `keyList.pressKey` | 新しいキーを押してください | Press the new key |
+| `keyList.noKey` | キーなし | No key |
+| `keyList.reset` | はじめに戻す (the word of the proposal card) | Back to default |
+| `keyList.resetAll` | すべてはじめに戻す | All back to defaults |
+| `keyList.taken` | 「{name}」で使われています | Used by “{name}” |
+| `keyList.takenOther` | ほかの操作で使われています | Used by another action |
+| `keyList.notAllowed` | このキーは使えません | This key cannot be used |

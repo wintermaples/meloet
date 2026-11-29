@@ -79,7 +79,10 @@ describe("the table (keyList.ts)", () => {
     expect(find("次のマーカーへ ／ 前のマーカーへ", mac)[0]!.keys).toBe("Option → ／ Option ←");
     expect(find("再生 ／ 止める")[0]).toMatchObject({ group: "play", keys: "Space" });
     expect(find("クオンタイズをかけなおす")[0]).toMatchObject({ group: "pianoRoll", keys: "Q" });
-    expect(find("次のテイク ／ 前のテイク")[0]!.keys).toBe("T ／ Shift T");
+    // Round 14 F2: one row each, so that each key can be set.
+    expect(find("次のテイク")[0]!.keys).toBe("T");
+    expect(find("前のテイク")[0]!.keys).toBe("Shift T");
+    expect(find("横に拡大")[0]!.keys).toBe("Ctrl +");
   });
 
   it("cut, copy, paste and the like are in both the arrange and the piano roll", () => {

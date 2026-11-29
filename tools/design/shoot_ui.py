@@ -140,6 +140,11 @@ BOARDS = {
     # The key list (round 12 G1; no mock board).
     "keyList": None,
     "keyListFiltered": None,
+    # Round 14 F2: keys set in the key list (no mock board).
+    "r14Keys": None,
+    "r14KeysWaiting": None,
+    "r14KeysTaken": None,
+    "r14KeysOthers": None,
     # Round 14 F1: the command palette (no mock board).
     "r14Palette": None,
     "r14PaletteTyped": None,
@@ -447,6 +452,16 @@ TYPE_KEY_FILTER = """
 const input = document.querySelector('[data-test="keylist-search"]');
 input.value = "%s";
 input.dispatchEvent(new Event("input", { bubbles: true }));
+"""
+
+# Round 14 F2: presses the key button of the operation %s in the key list, then the key %s (code %s) on it.
+PRESS_KEY_ON = """
+await new Promise((r) => setTimeout(r, 100));
+const key = document.querySelector('[data-test="keylist-key"][data-id="%s"]');
+key.click();
+await new Promise((r) => setTimeout(r, 100));
+key.dispatchEvent(new KeyboardEvent("keydown", { key: "%s", code: "%s", bubbles: true, cancelable: true }));
+await new Promise((r) => setTimeout(r, 100));
 """
 
 TYPE_IN_LIST = """
@@ -1004,6 +1019,13 @@ CLICKS = {
     # Help ▸ the key list, and the same with 「ループ」 typed in its filter box.
     "keyList": ("tracks6", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]')),
     "keyListFiltered": ("tracks6", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]', "js:" + TYPE_KEY_FILTER % "ループ")),
+    # Round 14 F2: the key list with keys set; a row waiting for its key; a key in use refused; 「そのほかの操作」.
+    "r14Keys": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]')),
+    "r14KeysWaiting": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]',
+                                         "js:" + TYPE_KEY_FILTER % "帯", '[data-test="keylist-key"][data-id="menu.history"]')),
+    "r14KeysTaken": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]',
+                                       "js:" + TYPE_KEY_FILTER % "MIDI" + PRESS_KEY_ON % ("menu.importMidi", "e", "KeyE"))),
+    "r14KeysOthers": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]', "js:" + TYPE_KEY_FILTER % "そのほか")),
     "r14Palette": ("tracks6", "js:" + PALETTE % ""),
     "r14PaletteTyped": ("tracks6", "js:" + PALETTE % "べー"),
     # 「meloet について」 with the line of a newer version (round 12, D1).
@@ -1213,6 +1235,10 @@ ONLY = {
     "aboutPart": [(1280, 800, 100), (1920, 1080, 125)],
     "keyList": [(1280, 800, 100), (1280, 800, 125)],
     "keyListFiltered": [(1280, 800, 100)],
+    "r14Keys": [(1280, 800, 100), (1280, 800, 125)],
+    "r14KeysWaiting": [(1280, 800, 100)],
+    "r14KeysTaken": [(1280, 800, 100), (1280, 800, 125)],
+    "r14KeysOthers": [(1280, 800, 100)],
     "r14Palette": [(1280, 800, 100), (1280, 800, 125)],
     "r14PaletteTyped": [(1280, 800, 100), (1280, 800, 150)],
     "aboutNewVersion": [(1280, 800, 100), (1280, 800, 125)],

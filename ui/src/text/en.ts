@@ -1876,6 +1876,15 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.midiTooManyNotes": "{file} has too many notes (up to {max}).",
   "msg.midiDragging": "Dragging in a MIDI file · drop it to put it on new keyboard tracks from the bar of the frame",
   "drop.midiSay": "Goes on new keyboard tracks from the bar where you drop it.",
+  "keyList.group.others": "Other actions",
+  "keyList.setKey": "Click, then press the new key",
+  "keyList.pressKey": "Press the new key",
+  "keyList.noKey": "No key",
+  "keyList.reset": "Back to default",
+  "keyList.resetAll": "All back to defaults",
+  "keyList.taken": "Used by “{name}”",
+  "keyList.takenOther": "Used by another action",
+  "keyList.notAllowed": "This key cannot be used",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

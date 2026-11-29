@@ -975,6 +975,8 @@ pub struct Model {
     lyrics: crate::settings::LyricsSettings,
     /// Round 14 E7: 「表示 ▸ コードの帯」, a meloet setting.
     chords_lane: bool,
+    /// Round 14 F2: the keys set in 「キーの一覧」, a meloet setting.
+    shortcuts: crate::shortcuts::Shortcuts,
     /// 「モノで聞く」 (round 12, M3): only for listening; not kept anywhere, off at the start.
     mono_listen: bool,
     // round 13 P3
@@ -1121,6 +1123,7 @@ impl Model {
             spectrum: settings.spectrum,
             lyrics: settings.lyrics,
             chords_lane: settings.chords_lane,
+            shortcuts: settings.shortcuts.clone(),
             mono_listen: false,
             reference: reference::ReferenceSide::default(),
             language: settings.language,
@@ -2973,6 +2976,16 @@ impl Model {
                 self.chords_lane = on;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
+            Command::SetShortcut { id, key } => {
+                if self.shortcuts.set(&id, key.as_deref()) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            Command::ResetShortcuts => {
+                if self.shortcuts.reset() {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
         }
         None
     }
@@ -3307,6 +3320,7 @@ impl Model {
             spectrum: self.spectrum,
             lyrics: self.lyrics,
             chords_lane: self.chords_lane,
+            shortcuts: self.shortcuts.clone(),
             language: self.language,
             tuner: self.tuner,
             panes: self.bands.chosen(),
@@ -3526,6 +3540,7 @@ impl Model {
                 tuner: self.tuner,
                 midi_ask: self.midi.view(),
                 chords_lane: self.chords_lane,
+                shortcuts: self.shortcuts.view(),
             },
             shelf: self.shelf_view(&library),
             library,
@@ -4021,6 +4036,8 @@ mod pack_tests;
 mod panes_tests;
 #[cfg(test)]
 mod plugin_tests;
+#[cfg(test)]
+mod shortcuts_tests;
 #[cfg(test)]
 mod speed;
 #[cfg(test)]

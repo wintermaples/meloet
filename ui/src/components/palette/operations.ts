@@ -9,6 +9,7 @@
 import type { AppState } from "../../bridge";
 import { keyActionUsable, runKeyAction, songBusy, type KeyDeps } from "../../keys/attach";
 import { ACTION_ROWS, labelOf } from "../../keys/keyList";
+import { shortcutMap, shownKey } from "../../keys/shortcuts";
 import type { KeyAction, Platform } from "../../keys/keys";
 import { t, textIn, type TextKey } from "../../text";
 import { bounceable } from "../arrange/bounce";
@@ -27,8 +28,10 @@ export interface Operation {
   names: string[];
   /** Thin text after the name: the menu, or the part it acts on. */
   where?: string;
-  /** The key written on the right (as in the menus). */
+  /** The key written on the right (as in the menus): the one set in 「キーの一覧」 (round 14 F2), else the default. */
   key?: string;
+  /** The default key as written (spec 4). */
+  defaultKey?: string;
   action?: KeyAction;
   usable: boolean;
   checked?: boolean;
@@ -108,7 +111,7 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
     });
   };
 
-  topMenus(state, deps, platform).forEach((menu, i) => fromList(menu.entries, t(TOP_MENUS[i]!), null));
+  topMenus(state, deps, platform, false).forEach((menu, i) => fromList(menu.entries, t(TOP_MENUS[i]!), null));
 
   // The right-click menu of the selected track (what is not in the 「トラック」 menu).
   const track = state.song.tracks.find((x) => x.id === state.song.playTarget) ?? null;
@@ -186,7 +189,11 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
       run: () => void runKeyAction(action, deps),
     });
   }
-  return out;
+  const set = shortcutMap(state.workspace.shortcuts);
+  return out.map((row) => {
+    const op = { ...row, defaultKey: row.key };
+    return set.size === 0 ? op : { ...op, key: shownKey(op, set, platform) };
+  });
 }
 
 /** Jumps to the tracks and markers whose name has `query` in it. Selecting a track also scrolls the arrange to it. */

@@ -329,3 +329,5 @@ export type { ChordQuality } from "./generated/ChordQuality";
 export type { ChordView } from "./generated/ChordView";
 export type { KeyChangeView } from "./generated/KeyChangeView";
 export type { KeyName } from "./generated/KeyName";
+// Round 14 F2: the keys the person set in 「キーの一覧」.
+export type { Shortcut } from "./generated/Shortcut";

@@ -51,6 +51,10 @@ pub(crate) fn mine() -> Settings {
         at_ms: 1,
     }];
     s.shelf.plugin_formats = vec!["vst3:0123".into()];
+    s.shortcuts = crate::shortcuts::Shortcuts::from_disk(
+        serde_json::from_str(r#"{"menu.mixer": "Shift+M", "newer.shape": {"keys": ["Mod+1"]}}"#)
+            .unwrap(),
+    );
     s
 }
 

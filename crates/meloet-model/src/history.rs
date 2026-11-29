@@ -786,6 +786,15 @@ pub enum StepKind {
         folder: FolderId,
         to: OutTo,
     },
+    // round 14 M7
+    /// 「フリーズ」.
+    Freeze {
+        track: TrackId,
+    },
+    /// 「フリーズをとく」.
+    Unfreeze {
+        track: TrackId,
+    },
 }
 
 #[derive(Debug, Clone)]

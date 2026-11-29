@@ -215,6 +215,12 @@ fn a_new_song() {
                 from_name: None,
                 from_ready: true,
             }),
+            freeze: Some(meloet_protocol::FreezeView {
+                state: meloet_protocol::FreezeState::Off,
+                percent: None,
+                stand_in: None,
+                blocked: Some(meloet_protocol::FreezeBlocked::Nothing),
+            }),
         }]
     );
     assert!(state.library.pack_missing);

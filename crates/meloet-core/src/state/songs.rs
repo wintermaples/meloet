@@ -600,6 +600,7 @@ impl Model {
     /// `unsaved`: the song does not match its file.
     pub(super) fn replace_song(&mut self, song: Song, unsaved: bool, effects: &mut Vec<Effect>) {
         self.play.replace_song(song, unsaved, effects);
+        self.freeze_song_anew();
         // A keyboard fader's level that waits to become a step goes with the song it was for.
         self.fader = Default::default();
         self.buffer_unsaid = true;

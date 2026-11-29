@@ -110,6 +110,14 @@ impl ClipPlayer {
         self.reader.is_some() && (self.table.is_some() || self.tail.is_some())
     }
 
+    /// What the table says for the place the song is at comes out of the ring now, at its
+    /// full level. `moving`: the song plays; while it stands still nothing sounds, and that
+    /// is ready too.
+    pub fn ready(&self, moving: bool) -> bool {
+        let there = self.is_active() && !self.stale && self.tail.is_none();
+        there && (!moving || self.fed && self.rise >= 1.0)
+    }
+
     /// The place jumped: what sounds fades out, and the thread is told at the next block.
     /// `anew`: also when the place turns out to be the one the ring was filled for.
     pub fn jump(&mut self, anew: bool) {

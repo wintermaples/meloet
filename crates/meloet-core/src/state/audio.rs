@@ -342,7 +342,8 @@ impl Model {
         }
         let rate = self.open.as_ref().map(|open| open.sample_rate);
         self.play.set_audio_rate(rate);
-        let table = self.play.song().doc.audio.clone();
+        // With the baked sounds (M7): their files are watched as well.
+        let table = self.play.all_audio();
         let before = self.audio.watched.as_ref();
         if before
             .is_some_and(|w| w.serial == serial && Arc::ptr_eq(&w.table, &table) && w.rate == rate)

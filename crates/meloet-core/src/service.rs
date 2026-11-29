@@ -1627,6 +1627,8 @@ struct Audio {
     key_routes: meloet_engine::KeyRoutes,
     /// The seats that sound the input, for the same as `seats`.
     voices: Vec<(usize, VoiceSpec)>,
+    /// Round 14 M7: the seats told `EngineOp::Frozen`, and whether on, for the same.
+    frozen: Vec<(usize, bool)>,
     /// Round 13 V2: the seats whose voice has its effects in the engine (`service/voicefx.rs`).
     voice_fx: Vec<usize>,
     /// The vocal clips of the seats, for every stream that opens and every map that comes.
@@ -1784,6 +1786,7 @@ impl Audio {
             wish_rate,
             key_routes: meloet_engine::KeyRoutes::default(),
             voices: Vec::new(),
+            frozen: Vec::new(),
             voice_fx: Vec::new(),
             clips: Vec::new(),
             reference_live: false,
@@ -2105,6 +2108,7 @@ impl Audio {
         self.mix.note(&op);
         if let EngineOp::ClearSeat { seat } = &op {
             self.clips_gone(*seat);
+            self.frozen.retain(|(s, _)| s != seat);
             // The engine lets go of the voice's effects with the seat.
             self.voice_fx.retain(|s| s != seat);
         }
@@ -2248,6 +2252,10 @@ impl Audio {
             self.settle();
             for (seat, voice) in self.voices.clone() {
                 self.push(voice_command(seat, Some(voice)));
+                self.settle();
+            }
+            for (track, on) in self.frozen.clone() {
+                self.push(EngineCommand::SetFrozen { track, on });
                 self.settle();
             }
             self.voice_fx_anew();
@@ -2408,6 +2416,15 @@ impl Audio {
             }
             EngineOp::Clips { seat, clips } => {
                 self.clips_op(seat, clips);
+                return;
+            }
+            EngineOp::Frozen { seat, on } => {
+                self.frozen.retain(|(s, _)| *s != seat);
+                self.frozen.push((seat, on));
+                if self.stream.is_some() || self.engine.is_some() {
+                    self.push(EngineCommand::SetFrozen { track: seat, on });
+                    self.settle();
+                }
                 return;
             }
             EngineOp::AudioSources { sources } => {
@@ -4136,7 +4153,7 @@ impl Worker {
         };
         let store = self.audio_store.clone();
         let side = self.plugins.as_ref().filter(|_| !asked.is_empty());
-        if side.is_none() && songfile::used_audio(&song.doc).is_empty() {
+        if side.is_none() && songfile::saved_audio(&song).is_empty() {
             return Some(save_song(
                 songs_dir.as_deref(),
                 &song,
@@ -4250,8 +4267,9 @@ pub(crate) fn save_song(
     store: &crate::audiofiles::AudioStore,
     tell: &mut dyn FnMut(Settling),
 ) -> Input {
-    // Only what a clip plays: the audio of deleted clips stays in the work place.
-    let names: Vec<String> = (songfile::used_audio(&song.doc).iter())
+    // Only what a clip plays, and the baked sounds of frozen tracks: the audio of deleted
+    // clips stays in the work place.
+    let names: Vec<String> = (songfile::saved_audio(song).iter())
         .map(|a| a.file.clone())
         .collect();
     let saved = match to {

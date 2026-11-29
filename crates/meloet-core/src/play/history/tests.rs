@@ -370,6 +370,8 @@ fn every_step_kind() -> Vec<StepKind> {
             folder: meloet_model::FolderId(9),
             to: meloet_model::OutTo::Master,
         },
+        Freeze { track },
+        Unfreeze { track },
     ];
     for kind in &all {
         match kind {
@@ -531,7 +533,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | RemoveReturn { .. }
             | SetSendPre { .. }
             | SetTrackOutput { .. }
-            | SetFolderOutput { .. } => {}
+            | SetFolderOutput { .. }
+            | Freeze { .. }
+            | Unfreeze { .. } => {}
         }
     }
     all

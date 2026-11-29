@@ -12,7 +12,7 @@ function clip(id: number, fromBar: number, toBar: number): ClipView {
   return { id, name: `c${id}`, start: (fromBar - 1) * BAR, end: (toBar - 1) * BAR, take: 1, takes: 1, takeId: 100 + id, takeOffset: 0, noteCount: 0, audio: null, comp: [] };
 }
 function track(number: number, clips: ClipView[]): TrackView {
-  return { keysIn: null, id: number, number, name: `t${number}`, color: number, kind: { kind: "keys" }, sound: { kind: "builtin", instrument: "sine" }, standIn: null, drumKeys: null, keyNames: null, gainDb: 0, pan: 0, sends: sendsOf(null, null), sendDefaults: sendsOf(null, null), sendsPre: [...NO_SENDS_PRE], output: { kind: "master" }, slots: [null, null, null, null], muted: false, soloed: false, lanes: [], clips, arp: { on: false, shape: "up", rate: "sixteenth", triplet: false, octaves: 1, hold: false }, monitorEffects: null, voice: null };
+  return { keysIn: null, freeze: null, id: number, number, name: `t${number}`, color: number, kind: { kind: "keys" }, sound: { kind: "builtin", instrument: "sine" }, standIn: null, drumKeys: null, keyNames: null, gainDb: 0, pan: 0, sends: sendsOf(null, null), sendDefaults: sendsOf(null, null), sendsPre: [...NO_SENDS_PRE], output: { kind: "master" }, slots: [null, null, null, null], muted: false, soloed: false, lanes: [], clips, arp: { on: false, shape: "up", rate: "sixteenth", triplet: false, octaves: 1, hold: false }, monitorEffects: null, voice: null };
 }
 
 // 1 bar is 64 px, row height 64 (scale 100 %).

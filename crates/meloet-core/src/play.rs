@@ -375,6 +375,14 @@ pub enum EngineOp {
         folder: usize,
         to: Option<usize>,
     },
+    // round 14 M7
+    /// For the engine at any time, as `Voice`: the clips of the track on the seat are its
+    /// baked sound, heard in place of its instrument and its inserts while `on`
+    /// (`meloet_engine::EngineCommand::SetFrozen`). Comes before the `Clips` of a baked sound.
+    Frozen {
+        seat: usize,
+        on: bool,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -696,6 +704,9 @@ pub struct Play {
     // round 14 M11
     /// What is heard in place of the song's mixer, while something is (`play/listen.rs`).
     listen: listen::ListenSide,
+    // round 14 M7
+    /// 「フリーズ」: the baked sounds as the engine was told them (`play/freeze.rs`).
+    freeze: freeze::FreezeSide,
 }
 
 impl Play {
@@ -772,6 +783,7 @@ impl Play {
                 also: Vec::new(),
             },
             listen: listen::ListenSide::default(),
+            freeze: freeze::FreezeSide::new(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -1527,6 +1539,10 @@ impl Play {
         clips: Option<ClipPick>,
         effects: &mut Vec<Effect>,
     ) {
+        if let Some(track) = self.frozen_refuses(&e) {
+            self.note_refused(track);
+            return;
+        }
         let sel_before = self.sel();
         let before = self.doc().clone();
         self.tl.forget_fresh();
@@ -2267,6 +2283,7 @@ impl Play {
         self.stop_sample(effects);
         self.forget_copy();
         self.song = song;
+        self.forget_stand_ins();
         self.monitor_preview = None;
         self.saving = None;
         self.forget_mixer();
@@ -3166,6 +3183,7 @@ mod chords;
 mod clips;
 mod comp;
 mod folders;
+pub(crate) mod freeze;
 mod history;
 // round 14 R1
 pub(crate) mod join;

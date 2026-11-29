@@ -11,6 +11,7 @@ pub mod drums;
 pub mod edit;
 pub mod effects;
 pub mod folders;
+pub mod freeze;
 pub mod history;
 #[cfg(test)]
 mod id_book;
@@ -78,6 +79,7 @@ pub use chords::{
 pub use chunked::ChunkedVec;
 pub use edit::{Edit, EditError, MAX_TICK, NewTake, OutputChange, RecordingAdded};
 pub use folders::{Folder, FolderId, MAX_FOLDERS};
+pub use freeze::{BakeKey, Baked, FreezeNo};
 pub use history::{History, StepKind, StepRow};
 pub use instrument::{
     BuiltinInstrument, GmFamily, InstrumentGroup, InstrumentRef, Kept, OutputSetting,

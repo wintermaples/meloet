@@ -44,6 +44,7 @@ import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
 import { fakeKeyChoices, reduceKey } from "./fakeP2";
 import { fakeFolder, reduceFolders } from "./fakeP1";
 import { reduceM1, r14M1Song } from "./fakeM1";
+import { fakeFreeze, reduceM7 } from "./fakeM7";
 import { busIndex, NO_SENDS_PRE, sendsOf } from "./sends";
 import {
   CLIP_CENTS_MAX,
@@ -659,6 +660,7 @@ export function fakeState(): AppState {
           monitorEffects: null,
           voice: null,
           keysIn: null,
+          freeze: null,
         },
       ],
       ...newSongMixer(),
@@ -1875,6 +1877,7 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
     monitorEffects: null,
     voice: null,
     keysIn: null,
+    freeze: null,
   }));
   s.song.playTarget = BAND_TRACK_ID + 1;
   s.song.undoCount = 14;
@@ -3681,6 +3684,7 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
     keysIn: null,
+    freeze: null,
   });
   s.song.playTarget = vocal.selected ? VOCAL_TRACK_ID : keys.id;
   s.song.keysTarget = keys.id;
@@ -3805,6 +3809,21 @@ function twoKeyboardsArmed(s: AppState): number {
   fakeKeysIn(s.song, s.keyboards.list, [piano!.id, third!.id], { [piano!.id]: first!.id, [other!.id]: "KeyLab 61", [third!.id]: second!.id });
   return third!.id;
 }
+// Round 14 M7: 「1 ピアノ」 frozen, 「2 …」 frozen with its baked sound still being made, the baked sound of 「3 …」 standing in for the PC,
+// the others not frozen.
+SCENES.r14M7 = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    const [piano, second, third] = s.song.tracks;
+    fakeFreeze(s.song, {
+      [piano!.id]: { state: "frozen" },
+      [second!.id]: { state: "preparing", percent: 40 },
+      [third!.id]: { state: "standIn", standIn: "overload" },
+    });
+    s.status.message = { id: "stoodIn", count: 1, why: "overload" };
+  },
+  meters: QUIET,
+};
 // Round 14 R1: three tracks wait for R.
 SCENES.r14R1 = { setup: (s) => void twoKeyboardsArmed(s), meters: QUIET };
 // Round 14 R1: recording to the three of them at once (the proposal card's 「3 本に録っています」).
@@ -4501,6 +4520,7 @@ function midiSong(s: AppState): void {
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
     keysIn: null,
+    freeze: null,
   });
   s.song.tracks.forEach((t, i) => (t.number = i + 1));
   s.song.name = "はじめての曲";
@@ -5231,6 +5251,7 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         monitorEffects: { ...FAKE_MONITOR_FX_OFF },
         voice: { ...FAKE_VOICE_NONE },
         keysIn: null,
+        freeze: null,
         instrument: "sine",
         inserts: noInserts(),
       });
@@ -6066,6 +6087,7 @@ export function reduceTracks(
           monitorEffects: null,
           voice: null,
           keysIn: null,
+          freeze: null,
         });
         renumber();
         song.playTarget = id;
@@ -6764,6 +6786,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceMidiImport(state, command) ??
         reduceShortcuts(state, command) ??
         reduceKeysIn(state, command) ??
+        reduceM7(state, command) ??
         reduceCompare(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??

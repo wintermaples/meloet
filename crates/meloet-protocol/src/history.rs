@@ -342,6 +342,11 @@ pub enum StepName {
     /// `Command::SetTrackOutput`, `Command::SetFolderOutput`: 「（何を）」 the strip and where
     /// it goes now (`StepWhat::Output`).
     SetOutput,
+    // round 14 M7
+    /// `Command::SetFrozen` with `on`: 「（何を）」 the track (`StepWhat::Track`).
+    Freeze,
+    /// `Command::SetFrozen` without `on`, as `Freeze`.
+    Unfreeze,
 }
 
 impl StepName {
@@ -509,6 +514,8 @@ impl StepName {
             SendBeforeFader,
             SendAfterFader,
             SetOutput,
+            Freeze,
+            Unfreeze,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -663,7 +670,9 @@ impl StepName {
                 | RemoveReturn
                 | SendBeforeFader
                 | SendAfterFader
-                | SetOutput => {}
+                | SetOutput
+                | Freeze
+                | Unfreeze => {}
             }
         }
         all

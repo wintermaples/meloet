@@ -126,6 +126,13 @@ struct DocFile {
     /// Round 14 E7 (`chords.rs`), left out when the lane is empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     chords: Option<serde_json::Value>,
+    /// Round 14 M7 (`freeze.rs`): the ids of the frozen tracks, left out when there are none.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    frozen: Vec<u32>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -1302,6 +1309,13 @@ struct SessionFile {
         skip_serializing_if = "Vec::is_empty"
     )]
     folded_folders: Vec<u32>,
+    /// Round 14 M7 (`freeze.rs`): the baked sounds of the frozen tracks.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    baked: Vec<serde_json::Value>,
 }
 
 /// A list that is not understood is empty.
@@ -1558,6 +1572,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
             knob_ties: ties::ties_file(doc),
             folders: folders::folders_file(doc),
             chords: chords::chords_file(doc),
+            frozen: freeze::frozen_file(doc),
         },
         takes,
         audio_takes,
@@ -1603,6 +1618,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .and_then(|p| p.to_str())
                 .map(str::to_owned),
             folded_folders: folders::folded_file(doc, &s.folded_folders),
+            baked: freeze::baked_file(song),
         },
     };
     let mut bytes = serde_json::to_vec(&file).expect("a song always serializes");
@@ -2077,6 +2093,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     let loop_range = d.loop_range;
     let lyric_files = std::mem::take(&mut d.lyrics);
     let chord_file = d.chords.take();
+    let frozen_file = std::mem::take(&mut d.frozen);
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -2138,6 +2155,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         knob_ties: Arc::default(),
         folders: folders::folders_of(d.folders),
         chords: Arc::default(),
+        frozen: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -2172,6 +2190,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     let mut next_id = doc.next_id;
     doc.chords = Arc::new(chords::chords_of(chord_file, &doc, &mut next_id)?);
     doc.next_id = next_id;
+    freeze::frozen_of(frozen_file, &mut doc);
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2206,6 +2225,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             armed: BTreeSet::new(),
             from: keys_in::keys_from_of(s.keys_from, &doc),
         },
+        baked: freeze::baked_of(s.baked, &doc),
         reference: (s.reference.map(PathBuf::from)).filter(|p| p.is_absolute()),
         folded_folders,
     };
@@ -2428,6 +2448,8 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
 
 mod chords;
 mod folders;
+mod freeze;
+pub use freeze::saved_audio;
 #[cfg(test)]
 mod folders_tests;
 #[cfg(test)]

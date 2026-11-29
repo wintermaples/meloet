@@ -372,6 +372,10 @@ impl Play {
     pub fn sync_mix(&mut self, effects: &mut Vec<Effect>) {
         let listen = &self.heard_listen();
         let doc = &self.song.doc;
+        let unloaded: Vec<usize> = (self.seats.taken())
+            .map(|(seat, ..)| seat)
+            .filter(|seat| self.seat_unloaded(*seat))
+            .collect();
         let previews = self.mixer.previews();
         let told = &mut self.mix_told;
         let asks = &mut Vec::new();
@@ -445,10 +449,25 @@ impl Play {
                     .and_then(|i| i.key)
                     .and_then(|k| self.seats.of(k))
             });
+            // A frozen track that sounds baked holds no plugin (M7): its slots count as empty
+            // of them, so they are let go of, and wanted again when it thaws.
+            let bare;
+            let mut channel = &t.channel;
+            if unloaded.contains(&seat) {
+                let mut inserts = t.channel.inserts.clone();
+                for slot in &mut inserts {
+                    slot.take_if(|i| i.plugin_ref().is_some());
+                }
+                bare = Channel {
+                    inserts,
+                    ..t.channel.clone()
+                };
+                channel = &bare;
+            }
             let want = Wanted {
                 seat: StripSeat::Track(seat),
                 id: Some(StripId::Track(t.id)),
-                channel: &t.channel,
+                channel,
                 sends: t.sends,
                 pre: t.sends_pre,
                 muted: false,
@@ -652,6 +671,7 @@ impl Play {
     /// The seat's track is gone: the engine empties the seat, strip and all.
     pub(super) fn clear_seat(&mut self, seat: usize, effects: &mut Vec<Effect>) {
         self.mix_told.seat_cleared(seat);
+        self.freeze_seat_cleared(seat);
         // The engine forgets the seat's voice too.
         self.voices_sent.retain(|(s, _)| *s != seat);
         self.seat_plugs_gone(seat, effects);

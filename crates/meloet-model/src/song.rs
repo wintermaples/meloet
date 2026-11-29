@@ -394,6 +394,9 @@ pub struct Doc {
     // round 14 E7
     /// The 「コード」 lane: chords, key changes and the tracks that follow the chords.
     pub chords: Arc<ChordLane>,
+    // round 14 M7
+    /// The tracks marked frozen (`crate::freeze`).
+    pub frozen: Arc<BTreeSet<TrackId>>,
 }
 
 impl Doc {
@@ -439,11 +442,17 @@ impl Doc {
             knob_ties: Arc::default(),
             folders: Vec::new(),
             chords: Arc::default(),
+            frozen: Arc::default(),
         }
     }
 
     pub fn track(&self, id: TrackId) -> Option<&Arc<Track>> {
         self.tracks.iter().find(|t| t.id == id)
+    }
+
+    /// 「フリーズ」 is on for the track (round 14 M7).
+    pub fn is_frozen(&self, id: TrackId) -> bool {
+        self.frozen.contains(&id) && self.track(id).is_some()
     }
 
     /// Whether the clips of `track` play: not muted, and soloed when any track is.
@@ -509,6 +518,10 @@ pub struct Session {
     // round 14 R1
     /// The keys tracks that record together, and the keyboard each one takes.
     pub keys_in: crate::keys_in::KeysIn,
+    // round 14 M7
+    /// The baked sounds of tracks, one for a track at most (`crate::freeze`). Saved with the
+    /// song; no step.
+    pub baked: Vec<crate::freeze::Baked>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -553,6 +566,7 @@ impl Song {
                 reference: None,
                 folded_folders: BTreeSet::new(),
                 keys_in: crate::keys_in::KeysIn::default(),
+                baked: Vec::new(),
             },
         }
     }

@@ -237,7 +237,8 @@ impl Worker {
             .unwrap_or(USUAL_BLOCK);
         // What the plugins that play say of themselves now, as a save asks them.
         let mut states = None;
-        if let Some(side) = &self.plugins {
+        // A baked sound is the sound of the song as it is written (round 14 M7).
+        if let Some(side) = (self.plugins.as_ref()).filter(|_| !crate::state::is_bake_job(job.id)) {
             let (tx, rx) = mpsc::channel::<LiveState>();
             for (place, ticket) in self.model.plugin_tickets() {
                 if let Some((id, _)) = side.ids.get(&ticket) {

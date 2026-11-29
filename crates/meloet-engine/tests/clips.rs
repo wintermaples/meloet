@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use meloet_engine::{
     BlockTiming, ClipRegion, ClipTable, Effect, EffectContext, Engine, EngineCommand, EngineConfig,
-    EngineParts, MixStrip, StreamChunk, StreamLayout, StreamWant, StreamWriter, TrackSet,
-    monotonic_us, song_frame, stream_ring,
+    EngineParts, LEVEL_STEP, LevelFrame, MixStrip, StreamChunk, StreamLayout, StreamWant,
+    StreamWriter, TrackSet, monotonic_us, song_frame, stream_ring,
 };
 use meloet_model::{TempoMap, fade_gain};
 use rtrb::Consumer;
@@ -661,5 +661,91 @@ fn other_audio_for_the_same_clips_keeps_the_ring_while_it_sounds() {
         assert_eq!(got, sample(24_000 + k as u64), "{k}");
     }
     assert_eq!(rig.missing(), 0);
+    no_memory_was_taken();
+}
+
+// ---- Round 14 R5: the volume line inside a clip ----
+
+fn line(points: &[(u64, f32)]) -> Vec<LevelFrame> {
+    (points.iter())
+        .map(|&(frame, db)| LevelFrame { frame, db })
+        .collect()
+}
+
+#[test]
+fn a_volume_line_is_heard_on_its_grid_whatever_the_blocks() {
+    let map = common::flat_map(12_000, 4, 4);
+    let first = region(1_000, 40_000, 0.5);
+    let second = region(40_000, 60_000, 1.0);
+    let table = ClipTable::with_lines(vec![
+        (first, line(&[(4_000, 0.0), (12_000, -12.0), (20_000, 6.0)])),
+        (second, Vec::new()),
+    ])
+    .unwrap();
+    assert_eq!(table.line(0).len(), 3);
+    assert!(table.line(1).is_empty());
+    let mut rig = Rig::new(map, Vec::new());
+    assert!(
+        (rig.parts.handle)
+            .set_clips(TRACK, Some(table.clone()), false)
+            .is_ok()
+    );
+    rig.blocks(1);
+    rig.send(EngineCommand::Play { from: 0 });
+    let out = rig.blocks(250);
+    // Every frame as the table says with a cursor of its own: the blocks do not matter.
+    for (n, &got) in out.iter().enumerate() {
+        assert_eq!(got, sample(n as u64) * table.gain_at(n as u64), "frame {n}");
+    }
+    let factor = |db: f64| 10f64.powf(db / 20.0) as f32;
+    let at = |n: u64| table.gain_at(n) / 0.5;
+    // Before the first point its value, after the last one its value.
+    assert_eq!(at(1_024), 1.0);
+    assert!((at(30_016) - factor(6.0)).abs() < 1e-6);
+    // On the grid exactly the line's dB, straight in dB between the points.
+    assert_eq!(LEVEL_STEP, 64);
+    assert!((at(8_000) - factor(-6.0)).abs() < 1e-6);
+    assert!((at(12_032) - factor(-11.928)).abs() < 1e-5);
+    assert!((at(16_000) - factor(-3.0)).abs() < 1e-6);
+    // Between two grid points, straight in the factor.
+    let (a, b) = (at(8_000), at(8_064));
+    assert!((at(8_032) - (a + b) / 2.0).abs() < 1e-6);
+    // The clip after it has no line.
+    assert_eq!(table.gain_at(50_000), 1.0);
+    assert_eq!(rig.missing(), 0);
+    no_memory_was_taken();
+}
+
+#[test]
+fn a_new_line_comes_over_twenty_ms_and_a_line_that_goes_back_is_no_table() {
+    let map = common::flat_map(12_000, 4, 4);
+    let mut rig = Rig::new(map, vec![region(0, 200_000, 1.0)]);
+    rig.send(EngineCommand::Play { from: 0 });
+    rig.blocks(10);
+    let table = ClipTable::with_lines(vec![(
+        region(0, 200_000, 1.0),
+        line(&[(0, -6.0), (100_000, -6.0)]),
+    )])
+    .unwrap();
+    assert!(
+        (rig.parts.handle)
+            .set_clips(TRACK, Some(table), false)
+            .is_ok()
+    );
+    let out = rig.blocks(8);
+    let to = 10f64.powf(-6.0 / 20.0) as f32;
+    let at = |k: usize| out[k] / sample(2_560 + k as u64);
+    for k in 0..RAMP {
+        let want = 1.0 + (to - 1.0) * k as f32 / RAMP as f32;
+        assert!((at(k) - want).abs() < 1e-5, "{k}: {} {want}", at(k));
+    }
+    for k in RAMP..out.len() {
+        assert!((at(k) - to).abs() < 1e-6, "{k}");
+    }
+    assert_eq!(rig.feeder.made.len(), 1);
+    assert_eq!(
+        ClipTable::with_lines(vec![(region(0, 10, 1.0), line(&[(5, 0.0), (4, 1.0)]))]),
+        None
+    );
     no_memory_was_taken();
 }

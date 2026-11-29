@@ -216,6 +216,7 @@ pub fn overdub_recording(
         takes: ClipTakes::Keys(takes),
         active,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut clips: Vec<Arc<Clip>> = (old.clips.iter().enumerate())
         .filter(|(i, _)| !hit.contains(i))

@@ -19,10 +19,14 @@ mod updates;
 mod vocal;
 // round 14 X1
 mod midi_import;
+// round 14 R5
+mod level;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
+#[cfg(test)]
+pub(crate) use level::LEVEL_JOBS;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -414,6 +418,12 @@ pub enum Input {
     CompareLoudness {
         serial: u32,
         louder_db: f32,
+    },
+    // round 14 R5
+    /// The answer to [`Effect::ListenLevel`].
+    LevelListened {
+        key: crate::level::LevelKey,
+        done: crate::level::LevelDone,
     },
 }
 
@@ -859,6 +869,10 @@ pub enum Effect {
         path: PathBuf,
         origin: u64,
     },
+    // round 14 R5
+    /// Find the sung words of a take's audio on a thread of its own (`level::listen`).
+    /// Answer with [`Input::LevelListened`].
+    ListenLevel(crate::level::LevelFileAsk),
 }
 
 pub struct Model {
@@ -1005,6 +1019,8 @@ pub struct Model {
     tuner: bool,
     // round 14 X1
     midi: midi_import::MidiSide,
+    // round 14 R5
+    level: level::LevelSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1145,6 +1161,7 @@ impl Model {
             pc_language: meloet_protocol::Language::Ja,
             tuner: settings.tuner,
             midi: midi_import::MidiSide::default(),
+            level: level::LevelSide::default(),
         };
         model.start_names();
         model
@@ -1620,7 +1637,11 @@ impl Model {
             Input::AudioMaking(jobs) => self.play.set_audio_making(jobs),
             Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
             Input::OnsetsListened { key, done } => self.play.onsets_listened(key, done),
-            Input::Export(news) => self.export_news(news),
+            Input::Export(news) => {
+                if !self.level_export_news(&news, &mut effects) {
+                    self.export_news(news);
+                }
+            }
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
             Input::ScreenUp => {
@@ -1662,6 +1683,7 @@ impl Model {
             Input::MidiRead { name, origin, file } => {
                 self.midi_read(name, origin, file, &mut effects);
             }
+            Input::LevelListened { key, done } => self.level_listened(key, done, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -3046,6 +3068,21 @@ impl Model {
             Command::SetFolderOutput { folder, to } => {
                 self.say(|p| p.set_folder_output(folder, to, effects));
             }
+            // round 14 R5
+            Command::AddLevelPoint { clip, tick, db } => {
+                self.play.add_level_point(clip, tick, db, effects);
+            }
+            Command::MoveLevelPoint {
+                clip,
+                from,
+                tick,
+                db,
+            } => self.play.move_level_point(clip, from, tick, db, effects),
+            Command::DeleteLevelPoint { clip, tick } => {
+                self.play.delete_level_point(clip, tick, effects);
+            }
+            Command::ClearLevel { clip } => self.play.clear_level(clip, effects),
+            Command::EvenLevel { clip, ask } => self.even_level(clip, ask, effects),
         }
         None
     }

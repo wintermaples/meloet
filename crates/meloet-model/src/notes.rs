@@ -299,6 +299,7 @@ fn with_new_clip(
         }]),
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut clips = old.clips.clone();
     let at = clips.partition_point(|c| c.start < start);

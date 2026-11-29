@@ -153,5 +153,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "removeReturn",
   "sendBeforeFader",
   "sendAfterFader",
-  "setOutput"
+  "setOutput",
+  "addLevelPoint",
+  "moveLevelPoint",
+  "deleteLevelPoint",
+  "clearLevel",
+  "evenLevel"
 ];

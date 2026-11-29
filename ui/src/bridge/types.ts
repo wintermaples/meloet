@@ -344,3 +344,9 @@ export type { KeyChangeView } from "./generated/KeyChangeView";
 export type { KeyName } from "./generated/KeyName";
 // Round 14 F2: the keys the person set in 「キーの一覧」.
 export type { Shortcut } from "./generated/Shortcut";
+// Round 14 R5: the volume line inside a vocal clip and 「大きさをそろえる」.
+export type { EvenLevelAsk } from "./generated/EvenLevelAsk";
+export type { LevelInto } from "./generated/LevelInto";
+export type { LevelPointView } from "./generated/LevelPointView";
+export type { LevelingView } from "./generated/LevelingView";
+export { LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN, LEVEL_STRENGTH_DEFAULT } from "./generated/r14r5";

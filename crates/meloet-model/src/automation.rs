@@ -967,6 +967,66 @@ fn old_fade(lane: &Lane, start: u64) -> Option<AutoPoint> {
     (foot.value == 0.0 && head.tick < start).then_some(head)
 }
 
+/// 「大きさをそろえる」 into the volume lane of `track` (round 14, R5; `audio::level`): over
+/// `range`, the lane's line becomes the line it has (the fader's value where it has no
+/// points) raised or lowered by `changes` (ticks of the song in order, and dB each;
+/// straight between, held before the first and after the last). Its own points inside
+/// the range stay as places of the new line, so its shape stays under the changes; the
+/// line outside the range stays as it is. The lane is made or woken. One step.
+pub fn even_volume(
+    doc: &Doc,
+    track: TrackId,
+    range: TickRange,
+    changes: &[(u64, f64)],
+) -> Result<Edit, EditError> {
+    const TARGET: AutoTarget = AutoTarget::Volume;
+    let home = LaneHome::Track(track);
+    let ti = track_index(doc, track)?;
+    if changes.is_empty() || changes.iter().any(|c| !c.1.is_finite()) {
+        return Err(EditError::Unchanged);
+    }
+    let old = doc.lane_of(home, TARGET);
+    let fader = doc.tracks[ti].channel.gain.position();
+    let base = |tick: u64| old.and_then(|l| l.value_at(tick)).unwrap_or(fader);
+    let change_at = |tick: u64| {
+        let i = changes.partition_point(|c| c.0 <= tick);
+        match (i.checked_sub(1).map(|j| changes[j]), changes.get(i)) {
+            (Some(a), Some(b)) => a.1 + (b.1 - a.1) * (tick - a.0) as f64 / (b.0 - a.0) as f64,
+            (Some(a), None) => a.1,
+            (None, Some(b)) => b.1,
+            (None, None) => 0.0,
+        }
+    };
+    let (start, end) = (range.start(), range.end().min(MAX_TICK));
+    let mut ticks: Vec<u64> = (changes.iter().map(|c| c.0))
+        .chain(old.iter().flat_map(|l| l.points.iter().map(|p| p.tick)))
+        .chain([start, end])
+        .filter(|t| (start..=end).contains(t))
+        .collect();
+    ticks.sort_unstable();
+    ticks.dedup();
+    let pass: Vec<AutoPoint> = (ticks.iter())
+        .map(|&t| AutoPoint::new(t, Gain::lowered_place(base(t), -change_at(t))))
+        .collect();
+    let mut points: Vec<AutoPoint> = old.map_or_else(Vec::new, |l| l.points.to_vec());
+    write_pass(&mut points, &written(&pass, false), false, fader);
+    let mut new = match old {
+        None => add_lane(doc, home, TARGET, false)?.0.doc,
+        Some(_) => doc.clone(),
+    };
+    let li = find_target(&new, home, TARGET)?;
+    let woke = set_resting(&mut new, home, TARGET, false);
+    let doc = match with_points(&new, home, li, points) {
+        Ok((with, _)) => with,
+        Err(EditError::Unchanged) if woke => new,
+        Err(e) => return Err(e),
+    };
+    Ok(Edit {
+        doc,
+        step: StepKind::EvenLevelVolume { track },
+    })
+}
+
 #[cfg(test)]
 mod curve_tests;
 #[cfg(test)]

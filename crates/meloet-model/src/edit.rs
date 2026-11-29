@@ -248,6 +248,7 @@ fn add_recording_cut(
         takes: ClipTakes::Keys(merged),
         active: first_new + active,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let at = clips.partition_point(|c| c.start < clip.start);
     clips.insert(at, clip);

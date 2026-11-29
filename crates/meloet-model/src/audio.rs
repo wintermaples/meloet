@@ -290,6 +290,7 @@ pub mod fade;
 pub mod fix;
 pub mod follow;
 pub mod join;
+pub mod level;
 pub mod record;
 pub mod reverse;
 pub mod stretch;

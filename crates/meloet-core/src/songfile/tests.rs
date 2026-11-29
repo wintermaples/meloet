@@ -64,6 +64,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
             ),
             active,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     };
     let mut doc = Doc::new_default();

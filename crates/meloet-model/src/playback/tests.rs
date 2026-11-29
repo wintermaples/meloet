@@ -88,6 +88,7 @@ fn clip(start: u64, end: u64, offset: i64, take: Take) -> Clip {
         }]),
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     }
 }
 

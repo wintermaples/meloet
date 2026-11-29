@@ -276,6 +276,7 @@ pub fn import_audio(
             },
             active: 0,
             comp: Vec::new(),
+            level: crate::ClipLevel::NONE,
         });
         made.push(ImportedClip {
             track,

@@ -66,6 +66,7 @@ fn song() -> Model {
             },
             active: 2,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })],
         ..keys
     }));

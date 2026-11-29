@@ -54,6 +54,7 @@ fn song() -> Song {
         },
         active: 1,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     let keys = Track::clone(&song.doc.tracks[0]);
     song.doc.tracks.push(Arc::new(Track {

@@ -84,6 +84,8 @@ pub struct AudioClipView {
     /// Round 14 E3: the warp markers of the shown take, in the order of `src`; none for
     /// audio that is not warped (`crate::r14_e3`).
     pub warp: Vec<crate::WarpMarkerView>,
+    /// Round 14 R5: the clip's volume line (`crate::r14_r5`); none for no line.
+    pub level: Vec<crate::LevelPointView>,
 }
 
 /// The tempo the audio of a take was played or sung at: `meloet_model::SourceTempo`. The
@@ -164,6 +166,8 @@ pub struct SelectedClip {
     pub tune_usable: bool,
     /// Round 14 E3: `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
     pub warp: Option<crate::WarpView>,
+    /// Round 14 R5: 「大きさをそろえる」 is at work for this clip.
+    pub leveling: Option<crate::LevelingView>,
 }
 
 /// The panel 「選んだクリップ」 for two or more vocal clips (spec 3, 40-A; `ParamsView::clips`):

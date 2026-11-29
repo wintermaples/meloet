@@ -68,6 +68,7 @@ pub(super) fn audio_clip_view(
         source_tempo,
         takes: Vec::new(),
         warp: super::warp::markers_view(take),
+        level: super::level::level_view(&clip.level),
     })
 }
 
@@ -681,6 +682,7 @@ mod tests {
             takes: ClipTakes::Vocal { takes, shape },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         };
         let shape = AudioShape {
             fade_in: 240,
@@ -725,6 +727,7 @@ mod tests {
                 source_tempo: None,
                 takes: Vec::new(),
                 warp: Vec::new(),
+                level: Vec::new(),
             }
         );
         let sync = Some(SourceTempo {

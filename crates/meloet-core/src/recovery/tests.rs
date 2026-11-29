@@ -38,6 +38,7 @@ pub(crate) fn song_with_notes(name: &str, notes: u64) -> Song {
         takes: meloet_model::ClipTakes::Keys(vec![ClipTake { take, offset: 0 }]),
         active: 0,
         comp: Vec::new(),
+        level: meloet_model::ClipLevel::NONE,
     })];
     song.doc = Doc {
         name: name.into(),

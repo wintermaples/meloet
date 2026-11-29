@@ -22,6 +22,7 @@
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
   import { audioDrag, type AudioDragValue } from "./audioDrag.svelte";
   import { audioShapeOf, clampGain, fadeHandleBox, fadeTicksAt, fadeXs, gainAtY, gainLineY, waveArea, type AudioClipShape, type FadeEdge } from "./audioClipGeom";
+  import { hasLevel } from "./level";
 
   let { view, dims, tracks, selected, busy }: { view: View; dims: LaneDims; tracks: readonly TrackView[]; selected: ReadonlySet<number>; busy: boolean } = $props();
 
@@ -98,6 +99,8 @@
     tracks.forEach((track, row) => {
       for (const clip of track.clips) {
         if (!selected.has(clip.id) || clip.audio === null || clip.audio.state === "missing") continue;
+        // Round 14 R5: a clip whose line has points draws it in WebGL, and LevelLine.svelte takes its presses.
+        if (hasLevel(clip, now)) continue;
         const p = partOf(clip, row, now);
         if (p?.line) out.push(p);
       }
@@ -147,7 +150,7 @@
     if (d.field === "gainDb") {
       const lineAt = (clip: ClipView, row: number) => {
         const box = clipBox(view, dims, row, clip.start, clip.end);
-        if (box.x1 < 0 || box.x0 > view.width || clip.audio!.state === "missing") return null;
+        if (box.x1 < 0 || box.x0 > view.width || clip.audio!.state === "missing" || hasLevel(clip, null)) return null;
         const area = waveArea(dims, box);
         return { x0: Math.max(area.x0, 0), x1: Math.min(area.x1, view.width), y: gainLineY(area, clip.audio!.gainDb) };
       };

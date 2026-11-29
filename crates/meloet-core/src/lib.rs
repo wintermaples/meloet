@@ -15,6 +15,7 @@ mod hub;
 mod instruments;
 pub mod language;
 pub mod layout;
+pub mod level;
 pub mod made;
 pub mod maker;
 #[cfg(feature = "dev-hooks")]

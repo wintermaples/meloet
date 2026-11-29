@@ -79,6 +79,8 @@
   import { closeComp, compBand, openComp, openCompOf } from "./comp/compState.svelte";
   import AudioClipHandles from "./arrange/AudioClipHandles.svelte";
   import WarpMarks from "./arrange/WarpMarks.svelte";
+  import LevelLine from "./arrange/LevelLine.svelte";
+  import { levelRects } from "./arrange/level";
   import { clipOnsetMarks, markRects } from "./arrange/warp";
   import { warpUi } from "./arrange/warpUi.svelte";
   import AudioClipNotes from "./arrange/AudioClipNotes.svelte";
@@ -258,6 +260,8 @@
       const markers = drag?.clip === clip.id && drag.warp ? drag.warp : clip.audio!.warp;
       markRects(handles, waveArea(dims, box), clipOnsetMarks(map, v, clip, warp.onsets, markers, warpUi.grid), dims.hair);
     }
+    // Round 14 R5: the volume line of a chosen clip that has points.
+    if (selectedSet.has(clip.id)) levelRects(handles, v, dims, box, clip, drag, handleSize);
     return true;
   }
 
@@ -2089,6 +2093,7 @@
         <AudioClipNotes {view} {dims} tracks={rowTracks} askHost={timeBox} />
         <AudioClipHandles {view} {dims} tracks={rowTracks} selected={selectedSet} {busy} />
         <WarpMarks {view} {dims} tracks={rowTracks} {busy} />
+        <LevelLine {view} {dims} tracks={rowTracks} selected={selectedSet} {busy} />
         <DropFrame {view} {dims} tracks={rowTracks} {map} {perBar} tracksBottom={rows.tracksHeight} />
         {#if boxFrame}
           <div

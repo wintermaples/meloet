@@ -38,6 +38,7 @@ import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
+import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
@@ -3971,7 +3972,7 @@ function audioEditSong(s: AppState): void {
   ];
   vocalTrackOf(s).clips[1]!.takeId = LEFT_CLIP + 1;
   s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
   s.transport.position = 6 * BAR;
   s.song.undoCount = 22;
   s.status.message = { id: "clipSplit", name: "歌 テイク 1", tick: 6 * BAR, count: 1 };
@@ -4072,6 +4073,7 @@ SCENES.audioMissing = {
       missing: { audio: 64, file: TAKE_1.file, wasAt: `はじめての曲/音/${TAKE_1.file}` },
       tuneUsable: false,
       warp: null,
+      leveling: null,
     };
   },
   bands: ["params"],
@@ -4104,7 +4106,7 @@ SCENES.audioKinds = {
       fakeVocalClip(76, "歌 テイク 1", 6 * BAR, 8 * BAR, fakeAudioClip(FAKE_AUDIO.get(64)!)),
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
     s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
@@ -4209,7 +4211,7 @@ function stretchSong(s: AppState, name: string, audio: AudioClipView): void {
   vocalSong(s, { armed: true, monitor: false, selected: true });
   vocalTrackOf(s).clips = [fakeVocalClip(LEFT_CLIP, name, 4 * BAR, 6 * BAR, audio)];
   s.arrange = { ...arrangeOf(LEFT_CLIP), pianoRollClip: null };
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: null };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
   s.transport.position = 4 * BAR;
   s.song.undoCount = 14;
 }
@@ -4249,7 +4251,7 @@ SCENES.stretchTune = {
 SCENES.stretchTuneUnusable = {
   setup(s) {
     stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, fakeStretch(steadyTempo(FAKE_SONG_BPM), FAKE_SONG_BPM)));
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: false, warp: null };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: false, warp: null, leveling: null };
   },
   bands: ["params"],
   meters: QUIET,
@@ -4265,7 +4267,7 @@ SCENES.stretchNoTempo = {
 function warpSong(s: AppState): void {
   stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
   const clip = vocalTrackOf(s).clips[0]!;
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: fakeWarpView(clip, FAKE_SONG_BPM) };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: fakeWarpView(clip, FAKE_SONG_BPM), leveling: null };
   s.arrange = { ...s.arrange, tallTrack: VOCAL_TRACK_ID };
 }
 SCENES.warp = { setup: warpSong, bands: ["params"], meters: QUIET };
@@ -4290,6 +4292,35 @@ SCENES.warpSnapped = {
       if (change.section === "song") s.song = change.value as typeof s.song;
       if (change.section === "params") s.params = change.value;
     }
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// Round 14 R5 「音量の線」: the chosen clip's volume line after 「大きさをそろえる」 (a made-up word every half note), in its tall
+// row: the line goes up for the quiet words and down for the loud ones, and its points are squares on it.
+function levelSong(s: AppState): void {
+  stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, { gainDb: -3 }));
+  const clip = vocalTrackOf(s).clips[0]!;
+  clip.audio = { ...clip.audio!, level: fakeEvenLine(fakeWords(clip), 60, 6, null) };
+  s.arrange = { ...s.arrange, tallTrack: VOCAL_TRACK_ID };
+}
+SCENES.level = { setup: levelSong, bands: ["params"], meters: QUIET };
+// The words are being measured.
+SCENES.levelListening = {
+  setup(s) {
+    levelSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind === "clip") sel.leveling = { kind: "listening" };
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// Into the track's volume: the accompaniment is being measured.
+SCENES.levelAccompaniment = {
+  setup(s) {
+    levelSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind === "clip") sel.leveling = { kind: "accompaniment", percent: 40 };
   },
   bands: ["params"],
   meters: QUIET,
@@ -4321,7 +4352,7 @@ SCENES.stretchRamp = {
       fakeVocalClip(RIGHT_CLIP, "歌 テイク 2", 5 * BAR, 9 * BAR, fakeAudioClip(HARMONY, fakeStretch(steadyTempo(FAKE_SONG_BPM), 108))),
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
   },
   bands: ["params"],
   meters: QUIET,
@@ -6779,6 +6810,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         }) ??
         reduceExport(state, command) ??
         fakeWarpCommand(state, command) ??
+        fakeLevelCommand(state, command) ??
         reduceAudio(state, command) ??
         reduceRound7(state, command, vocalMemo) ??
         reduceRound6(state, command, historyRows) ??

@@ -30,7 +30,9 @@ pub use analysis::{ANALYSIS_RING_FRAMES, AnalysisReader};
 pub use automation::{
     AutoLane, AutoSet, EFFECT_STEP, HOLDS, MIX_STEP, PLUGIN_POINTS, curved_place_at, place_at,
 };
-pub use clips::{ClipRegion, ClipTable, song_frame, song_frame_at};
+pub use clips::{
+    ClipRegion, ClipTable, LEVEL_STEP, LevelFrame, LineCursor, song_frame, song_frame_at,
+};
 pub use clock::{HeardPosition, TransportClock, TransportState};
 pub use effect::{Effect, EffectContext};
 pub use engine::{

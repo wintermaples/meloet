@@ -61,6 +61,8 @@ mod r14_r1;
 mod r14_m11;
 // round 14 M1
 mod r14_m1;
+// round 14 R5
+mod r14_r5;
 
 use serde::{Deserialize, Serialize};
 
@@ -138,6 +140,10 @@ pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
+pub use r14_r5::{
+    EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
+    LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
+};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -2342,6 +2348,41 @@ pub enum Command {
     SetFolderOutput {
         folder: u32,
         to: OutputRef,
+    },
+    // round 14 R5
+    /// A point put on the volume line of a vocal clip at `tick` (from the clip's start; put
+    /// inside it), at `db` (put into the clip volume's range). On a clip with no line the
+    /// line also gets a point at each end at 0 dB. One step (`StepName::AddLevelPoint`).
+    AddLevelPoint {
+        clip: u32,
+        tick: u64,
+        db: f32,
+    },
+    /// The point of the line at tick `from` dragged to `tick` and `db`; it stays between
+    /// the points beside it. One step. Nothing when the line has no point at `from`.
+    MoveLevelPoint {
+        clip: u32,
+        from: u64,
+        tick: u64,
+        db: f32,
+    },
+    /// The point of the line at `tick` taken away (a double click on it); the last one
+    /// takes the line with it. One step.
+    DeleteLevelPoint {
+        clip: u32,
+        tick: u64,
+    },
+    /// 「線を消す」: the clip's volume line goes. One step.
+    ClearLevel {
+        clip: u32,
+    },
+    /// 「大きさをそろえる」: the sung words of the clip are found and measured (and, into the
+    /// lane, the accompaniment around them; `SelectedClip::leveling` meanwhile), then one
+    /// step (`StepName::EvenLevel`) writes the line, if the clip is still as it was. Not
+    /// taken while counting in or recording, or while it is at work for a clip already.
+    EvenLevel {
+        clip: u32,
+        ask: EvenLevelAsk,
     },
 }
 
@@ -4919,6 +4960,22 @@ pub enum StatusMessage {
     OutputLoop,
     /// `Command::AddReturn`: the song has `MAX_RETURNS` returns already.
     TooManyReturns,
+    // round 14 R5
+    /// `Command::EvenLevel` found no sung words in the clip (silence, or too short).
+    /// Nothing changed.
+    LevelNoWords {
+        clip: String,
+    },
+    /// `Command::EvenLevel` could not read the clip's audio, or could not render the
+    /// accompaniment. Nothing changed.
+    LevelFailed {
+        clip: String,
+    },
+    /// `Command::EvenLevel` wrote its line: `words` words were evened.
+    LevelEvened {
+        clip: String,
+        words: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

@@ -1135,6 +1135,14 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | The panel | The heading folds and is closed at first; 「上から」 「下から」 go on the next line (the panel is 240 px). No result on the status line. | the developers' decision |
 | Wording | 「5〜200」 (`value.strumRange`), 「1〜50」 (`value.jitterRange`), used in the range texts (「ストラムは 5〜200 なので…」). English: Shape notes, Strum, From top, From bottom, Shake, Transpose, Shape, Upside down, Backwards; steps Strum, Shake the timing, Transpose, Turn upside down, Make it backwards. | builder:2026-11-29 |
 
+### V5 Opening the piano roll on a vocal track
+
+| Where | Rule | Basis |
+|---|---|---|
+| The clip shown | The clip pressed last, else the track's first chosen clip, else the clip under the play line, else the track's first clip. E does not change the arrange's choice. A vocal track with no clip opens the roll with what it showed before. | the developers' reading (spec 3, user:2026-11-29) |
+| Tools on a vocal clip | 「書く」, 「消す」, 「和音の形 ▾」, 「調の和音」 and 「進行から並べる ▾」 are 「使えない」 (as on drums); 「選ぶ」 shows lit; 「1 音ずつ」 is 「使えない」 but can be turned off when on. Scale lock and the scale list stay usable (「スケールに寄せる」 needs them). No tip text on the disabled tools. | the developers' decision |
+| 「ピアノロールでひらく」 | Not added to vocal tracks' heads or audio clips' menus (spec 3 lists it for keyboard tracks). | the developers' reading |
+
 ### P1 Folders
 
 | Where | Rule | Basis |

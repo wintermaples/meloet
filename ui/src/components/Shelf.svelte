@@ -506,7 +506,7 @@
     </span>
     <span class="m-num m-lbl">{t("key.shelf")}</span>
   </div>
-  <div class="mode" data-test="shelf-mode">{title}</div>
+  <div class="mode" data-test="shelf-mode" data-cut-off>{title}</div>
   <label class="bar">
     <span class="m-lbl">{t("shelf.search")}</span>
     <input class="search" type="text" placeholder={t("shelf.searchLabel")} bind:value={shelfUi.query} data-test="shelf-search" />

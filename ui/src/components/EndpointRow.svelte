@@ -41,13 +41,14 @@
   data-test="endpoint-row"
   data-selected={selected}
   data-disabled={disabled}
+  data-tip-through-root
   bind:this={row}
 >
   <button type="button" class="pick" disabled={disabled || still} onclick={() => onpick?.()} aria-pressed={selected}>
     <span class="choice" class:selected><span class="dot"></span></span>
-    <span class="ep-name" class:bold={connect} class:dim={look.link === "nothing"}>{look.name}</span>
+    <span class="ep-name" data-tip-through class:bold={connect} class:dim={look.link === "nothing"}>{look.name}</span>
     {#if look.sideIsDevice}
-      <span class="friendly" use:tipWhenCut>{look.side}</span>
+      <span class="friendly" data-tip-through use:tipWhenCut>{look.side}</span>
     {:else}
       <span class="friendly">{look.side ?? ""}</span>
     {/if}
@@ -103,8 +104,11 @@
     text-align: left;
     cursor: pointer;
   }
+  /* Pointer events on a disabled button and its content are not sent by every engine; the pointer goes through it to
+     the row instead, where the page-wide watcher finds a cut name by place (data-tip-through). */
   .pick:disabled {
     cursor: default;
+    pointer-events: none;
   }
   .choice {
     box-sizing: border-box;

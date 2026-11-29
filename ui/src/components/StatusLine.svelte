@@ -43,7 +43,7 @@
   import { EFFECT_PARAMS, PRESETS_PER_EFFECT } from "../bridge/types";
   import WindowMark from "./WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
-  import { keyCountsText, keysDrums, keysLabel, rollShowsDrums } from "./pianoroll/drums";
+  import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "./pianoroll/drums";
   import { soundNameText } from "./sounds";
   import { askInStatus, packInStatus, packMb, percentOf } from "./pack/pack";
   import { indexesOf } from "./pianoroll/geom";
@@ -74,6 +74,8 @@
     also?: { label: string; command: Command };
     /** Words in the text that get a term tip. */
     term?: string;
+    /** The whole text, when the text itself is shortened with 「…」 (the names of 5 or more selected keys). */
+    whole?: string;
   }
 
   const RECOVERY_TERM = "なおすためのファイル";
@@ -227,10 +229,11 @@
     return meterAtOf(map, first === Infinity ? 0 : clip.start + clip.takeOffset + first);
   }
 
-  function notesParts(n: NoteSelection): TextPart[] {
-    const values = { count: n.count, keys: keyCountsText(n.names.slice(0, 4), rollDrums) };
+  /** With `allKeys` (every name), the sentence without 「…」. */
+  function notesParts(n: NoteSelection, allKeys?: string): TextPart[] {
+    const values = { count: n.count, keys: allKeys ?? keyCountsText(n.names.slice(0, 4), rollDrums) };
     return joined(
-      textParts(n.names.length > 4 ? "status.notesSelectedMore" : "status.notesSelected", values),
+      textParts(n.names.length > 4 && allKeys === undefined ? "status.notesSelectedMore" : "status.notesSelected", values),
       n.quantized ? textParts("status.notesQuantized", {}) : [],
     );
   }
@@ -679,7 +682,11 @@
         const loop = m.loopBars;
         if (m.notes) {
           const loopParts = loop ? textParts("status.loop", { from: loop.from, to: loop.to }) : [];
-          return { parts: joined(loopParts, notesParts(m.notes)), strong: [], button: null };
+          const take = m.notes.names.length > 4 ? shownNotes.take : null;
+          const keys = take ? indexesOf(app.pianoRoll.selectedNotes).filter((i) => i < take.keys.length).map((i) => take.keys[i]!) : [];
+          const all = take ? selectedKeysFull(keys, rollDrums) : null;
+          const whole = all ? joined(loopParts, notesParts(m.notes, all)).map((p) => p.text).join("") : undefined;
+          return { parts: joined(loopParts, notesParts(m.notes)), strong: [], button: null, whole };
         }
         if (loop && m.nothingSelected) return plain("status.loopNoSelection", { from: loop.from, to: loop.to });
         if (loop) return plain("status.loop", { from: loop.from, to: loop.to });
@@ -1269,7 +1276,7 @@
     <span class:rec={badge.rec} class:accent={badge.accent} data-test="status-badge">{badge.text}</span>
   {/if}
   {#if message && (!exporting || exportAside)}
-    <span class="m-lbl message">
+    <span class="m-lbl message" data-cut-whole={message.whole}>
       {#each message.parts as part, i (i)}
         {#if part.hole !== null}
           <span class:m-num={!NAME_HOLES.has(part.hole)} class:m-hi={message.strong.includes(part.hole)}>{part.text}</span>

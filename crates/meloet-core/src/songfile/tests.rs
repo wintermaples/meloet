@@ -1387,6 +1387,7 @@ fn added_song() -> Song {
             automation: Vec::new(),
             arp: Default::default(),
             knobs: Default::default(),
+            voice: None,
         }));
     }
     let mverb = PluginRef::new(MVERB, "MVerb", "DISTRHO", "").with_state([9u8, 8, 7].into());

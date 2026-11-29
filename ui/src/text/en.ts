@@ -768,6 +768,23 @@ export const enTexts: Record<TextKey, EnText> = {
   "mixer.master": "Master",
   "mixer.output": "Out · {name}",
   "mixer.db": "dB",
+  "voice.title": "Voice",
+  "voice.open": "▾",
+  "voice.preset.none": "None",
+  "voice.preset.clear": "Clear",
+  "voice.preset.gentle": "Gentle",
+  "voice.preset.radio": "Radio",
+  "voice.preset.hall": "Big hall",
+  "voice.preset.rap": "Rap",
+  "voice.changed": "{name} (changed)",
+  "voice.strength": "Amount",
+  "msg.voiceNoRoom": n(
+    "free",
+    "The inserts are full, so the voice cannot go in. Empty {free} more insert",
+    "The inserts are full, so the voice cannot go in. Empty {free} more inserts",
+  ),
+  "history.voice": "{track} · {preset}",
+  "history.voiceStrength": "{track} · amount {from} → {to} %",
   "mixer.muteSets": "Mute sets ▾",
   "menu.muteSets": "Mute sets",
   "mixer.muteSetSave": "Keep the current mutes…",
@@ -1897,6 +1914,8 @@ export const enStepNames: Record<StepName["kind"], string> = {
   moveLyric: "Move a lyric line",
   deleteLyric: "Delete a lyric line",
   pasteLyrics: "Paste lyrics",
+  setVoicePreset: "Choose the voice",
+  setVoiceStrength: "Change the voice amount",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

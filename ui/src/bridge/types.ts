@@ -304,3 +304,7 @@ export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./genera
 export type { KnobTarget } from "./generated/KnobTarget";
 export type { KnobTieName } from "./generated/KnobTieName";
 export type { KnobTieView } from "./generated/KnobTieView";
+// Round 13 V3: 「声の音 ▾」 of a vocal track's strip.
+export type { VoicePresetId } from "./generated/VoicePresetId";
+export type { VoicePresetView } from "./generated/VoicePresetView";
+export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./generated/voice";

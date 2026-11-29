@@ -157,6 +157,11 @@ impl Mixer {
     pub(super) fn previews(&self) -> &[Preview] {
         &self.previews
     }
+
+    /// For a drag that moves several values at once (「強さ」 of round 13 V3).
+    pub(super) fn previews_mut(&mut self) -> &mut Vec<Preview> {
+        &mut self.previews
+    }
 }
 
 pub(super) fn strip_id(strip: StripRef) -> StripId {

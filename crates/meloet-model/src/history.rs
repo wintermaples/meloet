@@ -631,6 +631,14 @@ pub enum StepKind {
         track: TrackId,
         slot: usize,
     },
+    /// 「声の音を選ぶ」 (round 13, V3): the choices are in the `Doc`s around the step.
+    SetVoicePreset {
+        track: TrackId,
+    },
+    /// 「声の音の強さを変える」 (round 13, V3).
+    SetVoiceStrength {
+        track: TrackId,
+    },
 }
 
 #[derive(Debug, Clone)]

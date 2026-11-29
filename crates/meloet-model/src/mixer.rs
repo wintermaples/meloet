@@ -180,6 +180,8 @@ pub struct Insert {
     /// down. `None`: its own sound, 「このトラック」. Only [`EffectKind::takes_key`] effects on
     /// a track have one ([`set_key`]).
     pub key: Option<TrackId>,
+    /// A voice preset put it (round 13, V3, `crate::voice`): another preset replaces it.
+    pub voice: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -199,6 +201,7 @@ impl Insert {
             },
             bypassed: false,
             key: None,
+            voice: false,
         }
     }
 
@@ -208,6 +211,7 @@ impl Insert {
             effect: InsertEffect::Plugin(plugin),
             bypassed: false,
             key: None,
+            voice: false,
         }
     }
 

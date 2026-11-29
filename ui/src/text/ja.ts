@@ -1594,6 +1594,23 @@ export const texts = {
   "mixer.master": e("マスター", "mock:F4-Mixer"),
   "mixer.output": e("出口 ・ {name}", "mock:F4-Mixer", { name: "ヘッドホン" }),
   "mixer.db": e("dB", "mock:F4-Mixer"),
+  // Round 13 V3: 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
+  // 「強さ」 under it while a preset is chosen (the value with param.value.percent).
+  "voice.title": e("声の音", "spec:3"),
+  "voice.open": e("▾", "spec:3"),
+  "voice.preset.none": e("なし", "spec:3"),
+  "voice.preset.clear": e("くっきり", "spec:3"),
+  "voice.preset.gentle": e("やさしく", "spec:3"),
+  "voice.preset.radio": e("ラジオ", "spec:3"),
+  "voice.preset.hall": e("広いホール", "spec:3"),
+  "voice.preset.rap": e("ラップ", "spec:3"),
+  "voice.changed": e("{name}（変えてあります）", "spec:3", { name: "くっきり" }),
+  "voice.strength": e("強さ", "spec:3"),
+  "msg.voiceNoRoom": e("インサートがいっぱいで、声の音を入れられません。インサートをあと {free} つ空けてください", "builder:2026-11-29", {
+    free: "1",
+  }),
+  "history.voice": e("{track} ・ {preset}", "builder:2026-11-29", { track: "6 歌", preset: "くっきり" }),
+  "history.voiceStrength": e("{track} ・ 強さ {from} → {to} %", "builder:2026-11-29", { track: "6 歌", from: "60", to: "85" }),
   // Mute sets (B-97-3, B-97-5): 「ミュートのセット ▾」 at the head of the mixer band, its list, the name box and what Enter does in it.
   "mixer.muteSets": e("ミュートのセット ▾", "builder:2026-11-24"),
   "menu.muteSets": e("ミュートのセット", "builder:2026-11-24"),
@@ -3338,6 +3355,9 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   moveLyric: e("歌詞を動かす", "user:2026-11-29"),
   deleteLyric: e("歌詞を消す", "user:2026-11-29"),
   pasteLyrics: e("歌詞を貼る", "user:2026-11-29"),
+  // Round 13 V3 (the round's rules in spec 3, which the owner chose).
+  setVoicePreset: e("声の音を選ぶ", "user:2026-11-29"),
+  setVoiceStrength: e("声の音の強さを変える", "user:2026-11-29"),
 };
 
 export interface Term {

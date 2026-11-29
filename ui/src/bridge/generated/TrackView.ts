@@ -8,6 +8,7 @@ import type { PluginKeyName } from "./PluginKeyName";
 import type { SoundView } from "./SoundView";
 import type { StandIn } from "./StandIn";
 import type { TrackKindView } from "./TrackKindView";
+import type { VoicePresetView } from "./VoicePresetView";
 
 export type TrackView = { 
 /**
@@ -93,4 +94,8 @@ arp: Arp,
  * 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
  * values of a drag are not in here). `None` for a keys track.
  */
-monitorEffects: MonitorEffects | null, };
+monitorEffects: MonitorEffects | null, 
+/**
+ * 「声の音 ▾」 of a vocal track; `None` for a keys track.
+ */
+voice: VoicePresetView | null, };

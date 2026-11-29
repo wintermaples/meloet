@@ -30,6 +30,7 @@ mod r13_p3;
 mod r13_p5;
 mod r13_v1;
 mod r13_v2;
+mod r13_v3;
 mod r13_v5;
 mod take;
 mod telemetry;
@@ -93,6 +94,7 @@ pub use r13_p11::{
 };
 pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
 pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
+pub use r13_v3::{VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoicePresetView};
 pub use r13_v5::{
     FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, PitchFix, VOICE_BLOB_LEN, VOICE_HEADER_LEN,
     VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
@@ -1963,6 +1965,28 @@ pub enum Command {
     SetReference {
         on: bool,
     },
+    // round 13 V3
+    /// 「声の音 ▾」 of a vocal track's strip: the inserts a voice preset put go, and with
+    /// `preset` its chain of built-in effects goes into the first slots, at the track's 「強さ」
+    /// (`VOICE_STRENGTH_DEFAULT` when none was chosen), the person's inserts after it in their
+    /// order; `None` is 「なし」. One step (「声の音を選ぶ」). When the chain and the person's
+    /// inserts do not fit: `StatusMessage::VoiceNoRoom`. Nothing for a keys track, when it is so
+    /// already, and while counting in or recording.
+    SetVoicePreset {
+        track: u32,
+        preset: Option<VoicePresetId>,
+    },
+    // round 13 V3
+    /// 「強さ」 of the chosen preset, 0..=`VOICE_STRENGTH_MAX` percent, as the mixer's drags
+    /// (`commit` as in `SetGain`; Esc: `CancelMixPreview`): the parameters of the preset's
+    /// inserts move as `meloet_model::voice` scales them, but one changed by hand and one a
+    /// lane moves. Release is one step (「声の音の強さを変える」). Nothing with no preset
+    /// chosen, for a keys track, and while counting in or recording.
+    SetVoiceStrength {
+        track: u32,
+        strength: u8,
+        commit: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2628,6 +2652,9 @@ pub struct TrackView {
     /// 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
     /// values of a drag are not in here). `None` for a keys track.
     pub monitor_effects: Option<MonitorEffects>,
+    // round 13 V3
+    /// 「声の音 ▾」 of a vocal track; `None` for a keys track.
+    pub voice: Option<VoicePresetView>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.
@@ -4408,6 +4435,12 @@ pub enum StatusMessage {
     /// P3 the file is there and does not read as audio.
     ReferenceUnreadable {
         file: String,
+    },
+    // round 13 V3
+    /// `Command::SetVoicePreset`: the chain and the person's inserts do not fit in the slots;
+    /// `free` more slots are to be emptied. Nothing changed.
+    VoiceNoRoom {
+        free: u8,
     },
 }
 

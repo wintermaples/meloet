@@ -3098,6 +3098,7 @@ mod timeline;
 mod tracks;
 pub(crate) mod vocal;
 mod voice;
+pub(crate) mod voice_preset;
 pub(crate) mod wave3;
 mod windows;
 

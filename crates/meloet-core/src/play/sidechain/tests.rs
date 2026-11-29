@@ -34,6 +34,7 @@ fn keyed_song(m: &mut Model) {
             automation: Vec::new(),
             arp: Default::default(),
             knobs: Default::default(),
+            voice: None,
         }));
     }
     crate::songfile::renumber_inserts(&mut song.doc);

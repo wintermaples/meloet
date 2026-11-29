@@ -811,6 +811,8 @@
         return plain("msg.presetLanesKept", { count: m.count });
       case "tooManyPresets":
         return plain("msg.tooManyPresets", { effect: t(`effect.${m.effect}`), max: PRESETS_PER_EFFECT });
+      case "voiceNoRoom":
+        return plain("msg.voiceNoRoom", { free: m.free });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

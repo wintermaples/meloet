@@ -410,6 +410,9 @@ BOARDS = {
     "r13V1": None,
     "r13V1Edit": None,
     "r13V1Paste": None,
+    # Round 13 V3: 「声の音 ▾」 and 「強さ」 on the vocal tracks of the mixer, and the list opened.
+    "r13V3": None,
+    "r13V3Menu": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 TYPE_KEY_FILTER = """
@@ -996,6 +999,7 @@ CLICKS = {
     "drumRollRowHover": ("drumRoll", hover_row('.drum-name[data-key="39"]', 240)),
     "pianoRollKeyHover": ("pianoRoll", 'mouse:document.querySelector(\'.key-name[data-key="62"]\')'),
     "pianoRollRows8": ("pianoRoll", '[data-test="pr-row-zoom-out"]'),
+    "r13V3Menu": ("r13V3", '[data-test="mixer-voice-button"]'),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]
@@ -1247,6 +1251,8 @@ ONLY = {
     "menuTrackMuteSets": [(1280, 800, 100), (1280, 800, 125)],
     "menuTrackMuteSetsSaving": [(1280, 800, 125)],
     "historyMuteSets": [(1280, 800, 100)],
+    "r13V3": [(1280, 800, 100)],
+    "r13V3Menu": [(1280, 800, 100)],
 }
 scenes = args[1:] or list(BOARDS)
 

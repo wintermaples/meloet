@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BarSpan, ControlKind, EffectKind, EffectName, KnobTieName, LaneName, SendBus, SoundKnob,
-    SoundName, TrackRef, VocalInput,
+    SoundName, TrackRef, VocalInput, VoicePresetId,
 };
 
 /// The section `history`.
@@ -263,6 +263,11 @@ pub enum StepName {
     // round 13 P2
     /// `Command::SetKey`: 「下げる音を変える」, at the insert's track.
     SetKey,
+    // round 13 V3
+    /// `Command::SetVoicePreset`.
+    SetVoicePreset,
+    /// `Command::SetVoiceStrength`.
+    SetVoiceStrength,
 }
 
 impl StepName {
@@ -398,6 +403,8 @@ impl StepName {
             PasteLyrics,
             FixPitch,
             SetKey,
+            SetVoicePreset,
+            SetVoiceStrength,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -520,7 +527,9 @@ impl StepName {
                 | FixPitch
                 | AssignKnob
                 | RemoveKnob
-                | SetKey => {}
+                | SetKey
+                | SetVoicePreset
+                | SetVoiceStrength => {}
             }
         }
         all
@@ -718,6 +727,18 @@ pub enum StepWhat {
     /// 「CC 21 → 2 歌 の音量」 (`StepName::AssignKnob`, `StepName::RemoveKnob`).
     Knob {
         tie: KnobTieName,
+    },
+    // round 13 V3
+    /// `StepName::SetVoicePreset`: "6 歌 ・ くっきり"; `None` is 「なし」.
+    Voice {
+        track: TrackRef,
+        preset: Option<VoicePresetId>,
+    },
+    /// `StepName::SetVoiceStrength`: "6 歌 ・ 60 → 85 %".
+    VoiceStrength {
+        track: TrackRef,
+        from: u8,
+        to: u8,
     },
 }
 

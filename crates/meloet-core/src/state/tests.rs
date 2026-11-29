@@ -204,6 +204,7 @@ fn a_new_song() {
             clips: vec![],
             arp: Default::default(),
             monitor_effects: None,
+            voice: None,
         }]
     );
     assert!(state.library.pack_missing);

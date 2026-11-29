@@ -664,6 +664,7 @@ fn add_track_of(
             automation: Vec::new(),
             arp: Arp::default(),
             knobs: SoundKnobs::default(),
+            voice: None,
         }),
     );
     doc.next_id = ids.0;

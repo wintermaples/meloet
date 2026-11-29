@@ -3,7 +3,7 @@
      Insert reorder (spec 3 (86-2)): hold a filled slot and move it up or down. An accent line where it goes in; release sends one MoveInsert; Esc cancels. Only inside the same strip. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { InsertView, StripRef } from "../../bridge";
+  import type { InsertView, StripRef, VoicePresetView } from "../../bridge";
   import { INSERT_SLOTS } from "../../bridge/types";
   import { glSlot, type MeterSource } from "../../gl/slot";
   import { term, tip } from "../../lib/tip.svelte";
@@ -22,6 +22,7 @@
   import { faderControl } from "./control.svelte";
   import { FADER_MIN, faderText } from "./scale";
   import SendBar from "./SendBar.svelte";
+  import VoicePreset from "./VoicePreset.svelte";
   import { askIf, askLive, coverIf, whenSeen } from "../automation/coverIf";
   import type { StripAuto } from "../automation/laneValue";
 
@@ -68,8 +69,11 @@
     arp?: Toggle | null;
     /** The newest value while a lane moves the volume (only for the fader value text; changes every frame). undefined when not moving. */
     live?: { gainDb?: number | null };
+    /** Round 13 V3: 「声の音 ▾」 of a vocal track, and the rows every strip keeps for it above the inserts (0 to 2). */
+    voice?: VoicePresetView | null;
+    voiceRows?: number;
   }
-  let { strip, mark, name, color, frame, slots, selectedSlot, windowSlots = [], sends, pan, gainDb, meter, mute, solo, arm, auto = null, live = {}, arp = null }: Props =
+  let { strip, mark, name, color, frame, slots, selectedSlot, windowSlots = [], sends, pan, gainDb, meter, mute, solo, arm, auto = null, live = {}, arp = null, voice = null, voiceRows = 0 }: Props =
     $props();
   const moving = $derived(auto?.gain === "moving");
   // What lanes move (docs/architecture.md 7 "The Region collected during layout").
@@ -194,6 +198,7 @@
   {:else}
     <div class="frame" data-test="mixer-frame"><span class="cut">{frame.text}</span></div>
   {/if}
+  <VoicePreset track={strip.kind === "track" ? strip.id : null} {voice} rows={voiceRows} />
   <div class="group" bind:this={group} onclickcapture={swallowClick} onpointermove={slotMove} onpointerup={slotUp} onpointercancel={endPress} role="presentation">
     <span class="m-lbl" use:term={"インサート"}>{t("mixer.inserts")}</span>
     {#each slots as view, slot (slot)}

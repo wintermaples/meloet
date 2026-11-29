@@ -179,6 +179,13 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       return t("history.lines", { count: what.count });
     case "knob":
       return knobTieText(what.tie, ctx);
+    case "voice":
+      return t("history.voice", {
+        track: trackLabel(what.track),
+        preset: what.preset === null ? t("voice.preset.none") : t(`voice.preset.${what.preset}`),
+      });
+    case "voiceStrength":
+      return t("history.voiceStrength", { track: trackLabel(what.track), from: String(what.from), to: String(what.to) });
   }
 }
 
@@ -211,6 +218,13 @@ export function rowWhatText(row: HistoryRow, ctx: StepContext): string | null {
   if (row.place?.kind === "track" && row.what.kind === "soundReplaced")
     return t("history.change", { from: soundNameText(row.what.from), to: soundNameText(row.what.to) });
   if (row.place?.kind === "track" && row.what.kind === "track" && row.what.track.number === row.place.track.number) return null;
+  if (row.place?.kind === "track" && row.what.kind === "voice") return row.what.preset === null ? t("voice.preset.none") : t(`voice.preset.${row.what.preset}`);
+  if (row.place?.kind === "track" && row.what.kind === "voiceStrength")
+    return t("history.changeAt", {
+      place: t("voice.strength"),
+      from: String(row.what.from),
+      to: t("param.value.percent", { value: String(row.what.to) }),
+    });
   if (row.place?.kind === "track" && row.what.kind === "soundKnob")
     return t("history.changeAt", {
       place: t(`knob.${row.what.knob}`),

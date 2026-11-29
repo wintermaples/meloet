@@ -283,6 +283,8 @@ fn every_step_kind() -> Vec<StepKind> {
         AssignKnob { channel: 0, cc: 21 },
         RemoveKnob { channel: 0, cc: 21 },
         SetKey { track, slot: 0 },
+        SetVoicePreset { track },
+        SetVoiceStrength { track },
     ];
     for kind in &all {
         match kind {
@@ -412,7 +414,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | PasteLyrics { .. }
             | AssignKnob { .. }
             | RemoveKnob { .. }
-            | SetKey { .. } => {}
+            | SetKey { .. }
+            | SetVoicePreset { .. }
+            | SetVoiceStrength { .. } => {}
         }
     }
     all

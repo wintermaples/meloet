@@ -2801,6 +2801,17 @@ impl Model {
             Command::ChooseReference => self.choose_reference(effects),
             Command::RemoveReference => self.remove_reference(),
             Command::SetReference { on } => self.set_reference_on(on),
+            // round 13 V3
+            Command::SetVoicePreset { track, preset } => {
+                self.say(|p| p.set_voice_preset(track, preset, effects));
+            }
+            Command::SetVoiceStrength {
+                track,
+                strength,
+                commit,
+            } => self
+                .play
+                .set_voice_strength(track, strength, commit, effects),
         }
         None
     }
@@ -3733,6 +3744,7 @@ fn song_view(
                     clips: play.clips_of(t.id),
                     arp: crate::play::wave3::arp_view(&t.arp),
                     monitor_effects: play.monitor_effects_view(t.id),
+                    voice: crate::play::voice_preset::voice_view(t),
                 }
             })
             .collect(),

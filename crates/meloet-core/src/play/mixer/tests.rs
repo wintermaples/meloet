@@ -519,6 +519,7 @@ fn passed_by(m: &Model, strip: StripRef) -> [bool; 4] {
         StripRef::Return { bus: SendBus::A } => song.returns[0].slots.clone(),
         StripRef::Return { bus: SendBus::B } => song.returns[1].slots.clone(),
         StripRef::Master => song.master.slots,
+        StripRef::Folder { id } => song.folders.into_iter().find(|f| f.id == id).unwrap().slots,
     };
     slots.map(|slot| slot.is_some_and(|i| i.bypassed))
 }

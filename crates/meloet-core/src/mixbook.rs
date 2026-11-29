@@ -22,6 +22,8 @@ struct Strip {
     arp: Option<Arp>,
     /// The seat each slot hears in place of its own sound (round 13 P2).
     keys: [Option<usize>; INSERT_SLOTS],
+    /// The bus of the folder the track on the seat goes to (round 13 P1).
+    folder: Option<usize>,
 }
 
 /// What the engine was told about each strip, to tell an engine made anew.
@@ -97,6 +99,13 @@ impl MixBook {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
                 strip.arp = Some(*arp);
             }
+            EngineOp::TrackFolder { seat, folder } => {
+                let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
+                strip.folder = *folder;
+            }
+            EngineOp::ClearFolder { folder } => {
+                self.strips.remove(&StripSeat::Folder(*folder));
+            }
             // The engine empties the strip with the seat. Not a mixer op: the seats see it.
             EngineOp::ClearSeat { seat } => {
                 self.strips.remove(&StripSeat::Track(*seat));
@@ -150,6 +159,12 @@ impl MixBook {
                     });
                 }
             }
+            if let (StripSeat::Track(seat), Some(_)) = (strip, s.folder) {
+                ops.push(EngineOp::TrackFolder {
+                    seat,
+                    folder: s.folder,
+                });
+            }
         }
         ops
     }
@@ -160,6 +175,7 @@ pub(crate) fn mix_strip(strip: StripSeat) -> MixStrip {
         StripSeat::Track(seat) => MixStrip::Track(seat),
         StripSeat::Return(bus) => MixStrip::Return(bus.index()),
         StripSeat::Master => MixStrip::Master,
+        StripSeat::Folder(seat) => MixStrip::Folder(seat),
     }
 }
 
@@ -220,6 +236,11 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             slot,
             source,
         },
+        EngineOp::TrackFolder { seat, folder } => EngineCommand::SetTrackFolder {
+            track: seat,
+            folder,
+        },
+        EngineOp::ClearFolder { folder } => EngineCommand::ClearFolder { folder },
         _ => return None,
     })
 }

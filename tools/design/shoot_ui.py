@@ -366,6 +366,9 @@ BOARDS = {
     # Round 13 P2: 「何の音で下げるか」 at the head of a compressor's parameters, and its list (no mock).
     "r13P2": None,
     "r13P2Menu": None,
+    # Round 13 P1: folders in the arrange (one open, one folded with its clips thin) and their bus strips in the mixer (no mock).
+    "r13P1": None,
+    "r13P1Mixer": None,
     # Round 12 E3: the knobs of a built-in sound, and of a drum kit with two rows disabled (no mock).
     "paramsSoundKnobs": None,
     "paramsSoundDrums": None,
@@ -1132,6 +1135,8 @@ ONLY = {
     "paramsSaturation": [(1280, 800, 100)],
     "r13P2": [(1280, 800, 100)],
     "r13P2Menu": [(1280, 800, 100)],
+    "r13P1": [(1280, 800, 100)],
+    "r13P1Mixer": [(1280, 800, 100)],
     "paramsSoundKnobs": [(1280, 800, 100), (1280, 800, 125)],
     "paramsSoundDrums": [(1280, 800, 100)],
     "mixerMuteSets": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],

@@ -48,6 +48,7 @@ pub(super) fn strip_ref(strip: StripId) -> StripRef {
         StripId::Return(Bus::A) => StripRef::Return { bus: SendBus::A },
         StripId::Return(Bus::B) => StripRef::Return { bus: SendBus::B },
         StripId::Master => StripRef::Master,
+        StripId::Folder(f) => StripRef::Folder { id: f.0 },
     }
 }
 
@@ -465,6 +466,8 @@ impl Tools {
                 )
             }
             StripId::Master => return Ok(failed("the master has no mute")),
+            // The AI names no folder (round 13 P1): `strip_of` never gives one.
+            StripId::Folder(_) => return Ok(failed("give `track` or `bus`, one of them")),
         };
         if muted == args.on {
             return Ok(self.no_change().await);

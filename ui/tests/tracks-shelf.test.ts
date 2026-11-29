@@ -296,7 +296,7 @@ describe("track head (mock R6-Tracks, R7-Arrange6)", () => {
     pointer(heads()[4]!, "pointermove", 302);
     pointer(heads()[4]!, "pointerup", 302);
     expect(app.sent).toEqual([
-      { type: "moveTrack", track: 11, to: 2 },
+      { type: "placeTrack", track: 11, to: 2, folder: null },
       { type: "selectTrack", track: 15, fromArm: false },
     ]);
   });

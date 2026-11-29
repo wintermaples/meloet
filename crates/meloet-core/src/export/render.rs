@@ -223,7 +223,9 @@ impl ExportEngine {
             | EngineOp::Param { .. }
             | EngineOp::Bypass { .. }
             | EngineOp::MoveInsert { .. }
-            | EngineOp::Key { .. }) => {
+            | EngineOp::Key { .. }
+            | EngineOp::TrackFolder { .. }
+            | EngineOp::ClearFolder { .. }) => {
                 if let Some(command) = mixbook::command(&op) {
                     self.push(command);
                 }

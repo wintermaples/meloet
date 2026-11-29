@@ -324,6 +324,17 @@ pub enum EngineOp {
     KeyOnly {
         tracks: Vec<usize>,
     },
+    // round 13 P1
+    /// Where the sound of the track on `seat` goes after its strip: the bus `folder` of a
+    /// folder, or the master (`None`).
+    TrackFolder {
+        seat: usize,
+        folder: Option<usize>,
+    },
+    /// The folder of bus `folder` is gone: the bus is a new one again.
+    ClearFolder {
+        folder: usize,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -332,6 +343,9 @@ pub enum StripSeat {
     Track(usize),
     Return(Bus),
     Master,
+    // round 13 P1
+    /// The engine's bus of a folder (`Play::folder_seats`).
+    Folder(usize),
 }
 
 /// Selected notes and control points: indexes, in order, into the notes and the controls of
@@ -2983,6 +2997,7 @@ mod bulk;
 mod buttons;
 mod clips;
 mod comp;
+mod folders;
 mod history;
 pub mod keynames;
 mod mix;

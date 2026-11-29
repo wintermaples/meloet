@@ -78,6 +78,8 @@ export interface Telemetry {
   lufsIntegrated: number | null;
   /** M3 「トゥルーピーク」: dBTP, the highest since the play started; null when there is none. */
   truePeakDb: number | null;
+  /** Round 13 P1: left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
+  folderPeaks?: Float32Array;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -95,7 +97,9 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   }
   const tracks = view.getUint16(2, true);
   const micCount = view.getUint16(88, true);
-  const expected = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const folderCount = view.getUint16(90, true);
+  const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const expected = foldersAt + 8 * folderCount;
   if (view.byteLength !== expected) {
     throw new Error(`telemetry is ${view.byteLength} bytes, expected ${expected}`);
   }
@@ -118,6 +122,8 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
       stereo: (micFlags & 2) !== 0,
     });
   }
+  const folderPeaks = new Float32Array(2 * folderCount);
+  for (let i = 0; i < folderPeaks.length; i++) folderPeaks[i] = view.getFloat32(foldersAt + 4 * i, true);
   const hundredths = (at: number): number | null => {
     const v = view.getInt16(at, true);
     return v === TELEMETRY_NO_VALUE ? null : v / 100;
@@ -159,6 +165,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     lufsShort: hundredths(92),
     lufsIntegrated: hundredths(94),
     truePeakDb: hundredths(96),
+    folderPeaks,
   };
 }
 

@@ -262,6 +262,28 @@ fn every_step_kind() -> Vec<StepKind> {
         SetClipTune { clip },
         SetPluginOutput { track },
         SetKey { track, slot: 0 },
+        GroupTracks {
+            folder: meloet_model::FolderId(90),
+            count: 2,
+        },
+        Ungroup {
+            folder: meloet_model::FolderId(90),
+        },
+        IntoFolder {
+            track,
+            folder: meloet_model::FolderId(90),
+        },
+        OutOfFolder {
+            track,
+            folder: meloet_model::FolderId(90),
+        },
+        RenameFolder {
+            folder: meloet_model::FolderId(90),
+        },
+        MuteFolder {
+            folder: meloet_model::FolderId(90),
+            muted: true,
+        },
     ];
     for kind in &all {
         match kind {
@@ -378,7 +400,13 @@ fn every_step_kind() -> Vec<StepKind> {
             | ClearComp { .. }
             | SetClipTune { .. }
             | SetPluginOutput { .. }
-            | SetKey { .. } => {}
+            | SetKey { .. }
+            | GroupTracks { .. }
+            | Ungroup { .. }
+            | IntoFolder { .. }
+            | OutOfFolder { .. }
+            | RenameFolder { .. }
+            | MuteFolder { .. } => {}
         }
     }
     all

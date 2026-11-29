@@ -17,6 +17,8 @@ pub(crate) mod analysis;
 #[cfg(test)]
 pub(crate) mod fixture;
 #[cfg(test)]
+mod folder_tests;
+#[cfg(test)]
 mod info_tests;
 pub(crate) mod job;
 #[cfg(test)]

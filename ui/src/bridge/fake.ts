@@ -28,6 +28,7 @@ import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUr
 import { fakeFadeOut } from "./fakeFade";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeKeyChoices, reduceKey } from "./fakeP2";
+import { fakeFolder, reduceFolders } from "./fakeP1";
 import {
   CLIP_CENTS_MAX,
   TUNE_STRENGTH_MAX,
@@ -583,6 +584,7 @@ export function fakeState(): AppState {
       loopOn: false,
       file: "neverSaved",
       muteSets: [],
+      folders: [],
     },
     timeline: {
       tempoBpm: 96,
@@ -707,6 +709,8 @@ export interface FakeMeters {
   lufsShort?: number | null;
   lufsIntegrated?: number | null;
   truePeakDb?: number | null;
+  /** Round 13 P1: the folders' buses, in the order of `SongView.folders`. */
+  folders?: [number, number][];
 }
 
 interface Scene {
@@ -2006,6 +2010,22 @@ SCENES.r13P2 = {
   bands: ["mixer", "params"],
   meters: QUIET,
 };
+// Round 13 P1 (no mock): 「リズム」 holds 2 ベース and 3 ドラム (open; its bus has a compressor and is 3 dB down); 「うわもの」 holds
+// 4 パッド and 5 シンセ, folded: its row shows their clips thin. The mixer has the two bus strips left of the returns, with meters.
+function r13P1Song(s: AppState): void {
+    mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+    s.params = { selected: null, clips: null };
+    const [, bass, drums, pad, synth] = s.song.tracks.map((t) => t.id);
+    const comp = firstInsert("compressor");
+    s.song.folders = [
+      fakeFolder(901, "リズム", [bass!, drums!], { gainDb: -3, slots: builtinSlots(comp, 950) }),
+      fakeFolder(902, "うわもの", [pad!, synth!], { folded: true, soloed: false, pan: 10 }),
+    ];
+    s.transport.state = "playing";
+}
+const R13P1_METERS: FakeMeters = { ...MIXER_METERS, folders: [[dbfs(-6), dbfs(-7.5)], [dbfs(-14), dbfs(-15)]] };
+SCENES.r13P1 = { setup: r13P1Song, bands: [], meters: R13P1_METERS };
+SCENES.r13P1Mixer = { setup: r13P1Song, bands: ["mixer"], meters: R13P1_METERS };
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
@@ -4793,7 +4813,9 @@ export function encodeTelemetry(
 ): ArrayBuffer {
   const H = TELEMETRY_HEADER_LEN;
   const mics = m.mics ?? [];
-  const buf = new ArrayBuffer(H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length);
+  const folders = m.folders ?? [];
+  const foldersAt = H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length;
+  const buf = new ArrayBuffer(foldersAt + 8 * folders.length);
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
   v.setUint8(1, TELEMETRY_VERSION);
@@ -4820,6 +4842,8 @@ export function encodeTelemetry(
   }
   (m.returns ?? []).flat().forEach((peak, i) => v.setFloat32(72 + 4 * i, peak, true));
   v.setUint16(88, mics.length, true);
+  v.setUint16(90, folders.length, true);
+  folders.flat().forEach((peak, i) => v.setFloat32(foldersAt + 4 * i, peak, true));
   const hundredths = (db: number | null | undefined) => (db === null || db === undefined ? TELEMETRY_NO_VALUE : Math.round(db * 100));
   v.setInt16(92, hundredths(m.lufsShort), true);
   v.setInt16(94, hundredths(m.lufsIntegrated), true);
@@ -6136,7 +6160,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
         reduceArp(state, command) ??
         reduceMuteSets(state, command) ??
-        reduceKey(state, command);
+        reduceKey(state, command) ??
+        reduceFolders(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

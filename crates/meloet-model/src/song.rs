@@ -8,6 +8,7 @@ use crate::arp::Arp;
 use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, TrackKind};
 use crate::automation::{AutoTarget, Lane};
 use crate::chunked::ChunkedVec;
+use crate::folders::{Folder, FolderId};
 use crate::knobs::SoundKnobs;
 use crate::mixer::{self, Channel, Return, Sends};
 use crate::mute_sets::MuteSet;
@@ -369,6 +370,9 @@ pub struct Doc {
     pub audio: Arc<Vec<Arc<AudioSource>>>,
     /// The next clip, take, marker, insert or audio id to give out.
     pub next_id: u32,
+    // round 13 P1
+    /// The folders, in the order of their rows (that of their first tracks).
+    pub folders: Vec<Arc<Folder>>,
 }
 
 impl Doc {
@@ -407,6 +411,7 @@ impl Doc {
             master_lanes: Vec::new(),
             audio: Arc::default(),
             next_id: mixer::NEW_SONG_NEXT_ID,
+            folders: Vec::new(),
         }
     }
 
@@ -458,6 +463,10 @@ pub struct Session {
     pub folded_lanes: Vec<(TrackId, AutoTarget)>,
     /// The master's lane is folded. Saved with the song.
     pub master_lane_folded: bool,
+    // round 13 P1
+    /// The folders folded (▸): their tracks are not shown. Saved with the song; an id of a
+    /// folder the song does not have does nothing.
+    pub folded_folders: BTreeSet<FolderId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -496,6 +505,7 @@ impl Song {
                 soloed: BTreeSet::new(),
                 folded_lanes: Vec::new(),
                 master_lane_folded: false,
+                folded_folders: BTreeSet::new(),
             },
         }
     }

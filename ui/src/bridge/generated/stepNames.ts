@@ -108,5 +108,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "deleteMuteSet",
   "renameMuteSet",
   "batch",
-  "setKey"
+  "setKey",
+  "groupTracks",
+  "ungroupFolder",
+  "intoFolder",
+  "outOfFolder",
+  "renameFolder"
 ];

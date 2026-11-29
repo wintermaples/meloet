@@ -6,8 +6,8 @@ import { dialogInFront } from "../keys/front";
 import { headingOpen, rowIs, shelfModel, stepRow, type ShelfList, type ShelfModel, type ShelfRow } from "./shelfList";
 import { sameSound } from "./sounds";
 
-/** The id of the track whose name is being typed (`TrackView::id`). */
-export const trackEdit = $state({ renaming: null as number | null });
+/** The id of the track whose name is being typed (`TrackView::id`), and the tracks chosen with Shift + a press on their heads (round 13 P1; empty: only the selected one). */
+export const trackEdit = $state({ renaming: null as number | null, chosen: [] as number[] });
 
 export function startRename(track: number): void {
   trackEdit.renaming = track;

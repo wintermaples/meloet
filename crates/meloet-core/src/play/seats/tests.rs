@@ -115,6 +115,7 @@ pub(crate) struct FakeEngine {
     seats: Vec<Seat>,
     returns: [Strip; 2],
     master: Strip,
+    folders: Vec<Strip>,
     target: Option<usize>,
     silent: Vec<usize>,
     made: u32,
@@ -129,6 +130,7 @@ impl FakeEngine {
             seats: vec![Seat::default(); MAX_TRACKS + 1],
             returns: Default::default(),
             master: Strip::default(),
+            folders: vec![Strip::default(); meloet_engine::FOLDER_BUSES],
             target: Some(0),
             silent: Vec::new(),
             made: 0,
@@ -240,6 +242,7 @@ impl FakeEngine {
                 move_slot(&mut strip.inserts, from, to);
                 move_slot(&mut strip.bypassed, from, to);
             }
+            EngineOp::ClearFolder { folder } => self.folders[folder] = Strip::default(),
             _ => {}
         }
     }
@@ -249,6 +252,7 @@ impl FakeEngine {
             StripSeat::Track(seat) => &mut self.seats[seat].strip,
             StripSeat::Return(bus) => &mut self.returns[bus.index()],
             StripSeat::Master => &mut self.master,
+            StripSeat::Folder(seat) => &mut self.folders[seat],
         }
     }
 
@@ -258,6 +262,7 @@ impl FakeEngine {
             StripId::Track(track) => &self.seats[m.play().seats.of(track).unwrap()].strip,
             StripId::Return(bus) => &self.returns[bus.index()],
             StripId::Master => &self.master,
+            StripId::Folder(id) => &self.folders[m.play().mix_told.folder_seat(id).unwrap()],
         }
     }
 

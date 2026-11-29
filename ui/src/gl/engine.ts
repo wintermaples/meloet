@@ -659,6 +659,7 @@ export class Engine {
     if (source === "master") return MASTER_CHANNEL;
     if ("ret" in source) return source.ret === "a" ? RETURN_A_CHANNEL : RETURN_B_CHANNEL;
     if ("mic" in source) return this.levels.micChannel(source.mic);
+    if ("folder" in source) return this.levels.folderChannel(source.folder);
     const i = this.trackNumbers.indexOf(source.track);
     return i < 0 ? -1 : trackChannel(i);
   }

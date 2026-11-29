@@ -1551,6 +1551,8 @@ export const texts = {
     effect: "リバーブ",
   }),
   "mixer.returnOf": e("センド {bus} の戻り", "mock:F4-Mixer", { bus: "A" }),
+  // Round 13 P1: the slot of a folder's bus strip where a track has its instrument.
+  "mixer.folderOf": e("{count} トラック", "builder:2026-11-29", { count: "3" }),
   "mixer.master": e("マスター", "mock:F4-Mixer"),
   "mixer.output": e("出口 ・ {name}", "mock:F4-Mixer", { name: "ヘッドホン" }),
   "mixer.db": e("dB", "mock:F4-Mixer"),
@@ -1581,6 +1583,10 @@ export const texts = {
   "arrange.armShort": e("●", "mock:F-Empty"),
   // The 「帯」 button in the heading (spec 2) and the status line while its list is open (mock F8-FirstLane).
   "arrange.laneShort": e("帯", "spec:2"),
+  // Round 13 P1: ▾ / ▸ of a folder's row, and its name box.
+  "arrange.foldFolder": e("たたむ", "builder:2026-11-29"),
+  "arrange.unfoldFolder": e("ひらく", "builder:2026-11-29"),
+  "arrange.folderName": e("フォルダの名前", "builder:2026-11-29"),
   "status.laneAddOpen": e("{track} にオートメーションの帯を足します ・ えらぶと、帯がひらきます", "mock:F8-FirstLane", { track: "2 ベース" }),
   "arrange.addTrackKinds": e("音源 ・ 歌", "mock:F-Empty"),
   // The instrument name in the track head while auditioning a replacement.
@@ -2364,6 +2370,9 @@ export const texts = {
   "history.controlPoints": e("{control} ・ {count} 点", "spec:3", { control: "サステイン", count: "4" }),
   "history.color": e("{track} ・ 色 {color}", "spec:3", { track: "4 パッド", color: "3" }),
   "history.section": e("{name} ・ {bars} 小節", "builder:2026-11-24", { name: "A メロ", bars: "8" }),
+  // Round 13 P1: 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
+  "history.folder": e("{folder} ・ {count} トラック", "builder:2026-11-29", { folder: "ドラム", count: "3" }),
+  "history.trackFolder": e("{track} ・ {folder}", "builder:2026-11-29", { track: "3 ベース", folder: "ドラム" }),
   "history.soundReplaced": e("{track} ・ {from} → {to}", "spec:3", { track: "1 ピアノ", from: "グランドピアノ", to: "オルガン" }),
   // Input list of a vocal track (spec 3, the vocal track head).
   "vocal.input.mono1": e("入口 1 ・ モノ", "spec:3"),
@@ -2828,6 +2837,9 @@ export const texts = {
   // The 「トラック」 and 「ヘルプ」 rows of the menu bar (the menu bar of spec 3). Context menus use the same names.
   "menu.renameTrack": e("名前を変える", "spec:3"),
   "menu.duplicateTrack": e("トラックを複製", "user:2026-11-23"),
+  // Round 13 P1: a track's right-click (spec 3) and a folder row's right-click.
+  "menu.groupTracks": e("フォルダにまとめる", "user:2026-11-29"),
+  "menu.ungroupFolder": e("フォルダをほどく", "user:2026-11-29"),
   "menu.trackColor": e("色", "spec:3"),
   "menu.moveTrackUp": e("上へ動かす", "spec:3"),
   "menu.moveTrackDown": e("下へ動かす", "spec:3"),
@@ -3145,6 +3157,11 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   bypassEffect: e("エフェクトをとばす", "spec:3"),
   restoreEffect: e("エフェクトをもどす", "spec:3"),
   setKey: e("下げる音を変える", "user:2026-11-29"),
+  groupTracks: e("フォルダにまとめる", "user:2026-11-29"),
+  ungroupFolder: e("フォルダをほどく", "user:2026-11-29"),
+  intoFolder: e("フォルダに入れる", "user:2026-11-29"),
+  outOfFolder: e("フォルダから出す", "user:2026-11-29"),
+  renameFolder: e("フォルダの名前を変える", "user:2026-11-29"),
   setParam: e("{effect}の「{param}」を変える", "spec:3", { effect: "コンプレッサー", param: "しきい値" }),
   setPluginParam: e("{effect}の「{param}」を変える", "spec:3", { effect: "コンプレッサー", param: "しきい値" }),
   setGain: e("音量を変える", "spec:3"),

@@ -7,7 +7,10 @@
      Vocal tracks (spec 2 "Vocal track head"): the second line is 「入口 1 ・ モノ ▾」 and 「モニター」. The ● is set on its own, even when not selected.
      While the ● is on, the level bars show the incoming sound (mics in the meters).
      「帯」 to the left of M on the first line (spec 2 "「帯」 button in the head", spec 3 (94-9, 36-B), mock F8-FirstLane): a press opens the list to add a band.
-     While open, it is accent. The name area gets that much (24) narrower, and a name that does not fit ends in 「…」. -->
+     While open, it is accent. The name area gets that much (24) narrower, and a name that does not fit ends in 「…」.
+     Round 13 P1: a folder's row (▾ / ▸ and its name) is right above its first track; its tracks' heads have a gray.2 edge on the left. Folded,
+     its tracks have no heads. Shift + a press on a head chooses it too (or takes it out of what is chosen): 「フォルダにまとめる」 takes the
+     chosen tracks. A head dragged onto a folder's row or between its tracks goes into it; above its row or below its last track, out of it. -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import type { TrackView } from "../bridge";
@@ -21,7 +24,9 @@
   import { onDragCancel } from "./pianoroll/view.svelte";
   import { trackContextMenu, vocalInputRows } from "./trackMenu";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
-  import { moveSlotAt, openShelf, trackEdit } from "./tracks.svelte";
+  import { openShelf, trackEdit } from "./tracks.svelte";
+  import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
+  import type { FolderView } from "../bridge";
   import { arrangeRows, showsAddRow } from "./automation/autoGeom";
   import LaneAddRow from "./automation/LaneAddRow.svelte";
   import LaneHead from "./automation/LaneHead.svelte";
@@ -43,6 +48,9 @@
   const shelf = $derived(current.state!.shelf);
   const transport = $derived(current.state!.transport);
   const busy = $derived(transport.state === "recording" || transport.state === "countIn");
+  /** Round 13 P1: the tracks that have heads (not those of a folded folder) and the folders' rows. */
+  const folderLay = $derived(folderLayout(song.tracks, song.folders));
+  const rowTracks = $derived(folderLay.shown);
 
   /** The track whose dB is being typed (a double click on the dB opens the same field as the mixer fader's). */
   let typingGain = $state<number | null>(null);
@@ -112,7 +120,7 @@
 
   // ---- Press and reorder ----
 
-  let press: { id: number; from: number; y0: number; pointer: number; el: HTMLElement } | null = null;
+  let press: { id: number; from: number; y0: number; pointer: number; el: HTMLElement; shift: boolean } | null = null;
   let drag = $state<{ id: number; from: number; dy: number } | null>(null);
   /** A head is being dragged: the arrange does not scroll the rows under it with the wheel. */
   let { reordering = $bindable(false) }: { reordering?: boolean } = $props();
@@ -125,7 +133,7 @@
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);
   const rows = $derived(
     arrangeRows(
-      song.tracks,
+      rowTracks,
       current.state!.automation.folded,
       {
         trackH,
@@ -135,16 +143,28 @@
       },
       master,
       compRows,
+      folderLay.spots,
     ),
   );
-  const bounds = $derived([...rows.tops, rows.tracksHeight]);
-  const dropAt = (d: { from: number; dy: number }) => moveSlotAt(d.from, bounds, rows.tops[d.from]! + rows.heights[d.from]! / 2 + d.dy);
-  const slot = $derived(drag ? dropAt(drag) : null);
+  /** Where a head can be dropped: the tracks' rows (with what is under them) and the folders' rows, top first. */
+  const entries = $derived<DropEntry[]>(
+    [
+      ...rowTracks.map((track, i): DropEntry => ({ kind: "track", top: rows.tops[i]!, bottom: rows.bottoms[i]!, track })),
+      ...rows.folders.map((r): DropEntry => ({ kind: "folder", top: r.top, bottom: r.top + r.height, folder: r.folder })),
+    ].sort((a, b) => a.top - b.top),
+  );
+  const dropOf = (d: { from: number; dy: number }) => trackDrop(entries, rows.tops[d.from]! + rows.heights[d.from]! / 2 + d.dy, song.tracks, song.folders);
+  /** The `PlaceTrack` of a drag; null when it changes nothing. */
+  const placeFor = (d: { id: number; from: number; dy: number }) => {
+    const track = song.tracks.find((tr) => tr.id === d.id);
+    return track ? placeOf(dropOf(d), song.tracks.indexOf(track), track, song.folders) : null;
+  };
+  const drop = $derived(drag && placeFor(drag) ? dropOf(drag) : null);
 
   function headDown(e: PointerEvent, track: TrackView, at: number): void {
     if (e.button !== 0 || (e.target as Element | null)?.closest("button, input")) return;
     const el = e.currentTarget as HTMLElement;
-    press = { id: track.id, from: at, y0: e.clientY, pointer: e.pointerId, el };
+    press = { id: track.id, from: at, y0: e.clientY, pointer: e.pointerId, el, shift: e.shiftKey };
     el.setPointerCapture?.(e.pointerId);
   }
   function headMove(e: PointerEvent): void {
@@ -162,9 +182,15 @@
     const d = drag;
     endPress();
     if (d) {
-      const to = dropAt(d).to;
-      if (to !== d.from) send({ type: "moveTrack", track: d.id, to });
-    } else if (song.playTarget !== p.id) send({ type: "selectTrack", track: p.id, fromArm: false });
+      const place = placeFor(d);
+      if (place) send({ type: "placeTrack", track: d.id, to: place.to, folder: place.folder });
+    } else if (p.shift) {
+      const chosen = trackEdit.chosen.length > 0 ? trackEdit.chosen : song.playTarget === null ? [] : [song.playTarget];
+      trackEdit.chosen = chosen.includes(p.id) ? chosen.filter((id) => id !== p.id) : [...chosen, p.id];
+    } else {
+      trackEdit.chosen = [];
+      if (song.playTarget !== p.id) send({ type: "selectTrack", track: p.id, fromArm: false });
+    }
   }
   function endPress(): void {
     if (press?.el.hasPointerCapture?.(press.pointer)) press.el.releasePointerCapture(press.pointer);
@@ -186,7 +212,53 @@
     const select = song.playTarget !== track.id && !busy;
     if (select) send({ type: "selectTrack", track: track.id, fromArm: false });
     const armed = track.kind.kind === "keys" && song.keysTarget === track.id;
-    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed || select, send, shiftKey));
+    if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
+    const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
+    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed || select, send, shiftKey, chosen));
+  }
+
+  // ---- Folders (round 13 P1) ----
+
+  let folderField = $state<HTMLInputElement>();
+  let renamingFolder = $state<number | null>(null);
+  let folderDraft = $state("");
+  function startFolderRename(f: FolderView): void {
+    if (busy) return;
+    renamingFolder = f.id;
+    folderDraft = f.name;
+    void tick().then(() => {
+      folderField?.focus();
+      folderField?.select();
+    });
+  }
+  $effect(() => {
+    if (busy || (renamingFolder !== null && !song.folders.some((f) => f.id === renamingFolder))) renamingFolder = null;
+  });
+  function commitFolderName(f: FolderView): void {
+    renamingFolder = null;
+    const name = folderDraft.trim();
+    if (name !== "" && name !== f.name) send({ type: "renameFolder", folder: f.id, name });
+  }
+  function folderFieldKey(e: KeyboardEvent, f: FolderView): void {
+    if (e.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      commitFolderName(f);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      renamingFolder = null;
+    }
+  }
+  function folderContext(e: MouseEvent, f: FolderView): void {
+    e.preventDefault();
+    if (drag) return;
+    openContextMenu(e.clientX, e.clientY, [
+      { kind: "row", label: "menu.renameTrack", usable: !busy, run: () => startFolderRename(f) },
+      { kind: "separator" },
+      { kind: "row", label: "menu.ungroupFolder", usable: !busy, run: () => send({ type: "ungroupFolder", folder: f.id }) },
+    ]);
   }
 
   function replaceInstrument(track: TrackView): void {
@@ -221,12 +293,40 @@
   }
 </script>
 
+{#snippet folderHead(f: FolderView)}
+  <div class="folder-head" role="presentation" data-test="folder-head" oncontextmenu={(e) => folderContext(e, f)}>
+    <button
+      class="m-plain fold"
+      aria-expanded={!f.folded}
+      aria-label={t(f.folded ? "arrange.unfoldFolder" : "arrange.foldFolder")}
+      data-test="folder-fold"
+      onclick={() => send({ type: "foldFolder", folder: f.id, folded: !f.folded })}><span class="m-hi">{f.folded ? "▸" : "▾"}</span></button
+    >
+    {#if renamingFolder === f.id}
+      <input
+        class="name-field"
+        type="text"
+        aria-label={t("arrange.folderName")}
+        data-test="folder-name-field"
+        bind:this={folderField}
+        bind:value={folderDraft}
+        onkeydown={(e) => folderFieldKey(e, f)}
+        onblur={() => renamingFolder === f.id && commitFolderName(f)}
+      />
+    {:else}
+      <span class="m-hi folder-name" class:m-typable={!busy} role="presentation" data-test="folder-name" ondblclick={() => startFolderRename(f)}>{f.name}</span>
+    {/if}
+  </div>
+{/snippet}
+
 <div class="tracks">
-  {#each song.tracks as track, at (track.id)}
+  {#each rowTracks as track, at (track.id)}
     {@const lifted = drag?.id === track.id}
+    {#each folderLay.spots.filter((s) => s.at === at) as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
     <div
       class="track-head"
-      class:selected={song.playTarget === track.id}
+      class:selected={song.playTarget === track.id || trackEdit.chosen.includes(track.id)}
+      class:in-folder={folderOf(song.folders, track.id) !== undefined}
       class:lifted
       style:transform={lifted ? `translateY(${drag!.dy}px)` : null}
       style:height={rows.heights[at] !== trackH ? `${rows.heights[at]}px` : null}
@@ -394,6 +494,7 @@
     {/each}
     {#if showsAddRow(track)}<LaneAddRow {track} />{/if}
   {/each}
+  {#each folderLay.spots.filter((s) => s.at === rowTracks.length) as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
   {#if master && rows.master}
     {@const lane = master.lanes[0]!}
     {#if rows.master.folded}
@@ -418,8 +519,8 @@
       <LaneHead track={master} {lane} />
     {/if}
   {/if}
-  {#if slot && drag && slot.to !== drag.from}
-    <div class="insert" style:top="{bounds[slot.slot]}px" data-test="track-insert"></div>
+  {#if drop}
+    <div class="insert" class:inside={drop.folder !== null} style:top="{drop.lineY}px" data-test="track-insert"></div>
   {/if}
 </div>
 <div class="adds">
@@ -468,6 +569,34 @@
     display: flex;
     gap: var(--space-1);
     min-width: 0;
+  }
+  /* Round 13 P1: a folder's row, as the master's folded row; and the left edge of the heads of its tracks. */
+  .folder-head {
+    height: var(--size-row);
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    background: var(--color-gray-2);
+    border-bottom: var(--line-hair) solid var(--color-line-thin);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .folder-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fold {
+    flex-shrink: 0;
+  }
+  .track-head.in-folder {
+    border-left: var(--space-2) solid var(--color-gray-2);
+  }
+  /* Where it goes into a folder: the line starts after the folder's edge. */
+  .insert.inside {
+    left: var(--space-2);
   }
   .insert {
     position: absolute;

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::automation::{AutoTarget, drop_orphan_lanes, lower_volume_points};
 use crate::edit::{Edit, EditError, Ids, track_index, with_instrument};
 use crate::effects::{EffectKind, delay, reverb};
+use crate::folders::{Folder, FolderId};
 use crate::history::StepKind;
 use crate::instrument::{InstrumentGroup, PluginRef};
 use crate::song::{Doc, Track};
@@ -337,6 +338,9 @@ pub enum StripId {
     Track(TrackId),
     Return(Bus),
     Master,
+    // round 13 P1
+    /// The bus of a folder.
+    Folder(FolderId),
 }
 
 /// The sends of a track that is new (spec 3 Y9): piano and keys, pads and strings, and
@@ -387,6 +391,7 @@ impl Doc {
             StripId::Track(id) => self.track(id).map(|t| &t.channel),
             StripId::Return(bus) => Some(&self.returns[bus.index()].channel),
             StripId::Master => Some(&self.master),
+            StripId::Folder(id) => self.folder(id).map(|f| &f.channel),
         }
     }
 
@@ -420,6 +425,13 @@ fn with_channel(
             let mut master = Channel::clone(&doc.master);
             change(&mut master)?;
             new.master = Arc::new(master);
+        }
+        StripId::Folder(id) => {
+            let at =
+                (doc.folders.iter().position(|f| f.id == id)).ok_or(EditError::NoSuchFolder)?;
+            let mut folder = Folder::clone(&doc.folders[at]);
+            change(&mut folder.channel)?;
+            new.folders[at] = Arc::new(folder);
         }
     }
     Ok(new)
@@ -776,6 +788,13 @@ pub fn remove_missing(doc: &Doc, missing: Missing) -> Result<Edit, EditError> {
         let mut master = Channel::clone(&new.master);
         empty(&mut master);
         new.master = Arc::new(master);
+    }
+    for slot in &mut new.folders {
+        if slot.channel.inserts.iter().any(held) {
+            let mut folder = Folder::clone(slot);
+            empty(&mut folder.channel);
+            *slot = Arc::new(folder);
+        }
     }
     if tracks + inserts == 0 {
         return Err(EditError::Unchanged);

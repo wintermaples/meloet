@@ -150,6 +150,7 @@ pub fn bounce_track(
         crate::automation::set_resting(&mut new, from, AutoTarget::Mute, true);
     }
     new.tracks.insert(at, Arc::new(new_track));
+    crate::folders::join_below(&mut new, source_track.id, track);
     let mut table = doc.audio.as_ref().clone();
     table.push(source);
     new.audio = Arc::new(table);

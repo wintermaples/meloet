@@ -29,6 +29,7 @@ const placeText = (bar: number, beat: number) =>
 function stripText(strip: StripName, ctx: StepContext): string {
   if (strip.kind === "track") return trackLabel(strip.track);
   if (strip.kind === "master") return t("mixer.master");
+  if (strip.kind === "folder") return strip.folder.name;
   return stripName(ctx.song, { kind: "return", bus: strip.bus }, ctx.library);
 }
 
@@ -169,6 +170,10 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       });
     case "section":
       return t("history.section", { name: what.name, bars: what.bars });
+    case "folder":
+      return what.count === 0 ? what.folder.name : t("history.folder", { folder: what.folder.name, count: what.count });
+    case "trackFolder":
+      return t("history.trackFolder", { track: trackLabel(what.track), folder: what.folder.name });
   }
 }
 

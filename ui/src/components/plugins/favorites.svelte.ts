@@ -35,7 +35,9 @@ export type FavoriteBoxKind =
   /** 「名前を変える」 of a favorite's row. */
   | { kind: "rename"; id: number; from: string }
   /** 「新しく作る…」 of 「カテゴリを変える ▸」. */
-  | { kind: "category"; id: number };
+  | { kind: "category"; id: number }
+  /** 「カテゴリの名前を変える」 of a category heading of the shelf, over the heading. */
+  | { kind: "renameCategory"; from: string };
 
 export const favoriteBox = $state({ open: null as (FavoriteBoxKind & { at: BoxAt }) | null });
 
@@ -87,5 +89,26 @@ export function favoriteRowMenu(favorite: PluginFavoriteView, view: PluginFavori
     { kind: "row", label: "favorite.changeCategory", usable: true, sub: categories, run: () => {} },
     { kind: "separator" },
     { kind: "row", label: "favorite.delete", usable: true, run: () => send({ type: "deletePluginFavorite", id }) },
+  ];
+}
+
+/** The intent of Enter in the name box of 「カテゴリの名前を変える」; null for no name or the name it has. */
+export function renameCategoryCommand(from: string, draft: string): Command | null {
+  const to = favoriteText(draft, PLUGIN_FAVORITE_CATEGORY_MAX);
+  return to === null || to === from ? null : { type: "renamePluginFavoriteCategory", from, to };
+}
+
+/** The right-click menu of a category heading of the shelf's 「お気に入り」: 「カテゴリの名前を変える」, disabled on 「カテゴリなし」 (null).
+ * `box`: where the name box opens (over the heading). */
+export function categoryHeadingMenu(category: string | null, box: BoxAt): MenuEntry[] {
+  return [
+    {
+      kind: "row",
+      label: "favorite.renameCategory",
+      usable: category !== null,
+      run: () => {
+        if (category !== null) openFavoriteBox({ kind: "renameCategory", from: category }, box);
+      },
+    },
   ];
 }

@@ -2034,6 +2034,16 @@ pub enum Command {
     ToggleFolderSolo {
         folder: u32,
     },
+    // round 13 P11
+    /// 「カテゴリの名前を変える」 of a category heading of the shelf's 「お気に入り」 (not
+    /// 「カテゴリなし」): `to` as a category of `KeepPluginFavorite`. A name another category
+    /// has joins the two, the favorites of `from` going to the end of that one. Nothing for
+    /// a name that is no name, the name it has, or a category that is not there. Not a
+    /// step; works while counting in and recording.
+    RenamePluginFavoriteCategory {
+        from: String,
+        to: String,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

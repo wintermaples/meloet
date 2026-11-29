@@ -23,7 +23,7 @@
   import ScanStrip from "./plugins/ScanStrip.svelte";
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
   import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "./sounds";
-  import { favoriteRowMenu } from "./plugins/favorites.svelte";
+  import { categoryHeadingMenu, favoriteRowMenu } from "./plugins/favorites.svelte";
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
 
   const app = $derived(current.state!);
@@ -214,6 +214,12 @@
     e.preventDefault();
     const at = { x: e.clientX, y: e.clientY };
     openContextMenu(at.x, at.y, favoriteRowMenu(favorite, library.favorites, send, at));
+  }
+  /** A category heading of the kept plugins: the menu where the pointer is, the name box over the heading. */
+  function categoryMenu(e: MouseEvent, category: string | null): void {
+    e.preventDefault();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    openContextMenu(e.clientX, e.clientY, categoryHeadingMenu(category, { x: r.left, y: r.top }));
   }
   /** The mix of reverb and delay put on a track or the master starts at 30 % (spec 3 (86); the text is from mock F5-ShelfFx). */
   const mixStart = $derived.by(() => {
@@ -534,6 +540,7 @@
           class="m-plain group m-focus-in"
           class:sub={e.depth === 1}
           onclick={() => toggleHeading(e.id, library)}
+          oncontextmenu={e.category === undefined ? undefined : (ev) => categoryMenu(ev, e.category ?? null)}
           data-group={e.id}
           data-test="shelf-heading"
         >

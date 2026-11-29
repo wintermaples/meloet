@@ -67,6 +67,8 @@ export interface ShelfHeading {
   depth: 0 | 1;
   /** An SF2 file heading (format mark 「SF2」). */
   sf2: boolean;
+  /** A category heading of the plugins kept with their settings: its name, null for 「カテゴリなし」. */
+  category?: string | null;
 }
 
 /** The 「あとから入れたもの ・ 1」 row. */
@@ -224,7 +226,7 @@ export function shelfModel(
           (f): ShelfRow => ({ kind: "row", id: `fav:${f.id}`, sound: null, effect: null, name: f.name, builtin: false, number: null, plugin: null, added: true, favorite: f }),
         );
       shown += items.length;
-      group({ id, label, depth: 0, sf2: false }, items, all.length);
+      group({ id, label, depth: 0, sf2: false, category }, items, all.length);
     }
   }
 

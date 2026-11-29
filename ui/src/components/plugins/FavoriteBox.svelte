@@ -3,7 +3,8 @@
      「新しく作る…」, which turns the row into a field for the new name; 「カテゴリなし」 at first), 「残す」 and 「やめる」. Enter in a field is
      「残す」; Esc or a press outside closes it without sending; so does the slot's plugin going away.
      The same place holds the one-field boxes of a favorite's 「名前を変える」 and of 「新しく作る…」 in 「カテゴリを変える ▸」 (the look of the
-     mute set name box): Enter sends, Esc or leaving the field closes it. Only one in App. -->
+     mute set name box): Enter sends, Esc or leaving the field closes it. So does the box of 「カテゴリの名前を変える」 of a category heading of
+     the shelf, over the heading. Only one in App. -->
 <script lang="ts">
   import { tick } from "svelte";
   import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, type AppState, type PluginSlotRef } from "../../bridge";
@@ -11,7 +12,7 @@
   import { t } from "../../text";
   import Button from "../Button.svelte";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-  import { closeFavoriteBox, defaultFavoriteName, favoriteBox, favoriteText, keepCommand } from "./favorites.svelte";
+  import { closeFavoriteBox, defaultFavoriteName, favoriteBox, favoriteText, keepCommand, renameCategoryCommand } from "./favorites.svelte";
 
   const open = $derived(favoriteBox.open);
   const app = $derived(current.state);
@@ -39,7 +40,12 @@
     if (open === was) return;
     was = open;
     if (!open || !app) return;
-    name = open.kind === "keep" ? defaultFavoriteName(open.plugin, app.library.favorites.list) : open.kind === "rename" ? open.from : "";
+    name =
+      open.kind === "keep"
+        ? defaultFavoriteName(open.plugin, app.library.favorites.list)
+        : open.kind === "rename" || open.kind === "renameCategory"
+          ? open.from
+          : "";
     category = null;
     making = false;
     made = "";
@@ -68,7 +74,13 @@
 
   $effect(() => {
     if (!open || !app) return;
-    const gone = open.kind === "keep" ? !slotHasPlugin(app, open.slot) : !app.library.favorites.list.some((f) => f.id === open.id);
+    const favorites = app.library.favorites;
+    const gone =
+      open.kind === "keep"
+        ? !slotHasPlugin(app, open.slot)
+        : open.kind === "renameCategory"
+          ? !favorites.categories.includes(open.from)
+          : !favorites.list.some((f) => f.id === open.id);
     if (gone) closeFavoriteBox();
   });
 
@@ -131,6 +143,9 @@
     } else if (open.kind === "category") {
       const to = favoriteText(name, PLUGIN_FAVORITE_CATEGORY_MAX);
       if (to !== null) send({ type: "setPluginFavoriteCategory", id: open.id, category: to });
+    } else if (open.kind === "renameCategory") {
+      const command = renameCategoryCommand(open.from, name);
+      if (command) send(command);
     }
     closeFavoriteBox();
   }
@@ -207,7 +222,7 @@
           spellcheck="false"
           autocomplete="off"
           aria-label={t(open.kind === "rename" ? "favorite.nameLabel" : "favorite.categoryLabel")}
-          data-test={open.kind === "rename" ? "favorite-rename" : "favorite-category-name"}
+          data-test={open.kind === "rename" ? "favorite-rename" : open.kind === "renameCategory" ? "favorite-category-rename" : "favorite-category-name"}
           bind:this={first}
           bind:value={name}
           onkeydown={key}

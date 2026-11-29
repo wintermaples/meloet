@@ -148,6 +148,15 @@ impl Play {
         }
     }
 
+    /// `RenamePluginFavoriteCategory`.
+    pub fn rename_favorite_category(&mut self, from: &str, to: &str, effects: &mut Vec<Effect>) {
+        if let Some(to) = category_of(to)
+            && self.favorites.kept.rename_category(from, to)
+        {
+            self.favorites_changed(effects);
+        }
+    }
+
     /// `DeletePluginFavorite`. A row that was chosen stays tried or chosen, as its plugin.
     pub fn delete_favorite(&mut self, id: u32, effects: &mut Vec<Effect>) {
         if self.favorites.kept.remove(id) {

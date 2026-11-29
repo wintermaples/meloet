@@ -361,6 +361,9 @@ BOARDS = {
     "presetsNone": None,
     # Round 13 P11: the plugins kept with their settings in the shelf's 「お気に入り」, and the small window of 「設定ごとお気に入りに…」.
     "r13P11": None,
+    # The menu of a category heading and its name box over the heading (no mock).
+    "r13P11CategoryMenu": None,
+    "r13P11CategoryName": None,
     # Round 12 M2: 「音が大きすぎます」 with the limiter and without (the mock is in the same file).
     "tooLoudLimiter": None,
     "tooLoudOver": None,
@@ -518,6 +521,18 @@ await new Promise((r) => setTimeout(r, 100));
 await new Promise((r) => setTimeout(r, 300));
 """
 
+
+# Right-clicks the 「パッド」 heading of the shelf's 「お気に入り」 (the shelf on 「お気に入り」 first).
+CATEGORY_MENU = """
+const h = [...document.querySelectorAll('[data-test="shelf-heading"]')].find((b) => b.textContent.includes("パッド"));
+const r = h.getBoundingClientRect();
+h.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 60, clientY: r.top + 8 }));
+await new Promise((r) => setTimeout(r, 100));
+"""
+CATEGORY_NAME = CATEGORY_MENU + """
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("カテゴリの名前")).click();
+await new Promise((r) => setTimeout(r, 300));
+"""
 
 # Right-clicks "Aメロ" of the piano (bars 5–8) to open the clip's list (R5-Menus).
 CONTEXT_CLIP = """
@@ -989,6 +1004,8 @@ CLICKS = {
     "r13P2Menu": ("r13P2", '[data-test="param-key-button"]'),
     "presetsSaving": ("presets", ('[data-test="preset-button"]', '[data-test="preset-save"]')),
     "r13P11": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + KEEP_FAVORITE)),
+    "r13P11CategoryMenu": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + CATEGORY_MENU)),
+    "r13P11CategoryName": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + CATEGORY_NAME)),
     # P2 (round 12): 「ほかのトラックも見る」 on, then its list of tracks (the label shows at 1920x1080 100 %). Folded: where the label does not fit
     # (1280x800), only the ▾ is left and the switch is the first row of its list.
     "pianoRollGhost": ("pianoRollGhost", '[data-test="pr-ghost"]'),

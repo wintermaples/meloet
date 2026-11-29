@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, InsertRef, PluginFavoriteView } from "../src/bridge";
-import { PLUGIN_FAVORITE_NAME_MAX } from "../src/bridge";
+import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "../src/bridge";
 import { fakeScene, type FakeState } from "../src/bridge/fake";
 import { lv2Key } from "../src/bridge/fakeLibrary";
 import { reduceP11 } from "../src/bridge/fakeP11";
@@ -11,6 +11,7 @@ import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.sv
 import { insertMenu } from "../src/components/mixer/insertMenu";
 import FavoriteBox from "../src/components/plugins/FavoriteBox.svelte";
 import {
+  categoryHeadingMenu,
   closeFavoriteBox,
   defaultFavoriteName,
   favoriteBox,
@@ -18,6 +19,7 @@ import {
   favoriteText,
   keepCommand,
   openFavoriteBox,
+  renameCategoryCommand,
 } from "../src/components/plugins/favorites.svelte";
 import RightRail from "../src/components/RightRail.svelte";
 import { favoriteCount, shelfModel, type ShelfLook } from "../src/components/shelfList";
@@ -272,7 +274,106 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
   });
 });
 
+describe("「カテゴリの名前を変える」 of a category heading", () => {
+  it("the headings of the kept plugins carry their category; the others none", () => {
+    const s = scene("r13P11");
+    const headings = shelfModel("instruments", s.shelf, s.library, look()).entries.flatMap((e) => (e.kind === "heading" ? [[e.label, e.category]] : []));
+    expect(headings.slice(0, 4)).toEqual([
+      ["ベース", "ベース"],
+      ["パッド", "パッド"],
+      ["カテゴリなし", null],
+      ["最初から入っているもの", undefined],
+    ]);
+  });
+
+  it("the menu has the one row, disabled on 「カテゴリなし」; it opens the name box over the heading", () => {
+    const rows = categoryHeadingMenu("パッド", { x: 5, y: 6 });
+    expect(rows.map((r) => (r.kind === "row" ? [r.label, r.usable] : "-"))).toEqual([["favorite.renameCategory", true]]);
+    (rows[0] as MenuRow).run();
+    expect(favoriteBox.open).toEqual({ kind: "renameCategory", from: "パッド", at: { x: 5, y: 6 } });
+    closeFavoriteBox();
+    const none = categoryHeadingMenu(null, { x: 5, y: 6 });
+    expect((none[0] as MenuRow).usable).toBe(false);
+    (none[0] as MenuRow).run();
+    expect(favoriteBox.open).toBeNull();
+  });
+
+  it("a right-click on a category heading of the shelf opens it; not on the other headings", () => {
+    shelfUi.favoritesOnly = true;
+    show(RightRail, scene("r13P11"));
+    const heading = (label: string) => [...target.querySelectorAll("[data-test=shelf-heading]")].find((h) => text(h.querySelector(".group-name")) === label)!;
+    const click = (el: Element) => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 30, clientY: 40 }));
+    click(heading("パッド"));
+    flushSync();
+    expect(contextMenu.open?.entries.map((r) => (r.kind === "row" ? [r.label, r.usable] : "-"))).toEqual([["favorite.renameCategory", true]]);
+    contextMenu.open = null;
+    click(heading("カテゴリなし"));
+    flushSync();
+    expect(contextMenu.open?.entries.map((r) => (r.kind === "row" ? [r.label, r.usable] : "-"))).toEqual([["favorite.renameCategory", false]]);
+    contextMenu.open = null;
+    click(heading("最初から入っているもの"));
+    flushSync();
+    expect(contextMenu.open).toBeNull();
+  });
+
+  it("the new name as Rust takes it: trimmed, at most 40 characters; no name or the name it has is nothing", () => {
+    expect(renameCategoryCommand("パッド", " 広がる音 ")).toEqual({ type: "renamePluginFavoriteCategory", from: "パッド", to: "広がる音" });
+    expect(renameCategoryCommand("パッド", "   ")).toBeNull();
+    expect(renameCategoryCommand("パッド", " パッド")).toBeNull();
+    const long = renameCategoryCommand("パッド", "あ".repeat(50));
+    expect(long?.type === "renamePluginFavoriteCategory" && [...long.to]).toHaveLength(PLUGIN_FAVORITE_CATEGORY_MAX);
+  });
+
+  it("the name box starts with the name; Enter keeps a new one, Esc puts it back", () => {
+    show(FavoriteBox, scene("r13P11"));
+    openFavoriteBox({ kind: "renameCategory", from: "パッド" }, { x: 0, y: 0 });
+    flushSync();
+    const field = document.querySelector<HTMLInputElement>("[data-test=favorite-category-rename]")!;
+    expect(field.value).toBe("パッド");
+    expect(field.maxLength).toBe(PLUGIN_FAVORITE_CATEGORY_MAX);
+    const press = (el: HTMLInputElement, key: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press(field, "Enter");
+    flushSync();
+    expect(favoriteBox.open).toBeNull();
+    expect(app.sent).toEqual([]);
+
+    openFavoriteBox({ kind: "renameCategory", from: "パッド" }, { x: 0, y: 0 });
+    flushSync();
+    let again = document.querySelector<HTMLInputElement>("[data-test=favorite-category-rename]")!;
+    again.value = "広がる音";
+    again.dispatchEvent(new Event("input"));
+    press(again, "Escape");
+    flushSync();
+    expect(favoriteBox.open).toBeNull();
+    expect(app.sent).toEqual([]);
+
+    openFavoriteBox({ kind: "renameCategory", from: "パッド" }, { x: 0, y: 0 });
+    flushSync();
+    again = document.querySelector<HTMLInputElement>("[data-test=favorite-category-rename]")!;
+    expect(again.value, "put back").toBe("パッド");
+    again.value = "ベース";
+    again.dispatchEvent(new Event("input"));
+    press(again, "Enter");
+    flushSync();
+    expect(app.sent).toEqual([{ type: "renamePluginFavoriteCategory", from: "パッド", to: "ベース" }]);
+  });
+});
+
 describe("the fake", () => {
+  it("renames a category in its place, joins one of the same name at its end, and an empty name does nothing", () => {
+    const s = scene("r13P11");
+    const library = (changes: ReturnType<typeof reduceP11>) => (changes!.find((c) => c.section === "library")!.value as AppState["library"]).favorites;
+    const renamed = library(reduceP11(s, { type: "renamePluginFavoriteCategory", from: "ベース", to: " 低い音 " }));
+    expect(renamed.categories).toEqual(["低い音", "パッド", "歌"]);
+    expect(renamed.list.filter((f) => f.category === "低い音").map((f) => f.name)).toEqual(["Surge XT ・ 1", "太いベース"]);
+    const joined = library(reduceP11(s, { type: "renamePluginFavoriteCategory", from: "ベース", to: "パッド" }));
+    expect(joined.categories).toEqual(["パッド", "歌"]);
+    expect(joined.list.filter((f) => f.category === "パッド").map((f) => f.name)).toEqual(["やわらかいパッド", "Surge XT ・ 1", "太いベース"]);
+    expect(reduceP11(s, { type: "renamePluginFavoriteCategory", from: "ベース", to: "  " })).toEqual([]);
+    expect(reduceP11(s, { type: "renamePluginFavoriteCategory", from: "ない", to: "x" })).toEqual([]);
+  });
+
+
   it("keeps, chooses, moves and removes as Rust does", () => {
     const s = scene("r13P11");
     const slot = { kind: "insert", insert: { strip: { kind: "track", id: s.song.tracks[4]!.id }, slot: 0 } } as const;

@@ -1,7 +1,7 @@
 //! 「設定ごとお気に入りに…」 (round 13, P11): plugins kept with their whole state, which the
 //! shelf's 「お気に入り」 lists under category headings. `plugin-favorites.json` next to the
 //! settings: they belong to the PC, not to a song, and keeping, renaming, moving or removing
-//! one is no step.
+//! one, or renaming a category, is no step.
 //!
 //! The file: `{"version": 1, "categories": ["ベース"], "favorites": [{"name": "Surge XT ・ 1",
 //! "category": "ベース", "role": "instrument", "key": "vst3:…", "plugin": "Surge XT",
@@ -128,6 +128,36 @@ impl PluginFavorites {
         self.make(&category);
         self.list[at].category = category;
         self.prune();
+        true
+    }
+
+    /// Whether anything changed. A name another category has joins the two: the favorites
+    /// of `from` go, in their order, after the ones of `to`. Nothing for a category that is
+    /// not there or the name it has.
+    pub fn rename_category(&mut self, from: &str, to: String) -> bool {
+        let Some(at) = self.categories.iter().position(|c| c == from) else {
+            return false;
+        };
+        if to == from {
+            return false;
+        }
+        if self.categories.contains(&to) {
+            self.categories.remove(at);
+            let (moved, kept): (Vec<_>, Vec<_>) =
+                (self.list.drain(..)).partition(|f| f.category.as_deref() == Some(from));
+            self.list = kept;
+            self.list.extend(moved.into_iter().map(|f| PluginFavorite {
+                category: Some(to.clone()),
+                ..f
+            }));
+        } else {
+            for f in &mut self.list {
+                if f.category.as_deref() == Some(from) {
+                    f.category = Some(to.clone());
+                }
+            }
+            self.categories[at] = to;
+        }
         true
     }
 

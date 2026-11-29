@@ -554,6 +554,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "favorite.rename": "Rename",
   "favorite.changeCategory": "Change category",
   "favorite.delete": "Delete",
+  "favorite.renameCategory": "Rename category",
   "favorite.missing": "Not on this PC",
   "favorite.nameLabel": "Name of the favorite",
   "favorite.categoryLabel": "Name of the category",

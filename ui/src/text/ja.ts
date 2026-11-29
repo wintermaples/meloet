@@ -1337,6 +1337,7 @@ export const texts = {
   "favorite.rename": e("名前を変える", "spec:3"),
   "favorite.changeCategory": e("カテゴリを変える", "spec:3"),
   "favorite.delete": e("消す", "spec:3"),
+  "favorite.renameCategory": e("カテゴリの名前を変える", "user:2026-11-29"),
   "favorite.missing": e("このパソコンにありません", "spec:3"),
   "favorite.nameLabel": e("お気に入りの名前", "builder:2026-11-29"),
   "favorite.categoryLabel": e("カテゴリの名前", "builder:2026-11-29"),

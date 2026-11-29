@@ -154,6 +154,71 @@ fn the_view_says_which_ones_this_pc_has() {
 }
 
 #[test]
+fn a_category_is_renamed_in_its_place_or_joins_the_one_of_that_name() {
+    let mut favorites = PluginFavorites::default();
+    let fav = |favorites: &mut PluginFavorites, name: &str, category: Option<&str>| {
+        favorites.add(
+            name.into(),
+            category.map(str::to_owned),
+            PluginRole::Instrument,
+            plugin(SURGE, b""),
+        );
+    };
+    fav(&mut favorites, "a", Some("ベース"));
+    fav(&mut favorites, "b", Some("パッド"));
+    fav(&mut favorites, "c", Some("ベース"));
+    fav(&mut favorites, "d", Some("歌"));
+    fav(&mut favorites, "e", Some("パッド"));
+    fav(&mut favorites, "f", None);
+
+    assert!(favorites.rename_category("パッド", "広がる音".into()));
+    assert_eq!(
+        favorites.categories(),
+        ["ベース", "広がる音", "歌"],
+        "in its place"
+    );
+    assert_eq!(
+        names(&favorites),
+        [
+            ("a", Some("ベース")),
+            ("b", Some("広がる音")),
+            ("c", Some("ベース")),
+            ("d", Some("歌")),
+            ("e", Some("広がる音")),
+            ("f", None),
+        ]
+    );
+    assert!(!favorites.rename_category("広がる音", "広がる音".into()));
+    assert!(
+        !favorites.rename_category("パッド", "x".into()),
+        "not there any more"
+    );
+
+    assert!(favorites.rename_category("ベース", "歌".into()));
+    assert_eq!(favorites.categories(), ["広がる音", "歌"]);
+    let of = |favorites: &PluginFavorites, c: &str| -> Vec<String> {
+        (favorites.list().iter())
+            .filter(|f| f.category.as_deref() == Some(c))
+            .map(|f| f.name.clone())
+            .collect()
+    };
+    assert_eq!(
+        of(&favorites, "歌"),
+        ["d", "a", "c"],
+        "after the ones it had"
+    );
+    assert_eq!(of(&favorites, "広がる音"), ["b", "e"]);
+    assert_eq!(
+        favorites
+            .list()
+            .iter()
+            .filter(|f| f.category.is_none())
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn saved_and_read_back_as_they_were() {
     let dir = temp_dir("plugin-favorites");
     let mut favorites = PluginFavorites::default();
@@ -185,6 +250,17 @@ fn saved_and_read_back_as_they_were() {
     assert!(json["favorites"][1].get("category").is_none());
     assert!(json["favorites"][1].get("state").is_none());
     assert!(!dir.join(format!("{FILE_NAME}.tmp")).exists());
+
+    favorites.rename_category("ベース", "歌".into());
+    favorites.rename_category("歌", "低い音".into());
+    save(&dir, &favorites).unwrap();
+    // Ids are given again in the order of the file.
+    let read = load(&dir);
+    assert_eq!(read.categories(), ["低い音"]);
+    assert_eq!(
+        names(&read),
+        [("b", None), ("c", Some("低い音")), ("a", Some("低い音"))]
+    );
 }
 
 #[test]

@@ -118,6 +118,13 @@ mod tests {
             Command::DeletePluginFavorite { id: 4 },
             json!({"type": "deletePluginFavorite", "id": 4}),
         );
+        both_ways(
+            Command::RenamePluginFavoriteCategory {
+                from: "ベース".into(),
+                to: "低い音".into(),
+            },
+            json!({"type": "renamePluginFavoriteCategory", "from": "ベース", "to": "低い音"}),
+        );
     }
 
     #[test]

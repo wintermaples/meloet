@@ -59,7 +59,7 @@ export function forgetPickedFavorite(command: Command, shelf: ShelfView): void {
   if (picks.includes(command.type)) shelf.pickedFavorite = null;
 }
 
-/** The five intents of P11. null: not one of them. */
+/** The six intents of P11. null: not one of them. */
 export function reduceP11(state: FakeState, command: Command): Change[] | null {
   let view = state.library.favorites;
   let notice: StatusMessage | null = null;
@@ -85,6 +85,18 @@ export function reduceP11(state: FakeState, command: Command): Change[] | null {
       const category = command.category === null ? null : textOf(command.category, PLUGIN_FAVORITE_CATEGORY_MAX);
       view = made(view, category);
       view = pruned({ ...view, list: view.list.map((f) => (f.id === command.id ? { ...f, category } : f)) });
+      break;
+    }
+    case "renamePluginFavoriteCategory": {
+      const { from } = command;
+      const to = textOf(command.to, PLUGIN_FAVORITE_CATEGORY_MAX);
+      if (to === null || to === from || !view.categories.includes(from)) return [];
+      if (view.categories.includes(to)) {
+        const moved = view.list.filter((f) => f.category === from).map((f) => ({ ...f, category: to }));
+        view = { categories: view.categories.filter((c) => c !== from), list: [...view.list.filter((f) => f.category !== from), ...moved] };
+      } else {
+        view = { categories: view.categories.map((c) => (c === from ? to : c)), list: view.list.map((f) => (f.category === from ? { ...f, category: to } : f)) };
+      }
       break;
     }
     case "deletePluginFavorite":

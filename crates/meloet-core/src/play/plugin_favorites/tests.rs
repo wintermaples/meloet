@@ -4,6 +4,8 @@ use meloet_protocol::{
     StatusMessage, StripRef,
 };
 
+use meloet_protocol::PLUGIN_FAVORITE_CATEGORY_MAX;
+
 use super::*;
 use crate::catalog::tests::{COMP_LV2, PIANO_VST3, SURGE_VST3, pianoteq, scanned_with_both};
 use crate::play::PlugState;
@@ -320,6 +322,41 @@ fn renaming_moving_and_removing_are_written_and_no_steps() {
     assert_eq!(saved(&effects).unwrap().list().len(), 1);
     assert!(saved(&rig.cmd(Command::DeletePluginFavorite { id: ids[1] })).is_none());
     assert!(rig.m.view().library.favorites.categories.is_empty());
+    assert_eq!(rig.undo_count(), steps);
+}
+
+#[test]
+fn a_category_renamed_is_written_and_no_step() {
+    let mut rig = Rig::new();
+    let (_, _, slot) = surge_set(&mut rig);
+    for (name, category) in [("a", "ベース"), ("b", "パッド"), ("c", "ベース")] {
+        rig.cmd(keep(slot, name, Some(category)));
+        rig.settle();
+    }
+    let steps = rig.undo_count();
+    let rename = |from: &str, to: &str| Command::RenamePluginFavoriteCategory {
+        from: from.into(),
+        to: to.into(),
+    };
+
+    for nothing in [
+        rename("ベース", "  "),
+        rename("ベース", " ベース "),
+        rename("ない", "x"),
+    ] {
+        assert!(saved(&rig.cmd(nothing)).is_none());
+    }
+    let long = "あ".repeat(PLUGIN_FAVORITE_CATEGORY_MAX + 5);
+    let effects = rig.cmd(rename("パッド", &format!(" {long}")));
+    let cut = "あ".repeat(PLUGIN_FAVORITE_CATEGORY_MAX);
+    assert_eq!(saved(&effects).unwrap().categories(), ["ベース", &*cut]);
+
+    let effects = rig.cmd(rename(&cut, "ベース"));
+    assert_eq!(saved(&effects).unwrap().categories(), ["ベース"]);
+    let view = rig.m.view().library.favorites;
+    assert_eq!(view.categories, ["ベース"]);
+    let order: Vec<&str> = view.list.iter().map(|f| &*f.name).collect();
+    assert_eq!(order, ["a", "c", "b"]);
     assert_eq!(rig.undo_count(), steps);
 }
 

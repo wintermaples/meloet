@@ -2824,6 +2824,9 @@ impl Model {
             Command::FoldFolder { folder, folded } => self.play.fold_folder(folder, folded),
             Command::ToggleFolderMute { folder } => self.play.toggle_folder_mute(folder, effects),
             Command::ToggleFolderSolo { folder } => self.play.toggle_folder_solo(folder),
+            Command::RenamePluginFavoriteCategory { from, to } => {
+                (self.play).rename_favorite_category(&from, &to, effects);
+            }
         }
         None
     }

@@ -233,6 +233,17 @@ pub enum ShellRequest {
     /// The PC's open window for the reference (wav, flac, mp3, ogg), starting in `folder`.
     /// Answer with [`Core::reference_picked`].
     PickReference { folder: Option<PathBuf> },
+    // round 13 settings file
+    /// The PC's save window for a settings file, starting in `folder` with `name` filled in
+    /// (what is there is written over, so the window asks). Answer with
+    /// [`Core::settings_export_picked`].
+    PickSettingsExport {
+        folder: Option<PathBuf>,
+        name: String,
+    },
+    /// The PC's open window for a settings file (`.json`), starting in `folder`. Answer with
+    /// [`Core::settings_import_picked`].
+    PickSettingsImport { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -847,6 +858,20 @@ impl Core {
     /// Does not wait.
     pub fn reference_picked(&self, path: Option<PathBuf>) {
         let _ = self.tx.send(Msg::Input(Input::ReferencePicked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickSettingsExport`]; `None` when the window was put
+    /// away. Does not wait.
+    pub fn settings_export_picked(&self, path: Option<PathBuf>) {
+        let input = Input::SettingsExportPicked(path);
+        let _ = self.tx.send(Msg::Input(input, None));
+    }
+
+    /// The answer to [`ShellRequest::PickSettingsImport`]; `None` when the window was put
+    /// away. Does not wait.
+    pub fn settings_import_picked(&self, path: Option<PathBuf>) {
+        let input = Input::SettingsImportPicked(path);
+        let _ = self.tx.send(Msg::Input(input, None));
     }
 
     /// The answer to [`ShellRequest::PickAudio`]: the files chosen, none when the window
@@ -3700,6 +3725,30 @@ impl Worker {
                     Effect::ReferenceAudio(prepared) => self.audio.set_reference(prepared),
                     Effect::ReferenceHeard { on, gain } => {
                         self.audio.command(EngineCommand::SetReference { on, gain });
+                    }
+                    Effect::PickSettingsExport => {
+                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let name = crate::settings_file::FILE_NAME.to_owned();
+                        if !self.ask_shell(ShellRequest::PickSettingsExport { folder, name }) {
+                            inputs.push_back(Input::SettingsExportPicked(None));
+                        }
+                    }
+                    Effect::PickSettingsImport => {
+                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickSettingsImport { folder }) {
+                            inputs.push_back(Input::SettingsImportPicked(None));
+                        }
+                    }
+                    Effect::WriteSettingsFile { path, text } => {
+                        let written = crate::settings_file::write(&path, &text);
+                        if let Err(e) = &written {
+                            eprintln!("meloet: settings not written to {}: {e}", path.display());
+                        }
+                        inputs.push_back(Input::SettingsExportWritten(written.is_ok()));
+                    }
+                    Effect::ReadSettingsFile(path) => {
+                        let file = crate::settings_file::read(&path).map(Box::new);
+                        inputs.push_back(Input::SettingsFileRead(file));
                     }
                 }
             }

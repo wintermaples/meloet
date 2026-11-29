@@ -26,7 +26,7 @@ use crate::added::format_of;
 use crate::songfile::base64;
 
 const FILE_NAME: &str = "plugin-favorites.json";
-const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginFavorite {
@@ -237,9 +237,17 @@ pub fn load(dir: &Path) -> PluginFavorites {
     let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
         return PluginFavorites::default();
     };
-    let disk = match serde_json::from_str::<OnDisk>(&text) {
+    (serde_json::from_str(&text).ok())
+        .and_then(from_value)
+        .unwrap_or_default()
+}
+
+/// The file's content, `version` among it, as [`load`] reads it. `None` when it is not an
+/// object of this version.
+pub(crate) fn from_value(value: serde_json::Value) -> Option<PluginFavorites> {
+    let disk = match serde_json::from_value::<OnDisk>(value) {
         Ok(disk) if disk.version == VERSION => disk,
-        _ => return PluginFavorites::default(),
+        _ => return None,
     };
     let mut favorites = PluginFavorites::default();
     for name in disk.categories.iter().filter_map(|c| category_of(c)) {
@@ -261,12 +269,27 @@ pub fn load(dir: &Path) -> PluginFavorites {
         favorites.add(name, category, file.role, Arc::new(plugin));
     }
     favorites.prune();
-    favorites
+    Some(favorites)
 }
 
 /// As the settings are written: a whole temporary file, synced, renamed over the old one,
 /// and the folder synced.
 pub fn save(dir: &Path, favorites: &PluginFavorites) -> std::io::Result<()> {
+    let mut text =
+        serde_json::to_string_pretty(&to_value(favorites)?).map_err(std::io::Error::other)?;
+    text.push('\n');
+    std::fs::create_dir_all(dir)?;
+    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
+    crate::songfile::sync_dir(dir)
+}
+
+/// The file's content, `version` among it.
+pub(crate) fn to_value(favorites: &PluginFavorites) -> std::io::Result<serde_json::Value> {
     let list = (favorites.list.iter())
         .map(|f| {
             let file = FavoriteFile {
@@ -287,16 +310,7 @@ pub fn save(dir: &Path, favorites: &PluginFavorites) -> std::io::Result<()> {
         categories: favorites.categories.clone(),
         favorites: list,
     };
-    let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
-    text.push('\n');
-    std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+    serde_json::to_value(disk).map_err(std::io::Error::other)
 }
 
 #[cfg(test)]

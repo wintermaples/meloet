@@ -20,6 +20,10 @@ impl Play {
         self.user_presets = presets;
     }
 
+    pub fn user_presets(&self) -> &UserPresets {
+        &self.user_presets
+    }
+
     pub fn presets_view(&self) -> PresetsView {
         self.user_presets.view()
     }

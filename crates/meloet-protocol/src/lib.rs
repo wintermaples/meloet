@@ -40,6 +40,9 @@ mod timeline;
 mod vocal;
 // round 13 W5
 mod r13_w5;
+// round 13 settings file
+#[cfg(test)]
+mod r13_settings_file;
 
 use serde::{Deserialize, Serialize};
 
@@ -2050,6 +2053,19 @@ pub enum Command {
         from: String,
         to: String,
     },
+    // round 13 settings file (user:2026-11-29)
+    /// 「設定を書き出す…」 at the bottom of the settings window: the PC's save window, then
+    /// the PC's settings go into that JSON file: all of them but the output and the input
+    /// chosen, the latencies measured with them and the sound pack's fetch, with the plugin
+    /// favorites and the person's effect presets. Recent songs are not in it.
+    /// `StatusMessage::SettingsExported` or `SettingsNotExported`. Not a step.
+    ExportSettings,
+    /// 「設定を読み込む…」: the PC's open window; the settings of the file chosen take the
+    /// place of those `ExportSettings` writes (the others stay) and are kept, places to look
+    /// for plugins in that are new are scanned. `StatusMessage::SettingsImported`; a file
+    /// that does not read as one: `SettingsUnreadable`, and nothing changes. Not a step.
+    /// Nothing while counting in or recording.
+    ImportSettings,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4515,6 +4531,16 @@ pub enum StatusMessage {
     VoiceNoRoom {
         free: u8,
     },
+    // round 13 settings file
+    /// `Command::ExportSettings` wrote the file: 「設定を書き出しました」.
+    SettingsExported,
+    /// It could not write it: 「設定を書き出せませんでした」.
+    SettingsNotExported,
+    /// `Command::ImportSettings` took the file in: 「設定を読み込みました」.
+    SettingsImported,
+    /// The file does not read, or is not a meloet settings file: 「設定のファイルを読めません
+    /// でした」. Nothing changed.
+    SettingsUnreadable,
 }
 
 /// The selected notes of the piano roll, for the status line.

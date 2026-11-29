@@ -19,7 +19,7 @@ use crate::play::mixer::effect_kind;
 use crate::songfile::{ParamFile, param_file, param_value};
 
 const FILE_NAME: &str = "presets.json";
-const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserPreset {
@@ -142,9 +142,17 @@ pub fn load(dir: &Path) -> UserPresets {
     let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
         return UserPresets::default();
     };
-    let disk = match serde_json::from_str::<OnDisk>(&text) {
+    (serde_json::from_str(&text).ok())
+        .and_then(from_value)
+        .unwrap_or_default()
+}
+
+/// The file's content, `version` among it, as [`load`] reads it. `None` when it is not an
+/// object of this version.
+pub(crate) fn from_value(value: serde_json::Value) -> Option<UserPresets> {
+    let disk = match serde_json::from_value::<OnDisk>(value) {
         Ok(disk) if disk.version == VERSION => disk,
-        _ => return UserPresets::default(),
+        _ => return None,
     };
     let mut presets = UserPresets::default();
     for (effect, list) in disk.effects {
@@ -176,12 +184,27 @@ pub fn load(dir: &Path) -> UserPresets {
             presets.keep(kind, name, values);
         }
     }
-    presets
+    Some(presets)
 }
 
 /// As the settings are written: a whole temporary file, synced, renamed over the old one,
 /// and the folder synced.
 pub fn save(dir: &Path, presets: &UserPresets) -> std::io::Result<()> {
+    let mut text =
+        serde_json::to_string_pretty(&to_value(presets)?).map_err(std::io::Error::other)?;
+    text.push('\n');
+    std::fs::create_dir_all(dir)?;
+    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
+    crate::songfile::sync_dir(dir)
+}
+
+/// The file's content, `version` among it.
+pub(crate) fn to_value(presets: &UserPresets) -> std::io::Result<serde_json::Value> {
     let mut effects = presets.other.clone();
     for kind in EffectKind::ALL {
         let list: Vec<PresetFile> = (presets.of(kind).iter())
@@ -206,16 +229,7 @@ pub fn save(dir: &Path, presets: &UserPresets) -> std::io::Result<()> {
         version: VERSION,
         effects,
     };
-    let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
-    text.push('\n');
-    std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+    serde_json::to_value(disk).map_err(std::io::Error::other)
 }
 
 #[cfg(test)]

@@ -27,13 +27,16 @@ pub const EXPORT_FOLDER_TITLE_EN: &str = "Choose a folder to export to";
 /// The title of the window of `pick`, in the language of the screen.
 pub fn title(pick: &Pick, language: Language) -> &'static str {
     let (ja, en) = match pick {
-        Pick::SongFile | Pick::Sf2 | Pick::Audio { .. } | Pick::Picture | Pick::Reference => {
-            (OPEN_TITLE, OPEN_TITLE_EN)
-        }
+        Pick::SongFile
+        | Pick::Sf2
+        | Pick::Audio { .. }
+        | Pick::Picture
+        | Pick::Reference
+        | Pick::SettingsImport => (OPEN_TITLE, OPEN_TITLE_EN),
         Pick::Folder | Pick::PluginPlace => (FOLDER_TITLE, FOLDER_TITLE_EN),
         Pick::ExportFolder => (EXPORT_FOLDER_TITLE, EXPORT_FOLDER_TITLE_EN),
         Pick::SaveAs { .. } => (SAVE_AS_TITLE, SAVE_AS_TITLE_EN),
-        Pick::ExportFile { .. } => (EXPORT_TITLE, EXPORT_TITLE_EN),
+        Pick::ExportFile { .. } | Pick::SettingsExport { .. } => (EXPORT_TITLE, EXPORT_TITLE_EN),
     };
     match language {
         Language::Ja => ja,
@@ -72,6 +75,14 @@ pub enum Pick {
     // round 13 P3
     /// The open window again, for the file of 「参考曲」: one of the audio files that read.
     Reference,
+    // round 13 settings file
+    /// The save window again, for 「設定を書き出す…」. The file is written over, so the
+    /// window asks.
+    SettingsExport {
+        name: String,
+    },
+    /// The open window again, for 「設定を読み込む…」: the `.json` files.
+    SettingsImport,
 }
 
 /// The ending of the files the SF2 window offers.
@@ -113,13 +124,18 @@ mod imp {
         answer: impl FnOnce(Vec<PathBuf>) + 'static,
     ) {
         let action = match pick {
-            Pick::SongFile | Pick::Sf2 | Pick::Audio { .. } | Pick::Picture | Pick::Reference => {
-                gtk::FileChooserAction::Open
-            }
+            Pick::SongFile
+            | Pick::Sf2
+            | Pick::Audio { .. }
+            | Pick::Picture
+            | Pick::Reference
+            | Pick::SettingsImport => gtk::FileChooserAction::Open,
             Pick::Folder | Pick::PluginPlace | Pick::ExportFolder => {
                 gtk::FileChooserAction::SelectFolder
             }
-            Pick::SaveAs { .. } | Pick::ExportFile { .. } => gtk::FileChooserAction::Save,
+            Pick::SaveAs { .. } | Pick::ExportFile { .. } | Pick::SettingsExport { .. } => {
+                gtk::FileChooserAction::Save
+            }
         };
         let parent = window.gtk_window().ok();
         let dialog = gtk::FileChooserNative::new(Some(title), parent.as_ref(), action, None, None);
@@ -132,9 +148,18 @@ mod imp {
             // Nothing is written over: the song gets a new folder, " 2" when the name is taken.
             dialog.set_do_overwrite_confirmation(false);
         }
-        if let Pick::ExportFile { name } = &pick {
+        if let Pick::ExportFile { name } | Pick::SettingsExport { name } = &pick {
             dialog.set_current_name(name);
             dialog.set_do_overwrite_confirmation(true);
+        }
+        if pick == Pick::SettingsImport {
+            let filter = gtk::FileFilter::new();
+            let ending = meloet_core::settings_file::EXTENSION;
+            for pattern in patterns(&[ending]) {
+                filter.add_pattern(&pattern);
+            }
+            filter.set_name(Some(&format!("*.{ending}")));
+            dialog.add_filter(filter);
         }
         if pick == Pick::SongFile {
             let filter = gtk::FileFilter::new();

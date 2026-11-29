@@ -541,6 +541,7 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - P5 「鍵盤のつまみで動かす」: keyboard knobs tied to faders, pans, sends and parameters (MIDI learn), the list 「つまみ：N つ ▾」 (26-13).
 - P11 「設定ごとお気に入りに…」: plugins kept with their state under categories in the shelf's 「お気に入り」 (26-14).
 - P1 Folders: 「フォルダにまとめる」 puts chosen tracks (Shift-click) under a folder row that folds; in the mixer each folder is a bus strip between its tracks and the master (26-15).
+- The settings file (user:2026-11-29): 「設定を書き出す…」 ／ 「設定を読み込む…」 at the bottom of the settings window (`crates/meloet-core/src/settings_file.rs`). The file ends in `.json` (`meloet-settings.json` at first), not in a meloet ending: any editor, mail or sync tool takes it as it is, and the mark `"meloet": "settings"` inside tells it from other JSON.
 
 **Not tried**: nothing was tried in the real app by hand or by ear (Rust tests, screen tests and fake scenes only); no real microphone (V2, V5, V9, V4 vocal) and no real keyboard (W4, P5, V4 keys); P1 with P4's 「通さない」 not tested; `tools/measure/webkit-damage.sh` was not run for V1's strip, V9's reading and P3's bands; nothing was measured for speed.
 

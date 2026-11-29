@@ -2817,6 +2817,14 @@ export const texts = {
   "button.measureLatency": e("遅れを測る…", "mock:F7-SettingsAdv"),
   "button.manualLatency": e("手で決める…", "mock:F7-SettingsAdv"),
   "button.openPlaces": e("ひらく…", "mock:F7-SettingsAdv"),
+  // The bottom of the settings window: the settings file (round 13).
+  "button.exportSettings": e("設定を書き出す…", "user:2026-11-29"),
+  "button.importSettings": e("設定を読み込む…", "user:2026-11-29"),
+  // lead:2026-11-29 (to ask): the notices of the settings file, in neither the spec nor the mocks.
+  "msg.settingsExported": e("設定を書き出しました", "builder:2026-11-29"),
+  "msg.settingsImported": e("設定を読み込みました", "builder:2026-11-29"),
+  "msg.settingsUnreadable": e("設定のファイルを読めませんでした", "builder:2026-11-29"),
+  "msg.settingsNotExported": e("設定を書き出せませんでした", "builder:2026-11-29"),
   // Measuring latency (mock F7-Latency).
   "latency.title": e("遅れを測る", "mock:F7-Latency"),
   "latency.how": e(

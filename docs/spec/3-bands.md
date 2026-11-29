@@ -541,6 +541,10 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - The shelf's 「お気に入り」 shows these under their category headings (in the order made; 「カテゴリなし」 last), before the starred rows. The same plugin can be kept any number of times. Choosing one loads the plugin and then puts the kept state in (as a new track, a replaced instrument or an insert, as choosing a plugin does now).
   - Right-click on a category heading: 「カテゴリの名前を変える」 (a name box in place, 40 characters at most; Enter keeps, Esc puts it back; a name that another category has joins the two, the favorites going to the end of that one; an empty name changes nothing) (user:2026-11-29).
   - Right-click on such a row: 「名前を変える」, 「カテゴリを変える ▸」, 「消す」. Not steps; kept on the PC beside the settings, not in the song. A plugin not found on this PC: the row is gray with 「このパソコンにありません」.
+- **The settings file** (user:2026-11-29):
+  - At the bottom of 「音の設定」 (also in 「くわしい設定」), on the left: 「設定を書き出す…」 and 「設定を読み込む…」. Each opens the PC file window (a save window, an open window; a JSON file, `.json`).
+  - The file holds meloet's settings of this PC except the output and the input chosen (and the latencies measured with them) and the fetch of the sound pack. Among them: the zoom, the theme, the language, the metronome, the count-in, the buffer, the sample rate, the recording format, the latency set by hand, the places to look for plugins in, the starred instruments and effects of the shelf, the plugins kept with their settings (P11) and 「自分で残したもの」 of the effects. Recent songs are not in it.
+  - Reading a file puts its settings in place of these (the others stay) and keeps them; a place to look for plugins in that is new is checked as when it is added by hand. A file that does not read, or is not a meloet settings file, changes nothing. Not a step (the settings belong to the PC). Nothing while counting in or recording.
 
 ## Adding up the piano roll height
 

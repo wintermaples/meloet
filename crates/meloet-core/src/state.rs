@@ -10,6 +10,8 @@ mod pack;
 mod recovery;
 // round 13 P3
 mod reference;
+// round 13 settings file
+mod settings_file;
 mod songs;
 mod ties;
 mod typed;
@@ -379,6 +381,16 @@ pub enum Input {
     /// From the telemetry thread: the song's integrated loudness (LUFS) in the play going on,
     /// once enough of it was measured (`analysis::Readings::song_lufs`).
     SongLoudness(f32),
+    // round 13 settings file
+    /// The answer to [`Effect::PickSettingsExport`]; `None` when the window was put away.
+    SettingsExportPicked(Option<PathBuf>),
+    /// The answer to [`Effect::WriteSettingsFile`]: whether the file was written.
+    SettingsExportWritten(bool),
+    /// The answer to [`Effect::PickSettingsImport`]; `None` when the window was put away.
+    SettingsImportPicked(Option<PathBuf>),
+    /// The answer to [`Effect::ReadSettingsFile`]; `None`: the file does not read as a
+    /// meloet settings file.
+    SettingsFileRead(Option<Box<crate::settings_file::SettingsFile>>),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -797,6 +809,20 @@ pub enum Effect {
         on: bool,
         gain: f32,
     },
+    // round 13 settings file
+    /// The PC's save window for a settings file. Answer with [`Input::SettingsExportPicked`].
+    PickSettingsExport,
+    /// The PC's open window for a settings file. Answer with [`Input::SettingsImportPicked`].
+    PickSettingsImport,
+    /// Write `text` to `path` as the settings are written (`settings_file::write`). Answer
+    /// with [`Input::SettingsExportWritten`].
+    WriteSettingsFile {
+        path: PathBuf,
+        text: String,
+    },
+    /// Read the settings file at `path` (`settings_file::read`). Answer with
+    /// [`Input::SettingsFileRead`].
+    ReadSettingsFile(PathBuf),
 }
 
 pub struct Model {
@@ -1558,6 +1584,10 @@ impl Model {
             Input::ReferencePicked(path) => self.reference_picked(path),
             Input::Reference(news) => self.reference_news(news),
             Input::SongLoudness(lufs) => self.song_loudness(lufs),
+            Input::SettingsExportPicked(path) => self.settings_export_picked(path, &mut effects),
+            Input::SettingsExportWritten(written) => self.settings_export_written(written),
+            Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
+            Input::SettingsFileRead(file) => self.settings_file_read(file, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -2828,6 +2858,8 @@ impl Model {
             Command::RenamePluginFavoriteCategory { from, to } => {
                 (self.play).rename_favorite_category(&from, &to, effects);
             }
+            Command::ExportSettings => self.export_settings(effects),
+            Command::ImportSettings => self.import_settings(effects),
         }
         None
     }

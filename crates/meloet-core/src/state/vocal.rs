@@ -457,7 +457,7 @@ impl Model {
     }
 
     /// The buffer or the rate asked for changed: the stream is opened anew with them.
-    fn reopen_output(&mut self, effects: &mut Vec<Effect>) {
+    pub(super) fn reopen_output(&mut self, effects: &mut Vec<Effect>) {
         effects.push(Effect::SaveSettings(self.settings()));
         if let Some(node_name) = self.wanted.clone() {
             self.play.end_audition(effects);

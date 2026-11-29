@@ -37,6 +37,7 @@ pub mod reference;
 mod seen;
 mod service;
 pub mod settings;
+pub mod settings_file;
 pub mod sf2store;
 pub mod songfile;
 mod sounds;

@@ -1115,6 +1115,8 @@ CLICKS = {
     "pianoRollKeyHover": ("pianoRoll", 'mouse:document.querySelector(\'.key-name[data-key="62"]\')'),
     "pianoRollRows8": ("pianoRoll", '[data-test="pr-row-zoom-out"]'),
     "r13V3Menu": ("r13V3", '[data-test="mixer-voice-button"]'),
+    # Round 14 X3: the shelf's 「素材」 with no folder yet.
+    "shelfMaterialsEmpty": ("shelfMaterialsEmpty", '[data-test="shelf-materials"]'),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]

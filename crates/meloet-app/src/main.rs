@@ -385,6 +385,7 @@ fn shell_request(
         }
         ShellRequest::PickSettingsImport { folder } => (pcwindow::Pick::SettingsImport, folder),
         ShellRequest::PickMidi { folder } => (pcwindow::Pick::Midi, folder),
+        ShellRequest::PickMaterialFolder { folder } => (pcwindow::Pick::MaterialFolder, folder),
     };
     let answer = {
         let (core, pick) = (core.clone(), pick.clone());
@@ -409,6 +410,7 @@ fn shell_request(
                     pcwindow::Pick::SettingsExport { .. } => core.settings_export_picked(path),
                     pcwindow::Pick::SettingsImport => core.settings_import_picked(path),
                     pcwindow::Pick::Midi => core.midi_picked(path),
+                    pcwindow::Pick::MaterialFolder => core.material_folder_picked(path),
                     pcwindow::Pick::Audio { .. } => {}
                 }
             }

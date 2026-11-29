@@ -3,8 +3,12 @@
 
 import type { AppState, Command, LibraryView, ShelfMode, SoundRef } from "../bridge";
 import { dialogInFront } from "../keys/front";
+import { materialModel, stepMaterial, type MaterialModel } from "./materials/materialList";
 import { headingOpen, rowIs, shelfModel, stepRow, type ShelfList, type ShelfModel, type ShelfRow } from "./shelfList";
 import { sameSound } from "./sounds";
+
+/** What the shelf list shows: the instruments, the effects, or the materials (round 14 X3). */
+export type ShelfPage = ShelfList | "materials";
 
 /** The id of the track whose name is being typed (`TrackView::id`), and the tracks chosen with Shift + a press on their heads (round 13 P1; empty: only the selected one). */
 export const trackEdit = $state({ renaming: null as number | null, chosen: [] as number[] });
@@ -23,9 +27,21 @@ export const shelfUi = $state({
   searchFor: "",
   /** Whether ↑ ↓, Enter, F and Space in the shelf go to the shelf. Set when the shelf opens or is clicked; cleared when another band is clicked. */
   keys: false,
-  /** What the shelf list shows (the 「音源 N」 / 「エフェクト 6」 toggle in the heading). When the shelf mode changes, it goes back to that mode's list (Shelf.svelte). */
-  view: "instruments" as ShelfList,
+  /** What the shelf list shows (the 「音源 N」 / 「エフェクト 6」 / 「素材 N」 toggle in the heading). When the shelf mode changes, it goes back to that mode's list (Shelf.svelte). */
+  view: "instruments" as ShelfPage,
+  /** Round 14 X3: the folder headings of the materials folded (false) or opened again. */
+  materialsOpen: {} as Record<string, boolean>,
 });
+
+/** Round 14 X3: the materials as the shelf shows them now. */
+export function currentMaterials(state: AppState): MaterialModel {
+  return materialModel(state.materials, { query: shelfUi.query, favoritesOnly: shelfUi.favoritesOnly, open: shelfUi.materialsOpen });
+}
+
+/** Whether the list shows the materials, and keys go to them (the chosen one is the core's, `ShelfView::material`). */
+function materialsShown(): boolean {
+  return shelfUi.view === "materials";
+}
 
 /** Open or fold a heading. */
 export function toggleHeading(id: string, library: LibraryView): void {
@@ -61,11 +77,12 @@ export function shelfHasKeys(state: AppState): boolean {
 
 /** The current shelf list (effects in the instrument mode and instruments in the effect mode are view only). */
 export function currentShelf(state: AppState): ShelfModel {
-  return shelfModel(shelfUi.view, state.shelf, state.library, shelfUi);
+  return shelfModel(shelfUi.view === "materials" ? "instruments" : shelfUi.view, state.shelf, state.library, shelfUi);
 }
 
-/** Whether a row of the shelf list can be chosen (choosing shows the audition or the 「入れる」 box). */
+/** Whether a row of the shelf list can be chosen (choosing shows the audition or the 「入れる」 box). The materials are their own list. */
 export function shelfPicks(state: AppState): boolean {
+  if (materialsShown()) return false;
   const inserting = state.shelf.mode.kind === "insertEffect" || state.shelf.mode.kind === "replaceEffect";
   return inserting === (shelfUi.view === "effects");
 }
@@ -99,6 +116,11 @@ export function pickCommand(state: AppState, row: ShelfRow): Command | null {
 
 /** ↑ ↓: choose the next row among the visible rows. Stops at the ends. */
 export function shelfStepCommand(state: AppState, delta: 1 | -1): Command | null {
+  if (materialsShown()) {
+    const chosen = state.shelf.material?.material ?? null;
+    const next = stepMaterial(currentMaterials(state).rows, chosen, delta);
+    return next && next.item.id !== chosen ? { type: "selectMaterial", material: next.item.id } : null;
+  }
   if (!shelfPicks(state)) return null;
   const { rows } = currentShelf(state);
   const picked = pickedRow(state, rows);
@@ -109,6 +131,10 @@ export function shelfStepCommand(state: AppState, delta: 1 | -1): Command | null
 /** Enter: put in the chosen instrument or the chosen effect. */
 export function shelfConfirmCommand(state: AppState): Command | null {
   const shelf = state.shelf;
+  if (materialsShown()) {
+    const busy = state.transport.state === "recording" || state.transport.state === "countIn";
+    return shelf.material === null || busy ? null : { type: "placeMaterial", material: shelf.material.material, at: null };
+  }
   if (!shelfPicks(state)) return null;
   if (shelfUi.view === "effects") return shelf.chosenEffect === null ? null : { type: "shelfConfirm" };
   return shelf.selectedSound === null || shelf.loadingSound !== null ? null : { type: "shelfConfirm" };
@@ -121,6 +147,7 @@ export function sampleCommand(state: AppState, sound: SoundRef): Command {
 }
 
 export function shelfSampleCommand(state: AppState): Command | null {
+  if (materialsShown()) return materialPlayCommand(state);
   if (shelfUi.view !== "instruments" || !shelfPicks(state) || state.shelf.pickedFavorite !== null) return null;
   const sound = state.shelf.selectedSound;
   return sound === null ? null : sampleCommand(state, sound);
@@ -128,6 +155,10 @@ export function shelfSampleCommand(state: AppState): Command | null {
 
 /** F: the favorite mark of the chosen row (in the effect list too; spec 3 (86-4)). */
 export function shelfFavoriteCommand(state: AppState): Command | null {
+  if (materialsShown()) {
+    const chosen = state.shelf.material;
+    return chosen === null ? null : { type: "toggleMaterialStar", material: chosen.material };
+  }
   if (!shelfPicks(state) || state.shelf.pickedFavorite !== null) return null;
   const shelf = state.shelf;
   if (shelfUi.view === "effects") return shelf.chosenEffect === null ? null : { type: "toggleFavoriteEffect", effect: shelf.chosenEffect };
@@ -137,7 +168,19 @@ export function shelfFavoriteCommand(state: AppState): Command | null {
 /** In the shelf, before Esc: stop the audition, the loading, the effect to put in, or the notice that it could not load. */
 export function shelfHasPick(state: AppState): boolean {
   const shelf = state.shelf;
-  return shelf.selectedSound !== null || shelf.loadingSound !== null || shelf.chosenEffect !== null || shelf.unreadable !== null;
+  return shelf.selectedSound !== null || shelf.loadingSound !== null || shelf.chosenEffect !== null || shelf.unreadable !== null || shelf.material !== null;
+}
+
+/**
+ * Round 14 X3: Space and the ▶ / ■ of the chosen row: ■ while it sounds or is being made ready; ▶ plays it again from its start.
+ * `material`: the row of the ▶ (none: the chosen one).
+ */
+export function materialPlayCommand(state: AppState, material?: number): Command | null {
+  const chosen = state.shelf.material;
+  const id = material ?? chosen?.material;
+  if (id === undefined) return null;
+  const sounding = chosen?.material === id && (chosen.state === "playing" || chosen.state === "loading");
+  return sounding ? { type: "stopMaterial" } : { type: "selectMaterial", material: id };
 }
 
 export type ShelfStatus =
@@ -155,6 +198,7 @@ export function shelfStatus(state: AppState): ShelfStatus | null {
   const shelf = state.shelf;
   if (state.workspace.layout.rightFront !== "shelf" || shelf.selectedSound !== null || shelf.loadingSound !== null || shelf.soundSample !== null)
     return null;
+  if (materialsShown()) return null;
   const model = currentShelf(state);
   if (shelfUi.query.trim() !== "") return { kind: "search", query: shelfUi.query.trim(), count: model.shown };
   if (shelfUi.view === "effects") return { kind: "effects", count: model.shown, groups: model.open.map((o) => o.label) };

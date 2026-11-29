@@ -466,6 +466,15 @@ pub enum EngineCommand {
         track: usize,
         on: bool,
     },
+    // round 14 X3
+    /// Use [`EngineHandle::play_sample_on_beat`]. As `PlaySample`, but while the transport
+    /// moves (count-in too) the instrument waits and goes on the sample seat at the next beat
+    /// of the metronome's grid, whether the metronome sounds or not; the song stopping lets it
+    /// in at once. One that waits already comes back on the retired ring; `PlaySample` and
+    /// `StopSample` send a waiting one back too.
+    PlaySampleOnBeat {
+        instrument: Box<dyn Instrument>,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -1413,7 +1422,8 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::Locate { .. }
         | C::SetReference { .. }
         | C::ClearFolder { .. }
-        | C::SetFolderOut { .. } => None,
+        | C::SetFolderOut { .. }
+        | C::PlaySampleOnBeat { .. } => None,
     }
 }
 
@@ -1865,6 +1875,9 @@ pub struct Engine {
     high: usize,
     /// The sample seat ([`EngineCommand::PlaySample`]); only its instrument and its fade are used.
     sample: Track,
+    /// What waits for the next beat to go on the sample seat
+    /// ([`EngineCommand::PlaySampleOnBeat`]).
+    sample_next: Option<Box<dyn Instrument>>,
     play_target: Option<usize>,
     key_routes: KeyRoutes,
     /// What the keyboards hold on the tracks of `key_routes.also`.
@@ -2022,6 +2035,7 @@ impl Engine {
             tracks: (0..=config.max_tracks).map(|_| Track::empty()).collect(),
             high: 0,
             sample: Track::empty(),
+            sample_next: None,
             play_target: Some(0),
             key_routes: KeyRoutes::default(),
             also_hands: Default::default(),
@@ -2190,6 +2204,9 @@ impl Engine {
             }
         }
         if let Some(old) = self.sample.instrument.take() {
+            let _ = self.retired.push(old);
+        }
+        if let Some(old) = self.sample_next.take() {
             let _ = self.retired.push(old);
         }
         let (rate, max_frames) = (self.sample_rate, self.max_frames);
@@ -2761,13 +2778,27 @@ impl Engine {
                     self.order_tracks();
                 }
                 EngineCommand::PlaySample { instrument } => {
+                    if let Some(waiting) = self.sample_next.take() {
+                        let _ = self.retired.push(waiting);
+                    }
                     if let Some(old) = self.sample.instrument.replace(instrument) {
                         self.sample.fade_out(old, fade, &mut self.retired);
                     }
                 }
                 EngineCommand::StopSample => {
+                    if let Some(waiting) = self.sample_next.take() {
+                        let _ = self.retired.push(waiting);
+                    }
                     if let Some(old) = self.sample.instrument.take() {
                         self.sample.fade_out(old, fade, &mut self.retired);
+                    }
+                }
+                EngineCommand::PlaySampleOnBeat { instrument } => {
+                    if let Some(waiting) = self.sample_next.replace(instrument) {
+                        let _ = self.retired.push(waiting);
+                    }
+                    if !self.transport.state.is_moving() {
+                        self.sample_on_beat(fade);
                     }
                 }
                 EngineCommand::TestTone => self.tone.start(self.sample_rate),
@@ -2806,8 +2837,8 @@ impl Engine {
                         track.clips.jump(false);
                     }
                     self.reference.clips.jump(false);
-                    if let Some(beat) = due
-                        && t.next_click.tick != beat.tick
+                    let missed = due.filter(|beat| t.next_click.tick != beat.tick);
+                    if let Some(beat) = missed
                         && t.click_audible()
                     {
                         let (sound, gain) = (self.click_sound, self.click_gain);
@@ -2822,6 +2853,9 @@ impl Engine {
                     }
                     // Cannot fail: checked above, and this is the only producer.
                     let _ = self.retired_maps.push(old);
+                    if missed.is_some() {
+                        self.sample_on_beat(fade);
+                    }
                 }
                 EngineCommand::SetInput { feed } => {
                     if let Some(old) = std::mem::replace(&mut self.input, feed) {
@@ -3284,6 +3318,7 @@ impl Engine {
         self.transport.state = TransportState::Stopped;
         self.transport.set_pos(to);
         self.streams_jump();
+        self.sample_on_beat(fade_frames(self.sample_rate));
     }
 
     fn record_here(&mut self, muted: TrackSet, timing: BlockTiming) {
@@ -3720,7 +3755,8 @@ impl Engine {
             }
         }
         let t = &mut self.transport;
-        if t.click_frame <= t.frames {
+        let beat = t.click_frame <= t.frames;
+        if beat {
             if t.click_audible() {
                 let (sound, gain, delay) = (self.click_sound, self.click_gain, self.ear as usize);
                 let downbeat = t.next_click.downbeat;
@@ -3730,6 +3766,23 @@ impl Engine {
         }
         if t.cut_frame <= t.frames {
             t.advance_cut();
+        }
+        if beat {
+            self.sample_on_beat(fade_frames(self.sample_rate));
+        }
+    }
+
+    /// What waits for a beat goes on the sample seat, from the first frame of this stretch.
+    /// With no room on the retired ring for what still fades out there, it waits for the
+    /// next beat instead.
+    fn sample_on_beat(&mut self, fade: u32) {
+        if self.sample_next.is_none() || self.sample.fading.is_some() && self.retired.is_full() {
+            return;
+        }
+        if let Some(next) = self.sample_next.take()
+            && let Some(old) = self.sample.instrument.replace(next)
+        {
+            self.sample.fade_out(old, fade, &mut self.retired);
         }
     }
 
@@ -4769,6 +4822,17 @@ impl EngineHandle {
     ) -> Result<(), EngineCommand> {
         instrument.prepare(self.meters.sample_rate() as f32, self.max_frames);
         self.send(EngineCommand::PlaySample { instrument })
+    }
+
+    /// Prepares `instrument` here (this may allocate) and puts it on the sample seat at the
+    /// next beat while the transport moves, else at once
+    /// ([`EngineCommand::PlaySampleOnBeat`]).
+    pub fn play_sample_on_beat(
+        &mut self,
+        mut instrument: Box<dyn Instrument>,
+    ) -> Result<(), EngineCommand> {
+        instrument.prepare(self.meters.sample_rate() as f32, self.max_frames);
+        self.send(EngineCommand::PlaySampleOnBeat { instrument })
     }
 
     /// Prepares `effect` here (this may allocate) and puts it into an insert slot

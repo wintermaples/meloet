@@ -64,6 +64,8 @@ mod r14_r4;
 mod r14_m1;
 // round 14 M7
 mod r14_m7;
+// round 14 X3
+mod r14_x3;
 
 use serde::{Deserialize, Serialize};
 
@@ -143,6 +145,10 @@ pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
+pub use r14_x3::{
+    MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
+    MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
+};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -2407,6 +2413,40 @@ pub enum Command {
     EndStandIn {
         track: u32,
     },
+    // round 14 X3: the materials of the shelf (`AppState::materials`, `ShelfView::material`).
+    // The folders and the stars are settings of the PC: none of these is a step but
+    // `PlaceMaterial`.
+    /// 「フォルダを足す…」: the PC's folder window; the folder chosen is added after the others
+    /// and looked through. One the shelf has is not added twice;
+    /// `StatusMessage::TooManyMaterialFolders` at `MATERIAL_FOLDERS_MAX`.
+    AddMaterialFolder,
+    /// 「棚から外す」 of a folder's heading: its materials leave the shelf (the files stay).
+    RemoveMaterialFolder {
+        folder: u32,
+    },
+    /// 「さがしなおす」: every folder is looked through again.
+    RescanMaterials,
+    /// A row chosen (a press, ↑ ↓): it sounds at the song's tempo, at once while the song
+    /// stands still, from the next beat while it plays; the one chosen already sounds again
+    /// from its start. `None`: nothing is chosen and nothing sounds. Not while counting in or
+    /// recording.
+    SelectMaterial {
+        material: Option<u32>,
+    },
+    /// ■, or Space while it sounds: the trial stops; the row stays chosen.
+    StopMaterial,
+    /// Enter (`at` `None`: at the play line, on the selected vocal track or else a new one) or
+    /// a drop on the arrange: an audio clip of the file, which follows the song's tempo when
+    /// the material has a tempo; one step (「音のファイルを入れる」). The file is copied into
+    /// the song as a file brought in is. Not while counting in or recording.
+    PlaceMaterial {
+        material: u32,
+        at: Option<MaterialPlace>,
+    },
+    /// The star of a row.
+    ToggleMaterialStar {
+        material: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2852,6 +2892,9 @@ pub struct AppState {
     /// M1: 「自分で残したもの」 of the presets. Not part of the song.
     pub presets: PresetsView,
     pub status: StatusView,
+    // round 14 X3
+    /// The materials of the shelf. Not part of the song.
+    pub materials: MaterialsView,
 }
 
 impl AppState {
@@ -2933,6 +2976,9 @@ impl AppState {
         if old.status != new.status {
             out.push(Change::Status(new.status.clone()));
         }
+        if old.materials != new.materials {
+            out.push(Change::Materials(new.materials.clone()));
+        }
         out
     }
 
@@ -2964,6 +3010,7 @@ impl AppState {
             Change::Updates(v) => self.updates = v,
             Change::Presets(v) => self.presets = v,
             Change::Status(v) => self.status = v,
+            Change::Materials(v) => self.materials = v,
         }
     }
 }
@@ -3429,6 +3476,10 @@ pub struct ShelfView {
     /// `selected_sound`, `loading_sound`, `unreadable` or `chosen_effect` is its plugin with
     /// the kept state, not the plugin's own row.
     pub picked_favorite: Option<u32>,
+    // round 14 X3
+    /// The material chosen (`Command::SelectMaterial`) and its trial; `None` also while the
+    /// shelf is closed.
+    pub material: Option<MaterialPickView>,
 }
 
 /// What Enter does in the shelf.
@@ -5017,6 +5068,15 @@ pub enum StatusMessage {
         count: u32,
         why: StandInWhy,
     },
+    // round 14 X3
+    /// The trial of a material did not sound: the file does not read (any more).
+    MaterialUnreadable {
+        file: String,
+    },
+    /// `Command::AddMaterialFolder`: the shelf has `max` folders already.
+    TooManyMaterialFolders {
+        max: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.
@@ -5099,6 +5159,8 @@ pub enum Change {
     Updates(UpdatesView),
     Presets(PresetsView),
     Status(StatusView),
+    // round 14 X3
+    Materials(MaterialsView),
 }
 
 /// Things sent the moment they arrive.

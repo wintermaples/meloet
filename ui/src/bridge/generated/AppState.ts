@@ -9,6 +9,7 @@ import type { HistoryView } from "./HistoryView";
 import type { InputsView } from "./InputsView";
 import type { KeyboardsView } from "./KeyboardsView";
 import type { LibraryView } from "./LibraryView";
+import type { MaterialsView } from "./MaterialsView";
 import type { OutputsView } from "./OutputsView";
 import type { ParamsView } from "./ParamsView";
 import type { PianoRollView } from "./PianoRollView";
@@ -37,4 +38,8 @@ updates: UpdatesView,
 /**
  * M1: 「自分で残したもの」 of the presets. Not part of the song.
  */
-presets: PresetsView, status: StatusView, };
+presets: PresetsView, status: StatusView, 
+/**
+ * The materials of the shelf. Not part of the song.
+ */
+materials: MaterialsView, };

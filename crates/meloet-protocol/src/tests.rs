@@ -484,6 +484,7 @@ pub(super) fn sample_state() -> AppState {
             }],
             not_yet: Vec::new(),
             picked_favorite: None,
+            material: None,
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -613,6 +614,7 @@ pub(super) fn sample_state() -> AppState {
         status: StatusView {
             message: Some(StatusMessage::SearchingKeyboard),
         },
+        materials: MaterialsView::default(),
     }
 }
 
@@ -1562,7 +1564,7 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": [], "pickedFavorite": null})
+               "notYet": [], "pickedFavorite": null, "material": null})
     );
     assert_eq!(
         v["state"]["library"],
@@ -3261,6 +3263,7 @@ fn change_section_names_match_state_keys() {
         Change::Updates(state.updates.clone()),
         Change::Presets(state.presets.clone()),
         Change::Status(state.status.clone()),
+        Change::Materials(state.materials.clone()),
     ];
     assert_eq!(all.len(), v.as_object().unwrap().len());
     for change in all {

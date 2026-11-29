@@ -352,3 +352,12 @@ export type { KeyChangeView } from "./generated/KeyChangeView";
 export type { KeyName } from "./generated/KeyName";
 // Round 14 F2: the keys the person set in 「キーの一覧」.
 export type { Shortcut } from "./generated/Shortcut";
+// Round 14 X3: the materials of the shelf.
+export type { MaterialFolderView } from "./generated/MaterialFolderView";
+export type { MaterialKey } from "./generated/MaterialKey";
+export type { MaterialPickView } from "./generated/MaterialPickView";
+export type { MaterialPlace } from "./generated/MaterialPlace";
+export type { MaterialTrial } from "./generated/MaterialTrial";
+export type { MaterialView } from "./generated/MaterialView";
+export type { MaterialsView } from "./generated/MaterialsView";
+export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./generated/materials";

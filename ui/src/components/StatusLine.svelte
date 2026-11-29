@@ -863,6 +863,11 @@
         return plain("msg.frozenLost", { count: m.count });
       case "stoodIn":
         return plain(m.why === "pluginDown" ? "msg.stoodInPlugin" : "msg.stoodInOverload", { count: m.count });
+      // round 14 X3
+      case "materialUnreadable":
+        return plain("msg.materialUnreadable", { file: m.file });
+      case "tooManyMaterialFolders":
+        return plain("msg.tooManyMaterialFolders", { max: m.max });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

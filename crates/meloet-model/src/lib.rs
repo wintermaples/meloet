@@ -44,6 +44,8 @@ pub use audio::clips::{
     FadeEnd, ImportPlan, ImportedAudio, ImportedClip, fit_fades, import_audio, remove_audio,
     set_clip_fade, set_clip_gain, set_clips_shape,
 };
+// round 14 X3
+pub use audio::clips::import_audio_with;
 pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
 pub use audio::fix::fix_pitch;

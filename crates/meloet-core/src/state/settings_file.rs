@@ -137,6 +137,7 @@ impl Model {
                 self.reopen_output(effects);
             }
             self.take_plugin_places(s.plugin_places, effects);
+            self.take_material_settings(s.materials, effects);
         }
         effects.retain_mut({
             let mut at = 0;

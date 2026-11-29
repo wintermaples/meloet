@@ -167,6 +167,7 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | サイン波で代わり | sine stand-in | `StandIn`, `standIn` | |
 | 音の素材の包み | sound pack | `pack/PackBand.svelte`, `PackFetchView` | |
 | 音の素材 | sound pack | | |
+| 素材（棚の） | material | `MaterialsView`, `materials/MaterialList.svelte` | Round 14 X3: the person's own loops and one-shots in the shelf. Not the sound pack. |
 | プラグイン | plugin | `PluginView` | |
 | スキャン | scan | `ScanView` | |
 | エフェクト | effect | `EffectKind`, `EffectRef` | |

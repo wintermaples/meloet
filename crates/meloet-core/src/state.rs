@@ -20,11 +20,14 @@ mod updates;
 mod vocal;
 // round 14 X1
 mod midi_import;
+// round 14 X3
+mod materials;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
 pub(crate) use bounce::is_bake_job;
+pub use materials::MaterialTrialNews;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -417,6 +420,13 @@ pub enum Input {
         serial: u32,
         louder_db: f32,
     },
+    // round 14 X3
+    /// The answer to [`Effect::PickMaterialFolder`]; `None` when the window was put away.
+    MaterialFolderPicked(Option<PathBuf>),
+    /// From the thread that looks through the folders ([`Effect::ScanMaterials`]).
+    MaterialsScan(crate::materials::ScanNews),
+    /// The answer to [`Effect::PrepareMaterial`].
+    MaterialTrial(MaterialTrialNews),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -861,6 +871,26 @@ pub enum Effect {
         path: PathBuf,
         origin: u64,
     },
+    // round 14 X3
+    /// The PC's folder window for a folder of materials. Answer with
+    /// [`Input::MaterialFolderPicked`].
+    PickMaterialFolder,
+    /// Look through `folders` for audio files, at most `room` in all, off the core thread; a
+    /// later ticket gives up the one before. Answers come as [`Input::MaterialsScan`].
+    ScanMaterials {
+        ticket: u64,
+        folders: Vec<PathBuf>,
+        room: usize,
+    },
+    /// Make a trial ready, off the core thread; a later ticket gives up the one before.
+    /// Answer with [`Input::MaterialTrial`].
+    PrepareMaterial {
+        ticket: u64,
+        ask: crate::materials::TrialAsk,
+    },
+    /// The trial on the engine's sample seat, at the next beat while the song moves. For an
+    /// open stream only.
+    PlayMaterial(std::sync::Arc<meloet_sound::material::MaterialSound>),
 }
 
 pub struct Model {
@@ -1009,6 +1039,8 @@ pub struct Model {
     tuner: bool,
     // round 14 X1
     midi: midi_import::MidiSide,
+    // round 14 X3
+    materials: materials::MaterialSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1150,6 +1182,7 @@ impl Model {
             pc_language: meloet_protocol::Language::Ja,
             tuner: settings.tuner,
             midi: midi_import::MidiSide::default(),
+            materials: materials::MaterialSide::new(settings.materials.clone()),
         };
         model.start_names();
         model
@@ -1633,6 +1666,7 @@ impl Model {
                 self.pack_screen_up(&mut effects);
                 self.songs_screen_up(&mut effects);
                 self.updates_screen_up(&mut effects);
+                self.materials_screen_up(&mut effects);
             }
             Input::NewVersion(version) => self.new_version_found(version),
             Input::OpenGiven(path) => self.open_given(path, &mut effects),
@@ -1668,6 +1702,9 @@ impl Model {
             Input::MidiRead { name, origin, file } => {
                 self.midi_read(name, origin, file, &mut effects);
             }
+            Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),
+            Input::MaterialsScan(news) => self.materials_scan_news(news),
+            Input::MaterialTrial(news) => self.material_trial_news(news, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1687,6 +1724,7 @@ impl Model {
         if !self.bands.side_is_open(SidePanel::Shelf) {
             self.play.shelf_closed(&mut effects);
         }
+        self.materials_follow(self.bands.side_is_open(SidePanel::Shelf), &mut effects);
         self.settle(&mut effects);
         self.settle_input(&mut effects);
         let input = self.open_input();
@@ -2312,6 +2350,7 @@ impl Model {
             Command::ShelfCancel => {
                 self.play.end_audition(effects);
                 self.play.forget_unreadable();
+                self.choose_material(None, effects);
             }
             Command::PlaySample { instrument } => {
                 if self.bands.side_is_open(SidePanel::Shelf) {
@@ -3078,6 +3117,18 @@ impl Model {
             Command::SetFolderOutput { folder, to } => {
                 self.say(|p| p.set_folder_output(folder, to, effects));
             }
+            // round 14 X3
+            Command::AddMaterialFolder => self.add_material_folder(effects),
+            Command::RemoveMaterialFolder { folder } => {
+                self.remove_material_folder(folder, effects);
+            }
+            Command::RescanMaterials => self.rescan_materials(effects),
+            Command::SelectMaterial { material } => self.choose_material(material, effects),
+            Command::StopMaterial => self.stop_material(effects),
+            Command::PlaceMaterial { material, at } => self.place_material(material, at, effects),
+            Command::ToggleMaterialStar { material } => {
+                self.toggle_material_star(material, effects);
+            }
         }
         None
     }
@@ -3417,6 +3468,7 @@ impl Model {
             language: self.language,
             tuner: self.tuner,
             panes: self.bands.chosen(),
+            materials: self.material_settings(),
         })
     }
 
@@ -3433,6 +3485,7 @@ impl Model {
             ),
             library,
             self.plugins.home(),
+            self.material_pick_view(),
         )
     }
 
@@ -3467,7 +3520,10 @@ impl Model {
                 .flatten()
                 .min(),
         };
-        [self.play.wake_at_us(), waits].into_iter().flatten().min()
+        [self.play.wake_at_us(), waits, self.material_wake_us()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// A sample plays: [`Input::Tick`] is wanted now and then, to end it.
@@ -3675,6 +3731,7 @@ impl Model {
             recent: self.recent_view(),
             updates: self.updates_view(),
             status: StatusView { message: status },
+            materials: self.materials_view(),
         }
     }
 

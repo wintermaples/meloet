@@ -251,6 +251,10 @@ pub enum ShellRequest {
     /// The PC's open window for a standard MIDI file (`.mid`, `.midi`), starting in
     /// `folder`. Answer with [`Core::midi_picked`].
     PickMidi { folder: Option<PathBuf> },
+    // round 14 X3
+    /// The PC's folder window for a folder of the shelf's materials, starting in `folder`.
+    /// Answer with [`Core::material_folder_picked`].
+    PickMaterialFolder { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -790,6 +794,7 @@ impl Core {
                 held_replies: VecDeque::new(),
                 typed: typed::TypedHands::default(),
                 reference_ticket: Arc::default(),
+                material_tickets: materials::MaterialTickets::default(),
             };
             std::thread::Builder::new()
                 .name("meloet-core".into())
@@ -894,6 +899,12 @@ impl Core {
     /// not wait.
     pub fn midi_picked(&self, path: Option<PathBuf>) {
         let _ = self.tx.send(Msg::Input(Input::MidiPicked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickMaterialFolder`]; `None` when the window was put
+    /// away. Does not wait.
+    pub fn material_folder_picked(&self, path: Option<PathBuf>) {
+        let _ = (self.tx).send(Msg::Input(Input::MaterialFolderPicked(path), None));
     }
 
     /// The answer to [`ShellRequest::PickAudio`]: the files chosen, none when the window
@@ -2705,6 +2716,8 @@ struct Worker {
     // round 13 P3
     /// The ticket of the reference being made ready; the thread of an older one gives up.
     reference_ticket: Arc<std::sync::atomic::AtomicU64>,
+    // round 14 X3
+    material_tickets: materials::MaterialTickets,
 }
 
 /// The threads behind the plugins. Dropped when the core ends: scanning children are killed,
@@ -3896,6 +3909,20 @@ impl Worker {
                             file: read.ok().map(Box::new),
                         });
                     }
+                    Effect::PickMaterialFolder => {
+                        let folder =
+                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickMaterialFolder { folder }) {
+                            inputs.push_back(Input::MaterialFolderPicked(None));
+                        }
+                    }
+                    Effect::ScanMaterials {
+                        ticket,
+                        folders,
+                        room,
+                    } => self.scan_materials(ticket, folders, room),
+                    Effect::PrepareMaterial { ticket, ask } => self.prepare_material(ticket, ask),
+                    Effect::PlayMaterial(sound) => self.audio.play_material(sound),
                 }
             }
             if let Some(side) = &mut self.plugins {
@@ -4701,6 +4728,8 @@ mod export;
 mod export_tests;
 mod input;
 mod keys;
+// round 14 X3
+mod materials;
 #[cfg(test)]
 mod plug_tests;
 mod reference;

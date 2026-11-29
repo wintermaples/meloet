@@ -303,17 +303,19 @@ describe("「カテゴリの名前を変える」 of a category heading", () => 
     show(RightRail, scene("r13P11"));
     const heading = (label: string) => [...target.querySelectorAll("[data-test=shelf-heading]")].find((h) => text(h.querySelector(".group-name")) === label)!;
     const click = (el: Element) => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 30, clientY: 40 }));
+    // Read through a function, so the assignments to null below do not narrow the type.
+    const menuNow = () => contextMenu.open;
     click(heading("パッド"));
     flushSync();
     expect(contextMenu.open?.entries.map((r) => (r.kind === "row" ? [r.label, r.usable] : "-"))).toEqual([["favorite.renameCategory", true]]);
     contextMenu.open = null;
     click(heading("カテゴリなし"));
     flushSync();
-    expect(contextMenu.open?.entries.map((r) => (r.kind === "row" ? [r.label, r.usable] : "-"))).toEqual([["favorite.renameCategory", false]]);
+    expect(menuNow()?.entries.map((r) => (r.kind === "row" ? [r.label, r.usable] : "-"))).toEqual([["favorite.renameCategory", false]]);
     contextMenu.open = null;
     click(heading("最初から入っているもの"));
     flushSync();
-    expect(contextMenu.open).toBeNull();
+    expect(menuNow()).toBeNull();
   });
 
   it("the new name as Rust takes it: trimmed, at most 40 characters; no name or the name it has is nothing", () => {

@@ -1265,3 +1265,30 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 ## A-33 Round 14 (the owner's request of 2026-11-29)
 
 Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)".
+
+### F1 The command palette
+
+| Where | Rule | Basis |
+|---|---|---|
+| The key | <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd> was free in spec 4 (<kbd>P</kbd> alone is the shelf; <kbd>Mod</kbd> <kbd>Shift</kbd> was only Z, S, E). Pressing it again closes the box. Not while a dialog is in front, like the other keys that act behind it. | the proposal card; the developers' decision |
+| No menu row | The menu bar has no row for it (spec 3 lists the 「ヘルプ」 rows); it is found in the key list (「表示」). (to ask: a row in 「ヘルプ」 or 「表示」?) | the developers' decision |
+| Look | A box under the menu bar, at the middle: `part.dialog.width` wide, the search bar of the key list on top, List rows (spec 2) under it; the cursor row has the List hover look. No mock board. | the developers' reading of spec 2 |
+| What it finds | Japanese and English names both, hiragana and katakana alike (so 「のーま」 finds 「ノーマライズ」), full and half width alike, case and marks left out; the key text too (「ctrl z」). Hiragana does not find a name written in kanji (「とりけす」 does not find 「取り消す」): there is no reading table. | the developers' decision |
+| Order | The ones used lately (newest first), then names that start with the text, then names that have it, then table order; the jumps last; at most 50 rows. With nothing typed: the recent ones, then the table. | the developers' decision |
+| Recent | At most 8, kept while the page lives (not in the song or the settings file); changing the language loads the page again and forgets them. Jumps are not kept. | the developers' decision (F2 adds the settings file; it can move there) |
+| Child rows | Shown as 「親 ▸ 子」 (「テーマ ▸ ライト」). Not 「最近ひらいた曲 ▸」 or 「ミュートのセット ▸」. | the developers' decision |
+| Right-click rows | Of the selected track: what its menu has beyond the 「トラック」 menu (「ピアノロールでひらく」, 「このトラックを音にする」, 「トラックを複製」, 「フォルダにまとめる」 for that one track, …). Of the chosen clips: 「名前を変える」, 「逆にする」, 「ノーマライズ」, 「音のクリップにする」. Rows that need a pressed place (「ここで切る」, 「ここにクリップを作る」) are not in it. | the developers' reading of the card |
+| Jump to a track | Selects it (the same intent as pressing its head) and scrolls the arrange so the whole row shows; a track in a folded folder is only selected. | the developers' decision |
+
+Texts (`builder:2026-11-29`, all "(to ask)"):
+
+| Key | Japanese | English |
+|---|---|---|
+| `key.palette` | P | P |
+| `menu.palette` (key list row, the box's name) | 名前でさがして実行… | Find and run by name… |
+| `palette.search` (placeholder) | 操作やトラック、マーカーの名前… | Name of an action, track or marker… |
+| `palette.none` | 見つかりません | Nothing found |
+| `palette.toTrack` | → トラック「{name}」へ飛ぶ (from the proposal card's sample) | → Go to track “{name}” |
+| `palette.toMarker` | → マーカー「{name}」へ飛ぶ | → Go to marker “{name}” |
+| `palette.nextMarker` / `palette.prevMarker` | 次のマーカーへ / 前のマーカーへ | To the next marker / To the previous marker |
+| `palette.whereClip` / `palette.whereTrack` | 選んだクリップ / 選んだトラック | Chosen clip / Selected track |

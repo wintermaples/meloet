@@ -1811,6 +1811,16 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.tuneDragging": "Pull to scale {percent} % (dragging)",
   "settings.latencyUnit": "ms",
   "status.exportShort": "Export {percent} %",
+  "key.palette": "P",
+  "menu.palette": "Find and run by name…",
+  "palette.search": "Name of an action, track or marker…",
+  "palette.none": "Nothing found",
+  "palette.toTrack": "→ Go to track “{name}”",
+  "palette.toMarker": "→ Go to marker “{name}”",
+  "palette.nextMarker": "To the next marker",
+  "palette.prevMarker": "To the previous marker",
+  "palette.whereClip": "Chosen clip",
+  "palette.whereTrack": "Selected track",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

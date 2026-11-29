@@ -26,6 +26,7 @@
   import { everyGlFrame, glRegion, glSlot, type GlRect, type GlSlot, type GlWave } from "../gl/slot";
   import { audioShapeOf, fadeHandleBox, handleRects, waveArea } from "./arrange/audioClipGeom";
   import { closeRepeatBox, openRepeatBox, repeatBox } from "./arrange/repeatBox.svelte";
+  import { reveal } from "./arrange/reveal.svelte";
   import { clipMarks, NO_MARKS } from "./params/clipFields";
   import { audioDrag, type AudioDragValue } from "./arrange/audioDrag.svelte";
   import * as W from "./arrange/wave";
@@ -1244,6 +1245,20 @@
     if (headsView) headsView.scrollTop = y;
   });
   const rowsScroll = (y: number) => (scrollY = Math.max(0, Math.min(y, maxScrollY)));
+  // The command palette's jump (round 14 F1): the least scroll that shows the whole row. A track in a folded folder has no row.
+  $effect(() => {
+    const id = reveal.track;
+    if (id === null) return;
+    reveal.track = null;
+    const row = untrack(() => rowTracks.findIndex((x) => x.id === id));
+    if (row < 0) return;
+    untrack(() => {
+      const top = G.rowTop(dims, row);
+      const bottom = top + G.rowHeight(dims, row);
+      if (top < shownY) rowsScroll(top);
+      else if (bottom > shownY + rowsHeight) rowsScroll(bottom - rowsHeight);
+    });
+  });
 
   /** A track head is being dragged to reorder (TrackHeads). */
   let headDrag = $state(false);

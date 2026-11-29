@@ -24,6 +24,10 @@ import { listEntries } from "./contextMenu.svelte";
 export interface ListRow {
   kind: "row";
   label: string;
+  /** The text key of the label, when the row has one: the command palette's id of the row (round 14 F1). */
+  id?: TextKey;
+  /** The intent of the row's key, when it goes the same way as a key (the command palette shows and keeps it). */
+  action?: KeyAction;
   /** The key written on the right of the row (as written). */
   key?: string;
   usable: boolean;
@@ -96,6 +100,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
   const act = (label: TextKey, action: KeyAction, key?: string, more: Partial<ListRow> = {}, toPianoRoll = false): ListRow => ({
     kind: "row",
     label: t(label),
+    id: label,
+    action,
     key,
     usable: keyActionUsable(action, look, toPianoRoll),
     run: () => void runKeyAction(action, deps, toPianoRoll),
@@ -104,6 +110,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform): To
   const plain = (label: TextKey, usable: boolean, run?: () => void, more: Partial<ListRow> = {}): ListRow => ({
     kind: "row",
     label: t(label),
+    id: label,
     usable,
     run,
     ...more,

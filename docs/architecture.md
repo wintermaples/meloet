@@ -3176,3 +3176,11 @@ The owner (user:2026-11-29) heard the fixed notes of V5 and of 「音程を寄�
 ## 27. Round 14
 
 The owner chose 38 items from the proposal for intermediate and advanced users (user:2026-11-29), and the track limit of 1024 (speed promised up to 128). Protocol 42 for the whole round. Each item has its own section below.
+
+### 27-3. F1 The command palette
+
+- **What**: <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd> opens a box that finds operations by name and runs them, and jumps to tracks and markers (spec 3, round 14 F1). Screen only: no protocol or song change.
+- **Where**: `ui/src/components/palette/` — `operations.ts` (the table, the search, the jumps; does not know the DOM), `palette.svelte.ts` (open, typed text, cursor, recent ids), `Palette.svelte` (the box, mounted in `App.svelte`). The key is `{ kind: "palette" }` in `keys/keys.ts`, run in `keys/attach.ts`, listed in `keys/keyList.ts`. A jump scrolls the arrange through `components/arrange/reveal.svelte.ts`.
+- **One table**: built from `topMenus()` (menu rows now carry `id`, the text key of their name, and `action`, the key's intent), `trackContextMenu()` of the selected track, the chosen clip's rows that are in no menu, and the key list's keys that are in no menu. Each row's `run` is the menu row's or the key's own, so the palette sends the same intents. Built anew from the state while the box is open.
+- **For F2 and F5**: an `Operation` has a stable `id` (a text key; child rows `parent/place`; key-list rows `keys.<kind>`), its names in both languages, its current `key`, its `action` when it goes the same way as a key, and `run`. Shortcuts the person sets can map ids to keys; a macro can be a list of ids. Jumps (`track:<id>`, `marker:<id>`) belong to one song and are not for keeping.
+- **Why screen only**: every row already has a way to run (a menu row or a key); recent ids live in the page because they are a convenience, not the song's or the PC's state.

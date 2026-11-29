@@ -39,6 +39,8 @@ mod numbers;
 pub(crate) mod render;
 #[cfg(test)]
 mod replace_tests;
+#[cfg(test)]
+mod routing_tests;
 pub mod sink;
 pub mod tags;
 pub(crate) mod told;

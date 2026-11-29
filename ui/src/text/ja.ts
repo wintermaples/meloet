@@ -1597,6 +1597,25 @@ export const texts = {
   "mixer.folderOf": e("{count} トラック", "builder:2026-11-29", { count: "3" }),
   "mixer.master": e("マスター", "mock:F4-Mixer"),
   "mixer.output": e("出口 ・ {name}", "mock:F4-Mixer", { name: "ヘッドホン" }),
+  // round 14 M1: 「フェーダーの前から送る」「フェーダーの後から送る」 and 「出し先」 are the proposal card's (the owner chose it).
+  "mixer.sendPre": e("フェーダーの前から送る", "user:2026-11-29"),
+  "mixer.sendPost": e("フェーダーの後から送る", "user:2026-11-29"),
+  // round 14 M1 (to ask)
+  "mixer.outTo": e("出し先 ・ {name}", "builder:2026-11-29", { name: "マスター" }),
+  // round 14 M1 (to ask): the same in the narrow row of a strip.
+  "mixer.outToShort": e("→ {name}", "builder:2026-11-29", { name: "マスター" }),
+  // round 14 M1 (to ask)
+  "mixer.outLoop": e("音がひとまわりして戻ってくるので選べません", "builder:2026-11-29"),
+  // round 14 M1 (to ask)
+  "mixer.addReturn": e("リターンを足す", "builder:2026-11-29"),
+  // round 14 M1 (to ask)
+  "mixer.addReturnShort": e("＋", "builder:2026-11-29"),
+  // round 14 M1 (to ask)
+  "mixer.removeReturn": e("このリターンを消す", "builder:2026-11-29"),
+  // round 14 M1 (to ask)
+  "mixer.returnsFull": e("リターンは {max} 本までです", "builder:2026-11-29", { max: "8" }),
+  // round 14 M1 (to ask)
+  "mixer.returnStays": e("A と B は消せません", "builder:2026-11-29"),
   "mixer.db": e("dB", "mock:F4-Mixer"),
   // Round 13 V3: 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
   // 「強さ」 under it while a preset is chosen (the value with param.value.percent).
@@ -2533,6 +2552,10 @@ export const texts = {
   // Round 13 P1: 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
   "history.folder": e("{folder} ・ {count} トラック", "builder:2026-11-29", { folder: "ドラム", count: "3" }),
   "history.trackFolder": e("{track} ・ {folder}", "builder:2026-11-29", { track: "3 ベース", folder: "ドラム" }),
+  // round 14 M1 (to ask)
+  "history.sendOf": e("{track} ・ センド {bus}", "builder:2026-11-29", { track: "3 ベース", bus: "C" }),
+  // round 14 M1 (to ask)
+  "history.output": e("{strip} → {to}", "builder:2026-11-29", { strip: "3 ベース", to: "ドラム" }),
   "history.soundReplaced": e("{track} ・ {from} → {to}", "spec:3", { track: "1 ピアノ", from: "グランドピアノ", to: "オルガン" }),
   // Input list of a vocal track (spec 3, the vocal track head).
   "vocal.input.mono1": e("入口 1 ・ モノ", "spec:3"),
@@ -2875,6 +2898,10 @@ export const texts = {
   "msg.settingsUnreadable": e("設定のファイルを読めませんでした", "user:2026-11-29"),
   // round 14 E7 (to ask)
   "msg.noChordsRead": e("ノートからコードが読めませんでした", "builder:2026-11-29"),
+  // round 14 M1 (to ask)
+  "msg.outputLoop": e("音がひとまわりして戻ってくるので、出し先は変えませんでした", "builder:2026-11-29"),
+  // round 14 M1 (to ask)
+  "msg.tooManyReturns": e("リターンは {max} 本までなので、これ以上足せません", "builder:2026-11-29", { max: "8" }),
   "msg.settingsNotExported": e("設定を書き出せませんでした", "user:2026-11-29"),
   // Measuring latency (mock F7-Latency).
   "latency.title": e("遅れを測る", "mock:F7-Latency"),
@@ -3500,6 +3527,12 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   deleteKeyChange: e("転調を消す", "builder:2026-11-29"),
   followChords: e("コードについて行く", "user:2026-11-29"),
   unfollowChords: e("コードについて行くのをやめる", "builder:2026-11-29"),
+  // round 14 M1 (to ask), but the two of the send, which are the proposal card's.
+  addReturn: e("リターンを足す", "builder:2026-11-29"),
+  removeReturn: e("リターンを消す", "builder:2026-11-29"),
+  sendBeforeFader: e("フェーダーの前から送る", "user:2026-11-29"),
+  sendAfterFader: e("フェーダーの後から送る", "user:2026-11-29"),
+  setOutput: e("出し先を変える", "builder:2026-11-29"),
 };
 
 export interface Term {

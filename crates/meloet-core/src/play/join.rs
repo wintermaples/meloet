@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use meloet_model::mixer::{Channel, Gain, Return};
+use meloet_model::mixer::{Channel, Return};
 use meloet_model::{AudioJoin, Doc, NewAudio, audio_join, join_audio};
 use meloet_protocol::{AudioClipState, RecordFormat, StatusMessage};
 
@@ -72,7 +72,7 @@ pub fn join_doc(song: &Doc, join: &AudioJoin) -> Option<Doc> {
     let alone = meloet_model::song::Track {
         muted: false,
         channel: Channel::default(),
-        sends: [Gain::SILENT; 2],
+        sends: meloet_model::NO_SENDS,
         clips: join.clips.clone(),
         automation: Vec::new(),
         voice: None,
@@ -89,7 +89,7 @@ pub fn join_doc(song: &Doc, join: &AudioJoin) -> Option<Doc> {
         mute_sets: Arc::default(),
         loop_range: None,
         tracks: vec![Arc::new(alone)],
-        returns: [quiet(), quiet()],
+        returns: meloet_model::Returns::new(quiet(), quiet()),
         master: Arc::new(Channel::default()),
         master_lanes: Vec::new(),
         audio: Arc::new(sources),

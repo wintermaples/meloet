@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use meloet_model::effects::EffectKind;
-use meloet_model::{ClipEdge, InsertId, MarkerId};
-use meloet_protocol::{Command, SendBus as ProtocolBus, StripRef};
+use meloet_model::{Bus, ClipEdge, InsertId, MarkerId};
+use meloet_protocol::{Command, SendBus, SendBus as ProtocolBus, StripRef};
 
 use super::*;
 use crate::play::tests::{cmd, ready};
@@ -347,6 +347,26 @@ fn every_step_kind() -> Vec<StepKind> {
         },
         FollowChords { track, on: true },
         FollowChords { track, on: false },
+        AddReturn { bus: Bus::C },
+        RemoveReturn { bus: Bus::C },
+        SetSendPre {
+            track,
+            bus: Bus::A,
+            pre: true,
+        },
+        SetSendPre {
+            track,
+            bus: Bus::A,
+            pre: false,
+        },
+        SetTrackOutput {
+            track,
+            to: meloet_model::OutTo::Master,
+        },
+        SetFolderOutput {
+            folder: meloet_model::FolderId(9),
+            to: meloet_model::OutTo::Master,
+        },
     ];
     for kind in &all {
         match kind {
@@ -500,7 +520,12 @@ fn every_step_kind() -> Vec<StepKind> {
             | ChangeKeyChange { .. }
             | MoveKeyChange { .. }
             | DeleteKeyChange { .. }
-            | FollowChords { .. } => {}
+            | FollowChords { .. }
+            | AddReturn { .. }
+            | RemoveReturn { .. }
+            | SetSendPre { .. }
+            | SetTrackOutput { .. }
+            | SetFolderOutput { .. } => {}
         }
     }
     all

@@ -189,8 +189,9 @@ fn target_value(track: &meloet_model::Track, target: AutoTarget) -> Value {
     match target {
         AutoTarget::Volume => json!({ "target": "volume" }),
         AutoTarget::Pan => json!({ "target": "pan" }),
-        AutoTarget::Send(Bus::A) => json!({ "target": "send_a" }),
-        AutoTarget::Send(Bus::B) => json!({ "target": "send_b" }),
+        AutoTarget::Send(bus) => {
+            json!({ "target": format!("send_{}", bus.letter().to_ascii_lowercase()) })
+        }
         AutoTarget::Mute => json!({ "target": "mute" }),
         AutoTarget::Instrument { param } => json!({ "target": "instrument", "param": param }),
         AutoTarget::Insert { insert, param } => {

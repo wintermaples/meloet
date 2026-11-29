@@ -8,7 +8,7 @@ import { REGIONS, SHOWN_WITH, fault, regionHz, type RegionName } from "./budget"
 import { OVERVIEW } from "./dims";
 import { HeldKeys } from "./keyboard";
 import { micDbToLength } from "./level";
-import { Levels, MASTER_CHANNEL, RETURN_A_CHANNEL, RETURN_B_CHANNEL, trackChannel } from "./levels";
+import { Levels, MASTER_CHANNEL, trackChannel } from "./levels";
 import {
   blackKeyPx,
   clipMarkPx,
@@ -704,7 +704,7 @@ export class Engine {
   /** The left channel of a meter's source; -1 for a track the song does not have (it reads as silence). */
   private meterChannel(source: MeterSource): number {
     if (source === "master") return MASTER_CHANNEL;
-    if ("ret" in source) return source.ret === "a" ? RETURN_A_CHANNEL : RETURN_B_CHANNEL;
+    if ("ret" in source) return this.levels.returnChannel(source.ret);
     if ("mic" in source) return this.levels.micChannel(source.mic);
     if ("folder" in source) return this.levels.folderChannel(source.folder);
     const i = this.trackNumbers.indexOf(source.track);

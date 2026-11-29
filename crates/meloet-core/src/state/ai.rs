@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use meloet_model::notes::{self, WriteAt};
 use meloet_model::{
-    Channel, Doc, Gain, InstrumentRef, Kept, Note, Sf2Ref, TICKS_PER_QUARTER, TickRange, Timeline,
-    Track, TrackId,
+    Channel, Doc, InstrumentRef, Kept, Note, Sf2Ref, TICKS_PER_QUARTER, TickRange, Timeline, Track,
+    TrackId,
 };
 use meloet_protocol::{AiLinkView, AiPort, SoundRef, StatusMessage};
 
@@ -1053,7 +1053,7 @@ fn note_doc(
     };
     if !effects {
         alone.channel = Channel::default();
-        alone.sends = [Gain::SILENT; 2];
+        alone.sends = meloet_model::NO_SENDS;
     }
     let id = alone.id;
     let base = Doc {
@@ -1093,7 +1093,7 @@ fn clip_doc(song: &Doc, clip: u32, effects: bool) -> Result<(Doc, TickRange), Ai
     };
     if !effects {
         alone.channel = Channel::default();
-        alone.sends = [Gain::SILENT; 2];
+        alone.sends = meloet_model::NO_SENDS;
         alone.automation = Vec::new();
     }
     let doc = Doc {

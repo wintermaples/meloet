@@ -3,6 +3,7 @@
 // Choosing it sends LearnKnob; the status line then asks for a knob, and Esc sends CancelKnobLearn (knobEsc).
 
 import type { AppState, Command, InsertRef, KnobTarget, PluginSlotRef } from "../../bridge";
+import { returnOf } from "../../bridge/sends";
 import { current, send } from "../../state/app.svelte";
 import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
 
@@ -28,7 +29,7 @@ export function insertKnob(app: AppState, insert: InsertRef, param: number): Kno
     strip.kind === "track"
       ? app.song.tracks.find((tr) => tr.id === strip.id)?.slots
       : strip.kind === "return"
-        ? app.song.returns[strip.bus === "a" ? 0 : 1].slots
+        ? returnOf(app.song, strip.bus)?.slots
         : app.song.master.slots;
   const view = slots?.[insert.slot];
   return view ? { kind: "insert", strip, insert: view.id, param } : null;

@@ -41,7 +41,7 @@ export function fakeMuteSet(song: Song, name: string, held: Partial<Omit<FakeMut
     name,
     tracks: ids(song, () => true),
     muted: held.muted ?? ids(song, (t) => t.muted),
-    mutedReturns: held.mutedReturns ?? [song.returns[0].muted, song.returns[1].muted],
+    mutedReturns: held.mutedReturns ?? [song.returns[0]!.muted, song.returns[1]!.muted],
     soloed: held.soloed ?? ids(song, (t) => t.soloed),
   };
 }

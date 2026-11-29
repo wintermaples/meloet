@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::SlotsView;
+use crate::{OutputRef, SlotsView};
 
 /// A folder (`SongView::folders`, in the order of their rows). Its row is right above the
 /// first of its tracks, which come right after one another in `SongView::tracks`.
@@ -28,6 +28,13 @@ pub struct FolderView {
     pub gain_db: Option<f32>,
     pub pan: i8,
     pub slots: SlotsView,
+    // round 14 M1
+    /// Where the bus goes after its fader: the master, or the bus of another folder
+    /// (`Command::SetFolderOutput`).
+    pub output: OutputRef,
+    /// The folders this bus cannot go to: itself, and those whose sound comes to it, so
+    /// that it would get its own sound back. The screen shows them disabled.
+    pub output_blocked: Vec<u32>,
 }
 
 /// What a folder is called in a row of the history band: its name when the step was made.

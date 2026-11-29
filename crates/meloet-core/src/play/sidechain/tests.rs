@@ -22,13 +22,15 @@ fn keyed_song(m: &mut Model) {
             channel.inserts[2] = Some(Insert::new(InsertId(0), ModelEffect::Reverb));
         }
         song.doc.tracks.push(Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             kind: meloet_model::TrackKind::Keys,
             id: TrackId(id),
             name: format!("トラック {id}"),
             color: TrackColor::for_index(id as usize - 1),
             instrument: InstrumentRef::SINE,
             channel,
-            sends: [meloet_model::Gain::SILENT; 2],
+            sends: meloet_model::NO_SENDS,
             muted: false,
             clips: Vec::new(),
             automation: Vec::new(),

@@ -196,8 +196,10 @@ fn a_new_song() {
             key_names: None,
             gain_db: Some(0.0),
             pan: 0,
-            sends: [Some(-15.0), None],
-            send_defaults: [Some(-15.0), None],
+            sends: [Some(-15.0), None, None, None, None, None, None, None],
+            send_defaults: [Some(-15.0), None, None, None, None, None, None, None],
+            sends_pre: [false; 8],
+            output: meloet_protocol::OutputRef::Master,
             slots: [const { None }; 4],
             muted: false,
             soloed: false,
@@ -220,7 +222,12 @@ fn a_new_song() {
     let first_slot = |id, kind| [Some(InsertView::builtin(id, kind)), None, None, None];
     assert_eq!(
         song.returns,
-        [(1, EffectKind::Reverb), (2, EffectKind::Delay)].map(|(id, kind)| ReturnView {
+        [
+            (meloet_protocol::SendBus::A, 1, EffectKind::Reverb),
+            (meloet_protocol::SendBus::B, 2, EffectKind::Delay)
+        ]
+        .map(|(bus, id, kind)| ReturnView {
+            bus,
             gain_db: Some(0.0),
             pan: 0,
             muted: false,

@@ -16,7 +16,7 @@ use crate::effects::EffectKind;
 use crate::folders::FolderId;
 use crate::knobs::SoundKnob;
 use crate::lyrics::LyricId;
-use crate::mixer::{Bus, PluginPlace, StripId};
+use crate::mixer::{Bus, OutTo, PluginPlace, StripId};
 use crate::notes::NoteField;
 use crate::song::{ClipId, Doc, MarkerId};
 use crate::time::{Meter, Tempo, TickRange};
@@ -746,6 +746,31 @@ pub enum StepKind {
     FollowChords {
         track: TrackId,
         on: bool,
+    },
+    // round 14 M1
+    /// 「リターンを足す」.
+    AddReturn {
+        bus: Bus,
+    },
+    /// 「リターンを消す」. The `Doc` before the step has the return.
+    RemoveReturn {
+        bus: Bus,
+    },
+    /// A send taken before the fader (`pre`), or after it.
+    SetSendPre {
+        track: TrackId,
+        bus: Bus,
+        pre: bool,
+    },
+    /// 「出し先を変える」 of a track.
+    SetTrackOutput {
+        track: TrackId,
+        to: OutTo,
+    },
+    /// 「出し先を変える」 of a folder's bus.
+    SetFolderOutput {
+        folder: FolderId,
+        to: OutTo,
     },
 }
 

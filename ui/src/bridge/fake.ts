@@ -39,6 +39,8 @@ import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./f
 import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
 import { fakeKeyChoices, reduceKey } from "./fakeP2";
 import { fakeFolder, reduceFolders } from "./fakeP1";
+import { reduceM1, r14M1Song } from "./fakeM1";
+import { busIndex, NO_SENDS_PRE, sendsOf } from "./sends";
 import {
   CLIP_CENTS_MAX,
   TUNE_STRENGTH_MAX,
@@ -131,7 +133,7 @@ interface OwnStrip {
 export type FakeTrack = WireTrack & OwnStrip & { /** "sine" for an SF2 preset and for a plugin. */ instrument: InstrumentKind };
 export type FakeSong = Omit<WireSong, "tracks" | "returns" | "master"> & {
   tracks: FakeTrack[];
-  returns: [WireSong["returns"][0] & OwnStrip, WireSong["returns"][1] & OwnStrip];
+  returns: (WireSong["returns"][number] & OwnStrip)[];
   master: WireSong["master"] & OwnStrip;
   /** What the mute sets hold; `muteSets` is made from them (`withMuteSets`). */
   muteSetsKept?: FakeMuteSet[];
@@ -549,7 +551,7 @@ function giveInsertIds(song: SongView): SongView {
   const give = <T extends { slots: Slots }>(s: T): T =>
     s.slots.some((i) => i?.id === NO_INSERT_ID) ? { ...s, slots: s.slots.map((i) => (i?.id === NO_INSERT_ID ? { ...i, id: next++ } : i)) as Slots } : s;
   const tracks = song.tracks.map(give);
-  return { ...song, tracks, returns: [give(song.returns[0]), give(song.returns[1])], master: give(song.master) };
+  return { ...song, tracks, returns: song.returns.map(give), master: give(song.master) };
 }
 
 function settleSong(song: SongView): SongView {
@@ -569,7 +571,7 @@ function settleSong(song: SongView): SongView {
         keyNames: own ? null : t.keyNames,
       });
     }),
-    returns: [strip(song.returns[0]), strip(song.returns[1])],
+    returns: song.returns.map(strip),
     master: strip(song.master),
   });
 }
@@ -602,15 +604,15 @@ export const insertDefaults = (effect: EffectKind, strip: StripRef): number[] =>
 /** What a new track sends to return A and B (spec 3, Y9). */
 const newTrackSends = (instrument: InstrumentKind): TrackView["sends"] => {
   const group = INSTRUMENT_GROUPS.find((g) => g.instruments.includes(instrument))!.group;
-  return [group === "bass" ? null : group === "drums" ? -24 : -15, null];
+  return sendsOf(group === "bass" ? null : group === "drums" ? -24 : -15, null);
 };
 
 /** The returns and the master of a new song: a reverb on A, a delay on B, a limiter on the master (spec 3, Y9). */
 function newSongMixer(): Pick<SongView, "returns" | "master"> {
   return {
     returns: [
-      { gainDb: 0, pan: 0, muted: false, inserts: firstInsert("reverb"), slots: builtinSlots(firstInsert("reverb"), 1) },
-      { gainDb: 0, pan: 0, muted: false, inserts: firstInsert("delay"), slots: builtinSlots(firstInsert("delay"), 2) },
+      { bus: "a", gainDb: 0, pan: 0, muted: false, inserts: firstInsert("reverb"), slots: builtinSlots(firstInsert("reverb"), 1) },
+      { bus: "b", gainDb: 0, pan: 0, muted: false, inserts: firstInsert("delay"), slots: builtinSlots(firstInsert("delay"), 2) },
     ],
     master: { gainDb: 0, pan: 0, inserts: firstInsert("limiter"), slots: builtinSlots(firstInsert("limiter"), 3), lanes: [] },
   };
@@ -641,6 +643,8 @@ export function fakeState(): AppState {
           pan: 0,
           sends: newTrackSends("grandPiano"),
           sendDefaults: newTrackSends("grandPiano"),
+          sendsPre: [...NO_SENDS_PRE],
+          output: { kind: "master" },
           inserts: noInserts(),
           slots: builtinSlots(noInserts()),
           muted: false,
@@ -782,8 +786,8 @@ export interface FakeMeters {
   loadPermille?: number;
   /** 1.0 = 0 dBFS */
   master?: [number, number];
-  /** Return A, then return B. */
-  returns?: [[number, number], [number, number]];
+  /** Return A, then return B, then those after B up to the last one the song has. */
+  returns?: [number, number][];
   tracks?: [number, number][];
   /** The inputs of the vocal tracks that are metered. */
   mics?: MicMeter[];
@@ -1847,6 +1851,8 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
     pan: 0,
     sends: newTrackSends(t.instrument),
     sendDefaults: newTrackSends(t.instrument),
+    sendsPre: [...NO_SENDS_PRE],
+    output: { kind: "master" },
     inserts: noInserts(),
     slots: builtinSlots(noInserts()),
     muted: false,
@@ -2022,11 +2028,11 @@ SCENES.shelfReplace = {
 const RETURN_A: StripRef = { kind: "return", bus: "a" };
 const RETURN_B: StripRef = { kind: "return", bus: "b" };
 const MIXER_STRIPS: Pick<TrackView, "gainDb" | "pan" | "sends" | "inserts">[] = [
-  { gainDb: 0, pan: 0, sends: [-15, null], inserts: noInserts() },
-  { gainDb: 0, pan: 0, sends: [null, null], inserts: firstInsert("compressor") },
-  { gainDb: 0, pan: 0, sends: [-24, null], inserts: firstInsert("compressor") },
-  { gainDb: -3, pan: -20, sends: [-15, null], inserts: firstInsert("eq4") },
-  { gainDb: 0, pan: 20, sends: [-15, -18], inserts: noInserts() },
+  { gainDb: 0, pan: 0, sends: sendsOf(-15, null), inserts: noInserts() },
+  { gainDb: 0, pan: 0, sends: sendsOf(null, null), inserts: firstInsert("compressor") },
+  { gainDb: 0, pan: 0, sends: sendsOf(-24, null), inserts: firstInsert("compressor") },
+  { gainDb: -3, pan: -20, sends: sendsOf(-15, null), inserts: firstInsert("eq4") },
+  { gainDb: 0, pan: 20, sends: sendsOf(-15, -18), inserts: noInserts() },
 ];
 function mixerSong(s: AppState, selected: InsertRef, effect: EffectKind, row: number | null): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
@@ -2141,6 +2147,19 @@ function r13P1Song(s: AppState): void {
 const R13P1_METERS: FakeMeters = { ...MIXER_METERS, folders: [[dbfs(-6), dbfs(-7.5)], [dbfs(-14), dbfs(-15)]] };
 SCENES.r13P1 = { setup: r13P1Song, bands: [], meters: R13P1_METERS };
 SCENES.r13P1Mixer = { setup: r13P1Song, bands: ["mixer"], meters: R13P1_METERS };
+// Round 14 M1 (no mock): the song of r13P1 with returns C and D, sends to them (one before the fader), 「リズム」 into 「うわもの」 and 「1 ピアノ」 into 「リズム」.
+const R14M1_METERS: FakeMeters = {
+  ...R13P1_METERS,
+  returns: [...MIXER_METERS.returns!, [dbfs(-18), dbfs(-20)], [dbfs(-9), dbfs(-10.5)]],
+};
+SCENES.r14M1Mixer = {
+  setup: (s) => {
+    r13P1Song(s);
+    r14M1Song(s);
+  },
+  bands: ["mixer"],
+  meters: R14M1_METERS,
+};
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
@@ -2363,14 +2382,14 @@ function surgeMixer(s: AppState): void {
   const [piano, bass, drums, pad, surge] = s.song.tracks as [TrackView, TrackView, TrackView, TrackView, TrackView];
   piano.inserts = ["eq4", "compressor", null, null];
   bass.inserts = ["compressor", null, null, null];
-  bass.sends = [null, null];
+  bass.sends = sendsOf(null, null);
   drums.inserts = ["compressor", null, null, null];
   drums.slots = [null, pluginSlot("Brick EQ", "stopped"), null, null];
   pad.inserts = [null, "eq4", null, null];
   pad.slots = [pluginSlot("MVerb"), null, null, null];
   Object.assign(pad, { pan: -20, gainDb: -3 });
   surge.slots = [pluginSlot("Calf Reverb"), null, null, null];
-  Object.assign(surge, { pan: 20, gainDb: 0, sends: [-15, -18] });
+  Object.assign(surge, { pan: 20, gainDb: 0, sends: sendsOf(-15, -18) });
   for (const t of [piano, bass, drums]) t.gainDb = 0;
 }
 
@@ -2636,7 +2655,7 @@ function knobsSong(s: AppState): void {
   mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
   s.params = { selected: null, clips: null };
   const second = s.song.tracks[1]!.id;
-  const reverb = s.song.returns[0].slots[0]!.id;
+  const reverb = s.song.returns[0]!.slots[0]!.id;
   s.song.knobTies = [
     fakeKnobTie(s, 0, 21, { kind: "gain", strip: { kind: "track", id: second } }, { kind: "volume" }),
     fakeKnobTie(s, 0, 22, { kind: "insert", strip: RETURN_A, insert: reverb, param: 6 }, { kind: "builtin", effect: "reverb", param: 6 }),
@@ -2730,13 +2749,13 @@ const playingAt = (text: string): FakeMeters["position"] => ({ tick: at(text), t
 function windowSong(s: AppState): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
   const [piano, bass, drums, pad, vocal] = s.song.tracks as [TrackView, TrackView, TrackView, TrackView, TrackView];
-  Object.assign(piano, { inserts: ["eq4", "compressor", null, null], sends: [-12, null], pan: -12 });
-  Object.assign(bass, { inserts: firstInsert("compressor"), sends: [null, null] });
-  Object.assign(drums, { inserts: firstInsert("compressor"), slots: [null, pluginSlot("Brick EQ", "stopped"), null, null], sends: [-18, null] });
-  Object.assign(pad, { instrument: "warmPad", sends: [-6, -15], pan: 24 });
-  Object.assign(vocal, { name: "ボーカル", inserts: ["eq4", "compressor", null, null], sends: [-9, -18], gainDb: -3.2 });
-  Object.assign(s.song.returns[0], { inserts: noInserts(), slots: [pluginSlot("Dragonfly Reverb"), null, null, null] });
-  s.song.returns[1].gainDb = -2;
+  Object.assign(piano, { inserts: ["eq4", "compressor", null, null], sends: sendsOf(-12, null), pan: -12 });
+  Object.assign(bass, { inserts: firstInsert("compressor"), sends: sendsOf(null, null) });
+  Object.assign(drums, { inserts: firstInsert("compressor"), slots: [null, pluginSlot("Brick EQ", "stopped"), null, null], sends: sendsOf(-18, null) });
+  Object.assign(pad, { instrument: "warmPad", sends: sendsOf(-6, -15), pan: 24 });
+  Object.assign(vocal, { name: "ボーカル", inserts: ["eq4", "compressor", null, null], sends: sendsOf(-9, -18), gainDb: -3.2 });
+  Object.assign(s.song.returns[0]!, { inserts: noInserts(), slots: [pluginSlot("Dragonfly Reverb"), null, null, null] });
+  s.song.returns[1]!.gainDb = -2;
   // The shelf knows the plugins of the song: the return takes the kind of its plugin as its name (「A リバーブ」, user:2026-11-19).
   const effect = (category: PluginEffectCategory) => ({ role: "effect", category }) as const;
   s.library = {
@@ -3646,8 +3665,10 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     instrument: "sine",
     sound: builtinSound("sine"),
     gainDb: 0,
-    sends: [null, null],
-    sendDefaults: [null, null],
+    sends: sendsOf(null, null),
+    sendDefaults: sendsOf(null, null),
+    sendsPre: [...NO_SENDS_PRE],
+    output: { kind: "master" },
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
   });
@@ -4380,8 +4401,10 @@ function midiSong(s: AppState): void {
     instrument: "sine",
     sound: builtinSound("sine"),
     gainDb: 0,
-    sends: [null, null],
-    sendDefaults: [null, null],
+    sends: sendsOf(null, null),
+    sendDefaults: sendsOf(null, null),
+    sendsPre: [...NO_SENDS_PRE],
+    output: { kind: "master" },
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
   });
@@ -5071,8 +5094,10 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         keyNames: null,
         gainDb: 0,
         pan: 0,
-        sends: [null, null],
-        sendDefaults: [null, null],
+        sends: sendsOf(null, null),
+        sendDefaults: sendsOf(null, null),
+        sendsPre: [...NO_SENDS_PRE],
+        output: { kind: "master" },
         slots: [null, null, null, null],
         muted: false,
         soloed: false,
@@ -5202,7 +5227,10 @@ export function encodeTelemetry(
   const folders = m.folders ?? [];
   const foldersAt = H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length;
   // After the mic meters: the folder peaks, then the reference's bars.
-  const tail = foldersAt + 8 * folders.length;
+  // After the folder peaks: the peaks of the returns after B (their count at byte 99).
+  const moreReturns = (m.returns ?? []).slice(2);
+  const returnsAt = foldersAt + 8 * folders.length;
+  const tail = returnsAt + 8 * moreReturns.length;
   const buf = new ArrayBuffer(tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0));
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
@@ -5228,7 +5256,9 @@ export function encodeTelemetry(
     v.setUint16(66, position.countInBeatsLeft, true);
     v.setUint32(68, position.lap, true);
   }
-  (m.returns ?? []).flat().forEach((peak, i) => v.setFloat32(72 + 4 * i, peak, true));
+  (m.returns ?? []).slice(0, 2).flat().forEach((peak, i) => v.setFloat32(72 + 4 * i, peak, true));
+  v.setUint8(99, moreReturns.length);
+  moreReturns.flat().forEach((peak, i) => v.setFloat32(returnsAt + 4 * i, peak, true));
   v.setUint16(88, mics.length, true);
   v.setUint16(90, folders.length, true);
   folders.flat().forEach((peak, i) => v.setFloat32(foldersAt + 4 * i, peak, true));
@@ -5672,7 +5702,7 @@ function withoutMissing(song: SongView, gone: Extract<Command, { type: "removeMi
       const uses = t.sound.kind === "plugin" ? is(t.sound) : t.sound.kind === "sf2" && gone.kind === "sf2" && t.sound.file === gone.file;
       return strip(uses ? { ...t, instrument: "sine", kind: { kind: "keys" }, sound: builtinSound("sine"), standIn: null, drumKeys: null } : t);
     }),
-    returns: [strip(song.returns[0]), strip(song.returns[1])],
+    returns: song.returns.map(strip),
     master: strip(song.master),
   };
 }
@@ -5899,6 +5929,8 @@ export function reduceTracks(
           pan: 0,
           sends: newTrackSends(picked),
           sendDefaults: newTrackSends(picked),
+          sendsPre: [...NO_SENDS_PRE],
+          output: { kind: "master" },
           inserts: noInserts(),
           slots: builtinSlots(noInserts()),
           muted: false,
@@ -5954,7 +5986,7 @@ const PLUGIN_TABLES: Record<string, number> = {
 /** The strip `strip` names in `song`: a track, a return or the master. */
 function stripOf(song: SongView, strip: StripRef) {
   if (strip.kind === "master") return song.master;
-  if (strip.kind === "return") return song.returns[strip.bus === "a" ? 0 : 1];
+  if (strip.kind === "return") return song.returns.find((r) => r.bus === strip.bus);
   const id = strip.id;
   return song.tracks.find((t) => t.id === id);
 }
@@ -6058,7 +6090,7 @@ export function reduceMixer(
     }
     case "setSend": {
       const track = song.tracks.find((t) => t.id === command.track);
-      if (track && command.commit) track.sends[command.bus === "a" ? 0 : 1] = clampDb(command.db);
+      if (track && command.commit && song.returns.some((r) => r.bus === command.bus)) track.sends[busIndex(command.bus)] = clampDb(command.db);
       break;
     }
     case "setParam": {
@@ -6098,8 +6130,8 @@ export function reduceMixer(
       break;
     }
     case "toggleReturnMute": {
-      const ret = song.returns[command.bus === "a" ? 0 : 1];
-      ret.muted = !ret.muted;
+      const ret = song.returns.find((r) => r.bus === command.bus);
+      if (ret) ret.muted = !ret.muted;
       break;
     }
     case "removeEffect": {
@@ -6208,8 +6240,7 @@ export function reduceMixer(
 function passedBy(song: SongView): StatusMessage | null {
   const strips: { strip: StripRef; slots: SongView["master"]["slots"] }[] = [
     ...song.tracks.map((t) => ({ strip: { kind: "track", id: t.id } as StripRef, slots: t.slots })),
-    { strip: RETURN_A, slots: song.returns[0].slots },
-    { strip: { kind: "return", bus: "b" }, slots: song.returns[1].slots },
+    ...song.returns.map((r) => ({ strip: { kind: "return", bus: r.bus } as StripRef, slots: r.slots })),
     { strip: { kind: "master" }, slots: song.master.slots },
   ];
   const bypassed: NamedInsert[] = [];
@@ -6591,7 +6622,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceChords(state, command) ??
         reduceKnobs(state, command) ??
         reduceKey(state, command) ??
-        reduceFolders(state, command);
+        reduceFolders(state, command) ??
+        reduceM1(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

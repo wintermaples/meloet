@@ -54,7 +54,10 @@ fn a_new_song_has_reverb_delay_and_limiter() {
     }
     assert!(doc.returns.iter().all(|r| !r.muted));
     assert_eq!(doc.channel(T1), Some(&Channel::default()));
-    assert_eq!(doc.tracks[0].sends, [Gain::from_db(-15.0), Gain::SILENT]);
+    assert_eq!(
+        doc.tracks[0].sends[..2],
+        [Gain::from_db(-15.0), Gain::SILENT]
+    );
     assert_eq!(doc.channel(StripId::Track(TrackId(9))), None);
 }
 
@@ -92,7 +95,7 @@ fn a_new_track_sends_by_its_group() {
     let drums = InstrumentRef::Builtin(I::StudioKit);
     let (e, id) = edit::add_track(&doc, None, drums, crate::Language::Ja).unwrap();
     let t = e.doc.track(id).unwrap();
-    assert_eq!(t.sends, [Gain::from_db(-24.0), Gain::SILENT]);
+    assert_eq!(t.sends[..2], [Gain::from_db(-24.0), Gain::SILENT]);
     assert_eq!(t.channel, Channel::default());
 }
 
@@ -136,7 +139,7 @@ fn fader_pan_and_send_are_steps() {
         }
     );
     assert_eq!(
-        e.doc.tracks[0].sends,
+        e.doc.tracks[0].sends[..2],
         [Gain::from_db(-15.0), Gain::from_db(-18.0)]
     );
     assert_eq!(
@@ -403,7 +406,7 @@ fn passing_by_moving_and_replacing_are_steps_that_undo_takes_back() {
 #[test]
 fn return_mute_flips() {
     let doc = Doc::new_default();
-    let e = toggle_return_mute(&doc, Bus::B);
+    let e = toggle_return_mute(&doc, Bus::B).unwrap();
     assert_eq!(
         e.step,
         StepKind::MuteReturn {
@@ -412,7 +415,7 @@ fn return_mute_flips() {
         }
     );
     assert!(e.doc.returns[1].muted && !e.doc.returns[0].muted);
-    let back = toggle_return_mute(&e.doc, Bus::B);
+    let back = toggle_return_mute(&e.doc, Bus::B).unwrap();
     assert_eq!(held(&back.doc), held(&doc));
 }
 
@@ -429,7 +432,7 @@ fn undo_and_redo_bring_the_mixer_back() {
         Box::new(|d| set_send(d, TrackId(1), Bus::B, Gain::from_db(-18.0)).unwrap()),
         Box::new(|d| add_effect(d, T1, 0, EffectKind::Eq4).unwrap()),
         Box::new(|d| set_param(d, T1, 0, EffectKind::Eq4, 1, 6.0).unwrap()),
-        Box::new(|d| toggle_return_mute(d, Bus::A)),
+        Box::new(|d| toggle_return_mute(d, Bus::A).unwrap()),
         Box::new(|d| remove_effect(d, StripId::Master, 0).unwrap()),
         Box::new(|d| set_gain(d, StripId::Master, Gain::SILENT).unwrap()),
     ];

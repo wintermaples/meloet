@@ -1,5 +1,6 @@
 // Shape math of the arrange (arrangeGeom.ts). Clip pictures, how tags show, ruler drag → command, page turning, overview.
 import { describe, expect, it } from "vitest";
+import { NO_SENDS_PRE, sendsOf } from "../src/bridge/sends";
 import type { TrackView } from "../src/bridge";
 import * as G from "../src/components/arrangeGeom";
 import type { GlRect } from "../src/gl/slot";
@@ -50,8 +51,10 @@ const track = (number: number, clips: ReturnType<typeof clip>[], color = number)
   keyNames: null,
   gainDb: 0,
   pan: 0,
-  sends: [null, null],
-  sendDefaults: [null, null],
+  sends: sendsOf(null, null),
+  sendDefaults: sendsOf(null, null),
+  sendsPre: [...NO_SENDS_PRE],
+  output: { kind: "master" },
   slots: [null, null, null, null],
   lanes: [],
   clips,

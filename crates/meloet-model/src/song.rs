@@ -12,7 +12,7 @@ use crate::chunked::ChunkedVec;
 use crate::folders::{Folder, FolderId};
 use crate::knobs::SoundKnobs;
 use crate::lyrics::Lyric;
-use crate::mixer::{self, Channel, Return, Sends};
+use crate::mixer::{self, Channel, OutTo, Returns, Sends, SendsPre};
 use crate::monitor::MonitorFx;
 use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
@@ -329,6 +329,11 @@ pub struct Track {
     /// The fader, the pan and the inserts.
     pub channel: Channel,
     pub sends: Sends,
+    /// The sends taken before the fader and pan (round 14 M1).
+    pub sends_pre: SendsPre,
+    /// Where the sound goes after the fader when the person chose it; `None`: the bus of the
+    /// folder the track is in, else the master ([`mixer::track_output`]).
+    pub output: Option<OutTo>,
     /// Its clips do not play. Keys played on it still sound.
     pub muted: bool,
     /// In order of start, never overlapping.
@@ -371,8 +376,8 @@ pub struct Doc {
     /// The loop's range; whether the loop is on is in the `Session`.
     pub loop_range: Option<TickRange>,
     pub tracks: Vec<Arc<Track>>,
-    /// Return A and return B.
-    pub returns: [Arc<Return>; 2],
+    /// The returns: A and B always, C to H once added.
+    pub returns: Returns,
     pub master: Arc<Channel>,
     /// The master's automation lanes (round 12, M5): of its volume only.
     pub master_lanes: Vec<Arc<Lane>>,
@@ -417,6 +422,8 @@ impl Doc {
                 instrument: InstrumentRef::GRAND_PIANO,
                 channel: Channel::default(),
                 sends: mixer::new_track_sends(&InstrumentRef::GRAND_PIANO),
+                sends_pre: Default::default(),
+                output: None,
                 muted: false,
                 clips: Vec::new(),
                 automation: Vec::new(),

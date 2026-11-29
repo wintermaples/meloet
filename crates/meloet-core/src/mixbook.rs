@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use meloet_engine::{Effect, EngineCommand, MixStrip};
 use meloet_model::mixer::move_slot;
-use meloet_model::{Arp, Gain, INSERT_SLOTS, Insert, Inserts, Pan, Sends, SoundKnobs};
+use meloet_model::{Arp, Gain, INSERT_SLOTS, Insert, Inserts, Pan, Sends, SendsPre, SoundKnobs};
 use meloet_sound::effects;
 
 use crate::play::{EngineOp, StripSeat};
@@ -12,7 +12,7 @@ use crate::play::{EngineOp, StripSeat};
 #[derive(Debug, Clone, PartialEq, Default)]
 struct Strip {
     level: Option<(Gain, Pan)>,
-    sends: Option<Sends>,
+    sends: Option<(Sends, SendsPre)>,
     knobs: Option<SoundKnobs>,
     inserts: Inserts,
     /// The slots that are passed by, whatever they hold (a plugin is not in `inserts`).
@@ -22,7 +22,8 @@ struct Strip {
     arp: Option<Arp>,
     /// The seat each slot hears in place of its own sound (round 13 P2).
     keys: [Option<usize>; INSERT_SLOTS],
-    /// The bus of the folder the track on the seat goes to (round 13 P1).
+    /// The bus of the folder the track on the seat goes to (round 13 P1); for the bus of a
+    /// folder, the bus it goes to (round 14 M1).
     folder: Option<usize>,
 }
 
@@ -39,9 +40,9 @@ impl MixBook {
             EngineOp::Strip { strip, gain, pan } => {
                 self.strips.entry(*strip).or_default().level = Some((*gain, *pan));
             }
-            EngineOp::Sends { seat, sends } => {
+            EngineOp::Sends { seat, sends, pre } => {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
-                strip.sends = Some(*sends);
+                strip.sends = Some((*sends, *pre));
             }
             EngineOp::Knobs { seat, knobs } => {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
@@ -106,6 +107,10 @@ impl MixBook {
             EngineOp::ClearFolder { folder } => {
                 self.strips.remove(&StripSeat::Folder(*folder));
             }
+            EngineOp::FolderOut { folder, to } => {
+                let strip = self.strips.entry(StripSeat::Folder(*folder)).or_default();
+                strip.folder = *to;
+            }
             // The engine empties the strip with the seat. Not a mixer op: the seats see it.
             EngineOp::ClearSeat { seat } => {
                 self.strips.remove(&StripSeat::Track(*seat));
@@ -123,8 +128,8 @@ impl MixBook {
             if let Some((gain, pan)) = s.level {
                 ops.push(EngineOp::Strip { strip, gain, pan });
             }
-            if let (StripSeat::Track(seat), Some(sends)) = (strip, s.sends) {
-                ops.push(EngineOp::Sends { seat, sends });
+            if let (StripSeat::Track(seat), Some((sends, pre))) = (strip, s.sends) {
+                ops.push(EngineOp::Sends { seat, sends, pre });
             }
             if let (StripSeat::Track(seat), Some(knobs)) = (strip, s.knobs) {
                 ops.push(EngineOp::Knobs { seat, knobs });
@@ -165,6 +170,14 @@ impl MixBook {
                     folder: s.folder,
                 });
             }
+            // The ways of a song's buses make no ring, so neither do some of them, in
+            // whatever order an empty engine is told them.
+            if let (StripSeat::Folder(folder), Some(_)) = (strip, s.folder) {
+                ops.push(EngineOp::FolderOut {
+                    folder,
+                    to: s.folder,
+                });
+            }
         }
         ops
     }
@@ -197,9 +210,10 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             gain: gain.linear(),
             pan: f32::from(pan.get()) / 100.0,
         },
-        EngineOp::Sends { seat, sends } => EngineCommand::SetSends {
+        EngineOp::Sends { seat, sends, pre } => EngineCommand::SetSends {
             track: seat,
             sends: sends.map(Gain::linear),
+            pre: (pre.iter().enumerate()).fold(0, |bits, (bus, pre)| bits | u8::from(*pre) << bus),
         },
         EngineOp::Knobs { seat, knobs } => EngineCommand::SetKnobs {
             track: seat,
@@ -241,6 +255,7 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             folder,
         },
         EngineOp::ClearFolder { folder } => EngineCommand::ClearFolder { folder },
+        EngineOp::FolderOut { folder, to } => EngineCommand::SetFolderOut { folder, to },
         _ => return None,
     })
 }

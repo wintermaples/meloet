@@ -176,7 +176,7 @@ fn a_vocal_track_is_added_named_and_given_another_input() {
     assert_eq!(track.name, "歌");
     assert_eq!(track.kind.input(), Some(VocalInput::Mono1));
     assert_eq!(track.color.get(), 2);
-    assert_eq!(track.sends, [crate::Gain::SILENT; 2]);
+    assert_eq!(track.sends, crate::NO_SENDS);
     assert!(track.clips.is_empty());
     let (second, id2) = add_vocal_track(&added.doc, Some(TrackId(1)), crate::Language::Ja).unwrap();
     assert_eq!(second.doc.tracks[1].id, id2);

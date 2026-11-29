@@ -225,7 +225,8 @@ impl ExportEngine {
             | EngineOp::MoveInsert { .. }
             | EngineOp::Key { .. }
             | EngineOp::TrackFolder { .. }
-            | EngineOp::ClearFolder { .. }) => {
+            | EngineOp::ClearFolder { .. }
+            | EngineOp::FolderOut { .. }) => {
                 if let Some(command) = mixbook::command(&op) {
                     self.push(command);
                 }

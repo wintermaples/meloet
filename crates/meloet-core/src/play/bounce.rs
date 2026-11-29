@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use meloet_model::mixer::{Channel, Gain, Return};
+use meloet_model::mixer::{Channel, Return};
 use meloet_model::{AutoTarget, ClipId, Doc, NewAudio, TickRange, TrackId, bounce_track};
 use meloet_protocol::StatusMessage;
 
@@ -126,7 +126,7 @@ pub fn bounce_doc(song: &Doc, track: TrackId) -> Option<Doc> {
             inserts: t.channel.inserts.clone(),
             ..Channel::default()
         },
-        sends: [Gain::SILENT; 2],
+        sends: meloet_model::NO_SENDS,
         automation: (t.automation.iter())
             .filter(|l| !strip(l.target))
             .cloned()
@@ -144,7 +144,7 @@ pub fn bounce_doc(song: &Doc, track: TrackId) -> Option<Doc> {
         mute_sets: Arc::default(),
         loop_range: None,
         tracks: vec![Arc::new(alone)],
-        returns: [quiet(), quiet()],
+        returns: meloet_model::Returns::new(quiet(), quiet()),
         master: Arc::new(Channel::default()),
         master_lanes: Vec::new(),
         audio: Arc::default(),

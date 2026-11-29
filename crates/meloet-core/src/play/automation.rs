@@ -23,8 +23,8 @@ use meloet_model::{
 };
 use meloet_protocol::{
     AutoCurve, AutoSelection, AutoShape, AutoTarget, AutomationView, CurveKind, LaneCurve,
-    LaneHome, LaneName, LanePoint, LanePoints, LaneRef, LaneView, SendBus, StatusMessage,
-    TransportState, WritingLane,
+    LaneHome, LaneName, LanePoint, LanePoints, LaneRef, LaneView, StatusMessage, TransportState,
+    WritingLane,
 };
 
 use super::mixer::effect_kind;
@@ -158,10 +158,7 @@ pub(super) fn model_target(target: AutoTarget) -> ModelTarget {
     match target {
         AutoTarget::Volume => ModelTarget::Volume,
         AutoTarget::Pan => ModelTarget::Pan,
-        AutoTarget::Send { bus } => ModelTarget::Send(match bus {
-            SendBus::A => Bus::A,
-            SendBus::B => Bus::B,
-        }),
+        AutoTarget::Send { bus } => ModelTarget::Send(super::mixer::bus_of(bus)),
         AutoTarget::Mute => ModelTarget::Mute,
         AutoTarget::Instrument { param } => ModelTarget::Instrument { param },
         AutoTarget::Insert { insert, param } => ModelTarget::Insert {
@@ -176,10 +173,7 @@ pub(super) fn protocol_target(target: ModelTarget) -> AutoTarget {
         ModelTarget::Volume => AutoTarget::Volume,
         ModelTarget::Pan => AutoTarget::Pan,
         ModelTarget::Send(bus) => AutoTarget::Send {
-            bus: match bus {
-                Bus::A => SendBus::A,
-                Bus::B => SendBus::B,
-            },
+            bus: super::mixer::send_bus(bus),
         },
         ModelTarget::Mute => AutoTarget::Mute,
         ModelTarget::Instrument { param } => AutoTarget::Instrument { param },
@@ -365,10 +359,7 @@ impl Play {
             ModelTarget::Volume => LaneName::Volume,
             ModelTarget::Pan => LaneName::Pan,
             ModelTarget::Send(bus) => LaneName::Send {
-                bus: match bus {
-                    Bus::A => SendBus::A,
-                    Bus::B => SendBus::B,
-                },
+                bus: super::mixer::send_bus(bus),
             },
             ModelTarget::Mute => LaneName::Mute,
             ModelTarget::Instrument { param } => match &t.instrument {

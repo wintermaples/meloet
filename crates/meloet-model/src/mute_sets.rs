@@ -13,6 +13,9 @@ use crate::automation::{self, AutoTarget};
 use crate::edit::Edit;
 use crate::history::StepKind;
 use crate::mixer::{Bus, Return};
+
+/// The returns a mute set keeps the M of: the two every song has.
+pub const SET_RETURNS: [Bus; 2] = [Bus::A, Bus::B];
 use crate::song::{Doc, Track};
 
 /// Sets one song holds at most.
@@ -28,7 +31,7 @@ pub struct MuteSet {
     pub tracks: Vec<TrackId>,
     /// Those of `tracks` that were muted, in order of id.
     pub muted: Vec<TrackId>,
-    /// Return A and return B.
+    /// Return A and return B ([`SET_RETURNS`]); the returns added to a song are not kept.
     pub muted_returns: [bool; 2],
     /// Those of `tracks` that were soloed, in order of id.
     pub soloed: Vec<TrackId>,
@@ -78,9 +81,10 @@ impl MuteSet {
         let mutes = (doc.tracks.iter())
             .filter(|t| named(&t.id))
             .all(|t| t.muted == self.muted.binary_search(&t.id).is_ok());
-        let returns = Bus::ALL
-            .into_iter()
-            .all(|b| doc.returns[b.index()].muted == self.muted_returns[b.index()]);
+        let returns = SET_RETURNS.into_iter().all(|b| {
+            let muted = doc.returns.get(b).is_some_and(|r| r.muted);
+            muted == self.muted_returns[b.index()]
+        });
         let solo_kept = (soloed.iter())
             .filter(|id| named(id))
             .all(|id| self.soloed.binary_search(id).is_ok() && there(id));
@@ -117,7 +121,7 @@ pub fn mute_set_now(doc: &Doc, soloed: &BTreeSet<TrackId>, name: &str) -> MuteSe
     MuteSet {
         name: name.trim().to_owned(),
         muted: picked(&|t| t.muted),
-        muted_returns: Bus::ALL.map(|b| doc.returns[b.index()].muted),
+        muted_returns: SET_RETURNS.map(|b| doc.returns.get(b).is_some_and(|r| r.muted)),
         soloed: picked(&|t| soloed.contains(&t.id)),
         tracks,
     }
@@ -200,9 +204,11 @@ pub fn recall_mute_set(
     for &id in &rested {
         automation::set_resting(&mut new, id, AutoTarget::Mute, true);
     }
-    for bus in Bus::ALL {
+    for bus in SET_RETURNS {
         let muted = set.muted_returns[bus.index()];
-        let r = &mut new.returns[bus.index()];
+        let Some(r) = new.returns.get_mut(bus) else {
+            continue;
+        };
         if r.muted != muted {
             *r = Arc::new(Return {
                 muted,

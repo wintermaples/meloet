@@ -145,5 +145,10 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "moveKeyChange",
   "deleteKeyChange",
   "followChords",
-  "unfollowChords"
+  "unfollowChords",
+  "addReturn",
+  "removeReturn",
+  "sendBeforeFader",
+  "sendAfterFader",
+  "setOutput"
 ];

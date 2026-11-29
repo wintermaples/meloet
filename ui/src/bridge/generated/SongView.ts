@@ -20,9 +20,10 @@ serial: number, name: string, undoCount: number, redoCount: number,
  */
 noteCount: number, tracks: Array<TrackView>, 
 /**
- * Return A, then return B.
+ * The returns the song has, in the order of their letters: A and B always, then those
+ * of C to H that were added (at most `MAX_RETURNS` in all).
  */
-returns: [ReturnView, ReturnView], master: MasterView, 
+returns: Array<ReturnView>, master: MasterView, 
 /**
  * The selected track, by `TrackView::id` (B-70: its header is gray.4). `SelectTrack`,
  * and a click on a clip, change it. `None` only when the song has no tracks.

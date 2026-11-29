@@ -215,13 +215,15 @@ fn three_clips() -> (Play, ClipId, ClipId, ClipId) {
     use meloet_model::{InstrumentRef, TrackColor};
     let mut s = Song::new_default();
     s.doc.tracks.push(Arc::new(Track {
+        output: None,
+        sends_pre: Default::default(),
         kind: meloet_model::TrackKind::Keys,
         id: TrackId(2),
         name: "ベース".into(),
         color: TrackColor::for_index(1),
         instrument: InstrumentRef::SINE,
         channel: Default::default(),
-        sends: [meloet_model::Gain::SILENT; 2],
+        sends: meloet_model::NO_SENDS,
         muted: false,
         clips: Vec::new(),
         automation: Vec::new(),

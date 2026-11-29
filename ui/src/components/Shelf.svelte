@@ -242,8 +242,7 @@
     }
     const strips = [
       ...song.tracks.map((tr) => ({ strip: { kind: "track" as const, id: tr.id }, slots: tr.slots })),
-      { strip: { kind: "return" as const, bus: "a" as const }, slots: song.returns[0].slots },
-      { strip: { kind: "return" as const, bus: "b" as const }, slots: song.returns[1].slots },
+      ...song.returns.map((r) => ({ strip: { kind: "return" as const, bus: r.bus }, slots: r.slots })),
       { strip: { kind: "master" as const }, slots: song.master.slots },
     ];
     for (const { strip, slots } of strips)

@@ -258,7 +258,7 @@ fn mute_set_file(set: &MuteSet) -> serde_json::Value {
         name: set.name.clone(),
         tracks: ids(&set.tracks),
         muted: ids(&set.muted),
-        muted_returns: (Bus::ALL.into_iter())
+        muted_returns: (mute_sets::SET_RETURNS.into_iter())
             .filter(|b| set.muted_returns[b.index()])
             .map(|b| bus_name(b).to_owned())
             .collect(),
@@ -301,7 +301,8 @@ fn mute_sets_of(values: Vec<serde_json::Value>, kept: impl Fn(u32) -> bool) -> V
             name: name.to_owned(),
             muted: of_set(file.muted),
             soloed: of_set(file.soloed),
-            muted_returns: Bus::ALL.map(|b| file.muted_returns.iter().any(|n| n == bus_name(b))),
+            muted_returns: mute_sets::SET_RETURNS
+                .map(|b| file.muted_returns.iter().any(|n| n == bus_name(b))),
             tracks,
         });
     }
@@ -331,6 +332,11 @@ struct TrackFile {
     /// Missing or not understood: nothing is sent.
     #[serde(default, deserialize_with = "or_default")]
     sends: Option<SendsFile>,
+    /// Round 14 M1 (`routing`): the sends taken before the fader, and where the track goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sends_pre: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    output: Option<serde_json::Value>,
     /// One entry for each insert slot, top first.
     #[serde(default, deserialize_with = "or_default")]
     inserts: Option<Vec<SlotFile>>,
@@ -468,6 +474,42 @@ struct SendsFile {
     a: Option<f64>,
     #[serde(default)]
     b: Option<f64>,
+    // Round 14 M1: the returns after B, left out at −∞.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    d: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    e: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    f: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    g: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    h: Option<f64>,
+}
+
+impl SendsFile {
+    fn of(sends: &meloet_model::Sends) -> SendsFile {
+        let db = |bus: Bus| sends[bus.index()].db();
+        SendsFile {
+            a: db(Bus::A),
+            b: db(Bus::B),
+            c: db(Bus::C),
+            d: db(Bus::D),
+            e: db(Bus::E),
+            f: db(Bus::F),
+            g: db(Bus::G),
+            h: db(Bus::H),
+        }
+    }
+
+    fn sends(&self) -> meloet_model::Sends {
+        [
+            self.a, self.b, self.c, self.d, self.e, self.f, self.g, self.h,
+        ]
+        .map(gain_of)
+    }
 }
 
 /// An insert slot: `null` when empty. An entry that is neither an effect nor a plugin is read
@@ -585,6 +627,43 @@ struct MixerFile {
 struct ReturnsFile {
     a: ReturnFile,
     b: ReturnFile,
+    // Round 14 M1: the returns that were added. One that is not understood is not there.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    c: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    d: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    e: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    f: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    g: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    h: Option<ReturnFile>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -770,10 +849,7 @@ fn target_json(track: &Track, target: AutoTarget) -> serde_json::Value {
 }
 
 fn bus_name(bus: Bus) -> &'static str {
-    match bus {
-        Bus::A => "a",
-        Bus::B => "b",
-    }
+    ["a", "b", "c", "d", "e", "f", "g", "h"][bus.index()]
 }
 
 /// What a target of the file names on `track`; `None` when it is not understood or the track
@@ -784,11 +860,7 @@ fn target_of(track: &Track, value: &serde_json::Value) -> Option<AutoTarget> {
         "volume" => AutoTarget::Volume,
         "pan" => AutoTarget::Pan,
         "mute" => AutoTarget::Mute,
-        "send" => AutoTarget::Send(match value.get("bus")?.as_str()? {
-            "a" => Bus::A,
-            "b" => Bus::B,
-            _ => return None,
-        }),
+        "send" => AutoTarget::Send(routing::bus_named(value.get("bus")?.as_str()?)?),
         "instrument" => AutoTarget::Instrument {
             param: number("param")?,
         },
@@ -865,19 +937,23 @@ fn lanes_of(
 }
 
 fn mixer_file(doc: &Doc) -> MixerFile {
-    let ret = |bus: Bus| {
-        let r = &doc.returns[bus.index()];
-        ReturnFile {
-            gain_db: r.channel.gain.db(),
-            pan: i64::from(r.channel.pan.get()),
-            muted: r.muted,
-            inserts: slots_file(&r.channel.inserts),
-        }
+    let file = |r: &Arc<Return>| ReturnFile {
+        gain_db: r.channel.gain.db(),
+        pan: i64::from(r.channel.pan.get()),
+        muted: r.muted,
+        inserts: slots_file(&r.channel.inserts),
     };
+    let more = |bus: Bus| doc.returns.get(bus).map(file);
     MixerFile {
         returns: ReturnsFile {
-            a: ret(Bus::A),
-            b: ret(Bus::B),
+            a: file(&doc.returns[Bus::A.index()]),
+            b: file(&doc.returns[Bus::B.index()]),
+            c: more(Bus::C),
+            d: more(Bus::D),
+            e: more(Bus::E),
+            f: more(Bus::F),
+            g: more(Bus::G),
+            h: more(Bus::H),
         },
         master: MasterFile {
             gain_db: doc.master.gain.db(),
@@ -1344,10 +1420,9 @@ pub fn encode(song: &Song) -> Vec<u8> {
             instrument: instrument_file(&t.instrument),
             gain_db: t.channel.gain.db(),
             pan: Some(i64::from(t.channel.pan.get())),
-            sends: Some(SendsFile {
-                a: t.sends[Bus::A.index()].db(),
-                b: t.sends[Bus::B.index()].db(),
-            }),
+            sends: Some(SendsFile::of(&t.sends)),
+            sends_pre: routing::sends_pre_file(&t.sends_pre),
+            output: routing::output_file(t.output),
             inserts: Some(slots_file(&t.channel.inserts)),
             muted: t.muted,
             clips: t
@@ -1934,7 +2009,9 @@ fn to_song(file: SongFile) -> Option<Song> {
                 pan: pan_of(t.pan.unwrap_or(0)),
                 inserts: inserts_of(t.inserts.unwrap_or_default()),
             },
-            sends: (t.sends).map_or([Gain::SILENT; 2], |s| [gain_of(s.a), gain_of(s.b)]),
+            sends: (t.sends).map_or(meloet_model::NO_SENDS, |s| s.sends()),
+            sends_pre: routing::sends_pre_of(t.sends_pre),
+            output: routing::output_of(t.output),
             muted: t.muted,
             clips,
             automation: Vec::new(),
@@ -2017,7 +2094,16 @@ fn to_song(file: SongFile) -> Option<Song> {
         },
         tracks,
         returns: match returns {
-            Some(r) => [return_of(r.a), return_of(r.b)],
+            Some(r) => {
+                let mut returns = mixer::Returns::new(return_of(r.a), return_of(r.b));
+                let more = [r.c, r.d, r.e, r.f, r.g, r.h];
+                for (bus, file) in Bus::ALL[2..].iter().zip(more) {
+                    if let Some(file) = file {
+                        returns.put(*bus, return_of(file));
+                    }
+                }
+                returns
+            }
             None => mixer::new_song_returns(),
         },
         master: match master {
@@ -2062,6 +2148,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         let track = Arc::make_mut(slot);
         track.automation = lanes_of(track, files, &mut doc.next_id)?;
     }
+    meloet_model::mixer::mend_routing(&mut doc);
     doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
     doc.lyrics = Arc::new(lyrics::lyrics_of(lyric_files, &mut doc.next_id)?);
     let mut next_id = doc.next_id;
@@ -2330,6 +2417,9 @@ mod punch_tests;
 mod r13_v3;
 #[cfg(test)]
 mod r13_v3_tests;
+mod routing;
+#[cfg(test)]
+mod routing_tests;
 #[cfg(test)]
 mod tests;
 mod ties;

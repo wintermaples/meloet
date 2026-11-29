@@ -67,7 +67,7 @@ fn the_track_alone_keeps_its_sound_and_nothing_of_the_mix() {
             ..Channel::default()
         }
     );
-    assert_eq!(t.sends, [Gain::SILENT; 2]);
+    assert_eq!(t.sends, meloet_model::NO_SENDS);
     let targets: Vec<AutoTarget> = t.automation.iter().map(|l| l.target).collect();
     assert_eq!(
         targets,

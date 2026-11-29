@@ -30,13 +30,15 @@ pub(crate) fn three_tracks(m: &mut Model) -> Vec<Effect> {
     let mut song = Song::new_default();
     for id in [2, 3] {
         song.doc.tracks.push(Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             kind: meloet_model::TrackKind::Keys,
             id: TrackId(id),
             name: format!("トラック {id}"),
             color: TrackColor::for_index(id as usize - 1),
             instrument: InstrumentRef::SINE,
             channel: Default::default(),
-            sends: [meloet_model::Gain::SILENT; 2],
+            sends: meloet_model::NO_SENDS,
             muted: false,
             clips: Vec::new(),
             automation: Vec::new(),

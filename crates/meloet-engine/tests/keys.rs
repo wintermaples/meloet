@@ -284,7 +284,8 @@ fn a_track_only_the_keys_hear_is_out_of_the_master_the_returns_and_its_meter_ove
     rig.instrument(2, Box::new(Dc(0.25)));
     rig.send(EngineCommand::SetSends {
         track: 6,
-        sends: [1.0, 0.0],
+        sends: meloet_engine::sends_ab(1.0, 0.0),
+        pre: 0,
     });
     rig.hear(2, 0, 0.0);
     rig.key(2, 0, Some(6));

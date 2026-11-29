@@ -5,12 +5,12 @@
 use std::collections::HashMap;
 
 use meloet_model::{
-    AutoTarget as ModelTarget, Bus, ClipId, ControlValue, Doc, InstrumentRef, LaneHome, NoteField,
+    AutoTarget as ModelTarget, ClipId, ControlValue, Doc, InstrumentRef, LaneHome, NoteField,
     PluginPlace, StepKind, StepRow, StripId, TempoMap, TickRange, TrackId,
 };
 use meloet_protocol::{
-    BarSpan, ControlKind, EffectName, HistoryRow, HistoryView, LaneName, MeterValue, SendBus,
-    StatusMessage, StepName, StepPlace, StepWhat, StripName, TrackRef,
+    BarSpan, ControlKind, EffectName, HistoryRow, HistoryView, LaneName, MeterValue, StatusMessage,
+    StepName, StepPlace, StepWhat, StripName, TrackRef,
 };
 
 use super::Play;
@@ -38,12 +38,7 @@ fn shown(n: u64) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-fn send_bus(bus: Bus) -> SendBus {
-    match bus {
-        Bus::A => SendBus::A,
-        Bus::B => SendBus::B,
-    }
-}
+use super::mixer::send_bus;
 
 fn meter_value(meter: meloet_model::Meter) -> MeterValue {
     MeterValue {
@@ -106,6 +101,15 @@ impl Around<'_> {
             StripId::Return(bus) => StripName::Return { bus: send_bus(bus) },
             StripId::Master => StripName::Master,
             StripId::Folder(id) => StripName::Folder {
+                folder: self.folder(id),
+            },
+        }
+    }
+
+    fn output(&self, to: meloet_model::OutTo) -> meloet_protocol::OutputName {
+        match to {
+            meloet_model::OutTo::Master => meloet_protocol::OutputName::Master,
+            meloet_model::OutTo::Folder(id) => meloet_protocol::OutputName::Folder {
                 folder: self.folder(id),
             },
         }
@@ -1459,6 +1463,49 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
                 track: a.track(track),
             },
             on_track(track),
+        ),
+        // round 14 M1
+        StepKind::AddReturn { bus } => (
+            StepName::AddReturn,
+            StepWhat::Strip {
+                strip: a.strip(StripId::Return(bus)),
+            },
+            mixer,
+        ),
+        StepKind::RemoveReturn { bus } => (
+            StepName::RemoveReturn,
+            StepWhat::Strip {
+                strip: a.strip(StripId::Return(bus)),
+            },
+            mixer,
+        ),
+        StepKind::SetSendPre { track, bus, pre } => (
+            if pre {
+                StepName::SendBeforeFader
+            } else {
+                StepName::SendAfterFader
+            },
+            StepWhat::SendOf {
+                track: a.track(track),
+                bus: send_bus(bus),
+            },
+            mixer,
+        ),
+        StepKind::SetTrackOutput { track, to } => (
+            StepName::SetOutput,
+            StepWhat::Output {
+                strip: a.strip(StripId::Track(track)),
+                to: a.output(to),
+            },
+            mixer,
+        ),
+        StepKind::SetFolderOutput { folder, to } => (
+            StepName::SetOutput,
+            StepWhat::Output {
+                strip: a.strip(StripId::Folder(folder)),
+                to: a.output(to),
+            },
+            mixer,
         ),
     }
 }

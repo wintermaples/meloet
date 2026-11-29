@@ -4,10 +4,10 @@
 
 use meloet_model::ties::{self, KnobTarget, KnobTie};
 use meloet_model::{
-    Bus, Doc, EditError, Gain, InstrumentRef, Pan, PluginPlace, SoundKnob, StripId, TrackId,
+    Doc, EditError, Gain, InstrumentRef, Pan, PluginPlace, SoundKnob, StripId, TrackId,
 };
 use meloet_protocol::{
-    Command, InsertRef, KnobTarget as KnobTargetView, KnobTieName, KnobTieView, LaneName, SendBus,
+    Command, InsertRef, KnobTarget as KnobTargetView, KnobTieName, KnobTieView, LaneName,
     StripName, TrackRef,
 };
 
@@ -31,19 +31,7 @@ pub(crate) enum KnobMove {
     },
 }
 
-fn bus_of(bus: SendBus) -> Bus {
-    match bus {
-        SendBus::A => Bus::A,
-        SendBus::B => Bus::B,
-    }
-}
-
-fn send_bus(bus: Bus) -> SendBus {
-    match bus {
-        Bus::A => SendBus::A,
-        Bus::B => SendBus::B,
-    }
-}
+use super::mixer::{bus_of, send_bus};
 
 /// The target as the screen names it.
 pub(crate) fn target_view(target: KnobTarget) -> KnobTargetView {

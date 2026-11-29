@@ -133,8 +133,10 @@ pub(super) fn sample_state() -> AppState {
                 key_names: None,
                 gain_db: Some(-3.0),
                 pan: -20,
-                sends: [Some(-15.0), None],
-                send_defaults: [Some(-15.0), None],
+                sends: [Some(-15.0), None, None, None, None, None, None, None],
+                send_defaults: [Some(-15.0), None, None, None, None, None, None, None],
+                sends_pre: [false; 8],
+                output: OutputRef::Master,
                 slots: [
                     None,
                     Some(InsertView::builtin(12, EffectKind::Compressor)),
@@ -191,8 +193,9 @@ pub(super) fn sample_state() -> AppState {
                 monitor_effects: None,
                 voice: None,
             }],
-            returns: [
+            returns: vec![
                 ReturnView {
+                    bus: SendBus::A,
                     gain_db: Some(0.0),
                     pan: 0,
                     muted: false,
@@ -204,6 +207,7 @@ pub(super) fn sample_state() -> AppState {
                     ],
                 },
                 ReturnView {
+                    bus: SendBus::B,
                     gain_db: None,
                     pan: 100,
                     muted: true,
@@ -644,6 +648,7 @@ fn sample_telemetry() -> Telemetry {
         true_peak: -140,
         reference_spectrum: None,
         folder_peaks: Vec::new(),
+        more_return_peaks: Vec::new(),
     }
 }
 
@@ -1561,8 +1566,17 @@ fn state_json_is_camel_case_and_round_trips() {
     let track = &v["state"]["song"]["tracks"][0];
     assert_eq!(track["gainDb"], -3.0);
     assert_eq!(track["pan"], -20);
-    assert_eq!(track["sends"], json!([-15.0, null]), "null is −∞");
-    assert_eq!(track["sendDefaults"], json!([-15.0, null]));
+    assert_eq!(
+        track["sends"],
+        json!([-15.0, null, null, null, null, null, null, null]),
+        "null is −∞"
+    );
+    assert_eq!(track["sendsPre"], json!(vec![false; 8]));
+    assert_eq!(track["output"], json!({"kind": "master"}));
+    assert_eq!(
+        track["sendDefaults"],
+        json!([-15.0, null, null, null, null, null, null, null])
+    );
     assert!(track.get("inserts").is_none() && track.get("instrument").is_none());
     assert_eq!(
         track["slots"],
@@ -1583,9 +1597,9 @@ fn state_json_is_camel_case_and_round_trips() {
     };
     assert_eq!(
         v["state"]["song"]["returns"],
-        json!([{"gainDb": 0.0, "pan": 0, "muted": false,
+        json!([{"bus": "a", "gainDb": 0.0, "pan": 0, "muted": false,
                 "slots": [slot(1, "reverb"), null, null, null]},
-               {"gainDb": null, "pan": 100, "muted": true,
+               {"bus": "b", "gainDb": null, "pan": 100, "muted": true,
                 "slots": [slot(2, "delay"), null, null, null]}])
     );
     assert_eq!(
@@ -4121,7 +4135,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 143);
+    assert_eq!(kinds.len(), 148);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

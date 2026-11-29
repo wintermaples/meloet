@@ -7,8 +7,8 @@ use std::sync::Arc;
 use meloet_engine::FOLDER_BUSES;
 use meloet_model::mixer::{insert_moves, move_slot, moved_slot, new_track_sends};
 use meloet_model::{
-    Arp, Bus, Channel, FolderId, Gain, INSERT_SLOTS, Insert, Inserts, Pan, PluginPlace, PluginRef,
-    Sends, SoundKnobs, StripId, Track,
+    Arp, Bus, Channel, FolderId, Gain, INSERT_SLOTS, Insert, Inserts, MAX_RETURNS, NO_SENDS, OutTo,
+    Pan, PluginPlace, PluginRef, Return, Sends, SendsPre, SoundKnobs, StripId, Track,
 };
 
 use super::mixer::Preview;
@@ -25,6 +25,8 @@ struct Told {
     gain: Gain,
     pan: Pan,
     sends: Sends,
+    /// The sends it was told to take before the fader.
+    pre: SendsPre,
     inserts: Inserts,
     /// The slots it was told to pass by. A mark of the slot, apart from what it holds.
     bypassed: [bool; INSERT_SLOTS],
@@ -39,7 +41,8 @@ impl Told {
         Told {
             gain: Gain::UNITY,
             pan: Pan::CENTER,
-            sends: [Gain::SILENT; 2],
+            sends: NO_SENDS,
+            pre: SendsPre::default(),
             inserts: Inserts::default(),
             bypassed: [false; INSERT_SLOTS],
             knobs: SoundKnobs::default(),
@@ -64,7 +67,8 @@ fn knobs_of(track: &Track, previews: &[Preview]) -> SoundKnobs {
 pub(super) struct MixTold {
     /// By seat; the audition seat is the last.
     tracks: Vec<Told>,
-    returns: [Told; 2],
+    /// By the letter. A return the song does not have is a new strip.
+    returns: [Told; MAX_RETURNS],
     master: Told,
     /// 「アルペジオ」 as the engine was told it, by seat (`EngineOp::Arp`); a seat it was
     /// told nothing of has it off.
@@ -75,18 +79,65 @@ pub(super) struct MixTold {
     folder_strips: Vec<Told>,
     /// The bus each track seat was told to go to (`EngineOp::TrackFolder`).
     routes: Vec<Option<usize>>,
+    /// The bus each bus was told to go to (`EngineOp::FolderOut`, round 14 M1).
+    outs: [Option<usize>; FOLDER_BUSES],
 }
 
 impl MixTold {
     pub fn new() -> MixTold {
         MixTold {
             tracks: vec![Told::new(); AUDITION_SEAT + 1],
-            returns: [Told::new(), Told::new()],
+            returns: std::array::from_fn(|_| Told::new()),
             master: Told::new(),
             arps: vec![Arp::default(); AUDITION_SEAT + 1],
             folders: [None; FOLDER_BUSES],
             folder_strips: vec![Told::new(); FOLDER_BUSES],
             routes: vec![None; AUDITION_SEAT + 1],
+            outs: [None; FOLDER_BUSES],
+        }
+    }
+
+    /// Whether the bus `seat` would get its own sound back if it went to `to`, as the
+    /// engine was told the buses go.
+    fn would_ring(&self, seat: usize, to: Option<usize>) -> bool {
+        let mut at = to;
+        for _ in 0..=FOLDER_BUSES {
+            match at {
+                None => return false,
+                Some(a) if a == seat => return true,
+                Some(a) => at = self.outs[a],
+            }
+        }
+        true
+    }
+
+    /// Tells the engine where each bus goes now (`want`, by bus). One bus at a time, never
+    /// one whose new way would close a ring with the ways the others still have: the engine
+    /// does not take such a way. When each of those left waits for another, one of them goes
+    /// by the master in between.
+    fn sync_outs(&mut self, want: [Option<usize>; FOLDER_BUSES], effects: &mut Vec<Effect>) {
+        let mut tell = |told: &mut MixTold, seat: usize, to: Option<usize>| {
+            told.outs[seat] = to;
+            effects.push(Effect::Engine(EngineOp::FolderOut { folder: seat, to }));
+        };
+        // Each round tells a bus its way, or takes one of the ways that are in the way out.
+        for _ in 0..=2 * FOLDER_BUSES {
+            let mut moved = false;
+            for seat in 0..FOLDER_BUSES {
+                if self.outs[seat] != want[seat] && !self.would_ring(seat, want[seat]) {
+                    tell(self, seat, want[seat]);
+                    moved = true;
+                }
+            }
+            if moved {
+                continue;
+            }
+            let stuck = (0..FOLDER_BUSES)
+                .find(|&seat| self.outs[seat] != want[seat] && self.outs[seat].is_some());
+            match stuck {
+                Some(seat) => tell(self, seat, None),
+                None => return,
+            }
         }
     }
 
@@ -138,6 +189,7 @@ struct Wanted<'a> {
     id: Option<StripId>,
     channel: &'a Channel,
     sends: Sends,
+    pre: SendsPre,
     /// A muted return: its fader counts as −∞.
     muted: bool,
     /// The seat each slot hears in place of its own sound.
@@ -177,9 +229,10 @@ fn sync_strip(
         (told.gain, told.pan) = (gain, pan);
         effects.push(Effect::Engine(EngineOp::Strip { strip, gain, pan }));
     }
-    if let (StripSeat::Track(seat), true) = (strip, sends != told.sends) {
-        told.sends = sends;
-        effects.push(Effect::Engine(EngineOp::Sends { seat, sends }));
+    let pre = want.pre;
+    if let (StripSeat::Track(seat), true) = (strip, (sends, pre) != (told.sends, told.pre)) {
+        (told.sends, told.pre) = (sends, pre);
+        effects.push(Effect::Engine(EngineOp::Sends { seat, sends, pre }));
     }
     if let StripSeat::Track(seat) = strip {
         for (slot, (told, source)) in told.keys.iter_mut().zip(want.keys).enumerate() {
@@ -304,6 +357,8 @@ impl Play {
                 }
                 told.folders[seat] = None;
                 told.folder_strips[seat] = Told::new();
+                // The engine's new bus goes to the master.
+                told.outs[seat] = None;
                 freed.push(seat);
                 effects.push(Effect::Engine(EngineOp::ClearFolder { folder: seat }));
             }
@@ -329,12 +384,24 @@ impl Play {
                 seat: StripSeat::Folder(seat),
                 id: Some(StripId::Folder(f.id)),
                 channel: &f.channel,
-                sends: [Gain::SILENT; 2],
+                sends: NO_SENDS,
+                pre: SendsPre::default(),
                 muted: f.muted,
                 keys: [None; INSERT_SLOTS],
             };
             sync_strip(&mut told.folder_strips[seat], want, previews, asks, effects);
         }
+        // Where the buses go, before the tracks are sent into them.
+        let mut outs = [None; FOLDER_BUSES];
+        for f in &doc.folders {
+            if let (Some(seat), Some(OutTo::Folder(to))) = (
+                told.folder_seat(f.id),
+                meloet_model::mixer::folder_output(doc, f.id),
+            ) {
+                outs[seat] = told.folder_seat(to);
+            }
+        }
+        told.sync_outs(outs, effects);
         for t in &doc.tracks {
             let Some(seat) = self.seats.of(t.id) else {
                 continue;
@@ -349,6 +416,7 @@ impl Play {
                 id: Some(StripId::Track(t.id)),
                 channel: &t.channel,
                 sends: t.sends,
+                pre: t.sends_pre,
                 muted: false,
                 keys,
             };
@@ -362,7 +430,10 @@ impl Play {
                 told.arps[seat] = t.arp;
                 effects.push(Effect::Engine(EngineOp::Arp { seat, arp: t.arp }));
             }
-            let route = (doc.folder_of(t.id)).and_then(|f| told.folder_seat(f.id));
+            let route = match meloet_model::mixer::track_output(doc, t.id) {
+                Some(OutTo::Folder(folder)) => told.folder_seat(folder),
+                _ => None,
+            };
             if told.routes[seat] != route {
                 told.routes[seat] = route;
                 effects.push(Effect::Engine(EngineOp::TrackFolder {
@@ -380,8 +451,9 @@ impl Play {
             channel: &plain,
             sends: match (self.shelf.mode, &self.shelf.trial) {
                 (Mode::NewTrack, Some(instrument)) => new_track_sends(instrument),
-                _ => [Gain::SILENT; 2],
+                _ => NO_SENDS,
             },
+            pre: SendsPre::default(),
             muted: false,
             keys: [None; INSERT_SLOTS],
         };
@@ -392,13 +464,19 @@ impl Play {
             asks,
             effects,
         );
+        // A return the song does not have is a new strip: what it held goes.
+        let none = Return {
+            channel: Channel::default(),
+            muted: false,
+        };
         for bus in Bus::ALL {
-            let r = &doc.returns[bus.index()];
+            let r = doc.returns.get(bus).map_or(&none, |r| &**r);
             let want = Wanted {
                 seat: StripSeat::Return(bus),
                 id: Some(StripId::Return(bus)),
                 channel: &r.channel,
-                sends: [Gain::SILENT; 2],
+                sends: NO_SENDS,
+                pre: SendsPre::default(),
                 muted: r.muted,
                 keys: [None; INSERT_SLOTS],
             };
@@ -414,7 +492,8 @@ impl Play {
             seat: StripSeat::Master,
             id: Some(StripId::Master),
             channel: &doc.master,
-            sends: [Gain::SILENT; 2],
+            sends: NO_SENDS,
+            pre: SendsPre::default(),
             muted: false,
             keys: [None; INSERT_SLOTS],
         };
@@ -447,7 +526,7 @@ impl Play {
             .tracks
             .iter()
             .map(|t| (StripId::Track(t.id), &t.channel));
-        let returns = Bus::ALL.map(|bus| (StripId::Return(bus), &doc.returns[bus.index()].channel));
+        let returns = (doc.returns.lettered()).map(|(bus, r)| (StripId::Return(bus), &r.channel));
         let master: &Channel = &doc.master;
         let folders = (doc.folders.iter()).map(|f| (StripId::Folder(f.id), &f.channel));
         let mut moved = Vec::new();

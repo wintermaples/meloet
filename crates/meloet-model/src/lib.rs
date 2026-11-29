@@ -79,8 +79,8 @@ pub use instrument::{
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobs, knob_usable};
 pub use lyrics::{LAST_LINE_BARS, LYRIC_CHARS_MAX, Lyric, LyricId};
 pub use mixer::{
-    Bus, Channel, Gain, INSERT_SLOTS, Insert, InsertId, Inserts, Pan, PluginChange, PluginPlace,
-    Return, Sends, StripId,
+    Bus, Channel, Gain, INSERT_SLOTS, Insert, InsertId, Inserts, MAX_RETURNS, NO_SENDS, OutTo, Pan,
+    PluginChange, PluginPlace, Return, Returns, Sends, SendsPre, StripId,
 };
 pub use monitor::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorFx};
 pub use mute_sets::MuteSet;
@@ -142,7 +142,7 @@ mod tests {
         assert_eq!(t.color.get(), 1);
         assert_eq!(t.instrument, InstrumentRef::GRAND_PIANO);
         assert_eq!(t.channel, Channel::default());
-        assert_eq!(t.sends, [Gain::from_db(-15.0), Gain::SILENT]);
+        assert_eq!(t.sends[..2], [Gain::from_db(-15.0), Gain::SILENT]);
         assert!(t.clips.is_empty());
         assert_eq!(song.session.play_target, Some(TrackId(1)));
         assert_eq!(song.keys_target(), Some(TrackId(1)));

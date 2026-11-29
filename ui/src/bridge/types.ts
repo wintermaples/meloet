@@ -110,6 +110,10 @@ export type { FolderView } from "./generated/FolderView";
 export type { FolderRef } from "./generated/FolderRef";
 /** At most this many folders in a song (`meloet_protocol::MAX_FOLDERS`). */
 export const MAX_FOLDERS = 16;
+// round 14 M1: where a track or a folder's bus goes, and how many returns a song can have (`meloet_protocol::MAX_RETURNS`).
+export type { OutputRef } from "./generated/OutputRef";
+export type { OutputName } from "./generated/OutputName";
+export const MAX_RETURNS = 8;
 export type { SelectedParams } from "./generated/SelectedParams";
 export type { SelectedPlugin } from "./generated/SelectedPlugin";
 export type { SendBus } from "./generated/SendBus";

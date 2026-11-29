@@ -308,7 +308,9 @@ impl ExportEngine {
             | EngineOp::HoldMasterLane { .. }
             | EngineOp::Voice { .. }
             // Only the keyboards go through an arpeggio, and an export has none.
-            | EngineOp::Arp { .. } => {}
+            | EngineOp::Arp { .. }
+            // Only for listening (round 14 M11): the song an export is made of has none.
+            | EngineOp::ListenSlot { .. } => {}
         }
     }
 

@@ -57,6 +57,8 @@ mod r14_e3;
 mod r14_f2;
 // round 14 R1
 mod r14_r1;
+// round 14 M11
+mod r14_m11;
 
 use serde::{Deserialize, Serialize};
 
@@ -130,6 +132,7 @@ pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
+pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use take::{
@@ -2286,6 +2289,26 @@ pub enum Command {
         track: u32,
         keyboard: Option<String>,
     },
+    // round 14 M11: 「聞きくらべ」 (spec 3, round 14 M11; `WorkspaceView::compare`). Listening
+    // only: none of these is a step, changes the song or the export, or is saved. They work
+    // while counting in and recording too.
+    /// 「聞きくらべる」 of the slot's right-click menu: the box opens for this insert, in place
+    /// of one open for another. Nothing for an empty slot, and for a plugin that is stopped or
+    /// not on this PC.
+    CompareInsert {
+        insert: InsertRef,
+    },
+    /// 「入れる」 (`true`) or 「切る」 of the box. 「切る」 passes the insert by with its delay
+    /// kept, so nothing moves in time; the two go over in 10 ms.
+    SetCompareIn {
+        heard_in: bool,
+    },
+    /// 「音量をそろえる」 of the box (on at first).
+    SetCompareMatch {
+        on: bool,
+    },
+    /// The box closes (its ✕, Esc in the turn of `Back`): the sound is the song's again.
+    EndCompare,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3548,6 +3571,9 @@ pub struct WorkspaceView {
     /// The keys the person set (`Command::SetShortcut`), by id; ids this meloet's screen does
     /// not know (a newer meloet's) are among them.
     pub shortcuts: Vec<Shortcut>,
+    // round 14 M11
+    /// The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
+    pub compare: Option<CompareView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

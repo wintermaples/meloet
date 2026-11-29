@@ -445,3 +445,72 @@ fn the_bands_of_the_reference_are_worked_only_while_wanted() {
     side.set_reference(false);
     assert_eq!(side.readings.reference_spectrum(), None);
 }
+
+/// Halves what goes through it.
+struct Half;
+
+impl meloet_engine::Effect for Half {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn set_param(&mut self, _index: u32, _value: f32) {}
+    fn process(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        _ctx: &meloet_engine::EffectContext,
+    ) {
+        for s in left.iter_mut().chain(right.iter_mut()) {
+            *s *= 0.5;
+        }
+    }
+    fn reset(&mut self) {}
+}
+
+fn compare_slot(parts: &mut EngineParts, at: Option<usize>, out: bool, serial: u32) {
+    tell(
+        parts,
+        EngineCommand::SetListenSlot {
+            at: at.map(|slot| (MixStrip::Track(0), slot)),
+            out,
+            heard: 1.0,
+            passed: 1.0,
+            serial,
+        },
+    );
+}
+
+#[test]
+fn the_compared_slot_is_measured_after_3_s_of_sound_whichever_of_the_two_is_heard() {
+    let mut parts = sine_engine(1000.0);
+    let half: Box<dyn meloet_engine::Effect> = Box::new(Half);
+    assert!(
+        (parts.handle)
+            .set_effect(MixStrip::Track(0), 0, Some(half))
+            .is_ok()
+    );
+    let mut side = Side::new(Arc::default());
+    side.set_reader(parts.handle.take_analysis().expect("the reader"));
+    hear(&mut parts, &mut side, 1.0);
+    assert_eq!(side.readings.compare(), None, "nothing is compared");
+
+    compare_slot(&mut parts, Some(0), false, 4);
+    hear(&mut parts, &mut side, 2.5);
+    assert_eq!(side.readings.compare(), None, "not yet");
+    // Heard passed by from here on: measured all the same.
+    compare_slot(&mut parts, Some(0), true, 4);
+    hear(&mut parts, &mut side, 1.5);
+    let (serial, louder) = side.readings.compare().expect("measured");
+    assert_eq!(serial, 4);
+    assert!((-603..=-601).contains(&louder), "{louder}");
+
+    // Measured anew under another number: none until it has heard 3 s again.
+    compare_slot(&mut parts, Some(0), true, 5);
+    hear(&mut parts, &mut side, 0.5);
+    assert_eq!(side.readings.compare(), None);
+    hear(&mut parts, &mut side, 3.0);
+    assert_eq!(side.readings.compare().map(|(s, _)| s), Some(5));
+
+    // Nothing compared: nothing read.
+    compare_slot(&mut parts, None, false, 0);
+    hear(&mut parts, &mut side, 0.5);
+    assert_eq!(side.readings.compare(), None);
+}

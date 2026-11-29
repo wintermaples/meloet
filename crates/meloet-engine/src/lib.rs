@@ -15,6 +15,7 @@ mod engine;
 mod input;
 mod instrument;
 pub mod knobs;
+mod listen;
 mod mixer;
 mod output;
 mod plugin;
@@ -45,6 +46,7 @@ pub use input::{
 };
 pub use instrument::{Instrument, InstrumentEvent, SongPlace};
 pub use knobs::{KNOB_DEFAULTS, KNOB_GLIDE_S, KNOBS, VoiceKnobs};
+pub use listen::LISTEN_DELAY_FRAMES;
 pub use mixer::{FOLDER_BUSES, INSERT_SLOTS, MixStrip, RAMP_S, pan_gains};
 pub use output::{AudioOutput, OpenError, OutputTarget, RunningOutput};
 pub use plugin::{

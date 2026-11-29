@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use meloet_engine::{Effect, EngineCommand, MixStrip};
-use meloet_model::mixer::move_slot;
+use meloet_model::mixer::{move_slot, moved_slot};
 use meloet_model::{Arp, Gain, INSERT_SLOTS, Insert, Inserts, Pan, Sends, SoundKnobs};
 use meloet_sound::effects;
 
@@ -30,6 +30,9 @@ struct Strip {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct MixBook {
     strips: BTreeMap<StripSeat, Strip>,
+    /// Round 14 M11: the slot heard in and out in turn (`EngineOp::ListenSlot`, never one
+    /// with no slot).
+    listen: Option<EngineOp>,
 }
 
 impl MixBook {
@@ -84,6 +87,14 @@ impl MixBook {
                 }
             }
             EngineOp::MoveInsert { strip, from, to } => {
+                if let Some(EngineOp::ListenSlot {
+                    at: Some((s, slot)),
+                    ..
+                }) = self.listen.as_mut()
+                    && s == strip
+                {
+                    *slot = moved_slot(*slot, *from, *to);
+                }
                 let strip = self.strips.entry(*strip).or_default();
                 move_slot(&mut strip.inserts, *from, *to);
                 move_slot(&mut strip.bypassed, *from, *to);
@@ -105,15 +116,27 @@ impl MixBook {
             }
             EngineOp::ClearFolder { folder } => {
                 self.strips.remove(&StripSeat::Folder(*folder));
+                self.forget_listen(StripSeat::Folder(*folder));
+            }
+            EngineOp::ListenSlot { at, .. } => {
+                self.listen = at.is_some().then(|| op.clone());
             }
             // The engine empties the strip with the seat. Not a mixer op: the seats see it.
             EngineOp::ClearSeat { seat } => {
                 self.strips.remove(&StripSeat::Track(*seat));
+                self.forget_listen(StripSeat::Track(*seat));
                 return false;
             }
             _ => return false,
         }
         true
+    }
+
+    /// The strip is a new one in the engine: no slot of it is heard in and out.
+    fn forget_listen(&mut self, strip: StripSeat) {
+        self.listen.take_if(
+            |op| matches!(op, EngineOp::ListenSlot { at: Some((s, _)), .. } if *s == strip),
+        );
     }
 
     /// The ops that bring an empty engine to this.
@@ -166,6 +189,7 @@ impl MixBook {
                 });
             }
         }
+        ops.extend(self.listen.clone());
         ops
     }
 }
@@ -241,6 +265,19 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             folder,
         },
         EngineOp::ClearFolder { folder } => EngineCommand::ClearFolder { folder },
+        EngineOp::ListenSlot {
+            at,
+            out,
+            heard,
+            passed,
+            serial,
+        } => EngineCommand::SetListenSlot {
+            at: at.map(|(strip, slot)| (mix_strip(strip), slot)),
+            out,
+            heard: heard.linear(),
+            passed: passed.linear(),
+            serial,
+        },
         _ => return None,
     })
 }

@@ -92,6 +92,9 @@ const LOAD_STEP: u16 = 10;
 /// LU) and the last went at least this long ago.
 const SONG_LUFS_STEP: u16 = 5;
 const SONG_LUFS_EVERY: Duration = Duration::from_millis(500);
+/// Round 14 M11: as those, for how much louder the compared insert makes the sound (0.01 dB).
+const COMPARE_STEP: u16 = 5;
+const COMPARE_EVERY: Duration = Duration::from_millis(250);
 /// A key-to-sound time above this is a key that waited for a stream, not a measurement.
 const LATENCY_SANE_US: u64 = 1_000_000;
 /// How long a save waits for the plugins of the song to say their states. One that has not
@@ -2316,7 +2319,8 @@ impl Audio {
             | EngineOp::Arp { .. }
             | EngineOp::Key { .. }
             | EngineOp::TrackFolder { .. }
-            | EngineOp::ClearFolder { .. } => {
+            | EngineOp::ClearFolder { .. }
+            | EngineOp::ListenSlot { .. } => {
                 self.seat_op(op);
                 return;
             }
@@ -4469,6 +4473,7 @@ fn telemetry_loop(
     let mut too_loud = tooloud::Watch::default();
     let mut callbacks_seen = meters.callbacks();
     let mut song_lufs_told = None;
+    let mut compare_told = None;
 
     while !shared.stop.load(Relaxed) {
         let stream = &shared.stream;
@@ -4600,6 +4605,20 @@ fn telemetry_loop(
         {
             song_lufs_told = Some((lufs, Instant::now()));
             let said = Input::SongLoudness(f32::from(lufs) / 100.0);
+            let _ = tx.send(Msg::Input(said, None));
+        }
+        // round 14 M11: how much louder the compared insert makes the sound, as it settles.
+        if let Some((serial, louder)) = readings.compare()
+            && compare_told.is_none_or(|(told, by, at): (u32, i16, Instant)| {
+                told != serial
+                    || (by.abs_diff(louder) >= COMPARE_STEP && at.elapsed() >= COMPARE_EVERY)
+            })
+        {
+            compare_told = Some((serial, louder, Instant::now()));
+            let said = Input::CompareLoudness {
+                serial,
+                louder_db: f32::from(louder) / 100.0,
+            };
             let _ = tx.send(Msg::Input(said, None));
         }
         let fresh = hub.take_telemetry_fresh();

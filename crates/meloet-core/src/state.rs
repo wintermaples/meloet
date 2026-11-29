@@ -408,6 +408,13 @@ pub enum Input {
         origin: u64,
         file: Option<Box<crate::midi::smf::Smf>>,
     },
+    // round 14 M11
+    /// From the telemetry thread: the insert compared under `serial` makes the sound this many
+    /// dB louder (`analysis::Readings::compare`).
+    CompareLoudness {
+        serial: u32,
+        louder_db: f32,
+    },
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -1644,6 +1651,9 @@ impl Model {
             Input::ReferencePicked(path) => self.reference_picked(path),
             Input::Reference(news) => self.reference_news(news),
             Input::SongLoudness(lufs) => self.song_loudness(lufs),
+            Input::CompareLoudness { serial, louder_db } => {
+                self.play.compare_loudness(serial, louder_db);
+            }
             Input::SettingsExportPicked(path) => self.settings_export_picked(path, &mut effects),
             Input::SettingsExportWritten(written) => self.settings_export_written(written),
             Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
@@ -1943,6 +1953,7 @@ impl Model {
                     && !self.cancel_song_dialog()
                     && !self.settings_back()
                     && !self.play.end_audition(effects)
+                    && !self.play.end_compare()
                 {
                     self.bands.back();
                 }
@@ -3014,6 +3025,15 @@ impl Model {
                 self.play.snap_onsets(clip, take, grid, effects)
             }
             Command::ClearWarp { clip, take } => self.play.clear_warp(clip, take, effects),
+            // round 14 M11
+            Command::CompareInsert { insert } => {
+                self.play.compare_insert(insert);
+            }
+            Command::SetCompareIn { heard_in } => self.play.set_compare_in(heard_in),
+            Command::SetCompareMatch { on } => self.play.set_compare_match(on),
+            Command::EndCompare => {
+                self.play.end_compare();
+            }
         }
         None
     }
@@ -3569,6 +3589,7 @@ impl Model {
                 midi_ask: self.midi.view(),
                 chords_lane: self.chords_lane,
                 shortcuts: self.shortcuts.view(),
+                compare: self.play.compare_view(),
             },
             shelf: self.shelf_view(&library),
             library,

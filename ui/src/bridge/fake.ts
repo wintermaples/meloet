@@ -31,6 +31,7 @@ import { reduceTuner } from "./fakeV9";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
+import { reduceCompare } from "./fakeR14M11";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -741,6 +742,7 @@ export function fakeState(): AppState {
       midiAsk: null,
       chordsLane: false,
       shortcuts: [],
+      compare: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -4880,6 +4882,25 @@ SCENES.r14E7Lyrics = {
   },
   meters: QUIET,
 };
+// Round 14 M11 (the box of the proposal card): 「聞きくらべ」 of the compressor of 2, chosen in the panel; `heardIn`, `louderDb` and
+// `measuring` as the scene says (the fake measures nothing).
+function compareScene(heardIn: boolean, louderDb: number | null, measuring: boolean): SceneDef {
+  return {
+    setup(s) {
+      mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+      const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[1]!.id }, slot: 0 };
+      const keyChoices = fakeKeyChoices(s.song.tracks, insert, "compressor");
+      s.params.selected = { kind: "builtin", insert, effect: "compressor", values: effectDefaults("compressor"), row: null, preset: null, keyChoices };
+      s.workspace.compare = { insert, heardIn, matched: true, louderDb, measuring };
+      s.transport.state = "playing";
+    },
+    bands: ["mixer", "params"],
+    meters: MIXER_METERS,
+  };
+}
+SCENES.r14M11 = compareScene(false, 1.8, false);
+SCENES.r14M11Measuring = compareScene(true, null, true);
+SCENES.r14M11Quieter = compareScene(true, -1.2, false);
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -6711,6 +6732,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceMidiImport(state, command) ??
         reduceShortcuts(state, command) ??
         reduceKeysIn(state, command) ??
+        reduceCompare(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
         reduceLanguage(state, command) ??

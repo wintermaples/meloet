@@ -296,6 +296,7 @@ describe("insert slots", () => {
       ["insert.moveUp", false, null, null],
       ["insert.moveDown", true, null, null],
       ["params.bypass", true, "B", false],
+      ["insert.compare", true, null, null],
       "-",
       ["mixer.removeEffect", true, "Delete", null],
     ]);
@@ -308,6 +309,7 @@ describe("insert slots", () => {
       { type: "openShelf", mode: { kind: "replaceEffect", strip: insert.strip, slot: 0 } },
       { type: "moveInsert", insert, to: 1 },
       { type: "toggleBypass", insert },
+      { type: "compareInsert", insert },
       { type: "removeEffect", insert },
     ]);
     contextMenu.open = null;

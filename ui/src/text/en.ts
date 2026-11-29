@@ -1905,6 +1905,20 @@ export const enTexts: Record<TextKey, EnText> = {
   "keysIn.choose": "{keyboard} ▾",
   "msg.tooManyArmedKeys": "Up to {max} keyboard tracks can record together.",
   "msg.recordingTracks": "to {count} tracks · {stopKey} to stop",
+  "compare.title": "Compare (only to listen: the song and the export stay as they are)",
+  "compare.in": "On",
+  "compare.out": "Off",
+  "compare.match": "Match loudness",
+  "compare.ifIn": "On, it was",
+  "compare.louder": "louder",
+  "compare.note": "At the same loudness, only the sound itself differs",
+  "compare.heardOut": "Listening with it off",
+  "compare.quieter": "quieter",
+  "compare.same": "On, the loudness did not change",
+  "compare.measuring": "Measuring the loudness. It shows after about 3 seconds of sound",
+  "compare.measuringAgain": "It changed, so it is measured again",
+  "compare.heardIn": "Listening with it on",
+  "insert.compare": "Compare…",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

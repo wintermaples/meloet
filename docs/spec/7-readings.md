@@ -1433,3 +1433,21 @@ Texts (`builder:2026-11-29`, all "(to ask)"):
 | The arpeggio on the other keyboard tracks | Not played: they sound and record the keys as played | developers (a limit, to ask) |
 | The take number on the clip being recorded | Of a keyboard track other than the selected one: the number its first take of this recording gets (it does not count the passes of a loop) | developers (a limit) |
 | A keyboard pulled out | As before, everything the keyboards hold is let go in the sound (also the other keyboard's keys); in the recording only the pulled keyboard's keys end there | developers; the old rule kept (to ask) |
+
+
+### M11 Level-matched A/B
+
+| What | Reading | Source |
+|---|---|---|
+| What is compared | One insert, with its effect and without it ("切る"). Presets, M10's mixes and AI3's proposals are later items on the same seam (architecture 27-9). | the developers' reading of the card |
+| Where it opens | 「聞きくらべる…」 of the slot's right-click menu, under 「とばす」; the box stands right of the slot (left of it when there is no room), and at the top right while the slot is not on the screen. | the developers' decision (to ask) |
+| What is heard at first | What the song has; 「音量をそろえる」 on (as the card's box shows it). Neither is remembered. | the developers' decision |
+| Which side comes down | The louder one, by the difference: nothing is ever made louder than the song has it (no clipping that was not there). | the developers' decision (to ask) |
+| How it is measured | Integrated loudness (BS.1770-4, gated) of what goes into the slot and of what comes out of its effect, over the same frames, from the last change of the insert; ready after 3 s of sound over the gates in both. Every gating block is kept (not the 0.1 LU steps of a histogram, which would make the difference off by up to 0.1 dB); after 8 minutes of sound it starts again. | the developers' decision |
+| Silence | Under the absolute gate (−70 LUFS): it counts for nothing. Before the first number nothing is brought down; afterwards the gains stay where they are. An effect that silences what it is given is never measured. | the developers' decision |
+| A change of the insert | Its values heard (a drag too), its slot, what it listens to: measured anew; the old number stays (with the line 「変わったので、はかりなおしています」) and the gains with it. 「とばす」 is not a change of the measurement: what is heard follows it. | the developers' decision |
+| At most | 24 dB is taken away; a larger difference is shown as it is. | the developers' decision |
+| The slot | 「切って聞いています」 in place of the effect's name while 「切る」 is heard and the song has it in; 「入れて聞いています」 while 「入れる」 is heard and the song passes it by. The strip has no room for both; the name is in the tip. The card's box shows the name and the words together. | the developers' reading of the card's box |
+| Wording from the card | 「聞きくらべ（聞くだけ。曲と書き出しは変わりません）」 (`compare.title`), 「入れる」 (`compare.in`), 「切る」 (`compare.out`), 「音量をそろえる」 (`compare.match`), 「入れると」 (`compare.ifIn`), 「大きくなっていました」 (`compare.louder`), 「そろえて聞くと、ちがいは音の質だけになります」 (`compare.note`), 「切って聞いています」 (`compare.heardOut`). | user:2026-11-29 (the proposal card M11) |
+| Wording (to ask) | 「聞きくらべる…」 (`insert.compare`), 「小さくなっていました」 (`compare.quieter`), 「入れても大きさは変わりませんでした」 (`compare.same`), 「大きさをはかっています。音が 3 秒ほど出ると出ます」 (`compare.measuring`), 「変わったので、はかりなおしています」 (`compare.measuringAgain`), 「入れて聞いています」 (`compare.heardIn`). 「閉じる」 is `button.close`. | builder:2026-11-29 |
+| Not done | Presets compared (the card's 「プリセットの切りかえ」), and a mix of another step or an AI's proposal heard at the same loudness (M10, AI3: they need the loudness of the whole mix measured one after the other, architecture 27-9). A plugin's values changed in its own window do not start a new measurement. | the developers' note |

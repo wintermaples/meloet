@@ -97,6 +97,8 @@ BOARDS = {
     "ccLanes": "R3-Lanes",
     "ccOtherMenu": "A-PianoRoll",
     "inspectorBulk": "A-PianoRoll",
+    # Round 13 W5: 「ノートを加工する」 (the spec has no board for it).
+    "r13W5": None,
     "ccList": "R5-Lists",
     "ccListFolded": "R5-Lists",
     "masterTip125": "F-PR150",
@@ -120,6 +122,8 @@ BOARDS = {
     "keepPlayedReady": None,
     "nothingToKeep": None,
     "typedKeys": None,
+    # Round 13 W4: 「1 音ずつ」 on in the piano roll tool row.
+    "r13W4": None,
     "typedKeysSettings": None,
     "arpOn": None,
     "arpSettings": None,
@@ -216,6 +220,8 @@ BOARDS = {
     "history5000": None,
     # The answers to 92 (F7-Answers92, R11-Answers92).
     "laneScale": "F7-Answers92",
+    # Round 13, V4: 「パンチ」 and the red range on the ruler (no board).
+    "r13V4": None,
     "answers92": "F7-Answers92",
     "historyLatest": "R11-Answers92",
     "historyAllUndone": "R11-Answers92",
@@ -228,10 +234,13 @@ BOARDS = {
     "vocalInputMenu": "F7-VocalTrack",
     "vocalNoInput": None,
     "vocalMonitorOn": None,
+    "r13V2": None,
+    "r13V2Window": None,
     "vocalTooLoud": None,
-    "vocalNoPianoRoll": None,
     "vocalRec": "F7-VocalRec",
     "twoRec": "F7-TwoRec",
+    # Round 13 V9: the tuner in the input meter (no mock).
+    "r13V9": None,
     "settingsAdv7": "F7-SettingsAdv",
     "latency": "F7-Latency",
     "latencyDone": None,
@@ -252,6 +261,8 @@ BOARDS = {
     "menuAudioClip": None,
     # 「いいとこ取り」 (round 12, A8): the clip alone, its band open, and a drag over a take's row.
     "compTakes": None,
+    "r13V5": None,
+    "r13V5Smooth": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -325,6 +336,8 @@ BOARDS = {
     "exportReplaceTracks": None,
     "exportReplaceClips": None,
     "exportReplaceMidi": None,
+    # 「マスター」 of 「トラックごと」 (round 13 P4; the spec has no mock).
+    "r13P4": None,
     # Two or more clips, the check before export.
     "multiClip": "F8-MultiClip",
     "exportCheck": "F8-ExportCheck",
@@ -346,6 +359,11 @@ BOARDS = {
     "presetsMenu": None,
     "presetsSaving": None,
     "presetsNone": None,
+    # Round 13 P11: the plugins kept with their settings in the shelf's 「お気に入り」, and the small window of 「設定ごとお気に入りに…」.
+    "r13P11": None,
+    # The menu of a category heading and its name box over the heading (no mock).
+    "r13P11CategoryMenu": None,
+    "r13P11CategoryName": None,
     # Round 12 M2: 「音が大きすぎます」 with the limiter and without (the mock is in the same file).
     "tooLoudLimiter": None,
     "tooLoudOver": None,
@@ -355,6 +373,9 @@ BOARDS = {
     # The bars at bars 10 and 100 (the position readout grows by one and two characters).
     "spectrumBar10": None,
     "spectrumBar100": None,
+    # Round 13 P3: 「参考曲」 on while the song plays, and its ▾ (the proposal page is not a board).
+    "r13P3": None,
+    "r13P3Menu": None,
     # Round 12 M3: 「仕上げのメーター」 right of the master strip; with 「モノで聞く」 on; stopped with nothing heard (the mock is in the same file).
     "finishMeters": None,
     "finishMetersMono": None,
@@ -363,6 +384,12 @@ BOARDS = {
     "paramsGate": None,
     "paramsDeEsser": None,
     "paramsSaturation": None,
+    # Round 13 P2: 「何の音で下げるか」 at the head of a compressor's parameters, and its list (no mock).
+    "r13P2": None,
+    "r13P2Menu": None,
+    # Round 13 P1: folders in the arrange (one open, one folded with its clips thin) and their bus strips in the mixer (no mock).
+    "r13P1": None,
+    "r13P1Mixer": None,
     # Round 12 E3: the knobs of a built-in sound, and of a drum kit with two rows disabled (no mock).
     "paramsSoundKnobs": None,
     "paramsSoundDrums": None,
@@ -370,6 +397,12 @@ BOARDS = {
     # sets and of a batch of the AI link.
     "mixerMuteSets": None,
     "mixerMuteSetsFull": None,
+    # Round 13 P5 (no mock): three keyboard knobs, 「つまみ：3 つ ▾」 and its list, the right-click of a fader, waiting for a knob, a knob tied.
+    "r13P5": None,
+    "r13P5List": None,
+    "r13P5Menu": None,
+    "r13P5Learning": None,
+    "r13P5Tied": None,
     "mixerMuteSetsMenu": None,
     "mixerMuteSetsRename": None,
     "mixerMuteSetsSaving": None,
@@ -379,6 +412,13 @@ BOARDS = {
     "menuTrackMuteSets": None,
     "menuTrackMuteSetsSaving": None,
     "historyMuteSets": None,
+    # Round 13 V1: the lyrics lane and the strip under the input meter while playing; a line's text box; 「歌詞を貼る…」.
+    "r13V1": None,
+    "r13V1Edit": None,
+    "r13V1Paste": None,
+    # Round 13 V3: 「声の音 ▾」 and 「強さ」 on the vocal tracks of the mixer, and the list opened.
+    "r13V3": None,
+    "r13V3Menu": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 TYPE_KEY_FILTER = """
@@ -471,6 +511,29 @@ await new Promise((r) => setTimeout(r, 800));
 """
 
 
+# Round 13 P11: right-clicks the first insert slot of 「5 Surge XT」 and presses 「設定ごとお気に入りに…」 (the small window opens there).
+KEEP_FAVORITE = """
+const slot = document.querySelectorAll('[data-test="mixer-strip"]')[4].querySelector('[data-test="mixer-insert"][data-slot="0"]');
+const r = slot.getBoundingClientRect();
+slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 8, clientY: r.top + 8 }));
+await new Promise((r) => setTimeout(r, 100));
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("設定ごと")).click();
+await new Promise((r) => setTimeout(r, 300));
+"""
+
+
+# Right-clicks the 「パッド」 heading of the shelf's 「お気に入り」 (the shelf on 「お気に入り」 first).
+CATEGORY_MENU = """
+const h = [...document.querySelectorAll('[data-test="shelf-heading"]')].find((b) => b.textContent.includes("パッド"));
+const r = h.getBoundingClientRect();
+h.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 60, clientY: r.top + 8 }));
+await new Promise((r) => setTimeout(r, 100));
+"""
+CATEGORY_NAME = CATEGORY_MENU + """
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("カテゴリの名前")).click();
+await new Promise((r) => setTimeout(r, 300));
+"""
+
 # Right-clicks "Aメロ" of the piano (bars 5–8) to open the clip's list (R5-Menus).
 CONTEXT_CLIP = """
 const lanes = document.querySelector(".lanes");
@@ -483,6 +546,20 @@ CONTEXT_AUDIO_CLIP = """
 const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("歌 テイク 1"));
 const r = label.getBoundingClientRect();
 document.querySelector(".lanes").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 4, clientY: r.top + 4 }));
+"""
+
+# Round 13 V5: presses 「歌 テイク 1」 in the arrange (the clip and its track are chosen), then E (the piano roll opens on its voice).
+PRESS_VOCAL_CLIP = """
+const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("歌 テイク 1"));
+const r = label.getBoundingClientRect();
+const lanes = document.querySelector(".lanes");
+for (const type of ["pointerdown", "pointerup"]) {
+  lanes.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: r.left + 8, clientY: r.top + r.height / 2 }));
+}
+"""
+PRESS_E = """
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE", bubbles: true, cancelable: true }));
+await new Promise((r) => setTimeout(r, 500));
 """
 
 # Right-clicks 「歌 1」 of the scene compTakes and presses 「いいとこ取り」 (the band opens under the track); then the given lines.
@@ -542,6 +619,15 @@ await new Promise((r) => setTimeout(r, 300));
 """
 
 
+# Round 13 P5: right-clicks the fader of the third strip.
+CONTEXT_FADER = """
+const fader = document.querySelectorAll('[data-test="mixer-fader"]')[2];
+const r = fader.getBoundingClientRect();
+fader.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 4, clientY: r.top + 40 }));
+await new Promise((r) => setTimeout(r, 100));
+"""
+
+
 # Right-clicks the marker of that name in the scene sections (round 12 A2), then runs what follows: nothing (the menu
 # stays open) or a press on a row. MARKER_ROW is the row with that text, for a "mouse:" step (a disabled row shows
 # its reason under the pointer).
@@ -583,6 +669,32 @@ if (typed) {
 }
 field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 400));
+"""
+
+
+# Round 13 V1: double-clicks the line 「ほら いま」 and types into its box; right-clicks the lane right of the last line, presses
+# 「歌詞を貼る…」 and types three lines into the box.
+EDIT_LYRIC = """
+const line = [...document.querySelectorAll('[data-test="lyric-line"]')].find((el) => el.textContent.trim() === "ほら いま");
+line.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 200));
+const field = document.querySelector('[data-test="lyric-field"]');
+field.value = "ほら いま きこえる";
+field.dispatchEvent(new Event("input", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 200));
+"""
+PASTE_LYRICS = """
+const lines = [...document.querySelectorAll('[data-test="lyric-line"]')];
+const last = lines[lines.length - 1].getBoundingClientRect();
+const lane = document.querySelector('[data-test="lyrics-row"]');
+lane.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: last.right + 60, clientY: last.top + 4 }));
+await new Promise((r) => setTimeout(r, 100));
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("歌詞を貼る")).click();
+await new Promise((r) => setTimeout(r, 300));
+const field = document.querySelector('[data-test="lyrics-paste-field"]');
+field.value = "かぜのなかで\\n\\nうたをうたう\\nどこまでも";
+field.dispatchEvent(new Event("input", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 200));
 """
 
 
@@ -772,6 +884,8 @@ CLICKS = {
     "ccOtherMenu": ("pianoRollCc", '[data-test="pr-cc-other"]'),
     # Opens 「長さをそろえる」 and 「ベロシティをまとめて変える」 (the rows that change many notes at once).
     "inspectorBulk": ("pianoRoll", ('[data-test="inspector-same-length"]', '[data-test="inspector-velocity-all"]')),
+    # Round 13 W5: 「ノートを加工する」 opened.
+    "r13W5": ("r13W5", '[data-test="inspector-shape-notes"]'),
     # P6 (round 12): the list of 「進行から並べる ▾」.
     "progressionMenu": ("pianoRoll", '[data-test="pr-progression-open"]'),
     # 「CC の一覧」 opened (R5-Lists).
@@ -838,7 +952,13 @@ CLICKS = {
     # P4 (round 12): 「パターン ▾」 of the piano roll opened on a drum track; on 「1 ピアノ」 it is 「使えない」 (the pointer on it
     # shows the tip).
     "patternMenu": ("patternMenu", '[data-test="pr-pattern-open"]'),
+    "r13P5List": ("r13P5", '[data-test="knob-ties"]'),
+    "r13P5Menu": ("r13P5", "js:" + CONTEXT_FADER),
     "patternKeysMissing": ("patternKeysMissing", '[data-test="pr-pattern-open"]'),
+    "r13V1Edit": ("r13V1", "js:" + EDIT_LYRIC),
+    "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
+    "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
+    "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -893,9 +1013,15 @@ CLICKS = {
     "meterFlagMenu": ("tempo", "js:" + CONTEXT_FLAG),
     "vocalInputMenu": ("vocalTrack", '[data-test="track-input"]'),
     "metronomeWindow": ("metronome", '[data-test="transport-metronome-stub"]'),
+    "r13P3Menu": ("r13P3", '[data-test="transport-reference-stub"]'),
     "arpWindow": ("arpSettings", '[data-test="arp-open"]'),
+    "r13V2Window": ("r13V2", '[data-test="monitor-fx-open"]'),
     "presetsMenu": ("presets", '[data-test="preset-button"]'),
+    "r13P2Menu": ("r13P2", '[data-test="param-key-button"]'),
     "presetsSaving": ("presets", ('[data-test="preset-button"]', '[data-test="preset-save"]')),
+    "r13P11": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + KEEP_FAVORITE)),
+    "r13P11CategoryMenu": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + CATEGORY_MENU)),
+    "r13P11CategoryName": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + CATEGORY_NAME)),
     # P2 (round 12): 「ほかのトラックも見る」 on, then its list of tracks (the label shows at 1920x1080 100 %). Folded: where the label does not fit
     # (1280x800), only the ▾ is left and the switch is the first row of its list.
     "pianoRollGhost": ("pianoRollGhost", '[data-test="pr-ghost"]'),
@@ -909,6 +1035,7 @@ CLICKS = {
     "drumRollRowHover": ("drumRoll", hover_row('.drum-name[data-key="39"]', 240)),
     "pianoRollKeyHover": ("pianoRoll", 'mouse:document.querySelector(\'.key-name[data-key="62"]\')'),
     "pianoRollRows8": ("pianoRoll", '[data-test="pr-row-zoom-out"]'),
+    "r13V3Menu": ("r13V3", '[data-test="mixer-voice-button"]'),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]
@@ -921,6 +1048,14 @@ ONLY = {
     "sf2DropNotAddable": [(1280, 800, 100)],
     "shelfFx": [(1280, 800, 100)],
     "patternKeysMissing": [(1280, 800, 100)],
+    "r13V1": [(1280, 800, 100), (1280, 800, 125)],
+    "r13V1Edit": [(1280, 800, 100)],
+    "r13V1Paste": [(1280, 800, 100)],
+    "r13P5": [(1280, 800, 100)],
+    "r13P5List": [(1280, 800, 100)],
+    "r13P5Menu": [(1280, 800, 100)],
+    "r13P5Learning": [(1280, 800, 100)],
+    "r13P5Tied": [(1280, 800, 100)],
     "shelfSearch": [(1280, 800, 100)],
     "shelfPlugins": [(1280, 800, 100)],
     "pluginLoading": [(1280, 800, 100)],
@@ -975,6 +1110,7 @@ ONLY = {
     "ccLanes": [(1280, 800, 100), (1920, 1080, 100), (1920, 1080, 125)],
     "ccOtherMenu": [(1920, 1080, 100)],
     "inspectorBulk": [(1280, 800, 100), (1920, 1080, 125)],
+    "r13W5": [(1280, 800, 100), (1920, 1080, 125)],
     "ccList": [(1280, 800, 100)],
     "ccListFolded": [(1280, 800, 100)],
     "masterTip125": [(1280, 800, 125)],
@@ -993,6 +1129,8 @@ ONLY = {
     "menuRecentEmpty": [(1280, 800, 100)],
     "menuAudioClip": [(1280, 800, 100)],
     "compTakes": [(1280, 800, 100)],
+    "r13V5": [(1280, 800, 100)],
+    "r13V5Smooth": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],
@@ -1057,6 +1195,8 @@ ONLY = {
     "spectrum": [(1024, 640, 100), (1280, 800, 100), (1280, 800, 125), (1920, 1080, 100), (1920, 1080, 125)],
     "spectrumBar10": [(1024, 640, 100), (1280, 800, 100)],
     "spectrumBar100": [(1024, 640, 100), (1280, 800, 100)],
+    "r13P3": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],
+    "r13P3Menu": [(1280, 800, 100)],
     "finishMeters": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],
     "finishMetersMono": [(1280, 800, 100)],
     "finishMetersSilent": [(1280, 800, 100)],
@@ -1086,6 +1226,7 @@ ONLY = {
     "historyKeys": [(1280, 800, 100), (1280, 800, 125)],
     "history5000": [(1280, 800, 100)],
     "laneScale": [(1280, 800, 100), (1280, 800, 125)],
+    "r13V4": [(1280, 800, 100)],
     "answers92": [(1280, 800, 100), (1280, 800, 125)],
     "historyLatest": [(1280, 800, 100)],
     "historyAllUndone": [(1280, 800, 100)],
@@ -1098,9 +1239,10 @@ ONLY = {
     "vocalNoInput": [(1280, 800, 100)],
     "vocalMonitorOn": [(1280, 800, 100)],
     "vocalTooLoud": [(1280, 800, 100)],
-    "vocalNoPianoRoll": [(1280, 800, 100)],
     "vocalRec": [(1280, 800, 100), (1280, 800, 125)],
     "twoRec": [(1280, 800, 100), (1280, 800, 125)],
+    # The smallest window too: the right half is 512 there.
+    "r13V9": [(1280, 800, 100), (1280, 800, 125), (1024, 640, 100)],
     "settingsAdv7": [(1280, 800, 100), (1280, 800, 125)],
     "latency": [(1280, 800, 100), (1280, 800, 125)],
     "latencyDone": [(1280, 800, 100)],
@@ -1111,6 +1253,7 @@ ONLY = {
     "exportMidi": [(1280, 800, 100), (1024, 640, 100)],
     "exportMidiNumbers": [(1280, 800, 100), (1280, 800, 125), (1024, 640, 100), (1024, 640, 150)],
     "exportMidiProblem": [(1280, 800, 100)],
+    "r13P4": [(1280, 800, 100)],
     "packAsk": [(1280, 800, 100), (1280, 800, 125)],
     "packGet": [(1280, 800, 100), (1280, 800, 125)],
     "packFailOffline": [(1280, 800, 100), (1280, 800, 125)],
@@ -1119,13 +1262,20 @@ ONLY = {
     # At 125 % the count-in button is hidden, so the window has the count-in row too.
     "metronomeWindow": [(1280, 800, 100), (1280, 800, 125)],
     "arpWindow": [(1280, 800, 100), (1920, 1080, 100)],
+    "r13V2": [(1280, 800, 100), (1280, 800, 125)],
+    "r13V2Window": [(1280, 800, 100), (1280, 800, 125)],
     "presets": [(1280, 800, 100)],
     "presetsMenu": [(1280, 800, 100), (1280, 800, 125)],
     "presetsSaving": [(1280, 800, 100)],
     "presetsNone": [(1280, 800, 100)],
+    "r13P11": [(1280, 800, 100)],
     "paramsGate": [(1280, 800, 100)],
     "paramsDeEsser": [(1280, 800, 100)],
     "paramsSaturation": [(1280, 800, 100)],
+    "r13P2": [(1280, 800, 100)],
+    "r13P2Menu": [(1280, 800, 100)],
+    "r13P1": [(1280, 800, 100)],
+    "r13P1Mixer": [(1280, 800, 100)],
     "paramsSoundKnobs": [(1280, 800, 100), (1280, 800, 125)],
     "paramsSoundDrums": [(1280, 800, 100)],
     "mixerMuteSets": [(1280, 800, 100), (1280, 800, 125), (1920, 1080, 100)],
@@ -1139,6 +1289,8 @@ ONLY = {
     "menuTrackMuteSets": [(1280, 800, 100), (1280, 800, 125)],
     "menuTrackMuteSetsSaving": [(1280, 800, 125)],
     "historyMuteSets": [(1280, 800, 100)],
+    "r13V3": [(1280, 800, 100)],
+    "r13V3Menu": [(1280, 800, 100)],
 }
 scenes = args[1:] or list(BOARDS)
 
@@ -1321,6 +1473,7 @@ EN_WORDS = {
     "消して詰める": "close the gap",
     "複製": "Duplicate",
     "空きを入れる": "Insert space",
+    'includes("設定ごと")': 'includes("with its settings")',
     'input.value = "ループ"': 'input.value = "Loop"',
 }
 

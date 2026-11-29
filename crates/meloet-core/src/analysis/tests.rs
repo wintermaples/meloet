@@ -344,3 +344,104 @@ fn a_new_reader_starts_the_loudness_from_silence() {
     side.set_reader(parts.handle.take_analysis().expect("the new reader"));
     assert_eq!(loudness(&side), NONE);
 }
+
+#[test]
+fn the_songs_loudness_for_a_reference_comes_after_three_seconds_of_a_play() {
+    let mut parts = sine_engine(1000.0);
+    let mut side = Side::new(Arc::default());
+    side.set_reader(parts.handle.take_analysis().expect("the reader"));
+    side.set_loudness(true);
+    hear(&mut parts, &mut side, 4.0);
+    assert_eq!(
+        side.readings.song_lufs(),
+        TELEMETRY_NO_VALUE,
+        "not while standing still"
+    );
+    tell(&mut parts, EngineCommand::Play { from: 0 });
+    hear(&mut parts, &mut side, 2.5);
+    assert!(reads(loudness(&side)[1], 0.0));
+    assert_eq!(side.readings.song_lufs(), TELEMETRY_NO_VALUE, "under 3 s");
+    hear(&mut parts, &mut side, 1.0);
+    assert!(reads(side.readings.song_lufs(), 0.0));
+    // The next play is measured anew.
+    tell(&mut parts, EngineCommand::Stop { t_us: 0 });
+    hear(&mut parts, &mut side, 0.5);
+    tell(&mut parts, EngineCommand::Play { from: 0 });
+    hear(&mut parts, &mut side, 1.0);
+    assert_eq!(side.readings.song_lufs(), TELEMETRY_NO_VALUE);
+}
+
+#[test]
+fn the_bands_of_the_reference_are_worked_only_while_wanted() {
+    use meloet_engine::{
+        ClipRegion, ClipTable, REFERENCE_SEAT, StreamChunk, StreamWant, stream_ring,
+    };
+    let mut parts = sine_engine(250.0);
+    let (mut writer, reader) = stream_ring(48_000);
+    assert!(
+        parts
+            .handle
+            .set_stream(REFERENCE_SEAT, Some(reader))
+            .is_ok()
+    );
+    let whole = ClipRegion {
+        start: 0,
+        end: 10_000_000,
+        fade_in: 0,
+        fade_out: 0,
+        gain: 1.0,
+    };
+    let table = ClipTable::new(vec![whole]).unwrap();
+    assert!(
+        parts
+            .handle
+            .set_clips(REFERENCE_SEAT, Some(table), true)
+            .is_ok()
+    );
+    let mut wants = parts.handle.take_stream_wants().unwrap();
+    let mut side = Side::new(Arc::default());
+    side.set_reader(parts.handle.take_analysis().expect("the reader"));
+    side.set_spectrum(true);
+    assert_eq!(side.readings.reference_spectrum(), None);
+    tell(
+        &mut parts,
+        EngineCommand::SetReference {
+            on: true,
+            gain: 1.0,
+        },
+    );
+    tell(&mut parts, EngineCommand::Play { from: 0 });
+    blocks(&mut parts, 1);
+    // The reference: a 1 kHz sine from the song's head, as the read-ahead thread lays it.
+    let mut want: Option<StreamWant> = None;
+    while let Ok(w) = wants.pop() {
+        if w.track == REFERENCE_SEAT as u32 {
+            want = Some(w);
+        }
+    }
+    let want = want.expect("the engine asks for the reference");
+    let frames = 48_000u32;
+    let samples: Vec<f32> = (0..frames)
+        .flat_map(|i| {
+            let at = (u64::from(i) + want.frame) as f32 / 48_000.0;
+            let s = (std::f32::consts::TAU * 1000.0 * at).sin();
+            [s, s]
+        })
+        .collect();
+    let chunk = StreamChunk {
+        generation: want.generation,
+        first_frame: want.frame,
+        frames,
+    };
+    assert!(writer.push(chunk, &samples));
+    side.set_reference(true);
+    hear(&mut parts, &mut side, 0.5);
+    let bars = side.readings.reference_spectrum().expect("worked");
+    assert!(bars[KHZ_BAND] >= 240, "{bars:?}");
+    assert_eq!(bars.iter().max(), Some(&bars[KHZ_BAND]));
+    // The song's own bars are the song's (250 Hz), not the reference's.
+    let song = side.readings.spectrum();
+    assert!(song[KHZ_BAND] < bars[KHZ_BAND], "{song:?}");
+    side.set_reference(false);
+    assert_eq!(side.readings.reference_spectrum(), None);
+}

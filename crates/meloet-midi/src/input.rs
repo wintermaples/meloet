@@ -6,7 +6,7 @@ use alsa::Direction;
 use alsa::poll::{Descriptors, pollfd};
 use alsa::seq::{Addr, ClientIter, EventType, PortCap, PortIter, PortSubscribe, PortType, Seq};
 
-use crate::rules::{PortFacts, button_of, convert, keyboard_id, keyboard_ports};
+use crate::rules::{PortFacts, button_of, channel_of, convert, keyboard_id, keyboard_ports};
 use crate::{Keyboard, MidiError, MidiEvent, MidiMessage, MidiOptions, monotonic_us};
 
 /// The sink in the form [`MidiInput::into_sink`] gives back.
@@ -216,6 +216,7 @@ fn find_keyboard(
 enum Incoming {
     Midi {
         source: Addr,
+        channel: u8,
         event: MidiEvent,
         t_us: u64,
     },
@@ -263,6 +264,7 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
                 match self.read() {
                     Ok(Incoming::Midi {
                         source,
+                        channel,
                         event,
                         t_us,
                     }) => {
@@ -276,6 +278,7 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
                         if a.keyboard.port == source.port {
                             (self.sink)(MidiMessage::Event {
                                 keyboard: a.keyboard.id.clone(),
+                                channel,
                                 event,
                                 t_us,
                             });
@@ -317,6 +320,7 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
                 .map_or(Incoming::Other, |a| Incoming::Client(a.client)),
             _ => convert(&event).map_or(Incoming::Other, |e| Incoming::Midi {
                 source: event.get_source(),
+                channel: channel_of(&event),
                 event: e,
                 t_us,
             }),

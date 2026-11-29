@@ -2,9 +2,11 @@
 // While recording and during count-in, core does not take them, so they are disabled.
 
 import { VOCAL_INPUTS, type AppState, type Command, type TrackView, type VocalInput } from "../bridge";
+import { MAX_FOLDERS } from "../bridge/types";
 import { songBusy } from "../keys/attach";
 import { t } from "../text";
 import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
+import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { startRename } from "./tracks.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
@@ -51,6 +53,7 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
  * The context menu of a track head (mock R6-Tracks): mute, solo, arm / (vocal tracks: 「音のファイルを入れる…」, keys tracks:
  * 「このトラックを音にする」 /) rename, duplicate, color ▸, up, down / delete track.
  * selected: the arm mark (for a keyboard track, where playing sounds; for a vocal track, selected). The menu opens after selecting the track, so pass the state after selecting.
+ * chosen: the tracks 「フォルダにまとめる」 takes (round 13 P1), in their order; usable when none of them is in a folder and the song has fewer than 16.
  */
 export function trackContextMenu(
   state: AppState,
@@ -58,8 +61,13 @@ export function trackContextMenu(
   selected: boolean,
   send: (c: Command) => void,
   shiftKey: (letter: string) => string,
+  chosen: readonly number[] = [track.id],
+  at: BoxAt | null = null,
 ): MenuEntry[] {
   const rows = trackRows(state, track, send);
+  const folders = state.song.folders;
+  const groupable =
+    !songBusy(state) && folders.length < MAX_FOLDERS && chosen.length > 0 && !chosen.some((id) => folders.some((f) => f.tracks.includes(id)));
   const open = (): void => send({ type: "openPianoRoll", track: track.id });
   // Mute is taken while recording and during count-in too (A-14).
   return [
@@ -87,6 +95,8 @@ export function trackContextMenu(
           // on the status line.
           { kind: "row", label: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
           { kind: "separator" },
+          // P11: a plugin instrument kept with its settings, as from the mixer's instrument slot.
+          ...pluginKeepRows(track, at),
         ] satisfies MenuEntry[])),
     rows.rename,
     // A3: only here, with no key. At 64 tracks core says so on the status line.
@@ -94,9 +104,17 @@ export function trackContextMenu(
     rows.color,
     rows.up,
     rows.down,
+    { kind: "row", label: "menu.groupTracks", usable: groupable, run: () => send({ type: "groupTracks", tracks: [...chosen] }) },
     { kind: "separator" },
     rows.remove,
   ];
+}
+
+/** 「設定ごとお気に入りに…」 and a line, for a track whose instrument is a plugin (not a stand-in); nothing otherwise. */
+export function pluginKeepRows(track: TrackView, at: BoxAt | null): MenuEntry[] {
+  if (at === null || track.sound.kind !== "plugin" || track.standIn) return [];
+  const slot = { kind: "instrument", track: track.id } as const;
+  return [keepFavoriteRow(slot, track.sound.name, track.sound.state !== "missing", at), { kind: "separator" }];
 }
 
 /**

@@ -56,6 +56,14 @@ pub enum EditError {
     NotKeys,
     /// A clip of notes would go on a vocal track, or a clip of audio on a keys track.
     WrongKind,
+    /// A keyboard knob that moves nothing, a number that is no knob's, or a target the song
+    /// does not have (round 13 P5).
+    NoSuchKnob,
+    // round 13 P1
+    /// No folder of that id.
+    NoSuchFolder,
+    /// The song has [`crate::folders::MAX_FOLDERS`] folders already.
+    TooManyFolders,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.
@@ -136,6 +144,29 @@ pub fn add_recording(
     takes: Vec<NewTake>,
     active: usize,
 ) -> Result<(Edit, RecordingAdded), EditError> {
+    add_recording_cut(doc, track, takes, active, false)
+}
+
+/// As [`add_recording`] for a recording with 「パンチ」, whose takes fill the place recorded
+/// (spec 3, V4): a clip that reaches over an edge of that place is first cut there
+/// ([`crate::arrange::split_clips`]), so only what lies inside is merged with the takes and
+/// the clips outside stay as they are.
+pub fn add_punch_recording(
+    doc: &Doc,
+    track: TrackId,
+    takes: Vec<NewTake>,
+    active: usize,
+) -> Result<(Edit, RecordingAdded), EditError> {
+    add_recording_cut(doc, track, takes, active, true)
+}
+
+fn add_recording_cut(
+    doc: &Doc,
+    track: TrackId,
+    takes: Vec<NewTake>,
+    active: usize,
+    cut: bool,
+) -> Result<(Edit, RecordingAdded), EditError> {
     let ti = track_index(doc, track)?;
     if doc.tracks[ti].kind.is_vocal() {
         return Err(EditError::NotKeys);
@@ -156,17 +187,19 @@ pub fn add_recording(
         .expect("not empty");
 
     let old = &doc.tracks[ti];
-    let (hit, mut clips): (Vec<_>, Vec<_>) = old
-        .clips
-        .iter()
-        .cloned()
+    let mut ids = Ids(doc.next_id);
+    let before = match cut {
+        true => crate::arrange::cut_at_edges(&old.clips, new_range, &mut ids)?,
+        false => old.clips.clone(),
+    };
+    let (hit, mut clips): (Vec<_>, Vec<_>) = before
+        .into_iter()
         .partition(|c| c.range().overlaps(new_range));
     let range = hit
         .iter()
         .map(|c| c.range())
         .fold(new_range, TickRange::union);
 
-    let mut ids = Ids(doc.next_id);
     let (id, name) = match hit.first() {
         Some(c) => (c.id, c.name.clone()),
         None => (ClipId(ids.next()?), old.name.clone()),
@@ -507,11 +540,14 @@ pub fn set_plugin_output(
 }
 
 /// The track goes with its clips. The last track can go too: a song may have none. `next_id`
-/// goes past the track's id, so that [`add_track`] never gives it to another track.
+/// goes past the track's id, so that [`add_track`] never gives it to another track. An insert
+/// that listened to the track listens to its own track again, in the same step.
 pub fn delete_track(doc: &Doc, track: TrackId) -> Result<Edit, EditError> {
     let ti = track_index(doc, track)?;
     let mut doc = doc.clone();
     doc.tracks.remove(ti);
+    crate::mixer::forget_key(&mut doc, track);
+    crate::folders::forget_track(&mut doc, track);
     doc.next_id = doc.next_id.max(track.0.saturating_add(1));
     Ok(Edit {
         doc,
@@ -520,16 +556,24 @@ pub fn delete_track(doc: &Doc, track: TrackId) -> Result<Edit, EditError> {
 }
 
 /// Puts the track at index `to` of the tracks as they are afterwards; past the end is the
-/// end. The other tracks keep their order, and every track its color.
+/// end. The other tracks keep their order, and every track its color. The track is in the
+/// folder its new place gives it ([`crate::folders::landing`]).
 pub fn move_track(doc: &Doc, track: TrackId, to: usize) -> Result<Edit, EditError> {
     let from = track_index(doc, track)?;
     let to = to.min(doc.tracks.len() - 1);
     if to == from {
         return Err(EditError::Unchanged);
     }
-    let mut doc = doc.clone();
-    let t = doc.tracks.remove(from);
-    doc.tracks.insert(to, t);
+    let was = doc.folder_of(track).map(|f| f.id);
+    let mut moved = doc.clone();
+    let t = moved.tracks.remove(from);
+    moved.tracks.insert(to, t);
+    let lands = crate::folders::landing(&moved, to, was);
+    if lands != was {
+        return crate::folders::place_track(doc, track, to, lands);
+    }
+    let mut doc = moved;
+    crate::folders::tidy(&mut doc);
     Ok(Edit {
         doc,
         step: StepKind::MoveTrack { track },
@@ -634,9 +678,13 @@ fn add_track_of(
             automation: Vec::new(),
             arp: Arp::default(),
             knobs: SoundKnobs::default(),
+            voice: None,
         }),
     );
     doc.next_id = ids.0;
+    if let Some(below) = below {
+        crate::folders::join_below(&mut doc, below, id);
+    }
     Ok((
         Edit {
             doc,
@@ -738,6 +786,7 @@ pub fn duplicate_track(doc: &Doc, track: TrackId) -> Result<Duplicated, EditErro
     let new = &mut made.edit.doc;
     new.tracks.insert(ti + 1, Arc::new(copy));
     new.next_id = ids.0;
+    crate::folders::join_below(new, track, id);
     Ok(made)
 }
 

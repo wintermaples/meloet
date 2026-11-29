@@ -2,6 +2,7 @@
 // (protocol 18: `ParamsView`, `WindowsView`).
 
 import type { InsertRef, ParamsView, PluginSlotRef, PluginView, PluginWindowView, SelectedInsert, SelectedPlugin, SongView, WindowsView } from "../../bridge";
+import { stripSlots } from "../mixer/stripName";
 
 /** The selection when it is an effect that comes with meloet. */
 export function builtinOf(params: ParamsView): SelectedInsert | null {
@@ -35,8 +36,7 @@ export function pluginAt(song: SongView, slot: PluginSlotRef): PluginView | null
     return sound?.kind === "plugin" ? sound : null;
   }
   const { strip, slot: index } = slot.insert;
-  const slots =
-    strip.kind === "master" ? song.master.slots : strip.kind === "return" ? song.returns[strip.bus === "a" ? 0 : 1].slots : song.tracks.find((t) => t.id === strip.id)?.slots;
+  const slots = stripSlots(song, strip);
   const held = slots?.[index]?.effect;
   return held?.kind === "plugin" ? held : null;
 }

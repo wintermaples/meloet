@@ -467,6 +467,7 @@ fn takes_are_counted_from_the_frame_the_song_rolled_at() {
         // The file began half a beat (12000 frames) before the song rolled at 7680.
         roll: Some((12_000.4, 7_680.0)),
         laps: vec![],
+        punch: None,
     };
     // Stopped two beats and a bit in.
     let takes = takes_from(&marks, &map, RATE, 80_000, Some((11_520.3, 0)));
@@ -523,6 +524,7 @@ fn every_lap_of_a_loop_is_a_take_of_the_same_file() {
         loop_range: Some((7_680, 15_360)),
         roll: Some((12_000.0, 7_680.0)),
         laps: vec![108_000.0, 204_000.0, 300_000.0],
+        punch: None,
     };
     // Stopped a beat into the third lap; a fourth lap's mark came after the stop was asked.
     let takes = takes_from(&marks, &map, RATE, 400_000, Some((9_600.0, 2)));
@@ -565,6 +567,7 @@ fn the_note_is_written_whole_read_back_and_removed() {
             loop_range: Some((7_680, 15_360)),
             roll: Some((12_000.25, 7_680.0)),
             laps: vec![108_000.25],
+            punch: None,
         },
     );
     write_note(&dir, &note).unwrap();

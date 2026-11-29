@@ -60,6 +60,8 @@ fn hold_of(input: &Input) -> Hold {
         Input::Command(_)
         | Input::KeyboardButton(_)
         | Input::KeyboardFader { .. }
+        | Input::KeyboardKnob { .. }
+        | Input::KnobLearned { .. }
         | Input::OpenGiven(_)
         | Input::Audio(_) => Hold::Wait,
         Input::PluginSaid { said, .. } if !answers_only(said) => Hold::Wait,
@@ -525,6 +527,11 @@ impl Model {
                 match command {
                     meloet_protocol::Command::ToggleMute { track } => {
                         self.play.ai_toggle_mute(track, effects);
+                    }
+                    // Vocal clips are joined once a file is written, which the link does not
+                    // wait for: keys clips only.
+                    meloet_protocol::Command::JoinClips { ref clips } => {
+                        self.play.join_clips(clips, effects);
                     }
                     _ => {
                         self.command(command.clone(), effects);

@@ -18,6 +18,8 @@
   import NoteListPanel from "./NoteListPanel.svelte";
   import Roll from "./Roll.svelte";
   import { followShownTake, shown } from "./shown.svelte";
+  import { followVoice, voice } from "./voice.svelte";
+  import VoicePanel from "./VoicePanel.svelte";
   import Toolbar from "./Toolbar.svelte";
   import ChordRow from "./ChordRow.svelte";
   import { ccLanes, ccList, dragReading, prPanels, prView, velocityLane, type LaneTag } from "./view.svelte";
@@ -25,10 +27,12 @@
   let { height }: { height: number } = $props();
 
   followShownTake();
+  followVoice();
 
   const pr = $derived(current.state!.pianoRoll);
   const noteTotal = $derived(shown.clip?.noteCount ?? 0);
-  const selectedCount = $derived(G.indexesOf(pr.selectedNotes).length);
+  /** For a vocal clip the right panel is about the chosen blobs of its voice (round 13, V5). */
+  const selectedCount = $derived(voice.view ? voice.chosen.length : G.indexesOf(pr.selectedNotes).length);
   const cc = $derived(G.ccCounts(shown.take));
 
   // Left and right panels: when first shown, if the note area is less than 4 bars (640), they start folded (the band table in spec 3).
@@ -229,7 +233,7 @@
           <span class="m-hi grow">{@render noteWord(t("pr.selectedNotes"))}</span>
           <span class="m-num" class:accent={selectedCount > 0} class:m-lbl={selectedCount === 0}>{selectedCount}</span>
         </button>
-        <div class="panel-body"><NoteInspector /></div>
+        <div class="panel-body">{#if voice.view}<VoicePanel />{:else}<NoteInspector />{/if}</div>
       </div>
     {:else}
       <button class="m-plain vtab right m-focus-in" onclick={() => (prPanels.inspector = true)} data-test="pr-inspector-open">

@@ -4,10 +4,11 @@
 mod common;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 use meloet_engine::{
-    BlockTiming, Engine, EngineCommand, EngineConfig, EngineParts, InputEnds, InputFeed,
-    InputMeters, InputTap, MixStrip, PlaceholderSynth, Voice, input_ends,
+    BlockTiming, Effect, EffectContext, Engine, EngineCommand, EngineConfig, EngineParts,
+    InputEnds, InputFeed, InputMeters, InputTap, MixStrip, PlaceholderSynth, Voice, input_ends,
 };
 
 const RATE: u32 = 48_000;
@@ -195,10 +196,143 @@ fn the_output_waits_a_block_behind_an_input_that_comes_after_it_and_catches_up_a
     );
 }
 
+/// Adds `add` to every sample (parameter 0), or with `add` 0 leaves the block untouched.
+struct Lift {
+    add: f32,
+    resets: Arc<AtomicU32>,
+}
+
+impl Lift {
+    fn new(add: f32) -> (Box<Lift>, Arc<AtomicU32>) {
+        let resets = Arc::new(AtomicU32::new(0));
+        let lift = Box::new(Lift {
+            add,
+            resets: resets.clone(),
+        });
+        (lift, resets)
+    }
+}
+
+impl Effect for Lift {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn set_param(&mut self, index: u32, value: f32) {
+        if index == 0 {
+            self.add = value;
+        }
+    }
+    fn process(&mut self, left: &mut [f32], right: &mut [f32], _ctx: &EffectContext) {
+        if self.add == 0.0 {
+            return;
+        }
+        for x in left.iter_mut().chain(right.iter_mut()) {
+            *x += self.add;
+        }
+    }
+    fn reset(&mut self) {
+        self.resets.fetch_add(1, Relaxed);
+    }
+}
+
+#[test]
+fn the_voice_goes_through_its_effects_before_its_gain_and_comes_back_without_what_they_held() {
+    let mut rig = Rig::new();
+    rig.send(voice(0, 1, true));
+    let (lift, resets) = Lift::new(0.5);
+    assert!(rig.parts.handle.set_voice_effects(1, Some(lift)).is_ok());
+    rig.output();
+    let first = rig.given;
+    let mut heard = Vec::new();
+    for _ in 0..6 {
+        rig.input(BLOCK);
+        heard.extend(rig.output());
+    }
+    // The effects come first, the 20 ms ramp after them: they come in with the voice.
+    for (i, frame) in heard.iter().enumerate() {
+        let gain = ((i + 1) as f32 / 960.0).min(1.0);
+        let n = first + i as u64;
+        let want = [(left_of(n) + 0.5) * gain, (right_of(n) + 0.5) * gain];
+        assert!(
+            (frame[0] - want[0]).abs() < 1e-4 && (frame[1] - want[1]).abs() < 1e-4,
+            "frame {i}: {frame:?} for {want:?}"
+        );
+    }
+
+    rig.send(EngineCommand::SetVoiceEffectParam {
+        track: 1,
+        index: 0,
+        value: -0.25,
+    });
+    let first = rig.given;
+    rig.input(BLOCK);
+    let block = rig.output();
+    assert!((block[10][0] - (left_of(first + 10) - 0.25)).abs() < 1e-4);
+
+    // Off: the voice and what its effects add go down together; once silent, the effects let
+    // go of what they hold, once.
+    rig.send(voice(0, 1, false));
+    let mut tail = Vec::new();
+    for _ in 0..6 {
+        rig.input(BLOCK);
+        tail.extend(rig.output());
+    }
+    assert!(tail[961..].iter().all(|f| *f == [0.0, 0.0]));
+    assert_eq!(resets.load(Relaxed), 1);
+
+    // Another voice on the seat starts with nothing held either.
+    rig.send(EngineCommand::SetVoice {
+        track: 1,
+        voice: None,
+    });
+    rig.send(voice(0, 1, true));
+    rig.output();
+    assert_eq!(resets.load(Relaxed), 2);
+
+    // Emptying the seat hands the effects back, as taking them away does.
+    rig.send(EngineCommand::ClearTrack { track: 1 });
+    rig.output();
+    assert!(rig.parts.handle.take_retired_effect().is_some());
+    let (lift, _) = Lift::new(0.5);
+    assert!(rig.parts.handle.set_voice_effects(2, Some(lift)).is_ok());
+    assert!(rig.parts.handle.set_voice_effects(2, None).is_ok());
+    rig.output();
+    assert!(rig.parts.handle.take_retired_effect().is_some());
+}
+
+#[test]
+fn effects_that_do_nothing_leave_the_voice_as_it_was_to_the_bit() {
+    let mut plain = Rig::new();
+    let mut with = Rig::new();
+    let (lift, _) = Lift::new(0.0);
+    assert!(with.parts.handle.set_voice_effects(1, Some(lift)).is_ok());
+    for rig in [&mut plain, &mut with] {
+        rig.send(voice(0, 1, true));
+        rig.send(EngineCommand::SetStrip {
+            strip: MixStrip::Track(1),
+            gain: 0.7,
+            pan: -0.3,
+        });
+    }
+    for round in 0..12 {
+        if round == 8 {
+            plain.send(voice(0, 1, false));
+            with.send(voice(0, 1, false));
+        }
+        let (a, b) = (plain.output(), with.output());
+        plain.input(BLOCK);
+        with.input(BLOCK);
+        let bits = |frames: &[[f32; 2]]| -> Vec<u32> {
+            frames.iter().flatten().map(|x| x.to_bits()).collect()
+        };
+        assert_eq!(bits(&a), bits(&b), "block {round}");
+    }
+}
+
 #[test]
 fn the_voice_never_allocates_whatever_the_input_does() {
     let mut rig = Rig::new();
     rig.send(voice(0, 1, true));
+    let (lift, _) = Lift::new(0.1);
+    assert!(rig.parts.handle.set_voice_effects(1, Some(lift)).is_ok());
     rig.send(EngineCommand::SetVoice {
         track: 2,
         voice: Some(Voice {
@@ -218,6 +352,13 @@ fn the_voice_never_allocates_whatever_the_input_does() {
         rig.output();
         if round == 700 {
             rig.send(voice(0, 1, false));
+        }
+        if round % 50 == 0 {
+            rig.send(EngineCommand::SetVoiceEffectParam {
+                track: 1,
+                index: 0,
+                value: (round % 3) as f32 * 0.1,
+            });
         }
         if round == 900 {
             rig.send(voice(1, 0, true));

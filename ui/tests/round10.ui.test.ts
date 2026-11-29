@@ -145,7 +145,7 @@ describe("rules for join, split here and the target of F2 (clipEdits.ts)", () =>
 });
 
 describe("arrange right click (spec 3)", () => {
-  it("audio clip: no「ピアノロールでひらく」or「つなげる」. Reverse and normalize at the bottom", () => {
+  it("audio clip: no「ピアノロールでひらく」; 「つなげる」 (round 13). Reverse and normalize at the bottom", () => {
     show(Arrange, song([61], 61));
     mouse(lanes(), "contextmenu", 64, 150);
     expect(labels()).toEqual([
@@ -157,6 +157,7 @@ describe("arrange right click (spec 3)", () => {
       "menu.delete",
       "-",
       "menu.splitHere",
+      "menu.join",
       "menu.renameClip",
       "-",
       "menu.nextTake",
@@ -439,10 +440,11 @@ describe("「重ねる」(A of mock P10-Overdub)", () => {
       edit(s);
     });
 
-  it("right of the loop. Off, on (accent), and accent while recording with it on. Pressing sends setOverdub", () => {
+  it("right of the loop and 「パンチ」 (spec 3, V4). Off, on (accent), and accent while recording with it on. Pressing sends setOverdub", () => {
     show(Transport, ready());
     const button = q('[data-test="transport-overdub"]')!;
-    expect(button.previousElementSibling?.getAttribute("data-test")).toBe("transport-loop");
+    expect(button.previousElementSibling?.getAttribute("data-test")).toBe("transport-punch");
+    expect(button.previousElementSibling?.previousElementSibling?.getAttribute("data-test")).toBe("transport-loop");
     expect([text(button), button.classList.contains("on")]).toEqual(["重ねる", false]);
     button.click();
     expect(app.sent).toEqual([{ type: "setOverdub", on: true }]);

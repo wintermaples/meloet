@@ -133,17 +133,24 @@ export function paintMeter(
 /**
  * Standing bars on the ground, one per band (0..255 is the box's height), sharing the box's width; the last device pixel of
  * each band's share is left as ground, so the bars stay apart. `color`: every bar in it; else SPECTRUM.bars by band.
+ * `reference` (P3): the reference's bands, each a mark of two device pixels as wide as its bar, its top at its level.
  */
-export function paintSpectrum(out: Batch, box: Box, bands: Uint8Array, color?: ColorName): void {
+export function paintSpectrum(out: Batch, box: Box, bands: Uint8Array, color?: ColorName, reference: Uint8Array | null = null): void {
   const { x0, y0, x1, y1 } = box;
   out.rect(x0, y0, x1, y1, rgb(SPECTRUM.ground));
   const n = bands.length;
+  const height = y1 - y0;
   for (let i = 0; i < n; i++) {
-    const top = y1 - Math.round(((y1 - y0) * bands[i]!) / 255);
+    const top = y1 - Math.round((height * bands[i]!) / 255);
     const left = x0 + Math.round(((x1 - x0) * i) / n);
     const right = x0 + Math.round(((x1 - x0) * (i + 1)) / n) - HAIR;
     if (top < y1 && right > left)
       out.rect(left, top, right, y1, rgb(color ?? SPECTRUM.bars[Math.min(Math.floor(i / SPECTRUM.perColor), SPECTRUM.bars.length - 1)]!));
+    const level = reference?.[i] ?? 0;
+    if (level > 0 && right > left) {
+      const mark = Math.max(y0, Math.min(y1 - 2 * HAIR, y1 - Math.round((height * level) / 255)));
+      out.rect(left, mark, right, mark + 2 * HAIR, rgb(SPECTRUM.reference));
+    }
   }
 }
 

@@ -10,8 +10,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BarSpan, ControlKind, EffectKind, EffectName, LaneName, SendBus, SoundKnob, SoundName,
-    TrackRef, VocalInput,
+    BarSpan, ControlKind, EffectKind, EffectName, FolderRef, KnobTieName, LaneName, SendBus,
+    SoundKnob, SoundName, TrackRef, VocalInput, VoicePresetId,
 };
 
 /// The section `history`.
@@ -228,6 +228,63 @@ pub enum StepName {
     Batch {
         count: u32,
     },
+    // round 13 W5
+    /// `NoteShape::Strum`.
+    Strum,
+    /// `NoteShape::Jitter`.
+    JitterStarts,
+    /// `NoteShape::Transpose`.
+    Transpose,
+    /// `NoteShape::Mirror`.
+    MirrorKeys,
+    /// `NoteShape::Reverse`.
+    ReverseStarts,
+    // round 13 V1: the 「歌詞」 lane. 「（何を）」 the line's text (`StepWhat::Name`, and
+    // `Renamed` for `EditLyric`); for `PasteLyrics` how many lines (`StepWhat::Lines`).
+    /// `Command::AddLyric`.
+    WriteLyric,
+    /// `Command::SetLyric`.
+    EditLyric,
+    /// `Command::MoveLyric`.
+    MoveLyric,
+    /// `Command::DeleteTimeline` of a line.
+    DeleteLyric,
+    /// `Command::PasteLyrics`.
+    PasteLyrics,
+    // round 13 V5
+    /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
+    FixPitch,
+    // round 13 「作り方」 (user:2026-11-29)
+    /// `Command::SetPitchMethod`, 「音程の作り方を変える」; 「（何を）」 the clip's name.
+    SetPitchMethod,
+    // round 13 P5
+    /// `Command::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
+    AssignKnob,
+    // round 13 P5
+    /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
+    RemoveKnob,
+    // round 13 P2
+    /// `Command::SetKey`: 「下げる音を変える」, at the insert's track.
+    SetKey,
+    // round 13 V3
+    /// `Command::SetVoicePreset`.
+    SetVoicePreset,
+    /// `Command::SetVoiceStrength`.
+    SetVoiceStrength,
+    // round 13 P1
+    /// `Command::GroupTracks`: 「フォルダにまとめる」; 「（何を）」 the folder and how many
+    /// tracks (`StepWhat::Folder`).
+    GroupTracks,
+    /// `Command::UngroupFolder`: 「フォルダをほどく」; 「（何を）」 the folder.
+    UngroupFolder,
+    /// `Command::PlaceTrack` into a folder: 「フォルダに入れる」; 「（何を）」 the track and the
+    /// folder (`StepWhat::TrackFolder`).
+    IntoFolder,
+    /// `Command::PlaceTrack` out of a folder: 「フォルダから出す」, as `IntoFolder`.
+    OutOfFolder,
+    /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
+    /// after.
+    RenameFolder,
 }
 
 impl StepName {
@@ -348,7 +405,29 @@ impl StepName {
             RecallMuteSet,
             DeleteMuteSet,
             RenameMuteSet,
+            AssignKnob,
+            RemoveKnob,
             Batch { count: 15 },
+            Strum,
+            JitterStarts,
+            Transpose,
+            MirrorKeys,
+            ReverseStarts,
+            WriteLyric,
+            EditLyric,
+            MoveLyric,
+            DeleteLyric,
+            PasteLyrics,
+            FixPitch,
+            SetPitchMethod,
+            SetKey,
+            SetVoicePreset,
+            SetVoiceStrength,
+            GroupTracks,
+            UngroupFolder,
+            IntoFolder,
+            OutOfFolder,
+            RenameFolder,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -457,7 +536,29 @@ impl StepName {
                 | RecallMuteSet
                 | DeleteMuteSet
                 | RenameMuteSet
-                | Batch { .. } => {}
+                | Batch { .. }
+                | Strum
+                | JitterStarts
+                | Transpose
+                | MirrorKeys
+                | ReverseStarts
+                | WriteLyric
+                | EditLyric
+                | MoveLyric
+                | DeleteLyric
+                | PasteLyrics
+                | FixPitch
+                | SetPitchMethod
+                | AssignKnob
+                | RemoveKnob
+                | SetKey
+                | SetVoicePreset
+                | SetVoiceStrength
+                | GroupTracks
+                | UngroupFolder
+                | IntoFolder
+                | OutOfFolder
+                | RenameFolder => {}
             }
         }
         all
@@ -646,6 +747,40 @@ pub enum StepWhat {
         name: String,
         bars: u32,
     },
+    // round 13 V1
+    /// `StepName::PasteLyrics`: how many lines were put in.
+    Lines {
+        count: u32,
+    },
+    // round 13 P5
+    /// 「CC 21 → 2 歌 の音量」 (`StepName::AssignKnob`, `StepName::RemoveKnob`).
+    Knob {
+        tie: KnobTieName,
+    },
+    // round 13 V3
+    /// `StepName::SetVoicePreset`: "6 歌 ・ くっきり"; `None` is 「なし」.
+    Voice {
+        track: TrackRef,
+        preset: Option<VoicePresetId>,
+    },
+    /// `StepName::SetVoiceStrength`: "6 歌 ・ 60 → 85 %".
+    VoiceStrength {
+        track: TrackRef,
+        from: u8,
+        to: u8,
+    },
+    // round 13 P1
+    /// "ドラム ・ 3 トラック": a folder and how many tracks it got (`StepName::GroupTracks`);
+    /// `count` 0 for `StepName::UngroupFolder`, which says only the folder.
+    Folder {
+        folder: FolderRef,
+        count: u32,
+    },
+    /// "3 ベース ・ ドラム": a track and the folder it went into or out of.
+    TrackFolder {
+        track: TrackRef,
+        folder: FolderRef,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -669,6 +804,8 @@ pub enum StripName {
     Track { track: TrackRef },
     Return { bus: SendBus },
     Master,
+    // round 13 P1
+    Folder { folder: FolderRef },
 }
 
 /// Where the step was made, the right column of a row ("ピアノロール", "ミキサー", "アレンジ",

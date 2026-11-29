@@ -416,61 +416,11 @@ pub fn split_clips(doc: &Doc, clips: &[ClipId], at: u64) -> Result<ClipsSplit, E
                 halves.push(c.clone());
                 continue;
             }
-            let moved = (at - c.start) as i64;
-            let (left_takes, right_takes) = match &c.takes {
-                ClipTakes::Vocal { takes, shape } => (
-                    ClipTakes::Vocal {
-                        takes: takes.clone(),
-                        shape: fit_fades(
-                            AudioShape {
-                                fade_out: 0,
-                                ..*shape
-                            },
-                            at - c.start,
-                        ),
-                    },
-                    ClipTakes::Vocal {
-                        takes: takes.clone(),
-                        shape: fit_fades(
-                            AudioShape {
-                                fade_in: 0,
-                                ..*shape
-                            },
-                            c.end - at,
-                        ),
-                    },
-                ),
-                ClipTakes::Keys(takes) => {
-                    let mut ended = Vec::with_capacity(takes.len());
-                    for ct in takes {
-                        ended.push(ClipTake {
-                            take: ended_at(
-                                &ct.take,
-                                i128::from(at) - i128::from(c.zero(ct)),
-                                &mut ids,
-                            )?,
-                            offset: ct.offset,
-                        });
-                    }
-                    (ClipTakes::Keys(ended), ClipTakes::Keys(takes.clone()))
-                }
-            };
-            let id = ClipId(ids.next()?);
-            left.push(c.id);
-            right.push(id);
-            halves.push(Arc::new(Clip {
-                end: at,
-                takes: left_takes,
-                comp: comp_window(&c.comp, 0, at - c.start),
-                ..Clip::clone(c)
-            }));
-            halves.push(Arc::new(Clip {
-                id,
-                start: at,
-                takes: right_takes.with_offsets(|offset| offset - moved),
-                comp: comp_window(&c.comp, moved, c.end - at),
-                ..Clip::clone(c)
-            }));
+            let (l, r) = cut_clip(c, at, &mut ids)?;
+            left.push(l.id);
+            right.push(r.id);
+            halves.push(l);
+            halves.push(r);
         }
         new.tracks[ti] = Arc::new(Track {
             clips: halves,
@@ -487,6 +437,83 @@ pub fn split_clips(doc: &Doc, clips: &[ClipId], at: u64) -> Result<ClipsSplit, E
         left,
         right,
     })
+}
+
+/// `c` cut in two at `at`, which is inside it: the left half keeps the id, the right half
+/// gets a new one. What [`split_clips`] says of the halves.
+pub(crate) fn cut_clip(
+    c: &Arc<Clip>,
+    at: u64,
+    ids: &mut Ids,
+) -> Result<(Arc<Clip>, Arc<Clip>), EditError> {
+    let moved = (at - c.start) as i64;
+    let (left_takes, right_takes) = match &c.takes {
+        ClipTakes::Vocal { takes, shape } => (
+            ClipTakes::Vocal {
+                takes: takes.clone(),
+                shape: fit_fades(
+                    AudioShape {
+                        fade_out: 0,
+                        ..*shape
+                    },
+                    at - c.start,
+                ),
+            },
+            ClipTakes::Vocal {
+                takes: takes.clone(),
+                shape: fit_fades(
+                    AudioShape {
+                        fade_in: 0,
+                        ..*shape
+                    },
+                    c.end - at,
+                ),
+            },
+        ),
+        ClipTakes::Keys(takes) => {
+            let mut ended = Vec::with_capacity(takes.len());
+            for ct in takes {
+                ended.push(ClipTake {
+                    take: ended_at(&ct.take, i128::from(at) - i128::from(c.zero(ct)), ids)?,
+                    offset: ct.offset,
+                });
+            }
+            (ClipTakes::Keys(ended), ClipTakes::Keys(takes.clone()))
+        }
+    };
+    let id = ClipId(ids.next()?);
+    Ok((
+        Arc::new(Clip {
+            end: at,
+            takes: left_takes,
+            comp: comp_window(&c.comp, 0, at - c.start),
+            ..Clip::clone(c)
+        }),
+        Arc::new(Clip {
+            id,
+            start: at,
+            takes: right_takes.with_offsets(|offset| offset - moved),
+            comp: comp_window(&c.comp, moved, c.end - at),
+            ..Clip::clone(c)
+        }),
+    ))
+}
+
+/// The clips of a track with every clip that reaches over an edge of `range` cut there
+/// ([`cut_clip`]): after it, each clip lies inside `range` or outside it.
+pub(crate) fn cut_at_edges(
+    clips: &[Arc<Clip>],
+    range: TickRange,
+    ids: &mut Ids,
+) -> Result<Vec<Arc<Clip>>, EditError> {
+    let mut out: Vec<Arc<Clip>> = clips.to_vec();
+    for at in [range.start(), range.end()] {
+        if let Some(i) = out.iter().position(|c| c.start < at && at < c.end) {
+            let (l, r) = cut_clip(&out[i], at, ids)?;
+            out.splice(i..=i, [l, r]);
+        }
+    }
+    Ok(out)
 }
 
 /// The take with every note that sounds over `cut` (a tick of the take) ended there: the
@@ -548,32 +575,9 @@ pub fn rename_clip(doc: &Doc, clip: ClipId, name: &str) -> Result<Edit, EditErro
 /// `NotKeys` with a vocal clip among them. `Unchanged` with fewer than two, clips of different
 /// tracks, or a clip not given lying between them. `NoSuchClip` for a clip that is not there.
 pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditError> {
-    let mut at: Vec<(usize, usize)> = Vec::with_capacity(clips.len());
-    for &id in clips {
-        let place = clip_index(doc, id)?;
-        if !at.contains(&place) {
-            at.push(place);
-        }
-    }
-    let Some(&(ti, _)) = at.first() else {
-        return Err(EditError::Unchanged);
-    };
-    if at.len() < 2 || at.iter().any(|&(t, _)| t != ti) {
-        return Err(EditError::Unchanged);
-    }
+    let (ti, run) = joined_run(doc, clips, true)?;
     let track = &doc.tracks[ti];
-    if at.iter().any(|&(_, ci)| !track.clips[ci].is_keys()) {
-        return Err(EditError::NotKeys);
-    }
-    // The clips of a track are in order of start and never overlap: the ones given must be a
-    // run of neighbours.
-    let mut indexes: Vec<usize> = at.iter().map(|&(_, ci)| ci).collect();
-    indexes.sort_unstable();
-    let (low, high) = (indexes[0], indexes[indexes.len() - 1]);
-    if high - low + 1 != indexes.len() {
-        return Err(EditError::Unchanged);
-    }
-    let joined = &track.clips[low..=high];
+    let joined = &track.clips[run.clone()];
     let first = &joined[0];
     let (start, end) = (first.start, joined[joined.len() - 1].end);
     let mut notes: Vec<Note> = Vec::new();
@@ -629,7 +633,7 @@ pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditErr
         comp: Vec::new(),
     });
     let mut kept = track.clips.clone();
-    kept.splice(low..=high, [clip]);
+    kept.splice(run, [clip]);
     let mut new = with_track(
         doc,
         ti,
@@ -644,6 +648,47 @@ pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditErr
         count: joined.len(),
     };
     Ok((Edit { doc: new, step }, first.id))
+}
+
+/// The track (its index) and the indexes of its clips that `clips` names, when they are two
+/// or more neighbours of one track, all keys clips (`keys`) or all vocal clips. `Unchanged`
+/// with fewer than two, clips of different tracks, or a clip not given lying between them;
+/// `NotKeys` (`keys`) or `WrongKind` with a clip of the other kind; `NoSuchClip` for a clip
+/// that is not there.
+pub(crate) fn joined_run(
+    doc: &Doc,
+    clips: &[ClipId],
+    keys: bool,
+) -> Result<(usize, std::ops::RangeInclusive<usize>), EditError> {
+    let mut at: Vec<(usize, usize)> = Vec::with_capacity(clips.len());
+    for &id in clips {
+        let place = clip_index(doc, id)?;
+        if !at.contains(&place) {
+            at.push(place);
+        }
+    }
+    let Some(&(ti, _)) = at.first() else {
+        return Err(EditError::Unchanged);
+    };
+    if at.len() < 2 || at.iter().any(|&(t, _)| t != ti) {
+        return Err(EditError::Unchanged);
+    }
+    let track = &doc.tracks[ti];
+    if at.iter().any(|&(_, ci)| track.clips[ci].is_keys() != keys) {
+        return Err(match keys {
+            true => EditError::NotKeys,
+            false => EditError::WrongKind,
+        });
+    }
+    // The clips of a track are in order of start and never overlap: the ones given must be a
+    // run of neighbours.
+    let mut indexes: Vec<usize> = at.iter().map(|&(_, ci)| ci).collect();
+    indexes.sort_unstable();
+    let (low, high) = (indexes[0], indexes[indexes.len() - 1]);
+    if high - low + 1 != indexes.len() {
+        return Err(EditError::Unchanged);
+    }
+    Ok((ti, low..=high))
 }
 
 #[cfg(test)]

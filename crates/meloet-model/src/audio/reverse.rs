@@ -233,6 +233,7 @@ pub fn reverse_clips(doc: &Doc, made: &[Reversed]) -> Result<ClipsReversed, Edit
                 first_frame: 0,
                 frames: audio.frames,
                 sync,
+                fixes: Vec::new(),
             }),
             offset: 0,
         };

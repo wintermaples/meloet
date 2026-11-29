@@ -219,6 +219,8 @@ fn every_step_kind() -> Vec<StepKind> {
         SetClipFade { clip },
         SetClipFollow { clip },
         SetSourceTempo { clip },
+        FixPitch { clip },
+        SetPitchMethod { clip },
         SetClipPitch { clip },
         SetClipsGain { count: 3 },
         SetClipsFollow { count: 2 },
@@ -231,6 +233,11 @@ fn every_step_kind() -> Vec<StepKind> {
         RampVelocity { clip, count },
         RandomVelocity { clip, count },
         Legato { clip, count },
+        Strum { clip, count },
+        JitterStarts { clip, count },
+        Transpose { clip, count },
+        MirrorKeys { clip, count },
+        ReverseStarts { clip, count },
         DuplicateTrack { track },
         NormalizeClips { count: 2 },
         ReverseClips { count: 1 },
@@ -261,6 +268,46 @@ fn every_step_kind() -> Vec<StepKind> {
         ClearComp { clip },
         SetClipTune { clip },
         SetPluginOutput { track },
+        WriteLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        EditLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        MoveLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        DeleteLyric {
+            lyric: meloet_model::LyricId(9),
+        },
+        PasteLyrics { count: 3 },
+        AssignKnob { channel: 0, cc: 21 },
+        RemoveKnob { channel: 0, cc: 21 },
+        SetKey { track, slot: 0 },
+        SetVoicePreset { track },
+        SetVoiceStrength { track },
+        GroupTracks {
+            folder: meloet_model::FolderId(90),
+            count: 2,
+        },
+        Ungroup {
+            folder: meloet_model::FolderId(90),
+        },
+        IntoFolder {
+            track,
+            folder: meloet_model::FolderId(90),
+        },
+        OutOfFolder {
+            track,
+            folder: meloet_model::FolderId(90),
+        },
+        RenameFolder {
+            folder: meloet_model::FolderId(90),
+        },
+        MuteFolder {
+            folder: meloet_model::FolderId(90),
+            muted: true,
+        },
     ];
     for kind in &all {
         match kind {
@@ -349,6 +396,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetClipFade { .. }
             | SetClipFollow { .. }
             | SetSourceTempo { .. }
+            | FixPitch { .. }
+            | SetPitchMethod { .. }
             | SetClipPitch { .. }
             | SetClipsGain { .. }
             | SetClipsFollow { .. }
@@ -376,7 +425,28 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetComp { .. }
             | ClearComp { .. }
             | SetClipTune { .. }
-            | SetPluginOutput { .. } => {}
+            | SetPluginOutput { .. }
+            | Strum { .. }
+            | JitterStarts { .. }
+            | Transpose { .. }
+            | MirrorKeys { .. }
+            | ReverseStarts { .. }
+            | WriteLyric { .. }
+            | EditLyric { .. }
+            | MoveLyric { .. }
+            | DeleteLyric { .. }
+            | PasteLyrics { .. }
+            | AssignKnob { .. }
+            | RemoveKnob { .. }
+            | SetKey { .. }
+            | SetVoicePreset { .. }
+            | SetVoiceStrength { .. }
+            | GroupTracks { .. }
+            | Ungroup { .. }
+            | IntoFolder { .. }
+            | OutOfFolder { .. }
+            | RenameFolder { .. }
+            | MuteFolder { .. } => {}
         }
     }
     all

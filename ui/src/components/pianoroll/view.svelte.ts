@@ -218,7 +218,7 @@ export const velocityLane = $state({ open: true });
 
 // ---- Whether 「長さをそろえる」「ベロシティをまとめて変える」 in the right panel and 「CC の一覧」 in the left panel are open. Remembered when the band folds ----
 
-export const inspectorFolds = $state({ sameLength: false, velocityAll: false });
+export const inspectorFolds = $state({ sameLength: false, velocityAll: false, shapeNotes: false });
 /** folded is the key of the folded kind headings (`ccGroupKey`). */
 export const ccList = $state({ open: false, folded: [] as string[] });
 

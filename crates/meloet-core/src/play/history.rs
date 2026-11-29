@@ -105,6 +105,17 @@ impl Around<'_> {
             },
             StripId::Return(bus) => StripName::Return { bus: send_bus(bus) },
             StripId::Master => StripName::Master,
+            StripId::Folder(id) => StripName::Folder {
+                folder: self.folder(id),
+            },
+        }
+    }
+
+    /// The folder as it was named before the step (after it, for one the step made).
+    fn folder(&self, id: meloet_model::FolderId) -> meloet_protocol::FolderRef {
+        let f = (self.after.folder(id)).or_else(|| self.before.folder(id));
+        meloet_protocol::FolderRef {
+            name: f.map(|f| f.name.clone()).unwrap_or_default(),
         }
     }
 
@@ -115,7 +126,7 @@ impl Around<'_> {
             StripId::Track(id) => StepPlace::Track {
                 track: self.track(id),
             },
-            StripId::Return(_) | StripId::Master => StepPlace::Mixer,
+            StripId::Return(_) | StripId::Master | StripId::Folder(_) => StepPlace::Mixer,
         })
     }
 
@@ -123,6 +134,15 @@ impl Around<'_> {
         match place {
             PluginPlace::Instrument(track) => StripId::Track(track),
             PluginPlace::Insert(strip, _) => strip,
+        }
+    }
+
+    /// The tie of a keyboard knob as `doc` has it (round 13 P5).
+    fn knob(&self, doc: &Doc, channel: u8, cc: u8) -> StepWhat {
+        let tie = doc.knob_tie(channel, cc);
+        match tie.and_then(|tie| super::ties::tie_name(doc, tie, |_, _| None)) {
+            Some(tie) => StepWhat::Knob { tie },
+            None => StepWhat::None,
         }
     }
 
@@ -366,6 +386,7 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
     let notes = |clip: ClipId, n: usize| a.notes_what(clip, n);
     let clips = |n: usize| a.clips_what(n);
     let marker_name = |doc: &Doc, id| doc.marker(id).map(|m| m.name.clone());
+    let lyric_text = |doc: &Doc, id| doc.lyric(id).map(|l| l.text.clone());
     let set_name = |doc: &Doc, index: usize| doc.mute_sets.get(index).map(|s| s.name.clone());
     let named = |name: Option<String>| match name {
         Some(name) => StepWhat::Name { name },
@@ -899,6 +920,17 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             piano_roll,
         ),
         StepKind::Legato { clip, count: n } => (StepName::Legato, notes(clip, n), piano_roll),
+        StepKind::Strum { clip, count: n } => (StepName::Strum, notes(clip, n), piano_roll),
+        StepKind::JitterStarts { clip, count: n } => {
+            (StepName::JitterStarts, notes(clip, n), piano_roll)
+        }
+        StepKind::Transpose { clip, count: n } => (StepName::Transpose, notes(clip, n), piano_roll),
+        StepKind::MirrorKeys { clip, count: n } => {
+            (StepName::MirrorKeys, notes(clip, n), piano_roll)
+        }
+        StepKind::ReverseStarts { clip, count: n } => {
+            (StepName::ReverseStarts, notes(clip, n), piano_roll)
+        }
         StepKind::DuplicateTrack { track } => (
             StepName::DuplicateTrack,
             StepWhat::Track {
@@ -1199,6 +1231,16 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
             a.clip_track(clip),
         ),
+        StepKind::FixPitch { clip } => (
+            StepName::FixPitch,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::SetPitchMethod { clip } => (
+            StepName::SetPitchMethod,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
         StepKind::SetPluginOutput { track } => (
             StepName::SetPluginParam {
                 plugin: a.plugin_name(PluginPlace::Instrument(track)),
@@ -1206,6 +1248,128 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             StepWhat::None,
             on_track(track),
+        ),
+        // round 13 V1
+        StepKind::WriteLyric { lyric } => (
+            StepName::WriteLyric,
+            named(lyric_text(a.after, lyric)),
+            arrange,
+        ),
+        StepKind::EditLyric { lyric } => (
+            StepName::EditLyric,
+            match (lyric_text(a.before, lyric), lyric_text(a.after, lyric)) {
+                (Some(from), Some(to)) => StepWhat::Renamed { from, to },
+                (_, to) => named(to),
+            },
+            arrange,
+        ),
+        StepKind::MoveLyric { lyric } => (
+            StepName::MoveLyric,
+            named(lyric_text(a.after, lyric)),
+            arrange,
+        ),
+        StepKind::DeleteLyric { lyric } => (
+            StepName::DeleteLyric,
+            named(lyric_text(a.before, lyric)),
+            arrange,
+        ),
+        StepKind::PasteLyrics { count: n } => (
+            StepName::PasteLyrics,
+            StepWhat::Lines { count: count(n) },
+            arrange,
+        ),
+        // round 13 P5
+        StepKind::AssignKnob { channel, cc } => {
+            (StepName::AssignKnob, a.knob(a.after, channel, cc), mixer)
+        }
+        StepKind::RemoveKnob { channel, cc } => {
+            (StepName::RemoveKnob, a.knob(a.before, channel, cc), mixer)
+        }
+        StepKind::SetKey { track, slot } => (
+            StepName::SetKey,
+            Around::effect_what(a.after, StripId::Track(track), slot),
+            on_track(track),
+        ),
+        StepKind::SetVoicePreset { track } => (
+            StepName::SetVoicePreset,
+            StepWhat::Voice {
+                track: a.track(track),
+                preset: (a.after.track(track))
+                    .and_then(|t| t.voice)
+                    .map(|c| super::voice_preset::preset_id(c.preset)),
+            },
+            a.strip_place(StripId::Track(track)),
+        ),
+        StepKind::SetVoiceStrength { track } => {
+            let strength = |doc: &Doc| doc.track(track).and_then(|t| t.voice).map(|c| c.strength);
+            (
+                StepName::SetVoiceStrength,
+                match (strength(a.before), strength(a.after)) {
+                    (Some(from), Some(to)) => StepWhat::VoiceStrength {
+                        track: a.track(track),
+                        from,
+                        to,
+                    },
+                    _ => StepWhat::Track {
+                        track: a.track(track),
+                    },
+                },
+                a.strip_place(StripId::Track(track)),
+            )
+        }
+        StepKind::GroupTracks { folder, count: n } => (
+            StepName::GroupTracks,
+            StepWhat::Folder {
+                folder: a.folder(folder),
+                count: count(n),
+            },
+            arrange,
+        ),
+        StepKind::Ungroup { folder } => (
+            StepName::UngroupFolder,
+            StepWhat::Folder {
+                folder: a.folder(folder),
+                count: 0,
+            },
+            arrange,
+        ),
+        StepKind::IntoFolder { track, folder } => (
+            StepName::IntoFolder,
+            StepWhat::TrackFolder {
+                track: a.track(track),
+                folder: a.folder(folder),
+            },
+            arrange,
+        ),
+        StepKind::OutOfFolder { track, folder } => (
+            StepName::OutOfFolder,
+            StepWhat::TrackFolder {
+                track: a.track(track),
+                folder: a.folder(folder),
+            },
+            arrange,
+        ),
+        StepKind::RenameFolder { folder } => (
+            StepName::RenameFolder,
+            match (a.before.folder(folder), a.after.folder(folder)) {
+                (Some(from), Some(to)) => StepWhat::Renamed {
+                    from: from.name.clone(),
+                    to: to.name.clone(),
+                },
+                _ => StepWhat::None,
+            },
+            arrange,
+        ),
+        StepKind::MuteFolder { folder, muted } => (
+            if muted {
+                StepName::Mute
+            } else {
+                StepName::Unmute
+            },
+            StepWhat::Strip {
+                strip: a.strip(StripId::Folder(folder)),
+            },
+            mixer,
         ),
     }
 }

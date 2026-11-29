@@ -97,6 +97,19 @@ impl StreamLayout {
             None => (self.base + frame, u64::MAX),
         }
     }
+
+    /// Without a loop `None`; else how many frames from `frame` on are left before the loop
+    /// turns, and how many have gone by since its start came round (`None` before the first
+    /// turn).
+    pub fn from_turns(&self, frame: u64) -> Option<(u64, Option<u64>)> {
+        let turn = self.turn?;
+        Some(if frame >= turn.first_end {
+            let into = (frame - turn.first_end) % turn.lap;
+            (turn.lap - into, Some(into))
+        } else {
+            (turn.first_end - frame, None)
+        })
+    }
 }
 
 /// The read-ahead thread's end of the ring of wants ([`want_ring`],
@@ -492,6 +505,11 @@ mod tests {
         assert_eq!(turning.at(36_000), (24_000, 24_000));
         assert_eq!(turning.at(36_000 + 24_000 + 5), (24_005, 23_995));
         assert_eq!(turning.at(36_000 + 10 * 24_000 - 1), (47_999, 1));
+        assert_eq!(straight.from_turns(10), None);
+        assert_eq!(turning.from_turns(0), Some((36_000, None)));
+        assert_eq!(turning.from_turns(35_999), Some((1, None)));
+        assert_eq!(turning.from_turns(36_000), Some((24_000, Some(0))));
+        assert_eq!(turning.from_turns(36_000 + 24_005), Some((23_995, Some(5))));
     }
 
     #[test]

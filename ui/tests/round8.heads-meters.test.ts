@@ -143,7 +143,7 @@ describe("mic meter (spec 3 (94-17, 38-B), mic meter background and line)", () =
     const s = scene("vocalTrack");
     show(InputMeter, s);
     const id = s.song.tracks.find((x) => x.kind.kind === "vocal")!.id;
-    app.setTelemetry(app.telemetryWith({ mics: [{ track: id, peak: [0.025, 0.025], clipped: false, stereo: false }] }));
+    app.setTelemetry(app.telemetryWith({ mics: [{ track: id, peak: [0.025, 0.025], clipped: false, stereo: false, pitch: null }] }));
     flushSync();
     expect(text(q('[data-test="mic-db"]'))).toBe("−32 dB");
     expect(slots.get(q('[data-test="mic-bar"]')!)).toMatchObject({ kind: "meter", mic: { peakDb: -32 } });

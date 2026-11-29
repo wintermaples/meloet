@@ -2,14 +2,17 @@
      The bottom is −∞ (A-14). Holding and moving up and down moves only the screen first and sends sound-only intents (commit: false). Release is one step (faderControl).
      Focus with Tab; ↑ ↓ by 1 dB, 0.1 dB with Shift, Home for 0.0 dB, Enter to type (spec 3 (86-7); the box is in the value place of Strip). -->
 <script lang="ts">
+  import type { StripRef } from "../../bridge";
   import type { MixControl } from "./control.svelte";
+  import { openLearnMenu } from "../knobs/learnMenu";
   import { t } from "../../text";
   import { metrics } from "../metrics.svelte";
   import { dbToFrac, SCALE_MARKS } from "./scale";
 
   /** Strip owns the drag (so the fader value text below can also show the value while moving). */
   /** auto: automation is moving it (accent handle border; spec 2 "Handle moved by automation"). */
-  let { control: c, auto = false }: { control: MixControl<number | null>; auto?: boolean } = $props();
+  /** strip: whose fader it is, for 「鍵盤のつまみで動かす」 of the right-click (round 13 P5). */
+  let { control: c, auto = false, strip }: { control: MixControl<number | null>; auto?: boolean; strip: StripRef } = $props();
 
   const top = (frac: number) => `${(1 - frac) * 100}%`;
 
@@ -45,6 +48,7 @@
   onkeydown={c.keydown}
   onkeyup={c.keyup}
   onblur={c.blur}
+  oncontextmenu={(e) => openLearnMenu(e, { kind: "gain", strip })}
 >
   <div class="groove"></div>
   <div class="zero" style:top={top(dbToFrac(0))}></div>

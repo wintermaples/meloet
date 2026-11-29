@@ -174,6 +174,7 @@ fn a_new_song() {
             selected: None,
             renaming: None,
             open: false,
+            lyrics: vec![],
         }
     );
     assert_eq!(song.play_target, Some(1));
@@ -202,6 +203,8 @@ fn a_new_song() {
             lanes: vec![],
             clips: vec![],
             arp: Default::default(),
+            monitor_effects: None,
+            voice: None,
         }]
     );
     assert!(state.library.pack_missing);
@@ -1806,6 +1809,7 @@ fn the_shelf_starts_closed_with_the_two_favorites_and_a_star_is_a_setting() {
                 .to_vec(),
             missing: vec![],
             not_yet: vec![],
+            picked_favorite: None,
         }
     );
     let star = |m: &mut Model, instrument| {

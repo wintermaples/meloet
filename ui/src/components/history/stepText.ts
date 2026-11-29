@@ -2,7 +2,7 @@
 // the values that fill 「（何を）」, and the text is made here. Pure functions that do not know the DOM.
 
 import { EFFECT_PARAMS } from "../../bridge/types";
-import type { EffectName, HistoryRow, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
+import type { EffectName, HistoryRow, KnobTieName, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
 import { fill, stepNameText as rawStepName, t, textLanguage } from "../../text";
 import { gridText, tempoText } from "../format";
 import { noteName } from "../meterFormat";
@@ -29,6 +29,7 @@ const placeText = (bar: number, beat: number) =>
 function stripText(strip: StripName, ctx: StepContext): string {
   if (strip.kind === "track") return trackLabel(strip.track);
   if (strip.kind === "master") return t("mixer.master");
+  if (strip.kind === "folder") return strip.folder.name;
   return stripName(ctx.song, { kind: "return", bus: strip.bus }, ctx.library);
 }
 
@@ -52,6 +53,12 @@ export function laneNameText(name: LaneName): string {
     case "knob":
       return t(`knob.${name.knob}`);
   }
+}
+
+/** A keyboard knob and what it moves (「CC 21 → 2 歌 の音量」; round 13 P5). The channel is named when it is not the first. */
+export function knobTieText(tie: KnobTieName, ctx: StepContext): string {
+  const cc = tie.channel === 0 ? t("knob.cc", { cc: tie.cc }) : t("knob.ccChannel", { cc: tie.cc, channel: tie.channel + 1 });
+  return t("knob.tie", { cc, strip: stripText(tie.strip, ctx), what: laneNameText(tie.what) });
 }
 
 /** The step name (「ノートを動かす」「コンプレッサーの「しきい値」を変える」). */
@@ -169,6 +176,21 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       });
     case "section":
       return t("history.section", { name: what.name, bars: what.bars });
+    case "lines":
+      return t("history.lines", { count: what.count });
+    case "knob":
+      return knobTieText(what.tie, ctx);
+    case "voice":
+      return t("history.voice", {
+        track: trackLabel(what.track),
+        preset: what.preset === null ? t("voice.preset.none") : t(`voice.preset.${what.preset}`),
+      });
+    case "voiceStrength":
+      return t("history.voiceStrength", { track: trackLabel(what.track), from: String(what.from), to: String(what.to) });
+    case "folder":
+      return what.count === 0 ? what.folder.name : t("history.folder", { folder: what.folder.name, count: what.count });
+    case "trackFolder":
+      return t("history.trackFolder", { track: trackLabel(what.track), folder: what.folder.name });
   }
 }
 
@@ -201,6 +223,13 @@ export function rowWhatText(row: HistoryRow, ctx: StepContext): string | null {
   if (row.place?.kind === "track" && row.what.kind === "soundReplaced")
     return t("history.change", { from: soundNameText(row.what.from), to: soundNameText(row.what.to) });
   if (row.place?.kind === "track" && row.what.kind === "track" && row.what.track.number === row.place.track.number) return null;
+  if (row.place?.kind === "track" && row.what.kind === "voice") return row.what.preset === null ? t("voice.preset.none") : t(`voice.preset.${row.what.preset}`);
+  if (row.place?.kind === "track" && row.what.kind === "voiceStrength")
+    return t("history.changeAt", {
+      place: t("voice.strength"),
+      from: String(row.what.from),
+      to: t("param.value.percent", { value: String(row.what.to) }),
+    });
   if (row.place?.kind === "track" && row.what.kind === "soundKnob")
     return t("history.changeAt", {
       place: t(`knob.${row.what.knob}`),

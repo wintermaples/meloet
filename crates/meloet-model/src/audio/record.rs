@@ -112,6 +112,28 @@ pub fn add_vocal_recordings(
     recordings: Vec<VocalRecording>,
     step: Option<StepKind>,
 ) -> Result<(Edit, Vec<RecordingAdded>), EditError> {
+    add_vocal_recordings_cut(doc, recordings, step, None)
+}
+
+/// As [`add_vocal_recordings`] for a recording with 「パンチ」 that ends at `punch_end` (spec
+/// 3, V4): on each track the place recorded is from the start of its first take to
+/// `punch_end`. A clip that reaches over an edge of that place is first cut there
+/// ([`crate::arrange::split_clips`]), and the new clip fills the place, also where the
+/// takes end before it.
+pub fn add_punch_vocal_recordings(
+    doc: &Doc,
+    recordings: Vec<VocalRecording>,
+    punch_end: u64,
+) -> Result<(Edit, Vec<RecordingAdded>), EditError> {
+    add_vocal_recordings_cut(doc, recordings, None, Some(punch_end))
+}
+
+fn add_vocal_recordings_cut(
+    doc: &Doc,
+    recordings: Vec<VocalRecording>,
+    step: Option<StepKind>,
+    punch_end: Option<u64>,
+) -> Result<(Edit, Vec<RecordingAdded>), EditError> {
     if recordings.is_empty() {
         return Err(EditError::NoTakes);
     }
@@ -147,10 +169,17 @@ pub fn add_vocal_recordings(
 
         let ranges = (recording.takes.iter())
             .map(|t| TickRange::new(t.origin, t.origin + t.length).expect("checked"));
-        let new_range = ranges.reduce(TickRange::union).expect("not empty");
+        let taken = ranges.reduce(TickRange::union).expect("not empty");
+        let new_range = (punch_end.filter(|end| *end <= MAX_TICK))
+            .and_then(|end| TickRange::new(taken.start(), end.max(taken.end())))
+            .unwrap_or(taken);
         let old = new.tracks[ti].clone();
+        let before = match punch_end {
+            Some(_) => crate::arrange::cut_at_edges(&old.clips, new_range, &mut ids)?,
+            None => old.clips.clone(),
+        };
         let (hit, mut clips): (Vec<_>, Vec<_>) =
-            (old.clips.iter().cloned()).partition(|c| c.range().overlaps(new_range));
+            (before.into_iter()).partition(|c| c.range().overlaps(new_range));
         let range = (hit.iter().map(|c| c.range())).fold(new_range, TickRange::union);
         let (id, name, shape) = match hit.first() {
             Some(c) => (
@@ -179,6 +208,7 @@ pub fn add_vocal_recordings(
                     first_frame: t.first_frame,
                     frames: t.frames,
                     sync: Some(SourceTempo::from_timeline(&doc.timeline, t.origin)),
+                    fixes: Vec::new(),
                 }),
             });
         }

@@ -34,8 +34,8 @@
   import { about } from "./about/about.svelte";
   import { keyList } from "./keylist/keyList.svelte";
   import { runShown } from "./export/exportText";
-  import { gridText, msText, noteLengthText, pitchClassName, rangeText, scaleName, tempoText, termParts, textParts, type TextPart } from "./format";
-  import { laneNameText, stepNameText, stepWhatText } from "./history/stepText";
+  import { gridText, msText, noteLengthText, pitchClassName, rangeText, scaleName, signedDb, tempoText, termParts, textParts, type TextPart } from "./format";
+  import { knobTieText, laneNameText, stepNameText, stepWhatText } from "./history/stepText";
   import { laneAddOpenFor } from "./automation/laneAdd.svelte";
   import { stripName } from "./mixer/stripName";
   import { paramName, valueText } from "./params/paramRows";
@@ -43,7 +43,7 @@
   import { EFFECT_PARAMS, PRESETS_PER_EFFECT } from "../bridge/types";
   import WindowMark from "./WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
-  import { keyCountsText, keysDrums, keysLabel, rollShowsDrums } from "./pianoroll/drums";
+  import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "./pianoroll/drums";
   import { soundNameText } from "./sounds";
   import { askInStatus, packInStatus, packMb, percentOf } from "./pack/pack";
   import { indexesOf } from "./pianoroll/geom";
@@ -74,6 +74,8 @@
     also?: { label: string; command: Command };
     /** Words in the text that get a term tip. */
     term?: string;
+    /** The whole text, when the text itself is shortened with 「…」 (the names of 5 or more selected keys). */
+    whole?: string;
   }
 
   const RECOVERY_TERM = "なおすためのファイル";
@@ -115,6 +117,8 @@
     percent: ["value.percent", "value.percentRange"],
     amount: ["value.amount", "value.amountRange"],
     bars: ["value.bar", null],
+    strum: ["value.strum", "value.strumRange"],
+    jitter: ["value.jitter", "value.jitterRange"],
   };
 
   const track = (r: TrackRef) => t("track.label", { number: r.number, name: r.name });
@@ -225,10 +229,11 @@
     return meterAtOf(map, first === Infinity ? 0 : clip.start + clip.takeOffset + first);
   }
 
-  function notesParts(n: NoteSelection): TextPart[] {
-    const values = { count: n.count, keys: keyCountsText(n.names.slice(0, 4), rollDrums) };
+  /** With `allKeys` (every name), the sentence without 「…」. */
+  function notesParts(n: NoteSelection, allKeys?: string): TextPart[] {
+    const values = { count: n.count, keys: allKeys ?? keyCountsText(n.names.slice(0, 4), rollDrums) };
     return joined(
-      textParts(n.names.length > 4 ? "status.notesSelectedMore" : "status.notesSelected", values),
+      textParts(n.names.length > 4 && allKeys === undefined ? "status.notesSelectedMore" : "status.notesSelected", values),
       n.quantized ? textParts("status.notesQuantized", {}) : [],
     );
   }
@@ -460,6 +465,10 @@
         return plain("msg.patternNeedsFourFour");
       case "patternKeysMissing":
         return plain("msg.patternKeysMissing", { count: m.count });
+      case "knobLearning":
+        return plain("msg.knobLearning");
+      case "knobTied":
+        return plain("msg.knobTied", { tie: knobTieText(m.tie, app) });
       case "notesNotResized":
         return plain("msg.notesNotResized");
       case "outputChosen":
@@ -499,6 +508,13 @@
         return { parts: joined(textParts("msg.typedKeysOn", {}), textParts("msg.typedKeysIme", {})), strong: [], button: null };
       case "monoListening":
         return plain("msg.monoListening");
+      // P3 (round 13)
+      case "referenceMatched":
+        return m.gainDb === null ? plain("msg.referenceUnmatched") : plain("msg.referenceMatched", { gain: signedDb(m.gainDb) });
+      case "referenceMissing":
+        return plain("msg.referenceMissing");
+      case "referenceUnreadable":
+        return plain("msg.referenceUnreadable", { file: m.file });
       case "instrumentReplaced":
         return withLanes(
           plain("msg.instrumentReplaced", {
@@ -666,7 +682,11 @@
         const loop = m.loopBars;
         if (m.notes) {
           const loopParts = loop ? textParts("status.loop", { from: loop.from, to: loop.to }) : [];
-          return { parts: joined(loopParts, notesParts(m.notes)), strong: [], button: null };
+          const take = m.notes.names.length > 4 ? shownNotes.take : null;
+          const keys = take ? indexesOf(app.pianoRoll.selectedNotes).filter((i) => i < take.keys.length).map((i) => take.keys[i]!) : [];
+          const all = take ? selectedKeysFull(keys, rollDrums) : null;
+          const whole = all ? joined(loopParts, notesParts(m.notes, all)).map((p) => p.text).join("") : undefined;
+          return { parts: joined(loopParts, notesParts(m.notes)), strong: [], button: null, whole };
         }
         if (loop && m.nothingSelected) return plain("status.loopNoSelection", { from: loop.from, to: loop.to });
         if (loop) return plain("status.loop", { from: loop.from, to: loop.to });
@@ -792,10 +812,22 @@
         };
       case "presetOverwritten":
         return plain("msg.presetOverwritten", { name: m.name });
+      case "pluginFavoriteKept":
+        return plain("msg.pluginFavoriteKept", { name: m.name });
       case "presetLanesKept":
         return plain("msg.presetLanesKept", { count: m.count });
       case "tooManyPresets":
         return plain("msg.tooManyPresets", { effect: t(`effect.${m.effect}`), max: PRESETS_PER_EFFECT });
+      case "voiceNoRoom":
+        return plain("msg.voiceNoRoom", { free: m.free });
+      case "settingsExported":
+        return plain("msg.settingsExported");
+      case "settingsNotExported":
+        return plain("msg.settingsNotExported");
+      case "settingsImported":
+        return plain("msg.settingsImported");
+      case "settingsUnreadable":
+        return plain("msg.settingsUnreadable");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),
@@ -1029,8 +1061,16 @@
         strong: [],
         button: { label: t("button.cancel"), command: { type: "cancelBounce" } },
       };
+    // While vocal clips are joined into one file (round 13): 「つなげています…」, the same way.
+    if (app.audioWork.joining && usual) return { parts: textParts("msg.joining", {}), strong: [], button: null };
     // While making the sound (spec 6 "Making the sound", mock F7-Stretch). The progress is audioWork, so the screen makes the text. It replaces the usual summary and comes after other messages.
     if (rendering && usual) return { parts: textParts("msg.audioRendering", rendering), strong: [], button: null };
+    // While 「1 音ずつ」 is on (round 13 W4): what the keys do, and the keys held, in place of the usual summary.
+    if (app.pianoRoll.stepInput && usual) {
+      const grid = gridText(app.pianoRoll.grid.division, app.pianoRoll.grid.triplet);
+      const keys = held.length > 0 ? textParts("status.held", { keys: keysLabel(held, heldDrums) }) : [];
+      return { parts: joined(textParts("status.stepInput", { grid }), keys), strong: [], button: null };
+    }
     if (playingInPianoRoll && (m === null || m.id === "summary")) {
       const parts = playingParts();
       if (parts) return { parts, strong: [], button: null };
@@ -1244,7 +1284,7 @@
     <span class:rec={badge.rec} class:accent={badge.accent} data-test="status-badge">{badge.text}</span>
   {/if}
   {#if message && (!exporting || exportAside)}
-    <span class="m-lbl message">
+    <span class="m-lbl message" data-cut-whole={message.whole}>
       {#each message.parts as part, i (i)}
         {#if part.hole !== null}
           <span class:m-num={!NAME_HOLES.has(part.hole)} class:m-hi={message.strong.includes(part.hole)}>{part.text}</span>

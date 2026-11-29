@@ -16,4 +16,9 @@ jobs: Array<AudioJob>,
  * Round 12 A7: the keys being turned into audio (`Command::BounceToAudio`,
  * `Command::BounceTrack`); `None` when none is.
  */
-bounce: BounceView | null, };
+bounce: BounceView | null, 
+/**
+ * 「つなげています…」 on the status line: vocal clips are being joined into one file
+ * (`Command::JoinClips`); the step is made once it is written.
+ */
+joining: boolean, };

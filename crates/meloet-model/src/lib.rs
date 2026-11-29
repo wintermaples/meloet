@@ -9,12 +9,15 @@ pub mod controls;
 pub mod drums;
 pub mod edit;
 pub mod effects;
+pub mod folders;
 pub mod history;
 #[cfg(test)]
 mod id_book;
 pub mod instrument;
 pub mod knobs;
+pub mod lyrics;
 pub mod mixer;
+pub mod monitor;
 pub mod mute_sets;
 pub mod names;
 pub mod notes;
@@ -26,8 +29,10 @@ pub mod roll;
 pub mod sections;
 pub mod song;
 pub mod tempo_map;
+pub mod ties;
 pub mod time;
 pub mod timeline;
+pub mod voice;
 
 pub use arp::{ARP_GATE_PERCENT, ARP_KEYS_MAX, ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape};
 pub use arrange::{ClipEdge, ClipEdited, ClipsSplit};
@@ -38,34 +43,41 @@ pub use audio::clips::{
 };
 pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
+pub use audio::fix::fix_pitch;
 pub use audio::follow::{FileClock, tempo_piece};
-pub use audio::record::{NewAudio, NewAudioTake, VocalRecording, add_vocal_recordings};
+pub use audio::join::{AudioJoin, audio_join, join_audio};
+pub use audio::record::{
+    NewAudio, NewAudioTake, VocalRecording, add_punch_vocal_recordings, add_vocal_recordings,
+};
 pub use audio::reverse::{
     ClipsReversed, NORMALIZE_TO_DB, PlayedFrames, Reversed, normalize_clips, normalize_gain,
     played_frames, reverse_clips,
 };
 pub use audio::stretch::{
     TempoGuess, guess_source_tempo, pick_guess, set_clip_cents, set_clip_follow,
-    set_clip_keep_formant, set_clip_semitones, set_clip_tune_scale, set_clip_tune_strength,
-    set_source_tempo, source_tempo_guesses,
+    set_clip_keep_formant, set_clip_pitch_method, set_clip_semitones, set_clip_tune_scale,
+    set_clip_tune_strength, set_source_tempo, source_tempo_guesses,
 };
 pub use audio::{
-    AudioId, AudioShape, AudioSource, AudioTake, ClipGain, CompPiece, SourceTempo,
-    TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, vocal_track_name,
+    AudioId, AudioShape, AudioSource, AudioTake, BlobFix, ClipGain, CompPiece, PitchMethod,
+    SourceTempo, TUNE_STRENGTH_MAX, TrackKind, Tune, VocalInput, fixes_are_valid, vocal_track_name,
 };
 pub use automation::{AutoPoint, AutoTarget, Lane, LaneHome, LaneId};
 pub use chunked::ChunkedVec;
 pub use edit::{Edit, EditError, MAX_TICK, NewTake, OutputChange, RecordingAdded};
+pub use folders::{Folder, FolderId, MAX_FOLDERS};
 pub use history::{History, StepKind, StepRow};
 pub use instrument::{
     BuiltinInstrument, GmFamily, InstrumentGroup, InstrumentRef, Kept, OutputSetting,
     PluginOutputs, PluginRef, SF2_DRUM_BANK, Sf2Ref,
 };
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobs, knob_usable};
+pub use lyrics::{LAST_LINE_BARS, LYRIC_CHARS_MAX, Lyric, LyricId};
 pub use mixer::{
     Bus, Channel, Gain, INSERT_SLOTS, Insert, InsertId, Inserts, Pan, PluginChange, PluginPlace,
     Return, Sends, StripId,
 };
+pub use monitor::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorFx};
 pub use mute_sets::MuteSet;
 pub use names::{Language, first_song_name};
 pub use notes::{NoteField, NotesEdited, WriteAt};
@@ -75,7 +87,9 @@ pub use song::{
     OriginIndex, Session, Song, Take, TakeId, TakeOrigin, Track,
 };
 pub use tempo_map::{Beat, MeterAt, MeterChange, TempoMap, TempoPoint, Timeline, TimelineError};
+pub use ties::{KnobTarget, KnobTie};
 pub use time::{Meter, TICKS_PER_QUARTER, Tempo, TickRange};
+pub use voice::{VoiceChoice, VoicePreset};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackId(pub u32);

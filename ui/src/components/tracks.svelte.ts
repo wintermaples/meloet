@@ -6,8 +6,8 @@ import { dialogInFront } from "../keys/front";
 import { headingOpen, rowIs, shelfModel, stepRow, type ShelfList, type ShelfModel, type ShelfRow } from "./shelfList";
 import { sameSound } from "./sounds";
 
-/** The id of the track whose name is being typed (`TrackView::id`). */
-export const trackEdit = $state({ renaming: null as number | null });
+/** The id of the track whose name is being typed (`TrackView::id`), and the tracks chosen with Shift + a press on their heads (round 13 P1; empty: only the selected one). */
+export const trackEdit = $state({ renaming: null as number | null, chosen: [] as number[] });
 
 export function startRename(track: number): void {
   trackEdit.renaming = track;
@@ -70,10 +70,15 @@ export function shelfPicks(state: AppState): boolean {
   return inserting === (shelfUi.view === "effects");
 }
 
-/** The chosen row of the shelf list (audition, loading, cannot load, effect to put in). */
+/**
+ * The chosen row of the shelf list (audition, loading, cannot load, effect to put in). A plugin kept with its settings is its own
+ * row; where that row is not shown (「すべて」), the plugin's row.
+ */
 export function pickedRow(state: AppState, rows: readonly ShelfRow[]): ShelfRow | null {
   const shelf = state.shelf;
   if (!shelfPicks(state)) return null;
+  const kept = shelf.pickedFavorite === null ? undefined : rows.find((r) => r.favorite?.id === shelf.pickedFavorite);
+  if (kept) return kept;
   if (shelfUi.view === "effects") return rows.find((r) => rowIs(r, null, shelf.chosenEffect)) ?? null;
   const sound = shelf.selectedSound ?? shelf.loadingSound ?? shelf.unreadable;
   return rows.find((r) => rowIs(r, sound)) ?? null;
@@ -82,10 +87,13 @@ export function pickedRow(state: AppState, rows: readonly ShelfRow[]): ShelfRow 
 /** The intent to choose a row (an instrument auditions; an effect shows the 「入れる」 box). null in a view-only list. */
 export function pickCommand(state: AppState, row: ShelfRow): Command | null {
   if (!shelfPicks(state)) return null;
-  if (row.effect) return rowIs(row, null, state.shelf.chosenEffect) ? null : { type: "shelfChooseEffect", effect: row.effect };
-  if (!row.sound) return null;
   const shelf = state.shelf;
-  if (rowIs(row, shelf.selectedSound ?? shelf.loadingSound)) return null;
+  if (row.favorite) return row.favorite.there && shelf.pickedFavorite !== row.favorite.id ? { type: "shelfChooseFavorite", id: row.favorite.id } : null;
+  // While a plugin kept with its settings is chosen, its plugin's own row is another choice.
+  const kept = shelf.pickedFavorite !== null;
+  if (row.effect) return !kept && rowIs(row, null, shelf.chosenEffect) ? null : { type: "shelfChooseEffect", effect: row.effect };
+  if (!row.sound) return null;
+  if (!kept && rowIs(row, shelf.selectedSound ?? shelf.loadingSound)) return null;
   return { type: "shelfSelectSound", sound: row.sound };
 }
 
@@ -113,14 +121,14 @@ export function sampleCommand(state: AppState, sound: SoundRef): Command {
 }
 
 export function shelfSampleCommand(state: AppState): Command | null {
-  if (shelfUi.view !== "instruments" || !shelfPicks(state)) return null;
+  if (shelfUi.view !== "instruments" || !shelfPicks(state) || state.shelf.pickedFavorite !== null) return null;
   const sound = state.shelf.selectedSound;
   return sound === null ? null : sampleCommand(state, sound);
 }
 
 /** F: the favorite mark of the chosen row (in the effect list too; spec 3 (86-4)). */
 export function shelfFavoriteCommand(state: AppState): Command | null {
-  if (!shelfPicks(state)) return null;
+  if (!shelfPicks(state) || state.shelf.pickedFavorite !== null) return null;
   const shelf = state.shelf;
   if (shelfUi.view === "effects") return shelf.chosenEffect === null ? null : { type: "toggleFavoriteEffect", effect: shelf.chosenEffect };
   return shelf.selectedSound === null ? null : { type: "toggleFavoriteSound", sound: shelf.selectedSound };

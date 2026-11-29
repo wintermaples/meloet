@@ -153,7 +153,7 @@ fn a_typed_key_reaches_the_sound_the_meter_and_the_screen_and_off_lets_go_of_it(
     core.stop();
 }
 
-fn shared(fixed_velocity: u8) -> Arc<Shared> {
+pub(super) fn shared(fixed_velocity: u8) -> Arc<Shared> {
     Arc::new(Shared {
         held: Held::default(),
         fixed_velocity: AtomicU8::new(fixed_velocity),
@@ -171,6 +171,8 @@ fn shared(fixed_velocity: u8) -> Arc<Shared> {
         fader: AtomicU16::new(NO_FADER),
         mics: Mutex::new(None),
         typed_played: AtomicBool::new(false),
+        step_input: AtomicBool::new(false),
+        knobs: super::ties::KnobWatch::default(),
     })
 }
 
@@ -251,6 +253,7 @@ fn after_a_typed_key_the_keyboard_played_next_is_said_even_if_it_was_played_befo
     let mut sink = links.midi_sink(parts.midi_in);
     let press = |note| MidiMessage::Event {
         keyboard: "a".into(),
+        channel: 0,
         event: MidiEvent::NoteOn { note, velocity: 80 },
         t_us: 1_000,
     };

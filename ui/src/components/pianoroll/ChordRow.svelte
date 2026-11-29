@@ -1,6 +1,6 @@
 <!-- The row of the chords of the key, under the tool row (mock P10-ChordTable, option A). 24 high.
      With the scale fixed, a button for each chord of the key: pressing one sounds it while held and makes it the chord of
-     the draw tool. Otherwise the row says how to get them. Disabled on drums.
+     the draw tool. Otherwise the row says how to get them. Disabled on drums and on a vocal clip (round 13 V5), which have no chords to write.
      With the scale fixed, 「進行から並べる ▾」 at the right end opens the list of progressions (round 12, P6). -->
 <script lang="ts">
   import { onDestroy } from "svelte";
@@ -20,7 +20,8 @@
 
   const app = $derived(current.state!);
   const scale = $derived(app.pianoRoll.scale);
-  const drums = $derived(!!rollShowsDrums(app, shown.clip, shown.track));
+  /** Drums, or a vocal clip. */
+  const noChords = $derived(!!rollShowsDrums(app, shown.clip, shown.track) || (shown.clip !== null && shown.clip.audio !== null));
   const chords = $derived(
     keyChords(scale).map((c) => ({ pick: { kind: "key", root: c.root, triad: c.triad } satisfies ChordPick, name: triadName(c.root, c.triad) })),
   );
@@ -98,14 +99,14 @@
       document.removeEventListener("pointerdown", onDown, true);
     };
   });
-  // The list is only there with the scale fixed and off drums.
+  // The list is only there with the scale fixed and off drums (and off a vocal clip).
   $effect(() => {
-    if (open && (!scale.lock || drums)) open = false;
+    if (open && (!scale.lock || noChords)) open = false;
   });
 </script>
 
-<div class="chords" class:unusable={drums} aria-disabled={drums || undefined} data-test="pr-chord-row">
-  {#if drums}
+<div class="chords" class:unusable={noChords} aria-disabled={noChords || undefined} data-test="pr-chord-row">
+  {#if noChords}
     <span class="name">{t("pr.keyChords")}</span>
   {:else}
     <span class="m-lbl name"

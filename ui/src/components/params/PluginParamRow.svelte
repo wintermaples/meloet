@@ -6,7 +6,8 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { ParamRow, PluginSlotRef } from "../../bridge";
-  import { send } from "../../state/app.svelte";
+  import { current, send } from "../../state/app.svelte";
+  import { openLearnMenu, pluginKnob } from "../knobs/learnMenu";
   import { t } from "../../text";
   import { MixPreview } from "../mixer/mixDrag";
   import { onDragCancel } from "../pianoroll/view.svelte";
@@ -139,6 +140,7 @@
   data-param={row.id}
   data-test="param-row"
   onpointerdown={onselect}
+  oncontextmenu={(e) => openLearnMenu(e, usable && current.state ? pluginKnob(current.state, slot, row.id) : null)}
 >
   <span class="name">{row.name}</span>
   {#if typing}

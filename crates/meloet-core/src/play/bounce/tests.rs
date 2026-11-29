@@ -89,6 +89,15 @@ fn the_track_alone_keeps_its_sound_and_nothing_of_the_mix() {
     assert!(alone.audio.is_empty() && alone.loop_range.is_none());
     assert_eq!(alone.timeline, doc.timeline);
     assert!(bounce_doc(&doc, TrackId(999)).is_none());
+
+    // A track in a folder sounds alone too, not through the folder's bus.
+    let folded =
+        meloet_model::folders::group_tracks(&doc, &[parts.lead], meloet_model::Language::Ja)
+            .unwrap()
+            .0
+            .doc;
+    assert!(folded.folder_of(parts.lead).is_some());
+    assert!(bounce_doc(&folded, parts.lead).unwrap().folders.is_empty());
 }
 
 /// The track rendered alone, written as the bounce writes it and taken into the work place,

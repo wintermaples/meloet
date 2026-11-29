@@ -24,11 +24,29 @@ mod pack;
 mod params;
 mod patterns;
 mod presets;
+mod r13_p1;
+mod r13_p11;
+mod r13_p2;
+mod r13_p3;
+mod r13_p5;
+mod r13_v1;
+mod r13_v2;
+mod r13_v3;
+mod r13_v5;
 mod take;
 mod telemetry;
 mod theme;
 mod timeline;
 mod vocal;
+// round 13 W5
+mod r13_w5;
+// round 13 settings file
+#[cfg(test)]
+mod r13_settings_file;
+// round 13 (user:2026-11-29)
+mod r13_panes;
+// round 13 「作り方」 (user:2026-11-29)
+mod r13_pitch_method;
 
 use serde::{Deserialize, Serialize};
 
@@ -60,9 +78,9 @@ pub use export::{
     EXPORT_MATCH_LUFS, EXPORT_MATCH_QUIETEST_LUFS, EXPORT_MATCH_TRUE_PEAK_DB,
     EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, EXPORT_PICTURE_MAX_BYTES,
     EXPORT_TAIL_MAX_S, EXPORT_WAVE_BARS, ExportChange, ExportCheck, ExportDialogView,
-    ExportFailure, ExportFormat, ExportLoudness, ExportLoudnessResult, ExportMidiProblem,
-    ExportMidiTrack, ExportMidiTracks, ExportRange, ExportReplace, ExportRunView, ExportSolo,
-    ExportStoppedPlugin, ExportTail, ExportView,
+    ExportFailure, ExportFormat, ExportLoudness, ExportLoudnessResult, ExportMaster,
+    ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportReplace,
+    ExportRunView, ExportSolo, ExportStoppedPlugin, ExportTail, ExportView,
 };
 pub use history::{HistoryRow, HistoryView, MeterValue, StepName, StepPlace, StepWhat, StripName};
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobsView};
@@ -76,12 +94,29 @@ pub use params::{
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
 pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use r13_p1::{FolderRef, FolderView, MAX_FOLDERS};
+pub use r13_p2::KeyChoice;
+pub use r13_p3::{ReferenceState, ReferenceView};
+pub use r13_p5::{KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieName, KnobTieView};
+pub use r13_p11::{
+    PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
+};
+pub use r13_panes::BandSize;
+pub use r13_pitch_method::PitchMethod;
+pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
+pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
+pub use r13_v3::{VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoicePresetView};
+pub use r13_v5::{
+    FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, PitchFix, VOICE_BLOB_LEN, VOICE_HEADER_LEN,
+    VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
+};
+pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
 };
 pub use telemetry::{
-    MicMeter, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN,
+    MicMeter, MicPitch, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN,
     TELEMETRY_NO_VALUE, TELEMETRY_VERSION, Telemetry, TelemetryError, TransportReading,
 };
 
@@ -96,7 +131,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 40;
+pub const PROTOCOL_VERSION: u32 = 41;
 
 /// Screen → Rust. Intent only; Rust decides what the state becomes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -116,8 +151,8 @@ pub enum Command {
     SetScale {
         percent: u16,
     },
-    /// With `Band::PianoRoll` while a vocal track is selected, the piano roll does not open:
-    /// the status line says `StatusMessage::VocalHasNoPianoRoll`.
+    /// Opening `Band::PianoRoll` while a vocal track is selected shows one of its clips
+    /// (`ArrangeView::piano_roll_clip`; spec 3, round 13 V5).
     ToggleBand {
         band: Band,
     },
@@ -1236,7 +1271,13 @@ pub enum Command {
     /// two or more keys clips of one track become one clip, which keeps the id and the name of
     /// the earliest. The gaps between them become empty parts of the clip. The clip has one
     /// take: the shown takes joined; the other takes are not kept (undo brings them back).
-    /// Nothing happens with fewer than two clips, a vocal clip among them, or clips of
+    /// Two or more vocal clips of one track (round 13) become one clip the same way, which
+    /// plays a new file of what they sound like now, with silence in the gaps: the step is
+    /// made once the file is written (`AudioWorkView::joining` meanwhile), and not when the
+    /// clips are gone or other by then; a file that cannot be read or written leaves them
+    /// as they are (`StatusMessage::ClipWorkFailed`), as does another render of a second
+    /// engine (`StatusMessage::BounceBusy`). Nothing happens with fewer than two clips, keys
+    /// and vocal clips together, a clip that is not given between them, or clips of
     /// different tracks. One step (`StepName::JoinClips`, 「（何を）」 the count of clips). Not
     /// while counting in or recording.
     JoinClips {
@@ -1746,6 +1787,310 @@ pub enum Command {
         name: String,
         to: String,
     },
+    // round 13 W5
+    /// 「ノートを加工する」 of the right panel: `shape` on the notes (indexes in `take`, the
+    /// shown take) as one step; the notes stay selected. Starts stay inside the clip (a note
+    /// already outside only cannot go further out). Nothing while counting in or recording,
+    /// nor for an old `take` or no notes.
+    ShapeNotes {
+        take: u32,
+        notes: Vec<u32>,
+        shape: NoteShape,
+    },
+    // round 13 V4
+    /// 「パンチ」 (spec 3, V4): a recording keeps only what is played or sung inside
+    /// 「録音の範囲」 (`SongView::punch_range`). Turned on with no range, it makes one: the
+    /// span of the selected clips, else 2 bars from the bar of the play line. Kept in the
+    /// song; not a step. Nothing while counting in or recording.
+    TogglePunch,
+    // round 13 V4
+    /// 「録音の範囲」 is `[start, end)` in ticks, as they are (the screen snaps to the grid).
+    /// 「パンチ」 is turned on. Kept in the song; not a step. Nothing for an empty range,
+    /// and nothing while counting in or recording.
+    SetPunchRange {
+        start: u64,
+        end: u64,
+    },
+    // round 13 V1: the 「歌詞」 lane. Each that changes the song is one step and does nothing
+    // while counting in or recording; `AddLyric`, `SetLyric` and `MoveLyric` select the line
+    // (`TimelineRef::Lyric`, as a part of the step). A text is kept as `LyricView::text` says
+    // (cut at `LYRIC_CHARS_MAX` characters); one with nothing in it does nothing.
+    /// Enter in the box of a double click on an empty place of the lane: a new line at the
+    /// head of the bar `tick` is in (「歌詞を書く」). Nothing when that tick has a line.
+    AddLyric {
+        tick: u64,
+        text: String,
+    },
+    /// Enter in the box of a double click on a line (「歌詞を直す」). Nothing for the text it
+    /// has.
+    SetLyric {
+        id: u32,
+        text: String,
+    },
+    /// The end of a drag of a line, at `tick` as the screen snapped it to the grid
+    /// (「歌詞を動かす」). A line that was at `tick` goes.
+    MoveLyric {
+        id: u32,
+        tick: u64,
+    },
+    /// 「歌詞を貼る…」 of the lane's right-click menu: each line of `text` that is not empty goes
+    /// one bar apart from the head of the bar `tick` is in, one step (「歌詞を貼る」); lines at
+    /// those ticks go. Nothing past the song's limit (`StatusMessage::SongTooLong`).
+    PasteLyrics {
+        tick: u64,
+        text: String,
+    },
+    /// 「表示 ▸ 歌詞の帯」 (`WorkspaceView::lyrics_lane`). A meloet setting, not a step.
+    SetLyricsLane {
+        on: bool,
+    },
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`WorkspaceView::lyrics_big`). A meloet setting, not a
+    /// step.
+    SetLyricsBig {
+        on: bool,
+    },
+    // round 13 P11: plugins kept with their settings as favorites (`LibraryView::favorites`).
+    // They belong to the PC, not to the song: none of these is a step, and each works while
+    // counting in and recording.
+    /// 「残す」 of 「設定ごとお気に入りに…」 (the right-click menu of a plugin in an insert
+    /// slot or an instrument slot): the plugin is asked for its whole state, which is kept
+    /// as a favorite of the role of the slot with `name` (the spaces at its ends taken off,
+    /// at most `PLUGIN_FAVORITE_NAME_MAX` characters) under `category` (`None`:
+    /// 「カテゴリなし」; a name not made yet makes it), then
+    /// `StatusMessage::PluginFavoriteKept`. A plugin that cannot say (not loaded, stopped)
+    /// is kept with the state the song has for it. Nothing for a slot that holds no plugin
+    /// or a name that is no name.
+    KeepPluginFavorite {
+        slot: PluginSlotRef,
+        name: String,
+        category: Option<String>,
+    },
+    /// A favorite's row of the shelf, as `ShelfSelectSound` (the instruments) or
+    /// `ShelfChooseEffect` (the effects) does with its plugin: the plugin is loaded and has
+    /// the kept state before it sounds; `ShelfView::picked_favorite` names the row while it
+    /// is the chosen one. Enter then makes the track, replaces the instrument or fills the
+    /// slot as for a plugin. Nothing for one this PC does not have
+    /// (`PluginFavoriteView::there`) or of the list the shelf does not choose from now.
+    ShelfChooseFavorite {
+        id: u32,
+    },
+    /// 「名前を変える」 of a favorite's row, `name` as for `KeepPluginFavorite`.
+    RenamePluginFavorite {
+        id: u32,
+        name: String,
+    },
+    /// 「カテゴリを変える ▸」 of a favorite's row: `None` is 「カテゴリなし」, a name not made
+    /// yet makes it. A category left with no favorite is gone.
+    SetPluginFavoriteCategory {
+        id: u32,
+        category: Option<String>,
+    },
+    /// 「消す」 of a favorite's row.
+    DeletePluginFavorite {
+        id: u32,
+    },
+    // round 13 V5
+    /// 「音程を直す」: the blobs of the shown take of the vocal clip `clip` that start at the
+    /// file frames `blobs` (`VoiceBlob::from`) are moved, put on keys, made flat or brought
+    /// to the scale (`change`). One step (`StepName::FixPitch`): the clip shows a take with a new id over
+    /// the same audio, and the sound is made in the background as for 「音程を寄せる」.
+    /// Nothing when `take` is not the clip's shown take any more, for a blob that is not
+    /// there, when nothing would change, while the pitch is not found yet
+    /// (`VoiceState::Ready` only), and while counting in or recording.
+    FixPitch {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+        change: PitchFix,
+    },
+    // round 13 「作り方」 (user:2026-11-29)
+    /// 「作り方」 of the vocal clip `clip` (`VoiceView::method`). One step
+    /// (`StepName::SetPitchMethod`); the sound of a tuned or fixed clip is made again where
+    /// the engine changes. Nothing for the method the clip has, for a keys clip, and while
+    /// counting in or recording.
+    SetPitchMethod {
+        clip: u32,
+        method: PitchMethod,
+    },
+    // round 13 V9
+    /// 「チューナー」 in the right part of the input meter (`WorkspaceView::tuner`): while on,
+    /// the telemetry's mic meter of the vocal track the input meter shows carries the pitch of
+    /// its input (`MicMeter::pitch`). A meloet setting (settings.json), not part of the song,
+    /// and not a step; also while counting in and recording.
+    SetTuner {
+        on: bool,
+    },
+    // round 13 W4
+    /// W4 「1 音ずつ」 of the piano roll's tool row (`PianoRollView::step_input`). Taken only
+    /// while the song stands still; it goes off when play, a count-in or a recording starts,
+    /// when the piano roll closes, and with another song. Not a step. While on, each key
+    /// pressed on a keyboard (or the PC keyboard) writes a note at the play line, one grid
+    /// step long, at the velocity played; the keys held together are one chord and one step
+    /// (「ノートを書く」), into the shown clip (it grows as pasting does), else on the play
+    /// target track as `AddNote` with no take. When all are let go, the play line moves one
+    /// grid step on. The keys sound as always.
+    SetStepInput {
+        on: bool,
+    },
+    /// W4 ← and → while 「1 音ずつ」 is on: the play line to the line of the grid
+    /// (`PianoRollView::grid`) before or after it. Nothing while it is off.
+    StepPlayLine {
+        forward: bool,
+    },
+    // round 13 V2
+    /// 「効果 ▾」 of a vocal track (the right part of the input meter): 「リバーブ」 and 「明るさ」
+    /// of what is heard through its 「モニター」. Not a step; taken while counting in and
+    /// recording. `commit: false` (a drag, at most once a frame): only the sound changes.
+    /// `commit: true` (the release, a key, a typed value; Esc sends the value from before):
+    /// the song keeps it (`TrackView::monitor_effects`). Values are rounded to whole percent
+    /// and tenths of a dB and brought into their ranges. Nothing for a keys track, or for a
+    /// vocal track whose 「モニター」 is off.
+    SetMonitorEffects {
+        track: u32,
+        effects: MonitorEffects,
+        commit: bool,
+    },
+    // round 13 P5
+    /// 「鍵盤のつまみで動かす」 of the right-click menu of a fader, a pan, a send knob, a
+    /// parameter row or the master's fader: the next control change of a keyboard (channel
+    /// and number) is tied to `target` (`KeyboardsView::knob_learning`; the status line says
+    /// `StatusMessage::KnobLearning`). The tie is one step (「つまみを割り当てる」); a knob that
+    /// moved something else moves `target` now, and a knob that moved `target` lets go of it.
+    /// Not while counting in or recording. Nothing for a target the song does not have.
+    LearnKnob {
+        target: KnobTarget,
+    },
+    // round 13 P5
+    /// Esc while `KeyboardsView::knob_learning`: nothing is tied.
+    CancelKnobLearn,
+    // round 13 P5
+    /// 「外す」 of a row of 「つまみ：3 つ ▾」: one step (「つまみを外す」). Not while counting in
+    /// or recording. Nothing for a knob that moves nothing.
+    RemoveKnobTie {
+        channel: u8,
+        cc: u8,
+    },
+    // round 13 P2
+    /// 「何の音で下げるか」 of the compressor or the gate in `insert` of a track: the sound of
+    /// track `source` (`TrackView::id`) after its fader, or its own (`None`, 「このトラック」),
+    /// as one step (「下げる音を変える」). Nothing while counting in or recording, for another
+    /// effect, a return or the master, or a track that is not one of
+    /// `SelectedInsert::key_choices` that is `usable`.
+    SetKey {
+        insert: InsertRef,
+        source: Option<u32>,
+    },
+    // round 13 P3
+    /// P3 「参考曲を選ぶ…」: the PC's open window for a wav, flac, mp3 or ogg file; the one chosen
+    /// becomes the song's reference (only its place is kept). Not a step.
+    ChooseReference,
+    /// P3 「外す」: the song has no reference any more. Not a step.
+    RemoveReference,
+    /// P3 the 「参考曲」 toggle: while the song plays, what is heard is the reference instead of
+    /// the song. Nothing for `on` unless `ReferenceView::state` is `Ready`. Not a step, not kept.
+    SetReference {
+        on: bool,
+    },
+    // round 13 V3
+    /// 「声の音 ▾」 of a vocal track's strip: the inserts a voice preset put go, and with
+    /// `preset` its chain of built-in effects goes into the first slots, at the track's 「強さ」
+    /// (`VOICE_STRENGTH_DEFAULT` when none was chosen), the person's inserts after it in their
+    /// order; `None` is 「なし」. One step (「声の音を選ぶ」). When the chain and the person's
+    /// inserts do not fit: `StatusMessage::VoiceNoRoom`. Nothing for a keys track, when it is so
+    /// already, and while counting in or recording.
+    SetVoicePreset {
+        track: u32,
+        preset: Option<VoicePresetId>,
+    },
+    // round 13 V3
+    /// 「強さ」 of the chosen preset, 0..=`VOICE_STRENGTH_MAX` percent, as the mixer's drags
+    /// (`commit` as in `SetGain`; Esc: `CancelMixPreview`): the parameters of the preset's
+    /// inserts move as `meloet_model::voice` scales them, but one changed by hand and one a
+    /// lane moves. Release is one step (「声の音の強さを変える」). Nothing with no preset
+    /// chosen, for a keys track, and while counting in or recording.
+    SetVoiceStrength {
+        track: u32,
+        strength: u8,
+        commit: bool,
+    },
+    // round 13 P1
+    /// 「フォルダにまとめる」 (a track's right-click): the tracks (`TrackView::id`, at least
+    /// one) go into a new folder, right above the first of them; the others come up to right
+    /// below it, in their order. One step. Nothing while counting in or recording, for a
+    /// track that is in a folder already, or when the song has `MAX_FOLDERS` folders.
+    GroupTracks {
+        tracks: Vec<u32>,
+    },
+    /// 「フォルダをほどく」: the folder and its bus go; its tracks stay where they are. One
+    /// step. Nothing while counting in or recording.
+    UngroupFolder {
+        folder: u32,
+    },
+    /// The end of a drag of a track's head: the track goes to index `to` of the tracks as
+    /// they are afterwards (as `MoveTrack`) and is in `folder` there (`None`: in none). A drop
+    /// onto a folder's row or between its tracks is into it; a drop above its row or below its
+    /// last track is out of it. One step (「フォルダに入れる」, 「フォルダから出す」, or that of
+    /// `MoveTrack`). Nothing when it would not land next to a track of `folder`, when it lands
+    /// between two tracks of another folder, and while counting in or recording. A folder
+    /// left with no track goes in the same step.
+    PlaceTrack {
+        track: u32,
+        to: u32,
+        folder: Option<u32>,
+    },
+    /// 「フォルダの名前を変える」, as `RenameTrack`.
+    RenameFolder {
+        folder: u32,
+        name: String,
+    },
+    /// ▾ / ▸ of a folder's row. Not a step; saved with the song; works while recording.
+    FoldFolder {
+        folder: u32,
+        folded: bool,
+    },
+    /// The M of a folder's strip, as `ToggleReturnMute`: its tracks do not play (their sends
+    /// go quiet too) and the bus is silent. One step, saved; works while recording.
+    ToggleFolderMute {
+        folder: u32,
+    },
+    /// The S of a folder's strip: every track of it is soloed, or none when every one is.
+    /// As `ToggleSolo`, not a step and not saved.
+    ToggleFolderSolo {
+        folder: u32,
+    },
+    // round 13 P11
+    /// 「カテゴリの名前を変える」 of a category heading of the shelf's 「お気に入り」 (not
+    /// 「カテゴリなし」): `to` as a category of `KeepPluginFavorite`. A name another category
+    /// has joins the two, the favorites of `from` going to the end of that one. Nothing for
+    /// a name that is no name, the name it has, or a category that is not there. Not a
+    /// step; works while counting in and recording.
+    RenamePluginFavoriteCategory {
+        from: String,
+        to: String,
+    },
+    // round 13 settings file (user:2026-11-29)
+    /// 「設定を書き出す…」 at the bottom of the settings window: the PC's save window, then
+    /// the PC's settings go into that JSON file: all of them but the output and the input
+    /// chosen, the latencies measured with them and the sound pack's fetch, with the plugin
+    /// favorites and the person's effect presets. Recent songs are not in it.
+    /// `StatusMessage::SettingsExported` or `SettingsNotExported`. Not a step.
+    ExportSettings,
+    /// 「設定を読み込む…」: the PC's open window; the settings of the file chosen take the
+    /// place of those `ExportSettings` writes (the others stay) and are kept, places to look
+    /// for plugins in that are new are scanned. `StatusMessage::SettingsImported`; a file
+    /// that does not read as one: `SettingsUnreadable`, and nothing changes. Not a step.
+    /// Nothing while counting in or recording.
+    ImportSettings,
+    // round 13 (user:2026-11-29)
+    /// The release of a drag of a border (the one under the arrange, the one between two lower
+    /// bands, the left one of the right panel), or a double click on it (`size: None`): the
+    /// sizes are kept in the settings, for every song, and the layout takes them as wishes
+    /// (`LayoutView`; spec 3). A height is for an open lower band and a width for the right
+    /// panel while one is open; each is brought up to the smallest of spec 3 and down to what
+    /// fits the window now. Not a step; also while counting in and recording.
+    SetBandSizes {
+        sizes: Vec<BandSize>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -1903,6 +2248,11 @@ pub enum ValueField {
     /// A2 「この前に空きを入れる…」 (1..=`INSERT_SPACE_BARS_MAX`) and M5 「フェードアウト」
     /// (1..=`FADE_OUT_BARS_MAX`).
     Bars,
+    // round 13 W5
+    /// 「ストラム」 of 「ノートを加工する」, 5..=200 ms (`NoteShape::Strum::ms`).
+    Strum,
+    /// 「ゆれ」, ±1..=50 ms (`NoteShape::Jitter::ms`).
+    Jitter,
 }
 
 /// A strip of the mixer. The returns are always these two, and there is one master.
@@ -1922,6 +2272,11 @@ pub enum StripRef {
         bus: SendBus,
     },
     Master,
+    // round 13 P1
+    /// `id` is `FolderView::id`.
+    Folder {
+        id: u32,
+    },
 }
 
 /// Send A and send B, and the returns they go to.
@@ -2314,6 +2669,18 @@ pub struct SongView {
     pub file: SongFile,
     /// The song's mute sets, in the order the song keeps them (a new one goes last).
     pub mute_sets: Vec<MuteSetView>,
+    // round 13 V4
+    /// 「録音の範囲」. Kept while 「パンチ」 is off.
+    pub punch_range: Option<TickSpan>,
+    // round 13 V4
+    /// 「パンチ」.
+    pub punch_on: bool,
+    // round 13 P5
+    /// The keyboard knobs (「つまみ：3 つ ▾」), in the order they were tied.
+    pub knob_ties: Vec<KnobTieView>,
+    // round 13 P1
+    /// The folders, in the order of their rows (that of their first tracks).
+    pub folders: Vec<FolderView>,
 }
 
 /// The song against its file.
@@ -2393,6 +2760,13 @@ pub struct TrackView {
     pub clips: Vec<ClipView>,
     /// Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
     pub arp: Arp,
+    // round 13 V2
+    /// 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
+    /// values of a drag are not in here). `None` for a keys track.
+    pub monitor_effects: Option<MonitorEffects>,
+    // round 13 V3
+    /// 「声の音 ▾」 of a vocal track; `None` for a keys track.
+    pub voice: Option<VoicePresetView>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.
@@ -2464,6 +2838,11 @@ pub struct SelectedInsert {
     pub row: Option<u32>,
     /// M1 the preset whose values the insert has now: 「プリセット ▾」 shows its name.
     pub preset: Option<PresetRef>,
+    // round 13 P2
+    /// 「何の音で下げるか」 at the head of the list, for a compressor or a gate on a track:
+    /// every other track, in the order of the tracks. `None`: the effect has no such row.
+    /// What it hears now is `InsertView::key`.
+    pub key_choices: Option<Vec<KeyChoice>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2698,6 +3077,11 @@ pub struct ShelfView {
     /// audition. They are not in `available`; the shelf shows both in its order. Empty when
     /// the pack is all there.
     pub not_yet: Vec<InstrumentKind>,
+    // round 13 P11
+    /// The chosen row is the favorite of this id (`PluginFavoriteView::id`): the plugin of
+    /// `selected_sound`, `loading_sound`, `unreadable` or `chosen_effect` is its plugin with
+    /// the kept state, not the plugin's own row.
+    pub picked_favorite: Option<u32>,
 }
 
 /// What Enter does in the shelf.
@@ -2778,6 +3162,9 @@ pub struct TransportView {
     /// since the last time it was let go (`Command::KeepPlayed`). Changes only when that
     /// turns, not with every key.
     pub can_keep_played: bool,
+    // round 13 P3
+    /// P3 「参考曲」.
+    pub reference: ReferenceView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2815,7 +3202,8 @@ pub struct ArrangeView {
     /// the take buttons (`StepTake`) and the take label act on. `None` after a box or Mod A
     /// unless that leaves exactly one clip selected, which is then this one.
     pub selected_clip: Option<u32>,
-    /// The clip the piano roll shows: the one clicked last, kept after it is unselected.
+    /// The clip the piano roll shows: the one clicked last, kept after it is unselected, or
+    /// the vocal clip `Command::ToggleBand` picked when it opened the piano roll.
     pub piano_roll_clip: Option<u32>,
     /// How many clips `PasteClips` would put in; 0 when there is nothing to paste.
     pub clipboard_clips: u32,
@@ -2850,6 +3238,12 @@ pub struct PianoRollView {
     pub patterns: Vec<PatternView>,
     /// P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
     pub pattern_sample: Option<PatternSampleView>,
+    // round 13 V5
+    /// `Some` when `ArrangeView::piano_roll_clip` is a vocal clip: its voice as blobs.
+    pub voice: Option<VoiceView>,
+    // round 13 W4
+    /// W4 「1 音ずつ」 is on (`Command::SetStepInput`).
+    pub step_input: bool,
 }
 
 /// `[start, end)`.
@@ -2932,6 +3326,15 @@ pub struct WorkspaceView {
     /// D4 the language the settings name (`Command::SetLanguage`). The screen loads itself
     /// again when it differs from `HelloReply::language`.
     pub language: Language,
+    // round 13 V1
+    /// 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane is shown even when the song has
+    /// no lines (`LayoutView::lyrics_lane`).
+    pub lyrics_lane: bool,
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+    pub lyrics_big: bool,
+    // round 13 V9
+    /// 「チューナー」 is on (`Command::SetTuner`). Off at first.
+    pub tuner: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3015,6 +3418,28 @@ pub struct LayoutView {
     pub right_open: Vec<Band>,
     pub right_front: Option<Band>,
     pub show_back_hint: bool,
+    // round 13 V1
+    /// The arrange has the 「歌詞」 lane under the ruler (`size.row`, counted in
+    /// `arrange_overview`): the song has lines, or `WorkspaceView::lyrics_lane`.
+    pub lyrics_lane: bool,
+    /// The strip under the input meter (`size.meter.slim`) that shows the line being sung:
+    /// while playing, counting in or recording, when the song has lines and
+    /// `WorkspaceView::lyrics_big` is on, and only where its height comes out of the arrange
+    /// and the open lower bands without the arrange's track rows turning into the overview
+    /// and without any band below its smallest. Its height is taken out of `arrange_height`
+    /// and the heights in `lower`.
+    pub lyrics_strip: bool,
+    // round 13 (user:2026-11-29)
+    /// The smallest height of each band of `lower`, in its order: a dragged border keeps each
+    /// band at it (or at its height, when it is lower already) and the arrange at
+    /// `size.overview`.
+    pub lower_smallest: Vec<f32>,
+    /// The width of the right panel in front (`size.shelf` until one is chosen). The shelf and
+    /// the params panel share it.
+    pub right_width: f32,
+    /// The widest a drag makes the right panel in this window: the arrange keeps the width it
+    /// has in the smallest window with a panel open. Never under `size.shelf`.
+    pub right_width_max: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3072,6 +3497,10 @@ pub struct KeyboardsView {
     /// R2 「キーで弾く」 is on (`Command::TypedKeys`): `list` then has 「パソコンのキーボード」
     /// with the id `TYPED_KEYBOARD_ID`.
     pub typed_keys: bool,
+    // round 13 P5
+    /// `Command::LearnKnob` waits for a knob to be turned for this target; Esc sends
+    /// `Command::CancelKnobLearn`.
+    pub knob_learning: Option<KnobTarget>,
 }
 
 /// `value` 1..=127, kept while off; 100 until the user changes it.
@@ -3803,7 +4232,8 @@ pub enum StatusMessage {
     /// "マイクの音が大きすぎます（0 dB に届きました）。…": the input of an armed or selected
     /// vocal track reached 0 dB.
     MicTooLoud,
-    /// E, the menu, or `ToggleBand` for the piano roll with a vocal track selected.
+    /// Not sent: the piano roll opens on vocal tracks too (round 13 V5). Kept so that the
+    /// shape of `StatusMessage` stays as it is.
     VocalHasNoPianoRoll,
     /// Recording with vocal tracks, in place of `Recording` and `LoopRecording`. With `keys`
     /// "● 録音中 ・ 1 ピアノ（鍵盤）と 6 歌（入口 1）に録っています ・ 止めるには Space",
@@ -4103,6 +4533,50 @@ pub enum StatusMessage {
     PatternKeysMissing {
         count: u32,
     },
+    // round 13 P11
+    /// `Command::KeepPluginFavorite` kept the plugin: 「「（名前）」をお気に入りに残しました」.
+    PluginFavoriteKept {
+        name: String,
+    },
+    // round 13 P5
+    /// 「鍵盤のつまみを回してください（Esc でやめる）」, while `KeyboardsView::knob_learning`.
+    KnobLearning,
+    // round 13 P5
+    /// The knob that was turned is tied: 「つまみを割り当てました：CC 21 → 2 歌 の音量」.
+    KnobTied {
+        tie: KnobTieName,
+    },
+    // round 13 P3
+    /// P3 while the 「参考曲」 toggle is on: 「大きさをそろえて聞いています（−3.1 dB）」 with
+    /// `gain_db`; `None` while the song's loudness is not measured yet. In place of the
+    /// summary while it stays on.
+    ReferenceMatched {
+        gain_db: Option<f32>,
+    },
+    /// P3 「参考曲が見つかりません」: the file the song names is not there.
+    ReferenceMissing {
+        file: String,
+    },
+    /// P3 the file is there and does not read as audio.
+    ReferenceUnreadable {
+        file: String,
+    },
+    // round 13 V3
+    /// `Command::SetVoicePreset`: the chain and the person's inserts do not fit in the slots;
+    /// `free` more slots are to be emptied. Nothing changed.
+    VoiceNoRoom {
+        free: u8,
+    },
+    // round 13 settings file
+    /// `Command::ExportSettings` wrote the file: 「設定を書き出しました」.
+    SettingsExported,
+    /// It could not write it: 「設定を書き出せませんでした」.
+    SettingsNotExported,
+    /// `Command::ImportSettings` took the file in: 「設定を読み込みました」.
+    SettingsImported,
+    /// The file does not read, or is not a meloet settings file: 「設定のファイルを読めません
+    /// でした」. Nothing changed.
+    SettingsUnreadable,
 }
 
 /// The selected notes of the piano roll, for the status line.
@@ -4304,6 +4778,8 @@ pub struct SendReply {
 }
 
 #[cfg(test)]
+mod r13_w4_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests23;
@@ -4341,3 +4817,12 @@ mod tests38;
 mod tests39;
 #[cfg(test)]
 mod tests40;
+#[cfg(test)]
+mod tests41;
+// round 13 P4
+#[cfg(test)]
+mod tests_r13_join;
+#[cfg(test)]
+mod tests_r13_p4;
+#[cfg(test)]
+mod tests_r13_v9;

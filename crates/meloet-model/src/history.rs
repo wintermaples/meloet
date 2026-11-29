@@ -12,7 +12,9 @@ use crate::audio::AudioId;
 use crate::automation::{AutoTarget, LaneHome};
 use crate::edit::Edit;
 use crate::effects::EffectKind;
+use crate::folders::FolderId;
 use crate::knobs::SoundKnob;
+use crate::lyrics::LyricId;
 use crate::mixer::{Bus, PluginPlace, StripId};
 use crate::notes::NoteField;
 use crate::song::{ClipId, Doc, MarkerId};
@@ -555,10 +557,121 @@ pub enum StepKind {
     SetClipTune {
         clip: ClipId,
     },
+    /// 「音程を直す」 of a vocal clip (round 13, V5): the clip shows a new take with the same
+    /// audio and other fixes. The `Doc` before the step has the old take.
+    FixPitch {
+        clip: ClipId,
+    },
+    /// 「音程の作り方を変える」 (round 13, user:2026-11-29): 「作り方」 of a vocal clip.
+    SetPitchMethod {
+        clip: ClipId,
+    },
     /// The level, the pan or the on/off of one output set of the plugin that is the track's
     /// instrument (docs/architecture.md 20-15).
     SetPluginOutput {
         track: TrackId,
+    },
+    // round 13 W5
+    /// 「ストラム」 of 「ノートを加工する」 (round 13, W5).
+    Strum {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「タイミングをゆらす」.
+    JitterStarts {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「移調」.
+    Transpose {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「上下を反対にする」.
+    MirrorKeys {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「後ろからにする」.
+    ReverseStarts {
+        clip: ClipId,
+        count: usize,
+    },
+    // round 13 V1
+    /// 「歌詞を書く」: the `Doc` after the step has the line, for its text.
+    WriteLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を直す」: either `Doc` has the line, the one before the step the old text.
+    EditLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を動かす」. A line that was where it went is gone; the `Doc` before has it.
+    MoveLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を消す」: the `Doc` before the step has the line.
+    DeleteLyric {
+        lyric: LyricId,
+    },
+    /// 「歌詞を貼る」: `count` lines put in.
+    PasteLyrics {
+        count: usize,
+    },
+    // round 13 P5
+    /// 「つまみを割り当てる」: the tie is in the `Doc` after the step.
+    AssignKnob {
+        channel: u8,
+        cc: u8,
+    },
+    /// 「つまみを外す」: the tie is in the `Doc` before the step.
+    RemoveKnob {
+        channel: u8,
+        cc: u8,
+    },
+    // round 13 P2
+    /// 「下げる音を変える」: what the compressor or the gate in `slot` of the track listens to
+    /// ([`crate::Insert::key`]).
+    SetKey {
+        track: TrackId,
+        slot: usize,
+    },
+    /// 「声の音を選ぶ」 (round 13, V3): the choices are in the `Doc`s around the step.
+    SetVoicePreset {
+        track: TrackId,
+    },
+    /// 「声の音の強さを変える」 (round 13, V3).
+    SetVoiceStrength {
+        track: TrackId,
+    },
+    // round 13 P1
+    /// 「フォルダにまとめる」: `count` tracks into the new folder.
+    GroupTracks {
+        folder: FolderId,
+        count: usize,
+    },
+    /// 「フォルダをほどく」.
+    Ungroup {
+        folder: FolderId,
+    },
+    /// 「フォルダに入れる」: the track into `folder` (out of another one, if it was in one).
+    IntoFolder {
+        track: TrackId,
+        folder: FolderId,
+    },
+    /// 「フォルダから出す」: the track out of `folder`, into none.
+    OutOfFolder {
+        track: TrackId,
+        folder: FolderId,
+    },
+    /// 「フォルダの名前を変える」.
+    RenameFolder {
+        folder: FolderId,
+    },
+    /// The M of a folder's strip; `muted`: the folder is muted after the step.
+    MuteFolder {
+        folder: FolderId,
+        muted: bool,
     },
 }
 
@@ -641,7 +754,9 @@ impl History {
     /// Puts `edit.doc` in `doc` as a new step. Steps that could be redone are dropped. The new
     /// `Doc` gives out no id given out before, even by a `Doc` it does not come from.
     pub fn apply(&mut self, doc: &mut Doc, edit: Edit) {
-        let before = std::mem::replace(doc, edit.doc);
+        let mut new = edit.doc;
+        crate::ties::drop_gone_ties(doc, &mut new);
+        let before = std::mem::replace(doc, new);
         self.next_id = self.next_id.max(before.next_id).max(doc.next_id);
         doc.next_id = self.next_id;
         self.undo.push(Step {
@@ -662,10 +777,23 @@ impl History {
             return false;
         }
         self.next_id = self.next_id.max(doc.next_id).max(new.next_id);
+        let mut new = new;
+        crate::ties::drop_gone_ties(doc, &mut new);
         *doc = new;
         doc.next_id = self.next_id;
         self.version = self.next_version;
         self.next_version += 1;
+        true
+    }
+
+    /// [`History::amend`] with `edit.doc`, and the last step is `edit.step` from then on.
+    pub fn amend_step(&mut self, doc: &mut Doc, edit: Edit) -> bool {
+        if !self.amend(doc, edit.doc) {
+            return false;
+        }
+        if let Some(last) = self.undo.last_mut() {
+            last.kind = edit.step;
+        }
         true
     }
 

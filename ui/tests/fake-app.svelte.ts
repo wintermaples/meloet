@@ -103,6 +103,7 @@ export function telemetryWith(t: Partial<Omit<Telemetry, "keys">> & { keys?: num
     lufsShort: null,
     lufsIntegrated: null,
     truePeakDb: null,
+    referenceSpectrum: null,
     ...t,
     keys,
   };

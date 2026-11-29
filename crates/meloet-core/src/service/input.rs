@@ -13,13 +13,12 @@ use meloet_engine::{
     AudioInput, EngineCommand, EngineHandle, InputFeed, InputMeters, InputTarget, ProbeHeard,
     Recorded, RunningInput, probe_wave,
 };
-use meloet_model::{
-    Doc, NewAudio, TempoMap, TrackId, VocalInput, VocalRecording, add_vocal_recordings, edit,
-};
+use meloet_model::{Doc, NewAudio, TempoMap, TrackId, VocalInput, VocalRecording, edit};
 use meloet_protocol::{DiskStop, KeptVocals, RecordFormat};
 use sha2::{Digest, Sha256};
 
 use super::{Audio, Shared, Worker, lock};
+use crate::analysis::tuner::TunerInput;
 use crate::audiofiles::AudioStore;
 use crate::peaks::{PeaksPlace, SharedPeaks};
 use crate::play::VocalFileAsk;
@@ -166,6 +165,12 @@ impl Worker {
         if let Some(record) = stream.take_record() {
             self.input.writer.set_input(Some((record, meters.clone())));
         }
+        if let Some(reader) = stream.take_tuner() {
+            self.audio.analysis.set_input(Some(TunerInput {
+                reader,
+                meters: meters.clone(),
+            }));
+        }
         let channels = stream.channels();
         *lock(&self.shared.mics) = Some(MicFacts {
             meters: meters.clone(),
@@ -189,6 +194,7 @@ impl Worker {
         };
         *lock(&self.shared.mics) = None;
         self.input.writer.set_input(None);
+        self.audio.analysis.set_input(None);
         self.audio.unplug_input();
         stream.close();
         self.input.meters = None;
@@ -609,6 +615,7 @@ pub(super) fn mic_meters(shared: &Shared) -> (Vec<meloet_protocol::MicMeter>, bo
                 peak: [left.0, right.0],
                 clipped: left.1 || right.1,
                 stereo: of.len() == 2,
+                pitch: None,
             }
         })
         .collect();
@@ -724,7 +731,7 @@ pub(super) fn keep_vocals(
     if count == 0 {
         return None;
     }
-    match add_vocal_recordings(doc, recordings, None) {
+    match vocalrec::add_takes(doc, recordings, &note.marks) {
         Ok((e, _)) => {
             *doc = e.doc;
             Some(KeptVocals { count, until })

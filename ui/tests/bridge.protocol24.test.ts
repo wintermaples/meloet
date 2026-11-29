@@ -20,7 +20,7 @@ describe("shape of protocol 24", () => {
   it("a new song has no audio clips, no sounds being made, and no tall rows", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(24);
     const s = fakeState();
-    expect(s.audioWork).toEqual({ jobs: [], bounce: null });
+    expect(s.audioWork).toEqual({ jobs: [], bounce: null, joining: false });
     expect(s.arrange.tallTrack).toBeNull();
     expect(s.transport.recordingFaults).toBeNull();
     expect(s.workspace.fileDrop).toBeNull();
@@ -154,7 +154,7 @@ describe("fake scenes (F7-AudioEdit, F7-AudioDrop, F7-AudioMissing, R11-Audio)",
     const clip = vocalOf(s).clips[0]!;
     expect(clip.audio).toMatchObject({ file: "ドラム.mp3", sampleRate: 44100, bits: null, channels: 2, resampled: true, state: "loading" });
     expect(clip.audio!.stretch).toMatchObject({ follow: false, sourceBpm: null });
-    expect(s.audioWork).toEqual({ jobs: [{ kind: "loading", audio: 62, clip: null, percent: 40 }], bounce: null });
+    expect(s.audioWork).toEqual({ jobs: [{ kind: "loading", audio: 62, clip: null, percent: 40 }], bounce: null, joining: false });
     expect(t("clip.loading", { percent: s.audioWork.jobs[0]!.percent })).toBe("読みこんでいます 40 %");
     expect(s.status.message).toMatchObject({ id: "audioImported", file: "ドラム.mp3", tick: 4 * BAR });
   });

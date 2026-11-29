@@ -73,6 +73,7 @@ fn dialog() -> ExportDialogView {
         midi_taken: Vec::new(),
         midi_vocal: Vec::new(),
         midi_problem: None,
+        master: ExportMaster::Without,
     }
 }
 
@@ -140,6 +141,7 @@ fn the_dialog_json_shape() {
             "midiTaken": [],
             "midiVocal": [],
             "midiProblem": null,
+            "master": "without",
         }, "run": null}),
     );
     both_ways(ExportView::default(), json!({"dialog": null, "run": null}));

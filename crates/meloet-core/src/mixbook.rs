@@ -20,6 +20,10 @@ struct Strip {
     /// 「アルペジオ」 of the track on the seat: not the mixer's, but the engine keeps it with
     /// the seat as it keeps the strip.
     arp: Option<Arp>,
+    /// The seat each slot hears in place of its own sound (round 13 P2).
+    keys: [Option<usize>; INSERT_SLOTS],
+    /// The bus of the folder the track on the seat goes to (round 13 P1).
+    folder: Option<usize>,
 }
 
 /// What the engine was told about each strip, to tell an engine made anew.
@@ -83,10 +87,24 @@ impl MixBook {
                 let strip = self.strips.entry(*strip).or_default();
                 move_slot(&mut strip.inserts, *from, *to);
                 move_slot(&mut strip.bypassed, *from, *to);
+                move_slot(&mut strip.keys, *from, *to);
+            }
+            EngineOp::Key { seat, slot, source } => {
+                let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
+                if let Some(mark) = strip.keys.get_mut(*slot) {
+                    *mark = *source;
+                }
             }
             EngineOp::Arp { seat, arp } => {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
                 strip.arp = Some(*arp);
+            }
+            EngineOp::TrackFolder { seat, folder } => {
+                let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
+                strip.folder = *folder;
+            }
+            EngineOp::ClearFolder { folder } => {
+                self.strips.remove(&StripSeat::Folder(*folder));
             }
             // The engine empties the strip with the seat. Not a mixer op: the seats see it.
             EngineOp::ClearSeat { seat } => {
@@ -132,6 +150,21 @@ impl MixBook {
                     });
                 }
             }
+            for (slot, source) in s.keys.iter().enumerate() {
+                if let (StripSeat::Track(seat), Some(_)) = (strip, source) {
+                    ops.push(EngineOp::Key {
+                        seat,
+                        slot,
+                        source: *source,
+                    });
+                }
+            }
+            if let (StripSeat::Track(seat), Some(_)) = (strip, s.folder) {
+                ops.push(EngineOp::TrackFolder {
+                    seat,
+                    folder: s.folder,
+                });
+            }
         }
         ops
     }
@@ -142,6 +175,7 @@ pub(crate) fn mix_strip(strip: StripSeat) -> MixStrip {
         StripSeat::Track(seat) => MixStrip::Track(seat),
         StripSeat::Return(bus) => MixStrip::Return(bus.index()),
         StripSeat::Master => MixStrip::Master,
+        StripSeat::Folder(seat) => MixStrip::Folder(seat),
     }
 }
 
@@ -197,6 +231,16 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             to,
         },
         EngineOp::Arp { seat, arp } => EngineCommand::SetArp { track: seat, arp },
+        EngineOp::Key { seat, slot, source } => EngineCommand::SetKey {
+            track: seat,
+            slot,
+            source,
+        },
+        EngineOp::TrackFolder { seat, folder } => EngineCommand::SetTrackFolder {
+            track: seat,
+            folder,
+        },
+        EngineOp::ClearFolder { folder } => EngineCommand::ClearFolder { folder },
         _ => return None,
     })
 }

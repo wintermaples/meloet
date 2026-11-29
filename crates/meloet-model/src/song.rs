@@ -1,6 +1,6 @@
 //! The song: what undo covers (`Doc`) and what it does not (`Session`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
@@ -8,12 +8,17 @@ use crate::arp::Arp;
 use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, TrackKind};
 use crate::automation::{AutoTarget, Lane};
 use crate::chunked::ChunkedVec;
+use crate::folders::{Folder, FolderId};
 use crate::knobs::SoundKnobs;
+use crate::lyrics::Lyric;
 use crate::mixer::{self, Channel, Return, Sends};
+use crate::monitor::MonitorFx;
 use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
 use crate::tempo_map::Timeline;
+use crate::ties::KnobTie;
 use crate::time::{Meter, Tempo, TickRange};
+use crate::voice::VoiceChoice;
 use crate::{InstrumentRef, TrackColor, TrackId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -333,6 +338,9 @@ pub struct Track {
     pub arp: Arp,
     /// The knobs of a built-in sound (round 12, E3). Another sound starts them again.
     pub knobs: SoundKnobs,
+    /// 「声の音」 of a vocal track (round 13, V3); `None` is 「なし」, and always so on a keys
+    /// track.
+    pub voice: Option<VoiceChoice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -357,6 +365,8 @@ pub struct Doc {
     pub markers: Arc<Vec<Marker>>,
     /// In the order they were made.
     pub mute_sets: Arc<Vec<MuteSet>>,
+    /// Round 13 V1: the lyric lines, in the order of tick, one at a tick at most.
+    pub lyrics: Arc<Vec<Lyric>>,
     /// The loop's range; whether the loop is on is in the `Session`.
     pub loop_range: Option<TickRange>,
     pub tracks: Vec<Arc<Track>>,
@@ -369,6 +379,12 @@ pub struct Doc {
     pub audio: Arc<Vec<Arc<AudioSource>>>,
     /// The next clip, take, marker, insert or audio id to give out.
     pub next_id: u32,
+    // round 13 P5
+    /// The keyboard knobs, in the order they were tied (`ties`).
+    pub knob_ties: Arc<Vec<KnobTie>>,
+    // round 13 P1
+    /// The folders, in the order of their rows (that of their first tracks).
+    pub folders: Vec<Arc<Folder>>,
 }
 
 impl Doc {
@@ -387,6 +403,7 @@ impl Doc {
             )),
             markers: Arc::new(Vec::new()),
             mute_sets: Arc::default(),
+            lyrics: Arc::default(),
             loop_range: None,
             tracks: vec![Arc::new(Track {
                 id: TrackId(1),
@@ -401,12 +418,15 @@ impl Doc {
                 automation: Vec::new(),
                 arp: Arp::default(),
                 knobs: SoundKnobs::default(),
+                voice: None,
             })],
             returns: mixer::new_song_returns(),
             master: mixer::new_song_master(),
             master_lanes: Vec::new(),
             audio: Arc::default(),
             next_id: mixer::NEW_SONG_NEXT_ID,
+            knob_ties: Arc::default(),
+            folders: Vec::new(),
         }
     }
 
@@ -451,6 +471,11 @@ pub struct Session {
     pub monitored: BTreeSet<TrackId>,
     /// The range is in the `Doc`: changing it is a step.
     pub loop_on: bool,
+    /// 「パンチ」 (spec 3, V4): a recording keeps only what is played or sung inside
+    /// `punch_range`. Saved with the song; changing it is no step.
+    pub punch_on: bool,
+    /// 「録音の範囲」. Kept while 「パンチ」 is off.
+    pub punch_range: Option<TickRange>,
     pub roll: RollSettings,
     /// While any track of the song is here, only these play (a muted one still does not).
     pub soloed: BTreeSet<TrackId>,
@@ -458,6 +483,17 @@ pub struct Session {
     pub folded_lanes: Vec<(TrackId, AutoTarget)>,
     /// The master's lane is folded. Saved with the song.
     pub master_lane_folded: bool,
+    /// 「効果 ▾」 of the vocal tracks that have one on (round 13 V2). Saved with the song. A
+    /// track deleted keeps its entry, so that undo brings the track back with it.
+    pub monitor_fx: BTreeMap<TrackId, MonitorFx>,
+    // round 13 P3
+    /// 「参考曲」: where its file is on the PC (never copied into the song's folder). Saved
+    /// with the song; changing it is no step.
+    pub reference: Option<std::path::PathBuf>,
+    // round 13 P1
+    /// The folders folded (▸): their tracks are not shown. Saved with the song; an id of a
+    /// folder the song does not have does nothing.
+    pub folded_folders: BTreeSet<FolderId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -492,10 +528,15 @@ impl Song {
                 armed_vocals: BTreeSet::new(),
                 monitored: BTreeSet::new(),
                 loop_on: false,
+                punch_on: false,
+                punch_range: None,
                 roll: RollSettings::default(),
                 soloed: BTreeSet::new(),
                 folded_lanes: Vec::new(),
                 master_lane_folded: false,
+                monitor_fx: BTreeMap::new(),
+                reference: None,
+                folded_folders: BTreeSet::new(),
             },
         }
     }

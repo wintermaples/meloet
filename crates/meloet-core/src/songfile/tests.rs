@@ -152,6 +152,8 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
             monitored: std::collections::BTreeSet::new(),
             play_target: Some(TrackId(1)),
             loop_on: true,
+            punch_on: false,
+            punch_range: None,
             roll: RollSettings {
                 grid: Grid::new(8, true).unwrap(),
                 scale: MusicalScale::new(2, ScaleMode::Minor, true).unwrap(),
@@ -166,6 +168,9 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
             soloed: BTreeSet::new(),
             folded_lanes: Vec::new(),
             master_lane_folded: false,
+            monitor_fx: Default::default(),
+            reference: None,
+            folded_folders: BTreeSet::new(),
         },
     }
 }
@@ -393,6 +398,36 @@ fn mute_sets_come_back_and_a_song_without_them_is_written_as_before() {
     let read = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
     assert!(read.doc.mute_sets.is_empty());
     assert_eq!(read.doc.tracks, song.doc.tracks);
+}
+
+#[test]
+fn the_reference_is_kept_as_its_place_and_left_out_without_one() {
+    let plain = rich_song("x", 3);
+    let bytes = encode(&plain);
+    assert!(
+        !String::from_utf8(bytes.clone())
+            .unwrap()
+            .contains("reference")
+    );
+
+    let mut song = plain.clone();
+    song.session.reference = Some(std::path::PathBuf::from("/home/someone/音楽/好きな曲.flac"));
+    let v: serde_json::Value = serde_json::from_slice(&encode(&song)).unwrap();
+    assert_eq!(v["version"], 7);
+    assert_eq!(
+        v["session"]["reference"],
+        serde_json::json!("/home/someone/音楽/好きな曲.flac")
+    );
+    assert_eq!(decode(&encode(&song)).unwrap(), song);
+
+    // A place that is not whole, or not text, is skipped, and the rest of the song reads.
+    for odd in [serde_json::json!("好きな曲.flac"), serde_json::json!(3)] {
+        let mut v = v.clone();
+        v["session"]["reference"] = odd;
+        let read = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
+        assert_eq!(read.session.reference, None);
+        assert_eq!(read.doc, song.doc);
+    }
 }
 
 #[test]
@@ -1353,6 +1388,7 @@ fn added_song() -> Song {
             automation: Vec::new(),
             arp: Default::default(),
             knobs: Default::default(),
+            voice: None,
         }));
     }
     let mverb = PluginRef::new(MVERB, "MVerb", "DISTRHO", "").with_state([9u8, 8, 7].into());

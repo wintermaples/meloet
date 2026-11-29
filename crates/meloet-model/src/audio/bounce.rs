@@ -97,6 +97,7 @@ pub fn bounce_track(
                     frames: source.frames,
                     source: source.clone(),
                     sync: None,
+                    fixes: Vec::new(),
                 }),
                 offset: 0,
             }],
@@ -137,6 +138,7 @@ pub fn bounce_track(
         automation,
         arp: Default::default(),
         knobs: Default::default(),
+        voice: None,
     };
     let mut new = doc.clone();
     new.tracks[ti] = Arc::new(Track {
@@ -150,6 +152,7 @@ pub fn bounce_track(
         crate::automation::set_resting(&mut new, from, AutoTarget::Mute, true);
     }
     new.tracks.insert(at, Arc::new(new_track));
+    crate::folders::join_below(&mut new, source_track.id, track);
     let mut table = doc.audio.as_ref().clone();
     table.push(source);
     new.audio = Arc::new(table);

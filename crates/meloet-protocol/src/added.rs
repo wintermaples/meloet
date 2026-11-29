@@ -189,6 +189,9 @@ pub struct LibraryView {
     /// The sound pack that comes with meloet is not found (spec 3, 85): the shelf says so
     /// above its instruments, and `ShelfView::available` holds only what needs no pack.
     pub pack_missing: bool,
+    // round 13 P11
+    /// The plugins kept with their settings, for the shelf's 「お気に入り」.
+    pub favorites: crate::PluginFavoritesView,
 }
 
 /// An SF2 file that was added, by the name of the file ("FluidR3_GM.sf2"), which is also
@@ -321,6 +324,11 @@ pub struct InsertView {
     /// 「とばす」 (spec 3, 13-A): the mark at the left of the slot is empty and the name
     /// gray.7. Saved with the song.
     pub bypassed: bool,
+    // round 13 P2
+    /// 「何の音で下げるか」: the track (`TrackView::id`) whose sound after its fader the
+    /// compressor or the gate hears to know how far to bring the sound down. `None`: its own
+    /// sound, 「このトラック」. Saved with the song.
+    pub key: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -464,12 +472,13 @@ pub struct KeyCount {
 }
 
 impl InsertView {
-    /// An effect that comes with meloet, not passed by.
+    /// An effect that comes with meloet, not passed by, hearing its own sound.
     pub fn builtin(id: u32, effect: EffectKind) -> InsertView {
         InsertView {
             id,
             effect: InsertEffectView::Builtin { effect },
             bypassed: false,
+            key: None,
         }
     }
 }

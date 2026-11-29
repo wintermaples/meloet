@@ -8,7 +8,12 @@ mod buttons;
 mod export;
 mod pack;
 mod recovery;
+// round 13 P3
+mod reference;
+// round 13 settings file
+mod settings_file;
 mod songs;
+mod ties;
 mod typed;
 mod updates;
 mod vocal;
@@ -107,6 +112,19 @@ pub enum Input {
     /// A keyboard's fader (CC 7) moved to `value`, 0..=127.
     KeyboardFader {
         value: u8,
+    },
+    // round 13 P5
+    /// A tied keyboard knob was turned to `value`, 0..=127: its newest value.
+    KeyboardKnob {
+        channel: u8,
+        cc: u8,
+        value: u8,
+    },
+    // round 13 P5
+    /// The first knob turned while `Command::LearnKnob` waited.
+    KnobLearned {
+        channel: u8,
+        cc: u8,
     },
     Devices(DevicesPicture),
     /// The answer to [`Effect::OpenOutput`].
@@ -327,6 +345,11 @@ pub enum Input {
     /// From the thread that makes the audio of stretched and pitched clips: every clip
     /// whose audio is being made or waits to be, for 「音を作っています」.
     AudioMaking(Vec<crate::maker::MakerJob>),
+    /// The answer to [`Effect::ListenVoice`] (round 13, V5).
+    VoiceListened {
+        key: crate::voice::VoiceKey,
+        done: crate::voice::VoiceDone,
+    },
     /// From the export's worker and from the shell: the answers to [`Effect::Export`].
     Export(crate::export::ExportNews),
     /// The answer to [`Effect::Bounce`] when the AI link's export runs: the job did not start.
@@ -341,6 +364,33 @@ pub enum Input {
     NewVersion(String),
     /// The PC handed over a song file to open (a double click, `meloet <file>`).
     OpenGiven(PathBuf),
+    // round 13 W4
+    /// A key pressed (`down`) or let go on a keyboard or the PC keyboard while
+    /// [`Model::step_input_on`], at the velocity it sounded with.
+    StepKey {
+        key: u8,
+        velocity: u8,
+        down: bool,
+    },
+    // round 13 P3
+    /// The answer to [`Effect::PickReference`]; `None` when the window was put away.
+    ReferencePicked(Option<PathBuf>),
+    /// From the thread that makes the reference ready: the answer to
+    /// [`Effect::PrepareReference`].
+    Reference(crate::reference::ReferenceNews),
+    /// From the telemetry thread: the song's integrated loudness (LUFS) in the play going on,
+    /// once enough of it was measured (`analysis::Readings::song_lufs`).
+    SongLoudness(f32),
+    // round 13 settings file
+    /// The answer to [`Effect::PickSettingsExport`]; `None` when the window was put away.
+    SettingsExportPicked(Option<PathBuf>),
+    /// The answer to [`Effect::WriteSettingsFile`]: whether the file was written.
+    SettingsExportWritten(bool),
+    /// The answer to [`Effect::PickSettingsImport`]; `None` when the window was put away.
+    SettingsImportPicked(Option<PathBuf>),
+    /// The answer to [`Effect::ReadSettingsFile`]; `None`: the file does not read as a
+    /// meloet settings file.
+    SettingsFileRead(Option<Box<crate::settings_file::SettingsFile>>),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -487,6 +537,8 @@ pub enum StateAsk {
     /// instrument, which is to hold its state. `at`: the song and the number of its `Doc`
     /// right after that step; `puts` as for `Param`.
     Confirm { at: (u32, u64), puts: u32 },
+    /// For 「設定ごとお気に入りに…」 (round 13, P11); the number of the ask.
+    Favorite(u64),
 }
 
 /// Where [`Effect::SaveSong`] writes.
@@ -516,6 +568,9 @@ pub enum Effect {
     SaveRecentSongs(Vec<PathBuf>),
     /// Keep 「自分で残したもの」 of the effects (`crate::presets`) next to the settings.
     SavePresets(Box<crate::presets::UserPresets>),
+    /// Keep the plugins kept with their settings (`crate::plugin_favorites`) next to the
+    /// settings.
+    SavePluginFavorites(Box<crate::plugin_favorites::PluginFavorites>),
     /// Answer with [`Input::AudioRetry`] after this long.
     RetryAudio {
         after: Duration,
@@ -709,13 +764,17 @@ pub enum Effect {
     ClearWorkAudio,
     /// For the export's worker and its window for a place. Answer with [`Input::Export`].
     Export(crate::export::ExportAsk),
-    /// 「音のクリップにする」 (round 12, A7): render the job into a file of the work place, as
-    /// the export renders and writes a file; its news come as [`Input::Export`].
+    /// 「音のクリップにする」 (round 12, A7) and 「クリップをつなげる」 of vocal clips (round 13):
+    /// render the job into a file of the work place, as the export renders and writes a
+    /// file; its news come as [`Input::Export`].
     /// [`Input::BounceBusy`] when the AI link's export runs.
     Bounce(bounce::BounceAsk),
-    /// 「音のクリップにする」: the thread that reads audio files in takes the file at `temp`
-    /// (the work place) for the song under the name wanted, or one like it. `taken`: names a
-    /// new file must not get. Answer with `AudioNews::Adopted`.
+    /// Round 13 V5: look for the pitch of a take's audio on a thread of its own, giving up
+    /// the one asked for before. Answer with [`Input::VoiceListened`].
+    ListenVoice(crate::voice::VoiceAsk),
+    /// 「音のクリップにする」, 「クリップをつなげる」: the thread that reads audio files in takes
+    /// the file at `temp` (the work place) for the song under the name wanted, or one like it.
+    /// `taken`: names a new file must not get. Answer with `AudioNews::Adopted`.
     TakeBounced {
         ticket: u64,
         temp: PathBuf,
@@ -729,6 +788,41 @@ pub enum Effect {
     /// 「モノで聞く」 (round 12 M3), for the engine that plays only (never an export's): only
     /// while a stream is open; [`Input::AudioOpened`] says it again.
     MonoListen(bool),
+    // round 13 P3
+    /// The PC's open window for the reference: wav, flac, mp3 or ogg. Answer with
+    /// [`Input::ReferencePicked`].
+    PickReference,
+    /// Make the file at `path` ready to be heard at `rate`, off the core thread; a later
+    /// ticket gives up the one before. Answer with [`Input::Reference`].
+    PrepareReference {
+        ticket: u64,
+        path: PathBuf,
+        rate: u32,
+    },
+    /// The reference's audio for the read-ahead thread and the engine that plays (never an
+    /// export's): its ring and its one clip; `None`: none. Only while a stream is open at
+    /// its rate; [`Input::AudioOpened`] has it said again.
+    ReferenceAudio(Option<crate::reference::Prepared>),
+    /// The 「参考曲」 toggle and the reference's gain (linear), for the engine that plays.
+    /// Only while a stream is open; said again after [`Input::AudioOpened`].
+    ReferenceHeard {
+        on: bool,
+        gain: f32,
+    },
+    // round 13 settings file
+    /// The PC's save window for a settings file. Answer with [`Input::SettingsExportPicked`].
+    PickSettingsExport,
+    /// The PC's open window for a settings file. Answer with [`Input::SettingsImportPicked`].
+    PickSettingsImport,
+    /// Write `text` to `path` as the settings are written (`settings_file::write`). Answer
+    /// with [`Input::SettingsExportWritten`].
+    WriteSettingsFile {
+        path: PathBuf,
+        text: String,
+    },
+    /// Read the settings file at `path` (`settings_file::read`). Answer with
+    /// [`Input::SettingsFileRead`].
+    ReadSettingsFile(PathBuf),
 }
 
 pub struct Model {
@@ -815,6 +909,8 @@ pub struct Model {
     /// A meloet setting, not part of the song.
     velocity_fixed: VelocityFixed,
     fader: buttons::Fader,
+    // round 13 P5
+    knobs: ties::Knobs,
     /// The starred instruments of the shelf. A meloet setting too.
     favorites: Vec<BuiltinInstrument>,
     plugins: Plugins,
@@ -854,13 +950,19 @@ pub struct Model {
     updates: updates::UpdatesSide,
     /// 「音の動きを見せる」 (round 12, E7): a meloet setting.
     spectrum: bool,
+    /// Round 13 V1: 「歌詞の帯」 and 「再生中に歌詞を大きく出す」, meloet settings.
+    lyrics: crate::settings::LyricsSettings,
     /// 「モノで聞く」 (round 12, M3): only for listening; not kept anywhere, off at the start.
     mono_listen: bool,
+    // round 13 P3
+    reference: reference::ReferenceSide,
     /// 「ことば / Language」 (round 12, D4) as the settings have it.
     language: Option<meloet_protocol::Language>,
     /// The PC's language: the screen's until one is chosen. Japanese unless told
     /// ([`Model::with_pc_language`]).
     pc_language: meloet_protocol::Language,
+    /// 「チューナー」 (round 13, V9): a meloet setting.
+    tuner: bool,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -922,7 +1024,7 @@ impl Model {
             note_glow: settings.note_glow,
             viewport: START_VIEWPORT,
             screen: None,
-            bands: Bands::new(window(START_VIEWPORT, scale)),
+            bands: Bands::new(window(START_VIEWPORT, scale)).with_chosen(settings.panes),
             notice: None,
             disk_slow_said: false,
             too_loud: None,
@@ -964,6 +1066,7 @@ impl Model {
                 value: settings.fixed_velocity.clamp(1, 127),
             },
             fader: buttons::Fader::default(),
+            knobs: ties::Knobs::default(),
             favorites: settings.favorites,
             plugins: Plugins::new(|name| std::env::var_os(name), settings.plugin_places),
             catalog: Catalog::new(settings.shelf),
@@ -988,9 +1091,12 @@ impl Model {
             check_updates: settings.check_updates,
             updates: updates::UpdatesSide::default(),
             spectrum: settings.spectrum,
+            lyrics: settings.lyrics,
             mono_listen: false,
+            reference: reference::ReferenceSide::default(),
             language: settings.language,
             pc_language: meloet_protocol::Language::Ja,
+            tuner: settings.tuner,
         };
         model.start_names();
         model
@@ -1041,12 +1147,16 @@ impl Model {
     }
 
     /// What the analysis thread works: the bands while 「音の動きを見せる」 is on or the mixer
-    /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open.
+    /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open,
+    /// the pitch of the vocal track the input meter shows while 「チューナー」 is on.
     pub fn analysis_wants(&self) -> crate::analysis::Wants {
         let mixer = self.mixer_is_open();
         crate::analysis::Wants {
             spectrum: self.spectrum || mixer,
-            loudness: mixer,
+            // The song's loudness is what a reference is made as loud as.
+            loudness: mixer || self.reference_ready(),
+            tuner: self.tuner.then(|| self.play.shown_vocal()).flatten(),
+            reference: self.spectrum && self.reference_heard(),
         }
     }
 
@@ -1092,6 +1202,10 @@ impl Model {
                 }
             }
             Input::KeyboardFader { value } => self.keyboard_fader(value, &mut effects),
+            Input::KeyboardKnob { channel, cc, value } => {
+                self.keyboard_knob(channel, cc, value, &mut effects);
+            }
+            Input::KnobLearned { channel, cc } => self.knob_learned(channel, cc, &mut effects),
             Input::Devices(mut picture) => {
                 sort_for_choice(&mut picture.outputs);
                 self.devices = Some(picture);
@@ -1113,6 +1227,7 @@ impl Model {
                     });
                     self.play.stream_opened(&mut effects);
                     effects.push(Effect::MonoListen(self.mono_listen));
+                    self.reference_opened();
                     self.play.set_plug_rate(sample_rate, &mut effects);
                 }
             }
@@ -1203,6 +1318,7 @@ impl Model {
                 // The fader's step waits for the batch, as the person's intents do.
                 if !self.ai_batch_open() {
                     self.fader_due(&mut effects);
+                    self.knob_due(&mut effects);
                 }
                 self.play.overdub_due(&mut effects);
             }
@@ -1436,6 +1552,7 @@ impl Model {
             Input::AudioPicked(paths) => self.audio_picked(paths, &mut effects),
             Input::Audio(news) => self.audio_news(news),
             Input::AudioMaking(jobs) => self.play.set_audio_making(jobs),
+            Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
             Input::Export(news) => self.export_news(news),
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
@@ -1448,6 +1565,29 @@ impl Model {
             Input::OpenGiven(path) => self.open_given(path, &mut effects),
             Input::AiPort(port) => self.ai.port_said(port),
             Input::Ai(ask) => self.ai_ask(ask, &mut effects),
+            // A batch of the AI link is one step: what is played meanwhile writes nothing.
+            Input::StepKey { down: true, .. } if self.ai_batch_open() => {}
+            Input::StepKey {
+                key,
+                velocity,
+                down,
+            } => {
+                let said = self.play.step_key(key, velocity, down, &mut effects);
+                let written = matches!(
+                    self.notice,
+                    Some(StatusMessage::OutOfScale { .. } | StatusMessage::NotesNotWritten)
+                );
+                if said.is_some() || (down && written) {
+                    self.notice = said;
+                }
+            }
+            Input::ReferencePicked(path) => self.reference_picked(path),
+            Input::Reference(news) => self.reference_news(news),
+            Input::SongLoudness(lufs) => self.song_loudness(lufs),
+            Input::SettingsExportPicked(path) => self.settings_export_picked(path, &mut effects),
+            Input::SettingsExportWritten(written) => self.settings_export_written(written),
+            Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
+            Input::SettingsFileRead(file) => self.settings_file_read(file, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1506,15 +1646,26 @@ impl Model {
         }
         self.audio_follow(&mut effects);
         self.bounce_follow(&mut effects);
+        self.play.want_voice(&mut effects);
+        self.reference_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
         if !self.ai_batch_open() {
             self.recovery_tick(&mut effects);
         }
+        if effects.iter().any(|e| matches!(e, Effect::AllNotesOff)) {
+            self.play.step_keys_lost();
+        }
+        (self.play).step_follow(self.bands.bottom_is_open(BottomBand::PianoRoll));
         if tone_on.is_some() && tone_on == self.wanted {
             effects.push(Effect::TestTone);
         }
         effects
+    }
+
+    /// 「1 音ずつ」 is on: the keys played are said with [`Input::StepKey`].
+    pub fn step_input_on(&self) -> bool {
+        self.play.step_input_on()
     }
 
     /// The vocal tracks whose input is metered now, in the order of the song.
@@ -1556,6 +1707,10 @@ impl Model {
 
     pub fn take_notes(&self, id: u32) -> Option<Vec<u8>> {
         self.play.take_notes(id)
+    }
+
+    pub fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        self.play.voice_pitch(take)
     }
 
     /// Where the peaks of an audio file of the song are; `None` for an `audio` that is no
@@ -1865,6 +2020,8 @@ impl Model {
                 effects.push(Effect::SaveSettings(self.settings()));
             }
             Command::ToggleLoop => self.play.toggle_loop(effects),
+            Command::TogglePunch => self.play.toggle_punch(),
+            Command::SetPunchRange { start, end } => self.play.set_punch_range(start, end),
             Command::SetLoop { from_bar, to_bar } => self.play.set_loop(from_bar, to_bar, effects),
             Command::SelectClip { clip } => {
                 let before = self.play.selected_vocal();
@@ -1972,6 +2129,7 @@ impl Model {
             | Command::SetVocalInput { .. }
             | Command::ToggleVocalArm { .. }
             | Command::ToggleMonitor { .. }
+            | Command::SetMonitorEffects { .. }
             | Command::SettingsSelectInput { .. }
             | Command::SettingsSetBuffer { .. }
             | Command::SettingsSetSampleRate { .. }
@@ -2002,7 +2160,7 @@ impl Model {
             Command::SplitClipAt { clip, tick } => {
                 self.say(|p| p.split_clip_at(clip, tick, effects));
             }
-            Command::JoinClips { clips } => self.play.join_clips(&clips, effects),
+            Command::JoinClips { clips } => self.join_clips(&clips, effects),
             Command::RenameClip { clip, name } => self.play.rename_clip(clip, &name, effects),
             Command::CreateClip { track, tick } => {
                 if self.play.create_clip(track, tick, effects)
@@ -2148,10 +2306,17 @@ impl Model {
                 self.say(|p| p.restore_lane(home, target, effects));
             }
             Command::HistoryJump { index, step } => {
+                self.commit_knobs(effects);
                 self.notice = self.play.history_jump(index, step, effects);
             }
-            Command::Undo => self.notice = self.play.undo(effects),
-            Command::Redo => self.notice = self.play.redo(effects),
+            Command::Undo => {
+                self.commit_knobs(effects);
+                self.notice = self.play.undo(effects);
+            }
+            Command::Redo => {
+                self.commit_knobs(effects);
+                self.notice = self.play.redo(effects);
+            }
             Command::NewSong => self.new_song(effects),
             Command::OpenSong => self.open_song(effects),
             Command::SaveSong => self.save_song(effects),
@@ -2505,6 +2670,9 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
+            Command::ShapeNotes { take, notes, shape } => {
+                self.play.shape_notes(take, &notes, shape, effects);
+            }
             Command::Legato { take, notes } => {
                 if let Some(n) = self.play.legato(take, &notes, effects) {
                     self.notice = Some(n);
@@ -2580,6 +2748,15 @@ impl Model {
                 self.play.set_comp(clip, span, &pieces, effects);
             }
             Command::ClearComp { clip } => self.play.clear_comp(clip, effects),
+            Command::FixPitch {
+                clip,
+                take,
+                blobs,
+                change,
+            } => self.play.fix_pitch(clip, take, &blobs, change, effects),
+            Command::SetPitchMethod { clip, method } => {
+                self.play.set_pitch_method(clip, method, effects)
+            }
 
             // A setting, not a step; the screen loads itself again in the new language.
             Command::SetLanguage { language } => {
@@ -2596,6 +2773,106 @@ impl Model {
             Command::RecallMuteSet { name } => self.play.recall_mute_set(&name, effects),
             Command::DeleteMuteSet { name } => self.play.delete_mute_set(&name, effects),
             Command::RenameMuteSet { name, to } => self.play.rename_mute_set(&name, &to, effects),
+
+            // round 13 V1
+            Command::AddLyric { tick, text } => self.play.add_lyric(tick, &text, effects),
+            Command::SetLyric { id, text } => self.play.set_lyric(id, &text, effects),
+            Command::MoveLyric { id, tick } => self.play.move_lyric(id, tick, effects),
+            Command::PasteLyrics { tick, text } => {
+                self.say(|p| p.paste_lyrics(tick, &text, effects));
+            }
+            Command::SetLyricsLane { on } if on == self.lyrics.lane => {}
+            Command::SetLyricsLane { on } => {
+                self.lyrics.lane = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
+            Command::SetLyricsBig { on } if on == self.lyrics.big => {}
+            Command::SetLyricsBig { on } => {
+                self.lyrics.big = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
+            // round 13 P11
+            Command::KeepPluginFavorite {
+                slot,
+                name,
+                category,
+            } => {
+                let category = category.as_deref();
+                self.notice = self.play.keep_favorite(slot, &name, category, effects);
+            }
+            Command::ShelfChooseFavorite { id } => {
+                if self.bands.side_is_open(SidePanel::Shelf) {
+                    let favorite = self.play.plugin_favorites().get(id);
+                    let plugin = favorite.and_then(|f| {
+                        let found = self.catalog.plugin(&f.plugin.key, f.role)?;
+                        Some(Arc::new(found.plugin.with_state(f.plugin.state.clone())))
+                    });
+                    if let Some(plugin) = plugin {
+                        self.play.shelf_choose_favorite(id, plugin, effects);
+                    }
+                }
+            }
+            Command::RenamePluginFavorite { id, name } => {
+                self.play.rename_favorite(id, &name, effects);
+            }
+            Command::SetPluginFavoriteCategory { id, category } => {
+                (self.play).set_favorite_category(id, category.as_deref(), effects);
+            }
+            Command::DeletePluginFavorite { id } => self.play.delete_favorite(id, effects),
+            Command::SetTuner { on } if on == self.tuner => {}
+            Command::SetTuner { on } => {
+                self.tuner = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
+            Command::SetStepInput { on } => self.play.set_step_input(on),
+            Command::StepPlayLine { forward } => self.play.step_play_line(forward, effects),
+            Command::LearnKnob { target } => self.learn_knob(target, effects),
+            Command::CancelKnobLearn => self.cancel_knob_learn(),
+            Command::RemoveKnobTie { channel, cc } => {
+                self.play.remove_knob_tie(channel, cc, effects);
+            }
+            Command::SetKey { insert, source } => self.play.set_key(insert, source, effects),
+            Command::ChooseReference => self.choose_reference(effects),
+            Command::RemoveReference => self.remove_reference(),
+            Command::SetReference { on } => self.set_reference_on(on),
+            // round 13 V3
+            Command::SetVoicePreset { track, preset } => {
+                self.say(|p| p.set_voice_preset(track, preset, effects));
+            }
+            Command::SetVoiceStrength {
+                track,
+                strength,
+                commit,
+            } => self
+                .play
+                .set_voice_strength(track, strength, commit, effects),
+            // round 13 P1
+            Command::GroupTracks { tracks } => self.play.group_tracks(&tracks, effects),
+            Command::UngroupFolder { folder } => self.play.ungroup_folder(folder, effects),
+            Command::PlaceTrack { track, to, folder } => {
+                self.play.place_track(track, to, folder, effects);
+            }
+            Command::RenameFolder { folder, name } => {
+                self.play.rename_folder(folder, &name, effects);
+            }
+            Command::FoldFolder { folder, folded } => self.play.fold_folder(folder, folded),
+            Command::ToggleFolderMute { folder } => self.play.toggle_folder_mute(folder, effects),
+            Command::ToggleFolderSolo { folder } => self.play.toggle_folder_solo(folder),
+            Command::RenamePluginFavoriteCategory { from, to } => {
+                (self.play).rename_favorite_category(&from, &to, effects);
+            }
+            Command::ExportSettings => self.export_settings(effects),
+            Command::ImportSettings => self.import_settings(effects),
+            // round 13 (user:2026-11-29)
+            Command::SetBandSizes { sizes } => {
+                let mut changed = false;
+                for size in sizes {
+                    changed |= (self.bands).choose(band_of(size.band), size.size.map(f64::from));
+                }
+                if changed {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
         }
         None
     }
@@ -2928,7 +3205,10 @@ impl Model {
             sound: self.sound.clone(),
             pack_fetch: self.pack.wanted,
             spectrum: self.spectrum,
+            lyrics: self.lyrics,
             language: self.language,
+            tuner: self.tuner,
+            panes: self.bands.chosen(),
         })
     }
 
@@ -2952,7 +3232,10 @@ impl Model {
     /// catalog last took them in.
     fn library_view(&self) -> LibraryView {
         let used = added::plugin_keys(&self.play.song().doc);
-        self.catalog.view(&used, self.play.pack_missing())
+        let mut view = self.catalog.view(&used, self.play.pack_missing());
+        view.favorites = (self.play.plugin_favorites())
+            .view(|key, role| self.catalog.plugin(key, role).is_some());
+        view
     }
 
     /// The plugins of the song that sound, by the ticket each was loaded under.
@@ -2971,7 +3254,10 @@ impl Model {
     pub fn wake_at_us(&self) -> Option<u64> {
         let waits = match self.ai_batch_due_us() {
             Some(due) => Some(due),
-            None => self.fader_wake_us(),
+            None => [self.fader_wake_us(), self.knob_wake_us()]
+                .into_iter()
+                .flatten()
+                .min(),
         };
         [self.play.wake_at_us(), waits].into_iter().flatten().min()
     }
@@ -2989,6 +3275,11 @@ impl Model {
     /// The engine's track of each track of the song, in the order of the song.
     pub fn track_seats(&self) -> Vec<Option<usize>> {
         self.play.track_seats()
+    }
+
+    /// The engine's bus of each folder of the song, in the order of the folders.
+    pub fn folder_seats(&self) -> Vec<Option<usize>> {
+        self.play.folder_seats()
     }
 
     /// The velocity every key played takes now, if it is fixed.
@@ -3071,7 +3362,12 @@ impl Model {
         let recovery = self.recovery_view().filter(|_| !self.chooser_shown());
         let library = self.library_view();
         let timeline = self.play.timeline_view();
-        let layout = self.bands.layout_with(timeline.open);
+        let has_lyrics = !timeline.lyrics.is_empty();
+        let layout = self.bands.layout_for(layout::Extras {
+            timeline_open: timeline.open,
+            lyrics_lane: has_lyrics || self.lyrics.lane,
+            lyrics_strip: has_lyrics && self.lyrics.big && !self.play.is_stopped(),
+        });
         AppState {
             song: song_view(
                 &self.play,
@@ -3086,6 +3382,7 @@ impl Model {
             transport: {
                 let mut transport = self.play.transport_view(self.open.is_some());
                 transport.can_record &= !self.measuring();
+                transport.reference = self.reference_view();
                 transport
             },
             arrange: ArrangeView {
@@ -3120,6 +3417,9 @@ impl Model {
                 spectrum: self.spectrum,
                 mono_listen: self.mono_listen,
                 language: self.language(),
+                lyrics_lane: self.lyrics.lane,
+                lyrics_big: self.lyrics.big,
+                tuner: self.tuner,
             },
             shelf: self.shelf_view(&library),
             library,
@@ -3133,6 +3433,7 @@ impl Model {
                 input_stopped: self.midi_restarting.is_some(),
                 velocity_fixed: self.velocity_fixed,
                 typed_keys: self.typed_keys(),
+                knob_learning: self.knob_learning_view(),
             },
             outputs: OutputsView {
                 list: self.outputs().iter().map(endpoint_view).collect(),
@@ -3143,6 +3444,7 @@ impl Model {
             audio,
             audio_work: meloet_protocol::AudioWorkView {
                 bounce: self.bounce_view(),
+                joining: self.joining(),
                 ..self.play.audio_work_view()
             },
             presets: self.play.presets_view(),
@@ -3298,6 +3600,9 @@ impl Model {
                 },
             });
         }
+        if self.knob_learning_view().is_some() {
+            return Some(StatusMessage::KnobLearning);
+        }
         if let Some(m) = self.play.window_status() {
             return Some(m);
         }
@@ -3350,6 +3655,9 @@ impl Model {
         if self.bands.side_is_open(SidePanel::Params)
             && let Some(m) = self.play.param_status()
         {
+            return Some(m);
+        }
+        if let Some(m) = self.reference_status() {
             return Some(m);
         }
         if self.mono_listen {
@@ -3408,6 +3716,8 @@ fn layout_view(layout: &layout::Layout) -> LayoutView {
         },
         arrange_height: layout.arrange_height as f32,
         arrange_overview: layout.arrange_overview,
+        lyrics_lane: layout.lyrics_lane,
+        lyrics_strip: layout.lyrics_strip,
         lower: layout
             .bottom
             .iter()
@@ -3419,6 +3729,11 @@ fn layout_view(layout: &layout::Layout) -> LayoutView {
         right_open: layout.side_open.iter().map(side).collect(),
         right_front: layout.side_front.as_ref().map(side),
         show_back_hint: layout.show_back_hint,
+        lower_smallest: (layout.bottom.iter())
+            .map(|open| layout::smallest(open.band) as f32)
+            .collect(),
+        right_width: layout.right_width as f32,
+        right_width_max: layout.right_width_max as f32,
     }
 }
 
@@ -3442,6 +3757,7 @@ fn song_view(
     let doc = &song.doc;
     let sounds = play.available_sounds();
     SongView {
+        folders: play.folder_views(),
         serial: play.serial(),
         name: doc.name.clone(),
         undo_count: play.undo_count(),
@@ -3501,6 +3817,8 @@ fn song_view(
                     lanes: play.lanes_of(t.id),
                     clips: play.clips_of(t.id),
                     arp: crate::play::wave3::arp_view(&t.arp),
+                    monitor_effects: play.monitor_effects_view(t.id),
+                    voice: crate::play::voice_preset::voice_view(t),
                 }
             })
             .collect(),
@@ -3512,6 +3830,9 @@ fn song_view(
         loop_on: song.session.loop_on,
         file,
         mute_sets: play.mute_sets_view(),
+        punch_range: play.punch_span(),
+        punch_on: song.session.punch_on,
+        knob_ties: play.knob_ties_view(),
     }
 }
 
@@ -3585,6 +3906,8 @@ mod mono_tests;
 #[cfg(test)]
 mod pack_tests;
 #[cfg(test)]
+mod panes_tests;
+#[cfg(test)]
 mod plugin_tests;
 #[cfg(test)]
 mod speed;
@@ -3592,6 +3915,8 @@ mod speed;
 mod tests;
 #[cfg(test)]
 mod tooloud_tests;
+#[cfg(test)]
+mod tuner_tests;
 #[cfg(test)]
 mod typed_tests;
 #[cfg(test)]

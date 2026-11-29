@@ -58,6 +58,8 @@ pub struct ExportEngine {
     clips: Vec<SeatClips>,
     made: HashSet<MadeKey>,
     silent: Vec<usize>,
+    /// The seats only the keys hear (`EngineOp::KeyOnly`).
+    key_only: Vec<usize>,
     out: Vec<f32>,
 }
 
@@ -97,6 +99,7 @@ impl ExportEngine {
             clips: Vec::new(),
             made: HashSet::new(),
             silent: Vec::new(),
+            key_only: Vec::new(),
             out: vec![0.0; block * 2],
         }
     }
@@ -219,7 +222,10 @@ impl ExportEngine {
             | EngineOp::Knobs { .. }
             | EngineOp::Param { .. }
             | EngineOp::Bypass { .. }
-            | EngineOp::MoveInsert { .. }) => {
+            | EngineOp::MoveInsert { .. }
+            | EngineOp::Key { .. }
+            | EngineOp::TrackFolder { .. }
+            | EngineOp::ClearFolder { .. }) => {
                 if let Some(command) = mixbook::command(&op) {
                     self.push(command);
                 }
@@ -252,6 +258,10 @@ impl ExportEngine {
                 self.silent = tracks;
                 self.send_silent();
             }
+            EngineOp::KeyOnly { tracks } => {
+                self.key_only = tracks;
+                self.send_silent();
+            }
             EngineOp::Automation { seat, lanes } => {
                 let sent = self.handle.set_automation(seat, auto_lanes(lanes));
                 self.sent(sent);
@@ -282,6 +292,7 @@ impl ExportEngine {
             | EngineOp::Record { .. }
             | EngineOp::RecordHere { .. }
             | EngineOp::RecordMuted { .. }
+            | EngineOp::RecordRange { .. }
             | EngineOp::Audition { .. }
             | EngineOp::AuditionOff
             | EngineOp::TryInstrument { .. }
@@ -323,6 +334,8 @@ impl ExportEngine {
     fn send_silent(&mut self) {
         let tracks = self.silent.iter().copied().collect::<TrackSet>();
         self.push(EngineCommand::SetSilentTracks { tracks });
+        let tracks = self.key_only.iter().copied().collect::<TrackSet>();
+        self.push(EngineCommand::SetKeyOnlyTracks { tracks });
     }
 
     /// The engine's table and the rings' clips of a seat, from their start (`Audio::
@@ -388,9 +401,11 @@ impl ExportEngine {
         }
     }
 
-    /// Other tracks are silent from now on (the next track of 「トラックごと」).
-    pub fn set_silent(&mut self, seats: Vec<usize>) {
+    /// Other tracks are silent from now on (the next track of 「トラックごと」), but for
+    /// `key_only`, which only the keys of the track hear (round 13 P2).
+    pub fn set_silent(&mut self, seats: Vec<usize>, key_only: Vec<usize>) {
         self.silent = seats;
+        self.key_only = key_only;
     }
 
     /// Stops everything that sounds, goes to `tick`, lets the engine rest there, and

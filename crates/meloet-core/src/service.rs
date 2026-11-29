@@ -31,7 +31,7 @@ use meloet_plugin::wire::Notice;
 use meloet_plugin::{PluginKey, PluginRole, ScanCache};
 use meloet_protocol::{
     Command, Event, HistoryRow, LiveNotesSnapshot, ParamTable, PluginWindowKind, Snapshot,
-    Telemetry, TransportReading, TransportState,
+    TELEMETRY_NO_VALUE, Telemetry, TransportReading, TransportState,
 };
 use meloet_sound::phrases::{self, PhrasePlayer};
 use meloet_sound::sampler::{LoadError, SampleBank};
@@ -88,6 +88,10 @@ const HOUSEKEEPING: Duration = Duration::from_millis(100);
 /// -60 dBFS.
 const SOUND_THRESHOLD: f32 = 0.001;
 const LOAD_STEP: u16 = 10;
+/// Round 13 P3: the song's loudness goes to the core thread when it moved by this much (0.01
+/// LU) and the last went at least this long ago.
+const SONG_LUFS_STEP: u16 = 5;
+const SONG_LUFS_EVERY: Duration = Duration::from_millis(500);
 /// A key-to-sound time above this is a key that waited for a stream, not a measurement.
 const LATENCY_SANE_US: u64 = 1_000_000;
 /// How long a save waits for the plugins of the song to say their states. One that has not
@@ -225,6 +229,21 @@ pub enum ShellRequest {
     OpenUrl { url: String },
     /// Open this file with the PC's own app for it (round 12, E9 「PC のプレーヤーで聞く」).
     OpenFile { path: PathBuf },
+    // round 13 P3
+    /// The PC's open window for the reference (wav, flac, mp3, ogg), starting in `folder`.
+    /// Answer with [`Core::reference_picked`].
+    PickReference { folder: Option<PathBuf> },
+    // round 13 settings file
+    /// The PC's save window for a settings file, starting in `folder` with `name` filled in
+    /// (what is there is written over, so the window asks). Answer with
+    /// [`Core::settings_export_picked`].
+    PickSettingsExport {
+        folder: Option<PathBuf>,
+        name: String,
+    },
+    /// The PC's open window for a settings file (`.json`), starting in `folder`. Answer with
+    /// [`Core::settings_import_picked`].
+    PickSettingsImport { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -293,6 +312,9 @@ enum Msg {
     },
     /// The MIDI thread moved a keyboard's fader; the newest value is in `Shared::fader`.
     Fader,
+    // round 13 P5
+    /// The MIDI thread saw a knob turned; what came is in `Shared::knobs`.
+    Knobs,
     /// The MIDI thread ended by itself.
     MidiStopped {
         reason: String,
@@ -301,6 +323,9 @@ enum Msg {
     DevicesLost,
     LiveNotes(Sender<LiveNotesSnapshot>),
     TakeNotes(u32, Sender<Option<Vec<u8>>>),
+    VoicePitch(u32, Sender<Option<Vec<u8>>>),
+    /// From a thread that looked for the pitch of a take.
+    Voice(crate::voice::VoiceKey, crate::voice::VoiceDone),
     Lane(u32, Sender<Option<Vec<u8>>>),
     MadeCounts(Sender<MadeCounts>),
     PeaksPlace(u32, Sender<Option<crate::peaks::PeaksPlace>>),
@@ -451,6 +476,8 @@ struct StreamFacts {
     /// The engine's track of each track of the song, in the order of the song: the meters go
     /// to the screen in that order. Only the core thread and the telemetry thread lock it.
     track_seats: Mutex<Vec<Option<usize>>>,
+    /// The engine's bus of each folder of the song (round 13 P1), as `track_seats`.
+    folder_seats: Mutex<Vec<Option<usize>>>,
     /// The core thread wants one `SoundHeard`.
     wants_sound: AtomicBool,
     /// The core thread wants one `KeyWhileLoading`.
@@ -479,6 +506,13 @@ struct Shared {
     /// The PC keyboard was played (R2) or turned off since the MIDI thread last said which
     /// keyboard is played: it says so at its next key, even of the same keyboard.
     typed_played: AtomicBool,
+    /// 「1 音ずつ」 is on (W4): every key played is also said to the core thread
+    /// ([`Input::StepKey`]). The core thread writes it.
+    step_input: AtomicBool,
+    // round 13 P5
+    /// The keyboard knobs: the core thread writes which are tied, the MIDI thread their
+    /// values.
+    knobs: ties::KnobWatch,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -564,6 +598,10 @@ impl Core {
             )
             .with_user_presets(
                 (options.config_dir.as_deref()).map_or_else(Default::default, crate::presets::load),
+            )
+            .with_plugin_favorites(
+                (options.config_dir.as_deref())
+                    .map_or_else(Default::default, crate::plugin_favorites::load),
             );
         let audio_store = Arc::new(
             crate::audiofiles::AudioStore::new(options.state_dir.clone())
@@ -617,9 +655,12 @@ impl Core {
             fader: AtomicU16::new(NO_FADER),
             mics: Mutex::new(None),
             typed_played: AtomicBool::new(false),
+            step_input: AtomicBool::new(false),
+            knobs: ties::KnobWatch::default(),
         });
         let meters = parts.handle.meters().clone();
         *lock(&shared.stream.track_seats) = model.track_seats();
+        *lock(&shared.stream.folder_seats) = model.folder_seats();
 
         let links = Links {
             hub: hub.clone(),
@@ -707,6 +748,8 @@ impl Core {
                 audio_store,
                 keeper,
                 song_told: None,
+                voice_stop: None,
+                voice_tx: tx.clone(),
                 exports: export::Exports::new(options.state_dir.as_deref()),
                 fetcher,
                 updates: options.updates.clone(),
@@ -730,6 +773,7 @@ impl Core {
                 ai_jobs: 0,
                 held_replies: VecDeque::new(),
                 typed: typed::TypedHands::default(),
+                reference_ticket: Arc::default(),
             };
             std::thread::Builder::new()
                 .name("meloet-core".into())
@@ -808,6 +852,26 @@ impl Core {
     /// The answer to [`ShellRequest::PickSf2`]. Does not wait.
     pub fn sf2_picked(&self, path: Option<PathBuf>) {
         let _ = self.tx.send(Msg::Input(Input::Sf2Picked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickReference`]; `None` when the window was put away.
+    /// Does not wait.
+    pub fn reference_picked(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Msg::Input(Input::ReferencePicked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickSettingsExport`]; `None` when the window was put
+    /// away. Does not wait.
+    pub fn settings_export_picked(&self, path: Option<PathBuf>) {
+        let input = Input::SettingsExportPicked(path);
+        let _ = self.tx.send(Msg::Input(input, None));
+    }
+
+    /// The answer to [`ShellRequest::PickSettingsImport`]; `None` when the window was put
+    /// away. Does not wait.
+    pub fn settings_import_picked(&self, path: Option<PathBuf>) {
+        let input = Input::SettingsImportPicked(path);
+        let _ = self.tx.send(Msg::Input(input, None));
     }
 
     /// The answer to [`ShellRequest::PickAudio`]: the files chosen, none when the window
@@ -946,6 +1010,14 @@ impl Core {
     pub fn take_notes(&self, id: u32) -> Option<Vec<u8>> {
         let (reply, answer) = mpsc::channel();
         self.tx.send(Msg::TakeNotes(id, reply)).ok()?;
+        answer.recv().ok().flatten()
+    }
+
+    /// The voice binary (`meloet_protocol::VoicePitch`) of a vocal take of the song as it is
+    /// now; `None` while its pitch is not found.
+    pub fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        let (reply, answer) = mpsc::channel();
+        self.tx.send(Msg::VoicePitch(take, reply)).ok()?;
         answer.recv().ok().flatten()
     }
 
@@ -1210,9 +1282,18 @@ impl Links {
         Box::new(move |message: MidiMessage| match message {
             MidiMessage::Event {
                 keyboard,
+                channel,
                 event,
                 t_us,
             } => {
+                if let MidiEvent::Control { controller, value } = event
+                    && let Some(tell) = shared.knobs.saw(channel, controller, value)
+                {
+                    if tell {
+                        let _ = tx.send(Msg::Knobs);
+                    }
+                    return;
+                }
                 let reset = match event {
                     MidiEvent::Control {
                         controller: keys::FADER,
@@ -1416,6 +1497,23 @@ fn play_key(
     }
     shared.held.note(event);
     hub.event(protocol_event(event, t_us));
+    if shared.step_input.load(Relaxed) {
+        let step = match event {
+            MidiEvent::NoteOn { note, velocity } => Some((note, velocity, velocity > 0)),
+            MidiEvent::NoteOff { note, .. } => Some((note, 0, false)),
+            _ => None,
+        };
+        if let Some((key, velocity, down)) = step {
+            let _ = tx.send(Msg::Input(
+                Input::StepKey {
+                    key,
+                    velocity,
+                    down,
+                },
+                None,
+            ));
+        }
+    }
 }
 
 /// [`Shared::fader`] when no value waits.
@@ -1489,8 +1587,13 @@ struct Audio {
     wish_rate: u32,
     /// The seats that sound the input, for the same as `seats`.
     voices: Vec<(usize, VoiceSpec)>,
+    /// Round 13 V2: the seats whose voice has its effects in the engine (`service/voicefx.rs`).
+    voice_fx: Vec<usize>,
     /// The vocal clips of the seats, for every stream that opens and every map that comes.
     clips: Vec<SeatClips>,
+    // round 13 P3
+    /// The reference's ring is in the engine and the thread, for the stream that runs.
+    reference_live: bool,
     /// The song's audio table as last told.
     sources: Arc<Vec<Arc<meloet_model::AudioSource>>>,
     store: Arc<AudioStore>,
@@ -1640,7 +1743,9 @@ impl Audio {
             wish_frames,
             wish_rate,
             voices: Vec::new(),
+            voice_fx: Vec::new(),
             clips: Vec::new(),
+            reference_live: false,
             sources: Arc::default(),
             readahead: ReadAhead::spawn(store.clone()),
             store,
@@ -1685,6 +1790,7 @@ impl Audio {
         for entry in self.clips.iter_mut() {
             entry.live = false;
         }
+        self.reference_live = false;
         self.by_hand = Some(rate);
     }
 
@@ -1950,6 +2056,8 @@ impl Audio {
         self.mix.note(&op);
         if let EngineOp::ClearSeat { seat } = &op {
             self.clips_gone(*seat);
+            // The engine lets go of the voice's effects with the seat.
+            self.voice_fx.retain(|s| s != seat);
         }
         if self.stream.is_none() && self.engine.is_none() {
             // The engine is lost; the one made in its place gets what the book says.
@@ -2090,6 +2198,8 @@ impl Audio {
                 self.push(voice_command(seat, Some(voice)));
                 self.settle();
             }
+            self.voice_fx_anew();
+            self.settle();
             self.engine.take().expect("put there above")
         });
         let target = OutputTarget {
@@ -2111,6 +2221,7 @@ impl Audio {
                 for entry in self.clips.iter_mut() {
                     entry.live = false;
                 }
+                self.reference_live = false;
                 Some(sample_rate)
             }
             Err(e) => {
@@ -2157,7 +2268,10 @@ impl Audio {
             | EngineOp::Param { .. }
             | EngineOp::Bypass { .. }
             | EngineOp::MoveInsert { .. }
-            | EngineOp::Arp { .. } => {
+            | EngineOp::Arp { .. }
+            | EngineOp::Key { .. }
+            | EngineOp::TrackFolder { .. }
+            | EngineOp::ClearFolder { .. } => {
                 self.seat_op(op);
                 return;
             }
@@ -2173,6 +2287,7 @@ impl Audio {
             },
             EngineOp::RecordHere { muted } => EngineCommand::RecordHere { muted },
             EngineOp::RecordMuted { muted } => EngineCommand::SetRecordMuted { muted },
+            EngineOp::RecordRange { start, end } => EngineCommand::RecordRange { start, end },
             EngineOp::Stop { t_us } => EngineCommand::Stop { t_us },
             EngineOp::Locate { tick } => EngineCommand::Locate { tick },
             EngineOp::Timeline { timeline } => {
@@ -2230,6 +2345,7 @@ impl Audio {
                 self.voices.extend(voice.map(|v| (seat, v)));
                 if self.stream.is_some() || self.engine.is_some() {
                     self.push(voice_command(seat, voice));
+                    self.voice_fx(seat, voice.map(|v| v.fx));
                     self.settle();
                 }
                 return;
@@ -2246,6 +2362,9 @@ impl Audio {
             }
             EngineOp::StopSample => EngineCommand::StopSample,
             EngineOp::SilentTracks { tracks } => EngineCommand::SetSilentTracks {
+                tracks: tracks.into_iter().collect::<TrackSet>(),
+            },
+            EngineOp::KeyOnly { tracks } => EngineCommand::SetKeyOnlyTracks {
                 tracks: tracks.into_iter().collect::<TrackSet>(),
             },
             EngineOp::Automation { seat, lanes } => {
@@ -2473,6 +2592,10 @@ struct Worker {
     keeper: Option<crate::audiofiles::keeper::Keeper>,
     /// The song and the folder of its file that `audio_store` was last told.
     song_told: Option<(u32, Option<PathBuf>)>,
+    /// Set to give up the pitch that is being looked for (round 13, V5).
+    voice_stop: Option<Arc<AtomicBool>>,
+    /// Where the thread that looks for it answers.
+    voice_tx: Sender<Msg>,
     /// The jobs of the export, each on its thread.
     exports: export::Exports,
     /// The thread that fetches the sound pack.
@@ -2488,6 +2611,9 @@ struct Worker {
     held_replies: VecDeque<(u64, mpsc::Sender<u64>)>,
     /// What the PC keyboard holds (R2).
     typed: typed::TypedHands,
+    // round 13 P3
+    /// The ticket of the reference being made ready; the thread of an older one gives up.
+    reference_ticket: Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// The threads behind the plugins. Dropped when the core ends: scanning children are killed,
@@ -2729,6 +2855,15 @@ impl Worker {
                         self.handle(Input::KeyboardFader { value });
                     }
                 }
+                Ok(Msg::Knobs) => {
+                    let turned = self.shared.knobs.take();
+                    if let Some((channel, cc)) = turned.learned {
+                        self.handle(Input::KnobLearned { channel, cc });
+                    }
+                    for (channel, cc, value) in turned.moved {
+                        self.handle(Input::KeyboardKnob { channel, cc, value });
+                    }
+                }
                 Ok(Msg::MidiStopped { reason }) => {
                     if let Some(midi) = &mut self.midi {
                         midi.stopped(&reason);
@@ -2748,6 +2883,12 @@ impl Worker {
                 }
                 Ok(Msg::TakeNotes(id, reply)) => {
                     let _ = reply.send(self.model.take_notes(id));
+                }
+                Ok(Msg::VoicePitch(take, reply)) => {
+                    let _ = reply.send(self.model.voice_pitch(take));
+                }
+                Ok(Msg::Voice(key, done)) => {
+                    self.handle(Input::VoiceListened { key, done });
                 }
                 Ok(Msg::Lane(id, reply)) => {
                     let _ = reply.send(self.model.lane(id));
@@ -3145,6 +3286,32 @@ impl Worker {
         rev
     }
 
+    /// [`Effect::ListenVoice`]: the pitch of a take's audio is looked for on a thread of
+    /// its own, which answers with [`Msg::Voice`]. The one asked for before is given up.
+    fn listen_voice(&mut self, ask: crate::voice::VoiceAsk) {
+        if let Some(stop) = self.voice_stop.take() {
+            stop.store(true, Relaxed);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let store = self.audio_store.clone();
+        let tx = self.voice_tx.clone();
+        let cancel = stop.clone();
+        let spawned = std::thread::Builder::new()
+            .name("meloet-voice".into())
+            .spawn(move || {
+                let done = crate::voice::listen(&*store, &ask, &cancel);
+                let _ = tx.send(Msg::Voice(ask.key, done));
+            });
+        match spawned {
+            Ok(_) => self.voice_stop = Some(stop),
+            Err(e) => {
+                eprintln!("meloet: no thread to look for the pitch of a take: {e}");
+                let done = crate::voice::VoiceDone::Unreadable;
+                let _ = self.voice_tx.send(Msg::Voice(ask.key, done));
+            }
+        }
+    }
+
     /// One input, the effects it asks for, and the inputs those answer with. Returns the rev.
     fn handle_now(&mut self, input: Input) -> u64 {
         let mut inputs = VecDeque::from([input]);
@@ -3248,6 +3415,14 @@ impl Worker {
                             && let Err(e) = crate::presets::save(dir, &presets)
                         {
                             eprintln!("meloet: presets not saved in {}: {e}", dir.display());
+                        }
+                    }
+                    Effect::SavePluginFavorites(favorites) => {
+                        if let Some(dir) = &self.config_dir
+                            && let Err(e) = crate::plugin_favorites::save(dir, &favorites)
+                        {
+                            let dir = dir.display();
+                            eprintln!("meloet: plugin favorites not saved in {dir}: {e}");
                         }
                     }
                     Effect::SaveRecentSongs(songs) => {
@@ -3506,6 +3681,7 @@ impl Worker {
                     Effect::ClearWorkAudio => self.audio_store.clear_work(),
                     Effect::Export(ask) => inputs.extend(self.export_ask(ask)),
                     Effect::Bounce(ask) => inputs.extend(self.bounce_ask(ask)),
+                    Effect::ListenVoice(ask) => self.listen_voice(ask),
                     Effect::TakeBounced {
                         ticket,
                         temp,
@@ -3534,6 +3710,46 @@ impl Worker {
                             }
                         }
                     }
+                    // round 13 P3
+                    Effect::PickReference => {
+                        let folder =
+                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickReference { folder }) {
+                            inputs.push_back(Input::ReferencePicked(None));
+                        }
+                    }
+                    Effect::PrepareReference { ticket, path, rate } => {
+                        let current = self.reference_ticket.clone();
+                        self.prepare_reference(&current, ticket, path, rate);
+                    }
+                    Effect::ReferenceAudio(prepared) => self.audio.set_reference(prepared),
+                    Effect::ReferenceHeard { on, gain } => {
+                        self.audio.command(EngineCommand::SetReference { on, gain });
+                    }
+                    Effect::PickSettingsExport => {
+                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let name = crate::settings_file::FILE_NAME.to_owned();
+                        if !self.ask_shell(ShellRequest::PickSettingsExport { folder, name }) {
+                            inputs.push_back(Input::SettingsExportPicked(None));
+                        }
+                    }
+                    Effect::PickSettingsImport => {
+                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickSettingsImport { folder }) {
+                            inputs.push_back(Input::SettingsImportPicked(None));
+                        }
+                    }
+                    Effect::WriteSettingsFile { path, text } => {
+                        let written = crate::settings_file::write(&path, &text);
+                        if let Err(e) = &written {
+                            eprintln!("meloet: settings not written to {}: {e}", path.display());
+                        }
+                        inputs.push_back(Input::SettingsExportWritten(written.is_ok()));
+                    }
+                    Effect::ReadSettingsFile(path) => {
+                        let file = crate::settings_file::read(&path).map(Box::new);
+                        inputs.push_back(Input::SettingsFileRead(file));
+                    }
                 }
             }
             if let Some(side) = &mut self.plugins {
@@ -3552,8 +3768,17 @@ impl Worker {
         self.shared
             .fixed_velocity
             .store(self.model.fixed_velocity().unwrap_or(0), Relaxed);
+        (self.shared.step_input).store(self.model.step_input_on(), Relaxed);
+        let (learning, tied) = self.model.knob_watch();
+        (self.shared.knobs).publish(learning, &ties::tied_bits(tied));
         let seats = self.model.track_seats();
         let mut told = lock(&self.shared.stream.track_seats);
+        if *told != seats {
+            *told = seats;
+        }
+        drop(told);
+        let seats = self.model.folder_seats();
+        let mut told = lock(&self.shared.stream.folder_seats);
         if *told != seats {
             *told = seats;
         }
@@ -4123,6 +4348,7 @@ fn telemetry_loop(
     let started = Instant::now();
     let mut too_loud = tooloud::Watch::default();
     let mut callbacks_seen = meters.callbacks();
+    let mut song_lufs_told = None;
 
     while !shared.stop.load(Relaxed) {
         let stream = &shared.stream;
@@ -4163,6 +4389,10 @@ fn telemetry_loop(
             *peak = meters.take_track_peak(seat);
         }
         let track_peaks = peaks_in_song_order(&lock(&stream.track_seats), &seat_peaks);
+        // Every bus is read, as every seat is.
+        let bus_peaks: [[f32; 2]; meloet_engine::FOLDER_BUSES] =
+            std::array::from_fn(|bus| meters.take_folder_peak(bus));
+        let folder_peaks = peaks_in_song_order(&lock(&stream.folder_seats), &bus_peaks);
         // Track peaks, not the master: the test tone is not what the keys played.
         let heard = seat_peaks.iter().flatten().any(|p| *p > SOUND_THRESHOLD);
         if open && heard && stream.wants_sound.swap(false, Relaxed) {
@@ -4220,10 +4450,15 @@ fn telemetry_loop(
             return_peaks: [meters.take_return_peak(0), meters.take_return_peak(1)],
             track_peaks,
             mics: {
-                let (mics, clipped) = input::mic_meters(shared);
+                let (mut mics, clipped) = input::mic_meters(shared);
                 if clipped && said_loud.is_none_or(|at: Instant| at.elapsed() >= MIC_LOUD_EVERY) {
                     said_loud = Some(Instant::now());
                     let _ = tx.send(Msg::Input(Input::MicClipped, None));
+                }
+                if let Some((track, pitch)) = readings.tuner()
+                    && let Some(mic) = mics.iter_mut().find(|m| m.track == track.0)
+                {
+                    mic.pitch = pitch;
                 }
                 mics
             },
@@ -4233,7 +4468,20 @@ fn telemetry_loop(
             lufs_short: readings.lufs_short(),
             lufs_integrated: readings.lufs_integrated(),
             true_peak: readings.true_peak(),
+            reference_spectrum: readings.reference_spectrum(),
+            folder_peaks,
         };
+        // round 13 P3: what a reference is made as loud as, now and then.
+        let lufs = readings.song_lufs();
+        if lufs != TELEMETRY_NO_VALUE
+            && song_lufs_told.is_none_or(|(told, at): (i16, Instant)| {
+                told.abs_diff(lufs) >= SONG_LUFS_STEP && at.elapsed() >= SONG_LUFS_EVERY
+            })
+        {
+            song_lufs_told = Some((lufs, Instant::now()));
+            let said = Input::SongLoudness(f32::from(lufs) / 100.0);
+            let _ = tx.send(Msg::Input(said, None));
+        }
         let fresh = hub.take_telemetry_fresh();
         if fresh || !last.as_ref().is_some_and(|l| l.same_readings(&now)) {
             now.encode_into(&mut bytes);
@@ -4287,14 +4535,23 @@ mod input;
 mod keys;
 #[cfg(test)]
 mod plug_tests;
+mod reference;
+#[cfg(test)]
+mod reference_tests;
 #[cfg(test)]
 mod shell_tests;
 #[cfg(test)]
+mod step_tests;
+#[cfg(test)]
 mod tests;
+mod ties;
+#[cfg(test)]
+mod ties_tests;
 mod typed;
 #[cfg(test)]
 mod typed_tests;
 #[cfg(test)]
 mod updates_tests;
+mod voicefx;
 #[cfg(test)]
 mod window_tests;

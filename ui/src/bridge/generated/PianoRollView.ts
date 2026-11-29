@@ -5,6 +5,7 @@ import type { MusicalScale } from "./MusicalScale";
 import type { PatternSampleView } from "./PatternSampleView";
 import type { PatternView } from "./PatternView";
 import type { QuantizeSettings } from "./QuantizeSettings";
+import type { VoiceView } from "./VoiceView";
 
 /**
  * The piano roll's own state, kept apart from `song` so that a new selection does not send
@@ -38,4 +39,12 @@ patterns: Array<PatternView>,
 /**
  * P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
  */
-patternSample: PatternSampleView | null, };
+patternSample: PatternSampleView | null, 
+/**
+ * `Some` when `ArrangeView::piano_roll_clip` is a vocal clip: its voice as blobs.
+ */
+voice: VoiceView | null, 
+/**
+ * W4 「1 音ずつ」 is on (`Command::SetStepInput`).
+ */
+stepInput: boolean, };

@@ -160,6 +160,10 @@ impl Catalog {
         &self.shelf
     }
 
+    pub fn set_settings(&mut self, shelf: ShelfSettings) {
+        self.shelf = shelf;
+    }
+
     // ---- SF2 ----
 
     /// The files that were there at the start.
@@ -420,6 +424,7 @@ impl Catalog {
                 .collect(),
             opened_sf2: self.opened_sf2.clone(),
             pack_missing,
+            favorites: Default::default(),
         }
     }
 }

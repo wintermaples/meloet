@@ -1,10 +1,10 @@
 <!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mock F7-Export, F-Export, F8-ExportCheck, F8-ExportClip, R11-Fit; round 12 F1).
-     Range, format, loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
+     Range, format, 「マスター」 of 「トラックごと」 (round 13 P4), loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
      When 「書き出す」 finds its files there already, Rust keeps the dialog and asks in the place of the check, with 「このまま書き出す」 (protocol 39).
      The content is a copy of Rust's export.dialog; the screen only sends intents.
      When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (R11-Fit). -->
 <script lang="ts">
-  import type { ExportChange, ExportDialogView, ExportFormat, ExportLoudness, ExportMidiTracks, ExportRange, ExportTail } from "../../bridge";
+  import type { ExportChange, ExportDialogView, ExportFormat, ExportLoudness, ExportMaster, ExportMidiTracks, ExportRange, ExportTail } from "../../bridge";
   import { movableDialog } from "../../lib/dialogMove";
   import ScrollArea from "../../lib/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
@@ -42,6 +42,10 @@
   const LOUDNESS_NAMES: [ExportLoudness, TextKey][] = [
     ["asIs", "export.loudnessAsIs"],
     ["match", "export.loudnessMatch"],
+  ];
+  const MASTER_NAMES: [ExportMaster, TextKey][] = [
+    ["without", "export.masterWithout"],
+    ["through", "export.masterThrough"],
   ];
   const TAILS: ExportTail[] = ["untilSilent", "off"];
   const TEXT_FIELDS: ["title" | "artist", TextKey][] = [
@@ -178,6 +182,18 @@
           </div>
         </section>
 
+        {#if !midi && dialog.range === "tracks"}
+          <!-- 「マスター」 (round 13 P4): whether each track's file goes through the master. -->
+          <section data-test="export-master">
+            <span class="label">{t("export.master")}</span>
+            <div class="choices">
+              {#each MASTER_NAMES as [m, name] (m)}
+                <Button test="export-master-{m}" on={dialog.master === m} onclick={() => set({ kind: "master", master: m })}>{t(name)}</Button>
+              {/each}
+            </div>
+          </section>
+        {/if}
+
         {#if midi}
           <!-- 「入れるトラック」 (spec 3 "MIDI export", spec 7 A-31). -->
           <section data-test="export-midi">
@@ -277,7 +293,7 @@
               {/if}
             {/each}
             {#if stopped}
-              <span class="stopped" data-test="export-stopped">
+              <span class="stopped" data-test="export-stopped" data-cut-off>
                 <span class="label">{t("export.stoppedPlugins")}</span>
                 <span class="rec">{stopped}</span>
                 <span class="label">{t("export.stoppedSkipped")}</span>

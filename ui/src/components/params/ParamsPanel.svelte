@@ -17,7 +17,9 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { stripName } from "../mixer/stripName";
+  import { metrics } from "../metrics.svelte";
+  import { shownRightWidth } from "../panes.svelte";
+  import { stripName, stripSlots } from "../mixer/stripName";
   import { formatName, soundNameText } from "../sounds";
   import { openShelf } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
@@ -43,7 +45,7 @@
 
   function slotView(song: SongView, at: InsertRef): InsertView | null {
     const { strip, slot } = at;
-    const slots = strip.kind === "master" ? song.master.slots : strip.kind === "return" ? song.returns[strip.bus === "a" ? 0 : 1].slots : song.tracks.find((x) => x.id === strip.id)?.slots;
+    const slots = stripSlots(song, strip);
     return slots?.[slot] ?? null;
   }
   const held = $derived(insert ? slotView(app.song, insert) : null);
@@ -84,7 +86,7 @@
   });
 </script>
 
-<aside class="panel" data-band="params" data-test="params">
+<aside class="panel" style:width="{metrics.scaled(shownRightWidth(current.state!.workspace.layout))}px" data-band="params" data-test="params">
   <button class="m-plain head m-focus-in" onclick={onfold} data-test="rail-fold">
     <span class="m-hi">▾</span>
     <span class="m-name">{t("band.params")}</span>
@@ -178,7 +180,6 @@
 
 <style>
   .panel {
-    width: var(--size-shelf);
     flex-shrink: 0;
     min-height: 0;
     display: flex;

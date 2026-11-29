@@ -11,10 +11,13 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use meloet_engine::ClipTable;
-use meloet_model::song::Clip;
-use meloet_model::{FileClock, TempoMap, Timeline, tempo_piece};
+use meloet_model::song::{Clip, ClipTake};
+use meloet_model::{
+    AudioTake, FileClock, PitchMethod, SourceTempo, TempoMap, Timeline, tempo_piece,
+};
 use meloet_stretch::{
-    PITCH_VERSION, Preset, RENDER_STEP, STRETCH_VERSION, Stretcher, TUNE_VERSION, Tune,
+    FIX_VERSION, Fix, PITCH_VERSION, PSOLA_VERSION, Preset, RENDER_STEP, STRETCH_VERSION,
+    Stretcher, TONALITY_LIMIT_HZ, TUNE_VERSION, Tune,
 };
 use sha2::{Digest, Sha256};
 
@@ -35,6 +38,9 @@ const FORMANT_BASE_HZ: Option<f32> = None;
 /// How the part that stretches is set up for a clip that is tuned (`Preset::for_tuning`),
 /// by its name in the key.
 const TUNE_PRESET: &str = "tune-120-20";
+/// How the stretcher is driven along a curve (`meloet_stretch::render_tuned`,
+/// `render_fixed`): another number when that changes.
+const CURVED_RECIPE: u32 = 2;
 
 /// 「音程を寄せる」 of a clip: the notes it is brought toward and how far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +87,10 @@ pub struct MadePlan {
     pub keep_formant: bool,
     /// `None`: the pitch is the same all along the clip.
     pub tune: Option<TunePlan>,
+    /// 「音程を直す」 of the take, in frames of the file at `sample_rate`; empty for none.
+    pub fixes: Vec<Fix>,
+    /// 「作り方」 of the clip.
+    pub method: PitchMethod,
 }
 
 impl MadePlan {
@@ -102,12 +112,12 @@ impl MadePlan {
     /// The part that stretches, set up for this plan with `channels` channels.
     pub fn stretcher(&self, channels: usize) -> Result<Stretcher, meloet_stretch::Error> {
         let rate = self.sample_rate as f32;
-        let preset = match self.tune {
-            Some(_) => Preset::for_tuning(rate),
-            None => PRESET.0,
+        let preset = match self.tune.is_some() || !self.fixes.is_empty() {
+            true => Preset::for_tuning(rate),
+            false => PRESET.0,
         };
         let mut stretcher = Stretcher::new(channels, rate, preset)?;
-        stretcher.set_transpose_semitones(self.semitones, None);
+        stretcher.set_transpose_semitones(self.semitones, Some(TONALITY_LIMIT_HZ / rate));
         if self.keep_formant {
             stretcher.set_formant_factor(1.0, true);
             if let Some(hz) = FORMANT_BASE_HZ {
@@ -115,6 +125,23 @@ impl MadePlan {
             }
         }
         Ok(stretcher)
+    }
+
+    /// The first frame of the file, for a plan that is made by the voice's own engine
+    /// (`meloet_stretch::render_voice`) and not by the stretcher: 「音程を寄せる」 or 「音程を
+    /// 直す」 of a clip that plays its file at the file's own speed. A clip that is moved as
+    /// a whole as well is among them while 「声の感じを保つ」 is on: the engine moves the
+    /// voiced parts by all of it and keeps the character. With it off the character is to
+    /// move with the pitch, which only the stretcher does. 「なめらか（Stretch）」 of 「作り方」
+    /// leaves every clip to the stretcher.
+    pub fn voice_frame(&self) -> Option<i64> {
+        let curved = self.tune.is_some() || !self.fixes.is_empty();
+        let kept = self.semitones == 0.0 || self.keep_formant;
+        let psola = self.method == PitchMethod::Psola;
+        match self.place {
+            Place::Straight { file_frame } if curved && kept && psola => Some(file_frame),
+            _ => None,
+        }
     }
 
     /// What `meloet_stretch::render_tuned` is told for a tuned plan: the voice is brought
@@ -138,6 +165,33 @@ impl Digest32 {
     fn int(&mut self, n: i64) {
         self.0.update(n.to_le_bytes());
     }
+}
+
+/// The tempo the audio of `shown` (a take of `clip`) was played to, when the clip stretches it
+/// in time: it follows the song's tempo, and the song's tempo under it is another one.
+fn stretched_by<'a>(
+    timeline: &Timeline,
+    clip: &Clip,
+    shown: &'a ClipTake<AudioTake>,
+) -> Option<&'a SourceTempo> {
+    let follow = clip.takes.shape()?.follow;
+    let zero = clip.zero(shown);
+    let take_ticks = u64::try_from(clip.end as i64 - zero).unwrap_or(0);
+    // Audio that was played to the song's own tempo is where it belongs already.
+    (shown.take.sync.as_ref())
+        .filter(|sync| follow && !sync.is_the_songs(timeline, zero, take_ticks))
+}
+
+/// Whether the voice's own engine can make the pitch of the shown take of `clip` as it is
+/// now (「声向き（PSOLA）」 of 「作り方」 can be chosen): a vocal clip that plays its file at the
+/// file's own speed and, moved as a whole, keeps 「声の感じを保つ」 on. As
+/// [`MadePlan::voice_frame`] says for a plan of a clip that is tuned or fixed.
+pub fn voice_usable(timeline: &Timeline, clip: &Clip) -> bool {
+    let (Some(shown), Some(shape)) = (clip.active_audio(), clip.takes.shape()) else {
+        return false;
+    };
+    let pitched = shape.semitones != 0 || shape.cents != 0;
+    stretched_by(timeline, clip, shown).is_none() && (!pitched || shape.keep_formant)
 }
 
 /// What to make for `clip`, whose plain audio the read-ahead thread plays as `feed`, with
@@ -179,17 +233,25 @@ pub fn plan_take(
             strength: tune.strength,
         }
     });
-    let take_ticks = u64::try_from(clip.end as i64 - zero).unwrap_or(0);
-    // Audio that was played to the song's own tempo is where it belongs already.
-    let sync = (take.sync.as_ref())
-        .filter(|sync| shape.follow && !sync.is_the_songs(timeline, zero, take_ticks));
+    let sync = stretched_by(timeline, clip, shown);
     let frames = feed.end.saturating_sub(feed.start);
-    if (!pitched && sync.is_none() && tune.is_none()) || frames == 0 {
+    let fixed = !take.fixes.is_empty();
+    if (!pitched && sync.is_none() && tune.is_none() && !fixed) || frames == 0 {
         return None;
     }
     // The formant step does nothing while the pitch stays.
-    let keep_formant = shape.keep_formant && (pitched || tune.is_some());
+    let keep_formant = shape.keep_formant && (pitched || tune.is_some() || fixed);
+    let semitones = f32::from(shape.semitones) + f32::from(shape.cents) / 100.0;
     let rate = f64::from(sample_rate);
+    let to_rate = rate / f64::from(take.source.sample_rate.max(1));
+    let fixes: Vec<Fix> = (take.fixes.iter())
+        .map(|f| Fix {
+            from: f.from as f64 * to_rate,
+            to: f.to as f64 * to_rate,
+            semitones: f32::from(f.cents) / 100.0,
+            flatten: f32::from(f.flatten) / 100.0,
+        })
+        .collect();
 
     let mut key = Digest32(Sha256::new());
     key.bytes(b"meloet made audio");
@@ -205,6 +267,19 @@ pub fn plan_take(
     key.int(i64::from(shape.semitones));
     key.int(i64::from(shape.cents));
     key.int(i64::from(keep_formant));
+    // The voice's own engine makes it (as `MadePlan::voice_frame` says): it keeps the
+    // character of the voice whatever the clip says. 「作り方」 is in the key through the
+    // engine it chooses (`psola` or `curved` below): the sound is made again only where the
+    // engine changes.
+    let voice = sync.is_none()
+        && (tune.is_some() || fixed)
+        && (semitones == 0.0 || keep_formant)
+        && shape.method == PitchMethod::Psola;
+    // Only a transposed clip the stretcher makes has this in its key.
+    if pitched && !voice {
+        key.bytes(b"tonality");
+        key.int(i64::from(TONALITY_LIMIT_HZ.to_bits()));
+    }
     let place = match sync {
         None => {
             key.bytes(b"straight");
@@ -245,6 +320,18 @@ pub fn plan_take(
     };
     // Only a tuned clip has these in its key: the key of every other clip is what it was.
     // The notes and not the scale's name: two scales of the same notes are the same audio.
+    if tune.is_some() || fixed {
+        match voice {
+            true => {
+                key.bytes(b"psola");
+                key.int(i64::from(PSOLA_VERSION));
+            }
+            false => {
+                key.bytes(b"curved");
+                key.int(i64::from(CURVED_RECIPE));
+            }
+        }
+    }
     if let Some(tune) = &tune {
         key.bytes(b"tune");
         key.bytes(TUNE_PRESET.as_bytes());
@@ -252,6 +339,21 @@ pub fn plan_take(
         key.int(i64::from(TUNE_VERSION));
         key.int((0..12).fold(0, |bits, n| bits | (i64::from(tune.scale[n]) << n)));
         key.int(i64::from(tune.strength));
+    }
+    // And only a take with fixes these.
+    if fixed {
+        key.bytes(b"fix");
+        key.bytes(TUNE_PRESET.as_bytes());
+        key.int(i64::from(PITCH_VERSION));
+        key.int(i64::from(FIX_VERSION));
+        key.int(i64::from(take.source.sample_rate));
+        key.int(take.fixes.len() as i64);
+        for f in &take.fixes {
+            key.int(f.from as i64);
+            key.int(f.to as i64);
+            key.int(i64::from(f.cents));
+            key.int(i64::from(f.flatten));
+        }
     }
     Some(MadePlan {
         key: key.0.finalize().into(),
@@ -264,9 +366,11 @@ pub fn plan_take(
         frames,
         place,
         file_end: feed.file_end,
-        semitones: f32::from(shape.semitones) + f32::from(shape.cents) / 100.0,
+        semitones,
         keep_formant,
         tune,
+        fixes,
+        method: shape.method,
     })
 }
 

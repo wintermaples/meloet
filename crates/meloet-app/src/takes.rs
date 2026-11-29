@@ -19,6 +19,16 @@ pub fn take_notes(id: u32, core: State<'_, Arc<dyn CoreHandle>>) -> Result<Respo
         .ok_or_else(|| format!("no take {id}"))
 }
 
+/// The voice binary of a vocal take (round 13, V5): its pitch and its blobs. An error while
+/// the pitch is not found yet (`VoiceState::Ready` says when it is) and for a take that is
+/// not in the song now.
+#[tauri::command]
+pub fn voice_pitch(take: u32, core: State<'_, Arc<dyn CoreHandle>>) -> Result<Response, String> {
+    core.voice_pitch(take)
+        .map(Response::new)
+        .ok_or_else(|| format!("no voice of take {take}"))
+}
+
 /// The point binary of a lane. A lane that is not in the song now is an error, as for takes.
 #[tauri::command]
 pub fn lane(lane_id: u32, core: State<'_, Arc<dyn CoreHandle>>) -> Result<Response, String> {

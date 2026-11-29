@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::automation::{AutoTarget, drop_orphan_lanes, lower_volume_points};
 use crate::edit::{Edit, EditError, Ids, track_index, with_instrument};
 use crate::effects::{EffectKind, delay, reverb};
+use crate::folders::{Folder, FolderId};
 use crate::history::StepKind;
 use crate::instrument::{InstrumentGroup, PluginRef};
 use crate::song::{Doc, Track};
@@ -175,6 +176,13 @@ pub struct Insert {
     effect: InsertEffect,
     /// 「とばす」 (spec 3, 13-A): the sound passes the slot by. The values stay.
     pub bypassed: bool,
+    /// 「何の音で下げるか」 (spec 3, round 13 P2): the track whose sound after its fader the
+    /// compressor or the gate of a track listens to, to know how far to bring its own sound
+    /// down. `None`: its own sound, 「このトラック」. Only [`EffectKind::takes_key`] effects on
+    /// a track have one ([`set_key`]).
+    pub key: Option<TrackId>,
+    /// A voice preset put it (round 13, V3, `crate::voice`): another preset replaces it.
+    pub voice: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -193,6 +201,8 @@ impl Insert {
                 values: kind.params().iter().map(|p| p.default).collect(),
             },
             bypassed: false,
+            key: None,
+            voice: false,
         }
     }
 
@@ -201,6 +211,8 @@ impl Insert {
             id,
             effect: InsertEffect::Plugin(plugin),
             bypassed: false,
+            key: None,
+            voice: false,
         }
     }
 
@@ -330,6 +342,9 @@ pub enum StripId {
     Track(TrackId),
     Return(Bus),
     Master,
+    // round 13 P1
+    /// The bus of a folder.
+    Folder(FolderId),
 }
 
 /// The sends of a track that is new (spec 3 Y9): piano and keys, pads and strings, and
@@ -380,6 +395,7 @@ impl Doc {
             StripId::Track(id) => self.track(id).map(|t| &t.channel),
             StripId::Return(bus) => Some(&self.returns[bus.index()].channel),
             StripId::Master => Some(&self.master),
+            StripId::Folder(id) => self.folder(id).map(|f| &f.channel),
         }
     }
 
@@ -413,6 +429,13 @@ fn with_channel(
             let mut master = Channel::clone(&doc.master);
             change(&mut master)?;
             new.master = Arc::new(master);
+        }
+        StripId::Folder(id) => {
+            let at =
+                (doc.folders.iter().position(|f| f.id == id)).ok_or(EditError::NoSuchFolder)?;
+            let mut folder = Folder::clone(&doc.folders[at]);
+            change(&mut folder.channel)?;
+            new.folders[at] = Arc::new(folder);
         }
     }
     Ok(new)
@@ -770,6 +793,13 @@ pub fn remove_missing(doc: &Doc, missing: Missing) -> Result<Edit, EditError> {
         empty(&mut master);
         new.master = Arc::new(master);
     }
+    for slot in &mut new.folders {
+        if slot.channel.inserts.iter().any(held) {
+            let mut folder = Folder::clone(slot);
+            empty(&mut folder.channel);
+            *slot = Arc::new(folder);
+        }
+    }
     if tracks + inserts == 0 {
         return Err(EditError::Unchanged);
     }
@@ -885,6 +915,10 @@ pub fn toggle_return_mute(doc: &Doc, bus: Bus) -> Edit {
         step: StepKind::MuteReturn { bus, muted },
     }
 }
+
+mod keys;
+pub(crate) use keys::forget_key;
+pub use keys::{can_listen, depends_on, drop_bad_keys, set_key};
 
 #[cfg(test)]
 mod tests;

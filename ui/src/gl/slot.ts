@@ -64,7 +64,7 @@ export interface GridLine {
 }
 
 /** `ret`: the return strip of send A or B (mixer). `mic`: what comes into a vocal track (`TrackView.id`), before its fader. */
-export type MeterSource = "master" | { track: number } | { ret: "a" | "b" } | { mic: number };
+export type MeterSource = "master" | { track: number } | { ret: "a" | "b" } | { mic: number } | { folder: number };
 
 /** What a "paint" slot gets besides its box. */
 export interface PaintContext {
@@ -98,9 +98,10 @@ export type GlSlot =
   | { kind: "meter"; source: MeterSource; gap: number; vertical?: boolean; mic?: { peakDb: number } }
   /**
    * The master's sound from low to high (E7): the telemetry's 24 bands as standing bars, one device pixel apart.
-   * `color`: every bar in it (M3, 「仕上げのメーター」); else the track colors of the top band.
+   * `color`: every bar in it (M3, 「仕上げのメーター」); else the track colors of the top band. `reference` (P3, the top band):
+   * while the 「参考曲」 toggle is on, the reference's bands as a mark over each bar.
    */
-  | { kind: "spectrum"; color?: ColorName }
+  | { kind: "spectrum"; color?: ColorName; reference?: boolean }
   /** M3: the short-term loudness of the master (the telemetry's `lufsShort`) as one bar growing to the right, on the meters' scale. */
   | { kind: "loudness" }
   /** Bar lines of the arrange area. `barPx` and `firstBarX` are CSS px. `beats` > 1: beat lines too, that many to a bar. */

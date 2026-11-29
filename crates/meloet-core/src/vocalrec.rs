@@ -32,7 +32,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use meloet_engine::{FrameClock, InputBlock, InputMeters, InputRingReader, TransportClock};
-use meloet_model::{NewAudioTake, TempoMap};
+use meloet_model::{
+    Doc, Edit, EditError, NewAudioTake, RecordingAdded, TempoMap, VocalRecording,
+    add_punch_vocal_recordings, add_vocal_recordings,
+};
 use meloet_protocol::RecordFormat;
 use serde::{Deserialize, Serialize};
 
@@ -1070,6 +1073,10 @@ pub struct Marks {
     pub roll: Option<(f64, f64)>,
     /// The file's frame each further lap begins with, the song at the loop's start.
     pub laps: Vec<f64>,
+    /// 「録音の範囲」 of a recording with 「パンチ」, `[start, end)`: the takes hold only what
+    /// was sung inside it. The file holds the whole recording.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub punch: Option<(u64, u64)>,
 }
 
 /// The takes of one file, a take for every lap that has frames. `stop`: the tick and the lap
@@ -1095,6 +1102,8 @@ pub fn takes_from(
             (0, _) | (_, None) => (roll_frame, roll_tick, marks.from),
             (n, Some((loop_start, _))) => (marks.laps[n - 1], loop_start as f64, loop_start),
         };
+        let (punch_start, punch_end) = marks.punch.unwrap_or((0, u64::MAX));
+        start = start.max(punch_start);
         let anchor_sec = map.seconds_at(anchor_tick);
         let frame_of = |tick: f64| anchor_frame + (map.seconds_at(tick) - anchor_sec) * rate;
         let tick_of = |frame: f64| map.tick_at(anchor_sec + (frame - anchor_frame) / rate);
@@ -1110,7 +1119,7 @@ pub fn takes_from(
             (None, end) => end.unwrap_or(u64::MAX),
         };
         let file_end = tick_of(file_frames as f64).floor().max(0.0) as u64;
-        let end = wanted_end.min(file_end);
+        let end = wanted_end.min(file_end).min(punch_end);
         if end <= start || first_frame >= file_frames {
             continue;
         }
@@ -1126,6 +1135,25 @@ pub fn takes_from(
         });
     }
     takes
+}
+
+/// Puts the takes [`takes_from`] made of `marks` into the song: a recording with 「パンチ」
+/// replaces what its range held (`meloet_model::add_punch_vocal_recordings`), any other is
+/// merged with the clips it overlaps.
+pub fn add_takes(
+    doc: &Doc,
+    recordings: Vec<VocalRecording>,
+    marks: &Marks,
+) -> Result<(Edit, Vec<RecordingAdded>), EditError> {
+    match marks.punch {
+        Some((_, end)) => {
+            let end = marks
+                .loop_range
+                .map_or(end, |(_, loop_end)| end.min(loop_end));
+            add_punch_vocal_recordings(doc, recordings, end)
+        }
+        None => add_vocal_recordings(doc, recordings, None),
+    }
 }
 
 // ---- the note about the recording going on ----
@@ -1217,5 +1245,7 @@ pub fn read_note(state_dir: &Path) -> Option<RecNote> {
     }
 }
 
+#[cfg(test)]
+mod punch_tests;
 #[cfg(test)]
 mod tests;

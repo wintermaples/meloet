@@ -32,6 +32,7 @@ fn big_song() -> Song {
             automation: Vec::new(),
             arp: Default::default(),
             knobs: Default::default(),
+            voice: None,
         }));
     }
     let take = |origin: u64, notes: usize, step: u64| NewTake {

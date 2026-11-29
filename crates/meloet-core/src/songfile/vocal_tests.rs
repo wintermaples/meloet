@@ -35,6 +35,7 @@ pub(super) fn vocal_song() -> Song {
             first_frame,
             frames: 240_000,
             sync,
+            fixes: Vec::new(),
         })
     };
     let plain = Some(SourceTempo {
@@ -81,6 +82,7 @@ pub(super) fn vocal_song() -> Song {
         cents: 15,
         keep_formant: false,
         tune: None,
+        method: PitchMethod::Psola,
     };
     let keys = Track::clone(&song.doc.tracks[0]);
     song.doc.tracks.push(Arc::new(Track {
@@ -415,6 +417,39 @@ fn the_stretching_and_the_pitch_of_a_clip_come_back() {
 }
 
 #[test]
+fn the_pitch_method_is_written_only_when_it_is_stretch() {
+    let mut song = vocal_song();
+    song.doc = meloet_model::set_clip_pitch_method(&song.doc, ClipId(42), PitchMethod::Stretch)
+        .unwrap()
+        .doc;
+    let bytes = encode(&song);
+    assert_eq!(decode(&bytes).unwrap(), song);
+    let mut v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["version"], 7);
+    let clips = &v["song"]["tracks"][1]["clips"];
+    assert_eq!(clips[1]["shape"]["pitchMethod"], "stretch");
+    // At 「声向き（PSOLA）」 the shape is written as before.
+    assert_eq!(clips[0]["shape"].get("pitchMethod"), None);
+
+    // What is not understood reads as 「声向き（PSOLA）」.
+    let method = |v: &Value| {
+        let song = decode(&serde_json::to_vec(v).unwrap()).unwrap();
+        let (_, clip) = song.doc.clip(ClipId(42)).unwrap();
+        clip.takes.shape().unwrap().method
+    };
+    for (written, read) in [
+        (json!("psola"), PitchMethod::Psola),
+        (json!("stretch"), PitchMethod::Stretch),
+        (json!("phase"), PitchMethod::Psola),
+        (json!(3), PitchMethod::Psola),
+        (json!(null), PitchMethod::Psola),
+    ] {
+        v["song"]["tracks"][1]["clips"][1]["shape"]["pitchMethod"] = written;
+        assert_eq!(method(&v), read);
+    }
+}
+
+#[test]
 fn a_lane_of_an_instrument_on_a_vocal_track_is_left_out() {
     let mut v = vocal_json();
     v["song"]["tracks"][1]["automation"] = json!([
@@ -426,4 +461,69 @@ fn a_lane_of_an_instrument_on_a_vocal_track_is_left_out() {
     let targets: Vec<AutoTarget> = lanes.iter().map(|l| l.target).collect();
     assert_eq!(targets, [AutoTarget::Volume]);
     song.doc.check_lanes().unwrap();
+}
+
+#[test]
+fn the_fixes_of_a_take_come_back_and_a_take_without_is_written_as_before() {
+    let fixes = vec![
+        BlobFix {
+            from: 2_000,
+            to: 9_000,
+            cents: -100,
+            flatten: 0,
+        },
+        BlobFix {
+            from: 9_000,
+            to: 5_000_000_000,
+            cents: 0,
+            flatten: 60,
+        },
+    ];
+    let mut song = vocal_song();
+    let mut track = Track::clone(&song.doc.tracks[1]);
+    let mut clip = Clip::clone(&track.clips[2]);
+    let ClipTakes::Vocal { takes, .. } = &mut clip.takes else {
+        unreachable!()
+    };
+    takes[0].take = Arc::new(AudioTake {
+        fixes: fixes.clone(),
+        ..AudioTake::clone(&takes[0].take)
+    });
+    track.clips[2] = Arc::new(clip);
+    song.doc.tracks[1] = Arc::new(track);
+
+    let back = decode(&encode(&song)).unwrap();
+    assert_eq!(back, song);
+    assert_eq!(
+        back.doc.tracks[1].clips[2].takes.vocal()[0].take.fixes,
+        fixes
+    );
+    let v: Value = serde_json::from_slice(&encode(&song)).unwrap();
+    let takes = v["audioTakes"].as_array().unwrap();
+    let fixed: Vec<&Value> = takes.iter().filter(|t| t.get("fixes").is_some()).collect();
+    assert_eq!(fixed.len(), 1);
+    assert_eq!(
+        fixed[0]["fixes"],
+        json!([[2_000, 9_000, -100, 0], [9_000, 5_000_000_000u64, 0, 60]])
+    );
+    // No fixes: the take is written as before round 13, and a file from before reads.
+    assert!(
+        vocal_json()["audioTakes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t.get("fixes").is_none())
+    );
+
+    // Fixes that cannot be are none; the take and the song still read.
+    let at = takes.iter().position(|t| t.get("fixes").is_some()).unwrap();
+    let mut v = v.clone();
+    v["audioTakes"][at]["fixes"] = json!([[9_000, 2_000, -100, 0]]);
+    let song = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
+    assert!(
+        song.doc.tracks[1].clips[2].takes.vocal()[0]
+            .take
+            .fixes
+            .is_empty()
+    );
 }

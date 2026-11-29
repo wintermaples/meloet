@@ -39,7 +39,7 @@
         <span class="m-lbl">{t("mixer.flow")}</span>
         <span class="m-spacer"></span>
         <MuteSetsButton />
-        <span class="m-lbl">{t("mixer.meterUnit")} <span class="m-num" use:term={"dB"}>{t("mixer.db")}</span></span>
+        <span class="m-lbl unit" data-cut-off>{t("mixer.meterUnit")} <span class="m-num" use:term={"dB"}>{t("mixer.db")}</span></span>
       {:else if band === "history"}
         <HistoryHead />
       {/if}
@@ -68,6 +68,14 @@
     background: var(--color-gray-4);
     border-bottom: var(--line-hair) solid var(--color-gray-6);
     white-space: nowrap;
+  }
+  /* Where the head is too narrow (scaled up), the unit is the part cut off, at the band's edge as before (its padding
+     takes the head's). */
+  .unit {
+    min-width: 0;
+    overflow: hidden;
+    margin-right: calc(-1 * var(--space-3));
+    padding-right: var(--space-3);
   }
   /* The pressable part starts at the left end of the band. States follow the button in spec 2 (border drawn inside). */
   .fold {

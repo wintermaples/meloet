@@ -57,6 +57,11 @@ fn sample_timeline() -> TimelineView {
         selected: Some(TimelineRef::Marker { id: 4 }),
         renaming: Some(4),
         open: true,
+        lyrics: vec![LyricView {
+            id: 9,
+            tick: 2 * BAR,
+            text: "きみのこえがとどくまで".into(),
+        }],
     }
 }
 
@@ -170,6 +175,8 @@ pub(super) fn sample_state() -> AppState {
                     octaves: 2,
                     hold: true,
                 },
+                monitor_effects: None,
+                voice: None,
             }],
             returns: [
                 ReturnView {
@@ -224,6 +231,13 @@ pub(super) fn sample_state() -> AppState {
                 name: "サビ".into(),
                 as_now: true,
             }],
+            punch_range: Some(TickSpan {
+                start: 7_680,
+                end: 15_360,
+            }),
+            punch_on: true,
+            knob_ties: Vec::new(),
+            folders: Vec::new(),
         },
         timeline: sample_timeline(),
         transport: TransportView {
@@ -250,6 +264,12 @@ pub(super) fn sample_state() -> AppState {
             click_sound: ClickSound::Cowbell,
             click_when: ClickWhen::RecordingOnly,
             can_keep_played: true,
+            reference: ReferenceView {
+                file: Some("好きな曲.flac".into()),
+                state: ReferenceState::Ready,
+                on: true,
+                gain_db: Some(-3.1),
+            },
         },
         arrange: ArrangeView {
             selected_clips: vec![4, 9],
@@ -290,6 +310,8 @@ pub(super) fn sample_state() -> AppState {
                 id: "eightBeat".into(),
                 playing: None,
             }),
+            voice: None,
+            step_input: false,
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -310,6 +332,11 @@ pub(super) fn sample_state() -> AppState {
                 right_open: vec![Band::Shelf],
                 right_front: Some(Band::Shelf),
                 show_back_hint: false,
+                lyrics_lane: true,
+                lyrics_strip: false,
+                lower_smallest: vec![292.0],
+                right_width: 320.0,
+                right_width_max: 576.0,
             },
             settings: None,
             chooser: None,
@@ -337,6 +364,9 @@ pub(super) fn sample_state() -> AppState {
             language: Language::Ja,
             mono_listen: true,
             spectrum: true,
+            lyrics_lane: false,
+            lyrics_big: true,
+            tuner: false,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -374,6 +404,7 @@ pub(super) fn sample_state() -> AppState {
             }],
             opened_sf2: Some("FluidR3_GM.sf2".into()),
             pack_missing: false,
+            favorites: PluginFavoritesView::default(),
         },
         shelf: ShelfView {
             mode: ShelfMode::Replace { track: 7 },
@@ -414,6 +445,7 @@ pub(super) fn sample_state() -> AppState {
                 tracks: 2,
             }],
             not_yet: Vec::new(),
+            picked_favorite: None,
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -427,6 +459,7 @@ pub(super) fn sample_state() -> AppState {
                 preset: Some(PresetRef::Factory {
                     id: "smallRoom".into(),
                 }),
+                key_choices: None,
             })),
             clips: None,
         },
@@ -449,6 +482,7 @@ pub(super) fn sample_state() -> AppState {
                 value: DEFAULT_FIXED_VELOCITY,
             },
             typed_keys: false,
+            knob_learning: None,
         },
         outputs: OutputsView {
             list: vec![EndpointView {
@@ -552,12 +586,17 @@ fn sample_telemetry() -> Telemetry {
                 peak: [0.375, 0.375],
                 clipped: false,
                 stereo: false,
+                pitch: Some(MicPitch {
+                    note: 69,
+                    cents: -12,
+                }),
             },
             MicMeter {
                 track: 0x0a0b_0c0d,
                 peak: [1.25, 0.03125],
                 clipped: true,
                 stereo: true,
+                pitch: None,
             },
         ],
         seq: 0x0102_0304,
@@ -586,6 +625,8 @@ fn sample_telemetry() -> Telemetry {
         lufs_short: -1320,
         lufs_integrated: TELEMETRY_NO_VALUE,
         true_peak: -140,
+        reference_spectrum: None,
+        folder_peaks: Vec::new(),
     }
 }
 
@@ -1454,7 +1495,8 @@ fn state_json_is_camel_case_and_round_trips() {
                             "section": "notOnBars"}],
                "selected": {"kind": "marker", "id": 4},
                "renaming": 4,
-               "open": true})
+               "open": true,
+               "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}]})
     );
     assert_eq!(v["state"]["song"]["tracks"][0]["id"], 7);
     assert_eq!(v["state"]["song"]["tracks"][0]["number"], 1);
@@ -1476,7 +1518,7 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": []})
+               "notYet": [], "pickedFavorite": null})
     );
     assert_eq!(
         v["state"]["library"],
@@ -1488,7 +1530,8 @@ fn state_json_is_camel_case_and_round_trips() {
                             "key": SURGE_LV2,
                             "formats": [{"format": "vst3", "key": SURGE_VST3},
                                         {"format": "lv2", "key": SURGE_LV2}]}],
-               "openedSf2": "FluidR3_GM.sf2", "packMissing": false})
+               "openedSf2": "FluidR3_GM.sf2", "packMissing": false,
+               "favorites": {"categories": [], "list": []}})
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],
@@ -1503,7 +1546,7 @@ fn state_json_is_camel_case_and_round_trips() {
     assert_eq!(
         track["slots"],
         json!([null, {"id": 12, "effect": {"kind": "builtin", "effect": "compressor"},
-                      "bypassed": false},
+                      "bypassed": false, "key": null},
                null, null])
     );
     assert_eq!(
@@ -1513,7 +1556,10 @@ fn state_json_is_camel_case_and_round_trips() {
     assert_eq!(track["standIn"], json!(null));
     assert_eq!(track["drumKeys"], json!(null));
     assert_eq!(track["keyNames"], json!(null));
-    let slot = |id: u32, effect: &str| json!({"id": id, "effect": {"kind": "builtin", "effect": effect}, "bypassed": false});
+    let slot = |id: u32, effect: &str| {
+        json!({"id": id, "effect": {"kind": "builtin", "effect": effect}, "bypassed": false,
+               "key": null})
+    };
     assert_eq!(
         v["state"]["song"]["returns"],
         json!([{"gainDb": 0.0, "pan": 0, "muted": false,
@@ -1582,7 +1628,8 @@ fn state_json_is_camel_case_and_round_trips() {
                             "align": "start"},
                "clipboardNotes": 0,
                "patterns": [{"id": "eightBeat", "group": "basic", "bars": 1}],
-               "patternSample": {"id": "eightBeat", "playing": null}})
+               "patternSample": {"id": "eightBeat", "playing": null},
+               "voice": null, "stepInput": false})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],
@@ -2220,12 +2267,13 @@ fn added_things_json_shape() {
                 state: PluginState::Missing,
             }),
             bypassed: true,
+            key: None,
         })
         .unwrap(),
         json!({"id": 9,
                "effect": {"kind": "plugin", "key": "clap:org.example.verb", "name": "Some Verb",
                           "format": null, "state": "missing"},
-               "bypassed": true}),
+               "bypassed": true, "key": null}),
     );
     check(
         serde_json::to_value([
@@ -3220,7 +3268,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b.len(), 124 + 8 * 2 + 16 * 2);
     assert_eq!(b.len(), t.encoded_len());
     assert_eq!(b[0], 1, "kind");
-    assert_eq!(b[1], 5, "version");
+    assert_eq!(b[1], 6, "version");
     assert_eq!(b[2..4], 2u16.to_le_bytes(), "track count");
     assert_eq!(b[4..8], [0x04, 0x03, 0x02, 0x01], "seq, little-endian");
     assert_eq!(b[8..16], 123_456_789_012_345u64.to_le_bytes(), "sent time");
@@ -3247,7 +3295,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[80..84], 0.0f32.to_le_bytes(), "return B left");
     assert_eq!(b[84..88], 2.0f32.to_le_bytes(), "return B right");
     assert_eq!(b[88..90], 2u16.to_le_bytes(), "mic count");
-    assert_eq!(b[90..92], [0, 0], "spare");
+    assert_eq!(b[90..92], [0, 0], "folder count (round 13 P1)");
     assert_eq!(b[92..94], (-1320i16).to_le_bytes(), "short-term loudness");
     assert_eq!(b[94..96], [0x00, 0x80], "integrated loudness: none");
     assert_eq!(b[96..98], (-140i16).to_le_bytes(), "true peak");
@@ -3263,7 +3311,11 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[140..144], 6u32.to_le_bytes(), "mic 1 track");
     assert_eq!(b[144..148], 0.375f32.to_le_bytes(), "mic 1 left");
     assert_eq!(b[148..152], 0.375f32.to_le_bytes(), "mic 1 right");
-    assert_eq!(b[152..156], [0, 0, 0, 0], "mic 1 flags and spare");
+    assert_eq!(
+        b[152..156],
+        [0b100, 69, (-12i8) as u8, 0],
+        "mic 1: a pitch, A4 −12"
+    );
     assert_eq!(b[156..160], [0x0d, 0x0c, 0x0b, 0x0a], "mic 2 track");
     assert_eq!(b[160..164], 1.25f32.to_le_bytes(), "mic 2 left");
     assert_eq!(b[164..168], 0.03125f32.to_le_bytes(), "mic 2 right");
@@ -3494,7 +3546,7 @@ fn write_fixtures_for_the_ui() {
     let hundredths = |v: i16| (v != TELEMETRY_NO_VALUE).then(|| f64::from(v) / 100.0);
     let tr = t.transport.unwrap();
     write(
-        "telemetry-v5",
+        "telemetry-v6",
         &bytes,
         json!({
             "seq": t.seq,
@@ -3522,6 +3574,7 @@ fn write_fixtures_for_the_ui() {
             "mics": t.mics.iter().map(|m| json!({
                 "track": m.track, "peak": m.peak.map(f64::from),
                 "clipped": m.clipped, "stereo": m.stereo,
+                "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
             })).collect::<Vec<_>>(),
             "masterReductionDb": f64::from(t.master_reduction) / 10.0,
             "spectrum": t.spectrum,
@@ -4014,7 +4067,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 105);
+    assert_eq!(kinds.len(), 127);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

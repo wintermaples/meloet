@@ -50,7 +50,7 @@ describe("protocol 17 shape", () => {
   it("version is 23 (after 22). In a new song, 「あとから入れたもの」 is empty and nothing is missing", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(26);
     const s = fakeState();
-    expect(s.library).toEqual({ sf2: [], plugins: [], openedSf2: null, packMissing: false });
+    expect(s.library).toEqual({ sf2: [], plugins: [], openedSf2: null, packMissing: false, favorites: { categories: [], list: [] } });
     expect(s.workspace.fileDrop).toBeNull();
     expect(s.shelf.missing).toEqual([]);
     expect(s.shelf.favoriteEffects).toEqual([
@@ -61,7 +61,7 @@ describe("protocol 17 shape", () => {
     const t = s.song.tracks[0]!;
     expect([t.sound, t.standIn, t.drumKeys]).toEqual([{ kind: "builtin", instrument: "grandPiano" }, null, null]);
     expect(t.slots).toEqual([null, null, null, null]);
-    expect(s.song.master.slots[0]).toEqual({ id: 3, effect: { kind: "builtin", effect: "limiter" }, bypassed: false });
+    expect(s.song.master.slots[0]).toEqual({ id: 3, effect: { kind: "builtin", effect: "limiter" }, bypassed: false, key: null });
   });
 
   it("heading order follows spec 3 (16 SF2 families + drum kits, the kinds of 14-A)", () => {

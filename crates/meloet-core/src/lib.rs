@@ -25,15 +25,19 @@ mod patterns;
 pub mod pcm;
 pub mod peaks;
 pub mod play;
+pub mod plugin_favorites;
 pub mod plugins;
 pub mod presets;
 pub mod readahead;
 pub mod recent;
 pub mod recovery;
+// round 13 P3
+pub mod reference;
 #[cfg(test)]
 mod seen;
 mod service;
 pub mod settings;
+pub mod settings_file;
 pub mod sf2store;
 pub mod songfile;
 mod sounds;
@@ -41,6 +45,7 @@ pub mod state;
 pub mod tooloud;
 pub mod updates;
 pub mod vocalrec;
+pub mod voice;
 
 pub use hub::{MessageSink, TelemetrySink};
 pub use service::{Core, CoreOptions, MadeCounts, ShellRequest, ShellSink};

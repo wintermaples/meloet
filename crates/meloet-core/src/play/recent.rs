@@ -416,6 +416,12 @@ impl Play {
     /// What the engine says was played outside a recording. `held`: what is held now, after
     /// all of it.
     pub fn played(&mut self, items: &[Played], mut held: HeldNow) {
+        // What 「1 音ずつ」 wrote is in the song already.
+        if self.step_input_on() {
+            self.recent.forget();
+            self.recent.lost_track();
+            return;
+        }
         let around = self.around();
         // The keys held on a track with an arpeggio are not what is said as played (its
         // notes are, each with its own end): none of them counts as down.

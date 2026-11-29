@@ -1,16 +1,16 @@
-// Telemetry binary, version 5, little-endian. The layout is fixed in
+// Telemetry binary, version 6, little-endian. The layout is fixed in
 // crates/meloet-protocol/src/telemetry.rs (table: docs/architecture.md 3-3).
 
 import type { TransportState } from "./types";
 
 export const TELEMETRY_KIND = 1;
-export const TELEMETRY_VERSION = 5;
+export const TELEMETRY_VERSION = 6;
 export const TELEMETRY_HEADER_LEN = 124;
 /** The 16-bit value of `lufsShort`, `lufsIntegrated` and `truePeakDb` when there is none. */
 export const TELEMETRY_NO_VALUE = -32768;
 /** E7: the bars of `spectrum`, low to high. */
 export const SPECTRUM_BANDS = 24;
-/** One mic meter: the track's id, the peak left and right, the flags and 3 spare bytes. */
+/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and a spare byte. */
 export const TELEMETRY_MIC_LEN = 16;
 const HEADER_LEN = TELEMETRY_HEADER_LEN;
 const STATES: readonly TransportState[] = ["stopped", "countIn", "playing", "recording"];
@@ -41,6 +41,16 @@ export interface MicMeter {
   clipped: boolean;
   /** The track records two channels (「入口 1 ・ 2 ・ ステレオ」). */
   stereo: boolean;
+  /**
+   * Round 13 V9: what 「チューナー」 hears on this input: the nearest note (MIDI, 69 is A4) and the cents from it
+   * (−50..50). Only on the track the input meter shows, while the tuner is on and a pitch is found; else null.
+   */
+  pitch: MicPitch | null;
+}
+
+export interface MicPitch {
+  note: number;
+  cents: number;
 }
 
 export interface Telemetry {
@@ -78,6 +88,10 @@ export interface Telemetry {
   lufsIntegrated: number | null;
   /** M3 「トゥルーピーク」: dBTP, the highest since the play started; null when there is none. */
   truePeakDb: number | null;
+  /** P3 (round 13): the reference as it is heard, as `spectrum`, while its toggle is on and the bars are shown; else null. */
+  referenceSpectrum: Uint8Array | null;
+  /** Round 13 P1: left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
+  folderPeaks?: Float32Array;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -95,7 +109,13 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   }
   const tracks = view.getUint16(2, true);
   const micCount = view.getUint16(88, true);
-  const expected = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const flags = view.getUint8(35);
+  // After the mic meters: the folder peaks (their count at byte 90), then the reference's bars when flag 8 says so.
+  const folderCount = view.getUint16(90, true);
+  const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
+  const tail = foldersAt + 8 * folderCount;
+  const reference = (flags & 8) !== 0;
+  const expected = tail + (reference ? SPECTRUM_BANDS : 0);
   if (view.byteLength !== expected) {
     throw new Error(`telemetry is ${view.byteLength} bytes, expected ${expected}`);
   }
@@ -116,15 +136,22 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
       peak: [view.getFloat32(p + 4, true), view.getFloat32(p + 8, true)],
       clipped: (micFlags & 1) !== 0,
       stereo: (micFlags & 2) !== 0,
+      pitch: (micFlags & 4) !== 0 ? { note: view.getUint8(p + 13), cents: view.getInt8(p + 14) } : null,
     });
   }
+  const folderPeaks = new Float32Array(2 * folderCount);
+  for (let i = 0; i < folderPeaks.length; i++) folderPeaks[i] = view.getFloat32(foldersAt + 4 * i, true);
   const hundredths = (at: number): number | null => {
     const v = view.getInt16(at, true);
     return v === TELEMETRY_NO_VALUE ? null : v / 100;
   };
   const spectrum = new Uint8Array(SPECTRUM_BANDS);
   for (let i = 0; i < SPECTRUM_BANDS; i++) spectrum[i] = view.getUint8(100 + i);
-  const flags = view.getUint8(35);
+  let referenceSpectrum: Uint8Array | null = null;
+  if (reference) {
+    referenceSpectrum = new Uint8Array(SPECTRUM_BANDS);
+    for (let i = 0; i < SPECTRUM_BANDS; i++) referenceSpectrum[i] = view.getUint8(tail + i);
+  }
   const state = STATES[view.getUint8(64)];
   if (state === undefined) throw new Error(`telemetry transport state ${view.getUint8(64)}`);
 
@@ -159,6 +186,8 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     lufsShort: hundredths(92),
     lufsIntegrated: hundredths(94),
     truePeakDb: hundredths(96),
+    referenceSpectrum,
+    folderPeaks,
   };
 }
 

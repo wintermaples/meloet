@@ -13,7 +13,8 @@
      Right-click opens a list (B-60; drawn by App's ContextMenu).
      On a drum track, the rows are only the kit's 12 sounds (the key column shows drum piece names, width part.drum.keys), and notes are hit squares (drums.ts, drum in geom.ts).
      The velocity lane folds with 「▾ ベロシティ」 (the band table in spec 3; it opens with 「▸ ベロシティ」 in the CC tab row). The folded height goes to the note area.
-     Even when folded, the region (pianoRoll) box stays, so the WebGL context is not made again. -->
+     Even when folded, the region (pianoRoll) box stays, so the WebGL context is not made again.
+     For a vocal clip the note area shows its voice (round 13, V5; voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas. -->
 <script lang="ts">
   import { keepWidthsOf, labelsBesideMarkers } from "./rulerMarks";
   import { onDestroy, onMount, untrack } from "svelte";
@@ -58,6 +59,9 @@
   import { shown } from "./shown.svelte";
   import { originFor, shownFor } from "./shownNotes";
   import { keysOf, sameKeys, soundingNotes } from "./sounding";
+  import { dragFixCents, VoiceDrag } from "./voice";
+  import { sendFix, voice } from "./voice.svelte";
+  import { paintVoice, type VoicePicture } from "./voicePaint";
   import {
     clampTopRow,
     dragReading,
@@ -325,6 +329,61 @@
     });
   });
 
+  // ---- The voice of a vocal clip (round 13, V5): its blobs are chosen and dragged here, and no note is written ----
+
+  const voiceMode = $derived(voice.view !== null && !liveMode);
+  let voiceVersion = $state(0);
+  const voiceDrag = new VoiceDrag({
+    layout: () => voice.layout,
+    geom: () => g,
+    selected: () => voice.selected,
+    select: (froms) => (voice.selected = froms),
+    busy: () => busy,
+    slopPx: () => metrics.px("space.1"),
+    send: sendFix,
+  });
+  function voiceChanged(e: MouseEvent | null): void {
+    voiceVersion += 1;
+    const moving = voiceDrag.moving();
+    const change = moving?.change ?? null;
+    dragReading.text = !moving
+      ? null
+      : change?.kind === "toKey"
+        ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
+        : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
+    onreading?.(dragReading.text && e ? { x: e.clientX, y: e.clientY } : null);
+  }
+  function voiceCancel(): boolean {
+    if (!voiceDrag.cancel()) return false;
+    voiceChanged(null);
+    return true;
+  }
+  $effect(() => {
+    if (!voiceMode || busy) untrack(voiceCancel);
+  });
+  const voiceBox = $derived.by(() => {
+    void voiceVersion;
+    return voiceDrag.box();
+  });
+  // A vocal clip that was just opened: the rows are put where its voice is.
+  let voiceFitted: number | null = null;
+  $effect(() => {
+    const layout = voiceMode ? voice.layout : null;
+    const h = areaH;
+    if (!layout || h <= 0 || layout.blobs.length === 0) return;
+    untrack(() => {
+      if (voiceFitted === layout.clip) return;
+      voiceFitted = layout.clip;
+      let low = Infinity;
+      let high = -Infinity;
+      for (const b of layout.blobs) {
+        low = Math.min(low, b.sung + b.cents / 100);
+        high = Math.max(high, b.sung + b.cents / 100);
+      }
+      prView.topKey = G.fitTopKey({ low: Math.floor(low), high: Math.ceil(high) }, G.wholeRows(area?.clientHeight || h, rowH));
+    });
+  });
+
   /** The chord shadow under the cursor (drawn in the live surface), and its status line. */
   let shadow = $state.raw<Shadow | null>(null);
   function showShadow(next: Shadow | null): void {
@@ -436,6 +495,14 @@
     if (e.button !== 0) return;
     prView.focus = "pianoRoll";
     prView.picked = "notes";
+    if (voiceMode) {
+      if (where !== "notes") return;
+      const p = at(e);
+      voiceDrag.down(p.x, p.y, modsOf(e));
+      if (voiceDrag.drag) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      voiceChanged(e);
+      return;
+    }
     pending = null;
     const p = at(e);
     clearShadow();
@@ -451,6 +518,13 @@
 
   function move(e: PointerEvent, where: "notes" | "velocity"): void {
     const p = at(e);
+    if (voiceMode) {
+      if (where !== "notes") return;
+      if (!voiceDrag.drag) cursor = !busy && voiceDrag.over(p.x, p.y) ? "ns-resize" : "default";
+      else if (voiceDrag.move(p.x, p.y, modsOf(e))) voiceChanged(e);
+      else if (dragReading.text) onreading?.({ x: e.clientX, y: e.clientY });
+      return;
+    }
     if (drag.drag) {
       const y = where === "velocity" ? e.clientY - (e.currentTarget as HTMLElement).getBoundingClientRect().top : p.y;
       if (drag.move(p.x, y, modsOf(e))) changed(e);
@@ -469,6 +543,11 @@
   }
 
   function up(): void {
+    if (voiceDrag.drag) {
+      voiceDrag.up();
+      voiceChanged(null);
+      return;
+    }
     if (!drag.drag) return;
     const was = drag.drag;
     lastSent = null;
@@ -489,6 +568,7 @@
 
   onMount(() =>
     onDragCancel(() => {
+      if (voiceCancel()) return true;
       if (!drag.cancel()) return false;
       changed(null);
       return true;
@@ -605,6 +685,7 @@
   type SlotName = "roll" | "vel" | "keys" | "live" | "glow";
   const handles: Record<SlotName, { update(s: GlSlot): void } | null> = { roll: null, vel: null, keys: null, live: null, glow: null };
   let rollPicture: RollPicture | null = null;
+  let voicePicture: VoicePicture | null = null;
   let rollMarks: Uint8Array | null = null;
   let livePicture: LivePicture | null = null;
   let glowPicture: LivePicture | null = null;
@@ -639,7 +720,13 @@
   });
 
   const SLOTS: Record<SlotName, GlSlot> = {
-    roll: { kind: "paint", paint: (out, box, ctx) => rollPicture && paintRoll(out, box, rollPicture, rollMarks, ctx.dpr) },
+    roll: {
+      kind: "paint",
+      paint: (out, box, ctx) => {
+        if (rollPicture) paintRoll(out, box, rollPicture, rollMarks, ctx.dpr);
+        if (rollPicture && voicePicture) paintVoice(out, box, voicePicture, ctx.dpr);
+      },
+    },
     vel: { kind: "paint", paint: (out, box, ctx) => rollPicture && paintVelocityLane(out, box, rollPicture, ctx.dpr) },
     keys: {
       kind: "paint",
@@ -720,6 +807,17 @@
       redraw("roll");
       redraw("vel");
     });
+  });
+
+  // The voice of a vocal clip, over the rows and the grid of the same canvas. Drawn again when a blob is chosen or fixed,
+  // and when a drag moves to another row (or another cent); not every frame.
+  $effect(() => {
+    void voiceVersion;
+    const layout = voiceMode ? voice.layout : null;
+    const held = untrack(() => voiceDrag.moving());
+    const chosen = new Set(voiceDrag.shownSelected());
+    voicePicture = layout && { g, sizes, layout, selected: chosen, moving: held ?? voice.sent, dragging: held !== null };
+    untrack(() => redraw("roll"));
   });
 
   $effect(() => {
@@ -1316,7 +1414,7 @@
       {#if drums}
         <div class="drum-names" class:rec={transport.state === "recording"} data-test="pr-drum-names" bind:this={drumNamesBox}>
           {#each drumLabels as k (k.key)}
-            <span class="drum-name" class:used={k.used} style:top="{k.y}px" style:height="{rowH}px" use:tipAround={k.note} data-key={k.key}
+            <span class="drum-name" class:used={k.used} style:top="{k.y}px" style:height="{rowH}px" use:tipAround={k.note} data-key={k.key} data-cut-off
               >{#if k.term}{#each termParts(k.name, k.term) as piece, j (j)}{#if piece.term}<span use:term={k.term}>{piece.text}</span
                     >{:else}{piece.text}{/if}{/each}{:else}{k.name}{/if}</span
             >
@@ -1353,13 +1451,21 @@
       onpointerdown={(e) => down(e, "notes")}
       onpointermove={(e) => move(e, "notes")}
       onpointerup={up}
-      onpointercancel={() => drag.cancel() && changed(null)}
+      onpointercancel={() => voiceCancel() || (drag.cancel() && changed(null))}
       onpointerleave={leave}
       oncontextmenu={contextMenu}
     >
       <div class="fill" use:painted={"roll"}></div>
       {#if boxFrame}
         <div class="box-frame" style:left="{boxFrame.x}px" style:top="{boxFrame.y}px" style:width="{boxFrame.w}px" style:height="{boxFrame.h}px"></div>
+      {/if}
+      {#if voiceBox}
+        <div class="box-frame" style:left="{voiceBox.x}px" style:top="{voiceBox.y}px" style:width="{voiceBox.w}px" style:height="{voiceBox.h}px"></div>
+      {/if}
+      {#if voiceMode && voice.view && voice.view.state !== "ready"}
+        <div class="empty-hint" data-test="pr-voice-hint">
+          <span>{t(voice.view.state === "listening" ? "voice.listening" : "voice.unreadable")}</span>
+        </div>
       {/if}
       <div class="play-line" class:rec={lineRec} bind:this={playLine}></div>
       {#if shown.clip === null && !liveMode}

@@ -13,7 +13,7 @@ use meloet_protocol::{
 use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "settings.json";
-const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 1;
 pub const SCALES: [u16; 2] = [100, 125];
 pub const DEFAULT_SCALE: u16 = 100;
 
@@ -32,6 +32,8 @@ pub struct Settings {
     pub export_artist: String,
     /// 「表示 ▸ 音の動きを見せる」 (round 12, E7; `Command::SetSpectrum`).
     pub spectrum: bool,
+    /// Round 13 V1: 「表示 ▸ 歌詞の帯」 and 「表示 ▸ 再生中に歌詞を大きく出す」.
+    pub lyrics: LyricsSettings,
     /// 「ことば / Language」 (round 12, D4; `Command::SetLanguage`). `None`: not chosen yet, the
     /// PC's language decides.
     pub language: Option<Language>,
@@ -59,6 +61,10 @@ pub struct Settings {
     /// 「取りにいく」 was answered for the sound pack and its fetch is not over: the next start
     /// goes on with it. 「あとで」 and 「やめる」 take it back, so the next start asks again.
     pub pack_fetch: bool,
+    /// 「チューナー」 of the input meter (round 13, V9; `Command::SetTuner`).
+    pub tuner: bool,
+    /// The sizes chosen by dragging borders (user:2026-11-29; `Command::SetBandSizes`).
+    pub panes: crate::layout::PaneSizes,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -173,6 +179,24 @@ impl Default for ShelfSettings {
 }
 
 pub const DEFAULT_COUNT_IN_BARS: u8 = 1;
+
+/// Round 13 V1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LyricsSettings {
+    /// 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane even in a song with no lines.
+    pub lane: bool,
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+    pub big: bool,
+}
+
+impl Default for LyricsSettings {
+    fn default() -> Self {
+        LyricsSettings {
+            lane: false,
+            big: true,
+        }
+    }
+}
 /// Spec 3: 「お気に入りの印は、はじめはグランドピアノとスタジオキットについている」.
 pub const DEFAULT_FAVORITES: [BuiltinInstrument; 2] =
     [BuiltinInstrument::GrandPiano, BuiltinInstrument::StudioKit];
@@ -187,6 +211,7 @@ impl Default for Settings {
             note_glow: true,
             export_artist: String::new(),
             spectrum: true,
+            lyrics: LyricsSettings::default(),
             language: None,
             metronome: false,
             click: ClickSettings::default(),
@@ -201,6 +226,8 @@ impl Default for Settings {
             shelf: ShelfSettings::default(),
             sound: SoundSettings::default(),
             pack_fetch: false,
+            tuner: false,
+            panes: crate::layout::PaneSizes::default(),
         }
     }
 }
@@ -224,6 +251,10 @@ struct OnDisk {
     export_artist: String,
     #[serde(default = "yes")]
     spectrum: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lyrics_lane: bool,
+    #[serde(default = "yes")]
+    lyrics_big: bool,
     /// `"ja"` or `"en"`; missing, or a name this meloet does not know: not chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     language: Option<String>,
@@ -283,6 +314,10 @@ struct OnDisk {
     measured_latency_2: Vec<MeasuredLatency>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pack_fetch: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    tuner: bool,
+    #[serde(default, skip_serializing_if = "crate::layout::PaneSizes::is_empty")]
+    pane_sizes: crate::layout::PaneSizes,
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -404,7 +439,12 @@ fn config_dir_from(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 /// The fields of the file. One that does not read (another type) is left out, so that it
 /// takes its default and the others are kept.
 fn read_fields(text: &str) -> Result<OnDisk, serde_json::Error> {
-    let fields: serde_json::Map<String, serde_json::Value> = serde_json::from_str(text)?;
+    read_map(serde_json::from_str(text)?)
+}
+
+fn read_map(
+    fields: serde_json::Map<String, serde_json::Value>,
+) -> Result<OnDisk, serde_json::Error> {
     let version = fields.get("version").cloned().unwrap_or_default();
     let reads = |key: &str, value: &serde_json::Value| {
         let alone = serde_json::json!({ "version": version, key: value });
@@ -423,67 +463,109 @@ pub fn load(dir: &Path) -> Settings {
         return Settings::default();
     };
     match read_fields(&text) {
-        Ok(mut disk) if disk.version == VERSION => Settings {
-            click: click_from_disk(&disk),
-            shelf: shelf_from_disk(&mut disk),
-            sound: sound_from_disk(&mut disk),
-            output_name: disk.output_name.filter(|_| disk.output.is_some()),
-            output: disk.output,
-            scale: scale_from_disk(disk.scale),
-            theme: (disk.theme.as_deref())
-                .and_then(Theme::from_name)
-                .unwrap_or_default(),
-            note_glow: disk.note_glow,
-            export_artist: disk.export_artist,
-            spectrum: disk.spectrum,
-            language: disk.language.as_deref().and_then(Language::from_name),
-            metronome: disk.metronome,
-            count_in_bars: if crate::play::COUNT_IN_BARS.contains(&disk.count_in_bars) {
-                disk.count_in_bars
-            } else {
-                DEFAULT_COUNT_IN_BARS
-            },
-            velocity_fixed: disk.velocity_fixed,
-            overdub: disk.overdub,
-            ai_link: disk.ai_link,
-            check_updates: disk.check_updates,
-            pack_fetch: disk.pack_fetch,
-            fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
-                disk.fixed_velocity
-            } else {
-                DEFAULT_FIXED_VELOCITY
-            },
-            favorites: match disk.favorites {
-                // Names this meloet does not know are left out; each instrument once.
-                Some(names) => {
-                    let mut favorites = Vec::new();
-                    for b in names.iter().filter_map(|n| BuiltinInstrument::from_name(n)) {
-                        if !favorites.contains(&b) {
-                            favorites.push(b);
-                        }
-                    }
-                    favorites
-                }
-                None => DEFAULT_FAVORITES.to_vec(),
-            },
-            plugin_places: {
-                let mut places: Vec<PathBuf> = Vec::new();
-                for place in disk.plugin_places {
-                    if place.is_absolute() && !places.contains(&place) {
-                        places.push(place);
-                    }
-                }
-                places
-            },
-        },
+        Ok(disk) if disk.version == VERSION => from_disk(disk),
         _ => Settings::default(),
+    }
+}
+
+/// The fields as the file has them, `version` among them. `None` for another version.
+pub(crate) fn from_map(fields: serde_json::Map<String, serde_json::Value>) -> Option<Settings> {
+    read_map(fields)
+        .ok()
+        .filter(|disk| disk.version == VERSION)
+        .map(from_disk)
+}
+
+fn from_disk(mut disk: OnDisk) -> Settings {
+    Settings {
+        click: click_from_disk(&disk),
+        shelf: shelf_from_disk(&mut disk),
+        sound: sound_from_disk(&mut disk),
+        output_name: disk.output_name.filter(|_| disk.output.is_some()),
+        output: disk.output,
+        scale: scale_from_disk(disk.scale),
+        theme: (disk.theme.as_deref())
+            .and_then(Theme::from_name)
+            .unwrap_or_default(),
+        note_glow: disk.note_glow,
+        export_artist: disk.export_artist,
+        spectrum: disk.spectrum,
+        lyrics: LyricsSettings {
+            lane: disk.lyrics_lane,
+            big: disk.lyrics_big,
+        },
+        language: disk.language.as_deref().and_then(Language::from_name),
+        metronome: disk.metronome,
+        count_in_bars: if crate::play::COUNT_IN_BARS.contains(&disk.count_in_bars) {
+            disk.count_in_bars
+        } else {
+            DEFAULT_COUNT_IN_BARS
+        },
+        velocity_fixed: disk.velocity_fixed,
+        overdub: disk.overdub,
+        ai_link: disk.ai_link,
+        check_updates: disk.check_updates,
+        pack_fetch: disk.pack_fetch,
+        tuner: disk.tuner,
+        panes: disk.pane_sizes.usable(),
+        fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
+            disk.fixed_velocity
+        } else {
+            DEFAULT_FIXED_VELOCITY
+        },
+        favorites: match disk.favorites {
+            // Names this meloet does not know are left out; each instrument once.
+            Some(names) => {
+                let mut favorites = Vec::new();
+                for b in names.iter().filter_map(|n| BuiltinInstrument::from_name(n)) {
+                    if !favorites.contains(&b) {
+                        favorites.push(b);
+                    }
+                }
+                favorites
+            }
+            None => DEFAULT_FAVORITES.to_vec(),
+        },
+        plugin_places: {
+            let mut places: Vec<PathBuf> = Vec::new();
+            for place in disk.plugin_places {
+                if place.is_absolute() && !places.contains(&place) {
+                    places.push(place);
+                }
+            }
+            places
+        },
     }
 }
 
 /// Writes a temporary file next to the real one, renames it over it and syncs the folder.
 pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
+    let mut text =
+        serde_json::to_string_pretty(&to_disk(settings)).map_err(std::io::Error::other)?;
+    text.push('\n');
+    std::fs::create_dir_all(dir)?;
+    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
+    crate::songfile::sync_dir(dir)
+}
+
+/// The fields as the file has them, `version` among them.
+pub(crate) fn to_map(
+    settings: &Settings,
+) -> serde_json::Result<serde_json::Map<String, serde_json::Value>> {
+    match serde_json::to_value(to_disk(settings))? {
+        serde_json::Value::Object(fields) => Ok(fields),
+        _ => Ok(serde_json::Map::new()),
+    }
+}
+
+fn to_disk(settings: &Settings) -> OnDisk {
     let shelf = &settings.shelf;
-    let disk = OnDisk {
+    OnDisk {
         version: VERSION,
         output: settings.output.clone(),
         output_name: settings.output_name.clone(),
@@ -492,6 +574,8 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         note_glow: settings.note_glow,
         export_artist: settings.export_artist.clone(),
         spectrum: settings.spectrum,
+        lyrics_lane: settings.lyrics.lane,
+        lyrics_big: settings.lyrics.big,
         language: settings.language.map(|l| l.name().to_owned()),
         metronome: settings.metronome,
         click_volume_db: Some(settings.click.volume_db),
@@ -555,18 +639,13 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         manual_latency_us: settings.sound.manual_latency_us,
         measured_latency_2: settings.sound.measured.clone(),
         pack_fetch: settings.pack_fetch,
-    };
-    let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
-    text.push('\n');
-    std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+        tuner: settings.tuner,
+        pane_sizes: settings.panes,
+    }
 }
+
+#[cfg(test)]
+mod panes_tests;
 
 #[cfg(test)]
 const TEMP_PREFIX: &str = "meloet-core-test-";
@@ -642,6 +721,10 @@ mod tests {
             note_glow: false,
             export_artist: "わたし".into(),
             spectrum: false,
+            lyrics: LyricsSettings {
+                lane: true,
+                big: false,
+            },
             language: Some(Language::En),
             metronome: true,
             click: ClickSettings {
@@ -693,6 +776,13 @@ mod tests {
                 }],
             },
             pack_fetch: true,
+            tuner: true,
+            panes: crate::layout::PaneSizes {
+                piano_roll: Some(400.0),
+                mixer: None,
+                history: Some(300.5),
+                right: Some(480.0),
+            },
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -760,6 +850,7 @@ mod tests {
                 note_glow: true,
                 export_artist: String::new(),
                 spectrum: true,
+                lyrics: LyricsSettings::default(),
                 language: None,
                 metronome: false,
                 click: ClickSettings {
@@ -778,6 +869,8 @@ mod tests {
                 shelf: ShelfSettings::default(),
                 sound: SoundSettings::default(),
                 pack_fetch: false,
+                tuner: false,
+                panes: crate::layout::PaneSizes::default(),
             }
         );
     }
@@ -864,6 +957,27 @@ mod tests {
             let settings = Settings {
                 language,
                 spectrum: false,
+                ..Settings::default()
+            };
+            save(&dir, &settings).unwrap();
+            assert_eq!(load(&dir), settings);
+        }
+    }
+
+    /// Round 13 V1: missing, the lane is off and the big lyrics on.
+    #[test]
+    fn the_lyrics_settings_read_back() {
+        let dir = temp_dir("lyrics");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version":1,"output":null,"scale":100}"#,
+        )
+        .unwrap();
+        let loaded = load(&dir).lyrics;
+        assert_eq!((loaded.lane, loaded.big), (false, true));
+        for (lane, big) in [(true, true), (false, false), (true, false)] {
+            let settings = Settings {
+                lyrics: LyricsSettings { lane, big },
                 ..Settings::default()
             };
             save(&dir, &settings).unwrap();

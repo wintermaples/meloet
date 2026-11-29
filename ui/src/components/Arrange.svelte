@@ -46,6 +46,7 @@
   import * as G from "./arrangeGeom";
   import { gridText, tempoText, termParts, textParts } from "./format";
   import { metrics } from "./metrics.svelte";
+  import { shownRows } from "./panes.svelte";
   import {
     arrangeView,
     DEFAULT_ARRANGE_BAR,
@@ -59,7 +60,9 @@
   import { shownTick, ticksPerBar, ticksPerBeat } from "./time";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
+  import LyricsRow from "./timeline/LyricsRow.svelte";
   import MarkerRow from "./timeline/MarkerRow.svelte";
+  import PunchRange from "./timeline/PunchRange.svelte";
   import TempoBand from "./timeline/TempoBand.svelte";
   import { changeCount, summaries } from "./timeline/tempoGeom";
   import { pickClips } from "./timeline/pick";
@@ -67,6 +70,7 @@
   import AutoLane from "./automation/AutoLane.svelte";
   import { masterOwner } from "./automation/laneValue";
   import FadeBox from "./arrange/FadeBox.svelte";
+  import { folderClipRects, folderLayout } from "./arrange/folders";
   import { bandHeight, compable } from "./comp/comp";
   import CompBand from "./comp/CompBand.svelte";
   import { closeComp, compBand, openComp, openCompOf } from "./comp/compState.svelte";
@@ -86,7 +90,7 @@
   const layout = $derived(current.state!.workspace.layout);
   /** Whether keys go to the arrange (B-72; always the arrange when the piano roll is not open). */
   const keysHere = $derived(prView.focus === "arrange" || !layout.lower.some((l) => l.band === "pianoRoll"));
-  const height = $derived(metrics.scaled(layout.arrangeHeight));
+  const height = $derived(metrics.scaled(shownRows(layout).arrange));
 
   let timeWidth = $state(0);
   let overviewWidth = $state(0);
@@ -133,9 +137,12 @@
   /** Track rows and the automation bands under them (the same order as the head side; automation/autoGeom.ts). */
   /** The master standing in as the owner of its lane (round 12 M5): the row 「マスター」 at the foot. Null while it has none. */
   const masterLanes = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
+  /** Round 13 P1: the tracks that have rows (not those of a folded folder) and the folders' rows. */
+  const folderLay = $derived(folderLayout(song.tracks, song.folders));
+  const rowTracks = $derived(folderLay.shown);
   const rows = $derived(
     arrangeRows(
-      song.tracks,
+      rowTracks,
       current.state!.automation.folded,
       {
         trackH: metrics.px("size.track"),
@@ -145,6 +152,7 @@
       },
       masterLanes,
       compRows,
+      folderLay.spots,
     ),
   );
   const dims: G.LaneDims = $derived({
@@ -178,7 +186,7 @@
     return out;
   });
   /** The row in the order, from a track id. */
-  const rowOf = (track: number) => song.tracks.findIndex((tr) => tr.id === track);
+  const rowOf = (track: number) => rowTracks.findIndex((tr) => tr.id === track);
 
   // ---- Take notes (once fetched, they can be kept by id) ----
 
@@ -449,7 +457,7 @@
     void waveBook.version;
     const notesOf = (row: number, clip: ClipView) => {
       const take = takeOf(clip.takeId);
-      return take ? G.takeShapes(clip, take) : shapesOf(song.tracks[row]?.id ?? -1, clip);
+      return take ? G.takeShapes(clip, take) : shapesOf(rowTracks[row]?.id ?? -1, clip);
     };
     const labelOf = (clip: ClipView, box: G.Box): Label => ({
       id: clip.id,
@@ -471,17 +479,17 @@
       const first = Math.min(...d.group.map((g) => g.clip.start));
       const last = Math.max(...d.group.map((g) => g.clip.end));
       const local: G.View = { pxPerTick, scrollX: first * pxPerTick, width: Infinity };
-      const boxes = d.group.map((g) => G.movedClipBox(local, dims, song.tracks.length, g.row, rows, g.clip.start, g.clip.end));
+      const boxes = d.group.map((g) => G.movedClipBox(local, dims, rowTracks.length, g.row, rows, g.clip.start, g.clip.end));
       const top = Math.min(...boxes.map((b) => b.y0));
       const bottom = Math.max(...boxes.map((b) => b.y1));
       d.group.forEach(({ clip, row }, i) => {
         const inner = boxes[i]!;
-        const track = song.tracks[row + rows] ?? song.tracks[row];
+        const track = rowTracks[row + rows] ?? rowTracks[row];
         const colors = G.clipColorsFor(G.CLIP_SELECTED, track?.muted ?? false);
         const moved = { ...inner, y0: inner.y0 - top, y1: inner.y1 - top };
         if (clip.audio && track) paintAudioClip(rects, waves, handles, local, moved, track, clip, G.CLIP_SELECTED, null);
         else G.paintClip(rects, local, dims, moved, colors, notesOf(row, clip));
-        labels.push(labelOf(clip, G.movedClipBox(view, dims, song.tracks.length, row, rows, clip.start, clip.end)));
+        labels.push(labelOf(clip, G.movedClipBox(view, dims, rowTracks.length, row, rows, clip.start, clip.end)));
       });
       for (const h of handles) rects.push(h);
       place = { left: G.tickToX(view, first), top, width: (last - first) * pxPerTick, height: bottom - top };
@@ -500,7 +508,7 @@
       const clip = { start: d.start, end: d.end, takeOffset: d.clip.start + d.clip.takeOffset - d.start };
       const box = G.clipBox(view, dims, d.row, d.start, d.end);
       const notes = take ? G.takeShapes(clip, take) : notesOf(d.row, d.clip).filter((n) => n.start >= d.start && n.start < d.end);
-      const track = song.tracks[d.row];
+      const track = rowTracks[d.row];
       if (d.clip.audio && track) paintAudioClip(rects, waves, handles, view, box, track, { ...d.clip, ...clip }, G.CLIP_SELECTED, null);
       else G.paintClip(rects, view, dims, box, G.clipColorsFor(G.CLIP_SELECTED, track?.muted ?? false), notes);
       for (const h of handles) rects.push(h);
@@ -548,7 +556,7 @@
     const handles: GlRect[] = [];
     const audio: { after: number; row: number; track: TrackView; clip: ClipView; colors: G.ClipColors }[] = [];
     const vocals: { after: number; row: number; rec: VocalRecordingView; commit: number }[] = [];
-    song.tracks.forEach((track, row) => {
+    rowTracks.forEach((track, row) => {
       for (const clip of track.clips) {
         const box = G.clipBox(v, dims, row, clip.start, clip.end);
         if (box.x1 < 0 || box.x0 > v.width) continue;
@@ -590,6 +598,11 @@
       if (row < 0 || commit <= r.from) continue;
       G.paintClip(out, v, dims, G.clipBox(v, dims, row, r.from, commit), G.CLIP_RECORDING, [], { openRight: true, range: null });
       vocals.push({ after: out.length, row, rec: r, commit });
+    }
+    for (const r of rows.folders) {
+      if (!r.folder.folded) continue;
+      const members = r.folder.tracks.flatMap((id) => song.tracks.find((tr) => tr.id === id) ?? []);
+      out.push(...folderClipRects(v, members, r.top, r.height, { pad: dims.inset, hair: dims.hair, lineMax: metrics.px("line.track") }));
     }
     if (shownLoop) {
       const h = rows.height;
@@ -650,7 +663,7 @@
     let right = -Infinity;
     let top = Infinity;
     let bottom = -Infinity;
-    song.tracks.forEach((track, row) => {
+    rowTracks.forEach((track, row) => {
       for (const clip of track.clips) {
         if (!clip.audio || !ids.has(clip.id)) continue;
         const box = G.clipBox(view, dims, row, clip.start, clip.end);
@@ -692,7 +705,7 @@
   const labels = $derived.by(() => {
     const out: Label[] = [];
     const shown = recShown;
-    song.tracks.forEach((track, row) => {
+    rowTracks.forEach((track, row) => {
       for (const clip of track.clips) {
         const box = G.clipBox(view, dims, row, clip.start, clip.end);
         if (box.x1 < 0 || box.x0 > view.width) continue;
@@ -726,7 +739,7 @@
   const naming = $derived.by(() => {
     const id = clipEdit.renaming;
     if (id === null || clipEdit.place !== "arrange") return null;
-    for (const [row, track] of song.tracks.entries()) {
+    for (const [row, track] of rowTracks.entries()) {
       const clip = track.clips.find((c) => c.id === id);
       if (!clip) continue;
       const box = G.clipBox(view, dims, row, clip.start, clip.end);
@@ -783,7 +796,7 @@
   /** If the chosen clip has two or more takes, the switch tag right above it. */
   const switcher = $derived.by(() => {
     if (selected === null) return null;
-    for (const [row, track] of song.tracks.entries()) {
+    for (const [row, track] of rowTracks.entries()) {
       const clip = track.clips.find((c) => c.id === selected);
       if (!clip) continue;
       if (clip.takes < 2) return null;
@@ -1264,9 +1277,9 @@
   });
   $effect(() => {
     const target = song.playTarget;
-    const count = song.tracks.length;
+    const count = rowTracks.length;
     untrack(() => {
-      const row = song.tracks.findIndex((tr) => tr.id === target);
+      const row = rowTracks.findIndex((tr) => tr.id === target);
       const added = count > seenTracks;
       if (seenTarget !== undefined && (added || (target !== seenTarget && !lastByPointer)) && row >= 0) {
         rowsScroll(G.revealRange(rows.tops[row]!, rows.bottoms[row]!, shownY, rowsHeight));
@@ -1280,7 +1293,7 @@
   $effect(() => {
     const open = compBand.clip;
     untrack(() => {
-      const row = comp && open !== null ? song.tracks.indexOf(comp.track) : -1;
+      const row = comp && open !== null ? rowTracks.indexOf(comp.track) : -1;
       if (row >= 0) rowsScroll(G.revealRange(rows.tops[row]!, rows.tops[row]! + rows.heights[row]! + (compRows?.height ?? 0), shownY, rowsHeight));
     });
   });
@@ -1355,7 +1368,7 @@
     });
   }
   function hitAt(p: { x: number; y: number }): CD.ClipHit | null {
-    const hit = CD.clipHit(view, dims, song.tracks, p.x, p.y, metrics.px("part.clip.edge"), repeatGrip);
+    const hit = CD.clipHit(view, dims, rowTracks, p.x, p.y, metrics.px("part.clip.edge"), repeatGrip);
     return hit?.repeat && onFadeHandle(hit, p) ? { ...hit, repeat: false } : hit;
   }
   /** The clip whose repeat handle the pointer is on (the ⟳ shows there). */
@@ -1363,13 +1376,13 @@
   const dragInput = (shift: boolean): CD.DragInput => ({
     view,
     dims,
-    tracks: song.tracks,
+    tracks: rowTracks,
     step: shift ? null : perBar,
     snap: (tick: number) => nearestBarTick(map, tick),
     stillPx: still(),
   });
 
-  /** The ends of a drag over the band 「いいとこ取り」 go to the grid lines in view: beats when they are drawn, else bars. */
+  /** The ends of a drag over the band 「いいとこ取り」 (and a lyric line moved) go to the grid lines in view: beats when they are drawn, else bars. */
   const compSnap = (tick: number) => (gridBeats ? nearestBeatTick(map, tick) : nearestBarTick(map, tick));
 
   /** Press in an empty place and move to select by a box (B-71). x0, y0 are the pressed place; add is Shift. */
@@ -1413,7 +1426,7 @@
       return;
     }
     clipPending = null;
-    clipDrag = CD.startClipDrag(hit, p.x, p.y, { shift: e.shiftKey, alt: e.altKey }, CD.groupOf(song.tracks, ids));
+    clipDrag = CD.startClipDrag(hit, p.x, p.y, { shift: e.shiftKey, alt: e.altKey }, CD.groupOf(rowTracks, ids));
     laneCursor = CD.clipDragCursor(clipDrag);
     lanes.setPointerCapture?.(e.pointerId);
   }
@@ -1447,7 +1460,7 @@
       boxSel = null;
       const p = lanePoint(e);
       if (b.moved) {
-        const clips = CD.clipsInBox(view, dims, song.tracks, b.x0, b.y0, p.x, p.y);
+        const clips = CD.clipsInBox(view, dims, rowTracks, b.x0, b.y0, p.x, p.y);
         send({ type: "selectClips", clips, mode: b.add ? "add" : "replace" });
       } else if (!b.add && (selectedSet.size > 0 || selected !== null)) {
         send({ type: "selectClip", clip: null });
@@ -1462,7 +1475,7 @@
     readingAt = null;
     if (!d.press.moved && clickedOnly !== null) send({ type: "selectClip", clip: clickedOnly });
     clickedOnly = null;
-    const command = CD.clipDragCommand(d, song.tracks);
+    const command = CD.clipDragCommand(d, rowTracks);
     if (!command) return;
     clipPending = d;
     pendingRev = null;
@@ -1489,7 +1502,7 @@
   const repeatMark = $derived.by(() => {
     const id = clipDrag?.kind === "repeat" ? clipDrag.clip.id : repeatHover;
     if (id === null || busy) return null;
-    for (const [row, track] of song.tracks.entries()) {
+    for (const [row, track] of rowTracks.entries()) {
       const clip = track.clips.find((c) => c.id === id);
       if (!clip) continue;
       const g = CD.repeatGripBox(dims, G.clipBox(view, dims, row, clip.start, clip.end), repeatGrip);
@@ -1504,7 +1517,7 @@
   const repeating = $derived.by(() => {
     const ids = repeatBox.clips;
     if (ids === null) return null;
-    const group = CD.groupOf(song.tracks, ids);
+    const group = CD.groupOf(rowTracks, ids);
     if (group.length === 0) return null;
     const { last } = CD.repeatBlock(group);
     // The clip right-clicked, else the upper one of those that end last.
@@ -1615,7 +1628,7 @@
       menuRow("menu.delete", change, () => send({ type: "deleteSelected" }), t("key.delete")),
       { kind: "separator" },
       menuRow("menu.splitHere", change && cutAt !== null, () => cutAt !== null && send({ type: "splitClipAt", clip: clip.id, tick: cutAt })),
-      ...(keys ? [menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join")))] : []),
+      menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join"))),
       menuRow("menu.renameClip", change, () => startClipRename(clip.id), t("key.renameTrack")),
       { kind: "separator" },
       menuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
@@ -1638,7 +1651,7 @@
     const p = lanePoint(e);
     const hit = hitAt(p);
     if (!hit) {
-      const track = song.tracks[G.trackRowAt(dims, p.y)];
+      const track = rowTracks[G.trackRowAt(dims, p.y)];
       if (track && track.kind.kind === "keys" && !busy) send({ type: "createClip", track: track.id, tick: Math.max(0, Math.round(G.xToTick(view, p.x))) });
       return;
     }
@@ -1648,7 +1661,7 @@
       return;
     }
     if (hit.clip.audio === null) return;
-    const track = song.tracks[hit.row];
+    const track = rowTracks[hit.row];
     if (track) send({ type: "setTallTrack", track: track.id });
   }
 
@@ -1664,12 +1677,12 @@
       const had = selectedSet.has(hit.clip.id);
       if (!had) send({ type: "selectClip", clip: hit.clip.id });
       // A clip not selected yet is selected now, which makes its track the selected one.
-      const pasteOn = had ? song.tracks.find((t) => t.id === song.playTarget) : song.tracks[hit.row];
+      const pasteOn = had ? song.tracks.find((t) => t.id === song.playTarget) : rowTracks[hit.row];
       openContextMenu(e.clientX, e.clientY, clipMenu(hit.clip, at, had ? current.state!.arrange.selectedClips : [hit.clip.id], pasteOn));
       return;
     }
     // Move the pressed place to the same grid as clip moves (usually 1 bar). Not with Shift.
-    const track = song.tracks[G.trackRowAt(dims, p.y)];
+    const track = rowTracks[G.trackRowAt(dims, p.y)];
     const tick = e.shiftKey ? Math.round(at) : Math.max(0, nearestBarTick(map, at));
     const paste = () => {
       if (track) send({ type: "pasteClips", to: { track: track.id, tick } });
@@ -1754,6 +1767,9 @@
         </span>
         <span class="m-lbl" use:term={"グリッド"}>{t("arrange.grid")} <span class="m-num m-hi">{gridText(0, false)}</span></span>
       </div>
+      {#if layout.lyricsLane}
+        <div class="row" data-test="lyrics-head"><span class="m-lbl">{t("arrange.lyrics")}</span></div>
+      {/if}
       <div class="row">
         <span class="m-lbl" use:term={"マーカー"}>
           {#if shownLoop}
@@ -1808,7 +1824,11 @@
           <div class="loop-mark" style:left="{loopX(shownLoop.start)}px" style:width="{loopX(shownLoop.end) - loopX(shownLoop.start)}px"></div>
         {/if}
         <FadeBox tracks={song.tracks} {view} shut={busy || layout.arrangeOverview} />
+        <PunchRange {view} range={song.punchRange} on={song.punchOn} {busy} snap={rulerLine} />
       </div>
+      {#if layout.lyricsLane}
+        <LyricsRow {view} {map} lyrics={timeline.lyrics} selected={timeline.selected} {busy} snap={compSnap} />
+      {/if}
       <MarkerRow {view} {map} {timeline} {busy} />
       <!-- The tempo band lines and points are drawn on the same arrangeLanes sheet as the clips (no extra slot). The slot box holds the band and the clip area. -->
       <div class="lanes-wrap" use:glRegion={"arrangeLanes"}>
@@ -1829,7 +1849,10 @@
         oncontextmenu={lanesContext}
         ondblclick={lanesDouble}
       >
-        {#each song.tracks as track (track.id)}
+        {#each rowTracks as track, at (track.id)}
+          {#each folderLay.spots.filter((f) => f.at === at) as f (f.folder.id)}
+            <div class="folder-row" data-test="folder-row-time"></div>
+          {/each}
           <div class="lane" style:height={track.id === current.state!.arrange.tallTrack ? `${metrics.px("part.track.vocal")}px` : null}></div>
           {#if comp && comp.track.id === track.id}
             <CompBand band={comp} {view} {map} {busy} snap={compSnap} {waveBook} {waveSizes} />
@@ -1838,6 +1861,9 @@
             <AutoLane {track} lane={l.lane} {view} {map} {busy} />
           {/each}
           {#if showsAddRow(track)}<div class="add-row"></div>{/if}
+        {/each}
+        {#each folderLay.spots.filter((f) => f.at === rowTracks.length) as f (f.folder.id)}
+          <div class="folder-row" data-test="folder-row-time"></div>
         {/each}
         {#if masterLanes && rows.master}
           {#if rows.master.folded}
@@ -1917,7 +1943,7 @@
                 style:left="{Math.max(G.tickToX(view, v.from), 0) + dims.hair}px"
                 style:top="{G.rowTop(dims, row) + dims.inset + dims.mark}px"
               >
-                {t("arrange.recordingVocalClip", { track: song.tracks[row]!.name, take: v.take })}
+                {t("arrange.recordingVocalClip", { track: rowTracks[row]!.name, take: v.take })}
               </div>
             {/if}
           {/each}
@@ -2009,9 +2035,9 @@
             </span>
           </div>
         {/if}
-        <AudioClipNotes {view} {dims} tracks={song.tracks} askHost={timeBox} />
-        <AudioClipHandles {view} {dims} tracks={song.tracks} selected={selectedSet} {busy} />
-        <DropFrame {view} {dims} tracks={song.tracks} {map} {perBar} tracksBottom={rows.tracksHeight} />
+        <AudioClipNotes {view} {dims} tracks={rowTracks} askHost={timeBox} />
+        <AudioClipHandles {view} {dims} tracks={rowTracks} selected={selectedSet} {busy} />
+        <DropFrame {view} {dims} tracks={rowTracks} {map} {perBar} tracksBottom={rows.tracksHeight} />
         {#if boxFrame}
           <div
             class="box-frame"
@@ -2240,6 +2266,11 @@
   }
   .lane {
     height: var(--size-track);
+    border-bottom: var(--line-hair) solid var(--color-line-thin);
+  }
+  /* Round 13 P1: the time side of a folder's row; folded, its tracks' clips are drawn thin in it (the big face). */
+  .folder-row {
+    height: var(--size-row);
     border-bottom: var(--line-hair) solid var(--color-line-thin);
   }
   /* The time side of the 「▸ パン ▸ プラグインのパラメータ」 row (nothing is placed). */

@@ -1,5 +1,6 @@
 // What the shelf list shows (spec 2 "Instrument row (shelf)", "Plugin row in the shelf"; spec 3 (83, 85, 86-4, Y12)). Pure functions that do not know the DOM.
-// Order: built-in → added later (an SF2 file heading (instruments only) → a plugin kind heading).
+// Order: built-in → added later (an SF2 file heading (instruments only) → a plugin kind heading). 「お気に入り」 puts the plugins kept with their
+// settings first, under their category headings (round 13 P11).
 // Rows inside a folded heading are not made. Even with hundreds of rows, the screen draws only the visible part (Shelf.svelte).
 
 import { EFFECT_KINDS, GM_FAMILIES, PLUGIN_EFFECT_CATEGORIES, PLUGIN_INSTRUMENT_CATEGORIES } from "../bridge/types";
@@ -10,6 +11,7 @@ import {
   type InstrumentGroup,
   type LibraryView,
   type MissingView,
+  type PluginFavoriteView,
   type PluginRole,
   type PluginRowView,
   type ShelfView,
@@ -51,6 +53,8 @@ export interface ShelfRow {
    * No star, no ▶, no audition. It cannot be chosen (↑ ↓ skip it too).
    */
   notYet?: "fetching" | "waiting";
+  /** A plugin kept with its settings (round 13 P11): no star, no ▶. One this PC does not have cannot be chosen (↑ ↓ skip it too). */
+  favorite?: PluginFavoriteView;
 }
 
 export interface ShelfHeading {
@@ -63,6 +67,8 @@ export interface ShelfHeading {
   depth: 0 | 1;
   /** An SF2 file heading (format mark 「SF2」). */
   sf2: boolean;
+  /** A category heading of the plugins kept with their settings: its name, null for 「カテゴリなし」. */
+  category?: string | null;
 }
 
 /** The 「あとから入れたもの ・ 1」 row. */
@@ -111,14 +117,16 @@ export function shelfCounts(shelf: ShelfView, library: LibraryView): { instrumen
   return { instruments: builtin + sf2 + plugins("instrument"), effects: EFFECT_KINDS.length + plugins("effect") };
 }
 
-/** The number of favorites (only the ones in the shelf). */
+/** The number of favorites (only the ones in the shelf; of the plugins kept with their settings, the ones this PC has). */
 export function favoriteCount(list: ShelfList, shelf: ShelfView, library: LibraryView): number {
+  const role: PluginRole = list === "instruments" ? "instrument" : "effect";
+  const kept = library.favorites.list.filter((f) => f.role === role && f.there).length;
   if (list === "effects") {
-    return shelf.favoriteEffects.filter((e) =>
+    return kept + shelf.favoriteEffects.filter((e) =>
       e.kind === "builtin" ? true : library.plugins.some((r) => r.kind.role === "effect" && rowHasKey(r, e.key)),
     ).length;
   }
-  return shelf.favoriteSounds.filter((s) => {
+  return kept + shelf.favoriteSounds.filter((s) => {
     if (s.kind === "builtin") return shelf.available.includes(s.instrument);
     if (s.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && rowHasKey(r, s.key));
     return library.sf2.some((f) => f.file === s.file && f.presets.some((p) => p.bank === s.bank && p.program === s.program));
@@ -130,6 +138,7 @@ export function favoriteCount(list: ShelfList, shelf: ShelfView, library: Librar
  * When nothing was added later, the built-in instrument groups are open.
  */
 function openAtFirst(id: string, library: LibraryView): boolean {
+  if (id.startsWith("fav:")) return true;
   if (!id.includes(":")) return library.sf2.length === 0 && !library.plugins.some((r) => r.kind.role === "instrument");
   if (id.startsWith("f:")) return library.openedSf2 === id.slice(2);
   return false;
@@ -189,7 +198,7 @@ export function shelfModel(
     if (leaf) open.push({ label: h.label, count: items.length });
     for (const r of items) {
       entries.push(r);
-      if (!r.notYet) rows.push(r);
+      if (!r.notYet && r.favorite?.there !== false) rows.push(r);
     }
   };
 
@@ -198,6 +207,27 @@ export function shelfModel(
   for (const m of shelf.missing) {
     if (m.kind === "sf2" ? list === "instruments" : m.role === role)
       entries.push({ kind: "notice", id: m.kind === "sf2" ? `notice:s:${m.file}` : `notice:p:${m.key}`, missing: m });
+  }
+
+  // ---- Kept with their settings (only in 「お気に入り」): a heading per category in the order made, 「カテゴリなし」 last ----
+  if (look.favoritesOnly) {
+    const kept = library.favorites.list.filter((f) => f.role === role);
+    const headings: [string, string | null][] = [
+      ...library.favorites.categories.map((c): [string, string | null] => [`fav:c:${c}`, c]),
+      ["fav:none", null],
+    ];
+    for (const [id, category] of headings) {
+      const label = category ?? t("favorite.noCategory");
+      const all = kept.filter((f) => f.category === category);
+      const categoryHit = !searching || hit(label);
+      const items = all
+        .filter((f) => categoryHit || hit(f.name) || hit(f.plugin) || hit(f.vendor))
+        .map(
+          (f): ShelfRow => ({ kind: "row", id: `fav:${f.id}`, sound: null, effect: null, name: f.name, builtin: false, number: null, plugin: null, added: true, favorite: f }),
+        );
+      shown += items.length;
+      group({ id, label, depth: 0, sf2: false, category }, items, all.length);
+    }
   }
 
   // ---- Built in ----

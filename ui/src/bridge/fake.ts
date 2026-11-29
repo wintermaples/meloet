@@ -6,7 +6,7 @@
 import type { Transport } from "./session";
 import { LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION } from "./lane";
 import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NOTE_LEN, TAKE_VERSION } from "./take";
-import { TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "./telemetry";
+import { SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "./telemetry";
 import { TICKS_PER_QUARTER as TPQ } from "../time/ticks";
 import { FLUID, emptyLibrary, fullLibrary, lv2Key, row as pluginRow, vst3Key } from "./fakeLibrary";
 import { FAKE_TABLES, FakeParamTables, SURGE_AUTOMATED, fakeParamCount } from "./fakeParams";
@@ -15,6 +15,7 @@ import { advancePack, fakeClipsPanel, fakeSolo, fakeSounds, packAsking, packFail
 import { reduceRound10 } from "./fakeRound10";
 import { reduceSections, withSections } from "./fakeSections";
 import { FAKE_PATTERNS, reduceP4 } from "./fakeP4";
+import { fakeKnobTie, reduceKnobs } from "./fakeR13P5";
 import { reduceUpdates } from "./fakeUpdates";
 import { FakeTypedKeys, typedOn } from "./fakeTyped";
 import { CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, REPEAT_COUNT_MAX } from "./types";
@@ -23,10 +24,19 @@ import { fakeMidiTaken } from "./fakeMidi";
 import { reduceA7 } from "./fakeA7";
 import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
+import { fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
+import { reduceTuner } from "./fakeV9";
+import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
+import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
+import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
+import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
+import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
+import { fakeKeyChoices, reduceKey } from "./fakeP2";
+import { fakeFolder, reduceFolders } from "./fakeP1";
 import {
   CLIP_CENTS_MAX,
   TUNE_STRENGTH_MAX,
@@ -148,11 +158,17 @@ const METER_FULL = 52;
 const METER_SLIM = 24;
 const OVERVIEW = 40;
 const ARRANGE_ROWS = 136;
+/** size.row: the 「歌詞」 lane (round 13 V1). */
+const ROW = 24;
 const SMALLEST: Partial<Record<Band, number>> = { pianoRoll: 292, mixer: 516, history: 248 };
 const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, history: 248 };
 const BAND_TOOLS = 32;
 const MAX_BOTTOM_OPEN = 2;
 const MIN_WINDOW = { width: 1024, height: 640 };
+/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user:2026-11-29). */
+const SHELF = 320;
+const TAB_V = 24;
+const WORK_MIN_WIDTH = MIN_WINDOW.width - TAB_V - SHELF;
 const SCALES = [100, 125];
 const BOTTOM_ORDER: Band[] = ["pianoRoll", "mixer", "history"];
 const isBottom = (b: Band) => BOTTOM_ORDER.includes(b);
@@ -173,8 +189,41 @@ export class FakeBands {
   /** Oldest first; the last one is in front. */
   side: Band[] = [];
 
-  /** Window height in px at 100 %. */
-  constructor(public height: number) {}
+  /** The sizes chosen by dragging a border (px at 100 %); "right" is the right panel's width. */
+  chosen = new Map<Band | "right", number>();
+
+  /** Window height and width in px at 100 %. */
+  constructor(
+    public height: number,
+    public width = 1280,
+  ) {}
+
+  private rightWidthMax(): number {
+    return Math.max(SHELF, this.width - TAB_V - WORK_MIN_WIDTH);
+  }
+
+  /** As Rust's `Bands::choose`: true when a size changed. */
+  choose(band: Band, size: number | null): boolean {
+    const key = isBottom(band) ? band : "right";
+    let fitted: number | null = null;
+    if (size !== null) {
+      if (!Number.isFinite(size)) return false;
+      if (isBottom(band)) {
+        if (!this.bottom.includes(band)) return false;
+        const others = this.bottom.filter((b) => b !== band).reduce((sum, b) => sum + (SMALLEST[b] ?? 0), 0);
+        const fixed = MENU + TRANSPORT + this.meterHeight() + BAND_ROW + STATUS;
+        fitted = Math.max(SMALLEST[band] ?? 0, Math.min(size, this.height - fixed - OVERVIEW - others));
+      } else {
+        if (this.side.length === 0) return false;
+        fitted = Math.min(this.rightWidthMax(), Math.max(SHELF, size));
+      }
+      fitted = Math.round(fitted * 100) / 100;
+    }
+    if ((this.chosen.get(key) ?? null) === fitted) return false;
+    if (fitted === null) this.chosen.delete(key);
+    else this.chosen.set(key, fitted);
+    return true;
+  }
 
   private meterHeight(): number {
     return this.bottom.length === 0 ? METER_FULL : METER_SLIM;
@@ -228,13 +277,25 @@ export class FakeBands {
     if (this.side.pop() === undefined) this.bottom.pop();
   }
 
-  layout(): LayoutView {
-    let spare = this.spare();
+  /** Round 13 V1: the lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
+  layout(extras: { lyricsLane: boolean; lyricsStrip: boolean } = { lyricsLane: false, lyricsStrip: false }): LayoutView {
+    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0);
+    const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane };
+    if (!extras.lyricsStrip || this.spare() < METER_SLIM) return without;
+    const withStrip = this.taking(rows, METER_SLIM);
+    if (withStrip.arrangeOverview !== without.arrangeOverview) return without;
+    return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true };
+  }
+
+  private taking(rows: number, taken: number): LayoutView {
+    let spare = this.spare() - taken;
     const heights = new Map<Band, number>();
     // Newest first: it grows first.
     for (const band of [...this.bottom].reverse()) {
       const smallest = SMALLEST[band] ?? 0;
-      const grow = Math.max(0, Math.min(spare, (LARGEST[band] ?? smallest) - smallest));
+      const chosen = this.chosen.get(band);
+      const want = chosen === undefined ? (LARGEST[band] ?? smallest) : Math.max(chosen, smallest);
+      const grow = Math.max(0, Math.min(spare, want - smallest));
       spare -= grow;
       heights.set(band, smallest + grow);
     }
@@ -244,14 +305,21 @@ export class FakeBands {
       heights.set(only, Math.max(BAND_TOOLS, heights.get(only)! + spare));
     }
     const arrangeHeight = OVERVIEW + Math.max(0, spare);
+    const lower = BOTTOM_ORDER.filter((b) => heights.has(b));
+    const rightWidthMax = this.rightWidthMax();
     return {
       meter: this.meterHeight() === METER_FULL ? "full" : "slim",
       arrangeHeight,
-      arrangeOverview: arrangeHeight < ARRANGE_ROWS,
-      lower: BOTTOM_ORDER.filter((b) => heights.has(b)).map((band) => ({ band, height: heights.get(band)! })),
+      arrangeOverview: arrangeHeight < rows,
+      lower: lower.map((band) => ({ band, height: heights.get(band)! })),
       rightOpen: [...this.side],
       rightFront: this.side.at(-1) ?? null,
       showBackHint: this.bottom.length > 0,
+      lyricsLane: false,
+      lyricsStrip: false,
+      lowerSmallest: lower.map((b) => SMALLEST[b] ?? 0),
+      rightWidth: Math.min(rightWidthMax, Math.max(SHELF, this.chosen.get("right") ?? SHELF)),
+      rightWidthMax,
     };
   }
 }
@@ -417,6 +485,7 @@ function closedShelf(): ShelfView {
     favoriteEffects: [builtinEffect("reverb"), builtinEffect("delay")],
     missing: [],
     notYet: [],
+    pickedFavorite: null,
   };
 }
 
@@ -444,7 +513,7 @@ const MAX_TRACKS = 64;
 export function builtinSlots(inserts: Inserts, firstId = NO_INSERT_ID): Slots {
   let id = firstId;
   return inserts.map((effect): InsertView | null =>
-    effect === null ? null : { id: firstId === NO_INSERT_ID ? NO_INSERT_ID : id++, effect: { kind: "builtin", effect }, bypassed: false },
+    effect === null ? null : { id: firstId === NO_INSERT_ID ? NO_INSERT_ID : id++, effect: { kind: "builtin", effect }, bypassed: false, key: null },
   ) as Slots;
 }
 
@@ -463,7 +532,7 @@ function settleSlots(inserts: Inserts, slots: Slots): Slots {
   return inserts.map((effect, i): InsertView | null => {
     const had = slots[i] ?? null;
     if (effect === null) return had?.effect.kind === "plugin" ? had : null;
-    return had?.effect.kind === "builtin" && had.effect.effect === effect ? had : { id: NO_INSERT_ID, effect: { kind: "builtin", effect }, bypassed: false };
+    return had?.effect.kind === "builtin" && had.effect.effect === effect ? had : { id: NO_INSERT_ID, effect: { kind: "builtin", effect }, bypassed: false, key: null };
   }) as Slots;
 }
 
@@ -573,6 +642,8 @@ export function fakeState(): AppState {
           lanes: [],
           clips: [],
           arp: FAKE_ARP_OFF,
+          monitorEffects: null,
+          voice: null,
         },
       ],
       ...newSongMixer(),
@@ -582,6 +653,10 @@ export function fakeState(): AppState {
       loopOn: false,
       file: "neverSaved",
       muteSets: [],
+      punchRange: null,
+      punchOn: false,
+      knobTies: [],
+      folders: [],
     },
     timeline: {
       tempoBpm: 96,
@@ -594,6 +669,7 @@ export function fakeState(): AppState {
       selected: null,
       renaming: null,
       open: false,
+      lyrics: [],
     },
     automation: { folded: [], armed: [], writing: [], held: [], selected: null },
     history: { total: 0, redo: 0, current: 0, newest: 0 },
@@ -613,6 +689,7 @@ export function fakeState(): AppState {
       clickVolumeDb: 0,
       clickSound: "beep",
       clickWhen: "always",
+      reference: { file: null, state: "none", on: false, gainDb: null },
     },
     arrange: arrangeOf(null),
     pianoRoll: {
@@ -625,6 +702,8 @@ export function fakeState(): AppState {
       clipboardNotes: 0,
       patterns: [...FAKE_PATTERNS],
       patternSample: null,
+      voice: null,
+      stepInput: false,
     },
     workspace: {
       scale: 100,
@@ -644,6 +723,9 @@ export function fakeState(): AppState {
       spectrum: true,
       monoListen: false,
       language: "ja",
+      lyricsLane: false,
+      lyricsBig: true,
+      tuner: false,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -651,7 +733,7 @@ export function fakeState(): AppState {
     plugins: fakePlugins(),
     windows: { list: [] },
     presets: { user: [] },
-    keyboards: { list: [], active: null, lost: null, inputStopped: false, velocityFixed: { on: false, value: 100 }, typedKeys: false },
+    keyboards: { list: [], active: null, lost: null, inputStopped: false, velocityFixed: { on: false, value: 100 }, typedKeys: false, knobLearning: null },
     outputs: { list: OUTPUTS.map((o) => ({ ...o })), chosen: null, chosenState: null },
     inputs: { list: [], chosen: null, open: false },
     audio: {
@@ -671,7 +753,7 @@ export function fakeState(): AppState {
       recordFormat: "bits24",
       latency: { reportedMs: null, measuredMs: null, manualMs: null, used: "reported", usedMs: null },
     },
-    audioWork: { jobs: [], bounce: null },
+    audioWork: { jobs: [], bounce: null, joining: false },
     export: { dialog: null, run: null },
     sounds: fakeSounds(),
     aiLink: { on: false, port: "closed" },
@@ -706,6 +788,10 @@ export interface FakeMeters {
   lufsShort?: number | null;
   lufsIntegrated?: number | null;
   truePeakDb?: number | null;
+  /** P3 (round 13): the reference's 24 bands, while its toggle is on. */
+  referenceSpectrum?: number[];
+  /** Round 13 P1: the folders' buses, in the order of `SongView.folders`. */
+  folders?: [number, number][];
 }
 
 interface Scene {
@@ -1054,6 +1140,8 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     clipboardNotes: 0,
     patterns: [...FAKE_PATTERNS],
     patternSample: null,
+    voice: null,
+    stepInput: false,
   };
 }
 
@@ -1196,6 +1284,8 @@ export const SCENES: Record<string, SceneDef> = {
   twoKeyboards: { setup: twoKeyboards, meters: QUIET },
   longName: { setup: (s) => (ready(s), withKeyboard(s, "Arturia KeyLab Essential 61 mk3 MIDI 1")), meters: QUIET },
   pianoRoll: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
+  // Round 13 W5: 「ノートを加工する」 (shot with the heading opened, tools/design/shoot_ui.py).
+  r13W5: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
   // The same at a window of 1280x720: open it in a window of that size.
   pianoRoll720: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
   pianoRoll125: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET, scale: 125 },
@@ -1759,6 +1849,8 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
       return fakeClip(++id, name, from, to, 1, [take.id]);
     }),
     arp: FAKE_ARP_OFF,
+    monitorEffects: null,
+    voice: null,
   }));
   s.song.playTarget = BAND_TRACK_ID + 1;
   s.song.undoCount = 14;
@@ -1911,7 +2003,8 @@ const MIXER_STRIPS: Pick<TrackView, "gainDb" | "pan" | "sends" | "inserts">[] = 
 function mixerSong(s: AppState, selected: InsertRef, effect: EffectKind, row: number | null): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
   s.song.tracks = s.song.tracks.map((t, i) => ({ ...t, ...structuredClone(MIXER_STRIPS[i]!) }));
-  s.params = { selected: { kind: "builtin", insert: selected, effect, values: effectDefaults(effect), row, preset: null }, clips: null };
+  const keyChoices = fakeKeyChoices(s.song.tracks, selected, effect);
+  s.params = { selected: { kind: "builtin", insert: selected, effect, values: effectDefaults(effect), row, preset: null, keyChoices }, clips: null };
 }
 const MIXER_METERS: FakeMeters = {
   velocity: 83,
@@ -1953,7 +2046,8 @@ SCENES.presets = {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
     const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[1]!.id }, slot: 0 };
     const values = [...FACTORY_PRESETS.compressor[0]!.values];
-    s.params.selected = { kind: "builtin", insert, effect: "compressor", values, row: null, preset: { kind: "factory", id: "vocalEven" } };
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, "compressor");
+    s.params.selected = { kind: "builtin", insert, effect: "compressor", values, row: null, preset: { kind: "factory", id: "vocalEven" }, keyChoices };
     fakeUserPreset(s, "compressor", "いつものピアノ", effectDefaults("compressor"));
   },
   bands: ["mixer", "params"],
@@ -1965,7 +2059,8 @@ SCENES.presetsNone = {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
     s.song.tracks[0]!.inserts = firstInsert("gate");
     const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[0]!.id }, slot: 0 };
-    s.params.selected = { kind: "builtin", insert, effect: "gate", values: effectDefaults("gate"), row: null, preset: null };
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, "gate");
+    s.params.selected = { kind: "builtin", insert, effect: "gate", values: effectDefaults("gate"), row: null, preset: null, keyChoices };
   },
   bands: ["mixer", "params"],
   meters: QUIET,
@@ -1976,11 +2071,48 @@ const newEffectScene = (effect: EffectKind): SceneDef => ({
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
     s.song.tracks[0]!.inserts = firstInsert(effect);
     const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[0]!.id }, slot: 0 };
-    s.params.selected = { kind: "builtin", insert, effect, values: effectDefaults(effect), row: null, preset: null };
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, effect);
+    s.params.selected = { kind: "builtin", insert, effect, values: effectDefaults(effect), row: null, preset: null, keyChoices };
   },
   bands: ["mixer", "params"],
   meters: QUIET,
 });
+// Round 13 P2 (no mock): 「何の音で下げるか」 of the compressor of 2 ベース, which hears 3 ドラム, with 「キックでへこませる」; the gate
+// of 4 パッド hears 2 ベース, so 4 is disabled in the list of 2. shoot_ui.py opens the list (r13P2Menu).
+SCENES.r13P2 = {
+  setup(s) {
+    mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+    const [bass, drums, pad] = [1, 2, 3].map((i) => s.song.tracks[i]!);
+    bass.inserts = firstInsert("compressor");
+    bass.slots = builtinSlots(bass.inserts);
+    bass.slots[0]!.key = drums.id;
+    pad.inserts = firstInsert("gate");
+    pad.slots = builtinSlots(pad.inserts);
+    pad.slots[0]!.key = bass.id;
+    const insert: InsertRef = { strip: { kind: "track", id: bass.id }, slot: 0 };
+    const values = [...FACTORY_PRESETS.compressor.find((p) => p.id === "kickDuck")!.values];
+    const keyChoices = fakeKeyChoices(s.song.tracks, insert, "compressor");
+    s.params.selected = { kind: "builtin", insert, effect: "compressor", values, row: null, preset: { kind: "factory", id: "kickDuck" }, keyChoices };
+  },
+  bands: ["mixer", "params"],
+  meters: QUIET,
+};
+// Round 13 P1 (no mock): 「リズム」 holds 2 ベース and 3 ドラム (open; its bus has a compressor and is 3 dB down); 「うわもの」 holds
+// 4 パッド and 5 シンセ, folded: its row shows their clips thin. The mixer has the two bus strips left of the returns, with meters.
+function r13P1Song(s: AppState): void {
+    mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+    s.params = { selected: null, clips: null };
+    const [, bass, drums, pad, synth] = s.song.tracks.map((t) => t.id);
+    const comp = firstInsert("compressor");
+    s.song.folders = [
+      fakeFolder(901, "リズム", [bass!, drums!], { gainDb: -3, slots: builtinSlots(comp, 950) }),
+      fakeFolder(902, "うわもの", [pad!, synth!], { folded: true, soloed: false, pan: 10 }),
+    ];
+    s.transport.state = "playing";
+}
+const R13P1_METERS: FakeMeters = { ...MIXER_METERS, folders: [[dbfs(-6), dbfs(-7.5)], [dbfs(-14), dbfs(-15)]] };
+SCENES.r13P1 = { setup: r13P1Song, bands: [], meters: R13P1_METERS };
+SCENES.r13P1Mixer = { setup: r13P1Song, bands: ["mixer"], meters: R13P1_METERS };
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
@@ -2111,6 +2243,7 @@ const pluginSlot = (name: string, state: PluginState = "ready", bypassed = false
   id: NO_INSERT_ID,
   effect: { kind: "plugin", ...pluginView(name, state) },
   bypassed,
+  key: null,
 });
 
 /** The song of the mocks F5-Plugin*: the four tracks of the band and "5 Surge XT", a track of the plugin. */
@@ -2263,6 +2396,26 @@ SCENES.pluginAudition = {
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "auditionNewTrackSound", sound: { kind: "plugin", name: "Surge XT" } }),
   meters: { ...QUIET, ...playingKeys },
+};
+// Round 13 P11 (no mock in the repository): the plugins kept with their settings, before the starred rows of 「お気に入り」, under
+// their category headings in the order made and 「カテゴリなし」 last; 「古いシンセ」 is of a plugin this PC does not have. 「太いベース」 is
+// tried for a new track. tools/design/shoot_ui.py presses 「お気に入り」 (the screen keeps it) and opens 「設定ごとお気に入りに…」 of
+// 「Calf Reverb」 in the first slot of 「5 Surge XT」.
+SCENES.r13P11 = {
+  setup(s) {
+    surgeMixer(s);
+    const surge = { key: lv2Key("Surge XT"), name: "Surge XT", vendor: "Surge Synth Team", role: "instrument" as const, there: true };
+    shelfOpen(s, { selectedSound: { kind: "plugin", key: surge.key }, pickedFavorite: 2 }, fullLibrary());
+    fakeFavorite(s, "Surge XT ・ 1", "ベース", surge);
+    fakeFavorite(s, "太いベース", "ベース", surge);
+    fakeFavorite(s, "やわらかいパッド", "パッド", { ...surge, key: lv2Key("Dexed"), name: "Dexed", vendor: "Digital Suburban" });
+    fakeFavorite(s, "歌のホール", "歌", { key: lv2Key("Dragonfly Hall Reverb"), name: "Dragonfly Hall Reverb", vendor: "Michael Willis", role: "effect", there: true });
+    fakeFavorite(s, "Vital ・ 1", null, { ...surge, key: vst3Key("Vital"), name: "Vital", vendor: "Vital Audio" });
+    fakeFavorite(s, "古いシンセ", null, { ...surge, key: vst3Key("Old Synth"), name: "Old Synth", vendor: "Example Audio", there: false });
+  },
+  bands: ["mixer", "shelf"],
+  after: (s) => (s.status.message = { id: "auditionNewTrackSound", sound: { kind: "plugin", name: "Surge XT" } }),
+  meters: QUIET,
 };
 // Not from a mock (spec 6 「プラグインを読みこめない」): it did not load; nothing is selected.
 SCENES.pluginUnreadable = {
@@ -2436,6 +2589,51 @@ SCENES.patternMenu = {
     s.transport.position = 2 * BAR;
   },
 };
+// Round 13 W4: 「1 音ずつ」 on in A-PianoRoll, with a chord held, the grid at 1/8 triplets; the clip has two takes, so the
+// tool row also carries the take switch (the widest row of a keys clip).
+SCENES.r13W4 = {
+  ...SCENES.pianoRoll!,
+  setup(s) {
+    SCENES.pianoRoll!.setup(s);
+    s.song.tracks[0]!.clips = [fakeClip(10, "イントロ", 1, 5, 2, [QUANTIZED_TAKE, QUANTIZED_TAKE])];
+    s.pianoRoll.stepInput = true;
+    s.pianoRoll.grid = { division: 8, triplet: true };
+  },
+  meters: { ...QUIET, keys: [62, 65, 69], velocity: 90 },
+};
+
+// Round 13 P5: the mixer, its song with three keyboard knobs (「つまみ：3 つ ▾」 at the right end of the input meter): the volume of
+// 「2 ベース」 as in the spec's example, the mix of return A's reverb, and the master's fader on the second channel.
+function knobsSong(s: AppState): void {
+  mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+  s.params = { selected: null, clips: null };
+  const second = s.song.tracks[1]!.id;
+  const reverb = s.song.returns[0].slots[0]!.id;
+  s.song.knobTies = [
+    fakeKnobTie(s, 0, 21, { kind: "gain", strip: { kind: "track", id: second } }, { kind: "volume" }),
+    fakeKnobTie(s, 0, 22, { kind: "insert", strip: RETURN_A, insert: reverb, param: 6 }, { kind: "builtin", effect: "reverb", param: 6 }),
+    fakeKnobTie(s, 1, 7, { kind: "gain", strip: { kind: "master" } }, { kind: "volume" }),
+  ].filter((t) => t !== null);
+}
+SCENES.r13P5 = { setup: knobsSong, bands: ["mixer"], meters: QUIET };
+// 「鍵盤のつまみで動かす」 chosen on the fader of 「3 ドラム」: the status line asks for a knob.
+SCENES.r13P5Learning = {
+  setup(s) {
+    knobsSong(s);
+    s.keyboards.knobLearning = { kind: "gain", strip: { kind: "track", id: s.song.tracks[2]!.id } };
+  },
+  bands: ["mixer"],
+  meters: QUIET,
+  after: (s) => (s.status.message = { id: "knobLearning" }),
+};
+// A knob just tied: the status line names it.
+SCENES.r13P5Tied = {
+  setup: knobsSong,
+  bands: ["mixer"],
+  meters: QUIET,
+  after: (s) => (s.status.message = { id: "knobTied", tie: s.song.knobTies[0]!.name }),
+};
+
 // P4: the same on the SF2 kit, after 「置く」 left out the notes on keys the kit does not have.
 SCENES.patternKeysMissing = {
   ...SCENES.drumRollSf2!,
@@ -2454,14 +2652,14 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   const unfit = def.screen ? unfitScales(def.screen) : [];
   const asked = scale ?? def.scale ?? 100;
   const s = SCALES.includes(asked) && !unfit.includes(asked) ? asked : 100;
-  const bands = new FakeBands((viewport.height * 100) / s);
+  const bands = new FakeBands((viewport.height * 100) / s, (viewport.width * 100) / s);
   for (const b of def.bands ?? []) bands.toggle(b);
   def.setup(state);
   state.workspace.scale = s;
   state.workspace.viewportWidth = viewport.width;
   state.workspace.viewportHeight = viewport.height;
   state.workspace.unfitScales = unfit;
-  state.workspace.layout = bands.layout();
+  state.workspace.layout = bands.layout(fakeLyricsExtras(state));
   def.after?.(state);
   if (theme) state.workspace.theme = theme;
   state.song = withMuteSets(settleSong(state.song));
@@ -3366,7 +3564,7 @@ const USB_MIC: EndpointView = {
 };
 
 /** What comes in on the vocal track of the scenes: a mono input at `db`. */
-const micAt = (db: number, clipped = false): MicMeter => ({ track: VOCAL_TRACK_ID, peak: [dbfs(db), dbfs(db)], clipped, stereo: false });
+const micAt = (db: number, clipped = false): MicMeter => ({ track: VOCAL_TRACK_ID, peak: [dbfs(db), dbfs(db)], clipped, stereo: false, pitch: null });
 
 /**
  * The five keys tracks of the band and 「6 歌」 below them, with a USB microphone of two channels as the input.
@@ -3382,12 +3580,14 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     name: "歌",
     color: 1,
     kind: { kind: "vocal", input: "mono1", inputReady: vocal.inputReady ?? true, armed: vocal.armed, monitor: vocal.monitor },
+    monitorEffects: { ...FAKE_MONITOR_FX_OFF },
     instrument: "sine",
     sound: builtinSound("sine"),
     gainDb: 0,
     sends: [null, null],
     sendDefaults: [null, null],
     clips: [],
+    voice: { ...FAKE_VOICE_NONE },
   });
   s.song.playTarget = vocal.selected ? VOCAL_TRACK_ID : keys.id;
   s.song.keysTarget = keys.id;
@@ -3422,18 +3622,38 @@ SCENES.vocalMonitorOn = {
   meters: { ...QUIET, mics: [micAt(-18)] },
 };
 
+// Round 13 V1 (not from a mock; the proposal's picture): the vocal track while the song plays, four lyric lines in the lane under the
+// ruler, the second chosen; the strip under the input meter shows it with its first characters lit, and the next line on the right.
+SCENES.r13V1 = {
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    s.timeline.lyrics = [
+      { id: 901, tick: 0, text: "きみのこえがとどくまで" },
+      { id: 902, tick: 2 * BAR, text: "あしたのそらへ" },
+      { id: 903, tick: 4 * BAR, text: "ほら いま" },
+      { id: 904, tick: 6 * BAR, text: "はしりだそう" },
+    ];
+    s.timeline.selected = { kind: "lyric", id: 902 };
+    s.transport.state = "playing";
+    s.transport.position = 0;
+  },
+  meters: { ...QUIET, mics: [micAt(-20)], position: { tick: 2 * BAR + BAR, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
+};
+
+// Round 13 V2: 「モニター」 on, and 「効果 ▾」 right of it holding 「リバーブ」 30 % and 「明るさ」 +1.5 dB (shoot_ui.py r13V2Window opens its window).
+SCENES.r13V2 = {
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    s.song.tracks.find((t) => t.id === VOCAL_TRACK_ID)!.monitorEffects = { reverb: 30, brightnessDb: 1.5 };
+  },
+  meters: { ...QUIET, mics: [micAt(-18)] },
+};
+
 // The input reached 0 dB: the right end of the meter and the dB reading are rec.
 SCENES.vocalTooLoud = {
   setup: (s) => vocalSong(s, { armed: true, monitor: false, selected: true }),
   after: (s) => (s.status.message = { id: "micTooLoud" }),
   meters: { ...QUIET, mics: [micAt(0, true)] },
-};
-
-// E with 「6 歌」 selected.
-SCENES.vocalNoPianoRoll = {
-  setup: (s) => vocalSong(s, { armed: true, monitor: false, selected: true }),
-  after: (s) => (s.status.message = { id: "vocalHasNoPianoRoll" }),
-  meters: { ...QUIET, mics: [micAt(-32)] },
 };
 
 /** Recording from bar 5, the play line at 7. 2. 0000 (the mocks F7-VocalRec and F7-TwoRec). */
@@ -3478,6 +3698,17 @@ SCENES.twoRec = {
       { lap: 0, index: 2, key: 67, velocity: 83, start: 6 * BAR, length: null },
     ],
   },
+};
+
+// Round 13 V9: F7-VocalRec with 「チューナー」 on: the voice is a little sharp of A4 (「A4 +12」).
+SCENES.r13V9 = {
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    vocalRecording(s, false);
+    s.workspace.tuner = true;
+    s.status.message = { id: "recordingVocals", keys: null, vocals: [{ track: VOCAL_REF, input: "mono1" }], monitor: true };
+  },
+  meters: { ...QUIET, loadPermille: 90, mics: [{ ...micAt(-12), pitch: { note: 69, cents: 12 } }], position: VOCAL_REC_AT },
 };
 
 /** The four tracks of the mocks F7-Latency and F7-SettingsAdv, with the advanced sound settings open. */
@@ -3682,7 +3913,7 @@ SCENES.audioLoading = {
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: true });
     vocalTrackOf(s).clips = [fakeVocalClip(LEFT_CLIP, "ドラム", 4 * BAR, 76 * BAR, fakeAudioClip(LONG_MP3, fakeStretch(null, FAKE_SONG_BPM)))];
-    s.audioWork = { jobs: [{ kind: "loading", audio: LONG_MP3.id, clip: null, percent: 40 }], bounce: null };
+    s.audioWork = { jobs: [{ kind: "loading", audio: LONG_MP3.id, clip: null, percent: 40 }], bounce: null, joining: false };
     s.song.undoCount = 15;
   },
   after: (s) => (s.status.message = { id: "audioImported", file: LONG_MP3.file, track: VOCAL_REF, tick: 4 * BAR, count: 1, skipped: 0 }),
@@ -3703,7 +3934,7 @@ SCENES.audioKinds = {
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
     s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
-    s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null };
+    s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
   meters: QUIET,
@@ -3729,6 +3960,37 @@ SCENES.compTakes = {
     s.arrange = { ...arrangeOf(COMP_CLIP), pianoRollClip: null };
     s.transport.position = 4 * BAR;
     s.song.undoCount = 23;
+  },
+  meters: QUIET,
+};
+
+/** The clip of `r13V5`; its take has the id after it. */
+const VOICE_CLIP = 96;
+// Round 13, V5: 「歌 テイク 1」 over bars 5–8 of 「6 歌」, not chosen yet, the piano roll closed. The shot r13V5 of
+// shoot_ui.py presses the clip and then E, so the piano roll opens on it through the fake's own rules: its voice as blobs
+// on the key rows with the measured pitch as a line. The third blob was moved down a semitone and the fifth made flat by
+// 60 %. Which blobs are chosen is the screen's own.
+SCENES.r13V5 = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    vocalTrackOf(s).clips = [fakeVocalClip(VOICE_CLIP, "歌 テイク 1", 4 * BAR, 8 * BAR, fakeAudioClip(TAKE_1))];
+    fakeVoiceTake(VOICE_CLIP + 1, TAKE_1.frames, [
+      [71760, -100, 0],
+      [146160, 0, 60],
+    ]);
+    s.transport.position = 4 * BAR;
+    s.song.undoCount = 24;
+  },
+  meters: QUIET,
+};
+
+// Round 13 (user:2026-11-29): r13V5 with the clip stretched to the song's tempo (it was played at 120, the song is at 96), so the
+// voice's own engine cannot be used for it. The shot r13V5Smooth opens 「作り方」: 「なめらか（Stretch）」 chosen, 「声向き（PSOLA）」
+// disabled.
+SCENES.r13V5Smooth = {
+  setup(s) {
+    SCENES.r13V5!.setup(s);
+    Object.assign(vocalTrackOf(s).clips[0]!.audio!, fakeStretch(steadyTempo(120), FAKE_SONG_BPM));
   },
   meters: QUIET,
 };
@@ -3790,7 +4052,7 @@ SCENES.stretch = { setup: (s) => stretchSong(s, "歌 テイク 1", STRETCHED()),
 SCENES.stretchRendering = {
   setup(s) {
     stretchSong(s, "歌 テイク 1", STRETCHED());
-    s.audioWork = { jobs: [{ kind: "rendering", audio: TAKE_1.id, clip: LEFT_CLIP, percent: 34 }], bounce: null };
+    s.audioWork = { jobs: [{ kind: "rendering", audio: TAKE_1.id, clip: LEFT_CLIP, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
   meters: QUIET,
@@ -3907,6 +4169,7 @@ function fakeExportDialog(song: SongView, over: Partial<ExportDialogView> = {}):
     midiTaken: [],
     midiVocal: [],
     midiProblem: null,
+    master: "without",
     ...over,
   };
   // Round 12 F2: a wav holds no picture, nor does a MIDI file.
@@ -4003,6 +4266,14 @@ SCENES.exportReplaceClips = exportDialogScene({
   replace: { count: 1, file: "はじめての曲.wav" },
 });
 
+// Round 13 P4: 「トラックごと」 with 「マスター」 「通さない」. A track alone goes over 0 dB, and the hint points at the track faders.
+SCENES.r13P4 = exportDialogScene({
+  range: "tracks",
+  place: "~/音楽/",
+  master: "without",
+  check: { state: "done", peakDb: 1.4, clips: true, over: 2, lufs: null, truePeakDb: null },
+});
+
 // ---- MIDI export (protocol 36; spec 3 "MIDI export", spec 7 A-31) ----
 
 /** The band's 「1 ピアノ」 to 「3 ドラム」, the vocal track 「4 歌」, then 「5 パッド」; 「1 ピアノ」 selected. */
@@ -4021,6 +4292,7 @@ function midiSong(s: AppState): void {
     sends: [null, null],
     sendDefaults: [null, null],
     clips: [],
+    voice: { ...FAKE_VOICE_NONE },
   });
   s.song.tracks.forEach((t, i) => (t.number = i + 1));
   s.song.name = "はじめての曲";
@@ -4245,6 +4517,26 @@ const arpScene = (arp: Partial<Arp>, bands: Band[]): SceneDef => ({
 });
 SCENES.arpOn = arpScene({}, ["mixer"]);
 SCENES.arpSettings = arpScene({ shape: "upDown", rate: "eighth", triplet: true, octaves: 2, hold: true }, ["mixer"]);
+// ---- round 13 V3: 「声の音 ▾」 above the inserts of the vocal tracks, the mixer open. 「6 歌」 has 「くっきり」 at 60 %, 「7 コーラス」
+// 「やさしく」 at 75 % changed by hand after it (the name is cut, whole on hover), 「8 歌 3」 nothing yet; every strip keeps the two
+// rows, empty on the keys tracks, the returns and the master. r13V3Menu (shoot_ui.py) opens the list of 「6 歌」.
+SCENES.r13V3 = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: true });
+    s.song.tracks.splice(4, 1);
+    const sung = s.song.tracks[4]!;
+    fakeVoice(sung, "clear");
+    s.song.tracks.push(
+      { ...structuredClone(sung), id: VOCAL_TRACK_ID + 1, name: "コーラス", color: 2, inserts: noInserts(), voiceSlots: [] } as FakeTrack,
+      { ...structuredClone(sung), id: VOCAL_TRACK_ID + 2, name: "歌 3", color: 3, inserts: noInserts(), voice: { ...FAKE_VOICE_NONE } } as FakeTrack,
+    );
+    fakeVoice(s.song.tracks[5]!, "gentle", 75, true);
+    s.song.tracks[5]!.inserts[3] = "limiter";
+    s.song.tracks.forEach((t, i) => (t.number = i + 1));
+  },
+  bands: ["mixer"],
+  meters: { ...QUIET, mics: [micAt(-24)] },
+};
 // ---- round 12 M2: 「音が大きすぎます」 while the band plays. With the master's limiter holding the sound down (the mock),
 // and with the limiter passed by, the master going over 0 dB.
 const tooLoudScene = (limiter: boolean): SceneDef => ({
@@ -4280,6 +4572,24 @@ SCENES.spectrumOff = spectrumScene(false);
 // The same at bars 10 and 100, where the position readout is one and two characters longer.
 SCENES.spectrumBar10 = spectrumScene(true, "10.1.000");
 SCENES.spectrumBar100 = spectrumScene(true, "100.1.000");
+// ---- round 13 P3: 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
+// status line. shoot_ui.py r13P3Menu opens its ▾.
+SCENES.r13P3 = {
+  setup(s) {
+    bandSong(s);
+    s.transport.state = "playing";
+    s.workspace.spectrum = true;
+    s.transport.reference = { ...FAKE_REFERENCE, on: true };
+  },
+  after: (s) => (s.status.message = { id: "referenceMatched", gainDb: FAKE_REFERENCE.gainDb }),
+  meters: {
+    ...QUIET,
+    loadPermille: 140,
+    master: [dbfs(-6.2), dbfs(-7)],
+    referenceSpectrum: fakeReferenceSpectrum([dbfs(-6.2), dbfs(-7)]),
+    position: playingAt("9.1.000"),
+  },
+};
 // ---- round 12 M3: 「仕上げのメーター」 right of the master strip while the band plays (the numbers of the spec's picture); with
 // 「モノで聞く」 on; and stopped with nothing heard yet (「−∞」).
 const finishScene = (how: "playing" | "mono" | "silent"): SceneDef => ({
@@ -4304,6 +4614,15 @@ SCENES.finishMeters = finishScene("playing");
 SCENES.finishMetersMono = finishScene("mono");
 SCENES.finishMetersSilent = finishScene("silent");
 
+// V4 (round 13): 「パンチ」 on in the transport, and the red 「録音の範囲」 (bars 6–8) under the loop bar (bars 5–9) on the ruler.
+SCENES.r13V4 = {
+  setup(s) {
+    SCENES.loop!.setup!(s);
+    s.song.punchRange = { start: 5 * BAR, end: 7 * BAR };
+    s.song.punchOn = true;
+  },
+  meters: QUIET,
+};
 // F8-MultiClip: the two clips of 「6 歌」 and one of 「7 歌 2」 selected; their volumes differ.
 SCENES.multiClip = {
   setup(s) {
@@ -4406,6 +4725,7 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
         if (c.tracks === "selected" && !d.midiSelectedUsable) return [];
         d.midiTracks = c.tracks;
       } else if (c.kind === "midiNumbers") d.midiNumbers = c.text;
+      else if (c.kind === "master") d.master = c.master;
       else if (c.kind === "mp3Kbps") d.mp3Kbps = d.mp3KbpsChoices.includes(c.kbps) ? c.kbps : d.mp3Kbps;
       else if (c.kind === "title") d.title = c.title;
       else if (c.kind === "artist") d.artist = c.artist;
@@ -4643,6 +4963,8 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         lanes: [],
         clips: [],
         arp: FAKE_ARP_OFF,
+        monitorEffects: { ...FAKE_MONITOR_FX_OFF },
+        voice: { ...FAKE_VOICE_NONE },
         instrument: "sine",
         inserts: noInserts(),
       });
@@ -4684,12 +5006,6 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
       if (!v || busy) return null;
       song.playTarget = command.track;
       v.kind.armed = true;
-      break;
-    }
-    case "toggleBand": {
-      const selected = song.tracks.find((t) => t.id === song.playTarget);
-      if (command.band !== "pianoRoll" || selected?.kind.kind !== "vocal" || state.workspace.layout.lower.some((b) => b.band === "pianoRoll")) return null;
-      message = { id: "vocalHasNoPianoRoll" };
       break;
     }
     case "settingsSelectInput":
@@ -4767,7 +5083,11 @@ export function encodeTelemetry(
 ): ArrayBuffer {
   const H = TELEMETRY_HEADER_LEN;
   const mics = m.mics ?? [];
-  const buf = new ArrayBuffer(H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length);
+  const folders = m.folders ?? [];
+  const foldersAt = H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length;
+  // After the mic meters: the folder peaks, then the reference's bars.
+  const tail = foldersAt + 8 * folders.length;
+  const buf = new ArrayBuffer(tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0));
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
   v.setUint8(1, TELEMETRY_VERSION);
@@ -4780,7 +5100,7 @@ export function encodeTelemetry(
   v.setUint8(32, m.velocity ?? 0);
   v.setUint8(33, m.sustain ?? 0);
   v.setUint8(34, m.modulation ?? 0);
-  v.setUint8(35, (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0));
+  v.setUint8(35, (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0));
   v.setInt16(36, m.pitchBend ?? 0, true);
   v.setUint16(38, m.loadPermille ?? 0, true);
   v.setFloat32(40, m.master?.[0] ?? 0, true);
@@ -4794,6 +5114,8 @@ export function encodeTelemetry(
   }
   (m.returns ?? []).flat().forEach((peak, i) => v.setFloat32(72 + 4 * i, peak, true));
   v.setUint16(88, mics.length, true);
+  v.setUint16(90, folders.length, true);
+  folders.flat().forEach((peak, i) => v.setFloat32(foldersAt + 4 * i, peak, true));
   const hundredths = (db: number | null | undefined) => (db === null || db === undefined ? TELEMETRY_NO_VALUE : Math.round(db * 100));
   v.setInt16(92, hundredths(m.lufsShort), true);
   v.setInt16(94, hundredths(m.lufsIntegrated), true);
@@ -4805,13 +5127,18 @@ export function encodeTelemetry(
     v.setUint32(p, mic.track, true);
     v.setFloat32(p + 4, mic.peak[0], true);
     v.setFloat32(p + 8, mic.peak[1], true);
-    v.setUint8(p + 12, (mic.clipped ? 1 : 0) | (mic.stereo ? 2 : 0));
+    v.setUint8(p + 12, (mic.clipped ? 1 : 0) | (mic.stereo ? 2 : 0) | (mic.pitch ? 4 : 0));
+    if (mic.pitch) {
+      v.setUint8(p + 13, mic.pitch.note);
+      v.setInt8(p + 14, mic.pitch.cents);
+    }
   });
   for (let i = 0; i < trackCount; i++) {
     const [l, r] = m.tracks?.[i] ?? [0, 0];
     v.setFloat32(H + 8 * i, l, true);
     v.setFloat32(H + 4 + 8 * i, r, true);
   }
+  (m.referenceSpectrum ?? []).forEach((band, i) => v.setUint8(tail + i, band));
   return buf;
 }
 
@@ -4839,6 +5166,7 @@ const NOTICES: StatusMessage["id"][] = [
   "notesNotResized",
   "patternNeedsFourFour",
   "patternKeysMissing",
+  "pluginFavoriteKept",
   "armMoved",
   "trackAdded",
   "trackDeleted",
@@ -5462,6 +5790,8 @@ export function reduceTracks(
           lanes: [],
           clips: [],
           arp: FAKE_ARP_OFF,
+          monitorEffects: null,
+          voice: null,
         });
         renumber();
         song.playTarget = id;
@@ -5580,11 +5910,16 @@ export function reduceMixer(
     const effect = insert === null ? null : (stripOf(song, insert.strip)?.inserts[insert.slot] ?? null);
     if (insert === null || effect === null) params.selected = null;
     else if (!same(own()?.insert, insert)) {
-      params.selected = { kind: "builtin", insert, effect, values: insertDefaults(effect, insert.strip), row: null, preset: null };
+      const keyChoices = fakeKeyChoices(song.tracks, insert, effect);
+      params.selected = { kind: "builtin", insert, effect, values: insertDefaults(effect, insert.strip), row: null, preset: null, keyChoices };
     }
     showParams = params.selected !== null;
   };
   switch (command.type) {
+    case "setVoicePreset":
+    case "setVoiceStrength":
+      notice = reduceVoicePreset(song.tracks, command, state.transport.state === "recording" || state.transport.state === "countIn");
+      break;
     case "setGain": {
       const strip = stripOf(song, command.strip);
       if (strip && command.commit) strip.gainDb = clampDb(command.db);
@@ -5783,12 +6118,15 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   const transport = structuredClone(state.transport);
   const pianoRoll = structuredClone(state.pianoRoll);
   const plugins = structuredClone(state.plugins);
+  /** The clip the piano roll opened on, when it opened while a vocal track was selected. */
+  let rollShows: number | undefined;
   reducePianoRoll(pianoRoll, command);
   const tracks = reduceTracks(state, bands, command, nowUs);
   if (tracks) transport.canRecord = tracks.canRecord;
   const choosable = outputs.list.filter((o) => o.unusable === null).map((o) => o.id);
   let notice = isNotice(state.status.message) && command.type === "setViewport" ? state.status.message : null;
   const fitWindow = (scale?: number) => {
+    bands.width = (ws.viewportWidth * 100) / ws.scale;
     const folded = bands.setHeight((ws.viewportHeight * 100) / ws.scale);
     if (folded) notice = scale ? { id: "bandFoldedScale", scale, band: folded } : { id: "bandFoldedWindowLow", band: folded };
   };
@@ -5823,10 +6161,25 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
       break;
     case "toggleBand": {
       const mixerWasOpen = bands.bottom.includes("mixer");
+      const rollWasOpen = bands.bottom.includes("pianoRoll");
       const fold = bands.toggle(command.band);
       if (command.band === "mixer" && !mixerWasOpen && bands.bottom.includes("mixer")) notice = passedBy(state.song);
       if (fold?.why === "third") notice = { id: "bandFoldedThird", opened: command.band, folded: fold.band };
       if (fold?.why === "tooLow") notice = { id: "bandFoldedToOpen", opened: command.band, folded: fold.band };
+      if (!bands.bottom.includes("pianoRoll")) pianoRoll.stepInput = false;
+      else if (!rollWasOpen) rollShows = vocalRollClip(state);
+      break;
+    }
+    // Round 13 W4: only while stopped. The fake writes no notes; the arrows go to the grid lines of 4/4.
+    case "setStepInput":
+      if (transport.state === "stopped") pianoRoll.stepInput = command.on;
+      break;
+    case "stepPlayLine": {
+      if (!pianoRoll.stepInput || transport.state !== "stopped") break;
+      const { division, triplet } = pianoRoll.grid;
+      const step = Math.round(((division === 0 ? BAR : BAR / division) * (triplet ? 2 : 3)) / 3);
+      const at = transport.position;
+      transport.position = command.forward ? (Math.floor(at / step) + 1) * step : Math.max(0, Math.ceil(at / step) - 1) * step;
       break;
     }
     case "clampValue":
@@ -5856,6 +6209,9 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     case "legato":
       if (command.take === pianoRoll.take && command.notes.length > 0) notice = { id: "notesLegato", count: command.notes.length };
       break;
+    // W5: Rust shapes the notes; the fake leaves them and says nothing, as Rust says nothing.
+    case "shapeNotes":
+      break;
     case "setVelocityFixed":
       keyboards.velocityFixed = { on: command.on, value: Math.min(127, Math.max(1, command.value)) };
       break;
@@ -5882,6 +6238,10 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     }
     case "goArrange":
       bands.goArrange();
+      break;
+    // Round 13 (user:2026-11-29): a setting, not a step.
+    case "setBandSizes":
+      for (const { band, size } of command.sizes) bands.choose(band, size);
       break;
     case "back":
       if (plugins.stoppedOpen) plugins.stoppedOpen = false;
@@ -5971,6 +6331,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     if (JSON.stringify(clips.song) !== JSON.stringify(state.song)) changes.push({ section: "song", value: clips.song });
     if (JSON.stringify(clips.arrange) !== JSON.stringify(state.arrange)) changes.push({ section: "arrange", value: clips.arrange });
   }
+  if (rollShows !== undefined && rollShows !== state.arrange.pianoRollClip) changes.push({ section: "arrange", value: { ...state.arrange, pianoRollClip: rollShows } });
   const mixer = reduceMixer(state, tracks?.shelf ?? state.shelf, tracks?.song ?? clips?.song ?? state.song, command);
   if (mixer?.showParams && bands.side.at(-1) !== "params") {
     bands.side = [...bands.side.filter((b) => b !== "params"), "params"];
@@ -5994,6 +6355,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   if (mixer && JSON.stringify(mixer.windows) !== JSON.stringify(state.windows)) changes.push({ section: "windows", value: mixer.windows });
   let shelf = structuredClone(mixer?.shelf ?? tracks?.shelf ?? state.shelf);
   reduceAdded(command, shelf, library, ws);
+  forgetPickedFavorite(command, shelf);
   // A closed shelf has no mode, audition or sample (protocol 13, ShelfView). Its stars and what is missing stay.
   if (!ws.layout.rightOpen.includes("shelf")) {
     const { available, notYet, favorites, favoriteSounds, favoriteEffects, missing } = shelf;
@@ -6045,7 +6407,7 @@ export function createFakeTransport(initial?: AppState): Transport {
   if (urlTheme) state.workspace.theme = urlTheme;
   const urlLanguage = initial ? null : languageFromUrl();
   if (urlLanguage) state.workspace.language = urlLanguage;
-  const bands = scene?.bands ?? new FakeBands((state.workspace.viewportHeight * 100) / state.workspace.scale);
+  const bands = scene?.bands ?? new FakeBands((state.workspace.viewportHeight * 100) / state.workspace.scale, (state.workspace.viewportWidth * 100) / state.workspace.scale);
   if (!scene) for (const l of state.workspace.layout.lower) bands.bottom.push(l.band);
   if (!scene) bands.side = [...state.workspace.layout.rightOpen];
   const rest = isNotice(state.status.message) || isShelfMessage(state.status.message) ? null : state.status.message;
@@ -6108,7 +6470,11 @@ export function createFakeTransport(initial?: AppState): Transport {
       const round10 =
         reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
         reduceArp(state, command) ??
-        reduceMuteSets(state, command);
+        reduceMuteSets(state, command) ??
+        reduceLyrics(state, command) ??
+        reduceKnobs(state, command) ??
+        reduceKey(state, command) ??
+        reduceFolders(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;
@@ -6116,12 +6482,17 @@ export function createFakeTransport(initial?: AppState): Transport {
       const changes =
         round10?.changes ??
         reducePack(state, command) ??
+        reduceP11(state, command) ??
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
+        reduceTuner(state, command) ??
         reduceMonoListen(state, command) ??
+        reduceReference(state, command) ??
         reduceLanguage(state, command) ??
+        reduceMonitorEffects(state, command) ??
         reduceClips27(state, command) ??
         reduceComp(state, command, FAKE_AUDIO) ??
+        reduceVoice(state, command) ??
         reduceA9(state, command, FAKE_AUDIO) ??
         reduceA7(state, command, FAKE_AUDIO, (from, to) => {
           const points = FAKE_LANES.get(from);
@@ -6135,6 +6506,14 @@ export function createFakeTransport(initial?: AppState): Transport {
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;
       const songNow = (changes.find((c) => c.section === "song")?.value ?? state.song) as SongView;
+      // Round 13 V5: the voice of the vocal clip the piano roll shows, whatever made it the one shown.
+      const rollNow = (changes.find((c) => c.section === "pianoRoll")?.value ?? state.pianoRoll) as PianoRollView;
+      const voiceNow = fakeVoiceView(songNow, arranged);
+      if (JSON.stringify(voiceNow) !== JSON.stringify(rollNow.voice)) {
+        const at = changes.findIndex((c) => c.section === "pianoRoll");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "pianoRoll", value: { ...rollNow, voice: voiceNow } });
+      }
       const paramsNow = (changes.find((c) => c.section === "params")?.value ?? state.params) as AppState["params"];
       const clips = fakeClipsPanel({ ...state, arrange: arranged, song: songNow });
       if (JSON.stringify(clips) !== JSON.stringify(paramsNow.clips ?? null)) {
@@ -6170,6 +6549,15 @@ export function createFakeTransport(initial?: AppState): Transport {
           changes.push({ section: "status", value: { message: said } });
         }
       }
+      // Round 13 V1: the lyrics lane and strip follow the lines, the settings and the transport.
+      const after = { ...state } as AppState;
+      for (const c of changes) (after as Record<string, unknown>)[c.section] = c.value;
+      const laid = bands.layout(fakeLyricsExtras(after));
+      if (JSON.stringify(laid) !== JSON.stringify(after.workspace.layout)) {
+        const at = changes.findIndex((c) => c.section === "workspace");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "workspace", value: { ...after.workspace, layout: laid } });
+      }
       land(changes);
       if (state.sounds.fetch.state === "fetching") fetchTimer ??= setInterval(fetchTick, FETCH_TICK_MS);
       if (values) listener?.({ kind: "paramValues", ...values });
@@ -6185,6 +6573,9 @@ export function createFakeTransport(initial?: AppState): Transport {
       const take = FAKE_TAKES.get(id);
       if (!take) throw new Error(`fake: no take ${id}`);
       return encodeTake(take);
+    },
+    async voicePitch(take) {
+      return fakeVoicePitch(take);
     },
     async lane(laneId) {
       const lane = FAKE_LANES.get(laneId);

@@ -33,8 +33,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use meloet_engine::{
-    STREAM_CHANNELS, STREAM_REFILL_SECONDS, StreamChunk, StreamLayout, StreamWant, StreamWants,
-    StreamWriter,
+    REFERENCE_SEAT, STREAM_CHANNELS, STREAM_REFILL_SECONDS, StreamChunk, StreamLayout, StreamWant,
+    StreamWants, StreamWriter,
 };
 use meloet_model::TempoMap;
 
@@ -268,6 +268,24 @@ fn splice_frames(sample_rate: u32) -> u64 {
     u64::from(sample_rate / 100).max(1)
 }
 
+/// Round 13 P3: the reference is one piece of music, so where the loop turns it goes down to
+/// nothing over this many frames (5 ms) and comes up again over as many: no click each time
+/// round.
+fn turn_frames(sample_rate: u32) -> u64 {
+    u64::from(sample_rate / 200).max(1)
+}
+
+/// What a frame `left` frames before a turn of the loop and `since` frames after one is
+/// multiplied by ([`turn_frames`] long each way).
+fn turn_gain(left: u64, since: Option<u64>, turn: u64) -> f32 {
+    let near = left.min(since.map_or(u64::MAX, |s| s + 1));
+    if near >= turn {
+        1.0
+    } else {
+        near as f32 / turn as f32
+    }
+}
+
 /// The clips as they were, while other audio for them comes in.
 struct Splice {
     /// The frame of the generation the new audio starts to come in at.
@@ -422,6 +440,18 @@ impl Fed {
         let clips = std::mem::take(&mut self.clips);
         self.lay(&clips, song, out, &mut bufs.raw, store, stats);
         self.clips = clips;
+        if self.seat == REFERENCE_SEAT as u32
+            && let Some((left, since)) = layout.from_turns(self.next)
+        {
+            let turn = turn_frames(self.sample_rate);
+            for (i, frame) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                let i = i as u64;
+                let gain = turn_gain(left.saturating_sub(i), since.map(|s| s + i), turn);
+                if gain < 1.0 {
+                    *frame = frame.map(|s| s * gain);
+                }
+            }
+        }
         let mut spliced_to = None;
         if let Some(splice) = self.splice.take() {
             let end = splice.from + splice_frames(self.sample_rate);

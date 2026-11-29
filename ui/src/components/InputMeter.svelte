@@ -11,6 +11,7 @@
   import { clockOffsetUs, keyIsDown, type TrackView } from "../bridge";
   import { menuOpened } from "../lib/menu";
   import ArpWindow from "./ArpWindow.svelte";
+  import KnobTies from "./knobs/KnobTies.svelte";
   import { arpBusy, arpTarget, arpToggle } from "./arpTarget";
   import type { Scale } from "../design/tokens";
   import { keyboardLayout } from "../gl/keyboard";
@@ -28,6 +29,8 @@
   import NumberField from "./NumberField.svelte";
   import { packBand } from "./pack/pack";
   import PackBand from "./pack/PackBand.svelte";
+  import MicTuner from "./MicTuner.svelte";
+  import MonitorFxButton from "./monitorfx/MonitorFxButton.svelte";
   import { keysDrums, keysLabel } from "./pianoroll/drums";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { readVelocity, type Read } from "./valueClamp";
@@ -178,7 +181,8 @@
   const micDb = $derived(micPeak > 0 ? Math.round(20 * Math.log10(micPeak)) : -Infinity);
   const micText = $derived(micDb < -60 ? t("common.dbSilent") : t("common.db", { value: dbNumber(micDb).replace(/\.0$/, "") }));
 
-  let splitFit = $state({ target: true, monitor: true, keys: true });
+  let splitFit = $state({ target: true, monitor: true, keys: true, tuner: true, tunerReading: true, fx: true });
+  const tunerOn = $derived(app?.workspace.tuner ?? false);
 
   // The held keys come from the telemetry; key on/off is applied without waiting for it.
   let held = $state<number[]>([]);
@@ -325,6 +329,10 @@
   /**
    * Split form: whether the uncut widths fit in each half box. If not, hide 「弾くと鳴る先」, then the 「モニター」 text, then the keyboard picture
    * (keyboard name up to 88), in that order, and stop when both halves fit.
+   * 「チューナー」 (round 13 V9) is fitted after that, only in the room the right half has left: while it is on, the 「モニター」 text gives it
+   * its room first (it is the first thing the right half hides); where its reading still does not fit, only its switch shows.
+   * 「効果 ▾」 (round 13 V2) is fitted as if it were not there and shown only in the room the 「チューナー」 has left (as 「アルペジオ」 in
+   * the full form).
    */
   function measureSplit(): void {
     const width = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth ?? 0;
@@ -335,12 +343,30 @@
     left.push(left[0]! - (width("target") > 0 ? width("target") + gap : 0));
     left.push(left[1]!);
     left.push(left[2]! - width("keys") - gap - Math.max(0, width("who") - metrics.px("part.meter.name.split-narrow")));
-    const right = [width("right"), width("right"), width("right") - width("monitor") - gap, width("right") - width("monitor") - gap];
+    const tuner = width("tuner") + gap;
+    const monitor = width("monitor") + gap;
+    const fxW = width("fx") > 0 ? width("fx") + gap : 0;
+    const rest = width("right") - tuner - fxW;
+    const right = [rest, rest, rest - monitor, rest - monitor];
     const [boxL, boxR] = [box("left"), box("right")];
     let stage = 0;
     while (stage < 3 && (left[stage]! > boxL || right[stage]! > boxR)) stage++;
-    const next = { target: stage < 1, monitor: stage < 2, keys: stage < 3 };
-    if (next.target !== splitFit.target || next.monitor !== splitFit.monitor || next.keys !== splitFit.keys) splitFit = next;
+    const room = boxR - right[stage]!;
+    const tunerSwitch = width("tuner-switch") + gap;
+    const need = tunerOn ? tuner : tunerSwitch;
+    const giveWay = stage < 2 && room < need && room + monitor >= need;
+    const whole = room >= need || giveWay;
+    const tunerShown = whole || room >= tunerSwitch;
+    const fxRoom = room + (giveWay ? monitor : 0) - (whole ? need : tunerShown ? tunerSwitch : 0);
+    const next = {
+      target: stage < 1,
+      monitor: stage < 2 && !giveWay,
+      keys: stage < 3,
+      tuner: tunerShown,
+      tunerReading: whole,
+      fx: fxRoom >= fxW,
+    };
+    if ((Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== splitFit[k])) splitFit = next;
   }
 
   $effect(() => {
@@ -354,7 +380,7 @@
   });
   $effect(() => {
     // Measure again when the state changes (so it follows the rules even where there is no ResizeObserver).
-    void [slim, scale, name, more, keyboard, right, message, split, vocal, typedOn];
+    void [slim, scale, name, more, keyboard, right, message, split, vocal, typedOn, tunerOn, app?.song.knobTies.length];
     measure();
   });
 
@@ -596,6 +622,7 @@
       </span>
     </div>
   {/if}
+  <KnobTies {measuring} />
 {/snippet}
 
 {#snippet splitBody(measuring: boolean)}
@@ -691,10 +718,17 @@
         <span class="mic-db-in" class:rec={micClipped} data-test="mic-db" use:term={"dB"}>{micText}</span>
       </span>
     {/if}
+    {#if measuring || splitFit.tuner}
+      <MicTuner track={vocal!.track.id} {slim} {measuring} reading={splitFit.tunerReading} />
+    {/if}
     <div class="spacer"></div>
     {#if measuring || splitFit.monitor}
       <span class="label" data-part="monitor" data-test="mic-monitor">{vocal!.monitor ? t("meter.monitorOn") : t("meter.monitorOff")}</span>
     {/if}
+    {#if measuring || splitFit.fx}
+      <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} {measuring} />
+    {/if}
+    <KnobTies {measuring} />
   </div>
 {/snippet}
 

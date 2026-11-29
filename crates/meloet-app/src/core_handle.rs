@@ -29,6 +29,8 @@ pub trait CoreHandle: Send + Sync + 'static {
 
     /// The take binary of a take in the song now.
     fn take_notes(&self, id: u32) -> Option<Vec<u8>>;
+    /// The voice binary of a vocal take (round 13, V5).
+    fn voice_pitch(&self, take: u32) -> Option<Vec<u8>>;
 
     /// The point binary of an automation lane in the song now.
     fn lane(&self, lane_id: u32) -> Option<Vec<u8>>;
@@ -74,6 +76,17 @@ pub trait CoreHandle: Send + Sync + 'static {
 
     /// The answer of the PC's open window for the picture of an export. Does not wait.
     fn export_picture_picked(&self, path: Option<PathBuf>);
+
+    // round 13 P3
+    /// The answer of the PC's open window for the file of 「参考曲」. Does not wait.
+    fn reference_picked(&self, path: Option<PathBuf>);
+
+    // round 13 settings file
+    /// The answer of the PC's save window for 「設定を書き出す…」. Does not wait.
+    fn settings_export_picked(&self, path: Option<PathBuf>);
+
+    /// The answer of the PC's open window for 「設定を読み込む…」. Does not wait.
+    fn settings_import_picked(&self, path: Option<PathBuf>);
 
     /// The answer of the PC's open window for audio files: none when it was put away. Does
     /// not wait.
@@ -124,6 +137,10 @@ impl CoreHandle for meloet_core::Core {
 
     fn take_notes(&self, id: u32) -> Option<Vec<u8>> {
         meloet_core::Core::take_notes(self, id)
+    }
+
+    fn voice_pitch(&self, take: u32) -> Option<Vec<u8>> {
+        meloet_core::Core::voice_pitch(self, take)
     }
 
     fn lane(&self, lane_id: u32) -> Option<Vec<u8>> {
@@ -184,6 +201,18 @@ impl CoreHandle for meloet_core::Core {
 
     fn export_picture_picked(&self, path: Option<PathBuf>) {
         meloet_core::Core::export_picture_picked(self, path);
+    }
+
+    fn reference_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::reference_picked(self, path);
+    }
+
+    fn settings_export_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::settings_export_picked(self, path);
+    }
+
+    fn settings_import_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::settings_import_picked(self, path);
     }
 
     fn audio_picked(&self, paths: Vec<PathBuf>) {

@@ -39,6 +39,7 @@ import { startClipRename } from "../components/clipName.svelte";
 import { historyFocused, historyHome, historyJumpCommand, historyStep } from "../components/history/historyUi.svelte";
 import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../components/timeline/pick";
+import { knobEsc } from "../components/knobs/learnMenu";
 import { closeMenu, menuVisible } from "../lib/menu";
 import { hideTip, tipVisible } from "../lib/tip.svelte";
 import { current } from "../state/app.svelte";
@@ -91,6 +92,8 @@ function pianoRollKey(
   deps: KeyDeps,
   toPianoRoll: boolean,
 ): Command | null | undefined {
+  // 「1 音ずつ」 (round 13 W4): ← → move the play line one grid step, wherever the keys go (it is on only with the piano roll open).
+  if (action.kind === "nudge" && action.keys === 0 && state.pianoRoll.stepInput) return { type: "stepPlayLine", forward: action.steps > 0 };
   let key: PianoRollKey;
   switch (action.kind) {
     case "nudge":
@@ -591,7 +594,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       return;
     }
     if (typing) (doc.activeElement as HTMLElement | null)?.blur();
-    else if (!closeMenus() && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
+    else if (!closeMenus() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
       deps.send(
         context === "history"
           ? { type: "toggleBand", band: "history" }

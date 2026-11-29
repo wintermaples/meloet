@@ -484,6 +484,12 @@ impl EffectKind {
     pub fn clamp(self, index: u32, value: f32) -> Option<f32> {
         self.param(index).map(|p| p.clamp(value))
     }
+
+    /// Whether the effect can listen to another track to know how far to bring the sound down
+    /// (「何の音で下げるか」, spec 3, round 13 P2).
+    pub fn takes_key(self) -> bool {
+        matches!(self, EffectKind::Compressor | EffectKind::Gate)
+    }
 }
 
 #[cfg(test)]

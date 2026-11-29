@@ -153,6 +153,12 @@ pub enum EngineOp {
     RecordMuted {
         muted: TrackSet,
     },
+    /// 「パンチ」, sent before the `Record` or `RecordHere` it is for: the `muted` seats are
+    /// quiet only inside `[start, end)`.
+    RecordRange {
+        start: u64,
+        end: u64,
+    },
     /// Sounds keys on this seat, and stops the keys it sounded before.
     Audition {
         track: usize,
@@ -310,6 +316,31 @@ pub enum EngineOp {
     AudioSources {
         sources: Arc<Vec<Arc<meloet_model::AudioSource>>>,
     },
+    // round 13 P2
+    /// 「何の音で下げるか」: the effect in insert `slot` of the track on `seat` hears the sound
+    /// of the track on seat `source` after its fader, or its own (`None`). The mark is the
+    /// slot's, as 「とばす」 is.
+    Key {
+        seat: usize,
+        slot: usize,
+        source: Option<usize>,
+    },
+    /// The seats only the keys hear: solo silences them, and a track that is heard listens
+    /// to them (`play/mix.rs`).
+    KeyOnly {
+        tracks: Vec<usize>,
+    },
+    // round 13 P1
+    /// Where the sound of the track on `seat` goes after its strip: the bus `folder` of a
+    /// folder, or the master (`None`).
+    TrackFolder {
+        seat: usize,
+        folder: Option<usize>,
+    },
+    /// The folder of bus `folder` is gone: the bus is a new one again.
+    ClearFolder {
+        folder: usize,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -318,6 +349,9 @@ pub enum StripSeat {
     Track(usize),
     Return(Bus),
     Master,
+    // round 13 P1
+    /// The engine's bus of a folder (`Play::folder_seats`).
+    Folder(usize),
 }
 
 /// Selected notes and control points: indexes, in order, into the notes and the controls of
@@ -389,6 +423,12 @@ struct Rec {
     clip: Option<ClipId>,
     count_in_beats: u32,
     loop_range: Option<TickRange>,
+    /// 「録音の範囲」 when the recording began with 「パンチ」 on: only what is played or sung
+    /// inside it is kept ([`Rec::window`]).
+    punch: Option<TickRange>,
+    /// A key pressed this many ticks before the range and held into it is kept
+    /// (`meloet_model::record`'s `punched`).
+    punch_catch: u64,
     lap: u32,
     /// Made when the engine says it started.
     recorder: Option<Recorder>,
@@ -428,15 +468,36 @@ impl Rec {
         muted
     }
 
-    fn floor(&self, lap: u32) -> i64 {
+    /// With 「パンチ」: where what is played is kept, the range inside the loop when there
+    /// is one. `None` without 「パンチ」, and when the loop never comes to the range.
+    fn window(&self) -> Option<TickRange> {
+        let p = self.punch?;
         match self.loop_range {
-            Some(r) if lap > 0 => r.start() as i64,
-            _ => 0,
+            Some(l) => TickRange::new(p.start().max(l.start()), p.end().min(l.end())),
+            None => Some(p),
         }
     }
 
+    /// A key pressed at `tick` shows as a note of the recording.
+    fn takes_key(&self, tick: i64) -> bool {
+        match (self.punch, self.window()) {
+            (None, _) => true,
+            (Some(_), Some(w)) => (w.start() as i64..w.end() as i64).contains(&tick),
+            (Some(_), None) => false,
+        }
+    }
+
+    fn floor(&self, lap: u32) -> i64 {
+        let floor = match self.loop_range {
+            Some(r) if lap > 0 => r.start() as i64,
+            _ => 0,
+        };
+        self.window().map_or(floor, |w| floor.max(w.start() as i64))
+    }
+
     fn ceil(&self) -> i64 {
-        self.loop_range.map_or(i64::MAX, |r| r.end() as i64)
+        let ceil = self.loop_range.map_or(i64::MAX, |r| r.end() as i64);
+        self.window().map_or(ceil, |w| ceil.min(w.end() as i64))
     }
 
     /// Cuts the notes still held from earlier laps at the loop end. Returns what changed.
@@ -564,16 +625,26 @@ pub struct Play {
     autosync: autosync::AutoSync,
     /// What the engine was last told by `EngineOp::Voice`, in the order of the seats.
     voices_sent: Vec<(usize, VoiceSpec)>,
+    /// Round 13 V2: the values of 「効果 ▾」 being dragged, heard but not yet in the song.
+    monitor_preview: Option<(TrackId, meloet_model::MonitorFx)>,
     uid_seed: u64,
     /// Blocks of the vocal recording going on, or of the last one, that are not what came
     /// in.
     faults: Option<meloet_protocol::RecordingFaults>,
     /// What is known of the song's audio files (found, being read, missing).
     audio: audio::AudioBook,
+    /// Round 13 V5: the voices of vocal takes, for the piano roll.
+    voice: voice::VoiceBook,
     /// 「自分で残したもの」 of the PC (round 12, M1).
     user_presets: crate::presets::UserPresets,
+    /// The plugins kept with their settings (round 13, P11).
+    favorites: plugin_favorites::Favorites,
     /// The language the names of new songs and tracks are made in (round 12, D4).
     names: meloet_model::Language,
+    /// 「1 音ずつ」 (round 13 W4).
+    step: step::StepInput,
+    /// What the engine was last told by `EngineOp::KeyOnly` (round 13 P2).
+    key_only_sent: Vec<usize>,
 }
 
 impl Play {
@@ -633,11 +704,16 @@ impl Play {
             silent_sent: Vec::new(),
             saving: None,
             voices_sent: Vec::new(),
+            monitor_preview: None,
             uid_seed: 0,
             user_presets: crate::presets::UserPresets::default(),
+            favorites: plugin_favorites::Favorites::default(),
             names: meloet_model::Language::Ja,
             faults: None,
             audio: audio::AudioBook::default(),
+            voice: voice::VoiceBook::default(),
+            step: step::StepInput::default(),
+            key_only_sent: Vec::new(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -835,15 +911,18 @@ impl Play {
             (from, beats)
         };
         let loop_range = self.loop_on().filter(|r| r.end() > from);
-        let (vocals, no_input) =
-            self.vocals_to_record(input.map(|(open, ..)| open), from, loop_range);
+        let punch = self.punch_on();
+        // The clip a take would join: with 「パンチ」, the one under the range.
+        let joined = punch.or(loop_range);
+        let (vocals, no_input) = self.vocals_to_record(input.map(|(open, ..)| open), from, joined);
         let notice = no_input.then_some(StatusMessage::NoInput);
         if track.is_none() && vocals.is_empty() {
             return notice;
         }
-        let overdub = self.overdub && track.is_some();
+        // A recording with 「パンチ」 replaces what its range holds: nothing goes on top.
+        let overdub = self.overdub && track.is_some() && punch.is_none();
         let clip = track.and_then(|t| self.doc().track(t)).and_then(|t| {
-            let span = loop_range.unwrap_or_else(|| TickRange::new(from, from + 1).expect("1"));
+            let span = joined.unwrap_or_else(|| TickRange::new(from, from + 1).expect("1"));
             t.clips.iter().find(|c| c.range().overlaps(span)).map(|c| {
                 let take = if overdub { c.active } else { c.takes.len() };
                 (c.id, take as u32)
@@ -870,6 +949,7 @@ impl Play {
                 tracks: vocals,
                 sample_rate: setup.map_or(0, |(open, ..)| open.sample_rate),
                 format: setup.map_or(RecordFormat::default(), |(_, format, _)| format),
+                punch: punch.map(|p| (p.start(), p.end())),
                 ..vocal::VocalPart::default()
             },
             from,
@@ -877,6 +957,10 @@ impl Play {
             clip: clip.map(|(c, _)| c),
             count_in_beats,
             loop_range,
+            punch,
+            punch_catch: punch.map_or(0, |p| {
+                self.map().meter_at(p.start()).meter.ticks_per_click() / 2
+            }),
             lap: 0,
             recorder: None,
             stopped: None,
@@ -899,6 +983,12 @@ impl Play {
             TransportState::Recording
         };
         self.last_heard = None;
+        if let Some(p) = punch {
+            effects.push(Effect::Engine(EngineOp::RecordRange {
+                start: p.start(),
+                end: p.end(),
+            }));
+        }
         effects.push(Effect::Engine(if playing {
             EngineOp::RecordHere { muted }
         } else {
@@ -1488,6 +1578,9 @@ impl Play {
             }
         }
         self.send_silent(effects);
+        // A new stream's engine starts with none (`Engine::prepare`).
+        self.key_only_sent.clear();
+        self.sync_silent(effects);
         self.send_target(effects);
         self.send_automation(true, effects);
     }
@@ -1645,7 +1738,9 @@ impl Play {
         match kind {
             RecEventKind::NoteOn { key, velocity } if key <= 127 && velocity > 0 => {
                 rec.release(key, t, &mut changed);
-                rec.press(key, velocity.min(127), t, lap, &mut changed);
+                if rec.takes_key(t) {
+                    rec.press(key, velocity.min(127), t, lap, &mut changed);
+                }
             }
             RecEventKind::NoteOn { key, .. } | RecEventKind::NoteOff { key } if key <= 127 => {
                 rec.release(key, t, &mut changed);
@@ -1692,13 +1787,22 @@ impl Play {
             .recorder
             .take()
             .and_then(|r| r.finish(tick.round() as i64, lap));
+        let recorded = match rec.punch {
+            Some(_) => (rec.window().zip(recorded))
+                .and_then(|(window, r)| r.punched(window, rec.punch_catch)),
+            None => recorded,
+        };
         // The files' ids were counted from the `Doc` as it was: the vocals go in first, and
         // the keys on top of them. The step is the keys' when there are keys.
         let mut unused = unused;
         let (mut edit, mut pick, mut shown) = (None, None, None);
         if !vocals.is_empty() {
             let files: Vec<String> = vocals.iter().map(|v| v.audio.file.clone()).collect();
-            match meloet_model::add_vocal_recordings(self.doc(), vocals, None) {
+            let added = match rec.window() {
+                Some(w) => meloet_model::add_punch_vocal_recordings(self.doc(), vocals, w.end()),
+                None => meloet_model::add_vocal_recordings(self.doc(), vocals, None),
+            };
+            match added {
                 Ok((e, added)) => {
                     pick = added.first().map(|a| a.clip);
                     edit = Some(e);
@@ -1721,6 +1825,8 @@ impl Play {
                     }
                 }
                 done.ok_or(EditError::NoTakes)
+            } else if rec.punch.is_some() {
+                edit::add_punch_recording(base, track, recorded.takes, recorded.active)
             } else {
                 edit::add_recording(base, track, recorded.takes, recorded.active)
             };
@@ -1856,10 +1962,10 @@ impl Play {
     /// step each. When 「重ねる」 was turned on during passes that make takes, those takes go
     /// in as one step, and the next passes add to the last of them.
     fn pass_over(&mut self, upto: u32, effects: &mut Vec<Effect>) {
-        let next = self.overdub;
         let Some(rec) = &mut self.rec else {
             return;
         };
+        let next = self.overdub && rec.punch.is_none();
         let Some(track) = rec.track else {
             return;
         };
@@ -2092,6 +2198,7 @@ impl Play {
         self.stop_sample(effects);
         self.forget_copy();
         self.song = song;
+        self.monitor_preview = None;
         self.saving = None;
         self.forget_mixer();
         self.forget_automation(effects);
@@ -2218,6 +2325,19 @@ impl Play {
             click_volume_db: self.click.volume_db,
             click_sound: self.click.sound,
             click_when: self.click.when,
+            // The model's (`state/reference.rs`).
+            reference: meloet_protocol::ReferenceView::default(),
+        }
+    }
+
+    // round 13 P3
+    /// 「参考曲」: the song keeps the place of `path` (`None`: it has none). No step; the
+    /// song counts as changed, so it is saved and kept in the recovery file.
+    pub fn set_reference(&mut self, path: Option<std::path::PathBuf>) {
+        if self.song.session.reference != path {
+            self.song.session.reference = path;
+            self.unsaved_anyway = true;
+            self.changes += 1;
         }
     }
 
@@ -2251,6 +2371,8 @@ impl Play {
             clipboard_notes: self.clipboard.len() as u32,
             patterns: self.pattern_views(),
             pattern_sample: self.pattern_sample_view(),
+            voice: self.voice_view(),
+            step_input: self.step_input_on(),
         }
     }
 
@@ -2359,7 +2481,8 @@ impl Play {
 
     // ---- the piano roll ----
 
-    /// The clip the piano roll shows. Never a vocal clip, which has no notes to show.
+    /// The keys clip the piano roll shows. A vocal clip there has no notes, only its voice
+    /// (`voice.rs`).
     fn shown(&self) -> Option<&Arc<Clip>> {
         let (_, clip) = self.doc().clip(self.piano_roll?)?;
         clip.is_keys().then_some(clip)
@@ -2963,25 +3086,36 @@ mod bulk;
 mod buttons;
 mod clips;
 mod comp;
+mod folders;
 mod history;
+pub(crate) mod join;
 pub mod keynames;
+mod lyrics;
 mod mix;
 pub(crate) mod mixer;
 mod mixsync;
+mod monitor_fx;
 mod mute_sets;
 mod params;
 mod patterns;
+mod plugin_favorites;
 mod plugs;
 mod presets;
 mod progression;
+mod punch;
 mod recent;
 mod reverse;
 mod seats;
 mod shelf;
+mod sidechain;
 mod sounds;
+mod step;
+pub(crate) mod ties;
 mod timeline;
 mod tracks;
 pub(crate) mod vocal;
+mod voice;
+pub(crate) mod voice_preset;
 pub(crate) mod wave3;
 mod windows;
 
@@ -3010,6 +3144,10 @@ mod clips_tests;
 #[cfg(test)]
 mod overdub_tests;
 #[cfg(test)]
+mod punch_tests;
+#[cfg(test)]
 mod roll_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod ties_tests;

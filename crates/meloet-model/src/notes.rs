@@ -1037,6 +1037,11 @@ pub use bulk::{
     RANDOM_AMOUNT, SCALE_PERCENT, legato, ramp_velocity, random_delta, random_velocity,
     scale_velocity, splitmix64,
 };
+mod shape;
+pub use shape::{
+    JITTER_MS, STRUM_MS, STRUM_TOGETHER, StrumFrom, jitter_starts, mirror_keys, reverse_starts,
+    strum, transpose,
+};
 
 #[cfg(test)]
 mod tests;

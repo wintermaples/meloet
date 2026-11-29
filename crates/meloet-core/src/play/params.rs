@@ -465,7 +465,7 @@ impl Play {
     /// another one is over, what the plugin's window changed until now is a step of its
     /// own, and a plugin the song has "as it starts" says what that is. So the state the
     /// step is made of holds this one change.
-    fn before_param(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
+    pub(super) fn before_param(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
         self.cancel_plugin_drags(effects);
         self.cut_visit(ticket, effects);
         self.want_base(ticket, effects);
@@ -478,7 +478,7 @@ impl Play {
 
     /// The panel set a parameter for good: the plugin's state is asked for, and the answer
     /// makes the step.
-    fn param_set(&mut self, ticket: u64, param: u32, effects: &mut Vec<Effect>) {
+    pub(super) fn param_set(&mut self, ticket: u64, param: u32, effects: &mut Vec<Effect>) {
         let puts = self.plugs.of(ticket).map_or(0, |plug| plug.puts);
         let ai = None;
         effects.push(Effect::AskPlugin {
@@ -890,6 +890,10 @@ impl Play {
                 let (track, states) = self.copy_state_said(ticket, serial, state)?;
                 return self.make_copy(track, states, effects);
             }
+            PluginSaid::State {
+                ask: StateAsk::Favorite(serial),
+                state,
+            } => return self.favorite_state_said(ticket, serial, state, effects),
             PluginSaid::State { ask, state } => self.state_said(ticket, ask, state, effects),
             PluginSaid::KeyNames(names) => self.plug_key_names_said(ticket, names),
             PluginSaid::StatePut(put) => self.ai_state_put(ticket, put, effects),
@@ -943,7 +947,7 @@ impl Play {
                 self.confirm_state_said(ticket, (at, puts), state, effects);
             }
             (StateAsk::Base | StateAsk::Param { .. } | StateAsk::Confirm { .. }, None)
-            | (StateAsk::Copy(_), _) => {}
+            | (StateAsk::Copy(_) | StateAsk::Favorite(_), _) => {}
             (StateAsk::Entered(_) | StateAsk::Left(_), state) => {
                 self.visit_state(ticket, ask, state, effects);
             }

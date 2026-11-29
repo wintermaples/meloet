@@ -9,6 +9,7 @@ export type { AutoTarget } from "./generated/AutoTarget";
 export type { AutomationView } from "./generated/AutomationView";
 export type { Availability } from "./generated/Availability";
 export type { Band } from "./generated/Band";
+export type { BandSize } from "./generated/BandSize";
 export type { BarSpan } from "./generated/BarSpan";
 export type { Change } from "./generated/Change";
 export type { ChooserView } from "./generated/ChooserView";
@@ -93,6 +94,8 @@ export type { PluginsView } from "./generated/PluginsView";
 export type { QuantizeAlign } from "./generated/QuantizeAlign";
 export type { QuantizeSettings } from "./generated/QuantizeSettings";
 export type { RecordingView } from "./generated/RecordingView";
+export type { ReferenceState } from "./generated/ReferenceState";
+export type { ReferenceView } from "./generated/ReferenceView";
 export type { ReturnView } from "./generated/ReturnView";
 export type { SamplePlaying } from "./generated/SamplePlaying";
 export type { ScaleMode } from "./generated/ScaleMode";
@@ -100,6 +103,13 @@ export type { ScanStopReason } from "./generated/ScanStopReason";
 export type { ScanView } from "./generated/ScanView";
 export type { SelectMode } from "./generated/SelectMode";
 export type { SelectedInsert } from "./generated/SelectedInsert";
+// round 13 P2: the rows of 「何の音で下げるか」 (SelectedInsert.keyChoices).
+export type { KeyChoice } from "./generated/KeyChoice";
+// round 13 P1: folders (SongView.folders) and their names in the history band.
+export type { FolderView } from "./generated/FolderView";
+export type { FolderRef } from "./generated/FolderRef";
+/** At most this many folders in a song (`meloet_protocol::MAX_FOLDERS`). */
+export const MAX_FOLDERS = 16;
 export type { SelectedParams } from "./generated/SelectedParams";
 export type { SelectedPlugin } from "./generated/SelectedPlugin";
 export type { SendBus } from "./generated/SendBus";
@@ -252,6 +262,11 @@ export type { SectionUse } from "./generated/SectionUse";
 export type { SoundKnob } from "./generated/SoundKnob";
 export type { SoundKnobsView } from "./generated/SoundKnobsView";
 export type { TuneView } from "./generated/TuneView";
+export type { PitchFix } from "./generated/PitchFix";
+export type { PitchMethod } from "./generated/PitchMethod";
+export type { VoiceState } from "./generated/VoiceState";
+export type { VoiceView } from "./generated/VoiceView";
+export { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS } from "./generated/r13v5";
 export {
   ARP_KEYS_MAX,
   ARP_OCTAVES_MAX,
@@ -271,9 +286,32 @@ export {
 // of a batch of the AI link.
 export type { MuteSetView } from "./generated/MuteSetView";
 export { MUTE_SET_NAME_MAX, MUTE_SETS_MAX } from "./generated/muteSets";
+// Round 13 V1: the lyrics lane.
+export type { LyricView } from "./generated/LyricView";
+export { LYRIC_CHARS_MAX, LYRIC_LAST_BARS } from "./generated/lyrics";
+// Round 13 V2: 「効果 ▾」 of a vocal track (what is heard through 「モニター」).
+export type { MonitorEffects } from "./generated/MonitorEffects";
+export { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./generated/r13V2";
 // Protocol 36 (the owner, 2026-11-24): MIDI export from the dialog 「書き出し」.
 export type { ExportMidiProblem } from "./generated/ExportMidiProblem";
 export type { ExportMidiTrack } from "./generated/ExportMidiTrack";
 export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
 // Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already.
 export type { ExportReplace } from "./generated/ExportReplace";
+// Round 13 P4: 「マスター」 of a 「トラックごと」 export.
+export type { ExportMaster } from "./generated/ExportMaster";
+// round 13 W5: 「ノートを加工する」 of the piano roll's right panel.
+export type { NoteShape } from "./generated/NoteShape";
+export type { StrumFrom } from "./generated/StrumFrom";
+// Round 13 P11: plugins kept with their settings as favorites.
+export type { PluginFavoriteView } from "./generated/PluginFavoriteView";
+export type { PluginFavoritesView } from "./generated/PluginFavoritesView";
+export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./generated/pluginFavorites";
+// Round 13 P5: keyboard knobs.
+export type { KnobTarget } from "./generated/KnobTarget";
+export type { KnobTieName } from "./generated/KnobTieName";
+export type { KnobTieView } from "./generated/KnobTieView";
+// Round 13 V3: 「声の音 ▾」 of a vocal track's strip.
+export type { VoicePresetId } from "./generated/VoicePresetId";
+export type { VoicePresetView } from "./generated/VoicePresetView";
+export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./generated/voice";

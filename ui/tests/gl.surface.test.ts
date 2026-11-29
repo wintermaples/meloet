@@ -72,7 +72,7 @@ function box(rect: DOMRect, parent: HTMLElement = document.body): HTMLElement {
 /** The batch keeps colors as 32-bit floats. */
 const f32 = (c: readonly number[]) => c.map(Math.fround);
 /** The readings telemetry version 5 added, as when nothing is measured. */
-const TELEMETRY_V5 = { masterReductionDb: 0, spectrum: new Uint8Array(24), lufsShort: null, lufsIntegrated: null, truePeakDb: null };
+const TELEMETRY_V5 = { masterReductionDb: 0, spectrum: new Uint8Array(24), lufsShort: null, lufsIntegrated: null, truePeakDb: null, referenceSpectrum: null };
 
 const actions: { destroy(): void }[] = [];
 function region(node: HTMLElement, name: RegionName): HTMLElement {

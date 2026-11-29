@@ -3,6 +3,7 @@ import type { ExportCheck } from "./ExportCheck";
 import type { ExportFormat } from "./ExportFormat";
 import type { ExportLoudness } from "./ExportLoudness";
 import type { ExportLoudnessResult } from "./ExportLoudnessResult";
+import type { ExportMaster } from "./ExportMaster";
 import type { ExportMidiProblem } from "./ExportMidiProblem";
 import type { ExportMidiTrack } from "./ExportMidiTrack";
 import type { ExportMidiTracks } from "./ExportMidiTracks";
@@ -149,4 +150,9 @@ midiVocal: Array<ExportMidiTrack>,
  * Why the choice of 「入れるトラック」 cannot be written, in `color.rec`. While `Some`,
  * `can_export` is false. Only under `ExportFormat::Midi`.
  */
-midiProblem: ExportMidiProblem | null, };
+midiProblem: ExportMidiProblem | null, 
+/**
+ * 「マスター」, shown only for 「トラックごと」 of an audio format. Kept while meloet runs,
+ * whatever `range` and `format` are.
+ */
+master: ExportMaster, };

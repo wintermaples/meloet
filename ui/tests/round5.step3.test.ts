@@ -589,14 +589,14 @@ describe("the rest of 86 in the mixer", () => {
     expect(target.querySelectorAll("[data-test=window-mark]")).toHaveLength(2);
   });
 
-  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user:2026-11-19)", () => {
+  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user:2026-11-19) and 「設定ごとお気に入りに…」 (round 13 P11)", () => {
     const s = scene("windowOpen");
     show(s, MixerStrips);
     const frame = target.querySelector<HTMLElement>('[data-strip^="track-"] [data-test=mixer-frame]')!;
     frame.click();
     frame.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     const rows = contextMenu.open!.entries as MenuRow[];
-    expect(rows.map((r) => r.label)).toEqual(["track.replaceSound"]);
+    expect(rows.map((r) => r.label)).toEqual(["track.replaceSound", "favorite.keep"]);
     rows[0]!.run();
     const id = s.song.tracks[0]!.id;
     expect(app.sent).toEqual([{ type: "selectInstrument", track: id }, { type: "openShelf", mode: { kind: "replace", track: id } }]);
@@ -741,7 +741,7 @@ describe("the rest of 86 in the mixer", () => {
 });
 
 describe("instrument name in the arrange (plugin)", () => {
-  it("pressing sends SelectInstrument, a window mark right of the name when the window is open, right-click gives 「音源を入れかえる…」", () => {
+  it("pressing sends SelectInstrument, a window mark right of the name when the window is open, right-click gives 「音源を入れかえる…」 and 「設定ごとお気に入りに…」", () => {
     const s = scene("paramMany");
     show(s, TrackHeads);
     const name = q("[data-test=track-instrument]")!;
@@ -749,7 +749,7 @@ describe("instrument name in the arrange (plugin)", () => {
     expect(name.querySelector("[data-test=window-mark]")).not.toBeNull();
     name.click();
     name.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-    expect((contextMenu.open!.entries as MenuRow[]).map((r) => r.label)).toEqual(["track.replaceSound"]);
+    expect((contextMenu.open!.entries as MenuRow[]).map((r) => r.label)).toEqual(["track.replaceSound", "favorite.keep"]);
     expect(app.sent).toEqual([{ type: "selectInstrument", track: s.song.tracks[0]!.id }]);
   });
 });

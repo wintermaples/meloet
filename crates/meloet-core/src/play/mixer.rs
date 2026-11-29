@@ -157,6 +157,11 @@ impl Mixer {
     pub(super) fn previews(&self) -> &[Preview] {
         &self.previews
     }
+
+    /// For a drag that moves several values at once (「強さ」 of round 13 V3).
+    pub(super) fn previews_mut(&mut self) -> &mut Vec<Preview> {
+        &mut self.previews
+    }
 }
 
 pub(super) fn strip_id(strip: StripRef) -> StripId {
@@ -164,6 +169,7 @@ pub(super) fn strip_id(strip: StripRef) -> StripId {
         StripRef::Track { id } => StripId::Track(TrackId(id)),
         StripRef::Return { bus } => StripId::Return(bus_of(bus)),
         StripRef::Master => StripId::Master,
+        StripRef::Folder { id } => StripId::Folder(meloet_model::FolderId(id)),
     }
 }
 
@@ -173,6 +179,7 @@ pub(super) fn strip_ref(strip: StripId) -> StripRef {
         StripId::Return(Bus::A) => StripRef::Return { bus: SendBus::A },
         StripId::Return(Bus::B) => StripRef::Return { bus: SendBus::B },
         StripId::Master => StripRef::Master,
+        StripId::Folder(id) => StripRef::Folder { id: id.0 },
     }
 }
 
@@ -771,6 +778,7 @@ impl Play {
                         values: insert.values().to_vec(),
                         row: self.mixer.row,
                         preset: self.preset_of(kind, insert.values()),
+                        key_choices: self.key_choices(*strip, *slot),
                     }))
                 }
                 Picked::Plugin(place, key) => {
@@ -854,6 +862,7 @@ impl Play {
         let doc = self.doc();
         let strips = (doc.tracks.iter())
             .map(|t| (StripId::Track(t.id), &t.channel))
+            .chain((doc.folders.iter()).map(|f| (StripId::Folder(f.id), &f.channel)))
             .chain(Bus::ALL.map(|bus| (StripId::Return(bus), &doc.returns[bus.index()].channel)))
             .chain([(StripId::Master, &*doc.master)]);
         let (mut bypassed, mut stopped) = (Vec::new(), Vec::new());

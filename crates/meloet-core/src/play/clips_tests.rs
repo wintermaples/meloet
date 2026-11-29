@@ -80,6 +80,7 @@ fn three_tracks(m: &mut Model) {
         first_frame: 0,
         frames: 96_000,
         sync: None,
+        fixes: Vec::new(),
     });
     let clip = |id: u32, start: u64| {
         Arc::new(Clip {

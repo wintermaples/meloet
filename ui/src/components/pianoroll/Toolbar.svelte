@@ -1,8 +1,11 @@
 <!-- The piano roll toolbar (the top row of the band in mock A-PianoRoll, F-PRPlay, F-PRRec).
      「▾ ピアノロール」 (pressing folds it; B-74), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
      grid (a list), triplet, scale lock and the scale ▾ (B-65). On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150, B-73).
+     After the tools, 「1 音ずつ」 (round 13 W4; always shown, so it is part of what the row keeps; 「使えない」 while the song moves).
      Right of the track name, 「ほかのトラックも見る ▾」 (round 12 P2; 「使えない」 on a drum track), then 「パターン ▾」 (round 12 P4;
      only on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
+     On a vocal clip the note area chooses and moves the blobs of its voice (round 13 V5): 「書く」, 「消す」, the ▾ of 「和音の形」 and
+     「1 音ずつ」 (unless it is on, so that it can be turned off) are 「使えない」, and 「選ぶ」 shows as the tool.
      When keys go to the piano roll, an accent line on the top edge (B-72). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
@@ -38,6 +41,8 @@
       : null,
   );
   const drums = $derived(rollShowsDrums(app, clip, track));
+  /** A vocal clip has no notes to write (round 13 V5). */
+  const vocal = $derived(clip !== null && clip.audio !== null);
 
   // The name of the track the piano roll shows (user:2026-11-24). Where there is no clip (spec 3): the track of 「弾くと鳴る先」.
   const info = $derived.by((): string | null => {
@@ -115,11 +120,14 @@
     closeMenu();
   }
   const toggleTriplet = () => send({ type: "setGrid", division: pr.grid.division, triplet: !pr.grid.triplet });
+  // 「1 音ずつ」 (round 13 W4): only while stopped; Rust turns it off when play starts. On a vocal clip it writes nothing: it can only be turned off.
+  const stepUsable = $derived(app.transport.state === "stopped" && (!vocal || pr.stepInput));
+  const toggleStepInput = () => send({ type: "setStepInput", on: !pr.stepInput });
   const toggleLock = () => send({ type: "setMusicalScale", root: pr.scale.root, mode: pr.scale.mode, lock: !pr.scale.lock, highlight: pr.scale.highlight } satisfies Command);
   const zoom = (steps: number) => zoomBy(steps, metrics.scale);
 
   // The chord of the draw tool: its name on the draw button, and the list 「和音の形」 (not on drums).
-  const drawChord = $derived(drums ? null : pickName(chordPick.pick));
+  const drawChord = $derived(drums || vocal ? null : pickName(chordPick.pick));
   const chordRows = $derived(CHORD_SHAPES.map((shape) => ({ value: shape, label: shapeName(shape), key: shapeOnC(shape) })));
   function pickShape(shape: ChordShape): void {
     chooseChord({ kind: "shape", shape });
@@ -209,7 +217,7 @@
   // When it switches to drums, the scale list closes (▾ becomes 「使えない」). So does the list of tracks when it has nothing to offer.
   $effect(() => {
     const open = untrack(() => menu);
-    if (drums && (open === "scale" || open === "chord")) menu = null;
+    if ((drums && open === "scale") || ((drums || vocal) && open === "chord")) menu = null;
     if (!ghostMenuUsable && open === "ghost") menu = null;
     if (!drums && open === "pattern") menu = null;
   });
@@ -310,14 +318,22 @@
   >
   <div class="tools">
     {#each TOOLS as tool (tool.tool)}
-      <button class="m-btn" class:on={prView.tool === tool.tool} aria-pressed={prView.tool === tool.tool} onclick={() => (prView.tool = tool.tool)} data-test="pr-tool-{tool.tool}"
+      {@const off = vocal && tool.tool !== "select"}
+      {@const on = vocal ? tool.tool === "select" : prView.tool === tool.tool}
+      <button
+        class="m-btn"
+        class:on
+        aria-pressed={on}
+        aria-disabled={off ? "true" : undefined}
+        onclick={() => !off && (prView.tool = tool.tool)}
+        data-test="pr-tool-{tool.tool}"
         >{t(tool.key)}{#if tool.tool === "draw" && drawChord}<span class="m-num chord" data-test="pr-tool-chord">{drawChord}</span>{/if}{#if parts.keys}<span
             class="m-num m-lbl key"
             data-test="pr-tool-key">{t(tool.hotkey)}</span
           >{/if}</button
       >
       {#if tool.tool === "draw"}
-        {#if drums}
+        {#if drums || vocal}
           <button class="m-btn chord-stub" aria-disabled="true" aria-label={t("pr.chordShapes")} data-test="pr-chord-menu">▾</button>
         {:else}
           <button
@@ -336,6 +352,15 @@
       {/if}
     {/each}
   </div>
+  {#if stepUsable}
+    <button class="m-btn" class:on={pr.stepInput} aria-pressed={pr.stepInput} onclick={toggleStepInput} data-test="pr-step-input"
+      >{t("pr.stepInput")}</button
+    >
+  {:else}
+    <button class="m-btn" aria-disabled="true" aria-pressed="false" use:tip={vocal ? null : t("pr.stepInputBusy")} data-test="pr-step-input"
+      >{t("pr.stepInput")}</button
+    >
+  {/if}
   <div class="zoom">
     <button class="m-btn square" aria-label={t("zoom.out")} onclick={() => zoom(-1)} data-test="pr-zoom-out">{t("zoom.outMark")}</button>
     <button class="m-btn square" aria-label={t("zoom.in")} onclick={() => zoom(1)} data-test="pr-zoom-in">{t("zoom.inMark")}</button>

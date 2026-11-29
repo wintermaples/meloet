@@ -32,17 +32,17 @@ pub use clock::{HeardPosition, TransportClock, TransportState};
 pub use effect::{Effect, EffectContext};
 pub use engine::{
     BlockTiming, Chord, Engine, EngineCommand, EngineConfig, EngineHandle, EngineMeters,
-    EngineParts, FADE_S, LatencyRecord, MidiFeed, MidiIn, ProbeSent, RecentAt, Recorded, Voice,
-    monotonic_us,
+    EngineParts, FADE_S, LatencyRecord, MidiFeed, MidiIn, ProbeSent, REFERENCE_GAIN_MAX,
+    REFERENCE_SEAT, RecentAt, Recorded, Voice, monotonic_us,
 };
 pub use input::{
     AudioInput, InputBlock, InputEnds, InputError, InputFeed, InputMeters, InputRingReader,
     InputRingWriter, InputTap, InputTarget, MAX_INPUT_CHANNELS, MONITOR_RING_SECONDS,
-    RECORD_RING_SECONDS, RunningInput, input_ends, input_ring,
+    RECORD_RING_SECONDS, RunningInput, TUNER_RING_SECONDS, input_ends, input_ring,
 };
 pub use instrument::{Instrument, InstrumentEvent, SongPlace};
 pub use knobs::{KNOB_DEFAULTS, KNOB_GLIDE_S, KNOBS, VoiceKnobs};
-pub use mixer::{INSERT_SLOTS, MixStrip, RAMP_S, pan_gains};
+pub use mixer::{FOLDER_BUSES, INSERT_SLOTS, MixStrip, RAMP_S, pan_gains};
 pub use output::{AudioOutput, OpenError, OutputTarget, RunningOutput};
 pub use plugin::{
     PLUGIN_WAIT_SHARE, PluginBlock, PluginEffect, PluginInstrument, PluginSlot, PluginWatch,

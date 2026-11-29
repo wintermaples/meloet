@@ -902,6 +902,12 @@ export const texts = {
   "params.nothingInstrument": e("音源の枠をえらぶと、音源のパラメータが出ます。", "spec:3"),
   "params.bypass": e("とばす", "spec:3"),
   "params.bypassing": e("とばしている", "spec:3"),
+  // Round 13 P2: the row at the head of the compressor's and the gate's parameters, and its list.
+  "params.key": e("何の音で下げるか", "user:2026-11-29"),
+  "params.keyOwn": e("このトラック", "user:2026-11-29"),
+  "params.keyChoice": e("{name} ▾", "builder:2026-11-29", { name: "1 キック" }),
+  // Shown on hover over a track of the list that cannot be chosen: its sound comes from this track.
+  "params.keyLoop": e("このトラックの音を使っているので、えらべません", "builder:2026-11-29"),
   "key.bypass": e("B", "spec:4"),
   // Added after the name on hover over an insert slot (spec 2 "On mark of an insert slot").
   "mixer.bypassedTip": e("（とばしている）", "spec:2"),
@@ -909,6 +915,8 @@ export const texts = {
   "insert.moveUp": e("上へ動かす", "spec:3"),
   "insert.moveDown": e("下へ動かす", "spec:3"),
   "track.replaceSound": e("音源を入れかえる…", "user:2026-11-19"),
+  // Round 13 P11: a plugin kept with its settings (spec 3, "Rules added in round 13"). The row of the right-click menu of an insert or instrument slot.
+  "favorite.keep": e("設定ごとお気に入りに…", "spec:3"),
   "shelf.titleReplaceEffect": e("{strip} のインサート {slot} を入れかえる", "mock:R9-Inserts", { strip: "2 ベース", slot: "1" }),
   "shelf.currentEffect": e("いまのエフェクト", "spec:3"),
 
@@ -1017,6 +1025,10 @@ export const texts = {
   "value.percentRange": e("10〜300", "user:2026-11-23"),
   "value.amount": e("ばらつき", "user:2026-11-23"),
   "value.amountRange": e("1〜32", "user:2026-11-23"),
+  "value.strum": e("ストラム", "spec:3"),
+  "value.strumRange": e("5〜200", "builder:2026-11-29"),
+  "value.jitter": e("ゆれ", "spec:3"),
+  "value.jitterRange": e("1〜50", "builder:2026-11-29"),
   // Bar, beat and tick of the position (design-notes item 68, docs/history/design-notes.ja.md). The beat and tick ranges change with the time signature, so they come with the message.
   "value.bar": e("小節", "user:2026-11-18"),
   "value.beat": e("拍", "user:2026-11-18"),
@@ -1121,11 +1133,31 @@ export const texts = {
   "transport.stop": e("停止", "mock:Main"),
   "transport.record": e("録音", "mock:Main"),
   "transport.loop": e("ループ", "mock:Main"),
+  // V4 (round 13): punch in. The switch, and the name of the red range on the ruler.
+  "transport.punch": e("パンチ", "spec:3"),
+  "arrange.punchRange": e("録音の範囲", "spec:3"),
   // The overdub switch (mock P10-Overdub, option A; the owner kept the mock's words).
   "transport.overdub": e("重ねる", "user:2026-11-23"),
   // R1 (round 12): what was played while not recording becomes a clip.
   "transport.keepPlayed": e("さっきのを残す", "user:2026-11-23"),
   "msg.nothingToKeep": e("残せる演奏がありません", "user:2026-11-23"),
+  // P3 (round 13): the reference, heard in place of the song while it plays.
+  "transport.reference": e("参考曲", "spec:3"),
+  "transport.referenceTip": e("再生しているあいだ、曲の代わりに参考曲を聞きます", "builder:2026-11-29"),
+  "transport.referenceMenu": e("参考曲のファイル", "builder:2026-11-29"),
+  "transport.referenceChoose": e("参考曲を選ぶ…", "spec:3"),
+  "transport.referenceRemove": e("外す", "spec:3"),
+  "transport.referenceLoading": e("読みこんでいます…", "builder:2026-11-29"),
+  "transport.referenceMissing": e("参考曲が見つかりません", "spec:3"),
+  "transport.referenceUnreadable": e("参考曲にできないファイルです", "builder:2026-11-29"),
+  "msg.referenceMatched": e("大きさをそろえて聞いています（{gain} dB）", "spec:3", { gain: "−3.1" }),
+  "msg.referenceUnmatched": e("曲を 3 秒ほど再生すると、大きさをそろえます", "builder:2026-11-29"),
+  "msg.referenceMissing": e("参考曲が見つかりません", "spec:3"),
+  "msg.referenceUnreadable": e(
+    "「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg）。",
+    "builder:2026-11-29",
+    { file: "好きな曲.aac" },
+  ),
   "transport.position": e("小節 . 拍 . ティック", "mock:Main"),
   "transport.time": e("時間", "mock:Main"),
   "transport.tempo": e("テンポ", "mock:Main"),
@@ -1295,6 +1327,21 @@ export const texts = {
     length: "0:04",
   }),
   "shelf.current": e("いまの音源", "mock:F4-ShelfReplace"),
+  // Round 13 P11: the small window of 「設定ごとお気に入りに…」, the rows of the shelf's 「お気に入り」 and their right-click menu.
+  "favorite.name": e("名前", "spec:3"),
+  "favorite.defaultName": e("{plugin} ・ {number}", "spec:3", { plugin: "（プラグイン）", number: "1" }),
+  "favorite.category": e("カテゴリ", "spec:3"),
+  "favorite.newCategory": e("新しく作る…", "spec:3"),
+  "favorite.noCategory": e("カテゴリなし", "spec:3"),
+  "favorite.keepButton": e("残す", "spec:3"),
+  "favorite.rename": e("名前を変える", "spec:3"),
+  "favorite.changeCategory": e("カテゴリを変える", "spec:3"),
+  "favorite.delete": e("消す", "spec:3"),
+  "favorite.renameCategory": e("カテゴリの名前を変える", "user:2026-11-29"),
+  "favorite.missing": e("このパソコンにありません", "spec:3"),
+  "favorite.nameLabel": e("お気に入りの名前", "builder:2026-11-29"),
+  "favorite.categoryLabel": e("カテゴリの名前", "builder:2026-11-29"),
+  "msg.pluginFavoriteKept": e("「{name}」をお気に入りに残しました", "builder:2026-11-29", { name: "Surge XT ・ 1" }),
   "shelf.auditioning": e("ためし弾き中", "mock:F4-ShelfAudition"),
   "shelf.instrumentCount": e("音源 {count}", "mock:F4-ShelfSample", {
     count: "11",
@@ -1454,6 +1501,7 @@ export const texts = {
   "preset.compressor.drumPunch": e("ドラムをはっきり", "user:2026-11-23"),
   "preset.compressor.bassSolid": e("ベースをどっしり", "user:2026-11-23"),
   "preset.compressor.gentleGlue": e("やさしくまとめる", "user:2026-11-23"),
+  "preset.compressor.kickDuck": e("キックでへこませる", "user:2026-11-29"),
   "preset.reverb.smallRoom": e("小さな部屋", "user:2026-11-23"),
   "preset.reverb.hall": e("ホール", "user:2026-11-23"),
   "preset.reverb.behindVocal": e("歌のうしろに", "user:2026-11-23"),
@@ -1544,9 +1592,28 @@ export const texts = {
     effect: "リバーブ",
   }),
   "mixer.returnOf": e("センド {bus} の戻り", "mock:F4-Mixer", { bus: "A" }),
+  // Round 13 P1: the slot of a folder's bus strip where a track has its instrument.
+  "mixer.folderOf": e("{count} トラック", "builder:2026-11-29", { count: "3" }),
   "mixer.master": e("マスター", "mock:F4-Mixer"),
   "mixer.output": e("出口 ・ {name}", "mock:F4-Mixer", { name: "ヘッドホン" }),
   "mixer.db": e("dB", "mock:F4-Mixer"),
+  // Round 13 V3: 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
+  // 「強さ」 under it while a preset is chosen (the value with param.value.percent).
+  "voice.title": e("声の音", "spec:3"),
+  "voice.open": e("▾", "spec:3"),
+  "voice.preset.none": e("なし", "spec:3"),
+  "voice.preset.clear": e("くっきり", "spec:3"),
+  "voice.preset.gentle": e("やさしく", "spec:3"),
+  "voice.preset.radio": e("ラジオ", "spec:3"),
+  "voice.preset.hall": e("広いホール", "spec:3"),
+  "voice.preset.rap": e("ラップ", "spec:3"),
+  "voice.changed": e("{name}（変えてあります）", "spec:3", { name: "くっきり" }),
+  "voice.strength": e("強さ", "spec:3"),
+  "msg.voiceNoRoom": e("インサートがいっぱいで、声の音を入れられません。インサートをあと {free} つ空けてください", "builder:2026-11-29", {
+    free: "1",
+  }),
+  "history.voice": e("{track} ・ {preset}", "builder:2026-11-29", { track: "6 歌", preset: "くっきり" }),
+  "history.voiceStrength": e("{track} ・ 強さ {from} → {to} %", "builder:2026-11-29", { track: "6 歌", from: "60", to: "85" }),
   // Mute sets (B-97-3, B-97-5): 「ミュートのセット ▾」 at the head of the mixer band, its list, the name box and what Enter does in it.
   "mixer.muteSets": e("ミュートのセット ▾", "builder:2026-11-24"),
   "menu.muteSets": e("ミュートのセット", "builder:2026-11-24"),
@@ -1564,6 +1631,9 @@ export const texts = {
   "arrange.title": e("アレンジ", "mock:F-Empty"),
   "arrange.grid": e("グリッド", "mock:F-Empty"),
   "arrange.marker": e("マーカー", "mock:F-Empty"),
+  // Round 13 V1: the lyrics lane under the ruler, and the strip under the input meter while playing.
+  "arrange.lyrics": e("歌詞", "user:2026-11-29"),
+  "lyrics.next": e("つぎ：{text}", "builder:2026-11-29", { text: "あしたのそらへ" }),
   "arrange.tempoChanges": e("テンポ ・ 拍子の変更", "mock:F-Empty"),
   "arrange.changeCount": e("{count} 件", "mock:F-Empty", { count: "0" }),
   "arrange.mute": e("ミュート", "mock:F-Empty"),
@@ -1574,6 +1644,10 @@ export const texts = {
   "arrange.armShort": e("●", "mock:F-Empty"),
   // The 「帯」 button in the heading (spec 2) and the status line while its list is open (mock F8-FirstLane).
   "arrange.laneShort": e("帯", "spec:2"),
+  // Round 13 P1: ▾ / ▸ of a folder's row, and its name box.
+  "arrange.foldFolder": e("たたむ", "builder:2026-11-29"),
+  "arrange.unfoldFolder": e("ひらく", "builder:2026-11-29"),
+  "arrange.folderName": e("フォルダの名前", "builder:2026-11-29"),
   "status.laneAddOpen": e("{track} にオートメーションの帯を足します ・ えらぶと、帯がひらきます", "mock:F8-FirstLane", { track: "2 ベース" }),
   "arrange.addTrackKinds": e("音源 ・ 歌", "mock:F-Empty"),
   // The instrument name in the track head while auditioning a replacement.
@@ -1931,6 +2005,10 @@ export const texts = {
   "status.noClip": e("{track} ・ クリップなし", "mock:F-PREmpty", {
     track: "1 ピアノ",
   }),
+  // While 「1 音ずつ」 is on (round 13 W4), in place of the usual left text.
+  "status.stepInput": e("1 音ずつ ・ 弾くと再生ラインに {grid} のノートを書きます。← → で動かします", "builder:2026-11-29", {
+    grid: "1/16",
+  }),
   "msg.outOfScale": s6(
     "Tried to write outside the scale",
     "{key} は {scale}の外の音です（スケール固定 ・ オン）",
@@ -1956,6 +2034,9 @@ export const texts = {
   "pr.toolErase": e("消す", "mock:A-PianoRoll"),
   "pr.grid": e("グリッド", "mock:A-PianoRoll"),
   "pr.scaleLock": e("スケール固定", "mock:A-PianoRoll"),
+  // Round 13 W4: step input, a toggle after the tools.
+  "pr.stepInput": e("1 音ずつ", "spec:3"),
+  "pr.stepInputBusy": e("止まっているあいだだけ使えます。", "builder:2026-11-29"),
   // Chord help: the words of docs/design/proposals/P10-ChordStamp and P10-ChordTable (option A), as the mocks have them.
   "pr.chordShapes": e("和音の形", "user:2026-11-23"),
   "pr.chordRootC": e("根音が C のとき", "user:2026-11-23"),
@@ -2033,6 +2114,19 @@ export const texts = {
   "pr.ghostDrums": e("ドラムのトラックでは、ほかのトラックは見られません。", "builder:2026-11-23"),
   "pr.noteList": e("ノートの一覧", "mock:A-PianoRoll"),
   "pr.selectedNotes": e("選んだノート", "mock:A-PianoRoll"),
+  // Round 13, V5: the voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
+  "voice.flatten": e("揺れを平らに", "user:2026-11-29"),
+  "voice.toScale": e("スケールに寄せる", "user:2026-11-29"),
+  "voice.none": e("—", "builder:2026-11-29"),
+  "voice.hint": e("声のノートを選ぶと使えます。上下に引くと半音ずつ、Shift を押しながらだと細かく動きます", "builder:2026-11-29"),
+  "voice.listening": e("声の高さを調べています", "builder:2026-11-29"),
+  "voice.unreadable": e("音のファイルが読めないので、声の高さを出せません", "builder:2026-11-29"),
+  "voice.moveReading": e("{cents} セント", "builder:2026-11-29", { cents: "+100" }),
+  "voice.moveKeys": e("{semitones} 半音", "user:2026-11-29", { semitones: "+2" }),
+  // 「作り方」 of the pitch of the vocal clip (round 13; the owner's words).
+  "voice.method": e("作り方", "user:2026-11-29"),
+  "voice.methodPsola": e("声向き（PSOLA）", "user:2026-11-29"),
+  "voice.methodStretch": e("なめらか（Stretch）", "user:2026-11-29"),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
   "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
   "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
@@ -2120,6 +2214,8 @@ export const texts = {
   "menu.scale": e("拡大率", "user:2026-11-18"),
   "menu.theme": e("テーマ", "user:2026-11-23"),
   "menu.spectrum": e("音の動きを見せる", "user:2026-11-23"),
+  "menu.lyricsLane": e("歌詞の帯", "user:2026-11-29"),
+  "menu.lyricsBig": e("再生中に歌詞を大きく出す", "user:2026-11-29"),
   "theme.dark": e("ダーク", "user:2026-11-23"),
   "theme.light": e("ライト", "user:2026-11-23"),
   "theme.pinkDark": e("桜 ・ ダーク", "user:2026-11-24"),
@@ -2159,6 +2255,11 @@ export const texts = {
   "menu.renameClip": e("名前を変える", "spec:3"),
   "menu.createClipHere": e("ここにクリップを作る", "spec:3"),
   "menu.addMarkerHere": e("ここにマーカーを足す", "spec:3"),
+  "menu.pasteLyrics": e("歌詞を貼る…", "user:2026-11-29"),
+  "menu.editLyric": e("歌詞を直す", "builder:2026-11-29"),
+  "lyrics.pasteHint": e("1 行ずつ、1 小節ごとに並べます。空の行はとばします。", "builder:2026-11-29"),
+  "lyrics.paste": e("貼る", "builder:2026-11-29"),
+  "lyrics.readPaste": e("{count} 行を {bar} 小節目から並べます", "builder:2026-11-29", { count: "12", bar: "5" }),
   "menu.splitClip": e("クリップを切る", "spec:3"),
   "menu.joinClips": e("クリップをつなげる", "spec:3"),
   // Round 12 A1: repeating clips (the handle at the right end of the name strip, and the menus' row with its box).
@@ -2183,6 +2284,18 @@ export const texts = {
   // E2 (round 12): the arpeggio of the track the keyboards play (the input meter, its ▾ window, the mixer strip).
   "input.arp": e("アルペジオ", "user:2026-11-23"),
   "input.arpMenu": e("アルペジオの設定", "builder:2026-11-24"),
+  // P5 (round 13): keyboard knobs. The row of the right-click menus of a fader, a pan, a send, a parameter row and the
+  // master's fader; the status line while waiting; the list at the right end of the input meter (spec 3, "Rules added in round 13").
+  "knob.learn": e("鍵盤のつまみで動かす", "user:2026-11-29"),
+  "msg.knobLearning": e("鍵盤のつまみを回してください（Esc でやめる）", "user:2026-11-29"),
+  "msg.knobTied": e("つまみを割り当てました：{tie}", "builder:2026-11-29", { tie: "CC 21 → 2 歌 の音量" }),
+  "knob.count": e("つまみ：{count} つ", "user:2026-11-29", { count: "3" }),
+  "knob.listLabel": e("鍵盤のつまみ", "builder:2026-11-29"),
+  "knob.tie": e("{cc} → {strip} の{what}", "user:2026-11-29", { cc: "CC 21", strip: "2 歌", what: "音量" }),
+  "knob.cc": e("CC {cc}", "user:2026-11-29", { cc: "21" }),
+  // A knob on another channel than the first: the same number on two channels are two knobs.
+  "knob.ccChannel": e("CC {cc}（チャンネル {channel}）", "builder:2026-11-29", { cc: "21", channel: "2" }),
+  "knob.remove": e("外す", "user:2026-11-29"),
   // The 「再生」 menu row for the same on/off as 「アルペジオ」 (B-98-6, the lead's proposal chosen by the owner).
   "menu.arp": e("アルペジオ", "user:2026-11-24"),
   "arp.on": e("オン", "user:2026-11-23"),
@@ -2212,6 +2325,21 @@ export const texts = {
   "inspector.spreadMark": e("±", "user:2026-11-23"),
   "inspector.legato": e("次の音までのばす", "user:2026-11-23"),
   "inspector.legatoApply": e("のばす", "user:2026-11-23"),
+  // W5 (round 13): 「ノートを加工する」, after 「ベロシティをまとめて変える」. The buttons 「かける」 are inspector.applyTool.
+  "inspector.shapeNotes": e("ノートを加工する", "spec:3"),
+  "inspector.strum": e("ストラム", "spec:3"),
+  "inspector.strumFromTop": e("上から", "spec:3"),
+  "inspector.strumFromBottom": e("下から", "spec:3"),
+  "inspector.jitter": e("ゆれ", "spec:3"),
+  "inspector.msMark": e("ms", "spec:3"),
+  "inspector.transpose": e("移調", "spec:3"),
+  "inspector.transposeDownOctave": e("−12", "spec:3"),
+  "inspector.transposeDown": e("−1", "spec:3"),
+  "inspector.transposeUp": e("+1", "spec:3"),
+  "inspector.transposeUpOctave": e("+12", "spec:3"),
+  "inspector.shape": e("形", "spec:3"),
+  "inspector.mirror": e("上下を反対に", "spec:3"),
+  "inspector.reverse": e("後ろから", "spec:3"),
   "msg.velocityScaled": e("{count} ノートのベロシティに {percent} % をかけました。", "builder:2026-11-23", { count: "3", percent: "120" }),
   "msg.velocityRamped": e("{count} ノートのベロシティを {from} から {to} へだんだん変えました。", "builder:2026-11-23", {
     count: "3",
@@ -2357,6 +2485,10 @@ export const texts = {
   "history.controlPoints": e("{control} ・ {count} 点", "spec:3", { control: "サステイン", count: "4" }),
   "history.color": e("{track} ・ 色 {color}", "spec:3", { track: "4 パッド", color: "3" }),
   "history.section": e("{name} ・ {bars} 小節", "builder:2026-11-24", { name: "A メロ", bars: "8" }),
+  "history.lines": e("{count} 行", "builder:2026-11-29", { count: "12" }),
+  // Round 13 P1: 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
+  "history.folder": e("{folder} ・ {count} トラック", "builder:2026-11-29", { folder: "ドラム", count: "3" }),
+  "history.trackFolder": e("{track} ・ {folder}", "builder:2026-11-29", { track: "3 ベース", folder: "ドラム" }),
   "history.soundReplaced": e("{track} ・ {from} → {to}", "spec:3", { track: "1 ピアノ", from: "グランドピアノ", to: "オルガン" }),
   // Input list of a vocal track (spec 3, the vocal track head).
   "vocal.input.mono1": e("入口 1 ・ モノ", "spec:3"),
@@ -2541,6 +2673,8 @@ export const texts = {
   "msg.bounceBusy": e("書き出しか「音にする」の途中なので、終わってからもう一度ためしてください。", "builder:2026-11-23"),
   "msg.nothingToBounce": e("このトラックにはクリップがありません。", "builder:2026-11-23"),
   "msg.exportWaitsForBounce": e("音にしているあいだは書き出せません。終わってからひらいてください。", "builder:2026-11-23"),
+  // 「クリップをつなげる」 of audio clips (round 13): on the status line while the joined file is written (spec 3 "Joining clips").
+  "msg.joining": e("つなげています…", "user:2026-11-29"),
   "latency.measuring": s6("Measuring the latency", "測っています {done} / {total}", { done: "3", total: "5" }),
   "latency.failed": s6("Latency cannot be measured", "音が小さくて測れませんでした。ヘッドホンの音量を上げて、もう一度測ってください。"),
   "button.useThisValue": e("この数を使う", "spec:6"),
@@ -2573,7 +2707,11 @@ export const texts = {
   "export.rangeSong": e("曲ぜんぶ", "mock:F7-Export"),
   "export.rangeLoop": e("ループ {from}〜{to}", "mock:F7-Export", { from: "5", to: "9" }),
   "export.rangeTracks": e("トラックごと", "mock:F7-Export"),
-  "export.spanSong": e("曲ぜんぶ ・ {start} 〜 {end} と、音が消えるまで", "mock:F7-Export", {
+  // 「マスター」 of 「トラックごと」 in an audio format (round 13 P4).
+  "export.master": e("マスター", "spec:3"),
+  "export.masterWithout": e("通さない", "spec:3"),
+  "export.masterThrough": e("通す", "spec:3"),
+  "export.spanSong":e("曲ぜんぶ ・ {start} 〜 {end} と、音が消えるまで", "mock:F7-Export", {
     start: "1. 1. 0000",
     end: "17. 1. 0000",
   }),
@@ -2650,9 +2788,20 @@ export const texts = {
   // Right of the input meter (the microphone meter). The scale marks use the mock's text.
   "meter.monitorOn": e("モニター オン", "mock:F7-VocalRec"),
   "meter.monitorOff": e("モニター オフ", "mock:F7-VocalTrack"),
+  // Round 13 V2: right of 「モニター」, 「効果 ▾」 and its small window (only what is heard through 「モニター」 gets them).
+  "meter.monitorFx": e("効果 ▾", "spec:3"),
+  "meter.monitorFxMenu": e("モニターの効果", "builder:2026-11-29"),
+  "meter.monitorFxReverb": e("リバーブ", "spec:3"),
+  "meter.monitorFxBrightness": e("明るさ", "spec:3"),
+  "meter.monitorFxNote": e("録音には入りません。聞こえる声だけにかかります", "user:2026-11-29"),
+  "meter.monitorFxOff": e("「モニター」がオンのときに使えます", "builder:2026-11-29"),
   "meter.micScaleLow": e("−60", "mock:F7-VocalTrack"),
   "meter.micScaleMid": e("−12", "mock:F7-VocalTrack"),
   "meter.micScaleTop": e("0", "mock:F7-VocalTrack"),
+  // Round 13 V9: 「チューナー」 right of the dB reading; while on, the nearest note and the cents (「−」 is U+2212; 0 is 「+0」).
+  "meter.tuner": e("チューナー", "spec:3"),
+  "meter.tunerReading": e("{note} {cents}", "spec:3", { note: "A4", cents: "+12" }),
+  "meter.tunerNone": e("—", "spec:3"),
   // There is no play target (not a single keyboard track; B-94-1).
   "meter.playTargetNone": e("—", "spec:3"),
   // Sound settings ▸ advanced settings (mock F7-SettingsAdv).
@@ -2673,6 +2822,14 @@ export const texts = {
   "button.measureLatency": e("遅れを測る…", "mock:F7-SettingsAdv"),
   "button.manualLatency": e("手で決める…", "mock:F7-SettingsAdv"),
   "button.openPlaces": e("ひらく…", "mock:F7-SettingsAdv"),
+  // The bottom of the settings window: the settings file (round 13).
+  "button.exportSettings": e("設定を書き出す…", "user:2026-11-29"),
+  "button.importSettings": e("設定を読み込む…", "user:2026-11-29"),
+  // The notices of the settings file.
+  "msg.settingsExported": e("設定を書き出しました", "user:2026-11-29"),
+  "msg.settingsImported": e("設定を読み込みました", "user:2026-11-29"),
+  "msg.settingsUnreadable": e("設定のファイルを読めませんでした", "user:2026-11-29"),
+  "msg.settingsNotExported": e("設定を書き出せませんでした", "user:2026-11-29"),
   // Measuring latency (mock F7-Latency).
   "latency.title": e("遅れを測る", "mock:F7-Latency"),
   "latency.how": e(
@@ -2821,6 +2978,9 @@ export const texts = {
   // The 「トラック」 and 「ヘルプ」 rows of the menu bar (the menu bar of spec 3). Context menus use the same names.
   "menu.renameTrack": e("名前を変える", "spec:3"),
   "menu.duplicateTrack": e("トラックを複製", "user:2026-11-23"),
+  // Round 13 P1: a track's right-click (spec 3) and a folder row's right-click.
+  "menu.groupTracks": e("フォルダにまとめる", "user:2026-11-29"),
+  "menu.ungroupFolder": e("フォルダをほどく", "user:2026-11-29"),
   "menu.trackColor": e("色", "spec:3"),
   "menu.moveTrackUp": e("上へ動かす", "spec:3"),
   "menu.moveTrackDown": e("下へ動かす", "spec:3"),
@@ -2985,6 +3145,8 @@ export const texts = {
   "export.checkPeakSoFar": e("ここまでのいちばん大きい所 {peak}", "spec:3", { peak: "−3.5 dB" }),
   "export.checkOver": e("0 dB をこえる所が {count} か所あります（いちばん大きい所 {peak} dB）。音が割れます。", "spec:3", { count: "3", peak: "+1.2" }),
   "export.checkOverHint": e("マスターのフェーダーを下げるか、リミッターの上限を見てください。", "spec:3"),
+  // In its place for 「トラックごと」 with 「マスター」 「通さない」 (round 13 P4): the master's fader and limiter do not reach those files.
+  "export.checkOverHintTracks": e("マスターを通さないので、トラックのフェーダーを下げてください。", "builder:2026-11-29"),
   "export.solo": e("いま {track} をソロにしています。書き出しには入れません（曲ぜんぶを書き出します）。", "spec:3", { track: "2 ベース" }),
   "export.soloMore": e("{track} ほか {count} 本", "spec:3", { track: "2 ベース", count: "1" }),
   // 「音の大きさ」 of the export and its lines in the check (round 12 F1). {lufs}, {peak} and {db} are numbers like 「−18.6」.
@@ -3137,6 +3299,12 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   replaceEffect: e("エフェクトを入れかえる", "spec:3"),
   bypassEffect: e("エフェクトをとばす", "spec:3"),
   restoreEffect: e("エフェクトをもどす", "spec:3"),
+  setKey: e("下げる音を変える", "user:2026-11-29"),
+  groupTracks: e("フォルダにまとめる", "user:2026-11-29"),
+  ungroupFolder: e("フォルダをほどく", "user:2026-11-29"),
+  intoFolder: e("フォルダに入れる", "user:2026-11-29"),
+  outOfFolder: e("フォルダから出す", "user:2026-11-29"),
+  renameFolder: e("フォルダの名前を変える", "user:2026-11-29"),
   setParam: e("{effect}の「{param}」を変える", "spec:3", { effect: "コンプレッサー", param: "しきい値" }),
   setPluginParam: e("{effect}の「{param}」を変える", "spec:3", { effect: "コンプレッサー", param: "しきい値" }),
   setGain: e("音量を変える", "spec:3"),
@@ -3182,6 +3350,11 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   rampVelocity: e("ベロシティをだんだん変える", "user:2026-11-23"),
   randomVelocity: e("ベロシティをばらつかせる", "user:2026-11-23"),
   legato: e("次の音までのばす", "user:2026-11-23"),
+  strum: e("ストラム", "user:2026-11-29"),
+  jitterStarts: e("タイミングをゆらす", "user:2026-11-29"),
+  transpose: e("移調", "user:2026-11-29"),
+  mirrorKeys: e("上下を反対にする", "user:2026-11-29"),
+  reverseStarts: e("後ろからにする", "user:2026-11-29"),
   duplicateTrack: e("トラックを複製", "user:2026-11-23"),
   normalizeClips: e("ノーマライズ", "user:2026-11-23"),
   reverseClips: e("逆にする", "user:2026-11-23"),
@@ -3201,12 +3374,24 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // The spec names only the step of 「いいとこ取り」; this one undoes it with the verb of 「もとに戻す」 (「外し」).
   clearComp: e("いいとこ取りを外す", "builder:2026-11-24"),
   setClipTune: e("音程を寄せる", "user:2026-11-23"),
+  fixPitch: e("音程を直す", "user:2026-11-29"),
+  setPitchMethod: e("音程の作り方を変える", "user:2026-11-29"),
   saveMuteSet: e("ミュートのセットを保存する", "user:2026-11-24"),
   recallMuteSet: e("ミュートのセットを呼び出す", "user:2026-11-24"),
   deleteMuteSet: e("ミュートのセットを消す", "user:2026-11-24"),
   renameMuteSet: e("ミュートのセットの名前を変える", "user:2026-11-24"),
+  assignKnob: e("つまみを割り当てる", "user:2026-11-29"),
+  removeKnob: e("つまみを外す", "user:2026-11-29"),
   // A batch of the AI link: how many steps it made one.
   batch: e("まとめて変える（{count} 個）", "user:2026-11-24", { count: "15" }),
+  writeLyric: e("歌詞を書く", "user:2026-11-29"),
+  editLyric: e("歌詞を直す", "user:2026-11-29"),
+  moveLyric: e("歌詞を動かす", "user:2026-11-29"),
+  deleteLyric: e("歌詞を消す", "user:2026-11-29"),
+  pasteLyrics: e("歌詞を貼る", "user:2026-11-29"),
+  // Round 13 V3 (the round's rules in spec 3, which the owner chose).
+  setVoicePreset: e("声の音を選ぶ", "user:2026-11-29"),
+  setVoiceStrength: e("声の音の強さを変える", "user:2026-11-29"),
 };
 
 export interface Term {

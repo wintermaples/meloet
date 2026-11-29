@@ -139,6 +139,7 @@ fn insert_view(insert: &Insert, plugin: PluginState) -> InsertView {
         id: insert.id.0,
         effect,
         bypassed: insert.bypassed,
+        key: insert.key.map(|k| k.0),
     }
 }
 

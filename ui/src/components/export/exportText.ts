@@ -75,10 +75,13 @@ const textLine = (key: TextKey, values: Record<string, string | number>, tone: "
   tone,
 });
 
-/** The 2 lines about going over 0 dB (spec 3 41-A: a rec sentence and a gray.8 sentence). */
-const overLines = (over: number, peakDb: number | null): CheckLine[] => [
+/**
+ * The 2 lines about going over 0 dB (spec 3 41-A: a rec sentence and a gray.8 sentence). Files of 「トラックごと」 that do not go
+ * through the master (round 13 P4) are not helped by the master's fader nor its limiter: the hint says so.
+ */
+const overLines = (over: number, peakDb: number | null, d: CheckShown | null): CheckLine[] => [
   textLine("export.checkOver", { count: over, peak: peakNumber(peakDb) }, "rec"),
-  textLine("export.checkOverHint", {}, "hint"),
+  textLine(d?.range === "tracks" && d.master === "without" ? "export.checkOverHintTracks" : "export.checkOverHint", {}, "hint"),
 ];
 
 /** A loudness or a gain as a number with 1 decimal place (「−18.6」). No loudness gives `none`. */
@@ -109,24 +112,28 @@ function loudnessLines(check: ExportCheck, d: LoudnessShown | null): CheckLine[]
 /** What of the dialog the loudness lines need. */
 export type LoudnessShown = Pick<ExportDialogView, "loudness" | "loudnessResult">;
 
+/** What of the dialog the check lines need: the loudness, and whether the files go through the master (round 13 P4). */
+export type CheckShown = LoudnessShown & Partial<Pick<ExportDialogView, "range" | "master">>;
+
 /**
  * The lines of 「書き出す前のたしかめ」 (spec 3 41-A, spec 6 "Before export"): the peak, then the loudness (round 12 F1).
  * The clipping sentence only when the current format would clip (`clips`).
- * The count of places over is `over` (how it is counted: docs/history/design-notes.ja.md B-95-2).
+ * The count of places over is `over` (how it is counted: docs/history/design-notes.ja.md B-95-2); for 「トラックごと」 those of every file
+ * together, and the peak is the largest of them.
  */
-export function checkLines(check: ExportCheck, d: LoudnessShown | null = null): CheckLine[] {
+export function checkLines(check: ExportCheck, d: CheckShown | null = null): CheckLine[] {
   switch (check.state) {
     case "waiting":
       return [textLine("export.checkPreparing", {})];
     case "counting": {
       const peak = textLine("export.checkPeakSoFar", { peak: t("export.peakDb", { peak: peakNumber(check.peakDb) }) }, check.clips ? "over" : "plain");
-      return [{ kind: "counting", percent: check.percent }, peak, ...(check.clips ? overLines(check.over, check.peakDb) : []), ...loudnessLines(check, d)];
+      return [{ kind: "counting", percent: check.percent }, peak, ...(check.clips ? overLines(check.over, check.peakDb, d) : []), ...loudnessLines(check, d)];
     }
     case "done":
       if (!check.clips) return [textLine("msg.exportPeak", { peak: peakNumber(check.peakDb) }), ...loudnessLines(check, d)];
       return [
         { kind: "text", parts: [{ text: t("export.peak"), hole: null }, { text: t("export.peakDb", { peak: peakNumber(check.peakDb) }), hole: "peak" }], tone: "over" },
-        ...overLines(check.over, check.peakDb),
+        ...overLines(check.over, check.peakDb, d),
         ...loudnessLines(check, d),
       ];
     case "failed":

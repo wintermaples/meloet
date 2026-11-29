@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use super::clips::with_shape;
-use super::{AudioShape, AudioTake, SourceTempo, TUNE_STRENGTH_MAX, Tune};
+use super::{AudioShape, AudioTake, PitchMethod, SourceTempo, TUNE_STRENGTH_MAX, Tune};
 use crate::edit::{Edit, EditError, Ids, clip_index, with_track};
 use crate::history::StepKind;
 use crate::roll::ScaleMode;
@@ -66,6 +66,21 @@ pub fn set_clip_keep_formant(doc: &Doc, clip: ClipId, on: bool) -> Result<Edit, 
             ..*shape
         },
         StepKind::SetClipPitch { clip },
+    )
+}
+
+/// 「作り方」 of the pitch (round 13, user:2026-11-29). The clip keeps it also while the
+/// voice's own engine cannot be used for it.
+pub fn set_clip_pitch_method(
+    doc: &Doc,
+    clip: ClipId,
+    method: PitchMethod,
+) -> Result<Edit, EditError> {
+    with_shape(
+        doc,
+        clip,
+        |shape, _| AudioShape { method, ..*shape },
+        StepKind::SetPitchMethod { clip },
     )
 }
 

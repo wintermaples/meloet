@@ -379,6 +379,11 @@ fn shell_request(
             (pcwindow::Pick::ExportFile { name }, folder)
         }
         ShellRequest::PickExportPicture { folder } => (pcwindow::Pick::Picture, folder),
+        ShellRequest::PickReference { folder } => (pcwindow::Pick::Reference, folder),
+        ShellRequest::PickSettingsExport { folder, name } => {
+            (pcwindow::Pick::SettingsExport { name }, folder)
+        }
+        ShellRequest::PickSettingsImport { folder } => (pcwindow::Pick::SettingsImport, folder),
     };
     let answer = {
         let (core, pick) = (core.clone(), pick.clone());
@@ -399,6 +404,9 @@ fn shell_request(
                         core.export_place_picked(path);
                     }
                     pcwindow::Pick::Picture => core.export_picture_picked(path),
+                    pcwindow::Pick::Reference => core.reference_picked(path),
+                    pcwindow::Pick::SettingsExport { .. } => core.settings_export_picked(path),
+                    pcwindow::Pick::SettingsImport => core.settings_import_picked(path),
                     pcwindow::Pick::Audio { .. } => {}
                 }
             }
@@ -544,6 +552,7 @@ fn main() {
             #[cfg(feature = "dev-hooks")]
             ui_script,
             takes::take_notes,
+            takes::voice_pitch,
             takes::peaks,
             takes::lane,
             takes::history_rows,

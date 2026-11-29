@@ -375,15 +375,29 @@ fn the_monitor_is_heard_only_with_the_arm_on_and_says_how_late_it_is_once() {
 }
 
 #[test]
-fn a_vocal_track_has_no_piano_roll_and_the_mic_can_be_too_loud() {
+fn the_piano_roll_opens_on_a_vocal_track_and_the_mic_can_be_too_loud() {
     let (mut m, id) = with_vocal(1);
+    let shown = m.view().arrange.piano_roll_clip;
     cmd(
         &mut m,
         Command::ToggleBand {
             band: Band::PianoRoll,
         },
     );
-    assert_eq!(status(&m), Some(StatusMessage::VocalHasNoPianoRoll));
+    assert_ne!(status(&m), Some(StatusMessage::VocalHasNoPianoRoll));
+    let lower = m.view().workspace.layout.lower;
+    assert_eq!(
+        lower.iter().map(|b| b.band).collect::<Vec<_>>(),
+        [Band::PianoRoll]
+    );
+    // The track has no clip: the piano roll shows what it showed.
+    assert_eq!(m.view().arrange.piano_roll_clip, shown);
+    cmd(
+        &mut m,
+        Command::ToggleBand {
+            band: Band::PianoRoll,
+        },
+    );
     assert!(m.view().workspace.layout.lower.is_empty());
     m.handle(Input::MicClipped);
     assert_eq!(status(&m), Some(StatusMessage::MicTooLoud));
@@ -1278,3 +1292,8 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
     m.handle(Input::InputLost);
     assert!(!matches!(status(&m), Some(StatusMessage::InputLost { .. })));
 }
+
+// round 13 V4
+#[path = "vocal_monitor_tests.rs"]
+mod monitor;
+mod punch;

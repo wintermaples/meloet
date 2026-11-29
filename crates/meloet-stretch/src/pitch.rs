@@ -15,7 +15,7 @@ pub const PITCH_MIN_HZ: f64 = 70.0;
 pub const PITCH_MAX_HZ: f64 = 1000.0;
 
 /// Points per second (one every 10 ms; a little under at rates the step does not divide).
-const POINTS_PER_SECOND: f64 = 100.0;
+pub(crate) const POINTS_PER_SECOND: f64 = 100.0;
 /// The integration window of the difference function, in seconds (the paper's 25 ms).
 const WINDOW_SECONDS: f64 = 0.025;
 /// The rate the detector works at is the file's rate over the largest whole number that keeps it
@@ -102,17 +102,18 @@ impl Yin {
         if energy.is_nan() || energy <= QUIET * QUIET * w as f32 {
             return None;
         }
-        // Step 2: the difference function.
+        // Step 2: the difference function, lag by lag as far as it is looked at (a clear
+        // voice is found long before the longest lag).
         let head = &x[..w];
-        for tau in 1..self.diff.len() {
-            let lagged = &x[tau..tau + w];
-            self.diff[tau] = (head.iter().zip(lagged))
+        let difference = |tau: usize| -> f32 {
+            (head.iter().zip(&x[tau..tau + w]))
                 .map(|(a, b)| {
                     let d = a - b;
                     d * d
                 })
-                .sum();
-        }
+                .sum()
+        };
+        let mut have = 0;
         // Steps 3 and 4: the cumulative mean normalised difference; the first dip under the
         // threshold, else the lowest of all.
         let mut sum = 0.0f32;
@@ -121,6 +122,8 @@ impl Yin {
         let mut prev = 1.0f32;
         let mut falling: Option<(usize, f32)> = None;
         for tau in 1..=self.tau_max + 1 {
+            self.diff[tau] = difference(tau);
+            have = tau;
             sum += self.diff[tau];
             let norm = if sum > 0.0 {
                 self.diff[tau] * tau as f32 / sum
@@ -149,6 +152,9 @@ impl Yin {
         if depth >= UNSURE || tau > self.tau_max {
             return None;
         }
+        for lag in have + 1..=(tau + 2).min(self.diff.len() - 1) {
+            self.diff[lag] = difference(lag);
+        }
         // Step 5: a parabola through the dip of the raw difference and its neighbours. The
         // dip of the raw difference may be one lag beside the normalised one.
         if tau < self.tau_max && self.diff[tau + 1] < self.diff[tau] {
@@ -174,13 +180,13 @@ impl Yin {
 }
 
 /// The file's rate over this is the rate the detector works at.
-fn decimation(sample_rate: u32) -> usize {
+pub(crate) fn decimation(sample_rate: u32) -> usize {
     ((f64::from(sample_rate) / WORK_RATE).floor() as usize).max(1)
 }
 
 /// A low-pass (a sinc under a Hann window) for bringing the rate down by `factor`; the taps sum
 /// to 1. One tap (no filter) for factor 1.
-fn lowpass(factor: usize) -> Vec<f32> {
+pub(crate) fn lowpass(factor: usize) -> Vec<f32> {
     if factor == 1 {
         return vec![1.0];
     }

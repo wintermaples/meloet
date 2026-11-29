@@ -99,6 +99,15 @@ impl Model {
         self
     }
 
+    /// The plugins kept with their settings, as the PC keeps them (round 13, P11).
+    pub fn with_plugin_favorites(
+        mut self,
+        favorites: crate::plugin_favorites::PluginFavorites,
+    ) -> Model {
+        self.play.set_plugin_favorites(favorites);
+        self
+    }
+
     fn set_recent(&mut self, list: Vec<PathBuf>) {
         let files = &mut self.files;
         let ids = (list.iter())

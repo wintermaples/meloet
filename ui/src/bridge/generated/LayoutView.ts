@@ -6,4 +6,34 @@ import type { MeterSize } from "./MeterSize";
 /**
  * Heights are px at 100 %; the screen multiplies by the scale. `lower` is top to bottom.
  */
-export type LayoutView = { meter: MeterSize, arrangeHeight: number, arrangeOverview: boolean, lower: Array<LowerBandView>, rightOpen: Array<Band>, rightFront: Band | null, showBackHint: boolean, };
+export type LayoutView = { meter: MeterSize, arrangeHeight: number, arrangeOverview: boolean, lower: Array<LowerBandView>, rightOpen: Array<Band>, rightFront: Band | null, showBackHint: boolean, 
+/**
+ * The arrange has the 「歌詞」 lane under the ruler (`size.row`, counted in
+ * `arrange_overview`): the song has lines, or `WorkspaceView::lyrics_lane`.
+ */
+lyricsLane: boolean, 
+/**
+ * The strip under the input meter (`size.meter.slim`) that shows the line being sung:
+ * while playing, counting in or recording, when the song has lines and
+ * `WorkspaceView::lyrics_big` is on, and only where its height comes out of the arrange
+ * and the open lower bands without the arrange's track rows turning into the overview
+ * and without any band below its smallest. Its height is taken out of `arrange_height`
+ * and the heights in `lower`.
+ */
+lyricsStrip: boolean, 
+/**
+ * The smallest height of each band of `lower`, in its order: a dragged border keeps each
+ * band at it (or at its height, when it is lower already) and the arrange at
+ * `size.overview`.
+ */
+lowerSmallest: Array<number>, 
+/**
+ * The width of the right panel in front (`size.shelf` until one is chosen). The shelf and
+ * the params panel share it.
+ */
+rightWidth: number, 
+/**
+ * The widest a drag makes the right panel in this window: the arrange keeps the width it
+ * has in the smallest window with a panel open. Never under `size.shelf`.
+ */
+rightWidthMax: number, };

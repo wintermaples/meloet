@@ -50,6 +50,7 @@ fn two_tracks() -> Doc {
         automation: Vec::new(),
         arp: Default::default(),
         knobs: Default::default(),
+        voice: None,
     }));
     doc
 }
@@ -1026,6 +1027,7 @@ fn an_audio_clip_repeats_with_its_takes_and_shape() {
                     first_frame: 0,
                     frames: 96_000,
                     sync: None,
+                    fixes: Vec::new(),
                 }),
                 offset: 0,
             }],

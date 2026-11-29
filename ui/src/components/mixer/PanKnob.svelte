@@ -9,6 +9,7 @@
   import { mixControl } from "./control.svelte";
   import ValueField from "../params/ValueField.svelte";
   import { clampPan, panAngle, panText, parsePan } from "./scale";
+  import { openLearnMenu } from "../knobs/learnMenu";
 
   /** auto: automation is moving it (accent border). */
   let { strip, pan, auto = false }: { strip: StripRef; pan: number; auto?: boolean } = $props();
@@ -45,6 +46,7 @@
     onkeydown={c.keydown}
     onkeyup={c.keyup}
     onblur={c.blur}
+    oncontextmenu={(e) => openLearnMenu(e, { kind: "pan", strip })}
   >
     {#if c.drag}
       <div class="needle from" style:transform="rotate({panAngle(c.drag.from)}deg)" data-test="mixer-pan-from"></div>

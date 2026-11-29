@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use meloet_model::notes::{self, NotesEdited};
 use meloet_model::{ClipId, Doc, EditError};
-use meloet_protocol::StatusMessage;
+use meloet_protocol::{NoteShape, StatusMessage, StrumFrom};
 
 use super::{Play, indexes};
 use crate::state::Effect;
@@ -64,6 +64,30 @@ impl Play {
     ) -> Option<StatusMessage> {
         self.bulk_notes(take, picked, effects, notes::legato)
             .map(|count| StatusMessage::NotesLegato { count })
+    }
+
+    /// 「ノートを加工する」 (round 13, W5). Says nothing in the status line; the step's name is
+    /// in 「操作の記録」.
+    pub fn shape_notes(
+        &mut self,
+        take: u32,
+        picked: &[u32],
+        shape: NoteShape,
+        effects: &mut Vec<Effect>,
+    ) {
+        self.bulk_notes(take, picked, effects, |doc, clip, p| match shape {
+            NoteShape::Strum { ms, from } => {
+                let from = match from {
+                    StrumFrom::Top => notes::StrumFrom::Top,
+                    StrumFrom::Bottom => notes::StrumFrom::Bottom,
+                };
+                notes::strum(doc, clip, p, ms, from)
+            }
+            NoteShape::Jitter { ms, seed } => notes::jitter_starts(doc, clip, p, ms, seed),
+            NoteShape::Transpose { semitones } => notes::transpose(doc, clip, p, semitones),
+            NoteShape::Mirror => notes::mirror_keys(doc, clip, p),
+            NoteShape::Reverse => notes::reverse_starts(doc, clip, p),
+        });
     }
 
     /// Applies `edit` to the picked notes. The count of notes picked, also when nothing

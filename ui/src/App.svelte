@@ -1,5 +1,5 @@
 <!-- The order of the screen (spec 3), from the top: menu bar (docs/history/design-notes.ja.md B-59), transport, input meter,
-     arrange, the open lower bands, band tab row, status line. On the right, the open panels and their vertical headings.
+     the strip of the line being sung (round 13 V1, while playing), arrange, the open lower bands, band tab row, status line. On the right, the open panels and their vertical headings.
      Stacking order: the parts of the screen (WebGL surfaces inside their own boxes) < hints and the output chooser (20)
      < dialogs (30) < lists (menu bar, context menu; 40) < term tips. -->
 <script lang="ts">
@@ -18,11 +18,15 @@
   import InputMeter from "./components/InputMeter.svelte";
   import LatencyDialog from "./components/LatencyDialog.svelte";
   import LowerBand from "./components/LowerBand.svelte";
+  import LyricsStrip from "./components/LyricsStrip.svelte";
   import ContextMenu from "./components/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
+  import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
   import { metrics, watchDevicePixelRatio } from "./components/metrics.svelte";
   import OutputChooser from "./components/OutputChooser.svelte";
+  import PaneBorder from "./components/PaneBorder.svelte";
+  import { shownRows } from "./components/panes.svelte";
   import ScanStoppedDialog from "./components/plugins/ScanStoppedDialog.svelte";
   import RecoveryHint from "./components/RecoveryHint.svelte";
   import RightRail from "./components/RightRail.svelte";
@@ -73,6 +77,7 @@
     <div class="meter" style:height={layout.meter === "full" ? "var(--size-meter-full)" : "var(--size-meter-slim)"}>
       <InputMeter />
     </div>
+    {#if layout.lyricsStrip}<LyricsStrip />{/if}
     <div class="middle">
       <div class="work">
         <Arrange>
@@ -80,7 +85,8 @@
           {#if state.workspace.hint}<SoundHint />{/if}
           {#if state.workspace.recovery}<RecoveryHint />{/if}
         </Arrange>
-        {#each layout.lower as lower (lower.band)}
+        {#each shownRows(layout).lower as lower, i (lower.band)}
+          <PaneBorder border={i === 0 ? 0 : 1} />
           <LowerBand band={lower.band} height={lower.height} />
         {/each}
       </div>
@@ -137,6 +143,7 @@
 {/if}
 <ContextMenu />
 <MuteSetBox />
+<FavoriteBox />
 <Tip />
 <Surface />
 

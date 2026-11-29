@@ -6,7 +6,8 @@ use std::path::Path;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    ClipId, FileClock, NewAudio, TempoMap, TrackId, TrackKind, VocalInput, VocalRecording, edit,
+    ClipId, FileClock, MonitorFx, NewAudio, TempoMap, TrackId, TrackKind, VocalInput,
+    VocalRecording, edit,
 };
 use meloet_protocol::{
     AudioClipState, AudioClipView, RecordFormat, SourceTempoView, StatusMessage, StretchView,
@@ -82,6 +83,8 @@ pub struct VoiceSpec {
     pub input: VocalInput,
     /// The ● and the monitor are on, and the input has the channels.
     pub on: bool,
+    /// Round 13 V2: what the voice goes through before it is heard.
+    pub fx: MonitorFx,
 }
 
 /// A file a recording asks the disk writer for.
@@ -114,6 +117,8 @@ pub(super) struct VocalPart {
     pub tracks: Vec<VocalRec>,
     pub sample_rate: u32,
     pub format: RecordFormat,
+    /// 「録音の範囲」 of a recording with 「パンチ」 (`Marks::punch`).
+    pub punch: Option<(u64, u64)>,
     /// The engine's frame the song rolled at, the tick it was at, and the files' frame
     /// that was sung then.
     pub roll: Option<(u64, f64, Option<f64>)>,
@@ -145,6 +150,7 @@ impl VocalPart {
                     .collect(),
                 None => Vec::new(),
             },
+            punch: self.punch,
         }
     }
 }
@@ -184,6 +190,15 @@ impl Play {
         self.vocal_tracks()
             .filter(|(id, _)| session.play_target == Some(*id) || session.armed_vocals.contains(id))
             .collect()
+    }
+
+    /// The vocal track the input meter shows, with the channels it reads: the selected track
+    /// when it is one, else the first with its ● on (round 13 V9: the tuner listens to it).
+    pub fn shown_vocal(&self) -> Option<(TrackId, VocalInput)> {
+        let session = &self.song.session;
+        (session.play_target)
+            .and_then(|t| Some((t, self.vocal_input(t)?)))
+            .or_else(|| (self.vocal_tracks()).find(|(id, _)| session.armed_vocals.contains(id)))
     }
 
     /// The selected track is a vocal track.
@@ -295,7 +310,15 @@ impl Play {
                 let on = input.is_some_and(|i| kind.fits(i.channels))
                     && session.armed_vocals.contains(&id)
                     && session.monitored.contains(&id);
-                Some((self.seats.of(id)?, VoiceSpec { input: kind, on }))
+                let fx = self.monitor_fx_heard(id);
+                Some((
+                    self.seats.of(id)?,
+                    VoiceSpec {
+                        input: kind,
+                        on,
+                        fx,
+                    },
+                ))
             })
             .collect();
         wanted.sort_by_key(|(seat, _)| *seat);
@@ -644,6 +667,7 @@ mod tests {
                 first_frame: 12_000,
                 frames: 400_000,
                 sync,
+                fixes: Vec::new(),
             }),
             offset: -1_920,
         };

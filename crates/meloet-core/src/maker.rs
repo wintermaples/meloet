@@ -4,9 +4,10 @@
 //! It is told which audio the song needs now ([`Maker::want`], a [`MadePlan`] for every
 //! clip that does not play its file as it is). What is in the cache already is said at
 //! once ([`MadeNews::Ready`]). The rest is made one at a time, the clip nearest to the play
-//! line first, a little after the last change ([`SETTLE`]): somebody who is still trying
-//! values does not have every one of them made. A plan that is no longer wanted is given
-//! up, also in the middle. The file gets its name only when it is whole.
+//! line first, a little after the last change ([`SETTLE`], or [`SETTLE_VOICE`] for what the
+//! voice's own engine makes): somebody who is still trying values does not have every one
+//! of them made. A plan that is no longer wanted is given up, also in the middle. The file
+//! gets its name only when it is whole.
 
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
@@ -19,7 +20,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use meloet_stretch::{RenderError, render, render_tuned};
+use meloet_stretch::{RenderError, render, render_fixed, render_tuned, render_voice};
 
 use crate::audiofiles::wav::CacheWav;
 use crate::audiofiles::{AudioStore, CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, hex};
@@ -28,6 +29,12 @@ use crate::pcm::{PcmFile, PcmStore};
 
 /// How long after the last change of what is wanted the making starts.
 pub const SETTLE: Duration = Duration::from_millis(300);
+/// The same for a plan the voice's own engine makes (`MadePlan::voice_frame`). A moved note
+/// comes once, when it is let go of, and its sound is made in less time than [`SETTLE`]
+/// is long: the wait would be most of what the person waits for. It still outlasts a key
+/// that is held down (an arrow key repeats every 30 to 40 ms), so a row of steps is made
+/// once.
+pub const SETTLE_VOICE: Duration = Duration::from_millis(50);
 /// A percent is told this often at most.
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 /// How much the cache may hold (decoded audio, made audio, peaks) before the files that
@@ -94,7 +101,7 @@ impl Maker {
             uids: Vec::new(),
             ready: HashSet::new(),
             failed: HashSet::new(),
-            start_at: Instant::now(),
+            changed_at: Instant::now(),
             told: Vec::new(),
             trimmed: None,
             near: near.clone(),
@@ -167,7 +174,8 @@ struct Work {
     ready: HashSet<MadeKey>,
     /// The wanted keys that could not be made; tried again after [`Maker::retry`].
     failed: HashSet<MadeKey>,
-    start_at: Instant,
+    /// When what is to be made was last another list.
+    changed_at: Instant,
     told: Vec<MakerJob>,
     trimmed: Option<Instant>,
     near: Arc<AtomicU64>,
@@ -180,6 +188,14 @@ enum Outcome {
     GivenUp,
     Failed,
     Quit,
+}
+
+/// How long the making of `plan` waits after the last change of what is wanted.
+fn settle_of(plan: &MadePlan) -> Duration {
+    match plan.voice_frame() {
+        Some(_) => SETTLE_VOICE,
+        None => SETTLE,
+    }
 }
 
 fn jobs(
@@ -213,8 +229,8 @@ impl Work {
                         Ok(ask) => ask,
                         Err(_) => return,
                     },
-                    Some(plan) => {
-                        let wait = self.start_at.saturating_duration_since(Instant::now());
+                    Some((plan, start_at)) => {
+                        let wait = start_at.saturating_duration_since(Instant::now());
                         match self.rx.recv_timeout(wait) {
                             Ok(ask) => ask,
                             Err(RecvTimeoutError::Disconnected) => return,
@@ -256,17 +272,23 @@ impl Work {
         keys
     }
 
-    /// The plan to make next: of those ahead of the play line the nearest, then of those
-    /// behind it.
-    fn next(&self) -> Option<MadePlan> {
+    /// The plan to make next, and when its making may start. Of the plans whose wait is
+    /// over: of those ahead of the play line the nearest, then of those behind it. While
+    /// every plan still waits: the one whose wait ends first.
+    fn next(&self) -> Option<(MadePlan, Instant)> {
         let near = self.near.load(Relaxed);
+        let now = Instant::now();
         (self.plans.iter())
             .filter(|p| !self.ready.contains(&p.key) && !self.failed.contains(&p.key))
-            .min_by_key(|p| match near < p.end {
-                true => (0, p.start.saturating_sub(near)),
-                false => (1, near - p.end),
+            .map(|p| (p, self.changed_at + settle_of(p)))
+            .min_by_key(|(p, start_at)| {
+                let place = match near < p.end {
+                    true => (0, p.start.saturating_sub(near)),
+                    false => (1, near - p.end),
+                };
+                (start_at.saturating_duration_since(now), place)
             })
-            .cloned()
+            .map(|(p, start_at)| (p.clone(), start_at))
     }
 
     /// After what is wanted changed: which of it the cache has, and what is to be made.
@@ -284,7 +306,7 @@ impl Work {
         }
         let pending = self.pending();
         if pending != before {
-            self.start_at = Instant::now() + SETTLE;
+            self.changed_at = Instant::now();
         }
         self.waiting.store(pending.len(), Relaxed);
         self.tell_work(None);
@@ -479,8 +501,24 @@ fn render_plan(
         Ok(())
     };
     let p = |j: u64| plan.file_frame_at(j);
-    let made = match plan.tuning() {
-        None => render(
+    let made = match (plan.voice_frame(), plan.fixes.is_empty(), plan.tuning()) {
+        (Some(file_frame), _, tune) => render_voice(
+            channels,
+            plan.frames,
+            file_frame,
+            plan.sample_rate,
+            &plan.fixes,
+            tune.as_ref(),
+            plan.semitones,
+            read,
+            &mut write,
+            |percent| {
+                (wrote.borrow_mut())();
+                progress(percent);
+            },
+            cancel,
+        ),
+        (None, true, None) => render(
             &mut stretcher,
             plan.frames,
             p,
@@ -489,12 +527,28 @@ fn render_plan(
             progress,
             cancel,
         ),
-        Some(tune) => render_tuned(
+        (None, true, Some(tune)) => render_tuned(
             &mut stretcher,
             plan.frames,
             p,
             plan.sample_rate,
             &tune,
+            read,
+            &mut write,
+            |percent| {
+                (wrote.borrow_mut())();
+                progress(percent);
+            },
+            cancel,
+        ),
+        (None, false, tune) => render_fixed(
+            &mut stretcher,
+            plan.frames,
+            p,
+            plan.sample_rate,
+            &plan.fixes,
+            tune.as_ref(),
+            plan.semitones,
             read,
             &mut write,
             |percent| {
@@ -550,7 +604,7 @@ pub fn make_now(store: &AudioStore, plan: &MadePlan, stop: &AtomicBool) -> io::R
 
 /// Fills `into` with the frames of `file` from `start` on; silence before frame 0 and from
 /// `end` on.
-fn read_frames(
+pub(crate) fn read_frames(
     file: &mut dyn PcmFile,
     start: i64,
     end: i64,

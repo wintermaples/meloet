@@ -52,4 +52,17 @@ monoListen: boolean,
  * D4 the language the settings name (`Command::SetLanguage`). The screen loads itself
  * again when it differs from `HelloReply::language`.
  */
-language: Language, };
+language: Language, 
+/**
+ * 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane is shown even when the song has
+ * no lines (`LayoutView::lyrics_lane`).
+ */
+lyricsLane: boolean, 
+/**
+ * 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+ */
+lyricsBig: boolean, 
+/**
+ * 「チューナー」 is on (`Command::SetTuner`). Off at first.
+ */
+tuner: boolean, };

@@ -102,13 +102,14 @@ export const tip: Action<HTMLElement, string | null | undefined> = (node, text) 
 /**
  * `use:tipAround={text}`. Like tip, but not shown while the tip of a term inside (use:term) is shown (a drum row name: the
  * note name and a term tip). The inner tip comes first because the inner element's listener is called first, so with the
- * same delay its timer ends first.
+ * same delay its timer ends first. When the element's own text is cut (cutTextOf), its whole text comes first, in the
+ * place of a term.
  */
 export const tipAround: Action<HTMLElement, string | null | undefined> = (node, text) => {
   let current = text;
   const h = hover(node, () => {
     if (!current || (owner && owner !== node && node.contains(owner) && tipView.value)) return null;
-    return { term: null, body: current };
+    return { term: cutTextOf(node), body: current };
   });
   return {
     update(next: string | null | undefined) {
@@ -143,21 +144,28 @@ let cutOwner: HTMLElement | null = null;
 const cutShown = (): boolean => cutOwner !== null && owner === cutOwner && tipView.value !== null;
 
 /**
- * The nearest element, from `start` up, whose text is cut with "…", and its whole text:
- * a CSS cut (`text-overflow: ellipsis` with more text than room) or cutHead's `[data-cut]` (the "…" at the head).
+ * The whole text of `el` when its own text is cut, else null:
+ * - `[data-cut-whole]`: the code shortened the text (「…」 after the first names); the attribute holds the whole text;
+ * - cutHead's `[data-cut]` (the "…" at the head);
+ * - a CSS cut with more text than room: `text-overflow: ellipsis`, or `[data-cut-off]` (cut off by its own
+ *   `overflow: hidden`, with no "…").
  * Reads layout, so call it only once the pointer has rested.
  */
+export function cutTextOf(el: HTMLElement): string | null {
+  const whole = el.getAttribute("data-cut-whole");
+  if (whole) return whole;
+  if (el.hasAttribute("data-cut")) return (el.querySelector("[data-cut-text]") ?? el).textContent?.trim() || null;
+  if ((el.hasAttribute("data-cut-off") || getComputedStyle(el).textOverflow === "ellipsis") && el.scrollWidth > el.clientWidth)
+    return el.textContent?.trim() || null;
+  return null;
+}
+
+/** The nearest element, from `start` up, whose text is cut (cutTextOf), and its whole text. */
 export function findCutText(start: Element | null): { el: HTMLElement; text: string } | null {
   for (let el = start; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
     if (!(el instanceof HTMLElement)) continue;
-    if (el.hasAttribute("data-cut")) {
-      const text = (el.querySelector("[data-cut-text]") ?? el).textContent?.trim();
-      if (text) return { el, text };
-    }
-    if (getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth) {
-      const text = el.textContent?.trim();
-      if (text) return { el, text };
-    }
+    const text = cutTextOf(el);
+    if (text) return { el, text };
   }
   return null;
 }

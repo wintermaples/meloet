@@ -339,6 +339,11 @@ impl Model {
                 let has_input = self.has_input();
                 self.notice = self.play.toggle_vocal_arm(track, has_input);
             }
+            Command::SetMonitorEffects {
+                track,
+                effects,
+                commit,
+            } => self.play.set_monitor_effects(track, effects, commit),
             Command::ToggleMonitor { track } => {
                 if self.play.toggle_monitor(track) == Some(true) && !self.monitor_said {
                     self.monitor_said = true;
@@ -443,7 +448,8 @@ impl Model {
                     .bands
                     .bottom_is_open(crate::layout::BottomBand::PianoRoll) =>
             {
-                self.notice = Some(StatusMessage::VocalHasNoPianoRoll);
+                self.play.show_selected_vocal();
+                self.toggle_band(meloet_protocol::Band::PianoRoll);
             }
             other => return Some(other),
         }
@@ -451,7 +457,7 @@ impl Model {
     }
 
     /// The buffer or the rate asked for changed: the stream is opened anew with them.
-    fn reopen_output(&mut self, effects: &mut Vec<Effect>) {
+    pub(super) fn reopen_output(&mut self, effects: &mut Vec<Effect>) {
         effects.push(Effect::SaveSettings(self.settings()));
         if let Some(node_name) = self.wanted.clone() {
             self.play.end_audition(effects);

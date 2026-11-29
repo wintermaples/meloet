@@ -58,6 +58,10 @@ impl Play {
         self.audio.rate = rate;
     }
 
+    pub(super) fn audio_rate(&self) -> Option<u32> {
+        self.audio.rate
+    }
+
     /// Another song: what was said of the files of the one before is forgotten.
     pub fn forget_audio_states(&mut self) {
         self.audio.states.clear();
@@ -88,6 +92,9 @@ impl Play {
                 book.growing.retain(|uid, _| new.contains_key(uid));
                 let changed = book.states != new;
                 book.states = new;
+                if changed {
+                    self.voice.files_changed();
+                }
                 changed
             }
             AudioNews::Peaks { uid, peaks } => {
@@ -173,8 +180,9 @@ impl Play {
             });
         AudioWorkView {
             jobs: loading.chain(making).collect(),
-            // The rules hold 「音のクリップにする」 (`state/bounce.rs`).
+            // The rules hold 「音のクリップにする」 and joins (`state/bounce.rs`).
             bounce: None,
+            joining: false,
         }
     }
 

@@ -29,6 +29,10 @@
         0.375,
         0.375
       ],
+      "pitch": {
+        "cents": -12,
+        "note": 69
+      },
       "stereo": false,
       "track": 6
     },
@@ -38,6 +42,7 @@
         1.25,
         0.03125
       ],
+      "pitch": null,
       "stereo": true,
       "track": 168496141
     }

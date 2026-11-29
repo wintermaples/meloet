@@ -48,7 +48,7 @@
   function context(e: MouseEvent): void {
     e.preventDefault();
     if (view === null) return;
-    openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, send));
+    openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, send, { x: e.clientX, y: e.clientY }));
   }
 
   function key(e: KeyboardEvent): void {

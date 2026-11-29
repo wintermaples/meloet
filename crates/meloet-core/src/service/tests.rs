@@ -357,6 +357,7 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
         loop_range: None,
         roll: Some((0.0, 0.0)),
         laps: Vec::new(),
+        punch: None,
     };
     let rec_note = RecNote::new(None, 48_000, RecordFormat::Bits24, files, marks);
     write_note(&dir, &rec_note).unwrap();
@@ -845,6 +846,8 @@ fn a_fixed_velocity_reaches_the_sound_the_recording_the_meter_and_the_screen() {
         fader: AtomicU16::new(NO_FADER),
         mics: Mutex::new(None),
         typed_played: AtomicBool::new(false),
+        step_input: AtomicBool::new(false),
+        knobs: super::ties::KnobWatch::default(),
     });
     shared.stream.open.store(true, Relaxed);
     let (tx, _rx) = mpsc::channel();
@@ -895,6 +898,7 @@ fn a_fixed_velocity_reaches_the_sound_the_recording_the_meter_and_the_screen() {
     ] {
         sink(MidiMessage::Event {
             keyboard: "kb".into(),
+            channel: 0,
             event,
             t_us: 1_002_000,
         });
@@ -955,6 +959,8 @@ fn buttons_and_the_fader_never_sound_and_all_notes_off_lets_go_of_that_keyboard(
         fader: AtomicU16::new(NO_FADER),
         mics: Mutex::new(None),
         typed_played: AtomicBool::new(false),
+        step_input: AtomicBool::new(false),
+        knobs: super::ties::KnobWatch::default(),
     });
     shared.stream.open.store(true, Relaxed);
     let (tx, core) = mpsc::channel();
@@ -989,6 +995,7 @@ fn buttons_and_the_fader_never_sound_and_all_notes_off_lets_go_of_that_keyboard(
     let mut sink = links.midi_sink(parts.midi_in);
     let key = |keyboard: &str, event| MidiMessage::Event {
         keyboard: keyboard.into(),
+        channel: 0,
         event,
         t_us: 1_002_000,
     };

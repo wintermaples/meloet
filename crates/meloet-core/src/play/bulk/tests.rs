@@ -216,3 +216,70 @@ fn an_old_take_or_no_notes_does_nothing() {
         )
     ));
 }
+
+#[test]
+fn each_shaping_is_one_step_keeps_the_selection_and_undoes() {
+    use meloet_protocol::{NoteShape, StrumFrom};
+    let m = &mut three_notes();
+    let before = notes(m);
+    let take = shown_take(m);
+    let steps = m.view().song.undo_count;
+    let shapes = [
+        NoteShape::Jitter { ms: 50, seed: 3 },
+        NoteShape::Transpose { semitones: 12 },
+        NoteShape::Mirror,
+        NoteShape::Reverse,
+    ];
+    for shape in shapes {
+        cmd(
+            m,
+            Command::ShapeNotes {
+                take,
+                notes: vec![0, 1],
+                shape,
+            },
+        );
+        assert_eq!(m.view().song.undo_count, steps + 1, "{shape:?}");
+        assert_ne!(shown_take(m), take, "a new take");
+        assert_eq!(
+            m.view().piano_roll.selected_notes.len(),
+            1,
+            "{shape:?}: two notes stay selected"
+        );
+        assert_ne!(notes(m).notes, before.notes, "{shape:?}");
+        cmd(m, Command::Undo);
+        assert_eq!(shown_take(m), take);
+        assert_eq!(notes(m).notes, before.notes, "{shape:?}");
+    }
+    // Two notes a quarter apart are no chord: nothing to strum, no step.
+    cmd(
+        m,
+        Command::ShapeNotes {
+            take,
+            notes: vec![0, 1],
+            shape: NoteShape::Strum {
+                ms: 30,
+                from: StrumFrom::Top,
+            },
+        },
+    );
+    assert_eq!(m.view().song.undo_count, steps);
+    // Nothing picked, or an old take: nothing.
+    cmd(
+        m,
+        Command::ShapeNotes {
+            take,
+            notes: vec![],
+            shape: NoteShape::Mirror,
+        },
+    );
+    cmd(
+        m,
+        Command::ShapeNotes {
+            take: take + 1000,
+            notes: vec![0, 1],
+            shape: NoteShape::Mirror,
+        },
+    );
+    assert_eq!(m.view().song.undo_count, steps);
+}

@@ -9,6 +9,7 @@
   import ValueField from "../params/ValueField.svelte";
   import { stepDb } from "./control.svelte";
   import { dbToFrac, fracToDb, parseDb, sendText } from "./scale";
+  import { openLearnMenu } from "../knobs/learnMenu";
 
   /** auto: automation is moving it (accent bar border). */
   let { track, bus, db, home, auto = false }: { track: number; bus: SendBus; db: number | null; home: number | null; auto?: boolean } = $props();
@@ -50,6 +51,7 @@
     onkeydown={c.keydown}
     onkeyup={c.keyup}
     onblur={c.blur}
+    oncontextmenu={(e) => openLearnMenu(e, { kind: "send", track, bus })}
   >
     <div class="bar" class:auto bind:clientWidth={width}>
       <div class="fill" style:transform={scale(c.shown)}></div>

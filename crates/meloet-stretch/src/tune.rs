@@ -126,6 +126,17 @@ pub fn tune_curve(
         .collect();
 
     let mut points = held(&wanted);
+    smooth(&mut points);
+    // Far from any voice the curve is nothing, not a very small number: such blocks are then
+    // made the same way as in a clip that is not tuned.
+    for v in points.iter_mut().filter(|v| v.abs() < NOTHING) {
+        *v = 0.0;
+    }
+    TuneCurve { step, points }
+}
+
+/// Smooths the points under `exp(−|t| / SMOOTH_SECONDS)`: once forwards, once backwards.
+pub(crate) fn smooth(points: &mut [f32]) {
     let a = (1.0 - (-POINT_SECONDS / SMOOTH_SECONDS).exp()) as f32;
     let mut y = points.first().copied().unwrap_or(0.0);
     for v in points.iter_mut() {
@@ -137,12 +148,6 @@ pub fn tune_curve(
         y += (*v - y) * a;
         *v = y;
     }
-    // Far from any voice the curve is nothing, not a very small number: such blocks are then
-    // made the same way as in a clip that is not tuned.
-    for v in points.iter_mut().filter(|v| v.abs() < NOTHING) {
-        *v = 0.0;
-    }
-    TuneCurve { step, points }
 }
 
 /// The wanted moves with each gap of no voice filled: the points within `HOLD_POINTS` of a

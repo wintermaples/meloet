@@ -27,7 +27,7 @@ pub const BLOB_VERSION: u32 = 1;
 
 /// A gap of this many points without a pitch, or fewer, does not end a run (30 ms: a
 /// consonant inside a syllable, a point the detector was unsure of).
-const BRIDGE: usize = 3;
+pub(crate) const BRIDGE: usize = 3;
 /// Half the width of the average of step 2, in points (the whole is 150 ms).
 const SMOOTH_HALF: usize = 7;
 /// How far the averaged pitch may be from a blob's mean, in semitones.

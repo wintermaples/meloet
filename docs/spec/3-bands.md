@@ -552,6 +552,16 @@ From the top, the screen has the transport, the input meter, the arrange, the op
 **Rules added in round 14 (the owner chose them from the proposal for intermediate and advanced users, user:2026-11-29)**
 
 - **Tracks**: at most 1024 tracks (was 64). Speed is promised up to 128 tracks (user:2026-11-29).
+- **E7, the chord lane**:
+  - The arrange has a 「コード」 lane under the 「歌詞」 lane (under the ruler when there is no lyrics lane), shown when the song has chords or key changes, or when 「表示 ▸ コードの帯」 is on (a check row, off at first; a meloet setting, not a step). It holds chord names at beats and the song's key changes (転調). A chord lasts until the next chord; the last one until the end of the bar where the song's last clip ends (at least to the end of its own bar). A key lasts from its change until the next one. A tick has one chord and one key change at most.
+  - The kinds: major, m, 7, M7, m7, sus4, sus2, dim, aug, m7(♭5), dim7 and add9, on the 12 roots.
+  - Double-click an empty place: the chord box at the head of that beat. Double-click a chord: the chord box for it. The box has a field for a typed name (「Am7」「F#m」「B♭」; Enter keeps it), the chords of the key there (the key change before it, else the piano roll's scale while it is locked) and the other kinds on the same root. Pressing a chord there sounds it on the selected track while it is held, to hear it in place (no step); letting go over it writes it. Esc or a press outside closes the box. Double-click a key change: the scale list (the kinds and the roots), and a pick changes it.
+  - Drag a chord or a key change: move it (to the grid; Esc puts it back). Delete with one chosen: remove it. Right-click: 「コードを書く…」, 「転調を置く…」 (a key change at the head of that bar, through the scale list) and 「ノートから読む ▸」 with the keys tracks that are not drums; on a chord or a key change also 「コードを変える…」 or 「転調を変える…」 and 「消す」. Steps 「コードを書く」, 「コードを変える」, 「コードを動かす」, 「コードを消す」, 「転調を置く」, 「転調を変える」, 「転調を動かす」, 「転調を消す」.
+  - 「ノートから読む」: the chords of that track's notes go into the lane, over the bars from its first note to its last, one step 「ノートからコードを読む」 (the rule of reading: spec 7). A chord the same as the one before is not written; bars with nothing read keep the chord before. When no chord is read, the status line says 「ノートからコードが読めませんでした」 and nothing changes.
+  - 「並べる」 of 「進行から並べる ▾」 also puts its chords into the lane (one at each bar, replacing the lane's chords there), in the same step, now named 「進行を並べる」.
+  - The piano roll lights the rows of the notes of the chord sounding there (`color.gray.4`), over each chord's span; not on drums, not the highlighted row, not rows outside the locked scale.
+  - A track's right-click menu has 「コードについて行く」 (a check row; keys tracks that are not drums), one step 「コードについて行く」 / 「コードについて行くのをやめる」. When a chord of the lane is changed, moved or deleted, the notes of the following tracks whose chord changed move to the new chord, in the same step (the rule: spec 7). Writing a new chord, 「ノートから読む」 and 「進行から並べる」 move no notes.
+  - The song keeps the lane (the chords, the key changes and the following tracks). Whole-section operations move them with the bars.
 
 ## Adding up the piano roll height
 

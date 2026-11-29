@@ -285,6 +285,33 @@ pub enum StepName {
     /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
     /// after.
     RenameFolder,
+    // round 14 E7: the 「コード」 lane. 「（何を）」 the chord (`StepWhat::Chord`, and
+    // `ChordChange` for `ChangeChord`), the key (`Key`, `KeyChange`), how many chords
+    // (`Chords`) or the track.
+    /// `Command::AddChord`.
+    WriteChord,
+    /// `Command::SetChord`.
+    ChangeChord,
+    /// `Command::MoveChord`.
+    MoveChord,
+    /// `Command::DeleteTimeline` of a chord.
+    DeleteChord,
+    /// `Command::ReadChords`.
+    ReadChords,
+    /// `Command::PlaceProgression`.
+    PlaceProgression,
+    /// `Command::AddKeyChange`.
+    WriteKeyChange,
+    /// `Command::SetKeyChange`.
+    ChangeKeyChange,
+    /// `Command::MoveKeyChange`.
+    MoveKeyChange,
+    /// `Command::DeleteTimeline` of a key change.
+    DeleteKeyChange,
+    /// `Command::SetFollowChords` on.
+    FollowChords,
+    /// `Command::SetFollowChords` off.
+    UnfollowChords,
 }
 
 impl StepName {
@@ -428,6 +455,18 @@ impl StepName {
             IntoFolder,
             OutOfFolder,
             RenameFolder,
+            WriteChord,
+            ChangeChord,
+            MoveChord,
+            DeleteChord,
+            ReadChords,
+            PlaceProgression,
+            WriteKeyChange,
+            ChangeKeyChange,
+            MoveKeyChange,
+            DeleteKeyChange,
+            FollowChords,
+            UnfollowChords,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -558,7 +597,19 @@ impl StepName {
                 | UngroupFolder
                 | IntoFolder
                 | OutOfFolder
-                | RenameFolder => {}
+                | RenameFolder
+                | WriteChord
+                | ChangeChord
+                | MoveChord
+                | DeleteChord
+                | ReadChords
+                | PlaceProgression
+                | WriteKeyChange
+                | ChangeKeyChange
+                | MoveKeyChange
+                | DeleteKeyChange
+                | FollowChords
+                | UnfollowChords => {}
             }
         }
         all
@@ -780,6 +831,29 @@ pub enum StepWhat {
     TrackFolder {
         track: TrackRef,
         folder: FolderRef,
+    },
+    // round 14 E7
+    /// "Am7".
+    Chord {
+        chord: crate::ChordName,
+    },
+    /// "C → Am7" (`StepName::ChangeChord`).
+    ChordChange {
+        from: crate::ChordName,
+        to: crate::ChordName,
+    },
+    /// "G メジャー".
+    Key {
+        key: crate::KeyName,
+    },
+    /// "G メジャー → A メジャー" (`StepName::ChangeKeyChange`).
+    KeyChange {
+        from: crate::KeyName,
+        to: crate::KeyName,
+    },
+    /// "4 コード": how many chords went into the lane.
+    Chords {
+        count: u32,
     },
 }
 

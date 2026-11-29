@@ -77,6 +77,7 @@ mod tests {
                 lower_smallest: vec![516.0],
                 right_width: 400.0,
                 right_width_max: 576.0,
+                chords_lane: false,
             },
             json!({
                 "meter": "slim",
@@ -91,6 +92,7 @@ mod tests {
                 "lowerSmallest": [516.0],
                 "rightWidth": 400.0,
                 "rightWidthMax": 576.0,
+                "chordsLane": false,
             }),
         );
     }

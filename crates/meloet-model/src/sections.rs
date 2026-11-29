@@ -13,8 +13,8 @@
 //! whole bars only.
 //!
 //! What has a place in the song follows the rule: clips (cut at `keep` and `resume` first),
-//! the points of every lane (the master's too), markers, lyric lines, tempo points, meter
-//! changes and the loop. Notes, control points, the offsets of takes, fades and what an audio take holds are
+//! the points of every lane (the master's too), markers, lyric lines, the chords and key
+//! changes of the 「コード」 lane, tempo points, meter changes and the loop. Notes, control points, the offsets of takes, fades and what an audio take holds are
 //! counted from their clip or take and stay as they are.
 //!
 //! At a seam the lines on both sides stay what they were. Where the two do not meet, a lane
@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 use crate::arrange::split_clips;
 use crate::automation::{AutoPoint, Lane, LaneId, line_at, on_line};
+use crate::chords::{ChordId, ChordLane, ChordMark, KeyChange, KeyChangeId};
 use crate::chunked::ChunkedVec;
 use crate::edit::{Edit, EditError, Ids, MAX_TICK};
 use crate::history::StepKind;
@@ -250,6 +251,9 @@ fn spliced(doc: &Doc, cut: Splice, bars: Bars) -> Result<Doc, EditError> {
     if !doc.lyrics.is_empty() {
         new.lyrics = Arc::new(splice_lyrics(&doc.lyrics, cut, &mut ids)?);
     }
+    if !doc.chords.chords.is_empty() || !doc.chords.keys.is_empty() {
+        new.chords = Arc::new(splice_chord_lane(&doc.chords, cut, &mut ids)?);
+    }
     let timeline = splice_timeline(&doc.timeline, cut, bars)?;
     debug_assert_eq!(timeline.check(), Ok(()));
     if timeline != *doc.timeline {
@@ -352,6 +356,74 @@ fn splice_lyrics(lyrics: &[Lyric], cut: Splice, ids: &mut Ids) -> Result<Vec<Lyr
     }
     out.sort_by_key(|l| l.tick);
     Ok(out)
+}
+
+/// As the lyric lines (round 14 E7), for the chords and the key changes. At the seam, the
+/// chord (and the key) sounding where the right side starts is put there when nothing starts
+/// there and the left side ends on another one, so the right side keeps what it had.
+fn splice_chord_lane(lane: &ChordLane, cut: Splice, ids: &mut Ids) -> Result<ChordLane, EditError> {
+    let seam = cut.keep + cut.gap;
+    let mut chords: Vec<ChordMark> = (lane.chords.iter())
+        .filter(|c| cut.keeps(c.tick))
+        .copied()
+        .collect();
+    let left = chords.last().map(|c| c.chord);
+    let right = (lane.chords.iter()).rfind(|c| c.tick <= cut.resume);
+    if let Some(r) = right
+        && r.tick < cut.resume
+        && left != Some(r.chord)
+    {
+        chords.push(ChordMark {
+            id: ChordId(ids.next()?),
+            tick: seam,
+            chord: r.chord,
+        });
+    }
+    for c in lane.chords.iter().filter(|c| cut.resumes(c.tick)) {
+        let id = match cut.keeps(c.tick) {
+            true => ChordId(ids.next()?),
+            false => c.id,
+        };
+        chords.push(ChordMark {
+            id,
+            tick: cut.moved(c.tick)?,
+            chord: c.chord,
+        });
+    }
+    let mut keys: Vec<KeyChange> = (lane.keys.iter())
+        .filter(|k| cut.keeps(k.tick))
+        .copied()
+        .collect();
+    let left = keys.last().map(|k| k.key);
+    let right = (lane.keys.iter()).rfind(|k| k.tick <= cut.resume);
+    if let Some(r) = right
+        && r.tick < cut.resume
+        && left != Some(r.key)
+    {
+        keys.push(KeyChange {
+            id: KeyChangeId(ids.next()?),
+            tick: seam,
+            key: r.key,
+        });
+    }
+    for k in lane.keys.iter().filter(|k| cut.resumes(k.tick)) {
+        let id = match cut.keeps(k.tick) {
+            true => KeyChangeId(ids.next()?),
+            false => k.id,
+        };
+        keys.push(KeyChange {
+            id,
+            tick: cut.moved(k.tick)?,
+            key: k.key,
+        });
+    }
+    chords.sort_by_key(|c| c.tick);
+    keys.sort_by_key(|k| k.tick);
+    Ok(ChordLane {
+        chords,
+        keys,
+        followers: lane.followers.clone(),
+    })
 }
 
 /// The loop is not a part of what is copied: it stays on the song it was put on. An end

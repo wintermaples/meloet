@@ -39,6 +39,7 @@
   import { heldRow, RollDrag, type CursorKind, type Drag, type Mods, type Shadow } from "./drag";
   import { chordHover, chordPick } from "./chordPick.svelte";
   import { SINGLE, stampStatus } from "./chords";
+  import { chordRows } from "../timeline/chordLane";
   import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "./drums";
   import * as G from "./geom";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
@@ -801,6 +802,7 @@
       eraseHover,
       ghosts: ghosts && { notes: ghosts, playTick: untrack(() => shownTick(transport, current.telemetry, null)) },
       row: untrack(() => rowKey),
+      chords: drums ? null : chordRows(timeline.chords.chords, -Infinity, Infinity),
     };
     rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);
     untrack(() => {

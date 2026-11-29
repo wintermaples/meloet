@@ -175,6 +175,7 @@ fn a_new_song() {
             renaming: None,
             open: false,
             lyrics: vec![],
+            chords: Default::default(),
         }
     );
     assert_eq!(song.play_target, Some(1));

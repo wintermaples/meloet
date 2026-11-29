@@ -1633,6 +1633,8 @@ export const texts = {
   "arrange.marker": e("マーカー", "mock:F-Empty"),
   // Round 13 V1: the lyrics lane under the ruler, and the strip under the input meter while playing.
   "arrange.lyrics": e("歌詞", "user:2026-11-29"),
+  // round 14 E7: the words of the proposal card the owner chose.
+  "arrange.chords": e("コード", "user:2026-11-29"),
   "lyrics.next": e("つぎ：{text}", "builder:2026-11-29", { text: "あしたのそらへ" }),
   "arrange.tempoChanges": e("テンポ ・ 拍子の変更", "mock:F-Empty"),
   "arrange.changeCount": e("{count} 件", "mock:F-Empty", { count: "0" }),
@@ -2072,6 +2074,19 @@ export const texts = {
   "pr.keyChordSeventh": e("{root}7", "builder:2026-11-28", { root: "E" }),
   "pr.keyChordMajorSeventh": e("{root}M7", "builder:2026-11-28", { root: "F" }),
   "pr.keyChordMinorSeventh": e("{root}m7", "builder:2026-11-28", { root: "A" }),
+  // round 14 E7 (to ask): the kinds of the 「コード」 lane the piano roll does not name, and the lane's chord box.
+  "chords.sus4": e("{root}sus4", "builder:2026-11-29", { root: "G" }),
+  "chords.sus2": e("{root}sus2", "builder:2026-11-29", { root: "D" }),
+  "chords.halfDim": e("{root}m7(♭5)", "builder:2026-11-29", { root: "B" }),
+  "chords.dimSeventh": e("{root}dim7", "builder:2026-11-29", { root: "C#" }),
+  "chords.add9": e("{root}add9", "builder:2026-11-29", { root: "F" }),
+  "chords.keyMark": e("調 {key}", "builder:2026-11-29", { key: "G メジャー" }),
+  "chords.name": e("コード名", "builder:2026-11-29"),
+  "chords.typeHint": e("Am7 など", "builder:2026-11-29"),
+  "chords.unread": e("このコード名は読めません", "builder:2026-11-29"),
+  "chords.noKey": e("転調を置くか、スケール固定をオンにすると、その調の和音がならびます。", "builder:2026-11-29"),
+  "chords.shapes": e("ほかの形", "builder:2026-11-29"),
+  "chords.pickHint": e("押しているあいだ鳴ります ・ はなすと、そのコードになります", "builder:2026-11-29"),
   // P6 (round 12): 「進行から並べる ▾」 at the right end of the chord row. The separator and the bottom line are those of the spec's picture.
   "pr.progressionOpen": e("進行から並べる ▾", "user:2026-11-23"),
   "pr.progressionPlace": e("並べる", "user:2026-11-23"),
@@ -2215,6 +2230,8 @@ export const texts = {
   "menu.theme": e("テーマ", "user:2026-11-23"),
   "menu.spectrum": e("音の動きを見せる", "user:2026-11-23"),
   "menu.lyricsLane": e("歌詞の帯", "user:2026-11-29"),
+  // round 14 E7: 「コード」の帯 of the proposal card.
+  "menu.chordsLane": e("コードの帯", "user:2026-11-29"),
   "menu.lyricsBig": e("再生中に歌詞を大きく出す", "user:2026-11-29"),
   "theme.dark": e("ダーク", "user:2026-11-23"),
   "theme.light": e("ライト", "user:2026-11-23"),
@@ -2257,6 +2274,13 @@ export const texts = {
   "menu.addMarkerHere": e("ここにマーカーを足す", "spec:3"),
   "menu.pasteLyrics": e("歌詞を貼る…", "user:2026-11-29"),
   "menu.editLyric": e("歌詞を直す", "builder:2026-11-29"),
+  // round 14 E7 (to ask), but 「ノートから読む」 and 「コードについて行く」, which are the proposal card's.
+  "menu.writeChord": e("コードを書く…", "builder:2026-11-29"),
+  "menu.changeChord": e("コードを変える…", "builder:2026-11-29"),
+  "menu.addKeyChange": e("転調を置く…", "builder:2026-11-29"),
+  "menu.changeKeyChange": e("転調を変える…", "builder:2026-11-29"),
+  "menu.readChords": e("ノートから読む", "user:2026-11-29"),
+  "menu.followChords": e("コードについて行く", "user:2026-11-29"),
   "lyrics.pasteHint": e("1 行ずつ、1 小節ごとに並べます。空の行はとばします。", "builder:2026-11-29"),
   "lyrics.paste": e("貼る", "builder:2026-11-29"),
   "lyrics.readPaste": e("{count} 行を {bar} 小節目から並べます", "builder:2026-11-29", { count: "12", bar: "5" }),
@@ -2486,6 +2510,8 @@ export const texts = {
   "history.color": e("{track} ・ 色 {color}", "spec:3", { track: "4 パッド", color: "3" }),
   "history.section": e("{name} ・ {bars} 小節", "builder:2026-11-24", { name: "A メロ", bars: "8" }),
   "history.lines": e("{count} 行", "builder:2026-11-29", { count: "12" }),
+  // round 14 E7 (to ask)
+  "history.chords": e("{count} コード", "builder:2026-11-29", { count: "4" }),
   // Round 13 P1: 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
   "history.folder": e("{folder} ・ {count} トラック", "builder:2026-11-29", { folder: "ドラム", count: "3" }),
   "history.trackFolder": e("{track} ・ {folder}", "builder:2026-11-29", { track: "3 ベース", folder: "ドラム" }),
@@ -2829,6 +2855,8 @@ export const texts = {
   "msg.settingsExported": e("設定を書き出しました", "user:2026-11-29"),
   "msg.settingsImported": e("設定を読み込みました", "user:2026-11-29"),
   "msg.settingsUnreadable": e("設定のファイルを読めませんでした", "user:2026-11-29"),
+  // round 14 E7 (to ask)
+  "msg.noChordsRead": e("ノートからコードが読めませんでした", "builder:2026-11-29"),
   "msg.settingsNotExported": e("設定を書き出せませんでした", "user:2026-11-29"),
   // Measuring latency (mock F7-Latency).
   "latency.title": e("遅れを測る", "mock:F7-Latency"),
@@ -3392,6 +3420,19 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // Round 13 V3 (the round's rules in spec 3, which the owner chose).
   setVoicePreset: e("声の音を選ぶ", "user:2026-11-29"),
   setVoiceStrength: e("声の音の強さを変える", "user:2026-11-29"),
+  // round 14 E7 (to ask), but 「コードについて行く」, which is the proposal card's.
+  writeChord: e("コードを書く", "builder:2026-11-29"),
+  changeChord: e("コードを変える", "builder:2026-11-29"),
+  moveChord: e("コードを動かす", "builder:2026-11-29"),
+  deleteChord: e("コードを消す", "builder:2026-11-29"),
+  readChords: e("ノートからコードを読む", "builder:2026-11-29"),
+  placeProgression: e("進行を並べる", "builder:2026-11-29"),
+  writeKeyChange: e("転調を置く", "builder:2026-11-29"),
+  changeKeyChange: e("転調を変える", "builder:2026-11-29"),
+  moveKeyChange: e("転調を動かす", "builder:2026-11-29"),
+  deleteKeyChange: e("転調を消す", "builder:2026-11-29"),
+  followChords: e("コードについて行く", "user:2026-11-29"),
+  unfollowChords: e("コードについて行くのをやめる", "builder:2026-11-29"),
 };
 
 export interface Term {

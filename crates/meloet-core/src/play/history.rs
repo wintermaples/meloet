@@ -1371,6 +1371,86 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             mixer,
         ),
+        // round 14 E7
+        StepKind::WriteChord { chord } => {
+            (StepName::WriteChord, chord_what(a.after, chord), arrange)
+        }
+        StepKind::ChangeChord { chord } => (
+            StepName::ChangeChord,
+            match (a.before.chord_mark(chord), a.after.chord_mark(chord)) {
+                (Some(from), Some(to)) => StepWhat::ChordChange {
+                    from: super::chords::chord_view(from.chord),
+                    to: super::chords::chord_view(to.chord),
+                },
+                _ => chord_what(a.after, chord),
+            },
+            arrange,
+        ),
+        StepKind::MoveChord { chord } => (StepName::MoveChord, chord_what(a.after, chord), arrange),
+        StepKind::DeleteChord { chord } => {
+            (StepName::DeleteChord, chord_what(a.before, chord), arrange)
+        }
+        StepKind::ReadChords { track, .. } => (
+            StepName::ReadChords,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::PlaceProgression { count: n, .. } => (
+            StepName::PlaceProgression,
+            StepWhat::Chords { count: count(n) },
+            piano_roll,
+        ),
+        StepKind::WriteKeyChange { key } => {
+            (StepName::WriteKeyChange, key_what(a.after, key), arrange)
+        }
+        StepKind::ChangeKeyChange { key } => (
+            StepName::ChangeKeyChange,
+            match (a.before.key_change(key), a.after.key_change(key)) {
+                (Some(from), Some(to)) => StepWhat::KeyChange {
+                    from: super::chords::key_view(from.key),
+                    to: super::chords::key_view(to.key),
+                },
+                _ => key_what(a.after, key),
+            },
+            arrange,
+        ),
+        StepKind::MoveKeyChange { key } => {
+            (StepName::MoveKeyChange, key_what(a.after, key), arrange)
+        }
+        StepKind::DeleteKeyChange { key } => {
+            (StepName::DeleteKeyChange, key_what(a.before, key), arrange)
+        }
+        StepKind::FollowChords { track, on } => (
+            if on {
+                StepName::FollowChords
+            } else {
+                StepName::UnfollowChords
+            },
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            on_track(track),
+        ),
+    }
+}
+
+fn chord_what(doc: &Doc, id: meloet_model::ChordId) -> StepWhat {
+    match doc.chord_mark(id) {
+        Some(c) => StepWhat::Chord {
+            chord: super::chords::chord_view(c.chord),
+        },
+        None => StepWhat::None,
+    }
+}
+
+fn key_what(doc: &Doc, id: meloet_model::KeyChangeId) -> StepWhat {
+    match doc.key_change(id) {
+        Some(k) => StepWhat::Key {
+            key: super::chords::key_view(k.key),
+        },
+        None => StepWhat::None,
     }
 }
 

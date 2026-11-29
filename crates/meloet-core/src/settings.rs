@@ -65,6 +65,8 @@ pub struct Settings {
     pub tuner: bool,
     /// The sizes chosen by dragging borders (user:2026-11-29; `Command::SetBandSizes`).
     pub panes: crate::layout::PaneSizes,
+    /// 「表示 ▸ コードの帯」 (round 14, E7; `Command::SetChordsLane`).
+    pub chords_lane: bool,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -228,6 +230,7 @@ impl Default for Settings {
             pack_fetch: false,
             tuner: false,
             panes: crate::layout::PaneSizes::default(),
+            chords_lane: false,
         }
     }
 }
@@ -318,6 +321,8 @@ struct OnDisk {
     tuner: bool,
     #[serde(default, skip_serializing_if = "crate::layout::PaneSizes::is_empty")]
     pane_sizes: crate::layout::PaneSizes,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    chords_lane: bool,
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -508,6 +513,7 @@ fn from_disk(mut disk: OnDisk) -> Settings {
         pack_fetch: disk.pack_fetch,
         tuner: disk.tuner,
         panes: disk.pane_sizes.usable(),
+        chords_lane: disk.chords_lane,
         fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
             disk.fixed_velocity
         } else {
@@ -641,6 +647,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
         pack_fetch: settings.pack_fetch,
         tuner: settings.tuner,
         pane_sizes: settings.panes,
+        chords_lane: settings.chords_lane,
     }
 }
 
@@ -783,6 +790,7 @@ mod tests {
                 history: Some(300.5),
                 right: Some(480.0),
             },
+            chords_lane: true,
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -871,6 +879,7 @@ mod tests {
                 pack_fetch: false,
                 tuner: false,
                 panes: crate::layout::PaneSizes::default(),
+                chords_lane: false,
             }
         );
     }
@@ -983,6 +992,24 @@ mod tests {
             save(&dir, &settings).unwrap();
             assert_eq!(load(&dir), settings);
         }
+    }
+
+    /// Round 14 E7: missing, the lane is off.
+    #[test]
+    fn the_chords_lane_setting_reads_back() {
+        let dir = temp_dir("chords");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version":1,"output":null,"scale":100}"#,
+        )
+        .unwrap();
+        assert!(!load(&dir).chords_lane);
+        let settings = Settings {
+            chords_lane: true,
+            ..Settings::default()
+        };
+        save(&dir, &settings).unwrap();
+        assert_eq!(load(&dir), settings);
     }
 
     #[test]

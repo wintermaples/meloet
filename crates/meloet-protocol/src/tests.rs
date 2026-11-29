@@ -62,6 +62,19 @@ fn sample_timeline() -> TimelineView {
             tick: 2 * BAR,
             text: "きみのこえがとどくまで".into(),
         }],
+        chords: ChordLaneView {
+            chords: vec![ChordView {
+                id: 11,
+                tick: 0,
+                end: 4 * BAR,
+                chord: ChordName {
+                    root: 5,
+                    quality: ChordQuality::MajorSeventh,
+                },
+            }],
+            keys: Vec::new(),
+            followers: vec![7],
+        },
     }
 }
 
@@ -337,6 +350,7 @@ pub(super) fn sample_state() -> AppState {
                 lower_smallest: vec![292.0],
                 right_width: 320.0,
                 right_width_max: 576.0,
+                chords_lane: true,
             },
             settings: None,
             chooser: None,
@@ -367,6 +381,7 @@ pub(super) fn sample_state() -> AppState {
             lyrics_lane: false,
             lyrics_big: true,
             tuner: false,
+            chords_lane: false,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -1496,7 +1511,10 @@ fn state_json_is_camel_case_and_round_trips() {
                "selected": {"kind": "marker", "id": 4},
                "renaming": 4,
                "open": true,
-               "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}]})
+               "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}],
+               "chords": {"chords": [{"id": 11, "tick": 0, "end": 4 * BAR,
+                                      "chord": {"root": 5, "quality": "majorSeventh"}}],
+                          "keys": [], "followers": [7]}})
     );
     assert_eq!(v["state"]["song"]["tracks"][0]["id"], 7);
     assert_eq!(v["state"]["song"]["tracks"][0]["number"], 1);
@@ -4067,7 +4085,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 127);
+    assert_eq!(kinds.len(), 139);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

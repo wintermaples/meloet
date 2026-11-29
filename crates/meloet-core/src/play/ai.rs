@@ -351,6 +351,12 @@ impl Play {
                 TimelineRef::Lyric { id } => {
                     meloet_model::lyrics::delete_lyric(doc, meloet_model::LyricId(id))
                 }
+                TimelineRef::Chord { id } => {
+                    meloet_model::chords::delete_chord(doc, meloet_model::ChordId(id), None)
+                }
+                TimelineRef::KeyChange { id } => {
+                    meloet_model::chords::delete_key_change(doc, meloet_model::KeyChangeId(id))
+                }
             }
             .map(drop),
             C::RenameMarker { id, name } => {

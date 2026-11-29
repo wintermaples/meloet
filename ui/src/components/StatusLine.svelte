@@ -828,6 +828,8 @@
         return plain("msg.settingsImported");
       case "settingsUnreadable":
         return plain("msg.settingsUnreadable");
+      case "noChordsRead":
+        return plain("msg.noChordsRead");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

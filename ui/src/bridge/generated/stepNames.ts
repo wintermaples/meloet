@@ -129,5 +129,17 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "ungroupFolder",
   "intoFolder",
   "outOfFolder",
-  "renameFolder"
+  "renameFolder",
+  "writeChord",
+  "changeChord",
+  "moveChord",
+  "deleteChord",
+  "readChords",
+  "placeProgression",
+  "writeKeyChange",
+  "changeKeyChange",
+  "moveKeyChange",
+  "deleteKeyChange",
+  "followChords",
+  "unfollowChords"
 ];

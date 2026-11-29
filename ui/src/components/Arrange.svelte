@@ -60,6 +60,7 @@
   import { shownTick, ticksPerBar, ticksPerBeat } from "./time";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
+  import ChordsRow from "./timeline/ChordsRow.svelte";
   import LyricsRow from "./timeline/LyricsRow.svelte";
   import MarkerRow from "./timeline/MarkerRow.svelte";
   import PunchRange from "./timeline/PunchRange.svelte";
@@ -1382,7 +1383,7 @@
     stillPx: still(),
   });
 
-  /** The ends of a drag over the band 「いいとこ取り」 (and a lyric line moved) go to the grid lines in view: beats when they are drawn, else bars. */
+  /** The ends of a drag over the band 「いいとこ取り」 (and a lyric line, a chord or a key change moved) go to the grid lines in view: beats when they are drawn, else bars. */
   const compSnap = (tick: number) => (gridBeats ? nearestBeatTick(map, tick) : nearestBarTick(map, tick));
 
   /** Press in an empty place and move to select by a box (B-71). x0, y0 are the pressed place; add is Shift. */
@@ -1770,6 +1771,9 @@
       {#if layout.lyricsLane}
         <div class="row" data-test="lyrics-head"><span class="m-lbl">{t("arrange.lyrics")}</span></div>
       {/if}
+      {#if layout.chordsLane}
+        <div class="row" data-test="chords-head"><span class="m-lbl">{t("arrange.chords")}</span></div>
+      {/if}
       <div class="row">
         <span class="m-lbl" use:term={"マーカー"}>
           {#if shownLoop}
@@ -1828,6 +1832,18 @@
       </div>
       {#if layout.lyricsLane}
         <LyricsRow {view} {map} lyrics={timeline.lyrics} selected={timeline.selected} {busy} snap={compSnap} />
+      {/if}
+      {#if layout.chordsLane}
+        <ChordsRow
+          {view}
+          {map}
+          lane={timeline.chords}
+          selected={timeline.selected}
+          {busy}
+          snap={compSnap}
+          scale={current.state!.pianoRoll.scale}
+          tracks={song.tracks}
+        />
       {/if}
       <MarkerRow {view} {map} {timeline} {busy} />
       <!-- The tempo band lines and points are drawn on the same arrangeLanes sheet as the clips (no extra slot). The slot box holds the band and the clip area. -->

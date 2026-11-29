@@ -57,7 +57,7 @@ describe("step names (spec 3 (Y19))", () => {
   const filled = (e: Entry) => fill(e.text, e.example ?? {});
 
   it("every kind in the protocol has a name, and no name is outside the protocol (fails if even one step has no name)", () => {
-    expect(STEP_NAME_KINDS.length).toBe(127);
+    expect(STEP_NAME_KINDS.length).toBe(139);
     expect(names.map(([kind]) => kind).sort()).toEqual([...STEP_NAME_KINDS].sort());
     for (const [kind, e] of names) {
       expect(e.text.trim(), kind).not.toBe("");
@@ -126,6 +126,18 @@ describe("step names (spec 3 (Y19))", () => {
       setSourceTempo: "この音のテンポを決める",
       setVocalInput: "歌の入口を変える",
       unmute: "ミュートを外す",
+      // Round 14 E7 (spec 7, A-33).
+      writeChord: "コードを書く",
+      changeChord: "コードを変える",
+      moveChord: "コードを動かす",
+      deleteChord: "コードを消す",
+      readChords: "ノートからコードを読む",
+      placeProgression: "進行を並べる",
+      writeKeyChange: "転調を置く",
+      changeKeyChange: "転調を変える",
+      moveKeyChange: "転調を動かす",
+      deleteKeyChange: "転調を消す",
+      unfollowChords: "コードについて行くのをやめる",
     });
   });
 

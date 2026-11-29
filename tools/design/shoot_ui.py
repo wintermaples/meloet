@@ -419,6 +419,11 @@ BOARDS = {
     # Round 13 V3: 「声の音 ▾」 and 「強さ」 on the vocal tracks of the mixer, and the list opened.
     "r13V3": None,
     "r13V3Menu": None,
+    # Round 14 E7: the 「コード」 lane with the piano roll lighting the chord's rows; the chord box of a chord; the scale list of a key change.
+    "r14E7": None,
+    "r14E7Roll": None,
+    "r14E7Picker": None,
+    "r14E7Key": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 TYPE_KEY_FILTER = """
@@ -674,6 +679,12 @@ await new Promise((r) => setTimeout(r, 400));
 
 # Round 13 V1: double-clicks the line 「ほら いま」 and types into its box; right-clicks the lane right of the last line, presses
 # 「歌詞を貼る…」 and types three lines into the box.
+# Round 14 E7: double-clicks the second chord (or key change) of the 「コード」 lane.
+OPEN_LANE_ITEM = """
+const item = document.querySelectorAll('[data-test="%s"]')[1];
+item.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+await new Promise((r) => setTimeout(r, 300));
+"""
 EDIT_LYRIC = """
 const line = [...document.querySelectorAll('[data-test="lyric-line"]')].find((el) => el.textContent.trim() === "ほら いま");
 line.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -956,6 +967,8 @@ CLICKS = {
     "r13P5Menu": ("r13P5", "js:" + CONTEXT_FADER),
     "patternKeysMissing": ("patternKeysMissing", '[data-test="pr-pattern-open"]'),
     "r13V1Edit": ("r13V1", "js:" + EDIT_LYRIC),
+    "r14E7Picker": ("r14E7", "js:" + OPEN_LANE_ITEM % "lane-chord"),
+    "r14E7Key": ("r14E7", "js:" + OPEN_LANE_ITEM % "key-change"),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
@@ -1051,6 +1064,10 @@ ONLY = {
     "r13V1": [(1280, 800, 100), (1280, 800, 125)],
     "r13V1Edit": [(1280, 800, 100)],
     "r13V1Paste": [(1280, 800, 100)],
+    "r14E7": [(1280, 800, 100), (1280, 800, 125)],
+    "r14E7Roll": [(1920, 1080, 100)],
+    "r14E7Picker": [(1280, 800, 100)],
+    "r14E7Key": [(1280, 800, 100)],
     "r13P5": [(1280, 800, 100)],
     "r13P5List": [(1280, 800, 100)],
     "r13P5Menu": [(1280, 800, 100)],

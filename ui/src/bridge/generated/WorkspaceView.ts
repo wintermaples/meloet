@@ -65,4 +65,9 @@ lyricsBig: boolean,
 /**
  * 「チューナー」 is on (`Command::SetTuner`). Off at first.
  */
-tuner: boolean, };
+tuner: boolean, 
+/**
+ * 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
+ * has no chords (`LayoutView::chords_lane`).
+ */
+chordsLane: boolean, };

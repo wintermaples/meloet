@@ -308,6 +308,34 @@ fn every_step_kind() -> Vec<StepKind> {
             folder: meloet_model::FolderId(90),
             muted: true,
         },
+        WriteChord {
+            chord: meloet_model::ChordId(9),
+        },
+        ChangeChord {
+            chord: meloet_model::ChordId(9),
+        },
+        MoveChord {
+            chord: meloet_model::ChordId(9),
+        },
+        DeleteChord {
+            chord: meloet_model::ChordId(9),
+        },
+        ReadChords { track, count: 4 },
+        PlaceProgression { clip, count: 4 },
+        WriteKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        ChangeKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        MoveKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        DeleteKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        FollowChords { track, on: true },
+        FollowChords { track, on: false },
     ];
     for kind in &all {
         match kind {
@@ -446,7 +474,18 @@ fn every_step_kind() -> Vec<StepKind> {
             | IntoFolder { .. }
             | OutOfFolder { .. }
             | RenameFolder { .. }
-            | MuteFolder { .. } => {}
+            | MuteFolder { .. }
+            | WriteChord { .. }
+            | ChangeChord { .. }
+            | MoveChord { .. }
+            | DeleteChord { .. }
+            | ReadChords { .. }
+            | PlaceProgression { .. }
+            | WriteKeyChange { .. }
+            | ChangeKeyChange { .. }
+            | MoveKeyChange { .. }
+            | DeleteKeyChange { .. }
+            | FollowChords { .. } => {}
         }
     }
     all

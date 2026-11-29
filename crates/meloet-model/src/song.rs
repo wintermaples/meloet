@@ -7,6 +7,7 @@ use std::sync::Arc;
 use crate::arp::Arp;
 use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, TrackKind};
 use crate::automation::{AutoTarget, Lane};
+use crate::chords::ChordLane;
 use crate::chunked::ChunkedVec;
 use crate::folders::{Folder, FolderId};
 use crate::knobs::SoundKnobs;
@@ -385,6 +386,9 @@ pub struct Doc {
     // round 13 P1
     /// The folders, in the order of their rows (that of their first tracks).
     pub folders: Vec<Arc<Folder>>,
+    // round 14 E7
+    /// The 「コード」 lane: chords, key changes and the tracks that follow the chords.
+    pub chords: Arc<ChordLane>,
 }
 
 impl Doc {
@@ -427,6 +431,7 @@ impl Doc {
             next_id: mixer::NEW_SONG_NEXT_ID,
             knob_ties: Arc::default(),
             folders: Vec::new(),
+            chords: Arc::default(),
         }
     }
 

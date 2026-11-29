@@ -123,6 +123,9 @@ struct DocFile {
     /// Round 13 P1 (`folders`), left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     folders: Vec<serde_json::Value>,
+    /// Round 14 E7 (`chords.rs`), left out when the lane is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chords: Option<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -1426,6 +1429,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .collect(),
             knob_ties: ties::ties_file(doc),
             folders: folders::folders_file(doc),
+            chords: chords::chords_file(doc),
         },
         takes,
         audio_takes,
@@ -1933,6 +1937,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     timeline.check().ok()?;
     let loop_range = d.loop_range;
     let lyric_files = std::mem::take(&mut d.lyrics);
+    let chord_file = d.chords.take();
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -1984,6 +1989,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         next_id: d.next_id,
         knob_ties: Arc::default(),
         folders: folders::folders_of(d.folders),
+        chords: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -2014,6 +2020,9 @@ fn to_song(file: SongFile) -> Option<Song> {
     }
     doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
     doc.lyrics = Arc::new(lyrics::lyrics_of(lyric_files, &mut doc.next_id)?);
+    let mut next_id = doc.next_id;
+    doc.chords = Arc::new(chords::chords_of(chord_file, &doc, &mut next_id)?);
+    doc.next_id = next_id;
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2264,6 +2273,7 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
+mod chords;
 mod folders;
 #[cfg(test)]
 mod folders_tests;

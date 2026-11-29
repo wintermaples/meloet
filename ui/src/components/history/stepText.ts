@@ -4,13 +4,14 @@
 import { EFFECT_PARAMS } from "../../bridge/types";
 import type { EffectName, HistoryRow, KnobTieName, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
 import { fill, stepNameText as rawStepName, t, textLanguage } from "../../text";
-import { gridText, tempoText } from "../format";
+import { gridText, scaleName, tempoText } from "../format";
 import { noteName } from "../meterFormat";
 import { faderText, panText } from "../mixer/scale";
 import { stripName } from "../mixer/stripName";
 import { paramName, valueNumberText, valueText } from "../params/paramRows";
 import { controlName } from "../pianoroll/ccFields";
 import { soundNameText } from "../sounds";
+import { chordText } from "../timeline/chordLane";
 
 /** The return name (「A リバーブ」) is made from the current song. */
 export interface StepContext {
@@ -191,6 +192,16 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       return what.count === 0 ? what.folder.name : t("history.folder", { folder: what.folder.name, count: what.count });
     case "trackFolder":
       return t("history.trackFolder", { track: trackLabel(what.track), folder: what.folder.name });
+    case "chord":
+      return chordText(what.chord);
+    case "chordChange":
+      return t("history.change", { from: chordText(what.from), to: chordText(what.to) });
+    case "key":
+      return scaleName(what.key.root, what.key.mode);
+    case "keyChange":
+      return t("history.change", { from: scaleName(what.from.root, what.from.mode), to: scaleName(what.to.root, what.to.mode) });
+    case "chords":
+      return t("history.chords", { count: what.count });
   }
 }
 

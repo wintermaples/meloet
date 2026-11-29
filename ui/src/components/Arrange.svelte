@@ -18,6 +18,7 @@
     type LiveNote,
     type LiveNotesBook,
     type RecordingView,
+    type SamplerLayout,
     type TakeNotes,
     type TrackView,
     type VocalRecordingView,
@@ -1619,6 +1620,11 @@
   const menuRow = (label: MenuRow["label"], usable: boolean, run: () => void, key?: string): MenuRow => ({ kind: "row", label, key, usable, run });
   /** The selection when a row is pressed (any change from the right-click has arrived by then). */
   const chosen = () => current.state!.arrange.selectedClips;
+  const SAMPLER_LAYOUTS: readonly (readonly [SamplerLayout, MenuRow["label"]])[] = [
+    ["keys", "sampler.layoutKeys"],
+    ["onsets", "sampler.layoutOnsets"],
+    ["beats", "sampler.layoutBeats"],
+  ];
 
   /** While recording and during count-in, rows that change the song cannot be used. `pasteOn`: the selected track once the right-click has arrived (what 「貼りつけ」 pastes onto). */
   function clipMenu(clip: ClipView, at: number, ids: readonly number[], pasteOn: TrackView | undefined): MenuEntry[] {
@@ -1649,6 +1655,17 @@
           { ...menuRow("menu.normalize", change && !comped, () => send({ type: "normalizeClips", clips: chosen() })), hint: whileComp },
         ]
       : [];
+    // Round 14 E4: what the clip sounds becomes a sound of a new keys track; above the rows that stay at the bottom.
+    const samplerRows: MenuEntry[] = clip.audio
+      ? [
+          { kind: "separator" },
+          {
+            ...menuRow("menu.makeSampler", change && !comped, () => {}),
+            hint: whileComp,
+            sub: SAMPLER_LAYOUTS.map(([layout, label]) => menuRow(label, change && !comped, () => send({ type: "makeSampler", clip: clip.id, layout }))),
+          },
+        ]
+      : [];
     // At the bottom of a keys clip's menu (round 12, A7); Rust takes the keys clips among the chosen, of one track.
     const keysRows: MenuEntry[] = keys
       ? [{ kind: "separator" }, menuRow("menu.bounceClips", change && bounceable(song.tracks, ids), () => send({ type: "bounceToAudio", clips: chosen() }))]
@@ -1671,6 +1688,7 @@
       { ...menuRow("menu.deleteTake", change && clip.takes > 1 && !comped, () => send({ type: "deleteTake", clip: clip.id })), hint: whileComp },
       { ...menuRow("menu.deleteOtherTakes", change && clip.takes > 1 && !comped, () => send({ type: "deleteOtherTakes", clip: clip.id })), hint: whileComp },
       ...compRows,
+      ...samplerRows,
       ...audioRows,
       ...keysRows,
     ];

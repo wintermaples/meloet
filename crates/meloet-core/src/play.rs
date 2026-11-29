@@ -696,6 +696,9 @@ pub struct Play {
     // round 14 M11
     /// What is heard in place of the song's mixer, while something is (`play/listen.rs`).
     listen: listen::ListenSide,
+    // round 14 E4
+    /// The sounds of the song's audio being made (`play/sampler.rs`).
+    sampler: sampler::SamplerSide,
 }
 
 impl Play {
@@ -772,6 +775,7 @@ impl Play {
                 also: Vec::new(),
             },
             listen: listen::ListenSide::default(),
+            sampler: sampler::SamplerSide::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3206,6 +3210,8 @@ mod midi_import;
 // round 14 M11
 mod compare;
 pub(crate) mod listen;
+// round 14 E4
+mod sampler;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

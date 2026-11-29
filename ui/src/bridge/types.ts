@@ -344,3 +344,9 @@ export type { KeyChangeView } from "./generated/KeyChangeView";
 export type { KeyName } from "./generated/KeyName";
 // Round 14 F2: the keys the person set in 「キーの一覧」.
 export type { Shortcut } from "./generated/Shortcut";
+// Round 14 E4: sounds of the song's own audio.
+export type { SamplerFormView } from "./generated/SamplerFormView";
+export type { SamplerKeysView } from "./generated/SamplerKeysView";
+export type { SamplerLayout } from "./generated/SamplerLayout";
+export type { SamplerView } from "./generated/SamplerView";
+export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./generated/sampler";

@@ -1825,6 +1825,7 @@ fn the_shelf_starts_closed_with_the_two_favorites_and_a_star_is_a_setting() {
             missing: vec![],
             not_yet: vec![],
             picked_favorite: None,
+            samplers: Vec::new(),
         }
     );
     let star = |m: &mut Model, instrument| {

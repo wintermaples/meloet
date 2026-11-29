@@ -11,9 +11,9 @@ const RANGE_DB: f32 = 96.0;
 const CENT_0_HZ: f64 = 8.176;
 /// The filter is open at this cutoff and is left out unless something moves it or it has a
 /// resonance.
-const OPEN_CENTS: f32 = 13_500.0;
+pub(super) const OPEN_CENTS: f32 = 13_500.0;
 /// Just over the Q of the flat response, 1/sqrt(2).
-const FLAT_Q: f32 = 0.7072;
+pub(super) const FLAT_Q: f32 = 0.7072;
 /// Under this a filter's memory is taken as silence, before it reaches denormal numbers.
 const TINY: f32 = 1.0e-12;
 

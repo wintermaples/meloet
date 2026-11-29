@@ -786,6 +786,15 @@ pub enum StepKind {
         folder: FolderId,
         to: OutTo,
     },
+    // round 14 E4
+    /// 「音色にする」: a new track that plays a sound of the song's audio.
+    MakeSampler {
+        track: TrackId,
+    },
+    /// The sound of `track` was changed, and so of every track that plays it.
+    SetSampler {
+        track: TrackId,
+    },
 }
 
 #[derive(Debug, Clone)]

@@ -2,8 +2,9 @@
 import type { GmFamily } from "./GmFamily";
 import type { InstrumentKind } from "./InstrumentKind";
 import type { PluginView } from "./PluginView";
+import type { SamplerView } from "./SamplerView";
 
 /**
  * A sound as a track has it.
  */
-export type SoundView = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", file: string, bank: number, program: number, name: string, family: GmFamily, } | { "kind": "plugin" } & PluginView;
+export type SoundView = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", file: string, bank: number, program: number, name: string, family: GmFamily, } | { "kind": "plugin" } & PluginView | { "kind": "sampler" } & SamplerView;

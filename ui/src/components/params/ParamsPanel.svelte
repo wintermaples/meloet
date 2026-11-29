@@ -29,6 +29,7 @@
   import { allRows, rowCount } from "./paramRows";
   import { paramUi, stopTyping } from "./paramUi.svelte";
   import PluginList from "./PluginList.svelte";
+  import SamplerPanel from "./SamplerPanel.svelte";
   import SoundKnobList from "./SoundKnobList.svelte";
   import { builtinOf, pluginAt, pluginOf, selectedInsert, windowOf } from "./selected";
 
@@ -40,6 +41,11 @@
   const insert = $derived(selectedInsert(app.params));
   const pluginView = $derived(plugin ? pluginAt(app.song, plugin.slot) : null);
   const sound = $derived(app.params.selected?.kind === "sound" ? app.params.selected : null);
+  /** Round 14 E4: the sound of the song's audio of the selected instrument, as the song has it. */
+  const sampler = $derived.by(() => {
+    const s = sound && app.song.tracks.find((tr) => tr.id === sound.track)?.sound;
+    return s?.kind === "sampler" ? s : null;
+  });
   const clip = $derived(app.params.selected?.kind === "clip" ? app.params.selected : null);
   const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
 
@@ -148,6 +154,8 @@
         <span class="m-name name" data-test="params-name">{sound.sound.kind === "sf2" ? sound.sound.name : soundNameText(sound.sound)}</span>
         {#if sound.sound.kind === "sf2"}
           <span class="m-num mark" data-test="params-format">{t("shelf.sf2Mark")}</span>
+        {:else if sampler}
+          <span class="m-lbl" data-test="params-format">{t("sampler.mark")}</span>
         {:else}
           <span class="m-lbl">{t("params.builtin")}</span>
         {/if}
@@ -158,9 +166,11 @@
     </div>
     {#if sound.knobs}
       <SoundKnobList sel={sound} knobs={sound.knobs} />
+    {:else if sampler}
+      <SamplerPanel track={sound.track} view={sampler} />
     {/if}
-    <div class="nothing" data-test={sound.knobs ? "params-sound-replace" : "params-no-sound-params"}>
-      {#if !sound.knobs}
+    <div class="nothing" data-test={sound.knobs || sampler ? "params-sound-replace" : "params-no-sound-params"}>
+      {#if !sound.knobs && !sampler}
         <span>{t("params.noSoundParams")}</span>
         <span class="m-lbl">{t("params.noSoundParamsHint")}</span>
       {/if}

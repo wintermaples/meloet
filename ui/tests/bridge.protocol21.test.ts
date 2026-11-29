@@ -57,7 +57,7 @@ describe("step names (spec 3 (Y19))", () => {
   const filled = (e: Entry) => fill(e.text, e.example ?? {});
 
   it("every kind in the protocol has a name, and no name is outside the protocol (fails if even one step has no name)", () => {
-    expect(STEP_NAME_KINDS.length).toBe(151);
+    expect(STEP_NAME_KINDS.length).toBe(153);
     expect(names.map(([kind]) => kind).sort()).toEqual([...STEP_NAME_KINDS].sort());
     for (const [kind, e] of names) {
       expect(e.text.trim(), kind).not.toBe("");
@@ -148,6 +148,9 @@ describe("step names (spec 3 (Y19))", () => {
       addReturn: "リターンを足す",
       removeReturn: "リターンを消す",
       setOutput: "出し先を変える",
+      // Round 14 E4 (spec 7, A-33).
+      makeSampler: "音色にする",
+      setSampler: "音色を変える",
     });
   });
 

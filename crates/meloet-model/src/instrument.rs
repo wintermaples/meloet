@@ -11,6 +11,9 @@ pub enum InstrumentRef {
     Builtin(BuiltinInstrument),
     Plugin(Arc<PluginRef>),
     Sf2(Arc<Sf2Ref>),
+    // round 14 E4
+    /// A sound made of the song's own audio.
+    Sampler(Arc<crate::sampler::SamplerRef>),
 }
 
 impl InstrumentRef {
@@ -29,6 +32,7 @@ impl InstrumentRef {
             InstrumentRef::Builtin(b) => b.group(),
             InstrumentRef::Plugin(_) => InstrumentGroup::Synth,
             InstrumentRef::Sf2(s) => s.family().group(),
+            InstrumentRef::Sampler(s) => s.group(),
         }
     }
 
@@ -40,6 +44,7 @@ impl InstrumentRef {
             InstrumentRef::Builtin(b) => b.track_name(language),
             InstrumentRef::Plugin(p) => &p.name,
             InstrumentRef::Sf2(s) => s.family().track_name(language),
+            InstrumentRef::Sampler(s) => &s.name,
         }
     }
 }

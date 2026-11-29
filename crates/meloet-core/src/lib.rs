@@ -34,6 +34,8 @@ pub mod recent;
 pub mod recovery;
 // round 13 P3
 pub mod reference;
+// round 14 E4
+pub mod samplerstore;
 #[cfg(test)]
 mod seen;
 mod service;

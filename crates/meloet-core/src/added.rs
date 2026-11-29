@@ -7,8 +7,9 @@ use meloet_model::{BuiltinInstrument, Doc, Insert, Inserts, InstrumentRef, Plugi
 use meloet_plugin::PluginKey;
 use meloet_protocol::{
     EffectKind, EffectRef, GmFamily, INSERT_SLOTS, InsertEffectView, InsertView, LibraryView,
-    MissingView, PluginFormat, PluginRole, PluginState, PluginView, SlotsView, SoundName, SoundRef,
-    SoundView, StandIn,
+    MissingView, PluginFormat, PluginRole, PluginState, PluginView, SamplerFormView,
+    SamplerKeysView, SamplerLayout, SamplerView, SlotsView, SoundName, SoundRef, SoundView,
+    StandIn,
 };
 
 use crate::instruments;
@@ -21,7 +22,9 @@ use crate::plugins::shown_path;
 pub(crate) fn builtin_or_sine(instrument: &InstrumentRef) -> BuiltinInstrument {
     match instrument {
         InstrumentRef::Builtin(b) => *b,
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) => BuiltinInstrument::Sine,
+        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => {
+            BuiltinInstrument::Sine
+        }
     }
 }
 
@@ -80,6 +83,39 @@ pub(crate) fn sound_view(instrument: &InstrumentRef, plugin: PluginState) -> Sou
             name: s.name.to_string(),
             family: family(s.family()),
         },
+        InstrumentRef::Sampler(s) => SoundView::Sampler(sampler_view(s)),
+    }
+}
+
+/// A sound of the song's audio as the screen has it (round 14, E4).
+pub(crate) fn sampler_view(s: &meloet_model::SamplerRef) -> SamplerView {
+    use meloet_model::{SamplerForm, SliceBy};
+    SamplerView {
+        id: s.id.0,
+        name: s.name.to_string(),
+        audio: s.audio.id.0,
+        frames: s.frames,
+        sample_rate: s.audio.sample_rate,
+        channels: s.audio.channels,
+        form: match &s.form {
+            SamplerForm::Keys(k) => SamplerFormView::Keys(SamplerKeysView {
+                start: k.start,
+                end: k.end,
+                looped: k.looped.map(|(a, b)| [a, b]),
+                root: k.root,
+                attack_ms: k.attack_ms,
+                decay_ms: k.decay_ms,
+                sustain: k.sustain,
+                release_ms: k.release_ms,
+            }),
+            SamplerForm::Slices(c) => SamplerFormView::Slices {
+                by: match c.by {
+                    SliceBy::Onsets => SamplerLayout::Onsets,
+                    SliceBy::Beats => SamplerLayout::Beats,
+                },
+                cuts: c.cuts.to_vec(),
+            },
+        },
     }
 }
 
@@ -96,6 +132,7 @@ pub(crate) fn sound_ref(instrument: &InstrumentRef) -> SoundRef {
             bank: s.bank,
             program: s.program,
         },
+        InstrumentRef::Sampler(s) => SoundRef::Sampler { id: s.id.0 },
     }
 }
 
@@ -110,6 +147,9 @@ pub(crate) fn sound_name(instrument: &InstrumentRef) -> SoundName {
         InstrumentRef::Sf2(s) => SoundName::Sf2 {
             name: s.name.to_string(),
             file: s.file.to_string(),
+        },
+        InstrumentRef::Sampler(s) => SoundName::Sampler {
+            name: s.name.to_string(),
         },
     }
 }
@@ -190,6 +230,8 @@ pub(crate) fn stand_in(
         InstrumentRef::Plugin(p) => {
             (!has_plugin(library, &p.key)).then_some(StandIn::PluginMissing)
         }
+        // A file of the song that is not found is told of with the song's audio files.
+        InstrumentRef::Sampler(_) => None,
     }
 }
 
@@ -222,7 +264,7 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
     };
     for t in &doc.tracks {
         match &t.instrument {
-            InstrumentRef::Builtin(_) => {}
+            InstrumentRef::Builtin(_) | InstrumentRef::Sampler(_) => {}
             InstrumentRef::Plugin(p) => plugin(p, PluginRole::Instrument),
             InstrumentRef::Sf2(s) if library.sf2.iter().any(|f| *f.file == *s.file) => {}
             InstrumentRef::Sf2(s) => match files.iter_mut().find(|(file, _)| *file == *s.file) {

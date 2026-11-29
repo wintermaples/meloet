@@ -4,7 +4,7 @@
 // Names are drum piece names (DRUM_ROWS names for built-in kits, the GM key number table for SF2, the plugin's own names for a plugin);
 // keys not in the table use note names.
 
-import { DRUM_ROWS, INSTRUMENT_GROUPS, type AppState, type ClipView, type InstrumentKind, type KeyCount, type PluginKeyName, type TrackView } from "../../bridge";
+import { DRUM_ROWS, FIRST_SLICE_KEY, INSTRUMENT_GROUPS, type AppState, type ClipView, type InstrumentKind, type KeyCount, type PluginKeyName, type TrackView } from "../../bridge";
 import { findTerm, t, textLanguage, type TextKey } from "../../text";
 import { noteName } from "../meterFormat";
 import { gmDrumName } from "../sounds";
@@ -26,6 +26,17 @@ function pluginKit(names: readonly PluginKeyName[]): PluginKit {
   return kit;
 }
 
+// Round 14 E4: the slices of a sound of the song's audio, one on each key from FIRST_SLICE_KEY up, named 「切れ 1」…
+const sliceKits = new Map<number, PluginKit>();
+function sliceKit(count: number): PluginKit {
+  let kit = sliceKits.get(count);
+  if (!kit) {
+    const names = Array.from({ length: count }, (_, i) => ({ key: FIRST_SLICE_KEY + i, name: t("sampler.slice", { number: i + 1 }) }));
+    sliceKits.set(count, (kit = { kind: "plugin", names }));
+  }
+  return kit;
+}
+
 /** Whether the rows are a plugin's named keys. */
 export function isPluginKit(drums: Drums | boolean): drums is PluginKit {
   return typeof drums === "object";
@@ -44,6 +55,7 @@ export function trackDrums(track: Pick<TrackView, "sound" | "keyNames"> | null |
   if (!s) return false;
   if (s.kind === "builtin") return isDrumKit(s.instrument) ? "builtin" : false;
   if (s.kind === "plugin") return track.keyNames && track.keyNames.length > 0 ? pluginKit(track.keyNames) : false;
+  if (s.kind === "sampler") return s.form.kind === "slices" ? sliceKit(s.form.cuts.length) : false;
   return s.kind === "sf2" && s.family === "drumKit" ? "sf2" : false;
 }
 
@@ -132,6 +144,10 @@ export function keysDrums(app: Pick<AppState, "shelf" | "transport" | "song" | "
   if (picked && !rec) {
     if (picked.kind === "builtin") return isDrumKit(picked.instrument) ? "builtin" : false;
     if (picked.kind === "plugin") return false;
+    if (picked.kind === "sampler") {
+      const m = app.shelf.samplers?.find((x) => x.id === picked.id);
+      return m?.form.kind === "slices" ? sliceKit(m.form.cuts.length) : false;
+    }
     const preset = app.library.sf2.find((f) => f.file === picked.file)?.presets.find((p) => p.bank === picked.bank && p.program === picked.program);
     return preset?.family === "drumKit" ? "sf2" : false;
   }

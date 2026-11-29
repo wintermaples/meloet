@@ -288,7 +288,7 @@ impl Play {
                         value: f64::from(place),
                     });
                 }
-                InstrumentRef::Sf2(_) => return None,
+                InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => return None,
             },
         };
         Some(KnobMove::Command(command))

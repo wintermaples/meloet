@@ -1091,6 +1091,7 @@ fn instrument_file(instrument: &InstrumentRef) -> InstrumentFile {
             (KIND_PLUGIN, fields)
         }
         InstrumentRef::Sf2(sf2) => (KIND_SF2, sf2_fields(sf2)),
+        InstrumentRef::Sampler(s) => (sampler::KIND_SAMPLER, sampler::sampler_fields(s)),
     };
     fields.insert("kind".into(), text(kind));
     InstrumentFile(fields)
@@ -1100,7 +1101,7 @@ fn instrument_file(instrument: &InstrumentRef) -> InstrumentFile {
 /// hand, a kind it has no word for) becomes the sine: the notes of a song are worth more than
 /// the name of a sound, so the song is not refused for it. A plugin or an SF2 preset is not
 /// such a one: it is kept as it was read, whether or not this PC has it.
-fn instrument_of(file: InstrumentFile) -> InstrumentRef {
+fn instrument_of(file: InstrumentFile, audio: &HashMap<u32, Arc<AudioSource>>) -> InstrumentRef {
     let mut fields = file.0;
     let known = match take_text(&mut fields, "kind").as_deref() {
         Some(KIND_BUILTIN) => take_text(&mut fields, "name")
@@ -1111,6 +1112,9 @@ fn instrument_of(file: InstrumentFile) -> InstrumentRef {
             plugin_of(fields).map(|p| InstrumentRef::Plugin(Arc::new(PluginRef { outputs, ..p })))
         }
         Some(KIND_SF2) => sf2_of(fields).map(|s| InstrumentRef::Sf2(Arc::new(s))),
+        Some(sampler::KIND_SAMPLER) => {
+            sampler::sampler_of(fields, audio).map(|s| InstrumentRef::Sampler(Arc::new(s)))
+        }
         _ => None,
     };
     known.unwrap_or(InstrumentRef::SINE)
@@ -1119,6 +1123,8 @@ fn instrument_of(file: InstrumentFile) -> InstrumentRef {
 // round 14 R1
 mod keys_in;
 mod monitor;
+// round 14 E4
+mod sampler;
 
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
 pub(crate) mod base64 {
@@ -1693,14 +1699,20 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
     Some(out)
 }
 
-/// The audio files of the table that a take of a clip plays, shown or not, in the order of
-/// the table: what a song file names, and what a save puts into the song's folder
+/// The audio files of the table that a take of a clip plays, shown or not, or that a sound
+/// of a track is made of (round 14, E4), in the order of the table: what a song file names,
+/// and what a save puts into the song's folder
 /// (docs/architecture.md 22-4, 22-18 A2). The table of an open song may hold more: files of
 /// clips that were deleted, which an undo brings back.
 pub fn used_audio(doc: &Doc) -> Vec<Arc<AudioSource>> {
+    let sounds = (doc.tracks.iter()).filter_map(|t| match &t.instrument {
+        InstrumentRef::Sampler(s) => Some(s.audio.id.0),
+        _ => None,
+    });
     let used: HashSet<u32> = (doc.tracks.iter())
         .flat_map(|t| t.clips.iter())
         .flat_map(|c| c.takes.vocal().iter().map(|ct| ct.take.source.id.0))
+        .chain(sounds)
         .collect();
     (doc.audio.iter())
         .filter(|a| used.contains(&a.id.0))
@@ -2021,7 +2033,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             name: t.name,
             color: TrackColor::new(t.color)?,
             kind,
-            instrument: instrument_of(t.instrument),
+            instrument: instrument_of(t.instrument, &audio),
             channel: Channel {
                 gain: gain_of(t.gain_db),
                 pan: pan_of(t.pan.unwrap_or(0)),
@@ -2160,6 +2172,14 @@ fn to_song(file: SongFile) -> Option<Song> {
             || other_id(id)
     };
     give_insert_ids(&mut doc, taken)?;
+    // round 14 E4: no id given out from now on is a sound's.
+    let sounds = (doc.tracks.iter()).filter_map(|t| match &t.instrument {
+        InstrumentRef::Sampler(s) => Some(s.id.0),
+        _ => None,
+    });
+    if let Some(high) = sounds.max() {
+        doc.next_id = doc.next_id.max(high.saturating_add(1));
+    }
     let folded_folders = folders::settle_folders(&mut doc, s.folded_folders.clone(), taken)?;
     meloet_model::mixer::drop_bad_keys(&mut doc);
     for (slot, files) in doc.tracks.iter_mut().zip(lane_files) {

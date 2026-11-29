@@ -28,6 +28,7 @@ pub mod presets;
 pub mod quantize;
 pub mod record;
 pub mod roll;
+pub mod sampler;
 pub mod sections;
 pub mod song;
 pub mod tempo_map;
@@ -95,6 +96,7 @@ pub use mute_sets::MuteSet;
 pub use names::{Language, first_song_name};
 pub use notes::{NoteField, NotesEdited, WriteAt};
 pub use roll::{Grid, MusicalScale, QuantizeAlign, QuantizeSettings, RollSettings, ScaleMode};
+pub use sampler::{KeysForm, SamplerForm, SamplerId, SamplerRef, SliceBy, SlicesForm};
 pub use song::{
     Clip, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc, Marker, MarkerId, Note,
     OriginIndex, Session, Song, Take, TakeId, TakeOrigin, Track,

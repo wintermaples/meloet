@@ -342,6 +342,11 @@ pub enum StepName {
     /// `Command::SetTrackOutput`, `Command::SetFolderOutput`: 「（何を）」 the strip and where
     /// it goes now (`StepWhat::Output`).
     SetOutput,
+    // round 14 E4: 「（何を）」 the track (`StepWhat::Track`).
+    /// `Command::MakeSampler`, `Command::MakeSamplerFromFile`, 「音色にする」.
+    MakeSampler,
+    /// `Command::SetSamplerLayout`, `Command::SetSamplerKeys`, 「音色を変える」.
+    SetSampler,
 }
 
 impl StepName {
@@ -509,6 +514,8 @@ impl StepName {
             SendBeforeFader,
             SendAfterFader,
             SetOutput,
+            MakeSampler,
+            SetSampler,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -663,7 +670,9 @@ impl StepName {
                 | RemoveReturn
                 | SendBeforeFader
                 | SendAfterFader
-                | SetOutput => {}
+                | SetOutput
+                | MakeSampler
+                | SetSampler => {}
             }
         }
         all

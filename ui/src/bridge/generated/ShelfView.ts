@@ -2,6 +2,7 @@
 import type { EffectRef } from "./EffectRef";
 import type { InstrumentKind } from "./InstrumentKind";
 import type { MissingView } from "./MissingView";
+import type { SamplerView } from "./SamplerView";
 import type { ShelfMode } from "./ShelfMode";
 import type { SoundRef } from "./SoundRef";
 import type { SoundSampleView } from "./SoundSampleView";
@@ -89,4 +90,9 @@ notYet: Array<InstrumentKind>,
  * `selected_sound`, `loading_sound`, `unreadable` or `chosen_effect` is its plugin with
  * the kept state, not the plugin's own row.
  */
-pickedFavorite: number | null, };
+pickedFavorite: number | null, 
+/**
+ * 「この曲の音色」: the sounds of the song's own audio, each once, in the order of the
+ * tracks. Picked by `SoundRef::Sampler`.
+ */
+samplers: Array<SamplerView>, };

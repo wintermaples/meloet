@@ -3,11 +3,12 @@
 // region's canvas, as in paint.ts.
 // A blob is a note at its pitch: in the middle of a key's row when it is on the note, between two rows when it is not.
 // A chosen blob is gray.10, as a chosen note. Where a moved blob was sung is a gray.7 border, as the position of a
-// note before aligning; while blobs are dragged, where they were is an accent border, as for notes.
+// note before aligning; while blobs are dragged up or down, where they were is an accent border, as for notes.
 // The line is the pitch as it will sound: inside a blob, with the blob's move and with its wobble flattened.
 // Round 14 R4: a blob is drawn where the take's warp markers put it; the gray.7 border is where it was sung, in pitch
 // and in time. While blobs are dragged to the side, `layout` is the voice placed with the drag's markers and `before`
-// the voice as it is: where the dragged blobs were is the accent border.
+// the voice as it is: where the dragged blobs were before the drag is the gray.7 border, and their border of where
+// they were sung is left out until the drag ends, so one gray.7 border belongs to each dragged blob.
 
 import { rgb } from "../../gl/color";
 import type { Batch } from "../../gl/batch";
@@ -32,7 +33,8 @@ export interface VoicePicture {
 }
 
 const LINE: ColorName = "color.gray.8";
-const SUNG: ColorName = "color.gray.7";
+/** Where a blob was sung, and where a blob dragged to the side was before the drag. */
+const WAS: ColorName = "color.gray.7";
 
 function frame(out: Batch, x0: number, y0: number, x1: number, y1: number, color: ColorName): void {
   const c = rgb(color);
@@ -90,7 +92,8 @@ export function paintVoice(out: Batch, box: Box, p: VoicePicture, dpr: number): 
     const cents = movedCents(b, p.moving);
     const y = top(b.sung + cents / 100);
     const movedInTime = Math.abs(X(b.sungStart) - X(b.start)) >= 1 || Math.abs(X(b.sungEnd) - X(b.end)) >= 1;
-    if ((cents !== 0 || movedInTime) && b.sungEnd > b.sungStart) frame(out, X(b.sungStart), top(b.sung), X(b.sungEnd), top(b.sung) + noteH, SUNG);
+    const dragged = p.before?.froms.has(b.from) ?? false;
+    if ((cents !== 0 || movedInTime) && b.sungEnd > b.sungStart && !dragged) frame(out, X(b.sungStart), top(b.sung), X(b.sungEnd), top(b.sung) + noteH, WAS);
     if (y > box.y1 || y + noteH < box.y0) continue;
     paintNote(out, X(b.start), X(b.end), y, noteH, edge, p.selected.has(b.from) ? "selected" : DRAW_VELOCITY);
   }
@@ -106,7 +109,7 @@ export function paintVoice(out: Batch, box: Box, p: VoicePicture, dpr: number): 
     for (const b of p.before.layout.blobs) {
       if (!p.before.froms.has(b.from) || b.end < from || b.start > to) continue;
       const y = top(b.sung + b.cents / 100);
-      frame(out, X(b.start), y, X(b.end), y + noteH, "color.accent.ink");
+      frame(out, X(b.start), y, X(b.end), y + noteH, WAS);
     }
   }
 

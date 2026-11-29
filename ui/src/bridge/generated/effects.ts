@@ -273,9 +273,9 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
     {
       "default": 0.0,
       "group": "low",
-      "id": "lowReduction",
-      "max": 18.0,
-      "min": 0.0,
+      "id": "lowGain",
+      "max": 6.0,
+      "min": -18.0,
       "shape": "continuous",
       "steps": [],
       "unit": "db"
@@ -313,9 +313,9 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
     {
       "default": 0.0,
       "group": "mid",
-      "id": "midReduction",
-      "max": 18.0,
-      "min": 0.0,
+      "id": "midGain",
+      "max": 6.0,
+      "min": -18.0,
       "shape": "continuous",
       "steps": [],
       "unit": "db"
@@ -353,9 +353,9 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
     {
       "default": 0.0,
       "group": "high",
-      "id": "highReduction",
-      "max": 18.0,
-      "min": 0.0,
+      "id": "highGain",
+      "max": 6.0,
+      "min": -18.0,
       "shape": "continuous",
       "steps": [],
       "unit": "db"

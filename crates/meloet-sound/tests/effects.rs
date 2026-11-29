@@ -681,7 +681,7 @@ fn lively(kind: EffectKind) -> Box<dyn Effect> {
         EffectKind::DynamicEq => {
             fx.set_param(dynamic_eq::of(0, dynamic_eq::FREQUENCY), 220.0);
             fx.set_param(dynamic_eq::of(0, dynamic_eq::THRESHOLD), -60.0);
-            fx.set_param(dynamic_eq::of(0, dynamic_eq::REDUCTION), 18.0);
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::GAIN), -18.0);
         }
     }
     fx

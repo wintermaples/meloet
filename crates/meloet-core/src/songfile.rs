@@ -10,7 +10,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use meloet_model::effects::{EffectKind, ParamShape, ParamSpec};
+use meloet_model::effects::{EffectKind, OldParam, ParamShape, ParamSpec};
 use meloet_model::mute_sets::MuteSet;
 use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BlobFix, BuiltinInstrument,
@@ -786,6 +786,12 @@ fn inserts_of(slots: Vec<SlotFile>) -> Inserts {
         insert.key = file.key.map(TrackId);
         insert.voice = file.voice;
         for (name, value) in file.params {
+            if let Some(old) = kind.old_param(&name) {
+                if let Some(v) = param_value(old.was, value) {
+                    insert.set(old.index, old.value(v));
+                }
+                continue;
+            }
             let Some(index) = kind.param_index(&name) else {
                 continue;
             };
@@ -879,7 +885,8 @@ fn target_of(track: &Track, value: &serde_json::Value) -> Option<AutoTarget> {
             let insert = InsertId(number("insert")?);
             let held = (track.channel.inserts.iter().flatten()).find(|i| i.id == insert)?;
             let param = match (held.kind(), value.get("param")?) {
-                (Some(kind), serde_json::Value::String(name)) => kind.param_index(name)?,
+                (Some(kind), serde_json::Value::String(name)) => (kind.param_index(name))
+                    .or_else(|| kind.old_param(name).map(|old| old.index))?,
                 (None, _) => number("param")?,
                 (Some(_), _) => return None,
             };
@@ -888,6 +895,16 @@ fn target_of(track: &Track, value: &serde_json::Value) -> Option<AutoTarget> {
         _ => return None,
     };
     track.has_target(target).then_some(target)
+}
+
+/// The parameter of an effect of meloet that a lane of the file names by an older name
+/// (`EffectKind::old_param`).
+fn old_param_of(track: &Track, target: AutoTarget, file: &serde_json::Value) -> Option<OldParam> {
+    let AutoTarget::Insert { insert, .. } = target else {
+        return None;
+    };
+    let held = (track.channel.inserts.iter().flatten()).find(|i| i.id == insert)?;
+    held.kind()?.old_param(file.get("param")?.as_str()?)
 }
 
 /// Whether a lane of `target` holds steps: what the target itself says, and for a plugin's
@@ -933,7 +950,12 @@ fn lanes_of(
             return None;
         }
         let step = steps_of(track, target, file.step);
-        let points = file.points(step)?;
+        let mut points = file.points(step)?;
+        if let Some(old) = old_param_of(track, target, &file.target) {
+            for p in &mut points {
+                p.value = old.position(p.value);
+            }
+        }
         let id = LaneId(*next_id);
         *next_id = next_id.checked_add(1)?;
         lanes.push(Arc::new(Lane {

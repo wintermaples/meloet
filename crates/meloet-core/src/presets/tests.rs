@@ -1,6 +1,6 @@
 use super::*;
 use crate::settings::temp_dir;
-use meloet_model::effects::{compressor, delay};
+use meloet_model::effects::{compressor, delay, dynamic_eq};
 
 fn all_of(kind: EffectKind) -> Vec<(u32, f32)> {
     (kind.params().iter().enumerate())
@@ -146,6 +146,36 @@ fn unknown_parameters_are_skipped_missing_ones_left_out_and_values_brought_into_
         "an effect this meloet does not know is written back"
     );
     assert_eq!(load(&dir), presets);
+}
+
+/// Round 14 M3: a dynamic EQ preset kept before its bands could raise has its 「下げる量」 as
+/// the same cut, and is written back by the names of now.
+#[test]
+fn an_old_dynamic_eq_reduction_is_the_same_cut() {
+    let dir = temp_dir("presets-dynamic-eq");
+    std::fs::write(
+        dir.join(FILE_NAME),
+        r#"{"version": 1, "effects": {"dynamicEq": [
+            {"name": "s", "params": {"highReduction": 9, "midReduction": 40, "lowFreq": 90}}
+        ]}}"#,
+    )
+    .unwrap();
+    let presets = load(&dir);
+    let kind = EffectKind::DynamicEq;
+    assert_eq!(
+        presets.of(kind)[0].values,
+        [
+            (dynamic_eq::of(0, dynamic_eq::FREQUENCY), 90.0),
+            (dynamic_eq::of(1, dynamic_eq::GAIN), -18.0),
+            (dynamic_eq::of(2, dynamic_eq::GAIN), -9.0),
+        ]
+    );
+    save(&dir, &presets).unwrap();
+    let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let params = &json["effects"]["dynamicEq"][0]["params"];
+    assert_eq!(params["highGain"], -9.0);
+    assert!(params.get("highReduction").is_none());
 }
 
 #[test]

@@ -1,8 +1,8 @@
-//! Dynamic EQ: three bells (the peak of the EQ) that go down only while the sound around their
-//! frequency is over the threshold, by what is over, at most by the reduction. The rule is the
-//! de-esser's, on a band with two sides. A band whose reduction is 0 is not run, and a band
-//! with nothing to lower gives its input sample for sample. Both sides share one gain. No
-//! delay is added.
+//! Dynamic EQ: three bells (the peak of the EQ) that move only while the sound around their
+//! frequency is over the threshold, by what is over, at most by the band's 「上げ下げ」: down
+//! when it is below 0, up when it is above 0. Going down, the rule is the de-esser's, on a band
+//! with two sides. A band whose 「上げ下げ」 is 0 is not run, and a band that is not moved
+//! gives its input sample for sample. Both sides share one gain. No delay is added.
 //!
 //! The bands work one after the other, so a band watches the sound the bands before it left;
 //! with a key every band watches the key.
@@ -17,7 +17,8 @@ use meloet_model::effects::{EffectKind, dynamic_eq as p};
 
 use super::dsp::{self, LN10_OVER_20, Ramp, SMOOTH_S, Svf, SvfCoefs};
 
-/// The cut covers 63 % of a step up in the first time, of a step down in the second.
+/// The move covers 63 % of a step away from 0 dB in the first time, of a step back in the
+/// second.
 pub const ATTACK_MS: f32 = 3.0;
 pub const RELEASE_MS: f32 = 80.0;
 
@@ -30,7 +31,8 @@ struct Band {
     log_freq: Ramp,
     width: Ramp,
     threshold_db: Ramp,
-    most_db: Ramp,
+    /// The 「上げ下げ」, in dB.
+    amount_db: Ramp,
     /// tan(pi * frequency / sample rate).
     g: f32,
     /// 1 / Q.
@@ -39,8 +41,8 @@ struct Band {
     flat: SvfCoefs,
     watch: [Svf; 2],
     bell: [Svf; 2],
-    /// How far the bell is down now, in dB (0 or more).
-    cut_db: f32,
+    /// Where the bell is now, in dB: below 0 down, above 0 up.
+    gain_db: f32,
 }
 
 impl Band {
@@ -49,13 +51,13 @@ impl Band {
             log_freq: Ramp::new(0.0),
             width: Ramp::new(1.0),
             threshold_db: Ramp::new(0.0),
-            most_db: Ramp::new(0.0),
+            amount_db: Ramp::new(0.0),
             g: 0.0,
             k: 1.0,
             flat: SvfCoefs::default(),
             watch: [Svf::default(); 2],
             bell: [Svf::default(); 2],
-            cut_db: 0.0,
+            gain_db: 0.0,
         }
     }
 
@@ -63,7 +65,7 @@ impl Band {
         self.log_freq.snap();
         self.width.snap();
         self.threshold_db.snap();
-        self.most_db.snap();
+        self.amount_db.snap();
     }
 
     fn tune(&mut self, sample_rate: f32) {
@@ -75,13 +77,13 @@ impl Band {
 
     /// Nothing to do and nothing still sounding.
     fn rests(&self) -> bool {
-        self.most_db.get() == 0.0 && !self.most_db.active() && self.cut_db == 0.0
+        self.amount_db.get() == 0.0 && !self.amount_db.active() && self.gain_db == 0.0
     }
 
     fn clear(&mut self) {
         self.watch = [Svf::default(); 2];
         self.bell = [Svf::default(); 2];
-        self.cut_db = 0.0;
+        self.gain_db = 0.0;
     }
 
     fn process(
@@ -98,7 +100,7 @@ impl Band {
             self.clear();
             return;
         }
-        let mut cut = self.cut_db;
+        let mut gain = self.gain_db;
         for (i, (l, r)) in left.iter_mut().zip(right.iter_mut()).enumerate() {
             if self.log_freq.active() || self.width.active() {
                 self.log_freq.next();
@@ -106,7 +108,7 @@ impl Band {
                 self.tune(sample_rate);
             }
             let threshold = self.threshold_db.next();
-            let most = self.most_db.next();
+            let amount = self.amount_db.next();
 
             let heard = match key {
                 Some((kl, kr)) => [kl, kr].map(|side| side.get(i).copied().unwrap_or(0.0)),
@@ -121,17 +123,21 @@ impl Band {
             let power = (self.k * self.k * power).max(FLOOR_POWER);
             let over = 0.5 * power.ln() / LN10_OVER_20 - threshold;
             // A level that is not a number asks for nothing here; the end of the block sees it.
-            let want = over.min(most).max(0.0);
-            let coef = if want > cut { attack } else { release };
-            cut = dsp::flush(want + coef * (cut - want));
+            let want = over.max(0.0).min(amount.abs()).copysign(amount);
+            let coef = if want.abs() > gain.abs() {
+                attack
+            } else {
+                release
+            };
+            gain = dsp::flush(want + coef * (gain - want));
 
-            if cut == 0.0 {
+            if gain == 0.0 {
                 // The states go on, so the bell starts from the sound when it next moves.
                 self.bell[0].tick(&self.flat, *l);
                 self.bell[1].tick(&self.flat, *r);
             } else {
-                // The peak of the EQ at −cut dB.
-                let a = (-cut * (LN10_OVER_20 * 0.5)).exp();
+                // The peak of the EQ at `gain` dB.
+                let a = (gain * (LN10_OVER_20 * 0.5)).exp();
                 let k = self.k / a;
                 let coefs = SvfCoefs::new(self.g, k);
                 let m1 = k * (a * a - 1.0);
@@ -141,7 +147,7 @@ impl Band {
                 }
             }
         }
-        self.cut_db = cut;
+        self.gain_db = gain;
         for state in self.watch.iter_mut().chain(&mut self.bell) {
             state.flush();
         }
@@ -192,8 +198,8 @@ impl DynamicEq {
         for band in &mut self.bands {
             band.process(left, right, key, self.sample_rate, times);
         }
-        let cuts_finite = self.bands.iter().all(|b| b.cut_db.is_finite());
-        if !cuts_finite || !dsp::all_finite(left, right) {
+        let gains_finite = self.bands.iter().all(|b| b.gain_db.is_finite());
+        if !gains_finite || !dsp::all_finite(left, right) {
             self.reset();
             dsp::silence(left, right);
         }
@@ -226,7 +232,7 @@ impl Effect for DynamicEq {
             p::FREQUENCY => band.log_freq.set(v.ln(), n),
             p::WIDTH => band.width.set(v, n),
             p::THRESHOLD => band.threshold_db.set(v, n),
-            _ => band.most_db.set(v, n),
+            _ => band.amount_db.set(v, n),
         }
     }
 
@@ -252,8 +258,8 @@ impl Effect for DynamicEq {
         self.fresh = true;
     }
 
-    /// The band lowered the most.
+    /// The band lowered the most; a band that is up lowers nothing.
     fn reduction_db(&self) -> f32 {
-        self.bands.iter().fold(0.0, |most, b| most.max(b.cut_db))
+        self.bands.iter().fold(0.0, |most, b| most.max(-b.gain_db))
     }
 }

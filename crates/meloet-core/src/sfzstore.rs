@@ -65,7 +65,7 @@ impl Sf2Key {
     }
 }
 
-fn is_sfz_name(name: &str) -> bool {
+pub(crate) fn is_sfz_name(name: &str) -> bool {
     Path::new(name)
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("sfz"))
@@ -282,6 +282,21 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<String> {
     }
     writer.sync_all()?;
     Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Deletes meloet's copy of the SFZ file `file` in `dir` (its folder, and one put aside for a
+/// new copy). A name that is not a plain name of an SFZ file deletes nothing; the file it was
+/// copied from is never touched.
+pub fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
+    let plain = Path::new(file).file_name().is_some_and(|n| n == file);
+    if !plain || !is_sfz_name(file) || file.starts_with('.') {
+        return Err(std::io::Error::other("not a copy of the folder"));
+    }
+    let _ = std::fs::remove_dir_all(dir.join(format!(".{file}.old")));
+    match std::fs::remove_dir_all(dir.join(file)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// Reads the samples of the added SFZ file `file`. Off the core thread.

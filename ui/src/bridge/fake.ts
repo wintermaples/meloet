@@ -5376,6 +5376,15 @@ SCENES.r14X6Drop = {
   after: (s) => (s.status.message = { id: "sfzDragging" }),
   meters: QUIET,
 };
+// Round 14, removing sounds added later (no mock): 「Room Kit.sfz を外す」 was chosen and the kit is on a track.
+SCENES.r14UnaddSfzAsk = {
+  setup(s) {
+    sfzSong(s);
+    s.shelf.unadd = { notNow: [], ask: { file: { kind: "sfz", file: SFZ_KIT }, tracks: [s.song.tracks[3]!.id] } };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
 
 // The history band of historyList with the mix of step 10 heard: its row says so.
 SCENES.r14M10History = {

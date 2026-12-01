@@ -235,7 +235,8 @@ pub(crate) enum Sf2Done {
 enum Job {
     Add(PathBuf),
     Load(Sf2Key, u32),
-    /// Round 14: delete the copy of this name (and its hash note). Not answered.
+    /// Round 14: delete the copy of this name (and its hash note; for an SFZ file, its
+    /// folder). Not answered.
     Remove(String),
     AddSfz(PathBuf),
 }
@@ -326,14 +327,15 @@ impl Sf2Store {
         self.files.sort_by(|a, b| a.file.cmp(&b.file));
     }
 
-    /// Round 14: the file of this name is removed. It is listed no more and its samples are
-    /// let go now; the copy in the folder is deleted off this thread, after the jobs sent
-    /// before. The file it was copied from is not touched.
+    /// Round 14: the file of this name (SF2 or SFZ) is removed. It is listed no more and its
+    /// samples are let go now; the copy in the folder is deleted off this thread, after the
+    /// jobs sent before. The file it was copied from is not touched.
     pub fn remove(&mut self, file: &str) {
         self.banks.retain(|(key, _)| *key.file != *file);
-        let before = self.files.len();
+        let before = self.files.len() + self.sfz.len();
         self.files.retain(|f| f.file != file);
-        if self.files.len() != before {
+        self.sfz.retain(|f| f.file != file);
+        if self.files.len() + self.sfz.len() != before {
             self.job(Job::Remove(file.to_owned()));
         }
     }
@@ -466,7 +468,12 @@ fn run(dir: &Path, job: Job) -> Option<Sf2Done> {
             Sf2Done::Loaded(key, read.map(Arc::new))
         }
         Job::Remove(file) => {
-            if let Err(e) = remove(dir, &file) {
+            let removed = if sfzstore::is_sfz_name(&file) {
+                sfzstore::remove(&sfzstore::dir(dir), &file)
+            } else {
+                remove(dir, &file)
+            };
+            if let Err(e) = removed {
                 eprintln!("meloet: {file} was not deleted: {e}");
             }
             return None;

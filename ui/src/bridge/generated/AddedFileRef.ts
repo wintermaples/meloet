@@ -3,4 +3,4 @@
 /**
  * An added file, as `Command::RemoveAddedFile` and `UnaddView` name it.
  */
-export type AddedFileRef = { "kind": "sf2", file: string, };
+export type AddedFileRef = { "kind": "sf2", file: string, } | { "kind": "sfz", file: string, };

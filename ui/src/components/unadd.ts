@@ -7,7 +7,9 @@ import type { MenuEntry } from "./menu/contextMenu.svelte";
 
 /** The added file a sound comes from; null for a sound that is no file's. */
 export function addedFileOfSound(sound: SoundRef | null): AddedFileRef | null {
-  return sound?.kind === "sf2" ? { kind: "sf2", file: sound.file } : null;
+  if (sound?.kind === "sf2") return { kind: "sf2", file: sound.file };
+  if (sound?.kind === "sfz") return { kind: "sfz", file: sound.file };
+  return null;
 }
 
 export function sameAddedFile(a: AddedFileRef, b: AddedFileRef): boolean {

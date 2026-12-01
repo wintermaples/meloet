@@ -656,6 +656,8 @@ pub struct Play {
     /// takes, and that take. Not a step, not saved; it counts only while the piano roll shows
     /// that clip and the take is another take of it (`keycomp.rs`).
     take_compare: Option<(ClipId, TakeId)>,
+    /// Round 14 O2: the spots of 「ペダルのにごり取り」 as last read (`pedal.rs`).
+    pedal_seen: std::cell::RefCell<Option<pedal::PedalSeen>>,
     note_sel: NoteSel,
     /// One for each step of the history, in the same order: what was selected before the step
     /// and after it.
@@ -800,6 +802,7 @@ impl Play {
             selected: None,
             piano_roll: None,
             take_compare: None,
+            pedal_seen: Default::default(),
             note_sel: NoteSel::default(),
             sel_undo: Vec::new(),
             sel_redo: Vec::new(),
@@ -2577,6 +2580,7 @@ impl Play {
             grooves: self.grooves_view(),
             habit: self.habit_view(),
             replay: self.replay_view(),
+            pedal: self.pedal_view(),
         }
     }
 
@@ -3355,6 +3359,8 @@ mod habit;
 pub(crate) mod macros;
 // round 14 N2
 mod replay;
+// round 14 O2
+mod pedal;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

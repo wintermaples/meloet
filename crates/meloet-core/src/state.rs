@@ -3474,6 +3474,8 @@ impl Model {
                 self.play
                     .hear_take_line(clip, from, take, can_play, effects);
             }
+            // round 14 O2
+            Command::FixPedal { take, spots } => self.play.fix_pedal(take, &spots, effects),
         }
         None
     }

@@ -443,6 +443,9 @@ pub enum StepName {
     /// 「弾き直し」: a recording with 「弾き直し」 on, or `Command::ReplayPlayed`; 「（何を）」
     /// the take's number.
     Replay,
+    // round 14 O2
+    /// `Command::FixPedal`, 「ペダルのにごり取り」.
+    FixPedal,
 }
 
 impl StepName {
@@ -646,6 +649,7 @@ impl StepName {
                 count: 3,
             },
             Replay,
+            FixPedal,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -833,7 +837,8 @@ impl StepName {
                 | DeleteGroove
                 | SetGrooveParent { .. }
                 | RunMacro { .. }
-                | Replay => {}
+                | Replay
+                | FixPedal => {}
             }
         }
         all

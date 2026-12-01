@@ -4111,6 +4111,46 @@ export const texts = {
   "takeTable.noLines": e("ここに歌詞の行がないので、無音で区切っています", "builder:2026-12-01"),
   // round 14 N1 (to ask)
   "takeTable.frozen": e("フリーズ中は、聞くことも選ぶこともできません", "builder:2026-12-01"),
+  // round 14 O2: the name on the proposal card.
+  "pedal.title": e("ペダルのにごり取り", "user:2026-11-29"),
+  // round 14 O2 (to ask): the button after 「サステイン」 in the row of CC tabs; `count` spots at the 「強さ」 chosen.
+  "pedal.open": e("にごり {count}", "builder:2026-12-01", { count: "3" }),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.found": e("見つけた所：{count} つ", "builder:2026-12-01", { count: "3" }),
+  // round 14 O2 (to ask)
+  "pedal.none": e("にごる所は見つかりませんでした", "builder:2026-12-01"),
+  // round 14 O2 (to ask)
+  "pedal.strength": e("強さ", "builder:2026-12-01"),
+  // round 14 O2: the proposal card's words.
+  "pedal.strengthClear": e("はっきりにごる所だけ", "user:2026-11-29"),
+  // round 14 O2 (to ask)
+  "pedal.strengthUsual": e("ふつう", "builder:2026-12-01"),
+  // round 14 O2: the proposal card's word.
+  "pedal.strengthAll": e("全部", "user:2026-11-29"),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.place": e("{bar} 小節 {beat} 拍", "builder:2026-12-01", { bar: "5", beat: "1" }),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.late": e("離すのが {ms} ms 遅い", "builder:2026-12-01", { ms: "180" }),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.earlyRepress": e("踏み直しが早い（前の音をもう一度つかんでいる）", "builder:2026-12-01"),
+  // round 14 O2 (to ask): the pedal stays down over the chord change.
+  "pedal.noChange": e("踏みかえていません", "builder:2026-12-01"),
+  // round 14 O2: the proposal card's words.
+  "pedal.fingerHeld": e("ここは指で残っています", "user:2026-11-29"),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.notes": e("にごる音 {notes}", "builder:2026-12-01", { notes: "E3 G3 C4" }),
+  // round 14 O2 (to ask)
+  "pedal.fingerNotes": e("指で残っている音 {notes}", "builder:2026-12-01", { notes: "C3" }),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.listen": e("聞く", "builder:2026-12-01"),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.exclude": e("直しから外す", "builder:2026-12-01"),
+  // round 14 O2 (to ask)
+  "pedal.include": e("直しに入れる", "builder:2026-12-01"),
+  // round 14 O2 (to ask)
+  "pedal.fix": e("直す（{count} か所）", "builder:2026-12-01", { count: "2" }),
+  // round 14 O2 (to ask): the proposal card's picture.
+  "pedal.note": e("動かすのは、見つけた所のペダルだけ。弾いたままのテイクは残る。", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -4330,6 +4370,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   runMacro: e("型「{name}」を行う（{count} 個）", "builder:2026-12-01", { name: "上に重ねて弱く", count: "2" }),
   // round 14 N2 (to ask)
   replay: e("弾き直し", "builder:2026-12-01"),
+  // round 14 O2 (to ask)
+  fixPedal: e("ペダルのにごり取り", "builder:2026-12-01"),
 };
 
 export interface Term {

@@ -1731,6 +1731,8 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
+        // round 14 O2
+        StepKind::FixPedal { .. } => (StepName::FixPedal, StepWhat::None, piano_roll),
     }
 }
 

@@ -408,6 +408,11 @@ export const GROOVES_MAX = 32;
 export type { HabitCellView } from "./generated/HabitCellView";
 export type { HabitChartView } from "./generated/HabitChartView";
 export type { HabitView } from "./generated/HabitView";
+// Round 14 O2
+export type { PedalFixView } from "./generated/PedalFixView";
+export type { PedalMoveView } from "./generated/PedalMoveView";
+export type { PedalSpotKind } from "./generated/PedalSpotKind";
+export type { PedalSpotView } from "./generated/PedalSpotView";
 export type { MixLevelState } from "./generated/MixLevelState";
 export type { MixLevelView } from "./generated/MixLevelView";
 export type { MixMatchOver } from "./generated/MixMatchOver";

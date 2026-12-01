@@ -6,6 +6,7 @@ import type { IndexRange } from "./IndexRange";
 import type { MusicalScale } from "./MusicalScale";
 import type { PatternSampleView } from "./PatternSampleView";
 import type { PatternView } from "./PatternView";
+import type { PedalFixView } from "./PedalFixView";
 import type { QuantizeSettings } from "./QuantizeSettings";
 import type { ReplayView } from "./ReplayView";
 import type { TakeCompareView } from "./TakeCompareView";
@@ -68,4 +69,8 @@ habit: HabitView,
  * What 「さっきのを、弾き直しとして入れる」 would do to the shown take; `None` when
  * nothing waits or it would not touch the clip shown.
  */
-replay: ReplayView | null, };
+replay: ReplayView | null, 
+/**
+ * 「ペダルのにごり取り」: where the pedal makes the shown take muddy.
+ */
+pedal: PedalFixView, };

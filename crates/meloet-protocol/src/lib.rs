@@ -98,6 +98,7 @@ mod r14_e11;
 mod r14_f5;
 // round 14 N1
 mod r14_n1;
+mod r14_o2;
 
 use serde::{Deserialize, Serialize};
 
@@ -199,6 +200,7 @@ pub use r14_m12::{
 pub use r14_midi_import::MidiAskView;
 pub use r14_n1::{TakeCell, TakeColumn, TakeHeard, TakeRow, TakeTableState, TakeTableView};
 pub use r14_n2::{ReplayGoing, ReplayModeView, ReplayNote, ReplayView};
+pub use r14_o2::{PedalFixView, PedalMoveView, PedalSpotKind, PedalSpotView};
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
@@ -2943,6 +2945,16 @@ pub enum Command {
         from: u64,
         take: u32,
     },
+    // round 14 O2 (`crate::r14_o2`)
+    /// 「ペダルのにごり取り」 「直す」: the pedal changes of the spots at `spots` (indexes in
+    /// `PianoRollView::pedal`) of the shown take `take` moved. One step
+    /// (`StepName::FixPedal`), a new take in place of the shown one; the moved pedal points
+    /// are selected. Nothing for an old `take`, an index past the end, or when none of the
+    /// spots can be put right.
+    FixPedal {
+        take: u32,
+        spots: Vec<u32>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4177,6 +4189,9 @@ pub struct PianoRollView {
     /// What 「さっきのを、弾き直しとして入れる」 would do to the shown take; `None` when
     /// nothing waits or it would not touch the clip shown.
     pub replay: Option<ReplayView>,
+    // round 14 O2
+    /// 「ペダルのにごり取り」: where the pedal makes the shown take muddy.
+    pub pedal: PedalFixView,
 }
 
 /// `[start, end)`.

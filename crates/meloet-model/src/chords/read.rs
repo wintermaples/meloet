@@ -29,10 +29,10 @@ use super::{Chord, ChordQuality, SongKey, can_follow, key_at, place_chords};
 
 /// A note of a song as it sounds: from `start` to `end`.
 #[derive(Debug, Clone, Copy)]
-struct Sounding {
-    start: u64,
-    end: u64,
-    key: u8,
+pub(crate) struct Sounding {
+    pub(crate) start: u64,
+    pub(crate) end: u64,
+    pub(crate) key: u8,
 }
 
 fn sounding(doc: &Doc, ti: usize) -> Vec<Sounding> {
@@ -159,6 +159,40 @@ fn bar_chords(
     whole.map(|(c, _)| vec![(from, c)]).unwrap_or_default()
 }
 
+/// The chords read from `notes` in the bars from the bar head `from` up to `to`, each at the
+/// head or the middle of its bar. `key`: the key where the lane has no key change before a
+/// bar.
+pub(crate) fn read_bars(
+    doc: &Doc,
+    map: &TempoMap,
+    notes: &[Sounding],
+    from: u64,
+    to: u64,
+    key: Option<SongKey>,
+) -> Vec<(u64, Chord)> {
+    let mut read = Vec::new();
+    let mut bar = map.meter_at(from).bar;
+    loop {
+        let head = map.tick_of_bar(bar);
+        if head >= to {
+            break;
+        }
+        let next = map.tick_of_bar(bar + 1);
+        let meter = map.meter_at(head).meter;
+        let here = key_at(doc, head).or(key);
+        read.extend(bar_chords(
+            notes,
+            head,
+            next,
+            u64::from(meter.num()),
+            meter.ticks_per_beat(),
+            here,
+        ));
+        bar += 1;
+    }
+    read
+}
+
 /// 「ノートから読む」 of `track`. `key`: the key where the lane has no key change before a bar.
 /// `NotKeys` for a vocal or drum track, `Unchanged` when no chord is read. Returns the edit
 /// and how many chords went in.
@@ -181,26 +215,7 @@ pub fn read_chords(
     let map = TempoMap::new(&doc.timeline);
     let from = map.meter_at(first).bar_tick;
     let to = map.bar_at_or_after(last);
-    let mut read = Vec::new();
-    let mut bar = map.meter_at(from).bar;
-    loop {
-        let head = map.tick_of_bar(bar);
-        if head >= to {
-            break;
-        }
-        let next = map.tick_of_bar(bar + 1);
-        let meter = map.meter_at(head).meter;
-        let here = key_at(doc, head).or(key);
-        read.extend(bar_chords(
-            &notes,
-            head,
-            next,
-            u64::from(meter.num()),
-            meter.ticks_per_beat(),
-            here,
-        ));
-        bar += 1;
-    }
+    let read = read_bars(doc, &map, &notes, from, to, key);
     if read.is_empty() {
         return Err(EditError::Unchanged);
     }

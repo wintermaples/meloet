@@ -353,6 +353,7 @@ pub(super) fn sample_state() -> AppState {
             grooves: GroovesView::default(),
             habit: HabitView::default(),
             replay: None,
+            pedal: crate::PedalFixView::default(),
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -1745,7 +1746,8 @@ fn state_json_is_camel_case_and_round_trips() {
                "voice": null, "stepInput": false, "compare": null, "replay": null,
                "grooves": {"choice": {"kind": "grid"}, "velocity": false, "builtin": [],
                            "stored": [], "parent": null},
-               "habit": {"keep": false, "chart": null}})
+               "habit": {"keep": false, "chart": null},
+               "pedal": {"spots": []}})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],
@@ -4234,7 +4236,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 184);
+    assert_eq!(kinds.len(), 185);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

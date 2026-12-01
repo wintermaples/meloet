@@ -48,8 +48,11 @@ export function onEvent(listener: (e: Event) => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function onTelemetry(): () => void {
-  return () => {};
+const telemetryListeners = new Set<(t: Telemetry) => void>();
+
+export function onTelemetry(listener: (t: Telemetry) => void): () => void {
+  telemetryListeners.add(listener);
+  return () => telemetryListeners.delete(listener);
 }
 
 export async function start(): Promise<void> {}
@@ -62,6 +65,12 @@ export function setState(next: AppState | null): void {
 
 export function setTelemetry(next: Telemetry | null): void {
   telemetry = next;
+}
+
+/** A telemetry message as it arrives: the current one, then told to the listeners. */
+export function tellTelemetry(next: Telemetry): void {
+  telemetry = next;
+  for (const listener of telemetryListeners) listener(next);
 }
 
 export function setHeardEntry(next: number | null): void {
@@ -79,6 +88,7 @@ export function reset(): void {
   sent.length = 0;
   posted.length = 0;
   listeners.clear();
+  telemetryListeners.clear();
 }
 
 /** A state made from fakeState() with some parts changed. */

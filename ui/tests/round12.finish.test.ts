@@ -10,7 +10,7 @@ import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { dbToLength } from "../src/gl/level";
 import { paintLoudness, paintSpectrum } from "../src/gl/paint";
-import { regionOf } from "../src/gl/slot";
+import { regionOf, watchSlots } from "../src/gl/slot";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 
@@ -145,9 +145,53 @@ describe("the box right of the master strip", () => {
     expect(text(q("[data-test=mixer-finish-target]"))).toBe("公開の目安は −14 LUFS、−1 dBTP");
     const kinds = [...box.querySelectorAll<HTMLElement>("[data-gl-slot]")].map((el) => [el.dataset.glSlot, regionOf(el)?.name]);
     expect(kinds).toEqual([
+      ["paint", "mixerMeters"],
       ["loudness", "mixerMeters"],
       ["spectrum", "mixerMeters"],
     ]);
+  });
+
+  it("new numbers wait for the frame that draws the canvas above them (the paint slot of the numbers' box), or a quarter second without one", () => {
+    vi.useFakeTimers();
+    const at = (lufsShort: number) => app.telemetryWith({ lufsShort, lufsIntegrated: -15.8, truePeakDb: -1.4 });
+    app.setTelemetry(at(-13.2));
+    show(fakeScene("finishMeters")!.state);
+    let paint: (() => void) | null = null;
+    const level = q("[data-test=mixer-finish] .level")!;
+    const stop = watchSlots({
+      attach: (node, slot) => {
+        if (node === level && slot.kind === "paint") paint = () => slot.paint(new Batch(), { x0: 0, y0: 0, x1: 0, y1: 0 }, { dpr: 1, scale: 100, isDown: () => false });
+      },
+      update: () => {},
+      detach: () => {},
+    });
+    const now = () => text(q("[data-test=mixer-finish-now]"));
+    try {
+      expect(paint).not.toBeNull();
+      app.tellTelemetry(at(-9.5));
+      flushSync();
+      expect(now()).toBe("−13.2 LUFS");
+      paint!();
+      flushSync();
+      expect(now()).toBe("−9.5 LUFS");
+      // Nothing waits: the paint changes nothing.
+      paint!();
+      flushSync();
+      expect(now()).toBe("−9.5 LUFS");
+      // No canvas drawn over them: shown a quarter second later.
+      vi.advanceTimersByTime(FINISH_TEXT_MS);
+      app.tellTelemetry(at(-7));
+      flushSync();
+      expect(now()).toBe("−9.5 LUFS");
+      vi.advanceTimersByTime(FINISH_TEXT_MS - 1);
+      flushSync();
+      expect(now()).toBe("−9.5 LUFS");
+      vi.advanceTimersByTime(1);
+      flushSync();
+      expect(now()).toBe("−7.0 LUFS");
+    } finally {
+      stop();
+    }
   });
 
   it("silence reads 「−∞」", () => {

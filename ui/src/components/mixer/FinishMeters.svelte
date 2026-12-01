@@ -3,7 +3,8 @@
      and the 24 bars of the master's sound (E7's bands, color.meter.ok); under them 「低い音 ← → 高い音」; at the bottom 「公開の目安は …」.
      The two bars are slots of the mixerMeters region. Level with the strips' meters the region's surface does not grow taller, and the
      numbers under it change inside the rectangle it shows (docs/architecture.md 7, "WebKit that paints on the CPU"). The numbers are in
-     boxes out of the flow (no layout of the band when they change), and change at most 4 times a second (finish.ts). -->
+     boxes out of the flow (no layout of the band when they change), and change at most 4 times a second (finish.ts), in a frame
+     that draws the canvas above them (.level is a paint slot that draws nothing). -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { glSlot } from "../../gl/slot";
@@ -13,16 +14,36 @@
 
   const mono = $derived(current.state?.workspace.monoListen ?? false);
   let texts = $state<FinishTexts>(finishTexts(current.telemetry));
+  // New numbers wait for the frame that draws the half of the mixer's canvas above them (the canvas shows its halves in
+  // turn; numbers that change in the other half's frame add their own rectangles: docs/architecture.md 7).
+  let waiting: FinishTexts | null = null;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  function showWaiting(): void {
+    if (!waiting) return;
+    clearTimeout(late);
+    texts = waiting;
+    waiting = null;
+  }
   onMount(() => {
     const calm = calmly(() => {
       const next = finishTexts(current.telemetry);
-      if (next.now !== texts.now || next.whole !== texts.whole || next.peak !== texts.peak) texts = next;
+      waiting = next.now !== texts.now || next.whole !== texts.whole || next.peak !== texts.peak ? next : null;
+      clearTimeout(late);
+      // No canvas drawn over them by then (nothing on it moved, or it cannot draw): shown anyway.
+      if (waiting) late = setTimeout(showWaiting, FINISH_TEXT_MS);
     }, FINISH_TEXT_MS);
     const off = onTelemetry(calm.poke);
     return () => {
       off();
       calm.stop();
+      clearTimeout(late);
     };
+  });
+  // Laid out at once after they change, so they are not in one layout with the top band's numbers changed later in the
+  // frame (docs/architecture.md 7, "The Region collected during layout").
+  $effect(() => {
+    void texts;
+    void document.documentElement.scrollTop;
   });
 
   /** The master's meter, from the top of this box (CSS px); null until measured. */
@@ -55,7 +76,13 @@
       onclick={() => send({ type: "setMonoListen", on: !mono })}>{t("mixer.monoListen")}</button
     >
   </div>
-  <div class="level" class:placed={level !== null} style:top={level ? `${level.top}px` : null} style:height={level ? `${level.height}px` : null}>
+  <div
+    class="level"
+    class:placed={level !== null}
+    style:top={level ? `${level.top}px` : null}
+    style:height={level ? `${level.height}px` : null}
+    use:glSlot={{ kind: "paint", paint: showWaiting }}
+  >
     <div class="row">
       <span class="m-lbl">{t("mixer.finishNow")}</span>
       <span class="num live"><span class="in" data-test="mixer-finish-now">{texts.now}</span></span>

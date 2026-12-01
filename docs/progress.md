@@ -618,7 +618,7 @@ Wave 4 runs in two groups, at most 8 helpers at once (user:2026-12-01): group 1 
 
 Wave 4 merged (2026-12-02) except X7: F3, R8, E1, R9, X6, M12, E11, F5, N2, N1, O2, E12, X2, X4 (27-21 to 27-35), plus the M10 whole-mix level match and removing added sounds (27-26, SF2 and SFZ). Step names 186. `scripts/check-all.sh` passed on `aeb2aa79` (before X4). Questions in open-questions B-103 (O2 has a patent note to clear before a release). X7 and wave 5 (AI1, AI3, AI4, N7) run on `a94604fa`.
 
-Wave 4 done with X7 (27-36), and wave 5 merged (2026-12-02): AI4 (27-39), AI3 (27-38), AI1 (27-37), N7 (27-40). Step names 187. Questions in open-questions B-104. Open: AI3 × N7 (an AI batch now also changes `Doc::made`, which AI3 counted as an extra part; accepted parts must be marked as the AI's) — a helper is on it.
+Wave 4 done with X7 (27-36), and wave 5 merged (2026-12-02): AI4 (27-39), AI3 (27-38), AI1 (27-37), N7 (27-40). Step names 187. Questions in open-questions B-104. AI3 × N7 connected (`58d1b2a3`: marks go with the parts they mark; accepted parts are the AI's). `scripts/check-all.sh` passed on `58d1b2a3`: every round 14 item is merged. Next: the real app (try it; measure 64/128/1024 tracks, R1 record timing, M5 damage).
 
 Merge notes: when two helpers write the same step count, git shows no conflict — set the sum by hand. X2 and X6 both added an instrument kind; that merge was done by a helper in a worktree (`ff94d10e`). Export job id ranges: CLASH 2^44, MIX_MATCH 2^45, LEVEL 2^46, BOUNCE 2^47 (+BAKE 2^46 above it), AI 2^48.
 

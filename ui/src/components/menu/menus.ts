@@ -23,6 +23,7 @@ import { arpTarget, arpToggle } from "../arpTarget";
 import { muteSetEntries } from "../mixer/muteSets.svelte";
 import { mixSnapshotEntries } from "../mixer/mixSnapshots.svelte";
 import { listEntries } from "./contextMenu.svelte";
+import { addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../templates/templates.svelte";
 
 export interface ListRow {
   kind: "row";
@@ -133,6 +134,10 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     plain("menu.recentSongs", true, undefined, { sub: recentRows(state, keyActionUsable({ kind: "openSong" }, look), send) }),
     act("menu.save", { kind: "saveSong" }, k.mod(t("key.saveSong"))),
     act("menu.saveAs", { kind: "saveSongAs" }, k.modShift(t("key.saveSong"))),
+    // Round 14 F3: 「雛形から新しい曲 ▸」 goes as 「新しい曲」 (core asks first about what is unsaved); keeping and deleting are no steps.
+    plain("menu.newSongFromTemplate", true, undefined, { sub: newSongRows(state, keyActionUsable({ kind: "newSong" }, look), deps.send) }),
+    plain("menu.keepTemplate", true, () => openTemplateBox({ kind: "song" }, state.song.name, belowMenuBar())),
+    plain("menu.deleteTemplate", true, undefined, { sub: deleteRows(state, deps.send) }),
     { kind: "separator" },
     // At the play line of the selected vocal track, or a new vocal track if none (spec 3 29-A; Rust decides).
     plain("menu.importAudio", !busy, () => deps.send({ type: "importAudio", track: vocalTarget(state) })),
@@ -320,6 +325,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     { kind: "separator" },
     plain("menu.addKeysTrack", !busy, () => deps.send(openShelf({ kind: "newTrack" }))),
     plain("menu.addVocalTrack", !busy, () => deps.send({ type: "addVocalTrack" })),
+    // Round 14 F3
+    plain("menu.addTrackFromTemplate", !busy, undefined, { sub: addTrackRows(state, busy, deps.send) }),
     ...listEntries([edits.rename, edits.color, edits.up, edits.down, { kind: "separator" }, edits.remove]),
   ];
 

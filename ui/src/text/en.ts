@@ -2143,6 +2143,19 @@ export const enTexts: Record<TextKey, EnText> = {
   "eq.hint": "Drag a point to move it",
   "eq.removeBand": "Remove the band",
   "eq.graph": "The EQ's line. Drag a point to move it, turn the wheel to change its width. Double-click an empty place to add a band",
+  "menu.keepTemplate": "Keep as a template…",
+  "menu.newSongFromTemplate": "New song from a template",
+  "menu.addTrackFromTemplate": "Add a track from a template",
+  "menu.deleteTemplate": "Delete a template",
+  "menu.noTemplates": "None yet",
+  "insert.keepChain": "Keep the effect chain…",
+  "insert.putChain": "Put in a kept chain",
+  "template.kindSong": "Songs",
+  "template.kindTrack": "Tracks",
+  "template.kindChain": "Effect chains",
+  "template.nameLabel": "Template name",
+  "msg.templateKept": "Kept “{name}” as a template",
+  "msg.chainDoesNotFit": "The chain needs {effects} free effect slots, so it was not put in",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2322,6 +2335,8 @@ export const enStepNames: Record<StepName["kind"], string> = {
   moveEqBand: "Move band {band} of the {effect}",
   addEqBand: "Add band {band} to the {effect}",
   removeEqBand: "Remove band {band} of the {effect}",
+  addTrackFromTemplate: "Add a track from a template",
+  putEffectChain: "Put in an effect chain",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

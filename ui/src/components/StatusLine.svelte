@@ -880,6 +880,11 @@
         return plain("msg.samplerUnreadable", { name: m.name });
       case "samplerNoBeat":
         return plain("msg.samplerNoBeat");
+      // round 14 F3
+      case "templateKept":
+        return plain("msg.templateKept", { name: m.name });
+      case "chainDoesNotFit":
+        return plain("msg.chainDoesNotFit", { effects: m.effects });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

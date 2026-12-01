@@ -908,6 +908,15 @@ pub enum StepKind {
         slot: usize,
         band: u32,
     },
+    // round 14 F3
+    /// A track added from a track template (`crate::templates`).
+    AddTrackFromTemplate {
+        track: TrackId,
+    },
+    /// The effects of a chain template put in the strip's free slots.
+    PutEffectChain {
+        strip: StripId,
+    },
 }
 
 #[derive(Debug, Clone)]

@@ -731,6 +731,9 @@ pub struct Play {
     // round 14 M5
     /// What the drawn EQ asks of the sound (`play/eq.rs`).
     eq: eq::EqSide,
+    // round 14 F3
+    /// The templates of the PC (`crate::templates`).
+    templates: crate::templates::Templates,
 }
 
 impl Play {
@@ -811,6 +814,7 @@ impl Play {
             sampler: sampler::SamplerSide::default(),
             sections: sections::SectionSide::default(),
             eq: eq::EqSide::default(),
+            templates: Default::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3284,6 +3288,8 @@ mod harmony;
 pub(crate) mod sections;
 // round 14 M5
 mod eq;
+// round 14 F3
+mod templates;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

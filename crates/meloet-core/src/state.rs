@@ -919,6 +919,9 @@ pub enum Effect {
     LoadPiece(crate::samplerstore::PieceKey),
     /// Let go of the piece: no sound wants it any more.
     DropPiece(crate::samplerstore::PieceKey),
+    // round 14 F3
+    /// Keep the templates (`crate::templates`) next to the settings.
+    SaveTemplates(Box<crate::templates::Templates>),
 }
 
 pub struct Model {
@@ -3288,6 +3291,16 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 F3
+            Command::KeepTemplate { from, name } => {
+                self.say(|p| p.keep_template(from, &name, effects));
+            }
+            Command::AddTrackFromTemplate { id } => self.say(|p| p.add_track_from(id, effects)),
+            Command::PutEffectChain { id, strip } => {
+                self.say(|p| p.put_effect_chain(id, strip, effects));
+            }
+            Command::NewSongFromTemplate { id } => self.new_song_from(id, effects),
+            Command::DeleteTemplate { id } => self.play.delete_template(id, effects),
         }
         None
     }
@@ -3663,6 +3676,7 @@ impl Model {
         let mut view = self.catalog.view(&used, self.play.pack_missing());
         view.favorites = (self.play.plugin_favorites())
             .view(|key, role| self.catalog.plugin(key, role).is_some());
+        view.templates = self.play.templates().view();
         view
     }
 

@@ -99,7 +99,13 @@ fn without_this_pc(mut s: Settings) -> Settings {
 
 #[test]
 fn what_is_written_reads_back_without_the_devices_of_this_pc() {
-    let text = to_text(&mine(), &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(
+        &mine(),
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+    )
+    .unwrap();
     for left_out in ["alsa:usb", "alsa:mic", "USB の音", "pack_fetch", "measured"] {
         assert!(!text.contains(left_out), "{left_out} in {text}");
     }
@@ -114,7 +120,13 @@ fn it_is_written_whole_and_written_over() {
     let dir = temp_dir("settings-file");
     let path = dir.join(FILE_NAME);
     std::fs::write(&path, "old").unwrap();
-    let text = to_text(&mine(), &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(
+        &mine(),
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+    )
+    .unwrap();
     write(&path, &text).unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     let names: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().collect();

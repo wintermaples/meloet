@@ -1667,6 +1667,21 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             a.strip_place(strip),
         ),
+        // round 14 F3
+        StepKind::AddTrackFromTemplate { track } => (
+            StepName::AddTrackFromTemplate,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::PutEffectChain { strip } => (
+            StepName::PutEffectChain,
+            StepWhat::Strip {
+                strip: a.strip(strip),
+            },
+            a.strip_place(strip),
+        ),
     }
 }
 

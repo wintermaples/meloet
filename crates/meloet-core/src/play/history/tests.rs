@@ -410,6 +410,10 @@ fn every_step_kind() -> Vec<StepKind> {
             slot: 0,
             band: 7,
         },
+        AddTrackFromTemplate { track },
+        PutEffectChain {
+            strip: StripId::Master,
+        },
     ];
     for kind in &all {
         match kind {
@@ -596,7 +600,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetSectionColor { .. }
             | MoveEqBand { .. }
             | AddEqBand { .. }
-            | RemoveEqBand { .. } => {}
+            | RemoveEqBand { .. }
+            | AddTrackFromTemplate { .. }
+            | PutEffectChain { .. } => {}
         }
     }
     all

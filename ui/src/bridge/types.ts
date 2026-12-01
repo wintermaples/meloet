@@ -385,3 +385,9 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
+// Round 14 F3: templates of tracks, effect chains and songs.
+export type { TemplateFrom } from "./generated/TemplateFrom";
+export type { TemplateKind } from "./generated/TemplateKind";
+export type { TemplateView } from "./generated/TemplateView";
+export type { TemplatesView } from "./generated/TemplatesView";
+export { TEMPLATE_NAME_MAX } from "./generated/templates";

@@ -519,9 +519,11 @@ describe("context menu (B-60)", () => {
       ["menu.moveTrackDown", undefined, true, undefined],
       ["menu.groupTracks", undefined, true, undefined],
       ["menu.followChords", undefined, true, false],
+      // Round 14 F3.
+      ["menu.keepTemplate", undefined, true, undefined],
       ["menu.deleteTrack", undefined, true, undefined],
     ]);
-    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
+    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
     const colors = rows().find((r) => r.label === "menu.trackColor")!.sub!.filter((e) => e.kind === "row");
     expect(colors.map((r) => [r.text, r.swatch, r.checked])).toEqual([
       ["色 1", 1, true],

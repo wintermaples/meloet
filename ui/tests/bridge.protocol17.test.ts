@@ -50,7 +50,7 @@ describe("protocol 17 shape", () => {
   it("version is 23 (after 22). In a new song, 「あとから入れたもの」 is empty and nothing is missing", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(26);
     const s = fakeState();
-    expect(s.library).toEqual({ sf2: [], plugins: [], openedSf2: null, packMissing: false, favorites: { categories: [], list: [] } });
+    expect(s.library).toEqual({ sf2: [], plugins: [], openedSf2: null, packMissing: false, favorites: { categories: [], list: [] }, templates: { list: [] } });
     expect(s.workspace.fileDrop).toBeNull();
     expect(s.shelf.missing).toEqual([]);
     expect(s.shelf.favoriteEffects).toEqual([

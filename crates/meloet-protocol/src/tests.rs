@@ -469,6 +469,7 @@ pub(super) fn sample_state() -> AppState {
             opened_sf2: Some("FluidR3_GM.sf2".into()),
             pack_missing: false,
             favorites: PluginFavoritesView::default(),
+            templates: TemplatesView::default(),
         },
         shelf: ShelfView {
             mode: ShelfMode::Replace { track: 7 },
@@ -1608,7 +1609,8 @@ fn state_json_is_camel_case_and_round_trips() {
                             "formats": [{"format": "vst3", "key": SURGE_VST3},
                                         {"format": "lv2", "key": SURGE_LV2}]}],
                "openedSf2": "FluidR3_GM.sf2", "packMissing": false,
-               "favorites": {"categories": [], "list": []}})
+               "favorites": {"categories": [], "list": []},
+               "templates": {"list": []}})
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],
@@ -4188,7 +4190,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 175);
+    assert_eq!(kinds.len(), 177);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

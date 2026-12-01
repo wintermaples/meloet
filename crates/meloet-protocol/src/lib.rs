@@ -76,6 +76,8 @@ mod r14_e4;
 mod r14_k1;
 // round 14 M5
 mod r14_m5;
+// round 14 F3
+mod r14_f3;
 
 use serde::{Deserialize, Serialize};
 
@@ -153,6 +155,7 @@ pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
+pub use r14_f3::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
 pub use r14_k1::{
     HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
     SectionsHeardView,
@@ -2666,6 +2669,37 @@ pub enum Command {
     /// settings.
     SetEqSpectrum {
         on: bool,
+    },
+    // round 14 F3: templates (`r14_f3`). Keeping and deleting are no steps.
+    /// 「雛形として残す…」 of a track or of the song, 「エフェクトの並びを残す…」 of a strip:
+    /// kept under `name` (the spaces at its ends taken off, at most `TEMPLATE_NAME_MAX`
+    /// characters), then `StatusMessage::TemplateKept`. A template of that kind with that
+    /// name is written over in its place. Nothing for a name that is no name, a track or
+    /// strip not there, or a strip with no effect.
+    KeepTemplate {
+        from: TemplateFrom,
+        name: String,
+    },
+    /// 「雛形からトラックを足す ▸」: a track as the template has it, at the end, selected. One
+    /// step (`StepName::AddTrackFromTemplate`). Not while counting in or recording.
+    AddTrackFromTemplate {
+        id: u32,
+    },
+    /// 「残した並びを入れる ▸」: the chain's effects in the strip's free slots, in their
+    /// order, after those it has. One step (`StepName::PutEffectChain`);
+    /// `StatusMessage::ChainDoesNotFit` and nothing when there are too few free slots.
+    PutEffectChain {
+        id: u32,
+        strip: StripRef,
+    },
+    /// 「雛形から新しい曲 ▸」: as `NewSong` (asking first about what is unsaved), the new song
+    /// being the template's.
+    NewSongFromTemplate {
+        id: u32,
+    },
+    /// 「雛形を消す ▸」.
+    DeleteTemplate {
+        id: u32,
     },
 }
 
@@ -5336,6 +5370,16 @@ pub enum StatusMessage {
     },
     /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
     SamplerNoBeat,
+    // round 14 F3
+    /// `Command::KeepTemplate` kept it.
+    TemplateKept {
+        name: String,
+    },
+    /// `Command::PutEffectChain`: the strip has fewer free slots than the chain's `effects`.
+    /// Nothing changed.
+    ChainDoesNotFit {
+        effects: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

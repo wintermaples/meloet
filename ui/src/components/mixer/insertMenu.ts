@@ -3,16 +3,27 @@
 // A stopped plugin gets 「もう一度読みこむ」「外す」 (spec 6 「プラグインが止まった」).
 // A plugin also gets 「設定ごとお気に入りに…」 (round 13 P11) above 「外す」, its window opening where the menu was opened.
 // 「聞きくらべる…」 (round 14 M11) opens the box 「聞きくらべ」 of the slot; under 「とばす」, as it hears the slot with and without it.
+// Round 14 F3: 「エフェクトの並びを残す…」 and 「残した並びを入れる ▸」 above 「外す」; an empty slot's menu has only 「残した並びを入れる ▸」.
 
-import type { Command, InsertRef, InsertView } from "../../bridge";
+import type { AppState, Command, InsertRef, InsertView } from "../../bridge";
 import { INSERT_SLOTS } from "../../bridge/types";
 import { t } from "../../text";
 import type { MenuEntry } from "../menu/contextMenu.svelte";
 import { keepFavoriteRow, type BoxAt } from "../plugins/favorites.svelte";
 import { openShelf } from "../tracks.svelte";
 import { compareRow } from "./compare";
+import { chainRows } from "../templates/templates.svelte";
 
-export function insertMenu(insert: InsertRef, view: InsertView | null, send: (c: Command) => void, at: BoxAt = { x: 0, y: 0 }): MenuEntry[] {
+/** `state`: for the rows of chains, none without it. */
+export function insertMenu(
+  insert: InsertRef,
+  view: InsertView | null,
+  send: (c: Command) => void,
+  at: BoxAt = { x: 0, y: 0 },
+  state: AppState | null = null,
+): MenuEntry[] {
+  const chains = state ? chainRows(state, insert, send, at) : [];
+  if (view === null && state) return chains.filter((e) => e.kind === "row" && e.label === "insert.putChain" && e.usable);
   if (view?.effect.kind === "plugin" && view.effect.state === "stopped") {
     const slot = { kind: "insert", insert } as const;
     return [
@@ -36,6 +47,7 @@ export function insertMenu(insert: InsertRef, view: InsertView | null, send: (c:
     ...(view?.effect.kind === "plugin"
       ? [keepFavoriteRow({ kind: "insert", insert }, view.effect.name, view.effect.state !== "missing", at), { kind: "separator" } as const]
       : []),
+    ...(chains.length > 0 ? [...chains, { kind: "separator" } as const] : []),
     { kind: "row", label: "mixer.removeEffect", key: t("key.delete"), usable: filled, run: () => send({ type: "removeEffect", insert }) },
   ];
 }

@@ -629,6 +629,10 @@ impl Core {
             .with_plugin_favorites(
                 (options.config_dir.as_deref())
                     .map_or_else(Default::default, crate::plugin_favorites::load),
+            )
+            .with_templates(
+                (options.config_dir.as_deref())
+                    .map_or_else(Default::default, crate::templates::load),
             );
         let audio_store = Arc::new(
             crate::audiofiles::AudioStore::new(options.state_dir.clone())
@@ -3635,6 +3639,13 @@ impl Worker {
                         {
                             let dir = dir.display();
                             eprintln!("meloet: plugin favorites not saved in {dir}: {e}");
+                        }
+                    }
+                    Effect::SaveTemplates(templates) => {
+                        if let Some(dir) = &self.config_dir
+                            && let Err(e) = crate::templates::save(dir, &templates)
+                        {
+                            eprintln!("meloet: templates not saved in {}: {e}", dir.display());
                         }
                     }
                     Effect::SaveRecentSongs(songs) => {

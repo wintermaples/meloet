@@ -28,7 +28,13 @@ fn saved(effects: &[Effect]) -> Vec<Settings> {
 }
 
 fn file_of_mine() -> SettingsFile {
-    let text = to_text(&mine(), &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(
+        &mine(),
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+    )
+    .unwrap();
     from_text(&text).unwrap()
 }
 
@@ -181,7 +187,7 @@ fn places_come_as_added_by_hand_and_places_that_go_are_taken_away() {
 fn the_pane_sizes_of_the_file_are_taken() {
     let mut s = mine();
     s.panes.right = Some(400.0);
-    let text = to_text(&s, &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(&s, &kept_favorites(), &kept_presets(), &Default::default()).unwrap();
     let file = from_text(&text).unwrap();
     let mut m = playing();
     assert_eq!(m.settings().panes.right, None);

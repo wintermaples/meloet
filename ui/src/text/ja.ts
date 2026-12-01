@@ -3767,6 +3767,27 @@ export const texts = {
   "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
   // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
   "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
+  // round 14 F3: the proposal card's words.
+  "menu.keepTemplate": e("雛形として残す…", "user:2026-11-29"),
+  // round 14 F3 (to ask)
+  "menu.newSongFromTemplate": e("雛形から新しい曲", "builder:2026-12-01"),
+  "menu.addTrackFromTemplate": e("雛形からトラックを足す", "builder:2026-12-01"),
+  "menu.deleteTemplate": e("雛形を消す", "builder:2026-12-01"),
+  // round 14 F3: the words of 「最近ひらいた曲 ▸」 with none.
+  "menu.noTemplates": e("まだありません", "user:2026-11-23"),
+  // round 14 F3 (to ask): from the proposal card's 「エフェクトの並び」.
+  "insert.keepChain": e("エフェクトの並びを残す…", "builder:2026-12-01"),
+  "insert.putChain": e("残した並びを入れる", "builder:2026-12-01"),
+  // round 14 F3 (to ask): the headings of 「雛形を消す ▸」.
+  "template.kindSong": e("曲", "builder:2026-12-01"),
+  "template.kindTrack": e("トラック", "builder:2026-12-01"),
+  "template.kindChain": e("エフェクトの並び", "builder:2026-12-01"),
+  // round 14 F3 (to ask): the name box, for the screen reader.
+  "template.nameLabel": e("雛形の名前", "builder:2026-12-01"),
+  // round 14 F3 (to ask)
+  "msg.templateKept": e("「{name}」を雛形として残しました", "builder:2026-12-01", { name: "いつもの歌" }),
+  // round 14 F3 (to ask)
+  "msg.chainDoesNotFit": e("エフェクトの空きが {effects} つないので、並びを入れられません", "builder:2026-12-01", { effects: "3" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3972,6 +3993,9 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   addEqBand: e("{effect}に「帯域 {band}」を足す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
   // round 14 M5 (to ask)
   removeEqBand: e("{effect}の「帯域 {band}」を外す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
+  // round 14 F3 (to ask)
+  addTrackFromTemplate: e("雛形からトラックを足す", "builder:2026-12-01"),
+  putEffectChain: e("エフェクトの並びを入れる", "builder:2026-12-01"),
 };
 
 export interface Term {

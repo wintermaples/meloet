@@ -562,7 +562,7 @@ impl Doc {
 }
 
 /// A `Doc` whose strip `strip` is changed by `change`; the other strips stay shared.
-fn with_channel(
+pub(crate) fn with_channel(
     doc: &Doc,
     strip: StripId,
     change: impl FnOnce(&mut Channel) -> Result<(), EditError>,

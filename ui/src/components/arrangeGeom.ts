@@ -50,6 +50,25 @@ export function trackRowAt(d: LaneDims, y: number): number {
   return -1;
 }
 
+/** The track rows, from `from` to `to` (not included), whose boxes meet [y0, y1); `count` rows, tops in order. */
+export function rowsMeeting(d: LaneDims, count: number, y0: number, y1: number): { from: number; to: number } {
+  let lo = 0;
+  let hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rowTop(d, mid) + rowHeight(d, mid) <= y0) lo = mid + 1;
+    else hi = mid;
+  }
+  const from = lo;
+  hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rowTop(d, mid) < y1) lo = mid + 1;
+    else hi = mid;
+  }
+  return { from, to: lo };
+}
+
 /** Which track block (the row and the bands under it) y is in. Above the top is 0; below the bottom is the last row. */
 export function blockAt(d: LaneDims, y: number): number {
   if (!d.tops) return Math.floor(y / d.trackH);

@@ -92,6 +92,7 @@
   import { warpUi } from "./arrange/warpUi.svelte";
   import AudioClipNotes from "./arrange/AudioClipNotes.svelte";
   import DropFrame from "./arrange/DropFrame.svelte";
+  import { MANY_TRACKS } from "./manyTracks";
 
   let { children }: { children?: Snippet } = $props();
 
@@ -593,7 +594,8 @@
     const handles: GlRect[] = [];
     const audio: { after: number; row: number; track: TrackView; clip: ClipView; colors: G.ClipColors }[] = [];
     const vocals: { after: number; row: number; rec: VocalRecordingView; commit: number }[] = [];
-    rowTracks.forEach((track, row) => {
+    for (let row = nearFrom; row < nearTo; row++) {
+      const track = rowTracks[row]!;
       for (const clip of track.clips) {
         const box = G.clipBox(v, dims, row, clip.start, clip.end);
         if (box.x1 < 0 || box.x0 > v.width) continue;
@@ -611,7 +613,7 @@
           G.paintClip(out, v, dims, box, G.clipColorsFor(colors, track.muted), notes, { range: shapes.range });
         }
       }
-    });
+    }
     const shown = recShown;
     if (rec && shown && shown.commit > shown.lapFrom) {
       const row = rowOf(rec.track);
@@ -742,7 +744,8 @@
   const labels = $derived.by(() => {
     const out: Label[] = [];
     const shown = recShown;
-    rowTracks.forEach((track, row) => {
+    for (let row = nearFrom; row < nearTo; row++) {
+      const track = rowTracks[row]!;
       for (const clip of track.clips) {
         const box = G.clipBox(view, dims, row, clip.start, clip.end);
         if (box.x1 < 0 || box.x0 > view.width) continue;
@@ -768,7 +771,7 @@
           marks: clip.audio ? clipMarks(clip.audio.stretch) : NO_MARKS,
         });
       }
-    });
+    }
     return out;
   });
 
@@ -1276,6 +1279,19 @@
   const maxScrollY = $derived(Math.max(0, rowsTotal - rowsHeight));
   /** Stop at the bottom when rows decrease or the window grows taller. */
   const shownY = $derived(Math.min(scrollY, maxScrollY));
+  /**
+   * More tracks than the speed is promised for (docs/architecture.md 27-1): the big face and the clip names take only the rows that meet
+   * three view heights (1 above, 2 below), made again when the view's top moves by a height, as `laneWindow` sideways. The takes of rows
+   * further away are fetched when they come near (every take that comes in makes the picture again).
+   */
+  const nearRows = $derived.by(() => {
+    if (rowTracks.length <= MANY_TRACKS) return { from: 0, to: rowTracks.length };
+    const h = Math.max(1, rowsHeight);
+    const at = Math.floor(shownY / h);
+    return G.rowsMeeting(dims, rowTracks.length, (at - 1) * h, (at + 2) * h);
+  });
+  const nearFrom = $derived(nearRows.from);
+  const nearTo = $derived(nearRows.to);
   $effect(() => {
     const y = shownY;
     if (lanesView) lanesView.scrollTop = y;

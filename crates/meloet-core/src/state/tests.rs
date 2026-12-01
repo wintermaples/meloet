@@ -1271,6 +1271,16 @@ fn the_scale_comes_from_the_settings() {
     );
 }
 
+#[test]
+fn the_render_threads_are_kept_when_the_settings_are_saved() {
+    let threads = crate::render_threads::RenderThreads::Count(3);
+    let m = Model::new(Settings {
+        render_threads: threads,
+        ..Settings::default()
+    });
+    assert_eq!(m.settings().render_threads, threads);
+}
+
 fn viewport(m: &mut Model, width: f32, height: f32) -> Vec<Effect> {
     cmd(m, Command::SetViewport { width, height })
 }

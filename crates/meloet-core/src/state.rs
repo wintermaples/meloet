@@ -1174,6 +1174,8 @@ pub struct Model {
     // round 14 X7
     /// What 「箱に詰める」 would make of the song now, while the export dialog is at it.
     pack_plan: Option<crate::export::pack::PackPlan>,
+    /// Kept as read, for the file: the engine takes it only at start (B-105).
+    render_threads: crate::render_threads::RenderThreads,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1326,6 +1328,7 @@ impl Model {
             outside: outside::OutsideSide::new(settings.midi_clock.clone()),
             ai_point: ai_point::PointSide::default(),
             pack_plan: None,
+            render_threads: settings.render_threads,
         };
         model.start_names();
         model
@@ -4001,6 +4004,7 @@ impl Model {
             materials: self.material_settings(),
             eq_spectrum: self.eq_spectrum,
             midi_clock: self.outside.clock.clone(),
+            render_threads: self.render_threads,
         })
     }
 

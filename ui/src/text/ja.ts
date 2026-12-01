@@ -1142,6 +1142,9 @@ export const texts = {
   // R1 (round 12): what was played while not recording becomes a clip.
   "transport.keepPlayed": e("さっきのを残す", "user:2026-11-23"),
   "msg.nothingToKeep": e("残せる演奏がありません", "user:2026-11-23"),
+  // round 14 N2: the words of the proposal card the owner chose (its 「どんな機能」 and its sample).
+  "transport.replay": e("弾き直し", "user:2026-11-29"),
+  "replay.putPlayed": e("さっきのを、弾き直しとして入れる", "user:2026-11-29"),
   // P3 (round 13): the reference, heard in place of the song while it plays.
   "transport.reference": e("参考曲", "spec:3"),
   "transport.referenceTip": e("再生しているあいだ、曲の代わりに参考曲を聞きます", "builder:2026-11-29"),
@@ -4286,6 +4289,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   setGrooveParent: e("ノリの親にする", "builder:2026-12-01"),
   // round 14 F5 (to ask)
   runMacro: e("型「{name}」を行う（{count} 個）", "builder:2026-12-01", { name: "上に重ねて弱く", count: "2" }),
+  // round 14 N2 (to ask)
+  replay: e("弾き直し", "builder:2026-12-01"),
 };
 
 export interface Term {

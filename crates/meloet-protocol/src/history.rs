@@ -439,6 +439,10 @@ pub enum StepName {
         name: String,
         count: u32,
     },
+    // round 14 N2
+    /// 「弾き直し」: a recording with 「弾き直し」 on, or `Command::ReplayPlayed`; 「（何を）」
+    /// the take's number.
+    Replay,
 }
 
 impl StepName {
@@ -641,6 +645,7 @@ impl StepName {
                 name: "歌の下ごしらえ".to_owned(),
                 count: 3,
             },
+            Replay,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -827,7 +832,8 @@ impl StepName {
                 | ExtractGroove
                 | DeleteGroove
                 | SetGrooveParent { .. }
-                | RunMacro { .. } => {}
+                | RunMacro { .. }
+                | Replay => {}
             }
         }
         all

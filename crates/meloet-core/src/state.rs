@@ -961,6 +961,8 @@ pub enum Effect {
     // round 14 F5
     /// Keep the macros (`crate::macros`) next to the settings.
     SaveMacros(Box<crate::macros::Macros>),
+    // round 14 N2
+    ReplayGoing(meloet_protocol::ReplayGoing),
 }
 
 pub struct Model {
@@ -3316,6 +3318,13 @@ impl Model {
             Command::ApplyMix { from, strip } => self.play.apply_mix(from, strip, effects),
             Command::SetListenMixMatch { on } => self.play.set_listen_mix_match(on),
             Command::MeasureListenMix { over } => self.play.measure_listen_mix(over),
+            // round 14 N2
+            Command::SetReplay { on } => {
+                if self.play.replay() != on && self.play.set_replay(on) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            Command::ReplayPlayed => self.notice = self.play.replay_played(effects),
             // round 14 M1
             Command::AddReturn => self.say(|p| p.add_return(effects)),
             Command::RemoveReturn { bus } => self.play.remove_return(bus, effects),

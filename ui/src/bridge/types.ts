@@ -445,3 +445,7 @@ export type { MacroOn } from "./generated/MacroOn";
 export type { MacroView } from "./generated/MacroView";
 export type { MacrosView } from "./generated/MacrosView";
 export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./generated/macros";
+export type { ReplayGoing } from "./generated/ReplayGoing";
+export type { ReplayModeView } from "./generated/ReplayModeView";
+export type { ReplayNote } from "./generated/ReplayNote";
+export type { ReplayView } from "./generated/ReplayView";

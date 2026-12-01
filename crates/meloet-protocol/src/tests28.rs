@@ -105,6 +105,7 @@ fn overdub_is_a_command_and_a_field_of_the_transport() {
         can_keep_played: false,
         reference: ReferenceView::default(),
         recording_keys: Vec::new(),
+        replay: ReplayModeView::default(),
     };
     assert_eq!(to_json(&transport)["overdub"], true);
 }

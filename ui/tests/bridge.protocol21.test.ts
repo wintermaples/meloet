@@ -57,7 +57,7 @@ describe("step names (spec 3 (Y19))", () => {
   const filled = (e: Entry) => fill(e.text, e.example ?? {});
 
   it("every kind in the protocol has a name, and no name is outside the protocol (fails if even one step has no name)", () => {
-    expect(STEP_NAME_KINDS.length).toBe(183);
+    expect(STEP_NAME_KINDS.length).toBe(184);
     expect(names.map(([kind]) => kind).sort()).toEqual([...STEP_NAME_KINDS].sort());
     for (const [kind, e] of names) {
       expect(e.text.trim(), kind).not.toBe("");
@@ -183,6 +183,7 @@ describe("step names (spec 3 (Y19))", () => {
       setGrooveParent: "ノリの親にする",
       // Round 14 F5 (spec 7, A-33).
       runMacro: "型「{name}」を行う（{count} 個）",
+      replay: "弾き直し",
     });
   });
 

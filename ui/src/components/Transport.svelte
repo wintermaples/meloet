@@ -91,7 +91,8 @@
     const shownKeys = parts.keys ? keys : 0;
     // The spacer (m-spacer) takes the rest of the width, so its width is not counted, only the gaps on both sides.
     const widths = fixed.reduce((sum, el) => sum + (el.classList.contains("m-spacer") ? 0 : el.offsetWidth), 0);
-    const overdub = w("overdub") + metrics.px("space.1");
+    // 「重ねる」 and 「弾き直し」 (round 14 N2) come and go together.
+    const overdub = w("overdub") + w("replay") + 2 * metrics.px("space.1");
     const keep = w("keepPlayed") + metrics.px("space.1");
     // The bars are inside the master's box, space.1 before the master's column (so they fit at 1280 × 800, 100 %).
     const spectrum = w("spectrum") + metrics.px("space.1");
@@ -419,6 +420,14 @@
         use:term={"重ねる"}
         onclick={() => send({ type: "setOverdub", on: !transport.overdub })}>{t("transport.overdub")}</button
       >
+      <!-- Round 14 N2: next to 「重ねる」, and hidden with it; only one of the two is on. -->
+      <button
+        class="m-btn"
+        class:on={transport.replay.on}
+        aria-pressed={transport.replay.on}
+        data-test="transport-replay"
+        onclick={() => send({ type: "setReplay", on: !transport.replay.on })}>{t("transport.replay")}</button
+      >
     {/if}
     {#if parts.keepPlayed}
       <!-- Accent while something waits to be kept (the picture of spec R1); no key on it, as 「重ねる」. -->
@@ -555,6 +564,7 @@
     <span class="m-btn" data-part="countIn">{@render countInLabel()}</span>
     <span class="m-btn counting" data-part="countInCounting">{@render countingIn()}</span>
     <span class="m-btn" data-part="overdub">{t("transport.overdub")}</span>
+    <span class="m-btn" data-part="replay">{t("transport.replay")}</span>
     <span class="m-btn" data-part="keepPlayed">{t("transport.keepPlayed")}</span>
     <span class="spectrum" data-part="spectrum"></span>
     <span class="m-lbl" data-part="label-0">{t("transport.position")}</span>

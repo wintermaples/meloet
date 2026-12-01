@@ -7,6 +7,7 @@ import type { MusicalScale } from "./MusicalScale";
 import type { PatternSampleView } from "./PatternSampleView";
 import type { PatternView } from "./PatternView";
 import type { QuantizeSettings } from "./QuantizeSettings";
+import type { ReplayView } from "./ReplayView";
 import type { TakeCompareView } from "./TakeCompareView";
 import type { VoiceView } from "./VoiceView";
 
@@ -62,4 +63,9 @@ grooves: GroovesView,
 /**
  * 「クセを残す」 of the quantize panel and 「タイミングのクセ」.
  */
-habit: HabitView, };
+habit: HabitView, 
+/**
+ * What 「さっきのを、弾き直しとして入れる」 would do to the shown take; `None` when
+ * nothing waits or it would not touch the clip shown.
+ */
+replay: ReplayView | null, };

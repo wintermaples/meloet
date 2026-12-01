@@ -4,6 +4,7 @@ import { createFakeTransport, fakeMeasureEnabled, fakeMeasureReport, fakeUiScrip
 import { HistoryRowStore } from "./historyRows";
 import { LaneStore, songLaneIds, type LanePoints } from "./lane";
 import { LiveNotesBook } from "./live";
+import { ReplayGoingBook } from "./replayGoing";
 import { ParamTableBook } from "./paramTable";
 import { PeakStore, songAudioIds, type LevelPeaks } from "./peaks";
 import { connectWith, type Connection, type Handlers, type Transport } from "./session";
@@ -79,6 +80,7 @@ export type { Voice, VoiceBlob } from "./voice";
 export type { LanePoints } from "./lane";
 export type { HistoryRowStore } from "./historyRows";
 export type { LiveNotesBook } from "./live";
+export type { ReplayGoingBook } from "./replayGoing";
 export type { ParamTableBook, ParamTableListener } from "./paramTable";
 export { ProtocolVersionError, type Connection, type Handlers } from "./session";
 
@@ -118,6 +120,7 @@ const lanes = new LaneStore((id) => connected().lane(id));
 const peakStore = new PeakStore((audio, level, first, count) => connected().peaks(audio, level, first, count));
 const historyBook = new HistoryRowStore(async (from, to) => connected().historyRows(from, to));
 let book: LiveNotesBook | null = null;
+const going = new ReplayGoingBook();
 let params: ParamTableBook | null = null;
 
 /** hello → subscribe → snapshot. Rejects when the protocol versions differ. */
@@ -184,6 +187,9 @@ export async function connect(handlers: Handlers): Promise<Connection> {
     onLiveNotes(notes) {
       live.receive(notes);
       handlers.onLiveNotes?.(notes);
+    },
+    onReplayGoing(message) {
+      going.receive(message);
     },
   });
   ready(connection);
@@ -252,6 +258,11 @@ export function historyRowBook(): HistoryRowStore {
 export function liveNotes(): LiveNotesBook {
   if (!book) throw new Error("bridge: connect() has not finished");
   return book;
+}
+
+/** Round 14 N2: the notes the recording going on replaces so far. */
+export function replayGoing(): ReplayGoingBook {
+  return going;
 }
 
 /** The parameters of the plugin the parameters panel shows. */

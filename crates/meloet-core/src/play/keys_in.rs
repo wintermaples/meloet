@@ -9,7 +9,7 @@
 
 use meloet_engine::MAX_ALSO_KEYS;
 use meloet_model::edit::{self, Edit, EditError, RecordingAdded};
-use meloet_model::record::{HeldControls, RecEvent, Recorded, Recorder, overdub_recording};
+use meloet_model::record::{HeldControls, RecEvent, Recorded, Recorder};
 use meloet_model::{ClipId, Doc, KeysArmError, TickRange, TrackId};
 use meloet_protocol::{KeysInView, KeysRecordingView, StatusMessage};
 
@@ -31,23 +31,18 @@ pub(super) struct AlsoKeys {
 }
 
 /// Puts what a keys track recorded into `base`: with 「重ねる」 each pass on top of the one
-/// before, with 「パンチ」 in place of what the range held, else as new takes.
+/// before (`replay`: with 「弾き直し」, whether the track plays a kit), with 「パンチ」 in
+/// place of what the range held, else as new takes.
 pub(super) fn add_keys(
     base: &Doc,
     track: TrackId,
     recorded: Recorded,
     overdub: bool,
+    replay: Option<bool>,
     punch: bool,
 ) -> Result<(Edit, RecordingAdded), EditError> {
     if overdub {
-        let mut done: Option<(Edit, RecordingAdded)> = None;
-        for take in recorded.takes {
-            let on = done.as_ref().map_or(base, |(e, _)| &e.doc);
-            if let Ok(d) = overdub_recording(on, track, take) {
-                done = Some(d);
-            }
-        }
-        done.ok_or(EditError::NoTakes)
+        super::replay::layer_takes(base, track, recorded.takes, replay)
     } else if punch {
         edit::add_punch_recording(base, track, recorded.takes, recorded.active)
     } else {
@@ -89,6 +84,7 @@ impl Rec {
         doc: &Doc,
         tick: i64,
         lap: u32,
+        kits: &[TrackId],
         edit: &mut Option<Edit>,
     ) -> Option<ClipId> {
         let window = self.window();
@@ -104,7 +100,9 @@ impl Rec {
             };
             let base = edit.as_ref().map_or(doc, |e| &e.doc);
             let punch = self.punch.is_some();
-            if let Ok((e, added)) = add_keys(base, a.track, recorded, self.also_overdub, punch) {
+            let replay = self.also_replay.then(|| kits.contains(&a.track));
+            let added = add_keys(base, a.track, recorded, self.also_overdub, replay, punch);
+            if let Ok((e, added)) = added {
                 first.get_or_insert(added.clip);
                 *edit = Some(e);
             }

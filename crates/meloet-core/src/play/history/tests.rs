@@ -420,6 +420,7 @@ fn every_step_kind() -> Vec<StepKind> {
         DeleteGroove { index: 0 },
         SetGrooveParent { track, on: true },
         SetGrooveParent { track, on: false },
+        Replay { track, clip },
     ];
     for kind in &all {
         match kind {
@@ -613,7 +614,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | MedianTake { .. }
             | ExtractGroove { .. }
             | DeleteGroove { .. }
-            | SetGrooveParent { .. } => {}
+            | SetGrooveParent { .. }
+            | Replay { .. } => {}
         }
     }
     all

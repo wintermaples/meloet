@@ -60,6 +60,7 @@ mod r14_r1;
 // round 14 M11
 mod r14_m10;
 mod r14_m11;
+mod r14_n2;
 mod r14_r2;
 mod r14_r4;
 mod r14_r8;
@@ -194,6 +195,7 @@ pub use r14_m12::{
     ClashView,
 };
 pub use r14_midi_import::MidiAskView;
+pub use r14_n2::{ReplayGoing, ReplayModeView, ReplayNote, ReplayView};
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
@@ -2904,6 +2906,20 @@ pub enum Command {
     DeleteMacro {
         name: String,
     },
+    // round 14 N2: 「弾き直し」 (`crate::r14_n2`).
+    /// 「弾き直し」 of the transport band (`TransportView::replay`), next to 「重ねる」:
+    /// while on, a recording on a keys track goes into the shown take of the clip there as
+    /// with 「重ねる」, and the old notes it replays go. Turning it on turns 「重ねる」 off,
+    /// and `SetOverdub` on turns it off. Not a step and not saved; taken while recording
+    /// too, for the next pass of a loop.
+    SetReplay {
+        on: bool,
+    },
+    /// 「さっきのを、弾き直しとして入れる」: as `KeepPlayed`, for what was played along with
+    /// the song, and into the clip there in place of the old notes it replays
+    /// (`PianoRollView::replay` says them ahead). One step (`StepName::Replay`; with no
+    /// clip there, `KeepPlayed`'s). Nothing while busy.
+    ReplayPlayed,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4043,6 +4059,9 @@ pub struct TransportView {
     /// The keys tracks recorded to beside the one of `recording`, in the order of the
     /// tracks. Their notes come with the take when the recording stops.
     pub recording_keys: Vec<KeysRecordingView>,
+    // round 14 N2
+    /// 「弾き直し」.
+    pub replay: ReplayModeView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4131,6 +4150,10 @@ pub struct PianoRollView {
     // round 14 E11
     /// 「クセを残す」 of the quantize panel and 「タイミングのクセ」.
     pub habit: HabitView,
+    // round 14 N2
+    /// What 「さっきのを、弾き直しとして入れる」 would do to the shown take; `None` when
+    /// nothing waits or it would not touch the clip shown.
+    pub replay: Option<ReplayView>,
 }
 
 /// `[start, end)`.
@@ -5847,6 +5870,8 @@ pub enum ServerMessage {
     Event(Event),
     LiveNotes(LiveNotes),
     ParamValues(ParamValues),
+    // round 14 N2
+    ReplayGoing(ReplayGoing),
 }
 
 /// Notes of the recording going on, added a little at a time. `seq` goes up by one with every

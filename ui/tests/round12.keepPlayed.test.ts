@@ -77,7 +77,9 @@ describe("the button in the top band", () => {
 
   it("is right of 「重ねる」, disabled while there is nothing to keep, and sends nothing then", () => {
     show(Transport, scene("nothingToKeep"));
-    expect(button().previousElementSibling?.getAttribute("data-test")).toBe("transport-overdub");
+    // 「弾き直し」 (round 14 N2) sits between them, next to 「重ねる」.
+    expect(button().previousElementSibling?.getAttribute("data-test")).toBe("transport-replay");
+    expect(button().previousElementSibling?.previousElementSibling?.getAttribute("data-test")).toBe("transport-overdub");
     expect(button().textContent?.trim()).toBe("さっきのを残す");
     expect([button().getAttribute("aria-disabled"), button().classList.contains("on")]).toEqual(["true", false]);
     button().click();

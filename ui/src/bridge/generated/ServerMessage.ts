@@ -3,8 +3,9 @@ import type { Event } from "./Event";
 import type { LiveNotes } from "./LiveNotes";
 import type { ParamValues } from "./ParamValues";
 import type { Patch } from "./Patch";
+import type { ReplayGoing } from "./ReplayGoing";
 
 /**
  * What the messages Channel carries, in arrival order.
  */
-export type ServerMessage = { "kind": "patch" } & Patch | { "kind": "event" } & Event | { "kind": "liveNotes" } & LiveNotes | { "kind": "paramValues" } & ParamValues;
+export type ServerMessage = { "kind": "patch" } & Patch | { "kind": "event" } & Event | { "kind": "liveNotes" } & LiveNotes | { "kind": "paramValues" } & ParamValues | { "kind": "replayGoing" } & ReplayGoing;

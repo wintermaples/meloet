@@ -11,7 +11,7 @@ use meloet_model::edit::{self, Edit, EditError, RecordingAdded};
 use meloet_model::notes::{self, NoteField as ModelNoteField, NotesEdited, WriteAt};
 use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::quantize;
-use meloet_model::record::{HeldControls, RecEvent, RecEventKind, Recorder, overdub_recording};
+use meloet_model::record::{HeldControls, RecEvent, RecEventKind, Recorder};
 use meloet_model::{
     AutoTarget, Bus, Clip, ClipEdited, ClipId, Doc, Gain, History, Insert, InstrumentGroup,
     InstrumentRef, Note, OriginIndex, Pan, Sends, Song, StepKind, TakeId, TempoMap, TickRange,
@@ -521,6 +521,12 @@ struct Rec {
     /// 「重ねる」 for them, as it was when the recording began: their passes go on top of
     /// what the track holds when the recording stops.
     also_overdub: bool,
+    /// Round 14 N2, 「弾き直し」 for the pass going on: it goes in as with 「重ねる」
+    /// (`overdub` is on with it), and the old notes it replays go.
+    replay: bool,
+    also_replay: bool,
+    /// The last `ReplayGoing` sent for this recording.
+    going: Option<meloet_protocol::ReplayGoing>,
 }
 
 impl Rec {
@@ -638,6 +644,8 @@ pub struct Play {
     /// 「重ねる」: a recording on a keys track adds to the clip there. Read when a recording
     /// starts and at each pass of a loop.
     overdub: bool,
+    /// Round 14 N2, 「弾き直し」: read when `overdub` is; never on with it. Not saved.
+    replay: bool,
     count_in_bars: u8,
     /// Every selected clip, in order of id.
     clips_sel: Vec<ClipId>,
@@ -780,6 +788,7 @@ impl Play {
             click: ClickSettings::default(),
             click_heard: None,
             overdub: false,
+            replay: false,
             count_in_bars: if COUNT_IN_BARS.contains(&count_in_bars) {
                 count_in_bars
             } else {
@@ -1046,13 +1055,14 @@ impl Play {
         let joined = punch.or(loop_range);
         let (vocals, no_input) = self.vocals_to_record(input.map(|(open, ..)| open), from, joined);
         let notice = no_input.then_some(StatusMessage::NoInput);
-        let also_overdub = self.overdub && punch.is_none();
+        let layered = self.overdub || self.replay;
+        let also_overdub = layered && punch.is_none();
         let also = self.also_to_record(from, joined, also_overdub);
         if track.is_none() && vocals.is_empty() && also.is_empty() {
             return notice;
         }
         // A recording with 「パンチ」 replaces what its range holds: nothing goes on top.
-        let overdub = self.overdub && track.is_some() && punch.is_none();
+        let overdub = layered && track.is_some() && punch.is_none();
         let clip = track.and_then(|t| self.doc().track(t)).and_then(|t| {
             let span = joined.unwrap_or_else(|| TickRange::new(from, from + 1).expect("1"));
             t.clips.iter().find(|c| c.range().overlaps(span)).map(|c| {
@@ -1108,6 +1118,9 @@ impl Play {
             vocal_seats,
             also,
             also_overdub,
+            replay: self.replay && overdub,
+            also_replay: self.replay && also_overdub,
+            going: None,
         });
         let muted = self.rec.as_ref().expect("just made").muted();
         self.position = from;
@@ -1913,6 +1926,7 @@ impl Play {
             _ => {}
         }
         self.send_live(changed, effects);
+        self.replay_going(effects);
     }
 
     fn send_live(&mut self, mut changed: Vec<usize>, effects: &mut Vec<Effect>) {
@@ -1982,13 +1996,19 @@ impl Play {
         }
         // The other keys tracks next, and the keys target on top of them: the step and
         // the clip picked are its own when it has notes.
-        let also = rec.also_finish(self.doc(), tick.round() as i64, lap, &mut edit);
+        let kits = if rec.also_replay {
+            self.kit_tracks()
+        } else {
+            Vec::new()
+        };
+        let also = rec.also_finish(self.doc(), tick.round() as i64, lap, &kits, &mut edit);
         pick = also.or(pick);
         if let Some((track, recorded)) = rec.track.zip(recorded) {
             let base = edit.as_ref().map_or(self.doc(), |e| &e.doc);
             // With 「重ねる」: what is left of the passes, as one step.
             let punch = rec.punch.is_some();
-            let added = keys_in::add_keys(base, track, recorded, rec.overdub, punch);
+            let replay = rec.replay.then(|| self.is_kit(track));
+            let added = keys_in::add_keys(base, track, recorded, rec.overdub, replay, punch);
             if let Ok((e, added)) = added {
                 pick = Some(added.clip);
                 shown = Some(added.active as u32 + 1);
@@ -2057,6 +2077,7 @@ impl Play {
     /// Takes effect at the next pass of a loop recording going on, else at the next recording.
     pub fn set_overdub(&mut self, on: bool) {
         self.overdub = on;
+        self.replay &= !on;
     }
 
     /// Called now and then while moving. In a loop recording, a pass is over once it is no
@@ -2082,7 +2103,9 @@ impl Play {
         let Some(rec) = &self.rec else {
             return;
         };
-        if !rec.overdub || rec.ahead.as_ref().is_some_and(|(lap, _)| *lap >= h.lap) {
+        // With 「弾き直し」 the next pass does not hold every note of this one: nothing is
+        // sent ahead, and the pass goes to the engine whole when it is over.
+        if !rec.overdub || rec.replay || rec.ahead.as_ref().is_some_and(|(lap, _)| *lap >= h.lap) {
             return;
         }
         let map = self.map();
@@ -2102,7 +2125,7 @@ impl Play {
         let mut doc: Option<Doc> = None;
         for take in recorder.close_laps(lap) {
             let on = doc.as_ref().unwrap_or(self.doc());
-            if let Ok((e, _)) = overdub_recording(on, track, take) {
+            if let Ok((e, _)) = replay::layer(on, track, take, None) {
                 doc = Some(e.doc);
             }
         }
@@ -2124,12 +2147,14 @@ impl Play {
         let Some(rec) = &mut self.rec else {
             return;
         };
-        let next = self.overdub && rec.punch.is_none();
+        let next = (self.overdub || self.replay) && rec.punch.is_none();
+        let next_replay = self.replay && next;
         let Some(track) = rec.track else {
             return;
         };
         rec.closed = upto + 1;
         let was = rec.overdub;
+        let was_replay = std::mem::replace(&mut rec.replay, next_replay);
         if !was && !next {
             return;
         }
@@ -2141,12 +2166,15 @@ impl Play {
         rec.overdub = next;
         let start = effects.len();
         if was {
+            let replay = was_replay.then(|| self.is_kit(track));
             for take in takes {
-                if let Ok((e, added)) = overdub_recording(self.doc(), track, take) {
+                if let Ok((e, added)) = replay::layer(self.doc(), track, take, replay) {
                     self.apply_pass(e, added, effects);
                 }
             }
-            self.grow_instead(start, ahead, effects);
+            if !was_replay {
+                self.grow_instead(start, ahead, effects);
+            }
         } else if !takes.is_empty() {
             let active = takes.len() - 1;
             if let Ok((e, added)) = edit::add_recording(self.doc(), track, takes, active) {
@@ -2492,6 +2520,10 @@ impl Play {
             // The model's (`state/reference.rs`).
             reference: meloet_protocol::ReferenceView::default(),
             recording_keys: self.recording_keys_view(),
+            replay: meloet_protocol::ReplayModeView {
+                on: self.replay,
+                can_put_played: self.can_replay_played(),
+            },
         }
     }
 
@@ -2541,6 +2573,7 @@ impl Play {
             compare: self.take_compare_view(),
             grooves: self.grooves_view(),
             habit: self.habit_view(),
+            replay: self.replay_view(),
         }
     }
 
@@ -3315,6 +3348,8 @@ pub(crate) mod retake;
 mod habit;
 // round 14 F5
 pub(crate) mod macros;
+// round 14 N2
+mod replay;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

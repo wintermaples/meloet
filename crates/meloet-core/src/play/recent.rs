@@ -13,8 +13,8 @@
 
 use std::collections::VecDeque;
 
-use meloet_model::edit::{self, Edit, EditError, RecordingAdded};
-use meloet_model::record::{HeldControls, RecEvent, RecEventKind, Recorder, overdub_recording};
+use meloet_model::edit;
+use meloet_model::record::{HeldControls, RecEvent, RecEventKind, Recorded, Recorder};
 use meloet_model::song::{CC_MODULATION, CC_SUSTAIN};
 use meloet_model::{StepKind, TICKS_PER_QUARTER, TickRange, TrackId};
 use meloet_protocol::StatusMessage;
@@ -184,6 +184,14 @@ impl Recent {
 
     pub fn forget(&mut self) {
         self.phrase = None;
+    }
+
+    /// Whether a phrase with a key press, played along with the song, waits for `track`:
+    /// `Some(true)` once it is over (nothing more comes into it).
+    pub fn played_along(&self, track: Option<TrackId>) -> Option<bool> {
+        (self.phrase.as_ref())
+            .filter(|p| p.notes > 0 && p.playing && Some(p.track) == track)
+            .map(|p| p.closed)
     }
 
     /// Keys went by that were not said here (a recording took them, no stream ran): what is
@@ -451,15 +459,43 @@ impl Play {
     /// 「さっきのを残す」: the phrase becomes a clip on the keys target track, as a recording
     /// does, and is forgotten. Returns the notice to show.
     pub fn keep_played(&mut self, effects: &mut Vec<Effect>) -> Option<StatusMessage> {
+        self.keep_played_as(false, effects)
+    }
+
+    /// `replay`: as a recording with 「弾き直し」 on, whatever the transport band says.
+    pub(super) fn keep_played_as(
+        &mut self,
+        replay: bool,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
         if self.busy() {
             return None;
         }
         let track = self.song.keys_target()?;
         self.recent_follow_target();
         let nothing = Some(StatusMessage::NothingToKeep);
-        let Some(phrase) = self.recent.phrase.take().filter(|p| p.notes > 0) else {
+        let recorded = self.recent_recorded();
+        self.recent.phrase = None;
+        let Some(recorded) = recorded else {
             return nothing;
         };
+        let replay = (replay || self.replay).then(|| self.is_kit(track));
+        let added = if self.overdub || replay.is_some() {
+            super::replay::layer_takes(self.doc(), track, recorded.takes, replay)
+        } else {
+            edit::add_recording(self.doc(), track, recorded.takes, recorded.active)
+        };
+        let (mut e, added) = added.ok()?;
+        if let StepKind::Record { track, clip, takes } = e.step {
+            e.step = StepKind::KeepPlayed { track, clip, takes };
+        }
+        self.apply_selecting(e, None, Some(ClipPick::one(added.clip)), effects);
+        None
+    }
+
+    /// The phrase that waits, as the recorder gives it: a take for each pass.
+    pub(super) fn recent_recorded(&self) -> Option<Recorded> {
+        let phrase = self.recent.phrase.as_ref().filter(|p| p.notes > 0)?;
         let map = self.map();
         // A phrase played while the song stood still starts at the head of the play line's
         // bar and runs at the tempo there, whatever the map does after it.
@@ -498,27 +534,7 @@ impl Play {
             .fold(end, i64::max)
             .max(pass_start as i64 + 1);
         let stop = map.bar_at_or_after(reach as u64) as i64;
-        let Some(recorded) = recorder.finish(stop, lap) else {
-            return nothing;
-        };
-        let added = if self.overdub {
-            let mut done: Option<(Edit, RecordingAdded)> = None;
-            for take in recorded.takes {
-                let on = done.as_ref().map_or(self.doc(), |(e, _)| &e.doc);
-                if let Ok(d) = overdub_recording(on, track, take) {
-                    done = Some(d);
-                }
-            }
-            done.ok_or(EditError::NoTakes)
-        } else {
-            edit::add_recording(self.doc(), track, recorded.takes, recorded.active)
-        };
-        let (mut e, added) = added.ok()?;
-        if let StepKind::Record { track, clip, takes } = e.step {
-            e.step = StepKind::KeepPlayed { track, clip, takes };
-        }
-        self.apply_selecting(e, None, Some(ClipPick::one(added.clip)), effects);
-        None
+        recorder.finish(stop, lap)
     }
 }
 

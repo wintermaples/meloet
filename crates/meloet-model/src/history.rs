@@ -943,6 +943,13 @@ pub enum StepKind {
         track: TrackId,
         on: bool,
     },
+    // round 14 N2
+    /// 「弾き直し」: what was played went into the shown take of `clip` in place of the old
+    /// notes it replays; no take added.
+    Replay {
+        track: TrackId,
+        clip: ClipId,
+    },
 }
 
 #[derive(Debug, Clone)]

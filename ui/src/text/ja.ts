@@ -4151,6 +4151,48 @@ export const texts = {
   "pedal.fix": e("直す（{count} か所）", "builder:2026-12-01", { count: "2" }),
   // round 14 O2 (to ask): the proposal card's picture.
   "pedal.note": e("動かすのは、見つけた所のペダルだけ。弾いたままのテイクは残る。", "builder:2026-12-01"),
+  // round 14 E12 (to ask): the toggle of the piano roll's toolbar (the card's 「耳コピ台」, shortened).
+  "ear.toggle": e("耳コピ", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.toggleTip": e("耳コピは、鍵盤のトラックのピアノロールで使えます", "builder:2026-12-01"),
+  // round 14 E12 (to ask): the ▾ of what is listened to, and the heading of its list.
+  "ear.source": e("聞く音", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.sourceReference": e("参考曲 ・ {name}", "builder:2026-12-01", { name: "好きな曲.flac" }),
+  // round 14 E12 (to ask)
+  "ear.sourceNone": e("なし", "builder:2026-12-01"),
+  // round 14 E12 (to ask): ▶ and ■ of the desk.
+  "ear.play": e("ゆっくり聞く", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.stop": e("止める", "builder:2026-12-01"),
+  // round 14 E12 (to ask): the ▾ of the speed, and the heading of its list.
+  "ear.speed": e("速さ", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.speedValue": e("{percent} %", "builder:2026-12-01", { percent: "75" }),
+  // round 14 E12 (to ask): the card says 「低い所だけ聞く／真ん中だけ聞く」.
+  "ear.focusAll": e("全部聞く", "builder:2026-12-01"),
+  "ear.focusLow": e("低い所だけ聞く", "user:2026-11-29"),
+  "ear.focusMiddle": e("真ん中だけ聞く", "user:2026-11-29"),
+  // round 14 E12 (to ask)
+  "ear.focusLowTip": e("300 Hz より下だけを聞きます。ベースの音を拾うときに", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.focusMiddleTip": e("200 Hz から 3 kHz までだけを聞きます。メロディを拾うときに", "builder:2026-12-01"),
+  // round 14 E12 (to ask): what the desk says on its right.
+  "ear.noSource": e("参考曲か歌のトラックがあると聞けます", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.noRange": e("ルーラーをドラッグして、聞く所をループの範囲にしてください", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.tooLong": e("ループの範囲は {seconds} 秒までにしてください", "builder:2026-12-01", { seconds: "30" }),
+  // round 14 E12 (to ask)
+  "ear.noOutput": e("出力がないので聞けません", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.finding": e("音の高さをさがしています…", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.found": e("音 {count} 個 ・ 押すとノートになります", "builder:2026-12-01", { count: "12" }),
+  // round 14 E12 (to ask)
+  "ear.nothing": e("音の高さが見つかりませんでした", "builder:2026-12-01"),
+  // round 14 E12 (to ask)
+  "ear.unreadable": e("音のファイルが読めません", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

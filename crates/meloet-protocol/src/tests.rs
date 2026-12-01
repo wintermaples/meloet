@@ -354,6 +354,7 @@ pub(super) fn sample_state() -> AppState {
             habit: HabitView::default(),
             replay: None,
             pedal: crate::PedalFixView::default(),
+            ear: None,
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -1747,7 +1748,8 @@ fn state_json_is_camel_case_and_round_trips() {
                "grooves": {"choice": {"kind": "grid"}, "velocity": false, "builtin": [],
                            "stored": [], "parent": null},
                "habit": {"keep": false, "chart": null},
-               "pedal": {"spots": []}})
+               "pedal": {"spots": []},
+               "ear": null})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],

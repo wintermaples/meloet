@@ -46,6 +46,7 @@
   import * as G from "./geom";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
   import { comingAt, comingInBox, diffOfGoing, diffOfReplay, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
+  import { earKey, earLineTick, earNoteAt, earWriteCommand } from "./ear";
   import { pickedComing, setPickedComing } from "./takeCompare.svelte";
   import { addToTrail, emptyTrail, paintTrail, trailBox, type TrailPicture } from "./guideLine";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
@@ -372,6 +373,8 @@
   // ---- The voice of a vocal clip (round 13, V5): its blobs are chosen and dragged here, and no note is written ----
 
   const voiceMode = $derived(voice.view !== null && !liveMode);
+  /** Round 14 E12: the notes the ear-copy desk found, on the rows of keys (not over a voice, drum rows or what is being recorded). */
+  const earNotes = $derived(pr.ear && !drums && !voiceMode && !liveMode ? pr.ear.notes : null);
   let voiceVersion = $state(0);
   const voiceDrag = new VoiceDrag({
     layout: () => voice.layout,
@@ -563,6 +566,17 @@
         return;
       }
       if (!more && G.hitNote(n, g, p.x, p.y, 0)) setPickedComing(pr, []);
+    }
+    // Round 14 E12: a press on a note the ear-copy desk found, where no note of the shown take is, writes it (one step).
+    if (where === "notes" && earNotes && !busy && prView.tool !== "erase" && !G.hitNote(n, g, p.x, p.y, 0)) {
+      const found = earNoteAt(earNotes, g, p.x, p.y);
+      const command = found && earWriteCommand(found, n?.take.id ?? null, fixedOr100(app));
+      if (found && command) {
+        const sent = send(command);
+        if (command.type === "addNote" && command.take === null) awaitMadeClip(command.start, sent);
+        if (mayAudition()) audition.play([earKey(found.cents)], fixedOr100(app), msOf(found.end - found.start));
+        return;
+      }
     }
     if (where === "notes") drag.down(p.x, p.y, modsOf(e));
     else {
@@ -878,6 +892,7 @@
       chords: drums ? null : chordRows(timeline.chords.chords, -Infinity, Infinity),
       diff: diff ?? replayDiff,
       picked: pickedSet,
+      ear: earNotes && { notes: earNotes },
     };
     rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);
     untrack(() => {
@@ -1210,6 +1225,41 @@
     line.style.transform = `translateX(${px / dpr}px)`;
     line.style.visibility = px < 0 || px / dpr >= areaW ? "hidden" : "";
   }
+
+  // Round 14 E12: the line of the part the ear-copy desk plays, while it is heard (the song stands still then). It moves by the
+  // screen's clock from when a new `serial` came, as the play line does between telemetry readings.
+  let earLine = $state<HTMLElement | null>(null);
+  let earSince: { serial: number; at: number } | null = null;
+  let earDrawnPx = NaN;
+  function placeEarLine(tick: number | null): void {
+    const line = earLine;
+    if (!line) return;
+    if (tick === null) {
+      earDrawnPx = NaN;
+      if (line.style.visibility !== "hidden") line.style.visibility = "hidden";
+      return;
+    }
+    const dpr = metrics.dpr;
+    const px = Math.round((tick - prView.scrollTick) * ppt * dpr);
+    if (px === earDrawnPx) return;
+    earDrawnPx = px;
+    line.style.transform = `translateX(${px / dpr}px)`;
+    line.style.visibility = px < 0 || px / dpr >= areaW ? "hidden" : "visible";
+  }
+  const earHeard = $derived(pr.ear && pr.ear.playing && pr.ear.heardMs > 0 && earNotes !== null ? pr.ear : null);
+  $effect(() => {
+    const view = earHeard;
+    void earLine;
+    if (!view) {
+      earSince = null;
+      untrack(() => placeEarLine(null));
+      return;
+    }
+    if (earSince?.serial !== view.serial) earSince = { serial: view.serial, at: performance.now() + untrack(() => app.audio.latencyMs ?? 0) };
+    earDrawnPx = NaN;
+    const since = earSince.at;
+    return everyGlFrame(() => placeEarLine(earLineTick(view, map, performance.now() - since)));
+  });
 
   /** A pointer is held down in the piano roll: no page turn then (what is held would slip from under the pointer). */
   let pointerHeld = false;
@@ -1583,7 +1633,8 @@
         </div>
       {/if}
       <div class="play-line" class:rec={lineRec} bind:this={playLine}></div>
-      {#if shown.clip === null && !liveMode}
+      <div class="ear-line" bind:this={earLine} data-test="pr-ear-line"></div>
+      {#if shown.clip === null && !liveMode && !earNotes?.length}
         <div class="empty-hint" data-test="pr-empty-hint">
           <span class="strong">{t("pr.emptyTitle")}</span>
           <span
@@ -1891,6 +1942,17 @@
   }
   .play-line.rec {
     background: var(--color-rec);
+  }
+  .ear-line {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--line-hair);
+    background: var(--color-gray-10);
+    pointer-events: none;
+    z-index: 3;
+    visibility: hidden;
   }
   .notes :global([data-testid="hscrollbar"]) {
     z-index: 4;

@@ -823,6 +823,7 @@ impl Core {
                 typed: typed::TypedHands::default(),
                 reference_ticket: Arc::default(),
                 material_tickets: materials::MaterialTickets::default(),
+                ear_stop: None,
             };
             std::thread::Builder::new()
                 .name("meloet-core".into())
@@ -2768,6 +2769,9 @@ struct Worker {
     reference_ticket: Arc<std::sync::atomic::AtomicU64>,
     // round 14 X3
     material_tickets: materials::MaterialTickets,
+    // round 14 E12
+    /// Set when the part the ear-copy desk's thread works on is no longer wanted.
+    ear_stop: Option<Arc<AtomicBool>>,
 }
 
 /// The threads behind the plugins. Dropped when the core ends: scanning children are killed,
@@ -4070,6 +4074,8 @@ impl Worker {
                     } => self.scan_materials(ticket, folders, room),
                     Effect::PrepareMaterial { ticket, ask } => self.prepare_material(ticket, ask),
                     Effect::PlayMaterial(sound) => self.audio.play_material(sound),
+                    Effect::EarCopy { ticket, ask } => self.ear_copy(ticket, ask),
+                    Effect::PlayEarCopy(sound) => self.audio.play_ear_copy(sound),
                 }
             }
             if let Some(side) = &mut self.plugins {
@@ -4875,6 +4881,10 @@ fn steady_load(open: bool, permille: u32, last: Option<&Telemetry>) -> u16 {
 mod bounce;
 #[cfg(test)]
 mod bounce_tests;
+// round 14 E12
+mod earcopy;
+#[cfg(test)]
+mod earcopy_tests;
 mod export;
 #[cfg(test)]
 mod export_tests;

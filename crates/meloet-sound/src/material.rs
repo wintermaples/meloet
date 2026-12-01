@@ -70,6 +70,53 @@ impl Instrument for MaterialPlayer {
     }
 }
 
+/// Plays a [`MaterialSound`] again and again from its head (round 14 E12, the ear-copy
+/// desk), until it is reset. Keys and controllers are passed over.
+pub struct MaterialLoop {
+    sound: Arc<MaterialSound>,
+    at: usize,
+    stopped: bool,
+}
+
+impl MaterialLoop {
+    pub fn new(sound: Arc<MaterialSound>) -> MaterialLoop {
+        MaterialLoop {
+            sound,
+            at: 0,
+            stopped: false,
+        }
+    }
+}
+
+impl Instrument for MaterialLoop {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+
+    fn event(&mut self, _ev: InstrumentEvent) {}
+
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        let frames = left.len().min(right.len());
+        let sound = &*self.sound;
+        let end = sound.frames().min(sound.right.len());
+        let mut done = 0;
+        while !self.stopped && end > 0 && done < frames {
+            if self.at >= end {
+                self.at = 0;
+            }
+            let n = (end - self.at).min(frames - done);
+            left[done..done + n].copy_from_slice(&sound.left[self.at..self.at + n]);
+            right[done..done + n].copy_from_slice(&sound.right[self.at..self.at + n]);
+            self.at += n;
+            done += n;
+        }
+        left[done..frames].fill(0.0);
+        right[done..frames].fill(0.0);
+    }
+
+    fn reset(&mut self) {
+        self.stopped = true;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,6 +134,29 @@ mod tests {
         player.render(&mut l, &mut r);
         assert_eq!((l, r), ([4.0, 5.0, 0.0], [0.0; 3]));
         player.render(&mut l, &mut r);
+        assert_eq!((l, r), ([0.0; 3], [0.0; 3]));
+    }
+
+    #[test]
+    fn a_loop_starts_again_from_its_head_until_it_is_reset() {
+        let sound = Arc::new(MaterialSound::new(
+            vec![1.0, 2.0, 3.0],
+            vec![-1.0, -2.0, -3.0],
+        ));
+        let mut player = MaterialLoop::new(sound);
+        let (mut l, mut r) = ([9.0f32; 7], [9.0f32; 7]);
+        player.render(&mut l, &mut r);
+        assert_eq!(l, [1.0, 2.0, 3.0, 1.0, 2.0, 3.0, 1.0]);
+        assert_eq!(r, [-1.0, -2.0, -3.0, -1.0, -2.0, -3.0, -1.0]);
+        let (mut l, mut r) = ([9.0f32; 2], [9.0f32; 2]);
+        player.render(&mut l, &mut r);
+        assert_eq!(l, [2.0, 3.0]);
+        player.reset();
+        player.render(&mut l, &mut r);
+        assert_eq!((l, r), ([0.0; 2], [0.0; 2]));
+        let mut empty = MaterialLoop::new(Arc::new(MaterialSound::default()));
+        let (mut l, mut r) = ([9.0f32; 3], [9.0f32; 3]);
+        empty.render(&mut l, &mut r);
         assert_eq!((l, r), ([0.0; 3], [0.0; 3]));
     }
 

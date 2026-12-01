@@ -18,6 +18,7 @@ import type { Drag } from "./drag";
 import { draggedVelocity } from "./drag";
 import { eachNoteIn, keyToY, movedFrom, noteEnd, noteStart, rowColor, rowsShown, velocityStrength, type RollGeom, type Shown } from "./geom";
 import { paintGhosts, type GhostPicture } from "./ghosts";
+import { paintEar, type EarPicture } from "./ear";
 import { goingColor, paintComing, type NoteDiff } from "./noteDiff";
 import type { ChordRows } from "../timeline/chordLane";
 
@@ -65,6 +66,8 @@ export interface RollPicture {
   diff?: NoteDiff | null;
   /** The picked notes that come (`NoteDiff.ids`). */
   picked?: ReadonlySet<number> | null;
+  /** Round 14 E12: the notes the ear-copy desk found, under the notes (ear.ts). */
+  ear?: EarPicture | null;
 }
 
 const FRAME: ColorName = "color.gray.7";
@@ -342,6 +345,7 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
   const to = g.scrollTick + g.width / g.ppt;
   gridLines(out, box, p, X, box.y1);
   if (p.ghosts) paintGhosts(out, box, g, p.ghosts, noteH, dpr);
+  if (p.ear) paintEar(out, box, g, p.ear, noteH, dpr);
 
   const rowTop = (key: number) => Math.round(Y(key));
   const noteFrame = (x0: number, x1: number, y: number, color: ColorName) =>

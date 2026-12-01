@@ -10,6 +10,8 @@ pub mod ai;
 pub mod analysis;
 pub mod audiofiles;
 mod catalog;
+// round 14 E12
+pub mod earcopy;
 pub mod export;
 mod hub;
 mod instruments;

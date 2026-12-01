@@ -57,6 +57,7 @@ fn the_switch_is_in_the_piano_roll_view() {
         habit: crate::HabitView::default(),
         replay: None,
         pedal: crate::PedalFixView::default(),
+        ear: None,
     };
     let json = serde_json::to_value(&view).unwrap();
     assert_eq!(json["stepInput"], json!(true));

@@ -2581,6 +2581,8 @@ impl Play {
             habit: self.habit_view(),
             replay: self.replay_view(),
             pedal: self.pedal_view(),
+            // round 14 E12: the model's (`state/earcopy.rs`).
+            ear: None,
         }
     }
 

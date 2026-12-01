@@ -75,6 +75,11 @@ impl Play {
         self.audio.making = jobs;
     }
 
+    /// Round 14 E12: the audio of the clip `clip` is being made or waits to be.
+    pub fn audio_being_made(&self, clip: u32) -> bool {
+        self.audio.making.iter().any(|j| j.clip == clip)
+    }
+
     /// Returns whether the clips look different now.
     pub fn audio_news(&mut self, news: AudioNews) -> bool {
         let book = &mut self.audio;

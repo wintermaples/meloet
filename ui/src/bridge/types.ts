@@ -461,3 +461,15 @@ export type { ReplayGoing } from "./generated/ReplayGoing";
 export type { ReplayModeView } from "./generated/ReplayModeView";
 export type { ReplayNote } from "./generated/ReplayNote";
 export type { ReplayView } from "./generated/ReplayView";
+// Round 14 E12
+export type { EarCopyView } from "./generated/EarCopyView";
+export type { EarFocus } from "./generated/EarFocus";
+export type { EarNoteView } from "./generated/EarNoteView";
+export type { EarSource } from "./generated/EarSource";
+export type { EarSourceView } from "./generated/EarSourceView";
+export type { EarState } from "./generated/EarState";
+/** The same numbers as in crates/meloet-protocol/src/r14_e12.rs. */
+export const EAR_SPEED_LEAST = 50;
+export const EAR_SPEED_MOST = 100;
+export const EAR_SPEED_START = 75;
+export const EAR_MOST_S = 30;

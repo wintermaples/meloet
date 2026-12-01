@@ -4601,7 +4601,15 @@ impl Mix<'_> {
                 track.voice_fx.as_deref_mut(),
                 &self.ctx,
             ),
-            (None, Some(instrument)) if !full => instrument.render(left, right),
+            (None, Some(instrument)) if !full => {
+                if self.skip_silence && instrument.resting() {
+                    instrument.rest(frames);
+                    left.fill(0.0);
+                    right.fill(0.0);
+                } else {
+                    instrument.render(left, right);
+                }
+            }
             (None, None)
                 if !(fading || baked || track.clips.is_active() && !track.frozen.known) =>
             {

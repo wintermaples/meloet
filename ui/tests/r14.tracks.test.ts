@@ -155,6 +155,48 @@ describe("the meters of many tracks", () => {
     engine.destroy();
   });
 
+  it("a meter in content that content-visibility skips is not measured (that would lay the content out again); once it shows, it is", () => {
+    const { frame } = fakePage();
+    const { meters, measured } = heads(20);
+    // The strips of the first 10 show; the others are skipped until the page shows them.
+    let shown = (i: number) => i < 10;
+    meters.forEach((el, i) => (el.checkVisibility = () => shown(i)));
+    const engine = new Engine();
+    engine.setTracks(meters.map((_, i) => i + 1));
+    frame();
+    expect(measured).toEqual(meters.map((_, i) => (shown(i) ? 1 : 0)));
+    // Two more strips come into view; the IntersectionObserver says so, with nothing else changing.
+    shown = (i: number) => i < 12;
+    FakeSeen.last!.show((el) => shown(meters.indexOf(el as HTMLDivElement)));
+    frame();
+    expect(measured).toEqual(meters.map((_, i) => (i < 10 ? 2 : shown(i) ? 1 : 0)));
+    engine.destroy();
+  });
+
+  it("a meter skipped while the page says it shows (a box just made or moved) is looked at again in the next frames, a few times only", () => {
+    const { frame } = fakePage();
+    const { meters, measured } = heads(3);
+    let skipping = true;
+    let looked = 0;
+    meters.forEach((el) => (el.checkVisibility = () => (looked++, !skipping)));
+    const engine = new Engine();
+    engine.setTracks([1, 2, 3]);
+    frame();
+    frame();
+    expect(measured).toEqual([0, 0, 0]);
+    // The page has looked at the strips: the next frame measures them, with nothing else changing.
+    skipping = false;
+    frame();
+    expect(measured).toEqual([1, 1, 1]);
+    // Skipped for good (the page never says): the first frame and 3 more look, then no frame is asked for.
+    skipping = true;
+    engine.onTelemetry(decodeTelemetry(encodeTelemetry({}, 1, 0, 3)));
+    looked = 0;
+    for (let i = 0; i < 8; i++) frame();
+    expect(looked).toBe(3 * 4);
+    engine.destroy();
+  });
+
   it("past that, only the meters that show are measured and drawn; one that scrolls in comes back", () => {
     const { frame } = fakePage();
     const n = MAX_TRACKS;

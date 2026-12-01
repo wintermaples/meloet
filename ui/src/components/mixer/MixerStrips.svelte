@@ -33,7 +33,7 @@
   import { returnEffectName, stripName } from "./stripName";
   import VScrollbar from "./VScrollbar.svelte";
   import { metrics } from "../metrics.svelte";
-  import { inView, MANY_TRACKS, runsNear } from "../manyTracks";
+  import { inView, MANY_TRACKS, runsKept, type Run } from "../manyTracks";
 
   const app = $derived(current.state!);
   const song = $derived(app.song);
@@ -233,8 +233,7 @@
   });
 
   // ---- More tracks than the speed is promised for (docs/architecture.md 27-1): only the track and folder strips near the view are built ----
-  // Each strip has content-visibility: auto, and measuring a meter in a strip WebKit skipped lays out the whole row again: building every
-  // strip costs the square of their count. The strips have one width, so an empty box stands for each run of strips left out.
+  // Building every strip of 1024 tracks takes the page long. The strips have one width, so an empty box stands for each run of strips left out.
 
   type Lined = { kind: "track"; key: string; track: TrackView } | { kind: "folder"; key: string; folder: FolderView; i: number };
   const lined = $derived<Lined[]>([
@@ -254,10 +253,11 @@
   let held = $state<string | null>(null);
   let focused = $state<string | null>(null);
   const stripOf = (target: EventTarget | null) => (target instanceof Element ? (target.closest("[data-strip]")?.getAttribute("data-strip") ?? null) : null);
+  const entries = new WeakMap<Lined, Run<Lined>>();
   const built = $derived.by(() => {
     if (!many) return lined.map((item, at) => ({ kind: "one" as const, at, item }));
     const keep = lined.flatMap((l, at) => (l.key === held || l.key === focused ? [at] : []));
-    return runsNear(lined, nearFrom, nearTo, keep);
+    return runsKept(lined, nearFrom, nearTo, keep, entries);
   });
 </script>
 

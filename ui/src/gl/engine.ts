@@ -56,6 +56,8 @@ interface Slot {
   vy1: number;
   /** A meter: the page shows its box (`seenBy`). Always true where the page cannot tell. */
   seen: boolean;
+  /** Frames in a row this meter was left out as skipped while `seen`. */
+  waits: number;
 }
 
 /**
@@ -160,6 +162,12 @@ export class Engine {
     this.invalidate();
   };
   private readonly sizes = new ResizeObserver(this.again);
+  /** The boxes that scrolled since the last frame. */
+  private readonly scrollers = new Set<EventTarget>();
+  private readonly scrolledBy = (e: globalThis.Event) => {
+    if (e.target) this.scrollers.add(e.target);
+    this.again();
+  };
   private readonly stop: (() => void)[] = [];
   /** The boxes of the `data-gl-clip` elements, measured once a frame. */
   private readonly clips = new Map<HTMLElement, DOMRect>();
@@ -175,11 +183,14 @@ export class Engine {
           const changed = new Set<Region>();
           for (const e of entries) {
             const s = this.slots.get(e.target as HTMLElement);
-            if (!s || s.seen === e.isIntersecting) continue;
+            if (!s) continue;
+            const was = s.seen;
             s.seen = e.isIntersecting;
-            if (s.region) changed.add(s.region);
+            s.waits = 0;
+            // A meter left out while its strip was skipped (`skipped`) is measured once it shows.
+            if (s.region && (was !== s.seen || (s.seen && s.vx1 <= s.vx0))) changed.add(s.region);
           }
-          for (const r of changed) if (meterCount(r) > MANY_METERS) r.dirty = r.urgent = true;
+          for (const r of changed) r.dirty = r.urgent = true;
           if (changed.size > 0) this.invalidate();
         });
 
@@ -187,10 +198,10 @@ export class Engine {
     const scrolled = { capture: true, passive: true } as const;
     addEventListener("resize", this.again);
     // A scroll moves slots without changing any size.
-    document.addEventListener("scroll", this.again, scrolled);
+    document.addEventListener("scroll", this.scrolledBy, scrolled);
     this.stop.push(
       () => removeEventListener("resize", this.again),
-      () => document.removeEventListener("scroll", this.again, scrolled),
+      () => document.removeEventListener("scroll", this.scrolledBy, scrolled),
       watchFrames(() => this.invalidate()),
       watchSlots({
         attach: (node, slot) => this.attach(node, slot),
@@ -230,7 +241,7 @@ export class Engine {
   }
 
   private attach(node: HTMLElement, slot: GlSlot): void {
-    const s: Slot = { node, slot, region: null, x0: 0, y0: 0, x1: 0, y1: 0, clip: null, vx0: 0, vy0: 0, vx1: 0, vy1: 0, seen: true };
+    const s: Slot = { node, slot, region: null, x0: 0, y0: 0, x1: 0, y1: 0, clip: null, vx0: 0, vy0: 0, vx1: 0, vy1: 0, seen: true, waits: 0 };
     this.slots.set(node, s);
     this.pending.add(s);
     this.sizes.observe(node);
@@ -416,6 +427,11 @@ export class Engine {
 
     // All the measuring first, then all the writing, so the page is laid out once.
     const due = new Map<Region, DOMRect>();
+    /**
+     * Regions with a meter left out as skipped while the page says it shows: a box just made or moved is skipped until the
+     * page has looked at it, and nothing else may tell when that is. Measured again in the next frames, a few times.
+     */
+    const unsure = new Set<Region>();
     const take = (r: Region) => {
       r.lastMs = now;
       r.whole = r.urgent || r.mustDraw;
@@ -425,10 +441,14 @@ export class Engine {
       this.clips.clear();
       const shownOnly = this.seenBy !== null && meterCount(r) > MANY_METERS;
       for (const s of r.slots) {
-        if (shownOnly && !s.seen && s.slot.kind === "meter") {
+        if (s.slot.kind === "meter" && ((shownOnly && !s.seen) || skipped(s.node))) {
           s.vx1 = s.vx0;
           s.vy1 = s.vy0;
-        } else measure(s, dpr, this.clips);
+          if (s.seen && ++s.waits <= WAITS) unsure.add(r);
+        } else {
+          s.waits = 0;
+          measure(s, dpr, this.clips);
+        }
       }
     };
     let held = false;
@@ -465,9 +485,14 @@ export class Engine {
     if (p) p.measureMs = performance.now() - t;
     const shown = new Set<RegionName>();
     for (const [r] of due) if (r.tiles.length > 0 ? this.drawTiles(r, now, dpr, p) : this.draw(r, now, dpr, p)) shown.add(r.name);
+    // A region whose box scrolled is painted whole by the page anyway: its partner would only make the page paint the
+    // rectangle around both (most of the window) every frame of the scroll.
+    const scrolled = new Set<RegionName>();
+    for (const [r] of due) if (this.scrollers.has(r.host)) scrolled.add(r.name);
+    this.scrollers.clear();
     for (const name of shown) {
       const partner = SHOWN_WITH[name];
-      if (!partner || shown.has(partner)) continue;
+      if (!partner || shown.has(partner) || scrolled.has(name)) continue;
       for (const r of this.regions.values()) {
         if (r.name !== partner) continue;
         r.mustDraw = true;
@@ -477,7 +502,8 @@ export class Engine {
 
     this.onFrame?.(ts);
     if (falling) this.touch("meter");
-    if (moving || held) this.invalidate();
+    for (const r of unsure) r.dirty = true;
+    if (moving || held || unsure.size > 0) this.invalidate();
     clearTimeout(this.clipTimer);
     const clipEnd = this.levels.nextClipEnd(now);
     if (clipEnd !== null) this.clipTimer = window.setTimeout(() => this.touch("meter"), clipEnd - now + 1);
@@ -563,7 +589,7 @@ export class Engine {
     let highest = 0;
     r.tiles.forEach((tile, i) => {
       // Page order, as in the canvas of a region without tiles.
-      tile.slots = r.slots.filter((s) => s.vx1 > x0 && s.vx0 < right && s.vy1 > y0 && s.vy0 < bottom && runOf(s) === i);
+      tile.slots = r.slots.filter((s) => s.vx1 > s.vx0 && s.vy1 > s.vy0 && s.vx1 > x0 && s.vx0 < right && s.vy1 > y0 && s.vy0 < bottom && runOf(s) === i);
       let tx0 = Infinity;
       let ty0 = Infinity;
       let tx1 = -Infinity;
@@ -799,6 +825,8 @@ export class Engine {
 }
 
 const SILENT = { length: 0, clipped: false } as const;
+/** Frames a meter left out as skipped while it shows is measured again (`unsure` in the frame). */
+const WAITS = 3;
 /** How early a frame may come for a region drawn below 60 Hz (a frame of 60 Hz is 16.7 ms). */
 const SLACK_MS = 4;
 
@@ -841,6 +869,15 @@ function put(canvas: HTMLCanvasElement, h: HTMLElement, host: DOMRect, x0: numbe
   style.top = `${y0 / dpr - host.top - h.clientTop + h.scrollTop}px`;
   style.width = `${width / dpr}px`;
   style.height = `${height / dpr}px`;
+}
+
+/**
+ * The node is inside a box whose content `content-visibility: auto` skips (a mixer strip out of view, or one just made,
+ * until the page has looked at it). Measuring it would lay out that box and the whole row around it again, once for every
+ * such meter. It does not show, so it is left out until the page shows it.
+ */
+function skipped(node: HTMLElement): boolean {
+  return typeof node.checkVisibility === "function" && !node.checkVisibility({ contentVisibilityAuto: true });
 }
 
 function meterCount(r: Region): number {

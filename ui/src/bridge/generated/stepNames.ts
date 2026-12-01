@@ -179,5 +179,7 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "addEqBand",
   "removeEqBand",
   "addTrackFromTemplate",
-  "putEffectChain"
+  "putEffectChain",
+  "takeFromTake",
+  "medianTake"
 ];

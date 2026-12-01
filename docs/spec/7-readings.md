@@ -1761,3 +1761,30 @@ The card: 「トラックの構成（音源・エフェクトの並びと値・�
 | Wording (to ask) | 「雛形から新しい曲」 (`menu.newSongFromTemplate`), 「雛形からトラックを足す」 (`menu.addTrackFromTemplate`, also the step `addTrackFromTemplate`), 「雛形を消す」 (`menu.deleteTemplate`), 「エフェクトの並びを残す…」 (`insert.keepChain`), 「残した並びを入れる」 (`insert.putChain`), the headings 「曲」 「トラック」 「エフェクトの並び」 (`template.kind*`), 「雛形の名前」 (`template.nameLabel`, for the screen reader), 「「{name}」を雛形として残しました」 (`msg.templateKept`), 「エフェクトの空きが {effects} つないので、並びを入れられません」 (`msg.chainDoesNotFit`), the step 「エフェクトの並びを入れる」 (`putEffectChain`). 「まだありません」 (`menu.noTemplates`) is the words of 「最近ひらいた曲 ▸」 (user:2026-11-23). | builder:2026-12-01 |
 | Looks | Menu rows and the one-field name box of the mute sets; no new color or size. | the developers' decision |
 | Not done | Renaming a template; templates in the shelf; the AI link's tools; asking the plugins for their states as the template is kept; the fake does not add tracks, put chains or make songs. | — |
+
+
+
+### R8 Keys takes compared note by note
+
+The card: 「ピアノロールで 2 つのテイクを重ねて見せ、「片方にしかない音」「位置がずれた音」「強さが違う音」を形（枠・うすさ）で分ける。違う音を選んで「こちらをもらう」で、今のテイクに 1 ステップで入れる（左手はテイク 2、右手の 3 拍目だけテイク 4）。「真ん中をとる」は、何回かのテイクからノートごとに位置・長さ・強さの中央の値をとり、半分より多くのテイクにある音だけを残した新しいテイクを作る。」 Its sample: 「1 ピアノ ・ テイク 2」, 「テイク 4 とくらべる」 (on), 「こちらをもらう」, 「真ん中をとる…」, 「違う音 5 個」, and under it 「だいだい色は今のテイク。白い枠はテイク 4 にしかない音、点線は位置がずれた音、うすい音は今のテイクにしかない音。」 Nothing of it is in the mocks.
+
+| What | Reading or text | Source |
+|---|---|---|
+| Where the parts are | A row of its own under the row of the chords, only for a clip of notes with two takes or more. It takes 24 from the note area (two rows of keys) while it is there; 「Adding up the piano roll height」 of spec 3 does not count it. | the developers' decision (to ask: the tool row has no room; the other way is to put the parts in a list of the take tag 「テイク 2 / 4」) |
+| The same played note | Same key, starts within a 32nd note (240 ticks), in order, the nearest pairing in all. In ticks, not ms: the takes of a clip are at the same place of the song, so the tempo is the same for both. A note later than a 32nd counts as another note (one that goes and one that comes). | the developers' decision (to ask: the width) |
+| 「位置がずれた音」 | The starts are a 64th note (120 ticks, 31 ms at 120) or more apart. Below that, played notes always differ a little and every note would be marked. | the developers' decision (to ask: the width) |
+| 「強さが違う音」 | The velocities are 16 or more apart. Its form is not in the sample: a white frame over the note. | the developers' decision (to ask) |
+| Length | A length that differs is not marked by itself (two played takes never have the same lengths); a note that comes brings its length. | the developers' decision |
+| 「こちらをもらう」 on a note only the shown take has | It is removed: where the selection is, the shown take becomes as the other take is (the card: 「右手の 3 拍目だけテイク 4」). | the developers' reading of the card (to ask) |
+| 「こちらをもらう」 on a note that does not differ enough to be marked | It still gets the other take's start, length and velocity when it is selected. | the developers' decision |
+| Picking a frame | A press with the select tool where no note of the shown take is; the box picks frames too. Frames picked are the screen's (Rust holds the selection of the shown take), and are let go when either take is another. | the developers' decision |
+| 「真ん中をとる」 makes a new take | Added at the end of the clip's takes and shown; the rule 「the number of takes does not grow」 is for edits of notes, and this makes a take as a recording does. | the developers' reading of 「新しいテイクを作る」 |
+| Which takes | A list with every take taken at first (the 「…」 of the sample); two or more. | the developers' decision |
+| 「半分より多く」 | Strictly more than half: of two takes both, of four takes three. | the card |
+| The middle of an even number | The mean of the two in the middle, rounded down. | the developers' decision |
+| Control points of the new take (pedal, bend) | Those of the take shown before; a middle of pedal moves is not made. | the developers' decision (to ask) |
+| Drums | The same rules; frames are squares, and a note at another place has a whole frame as its square is small. | the developers' decision |
+| Wording from the card | 「こちらをもらう」 (`takes.takeThese`), 「真ん中をとる…」 (`takes.median`). | user:2026-11-29 |
+| Wording (to ask) | 「テイク {take} とくらべる」 (`takes.compare`), 「違う音 {count} 個」 (`takes.differ`), 「白い枠はテイク {take} にしかない音、点線は位置がずれた音、うすい音は今のテイクにしかない音です。」 (`takes.differTip`; these three after the card's sample), 「くらべるテイク」 (`takes.compareWith`), 「くらべているテイクの音を、選んだところだけ今のテイクに入れます。ノートか白い枠を選ぶと使えます。」 (`takes.takeTheseTip`), 「真ん中をとるテイク」 (`takes.medianHeading`), 「{count} 個のテイクから作る」 (`takes.medianMake`), the step names 「ほかのテイクからもらう」 (`takeFromTake`) and 「テイクの真ん中をとる」 (`medianTake`). | builder:2026-12-01 |
+| Looks (to ask) | The frames `color.gray.10`, `line.hair` wide; dashes 3 px with gaps of 2 px; a picked frame as a selected note (`color.gray.10` with a `color.accent.ink` frame); a note that goes at 40 % of its colors over `color.gray.1` (the sample's opacity .4; the renderer paints without see-through, so the colors are mixed). The row as the row of the chords (`color.gray.3`, `size.row`). | the card's sample; the developers' decision |
+| Not done | Comparing with more than one take at once; hearing the other take; keys for the three parts and rows in the menu and the command palette; AI tools; the velocity lane and the note list do not show what differs; undo in the fake. | — |

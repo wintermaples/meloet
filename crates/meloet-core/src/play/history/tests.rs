@@ -414,6 +414,8 @@ fn every_step_kind() -> Vec<StepKind> {
         PutEffectChain {
             strip: StripId::Master,
         },
+        TakeFromTake { clip, count: 2 },
+        MedianTake { clip, takes: 3 },
     ];
     for kind in &all {
         match kind {
@@ -602,7 +604,9 @@ fn every_step_kind() -> Vec<StepKind> {
             | AddEqBand { .. }
             | RemoveEqBand { .. }
             | AddTrackFromTemplate { .. }
-            | PutEffectChain { .. } => {}
+            | PutEffectChain { .. }
+            | TakeFromTake { .. }
+            | MedianTake { .. } => {}
         }
     }
     all

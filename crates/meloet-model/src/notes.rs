@@ -1038,6 +1038,11 @@ pub use bulk::{
     RANDOM_AMOUNT, SCALE_PERCENT, legato, ramp_velocity, random_delta, random_velocity,
     scale_velocity, splitmix64,
 };
+mod keycomp;
+pub use keycomp::{
+    Compared, Heard, MATCH_WINDOW, MOVED_TICKS, TakePair, VELOCITY_STEP, compare, heard,
+    match_notes, match_starts, median_notes, median_take, take_from,
+};
 mod shape;
 pub use shape::{
     JITTER_MS, STRUM_MS, STRUM_TOGETHER, StrumFrom, jitter_starts, mirror_keys, reverse_starts,

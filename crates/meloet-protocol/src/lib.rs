@@ -62,6 +62,7 @@ mod r14_m10;
 mod r14_m11;
 mod r14_r2;
 mod r14_r4;
+mod r14_r8;
 // round 14 M1
 mod r14_m1;
 // round 14 M7
@@ -177,6 +178,7 @@ pub use r14_r5::{
     EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
     LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
 };
+pub use r14_r8::{TakeCompareView, TakePairView};
 pub use r14_unadd::{AddedFileRef, UnaddAskView, UnaddView};
 pub use r14_x3::{
     MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
@@ -2723,6 +2725,39 @@ pub enum Command {
     DeleteTemplate {
         id: u32,
     },
+    // round 14 R8: keys takes compared note by note (`crate::r14_r8`).
+    /// 「テイク N とくらべる」: the piano roll shows the take of number `number` (from 1) of
+    /// the keys clip `clip` over the shown take (`PianoRollView::compare`); `None` ends it.
+    /// Not a step, not saved. Nothing for a clip the piano roll does not show, a vocal clip,
+    /// the shown take's own number and a number the clip does not have. It ends by itself when
+    /// the take compared with is gone or becomes the shown one.
+    CompareTake {
+        clip: u32,
+        number: Option<u32>,
+    },
+    /// 「こちらをもらう」: where the picked notes are, the shown take `take` becomes as the
+    /// take `other` (its id) of the same clip is. `mine` are indexes in the shown take,
+    /// `theirs` in the other take: a note both have gets the other's start, length and
+    /// velocity; a note only the other has is added; a note only the shown take has goes.
+    /// One step (`StepName::TakeFromTake`), a new take in place of the shown one as for every
+    /// edit of notes; the notes that came are selected. Nothing for an old `take`, an `other`
+    /// that is not a take of the clip, an index past the end, or when nothing would change.
+    TakeFromTake {
+        take: u32,
+        other: u32,
+        mine: Vec<u32>,
+        theirs: Vec<u32>,
+    },
+    /// 「真ん中をとる」: a new take at the end of the takes of the clip that shows `take`,
+    /// made of its takes of the numbers `numbers` (from 1, two or more): each note more than
+    /// half of them played, with the median start, length and velocity. The clip shows it;
+    /// the takes it was made from stay. One step (`StepName::MedianTake`). Nothing for an old
+    /// `take`, a number the clip does not have, fewer than two takes, or when no note is in
+    /// more than half of them.
+    MedianTake {
+        take: u32,
+        numbers: Vec<u32>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3934,6 +3969,9 @@ pub struct PianoRollView {
     // round 13 W4
     /// W4 「1 音ずつ」 is on (`Command::SetStepInput`).
     pub step_input: bool,
+    // round 14 R8
+    /// The take the shown take is compared with (`Command::CompareTake`), and what differs.
+    pub compare: Option<TakeCompareView>,
 }
 
 /// `[start, end)`.

@@ -279,6 +279,12 @@ BOARDS = {
     "r14R4": None,
     # Round 14 R2: the list of 「ハモリを作る…」 open in the piano roll's panel of a vocal clip.
     "r14R2": None,
+    # Round 14 R8: keys takes compared note by note (take 2 against take 4), the row alone, and the list of 「真ん中をとる…」.
+    "r14R8": None,
+    "r14R8Off": None,
+    "r14R8Median": None,
+    "r14R8Pick": None,
+    "r14R8Taken": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -653,6 +659,21 @@ const r = area.getBoundingClientRect();
 for (const type of ["pointerdown", "pointerup"]) {
   area.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: r.left + 182, clientY: r.top + 115 }));
 }
+await new Promise((r) => setTimeout(r, 300));
+"""
+
+# Round 14 R8: presses the white frame of the scene r14R8 at C5 (a note only take 4 has), so it is picked; then the given lines.
+PRESS_COMING = """
+const area = document.querySelector(".notes > .area");
+const r = area.getBoundingClientRect();
+for (const type of ["pointerdown", "pointerup"]) {
+  area.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: r.left + 249, clientY: r.top + 17 }));
+}
+await new Promise((r) => setTimeout(r, 300));
+%s
+"""
+PRESS_TAKE_FROM = """
+document.querySelector('[data-test="pr-take-from"]').click();
 await new Promise((r) => setTimeout(r, 300));
 """
 
@@ -1061,6 +1082,9 @@ CLICKS = {
     "r14E7Picker": ("r14E7", "js:" + OPEN_LANE_ITEM % "lane-chord"),
     "r14E7Key": ("r14E7", "js:" + OPEN_LANE_ITEM % "key-change"),
     "r14K1Order": ("r14K1", '[data-test="sections-order"]'),
+    "r14R8Median": ("r14R8", '[data-test="pr-take-median"]'),
+    "r14R8Pick": ("r14R8", "js:" + PRESS_COMING % ""),
+    "r14R8Taken": ("r14R8", "js:" + PRESS_COMING % PRESS_TAKE_FROM),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
@@ -1276,6 +1300,11 @@ ONLY = {
     "r13V5Smooth": [(1280, 800, 100)],
     "r14R4": [(1280, 800, 100)],
     "r14R2": [(1280, 800, 100)],
+    "r14R8": [(1280, 800, 100), (1280, 800, 125)],
+    "r14R8Off": [(1280, 800, 100)],
+    "r14R8Median": [(1280, 800, 100)],
+    "r14R8Pick": [(1280, 800, 100)],
+    "r14R8Taken": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

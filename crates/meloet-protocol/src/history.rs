@@ -411,6 +411,12 @@ pub enum StepName {
     AddTrackFromTemplate,
     /// `Command::PutEffectChain`, 「エフェクトの並びを入れる」; 「（何を）」 the strip.
     PutEffectChain,
+    // round 14 R8: 「（何を）」 for the first the count of notes (`StepWhat::Notes`), for the
+    // second the new take's number (`StepWhat::Take`).
+    /// `Command::TakeFromTake`, 「ほかのテイクからもらう」.
+    TakeFromTake,
+    /// `Command::MedianTake`, 「テイクの真ん中をとる」.
+    MedianTake,
 }
 
 impl StepName {
@@ -604,6 +610,8 @@ impl StepName {
             RemoveEqBand { band: 4 },
             AddTrackFromTemplate,
             PutEffectChain,
+            TakeFromTake,
+            MedianTake,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -784,7 +792,9 @@ impl StepName {
                 | AddEqBand { .. }
                 | RemoveEqBand { .. }
                 | AddTrackFromTemplate
-                | PutEffectChain => {}
+                | PutEffectChain
+                | TakeFromTake
+                | MedianTake => {}
             }
         }
         all

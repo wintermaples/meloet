@@ -638,6 +638,10 @@ pub struct Play {
     /// The clip clicked last, while it is selected (`ArrangeView::selected_clip`).
     selected: Option<ClipId>,
     piano_roll: Option<ClipId>,
+    /// Round 14 R8: the clip whose shown take the piano roll compares with another of its
+    /// takes, and that take. Not a step, not saved; it counts only while the piano roll shows
+    /// that clip and the take is another take of it (`keycomp.rs`).
+    take_compare: Option<(ClipId, TakeId)>,
     note_sel: NoteSel,
     /// One for each step of the history, in the same order: what was selected before the step
     /// and after it.
@@ -771,6 +775,7 @@ impl Play {
             clips_sel: Vec::new(),
             selected: None,
             piano_roll: None,
+            take_compare: None,
             note_sel: NoteSel::default(),
             sel_undo: Vec::new(),
             sel_redo: Vec::new(),
@@ -2354,6 +2359,7 @@ impl Play {
         self.clip_board.clear();
         self.selected = None;
         self.piano_roll = None;
+        self.take_compare = None;
         self.note_sel = NoteSel::default();
         self.tl = timeline::Tl::default();
         self.sel_undo.clear();
@@ -2514,6 +2520,7 @@ impl Play {
             pattern_sample: self.pattern_sample_view(),
             voice: self.voice_view(),
             step_input: self.step_input_on(),
+            compare: self.take_compare_view(),
         }
     }
 
@@ -3290,6 +3297,8 @@ pub(crate) mod sections;
 mod eq;
 // round 14 F3
 mod templates;
+// round 14 R8
+mod keycomp;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

@@ -160,7 +160,9 @@ export async function connect(handlers: Handlers): Promise<Connection> {
           peakStore.clear();
           newSong = true;
         }
-        takes.keepOnly(songTakeIds(song));
+        // The take the piano roll compares with (round 14 R8) is drawn too.
+        const compared = state.pianoRoll.compare?.other;
+        takes.keepOnly(compared === undefined ? songTakeIds(song) : [...songTakeIds(song), compared]);
         lanes.keepOnly(songLaneIds(song));
         peakStore.keepOnly(songAudioIds(song, state.transport.recordingVocals));
       }

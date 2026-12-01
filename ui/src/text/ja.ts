@@ -2183,6 +2183,24 @@ export const texts = {
   "pr.ghost": e("ほかのトラックも見る", "user:2026-11-23"),
   "pr.ghostTracks": e("見せるトラック", "builder:2026-11-23"),
   "pr.ghostDrums": e("ドラムのトラックでは、ほかのトラックは見られません。", "builder:2026-11-23"),
+  // round 14 R8: the words of the proposal card the owner chose (its 「どんな機能」).
+  "takes.takeThese": e("こちらをもらう", "user:2026-11-29"),
+  "takes.median": e("真ん中をとる…", "user:2026-11-29"),
+  // round 14 R8 (to ask): the first two and the tip of the second are the words of the card's sample.
+  "takes.compare": e("テイク {take} とくらべる", "builder:2026-12-01", { take: "4" }),
+  "takes.differ": e("違う音 {count} 個", "builder:2026-12-01", { count: "5" }),
+  "takes.differTip": e(
+    "白い枠はテイク {take} にしかない音、点線は位置がずれた音、うすい音は今のテイクにしかない音です。",
+    "builder:2026-12-01",
+    { take: "4" },
+  ),
+  "takes.compareWith": e("くらべるテイク", "builder:2026-12-01"),
+  "takes.takeTheseTip": e(
+    "くらべているテイクの音を、選んだところだけ今のテイクに入れます。ノートか白い枠を選ぶと使えます。",
+    "builder:2026-12-01",
+  ),
+  "takes.medianHeading": e("真ん中をとるテイク", "builder:2026-12-01"),
+  "takes.medianMake": e("{count} 個のテイクから作る", "builder:2026-12-01", { count: "3" }),
   "pr.noteList": e("ノートの一覧", "mock:A-PianoRoll"),
   "pr.selectedNotes": e("選んだノート", "mock:A-PianoRoll"),
   // Round 13, V5: the voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
@@ -4010,6 +4028,9 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // round 14 F3 (to ask)
   addTrackFromTemplate: e("雛形からトラックを足す", "builder:2026-12-01"),
   putEffectChain: e("エフェクトの並びを入れる", "builder:2026-12-01"),
+  // round 14 R8 (to ask)
+  takeFromTake: e("ほかのテイクからもらう", "builder:2026-12-01"),
+  medianTake: e("テイクの真ん中をとる", "builder:2026-12-01"),
 };
 
 export interface Term {

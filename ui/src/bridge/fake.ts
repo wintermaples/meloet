@@ -47,6 +47,7 @@ import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
 import { reduceHarmony } from "./fakeR2";
 import { fakeTemplate, reduceTemplates } from "./fakeF3";
+import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, reduceR8, resetR8Takes } from "./fakeR8";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
@@ -740,6 +741,7 @@ export function fakeState(): AppState {
       patternSample: null,
       voice: null,
       stepInput: false,
+      compare: null,
     },
     workspace: {
       scale: 100,
@@ -1187,6 +1189,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     patternSample: null,
     voice: null,
     stepInput: false,
+    compare: null,
   };
 }
 
@@ -5189,6 +5192,25 @@ function mixSnapshotSong(s: AppState): void {
   Object.assign(s.song, { undoCount: 14, redoCount: 0, file: "changed" });
 }
 SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
+
+// Round 14 R8 (the sample of the proposal card): the clip 「Aメロ」 has four takes of one phrase and shows take 2 in the piano roll.
+// `r14R8`: compared with take 4. `r14R8Off`: the row of the takes with nothing compared.
+for (const take of r8Takes()) FAKE_TAKES.set(take.id, take);
+function keysTakesSong(s: AppState, compared: boolean): void {
+  ready(s);
+  resetR8Takes();
+  s.song.undoCount = 5;
+  s.song.tracks[0]!.clips = [fakeClip(1, "イントロ", 1, 5, 1, [2]), fakeClip(R8_CLIP, "Aメロ", 5, 9, 2, R8_TAKES)];
+  const shown = FAKE_TAKES.get(R8_TAKES[1]!)!;
+  s.song.noteCount = shown.notes.length;
+  s.arrange = arrangeOf(R8_CLIP);
+  s.pianoRoll = { ...s.pianoRoll, take: shown.id, compare: compared ? fakeCompare(shown, FAKE_TAKES.get(R8_TAKES[3]!)!, 4) : null };
+  s.transport.position = 4 * BAR;
+  s.status.message = null;
+}
+const R8_METERS: FakeMeters = { ...QUIET, position: { tick: 4 * BAR, ticksPerUs: 0, state: "stopped", countInBeatsLeft: 0, lap: 0 } };
+SCENES.r14R8 = { setup: (s) => keysTakesSong(s, true), bands: ["pianoRoll"], meters: R8_METERS };
+SCENES.r14R8Off = { setup: (s) => keysTakesSong(s, false), bands: ["pianoRoll"], meters: R8_METERS };
 // The mix of step 11 heard: 3 strips differ, 1 effect the song has now is passed by, 2 it had are gone.
 SCENES.r14M10Listen = {
   setup(s) {
@@ -7061,7 +7083,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceSampler(state, command) ??
         reduceHarmony(state, command) ??
         reduceMixSnapshots(state, command) ??
-        reduceK1(state, command);
+        reduceK1(state, command) ??
+        reduceR8(state, command, FAKE_TAKES);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

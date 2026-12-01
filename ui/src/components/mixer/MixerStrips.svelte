@@ -8,7 +8,7 @@
      heading that adds or takes away; every track has a send row for each return; with a folder in the song, tracks and folders have 「出し先」. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { InsertRef, OutputRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
+  import type { FolderView, InsertRef, OutputRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
   import { busIndex, SEND_BUSES } from "../../bridge/sends";
   import { MAX_RETURNS } from "../../bridge/types";
   import { tip } from "../../lib/tip.svelte";
@@ -32,6 +32,8 @@
   import type { AutoTarget } from "../../bridge";
   import { returnEffectName, stripName } from "./stripName";
   import VScrollbar from "./VScrollbar.svelte";
+  import { metrics } from "../metrics.svelte";
+  import { inView, MANY_TRACKS, runsNear } from "../manyTracks";
 
   const app = $derived(current.state!);
   const song = $derived(app.song);
@@ -197,7 +199,12 @@
   function measure(): void {
     if (!view) return;
     scroll = { left: view.scrollLeft, top: view.scrollTop, width: view.scrollWidth, height: view.scrollHeight, viewW: view.clientWidth, viewH: view.clientHeight };
+    if (many) {
+      const one = view.querySelector('[data-strip^="track-"], [data-strip^="folder-"]');
+      if (one) pitch = one.getBoundingClientRect().width;
+    }
   }
+
   /** The scrollTop that keepBottom set. Its scroll event comes later (the content height may have changed already), so it is not taken as a move by a person. */
   let placed: number | null = null;
   function onScroll(): void {
@@ -224,63 +231,104 @@
     keepBottom();
     return () => observer.disconnect();
   });
+
+  // ---- More tracks than the speed is promised for (docs/architecture.md 27-1): only the track and folder strips near the view are built ----
+  // Each strip has content-visibility: auto, and measuring a meter in a strip WebKit skipped lays out the whole row again: building every
+  // strip costs the square of their count. The strips have one width, so an empty box stands for each run of strips left out.
+
+  type Lined = { kind: "track"; key: string; track: TrackView } | { kind: "folder"; key: string; folder: FolderView; i: number };
+  const lined = $derived<Lined[]>([
+    ...song.tracks.map((track): Lined => ({ kind: "track", key: `track-${track.id}`, track })),
+    ...song.folders.map((folder, i): Lined => ({ kind: "folder", key: `folder-${folder.id}`, folder, i })),
+  ]);
+  const many = $derived(lined.length > MANY_TRACKS);
+  /** Strips built beyond each side of the view, so that Tab and the wheel reach a built strip. */
+  const EXTRA = 3;
+  /** The width of one strip as laid out (a track strip's width, side padding and right border before one is measured). */
+  let pitch = $state(0);
+  const shownPitch = $derived(pitch || metrics.px("size.strip") + 2 * metrics.px("space.1") + metrics.px("line.hair"));
+  const near = $derived(inView(scroll.left, scroll.viewW, shownPitch, lined.length, EXTRA));
+  const nearFrom = $derived(near.from);
+  const nearTo = $derived(near.to);
+  /** The strip a press began in (a fader or insert drag goes on while the view scrolls) and the strip holding the focus (a value being typed) stay built. */
+  let held = $state<string | null>(null);
+  let focused = $state<string | null>(null);
+  const stripOf = (target: EventTarget | null) => (target instanceof Element ? (target.closest("[data-strip]")?.getAttribute("data-strip") ?? null) : null);
+  const built = $derived.by(() => {
+    if (!many) return lined.map((item, at) => ({ kind: "one" as const, at, item }));
+    const keep = lined.flatMap((l, at) => (l.key === held || l.key === focused ? [at] : []));
+    return runsNear(lined, nearFrom, nearTo, keep);
+  });
 </script>
 
 <div class="mixer">
   <div class="view" bind:this={view} onscroll={onScroll} use:glRegion={"mixerMeters"} data-test="mixer-view">
-    <div class="row">
-      {#each song.tracks as track (track.id)}
-        {@const strip: StripRef = { kind: "track", id: track.id }}
-        {@const auto = autoOf(track)}
-        <Strip
-          {strip}
-          mark={String(track.number)}
-          name={track.name}
-          color="var(--color-track-{((track.color - 1) % 5) + 1})"
-          frame={instrumentFrame(track)}
-          slots={track.slots}
-          selectedSlot={slotOf(strip, selected)}
-          windowSlots={windowSlots(strip)}
-          sends={{ track: track.id, buses, dbs: shownSends(track, auto), homes: track.sendDefaults, pre: track.sendsPre }}
-          sendRows={buses.length}
-          {outRow}
-          out={outOf(track.output, [], (to) => ({ type: "setTrackOutput", track: track.id, to }))}
-          pan={shownPan(track, auto.pan)}
-          gainDb={shownGain(track, auto.gain)}
-          meter={{ track: track.number }}
-          mute={{ on: shownMuted(track, app.automation.held), usable: true, run: () => send({ type: "toggleMute", track: track.id }) }}
-          {auto}
-          live={liveValues(track, auto)}
-          solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
-          arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
-          arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
-          voice={track.voice}
-          {voiceRows}
-        />
-      {/each}
-      {#each song.folders as folder, i (folder.id)}
-        {@const strip: StripRef = { kind: "folder", id: folder.id }}
-        <Strip
-          {strip}
-          mark=""
-          name={folder.name}
-          color="var(--color-gray-8)"
-          frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
-          slots={folder.slots}
-          selectedSlot={slotOf(strip, selected)}
-          windowSlots={windowSlots(strip)}
-          sends={null}
-          sendRows={buses.length}
-          {outRow}
-          out={outOf(folder.output, folder.outputBlocked, (to) => ({ type: "setFolderOutput", folder: folder.id, to }))}
-          pan={folder.pan}
-          gainDb={folder.gainDb}
-          meter={{ folder: i }}
-          mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
-          solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
-          arm={off}
-          auto={noAuto}
-        />
+    <div
+      class="row"
+      role="presentation"
+      onpointerdowncapture={(e) => (held = stripOf(e.target))}
+      onpointerup={() => (held = null)}
+      onpointercancel={() => (held = null)}
+      onfocusin={(e) => (focused = stripOf(e.target))}
+      onfocusout={(e) => (focused = stripOf(e.relatedTarget))}
+    >
+      {#each built as b (b.kind === "gap" ? `gap-${b.at}` : b.item.key)}
+        {#if b.kind === "gap"}
+          <div class="gap" style:width="{b.count * shownPitch}px"></div>
+        {:else if b.item.kind === "track"}
+          {@const track = b.item.track}
+          {@const strip: StripRef = { kind: "track", id: track.id }}
+          {@const auto = autoOf(track)}
+          <Strip
+            {strip}
+            mark={String(track.number)}
+            name={track.name}
+            color="var(--color-track-{((track.color - 1) % 5) + 1})"
+            frame={instrumentFrame(track)}
+            slots={track.slots}
+            selectedSlot={slotOf(strip, selected)}
+            windowSlots={windowSlots(strip)}
+            sends={{ track: track.id, buses, dbs: shownSends(track, auto), homes: track.sendDefaults, pre: track.sendsPre }}
+            sendRows={buses.length}
+            {outRow}
+            out={outOf(track.output, [], (to) => ({ type: "setTrackOutput", track: track.id, to }))}
+            pan={shownPan(track, auto.pan)}
+            gainDb={shownGain(track, auto.gain)}
+            meter={{ track: track.number }}
+            mute={{ on: shownMuted(track, app.automation.held), usable: true, run: () => send({ type: "toggleMute", track: track.id }) }}
+            {auto}
+            live={liveValues(track, auto)}
+            solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
+            arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
+            arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
+            voice={track.voice}
+            {voiceRows}
+          />
+        {:else}
+          {@const folder = b.item.folder}
+          {@const strip: StripRef = { kind: "folder", id: folder.id }}
+          <Strip
+            {strip}
+            mark=""
+            name={folder.name}
+            color="var(--color-gray-8)"
+            frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
+            slots={folder.slots}
+            selectedSlot={slotOf(strip, selected)}
+            windowSlots={windowSlots(strip)}
+            sends={null}
+            sendRows={buses.length}
+            {outRow}
+            out={outOf(folder.output, folder.outputBlocked, (to) => ({ type: "setFolderOutput", folder: folder.id, to }))}
+            pan={folder.pan}
+            gainDb={folder.gainDb}
+            meter={{ folder: b.item.i }}
+            mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
+            solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
+            arm={off}
+            auto={noAuto}
+          />
+        {/if}
       {/each}
       {#each song.returns as ret (ret.bus)}
         {@const bus = ret.bus}
@@ -367,6 +415,11 @@
     display: flex;
     width: max-content;
     min-height: 100%;
+  }
+  /* In place of strips left out (many tracks): their width, in the strips' ground. */
+  .gap {
+    flex-shrink: 0;
+    background: var(--color-gray-3);
   }
   /* 「＋」 after the last return: a narrow column of the returns' gray, the button at the height of the headings. */
   .add-return {

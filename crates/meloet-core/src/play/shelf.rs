@@ -75,7 +75,8 @@ fn builtin(instrument: &InstrumentRef) -> Option<InstrumentKind> {
         InstrumentRef::Plugin(_)
         | InstrumentRef::Sf2(_)
         | InstrumentRef::Sampler(_)
-        | InstrumentRef::Sfz(_) => None,
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 

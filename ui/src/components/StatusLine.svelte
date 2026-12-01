@@ -927,6 +927,9 @@
         return plain(m.on === "notes" ? "msg.macroNeedsNotes" : m.on === "clips" ? "msg.macroNeedsClips" : "msg.macroNeedsTrack", { name: m.name });
       case "macroStopped":
         return plain("msg.macroStopped", { name: m.name, at: m.at });
+      // round 14 X2
+      case "outsideRecordingReady":
+        return plain("msg.outsideRecordingReady", { track: track(m.track) });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

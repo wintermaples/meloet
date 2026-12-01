@@ -77,7 +77,7 @@ export function shelfHasKeys(state: AppState): boolean {
 
 /** The current shelf list (effects in the instrument mode and instruments in the effect mode are view only). */
 export function currentShelf(state: AppState): ShelfModel {
-  return shelfModel(shelfUi.view === "materials" ? "instruments" : shelfUi.view, state.shelf, state.library, shelfUi);
+  return shelfModel(shelfUi.view === "materials" ? "instruments" : shelfUi.view, state.shelf, state.library, shelfUi, null, state.audio.midiOuts);
 }
 
 /** Whether a row of the shelf list can be chosen (choosing shows the audition or the 「入れる」 box). The materials are their own list. */

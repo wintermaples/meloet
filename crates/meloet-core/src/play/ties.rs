@@ -288,7 +288,10 @@ impl Play {
                         value: f64::from(place),
                     });
                 }
-                InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) | InstrumentRef::Sfz(_) => {
+                InstrumentRef::Sf2(_)
+                | InstrumentRef::Sampler(_)
+                | InstrumentRef::Sfz(_)
+                | InstrumentRef::Outside(_) => {
                     return None;
                 }
             },

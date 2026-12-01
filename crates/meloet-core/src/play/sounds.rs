@@ -62,7 +62,8 @@ fn builtin(instrument: &InstrumentRef) -> Option<BuiltinInstrument> {
         InstrumentRef::Plugin(_)
         | InstrumentRef::Sf2(_)
         | InstrumentRef::Sampler(_)
-        | InstrumentRef::Sfz(_) => None,
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -71,7 +72,10 @@ fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
     match instrument {
         InstrumentRef::Sf2(s) => Some(Sf2Key::of(s)),
         InstrumentRef::Sfz(s) => Some(Sf2Key::sfz(&s.file)),
-        InstrumentRef::Builtin(_) | InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) => None,
+        InstrumentRef::Builtin(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -82,7 +86,8 @@ pub(super) fn piece_key(instrument: &InstrumentRef) -> Option<PieceKey> {
         InstrumentRef::Builtin(_)
         | InstrumentRef::Plugin(_)
         | InstrumentRef::Sf2(_)
-        | InstrumentRef::Sfz(_) => None,
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -317,6 +322,7 @@ impl Play {
             InstrumentRef::Plugin(_) => !self.plug_loading(spot),
             InstrumentRef::Sampler(s) => self.sounds.piece_ready(&PieceKey::of(s)),
             InstrumentRef::Sfz(s) => self.sounds.sf2_ready(&Sf2Key::sfz(&s.file)),
+            InstrumentRef::Outside(_) => true,
         }
     }
 

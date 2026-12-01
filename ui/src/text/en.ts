@@ -2366,6 +2366,25 @@ export const enTexts: Record<TextKey, EnText> = {
   "ear.found": "{count} notes · press one to write it",
   "ear.nothing": "No pitch was found",
   "ear.unreadable": "The audio file cannot be read",
+  "shelf.outside": "Outside devices",
+  "outside.mark": "Outside device",
+  "outside.missing": "{name} (not connected)",
+  "outside.port": "Port",
+  "outside.channel": "Channel",
+  "outside.channelValue": "{channel}",
+  "outside.early": "Send early",
+  "outside.earlyUnit": "ms",
+  "outside.earlyValue": "{ms} ms",
+  "outside.earlyHint": "When the device sounds late, its notes go out this much earlier",
+  "button.prepareOutside": "Get ready to record it",
+  "outside.prepareHint": "Adds a vocal track below with its ● on. Connect the device's sound to the input and press R",
+  "outside.silent": "This sound is made outside meloet. It is not in exports or freezes",
+  "settings.midiClock": "Send MIDI clock",
+  "settings.midiClockOff": "Do not send",
+  "settings.midiClockPort": "{name}",
+  "settings.midiClockNote": "While playing and recording, sends the tempo and the position to the device",
+  "freeze.blocked.outside": "The sound of an outside device is not in meloet, so it cannot be frozen",
+  "msg.outsideRecordingReady": "The outside device's sound goes to {track} · R to record",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2555,6 +2574,7 @@ export const enStepNames: Record<StepName["kind"], string> = {
   runMacro: "Run the macro “{name}” ({count} steps)",
   replay: "Replay",
   fixPedal: "Clear muddy pedal",
+  setOutside: "Change the outside device's settings",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

@@ -69,6 +69,7 @@ mod r14_m1;
 // round 14 M7
 mod r14_m7;
 // round 14 X3
+mod r14_x2;
 mod r14_x3;
 // round 14 R5
 mod r14_r5;
@@ -221,6 +222,7 @@ pub use r14_r9::{
     RetakeView, SingGuideView,
 };
 pub use r14_unadd::{AddedFileRef, UnaddAskView, UnaddView};
+pub use r14_x2::{MidiClockView, OUTSIDE_EARLY_MAX_MS, OutPortView, OutsideView};
 pub use r14_x3::{
     MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
     MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
@@ -2988,6 +2990,26 @@ pub enum Command {
     PlayEarCopy {
         on: bool,
     },
+    // round 14 X2
+    /// The channel and 「早めに出す」 of a track whose sound is an outside device
+    /// (`SoundView::Outside`). One step 「外の機械の設定を変える」; nothing when neither changes.
+    SetOutside {
+        track: u32,
+        channel: u8,
+        early_ms: u16,
+    },
+    /// Where the MIDI clock goes (`AudioView::midi_clock`): a port of `AudioView::midi_outs`,
+    /// or `None` for none. A setting of this PC, not a step.
+    SetMidiClock {
+        port: Option<String>,
+    },
+    /// 「外の音を録る準備」 of a track whose sound is an outside device: a new vocal track right
+    /// below it, named after the device, with its ● lit and the other ● as they were; R then
+    /// records the device's sound coming back while the track's notes go out. One step
+    /// 「トラックを足す」. Not while counting in or recording.
+    PrepareOutsideRecording {
+        track: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4657,6 +4679,11 @@ pub struct AudioView {
     pub sample_rate_choices: Vec<u32>,
     pub record_format: RecordFormat,
     pub latency: LatencyView,
+    // round 14 X2
+    /// The ports of the PC's MIDI that meloet can send to, now.
+    pub midi_outs: Vec<OutPortView>,
+    /// Where the MIDI clock goes; `None`: nowhere.
+    pub midi_clock: Option<MidiClockView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -5805,6 +5832,11 @@ pub enum StatusMessage {
         name: String,
         at: u32,
         steps: u32,
+    },
+    // round 14 X2
+    /// `Command::PrepareOutsideRecording` made `track`, armed: R records the outside device.
+    OutsideRecordingReady {
+        track: TrackRef,
     },
 }
 

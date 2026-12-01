@@ -422,6 +422,7 @@ fn every_step_kind() -> Vec<StepKind> {
         SetGrooveParent { track, on: false },
         Replay { track, clip },
         FixPedal { clip, count: 2 },
+        SetOutside { track },
     ];
     for kind in &all {
         match kind {
@@ -617,7 +618,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | DeleteGroove { .. }
             | SetGrooveParent { .. }
             | Replay { .. }
-            | FixPedal { .. } => {}
+            | FixPedal { .. }
+            | SetOutside { .. } => {}
         }
     }
     all

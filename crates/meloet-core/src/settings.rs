@@ -73,6 +73,16 @@ pub struct Settings {
     pub materials: MaterialSettings,
     /// 「スペクトル」 of the drawn EQ (round 14, M5; `Command::SetEqSpectrum`).
     pub eq_spectrum: bool,
+    /// Where the MIDI clock goes (round 14, X2; `Command::SetMidiClock`).
+    pub midi_clock: Option<MidiClockSetting>,
+}
+
+/// The port of the PC's MIDI the clock goes to, by its id, and its name when it was chosen
+/// (shown while it is not plugged in).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MidiClockSetting {
+    pub port: String,
+    pub name: String,
 }
 
 /// The folders of the shelf's materials, in the order they were added, and the starred
@@ -249,6 +259,7 @@ impl Default for Settings {
             shortcuts: crate::shortcuts::Shortcuts::default(),
             materials: MaterialSettings::default(),
             eq_spectrum: true,
+            midi_clock: None,
         }
     }
 }
@@ -354,6 +365,10 @@ struct OnDisk {
     /// The starred SFZ files, by their file names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     favorite_sfz: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    midi_clock_port: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    midi_clock_name: Option<String>,
 }
 
 fn is_true(on: &bool) -> bool {
@@ -564,6 +579,12 @@ fn from_disk(mut disk: OnDisk) -> Settings {
             stars: places_once(std::mem::take(&mut disk.material_stars)),
         },
         eq_spectrum: disk.eq_spectrum,
+        midi_clock: (disk.midi_clock_port)
+            .filter(|port| !port.is_empty())
+            .map(|port| MidiClockSetting {
+                name: disk.midi_clock_name.unwrap_or_else(|| port.clone()),
+                port,
+            }),
         fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
             disk.fixed_velocity
         } else {
@@ -708,6 +729,8 @@ fn to_disk(settings: &Settings) -> OnDisk {
                 _ => None,
             })
             .collect(),
+        midi_clock_port: settings.midi_clock.as_ref().map(|c| c.port.clone()),
+        midi_clock_name: settings.midi_clock.as_ref().map(|c| c.name.clone()),
     }
 }
 
@@ -862,6 +885,10 @@ mod tests {
                 stars: vec!["/media/loops/kick 120bpm.wav".into()],
             },
             eq_spectrum: false,
+            midi_clock: Some(MidiClockSetting {
+                port: "TR-8S:TR-8S MIDI 1".into(),
+                name: "TR-8S".into(),
+            }),
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -954,6 +981,7 @@ mod tests {
                 shortcuts: crate::shortcuts::Shortcuts::default(),
                 materials: MaterialSettings::default(),
                 eq_spectrum: true,
+                midi_clock: None,
             }
         );
     }

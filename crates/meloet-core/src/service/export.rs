@@ -212,7 +212,8 @@ impl Worker {
             let samples = match &track.instrument {
                 InstrumentRef::Builtin(b) => self.audio.sounds.samples(*b),
                 InstrumentRef::Sf2(preset) => self.audio.sf2.samples(preset),
-                InstrumentRef::Plugin(_) => continue,
+                // Nothing of an outside device is in an export (`instruments::make`).
+                InstrumentRef::Plugin(_) | InstrumentRef::Outside(_) => continue,
                 InstrumentRef::Sampler(sound) => match &self.audio.samplers {
                     Some(samplers) => samplers.samples(sound),
                     None => Samples::NotInstalled,

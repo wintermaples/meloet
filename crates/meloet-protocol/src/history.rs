@@ -446,6 +446,9 @@ pub enum StepName {
     // round 14 O2
     /// `Command::FixPedal`, 「ペダルのにごり取り」.
     FixPedal,
+    // round 14 X2
+    /// `Command::SetOutside`, 「外の機械の設定を変える」.
+    SetOutside,
 }
 
 impl StepName {
@@ -650,6 +653,7 @@ impl StepName {
             },
             Replay,
             FixPedal,
+            SetOutside,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -838,7 +842,8 @@ impl StepName {
                 | SetGrooveParent { .. }
                 | RunMacro { .. }
                 | Replay
-                | FixPedal => {}
+                | FixPedal
+                | SetOutside => {}
             }
         }
         all

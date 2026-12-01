@@ -3363,6 +3363,8 @@ pub(crate) mod macros;
 mod replay;
 // round 14 O2
 mod pedal;
+// round 14 X2
+mod outside;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

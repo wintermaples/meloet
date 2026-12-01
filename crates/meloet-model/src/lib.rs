@@ -26,6 +26,7 @@ pub mod monitor;
 pub mod mute_sets;
 pub mod names;
 pub mod notes;
+pub mod outside;
 pub mod playback;
 pub mod presets;
 pub mod quantize;
@@ -120,6 +121,7 @@ pub use monitor::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorFx};
 pub use mute_sets::MuteSet;
 pub use names::{Language, first_song_name};
 pub use notes::{NoteField, NotesEdited, WriteAt};
+pub use outside::{OUTSIDE_EARLY_MAX_MS, OutsideRef, add_outside_return, set_outside};
 pub use roll::{Grid, MusicalScale, QuantizeAlign, QuantizeSettings, RollSettings, ScaleMode};
 pub use sampler::{KeysForm, SamplerForm, SamplerId, SamplerRef, SliceBy, SlicesForm};
 pub use song::{

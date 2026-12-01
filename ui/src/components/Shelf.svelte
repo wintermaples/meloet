@@ -53,10 +53,11 @@
   const materialsView = $derived(shelfUi.view === "materials");
   const listOf = $derived(shelfUi.view === "materials" ? "instruments" : shelfUi.view);
   const materialNumbers = $derived(materialCounts(app.materials));
-  const counts = $derived(shelfCounts(shelf, library));
+  const outs = $derived(app.audio.midiOuts);
+  const counts = $derived(shelfCounts(shelf, library, outs));
   const favorites = $derived(materialsView ? materialNumbers.favorites : favoriteCount(listOf, shelf, library));
   const fetchingNow = $derived(app.sounds.fetch.state === "fetching" ? app.sounds.fetch.instrument : null);
-  const model = $derived(shelfModel(listOf, shelf, library, shelfUi, fetchingNow));
+  const model = $derived(shelfModel(listOf, shelf, library, shelfUi, fetchingNow, outs));
   const picks = $derived(shelfPicks(app));
   const picked = $derived(pickedRow(app, model.rows));
   /** Whether to show the box: there is a chosen instrument (audition, loading, could not load). In a shelf for putting in an effect, always (「入れる」 is disabled until something is chosen). */
@@ -220,7 +221,7 @@
 
   // ---- Box ----
 
-  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library, shelf.samplers) : (picked?.name ?? ""));
+  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library, shelf.samplers, outs) : (picked?.name ?? ""));
   function favoriteMenu(e: MouseEvent, favorite: PluginFavoriteView): void {
     e.preventDefault();
     const at = { x: e.clientX, y: e.clientY };
@@ -341,7 +342,7 @@
     onclick={() => pick(r)}
     oncontextmenu={(e) => unaddAt(e, addedFileOfSound(r.sound))}
   >
-    {#if r.sound?.kind === "sampler"}
+    {#if r.sound?.kind === "sampler" || r.sound?.kind === "outside"}
       <span class="star-hit" aria-hidden="true"></span>
     {:else}
       <button
@@ -426,7 +427,7 @@
   {:else if shelf.selectedSound === null && shelf.loadingSound === null && shelf.unreadable}
     <!-- Under a row that could not load, the box of the notice of missing things (spec 3 (89-12)). -->
     <div class="notice" data-test="shelf-unreadable">
-      <span class="say">{t("plugin.loadFailedShelf", { name: soundRefName(shelf.unreadable, library, shelf.samplers) })}</span>
+      <span class="say">{t("plugin.loadFailedShelf", { name: soundRefName(shelf.unreadable, library, shelf.samplers, outs) })}</span>
       <div class="buttons">
         <Button onclick={() => send({ type: "shelfCancel" })} test="shelf-cancel"
           >{t("button.cancel")} <span class="m-num m-lbl">{t("key.esc")}</span></Button

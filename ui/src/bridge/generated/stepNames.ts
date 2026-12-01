@@ -187,5 +187,6 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "setGrooveParent",
   "runMacro",
   "replay",
-  "fixPedal"
+  "fixPedal",
+  "setOutside"
 ];

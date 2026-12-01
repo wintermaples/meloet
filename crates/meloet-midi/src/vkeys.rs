@@ -7,7 +7,86 @@ use std::ffi::CString;
 use alsa::Direction;
 use alsa::seq::{EvCtrl, EvNote, Event, EventType, PortCap, PortType, Seq};
 
-use crate::{MidiError, MidiEvent, monotonic_us};
+use crate::{MidiError, MidiEvent, OutEvent, monotonic_us};
+
+/// A virtual synth: a sequencer client with one port anyone may write to, which keeps what it
+/// is sent and when (round 14 X2). For tests and measurements; meloet sends to it when it
+/// takes virtual clients ([`crate::MidiOptions::accept_virtual`]).
+pub struct VirtualSynth {
+    seq: Seq,
+    client: i32,
+    port: i32,
+}
+
+impl VirtualSynth {
+    /// Appears as `client_name` with one port of the same name. Dropping it makes it disappear.
+    pub fn open(client_name: &str) -> Result<Self, MidiError> {
+        let name = CString::new(client_name)
+            .map_err(|e| MidiError::io("read the client name")(e.into()))?;
+        let seq = Seq::open(None, Some(Direction::Capture), true)
+            .map_err(MidiError::alsa("open the ALSA sequencer"))?;
+        seq.set_client_name(&name)
+            .map_err(MidiError::alsa("name the sequencer client"))?;
+        let client = seq
+            .client_id()
+            .map_err(MidiError::alsa("read the sequencer client id"))?;
+        let port = seq
+            .create_simple_port(
+                &name,
+                PortCap::WRITE | PortCap::SUBS_WRITE,
+                PortType::MIDI_GENERIC | PortType::APPLICATION,
+            )
+            .map_err(MidiError::alsa("create the input port"))?;
+        Ok(Self { seq, client, port })
+    }
+
+    /// The ALSA address, e.g. "129:0".
+    pub fn address(&self) -> String {
+        format!("{}:{}", self.client, self.port)
+    }
+
+    /// The next event sent to the synth, with the time it was read (CLOCK_MONOTONIC µs), or
+    /// `None` when none came within `timeout`. Other kinds of events are passed over.
+    pub fn read(&self, timeout: std::time::Duration) -> Option<(OutEvent, u64)> {
+        use alsa::poll::Descriptors;
+        let until = std::time::Instant::now() + timeout;
+        loop {
+            match self.seq.input().event_input() {
+                Ok(event) => {
+                    let t_us = monotonic_us();
+                    match out_event(&event) {
+                        Some(out) => return Some((out, t_us)),
+                        None => continue,
+                    }
+                }
+                Err(e) if e.errno() == libc::EAGAIN => {}
+                Err(_) => return None,
+            }
+            let left = until.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            let mut fds = (&self.seq, Some(Direction::Capture)).get().ok()?;
+            let _ = alsa::poll::poll(&mut fds, left.as_millis().clamp(1, 1000) as i32);
+        }
+    }
+}
+
+fn out_event(event: &Event<'_>) -> Option<OutEvent> {
+    Some(match event.get_type() {
+        EventType::Clock => OutEvent::Clock,
+        EventType::Start => OutEvent::Start,
+        EventType::Continue => OutEvent::Continue,
+        EventType::Stop => OutEvent::Stop,
+        EventType::Songpos => {
+            OutEvent::SongPosition(event.get_data::<EvCtrl>()?.value.clamp(0, 16383) as u16)
+        }
+        _ => OutEvent::Voice {
+            channel: crate::rules::channel_of(event),
+            event: crate::rules::convert(event)?,
+        },
+    })
+}
 
 pub struct VirtualKeyboard {
     seq: Seq,

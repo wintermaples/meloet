@@ -614,7 +614,7 @@ Wave 3 second half merged (2026-12-01): M5 (27-17), M10 (27-18), K1 (27-19), R2 
 
 Follow-ups (not done): M5's damage area near 25 % with the mixer open while playing (measure with `webkit-damage.sh` in the real app); A2's `splice_tempo` makes an "open ramp" last tempo point ramp to the seam when a stretch is copied (K1 avoids it with `without_open_ramp`); M10 builds the diff of every snapshot on each view; K1 preview ends at the first step (no mixing while hearing a reorder).
 
-Wave 4 runs in three groups of five (R9, R8, E1, F3, X6; then N1, N2, E11, E12, M12; then O2, F5, X2, X4, X7): N1 stands on R9, N2 next to R8, E11 next to E1, X7 on M7 and X4.
+Wave 4 runs in two groups, at most 8 helpers at once (user:2026-12-01): group 1 R9, R8, E1, F3, X6, M12, X2, F5; group 2 N1, N2, E11, E12, O2, X4, X7 (N1 stands on R9, N2 next to R8, E11 next to E1, X7 on M7 and X4). Also running: the M10 whole-mix level match (B-102 answer) and removing sounds added later (user:2026-12-01).
 
 Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.
 

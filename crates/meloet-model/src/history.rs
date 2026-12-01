@@ -843,6 +843,11 @@ pub enum StepKind {
     SetSampler {
         track: TrackId,
     },
+    // round 14 R2
+    /// 「ハモリを作る」: a new vocal track with a second voice of a vocal clip.
+    MakeHarmony {
+        track: TrackId,
+    },
 }
 
 #[derive(Debug, Clone)]

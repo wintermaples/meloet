@@ -8,9 +8,12 @@
      grid (「28 ms おそい」); 「頭を拍に寄せる」 puts the heads of the chosen blobs on the lines (one snapVoiceBlobs). 「主旋律」 is a list
      of the other vocal tracks and 「なし」 (setVoiceLead; not part of the song); 「主旋律にそろえる」 puts the chosen heads on the
      lead's (one alignVoiceBlobs), 「使えない」 until a lead is chosen and its voice is found.
+     「ハモリを作る…」 (round 14 R2) opens a list of 「3 度上」, 「3 度下」, 「オクターブ上」 and 「オクターブ下」; a pick sends one makeHarmony
+     for the whole clip (no blob has to be chosen). 「使えない」 until the voice is found, while counting in or recording, and
+     for a clip of 「いいとこ取り」.
      The heading and its count are drawn by the band part (PianoRoll.svelte). -->
 <script lang="ts">
-  import type { PitchMethod } from "../../bridge";
+  import type { HarmonyKind, PitchMethod } from "../../bridge";
   import { songBusy } from "../../keys/attach";
   import { menuOpened } from "../../lib/menu";
   import { current, send } from "../../state/app.svelte";
@@ -84,6 +87,24 @@
     sendFix({ type: "alignVoiceBlobs", clip: layout.clip, take: layout.take, blobs: chosen.map((b) => b.from) });
   }
 
+  // ---- 「ハモリを作る…」 (round 14 R2) ----
+
+  /** The shown clip has pieces of several takes (「いいとこ取り」): the voice here is of one of them only. */
+  const comped = $derived(app.song.tracks.some((tr) => tr.clips.some((c) => c.id === voice.view?.clip && c.comp.length > 0)));
+  const harmonyUsable = $derived(voice.view?.state === "ready" && !comped && !songBusy(app));
+  const harmonyRows: { value: HarmonyKind; label: string }[] = [
+    { value: "thirdAbove", label: t("voice.harmonyThirdAbove") },
+    { value: "thirdBelow", label: t("voice.harmonyThirdBelow") },
+    { value: "octaveAbove", label: t("voice.harmonyOctaveAbove") },
+    { value: "octaveBelow", label: t("voice.harmonyOctaveBelow") },
+  ];
+
+  function pickHarmony(kind: HarmonyKind): void {
+    closeMenu();
+    const view = voice.view;
+    if (view && harmonyUsable) send({ type: "makeHarmony", clip: view.clip, take: view.take, kind });
+  }
+
   // ---- 「作り方」 ----
 
   const methodUsable = $derived(voice.view !== null && !songBusy(app));
@@ -94,17 +115,18 @@
     { value: "psola" as PitchMethod, label: METHOD_LABELS.psola, usable: voice.view?.psola ?? false },
     { value: "stretch" as PitchMethod, label: METHOD_LABELS.stretch },
   ]);
-  /** Which list is open: 「作り方」 or 「主旋律」. */
-  let open = $state<"method" | "lead" | null>(null);
+  /** Which list is open: 「作り方」, 「主旋律」 or 「ハモリを作る…」. */
+  let open = $state<"method" | "lead" | "harmony" | null>(null);
   let methodButton = $state<HTMLButtonElement>();
   let leadButton = $state<HTMLButtonElement>();
-  const opener = () => (open === "lead" ? leadButton : methodButton);
+  let harmonyButton = $state<HTMLButtonElement>();
+  const opener = () => (open === "lead" ? leadButton : open === "harmony" ? harmonyButton : methodButton);
   let popup = $state<HTMLElement>();
   let place = $state<{ right: number; top: number | null; bottom: number | null; maxHeight: number }>({ right: 0, top: null, bottom: null, maxHeight: 0 });
 
   /** Opens just below or above the row (whichever has more room), its right edge on the row's. */
   function placeMenu(): void {
-    const row = opener()?.closest(".rw");
+    const row = opener()?.closest(".rw, .buttons");
     if (!row) return;
     const r = row.getBoundingClientRect();
     const below = window.innerHeight - r.bottom;
@@ -134,7 +156,7 @@
   }
 
   $effect(() => {
-    if (!methodUsable) open = null;
+    if (!methodUsable || (open === "harmony" && !harmonyUsable)) open = null;
   });
 
   $effect(() => {
@@ -220,6 +242,19 @@
   {#if lead && lead.state !== "ready"}
     <div class="hint m-lbl" data-test="voice-lead-state">{t(lead.state === "listening" ? "voice.leadListening" : "voice.leadUnreadable")}</div>
   {/if}
+  <div class="buttons">
+    <button
+      class="m-btn"
+      aria-haspopup="menu"
+      aria-expanded={open === "harmony"}
+      aria-disabled={!harmonyUsable}
+      data-test="voice-harmony"
+      bind:this={harmonyButton}
+      onclick={() => {
+        if (harmonyUsable) open = open === "harmony" ? null : "harmony";
+      }}>{t("voice.harmony")}</button
+    >
+  </div>
   {#if chosen.length === 0 && voice.view?.state === "ready"}
     <div class="hint m-lbl">{t("voice.hint")}</div>
     <div class="hint m-lbl">{t("voice.hintTime")}</div>
@@ -236,7 +271,9 @@
     style:bottom={place.bottom === null ? null : `${place.bottom}px`}
     style:max-height="{place.maxHeight}px"
   >
-    {#if open === "lead"}
+    {#if open === "harmony"}
+      <ChoiceMenu heading={null} label={t("voice.harmony")} rows={harmonyRows} onpick={pickHarmony} test="voice-harmony-menu" />
+    {:else if open === "lead"}
       <ChoiceMenu heading={t("voice.lead")} rows={leadRows} selected={lead?.track ?? null} onpick={pickLead} test="voice-lead-menu" />
     {:else}
       <ChoiceMenu heading={t("voice.method")} rows={methodRows} selected={method} onpick={pickMethod} test="voice-method-menu" />

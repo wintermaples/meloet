@@ -40,6 +40,7 @@ import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
+import { reduceHarmony } from "./fakeR2";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
@@ -6893,7 +6894,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceKey(state, command) ??
         reduceFolders(state, command) ??
         reduceM1(state, command) ??
-        reduceSampler(state, command);
+        reduceSampler(state, command) ??
+        reduceHarmony(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

@@ -289,6 +289,7 @@ pub mod comp;
 pub mod fade;
 pub mod fix;
 pub mod follow;
+pub mod harmony;
 pub mod join;
 pub mod level;
 pub mod record;

@@ -654,7 +654,7 @@ pub fn set_vocal_input(doc: &Doc, track: TrackId, input: VocalInput) -> Result<E
     }
 }
 
-fn add_track_of(
+pub(crate) fn add_track_of(
     doc: &Doc,
     below: Option<TrackId>,
     kind: TrackKind,

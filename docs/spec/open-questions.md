@@ -116,3 +116,5 @@ Plan: `target/r14-shared/multicore-plan.md` (to be built after the round 14 fixe
 8. Export on several cores too (same sound, faster)? [later]
 9. About 20 MB more memory: OK? [yes]
 10. When rtkit refuses a worker: only log and use fewer, or tell the person? [log only]
+
+Answers (user:2026-12-02): export on several cores too (asked as "9", read as question 8, export); all others as recommended (1 yes, 2 yes, 3 file only, 4 no, 5 yes, 6 yes, 7 yes, 9 yes, 10 log only).

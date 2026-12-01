@@ -11,13 +11,13 @@
 // linked) and the workspace crates are left out. Licenses and folders come from cargo metadata.
 // A crate made from somebody else's work whose text the crate does not carry (bindings generated from
 // headers) has that text in licenses/upstream.json; it goes into NOTICE and beside the crate's own texts.
-// npm: the packages whose modules end up in the bundle that `vite build` writes (the dependencies of
-// ui/package.json that are really used; the fonts come in through their CSS).
+// npm: the packages whose modules or files end up in the bundle that `vite build` writes (the dependencies of
+// ui/package.json that are really used; the fonts come in through CSS).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -156,8 +156,10 @@ export async function npmParts(root = ROOT) {
         name: "meloet-license-inventory",
         generateBundle(_options, bundle) {
           for (const chunk of Object.values(bundle)) {
-            if (chunk.type !== "chunk") continue;
-            for (const id of chunk.moduleIds) {
+            // Files that only a url() names (the woff2 files of ui/src/design/plex-sans-jp.css) are assets,
+            // named relative to the root.
+            const ids = chunk.type === "chunk" ? chunk.moduleIds : (chunk.originalFileNames ?? []).map((f) => resolve(ui, f));
+            for (const id of ids) {
               const dir = packageDirOf(id);
               if (dir) dirs.add(dir);
             }

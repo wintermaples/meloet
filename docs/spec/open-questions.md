@@ -64,3 +64,9 @@ Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 
 - **M10 mix snapshots**: a mix holds faders, pans, sends (and before/after), bypass and built-in effect values; not mutes, outputs, plugin state or automation — mutes stay with mute sets? Automated knobs sound as now while hearing an old mix. Touching the mixer while hearing ends it at release. At most 32 snapshots. The whole-mix loudness match is not built: two mixes cannot be measured at the same place at once — how should it measure (one after the other over a chosen stretch)?
 - **K1 section lane**: sections are the spans between markers (no new data; a marker gets a color). The lane is above the chord lane (the owner put chords directly under the ruler) — OK? 「セクション」 (K1) and 「区間」 (A2 whole-section rows) name the same thing — one word? A click on a box while stopped moves there. Sections left out of the order are removed by 「この順にする」. No 「表示」 switch for the lane.
 - **R2 harmony**: octave above and below both offered (the card says "octave"). The harmony lands on the key exactly (not copying the lead's offset). With no chord and no key it uses the piano roll's scale. The chord of a blob is the one sounding longest under it (E7's follow rule looks 1/32 after the head). The new track is plain (no effects or voice sound copied from the lead). Comp clips and single selected blobs are not supported.
+
+Answers (user:2026-12-01, "all as recommended"):
+- M5: the name stays 「EQ 4 バンド」 (spec wording); wheel, the 「スペクトル」 PC setting and nodes not touching lanes — as built.
+- M10: mutes stay with mute sets; automated knobs, ending at release, 32 snapshots — as built. The whole-mix level match is built by measuring each mix in turn over a chosen stretch.
+- K1: the lane above the chord lane; 「セクション」 and 「区間」 both stay (spec wording is not changed); left-out sections removed; no 「表示」 switch — as built.
+- R2: octave above and below; a plain new track; the rest — as built.

@@ -92,7 +92,7 @@
   import { warpUi } from "./arrange/warpUi.svelte";
   import AudioClipNotes from "./arrange/AudioClipNotes.svelte";
   import DropFrame from "./arrange/DropFrame.svelte";
-  import { MANY_TRACKS } from "./manyTracks";
+  import { byKey, MANY_TRACKS, runsKept, spanAt, spansHeight, spansMeeting, type Run } from "./manyTracks";
 
   let { children }: { children?: Snippet } = $props();
 
@@ -209,6 +209,7 @@
   });
   /** The row in the order, from a track id. */
   const rowOf = (track: number) => rowTracks.findIndex((tr) => tr.id === track);
+  const trackById = $derived(new Map(song.tracks.map((tr) => [tr.id, tr])));
 
   // ---- Take notes (once fetched, they can be kept by id) ----
 
@@ -640,7 +641,7 @@
     }
     for (const r of rows.folders) {
       if (!r.folder.folded) continue;
-      const members = r.folder.tracks.flatMap((id) => song.tracks.find((tr) => tr.id === id) ?? []);
+      const members = r.folder.tracks.flatMap((id) => trackById.get(id) ?? []);
       out.push(...folderClipRects(v, members, r.top, r.height, { pad: dims.inset, hair: dims.hair, lineMax: metrics.px("line.track") }));
     }
     if (shownLoop) {
@@ -863,9 +864,11 @@
     return r.end > r.start ? r : null;
   });
 
-  const overviewRects = $derived.by(() => {
-    const out = G.overviewRects(
-      view,
+  /** The tracks' lines, made for a window three widths wide as `lanePicture` is: a move of the view does not walk every track again. */
+  const overviewLines = $derived.by(() => {
+    const from = (laneWindow - 1) * viewWidth;
+    const rects = G.overviewRects(
+      { pxPerTick, scrollX: from, width: 3 * viewWidth },
       song.tracks,
       overviewHeight,
       {
@@ -876,17 +879,18 @@
       },
       rec && recShown ? { track: rec.track, from: recShown.lapFrom, now: recShown.commit } : null,
     );
-    if (prRange) {
-      out.push(
-        ...G.rangeFrameRects(view, prRange, overviewHeight, {
+    return { from, rects };
+  });
+  /** The frame of the piano roll's range, over the lines. */
+  const rangeFrame = $derived(
+    prRange
+      ? G.rangeFrameRects(view, prRange, overviewHeight, {
           inset: metrics.px("mock.range-frame.inset"),
           hair: metrics.px("line.hair"),
           dpr: metrics.dpr,
-        }),
-      );
-    }
-    return out;
-  });
+        })
+      : [],
+  );
 
   // When the piano roll scrolls sideways and the frame goes outside the overview, page the overview to show the frame (not while the frame is dragged).
   let frameDrag: { x: number; tick: number } | null = null;
@@ -1292,6 +1296,25 @@
   });
   const nearFrom = $derived(nearRows.from);
   const nearTo = $derived(nearRows.to);
+  /**
+   * The same for the rows in the page, here and in TrackHeads: the track rows whose spans (with the folder rows above them and
+   * what is under them) meet those three view heights, and the row a press began in; an empty box as tall as the rows left
+   * out stands for each run of them.
+   */
+  const nearSpans = $derived.by(() => {
+    if (rowTracks.length <= MANY_TRACKS) return { from: 0, to: rowTracks.length };
+    const h = Math.max(1, rowsHeight);
+    const at = Math.floor(shownY / h);
+    return spansMeeting(rows.bottoms, (at - 1) * h, (at + 2) * h);
+  });
+  let pressedRow = $state<number | null>(null);
+  const rowEntries = new WeakMap<TrackView, Run<TrackView>>();
+  const builtRows = $derived(runsKept(rowTracks, nearSpans.from, nearSpans.to, pressedRow === null ? [] : [pressedRow], rowEntries));
+  const lanesOf = $derived(byKey(rows.lanes, (l) => l.track.id));
+  const spotsAt = $derived(byKey(folderLay.spots, (s) => s.at));
+  function pressRow(e: PointerEvent): void {
+    if (lanesBox) pressedRow = spanAt(rows.bottoms, e.clientY - lanesBox.getBoundingClientRect().top);
+  }
   $effect(() => {
     const y = shownY;
     if (lanesView) lanesView.scrollTop = y;
@@ -1839,8 +1862,9 @@
       onpointerup={frameUp}
       onpointercancel={frameUp}
     >
-      <div class="fill" use:glSlot={{ kind: "rects", rects: overviewRects }}></div>
-      {#if !prRange}<div class="fill" use:glSlot={{ kind: "overview" }}></div>{/if}
+      <div class="fill" use:glSlot={{ kind: "rects", rects: overviewLines.rects, shiftX: view.scrollX - overviewLines.from }}></div>
+      {#if prRange}<div class="fill" use:glSlot={{ kind: "rects", rects: rangeFrame }}></div>
+      {:else}<div class="fill" use:glSlot={{ kind: "overview" }}></div>{/if}
       <div class="play-line" class:rec={lineRec} bind:this={overviewLine}></div>
     </div>
     <div class="layer">{@render children?.()}</div>
@@ -1919,7 +1943,7 @@
         {/if}
       </div>
       <div class="heads-view" bind:this={headsView} use:glRegion={"trackMeters"}>
-        <TrackHeads bind:reordering={headDrag} />
+        <TrackHeads bind:reordering={headDrag} near={nearSpans} />
       </div>
     </div>
 
@@ -1975,30 +1999,38 @@
         bind:this={lanesBox}
         style:cursor={laneCursor}
         onpointerdown={lanesDown}
+        onpointerdowncapture={pressRow}
         onpointermove={lanesMove}
         onpointerup={lanesUp}
+        onpointerupcapture={() => (pressedRow = null)}
         onpointercancel={cancelClipDrag}
+        onpointercancelcapture={() => (pressedRow = null)}
         onpointerleave={() => (repeatHover = clipDrag ? repeatHover : null)}
         oncontextmenu={lanesContext}
         ondblclick={lanesDouble}
       >
-        {#each rowTracks as track, at (track.id)}
-          {#each folderLay.spots.filter((f) => f.at === at) as f (f.folder.id)}
-            <div class="folder-row" data-test="folder-row-time"></div>
-          {/each}
-          <div class="lane" style:height={track.id === current.state!.arrange.tallTrack ? `${metrics.px("part.track.vocal")}px` : null}></div>
-          {#if clash && clash.track === track.id}
-            <ClashStrip {clash} tracks={song.tracks} {view} {map} {busy} />
+        {#each builtRows as b (b.kind === "gap" ? `gap-${b.at}` : b.item.id)}
+          {#if b.kind === "gap"}
+            <div style:height="{spansHeight(rows.bottoms, b.at, b.count)}px"></div>
+          {:else}
+            {@const track = b.item}
+            {#each spotsAt.get(b.at) ?? [] as f (f.folder.id)}
+              <div class="folder-row" data-test="folder-row-time"></div>
+            {/each}
+            <div class="lane" style:height={track.id === current.state!.arrange.tallTrack ? `${metrics.px("part.track.vocal")}px` : null}></div>
+            {#if clash && clash.track === track.id}
+              <ClashStrip {clash} tracks={song.tracks} {view} {map} {busy} />
+            {/if}
+            {#if comp && comp.track.id === track.id}
+              <CompBand band={comp} {view} {map} {busy} snap={compSnap} {waveBook} {waveSizes} />
+            {/if}
+            {#each lanesOf.get(track.id) ?? [] as l (JSON.stringify(l.lane.target))}
+              <AutoLane {track} lane={l.lane} {view} {map} {busy} />
+            {/each}
+            {#if showsAddRow(track)}<div class="add-row"></div>{/if}
           {/if}
-          {#if comp && comp.track.id === track.id}
-            <CompBand band={comp} {view} {map} {busy} snap={compSnap} {waveBook} {waveSizes} />
-          {/if}
-          {#each rows.lanes.filter((l) => l.track.id === track.id) as l (JSON.stringify(l.lane.target))}
-            <AutoLane {track} lane={l.lane} {view} {map} {busy} />
-          {/each}
-          {#if showsAddRow(track)}<div class="add-row"></div>{/if}
         {/each}
-        {#each folderLay.spots.filter((f) => f.at === rowTracks.length) as f (f.folder.id)}
+        {#each spotsAt.get(rowTracks.length) ?? [] as f (f.folder.id)}
           <div class="folder-row" data-test="folder-row-time"></div>
         {/each}
         {#if masterLanes && rows.master}

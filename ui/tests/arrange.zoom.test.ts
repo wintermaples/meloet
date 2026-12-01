@@ -214,10 +214,27 @@ describe("the overview's「見えている範囲の枠」", () => {
     expect(accent()).toEqual([]);
   });
 
+  it("a move of the view inside a window three widths wide does not make the tracks' lines again (they are moved); one past it does", () => {
+    show(overview(false));
+    const lines = () => slots.get(qa(".overview-slot [data-gl-slot]")[0]!) as Extract<GlSlot, { kind: "rects" }>;
+    const first = lines();
+    const wheel = (dx: number) => {
+      q(".overview")!.dispatchEvent(new WheelEvent("wheel", { deltaX: dx, bubbles: true, cancelable: true }));
+      flushSync();
+    };
+    wheel(100);
+    expect(lines().rects).toBe(first.rects);
+    expect(lines().shiftX).toBe((first.shiftX ?? 0) + 100);
+    wheel(WIDTH);
+    expect(lines().rects).not.toBe(first.rects);
+    expect(lines().shiftX).toBe(WIDTH + 100);
+  });
+
   it("with the piano roll open, the range visible in the piano roll (A-PianoRoll: bars 1–5 → x 0–256)", () => {
     Object.assign(prView, { scrollTick: 0, areaWidth: 1280, quarterPx: 80 });
     show(overview(true));
-    expect(qa(".overview-slot [data-gl-slot]").map((e) => e.dataset.glSlot)).toEqual(["rects"]);
+    // The tracks' lines, then the frame over them.
+    expect(qa(".overview-slot [data-gl-slot]").map((e) => e.dataset.glSlot)).toEqual(["rects", "rects"]);
     const top = accent()[0]!;
     expect(top.x).toBe(0);
     expect(top.w).toBe(256);

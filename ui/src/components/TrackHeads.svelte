@@ -29,6 +29,7 @@
   import { openShelf, trackEdit } from "./tracks.svelte";
   import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
   import type { FolderView } from "../bridge";
+  import { byKey, runsKept, spansHeight, type Run } from "./manyTracks";
   import { arrangeRows, showsAddRow } from "./automation/autoGeom";
   import LaneAddRow from "./automation/LaneAddRow.svelte";
   import LaneHead from "./automation/LaneHead.svelte";
@@ -125,8 +126,11 @@
 
   let press: { id: number; from: number; y0: number; pointer: number; el: HTMLElement; shift: boolean } | null = null;
   let drag = $state<{ id: number; from: number; dy: number } | null>(null);
-  /** A head is being dragged: the arrange does not scroll the rows under it with the wheel. */
-  let { reordering = $bindable(false) }: { reordering?: boolean } = $props();
+  /**
+   * A head is being dragged: the arrange does not scroll the rows under it with the wheel.
+   * `near`: the rows whose heads are in the page (more tracks than MANY_TRACKS, docs/architecture.md 27-1); all without it.
+   */
+  let { reordering = $bindable(false), near = null }: { reordering?: boolean; near?: { from: number; to: number } | null } = $props();
   const trackH = $derived(metrics.px("size.track"));
   /** The master standing in as the owner of its lane (round 12 M5); null while it has none. */
   const master = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
@@ -167,6 +171,29 @@
     return track ? placeOf(dropOf(d), song.tracks.indexOf(track), track, song.folders) : null;
   };
   const drop = $derived(drag && placeFor(drag) ? dropOf(drag) : null);
+
+  // ---- The heads in the page: those of `near`, and of the rows with a head being dragged, a name or a value being typed, or the focus ----
+  // An empty box as tall as the rows left out stands for each run of them.
+
+  let tracksBox = $state<HTMLElement>();
+  let focusedRow = $state<number | null>(null);
+  function rowOfNode(node: EventTarget | null): number | null {
+    const head = node instanceof Element ? node.closest<HTMLElement>("[data-row]") : null;
+    return head && tracksBox?.contains(head) ? Number(head.dataset.row) : null;
+  }
+  const keptRows = $derived.by(() => {
+    const ids = [trackEdit.renaming, typingGain];
+    const out = rowTracks.flatMap((tr, at) => (ids.includes(tr.id) ? [at] : []));
+    if (drag) out.push(drag.from);
+    const spot = renamingFolder === null ? undefined : folderLay.spots.find((s) => s.folder.id === renamingFolder);
+    if (spot) out.push(spot.at);
+    if (focusedRow !== null) out.push(focusedRow);
+    return out;
+  });
+  const headEntries = new WeakMap<TrackView, Run<TrackView>>();
+  const builtRows = $derived(runsKept(rowTracks, near?.from ?? 0, near?.to ?? rowTracks.length, keptRows, headEntries));
+  const lanesOf = $derived(byKey(rows.lanes, (l) => l.track.id));
+  const spotsAt = $derived(byKey(folderLay.spots, (s) => s.at));
 
   function headDown(e: PointerEvent, track: TrackView, at: number): void {
     if (e.button !== 0 || (e.target as Element | null)?.closest("button, input")) return;
@@ -339,10 +366,19 @@
   </div>
 {/snippet}
 
-<div class="tracks">
-  {#each rowTracks as track, at (track.id)}
+<div
+  class="tracks"
+  role="presentation"
+  bind:this={tracksBox}
+  onfocusin={(e) => (focusedRow = rowOfNode(e.target))}
+  onfocusout={(e) => (focusedRow = rowOfNode(e.relatedTarget))}
+>
+  {#each builtRows as b (b.kind === "gap" ? `gap-${b.at}` : b.item.id)}
+    {#if b.kind === "gap"}<div style:height="{spansHeight(rows.bottoms, b.at, b.count)}px"></div>{:else}
+    {@const track = b.item}
+    {@const at = b.at}
     {@const lifted = drag?.id === track.id}
-    {#each folderLay.spots.filter((s) => s.at === at) as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
+    {#each spotsAt.get(at) ?? [] as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
     <div
       class="track-head"
       class:selected={song.playTarget === track.id || trackEdit.chosen.includes(track.id)}
@@ -352,6 +388,7 @@
       style:height={rows.heights[at] !== trackH ? `${rows.heights[at]}px` : null}
       role="presentation"
       data-test="track-head"
+      data-row={at}
       onpointerdown={(e) => headDown(e, track, at)}
       onpointermove={headMove}
       onpointerup={headUp}
@@ -537,12 +574,13 @@
     </div>
     {#if clash && clash.track === track.id}<ClashHead {clash} {busy} />{/if}
     {#if comp && comp.track.id === track.id}<CompHead band={comp} />{/if}
-    {#each rows.lanes.filter((l) => l.track.id === track.id) as l (JSON.stringify(l.lane.target))}
+    {#each lanesOf.get(track.id) ?? [] as l (JSON.stringify(l.lane.target))}
       <LaneHead {track} lane={l.lane} />
     {/each}
     {#if showsAddRow(track)}<LaneAddRow {track} />{/if}
+    {/if}
   {/each}
-  {#each folderLay.spots.filter((s) => s.at === rowTracks.length) as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
+  {#each spotsAt.get(rowTracks.length) ?? [] as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
   {#if master && rows.master}
     {@const lane = master.lanes[0]!}
     {#if rows.master.folded}

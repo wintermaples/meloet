@@ -476,7 +476,8 @@ describe("WebGL surfaces", () => {
     expect(m.calls.clear).toBe(1);
 
     const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
-    slot(box(new DOMRect(40, 320, 9, 100), strips), { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    const meter = box(new DOMRect(40, 320, 9, 100), strips);
+    slot(meter, { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
     frame();
     const x = made[1]!;
     expect([m.calls.clear, x.calls.clear]).toEqual([2, 1]);
@@ -490,6 +491,13 @@ describe("WebGL surfaces", () => {
     engine.onTelemetry(telemetry(0.4));
     frame();
     expect([m.calls.clear, x.calls.clear]).toEqual([3, 2]);
+    // The mixer's own box scrolled (the page paints all of it anyway): its surface shows, the master surface does not.
+    now.mockReturnValue(1120);
+    meter.getBoundingClientRect = () => new DOMRect(16, 320, 9, 100);
+    engine.onTelemetry(telemetry(0.6));
+    strips.dispatchEvent(new Event("scroll"));
+    frame();
+    expect([m.calls.clear, x.calls.clear]).toEqual([3, 3]);
     engine.destroy();
   });
 

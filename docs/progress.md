@@ -608,6 +608,8 @@ Wave 3 first half and M7 merged (2026-11-29): M7 (27-11), E4 (27-12), X3 (27-13)
 
 B-101 answered (user:2026-11-29); the two fixes (dynamic EQ boosts up to +6 dB, R4's drag frame gray.7) merged as `9d4ea458`; check-all passed. Waiting for the usage limit to come back.
 
+Resumed (user:2026-12-01): do all the rest in order. Wave 3 second half (M5, M10, K1, R2) runs on this head together: M10 adds the mix arm of the listen-only state (27-9) and K1 the song-swap arm; they touch `play/listen.rs` in separate arms.
+
 Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.
 
 Follow-ups noted by these helpers (not done):

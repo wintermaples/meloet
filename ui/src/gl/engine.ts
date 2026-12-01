@@ -262,6 +262,11 @@ export class Engine {
       s.region = null;
       this.pending.add(s);
     }
+    // The canvases it shared a top and bottom with are placed again without it.
+    if (r.aligned) {
+      for (const o of this.regions.values()) if (o.aligned) o.dirty = true;
+      this.invalidate();
+    }
   }
 
   /** Opens each new region box (taking a canvas), then puts each new slot into its region. */
@@ -439,22 +444,23 @@ export class Engine {
       }
       take(r);
     }
-    // Canvases that share their top and bottom are placed in the same frame: when one is, so is the other.
-    const pairs = due.size > 0 ? this.alignedPairs() : [];
-    for (const [a, b] of pairs) {
-      if (due.has(a) && !due.has(b)) take(b);
-      else if (due.has(b) && !due.has(a)) take(a);
-    }
+    // Canvases that share their top and bottom are placed in the same frame: when one is, so are the others.
+    const groups = due.size > 0 ? this.alignedGroups() : [];
+    for (const g of groups) if (g.some((m) => due.has(m.r))) for (const m of g) if (!due.has(m.r)) take(m.r);
     // A canvas that was stretched to another's top and bottom goes back to its own when the other has let go.
     if (due.size > 0) {
+      let left = false;
       for (const r of this.regions.values()) {
-        if (!r.aligned || pairs.some(([a, b]) => a === r || b === r)) continue;
+        if (!r.aligned || groups.some((g) => g.some((m) => m.r === r))) continue;
         r.aligned = false;
+        left = true;
         if (!due.has(r)) take(r);
       }
+      // The group it left shares another top and bottom now.
+      if (left) for (const g of groups) for (const m of g) if (!due.has(m.r)) take(m.r);
     }
     for (const [r, host] of due) this.extent(r, host, dpr);
-    for (const [a, b] of pairs) if (due.has(a) && due.has(b)) alignY(a, due.get(a)!, b, due.get(b)!, dpr);
+    for (const g of groups) if (g.every((m) => due.has(m.r))) alignY(g, due, dpr);
     for (const [r, host] of due) this.place(r, host, dpr);
     if (p) p.measureMs = performance.now() - t;
     const shown = new Set<RegionName>();
@@ -477,17 +483,31 @@ export class Engine {
     if (clipEnd !== null) this.clipTimer = window.setTimeout(() => this.touch("meter"), clipEnd - now + 1);
   };
 
-  /** Each region with a slot that asks for `alignY`, with each region of that name. Regions shown as tiles are left out. */
-  private alignedPairs(): [Region, Region][] {
-    const pairs: [Region, Region][] = [];
+  /**
+   * Each region named by a slot's `alignY`, with every region that has such a slot: one group shares one top and bottom.
+   * Regions shown as tiles are left out.
+   */
+  private alignedGroups(): AlignGroup[] {
+    const groups = new Map<Region, AlignGroup>();
     for (const r of this.regions.values()) {
       if (r.tiles.length > 0) continue;
       let name: RegionName | undefined;
-      for (const s of r.slots) if (s.slot.kind === "rects" && s.slot.alignY) name = s.slot.alignY;
+      let above = false;
+      for (const s of r.slots) {
+        if ((s.slot.kind === "rects" || s.slot.kind === "eq") && s.slot.alignY) {
+          name = s.slot.alignY;
+          above = s.slot.kind === "eq";
+        }
+      }
       if (!name || name === r.name) continue;
-      for (const other of this.regions.values()) if (other.name === name && other.tiles.length === 0) pairs.push([r, other]);
+      for (const other of this.regions.values()) {
+        if (other.name !== name || other.tiles.length > 0) continue;
+        let g = groups.get(other);
+        if (!g) groups.set(other, (g = [{ r: other, above: false }]));
+        g.push({ r, above });
+      }
     }
-    return pairs;
+    return [...groups.values()];
   }
 
   /**
@@ -783,15 +803,30 @@ const SILENT = { length: 0, clipped: false } as const;
 const SLACK_MS = 4;
 
 /**
- * Gives two regions the same top and bottom: from the higher top to the lower bottom, each within its own box.
- * Nothing changes while one of them shows nothing.
+ * Regions that share one top and bottom (`alignY`): the region asked for, and those that asked. `above`: the canvas may
+ * grow above its box (the drawn EQ: its box ends where the view ends, so it never grows over the rows below).
  */
-function alignY(a: Region, hostA: DOMRect, b: Region, hostB: DOMRect, dpr: number): void {
-  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return;
-  const top = Math.min(a.y0, b.y0);
-  const bottom = Math.max(a.y0 + a.height, b.y0 + b.height);
-  for (const [r, host] of [[a, hostA], [b, hostB]] as const) {
-    const y0 = Math.max(top, Math.round(host.top * dpr), 0);
+type AlignGroup = { r: Region; above: boolean }[];
+
+/**
+ * Gives the regions of a group the same top and bottom: from the highest top to the lowest bottom, each within its own
+ * box. Those that show nothing are left as they are; nothing changes while fewer than two show something.
+ */
+function alignY(group: AlignGroup, hosts: Map<Region, DOMRect>, dpr: number): void {
+  let top = Infinity;
+  let bottom = -Infinity;
+  let showing = 0;
+  for (const { r } of group) {
+    if (r.width <= 0 || r.height <= 0) continue;
+    showing += 1;
+    top = Math.min(top, r.y0);
+    bottom = Math.max(bottom, r.y0 + r.height);
+  }
+  if (showing < 2) return;
+  for (const { r, above } of group) {
+    if (r.width <= 0 || r.height <= 0) continue;
+    const host = hosts.get(r)!;
+    const y0 = Math.max(top, above ? 0 : Math.round(host.top * dpr), 0);
     const y1 = Math.min(bottom, Math.round(host.bottom * dpr), Math.round(innerHeight * dpr));
     r.y0 = y0;
     r.height = y1 - y0;

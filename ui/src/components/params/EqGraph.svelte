@@ -8,7 +8,9 @@
      A double click where there is no point puts the first of bands 5 to 8 not in use there; 「＋ 帯域」 puts it at its own place.
      The right-click menu of a point: 「帯域を外す」 for bands 5 to 8, the cut and its slope for the low and the high band.
      Above the view, what the chosen band is (an out-of-flow box: it changes every frame of a drag), or how to move a point.
-     「スペクトル」 and 「＋ 帯域」 are in the row of 「プリセット ▾」 (EqButtons). -->
+     「スペクトル」 and 「＋ 帯域」 are in the row of 「プリセット ▾」 (EqButtons).
+     The canvas shares its top and bottom with the track heads' meters, which change in the same frames while the song plays
+     (`alignY`; it grows up over the rows above the view, transparent there; docs/architecture.md 27-17). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { Command, SelectedInsert } from "../../bridge";
@@ -240,7 +242,7 @@
     bind:this={graph}
     bind:clientWidth={width}
     use:glRegion={"eqGraph"}
-    use:glSlot={{ kind: "eq", picture }}
+    use:glSlot={{ kind: "eq", picture, alignY: "trackMeters" }}
   >
     <div
       class="hit"

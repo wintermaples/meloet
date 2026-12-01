@@ -70,12 +70,7 @@ impl Audio {
         if self.running().is_none() {
             return;
         }
-        if self
-            .handle
-            .play_sample(Box::new(MaterialLoop::new(sound)))
-            .is_err()
-        {
-            eprintln!("meloet: the engine did not take the ear-copy desk's part");
-        }
+        let sent = self.handle.play_sample(Box::new(MaterialLoop::new(sound)));
+        self.keep(sent);
     }
 }

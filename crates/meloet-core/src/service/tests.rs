@@ -1545,3 +1545,181 @@ fn the_core_reads_the_sounds_off_its_thread_and_says_when_a_row_is_ready() {
     core.stop();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Writes down what the engine plays on its seat.
+struct SeatTape(usize, Sender<(usize, InstrumentEvent)>);
+
+impl meloet_engine::Instrument for SeatTape {
+    fn prepare(&mut self, _: f32, _: usize) {}
+    fn event(&mut self, ev: InstrumentEvent) {
+        let _ = self.1.send((self.0, ev));
+    }
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        left.fill(0.0);
+        right.fill(0.0);
+    }
+    fn reset(&mut self) {}
+}
+
+/// An engine of every seat, for a test that is its stream.
+fn audio_of_every_seat(seats: Vec<EngineOp>) -> Audio {
+    let parts = Engine::new(EngineConfig {
+        max_tracks: MAX_TRACKS,
+        ..EngineConfig::default()
+    });
+    Audio::new(
+        parts.engine,
+        parts.handle,
+        false,
+        Library::open(Vec::new(), Box::new(|_, _| {})),
+        Sf2Store::open(None, Box::new(|_| {})),
+        seats,
+        (256, 48_000),
+    )
+}
+
+/// The stream's blocks until no command waits and the engine has read the last of them.
+/// Returns how many sequences and sets of lanes the engine gave back.
+fn blocks_until_all_is_told(audio: &mut Audio) -> (usize, usize) {
+    let mut out = [0.0f32; 512];
+    let (mut sequences, mut lanes) = (0, 0);
+    let mut last = 2;
+    for _ in 0..1000 {
+        let waiting = audio.handle.flush();
+        let engine = audio.engine.as_mut().expect("the test is the stream");
+        engine.process(&mut out, BlockTiming::default());
+        while audio.handle.take_retired_sequence().is_some() {
+            sequences += 1;
+        }
+        while audio.handle.take_retired_automation().is_some() {
+            lanes += 1;
+        }
+        audio.handle.drop_retired();
+        if waiting == 0 {
+            last -= 1;
+            if last == 0 {
+                return (sequences, lanes);
+            }
+        }
+    }
+    panic!("commands still wait: {}", audio.handle.waiting());
+}
+
+#[test]
+fn no_command_is_lost_when_every_track_is_told_in_one_burst() {
+    let mut audio = audio_of_every_seat(Vec::new());
+    audio.open_by_hand(48_000);
+    let (tape_tx, tape) = channel();
+    for seat in 0..MAX_TRACKS {
+        audio.plug_instrument(seat, false, Box::new(SeatTape(seat, tape_tx.clone())));
+    }
+    assert_eq!(audio.handle.waiting(), 0);
+
+    // As a song that opens while a stream runs: nothing reads the ring in between.
+    for seat in 0..MAX_TRACKS {
+        let events = vec![
+            PlayEvent {
+                tick: 0,
+                kind: PlayKind::NoteOn {
+                    key: 60,
+                    velocity: 100,
+                },
+            },
+            PlayEvent {
+                tick: 480,
+                kind: PlayKind::NoteOff { key: 60 },
+            },
+        ];
+        audio.op(EngineOp::Sequence {
+            track: seat,
+            events,
+        });
+    }
+    let lane = || crate::play::SeatLane {
+        target: meloet_model::AutoTarget::Volume,
+        step: false,
+        points: vec![(0, 0.5)],
+        curves: Vec::new(),
+        slot: 0,
+        effect: None,
+    };
+    for seat in 0..MAX_TRACKS {
+        audio.op(EngineOp::Automation {
+            seat,
+            lanes: vec![lane()],
+        });
+    }
+    // The last of the burst: it finds every sequence in its place only if the order held.
+    audio.op(EngineOp::Play { from: 0 });
+    assert!(audio.handle.waiting() > 0, "more than the ring holds");
+
+    let mut out = [0.0f32; 512];
+    let mut blocks = 0;
+    while audio.flush() {
+        let engine = audio.engine.as_mut().expect("the test is the stream");
+        engine.process(&mut out, BlockTiming::default());
+        blocks += 1;
+        assert!(blocks < 1000, "commands still wait");
+    }
+    blocks_until_all_is_told(&mut audio);
+    let mut pressed: Vec<usize> = (tape.try_iter())
+        .filter(|(_, ev)| matches!(ev, InstrumentEvent::NoteOn { .. }))
+        .map(|(seat, _)| seat)
+        .collect();
+    pressed.sort_unstable();
+    assert_eq!(pressed, (0..MAX_TRACKS).collect::<Vec<_>>());
+
+    // Every seat gives back the lanes it got.
+    for seat in 0..MAX_TRACKS {
+        audio.op(EngineOp::Automation {
+            seat,
+            lanes: Vec::new(),
+        });
+    }
+    let (_, lanes) = blocks_until_all_is_told(&mut audio);
+    assert_eq!(lanes, MAX_TRACKS);
+}
+
+#[test]
+fn a_stream_that_opens_on_a_song_of_every_track_is_told_all_of_it() {
+    let mut play = crate::play::Play::new(false, 1);
+    let mut effects = Vec::new();
+    let song = crate::play::tests::song_of(MAX_TRACKS);
+    play.replace_song(song, false, &mut effects);
+    let mut audio = audio_of_every_seat(play.engine_seats());
+    let tell = |audio: &mut Audio, effects: Vec<Effect>| {
+        for effect in effects {
+            if let Effect::Engine(op) = effect {
+                audio.op(op);
+            }
+        }
+    };
+    tell(&mut audio, effects);
+    assert_eq!(
+        audio.handle.waiting(),
+        0,
+        "with the engine here nothing waits"
+    );
+
+    audio.open_by_hand(48_000);
+    let mut effects = Vec::new();
+    play.stream_opened(&mut effects);
+    let sequences = (effects.iter())
+        .filter(|e| matches!(e, Effect::Engine(EngineOp::Sequence { .. })))
+        .count();
+    assert_eq!(sequences, MAX_TRACKS);
+    tell(&mut audio, effects);
+    assert!(audio.handle.waiting() > 0, "more than the ring holds");
+    let (first, _) = blocks_until_all_is_told(&mut audio);
+    assert_eq!(first, 0, "no seat had a sequence before");
+
+    // Every seat gives back the sequence it got.
+    for seat in 0..MAX_TRACKS {
+        audio.handle.queue(EngineCommand::SwapSequence {
+            track: seat,
+            sequence: Box::default(),
+        });
+    }
+    let (back, _) = blocks_until_all_is_told(&mut audio);
+    assert_eq!(back, MAX_TRACKS);
+}

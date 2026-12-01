@@ -33,4 +33,8 @@ audio: number,
  * at the bar it is let go of (`Command::DropAudio` says where; its `track` and `mode` do
  * not matter to it). Two or more go nowhere (user:2026-11-29).
  */
-midi: number, };
+midi: number, 
+/**
+ * How many of them are SFZ files (.sfz): they go to the shelf, as SF2 files do.
+ */
+sfz: number, };

@@ -432,3 +432,6 @@ export type { RetakeState } from "./generated/RetakeState";
 export type { RetakeView } from "./generated/RetakeView";
 export type { SingGuideView } from "./generated/SingGuideView";
 export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./generated/r14r9";
+// Round 14 X6: SFZ files.
+export type { SfzProblem } from "./generated/SfzProblem";
+export type { SfzView } from "./generated/SfzView";

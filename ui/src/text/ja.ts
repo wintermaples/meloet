@@ -3957,6 +3957,58 @@ export const texts = {
   "retake.guideAutoWith": e("自動（{track}）", "builder:2026-12-01", { track: "1 ピアノ" }),
   // round 14 R9 (to ask)
   "retake.guideOff": e("なし", "builder:2026-12-01"),
+  // round 14 X6 (to ask): beside 「SF2 を足す…」, and on the notice of an SFZ file that is not found.
+  "button.addSfz": e("SFZ を足す…", "builder:2026-12-01"),
+  // round 14 X6 (to ask): the heading of the SFZ files on the shelf, and their format mark (as 「SF2」).
+  "shelf.sfzHeading": e("SFZ", "builder:2026-12-01"),
+  // round 14 X6 (to ask)
+  "shelf.sfzMark": e("SFZ", "builder:2026-12-01"),
+  // round 14 X6 (to ask): on the right of the row of a drum kit.
+  "shelf.sfzKit": e("キット", "builder:2026-12-01"),
+  // round 14 X6 (to ask): on the right of a row whose file has things meloet does not read.
+  "shelf.sfzSkipped": e("読めない書き方 {count}", "builder:2026-12-01", { count: "3" }),
+  // round 14 X6 (to ask): on hover over that, and in the parameters panel.
+  "sfz.skippedTip": e("この SFZ には、meloet が読まない書き方があります：{names}。そのぶん、ほかのプレーヤーとは音がちがうかもしれません。", "builder:2026-12-01", {
+    names: "cutoff、amp_velcurve_N ほか 3",
+  }),
+  // round 14 X6 (to ask): the end of the list above when more names are left out.
+  "sfz.skippedMore": e("{names} ほか {count}", "builder:2026-12-01", { names: "cutoff、amp_velcurve_N", count: "3" }),
+  // round 14 X6 (to ask): regions left out (key switches, controllers, files not found), on hover over the row.
+  "sfz.leftOutTip": e("鳴らさないリージョン {count}（キースイッチやペダルで切りかわる物、見つからない音のファイル）", "builder:2026-12-01", { count: "4" }),
+  // round 14 X6 (to ask): the status line, in the form of spec 6 「SF2 を足した」.
+  "sfz.added": e("{file} を足しました。リージョン {regions}", "builder:2026-12-01", { file: "Upright.sfz", regions: "120" }),
+  // round 14 X6 (to ask)
+  "sfz.addedSkipped": e("{file} を足しました。リージョン {regions} ・ 読めない書き方 {skipped}", "builder:2026-12-01", {
+    file: "Upright.sfz",
+    regions: "120",
+    skipped: "3",
+  }),
+  // round 14 X6 (to ask): in the form of spec 6 「SF2 が読めない」.
+  "sfz.notSfz": e("{file} は読めませんでした。ファイルがこわれているか、SFZ ではないかもしれません。", "builder:2026-12-01", { file: "Upright.sfz" }),
+  // round 14 X6 (to ask)
+  "sfz.noSamples": e("{file} の音のファイルが見つかりませんでした。SFZ のファイルといっしょの場所にあるか確かめてください。", "builder:2026-12-01", { file: "Upright.sfz" }),
+  // round 14 X6 (to ask)
+  "sfz.tooBig": e("{file} は大きすぎるので足せません（音は {mb} MB まで）。", "builder:2026-12-01", { file: "Upright.sfz", mb: "2048" }),
+  // round 14 X6 (to ask)
+  "sfz.diskFull": e("ディスクがいっぱいで、{file} をうつせません（あと {mb} MB 要ります）。", "builder:2026-12-01", { file: "Upright.sfz", mb: "150" }),
+  // round 14 X6 (to ask): an added file whose samples did not read.
+  "sfz.unplayable": e("{file} の音を読みこめなかったので、サイン波で鳴らしています。", "builder:2026-12-01", { file: "Upright.sfz" }),
+  // round 14 X6 (to ask)
+  "sfz.unplayableTooBig": e("{file} は大きすぎて読みこめないので、サイン波で鳴らしています（音は {mb} MB まで）。", "builder:2026-12-01", {
+    file: "Upright.sfz",
+    mb: "2048",
+  }),
+  // round 14 X6 (to ask): in the form of spec 6 「SF2 が見つからない」.
+  "sfz.missing": e("曲で使っている {file} が見つかりません。{count} 本のトラックはサイン波で鳴らしています。", "builder:2026-12-01", {
+    file: "Upright.sfz",
+    count: "2",
+  }),
+  // round 14 X6 (to ask): in the form of spec 6 「SF2 を持ってきている」.
+  "sfz.dragging": e("SFZ のファイルを持ってきています", "builder:2026-12-01"),
+  // round 14 X6 (to ask): the box in the middle of the window.
+  "sfz.dropHere": e("ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。", "builder:2026-12-01"),
+  // round 14 X6 (to ask)
+  "sfz.manyFiles": e("{files} つのファイル ・ SFZ は {sfz} つ", "builder:2026-12-01", { files: "3", sfz: "2" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

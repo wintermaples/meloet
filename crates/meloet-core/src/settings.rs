@@ -350,6 +350,10 @@ struct OnDisk {
     /// Missing: on. Written only when off.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     eq_spectrum: bool,
+    // round 14 X6
+    /// The starred SFZ files, by their file names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    favorite_sfz: Vec<String>,
 }
 
 fn is_true(on: &bool) -> bool {
@@ -403,6 +407,7 @@ fn shelf_from_disk(disk: &mut OnDisk) -> ShelfSettings {
         program: s.program,
     });
     let plugins = std::mem::take(&mut disk.favorite_plugins).into_iter();
+    let sfz = std::mem::take(&mut disk.favorite_sfz).into_iter();
     let effects = match disk.favorite_effects.take() {
         // Names this meloet does not know are left out.
         Some(names) => (names.iter())
@@ -413,7 +418,10 @@ fn shelf_from_disk(disk: &mut OnDisk) -> ShelfSettings {
     };
     let plugin_effects = std::mem::take(&mut disk.favorite_plugin_effects).into_iter();
     ShelfSettings {
-        favorite_sounds: once(sf2.chain(plugins.map(|key| SoundRef::Plugin { key }))),
+        favorite_sounds: once(
+            (sf2.chain(plugins.map(|key| SoundRef::Plugin { key })))
+                .chain(sfz.map(|file| SoundRef::Sfz { file })),
+        ),
         favorite_effects: once(
             (effects
                 .into_iter()
@@ -694,6 +702,12 @@ fn to_disk(settings: &Settings) -> OnDisk {
         material_folders: settings.materials.folders.clone(),
         material_stars: settings.materials.stars.clone(),
         eq_spectrum: settings.eq_spectrum,
+        favorite_sfz: (shelf.favorite_sounds.iter())
+            .filter_map(|s| match s {
+                SoundRef::Sfz { file } => Some(file.clone()),
+                _ => None,
+            })
+            .collect(),
     }
 }
 

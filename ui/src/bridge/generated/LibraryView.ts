@@ -2,6 +2,7 @@
 import type { PluginFavoritesView } from "./PluginFavoritesView";
 import type { PluginRowView } from "./PluginRowView";
 import type { Sf2FileView } from "./Sf2FileView";
+import type { SfzView } from "./SfzView";
 import type { TemplatesView } from "./TemplatesView";
 
 /**
@@ -42,4 +43,13 @@ favorites: PluginFavoritesView,
 /**
  * The templates kept on this PC.
  */
-templates: TemplatesView, };
+templates: TemplatesView, 
+/**
+ * The SFZ files added, in the order of their names: one heading 「SFZ」 after the SF2
+ * files, a row for each.
+ */
+sfz: Array<SfzView>, 
+/**
+ * The SFZ file added last since meloet started: the heading 「SFZ」 is unfolded.
+ */
+openedSfz: string | null, };

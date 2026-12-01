@@ -118,6 +118,8 @@ pub fn sound_name(instrument: &InstrumentRef) -> String {
                 s.audio.file
             ),
         },
+        InstrumentRef::Sfz(s) if s.kit => format!("sfz: {} ({}, a drum kit)", s.name, s.file),
+        InstrumentRef::Sfz(s) => format!("sfz: {} ({})", s.name, s.file),
     }
 }
 

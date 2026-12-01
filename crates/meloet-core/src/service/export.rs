@@ -217,6 +217,7 @@ impl Worker {
                     Some(samplers) => samplers.samples(sound),
                     None => Samples::NotInstalled,
                 },
+                InstrumentRef::Sfz(sfz) => self.audio.sf2.samples_sfz(sfz),
             };
             read &= !matches!(samples, Samples::NotRead);
             all.push((track.instrument.clone(), samples));

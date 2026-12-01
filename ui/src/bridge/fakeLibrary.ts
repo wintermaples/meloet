@@ -143,6 +143,8 @@ export const emptyLibrary = (): LibraryView => ({
   packMissing: false,
   favorites: { categories: [], list: [] },
   templates: { list: [] },
+  sfz: [],
+  openedSfz: null,
 });
 
 /** F5-ShelfFx, F5-PluginLoading: FluidR3 and 540 plugins. */
@@ -153,4 +155,6 @@ export const fullLibrary = (): LibraryView => ({
   packMissing: false,
   favorites: { categories: [], list: [] },
   templates: { list: [] },
+  sfz: [],
+  openedSfz: null,
 });

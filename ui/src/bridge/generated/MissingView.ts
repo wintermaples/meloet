@@ -24,4 +24,4 @@ role: PluginRole,
  * Where its bundle was, the home folder written as "~". `None`: the song does not
  * say.
  */
-shownPath: string | null, };
+shownPath: string | null, } | { "kind": "sfz", file: string, tracks: number, };

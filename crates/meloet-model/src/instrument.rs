@@ -14,6 +14,9 @@ pub enum InstrumentRef {
     // round 14 E4
     /// A sound made of the song's own audio.
     Sampler(Arc<crate::sampler::SamplerRef>),
+    // round 14 X6
+    /// An SFZ file the person added.
+    Sfz(Arc<SfzRef>),
 }
 
 impl InstrumentRef {
@@ -33,6 +36,7 @@ impl InstrumentRef {
             InstrumentRef::Plugin(_) => InstrumentGroup::Synth,
             InstrumentRef::Sf2(s) => s.family().group(),
             InstrumentRef::Sampler(s) => s.group(),
+            InstrumentRef::Sfz(s) => s.group(),
         }
     }
 
@@ -45,6 +49,7 @@ impl InstrumentRef {
             InstrumentRef::Plugin(p) => &p.name,
             InstrumentRef::Sf2(s) => s.family().track_name(language),
             InstrumentRef::Sampler(s) => &s.name,
+            InstrumentRef::Sfz(s) => &s.name,
         }
     }
 }
@@ -239,6 +244,35 @@ pub struct Sf2Ref {
 impl Sf2Ref {
     pub fn family(&self) -> GmFamily {
         GmFamily::of(self.bank, self.program)
+    }
+}
+
+// round 14 X6
+/// An SFZ file the person added (docs/architecture.md 27-25). As for SF2, the file's name
+/// ties the song to it: a file of that name added later is taken for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SfzRef {
+    /// "Piano.sfz".
+    pub file: Arc<str>,
+    /// Of the SFZ file's text as it was when it was put in, in lower-case hex. Empty when not
+    /// known.
+    pub sha256: Arc<str>,
+    /// The file's name without ".sfz".
+    pub name: Arc<str>,
+    /// A drum kit, as it was read when it was put in: the drum piano roll and the drums'
+    /// phrase.
+    pub kit: bool,
+    pub kept: Kept,
+}
+
+impl SfzRef {
+    /// Drums for a kit; otherwise a synth, as a plugin.
+    pub fn group(&self) -> InstrumentGroup {
+        if self.kit {
+            InstrumentGroup::Drums
+        } else {
+            InstrumentGroup::Synth
+        }
     }
 }
 

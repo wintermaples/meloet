@@ -256,8 +256,9 @@ fn drag_events_and_sections_json_shape() {
             sf2: 1,
             audio: 8,
             midi: 0,
+            sfz: 0,
         },
-        json!({"name": "ドラム キック.wav", "addable": true, "files": 9, "sf2": 1, "audio": 8, "midi": 0}),
+        json!({"name": "ドラム キック.wav", "addable": true, "files": 9, "sf2": 1, "audio": 8, "midi": 0, "sfz": 0}),
     );
     both_ways(
         Change::AudioWork(AudioWorkView {

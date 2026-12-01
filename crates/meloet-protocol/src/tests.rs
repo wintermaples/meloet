@@ -400,6 +400,7 @@ pub(super) fn sample_state() -> AppState {
                 sf2: 2,
                 audio: 0,
                 midi: 0,
+                sfz: 0,
             }),
             language: Language::Ja,
             mono_listen: true,
@@ -481,6 +482,8 @@ pub(super) fn sample_state() -> AppState {
             pack_missing: false,
             favorites: PluginFavoritesView::default(),
             templates: TemplatesView::default(),
+            sfz: Vec::new(),
+            opened_sfz: None,
         },
         shelf: ShelfView {
             mode: ShelfMode::Replace { track: 7 },
@@ -1626,12 +1629,12 @@ fn state_json_is_camel_case_and_round_trips() {
                                         {"format": "lv2", "key": SURGE_LV2}]}],
                "openedSf2": "FluidR3_GM.sf2", "packMissing": false,
                "favorites": {"categories": [], "list": []},
-               "templates": {"list": []}})
+               "templates": {"list": []}, "sfz": [], "openedSfz": null})
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],
         json!({"name": "FluidR3_GM.sf2", "addable": true, "files": 3, "sf2": 2, "audio": 0,
-                "midi": 0})
+                "midi": 0, "sfz": 0})
     );
     let track = &v["state"]["song"]["tracks"][0];
     assert_eq!(track["gainDb"], -3.0);

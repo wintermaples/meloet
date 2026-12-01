@@ -107,7 +107,7 @@ pub use groove::{
 pub use history::{History, StepKind, StepRow};
 pub use instrument::{
     BuiltinInstrument, GmFamily, InstrumentGroup, InstrumentRef, Kept, OutputSetting,
-    PluginOutputs, PluginRef, SF2_DRUM_BANK, Sf2Ref,
+    PluginOutputs, PluginRef, SF2_DRUM_BANK, Sf2Ref, SfzRef,
 };
 pub use keys_in::{KeysArmError, KeysArmed, KeysIn, MAX_ARMED_KEYS};
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobs, knob_usable};

@@ -34,6 +34,11 @@ pub enum SoundRef {
     Sampler {
         id: u32,
     },
+    // round 14 X6
+    /// `file` is `SfzView::file`.
+    Sfz {
+        file: String,
+    },
 }
 
 /// An effect an insert slot can hold, and so a row of the shelf's effects.
@@ -202,6 +207,14 @@ pub struct LibraryView {
     /// The templates kept on this PC.
     #[serde(default)]
     pub templates: crate::TemplatesView,
+    // round 14 X6
+    /// The SFZ files added, in the order of their names: one heading 「SFZ」 after the SF2
+    /// files, a row for each.
+    #[serde(default)]
+    pub sfz: Vec<crate::SfzView>,
+    /// The SFZ file added last since meloet started: the heading 「SFZ」 is unfolded.
+    #[serde(default)]
+    pub opened_sfz: Option<String>,
 }
 
 /// An SF2 file that was added, by the name of the file ("FluidR3_GM.sf2"), which is also
@@ -278,6 +291,13 @@ pub enum SoundView {
     Plugin(PluginView),
     // round 14 E4
     Sampler(crate::SamplerView),
+    // round 14 X6
+    /// As the song has it, also when the file is not found.
+    Sfz {
+        file: String,
+        name: String,
+        kit: bool,
+    },
 }
 
 /// A plugin where it sits in the song: as the instrument of a track, or in an insert slot.
@@ -321,6 +341,9 @@ pub enum StandIn {
     PluginMissing,
     /// The plugin is there and did not load (spec 3, 89-12).
     PluginUnreadable,
+    // round 14 X6
+    /// The SFZ file is not found, or it did not read.
+    SfzMissing,
 }
 
 /// What sits in an insert slot.
@@ -389,6 +412,10 @@ pub enum MissingView {
         /// say.
         shown_path: Option<String>,
     },
+    // round 14 X6
+    /// "曲で使っている Upright.sfz が見つかりません。…" as for an SF2 file, with 「SFZ を足す…」
+    /// (`Command::AddSfz`) and 「曲から外す」.
+    Sfz { file: String, tracks: u32 },
 }
 
 /// What `Command::RemoveMissing` names.
@@ -410,6 +437,10 @@ pub enum MissingRef {
     /// every clip that plays it is deleted. One step.
     Audio {
         audio: u32,
+    },
+    // round 14 X6
+    Sfz {
+        file: String,
     },
 }
 
@@ -452,6 +483,9 @@ pub enum SoundName {
     // round 14 E4
     /// The sound's own name (`SamplerView::name`).
     Sampler { name: String },
+    // round 14 X6
+    /// "Upright ・ Upright.sfz".
+    Sfz { name: String, file: String },
 }
 
 /// Files are held over the window (spec 2 「ファイルを持ってきている間の知らせ」): the box in
@@ -481,6 +515,10 @@ pub struct FileDropView {
     /// not matter to it). Two or more go nowhere (user:2026-11-29).
     #[serde(default)]
     pub midi: u32,
+    // round 14 X6
+    /// How many of them are SFZ files (.sfz): they go to the shelf, as SF2 files do.
+    #[serde(default)]
+    pub sfz: u32,
 }
 
 /// One name of the selected notes and how many of them have it ("スネア ×2").

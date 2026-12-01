@@ -2388,7 +2388,7 @@ SCENES.sf2Unreadable = {
 SCENES.sf2DropAddable = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: FLUID, addable: true, files: 1, sf2: 1, audio: 0, midi: 0 };
+    s.workspace.fileDrop = { name: FLUID, addable: true, files: 1, sf2: 1, audio: 0, midi: 0, sfz: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Dragging" }),
@@ -2398,7 +2398,7 @@ SCENES.sf2DropAddable = {
 SCENES.sf2DropNotAddable = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: "piano-demo.wav", addable: false, files: 1, sf2: 0, audio: 0, midi: 0 };
+    s.workspace.fileDrop = { name: "piano-demo.wav", addable: false, files: 1, sf2: 0, audio: 0, midi: 0, sfz: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "notSf2Dragging" }),
@@ -2408,7 +2408,7 @@ SCENES.sf2DropNotAddable = {
 SCENES.sf2DropMany = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: FLUID, addable: true, files: 3, sf2: 2, audio: 0, midi: 0 };
+    s.workspace.fileDrop = { name: FLUID, addable: true, files: 3, sf2: 2, audio: 0, midi: 0, sfz: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Dragging" }),
@@ -4101,7 +4101,7 @@ const audioDrop = (name: string, files: number, sf2: number, x: number, y: numbe
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: false });
     s.song.file = "saved";
-    s.workspace.fileDrop = { name, addable: true, files, sf2, audio: files - sf2, midi: 0 };
+    s.workspace.fileDrop = { name, addable: true, files, sf2, audio: files - sf2, midi: 0, sfz: 0 };
   },
   after: (s) => (s.status.message = { id: "audioDragging", audio: files - sf2, sf2 }),
   meters: QUIET,
@@ -5316,6 +5316,55 @@ SCENES.r14M10Measuring = {
     s.workspace.mixListen = { ...listen, level: { ...fakeMixLevel(s, { kind: "here" }), louderDb: null, state: { kind: "measuring", percent: 40 } } };
   },
 };
+// Round 14 X6 (no mock): two SFZ files were added; the kit is on a track, and its sound is chosen in the parameters panel.
+const SFZ_KIT = "Room Kit.sfz";
+function sfzSong(s: AppState): void {
+  bandSong(s, BAND_TRACKS.slice(0, 4));
+  const sfz = [
+    { file: SFZ_KIT, name: "Room Kit", kit: true, regions: 48, leftOut: 6, skipped: ["<effect>", "amp_velcurve_N", "cutoff"], skippedKinds: 3, bytes: 41_000_000 },
+    { file: "Upright.sfz", name: "Upright", kit: false, regions: 176, leftOut: 0, skipped: [], skippedKinds: 0, bytes: 380_000_000 },
+  ];
+  shelfOpen(s, { selectedSound: { kind: "sfz", file: "Upright.sfz" } }, { ...emptyLibrary(), sf2: fullLibrary().sf2, sfz, openedSfz: SFZ_KIT });
+  Object.assign(s.song.tracks[3]!, {
+    name: "Room Kit",
+    instrument: "sine",
+    sound: { kind: "sfz", file: SFZ_KIT, name: "Room Kit", kit: true },
+    drumKeys: [49, 42, 38, 36],
+  });
+}
+SCENES.r14X6Shelf = { setup: sfzSong, bands: ["shelf"], meters: QUIET };
+SCENES.r14X6Params = {
+  setup(s) {
+    sfzSong(s);
+    s.shelf = closedShelf();
+    s.params.selected = { kind: "sound", track: s.song.tracks[3]!.id, sound: { kind: "sfz", name: "Room Kit", file: SFZ_KIT }, knobs: null };
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// A song from another PC uses an SFZ file this PC does not have.
+SCENES.r14X6Missing = {
+  setup(s) {
+    bandSong(s, BAND_TRACKS.slice(0, 4));
+    Object.assign(s.song.tracks[0]!, { instrument: "sine", sound: { kind: "sfz", file: "Upright.sfz", name: "Upright", kit: false }, standIn: "sfzMissing", name: "Upright" });
+    shelfOpen(s, { missing: [{ kind: "sfz", file: "Upright.sfz", tracks: 1 }] }, emptyLibrary());
+    s.song.loopOn = false;
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "sfzMissing", file: "Upright.sfz", tracks: 1 }),
+  meters: QUIET,
+};
+// An SFZ file held over the window.
+SCENES.r14X6Drop = {
+  setup(s) {
+    bandSong(s, BAND_TRACKS.slice(0, 4));
+    s.workspace.fileDrop = { name: SFZ_KIT, addable: true, files: 1, sf2: 0, audio: 0, midi: 0, sfz: 1 };
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "sfzDragging" }),
+  meters: QUIET,
+};
+
 // The history band of historyList with the mix of step 10 heard: its row says so.
 SCENES.r14M10History = {
   ...SCENES.historyList!,
@@ -6230,6 +6279,7 @@ function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   // Round 14 E4: a sound of the song is the song's (fakeR14E4.ts).
   if (sound.kind === "sampler") return false;
   if (sound.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && r.formats.some((f) => f.key === sound.key));
+  if (sound.kind === "sfz") return library.sfz.some((f) => f.file === sound.file);
   return library.sf2.some((f) => f.file === sound.file && f.presets.some((p) => p.bank === sound.bank && p.program === sound.program));
 }
 
@@ -6238,6 +6288,7 @@ function soundName(sound: SoundRef, library: LibraryView): SoundName {
   if (sound.kind === "builtin") return sound;
   if (sound.kind === "sampler") return { kind: "sampler", name: "" };
   if (sound.kind === "plugin") return { kind: "plugin", name: library.plugins.find((r) => r.formats.some((f) => f.key === sound.key))?.name ?? sound.key };
+  if (sound.kind === "sfz") return { kind: "sfz", name: library.sfz.find((f) => f.file === sound.file)?.name ?? sound.file, file: sound.file };
   const preset = library.sf2.find((f) => f.file === sound.file)?.presets.find((p) => p.bank === sound.bank && p.program === sound.program);
   return { kind: "sf2", name: preset?.name ?? "", file: sound.file };
 }
@@ -6245,6 +6296,7 @@ function soundName(sound: SoundRef, library: LibraryView): SoundName {
 function soundNameOf(view: SoundView): SoundName {
   if (view.kind === "builtin") return view;
   if (view.kind === "sampler") return { kind: "sampler", name: view.name };
+  if (view.kind === "sfz") return { kind: "sfz", name: view.name, file: view.file };
   return view.kind === "plugin" ? { kind: "plugin", name: view.name } : { kind: "sf2", name: view.name, file: view.file };
 }
 
@@ -6356,7 +6408,10 @@ function reduceAdded(command: Command, shelf: ShelfView, library: LibraryView, w
       break;
     case "removeMissing": {
       const gone = command.missing;
-      shelf.missing = shelf.missing.filter((m) => !(m.kind === gone.kind && (m.kind === "sf2" ? gone.kind === "sf2" && m.file === gone.file : gone.kind === "plugin" && m.key === gone.key)));
+      shelf.missing = shelf.missing.filter(
+        (m) =>
+          !(m.kind === gone.kind && (m.kind === "plugin" ? gone.kind === "plugin" && m.key === gone.key : "file" in gone && m.file === gone.file)),
+      );
       break;
     }
     default:

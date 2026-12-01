@@ -146,13 +146,14 @@ impl Instrument for Silent {
 /// until it is loaded and put on the seat (`EngineOp::Plug`) its seat is silent. A plugin
 /// this PC does not have never comes here; the rules ask for the sine wave in its place.
 /// A sound that comes with meloet has its knobs (round 12, E3); an SF2 preset has none.
-/// A sound of the song's audio goes as an SF2 preset, with the bank made of its piece.
+/// A sound of the song's audio goes as an SF2 preset, with the bank made of its piece; so
+/// does an SFZ file, with the bank of its samples.
 pub(crate) fn make(instrument: &InstrumentRef, samples: Samples) -> Box<dyn Instrument> {
     use BuiltinInstrument as B;
     let builtin = match instrument {
         InstrumentRef::Builtin(b) => *b,
         InstrumentRef::Plugin(_) => return Box::new(Silent),
-        InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => {
+        InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) | InstrumentRef::Sfz(_) => {
             return match samples {
                 Samples::Ready(bank) => Box::new(Sampler::new(bank)),
                 Samples::NotRead => Box::new(Silent),

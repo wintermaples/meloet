@@ -59,13 +59,18 @@ pub(super) struct SampleWaiting {
 fn builtin(instrument: &InstrumentRef) -> Option<BuiltinInstrument> {
     match instrument {
         InstrumentRef::Builtin(b) => Some(*b),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => None,
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Sfz(_) => None,
     }
 }
 
+/// The key the samples of an SF2 preset, or of an SFZ file, are read and kept by.
 fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
     match instrument {
         InstrumentRef::Sf2(s) => Some(Sf2Key::of(s)),
+        InstrumentRef::Sfz(s) => Some(Sf2Key::sfz(&s.file)),
         InstrumentRef::Builtin(_) | InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) => None,
     }
 }
@@ -74,7 +79,10 @@ fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
 pub(super) fn piece_key(instrument: &InstrumentRef) -> Option<PieceKey> {
     match instrument {
         InstrumentRef::Sampler(s) => Some(PieceKey::of(s)),
-        InstrumentRef::Builtin(_) | InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) => None,
+        InstrumentRef::Builtin(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sfz(_) => None,
     }
 }
 
@@ -215,6 +223,21 @@ impl Play {
         );
     }
 
+    /// The SFZ files that were added (round 14, X6), by the keys their samples are kept by.
+    /// Told at the start.
+    pub fn set_sfz_files(&mut self, listed: Vec<Sf2Key>) {
+        self.sounds.sf2_listed.extend(listed);
+    }
+
+    /// An SFZ file was added, maybe in place of one of the same name: as [`Play::sf2_added`].
+    pub fn sfz_added(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        self.sf2_added(file, vec![Sf2Key::sfz(file)], effects);
+        self.remake(
+            |i| matches!(i, InstrumentRef::Sfz(s) if &*s.file == file),
+            effects,
+        );
+    }
+
     /// What `tools/measure/memory.py` waits on and counts.
     #[cfg(feature = "dev-hooks")]
     pub(crate) fn memory_counts(&self) -> serde_json::Value {
@@ -277,6 +300,7 @@ impl Play {
             InstrumentRef::Sf2(s) => self.sounds.sf2_ready(&Sf2Key::of(s)),
             InstrumentRef::Plugin(_) => !self.plug_loading(spot),
             InstrumentRef::Sampler(s) => self.sounds.piece_ready(&PieceKey::of(s)),
+            InstrumentRef::Sfz(s) => self.sounds.sf2_ready(&Sf2Key::sfz(&s.file)),
         }
     }
 

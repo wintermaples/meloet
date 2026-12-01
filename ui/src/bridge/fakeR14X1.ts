@@ -17,7 +17,7 @@ export const FAKE_MIDI_ASK: MidiAskView = {
 };
 
 /** One MIDI file held over the window. */
-export const FAKE_MIDI_DROP: FileDropView = { name: "ドラム.mid", addable: true, files: 1, sf2: 0, audio: 0, midi: 1 };
+export const FAKE_MIDI_DROP: FileDropView = { name: "ドラム.mid", addable: true, files: 1, sf2: 0, audio: 0, midi: 1, sfz: 0 };
 
 /** `null`: not this command. */
 export function reduceMidiImport(state: FakeState, command: Command): Change[] | null {

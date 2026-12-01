@@ -101,3 +101,18 @@ Readings in [chapter 7](7-readings.md), A-33; architecture 27-36 to 27-40. Made-
 - **N7 AI help record**: a fourth mark 「自分が作って AI が直した」 besides the card's three. A single value belongs to whoever set it last (AI then person = both). Notes the AI copies count as the AI's. The disclosure is a text file beside the export, not audio tags. The box is in the File menu after 「箱に詰める…」.
 - **AI4 point for the AI**: a snapshot of the selection (not live), only the latest one; no mark on screen of what is shown.
 - **AI1 tools**: 44 tools (144 in all). Not made: warp, vocal timing (R4), clip level (R5), choosing the reference file.
+
+## B-105: rendering tracks on several CPU cores (2026-12-02)
+
+Plan: `target/r14-shared/multicore-plan.md` (to be built after the round 14 fixes). The lead's recommendation is in brackets.
+
+1. On by default ("auto": only when the tracks' work is over 25 % of a block; back to one thread under 15 % for 1 s)? [yes]
+2. At most "physical cores − 2" threads, up to 8 (6 on this PC)? [yes]
+3. A settings-file value (auto / off / number) from the start; also a setting on screen? [file only for now]
+4. Laptops: anything more for battery (e.g. off on battery)? [no, the threshold is enough]
+5. No new screen display; the engine load stays as now? [yes]
+6. Splitting stretches per track changes the sound once, very slightly (automation step edges; event times do not move). OK? [yes]
+7. Goal: dense 128 tracks under 25 %, about 500 playable. Dense 1024 at 256 frames cannot be reached with cores alone on this PC. OK? [yes]
+8. Export on several cores too (same sound, faster)? [later]
+9. About 20 MB more memory: OK? [yes]
+10. When rtkit refuses a worker: only log and use fewer, or tell the person? [log only]

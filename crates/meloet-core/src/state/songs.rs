@@ -107,6 +107,12 @@ impl Model {
         self
     }
 
+    /// The macros, as the PC keeps them (round 14, F5).
+    pub fn with_macros(mut self, macros: crate::macros::Macros) -> Model {
+        self.play.set_macros(macros);
+        self
+    }
+
     /// The plugins kept with their settings, as the PC keeps them (round 13, P11).
     pub fn with_plugin_favorites(
         mut self,

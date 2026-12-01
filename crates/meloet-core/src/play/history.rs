@@ -28,6 +28,12 @@ pub(super) struct StepNotes {
     /// The solo a `StepKind::Bounce` moved from the keys track to the new one: undo moves
     /// it back, redo again.
     solo_moves: HashMap<u64, (TrackId, TrackId)>,
+    /// Round 14 F5: of a step one intent of the screen made, that intent as a step of a
+    /// macro; `None` when it cannot be done to another selection (`play/macros.rs`).
+    pub(super) acts: HashMap<u64, Option<crate::macros::Act>>,
+    /// Round 14 F5: of a step that is the run of a macro, the macro's name and how many of
+    /// its steps changed something.
+    pub(super) macros: HashMap<u64, (String, u32)>,
 }
 
 fn count(n: usize) -> u32 {
@@ -1832,12 +1838,25 @@ impl Play {
                 .or_else(|| lane_plugin(row.before, track, target))
                 .and_then(|(key, n)| self.auto.names.get(key, n));
         }
+        let run = self.step_notes.macros.get(&row.number);
+        let (name, what, place) = match run {
+            Some((macro_name, steps)) => (
+                StepName::RunMacro {
+                    name: macro_name.clone(),
+                    count: *steps,
+                },
+                StepWhat::None,
+                None,
+            ),
+            None => (name, what, place),
+        };
         Some(HistoryRow {
             index: count(index),
             step: row.number,
             name,
             what,
             place,
+            no_macro: self.macro_no(row.number),
         })
     }
 
@@ -1866,6 +1885,8 @@ impl Play {
             let now = self.history.version();
             self.step_notes.param_names.retain(|&step, _| step <= now);
             self.step_notes.solo_moves.retain(|&step, _| step <= now);
+            self.step_notes.acts.retain(|&step, _| step <= now);
+            self.step_notes.macros.retain(|&step, _| step <= now);
         }
     }
 

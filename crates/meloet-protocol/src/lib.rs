@@ -93,6 +93,8 @@ mod r14_r9;
 mod r14_x6;
 // round 14 E11
 mod r14_e11;
+// round 14 F5
+mod r14_f5;
 
 use serde::{Deserialize, Serialize};
 
@@ -173,6 +175,7 @@ pub use r14_e7::{
 pub use r14_e11::{HabitCellView, HabitChartView, HabitView};
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_f3::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
+pub use r14_f5::{MACRO_NAME_MAX, MACRO_STEPS_MAX, MacroNo, MacroOn, MacroView, MacrosView};
 pub use r14_k1::{
     HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
     SectionsHeardView,
@@ -2876,6 +2879,30 @@ pub enum Command {
     /// 「クセを残す」 of the quantize panel (`PianoRollView::habit`).
     SetKeepHabit {
         keep: bool,
+    },
+    // round 14 F5: macros made from the history (`r14_f5`). Keeping and deleting are no
+    // steps.
+    /// 「型にする」: the steps of the history whose `HistoryRow::step` are `steps` are kept as
+    /// a macro under `name` (the spaces at its ends taken off, at most `MACRO_NAME_MAX`
+    /// characters), in the order of the history, then `StatusMessage::MacroKept`. Nothing
+    /// is kept, and `StatusMessage::MacroNotKept` says so, when a step is gone or cannot be
+    /// part of a macro (`HistoryRow::no_macro`), or when there are none or more than
+    /// `MACRO_STEPS_MAX`; `StatusMessage::MacroNameTaken` when a macro has that name.
+    KeepMacro {
+        steps: Vec<u64>,
+        name: String,
+    },
+    /// Does the macro's steps, in their order, each to what is selected when its turn comes
+    /// (`MacroOn`). One step (`StepName::RunMacro`). Before anything: `MacroNeeds` and
+    /// nothing when what it is done to is not selected. A step that changes nothing is
+    /// passed over and `MacroRan::done` counts the others; but when a step that makes
+    /// what the next ones are done to (a copy) cannot be made, everything is taken back
+    /// (`MacroStopped`). Not while counting in or recording.
+    RunMacro {
+        name: String,
+    },
+    DeleteMacro {
+        name: String,
     },
 }
 
@@ -5640,6 +5667,45 @@ pub enum StatusMessage {
     },
     /// Files are held over the window, SFZ files among them and no SF2 file.
     SfzDragging,
+    // round 14 F5
+    /// `Command::KeepMacro` kept it, with `steps` steps.
+    MacroKept {
+        name: String,
+        steps: u32,
+    },
+    /// `Command::KeepMacro` kept nothing: a picked step cannot be part of a macro
+    /// (`reason`), or (`None`) a step is gone, or there are none or too many.
+    MacroNotKept {
+        reason: Option<MacroNo>,
+    },
+    /// `Command::KeepMacro`: a macro has that name already. Nothing changed.
+    MacroNameTaken {
+        name: String,
+    },
+    /// `Command::RunMacro` ran: `done` of its `steps` steps changed something (at least
+    /// one). The others changed nothing where they were done.
+    MacroRan {
+        name: String,
+        steps: u32,
+        done: u32,
+    },
+    /// `Command::RunMacro`: none of its `steps` steps changed anything. No step was made.
+    MacroDidNothing {
+        name: String,
+        steps: u32,
+    },
+    /// `Command::RunMacro`: nothing of this kind is selected. Nothing changed.
+    MacroNeeds {
+        name: String,
+        on: MacroOn,
+    },
+    /// `Command::RunMacro`: step `at` (from 1) of `steps` could not make what the next ones
+    /// are done to, so the steps before it were taken back. Nothing changed.
+    MacroStopped {
+        name: String,
+        at: u32,
+        steps: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

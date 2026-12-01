@@ -15,6 +15,7 @@ import { t, textIn, type TextKey } from "../../text";
 import { bounceable } from "../arrange/bounce";
 import { revealTrack } from "../arrange/reveal.svelte";
 import { startClipRename } from "../clipName.svelte";
+import { macroOperations } from "../history/macros.svelte";
 import { listEntries } from "../menu/contextMenu.svelte";
 import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../menu/menus";
 import { pickTimeline } from "../timeline/pick";
@@ -42,7 +43,7 @@ export interface Operation {
 }
 
 /** Child lists whose rows are made from the song or the PC (their places change): not in the table. */
-const CHANGING_SUBS = new Set<string>(["menu.recentSongs", "menu.muteSets"]);
+const CHANGING_SUBS = new Set<string>(["menu.recentSongs", "menu.muteSets", "menu.macros", "menu.deleteMacro"]);
 
 /** Keys of the key list that are not operations by themselves: they belong to a part with focus, or take a direction or a value. */
 const NOT_OPERATIONS = new Set<KeyAction["kind"]>([
@@ -137,6 +138,9 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
   clipRow("menu.bounceClips", clip !== null && clip.audio === null && !busy && bounceable(state.song.tracks, chosen), () =>
     deps.send({ type: "bounceToAudio", clips: [...chosen] }),
   );
+
+  // Round 14 F5: each macro, by its name (not by its place in 「型を行う ▸」, which changes).
+  for (const op of macroOperations(state, busy, deps.send, fold)) add(op);
 
   // Markers at the play line (the keys K and Alt ← →, taken by the timeline).
   const markers = state.timeline.markers;

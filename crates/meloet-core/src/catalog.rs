@@ -485,6 +485,7 @@ impl Catalog {
             templates: Default::default(),
             sfz: self.sfz.iter().map(sfz_view).collect(),
             opened_sfz: self.opened_sfz.clone(),
+            macros: Default::default(),
         }
     }
 }

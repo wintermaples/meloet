@@ -749,6 +749,8 @@ pub struct Play {
     // round 14 R9
     /// 「お手本」 and 「歌い直しリスト」 (`play/retake.rs`).
     retake: retake::RetakeBook,
+    /// The macros of the PC (`crate::macros`; round 14 F5).
+    macros: crate::macros::Macros,
 }
 
 impl Play {
@@ -833,6 +835,7 @@ impl Play {
             eq: eq::EqSide::default(),
             templates: Default::default(),
             retake: retake::RetakeBook::default(),
+            macros: Default::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3310,6 +3313,8 @@ pub(crate) mod clash;
 pub(crate) mod retake;
 // round 14 E11
 mod habit;
+// round 14 F5
+pub(crate) mod macros;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

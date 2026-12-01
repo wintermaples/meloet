@@ -36,6 +36,7 @@ impl Model {
             self.play.plugin_favorites(),
             self.play.user_presets(),
             self.play.templates(),
+            self.play.macros(),
         );
         match text {
             Ok(text) => effects.push(Effect::WriteSettingsFile { path, text }),
@@ -164,6 +165,11 @@ impl Model {
             self.play.set_templates(templates);
             let templates = self.play.templates().clone();
             effects.push(Effect::SaveTemplates(Box::new(templates)));
+        }
+        if let Some(macros) = file.macros {
+            self.play.set_macros(macros);
+            let macros = self.play.macros().clone();
+            effects.push(Effect::SaveMacros(Box::new(macros)));
         }
     }
 

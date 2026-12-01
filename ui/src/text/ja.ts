@@ -4035,6 +4035,40 @@ export const texts = {
   "habit.spreadValue": e("±{ticks} ティック（{ms} ms）", "builder:2026-12-01", { ticks: "12", ms: "3" }),
   // round 14 E11 (to ask)
   "habit.empty": e("ノートがないので、クセは見えません", "builder:2026-12-01"),
+  // round 14 F5: the proposal card's words.
+  "history.makeMacro": e("型にする", "user:2026-11-29"),
+  // round 14 F5 (to ask): the history band's heading row while steps are picked.
+  "history.macroPick": e("型にする手をえらんでください（{count} 個）", "builder:2026-12-01", { count: "2" }),
+  "history.macroName": e("型の名前", "builder:2026-12-01"),
+  "history.macroKeep": e("残す", "builder:2026-12-01"),
+  // round 14 F5 (to ask): the right end of a row that is picked, and of one that cannot be.
+  "history.macroPicked": e("型に入れる", "builder:2026-12-01"),
+  "history.noMacroNoRecord": e("型にできません（画面の操作ではない手）", "builder:2026-12-01"),
+  "history.noMacroOnlyHere": e("型にできません（この曲の場所や物への手）", "builder:2026-12-01"),
+  // round 14 F5 (to ask): the rows of the 「編集」 menu.
+  "menu.makeMacro": e("履歴から型にする…", "builder:2026-12-01"),
+  "menu.macros": e("型を行う", "builder:2026-12-01"),
+  "menu.deleteMacro": e("型を消す", "builder:2026-12-01"),
+  // round 14 F5 (to ask): a macro in the command palette and in 「キーの一覧」.
+  "palette.macro": e("型「{name}」を行う", "builder:2026-12-01", { name: "上に重ねて弱く" }),
+  "palette.whereMacro": e("型", "builder:2026-12-01"),
+  // round 14 F5 (to ask)
+  "msg.macroKept": e("{steps} 個の手を、型「{name}」として残しました", "builder:2026-12-01", { steps: "2", name: "上に重ねて弱く" }),
+  "msg.macroNotKeptGone": e("型にできませんでした。えらんだ手が、もう履歴にありません", "builder:2026-12-01"),
+  "msg.macroNotKeptNoRecord": e("型にできませんでした。画面の操作ではない手が入っています", "builder:2026-12-01"),
+  "msg.macroNotKeptOnlyHere": e("型にできませんでした。この曲の場所や物への手が入っています", "builder:2026-12-01"),
+  "msg.macroNameTaken": e("「{name}」という型は、もうあります。別の名前にしてください", "builder:2026-12-01", { name: "上に重ねて弱く" }),
+  "msg.macroRan": e("型「{name}」を行いました（{steps} 個）", "builder:2026-12-01", { name: "上に重ねて弱く", steps: "2" }),
+  "msg.macroRanSome": e("型「{name}」を行いました。{steps} 個のうち {skipped} 個は、何も変えませんでした", "builder:2026-12-01", {
+    name: "上に重ねて弱く",
+    steps: "3",
+    skipped: "1",
+  }),
+  "msg.macroDidNothing": e("型「{name}」は、何も変えませんでした", "builder:2026-12-01", { name: "上に重ねて弱く" }),
+  "msg.macroNeedsNotes": e("型「{name}」を行うには、ノートをえらんでください", "builder:2026-12-01", { name: "上に重ねて弱く" }),
+  "msg.macroNeedsClips": e("型「{name}」を行うには、クリップをえらんでください", "builder:2026-12-01", { name: "後ろに写す" }),
+  "msg.macroNeedsTrack": e("型「{name}」を行うには、トラックをえらんでください", "builder:2026-12-01", { name: "歌の下ごしらえ" }),
+  "msg.macroStopped": e("型「{name}」の {at} 個目ができなかったので、何もしませんでした", "builder:2026-12-01", { name: "歌の下ごしらえ", at: "3" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -4250,6 +4284,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   extractGroove: e("ノリを取り出す", "builder:2026-12-01"),
   deleteGroove: e("取り出したノリを消す", "builder:2026-12-01"),
   setGrooveParent: e("ノリの親にする", "builder:2026-12-01"),
+  // round 14 F5 (to ask)
+  runMacro: e("型「{name}」を行う（{count} 個）", "builder:2026-12-01", { name: "上に重ねて弱く", count: "2" }),
 };
 
 export interface Term {

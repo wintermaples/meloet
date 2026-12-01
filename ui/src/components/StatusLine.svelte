@@ -910,6 +910,23 @@
         const said = sfzSaid(m)!;
         return plain(said.key, said.values);
       }
+      // round 14 F5
+      case "macroKept":
+        return plain("msg.macroKept", { name: m.name, steps: m.steps });
+      case "macroNotKept":
+        return plain(m.reason === "noRecord" ? "msg.macroNotKeptNoRecord" : m.reason === "onlyHere" ? "msg.macroNotKeptOnlyHere" : "msg.macroNotKeptGone");
+      case "macroNameTaken":
+        return plain("msg.macroNameTaken", { name: m.name });
+      case "macroRan":
+        return m.done === m.steps
+          ? plain("msg.macroRan", { name: m.name, steps: m.steps })
+          : plain("msg.macroRanSome", { name: m.name, steps: m.steps, skipped: m.steps - m.done });
+      case "macroDidNothing":
+        return plain("msg.macroDidNothing", { name: m.name });
+      case "macroNeeds":
+        return plain(m.on === "notes" ? "msg.macroNeedsNotes" : m.on === "clips" ? "msg.macroNeedsClips" : "msg.macroNeedsTrack", { name: m.name });
+      case "macroStopped":
+        return plain("msg.macroStopped", { name: m.name, at: m.at });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

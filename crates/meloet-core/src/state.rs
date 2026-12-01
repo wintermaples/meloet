@@ -32,6 +32,8 @@ mod mix_match;
 mod clash;
 // round 14 X6
 mod sfz;
+// round 14 F5
+mod macros;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -956,6 +958,9 @@ pub enum Effect {
     /// Copy the SFZ file and its samples into meloet's folder, off the core thread. Answer
     /// with [`Input::SfzAdded`] or [`Input::SfzNotAdded`].
     AddSfz(PathBuf),
+    // round 14 F5
+    /// Keep the macros (`crate::macros`) next to the settings.
+    SaveMacros(Box<crate::macros::Macros>),
 }
 
 pub struct Model {
@@ -2038,8 +2043,9 @@ impl Model {
         }
     }
 
-    /// Returns the node a test tone was asked on.
-    fn command(&mut self, command: Command, effects: &mut Vec<Effect>) -> Option<String> {
+    /// Returns the node a test tone was asked on. Every intent comes through
+    /// `Model::command` (`state/macros.rs`), which notes the step it makes.
+    fn command_now(&mut self, command: Command, effects: &mut Vec<Effect>) -> Option<String> {
         // A resize is not something the user does to answer a notice, and neither is the sound
         // of the write tool, which comes and goes around the write that may give a notice, nor a
         // key of the PC keyboard, which is played as a keyboard's.
@@ -3441,6 +3447,12 @@ impl Model {
             }
             // round 14 E11
             Command::SetKeepHabit { keep } => self.play.set_keep_habit(keep),
+            // round 14 F5
+            Command::KeepMacro { steps, name } => {
+                self.notice = self.play.keep_macro(&steps, &name, effects);
+            }
+            Command::RunMacro { name } => self.run_macro(&name, effects),
+            Command::DeleteMacro { name } => self.delete_macro(&name, effects),
         }
         None
     }
@@ -3850,6 +3862,7 @@ impl Model {
         view.favorites = (self.play.plugin_favorites())
             .view(|key, role| self.catalog.plugin(key, role).is_some());
         view.templates = self.play.templates().view();
+        view.macros = self.play.macros().view();
         view
     }
 

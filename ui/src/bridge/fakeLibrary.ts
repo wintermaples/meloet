@@ -145,6 +145,7 @@ export const emptyLibrary = (): LibraryView => ({
   templates: { list: [] },
   sfz: [],
   openedSfz: null,
+  macros: { list: [] },
 });
 
 /** F5-ShelfFx, F5-PluginLoading: FluidR3 and 540 plugins. */
@@ -157,4 +158,5 @@ export const fullLibrary = (): LibraryView => ({
   templates: { list: [] },
   sfz: [],
   openedSfz: null,
+  macros: { list: [] },
 });

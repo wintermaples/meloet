@@ -93,6 +93,7 @@ fn library(files: &[(&str, &[(u16, u8)])], keys: &[&str]) -> LibraryView {
         templates: Default::default(),
         sfz: Vec::new(),
         opened_sfz: None,
+        macros: Default::default(),
     }
 }
 

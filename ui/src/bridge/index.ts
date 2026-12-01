@@ -70,6 +70,8 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export { TEMPLATE_NAME_MAX } from "./types";
 // round 14 R9
 export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./types";
+// round 14 F5
+export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./types";
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type MicPitch, type Telemetry, type TransportReading } from "./telemetry";
 export { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type TakeNotes } from "./take";

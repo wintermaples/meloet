@@ -184,5 +184,6 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "medianTake",
   "extractGroove",
   "deleteGroove",
-  "setGrooveParent"
+  "setGrooveParent",
+  "runMacro"
 ];

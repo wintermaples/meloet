@@ -638,6 +638,9 @@ impl Core {
             .with_templates(
                 (options.config_dir.as_deref())
                     .map_or_else(Default::default, crate::templates::load),
+            )
+            .with_macros(
+                (options.config_dir.as_deref()).map_or_else(Default::default, crate::macros::load),
             );
         let audio_store = Arc::new(
             crate::audiofiles::AudioStore::new(options.state_dir.clone())
@@ -3670,6 +3673,13 @@ impl Worker {
                             && let Err(e) = crate::templates::save(dir, &templates)
                         {
                             eprintln!("meloet: templates not saved in {}: {e}", dir.display());
+                        }
+                    }
+                    Effect::SaveMacros(macros) => {
+                        if let Some(dir) = &self.config_dir
+                            && let Err(e) = crate::macros::save(dir, &macros)
+                        {
+                            eprintln!("meloet: macros not saved in {}: {e}", dir.display());
                         }
                     }
                     Effect::SaveRecentSongs(songs) => {

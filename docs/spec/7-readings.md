@@ -1903,3 +1903,23 @@ The card: 「録ったテイクのずれを「いつも同じ向きのずれ（�
 | Wording (to ask) | 「クセを残す」 (`habit.keep`), 「遅い」 (`habit.late`), 「早い」 (`habit.early`), 「{beat} 拍目 ・ {hits} 回」 (`habit.place`), 「クセとして残す」 (`habit.kept`), 「直す」 (`habit.fixed`), 「いつも」 (`habit.usual`), 「{ticks} ティック（{ms} ms）{side}」 (`habit.offset`), 「ぴったり」 (`habit.onIt`), 「±{ticks} ティック（{ms} ms）」 (`habit.spreadValue`), 「ノートがないので、クセは見えません」 (`habit.empty`). | builder:2026-12-01 |
 | Looks | The row is a row of the panel with a switch like 「三連符」. The chart is three rows high (`size.row` × 3) on gray.2, the middle line `color.line.beat`, lines between beats `color.line.grid`, bars accent (kept) or gray.7, the spread a hair line of gray.9, the cell read out on gray.4. | the developers' decision |
 | Not done | The AI's `quantize_notes` has no habit. How much of the habit to keep is not a number (all or nothing). A chart of many cells (1/64 in a long bar) gets very thin columns. Not tried in the real app. | — |
+
+
+### F5 Macros made from the history
+
+| What | Reading or made-up text | Source |
+|---|---|---|
+| How a macro is recorded | A step of the history is the song before it, not an operation. Core keeps, beside each step one intent of the screen made, that intent; a macro is the list of those intents without the ids they named. | the developers' decision |
+| What 「別の選択・別のトラックに対して」 means | Each step goes to what is selected when its turn comes (notes of the shown take, clips, the selected track and its strip), whatever it was done to when it was made. Two steps made on two different tracks both go to the selected track. | the developers' reading of the card |
+| A step that changes nothing | Passed over and said; the rest is done. Refusing the whole macro would make 「EQ → コンプ → センド 20 %」 useless on a track whose send is 20 % already. | the developers' decision (to ask) |
+| A step that cannot make what the next are done to | Everything is taken back and said (the next steps would be done to something else). | the developers' decision (to ask) |
+| A name a macro has | Refused; the person deletes the old one first (no silent replacing). | the developers' decision (to ask) |
+| Quantize | Done with the settings of the quantize panel at the time the step was made; the panel's settings now stay. | the developers' decision |
+| 「トグル」 steps (mute, bypass) | Done as the press they were: on a track that is muted already, the macro's mute step takes the mute off. | the developers' decision (to ask) |
+| Limits | 32 steps, 40 characters. | the developers' decision |
+| Where it runs from | 「編集 ▸ 型を行う ▸」, the command palette, a key (F2). The right-click menus have no rows for macros. | the card (「メニューやキー、コマンドパレットから」) |
+| Wording from the card | 「型にする」 (`history.makeMacro`). | user:2026-11-29 |
+| Wording (to ask) | 「型にする手をえらんでください（{count} 個）」 (`history.macroPick`), 「型の名前」 (`history.macroName`), 「残す」 (`history.macroKeep`), 「型に入れる」 (`history.macroPicked`), 「型にできません（画面の操作ではない手）」 (`history.noMacroNoRecord`), 「型にできません（この曲の場所や物への手）」 (`history.noMacroOnlyHere`), 「型を行う」 (`menu.macros`), 「履歴から型にする…」 (`menu.makeMacro`), 「型を消す」 (`menu.deleteMacro`), 「型「{name}」を行う」 (`palette.macro`), 「型」 (`palette.whereMacro`), the step name 「型「{name}」を行う（{count} 個）」 (`runMacro`). | builder:2026-12-01 |
+| Status line (to ask) | 「{steps} 個の手を、型「{name}」として残しました」, 「型にできませんでした。えらんだ手が、もう履歴にありません」, 「型にできませんでした。画面の操作ではない手が入っています」, 「型にできませんでした。この曲の場所や物への手が入っています」, 「「{name}」という型は、もうあります。別の名前にしてください」, 「型「{name}」を行いました（{steps} 個）」, 「型「{name}」を行いました。{steps} 個のうち {skipped} 個は、何も変えませんでした」, 「型「{name}」は、何も変えませんでした」, 「型「{name}」を行うには、ノート（クリップ、トラック）をえらんでください」, 「型「{name}」の {at} 個目ができなかったので、何もしませんでした」 (`msg.macro…`). | builder:2026-12-01 |
+| Looks (to ask) | The heading row's name field is the one-field boxes' field (the template name box), as wide as the list's name column; a picked row has the lit row's background (`color.gray.4`) and 「型に入れる」 in `color.accent.ink` at its right end, as 「いまここ」; a row that cannot be picked has the 「使えない」 text (`color.gray.7`). No new token. | the developers' decision |
+| Not done | Changing or renaming a macro, seeing its steps, running it on several tracks at once; control points of the piano roll, automation points, lyrics, chords and sections as steps of a macro; E1's groove (built at the same time); AI tools; the fake changes no song when a macro runs. | — |

@@ -215,6 +215,10 @@ pub struct LibraryView {
     /// The SFZ file added last since meloet started: the heading 「SFZ」 is unfolded.
     #[serde(default)]
     pub opened_sfz: Option<String>,
+    // round 14 F5
+    /// The macros kept on this PC.
+    #[serde(default)]
+    pub macros: crate::MacrosView,
 }
 
 /// An SF2 file that was added, by the name of the file ("FluidR3_GM.sf2"), which is also

@@ -643,7 +643,10 @@ fn every_step_has_a_name_and_every_name_a_step() {
             kind_of(&name)
         })
         .collect();
-    let names: BTreeSet<String> = StepName::every_kind().iter().map(kind_of).collect();
+    let mut names: BTreeSet<String> = StepName::every_kind().iter().map(kind_of).collect();
+    // The run of a macro is named by what core noted of the step (`StepNotes::macros`),
+    // whatever kind the step has.
+    assert!(names.remove("runMacro"));
     assert_eq!(named, names);
 }
 

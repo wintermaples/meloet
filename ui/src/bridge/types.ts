@@ -439,3 +439,9 @@ export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./generated/r14r9";
 // Round 14 X6: SFZ files.
 export type { SfzProblem } from "./generated/SfzProblem";
 export type { SfzView } from "./generated/SfzView";
+// Round 14 F5: macros made from the history.
+export type { MacroNo } from "./generated/MacroNo";
+export type { MacroOn } from "./generated/MacroOn";
+export type { MacroView } from "./generated/MacroView";
+export type { MacrosView } from "./generated/MacrosView";
+export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./generated/macros";

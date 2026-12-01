@@ -2,6 +2,7 @@
      「▾ ピアノロール」 (pressing folds it; B-74), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
      grid (a list), triplet, scale lock and the scale ▾ (B-65). On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150, B-73).
      After the tools, 「1 音ずつ」 (round 13 W4; always shown, so it is part of what the row keeps; 「使えない」 while the song moves).
+     Between 「三連符」 and scale lock, 「耳コピ」 (round 14 E12; 「使えない」 on a vocal clip and on drums).
      Right of the track name, 「ほかのトラックも見る ▾」 (round 12 P2; 「使えない」 on a drum track), then 「パターン ▾」 (round 12 P4;
      only on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
      On a vocal clip the note area chooses and moves the blobs of its voice (round 13 V5): 「書く」, 「消す」, the ▾ of 「和音の形」 and
@@ -123,6 +124,9 @@
   // 「1 音ずつ」 (round 13 W4): only while stopped; Rust turns it off when play starts. On a vocal clip it writes nothing: it can only be turned off.
   const stepUsable = $derived(app.transport.state === "stopped" && (!vocal || pr.stepInput));
   const toggleStepInput = () => send({ type: "setStepInput", on: !pr.stepInput });
+  // 「耳コピ」 (round 14 E12): the desk's row (EarRow) and the notes it found; on the piano roll of a keys track only.
+  const earUsable = $derived(!vocal && !drums);
+  const toggleEar = () => send({ type: "setEarCopy", on: pr.ear === null });
   const toggleLock = () => send({ type: "setMusicalScale", root: pr.scale.root, mode: pr.scale.mode, lock: !pr.scale.lock, highlight: pr.scale.highlight } satisfies Command);
   const zoom = (steps: number) => zoomBy(steps, metrics.scale);
 
@@ -380,6 +384,11 @@
   <button class="m-btn" class:on={pr.grid.triplet} aria-pressed={pr.grid.triplet} use:term={"三連符"} onclick={toggleTriplet} data-test="pr-triplet"
     >{t("grid.triplet")}</button
   >
+  {#if earUsable}
+    <button class="m-btn" class:on={pr.ear !== null} aria-pressed={pr.ear !== null} onclick={toggleEar} data-test="pr-ear">{t("ear.toggle")}</button>
+  {:else}
+    <button class="m-btn" aria-disabled="true" aria-pressed="false" use:tip={t("ear.toggleTip")} data-test="pr-ear">{t("ear.toggle")}</button>
+  {/if}
   {#if drums}
     <button class="m-btn" aria-disabled="true" use:tip={t("msg.drumsNoScaleLock")} data-test="pr-scale-lock">
       {t("pr.scaleLock")} <span class="m-num">{scaleText}</span>

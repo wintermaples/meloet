@@ -2531,6 +2531,8 @@ impl Play {
             step_input: self.step_input_on(),
             compare: self.take_compare_view(),
             grooves: self.grooves_view(),
+            // round 14 E12: the model's (`state/earcopy.rs`).
+            ear: None,
         }
     }
 

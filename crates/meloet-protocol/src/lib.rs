@@ -85,6 +85,8 @@ mod r14_f3;
 mod r14_e1;
 // round 14 M10, the whole-mix level match
 mod r14_m10_match;
+// round 14 E12
+mod r14_e12;
 
 use serde::{Deserialize, Serialize};
 
@@ -161,6 +163,10 @@ pub use r14_e4::{
 };
 pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
+};
+pub use r14_e12::{
+    EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START, EarCopyView, EarFocus,
+    EarNoteView, EarSource, EarSourceView, EarState,
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_f3::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
@@ -2799,6 +2805,33 @@ pub enum Command {
     MeasureListenMix {
         over: MixMatchOver,
     },
+    // round 14 E12: the ear-copy desk (`r14_e12`). None is a step; nothing is saved. A note
+    // is written from it with `AddNote`.
+    /// 「耳コピ」 of the piano roll's toolbar: the desk opens (`PianoRollView::ear`) or
+    /// closes; closing stops what it plays. Its source, speed and focus are kept while meloet
+    /// runs.
+    SetEarCopy {
+        on: bool,
+    },
+    /// What the desk listens to. A track that is not a vocal track of the song, or the
+    /// reference while the song has none, is passed over.
+    SetEarSource {
+        source: EarSource,
+    },
+    /// How fast the part is heard, in percent; brought into
+    /// `EAR_SPEED_LEAST..=EAR_SPEED_MOST`.
+    SetEarSpeed {
+        percent: u8,
+    },
+    SetEarFocus {
+        focus: EarFocus,
+    },
+    /// ▶ and ■ of the desk: the part heard again and again on the sample seat, or not. ▶
+    /// does nothing while the song moves; the song starting, a sample or a material tried,
+    /// and the desk closing stop it.
+    PlayEarCopy {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4016,6 +4049,9 @@ pub struct PianoRollView {
     // round 14 E1
     /// 「型」 of the quantize panel, the grooves to choose from, and 「ノリの親」.
     pub grooves: GroovesView,
+    // round 14 E12
+    /// The ear-copy desk (`Command::SetEarCopy`), while it is open.
+    pub ear: Option<EarCopyView>,
 }
 
 /// `[start, end)`.

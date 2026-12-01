@@ -28,6 +28,8 @@ mod level;
 mod unadd;
 // round 14 M10, the whole-mix level match
 mod mix_match;
+// round 14 E12
+mod earcopy;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -449,6 +451,9 @@ pub enum Input {
     ),
     /// The other answer to [`Effect::LoadPiece`]: its file is not there or does not read.
     PieceUnreadable(crate::samplerstore::PieceKey),
+    // round 14 E12
+    /// The answer to [`Effect::EarCopy`].
+    EarCopy(crate::earcopy::EarNews),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -930,6 +935,17 @@ pub enum Effect {
     // round 14 F3
     /// Keep the templates (`crate::templates`) next to the settings.
     SaveTemplates(Box<crate::templates::Templates>),
+    // round 14 E12
+    /// Read a part of the song, find its notes and make it heard slower, off the core thread
+    /// (`earcopy::make`); a later ticket gives up the one before, and `None` only gives it
+    /// up. Answer with [`Input::EarCopy`].
+    EarCopy {
+        ticket: u64,
+        ask: Option<crate::earcopy::EarAsk>,
+    },
+    /// The part made for the ear-copy desk on the engine's sample seat, again and again from
+    /// its head. For an open stream only.
+    PlayEarCopy(std::sync::Arc<meloet_sound::material::MaterialSound>),
 }
 
 pub struct Model {
@@ -1089,6 +1105,8 @@ pub struct Model {
     eq_spectrum: bool,
     // round 14: removing sounds added later
     unadd: unadd::UnaddSide,
+    // round 14 E12
+    ear: earcopy::EarSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1235,6 +1253,7 @@ impl Model {
             mix_match: mix_match::MixMatchSide::default(),
             eq_spectrum: settings.eq_spectrum,
             unadd: unadd::UnaddSide::default(),
+            ear: earcopy::EarSide::default(),
         };
         model.start_names();
         model
@@ -1366,6 +1385,7 @@ impl Model {
                     self.play.stream_opened(&mut effects);
                     effects.push(Effect::MonoListen(self.mono_listen));
                     self.reference_opened();
+                    self.ear_opened();
                     self.play.set_plug_rate(sample_rate, &mut effects);
                 }
             }
@@ -1782,6 +1802,7 @@ impl Model {
                     self.notice = Some(said);
                 }
             }
+            Input::EarCopy(news) => self.ear_news(news),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1860,6 +1881,8 @@ impl Model {
             self.notice = Some(n);
         }
         self.reference_follow(&mut effects);
+        // round 14 E12
+        self.ear_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
         if !self.ai_batch_open() {
@@ -3358,6 +3381,12 @@ impl Model {
             Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
             Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
             Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
+            // round 14 E12
+            Command::SetEarCopy { on } => self.set_ear_copy(on),
+            Command::SetEarSource { source } => self.set_ear_source(source),
+            Command::SetEarSpeed { percent } => self.set_ear_speed(percent),
+            Command::SetEarFocus { focus } => self.set_ear_focus(focus),
+            Command::PlayEarCopy { on } => self.play_ear_copy(on, can_play),
         }
         None
     }
@@ -3903,7 +3932,10 @@ impl Model {
                 tall_track: self.tall_track_view(),
                 ..self.play.arrange_view()
             },
-            piano_roll: self.play.piano_roll_view(),
+            piano_roll: meloet_protocol::PianoRollView {
+                ear: self.ear_view(),
+                ..self.play.piano_roll_view()
+            },
             workspace: WorkspaceView {
                 scale: self.scale,
                 theme: self.theme,

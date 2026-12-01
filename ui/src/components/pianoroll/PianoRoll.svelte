@@ -23,6 +23,7 @@
   import Toolbar from "./Toolbar.svelte";
   import ChordRow from "./ChordRow.svelte";
   import TakeRow from "./TakeRow.svelte";
+  import EarRow from "./EarRow.svelte";
   import { ccLanes, ccList, dragReading, prPanels, prView, velocityLane, type LaneTag } from "./view.svelte";
 
   let { height }: { height: number } = $props();
@@ -159,6 +160,7 @@
   <Toolbar />
   <ChordRow />
   <TakeRow />
+  <EarRow />
   <div class="body">
     {#if prPanels.list !== false}
       <div class="panel list">

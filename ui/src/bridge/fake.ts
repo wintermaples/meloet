@@ -42,6 +42,7 @@ import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSamp
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
+import { fakeEarView, reduceEarCopy, resetEar } from "./fakeR14E12";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
@@ -744,6 +745,7 @@ export function fakeState(): AppState {
       stepInput: false,
       compare: null,
       grooves: fakeGrooves(),
+      ear: null,
     },
     workspace: {
       scale: 100,
@@ -1193,6 +1195,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     stepInput: false,
     compare: null,
     grooves: fakeGrooves(),
+    ear: null,
   };
 }
 
@@ -5283,6 +5286,38 @@ SCENES.r14F3 = {
     fakeTemplate(s, "ドラムのバス", "chain", 2);
   },
 };
+// Round 14 E12 (no mock): the ear-copy desk open on the clip 「ベース」 of a keys track, listening to the reference with the low focus;
+// the loop's range is bars 1–3 and the first two notes found are written. `r14E12Playing`: the part heard at 75 %. `r14E12NoRange`: the
+// song has no loop range.
+const E12_TAKE = 980;
+FAKE_TAKES.set(E12_TAKE, {
+  id: E12_TAKE,
+  length: 4 * BAR,
+  notes: [
+    { start: 0, length: TPQ, key: 40, velocity: 100 },
+    { start: TPQ, length: TPQ, key: 40, velocity: 100 },
+  ],
+});
+function earSong(s: AppState, playing: boolean, range: boolean): void {
+  ready(s);
+  s.song.undoCount = 6;
+  s.song.file = "changed";
+  s.song.tracks[0]!.name = "ベース";
+  s.song.tracks[0]!.clips = [fakeClip(981, "ベース", 1, 5, 1, [E12_TAKE])];
+  s.song.noteCount = 2;
+  s.arrange = arrangeOf(981);
+  s.pianoRoll = { ...pianoRollView(E12_TAKE, false), selectedNotes: [] };
+  s.transport.reference = { ...FAKE_REFERENCE };
+  s.song.loopRange = range ? { start: 0, end: 2 * BAR } : null;
+  s.song.loopOn = range;
+  s.transport.position = 0;
+  resetEar(true, "low", playing);
+  s.pianoRoll.ear = fakeEarView(s);
+  s.status.message = null;
+}
+SCENES.r14E12 = { setup: (s) => earSong(s, false, true), bands: ["pianoRoll"], meters: QUIET };
+SCENES.r14E12Playing = { setup: (s) => earSong(s, true, true), bands: ["pianoRoll"], meters: QUIET };
+SCENES.r14E12NoRange = { setup: (s) => earSong(s, false, false), bands: ["pianoRoll"], meters: QUIET };
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -7155,6 +7190,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceEq(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
+        reduceEarCopy(state, command) ??
         reduceLanguage(state, command) ??
         reduceMonitorEffects(state, command) ??
         reduceClips27(state, command) ??

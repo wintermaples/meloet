@@ -32,6 +32,32 @@ const SHORTEST_RUN: usize = 3;
 /// Half the length of the low-pass before the rate is brought down, in output samples.
 const LOWPASS_HALF: usize = 6;
 
+/// Where the detector looks: the lowest and the highest pitch, the rate it works at, its
+/// integration window and how sure it must be. [`VOICE`] is the one of a sung voice; round 14
+/// E12 also looks lower, for a bass line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PitchRange {
+    pub low_hz: f64,
+    pub high_hz: f64,
+    /// The file's rate over the largest whole number that keeps it at or above this.
+    pub work_rate: f64,
+    pub window_s: f64,
+    /// The absolute threshold of step 4: the first dip under it is the period.
+    pub dip: f32,
+    /// A point whose best dip is above this has no pitch we trust.
+    pub unsure: f32,
+}
+
+/// The range of a voice: what [`track_pitch`] and the tuner look in.
+pub const VOICE: PitchRange = PitchRange {
+    low_hz: PITCH_MIN_HZ,
+    high_hz: PITCH_MAX_HZ,
+    work_rate: WORK_RATE,
+    window_s: WINDOW_SECONDS,
+    dip: DIP,
+    unsure: UNSURE,
+};
+
 /// The pitch of a stretch of a file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PitchTrack {
@@ -63,6 +89,7 @@ pub fn note_of_hz(hz: f64) -> f64 {
 /// YIN on one window of samples at `rate`.
 pub struct Yin {
     rate: f64,
+    range: PitchRange,
     tau_min: usize,
     tau_max: usize,
     window: usize,
@@ -71,13 +98,18 @@ pub struct Yin {
 
 impl Yin {
     pub fn new(rate: f64) -> Self {
-        let tau_min = ((rate / PITCH_MAX_HZ).floor() as usize).max(2);
-        let tau_max = (rate / PITCH_MIN_HZ).ceil() as usize;
+        Yin::in_range(rate, VOICE)
+    }
+
+    pub fn in_range(rate: f64, range: PitchRange) -> Self {
+        let tau_min = ((rate / range.high_hz).floor() as usize).max(2);
+        let tau_max = (rate / range.low_hz).ceil() as usize;
         Yin {
             rate,
+            range,
             tau_min,
             tau_max,
-            window: (rate * WINDOW_SECONDS).round() as usize,
+            window: (rate * range.window_s).round() as usize,
             // One lag past each end, for the parabola.
             diff: vec![0.0; tau_max + 2],
         }
@@ -140,7 +172,7 @@ impl Yin {
             } else if tau >= self.tau_min && tau <= self.tau_max {
                 // Only a place the curve comes down to counts: under the threshold while
                 // still rising from the lag before is the tail of a dip outside the range.
-                if norm < DIP && norm < prev {
+                if norm < self.range.dip && norm < prev {
                     falling = Some((tau, norm));
                 } else if best.is_none_or(|(_, low)| norm < low) {
                     best = Some((tau, norm));
@@ -149,7 +181,7 @@ impl Yin {
             prev = norm;
         }
         let (mut tau, depth) = found.or(falling).or(best)?;
-        if depth >= UNSURE || tau > self.tau_max {
+        if depth >= self.range.unsure || tau > self.tau_max {
             return None;
         }
         for lag in have + 1..=(tau + 2).min(self.diff.len() - 1) {
@@ -175,13 +207,19 @@ impl Yin {
         };
         let period = tau as f64 + f64::from(shift);
         let hz = self.rate / period;
-        (PITCH_MIN_HZ..=PITCH_MAX_HZ).contains(&hz).then_some(hz)
+        (self.range.low_hz..=self.range.high_hz)
+            .contains(&hz)
+            .then_some(hz)
     }
 }
 
 /// The file's rate over this is the rate the detector works at.
 pub(crate) fn decimation(sample_rate: u32) -> usize {
-    ((f64::from(sample_rate) / WORK_RATE).floor() as usize).max(1)
+    decimation_to(sample_rate, WORK_RATE)
+}
+
+fn decimation_to(sample_rate: u32, work_rate: f64) -> usize {
+    ((f64::from(sample_rate) / work_rate).floor() as usize).max(1)
 }
 
 /// A low-pass (a sinc under a Hann window) for bringing the rate down by `factor`; the taps sum
@@ -224,6 +262,33 @@ pub fn track_pitch<R, E>(
     channels: usize,
     from: i64,
     to: i64,
+    read: R,
+    progress: impl FnMut(f64),
+    cancel: &AtomicBool,
+) -> Result<PitchTrack, RenderError<E>>
+where
+    R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
+{
+    track_pitch_in(
+        VOICE,
+        sample_rate,
+        channels,
+        from,
+        to,
+        read,
+        progress,
+        cancel,
+    )
+}
+
+/// [`track_pitch`] in another [`PitchRange`].
+#[allow(clippy::too_many_arguments)]
+pub fn track_pitch_in<R, E>(
+    range: PitchRange,
+    sample_rate: u32,
+    channels: usize,
+    from: i64,
+    to: i64,
     mut read: R,
     mut progress: impl FnMut(f64),
     cancel: &AtomicBool,
@@ -232,8 +297,8 @@ where
     R: FnMut(i64, &mut [&mut [f32]]) -> Result<(), E>,
 {
     const CHUNK: usize = 16_384;
-    let factor = decimation(sample_rate);
-    let mut yin = Yin::new(f64::from(sample_rate) / factor as f64);
+    let factor = decimation_to(sample_rate, range.work_rate);
+    let mut yin = Yin::in_range(f64::from(sample_rate) / factor as f64, range);
     let taps = lowpass(factor);
     let half = (taps.len() / 2) as i64;
     let hop_low =

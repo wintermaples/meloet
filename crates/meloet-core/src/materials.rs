@@ -397,7 +397,7 @@ fn resampled(planes: Vec<Vec<f32>>, from: u32, to: u32) -> Result<Vec<Vec<f32>>,
 }
 
 /// `planes` (at `rate`) heard `speed` times as fast, the pitch kept.
-fn stretched(
+pub(crate) fn stretched(
     planes: &[Vec<f32>],
     rate: u32,
     speed: f64,

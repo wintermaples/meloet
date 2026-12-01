@@ -170,5 +170,9 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "saveMixSnapshot",
   "deleteMixSnapshot",
   "renameMixSnapshot",
-  "applyMix"
+  "applyMix",
+  "moveSection",
+  "copySection",
+  "reorderSections",
+  "setSectionColor"
 ];

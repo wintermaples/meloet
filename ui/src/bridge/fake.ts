@@ -35,6 +35,7 @@ import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
 import { reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
+import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -295,10 +296,10 @@ export class FakeBands {
 
   /** Round 13 V1: the lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
   layout(
-    extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean } = { lyricsLane: false, lyricsStrip: false },
+    extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean; sectionsLane?: boolean } = { lyricsLane: false, lyricsStrip: false },
   ): LayoutView {
     const chordsLane = extras.chordsLane ?? false;
-    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0) + (chordsLane ? ROW : 0);
+    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0) + (chordsLane ? ROW : 0) + (extras.sectionsLane ? ROW : 0);
     const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane, chordsLane };
     if (!extras.lyricsStrip || this.spare() < METER_SLIM) return without;
     const withStrip = this.taking(rows, METER_SLIM);
@@ -698,6 +699,7 @@ export function fakeState(): AppState {
       open: false,
       lyrics: [],
       chords: { chords: [], keys: [], followers: [] },
+      sections: { boxes: [], heard: null, jump: null },
     },
     automation: { folded: [], armed: [], writing: [], held: [], selected: null },
     history: { total: 0, redo: 0, current: 0, newest: 0 },
@@ -2750,7 +2752,8 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   state.workspace.viewportWidth = viewport.width;
   state.workspace.viewportHeight = viewport.height;
   state.workspace.unfitScales = unfit;
-  state.workspace.layout = bands.layout({ ...fakeLyricsExtras(state), ...fakeChordsExtras(state) });
+  state.timeline.sections = withSectionBoxes(state);
+  state.workspace.layout = bands.layout({ ...fakeLyricsExtras(state), ...fakeChordsExtras(state), ...fakeSectionsExtras(state) });
   def.after?.(state);
   if (theme) state.workspace.theme = theme;
   state.song = withMuteSets(settleSong(state.song));
@@ -5021,6 +5024,38 @@ SCENES.r14M11 = compareScene(false, 1.8, false);
 SCENES.r14M11Measuring = compareScene(true, null, true);
 SCENES.r14M11Quieter = compareScene(true, -1.2, false);
 
+// Round 14 K1 (the proposal card's picture): the section lane over the markers of R10-Markers, 「サビ」 and 「Aメロ」 with colors.
+// `r14K1Heard`: 「並べかえの試し聞き」 plays 「サビ → Aメロ → サビ」, the second box sounding. `r14K1Jump`: 「サビ」 was pressed
+// while the song plays, and waits for the end of the bar.
+function sectionsScene(more: (s: AppState) => void = () => {}): SceneDef {
+  return {
+    setup: markerSong,
+    after(s) {
+      const colors: Record<number, number> = { 2: 2, 3: 4 };
+      s.timeline.sections = { ...s.timeline.sections, boxes: s.timeline.sections.boxes.map((b) => ({ ...b, color: colors[b.marker] ?? null })) };
+      more(s);
+    },
+    meters: QUIET,
+  };
+}
+SCENES.r14K1 = sectionsScene();
+SCENES.r14K1Heard = {
+  ...sectionsScene((s) => {
+    const order = [3, 2, 3];
+    const pieces = fakeHeardPieces(s.timeline.sections.boxes, order)!;
+    s.timeline.sections = { ...s.timeline.sections, heard: { order, pieces } };
+    s.transport.state = "playing";
+  }),
+  meters: { ...QUIET, position: { tick: 8 * BAR, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
+};
+SCENES.r14K1Jump = {
+  ...sectionsScene((s) => {
+    s.timeline.sections = { ...s.timeline.sections, jump: { marker: 3, at: 7 * BAR } };
+    s.transport.state = "playing";
+  }),
+  meters: { ...QUIET, position: { tick: 6 * BAR + TPQ, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
+};
+
 // Round 14 E4: 「ドラム」 of the vocal track made into a sound on the track below it, selected, its panel open.
 function samplerSong(s: AppState, form: "keys" | "slices"): FakeTrack {
   stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
@@ -6928,7 +6963,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceM1(state, command) ??
         reduceSampler(state, command) ??
         reduceHarmony(state, command) ??
-        reduceMixSnapshots(state, command);
+        reduceMixSnapshots(state, command) ??
+        reduceK1(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;
@@ -7016,7 +7052,15 @@ export function createFakeTransport(initial?: AppState): Transport {
       // Round 13 V1: the lyrics lane and strip follow the lines, the settings and the transport.
       const after = { ...state } as AppState;
       for (const c of changes) (after as Record<string, unknown>)[c.section] = c.value;
-      const laid = bands.layout({ ...fakeLyricsExtras(after), ...fakeChordsExtras(after as FakeState) });
+      // Round 14 K1: the boxes of the section lane follow the markers and the clips.
+      const boxed = withSectionBoxes(after);
+      if (JSON.stringify(boxed) !== JSON.stringify(after.timeline.sections)) {
+        after.timeline = { ...after.timeline, sections: boxed };
+        const at = changes.findIndex((c) => c.section === "timeline");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "timeline", value: after.timeline });
+      }
+      const laid = bands.layout({ ...fakeLyricsExtras(after), ...fakeChordsExtras(after as FakeState), ...fakeSectionsExtras(after) });
       if (JSON.stringify(laid) !== JSON.stringify(after.workspace.layout)) {
         const at = changes.findIndex((c) => c.section === "workspace");
         if (at >= 0) changes.splice(at, 1);

@@ -72,6 +72,8 @@ mod r14_x3;
 mod r14_r5;
 // round 14 E4
 mod r14_e4;
+// round 14 K1
+mod r14_k1;
 
 use serde::{Deserialize, Serialize};
 
@@ -149,6 +151,10 @@ pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
+pub use r14_k1::{
+    HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
+    SectionsHeardView,
+};
 pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
 pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
 pub use r14_m10::{
@@ -2583,6 +2589,46 @@ pub enum Command {
         from: MixFrom,
         strip: Option<StripRef>,
     },
+    // round 14 K1: the section lane (`TimelineView::sections`). Not while counting in or
+    // recording.
+    /// A box of the lane dragged: the section of `marker` goes to the head of the section
+    /// of `before` (`None`: after the last box) with everything it holds on every track,
+    /// and what was between moves over. `copy` (Alt): a copy goes there and the section
+    /// stays. One step (「セクションを動かす」「セクションを複製」). Nothing when an end is
+    /// not the head of a bar (`SectionBoxView::bars`) or nothing would move.
+    MoveSection {
+        marker: u32,
+        before: Option<u32>,
+        copy: bool,
+    },
+    /// 「この順にする」: the song becomes what is before the first box, the boxes of `order`
+    /// (one may come more than once; one left out goes) and what is after the last box. One
+    /// step (「セクションを並べかえる」). Nothing for the order the song has, for an empty
+    /// one, for more than `SECTION_ORDER_MAX`, or while a box cannot be moved.
+    ReorderSections {
+        order: Vec<u32>,
+    },
+    /// The color of a box, 1..=5; `None`: none of its own. One step.
+    SetSectionColor {
+        marker: u32,
+        color: Option<u8>,
+    },
+    /// A box pressed while the song plays: at the end of the bar that plays, the song goes
+    /// on from the head of the box (`SectionLaneView::jump` until then). Stopped, the
+    /// position goes there at once. Not a step.
+    JumpToSection {
+        marker: u32,
+    },
+    /// 「並べかえの試し聞き」: the song is heard as `ReorderSections` with `order` would make
+    /// it, from the head of entry `from`, and plays. Nothing of the song changes
+    /// (`SectionLaneView::heard`); it ends with `EndHearSections`, when the song stops, and
+    /// with any change of the song.
+    HearSections {
+        order: Vec<u32>,
+        from: u32,
+    },
+    /// Ends 「並べかえの試し聞き」: the song stops and is where it was.
+    EndHearSections,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

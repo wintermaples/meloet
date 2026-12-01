@@ -106,6 +106,9 @@ pub enum Listening {
     Compare(Compare),
     /// M10 「ミックスだけこの時にして聞く」 (`mix_listen.rs`).
     Mix(MixListen),
+    /// K1 「並べかえの試し聞き」: the engine plays another order of the song
+    /// (`sections.rs`). The mixer is the song's.
+    Sections(super::sections::SectionsHeard),
     /// For tests of the seam: these, as they are.
     #[cfg(test)]
     Fixed(Listen),
@@ -117,6 +120,7 @@ impl Listening {
         match self {
             Listening::Compare(compare) => compare.listen(doc),
             Listening::Mix(mix) => Some(mix.listen()),
+            Listening::Sections(_) => Some(Listen::default()),
             #[cfg(test)]
             Listening::Fixed(listen) => Some(listen.clone()),
         }

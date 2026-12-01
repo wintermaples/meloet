@@ -3660,6 +3660,35 @@ export const texts = {
   "mixListen.apply": e("この時のミックスにする", "builder:2026-12-01"),
   "mixListen.applyTrack": e("選んだトラックだけ", "builder:2026-12-01"),
   "mixListen.end": e("やめる", "builder:2026-12-01"),
+  // round 14 K1: the words of the proposal card the owner chose (its mock: 「セクション」; its text: 「並べかえの試し聞き」「この順にする」).
+  "arrange.sections": e("セクション", "user:2026-11-29"),
+  "sections.orderTitle": e("並べかえの試し聞き", "user:2026-11-29"),
+  "sections.apply": e("この順にする", "user:2026-11-29"),
+  "menu.sectionOrder": e("並べかえの試し聞き…", "user:2026-11-29"),
+  // round 14 K1 (to ask): the button of the lane's head that opens the box.
+  "sections.order": e("並べかえ", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.hear": e("聞く", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.stop": e("止める", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.close": e("閉じる", "builder:2026-12-01"),
+  // round 14 K1 (to ask): how often a box of the row comes (「サビ ×2」).
+  "sections.times": e("×{count}", "builder:2026-12-01", { count: "2" }),
+  // round 14 K1 (to ask): the buttons that act on the chosen box of the row.
+  "sections.earlier": e("前へ", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.later": e("後ろへ", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.fewer": e("−1 回", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.more": e("＋1 回", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  "sections.remove": e("外す", "builder:2026-12-01"),
+  // round 14 K1 (to ask): before the names of the sections that can be put into the row.
+  "sections.add": e("足す", "builder:2026-12-01"),
+  // round 14 K1 (to ask): the row under the five colors of a box's 「色 ▸」.
+  "menu.sectionNoColor": e("色なし", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3854,6 +3883,11 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   deleteMixSnapshot: e("残したミックスを消す", "builder:2026-12-01"),
   renameMixSnapshot: e("残したミックスの名前を変える", "builder:2026-12-01"),
   applyMix: e("この時のミックスにする", "builder:2026-12-01"),
+  // round 14 K1 (to ask)
+  moveSection: e("セクションを動かす", "builder:2026-12-01"),
+  copySection: e("セクションを複製", "builder:2026-12-01"),
+  reorderSections: e("セクションを並べかえる", "builder:2026-12-01"),
+  setSectionColor: e("セクションの色を変える", "builder:2026-12-01"),
 };
 
 export interface Term {

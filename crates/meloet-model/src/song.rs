@@ -362,6 +362,9 @@ pub struct Marker {
     pub id: MarkerId,
     pub tick: u64,
     pub name: String,
+    // round 14 K1
+    /// The color of its box in the section lane; `None`: no color of its own.
+    pub color: Option<crate::TrackColor>,
 }
 
 /// What undo covers. Cheap to clone: tracks, clips and takes are shared.

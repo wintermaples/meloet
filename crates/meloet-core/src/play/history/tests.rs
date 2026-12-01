@@ -391,6 +391,10 @@ fn every_step_kind() -> Vec<StepKind> {
             snapshot: None,
             strip: None,
         },
+        MoveSection { marker, bars: 8 },
+        CopySection { marker, bars: 8 },
+        ReorderSections { sections: 5 },
+        SetSectionColor { marker },
     ];
     for kind in &all {
         match kind {
@@ -570,7 +574,11 @@ fn every_step_kind() -> Vec<StepKind> {
             | SaveMixSnapshot { .. }
             | DeleteMixSnapshot { .. }
             | RenameMixSnapshot { .. }
-            | ApplyMix { .. } => {}
+            | ApplyMix { .. }
+            | MoveSection { .. }
+            | CopySection { .. }
+            | ReorderSections { .. }
+            | SetSectionColor { .. } => {}
         }
     }
     all

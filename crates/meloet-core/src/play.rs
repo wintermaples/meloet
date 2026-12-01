@@ -383,6 +383,13 @@ pub enum EngineOp {
         seat: usize,
         on: bool,
     },
+    // round 14 K1
+    /// While playing: at `at` the song goes on from `to`
+    /// (`meloet_engine::EngineCommand::JumpAt`).
+    JumpAt {
+        at: u64,
+        to: u64,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -710,6 +717,9 @@ pub struct Play {
     // round 14 E4
     /// The sounds of the song's audio being made (`play/sampler.rs`).
     sampler: sampler::SamplerSide,
+    // round 14 K1
+    /// The section lane: another order heard, a jump that waits (`play/sections.rs`).
+    sections: sections::SectionSide,
 }
 
 impl Play {
@@ -788,6 +798,7 @@ impl Play {
             listen: listen::ListenSide::default(),
             freeze: freeze::FreezeSide::new(),
             sampler: sampler::SamplerSide::default(),
+            sections: sections::SectionSide::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -963,6 +974,12 @@ impl Play {
             _ if self.rec.is_some() || !can_play || self.auditioning() => return None,
             _ => {}
         }
+        // Nothing is recorded into another order that is heard (round 14 K1): it ends, and
+        // the next press records into the song.
+        if self.hears_sections() {
+            self.end_hear_sections(effects);
+            return None;
+        }
         // The engine names the other keys tracks by their place in what it was last told.
         self.sync_key_routes(effects);
         let track = self.song.keys_armed().target;
@@ -1102,6 +1119,9 @@ impl Play {
         if self.busy() {
             return;
         }
+        // `tick` is a place of the song, not of another order that is heard (round 14 K1).
+        self.end_hear_sections(effects);
+        self.sections_located();
         self.position = tick;
         self.homed_at_us = None;
         self.located_at_us = Some(self.now_us);
@@ -1201,6 +1221,11 @@ impl Play {
     }
 
     fn send_loop(&self, effects: &mut Vec<Effect>) {
+        // Another order of the sections is heard straight through (round 14 K1): the loop
+        // is told again when it ends.
+        if self.hears_sections() {
+            return;
+        }
         let range = self.doc().loop_range;
         let (start, end) = range.map_or((0, 0), |r| (r.start(), r.end()));
         effects.push(Effect::Engine(EngineOp::Loop {
@@ -1583,6 +1608,10 @@ impl Play {
 
     /// Sends what the engine must hear again, and lets go of clips that are gone.
     fn after_change(&mut self, before: &Doc, effects: &mut Vec<Effect>) {
+        // Another order of the sections was heard (round 14 K1): the engine has that `Doc`,
+        // and is told the song from it.
+        let heard = self.leave_heard_song(effects);
+        let before = heard.as_deref().unwrap_or(before);
         self.changes += 1;
         self.inserts_follow(effects);
         // Before any state is put back into a plugin: that takes in what a drag changed.
@@ -1642,6 +1671,7 @@ impl Play {
     /// Everything the engine is told, for a stream that just opened. Whatever it was doing is
     /// stopped there.
     pub fn stream_opened(&mut self, effects: &mut Vec<Effect>) {
+        self.end_hear_sections(effects);
         self.recent.lost_track();
         effects.push(Effect::Engine(EngineOp::Stop { t_us: self.now_us }));
         effects.push(Effect::Engine(EngineOp::Locate {
@@ -1673,6 +1703,7 @@ impl Play {
     /// The stream is gone: stops where the listener was. A recording keeps what was played up
     /// to there; returns the number of the take it gave, if any.
     pub fn stream_gone(&mut self, effects: &mut Vec<Effect>) -> Option<u32> {
+        self.end_hear_sections(effects);
         if self.state == TransportState::Stopped && self.rec.is_none() {
             return None;
         }
@@ -2283,6 +2314,7 @@ impl Play {
     /// Puts another song in place of this one, with no steps. `unsaved`: it does not match its
     /// file. Only while not busy.
     pub fn replace_song(&mut self, song: Song, unsaved: bool, effects: &mut Vec<Effect>) {
+        self.end_hear_sections(effects);
         self.shelf_closed(effects);
         self.stop_sample(effects);
         self.forget_copy();
@@ -3236,6 +3268,8 @@ pub(crate) mod level;
 mod sampler;
 // round 14 R2
 mod harmony;
+// round 14 K1
+pub(crate) mod sections;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

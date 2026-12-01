@@ -2088,6 +2088,22 @@ export const enTexts: Record<TextKey, EnText> = {
   "mixListen.apply": "Use the mix of then",
   "mixListen.applyTrack": "Only the selected track",
   "mixListen.end": "Stop",
+  "arrange.sections": "Sections",
+  "sections.orderTitle": "Try another order",
+  "sections.apply": "Use this order",
+  "menu.sectionOrder": "Try another order…",
+  "sections.order": "Reorder",
+  "sections.hear": "Listen",
+  "sections.stop": "Stop",
+  "sections.close": "Close",
+  "sections.times": "×{count}",
+  "sections.earlier": "Earlier",
+  "sections.later": "Later",
+  "sections.fewer": "−1 time",
+  "sections.more": "+1 time",
+  "sections.remove": "Take out",
+  "sections.add": "Add",
+  "menu.sectionNoColor": "No color",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2260,6 +2276,10 @@ export const enStepNames: Record<StepName["kind"], string> = {
   deleteMixSnapshot: "Delete a kept mix",
   renameMixSnapshot: "Rename a kept mix",
   applyMix: "Use the mix of then",
+  moveSection: "Move a section",
+  copySection: "Copy a section",
+  reorderSections: "Reorder the sections",
+  setSectionColor: "Change a section's color",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

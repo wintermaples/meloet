@@ -869,6 +869,26 @@ pub enum StepKind {
         snapshot: Option<usize>,
         strip: Option<StripId>,
     },
+    // round 14 K1
+    /// A box of the section lane dragged to another place: the section of `marker`, which
+    /// the `Doc` before and after the step has, `bars` long.
+    MoveSection {
+        marker: MarkerId,
+        bars: u32,
+    },
+    /// The same with Alt: a copy.
+    CopySection {
+        marker: MarkerId,
+        bars: u32,
+    },
+    /// 「この順にする」: the song is `sections` sections in the order asked for.
+    ReorderSections {
+        sections: u32,
+    },
+    /// The color of the box of `marker`.
+    SetSectionColor {
+        marker: MarkerId,
+    },
 }
 
 #[derive(Debug, Clone)]

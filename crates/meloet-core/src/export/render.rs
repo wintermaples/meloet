@@ -312,6 +312,8 @@ impl ExportEngine {
             | EngineOp::Arp { .. }
             // Only for listening (round 14 M11): the song an export is made of has none.
             | EngineOp::ListenSlot { .. }
+            // A box of the section lane pressed while playing (round 14 K1).
+            | EngineOp::JumpAt { .. }
             // An export's song has no baked sounds (round 14 M7): every track is rendered
             // through its instrument and its inserts.
             | EngineOp::Frozen { .. } => {}

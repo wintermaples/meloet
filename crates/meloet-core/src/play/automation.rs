@@ -209,10 +209,13 @@ impl Play {
     }
 
     fn can_write(&self) -> bool {
-        matches!(
-            self.state,
-            TransportState::Playing | TransportState::Recording
-        )
+        // Another order of the sections heard (round 14 K1) is not the song: nothing of
+        // it is written.
+        !self.hears_sections()
+            && matches!(
+                self.state,
+                TransportState::Playing | TransportState::Recording
+            )
     }
 
     fn armed(&self, key: LaneKey) -> bool {

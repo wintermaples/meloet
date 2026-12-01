@@ -39,6 +39,7 @@ import { startClipRename } from "../components/clipName.svelte";
 import { historyFocused, historyHome, historyJumpCommand, historyStep } from "../components/history/historyUi.svelte";
 import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../components/timeline/pick";
+import { sectionOrderBack } from "../components/timeline/sectionOrder.svelte";
 import { knobEsc } from "../components/knobs/learnMenu";
 import { closeMenu, menuVisible } from "../lib/menu";
 import { togglePalette } from "../components/palette/palette.svelte";
@@ -483,6 +484,8 @@ function closeMenus(): boolean {
     return true;
   }
   if (closeMenuBar() || closeContextMenu()) return true;
+  // Round 14 K1: the box of 「並べかえの試し聞き」, and what is heard with it.
+  if (sectionOrderBack()) return true;
   if (menuVisible()) {
     closeMenu();
     return true;

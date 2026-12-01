@@ -3,6 +3,7 @@ import type { ChordLaneView } from "./ChordLaneView";
 import type { LyricView } from "./LyricView";
 import type { MarkerView } from "./MarkerView";
 import type { MeterChangeView } from "./MeterChangeView";
+import type { SectionLaneView } from "./SectionLaneView";
 import type { TempoPointView } from "./TempoPointView";
 import type { TimelineRef } from "./TimelineRef";
 
@@ -54,4 +55,8 @@ lyrics: Array<LyricView>,
 /**
  * The 「コード」 lane.
  */
-chords: ChordLaneView, };
+chords: ChordLaneView, 
+/**
+ * The section lane.
+ */
+sections: SectionLaneView, };

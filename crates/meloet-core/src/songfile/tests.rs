@@ -97,6 +97,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
         id: MarkerId(4),
         tick: 6 * Q,
         name: "サビ".into(),
+        color: None,
     }]);
     doc.loop_range = TickRange::new(16 * Q, 32 * Q);
     doc.next_id = 8;

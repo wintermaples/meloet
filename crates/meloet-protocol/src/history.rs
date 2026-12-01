@@ -383,6 +383,15 @@ pub enum StepName {
     /// `Command::ApplyMix`, 「この時のミックスにする」; 「（何を）」 the snapshot's name, or the
     /// strip when it was only one, or nothing.
     ApplyMix,
+    // round 14 K1: 「（何を）」 the section (`StepWhat::Section`), but for `ReorderSections`.
+    /// `Command::MoveSection`.
+    MoveSection,
+    /// `Command::MoveSection` with `copy`.
+    CopySection,
+    /// `Command::ReorderSections`.
+    ReorderSections,
+    /// `Command::SetSectionColor`.
+    SetSectionColor,
 }
 
 impl StepName {
@@ -567,6 +576,10 @@ impl StepName {
             DeleteMixSnapshot,
             RenameMixSnapshot,
             ApplyMix,
+            MoveSection,
+            CopySection,
+            ReorderSections,
+            SetSectionColor,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -738,7 +751,11 @@ impl StepName {
                 | SaveMixSnapshot
                 | DeleteMixSnapshot
                 | RenameMixSnapshot
-                | ApplyMix => {}
+                | ApplyMix
+                | MoveSection
+                | CopySection
+                | ReorderSections
+                | SetSectionColor => {}
             }
         }
         all

@@ -343,6 +343,13 @@ export type { FreezeBlocked } from "./generated/FreezeBlocked";
 export type { FreezeState } from "./generated/FreezeState";
 export type { FreezeView } from "./generated/FreezeView";
 export type { StandInWhy } from "./generated/StandInWhy";
+// Round 14 K1: the section lane.
+export type { HeardPieceView } from "./generated/HeardPieceView";
+export type { SectionBoxView } from "./generated/SectionBoxView";
+export type { SectionJumpView } from "./generated/SectionJumpView";
+export type { SectionLaneView } from "./generated/SectionLaneView";
+export type { SectionsHeardView } from "./generated/SectionsHeardView";
+export { SECTION_ORDER_MAX } from "./generated/r14k1";
 // Round 14 E7: the chord lane.
 export type { ChordAt } from "./generated/ChordAt";
 export type { ChordLaneView } from "./generated/ChordLaneView";

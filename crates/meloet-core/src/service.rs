@@ -2394,6 +2394,7 @@ impl Audio {
             EngineOp::RecordRange { start, end } => EngineCommand::RecordRange { start, end },
             EngineOp::Stop { t_us } => EngineCommand::Stop { t_us },
             EngineOp::Locate { tick } => EngineCommand::Locate { tick },
+            EngineOp::JumpAt { at, to } => EngineCommand::JumpAt { at, to },
             EngineOp::Timeline { timeline } => {
                 // Made here, off the audio thread; the engine only swaps it in.
                 let map = Arc::new(TempoMap::new(&timeline));

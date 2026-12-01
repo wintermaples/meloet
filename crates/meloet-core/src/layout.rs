@@ -207,6 +207,8 @@ pub struct Extras {
     pub lyrics_strip: bool,
     /// Round 14 E7: the 「コード」 lane, a row of the arrange.
     pub chords_lane: bool,
+    /// Round 14 K1: the section lane, a row of the arrange.
+    pub sections_lane: bool,
 }
 
 /// A bottom band folded by the rules, not by the user.
@@ -389,7 +391,8 @@ impl Bands {
         let rows_from = ARRANGE_ROWS
             + if extras.timeline_open { SIZE_LANE } else { 0.0 }
             + if extras.lyrics_lane { SIZE_ROW } else { 0.0 }
-            + if extras.chords_lane { SIZE_ROW } else { 0.0 };
+            + if extras.chords_lane { SIZE_ROW } else { 0.0 }
+            + if extras.sections_lane { SIZE_ROW } else { 0.0 };
         let without = Layout {
             lyrics_lane: extras.lyrics_lane,
             chords_lane: extras.chords_lane,

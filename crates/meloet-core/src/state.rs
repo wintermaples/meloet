@@ -24,6 +24,8 @@ mod midi_import;
 mod materials;
 // round 14 R5
 mod level;
+// round 14: removing sounds added later
+mod unadd;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -745,6 +747,10 @@ pub enum Effect {
     /// Read the SF2 file and copy it into meloet's folder, off the core thread. Answer with
     /// [`Input::Sf2Added`] or [`Input::Sf2NotAdded`].
     AddSf2(PathBuf),
+    // round 14: removing sounds added later
+    /// The SF2 file of this name is removed: list it no more and let go of its samples now
+    /// (before any engine op after this effect), and delete meloet's copy off the core thread.
+    RemoveSf2(String),
     /// Open the PC's input on this node, at the rate of the open output (closing the one
     /// that is open). `sink_monitor`: the node is a sink, and its monitor is the input.
     /// Answer with [`Input::InputOpened`] or [`Input::InputOpenFailed`].
@@ -1074,6 +1080,8 @@ pub struct Model {
     // round 14 M5
     /// 「スペクトル」 of the drawn EQ: a meloet setting.
     eq_spectrum: bool,
+    // round 14: removing sounds added later
+    unadd: unadd::UnaddSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1218,6 +1226,7 @@ impl Model {
             materials: materials::MaterialSide::new(settings.materials.clone()),
             level: level::LevelSide::default(),
             eq_spectrum: settings.eq_spectrum,
+            unadd: unadd::UnaddSide::default(),
         };
         model.start_names();
         model
@@ -1505,18 +1514,25 @@ impl Model {
             }
             Input::Sf2Picked(path) => {
                 if let Some(path) = path {
+                    self.unadd.adding(1);
                     effects.push(Effect::AddSf2(path));
                 }
             }
-            Input::Sf2Added(info) => self.sf2_added(*info, &mut effects),
-            Input::Sf2NotAdded { file } => match &mut self.sf2_batch {
-                Some(batch) => {
-                    batch.skipped += 1;
-                    batch.unreadable.get_or_insert(file);
-                    self.sf2_answered();
+            Input::Sf2Added(info) => {
+                self.unadd.answered();
+                self.sf2_added(*info, &mut effects);
+            }
+            Input::Sf2NotAdded { file } => {
+                self.unadd.answered();
+                match &mut self.sf2_batch {
+                    Some(batch) => {
+                        batch.skipped += 1;
+                        batch.unreadable.get_or_insert(file);
+                        self.sf2_answered();
+                    }
+                    None => self.notice = Some(StatusMessage::Sf2Unreadable { file }),
                 }
-                None => self.notice = Some(StatusMessage::Sf2Unreadable { file }),
-            },
+            }
             Input::FilesOver(paths) => {
                 self.drop_cancelled = false;
                 self.pending_drop = None;
@@ -1594,6 +1610,7 @@ impl Model {
                             ..Sf2Batch::default()
                         });
                     }
+                    self.unadd.adding(sf2.len());
                     effects.extend(sf2.into_iter().map(Effect::AddSf2));
                 }
             }
@@ -2053,6 +2070,7 @@ impl Model {
             Command::GoArrange => self.bands.go_arrange(),
             Command::Back => {
                 if !self.plugins.close_stopped()
+                    && !self.cancel_remove_added()
                     && !self.cancel_midi_import()
                     && !self.cancel_song_dialog()
                     && !self.settings_back()
@@ -3288,6 +3306,11 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            Command::RemoveAddedFile { file } => self.remove_added(file, effects),
+            Command::ConfirmRemoveAddedFile { file } => self.confirm_remove_added(file, effects),
+            Command::CancelRemoveAddedFile => {
+                self.cancel_remove_added();
+            }
         }
         None
     }
@@ -3641,7 +3664,7 @@ impl Model {
 
     fn shelf_view(&self, library: &LibraryView) -> ShelfView {
         let used = added::plugin_keys(&self.play.song().doc);
-        self.play.shelf_view(
+        let mut view = self.play.shelf_view(
             InstrumentKind::ALL
                 .into_iter()
                 .filter(|&k| self.favorites.contains(&instruments::builtin_of(k)))
@@ -3653,7 +3676,9 @@ impl Model {
             library,
             self.plugins.home(),
             self.material_pick_view(),
-        )
+        );
+        view.unadd = self.unadd_view();
+        view
     }
 
     /// 「あとから入れたもの」: the SF2 files that were added, and the scanned plugins as the
@@ -4392,3 +4417,6 @@ mod wave3_tests;
 // round 14 X1
 #[cfg(test)]
 mod midi_import_tests;
+// round 14: removing sounds added later
+#[cfg(test)]
+mod unadd_tests;

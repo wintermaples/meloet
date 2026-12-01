@@ -10,7 +10,7 @@
      with 「このパソコンにありません」 when this PC does not have it; right-click 「名前を変える」, 「カテゴリを変える ▸」, 「消す」. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { clockOffsetUs, type EffectRef, type MissingView, type PluginFavoriteView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
+  import { clockOffsetUs, type AddedFileRef, type EffectRef, type MissingView, type PluginFavoriteView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
   import ScrollArea from "../lib/ScrollArea.svelte";
   import { term, tip } from "../lib/tip.svelte";
   import { current, send } from "../state/app.svelte";
@@ -28,6 +28,7 @@
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
   import MaterialList from "./materials/MaterialList.svelte";
   import { materialCounts } from "./materials/materialList";
+  import { addedFileOfSound, unaddMenu } from "./unadd";
 
   const app = $derived(current.state!);
   const shelf = $derived(app.shelf);
@@ -230,6 +231,12 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openContextMenu(e.clientX, e.clientY, categoryHeadingMenu(category, { x: r.left, y: r.top }));
   }
+  /** Round 14: 「（名前）を外す」 of an added file's heading, or of a row under it. */
+  function unaddAt(e: MouseEvent, file: AddedFileRef | null | undefined): void {
+    if (!file) return;
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, unaddMenu(file, shelf.unadd, send));
+  }
   /** The mix of reverb and delay put on a track or the master starts at 30 % (spec 3 (86); the text is from mock F5-ShelfFx). */
   const mixStart = $derived.by(() => {
     if (shelf.mode.kind !== "insertEffect" || shelf.mode.strip.kind === "return" || !shelf.chosenEffect) return false;
@@ -330,6 +337,7 @@
     data-effect={r.effect ? (r.effect.kind === "builtin" ? r.effect.effect : r.id) : undefined}
     data-test="shelf-row"
     onclick={() => pick(r)}
+    oncontextmenu={(e) => unaddAt(e, addedFileOfSound(r.sound))}
   >
     {#if r.sound?.kind === "sampler"}
       <span class="star-hit" aria-hidden="true"></span>
@@ -568,7 +576,7 @@
           class="m-plain group m-focus-in"
           class:sub={e.depth === 1}
           onclick={() => toggleHeading(e.id, library)}
-          oncontextmenu={e.category === undefined ? undefined : (ev) => categoryMenu(ev, e.category ?? null)}
+          oncontextmenu={e.category !== undefined ? (ev) => categoryMenu(ev, e.category ?? null) : e.added ? (ev) => unaddAt(ev, e.added) : undefined}
           data-group={e.id}
           data-test="shelf-heading"
         >

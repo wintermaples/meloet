@@ -385,3 +385,7 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
+// Round 14: removing sounds added later.
+export type { AddedFileRef } from "./generated/AddedFileRef";
+export type { UnaddAskView } from "./generated/UnaddAskView";
+export type { UnaddView } from "./generated/UnaddView";

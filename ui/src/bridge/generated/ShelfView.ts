@@ -7,6 +7,7 @@ import type { SamplerView } from "./SamplerView";
 import type { ShelfMode } from "./ShelfMode";
 import type { SoundRef } from "./SoundRef";
 import type { SoundSampleView } from "./SoundSampleView";
+import type { UnaddView } from "./UnaddView";
 
 /**
  * The shelf of instruments. A section of its own: `workspace` is sent again at every step
@@ -101,4 +102,8 @@ material: MaterialPickView | null,
  * 「この曲の音色」: the sounds of the song's own audio, each once, in the order of the
  * tracks. Picked by `SoundRef::Sampler`.
  */
-samplers: Array<SamplerView>, };
+samplers: Array<SamplerView>, 
+/**
+ * 「（名前）を外す」 of the added files.
+ */
+unadd: UnaddView, };

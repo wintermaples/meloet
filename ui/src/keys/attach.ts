@@ -582,6 +582,10 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       // The bright button on the right, 「閉じる」 (the same rule as the save dialogs of spec 3).
       ev.preventDefault();
       deps.send({ type: "closeScanStopped" });
+    } else if (plainEnter && front === "unadd" && state.shelf.unadd.ask) {
+      // Round 14: the bright button 「外す」.
+      ev.preventDefault();
+      deps.send({ type: "confirmRemoveAddedFile", file: state.shelf.unadd.ask.file });
     } else if (plainEnter && front === "midiAsk" && state.workspace.midiAsk) {
       // Round 14 X1: the bright button 「入れる」.
       ev.preventDefault();
@@ -628,9 +632,11 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
             ? { type: "closeExport" }
             : front === "latency"
               ? latencyCancel(state.workspace.latencyDialog?.measure ?? null)
-              : auditionToCancel(state)
-                ? { type: "shelfCancel" }
-                : { type: "back" },
+              : front === "unadd"
+                ? { type: "cancelRemoveAddedFile" }
+                : auditionToCancel(state)
+                  ? { type: "shelfCancel" }
+                  : { type: "back" },
       );
     return;
   }

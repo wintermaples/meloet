@@ -187,6 +187,34 @@ impl Play {
         );
     }
 
+    // round 14: removing sounds added later
+    /// A preset of the SF2 file is being read.
+    pub fn sf2_reading(&self, file: &str) -> bool {
+        (self.sounds.sf2_loading.iter()).any(|k| &*k.file == file)
+    }
+
+    /// The SF2 file was removed: its presets leave the shelf, and the seats that hold one
+    /// get the sine wave in its place. The song is not changed.
+    pub fn sf2_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        let sounds = &mut self.sounds;
+        sounds.sf2_listed.retain(|k| &*k.file != file);
+        for list in [&mut sounds.sf2_loaded, &mut sounds.sf2_loading] {
+            list.retain(|k| {
+                let keep = &*k.file != file;
+                if !keep {
+                    effects.push(Effect::DropSf2(k.clone()));
+                }
+                keep
+            });
+        }
+        (self.shelf.unreadable)
+            .take_if(|s| matches!(s, meloet_protocol::SoundRef::Sf2 { file: f, .. } if f == file));
+        self.gone_from_shelf(
+            |i| matches!(i, InstrumentRef::Sf2(s) if &*s.file == file),
+            effects,
+        );
+    }
+
     /// What `tools/measure/memory.py` waits on and counts.
     #[cfg(feature = "dev-hooks")]
     pub(crate) fn memory_counts(&self) -> serde_json::Value {

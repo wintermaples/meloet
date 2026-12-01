@@ -6,6 +6,7 @@
 import { EFFECT_KINDS, GM_FAMILIES, PLUGIN_EFFECT_CATEGORIES, PLUGIN_INSTRUMENT_CATEGORIES } from "../bridge/types";
 import {
   INSTRUMENT_GROUPS,
+  type AddedFileRef,
   type EffectRef,
   type InstrumentKind,
   type InstrumentGroup,
@@ -69,6 +70,8 @@ export interface ShelfHeading {
   sf2: boolean;
   /** A category heading of the plugins kept with their settings: its name, null for 「カテゴリなし」. */
   category?: string | null;
+  /** Round 14: the heading of an added file (its right-click menu has 「（名前）を外す」). */
+  added?: AddedFileRef;
 }
 
 /** The 「あとから入れたもの ・ 1」 row, and (round 14 E4) 「この曲の音色 ・ 2」. */
@@ -326,7 +329,8 @@ export function shelfModel(
     addedShown += fileShown;
     if (fileShown === 0) continue;
     const folded = !headingOpen(fileId, look, library);
-    entries.push({ kind: "heading", id: fileId, label: file.file, count: count(fileShown, file.presets.length), folded, depth: 0, sf2: true });
+    const added: AddedFileRef = { kind: "sf2", file: file.file };
+    entries.push({ kind: "heading", id: fileId, label: file.file, count: count(fileShown, file.presets.length), folded, depth: 0, sf2: true, added });
     if (folded) continue;
     for (const f of families) group({ id: `ff:${f.family}:${file.file}`, label: f.familyName, depth: 1, sf2: false }, f.items, f.total);
   }

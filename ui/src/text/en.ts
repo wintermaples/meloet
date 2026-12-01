@@ -2143,6 +2143,13 @@ export const enTexts: Record<TextKey, EnText> = {
   "eq.hint": "Drag a point to move it",
   "eq.removeBand": "Remove the band",
   "eq.graph": "The EQ's line. Drag a point to move it, turn the wheel to change its width. Double-click an empty place to add a band",
+  "unadd.menu": "Remove {name}",
+  "unadd.title": "Remove an instrument",
+  "unadd.body": "{name} is removed from meloet. meloet deletes its own copy; your original file is not deleted.",
+  "unadd.tracks": n("count", "{count} track of this song uses it: {tracks}", "{count} tracks of this song use it: {tracks}"),
+  "unadd.after": "After it is removed, they play with a sine wave. The song stays as it is, so adding the file again brings the sound back.",
+  "msg.addedFileRemoved": "Removed {name}.",
+  "msg.addedFileRemovedTracks": n("count", "Removed {name}. {count} track plays with a sine wave.", "Removed {name}. {count} tracks play with a sine wave."),
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

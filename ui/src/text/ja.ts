@@ -3767,6 +3767,20 @@ export const texts = {
   "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
   // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
   "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
+  // round 14 removing sounds added later (to ask): the right-click menu of an added file's heading in the shelf, and of a row under it.
+  "unadd.menu": e("{name} を外す", "builder:2026-12-01", { name: "FluidR3_GM.sf2" }),
+  // round 14 removing sounds added later (to ask): the dialog put up when the open song uses the file.
+  "unadd.title": e("音源を外す", "builder:2026-12-01"),
+  // round 14 removing sounds added later (to ask)
+  "unadd.body": e("{name} を meloet から外します。meloet が持っている写しを消します。もとのファイルは消しません。", "builder:2026-12-01", { name: "FluidR3_GM.sf2" }),
+  // round 14 removing sounds added later (to ask): the tracks are 「1 ピアノ、3 ドラム」.
+  "unadd.tracks": e("いまの曲の {count} 本のトラックが使っています：{tracks}", "builder:2026-12-01", { count: "2", tracks: "1 ピアノ、3 ドラム" }),
+  // round 14 removing sounds added later (to ask)
+  "unadd.after": e("外したあとは、サイン波で鳴らします。曲はそのままなので、もう一度足すと、もとの音で鳴ります。", "builder:2026-12-01"),
+  // round 14 removing sounds added later (to ask): the status line after removing a file no track uses.
+  "msg.addedFileRemoved": e("{name} を外しました。", "builder:2026-12-01", { name: "FluidR3_GM.sf2" }),
+  // round 14 removing sounds added later (to ask): the same when tracks of the song used it.
+  "msg.addedFileRemovedTracks": e("{name} を外しました。{count} 本のトラックはサイン波で鳴らしています。", "builder:2026-12-01", { name: "FluidR3_GM.sf2", count: "2" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

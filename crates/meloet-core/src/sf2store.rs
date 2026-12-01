@@ -228,6 +228,8 @@ pub(crate) enum Sf2Done {
 enum Job {
     Add(PathBuf),
     Load(Sf2Key, u32),
+    /// Round 14: delete the copy of this name (and its hash note). Not answered.
+    Remove(String),
 }
 
 pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
@@ -279,7 +281,9 @@ impl Sf2Store {
                 .name("meloet-sf2".into())
                 .spawn(move || {
                     for job in rx {
-                        done(run(&dir, job));
+                        if let Some(answer) = run(&dir, job) {
+                            done(answer);
+                        }
                     }
                 })
                 .ok();
@@ -303,6 +307,18 @@ impl Sf2Store {
         self.files.retain(|f| f.file != info.file);
         self.files.push(info);
         self.files.sort_by(|a, b| a.file.cmp(&b.file));
+    }
+
+    /// Round 14: the file of this name is removed. It is listed no more and its samples are
+    /// let go now; the copy in the folder is deleted off this thread, after the jobs sent
+    /// before. The file it was copied from is not touched.
+    pub fn remove(&mut self, file: &str) {
+        self.banks.retain(|(key, _)| *key.file != *file);
+        let before = self.files.len();
+        self.files.retain(|f| f.file != file);
+        if self.files.len() != before {
+            self.job(Job::Remove(file.to_owned()));
+        }
     }
 
     /// Reads the samples of the preset, off this thread. Answered with [`Sf2Done::Loaded`].
@@ -360,8 +376,23 @@ impl Drop for Sf2Store {
     }
 }
 
-fn run(dir: &Path, job: Job) -> Sf2Done {
-    match job {
+/// Deletes the copy of `file` in `dir` and its hash note. A name that is not a plain name
+/// of an SF2 file in `dir` deletes nothing.
+pub fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
+    let plain = Path::new(file).file_name().is_some_and(|n| n == file);
+    if !plain || !is_sf2_name(file) {
+        return Err(std::io::Error::other("not a file of the folder"));
+    }
+    let path = dir.join(file);
+    let _ = std::fs::remove_file(hash_note(&path));
+    match std::fs::remove_file(&path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn run(dir: &Path, job: Job) -> Option<Sf2Done> {
+    Some(match job {
         Job::Add(source) => Sf2Done::Added(add(dir, &source).map_err(|e| {
             eprintln!("meloet: {} was not added: {e}", source.display());
             file_name(&source)
@@ -371,5 +402,37 @@ fn run(dir: &Path, job: Job) -> Sf2Done {
                 .and_then(|file| file.load(key.bank, u16::from(key.program), sample_rate as f32));
             Sf2Done::Loaded(key, read.map(Arc::new))
         }
+        Job::Remove(file) => {
+            if let Err(e) = remove(dir, &file) {
+                eprintln!("meloet: {file} was not deleted: {e}");
+            }
+            return None;
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remove_deletes_the_copy_and_its_note_and_nothing_outside_the_folder() {
+        let root = std::env::temp_dir().join(format!("meloet-sf2-remove-{}", std::process::id()));
+        let dir = root.join("sf2");
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("A.sf2");
+        std::fs::write(&copy, b"x").unwrap();
+        std::fs::write(hash_note(&copy), "ab 1\n").unwrap();
+        let outside = root.join("B.sf2");
+        std::fs::write(&outside, b"x").unwrap();
+
+        assert!(remove(&dir, "../B.sf2").is_err());
+        assert!(remove(&dir, "A.sf2.sha256").is_err());
+        assert!(outside.is_file() && copy.is_file());
+        remove(&dir, "A.sf2").unwrap();
+        assert!(!copy.exists() && !hash_note(&copy).exists());
+        // Gone already: nothing to do.
+        remove(&dir, "A.sf2").unwrap();
+        let _ = std::fs::remove_dir_all(root);
     }
 }

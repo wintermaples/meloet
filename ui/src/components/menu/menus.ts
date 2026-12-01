@@ -164,6 +164,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.export", { kind: "export" }, k.modShift(t("key.export"))),
     // round 14 X4: the export dialog with 「範囲」 at 「ほかのソフトへ渡す」, when 「書き出し…」 can open.
     plain("menu.handoff", keyActionUsable({ kind: "export" }, look) && state.song.tracks.length > 0, () => deps.send({ type: "openHandoff" })),
+    // round 14 X7: the same dialog at 「箱に詰める」.
+    plain("menu.pack", keyActionUsable({ kind: "export" }, look) && state.song.tracks.length > 0, () => deps.send({ type: "openPack" })),
     // round 14 N7: read only; not over another dialog (so the Esc order stays single).
     plain("menu.aiRecord", aiRecordUsable(state), () => deps.send({ type: "openAiRecord" })),
     act("menu.audioSettings", { kind: "audioSettings" }, k.mod(t("key.audioSettings"))),

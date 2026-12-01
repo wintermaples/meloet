@@ -88,14 +88,14 @@ describe("the lines of the record", () => {
 });
 
 describe("「ファイル ▸ AI の手伝いの記録…」", () => {
-  it("comes after 「ほかのソフトへ渡す…」 and sends one intent; not over a dialog, nor twice", () => {
+  it("comes after 「箱に詰める…」 and sends one intent; not over a dialog, nor twice", () => {
     const s = scene("r14N7");
     s.aiHelp.record = null;
     const sent: Command[] = [];
     const file = rows(topMenus(s, depsOf(s, sent), "other")[0]!.entries);
     const labels = file.map((r) => r.label);
     const at = labels.indexOf(t("menu.aiRecord"));
-    expect(labels[at - 1]).toBe(t("menu.handoff"));
+    expect(labels[at - 1]).toBe(t("menu.pack"));
     expect(file[at]!.usable).toBe(true);
     file[at]!.run!();
     expect(sent).toEqual([{ type: "openAiRecord" }]);

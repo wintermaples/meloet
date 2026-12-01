@@ -74,6 +74,7 @@ fn dialog() -> ExportDialogView {
         midi_vocal: Vec::new(),
         midi_problem: None,
         master: ExportMaster::Without,
+        pack: None,
     }
 }
 

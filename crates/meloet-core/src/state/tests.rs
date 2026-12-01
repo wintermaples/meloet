@@ -221,6 +221,7 @@ fn a_new_song() {
                 percent: None,
                 stand_in: None,
                 blocked: Some(meloet_protocol::FreezeBlocked::Nothing),
+                packed: false,
             }),
         }]
     );

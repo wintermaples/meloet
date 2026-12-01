@@ -48,6 +48,7 @@ import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from 
 import { fakeClash, reduceClash } from "./fakeR14M12";
 import { fakeAiRecord, reduceAiHelp } from "./fakeR14N7";
 import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeR14X4";
+import { fakePackName, fakePackOf } from "./fakeR14X7";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeEarView, reduceEarCopy, resetEar } from "./fakeR14E12";
@@ -3937,6 +3938,20 @@ SCENES.r14M7 = {
   },
   meters: QUIET,
 };
+// Round 14 X7: a song opened from its pack on a PC without one of its plugins: the baked sound the pack brought stands in for
+// 「1 ピアノ」 (not the sine wave), and 「3 …」 can be frozen with the one it brought.
+SCENES.r14X7StandIn = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    const [piano, , third] = s.song.tracks;
+    fakeFreeze(s.song, {
+      [piano!.id]: { state: "standIn", standIn: "pluginMissing" },
+      [third!.id]: { packed: true },
+    });
+    s.status.message = { id: "stoodIn", count: 1, why: "pluginMissing" };
+  },
+  meters: QUIET,
+};
 // Round 14 R1: three tracks wait for R.
 SCENES.r14R1 = { setup: (s) => void twoKeyboardsArmed(s), meters: QUIET };
 // Round 14 R1: recording to the three of them at once (the proposal card's 「3 本に録っています」).
@@ -4918,6 +4933,33 @@ SCENES.exportDoneHandoff = exportingScene({
 });
 SCENES.exportFailedNoRoom = exportingScene({ state: "failed", reason: { kind: "noRoom", needMb: 1200 } });
 
+// Round 14 X7 「箱に詰める」: the dialog at the pack (one track with plugins that gets no baked sound), and the run that ended.
+const boxScene = (over: Partial<ExportDialogView> = {}): SceneDef => ({
+  setup(s) {
+    exportDialogScene().setup(s);
+    const d = s.export.dialog!;
+    Object.assign(d, fakePackOf(s.song, d, fakeExportFolder(d), { audio: 3, sounds: 1, baked: 2, unbaked: 1 }), over);
+  },
+  after: (s) => (s.status.message = { id: "exportDialogOpen" }),
+  meters: QUIET,
+});
+SCENES.exportPack = boxScene();
+SCENES.exportPackReplace = boxScene({ replace: { count: 1, file: fakePackName("はじめての曲") } });
+SCENES.exportDonePack = exportingScene({
+  state: "done",
+  file: fakePackName("はじめての曲"),
+  files: 8,
+  place: `~/ミュージック/はじめての曲/${fakePackName("はじめての曲")}`,
+  lengthS: 182,
+  sampleRate: 48000,
+  mp3Kbps: null,
+  bits: "bits32",
+  wave: [],
+  lufs: null,
+  truePeakDb: null,
+  midiTracks: null,
+});
+
 // ---- round 8 (protocol 27): the sound pack, several vocal clips, the check and the solo of the export ----
 // The states of the mocks F8-PackAsk, F8-PackGet, F8-PackFail, F8-PackSettings, F8-MultiClip, F8-ExportCheck and
 // F8-ExportClip. A scene's fetch stands still; 「取りにいく」 starts one that moves.
@@ -5705,10 +5747,13 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
   switch (command.type) {
     case "openExport":
     case "openHandoff":
+    case "openPack":
       if (view.dialog || view.run?.state === "running" || busy) return [];
       view.dialog = fakeExportDialog(state.song, { canExport: state.song.tracks.some((t) => t.clips.length > 0) });
       // Round 14 X4: 「ほかのソフトへ渡す…」 opens it at the hand-off.
       if (command.type === "openHandoff" && state.song.tracks.length > 0) Object.assign(view.dialog, fakeHandoffOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
+      // Round 14 X7: 「箱に詰める…」 opens it at the pack.
+      if (command.type === "openPack" && state.song.tracks.length > 0) Object.assign(view.dialog, fakePackOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
       view.run = null;
       message = { id: "exportDialogOpen" };
       break;
@@ -5735,12 +5780,12 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
       const before = fakeExportFolder(d);
       if (c.kind === "range") {
         if ((c.range === "loop" && !d.loopRange) || (c.range === "tracks" && d.tracks === 0)) return [];
-        if (c.range === "handoff" && state.song.tracks.length === 0) return [];
+        if ((c.range === "handoff" || c.range === "pack") && state.song.tracks.length === 0) return [];
         d.range = c.range;
         d.span = c.range === "loop" ? d.loopRange! : fakeExportDialog(state.song).span;
         // Round 12 F1: one file for each track has no loudness, and is not matched.
         const base = fakeExportDialog(state.song).check;
-        const measured = c.range !== "tracks" && c.range !== "handoff" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
+        const measured = c.range !== "tracks" && c.range !== "handoff" && c.range !== "pack" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
         if (d.check.state === "done" || d.check.state === "counting") d.check = { ...d.check, lufs: measured.lufs, truePeakDb: measured.truePeakDb };
         Object.assign(d, fakeLoudnessOf(d.check, d.range, d.loudness));
       } else if (c.kind === "format") {
@@ -5776,6 +5821,7 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
         if (c.loudness === "asIs" || d.canMatch) d.loudness = c.loudness;
       }
       if (d.range === "handoff") Object.assign(d, fakeHandoffOf(state.song, d, before));
+      else if (d.range === "pack") Object.assign(d, fakePackOf(state.song, d, before));
       else d.place = d.range === "tracks" ? before : `${before}${state.song.name}.${extensionOf(d.format)}`;
       Object.assign(d, fakeMidiOf(state.song, d));
       break;

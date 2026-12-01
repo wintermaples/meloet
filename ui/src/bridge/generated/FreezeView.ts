@@ -18,4 +18,10 @@ standIn: StandInWhy | null,
 /**
  * With `FreezeState::Off`: the ❄ is shown disabled.
  */
-blocked: FreezeBlocked | null, };
+blocked: FreezeBlocked | null, 
+/**
+ * Not frozen, and the baked sound the song has for the track came in a pack and is the
+ * track's sound as it is: the ❄ freezes the track with it, without asking the plugins
+ * (「入っていた音で鳴らす」).
+ */
+packed: boolean, };

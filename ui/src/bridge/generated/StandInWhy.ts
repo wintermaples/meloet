@@ -3,4 +3,4 @@
 /**
  * Why a baked sound stands in for a track that is not frozen.
  */
-export type StandInWhy = "overload" | "pluginDown";
+export type StandInWhy = "overload" | "pluginDown" | "pluginMissing";

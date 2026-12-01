@@ -99,6 +99,14 @@ fn read_note(folder: &Path) -> Option<Note> {
     inside.then_some(note)
 }
 
+/// The SFZ file of the copy in `folder`, by the note beside it (round 14 X7: a pack holds
+/// such copies).
+pub(crate) fn sfz_of_copy(folder: &Path) -> Option<PathBuf> {
+    let note = read_note(folder)?;
+    let path = folder.join(&note.sfz);
+    path.is_file().then_some(path)
+}
+
 /// What the copy in `folder` holds; `None` when it is not a copy that reads.
 fn describe(folder: &Path) -> Option<SfzInfo> {
     let note = read_note(folder)?;

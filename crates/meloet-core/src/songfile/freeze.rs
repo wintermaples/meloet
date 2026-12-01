@@ -4,7 +4,8 @@
 //! "channels": 2, "bits": 32, "start": 7680}]}`, the baked sounds of the frozen tracks: the
 //! key of what each was made from, its file in the song's audio folder, and the tick its
 //! first frame sounds at. Both are left out when no track is frozen. The baked sound of a
-//! track that is not frozen is not saved (it is made again by itself). An entry that is not
+//! track that is not frozen is not saved (it is made again by itself), unless it came in a
+//! pack (round 14 X7): `"insured": true`, left out when false. An entry that is not
 //! understood, or names no keys track of the song, is skipped; a frozen track with no entry
 //! sounds through its instrument until its baked sound is made again.
 
@@ -28,6 +29,8 @@ struct BakedFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bits: Option<u8>,
     start: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    insured: bool,
 }
 
 pub(super) fn frozen_file(doc: &Doc) -> Vec<u32> {
@@ -43,9 +46,9 @@ pub(super) fn frozen_of(ids: Vec<u32>, doc: &mut Doc) {
     mend_frozen(doc);
 }
 
-/// The baked sounds a save keeps: those of the frozen tracks.
+/// The baked sounds a save keeps: those of the frozen tracks, and those that came in a pack.
 fn kept(song: &Song) -> impl Iterator<Item = &Baked> {
-    (song.session.baked.iter()).filter(|b| song.doc.is_frozen(b.track))
+    (song.session.baked.iter()).filter(|b| b.insured || song.doc.is_frozen(b.track))
 }
 
 pub(super) fn baked_file(song: &Song) -> Vec<serde_json::Value> {
@@ -61,6 +64,7 @@ pub(super) fn baked_file(song: &Song) -> Vec<serde_json::Value> {
                 channels: b.source.channels,
                 bits: b.source.bits,
                 start: b.start,
+                insured: b.insured,
             };
             serde_json::to_value(file).expect("a baked sound always serializes")
         })
@@ -98,13 +102,14 @@ pub(super) fn baked_of(entries: Vec<serde_json::Value>, doc: &Doc) -> Vec<Baked>
                 sha256: None,
             }),
             start: file.start,
+            insured: file.insured,
         });
     }
     all
 }
 
 /// The audio files a save puts into the song's folder: what a take of a clip plays
-/// ([`used_audio`]), and the baked sounds of the frozen tracks.
+/// ([`used_audio`]), and the baked sounds a save keeps.
 pub fn saved_audio(song: &Song) -> Vec<Arc<AudioSource>> {
     let mut all = used_audio(&song.doc);
     all.extend(kept(song).map(|b| b.source.clone()));
@@ -139,6 +144,7 @@ mod tests {
                 sha256: None,
             }),
             start: 4 * TICKS_PER_QUARTER,
+            insured: false,
         }
     }
 
@@ -203,6 +209,22 @@ mod tests {
         let json: Value = serde_json::from_slice(&encode(&song)).unwrap();
         assert!(json["session"].get("baked").is_none());
         assert_eq!(saved_audio(&song).len(), used_audio(&song.doc).len());
+    }
+
+    #[test]
+    fn a_baked_sound_that_came_in_a_pack_is_saved_though_its_track_is_not_frozen() {
+        let mut song = vocal_song();
+        song.session.baked = vec![Baked {
+            insured: true,
+            ..baked(KEYS)
+        }];
+        let bytes = encode(&song);
+        let json: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(json["song"].get("frozen").is_none());
+        assert_eq!(json["session"]["baked"][0]["insured"], true);
+        assert_eq!(decode(&bytes).unwrap().session.baked, song.session.baked);
+        let names: Vec<String> = saved_audio(&song).iter().map(|a| a.file.clone()).collect();
+        assert!(names.contains(&"ピアノ（フリーズ） 9.wav".to_owned()));
     }
 
     #[test]

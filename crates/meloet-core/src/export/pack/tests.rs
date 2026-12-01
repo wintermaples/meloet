@@ -1,0 +1,227 @@
+use std::sync::Arc;
+
+use meloet_model::freeze::{baked_audio_id, freeze_track};
+use meloet_model::{
+    AudioSource, AutoTarget, BakeKey, Baked, Doc, Gain, InstrumentRef, Language, NewTake,
+    OutputSetting, PluginOutputs, PluginRef, Song, StripId, TICKS_PER_QUARTER, TrackId, automation,
+    edit, mixer,
+};
+
+use super::*;
+use crate::songfile::{decode, encode};
+
+const BAR: u64 = 4 * TICKS_PER_QUARTER;
+
+fn surge() -> PluginRef {
+    let outputs = PluginOutputs::new(
+        1,
+        [OutputSetting {
+            gain: Gain::from_db(-3.0),
+            ..OutputSetting::new("b")
+        }],
+    );
+    PluginRef::new(
+        "vst3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "Surge XT",
+        "Surge Synth Team",
+        "/old/Surge XT.vst3",
+    )
+    .with_state(Arc::from([1u8, 2, 3, 250]))
+    .with_outputs(outputs)
+}
+
+fn comp() -> PluginRef {
+    PluginRef::new(
+        "lv2:urn:zam:ZamComp",
+        "ZamComp",
+        "Damien Zammit",
+        "/old/ZamComp.lv2",
+    )
+    .with_state(Arc::from([9u8; 40]))
+}
+
+fn notes(doc: &Doc, track: TrackId, at: u64) -> Doc {
+    let take = NewTake {
+        origin: at,
+        length: BAR,
+        notes: Vec::new(),
+        controls: Vec::new(),
+    };
+    (edit::add_recording(doc, track, vec![take], 0).unwrap().0).doc
+}
+
+/// Track 1 with notes in bar 2 and the built-in sound; track 2 playing Surge XT through
+/// ZamComp, with notes in bars 3 and 5.
+fn song() -> (Song, TrackId, TrackId) {
+    let mut song = Song::new_default();
+    let first = song.doc.tracks[0].id;
+    song.doc = notes(&song.doc, first, BAR);
+    let instrument = InstrumentRef::Plugin(Arc::new(surge()));
+    let (e, second) = edit::add_track(&song.doc, None, instrument, Language::Ja).unwrap();
+    song.doc = notes(&e.doc, second, 2 * BAR);
+    song.doc = notes(&song.doc, second, 4 * BAR);
+    let strip = StripId::Track(second);
+    song.doc = (mixer::add_plugin_effect(&song.doc, strip, 1, Arc::new(comp())).unwrap()).doc;
+    // A lane of the instrument's: in the baked sound.
+    let target = AutoTarget::Instrument { param: 7 };
+    let (e, lane) = automation::add_lane(&song.doc, second, target, false).unwrap();
+    let (e, _, _) = automation::add_point(&e.doc, lane, BAR, Some(0.25), 0.5).unwrap();
+    song.doc = e.doc;
+    (song, first, second)
+}
+
+fn baked(track: TrackId, file: &str) -> Baked {
+    Baked {
+        track,
+        key: BakeKey([7; 16]),
+        source: Arc::new(AudioSource {
+            id: baked_audio_id(track),
+            uid: [track.0 as u8; 16],
+            file: file.to_owned(),
+            frames: 48_000,
+            sample_rate: 48_000,
+            channels: 2,
+            bits: Some(32),
+            sha256: None,
+        }),
+        start: 0,
+        insured: false,
+    }
+}
+
+#[test]
+fn the_key_of_a_track_with_plugins_is_the_same_after_the_song_file() {
+    let (song, first, second) = song();
+    let back = decode(&encode(&song)).unwrap();
+    for track in [first, second] {
+        assert_eq!(
+            bake_key(&back.doc, track),
+            bake_key(&song.doc, track),
+            "{track:?}"
+        );
+    }
+    // And the state is in it: another state, another key.
+    let place = PluginPlace::Instrument(second);
+    let mut other = song.clone();
+    crate::service::with_plugin_state(&mut other, place, vec![4, 5, 6]);
+    assert_ne!(bake_key(&other.doc, second), bake_key(&song.doc, second));
+}
+
+#[test]
+fn the_plan_keeps_the_baked_sounds_of_frozen_tracks_it_does_not_render_and_marks_the_copies() {
+    let (mut song, first, second) = song();
+    song.doc = freeze_track(&song.doc, first).unwrap().doc;
+    song.session.baked = vec![
+        baked(first, "ピアノ（フリーズ）.wav"),
+        baked(second, "old.wav"),
+    ];
+
+    // Track 2 is rendered: its old baked sound is not kept.
+    let plan = PackPlan::new(&song, vec![second], Vec::new(), 0);
+    assert_eq!(
+        plan.song.session.baked,
+        vec![baked(first, "ピアノ（フリーズ）.wav")]
+    );
+    assert_eq!(plan.song.doc, song.doc, "the song itself is as it is");
+    assert_eq!(plan.span(), TickRange::new(2 * BAR, 5 * BAR));
+    let view = plan.view();
+    assert_eq!((view.audio, view.baked, view.unbaked), (1, 1, 0));
+
+    // Track 2 cannot render here: the baked sound the song has is copied, as one of a pack.
+    let plan = PackPlan::new(&song, Vec::new(), vec![baked(second, "old.wav")], 1);
+    let insured: Vec<(TrackId, bool)> = (plan.song.session.baked.iter())
+        .map(|b| (b.track, b.insured))
+        .collect();
+    assert_eq!(insured, [(first, false), (second, true)]);
+    assert_eq!(plan.span(), None);
+    let view = plan.view();
+    assert_eq!((view.audio, view.baked, view.unbaked), (1, 1, 1));
+}
+
+#[test]
+fn what_is_rendered_is_the_sound_of_each_track_alone() {
+    let (song, first, second) = song();
+    let doc = render_doc(&song.doc, &[second]).unwrap();
+    assert_eq!(doc.tracks.len(), 1);
+    assert_eq!(*doc.tracks[0], sound_track(song.doc.track(second).unwrap()));
+    assert!(doc.returns.iter().all(|r| r.muted));
+    assert!(doc.master.inserts.iter().all(Option::is_none));
+    assert_eq!(doc.timeline, song.doc.timeline);
+    // Nothing to render: no track, and no plugin of the song is loaded.
+    let none = render_doc(&song.doc, &[]).unwrap();
+    assert!(none.tracks.is_empty());
+    assert!(
+        none.returns
+            .iter()
+            .all(|r| r.channel.inserts.iter().all(Option::is_none))
+    );
+    let _ = first;
+}
+
+#[test]
+fn names_never_take_the_name_of_a_file_the_song_keeps() {
+    let (mut song, first, second) = song();
+    song.doc = freeze_track(&song.doc, first).unwrap().doc;
+    let surge = song.doc.track(second).unwrap().name.clone();
+    let taken = format!("{surge}（箱詰め）.wav");
+    song.session.baked = vec![baked(first, &taken)];
+    let names = render_names(&song, &[second, first], Language::Ja);
+    let first_name = song.doc.track(first).unwrap().name.clone();
+    assert_eq!(
+        names,
+        [
+            format!("{surge}（箱詰め） 2.wav"),
+            format!("{first_name}（箱詰め）.wav")
+        ]
+    );
+    assert_eq!(
+        folder_name("はじめての曲", Language::Ja),
+        "はじめての曲（箱詰め）"
+    );
+    assert_eq!(folder_name("My song", Language::En), "My song (packed)");
+    assert_eq!(folder_name("a/b", Language::Ja), "ab（箱詰め）");
+}
+
+#[test]
+fn the_song_file_names_each_rendering_as_a_sound_that_came_in_a_pack() {
+    let (song, _, second) = song();
+    let pack = PackSong {
+        song: song.clone(),
+        file: "はじめての曲.meloet".to_owned(),
+        renders: vec![PackRender {
+            track: second,
+            file: "Surge XT（箱詰め）.wav".to_owned(),
+        }],
+        start: 2 * BAR,
+    };
+    let file = RenderedFile {
+        frames: 96_000,
+        sample_rate: 44_100,
+        channels: 2,
+        bits: 32,
+    };
+    // The states the plugins said are the song's in the file, and its key is of them.
+    let live = vec![(PluginPlace::Instrument(second), vec![4u8, 5, 6])];
+    let back = decode(&song_bytes(&pack, &[file], &live)).unwrap();
+    let [b] = &back.session.baked[..] else {
+        panic!("{:?}", back.session.baked);
+    };
+    assert!(b.insured);
+    assert_eq!(b.track, second);
+    assert_eq!(b.start, 2 * BAR);
+    assert_eq!(
+        (b.source.frames, b.source.sample_rate, b.source.bits),
+        (96_000, 44_100, Some(32))
+    );
+    assert_eq!(b.source.file, "Surge XT（箱詰め）.wav");
+    assert_eq!(Some(b.key), bake_key(&back.doc, second));
+    let state = back
+        .doc
+        .plugin(PluginPlace::Instrument(second))
+        .unwrap()
+        .state
+        .clone();
+    assert_eq!(&*state, &[4, 5, 6]);
+    // Not frozen: it stands in only when it is needed.
+    assert!(!back.doc.is_frozen(second));
+}

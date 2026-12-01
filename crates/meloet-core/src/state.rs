@@ -1171,6 +1171,9 @@ pub struct Model {
     outside: outside::OutsideSide,
     // round 14 AI4
     ai_point: ai_point::PointSide,
+    // round 14 X7
+    /// What 「箱に詰める」 would make of the song now, while the export dialog is at it.
+    pack_plan: Option<crate::export::pack::PackPlan>,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1322,6 +1325,7 @@ impl Model {
             ear: earcopy::EarSide::default(),
             outside: outside::OutsideSide::new(settings.midi_clock.clone()),
             ai_point: ai_point::PointSide::default(),
+            pack_plan: None,
         };
         model.start_names();
         model
@@ -2534,6 +2538,7 @@ impl Model {
             }
             Command::OpenExport
             | Command::OpenHandoff
+            | Command::OpenPack
             | Command::CloseExport
             | Command::SetExport { .. }
             | Command::ChooseExportPlace
@@ -3768,16 +3773,33 @@ impl Model {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn say_missing(&mut self) {
+        self.say_missing_but(&[]);
+    }
+
+    /// A song was opened: says so when it uses sounds this PC does not have (spec 6), but not
+    /// of the SF2 and SFZ files of `adding`, which come from the song's pack (round 14 X7), nor
+    /// of tracks that sound from a baked sound that came in it.
+    pub(super) fn say_missing_but(&mut self, adding: &[String]) {
         let library = self.library_view();
         let sounds = self.play.available_sounds();
+        let ids: Vec<meloet_model::TrackId> =
+            self.play.song().doc.tracks.iter().map(|t| t.id).collect();
+        let packed: Vec<meloet_model::TrackId> = (ids.into_iter())
+            .filter(|t| self.play.packed_holds(*t))
+            .collect();
         let doc = &self.play.song().doc;
         let pack = (doc.tracks.iter())
             .filter(|t| {
                 added::stand_in(&t.instrument, &library, &sounds) == Some(StandIn::PackMissing)
             })
             .count() as u32;
-        let missing = added::missing(doc, &library, self.plugins.home());
+        let mut missing = added::missing(doc, &library, self.plugins.home());
+        missing.retain(|m| match m {
+            MissingView::Sf2 { file, .. } | MissingView::Sfz { file, .. } => !adding.contains(file),
+            _ => true,
+        });
         let scanning = matches!(self.plugins.view().scan, ScanView::Running { .. });
         let plugin = (missing.iter()).find_map(|m| match m {
             MissingView::Plugin {
@@ -3792,10 +3814,13 @@ impl Model {
             self.notice = Some(StatusMessage::SoundsMissing { tracks: pack });
         } else if let Some(MissingView::Sf2 { file, tracks }) = missing.first().cloned() {
             self.notice = Some(StatusMessage::Sf2Missing { file, tracks });
-        } else if let Some((key, name)) = plugin {
+        } else if let Some((name, tracks)) = plugin.and_then(|(key, name)| {
             let tracks = (doc.tracks.iter())
                 .filter(|t| matches!(&t.instrument, InstrumentRef::Plugin(p) if *p.key == *key))
+                .filter(|t| !packed.contains(&t.id))
                 .count() as u32;
+            (tracks > 0).then_some((name, tracks))
+        }) {
             self.notice = Some(StatusMessage::PluginMissing { name, tracks });
         } else if let Some((file, tracks)) = missing.into_iter().find_map(|m| match m {
             MissingView::Sfz { file, tracks } => Some((file, tracks)),
@@ -4607,10 +4632,13 @@ fn song_view(
                         play.plugin_state(PluginPlace::Instrument(t.id)),
                         ports,
                     ),
-                    stand_in: added::stand_in(&t.instrument, library, &sounds).or_else(|| {
-                        (play.plugin_failed(PluginPlace::Instrument(t.id)))
-                            .then_some(StandIn::PluginUnreadable)
-                    }),
+                    stand_in: added::stand_in(&t.instrument, library, &sounds)
+                        .or_else(|| {
+                            (play.plugin_failed(PluginPlace::Instrument(t.id)))
+                                .then_some(StandIn::PluginUnreadable)
+                        })
+                        // round 14 X7: its baked sound sounds, not the sine wave.
+                        .filter(|_| !play.sounds_baked(t.id)),
                     drum_keys: match &t.instrument {
                         InstrumentRef::Sf2(s) if s.family() == GmFamily::DrumKit => catalog
                             .sf2_preset(&s.file, s.bank, s.program)
@@ -4734,6 +4762,9 @@ mod language_tests;
 mod mono_tests;
 #[cfg(test)]
 mod pack_tests;
+// round 14 X7
+#[cfg(test)]
+mod packed_tests;
 #[cfg(test)]
 mod panes_tests;
 #[cfg(test)]

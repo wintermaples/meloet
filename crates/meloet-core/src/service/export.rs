@@ -112,6 +112,21 @@ impl Worker {
                 self.export_finish(job, Finish::Folder(target, out));
                 None
             }
+            ExportAsk::FinishPack { job, target, pack } => {
+                let store = &self.audio_store;
+                let sf2 = &self.audio.sf2;
+                let audio = |name: &str| store.find(name);
+                let sf2_path = |file: &str| sf2.path_of(file);
+                let sfz_folder = |file: &str| sf2.sfz_folder_of(file);
+                let find = crate::export::pack::Finding {
+                    audio: &audio,
+                    sf2: &sf2_path,
+                    sfz: &sfz_folder,
+                };
+                let out = crate::export::pack::folder_out(*pack, &find);
+                self.export_finish(job, Finish::Folder(target, Box::new(out)));
+                None
+            }
             ExportAsk::PickPlace {
                 folder,
                 name,

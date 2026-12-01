@@ -9,7 +9,7 @@ export const fakeHandoffName = (song: string): string => `${song}（渡す用）
 
 /** The folder the dialog writes into now: for the hand-off the one its new folder goes in. */
 export function fakeExportFolder(d: ExportDialogView): string {
-  const place = d.range === "handoff" ? d.place.replace(/[^/]*\/$/, "") : d.place;
+  const place = d.range === "handoff" || d.range === "pack" ? d.place.replace(/[^/]*\/$/, "") : d.place;
   return place.slice(0, place.lastIndexOf("/") + 1);
 }
 

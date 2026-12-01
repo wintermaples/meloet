@@ -237,6 +237,7 @@ impl Model {
                 sha256: None,
             }),
             start: baking.span.start(),
+            insured: false,
         };
         self.play.put_baked(baked)
     }

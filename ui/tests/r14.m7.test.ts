@@ -12,7 +12,7 @@ import * as app from "./fake-app.svelte";
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
 
 const scene = (): AppState => fakeScene("r14M7")!.state;
-const view = (over: Partial<FreezeView>): FreezeView => ({ state: "off", percent: null, standIn: null, blocked: null, ...over });
+const view = (over: Partial<FreezeView>): FreezeView => ({ state: "off", percent: null, standIn: null, blocked: null, packed: false, ...over });
 const track = (freeze: FreezeView | null): TrackView => ({ ...scene().song.tracks[0]!, id: 7, freeze });
 
 let mounted: Record<string, unknown> | null = null;

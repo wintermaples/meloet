@@ -109,6 +109,8 @@ mod r14_x4;
 mod r14_ai4;
 // round 14 N7
 mod r14_n7;
+// round 14 X7
+mod r14_x7;
 
 use serde::{Deserialize, Serialize};
 
@@ -245,6 +247,7 @@ pub use r14_x3::{
 pub use r14_x6::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
 // round 14 AI4
 pub use r14_ai4::{AI_NOTE_MAX, AiPointView};
+pub use r14_x7::ExportPackView;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -3076,6 +3079,10 @@ pub enum Command {
     SetAiNoteOnExport {
         on: bool,
     },
+    // round 14 X7
+    /// 「ファイル ▸ 箱に詰める…」: `OpenExport` with 「範囲」 set to `ExportRange::Pack`
+    /// (`crate::r14_x7`), as `OpenHandoff`.
+    OpenPack,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

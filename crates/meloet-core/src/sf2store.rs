@@ -286,6 +286,12 @@ impl Sf2Store {
         (self.files.iter().any(|f| f.file == file)).then(|| dir.join(file))
     }
 
+    /// The folder of the copy of the added SFZ file of this name (round 14 X7).
+    pub fn sfz_folder_of(&self, file: &str) -> Option<PathBuf> {
+        let dir = self.dir.as_ref()?;
+        (self.sfz.iter().any(|f| f.file == file)).then(|| sfzstore::dir(dir).join(file))
+    }
+
     fn job(&mut self, job: Job) {
         let Some(dir) = self.dir.clone() else {
             return;

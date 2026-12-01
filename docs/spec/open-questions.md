@@ -55,3 +55,12 @@ Answers (user:2026-11-29):
 - R4: the frame of the place before a drag is gray.7.
 - R4 PSOLA then warp, X3 folders and stars in the settings file, R5 words by pauses — OK.
 - E4: 「この曲の音色」 as it is; no notes clip on slicing.
+
+## B-102: round 14, wave 3 second half (2026-12-01)
+
+Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 27-17 to 27-20. Every made-up text there is `builder:2026-12-01` "(to ask)".
+
+- **M5 drawn EQ**: the built-in EQ grows to 8 bands but keeps the spec name 「EQ 4 バンド」 — rename (e.g. 「EQ」)? The wheel widens upward. 「スペクトル」 on or off is a PC setting. Dragging a node does not pause or write automation lanes of that band.
+- **M10 mix snapshots**: a mix holds faders, pans, sends (and before/after), bypass and built-in effect values; not mutes, outputs, plugin state or automation — mutes stay with mute sets? Automated knobs sound as now while hearing an old mix. Touching the mixer while hearing ends it at release. At most 32 snapshots. The whole-mix loudness match is not built: two mixes cannot be measured at the same place at once — how should it measure (one after the other over a chosen stretch)?
+- **K1 section lane**: sections are the spans between markers (no new data; a marker gets a color). The lane is above the chord lane (the owner put chords directly under the ruler) — OK? 「セクション」 (K1) and 「区間」 (A2 whole-section rows) name the same thing — one word? A click on a box while stopped moves there. Sections left out of the order are removed by 「この順にする」. No 「表示」 switch for the lane.
+- **R2 harmony**: octave above and below both offered (the card says "octave"). The harmony lands on the key exactly (not copying the lead's offset). With no chord and no key it uses the piano roll's scale. The chord of a blob is the one sounding longest under it (E7's follow rule looks 1/32 after the head). The new track is plain (no effects or voice sound copied from the lead). Comp clips and single selected blobs are not supported.

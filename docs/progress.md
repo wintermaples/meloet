@@ -610,6 +610,12 @@ B-101 answered (user:2026-11-29); the two fixes (dynamic EQ boosts up to +6 dB, 
 
 Resumed (user:2026-12-01): do all the rest in order. Wave 3 second half (M5, M10, K1, R2) runs on this head together: M10 adds the mix arm of the listen-only state (27-9) and K1 the song-swap arm; they touch `play/listen.rs` in separate arms.
 
+Wave 3 second half merged (2026-12-01): M5 (27-17), M10 (27-18), K1 (27-19), R2 (27-20); `scripts/check-all.sh` passed on `474851ed`. Step names 175. WebGL regions at most 11 of 12. Questions in open-questions B-102. Shared helper files now live in `target/r14-shared/` (the common rules, the proposal page copy, `resolve3.py`), since `/tmp` is emptied on restart.
+
+Follow-ups (not done): M5's damage area near 25 % with the mixer open while playing (measure with `webkit-damage.sh` in the real app); A2's `splice_tempo` makes an "open ramp" last tempo point ramp to the seam when a stretch is copied (K1 avoids it with `without_open_ramp`); M10 builds the diff of every snapshot on each view; K1 preview ends at the first step (no mixing while hearing a reorder).
+
+Wave 4 runs in three groups of five (R9, R8, E1, F3, X6; then N1, N2, E11, E12, M12; then O2, F5, X2, X4, X7): N1 stands on R9, N2 next to R8, E11 next to E1, X7 on M7 and X4.
+
 Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.
 
 Follow-ups noted by these helpers (not done):

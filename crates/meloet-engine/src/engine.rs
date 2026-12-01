@@ -486,6 +486,16 @@ pub enum EngineCommand {
         at: u64,
         to: u64,
     },
+    // round 14 M5
+    /// The insert slot whose sound, as it comes out of the slot, goes to the watch ring of
+    /// [`AnalysisReader`] under `serial` ([`AnalysisReader::watch_serial`]): the built-in EQ
+    /// whose drawn view is open. `None`: none (at most one in the engine). The mark belongs to
+    /// the slot (`MoveEffect` takes it along). Only for listening: an export's engine is never
+    /// told.
+    SetWatchSlot {
+        at: Option<(MixStrip, usize)>,
+        serial: u32,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -1406,6 +1416,7 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::MoveEffect { strip: s, .. }
         | C::SetEffectParam { strip: s, .. } => strip(s),
         C::SetListenSlot { at, .. } => at.as_ref().and_then(|(s, _)| strip(s)),
+        C::SetWatchSlot { at, .. } => at.as_ref().and_then(|(s, _)| strip(s)),
         C::MoveInstrument { from, to } => highest(&[Some(*from), Some(*to)]),
         C::SetKey { track, source, .. } => highest(&[Some(*track), *source]),
         C::SetSilentTracks { tracks } | C::SetKeyOnlyTracks { tracks } => tracks.last_below(below),
@@ -2017,6 +2028,9 @@ pub struct Engine {
     /// What the compared slot needs; and the strip it is on.
     listen: ListenAid,
     listen_strip: Option<MixStrip>,
+    // round 14 M5
+    /// The strip of the watched slot.
+    watch_strip: Option<MixStrip>,
 }
 
 impl Engine {
@@ -2059,7 +2073,8 @@ impl Engine {
         let (midi_tx, midi_rx) = RingBuffer::new(MIDI_RING);
         let (typed_tx, typed_rx) = RingBuffer::new(TYPED_RING);
         let (latency_tx, latency_rx) = RingBuffer::new(LATENCY_RING);
-        let (analysis_tap, compare_writer, analysis_reader) = analysis_ring(config.sample_rate);
+        let (analysis_tap, compare_writer, watch_writer, analysis_reader) =
+            analysis_ring(config.sample_rate);
         let buffer = || vec![0.0f32; config.max_frames].into_boxed_slice();
         let transport = Transport::new(config.sample_rate);
         let map = transport.map.clone();
@@ -2135,8 +2150,9 @@ impl Engine {
             clamp_out: true,
             mono: Mono::default(),
             reference: Reference::new(config.max_frames, config.sample_rate),
-            listen: ListenAid::new(compare_writer),
+            listen: ListenAid::new(compare_writer, watch_writer),
             listen_strip: None,
+            watch_strip: None,
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -2599,6 +2615,23 @@ impl Engine {
                             self.listen.delay.forget();
                         }
                         self.listen_strip = Some(named);
+                    }
+                }
+                EngineCommand::SetWatchSlot { at, serial } => {
+                    let named = at.map(|(strip, _)| strip);
+                    if let Some(before) = self.watch_strip.filter(|s| Some(*s) != named)
+                        && let Some((strip, _)) = self.strip(before)
+                    {
+                        strip.set_watch(None);
+                    }
+                    self.watch_strip = None;
+                    // The frames of what is watched now come after the number.
+                    self.listen.watch.set_serial(serial);
+                    if let Some((named, slot)) = at
+                        && let Some((strip, _)) = self.strip(named)
+                    {
+                        strip.set_watch(Some(slot));
+                        self.watch_strip = Some(named);
                     }
                 }
                 EngineCommand::MoveEffect { strip, from, to } => {

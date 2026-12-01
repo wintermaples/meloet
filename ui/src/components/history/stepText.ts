@@ -77,6 +77,11 @@ export function stepNameText(name: StepName): string {
       return fill(text, { name: name.plugin });
     case "batch":
       return fill(text, { count: name.count });
+    // round 14 M5: the band numbered from 1.
+    case "moveEqBand":
+    case "addEqBand":
+    case "removeEqBand":
+      return fill(text, { effect: t("effect.eq4"), band: name.band + 1 });
     default:
       return text;
   }

@@ -395,6 +395,21 @@ fn every_step_kind() -> Vec<StepKind> {
         CopySection { marker, bars: 8 },
         ReorderSections { sections: 5 },
         SetSectionColor { marker },
+        MoveEqBand {
+            strip: StripId::Track(track),
+            slot: 0,
+            band: 2,
+        },
+        AddEqBand {
+            strip: StripId::Master,
+            slot: 1,
+            band: 4,
+        },
+        RemoveEqBand {
+            strip: StripId::Track(track),
+            slot: 0,
+            band: 7,
+        },
     ];
     for kind in &all {
         match kind {
@@ -578,7 +593,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | MoveSection { .. }
             | CopySection { .. }
             | ReorderSections { .. }
-            | SetSectionColor { .. } => {}
+            | SetSectionColor { .. }
+            | MoveEqBand { .. }
+            | AddEqBand { .. }
+            | RemoveEqBand { .. } => {}
         }
     }
     all

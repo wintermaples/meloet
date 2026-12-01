@@ -751,7 +751,12 @@ fn slots_file(inserts: &Inserts) -> Vec<SlotFile> {
                 None => SlotFile::Other(serde_json::Value::Null),
             },
             (Some(insert), Some(kind)) => {
-                let params = kind.params().iter().zip(insert.values());
+                // Round 14 M5: the EQ's later rows only when they are not at their defaults.
+                let params = (kind.params().iter().zip(insert.values()).enumerate())
+                    .filter(|&(i, (spec, &v))| {
+                        !(kind.left_out_at_default(i as u32) && v == spec.default)
+                    })
+                    .map(|(_, param)| param);
                 SlotFile::Insert(InsertFile {
                     id: Some(insert.id.0),
                     effect: kind.name().into(),
@@ -2548,5 +2553,8 @@ mod r14_m10;
 #[cfg(test)]
 mod r14_m10_tests;
 mod r14_r5;
+// round 14 M5
+#[cfg(test)]
+mod r14_m5_tests;
 #[cfg(test)]
 mod r14_r5_tests;

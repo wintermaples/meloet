@@ -71,6 +71,8 @@ pub struct Settings {
     pub shortcuts: crate::shortcuts::Shortcuts,
     /// The materials of the shelf (round 14, X3).
     pub materials: MaterialSettings,
+    /// 「スペクトル」 of the drawn EQ (round 14, M5; `Command::SetEqSpectrum`).
+    pub eq_spectrum: bool,
 }
 
 /// The folders of the shelf's materials, in the order they were added, and the starred
@@ -246,6 +248,7 @@ impl Default for Settings {
             chords_lane: false,
             shortcuts: crate::shortcuts::Shortcuts::default(),
             materials: MaterialSettings::default(),
+            eq_spectrum: true,
         }
     }
 }
@@ -344,6 +347,13 @@ struct OnDisk {
     material_folders: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     material_stars: Vec<PathBuf>,
+    /// Missing: on. Written only when off.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    eq_spectrum: bool,
+}
+
+fn is_true(on: &bool) -> bool {
+    *on
 }
 
 /// Each place once, only those written out from the root.
@@ -545,6 +555,7 @@ fn from_disk(mut disk: OnDisk) -> Settings {
             folders: places_once(std::mem::take(&mut disk.material_folders)),
             stars: places_once(std::mem::take(&mut disk.material_stars)),
         },
+        eq_spectrum: disk.eq_spectrum,
         fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
             disk.fixed_velocity
         } else {
@@ -682,6 +693,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
         shortcuts: settings.shortcuts.to_disk(),
         material_folders: settings.materials.folders.clone(),
         material_stars: settings.materials.stars.clone(),
+        eq_spectrum: settings.eq_spectrum,
     }
 }
 
@@ -835,6 +847,7 @@ mod tests {
                 folders: vec!["/home/me/音の素材".into(), "/media/loops".into()],
                 stars: vec!["/media/loops/kick 120bpm.wav".into()],
             },
+            eq_spectrum: false,
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -926,6 +939,7 @@ mod tests {
                 chords_lane: false,
                 shortcuts: crate::shortcuts::Shortcuts::default(),
                 materials: MaterialSettings::default(),
+                eq_spectrum: true,
             }
         );
     }

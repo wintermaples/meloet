@@ -25,6 +25,8 @@ const FLAG_MASTER_CLIPPED: u8 = 1 << 1;
 const FLAG_POSITION: u8 = 1 << 2;
 // round 13 P3
 const FLAG_REFERENCE: u8 = 1 << 3;
+// round 14 M5
+const FLAG_EQ_SPECTRUM: u8 = 1 << 4;
 
 /// What the listener hears at the send time. The screen goes on from it with `ticks_per_us`
 /// until the next message: `tick + (now_us - sent_us) * ticks_per_us`.
@@ -157,6 +159,13 @@ pub struct Telemetry {
     /// return in between reads 0); left, right, as `return_peaks`. At most six. Their count
     /// is the byte after `master_reduction`, and they come after the folder peaks.
     pub more_return_peaks: Vec<[f32; 2]>,
+    // round 14 M5
+    /// The sound that comes out of the built-in EQ the parameters panel shows, low to high:
+    /// `EQ_SPECTRUM_BANDS` bands from `EQ_SPECTRUM_LOWEST_HZ` to `EQ_SPECTRUM_HIGHEST_HZ`, as
+    /// `spectrum` (−72..0 dB as 0..=255, falling 30 dB a second), while the panel shows one
+    /// and its 「スペクトル」 is on; `None` otherwise. Its bytes come last, after the
+    /// reference's, and flag bit 4 says they are there.
+    pub eq_spectrum: Option<[u8; crate::EQ_SPECTRUM_BANDS]>,
 }
 
 impl Default for Telemetry {
@@ -186,6 +195,7 @@ impl Default for Telemetry {
             reference_spectrum: None,
             folder_peaks: Vec::new(),
             more_return_peaks: Vec::new(),
+            eq_spectrum: None,
         }
     }
 }
@@ -233,6 +243,7 @@ impl Telemetry {
             + 8 * self.folder_peaks.len()
             + 8 * self.more_return_peaks.len()
             + self.reference_spectrum.map_or(0, |_| SPECTRUM_BANDS)
+            + self.eq_spectrum.map_or(0, |_| crate::EQ_SPECTRUM_BANDS)
     }
 
     /// Clears `out` and writes the message into it. The caller keeps one Vec and reuses it.
@@ -268,6 +279,9 @@ impl Telemetry {
         }
         if self.reference_spectrum.is_some() {
             flags |= FLAG_REFERENCE;
+        }
+        if self.eq_spectrum.is_some() {
+            flags |= FLAG_EQ_SPECTRUM;
         }
         out.push(flags);
         out.extend_from_slice(&self.pitch_bend.to_le_bytes());
@@ -320,13 +334,17 @@ impl Telemetry {
         }
         // After the header, in this order: the track peaks, the mic meters, the folder peaks
         // (their count at byte 90), the peaks of the returns after B (their count at byte
-        // 99), and last the reference's bars (when flag bit 3 is set).
+        // 99), the reference's bars (when flag bit 3 is set), and last the bars of the EQ's
+        // sound (when flag bit 4 is set).
         for pair in self.folder_peaks.iter().chain(&self.more_return_peaks) {
             for v in pair {
                 out.extend_from_slice(&v.to_le_bytes());
             }
         }
         if let Some(bars) = &self.reference_spectrum {
+            out.extend_from_slice(bars);
+        }
+        if let Some(bars) = &self.eq_spectrum {
             out.extend_from_slice(bars);
         }
     }
@@ -350,7 +368,9 @@ impl Telemetry {
         let returns_at = folders_at + 8 * f;
         let tail = returns_at + 8 * r;
         let reference = flags & FLAG_REFERENCE != 0;
-        let expected = tail + if reference { SPECTRUM_BANDS } else { 0 };
+        let eq_at = tail + if reference { SPECTRUM_BANDS } else { 0 };
+        let eq = flags & FLAG_EQ_SPECTRUM != 0;
+        let expected = eq_at + if eq { crate::EQ_SPECTRUM_BANDS } else { 0 };
         if bytes.len() != expected {
             return Err(TelemetryError::WrongLength {
                 len: bytes.len(),
@@ -411,6 +431,7 @@ impl Telemetry {
             reference_spectrum: reference.then(|| at(bytes, tail)),
             folder_peaks: (0..f).map(|i| pair(folders_at + 8 * i)).collect(),
             more_return_peaks: (0..r).map(|i| pair(returns_at + 8 * i)).collect(),
+            eq_spectrum: eq.then(|| at(bytes, eq_at)),
         })
     }
 
@@ -439,6 +460,7 @@ impl Telemetry {
             && self.reference_spectrum == other.reference_spectrum
             && self.folder_peaks == other.folder_peaks
             && self.more_return_peaks == other.more_return_peaks
+            && self.eq_spectrum == other.eq_spectrum
     }
 }
 

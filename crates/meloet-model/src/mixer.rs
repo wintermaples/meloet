@@ -1080,6 +1080,8 @@ pub fn toggle_return_mute(doc: &Doc, bus: Bus) -> Result<Edit, EditError> {
     })
 }
 
+// round 14 M5
+pub mod eq;
 mod keys;
 mod routing;
 pub(crate) use keys::forget_key;

@@ -34,6 +34,8 @@ pub(crate) struct MixBook {
     /// Round 14 M11: the slot heard in and out in turn (`EngineOp::ListenSlot`, never one
     /// with no slot).
     listen: Option<EngineOp>,
+    /// Round 14 M5: the slot whose sound goes to the watch ring, and its number.
+    watch: Option<((StripSeat, usize), u32)>,
 }
 
 impl MixBook {
@@ -96,6 +98,11 @@ impl MixBook {
                 {
                     *slot = moved_slot(*slot, *from, *to);
                 }
+                if let Some(((s, slot), _)) = self.watch.as_mut()
+                    && s == strip
+                {
+                    *slot = moved_slot(*slot, *from, *to);
+                }
                 let strip = self.strips.entry(*strip).or_default();
                 move_slot(&mut strip.inserts, *from, *to);
                 move_slot(&mut strip.bypassed, *from, *to);
@@ -122,6 +129,9 @@ impl MixBook {
             EngineOp::ListenSlot { at, .. } => {
                 self.listen = at.is_some().then(|| op.clone());
             }
+            EngineOp::WatchSlot { at, serial } => {
+                self.watch = at.map(|at| (at, *serial));
+            }
             EngineOp::FolderOut { folder, to } => {
                 let strip = self.strips.entry(StripSeat::Folder(*folder)).or_default();
                 strip.folder = *to;
@@ -137,11 +147,12 @@ impl MixBook {
         true
     }
 
-    /// The strip is a new one in the engine: no slot of it is heard in and out.
+    /// The strip is a new one in the engine: no slot of it is heard in and out, or watched.
     fn forget_listen(&mut self, strip: StripSeat) {
         self.listen.take_if(
             |op| matches!(op, EngineOp::ListenSlot { at: Some((s, _)), .. } if *s == strip),
         );
+        self.watch.take_if(|((s, _), _)| *s == strip);
     }
 
     /// The ops that bring an empty engine to this.
@@ -203,6 +214,10 @@ impl MixBook {
             }
         }
         ops.extend(self.listen.clone());
+        ops.extend(self.watch.map(|(at, serial)| EngineOp::WatchSlot {
+            at: Some(at),
+            serial,
+        }));
         ops
     }
 }
@@ -293,6 +308,10 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             serial,
         },
         EngineOp::FolderOut { folder, to } => EngineCommand::SetFolderOut { folder, to },
+        EngineOp::WatchSlot { at, serial } => EngineCommand::SetWatchSlot {
+            at: at.map(|(strip, slot)| (mix_strip(strip), slot)),
+            serial,
+        },
         _ => return None,
     })
 }

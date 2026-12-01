@@ -208,6 +208,9 @@ struct Slot {
     /// still counts, and the sound around it is delayed as much, so nothing moves in time.
     out: bool,
     trim: Trim,
+    // round 14 M5
+    /// The one slot of the engine whose sound goes to the watch ring.
+    watched: bool,
 }
 
 impl Slot {
@@ -285,6 +288,15 @@ impl Slot {
     }
 
     fn process(&mut self, io: &mut Io<'_>, retired: &mut Producer<Box<dyn Effect>>) {
+        self.sound(io, retired);
+        if self.watched
+            && let Some(aid) = io.listen.as_deref_mut()
+        {
+            aid.watch.write(io.left, io.right);
+        }
+    }
+
+    fn sound(&mut self, io: &mut Io<'_>, retired: &mut Producer<Box<dyn Effect>>) {
         let frames = io.left.len();
         let plain = self.trim.plain();
         if !self.holds() {
@@ -732,6 +744,16 @@ impl Strip {
         fresh
     }
 
+    // round 14 M5
+    /// `slot` (as the commands number it) is the one whose sound goes to the watch ring, and
+    /// no other slot of the strip; `None`: no slot of the strip.
+    pub fn set_watch(&mut self, slot: Option<usize>) {
+        let named = slot.map(|s| self.moving.map_or(s, |m| m.before(s)));
+        for (at, s) in self.slots.iter_mut().enumerate() {
+            s.watched = Some(at) == named;
+        }
+    }
+
     /// The slot `from` goes to `to`, and the slots between move by one. `fade` 0: at once.
     pub fn move_effect(&mut self, from: usize, to: usize, fade: u32) {
         self.land();
@@ -965,6 +987,7 @@ impl Strip {
             }
             slot.fade_left = 0;
             slot.compared = false;
+            slot.watched = false;
             slot.marks(false, false, false, 0);
             slot.trim = Trim::default();
             slot.key = None;

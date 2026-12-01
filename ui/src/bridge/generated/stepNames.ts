@@ -174,5 +174,8 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "moveSection",
   "copySection",
   "reorderSections",
-  "setSectionColor"
+  "setSectionColor",
+  "moveEqBand",
+  "addEqBand",
+  "removeEqBand"
 ];

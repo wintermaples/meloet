@@ -392,6 +392,20 @@ pub enum StepName {
     ReorderSections,
     /// `Command::SetSectionColor`.
     SetSectionColor,
+    // round 14 M5: a band of the built-in EQ, 0 to 7 (「帯域 1」 to 「帯域 8」); at the insert's
+    // strip.
+    /// `Command::SetEqBand`, 「EQ の帯域を動かす」.
+    MoveEqBand {
+        band: u8,
+    },
+    /// `Command::AddEqBand`, 「EQ の帯域を足す」.
+    AddEqBand {
+        band: u8,
+    },
+    /// `Command::RemoveEqBand`, 「EQ の帯域を外す」.
+    RemoveEqBand {
+        band: u8,
+    },
 }
 
 impl StepName {
@@ -580,6 +594,9 @@ impl StepName {
             CopySection,
             ReorderSections,
             SetSectionColor,
+            MoveEqBand { band: 2 },
+            AddEqBand { band: 4 },
+            RemoveEqBand { band: 4 },
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -755,7 +772,10 @@ impl StepName {
                 | MoveSection
                 | CopySection
                 | ReorderSections
-                | SetSectionColor => {}
+                | SetSectionColor
+                | MoveEqBand { .. }
+                | AddEqBand { .. }
+                | RemoveEqBand { .. } => {}
             }
         }
         all

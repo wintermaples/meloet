@@ -9,8 +9,9 @@ export const WEBKIT_CONTEXT_LIMIT = 16;
 
 /**
  * How many contexts meloet may make in a page's life. The rest of the limit is left for mistakes.
- * The regions below need at most 10 at once: a window tall enough to keep the arrange in track rows
- * with the piano roll and the mixer open, and the sound settings on top (tests/gl.surface.test.ts).
+ * The regions below need at most 11 at once: a window tall enough to keep the arrange in track rows
+ * with the piano roll and the mixer open, the drawn EQ in the params panel, and the sound settings on top
+ * (tests/gl.surface.test.ts).
  */
 export const CONTEXT_BUDGET = 12;
 
@@ -41,6 +42,8 @@ export const REGIONS = {
   mixerMeters: { opaque: false },
   /** Sound settings: the level beside the test tone and the keyboard that lights (rows of text lie between them). */
   settings: { opaque: false },
+  /** Round 14 M5, params panel: the drawn EQ (its line and points, and the sound behind them). Up to 60 Hz while there is sound. */
+  eqGraph: { opaque: false },
 } as const satisfies Record<string, { opaque: boolean }>;
 
 export type RegionName = keyof typeof REGIONS;

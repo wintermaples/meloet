@@ -2373,7 +2373,8 @@ impl Audio {
             | EngineOp::TrackFolder { .. }
             | EngineOp::ClearFolder { .. }
             | EngineOp::ListenSlot { .. }
-            | EngineOp::FolderOut { .. } => {
+            | EngineOp::FolderOut { .. }
+            | EngineOp::WatchSlot { .. } => {
                 self.seat_op(op);
                 return;
             }
@@ -4734,6 +4735,7 @@ fn telemetry_loop(
             reference_spectrum: readings.reference_spectrum(),
             folder_peaks,
             more_return_peaks: (return_peaks.iter().skip(2).take(past_b).copied()).collect(),
+            eq_spectrum: readings.eq_spectrum(),
         };
         // round 13 P3: what a reference is made as loud as, now and then.
         let lufs = readings.song_lufs();

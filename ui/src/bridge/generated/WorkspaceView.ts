@@ -92,4 +92,9 @@ compare: CompareView | null,
 /**
  * A mix is heard in place of the song's (`Command::ListenMix`).
  */
-mixListen: MixListenView | null, };
+mixListen: MixListenView | null, 
+/**
+ * 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
+ * line (`Telemetry::eq_spectrum`).
+ */
+eqSpectrum: boolean, };

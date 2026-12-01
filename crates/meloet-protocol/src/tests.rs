@@ -430,6 +430,7 @@ pub(super) fn sample_state() -> AppState {
                 passed: 0,
                 lost: 1,
             }),
+            eq_spectrum: true,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -694,6 +695,7 @@ fn sample_telemetry() -> Telemetry {
         reference_spectrum: None,
         folder_peaks: Vec::new(),
         more_return_peaks: Vec::new(),
+        eq_spectrum: None,
     }
 }
 
@@ -4186,7 +4188,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 172);
+    assert_eq!(kinds.len(), 175);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

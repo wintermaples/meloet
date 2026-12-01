@@ -75,6 +75,8 @@ describe("menu contents (B-59)", () => {
       "音のファイルを入れる…",
       "MIDI を読みこむ…",
       "書き出し… Ctrl Shift E",
+      // Round 14 X4.
+      "ほかのソフトへ渡す…",
       "音の設定… Ctrl ,",
       "meloet を終わる Ctrl Q",
     ]);

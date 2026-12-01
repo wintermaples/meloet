@@ -144,6 +144,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     // round 14 X1: new keys tracks from bar 1 (Rust decides, and asks about the file's tempo).
     plain("menu.importMidi", !busy, () => deps.send({ type: "importMidi" })),
     act("menu.export", { kind: "export" }, k.modShift(t("key.export"))),
+    // round 14 X4: the export dialog with 「範囲」 at 「ほかのソフトへ渡す」, when 「書き出し…」 can open.
+    plain("menu.handoff", keyActionUsable({ kind: "export" }, look) && state.song.tracks.length > 0, () => deps.send({ type: "openHandoff" })),
     act("menu.audioSettings", { kind: "audioSettings" }, k.mod(t("key.audioSettings"))),
     { kind: "separator" },
     act("menu.quit", { kind: "quit" }, k.mod(t("key.quit"))),

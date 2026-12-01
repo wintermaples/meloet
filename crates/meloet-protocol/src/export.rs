@@ -192,6 +192,13 @@ pub enum ExportRange {
     Loop,
     /// 「トラックごと」: a file for each track, named as the track.
     Tracks,
+    // round 14 X4
+    /// 「ほかのソフトへ渡す」 (`crate::r14_x4`): one new folder for another app, with a wav of
+    /// each track from the head of the song, all of one length, the MIDI of the keys tracks,
+    /// the tempo map, the lyrics and the list of the tracks. Over the whole song; the format
+    /// is always wav (`ExportDialogView::format` says `Wav` while it is chosen, and the one
+    /// chosen for the other ranges is kept). Usable when `ExportDialogView::tracks` is not 0.
+    Handoff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -376,6 +383,11 @@ pub enum ExportFailure {
     Plugin { name: String },
     /// The file cannot be written: the disk is full, or the place does not take it.
     CannotWrite,
+    // round 14 X4
+    /// The disk has too little room for what is to be written (`crate::r14_x4`): `need_mb`
+    /// more megabytes (MiB) are needed. Looked at before the audio is rendered and before the
+    /// files are written.
+    NoRoom { need_mb: u32 },
 }
 
 /// 「書き出しの進み」 (spec 2; spec 6 「書き出している」 … 「書き出しが終わった」). An export the
@@ -411,9 +423,10 @@ pub enum ExportRunView {
     /// "はじめての曲.mid を書き出しました（MIDI ・ 3 トラック）。" and opens no dialog
     /// 「書き出しました」; its `sample_rate` and `bits` are the dialog's and are not shown.
     Done {
-        /// The file written; of several, the first.
+        /// The file written; of several, the first. For `ExportRange::Handoff` the folder.
         file: String,
-        /// How many files were written: more than 1 only for `ExportRange::Tracks`.
+        /// How many files were written: more than 1 only for `ExportRange::Tracks` and
+        /// `ExportRange::Handoff` (every file in its folder).
         files: u32,
         /// The file as it is shown, with its folder; for several files their folder.
         place: String,
@@ -423,8 +436,8 @@ pub enum ExportRunView {
         bits: RecordFormat,
         /// E9 the dialog 「書き出しました」: the file's waveform as `EXPORT_WAVE_BARS` bars, each
         /// the largest absolute sample of its part, 0..=255. Empty for 「トラックごと」
-        /// (`ExportRange::Tracks`), however many files that wrote (one track too), and for
-        /// MIDI.
+        /// (`ExportRange::Tracks`), however many files that wrote (one track too), for
+        /// `ExportRange::Handoff`, and for MIDI.
         wave: Vec<u8>,
         /// E9 the loudness and the true peak of the file as written (after F1's gain).
         /// `None` for several files, for silence, and for MIDI.

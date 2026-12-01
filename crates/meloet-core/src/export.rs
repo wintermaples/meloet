@@ -18,6 +18,7 @@ pub(crate) mod analysis;
 pub(crate) mod fixture;
 #[cfg(test)]
 mod folder_tests;
+pub(crate) mod handoff;
 #[cfg(test)]
 mod info_tests;
 pub(crate) mod job;
@@ -36,6 +37,7 @@ mod mp3_gate_tests;
 #[cfg(test)]
 mod mp3_tests;
 mod numbers;
+pub mod outfolder;
 pub(crate) mod render;
 #[cfg(test)]
 mod replace_tests;
@@ -61,6 +63,7 @@ use midi::MidiOut;
 use crate::ai::{AiAnalysis, AiBandLayout};
 use crate::plugins::shown_path;
 use crate::settings::SAMPLE_RATE_CHOICES;
+use outfolder::There;
 use tags::{ExportPicture, PictureProblem, SongInfo};
 
 /// What the rules ask of the export's worker and of the shell.
@@ -90,8 +93,18 @@ pub enum ExportAsk {
     /// with what it gives back.
     WriteMidi { job: u64, files: Vec<MidiOut> },
     /// A run was cancelled after its files were in place: take them away. Nothing is
-    /// answered.
+    /// answered. A folder among them goes only when nothing is left in it.
     Remove { files: Vec<PathBuf> },
+    // round 14 X4
+    /// 「書き出す」 of 「ほかのソフトへ渡す」: once the job is rendered, write it into the
+    /// folder `target.path` with the other files of `out` ([`job::Finish::Folder`]). Answer
+    /// as [`ExportAsk::Finish`] is answered; `files` of [`ExportNews::Finished`] are every
+    /// file in the folder that was written.
+    FinishInFolder {
+        job: u64,
+        target: ExportTarget,
+        out: Box<job::FolderOut>,
+    },
 }
 
 /// One rendering, at the rate the audio runs at, as 32 bit floats.
@@ -235,6 +248,10 @@ pub struct Scene<'a> {
     pub selected: Option<TrackId>,
     /// `Play::plugin_kits`: written on channel 10 by a MIDI export.
     pub plugin_kits: Vec<TrackId>,
+    // round 14 X4
+    /// The language of the screen, which the files of 「ほかのソフトへ渡す」 are named and
+    /// written in.
+    pub names: meloet_model::Language,
 }
 
 impl Scene<'_> {
@@ -299,6 +316,8 @@ struct Job {
     /// The names of the tracks of the song it renders, which 「トラックごと」 names its
     /// files after.
     tracks: Vec<String>,
+    /// The song it renders, which the other files of 「ほかのソフトへ渡す」 are made from.
+    doc: Arc<Doc>,
 }
 
 #[derive(Debug)]
@@ -323,6 +342,8 @@ enum Run {
     Going {
         job: Job,
         target: ExportTarget,
+        /// Into a folder of 「ほかのソフトへ渡す」: `target.path` is the folder.
+        folder: bool,
     },
     /// MIDI files being written ([`ExportAsk::WriteMidi`]), and what the run says once
     /// they are.
@@ -377,6 +398,12 @@ pub struct Exporting {
     dialog: Option<Dialog>,
     run: Option<Run>,
     last_job: u64,
+    // round 14 X4
+    /// The name of the folder of 「ほかのソフトへ渡す」 as chosen with 「えらぶ…」; `None`:
+    /// [`handoff::folder_name`]. It belongs to the song of `info_serial`.
+    handoff_name: Option<String>,
+    /// The folder the run cancelled last went into: the folders in it go too, when empty.
+    cancelled_folder: Option<PathBuf>,
 }
 
 impl Default for Exporting {
@@ -414,6 +441,8 @@ impl Exporting {
             dialog: None,
             run: None,
             last_job: 0,
+            handoff_name: None,
+            cancelled_folder: None,
         }
     }
 
@@ -456,8 +485,11 @@ impl Exporting {
     /// The export's commands; any other does nothing.
     pub fn command(&mut self, command: &Command, scene: &Scene, asks: &mut Vec<ExportAsk>) {
         match command {
-            Command::OpenExport => {
+            Command::OpenExport | Command::OpenHandoff => {
                 if self.dialog.is_none() && !self.running() && !scene.busy {
+                    if *command == Command::OpenHandoff && scene.tracks() > 0 {
+                        self.range = ExportRange::Handoff;
+                    }
                     if self.range == ExportRange::Loop && scene.loop_span().is_none() {
                         self.range = ExportRange::Song;
                     }
@@ -470,6 +502,7 @@ impl Exporting {
                         self.info_serial = Some(scene.serial);
                         self.title = None;
                         self.picture = None;
+                        self.handoff_name = None;
                     }
                     self.dialog = Some(Dialog {
                         serial: scene.serial,
@@ -501,9 +534,15 @@ impl Exporting {
             }
             Command::StartExport => self.start(scene, asks),
             Command::CancelExport => {
-                if let Some(Run::Going { job, .. }) = &self.run {
+                if let Some(Run::Going {
+                    job,
+                    target,
+                    folder,
+                }) = &self.run
+                {
                     asks.push(ExportAsk::Drop { job: job.id });
                     self.cancelled = Some(job.id);
+                    self.cancelled_folder = folder.then(|| target.path.clone());
                     self.run = Some(Run::Ended(ExportRunView::Cancelled, None));
                 }
             }
@@ -578,6 +617,7 @@ impl Exporting {
                     ExportRange::Song => true,
                     ExportRange::Loop => scene.loop_span().is_some(),
                     ExportRange::Tracks => self.tracks(scene) > 0,
+                    ExportRange::Handoff => scene.tracks() > 0,
                 };
                 if usable {
                     self.range = range;
@@ -598,7 +638,7 @@ impl Exporting {
                 }
             }
             ExportChange::Bits { bits } => {
-                if self.format.bits_choices().contains(&bits) {
+                if self.format().bits_choices().contains(&bits) {
                     self.bits = bits;
                 }
             }
@@ -625,14 +665,14 @@ impl Exporting {
             return;
         }
         self.agreed = None;
-        if self.format == ExportFormat::Midi {
+        if self.format() == ExportFormat::Midi {
             self.start_midi(scene, asks);
             return;
         }
         let job = self.dialog.as_ref().and_then(|d| d.job.as_ref());
         let target = ExportTarget {
             path: self.place(scene),
-            format: self.format,
+            format: self.format(),
             sample_rate: self.sample_rate(scene),
             bits: self.bits,
             loudness: self.loudness_of(job),
@@ -646,20 +686,56 @@ impl Exporting {
         let Some(job) = self.dialog.take().and_then(|d| d.job) else {
             return;
         };
-        asks.push(ExportAsk::Finish {
-            job: job.id,
-            target: target.clone(),
+        let folder = self.range == ExportRange::Handoff;
+        if folder {
+            let package = handoff::package(&handoff::Ask {
+                doc: &job.doc,
+                kits: &scene.plugin_kits,
+                language: scene.names,
+                through_master: job.asked.through_master,
+                sample_rate: target.sample_rate,
+                bits: target.bits,
+                tail: job.asked.tail,
+            });
+            let out = job::FolderOut {
+                rendered_dir: package.audio_dir,
+                rendered_names: package.audio_names,
+                same_length: true,
+                files: package.files,
+                // The dialog asked about them (`asks_first`).
+                into_files: outfolder::there(&target.path) == There::Files,
+            };
+            asks.push(ExportAsk::FinishInFolder {
+                job: job.id,
+                target: target.clone(),
+                out: Box::new(out),
+            });
+        } else {
+            asks.push(ExportAsk::Finish {
+                job: job.id,
+                target: target.clone(),
+            });
+        }
+        self.run = Some(Run::Going {
+            job,
+            target,
+            folder,
         });
-        self.run = Some(Run::Going { job, target });
     }
 
     /// Files 「書き出す」 would write over, other than the one the PC's save window asked
     /// about, are asked about first: the dialog stays with the question. Pressed again while
-    /// it asks, the export goes on, unless more of its files have come meanwhile.
+    /// it asks, the export goes on, unless more of its files have come meanwhile. The folder
+    /// of 「ほかのソフトへ渡す」 is asked about when it has something in it.
     fn asks_first(&mut self, scene: &Scene) -> bool {
         let agreed = self.agreed.as_deref();
+        let handoff = self.range == ExportRange::Handoff;
+        let taken = |f: &Path| match handoff {
+            true => outfolder::there(f) == There::Files,
+            false => is_there(f),
+        };
         let there: Vec<PathBuf> = (self.files(scene).into_iter())
-            .filter(|f| Some(f.as_path()) != agreed && is_there(f))
+            .filter(|f| Some(f.as_path()) != agreed && taken(f))
             .collect();
         let Some(dialog) = &mut self.dialog else {
             return false;
@@ -678,7 +754,7 @@ impl Exporting {
         if self.range != ExportRange::Tracks {
             return vec![place];
         }
-        let names: Vec<&str> = match self.format {
+        let names: Vec<&str> = match self.format() {
             ExportFormat::Midi => (self.midi_taken(scene).places.iter())
                 .map(|&i| scene.doc.tracks[i].name.as_str())
                 .collect(),
@@ -689,7 +765,7 @@ impl Exporting {
         };
         let mut taken = Vec::new();
         for name in names {
-            let name = job::free_name(name, self.format.extension(), &taken);
+            let name = job::free_name(name, self.format().extension(), &taken);
             taken.push(name);
         }
         taken.into_iter().map(|name| place.join(name)).collect()
@@ -775,14 +851,14 @@ impl Exporting {
             return;
         };
         self.last_job += 1;
-        let doc = if asked.through_master {
+        let doc = Arc::new(if asked.through_master {
             scene.doc.clone()
         } else {
             without_master(scene.doc)
-        };
+        });
         asks.push(ExportAsk::Render(Box::new(ExportJob {
             id: self.last_job,
-            doc: Arc::new(doc),
+            doc: doc.clone(),
             span,
             per_track: asked.per_track,
             tail: asked.tail,
@@ -806,6 +882,7 @@ impl Exporting {
             must_be_realtime: false,
             failed: None,
             tracks: scene.doc.tracks.iter().map(|t| t.name.clone()).collect(),
+            doc,
         });
     }
 
@@ -847,6 +924,7 @@ impl Exporting {
         match news {
             ExportNews::PicturePicked(_) => {}
             ExportNews::PlacePicked(path) => {
+                let format = self.format();
                 let Some(dialog) = self.dialog.as_mut().filter(|d| d.picking) else {
                     return;
                 };
@@ -858,9 +936,16 @@ impl Exporting {
                 if self.range == ExportRange::Tracks {
                     self.folder = Some(path);
                     self.agreed = None;
+                } else if self.range == ExportRange::Handoff {
+                    // The name typed is the new folder's; one with files is asked about.
+                    self.folder = path.parent().map(Path::to_path_buf);
+                    self.handoff_name = (path.file_name())
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .or(self.handoff_name.take());
+                    self.agreed = None;
                 } else if let Some(typed) = path.file_name() {
-                    let name = typed_name(&typed.to_string_lossy(), self.format).to_owned();
-                    let real = path.with_file_name(format!("{name}.{}", self.format.extension()));
+                    let name = typed_name(&typed.to_string_lossy(), format).to_owned();
+                    let real = path.with_file_name(format!("{name}.{}", format.extension()));
                     // The window asked only about writing over the name typed.
                     if real != path && real.exists() {
                         dialog.picking = true;
@@ -902,7 +987,18 @@ impl Exporting {
             }
             ExportNews::Finished { job, files, .. } if self.cancelled == Some(job) => {
                 self.cancelled = None;
+                // The folders in a folder that was written and the folder, deepest first: they
+                // go when empty.
+                let top = self.cancelled_folder.take();
+                let mut folders: Vec<PathBuf> = (files.iter())
+                    .flat_map(|f| f.ancestors().skip(1))
+                    .filter(|d| top.as_deref().is_some_and(|top| d.starts_with(top)))
+                    .map(Path::to_path_buf)
+                    .collect();
+                folders.sort();
+                folders.dedup();
                 self.left.extend(files);
+                self.left.extend(folders.into_iter().rev());
             }
             ExportNews::Finished { job, files, .. } if matches!(&self.run, Some(Run::Writing { id, .. }) if *id == job) => {
                 if let Some(Run::Writing { done, .. }) = self.run.take() {
@@ -910,10 +1006,35 @@ impl Exporting {
                 }
             }
             ExportNews::Finished { job, files, wave } => {
-                let Some(Run::Going { job: going, target }) = &self.run else {
+                let Some(Run::Going {
+                    job: going,
+                    target,
+                    folder,
+                }) = &self.run
+                else {
                     return;
                 };
                 if going.id != job {
+                    return;
+                }
+                if *folder {
+                    let view = ExportRunView::Done {
+                        file: (target.path.file_name())
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        files: files.len() as u32,
+                        place: shown_path(&target.path, self.dirs.home.as_deref()),
+                        length_s: going.length_s,
+                        sample_rate: target.sample_rate,
+                        bits: target.bits,
+                        wave: Vec::new(),
+                        lufs: None,
+                        true_peak_db: None,
+                        mp3_kbps: None,
+                        midi_tracks: None,
+                    };
+                    let shown = Some(target.path.clone());
+                    self.run = Some(Run::Ended(view, shown));
                     return;
                 }
                 let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned());
@@ -971,16 +1092,29 @@ impl Exporting {
     fn span(&self, scene: &Scene) -> TickSpan {
         match self.range {
             ExportRange::Loop => scene.loop_span().unwrap_or_else(|| scene.song_span()),
-            ExportRange::Song | ExportRange::Tracks => scene.song_span(),
+            ExportRange::Song | ExportRange::Tracks | ExportRange::Handoff => scene.song_span(),
         }
+    }
+
+    /// 「形」 as it is written now: 「ほかのソフトへ渡す」 writes wav, and the one chosen
+    /// stays for the other ranges.
+    fn format(&self) -> ExportFormat {
+        match self.range {
+            ExportRange::Handoff => ExportFormat::Wav,
+            _ => self.format,
+        }
+    }
+
+    fn per_track(&self) -> bool {
+        matches!(self.range, ExportRange::Tracks | ExportRange::Handoff)
     }
 
     /// What the job of the dialog is to render; `None`: nothing, as under MIDI, where
     /// nothing is measured.
     fn asked(&self, scene: &Scene) -> Option<Asked> {
         let span = self.span(scene);
-        let per_track = self.range == ExportRange::Tracks;
-        let midi = self.format == ExportFormat::Midi;
+        let per_track = self.per_track();
+        let midi = self.format() == ExportFormat::Midi;
         (!midi && span.end > span.start && !(per_track && scene.tracks() == 0)).then_some(Asked {
             serial: scene.serial,
             span,
@@ -993,14 +1127,14 @@ impl Exporting {
 
     fn sample_rate(&self, scene: &Scene) -> u32 {
         let rate = self.sample_rate.unwrap_or(scene.sample_rate);
-        match self.format {
+        match self.format() {
             ExportFormat::Mp3 => mp3_rate(rate),
             ExportFormat::Wav | ExportFormat::Flac | ExportFormat::Midi => rate,
         }
     }
 
     fn sample_rate_choices(&self, scene: &Scene) -> Vec<u32> {
-        if self.format == ExportFormat::Mp3 {
+        if self.format() == ExportFormat::Mp3 {
             return EXPORT_MP3_SAMPLE_RATES.to_vec();
         }
         let mut choices = SAMPLE_RATE_CHOICES.to_vec();
@@ -1030,17 +1164,25 @@ impl Exporting {
             .or_else(|| self.dirs.home.clone())
     }
 
+    /// The file's name; for 「ほかのソフトへ渡す」 the new folder's.
     fn file_name(&self, scene: &Scene) -> String {
+        if self.range == ExportRange::Handoff {
+            return (self.handoff_name.clone())
+                .unwrap_or_else(|| handoff::folder_name(&scene.doc.name, scene.names));
+        }
         let name = self.name.as_deref().unwrap_or(&scene.doc.name);
-        format!("{name}.{}", self.format.extension())
+        format!("{name}.{}", self.format().extension())
     }
 
-    /// The file, or for 「トラックごと」 the folder.
+    /// The file, or for 「トラックごと」 the folder, for 「ほかのソフトへ渡す」 the folder
+    /// it makes.
     fn place(&self, scene: &Scene) -> PathBuf {
         let folder = self.folder_for(scene).unwrap_or_default();
         match self.range {
             ExportRange::Tracks => folder,
-            ExportRange::Song | ExportRange::Loop => folder.join(self.file_name(scene)),
+            ExportRange::Song | ExportRange::Loop | ExportRange::Handoff => {
+                folder.join(self.file_name(scene))
+            }
         }
     }
 
@@ -1053,7 +1195,7 @@ impl Exporting {
         // stays under 0 dB. The bits kept for wav do not count for a format without bits.
         let matched = self.loudness_of(Some(job)) == ExportLoudness::Match;
         let floats = self.bits == RecordFormat::Bits32
-            && self.format.bits_choices().contains(&RecordFormat::Bits32);
+            && self.format().bits_choices().contains(&RecordFormat::Bits32);
         let clips = over > 0 && !floats && !matched;
         match &job.failed {
             Some(reason) => ExportCheck::Failed {
@@ -1081,7 +1223,7 @@ impl Exporting {
     /// 「公開先に合わせる」 can be chosen: not for 「トラックごと」, nor for a range whose
     /// loudness is known to be unmeasurable. Until the job is done that is not known.
     fn can_match(&self, job: Option<&Job>) -> bool {
-        self.range != ExportRange::Tracks
+        !self.per_track()
             && job.is_some_and(|j| {
                 j.failed.is_none()
                     && (!j.done || loudness::match_gain(j.lufs, j.true_peak_db).is_some())
@@ -1098,7 +1240,7 @@ impl Exporting {
 
     /// F2: a wav and a MIDI file hold no picture.
     fn picture_usable(&self) -> bool {
-        matches!(self.format, ExportFormat::Flac | ExportFormat::Mp3)
+        matches!(self.format(), ExportFormat::Flac | ExportFormat::Mp3)
     }
 
     /// 「入れるトラック」 as it takes the song now.
@@ -1109,14 +1251,14 @@ impl Exporting {
     /// How many files 「トラックごと」 writes: under MIDI the tracks 「入れるトラック」
     /// takes.
     fn tracks(&self, scene: &Scene) -> u32 {
-        match self.format {
+        match self.format() {
             ExportFormat::Midi => self.midi_taken(scene).places.len() as u32,
             _ => scene.tracks(),
         }
     }
 
     fn can_export(&self, scene: &Scene) -> bool {
-        if self.format == ExportFormat::Midi {
+        if self.format() == ExportFormat::Midi {
             return self.dialog.is_some()
                 && !self.running()
                 && self.midi_taken(scene).problem.is_none()
@@ -1133,10 +1275,10 @@ impl Exporting {
         let dialog = self.dialog.as_ref().map(|dialog| {
             let job = dialog.job.as_ref();
             let taken = self.midi_taken(scene);
-            let midi = self.format == ExportFormat::Midi;
+            let midi = self.format() == ExportFormat::Midi;
             let forced = job.is_some_and(|j| j.must_be_realtime);
             let mut place = shown_path(&self.place(scene), self.dirs.home.as_deref());
-            if self.range == ExportRange::Tracks && !place.ends_with('/') {
+            if self.per_track() && !place.ends_with('/') {
                 place.push('/');
             }
             ExportDialogView {
@@ -1144,7 +1286,7 @@ impl Exporting {
                 loop_range: scene.loop_span(),
                 tracks: self.tracks(scene),
                 span: self.span(scene),
-                format: self.format,
+                format: self.format(),
                 formats: ExportFormat::ALL.to_vec(),
                 place,
                 check: self.check(job),
@@ -1157,7 +1299,7 @@ impl Exporting {
                 sample_rate: self.sample_rate(scene),
                 sample_rate_choices: self.sample_rate_choices(scene),
                 bits: self.bits,
-                bits_choices: self.format.bits_choices().to_vec(),
+                bits_choices: self.format().bits_choices().to_vec(),
                 mp3_kbps: self.mp3_kbps,
                 mp3_kbps_choices: EXPORT_MP3_KBPS.to_vec(),
                 title: self.title(scene).to_owned(),
@@ -1188,7 +1330,7 @@ impl Exporting {
             }
         });
         let run = self.run.as_ref().map(|run| match run {
-            Run::Going { job, target } => ExportRunView::Running {
+            Run::Going { job, target, .. } => ExportRunView::Running {
                 percent: job.percent.min(99),
                 file: match target.path.file_name() {
                     Some(name) if !job.asked.per_track => name.to_string_lossy().into_owned(),

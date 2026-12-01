@@ -34,6 +34,7 @@ impl Model {
                 .collect(),
             selected: self.play.song().session.play_target,
             plugin_kits: self.play.plugin_kits(),
+            names: crate::language::names(self.language()),
         }
     }
 
@@ -58,10 +59,11 @@ impl Model {
         }
         // One job of the second engine at a time (round 12, A7); a baked sound made by itself
         // gives way.
-        if matches!(command, Command::OpenExport) {
+        let opens = matches!(command, Command::OpenExport | Command::OpenHandoff);
+        if opens {
             self.drop_bake();
         }
-        if matches!(command, Command::OpenExport) && self.bouncing() {
+        if opens && self.bouncing() {
             self.notice = Some(meloet_protocol::StatusMessage::ExportWaitsForBounce);
             return;
         }

@@ -18,6 +18,6 @@ export function fakeLoudnessOf(
 ): Pick<ExportDialogView, "loudness" | "canMatch" | "loudnessResult"> {
   const done = check.state === "done";
   const result = done ? fakeMatch(check.lufs, check.truePeakDb) : null;
-  const canMatch = range !== "tracks" && check.state !== "failed" && (!done || result !== null);
+  const canMatch = range !== "tracks" && range !== "handoff" && check.state !== "failed" && (!done || result !== null);
   return { loudness: canMatch ? chosen : "asIs", canMatch, loudnessResult: canMatch ? result : null };
 }

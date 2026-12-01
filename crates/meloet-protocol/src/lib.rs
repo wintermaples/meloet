@@ -93,6 +93,8 @@ mod r14_r9;
 mod r14_x6;
 // round 14 E11
 mod r14_e11;
+// round 14 X4
+mod r14_x4;
 
 use serde::{Deserialize, Serialize};
 
@@ -2877,6 +2879,11 @@ pub enum Command {
     SetKeepHabit {
         keep: bool,
     },
+    // round 14 X4
+    /// 「ファイル ▸ ほかのソフトへ渡す…」: `OpenExport` with 「範囲」 set to
+    /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
+    /// while an export runs.
+    OpenHandoff,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

@@ -387,6 +387,11 @@ fn name_event(name: &str) -> Vec<u8> {
 }
 
 pub fn write(file: &OutFile) -> Vec<u8> {
+    write_marked(file, &[])
+}
+
+/// [`write`] with markers in the first track: tick and name, in order of tick (round 14 X4).
+pub fn write_marked(file: &OutFile, markers: &[(u64, String)]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend(b"MThd");
     out.extend(6u32.to_be_bytes());
@@ -408,6 +413,11 @@ pub fn write(file: &OutFile) -> Vec<u8> {
         let mut bytes = Vec::new();
         put_meta(&mut bytes, 0x51, &us[1..]);
         events.push((tick, bytes));
+    }
+    for (tick, name) in markers {
+        let mut bytes = Vec::new();
+        put_meta(&mut bytes, 0x06, name.as_bytes());
+        events.push((*tick, bytes));
     }
     events.sort_by_key(|(tick, _)| *tick);
     put_track(&mut out, &events, file.length);

@@ -1903,3 +1903,23 @@ The card: 「録ったテイクのずれを「いつも同じ向きのずれ（�
 | Wording (to ask) | 「クセを残す」 (`habit.keep`), 「遅い」 (`habit.late`), 「早い」 (`habit.early`), 「{beat} 拍目 ・ {hits} 回」 (`habit.place`), 「クセとして残す」 (`habit.kept`), 「直す」 (`habit.fixed`), 「いつも」 (`habit.usual`), 「{ticks} ティック（{ms} ms）{side}」 (`habit.offset`), 「ぴったり」 (`habit.onIt`), 「±{ticks} ティック（{ms} ms）」 (`habit.spreadValue`), 「ノートがないので、クセは見えません」 (`habit.empty`). | builder:2026-12-01 |
 | Looks | The row is a row of the panel with a switch like 「三連符」. The chart is three rows high (`size.row` × 3) on gray.2, the middle line `color.line.beat`, lines between beats `color.line.grid`, bars accent (kept) or gray.7, the spread a hair line of gray.9, the cell read out on gray.4. | the developers' decision |
 | Not done | The AI's `quantize_notes` has no habit. How much of the habit to keep is not a number (all or nothing). A chart of many cells (1/64 in a long bar) gets very thin columns. Not tried in the real app. | — |
+
+### X4 The hand-off package
+
+The card: 「「ほかのソフトへ渡す…」で、1 つのフォルダに次を書く：トラックごとの音（頭をそろえた wav）、全部の MIDI、テンポと拍子とマーカーの入った MIDI、歌詞のテキスト、トラックの一覧（名前・音量・パン）。そのあと、開いた形式の DAWproject … で書くことも考える。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Where it lives | A fourth choice of 「範囲」 in the export dialog, opened by the menu row the card names: the check, 「くわしく」, the place, the question before writing over and the run of the status line are the export's, so nothing of them is made twice. | the developers' decision (to ask) |
+| The audio | As 「トラックごと」 renders (its 「マスター」, 「通さない」 at first: the receiver mixes), wav only (the card says wav), every file padded with silence to the longest, so they all start at 0 seconds and end together. Muted tracks are written silent, as 「トラックごと」 writes them. | the developers' decision (to ask about muted tracks) |
+| 「全部の MIDI」 and 「テンポと拍子とマーカーの入った MIDI」 | One file of every keys track with the tempos, meters and markers in its first track, and one more with only the first track, for an app that takes the tempo map alone. Markers are written only here, not by the MIDI export of the dialog (spec 3 "MIDI export" lists what that file has). | the developers' decision |
+| The track list | The card's name, volume and pan, and also the kind, the sound, the effects, mute, the color, the audio file and the MIDI track. A built-in sound or effect is named by its id (「meloet の音 (grandPiano)」, 「meloet eq4」): their names on the screen live in the screen's texts, not in Rust. A color is its number and the dark theme's value (`color.track.1` 「1 #09E0DB」). CSV with a byte order mark, so that spreadsheets read the letters. | the developers' decision (to ask) |
+| Places and times | 「5. 1. 0000」 and 「00:00:16.562」, as the screen writes them. | the developers' decision |
+| A folder with files | Asked about, then written into: only the files of the same names are written over, nothing else is taken away. An empty folder is taken without asking. | the developers' decision |
+| Room | Before rendering: each kept rendering of the range as 32-bit float; before writing: the files as they will be. 256 MB left over, as for SFZ files. Checked for every export. | the developers' decision |
+| DAWproject | Not made; architecture 27-35 says what it would take. | the card |
+| Wording from the card | 「ほかのソフトへ渡す…」 (`menu.handoff`), 「ほかのソフトへ渡す」 (`export.rangeHandoff`). | user:2026-11-29 |
+| Wording (to ask) | 「トラックごとの音 {count} 本（wav、頭をそろえて同じ長さ）、鍵盤のトラックの MIDI、テンポマップ、歌詞、トラックの一覧を、1 つの新しいフォルダに書きます。」 (`export.handoffWhat`), 「「{file}」にはもうファイルがあります。同じ名前のファイルは上書きします。」 (`export.replaceFolder`), 「ディスクの空きが足りません（あと {mb} MB 要ります）」 (`export.checkFailedRoom`), 「書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。」 (`msg.exportFailedRoom`). | builder:2026-12-01 |
+| Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/handoff.rs`, English when the screen is) | The folder 「{曲}（渡す用）」 / "{song} (handoff)"; 「トラックの音」 / "Track audio"; 「{番号} {トラック}.wav」; 「{曲}.mid」; 「テンポマップ.mid」 / "Tempo map.mid"; 「テンポマップ.csv」 / "Tempo map.csv" (種類, 位置, 時間, テンポ, 変わり方 「すぐ」「次のテンポまでだんだん」, 拍子, マーカー); 「歌詞.txt」 / "Lyrics.txt" (位置, 時間, 歌詞, split by tabs); 「トラックの一覧.csv」 / "Tracks.csv" (番号, 名前, 種類 「鍵盤」「歌」, 音色, エフェクト, 音量（dB）, パン, ミュート 「はい」, 色, 音のファイル, MIDI のトラック); 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, the rate and bits, that every file starts at 0 seconds, whether the master is in). | builder:2026-12-01 |
+| Looks | The line of what the folder gets is a wrapping gray.8 line under the span, as the solo line; nothing new. | the developers' decision |
+| Not done | DAWproject; send returns as files of their own (they are in each track's file); the plugins' states or presets; the stems of folder buses; an AI tool; not tried in the real app. | — |

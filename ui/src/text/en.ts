@@ -2279,6 +2279,16 @@ export const enTexts: Record<TextKey, EnText> = {
   "habit.spread": "Spread",
   "habit.spreadValue": "±{ticks} ticks ({ms} ms)",
   "habit.empty": "No notes, so no habit to show",
+  "menu.handoff": "Hand off to another app…",
+  "export.rangeHandoff": "For another app",
+  "export.handoffWhat": n(
+    "count",
+    "Writes the audio of the {count} track (wav, from the head), the MIDI of the keys tracks, the tempo map, the lyrics and the list of the tracks into one new folder.",
+    "Writes the audio of each of the {count} tracks (wav, all from the head and of one length), the MIDI of the keys tracks, the tempo map, the lyrics and the list of the tracks into one new folder.",
+  ),
+  "export.replaceFolder": "“{file}” already has files in it. Files of the same names will be replaced.",
+  "export.checkFailedRoom": "Not enough room on the disk ({mb} MB more needed)",
+  "msg.exportFailedRoom": "Could not export. Not enough room on the disk ({mb} MB more needed).",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

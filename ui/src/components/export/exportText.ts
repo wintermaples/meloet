@@ -31,11 +31,12 @@ export const bitsOf = (f: RecordFormat): number => RECORD_FORMATS.find((r) => r.
 export function rangeLabel(range: ExportDialogView["range"], d: ExportDialogView, bars: Bars): string {
   if (range === "song") return t("export.rangeSong");
   if (range === "tracks") return t("export.rangeTracks");
+  if (range === "handoff") return t("export.rangeHandoff");
   if (!d.loopRange) return t("transport.loop");
   return t("export.rangeLoop", { from: barBeatTick(d.loopRange.start, bars).bar, to: barBeatTick(d.loopRange.end, bars).bar });
 }
 
-/** The line under the range (「曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで」). */
+/** The line under the range (「曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで」); 「ほかのソフトへ渡す」 (round 14 X4) is the whole song. */
 export function spanText(d: ExportDialogView, bars: Bars): string {
   if (d.range === "tracks") return t("export.spanTracks", { count: d.tracks });
   const span = { start: positionText(d.span.start, bars), end: positionText(d.span.end, bars) };
@@ -81,7 +82,7 @@ const textLine = (key: TextKey, values: Record<string, string | number>, tone: "
  */
 const overLines = (over: number, peakDb: number | null, d: CheckShown | null): CheckLine[] => [
   textLine("export.checkOver", { count: over, peak: peakNumber(peakDb) }, "rec"),
-  textLine(d?.range === "tracks" && d.master === "without" ? "export.checkOverHintTracks" : "export.checkOverHint", {}, "hint"),
+  textLine((d?.range === "tracks" || d?.range === "handoff") && d.master === "without" ? "export.checkOverHintTracks" : "export.checkOverHint", {}, "hint"),
 ];
 
 /** A loudness or a gain as a number with 1 decimal place (「−18.6」). No loudness gives `none`. */
@@ -138,7 +139,11 @@ export function checkLines(check: ExportCheck, d: CheckShown | null = null): Che
       ];
     case "failed":
       return [
-        check.reason.kind === "plugin" ? textLine("export.checkFailedPlugin", { plugin: check.reason.name }) : textLine("export.checkFailedWrite", {}),
+        check.reason.kind === "plugin"
+          ? textLine("export.checkFailedPlugin", { plugin: check.reason.name })
+          : check.reason.kind === "noRoom"
+            ? textLine("export.checkFailedRoom", { mb: check.reason.needMb })
+            : textLine("export.checkFailedWrite", {}),
       ];
   }
 }
@@ -175,14 +180,29 @@ export function midiProblemText(problem: ExportMidiProblem): string {
   }
 }
 
-/** The question before writing over files that are there already (in rec): one file by its name, more by their count. */
-export const replaceText = (replace: ExportReplace): string =>
-  replace.count === 1 ? t("export.replaceOne", { file: replace.file }) : t("export.replaceMany", { count: replace.count });
+/**
+ * The question before writing over files that are there already (in rec): one file by its name, more by their count. For
+ * 「ほかのソフトへ渡す」 (round 14 X4, `folder`) the one entry is the folder, which has files in it.
+ */
+export const replaceText = (replace: ExportReplace, folder = false): string =>
+  folder
+    ? t("export.replaceFolder", { file: replace.file })
+    : replace.count === 1
+      ? t("export.replaceOne", { file: replace.file })
+      : t("export.replaceMany", { count: replace.count });
+
+/** Round 14 X4: what the folder of 「ほかのソフトへ渡す」 gets, under the range. */
+export const handoffWhat = (d: ExportDialogView): string => t("export.handoffWhat", { count: d.tracks });
 
 /** When it clips, 「このまま書き出す」 (spec 6 "Export would clip"). */
 export const clips = (check: ExportCheck): boolean => (check.state === "done" || check.state === "counting") && check.clips;
 
-export const failedKey = (reason: ExportFailure): TextKey => (reason.kind === "plugin" ? "msg.exportFailedPlugin" : "msg.exportFailedWrite");
+export const failedKey = (reason: ExportFailure): TextKey =>
+  reason.kind === "plugin" ? "msg.exportFailedPlugin" : reason.kind === "noRoom" ? "msg.exportFailedRoom" : "msg.exportFailedWrite";
+
+/** The holes of the message of `failedKey`. */
+const failedValues = (reason: ExportFailure): Record<string, string | number> =>
+  reason.kind === "plugin" ? { plugin: reason.name } : reason.kind === "noRoom" ? { mb: reason.needMb } : {};
 
 /** The export state shown on the left of the status line (spec 2 "Export progress", spec 6). */
 export type RunShown =
@@ -221,7 +241,7 @@ export function runShown(run: ExportRunView): RunShown {
     case "failed":
       return {
         kind: "message",
-        parts: textParts(failedKey(run.reason), run.reason.kind === "plugin" ? { plugin: run.reason.name } : {}),
+        parts: textParts(failedKey(run.reason), failedValues(run.reason)),
         folder: false,
       };
   }

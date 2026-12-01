@@ -807,7 +807,7 @@ fn converted(
     };
     let stop = AtomicBool::new(false);
     std::fs::create_dir_all(target.path.parent().unwrap()).unwrap();
-    if convert(&from, &target.path, RATE, target, gain, &stop).is_err() {
+    if convert(&from, &target.path, RATE, target, gain, None, &stop).is_err() {
         panic!("{name} was not converted");
     }
     let out = match target.format {

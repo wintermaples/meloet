@@ -12,7 +12,11 @@
 #   that the PC is not busy while measuring).
 # --state: what the transport does while the keys are played. playing and recording turn the
 #   metronome on and start before the first key (recording: after its count-in).
-# --jitter-ms: each key comes up to N ms later than its even step (random, below 137).
+# --jitter-ms: each key comes up to N ms later than its even step (random, below 137). Default
+#   17 for spaced keys, 0 for mixed: the page draws a frame as soon as a key comes, so keys at
+#   an exact even step all land at the same place of the page's frames, and Rust -> JS then
+#   says only whether the page is still busy at that place (summary: "keys Rust got while the
+#   page was still on a frame"). Up to one 60 Hz frame late spreads them over the frame.
 # --pattern: spaced (the default) plays one key at a time; mixed plays single keys, chords of
 #   2..4 (keys 0..6 ms apart) and runs of 2..4 keys 20..150 ms apart, like real playing. The
 #   summary splits key -> screen into spaced keys and keys soon after (within one frame).
@@ -48,7 +52,7 @@ out=
 keep_ui=0
 build=1
 state=stopped
-jitter_ms=0
+jitter_ms=
 pattern=spaced
 piano_roll=0
 mixer=0
@@ -94,6 +98,9 @@ lead_ms=500
 # Only this client counts as a keyboard, so that virtual keyboards of other runs stay out.
 vkeys_name=meloet-vkeys-latency-$$
 tail_ms=6000      # after the last key: the screen reports every 2 s
+if [ -z "$jitter_ms" ]; then
+  if [ "$pattern" = spaced ]; then jitter_ms=17; else jitter_ms=0; fi
+fi
 case "$pattern" in
   spaced)
     play_args=(--pattern spaced)

@@ -18,12 +18,17 @@ of a chord, very fast playing). Spec 3 (4th edition): a key is lit within 2 fram
 and later keys of a chord may be one frame later. So the line is 2 frames for spaced keys and
 3 frames for keys soon after.
 
+With frame-profile.json in DIR (the page's frames), it also says how many keys Rust got while
+the page was still busy with a frame: those reach JS only when that frame is done, so
+Rust -> JS depends on where in the frame the keys come. Keys at an exact even step all come at
+about one place (marked in the summary); a real player's come anywhere.
+
 Callback -> DAC is what meloet read from the output for each key. When it is exactly one buffer
 (one quantum), the summary marks it: in round 7 two runs read one quantum for every key where the
 others read two (docs/history/measurements/2026-11-22-round8-step1-timing.md 3), and whether the sound
 was early or only the number was is not known yet.
 """
-import argparse, json, math, os, sys, time
+import argparse, bisect, json, math, os, sys, time
 
 # docs/history/report.md 5-2, row "本物の鍵 117 回", and 5-3, row "本物の鍵、quantum 256".
 STUDY = {
@@ -122,6 +127,44 @@ def by_gap(pairs):
     return groups, bins
 
 
+def in_frame(screen, frames):
+    """Where in the page's frame Rust got each key, from frame-profile.json's frames.
+
+    A key Rust got before the page was done with a frame (its busyMs: the rAF callbacks,
+    microtasks, style, layout and paint) reaches JS only when that frame is done. The page
+    draws a frame as soon as a key comes, so with an even step every key lands at the same
+    place of the frames: `locked` says Rust -> JS then holds only for that place.
+    """
+    offset = screen.get("offsetUs")
+    frames = sorted((f for f in frames or [] if f.get("busyMs") is not None), key=lambda f: f["atMs"])
+    if offset is None or not frames:
+        return None
+    starts = [f["atMs"] for f in frames]
+    phases, inside, outside = [], [], []
+    for k in screen.get("keys", []):
+        rust_ms = (k["tUs"] - offset) / 1000
+        # A frame that starts up to 1 ms after the key holds it too (the page's clock has 1 ms
+        # steps, and the frame's work starts a little before the engine's callback that marks
+        # it), unless it started only after the key reached JS: the key itself asked for it.
+        i = bisect.bisect_right(starts, min(rust_ms + 1.0, k["recvMs"] - 0.5)) - 1
+        if i < 0 or rust_ms - starts[i] >= max(FRAME_MS, frames[i]["busyMs"]):
+            continue
+        phase = rust_ms - starts[i]
+        phases.append(phase)
+        (inside if phase < frames[i]["busyMs"] else outside).append(k["recvMs"] - rust_ms)
+    if not phases:
+        return None
+    phase = {**stats(phases), "p5": quantile(sorted(phases), 0.05)}
+    return {
+        "keys": len(inside),
+        "of": len(phases),
+        "phaseMs": phase,
+        "keyToJsInFrameMs": stats(inside),
+        "keyToJsOtherMs": stats(outside),
+        "locked": len(phases) >= 10 and phase["p95"] - phase["p5"] < FRAME_MS / 2,
+    }
+
+
 def sound_times(sound):
     records = sound.get("records", [])
     to_callback = [(r["callbackUs"] - r["keyUs"]) / 1000 for r in records]
@@ -165,7 +208,7 @@ def sent_to_received(vkeys, screen):
     return [(g["tUs"] - s["on_t_us"]) / 1000 for s, g in zip(sent, got)]
 
 
-def summarize(sound, screen, vkeys, label="", measured_at=None):
+def summarize(sound, screen, vkeys, label="", measured_at=None, frames=None):
     to_js, to_draw, undrawn = screen_times(screen or {})
     to_callback, to_dac = sound_times(sound or {})
     records = (sound or {}).get("records", [])
@@ -181,6 +224,7 @@ def summarize(sound, screen, vkeys, label="", measured_at=None):
         "keysSent": len((vkeys or {}).get("notes", [])) or None,
         "keysNotDrawn": undrawn,
         "clockOffsetKnown": (screen or {}).get("offsetUs") is not None,
+        "clockRoundTripMs": (screen or {}).get("offsetRoundTripMs"),
         "keyToJsMs": stats(to_js),
         "keyToDrawMs": stats(to_draw),
         "shownWithinTwoFramesPercent": (
@@ -188,6 +232,7 @@ def summarize(sound, screen, vkeys, label="", measured_at=None):
         ),
         "keyToDrawByGap": groups,
         "keyToDrawByGapBins": bins,
+        "keyInFrame": in_frame(screen or {}, frames),
         "keyToCallbackMs": stats(to_callback),
         "keyToDacMs": stats(to_dac),
         "callbackToDacMs": stats(callback_to_dac),
@@ -293,6 +338,24 @@ def markdown(r):
             f"shown within 2 frames (drawn + one 60 Hz frame, an estimate): "
             f"{r['shownWithinTwoFramesPercent']:.0f} %"
         )
+    f = r.get("keyInFrame")
+    if f:
+        notes.append(
+            f"keys Rust got while the page was still on a frame (they reach JS when it is done): "
+            f"{f['keys']} of {f['of']}; Rust -> JS p50 / p95 of those "
+            + cells(f["keyToJsInFrameMs"], ["p50", "p95"])
+            + ", of the others "
+            + cells(f["keyToJsOtherMs"], ["p50", "p95"])
+            + " ms; place in the frame p5 / p50 / p95 "
+            + cells(f["phaseMs"], ["p5", "p50", "p95"])
+            + " ms after its start"
+        )
+        if f["locked"]:
+            notes.append(
+                "**the keys came at about one place of the page's frames, so Rust -> JS holds only "
+                "for that place** (keys at an exact even step: each key sets where the next lands; "
+                "latency.sh --jitter-ms 17 or more spreads them)"
+            )
     if r["sentToRustMs"]:
         notes.append(
             "meloet-vkeys sent -> Rust received, p50 / p95 / max: "
@@ -301,6 +364,11 @@ def markdown(r):
         )
     if not r["clockOffsetKnown"]:
         notes.append("key -> screen: no clock offset in key-to-screen.json, so nothing to compare")
+    elif r.get("clockRoundTripMs") is not None:
+        notes.append(
+            f"clock offset from a round trip of {num(r['clockRoundTripMs'])} ms: key -> screen is good "
+            f"to +-{num(r['clockRoundTripMs'] / 2 + 0.5)} ms (with the JS clock's 1 ms steps)"
+        )
     if r["keysNotDrawn"]:
         notes.append(f"keys that reached JS but were not drawn before the last report: {r['keysNotDrawn']}")
     if not r["keyToDacMs"]:
@@ -329,13 +397,15 @@ def main():
     sound = read_json(os.path.join(a.dir, "key-to-sound.json"), "key -> sound")
     screen = read_json(os.path.join(a.dir, "key-to-screen.json"), "key -> screen")
     vkeys = read_json(a.vkeys, "vkeys log") if a.vkeys else None
+    profile = os.path.join(a.dir, "frame-profile.json")
+    frames = (read_json(profile, "frame profile") or {}).get("kept") if os.path.exists(profile) else None
     measured_at = a.measured_at
     try:
         written = os.path.getmtime(os.path.join(a.dir, "key-to-sound.json"))
         measured_at = measured_at or time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(written))
     except OSError:
         pass
-    result = summarize(sound, screen, vkeys, a.label, measured_at)
+    result = summarize(sound, screen, vkeys, a.label, measured_at, frames)
 
     out = a.out or a.dir
     os.makedirs(out, exist_ok=True)

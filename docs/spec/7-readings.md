@@ -1946,3 +1946,21 @@ The card: 「もう録ってあるキーのクリップの上で、まちがえ�
 | Wording from the card | 「弾き直し」 (`transport.replay`), 「さっきのを、弾き直しとして入れる」 (`replay.putPlayed`; the row's button and the menu row). | user:2026-11-29 |
 | Wording (to ask) | The step name 「弾き直し」 (`replay`). | builder:2026-12-01 |
 | Not done | No key for either; the old notes are not muted while they are replayed (they sound with the new ones until the step); nothing is shown ahead while the playing along still goes on; other keys tracks recorded at once (R1) replace too but show nothing ahead; the old notes of a 「重ねる」 recording are still hidden in the piano roll while recording (only 「弾き直し」 shows them). | — |
+
+### X2 Outside synths
+
+The card: 「トラックの音源に「外の機械」を選ぶと、そのトラックのノートと CC を、選んだ MIDI の出口（ALSA シーケンサーのポート）へ送る。戻ってくる音は歌のトラックの入口で聞き、録る。MIDI クロックと再生・停止を送って、外のドラムマシンやアルペジエーターをテンポに合わせることもできる。出すタイミングは、出口の遅れの分だけ早める。往復の遅れは「遅れを測る」と同じ考え方で測る。「外の音を音にする」で、送る・戻りを録る・耳に届く位置へ置く、を 1 回で行う。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Which ports | Every port of the ALSA sequencer anyone may write to (WRITE and SUBS_WRITE), but the system's, the kernel's 「Midi Through」 loop and meloet's own; PipeWire's own clients have no SUBS_WRITE. The test synth (`meloet-vkeys`) only with `MELOET_ACCEPT_VIRTUAL`. | the developers' decision |
+| A port's id | 「client name:port name」 (and 「#2」 for a second of the same names), as a keyboard's id: the same when the device is plugged in again. | the developers' decision |
+| The shelf's section | Only while the PC has a port: a beginner with no device sees nothing new. | the developers' decision (to ask) |
+| 「出口の遅れの分だけ早める」 | 「早めに出す」 per track (the request said a per-port offset saved per track): 0–500 ms, typed. Song notes only; keys played go out at once. The clock is not early. | the developers' decision (to ask) |
+| 「往復の遅れを測る」 | Not built: 「早めに出す」 is set by hand. With it as late as the device (the time from the note going out to the device's sound at the input, less the measured latency of 遅れの補正), the recorded sound lands on the beat, by the rule of 22-6. | not done |
+| 「外の音を音にする」 in one press | Two steps: 「外の音を録る準備」 (a vocal track below, ● lit), then R as any recording. One press would also have to choose the input, the range and when to stop. | the developers' decision (to ask) |
+| The clock's start | The position on the next sixteenth (a receiver can only be put on one), the first clock there; Start, Continue and the song position 1 ms before it (the MIDI 1.0 specification asks for at least 1 ms). No clock while stopped and during the count-in. | the developers' reading of the MIDI 1.0 Detailed Specification (A for the rules; which clock plays the position is C) |
+| Wording from the card | 「外の機械」 (`shelf.outside`). | the proposal card X2 (builder:2026-12-01; to ask) |
+| Wording (to ask) | 「外の機械」 as the mark of the panel (`outside.mark`), 「{name}（つながっていません）」 (`outside.missing`), 「出口」 (`outside.port`), 「チャンネル」 (`outside.channel`), 「早めに出す」 (`outside.early`), 「ms」 (`outside.earlyUnit`), 「{ms} ms」 (`outside.earlyValue`), 「外の機械の音が遅れて聞こえるときは、その分だけ早めます」 (`outside.earlyHint`), 「外の音を録る準備」 (`button.prepareOutside`), 「下に歌のトラックを足して ● をつけます。外の機械の音を入口につないで、R で録ります」 (`outside.prepareHint`), 「この音は meloet の外で鳴ります。書き出しとフリーズには入りません」 (`outside.silent`), 「MIDI クロックを送る」 (`settings.midiClock`), 「送らない」 (`settings.midiClockOff`), 「再生と録音の間、テンポと位置を外の機械に送ります」 (`settings.midiClockNote`), 「外の機械の音は meloet の中にないので、フリーズできません」 (`freeze.blocked.outside`), 「{track} に外の機械の音を録ります ・ R で録音」 (`msg.outsideRecordingReady`); the step 「外の機械の設定を変える」 (`setOutside`); the vocal track's name 「（device）の音」 / 「（device） audio」 (the model's `add_outside_return`). | builder:2026-12-01 |
+| Looks | The panel's rows have the form of the sampler's (`part.param.name` labels, NumberField); a device pulled out is gray.8 as a keyboard pulled out; the clock is a row of the advanced settings with the dropdown of 「録る形」. No new color or size. | the developers' decision |
+| Not done | Measuring the round trip; one press for 「外の音を音にする」; a program change and a bank on the track; clock while stopped; clock early; the export saying that outside tracks are silent in it; 「音にする」 (A7) of an outside track (it makes silence); AI tools. | — |

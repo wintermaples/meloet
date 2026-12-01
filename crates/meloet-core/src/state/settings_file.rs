@@ -140,6 +140,7 @@ impl Model {
             }
             self.take_plugin_places(s.plugin_places, effects);
             self.take_material_settings(s.materials, effects);
+            self.take_midi_clock(s.midi_clock, effects);
         }
         effects.retain_mut({
             let mut at = 0;

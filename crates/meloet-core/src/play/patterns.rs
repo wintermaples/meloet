@@ -39,7 +39,7 @@ impl Play {
             InstrumentRef::Sfz(s) if s.kit => {
                 (catalog.sfz(&s.file)).map(|info| info.keys.iter().copied().collect())
             }
-            InstrumentRef::Builtin(_) | InstrumentRef::Sfz(_) => None,
+            InstrumentRef::Builtin(_) | InstrumentRef::Sfz(_) | InstrumentRef::Outside(_) => None,
         }
     }
 
@@ -122,7 +122,7 @@ impl Play {
         let can = |i: &InstrumentRef| match i {
             InstrumentRef::Builtin(b) => available.contains(b),
             InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) | InstrumentRef::Sfz(_) => true,
-            InstrumentRef::Plugin(_) => false,
+            InstrumentRef::Plugin(_) | InstrumentRef::Outside(_) => false,
         };
         let own = (track.and_then(|t| self.doc().track(TrackId(t))))
             .map(|t| t.instrument.clone())

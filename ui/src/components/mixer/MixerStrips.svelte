@@ -154,7 +154,7 @@
       };
     }
     const trial = shelf.mode.kind === "replace" && shelf.mode.track === track.id ? shelf.selectedSound : null;
-    const name = trial ? soundRefName(trial, app.library, app.shelf.samplers) : track.standIn ? t("track.standIn") : soundViewName(track.sound);
+    const name = trial ? soundRefName(trial, app.library, app.shelf.samplers, app.audio.midiOuts) : track.standIn ? t("track.standIn") : soundViewName(track.sound);
     const replace = () => send(openShelf({ kind: "replace", track: track.id }));
     if (trial === null && track.sound.kind === "plugin" && !track.standIn) {
       const slot: PluginSlotRef = { kind: "instrument", track: track.id };

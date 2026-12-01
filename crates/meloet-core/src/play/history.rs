@@ -1731,6 +1731,14 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
+        // round 14 X2
+        StepKind::SetOutside { track } => (
+            StepName::SetOutside,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
     }
 }
 

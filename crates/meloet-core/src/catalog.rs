@@ -333,7 +333,7 @@ impl Catalog {
     /// catalog's.
     pub fn instrument(&self, sound: &SoundRef) -> Option<(InstrumentRef, InstrumentGroup)> {
         match sound {
-            SoundRef::Builtin { .. } | SoundRef::Sampler { .. } => None,
+            SoundRef::Builtin { .. } | SoundRef::Sampler { .. } | SoundRef::Outside { .. } => None,
             SoundRef::Sf2 {
                 file,
                 bank,

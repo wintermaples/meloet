@@ -950,6 +950,11 @@ pub enum StepKind {
         track: TrackId,
         clip: ClipId,
     },
+    // round 14 X2
+    /// The channel or the time early of the outside device of `track`.
+    SetOutside {
+        track: TrackId,
+    },
 }
 
 #[derive(Debug, Clone)]

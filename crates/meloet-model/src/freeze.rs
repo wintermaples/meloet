@@ -49,6 +49,9 @@ pub enum FreezeNo {
     /// One of its inserts listens to another track, which the baked sound cannot.
     Keyed,
     Already,
+    // round 14 X2
+    /// Its sound is an outside device: none of it is in meloet to bake.
+    Outside,
 }
 
 /// The lanes that stay live on a frozen track: they are played over the baked sound, and
@@ -175,6 +178,9 @@ pub fn can_bake(doc: &Doc, track: TrackId) -> Result<(), FreezeNo> {
     let t = doc.track(track).ok_or(FreezeNo::NoSuchTrack)?;
     if t.kind.is_vocal() {
         return Err(FreezeNo::WrongKind);
+    }
+    if matches!(t.instrument, crate::InstrumentRef::Outside(_)) {
+        return Err(FreezeNo::Outside);
     }
     if bake_span(doc, track).is_none() {
         return Err(FreezeNo::Nothing);

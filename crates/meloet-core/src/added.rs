@@ -25,7 +25,8 @@ pub(crate) fn builtin_or_sine(instrument: &InstrumentRef) -> BuiltinInstrument {
         InstrumentRef::Plugin(_)
         | InstrumentRef::Sf2(_)
         | InstrumentRef::Sampler(_)
-        | InstrumentRef::Sfz(_) => BuiltinInstrument::Sine,
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => BuiltinInstrument::Sine,
     }
 }
 
@@ -70,8 +71,13 @@ pub(crate) fn plugin_view(plugin: &PluginRef, state: PluginState) -> PluginView 
     }
 }
 
-/// `plugin`: how the plugin is, when the instrument is one.
-pub(crate) fn sound_view(instrument: &InstrumentRef, plugin: PluginState) -> SoundView {
+/// `plugin`: how the plugin is, when the instrument is one. `ports`: the ports of the PC's
+/// MIDI there are now, for an outside device.
+pub(crate) fn sound_view(
+    instrument: &InstrumentRef,
+    plugin: PluginState,
+    ports: &[meloet_midi::OutPort],
+) -> SoundView {
     match instrument {
         InstrumentRef::Builtin(b) => SoundView::Builtin {
             instrument: instruments::kind_of(*b),
@@ -90,6 +96,22 @@ pub(crate) fn sound_view(instrument: &InstrumentRef, plugin: PluginState) -> Sou
             name: s.name.to_string(),
             kit: s.kit,
         },
+        InstrumentRef::Outside(o) => SoundView::Outside(outside_view(o, ports)),
+    }
+}
+
+/// An outside device as the screen has it (round 14, X2): the port's name while it is there.
+pub(crate) fn outside_view(
+    o: &meloet_model::OutsideRef,
+    ports: &[meloet_midi::OutPort],
+) -> meloet_protocol::OutsideView {
+    let port = ports.iter().find(|p| *p.id == *o.port);
+    meloet_protocol::OutsideView {
+        port: o.port.to_string(),
+        name: port.map_or_else(|| o.name.to_string(), |p| p.name.clone()),
+        channel: o.channel,
+        early_ms: o.early_ms,
+        connected: port.is_some(),
     }
 }
 
@@ -142,6 +164,9 @@ pub(crate) fn sound_ref(instrument: &InstrumentRef) -> SoundRef {
         InstrumentRef::Sfz(s) => SoundRef::Sfz {
             file: s.file.to_string(),
         },
+        InstrumentRef::Outside(o) => SoundRef::Outside {
+            port: o.port.to_string(),
+        },
     }
 }
 
@@ -163,6 +188,9 @@ pub(crate) fn sound_name(instrument: &InstrumentRef) -> SoundName {
         InstrumentRef::Sfz(s) => SoundName::Sfz {
             name: s.name.to_string(),
             file: s.file.to_string(),
+        },
+        InstrumentRef::Outside(o) => SoundName::Outside {
+            name: o.name.to_string(),
         },
     }
 }
@@ -243,8 +271,9 @@ pub(crate) fn stand_in(
         InstrumentRef::Plugin(p) => {
             (!has_plugin(library, &p.key)).then_some(StandIn::PluginMissing)
         }
-        // A file of the song that is not found is told of with the song's audio files.
-        InstrumentRef::Sampler(_) => None,
+        // A file of the song that is not found is told of with the song's audio files; a
+        // device that is not plugged in, on the track's own name.
+        InstrumentRef::Sampler(_) | InstrumentRef::Outside(_) => None,
         InstrumentRef::Sfz(s) => {
             let there = library.sfz.iter().any(|f| *f.file == *s.file);
             (!there).then_some(StandIn::SfzMissing)
@@ -282,7 +311,7 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
     };
     for t in &doc.tracks {
         match &t.instrument {
-            InstrumentRef::Builtin(_) | InstrumentRef::Sampler(_) => {}
+            InstrumentRef::Builtin(_) | InstrumentRef::Sampler(_) | InstrumentRef::Outside(_) => {}
             InstrumentRef::Plugin(p) => plugin(p, PluginRole::Instrument),
             InstrumentRef::Sf2(s) if library.sf2.iter().any(|f| *f.file == *s.file) => {}
             InstrumentRef::Sf2(s) => match files.iter_mut().find(|(file, _)| *file == *s.file) {

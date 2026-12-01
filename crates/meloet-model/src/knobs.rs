@@ -90,7 +90,8 @@ pub fn knob_usable(instrument: &InstrumentRef, knob: SoundKnob) -> bool {
         InstrumentRef::Sf2(_)
         | InstrumentRef::Plugin(_)
         | InstrumentRef::Sampler(_)
-        | InstrumentRef::Sfz(_) => false,
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => false,
     }
 }
 

@@ -44,6 +44,9 @@ pub enum FreezeBlocked {
     Nothing,
     /// One of its inserts listens to another track (「何の音で下げるか」).
     Keyed,
+    // round 14 X2
+    /// Its sound is an outside device: meloet has none of it to bake.
+    Outside,
 }
 
 /// The ❄ of a keys track (`TrackView::freeze`).

@@ -421,6 +421,7 @@ fn every_step_kind() -> Vec<StepKind> {
         SetGrooveParent { track, on: true },
         SetGrooveParent { track, on: false },
         Replay { track, clip },
+        SetOutside { track },
     ];
     for kind in &all {
         match kind {
@@ -615,7 +616,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | ExtractGroove { .. }
             | DeleteGroove { .. }
             | SetGrooveParent { .. }
-            | Replay { .. } => {}
+            | Replay { .. }
+            | SetOutside { .. } => {}
         }
     }
     all

@@ -19,7 +19,7 @@
   const RIGHT: Band[] = ["shelf", "params"];
   const tabs = $derived(RIGHT.filter((b) => b !== front));
   const toggle = (band: Band) => send(band === "shelf" ? shelfToggle(current.state!) : { type: "toggleBand", band });
-  const counts = $derived(shelfCounts(current.state!.shelf, current.state!.library));
+  const counts = $derived(shelfCounts(current.state!.shelf, current.state!.library, current.state!.audio.midiOuts));
   const selected = $derived(current.state!.params.selected);
   const paramsCount = $derived.by(() => {
     if (!selected) return null;

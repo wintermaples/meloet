@@ -17,6 +17,9 @@ pub enum InstrumentRef {
     // round 14 X6
     /// An SFZ file the person added.
     Sfz(Arc<SfzRef>),
+    // round 14 X2
+    /// A device outside meloet, told the notes through the PC's MIDI.
+    Outside(Arc<crate::outside::OutsideRef>),
 }
 
 impl InstrumentRef {
@@ -37,6 +40,7 @@ impl InstrumentRef {
             InstrumentRef::Sf2(s) => s.family().group(),
             InstrumentRef::Sampler(s) => s.group(),
             InstrumentRef::Sfz(s) => s.group(),
+            InstrumentRef::Outside(_) => InstrumentGroup::Synth,
         }
     }
 
@@ -50,6 +54,7 @@ impl InstrumentRef {
             InstrumentRef::Sf2(s) => s.family().track_name(language),
             InstrumentRef::Sampler(s) => &s.name,
             InstrumentRef::Sfz(s) => &s.name,
+            InstrumentRef::Outside(o) => &o.name,
         }
     }
 }

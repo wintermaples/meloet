@@ -3350,6 +3350,8 @@ mod habit;
 pub(crate) mod macros;
 // round 14 N2
 mod replay;
+// round 14 X2
+mod outside;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

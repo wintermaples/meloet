@@ -6,8 +6,12 @@ use alsa::Direction;
 use alsa::poll::{Descriptors, pollfd};
 use alsa::seq::{Addr, ClientIter, EventType, PortCap, PortIter, PortSubscribe, PortType, Seq};
 
+use crate::output::out_ports_of;
 use crate::rules::{PortFacts, button_of, channel_of, convert, keyboard_id, keyboard_ports};
-use crate::{Keyboard, MidiError, MidiEvent, MidiMessage, MidiOptions, monotonic_us};
+use crate::{
+    Keyboard, MidiError, MidiEvent, MidiMessage, MidiOptions, OWN_CLIENT_NAME, OutPort,
+    monotonic_us,
+};
 
 /// The sink in the form [`MidiInput::into_sink`] gives back.
 pub type MidiSink = Box<dyn FnMut(MidiMessage) + Send>;
@@ -47,6 +51,7 @@ impl MidiInput {
             options: parts.options,
             active: parts.active,
             events: parts.events,
+            outputs: parts.outputs,
             sink,
         };
         std::thread::Builder::new()
@@ -66,7 +71,8 @@ impl MidiInput {
         // Non-blocking, so that the thread sleeps in poll() together with the wake pipe.
         let seq =
             Seq::open(None, None, true).map_err(MidiError::alsa("open the ALSA sequencer"))?;
-        seq.set_client_name(c"meloet")
+        let own = std::ffi::CString::new(OWN_CLIENT_NAME).expect("no NUL in the name");
+        seq.set_client_name(&own)
             .map_err(MidiError::alsa("name the sequencer client"))?;
         let me = seq
             .client_id()
@@ -99,6 +105,7 @@ impl MidiInput {
             options,
             active: Vec::new(),
             events: 0,
+            outputs: Vec::new(),
             sink: (),
         };
         Ok((listener, fds, wake_rx, wake_tx))
@@ -233,6 +240,8 @@ struct Listener<S> {
     active: Vec<Active>,
     /// Key events read so far, for [`MidiOptions::fail_after_events`].
     events: u32,
+    /// The ports to send to as last reported.
+    outputs: Vec<OutPort>,
     sink: S,
 }
 
@@ -250,6 +259,8 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
     fn listen(&mut self, mut fds: Vec<pollfd>, _wake: PipeReader) -> Result<(), String> {
         self.sync_all();
         (self.sink)(MidiMessage::Ready);
+        self.outputs = out_ports_of(&self.seq, &self.options);
+        (self.sink)(MidiMessage::Outputs(self.outputs.clone()));
         let wake = fds.len() - 1;
         loop {
             match alsa::poll::poll(&mut fds, -1) {
@@ -295,12 +306,18 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
                             });
                         }
                     }
-                    Ok(Incoming::Client(client)) => self.sync_client(client),
+                    Ok(Incoming::Client(client)) => {
+                        self.sync_client(client);
+                        self.report_outputs();
+                    }
                     Ok(Incoming::Other) => {}
                     Err(e) if e.errno() == libc::EAGAIN => break,
                     // The kernel dropped events because our queue was full. A plug or unplug may
                     // be among them, so count everything again.
-                    Err(e) if e.errno() == libc::ENOSPC => self.sync_all(),
+                    Err(e) if e.errno() == libc::ENOSPC => {
+                        self.sync_all();
+                        self.report_outputs();
+                    }
                     Err(e) => return Err(format!("read the sequencer: {e}")),
                 }
             }
@@ -325,6 +342,15 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
                 t_us,
             }),
         })
+    }
+
+    /// Tells the sink the ports to send to when they are not what it was told last.
+    fn report_outputs(&mut self) {
+        let now = out_ports_of(&self.seq, &self.options);
+        if now != self.outputs {
+            self.outputs = now;
+            (self.sink)(MidiMessage::Outputs(self.outputs.clone()));
+        }
     }
 
     fn sync_all(&mut self) {

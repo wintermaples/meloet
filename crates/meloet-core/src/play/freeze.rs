@@ -462,6 +462,7 @@ impl Play {
             Ok(()) => {}
             Err(FreezeNo::Nothing) => return blocked(FreezeBlocked::Nothing),
             Err(FreezeNo::Keyed) => return blocked(FreezeBlocked::Keyed),
+            Err(FreezeNo::Outside) => return blocked(FreezeBlocked::Outside),
             Err(FreezeNo::NoSuchTrack | FreezeNo::WrongKind | FreezeNo::Already) => return None,
         }
         // What its plugins are set to now is what comes back when it thaws: they are asked
@@ -630,6 +631,7 @@ impl Play {
         let blocked = match can_freeze(doc, track.id) {
             Err(FreezeNo::Nothing) if state == FreezeState::Off => Some(FreezeBlocked::Nothing),
             Err(FreezeNo::Keyed) if state == FreezeState::Off => Some(FreezeBlocked::Keyed),
+            Err(FreezeNo::Outside) if state == FreezeState::Off => Some(FreezeBlocked::Outside),
             _ => None,
         };
         Some(FreezeView {

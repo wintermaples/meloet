@@ -18,6 +18,7 @@ pub mod knobs;
 mod listen;
 mod mixer;
 mod output;
+mod outside;
 mod plugin;
 mod priority;
 mod probe;
@@ -51,6 +52,7 @@ pub use knobs::{KNOB_DEFAULTS, KNOB_GLIDE_S, KNOBS, VoiceKnobs};
 pub use listen::LISTEN_DELAY_FRAMES;
 pub use mixer::{FOLDER_BUSES, INSERT_SLOTS, MixStrip, RAMP_S, RETURNS, pan_gains, sends_ab};
 pub use output::{AudioOutput, OpenError, OutputTarget, RunningOutput};
+pub use outside::{ClockMessage, OUTSIDE_RING, Outside, OutsideItem, OutsideReader, outside_ring};
 pub use plugin::{
     PLUGIN_WAIT_SHARE, PluginBlock, PluginEffect, PluginInstrument, PluginSlot, PluginWatch,
 };

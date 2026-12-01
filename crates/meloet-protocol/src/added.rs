@@ -39,6 +39,11 @@ pub enum SoundRef {
     Sfz {
         file: String,
     },
+    // round 14 X2
+    /// An outside device, by `OutPortView::id`. Never starred: it is not on every PC.
+    Outside {
+        port: String,
+    },
 }
 
 /// An effect an insert slot can hold, and so a row of the shelf's effects.
@@ -302,6 +307,8 @@ pub enum SoundView {
         name: String,
         kit: bool,
     },
+    // round 14 X2
+    Outside(crate::OutsideView),
 }
 
 /// A plugin where it sits in the song: as the instrument of a track, or in an insert slot.
@@ -490,6 +497,9 @@ pub enum SoundName {
     // round 14 X6
     /// "Upright ・ Upright.sfz".
     Sfz { name: String, file: String },
+    // round 14 X2
+    /// The outside device's name.
+    Outside { name: String },
 }
 
 /// Files are held over the window (spec 2 「ファイルを持ってきている間の知らせ」): the box in

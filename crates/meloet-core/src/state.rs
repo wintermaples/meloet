@@ -34,6 +34,8 @@ mod clash;
 mod sfz;
 // round 14 F5
 mod macros;
+// round 14 X2
+mod outside;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -471,6 +473,9 @@ pub enum Input {
         key: Sf2Key,
         problem: meloet_protocol::SfzProblem,
     },
+    // round 14 X2
+    /// From the MIDI thread: the ports meloet can send to, all of them.
+    MidiOutputs(Vec<meloet_midi::OutPort>),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -963,6 +968,11 @@ pub enum Effect {
     SaveMacros(Box<crate::macros::Macros>),
     // round 14 N2
     ReplayGoing(meloet_protocol::ReplayGoing),
+    // round 14 X2
+    /// The sending side learns the ports there are now.
+    MidiOutPorts(Vec<meloet_midi::OutPort>),
+    /// The MIDI clock goes to this port (`OutPort::id`) from now on; `None`: nowhere.
+    MidiClock(Option<String>),
 }
 
 pub struct Model {
@@ -1124,6 +1134,8 @@ pub struct Model {
     unadd: unadd::UnaddSide,
     // round 14 M12
     clash: clash::ClashSide,
+    // round 14 X2
+    outside: outside::OutsideSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1271,6 +1283,7 @@ impl Model {
             eq_spectrum: settings.eq_spectrum,
             unadd: unadd::UnaddSide::default(),
             clash: clash::ClashSide::default(),
+            outside: outside::OutsideSide::new(settings.midi_clock.clone()),
         };
         model.start_names();
         model
@@ -1850,6 +1863,7 @@ impl Model {
             | Input::SfzAdded(_)
             | Input::SfzNotAdded { .. }
             | Input::SfzUnplayable { .. } => self.sfz_input(input, &mut effects),
+            Input::MidiOutputs(ports) => self.midi_outputs(ports, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -2846,6 +2860,12 @@ impl Model {
                         self.play.shelf_select_sound(found, effects);
                     }
                 }
+                Some(SoundRef::Outside { port }) => {
+                    if self.bands.side_is_open(SidePanel::Shelf) {
+                        let found = self.outside_instrument(&port);
+                        self.play.shelf_select_sound(found, effects);
+                    }
+                }
                 // A sound the shelf does not have is no row: as `ShelfCancel`.
                 sound => {
                     if self.bands.side_is_open(SidePanel::Shelf) {
@@ -2857,6 +2877,17 @@ impl Model {
             Command::PlaySampleOf { sound } => match sound {
                 SoundRef::Builtin { instrument } => {
                     return self.command(Command::PlaySample { instrument }, effects);
+                }
+                SoundRef::Outside { port } => {
+                    if self.bands.side_is_open(SidePanel::Shelf)
+                        && let Some(instrument) = self.outside_instrument(&port)
+                    {
+                        let ms = self.audio_view().latency_ms.unwrap_or(0.0);
+                        let latency_us = (ms * 1000.0) as u64;
+                        let group = instrument.group();
+                        (self.play)
+                            .play_sample_of(instrument, group, can_play, latency_us, effects);
+                    }
                 }
                 SoundRef::Sampler { id } => {
                     if self.bands.side_is_open(SidePanel::Shelf)
@@ -3463,6 +3494,18 @@ impl Model {
             }
             Command::RunMacro { name } => self.run_macro(&name, effects),
             Command::DeleteMacro { name } => self.delete_macro(&name, effects),
+            // round 14 X2
+            Command::SetOutside {
+                track,
+                channel,
+                early_ms,
+            } => self.play.set_outside(track, channel, early_ms, effects),
+            Command::SetMidiClock { port } => self.set_midi_clock(port, effects),
+            Command::PrepareOutsideRecording { track } => {
+                if let Some(said) = self.play.prepare_outside_recording(track, effects) {
+                    self.notice = Some(said);
+                }
+            }
         }
         None
     }
@@ -3842,6 +3885,7 @@ impl Model {
             panes: self.bands.chosen(),
             materials: self.material_settings(),
             eq_spectrum: self.eq_spectrum,
+            midi_clock: self.outside.clock.clone(),
         })
     }
 
@@ -4026,6 +4070,7 @@ impl Model {
                 &library,
                 &self.catalog,
                 self.input_channels(),
+                &self.outside.ports,
             ))),
             timeline,
             automation: self.play.automation_view(),
@@ -4150,6 +4195,8 @@ impl Model {
             sample_rate_choices: SAMPLE_RATE_CHOICES.to_vec(),
             record_format: self.sound.record_format,
             latency: self.latency_view(),
+            midi_outs: self.out_ports_view(),
+            midi_clock: self.midi_clock_view(),
         }
     }
 
@@ -4426,6 +4473,7 @@ fn song_view(
     library: &LibraryView,
     catalog: &Catalog,
     input_channels: Option<u16>,
+    ports: &[meloet_midi::OutPort],
 ) -> SongView {
     let song = play.song();
     let doc = &song.doc;
@@ -4460,6 +4508,7 @@ fn song_view(
                     sound: added::sound_view(
                         &t.instrument,
                         play.plugin_state(PluginPlace::Instrument(t.id)),
+                        ports,
                     ),
                     stand_in: added::stand_in(&t.instrument, library, &sounds).or_else(|| {
                         (play.plugin_failed(PluginPlace::Instrument(t.id)))

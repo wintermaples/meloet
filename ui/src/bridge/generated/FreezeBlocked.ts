@@ -3,4 +3,4 @@
 /**
  * Why the ❄ of a track cannot be set.
  */
-export type FreezeBlocked = "nothing" | "keyed";
+export type FreezeBlocked = "nothing" | "keyed" | "outside";

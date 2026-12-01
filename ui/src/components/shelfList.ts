@@ -12,6 +12,7 @@ import {
   type InstrumentGroup,
   type LibraryView,
   type MissingView,
+  type OutPortView,
   type PluginFavoriteView,
   type PluginRole,
   type PluginRowView,
@@ -82,10 +83,10 @@ export interface ShelfHeading {
   addSfz?: boolean;
 }
 
-/** The 「あとから入れたもの ・ 1」 row, and (round 14 E4) 「この曲の音色 ・ 2」. */
+/** The 「あとから入れたもの ・ 1」 row, (round 14 E4) 「この曲の音色 ・ 2」 and (round 14 X2) 「外の機械 ・ 1」. */
 export interface ShelfSection {
   kind: "section";
-  id: "section:added" | "section:song";
+  id: "section:added" | "section:song" | "section:outside";
   label: string;
 }
 
@@ -125,17 +126,19 @@ const soundId = (s: SoundRef) =>
         ? `m:${s.id}`
         : s.kind === "sfz"
           ? `z:${s.file}`
-          : `p:${s.key}`;
+          : s.kind === "outside"
+            ? `o:${s.port}`
+            : `p:${s.key}`;
 const pluginId = (r: PluginRowView) => `p:${r.name}\u0000${r.vendor}`;
 
 /** The numbers of instruments and effects (「音源 182」 「エフェクト 512」 in the heading, the vertical heading). */
-export function shelfCounts(shelf: ShelfView, library: LibraryView): { instruments: number; effects: number } {
+export function shelfCounts(shelf: ShelfView, library: LibraryView, outs: readonly OutPortView[] = []): { instruments: number; effects: number } {
   const plugins = (role: PluginRole) => library.plugins.filter((r) => r.kind.role === role).length;
   const sf2 = library.sf2.reduce((n, f) => n + f.presets.length, 0);
   const builtin = shelf.available.length + shelf.notYet.length;
   const song = shelf.samplers?.length ?? 0;
   const sfz = library.sfz.length;
-  return { instruments: builtin + sf2 + plugins("instrument") + song + sfz, effects: EFFECT_KINDS.length + plugins("effect") };
+  return { instruments: builtin + sf2 + plugins("instrument") + song + sfz + outs.length, effects: EFFECT_KINDS.length + plugins("effect") };
 }
 
 /** The number of favorites (only the ones in the shelf; of the plugins kept with their settings, the ones this PC has). */
@@ -150,7 +153,7 @@ export function favoriteCount(list: ShelfList, shelf: ShelfView, library: Librar
   return kept + shelf.favoriteSounds.filter((s) => {
     if (s.kind === "builtin") return shelf.available.includes(s.instrument);
     if (s.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && rowHasKey(r, s.key));
-    if (s.kind === "sampler") return false;
+    if (s.kind === "sampler" || s.kind === "outside") return false;
     if (s.kind === "sfz") return library.sfz.some((f) => f.file === s.file);
     return library.sf2.some((f) => f.file === s.file && f.presets.some((p) => p.bank === s.bank && p.program === s.program));
   }).length;
@@ -187,13 +190,14 @@ export function rowIs(row: ShelfRow, sound: SoundRef | null | undefined, effect?
   return false;
 }
 
-/** The shelf list. fetching: the presets being fetched now (the 「取ってきています」 rows). */
+/** The shelf list. fetching: the presets being fetched now (the 「取ってきています」 rows). outs: the ports of the PC's MIDI (round 14 X2). */
 export function shelfModel(
   list: ShelfList,
   shelf: ShelfView,
   library: LibraryView,
   look: ShelfLook,
   fetching: InstrumentKind | null = null,
+  outs: readonly OutPortView[] = [],
 ): ShelfModel {
   const q = look.query.trim().toLowerCase();
   const searching = q !== "";
@@ -408,6 +412,22 @@ export function shelfModel(
       });
     shown += items.length;
     entries.push({ kind: "section", id: "section:song", label: t("shelf.sectionCount", { name: t("shelf.songSounds"), count: count(items.length, all.length) }) });
+    for (const r of items) {
+      entries.push(r);
+      rows.push(r);
+    }
+  }
+
+  // ---- Round 14 X2: the outside devices, while the PC has a port to send to; no star ----
+  if (list === "instruments" && outs.length > 0) {
+    const items = outs
+      .filter((p) => !look.favoritesOnly && (!searching || hit(p.name) || hit(p.portName)))
+      .map((p): ShelfRow => {
+        const sound: SoundRef = { kind: "outside", port: p.id };
+        return { kind: "row", id: soundId(sound), sound, effect: null, name: p.name, builtin: false, number: p.portName, plugin: null, added: true };
+      });
+    shown += items.length;
+    entries.push({ kind: "section", id: "section:outside", label: t("shelf.sectionCount", { name: t("shelf.outside"), count: count(items.length, outs.length) }) });
     for (const r of items) {
       entries.push(r);
       rows.push(r);

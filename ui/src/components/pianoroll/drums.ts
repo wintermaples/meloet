@@ -145,7 +145,7 @@ export function keysDrums(app: Pick<AppState, "shelf" | "transport" | "song" | "
   const picked = app.shelf.selectedSound;
   if (picked && !rec) {
     if (picked.kind === "builtin") return isDrumKit(picked.instrument) ? "builtin" : false;
-    if (picked.kind === "plugin") return false;
+    if (picked.kind === "plugin" || picked.kind === "outside") return false;
     if (picked.kind === "sampler") {
       const m = app.shelf.samplers?.find((x) => x.id === picked.id);
       return m?.form.kind === "slices" ? sliceKit(m.form.cuts.length) : false;

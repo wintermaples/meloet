@@ -4009,6 +4009,32 @@ export const texts = {
   "sfz.dropHere": e("ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。", "builder:2026-12-01"),
   // round 14 X6 (to ask)
   "sfz.manyFiles": e("{files} つのファイル ・ SFZ は {sfz} つ", "builder:2026-12-01", { files: "3", sfz: "2" }),
+  // round 14 E11: the name on the proposal card (「タイミングのクセ」).
+  "habit.title": e("タイミングのクセ", "user:2026-11-29"),
+  // round 14 E11 (to ask)
+  "habit.keep": e("クセを残す", "builder:2026-12-01"),
+  // round 14 E11 (to ask)
+  "habit.late": e("遅い", "builder:2026-12-01"),
+  // round 14 E11 (to ask)
+  "habit.early": e("早い", "builder:2026-12-01"),
+  // round 14 E11 (to ask): the cell read out under the chart. `beat` counts from 1 and may have a part (2.5).
+  "habit.place": e("{beat} 拍目 ・ {hits} 回", "builder:2026-12-01", { beat: "2", hits: "8" }),
+  // round 14 E11 (to ask): the quantize keeps this cell's habit.
+  "habit.kept": e("クセとして残す", "builder:2026-12-01"),
+  // round 14 E11 (to ask): the cell has no habit; the quantize puts its notes on the line.
+  "habit.fixed": e("直す", "builder:2026-12-01"),
+  // round 14 E11 (to ask)
+  "habit.usual": e("いつも", "builder:2026-12-01"),
+  // round 14 E11 (to ask): `side` is 「遅い」 or 「早い」.
+  "habit.offset": e("{ticks} ティック（{ms} ms）{side}", "builder:2026-12-01", { ticks: "58", ms: "15", side: "遅い" }),
+  // round 14 E11 (to ask)
+  "habit.onIt": e("ぴったり", "builder:2026-12-01"),
+  // round 14 E11: the word on the proposal card (「平均と散らばり」).
+  "habit.spread": e("散らばり", "user:2026-11-29"),
+  // round 14 E11 (to ask)
+  "habit.spreadValue": e("±{ticks} ティック（{ms} ms）", "builder:2026-12-01", { ticks: "12", ms: "3" }),
+  // round 14 E11 (to ask)
+  "habit.empty": e("ノートがないので、クセは見えません", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

@@ -2266,6 +2266,19 @@ export const enTexts: Record<TextKey, EnText> = {
   "sfz.dragging": "Dragging in an SFZ file",
   "sfz.dropHere": "Drop it here to add the SFZ to the shelf. Its sound files are copied into meloet with it.",
   "sfz.manyFiles": "{files} files · {sfz} SFZ",
+  "habit.title": "Timing habit",
+  "habit.keep": "Keep the habit",
+  "habit.late": "late",
+  "habit.early": "early",
+  "habit.place": "Beat {beat} · {hits} notes",
+  "habit.kept": "Kept as a habit",
+  "habit.fixed": "Put right",
+  "habit.usual": "Usually",
+  "habit.offset": "{ticks} ticks ({ms} ms) {side}",
+  "habit.onIt": "On the line",
+  "habit.spread": "Spread",
+  "habit.spreadValue": "±{ticks} ticks ({ms} ms)",
+  "habit.empty": "No notes, so no habit to show",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

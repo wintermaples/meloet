@@ -2537,6 +2537,7 @@ impl Play {
             step_input: self.step_input_on(),
             compare: self.take_compare_view(),
             grooves: self.grooves_view(),
+            habit: self.habit_view(),
         }
     }
 
@@ -3113,9 +3114,11 @@ impl Play {
         if let Some(grid) = roll::Grid::new(s.division, s.triplet)
             && let Some(q) = roll::QuantizeSettings::new(grid, s.strength, s.swing, align)
         {
-            // 「型」 is set apart (`Command::SetGroove`).
+            // 「型」 and 「クセを残す」 are set apart (`Command::SetGroove`, `SetKeepHabit`).
             let had = self.song.session.roll.quantize;
-            self.song.session.roll.quantize = q.with_groove(had.groove, had.groove_velocity);
+            self.song.session.roll.quantize = q
+                .with_groove(had.groove, had.groove_velocity)
+                .with_habit(had.keep_habit);
         }
     }
 
@@ -3305,6 +3308,8 @@ mod groove;
 pub(crate) mod clash;
 // round 14 R9
 pub(crate) mod retake;
+// round 14 E11
+mod habit;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

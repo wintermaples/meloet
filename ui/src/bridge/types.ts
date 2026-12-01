@@ -404,6 +404,10 @@ export type { GrooveView } from "./generated/GrooveView";
 export type { GroovesView } from "./generated/GroovesView";
 /** The same number as `GROOVES_MAX` in crates/meloet-protocol/src/r14_e1.rs. */
 export const GROOVES_MAX = 32;
+// Round 14 E11
+export type { HabitCellView } from "./generated/HabitCellView";
+export type { HabitChartView } from "./generated/HabitChartView";
+export type { HabitView } from "./generated/HabitView";
 export type { MixLevelState } from "./generated/MixLevelState";
 export type { MixLevelView } from "./generated/MixLevelView";
 export type { MixMatchOver } from "./generated/MixMatchOver";

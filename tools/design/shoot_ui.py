@@ -102,6 +102,8 @@ BOARDS = {
     # Round 14 E1: 「型」 of the quantize panel, and its list (the spec has no board for it).
     "r14E1": None,
     "r14E1Menu": None,
+    # Round 14 E11: 「クセを残す」 and 「タイミングのクセ」 of the quantize panel (the spec has no board for it).
+    "r14E11": None,
     "ccList": "R5-Lists",
     "ccListFolded": "R5-Lists",
     "masterTip125": "F-PR150",
@@ -1305,6 +1307,7 @@ ONLY = {
     "r13W5": [(1280, 800, 100), (1920, 1080, 125)],
     "r14E1": [(1280, 800, 100)],
     "r14E1Menu": [(1280, 800, 100)],
+    "r14E11": [(1280, 800, 100)],
     "ccList": [(1280, 800, 100)],
     "ccListFolded": [(1280, 800, 100)],
     "masterTip125": [(1280, 800, 125)],

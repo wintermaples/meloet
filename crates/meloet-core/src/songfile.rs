@@ -1303,6 +1303,9 @@ struct OriginFile {
     /// Round 14 E1 (`r14_e1.rs`): left out for the grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     groove: Option<serde_json::Value>,
+    /// Round 14 E11: the quantize kept the habit. Left out when it did not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    habit: bool,
 }
 
 /// `[tick, number, value]` for a CC, `[tick, "bend", value]` for the pitch bend.
@@ -1463,6 +1466,9 @@ struct QuantizeFile {
     /// Round 14 E1 (`r14_e1.rs`): 「型」, left out for the grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     groove: Option<serde_json::Value>,
+    /// Round 14 E11: 「クセを残す」, left out when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    habit: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1668,6 +1674,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     swing: q.swing(),
                     align: align_file(q.align),
                     groove: r14_e1::choice_file(&q),
+                    habit: q.keep_habit,
                 }
             }),
             folded_lanes: (s.folded_lanes.iter())
@@ -1740,7 +1747,7 @@ fn roll_settings(s: &SessionFile) -> RollSettings {
             .and_then(|q| {
                 let align = align_of(&q.align);
                 QuantizeSettings::new(grid(q.division, q.triplet)?, q.strength, q.swing, align)
-                    .map(|new| r14_e1::with_choice(new, q.groove.as_ref()))
+                    .map(|new| r14_e1::with_choice(new, q.groove.as_ref()).with_habit(q.habit))
             })
             .unwrap_or_default(),
     }
@@ -1927,6 +1934,7 @@ fn take_file(take: &Take) -> TakeFile {
             swing: o.settings.swing(),
             align: align_file(o.settings.align),
             groove: r14_e1::choice_file(&o.settings),
+            habit: o.settings.keep_habit,
         }),
     }
 }
@@ -1967,7 +1975,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 let grid = Grid::new(o.division, o.triplet)?;
                 let settings =
                     QuantizeSettings::new(grid, o.strength, o.swing, align_of(&o.align))?;
-                let settings = r14_e1::with_choice(settings, o.groove.as_ref());
+                let settings = r14_e1::with_choice(settings, o.groove.as_ref()).with_habit(o.habit);
                 Some(TakeOrigin {
                     take: take.clone(),
                     settings,
@@ -2578,6 +2586,9 @@ mod r14_m10_tests;
 mod r14_e1;
 #[cfg(test)]
 mod r14_e1_tests;
+// round 14 E11
+#[cfg(test)]
+mod r14_e11_tests;
 mod r14_r5;
 // round 14 M5
 #[cfg(test)]

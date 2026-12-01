@@ -3439,6 +3439,8 @@ impl Model {
             Command::RetakeLine { line, record } => {
                 self.retake_line(line, record, can_play, effects)
             }
+            // round 14 E11
+            Command::SetKeepHabit { keep } => self.play.set_keep_habit(keep),
         }
         None
     }

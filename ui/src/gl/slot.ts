@@ -118,9 +118,10 @@ export type GlSlot =
   /**
    * `waves`: in the order of their `after`.
    * `alignY`: while this slot is there, the canvas of its region and the canvas of that region have the same top and
-   * bottom on the screen (the two together). For a slot drawn every frame beside another region that is: where WebKit
-   * paints the page on the CPU, rectangles that start and end at different heights cut each other and the play line
-   * into many (docs/architecture.md, chapter 7, "WebKit that paints on the CPU").
+   * bottom on the screen (all of them together, when several ask for the same region), each within its own region box.
+   * For a slot drawn every frame beside another region that is: where WebKit paints the page on the CPU, rectangles
+   * that start and end at different heights cut each other and the play line into many (docs/architecture.md,
+   * chapter 7, "WebKit that paints on the CPU").
    * `shiftX`: the rectangles and waves are drawn this many CSS px to the left (a picture made once, then scrolled).
    */
   | { kind: "rects"; rects: readonly GlRect[]; waves?: readonly GlWave[]; alignY?: RegionName; shiftX?: number }
@@ -129,8 +130,11 @@ export type GlSlot =
    * when that changes. `keys`: paint again when the held keys change.
    */
   | { kind: "paint"; paint: (out: Batch, box: Box, ctx: PaintContext) => void; keys?: boolean }
-  /** Round 14 M5: the drawn EQ, with the telemetry's `eqSpectrum` behind its line (eqPaint.ts). */
-  | { kind: "eq"; picture: EqPicture };
+  /**
+   * Round 14 M5: the drawn EQ, with the telemetry's `eqSpectrum` behind its line (eqPaint.ts). `alignY`: as for `rects`,
+   * but the canvas may also grow above its region box, over the rows above the view (transparent there).
+   */
+  | { kind: "eq"; picture: EqPicture; alignY?: RegionName };
 
 /** Told about every marked box: the ones already in the page, then each change. */
 export interface SlotWatcher {

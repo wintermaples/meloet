@@ -33,7 +33,8 @@ pub fn title(pick: &Pick, language: Language) -> &'static str {
         | Pick::Picture
         | Pick::Reference
         | Pick::SettingsImport
-        | Pick::Midi => (OPEN_TITLE, OPEN_TITLE_EN),
+        | Pick::Midi
+        | Pick::Sfz => (OPEN_TITLE, OPEN_TITLE_EN),
         Pick::Folder | Pick::PluginPlace | Pick::MaterialFolder => (FOLDER_TITLE, FOLDER_TITLE_EN),
         Pick::ExportFolder => (EXPORT_FOLDER_TITLE, EXPORT_FOLDER_TITLE_EN),
         Pick::SaveAs { .. } => (SAVE_AS_TITLE, SAVE_AS_TITLE_EN),
@@ -90,6 +91,9 @@ pub enum Pick {
     // round 14 X3
     /// The folder window again, for a folder of the shelf's materials (the same title).
     MaterialFolder,
+    // round 14 X6
+    /// The open window again, for an SFZ file to add to the shelf.
+    Sfz,
 }
 
 /// The ending of the files the SF2 window offers.
@@ -98,6 +102,8 @@ const SF2_EXTENSION: &str = "sf2";
 const PICTURE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 /// The endings of the standard MIDI files the window for 「MIDI を読みこむ…」 offers.
 const MIDI_EXTENSIONS: [&str; 2] = ["mid", "midi"];
+/// The ending of the files the SFZ window offers.
+const SFZ_EXTENSION: &str = "sfz";
 
 /// The patterns of a filter that takes files with these endings, in small and in capital
 /// letters.
@@ -116,7 +122,9 @@ mod imp {
     use gtk::prelude::*;
     use tauri::WebviewWindow;
 
-    use super::{MIDI_EXTENSIONS, PICTURE_EXTENSIONS, Pick, SF2_EXTENSION, patterns};
+    use super::{
+        MIDI_EXTENSIONS, PICTURE_EXTENSIONS, Pick, SF2_EXTENSION, SFZ_EXTENSION, patterns,
+    };
 
     thread_local! {
         // A native dialog is not a widget: nothing else keeps it alive until it answers.
@@ -139,7 +147,8 @@ mod imp {
             | Pick::Picture
             | Pick::Reference
             | Pick::SettingsImport
-            | Pick::Midi => gtk::FileChooserAction::Open,
+            | Pick::Midi
+            | Pick::Sfz => gtk::FileChooserAction::Open,
             Pick::Folder | Pick::PluginPlace | Pick::ExportFolder | Pick::MaterialFolder => {
                 gtk::FileChooserAction::SelectFolder
             }
@@ -181,12 +190,21 @@ mod imp {
             dialog.add_filter(filter);
         }
         if pick == Pick::Sf2 {
-            // Only SF2 files can be chosen, whatever case their ending is written in.
+            // Only SF2 files, and SFZ files (round 14, X6), can be chosen, whatever case their ending is
+            // written in.
             let filter = gtk::FileFilter::new();
-            for pattern in patterns(&[SF2_EXTENSION]) {
+            for pattern in patterns(&[SF2_EXTENSION, SFZ_EXTENSION]) {
                 filter.add_pattern(&pattern);
             }
-            filter.set_name(Some(&format!("*.{SF2_EXTENSION}")));
+            filter.set_name(Some(&format!("*.{SF2_EXTENSION} *.{SFZ_EXTENSION}")));
+            dialog.add_filter(filter);
+        }
+        if pick == Pick::Sfz {
+            let filter = gtk::FileFilter::new();
+            for pattern in patterns(&[SFZ_EXTENSION]) {
+                filter.add_pattern(&pattern);
+            }
+            filter.set_name(Some(&format!("*.{SFZ_EXTENSION}")));
             dialog.add_filter(filter);
         }
         if let Pick::Audio { many } = pick {

@@ -177,6 +177,7 @@ impl Play {
                 plugin_keys(sound.clone(), names.as_deref().unwrap_or_default(), drums)
             }
             InstrumentRef::Sampler(sampler) => sampler_keys(sampler),
+            InstrumentRef::Sfz(sfz) => sfz_keys(sfz, catalog),
         };
         Ok(map)
     }
@@ -266,6 +267,20 @@ fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> AiKeyMap {
     map
 }
 
+/// An SFZ file (round 14, X6): a kit's keys named after General MIDI, as an SF2 kit's before
+/// its file is read; the range of its regions.
+fn sfz_keys(sfz: &Arc<meloet_model::SfzRef>, catalog: &Catalog) -> AiKeyMap {
+    let mut map = map_of(InstrumentRef::Sfz(sfz.clone()), sfz.kit);
+    let keys = catalog.sfz(&sfz.file).map(|info| info.keys.clone());
+    if sfz.kit {
+        guess(&mut map, keys.as_deref());
+    }
+    if let Some(keys) = &keys {
+        map.range = range_of(keys);
+    }
+    map
+}
+
 /// A plugin that names keys (`names`, as `plugs::keys::cleaned` leaves them) is taken as a
 /// kit (its keys are different sounds); one that names none is a kit when it was scanned as a
 /// drum instrument, and is then guessed.
@@ -301,7 +316,7 @@ pub(crate) fn heard(answer: AiAnswer, sounds: &Library, sf2: &Sf2Store) -> AiAns
             }
         }
         InstrumentRef::Sf2(preset) => map.sf2_path = sf2.path_of(&preset.file),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) => {}
+        InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) | InstrumentRef::Sfz(_) => {}
     }
     AiAnswer::KeyNames(map)
 }

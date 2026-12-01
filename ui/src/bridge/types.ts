@@ -385,3 +385,6 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
+// Round 14 X6: SFZ files.
+export type { SfzProblem } from "./generated/SfzProblem";
+export type { SfzView } from "./generated/SfzView";

@@ -21,6 +21,7 @@
   import { shownRightWidth } from "../panes.svelte";
   import { stripName, stripSlots } from "../mixer/stripName";
   import { formatName, soundNameText } from "../sounds";
+  import { sfzSkippedTip } from "../sfz";
   import { openShelf } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
   import BuiltinList from "./BuiltinList.svelte";
@@ -45,6 +46,12 @@
   const sampler = $derived.by(() => {
     const s = sound && app.song.tracks.find((tr) => tr.id === sound.track)?.sound;
     return s?.kind === "sampler" ? s : null;
+  });
+  /** Round 14 X6: what the selected SFZ file has and meloet does not read. */
+  const sfzSkipped = $derived.by(() => {
+    const s = sound?.sound;
+    const view = s?.kind === "sfz" ? app.library.sfz.find((f) => f.file === s.file) : undefined;
+    return view ? sfzSkippedTip(view) : null;
   });
   const clip = $derived(app.params.selected?.kind === "clip" ? app.params.selected : null);
   const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
@@ -151,9 +158,11 @@
   {:else if sound}
     <div class="who">
       <div class="line">
-        <span class="m-name name" data-test="params-name">{sound.sound.kind === "sf2" ? sound.sound.name : soundNameText(sound.sound)}</span>
+        <span class="m-name name" data-test="params-name">{sound.sound.kind === "sf2" || sound.sound.kind === "sfz" ? sound.sound.name : soundNameText(sound.sound)}</span>
         {#if sound.sound.kind === "sf2"}
           <span class="m-num mark" data-test="params-format">{t("shelf.sf2Mark")}</span>
+        {:else if sound.sound.kind === "sfz"}
+          <span class="m-num mark" data-test="params-format">{t("shelf.sfzMark")}</span>
         {:else if sampler}
           <span class="m-lbl" data-test="params-format">{t("sampler.mark")}</span>
         {:else}
@@ -173,6 +182,7 @@
       {#if !sound.knobs && !sampler}
         <span>{t("params.noSoundParams")}</span>
         <span class="m-lbl">{t("params.noSoundParamsHint")}</span>
+        {#if sfzSkipped}<span class="m-lbl" data-test="params-sfz-skipped">{sfzSkipped}</span>{/if}
       {/if}
       <span
         ><Button test="params-replace-sound" disabled={busy} onclick={() => send(openShelf({ kind: "replace", track: sound.track }))}

@@ -71,6 +71,10 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The answer of the PC's open window for an SF2 file. Does not wait.
     fn sf2_picked(&self, path: Option<PathBuf>);
 
+    // round 14 X6
+    /// The answer of the PC's open window for an SFZ file. Does not wait.
+    fn sfz_picked(&self, path: Option<PathBuf>);
+
     /// The answer of the PC's window for where an export goes. Does not wait.
     fn export_place_picked(&self, path: Option<PathBuf>);
 
@@ -202,6 +206,10 @@ impl CoreHandle for meloet_core::Core {
 
     fn sf2_picked(&self, path: Option<PathBuf>) {
         meloet_core::Core::sf2_picked(self, path);
+    }
+
+    fn sfz_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::sfz_picked(self, path);
     }
 
     fn export_place_picked(&self, path: Option<PathBuf>) {

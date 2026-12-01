@@ -45,6 +45,7 @@
   import WindowsMenu from "./WindowsMenu.svelte";
   import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "./pianoroll/drums";
   import { soundNameText } from "./sounds";
+  import { sfzSaid } from "./sfz";
   import { askInStatus, packInStatus, packMb, percentOf } from "./pack/pack";
   import { indexesOf } from "./pianoroll/geom";
   import { shown as shownNotes } from "./pianoroll/shown.svelte";
@@ -880,6 +881,14 @@
         return plain("msg.samplerUnreadable", { name: m.name });
       case "samplerNoBeat":
         return plain("msg.samplerNoBeat");
+      case "sfzAdded":
+      case "sfzNotAdded":
+      case "sfzUnplayable":
+      case "sfzMissing":
+      case "sfzDragging": {
+        const said = sfzSaid(m)!;
+        return plain(said.key, said.values);
+      }
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

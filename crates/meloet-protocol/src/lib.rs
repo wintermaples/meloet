@@ -76,6 +76,8 @@ mod r14_e4;
 mod r14_k1;
 // round 14 M5
 mod r14_m5;
+// round 14 X6
+mod r14_x6;
 
 use serde::{Deserialize, Serialize};
 
@@ -176,6 +178,7 @@ pub use r14_x3::{
     MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
     MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
 };
+pub use r14_x6::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -1154,7 +1157,8 @@ pub enum Command {
     /// instruments; the status line says `StatusMessage::Sf2Added`. A file of a name that is
     /// there already takes that one's place. A file that does not read is not added
     /// (`StatusMessage::Sf2Unreadable`). Dropping a file on the window does the same with no
-    /// command. Not while counting in or recording.
+    /// command. Not while counting in or recording. The window offers SFZ files too: one
+    /// chosen goes as with `AddSfz` (round 14 X6).
     AddSf2,
     /// Esc while files are held over the window: `WorkspaceView::file_drop` is `None` again,
     /// and letting go of them adds nothing.
@@ -2667,6 +2671,15 @@ pub enum Command {
     SetEqSpectrum {
         on: bool,
     },
+    // round 14 X6
+    /// 「SFZ を足す…」 (the heading 「あとから入れたもの」, and the notice of an SFZ file that is
+    /// not found): Rust shows the PC's window for choosing an SFZ file. The file, the files it
+    /// includes and the sample files it names are copied into meloet, the file joins
+    /// `LibraryView::sfz` as `opened_sfz`, and the status line says `StatusMessage::SfzAdded`
+    /// (or `SfzNotAdded`). A file of a name that is there already takes that one's place.
+    /// Dropping SFZ files on the window does the same with no command. Not while counting in
+    /// or recording.
+    AddSfz,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -5336,6 +5349,32 @@ pub enum StatusMessage {
     },
     /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
     SamplerNoBeat,
+    // round 14 X6
+    /// An SFZ file was added. `regions`: those that sound; `skipped`: how many different
+    /// opcodes and headers it has that this meloet does not follow (`SfzView::skipped`).
+    SfzAdded {
+        file: String,
+        regions: u32,
+        skipped: u32,
+    },
+    /// An SFZ file was not added.
+    SfzNotAdded {
+        file: String,
+        problem: crate::SfzProblem,
+    },
+    /// A song was opened that uses an SFZ file this PC does not have, as for `Sf2Missing`.
+    SfzMissing {
+        file: String,
+        tracks: u32,
+    },
+    /// An added SFZ file did not sound when its samples were read (`NoSamples`, `TooBig`):
+    /// its tracks sound as the sine wave.
+    SfzUnplayable {
+        file: String,
+        problem: crate::SfzProblem,
+    },
+    /// Files are held over the window, SFZ files among them and no SF2 file.
+    SfzDragging,
 }
 
 /// The selected notes of the piano roll, for the status line.

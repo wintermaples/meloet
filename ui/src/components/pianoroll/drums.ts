@@ -56,6 +56,8 @@ export function trackDrums(track: Pick<TrackView, "sound" | "keyNames"> | null |
   if (s.kind === "builtin") return isDrumKit(s.instrument) ? "builtin" : false;
   if (s.kind === "plugin") return track.keyNames && track.keyNames.length > 0 ? pluginKit(track.keyNames) : false;
   if (s.kind === "sampler") return s.form.kind === "slices" ? sliceKit(s.form.cuts.length) : false;
+  // An SFZ kit (round 14 X6) has its rows as an SF2 kit: the keys it has, named by General MIDI.
+  if (s.kind === "sfz") return s.kit ? "sf2" : false;
   return s.kind === "sf2" && s.family === "drumKit" ? "sf2" : false;
 }
 
@@ -148,6 +150,7 @@ export function keysDrums(app: Pick<AppState, "shelf" | "transport" | "song" | "
       const m = app.shelf.samplers?.find((x) => x.id === picked.id);
       return m?.form.kind === "slices" ? sliceKit(m.form.cuts.length) : false;
     }
+    if (picked.kind === "sfz") return app.library.sfz.find((f) => f.file === picked.file)?.kit ? "sf2" : false;
     const preset = app.library.sf2.find((f) => f.file === picked.file)?.presets.find((p) => p.bank === picked.bank && p.program === picked.program);
     return preset?.family === "drumKit" ? "sf2" : false;
   }

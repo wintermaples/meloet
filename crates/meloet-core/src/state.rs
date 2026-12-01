@@ -24,6 +24,8 @@ mod midi_import;
 mod materials;
 // round 14 R5
 mod level;
+// round 14 X6
+mod sfz;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -445,6 +447,22 @@ pub enum Input {
     ),
     /// The other answer to [`Effect::LoadPiece`]: its file is not there or does not read.
     PieceUnreadable(crate::samplerstore::PieceKey),
+    // round 14 X6
+    /// The answer to [`Effect::PickSfz`]; `None` when the window was put away.
+    SfzPicked(Option<PathBuf>),
+    /// An answer to [`Effect::AddSfz`]: the copy is in meloet's folder, and this is what it
+    /// holds.
+    SfzAdded(Box<crate::sfzstore::SfzInfo>),
+    /// The other answer to [`Effect::AddSfz`].
+    SfzNotAdded {
+        file: String,
+        problem: meloet_protocol::SfzProblem,
+    },
+    /// The other answer to [`Effect::LoadSf2`] for an SFZ file: its samples did not read.
+    SfzUnplayable {
+        key: Sf2Key,
+        problem: meloet_protocol::SfzProblem,
+    },
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -919,6 +937,12 @@ pub enum Effect {
     LoadPiece(crate::samplerstore::PieceKey),
     /// Let go of the piece: no sound wants it any more.
     DropPiece(crate::samplerstore::PieceKey),
+    // round 14 X6
+    /// The PC's open window for an SFZ file. Answer with [`Input::SfzPicked`].
+    PickSfz,
+    /// Copy the SFZ file and its samples into meloet's folder, off the core thread. Answer
+    /// with [`Input::SfzAdded`] or [`Input::SfzNotAdded`].
+    AddSfz(PathBuf),
 }
 
 pub struct Model {
@@ -1249,6 +1273,14 @@ impl Model {
         self
     }
 
+    /// `files`: the SFZ files that were added before (round 14, X6).
+    pub fn with_sfz(mut self, files: Vec<crate::sfzstore::SfzInfo>) -> Model {
+        self.play
+            .set_sfz_files(files.iter().map(|f| Sf2Key::sfz(&f.file)).collect());
+        self.catalog.set_sfz(files);
+        self
+    }
+
     /// `installed`: the sampled instruments the sound pack of this PC has.
     pub fn with_sounds(mut self, installed: Vec<BuiltinInstrument>) -> Model {
         self.play.set_installed_sounds(installed);
@@ -1504,8 +1536,13 @@ impl Model {
                 self.play.sf2_unreadable(&key, &mut effects);
             }
             Input::Sf2Picked(path) => {
+                // The SF2 window offers SFZ files too (round 14, X6).
                 if let Some(path) = path {
-                    effects.push(Effect::AddSf2(path));
+                    effects.push(if crate::sfzstore::looks_like_sfz(&path) {
+                        Effect::AddSfz(path)
+                    } else {
+                        Effect::AddSf2(path)
+                    });
                 }
             }
             Input::Sf2Added(info) => self.sf2_added(*info, &mut effects),
@@ -1534,13 +1571,17 @@ impl Model {
                 let first = first_audio.or(first_midi).or(paths.first());
                 // Several MIDI files at once go nowhere (user:2026-11-29).
                 let midi_in = u32::from(midi == 1);
+                let sfz = (paths.iter())
+                    .filter(|p| crate::sfzstore::looks_like_sfz(p))
+                    .count() as u32;
                 self.file_drop = first.map(|path| FileDropView {
                     name: crate::midi::import::file_name(path),
-                    addable: sf2 + audio + midi_in > 0,
+                    addable: sf2 + audio + midi_in + sfz > 0,
                     files: paths.len() as u32,
                     sf2,
                     audio,
                     midi,
+                    sfz,
                 });
             }
             Input::FilesAt { x, y } => {
@@ -1585,6 +1626,9 @@ impl Model {
                             midi: midi.pop(),
                         });
                     }
+                    let (sfz, paths): (Vec<PathBuf>, Vec<PathBuf>) =
+                        (paths.into_iter()).partition(|p| crate::sfzstore::looks_like_sfz(p));
+                    effects.extend(sfz.into_iter().map(Effect::AddSfz));
                     let (sf2, others): (Vec<PathBuf>, Vec<PathBuf>) =
                         paths.into_iter().partition(|p| sf2store::looks_like_sf2(p));
                     if sf2.len() + others.len() > 1 && !sf2.is_empty() {
@@ -1755,6 +1799,11 @@ impl Model {
                     self.notice = Some(said);
                 }
             }
+            // round 14 X6
+            Input::SfzPicked(_)
+            | Input::SfzAdded(_)
+            | Input::SfzNotAdded { .. }
+            | Input::SfzUnplayable { .. } => self.sfz_input(input, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -2815,6 +2864,11 @@ impl Model {
                     effects.push(Effect::PickSf2);
                 }
             }
+            Command::AddSfz => {
+                if !self.play.busy() {
+                    effects.push(Effect::PickSfz);
+                }
+            }
             Command::CancelFileDrop => {
                 if self.file_drop.take().is_some() {
                     self.drop_cancelled = true;
@@ -2827,10 +2881,12 @@ impl Model {
                 let named = notices.iter().any(|notice| match (notice, &missing) {
                     (MissingView::Sf2 { file, .. }, MissingRef::Sf2 { file: f }) => file == f,
                     (MissingView::Plugin { key, .. }, MissingRef::Plugin { key: k }) => key == k,
+                    (MissingView::Sfz { file, .. }, MissingRef::Sfz { file: f }) => file == f,
                     _ => false,
                 });
                 let missing = match &missing {
                     MissingRef::Sf2 { file } => Missing::Sf2(file),
+                    MissingRef::Sfz { file } => Missing::Sfz(file),
                     MissingRef::Plugin { key } => Missing::Plugin(key),
                     MissingRef::Audio { audio } => {
                         self.remove_missing_audio(*audio, effects);
@@ -3456,13 +3512,18 @@ impl Model {
         });
         if pack > 0 {
             self.notice = Some(StatusMessage::SoundsMissing { tracks: pack });
-        } else if let Some(MissingView::Sf2 { file, tracks }) = missing.into_iter().next() {
+        } else if let Some(MissingView::Sf2 { file, tracks }) = missing.first().cloned() {
             self.notice = Some(StatusMessage::Sf2Missing { file, tracks });
         } else if let Some((key, name)) = plugin {
             let tracks = (doc.tracks.iter())
                 .filter(|t| matches!(&t.instrument, InstrumentRef::Plugin(p) if *p.key == *key))
                 .count() as u32;
             self.notice = Some(StatusMessage::PluginMissing { name, tracks });
+        } else if let Some((file, tracks)) = missing.into_iter().find_map(|m| match m {
+            MissingView::Sfz { file, tracks } => Some((file, tracks)),
+            _ => None,
+        }) {
+            self.notice = Some(StatusMessage::SfzMissing { file, tracks });
         }
     }
 
@@ -4027,6 +4088,9 @@ impl Model {
                     sf2: 0,
                     ..
                 } => StatusMessage::MidiManyDragging,
+                FileDropView {
+                    sf2: 0, sfz: 1.., ..
+                } => StatusMessage::SfzDragging,
                 FileDropView { addable: true, .. } => StatusMessage::Sf2Dragging,
                 _ => StatusMessage::NotSf2Dragging,
             });
@@ -4255,6 +4319,9 @@ fn song_view(
                             .map(|(_, preset)| gm_kit_rows(&preset.keys)),
                         InstrumentRef::Plugin(_) => key_names.as_deref().map(keys::drum_rows),
                         InstrumentRef::Sampler(s) => s.drum_rows(),
+                        InstrumentRef::Sfz(s) if s.kit => {
+                            catalog.sfz(&s.file).map(|info| gm_kit_rows(&info.keys))
+                        }
                         _ => None,
                     },
                     key_names: key_names.map(|names| {
@@ -4392,3 +4459,6 @@ mod wave3_tests;
 // round 14 X1
 #[cfg(test)]
 mod midi_import_tests;
+// round 14 X6
+#[cfg(test)]
+mod sfz_tests;

@@ -10,12 +10,14 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 use std::thread::JoinHandle;
 
-use meloet_model::{GmFamily, SF2_DRUM_BANK, Sf2Ref};
+use meloet_model::{GmFamily, SF2_DRUM_BANK, Sf2Ref, SfzRef};
+use meloet_protocol::SfzProblem;
 use meloet_sound::sampler::SampleBank;
 use meloet_sound::sf2::{Sf2Error, Sf2File};
 use sha2::{Digest, Sha256};
 
 use crate::instruments::Samples;
+use crate::sfzstore::{self, SfzInfo};
 
 /// `$MELOET_SF2_DIR` (for tests), else `meloet/sf2` in the user's data folder
 /// (`$XDG_DATA_HOME`, usually `~/.local/share`).
@@ -223,11 +225,17 @@ pub(crate) enum Sf2Done {
     /// `Err`: the name of the file that was not added.
     Added(Result<Sf2Info, String>),
     Loaded(Sf2Key, Result<Arc<SampleBank>, Sf2Error>),
+    // round 14 X6
+    /// `Err`: the name of the SFZ file that was not added, and why.
+    SfzAdded(Result<SfzInfo, (String, SfzProblem)>),
+    /// The samples of an added SFZ file did not read; a load that did is `Loaded`.
+    SfzFailed(Sf2Key, SfzProblem),
 }
 
 enum Job {
     Add(PathBuf),
     Load(Sf2Key, u32),
+    AddSfz(PathBuf),
 }
 
 pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
@@ -237,6 +245,8 @@ pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
 pub(crate) struct Sf2Store {
     dir: Option<PathBuf>,
     files: Vec<Sf2Info>,
+    /// The SFZ files added (round 14, X6), in the order of their names.
+    sfz: Vec<SfzInfo>,
     banks: Vec<(Sf2Key, Arc<SampleBank>)>,
     done: Option<Done>,
     jobs: Option<Sender<Job>>,
@@ -248,6 +258,9 @@ impl Sf2Store {
     pub fn open(dir: Option<PathBuf>, done: Done) -> Sf2Store {
         Sf2Store {
             files: dir.as_deref().map(list).unwrap_or_default(),
+            sfz: (dir.as_deref())
+                .map(|d| sfzstore::list(&sfzstore::dir(d)))
+                .unwrap_or_default(),
             dir,
             banks: Vec::new(),
             done: Some(done),
@@ -258,6 +271,10 @@ impl Sf2Store {
 
     pub fn files(&self) -> &[Sf2Info] {
         &self.files
+    }
+
+    pub fn sfz_files(&self) -> &[SfzInfo] {
+        &self.sfz
     }
 
     /// Where the added file of this name is; `None` when none of that name was added.
@@ -305,6 +322,21 @@ impl Sf2Store {
         self.files.sort_by(|a, b| a.file.cmp(&b.file));
     }
 
+    /// Copies the SFZ file and its samples in, off this thread. Answered with
+    /// [`Sf2Done::SfzAdded`]. False when there is no folder to copy into: no answer comes.
+    pub fn add_sfz(&mut self, source: PathBuf) -> bool {
+        self.job(Job::AddSfz(source));
+        self.dir.is_some()
+    }
+
+    /// The SFZ file was added: as [`Sf2Store::added`].
+    pub fn sfz_added(&mut self, info: SfzInfo) {
+        self.banks.retain(|(key, _)| *key.file != *info.file);
+        self.sfz.retain(|f| f.file != info.file);
+        self.sfz.push(info);
+        self.sfz.sort_by(|a, b| a.file.cmp(&b.file));
+    }
+
     /// Reads the samples of the preset, off this thread. Answered with [`Sf2Done::Loaded`].
     pub fn load(&mut self, key: Sf2Key, sample_rate: u32) {
         self.job(Job::Load(key, sample_rate));
@@ -334,6 +366,10 @@ impl Sf2Store {
     /// The preset does not read: it is listed no more.
     pub fn unreadable(&mut self, key: &Sf2Key) {
         self.let_go(key);
+        if key.is_sfz() {
+            self.sfz.retain(|f| *f.file != *key.file);
+            return;
+        }
         for f in self.files.iter_mut().filter(|f| *f.file == *key.file) {
             (f.presets).retain(|p| (p.bank, p.program) != (key.bank, key.program));
         }
@@ -343,6 +379,19 @@ impl Sf2Store {
         let key = Sf2Key::of(preset);
         let listed = (self.files.iter())
             .any(|f| *f.file == *key.file && f.preset(key.bank, key.program).is_some());
+        match self.banks.iter().find(|(k, _)| *k == key) {
+            Some((_, bank)) => Samples::Ready(bank.clone()),
+            None if listed => Samples::NotRead,
+            None => Samples::NotInstalled,
+        }
+    }
+}
+
+impl Sf2Store {
+    /// As [`Sf2Store::samples`], for an SFZ file.
+    pub fn samples_sfz(&self, sfz: &SfzRef) -> Samples {
+        let key = Sf2Key::sfz(&sfz.file);
+        let listed = self.sfz.iter().any(|f| *f.file == *sfz.file);
         match self.banks.iter().find(|(k, _)| *k == key) {
             Some((_, bank)) => Samples::Ready(bank.clone()),
             None if listed => Samples::NotRead,
@@ -366,6 +415,20 @@ fn run(dir: &Path, job: Job) -> Sf2Done {
             eprintln!("meloet: {} was not added: {e}", source.display());
             file_name(&source)
         })),
+        Job::AddSfz(source) => {
+            let added = sfzstore::add(&sfzstore::dir(dir), &source).map_err(|problem| {
+                eprintln!("meloet: {} was not added: {problem:?}", source.display());
+                (file_name(&source), problem)
+            });
+            Sf2Done::SfzAdded(added)
+        }
+        Job::Load(key, _) if key.is_sfz() => {
+            let threads = crate::sounds::decode_threads();
+            match sfzstore::load(&sfzstore::dir(dir), &key.file, threads) {
+                Ok(bank) => Sf2Done::Loaded(key, Ok(Arc::new(bank))),
+                Err(problem) => Sf2Done::SfzFailed(key, problem),
+            }
+        }
         Job::Load(key, sample_rate) => {
             let read = Sf2File::open(&dir.join(&*key.file))
                 .and_then(|file| file.load(key.bank, u16::from(key.program), sample_rate as f32));

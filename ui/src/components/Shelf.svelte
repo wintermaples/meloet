@@ -24,6 +24,7 @@
   import ScanStrip from "./plugins/ScanStrip.svelte";
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
   import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "./sounds";
+  import { sfzRowNote, sfzRowTip } from "./sfz";
   import { categoryHeadingMenu, favoriteRowMenu } from "./plugins/favorites.svelte";
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
   import MaterialList from "./materials/MaterialList.svelte";
@@ -261,7 +262,8 @@
     return out;
   });
 
-  const missingRef = (m: MissingView) => (m.kind === "sf2" ? { kind: "sf2" as const, file: m.file } : { kind: "plugin" as const, key: m.key });
+  const missingRef = (m: MissingView) =>
+    m.kind === "plugin" ? { kind: "plugin" as const, key: m.key } : { kind: m.kind, file: m.file };
 </script>
 
 <!-- Star (part.shelfrow.star) (spec 2 "Instrument row (shelf)") and the sample button ▶ / ■. -->
@@ -372,6 +374,8 @@
       <span class="m-lbl" data-test="shelf-current-effect">{t("shelf.currentEffect")}</span>
     {:else if r.number}
       <span class="m-num m-lbl">{r.number}</span>
+    {:else if r.sfz && sfzRowNote(r.sfz)}
+      <span class="m-lbl" data-test="shelf-sfz-note" use:tip={sfzRowTip(r.sfz)}>{sfzRowNote(r.sfz)}</span>
     {:else if r.plugin}
       <span class="m-lbl vendor">{r.plugin.vendor}</span>
       {@render formats(r.plugin)}
@@ -475,6 +479,16 @@
         >
       </div>
     </div>
+  {:else if m.kind === "sfz"}
+    <div class="notice" data-test="shelf-notice-sfz">
+      <span class="say">{t("sfz.missing", { file: m.file, count: m.tracks })}</span>
+      <div class="buttons">
+        <Button primary disabled={busy} onclick={() => send({ type: "addSfz" })} test="shelf-add-sfz">{t("button.addSfz")}</Button>
+        <Button disabled={busy} onclick={() => send({ type: "removeMissing", missing: missingRef(m) })} test="shelf-remove-missing"
+          >{t("button.removeFromSong")}</Button
+        >
+      </div>
+    </div>
   {:else}
     <div class="missing" data-test="shelf-notice-plugin">
       <div class="row added look">
@@ -563,6 +577,16 @@
         {@render favoriteRow(e, e.favorite)}
       {:else if e.kind === "row"}
         {@render row(e)}
+      {:else if e.kind === "heading" && e.addSfz}
+        <!-- Round 14 X6: the heading of the SFZ files, with 「SFZ を足す…」 on its right. -->
+        <div class="group sfz-line" data-test="shelf-sfz-heading">
+          <button class="m-plain fold-part m-focus-in" onclick={() => toggleHeading(e.id, library)} data-group={e.id} data-test="shelf-heading">
+            <span class={e.folded ? "m-lbl" : "m-hi"}>{e.folded ? "▸" : "▾"}</span>
+            <span class="m-hi group-name">{e.label}</span>
+            <span class="m-num m-lbl">{e.count}</span>
+          </button>
+          <Button disabled={busy} onclick={() => send({ type: "addSfz" })} test="shelf-add-sfz">{t("button.addSfz")}</Button>
+        </div>
       {:else if e.kind === "heading"}
         <button
           class="m-plain group m-focus-in"
@@ -709,8 +733,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  button.group:hover {
+  button.group:hover,
+  .fold-part:hover {
     box-shadow: inset 0 0 0 var(--line-hair) var(--color-gray-8);
+  }
+  .fold-part {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   /* Instrument row (spec 2: height 24; star, sample button, name, format mark). */
   .row {

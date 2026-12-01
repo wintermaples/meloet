@@ -2,6 +2,7 @@
 import type { PluginFavoritesView } from "./PluginFavoritesView";
 import type { PluginRowView } from "./PluginRowView";
 import type { Sf2FileView } from "./Sf2FileView";
+import type { SfzView } from "./SfzView";
 
 /**
  * 「あとから入れたもの」 as the shelf lists it: every SF2 file and every plugin there is,
@@ -37,4 +38,13 @@ packMissing: boolean,
 /**
  * The plugins kept with their settings, for the shelf's 「お気に入り」.
  */
-favorites: PluginFavoritesView, };
+favorites: PluginFavoritesView, 
+/**
+ * The SFZ files added, in the order of their names: one heading 「SFZ」 after the SF2
+ * files, a row for each.
+ */
+sfz: Array<SfzView>, 
+/**
+ * The SFZ file added last since meloet started: the heading 「SFZ」 is unfolded.
+ */
+openedSfz: string | null, };

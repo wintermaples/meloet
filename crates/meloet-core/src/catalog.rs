@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use meloet_model::{InstrumentGroup, InstrumentRef, Kept, PluginRef, Sf2Ref};
+use meloet_model::{InstrumentGroup, InstrumentRef, Kept, PluginRef, Sf2Ref, SfzRef};
 use meloet_plugin::scan::EditorKind;
 use meloet_plugin::{
     EffectCategory, InstrumentCategory, MergeKey, PluginFormat as Format, PluginInfo, PluginKind,
@@ -13,13 +13,14 @@ use meloet_plugin::{
 };
 use meloet_protocol::{
     EffectRef, LibraryView, PluginEffectCategory, PluginFormat, PluginFormatView,
-    PluginInstrumentCategory, PluginKindView, PluginRowView, PluginWindowKind, Sf2FileView,
-    Sf2PresetView, SoundRef,
+    PluginInstrumentCategory, PluginKindView, PluginRowView, PluginWindowKind, SFZ_SKIPPED_SHOWN,
+    Sf2FileView, Sf2PresetView, SfzView, SoundRef,
 };
 
 use crate::added::family;
 use crate::settings::ShelfSettings;
 use crate::sf2store::{Sf2Info, Sf2Preset};
+use crate::sfzstore::SfzInfo;
 
 /// One format of a row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,6 +81,8 @@ pub(crate) struct Found {
 pub(crate) struct Catalog {
     sf2: Vec<Sf2Info>,
     opened_sf2: Option<String>,
+    sfz: Vec<SfzInfo>,
+    opened_sfz: Option<String>,
     rows: Vec<Row>,
     shelf: ShelfSettings,
 }
@@ -192,6 +195,30 @@ impl Catalog {
         }
     }
 
+    // ---- SFZ (round 14, X6) ----
+
+    pub fn set_sfz(&mut self, files: Vec<SfzInfo>) {
+        self.sfz = files;
+        self.sfz.sort_by(|a, b| a.file.cmp(&b.file));
+    }
+
+    /// A file was added, in place of one of the same name: the heading 「SFZ」 is unfolded.
+    pub fn sfz_added(&mut self, info: SfzInfo) {
+        self.opened_sfz = Some(info.file.clone());
+        self.sfz.retain(|f| f.file != info.file);
+        self.sfz.push(info);
+        self.sfz.sort_by(|a, b| a.file.cmp(&b.file));
+    }
+
+    pub fn sfz(&self, file: &str) -> Option<&SfzInfo> {
+        self.sfz.iter().find(|f| f.file == file)
+    }
+
+    /// Its samples do not read: it leaves the shelf.
+    pub fn sfz_unreadable(&mut self, file: &str) {
+        self.sfz.retain(|f| f.file != file);
+    }
+
     // ---- plugins ----
 
     /// Takes in what the scan knows now: the rows are made anew.
@@ -295,6 +322,18 @@ impl Catalog {
             SoundRef::Plugin { key } => {
                 let found = self.plugin(key, PluginRole::Instrument)?;
                 Some((InstrumentRef::Plugin(found.plugin), found.phrase))
+            }
+            SoundRef::Sfz { file } => {
+                let info = self.sfz(file)?;
+                let made = InstrumentRef::Sfz(Arc::new(SfzRef {
+                    file: info.file.as_str().into(),
+                    sha256: info.sha256.as_str().into(),
+                    name: info.name.as_str().into(),
+                    kit: info.kit,
+                    kept: Kept::NONE,
+                }));
+                let group = made.group();
+                Some((made, group))
             }
         }
     }
@@ -426,7 +465,25 @@ impl Catalog {
             opened_sf2: self.opened_sf2.clone(),
             pack_missing,
             favorites: Default::default(),
+            sfz: self.sfz.iter().map(sfz_view).collect(),
+            opened_sfz: self.opened_sfz.clone(),
         }
+    }
+}
+
+fn sfz_view(f: &SfzInfo) -> SfzView {
+    SfzView {
+        file: f.file.clone(),
+        name: f.name.clone(),
+        kit: f.kit,
+        regions: f.regions,
+        left_out: f.left_out,
+        skipped: (f.skipped.iter())
+            .take(SFZ_SKIPPED_SHOWN as usize)
+            .map(|(name, _)| name.clone())
+            .collect(),
+        skipped_kinds: f.skipped.len() as u32,
+        bytes: f.bytes,
     }
 }
 

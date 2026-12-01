@@ -901,11 +901,14 @@ pub fn replace_plugin_effect(
     replace(doc, strip, slot, |id| Insert::plugin(id, plugin))
 }
 
-/// What 「曲から外す」 names: every preset of an SF2 file, or a plugin by its exact key.
+/// What 「曲から外す」 names: every preset of an SF2 file, a plugin by its exact key, or an
+/// SFZ file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Missing<'a> {
     Sf2(&'a str),
     Plugin(&'a str),
+    // round 14 X6
+    Sfz(&'a str),
 }
 
 /// Takes `missing` out of the song: every track that sounds with it gets the sine wave (its
@@ -915,6 +918,7 @@ pub fn remove_missing(doc: &Doc, missing: Missing) -> Result<Edit, EditError> {
     let uses = |instrument: &InstrumentRef| match (instrument, missing) {
         (InstrumentRef::Sf2(s), Missing::Sf2(file)) => &*s.file == file,
         (InstrumentRef::Plugin(p), Missing::Plugin(key)) => &*p.key == key,
+        (InstrumentRef::Sfz(s), Missing::Sfz(file)) => &*s.file == file,
         _ => false,
     };
     let held = |insert: &Option<Insert>| {

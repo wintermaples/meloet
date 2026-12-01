@@ -14,3 +14,5 @@ pub mod sf2;
 pub mod synth;
 // round 14 X3
 pub mod material;
+// round 14 X6
+pub mod sfz;

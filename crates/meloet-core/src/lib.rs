@@ -46,6 +46,8 @@ pub mod settings;
 pub mod settings_file;
 // round 14 F2
 pub mod sf2store;
+// round 14 X6
+pub mod sfzstore;
 pub mod shortcuts;
 pub mod songfile;
 mod sounds;

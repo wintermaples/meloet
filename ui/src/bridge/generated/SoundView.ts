@@ -7,4 +7,4 @@ import type { SamplerView } from "./SamplerView";
 /**
  * A sound as a track has it.
  */
-export type SoundView = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", file: string, bank: number, program: number, name: string, family: GmFamily, } | { "kind": "plugin" } & PluginView | { "kind": "sampler" } & SamplerView;
+export type SoundView = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", file: string, bank: number, program: number, name: string, family: GmFamily, } | { "kind": "plugin" } & PluginView | { "kind": "sampler" } & SamplerView | { "kind": "sfz", file: string, name: string, kit: boolean, };

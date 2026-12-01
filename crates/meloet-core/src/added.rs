@@ -22,9 +22,10 @@ use crate::plugins::shown_path;
 pub(crate) fn builtin_or_sine(instrument: &InstrumentRef) -> BuiltinInstrument {
     match instrument {
         InstrumentRef::Builtin(b) => *b,
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => {
-            BuiltinInstrument::Sine
-        }
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Sfz(_) => BuiltinInstrument::Sine,
     }
 }
 
@@ -84,6 +85,11 @@ pub(crate) fn sound_view(instrument: &InstrumentRef, plugin: PluginState) -> Sou
             family: family(s.family()),
         },
         InstrumentRef::Sampler(s) => SoundView::Sampler(sampler_view(s)),
+        InstrumentRef::Sfz(s) => SoundView::Sfz {
+            file: s.file.to_string(),
+            name: s.name.to_string(),
+            kit: s.kit,
+        },
     }
 }
 
@@ -133,6 +139,9 @@ pub(crate) fn sound_ref(instrument: &InstrumentRef) -> SoundRef {
             program: s.program,
         },
         InstrumentRef::Sampler(s) => SoundRef::Sampler { id: s.id.0 },
+        InstrumentRef::Sfz(s) => SoundRef::Sfz {
+            file: s.file.to_string(),
+        },
     }
 }
 
@@ -150,6 +159,10 @@ pub(crate) fn sound_name(instrument: &InstrumentRef) -> SoundName {
         },
         InstrumentRef::Sampler(s) => SoundName::Sampler {
             name: s.name.to_string(),
+        },
+        InstrumentRef::Sfz(s) => SoundName::Sfz {
+            name: s.name.to_string(),
+            file: s.file.to_string(),
         },
     }
 }
@@ -232,15 +245,20 @@ pub(crate) fn stand_in(
         }
         // A file of the song that is not found is told of with the song's audio files.
         InstrumentRef::Sampler(_) => None,
+        InstrumentRef::Sfz(s) => {
+            let there = library.sfz.iter().any(|f| *f.file == *s.file);
+            (!there).then_some(StandIn::SfzMissing)
+        }
     }
 }
 
 /// What the song uses and the library does not have: SF2 files by their names first, in the
 /// order of the tracks, then plugins, instruments before the effects of the same track, the
-/// returns and the master last. Each once. An SF2 file that is there but lacks a preset the
-/// song uses is not one of these: the file is found.
+/// returns and the master, then SFZ files. Each once. An SF2 file that is there but lacks a
+/// preset the song uses is not one of these: the file is found.
 pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> Vec<MissingView> {
     let mut files: Vec<(String, u32)> = Vec::new();
+    let mut sfz: Vec<(String, u32)> = Vec::new();
     let mut plugins: Vec<MissingView> = Vec::new();
     let mut plugin = |p: &PluginRef, role: PluginRole| {
         let known =
@@ -271,6 +289,11 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
                 Some((_, tracks)) => *tracks += 1,
                 None => files.push((s.file.to_string(), 1)),
             },
+            InstrumentRef::Sfz(s) if library.sfz.iter().any(|f| *f.file == *s.file) => {}
+            InstrumentRef::Sfz(s) => match sfz.iter_mut().find(|(file, _)| *file == *s.file) {
+                Some((_, tracks)) => *tracks += 1,
+                None => sfz.push((s.file.to_string(), 1)),
+            },
         }
         effects(&t.channel.inserts, &mut plugin);
     }
@@ -281,6 +304,10 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
     (files.into_iter())
         .map(|(file, tracks)| MissingView::Sf2 { file, tracks })
         .chain(plugins)
+        .chain(
+            sfz.into_iter()
+                .map(|(file, tracks)| MissingView::Sfz { file, tracks }),
+        )
         .collect()
 }
 

@@ -256,6 +256,10 @@ pub enum ShellRequest {
     /// The PC's folder window for a folder of the shelf's materials, starting in `folder`.
     /// Answer with [`Core::material_folder_picked`].
     PickMaterialFolder { folder: Option<PathBuf> },
+    // round 14 X6
+    /// The PC's open window for an SFZ file, starting in `folder`. Answer with
+    /// [`Core::sfz_picked`].
+    PickSfz { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -614,6 +618,7 @@ impl Core {
         }
         let mut model = model
             .with_sf2(sf2.files().to_vec())
+            .with_sfz(sf2.sfz_files().to_vec())
             .with_cache_dir(options.cache_dir.clone())
             .with_export_dirs(crate::export::ExportDirs {
                 home: dirs::home_dir(),
@@ -889,6 +894,11 @@ impl Core {
     /// The answer to [`ShellRequest::PickSf2`]. Does not wait.
     pub fn sf2_picked(&self, path: Option<PathBuf>) {
         let _ = self.tx.send(Msg::Input(Input::Sf2Picked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickSfz`]. Does not wait.
+    pub fn sfz_picked(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Msg::Input(Input::SfzPicked(path), None));
     }
 
     /// The answer to [`ShellRequest::PickReference`]; `None` when the window was put away.
@@ -2166,6 +2176,7 @@ impl Audio {
                 Some(samplers) => samplers.samples(sound),
                 None => instruments::Samples::NotRead,
             },
+            InstrumentRef::Sfz(sfz) => self.sf2.samples_sfz(sfz),
         };
         instruments::make(instrument, samples)
     }
@@ -3183,6 +3194,18 @@ impl Worker {
                             self.audio.sf2.unreadable(&key);
                             Input::Sf2Unreadable(key)
                         }
+                        Sf2Done::SfzAdded(Ok(info)) => {
+                            self.audio.sf2.sfz_added(info.clone());
+                            Input::SfzAdded(Box::new(info))
+                        }
+                        Sf2Done::SfzAdded(Err((file, problem))) => {
+                            Input::SfzNotAdded { file, problem }
+                        }
+                        Sf2Done::SfzFailed(key, problem) => {
+                            eprintln!("meloet: {} does not sound: {problem:?}", key.file);
+                            self.audio.sf2.unreadable(&key);
+                            Input::SfzUnplayable { key, problem }
+                        }
                     };
                     self.handle(input);
                 }
@@ -3842,6 +3865,21 @@ impl Worker {
                             let file = path.file_name().unwrap_or_default();
                             inputs.push_back(Input::Sf2NotAdded {
                                 file: file.to_string_lossy().into_owned(),
+                            });
+                        }
+                    }
+                    Effect::PickSfz => {
+                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickSfz { folder }) {
+                            inputs.push_back(Input::SfzPicked(None));
+                        }
+                    }
+                    Effect::AddSfz(path) => {
+                        if !self.audio.sf2.add_sfz(path.clone()) {
+                            let file = path.file_name().unwrap_or_default();
+                            inputs.push_back(Input::SfzNotAdded {
+                                file: file.to_string_lossy().into_owned(),
+                                problem: meloet_protocol::SfzProblem::NotSfz,
                             });
                         }
                     }

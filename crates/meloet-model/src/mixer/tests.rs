@@ -842,3 +842,40 @@ fn lowering_every_track_is_one_step_that_leaves_returns_and_master() {
     }
     assert_eq!(lower_all_tracks(&silent, 6.0), Err(EditError::Unchanged));
 }
+
+// round 14 X6
+#[test]
+fn an_sfz_track_is_named_sends_as_its_group_and_can_be_taken_out() {
+    use crate::{InstrumentGroup, Kept, SfzRef};
+    let sfz = |file: &str, kit| {
+        InstrumentRef::Sfz(Arc::new(SfzRef {
+            file: file.into(),
+            sha256: "".into(),
+            name: file.trim_end_matches(".sfz").into(),
+            kit,
+            kept: Kept::NONE,
+        }))
+    };
+    let (kit, keys) = (sfz("Room Kit.sfz", true), sfz("Upright.sfz", false));
+    assert_eq!(kit.group(), InstrumentGroup::Drums);
+    assert_eq!(keys.group(), InstrumentGroup::Synth);
+    assert_eq!(new_track_sends(&kit)[0], Gain::from_db(-24.0));
+    assert_eq!(new_track_sends(&keys)[0], Gain::from_db(-15.0));
+    let (e, first) =
+        edit::add_track(&Doc::new_default(), None, keys.clone(), crate::Language::Ja).unwrap();
+    let (e, second) = edit::add_track(&e.doc, None, kit, crate::Language::Ja).unwrap();
+    assert_eq!(e.doc.track(first).unwrap().name, "Upright");
+    let e = remove_missing(&e.doc, Missing::Sfz("Upright.sfz")).unwrap();
+    assert_eq!(e.doc.track(first).unwrap().instrument, InstrumentRef::SINE);
+    assert_eq!(e.doc.track(first).unwrap().name, "Upright");
+    assert_ne!(e.doc.track(second).unwrap().instrument, InstrumentRef::SINE);
+    assert_eq!(
+        e.step,
+        StepKind::RemoveMissing {
+            tracks: 1,
+            inserts: 0
+        }
+    );
+    let again = remove_missing(&e.doc, Missing::Sfz("Upright.sfz"));
+    assert_eq!(again.unwrap_err(), EditError::Unchanged);
+}

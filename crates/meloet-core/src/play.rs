@@ -750,6 +750,8 @@ pub struct Play {
     // round 14 K1
     /// The section lane: another order heard, a jump that waits (`play/sections.rs`).
     sections: sections::SectionSide,
+    // round 14 AI3
+    proposals: proposal::ProposalSide,
     // round 14 M5
     /// What the drawn EQ asks of the sound (`play/eq.rs`).
     eq: eq::EqSide,
@@ -846,6 +848,7 @@ impl Play {
             freeze: freeze::FreezeSide::new(),
             sampler: sampler::SamplerSide::default(),
             sections: sections::SectionSide::default(),
+            proposals: proposal::ProposalSide::default(),
             eq: eq::EqSide::default(),
             templates: Default::default(),
             retake: retake::RetakeBook::default(),
@@ -1031,6 +1034,11 @@ impl Play {
         if self.hears_sections() {
             self.end_hear_sections(effects);
             return None;
+        }
+        // Nor into the song with parts of a proposal (round 14 AI3): the song is heard
+        // again, and this press records into it.
+        if self.end_hear_proposal() {
+            self.sync_heard_proposal(effects);
         }
         // The engine names the other keys tracks by their place in what it was last told.
         self.sync_key_routes(effects);
@@ -1668,6 +1676,8 @@ impl Play {
         // and is told the song from it.
         let heard = self.leave_heard_song(effects);
         let before = heard.as_deref().unwrap_or(before);
+        // What plays of a proposal was heard (round 14 AI3): the engine gets `before` back.
+        self.leave_heard_proposal(before, effects);
         self.changes += 1;
         self.inserts_follow(effects);
         // Before any state is put back into a plugin: that takes in what a drag changed.
@@ -1728,6 +1738,7 @@ impl Play {
     /// stopped there.
     pub fn stream_opened(&mut self, effects: &mut Vec<Effect>) {
         self.end_hear_sections(effects);
+        self.proposal_untold();
         self.recent.lost_track();
         effects.push(Effect::Engine(EngineOp::Stop { t_us: self.now_us }));
         effects.push(Effect::Engine(EngineOp::Locate {
@@ -2388,6 +2399,7 @@ impl Play {
     /// file. Only while not busy.
     pub fn replace_song(&mut self, song: Song, unsaved: bool, effects: &mut Vec<Effect>) {
         self.end_hear_sections(effects);
+        self.proposals_of_another_song();
         self.shelf_closed(effects);
         self.stop_sample(effects);
         self.forget_copy();
@@ -3300,6 +3312,7 @@ mod mix_listen;
 // round 14 M10, the whole-mix level match
 mod mix_level;
 pub(crate) mod mixer;
+// round 14 AI3
 mod mixsync;
 mod monitor_fx;
 mod mute_sets;
@@ -3309,6 +3322,7 @@ mod plugin_favorites;
 mod plugs;
 mod presets;
 mod progression;
+pub(crate) mod proposal;
 mod punch;
 mod recent;
 mod reverse;

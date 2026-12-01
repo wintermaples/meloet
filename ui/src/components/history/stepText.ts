@@ -76,6 +76,8 @@ export function stepNameText(name: StepName): string {
     case "pluginWindow":
       return fill(text, { name: name.plugin });
     case "batch":
+    // round 14 AI3
+    case "acceptProposal":
       return fill(text, { count: name.count });
     // round 14 F5
     case "runMacro":

@@ -200,7 +200,7 @@ impl Play {
             strips: count(listen.diff.strips),
             passed: count(listen.diff.passed),
             lost: count(listen.diff.lost),
-            level: self.level_view(listen),
+            level: self.level_view(&listen.level),
         })
     }
 

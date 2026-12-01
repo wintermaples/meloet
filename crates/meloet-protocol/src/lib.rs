@@ -69,6 +69,7 @@ mod r14_m1;
 // round 14 M7
 mod r14_m7;
 // round 14 X3
+mod r14_ai3;
 mod r14_x2;
 mod r14_x3;
 // round 14 R5
@@ -216,6 +217,10 @@ pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
 // round 14 R9
+pub use r14_ai3::{
+    PROPOSALS_MAX, ProposalHeardView, ProposalPartKind, ProposalPartView, ProposalView,
+    ProposalsView,
+};
 pub use r14_r5::{
     EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
     LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
@@ -3031,6 +3036,32 @@ pub enum Command {
     },
     /// 「AI に見せるのをやめる」: what `PointForAi` kept goes. No step.
     ClearAiPoint,
+    // round 14 AI3 (`crate::r14_ai3`): the proposals of an AI.
+    /// The song is heard with `parts` (indexes of `ProposalView::parts`; the parts they
+    /// need come along) of `proposal` in place of the song's (`ProposalsView::heard`), in
+    /// place of what was heard before. Listening only: no step. Nothing for a proposal that
+    /// is not there, while the proposals are stale, while counting in or recording.
+    HearProposal {
+        proposal: u32,
+        parts: Vec<u32>,
+    },
+    /// 「今の曲」: the song as it is is heard, with the proposal still the one compared
+    /// (`ProposalHeardView::then` false). Nothing when none is heard.
+    HearProposalSong,
+    /// The song is heard again, and no proposal is compared.
+    EndHearProposal,
+    /// 「えらんだ分を曲に入れる」: `parts` of `proposal` (with the parts they need) go into the
+    /// song as one step (`StepName::AcceptProposal`); every proposal that waits is dropped
+    /// then. Nothing with no part, for a proposal that is not there, while the proposals are
+    /// stale, while counting in or recording; a frozen track's part refuses as its edits do.
+    AcceptProposal {
+        proposal: u32,
+        parts: Vec<u32>,
+    },
+    /// 「ぜんぶやめる」 (`None`), or one proposal dropped. The song is as it was.
+    DropProposals {
+        proposal: Option<u32>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4394,6 +4425,10 @@ pub struct WorkspaceView {
     // round 14 AI4
     /// What `Command::PointForAi` kept, while it is kept.
     pub ai_point: Option<AiPointView>,
+    // round 14 AI3
+    /// The proposals of an AI that wait (`crate::r14_ai3`); `None`: none. Boxed: it is
+    /// large and mostly not there.
+    pub proposals: Option<Box<ProposalsView>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

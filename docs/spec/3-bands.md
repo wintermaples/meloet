@@ -780,6 +780,13 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - Showing keeps, as they are at that moment, the selected track, the selected clips, the selected notes of the clip the piano roll shows, what the parameters panel shows (an effect or a plugin, and its chosen row), the play line, the loop and the five newest steps, with the note. The status line says 「AI に見せました。AI のアプリで「ここ」と書けば伝わります」. An AI app connected through 「AI とつなぐ」 reads it with the tool `get_pointed` (docs/development/ai-tools.md); it is told whether the song changed since.
   - Only the newest one is kept: showing again replaces it, 「AI に見せるのをやめる」 takes it away, and it goes when another song is opened or started, when meloet ends and while 「AI とつなぐ」 is off. Both rows are disabled while 「AI とつなぐ」 is off (the hint 「くわしい設定の「AI とつなぐ」をオンにすると使えます」).
   - Not a step, not saved, and usable while recording. The note stays on this PC: only the AI app connected to meloet's socket inside the PC reads it (what that app sends on is the app's).
+- **AI3, the AI's proposal branch** (「AI のおためし枝（聞きくらべて、部分だけもらう）」; the wording made by the developers and the readings are in spec 7, A-33 AI3):
+  - An AI sends several changes as a **proposal** (the AI tool `propose_changes`) instead of putting them into the song. The song and the undo history do not change. At most 3 proposals wait at once, all made from the same song.
+  - While proposals wait, the box 「AI の案が届いています」 stands above the row of bands: 「今の曲」 and one button for each proposal (「AI の案 1」…) choose what is heard, also while playing; 「音量をそろえる」 and 「範囲」 work as for a mix heard (M10). Hearing is listening only: no step, nothing saved, the export never has it.
+  - A proposal is listed in **parts**: one kind of thing of one track, return, the master or the song (「ベース ・ ノート」「歌 ・ エフェクト」「マスター ・ ミックス」, the tempo and meter, the markers, a new track, a track taken out, and the rest). Each part has 「もらう」 or 「いらない」; all are 「もらう」 at first. Parts that cannot be apart (a clip moved from one track to another) switch together. What is heard is the song with the parts set to 「もらう」, as far as a part can be heard; a part that cannot is marked 「聞きくらべでは鳴りません」.
+  - 「えらんだ N つを曲に入れる」 puts the chosen parts into the song as one step, 「AI の案をもらう（N 個）」; the rest is dropped and every proposal is closed. 「この案をやめる」 drops one proposal, 「ぜんぶやめる」 all; the song is as it was.
+  - When the song changes while proposals wait (a step, undo, redo), they cannot be heard or taken, and the box says so; back on the song they were made from (undo or redo), they can again. Another song drops them.
+  - Esc ends the hearing first (the song is heard again); the proposals stay.
 
 ## Adding up the piano roll height
 

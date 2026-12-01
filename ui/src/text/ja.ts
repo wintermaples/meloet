@@ -4261,6 +4261,57 @@ export const texts = {
   "aiPoint.noteLabel": e("ひとことメモ（なくてもよい）・ Enter で見せる", "builder:2026-12-02"),
   // round 14 AI4 (to ask)
   "msg.pointedForAi": e("AI に見せました。AI のアプリで「ここ」と書けば伝わります", "builder:2026-12-02"),
+  // round 14 AI3: the words of the proposal card the owner chose (its mock).
+  "proposal.title": e("AI の案が届いています", "user:2026-11-29"),
+  "proposal.song": e("今の曲", "user:2026-11-29"),
+  "proposal.name": e("AI の案 {number}", "user:2026-11-29", { number: "1" }),
+  "proposal.hint": e("再生しながら切りかえられます", "user:2026-11-29"),
+  "proposal.take": e("もらう", "user:2026-11-29"),
+  "proposal.leave": e("いらない", "user:2026-11-29"),
+  "proposal.accept": e("えらんだ {count} つを曲に入れる", "user:2026-11-29", { count: "2" }),
+  "proposal.dropAll": e("ぜんぶやめる", "user:2026-11-29"),
+  "proposal.part": e("{of} ・ {kind}", "user:2026-11-29", { of: "ベース", kind: "ノート" }),
+  "proposal.kindNotes": e("ノート", "user:2026-11-29"),
+  "proposal.kindMix": e("ミックス", "user:2026-11-29"),
+  "proposal.kindEffects": e("エフェクト", "user:2026-11-29"),
+  // round 14 AI3 (to ask)
+  "proposal.kindClips": e("クリップ", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindSound": e("音源", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindName": e("名前と色", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindRest": e("そのほかの設定", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindNewTrack": e("新しいトラック", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindRemovedTrack": e("トラックを消す", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindTempo": e("テンポと拍子", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.kindMarkers": e("マーカー", "builder:2026-12-02"),
+  // round 14 AI3 (to ask): the order of the tracks, the folders, the loop's range and so on.
+  "proposal.kindOther": e("そのほか（並び順など）", "builder:2026-12-02"),
+  // round 14 AI3 (to ask): what a part of the whole song is of.
+  "proposal.ofSong": e("曲", "builder:2026-12-02"),
+  // round 14 AI3 (to ask): what a part holds, after its name.
+  "proposal.added": e("{count} 個ふえる", "builder:2026-12-02", { count: "24" }),
+  // round 14 AI3 (to ask)
+  "proposal.removed": e("{count} 個へる", "builder:2026-12-02", { count: "3" }),
+  // round 14 AI3 (to ask)
+  "proposal.changed": e("{count} か所変わる", "builder:2026-12-02", { count: "2" }),
+  // round 14 AI3 (to ask): a part that is only seen after it is taken.
+  "proposal.notHeard": e("聞きくらべでは鳴りません", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.stale": e("曲が変わったので、今は使えません。取り消して元に戻すと、また使えます", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.lost": e("案のエフェクト {count} 個は、今の曲にないので鳴りません", "builder:2026-12-02", { count: "1" }),
+  // round 14 AI3 (to ask): the line of the loudness, as 「この時のミックスだと +1.8 dB 大きくなっていました」.
+  "proposal.ifThen": e("AI の案だと", "builder:2026-12-02"),
+  // round 14 AI3 (to ask)
+  "proposal.levelSame": e("AI の案でも、大きさは変わりませんでした", "builder:2026-12-02"),
+  // round 14 AI3 (to ask): drops the one proposal shown.
+  "proposal.dropOne": e("この案をやめる", "builder:2026-12-02"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -4484,6 +4535,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   fixPedal: e("ペダルのにごり取り", "builder:2026-12-01"),
   // round 14 X2 (to ask)
   setOutside: e("外の機械の設定を変える", "builder:2026-12-01"),
+  // round 14 AI3 (to ask): as 「まとめて変える（N 個）」.
+  acceptProposal: e("AI の案をもらう（{count} 個）", "builder:2026-12-02", { count: "2" }),
 };
 
 export interface Term {

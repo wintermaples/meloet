@@ -273,3 +273,16 @@ Track arguments that take ids, `changed: true` on success, and "no change" as a 
 ## Tools not changed in round 11
 
 Apart from `changed: true` on a successful write: `list_sounds`, `delete_notes`, `rename_clip`, `set_tempo`, `add_marker`, `undo`, `add_vocal_track`, `delete_clips`, `move_clips`, `duplicate_clips`, `split_clip`, `join_clips`, `switch_take`, `set_clip`, `set_clip_stretch`, `move_notes`, `resize_notes`, `set_note_length`, `set_velocity`, `quantize_notes`, `unquantize_notes`, `set_meter`, `delete_meter_change`, `delete_tempo_change`, `set_tempo_ramp`, `move_marker`, `rename_marker`, `delete_marker`, `set_loop`, `set_loop_on`, `save_song`, `save_song_as`, `open_song`, `new_song`, `export_song`, `list_instruments`, `get_clip_audio`.
+
+## Round 14 AI3: proposals
+
+### `propose_changes` (new; not destructive, not idempotent)
+
+- The arguments of `batch`. The operations run, what they made is kept as a proposal, and all of it is taken back: the song and its undo steps are as before.
+- Answer: "Proposed as proposal N: the song is NOT changed. …" and `{changed: false, proposed: true, proposal, parts: [{what}], undo_steps, operations, results}`. `what` reads like `track 2 "Bass": notes (+24 −0 ~0)`. The `clip`, `take` and `track` values in `results` name things that are not in the song.
+- `{changed: false, proposed: false}` when the operations leave the song as it is, and (`isError`) when 3 proposals wait already. A failed operation answers as in `batch`.
+- Not inside `batch`. Proposals made from one song state can be compared by the person; a proposal made after the song changed drops the older ones.
+
+### `proposals` (new; read only)
+
+- `{proposals: [{proposal, state, parts: [{what, taken?}]}]}`: the last 8 that ended, then those that wait. `state`: `waiting`, `waiting_stale` (the person changed the song since; usable again when they undo), `accepted` (`taken` on each part says which went into the song, as one undo step), `dropped_by_person`, `dropped_another_taken`, `dropped_song_changed`.

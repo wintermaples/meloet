@@ -1938,6 +1938,7 @@ impl Model {
         self.play.sync_freeze(&mut effects);
         self.freeze_said();
         self.play.sync_heard_song(&mut effects);
+        self.play.sync_heard_proposal(&mut effects);
         self.play.want_eq_watch(self.eq_watch_wanted());
         self.play.sync_mix(&mut effects);
         self.mix_match_follow(&mut effects);
@@ -2205,6 +2206,7 @@ impl Model {
                     && !self.play.end_audition(effects)
                     && !self.play.end_compare()
                     && !self.play.end_listen_mix()
+                    && !self.play.end_hear_proposal()
                     && !self.play.close_take_table(effects)
                 {
                     self.bands.back();
@@ -3381,6 +3383,21 @@ impl Model {
             Command::ApplyMix { from, strip } => self.play.apply_mix(from, strip, effects),
             Command::SetListenMixMatch { on } => self.play.set_listen_mix_match(on),
             Command::MeasureListenMix { over } => self.play.measure_listen_mix(over),
+            // round 14 AI3
+            Command::HearProposal { proposal, parts } => {
+                self.play.hear_proposal(proposal, &parts);
+            }
+            Command::HearProposalSong => self.play.hear_proposal_song(),
+            Command::EndHearProposal => {
+                self.play.end_hear_proposal();
+            }
+            Command::AcceptProposal { proposal, parts } => {
+                // The one place where parts of an AI's proposal become a step. What comes
+                // back names the proposal, the parts and the song before the step, for
+                // what keeps a record of the AI's help.
+                let _taken = self.play.accept_proposal(proposal, &parts, effects);
+            }
+            Command::DropProposals { proposal } => self.play.drop_proposals(proposal),
             // round 14 N2
             Command::SetReplay { on } => {
                 if self.play.replay() != on && self.play.set_replay(on) {
@@ -4180,6 +4197,7 @@ impl Model {
                 retake: self.play.retake_view(),
                 take_table: self.play.take_table_view(),
                 ai_point: self.ai_point_view(),
+                proposals: (self.play.proposals_view(self.ai_batch_open())).map(Box::new),
             },
             shelf: self.shelf_view(&library),
             library,

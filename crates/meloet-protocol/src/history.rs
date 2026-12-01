@@ -449,6 +449,12 @@ pub enum StepName {
     // round 14 X2
     /// `Command::SetOutside`, 「外の機械の設定を変える」.
     SetOutside,
+    // round 14 AI3
+    /// `Command::AcceptProposal`, 「AI の案をもらう（N 個）」: `count` parts of a proposal went
+    /// into the song.
+    AcceptProposal {
+        count: u32,
+    },
 }
 
 impl StepName {
@@ -654,6 +660,7 @@ impl StepName {
             Replay,
             FixPedal,
             SetOutside,
+            AcceptProposal { count: 2 },
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -843,7 +850,8 @@ impl StepName {
                 | RunMacro { .. }
                 | Replay
                 | FixPedal
-                | SetOutside => {}
+                | SetOutside
+                | AcceptProposal { .. } => {}
             }
         }
         all

@@ -200,6 +200,16 @@ pub enum AiAsk {
     Rollback {
         batch: u64,
     },
+    /// Round 14 AI3: closes the batch as a proposal. What it did is taken back, as with
+    /// [`AiAsk::Rollback`], and the song it had made waits for the person to hear it and to
+    /// take parts of it; `ticket` of the answer is the proposal's id ([`AiAsk::Proposals`]
+    /// tells what became of it). `Unchanged` when the batch left the song as it was;
+    /// refused when it cannot be taken back, as `Rollback`.
+    Propose {
+        batch: u64,
+    },
+    /// The proposals that wait and what became of the last ones. A read.
+    Proposals,
     /// An intent the screen sends too, as the AI's step. Tracks are named by id, as the
     /// screen names them. Only the intents of [`screen_allowed`].
     Screen(Command),
@@ -425,6 +435,8 @@ pub fn batchable(ask: &AiAsk) -> bool {
             | AiAsk::InBatch { .. }
             | AiAsk::Commit { .. }
             | AiAsk::Rollback { .. }
+            | AiAsk::Propose { .. }
+            | AiAsk::Proposals
             | AiAsk::SetPluginParam { .. }
             | AiAsk::PluginParams { .. }
             | AiAsk::SetPluginParams { .. }
@@ -544,6 +556,8 @@ impl AiAsk {
             AiAsk::InBatch { ask, .. } => ask.name(),
             AiAsk::Commit { .. } => "finish the batch",
             AiAsk::Rollback { .. } => "take back the batch",
+            AiAsk::Propose { .. } => "make the proposal",
+            AiAsk::Proposals => "read the proposals",
             AiAsk::Undo => "undo",
             AiAsk::Pointed => "read what the person points at",
         }
@@ -806,6 +820,41 @@ pub enum AiAnswer {
     // round 14 AI4
     /// `None`: nothing is pointed at.
     Pointed(Option<Box<crate::ai_point::AiPointed>>),
+    /// Round 14 AI3: those that ended (a few are kept), the oldest first, then those that
+    /// wait.
+    Proposals(Vec<AiProposal>),
+}
+
+/// A proposal as the AI reads of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiProposal {
+    pub id: u32,
+    pub parts: Vec<AiProposalPart>,
+    /// `None`: it waits for the person.
+    pub end: Option<AiProposalEnd>,
+    /// It waits, and the song is not the one it was made from now: it cannot be taken
+    /// until the song is that one again.
+    pub stale: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiProposalPart {
+    /// The strip and the kind in words (`track 2 "Bass": notes (+24 −0 ~0)`).
+    pub what: String,
+    /// Whether the person took it; `None` while it waits, and for a proposal dropped.
+    pub taken: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiProposalEnd {
+    /// The person took parts of it (`AiProposalPart::taken`): they are one step.
+    Accepted,
+    /// The person dropped it.
+    Declined,
+    /// The person took parts of another proposal.
+    AnotherTaken,
+    /// Another song was opened, or a proposal was made from the song as it was later.
+    SongChanged,
 }
 
 #[derive(Debug, Clone, PartialEq)]

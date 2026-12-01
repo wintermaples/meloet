@@ -421,6 +421,13 @@ export type { PedalSpotView } from "./generated/PedalSpotView";
 export type { MixLevelState } from "./generated/MixLevelState";
 export type { MixLevelView } from "./generated/MixLevelView";
 export type { MixMatchOver } from "./generated/MixMatchOver";
+// Round 14 AI3
+export type { ProposalHeardView } from "./generated/ProposalHeardView";
+export type { ProposalPartKind } from "./generated/ProposalPartKind";
+export type { ProposalPartView } from "./generated/ProposalPartView";
+export type { ProposalView } from "./generated/ProposalView";
+export type { ProposalsView } from "./generated/ProposalsView";
+export { PROPOSALS_MAX } from "./generated/r14ai3";
 // Round 14 M12: the clash map.
 export type { ClashFix } from "./generated/ClashFix";
 export type { ClashPartnerView } from "./generated/ClashPartnerView";

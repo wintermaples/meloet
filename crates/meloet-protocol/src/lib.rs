@@ -85,6 +85,8 @@ mod r14_f3;
 mod r14_e1;
 // round 14 M10, the whole-mix level match
 mod r14_m10_match;
+// round 14 E11
+mod r14_e11;
 
 use serde::{Deserialize, Serialize};
 
@@ -162,6 +164,7 @@ pub use r14_e4::{
 pub use r14_e7::{
     ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
 };
+pub use r14_e11::{HabitCellView, HabitChartView, HabitView};
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_f3::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
 pub use r14_k1::{
@@ -2799,6 +2802,12 @@ pub enum Command {
     MeasureListenMix {
         over: MixMatchOver,
     },
+    // round 14 E11 (`crate::r14_e11`). Not a step: a setting of the quantize panel, kept in the
+    // song with the others.
+    /// 「クセを残す」 of the quantize panel (`PianoRollView::habit`).
+    SetKeepHabit {
+        keep: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4016,6 +4025,9 @@ pub struct PianoRollView {
     // round 14 E1
     /// 「型」 of the quantize panel, the grooves to choose from, and 「ノリの親」.
     pub grooves: GroovesView,
+    // round 14 E11
+    /// 「クセを残す」 of the quantize panel and 「タイミングのクセ」.
+    pub habit: HabitView,
 }
 
 /// `[start, end)`.

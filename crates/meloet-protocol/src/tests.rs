@@ -350,6 +350,7 @@ pub(super) fn sample_state() -> AppState {
             step_input: false,
             compare: None,
             grooves: GroovesView::default(),
+            habit: HabitView::default(),
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -1731,7 +1732,8 @@ fn state_json_is_camel_case_and_round_trips() {
                "patternSample": {"id": "eightBeat", "playing": null},
                "voice": null, "stepInput": false, "compare": null,
                "grooves": {"choice": {"kind": "grid"}, "velocity": false, "builtin": [],
-                           "stored": [], "parent": null}})
+                           "stored": [], "parent": null},
+               "habit": {"keep": false, "chart": null}})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],

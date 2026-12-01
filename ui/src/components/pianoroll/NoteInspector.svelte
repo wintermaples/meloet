@@ -22,6 +22,7 @@
   import { newSeed, readTool, stepTool, TOOL_FIELDS, TOOL_INPUTS, toolCommand, toolInitial, type Tool, type ToolField } from "./bulkTools";
   import { GRID_DIVISIONS, indexesOf } from "./geom";
   import { grooveChoice, grooveLabel, grooveRows, grooveUses, grooveValue, setGrooveCommand } from "./groove";
+  import HabitChart from "./HabitChart.svelte";
   import NoteFieldInput from "./NoteFieldInput.svelte";
   import {
     clampCommand,
@@ -544,6 +545,21 @@
     </div>
     {@render slider(t("inspector.strength"), null, q.strength, "quantize-strength", "strength")}
     {@render slider(t("inspector.swing"), "スウィング", q.swing, "quantize-swing", "swing", grooveUse.swing)}
+    <div class="rw">
+      <span class="m-lbl grow">{t("habit.title")}</span>
+      <button
+        class="m-plain pick toggle"
+        class:on={pr.habit.keep}
+        aria-pressed={pr.habit.keep}
+        data-test="quantize-habit"
+        onclick={() => send({ type: "setKeepHabit", keep: !pr.habit.keep })}>{t("habit.keep")}</button
+      >
+    </div>
+    {#if pr.habit.chart}
+      <HabitChart chart={pr.habit.chart} />
+    {:else if pr.habit.keep}
+      <div class="rw" data-test="habit-empty"><span class="m-lbl value">{t("habit.empty")}</span></div>
+    {/if}
     <div class="rw">
       <span class="m-lbl grow">{t("inspector.align")}</span>
       <button

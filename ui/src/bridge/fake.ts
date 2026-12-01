@@ -37,6 +37,7 @@ import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
 import { fakeMixLevel, fakeMixListen, reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
 import { fakeGrooves, reduceGrooves } from "./fakeR14E1";
+import { fakeHabit, fakeHabitChart, reduceHabit } from "./fakeR14E11";
 import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
@@ -744,6 +745,7 @@ export function fakeState(): AppState {
       stepInput: false,
       compare: null,
       grooves: fakeGrooves(),
+      habit: fakeHabit(),
     },
     workspace: {
       scale: 100,
@@ -1193,6 +1195,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     stepInput: false,
     compare: null,
     grooves: fakeGrooves(),
+    habit: fakeHabit(),
   };
 }
 
@@ -5122,6 +5125,15 @@ function sectionsScene(more: (s: AppState) => void = () => {}): SceneDef {
     meters: QUIET,
   };
 }
+// Round 14 E11: the quantize panel with 「クセを残す」 on and 「タイミングのクセ」 under it.
+SCENES.r14E11 = {
+  setup: (s) => {
+    pianoRollSong(s);
+    s.pianoRoll.habit = { keep: true, chart: fakeHabitChart() };
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
 // Round 14 E1: the quantize panel with a groove taken out of a clip chosen, 「強さも寄せる」 on, and a track the 「ノリの親」.
 SCENES.r14E1 = {
   setup: (s) => {
@@ -6771,6 +6783,8 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     (clip) => state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === clip)?.name ?? null,
     state.song.tracks.map((t) => t.id),
   );
+  // round 14 E11
+  pianoRoll.habit = reduceHabit(pianoRoll.habit, command, pianoRoll.take !== null);
   const tracks = reduceTracks(state, bands, command, nowUs);
   if (tracks) transport.canRecord = tracks.canRecord;
   const choosable = outputs.list.filter((o) => o.unusable === null).map((o) => o.id);

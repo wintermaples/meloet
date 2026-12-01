@@ -2201,6 +2201,19 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.grooveNotTaken.full": "A song keeps up to {max} grooves",
   "msg.grooveNotTaken.unreadable": "The audio could not be read, so no groove was taken",
   "history.grooveParentOff": "Stop being the groove parent",
+  "habit.title": "Timing habit",
+  "habit.keep": "Keep the habit",
+  "habit.late": "late",
+  "habit.early": "early",
+  "habit.place": "Beat {beat} · {hits} notes",
+  "habit.kept": "Kept as a habit",
+  "habit.fixed": "Put right",
+  "habit.usual": "Usually",
+  "habit.offset": "{ticks} ticks ({ms} ms) {side}",
+  "habit.onIt": "On the line",
+  "habit.spread": "Spread",
+  "habit.spreadValue": "±{ticks} ticks ({ms} ms)",
+  "habit.empty": "No notes, so no habit to show",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

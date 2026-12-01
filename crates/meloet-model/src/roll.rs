@@ -179,6 +179,9 @@ pub struct QuantizeSettings {
     pub groove: GrooveChoice,
     /// With a groove: the velocities are pulled toward it too, by the strength.
     pub groove_velocity: bool,
+    /// Round 14 E11, 「クセを残す」: a note stays as far from its target as the habit of its
+    /// cell says (`quantize::habit`); only the rest of its error is put right.
+    pub keep_habit: bool,
 }
 
 impl QuantizeSettings {
@@ -190,7 +193,12 @@ impl QuantizeSettings {
             align,
             groove: GrooveChoice::Grid,
             groove_velocity: false,
+            keep_habit: false,
         })
+    }
+
+    pub fn with_habit(self, keep_habit: bool) -> Self {
+        QuantizeSettings { keep_habit, ..self }
     }
 
     pub fn with_groove(self, groove: GrooveChoice, velocity: bool) -> Self {
@@ -219,6 +227,7 @@ impl Default for QuantizeSettings {
             align: QuantizeAlign::Start,
             groove: GrooveChoice::Grid,
             groove_velocity: false,
+            keep_habit: false,
         }
     }
 }

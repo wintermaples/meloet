@@ -3358,6 +3358,8 @@ impl Model {
             Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
             Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
             Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
+            // round 14 E11
+            Command::SetKeepHabit { keep } => self.play.set_keep_habit(keep),
         }
         None
     }

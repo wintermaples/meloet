@@ -3223,6 +3223,10 @@ impl Model {
             Command::SetSamplerKeys { track, keys } => {
                 self.play.set_sampler_keys(track, &keys, effects);
             }
+            // round 14 R2
+            Command::MakeHarmony { clip, take, kind } => {
+                self.say(|p| p.make_harmony(clip, take, kind, effects));
+            }
         }
         None
     }

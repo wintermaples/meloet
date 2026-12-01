@@ -277,6 +277,8 @@ BOARDS = {
     "r13V5Smooth": None,
     # Round 14 R4: the timing of a sung line (a blob moved in time, 「主旋律」 chosen, a blob pressed).
     "r14R4": None,
+    # Round 14 R2: the list of 「ハモリを作る…」 open in the piano roll's panel of a vocal clip.
+    "r14R2": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -1035,6 +1037,7 @@ CLICKS = {
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
     "r14R4": ("r14R4", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, "js:" + PRESS_BLOB)),
+    "r14R2": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-harmony"]')),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -1234,6 +1237,7 @@ ONLY = {
     "r13V5": [(1280, 800, 100)],
     "r13V5Smooth": [(1280, 800, 100)],
     "r14R4": [(1280, 800, 100)],
+    "r14R2": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

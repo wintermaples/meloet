@@ -59,6 +59,7 @@ mod r14_f2;
 mod r14_r1;
 // round 14 M11
 mod r14_m11;
+mod r14_r2;
 mod r14_r4;
 // round 14 M1
 mod r14_m1;
@@ -152,6 +153,7 @@ pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
+pub use r14_r2::HarmonyKind;
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
 pub use r14_r5::{
     EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
@@ -2521,6 +2523,19 @@ pub enum Command {
     SetSamplerKeys {
         track: u32,
         keys: SamplerKeysView,
+    },
+    // round 14 R2 (`crate::r14_r2`)
+    /// 「ハモリを作る」 of the vocal clip `clip`, whose shown take is `take`: a new vocal track
+    /// right below the clip's, with one clip in the same place over the same audio, each blob
+    /// of its voice moved to the note of the chord or the scale a third away (`kind`), or the
+    /// clip moved by an octave. One step (`StepName::MakeHarmony`). Nothing when `take` is not
+    /// the clip's shown take any more, for a clip of 「いいとこ取り」, while the pitch is not
+    /// found yet (`VoiceState::Ready` only), and while counting in or recording;
+    /// `StatusMessage::TooManyTracks` when the song has no room for a track.
+    MakeHarmony {
+        clip: u32,
+        take: u32,
+        kind: HarmonyKind,
     },
 }
 

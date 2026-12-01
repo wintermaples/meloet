@@ -3233,6 +3233,8 @@ pub(crate) mod listen;
 pub(crate) mod level;
 // round 14 E4
 mod sampler;
+// round 14 R2
+mod harmony;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

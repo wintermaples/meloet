@@ -2212,6 +2212,13 @@ export const texts = {
   "voice.leadUnreadable": e("主旋律のトラックの、この場所の歌が読めません", "builder:2026-11-29"),
   "voice.timeReading": e("{ms} ms", "builder:2026-11-29", { ms: "+28" }),
   "voice.hintTime": e("左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります", "builder:2026-11-29"),
+  // round 14 R2: the words of the proposal card the owner chose.
+  "voice.harmony": e("ハモリを作る…", "user:2026-11-29"),
+  "voice.harmonyThirdAbove": e("3 度上", "user:2026-11-29"),
+  "voice.harmonyThirdBelow": e("3 度下", "user:2026-11-29"),
+  // round 14 R2 (to ask)
+  "voice.harmonyOctaveAbove": e("オクターブ上", "builder:2026-12-01"),
+  "voice.harmonyOctaveBelow": e("オクターブ下", "builder:2026-12-01"),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
   "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
   "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
@@ -3817,6 +3824,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // round 14 E4 (to ask)
   makeSampler: e("音色にする", "builder:2026-11-29"),
   setSampler: e("音色を変える", "builder:2026-11-29"),
+  // round 14 R2: the name of the proposal card.
+  makeHarmony: e("ハモリを作る", "user:2026-11-29"),
 };
 
 export interface Term {

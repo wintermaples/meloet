@@ -1121,6 +1121,11 @@ export const enTexts: Record<TextKey, EnText> = {
   "voice.leadUnreadable": "The lead track's singing at this place cannot be read",
   "voice.timeReading": "{ms} ms",
   "voice.hintTime": "Drag left or right to move the timing (hold Shift to stay off the grid lines). Drag an end to change the length",
+  "voice.harmony": "Make a harmony…",
+  "voice.harmonyThirdAbove": "A third above",
+  "voice.harmonyThirdBelow": "A third below",
+  "voice.harmonyOctaveAbove": "An octave above",
+  "voice.harmonyOctaveBelow": "An octave below",
   "pr.ccList": "CC list",
   "pr.velocity": "Velocity",
   "pr.velocitySelected": "Sel. {values}",
@@ -2228,6 +2233,7 @@ export const enStepNames: Record<StepName["kind"], string> = {
   evenLevel: "Even out the level",
   makeSampler: "Make a sound",
   setSampler: "Change the sound",
+  makeHarmony: "Make a harmony",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

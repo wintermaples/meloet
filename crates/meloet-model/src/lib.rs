@@ -51,6 +51,10 @@ pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
 pub use audio::fix::fix_pitch;
 pub use audio::follow::{FileClock, tempo_piece};
+pub use audio::harmony::{
+    Harmony, HarmonyKind, SungBlob, harmony_track_name, make_harmony, sung_key, third_fixes,
+    third_of,
+};
 pub use audio::join::{AudioJoin, audio_join, join_audio};
 pub use audio::level::{
     ClipLevel, LEVEL_POINTS_MOST, LevelPoint, add_level_point, clear_level, delete_level_point,

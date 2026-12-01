@@ -1613,3 +1613,26 @@ The card: 「音のクリップやファイルを「音色」にする。1 つ�
 | Wording (to ask) | 「音色にする」 (`menu.makeSampler`, and the step `makeSampler`), 「鍵盤に並べる」 (`sampler.layoutKeys`), 「音の頭で切る」 (`sampler.layoutOnsets`), 「拍で切る」 (`sampler.layoutBeats`), 「この曲の音色」 (`shelf.songSounds`), 「音のファイルから作る…」 (`button.samplerFromFile`), 「{count} 切れ」 (`shelf.sliceCount`), 「曲の音から」 (`sampler.mark`), 「{seconds} 秒の音 ・ {channels}」 (`sampler.piece`) with 「モノ」 「ステレオ」 (`sampler.mono`, `sampler.stereo`), 「並べ方」 (`sampler.layout`), 「はじめ」 「おわり」 「ループ」 「ループのはじめ」 「ループのおわり」 「もとの高さ」 「おちつくまで」 「おちつく大きさ」 (`sampler.start` … `sampler.sustain`), 「{count} 切れ ・ C1 から上の鍵盤に 1 つずつ」 (`sampler.slices`), 「切れ {number}」 (`sampler.slice`, the drum rows), 「「{name}」の音が読めなかったので、音色にできませんでした」 (`msg.samplerUnreadable`), 「拍が見つからなかったので、音の頭で切りました」 (`msg.samplerNoBeat`), the step 「音色を変える」 (`setSampler`). 「立ち上がり」 and 「のび」 are `knob.attack` and `knob.release`. | builder:2026-11-29 |
 | Looks | The panel's rows are parameter rows (spec 2), 「並べ方」 three Buttons; the shelf's section is the row of 「あとから入れたもの」; no new color or size. | the developers' decision |
 | Not done | A picture of the sound to drag its ends and its loop on; moving one cut by hand, or a slice's own pitch, level or loop; a clip of notes that plays the slices where they were (the card cites Ableton's "Slice to New MIDI Track"); the pitch of the sound found by itself for 「もとの高さ」; a list of the song's sounds kept when no track plays them; sounds made from a selection of several clips; the AI tools; the command palette's rows for 「音色にする」. | the developers' note |
+
+
+### R2 A harmony
+
+The card: 「歌のクリップから、スケールに沿って 3 度上・3 度下・オクターブのハモリを新しい歌のトラックに作る。「音程を直す」の塊（ノート）をもとにするので、作ったあと 1 音ずつ直せる。コードの帯（E7）があれば、コードの音に寄せる。」 Nothing of it is in the mocks.
+
+| What | Reading or text | Source |
+|---|---|---|
+| Where the part is | A button 「ハモリを作る…」 in the piano roll's right panel of a vocal clip, under 「主旋律にそろえる」; it opens a list of the four kinds. | the card's code list names `VoicePanel.svelte` (「ハモリを作る…」); the list is the developers' decision |
+| 「オクターブ」 | Both ways: 「オクターブ上」 and 「オクターブ下」 (a low voice wants the one, a high voice the other). | the developers' decision (to ask) |
+| What a harmony is in the song | A new vocal track right below, one clip, one take with a new id over the same file; the pitch is fixes of 「音程を直す」 (a third) or the clip's 「半音」 (an octave). No audio is made into a file: the made-sound path of fixed takes plays it, and export and 「クリップをつなげる」 read the same. | the developers' decision (a take never changes; the card: 「作ったあと 1 音ずつ直せる」) |
+| The whole clip | Every blob of the shown take, not the chosen ones. | the developers' decision (to ask) |
+| Onto the key | A blob of the harmony lands on its key exactly; how far the lead was off its key is not copied. | the developers' decision (to ask: the other way is to keep the lead's distance from its key) |
+| The scale with no key in the lane | The piano roll's scale, locked or not (as 「スケールに寄せる」 uses it). There is always one, so no fixed number of semitones is needed. | the developers' decision (the card: 「スケールに沿って」) |
+| A third with a chord | The chord's note 3, 4 or 5 semitones away (a third, else a fourth); the scale's third when the chord has it or has none of them. Never a second from the lead. | the developers' reading of 「コードの音に寄せる」 (to ask) |
+| Which chord | The one that sounds for the most of the blob, not the one a 32nd after its start (E7's rule for notes): a sung note is long and often comes in before the bar. | the developers' decision |
+| Between two keys | More than 30 cents from the nearest key and only the other one is a note of the chord or the scale: the other one. | the developers' decision |
+| Short blobs | Under 120 ms and touching (30 ms) a longer blob: the same move as that one (of two, the one nearer in pitch, else the earlier). | the developers' decision |
+| The new track | Named 「ハモリ」 (「Harmony」 in English), numbered from 2 when the name is taken; the lead's input, no effects, volume 0 dB, not selected, not armed. The clip keeps the lead's name. | the developers' decision (to ask: copying the lead's effects and 「声の音」) |
+| A clip of 「いいとこ取り」 | No harmony: the button is disabled (the voice shown is of one take only). 「クリップをつなげる」 first makes one take of it. | the developers' decision (later work) |
+| Wording from the card | 「ハモリを作る…」 (`voice.harmony`), the step 「ハモリを作る」 (`makeHarmony`), 「3 度上」 (`voice.harmonyThirdAbove`), 「3 度下」 (`voice.harmonyThirdBelow`). | user:2026-11-29 (the proposal card R2) |
+| Wording (to ask) | 「オクターブ上」 (`voice.harmonyOctaveAbove`), 「オクターブ下」 (`voice.harmonyOctaveBelow`), the track's name 「ハモリ」 (`meloet_model::harmony_track_name`). | builder:2026-12-01 |
+| Not done | A sixth or a fifth, a harmony of only the chosen blobs, a second harmony that avoids the first one's notes, a status line after the step, AI tools, the command palette, a harmony of a clip of 「いいとこ取り」, 「音程を寄せる」 of the lead counted when its key is found. Tried on made-up tones only, not on sung takes. | — |

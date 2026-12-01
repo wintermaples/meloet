@@ -75,7 +75,7 @@ Items from rounds 7 and 8 that are still open. Older items that rounds 7 and 8 d
 - Arrange with 192 audio clips: zoom 30.6 ms (waveforms made again on every zoom). While the 192 clips are being made, an 11 ms frame each time the state arrives (cause not known). Making the selected clip while playing with the panel open redraws everything every 0.5 s.
 - Pan and send value text change 15 times a second, not every frame (every frame made the damage cover the whole box on the CPU path). This may not match the spec's "the mixer's value text every frame".
 - **Mixer with 64 tracks and 4 lanes each: 47 to 49 frames a second** (round 7: 56 to 60). Keep "value text every frame" from the spec and win it back by making the fonts lighter: `CSSFontAccessor::isLoading` walks the 123 `@font-face` of IBM Plex Sans JP for each drawn text (about 10 %). Another idea (not taken): 30 Hz only when heavy.
-- Fonts: fewer `@font-face` while keeping the `@fontsource` pieces as they are (expected about 2 ms less busyMs while playing, with no pixel change). See `refs/archive/k7f3-font-trial` and `docs/history/measurements/2026-11-21-round7-step3-fix.md`.
+- Fonts: done in round 14 (G2): IBM Plex Sans JP with fewer unicode-range parts, same files and glyphs (architecture 7, "Fewer unicode-range parts for IBM Plex Sans JP"); `tools/fonts/plex-ranges.mjs` must be run again when @fontsource is raised (`ui/tests/fonts.test.ts` fails otherwise).
 - While playing, the CPU path draws 60 or more frames a second even when the window is hidden or the screen is off. Stop drawing while not seen?
 - WebKit memory in play longer than 2 hours.
 - While dragging a clip's gain, the other clips' waveforms are drawn with the same dB; not yet measured with `tools/measure/webkit-damage.sh`.

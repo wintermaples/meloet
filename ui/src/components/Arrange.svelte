@@ -962,6 +962,9 @@
     };
   }
 
+  /** The width of the play line's box, which reaches back from the line (G.lineReach). Changes only with the zoom, the scale and the tempos. */
+  const lineReach = $derived(G.lineReach(pxPerTick, G.fastestTempo(timeline), metrics.dpr));
+
   // Called every frame while playing. Write only when the value changes in screen pixels (writing even the same value makes the page redo that frame).
   let drawnLine: HTMLElement | null = null;
   let drawnLinePx = NaN;
@@ -1263,8 +1266,7 @@
     if (dx !== 0) {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? metrics.px("size.row") : e.deltaMode === 2 ? viewWidth : 1;
-      const max = G.scrollMax(song.tracks, song.loopRange, transport.position, { pxPerTick, width: viewWidth });
-      scrollTick = G.wheelScroll(view.scrollX, dx * unit, max) / pxPerTick;
+      scrollTick = G.wheelScroll(view.scrollX, dx * unit, scrollRight) / pxPerTick;
       follow = false;
     }
     if (dy !== 0 && wheelRows(dy, e.deltaMode)) e.preventDefault();
@@ -1829,7 +1831,8 @@
   // ---- Horizontal bar ----
 
   let timeBox = $state<HTMLElement>();
-  const scrollRight = $derived(G.scrollMax(song.tracks, song.loopRange, transport.position, { pxPerTick, width: viewWidth }));
+  const lastTick = $derived(G.songEnd(song.tracks, song.loopRange));
+  const scrollRight = $derived(G.scrollMax(lastTick, transport.position, { pxPerTick, width: viewWidth }));
   function barScroll(offset: number): void {
     scrollTick = offset / pxPerTick;
     follow = false;
@@ -1865,7 +1868,7 @@
       <div class="fill" use:glSlot={{ kind: "rects", rects: overviewLines.rects, shiftX: view.scrollX - overviewLines.from }}></div>
       {#if prRange}<div class="fill" use:glSlot={{ kind: "rects", rects: rangeFrame }}></div>
       {:else}<div class="fill" use:glSlot={{ kind: "overview" }}></div>{/if}
-      <div class="play-line" class:rec={lineRec} bind:this={overviewLine}></div>
+      <div class="play-line" class:rec={lineRec} style:--reach="{lineReach}px" bind:this={overviewLine}></div>
     </div>
     <div class="layer">{@render children?.()}</div>
     {#if keysHere}<div class="focus-mark" data-test="arrange-focus-mark"></div>{/if}
@@ -2248,7 +2251,7 @@
           {dragReading.text}
         </div>
       {/if}
-      <div class="play-line" class:rec={lineRec} bind:this={timeLine}></div>
+      <div class="play-line" class:rec={lineRec} style:--reach="{lineReach}px" bind:this={timeLine}></div>
       <div class="layer">{@render children?.()}</div>
     </div>
     {#if keysHere}<div class="focus-mark" data-test="arrange-focus-mark"></div>{/if}
@@ -2644,17 +2647,19 @@
     white-space: nowrap;
     pointer-events: auto;
   }
+  /* The line is the right border of a clear box that reaches back from it (--reach), so its old and new places are one repaint rectangle. */
   .play-line {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 0;
-    width: var(--line-hair);
+    left: calc(var(--line-hair) - var(--reach));
+    width: var(--reach);
+    box-sizing: border-box;
     z-index: 3;
     pointer-events: none;
-    background: var(--color-accent-ink);
+    border-right: var(--line-hair) solid var(--color-accent-ink);
   }
   .play-line.rec {
-    background: var(--color-rec);
+    border-right-color: var(--color-rec);
   }
 </style>

@@ -306,15 +306,53 @@ describe("horizontal scroll and page turning (the owner's decision)", () => {
 
   it("wheel: never left of 0. To the right, until the last thing in the song is in the middle of the screen", () => {
     const tracks = [track(1, [clip(1, 1, 21)])];
-    const max = G.scrollMax(tracks, null, 0, {
-      pxPerTick: 64 / BAR,
-      width: 1000,
-    });
+    const v = { pxPerTick: 64 / BAR, width: 1000 };
+    const max = G.scrollMax(G.songEnd(tracks, null), 0, v);
     expect(max).toBe(20 * 64 - 500);
     expect(G.wheelScroll(100, -300, max)).toBe(0);
     expect(G.wheelScroll(700, 300, max)).toBe(max);
     // if page turning is already ahead, only go back from there.
     expect(G.wheelScroll(2000, 10, max)).toBe(2000);
+    // the play position past the last clip counts too.
+    expect(G.scrollMax(G.songEnd(tracks, null), 30 * BAR, v)).toBe(30 * 64 - 500);
+  });
+
+  it("the song's end: the last clip of any track, or the loop range's end when it is later", () => {
+    const tracks = [track(1, [clip(1, 1, 5), clip(2, 9, 13)]), track(2, [clip(3, 2, 17)])];
+    expect(G.songEnd(tracks, null)).toBe(16 * BAR);
+    expect(G.songEnd(tracks, { start: 0, end: 20 * BAR })).toBe(20 * BAR);
+    expect(G.songEnd([], null)).toBe(0);
+  });
+});
+
+describe("the play line's box (architecture 7: its old and new places are one repaint rectangle)", () => {
+  // 64 px a bar at 120 quarter notes a minute: 32 px a second.
+  it("reaches back as far as the line moves in LINE_REACH_S, at least LINE_REACH_MIN and at most LINE_REACH_MAX px", () => {
+    expect(G.lineReach(64 / BAR, 120, 1)).toBe(G.LINE_REACH_MIN);
+    // 256 px a bar: 240 a minute is 256 px a second, 25.6 px in 0.1 s, rounded up; 300 a minute is 320 px a second.
+    expect(G.lineReach(256 / BAR, 240, 1)).toBe(26);
+    expect(G.lineReach(256 / BAR, 300, 1)).toBe(32);
+    expect(G.lineReach(256 / BAR, 3000, 1)).toBe(G.LINE_REACH_MAX);
+  });
+
+  it("is a whole number of device pixels, and wider than a move of 2 device px between two paints", () => {
+    const reach = G.lineReach(181 / BAR, 133, 1.25);
+    expect(Number.isInteger(Math.round(reach * 1.25 * 1e9) / 1e9)).toBe(true);
+    expect(reach).toBeGreaterThanOrEqual((181 / BAR) * ((133 * TPQ) / 60) * G.LINE_REACH_S);
+    expect(G.lineReach(8 / BAR, 30, 1.25) * 1.25).toBeGreaterThan(2);
+  });
+
+  it("the fastest tempo of the song: the head's or a point's", () => {
+    expect(G.fastestTempo({ tempoBpm: 120, tempoPoints: [] })).toBe(120);
+    expect(
+      G.fastestTempo({
+        tempoBpm: 90,
+        tempoPoints: [
+          { tick: BAR, tempoBpm: 150, ramp: true },
+          { tick: 2 * BAR, tempoBpm: 100, ramp: false },
+        ],
+      }),
+    ).toBe(150);
   });
 });
 

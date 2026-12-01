@@ -7,7 +7,7 @@ import { LiveNotesBook } from "./live";
 import { ReplayGoingBook } from "./replayGoing";
 import { ParamTableBook } from "./paramTable";
 import { PeakStore, songAudioIds, type LevelPeaks } from "./peaks";
-import { connectWith, type Connection, type Handlers, type Transport } from "./session";
+import { connectWith, type ClockSample, type Connection, type Handlers, type Transport } from "./session";
 import { songTakeIds, TakeStore, type TakeNotes } from "./take";
 import { VoiceStore, type Voice } from "./voice";
 import { tauriMeasureEnabled, tauriMeasureReport, tauriTransport, tauriUiScript } from "./tauri";
@@ -294,6 +294,11 @@ export async function post(command: Command): Promise<void> {
 /** `rustMonoUs ≈ performance.now() * 1000 + offset`. */
 export async function clockOffsetUs(): Promise<number> {
   return connected().clockOffsetUs();
+}
+
+/** The clock offset with the round trip it was taken from (key → screen measurement). */
+export async function clockSample(): Promise<ClockSample> {
+  return connected().clockSample();
 }
 
 const inTauri = () => "__TAURI_INTERNALS__" in window;

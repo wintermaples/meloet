@@ -518,7 +518,7 @@ describe("key → screen measurement", () => {
     let now = 100;
     const sent: [string, string][] = [];
     const m = new KeyToScreen({
-      clockOffsetUs: async () => 7_000_000,
+      clockSample: async () => ({ offsetUs: 7_000_000, roundTripMs: 1 }),
       report: async (name, json) => void sent.push([name, json]),
       now: () => now,
     });
@@ -537,6 +537,7 @@ describe("key → screen measurement", () => {
     expect(JSON.parse(sent[0]![1])).toEqual({
       offsetUs: 7_000_000,
       offsetAtMs: 100,
+      offsetRoundTripMs: 1,
       keys: [
         { note: 60, tUs: 7_100_500, recvMs: 100, drawMs: 102 },
         { note: 64, tUs: 7_101_200, recvMs: 101, drawMs: 102 },
@@ -554,10 +555,10 @@ describe("key → screen measurement", () => {
     let fail = true;
     const sent: string[] = [];
     const m = new KeyToScreen({
-      clockOffsetUs: async () => {
+      clockSample: async () => {
         clockCalls += 1;
         if (fail) throw new Error("not connected");
-        return 5;
+        return { offsetUs: 5, roundTripMs: 2 };
       },
       report: async (_, json) => {
         if (fail) throw new Error("no");
@@ -579,6 +580,28 @@ describe("key → screen measurement", () => {
     now = 12000;
     await m.tick();
     expect(clockCalls).toBe(3);
+  });
+  it("keeps the offset of the shortest round trip, since the two clocks do not drift apart", async () => {
+    let now = 0;
+    const samples = [
+      { offsetUs: 1_000, roundTripMs: 3 },
+      { offsetUs: 9_000, roundTripMs: 20 },
+      { offsetUs: 1_200, roundTripMs: 1 },
+      { offsetUs: 1_300, roundTripMs: 1 },
+    ];
+    const m = new KeyToScreen({ clockSample: async () => samples.shift()!, report: async () => {}, now: () => now });
+    const offset = () => JSON.parse(m.json()) as { offsetUs: number; offsetAtMs: number; offsetRoundTripMs: number };
+    await m.tick();
+    expect(offset()).toMatchObject({ offsetUs: 1_000, offsetAtMs: 0, offsetRoundTripMs: 3 });
+    now = 10_000;
+    await m.tick();
+    expect(offset()).toMatchObject({ offsetUs: 1_000, offsetAtMs: 0, offsetRoundTripMs: 3 });
+    now = 20_000;
+    await m.tick();
+    expect(offset()).toMatchObject({ offsetUs: 1_200, offsetAtMs: 20_000, offsetRoundTripMs: 1 });
+    now = 30_000;
+    await m.tick();
+    expect(offset()).toMatchObject({ offsetUs: 1_300, offsetAtMs: 30_000, offsetRoundTripMs: 1 });
   });
 });
 

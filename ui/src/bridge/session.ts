@@ -74,6 +74,8 @@ export interface Connection {
   post(command: Command): Promise<void>;
   /** `rustMonoUs ≈ performance.now() * 1000 + offset`. */
   clockOffsetUs(rounds?: number): Promise<number>;
+  /** The same offset, with the round trip it was taken from. */
+  clockSample(rounds?: number): Promise<ClockSample>;
   rev(): number;
   takeNotes(id: number): Promise<ArrayBuffer>;
   voicePitch(take: number): Promise<ArrayBuffer>;
@@ -82,6 +84,13 @@ export interface Connection {
   historyRows(from: number, to: number): Promise<HistoryRow[]>;
   liveNotes(): Promise<LiveNotesSnapshot>;
   pluginParams(table: number): Promise<ParamTable | null>;
+}
+
+export interface ClockSample {
+  /** `rustMonoUs ≈ performance.now() * 1000 + offsetUs`. */
+  offsetUs: number;
+  /** The shortest round trip of the rounds: the offset is good to half of it. */
+  roundTripMs: number;
 }
 
 export class ProtocolVersionError extends Error {
@@ -187,6 +196,23 @@ export async function connectWith(
     handlers.onTelemetry(telemetry);
   }
 
+  async function clockSample(rounds = 5): Promise<ClockSample> {
+    // The shortest round trip has the least room for the reply to sit anywhere, so its
+    // midpoint is the best guess of when Rust read its clock.
+    let best = Infinity;
+    let offset = 0;
+    for (let i = 0; i < rounds; i++) {
+      const t0 = now();
+      const rustUs = await transport.clock();
+      const t1 = now();
+      if (t1 - t0 < best) {
+        best = t1 - t0;
+        offset = rustUs - ((t0 + t1) / 2) * 1000;
+      }
+    }
+    return { offsetUs: offset, roundTripMs: best };
+  }
+
   // Listen first, then take the whole state: nothing sent in between is lost.
   await transport.subscribe(onMessage, onTelemetry);
   await sync();
@@ -196,22 +222,8 @@ export async function connectWith(
       return (await transport.send(command)).rev;
     },
     post: (command) => transport.post(command),
-    async clockOffsetUs(rounds = 5) {
-      // The shortest round trip has the least room for the reply to sit anywhere, so its
-      // midpoint is the best guess of when Rust read its clock.
-      let best = Infinity;
-      let offset = 0;
-      for (let i = 0; i < rounds; i++) {
-        const t0 = now();
-        const rustUs = await transport.clock();
-        const t1 = now();
-        if (t1 - t0 < best) {
-          best = t1 - t0;
-          offset = rustUs - ((t0 + t1) / 2) * 1000;
-        }
-      }
-      return offset;
-    },
+    clockOffsetUs: async (rounds = 5) => (await clockSample(rounds)).offsetUs,
+    clockSample,
     rev: () => current?.rev ?? 0,
     takeNotes: (id) => transport.takeNotes(id),
     voicePitch: (take) => transport.voicePitch(take),

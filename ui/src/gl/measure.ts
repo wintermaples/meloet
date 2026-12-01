@@ -11,7 +11,8 @@ export interface KeyRecord {
 }
 
 export interface MeasureDeps {
-  clockOffsetUs(): Promise<number>;
+  /** The clock offset and the round trip it was taken from (`clockSample` of the bridge). */
+  clockSample(): Promise<{ offsetUs: number; roundTripMs: number }>;
   report(name: string, json: string): Promise<void>;
   now(): number;
 }
@@ -27,6 +28,10 @@ export class KeyToScreen {
   /** `rustUs ≈ ms * 1000 + offsetUs` for recvMs and drawMs. Null until the clocks are compared. */
   private offsetUs: number | null = null;
   private offsetAtMs = -Infinity;
+  /** Both clocks are CLOCK_MONOTONIC, so the offset does not move: a later sample replaces it
+   * only when its round trip is as short (a busy page holds one way of a round trip longer). */
+  private roundTripMs = Infinity;
+  private comparedAtMs = -Infinity;
   private sent = 0;
   private timer = 0;
 
@@ -54,15 +59,25 @@ export class KeyToScreen {
   }
 
   json(): string {
-    return JSON.stringify({ offsetUs: this.offsetUs, offsetAtMs: this.offsetAtMs, keys: this.keys });
+    return JSON.stringify({
+      offsetUs: this.offsetUs,
+      offsetAtMs: this.offsetAtMs,
+      offsetRoundTripMs: this.offsetUs === null ? null : this.roundTripMs,
+      keys: this.keys,
+    });
   }
 
   async tick(): Promise<void> {
     const now = this.deps.now();
-    if (now - this.offsetAtMs >= CLOCK_EVERY_MS) {
+    if (now - this.comparedAtMs >= CLOCK_EVERY_MS) {
       try {
-        this.offsetUs = await this.deps.clockOffsetUs();
-        this.offsetAtMs = now;
+        const sample = await this.deps.clockSample();
+        this.comparedAtMs = now;
+        if (sample.roundTripMs <= this.roundTripMs) {
+          this.offsetUs = sample.offsetUs;
+          this.offsetAtMs = now;
+          this.roundTripMs = sample.roundTripMs;
+        }
       } catch {
         // Not connected yet; the next tick tries again.
       }

@@ -3925,6 +3925,38 @@ export const texts = {
   "msg.clashNoSlot": e("{track} にはエフェクトを入れる空きがありません", "builder:2026-12-01", { track: "ベース" }),
   // round 14 M12 (to ask)
   "msg.clashCannotDuck": e("音の流れが輪になるので、{track} をこの音でへこませることはできません", "builder:2026-12-01", { track: "ベース" }),
+  // round 14 R9: the words of the proposal card the owner chose (its title, its text: 「お手本」; its mock: 「歌い直しリスト ・ 2 歌」,
+  // 「3 行に気になる所があります」, 「5 小節」, 「入りが 60 ms おそい」, 「音が割れた（1 か所）」, 「ここを録り直す」).
+  "retake.title": e("歌い直しリスト ・ {track}", "user:2026-11-29", { track: "2 歌" }),
+  "retake.summary": e("{count} 行に気になる所があります", "user:2026-11-29", { count: "3" }),
+  "retake.bar": e("{bar} 小節", "user:2026-11-29", { bar: "5" }),
+  "retake.late": e("入りが {ms} ms おそい", "user:2026-11-29", { ms: "60" }),
+  "retake.clipped": e("音が割れた（{count} か所）", "user:2026-11-29", { count: "1" }),
+  "retake.redo": e("ここを録り直す", "user:2026-11-29"),
+  "retake.guide": e("お手本", "user:2026-11-29"),
+  "retake.open": e("歌い直しリスト", "user:2026-11-29"),
+  // round 14 R9 (to ask): the card's 「「とど」が 40 セント低い」 names the sung syllable, which meloet does not know; the guide's note instead.
+  "retake.offLow": e("{note} が {cents} セント低い", "builder:2026-12-01", { note: "E4", cents: "40" }),
+  // round 14 R9 (to ask)
+  "retake.offHigh": e("{note} が {cents} セント高い", "builder:2026-12-01", { note: "E4", cents: "40" }),
+  // round 14 R9 (to ask)
+  "retake.more": e("（ほか {count} か所）", "builder:2026-12-01", { count: "2" }),
+  // round 14 R9 (to ask)
+  "retake.allGood": e("歌った {count} 行に気になる所はありません", "builder:2026-12-01", { count: "8" }),
+  // round 14 R9 (to ask)
+  "retake.listening": e("声をしらべています", "builder:2026-12-01"),
+  // round 14 R9 (to ask)
+  "retake.noLyrics": e("歌詞の帯に行がないので、行ごとに分けられません", "builder:2026-12-01"),
+  // round 14 R9 (to ask)
+  "retake.nothingSung": e("歌詞のある所に、まだ歌がありません", "builder:2026-12-01"),
+  // round 14 R9 (to ask)
+  "retake.noGuide": e("お手本がないので、音の割れだけを見ています", "builder:2026-12-01"),
+  // round 14 R9 (to ask)
+  "retake.guideAuto": e("自動", "builder:2026-12-01"),
+  // round 14 R9 (to ask)
+  "retake.guideAutoWith": e("自動（{track}）", "builder:2026-12-01", { track: "1 ピアノ" }),
+  // round 14 R9 (to ask)
+  "retake.guideOff": e("なし", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

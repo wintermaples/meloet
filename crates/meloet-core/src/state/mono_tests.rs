@@ -83,6 +83,7 @@ fn the_analysis_works_what_the_screen_shows() {
         loudness,
         tuner: None,
         reference: false,
+        ..Wants::default()
     };
     assert_eq!(m.analysis_wants(), wants(true, false));
     cmd(&mut m, Command::ToggleBand { band: Band::Mixer });

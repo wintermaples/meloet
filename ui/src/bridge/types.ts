@@ -423,3 +423,12 @@ export {
   CLASH_SOME,
   CLASH_STRONG,
 } from "./generated/r14m12";
+// Round 14 R9: the guide for singing and 「歌い直しリスト」.
+export type { GuideChoice } from "./generated/GuideChoice";
+export type { RetakeLate } from "./generated/RetakeLate";
+export type { RetakeOff } from "./generated/RetakeOff";
+export type { RetakeRow } from "./generated/RetakeRow";
+export type { RetakeState } from "./generated/RetakeState";
+export type { RetakeView } from "./generated/RetakeView";
+export type { SingGuideView } from "./generated/SingGuideView";
+export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./generated/r14r9";

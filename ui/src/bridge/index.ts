@@ -68,6 +68,8 @@ export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./typ
 export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./types";
 // round 14 F3
 export { TEMPLATE_NAME_MAX } from "./types";
+// round 14 R9
+export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./types";
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type MicPitch, type Telemetry, type TransportReading } from "./telemetry";
 export { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type TakeNotes } from "./take";

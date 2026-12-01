@@ -616,6 +616,7 @@ pub(super) fn mic_meters(shared: &Shared) -> (Vec<meloet_protocol::MicMeter>, bo
                 clipped: left.1 || right.1,
                 stereo: of.len() == 2,
                 pitch: None,
+                pitch_ago_ms: None,
             }
         })
         .collect();

@@ -746,6 +746,9 @@ pub struct Play {
     // round 14 F3
     /// The templates of the PC (`crate::templates`).
     templates: crate::templates::Templates,
+    // round 14 R9
+    /// 「お手本」 and 「歌い直しリスト」 (`play/retake.rs`).
+    retake: retake::RetakeBook,
 }
 
 impl Play {
@@ -829,6 +832,7 @@ impl Play {
             sections: sections::SectionSide::default(),
             eq: eq::EqSide::default(),
             templates: Default::default(),
+            retake: retake::RetakeBook::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -1954,6 +1958,7 @@ impl Play {
         // the keys on top of them. The step is the keys' when there are keys.
         let mut unused = unused;
         let (mut edit, mut pick, mut shown) = (None, None, None);
+        let sung_on = vocals.first().map(|v| v.track);
         if !vocals.is_empty() {
             let files: Vec<String> = vocals.iter().map(|v| v.audio.file.clone()).collect();
             let added = match rec.window() {
@@ -1964,6 +1969,7 @@ impl Play {
                 Ok((e, added)) => {
                     pick = added.first().map(|a| a.clip);
                     edit = Some(e);
+                    self.retake_after_recording(sung_on);
                 }
                 Err(_) => unused.extend(files),
             }
@@ -3297,6 +3303,8 @@ mod keycomp;
 mod groove;
 // round 14 M12
 pub(crate) mod clash;
+// round 14 R9
+pub(crate) mod retake;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

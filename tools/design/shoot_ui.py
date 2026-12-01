@@ -288,6 +288,10 @@ BOARDS = {
     "r14R8Median": None,
     "r14R8Pick": None,
     "r14R8Taken": None,
+    # Round 14 R9: 「歌い直しリスト」 open over the piano roll of a vocal clip with the guide's notes behind it; the guide line
+    # while the song plays.
+    "r14R9": None,
+    "r14R9Line": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -1109,6 +1113,8 @@ CLICKS = {
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),
     "r14R4": ("r14R4", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, "js:" + PRESS_BLOB)),
     "r14R2": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-harmony"]')),
+    "r14R9": ("r14R9", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
+    "r14R9Line": ("r14R9Line", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, "js:await new Promise((r) => setTimeout(r, 1200));")),
     "patternMenuOff": ("pianoRoll", ('mouse:document.querySelector(\'[data-test="pr-pattern-open"]\')',
                                      "js:await new Promise((r) => setTimeout(r, 900));")),
     # R8-Shelf84: folds every heading but 「ピアノ ・ 鍵盤」 and 「ギター」.
@@ -1326,6 +1332,8 @@ ONLY = {
     "r14R8Median": [(1280, 800, 100)],
     "r14R8Pick": [(1280, 800, 100)],
     "r14R8Taken": [(1280, 800, 100)],
+    "r14R9": [(1280, 800, 100), (1920, 1080, 125)],
+    "r14R9Line": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

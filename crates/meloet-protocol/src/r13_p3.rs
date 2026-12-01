@@ -126,6 +126,7 @@ mod tests {
                     note: 69,
                     cents: -12,
                 }),
+                pitch_ago_ms: None,
             }],
             folder_peaks: vec![[0.75, 0.5]],
             spectrum: std::array::from_fn(|i| (200 - i * 5) as u8),

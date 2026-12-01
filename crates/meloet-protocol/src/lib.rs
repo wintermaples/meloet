@@ -87,6 +87,8 @@ mod r14_e1;
 mod r14_m10_match;
 // round 14 M12
 mod r14_m12;
+// round 14 R9
+mod r14_r9;
 
 use serde::{Deserialize, Serialize};
 
@@ -187,11 +189,16 @@ pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
+// round 14 R9
 pub use r14_r5::{
     EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
     LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
 };
 pub use r14_r8::{TakeCompareView, TakePairView};
+pub use r14_r9::{
+    GuideChoice, RETAKE_LATE_MS, RETAKE_OFF_CENTS, RetakeLate, RetakeOff, RetakeRow, RetakeState,
+    RetakeView, SingGuideView,
+};
 pub use r14_unadd::{AddedFileRef, UnaddAskView, UnaddView};
 pub use r14_x3::{
     MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
@@ -2829,6 +2836,25 @@ pub enum Command {
         band: u8,
         fix: ClashFix,
     },
+    // round 14 R9: the guide for singing and 「歌い直しリスト」 (`r14_r9`). None is a step.
+    /// 「お手本」 (`WorkspaceView::sing_guide`): not part of the song, kept while it is open.
+    SetSingGuide {
+        guide: GuideChoice,
+    },
+    /// Opens 「歌い直しリスト」 of a vocal track (`WorkspaceView::retake`); nothing for another
+    /// track.
+    OpenRetakeList {
+        track: u32,
+    },
+    CloseRetakeList,
+    /// A line of the list: 「録音の範囲」 becomes the line and 「パンチ」 is on, the play line
+    /// goes to the head of the bar before the line's bar, the list's track is selected, and
+    /// the song plays (`record: false`) or records (`true`). Nothing while counting in or
+    /// recording, or for a line not on the list.
+    RetakeLine {
+        line: u32,
+        record: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4165,6 +4191,11 @@ pub struct WorkspaceView {
     /// 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
     /// line (`Telemetry::eq_spectrum`).
     pub eq_spectrum: bool,
+    // round 14 R9
+    /// 「お手本」, the guide melody for singing.
+    pub sing_guide: SingGuideView,
+    /// 「歌い直しリスト」, while it is open.
+    pub retake: Option<RetakeView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

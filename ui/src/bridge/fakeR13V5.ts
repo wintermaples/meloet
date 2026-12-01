@@ -11,7 +11,7 @@ import { encodeVoice, type Voice, type VoiceBlob } from "./voice";
 const HOP = 480;
 
 /** The notes of the made-up line: steps of C major around A3, as (seconds, MIDI note, cents sung off). */
-const LINE: readonly (readonly [number, number, number])[] = [
+export const LINE: readonly (readonly [number, number, number])[] = [
   [0.7, 57, -18],
   [0.5, 60, 12],
   [0.9, 62, -32],
@@ -22,7 +22,7 @@ const LINE: readonly (readonly [number, number, number])[] = [
   [1.3, 57, 10],
 ];
 /** Silence between two notes of the line, in seconds, every third note. */
-const BREATH = 0.25;
+export const BREATH = 0.25;
 
 /** What the fake keeps of a take: its audio's frames, and the fixes by the blob's first frame. */
 interface FakeFixes {

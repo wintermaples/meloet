@@ -40,6 +40,8 @@ pub mod ties;
 pub mod time;
 pub mod timeline;
 pub mod voice;
+// round 14 R9
+pub mod retake;
 
 pub use arp::{ARP_GATE_PERCENT, ARP_KEYS_MAX, ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape};
 pub use arrange::{ClipEdge, ClipEdited, ClipsSplit};
@@ -128,6 +130,11 @@ pub use tempo_map::{Beat, MeterAt, MeterChange, TempoMap, TempoPoint, Timeline, 
 pub use ties::{KnobTarget, KnobTie};
 pub use time::{Meter, TICKS_PER_QUARTER, Tempo, TickRange};
 pub use voice::{VoiceChoice, VoicePreset};
+// round 14 R9
+pub use retake::{
+    GuideNote, LateEntry, LineMarks, LineSpan, PitchOff, Sung, SungPoint, auto_guide, guide_notes,
+    line_marks, line_spans, melody_height, pick_melody,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackId(pub u32);

@@ -11,6 +11,8 @@
      「ハモリを作る…」 (round 14 R2) opens a list of 「3 度上」, 「3 度下」, 「オクターブ上」 and 「オクターブ下」; a pick sends one makeHarmony
      for the whole clip (no blob has to be chosen). 「使えない」 until the voice is found, while counting in or recording, and
      for a clip of 「いいとこ取り」.
+     「お手本」 (round 14 R9) is the list of the guide melody (setSingGuide; not part of the song): 「自動（1 ピアノ）」, 「なし」, the
+     keys tracks; 「歌い直しリスト」 opens the list of the clip's track (openRetakeList, RetakeBox.svelte).
      The heading and its count are drawn by the band part (PianoRoll.svelte). -->
 <script lang="ts">
   import type { HarmonyKind, PitchMethod } from "../../bridge";
@@ -20,6 +22,7 @@
   import { t } from "../../text";
   import { gridTick, mapOf, meterAtOf } from "../../time/bars";
   import ChoiceMenu from "../ChoiceMenu.svelte";
+  import { guideLabel, guideRows, guideValue } from "../retake/retake";
   import { gridTicks } from "./geom";
   import PercentSlider from "./PercentSlider.svelte";
   import { sendFix, voice } from "./voice.svelte";
@@ -105,6 +108,19 @@
     if (view && harmonyUsable) send({ type: "makeHarmony", clip: view.clip, take: view.take, kind });
   }
 
+  // ---- 「お手本」 and 「歌い直しリスト」 (round 14 R9) ----
+
+  const guide = $derived(app.workspace.singGuide);
+  const guideMenu = $derived(guideRows(guide, app.song.tracks));
+  /** The vocal track of the shown clip. */
+  const clipTrack = $derived(app.song.tracks.find((tr) => tr.clips.some((c) => c.id === voice.view?.clip)) ?? null);
+
+  function pickGuide(value: string): void {
+    closeMenu();
+    const choice = guideMenu.find((r) => r.value === value)?.choice;
+    if (choice && value !== guideValue(guide.choice)) send({ type: "setSingGuide", guide: choice });
+  }
+
   // ---- 「作り方」 ----
 
   const methodUsable = $derived(voice.view !== null && !songBusy(app));
@@ -115,12 +131,13 @@
     { value: "psola" as PitchMethod, label: METHOD_LABELS.psola, usable: voice.view?.psola ?? false },
     { value: "stretch" as PitchMethod, label: METHOD_LABELS.stretch },
   ]);
-  /** Which list is open: 「作り方」, 「主旋律」 or 「ハモリを作る…」. */
-  let open = $state<"method" | "lead" | "harmony" | null>(null);
+  /** Which list is open: 「作り方」, 「主旋律」, 「ハモリを作る…」 or 「お手本」. */
+  let open = $state<"method" | "lead" | "harmony" | "guide" | null>(null);
   let methodButton = $state<HTMLButtonElement>();
   let leadButton = $state<HTMLButtonElement>();
   let harmonyButton = $state<HTMLButtonElement>();
-  const opener = () => (open === "lead" ? leadButton : open === "harmony" ? harmonyButton : methodButton);
+  let guideButton = $state<HTMLButtonElement>();
+  const opener = () => (open === "lead" ? leadButton : open === "harmony" ? harmonyButton : open === "guide" ? guideButton : methodButton);
   let popup = $state<HTMLElement>();
   let place = $state<{ right: number; top: number | null; bottom: number | null; maxHeight: number }>({ right: 0, top: null, bottom: null, maxHeight: 0 });
 
@@ -156,7 +173,7 @@
   }
 
   $effect(() => {
-    if (!methodUsable || (open === "harmony" && !harmonyUsable)) open = null;
+    if ((!methodUsable && open !== "guide") || (open === "harmony" && !harmonyUsable)) open = null;
   });
 
   $effect(() => {
@@ -255,6 +272,22 @@
       }}>{t("voice.harmony")}</button
     >
   </div>
+  <div class="rw">
+    <span class="m-lbl grow">{t("retake.guide")}</span>
+    <button
+      class="m-plain m-hi pick"
+      aria-haspopup="menu"
+      aria-expanded={open === "guide"}
+      data-test="voice-guide"
+      bind:this={guideButton}
+      onclick={() => (open = open === "guide" ? null : "guide")}>{guideLabel(guide, app.song.tracks)}</button
+    >
+  </div>
+  <div class="buttons">
+    <button class="m-btn" aria-disabled={!clipTrack} data-test="voice-retake" onclick={() => clipTrack && send({ type: "openRetakeList", track: clipTrack.id })}
+      >{t("retake.open")}</button
+    >
+  </div>
   {#if chosen.length === 0 && voice.view?.state === "ready"}
     <div class="hint m-lbl">{t("voice.hint")}</div>
     <div class="hint m-lbl">{t("voice.hintTime")}</div>
@@ -273,6 +306,14 @@
   >
     {#if open === "harmony"}
       <ChoiceMenu heading={null} label={t("voice.harmony")} rows={harmonyRows} onpick={pickHarmony} test="voice-harmony-menu" />
+    {:else if open === "guide"}
+      <ChoiceMenu
+        heading={t("retake.guide")}
+        rows={guideMenu.map((r) => ({ value: r.value, label: r.label }))}
+        selected={guideValue(guide.choice)}
+        onpick={pickGuide}
+        test="voice-guide-menu"
+      />
     {:else if open === "lead"}
       <ChoiceMenu heading={t("voice.lead")} rows={leadRows} selected={lead?.track ?? null} onpick={pickLead} test="voice-lead-menu" />
     {:else}

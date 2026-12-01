@@ -512,6 +512,7 @@ pub(super) fn sample_state() -> AppState {
             picked_favorite: None,
             material: None,
             samplers: Vec::new(),
+            unadd: Default::default(),
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -1595,7 +1596,8 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": [], "pickedFavorite": null, "material": null, "samplers": []})
+               "notYet": [], "pickedFavorite": null, "material": null, "samplers": [],
+               "unadd": {"notNow": [], "ask": null}})
     );
     assert_eq!(
         v["state"]["library"],

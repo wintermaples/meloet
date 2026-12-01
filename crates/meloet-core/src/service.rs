@@ -3822,6 +3822,7 @@ impl Worker {
                         self.audio.sf2.load(key, rate);
                     }
                     Effect::DropSf2(key) => self.audio.sf2.let_go(&key),
+                    Effect::RemoveSf2(file) => self.audio.sf2.remove(&file),
                     Effect::LoadPiece(key) => match &mut self.audio.samplers {
                         Some(samplers) => samplers.load(key),
                         None => inputs.push_back(Input::PieceUnreadable(key)),

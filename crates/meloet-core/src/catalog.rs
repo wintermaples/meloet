@@ -192,6 +192,23 @@ impl Catalog {
         }
     }
 
+    // round 14: removing sounds added later
+    /// The names of the added files, in the order of the shelf.
+    pub fn sf2_files(&self) -> impl Iterator<Item = &str> {
+        self.sf2.iter().map(|f| f.file.as_str())
+    }
+
+    /// The file was removed: it leaves the shelf and the stars. Returns whether the stars
+    /// changed.
+    pub fn sf2_removed(&mut self, file: &str) -> bool {
+        self.sf2.retain(|f| f.file != file);
+        self.opened_sf2.take_if(|f| f == file);
+        let stars = &mut self.shelf.favorite_sounds;
+        let before = stars.len();
+        stars.retain(|s| !matches!(s, SoundRef::Sf2 { file: f, .. } if f == file));
+        stars.len() != before
+    }
+
     // ---- plugins ----
 
     /// Takes in what the scan knows now: the rows are made anew.

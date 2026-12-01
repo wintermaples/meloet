@@ -522,6 +522,7 @@ impl Play {
             picked_favorite: self.picked_favorite(),
             material,
             samplers: self.samplers_view(),
+            unadd: Default::default(),
         }
     }
 

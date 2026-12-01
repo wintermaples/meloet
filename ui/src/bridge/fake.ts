@@ -31,6 +31,7 @@ import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUr
 import { reduceTuner } from "./fakeV9";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
 import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
+import { reduceUnadd } from "./fakeR14Unadd";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
@@ -511,6 +512,7 @@ function closedShelf(): ShelfView {
     pickedFavorite: null,
     material: null,
     samplers: [],
+    unadd: { notNow: [], ask: null },
   };
 }
 
@@ -2571,6 +2573,37 @@ SCENES.missingSf2 = {
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Missing", file: FLUID, tracks: 2 }),
+  meters: QUIET,
+};
+// Not from a mock (round 14, removing sounds added later): two tracks use presets of FluidR3_GM.sf2, and 「FluidR3_GM.sf2 を外す」 was chosen:
+// the dialog names them. unaddRemoved: after 「外す」.
+function unaddSong(s: AppState): void {
+  bandSong(s, BAND_TRACKS.slice(0, 4));
+  const preset = (program: number, name: string): Partial<TrackView> => ({
+    instrument: "sine",
+    sound: { kind: "sf2", file: FLUID, bank: 0, program, name, family: "guitar" },
+  });
+  Object.assign(s.song.tracks[0]!, preset(27, "Clean Guitar"), { name: "ギター" });
+  Object.assign(s.song.tracks[3]!, preset(24, "Nylon String Guitar"), { name: "ギター 2" });
+  shelfOpen(s, {}, { ...emptyLibrary(), sf2: fullLibrary().sf2 });
+  s.song.loopOn = false;
+}
+SCENES.unaddAsk = {
+  setup(s) {
+    unaddSong(s);
+    s.shelf.unadd = { notNow: [], ask: { file: { kind: "sf2", file: FLUID }, tracks: [s.song.tracks[0]!.id, s.song.tracks[3]!.id] } };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+SCENES.unaddRemoved = {
+  setup(s) {
+    unaddSong(s);
+    for (const i of [0, 3]) s.song.tracks[i]!.standIn = "sf2Missing";
+    shelfOpen(s, { missing: [{ kind: "sf2", file: FLUID, tracks: 2 }] }, emptyLibrary());
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "addedFileRemoved", name: FLUID, tracks: 2 }),
   meters: QUIET,
 };
 // Not from a mock (spec 6 「プラグインが見つからない」): the song uses a plugin instrument and a plugin effect this PC
@@ -7025,6 +7058,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??
+        reduceUnadd(state, command) ??
         reduceMidiImport(state, command) ??
         reduceMaterials(state, command) ??
         reduceShortcuts(state, command) ??

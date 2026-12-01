@@ -76,6 +76,8 @@ mod r14_e4;
 mod r14_k1;
 // round 14 M5
 mod r14_m5;
+// round 14: removing sounds added later
+mod r14_unadd;
 
 use serde::{Deserialize, Serialize};
 
@@ -172,6 +174,7 @@ pub use r14_r5::{
     EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
     LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
 };
+pub use r14_unadd::{AddedFileRef, UnaddAskView, UnaddView};
 pub use r14_x3::{
     MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
     MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
@@ -2667,6 +2670,25 @@ pub enum Command {
     SetEqSpectrum {
         on: bool,
     },
+    // round 14: removing sounds added later (`r14_unadd`). None is a step: the files are
+    // the PC's, not the song's.
+    /// 「（名前）を外す」 of the right-click menu of an added file's heading in the shelf, or of
+    /// a row under it. When the open song uses the file, `UnaddView::ask` is put up first;
+    /// else it is removed at once: meloet's copy is deleted (never the file it was copied
+    /// from), it leaves the shelf and the stars, and the status line says
+    /// `StatusMessage::AddedFileRemoved`. Tracks that use it go on as a song whose file is
+    /// not found (`MissingView`, `StandIn`); the song is not changed. Nothing for a file in
+    /// `UnaddView::not_now`, or one the shelf does not have.
+    RemoveAddedFile {
+        file: AddedFileRef,
+    },
+    /// 「外す」 (Enter) of the dialog: removes `file` as above. Nothing when the dialog is not
+    /// up for that file, or the file is in `UnaddView::not_now` by now (the dialog stays).
+    ConfirmRemoveAddedFile {
+        file: AddedFileRef,
+    },
+    /// 「やめる」 of the dialog, and Esc (`Back` puts it away first).
+    CancelRemoveAddedFile,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3708,6 +3730,10 @@ pub struct ShelfView {
     /// tracks. Picked by `SoundRef::Sampler`.
     #[serde(default)]
     pub samplers: Vec<SamplerView>,
+    // round 14: removing sounds added later
+    /// 「（名前）を外す」 of the added files.
+    #[serde(default)]
+    pub unadd: UnaddView,
 }
 
 /// What Enter does in the shelf.
@@ -5336,6 +5362,13 @@ pub enum StatusMessage {
     },
     /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
     SamplerNoBeat,
+    // round 14: removing sounds added later
+    /// `Command::RemoveAddedFile` removed the file of this name; `tracks` tracks of the open
+    /// song used it and sound as the sine wave now.
+    AddedFileRemoved {
+        name: String,
+        tracks: u32,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

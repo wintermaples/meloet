@@ -38,6 +38,7 @@
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import SongDialog from "./components/SongDialog.svelte";
   import MidiAskDialog from "./components/MidiAskDialog.svelte";
+  import UnaddDialog from "./components/UnaddDialog.svelte";
   import SoundHint from "./components/SoundHint.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import Transport from "./components/Transport.svelte";
@@ -110,6 +111,11 @@
   {#if state.workspace.midiAsk}
     <div class="dialog">
       <MidiAskDialog />
+    </div>
+  {/if}
+  {#if state.shelf.unadd.ask}
+    <div class="dialog">
+      <UnaddDialog />
     </div>
   {/if}
   {#if state.workspace.latencyDialog}

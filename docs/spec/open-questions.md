@@ -91,3 +91,13 @@ Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 
 - **O2**: 「にごり n」 after the sustain in the CC tab row; not in menus or the palette.
 - **E12**: the toggle between 「三連符」 and the scale lock; the range is the loop range (30 s at most); speeds 100–50 %; focus 300 Hz / 200 Hz–3 kHz.
 - **Removing added sounds**: a single plugin cannot be hidden from the shelf (only its whole place) — wanted? 「外す」 is right-click only; names shown as file names (「Upright.sfz を外す」).
+
+## B-104: round 14, X7 and wave 5 (2026-12-02)
+
+Readings in [chapter 7](7-readings.md), A-33; architecture 27-36 to 27-40. Made-up texts are `builder:2026-12-02` "(to ask)". The default answer is what was built.
+
+- **X7 pack**: a folder, not one file. SF2 and SFZ files that this PC lacks are added to the library by themselves when a pack opens — or ask first? ❄ on a packed track plays the packed sound and stops the plugin without asking it. Returns, the master and vocal tracks get no insurance.
+- **AI3 proposals**: when the song changes, waiting proposals are kept with a "stale" mark and come back with undo (or drop them at once?). Taking parts closes all proposals. 「えらんだ {count} つ」 (the card's words) reads 「10 つ」 at ten and more — use 「個」? No per-part description from the AI (counts instead) — add an argument for the AI to describe parts? Not heard while comparing: new tracks, instrument swaps, effects not in the song, mutes, outputs — new tracks are the most wanted next.
+- **N7 AI help record**: a fourth mark 「自分が作って AI が直した」 besides the card's three. A single value belongs to whoever set it last (AI then person = both). Notes the AI copies count as the AI's. The disclosure is a text file beside the export, not audio tags. The box is in the File menu after 「箱に詰める…」.
+- **AI4 point for the AI**: a snapshot of the selection (not live), only the latest one; no mark on screen of what is shown.
+- **AI1 tools**: 44 tools (144 in all). Not made: warp, vocal timing (R4), clip level (R5), choosing the reference file.

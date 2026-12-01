@@ -36,6 +36,7 @@ fn with_clip(bars: u64) -> Doc {
         length: BAR,
         key: 60,
         velocity: 100,
+        made: crate::Made::Person,
     };
     let written =
         notes::write_notes(&doc, WriteAt::Track(TrackId(1)), &[note(0), note(bars - 1)]).unwrap();

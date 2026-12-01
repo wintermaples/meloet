@@ -25,6 +25,7 @@ pub(crate) fn song_with_notes(name: &str, notes: u64) -> Song {
                 length: 100,
                 key: 36 + (i % 60) as u8,
                 velocity: 1 + (i % 127) as u8,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new().into(),

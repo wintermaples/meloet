@@ -174,6 +174,7 @@ fn notes(keys: &[u8], step: u64, length: u64) -> NewTake {
             key,
             velocity: 70 + ((i * 7) % 50) as u8,
             from: None,
+            made: meloet_model::Made::New,
         })
         .collect();
     NewTake {

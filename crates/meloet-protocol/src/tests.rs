@@ -668,6 +668,7 @@ pub(super) fn sample_state() -> AppState {
         },
         materials: MaterialsView::default(),
         clash: None,
+        ai_help: AiHelpView::default(),
     }
 }
 
@@ -739,6 +740,7 @@ fn sample_take() -> TakeNotes {
                 key: 60,
                 velocity: 100,
                 from: Some(0x0E0F_1011),
+                made: 0,
             },
             TakeNote {
                 start: 0x0506_0708,
@@ -746,6 +748,7 @@ fn sample_take() -> TakeNotes {
                 key: 127,
                 velocity: 1,
                 from: None,
+                made: 0,
             },
         ],
         controls: vec![
@@ -3331,6 +3334,7 @@ fn change_section_names_match_state_keys() {
         Change::Status(state.status.clone()),
         Change::Materials(state.materials.clone()),
         Change::Clash(state.clash.clone()),
+        Change::AiHelp(state.ai_help.clone()),
     ];
     assert_eq!(all.len(), v.as_object().unwrap().len());
     for change in all {

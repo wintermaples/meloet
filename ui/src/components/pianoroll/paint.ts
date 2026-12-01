@@ -5,6 +5,7 @@
 // The original position while dragging is an accent border. Both borders are drawn after the notes so notes do not hide them (docs/history/design-notes.ja.md B-64).
 
 import type { ControlKind, LiveNote, MusicalScale } from "../../bridge";
+import { MADE_AI, MADE_PERSON } from "../../bridge/types";
 import type { ColorName } from "../../design/tokens";
 import type { Batch } from "../../gl/batch";
 import { rgb, type Rgb } from "../../gl/color";
@@ -68,6 +69,8 @@ export interface RollPicture {
   picked?: ReadonlySet<number> | null;
   /** Round 14 E12: the notes the ear-copy desk found, under the notes (ear.ts). */
   ear?: EarPicture | null;
+  /** Round 14 N7: 「ピアノロールに印を出す」 is on: the notes the AI link had a hand in get a small mark (`TakeNotes.mades`). */
+  made?: boolean;
 }
 
 const FRAME: ColorName = "color.gray.7";
@@ -183,6 +186,21 @@ function lookFill(look: NoteLook): Rgb {
   return [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t, b[2] + (a[2] - b[2]) * t];
 }
 
+/**
+ * Round 14 N7: the mark of a note the AI link had a hand in, a square twice the note's edge wide in the upper right corner inside the
+ * frame: gray.10 for a note as the AI link wrote it, gray.7 for one both changed; accent.ink on a selected note, whose face is gray.10.
+ * Not on a face too narrow or too low to hold it clear of the edge.
+ */
+export function paintMadeMark(out: Batch, x0: number, y0: number, x1: number, y1: number, edge: number, made: number, selected: boolean): void {
+  if (made === MADE_PERSON) return;
+  const side = Math.max(2 * HAIR, 2 * edge);
+  const b = x1 - 2 * HAIR;
+  const top = y0 + 2 * HAIR;
+  if (b - side < x0 + edge + HAIR || top + side > y1 - HAIR) return;
+  const color: ColorName = selected ? "color.accent.ink" : made === MADE_AI ? "color.gray.10" : "color.gray.7";
+  out.rect(b - side, top, b, top + side, rgb(color));
+}
+
 /** A face with, for ordinary and selected notes, a line.hair accent.ink frame inside its edge. */
 function face(out: Batch, x0: number, y0: number, x1: number, y1: number, look: NoteLook): void {
   out.rect(x0, y0, x1, y1, lookFill(look));
@@ -266,6 +284,7 @@ function paintDrumRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Array |
       const look: NoteLook = mark === 4 ? FRAME : mark === 3 || (sel && sel[i]) ? "selected" : n.take.velocities[i]!;
       if (typeof look === "number" && p.diff?.goes?.[i]) goingFace(out, q.x0, q.y0, q.x1, q.y1, look);
       else face(out, q.x0, q.y0, q.x1, q.y1, look);
+      if (p.made && look !== FRAME) paintMadeMark(out, q.x0, q.y0, q.x1, q.y1, 0, n.take.mades?.[i] ?? MADE_PERSON, look === "selected");
     });
   }
   if (n && p.origin) {
@@ -377,6 +396,10 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
       const look: NoteLook = mark === 4 ? FRAME : mark === 3 || (sel && sel[i]) ? "selected" : n.take.velocities[i]!;
       if (typeof look === "number" && p.diff?.goes?.[i]) paintGoingNote(out, x0, x1, y, noteH, edge, look);
       else paintNote(out, x0, x1, y, noteH, edge, look);
+      if (p.made && look !== FRAME) {
+        const a = Math.round(x0) + HAIR;
+        paintMadeMark(out, a, y, Math.max(a + HAIR, Math.round(x1) - HAIR), y + noteH, edge, n.take.mades?.[i] ?? MADE_PERSON, look === "selected");
+      }
     });
   }
 

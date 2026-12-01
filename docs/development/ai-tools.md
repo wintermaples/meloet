@@ -261,6 +261,14 @@ Example:
 
 Track arguments that take ids, `changed: true` on success, and "no change" as a success: `delete_track`, `rename_track`, `move_track`, `set_instrument`, `set_volume`, `set_pan`, `set_send`, `set_mute`, `set_solo`, `insert_effect`, `replace_effect`, `remove_effect`, `move_effect`, `bypass_effect`, `add_lane`, `delete_lane`, `write_automation`, `move_automation`, `delete_automation`, `render_audio`, `render_note`, `import_audio`, `add_track`, `song_overview`, `get_notes`, `get_mixer`.
 
+## Round 14 N7: the AI help record
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `get_ai_record` (new; read only) | none | `{notes, vocal_clips, lyric_lines, automation_lanes, effects}` each `{person, ai, ai_then_person, person_then_ai}`; `values_set_by_ai: [{kind: "volume" \| "pan" \| "send" \| "effect_value" \| "sound" \| "tempo" \| "meter", effect, ai, ai_then_person}]`; `tracks: [{track, track_id, name, vocal, notes, clips, automation_lanes}]`; `note_en`, `note_ja` (the note an export can write) |
+
+meloet marks every step these tools make as made by AI (`docs/architecture.md` 27-40); the marks cannot be set through the link.
+
 ## Tools not changed in round 11
 
 Apart from `changed: true` on a successful write: `list_sounds`, `delete_notes`, `rename_clip`, `set_tempo`, `add_marker`, `undo`, `add_vocal_track`, `delete_clips`, `move_clips`, `duplicate_clips`, `split_clip`, `join_clips`, `switch_take`, `set_clip`, `set_clip_stretch`, `move_notes`, `resize_notes`, `set_note_length`, `set_velocity`, `quantize_notes`, `unquantize_notes`, `set_meter`, `delete_meter_change`, `delete_tempo_change`, `set_tempo_ramp`, `move_marker`, `rename_marker`, `delete_marker`, `set_loop`, `set_loop_on`, `save_song`, `save_song_as`, `open_song`, `new_song`, `export_song`, `list_instruments`, `get_clip_audio`.

@@ -377,6 +377,7 @@ pub fn import_edit(
                 key: n.key.min(127),
                 velocity: n.velocity.clamp(1, 127),
                 from: None,
+                made: meloet_model::Made::New,
             })
             .collect();
         let Some(end) = notes.iter().map(|n| n.start + n.length).max() else {

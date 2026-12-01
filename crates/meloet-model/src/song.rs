@@ -14,6 +14,7 @@ use crate::folders::{Folder, FolderId};
 use crate::groove::GrooveBook;
 use crate::knobs::SoundKnobs;
 use crate::lyrics::Lyric;
+use crate::made::{Made, MadeBook};
 use crate::mix_snapshots::MixSnapshot;
 use crate::mixer::{self, Channel, OutTo, Returns, Sends, SendsPre};
 use crate::monitor::MonitorFx;
@@ -39,13 +40,17 @@ pub struct Note {
     pub length: u64,
     pub key: u8,
     pub velocity: u8,
+    // round 14 N7
+    /// Who made it (`crate::made`). A note made from another keeps its mark; one that comes
+    /// from no other note starts as [`Made::New`].
+    pub made: Made,
     /// The note of the take's origin this one came from. `None` for a note written, copied or
     /// pasted, and in a take with no origin.
     pub from: Option<OriginIndex>,
 }
 
 /// The index of a note in the origin take. Kept as index + 1, so that `Option<OriginIndex>`
-/// takes 4 bytes and a note 24.
+/// takes 4 bytes and a note, with its `made` in what was padding, 24.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OriginIndex(NonZeroU32);
 
@@ -411,6 +416,10 @@ pub struct Doc {
     // round 14 E1
     /// The grooves kept in the song and the track marked 「ノリの親」 (`crate::groove`).
     pub grooves: Arc<GrooveBook>,
+    // round 14 N7
+    /// What the AI link made or changed, besides the notes, which carry their own marks
+    /// (`crate::made`).
+    pub made: Arc<MadeBook>,
 }
 
 impl Doc {
@@ -459,6 +468,7 @@ impl Doc {
             frozen: Arc::default(),
             mix_snapshots: Arc::default(),
             grooves: Arc::default(),
+            made: Arc::default(),
         }
     }
 

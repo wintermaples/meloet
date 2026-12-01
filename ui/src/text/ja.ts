@@ -4251,6 +4251,47 @@ export const texts = {
   "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "builder:2026-12-01", {
     mb: "1200",
   }),
+  // round 14 N7: the name on the proposal card, in 「ファイル」 under 「ほかのソフトへ渡す…」, and the title of its box.
+  "menu.aiRecord": e("AI の手伝いの記録…", "user:2026-11-29"),
+  "aiRecord.title": e("AI の手伝いの記録", "user:2026-11-29"),
+  // round 14 N7 (to ask): the box. The words of the card's picture where it has them.
+  "aiRecord.marks": e("ピアノロールに印を出す", "builder:2026-12-02"),
+  "aiRecord.notes": e("ノート {count} 個：{who}", "builder:2026-12-02", { count: "96", who: "自分 60、AI が書いた 24" }),
+  "aiRecord.clips": e("クリップ {count} 個：{who}", "builder:2026-12-02", { count: "3", who: "ぜんぶ自分" }),
+  "aiRecord.lyrics": e("歌詞 {count} 行：{who}", "builder:2026-12-02", { count: "12", who: "ぜんぶ自分" }),
+  "aiRecord.notesNone": e("ノートはありません", "builder:2026-12-02"),
+  "aiRecord.clipsNone": e("クリップはありません", "builder:2026-12-02"),
+  "aiRecord.lyricsNone": e("歌詞はありません", "builder:2026-12-02"),
+  "aiRecord.lyricsName": e("歌詞", "builder:2026-12-02"),
+  "aiRecord.allMine": e("ぜんぶ自分", "builder:2026-12-02"),
+  "aiRecord.mine": e("自分 {count}", "builder:2026-12-02", { count: "60" }),
+  "aiRecord.ai": e("AI が書いた {count}", "builder:2026-12-02", { count: "24" }),
+  "aiRecord.aiEdited": e("AI が書いて自分が直した {count}", "builder:2026-12-02", { count: "12" }),
+  "aiRecord.personAiEdited": e("自分が作って AI が直した {count}", "builder:2026-12-02", { count: "2" }),
+  "aiRecord.clipAi": e("AI が入れた {count}", "builder:2026-12-02", { count: "1" }),
+  "aiRecord.clipAiEdited": e("AI が入れて自分が直した {count}", "builder:2026-12-02", { count: "1" }),
+  "aiRecord.clipPersonAiEdited": e("自分が録って AI が直した {count}", "builder:2026-12-02", { count: "1" }),
+  "aiRecord.share": e("自分で作った割合 {percent} %", "builder:2026-12-02", { percent: "92" }),
+  "aiRecord.settings": e("ミキサーと設定", "builder:2026-12-02"),
+  "aiRecord.values": e("AI が決めた値 {count} 個（{what}）", "builder:2026-12-02", { count: "6", what: "EQ 4 バンド 3、コンプレッサー 2、センド 1" }),
+  "aiRecord.valueOf": e("{name} {count}", "builder:2026-12-02", { name: "センド", count: "1" }),
+  "aiRecord.valuesNone": e("AI が決めた値はありません", "builder:2026-12-02"),
+  "aiRecord.valuesEdited": e("そのうち、自分が直した値 {count} 個", "builder:2026-12-02", { count: "1" }),
+  "aiRecord.value.volume": e("音量", "builder:2026-12-02"),
+  "aiRecord.value.pan": e("パン", "builder:2026-12-02"),
+  "aiRecord.value.send": e("センド", "builder:2026-12-02"),
+  "aiRecord.value.instrument": e("音色", "builder:2026-12-02"),
+  "aiRecord.value.tempo": e("テンポ", "builder:2026-12-02"),
+  "aiRecord.value.meter": e("拍子", "builder:2026-12-02"),
+  "aiRecord.effects": e("AI が入れたエフェクト {count} 個", "builder:2026-12-02", { count: "1" }),
+  "aiRecord.lanes": e("AI が書いたオートメーション {count} 本", "builder:2026-12-02", { count: "1" }),
+  "aiRecord.noteHead": e("申告の文（書き出しと一緒に置けるテキスト）", "builder:2026-12-02"),
+  "aiRecord.foot": e(
+    "棒は「自分で作った割合」です。AI が書いた物は、自分が直しても「AI が書いて自分が直した」として残ります。",
+    "builder:2026-12-02",
+  ),
+  // round 14 N7 (to ask): 「くわしく」 of the export dialog, under 「実時間で書き出す」.
+  "export.aiNote": e("AI の使い方の申告も書く", "builder:2026-12-02"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

@@ -46,6 +46,7 @@ fn notes_from(rng: &mut Rng, count: u64, length: u64) -> Vec<Note> {
             length: 1 + rng.below(400),
             key: 30 + rng.below(60) as u8,
             velocity: 1 + rng.below(127) as u8,
+            made: meloet_model::Made::Person,
         })
         .map(|n| Note {
             length: n.length.min(length - n.start),
@@ -403,6 +404,7 @@ fn random_edits_undo_and_redo_come_back_to_the_same_songs() {
                         length: rng.below(2000),
                         key: rng.below(128) as u8,
                         velocity: rng.below(128) as u8,
+                        made: meloet_model::Made::Person,
                     };
                     p.add_note(Some(take), note, e);
                 }
@@ -661,6 +663,7 @@ fn two_notes() -> Play {
                 length: 100,
                 key: 60,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             },
             Note {
                 from: None,
@@ -668,6 +671,7 @@ fn two_notes() -> Play {
                 length: 100,
                 key: 64,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             },
         ],
         controls: Vec::new(),
@@ -1456,6 +1460,7 @@ fn edited_takes_and_settings_come_back_from_the_file() {
             length: 50,
             key: 72,
             velocity: 30,
+            made: meloet_model::Made::Person,
         },
         e,
     );
@@ -1477,6 +1482,7 @@ fn edited_takes_and_settings_come_back_from_the_file() {
             length: 50,
             key: 72,
             velocity: 30,
+            made: meloet_model::Made::Person,
         },
         e,
     );
@@ -1691,6 +1697,7 @@ fn trimmed_clip() -> (Play, u32) {
                 length: 100,
                 key: 60 + i as u8,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new(),
@@ -1969,6 +1976,7 @@ fn notes_out_of_the_clip_grow_it_in_one_step() {
         length: Q / 2,
         key: 67,
         velocity: 90,
+        made: meloet_model::Made::Person,
     };
     assert_eq!(p.add_note(Some(t0), note, e), None);
     assert_eq!(clip_range(&p), (BAR, 3 * BAR));

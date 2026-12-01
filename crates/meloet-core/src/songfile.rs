@@ -144,6 +144,13 @@ struct DocFile {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     grooves: Option<serde_json::Value>,
+    /// Round 14 N7 (`r14_n7.rs`): who made what, left out when all is the person's.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    made: Vec<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -1284,6 +1291,13 @@ struct TakeFile {
     /// A quantized take: the recorded take it was made from, and how it was quantized.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<OriginFile>,
+    /// Round 14 N7 (`r14_n7.rs`): the notes that are not the person's alone.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    made: Vec<serde_json::Value>,
 }
 
 /// `[start, length, key, velocity]`, and the index of the note in the origin take when it came
@@ -1653,6 +1667,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
             frozen: freeze::frozen_file(doc),
             mix_snapshots: r14_m10::snapshots_file(doc),
             grooves: r14_e1::grooves_file(doc),
+            made: r14_n7::made_file(doc),
         },
         takes,
         audio_takes,
@@ -1942,6 +1957,7 @@ fn take_file(take: &Take) -> TakeFile {
             groove: r14_e1::choice_file(&o.settings),
             habit: o.settings.keep_habit,
         }),
+        made: r14_n7::note_marks_file(take),
     }
 }
 
@@ -2190,6 +2206,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     let frozen_file = std::mem::take(&mut d.frozen);
     let mix_snapshot_file = std::mem::take(&mut d.mix_snapshots);
     let groove_file = d.grooves.take();
+    let made_file = std::mem::take(&mut d.made);
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -2256,6 +2273,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         frozen: Arc::default(),
         mix_snapshots: Arc::default(),
         grooves: Arc::default(),
+        made: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -2301,6 +2319,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     freeze::frozen_of(frozen_file, &mut doc);
     doc.mix_snapshots = Arc::new(r14_m10::snapshots_of(mix_snapshot_file, &doc));
     doc.grooves = Arc::new(r14_e1::grooves_of(groove_file, &doc));
+    doc.made = Arc::new(r14_n7::made_of(made_file, &doc));
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2344,7 +2363,7 @@ fn to_song(file: SongFile) -> Option<Song> {
 
 fn to_take(t: TakeFile, origin: Option<TakeOrigin>) -> Option<Take> {
     let from_len = origin.as_ref().map_or(0, |o| o.take.notes.len());
-    let notes = t
+    let mut notes = t
         .notes
         .into_iter()
         .map(|n| {
@@ -2362,9 +2381,11 @@ fn to_take(t: TakeFile, origin: Option<TakeOrigin>) -> Option<Take> {
                 key,
                 velocity,
                 from,
+                made: meloet_model::Made::Person,
             })
         })
         .collect::<Option<Vec<_>>>()?;
+    r14_n7::put_note_marks(&mut notes, t.made);
     let controls = t
         .controls
         .into_iter()
@@ -2596,6 +2617,10 @@ mod r14_e1_tests;
 #[cfg(test)]
 mod r14_e11_tests;
 mod r14_r5;
+// round 14 N7
+mod r14_n7;
+#[cfg(test)]
+mod r14_n7_tests;
 // round 14 M5
 #[cfg(test)]
 mod r14_m5_tests;

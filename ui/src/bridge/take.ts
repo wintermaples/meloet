@@ -26,6 +26,8 @@ export interface TakeNotes {
   velocities: Uint8Array;
   /** The index of the note of the origin take each note came from; NO_FROM for none. */
   froms: Uint32Array;
+  /** Round 14 N7: who made each note (MADE_PERSON and the others, generated/r14n7.ts). Left out: every note is the person's. */
+  mades?: Uint8Array;
   /** In order of tick. */
   controlTicks: Uint32Array;
   /** CONTROL_CC or CONTROL_PITCH_BEND. */
@@ -59,6 +61,7 @@ export function decodeTake(data: ArrayBuffer | ArrayBufferView): TakeNotes {
     keys: new Uint8Array(n),
     velocities: new Uint8Array(n),
     froms: new Uint32Array(n),
+    mades: new Uint8Array(n),
     controlTicks: new Uint32Array(m),
     controlKinds: new Uint8Array(m),
     controlNumbers: new Uint8Array(m),
@@ -69,6 +72,7 @@ export function decodeTake(data: ArrayBuffer | ArrayBufferView): TakeNotes {
     take.lengths[i] = view.getUint32(p + 4, true);
     take.keys[i] = view.getUint8(p + 8);
     take.velocities[i] = view.getUint8(p + 9);
+    take.mades![i] = view.getUint8(p + 10);
     take.froms[i] = view.getUint32(p + 12, true);
   }
   for (let i = 0, p = TAKE_HEADER_LEN + TAKE_NOTE_LEN * n; i < m; i++, p += CONTROL_LEN) {

@@ -24,6 +24,7 @@ fn song() -> (Song, GrooveId) {
         key: 60,
         velocity,
         from: None,
+        made: meloet_model::Made::Person,
     };
     let take = NewTake {
         origin: 0,

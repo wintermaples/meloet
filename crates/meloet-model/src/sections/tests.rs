@@ -36,6 +36,7 @@ fn note(start: u64, length: u64, key: u8) -> Note {
         length,
         key,
         velocity: 80,
+        made: crate::Made::Person,
     }
 }
 

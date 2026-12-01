@@ -76,6 +76,7 @@ fn piano_and_bass() -> Song {
             key: 60,
             velocity: 100,
             from: None,
+            made: meloet_model::Made::Person,
         }],
         controls: Vec::new(),
     };

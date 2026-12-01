@@ -24,6 +24,7 @@ fn song() -> (Model, ClipId) {
             key: 60,
             velocity: 100,
             from: None,
+            made: meloet_model::Made::Person,
         })
         .collect();
     notes.sort_by_key(|n| n.start);

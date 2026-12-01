@@ -30,6 +30,8 @@ mod unadd;
 mod mix_match;
 // round 14 M12
 mod clash;
+// round 14 N7
+mod aihelp;
 // round 14 X6
 mod sfz;
 // round 14 F5
@@ -706,6 +708,15 @@ pub enum Effect {
     OpenUrl(String),
     /// Open this file with the PC's own app for it.
     OpenFile(PathBuf),
+    // round 14 N7
+    /// Write the note on the use of AI beside what an export wrote
+    /// ([`crate::aihelp::note_path`]), off the core thread. Nothing is answered.
+    WriteAiNote {
+        shown: PathBuf,
+        several: bool,
+        language: meloet_model::Language,
+        text: String,
+    },
     /// Look for a new version of meloet, off the core thread. Answer with
     /// [`Input::NewVersion`] when there is one.
     CheckUpdates,
@@ -1150,6 +1161,8 @@ pub struct Model {
     unadd: unadd::UnaddSide,
     // round 14 M12
     clash: clash::ClashSide,
+    // round 14 N7
+    ai_help: aihelp::AiHelpSide,
     // round 14 E12
     ear: earcopy::EarSide,
     // round 14 X2
@@ -1301,6 +1314,7 @@ impl Model {
             eq_spectrum: settings.eq_spectrum,
             unadd: unadd::UnaddSide::default(),
             clash: clash::ClashSide::default(),
+            ai_help: aihelp::AiHelpSide::default(),
             ear: earcopy::EarSide::default(),
             outside: outside::OutsideSide::new(settings.midi_clock.clone()),
         };
@@ -1819,7 +1833,10 @@ impl Model {
                     && !self.mix_match_news(&news, &mut effects)
                     && !self.clash_export_news(&news)
                 {
+                    let was_done = self.export.exported().is_some();
                     self.export_news(news);
+                    // round 14 N7
+                    self.ai_note_beside_export(was_done, &mut effects);
                 }
             }
             Input::BounceBusy { job } => self.bounce_refused(job),
@@ -2692,6 +2709,7 @@ impl Model {
                     length,
                     key,
                     velocity,
+                    made: meloet_model::Made::New,
                 };
                 self.notice = self.play.add_note(take, note, effects);
             }
@@ -3499,6 +3517,10 @@ impl Model {
             Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
             Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
             Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
+            // round 14 N7
+            Command::OpenAiRecord => self.open_ai_record(),
+            Command::CloseAiRecord => self.close_ai_record(),
+            Command::SetAiNoteOnExport { on } => self.set_ai_note_on_export(on),
             // round 14 M12
             Command::ShowClash { track } => self.show_clash(track, effects),
             Command::CloseClash => self.close_clash(effects),
@@ -4207,6 +4229,7 @@ impl Model {
             status: StatusView { message: status },
             materials: self.materials_view(),
             clash: self.clash_view(),
+            ai_help: self.ai_help_view(),
         }
     }
 

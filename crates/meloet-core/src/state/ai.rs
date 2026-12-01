@@ -204,7 +204,15 @@ impl Model {
     }
 
     pub(super) fn ai_ask(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) {
-        let answer = match ask {
+        // Round 14 N7: every step an ask makes is the AI link's.
+        self.play.set_author(meloet_model::Author::Ai);
+        let answer = self.ai_answer(ask, effects);
+        self.play.set_author(meloet_model::Author::Person);
+        self.ai.answer = Some(answer);
+    }
+
+    fn ai_answer(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) -> AiAnswer {
+        match ask {
             AiAsk::PluginParams { place } => match self.play.ai_params(place, effects) {
                 Ok(params) => AiAnswer::Params(params),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -237,8 +245,12 @@ impl Model {
                 Ok(done) => AiAnswer::Done(Box::new(done)),
                 Err(refused) => AiAnswer::Refused(refused),
             },
-        };
-        self.ai.answer = Some(answer);
+        }
+    }
+
+    /// The audio side brings files in under `bringing` for the AI link.
+    pub(super) fn ai_brings(&self, bringing: u64) -> bool {
+        self.ai.imports.iter().any(|(b, _)| *b == bringing)
     }
 
     /// A save, an open or a file brought in for the AI link ended.
@@ -1076,6 +1088,7 @@ fn note_doc(
         key,
         velocity,
         from: None,
+        made: meloet_model::Made::New,
     };
     let written =
         notes::write_notes(&base, WriteAt::Track(id), &[note]).map_err(|_| AiRefusal::BadNote)?;
@@ -1203,6 +1216,7 @@ mod tests {
             key,
             velocity: 90,
             from: None,
+            made: meloet_model::Made::Person,
         }
     }
 

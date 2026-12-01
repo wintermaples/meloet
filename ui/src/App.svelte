@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import AboutDialog from "./components/about/AboutDialog.svelte";
+  import AiRecordBox from "./components/airecord/AiRecordBox.svelte";
   import { about } from "./components/about/about.svelte";
   import KeyListDialog from "./components/keylist/KeyListDialog.svelte";
   import { keyList } from "./components/keylist/keyList.svelte";
@@ -150,6 +151,11 @@
   {#if keyList.open}
     <div class="dialog">
       <KeyListDialog />
+    </div>
+  {/if}
+  {#if state.aiHelp.record}
+    <div class="dialog">
+      <AiRecordBox />
     </div>
   {/if}
   {#if state.plugins.stoppedOpen}

@@ -28,6 +28,7 @@ fn take(origin: u64, length: u64, key: u8) -> NewTake {
             length: 1,
             key,
             velocity: 64,
+            made: crate::Made::Person,
         }],
         controls: Vec::new(),
     }

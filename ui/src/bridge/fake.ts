@@ -44,6 +44,7 @@ import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSamp
 import { FAKE_OUT_PORTS, fakeOutsideTrack, reduceOutside } from "./fakeR14X2";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
 import { fakeClash, reduceClash } from "./fakeR14M12";
+import { fakeAiRecord, reduceAiHelp } from "./fakeR14N7";
 import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeR14X4";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
@@ -829,6 +830,7 @@ export function fakeState(): AppState {
     status: { message: NEW_SONG },
     materials: { folders: [], items: [], scanning: false, cut: false },
     clash: null,
+    aiHelp: { record: null, noteOnExport: false },
   };
 }
 
@@ -982,7 +984,7 @@ export interface FakeTake {
   /** The take a quantized take was made from. */
   origin?: number;
   /** `from`: the index of the note of the origin take it came from. */
-  notes: { start: number; length: number; key: number; velocity: number; from?: number }[];
+  notes: { start: number; length: number; key: number; velocity: number; from?: number; made?: number }[];
   /** In order of tick. `number` 0 for pitch bend. */
   controls?: { tick: number; kind: typeof CONTROL_CC | typeof CONTROL_PITCH_BEND; number: number; value: number }[];
 }
@@ -1041,6 +1043,7 @@ export function encodeTake(t: FakeTake): ArrayBuffer {
     v.setUint32(p + 4, n.length, true);
     v.setUint8(p + 8, n.key);
     v.setUint8(p + 9, n.velocity);
+    v.setUint8(p + 10, n.made ?? 0);
     v.setUint32(p + 12, n.from ?? NO_FROM, true);
   });
   controls.forEach((c, i) => {
@@ -5622,6 +5625,29 @@ function earSong(s: AppState, playing: boolean, range: boolean): void {
 SCENES.r14E12 = { setup: (s) => earSong(s, false, true), bands: ["pianoRoll"], meters: QUIET };
 SCENES.r14E12Playing = { setup: (s) => earSong(s, true, true), bands: ["pianoRoll"], meters: QUIET };
 SCENES.r14E12NoRange = { setup: (s) => earSong(s, false, false), bands: ["pianoRoll"], meters: QUIET };
+// Round 14 N7 (no mock; the proposal card): the six tracks of R7-Arrange6 with 「AI の手伝いの記録」 open.
+SCENES.r14N7 = {
+  setup(s) {
+    bandSong(s);
+    s.aiHelp = { record: fakeAiRecord(s), noteOnExport: false };
+  },
+  meters: QUIET,
+};
+// The piano roll of A-PianoRoll with a take whose notes carry marks: every third one as the AI link wrote it, some changed by both.
+const N7_TAKE = 881;
+SCENES.r14N7Roll = {
+  setup(s) {
+    pianoRollSong(s);
+    const from = FAKE_TAKES.get(QUANTIZED_TAKE)!;
+    const notes = from.notes.map((n, i) => ({ ...n, from: undefined, made: i % 3 === 1 ? 1 : i % 5 === 0 ? 2 : 0 }));
+    FAKE_TAKES.set(N7_TAKE, { id: N7_TAKE, length: from.length, notes });
+    s.song.tracks[0]!.clips = [fakeClip(10, "イントロ", 1, 5, 1, [N7_TAKE])];
+    s.pianoRoll = { ...pianoRollView(N7_TAKE, false), selectedNotes: [] };
+    s.aiHelp = { record: fakeAiRecord(s), noteOnExport: false };
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -7538,6 +7564,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceRound7(state, command, vocalMemo) ??
         reduceRound6(state, command, historyRows) ??
         reduceClash(state, command) ??
+        reduceAiHelp(state, command) ??
         reduce(state, bands, rest, command, clipboard, nowUs());
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;

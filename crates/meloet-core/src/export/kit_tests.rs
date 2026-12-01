@@ -80,6 +80,7 @@ fn song(crash_ticks: u64, others: bool) -> Doc {
         key,
         velocity: 100,
         from: None,
+        made: meloet_model::Made::Person,
     };
     let mut notes = vec![note(0, CRASH, crash_ticks)];
     if others {

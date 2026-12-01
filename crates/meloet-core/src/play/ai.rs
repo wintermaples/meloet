@@ -137,6 +137,23 @@ impl Play {
         self.state == meloet_protocol::TransportState::CountIn
     }
 
+    // round 14 N7
+    /// The steps made inside `f` come from the AI link: what they make or change is marked
+    /// as its (`meloet_model::made`). Every way a change of the AI link, or one the person
+    /// accepts from it, becomes a step goes through here.
+    pub(crate) fn by_ai<R>(&mut self, f: impl FnOnce(&mut Play) -> R) -> R {
+        let was = self.history.author();
+        self.history.set_author(meloet_model::Author::Ai);
+        let out = f(self);
+        self.history.set_author(was);
+        out
+    }
+
+    /// Whose the steps made from now on are; [`Play::by_ai`] where a closure will do.
+    pub(crate) fn set_author(&mut self, author: meloet_model::Author) {
+        self.history.set_author(author);
+    }
+
     /// The song, and the place in its history: another value once anyone has changed the
     /// song, undone or redone a step, or put another song in its place.
     pub(crate) fn ai_place(&self) -> (u32, u64) {
@@ -734,6 +751,7 @@ impl Play {
                         key: n.key as u8,
                         velocity: n.velocity,
                         from: None,
+                        made: meloet_model::Made::New,
                     });
                 }
             }

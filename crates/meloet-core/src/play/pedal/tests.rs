@@ -35,6 +35,7 @@ fn song(lane: bool) -> (Model, ClipId) {
                 key,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             })
         })
         .collect();

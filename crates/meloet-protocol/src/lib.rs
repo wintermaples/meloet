@@ -104,6 +104,8 @@ mod r14_o2;
 mod r14_e12;
 // round 14 X4
 mod r14_x4;
+// round 14 N7
+mod r14_n7;
 
 use serde::{Deserialize, Serialize};
 
@@ -214,6 +216,10 @@ pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
 pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
 // round 14 R9
+pub use r14_n7::{
+    AiCounts, AiHelpView, AiRecordTrack, AiRecordView, AiValueGroup, AiValueKind, MADE_AI,
+    MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED,
+};
 pub use r14_r5::{
     EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
     LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
@@ -3017,6 +3023,14 @@ pub enum Command {
     /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
     /// while an export runs.
     OpenHandoff,
+    // round 14 N7 (`crate::r14_n7`). None is a step.
+    /// 「AI の手伝いの記録…」: its box opens (`AiHelpView::record`).
+    OpenAiRecord,
+    CloseAiRecord,
+    /// 「AI の使い方の申告も書く」 of the export dialog.
+    SetAiNoteOnExport {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3468,6 +3482,9 @@ pub struct AppState {
     // round 14 M12
     /// The clash map of one track. Not part of the song.
     pub clash: Option<ClashView>,
+    // round 14 N7
+    /// 「AI の手伝いの記録」 and the note beside an export. Not part of the song.
+    pub ai_help: AiHelpView,
 }
 
 impl AppState {
@@ -3555,6 +3572,9 @@ impl AppState {
         if old.clash != new.clash {
             out.push(Change::Clash(new.clash.clone()));
         }
+        if old.ai_help != new.ai_help {
+            out.push(Change::AiHelp(new.ai_help.clone()));
+        }
         out
     }
 
@@ -3588,6 +3608,7 @@ impl AppState {
             Change::Status(v) => self.status = v,
             Change::Materials(v) => self.materials = v,
             Change::Clash(v) => self.clash = v,
+            Change::AiHelp(v) => self.ai_help = v,
         }
     }
 }
@@ -5931,6 +5952,8 @@ pub enum Change {
     Materials(MaterialsView),
     // round 14 M12
     Clash(Option<ClashView>),
+    // round 14 N7
+    AiHelp(AiHelpView),
 }
 
 /// Things sent the moment they arrive.

@@ -39,6 +39,7 @@ fn song() -> Doc {
             key: 60,
             velocity: 100,
             from: None,
+            made: crate::Made::Person,
         }],
         controls: Vec::new(),
     };

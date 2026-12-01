@@ -20,6 +20,7 @@ pub mod instrument;
 pub mod keys_in;
 pub mod knobs;
 pub mod lyrics;
+pub mod made;
 pub mod mix_snapshots;
 pub mod mixer;
 pub mod monitor;
@@ -113,6 +114,7 @@ pub use instrument::{
 pub use keys_in::{KeysArmError, KeysArmed, KeysIn, MAX_ARMED_KEYS};
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobs, knob_usable};
 pub use lyrics::{LAST_LINE_BARS, LYRIC_CHARS_MAX, Lyric, LyricId};
+pub use made::{Author, Made, MadeBook, Thing};
 pub use mixer::{
     Bus, Channel, Gain, INSERT_SLOTS, Insert, InsertId, Inserts, MAX_RETURNS, NO_SENDS, OutTo, Pan,
     PluginChange, PluginPlace, Return, Returns, Sends, SendsPre, StripId,

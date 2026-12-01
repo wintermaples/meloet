@@ -44,6 +44,7 @@ fn full_track() -> (Doc, InsertId, InsertId) {
             key: 60,
             velocity: 100,
             from: None,
+            made: crate::Made::Person,
         }],
         controls: Vec::new(),
     };

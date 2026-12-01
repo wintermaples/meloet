@@ -242,6 +242,7 @@ fn three_clips() -> (Play, ClipId, ClipId, ClipId) {
                 length: 100,
                 key,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             }],
             controls: Vec::new(),
         };

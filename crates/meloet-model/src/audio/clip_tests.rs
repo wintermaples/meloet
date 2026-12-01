@@ -81,6 +81,7 @@ fn a_vocal_clip_takes_no_notes() {
         key: 60,
         velocity: 100,
         from: None,
+        made: crate::Made::Person,
     };
     assert_eq!(
         write_note(doc, WriteAt::Clip(ClipId(10)), note).unwrap_err(),

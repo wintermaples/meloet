@@ -71,6 +71,7 @@ fn take(origin: u64, notes: usize) -> NewTake {
                 length: 5,
                 key: 60,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new(),

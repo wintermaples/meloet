@@ -24,6 +24,7 @@ fn the_habit_setting_comes_back() {
             key: 60,
             velocity: 100,
             from: None,
+            made: meloet_model::Made::Person,
         }],
         controls: Vec::new(),
     };

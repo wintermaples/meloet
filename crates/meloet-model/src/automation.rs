@@ -23,7 +23,7 @@ use crate::{InstrumentRef, TickRange, TrackId};
 
 /// Where a lane lives: on a track, or on the master, which has one of its volume only. The
 /// returns have no lanes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LaneHome {
     Track(TrackId),
     Master,
@@ -45,7 +45,7 @@ impl LaneHome {
 }
 
 /// What a lane moves. The master's lane moves its fader ([`AutoTarget::Volume`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AutoTarget {
     /// The fader.
     Volume,

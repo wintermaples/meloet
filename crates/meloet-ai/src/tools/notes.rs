@@ -146,6 +146,7 @@ pub(super) fn notes_in(
             key,
             velocity,
             from: None,
+            made: meloet_model::Made::New,
         });
     }
     Ok(notes)

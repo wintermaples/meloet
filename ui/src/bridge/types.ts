@@ -437,6 +437,14 @@ export {
   CLASH_SOME,
   CLASH_STRONG,
 } from "./generated/r14m12";
+// Round 14 N7: the AI help record.
+export type { AiCounts } from "./generated/AiCounts";
+export type { AiHelpView } from "./generated/AiHelpView";
+export type { AiRecordTrack } from "./generated/AiRecordTrack";
+export type { AiRecordView } from "./generated/AiRecordView";
+export type { AiValueGroup } from "./generated/AiValueGroup";
+export type { AiValueKind } from "./generated/AiValueKind";
+export { MADE_AI, MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED } from "./generated/r14n7";
 // Round 14 R9: the guide for singing and 「歌い直しリスト」.
 export type { GuideChoice } from "./generated/GuideChoice";
 export type { RetakeLate } from "./generated/RetakeLate";

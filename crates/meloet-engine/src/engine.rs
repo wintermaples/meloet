@@ -2057,6 +2057,10 @@ pub struct Engine {
     watch_strip: Option<MixStrip>,
     // round 14 X2
     clock_out: ClockOut,
+    /// A track that gives nothing in a stretch skips what would only multiply or add zeros,
+    /// and the slots that silence would not change (docs/architecture.md 27-1). Off only in
+    /// tests that compare.
+    skip_silence: bool,
 }
 
 impl Engine {
@@ -2182,6 +2186,7 @@ impl Engine {
             listen_trim: Ramp::at(1.0),
             watch_strip: None,
             clock_out: ClockOut::new(clock_out_tx),
+            skip_silence: true,
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -2242,6 +2247,12 @@ impl Engine {
         self.tracks[self.high..audition]
             .iter()
             .all(Track::is_pristine)
+    }
+
+    /// For tests that compare: every track and slot runs through silence as well.
+    #[doc(hidden)]
+    pub fn run_silence(&mut self) {
+        self.skip_silence = false;
     }
 
     /// What goes out is no longer cut to ±1.0: for an export, which counts the places over
@@ -4168,6 +4179,7 @@ impl Engine {
                 key_sources: self.key_sources,
                 key_silence: &self.key_silence,
                 listen: &mut self.listen,
+                skip_silence: self.skip_silence,
             };
             let audition = self.tracks.len() - 1;
             for &i in self.order.iter() {
@@ -4213,8 +4225,8 @@ impl Engine {
                 keys: Keys::NONE,
                 listen: Some(&mut self.listen),
             };
-            strip.inserts(&mut io, &mut self.retired_effects, None);
-            let (peak, finite) = strip.level(io.left, io.right);
+            strip.inserts(&mut io, &mut self.retired_effects, None, false);
+            let (peak, finite) = strip.level(io.left, io.right, false);
             if !finite {
                 continue;
             }
@@ -4271,8 +4283,8 @@ impl Engine {
                 keys: Keys::NONE,
                 listen: Some(&mut self.listen),
             };
-            strip.inserts(&mut io, &mut self.retired_effects, None);
-            let (peak, finite) = strip.level(io.left, io.right);
+            strip.inserts(&mut io, &mut self.retired_effects, None, false);
+            let (peak, finite) = strip.level(io.left, io.right, false);
             if !finite {
                 continue;
             }
@@ -4301,7 +4313,7 @@ impl Engine {
             listen: Some(&mut self.listen),
         };
         self.master_strip
-            .inserts(&mut io, &mut self.retired_effects, None);
+            .inserts(&mut io, &mut self.retired_effects, None, false);
         let limited = self.master_strip.limiting_db();
         if let Some(db) = limited {
             raise(&self.meters.master_reduction, db);
@@ -4458,7 +4470,7 @@ impl MasterAuto {
                 let (gain, pan) = strip.hand();
                 strip.steer_level(gain, pan, ramp);
             }
-            strip.level(left, right);
+            strip.level(left, right, false);
             return;
         };
         self.steered = true;
@@ -4471,11 +4483,11 @@ impl MasterAuto {
             let frames = to - from;
             let (gain, pan) = set.level(tick, frames, ramp as f32, strip.hand());
             strip.steer_level(gain, pan, frames as u32);
-            strip.level(&mut left[from..to], &mut right[from..to]);
+            strip.level(&mut left[from..to], &mut right[from..to], false);
             from = to;
         }
         if from < left.len() {
-            strip.level(&mut left[from..], &mut right[from..]);
+            strip.level(&mut left[from..], &mut right[from..], false);
         }
     }
 }
@@ -4555,6 +4567,13 @@ struct Mix<'a> {
     key_silence: &'a [f32],
     /// Round 14 M11: for the compared slot.
     listen: &'a mut ListenAid,
+    /// [`Engine::skip_silence`].
+    skip_silence: bool,
+}
+
+/// Every sample is 0.0 or -0.0.
+fn silent(samples: &[f32]) -> bool {
+    samples.iter().fold(0, |bits, x| bits | x.to_bits() << 1) == 0
 }
 
 impl Mix<'_> {
@@ -4630,6 +4649,9 @@ impl Mix<'_> {
             // The slots rest; an effect taken out of one meanwhile still comes back.
             track.strip.slots_rest(self.retired_effects);
         }
+        // Nothing sounds on the track in this stretch: what would only multiply or add zeros
+        // is left out, and so is a slot that silence would not change.
+        let quiet = self.skip_silence && !baked && silent(left) && silent(right);
 
         let mut io = Io {
             left: &mut *left,
@@ -4652,9 +4674,13 @@ impl Mix<'_> {
             set,
             clock: self.clock,
         });
-        if !full {
-            track.strip.inserts(&mut io, self.retired_effects, auto);
-        }
+        let quiet = if full {
+            quiet
+        } else {
+            track
+                .strip
+                .inserts(&mut io, self.retired_effects, auto, quiet)
+        };
         if baked {
             // The baked sound stands for the instrument and the slots (M7).
             let (baked_l, baked_r) = (&mut old_l[..frames], &mut old_r[..frames]);
@@ -4696,14 +4722,17 @@ impl Mix<'_> {
             pre_r.copy_from_slice(right);
             (pre_l, pre_r)
         });
-        let (mut peak, finite) = Mix::level(track, left, right, self.ticks, self.ramp_frames);
+        let (mut peak, finite) =
+            Mix::level(track, left, right, self.ticks, self.ramp_frames, quiet);
         // An instrument that gives something that is not a number is left out of the sums:
         // one track must not take the master and the returns with it, nor the tracks that
         // hear it.
         if !finite {
             return;
         }
+        // A track that gave nothing is heard by the slots as silence.
         if self.key_sources.contains(index)
+            && !quiet
             && let Some([key_l, key_r]) = self.keys.get_mut(index)
         {
             key_l[..frames].copy_from_slice(left);
@@ -4737,12 +4766,17 @@ impl Mix<'_> {
             span: self.span.clone(),
             fade: self.fade_frames,
         };
-        targets.route(&mut track.route, left, right);
+        if quiet {
+            track.route.left = track.route.left.saturating_sub(frames as u32);
+        } else {
+            targets.route(&mut track.route, left, right);
+        }
         let pre = pre.as_ref().map(|(l, r)| [&l[..], &r[..]]);
         let sound = Sound {
             post: [left, right],
             pre,
             span: self.span.clone(),
+            quiet,
         };
         for bus in 0..RETURNS {
             Mix::send(
@@ -4763,13 +4797,14 @@ impl Mix<'_> {
         right: &mut [f32],
         ticks: &[f64],
         ramp: u32,
+        quiet: bool,
     ) -> ([f32; 2], bool) {
         let Some(set) = track.auto.as_deref_mut().filter(|set| set.has_level()) else {
             if std::mem::take(&mut track.steered) {
                 let (gain, pan) = track.strip.hand();
                 track.strip.steer_level(gain, pan, ramp);
             }
-            return track.strip.level(left, right);
+            return track.strip.level(left, right, quiet);
         };
         track.steered = true;
         let mut peak = [0.0f32; 2];
@@ -4780,7 +4815,7 @@ impl Mix<'_> {
         {
             let (gain, pan) = set.level(*tick, l.len(), ramp as f32, track.strip.hand());
             track.strip.steer_level(gain, pan, l.len() as u32);
-            let (p, f) = track.strip.level(l, r);
+            let (p, f) = track.strip.level(l, r, quiet);
             peak = [peak[0].max(p[0]), peak[1].max(p[1])];
             finite &= f;
         }
@@ -4804,7 +4839,9 @@ impl Mix<'_> {
             }
             if track.strip.sends_to(bus) {
                 let into = returns.open(bus, sound.span.clone());
-                track.strip.send(bus, sound.post, sound.pre, into);
+                if !(sound.quiet && track.strip.send_steady(bus)) {
+                    track.strip.send(bus, sound.post, sound.pre, into);
+                }
             } else {
                 track.strip.send_rests(bus);
             }
@@ -4840,6 +4877,8 @@ struct Sound<'a> {
     pre: Option<[&'a [f32]; 2]>,
     /// The stretch, in the piece.
     span: std::ops::Range<usize>,
+    /// Every sample is 0.0.
+    quiet: bool,
 }
 
 /// What the tracks send to the returns over a piece.

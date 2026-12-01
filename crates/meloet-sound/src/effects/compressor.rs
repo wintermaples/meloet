@@ -131,6 +131,16 @@ impl Effect for Compressor {
     fn reduction_db(&self) -> f32 {
         self.reduction_db.max(0.0)
     }
+
+    fn resting(&self) -> bool {
+        let floor_db = FLOOR.ln() / LN10_OVER_20;
+        !self.fresh
+            && self.reduction_db == 0.0
+            && !self.threshold.active()
+            && !self.slope.active()
+            && !self.makeup_db.active()
+            && reduction(floor_db, self.threshold.get(), self.slope.get()) == 0.0
+    }
 }
 
 impl Compressor {

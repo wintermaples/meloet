@@ -56,6 +56,11 @@ impl Band {
         self.log_freq.active() || self.gain_db.active() || self.width.active()
     }
 
+    /// Silence in gives silence out and leaves the band as it is.
+    fn rests(&self) -> bool {
+        !self.ramping() && self.state.iter().flatten().all(|s| *s == 0.0)
+    }
+
     pub(super) fn snap(&mut self) {
         self.log_freq.snap();
         self.gain_db.snap();
@@ -181,6 +186,10 @@ impl CutFilter {
         self.svf = [[Svf::default(); 2]; 4];
     }
 
+    fn is_zero(&self) -> bool {
+        self.svf[..self.sections].iter().flatten().all(Svf::is_zero)
+    }
+
     fn flush(&mut self) {
         for svf in self.svf.iter_mut().flatten() {
             svf.flush();
@@ -218,6 +227,15 @@ impl Cut {
 
     fn idle(&self) -> bool {
         !self.on && !self.mix.active() && self.mix.get() == 0.0 && self.swap_left == 0
+    }
+
+    /// Silence in gives silence out and leaves the cut as it is.
+    fn rests(&self) -> bool {
+        self.idle()
+            || !self.mix.active()
+                && !self.log_freq.active()
+                && self.swap_left == 0
+                && self.now.is_zero()
     }
 
     fn g(&self, sample_rate: f32) -> f32 {
@@ -355,6 +373,10 @@ impl Extra {
         if self.on {
             self.band.gain_db.set(gain_db, n);
         }
+    }
+
+    fn rests(&self) -> bool {
+        self.idle() || self.band.rests()
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], sample_rate: f32) {
@@ -533,6 +555,13 @@ impl Effect for Eq4 {
             cut.clear();
         }
         self.fresh = true;
+    }
+
+    fn resting(&self) -> bool {
+        !self.fresh
+            && self.bands.iter().all(Band::rests)
+            && self.cuts.iter().all(Cut::rests)
+            && self.extras.iter().all(Extra::rests)
     }
 }
 

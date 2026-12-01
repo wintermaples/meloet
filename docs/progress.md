@@ -620,6 +620,13 @@ Wave 4 merged (2026-12-02) except X7: F3, R8, E1, R9, X6, M12, E11, F5, N2, N1, 
 
 Wave 4 done with X7 (27-36), and wave 5 merged (2026-12-02): AI4 (27-39), AI3 (27-38), AI1 (27-37), N7 (27-40). Step names 187. Questions in open-questions B-104. AI3 × N7 connected (`58d1b2a3`: marks go with the parts they mark; accepted parts are the AI's). `scripts/check-all.sh` passed on `58d1b2a3`: every round 14 item is merged. Next: the real app (try it; measure 64/128/1024 tracks, R1 record timing, M5 damage).
 
+Real app (2026-12-02, `docs/measurements/2026-12-02-round14-real.md`, on `bc365604`, quantum 256 not changed): up to 128 tracks the frames are as in round 12 (engine load 37 % at 64, 70 % at 128 with dense test songs); 1024 tracks cannot play in real time, and opening the mixer stopped the page for 93 s. R1 record timing 4/4 passed (max error 0.465 ms). Smoke run of the round 14 parts: nothing crashed or broke. Found, not fixed yet:
+- **Bug**: opening a song of 128+ tracks with the output running fills the engine's command ring (256) and drops `Sequence` / lane sets / a command (`service.rs` `command`, `Automation`, `Sequence`; only printed). At 1024 about half the tracks play nothing.
+- M5's drawn EQ: its top and bottom edges do not line up with the track-head meters, so a frame has 9 to 10 rectangles and sometimes the whole page is drawn again (arch 7 rule b not met).
+- R9's live line: its box (note area width × rows) hits the 25 % rule in 12 % of frames.
+- Key → screen at 128 tracks is 4 to 7 ms later (p50) than at 64; still within 2 frames. Cause not looked into.
+- Later: the pack's readme names 「音/」 even with no sound files (`export/pack.rs` `readme`); a song file with a non-hex `uid` shows only 「Broken」.
+
 Merge notes: when two helpers write the same step count, git shows no conflict — set the sum by hand. X2 and X6 both added an instrument kind; that merge was done by a helper in a worktree (`ff94d10e`). Export job id ranges: CLASH 2^44, MIX_MATCH 2^45, LEVEL 2^46, BOUNCE 2^47 (+BAKE 2^46 above it), AI 2^48.
 
 Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.

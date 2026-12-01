@@ -398,6 +398,12 @@ pub enum EngineOp {
         at: Option<(StripSeat, usize)>,
         serial: u32,
     },
+    // round 14 M10
+    /// The listen-only gain after the master's inserts, as
+    /// `meloet_engine::EngineCommand::SetListenTrim` (`play/listen.rs`).
+    ListenTrim {
+        gain: Gain,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -3240,6 +3246,8 @@ mod keys_in;
 mod lyrics;
 mod mix;
 mod mix_listen;
+// round 14 M10, the whole-mix level match
+mod mix_level;
 pub(crate) mod mixer;
 mod mixsync;
 mod monitor_fx;

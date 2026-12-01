@@ -1,18 +1,42 @@
 // The fake's part of round 14 M10, mix snapshots and hearing an old mix. The fake keeps no mixes: `song.mixSnapshots` holds only
 // names and `asNow` (a snapshot just saved or applied is as now; the others keep what they had), and hearing a mix changes
 // nothing but `workspace.mixListen` (the counts come from a scene). Saving, deleting, renaming and applying are one step each.
+// The loudness of the two mixes is made up and measured at once (+1.8 dB); the range takes the bars of the loop, of the
+// section box, or 8 bars from bar 1.
 
 import type { FakeState } from "./fake";
-import { MIX_SNAPSHOTS_MAX, mixSnapshotName } from "./mixSnapshots";
-import type { Change, Command, HistoryRow, MixFrom, MixListenView, StepName, StepWhat } from "./types";
+import { MIX_MATCH_HERE_BARS, MIX_SNAPSHOTS_MAX, mixSnapshotName } from "./mixSnapshots";
+import type { Change, Command, HistoryRow, MixFrom, MixLevelView, MixListenView, MixMatchOver, SongView, StepName, StepWhat, TimelineView } from "./types";
+import { mapOf } from "../time/bars";
 
 const busy = (s: FakeState) => s.transport.state === "recording" || s.transport.state === "countIn";
 
 const SNAPSHOT_STEPS: readonly Command["type"][] = ["saveMixSnapshot", "deleteMixSnapshot", "renameMixSnapshot", "applyMix"];
 
+/** What the fake's level match reads of a state. */
+type LevelScene = { song: Pick<SongView, "loopRange" | "loopOn">; timeline: TimelineView };
+
+/** The level match as the fake makes it up: measured over `over`, the mix heard 1.8 dB louder. */
+export function fakeMixLevel(state: LevelScene, over: MixMatchOver, matched = true): MixLevelView {
+  const line = (tick: number) => mapOf(state.timeline).barBeatTick(tick).bar;
+  const loop = state.song.loopRange;
+  const box = over.kind === "section" ? state.timeline.sections.boxes.find((b) => b.marker === over.marker) : undefined;
+  const bars =
+    over.kind === "loop"
+      ? loop && { from: line(loop.start), to: line(loop.end) }
+      : over.kind === "here"
+        ? { from: 1, to: 1 + MIX_MATCH_HERE_BARS }
+        : over.kind === "section"
+          ? box && { from: line(box.from), to: line(box.to) }
+          : null;
+  const there = bars != null || over.kind === "song";
+  return { matched, over, bars: bars ?? null, louderDb: there ? 1.8 : null, state: { kind: there ? "measured" : "idle" } };
+}
+
 /** What hearing `from` says, as the fake makes it up: 2 strips differ, nothing passed or lost. */
-export function fakeMixListen(from: MixFrom): MixListenView {
-  return { from, then: true, strips: 2, passed: 0, lost: 0 };
+export function fakeMixListen(state: LevelScene, from: MixFrom): MixListenView {
+  const over: MixMatchOver = state.song.loopOn && state.song.loopRange ? { kind: "loop" } : { kind: "here" };
+  return { from, then: true, strips: 2, passed: 0, lost: 0, level: fakeMixLevel(state, over) };
 }
 
 /** `null`: not one of these commands. `row`: the step made, at `row.index`. */
@@ -92,10 +116,14 @@ export function reduceMixListen(state: FakeState, command: Command): Change[] | 
       const from = command.from;
       if (busy(state) || (from.kind === "snapshot" && !state.song.mixSnapshots.some((s) => s.name === from.name))) return [];
       const asNow = from.kind === "snapshot" && state.song.mixSnapshots.some((s) => s.name === from.name && s.asNow);
-      return set({ ...fakeMixListen(from), strips: asNow ? 0 : 2 });
+      return set({ ...fakeMixListen(state, from), strips: asNow ? 0 : 2 });
     }
     case "setListenMixThen":
       return ws.mixListen ? set({ ...ws.mixListen, then: command.then }) : [];
+    case "setListenMixMatch":
+      return ws.mixListen ? set({ ...ws.mixListen, level: { ...ws.mixListen.level, matched: command.on } }) : [];
+    case "measureListenMix":
+      return ws.mixListen ? set({ ...ws.mixListen, level: fakeMixLevel(state, command.over, ws.mixListen.level.matched) }) : [];
     case "endListenMix":
       return set(null);
     case "back":

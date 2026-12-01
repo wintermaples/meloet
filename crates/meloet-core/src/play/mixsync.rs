@@ -100,6 +100,9 @@ pub(super) struct MixTold {
     /// the last one told.
     watch: Option<(StripSeat, usize)>,
     watch_serial: u32,
+    // round 14 M10
+    /// The gain after the master's inserts (`EngineOp::ListenTrim`).
+    trim: Gain,
 }
 
 impl MixTold {
@@ -116,6 +119,7 @@ impl MixTold {
             outs: [None; FOLDER_BUSES],
             watch: None,
             watch_serial: 0,
+            trim: Gain::UNITY,
         }
     }
 
@@ -589,6 +593,11 @@ impl Play {
         }
         self.sync_listen_slot(listen, effects);
         self.sync_watch_slot(effects);
+        let trim = listen.trim.unwrap_or(Gain::UNITY);
+        if trim != self.mix_told.trim {
+            self.mix_told.trim = trim;
+            effects.push(Effect::Engine(EngineOp::ListenTrim { gain: trim }));
+        }
     }
 
     /// The slot whose sound goes to the watch ring, where its insert is now (round 14 M5).

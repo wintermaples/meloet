@@ -385,3 +385,6 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
+export type { MixLevelState } from "./generated/MixLevelState";
+export type { MixLevelView } from "./generated/MixLevelView";
+export type { MixMatchOver } from "./generated/MixMatchOver";

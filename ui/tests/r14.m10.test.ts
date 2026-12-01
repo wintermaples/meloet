@@ -159,7 +159,16 @@ describe("the name box", () => {
 });
 
 const row = (index: number, step = index): HistoryRow => ({ index, step, name: { kind: "setGain" }, what: { kind: "none" }, place: { kind: "mixer" } });
-const heard = (change: Partial<MixListenView> = {}): MixListenView => ({ from: { kind: "step", index: 11, step: 11 }, then: true, strips: 3, passed: 1, lost: 2, ...change });
+const level: MixListenView["level"] = { matched: true, over: { kind: "here" }, bars: { from: 1, to: 9 }, louderDb: null, state: { kind: "idle" } };
+const heard = (change: Partial<MixListenView> = {}): MixListenView => ({
+  from: { kind: "step", index: 11, step: 11 },
+  then: true,
+  strips: 3,
+  passed: 1,
+  lost: 2,
+  level,
+  ...change,
+});
 
 describe("the history band's rows", () => {
   it("「ミックスだけこの時にして聞く」 sends ListenMix of the row's index and step, nothing for a row not here yet", () => {

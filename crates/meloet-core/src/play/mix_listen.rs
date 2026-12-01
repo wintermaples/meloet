@@ -20,6 +20,7 @@ use meloet_protocol::{MixFrom, MixListenView, MixSnapshotView, StripRef};
 
 use super::Play;
 use super::listen::{Listen, ListenChange, Listening};
+use super::mix_level::MixLevel;
 use super::mixer::strip_id;
 use crate::state::Effect;
 
@@ -48,6 +49,8 @@ pub struct MixListen {
     song_mix: Mix,
     /// What the mix means for the song as it is now.
     diff: MixDiff,
+    /// Its loudness against the song's own mix (`mix_level.rs`).
+    pub(super) level: MixLevel,
 }
 
 fn listen_change(change: MixChange) -> ListenChange {
@@ -69,7 +72,16 @@ impl MixListen {
         Listen {
             changes: heard.copied().map(listen_change).collect(),
             slot: None,
+            trim: self.level.trim(self.then),
         }
+    }
+
+    pub(super) fn diff_is_empty(&self) -> bool {
+        self.diff.changes.is_empty()
+    }
+
+    pub(super) fn mix(&self) -> &Mix {
+        &self.mix
     }
 }
 
@@ -93,14 +105,14 @@ impl Play {
         }
     }
 
-    fn mix_listen(&self) -> Option<&MixListen> {
+    pub(super) fn mix_listen(&self) -> Option<&MixListen> {
         match self.listening()? {
             Listening::Mix(listen) => Some(listen),
             _ => None,
         }
     }
 
-    fn mix_listen_mut(&mut self) -> Option<&mut MixListen> {
+    pub(super) fn mix_listen_mut(&mut self) -> Option<&mut MixListen> {
         match self.listening_mut()? {
             Listening::Mix(listen) => Some(listen),
             _ => None,
@@ -129,8 +141,10 @@ impl Play {
             song_mix: Mix::of(doc),
             diff: mix_diff(doc, &mix, None),
             mix,
+            level: self.level_at_first(),
         };
         self.listen_to(Listening::Mix(listen));
+        self.level_again();
         true
     }
 
@@ -163,6 +177,7 @@ impl Play {
                 listen.version = version;
                 listen.diff = diff;
                 listen.mix = mix;
+                self.level_again();
             }
             _ => {
                 self.end_listening();
@@ -185,6 +200,7 @@ impl Play {
             strips: count(listen.diff.strips),
             passed: count(listen.diff.passed),
             lost: count(listen.diff.lost),
+            level: self.level_view(listen),
         })
     }
 

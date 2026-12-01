@@ -24,6 +24,8 @@ mod midi_import;
 mod materials;
 // round 14 R5
 mod level;
+// round 14 M10, the whole-mix level match
+mod mix_match;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -1071,6 +1073,8 @@ pub struct Model {
     materials: materials::MaterialSide,
     // round 14 R5
     level: level::LevelSide,
+    // round 14 M10
+    mix_match: mix_match::MixMatchSide,
     // round 14 M5
     /// 「スペクトル」 of the drawn EQ: a meloet setting.
     eq_spectrum: bool,
@@ -1217,6 +1221,7 @@ impl Model {
             midi: midi_import::MidiSide::default(),
             materials: materials::MaterialSide::new(settings.materials.clone()),
             level: level::LevelSide::default(),
+            mix_match: mix_match::MixMatchSide::default(),
             eq_spectrum: settings.eq_spectrum,
         };
         model.start_names();
@@ -1695,7 +1700,9 @@ impl Model {
             Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
             Input::OnsetsListened { key, done } => self.play.onsets_listened(key, done),
             Input::Export(news) => {
-                if !self.level_export_news(&news, &mut effects) {
+                if !self.level_export_news(&news, &mut effects)
+                    && !self.mix_match_news(&news, &mut effects)
+                {
                     self.export_news(news);
                 }
             }
@@ -1805,6 +1812,7 @@ impl Model {
         self.play.sync_heard_song(&mut effects);
         self.play.want_eq_watch(self.eq_watch_wanted());
         self.play.sync_mix(&mut effects);
+        self.mix_match_follow(&mut effects);
         self.play.sync_plugs(&mut effects);
         self.play.sync_windows(&mut effects);
         self.play.sync_panel(&mut effects);
@@ -3207,6 +3215,8 @@ impl Model {
                 self.play.end_listen_mix();
             }
             Command::ApplyMix { from, strip } => self.play.apply_mix(from, strip, effects),
+            Command::SetListenMixMatch { on } => self.play.set_listen_mix_match(on),
+            Command::MeasureListenMix { over } => self.play.measure_listen_mix(over),
             // round 14 M1
             Command::AddReturn => self.say(|p| p.add_return(effects)),
             Command::RemoveReturn { bus } => self.play.remove_return(bus, effects),

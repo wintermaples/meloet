@@ -146,6 +146,8 @@ pub(crate) struct FakeEngine {
     pub effects_made: u32,
     /// Round 14 M11: the slot heard in and out (`EngineOp::ListenSlot`, one with a slot).
     pub listen: Option<EngineOp>,
+    /// Round 14 M10: the gain after the master's inserts (`EngineOp::ListenTrim`).
+    pub trim: Gain,
 }
 
 impl FakeEngine {
@@ -163,6 +165,7 @@ impl FakeEngine {
             made: 0,
             effects_made: 0,
             listen: None,
+            trim: Gain::UNITY,
         };
         for op in m.engine_seats() {
             engine.op(op);
@@ -296,6 +299,10 @@ impl FakeEngine {
                 assert_ne!(self.listen.as_ref(), Some(&op), "told what it has");
                 self.listen = at.is_some().then_some(op);
             }
+            EngineOp::ListenTrim { gain } => {
+                assert_ne!(self.trim, gain, "told what it has");
+                self.trim = gain;
+            }
             EngineOp::TrackFolder { seat, folder } => {
                 assert_ne!(self.routes[seat], folder, "told what it has");
                 self.routes[seat] = folder;
@@ -400,10 +407,20 @@ impl FakeEngine {
             );
         }
         self.check_routing(m, ctx);
+        self.check_trim(m, ctx);
         assert_eq!(
             self.master.values(),
             wanted(m, StripId::Master, &doc.master, none, false),
             "{ctx}: the master"
+        );
+    }
+
+    /// The gain after the master's inserts is the one the listen-only state has.
+    fn check_trim(&self, m: &Model, ctx: &str) {
+        let trim = m.play().listen_now().trim.unwrap_or(Gain::UNITY);
+        assert_eq!(
+            self.trim, trim,
+            "{ctx}: the gain after the master's inserts"
         );
     }
 
@@ -517,6 +534,7 @@ impl FakeEngine {
             );
         }
         self.check_routing(m, ctx);
+        self.check_trim(m, ctx);
         assert_eq!(
             self.master.values(),
             wanted(m, StripId::Master, &doc.master, none, false),

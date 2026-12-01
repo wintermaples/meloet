@@ -496,6 +496,14 @@ pub enum EngineCommand {
         at: Option<(MixStrip, usize)>,
         serial: u32,
     },
+    // round 14 M10
+    /// A gain (linear) on what comes out of the master's inserts, before 「モノで聞く」, the
+    /// master's meter, the analysis ring and the output: the louder of two mixes heard in turn
+    /// brought down to the other. It moves there over [`RAMP_S`]; at 1.0 and steady nothing is
+    /// multiplied. Only for listening: an export's engine is never told.
+    SetListenTrim {
+        gain: f32,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -1450,7 +1458,8 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::ClearFolder { .. }
         | C::SetFolderOut { .. }
         | C::PlaySampleOnBeat { .. }
-        | C::JumpAt { .. } => None,
+        | C::JumpAt { .. }
+        | C::SetListenTrim { .. } => None,
     }
 }
 
@@ -2028,6 +2037,9 @@ pub struct Engine {
     /// What the compared slot needs; and the strip it is on.
     listen: ListenAid,
     listen_strip: Option<MixStrip>,
+    // round 14 M10
+    /// [`EngineCommand::SetListenTrim`].
+    listen_trim: Ramp,
     // round 14 M5
     /// The strip of the watched slot.
     watch_strip: Option<MixStrip>,
@@ -2152,6 +2164,7 @@ impl Engine {
             reference: Reference::new(config.max_frames, config.sample_rate),
             listen: ListenAid::new(compare_writer, watch_writer),
             listen_strip: None,
+            listen_trim: Ramp::at(1.0),
             watch_strip: None,
         };
         let handle = EngineHandle {
@@ -3102,6 +3115,10 @@ impl Engine {
                         self.silence_lanes();
                         self.seek_lanes();
                     }
+                }
+                EngineCommand::SetListenTrim { gain } => {
+                    let gain = if gain.is_finite() { gain.max(0.0) } else { 1.0 };
+                    self.listen_trim.set(gain, ramp);
                 }
                 EngineCommand::JumpAt { at, to } => {
                     let t = &mut self.transport;
@@ -4238,6 +4255,7 @@ impl Engine {
             raise(&self.meters.master_reduction, db);
         }
         self.meters.master_limited.store(limited.is_some(), Relaxed);
+        trim(&mut self.listen_trim, io.left, io.right);
         let mono_step = 1.0 / ramp_frames(self.sample_rate) as f32;
         let song_plays = self.transport.state == TransportState::Playing;
         let reference =
@@ -4407,6 +4425,18 @@ impl MasterAuto {
         if from < left.len() {
             strip.level(&mut left[from..], &mut right[from..]);
         }
+    }
+}
+
+/// Round 14 M10: the listen-only gain on what comes out of the master's inserts.
+fn trim(gain: &mut Ramp, left: &mut [f32], right: &mut [f32]) {
+    if gain.steady() && gain.now() == 1.0 {
+        return;
+    }
+    for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+        let g = gain.next();
+        *l *= g;
+        *r *= g;
     }
 }
 

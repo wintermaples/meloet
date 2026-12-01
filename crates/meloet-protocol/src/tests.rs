@@ -429,6 +429,13 @@ pub(super) fn sample_state() -> AppState {
                 strips: 2,
                 passed: 0,
                 lost: 1,
+                level: MixLevelView {
+                    matched: true,
+                    over: MixMatchOver::Section { marker: 2 },
+                    bars: Some(BarSpan { from: 9, to: 17 }),
+                    louder_db: Some(-2.4),
+                    state: MixLevelState::Measured,
+                },
             }),
             eq_spectrum: true,
         },

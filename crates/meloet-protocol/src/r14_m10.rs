@@ -46,7 +46,7 @@ pub struct MixSnapshotView {
 /// `Command::EndListenMix`, `Command::ApplyMix`, `Back`, another song, when the song's own mix
 /// changes (a fader moved, a step undone that had moved one), and when what `from` names is
 /// gone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MixListenView {
@@ -59,6 +59,8 @@ pub struct MixListenView {
     pub passed: u32,
     /// Effects the mix had that the song does not have now: they cannot be heard.
     pub lost: u32,
+    /// Its loudness against the song's own mix (`r14_m10_match`).
+    pub level: crate::MixLevelView,
 }
 
 #[cfg(test)]
@@ -148,10 +150,21 @@ mod tests {
                 strips: 3,
                 passed: 1,
                 lost: 2,
+                level: crate::MixLevelView {
+                    matched: false,
+                    over: crate::MixMatchOver::Here,
+                    bars: None,
+                    louder_db: None,
+                    state: crate::MixLevelState::Idle,
+                },
             },
             json!({
                 "from": {"kind": "step", "index": 11, "step": 42},
                 "then": true, "strips": 3, "passed": 1, "lost": 2,
+                "level": {
+                    "matched": false, "over": {"kind": "here"}, "bars": null, "louderDb": null,
+                    "state": {"kind": "idle"},
+                },
             }),
         );
         for (name, kind) in [

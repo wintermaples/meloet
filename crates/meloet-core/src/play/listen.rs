@@ -24,6 +24,10 @@ pub struct Listen {
     pub changes: Vec<ListenChange>,
     /// The one insert heard in and out in turn, at most one.
     pub slot: Option<ListenSlot>,
+    // round 14 M10
+    /// A gain on what comes out of the master's inserts (the louder of two mixes brought
+    /// down); `None`: none.
+    pub trim: Option<Gain>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

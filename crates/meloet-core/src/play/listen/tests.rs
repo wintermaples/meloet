@@ -69,6 +69,7 @@ fn another_mix_is_heard_over_the_song_and_leaving_it_puts_the_song_back() {
             ListenChange::Param(S1, InsertId(999), compressor::RATIO, 2.0),
         ],
         slot: None,
+        trim: None,
     }));
     let ops = go(m, e, Input::Tick);
     let seat = StripSeat::Track(0);

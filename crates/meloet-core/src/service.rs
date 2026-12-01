@@ -2374,7 +2374,8 @@ impl Audio {
             | EngineOp::ClearFolder { .. }
             | EngineOp::ListenSlot { .. }
             | EngineOp::FolderOut { .. }
-            | EngineOp::WatchSlot { .. } => {
+            | EngineOp::WatchSlot { .. }
+            | EngineOp::ListenTrim { .. } => {
                 self.seat_op(op);
                 return;
             }

@@ -298,6 +298,10 @@ describe("insert slots", () => {
       ["params.bypass", true, "B", false],
       ["insert.compare", true, null, null],
       "-",
+      // Round 14 F3: no chain kept yet.
+      ["insert.keepChain", true, null, null],
+      ["insert.putChain", false, null, null],
+      "-",
       ["mixer.removeEffect", true, "Delete", null],
     ]);
     // The choose intent is not sent (for a plugin, choosing opens its window).

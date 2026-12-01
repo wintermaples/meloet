@@ -10,6 +10,7 @@ import { trackDrums } from "./pianoroll/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { armCommand, keysInRows } from "./keysIn";
 import { startRename } from "./tracks.svelte";
+import { openTemplateBox } from "./templates/templates.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
 
@@ -122,6 +123,13 @@ export function trackContextMenu(
           },
         ] satisfies MenuEntry[])
       : []),
+    // Round 14 F3: no step, so usable while recording too. The box opens where the menu was opened.
+    {
+      kind: "row",
+      label: "menu.keepTemplate",
+      usable: true,
+      run: () => openTemplateBox({ kind: "track", track: track.id }, track.name, at ?? { x: 0, y: 0 }),
+    },
     { kind: "separator" },
     rows.remove,
   ];

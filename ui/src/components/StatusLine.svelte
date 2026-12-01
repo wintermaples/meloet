@@ -883,6 +883,11 @@
       // round 14: removing sounds added later
       case "addedFileRemoved":
         return m.tracks > 0 ? plain("msg.addedFileRemovedTracks", { name: m.name, count: m.tracks }) : plain("msg.addedFileRemoved", { name: m.name });
+      // round 14 F3
+      case "templateKept":
+        return plain("msg.templateKept", { name: m.name });
+      case "chainDoesNotFit":
+        return plain("msg.chainDoesNotFit", { effects: m.effects });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

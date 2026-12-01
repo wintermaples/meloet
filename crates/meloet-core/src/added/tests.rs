@@ -90,6 +90,7 @@ fn library(files: &[(&str, &[(u16, u8)])], keys: &[&str]) -> LibraryView {
         opened_sf2: None,
         pack_missing: false,
         favorites: Default::default(),
+        templates: Default::default(),
     }
 }
 

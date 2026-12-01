@@ -50,6 +50,7 @@ pub mod shortcuts;
 pub mod songfile;
 mod sounds;
 pub mod state;
+pub mod templates;
 pub mod tooloud;
 pub mod updates;
 pub mod vocalrec;

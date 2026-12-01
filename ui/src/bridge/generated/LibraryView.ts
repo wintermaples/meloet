@@ -2,6 +2,7 @@
 import type { PluginFavoritesView } from "./PluginFavoritesView";
 import type { PluginRowView } from "./PluginRowView";
 import type { Sf2FileView } from "./Sf2FileView";
+import type { TemplatesView } from "./TemplatesView";
 
 /**
  * 「あとから入れたもの」 as the shelf lists it: every SF2 file and every plugin there is,
@@ -37,4 +38,8 @@ packMissing: boolean,
 /**
  * The plugins kept with their settings, for the shelf's 「お気に入り」.
  */
-favorites: PluginFavoritesView, };
+favorites: PluginFavoritesView, 
+/**
+ * The templates kept on this PC.
+ */
+templates: TemplatesView, };

@@ -18,6 +18,8 @@ enum Then {
     Stay,
     Close,
     NewSong,
+    /// Round 14 F3: the song of the template of that id.
+    NewSongFrom(u32),
     Open,
     /// The file the PC handed over ([`Files::given`]).
     OpenGiven,
@@ -96,6 +98,12 @@ impl Model {
     /// 「自分で残したもの」 of the effects as the PC keeps them (round 12, M1).
     pub fn with_user_presets(mut self, presets: crate::presets::UserPresets) -> Model {
         self.play.set_user_presets(presets);
+        self
+    }
+
+    /// The templates, as the PC keeps them (round 14, F3).
+    pub fn with_templates(mut self, templates: crate::templates::Templates) -> Model {
+        self.play.set_templates(templates);
         self
     }
 
@@ -235,6 +243,13 @@ impl Model {
     pub(super) fn new_song(&mut self, effects: &mut Vec<Effect>) {
         if self.song_free() {
             self.let_go(Then::NewSong, effects);
+        }
+    }
+
+    /// `NewSongFromTemplate`: nothing for no song template of that id.
+    pub(super) fn new_song_from(&mut self, id: u32, effects: &mut Vec<Effect>) {
+        if self.song_free() && self.play.template_song(id).is_some() {
+            self.let_go(Then::NewSongFrom(id), effects);
         }
     }
 
@@ -570,6 +585,12 @@ impl Model {
             Then::NewSong => {
                 self.files.path = None;
                 self.take_song(self.play.new_song(), false, effects);
+                self.new_song_unsaid = true;
+            }
+            Then::NewSongFrom(id) => {
+                self.files.path = None;
+                let song = (self.play.template_song(id)).unwrap_or_else(|| self.play.new_song());
+                self.take_song(song, false, effects);
                 self.new_song_unsaid = true;
             }
             Then::Open => {

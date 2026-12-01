@@ -406,6 +406,11 @@ pub enum StepName {
     RemoveEqBand {
         band: u8,
     },
+    // round 14 F3
+    /// `Command::AddTrackFromTemplate`, 「雛形からトラックを足す」; 「（何を）」 the track.
+    AddTrackFromTemplate,
+    /// `Command::PutEffectChain`, 「エフェクトの並びを入れる」; 「（何を）」 the strip.
+    PutEffectChain,
 }
 
 impl StepName {
@@ -597,6 +602,8 @@ impl StepName {
             MoveEqBand { band: 2 },
             AddEqBand { band: 4 },
             RemoveEqBand { band: 4 },
+            AddTrackFromTemplate,
+            PutEffectChain,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -775,7 +782,9 @@ impl StepName {
                 | SetSectionColor
                 | MoveEqBand { .. }
                 | AddEqBand { .. }
-                | RemoveEqBand { .. } => {}
+                | RemoveEqBand { .. }
+                | AddTrackFromTemplate
+                | PutEffectChain => {}
             }
         }
         all

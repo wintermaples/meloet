@@ -2150,6 +2150,19 @@ export const enTexts: Record<TextKey, EnText> = {
   "unadd.after": "After it is removed, they play with a sine wave. The song stays as it is, so adding the file again brings the sound back.",
   "msg.addedFileRemoved": "Removed {name}.",
   "msg.addedFileRemovedTracks": n("count", "Removed {name}. {count} track plays with a sine wave.", "Removed {name}. {count} tracks play with a sine wave."),
+  "menu.keepTemplate": "Keep as a template…",
+  "menu.newSongFromTemplate": "New song from a template",
+  "menu.addTrackFromTemplate": "Add a track from a template",
+  "menu.deleteTemplate": "Delete a template",
+  "menu.noTemplates": "None yet",
+  "insert.keepChain": "Keep the effect chain…",
+  "insert.putChain": "Put in a kept chain",
+  "template.kindSong": "Songs",
+  "template.kindTrack": "Tracks",
+  "template.kindChain": "Effect chains",
+  "template.nameLabel": "Template name",
+  "msg.templateKept": "Kept “{name}” as a template",
+  "msg.chainDoesNotFit": "The chain needs {effects} free effect slots, so it was not put in",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2329,6 +2342,8 @@ export const enStepNames: Record<StepName["kind"], string> = {
   moveEqBand: "Move band {band} of the {effect}",
   addEqBand: "Add band {band} to the {effect}",
   removeEqBand: "Remove band {band} of the {effect}",
+  addTrackFromTemplate: "Add a track from a template",
+  putEffectChain: "Put in an effect chain",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

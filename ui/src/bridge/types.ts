@@ -389,3 +389,9 @@ export type { MixSnapshotView } from "./generated/MixSnapshotView";
 export type { AddedFileRef } from "./generated/AddedFileRef";
 export type { UnaddAskView } from "./generated/UnaddAskView";
 export type { UnaddView } from "./generated/UnaddView";
+// Round 14 F3: templates of tracks, effect chains and songs.
+export type { TemplateFrom } from "./generated/TemplateFrom";
+export type { TemplateKind } from "./generated/TemplateKind";
+export type { TemplateView } from "./generated/TemplateView";
+export type { TemplatesView } from "./generated/TemplatesView";
+export { TEMPLATE_NAME_MAX } from "./generated/templates";

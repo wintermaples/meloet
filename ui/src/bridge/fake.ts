@@ -46,6 +46,7 @@ import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
 import { reduceHarmony } from "./fakeR2";
+import { fakeTemplate, reduceTemplates } from "./fakeF3";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
@@ -5206,6 +5207,20 @@ SCENES.r14M10History = {
     s.workspace.mixListen = { from: { kind: "step", index: 10, step: 10 }, then: true, strips: 2, passed: 0, lost: 0 };
   },
 };
+// Round 14 F3 (no mock): the mixer with templates of every kind kept. tools/design/shoot_ui.py opens 「雛形から新しい曲 ▸」, the
+// 「残した並びを入れる ▸」 of an insert slot, and the name box of a track's 「雛形として残す…」.
+SCENES.r14F3 = {
+  ...SCENES.mixer!,
+  setup(s) {
+    SCENES.mixer!.setup!(s);
+    fakeTemplate(s, "バンドの基本", "song");
+    fakeTemplate(s, "弾き語り", "song");
+    fakeTemplate(s, "いつもの歌", "track");
+    fakeTemplate(s, "太いベース", "track");
+    fakeTemplate(s, "歌の並び", "chain", 3);
+    fakeTemplate(s, "ドラムのバス", "chain", 2);
+  },
+};
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -7055,6 +7070,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         round10?.changes ??
         reducePack(state, command) ??
         reduceP11(state, command) ??
+        reduceTemplates(state, command) ??
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??

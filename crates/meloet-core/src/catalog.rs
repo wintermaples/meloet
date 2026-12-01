@@ -443,6 +443,7 @@ impl Catalog {
             opened_sf2: self.opened_sf2.clone(),
             pack_missing,
             favorites: Default::default(),
+            templates: Default::default(),
         }
     }
 }

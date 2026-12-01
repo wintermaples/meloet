@@ -35,6 +35,7 @@ impl Model {
             &self.settings(),
             self.play.plugin_favorites(),
             self.play.user_presets(),
+            self.play.templates(),
         );
         match text {
             Ok(text) => effects.push(Effect::WriteSettingsFile { path, text }),
@@ -158,6 +159,11 @@ impl Model {
             effects.push(Effect::SavePresets(Box::new(
                 self.play.user_presets().clone(),
             )));
+        }
+        if let Some(templates) = file.templates {
+            self.play.set_templates(templates);
+            let templates = self.play.templates().clone();
+            effects.push(Effect::SaveTemplates(Box::new(templates)));
         }
     }
 

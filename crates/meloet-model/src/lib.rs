@@ -33,6 +33,7 @@ pub mod roll;
 pub mod sampler;
 pub mod sections;
 pub mod song;
+pub mod templates;
 pub mod tempo_map;
 pub mod ties;
 pub mod time;

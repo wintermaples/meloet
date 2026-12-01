@@ -198,6 +198,10 @@ pub struct LibraryView {
     // round 13 P11
     /// The plugins kept with their settings, for the shelf's 「お気に入り」.
     pub favorites: crate::PluginFavoritesView,
+    // round 14 F3
+    /// The templates kept on this PC.
+    #[serde(default)]
+    pub templates: crate::TemplatesView,
 }
 
 /// An SF2 file that was added, by the name of the file ("FluidR3_GM.sf2"), which is also

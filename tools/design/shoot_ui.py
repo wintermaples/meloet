@@ -461,6 +461,10 @@ BOARDS = {
     "r14E4Slices": None,
     "r14E4Shelf": None,
     "r14E4Menu": None,
+    # Round 14 F3: 「雛形から新しい曲 ▸」 of 「ファイル」, 「残した並びを入れる ▸」 of an insert slot, the name box of 「エフェクトの並びを残す…」.
+    "r14F3Menu": None,
+    "r14F3Chain": None,
+    "r14F3Name": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 # Round 14 F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
@@ -580,6 +584,24 @@ const r = slot.getBoundingClientRect();
 slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 8, clientY: r.top + 8 }));
 await new Promise((r) => setTimeout(r, 100));
 [...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("設定ごと")).click();
+await new Promise((r) => setTimeout(r, 300));
+"""
+
+
+# Round 14 F3: right-clicks the first insert slot of the first track strip.
+CONTEXT_FIRST_INSERT = """
+const slot = document.querySelectorAll('[data-test="mixer-strip"]')[0].querySelector('[data-test="mixer-insert"][data-slot="0"]');
+const r = slot.getBoundingClientRect();
+slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 8, clientY: r.top + 8 }));
+await new Promise((r) => setTimeout(r, 100));
+"""
+# Round 14 F3: presses 「エフェクトの並びを残す…」 of the first insert slot of the second track strip (its compressor).
+KEEP_CHAIN = """
+const slot = document.querySelectorAll('[data-test="mixer-strip"]')[1].querySelector('[data-test="mixer-insert"][data-slot="0"]');
+const r = slot.getBoundingClientRect();
+slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 8, clientY: r.top + 8 }));
+await new Promise((r) => setTimeout(r, 100));
+[...document.querySelectorAll('[data-test="context-menu"] button')].find((b) => b.textContent.includes("エフェクトの並びを残す")).click();
 await new Promise((r) => setTimeout(r, 300));
 """
 
@@ -1134,6 +1156,9 @@ CLICKS = {
     "shelfMaterialsEmpty": ("shelfMaterialsEmpty", '[data-test="shelf-materials"]'),
     "r14E4Menu": ("r14E4Clip", ("js:" + CONTEXT_AUDIO_CLIP, MARKER_ROW % "音色にする")),
     "r14E4Shelf": ("r14E4Shelf", "js:" + FOLD_SHELF % '["pianoKeys", "guitar", "bass", "drums", "padStrings", "wind", "synth"]'),
+    "r14F3Menu": ("r14F3", ('[data-menu="0"]', '[data-test="menubar-list"] [data-row="5"]')),
+    "r14F3Chain": ("r14F3", ("js:" + CONTEXT_FIRST_INSERT, MARKER_ROW % "残した並びを入れる")),
+    "r14F3Name": ("r14F3", "js:" + KEEP_CHAIN),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]
@@ -1161,6 +1186,9 @@ ONLY = {
     "r14E4Slices": [(1920, 1080, 100)],
     "r14E4Shelf": [(1280, 800, 100)],
     "r14E4Menu": [(1280, 800, 100)],
+    "r14F3Menu": [(1280, 800, 100)],
+    "r14F3Chain": [(1280, 800, 100), (1280, 800, 125)],
+    "r14F3Name": [(1280, 800, 100)],
     "r13P5": [(1280, 800, 100)],
     "r13P5List": [(1280, 800, 100)],
     "r13P5Menu": [(1280, 800, 100)],

@@ -1740,3 +1740,24 @@ The owner's words (user:2026-12-01): 「音源で、後から追加したもの�
 | Wording (to ask) | 「{name} を外す」 (`unadd.menu`); the dialog 「音源を外す」 (`unadd.title`), 「{name} を meloet から外します。meloet が持っている写しを消します。もとのファイルは消しません。」 (`unadd.body`), 「いまの曲の {count} 本のトラックが使っています：{tracks}」 (`unadd.tracks`), 「外したあとは、サイン波で鳴らします。曲はそのままなので、もう一度足すと、もとの音で鳴ります。」 (`unadd.after`); its buttons are 「やめる」 and 「外す」 (spec 6's `button.cancel`, `button.remove`); the status line 「{name} を外しました。」 (`msg.addedFileRemoved`) and 「{name} を外しました。{count} 本のトラックはサイン波で鳴らしています。」 (`msg.addedFileRemovedTracks`, its second sentence as spec 6 「SF2 が見つからない」). | builder:2026-12-01 |
 | Looks | The dialog is the frame of the MIDI question (spec 2 "Dialog"); its last line in `color.gray.8`. No new color or size. | the developers' decision |
 | Not done | Removing many files at once; undoing a removal (add the file again); a way from the track's own menu. | the developers' note |
+
+
+
+### F3 Templates
+
+The card: 「トラックの構成（音源・エフェクトの並びと値・音量・センド・色）を名前をつけて PC に残し、トラックの追加で呼び出す。インサートの並びだけを残して、ほかのトラックに入れることもできる。曲ぜんたい（トラックの組・フォルダ・リターン・テンポ）も「雛形として残す…」で残り、「新しい曲」で選べる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Where they are kept | `templates.json` next to the settings (like the plugin favorites), each template a small song in the song file's own shape, so plugin states (base64) and SF2 presets come back as kept; and a 「templates」 part in the settings file of 「設定を書き出す…」 (the card names `settings_file.rs`). A template can be large (plugin states). | the developers' decision |
+| 「トラックの追加で呼び出す」 | 「雛形からトラックを足す ▸」 in the 「トラック」 menu, under 「歌のトラックを足す」; not in the shelf or the arrange's ＋ buttons. | the developers' decision (to ask) |
+| 「「新しい曲」で選べる」 | A row 「雛形から新しい曲 ▸」 under 「名前をつけて保存…」, so 「新しい曲」 keeps its key (Mod N) and does not become a list. | the developers' decision (to ask) |
+| What a track template keeps | Its set-up, not what ties it to its song: no clips, lanes, mute, output, or 「何の音で下げるか」. A sampler sound (E4) is the sine wave: its audio lives in the song's folder. | the developers' reading of the card |
+| What a song template keeps | The card's list plus the meter, the markers (sections), the master, the piano roll's grid and scale and the vocal monitors' effects; not lyrics, chords, mute sets, kept mixes, knob ties, freezes or the master's lane. | the developers' decision (to ask: the markers) |
+| Putting a chain in | After what the strip has, in its free slots in order; refused with a notice when it does not fit (nothing is replaced). | the developers' decision (to ask: replace the strip's chain instead) |
+| Plugin states | The ones the song has (a window's changes are the song's once the visit ends); the plugins are not asked, unlike 「トラックを複製」 and 「設定ごとお気に入りに…」. | the developers' decision |
+| Same name | A template of the same kind and name is written over in its place (as effect presets). There is no 「名前を変える」. | the developers' decision |
+| Wording from the card | 「雛形として残す…」 (`menu.keepTemplate`, a track head's and 「ファイル」's). | user:2026-11-29 |
+| Wording (to ask) | 「雛形から新しい曲」 (`menu.newSongFromTemplate`), 「雛形からトラックを足す」 (`menu.addTrackFromTemplate`, also the step `addTrackFromTemplate`), 「雛形を消す」 (`menu.deleteTemplate`), 「エフェクトの並びを残す…」 (`insert.keepChain`), 「残した並びを入れる」 (`insert.putChain`), the headings 「曲」 「トラック」 「エフェクトの並び」 (`template.kind*`), 「雛形の名前」 (`template.nameLabel`, for the screen reader), 「「{name}」を雛形として残しました」 (`msg.templateKept`), 「エフェクトの空きが {effects} つないので、並びを入れられません」 (`msg.chainDoesNotFit`), the step 「エフェクトの並びを入れる」 (`putEffectChain`). 「まだありません」 (`menu.noTemplates`) is the words of 「最近ひらいた曲 ▸」 (user:2026-11-23). | builder:2026-12-01 |
+| Looks | Menu rows and the one-field name box of the mute sets; no new color or size. | the developers' decision |
+| Not done | Renaming a template; templates in the shelf; the AI link's tools; asking the plugins for their states as the template is kept; the fake does not add tracks, put chains or make songs. | — |

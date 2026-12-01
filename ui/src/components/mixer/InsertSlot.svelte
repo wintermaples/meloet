@@ -55,8 +55,9 @@
 
   function context(e: MouseEvent): void {
     e.preventDefault();
-    if (view === null) return;
-    openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, send, { x: e.clientX, y: e.clientY }));
+    // Round 14 F3: an empty slot's menu has only 「残した並びを入れる ▸」.
+    if (view === null && !current.state) return;
+    openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, send, { x: e.clientX, y: e.clientY }, current.state));
   }
 
   function key(e: KeyboardEvent): void {

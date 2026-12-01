@@ -96,6 +96,9 @@ describe("menu contents (B-59)", () => {
       "型を行う ▸",
       "履歴から型にする…",
       "型を消す ▸",
+      // Round 14 AI4.
+      "AI に見せる…",
+      "AI に見せるのをやめる",
       "曲の終わりにフェードアウトをつける…",
     ]);
     expect(keyed(2)).toEqual([
@@ -171,8 +174,9 @@ describe("menu contents (B-59)", () => {
     expect(row(view, "アレンジへ").checked).toBeUndefined();
     expect(row(view, "ピアノロール").checked).toBe(s.workspace.layout.lower.some((l) => l.band === "pianoRoll"));
     expect(row(view, "ミキサー").checked).toBe(false);
-    // 「編集」 has a third one, before the fade-out of round 12 M5, and a fourth, before the macros of round 14 F5.
-    for (const i of [0, 1, 2]) expect(menus[i]!.entries.filter((e) => e.kind === "separator")).toHaveLength(i === 1 ? 4 : 2);
+    // 「編集」 has a third one, before the fade-out of round 12 M5, a fourth, before the macros of round 14 F5, and a fifth, before
+    // 「AI に見せる…」 of round 14 AI4.
+    for (const i of [0, 1, 2]) expect(menus[i]!.entries.filter((e) => e.kind === "separator")).toHaveLength(i === 1 ? 5 : 2);
   });
 
   it("「書き出し…」 is openExport, same as Mod Shift E. Adding a keyboard track opens the shelf with 「新しいトラック」. Adding a vocal track adds it at once (23-A)", () => {
@@ -256,8 +260,8 @@ describe("menu contents (B-59)", () => {
     const s = withClip((s) => (s.arrange.clipboardClips = 1));
     const menus = topMenus(s, depsOf(s, []), "other");
     // Joining clips needs 2 or more keyboard clips chosen on the same track.
-    // The song has no step yet: there is nothing to make a macro of (round 14 F5).
-    expect(Object.values(usableOf(menus[1]!.entries))).toEqual([true, false, true, true, true, true, true, true, true, true, false, true, false, true, true]);
+    // The song has no step yet: there is nothing to make a macro of (round 14 F5). The AI link is off (round 14 AI4).
+    expect(Object.values(usableOf(menus[1]!.entries))).toEqual([true, false, true, true, true, true, true, true, true, true, false, true, false, true, false, false, true]);
     expect(usableOf(menus[3]!.entries)).toMatchObject({ 再生: true, 停止: false, 録音: true });
   });
 

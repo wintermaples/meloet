@@ -38,6 +38,8 @@ mod macros;
 mod earcopy;
 // round 14 X2
 mod outside;
+// round 14 AI4
+mod ai_point;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -1154,6 +1156,8 @@ pub struct Model {
     ear: earcopy::EarSide,
     // round 14 X2
     outside: outside::OutsideSide,
+    // round 14 AI4
+    ai_point: ai_point::PointSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1303,6 +1307,7 @@ impl Model {
             clash: clash::ClashSide::default(),
             ear: earcopy::EarSide::default(),
             outside: outside::OutsideSide::new(settings.midi_clock.clone()),
+            ai_point: ai_point::PointSide::default(),
         };
         model.start_names();
         model
@@ -3549,6 +3554,9 @@ impl Model {
                     self.notice = Some(said);
                 }
             }
+            // round 14 AI4
+            Command::PointForAi { note } => self.point_for_ai(&note),
+            Command::ClearAiPoint => self.clear_ai_point(),
         }
         None
     }
@@ -4171,6 +4179,7 @@ impl Model {
                 sing_guide: self.play.sing_guide_view(),
                 retake: self.play.retake_view(),
                 take_table: self.play.take_table_view(),
+                ai_point: self.ai_point_view(),
             },
             shelf: self.shelf_view(&library),
             library,

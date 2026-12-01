@@ -42,6 +42,7 @@ import { fakePedal, fakePedalSpots, reducePedal } from "./fakeR14O2";
 import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { FAKE_OUT_PORTS, fakeOutsideTrack, reduceOutside } from "./fakeR14X2";
+import { reduceAiPoint } from "./fakeR14AI4";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
 import { fakeClash, reduceClash } from "./fakeR14M12";
 import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeR14X4";
@@ -791,6 +792,7 @@ export function fakeState(): AppState {
       singGuide: { choice: { kind: "auto" }, track: null },
       retake: null,
       takeTable: null,
+      aiPoint: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -5590,6 +5592,19 @@ SCENES.r14F5 = {
     return r;
   }),
 };
+// Round 14 AI4 (no mock): the piano roll with notes selected, the AI link connected, and what was just shown to the AI (the status
+// line and the note kept). tools/design/shoot_ui.py opens 「編集」 and its 「AI に見せる…」 box.
+SCENES.r14AI4 = {
+  ...SCENES.pianoRoll!,
+  setup(s) {
+    SCENES.pianoRoll!.setup(s);
+    s.aiLink = { on: true, port: "connected" };
+    s.workspace.aiPoint = { note: "ここのベースをもっと跳ねさせて" };
+  },
+  after(s) {
+    s.status.message = { id: "pointedForAi" };
+  },
+};
 // Round 14 E12 (no mock): the ear-copy desk open on the clip 「ベース」 of a keys track, listening to the reference with the low focus;
 // the loop's range is bars 1–3 and the first two notes found are written. `r14E12Playing`: the part heard at 75 %. `r14E12NoRange`: the
 // song has no loop range.
@@ -7516,6 +7531,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceMixListen(state, command) ??
         reduceRetake(state, command) ??
         reduceTakeTable(state, command) ??
+        reduceAiPoint(state, command) ??
         reduceEq(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??

@@ -1,6 +1,6 @@
 # The AI link's tools
 
-The MCP tools of `meloet-ai` (94 after round 11; 95 with `rename_mute_set`, round 12; 97 with `set_plugin_output` and `measure_plugin_outputs`), and for each tool added or changed in round 11 its arguments and its answer. Taken from the code (`crates/meloet-ai/src/tools.rs`, `crates/meloet-ai/src/tools/*.rs`): the argument structs and the `json!` answers. How they are built: [architecture 24-12, 24-14 and 24-16](../architecture.md). The schema each tool sends (`tools/list`) is the full truth; this page is a map.
+The MCP tools of `meloet-ai` (94 after round 11; 95 with `rename_mute_set`, round 12; 97 with `set_plugin_output` and `measure_plugin_outputs`; round 14 AI4 adds `get_pointed`), and for each tool added or changed in round 11 its arguments and its answer. Taken from the code (`crates/meloet-ai/src/tools.rs`, `crates/meloet-ai/src/tools/*.rs`): the argument structs and the `json!` answers. How they are built: [architecture 24-12, 24-14 and 24-16](../architecture.md). The schema each tool sends (`tools/list`) is the full truth; this page is a map.
 
 ## How every tool answers
 
@@ -256,6 +256,15 @@ Example:
 ### `export_song`
 
 - `range: "loop"` on a song with no loop range is refused: "the song has no loop range; set one with set_loop, or give range \"song\"". Nothing is written.
+
+## Round 14 AI4: what the person points at
+
+### `get_pointed` (new; read only)
+
+- No arguments. The person selects something in meloet and chooses 「AI に見せる」 (the 「編集」 menu, the command palette, the right-click menus of clips, notes and tracks), with a short note; this tool reads it, so they can write "fix this" in the AI app. Only the latest point is kept; it goes when they clear it, open or start another song, or turn the AI link off. Pointing and reading are no steps.
+- Answer with nothing pointed at: `{pointed: false}`.
+- Answer: `{pointed: true, note, seconds_ago, song_changed_since, range: {from, to} | null, track: {track, track_id, name} | null, clips: [{clip, track, track_id, name, start, end, still_there}], notes: {clip, take, take_shown_now, total, cut, notes: [{index, start, at, length, key, name, velocity}]} | null, params: {track, track_id, name | bus | folder, slot (1–4; absent for an instrument), instrument?, effect?, param: {index, name} (built-in) | {id} (plugin)} | null, position, loop: {on, from, to} | null, recent_steps: [history rows, at most 5, oldest first]}`. Places are `{at, tick}` as the tempo map says them now; a note's `start` is song ticks (below 0 before the song's start). `track` is null for a track deleted since.
+- Kept as it was when pointed. `song_changed_since`: a step was made or undone after; read again (`get_notes`, `song_overview`) before writing. `take_shown_now: false`: the clip shows another take now, so the note indexes are of an older take. `range` is the span of the notes, else of the clips.
 
 ## Tools changed only by the common rules
 

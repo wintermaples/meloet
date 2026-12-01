@@ -76,6 +76,8 @@ export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./types";
 export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./types";
 // round 14 E12
 export { EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START } from "./types";
+// round 14 AI4
+export { AI_NOTE_MAX } from "./types";
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type MicPitch, type Telemetry, type TransportReading } from "./telemetry";
 export { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type TakeNotes } from "./take";

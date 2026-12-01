@@ -367,6 +367,9 @@ pub enum AiAsk {
         output: String,
         change: OutputChange,
     },
+    // round 14 AI4
+    /// What the person pointed at with 「AI に見せる」 ([`AiAnswer::Pointed`]). Not a write.
+    Pointed,
 }
 
 /// The screen's intents an AI may send through [`AiAsk::Screen`]: each changes the song as
@@ -437,6 +440,7 @@ pub fn batchable(ask: &AiAsk) -> bool {
             | AiAsk::Open { .. }
             | AiAsk::NewSong
             | AiAsk::ImportAudio { .. }
+            | AiAsk::Pointed
     )
 }
 
@@ -541,6 +545,7 @@ impl AiAsk {
             AiAsk::Commit { .. } => "finish the batch",
             AiAsk::Rollback { .. } => "take back the batch",
             AiAsk::Undo => "undo",
+            AiAsk::Pointed => "read what the person points at",
         }
     }
 }
@@ -798,6 +803,9 @@ pub enum AiAnswer {
     State(AiState),
     Preset(PresetSaid),
     Refused(AiRefusal),
+    // round 14 AI4
+    /// `None`: nothing is pointed at.
+    Pointed(Option<Box<crate::ai_point::AiPointed>>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

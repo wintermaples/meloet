@@ -410,6 +410,7 @@ describe("context menu (B-60)", () => {
       "menu.splitHere",
       "menu.join",
       "menu.renameClip",
+      "menu.pointForAi",
       "-",
       "menu.nextTake",
       "menu.prevTake",
@@ -420,9 +421,9 @@ describe("context menu (B-60)", () => {
       "-",
       "menu.bounceClips",
     ]);
-    expect(rows().map((r) => r.key)).toEqual(["E", "Ctrl X", "Ctrl C", "Ctrl V", "Ctrl D", "Ctrl R", "Delete", undefined, "Ctrl J", "F2", "T", "Shift T", undefined, undefined, undefined, undefined]);
-    // Join needs 2 or more selected (the right click selected only 41 again).
-    expect(rows().map((r) => r.usable)).toEqual([true, true, true, true, true, true, true, true, false, true, false, false, false, false, true, true]);
+    expect(rows().map((r) => r.key)).toEqual(["E", "Ctrl X", "Ctrl C", "Ctrl V", "Ctrl D", "Ctrl R", "Delete", undefined, "Ctrl J", "F2", undefined, "T", "Shift T", undefined, undefined, undefined, undefined]);
+    // Join needs 2 or more selected (the right click selected only 41 again). 「AI に見せる…」 needs the AI link on.
+    expect(rows().map((r) => r.usable)).toEqual([true, true, true, true, true, true, true, true, false, true, false, false, false, false, false, true, true]);
   });
 
   it("the clip rows act on the selection at the time of the press. A selected clip is not selected again", () => {
@@ -456,7 +457,7 @@ describe("context menu (B-60)", () => {
     s.transport.state = "recording";
     show(s);
     ctx(q(".lanes")!, 300, 30);
-    expect(rows().map((r) => r.usable)).toEqual([true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false]);
+    expect(rows().map((r) => r.usable)).toEqual([true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);
   });
 
   it("empty place: paste. The pressed place snaps to the grid (1 bar); not with Shift", () => {
@@ -528,9 +529,11 @@ describe("context menu (B-60)", () => {
       ["menu.grooveParent", undefined, true, false],
       // Round 14 M12.
       ["menu.showClash", undefined, true, false],
+      // Round 14 AI4: the AI link is off.
+      ["menu.pointForAi", undefined, false, undefined],
       ["menu.deleteTrack", undefined, true, undefined],
     ]);
-    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
+    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
     const colors = rows().find((r) => r.label === "menu.trackColor")!.sub!.filter((e) => e.kind === "row");
     expect(colors.map((r) => [r.text, r.swatch, r.checked])).toEqual([
       ["色 1", 1, true],

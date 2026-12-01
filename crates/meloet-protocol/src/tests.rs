@@ -449,6 +449,7 @@ pub(super) fn sample_state() -> AppState {
             sing_guide: crate::SingGuideView::default(),
             retake: None,
             take_table: None,
+            ai_point: None,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {

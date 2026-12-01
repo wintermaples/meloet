@@ -2395,6 +2395,11 @@ export const enTexts: Record<TextKey, EnText> = {
   "export.replaceFolder": "“{file}” already has files in it. Files of the same names will be replaced.",
   "export.checkFailedRoom": "Not enough room on the disk ({mb} MB more needed)",
   "msg.exportFailedRoom": "Could not export. Not enough room on the disk ({mb} MB more needed).",
+  "menu.pointForAi": "Show to the AI…",
+  "menu.clearAiPoint": "Stop showing to the AI",
+  "aiPoint.needsLink": "Turn on “Link to AI” in Advanced settings to use this",
+  "aiPoint.noteLabel": "A short note (optional) · Enter to show",
+  "msg.pointedForAi": "Shown to the AI. Write “here” in the AI app and it knows",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

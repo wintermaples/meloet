@@ -104,6 +104,8 @@ mod r14_o2;
 mod r14_e12;
 // round 14 X4
 mod r14_x4;
+// round 14 AI4
+mod r14_ai4;
 
 use serde::{Deserialize, Serialize};
 
@@ -230,6 +232,8 @@ pub use r14_x3::{
     MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
 };
 pub use r14_x6::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
+// round 14 AI4
+pub use r14_ai4::{AI_NOTE_MAX, AiPointView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -3017,6 +3021,16 @@ pub enum Command {
     /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
     /// while an export runs.
     OpenHandoff,
+    // round 14 AI4
+    /// 「AI に見せる」: core keeps what is selected now, with `note` (the spaces at the ends
+    /// taken off, cut at `AI_NOTE_MAX` characters), for the AI link to read
+    /// (`crate::r14_ai4`), in place of what it kept before; the status line says
+    /// `StatusMessage::PointedForAi`. Not while the AI link is off. No step.
+    PointForAi {
+        note: String,
+    },
+    /// 「AI に見せるのをやめる」: what `PointForAi` kept goes. No step.
+    ClearAiPoint,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4377,6 +4391,9 @@ pub struct WorkspaceView {
     // round 14 N1
     /// The take table, while it is open.
     pub take_table: Option<TakeTableView>,
+    // round 14 AI4
+    /// What `Command::PointForAi` kept, while it is kept.
+    pub ai_point: Option<AiPointView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5845,6 +5862,9 @@ pub enum StatusMessage {
     OutsideRecordingReady {
         track: TrackRef,
     },
+    // round 14 AI4
+    /// `Command::PointForAi` kept what is selected for the AI.
+    PointedForAi,
 }
 
 /// The selected notes of the piano roll, for the status line.

@@ -29,6 +29,7 @@
   import { mixSnapshotBoxUse } from "./components/mixer/mixSnapshots.svelte";
   import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
   import TemplateBox from "./components/templates/TemplateBox.svelte";
+  import AiPointBox from "./components/aiPoint/AiPointBox.svelte";
   import CompareBox from "./components/mixer/CompareBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
   import { metrics, watchDevicePixelRatio } from "./components/metrics.svelte";
@@ -167,6 +168,7 @@
 <MuteSetBox use={mixSnapshotBoxUse} />
 <FavoriteBox />
 <TemplateBox />
+<AiPointBox />
 <CompareBox />
 <MixListenBox />
 <RetakeBox />

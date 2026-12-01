@@ -70,3 +70,24 @@ Answers (user:2026-12-01, "all as recommended"):
 - M10: mutes stay with mute sets; automated knobs, ending at release, 32 snapshots — as built. The whole-mix level match is built by measuring each mix in turn over a chosen stretch.
 - K1: the lane above the chord lane; 「セクション」 and 「区間」 both stay (spec wording is not changed); left-out sections removed; no 「表示」 switch — as built.
 - R2: octave above and below; a plain new track; the rest — as built.
+
+## B-103: round 14, wave 4 and removing added sounds (2026-12-02)
+
+Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 27-21 to 27-35 and 27-26. Every made-up text there is `builder:2026-12-01` "(to ask)". The default answer in each line is what was built.
+
+- **O2 — patents**: the card asks to have two Yamaha patents (US 12437737 B2, US 12249305 B2) looked at by a professional before building. Built as the card says; the look has not been done. Needed before a release.
+- **N2**: the look is the reverse of the card's sample (notes that go are faded, notes that come get a white frame — R8's piece); follow the card instead? At 1280 width 「さっきのを残す」 hides behind 「重ねる」+「弾き直し」. The numbers (phrase gap a half note, window a 32nd, hands 12 semitones apart, a wrong note within 2 semitones) need real playing.
+- **X4**: muted tracks give silent files in the hand-off (as per-track export) — leave them out, or play them? Every export now keeps 256 MB free (a PC with 200 MB free refuses even a 5 MB export) — a smaller margin for exports?
+- **R9**: thresholds 35 cents, late 60 ms, clipped 0.999 three samples running; 「自動」 guide (pick a melody track by itself) needed? The list opens after every vocal recording. A row press plays, the button records.
+- **N1**: playback starts one bar before the line's bar (slow songs wait long) — shorter, e.g. 2 beats? Opened only from the clip's right-click (no button in the comp band).
+- **E11**: the habit is read per place in the bar first (the card says "within the beat"; its own 2-and-4 example is a bar period); median, not mean; the chart only while 「クセを残す」 is on.
+- **E1**: with a groove the grid row stays usable; 「もとの位置へ戻す」 brings back positions only, not velocities; the built-in grooves' numbers are not checked by ear.
+- **F5**: steps that change nothing are skipped, a step that makes the next one's target failing stops the whole macro; the same name is refused (no overwrite); mute and bypass replay as toggles.
+- **F3**: an effect chain goes into free slots (it does not replace); a track template is added only from the menu; a song template keeps markers.
+- **R8**: the take row (24 px) under the chord row of the piano roll when a clip has 2+ takes; picking a note only in the current take and 「こちらをもらう」 removes it.
+- **M12**: the card's spectra of several tracks over each other in the mixer is not built — build it? EQ cut −4 dB, duck −6 dB.
+- **X2**: 「早めに出す」 is per track (the card says the output's latency — per port?); recording the outside sound is two steps.
+- **X6**: 「SFZ を足す…」 next to the SFZ heading, and the SF2 window also takes .sfz; kit detection rule; limits 2048 MB in memory, 4 GB copied.
+- **O2**: 「にごり n」 after the sustain in the CC tab row; not in menus or the palette.
+- **E12**: the toggle between 「三連符」 and the scale lock; the range is the loop range (30 s at most); speeds 100–50 %; focus 300 Hz / 200 Hz–3 kHz.
+- **Removing added sounds**: a single plugin cannot be hidden from the shelf (only its whole place) — wanted? 「外す」 is right-click only; names shown as file names (「Upright.sfz を外す」).

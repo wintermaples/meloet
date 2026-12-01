@@ -1343,7 +1343,7 @@ mod file {
             r#"[{"target":{"kind":"pan"},"points":[]},{"target":{"kind":"pan"},"points":[]}]"#,
         ] {
             assert!(
-                matches!(songfile::decode(&song(bad)), Err(ReadError::Broken)),
+                matches!(songfile::decode(&song(bad)), Err(ReadError::Broken(_))),
                 "{bad}"
             );
         }

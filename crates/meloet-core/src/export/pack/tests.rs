@@ -225,3 +225,43 @@ fn the_song_file_names_each_rendering_as_a_sound_that_came_in_a_pack() {
     // Not frozen: it stands in only when it is needed.
     assert!(!back.doc.is_frozen(second));
 }
+
+fn readme_of(ask: PackAsk) -> String {
+    let none = |_: &str| None;
+    let find = Finding {
+        audio: &none,
+        sf2: &none,
+        sfz: &none,
+    };
+    let out = folder_out(ask, &find);
+    let name = readme_name(Language::Ja);
+    let Some(FolderFile::Bytes { bytes, .. }) = out.files.iter().find(|f| f.path() == name) else {
+        panic!("no readme");
+    };
+    String::from_utf8(bytes.clone()).unwrap()
+}
+
+#[test]
+fn the_readme_names_only_the_folders_the_pack_has() {
+    let (song, _, second) = song();
+    let ask = |renders: Vec<PackRender>| PackAsk {
+        song: song.clone(),
+        renders,
+        start: 0,
+        language: Language::Ja,
+        into_files: false,
+    };
+    // No audio file is found and nothing is rendered: no 「音/」.
+    let text = readme_of(ask(Vec::new()));
+    assert!(!text.contains("音/"), "{text}");
+    assert!(!text.contains("箱詰め）.wav"), "{text}");
+    assert!(!text.contains("SF2/") && !text.contains("SFZ/"), "{text}");
+    assert!(text.contains(".meloet : 曲のファイル。"), "{text}");
+    // A rendering goes into 「音/」.
+    let text = readme_of(ask(vec![PackRender {
+        track: second,
+        file: "Surge XT（箱詰め）.wav".to_owned(),
+    }]));
+    assert!(text.contains("- 音/ : 曲の音のファイル。"), "{text}");
+    assert!(text.contains("箱詰め）.wav"), "{text}");
+}

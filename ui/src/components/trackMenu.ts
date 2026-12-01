@@ -9,6 +9,7 @@ import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
 import { trackDrums } from "./pianoroll/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { armCommand, keysInRows } from "./keysIn";
+import { clashMenuRow } from "./arrange/clash";
 import { startRename } from "./tracks.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
@@ -122,6 +123,8 @@ export function trackContextMenu(
           },
         ] satisfies MenuEntry[])
       : []),
+    // Round 14 M12.
+    clashMenuRow(state.clash, track, songBusy(state), send),
     { kind: "separator" },
     rows.remove,
   ];

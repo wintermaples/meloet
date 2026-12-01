@@ -248,6 +248,7 @@ impl Model {
                 compare: Vec::new(),
                 cuts,
                 capture: None,
+                clash: None,
             }),
         };
         effects.push(Effect::Export(ExportAsk::Render(Box::new(ask))));

@@ -80,6 +80,7 @@
   import { folderClipRects, folderLayout } from "./arrange/folders";
   import { bandHeight, compable } from "./comp/comp";
   import CompBand from "./comp/CompBand.svelte";
+  import ClashStrip from "./arrange/ClashStrip.svelte";
   import { closeComp, compBand, openComp, openCompOf } from "./comp/compState.svelte";
   import AudioClipHandles from "./arrange/AudioClipHandles.svelte";
   import WarpMarks from "./arrange/WarpMarks.svelte";
@@ -154,6 +155,9 @@
   /** Round 13 P1: the tracks that have rows (not those of a folded folder) and the folders' rows. */
   const folderLay = $derived(folderLayout(song.tracks, song.folders));
   const rowTracks = $derived(folderLay.shown);
+  /** Round 14 M12: the clash map, a strip of size.row right under its track's row. */
+  const clash = $derived(current.state!.clash);
+  const clashStrip = $derived(clash ? { track: clash.track, height: metrics.px("size.row") } : null);
   const rows = $derived(
     arrangeRows(
       rowTracks,
@@ -167,6 +171,7 @@
       masterLanes,
       compRows,
       folderLay.spots,
+      clashStrip,
     ),
   );
   const dims: G.LaneDims = $derived({
@@ -1952,6 +1957,9 @@
             <div class="folder-row" data-test="folder-row-time"></div>
           {/each}
           <div class="lane" style:height={track.id === current.state!.arrange.tallTrack ? `${metrics.px("part.track.vocal")}px` : null}></div>
+          {#if clash && clash.track === track.id}
+            <ClashStrip {clash} tracks={song.tracks} {view} {map} {busy} />
+          {/if}
           {#if comp && comp.track.id === track.id}
             <CompBand band={comp} {view} {map} {busy} snap={compSnap} {waveBook} {waveSizes} />
           {/if}

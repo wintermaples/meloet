@@ -642,6 +642,7 @@ pub(super) fn sample_state() -> AppState {
             message: Some(StatusMessage::SearchingKeyboard),
         },
         materials: MaterialsView::default(),
+        clash: None,
     }
 }
 
@@ -3295,6 +3296,7 @@ fn change_section_names_match_state_keys() {
         Change::Presets(state.presets.clone()),
         Change::Status(state.status.clone()),
         Change::Materials(state.materials.clone()),
+        Change::Clash(state.clash.clone()),
     ];
     assert_eq!(all.len(), v.as_object().unwrap().len());
     for change in all {

@@ -4,6 +4,7 @@ import type { ArrangeView } from "./ArrangeView";
 import type { AudioView } from "./AudioView";
 import type { AudioWorkView } from "./AudioWorkView";
 import type { AutomationView } from "./AutomationView";
+import type { ClashView } from "./ClashView";
 import type { ExportView } from "./ExportView";
 import type { HistoryView } from "./HistoryView";
 import type { InputsView } from "./InputsView";
@@ -42,4 +43,8 @@ presets: PresetsView, status: StatusView,
 /**
  * The materials of the shelf. Not part of the song.
  */
-materials: MaterialsView, };
+materials: MaterialsView, 
+/**
+ * The clash map of one track. Not part of the song.
+ */
+clash: ClashView | null, };

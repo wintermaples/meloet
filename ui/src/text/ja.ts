@@ -3767,6 +3767,54 @@ export const texts = {
   "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
   // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
   "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
+  // round 14 M12: the name of the proposal card the owner chose, and its four bands.
+  "clash.title": e("ぶつかり地図", "user:2026-11-29"),
+  "clash.band0": e("低", "user:2026-11-29"),
+  "clash.band1": e("中低", "user:2026-11-29"),
+  "clash.band2": e("中", "user:2026-11-29"),
+  "clash.band3": e("高", "user:2026-11-29"),
+  // round 14 M12 (to ask): the row of the track's right-click menu.
+  "menu.showClash": e("ぶつかり地図を見る", "builder:2026-12-01"),
+  // round 14 M12 (to ask): the head of the strip after 「ぶつかり地図」.
+  "clash.measuring": e("はかっています {percent} %", "builder:2026-12-01", { percent: "40" }),
+  // round 14 M12 (to ask)
+  "clash.compared": e("{count} 本とくらべました", "builder:2026-12-01", { count: "5" }),
+  // round 14 M12 (to ask)
+  "clash.leftOut": e("ほかの {count} 本はくらべていません", "builder:2026-12-01", { count: "3" }),
+  // round 14 M12 (to ask)
+  "clash.nothing": e("いっしょに鳴るトラックがありません", "builder:2026-12-01"),
+  // round 14 M12 (to ask)
+  "clash.failed": e("はかれませんでした", "builder:2026-12-01"),
+  // round 14 M12 (to ask)
+  "clash.stale": e("曲が変わりました", "builder:2026-12-01"),
+  // round 14 M12 (to ask)
+  "clash.again": e("はかり直す", "builder:2026-12-01"),
+  // round 14 M12 (to ask): the tip of a cell and the head of its menu (「12 小節 ・ 中低（178 Hz〜708 Hz） ・ 62 % が隠れています ・ おもに ベース」).
+  "clash.bar": e("{bar} 小節", "builder:2026-12-01", { bar: "12" }),
+  // round 14 M12 (to ask)
+  "clash.bars": e("{from}〜{to} 小節", "builder:2026-12-01", { from: "12", to: "13" }),
+  // round 14 M12 (to ask)
+  "clash.hidden": e("{amount} % が隠れています", "builder:2026-12-01", { amount: "62" }),
+  // round 14 M12 (to ask)
+  "clash.mostly": e("おもに {track}", "builder:2026-12-01", { track: "ベース" }),
+  // round 14 M12 (to ask)
+  "clash.mostlyTwo": e("おもに {track} と {other}", "builder:2026-12-01", { track: "ベース", other: "ドラム" }),
+  // round 14 M12 (to ask)
+  "clash.silent": e("このトラックは鳴っていません", "builder:2026-12-01"),
+  // round 14 M12 (to ask)
+  "clash.nobody": e("隠しているトラックはありません", "builder:2026-12-01"),
+  // round 14 M12 (to ask): the two fixes, from the card's 「相手の EQ をここで下げる」 and 「この音でへこませる（サイドチェイン）」.
+  "clash.cut": e("{track} の EQ で {hz} を下げる", "builder:2026-12-01", { track: "ベース", hz: "251 Hz" }),
+  // round 14 M12 (to ask)
+  "clash.duck": e("{track} をこの音でへこませる（サイドチェイン）", "builder:2026-12-01", { track: "ベース" }),
+  // round 14 M12 (to ask)
+  "msg.clashCut": e("{track} の EQ で {hz} のあたりを下げました", "builder:2026-12-01", { track: "ベース", hz: "251 Hz" }),
+  // round 14 M12 (to ask)
+  "msg.clashDuck": e("このトラックが鳴る間だけ、{track} の {hz} のあたりが下がるようにしました", "builder:2026-12-01", { track: "ベース", hz: "251 Hz" }),
+  // round 14 M12 (to ask)
+  "msg.clashNoSlot": e("{track} にはエフェクトを入れる空きがありません", "builder:2026-12-01", { track: "ベース" }),
+  // round 14 M12 (to ask)
+  "msg.clashCannotDuck": e("音の流れが輪になるので、{track} をこの音でへこませることはできません", "builder:2026-12-01", { track: "ベース" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

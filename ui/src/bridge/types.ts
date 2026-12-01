@@ -385,3 +385,19 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
+// Round 14 M12: the clash map.
+export type { ClashFix } from "./generated/ClashFix";
+export type { ClashPartnerView } from "./generated/ClashPartnerView";
+export type { ClashState } from "./generated/ClashState";
+export type { ClashView } from "./generated/ClashView";
+export {
+  CLASH_ABSENT,
+  CLASH_BANDS,
+  CLASH_CUT_DB,
+  CLASH_DUCK_DB,
+  CLASH_EDGES_HZ,
+  CLASH_NOBODY,
+  CLASH_PARTNERS_MAX,
+  CLASH_SOME,
+  CLASH_STRONG,
+} from "./generated/r14m12";

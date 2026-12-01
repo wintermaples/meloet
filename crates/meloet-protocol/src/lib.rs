@@ -76,6 +76,8 @@ mod r14_e4;
 mod r14_k1;
 // round 14 M5
 mod r14_m5;
+// round 14 M12
+mod r14_m12;
 
 use serde::{Deserialize, Serialize};
 
@@ -164,6 +166,11 @@ pub use r14_m10::{
     MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, MixFrom, MixListenView, MixSnapshotView,
 };
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
+pub use r14_m12::{
+    CLASH_ABSENT, CLASH_BANDS, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_EDGES_HZ, CLASH_NOBODY,
+    CLASH_PARTNERS_MAX, CLASH_SOME, CLASH_STRONG, ClashFix, ClashPartnerView, ClashState,
+    ClashView,
+};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
@@ -2667,6 +2674,29 @@ pub enum Command {
     SetEqSpectrum {
         on: bool,
     },
+    // round 14 M12
+    /// 「ぶつかりを見る」 of a track (`TrackView::id`): its clash map is measured (again) off
+    /// the core thread, as the export renders, each track alone (`AppState::clash`). A map
+    /// being measured is given up. Not a step; nothing changes in the song. Nothing while
+    /// counting in or recording, or for a track that is gone; while the export or a bounce
+    /// renders the status line says `StatusMessage::BounceBusy`.
+    ShowClash {
+        track: u32,
+    },
+    /// The map goes away (its measuring is given up). Not a step.
+    CloseClash,
+    /// A fix of the map: on track `partner` (one of `ClashView::partners`), in band `band`
+    /// (from 0, low), at `ClashPartnerView::hz` of that band. `Cut`: a band of its first
+    /// built-in EQ (one step 「EQ の帯域を足す」), or a new EQ in its first empty slot with
+    /// that band (one step 「エフェクトを入れる」). `Duck`: a new dynamic EQ in its first empty
+    /// slot that listens to the chosen track (one step 「エフェクトを入れる」). The effect then
+    /// becomes the selected insert, as `SelectInsert`. Nothing while the map is not `Ready`,
+    /// while counting in or recording, or for a track the map did not compare.
+    FixClash {
+        partner: u32,
+        band: u8,
+        fix: ClashFix,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3115,6 +3145,9 @@ pub struct AppState {
     // round 14 X3
     /// The materials of the shelf. Not part of the song.
     pub materials: MaterialsView,
+    // round 14 M12
+    /// The clash map of one track. Not part of the song.
+    pub clash: Option<ClashView>,
 }
 
 impl AppState {
@@ -3199,6 +3232,9 @@ impl AppState {
         if old.materials != new.materials {
             out.push(Change::Materials(new.materials.clone()));
         }
+        if old.clash != new.clash {
+            out.push(Change::Clash(new.clash.clone()));
+        }
         out
     }
 
@@ -3231,6 +3267,7 @@ impl AppState {
             Change::Presets(v) => self.presets = v,
             Change::Status(v) => self.status = v,
             Change::Materials(v) => self.materials = v,
+            Change::Clash(v) => self.clash = v,
         }
     }
 }
@@ -5336,6 +5373,23 @@ pub enum StatusMessage {
     },
     /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
     SamplerNoBeat,
+    // round 14 M12
+    /// `Command::FixClash` made its step on `track`, at `hz`.
+    ClashFixed {
+        track: String,
+        fix: ClashFix,
+        hz: u32,
+    },
+    /// `Command::FixClash`: `track` has no empty insert slot (and for a cut no built-in EQ
+    /// with a band to spare). Nothing changed.
+    ClashNoSlot {
+        track: String,
+    },
+    /// `Command::FixClash` with `ClashFix::Duck`: `track` cannot listen to the chosen track
+    /// (the chosen one listens to it already, or through others). Nothing changed.
+    ClashCannotDuck {
+        track: String,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.
@@ -5420,6 +5474,8 @@ pub enum Change {
     Status(StatusView),
     // round 14 X3
     Materials(MaterialsView),
+    // round 14 M12
+    Clash(Option<ClashView>),
 }
 
 /// Things sent the moment they arrive.

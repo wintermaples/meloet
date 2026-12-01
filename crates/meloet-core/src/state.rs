@@ -24,6 +24,8 @@ mod midi_import;
 mod materials;
 // round 14 R5
 mod level;
+// round 14 M12
+mod clash;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -1074,6 +1076,8 @@ pub struct Model {
     // round 14 M5
     /// 「スペクトル」 of the drawn EQ: a meloet setting.
     eq_spectrum: bool,
+    // round 14 M12
+    clash: clash::ClashSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1218,6 +1222,7 @@ impl Model {
             materials: materials::MaterialSide::new(settings.materials.clone()),
             level: level::LevelSide::default(),
             eq_spectrum: settings.eq_spectrum,
+            clash: clash::ClashSide::default(),
         };
         model.start_names();
         model
@@ -1695,7 +1700,7 @@ impl Model {
             Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
             Input::OnsetsListened { key, done } => self.play.onsets_listened(key, done),
             Input::Export(news) => {
-                if !self.level_export_news(&news, &mut effects) {
+                if !self.level_export_news(&news, &mut effects) && !self.clash_export_news(&news) {
                     self.export_news(news);
                 }
             }
@@ -3288,6 +3293,12 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 M12
+            Command::ShowClash { track } => self.show_clash(track, effects),
+            Command::CloseClash => self.close_clash(effects),
+            Command::FixClash { partner, band, fix } => {
+                self.fix_clash(partner, band, fix, effects);
+            }
         }
         None
     }
@@ -3902,6 +3913,7 @@ impl Model {
             updates: self.updates_view(),
             status: StatusView { message: status },
             materials: self.materials_view(),
+            clash: self.clash_view(),
         }
     }
 

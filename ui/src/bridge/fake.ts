@@ -38,6 +38,7 @@ import { reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
 import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
+import { fakeClash, reduceClash } from "./fakeR14M12";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeFadeOut } from "./fakeFade";
@@ -800,6 +801,7 @@ export function fakeState(): AppState {
     updates: { check: true, newVersion: null },
     status: { message: NEW_SONG },
     materials: { folders: [], items: [], scanning: false, cut: false },
+    clash: null,
   };
 }
 
@@ -5173,6 +5175,29 @@ SCENES.r14M10History = {
     s.workspace.mixListen = { from: { kind: "step", index: 10, step: 10 }, then: true, strips: 2, passed: 0, lost: 0 };
   },
 };
+// Round 14 M12 (no mock; the proposal card): the six tracks of R7-Arrange6, the clash map of 「2 ベース」 under its row.
+SCENES.r14M12 = {
+  setup(s) {
+    bandSong(s);
+    s.clash = fakeClash(s, BAND_TRACK_ID + 2);
+  },
+  meters: QUIET,
+};
+// The same while it is measured, and after the song changed.
+SCENES.r14M12Measuring = {
+  setup(s) {
+    bandSong(s);
+    s.clash = { ...fakeClash(s, BAND_TRACK_ID + 2)!, state: { kind: "measuring", percent: 40 }, edges: [], amounts: [], firsts: [], seconds: [], partners: [] };
+  },
+  meters: QUIET,
+};
+SCENES.r14M12Stale = {
+  setup(s) {
+    bandSong(s);
+    s.clash = { ...fakeClash(s, BAND_TRACK_ID + 4)!, stale: true };
+  },
+  meters: QUIET,
+};
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -7052,6 +7077,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceAudio(state, command) ??
         reduceRound7(state, command, vocalMemo) ??
         reduceRound6(state, command, historyRows) ??
+        reduceClash(state, command) ??
         reduce(state, bands, rest, command, clipboard, nowUs());
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;

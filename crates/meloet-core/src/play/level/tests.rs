@@ -433,6 +433,7 @@ fn into_the_lane_the_accompaniment_is_rendered_and_measured_first() {
         passes: Vec::new(),
         analysis: Some(Box::new(analysis)),
         captured: None,
+        clash: None,
     }));
     assert_eq!(leveling(&m), None);
     assert_eq!(steps(&m), 1);

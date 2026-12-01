@@ -871,6 +871,7 @@ impl Model {
                 compare,
                 cuts,
                 capture: None,
+                clash: None,
             }),
         };
         Ok((job, named))
@@ -926,6 +927,7 @@ impl Model {
                 compare: Vec::new(),
                 cuts: Vec::new(),
                 capture: Some(track.id),
+                clash: None,
             }),
             doc: Arc::new(doc),
             span: ask.span,

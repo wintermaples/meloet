@@ -56,6 +56,8 @@ export interface ArrangeRows {
   /** The rows of folders (round 13 P1; size.row each), right above their first tracks. */
   folders: { folder: FolderView; top: number; height: number }[];
   height: number;
+  /** The top of the strip of the clash map (round 14 M12), right under its track's row, when one is shown. */
+  stripTop: number | null;
 }
 
 /**
@@ -68,6 +70,7 @@ export const showsAddRow = (track: TrackView) => track.lanes.length > 0;
  * Lanes in the order they were added. Folded lanes are not shown (they are opened again from the 「＋ 帯を足す ▾」 list).
  * `band`: the band 「いいとこ取り」 that is open, right under its track's row and above the track's lanes.
  * `spots`: the rows of folders before the tracks they say (`folderLayout`; `tracks` are then the shown ones).
+ * `strip`: the strip of the clash map (round 14 M12), right under its track's row, above the band 「いいとこ取り」.
  */
 export function arrangeRows(
   tracks: readonly TrackView[],
@@ -76,8 +79,9 @@ export function arrangeRows(
   master: LaneOwner | null = null,
   band: { track: number; height: number } | null = null,
   spots: readonly FolderSpot[] = [],
+  strip: { track: number; height: number } | null = null,
 ): ArrangeRows {
-  const out: ArrangeRows = { tops: [], bottoms: [], heights: [], lanes: [], rows: [], master: null, tracksHeight: 0, bandTop: null, folders: [], height: 0 };
+  const out: ArrangeRows = { tops: [], bottoms: [], heights: [], lanes: [], rows: [], master: null, tracksHeight: 0, bandTop: null, folders: [], height: 0, stripTop: null };
   let y = 0;
   const foldersAt = (at: number) => {
     for (const s of spots) {
@@ -92,6 +96,10 @@ export function arrangeRows(
     out.tops.push(y);
     out.heights.push(h);
     y += h;
+    if (strip && strip.track === track.id) {
+      out.stripTop = y;
+      y += strip.height;
+    }
     if (band && band.track === track.id) {
       out.bandTop = y;
       y += band.height;

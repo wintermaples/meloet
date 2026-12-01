@@ -173,6 +173,7 @@ fn run(
             passes: Vec::new(),
             analysis: None,
             captured: Some(Err(refusal)),
+            clash: None,
         }),
         Ok(()) | Err(Ended::Dropped) => {}
     }
@@ -223,11 +224,16 @@ fn go(
                 &measure.cuts,
             ))
         });
+        let clash = measure.clash.as_ref().map(|ask| {
+            let alone: Vec<&[f64]> = heard.iter().skip(1).map(|h| &h.windows[..]).collect();
+            Box::new(analysis::clash::clash(&alone, ask, job.sample_rate))
+        });
         tell(ExportNews::Measured {
             job: job.id,
             passes: rendered.iter().map(|r| r.levels).collect(),
             analysis,
             captured,
+            clash,
         });
         return Ok(());
     }
@@ -428,7 +434,7 @@ fn render(
             }
             let listen = match &job.measure {
                 Some(m) => {
-                    let keep = i > 0 && m.compare.contains(&(i - 1));
+                    let keep = i > 0 && (m.compare.contains(&(i - 1)) || m.clash.is_some());
                     let bands = bands.as_deref().map(|b| (b, keep));
                     Some(Listener::new(job.sample_rate, bands, &cuts))
                 }

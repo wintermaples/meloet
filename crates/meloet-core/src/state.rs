@@ -1071,6 +1071,9 @@ pub struct Model {
     materials: materials::MaterialSide,
     // round 14 R5
     level: level::LevelSide,
+    // round 14 M5
+    /// 「スペクトル」 of the drawn EQ: a meloet setting.
+    eq_spectrum: bool,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1214,6 +1217,7 @@ impl Model {
             midi: midi_import::MidiSide::default(),
             materials: materials::MaterialSide::new(settings.materials.clone()),
             level: level::LevelSide::default(),
+            eq_spectrum: settings.eq_spectrum,
         };
         model.start_names();
         model
@@ -1798,6 +1802,7 @@ impl Model {
         self.freeze_follow(&mut effects);
         self.play.sync_freeze(&mut effects);
         self.freeze_said();
+        self.play.want_eq_watch(self.eq_watch_wanted());
         self.play.sync_mix(&mut effects);
         self.play.sync_plugs(&mut effects);
         self.play.sync_windows(&mut effects);
@@ -3223,8 +3228,37 @@ impl Model {
             Command::SetSamplerKeys { track, keys } => {
                 self.play.set_sampler_keys(track, &keys, effects);
             }
+            // round 14 M5
+            Command::SetEqBand {
+                insert,
+                band,
+                freq,
+                gain,
+                width,
+                commit,
+            } => {
+                let at = meloet_model::mixer::eq::EqBandAt { freq, gain, width };
+                self.play.set_eq_band(insert, band, at, commit, effects);
+            }
+            Command::AddEqBand { insert, at } => self.play.add_eq_band(insert, at, effects),
+            Command::RemoveEqBand { insert, band } => {
+                self.play.remove_eq_band(insert, band, effects);
+            }
+            Command::SetEqSpectrum { on } => {
+                if on != self.eq_spectrum {
+                    self.eq_spectrum = on;
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
         }
         None
+    }
+
+    // round 14 M5
+    /// Whether the drawn EQ shows the sound behind its line: the parameters panel is in front
+    /// and 「スペクトル」 is on (the panel then shows the selected built-in EQ, if any).
+    fn eq_watch_wanted(&self) -> bool {
+        self.eq_spectrum && self.bands.layout().side_front == Some(SidePanel::Params)
     }
 
     fn mixer_is_open(&self) -> bool {
@@ -3563,6 +3597,7 @@ impl Model {
             tuner: self.tuner,
             panes: self.bands.chosen(),
             materials: self.material_settings(),
+            eq_spectrum: self.eq_spectrum,
         })
     }
 
@@ -3791,6 +3826,7 @@ impl Model {
                 chords_lane: self.chords_lane,
                 shortcuts: self.shortcuts.view(),
                 compare: self.play.compare_view(),
+                eq_spectrum: self.eq_spectrum,
             },
             shelf: self.shelf_view(&library),
             library,

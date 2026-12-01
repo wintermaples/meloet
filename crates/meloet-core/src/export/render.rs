@@ -310,8 +310,9 @@ impl ExportEngine {
             | EngineOp::Voice { .. }
             // Only the keyboards go through an arpeggio, and an export has none.
             | EngineOp::Arp { .. }
-            // Only for listening (round 14 M11): the song an export is made of has none.
+            // Only for listening (round 14 M11, M5): the song an export is made of has none.
             | EngineOp::ListenSlot { .. }
+            | EngineOp::WatchSlot { .. }
             // An export's song has no baked sounds (round 14 M7): every track is rendered
             // through its instrument and its inserts.
             | EngineOp::Frozen { .. } => {}

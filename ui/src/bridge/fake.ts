@@ -7,6 +7,7 @@ import type { Transport } from "./session";
 import { LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION } from "./lane";
 import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NOTE_LEN, TAKE_VERSION } from "./take";
 import { SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "./telemetry";
+import { EQ_SPECTRUM_BANDS } from "./generated/r14m5";
 import { TICKS_PER_QUARTER as TPQ } from "../time/ticks";
 import { FLUID, emptyLibrary, fullLibrary, lv2Key, row as pluginRow, vst3Key } from "./fakeLibrary";
 import { FAKE_TABLES, FakeParamTables, SURGE_AUTOMATED, fakeParamCount } from "./fakeParams";
@@ -33,6 +34,7 @@ import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
+import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
@@ -756,6 +758,7 @@ export function fakeState(): AppState {
       chordsLane: false,
       shortcuts: [],
       compare: null,
+      eqSpectrum: true,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -823,6 +826,8 @@ export interface FakeMeters {
   referenceSpectrum?: number[];
   /** Round 13 P1: the folders' buses, in the order of `SongView.folders`. */
   folders?: [number, number][];
+  /** Round 14 M5: the sound behind the drawn EQ, `EQ_SPECTRUM_BANDS` bands, 0..255 each. */
+  eqSpectrum?: number[];
 }
 
 interface Scene {
@@ -5016,6 +5021,45 @@ function compareScene(heardIn: boolean, louderDb: number | null, measuring: bool
 SCENES.r14M11 = compareScene(false, 1.8, false);
 SCENES.r14M11Measuring = compareScene(true, null, true);
 SCENES.r14M11Quieter = compareScene(true, -1.2, false);
+// Round 14 M5 (the proposal card's sample): the EQ of 2 ベース, its low cut at 24 dB/oct, 「帯域 3」 chosen at 2.4 kHz −4.5 dB,
+// band 5 in use, over the sound that comes out of it while the song plays. `spectrum`: 「スペクトル」 on.
+function eqScene(spectrum: boolean, plain: boolean): SceneDef {
+  return {
+    setup(s) {
+      mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+      const track = s.song.tracks[1]!;
+      track.inserts = firstInsert("eq4");
+      track.slots = builtinSlots(track.inserts);
+      const insert: InsertRef = { strip: { kind: "track", id: track.id }, slot: 0 };
+      const values = effectDefaults("eq4");
+      const at = (id: string) => EFFECT_PARAMS.eq4.findIndex((p) => p.id === id);
+      if (!plain) {
+        for (const [id, v] of [
+          ["lowCut", 1],
+          ["lowFreq", 60],
+          ["lowMidFreq", 250],
+          ["lowMidGain", 3],
+          ["highMidFreq", 2400],
+          ["highMidGain", -4.5],
+          ["highMidWidth", 1.2],
+          ["highGain", 2.5],
+          ["band5On", 1],
+          ["band5Freq", 800],
+          ["band5Gain", -2],
+          ["band5Width", 2],
+        ] as const)
+          values[at(id)] = v;
+      }
+      s.params.selected = { kind: "builtin", insert, effect: "eq4", values, row: plain ? null : at("highMidFreq"), preset: null, keyChoices: null };
+      s.workspace.eqSpectrum = spectrum;
+      s.transport.state = "playing";
+    },
+    bands: ["params"],
+    meters: { ...MIXER_METERS, ...(spectrum ? { eqSpectrum: fakeEqSpectrum() } : {}) },
+  };
+}
+SCENES.r14M5 = eqScene(true, false);
+SCENES.r14M5New = eqScene(false, true);
 
 // Round 14 E4: 「ドラム」 of the vocal track made into a sound on the track below it, selected, its panel open.
 function samplerSong(s: AppState, form: "keys" | "slices"): FakeTrack {
@@ -5494,7 +5538,8 @@ export function encodeTelemetry(
   const moreReturns = (m.returns ?? []).slice(2);
   const returnsAt = foldersAt + 8 * folders.length;
   const tail = returnsAt + 8 * moreReturns.length;
-  const buf = new ArrayBuffer(tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0));
+  const eqAt = tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0);
+  const buf = new ArrayBuffer(eqAt + (m.eqSpectrum ? EQ_SPECTRUM_BANDS : 0));
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
   v.setUint8(1, TELEMETRY_VERSION);
@@ -5507,7 +5552,10 @@ export function encodeTelemetry(
   v.setUint8(32, m.velocity ?? 0);
   v.setUint8(33, m.sustain ?? 0);
   v.setUint8(34, m.modulation ?? 0);
-  v.setUint8(35, (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0));
+  v.setUint8(
+    35,
+    (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0) | (m.eqSpectrum ? 16 : 0),
+  );
   v.setInt16(36, m.pitchBend ?? 0, true);
   v.setUint16(38, m.loadPermille ?? 0, true);
   v.setFloat32(40, m.master?.[0] ?? 0, true);
@@ -5548,6 +5596,7 @@ export function encodeTelemetry(
     v.setFloat32(H + 4 + 8 * i, r, true);
   }
   (m.referenceSpectrum ?? []).forEach((band, i) => v.setUint8(tail + i, band));
+  (m.eqSpectrum ?? []).forEach((band, i) => v.setUint8(eqAt + i, band));
   return buf;
 }
 
@@ -6911,6 +6960,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceKeysIn(state, command) ??
         reduceM7(state, command) ??
         reduceCompare(state, command) ??
+        reduceEq(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
         reduceLanguage(state, command) ??

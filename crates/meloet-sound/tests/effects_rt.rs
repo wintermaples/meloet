@@ -6,7 +6,7 @@ mod common;
 mod support;
 
 use meloet_engine::EffectContext;
-use meloet_model::effects::{EffectKind, dynamic_eq};
+use meloet_model::effects::{EffectKind, dynamic_eq, eq4};
 use support::*;
 
 #[test]
@@ -18,6 +18,14 @@ fn processing_and_parameter_changes_do_not_allocate() {
         raising.set_param(dynamic_eq::of(band, dynamic_eq::THRESHOLD), -60.0);
         raising.set_param(dynamic_eq::of(band, dynamic_eq::GAIN), 6.0);
     }
+    // Round 14 M5: an EQ with all eight bands and both cuts.
+    let mut full_eq = prepared(EffectKind::Eq4);
+    for e in 0..eq4::EXTRA_COUNT {
+        full_eq.set_param(eq4::extra(e, eq4::ON), 1.0);
+        full_eq.set_param(eq4::extra(e, eq4::GAIN), 6.0);
+    }
+    full_eq.set_param(eq4::LOW_CUT, 1.0);
+    full_eq.set_param(eq4::HIGH_CUT, 1.0);
     let mut left = noise(0.5, BLOCK, 1);
     let mut right = noise(0.5, BLOCK, 2);
     let source = left.clone();
@@ -78,6 +86,19 @@ fn processing_and_parameter_changes_do_not_allocate() {
                 raising.process(&mut left, &mut right, &ctx);
             }
             assert!(left.iter().any(|v| v.abs() > 0.5), "raised");
+        }
+        for round in 0..100_usize {
+            left.copy_from_slice(&source);
+            right.copy_from_slice(&source);
+            full_eq.set_param(eq4::LOW_SLOPE, (round % 4) as f32);
+            full_eq.set_param(eq4::HIGH_FREQ, [3000.0, 9000.0][round / 10 % 2]);
+            full_eq.set_param(
+                eq4::extra((round % 4) as u32, eq4::ON),
+                (round / 7 % 2) as f32,
+            );
+            full_eq.set_param(eq4::HIGH_CUT, (round / 13 % 2) as f32);
+            full_eq.process(&mut left, &mut right, &ctx);
+            assert!(left.iter().all(|v| v.is_finite()));
         }
     }
     assert_eq!(blocks, 400 * EffectKind::ALL.len() as u64);

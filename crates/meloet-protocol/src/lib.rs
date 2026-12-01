@@ -70,6 +70,8 @@ mod r14_x3;
 mod r14_r5;
 // round 14 E4
 mod r14_e4;
+// round 14 M5
+mod r14_m5;
 
 use serde::{Deserialize, Serialize};
 
@@ -148,6 +150,7 @@ pub use r14_e7::{
 };
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
+pub use r14_m5::{EQ_BANDS, EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ};
 pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
@@ -2522,6 +2525,41 @@ pub enum Command {
         track: u32,
         keys: SamplerKeysView,
     },
+    // round 14 M5: the drawn view of the built-in EQ (`r14_m5`). Each is dropped when the
+    // slot holds no built-in EQ by now.
+    /// A band dragged in the drawn view (its 「高さ」 and 「上げ下げ」), or its 「幅」 turned with
+    /// the wheel. `commit` as for `SetParam`: `false` only the sound has the values (at most
+    /// one a frame), `true` the song gets them as one step 「EQ の帯域を動かす」, and
+    /// `CancelMixPreview` puts the sound back. `width` counts for the peaks only, `gain` not
+    /// while the band cuts (it keeps its value). Values out of range are brought into range.
+    /// Nothing for a band past `EQ_BANDS`, or one of bands 5 to 8 not in use.
+    SetEqBand {
+        insert: InsertRef,
+        band: u8,
+        freq: f32,
+        gain: f32,
+        width: f32,
+        commit: bool,
+    },
+    /// 「＋ 帯域」, or a double click on the drawn view: the first of bands 5 to 8 not in use
+    /// is put in use, at `at` (its 「高さ」 in Hz and 「上げ下げ」 in dB) or at its own default
+    /// place, its 「幅」 the default; one step 「EQ の帯域を足す」. It becomes the chosen row
+    /// (its 「高さ」). Nothing when all eight are in use.
+    AddEqBand {
+        insert: InsertRef,
+        at: Option<[f32; 2]>,
+    },
+    /// 「帯域を外す」: band 5 to 8 (4 to 7 here) is not used any more; its values stay. One
+    /// step 「EQ の帯域を外す」.
+    RemoveEqBand {
+        insert: InsertRef,
+        band: u8,
+    },
+    /// 「スペクトル」 of the drawn view (`WorkspaceView::eq_spectrum`). Not a step; kept in the
+    /// settings.
+    SetEqSpectrum {
+        on: bool,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3831,6 +3869,10 @@ pub struct WorkspaceView {
     // round 14 M11
     /// The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
     pub compare: Option<CompareView>,
+    // round 14 M5
+    /// 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
+    /// line (`Telemetry::eq_spectrum`).
+    pub eq_spectrum: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

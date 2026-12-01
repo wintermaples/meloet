@@ -6,6 +6,8 @@
 //! effect on the audio thread. A value is an `f32` in the parameter's own unit. The names here
 //! are the ones written to the song file; what the screen shows is the screen's business.
 
+pub mod eq_curve;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EffectKind {
     Eq4,
@@ -222,6 +224,83 @@ pub mod eq4 {
     pub const HIGH_MID_WIDTH: u32 = 7;
     pub const HIGH_FREQ: u32 = 8;
     pub const HIGH_GAIN: u32 = 9;
+    // round 14 M5: the cuts of the low and the high band, and four more peaks. Left out of the
+    // song file at their defaults (`EffectKind::left_out_at_default`).
+    /// The rows the EQ had before round 14.
+    pub const FIRST_PARAMS: u32 = 10;
+    /// 「低い音を切る」: the low band cuts below its 「高さ」 in place of its shelf.
+    pub const LOW_CUT: u32 = 10;
+    /// 「傾き」 of that cut: 12, 24, 36 or 48 dB an octave.
+    pub const LOW_SLOPE: u32 = 11;
+    /// 「高い音を切る」.
+    pub const HIGH_CUT: u32 = 12;
+    pub const HIGH_SLOPE: u32 = 13;
+    /// The first row of band 5; bands 5 to 8 have [`EXTRA_PARAMS`] rows each.
+    pub const EXTRA: u32 = 14;
+    pub const EXTRA_PARAMS: u32 = 4;
+    pub const EXTRA_COUNT: u32 = 4;
+    /// Within an extra band.
+    pub const ON: u32 = 0;
+    pub const FREQ: u32 = 1;
+    pub const GAIN: u32 = 2;
+    pub const WIDTH: u32 = 3;
+    /// Bands 1 to 8, as the drawn view numbers them from 0.
+    pub const BANDS: u32 = 8;
+    /// The steps of a slope, in dB an octave.
+    pub const SLOPES_DB: [u32; 4] = [12, 24, 36, 48];
+
+    /// The row of an extra band's parameter: `extra` 0 is band 5.
+    pub const fn extra(extra: u32, param: u32) -> u32 {
+        EXTRA + extra * EXTRA_PARAMS + param
+    }
+
+    /// The rows of one band: `band` 0 is 「低い音」, 1 「中の低い音」, 2 「中の高い音」, 3 「高い音」,
+    /// 4 to 7 bands 5 to 8.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct BandRows {
+        pub freq: u32,
+        pub gain: u32,
+        /// The peaks.
+        pub width: Option<u32>,
+        /// Bands 5 to 8: whether the band is in use.
+        pub on: Option<u32>,
+        /// The low and the high band: the cut and its slope.
+        pub cut: Option<(u32, u32)>,
+    }
+
+    pub fn band(band: u32) -> Option<BandRows> {
+        let shelf = |freq, gain, cut, slope| BandRows {
+            freq,
+            gain,
+            width: None,
+            on: None,
+            cut: Some((cut, slope)),
+        };
+        let peak = |freq, gain, width| BandRows {
+            freq,
+            gain,
+            width: Some(width),
+            on: None,
+            cut: None,
+        };
+        Some(match band {
+            0 => shelf(LOW_FREQ, LOW_GAIN, LOW_CUT, LOW_SLOPE),
+            1 => peak(LOW_MID_FREQ, LOW_MID_GAIN, LOW_MID_WIDTH),
+            2 => peak(HIGH_MID_FREQ, HIGH_MID_GAIN, HIGH_MID_WIDTH),
+            3 => shelf(HIGH_FREQ, HIGH_GAIN, HIGH_CUT, HIGH_SLOPE),
+            4..BANDS => {
+                let e = band - 4;
+                BandRows {
+                    freq: extra(e, FREQ),
+                    gain: extra(e, GAIN),
+                    width: Some(extra(e, WIDTH)),
+                    on: Some(extra(e, ON)),
+                    cut: None,
+                }
+            }
+            _ => return None,
+        })
+    }
 }
 
 /// Positions in the compressor's table.
@@ -388,7 +467,7 @@ const DELAY_INTERVAL_NAMES: [&str; 5] = [
     DELAY_INTERVALS[4].name,
 ];
 
-const EQ4: [ParamSpec; 10] = [
+const EQ4: [ParamSpec; 30] = [
     band("low", "lowFreq", Unit::Hz, 20.0, 1000.0, 100.0),
     band("low", "lowGain", Unit::Db, -18.0, 18.0, 0.0),
     band("lowMid", "lowMidFreq", Unit::Hz, 100.0, 5000.0, 500.0),
@@ -399,7 +478,55 @@ const EQ4: [ParamSpec; 10] = [
     band("highMid", "highMidWidth", Unit::Octaves, 0.2, 4.0, 1.0),
     band("high", "highFreq", Unit::Hz, 1000.0, 20000.0, 8000.0),
     band("high", "highGain", Unit::Db, -18.0, 18.0, 0.0),
+    band_switch("low", "lowCut"),
+    slope("low", "lowSlope"),
+    band_switch("high", "highCut"),
+    slope("high", "highSlope"),
+    band_switch("band5", "band5On"),
+    band("band5", "band5Freq", Unit::Hz, 20.0, 20000.0, 200.0),
+    band("band5", "band5Gain", Unit::Db, -18.0, 18.0, 0.0),
+    band("band5", "band5Width", Unit::Octaves, 0.2, 4.0, 1.0),
+    band_switch("band6", "band6On"),
+    band("band6", "band6Freq", Unit::Hz, 20.0, 20000.0, 1000.0),
+    band("band6", "band6Gain", Unit::Db, -18.0, 18.0, 0.0),
+    band("band6", "band6Width", Unit::Octaves, 0.2, 4.0, 1.0),
+    band_switch("band7", "band7On"),
+    band("band7", "band7Freq", Unit::Hz, 20.0, 20000.0, 6000.0),
+    band("band7", "band7Gain", Unit::Db, -18.0, 18.0, 0.0),
+    band("band7", "band7Width", Unit::Octaves, 0.2, 4.0, 1.0),
+    band_switch("band8", "band8On"),
+    band("band8", "band8Freq", Unit::Hz, 20.0, 20000.0, 12000.0),
+    band("band8", "band8Gain", Unit::Db, -18.0, 18.0, 0.0),
+    band("band8", "band8Width", Unit::Octaves, 0.2, 4.0, 1.0),
 ];
+
+/// Round 14 M5: the steps of a cut's 「傾き」 as written to the song file.
+const SLOPE_NAMES: [&str; 4] = ["db12", "db24", "db36", "db48"];
+
+const fn band_switch(group: &'static str, name: &'static str) -> ParamSpec {
+    ParamSpec {
+        name,
+        group: Some(group),
+        shape: ParamShape::Switch,
+        unit: Unit::None,
+        min: 0.0,
+        max: 1.0,
+        default: 0.0,
+    }
+}
+
+/// 24 dB an octave unless chosen.
+const fn slope(group: &'static str, name: &'static str) -> ParamSpec {
+    ParamSpec {
+        name,
+        group: Some(group),
+        shape: ParamShape::Steps(&SLOPE_NAMES),
+        unit: Unit::None,
+        min: 0.0,
+        max: (SLOPE_NAMES.len() - 1) as f32,
+        default: 1.0,
+    }
+}
 
 const COMPRESSOR: [ParamSpec; 5] = [
     cont("threshold", Unit::Db, -60.0, 0.0, -18.0),
@@ -617,6 +744,13 @@ impl EffectKind {
         self.param(index).map(|p| p.clamp(value))
     }
 
+    // round 14 M5
+    /// Whether the song file leaves the parameter out while it has its default: the EQ's rows
+    /// of round 14, so that a song made without them is written as before.
+    pub fn left_out_at_default(self, index: u32) -> bool {
+        self == EffectKind::Eq4 && index >= eq4::FIRST_PARAMS
+    }
+
     /// Whether the effect can listen to another track to know how far to bring the sound down
     /// (「何の音で下げるか」, spec 3, round 13 P2).
     pub fn takes_key(self) -> bool {
@@ -827,6 +961,53 @@ mod tests {
         );
         assert!(EffectKind::Multiband.takes_key() && EffectKind::DynamicEq.takes_key());
         assert!(!EffectKind::Eq4.takes_key() && !EffectKind::DeEsser.takes_key());
+    }
+
+    /// Round 14 M5: the EQ's new rows come after its first ten, so songs and presets of before
+    /// keep their places, and they do nothing at their defaults.
+    #[test]
+    fn the_rows_of_the_drawn_eq() {
+        let kind = EffectKind::Eq4;
+        let names: Vec<_> = kind.params().iter().map(|p| p.name).collect();
+        assert_eq!(names.len(), 30);
+        assert_eq!(names[9], "highGain");
+        assert_eq!(
+            names[10..14],
+            ["lowCut", "lowSlope", "highCut", "highSlope"]
+        );
+        assert_eq!(
+            names[14..18],
+            ["band5On", "band5Freq", "band5Gain", "band5Width"]
+        );
+        assert_eq!(names[29], "band8Width");
+        let at = |i: u32| kind.param(i).unwrap();
+        assert_eq!(at(eq4::LOW_CUT).default, 0.0);
+        assert_eq!(at(eq4::LOW_SLOPE).shape, ParamShape::Steps(&SLOPE_NAMES));
+        assert_eq!(at(eq4::HIGH_SLOPE).default, 1.0, "24 dB an octave");
+        for e in 0..eq4::EXTRA_COUNT {
+            assert_eq!(at(eq4::extra(e, eq4::ON)).shape, ParamShape::Switch);
+            assert_eq!(at(eq4::extra(e, eq4::ON)).default, 0.0, "not in use");
+            assert_eq!(at(eq4::extra(e, eq4::GAIN)).default, 0.0);
+            assert_eq!(at(eq4::extra(e, eq4::FREQ)).unit, Unit::Hz);
+            assert_eq!(at(eq4::extra(e, eq4::WIDTH)).unit, Unit::Octaves);
+            assert_eq!(
+                at(eq4::extra(e, eq4::ON)).group,
+                at(eq4::extra(e, eq4::WIDTH)).group
+            );
+        }
+        for b in 0..eq4::BANDS {
+            let rows = eq4::band(b).unwrap();
+            assert!(at(rows.freq).name.ends_with("Freq"), "{b}");
+            assert!(at(rows.gain).name.ends_with("Gain"), "{b}");
+            assert_eq!(rows.width.is_some(), (1..=2).contains(&b) || b >= 4);
+            assert_eq!(rows.on.is_some(), b >= 4);
+            assert_eq!(rows.cut.is_some(), b == 0 || b == 3);
+        }
+        assert_eq!(eq4::band(8), None);
+        assert!(!kind.left_out_at_default(eq4::HIGH_GAIN));
+        assert!(kind.left_out_at_default(eq4::LOW_CUT));
+        assert!(kind.left_out_at_default(29));
+        assert!(!EffectKind::Compressor.left_out_at_default(12));
     }
 
     /// The dynamic EQ's 「下げる量」 of songs and presets made before it could raise: an old

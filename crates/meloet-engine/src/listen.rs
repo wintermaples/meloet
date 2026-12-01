@@ -4,7 +4,7 @@
 //! for the whole engine: one slot is compared at a time. Only for listening: an export's
 //! engine is never told of a compared slot.
 
-use crate::analysis::CompareWriter;
+use crate::analysis::{CompareWriter, WatchWriter};
 
 /// The longest delay of an effect the sound around a compared slot is delayed by: 1.36 s at
 /// 48 kHz, 0.34 s at 192 kHz. A plugin that delays more is heard passed by early by its delay.
@@ -55,17 +55,20 @@ impl ListenDelay {
     }
 }
 
-/// Handed to every strip's slots; only the compared one uses it.
+/// Handed to every strip's slots; only the compared one uses `delay` and `tap`, only the
+/// watched one (round 14 M5) `watch`.
 pub(crate) struct ListenAid {
     pub delay: ListenDelay,
     pub tap: CompareWriter,
+    pub watch: WatchWriter,
 }
 
 impl ListenAid {
-    pub fn new(tap: CompareWriter) -> ListenAid {
+    pub fn new(tap: CompareWriter, watch: WatchWriter) -> ListenAid {
         ListenAid {
             delay: ListenDelay::new(),
             tap,
+            watch,
         }
     }
 }

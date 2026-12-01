@@ -87,4 +87,9 @@ shortcuts: Array<Shortcut>,
 /**
  * The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
  */
-compare: CompareView | null, };
+compare: CompareView | null, 
+/**
+ * 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
+ * line (`Telemetry::eq_spectrum`).
+ */
+eqSpectrum: boolean, };

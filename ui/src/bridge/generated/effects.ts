@@ -461,6 +461,216 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
       "shape": "continuous",
       "steps": [],
       "unit": "db"
+    },
+    {
+      "default": 0.0,
+      "group": "low",
+      "id": "lowCut",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 1.0,
+      "group": "low",
+      "id": "lowSlope",
+      "max": 3.0,
+      "min": 0.0,
+      "shape": "steps",
+      "steps": [
+        "db12",
+        "db24",
+        "db36",
+        "db48"
+      ],
+      "unit": "none"
+    },
+    {
+      "default": 0.0,
+      "group": "high",
+      "id": "highCut",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 1.0,
+      "group": "high",
+      "id": "highSlope",
+      "max": 3.0,
+      "min": 0.0,
+      "shape": "steps",
+      "steps": [
+        "db12",
+        "db24",
+        "db36",
+        "db48"
+      ],
+      "unit": "none"
+    },
+    {
+      "default": 0.0,
+      "group": "band5",
+      "id": "band5On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 200.0,
+      "group": "band5",
+      "id": "band5Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band5",
+      "id": "band5Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band5",
+      "id": "band5Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": 0.0,
+      "group": "band6",
+      "id": "band6On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 1000.0,
+      "group": "band6",
+      "id": "band6Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band6",
+      "id": "band6Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band6",
+      "id": "band6Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": 0.0,
+      "group": "band7",
+      "id": "band7On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 6000.0,
+      "group": "band7",
+      "id": "band7Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band7",
+      "id": "band7Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band7",
+      "id": "band7Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": 0.0,
+      "group": "band8",
+      "id": "band8On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 12000.0,
+      "group": "band8",
+      "id": "band8Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band8",
+      "id": "band8Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band8",
+      "id": "band8Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
     }
   ],
   "gate": [

@@ -3630,6 +3630,84 @@ export const texts = {
   "msg.samplerUnreadable": e("「{name}」の音が読めなかったので、音色にできませんでした", "builder:2026-11-29", { name: "ループ" }),
   // round 14 E4 (to ask)
   "msg.samplerNoBeat": e("拍が見つからなかったので、音の頭で切りました", "builder:2026-11-29"),
+  // round 14 M5 (to ask): the rows of the EQ's cuts and of bands 5 to 8. 「落とす」 as the delay's and the reverb's 「低い音を落とす」.
+  "param.eq4.lowCut": e("低い音を落とす", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.lowSlope": e("傾き", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.highCut": e("高い音を落とす", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.highSlope": e("傾き", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.step.db12": e("12 dB/oct", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.step.db24": e("24 dB/oct", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.step.db36": e("36 dB/oct", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.step.db48": e("48 dB/oct", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.group.band5": e("帯域 5", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.band5On": e("使う", "builder:2026-12-01"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band5Freq": e("高さ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band5Gain": e("上げ下げ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band5Width": e("幅", "user:2026-11-18"),
+  // round 14 M5 (to ask)
+  "param.eq4.group.band6": e("帯域 6", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.band6On": e("使う", "builder:2026-12-01"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band6Freq": e("高さ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band6Gain": e("上げ下げ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band6Width": e("幅", "user:2026-11-18"),
+  // round 14 M5 (to ask)
+  "param.eq4.group.band7": e("帯域 7", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.band7On": e("使う", "builder:2026-12-01"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band7Freq": e("高さ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band7Gain": e("上げ下げ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band7Width": e("幅", "user:2026-11-18"),
+  // round 14 M5 (to ask)
+  "param.eq4.group.band8": e("帯域 8", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "param.eq4.band8On": e("使う", "builder:2026-12-01"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band8Freq": e("高さ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band8Gain": e("上げ下げ", "user:2026-11-18"),
+  // round 14 M5: as the rows of the first four bands.
+  "param.eq4.band8Width": e("幅", "user:2026-11-18"),
+  // round 14 M5 (to ask): the toggle over the drawn EQ, the word of the proposal card's sample.
+  "eq.spectrum": e("スペクトル", "builder:2026-12-01"),
+  // round 14 M5 (to ask)
+  "eq.addBand": e("＋ 帯域", "builder:2026-12-01"),
+  // round 14 M5 (to ask): the chosen band over the drawn EQ, in the form of the proposal card's sample.
+  "eq.selected": e("選択：帯域 {band} ・ {freq} ・ {gain} ・ 幅 {width}", "builder:2026-12-01", { band: "3", freq: "2.4 kHz", gain: "−4.5 dB", width: "1.2" }),
+  // round 14 M5 (to ask): a shelf has no width.
+  "eq.selectedShelf": e("選択：帯域 {band} ・ {freq} ・ {gain}", "builder:2026-12-01", { band: "1", freq: "100 Hz", gain: "+3.0 dB" }),
+  // round 14 M5 (to ask): a band that cuts has its slope in place of its gain.
+  "eq.selectedCut": e("選択：帯域 {band} ・ {freq} ・ {slope}", "builder:2026-12-01", { band: "1", freq: "80 Hz", slope: "24 dB/oct" }),
+  // round 14 M5 (to ask)
+  "eq.hz": e("{value} Hz", "builder:2026-12-01", { value: "120" }),
+  // round 14 M5 (to ask)
+  "eq.khz": e("{value} kHz", "builder:2026-12-01", { value: "2.4" }),
+  // round 14 M5 (to ask): the marks under the drawn EQ (1k, 10k).
+  "eq.axisK": e("{value}k", "builder:2026-12-01", { value: "1" }),
+  // round 14 M5 (to ask): over the drawn EQ while no band is chosen; from the proposal card's 「白い点をつかんで動かす」.
+  "eq.hint": e("点をつかんで動かします", "builder:2026-12-01"),
+  // round 14 M5 (to ask): the right-click menu of a band's point.
+  "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
+  // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
+  "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3817,6 +3895,12 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   // round 14 E4 (to ask)
   makeSampler: e("音色にする", "builder:2026-11-29"),
   setSampler: e("音色を変える", "builder:2026-11-29"),
+  // round 14 M5 (to ask): the band, numbered from 1, as in 「選択：帯域 3」.
+  moveEqBand: e("{effect}の「帯域 {band}」を動かす", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "3" }),
+  // round 14 M5 (to ask)
+  addEqBand: e("{effect}に「帯域 {band}」を足す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
+  // round 14 M5 (to ask)
+  removeEqBand: e("{effect}の「帯域 {band}」を外す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
 };
 
 export interface Term {

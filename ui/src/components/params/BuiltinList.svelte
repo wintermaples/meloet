@@ -1,7 +1,9 @@
 <!-- The parameter list of a built-in effect (mocks F4-Mixer, R6-Delay). Those with a heading are in groups; only rows left by the search box.
      Above it, 「プリセット ▾」 (round 12 M1): the name of the preset the values are, on in the accent, or 「プリセット ▾」; it opens PresetMenu.
      A compressor or a gate on a track has 「何の音で下げるか」 (KeyRow, round 13 P2) at the head of the list.
-     ↑ ↓ choose a row. Enter: the typing box for a smooth value, the list of steps for a stepped value, a toggle for on/off (spec 3 (86-6)). -->
+     ↑ ↓ choose a row. Enter: the typing box for a smooth value, the list of steps for a stepped value, a toggle for on/off (spec 3 (86-6)).
+     Round 14 M5: the EQ has 「スペクトル」 and 「＋ 帯域」 on the left of 「プリセット ▾」 (EqButtons) and its drawn view (EqGraph) between
+     that row and the list; a row that does nothing now is shown disabled. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import type { SelectedInsert } from "../../bridge";
@@ -11,6 +13,8 @@
   import { t } from "../../text";
   import Button from "../Button.svelte";
   import { openContextMenu } from "../menu/contextMenu.svelte";
+  import EqButtons from "./EqButtons.svelte";
+  import EqGraph from "./EqGraph.svelte";
   import KeyRow from "./KeyRow.svelte";
   import ParamRow from "./ParamRow.svelte";
   import PresetMenu from "./PresetMenu.svelte";
@@ -129,9 +133,15 @@
 </script>
 
 <div class="presets">
+  {#if sel.effect === "eq4"}
+    <EqButtons {sel} />
+  {/if}
   <span class="m-spacer"></span>
   <Button on={sel.preset !== null} onclick={() => (presetsOpen = !presetsOpen)} test="preset-button">{presetText}</Button>
 </div>
+{#if sel.effect === "eq4"}
+  <EqGraph {sel} />
+{/if}
 <ScrollArea data-test="params-list">
   <div class="list" role="presentation" tabindex="-1" bind:this={list} {onkeydown}>
     {#if presetsOpen}
@@ -158,6 +168,7 @@
             name={r.name}
             value={sel.values[r.param] ?? 0}
             selected={sel.row !== null && r.covers.includes(sel.row)}
+            disabled={r.idle === true}
             onselect={() => pick(r.param)}
             mark={markOf(r.param)}
             auto={autoValue(r.param)}
@@ -184,6 +195,7 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     padding: 0 var(--space-3);
     border-bottom: var(--line-hair) solid var(--color-line-thin);
   }

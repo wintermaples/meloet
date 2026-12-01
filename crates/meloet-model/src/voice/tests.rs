@@ -37,7 +37,13 @@ fn every_chain_is_short_and_names_each_parameter_of_its_effects_once() {
                 chain[..i].iter().all(|l| l.kind != link.kind),
                 "{preset:?}: a kind once"
             );
-            for spec in link.kind.params() {
+            let kept = (0..link.kind.params().len() as u32)
+                .filter(|&at| !link.kind.left_out_at_default(at))
+                .count();
+            for (at, spec) in link.kind.params().iter().enumerate() {
+                if link.kind.left_out_at_default(at as u32) {
+                    continue;
+                }
                 let named: Vec<f32> = (link.values.iter())
                     .filter(|(name, _)| *name == spec.name)
                     .map(|&(_, v)| v)
@@ -45,7 +51,7 @@ fn every_chain_is_short_and_names_each_parameter_of_its_effects_once() {
                 assert_eq!(named.len(), 1, "{preset:?} {:?} {}", link.kind, spec.name);
                 assert_eq!(spec.clamp(named[0]), named[0], "{preset:?} {}", spec.name);
             }
-            assert_eq!(link.values.len(), link.kind.params().len(), "{preset:?}");
+            assert_eq!(link.values.len(), kept, "{preset:?}");
         }
     }
     assert_eq!(VoicePreset::from_name("opera"), None);

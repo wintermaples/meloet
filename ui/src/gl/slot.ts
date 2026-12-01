@@ -8,6 +8,7 @@
 import type { ColorName } from "../design/tokens";
 import type { Batch } from "./batch";
 import type { RegionName } from "./budget";
+import type { EqPicture } from "./eqPaint";
 import type { Box } from "./paint";
 import type { WaveSource } from "./wave";
 
@@ -127,7 +128,9 @@ export type GlSlot =
    * Painted by its component (the piano roll) from what it holds; the component calls the slot's `update`
    * when that changes. `keys`: paint again when the held keys change.
    */
-  | { kind: "paint"; paint: (out: Batch, box: Box, ctx: PaintContext) => void; keys?: boolean };
+  | { kind: "paint"; paint: (out: Batch, box: Box, ctx: PaintContext) => void; keys?: boolean }
+  /** Round 14 M5: the drawn EQ, with the telemetry's `eqSpectrum` behind its line (eqPaint.ts). */
+  | { kind: "eq"; picture: EqPicture };
 
 /** Told about every marked box: the ones already in the page, then each change. */
 export interface SlotWatcher {

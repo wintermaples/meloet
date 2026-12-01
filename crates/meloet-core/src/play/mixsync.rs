@@ -95,6 +95,11 @@ pub(super) struct MixTold {
     listen: Option<ToldListen>,
     /// The bus each bus was told to go to (`EngineOp::FolderOut`, round 14 M1).
     outs: [Option<usize>; FOLDER_BUSES],
+    // round 14 M5
+    /// The slot whose sound goes to the watch ring (`EngineOp::WatchSlot`), and the number of
+    /// the last one told.
+    watch: Option<(StripSeat, usize)>,
+    watch_serial: u32,
 }
 
 impl MixTold {
@@ -109,6 +114,8 @@ impl MixTold {
             routes: vec![None; AUDITION_SEAT + 1],
             listen: None,
             outs: [None; FOLDER_BUSES],
+            watch: None,
+            watch_serial: 0,
         }
     }
 
@@ -177,6 +184,7 @@ impl MixTold {
             *route = None;
         }
         self.listen.take_if(|l| l.at.0 == StripSeat::Track(seat));
+        self.watch.take_if(|w| w.0 == StripSeat::Track(seat));
     }
 
     fn strip(&self, strip: StripSeat) -> Option<&Told> {
@@ -394,6 +402,7 @@ impl Play {
                 told.folders[seat] = None;
                 told.folder_strips[seat] = Told::new();
                 told.listen.take_if(|l| l.at.0 == StripSeat::Folder(seat));
+                told.watch.take_if(|w| w.0 == StripSeat::Folder(seat));
                 // The engine's new bus goes to the master.
                 told.outs[seat] = None;
                 freed.push(seat);
@@ -574,6 +583,26 @@ impl Play {
             }
         }
         self.sync_listen_slot(listen, effects);
+        self.sync_watch_slot(effects);
+    }
+
+    /// The slot whose sound goes to the watch ring, where its insert is now (round 14 M5).
+    fn sync_watch_slot(&mut self, effects: &mut Vec<Effect>) {
+        let wanted =
+            (self.eq_watched()).and_then(|(strip, slot)| Some((self.strip_seat(strip)?, slot)));
+        if wanted == self.mix_told.watch {
+            return;
+        }
+        self.mix_told.watch = wanted;
+        let serial = match wanted {
+            Some(_) => {
+                let told = &mut self.mix_told.watch_serial;
+                *told = told.wrapping_add(1).max(1);
+                *told
+            }
+            None => 0,
+        };
+        effects.push(Effect::Engine(EngineOp::WatchSlot { at: wanted, serial }));
     }
 
     /// The slot heard in and out in turn, where its insert is now (round 14 M11).
@@ -658,6 +687,11 @@ impl Play {
                 && listen.at.0 == seat
             {
                 listen.at.1 = moved_slot(listen.at.1, from, to);
+            }
+            if let Some(watch) = self.mix_told.watch.as_mut()
+                && watch.0 == seat
+            {
+                watch.1 = moved_slot(watch.1, from, to);
             }
             self.plugs_follow(seat, from, to);
             effects.push(Effect::Engine(EngineOp::MoveInsert {

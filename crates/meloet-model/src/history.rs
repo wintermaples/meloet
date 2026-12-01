@@ -843,6 +843,25 @@ pub enum StepKind {
     SetSampler {
         track: TrackId,
     },
+    // round 14 M5: a band of the built-in EQ in `slot` of `strip`, 0 to 7 (band 1 to 8).
+    /// A band dragged in the drawn view, or its 「幅」 turned with the wheel.
+    MoveEqBand {
+        strip: StripId,
+        slot: usize,
+        band: u32,
+    },
+    /// One of bands 5 to 8 put in use.
+    AddEqBand {
+        strip: StripId,
+        slot: usize,
+        band: u32,
+    },
+    /// One of bands 5 to 8 not used any more.
+    RemoveEqBand {
+        strip: StripId,
+        slot: usize,
+        band: u32,
+    },
 }
 
 #[derive(Debug, Clone)]

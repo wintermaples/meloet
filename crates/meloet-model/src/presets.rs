@@ -374,6 +374,9 @@ mod tests {
             assert_eq!(factory(kind).len(), count, "{}", kind.name());
             for preset in factory(kind) {
                 for (at, spec) in kind.params().iter().enumerate() {
+                    if kind.left_out_at_default(at as u32) {
+                        continue;
+                    }
                     let named = preset.values.iter().any(|(name, _)| *name == spec.name);
                     assert_eq!(
                         named,

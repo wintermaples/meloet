@@ -7,6 +7,7 @@ import { colorTheme, setColorTheme } from "./color";
 import { REGIONS, SHOWN_WITH, fault, regionHz, type RegionName } from "./budget";
 import { OVERVIEW } from "./dims";
 import { HeldKeys } from "./keyboard";
+import { paintEq } from "./eqPaint";
 import { micDbToLength } from "./level";
 import { Levels, MASTER_CHANNEL, trackChannel } from "./levels";
 import {
@@ -146,6 +147,8 @@ export class Engine {
   private referenceSpectrum: Uint8Array | null = null;
   /** The telemetry's last short-term loudness (M3). */
   private lufsShort: number | null = null;
+  /** Round 14 M5: the telemetry's last bands of the sound behind the drawn EQ; null while there are none. */
+  private eqSpectrum: Uint8Array | null = null;
   private scale: Scale = 100;
   private theme: ThemeId = colorTheme();
   private trackNumbers: readonly number[] = [];
@@ -373,6 +376,11 @@ export class Engine {
       }
     }
     if (changed) this.touch("spectrum");
+    const eq = t.eqSpectrum ?? null;
+    if (eq === null ? this.eqSpectrum !== null : !this.eqSpectrum || eq.some((band, i) => band !== this.eqSpectrum![i])) {
+      this.eqSpectrum = eq;
+      this.touch("eq");
+    }
     if (t.lufsShort !== this.lufsShort) {
       this.lufsShort = t.lufsShort;
       this.touch("loudness");
@@ -762,6 +770,9 @@ export class Engine {
       }
       case "paint":
         slot.paint(out, box, { dpr, scale: this.scale, isDown: this.isDown });
+        break;
+      case "eq":
+        paintEq(out, box, slot.picture, this.eqSpectrum, dpr, this.scale);
         break;
     }
   }

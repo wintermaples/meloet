@@ -1599,6 +1599,22 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
+        // round 14 M5
+        StepKind::MoveEqBand { strip, band, .. } => (
+            StepName::MoveEqBand { band: band as u8 },
+            StepWhat::None,
+            a.strip_place(strip),
+        ),
+        StepKind::AddEqBand { strip, band, .. } => (
+            StepName::AddEqBand { band: band as u8 },
+            StepWhat::None,
+            a.strip_place(strip),
+        ),
+        StepKind::RemoveEqBand { strip, band, .. } => (
+            StepName::RemoveEqBand { band: band as u8 },
+            StepWhat::None,
+            a.strip_place(strip),
+        ),
     }
 }
 

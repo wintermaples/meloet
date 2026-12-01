@@ -383,6 +383,21 @@ fn every_step_kind() -> Vec<StepKind> {
         EvenLevelVolume { track },
         MakeSampler { track },
         SetSampler { track },
+        MoveEqBand {
+            strip: StripId::Track(track),
+            slot: 0,
+            band: 2,
+        },
+        AddEqBand {
+            strip: StripId::Master,
+            slot: 1,
+            band: 4,
+        },
+        RemoveEqBand {
+            strip: StripId::Track(track),
+            slot: 0,
+            band: 7,
+        },
     ];
     for kind in &all {
         match kind {
@@ -557,7 +572,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | EvenLevel { .. }
             | EvenLevelVolume { .. }
             | MakeSampler { .. }
-            | SetSampler { .. } => {}
+            | SetSampler { .. }
+            | MoveEqBand { .. }
+            | AddEqBand { .. }
+            | RemoveEqBand { .. } => {}
         }
     }
     all

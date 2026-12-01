@@ -383,6 +383,14 @@ pub enum EngineOp {
         seat: usize,
         on: bool,
     },
+    // round 14 M5
+    /// The insert slot whose sound goes to the watch ring (`None`: none), as
+    /// `meloet_engine::EngineCommand::SetWatchSlot`, under `serial` (0 with none). Only for
+    /// listening (`play/eq.rs`).
+    WatchSlot {
+        at: Option<(StripSeat, usize)>,
+        serial: u32,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -710,6 +718,9 @@ pub struct Play {
     // round 14 E4
     /// The sounds of the song's audio being made (`play/sampler.rs`).
     sampler: sampler::SamplerSide,
+    // round 14 M5
+    /// What the drawn EQ asks of the sound (`play/eq.rs`).
+    eq: eq::EqSide,
 }
 
 impl Play {
@@ -788,6 +799,7 @@ impl Play {
             listen: listen::ListenSide::default(),
             freeze: freeze::FreezeSide::new(),
             sampler: sampler::SamplerSide::default(),
+            eq: eq::EqSide::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3233,6 +3245,8 @@ pub(crate) mod listen;
 pub(crate) mod level;
 // round 14 E4
 mod sampler;
+// round 14 M5
+mod eq;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

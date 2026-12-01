@@ -573,7 +573,7 @@ describe("WebGL surfaces", () => {
     engine.destroy();
   });
 
-  it("number of sections: at most 10 for any window height and band mix. Walking through every mix makes 10 contexts", () => {
+  it("number of sections: at most 11 for any window height and band mix (round 14 M5: the drawn EQ in the params panel). Walking through every mix makes 11 contexts", () => {
     const { made, frame } = fakePage();
     const engine = new Engine();
     // Always there. The input meter has one box, full or slim.
@@ -590,24 +590,33 @@ describe("WebGL surfaces", () => {
       for (const pr of [false, true]) {
         for (const mixer of [false, true]) {
           for (const settings of [false, true]) {
-            const names = [...always, ...arrange[form], ...(pr ? pianoRoll : []), ...(mixer ? (["mixerMeters"] as const) : []), ...(settings ? (["settings"] as const) : [])];
-            const open = names.map((name, i) => glRegion(box(new DOMRect(0, 10 * i, 100, 8)), name));
-            frame();
-            const count = document.querySelectorAll("canvas").length;
-            expect(count).toBe(names.length);
-            if (count > most) [most, mostAt] = [count, `${form} pianoRoll=${pr} mixer=${mixer} settings=${settings}`];
-            for (const r of open) r.destroy();
-            frame();
-            expect(document.querySelectorAll("canvas")).toHaveLength(0);
+            for (const eq of [false, true]) {
+              const names = [
+                ...always,
+                ...arrange[form],
+                ...(pr ? pianoRoll : []),
+                ...(mixer ? (["mixerMeters"] as const) : []),
+                ...(settings ? (["settings"] as const) : []),
+                ...(eq ? (["eqGraph"] as const) : []),
+              ];
+              const open = names.map((name, i) => glRegion(box(new DOMRect(0, 10 * i, 100, 8)), name));
+              frame();
+              const count = document.querySelectorAll("canvas").length;
+              expect(count).toBe(names.length);
+              if (count > most) [most, mostAt] = [count, `${form} pianoRoll=${pr} mixer=${mixer} settings=${settings} eq=${eq}`];
+              for (const r of open) r.destroy();
+              frame();
+              expect(document.querySelectorAll("canvas")).toHaveLength(0);
+            }
           }
         }
       }
     }
-    expect(most).toBe(10);
-    expect(mostAt).toBe("rows pianoRoll=true mixer=true settings=true");
-    expect(made).toHaveLength(10);
-    expect(contextsMade()).toBe(10);
-    expect(CONTEXT_BUDGET - most).toBe(2);
+    expect(most).toBe(11);
+    expect(mostAt).toBe("rows pianoRoll=true mixer=true settings=true eq=true");
+    expect(made).toHaveLength(11);
+    expect(contextsMade()).toBe(11);
+    expect(CONTEXT_BUDGET - most).toBe(1);
     engine.destroy();
   });
 

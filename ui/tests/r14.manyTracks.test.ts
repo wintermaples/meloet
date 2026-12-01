@@ -1,6 +1,6 @@
-// Round 14, songs of more tracks than the speed is promised for (docs/architecture.md 27-1): above 128 tracks the mixer builds only
-// the strips near the view and the arrange only the clips of the rows near it (a song of 1024 took 93 s to show its mixer and 12 s
-// to show itself). Up to 128 every strip and row is built, as before.
+// Round 14, songs of more tracks than the speed is promised for (docs/architecture.md 27-1): the mixer builds only the strips near
+// the view (at any count: building all of them made the frame that opens it long), and above 128 tracks the arrange only the clips
+// of the rows near it (a song of 1024 took 93 s to show its mixer and 12 s to show itself). Up to 128 every row is built, as before.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeScene } from "../src/bridge/fake";
@@ -93,15 +93,30 @@ describe("what is built of a long line", () => {
 describe("the mixer of many tracks", () => {
   let mounted: Record<string, unknown> | null = null;
   let target: HTMLElement;
+  /** jsdom's ResizeObserver never tells; here a test tells every one when it gives the view its width. */
+  let sized: (() => void)[] = [];
   beforeEach(() => {
     app.reset();
     target = document.createElement("div");
     document.body.append(target);
+    sized = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(tell: () => void) {
+          sized.push(tell);
+        }
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
   });
   afterEach(() => {
     if (mounted) unmount(mounted);
     mounted = null;
     target.remove();
+    vi.unstubAllGlobals();
   });
 
   function show(scene: string): HTMLElement {
@@ -110,9 +125,15 @@ describe("the mixer of many tracks", () => {
     flushSync();
     return target.querySelector<HTMLElement>("[data-test=mixer-view]")!;
   }
-  /** jsdom lays nothing out: the view is given its width and place by hand. */
+  /** jsdom lays nothing out: the view is given its width by hand, and the observers are told. */
+  function widen(view: HTMLElement, width: number): void {
+    Object.defineProperty(view, "clientWidth", { configurable: true, value: width });
+    for (const tell of sized) tell();
+    flushSync();
+  }
+  /** The view, 1000 wide, scrolled to `left`. */
   function scrollTo(view: HTMLElement, left: number): void {
-    Object.defineProperty(view, "clientWidth", { configurable: true, value: 1000 });
+    if (view.clientWidth !== 1000) widen(view, 1000);
     Object.defineProperty(view, "scrollLeft", { configurable: true, value: left });
     view.dispatchEvent(new Event("scroll"));
     flushSync();
@@ -121,10 +142,31 @@ describe("the mixer of many tracks", () => {
   const numbers = () => trackStrips().map((s) => Number(s.querySelector("[data-test=mixer-head]")!.textContent!.trim().split(/\s+/)[0]));
   const pitch = () => metrics.px("size.strip") + 2 * metrics.px("space.1") + metrics.px("line.hair");
 
-  it("up to 128 tracks builds every strip, with no gap", () => {
+  it("a view that is not laid out (no width) builds every strip up to 128 tracks, with no gap", () => {
     show(`manyTracks${MANY_TRACKS}`);
     expect(trackStrips()).toHaveLength(MANY_TRACKS);
     expect(target.querySelector(".gap")).toBeNull();
+  });
+
+  it("with 64 tracks builds only the strips the view shows and 3 more on each side; the scroll width stays", () => {
+    const view = show("manyTracks64");
+    const p = pitch();
+    widen(view, 1000);
+    const shown = Math.ceil(1000 / p);
+    expect(numbers()).toEqual(Array.from({ length: shown + 3 }, (_, i) => i + 1));
+    const gaps = [...target.querySelectorAll<HTMLElement>(".gap")].map((g) => parseFloat(g.style.width));
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]! + trackStrips().length * p).toBeCloseTo(64 * p, 6);
+    scrollTo(view, 30 * p);
+    expect(numbers()).toEqual(Array.from({ length: shown + 6 }, (_, i) => 28 + i));
+  });
+
+  it("before the view's sizes are read, builds the strips the window could show, not every strip", () => {
+    vi.stubGlobal("innerWidth", 500);
+    app.setState(fakeScene("manyTracks64")!.state);
+    // mount puts the strips in the page; its effects (the first size read) wait for the flush.
+    mounted = mount(MixerStrips, { target });
+    expect(trackStrips()).toHaveLength(Math.ceil(500 / pitch()) + 3);
   });
 
   it("with 1024 tracks builds the strips the view shows and 3 more on each side; a gap stands for the others", () => {

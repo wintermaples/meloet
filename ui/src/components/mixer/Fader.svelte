@@ -17,7 +17,9 @@
   const top = (frac: number) => `${(1 - frac) * 100}%`;
 
   /** The handle moves with transform (changing top would lay out the whole strip again; docs/architecture.md 7 "WebKit that paints on the CPU"). */
-  let height = $state(0);
+  /** The size comes from the page's ResizeObserver, after its layout: reading it when the strip is built would lay the page out again. */
+  let box = $state<DOMRectReadOnly>();
+  const height = $derived(Math.round(box?.height ?? 0));
   /** Snap the handle's top edge to screen pixels, as with top (otherwise the edge blurs). */
   const at = (frac: number) => {
     const y = (1 - frac) * height - metrics.px("part.fader.knob-h") / 2;
@@ -40,7 +42,7 @@
   aria-valuenow={c.shown ?? undefined}
   data-test="mixer-fader"
   data-db={c.shown ?? "-inf"}
-  bind:clientHeight={height}
+  bind:contentRect={box}
   onpointerdown={c.down}
   onpointermove={c.move}
   onpointerup={c.up}

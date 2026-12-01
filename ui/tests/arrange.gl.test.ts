@@ -64,7 +64,8 @@ describe("number of WebGL contexts per scene", () => {
     const app = mount(App, { target: document.body });
     await settle(frame, flushSync);
     expect(regions()).toEqual(expected);
-    expect(contextsMade()).toBe(expected.length);
+    // And one kept for the first band opened later (engine.ts `spareAtStart`; the mixer is not open in these scenes).
+    expect(contextsMade()).toBe(expected.length + 1);
     expect(contextsMade()).toBeLessThanOrEqual(CONTEXT_BUDGET);
     unmount(app);
   }, 60_000);

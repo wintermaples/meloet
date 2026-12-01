@@ -24,7 +24,7 @@ import {
   paintVelocity,
   type Box,
 } from "./paint";
-import { giveBack, takeCanvas, type GlCanvas } from "./pool";
+import { giveBack, makeSpare, takeCanvas, type GlCanvas } from "./pool";
 import type { FrameProfile, FrameRecord, MadeRecord } from "./profile";
 import { regionOf, runFrameCallbacks, watchFrames, watchSlots, type GlSlot, type MeterSource } from "./slot";
 
@@ -100,6 +100,14 @@ interface Region {
   whole: boolean;
   /** The canvas has the top and bottom it shares with another region (`alignY` of a slot), not its own. */
   aligned: boolean;
+  /** Where the host's content starts in the window (CSS px, with its scroll), read while measuring: placing writes only. */
+  originX: number;
+  originY: number;
+  /** Tiles: where the runs start and how wide they are all together, in the host's content (device pixels); width 0 for none yet. */
+  runsAt: number;
+  runsWidth: number;
+  /** When its host last scrolled (performance.now()). */
+  scrolledMs: number;
 }
 
 /**
@@ -119,6 +127,11 @@ interface Tile {
   mustDraw: boolean;
   /** Goes up with each copy asked for; a copy that comes after a newer one was asked for is dropped. */
   asked: number;
+  /** Where it is in the host's content (device pixels): the canvas moves with the content when the host scrolls. */
+  cx: number;
+  cy: number;
+  /** Its box in the content changed this frame: the canvas was moved, so its picture is drawn in the same frame. */
+  moved: boolean;
 }
 
 /**
@@ -133,6 +146,12 @@ export class Engine {
   onFrame: ((ts: number) => void) | null = null;
   /** Development only: where each frame's time goes (profile.ts). */
   profile: FrameProfile | null = null;
+  /**
+   * The frame that opens the first regions (start-up) makes one context more, kept for the first band opened later: making
+   * one stops the page for 50 to 200 ms, and the frame that opens the mixer was that much longer. Not when the mixer is
+   * open at start-up. Surface sets it; tests count the contexts without it.
+   */
+  spareAtStart = false;
 
   private readonly slots = new Map<HTMLElement, Slot>();
   private readonly regions = new Map<HTMLElement, Region>();
@@ -164,9 +183,19 @@ export class Engine {
   private readonly sizes = new ResizeObserver(this.again);
   /** The boxes that scrolled since the last frame. */
   private readonly scrollers = new Set<EventTarget>();
+  /**
+   * A scroll moves only what is inside the box that scrolled: the regions in it, or around it (their slots in it). The tiles
+   * of a region whose own box scrolled move with its content, so they are drawn again only where they change (`place`).
+   */
   private readonly scrolledBy = (e: globalThis.Event) => {
+    const box = e.target instanceof Node && e.target !== document ? e.target : null;
     if (e.target) this.scrollers.add(e.target);
-    this.again();
+    for (const r of this.regions.values()) {
+      if (box && !box.contains(r.host) && !r.host.contains(box)) continue;
+      r.dirty = true;
+      if (r.tiles.length === 0 || r.host !== box) r.urgent = true;
+    }
+    this.invalidate();
   };
   private readonly stop: (() => void)[] = [];
   /** The boxes of the `data-gl-clip` elements, measured once a frame. */
@@ -282,9 +311,14 @@ export class Engine {
 
   /** Opens each new region box (taking a canvas), then puts each new slot into its region. */
   private resolve(): void {
+    let opened = false;
     for (const [host, name] of this.pendingRegions) {
       this.pendingRegions.delete(host);
-      if (!this.regions.has(host)) this.open(host, name);
+      if (!this.regions.has(host)) opened = this.open(host, name) !== null || opened;
+    }
+    if (opened && this.spareAtStart) {
+      this.spareAtStart = false;
+      if (![...this.regions.values()].some((r) => r.name === "mixerMeters")) makeSpare(false);
     }
     for (const s of this.pending) {
       this.pending.delete(s);
@@ -306,7 +340,7 @@ export class Engine {
   private open(host: HTMLElement, name: RegionName): Region | null {
     const gl = takeCanvas(REGIONS[name].opaque, name);
     if (!gl) return null;
-    const r: Region = { host, name, gl, slots: [], x0: 0, y0: 0, width: 0, height: 0, dirty: true, mustDraw: true, drawn: new Batch(), made: null, lastMs: -Infinity, urgent: true, tiles: [], turn: 0, whole: true, aligned: false };
+    const r: Region = { host, name, gl, slots: [], x0: 0, y0: 0, width: 0, height: 0, dirty: true, mustDraw: true, drawn: new Batch(), made: null, lastMs: -Infinity, urgent: true, tiles: [], turn: 0, whole: true, aligned: false, originX: 0, originY: 0, runsAt: 0, runsWidth: 0, scrolledMs: -Infinity };
     if (gl.fresh && this.profile) {
       const m = gl.renderer.madeMs;
       r.made = { region: name, contextMs: m.context, programMs: m.program, firstDrawMs: null };
@@ -437,14 +471,19 @@ export class Engine {
       r.whole = r.urgent || r.mustDraw;
       r.urgent = false;
       r.dirty = false;
-      due.set(r, r.host.getBoundingClientRect());
+      const box = r.host.getBoundingClientRect();
+      r.originX = box.left + r.host.clientLeft - r.host.scrollLeft;
+      r.originY = box.top + r.host.clientTop - r.host.scrollTop;
+      due.set(r, box);
       this.clips.clear();
       const shownOnly = this.seenBy !== null && meterCount(r) > MANY_METERS;
       for (const s of r.slots) {
-        if (s.slot.kind === "meter" && ((shownOnly && !s.seen) || skipped(s.node))) {
+        const kind = s.slot.kind;
+        // A paint slot in skipped content (`coverIf` in a box out of view) is left out as a meter is; the observer watches the meter beside it.
+        if ((kind === "meter" && shownOnly && !s.seen) || ((kind === "meter" || kind === "paint") && skipped(s.node))) {
           s.vx1 = s.vx0;
           s.vy1 = s.vy0;
-          if (s.seen && ++s.waits <= WAITS) unsure.add(r);
+          if (kind === "meter" && s.seen && ++s.waits <= WAITS) unsure.add(r);
         } else {
           s.waits = 0;
           measure(s, dpr, this.clips);
@@ -481,7 +520,7 @@ export class Engine {
     }
     for (const [r, host] of due) this.extent(r, host, dpr);
     for (const g of groups) if (g.every((m) => due.has(m.r))) alignY(g, due, dpr);
-    for (const [r, host] of due) this.place(r, host, dpr);
+    for (const [r] of due) this.place(r, now, dpr);
     if (p) p.measureMs = performance.now() - t;
     const shown = new Set<RegionName>();
     for (const [r] of due) if (r.tiles.length > 0 ? this.drawTiles(r, now, dpr, p) : this.draw(r, now, dpr, p)) shown.add(r.name);
@@ -566,11 +605,11 @@ export class Engine {
   }
 
   /** Sizes the canvas (or the tiles) to the region's extent. */
-  private place(r: Region, host: DOMRect, dpr: number): void {
+  private place(r: Region, nowMs: number, dpr: number): void {
     const { x0, y0, width, height } = r;
     const canvas = r.gl.canvas;
     if (r.tiles.length === 0) {
-      put(canvas, r.host, host, x0, y0, width, height, dpr);
+      put(canvas, r, x0, y0, width, height, dpr);
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -580,16 +619,29 @@ export class Engine {
     }
 
     // The slots that show, left to right, in as many runs as there are tiles, each run as wide as the others (a slot
-    // goes where its middle lies): the widest tile decides how much of the page a frame repaints. A tile covers its run.
+    // goes where its middle lies): the widest tile decides how much of the page a frame repaints. A tile covers the whole
+    // slots of its run; the host clips what is out of view. The tiles sit in the host's content and move with it: while
+    // the host scrolls (the page paints all of it then), the runs stay where they are in the content, so a tile is drawn
+    // again only when a slot comes in or goes, and the runs are made again when the view's middle has gone half a run from
+    // theirs, and in the first frame that draws after the scroll has stopped (100 ms, so the steps of a wheel are one scroll).
     const right = x0 + width;
     const bottom = y0 + height;
     const n = r.tiles.length;
-    const runOf = (s: Slot) => Math.min(n - 1, Math.max(0, Math.floor((((s.vx0 + s.vx1) / 2 - x0) * n) / width)));
+    const ox = r.originX * dpr;
+    const oy = r.originY * dpr;
+    const drift = Math.abs(r.runsAt + r.runsWidth / 2 - (x0 - ox + width / 2));
+    if (this.scrollers.has(r.host)) r.scrolledMs = nowMs;
+    const scrolling = nowMs - r.scrolledMs < SCROLL_END_MS;
+    if (!(r.runsWidth > 0) || (scrolling ? drift > width / (2 * n) : drift > 0.5 || Math.abs(r.runsWidth - width) > 0.5)) {
+      r.runsAt = x0 - ox;
+      r.runsWidth = width;
+    }
+    const runOf = (s: Slot) => Math.min(n - 1, Math.max(0, Math.floor((((s.vx0 + s.vx1) / 2 - ox - r.runsAt) * n) / r.runsWidth)));
     let widest = 0;
     let highest = 0;
     r.tiles.forEach((tile, i) => {
       // Page order, as in the canvas of a region without tiles.
-      tile.slots = r.slots.filter((s) => s.vx1 > s.vx0 && s.vy1 > s.vy0 && s.vx1 > x0 && s.vx0 < right && s.vy1 > y0 && s.vy0 < bottom && runOf(s) === i);
+      tile.slots = width > 0 ? r.slots.filter((s) => s.vx1 > s.vx0 && s.vy1 > s.vy0 && s.vx1 > x0 && s.vx0 < right && s.vy1 > y0 && s.vy0 < bottom && runOf(s) === i) : [];
       let tx0 = Infinity;
       let ty0 = Infinity;
       let tx1 = -Infinity;
@@ -600,17 +652,24 @@ export class Engine {
         tx1 = Math.max(tx1, s.vx1);
         ty1 = Math.max(ty1, s.vy1);
       }
-      tx0 = Math.max(tx0, x0);
-      ty0 = Math.max(ty0, y0);
-      let w = Math.min(tx1, right) - tx0;
-      let t = Math.min(ty1, bottom) - ty0;
+      let w = tx1 - tx0;
+      let t = ty1 - ty0;
       if (!(w > 0 && t > 0)) tx0 = ty0 = w = t = 0;
-      if (tile.x0 !== tx0 || tile.y0 !== ty0 || tile.width !== w || tile.height !== t) tile.mustDraw = true;
+      const cx = w > 0 ? Math.round(tx0 - ox) : 0;
+      const cy = w > 0 ? Math.round(ty0 - oy) : 0;
+      // With a scale that is not whole, the place in the content can round a pixel either way as the host scrolls.
+      const slack = scrolling && !r.whole ? 1 : 0;
+      tile.moved = Number.isNaN(tile.cx) || Math.abs(tile.cx - cx) > slack || Math.abs(tile.cy - cy) > slack || tile.width !== w || tile.height !== t;
       tile.x0 = tx0;
       tile.y0 = ty0;
-      tile.width = w;
-      tile.height = t;
-      put(tile.canvas, r.host, host, tx0, ty0, w, t, dpr);
+      if (tile.moved) {
+        tile.cx = cx;
+        tile.cy = cy;
+        tile.width = w;
+        tile.height = t;
+        tile.mustDraw = true;
+        put(tile.canvas, r, tx0, ty0, w, t, dpr);
+      }
       widest = Math.max(widest, w);
       highest = Math.max(highest, t);
     });
@@ -632,6 +691,7 @@ export class Engine {
     }
     r.tiles = [];
     r.turn = 0;
+    r.runsWidth = 0;
     if (parts > 1) {
       for (let i = 0; i < parts; i++) {
         const canvas = document.createElement("canvas");
@@ -642,7 +702,7 @@ export class Engine {
           this.noTiles = true;
           return this.split(r, 1);
         }
-        r.tiles.push({ canvas, out, slots: [], x0: 0, y0: 0, width: 0, height: 0, drawn: new Batch(), mustDraw: true, asked: 0 });
+        r.tiles.push({ canvas, out, slots: [], x0: 0, y0: 0, width: 0, height: 0, drawn: new Batch(), mustDraw: true, asked: 0, cx: NaN, cy: NaN, moved: true });
       }
       r.gl.canvas.remove();
       for (const tile of r.tiles) r.host.appendChild(tile.canvas);
@@ -653,16 +713,18 @@ export class Engine {
 
   /**
    * Draws the tile whose turn it is, or the next one whose picture changed, and leaves the others for
-   * the coming frames; every tile when the region moved. True when a tile was shown.
+   * the coming frames; every tile when the region changed, and a tile whose canvas was moved in the same frame.
+   * True when a tile was shown.
    */
   private drawTiles(r: Region, nowMs: number, dpr: number, p: FrameRecord | null): boolean {
     const n = r.tiles.length;
     let shown = false;
-    for (let k = 0; k < n; k++) {
+    for (const tile of r.tiles) if ((r.whole || tile.moved) && this.drawTile(r, tile, nowMs, dpr, p)) shown = true;
+    for (let k = 0; k < n && !r.whole; k++) {
       const i = (r.turn + k) % n;
-      if (!this.drawTile(r, r.tiles[i]!, nowMs, dpr, p)) continue;
+      const tile = r.tiles[i]!;
+      if (tile.moved || !this.drawTile(r, tile, nowMs, dpr, p)) continue;
       shown = true;
-      if (r.whole) continue;
       r.turn = (i + 1) % n;
       if (k < n - 1) {
         r.dirty = true;
@@ -827,6 +889,8 @@ export class Engine {
 const SILENT = { length: 0, clipped: false } as const;
 /** Frames a meter left out as skipped while it shows is measured again (`unsure` in the frame). */
 const WAITS = 3;
+/** A host that has not scrolled for this long has stopped scrolling (its tiles' runs are made again). */
+const SCROLL_END_MS = 100;
 /** How early a frame may come for a region drawn below 60 Hz (a frame of 60 Hz is 16.7 ms). */
 const SLACK_MS = 4;
 
@@ -863,18 +927,18 @@ function alignY(group: AlignGroup, hosts: Map<Region, DOMRect>, dpr: number): vo
 }
 
 /** Places a canvas of a region at a rectangle given in device pixels of the window. */
-function put(canvas: HTMLCanvasElement, h: HTMLElement, host: DOMRect, x0: number, y0: number, width: number, height: number, dpr: number): void {
+function put(canvas: HTMLCanvasElement, r: Region, x0: number, y0: number, width: number, height: number, dpr: number): void {
   const style = canvas.style;
-  style.left = `${x0 / dpr - host.left - h.clientLeft + h.scrollLeft}px`;
-  style.top = `${y0 / dpr - host.top - h.clientTop + h.scrollTop}px`;
+  style.left = `${x0 / dpr - r.originX}px`;
+  style.top = `${y0 / dpr - r.originY}px`;
   style.width = `${width / dpr}px`;
   style.height = `${height / dpr}px`;
 }
 
 /**
- * The node is inside a box whose content `content-visibility: auto` skips (a mixer strip out of view, or one just made,
- * until the page has looked at it). Measuring it would lay out that box and the whole row around it again, once for every
- * such meter. It does not show, so it is left out until the page shows it.
+ * The node is inside a box whose content `content-visibility: auto` skips (a box out of view, or one just made, until the
+ * page has looked at it). Measuring it would lay out that box and the whole row around it again, once for every such meter
+ * or paint slot. It does not show, so it is left out until the page shows it.
  */
 function skipped(node: HTMLElement): boolean {
   return typeof node.checkVisibility === "function" && !node.checkVisibility({ contentVisibilityAuto: true });

@@ -13,6 +13,7 @@
 
   onMount(() => {
     const made = new Engine();
+    made.spareAtStart = true;
     engine = made;
     if (current.telemetry) made.onTelemetry(current.telemetry);
     let measure: KeyToScreen | null = null;

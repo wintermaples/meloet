@@ -336,9 +336,6 @@
     padding: 0 var(--space-1) var(--space-2);
     background: var(--color-gray-3);
     border-right: var(--line-hair) solid var(--color-line-thin);
-    /* Strips scrolled out of view are not drawn or laid out (in a 64-track song, the boxes of 40 hidden strips are not walked on every redraw).
-       The width is fixed and the height follows the neighbors, so the size does not change. For Tab and find, the browser builds the inside. */
-    content-visibility: auto;
   }
   .strip.return,
   .strip.folder {

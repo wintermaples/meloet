@@ -3678,6 +3678,25 @@ export const texts = {
   "mixListen.apply": e("この時のミックスにする", "builder:2026-12-01"),
   "mixListen.applyTrack": e("選んだトラックだけ", "builder:2026-12-01"),
   "mixListen.end": e("やめる", "builder:2026-12-01"),
+  // round 14 M10 (to ask): the loudness of the two whole mixes matched (user:2026-12-01); the line reads as M11's
+  // 「入れると +1.8 dB 大きくなっていました」 with 「大きくなっていました」「小さくなっていました」.
+  "mixListen.ifThen": e("この時のミックスだと", "builder:2026-12-01"),
+  // round 14 M10 (to ask)
+  "mixListen.levelSame": e("この時のミックスでも、大きさは変わりませんでした", "builder:2026-12-01"),
+  // round 14 M10 (to ask)
+  "mixListen.measuring": e("大きさをはかっています（{percent} %）", "builder:2026-12-01", { percent: "40" }),
+  // round 14 M10 (to ask)
+  "mixListen.silent": e("この範囲は音が小さすぎて、くらべられませんでした", "builder:2026-12-01"),
+  // round 14 M10 (to ask)
+  "mixListen.failed": e("この範囲を鳴らせなかったので、はかれませんでした", "builder:2026-12-01"),
+  // round 14 M10 (to ask)
+  "mixListen.noRange": e("この範囲には何もありません", "builder:2026-12-01"),
+  // round 14 M10 (to ask): a row of the list of 「範囲」.
+  "mixListen.rangeHere": e("再生位置から {bars} 小節", "builder:2026-12-01", { bars: "8" }),
+  // round 14 M10 (to ask): the button of 「範囲」 once it is chosen; bar lines as 「ループ 5〜9」.
+  "mixListen.rangeHereAt": e("再生位置から {bars} 小節（{from}〜{to}）", "builder:2026-12-01", { bars: "8", from: "5", to: "13" }),
+  // round 14 M10 (to ask): a box of the section lane.
+  "mixListen.rangeSection": e("{name}（{from}〜{to}）", "builder:2026-12-01", { name: "サビ", from: "17", to: "25" }),
   // round 14 K1: the words of the proposal card the owner chose (its mock: 「セクション」; its text: 「並べかえの試し聞き」「この順にする」).
   "arrange.sections": e("セクション", "user:2026-11-29"),
   "sections.orderTitle": e("並べかえの試し聞き", "user:2026-11-29"),

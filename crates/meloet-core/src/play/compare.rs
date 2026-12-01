@@ -112,6 +112,7 @@ impl Compare {
                 passed,
                 serial: self.serial,
             }),
+            trim: None,
         })
     }
 }

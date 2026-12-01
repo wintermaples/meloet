@@ -1,5 +1,7 @@
 //! Round 14 M11: the insert slot heard in and out in turn, at the same loudness
-//! (`EngineCommand::SetListenSlot`, docs/architecture.md 27-9). Only for listening.
+//! (`EngineCommand::SetListenSlot`, docs/architecture.md 27-9). Round 14 M10: the gain after
+//! the master's inserts that brings the louder of two mixes down (`SetListenTrim`, 27-18).
+//! Only for listening.
 
 mod common;
 
@@ -379,8 +381,9 @@ fn listen_commands_on_every_strip_never_touch_the_allocator() {
     for block in 0..2000usize {
         let at = (next(8) > 0).then(|| (strips[next(strips.len())], next(5)));
         let gains = (next(20) as f32 / 10.0, next(20) as f32 / 10.0);
-        match next(4) {
+        match next(5) {
             0 => listen_as(&mut parts, at, next(2) == 0, gains, block as u32),
+            3 => trim(&mut parts, next(30) as f32 / 10.0),
             1 => send(
                 &mut parts,
                 EngineCommand::MoveEffect {
@@ -409,4 +412,123 @@ fn listen_commands_on_every_strip_never_touch_the_allocator() {
     }
     parts.handle.drop_retired();
     assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+fn trim(parts: &mut EngineParts, gain: f32) {
+    send(parts, EngineCommand::SetListenTrim { gain });
+}
+
+/// Lets what goes in through up to its ceiling.
+struct Ceiling(f32);
+
+impl Effect for Ceiling {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn set_param(&mut self, _index: u32, _value: f32) {}
+    fn process(&mut self, left: &mut [f32], right: &mut [f32], _ctx: &EffectContext) {
+        for s in left.iter_mut().chain(right.iter_mut()) {
+            *s = s.clamp(-self.0, self.0);
+        }
+    }
+    fn reset(&mut self) {}
+}
+
+/// A sine of 440 Hz at `peak`.
+struct Sine {
+    peak: f32,
+    n: u64,
+}
+
+impl Instrument for Sine {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn event(&mut self, _ev: InstrumentEvent) {}
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            let phase = (self.n % RATE as u64) as f32 / RATE as f32;
+            *l = self.peak * (phase * 440.0 * std::f32::consts::TAU).sin();
+            *r = *l;
+            self.n += 1;
+        }
+    }
+    fn reset(&mut self) {}
+}
+
+fn db_of(samples: &[f32]) -> f64 {
+    let power: f64 = samples.iter().map(|s| f64::from(*s).powi(2)).sum();
+    10.0 * (power / samples.len() as f64).log10()
+}
+
+#[test]
+fn the_master_trim_comes_after_the_master_s_inserts_and_moves_over_20_ms() {
+    let mut parts = rig();
+    // The ceiling holds the right side down: a gain before it would leave that side as it is.
+    effect(&mut parts, MixStrip::Master, 0, Box::new(Ceiling(0.15)));
+    let plain = settled(&mut parts);
+    near(plain, (0.1, 0.15));
+
+    trim(&mut parts, 0.5);
+    let (left, _) = run(&mut parts, RAMP + 256);
+    let step = 0.05 / RAMP as f32;
+    assert!(
+        (largest_step(&left) - step).abs() < step * 0.05,
+        "{}",
+        largest_step(&left)
+    );
+    near(settled(&mut parts), (0.05, 0.075));
+
+    // Back at 1.0: as it was, to the bit.
+    trim(&mut parts, 1.0);
+    assert_eq!(settled(&mut parts), plain);
+    trim(&mut parts, f32::NAN);
+    assert_eq!(settled(&mut parts), plain);
+    assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+#[test]
+fn two_mixes_apart_by_a_known_gain_sound_as_loud_with_the_trim() {
+    let mix = |fader_db: f32, trim_db: Option<f32>| {
+        let mut parts = Engine::new(EngineConfig::default());
+        let sine: Box<dyn Instrument> = Box::new(Sine { peak: 0.2, n: 0 });
+        assert!(parts.handle.swap_instrument(0, sine).is_ok());
+        let gain = 10f32.powf(fader_db / 20.0);
+        send(
+            &mut parts,
+            EngineCommand::SetStrip {
+                strip: TRACK,
+                gain,
+                pan: 0.0,
+            },
+        );
+        if let Some(db) = trim_db {
+            trim(&mut parts, 10f32.powf(db / 20.0));
+        }
+        settled(&mut parts);
+        let (left, right) = run(&mut parts, RATE);
+        assert_eq!(common::audio_block_counts(), (0, 0));
+        db_of(&left) + db_of(&right)
+    };
+    let now = mix(0.0, None);
+    // 「この時」 4.3 dB louder: it alone comes down by the difference.
+    let then = mix(4.3, None);
+    assert!((then - now - 2.0 * 4.3).abs() < 0.01, "{then} {now}");
+    let matched = mix(4.3, Some(-4.3));
+    assert!((matched - now).abs() / 2.0 < 0.1, "{matched} {now}");
+    assert!((matched - now).abs() / 2.0 < 0.001, "{matched} {now}");
+}
+
+#[test]
+fn an_engine_told_the_trim_at_1_sounds_as_one_never_told() {
+    let mut a = rig();
+    let mut b = rig();
+    for parts in [&mut a, &mut b] {
+        effect(parts, MixStrip::Master, 1, Box::new(Scale(1.5)));
+        settled(parts);
+    }
+    trim(&mut b, 1.0);
+    assert_eq!(run(&mut a, 5000), run(&mut b, 5000));
+    trim(&mut b, 0.3);
+    run(&mut b, 3000);
+    trim(&mut b, 1.0);
+    run(&mut b, 3000);
+    run(&mut a, 6000);
+    assert_eq!(run(&mut a, 5000), run(&mut b, 5000));
 }

@@ -83,6 +83,8 @@ mod r14_unadd;
 mod r14_f3;
 // round 14 E1
 mod r14_e1;
+// round 14 M10, the whole-mix level match
+mod r14_m10_match;
 
 use serde::{Deserialize, Serialize};
 
@@ -172,6 +174,7 @@ pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
 pub use r14_m10::{
     MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, MixFrom, MixListenView, MixSnapshotView,
 };
+pub use r14_m10_match::{MIX_MATCH_HERE_BARS, MixLevelState, MixLevelView, MixMatchOver};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
@@ -2784,6 +2787,17 @@ pub enum Command {
     /// takes it off. One step.
     SetGrooveParent {
         track: Option<u32>,
+    },
+    // round 14 M10, the whole-mix level match (`r14_m10_match`). Each does nothing while no mix
+    // is heard. Not steps.
+    /// 「音量をそろえる」 of the mix heard (`MixLevelView::matched`).
+    SetListenMixMatch {
+        on: bool,
+    },
+    /// The two mixes are measured anew over `over` (`MixLevelView::over`), also when it is
+    /// the stretch measured already.
+    MeasureListenMix {
+        over: MixMatchOver,
     },
 }
 

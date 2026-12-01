@@ -35,7 +35,7 @@ import { reduceUnadd } from "./fakeR14Unadd";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
-import { reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
+import { fakeMixLevel, fakeMixListen, reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
 import { fakeGrooves, reduceGrooves } from "./fakeR14E1";
 import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
@@ -5237,18 +5237,36 @@ SCENES.r14R8Off = { setup: (s) => keysTakesSong(s, false), bands: ["pianoRoll"],
 SCENES.r14M10Listen = {
   setup(s) {
     mixSnapshotSong(s);
-    s.workspace.mixListen = { from: { kind: "step", index: 11, step: 11 }, then: true, strips: 3, passed: 1, lost: 2 };
+    s.song.loopRange = { start: 4 * 7680, end: 8 * 7680 };
+    s.song.loopOn = true;
+    s.workspace.mixListen = {
+      from: { kind: "step", index: 11, step: 11 },
+      then: true,
+      strips: 3,
+      passed: 1,
+      lost: 2,
+      level: fakeMixLevel(s, { kind: "loop" }),
+    };
     s.transport.state = "playing";
   },
   bands: ["mixer"],
   meters: MIXER_METERS,
+};
+// The same while its loudness is measured: no number yet, over 8 bars from bar 1.
+SCENES.r14M10Measuring = {
+  ...SCENES.r14M10Listen!,
+  setup(s) {
+    SCENES.r14M10Listen!.setup!(s);
+    const listen = s.workspace.mixListen!;
+    s.workspace.mixListen = { ...listen, level: { ...fakeMixLevel(s, { kind: "here" }), louderDb: null, state: { kind: "measuring", percent: 40 } } };
+  },
 };
 // The history band of historyList with the mix of step 10 heard: its row says so.
 SCENES.r14M10History = {
   ...SCENES.historyList!,
   setup(s) {
     SCENES.historyList!.setup!(s);
-    s.workspace.mixListen = { from: { kind: "step", index: 10, step: 10 }, then: true, strips: 2, passed: 0, lost: 0 };
+    s.workspace.mixListen = fakeMixListen(s, { kind: "step", index: 10, step: 10 });
   },
 };
 // Round 14 F3 (no mock): the mixer with templates of every kind kept. tools/design/shoot_ui.py opens 「雛形から新しい曲 ▸」, the

@@ -36,6 +36,8 @@ pub(crate) struct MixBook {
     listen: Option<EngineOp>,
     /// Round 14 M5: the slot whose sound goes to the watch ring, and its number.
     watch: Option<((StripSeat, usize), u32)>,
+    /// Round 14 M10: the gain after the master's inserts, when it is not 0 dB.
+    trim: Option<Gain>,
 }
 
 impl MixBook {
@@ -132,6 +134,9 @@ impl MixBook {
             EngineOp::WatchSlot { at, serial } => {
                 self.watch = at.map(|at| (at, *serial));
             }
+            EngineOp::ListenTrim { gain } => {
+                self.trim = (*gain != Gain::UNITY).then_some(*gain);
+            }
             EngineOp::FolderOut { folder, to } => {
                 let strip = self.strips.entry(StripSeat::Folder(*folder)).or_default();
                 strip.folder = *to;
@@ -218,6 +223,7 @@ impl MixBook {
             at: Some(at),
             serial,
         }));
+        ops.extend(self.trim.map(|gain| EngineOp::ListenTrim { gain }));
         ops
     }
 }
@@ -311,6 +317,9 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
         EngineOp::WatchSlot { at, serial } => EngineCommand::SetWatchSlot {
             at: at.map(|(strip, slot)| (mix_strip(strip), slot)),
             serial,
+        },
+        EngineOp::ListenTrim { gain } => EngineCommand::SetListenTrim {
+            gain: gain.linear(),
         },
         _ => return None,
     })

@@ -5,8 +5,8 @@
 use meloet_model::effects::compressor;
 use meloet_model::{Doc, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
-    Command, EffectKind, InsertRef, MixFrom, MixListenView, SendBus, ShelfMode, StepName, StepWhat,
-    StripRef,
+    BarSpan, Command, EffectKind, InsertRef, MixFrom, MixLevelState, MixLevelView, MixListenView,
+    MixMatchOver, SendBus, ShelfMode, StepName, StepWhat, StripRef,
 };
 
 use crate::instruments;
@@ -102,6 +102,17 @@ fn step(m: &Model, index: u32) -> MixFrom {
     }
 }
 
+/// The level match as a hearing begins with the song stopped at its start and no loop.
+fn level_at_first(state: MixLevelState) -> MixLevelView {
+    MixLevelView {
+        matched: true,
+        over: MixMatchOver::Here,
+        bars: Some(BarSpan { from: 1, to: 9 }),
+        louder_db: None,
+        state,
+    }
+}
+
 fn heard(m: &Model) -> Option<MixListenView> {
     m.view().workspace.mix_listen
 }
@@ -163,6 +174,7 @@ fn the_mix_of_a_step_is_heard_and_nothing_of_the_song_changes() {
             strips: 2,
             passed: 1,
             lost: 0,
+            level: level_at_first(MixLevelState::Measuring { percent: 0 }),
         })
     );
     assert_eq!(song(m), before);
@@ -362,6 +374,7 @@ fn the_row_that_is_now_is_the_songs_mix() {
             strips: 0,
             passed: 0,
             lost: 0,
+            level: level_at_first(MixLevelState::Idle),
         })
     );
     cmd(m, e, Command::ApplyMix { from, strip: None });

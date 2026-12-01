@@ -869,10 +869,12 @@ export function placeOf(slots: readonly { node: Node }[], node: Node): number {
 
 function measure(s: Slot, dpr: number, clips: Map<HTMLElement, DOMRect>): void {
   const r = s.node.getBoundingClientRect();
-  s.x0 = s.vx0 = Math.round(r.left * dpr);
-  s.y0 = s.vy0 = Math.round(r.top * dpr);
-  s.x1 = s.vx1 = Math.round(r.right * dpr);
-  s.y1 = s.vy1 = Math.round(r.bottom * dpr);
+  // A cover box takes every pixel it touches: WebKit repaints text that starts between two pixels from the one above.
+  const out = s.slot.kind === "cover";
+  s.x0 = s.vx0 = out ? Math.floor(r.left * dpr) : Math.round(r.left * dpr);
+  s.y0 = s.vy0 = out ? Math.floor(r.top * dpr) : Math.round(r.top * dpr);
+  s.x1 = s.vx1 = out ? Math.ceil(r.right * dpr) : Math.round(r.right * dpr);
+  s.y1 = s.vy1 = out ? Math.ceil(r.bottom * dpr) : Math.round(r.bottom * dpr);
   if (!s.clip) return;
   let c = clips.get(s.clip);
   if (!c) clips.set(s.clip, (c = s.clip.getBoundingClientRect()));

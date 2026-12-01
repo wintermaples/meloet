@@ -396,6 +396,51 @@ describe("WebGL surfaces", () => {
     expect(strips.querySelectorAll("canvas")).toHaveLength(0);
   });
 
+  it("mixer in halves: a paint slot is called in the frames that build its half, not the other's (the finishing meters' numbers wait for them)", () => {
+    const { drawn, frame } = fakePage();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    const sources: MeterSource[] = [...Array.from({ length: 12 }, (_, i) => ({ track: i + 1 })), { ret: 0 }, { ret: 1 }, "master"];
+    sources.forEach((source, i) => slot(box(new DOMRect(64 * i + 40, 320, 9, 100), strips), { kind: "meter", source, gap: 1, vertical: true }));
+    // Right of the master, as 「仕上げのメーター」.
+    const painted: number[] = [];
+    slot(box(new DOMRect(950, 320, 40, 100), strips), { kind: "paint", paint: () => void painted.push(drawn.length) });
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 12 }, (_, i) => i + 1));
+    const levels = (peak: number) =>
+      engine.onTelemetry({
+        seq: 0,
+        sentUs: 0,
+        keys: new Uint32Array(4),
+        lastVelocity: 0,
+        sustain: 0,
+        modulation: 0,
+        running: true,
+        masterClipped: false,
+        pitchBend: 0,
+        loadPermille: 0,
+        masterPeak: [peak, peak],
+        position: null,
+        returnPeaks: new Float32Array(4),
+        trackPeaks: new Float32Array(24).fill(peak),
+        mics: [],
+        ...TELEMETRY_V5,
+      });
+    frame();
+    // The first frame builds both halves: the left (the 1st–8th, 457 wide), then the right (438).
+    expect(drawn.map((d) => d.width)).toEqual([457, 438]);
+    expect(painted).toEqual([1]);
+    levels(0.5);
+    frame();
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457]);
+    expect(painted).toEqual([1]);
+    frame();
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457, 438]);
+    expect(painted).toEqual([1, 3]);
+    engine.destroy();
+  });
+
   it("where copies cannot be made (no createImageBitmap), one WebGL surface, drawn once per 33 ms", () => {
     const { made, drawn, frame } = fakePage();
     const now = vi.spyOn(performance, "now").mockReturnValue(1000);
@@ -490,6 +535,19 @@ describe("WebGL surfaces", () => {
     engine.onTelemetry(telemetry(0.4));
     frame();
     expect([m.calls.clear, x.calls.clear]).toEqual([3, 2]);
+    engine.destroy();
+  });
+
+  it("a cover box between two pixels: the surface takes every pixel it touches (text there is repainted from the pixel above), a drawn slot is rounded", () => {
+    const { made, frame } = fakePage();
+    // The real top band: a band of 47 px under its line, the boxes centred at y 29.5 (the master's dB number starts there).
+    const bar = region(box(new DOMRect(0, 24, 1000, 48)), "masterMeter");
+    slot(box(new DOMRect(300.2, 29.5, 80, 36), bar), { kind: "cover" });
+    slot(box(new DOMRect(820, 49.5, 100, 12), bar), { kind: "meter", source: "master", gap: 1 });
+    const engine = new Engine();
+    frame();
+    const m = made[0]!;
+    expect([m.canvas.style.left, m.canvas.style.top, m.canvas.width, m.canvas.height]).toEqual(["300px", "5px", 620, 37]);
     engine.destroy();
   });
 

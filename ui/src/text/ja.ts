@@ -3767,6 +3767,44 @@ export const texts = {
   "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
   // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
   "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
+  // round 14 X2: the proposal card's word for the kind of sound.
+  "shelf.outside": e("外の機械", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.mark": e("外の機械", "builder:2026-12-01"),
+  // round 14 X2 (to ask): as 「受ける鍵盤」 of a keyboard pulled out (R1).
+  "outside.missing": e("{name}（つながっていません）", "builder:2026-12-01", { name: "reface DX" }),
+  // round 14 X2 (to ask)
+  "outside.port": e("出口", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.channel": e("チャンネル", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.channelValue": e("{channel}", "builder:2026-12-01", { channel: "1" }),
+  // round 14 X2: the proposal card's 「出すタイミングは、出口の遅れの分だけ早める」 (to ask).
+  "outside.early": e("早めに出す", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.earlyUnit": e("ms", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.earlyValue": e("{ms} ms", "builder:2026-12-01", { ms: "12" }),
+  // round 14 X2 (to ask)
+  "outside.earlyHint": e("外の機械の音が遅れて聞こえるときは、その分だけ早めます", "builder:2026-12-01"),
+  // round 14 X2 (to ask): the first of the two steps of the card's 「外の音を音にする」.
+  "button.prepareOutside": e("外の音を録る準備", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.prepareHint": e("下に歌のトラックを足して ● をつけます。外の機械の音を入口につないで、R で録ります", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "outside.silent": e("この音は meloet の外で鳴ります。書き出しとフリーズには入りません", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "settings.midiClock": e("MIDI クロックを送る", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "settings.midiClockOff": e("送らない", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "settings.midiClockPort": e("{name}", "builder:2026-12-01", { name: "TR-8S" }),
+  // round 14 X2 (to ask)
+  "settings.midiClockNote": e("再生と録音の間、テンポと位置を外の機械に送ります", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "freeze.blocked.outside": e("外の機械の音は meloet の中にないので、フリーズできません", "builder:2026-12-01"),
+  // round 14 X2 (to ask)
+  "msg.outsideRecordingReady": e("{track} に外の機械の音を録ります ・ R で録音", "builder:2026-12-01", { track: "4 reface DXの音" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3972,6 +4010,8 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   addEqBand: e("{effect}に「帯域 {band}」を足す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
   // round 14 M5 (to ask)
   removeEqBand: e("{effect}の「帯域 {band}」を外す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
+  // round 14 X2 (to ask)
+  setOutside: e("外の機械の設定を変える", "builder:2026-12-01"),
 };
 
 export interface Term {

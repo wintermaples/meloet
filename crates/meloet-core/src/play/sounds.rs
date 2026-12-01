@@ -59,14 +59,20 @@ pub(super) struct SampleWaiting {
 fn builtin(instrument: &InstrumentRef) -> Option<BuiltinInstrument> {
     match instrument {
         InstrumentRef::Builtin(b) => Some(*b),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => None,
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
 fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
     match instrument {
         InstrumentRef::Sf2(s) => Some(Sf2Key::of(s)),
-        InstrumentRef::Builtin(_) | InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) => None,
+        InstrumentRef::Builtin(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -74,7 +80,10 @@ fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
 pub(super) fn piece_key(instrument: &InstrumentRef) -> Option<PieceKey> {
     match instrument {
         InstrumentRef::Sampler(s) => Some(PieceKey::of(s)),
-        InstrumentRef::Builtin(_) | InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) => None,
+        InstrumentRef::Builtin(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -249,6 +258,7 @@ impl Play {
             InstrumentRef::Sf2(s) => self.sounds.sf2_ready(&Sf2Key::of(s)),
             InstrumentRef::Plugin(_) => !self.plug_loading(spot),
             InstrumentRef::Sampler(s) => self.sounds.piece_ready(&PieceKey::of(s)),
+            InstrumentRef::Outside(_) => true,
         }
     }
 

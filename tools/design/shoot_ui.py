@@ -461,6 +461,12 @@ BOARDS = {
     "r14E4Slices": None,
     "r14E4Shelf": None,
     "r14E4Menu": None,
+    # Round 14 X2: an outside device's settings in the parameters panel (and pulled out), the shelf's 「外の機械」, and
+    # 「MIDI クロックを送る」 of the advanced settings.
+    "r14X2": None,
+    "r14X2Missing": None,
+    "r14X2Shelf": None,
+    "r14X2Clock": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 # Round 14 F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
@@ -1134,6 +1140,7 @@ CLICKS = {
     "shelfMaterialsEmpty": ("shelfMaterialsEmpty", '[data-test="shelf-materials"]'),
     "r14E4Menu": ("r14E4Clip", ("js:" + CONTEXT_AUDIO_CLIP, MARKER_ROW % "音色にする")),
     "r14E4Shelf": ("r14E4Shelf", "js:" + FOLD_SHELF % '["pianoKeys", "guitar", "bass", "drums", "padStrings", "wind", "synth"]'),
+    "r14X2Shelf": ("r14X2Shelf", "js:" + FOLD_SHELF % '["pianoKeys", "guitar", "bass", "drums", "padStrings", "wind", "synth"]'),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]
@@ -1161,6 +1168,10 @@ ONLY = {
     "r14E4Slices": [(1920, 1080, 100)],
     "r14E4Shelf": [(1280, 800, 100)],
     "r14E4Menu": [(1280, 800, 100)],
+    "r14X2": [(1280, 800, 100), (1280, 800, 125)],
+    "r14X2Missing": [(1280, 800, 100)],
+    "r14X2Shelf": [(1280, 800, 100)],
+    "r14X2Clock": [(1280, 800, 100)],
     "r13P5": [(1280, 800, 100)],
     "r13P5List": [(1280, 800, 100)],
     "r13P5Menu": [(1280, 800, 100)],

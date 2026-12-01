@@ -59,6 +59,14 @@ impl Song {
         let target = self.keys_target();
         let armed = self.armed_keys();
         if armed.is_empty() {
+            // round 14 X2: a keys target that sounds outside plays while a vocal track
+            // records that sound back; its ● set by hand records its keys too.
+            let outside = |t: &TrackId| {
+                self.doc
+                    .track(*t)
+                    .is_some_and(|t| matches!(t.instrument, crate::InstrumentRef::Outside(_)))
+            };
+            let target = target.filter(|t| !(outside(t) && !self.session.armed_vocals.is_empty()));
             return KeysArmed {
                 target,
                 also: Vec::new(),

@@ -350,6 +350,11 @@ export type { SectionJumpView } from "./generated/SectionJumpView";
 export type { SectionLaneView } from "./generated/SectionLaneView";
 export type { SectionsHeardView } from "./generated/SectionsHeardView";
 export { SECTION_ORDER_MAX } from "./generated/r14k1";
+// Round 14 X2: outside devices.
+export type { MidiClockView } from "./generated/MidiClockView";
+export type { OutPortView } from "./generated/OutPortView";
+export type { OutsideView } from "./generated/OutsideView";
+export { OUTSIDE_EARLY_MAX_MS } from "./generated/r14x2";
 // Round 14 E7: the chord lane.
 export type { ChordAt } from "./generated/ChordAt";
 export type { ChordLaneView } from "./generated/ChordLaneView";

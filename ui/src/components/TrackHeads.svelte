@@ -68,7 +68,7 @@
   /** The id of the track being auditioned for a replacement, and the auditioned instrument. */
   const auditioned = $derived(
     shelf.mode.kind === "replace" && shelf.selectedSound !== null
-      ? { track: shelf.mode.track, name: soundRefName(shelf.selectedSound, current.state!.library, shelf.samplers) }
+      ? { track: shelf.mode.track, name: soundRefName(shelf.selectedSound, current.state!.library, shelf.samplers, current.state!.audio.midiOuts) }
       : null,
   );
 
@@ -488,6 +488,7 @@
             {:else}
               <button
                 class="m-plain m-lbl instrument"
+                class:missing={track.sound.kind === "outside" && !track.sound.connected}
                 data-test="track-instrument"
                 onclick={() => send({ type: "selectInstrument", track: track.id })}
                 oncontextmenu={(e) => instrumentContext(e, track)}>{name}</button
@@ -779,7 +780,8 @@
   .keys-from:hover {
     color: var(--color-gray-10);
   }
-  .keys-from.missing {
+  .keys-from.missing,
+  .instrument.missing {
     color: var(--color-gray-8);
   }
   /* 「モニター」 (mock F7-VocalTrack: height 20; on is the On state of spec 2). */

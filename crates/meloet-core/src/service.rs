@@ -18,7 +18,7 @@ use meloet_engine::{
     Instrument, InstrumentEvent, LatencyRecord, MidiFeed, MidiIn, OutputTarget, Recorded,
     RunningOutput, Sequence, SequenceEvent, TrackSet, TransportClock, monotonic_us, stream_ring,
 };
-use meloet_midi::{MidiEvent, MidiInput, MidiMessage, MidiOptions, MidiSink};
+use meloet_midi::{MidiEvent, MidiInput, MidiMessage, MidiOptions, MidiOutput, MidiSink};
 use meloet_model::TempoMap;
 use meloet_model::mixer::set_plugin_state;
 use meloet_model::playback::{PlayEvent, PlayKind};
@@ -726,6 +726,12 @@ impl Core {
                 gone_rx,
             }
         });
+        // Sends to outside devices only where keyboards are listened to.
+        let midi_out = options.midi.as_ref().and_then(|_| {
+            MidiOutput::start()
+                .inspect_err(|e| eprintln!("meloet: no MIDI output: {e}"))
+                .ok()
+        });
         let midi = options.midi.and_then(|midi_options| {
             MidiInput::start_boxed(midi_options.clone(), links.midi_sink(parts.midi_in))
                 .inspect_err(|(e, _)| eprintln!("meloet: no keyboard input: {e}"))
@@ -754,6 +760,7 @@ impl Core {
             model.engine_seats(),
             wishes,
         )
+        .with_midi_out(midi_out)
         .with_store(audio_store.clone())
         .with_maker(maker)
         .with_samplers({
@@ -1409,6 +1416,9 @@ impl Links {
             MidiMessage::Ready => {
                 let _ = tx.send(Msg::Input(Input::MidiBack, None));
             }
+            MidiMessage::Outputs(ports) => {
+                let _ = tx.send(Msg::Input(Input::MidiOutputs(ports), None));
+            }
             MidiMessage::Stopped { reason } => {
                 // The next thread reports every keyboard again, the played one too.
                 last_played.clear();
@@ -1691,6 +1701,8 @@ struct Audio {
     /// (`Audio::open_by_hand`).
     #[cfg(test)]
     by_hand: Option<u32>,
+    // round 14 X2
+    outside: outside::OutsideOut,
 }
 
 /// The vocal clips of a seat.
@@ -1835,6 +1847,7 @@ impl Audio {
             redone: Vec::new(),
             #[cfg(test)]
             by_hand: None,
+            outside: outside::OutsideOut::default(),
         };
         if let Some(wants) = audio.handle.take_stream_wants() {
             audio.readahead.set_wants(wants);
@@ -2158,6 +2171,9 @@ impl Audio {
 
     /// An instrument as it can sound now: silent while its samples are still to be read.
     fn make(&self, instrument: &InstrumentRef) -> Box<dyn Instrument> {
+        if let Some(made) = self.make_outside(instrument) {
+            return made;
+        }
         let samples = match instrument {
             InstrumentRef::Builtin(b) => self.sounds.samples(*b),
             InstrumentRef::Sf2(preset) => self.sf2.samples(preset),
@@ -2166,6 +2182,7 @@ impl Audio {
                 Some(samplers) => samplers.samples(sound),
                 None => instruments::Samples::NotRead,
             },
+            InstrumentRef::Outside(_) => instruments::Samples::NotRead,
         };
         instruments::make(instrument, samples)
     }
@@ -2283,6 +2300,7 @@ impl Audio {
             if let Some(reader) = self.handle.take_analysis() {
                 self.analysis.set_reader(reader);
             }
+            self.clock_again();
             for op in self.mix.ops().into_iter().chain(self.seats.ops()) {
                 self.send_seat_op(op);
                 self.settle();
@@ -3588,6 +3606,8 @@ impl Worker {
                     Effect::MonoListen(on) => {
                         self.audio.command(EngineCommand::SetMonoListen { on });
                     }
+                    Effect::MidiOutPorts(ports) => self.audio.midi_out_ports(ports),
+                    Effect::MidiClock(port) => self.audio.midi_clock(port),
                     Effect::AllNotesOff => {
                         self.shared.held.release_all();
                         self.typed.forget();
@@ -4815,6 +4835,8 @@ mod input;
 mod keys;
 // round 14 X3
 mod materials;
+// round 14 X2
+mod outside;
 #[cfg(test)]
 mod plug_tests;
 mod reference;

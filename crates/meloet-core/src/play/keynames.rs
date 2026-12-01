@@ -177,6 +177,8 @@ impl Play {
                 plugin_keys(sound.clone(), names.as_deref().unwrap_or_default(), drums)
             }
             InstrumentRef::Sampler(sampler) => sampler_keys(sampler),
+            // An outside device names no key to meloet.
+            InstrumentRef::Outside(_) => map_of(sound.clone(), false),
         };
         Ok(map)
     }
@@ -301,7 +303,7 @@ pub(crate) fn heard(answer: AiAnswer, sounds: &Library, sf2: &Sf2Store) -> AiAns
             }
         }
         InstrumentRef::Sf2(preset) => map.sf2_path = sf2.path_of(&preset.file),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) => {}
+        InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) | InstrumentRef::Outside(_) => {}
     }
     AiAnswer::KeyNames(map)
 }

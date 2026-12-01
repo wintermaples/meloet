@@ -87,7 +87,10 @@ pub fn knob_usable(instrument: &InstrumentRef, knob: SoundKnob) -> bool {
             matches!(knob, SoundKnob::Brightness | SoundKnob::Release)
         }
         InstrumentRef::Builtin(_) => true,
-        InstrumentRef::Sf2(_) | InstrumentRef::Plugin(_) | InstrumentRef::Sampler(_) => false,
+        InstrumentRef::Sf2(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Outside(_) => false,
     }
 }
 

@@ -406,6 +406,9 @@ pub enum StepName {
     RemoveEqBand {
         band: u8,
     },
+    // round 14 X2
+    /// `Command::SetOutside`, 「外の機械の設定を変える」.
+    SetOutside,
 }
 
 impl StepName {
@@ -597,6 +600,7 @@ impl StepName {
             MoveEqBand { band: 2 },
             AddEqBand { band: 4 },
             RemoveEqBand { band: 4 },
+            SetOutside,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -775,7 +779,8 @@ impl StepName {
                 | SetSectionColor
                 | MoveEqBand { .. }
                 | AddEqBand { .. }
-                | RemoveEqBand { .. } => {}
+                | RemoveEqBand { .. }
+                | SetOutside => {}
             }
         }
         all

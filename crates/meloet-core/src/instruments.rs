@@ -151,7 +151,9 @@ pub(crate) fn make(instrument: &InstrumentRef, samples: Samples) -> Box<dyn Inst
     use BuiltinInstrument as B;
     let builtin = match instrument {
         InstrumentRef::Builtin(b) => *b,
-        InstrumentRef::Plugin(_) => return Box::new(Silent),
+        // The outside device is told by the engine's live seat only (`service/outside.rs`):
+        // an export or a baked sound has nothing of it.
+        InstrumentRef::Plugin(_) | InstrumentRef::Outside(_) => return Box::new(Silent),
         InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => {
             return match samples {
                 Samples::Ready(bank) => Box::new(Sampler::new(bank)),

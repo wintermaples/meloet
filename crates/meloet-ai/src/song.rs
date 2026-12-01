@@ -118,6 +118,14 @@ pub fn sound_name(instrument: &InstrumentRef) -> String {
                 s.audio.file
             ),
         },
+        // round 14 X2
+        InstrumentRef::Outside(o) => format!(
+            "outside device: {} (MIDI port {}, channel {}, {} ms early; meloet makes no sound of it)",
+            o.name,
+            o.port,
+            u16::from(o.channel) + 1,
+            o.early_ms
+        ),
     }
 }
 

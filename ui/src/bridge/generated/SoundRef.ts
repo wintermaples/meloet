@@ -5,4 +5,4 @@ import type { InstrumentKind } from "./InstrumentKind";
  * A sound a track can have, and so a row of the shelf's instruments: one that comes with
  * meloet, a preset of an SF2 file the person added, or a plugin.
  */
-export type SoundRef = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", file: string, bank: number, program: number, } | { "kind": "plugin", key: string, } | { "kind": "sampler", id: number, };
+export type SoundRef = { "kind": "builtin", instrument: InstrumentKind, } | { "kind": "sf2", file: string, bank: number, program: number, } | { "kind": "plugin", key: string, } | { "kind": "sampler", id: number, } | { "kind": "outside", port: string, };

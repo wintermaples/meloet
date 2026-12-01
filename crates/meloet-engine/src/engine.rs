@@ -23,6 +23,7 @@ use crate::mixer::{
     FOLDER_BUSES, INSERT_SLOTS, Io, Keys, MixStrip, RAMP_S, RETURNS, Ramp, SlotAuto, SlotListen,
     Strip,
 };
+use crate::outside::{OutsideReader, outside_ring};
 use crate::plugin::{PLUGIN_WAIT_SHARE, PluginBlock};
 use crate::probe::probe_wave;
 use crate::rt;
@@ -40,6 +41,10 @@ use routing::{BusRoutes, Route};
 mod reference;
 use reference::Reference;
 pub use reference::{REFERENCE_GAIN_MAX, REFERENCE_SEAT};
+
+// round 14 X2
+mod clockout;
+use clockout::{ClockOut, Stretch};
 
 const COMMAND_RING: usize = 256;
 const MIDI_RING: usize = 1024;
@@ -495,6 +500,12 @@ pub enum EngineCommand {
     SetWatchSlot {
         at: Option<(MixStrip, usize)>,
         serial: u32,
+    },
+    // round 14 X2
+    /// The MIDI clock goes into the ring of [`EngineHandle::take_clock_out`] while `on`
+    /// (`crate::outside`). Turned off while the song moves, a Stop goes first.
+    SetMidiClock {
+        on: bool,
     },
 }
 
@@ -1450,7 +1461,8 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::ClearFolder { .. }
         | C::SetFolderOut { .. }
         | C::PlaySampleOnBeat { .. }
-        | C::JumpAt { .. } => None,
+        | C::JumpAt { .. }
+        | C::SetMidiClock { .. } => None,
     }
 }
 
@@ -2031,6 +2043,8 @@ pub struct Engine {
     // round 14 M5
     /// The strip of the watched slot.
     watch_strip: Option<MixStrip>,
+    // round 14 X2
+    clock_out: ClockOut,
 }
 
 impl Engine {
@@ -2073,6 +2087,7 @@ impl Engine {
         let (midi_tx, midi_rx) = RingBuffer::new(MIDI_RING);
         let (typed_tx, typed_rx) = RingBuffer::new(TYPED_RING);
         let (latency_tx, latency_rx) = RingBuffer::new(LATENCY_RING);
+        let (clock_out_tx, clock_out_rx) = outside_ring();
         let (analysis_tap, compare_writer, watch_writer, analysis_reader) =
             analysis_ring(config.sample_rate);
         let buffer = || vec![0.0f32; config.max_frames].into_boxed_slice();
@@ -2153,6 +2168,7 @@ impl Engine {
             listen: ListenAid::new(compare_writer, watch_writer),
             listen_strip: None,
             watch_strip: None,
+            clock_out: ClockOut::new(clock_out_tx),
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -2177,6 +2193,7 @@ impl Engine {
             meters,
             max_frames: config.max_frames,
             plugin_block,
+            clock_out: Some(clock_out_rx),
         };
         EngineParts {
             engine,
@@ -2634,6 +2651,7 @@ impl Engine {
                         self.watch_strip = Some(named);
                     }
                 }
+                EngineCommand::SetMidiClock { on } => self.clock_out.set(on),
                 EngineCommand::MoveEffect { strip, from, to } => {
                     if let MixStrip::Track(track) = strip
                         && from < INSERT_SLOTS
@@ -3633,7 +3651,7 @@ impl Engine {
                 if let Some(instrument) =
                     (self.tracks.get_mut(usize::from(track))).and_then(|t| t.instrument.as_mut())
                 {
-                    instrument.event(midi.event);
+                    instrument.played(midi.event);
                 }
                 on |= ROUTE_TARGET << (i + 1);
             }
@@ -3646,7 +3664,7 @@ impl Engine {
                 .play_target
                 .and_then(|t| self.tracks[t].instrument.as_mut())
             {
-                instrument.event(midi.event);
+                instrument.played(midi.event);
             }
             on |= ROUTE_TARGET;
         }
@@ -3725,6 +3743,31 @@ impl Engine {
                 routes,
             });
         }
+    }
+
+    /// The MIDI clock of the stretch of `frames` that starts now, heard at `heard_us`.
+    fn clock_stretch(&mut self, heard_us: f64, us_per_frame: f64, frames: usize) {
+        let t = &self.transport;
+        let moving = matches!(t.state, TransportState::Playing | TransportState::Recording);
+        let n = frames as u64;
+        let tick = t.tick();
+        let end_tick = match moving {
+            true => (t.map).tick_at(t.anchor_sec + (t.frames + n) as f64 / t.sample_rate),
+            false => tick,
+        };
+        let stretch = Stretch {
+            moving,
+            tick,
+            end_tick,
+            start_us: heard_us,
+            us_per_frame,
+        };
+        // A clock a hair behind the position (the last bits of the f64) goes at the start.
+        let frame_of = |at: u64| {
+            let frame = t.frame_of(at as f64).saturating_sub(t.frames);
+            (frame < n).then_some(frame)
+        };
+        self.clock_out.stretch(&stretch, frame_of);
     }
 
     fn dac_us(&self, frame: usize, timing: BlockTiming) -> f64 {
@@ -4056,11 +4099,20 @@ impl Engine {
             piece_ctx.get_or_insert((ctx, told));
             self.automate(to - from);
             self.master_auto.mark(&self.transport, from, to);
+            // When the song of this stretch reaches the ear through the master: an instrument
+            // outside meloet sends what it was given so that its sound comes with it.
+            let us_per_frame = 1e6 / f64::from(self.sample_rate);
+            let heard_us = self.dac_us(offset + from, timing) + f64::from(self.ear) * us_per_frame;
+            if self.clock_out.busy() {
+                self.clock_stretch(heard_us, us_per_frame, to - from);
+            }
             // Every instrument that renders in another process starts on this stretch now.
             let seats = in_use(&mut self.tracks, self.high).map(|(_, t)| t);
             for track in seats.chain([&mut self.sample]) {
+                let lookahead = track.lookahead;
                 if let Some(instrument) = track.instrument.as_mut() {
-                    instrument.ask(to - from);
+                    let ahead = lookahead.saturating_sub(instrument.latency());
+                    instrument.ask_at(to - from, heard_us + f64::from(ahead) * us_per_frame);
                 }
             }
             let [master_l, master_r] = &mut self.sums;
@@ -4876,6 +4928,8 @@ pub struct EngineHandle {
     meters: Arc<EngineMeters>,
     max_frames: usize,
     plugin_block: Arc<PluginBlock>,
+    // round 14 X2
+    clock_out: Option<OutsideReader>,
 }
 
 // A command that does not fit is given back whole, to be sent again. Boxing the large ones (a
@@ -5186,6 +5240,12 @@ impl EngineHandle {
     /// [`EngineHandle::rebuild`], so the slots made before it still read the right block.
     pub fn plugin_block(&self) -> &Arc<PluginBlock> {
         &self.plugin_block
+    }
+
+    /// The ring the MIDI clock goes into (`EngineCommand::SetMidiClock`): once for each
+    /// engine; [`EngineHandle::rebuild`] makes a new one.
+    pub fn take_clock_out(&mut self) -> Option<OutsideReader> {
+        self.clock_out.take()
     }
 
     pub fn pop_latency(&mut self) -> Option<LatencyRecord> {

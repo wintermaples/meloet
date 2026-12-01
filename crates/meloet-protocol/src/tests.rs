@@ -611,6 +611,8 @@ pub(super) fn sample_state() -> AppState {
                 used_ms: None,
             },
             record_format: RecordFormat::Bits24,
+            midi_outs: vec![],
+            midi_clock: None,
             running: false,
             system: "PipeWire".into(),
             sample_rate: None,
@@ -4188,7 +4190,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 175);
+    assert_eq!(kinds.len(), 176);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

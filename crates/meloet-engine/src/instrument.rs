@@ -150,6 +150,19 @@ pub trait Instrument: Send {
     /// while the engine goes through its tracks. No `event` comes between this and the
     /// `render` it announces; a `render` may also come unannounced.
     fn ask(&mut self, _frames: usize) {}
+    // round 14 X2
+    /// [`Instrument::ask`] with the time (CLOCK_MONOTONIC µs) at which an instrument whose
+    /// sound is made outside meloet is to be told the events that came before it, so that
+    /// its sound reaches the ear with the song's: the events of the stretch heard through the
+    /// master, less [`Instrument::latency`]. The engine calls this one for every stretch.
+    fn ask_at(&mut self, frames: usize, _send_us: f64) {
+        self.ask(frames);
+    }
+    /// A key, pedal, bend or wheel of a keyboard, played now: the same as
+    /// [`Instrument::event`], except for an instrument outside meloet, which sends it at once.
+    fn played(&mut self, ev: InstrumentEvent) {
+        self.event(ev);
+    }
     /// Frames by which the sound comes out late (a plugin that looks ahead). Read on the
     /// audio thread at every block; the engine sends the track's sequence early by this much
     /// (docs/architecture.md 20-8).

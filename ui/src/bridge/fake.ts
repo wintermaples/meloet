@@ -37,6 +37,7 @@ import { reduceCompare } from "./fakeR14M11";
 import { reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
 import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
+import { FAKE_OUT_PORTS, fakeOutsideTrack, reduceOutside } from "./fakeR14X2";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
@@ -791,6 +792,8 @@ export function fakeState(): AppState {
       sampleRateChoices: [44100, 48000, 88200, 96000],
       recordFormat: "bits24",
       latency: { reportedMs: null, measuredMs: null, manualMs: null, used: "reported", usedMs: null },
+      midiOuts: [],
+      midiClock: null,
     },
     audioWork: { jobs: [], bounce: null, joining: false },
     export: { dialog: null, run: null },
@@ -5144,6 +5147,42 @@ SCENES.r14E4Shelf = {
   bands: ["shelf"],
   meters: QUIET,
 };
+// Round 14 X2 (no mock): the first track's sound is an outside device, selected, its settings in the parameters panel.
+function outsideSong(s: AppState, connected = true): FakeTrack {
+  s.audio.midiOuts = FAKE_OUT_PORTS.filter((p) => connected || p !== FAKE_OUT_PORTS[0]);
+  s.audio.midiClock = { port: FAKE_OUT_PORTS[1]!.id, name: FAKE_OUT_PORTS[1]!.name, connected: true };
+  const track = s.song.tracks[0] as FakeTrack;
+  fakeOutsideTrack(track, FAKE_OUT_PORTS[0]!, connected);
+  s.song.playTarget = track.id;
+  s.song.keysTarget = track.id;
+  s.params.selected = { kind: "sound", track: track.id, sound: { kind: "outside", name: FAKE_OUT_PORTS[0]!.name }, knobs: null };
+  s.arrange = { ...s.arrange, selectedClips: [], pianoRollClip: null };
+  return track;
+}
+SCENES.r14X2 = { setup: (s) => void outsideSong(s), bands: ["params"], meters: QUIET };
+// The device pulled out: the song keeps it, its name in gray.8 with 「（つながっていません）」.
+SCENES.r14X2Missing = { setup: (s) => void outsideSong(s, false), bands: ["params"], meters: QUIET };
+// The advanced settings with 「MIDI クロックを送る」 on TR-8S.
+SCENES.r14X2Clock = {
+  setup(s) {
+    settingsAdv7(s);
+    s.audio.midiOuts = [...FAKE_OUT_PORTS];
+    s.audio.midiClock = { port: FAKE_OUT_PORTS[1]!.id, name: FAKE_OUT_PORTS[1]!.name, connected: true };
+  },
+  meters: QUIET,
+};
+// The shelf lists the PC's ports last, under 「外の機械」.
+SCENES.r14X2Shelf = {
+  setup(s) {
+    const track = outsideSong(s);
+    s.shelf.mode = { kind: "replace", track: track.id };
+    s.shelf.currentSound = { kind: "outside", port: FAKE_OUT_PORTS[0]!.id };
+    s.shelf.selectedSound = { kind: "outside", port: FAKE_OUT_PORTS[1]!.id };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+
 // Round 14 M10 (no mock): the mixer band with two kept mixes, 「サビ用」 as the song's mix is now.
 function mixSnapshotSong(s: AppState): void {
   mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
@@ -6040,6 +6079,8 @@ function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   if (sound.kind === "builtin") return true;
   // Round 14 E4: a sound of the song is the song's (fakeR14E4.ts).
   if (sound.kind === "sampler") return false;
+  // Round 14 X2: an outside device of the fake's PC (fakeR14X2.ts).
+  if (sound.kind === "outside") return FAKE_OUT_PORTS.some((p) => p.id === sound.port);
   if (sound.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && r.formats.some((f) => f.key === sound.key));
   return library.sf2.some((f) => f.file === sound.file && f.presets.some((p) => p.bank === sound.bank && p.program === sound.program));
 }
@@ -6048,6 +6089,7 @@ function inLibrary(sound: SoundRef, library: LibraryView): boolean {
 function soundName(sound: SoundRef, library: LibraryView): SoundName {
   if (sound.kind === "builtin") return sound;
   if (sound.kind === "sampler") return { kind: "sampler", name: "" };
+  if (sound.kind === "outside") return { kind: "outside", name: FAKE_OUT_PORTS.find((p) => p.id === sound.port)?.name ?? sound.port };
   if (sound.kind === "plugin") return { kind: "plugin", name: library.plugins.find((r) => r.formats.some((f) => f.key === sound.key))?.name ?? sound.key };
   const preset = library.sf2.find((f) => f.file === sound.file)?.presets.find((p) => p.bank === sound.bank && p.program === sound.program);
   return { kind: "sf2", name: preset?.name ?? "", file: sound.file };
@@ -6056,6 +6098,7 @@ function soundName(sound: SoundRef, library: LibraryView): SoundName {
 function soundNameOf(view: SoundView): SoundName {
   if (view.kind === "builtin") return view;
   if (view.kind === "sampler") return { kind: "sampler", name: view.name };
+  if (view.kind === "outside") return { kind: "outside", name: view.name };
   return view.kind === "plugin" ? { kind: "plugin", name: view.name } : { kind: "sf2", name: view.name, file: view.file };
 }
 
@@ -7011,6 +7054,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceFolders(state, command) ??
         reduceM1(state, command) ??
         reduceSampler(state, command) ??
+        reduceOutside(state, command) ??
         reduceHarmony(state, command) ??
         reduceMixSnapshots(state, command) ??
         reduceK1(state, command);

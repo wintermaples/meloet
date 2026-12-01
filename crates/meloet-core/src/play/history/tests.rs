@@ -410,6 +410,7 @@ fn every_step_kind() -> Vec<StepKind> {
             slot: 0,
             band: 7,
         },
+        SetOutside { track },
     ];
     for kind in &all {
         match kind {
@@ -596,7 +597,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetSectionColor { .. }
             | MoveEqBand { .. }
             | AddEqBand { .. }
-            | RemoveEqBand { .. } => {}
+            | RemoveEqBand { .. }
+            | SetOutside { .. } => {}
         }
     }
     all

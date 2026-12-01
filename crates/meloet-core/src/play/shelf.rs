@@ -72,7 +72,10 @@ pub(super) struct Shelf {
 fn builtin(instrument: &InstrumentRef) -> Option<InstrumentKind> {
     match instrument {
         InstrumentRef::Builtin(b) => Some(instruments::kind_of(*b)),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) => None,
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 

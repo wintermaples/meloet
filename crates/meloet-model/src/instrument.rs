@@ -14,6 +14,9 @@ pub enum InstrumentRef {
     // round 14 E4
     /// A sound made of the song's own audio.
     Sampler(Arc<crate::sampler::SamplerRef>),
+    // round 14 X2
+    /// A device outside meloet, told the notes through the PC's MIDI.
+    Outside(Arc<crate::outside::OutsideRef>),
 }
 
 impl InstrumentRef {
@@ -33,6 +36,7 @@ impl InstrumentRef {
             InstrumentRef::Plugin(_) => InstrumentGroup::Synth,
             InstrumentRef::Sf2(s) => s.family().group(),
             InstrumentRef::Sampler(s) => s.group(),
+            InstrumentRef::Outside(_) => InstrumentGroup::Synth,
         }
     }
 
@@ -45,6 +49,7 @@ impl InstrumentRef {
             InstrumentRef::Plugin(p) => &p.name,
             InstrumentRef::Sf2(s) => s.family().track_name(language),
             InstrumentRef::Sampler(s) => &s.name,
+            InstrumentRef::Outside(o) => &o.name,
         }
     }
 }

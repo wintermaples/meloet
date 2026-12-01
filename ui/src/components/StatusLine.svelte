@@ -880,6 +880,9 @@
         return plain("msg.samplerUnreadable", { name: m.name });
       case "samplerNoBeat":
         return plain("msg.samplerNoBeat");
+      // round 14 X2
+      case "outsideRecordingReady":
+        return plain("msg.outsideRecordingReady", { track: track(m.track) });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

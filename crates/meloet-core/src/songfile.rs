@@ -1136,6 +1136,7 @@ fn instrument_file(instrument: &InstrumentRef) -> InstrumentFile {
         }
         InstrumentRef::Sf2(sf2) => (KIND_SF2, sf2_fields(sf2)),
         InstrumentRef::Sampler(s) => (sampler::KIND_SAMPLER, sampler::sampler_fields(s)),
+        InstrumentRef::Outside(o) => (outside::KIND_OUTSIDE, outside::outside_fields(o)),
     };
     fields.insert("kind".into(), text(kind));
     InstrumentFile(fields)
@@ -1159,6 +1160,9 @@ fn instrument_of(file: InstrumentFile, audio: &HashMap<u32, Arc<AudioSource>>) -
         Some(sampler::KIND_SAMPLER) => {
             sampler::sampler_of(fields, audio).map(|s| InstrumentRef::Sampler(Arc::new(s)))
         }
+        Some(outside::KIND_OUTSIDE) => {
+            outside::outside_of(fields).map(|o| InstrumentRef::Outside(Arc::new(o)))
+        }
         _ => None,
     };
     known.unwrap_or(InstrumentRef::SINE)
@@ -1169,6 +1173,8 @@ mod keys_in;
 mod monitor;
 // round 14 E4
 mod sampler;
+// round 14 X2
+mod outside;
 
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
 pub(crate) mod base64 {

@@ -3284,6 +3284,8 @@ mod harmony;
 pub(crate) mod sections;
 // round 14 M5
 mod eq;
+// round 14 X2
+mod outside;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

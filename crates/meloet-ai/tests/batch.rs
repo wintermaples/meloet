@@ -550,6 +550,12 @@ fn a_proposal_changes_nothing_until_the_person_takes_parts_of_it() {
         now.song.doc.tracks[0].channel.gain,
         before.song.doc.tracks[0].channel.gain
     );
+    // What was taken is the AI link's in the record, and the fader left is nobody's.
+    let taken = now.song.doc.tracks[1].clips[0].active_take();
+    assert!((taken.take.notes.iter()).all(|n| n.made == meloet_model::Made::Ai));
+    let fader =
+        meloet_model::Thing::Volume(meloet_model::StripId::Track(now.song.doc.tracks[0].id));
+    assert_eq!(now.song.doc.made.of(fader), before.song.doc.made.of(fader));
     let read = ok(&mut c, "proposals", json!({}));
     let told = &read["proposals"][0];
     assert_eq!(told["state"], "accepted", "{read}");

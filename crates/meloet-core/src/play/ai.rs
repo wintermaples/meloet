@@ -165,7 +165,7 @@ impl Play {
                 doc.insert(strip_id(insert.strip), slot).map(|i| i.bypassed)
             }
             Command::ToggleLoop => Some(session.loop_on),
-            _ => None,
+            _ => self.ai1_switch(command),
         }
     }
 
@@ -458,7 +458,7 @@ impl Play {
                 home: LaneHome::Track { track },
                 target,
             } => auto_edit::delete_lane(doc, TrackId(*track), model_target(*target)).map(drop),
-            _ => return cannot("an AI may not send that intent"),
+            _ => return self.ai1_why_not(command, said),
         };
         match tried {
             Err(EditError::NoSuchPoint) => cannot(
@@ -1015,6 +1015,7 @@ impl Play {
                 quantize::quantize(doc, clip, &picked, settings).map(|(e, _)| e)
             }
             AiNoteEdit::Unquantize => quantize::unquantize(doc, clip, &picked),
+            AiNoteEdit::Shape(shape) => super::ai_round14::shaped(doc, clip, &picked, shape),
         };
         self.apply(edited.map_err(refusal)?.edit, effects);
         Ok(AiWrote {

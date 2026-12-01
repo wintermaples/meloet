@@ -1,6 +1,6 @@
 # The AI link's tools
 
-The MCP tools of `meloet-ai` (94 after round 11; 95 with `rename_mute_set`, round 12; 97 with `set_plugin_output` and `measure_plugin_outputs`; round 14 AI4 adds `get_pointed`), and for each tool added or changed in round 11 its arguments and its answer. Taken from the code (`crates/meloet-ai/src/tools.rs`, `crates/meloet-ai/src/tools/*.rs`): the argument structs and the `json!` answers. How they are built: [architecture 24-12, 24-14 and 24-16](../architecture.md). The schema each tool sends (`tools/list`) is the full truth; this page is a map.
+The MCP tools of `meloet-ai` (94 after round 11; 95 with `rename_mute_set`, round 12; 97 with `set_plugin_output` and `measure_plugin_outputs`; round 14: AI4 adds `get_pointed`, AI3 adds `propose_changes` and `proposals`, AI1 adds 44 listed at the end — 144 in all), and for each tool added or changed in round 11 its arguments and its answer. Taken from the code (`crates/meloet-ai/src/tools.rs`, `crates/meloet-ai/src/tools/*.rs`): the argument structs and the `json!` answers. How they are built: [architecture 24-12, 24-14 and 24-16](../architecture.md). The schema each tool sends (`tools/list`) is the full truth; this page is a map.
 
 ## How every tool answers
 
@@ -11,8 +11,8 @@ The MCP tools of `meloet-ai` (94 after round 11; 95 with `rename_mute_set`, roun
 - `set_mute` of a track while the song plays with 「● 書く」 on and the mute lane armed does what the person's mute button does then: it writes a point into the mute lane at the play line and leaves the track's own mute as it is. The answer says so: its text says a point was written, and `structuredContent` adds `wrote_mute_lane: true` and `muted` (the track's own mute, unchanged).
 - **Tracks** (new in round 11): every track argument (`track`, `tracks`, `to_track`, `alone`, `compare`, 40 in all) takes the number from 1, as `song_overview` lists them, or the stable id as the string `"id:7"`. Ids do not move when tracks are added, moved or deleted. Answers give the id beside each number: `id` in a track object, `track_id` beside `track`, `<key>_ids` beside a list (`tracks` → `track_ids`). Not track arguments: `move_clips` `tracks` (rows to move), `move_track` `to`, `import_midi` `midi_track`.
 - Places: "bar.beat.tick" (bar and beat from 1, tick from 0) or ticks from the song's start (1920 a quarter note). Where an argument is a `Place` it takes either.
-- Plugin place (the tools of parameters, states, presets and Surge XT): `track` (number or id) or `bus` (`"master"`, `"return_a"`, `"return_b"`; from round 14 M1 also `"return_c"` to `"return_h"`, refused for a return the song does not have), and `slot` 1–4 for an insert; leave `slot` out for the track's instrument plugin.
-- Sends and buses (round 14 M1): `get_mixer` lists every return of the song (`returns[].bus`: `"return_a"`…), and each track has `send_c_db`… for the returns after B, `sends_before_fader` (letters) and `output` (`"master"` or `{folder: name}`). `set_send` takes `send: "a"`…`"h"`. There is no tool yet that adds or deletes a return, puts a send before the fader or chooses an output.
+- Plugin place (the tools of parameters, states, presets and Surge XT): `track` (number or id) or `bus` (`"master"`, `"return_a"`, `"return_b"`; from round 14 M1 also `"return_c"` to `"return_h"`, refused for a return the song does not have; from round 14 AI1 also a folder's bus as `{"folder": <id or name>}`), and `slot` 1–4 for an insert; leave `slot` out for the track's instrument plugin.
+- Sends and buses (round 14 M1): `get_mixer` lists every return of the song (`returns[].bus`: `"return_a"`…), and each track has `send_c_db`… for the returns after B, `sends_before_fader` (letters) and `output` (`"master"` or `{folder: name}`). `set_send` takes `send: "a"`…`"h"`. Round 14 AI1 added `add_return`, `remove_return`, `set_send_pre` and `set_output`, and `output` also gives `folder_id`.
 - Long lists come in pages: `limit`, `offset`, and `total`, `count`, `next_offset` (null on the last page) in the answer.
 
 ## 5 and 11: batches and "no change"
@@ -286,3 +286,65 @@ Apart from `changed: true` on a successful write: `list_sounds`, `delete_notes`,
 ### `proposals` (new; read only)
 
 - `{proposals: [{proposal, state, parts: [{what, taken?}]}]}`: the last 8 that ended, then those that wait. `state`: `waiting`, `waiting_stale` (the person changed the song since; usable again when they undo), `accepted` (`taken` on each part says which went into the song, as one undo step), `dropped_by_person`, `dropped_another_taken`, `dropped_song_changed`.
+
+
+## Round 14 AI1: the new features
+
+The tools of the features of rounds 13 and 14 (architecture 27-37). Each write is one undo step, through the screen's own intent where there is one (`AiAsk::Screen`), and "no change" is a success as elsewhere. Every write may be inside `batch` but `set_punch`. Positions are places ("bar.beat.tick" or ticks); tracks are numbers or ids as everywhere (`listen_to` too); a folder is its id or its name, a section its marker's id or name.
+
+Changed tools:
+
+- Every tool with `bus` also takes a folder's bus: `{"folder": <id or name>}` (`set_volume`, `set_pan`, `set_mute`, the effect tools, the parameter, state, preset and Surge XT tools). A bad bus says what a bus is.
+- `set_solo`: `track` or `folder` (all tracks of the folder are soloed, or none; no step, as solo).
+- `get_mixer`: new `folders` (each: `bus`, `id`, `name`, `muted`, `soloed`, `folded`, `tracks`, `track_ids`, `output`, and the channel as for a return); each track new `folder` (`{id, name}` or null), `output.folder_id`, `voice_preset` on vocal tracks (`{preset, strength}` or null), and on a compressor, gate, multiband compressor or dynamic EQ insert `listens_to` (`"this track"` or `{track, track_id}`).
+- `song_overview`: each track new `folder`; new `punch` (`{on, start, end}`), `lyric_lines` and `chords` (counts).
+- `get_automation`: a point whose line to the next one bends has `curve: {kind: "bend" | "s", amount}`. Lane targets (`add_lane`, `write_automation` …) take `send_c` to `send_h` too.
+- `quantize_notes`: new `groove` (a built-in one, `"stored:<id>"`, `"parent"` or `"grid"`, from `list_grooves`) and `groove_velocity`. With `"parent"`, only the notes of a keys parent are heard (not the sounds of a vocal one).
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `get_lyrics` (read) | `from`, `to` (places) | `{total, lines: [{id, text, start, until}]}`; `until` is where the next line starts (4 bars for the last) |
+| `add_lyric` | `at` (to the head of that bar), `text` (1–80 characters kept) | the write fields plus `id`, `start`; a bar whose head has a line is an error naming it |
+| `set_lyric` | `id`, `text` | the write fields |
+| `move_lyric` | `id`, `to` (exact) | the write fields; a line there goes |
+| `delete_lyric` (destructive) | `id` | the write fields |
+| `paste_lyrics` (destructive) | `at`, `text` (lines; empty ones passed over) | the write fields plus `lines` written, one bar apart |
+| `get_chords` (read) | `from`, `to` | `{chords: [{id, chord ("Am7"), start, until}], key_changes: [{id, key ("A minor"), start}], following_tracks, following_track_ids}` |
+| `write_chords` | `chords`: 1–256 of `{at, chord}` (each to the head of its beat; a beat with a chord gets the new one) | one step; the write fields plus `written`, `chords` (first to last written). Chords: root C–B with `#`/`b`, then nothing, `m`, `7`, `maj7`, `m7`, `sus4`, `sus2`, `dim`, `aug`, `m7b5`, `dim7`, `add9`; slash chords are refused |
+| `move_chord` | `id`, `to` | the write fields |
+| `delete_chords` (destructive) | `ids`, or `from` and `to` | one step; plus `deleted` |
+| `set_key_change` | `at` (to the head of the bar), `key` ("Eb major", "D dorian", "Am") | the write fields plus `id`, `key`, `start`; a bar with a key change gets the new key |
+| `delete_key_change` (destructive) | `id` | the write fields |
+| `read_chords` (destructive) | `track` (keys, not drums) | the write fields plus `chords` |
+| `set_follow_chords` | `track`, `on` | the write fields |
+| `group_tracks` | `tracks` (none in a folder) | the write fields plus `folder` (as in `get_mixer`) |
+| `ungroup_folder` (destructive) | `folder` | the write fields; the bus goes with its effects |
+| `rename_folder` | `folder`, `name` | the write fields |
+| `set_track_folder` | `track`, `folder` (null: out) | the write fields plus `folder`, `track`, `track_id`; it goes right below the folder's last track |
+| `add_return` | — | the write fields plus `bus` ("return_c" …), `send` ("c" …) |
+| `remove_return` (destructive) | `send`: "c"–"h" | the write fields; A and B are refused |
+| `set_send_pre` | `track`, `send`, `before_fader` | the write fields |
+| `set_output` | `track` or `folder`; `to`: `"master"` or `{"folder": …}` | the write fields; a loop is refused |
+| `set_effect_key` | `track`, `slot`, `listen_to` (a track, or null for its own sound) | the write fields |
+| `set_voice_preset` | `track` (vocal), `preset`: "clear", "gentle", "radio", "hall", "rap" or null | the write fields |
+| `set_voice_strength` | `track`, `percent` 0–100 | the write fields; needs a preset |
+| `get_voice` (read) | `clip` (vocal), `from`, `to` | `{clip, take, track, track_id, method, psola_usable, clip_semitones, clip_cents, total, count, blobs: [{from, start, end, sung_note, sung_name, moved_cents, flatten_percent, heard_note, heard_name, heard_cents_off_key}], how_to_read}`. meloet may listen first (up to 60 s; then "call again") |
+| `fix_pitch` | `clip`, `take`, `blobs` (their `from`) or `from_place` + `to_place` or neither (all); `change`: `{kind: "move", cents}`, `{kind: "to_key", semitones}`, `{kind: "flatten", percent}`, `{kind: "to_scale"}` | the write fields plus the new `take` and the `blobs` changed. In a batch, give `blobs` read before it |
+| `set_pitch_method` | `clip`, `method`: "psola" or "stretch" | the write fields |
+| `make_harmony` | `clip`, `kind`: "third_above", "third_below", "octave_above", "octave_below" | the write fields plus `track`, `track_id`, `track_name` of the new vocal track |
+| `set_punch` (not in a batch) | `on`; `start` and `end` (needed the first time) | `{changed, step: null, undo_steps, punch}`; no undo step, but the song is changed |
+| `shape_notes` | `take`, `notes` (or all), `shape`: `{kind: "strum", ms 5–200, from: "top" or "bottom"}`, `{kind: "jitter", ms 1–50, seed}`, `{kind: "transpose", semitones}`, `{kind: "mirror"}`, `{kind: "reverse"}` | the write fields plus `clip` and the new `take` |
+| `compare_reference` (read) | `from_bar`, `to_bar`, `bands` ("five" or "octave"), `file` (absolute; default the song's 「参考曲」) | `{song: {levels as measure_mix, from_bar, to_bar, bands}, reference: {file, sample_rate, channels, seconds, cut_at_seconds, peak_dbfs, rms_dbfs, lufs, short_term_max_lufs, bands}, lufs_difference, bands: [{band, song_share_percent, reference_share_percent, balance_difference_db}], how_to_read}`. Only the mix is rendered; at most 1200 s of the file are heard |
+| `set_automation_curve` | the lane (`track`, `target`, `slot`, `param`), `point`, `curve`: "bend" or "s", `amount` −1–1 (0 straight) | the write fields; not on the last point or a lane of steps |
+| `insert_automation_shape` (destructive) | the lane, `shape`: "wave", "saw", "stairs", "ramp"; `start`, `end`, `every` (ticks a turn, ≥30; not for "ramp"), `low`, `high` (0–1) | the write fields plus `points_in_stretch` |
+| `get_sections` (read) | — | `{song_end, sections: [{marker, name, start, end, bars, usable}], how_to_read}` |
+| `move_section` | `section` (marker id or name), `before` (a section, or null for after the last), `copy` | the write fields plus `sections` |
+| `reorder_sections` (destructive) | `order` (sections; one may come twice, one left out goes) | the write fields plus `sections` |
+| `duplicate_section` | `section` | the write fields plus `sections` |
+| `delete_section` (destructive) | `section` | the write fields plus `sections` |
+| `insert_bars` | `section`, `bars` 1–64 | the write fields plus `sections` |
+| `list_grooves` (read) | — | `{builtin: [{groove, step_ticks, cells: [{shift_ticks, velocity}]}], stored: [{groove: "stored:<id>", id, name, …}], parent: {track, track_id} or null}` |
+| `extract_groove` | `clip` (keys) | the write fields plus `groove`; taken on the quantize panel's grid (a 16th note at first) |
+| `delete_groove` (destructive) | `id` | the write fields |
+| `set_groove_parent` | `track` or null | the write fields |
+

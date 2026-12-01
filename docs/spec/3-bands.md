@@ -787,6 +787,11 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - 「えらんだ N つを曲に入れる」 puts the chosen parts into the song as one step, 「AI の案をもらう（N 個）」; the rest is dropped and every proposal is closed. 「この案をやめる」 drops one proposal, 「ぜんぶやめる」 all; the song is as it was.
   - When the song changes while proposals wait (a step, undo, redo), they cannot be heard or taken, and the box says so; back on the song they were made from (undo or redo), they can again. Another song drops them.
   - Esc ends the hearing first (the song is heard again); the proposals stay.
+- **AI1, AI tools for the new features**: the AI link (「AI とつなぐ」) reads and changes what rounds 13 and 14 added, as the screen does, so its advice does not miss them (the tools: `docs/development/ai-tools.md`).
+  - It reads and writes the 「歌詞」 lane, the 「コード」 lane (chords as text such as 「Am7」, the song's key changes, the tracks that follow the chords, chords read from notes), folders (made, filled, renamed, undone; a folder's bus as a strip of the mixer), returns C to H, sends taken before the fader, where a track or a folder's bus goes, what a compressor or a gate listens to (「何の音で下げるか」), 「声の音」 and its 「強さ」, 「パンチ」, 「ノートを加工する」, the curves and shapes of automation lanes, sections (moved, copied, put in order, taken out, empty bars put in), and grooves (taken from a keys clip, kept, deleted, 「ノリの親」, used by its quantize).
+  - It reads the voice of a vocal clip as the blobs of 「音程を直す」 (meloet listens first, as when the piano roll shows the clip), fixes them as the piano roll does, chooses 「作り方」 and makes 「ハモリを作る」.
+  - It measures bars of the song's mix against 「参考曲」 (or another audio file it names): loudness, peak and the share of each frequency band, and per band how much stronger the song is against its own balance. Nothing changes.
+  - Each change is one step, as from the screen, with the step names the screen's intents have; several in one call (chords, deleting chords) are one step. 「パンチ」 is no step (as from the screen) and cannot be part of the AI's 「まとめて変える」. Nothing of the screen changes: no band opens and no text was added.
 
 ## Adding up the piano roll height
 

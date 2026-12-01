@@ -43,6 +43,14 @@ impl VoiceBook {
     pub(super) fn files_changed(&mut self) {
         self.failed = None;
     }
+
+    /// The voice of `key` is the newest kept (round 14 AI1): the AI link is about to use it.
+    pub(super) fn touch(&mut self, key: &VoiceKey) {
+        if let Some(at) = self.ready.iter().position(|(k, _)| k == key) {
+            let kept = self.ready.remove(at);
+            self.ready.push(kept);
+        }
+    }
 }
 
 pub(super) fn key_of(take: &AudioTake) -> VoiceKey {

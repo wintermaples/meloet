@@ -79,6 +79,11 @@ const NOT_IN_A_BATCH: &[(&str, &str)] = &[
         "export_song",
         "an export takes a while and changes nothing in the song; call it by itself",
     ),
+    // round 14 AI1
+    (
+        "set_punch",
+        "the punch range is no undo step, so a batch could not take it back; call it by itself",
+    ),
 ];
 
 /// A number for each batch of this process: connections share the core.

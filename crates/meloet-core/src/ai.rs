@@ -380,6 +380,13 @@ pub enum AiAsk {
     // round 14 AI4
     /// What the person pointed at with 「AI に見せる」 ([`AiAnswer::Pointed`]). Not a write.
     Pointed,
+    // round 14 AI1
+    /// The voice of the take the vocal clip `clip` shows (round 13 V5): answered with
+    /// [`AiAnswer::Voice`]. While it is not found yet it is asked for, and the answer says
+    /// `Listening`. Not a write, and not in a batch.
+    Voice {
+        clip: u32,
+    },
 }
 
 /// The screen's intents an AI may send through [`AiAsk::Screen`]: each changes the song as
@@ -422,6 +429,47 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::SetClipStretch { .. }
             | C::AddLane { .. }
             | C::DeleteLane { .. }
+            // round 14 AI1
+            | C::AddLyric { .. }
+            | C::SetLyric { .. }
+            | C::MoveLyric { .. }
+            | C::PasteLyrics { .. }
+            | C::GroupTracks { .. }
+            | C::UngroupFolder { .. }
+            | C::PlaceTrack { .. }
+            | C::RenameFolder { .. }
+            | C::ToggleFolderMute { .. }
+            | C::ToggleFolderSolo { .. }
+            | C::SetKey { .. }
+            | C::SetVoicePreset { .. }
+            | C::SetVoiceStrength { commit: true, .. }
+            | C::TogglePunch
+            | C::SetPunchRange { .. }
+            | C::FixPitch { .. }
+            | C::SetPitchMethod { .. }
+            | C::MakeHarmony { .. }
+            | C::AddChord { .. }
+            | C::SetChord { .. }
+            | C::MoveChord { .. }
+            | C::AddKeyChange { .. }
+            | C::SetKeyChange { .. }
+            | C::ReadChords { .. }
+            | C::SetFollowChords { .. }
+            | C::AddReturn
+            | C::RemoveReturn { .. }
+            | C::SetSendPre { .. }
+            | C::SetTrackOutput { .. }
+            | C::SetFolderOutput { .. }
+            | C::SetAutoCurve { .. }
+            | C::InsertAutoShape { .. }
+            | C::DuplicateSection { .. }
+            | C::DeleteSection { .. }
+            | C::InsertSpace { .. }
+            | C::MoveSection { .. }
+            | C::ReorderSections { .. }
+            | C::ExtractGroove { .. }
+            | C::DeleteGroove { .. }
+            | C::SetGrooveParent { .. }
     )
 }
 
@@ -453,6 +501,7 @@ pub fn batchable(ask: &AiAsk) -> bool {
             | AiAsk::NewSong
             | AiAsk::ImportAudio { .. }
             | AiAsk::Pointed
+            | AiAsk::Voice { .. }
     )
 }
 
@@ -483,6 +532,9 @@ pub enum AiNoteEdit {
     Quantize(QuantizeSettings),
     /// Back to where they were played.
     Unquantize,
+    // round 14 AI1
+    /// 「ノートを加工する」 (round 13 W5).
+    Shape(meloet_protocol::NoteShape),
 }
 
 /// A sound a track can have, as the AI names it.
@@ -542,6 +594,7 @@ impl AiAsk {
             AiAsk::RenameMuteSet { .. } => "rename the mute set",
             AiAsk::ImportAudio { .. } => "import audio",
             AiAsk::SetPluginOutput { .. } => "set the plugin's output",
+            AiAsk::Voice { .. } => "read the voice",
             AiAsk::WriteNotes { .. } => "write notes",
             AiAsk::DeleteNotes { .. } => "delete notes",
             AiAsk::CreateClip { .. } => "create a clip",
@@ -823,6 +876,8 @@ pub enum AiAnswer {
     /// Round 14 AI3: those that ended (a few are kept), the oldest first, then those that
     /// wait.
     Proposals(Vec<AiProposal>),
+    // round 14 AI1
+    Voice(Box<AiVoice>),
 }
 
 /// A proposal as the AI reads of it.
@@ -1154,4 +1209,48 @@ pub struct AiAnalysis {
     pub levels: Vec<Vec<AiBandLevel>>,
     pub overlaps: Vec<AiOverlap>,
     pub sections: Vec<AiSection>,
+}
+
+// round 14 AI1
+pub mod heard;
+
+/// How far the voice of a take is found ([`AiAsk::Voice`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiVoiceState {
+    Ready,
+    /// It is being looked for, or waits for another voice or for its file to be read.
+    Listening,
+    /// Its audio is missing or does not read.
+    Unreadable,
+}
+
+/// The voice of the take a vocal clip shows, as the piano roll shows it (round 13 V5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AiVoice {
+    pub clip: u32,
+    pub take: u32,
+    pub state: AiVoiceState,
+    /// Empty unless `Ready`; in the order of `from`.
+    pub blobs: Vec<AiBlob>,
+    /// The clip's own move (「音の高さ」), which every blob is heard with.
+    pub semitones: i8,
+    pub cents: i8,
+    pub method: meloet_protocol::PitchMethod,
+    /// The voice's own engine can make this clip (`VoiceView::psola`).
+    pub psola: bool,
+}
+
+/// A blob of [`AiVoice`]: `VoiceBlob`, with where it sounds in the song.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AiBlob {
+    /// Frames of the file at its own rate; `from` names the blob in `Command::FixPitch`.
+    pub from: u64,
+    pub to: u64,
+    /// Ticks of the song where it starts and ends sounding.
+    pub start: f64,
+    pub end: f64,
+    /// The mean pitch as sung (a MIDI note with its fraction); NaN where none is found.
+    pub note: f32,
+    pub cents: i16,
+    pub flatten: u8,
 }

@@ -236,6 +236,21 @@ impl Catalog {
         self.sfz.retain(|f| f.file != file);
     }
 
+    /// The names of the added SFZ files, in the order of the shelf.
+    pub fn sfz_files(&self) -> impl Iterator<Item = &str> {
+        self.sfz.iter().map(|f| f.file.as_str())
+    }
+
+    /// The file was removed (round 14): as [`Catalog::sf2_removed`].
+    pub fn sfz_removed(&mut self, file: &str) -> bool {
+        self.sfz.retain(|f| f.file != file);
+        self.opened_sfz.take_if(|f| f == file);
+        let stars = &mut self.shelf.favorite_sounds;
+        let before = stars.len();
+        stars.retain(|s| !matches!(s, SoundRef::Sfz { file: f } if f == file));
+        stars.len() != before
+    }
+
     // ---- plugins ----
 
     /// Takes in what the scan knows now: the rows are made anew.

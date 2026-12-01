@@ -178,6 +178,35 @@ fn a_copy_left_half_way_is_cleared_and_one_put_aside_comes_back() {
 }
 
 #[test]
+fn remove_deletes_the_copy_and_never_the_original_or_anything_outside() {
+    let p = Place::new("remove");
+    let source = library(&p);
+    let store = p.0.join("store");
+    add(&store, &source).unwrap();
+    let folder = store.join("Soft Keys.sfz");
+    let aside = store.join(".Soft Keys.sfz.old");
+    std::fs::create_dir_all(&aside).unwrap();
+    let originals = names(&p.0.join("lib"));
+
+    for bad in [
+        "../lib",
+        "../store/Soft Keys.sfz",
+        "Soft Keys",
+        ".Soft Keys.sfz.old",
+        "",
+    ] {
+        assert!(remove(&store, bad).is_err(), "{bad}");
+    }
+    assert!(folder.is_dir() && aside.is_dir());
+    remove(&store, "Soft Keys.sfz").unwrap();
+    assert!(!folder.exists() && !aside.exists());
+    assert!(list(&store).is_empty());
+    assert_eq!(names(&p.0.join("lib")), originals, "the PC's files stay");
+    // Gone already: nothing to do.
+    remove(&store, "Soft Keys.sfz").unwrap();
+}
+
+#[test]
 fn names_and_keys() {
     assert!(looks_like_sfz(Path::new("/a/Kit.SFZ")));
     assert!(!looks_like_sfz(Path::new("/a/Kit.sf2")));

@@ -10,9 +10,16 @@ use crate::sfzstore::SfzInfo;
 impl Model {
     pub(super) fn sfz_input(&mut self, input: Input, effects: &mut Vec<Effect>) {
         match input {
-            Input::SfzPicked(Some(path)) => effects.push(Effect::AddSfz(path)),
-            Input::SfzAdded(info) => self.sfz_added(*info, effects),
+            Input::SfzPicked(Some(path)) => {
+                self.unadd.adding(1);
+                effects.push(Effect::AddSfz(path));
+            }
+            Input::SfzAdded(info) => {
+                self.unadd.answered();
+                self.sfz_added(*info, effects);
+            }
             Input::SfzNotAdded { file, problem } => {
+                self.unadd.answered();
                 self.notice = Some(StatusMessage::SfzNotAdded { file, problem });
             }
             Input::SfzUnplayable { key, problem } => {

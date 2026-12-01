@@ -8,6 +8,7 @@ import { FLUID } from "../src/bridge/fakeLibrary";
 import { reduceUnadd } from "../src/bridge/fakeR14Unadd";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import Shelf from "../src/components/Shelf.svelte";
+import { SFZ_HEADING } from "../src/components/shelfList";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { shelfUi } from "../src/components/tracks.svelte";
 import UnaddDialog from "../src/components/UnaddDialog.svelte";
@@ -159,5 +160,53 @@ describe("after removing", () => {
     const busy = scene("unaddAsk");
     busy.shelf.unadd = { notNow: [fluid], ask: null };
     expect(reduceUnadd(busy, { type: "removeAddedFile", file: fluid })).toEqual([]);
+  });
+});
+
+describe("SFZ files (round 14 X6)", () => {
+  const kit = { kind: "sfz", file: "Room Kit.sfz" } as const;
+
+  it("an SFZ file's row has 「（ファイル名）を外す」; the heading 「SFZ」 holds many files and has none", () => {
+    expect(addedFileOfSound({ kind: "sfz", file: "Room Kit.sfz" })).toEqual(kit);
+    const [row] = unaddMenu(kit, { notNow: [], ask: null }, () => {}) as MenuRow[];
+    expect(row!.text).toBe("Room Kit.sfz を外す");
+    shelfUi.view = "instruments";
+    shelfUi.query = "";
+    shelfUi.favoritesOnly = false;
+    shelfUi.open = { [SFZ_HEADING]: true };
+    show(Shelf, scene("r14X6Shelf"));
+    const sfzRow = all('[data-test="shelf-row"]').find((r) => r.dataset.row?.includes("Room Kit.sfz"));
+    expect(sfzRow).toBeDefined();
+    sfzRow!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(menuRows().map((r) => r.text)).toEqual(["Room Kit.sfz を外す"]);
+    menuRows()[0]!.run();
+    expect(app.sent).toEqual([{ type: "removeAddedFile", file: kit }]);
+    contextMenu.open = null;
+    const heading = all('[data-test="shelf-heading"]').find((h) => h.dataset.group === SFZ_HEADING);
+    heading?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(contextMenu.open).toBeNull();
+  });
+
+  it("the dialog names the SFZ file and the track", () => {
+    show(UnaddDialog, scene("r14UnaddSfzAsk"));
+    expect(text(q(".body"))).toContain("Room Kit.sfz を meloet から外します。");
+    expect(text(q('[data-test="unadd-tracks"]'))).toBe("いまの曲の 1 本のトラックが使っています：4 Room Kit");
+  });
+
+  it("the fake removes it from the SFZ files, its star too, and the track stands in as an SFZ that is missing", () => {
+    const s = scene("r14X6Shelf");
+    s.shelf.favoriteSounds = [{ kind: "sfz", file: "Room Kit.sfz" }];
+    apply(s, reduceUnadd(s, { type: "removeAddedFile", file: kit })!);
+    expect(s.shelf.unadd.ask).toEqual({ file: kit, tracks: [s.song.tracks[3]!.id] });
+    // 「外す」 for the SF2 file of the same name would not be this question.
+    expect(reduceUnadd(s, { type: "confirmRemoveAddedFile", file: { kind: "sf2", file: "Room Kit.sfz" } })).toEqual([]);
+    apply(s, reduceUnadd(s, { type: "confirmRemoveAddedFile", file: kit })!);
+    expect(s.library.sfz.map((f) => f.file)).toEqual(["Upright.sfz"]);
+    expect(s.library.sf2.length).toBeGreaterThan(0);
+    expect(s.library.openedSfz).toBeNull();
+    expect(s.shelf.favoriteSounds).toEqual([]);
+    expect(s.song.tracks[3]!.standIn).toBe("sfzMissing");
+    expect(s.shelf.missing).toEqual([{ kind: "sfz", file: "Room Kit.sfz", tracks: 1 }]);
+    expect(s.status.message).toEqual({ id: "addedFileRemoved", name: "Room Kit.sfz", tracks: 1 });
   });
 });

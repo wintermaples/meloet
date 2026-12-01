@@ -196,7 +196,7 @@ impl Play {
     }
 
     // round 14: removing sounds added later
-    /// A preset of the SF2 file is being read.
+    /// A preset of the SF2 file (or the SFZ file, by its key) is being read.
     pub fn sf2_reading(&self, file: &str) -> bool {
         (self.sounds.sf2_loading.iter()).any(|k| &*k.file == file)
     }
@@ -204,6 +204,28 @@ impl Play {
     /// The SF2 file was removed: its presets leave the shelf, and the seats that hold one
     /// get the sine wave in its place. The song is not changed.
     pub fn sf2_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        self.added_removed(file, effects);
+        (self.shelf.unreadable)
+            .take_if(|s| matches!(s, meloet_protocol::SoundRef::Sf2 { file: f, .. } if f == file));
+        self.gone_from_shelf(
+            |i| matches!(i, InstrumentRef::Sf2(s) if &*s.file == file),
+            effects,
+        );
+    }
+
+    /// The SFZ file was removed (round 14): as [`Play::sf2_removed`].
+    pub fn sfz_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        self.added_removed(file, effects);
+        (self.shelf.unreadable)
+            .take_if(|s| matches!(s, meloet_protocol::SoundRef::Sfz { file: f } if f == file));
+        self.gone_from_shelf(
+            |i| matches!(i, InstrumentRef::Sfz(s) if &*s.file == file),
+            effects,
+        );
+    }
+
+    /// The samples kept by the keys of the file are listed, kept and read no more.
+    fn added_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
         let sounds = &mut self.sounds;
         sounds.sf2_listed.retain(|k| &*k.file != file);
         for list in [&mut sounds.sf2_loaded, &mut sounds.sf2_loading] {
@@ -215,12 +237,6 @@ impl Play {
                 keep
             });
         }
-        (self.shelf.unreadable)
-            .take_if(|s| matches!(s, meloet_protocol::SoundRef::Sf2 { file: f, .. } if f == file));
-        self.gone_from_shelf(
-            |i| matches!(i, InstrumentRef::Sf2(s) if &*s.file == file),
-            effects,
-        );
     }
 
     /// The SFZ files that were added (round 14, X6), by the keys their samples are kept by.

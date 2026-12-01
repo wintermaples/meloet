@@ -128,3 +128,61 @@ fn an_sfz_file_is_copied_in_put_on_a_track_and_found_after_a_start() {
     drop(core);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_removed_sfz_file_leaves_meloets_folder_but_not_the_pc_and_its_track_stands_in() {
+    use meloet_protocol::{AddedFileRef, StandIn};
+    let root = temp_dir("sfz-remove");
+    tone(&root.join("in/Keys/c4.wav"), 262.0);
+    let source = root.join("in/Keys/Upright.sfz");
+    std::fs::write(&source, "<region> key=60 sample=c4.wav").unwrap();
+    let (core, pick) = start(&root);
+    *pick.lock().unwrap() = Some(source.clone());
+    core.send(Command::AddSfz);
+    state_when(&core, "added", |s| s.library.sfz.len() == 1);
+    let sound = SoundRef::Sfz {
+        file: "Upright.sfz".into(),
+    };
+    core.send(Command::OpenShelf {
+        mode: ShelfMode::NewTrack,
+    });
+    core.send(Command::ShelfSelectSound {
+        sound: Some(sound.clone()),
+    });
+    state_when(&core, "read", |s| {
+        s.shelf.selected_sound.as_ref() == Some(&sound) && s.shelf.loading_sound.is_none()
+    });
+    core.send(Command::ShelfConfirm);
+    let state = state_when(&core, "on a track", |s| s.song.tracks.len() == 2);
+    let undo = state.song.undo_count;
+    let copy = root.join("sf2/sfz/Upright.sfz");
+    assert!(copy.join("c4.wav").is_file());
+
+    let file = AddedFileRef::Sfz {
+        file: "Upright.sfz".into(),
+    };
+    core.send(Command::RemoveAddedFile { file: file.clone() });
+    let state = core.snapshot().state;
+    let track = state.song.tracks[1].id;
+    assert_eq!(state.shelf.unadd.ask.map(|a| a.tracks), Some(vec![track]));
+    core.send(Command::ConfirmRemoveAddedFile { file });
+    let state = state_when(&core, "removed", |s| s.library.sfz.is_empty());
+    assert_eq!(state.song.tracks[1].stand_in, Some(StandIn::SfzMissing));
+    assert_eq!(state.song.undo_count, undo, "the song did not change");
+    assert_eq!(
+        state.status.message,
+        Some(StatusMessage::AddedFileRemoved {
+            name: "Upright.sfz".into(),
+            tracks: 1
+        })
+    );
+    // The copy goes off the core thread; the files it was copied from stay.
+    wait_for(PATIENCE, || (!copy.exists()).then_some(())).expect("the copy is deleted");
+    assert!(source.is_file() && root.join("in/Keys/c4.wav").is_file());
+    drop(core);
+
+    let (core, _) = start(&root);
+    assert!(core.snapshot().state.library.sfz.is_empty());
+    drop(core);
+    let _ = std::fs::remove_dir_all(root);
+}

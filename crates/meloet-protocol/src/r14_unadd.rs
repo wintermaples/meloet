@@ -1,6 +1,7 @@
 //! Round 14: removing sounds added later (user:2026-12-01; docs/architecture.md 27-26).
 //!
-//! An added file is a sound file meloet keeps a copy of in its own folder (an SF2 file).
+//! An added file is a sound file meloet keeps a copy of in its own folder (an SF2 file, or an
+//! SFZ file with its samples).
 //! Removing one deletes that copy, never the file it was copied from, and takes it off the
 //! shelf and the stars. It is the PC's library, not the song: no step, and a song that
 //! uses it finds it missing, as a song from another PC does.
@@ -18,13 +19,15 @@ use serde::{Deserialize, Serialize};
 pub enum AddedFileRef {
     /// `Sf2FileView::file`.
     Sf2 { file: String },
+    /// `SfzView::file` (round 14 X6).
+    Sfz { file: String },
 }
 
 impl AddedFileRef {
     /// The name the shelf shows for it.
     pub fn name(&self) -> &str {
         match self {
-            AddedFileRef::Sf2 { file } => file,
+            AddedFileRef::Sf2 { file } | AddedFileRef::Sfz { file } => file,
         }
     }
 }
@@ -104,5 +107,10 @@ mod tests {
             },
             json!({"id": "addedFileRemoved", "name": "FluidR3_GM.sf2", "tracks": 2}),
         );
+        let sfz = AddedFileRef::Sfz {
+            file: "Upright.sfz".into(),
+        };
+        assert_eq!(sfz.name(), "Upright.sfz");
+        both_ways(sfz, json!({"kind": "sfz", "file": "Upright.sfz"}));
     }
 }

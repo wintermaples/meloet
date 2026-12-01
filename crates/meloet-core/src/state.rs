@@ -1572,10 +1572,10 @@ impl Model {
             Input::Sf2Picked(path) => {
                 // The SF2 window offers SFZ files too (round 14, X6).
                 if let Some(path) = path {
+                    self.unadd.adding(1);
                     if crate::sfzstore::looks_like_sfz(&path) {
                         effects.push(Effect::AddSfz(path));
                     } else {
-                        self.unadd.adding(1);
                         effects.push(Effect::AddSf2(path));
                     }
                 }
@@ -1669,6 +1669,7 @@ impl Model {
                     }
                     let (sfz, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| crate::sfzstore::looks_like_sfz(p));
+                    self.unadd.adding(sfz.len());
                     effects.extend(sfz.into_iter().map(Effect::AddSfz));
                     let (sf2, others): (Vec<PathBuf>, Vec<PathBuf>) =
                         paths.into_iter().partition(|p| sf2store::looks_like_sf2(p));

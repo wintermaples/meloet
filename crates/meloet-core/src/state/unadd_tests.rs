@@ -226,3 +226,142 @@ fn the_sound_tried_from_the_file_ends_when_it_is_removed() {
     assert!(effects.contains(&dropped), "{effects:?}");
     assert_eq!(m.view().shelf.selected_sound, None);
 }
+
+// ---- SFZ (round 14, X6) ----
+
+const KEYS: &str = "Upright.sfz";
+
+fn keys_ref() -> AddedFileRef {
+    AddedFileRef::Sfz { file: KEYS.into() }
+}
+
+fn sfz_sound() -> SoundRef {
+    SoundRef::Sfz { file: KEYS.into() }
+}
+
+fn keys_info() -> crate::sfzstore::SfzInfo {
+    crate::sfzstore::SfzInfo {
+        file: KEYS.into(),
+        sha256: "cd34".into(),
+        name: "Upright".into(),
+        kit: false,
+        keys: vec![21, 108],
+        regions: 12,
+        left_out: 0,
+        skipped: Vec::new(),
+        bytes: 5_000,
+    }
+}
+
+#[test]
+fn an_sfz_file_the_song_uses_is_asked_about_and_removed_with_its_star() {
+    let mut m = rigged().with_sfz(vec![keys_info()]);
+    cmd(&mut m, Command::ToggleFavoriteSound { sound: sfz_sound() });
+    cmd(
+        &mut m,
+        Command::OpenShelf {
+            mode: ShelfMode::NewTrack,
+        },
+    );
+    cmd(
+        &mut m,
+        Command::ShelfSelectSound {
+            sound: Some(sfz_sound()),
+        },
+    );
+    // Being read: not now.
+    assert_eq!(m.view().shelf.unadd.not_now, [keys_ref()]);
+    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    m.handle(Input::Sf2Loaded(Sf2Key::sfz(KEYS)));
+    cmd(&mut m, Command::ShelfConfirm);
+    let track = m.view().song.tracks.last().unwrap().id;
+    let undo = m.view().song.undo_count;
+
+    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    assert_eq!(
+        m.view().shelf.unadd.ask,
+        Some(UnaddAskView {
+            file: keys_ref(),
+            tracks: vec![track],
+        })
+    );
+    let effects = cmd(&mut m, Command::ConfirmRemoveAddedFile { file: keys_ref() });
+    let gone = (effects.iter()).position(|e| *e == Effect::RemoveSf2(KEYS.into()));
+    let made = effects.iter().position(|e| {
+        matches!(
+            e,
+            Effect::Engine(EngineOp::Instrument {
+                instrument: InstrumentRef::Sfz(_),
+                ..
+            })
+        )
+    });
+    assert!(
+        gone.is_some() && made.is_some() && gone < made,
+        "{effects:?}"
+    );
+    assert!(effects.contains(&Effect::DropSf2(Sf2Key::sfz(KEYS))));
+    let saved = effects.iter().find_map(|e| match e {
+        Effect::SaveSettings(s) => Some(s.shelf.favorite_sounds.clone()),
+        _ => None,
+    });
+    assert_eq!(saved, Some(Vec::new()), "the star went with it");
+    let view = m.view();
+    assert!(view.library.sfz.is_empty());
+    assert_eq!(view.library.opened_sfz, None);
+    assert_eq!(view.song.undo_count, undo);
+    assert_eq!(
+        view.song.tracks.last().unwrap().stand_in,
+        Some(StandIn::SfzMissing)
+    );
+    assert_eq!(
+        view.shelf.missing,
+        [MissingView::Sfz {
+            file: KEYS.into(),
+            tracks: 1
+        }]
+    );
+    assert_eq!(
+        status(&m),
+        Some(StatusMessage::AddedFileRemoved {
+            name: KEYS.into(),
+            tracks: 1
+        })
+    );
+    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+}
+
+#[test]
+fn an_sfz_file_being_added_holds_removing_back_until_it_is_answered() {
+    let mut m = rigged().with_sfz(vec![keys_info()]);
+    let files = |m: &Model| m.view().shelf.unadd.not_now;
+    let all = vec![tiny_ref(), keys_ref()];
+    assert!(files(&m).is_empty());
+
+    // From its own window, from the SF2 window, and dropped.
+    m.handle(Input::SfzPicked(Some("/home/a/Kit.sfz".into())));
+    m.handle(Input::Sf2Picked(Some("/home/a/Upright.sfz".into())));
+    m.handle(Input::FilesDropped(vec!["/home/a/Pad.sfz".into()]));
+    assert_eq!(files(&m), all);
+    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    m.handle(Input::SfzAdded(Box::new(keys_info())));
+    m.handle(Input::SfzNotAdded {
+        file: "Kit.sfz".into(),
+        problem: meloet_protocol::SfzProblem::NoSamples,
+    });
+    assert_eq!(files(&m), all, "one is not answered yet");
+    m.handle(Input::SfzNotAdded {
+        file: "Pad.sfz".into(),
+        problem: meloet_protocol::SfzProblem::NotSfz,
+    });
+    assert!(files(&m).is_empty());
+
+    // Nothing uses it: removed at once.
+    let effects = cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() });
+    assert!(
+        effects.contains(&Effect::RemoveSf2(KEYS.into())),
+        "{effects:?}"
+    );
+    assert!(m.view().library.sfz.is_empty());
+    assert_eq!(m.view().library.sf2.len(), 1, "the SF2 file stays");
+}

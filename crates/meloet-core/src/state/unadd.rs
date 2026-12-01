@@ -2,8 +2,8 @@
 //! An added file is a setting of the PC: removing it is no step, and the song is not
 //! changed. A song that uses it goes on as one whose file is not found.
 //!
-//! Every kind of added file is one arm of `AddedFileRef`; the matches below are the places
-//! another kind (SFZ) plugs in.
+//! Every kind of added file (SF2, SFZ) is one arm of `AddedFileRef`; the matches below are
+//! the places another kind plugs in.
 
 use meloet_model::{InstrumentRef, TrackId};
 use meloet_protocol::{AddedFileRef, StatusMessage, UnaddAskView, UnaddView};
@@ -14,7 +14,7 @@ use super::{Effect, Model};
 pub(super) struct UnaddSide {
     /// The file the dialog asks about.
     asking: Option<AddedFileRef>,
-    /// SF2 files sent to be added and not answered yet.
+    /// SF2 and SFZ files sent to be added and not answered yet.
     adding: usize,
 }
 
@@ -31,14 +31,15 @@ impl UnaddSide {
 impl Model {
     /// The added files the shelf has, in its order.
     fn added_files(&self) -> Vec<AddedFileRef> {
-        (self.catalog.sf2_files())
-            .map(|file| AddedFileRef::Sf2 { file: file.into() })
-            .collect()
+        let sf2 = (self.catalog.sf2_files()).map(|file| AddedFileRef::Sf2 { file: file.into() });
+        let sfz = (self.catalog.sfz_files()).map(|file| AddedFileRef::Sfz { file: file.into() });
+        sf2.chain(sfz).collect()
     }
 
     fn has_added(&self, file: &AddedFileRef) -> bool {
         match file {
             AddedFileRef::Sf2 { file } => self.catalog.sf2_files().any(|f| f == file),
+            AddedFileRef::Sfz { file } => self.catalog.sfz(file).is_some(),
         }
     }
 
@@ -47,7 +48,9 @@ impl Model {
         self.play.busy()
             || self.unadd.adding > 0
             || match file {
-                AddedFileRef::Sf2 { file } => self.play.sf2_reading(file),
+                AddedFileRef::Sf2 { file } | AddedFileRef::Sfz { file } => {
+                    self.play.sf2_reading(file)
+                }
             }
     }
 
@@ -55,6 +58,7 @@ impl Model {
     fn users(&self, file: &AddedFileRef) -> Vec<TrackId> {
         let uses = |i: &InstrumentRef| match (file, i) {
             (AddedFileRef::Sf2 { file }, InstrumentRef::Sf2(s)) => *s.file == **file,
+            (AddedFileRef::Sfz { file }, InstrumentRef::Sfz(s)) => *s.file == **file,
             _ => false,
         };
         (self.play.song().doc.tracks.iter())
@@ -115,6 +119,14 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
                 self.play.sf2_removed(file, effects);
+            }
+            AddedFileRef::Sfz { file } => {
+                // The store removes SFZ copies too; first, as for SF2.
+                effects.push(Effect::RemoveSf2(file.clone()));
+                if self.catalog.sfz_removed(file) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+                self.play.sfz_removed(file, effects);
             }
         }
         self.notice = Some(StatusMessage::AddedFileRemoved {

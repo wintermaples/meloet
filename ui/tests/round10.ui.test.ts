@@ -165,6 +165,7 @@ describe("arrange right click (spec 3)", () => {
       "menu.deleteTake",
       "menu.deleteOtherTakes",
       "menu.comp",
+      "takeTable.open",
       "-",
       "menu.extractGroove",
       "-",

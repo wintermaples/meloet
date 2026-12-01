@@ -436,6 +436,13 @@ export type { RetakeState } from "./generated/RetakeState";
 export type { RetakeView } from "./generated/RetakeView";
 export type { SingGuideView } from "./generated/SingGuideView";
 export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./generated/r14r9";
+// Round 14 N1: the take table.
+export type { TakeCell } from "./generated/TakeCell";
+export type { TakeColumn } from "./generated/TakeColumn";
+export type { TakeHeard } from "./generated/TakeHeard";
+export type { TakeRow } from "./generated/TakeRow";
+export type { TakeTableState } from "./generated/TakeTableState";
+export type { TakeTableView } from "./generated/TakeTableView";
 // Round 14 X6: SFZ files.
 export type { SfzProblem } from "./generated/SfzProblem";
 export type { SfzView } from "./generated/SfzView";

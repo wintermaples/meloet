@@ -95,6 +95,7 @@ impl Play {
                 if changed {
                     self.voice.files_changed();
                     self.retake.files_changed();
+                    self.table.files_changed();
                     self.warp.files_changed();
                 }
                 changed

@@ -135,6 +135,10 @@ pub use retake::{
     GuideNote, LateEntry, LineMarks, LineSpan, PitchOff, Sung, SungPoint, auto_guide, guide_notes,
     line_marks, line_spans, melody_height, pick_melody,
 };
+// round 14 N1
+pub use audio::comp::table::{
+    CellScore, TableRow, best_take, comp_with, sung_there, table_rows, take_over,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackId(pub u32);

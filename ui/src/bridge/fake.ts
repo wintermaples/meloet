@@ -52,6 +52,7 @@ import { reduceHarmony } from "./fakeR2";
 import { fakeTemplate, reduceTemplates } from "./fakeF3";
 import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, reduceR8, resetR8Takes } from "./fakeR8";
 import { fakeGuideTake, fakeRetakeLists, reduceRetake } from "./fakeR14R9";
+import { fakeTakeTable, fakeTakeTables, fakeTableFollows, reduceTakeTable } from "./fakeR14N1";
 import type { RetakeView } from "./types";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
@@ -779,6 +780,7 @@ export function fakeState(): AppState {
       eqSpectrum: true,
       singGuide: { choice: { kind: "auto" }, track: null },
       retake: null,
+      takeTable: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -4338,6 +4340,37 @@ SCENES.r14R9Line = {
   },
 };
 
+// Round 14 N1: compTakes with three lyric lines over the clip (bars 5–8) and its take table open as Rust would give it:
+// the rows cut a little before bars 6 and 7, the marks of the card's sample, and the second row heard in take 3.
+// r14N1Listening: the table while the voices of the takes are still looked for.
+SCENES.r14N1 = {
+  setup(s) {
+    SCENES.compTakes!.setup(s);
+    s.timeline.lyrics = [
+      { id: 701, tick: 4 * BAR, text: "きみのこえがとどくまで" },
+      { id: 702, tick: 5 * BAR, text: "あしたのそらへ" },
+      { id: 703, tick: 6 * BAR, text: "ほら いま" },
+    ];
+    const clip = vocalTrackOf(s).clips[0]!;
+    clip.comp = [
+      { from: 0, take: COMP_CLIP + 2 },
+      { from: BAR - 180, take: COMP_CLIP + 3 },
+      { from: 2 * BAR - 240, take: COMP_CLIP + 1 },
+    ];
+    const table = fakeTakeTable(VOCAL_TRACK_ID, clip, BAR, TPQ);
+    fakeTakeTables.set(clip.id, table);
+    s.workspace.takeTable = { ...table, heard: { from: BAR - 180, take: COMP_CLIP + 3 } };
+  },
+  meters: QUIET,
+};
+SCENES.r14N1Listening = {
+  setup(s) {
+    SCENES.compTakes!.setup(s);
+    s.workspace.takeTable = { clip: COMP_CLIP, track: VOCAL_TRACK_ID, state: "listening", lines: false, guide: true, frozen: false, takes: [], rows: [], heard: null };
+  },
+  meters: QUIET,
+};
+
 // Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {
@@ -7301,6 +7334,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceCompare(state, command) ??
         reduceMixListen(state, command) ??
         reduceRetake(state, command) ??
+        reduceTakeTable(state, command) ??
         reduceEq(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
@@ -7341,6 +7375,14 @@ export function createFakeTransport(initial?: AppState): Transport {
         const at = changes.findIndex((c) => c.section === "params");
         if (at >= 0) changes.splice(at, 1);
         changes.push({ section: "params", value: params });
+      }
+      // Round 14 N1: the take each row of the open table plays follows the clip's comp.
+      const workspaceNow = (changes.find((c) => c.section === "workspace")?.value ?? state.workspace) as AppState["workspace"];
+      const tableNow = fakeTableFollows(workspaceNow.takeTable, songNow);
+      if (tableNow !== workspaceNow.takeTable) {
+        const at = changes.findIndex((c) => c.section === "workspace");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "workspace", value: { ...workspaceNow, takeTable: tableNow } });
       }
       // Whether each mute set is as the song is now follows every change of the song.
       const songChange = changes.find((c) => c.section === "song");

@@ -749,6 +749,8 @@ pub struct Play {
     // round 14 R9
     /// 「お手本」 and 「歌い直しリスト」 (`play/retake.rs`).
     retake: retake::RetakeBook,
+    /// The take table (round 14 N1, `play/taketable.rs`).
+    table: taketable::TableBook,
 }
 
 impl Play {
@@ -833,6 +835,7 @@ impl Play {
             eq: eq::EqSide::default(),
             templates: Default::default(),
             retake: retake::RetakeBook::default(),
+            table: taketable::TableBook::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3308,6 +3311,8 @@ mod groove;
 pub(crate) mod clash;
 // round 14 R9
 pub(crate) mod retake;
+// round 14 N1
+mod taketable;
 // round 14 E11
 mod habit;
 

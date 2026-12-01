@@ -14,6 +14,7 @@ import type { SettingsDialogView } from "./SettingsDialogView";
 import type { Shortcut } from "./Shortcut";
 import type { SingGuideView } from "./SingGuideView";
 import type { SongDialogView } from "./SongDialogView";
+import type { TakeTableView } from "./TakeTableView";
 import type { Theme } from "./Theme";
 
 export type WorkspaceView = { scale: number, 
@@ -107,4 +108,8 @@ singGuide: SingGuideView,
 /**
  * 「歌い直しリスト」, while it is open.
  */
-retake: RetakeView | null, };
+retake: RetakeView | null, 
+/**
+ * The take table, while it is open.
+ */
+takeTable: TakeTableView | null, };

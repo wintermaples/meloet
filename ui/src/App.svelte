@@ -25,6 +25,7 @@
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
   import MixListenBox from "./components/mixer/MixListenBox.svelte";
   import RetakeBox from "./components/retake/RetakeBox.svelte";
+  import TakeTableBox from "./components/comp/TakeTableBox.svelte";
   import { mixSnapshotBoxUse } from "./components/mixer/mixSnapshots.svelte";
   import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
   import TemplateBox from "./components/templates/TemplateBox.svelte";
@@ -169,6 +170,7 @@
 <CompareBox />
 <MixListenBox />
 <RetakeBox />
+<TakeTableBox />
 <Tip />
 <Surface />
 

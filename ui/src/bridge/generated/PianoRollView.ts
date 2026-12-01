@@ -6,6 +6,7 @@ import type { MusicalScale } from "./MusicalScale";
 import type { PatternSampleView } from "./PatternSampleView";
 import type { PatternView } from "./PatternView";
 import type { QuantizeSettings } from "./QuantizeSettings";
+import type { ReplayView } from "./ReplayView";
 import type { TakeCompareView } from "./TakeCompareView";
 import type { VoiceView } from "./VoiceView";
 
@@ -57,4 +58,9 @@ compare: TakeCompareView | null,
 /**
  * 「型」 of the quantize panel, the grooves to choose from, and 「ノリの親」.
  */
-grooves: GroovesView, };
+grooves: GroovesView, 
+/**
+ * What 「さっきのを、弾き直しとして入れる」 would do to the shown take; `None` when
+ * nothing waits or it would not touch the clip shown.
+ */
+replay: ReplayView | null, };

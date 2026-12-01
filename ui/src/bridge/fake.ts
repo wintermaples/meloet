@@ -49,6 +49,7 @@ import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
 import { reduceHarmony } from "./fakeR2";
 import { fakeTemplate, reduceTemplates } from "./fakeF3";
 import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, reduceR8, resetR8Takes } from "./fakeR8";
+import { fakeReplay, n2Take, N2_CLIP, N2_START, N2_TAKE, reduceN2 } from "./fakeN2";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
@@ -728,6 +729,7 @@ export function fakeState(): AppState {
       clickWhen: "always",
       reference: { file: null, state: "none", on: false, gainDb: null },
       recordingKeys: [],
+      replay: { on: false, canPutPlayed: false },
     },
     arrange: arrangeOf(null),
     pianoRoll: {
@@ -744,6 +746,7 @@ export function fakeState(): AppState {
       stepInput: false,
       compare: null,
       grooves: fakeGrooves(),
+      replay: null,
     },
     workspace: {
       scale: 100,
@@ -1193,6 +1196,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     stepInput: false,
     compare: null,
     grooves: fakeGrooves(),
+    replay: null,
   };
 }
 
@@ -5233,6 +5237,25 @@ function keysTakesSong(s: AppState, compared: boolean): void {
 const R8_METERS: FakeMeters = { ...QUIET, position: { tick: 4 * BAR, ticksPerUs: 0, state: "stopped", countInBeatsLeft: 0, lap: 0 } };
 SCENES.r14R8 = { setup: (s) => keysTakesSong(s, true), bands: ["pianoRoll"], meters: R8_METERS };
 SCENES.r14R8Off = { setup: (s) => keysTakesSong(s, false), bands: ["pianoRoll"], meters: R8_METERS };
+
+// Round 14 N2 (the sample of the proposal card): the clip 「サビ」 of two bars shows its one take in the piano roll; the right hand of bar 6
+// was played again along with the song, and waits. `r14N2`: 「弾き直し」 is on and the notes that would go are shown. `r14N2Off`: nothing waits.
+function replaySong(s: AppState, waiting: boolean): void {
+  ready(s);
+  const take = n2Take();
+  FAKE_TAKES.set(take.id, take);
+  s.song.undoCount = 3;
+  s.song.tracks[0]!.clips = [fakeClip(1, "イントロ", 1, 5, 1, [2]), fakeClip(N2_CLIP, "サビ", 5, 7, 1, [N2_TAKE])];
+  s.song.noteCount = take.notes.length;
+  s.arrange = arrangeOf(N2_CLIP);
+  s.pianoRoll = { ...s.pianoRoll, take: take.id, replay: waiting ? fakeReplay(take) : null };
+  s.transport.position = N2_START;
+  s.transport.replay = { on: waiting, canPutPlayed: waiting };
+  s.transport.canKeepPlayed = waiting;
+  s.status.message = null;
+}
+SCENES.r14N2 = { setup: (s) => replaySong(s, true), bands: ["pianoRoll"], meters: R8_METERS };
+SCENES.r14N2Off = { setup: (s) => replaySong(s, false), bands: ["pianoRoll"], meters: R8_METERS };
 // The mix of step 11 heard: 3 strips differ, 1 effect the song has now is passed by, 2 it had are gone.
 SCENES.r14M10Listen = {
   setup(s) {
@@ -7131,7 +7154,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceHarmony(state, command) ??
         reduceMixSnapshots(state, command) ??
         reduceK1(state, command) ??
-        reduceR8(state, command, FAKE_TAKES);
+        reduceR8(state, command, FAKE_TAKES) ??
+        reduceN2(state, command, FAKE_TAKES);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

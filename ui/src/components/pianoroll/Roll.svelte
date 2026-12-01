@@ -18,7 +18,7 @@
 <script lang="ts">
   import { keepWidthsOf, labelsBesideMarkers } from "./rulerMarks";
   import { onDestroy, onMount, untrack } from "svelte";
-  import { clockOffsetUs, liveNotes, peekTakeNotes, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
+  import { clockOffsetUs, liveNotes, peekTakeNotes, replayGoing, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
   import type { ColorName } from "../../design/tokens";
   import { everyGlFrame, glRegion, glSlot, type GlSlot } from "../../gl/slot";
   import { platformOf } from "../../keys/keys";
@@ -43,7 +43,7 @@
   import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "./drums";
   import * as G from "./geom";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
-  import { comingAt, comingInBox, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
+  import { comingAt, comingInBox, diffOfGoing, diffOfReplay, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
   import { pickedComing, setPickedComing } from "./takeCompare.svelte";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
@@ -243,6 +243,19 @@
     return book.notesOf(rec.id, lap);
   });
   const held = $derived(live ? live.filter((l) => l.length === null) : []);
+
+  // ---- 「弾き直し」 (round 14 N2): the notes that go, as Rust says them: for what was just played (`pianoRoll.replay`), and while recording ----
+
+  const replayRec = $derived(liveMode && rec !== null && rec.overdub && transport.replay.on);
+  let goingVersion = $state(0);
+  onDestroy(replayGoing().listen(() => (goingVersion += 1)));
+  const replayDiff = $derived.by((): NoteDiff | null => {
+    if (!n || pr.take !== n.take.id) return null;
+    if (!liveMode) return pr.replay ? diffOfReplay(pr.replay, G.noteCount(n)) : null;
+    void goingVersion;
+    const going = rec ? replayGoing().of(rec.id, n.take.id) : null;
+    return going ? diffOfGoing(going, G.noteCount(n)) : null;
+  });
 
   // ---- Mouse ----
 
@@ -826,7 +839,8 @@
   $effect(() => {
     void rollDragKey;
     const d = untrack(() => shownDrag);
-    const notes = liveMode ? null : n;
+    // While recording with 「弾き直し」 the take that is there stays in sight: its notes are what the keys replace.
+    const notes = liveMode && !replayRec ? null : n;
     rollPicture = {
       g,
       sizes,
@@ -844,7 +858,7 @@
       ghosts: ghosts && { notes: ghosts, playTick: untrack(() => shownTick(transport, current.telemetry, null)) },
       row: untrack(() => rowKey),
       chords: drums ? null : chordRows(timeline.chords.chords, -Infinity, Infinity),
-      diff,
+      diff: diff ?? replayDiff,
       picked: pickedSet,
     };
     rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);

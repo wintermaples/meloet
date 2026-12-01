@@ -407,3 +407,7 @@ export const GROOVES_MAX = 32;
 export type { MixLevelState } from "./generated/MixLevelState";
 export type { MixLevelView } from "./generated/MixLevelView";
 export type { MixMatchOver } from "./generated/MixMatchOver";
+export type { ReplayGoing } from "./generated/ReplayGoing";
+export type { ReplayModeView } from "./generated/ReplayModeView";
+export type { ReplayNote } from "./generated/ReplayNote";
+export type { ReplayView } from "./generated/ReplayView";

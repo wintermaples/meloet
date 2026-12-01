@@ -94,6 +94,12 @@ impl Hub {
             .retain(|sink| sink(ServerMessage::LiveNotes(notes.clone())));
     }
 
+    pub fn replay_going(&self, going: meloet_protocol::ReplayGoing) {
+        lock(&self.messages)
+            .sinks
+            .retain(|sink| sink(ServerMessage::ReplayGoing(going.clone())));
+    }
+
     pub fn param_values(&self, values: ParamValues) {
         lock(&self.messages)
             .sinks

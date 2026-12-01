@@ -1696,6 +1696,17 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             a.clip_track(clip),
         ),
+        // round 14 N2
+        StepKind::Replay { track, clip } => (
+            StepName::Replay,
+            match a.after.clip(clip) {
+                Some((_, c)) => StepWhat::Take {
+                    number: count(c.active + 1),
+                },
+                None => StepWhat::None,
+            },
+            on_track(track),
+        ),
         // round 14 E1
         StepKind::ExtractGroove { index } => (
             StepName::ExtractGroove,

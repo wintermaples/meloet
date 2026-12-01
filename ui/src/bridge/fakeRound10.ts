@@ -148,6 +148,7 @@ export function reduceRound10(
     }
     case "setOverdub":
       transport.overdub = command.on;
+      if (command.on) transport.replay = { ...transport.replay, on: false };
       break;
     // R1: the fake holds no keys. What waits to be kept is one phrase of two bars from the bar of the play line, a
     // new clip on the keys track where nothing is in the way (Rust adds a take to a clip there).

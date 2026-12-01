@@ -422,6 +422,8 @@ export const enTexts: Record<TextKey, EnText> = {
   "transport.overdub": "Overdub",
   "transport.keepPlayed": "Keep last",
   "msg.nothingToKeep": "Nothing played to keep",
+  "transport.replay": "Replay",
+  "replay.putPlayed": "Put in what was just played as a replay",
   "transport.reference": "Reference",
   "transport.referenceTip": "While the song plays, hear the reference instead of it",
   "transport.referenceMenu": "Reference file",
@@ -2387,6 +2389,7 @@ export const enStepNames: Record<StepName["kind"], string> = {
   extractGroove: "Take the groove",
   deleteGroove: "Delete a kept groove",
   setGrooveParent: "Make it the groove parent",
+  replay: "Replay",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

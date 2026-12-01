@@ -427,6 +427,10 @@ pub enum StepName {
     SetGrooveParent {
         on: bool,
     },
+    // round 14 N2
+    /// 「弾き直し」: a recording with 「弾き直し」 on, or `Command::ReplayPlayed`; 「（何を）」
+    /// the take's number.
+    Replay,
 }
 
 impl StepName {
@@ -625,6 +629,7 @@ impl StepName {
             ExtractGroove,
             DeleteGroove,
             SetGrooveParent { on: true },
+            Replay,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -810,7 +815,8 @@ impl StepName {
                 | MedianTake
                 | ExtractGroove
                 | DeleteGroove
-                | SetGrooveParent { .. } => {}
+                | SetGrooveParent { .. }
+                | Replay => {}
             }
         }
         all

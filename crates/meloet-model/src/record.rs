@@ -6,7 +6,9 @@ use crate::time::TickRange;
 
 mod overdub;
 mod punch;
+pub mod replay;
 pub use overdub::overdub_recording;
+pub use replay::replay_recording;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecEventKind {

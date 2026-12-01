@@ -2957,7 +2957,10 @@ impl Worker {
                     }
                 }
                 Ok(Msg::Input(input, reply)) => {
-                    if input == Input::Command(Command::KeepPlayed) {
+                    if matches!(
+                        input,
+                        Input::Command(Command::KeepPlayed | Command::ReplayPlayed)
+                    ) {
                         // The keys the engine has said nothing of yet are kept too.
                         self.poll_engine();
                     }
@@ -3618,6 +3621,7 @@ impl Worker {
                         }
                     }
                     Effect::LiveNotes(notes) => self.hub.live_notes(notes),
+                    Effect::ReplayGoing(going) => self.hub.replay_going(going),
                     Effect::SaveSettings(settings) => {
                         self.audio.wish_frames = settings.sound.buffer;
                         self.audio.wish_rate = settings.sound.sample_rate;

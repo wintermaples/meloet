@@ -4,7 +4,7 @@
 // with another strength a gray.10 frame over the note that is there. A picked note that comes has the face of a selected note.
 // Who makes the diff decides what "comes" and "goes" mean: here, the other take of 「テイク N とくらべる」 (Rust pairs the notes; `diffOfTakes`).
 
-import type { Command, TakeCompareView, TakeNotes } from "../../bridge";
+import type { Command, ReplayView, TakeCompareView, TakeNotes } from "../../bridge";
 import type { Batch } from "../../gl/batch";
 import { rgb, type Rgb } from "../../gl/color";
 import { HAIR } from "../../gl/paint";
@@ -93,6 +93,60 @@ export function diffOfTakes(
     goes,
   };
 }
+
+/** `shownCount` marks with a 1 at each of `indexes` (those past the end left out); null when none is marked. */
+function marks(indexes: readonly number[], shownCount: number): Uint8Array | null {
+  let goes: Uint8Array | null = null;
+  for (const i of indexes) {
+    if (i >= shownCount) continue;
+    goes ??= new Uint8Array(shownCount);
+    goes[i] = 1;
+  }
+  return goes;
+}
+
+const NO_NOTES: readonly number[] = [];
+
+/**
+ * The diff of 「弾き直し」 (round 14 N2): Rust says which notes of the shown take (of `shownCount` notes) what was played replaces
+ * (`goes`) and the notes that come in their place (`comes`, at song positions, in order of start). Every note that comes is new.
+ */
+export function diffOfReplay(replay: Pick<ReplayView, "goes" | "comes">, shownCount: number): NoteDiff {
+  const n = replay.comes.length;
+  const take = takeOf(EMPTY_TAKE, NO_NOTES);
+  take.starts = Uint32Array.from(replay.comes, (c) => c.start);
+  take.lengths = Uint32Array.from(replay.comes, (c) => c.length);
+  take.keys = Uint8Array.from(replay.comes, (c) => c.key);
+  take.velocities = Uint8Array.from(replay.comes, (c) => c.velocity);
+  take.froms = new Uint32Array(n).fill(0xffffffff);
+  return {
+    coming: shownOf(take, 0),
+    kinds: new Uint8Array(n).fill(COME_NEW),
+    ids: Uint32Array.from(replay.comes, (_, k) => k),
+    goes: marks(replay.goes, shownCount),
+  };
+}
+
+/** The diff while recording with 「弾き直し」: the notes at `going` go; the notes that come are the live notes, drawn by the roll as always. */
+export function diffOfGoing(going: readonly number[], shownCount: number): NoteDiff | null {
+  const goes = marks(going, shownCount);
+  return goes ? { coming: shownOf(takeOf(EMPTY_TAKE, NO_NOTES), 0), kinds: new Uint8Array(0), ids: new Uint32Array(0), goes } : null;
+}
+
+const EMPTY_TAKE: TakeNotes = {
+  id: 0,
+  length: 0,
+  origin: 0,
+  starts: new Uint32Array(0),
+  lengths: new Uint32Array(0),
+  keys: new Uint8Array(0),
+  velocities: new Uint8Array(0),
+  froms: new Uint32Array(0),
+  controlTicks: new Uint32Array(0),
+  controlKinds: new Uint8Array(0),
+  controlNumbers: new Uint8Array(0),
+  controlValues: new Int16Array(0),
+};
 
 /** How many notes differ (「違う音 N 個」). */
 export const differCount = (c: Pick<TakeCompareView, "onlyMine" | "onlyTheirs" | "changed">) => c.onlyMine.length + c.onlyTheirs.length + c.changed.length;

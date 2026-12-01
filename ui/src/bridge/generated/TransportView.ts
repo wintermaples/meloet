@@ -5,6 +5,7 @@ import type { KeysRecordingView } from "./KeysRecordingView";
 import type { RecordingFaults } from "./RecordingFaults";
 import type { RecordingView } from "./RecordingView";
 import type { ReferenceView } from "./ReferenceView";
+import type { ReplayModeView } from "./ReplayModeView";
 import type { TransportState } from "./TransportState";
 import type { VocalRecordingView } from "./VocalRecordingView";
 
@@ -83,4 +84,8 @@ reference: ReferenceView,
  * The keys tracks recorded to beside the one of `recording`, in the order of the
  * tracks. Their notes come with the take when the recording stops.
  */
-recordingKeys: Array<KeysRecordingView>, };
+recordingKeys: Array<KeysRecordingView>, 
+/**
+ * 「弾き直し」.
+ */
+replay: ReplayModeView, };

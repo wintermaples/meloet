@@ -10,6 +10,7 @@ import {
   type HelloReply,
   type HistoryRow,
   type LiveNotes,
+  type ReplayGoing,
   type LiveNotesSnapshot,
   type ParamTable,
   type ParamValues,
@@ -57,6 +58,8 @@ export interface Handlers {
   onEvent?(event: Event): void;
   /** Notes of the recording going on, in Channel order. */
   onLiveNotes?(notes: LiveNotes): void;
+  /** Round 14 N2: the notes a recording with 「弾き直し」 replaces so far. */
+  onReplayGoing?(going: ReplayGoing): void;
   /** Values of the plugin in the parameters panel that changed, in Channel order. */
   onParamValues?(values: ParamValues): void;
   onTelemetry?(telemetry: Telemetry): void;
@@ -168,6 +171,7 @@ export async function connectWith(
     if (message.kind === "event") handlers.onEvent?.(message);
     else if (message.kind === "liveNotes") handlers.onLiveNotes?.(message);
     else if (message.kind === "paramValues") handlers.onParamValues?.(message);
+    else if (message.kind === "replayGoing") handlers.onReplayGoing?.(message);
     else onPatch(message);
   }
 

@@ -246,6 +246,9 @@ struct MarkerFile {
     id: u32,
     tick: u64,
     name: String,
+    /// Round 14 K1: the color of its box in the section lane, 1..=5. Left out with none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    color: Option<u8>,
 }
 
 /// `{"name": "爽快セット", "tracks": [1, 2, 5], "muted": [2], "mutedReturns": ["b"],
@@ -1582,6 +1585,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     id: m.id.0,
                     tick: m.tick,
                     name: m.name.clone(),
+                    color: m.color.map(TrackColor::get),
                 })
                 .collect(),
             mute_sets: doc.mute_sets.iter().map(mute_set_file).collect(),
@@ -2155,6 +2159,8 @@ fn to_song(file: SongFile) -> Option<Song> {
             id: MarkerId(m.id),
             tick: m.tick,
             name: m.name,
+            // A color a newer meloet wrote is no color here.
+            color: m.color.and_then(TrackColor::new),
         });
     }
     markers.sort_by_key(|m| (m.tick, m.id));

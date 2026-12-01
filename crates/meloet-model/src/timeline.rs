@@ -257,6 +257,7 @@ pub fn add_marker(doc: &Doc, tick: u64, name: &str) -> Result<(Edit, MarkerId), 
         id,
         tick,
         name: name.to_owned(),
+        color: None,
     });
     let mut edit = with_markers(doc, markers, StepKind::AddMarker { marker: id });
     edit.doc.next_id = next_id;
@@ -276,6 +277,25 @@ pub fn rename_marker(doc: &Doc, id: MarkerId, name: &str) -> Result<Edit, EditEr
         doc,
         markers,
         StepKind::RenameMarker { marker: id },
+    ))
+}
+
+/// The color of the marker's box in the section lane (round 14 K1); `None`: none of its own.
+pub fn set_marker_color(
+    doc: &Doc,
+    id: MarkerId,
+    color: Option<crate::TrackColor>,
+) -> Result<Edit, EditError> {
+    let i = marker_index(doc, id)?;
+    if doc.markers[i].color == color {
+        return Err(EditError::Unchanged);
+    }
+    let mut markers = Vec::clone(&doc.markers);
+    markers[i].color = color;
+    Ok(with_markers(
+        doc,
+        markers,
+        StepKind::SetSectionColor { marker: id },
     ))
 }
 

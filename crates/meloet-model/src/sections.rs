@@ -329,7 +329,7 @@ fn splice_markers(
         out.push(Marker {
             id,
             tick: cut.moved(m.tick)?,
-            name: m.name.clone(),
+            ..m.clone()
         });
     }
     out.sort_by_key(|m| (m.tick, m.id));
@@ -773,6 +773,13 @@ fn splice_timeline(t: &Timeline, cut: Splice, bars: Bars) -> Result<Timeline, Ed
         meter_changes: meter[1..].to_vec(),
     })
 }
+
+mod arranged;
+
+pub use arranged::{
+    Arrangement, ORDER_MAX, Piece, Placed, SectionBox, arranged, move_section, reorder_sections,
+    section_boxes, section_move, section_order,
+};
 
 #[cfg(test)]
 mod tests;

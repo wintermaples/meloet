@@ -1798,6 +1798,7 @@ impl Model {
         self.freeze_follow(&mut effects);
         self.play.sync_freeze(&mut effects);
         self.freeze_said();
+        self.play.sync_heard_song(&mut effects);
         self.play.sync_mix(&mut effects);
         self.play.sync_plugs(&mut effects);
         self.play.sync_windows(&mut effects);
@@ -2953,6 +2954,22 @@ impl Model {
             Command::InsertSpace { marker, bars } => {
                 self.say(|p| p.insert_space(marker, bars, effects));
             }
+            Command::MoveSection {
+                marker,
+                before,
+                copy,
+            } => self.say(|p| p.move_section(marker, before, copy, effects)),
+            Command::ReorderSections { order } => {
+                self.say(|p| p.reorder_sections(&order, effects));
+            }
+            Command::SetSectionColor { marker, color } => {
+                self.play.set_section_color(marker, color, effects);
+            }
+            Command::JumpToSection { marker } => self.play.jump_to_section(marker, effects),
+            Command::HearSections { order, from } => {
+                self.say(|p| p.hear_sections(&order, from, can_play, effects));
+            }
+            Command::EndHearSections => self.play.end_hear_sections(effects),
 
             Command::BounceToAudio { clips } => self.bounce_clips(&clips, effects),
             Command::BounceTrack { track } => self.bounce_whole_track(track, effects),
@@ -3734,6 +3751,7 @@ impl Model {
             chords_lane: !timeline.chords.chords.is_empty()
                 || !timeline.chords.keys.is_empty()
                 || self.chords_lane,
+            sections_lane: !timeline.sections.boxes.is_empty(),
         });
         AppState {
             song: self.with_baking(self.with_keyboards(song_view(

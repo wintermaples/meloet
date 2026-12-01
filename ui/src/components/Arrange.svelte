@@ -64,6 +64,9 @@
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
   import ChordsRow from "./timeline/ChordsRow.svelte";
+  import SectionOrderBox from "./timeline/SectionOrderBox.svelte";
+  import SectionsRow from "./timeline/SectionsRow.svelte";
+  import { openSectionOrder, sectionOrder } from "./timeline/sectionOrder.svelte";
   import LyricsRow from "./timeline/LyricsRow.svelte";
   import MarkerRow from "./timeline/MarkerRow.svelte";
   import PunchRange from "./timeline/PunchRange.svelte";
@@ -97,6 +100,8 @@
   /** All selected clips (spec 2 "Selected clip": accent border and top edge). */
   const selectedSet = $derived(new Set(current.state!.arrange.selectedClips));
   const layout = $derived(current.state!.workspace.layout);
+  /** Round 14 K1: the section lane is there while the song has a section. */
+  const sectionsLane = $derived(timeline.sections.boxes.length > 0);
   /** Whether keys go to the arrange (B-72; always the arrange when the piano roll is not open). */
   const keysHere = $derived(prView.focus === "arrange" || !layout.lower.some((l) => l.band === "pianoRoll"));
   const height = $derived(metrics.scaled(shownRows(layout).arrange));
@@ -1824,6 +1829,22 @@
         </span>
         <span class="m-lbl" use:term={"グリッド"}>{t("arrange.grid")} <span class="m-num m-hi">{gridText(0, false)}</span></span>
       </div>
+      <!-- Round 14 K1: the section lane, above 「コード」 (to ask), while the song has a section. -->
+      {#if sectionsLane}
+        <div class="row" data-test="sections-head">
+          <span class="m-lbl">{t("arrange.sections")}</span>
+          <button
+            class="m-btn m-focus-in"
+            aria-pressed={sectionOrder.open !== null}
+            disabled={busy}
+            onclick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              openSectionOrder(timeline.sections.boxes, { x: r.left, y: r.bottom });
+            }}
+            data-test="sections-order">{t("sections.order")}</button
+          >
+        </div>
+      {/if}
       <!-- Round 14 E7: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29). -->
       {#if layout.chordsLane}
         <div class="row" data-test="chords-head"><span class="m-lbl">{t("arrange.chords")}</span></div>
@@ -1887,6 +1908,10 @@
         <FadeBox tracks={song.tracks} {view} shut={busy || layout.arrangeOverview} />
         <PunchRange {view} range={song.punchRange} on={song.punchOn} {busy} snap={rulerLine} />
       </div>
+      {#if sectionsLane}
+        <SectionsRow {view} {map} lane={timeline.sections} {busy} />
+        <SectionOrderBox />
+      {/if}
       {#if layout.chordsLane}
         <ChordsRow
           {view}

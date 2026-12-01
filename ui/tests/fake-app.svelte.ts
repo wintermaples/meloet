@@ -5,6 +5,7 @@ import { fakeState } from "../src/bridge/fake";
 
 let state = $state.raw<AppState | null>(null);
 let telemetry = $state.raw<Telemetry | null>(null);
+let heardEntry = $state<number | null>(null);
 
 export const current = {
   get state(): AppState | null {
@@ -21,6 +22,9 @@ export const current = {
   },
   get telemetry(): Telemetry | null {
     return telemetry;
+  },
+  get heardEntry(): number | null {
+    return heardEntry;
   },
 };
 
@@ -60,6 +64,10 @@ export function setTelemetry(next: Telemetry | null): void {
   telemetry = next;
 }
 
+export function setHeardEntry(next: number | null): void {
+  heardEntry = next;
+}
+
 export function emit(e: Event): void {
   for (const listener of listeners) listener(e);
 }
@@ -67,6 +75,7 @@ export function emit(e: Event): void {
 export function reset(): void {
   state = null;
   telemetry = null;
+  heardEntry = null;
   sent.length = 0;
   posted.length = 0;
   listeners.clear();

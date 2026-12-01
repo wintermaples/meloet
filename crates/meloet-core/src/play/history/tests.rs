@@ -383,6 +383,10 @@ fn every_step_kind() -> Vec<StepKind> {
         EvenLevelVolume { track },
         MakeSampler { track },
         SetSampler { track },
+        MoveSection { marker, bars: 8 },
+        CopySection { marker, bars: 8 },
+        ReorderSections { sections: 5 },
+        SetSectionColor { marker },
     ];
     for kind in &all {
         match kind {
@@ -557,7 +561,11 @@ fn every_step_kind() -> Vec<StepKind> {
             | EvenLevel { .. }
             | EvenLevelVolume { .. }
             | MakeSampler { .. }
-            | SetSampler { .. } => {}
+            | SetSampler { .. }
+            | MoveSection { .. }
+            | CopySection { .. }
+            | ReorderSections { .. }
+            | SetSectionColor { .. } => {}
         }
     }
     all

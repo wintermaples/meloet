@@ -370,6 +370,15 @@ pub enum StepName {
     MakeSampler,
     /// `Command::SetSamplerLayout`, `Command::SetSamplerKeys`, 「音色を変える」.
     SetSampler,
+    // round 14 K1: 「（何を）」 the section (`StepWhat::Section`), but for `ReorderSections`.
+    /// `Command::MoveSection`.
+    MoveSection,
+    /// `Command::MoveSection` with `copy`.
+    CopySection,
+    /// `Command::ReorderSections`.
+    ReorderSections,
+    /// `Command::SetSectionColor`.
+    SetSectionColor,
 }
 
 impl StepName {
@@ -549,6 +558,10 @@ impl StepName {
             EvenLevel,
             MakeSampler,
             SetSampler,
+            MoveSection,
+            CopySection,
+            ReorderSections,
+            SetSectionColor,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -715,7 +728,11 @@ impl StepName {
                 | ClearLevel
                 | EvenLevel
                 | MakeSampler
-                | SetSampler => {}
+                | SetSampler
+                | MoveSection
+                | CopySection
+                | ReorderSections
+                | SetSectionColor => {}
             }
         }
         all

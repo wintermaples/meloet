@@ -1236,6 +1236,7 @@ fn the_section_as_the_screen_gets_it() {
             open: true,
             lyrics: vec![],
             chords: Default::default(),
+            sections: Default::default(),
         }
     );
     cmd(m, Command::SetTimelineOpen { open: false });

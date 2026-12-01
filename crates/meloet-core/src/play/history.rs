@@ -1225,6 +1225,18 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         StepKind::InsertSpace { marker, bars } => {
             (StepName::InsertSpace, a.section(marker, bars), arrange)
         }
+        StepKind::MoveSection { marker, bars } => {
+            (StepName::MoveSection, a.section(marker, bars), arrange)
+        }
+        StepKind::CopySection { marker, bars } => {
+            (StepName::CopySection, a.section(marker, bars), arrange)
+        }
+        StepKind::ReorderSections { .. } => (StepName::ReorderSections, StepWhat::None, arrange),
+        StepKind::SetSectionColor { marker } => (
+            StepName::SetSectionColor,
+            named(marker_name(a.after, marker)),
+            arrange,
+        ),
         StepKind::Bounce { track } => (
             StepName::Bounce,
             StepWhat::Track {

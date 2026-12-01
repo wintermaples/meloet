@@ -2061,6 +2061,22 @@ export const enTexts: Record<TextKey, EnText> = {
   "sampler.slice": "Slice {number}",
   "msg.samplerUnreadable": "The audio of “{name}” could not be read, so no sound was made of it",
   "msg.samplerNoBeat": "No beat was found, so it was cut at the onsets",
+  "arrange.sections": "Sections",
+  "sections.orderTitle": "Try another order",
+  "sections.apply": "Use this order",
+  "menu.sectionOrder": "Try another order…",
+  "sections.order": "Reorder",
+  "sections.hear": "Listen",
+  "sections.stop": "Stop",
+  "sections.close": "Close",
+  "sections.times": "×{count}",
+  "sections.earlier": "Earlier",
+  "sections.later": "Later",
+  "sections.fewer": "−1 time",
+  "sections.more": "+1 time",
+  "sections.remove": "Take out",
+  "sections.add": "Add",
+  "menu.sectionNoColor": "No color",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2228,6 +2244,10 @@ export const enStepNames: Record<StepName["kind"], string> = {
   evenLevel: "Even out the level",
   makeSampler: "Make a sound",
   setSampler: "Change the sound",
+  moveSection: "Move a section",
+  copySection: "Copy a section",
+  reorderSections: "Reorder the sections",
+  setSectionColor: "Change a section's color",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

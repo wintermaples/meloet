@@ -44,6 +44,9 @@ pub struct TimelineView {
     // round 14 E7
     /// The 「コード」 lane.
     pub chords: crate::ChordLaneView,
+    // round 14 K1
+    /// The section lane.
+    pub sections: crate::SectionLaneView,
 }
 
 /// A tempo from `tick` on. With `ramp` the tempo goes in a straight line over ticks to the

@@ -75,6 +75,18 @@ fn sample_timeline() -> TimelineView {
             keys: Vec::new(),
             followers: vec![7],
         },
+        sections: SectionLaneView {
+            boxes: vec![SectionBoxView {
+                marker: 4,
+                name: "サビ".into(),
+                color: Some(2),
+                from: 8 * BAR,
+                to: 12 * BAR,
+                bars: Some(4),
+            }],
+            heard: None,
+            jump: None,
+        },
     }
 }
 
@@ -1543,7 +1555,10 @@ fn state_json_is_camel_case_and_round_trips() {
                "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}],
                "chords": {"chords": [{"id": 11, "tick": 0, "end": 4 * BAR,
                                       "chord": {"root": 5, "quality": "majorSeventh"}}],
-                          "keys": [], "followers": [7]}})
+                          "keys": [], "followers": [7]},
+               "sections": {"boxes": [{"marker": 4, "name": "サビ", "color": 2,
+                                       "from": 8 * BAR, "to": 12 * BAR, "bars": 4}],
+                            "heard": null, "jump": null}})
     );
     assert_eq!(v["state"]["song"]["tracks"][0]["id"], 7);
     assert_eq!(v["state"]["song"]["tracks"][0]["number"], 1);
@@ -4158,7 +4173,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 163);
+    assert_eq!(kinds.len(), 167);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

@@ -32,6 +32,7 @@ describe("shape of protocol 20", () => {
       open: false,
       lyrics: [],
       chords: { chords: [], keys: [], followers: [] },
+      sections: { boxes: [], heard: null, jump: null },
     } satisfies TimelineView);
     for (const gone of ["tempoBpm", "meterNum", "meterDen", "tempoChanges"]) expect(s.song).not.toHaveProperty(gone);
   });

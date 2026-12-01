@@ -475,6 +475,17 @@ pub enum EngineCommand {
     PlaySampleOnBeat {
         instrument: Box<dyn Instrument>,
     },
+    // round 14 K1
+    /// While the song plays: at the first frame at or past `at` the song goes on from `to`,
+    /// as a `Locate` done on that frame (the notes that sound are let go, the vocal clips
+    /// come in again after their fade, and the run of the transport ends there). One jump
+    /// waits at most, and another takes its place. It is forgotten when the run ends before
+    /// it (a stop, a `Locate`, a recording, the loop changing or going round), and at once
+    /// when the song does not play or is at `at` or past it: that is how to take one back.
+    JumpAt {
+        at: u64,
+        to: u64,
+    },
 }
 
 /// Up to [`Chord::CAPACITY`] keys, kept without allocating.
@@ -1142,6 +1153,10 @@ struct Transport {
     /// After `RecordHere`: the session whose playing stretches, already sent to the DAC, still
     /// carry keys into this recording.
     punched: Option<u32>,
+    /// [`EngineCommand::JumpAt`] that waits: `(at, to)`, and the run it was asked in.
+    jump: Option<(u64, u64, u32)>,
+    /// The first frame at or past the jump's `at`.
+    jump_frame: u64,
 }
 
 /// The count-in is not on the map: it is a straight line at the tempo and meter of the place
@@ -1423,7 +1438,8 @@ fn seat_named(command: &EngineCommand, below: usize) -> Option<usize> {
         | C::SetReference { .. }
         | C::ClearFolder { .. }
         | C::SetFolderOut { .. }
-        | C::PlaySampleOnBeat { .. } => None,
+        | C::PlaySampleOnBeat { .. }
+        | C::JumpAt { .. } => None,
     }
 }
 
@@ -1473,6 +1489,8 @@ impl Transport {
             run: 0,
             run_lap: 0,
             punched: None,
+            jump: None,
+            jump_frame: u64::MAX,
         };
         transport.set_pos(0.0);
         transport
@@ -1567,6 +1585,20 @@ impl Transport {
         self.serial += 1;
         self.loop_start_sec = self.map.seconds_at(self.loop_start as f64);
         self.loop_end_frame = self.frame_of(self.loop_end as f64);
+        self.jump_frame = match self.jump {
+            Some((at, ..)) => self.frame_of(at as f64),
+            None => u64::MAX,
+        };
+    }
+
+    /// The jump that waits in the run going on, and its frame.
+    fn jump_due(&self) -> Option<(u64, u64, u64)> {
+        let (at, to, run) = self.jump?;
+        (run == self.run && self.state == TransportState::Playing).then_some((
+            at,
+            to,
+            self.jump_frame,
+        ))
     }
 
     /// After the click of `next_click`: the beat after it.
@@ -3038,6 +3070,15 @@ impl Engine {
                         self.seek_lanes();
                     }
                 }
+                EngineCommand::JumpAt { at, to } => {
+                    let t = &mut self.transport;
+                    let ahead = t.state == TransportState::Playing && t.tick() < at as f64;
+                    t.jump = ahead.then_some((at, to, t.run));
+                    t.jump_frame = match ahead {
+                        true => t.frame_of(at as f64),
+                        false => u64::MAX,
+                    };
+                }
                 EngineCommand::SetArp { track, arp } => self.set_arp(track, arp, timing),
                 EngineCommand::SetVoiceEffects { track, effects } => {
                     let old = match self.tracks.get_mut(track) {
@@ -3715,7 +3756,33 @@ impl Engine {
             self.open_segment(frame, timing);
         }
         let t = &mut self.transport;
+        if let Some((at, to, due)) = t.jump_due()
+            && t.frames >= due
+        {
+            self.close_segment(frame);
+            let t_us = self.dac_us(frame, timing).round() as u64;
+            let t = &mut self.transport;
+            let (run, lap) = (t.run, t.run_lap);
+            t.jump = None;
+            t.run = run.wrapping_add(1);
+            t.run_lap = 0;
+            t.run_from = to;
+            t.set_pos(to as f64);
+            let at = Some(RecentAt {
+                tick: at as f64,
+                lap,
+            });
+            self.push_recorded(Recorded::RecentEnd { run, t_us, at });
+            self.streams_jump();
+            self.silence_lanes();
+            self.seek_lanes();
+            self.open_segment(frame, timing);
+        }
+        let t = &mut self.transport;
         if t.loop_active() && t.frames >= t.loop_end_frame {
+            // A jump that waited past the loop's end would be behind the song now.
+            t.jump = None;
+            t.jump_frame = u64::MAX;
             self.close_segment(frame);
             // The lanes that read ahead went round already.
             let went_round: TrackSet = (self.tracks.iter().enumerate())
@@ -3852,6 +3919,9 @@ impl Engine {
         let looped = t.loop_active();
         if looped {
             n = n.min(t.loop_end_frame.saturating_sub(t.frames));
+        }
+        if let Some((.., due)) = t.jump_due() {
+            n = n.min(due.saturating_sub(t.frames));
         }
         let audition = self.tracks.len() - 1;
         for i in (0..self.high).chain([audition]) {

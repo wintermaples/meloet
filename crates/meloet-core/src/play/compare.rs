@@ -125,6 +125,7 @@ impl Play {
     fn compare(&self) -> Option<&Compare> {
         match self.listening()? {
             Listening::Compare(compare) => Some(compare),
+            Listening::Sections(_) => None,
             #[cfg(test)]
             Listening::Fixed(_) => None,
         }
@@ -133,6 +134,7 @@ impl Play {
     fn compare_mut(&mut self) -> Option<&mut Compare> {
         match self.listening_mut()? {
             Listening::Compare(compare) => Some(compare),
+            Listening::Sections(_) => None,
             #[cfg(test)]
             Listening::Fixed(_) => None,
         }

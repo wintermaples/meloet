@@ -108,6 +108,7 @@ impl Play {
             open: self.tl.open,
             lyrics: super::lyrics::views(doc),
             chords: super::chords::view(doc),
+            sections: self.sections_view(),
         }
     }
 
@@ -537,7 +538,7 @@ impl Play {
 
     /// Makes the step of a whole section and lets go of everything selected, as a part of
     /// the step: undo brings the selection back. The play line stays where it is.
-    fn section_step(
+    pub(super) fn section_step(
         &mut self,
         edited: Result<Edit, EditError>,
         effects: &mut Vec<Effect>,

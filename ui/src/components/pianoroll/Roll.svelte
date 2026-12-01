@@ -1229,6 +1229,8 @@
   // ---- Moving things: the play line, page turns, sounding notes, the tip of notes being recorded ----
 
   let playLine = $state<HTMLElement | null>(null);
+  /** The width of the play line's box, which reaches back from the line (AG.lineReach). Changes only with the zoom, the scale and the tempos. */
+  const lineReach = $derived(AG.lineReach(ppt, AG.fastestTempo(timeline), metrics.dpr));
   let offsetUs: number | null = null;
   let drawnLinePx = NaN;
   let drawnLineRec = false;
@@ -1660,7 +1662,7 @@
           <span>{t(voice.view.state === "listening" ? "voice.listening" : "voice.unreadable")}</span>
         </div>
       {/if}
-      <div class="play-line" class:rec={lineRec} bind:this={playLine}></div>
+      <div class="play-line" class:rec={lineRec} style:--reach="{lineReach}px" bind:this={playLine}></div>
       <div class="ear-line" bind:this={earLine} data-test="pr-ear-line"></div>
       {#if shown.clip === null && !liveMode && !earNotes?.length}
         <div class="empty-hint" data-test="pr-empty-hint">
@@ -1958,18 +1960,20 @@
   .empty-hint .strong {
     color: var(--color-gray-10);
   }
+  /* The line is the right border of a clear box that reaches back from it (--reach), so its old and new places are one repaint rectangle. */
   .play-line {
     position: absolute;
-    left: 0;
+    left: calc(var(--line-hair) - var(--reach));
     top: 0;
     bottom: 0;
-    width: var(--line-hair);
-    background: var(--color-accent-ink);
+    width: var(--reach);
+    box-sizing: border-box;
+    border-right: var(--line-hair) solid var(--color-accent-ink);
     pointer-events: none;
     z-index: 3;
   }
   .play-line.rec {
-    background: var(--color-rec);
+    border-right-color: var(--color-rec);
   }
   .ear-line {
     position: absolute;

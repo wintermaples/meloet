@@ -9,8 +9,10 @@ import type { LayoutView } from "./LayoutView";
 import type { MidiAskView } from "./MidiAskView";
 import type { MixListenView } from "./MixListenView";
 import type { RecoveryView } from "./RecoveryView";
+import type { RetakeView } from "./RetakeView";
 import type { SettingsDialogView } from "./SettingsDialogView";
 import type { Shortcut } from "./Shortcut";
+import type { SingGuideView } from "./SingGuideView";
 import type { SongDialogView } from "./SongDialogView";
 import type { Theme } from "./Theme";
 
@@ -97,4 +99,12 @@ mixListen: MixListenView | null,
  * 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
  * line (`Telemetry::eq_spectrum`).
  */
-eqSpectrum: boolean, };
+eqSpectrum: boolean, 
+/**
+ * 「お手本」, the guide melody for singing.
+ */
+singGuide: SingGuideView, 
+/**
+ * 「歌い直しリスト」, while it is open.
+ */
+retake: RetakeView | null, };

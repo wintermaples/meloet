@@ -431,6 +431,8 @@ pub(super) fn sample_state() -> AppState {
                 lost: 1,
             }),
             eq_spectrum: true,
+            sing_guide: crate::SingGuideView::default(),
+            retake: None,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -657,6 +659,7 @@ fn sample_telemetry() -> Telemetry {
                     note: 69,
                     cents: -12,
                 }),
+                pitch_ago_ms: Some(70),
             },
             MicMeter {
                 track: 0x0a0b_0c0d,
@@ -664,6 +667,7 @@ fn sample_telemetry() -> Telemetry {
                 clipped: true,
                 stereo: true,
                 pitch: None,
+                pitch_ago_ms: None,
             },
         ],
         seq: 0x0102_0304,
@@ -3401,13 +3405,13 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[148..152], 0.375f32.to_le_bytes(), "mic 1 right");
     assert_eq!(
         b[152..156],
-        [0b100, 69, (-12i8) as u8, 0],
-        "mic 1: a pitch, A4 −12"
+        [0b100, 69, (-12i8) as u8, 70],
+        "mic 1: a pitch, A4 −12, sung 70 ms ago (round 14 R9)"
     );
     assert_eq!(b[156..160], [0x0d, 0x0c, 0x0b, 0x0a], "mic 2 track");
     assert_eq!(b[160..164], 1.25f32.to_le_bytes(), "mic 2 left");
     assert_eq!(b[164..168], 0.03125f32.to_le_bytes(), "mic 2 right");
-    assert_eq!(b[168..172], [0b11, 0, 0, 0], "mic 2: clipped, stereo");
+    assert_eq!(b[168..172], [0b11, 0, 0, 0xFF], "mic 2: clipped, stereo");
 
     for (state, byte) in [
         (TransportState::Stopped, 0),
@@ -3659,11 +3663,18 @@ fn write_fixtures_for_the_ui() {
             },
             "returnPeaks": t.return_peaks.iter().flatten().copied().map(f64::from).collect::<Vec<_>>(),
             "trackPeaks": t.track_peaks.iter().flatten().copied().map(f64::from).collect::<Vec<_>>(),
-            "mics": t.mics.iter().map(|m| json!({
-                "track": m.track, "peak": m.peak.map(f64::from),
-                "clipped": m.clipped, "stereo": m.stereo,
-                "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
-            })).collect::<Vec<_>>(),
+            "mics": t.mics.iter().map(|m| {
+                let mut mic = json!({
+                    "track": m.track, "peak": m.peak.map(f64::from),
+                    "clipped": m.clipped, "stereo": m.stereo,
+                    "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
+                });
+                // Round 14 R9: left out when not known.
+                if let Some(ago) = m.pitch_ago_ms {
+                    mic["pitchAgoMs"] = json!(ago);
+                }
+                mic
+            }).collect::<Vec<_>>(),
             "masterReductionDb": f64::from(t.master_reduction) / 10.0,
             "spectrum": t.spectrum,
             "lufsShort": hundredths(t.lufs_short),

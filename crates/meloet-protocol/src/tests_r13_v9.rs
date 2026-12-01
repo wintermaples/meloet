@@ -37,32 +37,33 @@ fn the_nearest_note_and_its_cents() {
 }
 
 #[test]
-fn a_mic_meter_carries_the_pitch_in_its_spare_bytes() {
+fn a_mic_meter_carries_the_pitch_in_its_last_bytes() {
     let mic = |pitch| MicMeter {
         track: 9,
         peak: [0.5, 0.5],
         clipped: true,
         stereo: false,
         pitch,
+        pitch_ago_ms: None,
     };
     let mut b = Vec::new();
     for (pitch, bytes) in [
-        (None, [0b001, 0, 0, 0]),
+        (None, [0b001, 0, 0, 0xFF]),
         (
             Some(MicPitch {
                 note: 69,
                 cents: 12,
             }),
-            [0b101, 69, 12, 0],
+            [0b101, 69, 12, 0xFF],
         ),
         (
             Some(MicPitch {
                 note: 40,
                 cents: -50,
             }),
-            [0b101, 40, 0xCE, 0],
+            [0b101, 40, 0xCE, 0xFF],
         ),
-        (Some(MicPitch { note: 0, cents: 0 }), [0b101, 0, 0, 0]),
+        (Some(MicPitch { note: 0, cents: 0 }), [0b101, 0, 0, 0xFF]),
     ] {
         let t = Telemetry {
             mics: vec![mic(pitch)],

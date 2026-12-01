@@ -13,7 +13,7 @@ pub const TELEMETRY_NO_VALUE: i16 = i16::MIN;
 /// E7: the bars of `Telemetry::spectrum`, low to high.
 pub const SPECTRUM_BANDS: usize = 24;
 /// One mic meter: the track's id, the peak left and right, the flags, the tuner's note and
-/// cents, and a spare byte.
+/// cents, and how long ago the voice of that pitch was sung (round 14 R9).
 pub const TELEMETRY_MIC_LEN: usize = 16;
 
 const MIC_FLAG_CLIPPED: u8 = 1 << 0;
@@ -78,9 +78,18 @@ pub struct MicMeter {
     /// The track records two channels (「入口 1 ・ 2 ・ ステレオ」).
     pub stereo: bool,
     /// Round 13 V9: what the tuner hears on this track's input. Only on the track the input
-    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) and a pitch is found.
+    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) or, round 14 R9, while
+    /// the piano roll is open and the song plays or records; and a pitch is found.
     pub pitch: Option<MicPitch>,
+    // round 14 R9
+    /// How long before this message the voice of `pitch` was sung, against the song as it was
+    /// heard then, in ms (`None`: not known; the byte after the cents, 255). The point is
+    /// drawn at `position.tick − pitch_ago_ms × 1000 × position.ticks_per_us`.
+    pub pitch_ago_ms: Option<u8>,
 }
+
+/// The byte of `MicMeter::pitch_ago_ms` when it is not known.
+const PITCH_AGO_UNKNOWN: u8 = u8::MAX;
 
 /// The nearest note and how far from it, as the tuner shows it (「A4 +12」).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -330,7 +339,10 @@ impl Telemetry {
                 flags |= MIC_FLAG_PITCH;
             }
             let pitch = mic.pitch.unwrap_or_default();
-            out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], 0]);
+            let ago = mic
+                .pitch_ago_ms
+                .map_or(PITCH_AGO_UNKNOWN, |ms| ms.min(PITCH_AGO_UNKNOWN - 1));
+            out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], ago]);
         }
         // After the header, in this order: the track peaks, the mic meters, the folder peaks
         // (their count at byte 90), the peaks of the returns after B (their count at byte
@@ -420,6 +432,7 @@ impl Telemetry {
                             note: bytes[pos + 13],
                             cents: i8::from_le_bytes([bytes[pos + 14]]),
                         }),
+                        pitch_ago_ms: Some(bytes[pos + 15]).filter(|&b| b != PITCH_AGO_UNKNOWN),
                     }
                 })
                 .collect(),

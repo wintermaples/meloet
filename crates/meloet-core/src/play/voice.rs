@@ -23,7 +23,7 @@ const KEPT: usize = 4 + super::voice_time::LEAD_CLIPS_MOST;
 pub(super) struct VoiceBook {
     /// The newest last.
     ready: Vec<(VoiceKey, Arc<Voice>)>,
-    asked: Option<VoiceKey>,
+    pub(super) asked: Option<VoiceKey>,
     /// The audio of this one could not be read; not asked again until the files change.
     failed: Option<VoiceKey>,
     /// 「主旋律」 (round 14 R4, `Command::SetVoiceLead`). Not part of the song.

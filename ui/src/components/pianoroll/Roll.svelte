@@ -14,7 +14,9 @@
      On a drum track, the rows are only the kit's 12 sounds (the key column shows drum piece names, width part.drum.keys), and notes are hit squares (drums.ts, drum in geom.ts).
      The velocity lane folds with 「▾ ベロシティ」 (the band table in spec 3; it opens with 「▸ ベロシティ」 in the CC tab row). The folded height goes to the note area.
      Even when folded, the region (pianoRoll) box stays, so the WebGL context is not made again.
-     For a vocal clip the note area shows its voice (round 13, V5; voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas. -->
+     For a vocal clip the note area shows its voice (round 13, V5; voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas.
+     Round 14 R9: for a vocal clip the notes of 「お手本」 (WorkspaceView.singGuide) are drawn faintly as the other tracks' notes are; while
+     the song plays or records, the pitch of what comes in is a line on the pianoRollLive canvas (guideLine.ts). -->
 <script lang="ts">
   import { keepWidthsOf, labelsBesideMarkers } from "./rulerMarks";
   import { onDestroy, onMount, untrack } from "svelte";
@@ -43,6 +45,7 @@
   import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "./drums";
   import * as G from "./geom";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
+  import { addToTrail, emptyTrail, paintTrail, trailBox, type TrailPicture } from "./guideLine";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
     noteMarks,
@@ -188,12 +191,20 @@
   let ghostMade = new Map<number, G.Shown>();
   let ghostList: readonly G.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
+  /** Round 14 R9: the guide's track, for a vocal clip; its notes are drawn as the other tracks' are. */
+  const guideTrack = $derived.by(() => {
+    const id = current.state?.workspace.singGuide.track ?? null;
+    return voice.view !== null && !liveMode && id !== null ? (song.tracks.find((tr) => tr.id === id) ?? null) : null;
+  });
   const ghosts = $derived.by((): readonly G.Shown[] | null => {
     void ghostVersion;
-    if (!ghostView.on || drums || !(areaW > 0)) return null;
+    if (drums || !(areaW > 0)) return null;
+    const others = ghostView.on ? ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)) : [];
+    const tracks = guideTrack && !others.includes(guideTrack) ? [...others, guideTrack] : others;
+    if (tracks.length === 0) return null;
     const w = ghostWindow(ghostAt, ppt, areaW);
     const made = new Map<number, G.Shown>();
-    for (const clip of ghostClips(ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)), w.from, w.to)) {
+    for (const clip of ghostClips(tracks, w.from, w.to)) {
       const take = ghostTake(clip.takeId);
       if (take) made.set(clip.id, ghostShown(take, clip, ghostMade.get(clip.id)));
     }
@@ -697,6 +708,7 @@
   let voicePicture: VoicePicture | null = null;
   let rollMarks: Uint8Array | null = null;
   let livePicture: LivePicture | null = null;
+  let trailPicture: TrailPicture | null = null;
   let glowPicture: LivePicture | null = null;
   let sounding: number[] = [];
   const isSounding = (k: number) => sounding.includes(k);
@@ -747,7 +759,13 @@
         if (keysGeom.drum) markDrumNames(lit, rowKey);
       },
     },
-    live: { kind: "paint", paint: (out, box, ctx) => livePicture && paintLive(out, box, livePicture, ctx.dpr) },
+    live: {
+      kind: "paint",
+      paint: (out, box, ctx) => {
+        if (livePicture) paintLive(out, box, livePicture, ctx.dpr);
+        if (trailPicture) paintTrail(out, box, trailPicture, ctx.dpr);
+      },
+    },
     glow: { kind: "paint", paint: (out, box, ctx) => glowPicture && paintLive(out, box, glowPicture, ctx.dpr) },
   };
 
@@ -866,7 +884,27 @@
     ty: number;
   }
   let nowTick = $state(0);
+  // ---- The guide line (round 14 R9; guideLine.ts): the points of this pass, added in the frame loop ----
+  let trail = emptyTrail();
+  let trailVersion = $state(0);
+  const trailShown = $derived(transport.state !== "stopped" && !drums);
+  const trailAt = $derived.by(() => {
+    void trailVersion;
+    return trailShown ? trailBox(trail, g) : null;
+  });
+  /** The box of the live canvas: what is dragged or recorded, with the guide line when nothing moves the canvas. */
   const liveBox: LiveBox | null = $derived.by(() => {
+    const notes = notesLiveBox;
+    const line = trailAt;
+    if (!line || (notes && (notes.tx !== 0 || notes.ty !== 0))) return notes;
+    if (!notes) return { ...line, tx: 0, ty: 0 };
+    const left = Math.min(notes.left, line.left);
+    const top = Math.min(notes.top, line.top);
+    const right = Math.max(notes.left + notes.width, line.left + line.width);
+    const bottom = Math.max(notes.top + notes.height, line.top + line.height);
+    return { left, top, width: right - left, height: bottom - top, tx: 0, ty: 0 };
+  });
+  const notesLiveBox: LiveBox | null = $derived.by(() => {
     void dragVersion;
     const d = shownDrag;
     if (d && n && !liveMode) {
@@ -981,7 +1019,13 @@
     void dragVersion;
     const d = shownDrag;
     void nowTick;
+    void trailVersion;
     livePicture = box ? { g, sizes, left: box.left, top: box.top, ty: box.ty, areaH, notes: liveNotesOf(d) } : null;
+    const recording = transport.state === "recording" || transport.state === "countIn";
+    trailPicture =
+      box && trailAt && box.tx === 0 && box.ty === 0
+        ? { g, trail, left: box.left, top: box.top, color: recording ? "color.rec" : "color.accent.ink", thick: Math.round(metrics.px("line.mark") * metrics.dpr) }
+        : null;
     untrack(() => redraw("live"));
   });
 
@@ -1086,6 +1130,8 @@
 
   /** Nothing sounds (stopped): the keyboard column and the notes go back. */
   function quiet(): void {
+    trail = emptyTrail();
+    trailVersion += 1;
     soundFor = null;
     soundNow = [];
     setSounding([]);
@@ -1129,6 +1175,7 @@
       if (x !== prView.scrollTick * ppt) prView.scrollTick = x / ppt;
     }
     placeLine(tick);
+    if (!drums && addToTrail(trail, tel)) trailVersion += 1;
     const notes = liveMode ? null : n;
     soundingNotes(notes && notes.take, shown.clip, tick, soundScratch, notes?.maxLength);
     if (notes !== soundFor || !sameKeys(soundScratch, soundNow)) {

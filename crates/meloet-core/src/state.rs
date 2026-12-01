@@ -1269,15 +1269,20 @@ impl Model {
 
     /// What the analysis thread works: the bands while 「音の動きを見せる」 is on or the mixer
     /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open,
-    /// the pitch of the vocal track the input meter shows while 「チューナー」 is on.
+    /// the pitch of the vocal track the input meter shows while 「チューナー」 is on (and,
+    /// round 14 R9, while the piano roll is open and the song moves: the guide line).
     pub fn analysis_wants(&self) -> crate::analysis::Wants {
         let mixer = self.mixer_is_open();
+        let guide_line = self.play.is_moving() && self.bands.bottom_is_open(BottomBand::PianoRoll);
         crate::analysis::Wants {
             spectrum: self.spectrum || mixer,
             // The song's loudness is what a reference is made as loud as.
             loudness: mixer || self.reference_ready(),
-            tuner: self.tuner.then(|| self.play.shown_vocal()).flatten(),
+            tuner: (self.tuner || guide_line)
+                .then(|| self.play.shown_vocal())
+                .flatten(),
             reference: self.spectrum && self.reference_heard(),
+            tuner_x_us: self.latency_x_us(),
         }
     }
 
@@ -1826,6 +1831,7 @@ impl Model {
         self.play.sync_freeze(&mut effects);
         self.freeze_said();
         self.play.want_voice(&mut effects);
+        self.play.follow_retake(&mut effects);
         self.play.want_onsets(&mut effects);
         self.reference_follow(&mut effects);
         self.close_when_recorded(&mut effects);
@@ -3288,8 +3294,41 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 R9
+            Command::SetSingGuide { guide } => self.play.set_sing_guide(guide),
+            Command::OpenRetakeList { track } => self.play.open_retake_list(track),
+            Command::CloseRetakeList => self.play.close_retake_list(),
+            Command::RetakeLine { line, record } => {
+                self.retake_line(line, record, can_play, effects)
+            }
         }
         None
+    }
+
+    /// `Command::RetakeLine` (round 14 R9): the range and the place from the list, the list's
+    /// track selected, then play or record as the buttons do. A song that moves stops first
+    /// when it is to record, so that the recording starts where the list says.
+    fn retake_line(&mut self, line: u32, record: bool, can_play: bool, effects: &mut Vec<Effect>) {
+        let Some((track, from)) = self.play.retake_line(line) else {
+            return;
+        };
+        if record && self.play.is_moving() {
+            self.play.play_stop(can_play, effects);
+        }
+        let before = self.play.selected_vocal();
+        self.play.select_track(track.0, false);
+        self.no_input_if_vocal_selected(before);
+        self.play.locate(from, effects);
+        if record {
+            let input = self.open_input();
+            let setup = input.map(|i| (i, self.sound.record_format, self.latency_x_us()));
+            self.notice = self
+                .play
+                .record(can_play, setup, effects)
+                .or(self.notice.take());
+        } else if !self.play.is_moving() {
+            self.play.play_stop(can_play, effects);
+        }
     }
 
     // round 14 M5
@@ -3867,6 +3906,8 @@ impl Model {
                 compare: self.play.compare_view(),
                 mix_listen: self.play.mix_listen_view(),
                 eq_spectrum: self.eq_spectrum,
+                sing_guide: self.play.sing_guide_view(),
+                retake: self.play.retake_view(),
             },
             shelf: self.shelf_view(&library),
             library,

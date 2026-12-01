@@ -45,6 +45,8 @@ import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
 import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
 import { reduceHarmony } from "./fakeR2";
+import { fakeGuideTake, fakeRetakeLists, reduceRetake } from "./fakeR14R9";
+import type { RetakeView } from "./types";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
@@ -765,6 +767,8 @@ export function fakeState(): AppState {
       compare: null,
       mixListen: null,
       eqSpectrum: true,
+      singGuide: { choice: { kind: "auto" }, track: null },
+      retake: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -4240,6 +4244,55 @@ SCENES.r14R4 = {
   meters: QUIET,
 };
 
+// Round 14 R9: r13V5 with lyric lines on bars 5 to 8, the melody the voice sings in tune on 「5 シンセ」 over bars 5–8 (the
+// guide 「自動」 picks), and 「歌い直しリスト」 of 「6 歌」 open as Rust would list it (the card's three lines). The shot presses the
+// clip and E as r13V5 does: the guide's notes are drawn faintly behind the blobs.
+function retakeSong(s: AppState): void {
+  SCENES.r13V5!.setup(s);
+  const synth = s.song.tracks[4]!;
+  const take = fakeGuideTake(VOICE_CLIP + 8, (4 * BAR) / ((TPQ * FAKE_SONG_BPM) / 60), (TPQ * FAKE_SONG_BPM) / 60);
+  FAKE_TAKES.set(take.id, take);
+  synth.clips = [...synth.clips, { ...fakeClip(VOICE_CLIP + 9, "メロディ", 5, 9, 1, [take.id]) }].sort((a, b) => a.start - b.start);
+  s.timeline.lyrics = [
+    { id: 701, tick: 4 * BAR, text: "きみのこえが とどくまで" },
+    { id: 702, tick: 5 * BAR, text: "あしたのそらへ" },
+    { id: 703, tick: 6 * BAR, text: "ほら いま" },
+    { id: 704, tick: 7 * BAR, text: "うたうよ" },
+  ];
+  s.workspace.singGuide = { choice: { kind: "auto" }, track: synth.id };
+}
+SCENES.r14R9 = {
+  setup(s) {
+    retakeSong(s);
+    const list: RetakeView = {
+      track: VOCAL_TRACK_ID,
+      state: "ready",
+      sung: 4,
+      rows: [
+        { line: 701, start: 4 * BAR, end: 5 * BAR, bar: 5, text: "きみのこえが とどくまで", off: { tick: 4 * BAR + 2 * TPQ, key: 62, cents: -40 }, offMore: 0, late: null, lateMore: 0, clipped: 0 },
+        { line: 702, start: 5 * BAR, end: 6 * BAR, bar: 6, text: "あしたのそらへ", off: null, offMore: 0, late: { tick: 5 * BAR, key: 64, ms: 60 }, lateMore: 0, clipped: 0 },
+        { line: 703, start: 6 * BAR, end: 7 * BAR, bar: 7, text: "ほら いま", off: { tick: 6 * BAR + TPQ, key: 59, cents: 38 }, offMore: 1, late: null, lateMore: 0, clipped: 1 },
+      ],
+    };
+    fakeRetakeLists.set(VOCAL_TRACK_ID, list);
+    s.workspace.retake = list;
+  },
+  meters: QUIET,
+};
+// Round 14 R9: the guide line while the song plays: the piano roll on the clip of r13V5 (the shot presses it and E), the
+// listener moving from bar 5 and the input singing D4 −20 cents, heard 60 ms before each message.
+SCENES.r14R9Line = {
+  setup(s) {
+    retakeSong(s);
+    s.transport.state = "playing";
+  },
+  meters: {
+    ...QUIET,
+    mics: [{ track: VOCAL_TRACK_ID, peak: [0.3, 0.3], clipped: false, stereo: false, pitch: { note: 62, cents: -20 }, pitchAgoMs: 60 }],
+    position: { tick: 4 * BAR + TPQ, ticksPerUs: (TPQ * FAKE_SONG_BPM) / 60 / 1e6, state: "playing", countInBeatsLeft: 0, lap: 0 },
+  },
+};
+
 // Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {
@@ -5657,6 +5710,7 @@ export function encodeTelemetry(
       v.setUint8(p + 13, mic.pitch.note);
       v.setInt8(p + 14, mic.pitch.cents);
     }
+    v.setUint8(p + 15, mic.pitchAgoMs ?? 255);
   });
   for (let i = 0; i < trackCount; i++) {
     const [l, r] = m.tracks?.[i] ?? [0, 0];
@@ -7032,6 +7086,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceM7(state, command) ??
         reduceCompare(state, command) ??
         reduceMixListen(state, command) ??
+        reduceRetake(state, command) ??
         reduceEq(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??

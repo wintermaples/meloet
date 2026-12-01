@@ -24,6 +24,7 @@
   import ContextMenu from "./components/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
   import MixListenBox from "./components/mixer/MixListenBox.svelte";
+  import RetakeBox from "./components/retake/RetakeBox.svelte";
   import { mixSnapshotBoxUse } from "./components/mixer/mixSnapshots.svelte";
   import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
   import CompareBox from "./components/mixer/CompareBox.svelte";
@@ -159,6 +160,7 @@
 <FavoriteBox />
 <CompareBox />
 <MixListenBox />
+<RetakeBox />
 <Tip />
 <Surface />
 

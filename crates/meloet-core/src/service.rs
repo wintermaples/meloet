@@ -4697,9 +4697,10 @@ fn telemetry_loop(
             };
             let _ = tx.send(Msg::Input(too_loud, None));
         }
+        let sent_us = monotonic_us();
         let now = Telemetry {
             seq,
-            sent_ns: monotonic_us() * 1000,
+            sent_ns: sent_us * 1000,
             keys_low: shared.held.keys_low.load(Relaxed),
             keys_high: shared.held.keys_high.load(Relaxed),
             last_velocity: shared.held.last_velocity.load(Relaxed),
@@ -4719,10 +4720,11 @@ fn telemetry_loop(
                     said_loud = Some(Instant::now());
                     let _ = tx.send(Msg::Input(Input::MicClipped, None));
                 }
-                if let Some((track, pitch)) = readings.tuner()
+                if let (Some((track, pitch)), ago) = readings.tuner_heard(sent_us)
                     && let Some(mic) = mics.iter_mut().find(|m| m.track == track.0)
                 {
                     mic.pitch = pitch;
+                    mic.pitch_ago_ms = ago;
                 }
                 mics
             },

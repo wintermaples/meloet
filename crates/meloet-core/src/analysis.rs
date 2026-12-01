@@ -130,6 +130,19 @@ impl Readings {
         tuner_reading(self.tuner.load(Relaxed))
     }
 
+    /// Round 14 R9: the tuner's reading with how long before `now_us` (on the clock of the
+    /// output's `playback` times) its voice was sung, in ms; `None` for that when not known
+    /// or 255 ms or more.
+    pub fn tuner_heard(&self, now_us: u64) -> (TunerReading, Option<u8>) {
+        let word = self.tuner.load(Relaxed);
+        let reading = tuner_reading(word);
+        let pitched = reading.is_some_and(|(_, p)| p.is_some());
+        let stamp = word >> 48 & STAMP_MASK;
+        let ago = ((now_us / 1000) & STAMP_MASK).wrapping_sub(stamp) & STAMP_MASK;
+        let ago = (pitched && word >> 61 & 1 == 1 && ago < 255).then_some(ago as u8);
+        (reading, ago)
+    }
+
     /// Round 13 P3: the reference's 24 bands as `spectrum`, while they are worked.
     pub fn reference_spectrum(&self) -> Option<[u8; SPECTRUM_BANDS]> {
         (self.reference_on.load(Relaxed))
@@ -162,16 +175,23 @@ fn compare_word(serial: u32, hundredths: i16) -> u64 {
     1 << 63 | u64::from(hundredths as u16) << 32 | u64::from(serial)
 }
 
+/// Bits of the millisecond a reading was sung at (round 14 R9): it is read within 8 s.
+const STAMP_MASK: u64 = (1 << 13) - 1;
+
 /// A reading of the tuner in one word, so that the track and its pitch are read together:
 /// bit 63 a track is listened to, bits 0..32 its id, bit 62 a pitch was found, bits 32..40
-/// the note, bits 40..48 the cents.
-fn tuner_word(reading: TunerReading) -> u64 {
+/// the note, bits 40..48 the cents; round 14 R9: bit 61 bits 48..61 hold the millisecond
+/// (of `heard_us`, on the clock of the output's `playback` times) its voice was sung at.
+fn tuner_word(reading: TunerReading, heard_us: Option<f64>) -> u64 {
     let Some((track, pitch)) = reading else {
         return 0;
     };
     let mut word = 1 << 63 | u64::from(track.0);
     if let Some(p) = pitch {
         word |= 1 << 62 | u64::from(p.note) << 32 | u64::from(p.cents.to_le_bytes()[0]) << 40;
+        if let Some(us) = heard_us.filter(|us| *us >= 0.0) {
+            word |= 1 << 61 | ((us / 1000.0) as u64 & STAMP_MASK) << 48;
+        }
     }
     word
 }
@@ -199,6 +219,10 @@ pub struct Wants {
     // round 13 P3
     /// The reference's bands: its toggle is on and 「音の動きを見せる」 is.
     pub reference: bool,
+    // round 14 R9
+    /// How much later than captured the input is heard as sung (`HeardLine::x_us`): the
+    /// tuner's readings are placed with it.
+    pub tuner_x_us: i64,
 }
 
 enum Msg {
@@ -345,6 +369,7 @@ impl Side {
                     self.set_spectrum(wants.spectrum);
                     self.set_loudness(wants.loudness);
                     self.tuner.want(wants.tuner);
+                    self.tuner.set_x_us(wants.tuner_x_us);
                     self.set_reference(wants.reference);
                 }
                 Ok(Msg::Input(input)) => self.tuner.set_input(input),
@@ -588,7 +613,7 @@ impl Side {
             loudness.stop_hearing();
             self.write_loudness();
         }
-        let tuner = tuner_word(self.tuner.pump());
+        let tuner = tuner_word(self.tuner.pump(), self.tuner.heard_us());
         self.readings.tuner.store(tuner, Relaxed);
         self.pump_compare();
         self.pump_watch(frames);

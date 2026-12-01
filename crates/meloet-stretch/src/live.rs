@@ -56,6 +56,18 @@ impl LivePitch {
         self.sample_rate
     }
 
+    /// Round 14 R9: how many samples before the newest one a point is about (as
+    /// [`crate::track_pitch`] places its points): where its window looks, and the delay of
+    /// the low-pass.
+    pub fn lag_frames(&self) -> usize {
+        (self.yin.frame_len() - 1 - self.yin.centre()) * self.factor + self.taps.len() / 2
+    }
+
+    /// Samples from one point to the next.
+    pub fn hop_frames(&self) -> usize {
+        self.hop_low * self.factor
+    }
+
     /// What came before is let go of: the next window is all new samples.
     pub fn restart(&mut self) {
         self.input.fill(0.0);

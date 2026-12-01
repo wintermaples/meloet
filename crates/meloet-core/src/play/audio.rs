@@ -94,6 +94,7 @@ impl Play {
                 book.states = new;
                 if changed {
                     self.voice.files_changed();
+                    self.retake.files_changed();
                     self.warp.files_changed();
                 }
                 changed

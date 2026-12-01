@@ -180,3 +180,59 @@ fn the_voice_of_a_take_is_found_in_its_audio() {
         VoiceDone::GivenUp
     );
 }
+
+/// Round 14 R9: two sung phrases (0.5–1.0 s and 1.3–1.7 s of a file at 48 kHz), the first
+/// with five samples at the top and, later, two.
+struct Phrases;
+
+impl PcmFile for Phrases {
+    fn channels(&self) -> u8 {
+        1
+    }
+    fn frames(&self) -> u64 {
+        96_000
+    }
+    fn read(&mut self, frame: u64, out: &mut [f32]) -> io::Result<usize> {
+        let n = (out.len() as u64).min(96_000u64.saturating_sub(frame)) as usize;
+        for (i, s) in out[..n].iter_mut().enumerate() {
+            let f = frame + i as u64;
+            let t = f as f64 / 48_000.0;
+            let sung = (0.5..1.0).contains(&t) || (1.3..1.7).contains(&t);
+            *s = match f {
+                36_000..36_005 | 43_200..43_202 => 1.0,
+                _ if sung => ((TAU * 220.0 * t).sin() * 0.5) as f32,
+                _ => 0.0,
+            };
+        }
+        Ok(n)
+    }
+}
+
+struct PhraseStore;
+
+impl PcmStore for PhraseStore {
+    fn open(&self, _: &[u8; 16], _: u32) -> Option<Box<dyn PcmFile>> {
+        Some(Box::new(Phrases))
+    }
+}
+
+#[test]
+fn the_words_and_the_clipped_places_are_found_with_the_pitch() {
+    let ask = VoiceAsk {
+        key: VoiceKey {
+            uid: [3; 16],
+            first_frame: 0,
+            frames: 96_000,
+        },
+        source_rate: 48_000,
+        sample_rate: 48_000,
+    };
+    let VoiceDone::Found(voice) = listen(&PhraseStore, &ask, &AtomicBool::new(false)) else {
+        panic!("not found");
+    };
+    assert_eq!(voice.clipped, vec![36_000]);
+    assert_eq!(voice.words.len(), 2, "{:?}", voice.words);
+    for (&(a, b), (from, to)) in voice.words.iter().zip([(24_000, 48_000), (62_400, 81_600)]) {
+        assert!(a.abs_diff(from) <= 480 && b.abs_diff(to) <= 960, "{a}..{b}");
+    }
+}

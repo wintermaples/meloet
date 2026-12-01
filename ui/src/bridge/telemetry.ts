@@ -11,7 +11,7 @@ export const TELEMETRY_HEADER_LEN = 124;
 export const TELEMETRY_NO_VALUE = -32768;
 /** E7: the bars of `spectrum`, low to high. */
 export const SPECTRUM_BANDS = 24;
-/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and a spare byte. */
+/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and how long ago that was sung (round 14 R9). */
 export const TELEMETRY_MIC_LEN = 16;
 const HEADER_LEN = TELEMETRY_HEADER_LEN;
 const STATES: readonly TransportState[] = ["stopped", "countIn", "playing", "recording"];
@@ -47,6 +47,11 @@ export interface MicMeter {
    * (−50..50). Only on the track the input meter shows, while the tuner is on and a pitch is found; else null.
    */
   pitch: MicPitch | null;
+  /**
+   * Round 14 R9: how long before `sentUs` the voice of `pitch` was sung, against the song as it was heard then, in ms;
+   * left out when not known. The guide line puts the point at `position.tick − pitchAgoMs × 1000 × position.ticksPerUs`.
+   */
+  pitchAgoMs?: number;
 }
 
 export interface MicPitch {
@@ -150,6 +155,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
       clipped: (micFlags & 1) !== 0,
       stereo: (micFlags & 2) !== 0,
       pitch: (micFlags & 4) !== 0 ? { note: view.getUint8(p + 13), cents: view.getInt8(p + 14) } : null,
+      pitchAgoMs: view.getUint8(p + 15) === 255 ? undefined : view.getUint8(p + 15),
     });
   }
   const folderPeaks = new Float32Array(2 * folderCount);

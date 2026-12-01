@@ -3288,6 +3288,21 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 R8
+            Command::CompareTake { clip, number } => {
+                self.play.compare_take(clip, number);
+            }
+            Command::TakeFromTake {
+                take,
+                other,
+                mine,
+                theirs,
+            } => self
+                .play
+                .take_from_take(take, other, &mine, &theirs, effects),
+            Command::MedianTake { take, numbers } => {
+                self.play.median_take(take, &numbers, effects);
+            }
         }
         None
     }

@@ -1667,6 +1667,20 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             a.strip_place(strip),
         ),
+        // round 14 R8
+        StepKind::TakeFromTake { clip, count: n } => {
+            (StepName::TakeFromTake, notes(clip, n), piano_roll)
+        }
+        StepKind::MedianTake { clip, .. } => (
+            StepName::MedianTake,
+            match a.after.clip(clip) {
+                Some((_, c)) => StepWhat::Take {
+                    number: count(c.active + 1),
+                },
+                None => StepWhat::None,
+            },
+            a.clip_track(clip),
+        ),
     }
 }
 

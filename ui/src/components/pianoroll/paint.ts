@@ -18,6 +18,7 @@ import type { Drag } from "./drag";
 import { draggedVelocity } from "./drag";
 import { eachNoteIn, keyToY, movedFrom, noteEnd, noteStart, rowColor, rowsShown, velocityStrength, type RollGeom, type Shown } from "./geom";
 import { paintGhosts, type GhostPicture } from "./ghosts";
+import { goingColor, paintComing, type NoteDiff } from "./noteDiff";
 import type { ChordRows } from "../timeline/chordLane";
 
 /** Sizes (CSS px, with the scale applied). */
@@ -60,6 +61,10 @@ export interface RollPicture {
   row?: number | null;
   /** Round 14 E7: the chords of the 「コード」 lane; the rows of each one's notes are lit over its span. */
   chords?: readonly ChordRows[] | null;
+  /** Round 14 R8: notes of the shown take that go (drawn faint) and notes that come (frames over the notes); noteDiff.ts. */
+  diff?: NoteDiff | null;
+  /** The picked notes that come (`NoteDiff.ids`). */
+  picked?: ReadonlySet<number> | null;
 }
 
 const FRAME: ColorName = "color.gray.7";
@@ -181,6 +186,24 @@ function face(out: Batch, x0: number, y0: number, x1: number, y1: number, look: 
   if (typeof look === "number" || look === "selected") frame(out, x0, y0, x1, y1, "color.accent.ink");
 }
 
+/** The face and frame of an ordinary note that goes (round 14 R8): its colors at the strength of `goingColor`. */
+function goingFace(out: Batch, x0: number, y0: number, x1: number, y1: number, velocity: number): void {
+  out.rect(x0, y0, x1, y1, goingColor(lookFill(velocity)));
+  const c = goingColor(rgb("color.accent.ink"));
+  out.rect(x0, y0, x1, y0 + HAIR, c);
+  out.rect(x0, y1 - HAIR, x1, y1, c);
+  out.rect(x0, y0, x0 + HAIR, y1, c);
+  out.rect(x1 - HAIR, y0, x1, y1, c);
+}
+
+/** A note that goes, in the place `paintNote` gives it. */
+function paintGoingNote(out: Batch, x0: number, x1: number, y: number, h: number, edge: number, velocity: number): void {
+  const a = Math.round(x0) + HAIR;
+  const b = Math.max(a + HAIR, Math.round(x1) - HAIR);
+  goingFace(out, a, y, b, y + h, velocity);
+  out.rect(a, y, Math.min(b, a + edge), y + h, goingColor(rgb("color.gray.10")));
+}
+
 /** One note. x0 and x1 are the positions of the start and end lines (pixels). Drawn leaving the line's 1px free. */
 export function paintNote(out: Batch, x0: number, x1: number, y: number, h: number, edge: number, look: NoteLook): void {
   const a = Math.round(x0) + HAIR;
@@ -238,7 +261,8 @@ function paintDrumRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Array |
       const q = square(noteStart(n, i), key);
       if (q.y0 > box.y1 || q.y1 < box.y0) return;
       const look: NoteLook = mark === 4 ? FRAME : mark === 3 || (sel && sel[i]) ? "selected" : n.take.velocities[i]!;
-      face(out, q.x0, q.y0, q.x1, q.y1, look);
+      if (typeof look === "number" && p.diff?.goes?.[i]) goingFace(out, q.x0, q.y0, q.x1, q.y1, look);
+      else face(out, q.x0, q.y0, q.x1, q.y1, look);
     });
   }
   if (n && p.origin) {
@@ -256,6 +280,13 @@ function paintDrumRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Array |
       const q = square(noteStart(n, i), n.take.keys[i]!);
       frame(out, q.x0, q.y0, q.x1, q.y1, "color.accent.ink");
     }
+  }
+  if (n && p.diff) {
+    paintComing(out, p.diff, p.picked ?? null, from, to, (start, _end, key) => {
+      if (!shownKey(key)) return null;
+      const q = square(start, key);
+      return q.y0 > box.y1 || q.y1 < box.y0 ? null : q;
+    });
   }
   if (p.live) {
     for (const l of p.live) {
@@ -340,7 +371,8 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
         return;
       }
       const look: NoteLook = mark === 4 ? FRAME : mark === 3 || (sel && sel[i]) ? "selected" : n.take.velocities[i]!;
-      paintNote(out, x0, x1, y, noteH, edge, look);
+      if (typeof look === "number" && p.diff?.goes?.[i]) paintGoingNote(out, x0, x1, y, noteH, edge, look);
+      else paintNote(out, x0, x1, y, noteH, edge, look);
     });
   }
 
@@ -357,6 +389,15 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
   }
 
   if (n) for (const i of moving) noteFrame(X(noteStart(n, i)), X(noteEnd(n, i)), rowTop(n.take.keys[i]!), "color.accent.ink");
+
+  if (n && p.diff) {
+    paintComing(out, p.diff, p.picked ?? null, from, to, (start, end, key) => {
+      const y = rowTop(key);
+      if (y > box.y1 || y + rowH < box.y0) return null;
+      const a = Math.round(X(start)) + HAIR;
+      return { x0: a, y0: y, x1: Math.max(a + 2 * HAIR, Math.round(X(end)) - HAIR), y1: y + noteH };
+    });
+  }
 
   if (p.live) {
     for (const l of p.live) {

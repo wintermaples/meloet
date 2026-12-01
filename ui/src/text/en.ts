@@ -1096,6 +1096,15 @@ export const enTexts: Record<TextKey, EnText> = {
   "pr.ghost": "Show other tracks",
   "pr.ghostTracks": "Tracks to show",
   "pr.ghostDrums": "Other tracks cannot be shown on a drum track.",
+  "takes.takeThese": "Take these",
+  "takes.median": "Take the middle…",
+  "takes.compare": "Compare with take {take}",
+  "takes.differ": "{count} notes differ",
+  "takes.differTip": "A white frame is a note only take {take} has, a dashed frame a note at another place, a faint note one only this take has.",
+  "takes.compareWith": "Take to compare with",
+  "takes.takeTheseTip": "Puts the notes of the compared take into this take, only where you select. Select notes or white frames first.",
+  "takes.medianHeading": "Takes for the middle",
+  "takes.medianMake": "Make from {count} takes",
   "pr.noteList": "Note list",
   "pr.selectedNotes": "Selected notes",
   "voice.flatten": "Flatten wobble",
@@ -2322,6 +2331,8 @@ export const enStepNames: Record<StepName["kind"], string> = {
   moveEqBand: "Move band {band} of the {effect}",
   addEqBand: "Add band {band} to the {effect}",
   removeEqBand: "Remove band {band} of the {effect}",
+  takeFromTake: "Take from another take",
+  medianTake: "Take the middle of takes",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

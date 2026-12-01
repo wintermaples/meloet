@@ -908,6 +908,18 @@ pub enum StepKind {
         slot: usize,
         band: u32,
     },
+    // round 14 R8
+    /// 「こちらをもらう」: `count` notes of the shown take of `clip` came from another of its
+    /// takes, or went as that take has none there.
+    TakeFromTake {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「真ん中をとる」: a new take of `clip`, made of `takes` of its takes.
+    MedianTake {
+        clip: ClipId,
+        takes: usize,
+    },
 }
 
 #[derive(Debug, Clone)]

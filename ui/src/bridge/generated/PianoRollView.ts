@@ -5,6 +5,7 @@ import type { MusicalScale } from "./MusicalScale";
 import type { PatternSampleView } from "./PatternSampleView";
 import type { PatternView } from "./PatternView";
 import type { QuantizeSettings } from "./QuantizeSettings";
+import type { TakeCompareView } from "./TakeCompareView";
 import type { VoiceView } from "./VoiceView";
 
 /**
@@ -47,4 +48,8 @@ voice: VoiceView | null,
 /**
  * W4 「1 音ずつ」 is on (`Command::SetStepInput`).
  */
-stepInput: boolean, };
+stepInput: boolean, 
+/**
+ * The take the shown take is compared with (`Command::CompareTake`), and what differs.
+ */
+compare: TakeCompareView | null, };

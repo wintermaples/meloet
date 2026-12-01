@@ -43,6 +43,8 @@
   import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "./drums";
   import * as G from "./geom";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
+  import { comingAt, comingInBox, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
+  import { pickedComing, setPickedComing } from "./takeCompare.svelte";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
     noteMarks,
@@ -202,6 +204,19 @@
     if (list.length !== ghostList.length || list.some((s, i) => s !== ghostList[i])) ghostList = list;
     return ghostList;
   });
+
+  // ---- 「テイク N とくらべる」 (round 14 R8; noteDiff.ts): the other take is fetched once, the pairing is Rust's (`pianoRoll.compare`) ----
+
+  const diff = $derived.by((): NoteDiff | null => {
+    void ghostVersion;
+    const c = pr.compare;
+    const clip = shown.clip;
+    if (!c || !n || !clip || liveMode || pr.take !== n.take.id || clip.takeId !== n.take.id) return null;
+    const other = ghostTake(c.other);
+    return other ? diffOfTakes(c, G.noteCount(n), other, clip) : null;
+  });
+  const pickedIds = $derived(diff ? pickedComing(pr) : []);
+  const pickedSet = $derived(pickedIds.length > 0 ? new Set(pickedIds) : null);
 
   // ---- Notes being recorded ----
 
@@ -512,6 +527,19 @@
     pending = null;
     const p = at(e);
     clearShadow();
+    // A note that comes (round 14 R8) is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
+    // A press on a note of the shown take alone lets go of them, as it does of the other selected notes.
+    if (where === "notes" && diff && !busy && prView.tool === "select") {
+      const mods = modsOf(e);
+      const more = mods.shift || mods.mod;
+      const id = G.hitNote(n, g, p.x, p.y, 0) ? null : comingAt(diff, g, p.x, p.y);
+      if (id !== null) {
+        setPickedComing(pr, more ? togglePicked(pickedIds, id) : [id]);
+        if (!more && selectedRanges.length > 0) void send({ type: "clearNoteSelection" });
+        return;
+      }
+      if (!more && G.hitNote(n, g, p.x, p.y, 0)) setPickedComing(pr, []);
+    }
     if (where === "notes") drag.down(p.x, p.y, modsOf(e));
     else {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -559,6 +587,11 @@
     }
     if (!drag.drag) return;
     const was = drag.drag;
+    // The box picks the notes that come too (round 14 R8); a press on nothing lets go of them.
+    if (diff && was.kind === "box") {
+      const inBox = was.press.moved ? comingInBox(diff, g, was.press.x, was.press.y, was.x, was.y) : [];
+      setPickedComing(pr, was.add ? [...pickedIds, ...inBox] : inBox);
+    }
     lastSent = null;
     const command = drag.up();
     if (command && lastSent) {
@@ -811,6 +844,8 @@
       ghosts: ghosts && { notes: ghosts, playTick: untrack(() => shownTick(transport, current.telemetry, null)) },
       row: untrack(() => rowKey),
       chords: drums ? null : chordRows(timeline.chords.chords, -Infinity, Infinity),
+      diff,
+      picked: pickedSet,
     };
     rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);
     untrack(() => {

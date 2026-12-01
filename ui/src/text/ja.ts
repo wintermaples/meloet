@@ -3767,6 +3767,44 @@ export const texts = {
   "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
   // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
   "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
+  // round 14 E1: the name on the proposal card (「型 ▾」).
+  "inspector.groove": e("型", "user:2026-11-29"),
+  // round 14 E1 (to ask)
+  "inspector.grooveVelocity": e("強さも寄せる", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "inspector.grooveExtract": e("ノリを取り出す", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "inspector.grooveDelete": e("このノリを消す", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "groove.none": e("なし", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "groove.builtin.swing16Light": e("ハネる 16 分 ・ 軽め", "builder:2026-12-01"),
+  // round 14 E1: the names on the proposal card.
+  "groove.builtin.swing16": e("ハネる 16 分", "user:2026-11-29"),
+  // round 14 E1 (to ask)
+  "groove.builtin.swing16Heavy": e("ハネる 16 分 ・ 強め", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "groove.builtin.swing8": e("ハネる 8 分", "builder:2026-12-01"),
+  "groove.builtin.laidBack": e("後ろノリ", "user:2026-11-29"),
+  "groove.builtin.pushed": e("前のめり", "user:2026-11-29"),
+  // round 14 E1 (to ask): the heading over the grooves taken out of clips.
+  "groove.stored": e("取り出したノリ", "builder:2026-12-01"),
+  // round 14 E1: the name on the proposal card.
+  "groove.parent": e("ノリの親", "user:2026-11-29"),
+  // round 14 E1 (to ask)
+  "menu.extractGroove": e("ノリを取り出す", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "menu.grooveParent": e("ノリの親にする", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "msg.grooveTaken": e("「{name}」のノリを取り出しました", "builder:2026-12-01", { name: "ドラム" }),
+  // round 14 E1 (to ask)
+  "msg.grooveNotTaken.noHits": e("ノートや音の頭が見つからなかったので、ノリを取り出せませんでした", "builder:2026-12-01"),
+  // round 14 E1 (to ask)
+  "msg.grooveNotTaken.full": e("取り出したノリは {max} 個まで残せます", "builder:2026-12-01", { max: "32" }),
+  // round 14 E1 (to ask)
+  "msg.grooveNotTaken.unreadable": e("音が読めなかったので、ノリを取り出せませんでした", "builder:2026-12-01"),
+  // round 14 E1 (to ask): the step name when the mark is taken off (`setGrooveParent` is the name when it is put on).
+  "history.grooveParentOff": e("ノリの親をやめる", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3972,6 +4010,10 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   addEqBand: e("{effect}に「帯域 {band}」を足す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
   // round 14 M5 (to ask)
   removeEqBand: e("{effect}の「帯域 {band}」を外す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
+  // round 14 E1 (to ask)
+  extractGroove: e("ノリを取り出す", "builder:2026-12-01"),
+  deleteGroove: e("取り出したノリを消す", "builder:2026-12-01"),
+  setGrooveParent: e("ノリの親にする", "builder:2026-12-01"),
 };
 
 export interface Term {

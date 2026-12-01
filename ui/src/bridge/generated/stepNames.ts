@@ -177,5 +177,8 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "setSectionColor",
   "moveEqBand",
   "addEqBand",
-  "removeEqBand"
+  "removeEqBand",
+  "extractGroove",
+  "deleteGroove",
+  "setGrooveParent"
 ];

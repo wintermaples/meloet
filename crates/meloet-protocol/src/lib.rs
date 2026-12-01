@@ -76,6 +76,8 @@ mod r14_e4;
 mod r14_k1;
 // round 14 M5
 mod r14_m5;
+// round 14 E1
+mod r14_e1;
 
 use serde::{Deserialize, Serialize};
 
@@ -140,6 +142,7 @@ pub use r13_v5::{
     VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
 };
 pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
+pub use r14_e1::{GROOVES_MAX, GrooveChoice, GrooveRefused, GrooveView, GroovesView};
 pub use r14_e2::{
     AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
     SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
@@ -2667,6 +2670,30 @@ pub enum Command {
     SetEqSpectrum {
         on: bool,
     },
+    // round 14 E1 (`crate::r14_e1`): grooves.
+    /// 「型」 and 「強さも寄せる」 of the quantize panel: what the next `Quantize` pulls
+    /// toward. Not a step; kept with the song like `SetQuantize`. A choice that names nothing
+    /// is dropped.
+    SetGroove {
+        choice: GrooveChoice,
+        velocity: bool,
+    },
+    /// 「ノリを取り出す」: the groove of `clip` (the notes of a keys clip, the onsets of a
+    /// vocal clip's audio, which are listened for first) is kept in the song under the
+    /// clip's name, on the grid of the quantize panel, and becomes the chosen 「型」. One
+    /// step; `StatusMessage::GrooveTaken` or `GrooveNotTaken` says how it went.
+    ExtractGroove {
+        clip: u32,
+    },
+    /// A kept groove leaves the song (`GrooveView::id`). One step.
+    DeleteGroove {
+        id: u32,
+    },
+    /// 「ノリの親にする」: `track` gets the mark (and the track that had it loses it), `None`
+    /// takes it off. One step.
+    SetGrooveParent {
+        track: Option<u32>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3874,6 +3901,9 @@ pub struct PianoRollView {
     // round 13 W4
     /// W4 「1 音ずつ」 is on (`Command::SetStepInput`).
     pub step_input: bool,
+    // round 14 E1
+    /// 「型」 of the quantize panel, the grooves to choose from, and 「ノリの親」.
+    pub grooves: GroovesView,
 }
 
 /// `[start, end)`.
@@ -5336,6 +5366,15 @@ pub enum StatusMessage {
     },
     /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
     SamplerNoBeat,
+    // round 14 E1
+    /// `Command::ExtractGroove` kept the groove `name`.
+    GrooveTaken {
+        name: String,
+    },
+    /// `Command::ExtractGroove` kept nothing.
+    GrooveNotTaken {
+        why: GrooveRefused,
+    },
 }
 
 /// The selected notes of the piano roll, for the status line.

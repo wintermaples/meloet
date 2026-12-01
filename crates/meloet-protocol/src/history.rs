@@ -406,6 +406,16 @@ pub enum StepName {
     RemoveEqBand {
         band: u8,
     },
+    // round 14 E1
+    /// `Command::ExtractGroove`; 「（何を）」 the groove's name.
+    ExtractGroove,
+    /// `Command::DeleteGroove`; 「（何を）」 the groove's name.
+    DeleteGroove,
+    /// `Command::SetGrooveParent`: the track got the mark (`on`) or lost it; 「（何を）」
+    /// the track.
+    SetGrooveParent {
+        on: bool,
+    },
 }
 
 impl StepName {
@@ -597,6 +607,9 @@ impl StepName {
             MoveEqBand { band: 2 },
             AddEqBand { band: 4 },
             RemoveEqBand { band: 4 },
+            ExtractGroove,
+            DeleteGroove,
+            SetGrooveParent { on: true },
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -775,7 +788,10 @@ impl StepName {
                 | SetSectionColor
                 | MoveEqBand { .. }
                 | AddEqBand { .. }
-                | RemoveEqBand { .. } => {}
+                | RemoveEqBand { .. }
+                | ExtractGroove
+                | DeleteGroove
+                | SetGrooveParent { .. } => {}
             }
         }
         all

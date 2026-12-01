@@ -908,6 +908,20 @@ pub enum StepKind {
         slot: usize,
         band: u32,
     },
+    // round 14 E1
+    /// 「ノリを取り出す」: a groove kept in the song, at `index` in the `Doc` after the step.
+    ExtractGroove {
+        index: usize,
+    },
+    /// A kept groove gone: `index` in the `Doc` before the step.
+    DeleteGroove {
+        index: usize,
+    },
+    /// 「ノリの親」: `track` got the mark (`on`) or lost it.
+    SetGrooveParent {
+        track: TrackId,
+        on: bool,
+    },
 }
 
 #[derive(Debug, Clone)]

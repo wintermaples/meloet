@@ -40,7 +40,7 @@
   import { stripName } from "./mixer/stripName";
   import { paramName, valueText } from "./params/paramRows";
   import { paramUi } from "./params/paramUi.svelte";
-  import { EFFECT_PARAMS, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
+  import { EFFECT_PARAMS, GROOVES_MAX, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
   import WindowMark from "./WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
   import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "./pianoroll/drums";
@@ -880,6 +880,11 @@
         return plain("msg.samplerUnreadable", { name: m.name });
       case "samplerNoBeat":
         return plain("msg.samplerNoBeat");
+      // round 14 E1
+      case "grooveTaken":
+        return plain("msg.grooveTaken", { name: m.name });
+      case "grooveNotTaken":
+        return plain(`msg.grooveNotTaken.${m.why}`, { max: GROOVES_MAX });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

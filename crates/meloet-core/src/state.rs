@@ -1827,6 +1827,10 @@ impl Model {
         self.freeze_said();
         self.play.want_voice(&mut effects);
         self.play.want_onsets(&mut effects);
+        self.play.groove_follow(&mut effects);
+        if let Some(n) = self.play.take_groove_notice() {
+            self.notice = Some(n);
+        }
         self.reference_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
@@ -3288,6 +3292,11 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 E1
+            Command::SetGroove { choice, velocity } => self.play.set_groove(choice, velocity),
+            Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
+            Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
+            Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
         }
         None
     }

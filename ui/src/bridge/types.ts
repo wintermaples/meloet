@@ -385,3 +385,10 @@ export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } fro
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
+// Round 14 E1
+export type { GrooveChoice } from "./generated/GrooveChoice";
+export type { GrooveRefused } from "./generated/GrooveRefused";
+export type { GrooveView } from "./generated/GrooveView";
+export type { GroovesView } from "./generated/GroovesView";
+/** The same number as `GROOVES_MAX` in crates/meloet-protocol/src/r14_e1.rs. */
+export const GROOVES_MAX = 32;

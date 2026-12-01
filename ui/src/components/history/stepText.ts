@@ -82,6 +82,9 @@ export function stepNameText(name: StepName): string {
     case "addEqBand":
     case "removeEqBand":
       return fill(text, { effect: t("effect.eq4"), band: name.band + 1 });
+    // round 14 E1
+    case "setGrooveParent":
+      return name.on ? text : t("history.grooveParentOff");
     default:
       return text;
   }

@@ -152,7 +152,7 @@ describe("selected notes (right panel of mock A-PianoRoll)", () => {
     expect(body).toContain("強さ 75 %");
     expect(body).toContain("スウィング 0 %");
     expect(body).toContain("そろえる所 はじまり");
-    const buttons = qa(".buttons .m-btn");
+    const buttons = qa('[data-test="quantize-apply"], [data-test="quantize-restore"]');
     expect(buttons.map(text)).toEqual(["かけなおすQ", "もとの位置へ戻す"]);
     expect(text(q('[data-test="quantize-key"]'))).toBe("Q");
     expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual(["false", "false"]);

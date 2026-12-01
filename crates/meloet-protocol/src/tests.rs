@@ -348,6 +348,7 @@ pub(super) fn sample_state() -> AppState {
             }),
             voice: None,
             step_input: false,
+            grooves: GroovesView::default(),
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -1716,7 +1717,9 @@ fn state_json_is_camel_case_and_round_trips() {
                "clipboardNotes": 0,
                "patterns": [{"id": "eightBeat", "group": "basic", "bars": 1}],
                "patternSample": {"id": "eightBeat", "playing": null},
-               "voice": null, "stepInput": false})
+               "voice": null, "stepInput": false,
+               "grooves": {"choice": {"kind": "grid"}, "velocity": false, "builtin": [],
+                           "stored": [], "parent": null}})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],
@@ -4188,7 +4191,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 175);
+    assert_eq!(kinds.len(), 178);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

@@ -11,6 +11,7 @@ use crate::automation::{AutoTarget, Lane};
 use crate::chords::ChordLane;
 use crate::chunked::ChunkedVec;
 use crate::folders::{Folder, FolderId};
+use crate::groove::GrooveBook;
 use crate::knobs::SoundKnobs;
 use crate::lyrics::Lyric;
 use crate::mix_snapshots::MixSnapshot;
@@ -407,6 +408,9 @@ pub struct Doc {
     // round 14 M10
     /// The mixes kept under a name, in the order they were made (`crate::mix_snapshots`).
     pub mix_snapshots: Arc<Vec<MixSnapshot>>,
+    // round 14 E1
+    /// The grooves kept in the song and the track marked 「ノリの親」 (`crate::groove`).
+    pub grooves: Arc<GrooveBook>,
 }
 
 impl Doc {
@@ -454,6 +458,7 @@ impl Doc {
             chords: Arc::default(),
             frozen: Arc::default(),
             mix_snapshots: Arc::default(),
+            grooves: Arc::default(),
         }
     }
 

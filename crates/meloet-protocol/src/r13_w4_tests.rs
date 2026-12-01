@@ -52,6 +52,7 @@ fn the_switch_is_in_the_piano_roll_view() {
         pattern_sample: None,
         voice: None,
         step_input: true,
+        grooves: GroovesView::default(),
     };
     let json = serde_json::to_value(&view).unwrap();
     assert_eq!(json["stepInput"], json!(true));

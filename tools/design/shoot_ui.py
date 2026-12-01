@@ -99,6 +99,9 @@ BOARDS = {
     "inspectorBulk": "A-PianoRoll",
     # Round 13 W5: 「ノートを加工する」 (the spec has no board for it).
     "r13W5": None,
+    # Round 14 E1: 「型」 of the quantize panel, and its list (the spec has no board for it).
+    "r14E1": None,
+    "r14E1Menu": None,
     "ccList": "R5-Lists",
     "ccListFolded": "R5-Lists",
     "masterTip125": "F-PR150",
@@ -966,6 +969,8 @@ CLICKS = {
     "inspectorBulk": ("pianoRoll", ('[data-test="inspector-same-length"]', '[data-test="inspector-velocity-all"]')),
     # Round 13 W5: 「ノートを加工する」 opened.
     "r13W5": ("r13W5", '[data-test="inspector-shape-notes"]'),
+    # Round 14 E1: the list of 「型」 opened.
+    "r14E1Menu": ("r14E1", '[data-test="quantize-groove"]'),
     # P6 (round 12): the list of 「進行から並べる ▾」.
     "progressionMenu": ("pianoRoll", '[data-test="pr-progression-open"]'),
     # 「CC の一覧」 opened (R5-Lists).
@@ -1226,6 +1231,8 @@ ONLY = {
     "ccOtherMenu": [(1920, 1080, 100)],
     "inspectorBulk": [(1280, 800, 100), (1920, 1080, 125)],
     "r13W5": [(1280, 800, 100), (1920, 1080, 125)],
+    "r14E1": [(1280, 800, 100)],
+    "r14E1Menu": [(1280, 800, 100)],
     "ccList": [(1280, 800, 100)],
     "ccListFolded": [(1280, 800, 100)],
     "masterTip125": [(1280, 800, 125)],

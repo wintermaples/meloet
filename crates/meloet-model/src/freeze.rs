@@ -120,6 +120,7 @@ pub fn sound_doc(song: &Doc, track: TrackId) -> Option<Doc> {
         chords: Arc::default(),
         frozen: Arc::default(),
         mix_snapshots: Arc::default(),
+        grooves: Arc::default(),
     })
 }
 

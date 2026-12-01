@@ -1667,7 +1667,29 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             a.strip_place(strip),
         ),
+        // round 14 E1
+        StepKind::ExtractGroove { index } => (
+            StepName::ExtractGroove,
+            named(groove_name(a.after, index)),
+            None,
+        ),
+        StepKind::DeleteGroove { index } => (
+            StepName::DeleteGroove,
+            named(groove_name(a.before, index)),
+            None,
+        ),
+        StepKind::SetGrooveParent { track, on } => (
+            StepName::SetGrooveParent { on },
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
     }
+}
+
+fn groove_name(doc: &Doc, index: usize) -> Option<String> {
+    doc.grooves.stored.get(index).map(|g| g.name.clone())
 }
 
 fn snapshot_name(doc: &Doc, index: usize) -> Option<String> {

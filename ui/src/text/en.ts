@@ -2143,6 +2143,26 @@ export const enTexts: Record<TextKey, EnText> = {
   "eq.hint": "Drag a point to move it",
   "eq.removeBand": "Remove the band",
   "eq.graph": "The EQ's line. Drag a point to move it, turn the wheel to change its width. Double-click an empty place to add a band",
+  "inspector.groove": "Groove",
+  "inspector.grooveVelocity": "Velocity too",
+  "inspector.grooveExtract": "Take the groove",
+  "inspector.grooveDelete": "Delete this groove",
+  "groove.none": "None",
+  "groove.builtin.swing16Light": "Swung 16ths · light",
+  "groove.builtin.swing16": "Swung 16ths",
+  "groove.builtin.swing16Heavy": "Swung 16ths · heavy",
+  "groove.builtin.swing8": "Swung 8ths",
+  "groove.builtin.laidBack": "Laid back",
+  "groove.builtin.pushed": "Pushed",
+  "groove.stored": "Grooves taken from clips",
+  "groove.parent": "Groove parent",
+  "menu.extractGroove": "Take the groove",
+  "menu.grooveParent": "Make it the groove parent",
+  "msg.grooveTaken": "Took the groove of “{name}”",
+  "msg.grooveNotTaken.noHits": "No notes or onsets were found, so no groove was taken",
+  "msg.grooveNotTaken.full": "A song keeps up to {max} grooves",
+  "msg.grooveNotTaken.unreadable": "The audio could not be read, so no groove was taken",
+  "history.grooveParentOff": "Stop being the groove parent",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2322,6 +2342,9 @@ export const enStepNames: Record<StepName["kind"], string> = {
   moveEqBand: "Move band {band} of the {effect}",
   addEqBand: "Add band {band} to the {effect}",
   removeEqBand: "Remove band {band} of the {effect}",
+  extractGroove: "Take the groove",
+  deleteGroove: "Delete a kept groove",
+  setGrooveParent: "Make it the groove parent",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

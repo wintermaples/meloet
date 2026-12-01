@@ -1,6 +1,7 @@
 //! The piano roll's settings: grid, scale and quantize. Kept in the `Session`, so undo leaves
 //! them alone, and saved with the song.
 
+use crate::groove::GrooveChoice;
 use crate::tempo_map::TempoMap;
 use crate::time::Meter;
 
@@ -174,6 +175,10 @@ pub struct QuantizeSettings {
     /// Percent, 0..=100.
     swing: u8,
     pub align: QuantizeAlign,
+    /// Round 14 E1, 「型」: what the notes are pulled toward in place of the grid.
+    pub groove: GrooveChoice,
+    /// With a groove: the velocities are pulled toward it too, by the strength.
+    pub groove_velocity: bool,
 }
 
 impl QuantizeSettings {
@@ -183,7 +188,17 @@ impl QuantizeSettings {
             strength,
             swing,
             align,
+            groove: GrooveChoice::Grid,
+            groove_velocity: false,
         })
+    }
+
+    pub fn with_groove(self, groove: GrooveChoice, velocity: bool) -> Self {
+        QuantizeSettings {
+            groove,
+            groove_velocity: velocity,
+            ..self
+        }
     }
 
     pub fn strength(self) -> u8 {
@@ -202,6 +217,8 @@ impl Default for QuantizeSettings {
             strength: 100,
             swing: 0,
             align: QuantizeAlign::Start,
+            groove: GrooveChoice::Grid,
+            groove_velocity: false,
         }
     }
 }

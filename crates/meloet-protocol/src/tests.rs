@@ -257,6 +257,10 @@ pub(super) fn sample_state() -> AppState {
             punch_on: true,
             knob_ties: Vec::new(),
             folders: Vec::new(),
+            mix_snapshots: vec![MixSnapshotView {
+                name: "サビ前".into(),
+                as_now: false,
+            }],
         },
         timeline: sample_timeline(),
         transport: TransportView {
@@ -404,6 +408,15 @@ pub(super) fn sample_state() -> AppState {
                 matched: true,
                 louder_db: Some(-1.2),
                 measuring: false,
+            }),
+            mix_listen: Some(MixListenView {
+                from: MixFrom::Snapshot {
+                    name: "サビ前".into(),
+                },
+                then: true,
+                strips: 2,
+                passed: 0,
+                lost: 1,
             }),
         },
         library: LibraryView {
@@ -4158,7 +4171,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 163);
+    assert_eq!(kinds.len(), 167);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

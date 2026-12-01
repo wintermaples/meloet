@@ -420,8 +420,13 @@ impl FakeEngine {
             let Some(seat) = seat else {
                 continue;
             };
+            let listen = p.listen_now();
+            let mut pre = t.sends_pre;
+            for bus in Bus::ALL {
+                pre[bus.index()] = listen.send_pre(t.id, bus).unwrap_or(pre[bus.index()]);
+            }
             assert_eq!(
-                self.seats[seat].strip.pre, t.sends_pre,
+                self.seats[seat].strip.pre, pre,
                 "{ctx}: the sends before the fader of track {}",
                 t.id.0
             );

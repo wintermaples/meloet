@@ -260,7 +260,7 @@ describe("R10-History: 16 steps, 3 undone", () => {
     await settle();
     expect(rowOf(11)!.classList.contains("lit")).toBe(true);
     expect(rowOf(11)!.classList.contains("ring")).toBe(false);
-    expect(text(rowOf(11))).toBe("11 「マーカーを足す」・ サビ アレンジ ここまで戻す Enter");
+    expect(text(rowOf(11))).toBe("11 「マーカーを足す」・ サビ アレンジ ミックスだけこの時にして聞く ここまで戻す Enter");
   });
 
   it("↑ ↓ choose (border gray.10), Home goes to the current step", async () => {

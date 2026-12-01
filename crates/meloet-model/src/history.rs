@@ -843,6 +843,27 @@ pub enum StepKind {
     SetSampler {
         track: TrackId,
     },
+    // round 14 M10
+    /// A mix snapshot kept, new or written over: `index` in the `Doc` after the step.
+    SaveMixSnapshot {
+        index: usize,
+    },
+    /// `index` in the `Doc` before the step.
+    DeleteMixSnapshot {
+        index: usize,
+    },
+    /// The snapshot at `index` of either `Doc` has another name: the one before the step the
+    /// old.
+    RenameMixSnapshot {
+        index: usize,
+    },
+    /// 「この時のミックスにする」: the strips got the values of a mix. `snapshot`: of the
+    /// snapshot at that index (either `Doc`), else of a step of the history. `strip`: only
+    /// that strip.
+    ApplyMix {
+        snapshot: Option<usize>,
+        strip: Option<StripId>,
+    },
 }
 
 #[derive(Debug, Clone)]

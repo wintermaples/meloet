@@ -21,6 +21,7 @@ import { openShelf } from "../tracks.svelte";
 import { openFadeBox } from "../arrange/fadeBox.svelte";
 import { arpTarget, arpToggle } from "../arpTarget";
 import { muteSetEntries } from "../mixer/muteSets.svelte";
+import { mixSnapshotEntries } from "../mixer/mixSnapshots.svelte";
 import { listEntries } from "./contextMenu.svelte";
 
 export interface ListRow {
@@ -308,6 +309,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     }),
     // B-97-3: the list of 「ミュートのセット ▾」 at the head of the mixer band, which has no room in small windows.
     plain("menu.muteSets", true, undefined, { sub: listEntries(muteSetEntries(state, deps.send, null)) }),
+    // Round 14 M10: the list of 「残したミックス ▾」, likewise.
+    plain("menu.mixSnapshots", true, undefined, { sub: listEntries(mixSnapshotEntries(state, deps.send, null)) }),
     { kind: "separator" },
     act("menu.nextTake", { kind: "stepTake", delta: 1 }, t("key.take"), { usable: canStepTake }),
     act("menu.prevTake", { kind: "stepTake", delta: -1 }, k.shift(t("key.take")), { usable: canStepTake }),

@@ -119,6 +119,7 @@ pub fn sound_doc(song: &Doc, track: TrackId) -> Option<Doc> {
         folders: Vec::new(),
         chords: Arc::default(),
         frozen: Arc::default(),
+        mix_snapshots: Arc::default(),
     })
 }
 

@@ -13,6 +13,7 @@ use crate::chunked::ChunkedVec;
 use crate::folders::{Folder, FolderId};
 use crate::knobs::SoundKnobs;
 use crate::lyrics::Lyric;
+use crate::mix_snapshots::MixSnapshot;
 use crate::mixer::{self, Channel, OutTo, Returns, Sends, SendsPre};
 use crate::monitor::MonitorFx;
 use crate::mute_sets::MuteSet;
@@ -400,6 +401,9 @@ pub struct Doc {
     // round 14 M7
     /// The tracks marked frozen (`crate::freeze`).
     pub frozen: Arc<BTreeSet<TrackId>>,
+    // round 14 M10
+    /// The mixes kept under a name, in the order they were made (`crate::mix_snapshots`).
+    pub mix_snapshots: Arc<Vec<MixSnapshot>>,
 }
 
 impl Doc {
@@ -446,6 +450,7 @@ impl Doc {
             folders: Vec::new(),
             chords: Arc::default(),
             frozen: Arc::default(),
+            mix_snapshots: Arc::default(),
         }
     }
 

@@ -3195,6 +3195,7 @@ pub mod keynames;
 mod keys_in;
 mod lyrics;
 mod mix;
+mod mix_listen;
 pub(crate) mod mixer;
 mod mixsync;
 mod monitor_fx;

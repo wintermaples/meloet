@@ -256,7 +256,12 @@ fn sync_strip(
         (told.gain, told.pan) = (gain, pan);
         effects.push(Effect::Engine(EngineOp::Strip { strip, gain, pan }));
     }
-    let pre = want.pre;
+    let mut pre = want.pre;
+    if let Some(StripId::Track(track)) = want.id {
+        for bus in Bus::ALL {
+            pre[bus.index()] = listen.send_pre(track, bus).unwrap_or(pre[bus.index()]);
+        }
+    }
     if let (StripSeat::Track(seat), true) = (strip, (sends, pre) != (told.sends, told.pre)) {
         (told.sends, told.pre) = (sends, pre);
         effects.push(Effect::Engine(EngineOp::Sends { seat, sends, pre }));

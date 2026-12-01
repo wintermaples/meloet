@@ -58,6 +58,7 @@ mod r14_f2;
 // round 14 R1
 mod r14_r1;
 // round 14 M11
+mod r14_m10;
 mod r14_m11;
 mod r14_r4;
 // round 14 M1
@@ -149,6 +150,9 @@ pub use r14_e7::{
 pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
 pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
+pub use r14_m10::{
+    MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, MixFrom, MixListenView, MixSnapshotView,
+};
 pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use r14_midi_import::MidiAskView;
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
@@ -2522,6 +2526,48 @@ pub enum Command {
         track: u32,
         keys: SamplerKeysView,
     },
+    // round 14 M10 (`crate::r14_m10`): mix snapshots, and hearing an old mix.
+    /// 「今のミックスを残す…」: the song's mix now is kept as the snapshot `name` (the spaces
+    /// at its ends taken off; not empty, at most `MIX_SNAPSHOT_NAME_MAX` characters). One
+    /// step. A snapshot of that name is written over only with `overwrite`; nothing when the
+    /// name is taken and it is not, when the song has `MIX_SNAPSHOTS_MAX` snapshots, and when
+    /// the snapshot would be as it is. Not while counting in or recording, as the next two.
+    SaveMixSnapshot {
+        name: String,
+        overwrite: bool,
+    },
+    /// One step.
+    DeleteMixSnapshot {
+        name: String,
+    },
+    /// The snapshot keeps its place and gets the name `to`. One step; nothing when another
+    /// snapshot has that name.
+    RenameMixSnapshot {
+        name: String,
+        to: String,
+    },
+    /// 「ミックスだけこの時にして聞く」 of a row of the history band, and 「聞く」 of a snapshot:
+    /// the song as it is now is heard with that mix (`WorkspaceView::mix_listen`), in place
+    /// of what was heard (an open 「聞きくらべ」 closes). Listening only: no step, nothing
+    /// saved. Nothing when `from` names nothing.
+    ListenMix {
+        from: MixFrom,
+    },
+    /// 「この時」 (`true`) and 「今」 of the box, while a mix is heard.
+    SetListenMixThen {
+        then: bool,
+    },
+    /// 「やめる」: the song's own mix is heard again.
+    EndListenMix,
+    /// 「この時のミックスにする」: the mix becomes the song's, as one step
+    /// (`StepName::ApplyMix`), and what it makes is what `ListenMix` of it lets hear. With
+    /// `strip` only that strip (「選んだトラックだけ」). Hearing a mix ends. Nothing when `from`
+    /// names nothing or the song is as the mix says already; not while counting in or
+    /// recording.
+    ApplyMix {
+        from: MixFrom,
+        strip: Option<StripRef>,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3134,6 +3180,9 @@ pub struct SongView {
     // round 13 P1
     /// The folders, in the order of their rows (that of their first tracks).
     pub folders: Vec<FolderView>,
+    // round 14 M10
+    /// The song's mix snapshots, in the order the song keeps them (a new one goes last).
+    pub mix_snapshots: Vec<MixSnapshotView>,
 }
 
 /// The song against its file.
@@ -3831,6 +3880,9 @@ pub struct WorkspaceView {
     // round 14 M11
     /// The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
     pub compare: Option<CompareView>,
+    // round 14 M10
+    /// A mix is heard in place of the song's (`Command::ListenMix`).
+    pub mix_listen: Option<MixListenView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

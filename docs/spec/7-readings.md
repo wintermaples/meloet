@@ -1613,3 +1613,42 @@ The card: 「音のクリップやファイルを「音色」にする。1 つ�
 | Wording (to ask) | 「音色にする」 (`menu.makeSampler`, and the step `makeSampler`), 「鍵盤に並べる」 (`sampler.layoutKeys`), 「音の頭で切る」 (`sampler.layoutOnsets`), 「拍で切る」 (`sampler.layoutBeats`), 「この曲の音色」 (`shelf.songSounds`), 「音のファイルから作る…」 (`button.samplerFromFile`), 「{count} 切れ」 (`shelf.sliceCount`), 「曲の音から」 (`sampler.mark`), 「{seconds} 秒の音 ・ {channels}」 (`sampler.piece`) with 「モノ」 「ステレオ」 (`sampler.mono`, `sampler.stereo`), 「並べ方」 (`sampler.layout`), 「はじめ」 「おわり」 「ループ」 「ループのはじめ」 「ループのおわり」 「もとの高さ」 「おちつくまで」 「おちつく大きさ」 (`sampler.start` … `sampler.sustain`), 「{count} 切れ ・ C1 から上の鍵盤に 1 つずつ」 (`sampler.slices`), 「切れ {number}」 (`sampler.slice`, the drum rows), 「「{name}」の音が読めなかったので、音色にできませんでした」 (`msg.samplerUnreadable`), 「拍が見つからなかったので、音の頭で切りました」 (`msg.samplerNoBeat`), the step 「音色を変える」 (`setSampler`). 「立ち上がり」 and 「のび」 are `knob.attack` and `knob.release`. | builder:2026-11-29 |
 | Looks | The panel's rows are parameter rows (spec 2), 「並べ方」 three Buttons; the shelf's section is the row of 「あとから入れたもの」; no new color or size. | the developers' decision |
 | Not done | A picture of the sound to drag its ends and its loop on; moving one cut by hand, or a slice's own pitch, level or loop; a clip of notes that plays the slices where they were (the card cites Ableton's "Slice to New MIDI Track"); the pitch of the sound found by itself for 「もとの高さ」; a list of the song's sounds kept when no track plays them; sounds made from a selection of several clips; the AI tools; the command palette's rows for 「音色にする」. | the developers' note |
+
+
+### M10 Mix snapshots, and hearing an old mix
+
+The card: 「いまのミキサーの状態（フェーダー・パン・センド・エフェクトの値）に名前をつけて曲に残し、ボタンで切りかえて聞きくらべる（いまのミュートのセットを広げる）。さらに、残していなくても、取り消しの履歴で昔のステップを選んで「ミックスだけこの時にして聞く」ができる：ノートやクリップは今のまま、ミキサーだけがその時の値で鳴る。離すと今に戻る。気に入れば「この時のミックスにする」で 1 ステップ（トラック 1 本だけ、も選べる）。」 Nothing of it is in the mocks.
+
+What a mix is (`meloet_model::mix_snapshots::Mix`; one rule for hearing and for applying, `mix_diff`):
+
+| Part of the mixer | In a mix | Why |
+|---|---|---|
+| Fader and pan of every strip (tracks, folders' buses, returns, master) | Yes | the card |
+| Sends of a track: the level to each return | Yes. To a return the mix did not have yet: −∞ (nothing went there then). To a return the song does not have any more: passed over. | the card; the developers' decision |
+| Sends before or after the fader | Yes | it changes how loud the send is (the developers' decision) |
+| An effect of meloet: 「とばす」 and its values | Yes, by the insert's id, wherever its slot is now | the card |
+| A plugin: 「とばす」 | Yes | architecture 27-9 |
+| A plugin: what it is set to inside (its state) | No: it sounds as it is set now | a plugin's state is never touched for listening (27-9), and what is applied must be what was heard |
+| An effect the song has and the mix did not | Heard passed by; applying turns its 「とばす」 on (it stays in its slot with its values) | it was not in the sound then (27-9) |
+| An effect the mix had and the song does not have | Cannot be heard and is not put back; the box says how many | an effect made only for listening is not built (27-9) |
+| The order of the slots, 「何の音で下げるか」 | No: as the song has them now | the developers' decision |
+| Mute and solo | No | mute sets keep those; the notes and clips heard are today's (the developers' decision, to ask) |
+| Where a track or a bus goes (「出し先」), folders, the returns there are | No | the shape of the mixer, not its values |
+| Automation lanes | No: today's lanes go on moving what they move; a mix has the value put by hand under a lane | the developers' decision (to ask) |
+| The knobs of a built-in sound, the arpeggio, a clip's volume | No | not the mixer |
+| A track, folder or return added since | Stays as it is | as a mute set does |
+| The effects of a frozen track | Stay as they are (its fader, pan and sends are part of the mix) | they are in the baked sound, and a change of them is refused (M7) |
+
+| What | Reading | Source |
+|---|---|---|
+| 「昔のステップ」 | The mix the song had after the step of that row; rows that can be redone too. The row 「いまここ」 has no button (it is the song's mix). | the developers' decision |
+| 「離すと今に戻る」 | 「やめる」, Esc, 「今」 (the box stays), and by itself when the song's own mix changes, when what was heard is gone, and with another song. Notes, clips, recording, mute and solo leave it on. | the developers' decision |
+| Touching the mixer while a mix is heard | A drag is heard over the mix; its release is a step of the song's mix, so the song's mix is heard again. | the developers' decision (to ask) |
+| 「この時のミックスにする」 | One step of exactly what was heard. Nothing when the song sounds so already. | the card |
+| 「トラック 1 本だけ」 | 「選んだトラックだけ」: the strip of the selected track (with its sends). Returns, buses and the master one at a time are in the protocol (`ApplyMix.strip`) and not on the screen. | the developers' decision |
+| Kept mixes | At most 32 in a song, by name (as mute sets), one step each to keep, write over, name and delete. In the song file as `mixSnapshots`, left out when none (version 7). | the developers' decision |
+| 「音量をそろえて」 (M11's card names M10) | Not built: two whole mixes cannot be measured at the same time on the same passage. | to ask |
+| Wording from the card | 「ミックスだけこの時にして聞く」 (`history.listenMix`), 「この時のミックスにする」 (`mixListen.apply`, step `applyMix`). | user:2026-11-29 (the proposal card M10) |
+| Wording (to ask) | 「残したミックス ▾」 (`mixer.mixSnapshots`), 「残したミックス」 (`menu.mixSnapshots`), 「今のミックスを残す…」 (`mixer.mixSnapshotSave`), 「聞く」 (`mixer.mixSnapshotListen`), 「このミックスにする」 (`mixer.mixSnapshotApply`), 「今のミックスで上書きする」 (`mixer.mixSnapshotOverwrite`), 「名前を変える…」 (`mixer.mixSnapshotRename`), 「消す」 (`mixer.mixSnapshotDelete`), 「残せるミックスは {max} 個までです」 (`mixer.mixSnapshotsFull`), 「残すミックスの名前」 (`mixer.mixSnapshotName`), 「このミックスで聞いています」 (`history.mixHeard`), 「{index} 手目のミックスで聞いています」 (`mixListen.titleStep`), 「「{name}」のミックスで聞いています」 (`mixListen.titleSnapshot`), 「この時」 (`mixListen.then`), 「今」 (`mixListen.now`), 「今のミックスと同じです」 (`mixListen.same`), 「この時になかったエフェクト {count} 個は、とばして鳴らしています」 (`mixListen.passed`), 「この時にあったエフェクト {count} 個は、今の曲にないので鳴りません」 (`mixListen.lost`), 「選んだトラックだけ」 (`mixListen.applyTrack`), 「やめる」 (`mixListen.end`); the steps 「ミックスを残す」 (`saveMixSnapshot`), 「残したミックスを消す」 (`deleteMixSnapshot`), 「残したミックスの名前を変える」 (`renameMixSnapshot`). The naming box reads with the mute sets' lines (`mixer.muteSetReadSave` and the three beside it). | builder:2026-12-01 |
+| Looks (to ask) | The box has the look of 「聞きくらべ」 (M11), fixed in the middle above the row of bands; it may cover the foot of the faders. The button at the head of the mixer band is a Button as 「ミュートのセット ▾」. No new color or size. | the developers' decision |
+| Not done | Loudness matched between two mixes; an effect of the old mix made for listening; the mix of one strip heard alone; a kept mix's plugin states; AI tools; not tried in the real app. | — |

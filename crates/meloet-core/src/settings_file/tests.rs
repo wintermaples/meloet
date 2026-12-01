@@ -31,6 +31,7 @@ pub(crate) fn mine() -> Settings {
         plugin_places: vec![PathBuf::from("/home/me/Plugins")],
         pack_fetch: true,
         tuner: true,
+        render_threads: crate::render_threads::RenderThreads::Count(3),
         ..Settings::default()
     };
     s.lyrics.lane = true;
@@ -94,6 +95,7 @@ fn without_this_pc(mut s: Settings) -> Settings {
     s.sound.input = d.sound.input;
     s.sound.measured = d.sound.measured;
     s.pack_fetch = d.pack_fetch;
+    s.render_threads = d.render_threads;
     s
 }
 
@@ -107,7 +109,14 @@ fn what_is_written_reads_back_without_the_devices_of_this_pc() {
         &Default::default(),
     )
     .unwrap();
-    for left_out in ["alsa:usb", "alsa:mic", "USB の音", "pack_fetch", "measured"] {
+    for left_out in [
+        "alsa:usb",
+        "alsa:mic",
+        "USB の音",
+        "pack_fetch",
+        "measured",
+        "render_threads",
+    ] {
         assert!(!text.contains(left_out), "{left_out} in {text}");
     }
     let read = from_text(&text).unwrap();

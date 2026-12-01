@@ -75,6 +75,8 @@ pub struct Settings {
     pub eq_spectrum: bool,
     /// Where the MIDI clock goes (round 14, X2; `Command::SetMidiClock`).
     pub midi_clock: Option<MidiClockSetting>,
+    /// The threads that render the tracks (B-105; only in the file, not on the screen).
+    pub render_threads: crate::render_threads::RenderThreads,
 }
 
 /// The port of the PC's MIDI the clock goes to, by its id, and its name when it was chosen
@@ -260,6 +262,7 @@ impl Default for Settings {
             materials: MaterialSettings::default(),
             eq_spectrum: true,
             midi_clock: None,
+            render_threads: Default::default(),
         }
     }
 }
@@ -369,6 +372,9 @@ struct OnDisk {
     midi_clock_port: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     midi_clock_name: Option<String>,
+    /// `"off"` or a number of threads; missing, or something else: auto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    render_threads: Option<serde_json::Value>,
 }
 
 fn is_true(on: &bool) -> bool {
@@ -579,6 +585,9 @@ fn from_disk(mut disk: OnDisk) -> Settings {
             stars: places_once(std::mem::take(&mut disk.material_stars)),
         },
         eq_spectrum: disk.eq_spectrum,
+        render_threads: (disk.render_threads.as_ref())
+            .map(crate::render_threads::RenderThreads::from_disk)
+            .unwrap_or_default(),
         midi_clock: (disk.midi_clock_port)
             .filter(|port| !port.is_empty())
             .map(|port| MidiClockSetting {
@@ -731,6 +740,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
             .collect(),
         midi_clock_port: settings.midi_clock.as_ref().map(|c| c.port.clone()),
         midi_clock_name: settings.midi_clock.as_ref().map(|c| c.name.clone()),
+        render_threads: settings.render_threads.to_disk(),
     }
 }
 
@@ -889,6 +899,7 @@ mod tests {
                 port: "TR-8S:TR-8S MIDI 1".into(),
                 name: "TR-8S".into(),
             }),
+            render_threads: crate::render_threads::RenderThreads::Count(3),
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -982,6 +993,7 @@ mod tests {
                 materials: MaterialSettings::default(),
                 eq_spectrum: true,
                 midi_clock: None,
+                render_threads: crate::render_threads::RenderThreads::Auto,
             }
         );
     }
@@ -1093,6 +1105,51 @@ mod tests {
             };
             save(&dir, &settings).unwrap();
             assert_eq!(load(&dir), settings);
+        }
+    }
+
+    /// B-105: missing is auto and auto is not written; `"off"` and numbers read back.
+    #[test]
+    fn the_render_threads_read_back() {
+        use crate::render_threads::RenderThreads;
+        let dir = temp_dir("threads");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version":1,"output":null,"scale":125}"#,
+        )
+        .unwrap();
+        assert_eq!(load(&dir).render_threads, RenderThreads::Auto);
+        for (setting, written) in [
+            (RenderThreads::Auto, None),
+            (RenderThreads::Off, Some(serde_json::json!("off"))),
+            (RenderThreads::Count(4), Some(serde_json::json!(4))),
+        ] {
+            let settings = Settings {
+                render_threads: setting,
+                ..Settings::default()
+            };
+            save(&dir, &settings).unwrap();
+            assert_eq!(load(&dir), settings);
+            let json: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(json.get("render_threads").cloned(), written);
+        }
+        for (text, setting) in [
+            (r#""auto""#, RenderThreads::Auto),
+            (r#""many""#, RenderThreads::Auto),
+            ("12", RenderThreads::Count(8)),
+            ("0", RenderThreads::Count(1)),
+            ("[2]", RenderThreads::Auto),
+        ] {
+            std::fs::write(
+                dir.join("settings.json"),
+                format!(r#"{{"version":1,"output":null,"scale":125,"render_threads":{text}}}"#),
+            )
+            .unwrap();
+            let read = load(&dir);
+            assert_eq!(read.render_threads, setting, "{text}");
+            assert_eq!(read.scale, 125, "the other fields are kept");
         }
     }
 

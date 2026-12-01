@@ -449,6 +449,7 @@ pub(super) fn sample_state() -> AppState {
             sing_guide: crate::SingGuideView::default(),
             retake: None,
             take_table: None,
+            proposals: None,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -4240,7 +4241,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 186);
+    assert_eq!(kinds.len(), 187);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

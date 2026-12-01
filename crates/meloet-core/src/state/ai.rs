@@ -19,6 +19,8 @@ use crate::ai::{
 };
 use crate::export::{ExportJob, ExportTarget, Measuring};
 use crate::play::ai::{AiMark, AiPoints, AiPut, AiWrote};
+use crate::play::proposal::NoProposal;
+use meloet_protocol::PROPOSALS_MAX;
 use meloet_protocol::{ExportLoudness, ExportTail};
 
 /// Outcomes of asks with a ticket that are kept for the AI link to read.
@@ -217,6 +219,7 @@ impl Model {
                 Ok(state) => AiAnswer::State(state),
                 Err(refused) => AiAnswer::Refused(refused),
             },
+            AiAsk::Proposals => AiAnswer::Proposals(self.play.ai_proposals()),
             AiAsk::StatePut { ticket } => match self.play.ai_state_put_end(ticket) {
                 Ok(state) => AiAnswer::State(state),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -413,8 +416,32 @@ impl Model {
             AiAsk::Rollback { batch } if open.is_none() && self.ai.taken_back == Some(batch) => {
                 Ok(self.ai_done(None))
             }
-            AiAsk::Commit { batch } | AiAsk::Rollback { batch } if open != Some(batch) => {
+            AiAsk::Commit { batch } | AiAsk::Rollback { batch } | AiAsk::Propose { batch }
+                if open != Some(batch) =>
+            {
                 Err(AiRefusal::BatchLost)
+            }
+            // Round 14 AI3: the song the batch made is kept, and the batch taken back.
+            AiAsk::Propose { .. } => {
+                let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
+                if let Some(busy) = self.ai_busy() {
+                    return Err(AiRefusal::Busy(busy));
+                }
+                let to = self.play.song().doc.clone();
+                if !self.play.ai_rewind(b.mark, b.place, effects) {
+                    return Err(AiRefusal::BatchLost);
+                }
+                match self.play.propose(to) {
+                    Ok(id) => Ok(AiDone {
+                        ticket: Some(u64::from(id)),
+                        ..self.ai_done(None)
+                    }),
+                    Err(NoProposal::Nothing) => Err(AiRefusal::Unchanged),
+                    Err(NoProposal::Full) => Err(AiRefusal::Cannot(format!(
+                        "{PROPOSALS_MAX} proposals wait for the person already; nothing was \
+                         changed. Ask the person to take or drop one in meloet first"
+                    ))),
+                }
             }
             AiAsk::Commit { .. } => {
                 let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
@@ -515,7 +542,9 @@ impl Model {
             AiAsk::Begin { .. }
             | AiAsk::InBatch { .. }
             | AiAsk::Commit { .. }
-            | AiAsk::Rollback { .. } => return Err(AiRefusal::NotInBatch),
+            | AiAsk::Rollback { .. }
+            | AiAsk::Propose { .. }
+            | AiAsk::Proposals => return Err(AiRefusal::NotInBatch),
             AiAsk::Screen(command) | AiAsk::ScreenWhen { command, .. } => {
                 if !screen_allowed(&command) {
                     return Err(AiRefusal::Cannot("an AI may not send that intent".into()));

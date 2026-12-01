@@ -20,7 +20,7 @@ use meloet_protocol::{
 };
 
 use super::Play;
-use super::mix_listen::MixListen;
+use super::listen::Listening;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct MixLevel {
@@ -80,11 +80,20 @@ pub(crate) struct MixMeasure {
 
 impl Play {
     fn heard_level(&self) -> Option<&MixLevel> {
-        self.mix_listen().map(|l| &l.level)
+        match self.listening()? {
+            Listening::Mix(listen) => Some(&listen.level),
+            // round 14 AI3
+            Listening::Proposal(heard) => Some(&heard.level),
+            _ => None,
+        }
     }
 
     fn heard_level_mut(&mut self) -> Option<&mut MixLevel> {
-        self.mix_listen_mut().map(|l| &mut l.level)
+        match self.listening_mut()? {
+            Listening::Mix(listen) => Some(&mut listen.level),
+            Listening::Proposal(heard) => Some(&mut heard.level),
+            _ => None,
+        }
     }
 
     /// Where the stretch is measured at first: over the loop while the loop is on, else from
@@ -120,11 +129,15 @@ impl Play {
     /// song has it now, and nothing is measured when the mix is the song's or there is no
     /// stretch (nothing is brought down then).
     pub(super) fn level_again(&mut self) {
-        let Some(listen) = self.mix_listen() else {
+        let same = match self.listening() {
+            Some(Listening::Mix(listen)) => listen.diff_is_empty(),
+            Some(Listening::Proposal(heard)) => heard.as_song(),
+            _ => return,
+        };
+        let Some(level) = self.heard_level() else {
             return;
         };
-        let same = listen.diff_is_empty();
-        let span = self.level_span(listen.level.over, listen.level.here);
+        let span = self.level_span(level.over, level.here);
         let serial = self.next_listen_serial();
         let Some(level) = self.heard_level_mut() else {
             return;
@@ -167,18 +180,21 @@ impl Play {
 
     /// The two songs to render for the measurement numbered `serial`, while it is wanted.
     pub(crate) fn mix_measure(&self, serial: u32) -> Option<MixMeasure> {
-        let listen = self.mix_listen()?;
-        let level = &listen.level;
+        let level = self.heard_level()?;
         if self.mix_measure_wanted() != Some(serial) {
             return None;
         }
         let own = self.doc();
-        let then = apply_mix(own, listen.mix(), None, None).ok()?;
+        let then = match self.listening()? {
+            Listening::Mix(listen) => Arc::new(apply_mix(own, listen.mix(), None, None).ok()?.doc),
+            Listening::Proposal(heard) => heard.whole().clone(),
+            _ => return None,
+        };
         Some(MixMeasure {
             serial,
             span: level.span?,
             own: Arc::new(own.clone()),
-            then: Arc::new(then.doc),
+            then,
         })
     }
 
@@ -222,8 +238,7 @@ impl Play {
     }
 
     /// `MixListenView::level`.
-    pub(super) fn level_view(&self, listen: &MixListen) -> MixLevelView {
-        let level = &listen.level;
+    pub(super) fn level_view(&self, level: &MixLevel) -> MixLevelView {
         MixLevelView {
             matched: level.matched,
             over: level.over,

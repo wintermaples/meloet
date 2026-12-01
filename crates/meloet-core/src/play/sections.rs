@@ -353,7 +353,7 @@ impl Play {
     /// Tells the engine `to` where it has `was`: what a step from one to the other would
     /// tell it of the notes, the vocal clips, the lanes and the tempo map. The two have the
     /// same tracks, instruments and mixer.
-    fn tell_doc(&mut self, was: &Doc, to: &Doc, effects: &mut Vec<Effect>) {
+    pub(super) fn tell_doc(&mut self, was: &Doc, to: &Doc, effects: &mut Vec<Effect>) {
         // The rules that tell the engine read the song: for them, `to` is the song.
         let song = std::mem::replace(&mut self.song.doc, to.clone());
         self.sync_seats(was, effects);

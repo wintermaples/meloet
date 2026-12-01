@@ -961,6 +961,13 @@ pub enum StepKind {
     SetOutside {
         track: TrackId,
     },
+    // round 14 AI3
+    /// 「えらんだ分を曲に入れる」: `parts` of the `of` parts of an AI's proposal went into the
+    /// song (`crate::proposal`).
+    AcceptProposal {
+        parts: usize,
+        of: usize,
+    },
 }
 
 #[derive(Debug, Clone)]

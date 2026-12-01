@@ -188,5 +188,6 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "runMacro",
   "replay",
   "fixPedal",
-  "setOutside"
+  "setOutside",
+  "acceptProposal"
 ];

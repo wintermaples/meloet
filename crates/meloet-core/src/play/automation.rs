@@ -212,6 +212,7 @@ impl Play {
         // Another order of the sections heard (round 14 K1) is not the song: nothing of
         // it is written.
         !self.hears_sections()
+            && !self.hears_proposal()
             && matches!(
                 self.state,
                 TransportState::Playing | TransportState::Recording

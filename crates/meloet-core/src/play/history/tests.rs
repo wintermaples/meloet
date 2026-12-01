@@ -423,6 +423,7 @@ fn every_step_kind() -> Vec<StepKind> {
         Replay { track, clip },
         FixPedal { clip, count: 2 },
         SetOutside { track },
+        AcceptProposal { parts: 2, of: 3 },
     ];
     for kind in &all {
         match kind {
@@ -619,7 +620,8 @@ fn every_step_kind() -> Vec<StepKind> {
             | SetGrooveParent { .. }
             | Replay { .. }
             | FixPedal { .. }
-            | SetOutside { .. } => {}
+            | SetOutside { .. }
+            | AcceptProposal { .. } => {}
         }
     }
     all

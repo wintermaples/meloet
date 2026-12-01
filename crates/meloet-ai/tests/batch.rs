@@ -499,3 +499,76 @@ fn another_call_waits_for_the_batch_and_so_does_the_person() {
     );
     ok(&mut c, "set_volume", json!({ "track": 1, "db": -5 }));
 }
+
+// Round 14 AI3.
+#[test]
+fn a_proposal_changes_nothing_until_the_person_takes_parts_of_it() {
+    use meloet_protocol::Command;
+    let r = running("batch-propose");
+    let mut c = Client::start(&r.socket);
+    ok(&mut c, "add_track", json!({ "sound": "sine" }));
+    let before = song(&r);
+    let notes = json!([
+        { "start": 0, "length": 480, "key": 48, "velocity": 100 },
+        { "start": 480, "length": 480, "key": 50, "velocity": 100 },
+    ]);
+    let operations = vec![
+        op("set_volume", json!({ "track": 1, "db": -6 })),
+        op("write_notes", json!({ "track": 2, "notes": notes })),
+    ];
+    let done = ok(
+        &mut c,
+        "propose_changes",
+        json!({ "operations": operations }),
+    );
+    assert_eq!(done["changed"], false, "{done}");
+    assert_eq!(done["proposed"], true, "{done}");
+    let id = done["proposal"].as_u64().unwrap() as u32;
+    let parts = done["parts"].as_array().unwrap();
+    assert_eq!(parts.len(), 2, "{done}");
+    let first = parts[0]["what"].as_str().unwrap();
+    assert!(
+        first.starts_with("track 1") && first.contains("mix"),
+        "{done}"
+    );
+    same_song(&r, &before);
+    let view = r.core.snapshot().state.workspace.proposals.unwrap();
+    assert_eq!(view.list[0].id, id);
+
+    let read = ok(&mut c, "proposals", json!({}));
+    assert_eq!(read["proposals"][0]["state"], "waiting", "{read}");
+
+    // The person takes the notes and leaves the fader.
+    r.core.send(Command::AcceptProposal {
+        proposal: id,
+        parts: vec![1],
+    });
+    wait_for("the step", || song(&r).undo_count == before.undo_count + 1);
+    let now = song(&r);
+    assert_eq!(now.song.doc.tracks[1].clips.len(), 1);
+    assert_eq!(
+        now.song.doc.tracks[0].channel.gain,
+        before.song.doc.tracks[0].channel.gain
+    );
+    let read = ok(&mut c, "proposals", json!({}));
+    let told = &read["proposals"][0];
+    assert_eq!(told["state"], "accepted", "{read}");
+    assert_eq!(told["parts"][0]["taken"], false, "{read}");
+    assert_eq!(told["parts"][1]["taken"], true, "{read}");
+
+    // One undo takes all of it back.
+    ok(&mut c, "undo", json!({}));
+    same_song(&r, &before);
+
+    // Nothing to propose, and no proposal inside a batch.
+    let solo = op("set_solo", json!({ "track": 1, "on": true }));
+    let none = ok(&mut c, "propose_changes", json!({ "operations": [solo] }));
+    assert_eq!(none["proposed"], false, "{none}");
+    let inner = json!({ "operations": [op("set_volume", json!({ "track": 1, "db": -3 }))] });
+    let text = refused(
+        &mut c,
+        "batch",
+        json!({ "operations": [op("propose_changes", inner)] }),
+    );
+    assert!(text.contains("cannot be in a batch"), "{text}");
+}

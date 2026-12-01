@@ -1733,6 +1733,14 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         ),
         // round 14 O2
         StepKind::FixPedal { .. } => (StepName::FixPedal, StepWhat::None, piano_roll),
+        // round 14 AI3
+        StepKind::AcceptProposal { parts, .. } => (
+            StepName::AcceptProposal {
+                count: count(parts),
+            },
+            StepWhat::None,
+            None,
+        ),
         // round 14 X2
         StepKind::SetOutside { track } => (
             StepName::SetOutside,

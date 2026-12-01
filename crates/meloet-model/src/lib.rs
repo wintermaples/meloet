@@ -29,6 +29,7 @@ pub mod notes;
 pub mod outside;
 pub mod playback;
 pub mod presets;
+pub mod proposal;
 pub mod quantize;
 pub mod record;
 pub mod roll;

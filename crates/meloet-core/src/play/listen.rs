@@ -113,6 +113,8 @@ pub enum Listening {
     /// K1 「並べかえの試し聞き」: the engine plays another order of the song
     /// (`sections.rs`). The mixer is the song's.
     Sections(super::sections::SectionsHeard),
+    /// AI3: the song with parts of an AI's proposal (`proposal.rs`).
+    Proposal(super::proposal::ProposalHeard),
     /// For tests of the seam: these, as they are.
     #[cfg(test)]
     Fixed(Listen),
@@ -125,6 +127,7 @@ impl Listening {
             Listening::Compare(compare) => compare.listen(doc),
             Listening::Mix(mix) => Some(mix.listen()),
             Listening::Sections(_) => Some(Listen::default()),
+            Listening::Proposal(heard) => Some(heard.listen()),
             #[cfg(test)]
             Listening::Fixed(listen) => Some(listen.clone()),
         }
@@ -178,6 +181,7 @@ impl Play {
     pub(super) fn heard_listen(&mut self) -> Listen {
         self.compare_follows();
         self.mix_follows();
+        self.proposal_follows();
         let doc = &self.song.doc;
         match self.listen.on.as_ref().map(|on| on.listen(doc)) {
             Some(Some(listen)) => listen,

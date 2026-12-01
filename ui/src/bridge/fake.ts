@@ -36,6 +36,7 @@ import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
 import { fakeMixLevel, fakeMixListen, reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
+import { fakeProposalHeard, fakeProposals, reduceProposals } from "./fakeR14AI3";
 import { fakeGrooves, reduceGrooves } from "./fakeR14E1";
 import { fakeHabit, fakeHabitChart, reduceHabit } from "./fakeR14E11";
 import { fakePedal, fakePedalSpots, reducePedal } from "./fakeR14O2";
@@ -791,6 +792,7 @@ export function fakeState(): AppState {
       singGuide: { choice: { kind: "auto" }, track: null },
       retake: null,
       takeTable: null,
+      proposals: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -5470,6 +5472,33 @@ SCENES.r14M10Measuring = {
     s.workspace.mixListen = { ...listen, level: { ...fakeMixLevel(s, { kind: "here" }), louderDb: null, state: { kind: "measuring", percent: 40 } } };
   },
 };
+// Round 14 AI3 (the sample of the proposal card): two proposals of an AI wait. `r14AI3`: nothing heard yet. `r14AI3Heard`: the
+// first is heard while the song plays, without its last part. `r14AI3Stale`: the song changed since they were made.
+SCENES.r14AI3 = {
+  setup(s) {
+    mixSnapshotSong(s);
+    s.workspace.proposals = fakeProposals();
+  },
+  bands: ["mixer"],
+  meters: QUIET,
+};
+SCENES.r14AI3Heard = {
+  setup(s) {
+    SCENES.r14AI3!.setup!(s);
+    const view = s.workspace.proposals!;
+    s.workspace.proposals = { ...view, heard: fakeProposalHeard(s as FakeState, view.list[0]!, [0, 1, 2], null) };
+    s.transport.state = "playing";
+  },
+  bands: ["mixer"],
+  meters: MIXER_METERS,
+};
+SCENES.r14AI3Stale = {
+  ...SCENES.r14AI3!,
+  setup(s) {
+    SCENES.r14AI3!.setup!(s);
+    s.workspace.proposals = { ...s.workspace.proposals!, stale: true };
+  },
+};
 // Round 14 X6 (no mock): two SFZ files were added; the kit is on a track, and its sound is chosen in the parameters panel.
 const SFZ_KIT = "Room Kit.sfz";
 function sfzSong(s: AppState): void {
@@ -7492,7 +7521,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceMixSnapshots(state, command) ??
         reduceK1(state, command) ??
         reduceR8(state, command, FAKE_TAKES) ??
-        reduceN2(state, command, FAKE_TAKES);
+        reduceN2(state, command, FAKE_TAKES) ??
+        reduceProposals(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;

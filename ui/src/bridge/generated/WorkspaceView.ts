@@ -8,6 +8,7 @@ import type { LatencyDialogView } from "./LatencyDialogView";
 import type { LayoutView } from "./LayoutView";
 import type { MidiAskView } from "./MidiAskView";
 import type { MixListenView } from "./MixListenView";
+import type { ProposalsView } from "./ProposalsView";
 import type { RecoveryView } from "./RecoveryView";
 import type { RetakeView } from "./RetakeView";
 import type { SettingsDialogView } from "./SettingsDialogView";
@@ -112,4 +113,9 @@ retake: RetakeView | null,
 /**
  * The take table, while it is open.
  */
-takeTable: TakeTableView | null, };
+takeTable: TakeTableView | null, 
+/**
+ * The proposals of an AI that wait (`crate::r14_ai3`); `None`: none. Boxed: it is
+ * large and mostly not there.
+ */
+proposals: ProposalsView | null, };

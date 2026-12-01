@@ -373,6 +373,16 @@ pub enum StepName {
     // round 14 R2: 「（何を）」 the new track (`StepWhat::Track`).
     /// `Command::MakeHarmony`, 「ハモリを作る」.
     MakeHarmony,
+    // round 14 M10
+    /// `Command::SaveMixSnapshot`; 「（何を）」 the snapshot's name.
+    SaveMixSnapshot,
+    /// `Command::DeleteMixSnapshot`; 「（何を）」 the snapshot's name.
+    DeleteMixSnapshot,
+    /// `Command::RenameMixSnapshot`; 「（何を）」 the names before and after.
+    RenameMixSnapshot,
+    /// `Command::ApplyMix`, 「この時のミックスにする」; 「（何を）」 the snapshot's name, or the
+    /// strip when it was only one, or nothing.
+    ApplyMix,
 }
 
 impl StepName {
@@ -553,6 +563,10 @@ impl StepName {
             MakeSampler,
             SetSampler,
             MakeHarmony,
+            SaveMixSnapshot,
+            DeleteMixSnapshot,
+            RenameMixSnapshot,
+            ApplyMix,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -720,7 +734,11 @@ impl StepName {
                 | EvenLevel
                 | MakeSampler
                 | SetSampler
-                | MakeHarmony => {}
+                | MakeHarmony
+                | SaveMixSnapshot
+                | DeleteMixSnapshot
+                | RenameMixSnapshot
+                | ApplyMix => {}
             }
         }
         all

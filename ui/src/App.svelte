@@ -23,6 +23,8 @@
   import LyricsStrip from "./components/LyricsStrip.svelte";
   import ContextMenu from "./components/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
+  import MixListenBox from "./components/mixer/MixListenBox.svelte";
+  import { mixSnapshotBoxUse } from "./components/mixer/mixSnapshots.svelte";
   import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
   import CompareBox from "./components/mixer/CompareBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
@@ -153,8 +155,10 @@
 {#if palette.open && current.state}<Palette />{/if}
 <ContextMenu />
 <MuteSetBox />
+<MuteSetBox use={mixSnapshotBoxUse} />
 <FavoriteBox />
 <CompareBox />
+<MixListenBox />
 <Tip />
 <Surface />
 

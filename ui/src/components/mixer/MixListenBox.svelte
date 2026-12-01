@@ -1,0 +1,90 @@
+<!-- Round 14 M10, the box while a mix is heard in place of the song's (`WorkspaceView.mixListen`): the title, 「この時」「今」, the
+     notes that apply, and 「この時のミックスにする」「選んだトラックだけ」「やめる」. The look of CompareBox.svelte. It stands fixed in the
+     middle just above the row of bands and the status line. Rust keeps all of it; a press sends one intent. Only one in App. -->
+<script lang="ts">
+  import { current, send } from "../../state/app.svelte";
+  import { t } from "../../text";
+  import { mixListenButtons, mixListenNotes, mixListenTitle } from "./mixListen";
+
+  const listen = $derived(current.state?.workspace.mixListen ?? null);
+  const song = $derived(current.state?.song ?? null);
+  const title = $derived(listen ? mixListenTitle(listen) : "");
+  const notes = $derived(listen ? mixListenNotes(listen) : []);
+  const buttons = $derived(listen && song ? mixListenButtons(listen, song) : []);
+</script>
+
+{#if listen}
+  <div class="window" role="dialog" aria-label={title} data-test="mix-listen-box">
+    <div class="row">
+      <span class="m-name" data-test="mix-listen-title">{title}</span>
+    </div>
+    <div class="row">
+      <button
+        class="m-btn"
+        class:on={listen.then}
+        aria-pressed={listen.then}
+        data-test="mix-listen-then"
+        onclick={() => send({ type: "setListenMixThen", then: true })}>{t("mixListen.then")}</button
+      >
+      <button
+        class="m-btn"
+        class:on={!listen.then}
+        aria-pressed={!listen.then}
+        data-test="mix-listen-now"
+        onclick={() => send({ type: "setListenMixThen", then: false })}>{t("mixListen.now")}</button
+      >
+    </div>
+    {#each notes as note (note)}
+      <div class="row">
+        <span class="m-lbl" data-test="mix-listen-note">{note}</span>
+      </div>
+    {/each}
+    <div class="row">
+      {#each buttons as b (b.test)}
+        <button class="m-btn" disabled={!b.usable} data-test={b.test} onclick={() => send(b.command)}>{t(b.label)}</button>
+      {/each}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .window {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: calc(var(--size-status) + var(--size-bandrow) + var(--space-2));
+    transform: translateX(-50%);
+    min-width: var(--part-list-width);
+    max-width: calc(100vw - 2 * var(--space-3));
+    width: max-content;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-gray-3);
+    border: var(--line-hair) solid var(--color-gray-8);
+  }
+  /* Rows of buttons, like a small toolbar (CompareBox). */
+  .row {
+    height: var(--size-toolbar);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-3);
+    border-bottom: var(--line-hair) solid var(--color-line-row);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .row:last-child {
+    border-bottom: 0;
+  }
+  .row > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-btn.on,
+  .m-btn.on:hover {
+    border-color: var(--color-accent-ink);
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+  }
+</style>

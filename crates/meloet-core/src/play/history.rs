@@ -1606,7 +1606,44 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
+        // round 14 M10
+        StepKind::SaveMixSnapshot { index } => (
+            StepName::SaveMixSnapshot,
+            named(snapshot_name(a.after, index)),
+            mixer,
+        ),
+        StepKind::DeleteMixSnapshot { index } => (
+            StepName::DeleteMixSnapshot,
+            named(snapshot_name(a.before, index)),
+            mixer,
+        ),
+        StepKind::RenameMixSnapshot { index } => (
+            StepName::RenameMixSnapshot,
+            match (
+                snapshot_name(a.before, index),
+                snapshot_name(a.after, index),
+            ) {
+                (Some(from), Some(to)) => StepWhat::Renamed { from, to },
+                (_, to) => named(to),
+            },
+            mixer,
+        ),
+        StepKind::ApplyMix { snapshot, strip } => (
+            StepName::ApplyMix,
+            match (snapshot, strip) {
+                (Some(index), _) => named(snapshot_name(a.after, index)),
+                (None, Some(strip)) => StepWhat::Strip {
+                    strip: a.strip(strip),
+                },
+                (None, None) => StepWhat::None,
+            },
+            strip.and_then(|s| a.strip_place(s)).or(mixer),
+        ),
     }
+}
+
+fn snapshot_name(doc: &Doc, index: usize) -> Option<String> {
+    doc.mix_snapshots.get(index).map(|s| s.name.clone())
 }
 
 fn chord_what(doc: &Doc, id: meloet_model::ChordId) -> StepWhat {

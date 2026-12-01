@@ -2066,6 +2066,28 @@ export const enTexts: Record<TextKey, EnText> = {
   "sampler.slice": "Slice {number}",
   "msg.samplerUnreadable": "The audio of “{name}” could not be read, so no sound was made of it",
   "msg.samplerNoBeat": "No beat was found, so it was cut at the onsets",
+  "mixer.mixSnapshots": "Kept mixes ▾",
+  "menu.mixSnapshots": "Kept mixes",
+  "mixer.mixSnapshotSave": "Keep this mix…",
+  "mixer.mixSnapshotListen": "Listen",
+  "mixer.mixSnapshotApply": "Use this mix",
+  "mixer.mixSnapshotOverwrite": "Write the current mix over it",
+  "mixer.mixSnapshotRename": "Rename…",
+  "mixer.mixSnapshotDelete": "Delete",
+  "mixer.mixSnapshotsFull": "Up to {max} mixes",
+  "mixer.mixSnapshotName": "Name of the mix to keep",
+  "history.listenMix": "Hear only the mix of this step",
+  "history.mixHeard": "Hearing this mix",
+  "mixListen.titleStep": "Hearing the mix of step {index}",
+  "mixListen.titleSnapshot": "Hearing the mix “{name}”",
+  "mixListen.then": "Then",
+  "mixListen.now": "Now",
+  "mixListen.same": "The same as the current mix",
+  "mixListen.passed": n("count", "{count} effect it did not have then is bypassed", "{count} effects it did not have then are bypassed"),
+  "mixListen.lost": n("count", "{count} effect it had then is not in the song now, so it cannot be heard", "{count} effects it had then are not in the song now, so they cannot be heard"),
+  "mixListen.apply": "Use the mix of then",
+  "mixListen.applyTrack": "Only the selected track",
+  "mixListen.end": "Stop",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2234,6 +2256,10 @@ export const enStepNames: Record<StepName["kind"], string> = {
   makeSampler: "Make a sound",
   setSampler: "Change the sound",
   makeHarmony: "Make a harmony",
+  saveMixSnapshot: "Keep a mix",
+  deleteMixSnapshot: "Delete a kept mix",
+  renameMixSnapshot: "Rename a kept mix",
+  applyMix: "Use the mix of then",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

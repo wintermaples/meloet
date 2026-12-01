@@ -19,6 +19,7 @@ pub mod instrument;
 pub mod keys_in;
 pub mod knobs;
 pub mod lyrics;
+pub mod mix_snapshots;
 pub mod mixer;
 pub mod monitor;
 pub mod mute_sets;

@@ -133,6 +133,13 @@ struct DocFile {
         skip_serializing_if = "Vec::is_empty"
     )]
     frozen: Vec<u32>,
+    /// Round 14 M10 (`r14_m10.rs`): the mix snapshots, left out when there are none.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    mix_snapshots: Vec<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -1609,6 +1616,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
             folders: folders::folders_file(doc),
             chords: chords::chords_file(doc),
             frozen: freeze::frozen_file(doc),
+            mix_snapshots: r14_m10::snapshots_file(doc),
         },
         takes,
         audio_takes,
@@ -2138,6 +2146,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     let lyric_files = std::mem::take(&mut d.lyrics);
     let chord_file = d.chords.take();
     let frozen_file = std::mem::take(&mut d.frozen);
+    let mix_snapshot_file = std::mem::take(&mut d.mix_snapshots);
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -2200,6 +2209,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         folders: folders::folders_of(d.folders),
         chords: Arc::default(),
         frozen: Arc::default(),
+        mix_snapshots: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -2243,6 +2253,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     doc.chords = Arc::new(chords::chords_of(chord_file, &doc, &mut next_id)?);
     doc.next_id = next_id;
     freeze::frozen_of(frozen_file, &mut doc);
+    doc.mix_snapshots = Arc::new(r14_m10::snapshots_of(mix_snapshot_file, &doc));
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2527,6 +2538,9 @@ mod wave3;
 #[cfg(test)]
 mod wave3_tests;
 // round 14 R5
+mod r14_m10;
+#[cfg(test)]
+mod r14_m10_tests;
 mod r14_r5;
 #[cfg(test)]
 mod r14_r5_tests;

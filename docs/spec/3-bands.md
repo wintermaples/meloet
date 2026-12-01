@@ -660,6 +660,14 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - 「声の感じを保つ」 is on for the harmony's clip; for a third 「音程を寄せる」 is off (every note is on its key already).
   - The button is disabled until the voice is found, while counting in or recording, and for a clip of 「いいとこ取り」. A song that has no room for a track says 「トラックは 1024 本までなので、これ以上足せません。」, as elsewhere.
 
+- **M10, mix snapshots and hearing an old mix** (「ミックスのスナップショットと「昔のミックスで聞く」」; the wording made by the developers and the table of what a mix is are in spec 7, A-33 M10):
+  - A **mix** is what the strips are set to: fader, pan, sends (level, and before or after the fader), and of each effect its 「とばす」 and, for an effect of meloet, its values. Mute, solo, where a strip goes, the order of the slots, what a plugin is set to inside, and automation are not part of it.
+  - The head of the mixer band has 「残したミックス ▾」 after 「ミュートのセット ▾」 (it folds away first; then 「トラック ▸ 残したミックス ▸」): 「今のミックスを残す…」 keeps the mix under a name in the song (at most 32, one of a name, a name of at most 64 characters), and each kept mix has 「聞く」, 「このミックスにする」, 「今のミックスで上書きする」, 「名前を変える…」 and 「消す」. Keeping, writing over, naming and deleting are one step each.
+  - A lit row of the history band has 「ミックスだけこの時にして聞く」 before 「ここまで戻す」 (not on 「いまここ」): the song as it is now (notes, clips, takes, tracks) is heard with the mix the song had after that step. Listening only: no step, nothing saved, the export never hears it. 「聞く」 of a kept mix is the same.
+  - While a mix is heard a box says which (「11 手目のミックスで聞いています」) with 「この時」 / 「今」 to switch between it and the song's own mix, and 「この時のミックスにする」 (one step; what it makes is what was heard), 「選んだトラックだけ」 (only the selected track's strip; one step) and 「やめる」. Esc is 「やめる」.
+  - A strip the mix does not name (a track added since) stays as it is. An effect the song has and the mix did not is heard passed by (and 「この時のミックスにする」 turns its 「とばす」 on); an effect the mix had and the song does not have any more cannot be heard, and the box says how many. A plugin is never loaded, taken out or set for this. The effects of a frozen track stay as they are.
+  - The song's own mix is heard again when the hearing is left, when the song's mix changes (a fader or an effect moved, a track or a return added or taken away, a step undone that had done so), when the row or the kept mix heard is gone, and with another song. Editing notes and clips, recording, mute and solo leave it on.
+
 ## Adding up the piano roll height
 
 With only the velocity band open, 356px is used around the note area (menu bar 24, transport 48, input meter 24, shrunk arrange 40, toolbar 32, chord row 24, ruler 20, velocity 72, CC tabs 24, band tabs 24, status line 24). The largest piano roll height is 49 keys, so the rows stop at 49, and the rest goes to the arrange.

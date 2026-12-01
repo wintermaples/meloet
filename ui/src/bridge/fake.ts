@@ -33,6 +33,7 @@ import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
 import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
+import { reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
@@ -678,6 +679,7 @@ export function fakeState(): AppState {
       loopOn: false,
       file: "neverSaved",
       muteSets: [],
+      mixSnapshots: [],
       punchRange: null,
       punchOn: false,
       knobTies: [],
@@ -757,6 +759,7 @@ export function fakeState(): AppState {
       chordsLane: false,
       shortcuts: [],
       compare: null,
+      mixListen: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -5062,6 +5065,35 @@ SCENES.r14E4Shelf = {
   bands: ["shelf"],
   meters: QUIET,
 };
+// Round 14 M10 (no mock): the mixer band with two kept mixes, 「サビ用」 as the song's mix is now.
+function mixSnapshotSong(s: AppState): void {
+  mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+  s.params = { selected: null, clips: null };
+  s.song.mixSnapshots = [
+    { name: "サビ用", asNow: true },
+    { name: "静かめ", asNow: false },
+  ];
+  Object.assign(s.song, { undoCount: 14, redoCount: 0, file: "changed" });
+}
+SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
+// The mix of step 11 heard: 3 strips differ, 1 effect the song has now is passed by, 2 it had are gone.
+SCENES.r14M10Listen = {
+  setup(s) {
+    mixSnapshotSong(s);
+    s.workspace.mixListen = { from: { kind: "step", index: 11, step: 11 }, then: true, strips: 3, passed: 1, lost: 2 };
+    s.transport.state = "playing";
+  },
+  bands: ["mixer"],
+  meters: MIXER_METERS,
+};
+// The history band of historyList with the mix of step 10 heard: its row says so.
+SCENES.r14M10History = {
+  ...SCENES.historyList!,
+  setup(s) {
+    SCENES.historyList!.setup!(s);
+    s.workspace.mixListen = { from: { kind: "step", index: 10, step: 10 }, then: true, strips: 2, passed: 0, lost: 0 };
+  },
+};
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -6895,7 +6927,8 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceFolders(state, command) ??
         reduceM1(state, command) ??
         reduceSampler(state, command) ??
-        reduceHarmony(state, command);
+        reduceHarmony(state, command) ??
+        reduceMixSnapshots(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;
@@ -6913,6 +6946,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceKeysIn(state, command) ??
         reduceM7(state, command) ??
         reduceCompare(state, command) ??
+        reduceMixListen(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
         reduceLanguage(state, command) ??

@@ -374,3 +374,7 @@ export type { SamplerKeysView } from "./generated/SamplerKeysView";
 export type { SamplerLayout } from "./generated/SamplerLayout";
 export type { SamplerView } from "./generated/SamplerView";
 export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./generated/sampler";
+// Round 14 M10
+export type { MixFrom } from "./generated/MixFrom";
+export type { MixListenView } from "./generated/MixListenView";
+export type { MixSnapshotView } from "./generated/MixSnapshotView";

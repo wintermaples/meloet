@@ -1636,3 +1636,43 @@ The card: 「歌のクリップから、スケールに沿って 3 度上・3 �
 | Wording from the card | 「ハモリを作る…」 (`voice.harmony`), the step 「ハモリを作る」 (`makeHarmony`), 「3 度上」 (`voice.harmonyThirdAbove`), 「3 度下」 (`voice.harmonyThirdBelow`). | user:2026-11-29 (the proposal card R2) |
 | Wording (to ask) | 「オクターブ上」 (`voice.harmonyOctaveAbove`), 「オクターブ下」 (`voice.harmonyOctaveBelow`), the track's name 「ハモリ」 (`meloet_model::harmony_track_name`). | builder:2026-12-01 |
 | Not done | A sixth or a fifth, a harmony of only the chosen blobs, a second harmony that avoids the first one's notes, a status line after the step, AI tools, the command palette, a harmony of a clip of 「いいとこ取り」, 「音程を寄せる」 of the lead counted when its key is found. Tried on made-up tones only, not on sung takes. | — |
+
+
+
+### M10 Mix snapshots, and hearing an old mix
+
+The card: 「いまのミキサーの状態（フェーダー・パン・センド・エフェクトの値）に名前をつけて曲に残し、ボタンで切りかえて聞きくらべる（いまのミュートのセットを広げる）。さらに、残していなくても、取り消しの履歴で昔のステップを選んで「ミックスだけこの時にして聞く」ができる：ノートやクリップは今のまま、ミキサーだけがその時の値で鳴る。離すと今に戻る。気に入れば「この時のミックスにする」で 1 ステップ（トラック 1 本だけ、も選べる）。」 Nothing of it is in the mocks.
+
+What a mix is (`meloet_model::mix_snapshots::Mix`; one rule for hearing and for applying, `mix_diff`):
+
+| Part of the mixer | In a mix | Why |
+|---|---|---|
+| Fader and pan of every strip (tracks, folders' buses, returns, master) | Yes | the card |
+| Sends of a track: the level to each return | Yes. To a return the mix did not have yet: −∞ (nothing went there then). To a return the song does not have any more: passed over. | the card; the developers' decision |
+| Sends before or after the fader | Yes | it changes how loud the send is (the developers' decision) |
+| An effect of meloet: 「とばす」 and its values | Yes, by the insert's id, wherever its slot is now | the card |
+| A plugin: 「とばす」 | Yes | architecture 27-9 |
+| A plugin: what it is set to inside (its state) | No: it sounds as it is set now | a plugin's state is never touched for listening (27-9), and what is applied must be what was heard |
+| An effect the song has and the mix did not | Heard passed by; applying turns its 「とばす」 on (it stays in its slot with its values) | it was not in the sound then (27-9) |
+| An effect the mix had and the song does not have | Cannot be heard and is not put back; the box says how many | an effect made only for listening is not built (27-9) |
+| The order of the slots, 「何の音で下げるか」 | No: as the song has them now | the developers' decision |
+| Mute and solo | No | mute sets keep those; the notes and clips heard are today's (the developers' decision, to ask) |
+| Where a track or a bus goes (「出し先」), folders, the returns there are | No | the shape of the mixer, not its values |
+| Automation lanes | No: today's lanes go on moving what they move; a mix has the value put by hand under a lane | the developers' decision (to ask) |
+| The knobs of a built-in sound, the arpeggio, a clip's volume | No | not the mixer |
+| A track, folder or return added since | Stays as it is | as a mute set does |
+| The effects of a frozen track | Stay as they are (its fader, pan and sends are part of the mix) | they are in the baked sound, and a change of them is refused (M7) |
+
+| What | Reading | Source |
+|---|---|---|
+| 「昔のステップ」 | The mix the song had after the step of that row; rows that can be redone too. The row 「いまここ」 has no button (it is the song's mix). | the developers' decision |
+| 「離すと今に戻る」 | 「やめる」, Esc, 「今」 (the box stays), and by itself when the song's own mix changes, when what was heard is gone, and with another song. Notes, clips, recording, mute and solo leave it on. | the developers' decision |
+| Touching the mixer while a mix is heard | A drag is heard over the mix; its release is a step of the song's mix, so the song's mix is heard again. | the developers' decision (to ask) |
+| 「この時のミックスにする」 | One step of exactly what was heard. Nothing when the song sounds so already. | the card |
+| 「トラック 1 本だけ」 | 「選んだトラックだけ」: the strip of the selected track (with its sends). Returns, buses and the master one at a time are in the protocol (`ApplyMix.strip`) and not on the screen. | the developers' decision |
+| Kept mixes | At most 32 in a song, by name (as mute sets), one step each to keep, write over, name and delete. In the song file as `mixSnapshots`, left out when none (version 7). | the developers' decision |
+| 「音量をそろえて」 (M11's card names M10) | Not built: two whole mixes cannot be measured at the same time on the same passage. | to ask |
+| Wording from the card | 「ミックスだけこの時にして聞く」 (`history.listenMix`), 「この時のミックスにする」 (`mixListen.apply`, step `applyMix`). | user:2026-11-29 (the proposal card M10) |
+| Wording (to ask) | 「残したミックス ▾」 (`mixer.mixSnapshots`), 「残したミックス」 (`menu.mixSnapshots`), 「今のミックスを残す…」 (`mixer.mixSnapshotSave`), 「聞く」 (`mixer.mixSnapshotListen`), 「このミックスにする」 (`mixer.mixSnapshotApply`), 「今のミックスで上書きする」 (`mixer.mixSnapshotOverwrite`), 「名前を変える…」 (`mixer.mixSnapshotRename`), 「消す」 (`mixer.mixSnapshotDelete`), 「残せるミックスは {max} 個までです」 (`mixer.mixSnapshotsFull`), 「残すミックスの名前」 (`mixer.mixSnapshotName`), 「このミックスで聞いています」 (`history.mixHeard`), 「{index} 手目のミックスで聞いています」 (`mixListen.titleStep`), 「「{name}」のミックスで聞いています」 (`mixListen.titleSnapshot`), 「この時」 (`mixListen.then`), 「今」 (`mixListen.now`), 「今のミックスと同じです」 (`mixListen.same`), 「この時になかったエフェクト {count} 個は、とばして鳴らしています」 (`mixListen.passed`), 「この時にあったエフェクト {count} 個は、今の曲にないので鳴りません」 (`mixListen.lost`), 「選んだトラックだけ」 (`mixListen.applyTrack`), 「やめる」 (`mixListen.end`); the steps 「ミックスを残す」 (`saveMixSnapshot`), 「残したミックスを消す」 (`deleteMixSnapshot`), 「残したミックスの名前を変える」 (`renameMixSnapshot`). The naming box reads with the mute sets' lines (`mixer.muteSetReadSave` and the three beside it). | builder:2026-12-01 |
+| Looks (to ask) | The box has the look of 「聞きくらべ」 (M11), fixed in the middle above the row of bands; it may cover the foot of the faders. The button at the head of the mixer band is a Button as 「ミュートのセット ▾」. No new color or size. | the developers' decision |
+| Not done | Loudness matched between two mixes; an effect of the old mix made for listening; the mix of one strip heard alone; a kept mix's plugin states; AI tools; not tried in the real app. | — |

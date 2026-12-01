@@ -166,5 +166,9 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "evenLevel",
   "makeSampler",
   "setSampler",
-  "makeHarmony"
+  "makeHarmony",
+  "saveMixSnapshot",
+  "deleteMixSnapshot",
+  "renameMixSnapshot",
+  "applyMix"
 ];

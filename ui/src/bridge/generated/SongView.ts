@@ -2,6 +2,7 @@
 import type { FolderView } from "./FolderView";
 import type { KnobTieView } from "./KnobTieView";
 import type { MasterView } from "./MasterView";
+import type { MixSnapshotView } from "./MixSnapshotView";
 import type { MuteSetView } from "./MuteSetView";
 import type { ReturnView } from "./ReturnView";
 import type { SongFile } from "./SongFile";
@@ -59,4 +60,8 @@ knobTies: Array<KnobTieView>,
 /**
  * The folders, in the order of their rows (that of their first tracks).
  */
-folders: Array<FolderView>, };
+folders: Array<FolderView>, 
+/**
+ * The song's mix snapshots, in the order the song keeps them (a new one goes last).
+ */
+mixSnapshots: Array<MixSnapshotView>, };

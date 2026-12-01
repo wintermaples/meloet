@@ -13,6 +13,7 @@ use meloet_model::{Bus, Doc, Gain, InsertId, Pan, StripId, TrackId};
 
 use super::Play;
 use super::compare::Compare;
+use super::mix_listen::MixListen;
 
 /// What the engine hears in place of the song's mixer. An insert is named by its id, so what
 /// names it stays with it when the slots of its strip move; what names something the song
@@ -26,10 +27,6 @@ pub struct Listen {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for M10 and AI3; M11 uses only Bypass")
-)]
 pub enum ListenChange {
     Gain(StripId, Gain),
     Pan(StripId, Pan),
@@ -39,6 +36,9 @@ pub enum ListenChange {
     Bypass(StripId, InsertId, bool),
     /// A parameter of an effect of meloet heard at this value (its own unit).
     Param(StripId, InsertId, u32, f32),
+    // round 14 M10
+    /// The send heard as taken before the fader (`true`) or after it.
+    SendPre(TrackId, Bus, bool),
 }
 
 /// The insert heard in and out in turn: `out` passes it by with its delay kept (the sound
@@ -77,6 +77,13 @@ impl Listen {
         })
     }
 
+    pub(super) fn send_pre(&self, track: TrackId, bus: Bus) -> Option<bool> {
+        self.changes.iter().rev().find_map(|c| match *c {
+            ListenChange::SendPre(t, b, pre) if (t, b) == (track, bus) => Some(pre),
+            _ => None,
+        })
+    }
+
     pub(super) fn bypassed(&self, strip: StripId, insert: InsertId) -> Option<bool> {
         self.changes.iter().rev().find_map(|c| match *c {
             ListenChange::Bypass(s, i, b) if (s, i) == (strip, insert) => Some(b),
@@ -97,6 +104,8 @@ impl Listen {
 pub enum Listening {
     /// M11 「聞きくらべ」.
     Compare(Compare),
+    /// M10 「ミックスだけこの時にして聞く」 (`mix_listen.rs`).
+    Mix(MixListen),
     /// For tests of the seam: these, as they are.
     #[cfg(test)]
     Fixed(Listen),
@@ -107,6 +116,7 @@ impl Listening {
     fn listen(&self, doc: &Doc) -> Option<Listen> {
         match self {
             Listening::Compare(compare) => compare.listen(doc),
+            Listening::Mix(mix) => Some(mix.listen()),
             #[cfg(test)]
             Listening::Fixed(listen) => Some(listen.clone()),
         }
@@ -159,6 +169,7 @@ impl Play {
     /// heard first follows the song; a state whose insert or strip is gone ends here.
     pub(super) fn heard_listen(&mut self) -> Listen {
         self.compare_follows();
+        self.mix_follows();
         let doc = &self.song.doc;
         match self.listen.on.as_ref().map(|on| on.listen(doc)) {
             Some(Some(listen)) => listen,

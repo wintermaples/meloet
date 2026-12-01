@@ -7,6 +7,7 @@ import type { Language } from "./Language";
 import type { LatencyDialogView } from "./LatencyDialogView";
 import type { LayoutView } from "./LayoutView";
 import type { MidiAskView } from "./MidiAskView";
+import type { MixListenView } from "./MixListenView";
 import type { RecoveryView } from "./RecoveryView";
 import type { SettingsDialogView } from "./SettingsDialogView";
 import type { Shortcut } from "./Shortcut";
@@ -87,4 +88,8 @@ shortcuts: Array<Shortcut>,
 /**
  * The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
  */
-compare: CompareView | null, };
+compare: CompareView | null, 
+/**
+ * A mix is heard in place of the song's (`Command::ListenMix`).
+ */
+mixListen: MixListenView | null, };

@@ -1,6 +1,7 @@
 <!-- The rows of the undo history band (mock F-History, R10-History, spec 2 "History row: hover, chosen", spec 3 (Y19)).
      The newest step is at the top. Only the visible rows are made; bridge's historyRowBook fetches and keeps only the visible rows.
      Pressing a row chooses it. A hovered or chosen row has a gray.4 background and 「ここまで戻す Enter」 on the right. Pressing it or Enter sends HistoryJump.
+     Before it, 「ミックスだけこの時にして聞く」 (round 14 M10) sends ListenMix; the row whose mix is heard says so when not lit.
      Keys (↑ ↓ Home Enter Esc) come from keys/attach.ts while the band has focus. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
@@ -10,6 +11,7 @@
   import { t } from "../../text";
   import { metrics } from "../metrics.svelte";
   import { historyJumpCommand, historyUi, pickRow, selectedRow } from "./historyUi.svelte";
+  import { heardHere, listenStepCommand } from "../mixer/mixListen";
   import { historyRowText, stepPlaceText } from "./stepText";
 
   /** How many rows before and after the visible rows to fetch early. */
@@ -72,6 +74,7 @@
     index: number;
     text: string | null;
     place: string | null;
+    heard: boolean;
   }
   const lines = $derived.by((): Line[] => {
     void version;
@@ -80,7 +83,13 @@
     for (let line = shown.first; line <= shown.last; line++) {
       const index = total - line;
       const row = book.row(index);
-      out.push({ line, index, text: row ? historyRowText(row, ctx) : null, place: row ? stepPlaceText(row.place, ctx) : null });
+      out.push({
+        line,
+        index,
+        text: row ? historyRowText(row, ctx) : null,
+        place: row ? stepPlaceText(row.place, ctx) : null,
+        heard: heardHere(app.workspace.mixListen, index, row),
+      });
     }
     return out;
   });
@@ -126,6 +135,11 @@
 
   function jump(index: number): void {
     const c = historyJumpCommand(app, index, book);
+    if (c) send(c);
+  }
+
+  function listenMix(index: number): void {
+    const c = listenStepCommand(index, book.row(index));
     if (c) send(c);
   }
 </script>
@@ -174,6 +188,16 @@
             <button
               type="button"
               class="m-btn"
+              data-test="history-listen-mix"
+              onclick={(e) => {
+                e.stopPropagation();
+                pickRow(l.index);
+                listenMix(l.index);
+              }}>{t("history.listenMix")}</button
+            >
+            <button
+              type="button"
+              class="m-btn"
               data-test="history-jump"
               onclick={(e) => {
                 e.stopPropagation();
@@ -183,6 +207,8 @@
             >
           {:else if now}
             <span class="here">{t("history.current")}</span>
+          {:else if l.heard}
+            <span class="here" data-test="history-mix-heard">{t("history.mixHeard")}</span>
           {:else if undone}
             <span class="m-lbl">{t("history.redoable")}</span>
           {/if}
@@ -244,9 +270,11 @@
     flex-shrink: 0;
     text-align: right;
   }
+  /* It gives up its width before the buttons of a lit row do. */
   .name {
     width: var(--mock-history-name);
-    flex-shrink: 0;
+    min-width: 0;
+    flex-shrink: 1;
     overflow: hidden;
     text-overflow: ellipsis;
   }

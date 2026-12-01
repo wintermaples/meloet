@@ -2052,6 +2052,7 @@ impl Model {
                     && !self.settings_back()
                     && !self.play.end_audition(effects)
                     && !self.play.end_compare()
+                    && !self.play.end_listen_mix()
                 {
                     self.bands.back();
                 }
@@ -3168,6 +3169,22 @@ impl Model {
             Command::EndCompare => {
                 self.play.end_compare();
             }
+            // round 14 M10
+            Command::SaveMixSnapshot { name, overwrite } => {
+                self.play.save_mix_snapshot(&name, overwrite, effects);
+            }
+            Command::DeleteMixSnapshot { name } => self.play.delete_mix_snapshot(&name, effects),
+            Command::RenameMixSnapshot { name, to } => {
+                self.play.rename_mix_snapshot(&name, &to, effects);
+            }
+            Command::ListenMix { from } => {
+                self.play.listen_mix(from);
+            }
+            Command::SetListenMixThen { then } => self.play.set_listen_mix_then(then),
+            Command::EndListenMix => {
+                self.play.end_listen_mix();
+            }
+            Command::ApplyMix { from, strip } => self.play.apply_mix(from, strip, effects),
             // round 14 M1
             Command::AddReturn => self.say(|p| p.add_return(effects)),
             Command::RemoveReturn { bus } => self.play.remove_return(bus, effects),
@@ -3795,6 +3812,7 @@ impl Model {
                 chords_lane: self.chords_lane,
                 shortcuts: self.shortcuts.view(),
                 compare: self.play.compare_view(),
+                mix_listen: self.play.mix_listen_view(),
             },
             shelf: self.shelf_view(&library),
             library,
@@ -4224,6 +4242,7 @@ fn song_view(
         punch_range: play.punch_span(),
         punch_on: song.session.punch_on,
         knob_ties: play.knob_ties_view(),
+        mix_snapshots: play.mix_snapshots_view(),
     }
 }
 

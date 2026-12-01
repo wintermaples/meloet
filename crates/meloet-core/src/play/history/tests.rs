@@ -384,6 +384,13 @@ fn every_step_kind() -> Vec<StepKind> {
         MakeSampler { track },
         SetSampler { track },
         MakeHarmony { track },
+        SaveMixSnapshot { index: 0 },
+        DeleteMixSnapshot { index: 0 },
+        RenameMixSnapshot { index: 0 },
+        ApplyMix {
+            snapshot: None,
+            strip: None,
+        },
     ];
     for kind in &all {
         match kind {
@@ -559,7 +566,11 @@ fn every_step_kind() -> Vec<StepKind> {
             | EvenLevelVolume { .. }
             | MakeSampler { .. }
             | SetSampler { .. }
-            | MakeHarmony { .. } => {}
+            | MakeHarmony { .. }
+            | SaveMixSnapshot { .. }
+            | DeleteMixSnapshot { .. }
+            | RenameMixSnapshot { .. }
+            | ApplyMix { .. } => {}
         }
     }
     all

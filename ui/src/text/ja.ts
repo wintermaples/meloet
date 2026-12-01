@@ -3637,6 +3637,29 @@ export const texts = {
   "msg.samplerUnreadable": e("「{name}」の音が読めなかったので、音色にできませんでした", "builder:2026-11-29", { name: "ループ" }),
   // round 14 E4 (to ask)
   "msg.samplerNoBeat": e("拍が見つからなかったので、音の頭で切りました", "builder:2026-11-29"),
+  // round 14 M10 (to ask)
+  "mixer.mixSnapshots": e("残したミックス ▾", "builder:2026-12-01"),
+  "menu.mixSnapshots": e("残したミックス", "builder:2026-12-01"),
+  "mixer.mixSnapshotSave": e("今のミックスを残す…", "builder:2026-12-01"),
+  "mixer.mixSnapshotListen": e("聞く", "builder:2026-12-01"),
+  "mixer.mixSnapshotApply": e("このミックスにする", "builder:2026-12-01"),
+  "mixer.mixSnapshotOverwrite": e("今のミックスで上書きする", "builder:2026-12-01"),
+  "mixer.mixSnapshotRename": e("名前を変える…", "builder:2026-12-01"),
+  "mixer.mixSnapshotDelete": e("消す", "builder:2026-12-01"),
+  "mixer.mixSnapshotsFull": e("残せるミックスは {max} 個までです", "builder:2026-12-01", { max: "32" }),
+  "mixer.mixSnapshotName": e("残すミックスの名前", "builder:2026-12-01"),
+  "history.listenMix": e("ミックスだけこの時にして聞く", "builder:2026-12-01"),
+  "history.mixHeard": e("このミックスで聞いています", "builder:2026-12-01"),
+  "mixListen.titleStep": e("{index} 手目のミックスで聞いています", "builder:2026-12-01", { index: "11" }),
+  "mixListen.titleSnapshot": e("「{name}」のミックスで聞いています", "builder:2026-12-01", { name: "サビ用" }),
+  "mixListen.then": e("この時", "builder:2026-12-01"),
+  "mixListen.now": e("今", "builder:2026-12-01"),
+  "mixListen.same": e("今のミックスと同じです", "builder:2026-12-01"),
+  "mixListen.passed": e("この時になかったエフェクト {count} 個は、とばして鳴らしています", "builder:2026-12-01", { count: "1" }),
+  "mixListen.lost": e("この時にあったエフェクト {count} 個は、今の曲にないので鳴りません", "builder:2026-12-01", { count: "2" }),
+  "mixListen.apply": e("この時のミックスにする", "builder:2026-12-01"),
+  "mixListen.applyTrack": e("選んだトラックだけ", "builder:2026-12-01"),
+  "mixListen.end": e("やめる", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;
@@ -3826,6 +3849,11 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   setSampler: e("音色を変える", "builder:2026-11-29"),
   // round 14 R2: the name of the proposal card.
   makeHarmony: e("ハモリを作る", "user:2026-11-29"),
+  // round 14 M10 (to ask)
+  saveMixSnapshot: e("ミックスを残す", "builder:2026-12-01"),
+  deleteMixSnapshot: e("残したミックスを消す", "builder:2026-12-01"),
+  renameMixSnapshot: e("残したミックスの名前を変える", "builder:2026-12-01"),
+  applyMix: e("この時のミックスにする", "builder:2026-12-01"),
 };
 
 export interface Term {

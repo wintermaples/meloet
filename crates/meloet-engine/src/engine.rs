@@ -2,6 +2,7 @@
 //!
 //! Between the two there are only `rtrb` rings and atomics.
 
+use std::collections::VecDeque;
 use std::f32::consts::TAU;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -2185,6 +2186,7 @@ impl Engine {
         };
         let handle = EngineHandle {
             commands: command_tx,
+            waiting: VecDeque::new(),
             retired: retired_rx,
             retired_effects: effects_rx,
             retired_sequences: sequences_rx,
@@ -4935,6 +4937,9 @@ fn retire_faded(track: &mut Track, retired: &mut Producer<Box<dyn Instrument>>) 
 /// The part the control side (core) owns.
 pub struct EngineHandle {
     commands: Producer<EngineCommand>,
+    /// The commands of [`EngineHandle::queue`] the ring had no room for, oldest first. While
+    /// any waits, nothing goes into the ring ahead of it.
+    waiting: VecDeque<EngineCommand>,
     retired: Consumer<Box<dyn Instrument>>,
     retired_effects: Consumer<Box<dyn Effect>>,
     retired_sequences: Consumer<Box<Sequence>>,
@@ -4966,11 +4971,43 @@ pub struct EngineHandle {
 // `TrackSet` of every seat) would leave the audio thread a box to free.
 #[allow(clippy::result_large_err)]
 impl EngineHandle {
-    /// Gives the command back if the ring is full.
+    /// Gives the command back if the ring is full, or if commands of
+    /// [`EngineHandle::queue`] still wait for room: it must not act before them.
     pub fn send(&mut self, command: EngineCommand) -> Result<(), EngineCommand> {
+        if self.flush() > 0 {
+            return Err(command);
+        }
         self.commands
             .push(command)
             .map_err(|rtrb::PushError::Full(command)| command)
+    }
+
+    /// Sends a command that must not be lost: when the ring is full it waits here, on the
+    /// control side, and goes in with [`EngineHandle::flush`], after everything sent before
+    /// it and before everything sent after it. This never waits for the audio thread.
+    pub fn queue(&mut self, command: EngineCommand) {
+        if let Err(command) = self.send(command) {
+            self.waiting.push_back(command);
+        }
+    }
+
+    /// Moves the commands that wait into the ring, as many as fit. Returns how many still
+    /// wait. Call it now and then while any does; every send does too.
+    pub fn flush(&mut self) -> usize {
+        while let Some(command) = self.waiting.pop_front() {
+            if let Err(rtrb::PushError::Full(command)) = self.commands.push(command) {
+                self.waiting.push_front(command);
+                return self.waiting.len();
+            }
+        }
+        // What a song of every track left behind is not kept for the rest of the run.
+        self.waiting.shrink_to(COMMAND_RING);
+        0
+    }
+
+    /// How many commands wait for room in the ring.
+    pub fn waiting(&self) -> usize {
+        self.waiting.len()
     }
 
     /// The ring of the PC keyboard (R2): its keys are played as the MIDI thread's are, and
@@ -5122,6 +5159,19 @@ impl EngineHandle {
         self.map_gen = map_gen;
         self.last_map_gen = map_gen;
         Ok(())
+    }
+
+    /// As [`EngineHandle::set_tempo_map`], sent with [`EngineHandle::queue`]: the map is the
+    /// one last sent from now on, also while its command still waits.
+    pub fn queue_tempo_map(&mut self, map: Arc<TempoMap>) {
+        let map_gen = self.last_map_gen.wrapping_add(1).max(1);
+        self.queue(EngineCommand::SetTempoMap {
+            map: map.clone(),
+            map_gen,
+        });
+        self.map = map;
+        self.map_gen = map_gen;
+        self.last_map_gen = map_gen;
     }
 
     /// The map last sent, and its number. A new engine starts with 120.00 in 4/4 as number 0.

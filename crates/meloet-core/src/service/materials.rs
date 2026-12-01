@@ -111,8 +111,7 @@ impl Audio {
             return;
         }
         let player = Box::new(MaterialPlayer::new(sound));
-        if self.handle.play_sample_on_beat(player).is_err() {
-            eprintln!("meloet: the engine did not take the trial");
-        }
+        let sent = self.handle.play_sample_on_beat(player);
+        self.keep(sent);
     }
 }

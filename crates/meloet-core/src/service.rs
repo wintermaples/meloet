@@ -86,6 +86,9 @@ const SCAN_WAITS_FOR_SCREEN: Duration = Duration::from_secs(10);
 const MOVING_TICK: Duration = Duration::from_millis(15);
 /// How often the core thread looks at the engine's rings when no message wakes it.
 const HOUSEKEEPING: Duration = Duration::from_millis(100);
+/// How often it gives the engine the commands that wait for room in its ring
+/// (`Audio::flush`): well under a block of 256 frames.
+const FLUSH_TICK: Duration = Duration::from_millis(2);
 /// -60 dBFS.
 const SOUND_THRESHOLD: f32 = 0.001;
 const LOAD_STEP: u16 = 10;
@@ -1816,9 +1819,6 @@ impl SeatBook {
     }
 }
 
-/// How long a command about instruments waits for room in the engine's ring.
-const SEAT_COMMAND_WAIT: Duration = Duration::from_millis(100);
-
 impl Audio {
     fn new(
         engine: Engine,
@@ -2149,10 +2149,32 @@ impl Audio {
         if let Some(engine) = &mut self.engine {
             loop {
                 engine.settle();
-                if self.handle.drop_retired() == 0 {
+                let retired = self.handle.drop_retired();
+                let waited = self.handle.waiting();
+                self.handle.flush();
+                if retired == 0 && waited == 0 {
                     break;
                 }
             }
+        }
+    }
+
+    /// Gives the engine the commands that waited for room in its ring, as many as fit now.
+    /// Returns whether some still wait.
+    fn flush(&mut self) -> bool {
+        if self.handle.waiting() == 0 {
+            return false;
+        }
+        // The audio thread reads no command while a ring of what it is done with is full.
+        self.handle.drop_retired();
+        self.handle.flush() > 0
+    }
+
+    /// What a method of the handle gave back for want of room waits for it, in its place
+    /// among the commands (`EngineHandle::queue`).
+    fn keep(&mut self, sent: Result<(), EngineCommand>) {
+        if let Err(command) = sent {
+            self.handle.queue(command);
         }
     }
 
@@ -2281,24 +2303,13 @@ impl Audio {
         self.push(command);
     }
 
-    /// Sends a command that must not be lost, or the engine and the song no longer agree.
-    /// A full ring empties within a block or two.
-    fn push(&mut self, mut command: EngineCommand) {
-        let until = Instant::now() + SEAT_COMMAND_WAIT;
-        loop {
-            command = match self.handle.send(command) {
-                Ok(()) => return,
-                Err(command) => command,
-            };
-            self.handle.drop_retired();
-            if self.stream.is_none() {
-                self.settle();
-            } else if Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(1));
-            } else {
-                eprintln!("meloet: the engine's command ring stayed full");
-                return;
-            }
+    /// Sends a command, also when no stream runs. No command is lost, or the engine and the
+    /// song no longer agree: one the ring has no room for waits in the handle, and goes in
+    /// as the audio thread makes room (`Audio::flush`) or, with the engine here, at once.
+    fn push(&mut self, command: EngineCommand) {
+        self.handle.queue(command);
+        if self.stream.is_none() && self.handle.waiting() > 0 {
+            self.settle();
         }
     }
 
@@ -2385,8 +2396,8 @@ impl Audio {
 
     fn command(&mut self, command: EngineCommand) {
         // Without a stream the command would wait in the ring and act when one opens.
-        if self.running().is_some() && self.handle.send(command).is_err() {
-            eprintln!("meloet: the engine's command ring is full");
+        if self.running().is_some() {
+            self.handle.queue(command);
         }
     }
 
@@ -2439,14 +2450,11 @@ impl Audio {
                 let map = Arc::new(TempoMap::new(&timeline));
                 self.timeline = Some(timeline);
                 if self.running().is_some() {
-                    if self.handle.set_tempo_map(map).is_err() {
-                        eprintln!("meloet: the engine did not take the tempo map");
-                    } else {
-                        // The clips are at other frames now.
-                        let (map, map_gen) = self.handle.tempo_map();
-                        self.readahead.set_map(map.clone(), map_gen);
-                        self.resend_clips();
-                    }
+                    self.handle.queue_tempo_map(map);
+                    // The clips are at other frames now.
+                    let (map, map_gen) = self.handle.tempo_map();
+                    self.readahead.set_map(map.clone(), map_gen);
+                    self.resend_clips();
                 }
                 return;
             }
@@ -2467,18 +2475,16 @@ impl Audio {
                 if self.running().is_some() {
                     let phrase = phrases::for_group(instrument.group());
                     let player = PhrasePlayer::new(self.make(&instrument), phrase);
-                    if self.handle.play_sample(Box::new(player)).is_err() {
-                        eprintln!("meloet: the engine did not take the sample");
-                    }
+                    let sent = self.handle.play_sample(Box::new(player));
+                    self.keep(sent);
                 }
                 return;
             }
             EngineOp::PlayPattern { instrument, hits } => {
                 if self.running().is_some() {
                     let player = PhrasePlayer::hits(self.make(&instrument), hits);
-                    if self.handle.play_sample(Box::new(player)).is_err() {
-                        eprintln!("meloet: the engine did not take the sample");
-                    }
+                    let sent = self.handle.play_sample(Box::new(player));
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2521,10 +2527,9 @@ impl Audio {
                 tracks: tracks.into_iter().collect::<TrackSet>(),
             },
             EngineOp::Automation { seat, lanes } => {
-                if self.running().is_some()
-                    && self.handle.set_automation(seat, auto_lanes(lanes)).is_err()
-                {
-                    eprintln!("meloet: the engine did not take the lanes of track {seat}");
+                if self.running().is_some() {
+                    let sent = self.handle.set_automation(seat, auto_lanes(lanes));
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2534,10 +2539,9 @@ impl Audio {
                 on,
             },
             EngineOp::MasterAutomation { lanes } => {
-                if self.running().is_some()
-                    && (self.handle.set_master_automation(auto_lanes(lanes))).is_err()
-                {
-                    eprintln!("meloet: the engine did not take the lane of the master");
+                if self.running().is_some() {
+                    let sent = self.handle.set_master_automation(auto_lanes(lanes));
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2545,18 +2549,16 @@ impl Audio {
             EngineOp::Sequence { track, events } => {
                 if self.running().is_some() {
                     let sequence = Sequence::new(events.into_iter().map(sequence_event).collect());
-                    if self.handle.swap_sequence(track, sequence).is_err() {
-                        eprintln!("meloet: the engine did not take the sequence of track {track}");
-                    }
+                    let sent = self.handle.swap_sequence(track, sequence);
+                    self.keep(sent);
                 }
                 return;
             }
             EngineOp::GrowSequence { track, events } => {
                 if self.running().is_some() {
                     let sequence = Sequence::new(events.into_iter().map(sequence_event).collect());
-                    if self.handle.grow_sequence(track, sequence).is_err() {
-                        eprintln!("meloet: the engine did not take the sequence of track {track}");
-                    }
+                    let sent = self.handle.grow_sequence(track, sequence);
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2982,6 +2984,11 @@ impl Worker {
             });
             let wait = if self.input.click_out() {
                 wait.min(input::CLICK_TICK)
+            } else {
+                wait
+            };
+            let wait = if self.audio.flush() {
+                wait.min(FLUSH_TICK)
             } else {
                 wait
             };
@@ -4329,9 +4336,8 @@ impl Worker {
         let plugin = Box::new(HousedInstrument::new(slot, which, tell));
         if self.audio.stream.is_some() {
             let player = PhrasePlayer::new(plugin, phrases::for_group(group));
-            if self.audio.handle.play_sample(Box::new(player)).is_err() {
-                eprintln!("meloet: the engine did not take the sample");
-            }
+            let sent = self.audio.handle.play_sample(Box::new(player));
+            self.audio.keep(sent);
         }
     }
 

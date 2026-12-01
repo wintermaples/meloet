@@ -7,7 +7,19 @@ import { createFakeTransport, fakeScene, type FakeState } from "../src/bridge/fa
 import { fakeGuideView, reduceRetake } from "../src/bridge/fakeR14R9";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { Batch, FLOATS_PER_RECT } from "../src/gl/batch";
-import { addToTrail, emptyTrail, paintTrail, trailBox, trailReading, TRAIL_MOST } from "../src/components/pianoroll/guideLine";
+import {
+  addToTrail,
+  emptyTrail,
+  freshFrom,
+  LIVE_SPAN,
+  paintTrail,
+  settledKey,
+  trailBox,
+  trailReading,
+  TRAIL_MOST,
+  type PitchTrail,
+  type TrailPicture,
+} from "../src/components/pianoroll/guideLine";
 import type { RollGeom } from "../src/components/pianoroll/geom";
 import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
 import RetakeBox from "../src/components/retake/RetakeBox.svelte";
@@ -101,12 +113,83 @@ describe("the guide line's points", () => {
 
 const geom: RollGeom = { scrollTick: 0, ppt: 0.1, topKey: 72, rowH: 10, width: 800, height: 400 };
 
+/** The pixels a batch's rectangles cover. */
+function pixels(out: Batch): Set<string> {
+  const set = new Set<string>();
+  for (const [x0, y0, x1, y1] of out.rects()) for (let x = x0!; x < x1!; x++) for (let y = y0!; y < y1!; y++) set.add(`${x},${y}`);
+  return set;
+}
+
 describe("the guide line's picture", () => {
-  it("its box goes from the first point in view to the right edge, over the rows it is on", () => {
-    const trail = { ticks: [-5_000, 1_000, 2_000], notes: [40, 60, 62.5], heard: [0, 60_000, 110_000] };
-    expect(trailBox(trail, geom)).toEqual({ left: 99, top: (72 - 62.5 - 0.5) * 10, width: 701, height: (62.5 - 60 + 2) * 10 });
-    expect(trailBox(trail, { ...geom, drum: { keys: [36], top: 0, hitW: 6, names: [] } as unknown as RollGeom["drum"] })).toBeNull();
-    expect(trailBox({ ticks: [9_000], notes: [60], heard: [0] }, geom)).toBeNull();
+  // x = tick / 10: the live canvas's columns are x 0 to 320, 320 to 640, ...
+  it("the live canvas's box is the newest point's column, over the rows of the points in it, on device pixels", () => {
+    const trail = { ticks: [1_000, 2_000, 3_500, 3_600], notes: [40, 60, 62.25, 61], heard: [0, 50_000, 100_000, 150_000] };
+    expect(freshFrom(trail, geom)).toBe(2);
+    // The top is (72 − 62.25 − 0.5) × 10 = 92.5, down to a whole pixel.
+    expect(trailBox(trail, geom, 1)).toEqual({ left: LIVE_SPAN, top: 92, width: LIVE_SPAN + 4, height: (72 - 61 + 1.5) * 10 - 92 });
+    const b = trailBox(trail, geom, 1.5)!;
+    expect(Number.isInteger(b.left * 1.5) && Number.isInteger(b.top * 1.5)).toBe(true);
+    expect(b.top).toBeLessThanOrEqual(92.5);
+    // Cut at the right edge; none for a column past it, or on drums.
+    expect(trailBox({ ticks: [7_000], notes: [60], heard: [0] }, geom, 1)).toMatchObject({ left: 640, width: 160 });
+    expect(trailBox({ ticks: [9_700], notes: [60], heard: [0] }, geom, 1)).toBeNull();
+    expect(trailBox(trail, { ...geom, drum: { keys: [36], top: 0, hitW: 6, names: [] } as unknown as RollGeom["drum"] }, 1)).toBeNull();
+  });
+
+  it("the pianoRoll canvas's part changes only when a point starts a new column, or the song jumps back", () => {
+    const trail = emptyTrail();
+    const add = (tick: number, heard: number) => {
+      trail.ticks.push(tick);
+      trail.notes.push(60);
+      trail.heard.push(heard);
+    };
+    add(100, 0);
+    add(1_000, 50_000);
+    expect(settledKey(trail, geom)).toBe(-1);
+    add(3_300, 100_000);
+    expect(freshFrom(trail, geom)).toBe(2);
+    expect(settledKey(trail, geom)).toBe(100_000);
+    add(3_400, 150_000);
+    expect(settledKey(trail, geom)).toBe(100_000);
+    // A loop back to the first column: the live canvas starts again at the newest point.
+    add(500, 200_000);
+    expect(freshFrom(trail, geom)).toBe(4);
+    expect(settledKey(trail, geom)).toBe(200_000);
+  });
+
+  it("the two canvases together draw the pixels the whole line has, the live part inside its box", () => {
+    // A phrase over three columns, with steps and a pause in the middle.
+    const trail: PitchTrail = emptyTrail();
+    for (let i = 0; i < 40; i++) {
+      trail.ticks.push(500 + i * 180);
+      trail.notes.push(60 + ((i * 7) % 5) - (i % 3) * 0.3);
+      trail.heard.push(i * 50_000 + (i >= 20 ? 300_000 : 0));
+    }
+    for (const dpr of [1, 1.25]) {
+      const picture = (part: TrailPicture["part"], left: number, top: number): TrailPicture => ({
+        g: geom,
+        trail,
+        part,
+        left,
+        top,
+        color: "color.accent.ink",
+        thick: Math.round(2 * dpr),
+      });
+      const area = { x0: 0, y0: 0, x1: geom.width * dpr, y1: geom.height * dpr };
+      const drawn = (part: TrailPicture["part"], box: typeof area, left: number, top: number, clip = box) => {
+        const out = new Batch();
+        out.clip(clip.x0, clip.y0, clip.x1, clip.y1);
+        paintTrail(out, box, picture(part, left, top), dpr);
+        return pixels(out);
+      };
+      const b = trailBox(trail, geom, dpr)!;
+      // Where the engine puts the live canvas: the box measured in device pixels.
+      const live = { x0: Math.round(b.left * dpr), y0: Math.round(b.top * dpr), x1: Math.round((b.left + b.width) * dpr), y1: Math.round((b.top + b.height) * dpr) };
+      const fresh = drawn("fresh", live, b.left, b.top);
+      expect(new Set([...drawn("settled", area, 0, 0), ...fresh])).toEqual(drawn(undefined, area, 0, 0));
+      const loose = { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 };
+      expect(drawn("fresh", live, b.left, b.top, loose)).toEqual(fresh);
+    }
   });
 
   it("points close in time are joined; a gap or a jump back is not", () => {

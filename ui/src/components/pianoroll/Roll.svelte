@@ -50,7 +50,7 @@
   import { comingAt, comingInBox, diffOfGoing, diffOfReplay, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
   import { earKey, earLineTick, earNoteAt, earWriteCommand } from "./ear";
   import { pickedComing, setPickedComing } from "./takeCompare.svelte";
-  import { addToTrail, emptyTrail, paintTrail, trailBox, type TrailPicture } from "./guideLine";
+  import { addToTrail, emptyTrail, paintTrail, settledKey, trailBox, type TrailPicture } from "./guideLine";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
     noteMarks,
@@ -808,6 +808,10 @@
       paint: (out, box, ctx) => {
         if (rollPicture) paintRoll(out, box, rollPicture, rollMarks, ctx.dpr);
         if (rollPicture && voicePicture) paintVoice(out, box, voicePicture, ctx.dpr);
+        if (rollPicture && trailShown) {
+          const p: TrailPicture = { g: rollPicture.g, trail, part: "settled", left: 0, top: 0, color: trailColor, thick: trailThick() };
+          paintTrail(out, box, p, ctx.dpr);
+        }
       },
     },
     vel: { kind: "paint", paint: (out, box, ctx) => rollPicture && paintVelocityLane(out, box, rollPicture, ctx.dpr) },
@@ -951,13 +955,25 @@
     ty: number;
   }
   let nowTick = $state(0);
-  // ---- The guide line (round 14 R9; guideLine.ts): the points of this pass, added in the frame loop ----
+  // ---- The guide line (round 14 R9; guideLine.ts): the points of this pass, added in the frame loop. The newest column's
+  // points are drawn on the live canvas, the ones before on the roll's own canvas ----
   let trail = emptyTrail();
   let trailVersion = $state(0);
+  /** The roll's own part of the line as it was last asked to be drawn (`settledKey`). */
+  let trailSettled = -1;
   const trailShown = $derived(transport.state !== "stopped" && !drums);
+  const trailColor: ColorName = $derived(transport.state === "recording" || transport.state === "countIn" ? "color.rec" : "color.accent.ink");
+  const trailThick = () => Math.round(metrics.px("line.mark") * metrics.dpr);
   const trailAt = $derived.by(() => {
     void trailVersion;
-    return trailShown ? trailBox(trail, g) : null;
+    return trailShown ? trailBox(trail, g, metrics.dpr) : null;
+  });
+  $effect(() => {
+    void trailColor;
+    void trailShown;
+    untrack(() => {
+      if (trail.ticks.length > 0) redraw("roll");
+    });
   });
   /** The box of the live canvas: what is dragged or recorded, with the guide line when nothing moves the canvas. */
   const liveBox: LiveBox | null = $derived.by(() => {
@@ -1088,10 +1104,9 @@
     void nowTick;
     void trailVersion;
     livePicture = box ? { g, sizes, left: box.left, top: box.top, ty: box.ty, areaH, notes: liveNotesOf(d) } : null;
-    const recording = transport.state === "recording" || transport.state === "countIn";
     trailPicture =
       box && trailAt && box.tx === 0 && box.ty === 0
-        ? { g, trail, left: box.left, top: box.top, color: recording ? "color.rec" : "color.accent.ink", thick: Math.round(metrics.px("line.mark") * metrics.dpr) }
+        ? { g, trail, part: "fresh", left: box.left, top: box.top, color: trailColor, thick: trailThick() }
         : null;
     untrack(() => redraw("live"));
   });
@@ -1197,7 +1212,9 @@
 
   /** Nothing sounds (stopped): the keyboard column and the notes go back. */
   function quiet(): void {
+    if (trail.ticks.length > 0) redraw("roll");
     trail = emptyTrail();
+    trailSettled = -1;
     trailVersion += 1;
     soundFor = null;
     soundNow = [];
@@ -1278,6 +1295,12 @@
     }
     placeLine(tick);
     if (!drums && addToTrail(trail, tel)) trailVersion += 1;
+    // Measured against the view the roll was last drawn with: a page turn made above reaches it in the next frame.
+    const settled = rollPicture && trailShown ? settledKey(trail, rollPicture.g) : -1;
+    if (settled !== trailSettled) {
+      trailSettled = settled;
+      redraw("roll");
+    }
     const notes = liveMode ? null : n;
     soundingNotes(notes && notes.take, shown.clip, tick, soundScratch, notes?.maxLength);
     if (notes !== soundFor || !sameKeys(soundScratch, soundNow)) {

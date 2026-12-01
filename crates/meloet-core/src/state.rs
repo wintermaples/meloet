@@ -3415,9 +3415,9 @@ impl Model {
                 self.play.end_hear_proposal();
             }
             Command::AcceptProposal { proposal, parts } => {
-                // The one place where parts of an AI's proposal become a step. What comes
-                // back names the proposal, the parts and the song before the step, for
-                // what keeps a record of the AI's help.
+                // The one place where parts of an AI's proposal become a step (made as the
+                // AI link's, inside). What comes back names the proposal, the parts and the
+                // song before the step.
                 let _taken = self.play.accept_proposal(proposal, &parts, effects);
             }
             Command::DropProposals { proposal } => self.play.drop_proposals(proposal),

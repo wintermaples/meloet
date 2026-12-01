@@ -439,6 +439,65 @@ fn taking_parts_is_one_step_that_makes_what_those_parts_are() {
 }
 
 #[test]
+fn what_is_taken_is_marked_as_the_ais_and_what_is_not_taken_leaves_no_mark() {
+    use meloet_model::{Made, Thing};
+    let mut r = rig();
+    let song = r.doc();
+    let new = |start, key| Note {
+        made: Made::New,
+        ..note(start, key)
+    };
+    // Parts: the notes of track 1 (into the clip it has), its fader, the notes of track 2,
+    // the tempo.
+    let id = r.propose(vec![
+        write(1, vec![new(960, 67)]),
+        write(2, vec![new(0, 36)]),
+        fader(T1, -6.0),
+        AiAsk::SetTempo {
+            tick: 0,
+            bpm: 120.0,
+        },
+    ]);
+    // Waiting, a proposal marks nothing in the song.
+    assert_eq!(r.doc(), song);
+    r.cmd(Command::AcceptProposal {
+        proposal: id,
+        parts: vec![0, 1],
+    });
+    let doc = r.doc();
+    let marks = |doc: &Doc| -> Vec<(u64, Made)> {
+        let clip = &doc.track(TrackId(1)).unwrap().clips[0];
+        let notes = clip.active_take().take.notes.iter();
+        notes.map(|n| (n.start, n.made)).collect()
+    };
+    let was = marks(&song);
+    assert_eq!(
+        marks(&doc),
+        [was[0], was[1], (960, Made::Ai)],
+        "written by the AI and taken as it is: not changed by the person"
+    );
+    let fader_of = |doc: &Doc| doc.made.of(Thing::Volume(StripId::Track(TrackId(1))));
+    assert_eq!(fader_of(&doc), Made::Ai);
+    // What was not taken: no clip on track 2, and the tempo is still nobody's.
+    assert!(doc.track(TrackId(2)).unwrap().clips.is_empty());
+    assert_eq!(doc.made.of(Thing::Tempo(0)), Made::Person);
+    assert_eq!(doc.made.iter().count(), song.made.iter().count() + 1);
+
+    // The steps that follow are the person's again.
+    r.cmd(Command::SetGain {
+        strip: T1,
+        db: Some(-3.0),
+        commit: true,
+    });
+    assert_eq!(fader_of(&r.doc()), Made::AiEdited);
+    r.cmd(Command::Undo);
+    r.cmd(Command::Undo);
+    assert_eq!(r.doc(), song, "undo brings the marks back");
+    r.cmd(Command::Redo);
+    assert_eq!(r.doc(), doc);
+}
+
+#[test]
 fn taking_nothing_or_an_unknown_proposal_does_nothing() {
     let mut r = rig();
     let (song, steps) = (r.doc(), r.steps());

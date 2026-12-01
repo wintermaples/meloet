@@ -7,14 +7,18 @@
 //! `Track` belongs to exactly one part, so the song with every part taken is `to` and with
 //! none is `base`; a field this module does not name is in the part `Rest` of its track or
 //! `Other` of the song, which so hold whatever is added to the shapes later.
+//!
+//! Who made what (`crate::made`) is no part: a mark goes with the part that holds what it
+//! marks ([`marks`]), and two songs that differ in marks alone are the same song here.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::automation::AutoTarget;
+use crate::automation::{AutoTarget, LaneHome};
 use crate::edit::{Edit, EditError};
 use crate::history::StepKind;
-use crate::mixer::{Bus, Inserts};
+use crate::made::{Made, MadeBook, Thing};
+use crate::mixer::{Bus, InsertId, Inserts, StripId};
 use crate::song::{Clip, Doc, Track};
 use crate::{AudioSource, ClipId, Lane, TrackId};
 
@@ -187,6 +191,83 @@ fn audio_of_both(base: &Doc, to: &Doc) -> Arc<Vec<Arc<AudioSource>>> {
     Arc::new(all.into_values().collect())
 }
 
+/// The marks of `doc`, a mix of the two: the mark of a thing is that of the side the part
+/// holding the thing in `doc` came from. The notes carry theirs in the clips.
+fn marks(base: &Doc, to: &Doc, doc: &Doc, picked: &dyn Fn(PartKey) -> bool) -> Arc<MadeBook> {
+    if base.made == to.made {
+        return base.made.clone();
+    }
+    let mut clip_home: BTreeMap<ClipId, TrackId> = BTreeMap::new();
+    let mut insert_home: BTreeMap<InsertId, StripId> = BTreeMap::new();
+    let mut inserts = |strip: StripId, inserts: &Inserts| {
+        insert_home.extend(inserts.iter().flatten().map(|i| (i.id, strip)));
+    };
+    for t in &doc.tracks {
+        clip_home.extend(t.clips.iter().map(|c| (c.id, t.id)));
+        inserts(StripId::Track(t.id), &t.channel.inserts);
+    }
+    inserts(StripId::Master, &doc.master.inserts);
+    for (bus, ret) in doc.returns.lettered() {
+        inserts(StripId::Return(bus), &ret.channel.inserts);
+    }
+    for f in &doc.folders {
+        inserts(StripId::Folder(f.id), &f.channel.inserts);
+    }
+
+    let other = picked(PartKey::new(PartOf::Song, PartKind::Other));
+    // Whether a thing of a track in `doc` is the proposal's.
+    let of_track = |id: TrackId, kind: Option<PartKind>| match (base.track(id), to.track(id)) {
+        (Some(b), Some(_)) => picked(PartKey::new(
+            PartOf::Track(id),
+            kind.unwrap_or_else(|| clips_kind(b)),
+        )),
+        (None, Some(_)) => true,
+        _ => false,
+    };
+    let of_strip = |strip: StripId, kind: PartKind| match strip {
+        StripId::Track(id) => of_track(id, Some(kind)),
+        StripId::Master => picked(PartKey::new(PartOf::Master, kind)),
+        StripId::Return(bus) if base.returns.has(bus) && to.returns.has(bus) => {
+            picked(PartKey::new(PartOf::Return(bus), kind))
+        }
+        StripId::Return(_) | StripId::Folder(_) => other,
+    };
+    // `None`: `doc` does not have the thing.
+    let of_to = |thing: Thing| -> Option<bool> {
+        Some(match thing {
+            Thing::Clip(clip) => of_track(*clip_home.get(&clip)?, None),
+            Thing::Lyric(_) => other,
+            Thing::Lane(LaneHome::Track(id), _) => of_track(id, Some(PartKind::Automation)),
+            Thing::Lane(LaneHome::Master, _) => {
+                picked(PartKey::new(PartOf::Master, PartKind::Automation))
+            }
+            Thing::Volume(strip) | Thing::Pan(strip) => of_strip(strip, PartKind::Mix),
+            Thing::Send(id, _) => of_track(id, Some(PartKind::Mix)),
+            Thing::Instrument(id) => of_track(id, Some(PartKind::Sound)),
+            Thing::Effect(insert) | Thing::Param(insert, _) => {
+                of_strip(*insert_home.get(&insert)?, PartKind::Effects)
+            }
+            Thing::Tempo(_) | Thing::Meter(_) => {
+                picked(PartKey::new(PartOf::Song, PartKind::Tempo))
+            }
+        })
+    };
+    let from = |side: &Doc, is_to: bool| -> Vec<(Thing, Made)> {
+        (side.made.iter())
+            .filter(|(thing, _)| of_to(*thing) == Some(is_to))
+            .collect()
+    };
+    let all = from(base, false).into_iter().chain(from(to, true));
+    let book = MadeBook::for_doc(doc, all);
+    if book == *base.made {
+        base.made.clone()
+    } else if book == *to.made {
+        to.made.clone()
+    } else {
+        Arc::new(book)
+    }
+}
+
 /// The song with the parts `picked` says from `to` and the others from `base`. `picked` is
 /// asked for every part there could be; the answer for a part the two do not differ in
 /// changes nothing.
@@ -274,10 +355,12 @@ fn merged(base: &Doc, to: &Doc, picked: &dyn Fn(PartKey) -> bool) -> Doc {
     if doc.tracks.iter().any(|t| keyed(t) && !known(&doc, t)) {
         crate::mixer::drop_bad_keys(&mut doc);
     }
+    doc.made = marks(base, to, &doc, picked);
     doc
 }
 
-/// Whether the two are the same song. Tracks both share are not read through.
+/// Whether the two are the same song, whoever made what in it. Tracks both share are not
+/// read through.
 fn same(a: &Doc, b: &Doc) -> bool {
     let tracks = a.tracks.len() == b.tracks.len()
         && (a.tracks.iter().zip(&b.tracks)).all(|(x, y)| Arc::ptr_eq(x, y) || x == y);
@@ -286,6 +369,7 @@ fn same(a: &Doc, b: &Doc) -> bool {
     }
     let without = |doc: &Doc| Doc {
         tracks: Vec::new(),
+        made: Arc::default(),
         ..doc.clone()
     };
     without(a) == without(b)

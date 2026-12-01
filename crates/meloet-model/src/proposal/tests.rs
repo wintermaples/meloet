@@ -171,6 +171,108 @@ fn every_subset_gives_a_song_whose_parts_are_those_and_only_those() {
     }
 }
 
+/// A song the AI link and the person have both worked on: its notes and its book carry
+/// marks of every kind.
+fn song_with_marks() -> (Doc, [TrackId; 3]) {
+    use crate::{Author, History};
+    let (mut doc, ids) = song();
+    let [a, b, c] = ids;
+    let mut h = History::new();
+    let mut step = |doc: &mut Doc, author: Author, edit: Edit| {
+        h.set_author(author);
+        h.apply(doc, edit);
+    };
+    let new = |start, k| Note {
+        made: crate::Made::New,
+        ..note(start, k)
+    };
+    let ai = Author::Ai;
+    let w = write_notes(&doc, WriteAt::Track(a), &[new(1440, 72), new(2 * BAR, 72)]).unwrap();
+    step(&mut doc, ai, w.edit);
+    let w = write_notes(&doc, WriteAt::Track(c), &[new(0, 48)]).unwrap();
+    step(&mut doc, ai, w.edit);
+    for strip in [StripId::Track(a), StripId::Track(b), StripId::Master] {
+        let edit = set_gain(&doc, strip, Gain::from_db(-3.0)).unwrap();
+        step(&mut doc, ai, edit);
+    }
+    let edit = set_send(&doc, b, Bus::A, Gain::from_db(-12.0)).unwrap();
+    step(&mut doc, ai, edit);
+    let edit = add_effect(&doc, StripId::Track(c), 2, EffectKind::Eq4).unwrap();
+    step(&mut doc, ai, edit);
+    let edit = set_tempo(&doc, Tempo::from_centi(9_000).unwrap()).unwrap();
+    step(&mut doc, ai, edit);
+    // The person changes some of what the AI link set.
+    let edit = set_gain(&doc, StripId::Track(b), Gain::from_db(-4.0)).unwrap();
+    step(&mut doc, Author::Person, edit);
+    let w = write_notes(&doc, WriteAt::Track(c), &[new(480, 50)]).unwrap();
+    step(&mut doc, Author::Person, w.edit);
+    assert!(doc.made.iter().count() >= 6);
+    (doc, ids)
+}
+
+#[test]
+fn the_marks_go_with_the_parts_as_a_step_of_the_ai_would_set_them() {
+    use crate::made::settle;
+    use crate::{Author, Made, Thing};
+    let (base, ids) = song_with_marks();
+    let [a, b, _] = ids;
+    // The proposal as a batch of the AI link leaves it.
+    let mut to = busy_proposal(&base, ids);
+    settle(&base, &mut to, Author::Ai);
+    assert_ne!(to.made, base.made);
+    assert_eq!(to.made.of(Thing::Volume(StripId::Track(a))), Made::Ai);
+    assert_eq!(to.made.of(Thing::Volume(StripId::Track(b))), Made::AiEdited);
+
+    // The marks are no part of their own.
+    let all = keys_of(&parts(&base, &to));
+    assert_eq!(all.len(), 12);
+    assert!(Arc::ptr_eq(&take(&base, &to, &[]).made, &base.made));
+    assert!(Arc::ptr_eq(&take(&base, &to, &all).made, &to.made));
+
+    for bits in 0u32..(1 << all.len()) {
+        let picked: Vec<PartKey> = (all.iter().enumerate())
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, k)| *k)
+            .collect();
+        let doc = take(&base, &to, &picked);
+        assert_eq!(keys_of(&parts(&base, &doc)), picked, "taken {bits:b}");
+        let left: Vec<PartKey> = (all.iter().copied())
+            .filter(|k| !picked.contains(k))
+            .collect();
+        assert_eq!(keys_of(&parts(&doc, &to)), left, "left {bits:b}");
+        // The step that takes the parts is the AI link's: it leaves every mark, of the
+        // notes and of the book, as the parts brought it.
+        let mut settled = doc.clone();
+        settle(&base, &mut settled, Author::Ai);
+        assert_eq!(settled.made, doc.made, "book {bits:b}");
+        assert_eq!(settled, doc, "notes {bits:b}");
+        // And the book holds the mark of each thing from the side its part came from.
+        let fader = |t: TrackId| doc.made.of(Thing::Volume(StripId::Track(t)));
+        let from = |key: PartKey| if picked.contains(&key) { &to } else { &base };
+        let mix = from(track(a, PartKind::Mix));
+        assert_eq!(fader(a), mix.made.of(Thing::Volume(StripId::Track(a))));
+        let tempo = from(key(PartOf::Song, PartKind::Tempo));
+        assert_eq!(doc.made.of(Thing::Tempo(0)), tempo.made.of(Thing::Tempo(0)));
+    }
+}
+
+#[test]
+fn a_song_that_differs_in_marks_alone_has_no_parts() {
+    use crate::Thing;
+    let (base, _) = song_with_marks();
+    let mut to = base.clone();
+    to.made = Arc::new(crate::MadeBook::for_doc(
+        &base,
+        [(Thing::Pan(StripId::Master), crate::Made::Ai)],
+    ));
+    assert_ne!(to.made, base.made);
+    assert_eq!(parts(&base, &to), []);
+    assert_eq!(
+        accept(&base, &to, &[key(PartOf::Song, PartKind::Other)]).unwrap_err(),
+        EditError::Unchanged
+    );
+}
+
 #[test]
 fn a_part_not_picked_keeps_the_songs_tracks_as_they_are() {
     let (base, ids) = song();

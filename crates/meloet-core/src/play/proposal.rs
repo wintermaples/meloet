@@ -435,7 +435,8 @@ impl Play {
         let edit = proposal::accept(self.doc(), &proposal.to, &picked).ok()?;
         let before = Arc::new(self.doc().clone());
         let version = self.history.version();
-        self.apply(edit, effects);
+        // What the person takes was written by the AI link: the step marks it so (N7).
+        self.by_ai(|play| play.apply(edit, effects));
         if self.history.version() == version {
             // Refused (a frozen track): the proposals wait as they did.
             return None;

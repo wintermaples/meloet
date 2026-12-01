@@ -108,6 +108,7 @@ fn measured(job: u64, lufs: Option<f32>) -> Input {
         }],
         analysis: None,
         captured: None,
+        clash: None,
     })
 }
 

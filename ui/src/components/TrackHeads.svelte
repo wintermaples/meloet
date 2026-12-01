@@ -38,6 +38,7 @@
   import { laneNameText } from "./history/stepText";
   import { bandHeight } from "./comp/comp";
   import CompHead from "./comp/CompHead.svelte";
+  import ClashHead from "./arrange/ClashHead.svelte";
   import { openCompOf } from "./comp/compState.svelte";
   import { laneAddOpenFor, openLaneAdd } from "./automation/laneAdd.svelte";
   import { windowOf } from "./params/selected";
@@ -133,6 +134,9 @@
   /** The band 「いいとこ取り」 that is open (round 12, A8), as on the time side. */
   const comp = $derived(openCompOf(current.state!));
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);
+  /** Round 14 M12: the clash map, as on the time side. */
+  const clash = $derived(current.state!.clash);
+  const clashStrip = $derived(clash ? { track: clash.track, height: metrics.px("size.row") } : null);
   const rows = $derived(
     arrangeRows(
       rowTracks,
@@ -146,6 +150,7 @@
       master,
       compRows,
       folderLay.spots,
+      clashStrip,
     ),
   );
   /** Where a head can be dropped: the tracks' rows (with what is under them) and the folders' rows, top first. */
@@ -529,6 +534,7 @@
         ></div>
       </div>
     </div>
+    {#if clash && clash.track === track.id}<ClashHead {clash} {busy} />{/if}
     {#if comp && comp.track.id === track.id}<CompHead band={comp} />{/if}
     {#each rows.lanes.filter((l) => l.track.id === track.id) as l (JSON.stringify(l.lane.target))}
       <LaneHead {track} lane={l.lane} />

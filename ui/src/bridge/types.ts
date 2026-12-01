@@ -407,3 +407,19 @@ export const GROOVES_MAX = 32;
 export type { MixLevelState } from "./generated/MixLevelState";
 export type { MixLevelView } from "./generated/MixLevelView";
 export type { MixMatchOver } from "./generated/MixMatchOver";
+// Round 14 M12: the clash map.
+export type { ClashFix } from "./generated/ClashFix";
+export type { ClashPartnerView } from "./generated/ClashPartnerView";
+export type { ClashState } from "./generated/ClashState";
+export type { ClashView } from "./generated/ClashView";
+export {
+  CLASH_ABSENT,
+  CLASH_BANDS,
+  CLASH_CUT_DB,
+  CLASH_DUCK_DB,
+  CLASH_EDGES_HZ,
+  CLASH_NOBODY,
+  CLASH_PARTNERS_MAX,
+  CLASH_SOME,
+  CLASH_STRONG,
+} from "./generated/r14m12";

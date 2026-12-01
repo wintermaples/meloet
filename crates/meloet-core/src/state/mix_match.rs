@@ -54,6 +54,7 @@ pub(crate) fn measure_job(id: u64, doc: Arc<Doc>, span: TickRange, scene: &Scene
             compare: Vec::new(),
             cuts: Vec::new(),
             capture: None,
+            clash: None,
         }),
     }
 }

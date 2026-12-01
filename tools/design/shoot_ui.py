@@ -464,6 +464,11 @@ BOARDS = {
     "r14K1Order": None,
     "r14K1Heard": None,
     "r14K1Jump": None,
+    # Round 14 M12: the clash map of 「2 ベース」, while measured, after the song changed, and a cell's menu.
+    "r14M12": None,
+    "r14M12Measuring": None,
+    "r14M12Stale": None,
+    "r14M12Menu": None,
     # Round 14 E4: a sound of the song's audio on every key and in slices (its panel, the drum rows), the shelf's 「この曲の音色」,
     # and 「音色にする ▸」 of a vocal clip's right-click menu.
     "r14E4Keys": None,
@@ -738,6 +743,14 @@ await new Promise((r) => setTimeout(r, 300));
 
 
 # Round 13 P5: right-clicks the fader of the third strip.
+# Presses the clash map's low band under the start of the clip 「ベース サビ」 (round 14 M12).
+PRESS_CLASH_CELL = """
+const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("ベース サビ"));
+const strip = document.querySelector('[data-test="clash-strip"]').getBoundingClientRect();
+const x = label.getBoundingClientRect().left + 8;
+document.querySelector('[data-test="clash-strip"]').dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0, clientX: x, clientY: strip.bottom - 4 }));
+await new Promise((r) => setTimeout(r, 100));
+"""
 CONTEXT_FADER = """
 const fader = document.querySelectorAll('[data-test="mixer-fader"]')[2];
 const r = fader.getBoundingClientRect();
@@ -1090,6 +1103,7 @@ CLICKS = {
     "r14R8Median": ("r14R8", '[data-test="pr-take-median"]'),
     "r14R8Pick": ("r14R8", "js:" + PRESS_COMING % ""),
     "r14R8Taken": ("r14R8", "js:" + PRESS_COMING % PRESS_TAKE_FROM),
+    "r14M12Menu": ("r14M12", "js:" + PRESS_CLASH_CELL),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),

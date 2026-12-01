@@ -38,6 +38,7 @@
   import { knobTieText, laneNameText, stepNameText, stepWhatText } from "./history/stepText";
   import { laneAddOpenFor } from "./automation/laneAdd.svelte";
   import { stripName } from "./mixer/stripName";
+  import { freqText } from "./params/eq";
   import { paramName, valueText } from "./params/paramRows";
   import { paramUi } from "./params/paramUi.svelte";
   import { EFFECT_PARAMS, GROOVES_MAX, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
@@ -893,6 +894,13 @@
         return plain("msg.grooveTaken", { name: m.name });
       case "grooveNotTaken":
         return plain(`msg.grooveNotTaken.${m.why}`, { max: GROOVES_MAX });
+      // round 14 M12
+      case "clashFixed":
+        return plain(m.fix === "cut" ? "msg.clashCut" : "msg.clashDuck", { track: m.track, hz: freqText(m.hz) });
+      case "clashNoSlot":
+        return plain("msg.clashNoSlot", { track: m.track });
+      case "clashCannotDuck":
+        return plain("msg.clashCannotDuck", { track: m.track });
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

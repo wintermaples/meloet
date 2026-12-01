@@ -28,6 +28,8 @@ mod level;
 mod unadd;
 // round 14 M10, the whole-mix level match
 mod mix_match;
+// round 14 M12
+mod clash;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
@@ -1089,6 +1091,8 @@ pub struct Model {
     eq_spectrum: bool,
     // round 14: removing sounds added later
     unadd: unadd::UnaddSide,
+    // round 14 M12
+    clash: clash::ClashSide,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -1235,6 +1239,7 @@ impl Model {
             mix_match: mix_match::MixMatchSide::default(),
             eq_spectrum: settings.eq_spectrum,
             unadd: unadd::UnaddSide::default(),
+            clash: clash::ClashSide::default(),
         };
         model.start_names();
         model
@@ -1722,6 +1727,7 @@ impl Model {
             Input::Export(news) => {
                 if !self.level_export_news(&news, &mut effects)
                     && !self.mix_match_news(&news, &mut effects)
+                    && !self.clash_export_news(&news)
                 {
                     self.export_news(news);
                 }
@@ -3358,6 +3364,12 @@ impl Model {
             Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
             Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
             Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
+            // round 14 M12
+            Command::ShowClash { track } => self.show_clash(track, effects),
+            Command::CloseClash => self.close_clash(effects),
+            Command::FixClash { partner, band, fix } => {
+                self.fix_clash(partner, band, fix, effects);
+            }
         }
         None
     }
@@ -3975,6 +3987,7 @@ impl Model {
             updates: self.updates_view(),
             status: StatusView { message: status },
             materials: self.materials_view(),
+            clash: self.clash_view(),
         }
     }
 

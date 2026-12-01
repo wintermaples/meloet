@@ -9,6 +9,7 @@ import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
 import { trackDrums } from "./pianoroll/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { armCommand, keysInRows } from "./keysIn";
+import { clashMenuRow } from "./arrange/clash";
 import { startRename } from "./tracks.svelte";
 import { openTemplateBox } from "./templates/templates.svelte";
 
@@ -139,6 +140,8 @@ export function trackContextMenu(
       checked: grooveParent,
       run: () => send({ type: "setGrooveParent", track: grooveParent ? null : track.id }),
     },
+    // Round 14 M12.
+    clashMenuRow(state.clash, track, songBusy(state), send),
     { kind: "separator" },
     rows.remove,
   ];

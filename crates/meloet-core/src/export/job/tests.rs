@@ -641,6 +641,7 @@ fn measuring(alone: Vec<TrackId>, ignore_mute: bool) -> Measuring {
         compare: Vec::new(),
         cuts: Vec::new(),
         capture: None,
+        clash: None,
     }
 }
 
@@ -686,6 +687,7 @@ fn a_job_that_measures_bands_and_sections_answers_for_every_rendering() {
         compare: vec![0, 2],
         cuts: vec![BAR, 3 * BAR],
         capture: None,
+        clash: None,
     });
     let (passes, analysis) = measured(&place.start(place.setup(job)));
     let analysis = analysis.expect("bands were asked for");
@@ -704,6 +706,51 @@ fn a_job_that_measures_bands_and_sections_answers_for_every_rendering() {
     let frames: u64 = analysis.sections.iter().map(|s| s.passes[0].frames).sum();
     assert_eq!(frames, passes[0].frames);
     assert!(analysis.sections.iter().all(|s| s.passes.len() == 4));
+}
+
+#[test]
+fn a_job_that_measures_a_clash_map_answers_it_for_each_slice() {
+    use crate::export::analysis::clash::ClashAsk;
+    let place = Place::new("export-measure-clash");
+    let (doc, parts) = song();
+    place.files_of(&doc);
+    let mut job = place.job(1, &doc, (0, 4 * BAR), ExportTail::Off);
+    job.per_track = true;
+    let cuts: Vec<u64> = (1..4)
+        .map(|bar| frames_of(&doc, 0, bar * BAR) as u64)
+        .collect();
+    job.measure = Some(Measuring {
+        alone: vec![parts.lead, parts.drums, parts.vocals],
+        ignore_mute: true,
+        bands: Some(AiBandLayout::Octave),
+        clash: Some(ClashAsk { chosen: 0, cuts }),
+        ..Measuring::default()
+    });
+    let run = place.start(place.setup(job));
+    let seen = run.until("measured", |n| {
+        matches!(n, ExportNews::Measured { .. } | ExportNews::Failed { .. })
+    });
+    let Some(ExportNews::Measured {
+        passes,
+        clash: Some(found),
+        ..
+    }) = seen.into_iter().last()
+    else {
+        panic!("the job did not measure a map");
+    };
+    assert_eq!(passes.len(), 4);
+    assert_eq!(found.slices, 4);
+    assert_eq!(found.cells.len(), 4 * meloet_protocol::CLASH_BANDS);
+    assert_eq!(found.partners.len(), 2);
+    // The lead plays C4 to D5 all along: its fundamentals are in the low-mid band.
+    for slice in 0..4 {
+        let cell = found.cells[slice * meloet_protocol::CLASH_BANDS + 1];
+        let amount = cell.amount.expect("the lead sounds in the low-mid band");
+        assert!((0.0..=1.0).contains(&amount), "{cell:?}");
+    }
+    for p in &found.partners {
+        assert!(p.bands.iter().all(|b| b.hz > 20.0 && b.hz < 20_000.0));
+    }
 }
 
 /// The integrated loudness and the true peak (dBTP) of interleaved stereo, by ebur128 alone.

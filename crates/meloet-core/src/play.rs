@@ -3295,6 +3295,8 @@ mod templates;
 mod keycomp;
 // round 14 E1
 mod groove;
+// round 14 M12
+pub(crate) mod clash;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

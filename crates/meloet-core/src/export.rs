@@ -118,7 +118,7 @@ pub struct ExportJob {
 }
 
 /// What a job of the AI link measures besides the mix (docs/architecture.md 24-12).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Measuring {
     /// Rendered alone after the mix, in this order.
     pub alone: Vec<TrackId>,
@@ -133,6 +133,10 @@ pub struct Measuring {
     /// instrument plugin keeps the sound of each of its output sets alone, and their levels
     /// are answered too (docs/architecture.md 20-15).
     pub capture: Option<TrackId>,
+    // round 14 M12
+    /// The clash map of one track of `alone` against the others (docs/architecture.md 27-27),
+    /// answered in [`ExportNews::Measured::clash`].
+    pub clash: Option<analysis::clash::ClashAsk>,
 }
 
 /// Where a rendered job goes, and as what.
@@ -207,6 +211,8 @@ pub enum ExportNews {
         /// With [`Measuring::capture`]: the levels of each output set, or why there are
         /// none. When the capture could not begin, nothing is rendered and `passes` is empty.
         captured: Option<Result<Vec<crate::ai::AiOutputLevel>, crate::ai::AiRefusal>>,
+        /// With [`Measuring::clash`].
+        clash: Option<Box<analysis::clash::ClashFound>>,
     },
 }
 

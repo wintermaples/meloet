@@ -19,10 +19,39 @@ use crate::song::{self, Sf2Arg};
 use crate::trackref::{TrackRef, id_text};
 use meloet_core::ai::AiSong;
 
-/// A strip that is not a track's.
+/// A strip that is not a track's: "master", "return_a" to "return_h", or a folder's bus as
+/// `{"folder": <id or name>}` (round 14 AI1).
+#[derive(Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum BusArg {
+    Named(NamedBus),
+    Folder { folder: super::folders::FolderRef },
+}
+
+const BUS_FORMS: &str = "a bus is \"master\", \"return_a\" to \"return_h\", or a folder's \
+    bus as {\"folder\": <its id or name>}";
+
+impl<'de> Deserialize<'de> for BusArg {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<BusArg, D::Error> {
+        use serde::de::Error;
+        let value = Value::deserialize(d)?;
+        let folder = value.as_object().filter(|o| o.len() == 1);
+        match (&value, folder.and_then(|o| o.get("folder"))) {
+            (Value::String(_), _) => NamedBus::deserialize(value)
+                .map(BusArg::Named)
+                .map_err(|_| D::Error::custom(BUS_FORMS)),
+            (_, Some(folder)) => super::folders::FolderRef::deserialize(folder.clone())
+                .map(|folder| BusArg::Folder { folder })
+                .map_err(D::Error::custom),
+            _ => Err(D::Error::custom(BUS_FORMS)),
+        }
+    }
+}
+
+/// The strips that have a name of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum BusArg {
+pub enum NamedBus {
     Master,
     ReturnA,
     ReturnB,
@@ -100,15 +129,18 @@ pub(super) fn strip_of(
 ) -> Result<StripId, CallToolResult> {
     match (track, bus) {
         (Some(n), None) => Ok(StripId::Track(track_of(read, n)?.id)),
-        (None, Some(BusArg::Master)) => Ok(StripId::Master),
-        (None, Some(BusArg::ReturnA)) => return_of(read, Bus::A),
-        (None, Some(BusArg::ReturnB)) => return_of(read, Bus::B),
-        (None, Some(BusArg::ReturnC)) => return_of(read, Bus::C),
-        (None, Some(BusArg::ReturnD)) => return_of(read, Bus::D),
-        (None, Some(BusArg::ReturnE)) => return_of(read, Bus::E),
-        (None, Some(BusArg::ReturnF)) => return_of(read, Bus::F),
-        (None, Some(BusArg::ReturnG)) => return_of(read, Bus::G),
-        (None, Some(BusArg::ReturnH)) => return_of(read, Bus::H),
+        (None, Some(BusArg::Named(NamedBus::Master))) => Ok(StripId::Master),
+        (None, Some(BusArg::Named(NamedBus::ReturnA))) => return_of(read, Bus::A),
+        (None, Some(BusArg::Named(NamedBus::ReturnB))) => return_of(read, Bus::B),
+        (None, Some(BusArg::Named(NamedBus::ReturnC))) => return_of(read, Bus::C),
+        (None, Some(BusArg::Named(NamedBus::ReturnD))) => return_of(read, Bus::D),
+        (None, Some(BusArg::Named(NamedBus::ReturnE))) => return_of(read, Bus::E),
+        (None, Some(BusArg::Named(NamedBus::ReturnF))) => return_of(read, Bus::F),
+        (None, Some(BusArg::Named(NamedBus::ReturnG))) => return_of(read, Bus::G),
+        (None, Some(BusArg::Named(NamedBus::ReturnH))) => return_of(read, Bus::H),
+        (None, Some(BusArg::Folder { folder })) => Ok(StripId::Folder(
+            super::folders::folder_of(read, &folder)?.id,
+        )),
         _ => Err(failed("give `track` or `bus`, one of them")),
     }
 }
@@ -183,10 +215,13 @@ pub(super) fn mixer(read: &AiSong) -> Value {
             v["sends_before_fader"] = json!(before);
             v["output"] = match meloet_model::mixer::track_output(doc, t.id) {
                 Some(meloet_model::OutTo::Folder(id)) => {
-                    json!({ "folder": doc.folder(id).map(|f| f.name.clone()) })
+                    json!({ "folder": doc.folder(id).map(|f| f.name.clone()), "folder_id": id.0 })
                 }
                 _ => json!("master"),
             };
+            v["folder"] = super::folders::track_folder(read, t.id);
+            super::routing::add_track_routing(read, t, &mut v);
+            super::vocal::add_track_voice(t, &mut v);
             v["instrument"] = match t.kind.is_vocal() {
                 true => Value::Null,
                 false => json!(song::sound_name(&t.instrument)),
@@ -205,11 +240,19 @@ pub(super) fn mixer(read: &AiSong) -> Value {
         .collect();
     let mut master = channel_value(&doc.master);
     master["bus"] = json!("master");
+    let folders: Vec<Value> = (doc.folders.iter())
+        .map(|f| {
+            let mut v = channel_value(&f.channel);
+            super::folders::add_folder(read, f, &mut v);
+            v
+        })
+        .collect();
     json!({
         "volume_note": "dB from -60 to +6; null is silence (-inf). Pan -100 (left) to 100 (right).",
         "tracks": tracks,
         "returns": returns,
         "master": master,
+        "folders": folders,
     })
 }
 
@@ -277,7 +320,12 @@ pub struct MuteArgs {
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 pub struct SoloArgs {
-    pub track: TrackRef,
+    /// A track (number or id). Give this or `folder`.
+    #[serde(default)]
+    pub track: Option<TrackRef>,
+    /// A folder (its id or name): every track of it is soloed, or none.
+    #[serde(default)]
+    pub folder: Option<super::folders::FolderRef>,
     pub on: bool,
 }
 
@@ -364,8 +412,8 @@ fn effect_of(text: &str) -> AiEffect {
 #[tool_router(router = mixer_router, vis = "pub(super)")]
 impl Tools {
     /// Every strip of the mixer: the tracks (volume dB, pan, mute, solo, sends, the
-    /// instrument, an instrument plugin's outputs), returns A and B, and the master; their
-    /// insert effects with bypass and parameter values.
+    /// instrument, an instrument plugin's outputs, folder, output), the returns, the master
+    /// and the folders' buses; their insert effects with bypass and parameter values.
     #[tool(annotations(title = "Get mixer", read_only_hint = true, open_world_hint = false))]
     async fn get_mixer(&self) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
@@ -533,8 +581,10 @@ impl Tools {
                 )
             }
             StripId::Master => return Ok(failed("the master has no mute")),
-            // The AI names no folder (round 13 P1): `strip_of` never gives one.
-            StripId::Folder(_) => return Ok(failed("give `track` or `bus`, one of them")),
+            StripId::Folder(id) => (
+                doc.folder(id).is_some_and(|f| f.muted),
+                Command::ToggleFolderMute { folder: id.0 },
+            ),
         };
         if muted == args.on {
             return Ok(self.no_change().await);
@@ -567,8 +617,8 @@ impl Tools {
         Ok(done(format!("Done: change the song.\n{value}"), value))
     }
 
-    /// Solos a track or ends its solo. Solo changes only what plays: it is no undo step and
-    /// is not saved.
+    /// Solos a track, or every track of a folder, or ends that. Solo changes only what
+    /// plays: it is no undo step and is not saved.
     #[tool(annotations(
         title = "Set solo",
         read_only_hint = false,
@@ -582,11 +632,22 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
         let read = check!(self.read().await);
-        let id = check!(track_of(&read, args.track)).id;
-        if read.song.session.soloed.contains(&id) == args.on {
+        let soloed = &read.song.session.soloed;
+        let (now, command) = match (args.track, &args.folder) {
+            (Some(track), None) => {
+                let id = check!(track_of(&read, track)).id;
+                (soloed.contains(&id), Command::ToggleSolo { track: id.0 })
+            }
+            (None, Some(folder)) => {
+                let f = check!(super::folders::folder_of(&read, folder));
+                let all = f.tracks.iter().all(|t| soloed.contains(t));
+                (all, Command::ToggleFolderSolo { folder: f.id.0 })
+            }
+            _ => return Ok(failed("give `track` or `folder`, one of them")),
+        };
+        if now == args.on {
             return Ok(self.no_change().await);
         }
-        let command = Command::ToggleSolo { track: id.0 };
         Ok(self.screen_when(command, args.on).await)
     }
 

@@ -233,6 +233,11 @@ impl Model {
                 Ok(params) => AiAnswer::Params(params),
                 Err(refused) => AiAnswer::Refused(refused),
             },
+            // round 14 AI1
+            AiAsk::Voice { clip } => match self.play.ai_voice(clip, effects) {
+                Ok(voice) => AiAnswer::Voice(Box::new(voice)),
+                Err(refused) => AiAnswer::Refused(refused),
+            },
             ask => match self.ai_in_turn(ask, effects) {
                 Ok(done) => AiAnswer::Done(Box::new(done)),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -633,7 +638,8 @@ impl Model {
             | AiAsk::StatePut { .. }
             | AiAsk::Preset { .. }
             | AiAsk::ParamsSet { .. }
-            | AiAsk::ParamTexts { .. } => {
+            | AiAsk::ParamTexts { .. }
+            | AiAsk::Voice { .. } => {
                 return Err(AiRefusal::Cannot("that is a read, not a write".into()));
             }
             AiAsk::SetPluginState { place, state } => {

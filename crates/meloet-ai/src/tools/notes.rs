@@ -367,6 +367,15 @@ pub struct QuantizeArgs {
     /// Bring the notes' ends to the grid too (default: only their starts).
     #[serde(default)]
     pub ends: bool,
+    /// Round 14 E1: pull toward a groove in place of the grid: a built-in one, "stored:<id>",
+    /// or "parent" (the notes of the 「ノリの親」 track), from list_grooves. Swing is then
+    /// not used.
+    #[serde(default)]
+    #[schemars(length(min = 1, max = 64))]
+    pub groove: Option<String>,
+    /// With `groove`: pull the velocities toward it too, by the strength.
+    #[serde(default)]
+    pub groove_velocity: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
@@ -677,11 +686,16 @@ impl Tools {
             .and_then(|grid| {
                 QuantizeSettings::new(grid, strength as u8, swing.min(255) as u8, align)
             });
-        let Some(settings) = settings else {
+        let Some(mut settings) = settings else {
             return Ok(failed(
                 "the grid is 0 (a bar), 2, 4, 8, 16 or 32; strength 1 to 100; swing 0 to 100",
             ));
         };
+        if let Some(groove) = &a.groove {
+            let read = check!(self.read().await);
+            let choice = check!(super::grooves::groove_choice(&read, groove));
+            settings = settings.with_groove(choice, a.groove_velocity);
+        }
         Ok(self
             .edit_notes(a.take, a.notes, AiNoteEdit::Quantize(settings))
             .await)

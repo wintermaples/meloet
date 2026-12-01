@@ -44,6 +44,7 @@ import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSamp
 import { FAKE_OUT_PORTS, fakeOutsideTrack, reduceOutside } from "./fakeR14X2";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
 import { fakeClash, reduceClash } from "./fakeR14M12";
+import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeR14X4";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
 import { fakeEarView, reduceEarCopy, resetEar } from "./fakeR14E12";
@@ -4880,6 +4881,36 @@ SCENES.exportDoneMidiTracks = exportingScene({
 SCENES.exportCancelled = exportingScene({ state: "cancelled" });
 SCENES.exportFailed = exportingScene({ state: "failed", reason: { kind: "cannotWrite" } });
 
+// Round 14 X4 「ほかのソフトへ渡す」: the dialog at the hand-off, its question about a folder with files, a disk without room, and
+// the run that ended (「9 つのファイル」, the folder).
+const handoffScene = (over: Partial<ExportDialogView> = {}): SceneDef => ({
+  setup(s) {
+    exportDialogScene().setup(s);
+    const d = s.export.dialog!;
+    Object.assign(d, fakeHandoffOf(s.song, d, fakeExportFolder(d)), over);
+  },
+  after: (s) => (s.status.message = { id: "exportDialogOpen" }),
+  meters: QUIET,
+});
+SCENES.exportHandoff = handoffScene();
+SCENES.exportHandoffReplace = handoffScene({ replace: { count: 1, file: fakeHandoffName("はじめての曲") } });
+SCENES.exportHandoffNoRoom = handoffScene({ check: { state: "failed", reason: { kind: "noRoom", needMb: 1200 } }, canExport: false });
+SCENES.exportDoneHandoff = exportingScene({
+  state: "done",
+  file: fakeHandoffName("はじめての曲"),
+  files: 9,
+  place: `~/ミュージック/はじめての曲/${fakeHandoffName("はじめての曲")}`,
+  lengthS: 182,
+  sampleRate: 48000,
+  mp3Kbps: null,
+  bits: "bits24",
+  wave: [],
+  lufs: null,
+  truePeakDb: null,
+  midiTracks: null,
+});
+SCENES.exportFailedNoRoom = exportingScene({ state: "failed", reason: { kind: "noRoom", needMb: 1200 } });
+
 // ---- round 8 (protocol 27): the sound pack, several vocal clips, the check and the solo of the export ----
 // The states of the mocks F8-PackAsk, F8-PackGet, F8-PackFail, F8-PackSettings, F8-MultiClip, F8-ExportCheck and
 // F8-ExportClip. A scene's fetch stands still; 「取りにいく」 starts one that moves.
@@ -5603,8 +5634,11 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
   let message: StatusMessage | null | undefined = undefined;
   switch (command.type) {
     case "openExport":
+    case "openHandoff":
       if (view.dialog || view.run?.state === "running" || busy) return [];
       view.dialog = fakeExportDialog(state.song, { canExport: state.song.tracks.some((t) => t.clips.length > 0) });
+      // Round 14 X4: 「ほかのソフトへ渡す…」 opens it at the hand-off.
+      if (command.type === "openHandoff" && state.song.tracks.length > 0) Object.assign(view.dialog, fakeHandoffOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
       view.run = null;
       message = { id: "exportDialogOpen" };
       break;
@@ -5628,13 +5662,15 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
       const c = command.change;
       if (!d) return [];
       d.replace = null;
+      const before = fakeExportFolder(d);
       if (c.kind === "range") {
         if ((c.range === "loop" && !d.loopRange) || (c.range === "tracks" && d.tracks === 0)) return [];
+        if (c.range === "handoff" && state.song.tracks.length === 0) return [];
         d.range = c.range;
         d.span = c.range === "loop" ? d.loopRange! : fakeExportDialog(state.song).span;
         // Round 12 F1: one file for each track has no loudness, and is not matched.
         const base = fakeExportDialog(state.song).check;
-        const measured = c.range !== "tracks" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
+        const measured = c.range !== "tracks" && c.range !== "handoff" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
         if (d.check.state === "done" || d.check.state === "counting") d.check = { ...d.check, lufs: measured.lufs, truePeakDb: measured.truePeakDb };
         Object.assign(d, fakeLoudnessOf(d.check, d.range, d.loudness));
       } else if (c.kind === "format") {
@@ -5669,8 +5705,8 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
       } else if (c.kind === "loudness") {
         if (c.loudness === "asIs" || d.canMatch) d.loudness = c.loudness;
       }
-      const folder = d.place.slice(0, d.place.lastIndexOf("/") + 1);
-      d.place = d.range === "tracks" ? folder : `${folder}${state.song.name}.${extensionOf(d.format)}`;
+      if (d.range === "handoff") Object.assign(d, fakeHandoffOf(state.song, d, before));
+      else d.place = d.range === "tracks" ? before : `${before}${state.song.name}.${extensionOf(d.format)}`;
       Object.assign(d, fakeMidiOf(state.song, d));
       break;
     }

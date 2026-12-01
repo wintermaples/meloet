@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use meloet_model::{Doc, InstrumentRef};
 
 use super::{Input, Msg, ShellRequest, Worker};
-use crate::export::job::{self, JobHandle, LiveState, Setup};
-use crate::export::{ExportAsk, ExportJob, ExportNews, ExportTarget};
+use crate::export::job::{self, Finish, JobHandle, LiveState, Setup};
+use crate::export::{ExportAsk, ExportJob, ExportNews};
 use crate::instruments::Samples;
 use meloet_protocol::ExportFailure;
 
@@ -29,7 +29,7 @@ type Teller = Option<mpsc::Sender<ExportNews>>;
 struct Waiting {
     job: Box<ExportJob>,
     since: Instant,
-    target: Option<ExportTarget>,
+    target: Option<Finish>,
     tell: Teller,
 }
 
@@ -105,11 +105,11 @@ impl Worker {
                 None
             }
             ExportAsk::Finish { job, target } => {
-                if let Some(handle) = self.exports.jobs.iter().find(|j| j.id == job) {
-                    handle.finish(target);
-                } else if let Some(w) = self.exports.waiting.iter_mut().find(|w| w.job.id == job) {
-                    w.target = Some(target);
-                }
+                self.export_finish(job, Finish::Files(target));
+                None
+            }
+            ExportAsk::FinishInFolder { job, target, out } => {
+                self.export_finish(job, Finish::Folder(target, out));
                 None
             }
             ExportAsk::PickPlace {
@@ -136,10 +136,24 @@ impl Worker {
             }
             ExportAsk::Remove { files } => {
                 for file in files {
-                    let _ = std::fs::remove_file(file);
+                    // A folder goes only when it is empty; a link was never written by an
+                    // export, so it stays.
+                    let _ = match std::fs::symlink_metadata(&file) {
+                        Ok(m) if m.is_dir() => std::fs::remove_dir(&file),
+                        Ok(m) if m.is_file() => std::fs::remove_file(&file),
+                        _ => Ok(()),
+                    };
                 }
                 None
             }
+        }
+    }
+
+    fn export_finish(&mut self, job: u64, finish: Finish) {
+        if let Some(handle) = self.exports.jobs.iter().find(|j| j.id == job) {
+            handle.finish(finish);
+        } else if let Some(w) = self.exports.waiting.iter_mut().find(|w| w.job.id == job) {
+            w.target = Some(finish);
         }
     }
 

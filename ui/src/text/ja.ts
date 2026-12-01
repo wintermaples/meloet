@@ -4231,6 +4231,26 @@ export const texts = {
   "freeze.blocked.outside": e("外の機械の音は meloet の中にないので、フリーズできません", "builder:2026-12-01"),
   // round 14 X2 (to ask)
   "msg.outsideRecordingReady": e("{track} に外の機械の音を録ります ・ R で録音", "builder:2026-12-01", { track: "4 reface DXの音" }),
+  // round 14 X4: the name on the proposal card, in 「ファイル」 under 「書き出し…」.
+  "menu.handoff": e("ほかのソフトへ渡す…", "user:2026-11-29"),
+  // round 14 X4: the same, as the fourth choice of 「範囲」 in the export dialog.
+  "export.rangeHandoff": e("ほかのソフトへ渡す", "user:2026-11-29"),
+  // round 14 X4 (to ask): under the range, what the folder gets.
+  "export.handoffWhat": e(
+    "トラックごとの音 {count} 本（wav、頭をそろえて同じ長さ）、鍵盤のトラックの MIDI、テンポマップ、歌詞、トラックの一覧を、1 つの新しいフォルダに書きます。",
+    "builder:2026-12-01",
+    { count: "4" },
+  ),
+  // round 14 X4 (to ask): the question in the place of 「export.replaceOne」 when the folder has something in it.
+  "export.replaceFolder": e("「{file}」にはもうファイルがあります。同じ名前のファイルは上書きします。", "builder:2026-12-01", {
+    file: "はじめての曲（渡す用）",
+  }),
+  // round 14 X4 (to ask): the check, when the disk has too little room for what is rendered or written.
+  "export.checkFailedRoom": e("ディスクの空きが足りません（あと {mb} MB 要ります）", "builder:2026-12-01", { mb: "1200" }),
+  // round 14 X4 (to ask): the status line, in the form of 「msg.exportFailedWrite」.
+  "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "builder:2026-12-01", {
+    mb: "1200",
+  }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

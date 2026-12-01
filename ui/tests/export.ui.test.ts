@@ -76,7 +76,8 @@ describe("export dialog (mock F7-Export, spec 3 (34-B))", () => {
   it("F7-Export: 3 ranges, formats wav, flac, mp3 and MIDI, where to save, the check, folded 「くわしく」, cancel and export", () => {
     show(ExportDialog, scene("exportDialog"));
     expect(text(q(".head"))).toBe("書き出し 閉じるEsc");
-    expect(qa('[data-test^="export-range-"]').map(text)).toEqual(["曲ぜんぶ", "ループ 5〜9", "トラックごと"]);
+    // Round 14 X4: the fourth range.
+    expect(qa('[data-test^="export-range-"]').map(text)).toEqual(["曲ぜんぶ", "ループ 5〜9", "トラックごと", "ほかのソフトへ渡す"]);
     expect(q('[data-test="export-range-song"]')!.classList.contains("on")).toBe(true);
     expect(text(q('[data-test="export-span"]'))).toBe("曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで");
     expect(qa('[data-test^="export-format-"]').map(text)).toEqual(["wav", "flac", "mp3", "MIDI"]);

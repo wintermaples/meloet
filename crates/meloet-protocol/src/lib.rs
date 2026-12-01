@@ -102,6 +102,8 @@ mod r14_n1;
 mod r14_o2;
 // round 14 E12
 mod r14_e12;
+// round 14 X4
+mod r14_x4;
 
 use serde::{Deserialize, Serialize};
 
@@ -3010,6 +3012,11 @@ pub enum Command {
     PrepareOutsideRecording {
         track: u32,
     },
+    // round 14 X4
+    /// 「ファイル ▸ ほかのソフトへ渡す…」: `OpenExport` with 「範囲」 set to
+    /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
+    /// while an export runs.
+    OpenHandoff,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

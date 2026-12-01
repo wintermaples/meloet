@@ -2509,6 +2509,7 @@ impl Model {
                 }
             }
             Command::OpenExport
+            | Command::OpenHandoff
             | Command::CloseExport
             | Command::SetExport { .. }
             | Command::ChooseExportPlace

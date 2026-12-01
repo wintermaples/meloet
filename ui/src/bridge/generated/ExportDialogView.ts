@@ -7,6 +7,7 @@ import type { ExportMaster } from "./ExportMaster";
 import type { ExportMidiProblem } from "./ExportMidiProblem";
 import type { ExportMidiTrack } from "./ExportMidiTrack";
 import type { ExportMidiTracks } from "./ExportMidiTracks";
+import type { ExportPackView } from "./ExportPackView";
 import type { ExportRange } from "./ExportRange";
 import type { ExportReplace } from "./ExportReplace";
 import type { ExportSolo } from "./ExportSolo";
@@ -155,4 +156,8 @@ midiProblem: ExportMidiProblem | null,
  * 「マスター」, shown only for 「トラックごと」 of an audio format. Kept while meloet runs,
  * whatever `range` and `format` are.
  */
-master: ExportMaster, };
+master: ExportMaster, 
+/**
+ * With `ExportRange::Pack`: what its folder gets. Left out otherwise.
+ */
+pack?: ExportPackView, };

@@ -1,6 +1,7 @@
 <!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mock F7-Export, F-Export, F8-ExportCheck, F8-ExportClip, R11-Fit; round 12 F1).
      Range, format, 「マスター」 of 「トラックごと」 (round 13 P4), loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
      「ほかのソフトへ渡す」 (round 14 X4) is a fourth range: wav into a new folder, so 「形」 and 「音の大きさ」 are not shown and a line says what the folder gets.
+     「箱に詰める」 (round 14 X7) is a fifth: the song and what it needs into a new folder, so 「マスター」 and 「くわしく」 are not shown either.
      When 「書き出す」 finds its files there already, Rust keeps the dialog and asks in the place of the check, with 「このまま書き出す」 (protocol 39).
      The content is a copy of Rust's export.dialog; the screen only sends intents.
      When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (R11-Fit). -->
@@ -27,6 +28,7 @@
     midiProblemText,
     midiTakenText,
     midiVocalLines,
+    packLines,
     rangeLabel,
     replaceText,
     soloText,
@@ -34,7 +36,7 @@
     tailText,
   } from "./exportText";
 
-  const RANGES: ExportRange[] = ["song", "loop", "tracks", "handoff"];
+  const RANGES: ExportRange[] = ["song", "loop", "tracks", "handoff", "pack"];
   const FORMAT_NAMES: Record<ExportFormat, TextKey> = { wav: "export.formatWav", flac: "export.formatFlac", mp3: "export.formatMp3", midi: "export.formatMidi" };
   const MIDI_TRACKS: [ExportMidiTracks, TextKey][] = [
     ["all", "export.midiAll"],
@@ -60,7 +62,7 @@
   const bars = $derived(app ? mapOf(app.timeline) : null);
 
   const usable = (d: ExportDialogView, r: ExportRange) =>
-    r === "loop" ? d.loopRange !== null : r === "tracks" ? d.tracks > 0 : r === "handoff" ? (app?.song.tracks.length ?? 0) > 0 : true;
+    r === "loop" ? d.loopRange !== null : r === "tracks" ? d.tracks > 0 : r === "handoff" || r === "pack" ? (app?.song.tracks.length ?? 0) > 0 : true;
   const set = (change: ExportChange) => send({ type: "setExport", change });
   const close = () => send({ type: "closeExport" });
   const start = () => send({ type: "startExport" });
@@ -83,7 +85,10 @@
   /** Nothing is measured for MIDI, so it never clips. */
   const clipping = $derived(dialog !== null && !midi && clips(dialog.check));
   const handoff = $derived(dialog?.range === "handoff");
-  const replacing = $derived(dialog?.replace ? replaceText(dialog.replace, handoff) : null);
+  const pack = $derived(dialog?.range === "pack");
+  /** A new folder: 「ほかのソフトへ渡す」 or 「箱に詰める」. */
+  const folderRange = $derived(handoff || pack);
+  const replacing = $derived(dialog?.replace ? replaceText(dialog.replace, folderRange) : null);
 
   /** Pressing ▾ opens a list under it (the same form as the advanced sound settings). */
   function choose(e: MouseEvent, entries: MenuEntry[]): void {
@@ -178,9 +183,14 @@
           {#if handoff}
             <span class="label wrap" data-test="export-handoff-what">{handoffWhat(dialog)}</span>
           {/if}
+          {#if pack}
+            {#each packLines(dialog) as line, i (i)}
+              <span class="label wrap" data-test="export-pack-what">{line}</span>
+            {/each}
+          {/if}
         </section>
 
-        {#if !handoff}
+        {#if !folderRange}
           <section>
             <span class="label">{t("export.format")}</span>
             <div class="choices">
@@ -240,7 +250,7 @@
               <span class="rec wrap" data-test="export-midi-problem">{midiProblemText(dialog.midiProblem)}</span>
             {/if}
           </section>
-        {:else if !handoff}
+        {:else if !folderRange}
           <!-- 「音の大きさ」 (round 12 F1): 「公開先に合わせる」 cannot be chosen for 「トラックごと」 nor for a song near silence. -->
           <section data-test="export-loudness">
             <span class="label">{t("export.loudness")}</span>
@@ -318,6 +328,7 @@
             {/if}
           </section>
 
+          {#if !pack}
           <button
             type="button"
             class="adv"
@@ -394,6 +405,7 @@
                 >
               </div>
             </div>
+          {/if}
           {/if}
         {/if}
       </ScrollArea>

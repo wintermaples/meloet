@@ -2057,3 +2057,24 @@ The card: 「「ほかのソフトへ渡す…」で、1 つのフォルダに�
 | Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/handoff.rs`, English when the screen is) | The folder 「{曲}（渡す用）」 / "{song} (handoff)"; 「トラックの音」 / "Track audio"; 「{番号} {トラック}.wav」; 「{曲}.mid」; 「テンポマップ.mid」 / "Tempo map.mid"; 「テンポマップ.csv」 / "Tempo map.csv" (種類, 位置, 時間, テンポ, 変わり方 「すぐ」「次のテンポまでだんだん」, 拍子, マーカー); 「歌詞.txt」 / "Lyrics.txt" (位置, 時間, 歌詞, split by tabs); 「トラックの一覧.csv」 / "Tracks.csv" (番号, 名前, 種類 「鍵盤」「歌」, 音色, エフェクト, 音量（dB）, パン, ミュート 「はい」, 色, 音のファイル, MIDI のトラック); 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, the rate and bits, that every file starts at 0 seconds, whether the master is in). | builder:2026-12-01 |
 | Looks | The line of what the folder gets is a wrapping gray.8 line under the span, as the solo line; nothing new. | the developers' decision |
 | Not done | DAWproject; send returns as files of their own (they are in each track's file); the plugins' states or presets; the stems of folder buses; an AI tool; not tried in the real app. | — |
+
+
+### X7 The pack and the sounding insurance
+
+The card: 「曲、音のファイル、SF2、プラグインの状態を 1 つのフォルダ（または 1 つのファイル）にまとめる。その時、プラグインのトラックはそれぞれ音にした物も一緒に入れる。別の PC や 5 年後に開いて、プラグインがない・版が違って音が変わった時は、「入っていた音で鳴らす」を選べる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| A folder or a file | A folder: the song opens from it as any song, and nothing new reads or writes an archive (no new dependency). | the developers' decision (to ask) |
+| Where it lives | A fifth choice of 「範囲」 in the export dialog, as 「ほかのソフトへ渡す」 (X4): the check renders the audio of the plugin tracks, and the place, the question, the room and the run are the export's. | the developers' decision (to ask) |
+| 「プラグインのトラックはそれぞれ音にした物」 | The baked sound of M7 (the notes through the sound and the slots, not the strip, the sends or the master), of every keys track that has a plugin as its sound or in a slot and a clip; wav of 32-bit floats at the rate the sound runs at, from the first clip of those tracks, until silent. Vocal tracks, plugins on the returns and on the master, and tracks with an effect that listens to another track get none. | the developers' decision (to ask) |
+| The plugins' settings | As they are now (asked of the plugins when the dialog opens, as a save asks them), in the song file and in the audio alike. The song in meloet is not changed by it. | the developers' decision (after asking Fable) |
+| 「プラグインがない」 | The track sounds from the audio of the folder by itself, in the place of the sine wave, and its ❄ shows it as M7's stand-in does; a press freezes it with that audio. | the lead's request; the developers' decision |
+| 「版が違って音が変わった時は、「入っていた音で鳴らす」を選べる」 | The ❄ of such a track freezes it with the audio of the folder without asking the plugin (its tip says so). meloet cannot tell that a plugin sounds otherwise, so the choice is the person's. | the developers' decision (to ask) |
+| When the audio stops being the track's | When anything it was made of changes (as for M7's baked sounds): the track then sounds as one whose plugin is missing. | the developers' decision |
+| SF2 and SFZ files | Added to this PC's meloet when the song is opened, as if the person added them, when this PC has none of that name. | the developers' decision (to ask) |
+| Saves | A save keeps the audio that came in the folder, so the song stays packed after it is changed elsewhere; a new pack makes it again. | the developers' decision |
+| Wording (to ask) | 「箱に詰める…」 (`menu.pack`), 「箱に詰める」 (`export.rangePack`), 「曲と、音のファイル {audio} つ、SF2 と SFZ {sounds} つ、プラグインのトラック {baked} 本を音にしたものを、1 つの新しいフォルダにまとめます。プラグインのない PC では、そのトラックはこの音で鳴ります。」 (`export.packWhat`), 「{count} 本のトラックは音にできないので、プラグインがない PC では鳴りません（ほかのトラックの音で動くエフェクトがあるか、プラグインが止まっています）。」 (`export.packUnbaked`), 「プラグインが見つからないので、入っていた音で鳴らしています ・ 押すとこの音でフリーズします」 (`freeze.tip.standInMissing`), 「フリーズ ・ 入っていた音で鳴らして、プラグインを止めます」 (`freeze.tip.offPacked`), 「プラグインが見つからないので、{count} 本を入っていた音で鳴らしています」 (`msg.stoodInMissing`). | builder:2026-12-02 |
+| Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/pack.rs`, English when the screen is) | The folder 「{曲}（箱詰め）」 / "{song} (packed)"; the song file as a first save names it; 「音」 (the song's audio folder, as always); 「{トラック}（箱詰め）.wav」 / "{track} (packed).wav"; 「SF2」, 「SFZ/{file}/…」; 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, and that the SF2 and SFZ files are added when the song is opened). | builder:2026-12-02 |
+| Looks | The lines under the range are wrapping gray.8 lines, as X4's; the ❄ uses M7's stand-in outline. No new color or size. | the developers' decision |
+| Not done | An archive file; the export of a song whose plugin is missing still renders the sine wave (it does not use the audio of the folder); returns, the master and vocal tracks have no audio of their own in the pack; the reference track is not in it; an AI tool; not tried in the real app. | — |

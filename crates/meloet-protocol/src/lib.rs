@@ -104,6 +104,8 @@ mod r14_o2;
 mod r14_e12;
 // round 14 X4
 mod r14_x4;
+// round 14 X7
+mod r14_x7;
 
 use serde::{Deserialize, Serialize};
 
@@ -230,6 +232,7 @@ pub use r14_x3::{
     MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
 };
 pub use r14_x6::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
+pub use r14_x7::ExportPackView;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -3017,6 +3020,10 @@ pub enum Command {
     /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
     /// while an export runs.
     OpenHandoff,
+    // round 14 X7
+    /// 「ファイル ▸ 箱に詰める…」: `OpenExport` with 「範囲」 set to `ExportRange::Pack`
+    /// (`crate::r14_x7`), as `OpenHandoff`.
+    OpenPack,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.

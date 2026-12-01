@@ -43,6 +43,7 @@ fn out_of(package: &Package, into_files: bool) -> Box<FolderOut> {
         same_length: true,
         files: package.files.clone(),
         into_files,
+        pack: None,
     })
 }
 

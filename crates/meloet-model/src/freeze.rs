@@ -31,6 +31,10 @@ pub struct Baked {
     pub source: Arc<AudioSource>,
     /// The tick its first frame sounds at.
     pub start: u64,
+    // round 14 X7
+    /// It came in a pack (「箱詰め」), as the sound of the track for a PC without its
+    /// plugins: saves keep it, and it stands for the track at any rate.
+    pub insured: bool,
 }
 
 /// The id of the audio of a track's baked sound, far from the ids the song gives out.

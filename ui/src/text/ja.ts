@@ -4251,6 +4251,28 @@ export const texts = {
   "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "builder:2026-12-01", {
     mb: "1200",
   }),
+  // round 14 X7 (to ask): in 「ファイル」 under 「ほかのソフトへ渡す…」; the proposal card's 「箱詰め」.
+  "menu.pack": e("箱に詰める…", "builder:2026-12-02"),
+  // round 14 X7 (to ask): the same, as the fifth choice of 「範囲」 in the export dialog.
+  "export.rangePack": e("箱に詰める", "builder:2026-12-02"),
+  // round 14 X7 (to ask): under the range, what the folder gets.
+  "export.packWhat": e(
+    "曲と、音のファイル {audio} つ、SF2 と SFZ {sounds} つ、プラグインのトラック {baked} 本を音にしたものを、1 つの新しいフォルダにまとめます。プラグインのない PC では、そのトラックはこの音で鳴ります。",
+    "builder:2026-12-02",
+    { audio: "3", sounds: "1", baked: "2" },
+  ),
+  // round 14 X7 (to ask): under it, when some tracks with plugins get no baked sound.
+  "export.packUnbaked": e(
+    "{count} 本のトラックは音にできないので、プラグインがない PC では鳴りません（ほかのトラックの音で動くエフェクトがあるか、プラグインが止まっています）。",
+    "builder:2026-12-02",
+    { count: "1" },
+  ),
+  // round 14 X7 (to ask): the tip of the ❄ while the baked sound the song came with stands in for a plugin this PC does not have.
+  "freeze.tip.standInMissing": e("プラグインが見つからないので、入っていた音で鳴らしています ・ 押すとこの音でフリーズします", "builder:2026-12-02"),
+  // round 14 X7 (to ask): the tip of the ❄ of a track whose plugin is there, when the song came with its baked sound (the card's 「入っていた音で鳴らす」).
+  "freeze.tip.offPacked": e("フリーズ ・ 入っていた音で鳴らして、プラグインを止めます", "builder:2026-12-02"),
+  // round 14 X7 (to ask): the status line, in the form of 「msg.stoodInPlugin」.
+  "msg.stoodInMissing": e("プラグインが見つからないので、{count} 本を入っていた音で鳴らしています", "builder:2026-12-02", { count: "1" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

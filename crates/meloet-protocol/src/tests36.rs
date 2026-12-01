@@ -119,6 +119,7 @@ fn the_dialog_under_midi() {
         midi_vocal: vec![track(4, "歌")],
         midi_problem: None,
         master: ExportMaster::Without,
+        pack: None,
     };
     let json = to_json(&view);
     assert_eq!(json["format"], json!("midi"));

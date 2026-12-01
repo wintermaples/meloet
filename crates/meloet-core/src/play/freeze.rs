@@ -152,7 +152,8 @@ impl Play {
     }
 
     /// The baked sound of `track`, when it is the sound of the track as it is now and can be
-    /// played by the engine as it runs now: made at its rate, and its file is there.
+    /// played by the engine as it runs now: made at its rate (one that came in a pack, at any
+    /// rate), and its file is there.
     pub fn fresh_baked(&mut self, track: TrackId) -> Option<Baked> {
         // No key is worked out for a track that has no baked sound.
         self.baked(track)?;
@@ -160,7 +161,36 @@ impl Play {
         let rate = self.plug_rate();
         let baked = self.baked(track)?;
         let there = self.audio_state(&baked.source) == AudioClipState::Ready;
-        (baked.key == key && baked.source.sample_rate == rate && there).then(|| baked.clone())
+        let rate_fits = baked.insured || baked.source.sample_rate == rate;
+        (baked.key == key && rate_fits && there).then(|| baked.clone())
+    }
+
+    /// The baked sound of `track` came in a pack and is the sound of the track as it is now,
+    /// and its file is not known to be lost (it may still be read in at the engine's rate):
+    /// it is not made again (round 14 X7).
+    pub fn packed_holds(&mut self, track: TrackId) -> bool {
+        if !self.baked(track).is_some_and(|b| b.insured) {
+            return false;
+        }
+        let key = self.bake_key(track);
+        (self.baked(track)).is_some_and(|b| {
+            Some(b.key) == key && self.audio_state(&b.source) != AudioClipState::Missing
+        })
+    }
+
+    /// [`Play::packed_holds`] by the key worked out last, for the view.
+    fn packed_holds_now(&self, track: &Arc<Track>) -> bool {
+        let Some(baked) = self.baked(track.id).filter(|b| b.insured) else {
+            return false;
+        };
+        let doc = &self.song.doc;
+        let key = (self.freeze.keys.get(&track.id))
+            .filter(|(of, timeline, _)| {
+                same_sound_track(of, track)
+                    && (Arc::ptr_eq(timeline, &doc.timeline) || **timeline == *doc.timeline)
+            })
+            .map(|(.., key)| *key);
+        key == Some(baked.key) && self.audio_state(&baked.source) != AudioClipState::Missing
     }
 
     /// The baked sounds whose files are not found go. Returns the frozen tracks among them.
@@ -231,6 +261,12 @@ impl Play {
         all
     }
 
+    /// A plugin of `track` is not on this PC (round 14 X7).
+    fn plugin_missing(&self, track: &Track) -> bool {
+        (plugin_places(track).into_iter())
+            .any(|place| self.plugin_state(place) == PluginState::Missing)
+    }
+
     /// A plugin of `track` cannot sound now though this PC has it: it is being loaded, or
     /// it stopped.
     fn plugin_down(&self, track: &Track) -> bool {
@@ -256,7 +292,9 @@ impl Play {
         let asked = side.standing.contains(&id)
             && !side.kept_live.contains(&id)
             && self.song.keys_target() != Some(id);
-        let why = if self.plugin_down(track) {
+        let why = if self.plugin_missing(track) {
+            Some(StandInWhy::PluginMissing)
+        } else if self.plugin_down(track) {
             Some(StandInWhy::PluginDown)
         } else if asked {
             Some(StandInWhy::Overload)
@@ -272,7 +310,7 @@ impl Play {
     }
 
     /// The engine sounds the track from its baked sound.
-    fn sounds_baked(&self, track: TrackId) -> bool {
+    pub(crate) fn sounds_baked(&self, track: TrackId) -> bool {
         (self.seats.of(track))
             .and_then(|seat| self.freeze.told.get(seat))
             .is_some_and(|t| t.on && t.clip.is_some())
@@ -466,8 +504,9 @@ impl Play {
             Err(FreezeNo::NoSuchTrack | FreezeNo::WrongKind | FreezeNo::Already) => return None,
         }
         // What its plugins are set to now is what comes back when it thaws: they are asked
-        // first, as a duplicate asks them.
-        if self.ask_copy_states(id, effects) {
+        // first, as a duplicate asks them. Not for a track whose sound came in a pack: what
+        // the song has is what that sound was made with (round 14 X7).
+        if !self.packed_holds(id) && self.ask_copy_states(id, effects) {
             self.freeze.asked = Some(id);
             return None;
         }
@@ -583,7 +622,8 @@ impl Play {
                 continue;
             }
             if let Some(key) = self.bake_key(t.id) {
-                all.push((t.id, key, self.fresh_baked(t.id).is_some()));
+                let fresh = self.fresh_baked(t.id).is_some() || self.packed_holds(t.id);
+                all.push((t.id, key, fresh));
             }
         }
         all
@@ -599,6 +639,7 @@ impl Play {
                 continue;
             }
             if self.fresh_baked(track).is_none()
+                && !self.packed_holds(track)
                 && let Some(key) = self.bake_key(track)
             {
                 all.push((track, key));
@@ -622,7 +663,9 @@ impl Play {
             (false, false) => FreezeState::Off,
         };
         let stand_in = (state == FreezeState::StandIn).then(|| {
-            if self.plugin_down(track) {
+            if self.plugin_missing(track) {
+                StandInWhy::PluginMissing
+            } else if self.plugin_down(track) {
                 StandInWhy::PluginDown
             } else {
                 StandInWhy::Overload
@@ -634,11 +677,16 @@ impl Play {
             Err(FreezeNo::Outside) if state == FreezeState::Off => Some(FreezeBlocked::Outside),
             _ => None,
         };
+        let packed = !frozen
+            && blocked.is_none()
+            && has_plugin(track)
+            && (doc.track(track.id)).is_some_and(|t| self.packed_holds_now(t));
         Some(FreezeView {
             state,
             percent: None,
             stand_in,
             blocked,
+            packed,
         })
     }
 

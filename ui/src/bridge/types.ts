@@ -209,6 +209,7 @@ export type { ExportRunView } from "./generated/ExportRunView";
 export type { ExportStoppedPlugin } from "./generated/ExportStoppedPlugin";
 export type { ExportTail } from "./generated/ExportTail";
 export type { ExportView } from "./generated/ExportView";
+export type { ExportPackView } from "./generated/ExportPackView";
 export { EXPORT_FORMATS, EXPORT_TAIL_MAX_S } from "./generated/export";
 // Protocol 27: several vocal clips, the check before an export, the sound pack.
 export type { ExportSolo } from "./generated/ExportSolo";

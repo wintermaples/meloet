@@ -79,7 +79,7 @@ describe("「ファイル ▸ ほかのソフトへ渡す…」", () => {
 describe("the dialog at 「ほかのソフトへ渡す」", () => {
   it("shows the range, what the folder gets, 「マスター」 and the folder; no 「形」 nor 「音の大きさ」", () => {
     show(ExportDialog, scene("exportHandoff"));
-    expect(qa('[data-test^="export-range-"]').map(text)).toEqual(["曲ぜんぶ", "ループ 5〜9", "トラックごと", "ほかのソフトへ渡す"]);
+    expect(qa('[data-test^="export-range-"]').map(text)).toEqual(["曲ぜんぶ", "ループ 5〜9", "トラックごと", "ほかのソフトへ渡す", "箱に詰める"]);
     expect(q('[data-test="export-range-handoff"]')!.classList.contains("on")).toBe(true);
     expect(text(q('[data-test="export-span"]'))).toBe("曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで");
     expect(text(q('[data-test="export-handoff-what"]'))).toBe(

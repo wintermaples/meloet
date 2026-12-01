@@ -195,6 +195,7 @@ fn the_baked_sound_is_a_clip_as_long_as_its_audio_on_the_tempo_there() {
             sha256: None,
         }),
         start: 4 * Q,
+        insured: false,
     };
     // 96 a minute: 5 seconds are 8 quarter notes.
     let clip = baked_clip(&doc, &baked).unwrap();

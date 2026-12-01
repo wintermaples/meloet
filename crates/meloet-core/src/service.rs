@@ -4445,7 +4445,7 @@ fn first_folder(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathB
 
 /// The song with `state` as the state of the plugin at `place`: what a save writes. The
 /// song itself keeps the state it knows.
-fn with_plugin_state(song: &mut Song, place: PluginPlace, state: Vec<u8>) {
+pub(crate) fn with_plugin_state(song: &mut Song, place: PluginPlace, state: Vec<u8>) {
     let Some(key) = song.doc.plugin(place).map(|p| p.key.clone()) else {
         return;
     };
@@ -4467,7 +4467,7 @@ pub(crate) fn save_song(
     store: &crate::audiofiles::AudioStore,
     tell: &mut dyn FnMut(Settling),
 ) -> Input {
-    // Only what a clip plays, and the baked sounds of frozen tracks: the audio of deleted
+    // Only what a clip plays, and the baked sounds a save keeps: the audio of deleted
     // clips stays in the work place.
     let names: Vec<String> = (songfile::saved_audio(song).iter())
         .map(|a| a.file.clone())

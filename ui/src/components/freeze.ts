@@ -32,6 +32,10 @@ export function freezeButton(track: TrackView, busy: boolean): FreezeButton | nu
         tip: freeze.percent === null ? t("freeze.tip.waiting") : t("freeze.tip.preparing", { percent: freeze.percent }),
       };
     case "standIn":
+      // Round 14 X7: for a plugin this PC does not have, the press freezes the track with the sound the song came with.
+      if (freeze.standIn === "pluginMissing") {
+        return { on: false, standIn: true, preparing: false, command: set(true), tip: t("freeze.tip.standInMissing") };
+      }
       return {
         on: false,
         standIn: true,
@@ -41,6 +45,6 @@ export function freezeButton(track: TrackView, busy: boolean): FreezeButton | nu
       };
     case "off":
       if (freeze.blocked) return { on: false, standIn: false, preparing: false, command: null, tip: t(`freeze.blocked.${freeze.blocked}`) };
-      return { on: false, standIn: false, preparing: false, command: set(true), tip: t("freeze.tip.off") };
+      return { on: false, standIn: false, preparing: false, command: set(true), tip: t(freeze.packed ? "freeze.tip.offPacked" : "freeze.tip.off") };
   }
 }

@@ -32,6 +32,7 @@ export function rangeLabel(range: ExportDialogView["range"], d: ExportDialogView
   if (range === "song") return t("export.rangeSong");
   if (range === "tracks") return t("export.rangeTracks");
   if (range === "handoff") return t("export.rangeHandoff");
+  if (range === "pack") return t("export.rangePack");
   if (!d.loopRange) return t("transport.loop");
   return t("export.rangeLoop", { from: barBeatTick(d.loopRange.start, bars).bar, to: barBeatTick(d.loopRange.end, bars).bar });
 }
@@ -193,6 +194,15 @@ export const replaceText = (replace: ExportReplace, folder = false): string =>
 
 /** Round 14 X4: what the folder of 「ほかのソフトへ渡す」 gets, under the range. */
 export const handoffWhat = (d: ExportDialogView): string => t("export.handoffWhat", { count: d.tracks });
+
+/** Round 14 X7: what the folder of 「箱に詰める」 gets, under the range, and the tracks with plugins that get no baked sound. */
+export function packLines(d: ExportDialogView): string[] {
+  const p = d.pack;
+  if (!p) return [];
+  const lines = [t("export.packWhat", { audio: p.audio, sounds: p.sounds, baked: p.baked })];
+  if (p.unbaked > 0) lines.push(t("export.packUnbaked", { count: p.unbaked }));
+  return lines;
+}
 
 /** When it clips, 「このまま書き出す」 (spec 6 "Export would clip"). */
 export const clips = (check: ExportCheck): boolean => (check.state === "done" || check.state === "counting") && check.clips;

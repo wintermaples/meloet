@@ -136,6 +136,11 @@ pub struct ExportDialogView {
     /// 「マスター」, shown only for 「トラックごと」 of an audio format. Kept while meloet runs,
     /// whatever `range` and `format` are.
     pub master: ExportMaster,
+    // round 14 X7
+    /// With `ExportRange::Pack`: what its folder gets. Left out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub pack: Option<crate::ExportPackView>,
 }
 
 /// The question of `ExportDialogView::replace`, in `color.rec` in the place of the check (for
@@ -199,6 +204,12 @@ pub enum ExportRange {
     /// is always wav (`ExportDialogView::format` says `Wav` while it is chosen, and the one
     /// chosen for the other ranges is kept). Usable when `ExportDialogView::tracks` is not 0.
     Handoff,
+    // round 14 X7
+    /// 「箱に詰める」 (`crate::r14_x7`): one new folder with the song, its audio, its SF2 and
+    /// SFZ files and the baked sound of each keys track with a plugin. The baked sounds are
+    /// wav files of 32-bit floats at the rate the audio runs at, until silent, so `format`,
+    /// 「音の大きさ」, 「マスター」 and 「くわしく」 do not apply. Usable as `Handoff` is.
+    Pack,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

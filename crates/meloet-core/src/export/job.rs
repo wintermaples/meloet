@@ -19,6 +19,7 @@ use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportFailure, ExportFormat, ExportLoud
 use super::analysis::{self, Heard, Listener};
 use super::loudness::{self, TruePeak};
 use super::outfolder::{self, FolderFile, FolderProblem, OutFolder};
+use super::pack;
 use super::render::{ExportEngine, Plugs};
 use super::sink::{self, SinkSpec};
 use super::tags;
@@ -92,7 +93,7 @@ impl From<ExportTarget> for Finish {
 /// A folder a job of 「トラックごと」 is written into, with files that are not rendered
 /// (round 14 X4, the hand-off package; X7, the pack). `target.path` of its
 /// [`Finish::Folder`] is the folder.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FolderOut {
     /// The folder in it the rendered files go into ("" for the folder itself).
     pub rendered_dir: String,
@@ -105,6 +106,10 @@ pub struct FolderOut {
     pub files: Vec<FolderFile>,
     /// The folder has files, and the person said to write into it (`outfolder::There::Files`).
     pub into_files: bool,
+    // round 14 X7
+    /// A pack: the renderings go in as they are (not brought into the form of the target),
+    /// and this song file is written after every other file.
+    pub pack: Option<Box<super::pack::PackSong>>,
 }
 
 /// The core's end of a job. Dropping it gives the job up.
@@ -207,6 +212,15 @@ fn run(setup: Setup, targets: &Receiver<Finish>, stop: &AtomicBool, tell: &dyn F
     let _ = fs::remove_dir_all(work);
 }
 
+/// What the plugins that play said of themselves when the job began (round 14 X7: the song
+/// file of a pack is written with them, as a save writes them).
+#[derive(Default)]
+struct Said {
+    states: Vec<(PluginPlace, Vec<u8>)>,
+    /// `Setup::states` was waited for.
+    asked: bool,
+}
+
 /// One file of the job in the work place.
 struct Rendered {
     path: PathBuf,
@@ -234,7 +248,15 @@ fn go(
     }
     let mut target = None;
     let mut captured = None;
-    let mut rendered = render(&setup, targets, stop, tell, &mut target, &mut captured)?;
+    let mut said = Said::default();
+    let mut rendered = render(
+        &setup,
+        targets,
+        stop,
+        tell,
+        (&mut target, &mut captured),
+        &mut said,
+    )?;
     if let Some(measure) = &job.measure {
         let heard: Vec<Heard> = (rendered.iter_mut())
             .map(|r| r.heard.take().unwrap_or_default())
@@ -280,7 +302,7 @@ fn go(
     let target = match finish {
         Finish::Files(target) => target,
         Finish::Folder(target, out) => {
-            return into_folder(&setup, &rendered, &target, &out, stop, tell);
+            return into_folder(&setup, &rendered, (&target, &out), said, stop, tell);
         }
     };
     // The files are made in the work place, then moved: room for them there, and where they
@@ -358,8 +380,8 @@ fn go(
 fn into_folder(
     setup: &Setup,
     rendered: &[Rendered],
-    target: &ExportTarget,
-    out: &FolderOut,
+    (target, out): (&ExportTarget, &FolderOut),
+    said: Said,
     stop: &AtomicBool,
     tell: &dyn Fn(ExportNews),
 ) -> Result<(), Ended> {
@@ -386,6 +408,7 @@ fn into_folder(
         return Err(Ended::Failed(ExportFailure::NoRoom { need_mb }));
     }
     let mut taken = Vec::new();
+    let mut packed = Vec::new();
     for (i, file) in rendered.iter().enumerate() {
         let name = match out.rendered_names.get(i) {
             Some(name) => name.clone(),
@@ -399,6 +422,18 @@ fn into_folder(
             true => made.path_of(&name)?,
             false => made.path_of(&format!("{}/{name}", out.rendered_dir))?,
         };
+        if out.pack.is_some() {
+            // A baked sound, as M7 makes one: the rendering as it is.
+            put_as_it_is(&file.path, &to)?;
+            let wav = WavPcm::open(&to)?;
+            packed.push(pack::RenderedFile {
+                frames: wav.frames(),
+                sample_rate: wav.sample_rate(),
+                channels: wav.channels(),
+                bits: wav.bits(),
+            });
+            continue;
+        }
         convert(&file.path, &to, job.sample_rate, target, None, pad, stop)?;
         let info = match &file.name {
             Some(track) => target.info.for_track(track),
@@ -413,6 +448,12 @@ fn into_folder(
         }
         made.put(file)?;
     }
+    if let Some(song) = &out.pack {
+        let live = said_all(setup, said);
+        let bytes = pack::song_bytes(song, &packed, &live);
+        let path = song.file.clone();
+        made.put(&FolderFile::Bytes { path, bytes })?;
+    }
     if stop.load(Relaxed) {
         return Err(Ended::Dropped);
     }
@@ -423,6 +464,32 @@ fn into_folder(
         wave: Vec::new(),
     });
     Ok(())
+}
+
+/// `from` (the work place) at `to` as it is: moved, or across disks copied.
+fn put_as_it_is(from: &Path, to: &Path) -> io::Result<()> {
+    if fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    fs::copy(from, to)?;
+    let _ = fs::remove_file(from);
+    Ok(())
+}
+
+/// Every state the plugins that play said: those `load_plugins` heard, or, when the job had
+/// no plugin to load and did not wait for them, the ones that come now.
+fn said_all(setup: &Setup, mut said: Said) -> Vec<(PluginPlace, Vec<u8>)> {
+    if let (Some(states), false) = (&setup.states, said.asked) {
+        let until = Instant::now() + STATE_WAIT;
+        while let Ok((place, state)) =
+            states.recv_timeout(until.saturating_duration_since(Instant::now()))
+        {
+            if let Ok(state) = state {
+                said.states.push((place, state));
+            }
+        }
+    }
+    said.states
 }
 
 /// What a rendering of `frames` frames at `rate` takes at most once it is in the form of
@@ -507,8 +574,11 @@ fn render(
     targets: &Receiver<Finish>,
     stop: &AtomicBool,
     tell: &dyn Fn(ExportNews),
-    target: &mut Option<Finish>,
-    captured: &mut Option<Result<Vec<AiOutputLevel>, AiRefusal>>,
+    (target, captured): (
+        &mut Option<Finish>,
+        &mut Option<Result<Vec<AiOutputLevel>, AiRefusal>>,
+    ),
+    said: &mut Said,
 ) -> Result<Vec<Rendered>, Ended> {
     let job = &setup.job;
     room_for_passes(setup)?;
@@ -528,7 +598,7 @@ fn render(
     wait_made(&mut engine, setup, stop)?;
     // The seats end the plugin processes when they are let go of, which is after the
     // engine that holds their plugins.
-    let mut seats = load_plugins(&engine, &told, setup)?;
+    let mut seats = load_plugins(&engine, &told, setup, said)?;
     if seats.realtime {
         tell(ExportNews::MustBeRealtime { job: job.id });
     }
@@ -1139,7 +1209,12 @@ fn wait_made(engine: &mut ExportEngine, setup: &Setup, stop: &AtomicBool) -> Res
     Ok(())
 }
 
-fn load_plugins(engine: &ExportEngine, told: &Told, setup: &Setup) -> Result<ExportSeats, Ended> {
+fn load_plugins(
+    engine: &ExportEngine,
+    told: &Told,
+    setup: &Setup,
+    said: &mut Said,
+) -> Result<ExportSeats, Ended> {
     let failed = |name: &str| {
         Ended::Failed(ExportFailure::Plugin {
             name: name.to_owned(),
@@ -1155,9 +1230,11 @@ fn load_plugins(engine: &ExportEngine, told: &Told, setup: &Setup) -> Result<Exp
             states.recv_timeout(until.saturating_duration_since(Instant::now()))
         {
             if let Ok(state) = state {
+                said.states.push((place, state.clone()));
                 live.push((place, state));
             }
         }
+        said.asked = true;
     }
     let mut plugins = Vec::new();
     for p in &told.plugins {

@@ -5,7 +5,7 @@ import type { Change, Command, FreezeView } from "./types";
 
 type Song = FakeState["song"];
 
-const OFF: FreezeView = { state: "off", percent: null, standIn: null, blocked: null };
+const OFF: FreezeView = { state: "off", percent: null, standIn: null, blocked: null, packed: false };
 
 /** Puts `freeze` on every keys track: off (a track with no clip cannot be frozen), or what `shown` says by track id. */
 export function fakeFreeze(song: Song, shown: Readonly<Record<number, Partial<FreezeView>>> = {}): void {

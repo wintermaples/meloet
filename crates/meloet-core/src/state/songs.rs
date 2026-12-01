@@ -495,7 +495,8 @@ impl Model {
                 self.note_recent(&path, effects);
                 self.files.path = Some(path);
                 self.take_song(*song, from_previous, effects);
-                self.say_missing();
+                let adding = self.add_packed_sounds(effects);
+                self.say_missing_but(&adding);
                 if std::mem::take(&mut self.files.close_when_answered) {
                     self.close_requested(effects);
                 }

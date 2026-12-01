@@ -38,6 +38,8 @@ mod mp3_gate_tests;
 mod mp3_tests;
 mod numbers;
 pub mod outfolder;
+// round 14 X7
+pub(crate) mod pack;
 pub(crate) mod render;
 #[cfg(test)]
 mod replace_tests;
@@ -104,6 +106,14 @@ pub enum ExportAsk {
         job: u64,
         target: ExportTarget,
         out: Box<job::FolderOut>,
+    },
+    // round 14 X7
+    /// 「書き出す」 of 「箱に詰める」: as `FinishInFolder`, with the files of the folder found
+    /// first ([`pack::folder_out`]): the song's audio, its SF2 and SFZ files.
+    FinishPack {
+        job: u64,
+        target: ExportTarget,
+        pack: Box<pack::PackAsk>,
     },
 }
 
@@ -252,6 +262,9 @@ pub struct Scene<'a> {
     /// The language of the screen, which the files of 「ほかのソフトへ渡す」 are named and
     /// written in.
     pub names: meloet_model::Language,
+    // round 14 X7
+    /// What a pack of the song would be, while the dialog is at 「箱に詰める」.
+    pub pack: Option<&'a pack::PackPlan>,
 }
 
 impl Scene<'_> {
@@ -295,6 +308,8 @@ struct Asked {
     /// What is rendered goes through the master: always but for 「トラックごと」 with
     /// 「通さない」.
     through_master: bool,
+    /// 「箱に詰める」: the tracks whose baked sounds are rendered.
+    renders: Vec<TrackId>,
 }
 
 #[derive(Debug)]
@@ -318,6 +333,10 @@ struct Job {
     tracks: Vec<String>,
     /// The song it renders, which the other files of 「ほかのソフトへ渡す」 are made from.
     doc: Arc<Doc>,
+    /// 「箱に詰める」: the plan the job was made for.
+    pack: Option<Box<pack::PackPlan>>,
+    /// The rate it renders at.
+    rate: u32,
 }
 
 #[derive(Debug)]
@@ -404,6 +423,9 @@ pub struct Exporting {
     handoff_name: Option<String>,
     /// The folder the run cancelled last went into: the folders in it go too, when empty.
     cancelled_folder: Option<PathBuf>,
+    // round 14 X7
+    /// As `handoff_name`, for 「箱に詰める」.
+    pack_name: Option<String>,
 }
 
 impl Default for Exporting {
@@ -443,11 +465,17 @@ impl Exporting {
             last_job: 0,
             handoff_name: None,
             cancelled_folder: None,
+            pack_name: None,
         }
     }
 
     pub fn dialog_open(&self) -> bool {
         self.dialog.is_some()
+    }
+
+    /// The dialog is open at 「箱に詰める」 (round 14 X7).
+    pub fn packing(&self) -> bool {
+        self.dialog.is_some() && self.range == ExportRange::Pack
     }
 
     pub fn running(&self) -> bool {
@@ -485,10 +513,13 @@ impl Exporting {
     /// The export's commands; any other does nothing.
     pub fn command(&mut self, command: &Command, scene: &Scene, asks: &mut Vec<ExportAsk>) {
         match command {
-            Command::OpenExport | Command::OpenHandoff => {
+            Command::OpenExport | Command::OpenHandoff | Command::OpenPack => {
                 if self.dialog.is_none() && !self.running() && !scene.busy {
                     if *command == Command::OpenHandoff && scene.tracks() > 0 {
                         self.range = ExportRange::Handoff;
+                    }
+                    if *command == Command::OpenPack && scene.tracks() > 0 {
+                        self.range = ExportRange::Pack;
                     }
                     if self.range == ExportRange::Loop && scene.loop_span().is_none() {
                         self.range = ExportRange::Song;
@@ -503,6 +534,7 @@ impl Exporting {
                         self.title = None;
                         self.picture = None;
                         self.handoff_name = None;
+                        self.pack_name = None;
                     }
                     self.dialog = Some(Dialog {
                         serial: scene.serial,
@@ -617,7 +649,7 @@ impl Exporting {
                     ExportRange::Song => true,
                     ExportRange::Loop => scene.loop_span().is_some(),
                     ExportRange::Tracks => self.tracks(scene) > 0,
-                    ExportRange::Handoff => scene.tracks() > 0,
+                    ExportRange::Handoff | ExportRange::Pack => scene.tracks() > 0,
                 };
                 if usable {
                     self.range = range;
@@ -686,6 +718,15 @@ impl Exporting {
         let Some(job) = self.dialog.take().and_then(|d| d.job) else {
             return;
         };
+        if let Some(plan) = job.pack.as_deref() {
+            self.start_pack(plan, &job, target.clone(), scene.names, asks);
+            self.run = Some(Run::Going {
+                job,
+                target,
+                folder: true,
+            });
+            return;
+        }
         let folder = self.range == ExportRange::Handoff;
         if folder {
             let package = handoff::package(&handoff::Ask {
@@ -704,6 +745,7 @@ impl Exporting {
                 files: package.files,
                 // The dialog asked about them (`asks_first`).
                 into_files: outfolder::there(&target.path) == There::Files,
+                pack: None,
             };
             asks.push(ExportAsk::FinishInFolder {
                 job: job.id,
@@ -723,13 +765,46 @@ impl Exporting {
         });
     }
 
+    /// 「書き出す」 of 「箱に詰める」: the baked sounds rendered go into the folder as they are,
+    /// at the rate the job rendered at.
+    fn start_pack(
+        &self,
+        plan: &pack::PackPlan,
+        job: &Job,
+        mut target: ExportTarget,
+        language: meloet_model::Language,
+        asks: &mut Vec<ExportAsk>,
+    ) {
+        let names = pack::render_names(&plan.song, &plan.renders, language);
+        let renders = (plan.renders.iter().zip(names))
+            .map(|(&track, file)| pack::PackRender { track, file })
+            .collect();
+        let ask = pack::PackAsk {
+            song: plan.song.clone(),
+            renders,
+            start: TickRange::new(job.asked.span.start, job.asked.span.end)
+                .map_or(0, |s| s.start()),
+            language,
+            // The dialog asked about them (`asks_first`).
+            into_files: outfolder::there(&target.path) == There::Files,
+        };
+        target.format = ExportFormat::Wav;
+        target.bits = RecordFormat::Bits32;
+        target.sample_rate = job.rate;
+        asks.push(ExportAsk::FinishPack {
+            job: job.id,
+            target,
+            pack: Box::new(ask),
+        });
+    }
+
     /// Files 「書き出す」 would write over, other than the one the PC's save window asked
     /// about, are asked about first: the dialog stays with the question. Pressed again while
     /// it asks, the export goes on, unless more of its files have come meanwhile. The folder
     /// of 「ほかのソフトへ渡す」 is asked about when it has something in it.
     fn asks_first(&mut self, scene: &Scene) -> bool {
         let agreed = self.agreed.as_deref();
-        let handoff = self.range == ExportRange::Handoff;
+        let handoff = matches!(self.range, ExportRange::Handoff | ExportRange::Pack);
         let taken = |f: &Path| match handoff {
             true => outfolder::there(f) == There::Files,
             false => is_there(f),
@@ -851,10 +926,17 @@ impl Exporting {
             return;
         };
         self.last_job += 1;
-        let doc = Arc::new(if asked.through_master {
-            scene.doc.clone()
-        } else {
-            without_master(scene.doc)
+        let plan = (self.range == ExportRange::Pack)
+            .then_some(scene.pack)
+            .flatten()
+            .map(|p| Box::new(p.clone()));
+        let doc = Arc::new(match &plan {
+            Some(_) => match pack::render_doc(scene.doc, &asked.renders) {
+                Some(doc) => doc,
+                None => return,
+            },
+            None if asked.through_master => scene.doc.clone(),
+            None => without_master(scene.doc),
         });
         asks.push(ExportAsk::Render(Box::new(ExportJob {
             id: self.last_job,
@@ -881,8 +963,10 @@ impl Exporting {
             done: false,
             must_be_realtime: false,
             failed: None,
-            tracks: scene.doc.tracks.iter().map(|t| t.name.clone()).collect(),
+            tracks: doc.tracks.iter().map(|t| t.name.clone()).collect(),
             doc,
+            pack: plan,
+            rate: scene.sample_rate,
         });
     }
 
@@ -942,6 +1026,12 @@ impl Exporting {
                     self.handoff_name = (path.file_name())
                         .map(|n| n.to_string_lossy().into_owned())
                         .or(self.handoff_name.take());
+                    self.agreed = None;
+                } else if self.range == ExportRange::Pack {
+                    self.folder = path.parent().map(Path::to_path_buf);
+                    self.pack_name = (path.file_name())
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .or(self.pack_name.take());
                     self.agreed = None;
                 } else if let Some(typed) = path.file_name() {
                     let name = typed_name(&typed.to_string_lossy(), format).to_owned();
@@ -1092,7 +1182,9 @@ impl Exporting {
     fn span(&self, scene: &Scene) -> TickSpan {
         match self.range {
             ExportRange::Loop => scene.loop_span().unwrap_or_else(|| scene.song_span()),
-            ExportRange::Song | ExportRange::Tracks | ExportRange::Handoff => scene.song_span(),
+            ExportRange::Song | ExportRange::Tracks | ExportRange::Handoff | ExportRange::Pack => {
+                scene.song_span()
+            }
         }
     }
 
@@ -1100,13 +1192,16 @@ impl Exporting {
     /// stays for the other ranges.
     fn format(&self) -> ExportFormat {
         match self.range {
-            ExportRange::Handoff => ExportFormat::Wav,
+            ExportRange::Handoff | ExportRange::Pack => ExportFormat::Wav,
             _ => self.format,
         }
     }
 
     fn per_track(&self) -> bool {
-        matches!(self.range, ExportRange::Tracks | ExportRange::Handoff)
+        matches!(
+            self.range,
+            ExportRange::Tracks | ExportRange::Handoff | ExportRange::Pack
+        )
     }
 
     /// What the job of the dialog is to render; `None`: nothing, as under MIDI, where
@@ -1114,6 +1209,28 @@ impl Exporting {
     fn asked(&self, scene: &Scene) -> Option<Asked> {
         let span = self.span(scene);
         let per_track = self.per_track();
+        if self.range == ExportRange::Pack {
+            // The whole song is packed; the baked sounds are rendered from the first clip of
+            // their tracks to the last, each until it is silent, as M7 bakes them, through
+            // nothing after their inserts. A song with nothing to render still has a job, which
+            // renders nothing.
+            let span = match scene.pack.and_then(|p| p.span()) {
+                Some(s) => TickSpan {
+                    start: s.start(),
+                    end: s.end(),
+                },
+                None => span,
+            };
+            return (span.end > span.start && scene.tracks() > 0).then(|| Asked {
+                serial: scene.serial,
+                span,
+                per_track,
+                tail: ExportTail::UntilSilent,
+                realtime: self.realtime,
+                through_master: false,
+                renders: scene.pack.map_or_else(Vec::new, |p| p.renders.clone()),
+            });
+        }
         let midi = self.format() == ExportFormat::Midi;
         (!midi && span.end > span.start && !(per_track && scene.tracks() == 0)).then_some(Asked {
             serial: scene.serial,
@@ -1122,6 +1239,7 @@ impl Exporting {
             tail: self.tail,
             realtime: self.realtime,
             through_master: !per_track || self.master == ExportMaster::Through,
+            renders: Vec::new(),
         })
     }
 
@@ -1170,6 +1288,10 @@ impl Exporting {
             return (self.handoff_name.clone())
                 .unwrap_or_else(|| handoff::folder_name(&scene.doc.name, scene.names));
         }
+        if self.range == ExportRange::Pack {
+            return (self.pack_name.clone())
+                .unwrap_or_else(|| pack::folder_name(&scene.doc.name, scene.names));
+        }
         let name = self.name.as_deref().unwrap_or(&scene.doc.name);
         format!("{name}.{}", self.format().extension())
     }
@@ -1180,7 +1302,7 @@ impl Exporting {
         let folder = self.folder_for(scene).unwrap_or_default();
         match self.range {
             ExportRange::Tracks => folder,
-            ExportRange::Song | ExportRange::Loop | ExportRange::Handoff => {
+            ExportRange::Song | ExportRange::Loop | ExportRange::Handoff | ExportRange::Pack => {
                 folder.join(self.file_name(scene))
             }
         }
@@ -1194,8 +1316,10 @@ impl Exporting {
         // 32 bits are floats: a sample over 0 dB is written as it is. Matched, the true peak
         // stays under 0 dB. The bits kept for wav do not count for a format without bits.
         let matched = self.loudness_of(Some(job)) == ExportLoudness::Match;
-        let floats = self.bits == RecordFormat::Bits32
-            && self.format().bits_choices().contains(&RecordFormat::Bits32);
+        // A pack keeps its renderings as 32-bit floats whatever bits are chosen.
+        let floats = self.range == ExportRange::Pack
+            || (self.bits == RecordFormat::Bits32
+                && self.format().bits_choices().contains(&RecordFormat::Bits32));
         let clips = over > 0 && !floats && !matched;
         match &job.failed {
             Some(reason) => ExportCheck::Failed {
@@ -1306,7 +1430,10 @@ impl Exporting {
                 artist: self.artist.clone(),
                 picture: self.picture.as_ref().map(|p| p.name.clone()),
                 picture_usable: self.picture_usable(),
-                tail: self.tail,
+                tail: match self.range {
+                    ExportRange::Pack => ExportTail::UntilSilent,
+                    _ => self.tail,
+                },
                 realtime: self.realtime || forced,
                 realtime_forced: forced,
                 can_export: self.can_export(scene),
@@ -1327,6 +1454,10 @@ impl Exporting {
                 midi_vocal: midi::listed(scene.doc, &taken.vocal),
                 midi_problem: taken.problem.filter(|_| midi),
                 master: self.master,
+                pack: (self.range == ExportRange::Pack)
+                    .then_some(scene.pack)
+                    .flatten()
+                    .map(pack::PackPlan::view),
             }
         });
         let run = self.run.as_ref().map(|run| match run {

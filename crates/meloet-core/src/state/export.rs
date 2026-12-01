@@ -35,7 +35,88 @@ impl Model {
             selected: self.play.song().session.play_target,
             plugin_kits: self.play.plugin_kits(),
             names: crate::language::names(self.language()),
+            pack: self.pack_plan.as_ref(),
         }
+    }
+
+    /// Round 14 X7: what 「箱に詰める」 makes of the song now, while the dialog is at it or is
+    /// opened for it. Each keys track with a plugin and a clip is rendered when its plugins can
+    /// render here, or else gets the baked sound the song has of it when that is the track's
+    /// sound as it is, or else gets none (as one with an effect that listens to another track).
+    fn plan_pack(&mut self, command: Option<&Command>) {
+        let wanted = self.export.packing() || matches!(command, Some(Command::OpenPack));
+        if !wanted {
+            self.pack_plan = None;
+            return;
+        }
+        let doc = self.play.song().doc.clone();
+        let (mut renders, mut copies, mut unbaked) = (Vec::new(), Vec::new(), 0);
+        for t in &doc.tracks {
+            if t.kind.is_vocal() || !crate::play::freeze::has_plugin(t) {
+                continue;
+            }
+            match meloet_model::freeze::can_bake(&doc, t.id) {
+                Ok(()) => {}
+                Err(meloet_model::freeze::FreezeNo::Nothing) => continue,
+                Err(_) => {
+                    unbaked += 1;
+                    continue;
+                }
+            }
+            if self.play.plugins_render(t.id) {
+                renders.push(t.id);
+                continue;
+            }
+            let kept = match self.play.fresh_baked(t.id) {
+                Some(baked) => Some(baked),
+                None if self.play.packed_holds(t.id) => self.play.baked(t.id).cloned(),
+                None => None,
+            };
+            match kept {
+                Some(baked) => copies.push(baked),
+                None => unbaked += 1,
+            }
+        }
+        let mut plan =
+            crate::export::pack::PackPlan::new(self.play.song(), renders, copies, unbaked);
+        let (sf2, sfz) = crate::export::pack::sound_files(&doc);
+        let has_sf2 = |f: &String| self.catalog.sf2_files().any(|have| have == f);
+        let has_sfz = |f: &String| self.catalog.sfz(f).is_some();
+        plan.sounds = (sf2.iter().filter(|f| has_sf2(f)).count()
+            + sfz.iter().filter(|f| has_sfz(f)).count()) as u32;
+        self.pack_plan = Some(plan);
+    }
+
+    /// Round 14 X7: a song was opened from a pack. The SF2 and SFZ files it uses that this PC
+    /// does not have and its folder holds (「SF2」, 「SFZ」) are added as if the person added
+    /// them, and its tracks are tied to them once they are. Returns their names.
+    pub(super) fn add_packed_sounds(&mut self, effects: &mut Vec<Effect>) -> Vec<String> {
+        use crate::export::pack;
+        let Some(dir) = (self.files.path.as_deref())
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+        else {
+            return Vec::new();
+        };
+        let plain = |f: &str| !f.is_empty() && f != "." && f != ".." && !f.contains(['/', '\\']);
+        let (sf2, sfz) = pack::sound_files(&self.play.song().doc);
+        let mut adding = Vec::new();
+        for file in sf2.into_iter().filter(|f| plain(f)) {
+            let path = dir.join(pack::SF2_DIR).join(&file);
+            if !self.catalog.sf2_files().any(|have| have == file) && path.is_file() {
+                effects.push(Effect::AddSf2(path));
+                adding.push(file);
+            }
+        }
+        for file in sfz.into_iter().filter(|f| plain(f)) {
+            let found = pack::sfz_in(&dir.join(pack::SFZ_DIR).join(&file));
+            if let (None, Some(path)) = (self.catalog.sfz(&file), found) {
+                effects.push(Effect::AddSfz(path));
+                adding.push(file);
+            }
+        }
+        self.unadd.adding(adding.len());
+        adding
     }
 
     /// The plugins this PC has, as the rules of a song are told them: an export tells
@@ -59,7 +140,10 @@ impl Model {
         }
         // One job of the second engine at a time (round 12, A7); a baked sound made by itself
         // gives way.
-        let opens = matches!(command, Command::OpenExport | Command::OpenHandoff);
+        let opens = matches!(
+            command,
+            Command::OpenExport | Command::OpenHandoff | Command::OpenPack
+        );
         if opens {
             self.drop_bake();
         }
@@ -67,6 +151,7 @@ impl Model {
             self.notice = Some(meloet_protocol::StatusMessage::ExportWaitsForBounce);
             return;
         }
+        self.plan_pack(Some(command));
         let mut export = std::mem::take(&mut self.export);
         let mut asks = Vec::new();
         let artist = export.artist().to_owned();
@@ -92,8 +177,10 @@ impl Model {
     pub(super) fn settle_export(&mut self, effects: &mut Vec<Effect>) {
         effects.extend(self.export.take_left().map(Effect::Export));
         if !self.export.dialog_open() {
+            self.pack_plan = None;
             return;
         }
+        self.plan_pack(None);
         let mut export = std::mem::take(&mut self.export);
         let mut asks = Vec::new();
         export.settle(&self.export_scene(), &mut asks);

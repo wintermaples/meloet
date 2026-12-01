@@ -33,6 +33,10 @@ pub enum StandInWhy {
     Overload,
     /// A plugin of the track stopped, or is still being loaded.
     PluginDown,
+    // round 14 X7
+    /// A plugin of the track is not on this PC: the baked sound that came with the song
+    /// sounds in its place.
+    PluginMissing,
 }
 
 /// Why the ❄ of a track cannot be set.
@@ -61,6 +65,12 @@ pub struct FreezeView {
     pub stand_in: Option<StandInWhy>,
     /// With `FreezeState::Off`: the ❄ is shown disabled.
     pub blocked: Option<FreezeBlocked>,
+    // round 14 X7
+    /// Not frozen, and the baked sound the song has for the track came in a pack and is the
+    /// track's sound as it is: the ❄ freezes the track with it, without asking the plugins
+    /// (「入っていた音で鳴らす」).
+    #[serde(default)]
+    pub packed: bool,
 }
 
 #[cfg(test)]
@@ -94,8 +104,9 @@ mod tests {
                 percent: Some(40),
                 stand_in: None,
                 blocked: None,
+                packed: false,
             },
-            json!({"state": "preparing", "percent": 40, "standIn": null, "blocked": null}),
+            json!({"state": "preparing", "percent": 40, "standIn": null, "blocked": null, "packed": false}),
         );
         both_ways(
             FreezeView {
@@ -103,8 +114,9 @@ mod tests {
                 percent: None,
                 stand_in: Some(StandInWhy::PluginDown),
                 blocked: None,
+                packed: false,
             },
-            json!({"state": "standIn", "percent": null, "standIn": "pluginDown", "blocked": null}),
+            json!({"state": "standIn", "percent": null, "standIn": "pluginDown", "blocked": null, "packed": false}),
         );
         both_ways(FreezeBlocked::Keyed, json!("keyed"));
         let track = TrackRef {

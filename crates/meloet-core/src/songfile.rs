@@ -2517,6 +2517,11 @@ pub fn save_new_with(
     unreachable!("u32 names run out")
 }
 
+/// The name of the file of a song named `song`, as the first save names it (round 14 X7).
+pub(crate) fn file_name_for(song: &str) -> String {
+    format!("{}.{EXTENSION}", folder_name(song))
+}
+
 /// The song's name with what a folder name cannot hold made into "_", cut so that the file
 /// names made from it ([`save_new_with`], [`save`]) fit.
 fn folder_name(song: &str) -> String {

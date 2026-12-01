@@ -2395,6 +2395,18 @@ export const enTexts: Record<TextKey, EnText> = {
   "export.replaceFolder": "“{file}” already has files in it. Files of the same names will be replaced.",
   "export.checkFailedRoom": "Not enough room on the disk ({mb} MB more needed)",
   "msg.exportFailedRoom": "Could not export. Not enough room on the disk ({mb} MB more needed).",
+  "menu.pack": "Pack the song…",
+  "export.rangePack": "Pack",
+  "export.packWhat":
+    "Puts the song, its audio files ({audio}), its SF2 and SFZ files ({sounds}) and the audio of its tracks with plugins ({baked}) into one new folder. On a PC without those plugins, the tracks play that audio.",
+  "export.packUnbaked": n(
+    "count",
+    "{count} track cannot be made into audio, so it does not sound on a PC without its plugins (an effect listens to another track, or a plugin has stopped).",
+    "{count} tracks cannot be made into audio, so they do not sound on a PC without their plugins (an effect listens to another track, or a plugin has stopped).",
+  ),
+  "freeze.tip.standInMissing": "The plugin is missing, so the audio the song came with is played · press to freeze the track with it",
+  "freeze.tip.offPacked": "Freeze · play the audio the song came with, and stop the plugins",
+  "msg.stoodInMissing": "Plugins are missing, so {count} tracks play the audio the song came with",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

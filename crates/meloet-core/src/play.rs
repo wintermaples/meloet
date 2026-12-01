@@ -3365,6 +3365,8 @@ mod replay;
 mod pedal;
 // round 14 X2
 mod outside;
+// round 14 AI4
+mod ai_point;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

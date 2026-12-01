@@ -29,6 +29,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { termParts, textParts } from "../format";
+  import { aiPointMenuRow } from "../aiPoint/aiPoint.svelte";
   import { closeContextMenu, openContextMenu } from "../menu/contextMenu.svelte";
   import * as AG from "../arrangeGeom";
   import { metrics } from "../metrics.svelte";
@@ -1498,6 +1499,8 @@
       },
       actions,
     );
+    // Round 14 AI4: on a note.
+    if (hit && notes && current.state) entries.push({ kind: "separator" }, aiPointMenuRow(current.state, { x: e.clientX, y: e.clientY }, send));
     closeContextMenu();
     openContextMenu(e.clientX, e.clientY, entries);
   }

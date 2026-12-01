@@ -2057,3 +2057,22 @@ The card: 「「ほかのソフトへ渡す…」で、1 つのフォルダに�
 | Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/handoff.rs`, English when the screen is) | The folder 「{曲}（渡す用）」 / "{song} (handoff)"; 「トラックの音」 / "Track audio"; 「{番号} {トラック}.wav」; 「{曲}.mid」; 「テンポマップ.mid」 / "Tempo map.mid"; 「テンポマップ.csv」 / "Tempo map.csv" (種類, 位置, 時間, テンポ, 変わり方 「すぐ」「次のテンポまでだんだん」, 拍子, マーカー); 「歌詞.txt」 / "Lyrics.txt" (位置, 時間, 歌詞, split by tabs); 「トラックの一覧.csv」 / "Tracks.csv" (番号, 名前, 種類 「鍵盤」「歌」, 音色, エフェクト, 音量（dB）, パン, ミュート 「はい」, 色, 音のファイル, MIDI のトラック); 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, the rate and bits, that every file starts at 0 seconds, whether the master is in). | builder:2026-12-01 |
 | Looks | The line of what the folder gets is a wrapping gray.8 line under the span, as the solo line; nothing new. | the developers' decision |
 | Not done | DAWproject; send returns as files of their own (they are in each track's file); the plugins' states or presets; the stems of folder buses; an AI tool; not tried in the real app. | — |
+
+### AI4 Pointing for the AI
+
+The card: 「meloet の中で範囲・トラック・ノート・パラメータを選んで「AI に見せる」を押すと、AI 側の道具から「人が今さしている物」（選択、再生位置、ループ、直前の数ステップ、ひとことメモ）が読める。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| What is shown | What core already holds as selected: the selected track, the selected clips, the selected notes of the clip the piano roll shows, and what the parameters panel shows with its chosen row (the card's 「パラメータ」). The card's 「範囲」 is not a selection of its own in meloet: the tool gives the span of the notes, else of the clips, and the loop. Control points, automation points and the selected marker are not shown. | the developers' decision (to ask) |
+| When it is taken | When the person shows, as it is then (a snapshot), not live: "this part" stays what they pointed at while they go on working. The AI is told whether the song changed since, and whether the notes' take is still the one shown. | the developers' decision (to ask) |
+| 「直前の数ステップ」 | The five newest steps done before, as the history band names them. | the developers' decision (to ask) |
+| How many are kept | Only the newest one; showing again replaces it. Not a step, not saved, not in the recovery file. It goes with 「AI に見せるのをやめる」, another song (new, open, recovery), meloet ending, and while 「AI とつなぐ」 is off. | the developers' decision (to ask) |
+| Where it lives | 「編集」 (after the macros) and so the command palette and a key of 「キーの一覧」 (F2); the right-click menus of a clip, a note and a track head. Not the right-click of an insert slot: right-clicking a slot does not select it; the panel's selection is shown from 「編集」. | the developers' decision (to ask) |
+| The note | A one-field box (the look of the template name box) where the menu was opened; may be empty; at most 200 characters, the spaces at the ends taken off; it starts with the note shown last. | the developers' decision (to ask) |
+| Off while the link is off | Both rows are disabled while 「AI とつなぐ」 is off: nothing could read it. | the developers' decision (to ask) |
+| Privacy | The note and what is shown stay in meloet's memory on this PC. Only an AI app connected to the AI link's socket (inside the PC, the same user, architecture 24-11) reads them, with `get_pointed`; meloet sends them nowhere else. What the AI app does with them is the app's. | the developers' decision |
+| Wording from the card | 「AI に見せる」, with 「…」 for the box it opens (`menu.pointForAi`). | the proposal card AI4 (builder:2026-12-02; to ask) |
+| Wording (to ask) | 「AI に見せるのをやめる」 (`menu.clearAiPoint`), 「くわしい設定の「AI とつなぐ」をオンにすると使えます」 (`aiPoint.needsLink`), 「ひとことメモ（なくてもよい）・ Enter で見せる」 (`aiPoint.noteLabel`, the empty field and its name), 「AI に見せました。AI のアプリで「ここ」と書けば伝わります」 (`msg.pointedForAi`). | builder:2026-12-02 |
+| Looks | The box is the template name box with a gray.7 placeholder (as the palette's search field). No new color or size. | the developers' decision |
+| Not done | No mark on the screen of what is shown (only the status line, once); control points, automation points and markers; a list of earlier points; not tried in the real app with an AI app. | — |

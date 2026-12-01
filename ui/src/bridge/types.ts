@@ -478,3 +478,7 @@ export const EAR_SPEED_LEAST = 50;
 export const EAR_SPEED_MOST = 100;
 export const EAR_SPEED_START = 75;
 export const EAR_MOST_S = 30;
+// Round 14 AI4
+export type { AiPointView } from "./generated/AiPointView";
+/** The same number as `AI_NOTE_MAX` in crates/meloet-protocol/src/r14_ai4.rs. */
+export const AI_NOTE_MAX = 200;

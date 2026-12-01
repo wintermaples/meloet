@@ -25,6 +25,7 @@ import { mixSnapshotEntries } from "../mixer/mixSnapshots.svelte";
 import { listEntries } from "./contextMenu.svelte";
 import { addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../templates/templates.svelte";
 import { macroDeleteRows, macroRunRows, startMacroPick } from "../history/macros.svelte";
+import { aiPointUsable, openAiPointBox } from "../aiPoint/aiPoint.svelte";
 
 export interface ListRow {
   kind: "row";
@@ -152,6 +153,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.quit", { kind: "quit" }, k.mod(t("key.quit"))),
   ];
 
+  const aiHint = aiPointUsable(state) ? undefined : t("aiPoint.needsLink");
   // Like the key, to whichever of the piano roll and the arrange the keys go to.
   const toArrange = !(prOpen && prView.focus === "pianoRoll");
   const edit: ListEntry[] = [
@@ -176,6 +178,10 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
       startMacroPick();
     }),
     plain("menu.deleteMacro", true, undefined, { sub: macroDeleteRows(state, deps.send) }),
+    { kind: "separator" },
+    // Round 14 AI4: no steps; only while the AI link is on. The box opens under the menu bar.
+    plain("menu.pointForAi", aiPointUsable(state), () => openAiPointBox(state, belowMenuBar()), { hint: aiHint }),
+    plain("menu.clearAiPoint", aiPointUsable(state) && state.workspace.aiPoint !== null, send({ type: "clearAiPoint" }), { hint: aiHint }),
     { kind: "separator" },
     // Round 12 M5: opens the box of bars on the ruler at the song's end; not in the arrange's overview, where the ruler is not the song's.
     plain("menu.fadeOut", !busy && !state.workspace.layout.arrangeOverview, openFadeBox),

@@ -930,6 +930,9 @@
       // round 14 X2
       case "outsideRecordingReady":
         return plain("msg.outsideRecordingReady", { track: track(m.track) });
+      // round 14 AI4
+      case "pointedForAi":
+        return plain("msg.pointedForAi");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

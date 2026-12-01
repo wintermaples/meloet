@@ -23,6 +23,8 @@ mod notes;
 mod outputs;
 mod params;
 mod plugstate;
+// round 14 AI4
+mod pointed;
 mod presets;
 mod render;
 mod sets;
@@ -100,7 +102,8 @@ set_param, set_params, get_plugin_state, set_plugin_state, set_plugin_state_text
 (surge_list_modulations, surge_get_patch_params, surge_set_modulation, \
 surge_remove_modulation, surge_set_patch_params); automation (get_automation, add_lane, \
 delete_lane, write_automation, move_automation, delete_automation); listening (measure_mix, \
-analyze_bands, measure_plugin_outputs, render_audio, render_note, get_clip_audio).\n\
+analyze_bands, measure_plugin_outputs, render_audio, render_note, get_clip_audio); pointing \
+(get_pointed: what the person pointed at with 「AI に見せる」, for \"this\" or \"here\").\n\
 Each change is one undo step in meloet; undo takes back the last one, whoever made it. \
 batch makes many changes ONE step, all or nothing. \"No change\" (changed: false) is a \
 success. Nothing changes while meloet records or exports. Ask before changes not asked for, \
@@ -511,7 +514,8 @@ impl Tools {
                 + Self::files_router()
                 + Self::sets_router()
                 + Self::render_router()
-                + Self::analyze_router(),
+                + Self::analyze_router()
+                + Self::pointed_router(),
         }
     }
 

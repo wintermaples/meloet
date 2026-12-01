@@ -39,6 +39,8 @@
   import TrackHeads from "./TrackHeads.svelte";
   import VScrollbar from "./mixer/VScrollbar.svelte";
   import { term } from "../lib/tip.svelte";
+  import { aiPointMenuRow } from "./aiPoint/aiPoint.svelte";
+  import type { BoxAt } from "./plugins/favorites.svelte";
   import { openContextMenu, type MenuEntry, type MenuRow } from "./menu/contextMenu.svelte";
   import { joinable, overdubClipName, pasteable, repeatCountOf, splitTick } from "./clipEdits";
   import { bounceable } from "./arrange/bounce";
@@ -1641,7 +1643,7 @@
   ];
 
   /** While recording and during count-in, rows that change the song cannot be used. `pasteOn`: the selected track once the right-click has arrived (what 「貼りつけ」 pastes onto). */
-  function clipMenu(clip: ClipView, at: number, ids: readonly number[], pasteOn: TrackView | undefined): MenuEntry[] {
+  function clipMenu(clip: ClipView, at: number, ids: readonly number[], pasteOn: TrackView | undefined, menuAt: BoxAt): MenuEntry[] {
     const change = !busy;
     const keys = clip.audio === null;
     const open = () => {
@@ -1705,6 +1707,8 @@
       menuRow("menu.splitHere", change && cutAt !== null, () => cutAt !== null && send({ type: "splitClipAt", clip: clip.id, tick: cutAt })),
       menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join"))),
       menuRow("menu.renameClip", change, () => startClipRename(clip.id), t("key.renameTrack")),
+      // Round 14 AI4: no step, so usable while recording too.
+      aiPointMenuRow(current.state!, menuAt, send),
       { kind: "separator" },
       menuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
       menuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1 }), shiftKey(t("key.take"))),
@@ -1755,7 +1759,7 @@
       if (!had) send({ type: "selectClip", clip: hit.clip.id });
       // A clip not selected yet is selected now, which makes its track the selected one.
       const pasteOn = had ? song.tracks.find((t) => t.id === song.playTarget) : rowTracks[hit.row];
-      openContextMenu(e.clientX, e.clientY, clipMenu(hit.clip, at, had ? current.state!.arrange.selectedClips : [hit.clip.id], pasteOn));
+      openContextMenu(e.clientX, e.clientY, clipMenu(hit.clip, at, had ? current.state!.arrange.selectedClips : [hit.clip.id], pasteOn, { x: e.clientX, y: e.clientY }));
       return;
     }
     // Move the pressed place to the same grid as clip moves (usually 1 bar). Not with Shift.

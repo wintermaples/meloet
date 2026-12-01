@@ -12,6 +12,7 @@ import { armCommand, keysInRows } from "./keysIn";
 import { clashMenuRow } from "./arrange/clash";
 import { startRename } from "./tracks.svelte";
 import { openTemplateBox } from "./templates/templates.svelte";
+import { aiPointMenuRow } from "./aiPoint/aiPoint.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
 
@@ -142,6 +143,8 @@ export function trackContextMenu(
     },
     // Round 14 M12.
     clashMenuRow(state.clash, track, songBusy(state), send),
+    // Round 14 AI4: this track becomes the selected one first, so that core reads it.
+    aiPointMenuRow(state, at ?? { x: 0, y: 0 }, send, state.song.playTarget === track.id ? null : { type: "selectTrack", track: track.id, fromArm: false }),
     { kind: "separator" },
     rows.remove,
   ];

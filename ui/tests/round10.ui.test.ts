@@ -159,6 +159,7 @@ describe("arrange right click (spec 3)", () => {
       "menu.splitHere",
       "menu.join",
       "menu.renameClip",
+      "menu.pointForAi",
       "-",
       "menu.nextTake",
       "menu.prevTake",

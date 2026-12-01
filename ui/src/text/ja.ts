@@ -4251,6 +4251,16 @@ export const texts = {
   "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "builder:2026-12-01", {
     mb: "1200",
   }),
+  // round 14 AI4: the proposal card's 「AI に見せる」, with 「…」 for the box it opens (to ask).
+  "menu.pointForAi": e("AI に見せる…", "builder:2026-12-02"),
+  // round 14 AI4 (to ask)
+  "menu.clearAiPoint": e("AI に見せるのをやめる", "builder:2026-12-02"),
+  // round 14 AI4 (to ask): the hint of both rows while the AI link is off.
+  "aiPoint.needsLink": e("くわしい設定の「AI とつなぐ」をオンにすると使えます", "builder:2026-12-02"),
+  // round 14 AI4 (to ask): the empty field of the box (the card's 「ひとことメモ」); also its name for screen readers.
+  "aiPoint.noteLabel": e("ひとことメモ（なくてもよい）・ Enter で見せる", "builder:2026-12-02"),
+  // round 14 AI4 (to ask)
+  "msg.pointedForAi": e("AI に見せました。AI のアプリで「ここ」と書けば伝わります", "builder:2026-12-02"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

@@ -209,6 +209,7 @@ impl Model {
                 Ok(params) => AiAnswer::Params(params),
                 Err(refused) => AiAnswer::Refused(refused),
             },
+            AiAsk::Pointed => AiAnswer::Pointed(self.ai_pointed_now().map(Box::new)),
             AiAsk::KeyNames { track } => match self.play.ai_key_names(track, &self.catalog) {
                 Ok(map) => AiAnswer::KeyNames(Box::new(map)),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -633,7 +634,8 @@ impl Model {
             | AiAsk::StatePut { .. }
             | AiAsk::Preset { .. }
             | AiAsk::ParamsSet { .. }
-            | AiAsk::ParamTexts { .. } => {
+            | AiAsk::ParamTexts { .. }
+            | AiAsk::Pointed => {
                 return Err(AiRefusal::Cannot("that is a read, not a write".into()));
             }
             AiAsk::SetPluginState { place, state } => {

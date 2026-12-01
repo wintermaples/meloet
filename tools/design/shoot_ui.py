@@ -494,6 +494,10 @@ BOARDS = {
     # Round 14 F5: the history band while 「型にする」 is on (two rows picked, the rows that cannot be), and 「型を行う ▸」 of 「編集」.
     "r14F5Pick": None,
     "r14F5Menu": None,
+    # Round 14 AI4: the status line after 「AI に見せる」, 「編集」 with its two rows, and the note box.
+    "r14AI4": None,
+    "r14AI4Menu": None,
+    "r14AI4Box": None,
     # Round 14 X2: an outside device's settings in the parameters panel (and pulled out), the shelf's 「外の機械」, and
     # 「MIDI クロックを送る」 of the advanced settings.
     "r14X2": None,
@@ -1229,6 +1233,8 @@ CLICKS = {
     "r14F3Name": ("r14F3", "js:" + KEEP_CHAIN),
     "r14F5Pick": ("r14F5", ('[data-test="history-make-macro"]', "js:" + HISTORY_ROW % (13, "pointerdown"), "js:" + HISTORY_ROW % (14, "pointerdown"))),
     "r14F5Menu": ("r14F5", ('[data-menu="1"]', '[data-test="menubar-list"] [data-row="14"]')),
+    "r14AI4Menu": ("r14AI4", '[data-menu="1"]'),
+    "r14AI4Box": ("r14AI4", ('[data-menu="1"]', '[data-test="menubar-list"] [data-row="18"]')),
     "r14X2Shelf": ("r14X2Shelf", "js:" + FOLD_SHELF % '["pianoKeys", "guitar", "bass", "drums", "padStrings", "wind", "synth"]'),
 }
 SIZES = [(1280, 800), (1920, 1080)]
@@ -1262,6 +1268,9 @@ ONLY = {
     "r14F3Name": [(1280, 800, 100)],
     "r14F5Pick": [(1280, 800, 100), (1280, 800, 125)],
     "r14F5Menu": [(1280, 800, 100)],
+    "r14AI4": [(1280, 800, 100)],
+    "r14AI4Menu": [(1280, 800, 100)],
+    "r14AI4Box": [(1280, 800, 100), (1280, 800, 125)],
     "r14X2": [(1280, 800, 100), (1280, 800, 125)],
     "r14X2Missing": [(1280, 800, 100)],
     "r14X2Shelf": [(1280, 800, 100)],

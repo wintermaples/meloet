@@ -202,6 +202,10 @@ pub struct LibraryView {
     /// The templates kept on this PC.
     #[serde(default)]
     pub templates: crate::TemplatesView,
+    // round 14 F5
+    /// The macros kept on this PC.
+    #[serde(default)]
+    pub macros: crate::MacrosView,
 }
 
 /// An SF2 file that was added, by the name of the file ("FluidR3_GM.sf2"), which is also

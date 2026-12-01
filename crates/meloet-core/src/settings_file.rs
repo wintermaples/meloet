@@ -14,6 +14,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::macros::Macros;
 use crate::plugin_favorites::PluginFavorites;
 use crate::presets::UserPresets;
 use crate::settings::Settings;
@@ -46,6 +47,8 @@ pub struct SettingsFile {
     pub presets: Option<UserPresets>,
     // round 14 F3
     pub templates: Option<Templates>,
+    // round 14 F5
+    pub macros: Option<Macros>,
 }
 
 fn without_version(value: Value) -> Value {
@@ -73,6 +76,7 @@ pub fn to_text(
     favorites: &PluginFavorites,
     presets: &UserPresets,
     templates: &Templates,
+    macros: &Macros,
 ) -> std::io::Result<String> {
     let mut fields = crate::settings::to_map(settings).map_err(std::io::Error::other)?;
     for key in LEFT_OUT {
@@ -88,6 +92,8 @@ pub fn to_text(
     file.insert("presets".into(), without_version(presets));
     let templates = crate::templates::to_value(templates)?;
     file.insert("templates".into(), without_version(templates));
+    let macros = crate::macros::to_value(macros)?;
+    file.insert("macros".into(), without_version(macros));
     let mut text = serde_json::to_string_pretty(&Value::Object(file))?;
     text.push('\n');
     Ok(text)
@@ -137,11 +143,19 @@ pub fn from_text(text: &str) -> Option<SettingsFile> {
             Some(crate::templates::from_value(part)?)
         }
     };
+    let macros = match file.remove("macros") {
+        None => None,
+        Some(part) => {
+            let part = with_version(part, crate::macros::VERSION)?;
+            Some(crate::macros::from_value(part)?)
+        }
+    };
     Some(SettingsFile {
         settings,
         plugin_favorites,
         presets,
         templates,
+        macros,
     })
 }
 

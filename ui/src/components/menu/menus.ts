@@ -24,6 +24,7 @@ import { muteSetEntries } from "../mixer/muteSets.svelte";
 import { mixSnapshotEntries } from "../mixer/mixSnapshots.svelte";
 import { listEntries } from "./contextMenu.svelte";
 import { addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../templates/templates.svelte";
+import { macroDeleteRows, macroRunRows, startMacroPick } from "../history/macros.svelte";
 
 export interface ListRow {
   kind: "row";
@@ -165,6 +166,14 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.selectAll", { kind: "selectAll" }, k.mod(t("key.selectAll"))),
     act("menu.splitClip", { kind: "splitClips" }, t("key.split")),
     act("menu.joinClips", { kind: "joinClips" }, k.mod(t("key.join"))),
+    { kind: "separator" },
+    // Round 14 F5: macros made from the history. 「履歴から型にする…」 opens the history band with its picker on.
+    plain("menu.macros", true, undefined, { sub: macroRunRows(state, busy, deps.send) }),
+    plain("menu.makeMacro", state.history.total > 0, () => {
+      if (!state.workspace.layout.lower.some((l) => l.band === "history")) deps.send({ type: "toggleBand", band: "history" });
+      startMacroPick();
+    }),
+    plain("menu.deleteMacro", true, undefined, { sub: macroDeleteRows(state, deps.send) }),
     { kind: "separator" },
     // Round 12 M5: opens the box of bars on the ruler at the song's end; not in the arrange's overview, where the ruler is not the song's.
     plain("menu.fadeOut", !busy && !state.workspace.layout.arrangeOverview, openFadeBox),

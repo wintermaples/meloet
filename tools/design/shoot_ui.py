@@ -471,6 +471,9 @@ BOARDS = {
     "r14F3Menu": None,
     "r14F3Chain": None,
     "r14F3Name": None,
+    # Round 14 F5: the history band while 「型にする」 is on (two rows picked, the rows that cannot be), and 「型を行う ▸」 of 「編集」.
+    "r14F5Pick": None,
+    "r14F5Menu": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
 # Round 14 F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
@@ -1183,6 +1186,8 @@ CLICKS = {
     "r14F3Menu": ("r14F3", ('[data-menu="0"]', '[data-test="menubar-list"] [data-row="5"]')),
     "r14F3Chain": ("r14F3", ("js:" + CONTEXT_FIRST_INSERT, MARKER_ROW % "残した並びを入れる")),
     "r14F3Name": ("r14F3", "js:" + KEEP_CHAIN),
+    "r14F5Pick": ("r14F5", ('[data-test="history-make-macro"]', "js:" + HISTORY_ROW % (13, "pointerdown"), "js:" + HISTORY_ROW % (14, "pointerdown"))),
+    "r14F5Menu": ("r14F5", ('[data-menu="1"]', '[data-test="menubar-list"] [data-row="14"]')),
 }
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]
@@ -1213,6 +1218,8 @@ ONLY = {
     "r14F3Menu": [(1280, 800, 100)],
     "r14F3Chain": [(1280, 800, 100), (1280, 800, 125)],
     "r14F3Name": [(1280, 800, 100)],
+    "r14F5Pick": [(1280, 800, 100), (1280, 800, 125)],
+    "r14F5Menu": [(1280, 800, 100)],
     "r13P5": [(1280, 800, 100)],
     "r13P5List": [(1280, 800, 100)],
     "r13P5Menu": [(1280, 800, 100)],

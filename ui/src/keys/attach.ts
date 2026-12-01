@@ -1,6 +1,6 @@
 // Connects the key rules (keys.ts) to the screen. The Esc order and clearing the 「音が出ました」 hint are here too.
 // Menu bar rows that have a key also go through runKeyAction here (so the choice between the piano roll and the arrange is made in one place).
-import { clockOffsetUs, type AppState, type Command } from "../bridge";
+import { clockOffsetUs, historyRowBook, type AppState, type Command } from "../bridge";
 import { aboutBack } from "../components/about/about.svelte";
 import { keyListBack } from "../components/keylist/keyList.svelte";
 import { closeContextMenu } from "../components/menu/contextMenu.svelte";
@@ -36,7 +36,8 @@ import { laneDeleteCommand } from "../components/automation/laneKeys";
 import { joinTarget, pasteableOnSelected, renameClipTarget, repeatTarget } from "../components/clipEdits";
 import { openRepeatBox } from "../components/arrange/repeatBox.svelte";
 import { startClipRename } from "../components/clipName.svelte";
-import { historyFocused, historyHome, historyJumpCommand, historyStep } from "../components/history/historyUi.svelte";
+import { historyFocused, historyHome, historyJumpCommand, historyStep, selectedRow } from "../components/history/historyUi.svelte";
+import { endMacroPick, macroPick, toggleMacroRow } from "../components/history/macros.svelte";
 import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../components/timeline/pick";
 import { sectionOrderBack } from "../components/timeline/sectionOrder.svelte";
@@ -287,6 +288,12 @@ function command(action: KeyAction, state: AppState): Command | null {
       return shelfFavoriteCommand(state);
     // When an insert is chosen and the mixer or the params panel is shown (spec 4: "Does not work (one letter; mixer)").
     case "historyConfirm":
+      // Round 14 F5: while 「型にする」 is on, Enter picks the chosen row and nothing is sent.
+      if (macroPick.on) {
+        const chosen = selectedRow(state.history);
+        if (chosen !== null) toggleMacroRow(historyRowBook().row(chosen));
+        return null;
+      }
       return historyJumpCommand(state);
     case "bypass": {
       const insert = selectedInsert(state.params);
@@ -624,7 +631,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       return;
     }
     if (typing) (doc.activeElement as HTMLElement | null)?.blur();
-    else if (!closeMenus() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
+    else if (!closeMenus() && !endMacroPick() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
       deps.send(
         context === "history"
           ? { type: "toggleBand", band: "history" }

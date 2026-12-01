@@ -2172,6 +2172,30 @@ export const enTexts: Record<TextKey, EnText> = {
   "template.nameLabel": "Template name",
   "msg.templateKept": "Kept “{name}” as a template",
   "msg.chainDoesNotFit": "The chain needs {effects} free effect slots, so it was not put in",
+  "history.makeMacro": "Make a macro",
+  "history.macroPick": "Choose the steps for the macro ({count})",
+  "history.macroName": "Macro name",
+  "history.macroKeep": "Keep",
+  "history.macroPicked": "In the macro",
+  "history.noMacroNoRecord": "Cannot be in a macro (not made on the screen)",
+  "history.noMacroOnlyHere": "Cannot be in a macro (a place or thing of this song)",
+  "menu.makeMacro": "Make a macro from the history…",
+  "menu.macros": "Run a macro",
+  "menu.deleteMacro": "Delete a macro",
+  "palette.macro": "Run the macro “{name}”",
+  "palette.whereMacro": "Macro",
+  "msg.macroKept": "Kept {steps} steps as the macro “{name}”",
+  "msg.macroNotKeptGone": "No macro was made. A chosen step is no longer in the history",
+  "msg.macroNotKeptNoRecord": "No macro was made. A chosen step was not made on the screen",
+  "msg.macroNotKeptOnlyHere": "No macro was made. A chosen step is about a place or thing of this song",
+  "msg.macroNameTaken": "There is a macro “{name}” already. Give another name",
+  "msg.macroRan": "Ran the macro “{name}” ({steps} steps)",
+  "msg.macroRanSome": "Ran the macro “{name}”. {skipped} of its {steps} steps changed nothing",
+  "msg.macroDidNothing": "The macro “{name}” changed nothing",
+  "msg.macroNeedsNotes": "To run the macro “{name}”, select notes",
+  "msg.macroNeedsClips": "To run the macro “{name}”, select clips",
+  "msg.macroNeedsTrack": "To run the macro “{name}”, select a track",
+  "msg.macroStopped": "Step {at} of the macro “{name}” could not be done, so nothing was changed",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2355,6 +2379,7 @@ export const enStepNames: Record<StepName["kind"], string> = {
   putEffectChain: "Put in an effect chain",
   takeFromTake: "Take from another take",
   medianTake: "Take the middle of takes",
+  runMacro: "Run the macro “{name}” ({count} steps)",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

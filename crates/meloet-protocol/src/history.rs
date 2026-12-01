@@ -50,6 +50,11 @@ pub struct HistoryRow {
     pub what: StepWhat,
     /// `None`: the row names no place (the steps of the recovery file, mock F-Recover2).
     pub place: Option<StepPlace>,
+    // round 14 F5
+    /// Why the step cannot be part of a macro; `None` (left out) when it can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub no_macro: Option<crate::MacroNo>,
 }
 
 /// 「（手の名前）」: which name, and for the names that are made of others the values.
@@ -417,6 +422,13 @@ pub enum StepName {
     TakeFromTake,
     /// `Command::MedianTake`, 「テイクの真ん中をとる」.
     MedianTake,
+    // round 14 F5
+    /// `Command::RunMacro`: the macro `name` made `count` steps, which are this one.
+    /// Nothing follows the name, and the row names no place.
+    RunMacro {
+        name: String,
+        count: u32,
+    },
 }
 
 impl StepName {
@@ -612,6 +624,10 @@ impl StepName {
             PutEffectChain,
             TakeFromTake,
             MedianTake,
+            RunMacro {
+                name: "歌の下ごしらえ".to_owned(),
+                count: 3,
+            },
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -794,7 +810,8 @@ impl StepName {
                 | AddTrackFromTemplate
                 | PutEffectChain
                 | TakeFromTake
-                | MedianTake => {}
+                | MedianTake
+                | RunMacro { .. } => {}
             }
         }
         all

@@ -397,3 +397,9 @@ export type { TemplateKind } from "./generated/TemplateKind";
 export type { TemplateView } from "./generated/TemplateView";
 export type { TemplatesView } from "./generated/TemplatesView";
 export { TEMPLATE_NAME_MAX } from "./generated/templates";
+// Round 14 F5: macros made from the history.
+export type { MacroNo } from "./generated/MacroNo";
+export type { MacroOn } from "./generated/MacroOn";
+export type { MacroView } from "./generated/MacroView";
+export type { MacrosView } from "./generated/MacrosView";
+export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./generated/macros";

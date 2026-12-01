@@ -91,6 +91,7 @@ fn library(files: &[(&str, &[(u16, u8)])], keys: &[&str]) -> LibraryView {
         pack_missing: false,
         favorites: Default::default(),
         templates: Default::default(),
+        macros: Default::default(),
     }
 }
 

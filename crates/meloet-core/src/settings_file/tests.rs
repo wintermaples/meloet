@@ -104,6 +104,7 @@ fn what_is_written_reads_back_without_the_devices_of_this_pc() {
         &kept_favorites(),
         &kept_presets(),
         &Default::default(),
+        &Default::default(),
     )
     .unwrap();
     for left_out in ["alsa:usb", "alsa:mic", "USB の音", "pack_fetch", "measured"] {
@@ -124,6 +125,7 @@ fn it_is_written_whole_and_written_over() {
         &mine(),
         &kept_favorites(),
         &kept_presets(),
+        &Default::default(),
         &Default::default(),
     )
     .unwrap();

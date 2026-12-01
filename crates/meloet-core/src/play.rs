@@ -738,6 +738,8 @@ pub struct Play {
     // round 14 F3
     /// The templates of the PC (`crate::templates`).
     templates: crate::templates::Templates,
+    /// The macros of the PC (`crate::macros`; round 14 F5).
+    macros: crate::macros::Macros,
 }
 
 impl Play {
@@ -820,6 +822,7 @@ impl Play {
             sections: sections::SectionSide::default(),
             eq: eq::EqSide::default(),
             templates: Default::default(),
+            macros: Default::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3299,6 +3302,8 @@ mod eq;
 mod templates;
 // round 14 R8
 mod keycomp;
+// round 14 F5
+pub(crate) mod macros;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

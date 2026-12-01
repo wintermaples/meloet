@@ -47,6 +47,7 @@ import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
 import { reduceHarmony } from "./fakeR2";
 import { fakeTemplate, reduceTemplates } from "./fakeF3";
+import { fakeMacro, reduceMacros } from "./fakeF5";
 import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, reduceR8, resetR8Takes } from "./fakeR8";
 import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
@@ -5243,6 +5244,23 @@ SCENES.r14F3 = {
     fakeTemplate(s, "ドラムのバス", "chain", 2);
   },
 };
+// Round 14 F5 (no mock): the history band with macros kept. The rows a recording made cannot be part of a macro, nor the marker
+// and the loop (places of this song); row 12 is the run of a macro. tools/design/shoot_ui.py turns 「型にする」 on and picks rows,
+// and opens 「型を行う ▸」 of 「編集」.
+SCENES.r14F5 = {
+  ...SCENES.historyList!,
+  setup(s) {
+    SCENES.historyList!.setup!(s);
+    fakeMacro(s, "上に重ねて弱く", 2, ["notes"]);
+    fakeMacro(s, "歌の下ごしらえ", 4, ["track"]);
+  },
+  history: SCENES.historyList!.history!.map((r): HistoryRow => {
+    if (r.index === 12) return { ...r, name: { kind: "runMacro", name: "上に重ねて弱く", count: 2 }, what: { kind: "none" }, place: null, noMacro: "noRecord" };
+    if (r.name.kind === "record") return { ...r, noMacro: "noRecord" };
+    if (r.name.kind === "addMarker" || r.name.kind === "setLoop") return { ...r, noMacro: "onlyHere" };
+    return r;
+  }),
+};
 
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
@@ -7094,6 +7112,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         reducePack(state, command) ??
         reduceP11(state, command) ??
         reduceTemplates(state, command) ??
+        reduceMacros(state, command) ??
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??

@@ -471,6 +471,7 @@ pub(super) fn sample_state() -> AppState {
             pack_missing: false,
             favorites: PluginFavoritesView::default(),
             templates: TemplatesView::default(),
+            macros: Default::default(),
         },
         shelf: ShelfView {
             mode: ShelfMode::Replace { track: 7 },
@@ -1613,7 +1614,7 @@ fn state_json_is_camel_case_and_round_trips() {
                                         {"format": "lv2", "key": SURGE_LV2}]}],
                "openedSf2": "FluidR3_GM.sf2", "packMissing": false,
                "favorites": {"categories": [], "list": []},
-               "templates": {"list": []}})
+               "templates": {"list": []}, "macros": {"list": []}})
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],
@@ -4038,6 +4039,7 @@ fn history_json_shape() {
                 name: StepName::MoveNotes,
                 what: StepWhat::Notes { count: 3 },
                 place: Some(StepPlace::PianoRoll),
+                no_macro: None,
             },
             json!({"index": 16, "step": 21, "name": {"kind": "moveNotes"},
                    "what": {"kind": "notes", "count": 3}, "place": {"kind": "pianoRoll"}}),
@@ -4053,6 +4055,7 @@ fn history_json_shape() {
                     to_db: None,
                 },
                 place: Some(StepPlace::Mixer),
+                no_macro: None,
             },
             json!({"index": 13, "step": 18, "name": {"kind": "setGain"},
                    "what": {"kind": "gain",
@@ -4071,6 +4074,7 @@ fn history_json_shape() {
                     },
                 },
                 place: Some(StepPlace::Track { track: pad.clone() }),
+                no_macro: None,
             },
             json!({"index": 12, "step": 17, "name": {"kind": "bypassEffect"},
                    "what": {"kind": "effect", "effect": {"kind": "plugin", "name": "MVerb"}},
@@ -4088,6 +4092,7 @@ fn history_json_shape() {
                     to_bpm: Some(120.0),
                 },
                 place: Some(StepPlace::Arrange),
+                no_macro: None,
             },
             json!({"index": 10, "step": 15, "name": {"kind": "setTempo"},
                    "what": {"kind": "tempo", "bar": 5, "beat": 1, "fromBpm": 96.0,
@@ -4107,6 +4112,7 @@ fn history_json_shape() {
                     to: -24.0,
                 },
                 place: Some(StepPlace::Mixer),
+                no_macro: None,
             },
             json!({"index": 2, "step": 2,
                    "name": {"kind": "setParam", "effect": "compressor", "param": 0},
@@ -4124,6 +4130,7 @@ fn history_json_shape() {
                 place: Some(StepPlace::PluginWindow {
                     strip: StripName::Return { bus: SendBus::A },
                 }),
+                no_macro: None,
             },
             json!({"index": 3, "step": 3,
                    "name": {"kind": "pluginWindow", "plugin": "Surge XT"},
@@ -4138,6 +4145,7 @@ fn history_json_shape() {
                 name: StepName::Recovered,
                 what: StepWhat::None,
                 place: None,
+                no_macro: None,
             },
             json!({"index": 1, "step": 1, "name": {"kind": "recovered"},
                    "what": {"kind": "none"}, "place": null}),
@@ -4152,6 +4160,7 @@ fn history_json_shape() {
                     points: Some(3),
                 },
                 place: Some(StepPlace::Track { track: pad.clone() }),
+                no_macro: None,
             },
             json!({"index": 4, "step": 4, "name": {"kind": "moveAutoPoints"},
                    "what": {"kind": "lane", "target": {"kind": "volume"}, "points": 3},
@@ -4168,6 +4177,7 @@ fn history_json_shape() {
                     to: Some(MeterValue { num: 3, den: 4 }),
                 },
                 place: Some(StepPlace::Arrange),
+                no_macro: None,
             },
             json!({"index": 5, "step": 5, "name": {"kind": "setMeter"},
                    "what": {"kind": "meter", "bar": 9, "from": {"num": 4, "den": 4},
@@ -4193,7 +4203,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 179);
+    assert_eq!(kinds.len(), 180);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

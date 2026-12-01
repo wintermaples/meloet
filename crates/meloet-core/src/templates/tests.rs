@@ -142,6 +142,7 @@ fn the_settings_file_carries_them() {
         &Default::default(),
         &Default::default(),
         &t,
+        &Default::default(),
     )
     .unwrap();
     let read = crate::settings_file::from_text(&text).unwrap();

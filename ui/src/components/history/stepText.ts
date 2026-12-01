@@ -77,6 +77,9 @@ export function stepNameText(name: StepName): string {
       return fill(text, { name: name.plugin });
     case "batch":
       return fill(text, { count: name.count });
+    // round 14 F5
+    case "runMacro":
+      return fill(text, { name: name.name, count: name.count });
     // round 14 M5: the band numbered from 1.
     case "moveEqBand":
     case "addEqBand":

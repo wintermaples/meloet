@@ -444,6 +444,7 @@ impl Catalog {
             pack_missing,
             favorites: Default::default(),
             templates: Default::default(),
+            macros: Default::default(),
         }
     }
 }

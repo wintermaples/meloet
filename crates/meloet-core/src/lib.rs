@@ -51,6 +51,8 @@ pub mod songfile;
 mod sounds;
 pub mod state;
 pub mod templates;
+// round 14 F5
+pub mod macros;
 pub mod tooloud;
 pub mod updates;
 pub mod vocalrec;

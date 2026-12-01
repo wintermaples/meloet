@@ -181,5 +181,6 @@ export const STEP_NAME_KINDS: readonly StepName["kind"][] = [
   "addTrackFromTemplate",
   "putEffectChain",
   "takeFromTake",
-  "medianTake"
+  "medianTake",
+  "runMacro"
 ];

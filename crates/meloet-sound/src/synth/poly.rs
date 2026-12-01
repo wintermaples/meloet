@@ -503,6 +503,11 @@ impl PolySynth {
         }
     }
 
+    /// The wheel's vibrato runs on whether or not anything sounds.
+    fn turn_lfo(&mut self, frames: usize) {
+        self.lfo_phase = (self.lfo_phase + VIBRATO_HZ * frames as f32 / self.sample_rate).fract();
+    }
+
     /// Adds up to [`CHUNK`] frames of every voice to the two slices.
     fn render_chunk(&mut self, left: &mut [f32], right: &mut [f32]) {
         let patch = self.patch;
@@ -513,7 +518,7 @@ impl PolySynth {
         let smooth = 1.0 - (-n / (SMOOTH_S * sample_rate)).exp();
         self.bend_now = approach(self.bend_now, self.bend_target, smooth);
         self.mod_now = approach(self.mod_now, self.mod_target, smooth);
-        self.lfo_phase = (self.lfo_phase + VIBRATO_HZ * n / sample_rate).fract();
+        self.turn_lfo(frames);
         let vibrato = ((patch.vibrato_cents / 1200.0).exp2() - 1.0) * self.mod_now;
         let pitch_start = self.pitch_now;
         let pitch_end = self.bend_now * (1.0 + vibrato * (TAU * self.lfo_phase).sin());
@@ -690,6 +695,27 @@ impl Instrument for PolySynth {
 
     fn set_knob(&mut self, knob: u32, place: f32) {
         self.knobs.set(knob, place);
+    }
+
+    // No voice, the bend and the wheel where they are going, and the wheel down: with it up
+    // `pitch_now` follows the vibrato from chunk to chunk.
+    fn resting(&self) -> bool {
+        self.knobs.rendered()
+            && self.knobs.vibrato_still()
+            && self.bend_now == self.bend_target
+            && self.pitch_now == self.bend_now
+            && self.mod_now == 0.0
+            && self.mod_target == 0.0
+            && self.voices.iter().all(|v| v.stage == Stage::Idle)
+    }
+
+    fn rest(&mut self, frames: usize) {
+        let mut left = frames;
+        while left > 0 {
+            let n = CHUNK.min(left);
+            self.turn_lfo(n);
+            left -= n;
+        }
     }
 }
 

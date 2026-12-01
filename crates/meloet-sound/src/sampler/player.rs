@@ -338,6 +338,8 @@ struct State {
     frame: u64,
     events: u64,
     births: u64,
+    /// No voice was active after the last `render`, and none has started since.
+    idle: bool,
 }
 
 impl State {
@@ -503,6 +505,7 @@ impl State {
             1.0
         };
         self.births += 1;
+        self.idle = false;
         self.voices[slot] = Voice {
             active: true,
             region: index,
@@ -765,6 +768,15 @@ impl State {
             }
         }
         self.frame += frames as u64;
+        self.idle = !self.voices.iter().any(|v| v.active);
+    }
+
+    fn resting(&self, bank: &SampleBank) -> bool {
+        self.idle
+            && self.knobs.rendered()
+            && (!self.knobs.vibrato_on() || self.knobs.vibrato_still())
+            && self.bend == self.bend_target
+            && (!bank.shaped || self.volume == self.volume_target && self.pan == self.pan_target)
     }
 }
 
@@ -809,6 +821,7 @@ impl Sampler {
             frame: 0,
             events: 0,
             births: 0,
+            idle: false,
         };
         Sampler { bank, state }
     }
@@ -885,5 +898,13 @@ impl Instrument for Sampler {
 
     fn set_knob(&mut self, knob: u32, place: f32) {
         self.state.knobs.set(knob, place);
+    }
+
+    fn resting(&self) -> bool {
+        self.state.resting(&self.bank)
+    }
+
+    fn rest(&mut self, frames: usize) {
+        self.state.frame += frames as u64;
     }
 }

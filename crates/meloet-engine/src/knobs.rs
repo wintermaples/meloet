@@ -75,6 +75,11 @@ impl Glide {
         self.now == place && self.target == place
     }
 
+    /// At its target: [`Glide::advance`] changes nothing.
+    pub fn still(&self) -> bool {
+        self.left == 0
+    }
+
     /// The place `frames` later.
     pub fn advance(&mut self, frames: u32) -> f32 {
         if self.left > frames {
@@ -192,6 +197,16 @@ impl VoiceKnobs {
     /// The first block after a settle has begun: from now on values glide.
     pub fn rendering(&mut self) {
         self.fresh = false;
+    }
+
+    /// A block has begun since the last settle: [`VoiceKnobs::rendering`] changes nothing.
+    pub fn rendered(&self) -> bool {
+        !self.fresh
+    }
+
+    /// The depth is where it is going: [`VoiceKnobs::advance_vibrato`] changes nothing.
+    pub fn vibrato_still(&self) -> bool {
+        self.vibrato.still()
     }
 
     /// The vibrato's depth in cents `frames` on.

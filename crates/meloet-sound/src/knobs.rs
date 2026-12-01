@@ -231,6 +231,20 @@ impl<I: Instrument> Instrument for Knobbed<I> {
     fn set_knob(&mut self, knob: u32, place: f32) {
         self.set(knob, place);
     }
+
+    // Zeros through the filter with its states at zero give zeros and leave them at zero,
+    // wherever 「明るさ」 stands.
+    fn resting(&self) -> bool {
+        !self.fresh
+            && self.count == 0
+            && self.bright.still()
+            && self.low.iter().chain(&self.shelf).all(Svf::is_zero)
+            && self.inner.resting()
+    }
+
+    fn rest(&mut self, frames: usize) {
+        self.inner.rest(frames);
+    }
 }
 
 #[cfg(test)]

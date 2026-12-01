@@ -467,6 +467,10 @@ impl Instrument for ElectroKit {
             self.knobs.set(knob, place);
         }
     }
+
+    fn resting(&self) -> bool {
+        self.knobs.rendered() && self.voices.iter().all(|v| !v.active)
+    }
 }
 
 #[cfg(test)]

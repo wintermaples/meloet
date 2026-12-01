@@ -179,4 +179,17 @@ pub trait Instrument: Send {
     /// and before `prepare` outside it. An instrument without knobs passes it over; one with
     /// knobs takes its lanes through [`Instrument::set_param_at`] with the knob's number.
     fn set_knob(&mut self, _knob: u32, _place: f32) {}
+    /// A `render` of any length now would give only zeros (0.0, not -0.0) and leave the
+    /// instrument exactly as it is, but for what [`Instrument::rest`] moves. The engine then
+    /// calls `rest` in place of that `render` (docs/architecture.md 27-1), so it must not say
+    /// so while anything in it still moves (a voice, a glide, a value taken at once only
+    /// before the first `render`). Read on the audio thread, after the events of the block.
+    /// An instrument that cannot tell says `false` and is always rendered.
+    fn resting(&self) -> bool {
+        false
+    }
+    /// In place of a `render` of `frames` while [`Instrument::resting`]: moves on what such a
+    /// `render` moves whatever sounds (a count of frames, a phase that runs freely), exactly
+    /// as it would. On the audio thread, as `render`.
+    fn rest(&mut self, _frames: usize) {}
 }

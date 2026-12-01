@@ -236,9 +236,11 @@ pub fn folder_out(ask: PackAsk, find: &Finding) -> FolderOut {
         }
     }
     let song_file = crate::songfile::file_name_for(&ask.song.doc.name);
+    let audio_dir = format!("{SONG_AUDIO}/");
     let shown = Shown {
         song: &ask.song.doc.name,
         file: &song_file,
+        audio: !ask.renders.is_empty() || files.iter().any(|f| f.path().starts_with(&audio_dir)),
         baked: !ask.renders.is_empty() || ask.song.session.baked.iter().any(|b| b.insured),
         sf2: files.iter().any(|f| f.path().starts_with(SF2_DIR)),
         sfz: files.iter().any(|f| f.path().starts_with(SFZ_DIR)),
@@ -341,6 +343,7 @@ fn readme_name(language: Language) -> &'static str {
 struct Shown<'a> {
     song: &'a str,
     file: &'a str,
+    audio: bool,
     baked: bool,
     sf2: bool,
     sfz: bool,
@@ -360,8 +363,10 @@ fn readme(shown: &Shown, language: Language) -> String {
             lines.push(String::new());
             lines.push("このフォルダの中身".to_owned());
             lines.push(format!("- {file} : 曲のファイル。"));
-            lines.push(format!("- {SONG_AUDIO}/ : 曲の音のファイル。"));
-            if shown.baked {
+            if shown.audio {
+                lines.push(format!("- {SONG_AUDIO}/ : 曲の音のファイル。"));
+            }
+            if shown.audio && shown.baked {
                 lines.push("  プラグインを使うトラックを音にしたもの（「…（箱詰め）.wav」）も入っています。プラグインがない PC では、そのトラックはこの音で鳴ります。".to_owned());
             }
             if shown.sf2 {
@@ -382,8 +387,10 @@ fn readme(shown: &Shown, language: Language) -> String {
             lines.push(String::new());
             lines.push("What is in this folder".to_owned());
             lines.push(format!("- {file} : the song file."));
-            lines.push(format!("- {SONG_AUDIO}/ : the song's audio files."));
-            if shown.baked {
+            if shown.audio {
+                lines.push(format!("- {SONG_AUDIO}/ : the song's audio files."));
+            }
+            if shown.audio && shown.baked {
                 lines.push("  Each track that uses a plugin is in it as audio too (\"... (packed).wav\"). On a PC without the plugin, the track plays this audio.".to_owned());
             }
             if shown.sf2 {

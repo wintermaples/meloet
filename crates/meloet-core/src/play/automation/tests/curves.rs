@@ -281,7 +281,10 @@ fn curves_that_cannot_be_break_the_song() {
         json!([{"at": 1, "amount": 0.5}, {"at": 0, "amount": 0.2}]),
         json!([{"at": 0, "amount": 1.5}]),
     ] {
-        assert!(matches!(with(bad.clone()), Err(ReadError::Broken)), "{bad}");
+        assert!(
+            matches!(with(bad.clone()), Err(ReadError::Broken(_))),
+            "{bad}"
+        );
     }
 }
 

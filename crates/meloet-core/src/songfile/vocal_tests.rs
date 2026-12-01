@@ -122,7 +122,7 @@ fn vocal_json() -> Value {
 fn reads(v: &Value) -> bool {
     match decode(&serde_json::to_vec(v).unwrap()) {
         Ok(_) => true,
-        Err(ReadError::Broken) => false,
+        Err(ReadError::Broken(_)) => false,
         Err(other) => panic!("{other:?}"),
     }
 }
@@ -182,6 +182,31 @@ fn the_shape_of_a_vocal_track_on_disk() {
     );
     // The keys takes are no audio takes.
     assert_eq!(v["takes"], json!([]));
+}
+
+#[test]
+fn a_file_that_does_not_read_says_why_for_the_log() {
+    let why = |change: &dyn Fn(&mut Value)| {
+        let mut v = vocal_json();
+        change(&mut v);
+        match decode(&serde_json::to_vec_pretty(&v).unwrap()) {
+            Err(ReadError::Broken(why)) => why,
+            other => panic!("{other:?}"),
+        }
+    };
+    let text = why(&|v| v["song"]["audio"][0]["uid"] = json!("zz".repeat(16)));
+    assert!(text.contains("is not 32 hex digits"), "{text}");
+    assert!(text.contains(" line "), "{text}");
+    let text = why(&|v| v["song"]["audio"][1]["sha256"] = json!("ab"));
+    assert!(text.contains("is not 64 hex digits"), "{text}");
+    // No sha256 at all, or null, still reads.
+    let mut v = vocal_json();
+    v["song"]["audio"][1]["sha256"] = Value::Null;
+    assert!(reads(&v));
+    let text = why(&|v| v["format"] = json!("other"));
+    assert!(text.contains("format"), "{text}");
+    let text = why(&|v| v["song"]["audio"][0]["channels"] = json!(3));
+    assert_eq!(text, "a value breaks a rule of the song");
 }
 
 #[test]

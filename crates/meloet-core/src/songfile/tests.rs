@@ -563,9 +563,9 @@ fn newer_older_and_broken_files_do_not_read() {
     }
     assert!(matches!(
         decode(b"{\"format\": \"meloet-song\", \"vers"),
-        Err(ReadError::Broken)
+        Err(ReadError::Broken(_))
     ));
-    assert!(matches!(decode(b""), Err(ReadError::Broken)));
+    assert!(matches!(decode(b""), Err(ReadError::Broken(_))));
     let broken: [&dyn Fn(&mut serde_json::Value); 8] = [
         &|v| v["format"] = "other".into(),
         &|v| v["song"]["tempo"] = 1.into(),
@@ -577,7 +577,7 @@ fn newer_older_and_broken_files_do_not_read() {
         &|v| v["takes"][0]["notes"][0] = serde_json::json!([0, 0, 40, 1]),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(with(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(with(*f), Err(ReadError::Broken(_))), "case {i}");
     }
 }
 
@@ -599,7 +599,7 @@ fn ticks_past_max_tick_do_not_read() {
         &|v| v["song"]["loop"]["end"] = (MAX_TICK + 1).into(),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(with(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(with(*f), Err(ReadError::Broken(_))), "case {i}");
     }
     let song = with(&|v| {
         v["takes"][0]["notes"][0] = serde_json::json!([0, MAX_TICK, 60, 100]);
@@ -953,7 +953,7 @@ fn origins_that_cannot_be_do_not_read() {
         &|v| v["takes"][q]["origin"]["strength"] = 101.into(),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(with(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(with(*f), Err(ReadError::Broken(_))), "case {i}");
     }
 }
 
@@ -1127,7 +1127,7 @@ fn offsets_below_0_read_and_offsets_out_of_range_do_not() {
         *offset(&mut v) = bad;
         assert!(matches!(
             decode(&serde_json::to_vec(&v).unwrap()),
-            Err(ReadError::Broken)
+            Err(ReadError::Broken(_))
         ));
     }
 }
@@ -1167,7 +1167,7 @@ fn a_file_without_the_mixer_reads() {
         .remove("gainDb");
     assert!(matches!(
         decode(&serde_json::to_vec(&v).unwrap()),
-        Err(ReadError::Broken)
+        Err(ReadError::Broken(_))
     ));
 }
 
@@ -1639,7 +1639,7 @@ fn plugins_and_presets_that_cannot_be_read_do_not_cost_the_song() {
     v["song"]["tracks"][0]["instrument"] = "grandPiano".into();
     assert!(matches!(
         decode(&serde_json::to_vec(&v).unwrap()),
-        Err(ReadError::Broken)
+        Err(ReadError::Broken(_))
     ));
 }
 
@@ -1947,7 +1947,7 @@ fn timelines_and_markers_that_cannot_be_do_not_read() {
     ];
     for (i, f) in broken.iter().enumerate() {
         assert!(
-            matches!(with(f.as_ref()), Err(ReadError::Broken)),
+            matches!(with(f.as_ref()), Err(ReadError::Broken(_))),
             "case {i}"
         );
     }
@@ -2044,6 +2044,6 @@ fn inserts_keep_their_ids_and_get_one_when_the_file_has_none() {
         &|s| set(s, PLACES[5], 4),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(read(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(read(*f), Err(ReadError::Broken(_))), "case {i}");
     }
 }

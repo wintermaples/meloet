@@ -39,8 +39,9 @@ const MAX_TRACKS: usize = crate::play::MAX_TRACKS;
 #[derive(Debug)]
 pub enum ReadError {
     Io(io::Error),
-    /// Not JSON, not a song, or a song that breaks a rule of the model.
-    Broken,
+    /// Not JSON, not a song, or a song that breaks a rule of the model. The text says why, for
+    /// the log: serde's message with the line and column, when the shape is wrong.
+    Broken(String),
     /// Written by a newer meloet.
     TooNew {
         version: u32,
@@ -161,6 +162,7 @@ struct DocFile {
 #[serde(rename_all = "camelCase")]
 struct AudioFile {
     id: u32,
+    #[serde(deserialize_with = "hex_text::<_, 16>")]
     uid: String,
     file: String,
     frames: u64,
@@ -168,8 +170,37 @@ struct AudioFile {
     channels: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bits: Option<u8>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "hex_text_or_none::<_, 32>",
+        skip_serializing_if = "Option::is_none"
+    )]
     sha256: Option<String>,
+}
+
+/// Refused here rather than in `to_song`, so that the log tells where.
+fn hex_text<'de, D: Deserializer<'de>, const N: usize>(d: D) -> Result<String, D::Error> {
+    checked_hex::<D, N>(String::deserialize(d)?)
+}
+
+fn hex_text_or_none<'de, D: Deserializer<'de>, const N: usize>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    Option::<String>::deserialize(d)?
+        .map(checked_hex::<D, N>)
+        .transpose()
+}
+
+fn checked_hex<'de, D: Deserializer<'de>, const N: usize>(
+    text: String,
+) -> Result<String, D::Error> {
+    match unhex::<N>(&text) {
+        Some(_) => Ok(text),
+        None => Err(serde::de::Error::custom(format!(
+            "{text:?} is not {} hex digits",
+            2 * N
+        ))),
+    }
 }
 
 /// `audio`: an id of the audio table. `firstFrame`: the frame of the file at the take's
@@ -1962,9 +1993,13 @@ fn take_file(take: &Take) -> TakeFile {
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Song, ReadError> {
-    let head: Head = serde_json::from_slice(bytes).map_err(|_| ReadError::Broken)?;
+    let broken = |e: serde_json::Error| ReadError::Broken(e.to_string());
+    let head: Head = serde_json::from_slice(bytes).map_err(broken)?;
     if head.format != FORMAT {
-        return Err(ReadError::Broken);
+        return Err(ReadError::Broken(format!(
+            "the format is {:?}",
+            head.format
+        )));
     }
     let version = head.version;
     if version > VERSION {
@@ -1973,8 +2008,8 @@ pub fn decode(bytes: &[u8]) -> Result<Song, ReadError> {
     if version < OLDEST_VERSION {
         return Err(ReadError::TooOld { version });
     }
-    let file: SongFile = serde_json::from_slice(bytes).map_err(|_| ReadError::Broken)?;
-    to_song(file).ok_or(ReadError::Broken)
+    let file: SongFile = serde_json::from_slice(bytes).map_err(broken)?;
+    to_song(file).ok_or_else(|| ReadError::Broken("a value breaks a rule of the song".to_owned()))
 }
 
 /// `None` when anything breaks a rule the model keeps.

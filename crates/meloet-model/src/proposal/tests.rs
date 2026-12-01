@@ -22,6 +22,7 @@ fn track(id: TrackId, kind: PartKind) -> PartKey {
 
 fn note(start: u64, k: u8) -> Note {
     Note {
+        made: crate::Made::Person,
         start,
         length: 480,
         key: k,

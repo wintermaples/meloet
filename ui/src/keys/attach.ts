@@ -2,6 +2,7 @@
 // Menu bar rows that have a key also go through runKeyAction here (so the choice between the piano roll and the arrange is made in one place).
 import { clockOffsetUs, historyRowBook, type AppState, type Command } from "../bridge";
 import { aboutBack } from "../components/about/about.svelte";
+import { aiRecordBack } from "../components/airecord/aiRecord";
 import { keyListBack } from "../components/keylist/keyList.svelte";
 import { closeContextMenu } from "../components/menu/contextMenu.svelte";
 import { closeMenuBar, openMenuBar } from "../components/menu/menuBar.svelte";
@@ -631,7 +632,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       return;
     }
     if (typing) (doc.activeElement as HTMLElement | null)?.blur();
-    else if (!closeMenus() && !endMacroPick() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
+    else if (!closeMenus() && !endMacroPick() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack() && !aiRecordBack(state, (c) => deps.send(c)))
       deps.send(
         context === "history"
           ? { type: "toggleBand", band: "history" }

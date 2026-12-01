@@ -77,6 +77,7 @@ describe("menu contents (B-59)", () => {
       "書き出し… Ctrl Shift E",
       // Round 14 X4.
       "ほかのソフトへ渡す…",
+      "AI の手伝いの記録…",
       "音の設定… Ctrl ,",
       "meloet を終わる Ctrl Q",
     ]);

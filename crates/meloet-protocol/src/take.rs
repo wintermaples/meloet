@@ -27,6 +27,8 @@ pub struct TakeNote {
     /// The index of the note of the origin take this one was made from; `None` for a note
     /// added by hand, or in a take with no origin.
     pub from: Option<u32>,
+    /// Round 14 N7: who made it, one of `crate::MADE_PERSON` and the others.
+    pub made: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,7 +113,7 @@ impl TakeNotes {
         for n in &self.notes {
             out.extend_from_slice(&n.start.to_le_bytes());
             out.extend_from_slice(&n.length.to_le_bytes());
-            out.extend_from_slice(&[n.key, n.velocity, 0, 0]);
+            out.extend_from_slice(&[n.key, n.velocity, n.made, 0]);
             out.extend_from_slice(&n.from.unwrap_or(TAKE_NO_FROM).to_le_bytes());
         }
         for c in &self.controls {
@@ -165,6 +167,7 @@ impl TakeNotes {
                         key: bytes[p + 8],
                         velocity: bytes[p + 9],
                         from: Some(u32_at(p + 12)).filter(|&f| f != TAKE_NO_FROM),
+                        made: bytes[p + 10],
                     }
                 })
                 .collect(),

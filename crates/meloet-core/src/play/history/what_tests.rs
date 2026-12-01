@@ -21,6 +21,7 @@ fn note(start: u64, key: u8, velocity: u8) -> Note {
         key,
         velocity,
         from: None,
+        made: meloet_model::Made::Person,
     }
 }
 

@@ -38,6 +38,7 @@ fn played(bars: u64, starts: &[u64]) -> (Doc, ClipId) {
                 key: 60,
                 velocity: 100,
                 from: None,
+                made: crate::Made::Person,
             })
             .collect(),
         controls: Vec::new(),

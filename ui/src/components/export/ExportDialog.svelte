@@ -146,6 +146,8 @@
     if (e.key === "Escape") drafts[field] = null;
     (e.currentTarget as HTMLInputElement).blur();
   }
+  // Round 14 N7
+  const aiNote = $derived(current.state?.aiHelp.noteOnExport ?? false);
 </script>
 
 {#snippet dropdown(label: string, test: string, open: (e: MouseEvent) => void)}
@@ -362,6 +364,20 @@
                 >
                   <span class="mark" class:on={dialog.realtime}><span class="dot"></span></span>
                   <span>{t("export.realtime")}</span>
+                </button>
+              </div>
+              <!-- Round 14 N7: the note on the use of AI, written beside what the export writes. -->
+              <div class="row">
+                <button
+                  type="button"
+                  class="pick"
+                  role="checkbox"
+                  aria-checked={aiNote}
+                  data-test="export-ai-note"
+                  onclick={() => send({ type: "setAiNoteOnExport", on: !aiNote })}
+                >
+                  <span class="mark" class:on={aiNote}><span class="dot"></span></span>
+                  <span>{t("export.aiNote")}</span>
                 </button>
               </div>
               <!-- 「曲の情報」 (round 12 F2): a wav holds no picture, so its row is there but cannot be used. -->

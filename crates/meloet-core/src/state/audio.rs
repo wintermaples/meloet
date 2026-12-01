@@ -431,7 +431,14 @@ impl Model {
                 // Files for a song that is gone stay out.
                 let before = self.play.undo_count();
                 if bringing.serial == serial {
+                    // Round 14 N7: a file the AI link asked for is its step.
+                    let author = match self.ai_brings(bringing.ticket) {
+                        true => meloet_model::Author::Ai,
+                        false => meloet_model::Author::Person,
+                    };
+                    self.play.set_author(author);
                     self.put_in(&bringing, files, effects);
+                    self.play.set_author(meloet_model::Author::Person);
                 }
                 let put_in = self.play.undo_count() != before;
                 self.ai_brought(bringing.ticket, put_in);

@@ -136,6 +136,7 @@ impl Rig {
 
 fn note(start: u64, key: u8) -> Note {
     Note {
+        made: meloet_model::Made::Person,
         start,
         length: 480,
         key,

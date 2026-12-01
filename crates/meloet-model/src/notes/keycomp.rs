@@ -29,6 +29,7 @@ pub struct Heard {
     pub length: u64,
     pub key: u8,
     pub velocity: u8,
+    pub made: crate::Made,
 }
 
 /// The notes of `take` (a take of `clip`) that count, in the take's order.
@@ -44,6 +45,7 @@ pub fn heard(clip: &Clip, take: &ClipTake) -> Vec<Heard> {
                 length: n.length,
                 key: n.key,
                 velocity: n.velocity,
+                made: n.made,
             })
         })
         .collect()
@@ -276,6 +278,7 @@ pub fn take_from(
         key: h.key,
         velocity: h.velocity,
         from: None,
+        made: h.made,
     };
     let mut count = removed.iter().filter(|&&r| r).count() + added.len();
     let mut out: Vec<(Note, bool)> = Vec::with_capacity(notes.len() + added.len());
@@ -364,6 +367,7 @@ pub fn median_notes(takes: &[Vec<Heard>]) -> Vec<Note> {
                 velocity: median(g.iter().map(|h| u64::from(h.velocity)).collect()).clamp(1, 127)
                     as u8,
                 from: None,
+                made: crate::Made::New,
             };
             if let Some(prev) = last.map(|i| &mut out[i]) {
                 if prev.start == note.start {

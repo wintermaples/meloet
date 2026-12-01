@@ -78,6 +78,22 @@ export function keyNames(platform: Platform) {
   };
 }
 
+/** Round 14 N7: 「AI の手伝いの記録…」 opens while no dialog is in front. */
+function aiRecordUsable(state: AppState): boolean {
+  const w = state.workspace;
+  return (
+    !w.songDialog &&
+    !w.settings &&
+    !w.midiAsk &&
+    !state.plugins.stoppedOpen &&
+    state.export.dialog === null &&
+    exportedOpen(state) === null &&
+    !about.open &&
+    !keyList.open &&
+    !state.aiHelp.record
+  );
+}
+
 /** The id of the selected track if it is a vocal track. */
 function vocalTarget(state: AppState): number | null {
   const track = state.song.tracks.find((x) => x.id === state.song.playTarget);
@@ -148,6 +164,8 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.export", { kind: "export" }, k.modShift(t("key.export"))),
     // round 14 X4: the export dialog with 「範囲」 at 「ほかのソフトへ渡す」, when 「書き出し…」 can open.
     plain("menu.handoff", keyActionUsable({ kind: "export" }, look) && state.song.tracks.length > 0, () => deps.send({ type: "openHandoff" })),
+    // round 14 N7: read only; not over another dialog (so the Esc order stays single).
+    plain("menu.aiRecord", aiRecordUsable(state), () => deps.send({ type: "openAiRecord" })),
     act("menu.audioSettings", { kind: "audioSettings" }, k.mod(t("key.audioSettings"))),
     { kind: "separator" },
     act("menu.quit", { kind: "quit" }, k.mod(t("key.quit"))),

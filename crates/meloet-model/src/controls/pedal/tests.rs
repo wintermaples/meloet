@@ -38,6 +38,7 @@ fn song(
             key,
             velocity: 90,
             from: None,
+            made: crate::Made::Person,
         })
         .collect();
     notes.sort_by_key(|n| (n.start, n.key));

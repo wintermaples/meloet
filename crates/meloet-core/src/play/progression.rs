@@ -50,6 +50,7 @@ impl Play {
                 length,
                 key,
                 velocity,
+                made: meloet_model::Made::New,
             });
         }
         while let Some(last) = notes.last().map(|n| n.start) {

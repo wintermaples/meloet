@@ -29,6 +29,7 @@ fn played(doc: &Doc, track: TrackId, start: u64, end: u64) -> Doc {
             key: 60,
             velocity: 100,
             from: None,
+            made: meloet_model::Made::Person,
         }],
         controls: Vec::new(),
     };

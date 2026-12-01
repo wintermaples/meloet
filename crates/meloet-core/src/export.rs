@@ -566,6 +566,18 @@ impl Exporting {
         }
     }
 
+    // round 14 N7
+    /// A run that is done: what [`Exporting::exported`] shows, and whether it wrote more
+    /// than one file.
+    pub fn note_place(&self) -> Option<(PathBuf, bool)> {
+        match &self.run {
+            Some(Run::Ended(ExportRunView::Done { files, .. }, Some(shown))) => {
+                Some((shown.clone(), *files > 1))
+            }
+            _ => None,
+        }
+    }
+
     /// What 「PC のプレーヤーで聞く」 opens: the one file of a run that is done, not those
     /// of 「トラックごと」 (they have no waveform).
     pub fn played(&self) -> Option<&Path> {

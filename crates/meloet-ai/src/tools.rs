@@ -45,6 +45,8 @@ mod shape;
 mod vocal;
 
 pub(crate) use punch::punch_value;
+// round 14 N7
+mod aihelp;
 
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -102,7 +104,7 @@ these tools read and change the song open in it now. Places: \"bar.beat.tick\" (
 from 0; 1920 ticks a quarter note) or ticks. Tracks: the number from 1 of song_overview, or \
 the id like \"id:7\", which stays when tracks move: prefer ids.\n\
 Groups: song (song_overview, list_songs, save_song, save_song_as, open_song, new_song, \
-export_song, undo, batch); notes (get_notes, write_notes, delete_notes, move_notes, copy_notes, \
+export_song, undo, batch, get_ai_record); notes (get_notes, write_notes, delete_notes, move_notes, copy_notes, \
 resize_notes, set_note_length, set_velocity, quantize_notes, unquantize_notes, import_midi, \
 export_midi); time (set_tempo, set_tempo_ramp, delete_tempo_change, set_meter, \
 delete_meter_change, add_marker, move_marker, rename_marker, delete_marker, set_loop, \
@@ -130,6 +132,7 @@ shape_notes; compare_reference; set_automation_curve, insert_automation_shape; s
 insert_bars); grooves (list_grooves, extract_groove, delete_groove, set_groove_parent; \
 quantize_notes takes groove).\n\
 Each change is one undo step in meloet; undo takes back the last one, whoever made it. \
+meloet keeps in the song which notes and values came through these tools (get_ai_record). \
 batch makes many changes ONE step, all or nothing. \"No change\" (changed: false) is a \
 success. Nothing changes while meloet records or exports. Ask before changes not asked for, \
 and before open_song or new_song with unsaved changes.\n\
@@ -538,6 +541,7 @@ impl Tools {
                 + Self::keynames_router()
                 + Self::files_router()
                 + Self::sets_router()
+                + Self::aihelp_router()
                 + Self::render_router()
                 + Self::analyze_router()
                 + Self::pointed_router()

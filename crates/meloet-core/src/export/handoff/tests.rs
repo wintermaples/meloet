@@ -216,6 +216,7 @@ fn the_midi_tempo_map_is_the_songs() {
             key: 60,
             velocity: 90,
             from: None,
+            made: meloet_model::Made::Person,
         }],
         controls: Vec::new(),
     };

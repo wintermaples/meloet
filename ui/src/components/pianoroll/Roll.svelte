@@ -18,6 +18,7 @@
      Round 14 R9: for a vocal clip the notes of 「お手本」 (WorkspaceView.singGuide) are drawn faintly as the other tracks' notes are; while
      the song plays or records, the pitch of what comes in is a line on the pianoRollLive canvas (guideLine.ts). -->
 <script lang="ts">
+  import { aiMarks } from "../airecord/aiMarks.svelte";
   import { keepWidthsOf, labelsBesideMarkers } from "./rulerMarks";
   import { onDestroy, onMount, untrack } from "svelte";
   import { clockOffsetUs, liveNotes, peekTakeNotes, replayGoing, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
@@ -894,6 +895,7 @@
       diff: diff ?? replayDiff,
       picked: pickedSet,
       ear: earNotes && { notes: earNotes },
+      made: aiMarks.on,
     };
     rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);
     untrack(() => {

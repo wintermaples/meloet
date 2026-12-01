@@ -47,6 +47,7 @@ fn big_song() -> Song {
                 length: step / 2,
                 key: 36 + (i % 48) as u8,
                 velocity: 90,
+                made: meloet_model::Made::New,
             })
             .collect(),
         controls: Vec::new(),

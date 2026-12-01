@@ -2289,6 +2289,7 @@ impl Play {
                 key: n.key,
                 velocity: n.velocity,
                 from: n.from.map(OriginIndex::get),
+                made: n.made.number(),
             });
         }
         let controls = take
@@ -2868,6 +2869,7 @@ impl Play {
                 length,
                 key,
                 velocity,
+                made: meloet_model::Made::New,
             })
             .collect();
         self.write_notes(at, &notes, effects)

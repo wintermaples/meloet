@@ -3798,6 +3798,22 @@ impl Worker {
                     Effect::OpenFile(path) => {
                         self.ask_shell(ShellRequest::OpenFile { path });
                     }
+                    // round 14 N7
+                    Effect::WriteAiNote {
+                        shown,
+                        several,
+                        language,
+                        text,
+                    } => {
+                        let _ = std::thread::Builder::new()
+                            .name("meloet-ai-note".into())
+                            .spawn(move || {
+                                let path = crate::aihelp::note_path(&shown, several, language);
+                                if let Err(e) = crate::aihelp::write_note(&path, &text) {
+                                    eprintln!("meloet: the note on the use of AI: {e}");
+                                }
+                            });
+                    }
                     Effect::CheckUpdates => {
                         if let Some(options) = &self.updates {
                             let tx = self.links.tx.clone();

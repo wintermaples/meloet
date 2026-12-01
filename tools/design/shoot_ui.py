@@ -481,6 +481,9 @@ BOARDS = {
     "r14M12Measuring": None,
     "r14M12Stale": None,
     "r14M12Menu": None,
+    # Round 14 N7: 「AI の手伝いの記録」 open, and the marks of the piano roll once its switch is on and the box closed (no mock).
+    "r14N7": None,
+    "r14N7Marks": None,
     # Round 14 E4: a sound of the song's audio on every key and in slices (its panel, the drum rows), the shelf's 「この曲の音色」,
     # and 「音色にする ▸」 of a vocal clip's right-click menu.
     "r14E4Keys": None,
@@ -1131,6 +1134,7 @@ CLICKS = {
     "r14R8Pick": ("r14R8", "js:" + PRESS_COMING % ""),
     "r14R8Taken": ("r14R8", "js:" + PRESS_COMING % PRESS_TAKE_FROM),
     "r14M12Menu": ("r14M12", "js:" + PRESS_CLASH_CELL),
+    "r14N7Marks": ("r14N7Roll", ('[data-test="ai-record-marks"]', '[data-test="ai-record-close"]')),
     "r13V1Paste": ("r13V1", "js:" + PASTE_LYRICS),
     "r13V5": ("r13V5", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E)),
     "r13V5Smooth": ("r13V5Smooth", ("js:" + PRESS_VOCAL_CLIP, "js:" + PRESS_E, '[data-test="voice-method"]')),

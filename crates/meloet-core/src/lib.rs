@@ -62,6 +62,8 @@ pub mod macros;
 pub mod tooloud;
 pub mod updates;
 pub mod vocalrec;
+// round 14 N7
+pub mod aihelp;
 pub mod voice;
 
 pub use hub::{MessageSink, TelemetrySink};

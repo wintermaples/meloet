@@ -16,6 +16,7 @@ use crate::effects::EffectKind;
 use crate::folders::FolderId;
 use crate::knobs::SoundKnob;
 use crate::lyrics::LyricId;
+use crate::made::Author;
 use crate::mixer::{Bus, OutTo, PluginPlace, StripId};
 use crate::notes::NoteField;
 use crate::song::{ClipId, Doc, MarkerId};
@@ -973,6 +974,8 @@ pub enum StepKind {
 #[derive(Debug, Clone)]
 struct Step {
     kind: StepKind,
+    /// Who made it (`crate::made`).
+    author: Author,
     /// On the undo list the `Doc` before the step, on the redo list the one after.
     doc: Doc,
     version: u64,
@@ -1025,6 +1028,8 @@ pub struct History {
     saved: u64,
     /// The highest `next_id` of every `Doc` seen.
     next_id: u32,
+    /// Who the steps made from now on come from.
+    author: Author,
 }
 
 impl Default for History {
@@ -1043,7 +1048,18 @@ impl History {
             next_version: 1,
             saved: 0,
             next_id: 0,
+            author: Author::Person,
         }
+    }
+
+    /// Who the steps made from now on come from: [`History::apply`] marks what each makes
+    /// or changes as theirs (`crate::made::settle`). The person's until told otherwise.
+    pub fn set_author(&mut self, author: Author) {
+        self.author = author;
+    }
+
+    pub fn author(&self) -> Author {
+        self.author
     }
 
     /// Puts `edit.doc` in `doc` as a new step. Steps that could be redone are dropped. The new
@@ -1051,11 +1067,13 @@ impl History {
     pub fn apply(&mut self, doc: &mut Doc, edit: Edit) {
         let mut new = edit.doc;
         crate::ties::drop_gone_ties(doc, &mut new);
+        crate::made::settle(doc, &mut new, self.author);
         let before = std::mem::replace(doc, new);
         self.next_id = self.next_id.max(before.next_id).max(doc.next_id);
         doc.next_id = self.next_id;
         self.undo.push(Step {
             kind: edit.step,
+            author: self.author,
             doc: before,
             version: self.version,
         });
@@ -1065,15 +1083,16 @@ impl History {
     }
 
     /// Puts `new` in `doc` as what the last step made, in place of what it made: the step
-    /// stays one. `false`, and nothing changes, when there is no last step or a step could be
-    /// redone.
+    /// stays one, and whoever made it has made all of it. `false`, and nothing changes, when
+    /// there is no last step or a step could be redone.
     pub fn amend(&mut self, doc: &mut Doc, new: Doc) -> bool {
-        if self.undo.is_empty() || !self.redo.is_empty() {
+        let Some(last) = self.undo.last().filter(|_| self.redo.is_empty()) else {
             return false;
-        }
+        };
         self.next_id = self.next_id.max(doc.next_id).max(new.next_id);
         let mut new = new;
         crate::ties::drop_gone_ties(doc, &mut new);
+        crate::made::settle(&last.doc, &mut new, last.author);
         *doc = new;
         doc.next_id = self.next_id;
         self.version = self.next_version;
@@ -1193,6 +1212,7 @@ impl History {
         let version = std::mem::replace(&mut self.version, step.version);
         Step {
             kind: step.kind,
+            author: step.author,
             doc: other,
             version,
         }

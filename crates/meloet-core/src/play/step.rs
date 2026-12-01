@@ -175,6 +175,7 @@ impl Play {
             length: chord.end.saturating_sub(chord.start).max(1),
             key,
             velocity,
+            made: meloet_model::Made::New,
         };
         let mut w = match notes::write_notes(self.doc(), at, &[note]) {
             Ok(w) => w,

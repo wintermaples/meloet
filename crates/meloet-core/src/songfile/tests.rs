@@ -24,6 +24,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
                     length: 30 + i % 5,
                     key: base + (i % 24) as u8,
                     velocity: 1 + (i % 127) as u8,
+                    made: meloet_model::Made::Person,
                 })
                 .collect(),
             controls: vec![
@@ -840,6 +841,7 @@ fn quantized_song() -> Song {
                 key: 60,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new().into(),
@@ -855,6 +857,7 @@ fn quantized_song() -> Song {
                 key: 60,
                 velocity: 90,
                 from: OriginIndex::new(1),
+                made: meloet_model::Made::Person,
             },
             Note {
                 start: Q,
@@ -862,6 +865,7 @@ fn quantized_song() -> Song {
                 key: 62,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             },
         ]
         .into(),
@@ -991,6 +995,7 @@ fn a_joined_quantized_clip_comes_back() {
                 key: 60,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             }],
             controls: Vec::new(),
         };

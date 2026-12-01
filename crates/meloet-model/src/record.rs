@@ -207,6 +207,7 @@ impl Recorder {
                     length: (e - s) as u64,
                     key: n.key,
                     velocity: n.velocity,
+                    made: crate::Made::Person,
                 }
             })
             .collect();
@@ -342,6 +343,7 @@ impl Recorder {
                     length: (e - s) as u64,
                     key,
                     velocity,
+                    made: crate::Made::Person,
                 })
                 .collect(),
             controls,

@@ -66,6 +66,15 @@ pub trait Effect: Send {
     fn is_limiter(&self) -> bool {
         false
     }
+    /// Fed silence, the effect gives silence and stays exactly as it is: `process` of a block
+    /// of zeros (or `process_keyed` with a silent key too) would change nothing in it. The
+    /// engine then leaves it out while its sound is silent (docs/architecture.md 27-1), so it
+    /// must not say so while anything in it still moves (a tail, an envelope, a glide, a
+    /// phase). Read on the audio thread. An effect that cannot tell says `false` and always
+    /// runs.
+    fn resting(&self) -> bool {
+        false
+    }
     /// As `process`, for an effect that is to hear another sound than the one it works on to
     /// know how far to bring it down (a key: 「何の音で下げるか」, round 13 P2). `key_l` and
     /// `key_r` are as long as `left` and always finite. An effect with no use for a key

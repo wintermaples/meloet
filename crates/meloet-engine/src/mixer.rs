@@ -287,13 +287,37 @@ impl Slot {
         self.trim.passed.set(1.0, ramp);
     }
 
-    fn process(&mut self, io: &mut Io<'_>, retired: &mut Producer<Box<dyn Effect>>) {
+    /// `quiet`: every sample of `io` is 0.0. Returns whether they still are: the slot was left
+    /// out, as running it would have changed nothing.
+    fn process(
+        &mut self,
+        io: &mut Io<'_>,
+        retired: &mut Producer<Box<dyn Effect>>,
+        quiet: bool,
+    ) -> bool {
+        if quiet && self.rests(&io.keys) {
+            return true;
+        }
         self.sound(io, retired);
         if self.watched
             && let Some(aid) = io.listen.as_deref_mut()
         {
             aid.watch.write(io.left, io.right);
         }
+        false
+    }
+
+    /// Fed silence, the slot gives silence and nothing in it moves: no fade, no gain on its way,
+    /// no ring to write to, a key that is silent too, and an effect that rests.
+    fn rests(&self, keys: &Keys<'_>) -> bool {
+        self.fade_left == 0
+            && self.pass_left == 0
+            && self.old.is_none()
+            && !self.compared
+            && !self.watched
+            && self.trim.plain()
+            && self.key.is_none_or(|key| !keys.written.contains(key))
+            && self.effect.as_ref().is_none_or(|effect| effect.resting())
     }
 
     fn sound(&mut self, io: &mut Io<'_>, retired: &mut Producer<Box<dyn Effect>>) {
@@ -654,6 +678,12 @@ impl Strip {
         !self.sends[bus].silent()
     }
 
+    /// The send to `bus` stays where it is over the stretch: of a silent sound it adds only
+    /// zeros.
+    pub fn send_steady(&self, bus: usize) -> bool {
+        self.sends[bus].steady() && self.pre[bus].steady() && self.sends[bus].now.is_finite()
+    }
+
     /// The send to `bus` gives nothing: it is taken where it was told, with no way there.
     pub fn send_rests(&mut self, bus: usize) {
         self.pre[bus].snap();
@@ -784,12 +814,15 @@ impl Strip {
         }
     }
 
+    /// `quiet`: every sample of `io` is 0.0. Returns whether they still are: every slot was
+    /// left out.
     pub fn inserts(
         &mut self,
         io: &mut Io<'_>,
         retired: &mut Producer<Box<dyn Effect>>,
         mut auto: Option<SlotAuto<'_>>,
-    ) {
+        mut quiet: bool,
+    ) -> bool {
         if self
             .moving
             .is_some_and(|m| self.slots[m.from].pass_left == 0)
@@ -802,23 +835,24 @@ impl Strip {
             let named = (0..INSERT_SLOTS).find(|&s| moving.map_or(s, |m| m.before(s)) == at);
             let lanes = (auto.as_mut()).filter(|a| named.is_some_and(|s| a.set.has_slot(s)));
             let (Some(a), Some(named)) = (lanes, named) else {
-                self.slots[at].process(io, retired);
+                quiet = self.slots[at].process(io, retired, quiet);
                 continue;
             };
             let ahead = u64::from(self.delay_from(at));
             let slot = &mut self.slots[at];
             let Some(effect) = slot.effect.as_mut() else {
-                slot.process(io, retired);
+                quiet = slot.process(io, retired, quiet);
                 continue;
             };
             if effect.takes_points() {
                 a.set
                     .effect_points(named, a.clock, ahead, io.left.len(), effect.as_mut());
-                slot.process(io, retired);
+                quiet = slot.process(io, retired, quiet);
                 continue;
             }
             let frames = io.left.len();
             let mut from = 0;
+            let mut left_out = quiet;
             while from < frames {
                 let to = (from + EFFECT_STEP).min(frames);
                 if let Some(effect) = slot.effect.as_mut() {
@@ -837,17 +871,23 @@ impl Strip {
                     keys: io.keys.at(from),
                     listen: io.listen.as_deref_mut(),
                 };
-                slot.process(&mut piece, retired);
+                left_out &= slot.process(&mut piece, retired, quiet);
                 from = to;
             }
+            quiet = left_out;
         }
+        quiet
     }
 
     /// Fader and pan, in place. Returns the peaks, and whether every sample is a number.
-    pub fn level(&mut self, left: &mut [f32], right: &mut [f32]) -> ([f32; 2], bool) {
+    /// `quiet`: every sample is 0.0, and a fader that stays where it is leaves them so.
+    pub fn level(&mut self, left: &mut [f32], right: &mut [f32], quiet: bool) -> ([f32; 2], bool) {
         let mut peak = [0.0f32; 2];
         let mut finite = true;
         if self.left.steady() && self.right.steady() {
+            if quiet && self.left.now.is_finite() && self.right.now.is_finite() {
+                return (peak, finite);
+            }
             let (gl, gr) = (self.left.now, self.right.now);
             for (l, r) in left.iter_mut().zip(right.iter_mut()) {
                 *l *= gl;

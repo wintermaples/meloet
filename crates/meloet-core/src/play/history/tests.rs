@@ -416,6 +416,10 @@ fn every_step_kind() -> Vec<StepKind> {
         },
         TakeFromTake { clip, count: 2 },
         MedianTake { clip, takes: 3 },
+        ExtractGroove { index: 0 },
+        DeleteGroove { index: 0 },
+        SetGrooveParent { track, on: true },
+        SetGrooveParent { track, on: false },
     ];
     for kind in &all {
         match kind {
@@ -606,7 +610,10 @@ fn every_step_kind() -> Vec<StepKind> {
             | AddTrackFromTemplate { .. }
             | PutEffectChain { .. }
             | TakeFromTake { .. }
-            | MedianTake { .. } => {}
+            | MedianTake { .. }
+            | ExtractGroove { .. }
+            | DeleteGroove { .. }
+            | SetGrooveParent { .. } => {}
         }
     }
     all

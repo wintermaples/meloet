@@ -28,7 +28,7 @@ fn the_command() {
 #[test]
 fn the_step_name_and_its_row() {
     assert!(StepName::every_kind().contains(&StepName::DeleteOtherTakes));
-    assert_eq!(StepName::every_kind().len(), 179);
+    assert_eq!(StepName::every_kind().len(), 182);
     both_ways(
         StepName::DeleteOtherTakes,
         json!({"kind": "deleteOtherTakes"}),

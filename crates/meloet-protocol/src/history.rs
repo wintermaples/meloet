@@ -417,6 +417,16 @@ pub enum StepName {
     TakeFromTake,
     /// `Command::MedianTake`, 「テイクの真ん中をとる」.
     MedianTake,
+    // round 14 E1
+    /// `Command::ExtractGroove`; 「（何を）」 the groove's name.
+    ExtractGroove,
+    /// `Command::DeleteGroove`; 「（何を）」 the groove's name.
+    DeleteGroove,
+    /// `Command::SetGrooveParent`: the track got the mark (`on`) or lost it; 「（何を）」
+    /// the track.
+    SetGrooveParent {
+        on: bool,
+    },
 }
 
 impl StepName {
@@ -612,6 +622,9 @@ impl StepName {
             PutEffectChain,
             TakeFromTake,
             MedianTake,
+            ExtractGroove,
+            DeleteGroove,
+            SetGrooveParent { on: true },
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -794,7 +807,10 @@ impl StepName {
                 | AddTrackFromTemplate
                 | PutEffectChain
                 | TakeFromTake
-                | MedianTake => {}
+                | MedianTake
+                | ExtractGroove
+                | DeleteGroove
+                | SetGrooveParent { .. } => {}
             }
         }
         all

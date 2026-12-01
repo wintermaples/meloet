@@ -140,6 +140,10 @@ struct DocFile {
         skip_serializing_if = "Vec::is_empty"
     )]
     mix_snapshots: Vec<serde_json::Value>,
+    /// Round 14 E1 (`r14_e1.rs`): the kept grooves and 「ノリの親」, left out when there are
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    grooves: Option<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -1292,6 +1296,9 @@ struct OriginFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
+    /// Round 14 E1 (`r14_e1.rs`): left out for the grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    groove: Option<serde_json::Value>,
 }
 
 /// `[tick, number, value]` for a CC, `[tick, "bend", value]` for the pitch bend.
@@ -1449,6 +1456,9 @@ struct QuantizeFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
+    /// Round 14 E1 (`r14_e1.rs`): 「型」, left out for the grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    groove: Option<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1626,6 +1636,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
             chords: chords::chords_file(doc),
             frozen: freeze::frozen_file(doc),
             mix_snapshots: r14_m10::snapshots_file(doc),
+            grooves: r14_e1::grooves_file(doc),
         },
         takes,
         audio_takes,
@@ -1652,6 +1663,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     strength: q.strength(),
                     swing: q.swing(),
                     align: align_file(q.align),
+                    groove: r14_e1::choice_file(&q),
                 }
             }),
             folded_lanes: (s.folded_lanes.iter())
@@ -1724,6 +1736,7 @@ fn roll_settings(s: &SessionFile) -> RollSettings {
             .and_then(|q| {
                 let align = align_of(&q.align);
                 QuantizeSettings::new(grid(q.division, q.triplet)?, q.strength, q.swing, align)
+                    .map(|new| r14_e1::with_choice(new, q.groove.as_ref()))
             })
             .unwrap_or_default(),
     }
@@ -1909,6 +1922,7 @@ fn take_file(take: &Take) -> TakeFile {
             strength: o.settings.strength(),
             swing: o.settings.swing(),
             align: align_file(o.settings.align),
+            groove: r14_e1::choice_file(&o.settings),
         }),
     }
 }
@@ -1949,6 +1963,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 let grid = Grid::new(o.division, o.triplet)?;
                 let settings =
                     QuantizeSettings::new(grid, o.strength, o.swing, align_of(&o.align))?;
+                let settings = r14_e1::with_choice(settings, o.groove.as_ref());
                 Some(TakeOrigin {
                     take: take.clone(),
                     settings,
@@ -2156,6 +2171,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     let chord_file = d.chords.take();
     let frozen_file = std::mem::take(&mut d.frozen);
     let mix_snapshot_file = std::mem::take(&mut d.mix_snapshots);
+    let groove_file = d.grooves.take();
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -2221,6 +2237,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         chords: Arc::default(),
         frozen: Arc::default(),
         mix_snapshots: Arc::default(),
+        grooves: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -2265,6 +2282,7 @@ fn to_song(file: SongFile) -> Option<Song> {
     doc.next_id = next_id;
     freeze::frozen_of(frozen_file, &mut doc);
     doc.mix_snapshots = Arc::new(r14_m10::snapshots_of(mix_snapshot_file, &doc));
+    doc.grooves = Arc::new(r14_e1::grooves_of(groove_file, &doc));
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2552,6 +2570,10 @@ mod wave3_tests;
 mod r14_m10;
 #[cfg(test)]
 mod r14_m10_tests;
+// round 14 E1
+mod r14_e1;
+#[cfg(test)]
+mod r14_e1_tests;
 mod r14_r5;
 // round 14 M5
 #[cfg(test)]

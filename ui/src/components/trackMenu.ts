@@ -73,6 +73,7 @@ export function trackContextMenu(
     !songBusy(state) && folders.length < MAX_FOLDERS && chosen.length > 0 && !chosen.some((id) => folders.some((f) => f.tracks.includes(id)));
   const open = (): void => send({ type: "openPianoRoll", track: track.id });
   const following = state.timeline.chords.followers.includes(track.id);
+  const grooveParent = state.pianoRoll.grooves.parent === track.id;
   // Mute is taken while recording and during count-in too (A-14).
   return [
     ...(track.kind.kind === "keys"
@@ -129,6 +130,14 @@ export function trackContextMenu(
       label: "menu.keepTemplate",
       usable: true,
       run: () => openTemplateBox({ kind: "track", track: track.id }, track.name, at ?? { x: 0, y: 0 }),
+    },
+    // Round 14 E1: one track of the song; one step.
+    {
+      kind: "row",
+      label: "menu.grooveParent",
+      usable: !songBusy(state),
+      checked: grooveParent,
+      run: () => send({ type: "setGrooveParent", track: grooveParent ? null : track.id }),
     },
     { kind: "separator" },
     rows.remove,

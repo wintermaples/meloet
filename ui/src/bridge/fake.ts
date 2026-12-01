@@ -36,6 +36,7 @@ import { reduceShortcuts } from "./fakeR14F2";
 import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
 import { reduceCompare } from "./fakeR14M11";
 import { reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
+import { fakeGrooves, reduceGrooves } from "./fakeR14E1";
 import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
 import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
 import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
@@ -742,6 +743,7 @@ export function fakeState(): AppState {
       voice: null,
       stepInput: false,
       compare: null,
+      grooves: fakeGrooves(),
     },
     workspace: {
       scale: 100,
@@ -1190,6 +1192,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     voice: null,
     stepInput: false,
     compare: null,
+    grooves: fakeGrooves(),
   };
 }
 
@@ -5119,6 +5122,25 @@ function sectionsScene(more: (s: AppState) => void = () => {}): SceneDef {
     meters: QUIET,
   };
 }
+// Round 14 E1: the quantize panel with a groove taken out of a clip chosen, 「強さも寄せる」 on, and a track the 「ノリの親」.
+SCENES.r14E1 = {
+  setup: (s) => {
+    pianoRollSong(s);
+    const parent = s.song.tracks.at(-1)?.id ?? null;
+    s.pianoRoll.grooves = {
+      ...fakeGrooves(),
+      stored: [
+        { id: 1000, name: "ドラム イントロ" },
+        { id: 1001, name: "ベース 生" },
+      ],
+      choice: { kind: "stored", id: 1000 },
+      velocity: true,
+      parent,
+    };
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
 SCENES.r14K1 = sectionsScene();
 SCENES.r14K1Heard = {
   ...sectionsScene((s) => {
@@ -6724,6 +6746,13 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   /** The clip the piano roll opened on, when it opened while a vocal track was selected. */
   let rollShows: number | undefined;
   reducePianoRoll(pianoRoll, command);
+  // round 14 E1
+  pianoRoll.grooves = reduceGrooves(
+    pianoRoll.grooves,
+    command,
+    (clip) => state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === clip)?.name ?? null,
+    state.song.tracks.map((t) => t.id),
+  );
   const tracks = reduceTracks(state, bands, command, nowUs);
   if (tracks) transport.canRecord = tracks.canRecord;
   const choosable = outputs.list.filter((o) => o.unusable === null).map((o) => o.id);

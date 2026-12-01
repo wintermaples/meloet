@@ -397,3 +397,10 @@ export type { TemplateKind } from "./generated/TemplateKind";
 export type { TemplateView } from "./generated/TemplateView";
 export type { TemplatesView } from "./generated/TemplatesView";
 export { TEMPLATE_NAME_MAX } from "./generated/templates";
+// Round 14 E1
+export type { GrooveChoice } from "./generated/GrooveChoice";
+export type { GrooveRefused } from "./generated/GrooveRefused";
+export type { GrooveView } from "./generated/GrooveView";
+export type { GroovesView } from "./generated/GroovesView";
+/** The same number as `GROOVES_MAX` in crates/meloet-protocol/src/r14_e1.rs. */
+export const GROOVES_MAX = 32;

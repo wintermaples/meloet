@@ -21,6 +21,7 @@
   import { keyLabel, rollShowsDrums, selectedKeysFull, selectedKeysText } from "./drums";
   import { newSeed, readTool, stepTool, TOOL_FIELDS, TOOL_INPUTS, toolCommand, toolInitial, type Tool, type ToolField } from "./bulkTools";
   import { GRID_DIVISIONS, indexesOf } from "./geom";
+  import { grooveChoice, grooveLabel, grooveRows, grooveUses, grooveValue, setGrooveCommand } from "./groove";
   import NoteFieldInput from "./NoteFieldInput.svelte";
   import {
     clampCommand,
@@ -258,6 +259,15 @@
     const next = { ...q, ...change };
     send({ type: "setQuantize", ...next } satisfies Command);
   }
+  // Round 14 E1: 「型」. A built-in or a kept groove does not use the swing; only they have velocities to give.
+  const grooves = $derived(pr.grooves);
+  const grooveUse = $derived(grooveUses(grooves));
+  const shownClip = $derived(app.arrange.pianoRollClip);
+  const canExtract = $derived(editable && shownClip !== null);
+  const extractGroove = () => canExtract && send({ type: "extractGroove", clip: shownClip! });
+  const canDeleteGroove = $derived(grooveUse.remove !== null && !songBusy(app));
+  const deleteGroove = () => canDeleteGroove && send({ type: "deleteGroove", id: grooveUse.remove! });
+
   /** The row whose slider is being moved (the "moving" state of spec 2 "Parameter row"). */
   const moving = $state({ strength: false, swing: false });
 
@@ -298,7 +308,7 @@
 
   // ---- Lists (scale, quantize grid, what to align) ----
 
-  type Menu = "scale" | "grid" | "align";
+  type Menu = "scale" | "grid" | "align" | "groove";
   let open = $state<Menu | null>(null);
   const menuButtons: Partial<Record<Menu, HTMLButtonElement>> = $state({});
   let popup = $state<HTMLElement>();
@@ -398,14 +408,14 @@
   </div>
 {/snippet}
 
-{#snippet slider(label: string, termName: string | null, value: number, test: string, key: "strength" | "swing")}
-  <div class="rw slider-row" class:moving={moving[key]}>
+{#snippet slider(label: string, termName: string | null, value: number, test: string, key: "strength" | "swing", usable: boolean = true)}
+  <div class="rw slider-row" class:moving={moving[key]} class:unusable={!usable}>
     {#if termName}
       <span class="m-lbl slider-label" use:term={termName}>{label}</span>
     {:else}
       <span class="m-lbl slider-label">{label}</span>
     {/if}
-    <PercentSlider {value} {label} {test} onchange={(v) => setQuantize({ [key]: v })} onmoving={(on) => (moving[key] = on)} />
+    <PercentSlider {value} {label} {test} disabled={!usable} onchange={(v) => setQuantize({ [key]: v })} onmoving={(on) => (moving[key] = on)} />
   </div>
 {/snippet}
 
@@ -512,8 +522,28 @@
         onclick={() => setQuantize({ triplet: !q.triplet })}>{t("grid.triplet")}</button
       >
     </div>
+    <div class="rw">
+      <span class="m-lbl grow">{t("inspector.groove")}</span>
+      <button
+        class="m-plain m-hi pick value"
+        aria-haspopup="menu"
+        aria-expanded={open === "groove"}
+        data-test="quantize-groove"
+        bind:this={menuButtons.groove}
+        onclick={() => toggleMenu("groove")}>{grooveLabel(grooves)}</button
+      >
+      <button
+        class="m-plain pick toggle"
+        class:on={grooves.velocity && grooveUse.velocity}
+        class:off={!grooveUse.velocity}
+        aria-pressed={grooves.velocity}
+        aria-disabled={!grooveUse.velocity}
+        data-test="quantize-groove-velocity"
+        onclick={() => grooveUse.velocity && send(setGrooveCommand(grooves, { velocity: !grooves.velocity }))}>{t("inspector.grooveVelocity")}</button
+      >
+    </div>
     {@render slider(t("inspector.strength"), null, q.strength, "quantize-strength", "strength")}
-    {@render slider(t("inspector.swing"), "スウィング", q.swing, "quantize-swing", "swing")}
+    {@render slider(t("inspector.swing"), "スウィング", q.swing, "quantize-swing", "swing", grooveUse.swing)}
     <div class="rw">
       <span class="m-lbl grow">{t("inspector.align")}</span>
       <button
@@ -530,6 +560,10 @@
         >{t(quantized ? "inspector.requantize" : "inspector.quantizeApply")}{#if quantizeKey}<span class="m-num m-lbl key" data-test="quantize-key">{t("key.quantize")}</span>{/if}</button
       >
       <button class="m-btn" aria-disabled={!canUnquantize} data-test="quantize-restore" onclick={unquantize}>{t("inspector.unquantize")}</button>
+    </div>
+    <div class="buttons">
+      <button class="m-btn" aria-disabled={!canExtract} data-test="quantize-groove-extract" onclick={extractGroove}>{t("inspector.grooveExtract")}</button>
+      <button class="m-btn" aria-disabled={!canDeleteGroove} data-test="quantize-groove-delete" onclick={deleteGroove}>{t("inspector.grooveDelete")}</button>
     </div>
 
     <div class="hd">
@@ -647,6 +681,17 @@
           closeMenu();
         }}
         test="quantize-grid-menu"
+      />
+    {:else if open === "groove"}
+      <ChoiceMenu
+        heading={t("inspector.groove")}
+        rows={grooveRows(grooves)}
+        selected={grooveValue(grooves.choice)}
+        onpick={(value) => {
+          send(setGrooveCommand(grooves, { choice: grooveChoice(value) }));
+          closeMenu();
+        }}
+        test="quantize-groove-menu"
       />
     {:else}
       <ChoiceMenu
@@ -814,6 +859,15 @@
   }
   .slider-row:hover .slider-label {
     color: var(--color-gray-10);
+  }
+  /* 「使えない」 (spec 2 "Parameter row": text gray.7; no hover). */
+  .slider-row.unusable,
+  .slider-row.unusable:hover {
+    box-shadow: none;
+  }
+  .slider-row.unusable .slider-label,
+  .slider-row.unusable:hover .slider-label {
+    color: var(--color-gray-7);
   }
   .slider-row.moving,
   .slider-row.moving:hover {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    AudioTake, ClipId, FileClock, TakeId, WarpMap, WarpMove, WarpTarget, clear_warp,
+    AudioTake, ClipId, FileClock, TakeId, TempoMap, WarpMap, WarpMove, WarpTarget, clear_warp,
     guess_source_tempo_with, move_warp_marker, snap_warp,
 };
 use meloet_protocol::{AudioClipState, OnsetsState, WarpMarkerView, WarpView};
@@ -51,6 +51,46 @@ fn key_of(take: &AudioTake) -> OnsetKey {
         first_frame: take.first_frame,
         frames: take.frames,
     }
+}
+
+/// What is known of the onsets of a take ([`Play::onsets_for`]).
+#[derive(Debug, Clone)]
+pub(super) enum OnsetsOf {
+    Here(Arc<Onsets>),
+    /// Its audio is not there or does not read.
+    Unreadable,
+    /// Being read or listened to, or waiting for its turn.
+    Waiting,
+}
+
+/// What `c` sounds of its shown take now: the clock and the warp that say where a frame of
+/// the file sounds, and the range of frames between the clip's ends.
+fn sounding(map: &TempoMap, c: &Clip, shown: &AudioTake) -> Option<(FileClock, WarpMap, u64, u64)> {
+    let clock = FileClock::of_clip(c)?;
+    let warp = WarpMap::new(&shown.warp, 1.0);
+    let (first, last) = (shown.first_frame, shown.first_frame + shown.frames);
+    let sounds = |tick: u64| {
+        let frame = warp.src_at(clock.frame_at(map, tick as f64)).round();
+        (frame.max(0.0) as u64).clamp(first, last)
+    };
+    let (from, to) = (sounds(c.start), sounds(c.end));
+    Some((clock, warp, from, to))
+}
+
+/// The ticks of the song at which the vocal clip `c` sounds the `onsets` of its shown take
+/// now, inside the clip, in order.
+pub(super) fn onset_ticks(map: &TempoMap, c: &Clip, onsets: &Onsets) -> Vec<u64> {
+    let Some(shown) = c.active_audio().map(|a| &a.take) else {
+        return Vec::new();
+    };
+    let Some((clock, warp, from, to)) = sounding(map, c, shown) else {
+        return Vec::new();
+    };
+    (onsets.frames.iter())
+        .filter(|&&src| from <= src && src < to)
+        .map(|&src| clock.tick_at(map, warp.at_of(src as f64)).round().max(0.0) as u64)
+        .filter(|t| (c.start..c.end).contains(t))
+        .collect()
 }
 
 /// `AudioClipView::warp`.
@@ -138,6 +178,33 @@ impl Play {
         effects.push(Effect::ListenOnsets(ask));
     }
 
+    /// The onsets of `take` for a use other than 「ワープ」 (round 14 E1): what was found, or
+    /// asked for now when nothing else is being listened to (one thread listens, and a new
+    /// ask gives the one before up).
+    pub(super) fn onsets_for(&mut self, take: &AudioTake, effects: &mut Vec<Effect>) -> OnsetsOf {
+        let key = key_of(take);
+        if let Some(found) = self.warp.get(&key) {
+            return OnsetsOf::Here(found.clone());
+        }
+        match self.audio_state(&take.source) {
+            _ if self.warp.failed == Some(key) => return OnsetsOf::Unreadable,
+            AudioClipState::Missing => return OnsetsOf::Unreadable,
+            AudioClipState::Loading => return OnsetsOf::Waiting,
+            AudioClipState::Ready => {}
+        }
+        if self.warp.asked.is_none() {
+            let source_rate = take.source.sample_rate;
+            let ask = OnsetAsk {
+                key,
+                source_rate,
+                sample_rate: self.audio_rate().unwrap_or(source_rate),
+            };
+            self.warp.asked = Some(key);
+            effects.push(Effect::ListenOnsets(ask));
+        }
+        OnsetsOf::Waiting
+    }
+
     /// The answer to `Effect::ListenOnsets`.
     pub fn onsets_listened(&mut self, key: OnsetKey, done: OnsetsDone) {
         let book = &mut self.warp;
@@ -210,18 +277,10 @@ impl Play {
         let Some((c, shown, onsets)) = self.warped(clip, take) else {
             return;
         };
-        let Some(clock) = FileClock::of_clip(c) else {
+        let map = self.map();
+        let Some((clock, warp, from, to)) = sounding(&map, c, shown) else {
             return;
         };
-        let map = self.map();
-        let warp = WarpMap::new(&shown.warp, 1.0);
-        // What the clip sounds of the take now.
-        let (first, last) = (shown.first_frame, shown.first_frame + shown.frames);
-        let sounds = |tick: u64| {
-            let frame = warp.src_at(clock.frame_at(&map, tick as f64)).round();
-            (frame.max(0.0) as u64).clamp(first, last)
-        };
-        let (from, to) = (sounds(c.start), sounds(c.end));
         let targets: Vec<WarpTarget> = (onsets.frames.iter().zip(&onsets.strengths))
             .filter(|&(&src, _)| from < src && src < to)
             .filter_map(|(&src, &strength)| {

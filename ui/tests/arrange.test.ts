@@ -416,11 +416,13 @@ describe("context menu (B-60)", () => {
       "menu.deleteTake",
       "menu.deleteOtherTakes",
       "-",
+      "menu.extractGroove",
+      "-",
       "menu.bounceClips",
     ]);
-    expect(rows().map((r) => r.key)).toEqual(["E", "Ctrl X", "Ctrl C", "Ctrl V", "Ctrl D", "Ctrl R", "Delete", undefined, "Ctrl J", "F2", "T", "Shift T", undefined, undefined, undefined]);
+    expect(rows().map((r) => r.key)).toEqual(["E", "Ctrl X", "Ctrl C", "Ctrl V", "Ctrl D", "Ctrl R", "Delete", undefined, "Ctrl J", "F2", "T", "Shift T", undefined, undefined, undefined, undefined]);
     // Join needs 2 or more selected (the right click selected only 41 again).
-    expect(rows().map((r) => r.usable)).toEqual([true, true, true, true, true, true, true, true, false, true, false, false, false, false, true]);
+    expect(rows().map((r) => r.usable)).toEqual([true, true, true, true, true, true, true, true, false, true, false, false, false, false, true, true]);
   });
 
   it("the clip rows act on the selection at the time of the press. A selected clip is not selected again", () => {
@@ -442,6 +444,8 @@ describe("context menu (B-60)", () => {
       { type: "stepTake", delta: -1 },
       { type: "deleteTake", clip: 3 },
       { type: "deleteOtherTakes", clip: 3 },
+      // 「ノリを取り出す」 (round 14 E1): of the right-clicked clip.
+      { type: "extractGroove", clip: 3 },
       // 「音のクリップにする」 (A7; clips of two tracks: disabled, and Rust does nothing with them).
       { type: "bounceToAudio", clips: [3, 41] },
     ]);
@@ -452,7 +456,7 @@ describe("context menu (B-60)", () => {
     s.transport.state = "recording";
     show(s);
     ctx(q(".lanes")!, 300, 30);
-    expect(rows().map((r) => r.usable)).toEqual([true, false, true, false, false, false, false, false, false, false, false, false, false, false, false]);
+    expect(rows().map((r) => r.usable)).toEqual([true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false]);
   });
 
   it("empty place: paste. The pressed place snaps to the grid (1 bar); not with Shift", () => {
@@ -521,9 +525,10 @@ describe("context menu (B-60)", () => {
       ["menu.followChords", undefined, true, false],
       // Round 14 F3.
       ["menu.keepTemplate", undefined, true, undefined],
+      ["menu.grooveParent", undefined, true, false],
       ["menu.deleteTrack", undefined, true, undefined],
     ]);
-    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
+    expect(contextMenu.open!.entries.map((e) => e.kind)).toEqual(["row", "separator", "row", "row", "row", "row", "row", "separator", "row", "separator", "row", "row", "row", "row", "row", "row", "row", "row", "row", "separator", "row"]);
     const colors = rows().find((r) => r.label === "menu.trackColor")!.sub!.filter((e) => e.kind === "row");
     expect(colors.map((r) => [r.text, r.swatch, r.checked])).toEqual([
       ["色 1", 1, true],
@@ -543,6 +548,7 @@ describe("context menu (B-60)", () => {
       { type: "moveTrack", track: 1, to: 1 },
       { type: "groupTracks", tracks: [1] },
       { type: "setFollowChords", track: 1, on: true },
+      { type: "setGrooveParent", track: 1 },
       { type: "deleteTrack", track: 1 },
     ]);
   });

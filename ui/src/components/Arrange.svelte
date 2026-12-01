@@ -1679,6 +1679,8 @@
     const keysRows: MenuEntry[] = keys
       ? [{ kind: "separator" }, menuRow("menu.bounceClips", change && bounceable(song.tracks, ids), () => send({ type: "bounceToAudio", clips: chosen() }))]
       : [];
+    // Round 14 E1: of the pressed clip, keys or audio; one step once the audio is heard.
+    const grooveRows: MenuEntry[] = [{ kind: "separator" }, menuRow("menu.extractGroove", change, () => send({ type: "extractGroove", clip: clip.id }))];
     return [
       ...(keys ? ([menuRow("menu.openInPianoRoll", true, open, t("key.pianoRoll")), { kind: "separator" }] satisfies MenuEntry[]) : []),
       menuRow("menu.cut", change, () => send({ type: "cutClips", clips: chosen() }), modKey(t("key.cut"))),
@@ -1697,6 +1699,7 @@
       { ...menuRow("menu.deleteTake", change && clip.takes > 1 && !comped, () => send({ type: "deleteTake", clip: clip.id })), hint: whileComp },
       { ...menuRow("menu.deleteOtherTakes", change && clip.takes > 1 && !comped, () => send({ type: "deleteOtherTakes", clip: clip.id })), hint: whileComp },
       ...compRows,
+      ...grooveRows,
       ...samplerRows,
       ...audioRows,
       ...keysRows,

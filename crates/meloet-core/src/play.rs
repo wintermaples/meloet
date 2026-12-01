@@ -708,6 +708,8 @@ pub struct Play {
     voice: voice::VoiceBook,
     /// Round 14 E3: 「ワープ」 and the onsets found.
     warp: warp::WarpBook,
+    /// Round 14 E1: an intent that waits for onsets (`play/groove.rs`).
+    groove: groove::GrooveWork,
     /// 「自分で残したもの」 of the PC (round 12, M1).
     user_presets: crate::presets::UserPresets,
     /// The plugins kept with their settings (round 13, P11).
@@ -807,6 +809,7 @@ impl Play {
             audio: audio::AudioBook::default(),
             voice: voice::VoiceBook::default(),
             warp: warp::WarpBook::default(),
+            groove: groove::GrooveWork::default(),
             step: step::StepInput::default(),
             key_only_sent: Vec::new(),
             // As the engine starts.
@@ -2521,6 +2524,7 @@ impl Play {
             voice: self.voice_view(),
             step_input: self.step_input_on(),
             compare: self.take_compare_view(),
+            grooves: self.grooves_view(),
         }
     }
 
@@ -3004,26 +3008,6 @@ impl Play {
         self.apply_growing(r, StatusMessage::ClipsNotPasted, effects)
     }
 
-    /// Q and "かけなおす", with the settings of the quantize panel. Returns the notice to show.
-    pub fn quantize(
-        &mut self,
-        take: u32,
-        picked: &[u32],
-        effects: &mut Vec<Effect>,
-    ) -> Option<StatusMessage> {
-        let clip = self.aimed(take)?;
-        let settings = self.song.session.roll.quantize;
-        let (edited, count) =
-            quantize::quantize(self.doc(), clip, &indexes(picked), settings).ok()?;
-        self.apply_notes(Ok(edited), effects);
-        Some(StatusMessage::Quantized {
-            division: settings.grid.division(),
-            triplet: settings.grid.triplet,
-            strength: settings.strength(),
-            count: count as u32,
-        })
-    }
-
     pub fn unquantize(&mut self, take: u32, picked: &[u32], effects: &mut Vec<Effect>) {
         if let Some(clip) = self.aimed(take) {
             let r = quantize::unquantize(self.doc(), clip, &indexes(picked));
@@ -3117,7 +3101,9 @@ impl Play {
         if let Some(grid) = roll::Grid::new(s.division, s.triplet)
             && let Some(q) = roll::QuantizeSettings::new(grid, s.strength, s.swing, align)
         {
-            self.song.session.roll.quantize = q;
+            // 「型」 is set apart (`Command::SetGroove`).
+            let had = self.song.session.roll.quantize;
+            self.song.session.roll.quantize = q.with_groove(had.groove, had.groove_velocity);
         }
     }
 
@@ -3299,6 +3285,8 @@ mod eq;
 mod templates;
 // round 14 R8
 mod keycomp;
+// round 14 E1
+mod groove;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

@@ -193,27 +193,32 @@
 
   let view = $state<HTMLDivElement>();
   let scroll = $state({ left: 0, top: 0, width: 0, height: 0, viewW: 0, viewH: 0 });
+  /** The view's sizes have been read (keepBottom); until then its width is taken as the window's. */
+  let measured = $state(false);
   /** Position from the bottom. 0 (the very bottom) at first. */
   let fromBottom = 0;
 
+  /** The sizes, read when the view or the row changes size (a scroll does not change them). */
   function measure(): void {
     if (!view) return;
     scroll = { left: view.scrollLeft, top: view.scrollTop, width: view.scrollWidth, height: view.scrollHeight, viewW: view.clientWidth, viewH: view.clientHeight };
-    if (many) {
-      const one = view.querySelector('[data-strip^="track-"], [data-strip^="folder-"]');
-      if (one) pitch = one.getBoundingClientRect().width;
-    }
+    measured = true;
+    const one = view.querySelector('[data-strip^="track-"], [data-strip^="folder-"]');
+    if (one) pitch = one.getBoundingClientRect().width;
   }
 
   /** The scrollTop that keepBottom set. Its scroll event comes later (the content height may have changed already), so it is not taken as a move by a person. */
   let placed: number | null = null;
+  /** Reads only where the view is: every other read here would lay the page out again in each frame of a scroll. */
   function onScroll(): void {
     if (!view) return;
-    if (placed === null || view.scrollTop !== placed) {
+    const left = view.scrollLeft;
+    const top = view.scrollTop;
+    if (top !== scroll.top && (placed === null || top !== placed)) {
       placed = null;
-      fromBottom = Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop);
+      fromBottom = Math.max(0, view.scrollHeight - view.clientHeight - top);
     }
-    measure();
+    if (left !== scroll.left || top !== scroll.top) scroll = { ...scroll, left, top };
   }
   /** When the size changes, keep the position from the bottom. */
   function keepBottom(): void {
@@ -232,21 +237,21 @@
     return () => observer.disconnect();
   });
 
-  // ---- More tracks than the speed is promised for (docs/architecture.md 27-1): only the track and folder strips near the view are built ----
-  // Building every strip of 1024 tracks takes the page long. The strips have one width, so an empty box stands for each run of strips left out.
+  // ---- Only the track and folder strips near the view are built, at any count (docs/architecture.md 27-1) ----
+  // Building every strip makes the frame that opens the mixer long. The strips have one width, so an empty box stands for each run of strips left out.
 
   type Lined = { kind: "track"; key: string; track: TrackView } | { kind: "folder"; key: string; folder: FolderView; i: number };
   const lined = $derived<Lined[]>([
     ...song.tracks.map((track): Lined => ({ kind: "track", key: `track-${track.id}`, track })),
     ...song.folders.map((folder, i): Lined => ({ kind: "folder", key: `folder-${folder.id}`, folder, i })),
   ]);
-  const many = $derived(lined.length > MANY_TRACKS);
   /** Strips built beyond each side of the view, so that Tab and the wheel reach a built strip. */
   const EXTRA = 3;
   /** The width of one strip as laid out (a track strip's width, side padding and right border before one is measured). */
   let pitch = $state(0);
   const shownPitch = $derived(pitch || metrics.px("size.strip") + 2 * metrics.px("space.1") + metrics.px("line.hair"));
-  const near = $derived(inView(scroll.left, scroll.viewW, shownPitch, lined.length, EXTRA));
+  /** The mixer is never wider than the window: before its sizes are read, the strips the window could show are built. */
+  const near = $derived(inView(scroll.left, measured ? scroll.viewW : innerWidth, shownPitch, lined.length, EXTRA));
   const nearFrom = $derived(near.from);
   const nearTo = $derived(near.to);
   /** The strip a press began in (a fader or insert drag goes on while the view scrolls) and the strip holding the focus (a value being typed) stay built. */
@@ -255,7 +260,8 @@
   const stripOf = (target: EventTarget | null) => (target instanceof Element ? (target.closest("[data-strip]")?.getAttribute("data-strip") ?? null) : null);
   const entries = new WeakMap<Lined, Run<Lined>>();
   const built = $derived.by(() => {
-    if (!many) return lined.map((item, at) => ({ kind: "one" as const, at, item }));
+    // A view with no width is not laid out (tests): the page cannot tell which strips show, so every one is built up to MANY_TRACKS.
+    if (measured && scroll.viewW === 0 && lined.length <= MANY_TRACKS) return lined.map((item, at) => ({ kind: "one" as const, at, item }));
     const keep = lined.flatMap((l, at) => (l.key === held || l.key === focused ? [at] : []));
     return runsKept(lined, nearFrom, nearTo, keep, entries);
   });

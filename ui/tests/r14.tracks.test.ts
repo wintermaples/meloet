@@ -197,6 +197,80 @@ describe("the meters of many tracks", () => {
     engine.destroy();
   });
 
+  it("a paint slot in content that content-visibility skips (what automation moves in a strip) is not measured; it is again with its strip's meter", () => {
+    const { frame } = fakePage();
+    const { meters, measured } = heads(20);
+    // Each strip's empty box of `coverIf`: a paint slot beside its meter.
+    const painted = new Array<number>(20).fill(0);
+    const host = meters[0]!.parentElement!;
+    const boxes = meters.map((meter, i) => {
+      const el = host.insertBefore(document.createElement("div"), meter.nextSibling);
+      el.getBoundingClientRect = () => {
+        painted[i]! += 1;
+        return new DOMRect(12, 100 + 64 * i, 180, 30);
+      };
+      actions.push(glSlot(el, { kind: "paint", paint: () => {} }));
+      return el;
+    });
+    let shown = (i: number) => i < 10;
+    meters.forEach((el, i) => (el.checkVisibility = () => shown(i)));
+    boxes.forEach((el, i) => (el.checkVisibility = () => shown(i)));
+    const engine = new Engine();
+    engine.setTracks(meters.map((_, i) => i + 1));
+    frame();
+    expect(painted).toEqual(boxes.map((_, i) => (shown(i) ? 1 : 0)));
+    expect(measured).toEqual(meters.map((_, i) => (shown(i) ? 1 : 0)));
+    // Every frame of a playing song: still only those that show.
+    for (let k = 0; k < 5; k++) {
+      engine.onTelemetry(decodeTelemetry(encodeTelemetry({}, 1, 0, 20)));
+      frame();
+    }
+    expect(painted).toEqual(boxes.map((_, i) => (shown(i) ? 6 : 0)));
+    // Two more strips come into view: the observer tells of their meters, and their boxes are measured with them.
+    shown = (i: number) => i < 12;
+    FakeSeen.last!.show((el) => shown(meters.indexOf(el as HTMLDivElement)));
+    frame();
+    expect(painted).toEqual(boxes.map((_, i) => (i < 10 ? 7 : shown(i) ? 1 : 0)));
+    engine.destroy();
+  });
+
+  it("a box that scrolls moves only the regions in it or around it: the others are not measured again", () => {
+    const { frame } = fakePage();
+    const { measured } = heads(4);
+    const mixer = document.body.appendChild(document.createElement("div"));
+    mixer.getBoundingClientRect = () => new DOMRect(0, 800, 1000, 200);
+    actions.push(glRegion(mixer, "mixerMeters"));
+    const strips = mixer.appendChild(document.createElement("div"));
+    let inMixer = 0;
+    const meter = strips.appendChild(document.createElement("div"));
+    meter.getBoundingClientRect = () => {
+      inMixer += 1;
+      return new DOMRect(100, 850, 9, 100);
+    };
+    actions.push(glSlot(meter, { kind: "meter", source: "master", gap: 1 }));
+    const engine = new Engine();
+    engine.setTracks([1, 2, 3, 4]);
+    frame();
+    expect(measured).toEqual([1, 1, 1, 1]);
+    expect(inMixer).toBe(1);
+    // The mixer's box scrolls: its meter is measured again, the track heads' meters are not.
+    mixer.dispatchEvent(new Event("scroll"));
+    frame();
+    expect(inMixer).toBe(2);
+    expect(measured).toEqual([1, 1, 1, 1]);
+    // A box inside a region scrolls (the arrange's rows): that region is measured again.
+    strips.dispatchEvent(new Event("scroll"));
+    frame();
+    expect(inMixer).toBe(3);
+    expect(measured).toEqual([1, 1, 1, 1]);
+    // The page itself scrolls: every region.
+    document.dispatchEvent(new Event("scroll"));
+    frame();
+    expect(inMixer).toBe(4);
+    expect(measured).toEqual([2, 2, 2, 2]);
+    engine.destroy();
+  });
+
   it("past that, only the meters that show are measured and drawn; one that scrolls in comes back", () => {
     const { frame } = fakePage();
     const n = MAX_TRACKS;

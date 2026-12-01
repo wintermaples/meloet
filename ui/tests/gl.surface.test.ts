@@ -2,6 +2,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Surface from "../src/gl/Surface.svelte";
+import { decodeTelemetry } from "../src/bridge/telemetry";
+import { encodeTelemetry } from "../src/bridge/fake";
 import { CONTEXT_BUDGET, REGIONS } from "../src/gl/budget";
 import type { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
@@ -381,11 +383,18 @@ describe("WebGL surfaces", () => {
     frame();
     expect(drawn.slice(4).map((d) => d.width)).toEqual([393, 457]);
 
-    // Scrolling and resizing (frames that draw at once) do both in the same frame.
+    // The mixer's own box scrolls: the copies move with its content, and only what changed is drawn (the levels, in turn).
     strips.dispatchEvent(new Event("scroll"));
     levels(0.95);
     frame();
+    expect(drawn.slice(6).map((d) => d.width)).toEqual([393]);
+    frame();
     expect(drawn.slice(6).map((d) => d.width)).toEqual([393, 457]);
+    // A new size draws both in the same frame.
+    window.dispatchEvent(new Event("resize"));
+    levels(1.2);
+    frame();
+    expect(drawn.slice(8).map((d) => d.width)).toEqual([393, 457]);
 
     // Even with tracks down to 10, it stays split (always 30 Hz, user:2026-11-20).
     engine.setTracks(tracks(10));
@@ -394,6 +403,73 @@ describe("WebGL surfaces", () => {
     expect(made).toHaveLength(1);
     engine.destroy();
     expect(strips.querySelectorAll("canvas")).toHaveLength(0);
+  });
+
+  it("mixer in halves: the copies sit in the scrolling content, so a scroll draws again only a half a strip came into or left, in the same frame; the halves are made again after the scroll", () => {
+    const { drawn, frame } = fakePage();
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    // A box that scrolls sideways (visible x 0 to 980): 20 meters every 64 in its content, at content x 40, 104, and so on.
+    const strips = region(box(new DOMRect(0, 300, 980, 200)), "mixerMeters");
+    let left = 0;
+    Object.defineProperty(strips, "scrollLeft", { configurable: true, get: () => left });
+    for (let i = 0; i < 20; i++) {
+      const el = strips.appendChild(document.createElement("div"));
+      el.getBoundingClientRect = () => new DOMRect(64 * i + 40 - left, 320, 9, 100);
+      slot(el, { kind: "meter", source: { track: i + 1 }, gap: 1, vertical: true });
+    }
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 20 }, (_, i) => i + 1));
+    frame();
+    const tiles = [...strips.querySelectorAll("canvas")];
+    const placed = () => tiles.map((c) => [c.style.left, c.style.width]);
+    // Shown: the 1st to the 15th; the halves meet at the view's middle (content 510): the 1st to 8th and the 9th to 15th.
+    expect(placed()).toEqual([
+      ["40px", "457px"],
+      ["552px", "393px"],
+    ]);
+    expect(drawn.map((d) => d.width)).toEqual([457, 393]);
+    const scroll = (to: number) => {
+      left = to;
+      strips.dispatchEvent(new Event("scroll"));
+      frame();
+    };
+    // 10 px: nothing comes in or goes, so nothing is drawn again or moved (the copies went with the content).
+    scroll(10);
+    expect(drawn).toHaveLength(2);
+    // 30 px: the 16th comes in at the right: only the right half, in the same frame.
+    scroll(30);
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457]);
+    expect(placed()).toEqual([
+      ["40px", "457px"],
+      ["552px", "457px"],
+    ]);
+    // 60 px: the 1st has gone at the left: only the left half.
+    scroll(60);
+    expect(drawn.slice(3).map((d) => d.width)).toEqual([393]);
+    // 100 px: the 17th comes in; the view's middle has moved 80 from where the halves meet, under a quarter of the view: they stay.
+    scroll(100);
+    expect(drawn.slice(4).map((d) => d.width)).toEqual([521]);
+    expect(placed()).toEqual([
+      ["104px", "393px"],
+      ["552px", "521px"],
+    ]);
+    // Within 100 ms of the scroll the halves stay (the steps of a wheel are one scroll).
+    now += 50;
+    engine.onTelemetry(decodeTelemetry(encodeTelemetry({}, 1, 0, 20)));
+    frame();
+    expect(drawn).toHaveLength(5);
+    // The scroll has stopped: the next frame that draws makes the halves again at the view's middle (content 590), both at once.
+    now += 100;
+    engine.onTelemetry(decodeTelemetry(encodeTelemetry({}, 1, 0, 20)));
+    frame();
+    expect(drawn.slice(5).map((d) => d.width)).toEqual([457, 457]);
+    expect(placed()).toEqual([
+      ["104px", "457px"],
+      ["616px", "457px"],
+    ]);
+    engine.destroy();
   });
 
   it("mixer in halves: a paint slot is called in the frames that build its half, not the other's (the finishing meters' numbers wait for them)", () => {
@@ -721,6 +797,39 @@ describe("WebGL surfaces", () => {
     frame();
     expect(canvas.parentElement).toBe(next);
     expect(contextsMade()).toBe(1);
+    engine.destroy();
+  });
+
+  it("with spareAtStart, the frame that opens the first sections makes one context more, and the next section that opens takes it (the mixer's first open makes none)", () => {
+    const { made, frame } = fakePage();
+    const engine = new Engine();
+    engine.spareAtStart = true;
+    frame();
+    expect(contextsMade()).toBe(0);
+    slot(region(box(new DOMRect(0, 0, 400, 40)), "masterMeter"), { kind: "meter", source: "master", gap: 1 });
+    frame();
+    expect(contextsMade()).toBe(2);
+    const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    slot(box(new DOMRect(40, 320, 9, 100), strips), { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    frame();
+    expect(contextsMade()).toBe(2);
+    expect(made[1]!.canvas.parentElement).toBe(strips);
+    // Once only: the next section makes its own.
+    slot(region(box(new DOMRect(0, 600, 400, 40)), "inputMeter"), { kind: "velocity" });
+    frame();
+    expect(contextsMade()).toBe(3);
+    engine.destroy();
+  });
+
+  it("with spareAtStart and the mixer open at start-up, no context more", () => {
+    const { frame } = fakePage();
+    const engine = new Engine();
+    engine.spareAtStart = true;
+    slot(region(box(new DOMRect(0, 0, 400, 40)), "masterMeter"), { kind: "meter", source: "master", gap: 1 });
+    const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    slot(box(new DOMRect(40, 320, 9, 100), strips), { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    frame();
+    expect(contextsMade()).toBe(2);
     engine.destroy();
   });
 

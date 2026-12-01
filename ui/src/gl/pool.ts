@@ -59,6 +59,14 @@ export function takeCanvas(opaque: boolean, purpose: string): GlCanvas | null {
   return c;
 }
 
+/** Makes a canvas ahead and keeps it for the next region that needs one (engine.ts `spareAtStart`). */
+export function makeSpare(opaque: boolean): void {
+  const c = takeCanvas(opaque, "spare");
+  if (!c) return;
+  c.fresh = false;
+  giveBack(c);
+}
+
 /** Takes the canvas out of the page and keeps it for the next region that needs one. */
 export function giveBack(c: GlCanvas): void {
   c.canvas.remove();

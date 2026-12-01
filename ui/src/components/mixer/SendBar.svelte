@@ -37,7 +37,9 @@
   });
   const pct = (v: number | null) => `${dbToFrac(v) * 100}%`;
   /** The bar grows with transform (changing the width would run a row layout; docs/architecture.md 7 "WebKit that paints on the CPU"). */
-  let width = $state(0);
+  /** The size comes from the page's ResizeObserver, after its layout (as Fader). */
+  let box = $state<DOMRectReadOnly>();
+  const width = $derived(Math.round(box?.width ?? 0));
   /** Snap the bar's right edge to screen pixels, as with the width. */
   const scale = (v: number | null) => {
     const f = dbToFrac(v);
@@ -76,7 +78,7 @@
     onblur={c.blur}
     oncontextmenu={menu}
   >
-    <div class="bar" class:auto bind:clientWidth={width}>
+    <div class="bar" class:auto bind:contentRect={box}>
       <div class="fill" style:transform={scale(c.shown)}></div>
       {#if c.drag}
         <div class="from" style:width={pct(c.drag.from)} data-test="mixer-send-from"></div>

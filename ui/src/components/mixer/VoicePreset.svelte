@@ -50,8 +50,9 @@
     openContextMenu(r.left, r.bottom, entries);
   }
 
-  /** The bar grows with transform, snapped to screen pixels (as SendBar). */
-  let width = $state(0);
+  /** The bar grows with transform, snapped to screen pixels; its size comes from the page's ResizeObserver (as SendBar). */
+  let box = $state<DOMRectReadOnly>();
+  const width = $derived(Math.round(box?.width ?? 0));
   const scale = (v: number) => {
     const f = v / 100;
     return `scaleX(${width > 0 ? Math.round(f * width * metrics.dpr) / metrics.dpr / width : f})`;
@@ -101,7 +102,7 @@
             onkeyup={c.keyup}
             onblur={c.blur}
           >
-            <div class="bar" bind:clientWidth={width}>
+            <div class="bar" bind:contentRect={box}>
               <div class="fill" style:transform={scale(c.shown)}></div>
               {#if c.drag}
                 <div class="from" style:width="{c.drag.from}%" data-test="mixer-voice-strength-from"></div>

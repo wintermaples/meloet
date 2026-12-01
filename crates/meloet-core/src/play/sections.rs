@@ -255,6 +255,8 @@ impl Play {
             ..as_step.doc
         });
 
+        // The engine is told from the song's clips (round 14 N1).
+        self.end_take_hearing(effects);
         if self.state == TransportState::Playing {
             self.stop(effects);
         }

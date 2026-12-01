@@ -1923,6 +1923,7 @@ impl Model {
         self.freeze_said();
         self.play.want_voice(&mut effects);
         self.play.follow_retake(&mut effects);
+        self.play.follow_take_table(&mut effects);
         self.play.want_onsets(&mut effects);
         self.play.groove_follow(&mut effects);
         if let Some(n) = self.play.take_groove_notice() {
@@ -2162,6 +2163,7 @@ impl Model {
                     && !self.play.end_audition(effects)
                     && !self.play.end_compare()
                     && !self.play.end_listen_mix()
+                    && !self.play.close_take_table(effects)
                 {
                     self.bands.back();
                 }
@@ -3463,6 +3465,15 @@ impl Model {
             }
             Command::RunMacro { name } => self.run_macro(&name, effects),
             Command::DeleteMacro { name } => self.delete_macro(&name, effects),
+            // round 14 N1
+            Command::OpenTakeTable { clip } => self.play.open_take_table(clip),
+            Command::CloseTakeTable => {
+                self.play.close_take_table(effects);
+            }
+            Command::HearTakeLine { clip, from, take } => {
+                self.play
+                    .hear_take_line(clip, from, take, can_play, effects);
+            }
         }
         None
     }
@@ -4079,6 +4090,7 @@ impl Model {
                 eq_spectrum: self.eq_spectrum,
                 sing_guide: self.play.sing_guide_view(),
                 retake: self.play.retake_view(),
+                take_table: self.play.take_table_view(),
             },
             shelf: self.shelf_view(&library),
             library,

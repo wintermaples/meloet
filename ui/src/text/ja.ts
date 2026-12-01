@@ -4072,6 +4072,45 @@ export const texts = {
   "msg.macroNeedsClips": e("型「{name}」を行うには、クリップをえらんでください", "builder:2026-12-01", { name: "後ろに写す" }),
   "msg.macroNeedsTrack": e("型「{name}」を行うには、トラックをえらんでください", "builder:2026-12-01", { name: "歌の下ごしらえ" }),
   "msg.macroStopped": e("型「{name}」の {at} 個目ができなかったので、何もしませんでした", "builder:2026-12-01", { name: "歌の下ごしらえ", at: "3" }),
+  // round 14 N1 (to ask): the take table. The name, the keys' line, 「おすすめで埋める」, 「歌詞の行」 and the words of the marks
+  // (「低い」, 「遅い」, 「割れ」, ◎ ○ △ × —, ▶) are the sample of the proposal card N1; the rest is made up.
+  "takeTable.open": e("テイク表", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.title": e("テイク表 ・ {track} ・ {clip}", "builder:2026-12-01", { track: "2 歌", clip: "サビ" }),
+  // round 14 N1 (to ask)
+  "takeTable.keys": e("↑ ↓ 行　← → テイク　Enter えらぶ", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.fill": e("おすすめで埋める", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.lines": e("歌詞の行", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.phrases": e("フレーズ", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.phrase": e("フレーズ {number}", "builder:2026-12-01", { number: "2" }),
+  // round 14 N1 (to ask)
+  "takeTable.low": e("低い", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.high": e("高い", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.late": e("遅い", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.clipped": e("割れ", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.best": e("◎", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.good": e("○", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.marked": e("△", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.bad": e("×", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.none": e("—", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.heard": e("▶", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.noLines": e("ここに歌詞の行がないので、無音で区切っています", "builder:2026-12-01"),
+  // round 14 N1 (to ask)
+  "takeTable.frozen": e("フリーズ中は、聞くことも選ぶこともできません", "builder:2026-12-01"),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

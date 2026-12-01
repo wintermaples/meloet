@@ -446,6 +446,7 @@ pub(super) fn sample_state() -> AppState {
             eq_spectrum: true,
             sing_guide: crate::SingGuideView::default(),
             retake: None,
+            take_table: None,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {

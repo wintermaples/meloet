@@ -29,7 +29,7 @@ export function retakeSummary(view: RetakeView): string {
 }
 
 /** What was found in a line, worst first: 「E4 が 40 セント低い（ほか 2 か所） ・ 入りが 60 ms おそい ・ 音が割れた（1 か所）」. */
-export function rowProblems(row: RetakeRow): string[] {
+export function rowProblems(row: Pick<RetakeRow, "off" | "offMore" | "late" | "lateMore" | "clipped">): string[] {
   const out: string[] = [];
   const more = (count: number) => (count > 0 ? t("retake.more", { count }) : "");
   if (row.off) {

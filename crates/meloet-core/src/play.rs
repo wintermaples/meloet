@@ -759,6 +759,8 @@ pub struct Play {
     retake: retake::RetakeBook,
     /// The macros of the PC (`crate::macros`; round 14 F5).
     macros: crate::macros::Macros,
+    /// The take table (round 14 N1, `play/taketable.rs`).
+    table: taketable::TableBook,
 }
 
 impl Play {
@@ -845,6 +847,7 @@ impl Play {
             templates: Default::default(),
             retake: retake::RetakeBook::default(),
             macros: Default::default(),
+            table: taketable::TableBook::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -3344,6 +3347,8 @@ mod groove;
 pub(crate) mod clash;
 // round 14 R9
 pub(crate) mod retake;
+// round 14 N1
+mod taketable;
 // round 14 E11
 mod habit;
 // round 14 F5

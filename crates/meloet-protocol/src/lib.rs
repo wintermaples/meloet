@@ -96,6 +96,8 @@ mod r14_x6;
 mod r14_e11;
 // round 14 F5
 mod r14_f5;
+// round 14 N1
+mod r14_n1;
 
 use serde::{Deserialize, Serialize};
 
@@ -195,6 +197,7 @@ pub use r14_m12::{
     ClashView,
 };
 pub use r14_midi_import::MidiAskView;
+pub use r14_n1::{TakeCell, TakeColumn, TakeHeard, TakeRow, TakeTableState, TakeTableView};
 pub use r14_n2::{ReplayGoing, ReplayModeView, ReplayNote, ReplayView};
 pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
 pub use r14_r2::HarmonyKind;
@@ -2920,6 +2923,26 @@ pub enum Command {
     /// (`PianoRollView::replay` says them ahead). One step (`StepName::Replay`; with no
     /// clip there, `KeepPlayed`'s). Nothing while busy.
     ReplayPlayed,
+    // round 14 N1: the take table (`crate::r14_n1`). None is a step; a cell is chosen with
+    // `SetComp`.
+    /// Opens the take table of a vocal clip of two takes or more (`WorkspaceView::take_table`);
+    /// nothing for another clip.
+    OpenTakeTable {
+        clip: u32,
+    },
+    /// Closes it; what is heard of it stops.
+    CloseTakeTable,
+    /// A cell pressed, or reached with an arrow key: the row that starts at `from`
+    /// (`TakeRow::from`) of the open table of `clip` is heard in take `take`
+    /// (`TakeColumn::take_id`), with the rest of the song, from the head of the bar before
+    /// the row's bar to a quarter note after the row. Listening only: the song does not
+    /// change. Nothing while counting in or recording, for a frozen track, for a cell that
+    /// is not sung, or for a clip, a row or a take the table does not have.
+    HearTakeLine {
+        clip: u32,
+        from: u64,
+        take: u32,
+    },
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -4271,6 +4294,9 @@ pub struct WorkspaceView {
     pub sing_guide: SingGuideView,
     /// 「歌い直しリスト」, while it is open.
     pub retake: Option<RetakeView>,
+    // round 14 N1
+    /// The take table, while it is open.
+    pub take_table: Option<TakeTableView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

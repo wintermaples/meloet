@@ -19,7 +19,12 @@ use crate::state::Effect;
 
 /// The vocal clips of a track.
 fn audio_clips(track: &Track) -> Vec<Arc<Clip>> {
-    (track.clips.iter())
+    audio_clips_of(&track.clips)
+}
+
+/// The vocal clips among `clips`.
+pub(super) fn audio_clips_of(clips: &[Arc<Clip>]) -> Vec<Arc<Clip>> {
+    (clips.iter())
         .filter(|c| c.active_audio().is_some())
         .cloned()
         .collect()

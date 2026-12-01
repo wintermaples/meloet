@@ -294,6 +294,9 @@ BOARDS = {
     # while the song plays.
     "r14R9": None,
     "r14R9Line": None,
+    # Round 14 N1: the take table of 「歌 1」 (no mock), and while the voices are looked for.
+    "r14N1": None,
+    "r14N1Listening": None,
     "compBand": None,
     "compDrag": None,
     # 「音のクリップにする」 (round 12, A7).
@@ -1344,6 +1347,8 @@ ONLY = {
     "r14R8Taken": [(1280, 800, 100)],
     "r14R9": [(1280, 800, 100), (1920, 1080, 125)],
     "r14R9Line": [(1280, 800, 100)],
+    "r14N1": [(1280, 800, 100), (1920, 1080, 125)],
+    "r14N1Listening": [(1280, 800, 100)],
     "compBand": [(1280, 800, 100), (1280, 800, 125)],
     "compDrag": [(1280, 800, 100)],
     "audioNormalized": [(1280, 800, 100), (1280, 800, 125)],

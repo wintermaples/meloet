@@ -1652,11 +1652,18 @@
     const comped = clip.comp.length > 0;
     const whileComp = comped ? t("comp.notWhileComp") : undefined;
     // With the take rows of an audio clip: the band opens under the track; pressing it for the clip whose band is open closes it.
+    const tableOpen = current.state?.workspace.takeTable?.clip === clip.id;
     const compRows: MenuEntry[] = clip.audio
       ? [
           {
             ...menuRow("menu.comp", compable(clip), () => (compBand.clip === clip.id ? closeComp() : openComp(clip.id))),
             checked: compBand.clip === clip.id,
+            hint: compable(clip) ? undefined : t("comp.needsTakes"),
+          },
+          // Round 14 N1: the take table of the clip; pressing it for the clip whose table is open closes it.
+          {
+            ...menuRow("takeTable.open", compable(clip), () => send(tableOpen ? { type: "closeTakeTable" } : { type: "openTakeTable", clip: clip.id })),
+            checked: tableOpen,
             hint: compable(clip) ? undefined : t("comp.needsTakes"),
           },
         ]

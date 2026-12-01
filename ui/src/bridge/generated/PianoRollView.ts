@@ -6,6 +6,7 @@ import type { IndexRange } from "./IndexRange";
 import type { MusicalScale } from "./MusicalScale";
 import type { PatternSampleView } from "./PatternSampleView";
 import type { PatternView } from "./PatternView";
+import type { PedalFixView } from "./PedalFixView";
 import type { QuantizeSettings } from "./QuantizeSettings";
 import type { TakeCompareView } from "./TakeCompareView";
 import type { VoiceView } from "./VoiceView";
@@ -62,4 +63,8 @@ grooves: GroovesView,
 /**
  * 「クセを残す」 of the quantize panel and 「タイミングのクセ」.
  */
-habit: HabitView, };
+habit: HabitView, 
+/**
+ * 「ペダルのにごり取り」: where the pedal makes the shown take muddy.
+ */
+pedal: PedalFixView, };

@@ -104,6 +104,9 @@ BOARDS = {
     "r14E1Menu": None,
     # Round 14 E11: 「クセを残す」 and 「タイミングのクセ」 of the quantize panel (the spec has no board for it).
     "r14E11": None,
+    # Round 14 O2: 「ペダルのにごり取り」 opened (the spec has no board for it).
+    "r14O2": None,
+    "r14O2Box": None,
     "ccList": "R5-Lists",
     "ccListFolded": "R5-Lists",
     "masterTip125": "F-PR150",
@@ -1033,6 +1036,8 @@ CLICKS = {
     "r13W5": ("r13W5", '[data-test="inspector-shape-notes"]'),
     # Round 14 E1: the list of 「型」 opened.
     "r14E1Menu": ("r14E1", '[data-test="quantize-groove"]'),
+    # Round 14 O2: the box and the frames on the sustain lane.
+    "r14O2Box": ("r14O2", '[data-test="pr-pedal-open"]'),
     # P6 (round 12): the list of 「進行から並べる ▾」.
     "progressionMenu": ("pianoRoll", '[data-test="pr-progression-open"]'),
     # 「CC の一覧」 opened (R5-Lists).
@@ -1308,6 +1313,8 @@ ONLY = {
     "r14E1": [(1280, 800, 100)],
     "r14E1Menu": [(1280, 800, 100)],
     "r14E11": [(1280, 800, 100)],
+    "r14O2": [(1280, 800, 100)],
+    "r14O2Box": [(1280, 800, 100)],
     "ccList": [(1280, 800, 100)],
     "ccListFolded": [(1280, 800, 100)],
     "masterTip125": [(1280, 800, 125)],

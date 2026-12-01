@@ -943,6 +943,12 @@ pub enum StepKind {
         track: TrackId,
         on: bool,
     },
+    // round 14 O2
+    /// 「ペダルのにごり取り」: the pedal changes of `count` places of `clip` moved.
+    FixPedal {
+        clip: ClipId,
+        count: usize,
+    },
 }
 
 #[derive(Debug, Clone)]

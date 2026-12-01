@@ -23,6 +23,9 @@
   import Toolbar from "./Toolbar.svelte";
   import ChordRow from "./ChordRow.svelte";
   import TakeRow from "./TakeRow.svelte";
+  import PedalBox from "./PedalBox.svelte";
+  import { shownSpots } from "./pedal";
+  import { pedalFix } from "./pedalFix.svelte";
   import { ccLanes, ccList, dragReading, prPanels, prView, velocityLane, type LaneTag } from "./view.svelte";
 
   let { height }: { height: number } = $props();
@@ -70,6 +73,15 @@
     ccLanes.open = isOpen(tag) ? ccLanes.open.filter((x) => x !== tag) : [...ccLanes.open, tag];
   }
   const mark = (tag: LaneTag) => (isOpen(tag) ? "▾" : "▸");
+
+  // Round 14 O2: 「にごり 3」 after 「サステイン」, only while the shown take has such a spot at all. It opens the box, and
+  // the sustain lane with it (the spots are framed there).
+  const pedalSpots = $derived(shown.take && pr.take === shown.take.id ? pr.pedal : null);
+  const pedalCount = $derived(pedalSpots ? shownSpots(pedalSpots, pedalFix.strength).length : 0);
+  function togglePedal(): void {
+    pedalFix.open = !pedalFix.open;
+    if (pedalFix.open && !isOpen("sustain")) toggleLane("sustain");
+  }
 
   // 「そのほかの CC」: the list of CC numbers in the take other than 1 and 64 (the owner's decision. spec 2 "List", opens just above the pressed tab).
   const otherUsable = $derived(cc.others.length > 0);
@@ -200,6 +212,11 @@
           <span class="m-lbl">{mark("sustain")}</span><span class="m-hi" use:term={"サステイン"}>{t("pr.sustain")}</span>
           <span class="m-lbl">{#if ccFull}{t("pr.sustainDetail", { count: cc.sustain })}{:else}<span class="m-num">{cc.sustain}</span>{/if}</span>
         </button>
+        {#if pedalSpots && pedalSpots.spots.length > 0}
+          <button class="m-plain cc m-focus-in" aria-haspopup="dialog" aria-expanded={pedalFix.open} onclick={togglePedal} data-test="pr-pedal-open">
+            <span class={pedalCount > 0 ? "accent" : "m-lbl"}>{t("pedal.open", { count: pedalCount })}</span>
+          </button>
+        {/if}
         <button class="m-plain cc m-focus-in" aria-expanded={isOpen("pitchBend")} onclick={() => toggleLane("pitchBend")} data-test="pr-cc-pitchBend">
           <span class="m-lbl">{mark("pitchBend")}</span><span class="m-hi" use:term={"ピッチベンド"}>{t("pr.pitchBend")}</span>
           <span class="m-lbl">{#if ccFull}{t("pr.points", { count: cc.pitchBend })}{:else}<span class="m-num">{cc.pitchBend}</span>{/if}</span>
@@ -245,6 +262,7 @@
       </button>
     {/if}
   </div>
+  <PedalBox />
   {#if otherMenu}
     <div class="popup" style:left="{otherAnchor.left}px" style:bottom="{otherAnchor.bottom}px" use:toBody bind:this={otherPopup}>
       <ChoiceMenu heading={null} label={t("pr.otherCc")} rows={otherRows} selected={ccLanes.other ?? undefined} onpick={pickOther} test="pr-cc-other-menu" />

@@ -20,7 +20,7 @@ use crate::song::Doc;
 use crate::tempo_map::TempoMap;
 
 mod follow;
-mod read;
+pub(crate) mod read;
 
 pub use follow::{FOLLOW_EARLY, followed_key};
 pub use read::read_chords;

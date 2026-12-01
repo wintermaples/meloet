@@ -2279,6 +2279,26 @@ export const enTexts: Record<TextKey, EnText> = {
   "habit.spread": "Spread",
   "habit.spreadValue": "±{ticks} ticks ({ms} ms)",
   "habit.empty": "No notes, so no habit to show",
+  "pedal.title": "Clear muddy pedal",
+  "pedal.open": "Muddy {count}",
+  "pedal.found": "Places found: {count}",
+  "pedal.none": "No muddy places found",
+  "pedal.strength": "Strength",
+  "pedal.strengthClear": "Only clearly muddy places",
+  "pedal.strengthUsual": "Usual",
+  "pedal.strengthAll": "All",
+  "pedal.place": "Bar {bar} beat {beat}",
+  "pedal.late": "Let go {ms} ms late",
+  "pedal.earlyRepress": "Pressed again too early (it catches the notes before again)",
+  "pedal.noChange": "The pedal is not changed",
+  "pedal.fingerHeld": "Fingers left these notes here",
+  "pedal.notes": "Muddy notes {notes}",
+  "pedal.fingerNotes": "Notes left by fingers {notes}",
+  "pedal.listen": "Listen",
+  "pedal.exclude": "Leave out of the fix",
+  "pedal.include": "Put in the fix",
+  "pedal.fix": "Fix ({count} places)",
+  "pedal.note": "Only the pedal at the places found moves. The take as played stays.",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */
@@ -2465,6 +2485,7 @@ export const enStepNames: Record<StepName["kind"], string> = {
   extractGroove: "Take the groove",
   deleteGroove: "Delete a kept groove",
   setGrooveParent: "Make it the groove parent",
+  fixPedal: "Clear muddy pedal",
 };
 
 /** The English word and tip of each term of ja.ts, by its Japanese word. */

@@ -427,6 +427,9 @@ pub enum StepName {
     SetGrooveParent {
         on: bool,
     },
+    // round 14 O2
+    /// `Command::FixPedal`, 「ペダルのにごり取り」.
+    FixPedal,
 }
 
 impl StepName {
@@ -625,6 +628,7 @@ impl StepName {
             ExtractGroove,
             DeleteGroove,
             SetGrooveParent { on: true },
+            FixPedal,
         ];
         // A kind added to the enum and not to the list above does not build.
         for name in &all {
@@ -810,7 +814,8 @@ impl StepName {
                 | MedianTake
                 | ExtractGroove
                 | DeleteGroove
-                | SetGrooveParent { .. } => {}
+                | SetGrooveParent { .. }
+                | FixPedal => {}
             }
         }
         all

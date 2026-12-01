@@ -162,5 +162,7 @@ fn put(
     put_take(doc, (ti, ci), content, true, step)
 }
 
+pub mod pedal;
+
 #[cfg(test)]
 mod tests;

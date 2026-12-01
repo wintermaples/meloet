@@ -3441,6 +3441,8 @@ impl Model {
             }
             // round 14 E11
             Command::SetKeepHabit { keep } => self.play.set_keep_habit(keep),
+            // round 14 O2
+            Command::FixPedal { take, spots } => self.play.fix_pedal(take, &spots, effects),
         }
         None
     }

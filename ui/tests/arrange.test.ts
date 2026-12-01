@@ -5,7 +5,7 @@ import type { AppState, ClipView } from "../src/bridge";
 import { arrangeOf } from "../src/bridge/fake";
 import Arrange from "../src/components/Arrange.svelte";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { arrangeView, cancelDrag, DEFAULT_ARRANGE_BAR } from "../src/components/pianoroll/view.svelte";
 import { runFrameCallbacks } from "../src/gl/slot";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
@@ -652,6 +652,22 @@ describe("while recording (mock F-ArrangeRec)", () => {
     });
     flushSync();
     expect(line.style.transform).toBe("translateX(256px)");
+  });
+
+  it("the line's box reaches back from the line (architecture 7), by the zoom and the fastest tempo", () => {
+    const s = takes();
+    show(s);
+    const line = q(".play-line")!;
+    expect(line.style.getPropertyValue("--reach")).toBe("8px");
+    // 256 px a bar at 300 a minute moves 320 px a second: 32 px in 0.1 s.
+    arrangeView.barPx = 256;
+    try {
+      app.setState({ ...s, timeline: { ...s.timeline, tempoPoints: [{ tick: BAR, tempoBpm: 300, ramp: false }] } });
+      flushSync();
+      expect(line.style.getPropertyValue("--reach")).toBe("32px");
+    } finally {
+      arrangeView.barPx = DEFAULT_ARRANGE_BAR;
+    }
   });
 });
 

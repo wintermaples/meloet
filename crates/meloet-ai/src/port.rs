@@ -184,6 +184,8 @@ mod tests {
         // The first one ends without taking its file away.
         drop(listener);
         assert!(first.path.exists());
+        // A second name keeps the old file's inode in use, so the new file cannot get the same one.
+        fs::hard_link(&first.path, runtime.join("kept")).unwrap();
         let (_listener, again) = open(Some(&runtime), my_uid()).unwrap();
         assert_eq!(mode(&again.path), 0o600);
         // The first one's `remove` does not take the new file.

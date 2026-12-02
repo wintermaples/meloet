@@ -1,5 +1,6 @@
 //! How many threads render the tracks of the playing engine (B-105, user:2026-12-02): the
-//! audio thread and `EngineConfig::workers` more.
+//! audio thread and `EngineConfig::workers` more. An export's engine gets as many workers,
+//! at a normal priority.
 //!
 //! The setting is only in `settings.json` (`render_threads`): `"auto"` (left out), `"off"`,
 //! or a number of threads, the audio thread among them. Auto is the physical cores − 2, at
@@ -7,6 +8,7 @@
 //! workers itself, without the limits, for measuring.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The most threads a setting can ask for (auto included).
 pub const MAX_THREADS: usize = 8;
@@ -89,8 +91,23 @@ pub fn workers(setting: RenderThreads, cpus: Cpus) -> usize {
     threads.clamp(1, MAX_THREADS) - 1
 }
 
+/// What [`chosen`] said last, for the engines of exports.
+static CHOSEN: AtomicUsize = AtomicUsize::new(0);
+
+/// The workers an export's engine gets: as many as the playing engine's. 0 until the core
+/// has started.
+pub fn for_export() -> usize {
+    CHOSEN.load(Ordering::Relaxed)
+}
+
 /// The workers of the playing engine, with one log line saying why.
 pub fn chosen(setting: RenderThreads) -> usize {
+    let n = choose(setting);
+    CHOSEN.store(n, Ordering::Relaxed);
+    n
+}
+
+fn choose(setting: RenderThreads) -> usize {
     let cpus = Cpus::of_this_pc();
     #[cfg(feature = "dev-hooks")]
     if let Some(n) = from_env(std::env::var("MELOET_ENGINE_WORKERS").ok().as_deref()) {

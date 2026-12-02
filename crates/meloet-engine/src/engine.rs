@@ -33,6 +33,7 @@ use crate::stream::{STREAM_CHANNELS, StreamReader, StreamWant, want_ring};
 use crate::transport::{Click, ClickSound, Lane, Sequence, TrackSet};
 use meloet_model::{Arp, AutoTarget, Beat, Meter, TICKS_PER_QUARTER, Tempo, TempoMap, Timeline};
 use meloet_plugin::ipc::Transport as PluginTransport;
+use meloet_plugin::ipc::futex::monotonic_ns;
 
 mod arp;
 use arp::ArpPlayer;
@@ -47,6 +48,9 @@ pub use reference::{REFERENCE_GAIN_MAX, REFERENCE_SEAT};
 // round 14 X2
 mod clockout;
 use clockout::{ClockOut, Stretch};
+
+mod sharing;
+use sharing::Sharing;
 
 #[cfg(test)]
 mod job_tests;
@@ -708,6 +712,9 @@ pub struct EngineConfig {
     /// Real-time threads beside the audio thread that render tracks ([`crate::crew`]; at most
     /// [`crate::crew::MOST_WORKERS`]). 0: the audio thread alone, and no thread is started.
     pub workers: usize,
+    /// What priority the workers run at: the audio thread's for a stream, the one they start
+    /// with where nothing is heard while it is made (an export).
+    pub worker_priority: CrewPriority,
 }
 
 impl Default for EngineConfig {
@@ -717,6 +724,7 @@ impl Default for EngineConfig {
             max_frames: 1024,
             max_tracks: 64,
             workers: 0,
+            worker_priority: CrewPriority::RealTime,
         }
     }
 }
@@ -745,6 +753,12 @@ pub struct EngineMeters {
     stream_missing: AtomicU64,
     stretches: AtomicU64,
     track_stretches: AtomicU64,
+    crew_threads: AtomicU32,
+    crew_batches: AtomicU64,
+    crew_woken: AtomicU64,
+    crew_waited_ns: AtomicU64,
+    crew_late: AtomicU64,
+    crew_backoffs: AtomicU64,
     sample_rate: AtomicU32,
     out_delay_us: AtomicU32,
 }
@@ -785,6 +799,12 @@ impl EngineMeters {
             stream_missing: AtomicU64::new(0),
             stretches: AtomicU64::new(0),
             track_stretches: AtomicU64::new(0),
+            crew_threads: AtomicU32::new(1),
+            crew_batches: AtomicU64::new(0),
+            crew_woken: AtomicU64::new(0),
+            crew_waited_ns: AtomicU64::new(0),
+            crew_late: AtomicU64::new(0),
+            crew_backoffs: AtomicU64::new(0),
             sample_rate: AtomicU32::new(config.sample_rate),
             out_delay_us: AtomicU32::new(0),
         }
@@ -914,6 +934,39 @@ impl EngineMeters {
     /// lane).
     pub fn track_stretches(&self) -> u64 {
         self.track_stretches.load(Relaxed)
+    }
+
+    /// The threads the tracks of the last block were rendered on: the audio thread and the
+    /// workers told to take part. 1: the audio thread alone.
+    pub fn crew_threads(&self) -> u32 {
+        self.crew_threads.load(Relaxed)
+    }
+
+    /// The batches of tracks handed to the workers since the engine was made.
+    pub fn crew_batches(&self) -> u64 {
+        self.crew_batches.load(Relaxed)
+    }
+
+    /// The sleeping workers woken for a batch since the engine was made.
+    pub fn crew_woken(&self) -> u64 {
+        self.crew_woken.load(Relaxed)
+    }
+
+    /// How long the audio thread has waited in all for tracks a worker was still rendering
+    /// when it had none left to take itself, in nanoseconds.
+    pub fn crew_waited_ns(&self) -> u64 {
+        self.crew_waited_ns.load(Relaxed)
+    }
+
+    /// The blocks in which that wait was over a tenth of the block.
+    pub fn crew_late(&self) -> u64 {
+        self.crew_late.load(Relaxed)
+    }
+
+    /// How often the engine went back to its audio thread alone for a while, after three
+    /// late blocks within a second.
+    pub fn crew_backoffs(&self) -> u64 {
+        self.crew_backoffs.load(Relaxed)
     }
 
     pub(crate) fn count_xrun(&self) {
@@ -1055,7 +1108,16 @@ struct Track {
     begun: Option<(usize, EffectContext)>,
     /// [`Track::step`] was done for the frame the next stretch begins on.
     stepped: bool,
+    /// The stretch of the song ([`Engine::stretch`]) in which the track last gave its sound
+    /// to the slots that hear it: its key buffer holds that stretch.
+    key_stretch: u64,
 }
+
+// A track is worked on by one thread at a time, but not always by the same one.
+const _: fn() = || {
+    fn sent<T: Send>() {}
+    sent::<Track>();
+};
 
 /// [`EngineCommand::SetFrozen`] of a track.
 struct Frozen {
@@ -1287,6 +1349,7 @@ impl Track {
             cut_count: 0,
             begun: None,
             stepped: false,
+            key_stretch: 0,
         }
     }
 
@@ -2281,8 +2344,19 @@ pub struct Engine {
     /// tests that compare.
     skip_silence: bool,
     /// The workers of [`EngineConfig::workers`], none when it is 0.
-    #[expect(dead_code, reason = "no track is handed to the crew yet")]
-    crew: Option<Crew<()>>,
+    crew: Option<Crew<Scratch>>,
+    /// When they take part.
+    sharing: Sharing,
+    /// How many of them take part in the block being rendered (0: none), and what the
+    /// tracks' work and the wait for workers came to in it so far.
+    sharers: usize,
+    block_work_ns: u64,
+    block_waited_ns: u64,
+    /// The stretches of the song rendered, counted from 1 ([`Track::key_stretch`]).
+    stretch: u64,
+    /// Room for the jobs of one level, and for those of them that stay on the audio thread.
+    batch: Box<[u16]>,
+    pinned: [u16; 2],
 }
 
 impl Engine {
@@ -2293,6 +2367,7 @@ impl Engine {
             max_frames: config.max_frames.max(1),
             max_tracks: config.max_tracks.clamp(1, MAX_TRACKS),
             workers: config.workers.min(MOST_WORKERS),
+            worker_priority: config.worker_priority,
         };
         let meters = Arc::new(EngineMeters::new(&config));
         Engine::assemble(config, meters, Arc::new(PluginBlock::default()))
@@ -2415,8 +2490,18 @@ impl Engine {
             watch_strip: None,
             clock_out: ClockOut::new(clock_out_tx),
             skip_silence: true,
-            crew: (config.workers > 0)
-                .then(|| Crew::new(config.workers, CrewPriority::RealTime, || ())),
+            crew: (config.workers > 0).then(|| {
+                let max_frames = config.max_frames;
+                let scratch = || Scratch::new(max_frames);
+                Crew::new(config.workers, config.worker_priority, scratch)
+            }),
+            sharing: Sharing::new(),
+            sharers: 0,
+            block_work_ns: 0,
+            block_waited_ns: 0,
+            stretch: 0,
+            batch: vec![0; config.max_tracks + 1].into_boxed_slice(),
+            pinned: [0; 2],
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -2444,6 +2529,7 @@ impl Engine {
             plugin_block,
             clock_out: Some(clock_out_rx),
             workers: config.workers,
+            worker_priority: config.worker_priority,
         };
         EngineParts {
             engine,
@@ -2485,6 +2571,31 @@ impl Engine {
     #[doc(hidden)]
     pub fn run_silence(&mut self) {
         self.skip_silence = false;
+    }
+
+    /// The workers take part in every block, however little there is to do: for an engine
+    /// that is not heard while it renders (an export), where a block is as long as its work
+    /// takes, and for tests that compare. Without workers nothing changes.
+    pub fn crew_always(&mut self) {
+        self.sharing.always();
+    }
+
+    /// The workers that can take part now ([`crate::crew::Crew::fit`]).
+    pub fn crew_fit(&self) -> usize {
+        self.crew.as_ref().map_or(0, |crew| crew.fit())
+    }
+
+    /// For tests: the threads of the crew spin or yield for random times at every step of
+    /// handing out the jobs (0 stops it). Only with the `dev-hooks` feature; without it
+    /// nothing happens.
+    #[doc(hidden)]
+    pub fn crew_jitter(&mut self, seed: u64) {
+        #[cfg(feature = "dev-hooks")]
+        if let Some(crew) = self.crew.as_mut() {
+            crew.set_jitter(seed);
+        }
+        #[cfg(not(feature = "dev-hooks"))]
+        let _ = seed;
     }
 
     /// For tests that compare: the tracks' jobs run in the order the tracks are added to the
@@ -2730,6 +2841,9 @@ impl Engine {
         self.aim_streams();
         self.read_midi(timing, u64::MAX);
         self.open_segment(0, timing);
+        let fit = self.crew_fit();
+        self.sharers = (self.sharing).workers(self.block_frame, block_s * 1e9, fit);
+        (self.block_work_ns, self.block_waited_ns) = (0, 0);
         let mut offset = 0;
         for piece in out.chunks_mut(self.max_frames * 2) {
             self.render(piece, offset, timing);
@@ -2737,6 +2851,24 @@ impl Engine {
         }
         self.close_segment(frames);
         self.stream_frame += frames as u64;
+        let done = self.sharing.done(
+            self.block_frame,
+            frames,
+            f64::from(self.sample_rate),
+            self.block_work_ns,
+            self.block_waited_ns,
+        );
+        let meters = &self.meters;
+        (meters.crew_threads).store(1 + self.sharers as u32, Relaxed);
+        if self.block_waited_ns > 0 {
+            (meters.crew_waited_ns).fetch_add(self.block_waited_ns, Relaxed);
+        }
+        if done.late {
+            meters.crew_late.fetch_add(1, Relaxed);
+        }
+        if done.backed_off {
+            meters.crew_backoffs.fetch_add(1, Relaxed);
+        }
 
         if block_s > 0.0 {
             let load = began.elapsed().as_secs_f64() / block_s * 1000.0;
@@ -4300,64 +4432,113 @@ impl Engine {
                 self.clock_stretch(heard_us, us_per_frame, to - from);
             }
             let ramp = ramp_frames(self.sample_rate);
-            let Scratch {
-                bufs,
-                stream,
-                ticks,
-            } = &mut self.scratch;
-            let mut job = Job {
-                bufs,
+            self.stretch += 1;
+            let sharers = match self.jobs_in_order {
+                true => 0,
+                false => self.sharers,
+            };
+            let work_ns = AtomicU64::new(0);
+            let facts = Facts {
                 fade_frames: fade,
                 ramp_frames: ramp,
                 clock: self.transport.now(),
-                ticks: &mut *ticks,
                 input: &self.input_bus,
                 input_live: self.input_live && self.input.is_some(),
-                stream: StreamCtx {
-                    buf: stream,
-                    now: None,
-                    fade,
-                    ramp,
-                },
                 missing: &self.meters.stream_missing,
                 ctx,
-                span: from..to,
+                span: (from, to),
                 playback_us: timing.playback_us as f64,
                 offset,
                 sample_rate: self.sample_rate,
                 ear: self.ear,
-                keys: &mut self.keys,
-                written: TrackSet::default(),
-                key_sources: self.key_sources,
+                tracks: Seats::new(&mut self.tracks),
+                keys: KeyBufs::new(&mut self.keys),
+                stretch: self.stretch,
+                key_sources: &self.key_sources,
                 key_silence: &self.key_silence,
                 places: &self.places,
+                levels: &self.levels,
                 skip_silence: self.skip_silence,
+                meters: &self.meters,
+                // The one strip that is compared and the one that is watched write to rings
+                // only one strip of the engine may write to.
+                listen: ListenSeat::new(&mut self.listen),
+                listens: [self.listen_strip, self.watch_strip],
+                // Shared out, the work is the sum of what each thread says of its jobs.
+                work_ns: (sharers > 0).then_some(&work_ns),
             };
+            let high = self.high;
             // Every instrument that renders in another process starts on its first stretch
             // now, so that all of them work at the same time while the jobs run.
-            for (i, track) in in_use(&mut self.tracks, self.high) {
-                job.begin(track, i, true);
+            for i in (0..high).chain([audition]) {
+                // SAFETY: no job runs now, and nothing else holds a track.
+                let track = unsafe { facts.tracks.get_mut(i) };
+                facts.job(&mut self.scratch).begin(track, i, true);
             }
-            job.begin(&mut self.sample, usize::MAX, false);
-            // The one strip that is compared and the one that is watched write to rings
-            // only one strip of the engine may write to.
-            let pinned = [self.listen_strip, self.watch_strip];
+            (facts.job(&mut self.scratch)).begin(&mut self.sample, usize::MAX, false);
+            let began = monotonic_ns();
             let jobs = match self.jobs_in_order {
                 true => &self.order,
                 false => &self.job_order,
             };
-            for &i in jobs.iter() {
-                if i < self.high || i == audition {
-                    let listen = pinned
-                        .contains(&Some(MixStrip::Track(i)))
-                        .then_some(&mut self.listen);
-                    let meter = self.meters.tracks.get(i);
-                    job.run(&mut self.tracks[i], meter, i, true, listen);
+            let deadline_ns = self.plugin_block.deadline_ns();
+            let mut next = 0;
+            while next < jobs.len() {
+                // The jobs of one level, which need nothing of each other.
+                let level = self.levels[jobs[next]];
+                let (mut count, mut pins) = (0, 0);
+                while next < jobs.len() && self.levels[jobs[next]] == level {
+                    let i = jobs[next];
+                    next += 1;
+                    if i >= high && i != audition {
+                        continue;
+                    }
+                    if facts.listens(i) {
+                        self.pinned[pins] = i as u16;
+                        pins += 1;
+                    } else {
+                        self.batch[count] = i as u16;
+                        count += 1;
+                    }
+                    if self.jobs_in_order {
+                        break;
+                    }
+                }
+                let (batch, pinned) = (&self.batch[..count], &self.pinned[..pins]);
+                match self.crew.as_mut() {
+                    Some(crew) if sharers > 0 && count > 0 && count + pins > 1 => {
+                        // The audio thread takes jobs too: one worker less than jobs, unless
+                        // it has its own to do first.
+                        let wake = sharers.min(count - usize::from(pins == 0));
+                        let work = |i: usize, scratch: &mut Scratch| facts.work(i, scratch);
+                        let own = &mut self.scratch;
+                        let ran = crew.run(batch, pinned, wake, own, deadline_ns, &work);
+                        self.block_waited_ns += ran.waited_ns;
+                        self.meters.crew_batches.fetch_add(1, Relaxed);
+                        if ran.woken > 0 {
+                            (self.meters.crew_woken).fetch_add(ran.woken as u64, Relaxed);
+                        }
+                    }
+                    _ => {
+                        for &i in pinned.iter().chain(batch) {
+                            facts.work(usize::from(i), &mut self.scratch);
+                        }
+                    }
                 }
             }
-            job.run(&mut self.sample, None, usize::MAX, false, None);
+            self.block_work_ns += match facts.work_ns {
+                Some(work_ns) => work_ns.load(Relaxed),
+                None => monotonic_ns() - began,
+            };
+            (facts.job(&mut self.scratch)).run(&mut self.sample, None, usize::MAX, false, None);
             let now = self.transport.now().stream_now(0);
-            self.reference.render(from, to, now, &mut job.stream);
+            let mut stream = StreamCtx {
+                buf: &mut self.scratch.stream,
+                now: None,
+                fade,
+                ramp,
+            };
+            self.reference.render(from, to, now, &mut stream);
             let [master_l, master_r] = &mut self.sums;
             let mut merge = Merge {
                 retired: &mut self.retired,
@@ -4367,7 +4548,7 @@ impl Engine {
                 fade_frames: fade,
                 ramp_frames: ramp,
                 clock: self.transport.now(),
-                ticks: &mut *ticks,
+                ticks: &mut self.scratch.ticks,
                 master_l: &mut master_l[..frames],
                 master_r: &mut master_r[..frames],
                 returns: Sent {
@@ -4851,6 +5032,226 @@ fn mix_ticks(ticks: &mut [f64], now: Now, frames: usize) {
     }
 }
 
+/// The tracks of the engine, for the jobs of a stretch of the song: each job works on its
+/// own track, on whatever thread, and no reference to the tracks as a whole is held meanwhile.
+#[derive(Clone, Copy)]
+struct Seats<'a> {
+    tracks: *mut Track,
+    len: usize,
+    held: std::marker::PhantomData<&'a mut [Track]>,
+}
+
+// SAFETY: a `Track` is `Send`; whoever calls `get_mut` or `key_stretch` answers for no two
+// threads reaching the same track at once.
+unsafe impl Send for Seats<'_> {}
+// SAFETY: as above.
+unsafe impl Sync for Seats<'_> {}
+
+impl<'a> Seats<'a> {
+    fn new(tracks: &'a mut [Track]) -> Seats<'a> {
+        Seats {
+            tracks: tracks.as_mut_ptr(),
+            len: tracks.len(),
+            held: std::marker::PhantomData,
+        }
+    }
+
+    /// # Safety
+    ///
+    /// `index` is below the number of tracks, and nothing else reads or writes that track
+    /// while the reference lives.
+    unsafe fn get_mut(&self, index: usize) -> &'a mut Track {
+        debug_assert!(index < self.len);
+        // SAFETY: inside the slice `new` was given, which is borrowed for `'a`; the caller
+        // answers for the track being reached by nobody else.
+        unsafe { &mut *self.tracks.add(index) }
+    }
+
+    /// [`Track::key_stretch`] of track `index`; 0 for a track there is not.
+    ///
+    /// # Safety
+    ///
+    /// Nothing writes that track now.
+    unsafe fn key_stretch(&self, index: usize) -> u64 {
+        if index >= self.len {
+            return 0;
+        }
+        // SAFETY: inside the slice; a read of one field, which nobody writes now.
+        unsafe { (*self.tracks.add(index)).key_stretch }
+    }
+}
+
+/// The key buffers of the tracks ([`Engine::keys`]), reached one track at a time as
+/// [`Seats`] are.
+#[derive(Clone, Copy)]
+struct KeyBufs<'a> {
+    bufs: *mut [Box<[f32]>; 2],
+    len: usize,
+    held: std::marker::PhantomData<&'a mut [[Box<[f32]>; 2]]>,
+}
+
+// SAFETY: buffers of numbers; whoever calls `get` or `get_mut` answers for no thread writing
+// a buffer another one reaches.
+unsafe impl Send for KeyBufs<'_> {}
+// SAFETY: as above.
+unsafe impl Sync for KeyBufs<'_> {}
+
+impl<'a> KeyBufs<'a> {
+    fn new(bufs: &'a mut [[Box<[f32]>; 2]]) -> KeyBufs<'a> {
+        KeyBufs {
+            bufs: bufs.as_mut_ptr(),
+            len: bufs.len(),
+            held: std::marker::PhantomData,
+        }
+    }
+
+    /// # Safety
+    ///
+    /// Nothing writes the buffers of track `index` while the reference lives.
+    unsafe fn get(&self, index: usize) -> Option<&'a [Box<[f32]>; 2]> {
+        // SAFETY: inside the slice `new` was given; the caller answers for the rest.
+        (index < self.len).then(|| unsafe { &*self.bufs.add(index) })
+    }
+
+    /// # Safety
+    ///
+    /// Nothing else reads or writes the buffers of track `index` while the reference lives.
+    unsafe fn get_mut(&self, index: usize) -> Option<&'a mut [Box<[f32]>; 2]> {
+        // SAFETY: as `get`.
+        (index < self.len).then(|| unsafe { &mut *self.bufs.add(index) })
+    }
+}
+
+/// The rings for listening, for the jobs of the strips that write to them.
+#[derive(Clone, Copy)]
+struct ListenSeat<'a> {
+    aid: *mut ListenAid,
+    held: std::marker::PhantomData<&'a mut ListenAid>,
+}
+
+// SAFETY: only the audio thread calls `get`, for the jobs that stay on it.
+unsafe impl Send for ListenSeat<'_> {}
+// SAFETY: as above.
+unsafe impl Sync for ListenSeat<'_> {}
+
+impl<'a> ListenSeat<'a> {
+    fn new(aid: &'a mut ListenAid) -> ListenSeat<'a> {
+        ListenSeat {
+            aid,
+            held: std::marker::PhantomData,
+        }
+    }
+
+    /// # Safety
+    ///
+    /// On the audio thread, with no other reference from here alive.
+    unsafe fn get(&self) -> &'a mut ListenAid {
+        // SAFETY: the `ListenAid` `new` was given, borrowed for `'a`; the caller answers for
+        // this being the only reference.
+        unsafe { &mut *self.aid }
+    }
+}
+
+/// What the jobs of a stretch of the song share, on whatever thread they run. Nothing of it
+/// changes while they run, but what each job reaches through `tracks` and `keys`.
+///
+/// What makes that sound: a job writes only its own track, its own track's key buffers and
+/// the scratch of the thread it runs on. It reads the key buffers and the `key_stretch` of a
+/// track only if that track is of a lower level, whose jobs have all ended before the jobs of
+/// this level begin ([`Engine::levels`]). The audio thread reaches no track and no key buffer
+/// from the first batch of the stretch to the end of the last, except as a job.
+#[derive(Clone, Copy)]
+struct Facts<'a> {
+    fade_frames: u32,
+    ramp_frames: u32,
+    clock: Now<'a>,
+    input: &'a [Box<[f32]>; MAX_INPUT_CHANNELS],
+    input_live: bool,
+    missing: &'a AtomicU64,
+    ctx: EffectContext,
+    span: (usize, usize),
+    playback_us: f64,
+    offset: usize,
+    sample_rate: f32,
+    ear: u32,
+    tracks: Seats<'a>,
+    keys: KeyBufs<'a>,
+    stretch: u64,
+    key_sources: &'a TrackSet,
+    key_silence: &'a [f32],
+    places: &'a [u16],
+    levels: &'a [u16],
+    skip_silence: bool,
+    meters: &'a EngineMeters,
+    listen: ListenSeat<'a>,
+    /// The strips that write to the rings for listening: their jobs stay on the audio
+    /// thread.
+    listens: [Option<MixStrip>; 2],
+    /// Where each job adds how long it took, when the work is shared out.
+    work_ns: Option<&'a AtomicU64>,
+}
+
+impl<'a> Facts<'a> {
+    /// The job of a track of this stretch on the thread `scratch` belongs to.
+    fn job<'s>(&self, scratch: &'s mut Scratch) -> Job<'s>
+    where
+        'a: 's,
+    {
+        Job {
+            bufs: &mut scratch.bufs,
+            fade_frames: self.fade_frames,
+            ramp_frames: self.ramp_frames,
+            clock: self.clock,
+            ticks: &mut scratch.ticks,
+            input: self.input,
+            input_live: self.input_live,
+            stream: StreamCtx {
+                buf: &mut scratch.stream,
+                now: None,
+                fade: self.fade_frames,
+                ramp: self.ramp_frames,
+            },
+            missing: self.missing,
+            ctx: self.ctx,
+            span: self.span.0..self.span.1,
+            playback_us: self.playback_us,
+            offset: self.offset,
+            sample_rate: self.sample_rate,
+            ear: self.ear,
+            keys: self.keys,
+            tracks: self.tracks,
+            stretch: self.stretch,
+            key_sources: self.key_sources,
+            key_silence: self.key_silence,
+            places: self.places,
+            levels: self.levels,
+            skip_silence: self.skip_silence,
+        }
+    }
+
+    /// The strip of track `index` writes to a ring for listening.
+    fn listens(&self, index: usize) -> bool {
+        self.listens.contains(&Some(MixStrip::Track(index)))
+    }
+
+    /// The job of track `index`, with the scratch of the thread this runs on. Each track of
+    /// a batch once, and a track that [`Facts::listens`] on the audio thread only.
+    fn work(&self, index: usize, scratch: &mut Scratch) {
+        let began = self.work_ns.map(|_| monotonic_ns());
+        // SAFETY: a track is in one batch at a time and is handed out once in it, so this
+        // is the only thread on the track; the audio thread stays away from the tracks while
+        // jobs run.
+        let track = unsafe { self.tracks.get_mut(index) };
+        // SAFETY: the tracks that listen are kept on the audio thread, one after another.
+        let listen = (self.listens(index)).then(|| unsafe { self.listen.get() });
+        let meter = self.meters.tracks.get(index);
+        self.job(scratch).run(track, meter, index, true, listen);
+        if let (Some(work_ns), Some(began)) = (self.work_ns, began) {
+            work_ns.fetch_add(monotonic_ns() - began, Relaxed);
+        }
+    }
+}
+
 /// One stretch of the song in the piece (between two points that cut it for every track),
 /// and what it takes to render a track over it into the track's own buffers. The track is
 /// cut into its own stretches inside it, at its notes and its mute lane. A job writes to its track, to this scratch and to the keys of its track, and
@@ -4880,14 +5281,18 @@ struct Job<'a> {
     sample_rate: f32,
     ear: u32,
     /// Each track after its fader over the piece, for the slots that hear it
-    /// ([`EngineCommand::SetKey`]), and the tracks that have given theirs in this stretch:
-    /// theirs holds the whole stretch once their job is done, zeros where they were silent.
-    keys: &'a mut [[Box<[f32]>; 2]],
-    written: TrackSet,
-    key_sources: TrackSet,
+    /// ([`EngineCommand::SetKey`]). A track that has given its sound in this stretch of the
+    /// song says so ([`Track::key_stretch`] is `stretch`): its buffer holds the whole stretch
+    /// once its job is done, zeros where it was silent.
+    keys: KeyBufs<'a>,
+    tracks: Seats<'a>,
+    stretch: u64,
+    key_sources: &'a TrackSet,
     key_silence: &'a [f32],
-    /// [`Engine::places`]: a slot hears only a track that comes before its own.
+    /// [`Engine::places`] and [`Engine::levels`]: a slot hears only a track that comes
+    /// before its own, whose job is of a lower level and has ended.
     places: &'a [u16],
+    levels: &'a [u16],
     /// [`Engine::skip_silence`].
     skip_silence: bool,
 }
@@ -4997,8 +5402,10 @@ impl Job<'_> {
             // The slots that hear the track hear the whole stretch of the song: zeros where
             // it gave nothing, once it has given something (see also in `render`).
             if matches!(cut, Cut::Absent | Cut::NotFinite)
-                && self.written.contains(index)
-                && let Some([key_l, key_r]) = self.keys.get_mut(index)
+                && track.key_stretch == self.stretch
+                // SAFETY: the buffers of the job's own track, which no other job writes and
+                // none of this level reads.
+                && let Some([key_l, key_r]) = (unsafe { self.keys.get_mut(index) })
             {
                 key_l[at..to].fill(0.0);
                 key_r[at..to].fill(0.0);
@@ -5105,13 +5512,23 @@ impl Job<'_> {
 
         // A slot hears a track that has given its sound in this stretch of the song and comes
         // before this one in the order of the tracks; any other is silence to it.
-        let mut heard = TrackSet::EMPTY;
-        if let Some(&me) = self.places.get(index) {
+        let mut heard = [(usize::MAX, [self.key_silence; 2]); INSERT_SLOTS];
+        let mut hears = 0;
+        if let (Some(&me), Some(&level)) = (self.places.get(index), self.levels.get(index)) {
             for source in track.strip.keys() {
-                if self.written.contains(source)
-                    && self.places.get(source).is_some_and(|place| *place < me)
-                {
-                    heard.insert(source);
+                let before = self.places.get(source).is_some_and(|place| *place < me)
+                    && self.levels.get(source).is_some_and(|below| *below < level);
+                if !before || heard[..hears].iter().any(|(known, _)| *known == source) {
+                    continue;
+                }
+                // SAFETY: the job of a track of a lower level ended before the jobs of this
+                // level began, and nothing writes that track or its key buffers until this
+                // stretch of the song is done.
+                let given = unsafe { self.tracks.key_stretch(source) } == self.stretch;
+                // SAFETY: as above.
+                if let (true, Some([left, right])) = (given, unsafe { self.keys.get(source) }) {
+                    heard[hears] = (source, [&left[..], &right[..]]);
+                    hears += 1;
                 }
             }
         }
@@ -5125,8 +5542,7 @@ impl Job<'_> {
             ctx,
             fade_frames: self.fade_frames,
             keys: Keys {
-                bufs: &*self.keys,
-                written: heard,
+                heard: &heard[..hears],
                 silence: self.key_silence,
                 from: span.start,
             },
@@ -5192,19 +5608,22 @@ impl Job<'_> {
         }
         // A track that gave nothing is heard by the slots as silence.
         if self.key_sources.contains(index)
-            && let Some([key_l, key_r]) = self.keys.get_mut(index)
+            // SAFETY: the buffers of the job's own track, which no other job writes and none
+            // of this level reads.
+            && let Some([key_l, key_r]) = (unsafe { self.keys.get_mut(index) })
         {
+            let given = track.key_stretch == self.stretch;
             if quiet {
-                if self.written.contains(index) {
+                if given {
                     key_l[span.clone()].fill(0.0);
                     key_r[span.clone()].fill(0.0);
                 }
             } else {
-                if !self.written.contains(index) {
+                if !given {
                     // What came before in this stretch of the song was silence.
                     key_l[self.span.start..span.start].fill(0.0);
                     key_r[self.span.start..span.start].fill(0.0);
-                    self.written.insert(index);
+                    track.key_stretch = self.stretch;
                 }
                 key_l[span.clone()].copy_from_slice(left);
                 key_r[span.clone()].copy_from_slice(right);
@@ -5513,8 +5932,10 @@ pub struct EngineHandle {
     plugin_block: Arc<PluginBlock>,
     // round 14 X2
     clock_out: Option<OutsideReader>,
-    /// [`EngineConfig::workers`], for [`EngineHandle::rebuild`].
+    /// [`EngineConfig::workers`] and [`EngineConfig::worker_priority`], for
+    /// [`EngineHandle::rebuild`].
     workers: usize,
+    worker_priority: CrewPriority,
 }
 
 // A command that does not fit is given back whole, to be sent again. Boxing the large ones (a
@@ -5858,6 +6279,7 @@ impl EngineHandle {
             max_frames: self.max_frames,
             max_tracks: self.meters.track_count(),
             workers: self.workers,
+            worker_priority: self.worker_priority,
         };
         let mut parts = Engine::assemble(config, self.meters.clone(), self.plugin_block.clone());
         // The new engine has map 0 again, but the numbers given out go on: a reader that

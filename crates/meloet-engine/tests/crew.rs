@@ -11,7 +11,7 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use meloet_engine::crew::{Asleep, Crew, CrewPriority, Ran};
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 
 struct Scratch {
     owner: Option<ThreadId>,

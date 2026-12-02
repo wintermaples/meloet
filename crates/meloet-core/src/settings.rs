@@ -1,7 +1,5 @@
 //! What is kept between runs: `settings.json` in the config directory.
 
-use std::ffi::OsString;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use meloet_model::BuiltinInstrument;
@@ -488,20 +486,13 @@ fn scale_from_disk(scale: u16) -> u16 {
     }
 }
 
-/// `$MELOET_CONFIG_DIR`, else `$XDG_CONFIG_HOME/meloet`, else `$HOME/.config/meloet`.
+/// `$MELOET_CONFIG_DIR`, else meloet's config folder ([`meloet_os::dirs::config_dir`]).
 pub fn config_dir() -> Option<PathBuf> {
-    config_dir_from(|name| std::env::var_os(name))
-}
-
-fn config_dir_from(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     #[cfg(feature = "dev-hooks")]
-    if let Some(dir) = set("MELOET_CONFIG_DIR") {
-        return Some(dir);
+    if let Some(dir) = std::env::var_os("MELOET_CONFIG_DIR").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(dir));
     }
-    set("XDG_CONFIG_HOME")
-        .map(|dir| dir.join("meloet"))
-        .or_else(|| set("HOME").map(|dir| dir.join(".config").join("meloet")))
+    meloet_os::dirs::config_dir()
 }
 
 /// The fields of the file. One that does not read (another type) is left out, so that it
@@ -628,13 +619,7 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_disk(settings)).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 /// The fields as the file has them, `version` among them.
@@ -797,7 +782,7 @@ fn sweep_temp_dirs() {
             .and_then(|rest| rest.split('-').next())
             .and_then(|pid| pid.parse::<u32>().ok());
         if let Some(pid) = pid
-            && !Path::new(&format!("/proc/{pid}")).exists()
+            && meloet_os::process::is_gone(pid)
         {
             let _ = std::fs::remove_dir_all(entry.path());
         }
@@ -1297,34 +1282,5 @@ mod tests {
 
         std::fs::write(dir.join("settings.json"), r#"{"version":1,"output":7}"#).unwrap();
         assert_eq!(load(&dir), Settings::default());
-    }
-
-    #[test]
-    fn config_dir_order() {
-        let env = |pairs: &'static [(&'static str, &'static str)]| {
-            move |name: &str| {
-                pairs
-                    .iter()
-                    .find(|(k, _)| *k == name)
-                    .map(|(_, v)| OsString::from(v))
-            }
-        };
-        assert_eq!(
-            config_dir_from(env(&[
-                ("MELOET_CONFIG_DIR", "/t"),
-                ("XDG_CONFIG_HOME", "/x"),
-                ("HOME", "/h")
-            ])),
-            Some(PathBuf::from("/t"))
-        );
-        assert_eq!(
-            config_dir_from(env(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/h")])),
-            Some(PathBuf::from("/x/meloet"))
-        );
-        assert_eq!(
-            config_dir_from(env(&[("XDG_CONFIG_HOME", ""), ("HOME", "/h")])),
-            Some(PathBuf::from("/h/.config/meloet"))
-        );
-        assert_eq!(config_dir_from(env(&[])), None);
     }
 }

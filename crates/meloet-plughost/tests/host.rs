@@ -11,7 +11,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use common::{FAKE, GEOMETRY, Host, Killed, PATIENT_NS, block, exe, note_on, peak};
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, HANG_MS, Mapping, ToPlugin};
 use meloet_plugin::wire::{
     FromHost, KeyName, LoadedPlugin, Notice, OutputSettings, ParamNow, Reply, Request, ScanOutput,

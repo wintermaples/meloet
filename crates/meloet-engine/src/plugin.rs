@@ -39,7 +39,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, FromPlugin, ToPlugin, Transport, block_flags};
 
 use crate::crew::Asleep;

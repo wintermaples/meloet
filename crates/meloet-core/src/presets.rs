@@ -8,7 +8,6 @@
 //! it when the preset is used. An effect this meloet does not know is written back as it was
 //! read.
 
-use std::io::Write;
 use std::path::Path;
 
 use meloet_model::effects::EffectKind;
@@ -197,13 +196,7 @@ pub fn save(dir: &Path, presets: &UserPresets) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_value(presets)?).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 /// The file's content, `version` among it.

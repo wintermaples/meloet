@@ -269,14 +269,5 @@ impl std::error::Error for MidiError {
     }
 }
 
-/// CLOCK_MONOTONIC in microseconds. The same clock the audio side uses for its timestamps.
-pub fn monotonic_us() -> u64 {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `ts` is a valid timespec to write into. CLOCK_MONOTONIC always exists on Linux, so
-    // the call cannot fail.
-    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
-    ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1_000
-}
+/// meloet's one clock in microseconds. The same clock the audio side uses for its timestamps.
+pub use meloet_os::clock::monotonic_us;

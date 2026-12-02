@@ -2,7 +2,6 @@
 //! folder (the AI link's `list_songs`, and 「最近ひらいた曲 ▸」 of the File menu). Not part of a
 //! song, and no step.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -59,13 +58,7 @@ pub fn save(dir: &Path, songs: &[PathBuf]) -> std::io::Result<()> {
     let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 #[cfg(test)]

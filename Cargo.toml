@@ -18,6 +18,7 @@ meloet-sound = { path = "crates/meloet-sound" }
 meloet-core = { path = "crates/meloet-core" }
 meloet-ai = { path = "crates/meloet-ai" }
 meloet-plugin = { path = "crates/meloet-plugin" }
+meloet-os = { path = "crates/meloet-os" }
 meloet-stretch = { path = "crates/meloet-stretch" }
 # The `=` pins are the versions the audio and plugin paths were measured with; raise them only after measuring again.
 alsa = "=0.11.0"

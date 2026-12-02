@@ -341,6 +341,8 @@ pub struct Saved {
 /// Writes `bytes` as `path`: a new file, or with `overwrite` in place of the file there,
 /// whole or not at all.
 fn write(path: &Path, bytes: &[u8], overwrite: bool) -> std::io::Result<()> {
+    let folder = path.parent().filter(|d| !d.as_os_str().is_empty());
+    let folder = folder.unwrap_or(Path::new("."));
     if !overwrite {
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -348,7 +350,8 @@ fn write(path: &Path, bytes: &[u8], overwrite: bool) -> std::io::Result<()> {
             .mode(0o644)
             .open(path)?;
         file.write_all(bytes)?;
-        return file.sync_all();
+        file.sync_all()?;
+        return meloet_os::fs::sync_dir(folder);
     }
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let temp = path.with_file_name(format!(".{name}.{}.part", std::process::id()));
@@ -365,7 +368,8 @@ fn write(path: &Path, bytes: &[u8], overwrite: bool) -> std::io::Result<()> {
     if written.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
-    written
+    written?;
+    meloet_os::fs::sync_dir(folder)
 }
 
 /// Writes meloet's state `state` of the plugin as the person's preset `name` (in the folder

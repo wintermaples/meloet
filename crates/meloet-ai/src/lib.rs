@@ -136,9 +136,7 @@ pub struct Options {
 impl Options {
     pub fn from_env() -> Options {
         Options {
-            runtime_dir: std::env::var_os("XDG_RUNTIME_DIR")
-                .filter(|d| !d.is_empty())
-                .map(PathBuf::from),
+            runtime_dir: meloet_os::dirs::runtime_dir(),
             expect_uid: port::my_uid(),
             temp_dir: std::env::temp_dir(),
             presets: PresetDirs::from_env(),

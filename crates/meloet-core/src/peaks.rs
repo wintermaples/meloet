@@ -33,10 +33,10 @@ const LEVELS: usize = PEAK_LEVELS.len();
 /// How many peaks of a level make one of the next.
 const FAN: u32 = 4;
 
-/// Where the peaks are kept: `$XDG_CACHE_HOME/meloet/peaks`. `None` when the PC has no
+/// Where the peaks are kept: `peaks` in meloet's cache folder. `None` when the PC has no
 /// place for caches.
 pub fn peaks_dir() -> Option<PathBuf> {
-    dirs::cache_dir().map(|d| d.join("meloet").join("peaks"))
+    Some(meloet_os::dirs::cache_dir()?.join("peaks"))
 }
 
 /// The peaks file of the audio with this `uid` (`AudioSource::uid`), in `dir`.

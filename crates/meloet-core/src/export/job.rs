@@ -335,10 +335,10 @@ fn go(
         false => target.path.parent().unwrap_or(Path::new(".")),
     };
     let short_there = (!outfolder::same_disk(&setup.work, place))
-        .then(|| outfolder::short_mb(need, outfolder::free_bytes(place)))
+        .then(|| outfolder::short_mb(need, meloet_os::fs::free_bytes(place)))
         .flatten();
     if let Some(need_mb) =
-        outfolder::short_mb(need, outfolder::free_bytes(&setup.work)).max(short_there)
+        outfolder::short_mb(need, meloet_os::fs::free_bytes(&setup.work)).max(short_there)
     {
         return Err(Ended::Failed(ExportFailure::NoRoom { need_mb }));
     }
@@ -421,7 +421,7 @@ fn into_folder(
     })?;
     // Where the work folder is: beside the folder, on its disk.
     let place = made.target().parent().unwrap_or(Path::new("."));
-    if let Some(need_mb) = outfolder::short_mb(need, outfolder::free_bytes(place)) {
+    if let Some(need_mb) = outfolder::short_mb(need, meloet_os::fs::free_bytes(place)) {
         return Err(Ended::Failed(ExportFailure::NoRoom { need_mb }));
     }
     let mut taken = Vec::new();
@@ -545,7 +545,7 @@ pub(crate) fn passes_bytes(job: &ExportJob) -> u64 {
 /// Room in the work place for [`passes_bytes`], looked at before anything is rendered.
 fn room_for_passes(setup: &Setup) -> Result<(), Ended> {
     let need = passes_bytes(&setup.job);
-    match outfolder::short_mb(need, outfolder::free_bytes(&setup.work)) {
+    match outfolder::short_mb(need, meloet_os::fs::free_bytes(&setup.work)) {
         Some(need_mb) => Err(Ended::Failed(ExportFailure::NoRoom { need_mb })),
         None => Ok(()),
     }
@@ -1364,9 +1364,7 @@ fn convert(
 }
 
 fn sync_dir(dir: &Path) {
-    if let Ok(dir) = fs::File::open(dir) {
-        let _ = dir.sync_all();
-    }
+    let _ = meloet_os::fs::sync_dir(dir);
 }
 
 /// Moves a finished file, which is on the disk, to where the person wants it: at no time

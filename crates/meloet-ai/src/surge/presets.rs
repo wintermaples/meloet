@@ -420,7 +420,8 @@ fn write_new(folder: &Path, file: &Path, bytes: &[u8], overwrite: bool) -> std::
     if written.is_err() || !overwrite {
         let _ = std::fs::remove_file(&temp);
     }
-    written
+    written?;
+    meloet_os::fs::sync_dir(folder)
 }
 
 #[cfg(test)]

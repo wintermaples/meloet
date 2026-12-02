@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
-use std::fs::{self, File};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -21,6 +21,7 @@ use meloet_model::{
     ScaleMode, Session, Sf2Ref, Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint,
     TickRange, Timeline, Track, TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
 };
+use meloet_os::fs::{sync_dir, write_synced};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -2456,7 +2457,7 @@ pub fn songs_dir() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("MELOET_SONGS_DIR").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(dir));
     }
-    dirs::audio_dir().or_else(|| dirs::home_dir().map(|h| h.join("Music")))
+    meloet_os::dirs::music_dir().or_else(|| meloet_os::dirs::home_dir().map(|h| h.join("Music")))
 }
 
 /// `<name>.meloet.prev`: the file as it was before the last save.
@@ -2592,23 +2593,6 @@ fn folder_name(song: &str) -> String {
     } else {
         name.to_owned()
     }
-}
-
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
-/// The renames in `dir` reach the disk. Windows has no way to open a folder for this.
-#[cfg(unix)]
-pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
-    File::open(dir)?.sync_all()
-}
-
-#[cfg(not(unix))]
-pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
-    Ok(())
 }
 
 mod chords;

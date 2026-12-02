@@ -480,7 +480,7 @@ fn sequence_along(
             assert!(engine.push_event(note_on(48)));
         }
         engine.submit();
-        assert!(engine.wait(meloet_plugin::ipc::futex::monotonic_ns() + common::PATIENT_NS));
+        assert!(engine.wait(meloet_os::clock::monotonic_ns() + common::PATIENT_NS));
         let mut left = [0.0f32; 256];
         engine.read_output(0, &mut left);
         let edges: Vec<f32> = left.windows(2).map(|w| w[1] - w[0]).collect();

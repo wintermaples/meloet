@@ -19,9 +19,9 @@ use meloet_engine::{
     MixStrip, PLUGIN_WAIT_SHARE, PlaceholderSynth, PluginEffect, PluginInstrument, PluginSlot,
     PluginWatch, Sequence, SequenceEvent,
 };
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::PluginKey;
 use meloet_plugin::ipc::Geometry;
-use meloet_plugin::ipc::futex::monotonic_ns;
 
 const FRAMES: usize = 256;
 const BLOCK_NS: u64 = 5_333_333;

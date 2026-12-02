@@ -147,7 +147,7 @@ fn the_room_short_keeps_the_spare() {
         Some(1)
     );
     assert_eq!(short_mb(10 * mib, Some(0)), Some(256 + 10));
-    assert!(free_bytes(&temp_dir("folder-room").join("not/yet")).is_some());
+    assert!(meloet_os::fs::free_bytes(&temp_dir("folder-room").join("not/yet")).is_some());
     let root = temp_dir("folder-disk");
     assert!(same_disk(&root, &root.join("not/yet")));
 }

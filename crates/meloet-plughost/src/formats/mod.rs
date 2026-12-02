@@ -275,7 +275,7 @@ pub trait Controller {
 /// CLOCK_MONOTONIC in microseconds: the clock of meloet's engine, so meloet can place what
 /// the person did in a window in the song (docs/architecture.md 21-9).
 pub fn now_us() -> u64 {
-    meloet_plugin::ipc::futex::monotonic_ns() / 1000
+    meloet_os::clock::monotonic_ns() / 1000
 }
 
 /// A text as a person types it, with the digits, signs and point of the wide Japanese forms

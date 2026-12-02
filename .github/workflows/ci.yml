@@ -82,3 +82,24 @@ jobs:
 
       - name: scripts/check-all.sh
         run: scripts/check-all.sh
+
+  # The crates that already build for Windows (meloet-os and what needs no OS).
+  windows-check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target x86_64-pc-windows-msvc
+          rustup default "$RUST_VERSION"
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo check
+        run: cargo check --locked --target x86_64-pc-windows-msvc -p meloet-os -p meloet-model -p meloet-protocol

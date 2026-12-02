@@ -19,14 +19,13 @@ use sha2::{Digest, Sha256};
 use crate::instruments::Samples;
 use crate::sfzstore::{self, SfzInfo};
 
-/// `$MELOET_SF2_DIR` (for tests), else `meloet/sf2` in the user's data folder
-/// (`$XDG_DATA_HOME`, usually `~/.local/share`).
+/// `$MELOET_SF2_DIR` (for tests), else `sf2` in meloet's data folder.
 pub fn dir() -> Option<PathBuf> {
     #[cfg(feature = "dev-hooks")]
     if let Some(dir) = std::env::var_os("MELOET_SF2_DIR").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(dir));
     }
-    dirs::data_dir().map(|d| d.join("meloet").join("sf2"))
+    Some(meloet_os::dirs::data_dir()?.join("sf2"))
 }
 
 /// One preset of a file, as the shelf and the tracks need it.
@@ -203,8 +202,7 @@ pub fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
         std::fs::rename(&temporary, &target)?;
         // Without the note the hash is only not known at the next start.
         let _ = std::fs::write(&note, format!("{sha256} {len}\n"));
-        #[cfg(unix)]
-        std::fs::File::open(dir)?.sync_all()?;
+        meloet_os::fs::sync_dir(dir)?;
         Ok(sha256)
     })();
     match copied {

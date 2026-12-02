@@ -635,7 +635,7 @@ impl Side {
         }
         let peaks = files.iter().map(|f| f.peaks.clone()).collect();
         if let Some(dir) = job.files.first().and_then(|f| f.path.parent()) {
-            File::open(dir)?.sync_all()?;
+            meloet_os::fs::sync_dir(dir)?;
         }
         self.job = Some(Job {
             files,
@@ -1206,18 +1206,8 @@ pub fn write_note(state_dir: &Path, note: &RecNote) -> io::Result<()> {
     let path = state_dir.join(REC_NOTE);
     let dir = path.parent().expect("under work/");
     fs::create_dir_all(dir)?;
-    let fresh = dir.join(".rec.json.new");
-    let result = (|| {
-        let mut file = File::create(&fresh)?;
-        file.write_all(&serde_json::to_vec(note).map_err(io::Error::other)?)?;
-        file.sync_all()?;
-        fs::rename(&fresh, &path)?;
-        File::open(dir)?.sync_all()
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&fresh);
-    }
-    result
+    let bytes = serde_json::to_vec(note).map_err(io::Error::other)?;
+    meloet_os::fs::write_whole_via(&path, &dir.join(".rec.json.new"), &bytes)
 }
 
 pub fn remove_note(state_dir: &Path) {
@@ -1225,7 +1215,7 @@ pub fn remove_note(state_dir: &Path) {
     if fs::remove_file(&path).is_ok()
         && let Some(dir) = path.parent()
     {
-        let _ = File::open(dir).and_then(|d| d.sync_all());
+        let _ = meloet_os::fs::sync_dir(dir);
     }
 }
 

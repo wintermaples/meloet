@@ -476,7 +476,8 @@ impl<S: Send + 'static> Drop for Crew<S> {
 /// whether it may work.
 fn lift<S>(shared: &Shared<S>, started: usize, raise: Raise) {
     let mut ids = Vec::with_capacity(started);
-    for seat in &shared.seats[..started] {
+    let mut refused = None;
+    for (worker, seat) in shared.seats[..started].iter().enumerate() {
         let asked = Instant::now();
         let id = loop {
             let id = seat.id.load(SeqCst);
@@ -488,12 +489,15 @@ fn lift<S>(shared: &Shared<S>, started: usize, raise: Raise) {
             std::thread::sleep(Duration::from_millis(1));
         };
         if id == 0 {
+            refused = Some(format!(
+                "render worker {worker} gave no thread id within {} s",
+                ID_WAIT.as_secs()
+            ));
             break;
         }
         ids.push(id);
     }
     let mut how = None;
-    let mut refused = None;
     let raised = if shared.stop.load(SeqCst) {
         0
     } else {
@@ -864,6 +868,9 @@ mod tests {
         match what.as_str() {
             "hog" => {
                 let hogging = AtomicBool::new(false);
+                // Read on the worker itself: once its job has ended, a dropped worker leaves
+                // and its thread may be gone before this thread could look.
+                let after = AtomicI32::new(-1);
                 crew.run(&[0, 1], &[], 1, &mut (), u64::MAX, &|_, _| {
                     let until = Instant::now() + Duration::from_secs(2);
                     if on_worker() {
@@ -872,6 +879,7 @@ mod tests {
                         while Instant::now() < until {
                             std::hint::spin_loop();
                         }
+                        after.store(policy(0), SeqCst);
                     } else {
                         while !hogging.load(SeqCst) && Instant::now() < until {
                             std::hint::spin_loop();
@@ -880,7 +888,7 @@ mod tests {
                 });
                 assert!(hogging.load(SeqCst));
                 assert!(rttime_drops() >= 1, "no SIGXCPU");
-                assert_eq!(policy(ids[0]), libc::SCHED_OTHER);
+                assert_eq!(after.load(SeqCst), libc::SCHED_OTHER);
                 assert_eq!(crew.fit(), 0);
                 assert!(ended(ids[0]), "a dropped worker stays");
                 // Every job still runs, on the caller.

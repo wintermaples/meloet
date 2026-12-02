@@ -19,15 +19,26 @@ use meloet_engine::{
     Instrument, InstrumentEvent, MixStrip, Sequence, SequenceEvent,
 };
 
+/// Blocks as a sound card gives them.
 const RATE: u32 = 48_000;
 const BLOCK: usize = 256;
+/// Blocks of 256 ms for the tests that time the work. Every share of a block the engine goes
+/// by (a tenth waited to be late, 15 % and 25 % of work to share) is then many milliseconds,
+/// far more than a busy PC keeps a thread waiting; in blocks of 5 ms, other builds running at
+/// the same time make blocks late by themselves.
+const TIMED_RATE: u32 = 4_000;
+const TIMED_BLOCK: usize = 1_024;
+const TIMED: Duration = Duration::from_millis(TIMED_BLOCK as u64 * 1_000 / TIMED_RATE as u64);
+/// How long the slow track sleeps on a worker: about four times the wait that makes a timed
+/// block late.
+const SLOW: Duration = Duration::from_millis(100);
 const TRACKS: usize = 8;
 /// What each track gives on every frame, and what all of them come to.
 const EACH: f32 = 1.0 / 64.0;
 const ALL: f32 = TRACKS as f32 * EACH;
 
 /// The same value on every frame, after `work` of busy work for each call. `slow`: while it
-/// says so, a call on a worker's thread sleeps for 3 ms first.
+/// says so, a call on a worker's thread sleeps for [`SLOW`] first.
 struct Busy {
     work: Duration,
     slow: Option<Arc<AtomicBool>>,
@@ -44,7 +55,7 @@ impl Instrument for Busy {
             thread.name().is_some_and(|n| n.starts_with("meloet-crew"))
         };
         if (self.slow.as_ref()).is_some_and(|slow| slow.load(Relaxed)) && on_worker() {
-            std::thread::sleep(Duration::from_millis(3));
+            std::thread::sleep(SLOW);
             self.slept.fetch_add(1, Relaxed);
         }
         let began = Instant::now();
@@ -69,6 +80,8 @@ impl Effect for Thru {
 
 struct Rig {
     parts: EngineParts,
+    rate: u32,
+    out: Vec<f32>,
     slow: Arc<AtomicBool>,
     slept: Arc<AtomicU64>,
     /// Instruments are swapped: the one that goes fades out under the one that comes.
@@ -76,11 +89,17 @@ struct Rig {
 }
 
 impl Rig {
-    /// [`TRACKS`] tracks that each take `work` a block, with 3 workers at the priority they
-    /// start with (all can take part at once).
-    fn new(work: Duration) -> Rig {
+    /// Timed blocks, with tracks that together take `share` of a block.
+    fn timed(share: f64) -> Rig {
+        let work = TIMED.mul_f64(share / TRACKS as f64);
+        Rig::new(TIMED_RATE, TIMED_BLOCK, work)
+    }
+
+    /// [`TRACKS`] tracks that each take `work` a block of `frames` at `rate`, with 3 workers
+    /// at the priority they start with (all can take part at once).
+    fn new(rate: u32, frames: usize, work: Duration) -> Rig {
         let parts = Engine::new(EngineConfig {
-            sample_rate: RATE,
+            sample_rate: rate,
             max_frames: 1024,
             max_tracks: 16,
             workers: 3,
@@ -89,6 +108,8 @@ impl Rig {
         assert_eq!(parts.engine.crew_fit(), 3);
         let mut rig = Rig {
             parts,
+            rate,
+            out: vec![0.0; frames * 2],
             slow: Arc::new(AtomicBool::new(false)),
             slept: Arc::new(AtomicU64::new(0)),
             swapping: false,
@@ -116,8 +137,8 @@ impl Rig {
 
     /// One block; every frame of it is whole.
     fn block(&mut self) {
-        let mut out = [0.0f32; BLOCK * 2];
-        self.parts.engine.process(&mut out, BlockTiming::default());
+        let out = &mut self.out;
+        self.parts.engine.process(out, BlockTiming::default());
         self.parts.handle.drop_retired();
         let most = match self.swapping {
             true => 2.0 * ALL + 1e-4,
@@ -135,11 +156,17 @@ impl Rig {
             self.block();
         }
     }
+
+    /// Blocks for `seconds` of the song.
+    fn seconds(&mut self, seconds: f64) {
+        let frames = self.out.len() / 2;
+        self.blocks((seconds * f64::from(self.rate) / frames as f64).ceil() as usize);
+    }
 }
 
 #[test]
 fn a_small_song_never_wakes_a_worker() {
-    let mut rig = Rig::new(Duration::ZERO);
+    let mut rig = Rig::timed(0.0);
     rig.blocks(1_000);
     let meters = rig.parts.handle.meters();
     assert_eq!(meters.crew_batches(), 0);
@@ -150,9 +177,9 @@ fn a_small_song_never_wakes_a_worker() {
 
 #[test]
 fn a_dense_song_is_shared_out_and_a_light_one_again_is_not() {
-    // 8 tracks of 0.4 ms in blocks of 5.3 ms: 60 % of a block.
-    let mut rig = Rig::new(Duration::from_micros(400));
-    rig.blocks(100);
+    // 8 tracks of 12.8 ms in blocks of 256 ms: 40 % of a block.
+    let mut rig = Rig::timed(0.4);
+    rig.seconds(4.0);
     let meters = rig.parts.handle.meters().clone();
     assert!(meters.crew_batches() > 0);
     assert!(meters.crew_threads() >= 2, "{}", meters.crew_threads());
@@ -161,7 +188,7 @@ fn a_dense_song_is_shared_out_and_a_light_one_again_is_not() {
     for track in 0..TRACKS {
         rig.busy(track, Duration::ZERO, None);
     }
-    rig.blocks(400);
+    rig.seconds(6.0);
     assert_eq!(meters.crew_threads(), 1);
     let batches = meters.crew_batches();
     rig.blocks(100);
@@ -169,13 +196,13 @@ fn a_dense_song_is_shared_out_and_a_light_one_again_is_not() {
     assert_eq!(common::audio_block_counts(), (0, 0));
 }
 
-/// A track that takes 3 ms on a worker: the audio thread waits for it (the block is late,
-/// and whole), the late blocks are counted, after three within a second the audio thread
-/// works alone, and after the pause the workers are back.
+/// A track that sleeps on a worker: the audio thread waits for it (the block is late, and
+/// whole), the late blocks are counted, after three within a second the audio thread works
+/// alone, and after the pause the workers are back.
 #[test]
 fn a_late_worker_makes_blocks_late_not_wrong_and_is_left_out_for_a_while() {
-    let mut rig = Rig::new(Duration::from_micros(400));
-    rig.blocks(100);
+    let mut rig = Rig::timed(0.4);
+    rig.seconds(4.0);
     let meters = rig.parts.handle.meters().clone();
     assert!(meters.crew_threads() >= 2);
     assert_eq!((meters.crew_late(), meters.crew_backoffs()), (0, 0));
@@ -187,24 +214,24 @@ fn a_late_worker_makes_blocks_late_not_wrong_and_is_left_out_for_a_while() {
         rig.block();
         blocks += 1;
         assert!(
-            blocks < 5_000,
+            blocks < 200,
             "the slow track never held the audio thread up"
         );
     }
     assert!(meters.crew_late() >= 3, "{}", meters.crew_late());
     assert_eq!(meters.crew_pause_s(), 5);
     assert!(rig.slept.load(Relaxed) >= 3);
-    assert!(meters.crew_waited_ns() >= 3 * 500_000);
+    assert!(meters.crew_waited_ns() >= 3 * TIMED.as_nanos() as u64 / 10);
     // Alone now: nothing is handed out, however slow a worker would be.
     let (batches, slept) = (meters.crew_batches(), rig.slept.load(Relaxed));
-    rig.blocks(200);
+    rig.seconds(1.0);
     assert_eq!(meters.crew_threads(), 1);
     assert_eq!(meters.crew_batches(), batches);
     assert_eq!(rig.slept.load(Relaxed), slept);
 
     // The pause is 5 s of blocks; then the workers take part again.
     rig.slow.store(false, Relaxed);
-    rig.blocks(5 * RATE as usize / BLOCK);
+    rig.seconds(5.0);
     assert!(meters.crew_threads() >= 2);
     assert!(meters.crew_batches() > batches);
     assert_eq!(meters.crew_backoffs(), 1);
@@ -216,7 +243,7 @@ fn a_late_worker_makes_blocks_late_not_wrong_and_is_left_out_for_a_while() {
 /// allocated or freed inside a block on any thread, and every block is whole.
 #[test]
 fn nothing_is_allocated_on_any_thread_while_things_are_swapped() {
-    let mut rig = Rig::new(Duration::from_micros(20));
+    let mut rig = Rig::new(RATE, BLOCK, Duration::from_micros(20));
     rig.parts.engine.crew_always();
     rig.swapping = true;
     for track in 0..TRACKS {

@@ -3,6 +3,7 @@
 //! the test's own shows what the tools make of sets a plugin said; a real core holds a song
 //! whose plugin this PC does not have; the tests marked `#[ignore]` load plugins that have
 //! output sets.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

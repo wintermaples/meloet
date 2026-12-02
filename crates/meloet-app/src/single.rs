@@ -4,19 +4,19 @@
 //! ends before it starts anything two would fight over: the sound output, the keyboards, the AI
 //! socket, the recovery file.
 //!
-//! The lock (`flock`) decides who is first, so a socket left by a meloet that was killed is no
-//! question: the kernel lets the lock go with the process. The folder is 0700 and the socket
-//! 0600, as for the AI socket; who connects is checked again by uid.
+//! The lock decides who is first, so a socket left by a meloet that was killed is no
+//! question: the lock goes with the process. The folder is 0700 and the socket 0600, as for
+//! the AI socket; who connects is checked again by uid.
 
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Write};
-use std::os::fd::AsRawFd;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+use meloet_os::socket::SocketFile;
+
+use crate::os::single::{Listener, Stream};
 
 pub const LOCK: &str = "app.lock";
 pub const SOCKET: &str = "app.sock";
@@ -62,7 +62,7 @@ impl Handed {
         bytes.extend_from_slice(self.token.as_deref().unwrap_or("").as_bytes());
         bytes.push(0);
         if let Some(song) = &self.song {
-            bytes.extend_from_slice(song.as_os_str().as_bytes());
+            bytes.extend_from_slice(song.as_os_str().as_encoded_bytes());
         }
         bytes
     }
@@ -75,8 +75,12 @@ impl Handed {
             return None;
         }
         let token = std::str::from_utf8(token).ok()?;
+        let song = match song.is_empty() {
+            true => None,
+            false => Some(crate::os::single::path_of(song.to_vec())?),
+        };
         Some(Handed {
-            song: (!song.is_empty()).then(|| PathBuf::from(OsString::from_vec(song.to_vec()))),
+            song,
             token: (!token.is_empty()).then(|| token.to_owned()),
         })
     }
@@ -85,7 +89,7 @@ impl Handed {
 /// The first argument that is not an option.
 fn song_arg(args: impl Iterator<Item = OsString>) -> Option<PathBuf> {
     args.skip(1)
-        .find(|a| !a.is_empty() && !a.as_bytes().starts_with(b"-"))
+        .find(|a| !a.is_empty() && !a.as_encoded_bytes().starts_with(b"-"))
         .map(PathBuf::from)
 }
 
@@ -110,18 +114,14 @@ pub enum Start {
 /// The lock, held until the process ends, and the socket.
 pub struct First {
     _lock: File,
-    pub listener: UnixListener,
-    socket: PathBuf,
-    id: (u64, u64),
+    pub listener: Listener,
+    socket: SocketFile,
 }
 
 impl First {
     /// Takes the socket's file away, unless another socket has its name now.
     pub fn remove_socket(&self) {
-        let ours = fs::symlink_metadata(&self.socket).is_ok_and(|m| (m.dev(), m.ino()) == self.id);
-        if ours {
-            let _ = fs::remove_file(&self.socket);
-        }
+        self.socket.remove();
     }
 }
 
@@ -134,7 +134,7 @@ pub fn start(runtime: Option<&Path>, uid: u32, handed: &Handed) -> Start {
     if let Err(e) = prepare_dir(&dir, uid) {
         return Start::Alone(format!("{}: {e}", dir.display()));
     }
-    let lock = match take_lock(&dir.join(LOCK)) {
+    let lock = match crate::os::single::take_lock(&dir.join(LOCK)) {
         Ok(Some(lock)) => lock,
         Ok(None) => {
             return match hand_over(&dir.join(SOCKET), handed) {
@@ -145,11 +145,10 @@ pub fn start(runtime: Option<&Path>, uid: u32, handed: &Handed) -> Start {
         Err(e) => return Start::Alone(format!("{}: {e}", dir.join(LOCK).display())),
     };
     match bind(&dir.join(SOCKET)) {
-        Ok((listener, id)) => Start::First(First {
+        Ok((listener, socket)) => Start::First(First {
             _lock: lock,
             listener,
-            socket: dir.join(SOCKET),
-            id,
+            socket,
         }),
         Err(e) => Start::Alone(format!("{}: {e}", dir.join(SOCKET).display())),
     }
@@ -163,47 +162,21 @@ fn prepare_dir(dir: &Path, uid: u32) -> io::Result<()> {
     }
 }
 
-/// `None`: another process holds it.
-fn take_lock(path: &Path) -> io::Result<Option<File>> {
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(path)?;
-    // SAFETY: the descriptor is open for as long as `file` lives.
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
-        return Ok(Some(file));
-    }
-    let e = io::Error::last_os_error();
-    if e.kind() == ErrorKind::WouldBlock {
-        Ok(None)
-    } else {
-        Err(e)
-    }
-}
-
 /// With the lock held, a file in the socket's place is left over from a meloet that ended.
-/// The umask is not touched (it is the whole process's): the socket is narrowed to 0600 right
-/// after it is made, and until then the 0700 folder keeps everyone else out.
-fn bind(path: &Path) -> io::Result<(UnixListener, (u64, u64))> {
+fn bind(path: &Path) -> io::Result<(Listener, SocketFile)> {
     match fs::remove_file(path) {
         Ok(()) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    let listener = UnixListener::bind(path)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-    let meta = fs::symlink_metadata(path)?;
-    Ok((listener, (meta.dev(), meta.ino())))
+    let listener = crate::os::single::bind(path)?;
+    Ok((listener, SocketFile::of(path)?))
 }
 
 fn hand_over(path: &Path, handed: &Handed) -> io::Result<()> {
     let began = Instant::now();
     let mut stream = loop {
-        match UnixStream::connect(path) {
+        match crate::os::single::connect(path) {
             Ok(stream) => break stream,
             Err(e) if began.elapsed() >= REACH => return Err(e),
             Err(_) => std::thread::sleep(Duration::from_millis(50)),
@@ -225,7 +198,7 @@ fn hand_over(path: &Path, handed: &Handed) -> io::Result<()> {
 /// Listens on a thread of its own for as long as the process runs. A connection from another
 /// uid, or one that does not say what it should in time, is dropped without a word.
 pub fn listen(
-    listener: UnixListener,
+    listener: Listener,
     expect_uid: u32,
     on_handed: impl Fn(Handed) + Send + 'static,
 ) -> io::Result<()> {
@@ -249,8 +222,8 @@ pub fn listen(
         .map(|_| ())
 }
 
-fn take(mut stream: UnixStream, expect_uid: u32) -> Option<Handed> {
-    if peer_uid(&stream).ok()? != expect_uid {
+fn take(mut stream: Stream, expect_uid: u32) -> Option<Handed> {
+    if crate::os::single::peer_uid(&stream).ok()? != expect_uid {
         return None;
     }
     stream.set_read_timeout(Some(TALK)).ok()?;
@@ -268,35 +241,56 @@ fn take(mut stream: UnixStream, expect_uid: u32) -> Option<Handed> {
     Some(handed)
 }
 
-fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
-    // SAFETY: `ucred` is plain data; getsockopt writes at most `len` bytes into it.
-    let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
-    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    let done = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&raw mut cred).cast(),
-            &mut len,
-        )
-    };
-    if done == 0 {
-        Ok(cred.uid)
-    } else {
-        Err(io::Error::last_os_error())
-    }
-}
-
 pub fn my_uid() -> u32 {
-    // SAFETY: geteuid takes nothing and cannot fail.
-    unsafe { libc::geteuid() }
+    meloet_os::user::id()
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    pub(super) fn song(path: &str) -> Handed {
+        Handed {
+            song: Some(PathBuf::from(path)),
+            token: Some("gnome-shell/meloet/123_TIME456".into()),
+        }
+    }
+
+    #[test]
+    fn what_is_handed_reads_back_and_nothing_else_does() {
+        for handed in [
+            Handed::default(),
+            song("/曲 1/曲.meloet"),
+            Handed {
+                song: Some(PathBuf::from("/x.meloet")),
+                token: None,
+            },
+        ] {
+            assert_eq!(Handed::decode(&handed.encode()), Some(handed));
+        }
+        assert_eq!(Handed::decode(b"hello"), None);
+        assert_eq!(Handed::decode(b"meloet-open 1\0no end"), None);
+        assert_eq!(Handed::decode(b"meloet-open 1\0\0/a\0b"), None);
+    }
+
+    #[test]
+    fn the_song_is_the_first_argument_that_is_not_an_option() {
+        let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
+        assert_eq!(song_arg(args(&["meloet"]).into_iter()), None);
+        assert_eq!(
+            song_arg(args(&["meloet", "--x", "a.meloet"]).into_iter()),
+            Some(PathBuf::from("a.meloet"))
+        );
+        assert!(full_path(Path::new("a.meloet")).is_absolute());
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests {
+    use std::os::unix::fs::MetadataExt;
     use std::sync::mpsc;
 
+    use super::tests::song;
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
@@ -308,13 +302,6 @@ mod tests {
 
     fn mode(path: &Path) -> u32 {
         fs::symlink_metadata(path).unwrap().mode() & 0o777
-    }
-
-    fn song(path: &str) -> Handed {
-        Handed {
-            song: Some(PathBuf::from(path)),
-            token: Some("gnome-shell/meloet/123_TIME456".into()),
-        }
     }
 
     #[test]
@@ -433,33 +420,5 @@ mod tests {
         ));
         assert!(!elsewhere.join(LOCK).exists());
         let _ = (fs::remove_dir_all(runtime), fs::remove_dir_all(elsewhere));
-    }
-
-    #[test]
-    fn what_is_handed_reads_back_and_nothing_else_does() {
-        for handed in [
-            Handed::default(),
-            song("/曲 1/曲.meloet"),
-            Handed {
-                song: Some(PathBuf::from("/x.meloet")),
-                token: None,
-            },
-        ] {
-            assert_eq!(Handed::decode(&handed.encode()), Some(handed));
-        }
-        assert_eq!(Handed::decode(b"hello"), None);
-        assert_eq!(Handed::decode(b"meloet-open 1\0no end"), None);
-        assert_eq!(Handed::decode(b"meloet-open 1\0\0/a\0b"), None);
-    }
-
-    #[test]
-    fn the_song_is_the_first_argument_that_is_not_an_option() {
-        let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
-        assert_eq!(song_arg(args(&["meloet"]).into_iter()), None);
-        assert_eq!(
-            song_arg(args(&["meloet", "--x", "a.meloet"]).into_iter()),
-            Some(PathBuf::from("a.meloet"))
-        );
-        assert!(full_path(Path::new("a.meloet")).is_absolute());
     }
 }

@@ -7,7 +7,6 @@
 mod readable;
 
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -165,11 +164,7 @@ fn too_large() -> String {
 
 /// Writes the state into a new file only this user can read.
 fn write_state_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?;
+    let mut file = crate::os::files::create_private(path)?;
     file.write_all(bytes)?;
     file.sync_all()
 }

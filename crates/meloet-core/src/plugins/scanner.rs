@@ -10,8 +10,6 @@
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::ErrorKind;
-use std::os::fd::AsFd;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -26,6 +24,7 @@ use meloet_plugin::scan::{
 use meloet_plugin::wire::{ScanOutput, WireError, read_frame};
 use meloet_plugin::{PluginFormat, launch};
 
+use super::os::control;
 use super::{PluginOptions, ScanJob, ScanNews, ScanWhat};
 
 /// How often a thread that waits for a child looks whether meloet is ending.
@@ -408,9 +407,8 @@ fn run_child(
     found: &mut Vec<PluginInfo>,
     broken: &mut Vec<(String, Option<String>)>,
 ) -> Option<End> {
-    let (mut ours, theirs) = UnixStream::pair().ok()?;
-    let mut command =
-        launch::scan_command(&context.exe, format, bundle, skip, theirs.as_fd(), None).ok()?;
+    let (mut ours, theirs) = control::pair().ok()?;
+    let mut command = control::scan_command(&context.exe, format, bundle, skip, &theirs).ok()?;
     // Plugins built on Qt make a Qt application when they are read. Without this they pick
     // a platform that needs a display (X), and abort where there is none. A scan shows no
     // window. The processes plugins sound in are not given this: they do show windows.
@@ -438,7 +436,7 @@ fn run_child(
                 reason: StopReason::TimedOut,
             });
         }
-        if !launch::wait_readable(ours.as_fd(), left.min(STOP_TICK)) {
+        if !control::readable(&ours, left.min(STOP_TICK)) {
             continue;
         }
         let _ = ours.set_read_timeout(Some(left));
@@ -526,6 +524,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_scan_file_is_written_while_a_scan_runs() {
         use std::os::unix::fs::PermissionsExt;
@@ -627,6 +626,7 @@ mod tests {
         assert_eq!(found, [(a, PluginFormat::Lv2)]);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_bundle_that_is_a_link_is_found_while_it_points_somewhere() {
         let root = temp_dir("linked-places");

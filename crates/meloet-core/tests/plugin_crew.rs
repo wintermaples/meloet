@@ -3,6 +3,7 @@
 //! process and four effects of another, asked ahead by the audio thread and waited for by 7
 //! workers. Every block is answered, and the sound is bit for bit the one without workers,
 //! for a playing engine and for an export's.
+#![cfg(target_os = "linux")]
 
 mod plughost;
 

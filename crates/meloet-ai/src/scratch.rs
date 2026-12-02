@@ -5,10 +5,11 @@
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
+
+use crate::os::files::{local_time, owner};
 
 /// Files older than this are taken away.
 pub const KEEP: Duration = Duration::from_secs(60 * 60);
@@ -72,7 +73,7 @@ impl Scratch {
         let Ok(meta) = fs::symlink_metadata(&dir) else {
             return;
         };
-        if !meta.file_type().is_dir() || meta.uid() != self.uid {
+        if !meta.file_type().is_dir() || owner(&meta) != Some(self.uid) {
             return;
         }
         let now = SystemTime::now();
@@ -81,7 +82,7 @@ impl Scratch {
             let age = (meta.modified().ok())
                 .and_then(|m| now.duration_since(m).ok())
                 .unwrap_or(Duration::MAX);
-            if meta.uid() != self.uid || (age < older && !older.is_zero()) {
+            if owner(&meta) != Some(self.uid) || (age < older && !older.is_zero()) {
                 continue;
             }
             let path = entry.path();
@@ -93,32 +94,10 @@ impl Scratch {
     }
 }
 
-/// "20261123-142501", in the PC's own time.
-fn local_time() -> String {
-    let now = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs()) as libc::time_t;
-    // SAFETY: `tm` is filled by localtime_r, which reads `now` and writes only `tm`.
-    let tm = unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&now, &mut tm);
-        tm
-    };
-    format!(
-        "{:04}{:02}{:02}-{:02}{:02}{:02}",
-        tm.tm_year + 1900,
-        tm.tm_mon + 1,
-        tm.tm_mday,
-        tm.tm_hour,
-        tm.tm_min,
-        tm.tm_sec
-    )
-}
-
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
     fn temp(name: &str) -> PathBuf {
         let dir =
@@ -129,8 +108,7 @@ mod tests {
     }
 
     fn uid() -> u32 {
-        // SAFETY: geteuid takes nothing and cannot fail.
-        unsafe { libc::geteuid() }
+        meloet_os::user::id()
     }
 
     #[test]

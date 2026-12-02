@@ -142,10 +142,7 @@ impl Tools {
             })?;
             let place = scratch.name(&dir, &what, &ending);
             if ending.is_empty() {
-                use std::os::unix::fs::DirBuilderExt;
-                std::fs::DirBuilder::new()
-                    .mode(0o700)
-                    .create(&place)
+                crate::os::files::create_private_dir(&place)
                     .map_err(|e| failed(format!("this tool cannot be used now ({e})")))?;
             }
             Ok(place)

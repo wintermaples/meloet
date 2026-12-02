@@ -707,7 +707,7 @@ fn a_first_save_takes_the_next_free_folder_and_name() {
     let _ = fs::remove_dir_all(base);
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn a_folder_that_cannot_be_written_fails_and_leaves_nothing() {
     use std::os::unix::fs::PermissionsExt;

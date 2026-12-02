@@ -101,6 +101,7 @@ fn pitch_and_level(samples: &[f32], rate: u32, seconds: usize) -> (f32, f32) {
 
 /// The real Surge XT (VST3): the audio is made through the export's own plugin process, with
 /// what was changed in the plugin and is not in the song yet.
+#[cfg(target_os = "linux")]
 #[test]
 #[ignore = "needs Surge XT (VST3)"]
 fn surge_xt_a_track_turned_into_audio_sounds_as_it_plays_now() {

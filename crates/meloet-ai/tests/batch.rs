@@ -1,5 +1,6 @@
 //! `batch` through the socket: several tools as one undo step or nothing, and "no change"
 //! as a success.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

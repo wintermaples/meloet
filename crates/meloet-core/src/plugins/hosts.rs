@@ -33,9 +33,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
-use std::os::fd::AsFd;
-use std::os::unix::net::UnixStream;
-use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::Arc;
@@ -55,6 +52,8 @@ use meloet_plugin::wire::{
     Request, ToHost, WIRE_VERSION, read_frame, write_frame,
 };
 use meloet_plugin::{PluginKey, PluginRole};
+
+use super::os::control::{self, Control};
 
 /// How often the processes are looked at. A plugin that stopped is told at most this long
 /// after the engine gave up on it.
@@ -564,7 +563,7 @@ struct Proc {
     key: PluginKey,
     child: Child,
     pidfd: PidFd,
-    control: UnixStream,
+    control: Control,
     map: Arc<Mapping>,
     next_request: u64,
     /// By the slot's place in the shared memory.
@@ -877,7 +876,7 @@ impl Run {
                 let _ = self.procs[at].pidfd.kill();
                 return Err(HostError::Gone);
             }
-            if !launch::wait_readable(self.procs[at].control.as_fd(), left.min(WATCH_TICK)) {
+            if !control::readable(&self.procs[at].control, left.min(WATCH_TICK)) {
                 if self.has_stopped(at) {
                     return Err(HostError::Gone);
                 }
@@ -953,7 +952,7 @@ impl Run {
     /// then finds it stopped.
     fn listen(&mut self) {
         for at in 0..self.procs.len() {
-            while launch::wait_readable(self.procs[at].control.as_fd(), Duration::ZERO) {
+            while control::readable(&self.procs[at].control, Duration::ZERO) {
                 let proc = &mut self.procs[at];
                 let _ = proc.control.set_read_timeout(Some(ANSWER_WAIT));
                 match read_frame::<FromHost>(&mut proc.control) {
@@ -1049,16 +1048,11 @@ impl Run {
     fn start_proc(&mut self, key: &PluginKey) -> Result<usize, HostError> {
         let start = |e: &dyn std::fmt::Display| HostError::Start(e.to_string());
         let map = Arc::new(Mapping::create(self.options.geometry).map_err(|e| start(&e))?);
-        let (ours, theirs) = UnixStream::pair().map_err(|e| start(&e))?;
+        let (ours, theirs) = control::pair().map_err(|e| start(&e))?;
         let log = host_log(self.next);
-        let mut command = launch::host_command(
-            &self.options.exe,
-            theirs.as_fd(),
-            map.fd(),
-            log.as_ref().map(AsFd::as_fd),
-            self.offline,
-        )
-        .map_err(|e| start(&e))?;
+        let mut command =
+            control::host_command(&self.options.exe, &theirs, &map, log.as_ref(), self.offline)
+                .map_err(|e| start(&e))?;
         drop(log);
         command.envs(self.options.env.iter().map(|(name, value)| (name, value)));
         let mut child = launch::spawn(&mut command).map_err(|e| start(&e))?;
@@ -1250,9 +1244,8 @@ impl Run {
         let status = proc.child.wait();
         // What the process died of, unless that was the SIGKILL just sent. A crash that
         // writes a core file is still going when the engine gives up on it.
-        const SIGKILL: i32 = 9;
         if let Ok(status) = status
-            && (ended || ExitStatusExt::signal(&status) != Some(SIGKILL))
+            && (ended || !control::killed(&status))
         {
             eprintln!("meloet: the process of {} ended: {status}", proc.key);
         }

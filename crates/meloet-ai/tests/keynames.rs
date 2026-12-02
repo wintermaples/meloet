@@ -1,5 +1,6 @@
 //! `get_key_names` through the socket: meloet's own kits, an instrument, a plugin of the fake
 //! plugin host that names its keys, and FluidR3's drum kit when this PC has the file.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

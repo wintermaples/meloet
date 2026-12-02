@@ -188,7 +188,8 @@ pub fn on_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(after));
         let app = tauri::Manager::app_handle(&webview).clone();
-        let asked = webview.with_webview(move |platform| snapshot(platform, path, Some(app)));
+        let asked = webview
+            .with_webview(move |platform| crate::os::devhooks::snapshot(platform, path, Some(app)));
         if let Err(e) = asked {
             eprintln!("MELOET_SNAPSHOT: {e}");
             std::process::exit(1);
@@ -272,7 +273,9 @@ fn follow_pipe(path: &std::path::Path, app: &tauri::AppHandle, webview: &Webview
                     }
                 }
                 Ok(PipeLine::Shot(path)) => {
-                    if let Err(e) = webview.with_webview(move |w| snapshot(w, path, None)) {
+                    if let Err(e) =
+                        webview.with_webview(move |w| crate::os::devhooks::snapshot(w, path, None))
+                    {
                         eprintln!("MELOET_PIPE: {e}");
                     }
                 }
@@ -305,94 +308,6 @@ fn parse_pipe_line(line: &str) -> Result<PipeLine, String> {
         .map(|command| PipeLine::Command(Box::new(command)))
         .map_err(|e| format!("command: {e}"))
 }
-
-/// Writes the PNG, and with `exit` ends the app after it.
-#[cfg(target_os = "linux")]
-fn snapshot(
-    platform: tauri::webview::PlatformWebview,
-    path: PathBuf,
-    exit: Option<tauri::AppHandle>,
-) {
-    use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
-
-    platform.inner().snapshot(
-        SnapshotRegion::Visible,
-        SnapshotOptions::NONE,
-        gio::Cancellable::NONE,
-        move |result| {
-            let written = result.map_err(|e| e.to_string()).and_then(|surface| {
-                let mut file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
-                surface.write_to_png(&mut file).map_err(|e| e.to_string())
-            });
-            let code = match written {
-                Ok(()) => {
-                    eprintln!("MELOET_SNAPSHOT: wrote {}", path.display());
-                    0
-                }
-                Err(e) => {
-                    eprintln!("MELOET_SNAPSHOT: {e}");
-                    1
-                }
-            };
-            if let Some(app) = exit {
-                app.exit(code);
-            }
-        },
-    );
-}
-
-#[cfg(not(target_os = "linux"))]
-fn snapshot(_: tauri::webview::PlatformWebview, _: PathBuf, exit: Option<tauri::AppHandle>) {
-    eprintln!("MELOET_SNAPSHOT: only on Linux (webkit2gtk)");
-    if let Some(app) = exit {
-        app.exit(1);
-    }
-}
-
-/// Main thread only, right after the PC's window titled `title` was shown.
-#[cfg(target_os = "linux")]
-pub fn after_pc_window(title: &'static str) {
-    use gtk::prelude::{Cast, GtkWindowExt, WidgetExt};
-
-    let Some(path) = std::env::var_os("MELOET_PCWINDOW_SHOT").map(PathBuf::from) else {
-        return;
-    };
-    gtk::glib::timeout_add_local_once(Duration::from_millis(1500), move || {
-        let shown: Vec<gtk::Window> = gtk::Window::list_toplevels()
-            .into_iter()
-            .filter_map(|w| w.downcast::<gtk::Window>().ok())
-            .filter(|w| w.title().as_deref() == Some(title) && w.is_visible())
-            .collect();
-        eprintln!(
-            "MELOET_PCWINDOW_SHOT: {} window(s) titled {title:?}",
-            shown.len()
-        );
-        let Some(window) = shown.first() else {
-            return;
-        };
-        let (width, height) = (window.allocated_width(), window.allocated_height());
-        eprintln!(
-            "MELOET_PCWINDOW_SHOT: {width}x{height}, mapped {}",
-            window.is_mapped()
-        );
-        let drawn = cairo::ImageSurface::create(cairo::Format::ARgb32, width, height)
-            .map_err(|e| e.to_string())
-            .and_then(|surface| {
-                let cr = cairo::Context::new(&surface).map_err(|e| e.to_string())?;
-                window.draw(&cr);
-                drop(cr);
-                let mut file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
-                surface.write_to_png(&mut file).map_err(|e| e.to_string())
-            });
-        match drawn {
-            Ok(()) => eprintln!("MELOET_PCWINDOW_SHOT: wrote {}", path.display()),
-            Err(e) => eprintln!("MELOET_PCWINDOW_SHOT: {e}"),
-        }
-    });
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn after_pc_window(_: &'static str) {}
 
 #[cfg(test)]
 mod tests {

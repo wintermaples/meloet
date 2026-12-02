@@ -1,6 +1,7 @@
 //! Many notes with little effort: what write_notes says of notes it left out, the short
 //! form of a note, clips of a given length, MIDI files in and out, and copies of a clip's
 //! notes.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

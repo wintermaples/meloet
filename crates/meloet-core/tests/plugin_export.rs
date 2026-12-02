@@ -2,6 +2,7 @@
 //! its fake plugins: processes of their own that run offline, seats that wait for every
 //! answer, and what happens when no answer can come. Every process is gone when its test
 //! ends.
+#![cfg(target_os = "linux")]
 
 mod plughost;
 

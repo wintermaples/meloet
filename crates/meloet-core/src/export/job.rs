@@ -263,8 +263,7 @@ fn go(
     let job = &setup.job;
     fs::create_dir_all(&setup.work)?;
     if job.measure.is_some() {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&setup.work, fs::Permissions::from_mode(0o700))?;
+        super::os::close_dir(&setup.work)?;
     }
     let mut target = None;
     let mut captured = None;

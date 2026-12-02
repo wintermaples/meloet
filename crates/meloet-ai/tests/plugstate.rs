@@ -1,5 +1,6 @@
 //! A plugin's whole state through the socket, with the real `meloet-plughost` and its fake
 //! plugins (the fake sine's state is its level, an f64 from 0 to 1).
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

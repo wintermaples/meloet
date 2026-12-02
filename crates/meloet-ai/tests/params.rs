@@ -11,6 +11,7 @@
 //! cargo test -p meloet-ai --test params -- --ignored --nocapture
 //! MELOET_PARAMS_OUTPUT=<id> cargo test -p meloet-ai --test params -- --ignored --nocapture
 //! ```
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

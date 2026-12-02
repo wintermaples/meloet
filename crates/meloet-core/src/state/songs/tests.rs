@@ -359,7 +359,7 @@ fn save_as_put_away_changes_nothing_and_waits_while_recording() {
     assert_eq!(w.windows, ["save as"], "not while recording");
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn save_as_that_cannot_be_written_keeps_the_name_for_the_folder_picked() {
     use std::os::unix::fs::PermissionsExt;
@@ -403,7 +403,7 @@ fn mute_is_saved_and_solo_is_not() {
     assert!(effects.contains(&Effect::Engine(EngineOp::SilentTracks { tracks: vec![0] })));
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn a_place_that_cannot_be_written_asks_for_another() {
     use std::os::unix::fs::PermissionsExt;
@@ -616,7 +616,7 @@ fn closing_with_changes_asks() {
     }
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn closing_when_the_save_fails_does_not_end() {
     use std::os::unix::fs::PermissionsExt;

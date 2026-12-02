@@ -1,11 +1,36 @@
 //! The interface every effect sits behind.
 
+use meloet_plugin::ipc::Transport;
+
 /// What the engine tells an effect about the block it is about to process.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectContext {
     /// Quarter notes per minute at the first frame of the block. An effect that follows the
     /// tempo (the delay) must take a change here without a click.
     pub tempo_bpm: f32,
+    /// Where the song is at the first frame of the block, for a plugin in another process.
+    pub transport: Transport,
+}
+
+impl EffectContext {
+    /// A block at `tempo_bpm`, with nothing told of where the song is.
+    pub const fn at_tempo(tempo_bpm: f32) -> EffectContext {
+        EffectContext {
+            tempo_bpm,
+            transport: Transport {
+                flags: 0,
+                meter_num: 0,
+                meter_den: 0,
+                tempo_bpm: 0.0,
+                position_quarters: 0.0,
+                bar_start_quarters: 0.0,
+                loop_start_quarters: 0.0,
+                loop_end_quarters: 0.0,
+                position_frames: 0,
+                bar: 0,
+            },
+        }
+    }
 }
 
 /// One effect in one slot (an insert, a return, the master).

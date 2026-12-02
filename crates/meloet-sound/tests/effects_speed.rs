@@ -17,7 +17,7 @@ fn time_blocks(kind: EffectKind, moving: bool) -> f64 {
     let source_r = noise(0.25, BLOCK, 2);
     let mut left = source_l.clone();
     let mut right = source_r.clone();
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     let params = kind.params();
     let began = Instant::now();
     for block in 0..BLOCKS {

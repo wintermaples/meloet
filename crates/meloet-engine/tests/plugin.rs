@@ -14,10 +14,11 @@ use std::thread::JoinHandle;
 use meloet_engine::{
     BlockTiming, Effect, EffectContext, Engine, EngineCommand, EngineConfig, EngineParts,
     Instrument, InstrumentEvent, MixStrip, PluginBlock, PluginEffect, PluginInstrument, PluginSlot,
+    Sequence, SequenceEvent,
 };
 use meloet_plugin::ipc::futex::monotonic_ns;
 use meloet_plugin::ipc::{
-    Bell, EngineEnd, FromPlugin, Geometry, Mapping, PluginEnd, ToPlugin, block_flags,
+    Bell, EngineEnd, FromPlugin, Geometry, Mapping, PluginEnd, ToPlugin, Transport, block_flags,
 };
 
 const GEOMETRY: Geometry = Geometry {
@@ -284,7 +285,7 @@ fn a_stopped_effect_lets_the_sound_through_and_a_reset_reaches_the_plugin() {
     let (effect, watch) = slot(&map, 1, &block);
     let (mut instrument, mut effect) = (PluginInstrument(instrument), PluginEffect(effect));
     let mut host = FakeHost::start(&map);
-    let ctx = EffectContext { tempo_bpm: 120.0 };
+    let ctx = EffectContext::at_tempo(120.0);
     let patient = || block.set_deadline(monotonic_ns() + 5_000_000_000);
     let (mut left, mut right) = (vec![0.0f32; 600], vec![0.0f32; 600]);
 
@@ -350,7 +351,7 @@ fn an_export_slot_waits_for_a_slow_plugin_and_stops_when_no_answer_can_come() {
     let mut host = FakeHost::start(&map);
     // Every block takes the plugins eight times the 5 ms a block of 256 frames lasts.
     host.slow_ms.store(40, Relaxed);
-    let ctx = EffectContext { tempo_bpm: 120.0 };
+    let ctx = EffectContext::at_tempo(120.0);
     let (mut left, mut right) = (vec![0.0f32; 600], vec![0.0f32; 600]);
 
     {
@@ -490,4 +491,174 @@ fn a_note_off_that_found_the_ring_full_is_sent_once_there_is_room() {
     }
     assert_eq!(midi_heard(&mut host), [[0x80, 62, 0]]);
     assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+/// A host that answers every block of both slots (silence from slot 0, the input from slot 1)
+/// and writes down what each was told of the song: `(slot, frames, transport)`.
+type Told = (u32, usize, Transport);
+
+fn telling_host(map: &Arc<Mapping>, quit: &Arc<AtomicBool>) -> JoinHandle<Vec<Told>> {
+    let (map, quit) = (map.clone(), quit.clone());
+    std::thread::spawn(move || {
+        let mut log = Vec::new();
+        let bell = Bell::new(map.clone());
+        let mut ends = [0, 1].map(|slot| PluginEnd::new(map.clone(), slot).unwrap());
+        let mut buf = [0.0f32; 256];
+        while !quit.load(Relaxed) {
+            let seen = bell.count();
+            let mut worked = false;
+            for (slot, end) in ends.iter_mut().enumerate() {
+                let Some(block) = end.take_request() else {
+                    continue;
+                };
+                worked = true;
+                while end.pop_event().is_some() {}
+                log.push((slot as u32, block.frames, end.transport()));
+                for channel in 0..2 {
+                    end.read_input(channel, &mut buf[..block.frames]);
+                    if slot == 0 {
+                        buf.fill(0.0);
+                    }
+                    end.write_output(channel, &buf[..block.frames]);
+                }
+                end.finish();
+            }
+            if !worked {
+                bell.wait(seen, 20_000_000);
+            }
+        }
+        log
+    })
+}
+
+/// Where the song is goes to each plugin with its own call, not through what all slots of the
+/// engine share: two slots are told two things in the same block.
+#[test]
+fn each_slot_is_told_the_song_with_its_own_call() {
+    let map = Arc::new(Mapping::create(GEOMETRY).unwrap());
+    let block = Arc::new(PluginBlock::default());
+    let (instrument, _) = slot(&map, 0, &block);
+    let (effect, _) = slot(&map, 1, &block);
+    let (mut instrument, mut effect) = (PluginInstrument(instrument), PluginEffect(effect));
+    let quit = Arc::new(AtomicBool::new(false));
+    let host = telling_host(&map, &quit);
+
+    let here = Transport {
+        flags: Transport::PLAYING,
+        meter_num: 6,
+        meter_den: 8,
+        tempo_bpm: 90.0,
+        position_quarters: 12.5,
+        bar_start_quarters: 12.0,
+        loop_start_quarters: 4.0,
+        loop_end_quarters: 16.0,
+        position_frames: 400_000,
+        bar: 4,
+    };
+    let there = Transport {
+        position_quarters: 13.0,
+        position_frames: 416_000,
+        ..here
+    };
+    let ctx = EffectContext {
+        tempo_bpm: 90.0,
+        transport: there,
+    };
+    let (mut left, mut right) = (vec![0.0f32; 100], vec![0.0f32; 100]);
+    {
+        let _audio = meloet_engine::rt::enter();
+        block.set_deadline(monotonic_ns() + 5_000_000_000);
+        // Asked ahead, as the engine does: the block that is submitted here carries it.
+        instrument.told(&here);
+        instrument.ask(100);
+        effect.process(&mut left, &mut right, &ctx);
+        instrument.render(&mut left, &mut right);
+        // Not asked ahead, and told something else meanwhile.
+        instrument.told(&there);
+        instrument.render(&mut left, &mut right);
+    }
+    quit.store(true, Relaxed);
+    Bell::new(map.clone()).ring();
+    let mut told = host.join().unwrap();
+    told.sort_by_key(|&(slot, ..)| slot);
+    assert_eq!(told, [(0, 100, here), (0, 100, there), (1, 100, there)]);
+    assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+/// Through the engine: an instrument on a track is told the head of each of its stretches,
+/// an effect on the master the head of the piece, in the same block.
+#[test]
+fn the_engine_tells_a_track_its_stretch_and_the_master_the_piece() {
+    let map = Arc::new(Mapping::create(GEOMETRY).unwrap());
+    let EngineParts {
+        mut engine,
+        mut handle,
+        ..
+    } = Engine::new(EngineConfig {
+        sample_rate: 48_000,
+        max_frames: 256,
+        max_tracks: 2,
+    });
+    engine.prepare(48_000);
+    let block = handle.plugin_block().clone();
+    let (instrument, instrument_watch) = slot(&map, 0, &block);
+    let (effect, effect_watch) = slot(&map, 1, &block);
+    let quit = Arc::new(AtomicBool::new(false));
+    let host = telling_host(&map, &quit);
+
+    let instrument = Box::new(PluginInstrument(instrument));
+    handle.swap_instrument(0, instrument).ok().unwrap();
+    let effect = Some(Box::new(PluginEffect(effect)) as Box<dyn Effect>);
+    handle.set_effect(MixStrip::Master, 0, effect).ok().unwrap();
+    // At 120 a quarter note is 24 000 frames: a key or a key let go every 100 frames, 50
+    // frames into the block.
+    let events = (0..400u64)
+        .map(|n| SequenceEvent {
+            tick: n * 8 + 4,
+            event: match n % 2 {
+                0 => InstrumentEvent::NoteOn {
+                    note: 60,
+                    velocity: 100,
+                },
+                _ => InstrumentEvent::NoteOff { note: 60 },
+            },
+        })
+        .collect();
+    handle.swap_sequence(0, Sequence::new(events)).ok().unwrap();
+    handle.send(EngineCommand::Play { from: 0 }).ok().unwrap();
+    let mut out = vec![0.0f32; DEVICE_FRAMES * 2];
+    engine.process(&mut out, BlockTiming::default());
+
+    quit.store(true, Relaxed);
+    Bell::new(map.clone()).ring();
+    let told = host.join().unwrap();
+    assert_eq!(
+        (instrument_watch.unanswered(), effect_watch.unanswered()),
+        (0, 0)
+    );
+    let of = |which: u32| told.iter().filter(move |&&(slot, ..)| slot == which);
+    // The instrument: every stretch, each told the frame it begins on.
+    let mut at = 0;
+    let mut cut = 0;
+    for &(_, frames, t) in of(0) {
+        assert_eq!(t.position_frames, at as i64);
+        assert_eq!(t.flags, Transport::PLAYING);
+        assert!((t.position_quarters - at as f64 / 24_000.0).abs() < 1e-9);
+        cut += usize::from(at % 256 != 0);
+        at += frames;
+    }
+    assert_eq!(at, DEVICE_FRAMES);
+    // A stretch begins on every key: 50, 150, ... of the block.
+    assert_eq!(cut, DEVICE_FRAMES / 100);
+    // The effect on the master: every piece, each told its first frame.
+    let pieces: Vec<(usize, i64)> = of(1).map(|&(_, n, t)| (n, t.position_frames)).collect();
+    let want: Vec<(usize, i64)> = (0..DEVICE_FRAMES)
+        .step_by(256)
+        .map(|head| ((DEVICE_FRAMES - head).min(256), head as i64))
+        .collect();
+    assert_eq!(pieces, want);
+
+    assert_eq!(common::audio_block_counts(), (0, 0));
+    drop(engine);
+    while handle.take_retired().is_some() || handle.take_retired_effect().is_some() {}
 }

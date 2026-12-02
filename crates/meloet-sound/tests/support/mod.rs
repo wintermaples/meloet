@@ -25,7 +25,7 @@ pub fn run(fx: &mut dyn Effect, left: &mut [f32], right: &mut [f32]) {
 }
 
 pub fn run_at(fx: &mut dyn Effect, left: &mut [f32], right: &mut [f32], tempo_bpm: f32) {
-    let ctx = EffectContext { tempo_bpm };
+    let ctx = EffectContext::at_tempo(tempo_bpm);
     for (l, r) in left.chunks_mut(BLOCK).zip(right.chunks_mut(BLOCK)) {
         fx.process(l, r, &ctx);
     }

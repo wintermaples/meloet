@@ -919,7 +919,7 @@ fn other_sample_rates_and_block_sizes() {
         for rate in [44_100.0, 96_000.0, 192_000.0] {
             let mut fx = meloet_sound::effects::create(kind);
             fx.prepare(rate, 1024);
-            let ctx = meloet_engine::EffectContext { tempo_bpm: 30.0 };
+            let ctx = meloet_engine::EffectContext::at_tempo(30.0);
             let mut seen = 0.0_f32;
             for block in [1, 7, 64, 1024, 333, 1024, 1024, 1024, 1024] {
                 for _ in 0..40 {
@@ -961,7 +961,7 @@ fn at_rate(
     let mut fx = meloet_sound::effects::create(kind);
     fx.prepare(rate, 1024);
     setup(fx.as_mut());
-    let ctx = meloet_engine::EffectContext { tempo_bpm: TEMPO };
+    let ctx = meloet_engine::EffectContext::at_tempo(TEMPO);
     let mut l = input.to_vec();
     let mut r = input.to_vec();
     for (l, r) in l.chunks_mut(1024).zip(r.chunks_mut(1024)) {
@@ -1572,7 +1572,7 @@ fn the_new_effects_do_the_same_in_every_block_size() {
         .enumerate()
         .map(|(i, (v, b))| if i / 7000 % 2 == 0 { v + b } else { v * 1.0e-3 })
         .collect();
-    let ctx = meloet_engine::EffectContext { tempo_bpm: TEMPO };
+    let ctx = meloet_engine::EffectContext::at_tempo(TEMPO);
     for kind in [
         EffectKind::Gate,
         EffectKind::DeEsser,

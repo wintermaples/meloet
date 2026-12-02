@@ -77,7 +77,7 @@ fn at_nothing_the_sound_goes_through_to_the_bit_also_after_being_on() {
     run(fx.as_mut(), &mut l, &mut r);
     fx.set_param(REVERB, 0.0);
     fx.set_param(BRIGHTNESS, 0.0);
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     let (mut l, mut r) = (source.clone(), source.clone());
     let glide = frames(0.02).div_ceil(BLOCK) * BLOCK;
     for (l, r) in l[..glide]
@@ -97,7 +97,7 @@ fn values_move_over_twenty_ms() {
     let source = sine(14_000.0, 0.25, frames(0.2));
     let (mut left, mut right) = (source.clone(), source.clone());
     let mut fx = monitor_fx(0.0, 0.0);
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     fx.process(&mut left[..BLOCK], &mut right[..BLOCK], &ctx);
     fx.set_param(BRIGHTNESS, 6.0);
     run(fx.as_mut(), &mut left[BLOCK..], &mut right[BLOCK..]);

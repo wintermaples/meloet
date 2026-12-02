@@ -30,7 +30,7 @@
 //! then, and the export has failed.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
 use meloet_plugin::ipc::futex::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, FromPlugin, ToPlugin, Transport, block_flags};
@@ -49,21 +49,12 @@ use crate::instrument::{Instrument, InstrumentEvent};
 pub const PLUGIN_WAIT_SHARE: f64 = 0.9;
 
 /// What every plugin slot needs to know about the block the engine is in. The engine writes
-/// it at the start of each block; the slots read it in that block, on the same thread. One for
-/// each engine ([`crate::EngineHandle::plugin_block`]).
+/// it at the start of each block; the slots read it in that block. One for each engine
+/// ([`crate::EngineHandle::plugin_block`]). Where the song is does not go through here: it
+/// comes with the call ([`Instrument::told`], [`EffectContext::transport`]).
 #[derive(Default)]
 pub struct PluginBlock {
     deadline_ns: AtomicU64,
-    flags: AtomicU32,
-    /// Numerator in the low half, denominator in the high half.
-    meter: AtomicU32,
-    tempo_bpm: AtomicU64,
-    position_quarters: AtomicU64,
-    bar_start_quarters: AtomicU64,
-    loop_start_quarters: AtomicU64,
-    loop_end_quarters: AtomicU64,
-    position_frames: AtomicI64,
-    bar: AtomicU64,
 }
 
 impl PluginBlock {
@@ -74,41 +65,6 @@ impl PluginBlock {
 
     pub fn deadline_ns(&self) -> u64 {
         self.deadline_ns.load(Relaxed)
-    }
-
-    /// Where the song is at the first frame of the stretch about to be rendered.
-    pub fn set_transport(&self, transport: &Transport) {
-        self.flags.store(transport.flags, Relaxed);
-        let meter = u32::from(transport.meter_num) | u32::from(transport.meter_den) << 16;
-        self.meter.store(meter, Relaxed);
-        self.tempo_bpm.store(transport.tempo_bpm.to_bits(), Relaxed);
-        self.position_quarters
-            .store(transport.position_quarters.to_bits(), Relaxed);
-        self.bar_start_quarters
-            .store(transport.bar_start_quarters.to_bits(), Relaxed);
-        self.loop_start_quarters
-            .store(transport.loop_start_quarters.to_bits(), Relaxed);
-        self.loop_end_quarters
-            .store(transport.loop_end_quarters.to_bits(), Relaxed);
-        self.position_frames
-            .store(transport.position_frames, Relaxed);
-        self.bar.store(transport.bar, Relaxed);
-    }
-
-    pub fn transport(&self) -> Transport {
-        let meter = self.meter.load(Relaxed);
-        Transport {
-            flags: self.flags.load(Relaxed),
-            meter_num: meter as u16,
-            meter_den: (meter >> 16) as u16,
-            tempo_bpm: f64::from_bits(self.tempo_bpm.load(Relaxed)),
-            position_quarters: f64::from_bits(self.position_quarters.load(Relaxed)),
-            bar_start_quarters: f64::from_bits(self.bar_start_quarters.load(Relaxed)),
-            loop_start_quarters: f64::from_bits(self.loop_start_quarters.load(Relaxed)),
-            loop_end_quarters: f64::from_bits(self.loop_end_quarters.load(Relaxed)),
-            position_frames: self.position_frames.load(Relaxed),
-            bar: self.bar.load(Relaxed),
-        }
     }
 }
 
@@ -152,6 +108,8 @@ pub struct PluginSlot {
     end: EngineEnd,
     block: Arc<PluginBlock>,
     watch: Arc<PluginWatch>,
+    /// Where the song is at the first frame of the block submitted next.
+    told: Transport,
     reset: bool,
     /// The length of the block asked for ahead of its `render` ([`Instrument::ask`]).
     asked: Option<usize>,
@@ -184,6 +142,7 @@ impl PluginSlot {
             end,
             block,
             watch: watch.clone(),
+            told: Transport::default(),
             reset: false,
             asked: None,
             missed_at: 0,
@@ -252,7 +211,7 @@ impl PluginSlot {
     /// Hands the block that `begin` started to the host process.
     fn submit(&mut self) {
         self.send_lost();
-        self.end.set_transport(&self.block.transport());
+        self.end.set_transport(&self.told);
         if std::mem::take(&mut self.reset) {
             self.end.set_flags(block_flags::RESET);
         }
@@ -391,6 +350,10 @@ impl Instrument for PluginInstrument {
         self.0.reset = true;
     }
 
+    fn told(&mut self, transport: &Transport) {
+        self.0.told = *transport;
+    }
+
     fn ask(&mut self, frames: usize) {
         self.0.ask(frames);
     }
@@ -425,7 +388,8 @@ impl Effect for PluginEffect {
         self.0.param_at(frame, index, value);
     }
 
-    fn process(&mut self, left: &mut [f32], right: &mut [f32], _ctx: &EffectContext) {
+    fn process(&mut self, left: &mut [f32], right: &mut [f32], ctx: &EffectContext) {
+        self.0.told = ctx.transport;
         self.0.run(true, left, right);
     }
 

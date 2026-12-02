@@ -56,7 +56,7 @@ fn made(kind: EffectKind, params: &[(u32, f32)]) -> Box<dyn Effect> {
 
 /// Runs `left` and `right` through in blocks; with `key`, the effect hears it (as long).
 fn feed(fx: &mut dyn Effect, left: &mut [f32], right: &mut [f32], key: Option<&[f32]>) {
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     for (at, (l, r)) in left
         .chunks_mut(BLOCK)
         .zip(right.chunks_mut(BLOCK))

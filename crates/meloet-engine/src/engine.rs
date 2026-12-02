@@ -48,6 +48,9 @@ pub use reference::{REFERENCE_GAIN_MAX, REFERENCE_SEAT};
 mod clockout;
 use clockout::{ClockOut, Stretch};
 
+#[cfg(test)]
+mod now_tests;
+
 const COMMAND_RING: usize = 256;
 const MIDI_RING: usize = 1024;
 const TYPED_RING: usize = 256;
@@ -999,6 +1002,9 @@ struct Track {
     sends_steered: [bool; RETURNS],
     /// The frame, from the anchor, where the mute lane next changes (`u64::MAX`: never).
     mute_due: u64,
+    /// Muted by its mute lane, or by the range of a recording, where the sequence is read
+    /// ([`Track::mute_lane`]).
+    auto_silent: bool,
     /// A vocal track: the input is heard here, and the instrument is not.
     voice: Option<VoiceState>,
     /// The vocal clips of the track.
@@ -1171,8 +1177,6 @@ struct Transport {
     muted: TrackSet,
     /// Mute and solo: never play their sequence.
     silent: TrackSet,
-    /// Muted by their mute lane, where it is read.
-    auto_silent: TrackSet,
     /// The tracks whose baked sound is all that is heard ([`EngineCommand::SetFrozen`]):
     /// their sequences are not sent.
     frozen: TrackSet,
@@ -1238,6 +1242,7 @@ impl Track {
             steered: false,
             sends_steered: [false; RETURNS],
             mute_due: u64::MAX,
+            auto_silent: false,
             voice: None,
             clips: ClipPlayer::new(),
             arp: Arp::default(),
@@ -1303,8 +1308,9 @@ impl Track {
     /// A lane that reads ahead comes to the loop's end before the song does. It goes round by
     /// itself there, so that the notes at the loop's start are sent early like any others, and
     /// the song's own jump later leaves it alone.
-    fn play_due(&mut self, t: &Transport) {
-        let at = t.frames + u64::from(self.lookahead);
+    fn play_due(&mut self, now: Now) {
+        let t = now.t;
+        let at = now.frames + u64::from(self.lookahead);
         if self.lookahead > 0 && !self.ahead_wrapped && t.loop_active() && at >= t.loop_end_frame {
             self.lane
                 .fire_before(t.loop_end, self.instrument.as_deref_mut());
@@ -1316,6 +1322,100 @@ impl Track {
         }
         while self.next_due(t) <= at {
             self.lane.fire_next(self.instrument.as_deref_mut());
+        }
+    }
+
+    /// Puts the lane at the song's position and chases its controls.
+    fn seek_lane(&mut self, now: Now) {
+        let t = now.t;
+        // At the song's position, not ahead of it: what lies inside the lookahead is sent
+        // at once by the next `play_due` and sounds late, rather than not at all.
+        self.ahead_wrapped = false;
+        let instrument = self.instrument.as_deref_mut();
+        if now.frames == 0 {
+            let at = t.anchor_tick;
+            self.lane.seek(|tick| (tick as f64) < at, instrument);
+        } else {
+            // By frames, as `play_due` sends them: an event due at this very frame is
+            // still to come, whatever the last bits of the position say.
+            self.lane
+                .seek(|tick| t.frame_of(tick as f64) < now.frames, instrument);
+        }
+    }
+
+    /// The mute lane of the track, number `index`, read where its sequence is read: muted, it
+    /// lets go of what its sequence holds; let play, it picks up at the position. The range
+    /// of a recording (`Transport::rec_range`) mutes a recorded track the same way while it
+    /// is inside it.
+    fn mute_lane(&mut self, now: Now, index: usize) {
+        let t = now.t;
+        let ahead = u64::from(self.lookahead);
+        let (muted, due) = match self.auto.as_deref() {
+            Some(set) => {
+                let tick = now.tick_ahead(ahead);
+                let due = (set.next_mute_change(tick))
+                    .and_then(|change| now.frames_to(change as f64, ahead))
+                    .map_or(u64::MAX, |frames| now.frames + frames);
+                (set.mute_at(tick).unwrap_or(false), due)
+            }
+            None => (false, u64::MAX),
+        };
+        let ranged = (t.rec_range)
+            .filter(|_| t.state == TransportState::Recording && t.muted.contains(index));
+        let (muted, due) = match ranged {
+            Some((start, end)) => {
+                let tick = now.tick_ahead(ahead);
+                let edge = [start, end].into_iter().find(|edge| tick < *edge);
+                let edge_due = edge
+                    .and_then(|edge| now.frames_to(edge, ahead))
+                    .map_or(u64::MAX, |frames| now.frames + frames);
+                (muted || (start..end).contains(&tick), due.min(edge_due))
+            }
+            None => (muted, due),
+        };
+        self.mute_due = due;
+        if muted == self.auto_silent {
+            return;
+        }
+        self.auto_silent = muted;
+        if muted {
+            self.lane.silence(self.instrument.as_deref_mut());
+        } else if t.lane_plays(index, false) {
+            self.seek_lane(now);
+        }
+    }
+
+    /// The automation of a stretch of `frames` that comes before the instrument is asked for
+    /// it: the points of its parameters. True when the fader's lanes are read over the
+    /// stretch.
+    fn automate(&mut self, now: Now, frames: usize) -> bool {
+        let Some(set) = self.auto.as_deref_mut() else {
+            return false;
+        };
+        let mixing = set.has_mix();
+        // While another instrument is tried out in its place, the lanes of the track's
+        // own are not its.
+        if set.has_instrument()
+            && self.aside.is_none()
+            && let Some(instrument) = self.instrument.as_deref_mut()
+        {
+            set.instrument_points(&now, u64::from(self.lookahead), frames, instrument);
+        }
+        mixing
+    }
+
+    /// The instruments of the track are told where the song is at the head of the stretch of
+    /// `frames` that comes next, and the one that renders in another process starts on it now.
+    /// `heard_us`: when the stretch reaches the ear through the master; an instrument outside
+    /// meloet sends what it was given so that its sound comes with it.
+    fn ask_at(&mut self, told: &PluginTransport, frames: usize, heard_us: f64, us_per_frame: f64) {
+        for old in [&mut self.fading, &mut self.aside].into_iter().flatten() {
+            old.told(told);
+        }
+        if let Some(instrument) = self.instrument.as_mut() {
+            let ahead = self.lookahead.saturating_sub(instrument.latency());
+            instrument.told(told);
+            instrument.ask_at(frames, heard_us + f64::from(ahead) * us_per_frame);
         }
     }
 
@@ -1518,7 +1618,6 @@ impl Transport {
             run_from: 0,
             muted: TrackSet::default(),
             silent: TrackSet::default(),
-            auto_silent: TrackSet::default(),
             frozen: TrackSet::default(),
             next_rec_range: None,
             rec_range: None,
@@ -1534,22 +1633,17 @@ impl Transport {
         transport
     }
 
-    /// The position of the next frame to render.
-    fn tick(&self) -> f64 {
-        if self.frames == 0 {
-            return self.anchor_tick;
-        }
-        let since = self.frames as f64 / self.sample_rate;
-        if self.state == TransportState::CountIn {
-            self.anchor_tick + since * self.count_in.ticks_per_s
-        } else {
-            self.map.tick_at(self.anchor_sec + since)
+    /// The transport where it stands.
+    fn now(&self) -> Now<'_> {
+        Now {
+            t: self,
+            frames: self.frames,
         }
     }
 
-    /// [`Transport::tick`] for what is told of the tempo and the meter there.
-    fn head_tick(&self) -> f64 {
-        self.tick().max(self.passed_tick)
+    /// The position of the next frame to render.
+    fn tick(&self) -> f64 {
+        self.now().tick()
     }
 
     /// Counting frames from the anchor, the first frame at `tick` or past it.
@@ -1666,63 +1760,6 @@ impl Transport {
             .map_or(u64::MAX, |cut| self.frame_of(cut as f64));
     }
 
-    /// What plugins and effects are told of the song, at the next frame.
-    fn for_plugins(&self) -> PluginTransport {
-        let mut flags = 0;
-        if matches!(
-            self.state,
-            TransportState::Playing | TransportState::Recording
-        ) {
-            flags |= PluginTransport::PLAYING;
-        }
-        if self.state == TransportState::Recording {
-            flags |= PluginTransport::RECORDING;
-        }
-        if self.loop_active() {
-            flags |= PluginTransport::LOOPING;
-        }
-        let quarter = TICKS_PER_QUARTER as f64;
-        let tick = self.head_tick();
-        let (meter, bar, bar_tick, tempo_bpm, seconds) = if self.state == TransportState::CountIn {
-            let c = &self.count_in;
-            let at = self.map.meter_at(self.record_from);
-            let per_bar = (c.ticks_per_click * c.clicks_per_bar) as f64;
-            let bars = ((tick - c.bar_tick as f64) / per_bar).floor();
-            let bar_tick = bars * per_bar;
-            // Counted back from where the recording starts.
-            let seconds = self.map.seconds_at(self.record_from as f64)
-                - (self.record_from as f64 - tick) / c.ticks_per_s;
-            (
-                at.meter,
-                (at.bar as f64 + bars).max(0.0) as u64,
-                c.bar_tick as f64 + bar_tick,
-                c.ticks_per_s / TICKS_PER_S_PER_BPM,
-                seconds,
-            )
-        } else {
-            let at = self.map.meter_at(tick.max(0.0) as u64);
-            (
-                at.meter,
-                at.bar,
-                at.bar_tick as f64,
-                self.map.tempo_at(tick),
-                self.anchor_sec + self.frames as f64 / self.sample_rate,
-            )
-        };
-        PluginTransport {
-            flags,
-            meter_num: u16::from(meter.num()),
-            meter_den: u16::from(meter.den()),
-            tempo_bpm,
-            position_quarters: tick / quarter,
-            bar_start_quarters: bar_tick / quarter,
-            loop_start_quarters: self.loop_start as f64 / quarter,
-            loop_end_quarters: self.loop_end as f64 / quarter,
-            position_frames: (seconds * self.sample_rate).round() as i64,
-            bar,
-        }
-    }
-
     fn loop_active(&self) -> bool {
         self.looping
             && self.loop_end > self.loop_start
@@ -1733,19 +1770,20 @@ impl Transport {
             )
     }
 
-    /// The sequence of the track is sent to its instrument now.
-    fn lane_plays(&self, track: usize) -> bool {
-        !self.frozen.contains(track) && self.clips_play(track)
+    /// The sequence of the track is sent to its instrument now. `auto_silent`: the track's
+    /// (`Track::auto_silent`).
+    fn lane_plays(&self, track: usize, auto_silent: bool) -> bool {
+        !self.frozen.contains(track) && self.clips_play(track, auto_silent)
     }
 
     /// The clips of the track sound now: as its sequence would, frozen or not.
-    fn clips_play(&self, track: usize) -> bool {
-        if self.silent.contains(track) || self.auto_silent.contains(track) {
+    fn clips_play(&self, track: usize, auto_silent: bool) -> bool {
+        if self.silent.contains(track) || auto_silent {
             return false;
         }
         match self.state {
             TransportState::Playing => true,
-            // With a range, the tracks inside it are in `auto_silent`.
+            // With a range, the tracks inside it are `auto_silent`.
             TransportState::Recording => !self.muted.contains(track) || self.rec_range.is_some(),
             _ => false,
         }
@@ -1777,21 +1815,6 @@ impl Transport {
         }
     }
 
-    /// The song's place for a track that reads `lookahead` frames ahead; `None` while the
-    /// song does not move.
-    fn stream_now(&self, lookahead: u32) -> Option<StreamNow> {
-        matches!(
-            self.state,
-            TransportState::Playing | TransportState::Recording
-        )
-        .then(|| StreamNow {
-            at: self.frames + u64::from(lookahead),
-            anchor_sec: self.anchor_sec,
-            sample_rate: self.sample_rate,
-            wrap: (self.loop_active()).then_some((self.loop_end_frame, self.loop_start_sec)),
-        })
-    }
-
     fn click_audible(&self) -> bool {
         match self.state {
             TransportState::CountIn => true,
@@ -1802,32 +1825,144 @@ impl Transport {
     }
 }
 
-impl AutoClock for Transport {
+/// The transport seen from a frame of the stretch being rendered: all of the transport that
+/// counts on from [`Transport::frames`] is asked of this, so that a track can be further into
+/// the stretch than the transport says. Between two points where the song changes for every
+/// track nothing of the transport but `frames` moves.
+#[derive(Clone, Copy)]
+struct Now<'a> {
+    t: &'a Transport,
+    /// As [`Transport::frames`], for the next frame to render here.
+    frames: u64,
+}
+
+impl<'a> Now<'a> {
+    /// `frames` further on, as the transport will stand once it has rendered them.
+    #[cfg(test)]
+    fn after(self, frames: usize) -> Now<'a> {
+        let moved = match self.t.state.is_moving() {
+            true => frames as u64,
+            false => 0,
+        };
+        Now {
+            t: self.t,
+            frames: self.frames + moved,
+        }
+    }
+
+    /// The position of the next frame to render.
+    fn tick(&self) -> f64 {
+        let t = self.t;
+        if self.frames == 0 {
+            return t.anchor_tick;
+        }
+        let since = self.frames as f64 / t.sample_rate;
+        if t.state == TransportState::CountIn {
+            t.anchor_tick + since * t.count_in.ticks_per_s
+        } else {
+            t.map.tick_at(t.anchor_sec + since)
+        }
+    }
+
+    /// [`Now::tick`] for what is told of the tempo and the meter there.
+    fn head_tick(&self) -> f64 {
+        self.tick().max(self.t.passed_tick)
+    }
+
+    /// What plugins and effects are told of the song, at the next frame.
+    fn for_plugins(&self) -> PluginTransport {
+        let t = self.t;
+        let mut flags = 0;
+        if matches!(t.state, TransportState::Playing | TransportState::Recording) {
+            flags |= PluginTransport::PLAYING;
+        }
+        if t.state == TransportState::Recording {
+            flags |= PluginTransport::RECORDING;
+        }
+        if t.loop_active() {
+            flags |= PluginTransport::LOOPING;
+        }
+        let quarter = TICKS_PER_QUARTER as f64;
+        let tick = self.head_tick();
+        let (meter, bar, bar_tick, tempo_bpm, seconds) = if t.state == TransportState::CountIn {
+            let c = &t.count_in;
+            let at = t.map.meter_at(t.record_from);
+            let per_bar = (c.ticks_per_click * c.clicks_per_bar) as f64;
+            let bars = ((tick - c.bar_tick as f64) / per_bar).floor();
+            let bar_tick = bars * per_bar;
+            // Counted back from where the recording starts.
+            let seconds = t.map.seconds_at(t.record_from as f64)
+                - (t.record_from as f64 - tick) / c.ticks_per_s;
+            (
+                at.meter,
+                (at.bar as f64 + bars).max(0.0) as u64,
+                c.bar_tick as f64 + bar_tick,
+                c.ticks_per_s / TICKS_PER_S_PER_BPM,
+                seconds,
+            )
+        } else {
+            let at = t.map.meter_at(tick.max(0.0) as u64);
+            (
+                at.meter,
+                at.bar,
+                at.bar_tick as f64,
+                t.map.tempo_at(tick),
+                t.anchor_sec + self.frames as f64 / t.sample_rate,
+            )
+        };
+        PluginTransport {
+            flags,
+            meter_num: u16::from(meter.num()),
+            meter_den: u16::from(meter.den()),
+            tempo_bpm,
+            position_quarters: tick / quarter,
+            bar_start_quarters: bar_tick / quarter,
+            loop_start_quarters: t.loop_start as f64 / quarter,
+            loop_end_quarters: t.loop_end as f64 / quarter,
+            position_frames: (seconds * t.sample_rate).round() as i64,
+            bar,
+        }
+    }
+
+    /// The song's place for a track that reads `lookahead` frames ahead; `None` while the
+    /// song does not move.
+    fn stream_now(&self, lookahead: u32) -> Option<StreamNow> {
+        let t = self.t;
+        matches!(t.state, TransportState::Playing | TransportState::Recording).then(|| StreamNow {
+            at: self.frames + u64::from(lookahead),
+            anchor_sec: t.anchor_sec,
+            sample_rate: t.sample_rate,
+            wrap: (t.loop_active()).then_some((t.loop_end_frame, t.loop_start_sec)),
+        })
+    }
+}
+
+impl AutoClock for Now<'_> {
     fn tick_ahead(&self, ahead: u64) -> f64 {
+        let t = self.t;
         let at = self.frames + ahead;
-        match self.state {
+        match t.state {
             TransportState::Stopped => self.tick(),
             TransportState::CountIn => {
-                self.anchor_tick + at as f64 / self.sample_rate * self.count_in.ticks_per_s
+                t.anchor_tick + at as f64 / t.sample_rate * t.count_in.ticks_per_s
             }
-            _ if self.loop_active() && at >= self.loop_end_frame => {
-                let past = (at - self.loop_end_frame) as f64 / self.sample_rate;
-                self.map.tick_at(self.loop_start_sec + past)
+            _ if t.loop_active() && at >= t.loop_end_frame => {
+                let past = (at - t.loop_end_frame) as f64 / t.sample_rate;
+                t.map.tick_at(t.loop_start_sec + past)
             }
-            _ => self
-                .map
-                .tick_at(self.anchor_sec + at as f64 / self.sample_rate),
+            _ => t.map.tick_at(t.anchor_sec + at as f64 / t.sample_rate),
         }
     }
 
     fn frames_to(&self, tick: f64, ahead: u64) -> Option<u64> {
+        let t = self.t;
         let from = self.frames + ahead;
-        let looped = self.loop_active();
-        if !self.state.is_moving() || looped && from >= self.loop_end_frame {
+        let looped = t.loop_active();
+        if !t.state.is_moving() || looped && from >= t.loop_end_frame {
             return None;
         }
-        let frame = self.frame_of(tick);
-        if looped && frame >= self.loop_end_frame {
+        let frame = t.frame_of(tick);
+        if looped && frame >= t.loop_end_frame {
             return None;
         }
         Some(frame.saturating_sub(from))
@@ -2351,7 +2486,9 @@ impl Engine {
         t.state = TransportState::Stopped;
         t.set_pos(tick);
         t.silent = TrackSet::default();
-        t.auto_silent = TrackSet::default();
+        for track in self.tracks.iter_mut() {
+            track.auto_silent = false;
+        }
         self.set_key_only(TrackSet::default(), 0);
         self.tone = TestTone::idle();
         self.probe = Probe::new(sample_rate.max(1));
@@ -2555,7 +2692,7 @@ impl Engine {
                             let _ = self.retired.push(instrument);
                         }
                     }
-                    if self.transport.lane_plays(track) {
+                    if self.lane_plays(track) {
                         self.seek_lane(track);
                     }
                 }
@@ -2570,7 +2707,7 @@ impl Engine {
                     if let Some(old) = old {
                         let _ = self.retired_sequences.push(old);
                     }
-                    if self.transport.lane_plays(track) {
+                    if self.lane_plays(track) {
                         self.seek_lane(track);
                     }
                 }
@@ -2582,7 +2719,7 @@ impl Engine {
                     if let Some(old) = old {
                         let _ = self.retired_sequences.push(old);
                     }
-                    if self.transport.lane_plays(track) {
+                    if self.lane_plays(track) {
                         self.seek_lane_past_sent(track);
                     }
                 }
@@ -2870,7 +3007,7 @@ impl Engine {
                     if let Some(old) = slot.clips.clear(&mut self.retired_clips) {
                         let _ = self.retired_streams.push(old);
                     }
-                    self.transport.auto_silent.remove(track);
+                    slot.auto_silent = false;
                     if let Some(old) = slot.auto.take() {
                         let _ = self.retired_autos.push(old);
                     }
@@ -3064,7 +3201,7 @@ impl Engine {
                             let slot = &mut self.tracks[track];
                             slot.lane.silence(slot.instrument.as_deref_mut());
                             slot.ahead_wrapped = false;
-                            if self.transport.lane_plays(track) {
+                            if self.lane_plays(track) {
                                 self.seek_lane(track);
                             }
                         }
@@ -3266,7 +3403,7 @@ impl Engine {
                         if let Some(instrument) = slot.instrument.as_mut() {
                             instrument.reset();
                         }
-                        if self.transport.lane_plays(track) {
+                        if self.lane_plays(track) {
                             self.seek_lane(track);
                         }
                     }
@@ -3387,7 +3524,7 @@ impl Engine {
 
     /// After a track got another instrument: its sequence picks up at the position.
     fn replay_lane(&mut self, track: usize) {
-        if self.transport.lane_plays(track) {
+        if self.lane_plays(track) {
             self.seek_lane(track);
         }
     }
@@ -3411,7 +3548,7 @@ impl Engine {
                     let slot = &mut self.tracks[i];
                     slot.lane.silence(slot.instrument.as_deref_mut());
                 }
-                (true, false) if self.transport.lane_plays(i) => self.seek_lane(i),
+                (true, false) if self.lane_plays(i) => self.seek_lane(i),
                 _ => {}
             }
         }
@@ -3570,29 +3707,23 @@ impl Engine {
     /// Puts each playing lane at the transport position and chases its controls.
     fn seek_lanes(&mut self) {
         for i in 0..self.tracks.len() {
-            if self.transport.lane_plays(i) {
+            if self.lane_plays(i) {
                 self.seek_lane(i);
             }
         }
     }
 
     fn seek_lane(&mut self, track: usize) {
-        let t = &self.transport;
+        let now = self.transport.now();
         if let Some(slot) = self.tracks.get_mut(track) {
-            // At the song's position, not ahead of it: what lies inside the lookahead is sent
-            // at once by the next `play_due` and sounds late, rather than not at all.
-            slot.ahead_wrapped = false;
-            let instrument = slot.instrument.as_deref_mut();
-            if t.frames == 0 {
-                let at = t.anchor_tick;
-                slot.lane.seek(|tick| (tick as f64) < at, instrument);
-            } else {
-                // By frames, as `play_due` sends them: an event due at this very frame is
-                // still to come, whatever the last bits of the position say.
-                slot.lane
-                    .seek(|tick| t.frame_of(tick as f64) < t.frames, instrument);
-            }
+            slot.seek_lane(now);
         }
+    }
+
+    /// [`Transport::lane_plays`] of the track.
+    fn lane_plays(&self, track: usize) -> bool {
+        let auto_silent = self.tracks.get(track).is_some_and(|t| t.auto_silent);
+        self.transport.lane_plays(track, auto_silent)
     }
 
     /// As [`Engine::seek_lane`], but past every event the lane has sent already, those inside
@@ -3641,7 +3772,7 @@ impl Engine {
                     let slot = &mut self.tracks[i];
                     slot.lane.silence(slot.instrument.as_deref_mut());
                 }
-                (true, false) if self.transport.lane_plays(i) => self.seek_lane(i),
+                (true, false) if self.lane_plays(i) => self.seek_lane(i),
                 _ => {}
             }
         }
@@ -3925,7 +4056,7 @@ impl Engine {
             for i in 0..self.tracks.len() {
                 if went_round.contains(i) {
                     self.tracks[i].ahead_wrapped = false;
-                } else if self.transport.lane_plays(i) {
+                } else if self.lane_plays(i) {
                     self.seek_lane(i);
                 }
             }
@@ -3933,10 +4064,10 @@ impl Engine {
         }
 
         self.mute_lanes();
-        let t = &self.transport;
+        let now = self.transport.now();
         for (i, track) in in_use(&mut self.tracks, self.high) {
-            if t.lane_plays(i) {
-                track.play_due(t);
+            if now.t.lane_plays(i, track.auto_silent) {
+                track.play_due(now);
             }
         }
         let t = &mut self.transport;
@@ -3971,52 +4102,11 @@ impl Engine {
         }
     }
 
-    /// The mute lanes, read where the sequences are read: a track whose lane mutes it lets
-    /// go of what its sequence holds, one whose lane lets it play picks up at the position.
-    /// The range of a recording (`Transport::rec_range`) mutes the recorded tracks the same
-    /// way while they are inside it.
+    /// The mute lanes, read where the sequences are read ([`Track::mute_lane`]).
     fn mute_lanes(&mut self) {
-        let audition = self.tracks.len() - 1;
-        for i in (0..self.high).chain([audition]) {
-            let t = &self.transport;
-            let track = &mut self.tracks[i];
-            let ahead = u64::from(track.lookahead);
-            let (muted, due) = match track.auto.as_deref() {
-                Some(set) => {
-                    let tick = t.tick_ahead(ahead);
-                    let due = (set.next_mute_change(tick))
-                        .and_then(|change| t.frames_to(change as f64, ahead))
-                        .map_or(u64::MAX, |frames| t.frames + frames);
-                    (set.mute_at(tick).unwrap_or(false), due)
-                }
-                None => (false, u64::MAX),
-            };
-            let ranged = (t.rec_range)
-                .filter(|_| t.state == TransportState::Recording && t.muted.contains(i));
-            let (muted, due) = match ranged {
-                Some((start, end)) => {
-                    let tick = t.tick_ahead(ahead);
-                    let edge = [start, end].into_iter().find(|edge| tick < *edge);
-                    let edge_due = edge
-                        .and_then(|edge| t.frames_to(edge, ahead))
-                        .map_or(u64::MAX, |frames| t.frames + frames);
-                    (muted || (start..end).contains(&tick), due.min(edge_due))
-                }
-                None => (muted, due),
-            };
-            track.mute_due = due;
-            if muted == t.auto_silent.contains(i) {
-                continue;
-            }
-            if muted {
-                self.transport.auto_silent.insert(i);
-                track.lane.silence(track.instrument.as_deref_mut());
-            } else {
-                self.transport.auto_silent.remove(i);
-                if self.transport.lane_plays(i) {
-                    self.seek_lane(i);
-                }
-            }
+        let now = self.transport.now();
+        for (i, track) in in_use(&mut self.tracks, self.high) {
+            track.mute_lane(now, i);
         }
     }
 
@@ -4045,7 +4135,7 @@ impl Engine {
         for i in (0..self.high).chain([audition]) {
             let track = &self.tracks[i];
             n = n.min(track.mute_due.saturating_sub(t.frames));
-            if !t.lane_plays(i) {
+            if !t.lane_plays(i, track.auto_silent) {
                 continue;
             }
             let at = t.frames + u64::from(track.lookahead);
@@ -4061,28 +4151,17 @@ impl Engine {
     /// The automation of a stretch of `frames` that comes before the instruments are asked
     /// for it: the points of their parameters, and where the fader's lanes are read.
     fn automate(&mut self, frames: usize) {
-        let t = &self.transport;
+        let now = self.transport.now();
         let mut mixing = false;
         for (_, track) in in_use(&mut self.tracks, self.high) {
-            let Some(set) = track.auto.as_deref_mut() else {
-                continue;
-            };
-            mixing |= set.has_mix();
-            // While another instrument is tried out in its place, the lanes of the track's
-            // own are not its.
-            if set.has_instrument()
-                && track.aside.is_none()
-                && let Some(instrument) = track.instrument.as_deref_mut()
-            {
-                set.instrument_points(t, u64::from(track.lookahead), frames, instrument);
-            }
+            mixing |= track.automate(now, frames);
         }
         if mixing {
             for (k, tick) in (self.auto_ticks.iter_mut())
                 .take(frames.div_ceil(MIX_STEP))
                 .enumerate()
             {
-                *tick = t.tick_ahead(((k + 1) * MIX_STEP).min(frames) as u64 - 1);
+                *tick = now.tick_ahead(((k + 1) * MIX_STEP).min(frames) as u64 - 1);
             }
         }
     }
@@ -4133,14 +4212,14 @@ impl Engine {
             let arp_left = self.arp_frames_left(offset + from).max(1);
             let next_point = self.frames_to_next_point(frames - from) as u64;
             let to = from + next_point.min(arp_left) as usize;
-            let told = self.transport.for_plugins();
-            self.plugin_block.set_transport(&told);
+            let told = self.transport.now().for_plugins();
             let ctx = EffectContext {
                 tempo_bpm: told.tempo_bpm as f32,
+                transport: told,
             };
-            piece_ctx.get_or_insert((ctx, told));
+            piece_ctx.get_or_insert(ctx);
             self.automate(to - from);
-            self.master_auto.mark(&self.transport, from, to);
+            self.master_auto.mark(self.transport.now(), from, to);
             // When the song of this stretch reaches the ear through the master: an instrument
             // outside meloet sends what it was given so that its sound comes with it.
             let us_per_frame = 1e6 / f64::from(self.sample_rate);
@@ -4151,11 +4230,7 @@ impl Engine {
             // Every instrument that renders in another process starts on this stretch now.
             let seats = in_use(&mut self.tracks, self.high).map(|(_, t)| t);
             for track in seats.chain([&mut self.sample]) {
-                let lookahead = track.lookahead;
-                if let Some(instrument) = track.instrument.as_mut() {
-                    let ahead = lookahead.saturating_sub(instrument.latency());
-                    instrument.ask_at(to - from, heard_us + f64::from(ahead) * us_per_frame);
-                }
+                track.ask_at(&told, to - from, heard_us, us_per_frame);
             }
             let [master_l, master_r] = &mut self.sums;
             let mut mix = Mix {
@@ -4164,7 +4239,7 @@ impl Engine {
                 retired_effects: &mut self.retired_effects,
                 fade_frames: fade,
                 ramp_frames: ramp_frames(self.sample_rate),
-                clock: &self.transport,
+                clock: self.transport.now(),
                 ticks: &self.auto_ticks,
                 input: &self.input_bus,
                 input_from: from,
@@ -4202,7 +4277,7 @@ impl Engine {
                 }
             }
             mix.add(&mut self.sample, None, usize::MAX);
-            let now = self.transport.stream_now(0);
+            let now = self.transport.now().stream_now(0);
             self.reference.render(from, to, now, &mut mix.stream);
             self.click.add(&mut self.click_sum[from..to]);
             if self.transport.state.is_moving() {
@@ -4210,10 +4285,9 @@ impl Engine {
             }
             from = to;
         }
-        let Some((ctx, told)) = piece_ctx else {
+        let Some(ctx) = piece_ctx else {
             return;
         };
-        self.plugin_block.set_transport(&told);
 
         let [master_l, master_r] = &mut self.sums;
         let (master_l, master_r) = (&mut master_l[..frames], &mut master_r[..frames]);
@@ -4454,7 +4528,7 @@ impl MasterAuto {
 
     /// Notes where the steps of the stretch `from..to` of the piece end, before the
     /// transport moves over it.
-    fn mark(&mut self, clock: &Transport, from: usize, to: usize) {
+    fn mark(&mut self, clock: Now, from: usize, to: usize) {
         if !self.set.as_deref().is_some_and(|set| set.has_level()) {
             return;
         }
@@ -4556,7 +4630,7 @@ struct Mix<'a> {
     fade_frames: u32,
     /// [`RAMP_S`] in frames: how long a fader's lane takes to go the whole way.
     ramp_frames: u32,
-    clock: &'a Transport,
+    clock: Now<'a>,
     /// Where each [`MIX_STEP`] of the stretch ends ([`Engine::automate`]).
     ticks: &'a [f64],
     /// The input's channels over the piece; the stretch begins at `input_from`.
@@ -4661,7 +4735,7 @@ impl Mix<'_> {
         retire_faded(track, self.retired);
         if track.clips.is_active() && !track.frozen.known {
             self.stream.now = self.clock.stream_now(track.clip_ahead);
-            let plays = self.clock.clips_play(index);
+            let plays = self.clock.t.clips_play(index, track.auto_silent);
             let missing = track.clips.render(left, right, plays, &mut self.stream);
             if missing > 0 {
                 self.missing.fetch_add(u64::from(missing), Relaxed);
@@ -4692,10 +4766,8 @@ impl Mix<'_> {
             },
             listen: Some(&mut *self.listen),
         };
-        let auto = (track.auto.as_deref_mut()).map(|set| SlotAuto {
-            set,
-            clock: self.clock,
-        });
+        let clock = self.clock;
+        let auto = (track.auto.as_deref_mut()).map(|set| SlotAuto { set, clock: &clock });
         let quiet = if full {
             quiet
         } else {
@@ -4714,7 +4786,7 @@ impl Mix<'_> {
             if track.clips.is_active() {
                 // At its full level over the whole stretch.
                 ready = track.clips.ready(moving);
-                let plays = self.clock.clips_play(index);
+                let plays = self.clock.t.clips_play(index, track.auto_silent);
                 let missing = (track.clips).render(baked_l, baked_r, plays, &mut self.stream);
                 if missing > 0 {
                     self.missing.fetch_add(u64::from(missing), Relaxed);

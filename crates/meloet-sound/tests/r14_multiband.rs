@@ -49,7 +49,7 @@ fn render(
     let mut fx = meloet_sound::effects::create(kind);
     fx.prepare(rate, 1024);
     setup(fx.as_mut());
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     let mut l = input.to_vec();
     let mut r = input.to_vec();
     for (n, (l, r)) in l.chunks_mut(1024).zip(r.chunks_mut(1024)).enumerate() {
@@ -595,7 +595,7 @@ fn the_two_do_the_same_in_every_block_size() {
         .map(|(i, v)| if i / 7000 % 2 == 0 { *v } else { v * 1.0e-3 })
         .collect();
     let key = noise(0.3, n, 48);
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     for kind in [EffectKind::Multiband, EffectKind::DynamicEq] {
         for keyed in [false, true] {
             let render = |sizes: &[usize]| {
@@ -643,7 +643,7 @@ fn time_per_block() {
     println!("48 kHz, {BLOCK} frames ({block_us:.0} us), {BLOCKS} blocks each, us per block");
     let source_l = noise(0.25, BLOCK, 1);
     let source_r = noise(0.25, BLOCK, 2);
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     for kind in [
         EffectKind::Multiband,
         EffectKind::DynamicEq,

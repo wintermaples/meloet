@@ -24,7 +24,7 @@ fn the_voice_through_its_effects_never_allocates() {
     let (mut left, mut right) = (source.clone(), source.clone());
     {
         let _block = meloet_engine::rt::enter();
-        let ctx = EffectContext { tempo_bpm: TEMPO };
+        let ctx = EffectContext::at_tempo(TEMPO);
         for round in 0..600_usize {
             let value = [0.0, 100.0, 37.0, -20.0, 500.0, f32::NAN][round % 6];
             fx.set_param((round % 3) as u32, value);

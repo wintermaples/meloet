@@ -57,9 +57,7 @@ fn processing_and_parameter_changes_do_not_allocate() {
                     _ => {}
                 }
                 let frames = [BLOCK, 1, 64, 200][round % 4];
-                let ctx = EffectContext {
-                    tempo_bpm: [120.0, 30.0, 300.0][round / 50 % 3],
-                };
+                let ctx = EffectContext::at_tempo([120.0, 30.0, 300.0][round / 50 % 3]);
                 if round % 3 == 0 {
                     let key = &source[..frames];
                     fx.process_keyed(&mut left[..frames], &mut right[..frames], key, key, &ctx);
@@ -72,7 +70,7 @@ fn processing_and_parameter_changes_do_not_allocate() {
                 blocks += 1;
             }
         }
-        let ctx = EffectContext { tempo_bpm: 120.0 };
+        let ctx = EffectContext::at_tempo(120.0);
         for round in 0..100_usize {
             left.copy_from_slice(&source);
             right.copy_from_slice(&source);

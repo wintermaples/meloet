@@ -144,6 +144,9 @@ pub trait Instrument: Send {
     fn render(&mut self, left: &mut [f32], right: &mut [f32]);
     /// Silence at once: all voices and all held state (pedal, bend, modulation) are cleared.
     fn reset(&mut self);
+    /// Where the song is at the first frame of the next `render`, on the audio thread before
+    /// the `ask` of that `render`: for a plugin in another process, which passes it on.
+    fn told(&mut self, _transport: &meloet_plugin::ipc::Transport) {}
     /// On the audio thread, as soon as the engine knows the length of the next `render` and
     /// has sent every event that comes before it. An instrument that renders somewhere else
     /// (a plugin in another process) starts now, so that all of them work at the same time

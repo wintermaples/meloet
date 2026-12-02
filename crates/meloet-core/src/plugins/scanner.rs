@@ -524,6 +524,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_scan_file_is_written_while_a_scan_runs() {
         use std::os::unix::fs::PermissionsExt;
@@ -625,6 +626,7 @@ mod tests {
         assert_eq!(found, [(a, PluginFormat::Lv2)]);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_bundle_that_is_a_link_is_found_while_it_points_somewhere() {
         let root = temp_dir("linked-places");

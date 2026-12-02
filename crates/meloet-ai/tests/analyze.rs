@@ -1,5 +1,6 @@
 //! Listening by numbers through the socket: `measure_mix` with tracks alone and mutes
 //! ignored, and `analyze_bands` (bands, overlap, sections), with sounds made by computation.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

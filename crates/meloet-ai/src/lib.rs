@@ -2,6 +2,15 @@
 //! tools behind it (docs/architecture.md 24-11). It runs on a thread of its own with a
 //! one-thread tokio runtime, and reaches the song only through [`Meloet`].
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as os;
+
 mod port;
 mod presets;
 mod scratch;
@@ -196,8 +205,8 @@ impl Drop for AiLink {
 
 /// The socket while the switch is on.
 struct Open {
-    bound: port::Bound,
-    listener: tokio::net::UnixListener,
+    bound: meloet_os::socket::SocketFile,
+    listener: os::port::Listener,
     /// Ends every connection made through this socket.
     session: CancellationToken,
 }
@@ -217,7 +226,7 @@ fn open(options: &Options) -> Option<Open> {
             return None;
         }
     };
-    let listener = match tokio::net::UnixListener::from_std(listener) {
+    let listener = match os::port::Listener::new(listener) {
         Ok(listener) => listener,
         Err(e) => {
             eprintln!("meloet: the AI link does not open: {e}");
@@ -283,12 +292,11 @@ async fn run(
                 Some(Order::Stop) | None => break,
             },
             accepted = accepting => {
-                let Ok((stream, _)) = accepted else {
+                let Ok((stream, uid)) = accepted else {
                     // An error that repeats (out of file handles) must not spin this thread.
                     tokio::time::sleep(ACCEPT_PAUSE).await;
                     continue;
                 };
-                let uid = stream.peer_cred().map(|c| c.uid());
                 if uid.as_ref().ok() != Some(&options.expect_uid) {
                     eprintln!("meloet: the AI link refused a connection of uid {uid:?}");
                     continue;

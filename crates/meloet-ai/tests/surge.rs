@@ -1,6 +1,7 @@
 //! Surge XT through the socket: its patch as text, its modulation routing, its patch files.
 //! The real plugin's tests are ignored: `cargo test -p meloet-ai --test surge -- --ignored
 //! --nocapture --test-threads 1` (Surge XT VST3 and LV2 of this PC).
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;
@@ -539,7 +540,7 @@ fn real_vibrato_presets_and_effect_types() {
     // loaded back.
     let roots = Roots {
         user: scratch("surge-real-user").join("Patches"),
-        ..Roots::from_env()
+        ..Roots::from_env().expect("Surge XT's folders on this OS")
     };
     let plugin = surge_ref(&vst3);
     let started = Instant::now();

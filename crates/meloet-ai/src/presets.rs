@@ -25,34 +25,9 @@ pub struct PresetDirs {
 }
 
 impl PresetDirs {
-    /// Where the VST3 SDK and lilv look (`LV2_PATH` as meloet's scan reads it).
+    /// Where the VST3 SDK and lilv look on this OS (`LV2_PATH` as meloet's scan reads it).
     pub fn from_env() -> PresetDirs {
-        let home = (std::env::var_os("HOME"))
-            .filter(|h| !h.is_empty())
-            .map(PathBuf::from)
-            .filter(|h| h.is_absolute());
-        let mut lv2_shared: Vec<PathBuf> = ["/usr/lib/lv2", "/usr/local/lib/lv2"]
-            .map(PathBuf::from)
-            .to_vec();
-        let lv2_user = home.as_ref().map(|h| h.join(".lv2"));
-        if let Some(paths) = std::env::var_os("LV2_PATH") {
-            for path in std::env::split_paths(&paths) {
-                if path.is_absolute()
-                    && !lv2_shared.contains(&path)
-                    && Some(&path) != lv2_user.as_ref()
-                {
-                    lv2_shared.push(path);
-                }
-            }
-        }
-        PresetDirs {
-            vst3_user: home.as_ref().map(|h| h.join(".vst3/presets")),
-            vst3_shared: ["/usr/share/vst3/presets", "/usr/local/share/vst3/presets"]
-                .map(PathBuf::from)
-                .to_vec(),
-            lv2_user,
-            lv2_shared,
-        }
+        crate::os::places::preset_dirs()
     }
 
     /// Only the person's folders, under `home`, as `from_env` makes them.

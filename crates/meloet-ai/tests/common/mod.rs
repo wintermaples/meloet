@@ -22,8 +22,7 @@ pub fn scratch(name: &str) -> PathBuf {
 }
 
 pub fn my_uid() -> u32 {
-    // SAFETY: geteuid takes nothing and cannot fail.
-    unsafe { libc::geteuid() }
+    meloet_os::user::id()
 }
 
 pub fn options(runtime: &Path) -> Options {

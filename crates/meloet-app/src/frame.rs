@@ -12,10 +12,13 @@ use std::sync::Mutex;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, WebviewWindow};
 
+/// Tells the page when the window is maximized or put back. Main thread only (the setup hook).
+pub use crate::os::window::follow;
+
 /// The newest page's channel for "the window is maximized now". A page loaded again replaces it.
 static MAXIMIZED: Mutex<Option<Channel<bool>>> = Mutex::new(None);
 
-fn tell(maximized: bool) {
+pub(crate) fn tell(maximized: bool) {
     if let Some(channel) = MAXIMIZED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = channel.send(maximized);
     }
@@ -78,40 +81,4 @@ pub fn window_start_move(window: WebviewWindow) {
     if let Err(e) = window.start_dragging() {
         eprintln!("meloet: cannot move the window: {e}");
     }
-}
-
-/// Tells the page when the window is maximized or put back. Main thread only (the setup hook).
-#[cfg(target_os = "linux")]
-pub fn follow(window: &WebviewWindow) {
-    use gtk::gdk::WindowState;
-    use gtk::prelude::WidgetExt;
-
-    match window.gtk_window() {
-        Ok(gtk_window) => {
-            gtk_window.connect_window_state_event(|_, event| {
-                if event.changed_mask().contains(WindowState::MAXIMIZED) {
-                    tell(event.new_window_state().contains(WindowState::MAXIMIZED));
-                }
-                gtk::glib::Propagation::Proceed
-            });
-        }
-        Err(e) => eprintln!("meloet: cannot follow the window's state: {e}"),
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn follow(window: &WebviewWindow) {
-    let resized = window.clone();
-    let last = Mutex::new(None);
-    window.on_window_event(move |event| {
-        if let tauri::WindowEvent::Resized(_) = event
-            && let Ok(now) = resized.is_maximized()
-        {
-            let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
-            if *last != Some(now) {
-                *last = Some(now);
-                tell(now);
-            }
-        }
-    });
 }

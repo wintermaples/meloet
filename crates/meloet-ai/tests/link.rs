@@ -1,5 +1,6 @@
 //! The AI link through its socket, as `meloet-mcp` reaches it: a core with no devices, the
 //! link's thread, and a small MCP client of lines.
+#![cfg(target_os = "linux")]
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;

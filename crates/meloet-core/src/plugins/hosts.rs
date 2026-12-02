@@ -33,7 +33,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
-use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::Arc;
@@ -53,6 +52,8 @@ use meloet_plugin::wire::{
     Request, ToHost, WIRE_VERSION, read_frame, write_frame,
 };
 use meloet_plugin::{PluginKey, PluginRole};
+
+use super::os::control;
 
 /// How often the processes are looked at. A plugin that stopped is told at most this long
 /// after the engine gave up on it.
@@ -1243,9 +1244,8 @@ impl Run {
         let status = proc.child.wait();
         // What the process died of, unless that was the SIGKILL just sent. A crash that
         // writes a core file is still going when the engine gives up on it.
-        const SIGKILL: i32 = 9;
         if let Ok(status) = status
-            && (ended || ExitStatusExt::signal(&status) != Some(SIGKILL))
+            && (ended || !control::killed(&status))
         {
             eprintln!("meloet: the process of {} ended: {status}", proc.key);
         }

@@ -1,5 +1,6 @@
 //! The tools through the AI link's socket: lyrics, chords, folders, where sound
 //! goes, voice presets, punch, note shaping, automation curves, sections and grooves.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

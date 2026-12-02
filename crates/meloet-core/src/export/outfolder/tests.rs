@@ -147,6 +147,11 @@ fn the_room_short_keeps_the_spare() {
         Some(1)
     );
     assert_eq!(short_mb(10 * mib, Some(0)), Some(256 + 10));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_room_and_the_disk_of_a_place_not_made_yet_are_known() {
     assert!(meloet_os::fs::free_bytes(&temp_dir("folder-room").join("not/yet")).is_some());
     let root = temp_dir("folder-disk");
     assert!(same_disk(&root, &root.join("not/yet")));
@@ -169,6 +174,7 @@ fn a_place_that_cannot_be_taken_stops_it_before_anything_is_moved() {
     assert_eq!(names(&root), ["out"]);
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_link_to_a_folder_is_written_where_it_leads() {
     let root = temp_dir("folder-link");

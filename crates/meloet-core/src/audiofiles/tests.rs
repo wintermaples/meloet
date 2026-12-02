@@ -1038,7 +1038,7 @@ fn a_save_removes_what_a_save_cut_short_left_in_the_folder() {
     );
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn a_file_brought_in_never_takes_the_place_of_one_that_has_its_name() {
     let root = temp_dir("audio-bring-link");

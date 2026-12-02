@@ -11,7 +11,6 @@
 //! host's `formats/vst3.rs`).
 
 use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use meloet_model::PluginRef;
@@ -344,11 +343,7 @@ fn write(path: &Path, bytes: &[u8], overwrite: bool) -> std::io::Result<()> {
     let folder = path.parent().filter(|d| !d.as_os_str().is_empty());
     let folder = folder.unwrap_or(Path::new("."));
     if !overwrite {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o644)
-            .open(path)?;
+        let mut file = crate::os::files::create_shared(path)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         return meloet_os::fs::sync_dir(folder);
@@ -356,11 +351,7 @@ fn write(path: &Path, bytes: &[u8], overwrite: bool) -> std::io::Result<()> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let temp = path.with_file_name(format!(".{name}.{}.part", std::process::id()));
     let written = (|| {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o644)
-            .open(&temp)?;
+        let mut file = crate::os::files::create_shared(&temp)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         std::fs::rename(&temp, path)
@@ -595,6 +586,7 @@ mod tests {
         std::fs::remove_dir_all(&home).unwrap();
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn only_files_in_the_plugins_folders_load() {
         let home = temp("outside");

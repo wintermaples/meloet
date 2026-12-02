@@ -1,5 +1,6 @@
 //! The AI help record through the AI link's socket: what the tools change is
 //! marked as the AI's, the person's changes are not, and the marks are in the saved song.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

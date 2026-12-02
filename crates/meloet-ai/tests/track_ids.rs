@@ -1,5 +1,6 @@
 //! Tracks named by their stable id ("id:<n>") as well as by their number, through the AI
 //! link's socket.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

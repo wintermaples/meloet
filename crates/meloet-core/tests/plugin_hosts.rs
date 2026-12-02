@@ -1,6 +1,7 @@
 //! The plugin processes with the real `meloet-plughost`, its fake plugins and a real engine
 //! (no device: the test calls the engine's blocks itself, on the clock where time matters).
 //! Every process is gone when its test ends.
+#![cfg(target_os = "linux")]
 
 mod plughost;
 

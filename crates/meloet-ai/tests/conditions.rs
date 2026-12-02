@@ -9,6 +9,7 @@
 //! ```
 //!
 //! Requirement 3 (notes in and out) is `tests/notes_io.rs`, which is not ignored.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;
@@ -79,7 +80,7 @@ fn live_core(name: &str) -> (Running, Client, String, String) {
     let runtime = scratch(name);
     presets::set_roots(Some(Roots {
         user: runtime.join("surge-user").join("Patches"),
-        ..Roots::from_env()
+        ..Roots::from_env().expect("Surge XT's folders on this OS")
     }));
     let config = runtime.join("config");
     std::fs::create_dir_all(&config).unwrap();

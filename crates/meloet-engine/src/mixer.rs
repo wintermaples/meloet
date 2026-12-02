@@ -288,17 +288,13 @@ impl Slot {
     }
 
     /// `quiet`: every sample of `io` is 0.0. Returns whether they still are: the slot was left
-    /// out, as running it would have changed nothing.
-    fn process(
-        &mut self,
-        io: &mut Io<'_>,
-        retired: &mut Producer<Box<dyn Effect>>,
-        quiet: bool,
-    ) -> bool {
+    /// out, as running it would have changed nothing. `owes`: set when the effect that was
+    /// here before has faded out and waits to be given back ([`Strip::give_back`]).
+    fn process(&mut self, io: &mut Io<'_>, owes: &mut bool, quiet: bool) -> bool {
         if quiet && self.rests(&io.keys) {
             return true;
         }
-        self.sound(io, retired);
+        self.sound(io, owes);
         if self.watched
             && let Some(aid) = io.listen.as_deref_mut()
         {
@@ -308,11 +304,11 @@ impl Slot {
     }
 
     /// Fed silence, the slot gives silence and nothing in it moves: no fade, no gain on its way,
-    /// no ring to write to, a key that is silent too, and an effect that rests.
+    /// no ring to write to, a key that is silent too, and an effect that rests. (An effect
+    /// that has faded out and only waits to be given back does not count.)
     fn rests(&self, keys: &Keys<'_>) -> bool {
         self.fade_left == 0
             && self.pass_left == 0
-            && self.old.is_none()
             && !self.compared
             && !self.watched
             && self.trim.plain()
@@ -320,7 +316,7 @@ impl Slot {
             && self.effect.as_ref().is_none_or(|effect| effect.resting())
     }
 
-    fn sound(&mut self, io: &mut Io<'_>, retired: &mut Producer<Box<dyn Effect>>) {
+    fn sound(&mut self, io: &mut Io<'_>, owes: &mut bool) {
         let frames = io.left.len();
         let plain = self.trim.plain();
         if !self.holds() {
@@ -427,13 +423,7 @@ impl Slot {
                 }
             }
         }
-        if self.fade_left == 0
-            && self.old.is_some()
-            && !retired.is_full()
-            && let Some(old) = self.old.take()
-        {
-            let _ = retired.push(old);
-        }
+        *owes |= self.fade_left == 0 && self.old.is_some();
     }
 }
 
@@ -563,6 +553,9 @@ pub(crate) struct Strip {
     /// (linear), the pan (−1..=1) and the sends (linear).
     hand: (f32, f32),
     hand_sends: [f32; RETURNS],
+    /// Some slot holds an effect that has faded out and found no room in the retired ring,
+    /// or was not offered it yet ([`Strip::give_back`]).
+    owes: bool,
 }
 
 /// The automation of an insert's parameters, with where the song is.
@@ -582,6 +575,7 @@ impl Strip {
             pre: [Ramp::at(0.0); RETURNS],
             hand: (1.0, 0.0),
             hand_sends: [0.0; RETURNS],
+            owes: false,
         }
     }
 
@@ -815,11 +809,11 @@ impl Strip {
     }
 
     /// `quiet`: every sample of `io` is 0.0. Returns whether they still are: every slot was
-    /// left out.
+    /// left out. Nothing goes to the retired ring from here: an effect that has faded out
+    /// waits in its slot for [`Strip::give_back`].
     pub fn inserts(
         &mut self,
         io: &mut Io<'_>,
-        retired: &mut Producer<Box<dyn Effect>>,
         mut auto: Option<SlotAuto<'_>>,
         mut quiet: bool,
     ) -> bool {
@@ -835,19 +829,19 @@ impl Strip {
             let named = (0..INSERT_SLOTS).find(|&s| moving.map_or(s, |m| m.before(s)) == at);
             let lanes = (auto.as_mut()).filter(|a| named.is_some_and(|s| a.set.has_slot(s)));
             let (Some(a), Some(named)) = (lanes, named) else {
-                quiet = self.slots[at].process(io, retired, quiet);
+                quiet = self.slots[at].process(io, &mut self.owes, quiet);
                 continue;
             };
             let ahead = u64::from(self.delay_from(at));
             let slot = &mut self.slots[at];
             let Some(effect) = slot.effect.as_mut() else {
-                quiet = slot.process(io, retired, quiet);
+                quiet = slot.process(io, &mut self.owes, quiet);
                 continue;
             };
             if effect.takes_points() {
                 a.set
                     .effect_points(named, a.clock, ahead, io.left.len(), effect.as_mut());
-                quiet = slot.process(io, retired, quiet);
+                quiet = slot.process(io, &mut self.owes, quiet);
                 continue;
             }
             let frames = io.left.len();
@@ -871,7 +865,7 @@ impl Strip {
                     keys: io.keys.at(from),
                     listen: io.listen.as_deref_mut(),
                 };
-                left_out &= slot.process(&mut piece, retired, quiet);
+                left_out &= slot.process(&mut piece, &mut self.owes, quiet);
                 from = to;
             }
             quiet = left_out;
@@ -987,16 +981,31 @@ impl Strip {
     }
 
     /// The slots are where they are going, without the way there and without running: the
-    /// strip of a frozen track (M7). An old effect stays if the ring is full.
-    pub fn slots_rest(&mut self, retired: &mut Producer<Box<dyn Effect>>) {
+    /// strip of a frozen track (M7). An old effect waits for [`Strip::give_back`].
+    pub fn slots_rest(&mut self) {
         self.land();
         for slot in &mut self.slots {
             slot.fade_left = 0;
             slot.pass_left = 0;
             slot.trim.snap();
-            if !retired.is_full()
-                && let Some(old) = slot.old.take()
-            {
+            self.owes |= slot.old.is_some();
+        }
+    }
+
+    /// The effects that have faded out go to the ring, as far as it has room; the others
+    /// wait for the next call.
+    pub fn give_back(&mut self, retired: &mut Producer<Box<dyn Effect>>) {
+        if !self.owes {
+            return;
+        }
+        self.owes = false;
+        for slot in &mut self.slots {
+            if slot.fade_left > 0 || slot.old.is_none() {
+                continue;
+            }
+            if retired.is_full() {
+                self.owes = true;
+            } else if let Some(old) = slot.old.take() {
                 let _ = retired.push(old);
             }
         }

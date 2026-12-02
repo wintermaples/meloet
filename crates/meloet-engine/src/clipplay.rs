@@ -43,8 +43,6 @@ pub(crate) struct StreamPlace {
 pub(crate) struct StreamCtx<'a> {
     /// Interleaved, two channels, as long as the longest stretch.
     pub buf: &'a mut [f32],
-    pub retired: &'a mut Producer<Box<ClipTable>>,
-    pub wants: &'a mut Producer<StreamWant>,
     /// `None`: the song stands still (stopped, or counting in).
     pub now: Option<StreamNow>,
     /// 10 ms and 20 ms in frames.
@@ -81,6 +79,9 @@ pub(crate) struct ClipPlayer {
     /// not there from now on are the thread being late, not the thread starting.
     fed: bool,
     told_missing: bool,
+    /// What [`ClipPlayer::render`] has for the read-ahead thread, until
+    /// [`ClipPlayer::give_back`] sends it.
+    want: Option<StreamWant>,
 }
 
 impl ClipPlayer {
@@ -102,6 +103,7 @@ impl ClipPlayer {
             idle: true,
             fed: false,
             told_missing: false,
+            want: None,
         }
     }
 
@@ -246,18 +248,30 @@ impl ClipPlayer {
         }
     }
 
-    fn end_blend(&mut self, retired: &mut Producer<Box<ClipTable>>) {
-        self.blend_left = 0;
-        if !retired.is_full()
+    /// What [`ClipPlayer::render`] left for the rings: the table whose blend is over goes to
+    /// `retired` once it has room, and the want to the read-ahead thread (dropped when its
+    /// ring is full: the track is told again with a later block).
+    pub fn give_back(
+        &mut self,
+        retired: &mut Producer<Box<ClipTable>>,
+        wants: &mut Producer<StreamWant>,
+    ) {
+        if self.blend_left == 0
+            && self.before.is_some()
+            && !retired.is_full()
             && let Some(before) = self.before.take()
         {
             let _ = retired.push(before);
+        }
+        if let Some(want) = self.want.take() {
+            let _ = wants.push(want);
         }
     }
 
     /// Adds the clips over a stretch to `left` and `right`. `plays`: the track is not
     /// muted. Returns how many frames the thread was late with (not the ones a new
-    /// generation starts with after a jump while the song plays).
+    /// generation starts with after a jump while the song plays). Writes to no ring:
+    /// [`ClipPlayer::give_back`] hands on what it leaves.
     pub fn render(
         &mut self,
         left: &mut [f32],
@@ -284,7 +298,7 @@ impl ClipPlayer {
             if moving {
                 self.next += frames as u64;
             }
-            self.end_blend(ctx.retired);
+            self.blend_left = 0;
             return 0;
         }
         let (Some(now), Some(table), false) = (ctx.now, self.table.as_deref(), self.stale) else {
@@ -297,7 +311,7 @@ impl ClipPlayer {
             self.gate = 0.0;
             self.rise = 1.0;
             self.idle = true;
-            self.end_blend(ctx.retired);
+            self.blend_left = 0;
             return 0;
         };
 
@@ -312,13 +326,13 @@ impl ClipPlayer {
             // ring has all of a stretch again.
             self.rise = 0.0;
             self.gate = target;
-            self.end_blend(ctx.retired);
+            self.blend_left = 0;
             if !std::mem::replace(&mut self.told_missing, true)
                 && let Some(said) = self.said
             {
                 // Where the engine is now: the thread goes on from here, not from where it
                 // fell behind.
-                let _ = ctx.wants.push(StreamWant {
+                self.want = Some(StreamWant {
                     frame: self.next,
                     ..said
                 });
@@ -368,9 +382,85 @@ impl ClipPlayer {
                 right[i] += buf[2 * i + 1] * gain;
             }
         }
-        if self.blend_left == 0 && self.before.is_some() {
-            self.end_blend(ctx.retired);
-        }
         0
+    }
+}
+
+#[cfg(test)]
+impl ClipPlayer {
+    /// As a `render` that found frames missing leaves it.
+    pub fn leave_want(&mut self, want: StreamWant) {
+        self.want = Some(want);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rtrb::RingBuffer;
+
+    use super::*;
+
+    fn want(track: u32) -> StreamWant {
+        StreamWant {
+            track,
+            generation: 1,
+            map_gen: 0,
+            anchor_sec: 0.0,
+            frame: 0,
+            loop_ticks: None,
+        }
+    }
+
+    /// The table whose blend is over waits on the player while the ring is full, stays
+    /// while the blend goes on, and is in the ring afterwards, once.
+    #[test]
+    fn a_table_that_blended_out_waits_for_room_in_the_ring() {
+        let (mut retired, mut back) = RingBuffer::new(1);
+        let (mut wants, mut asked) = RingBuffer::new(4);
+        let table = || Box::new(ClipTable::new(Vec::new()).expect("an empty table"));
+        retired.push(table()).expect("room for one");
+
+        let mut player = ClipPlayer::new();
+        player.before = Some(table());
+        player.blend_left = 0;
+        player.give_back(&mut retired, &mut wants);
+        assert!(player.before.is_some(), "the ring is full");
+        assert!(back.pop().is_ok());
+
+        player.blend_left = 5;
+        player.give_back(&mut retired, &mut wants);
+        assert!(player.before.is_some(), "still blending");
+        assert!(back.pop().is_err());
+
+        player.blend_left = 0;
+        player.give_back(&mut retired, &mut wants);
+        assert!(player.before.is_none());
+        assert!(back.pop().is_ok());
+        player.give_back(&mut retired, &mut wants);
+        assert!(back.pop().is_err());
+        assert!(asked.pop().is_err());
+    }
+
+    /// A want goes out once; with no room on the ring it is let go, as before.
+    #[test]
+    fn a_want_goes_to_the_thread_once() {
+        let (mut retired, _back) = RingBuffer::new(1);
+        let (mut wants, mut asked) = RingBuffer::new(1);
+        let mut player = ClipPlayer::new();
+        player.give_back(&mut retired, &mut wants);
+        assert!(asked.pop().is_err());
+
+        player.leave_want(want(3));
+        player.give_back(&mut retired, &mut wants);
+        player.give_back(&mut retired, &mut wants);
+        assert_eq!(asked.pop().ok(), Some(want(3)));
+        assert!(asked.pop().is_err());
+
+        wants.push(want(0)).expect("room for one");
+        player.leave_want(want(4));
+        player.give_back(&mut retired, &mut wants);
+        assert_eq!(asked.pop().ok(), Some(want(0)));
+        player.give_back(&mut retired, &mut wants);
+        assert!(asked.pop().is_err());
     }
 }

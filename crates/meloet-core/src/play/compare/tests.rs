@@ -1,4 +1,4 @@
-//! Round 14 M11 「聞きくらべ」 through the rules: what the engine is told, that the song and its
+//! 「聞きくらべ」 through the rules: what the engine is told, that the song and its
 //! history never change, and how the comparison follows the song.
 
 use meloet_model::Gain;

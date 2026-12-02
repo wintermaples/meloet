@@ -1,5 +1,5 @@
-//! Protocol 33 (round 12, waves 3 and 4): every new intent is taken, and until its feature is
-//! built it changes nothing, as an intent with an old id.
+//! Protocol 33: these intents are taken and change nothing here, as an
+//! intent with an old id.
 
 use meloet_protocol::{Arp, CompPiece, Language, StretchChange, TickSpan};
 
@@ -66,7 +66,7 @@ fn the_commands_of_round_12_waves_3_and_4_are_taken_and_change_nothing_yet() {
     assert_eq!(m.play().undo_count(), 0);
 }
 
-/// E7 「音の動きを見せる」: a setting, not a step; the same value again saves nothing.
+/// 「音の動きを見せる」: a setting, not a step; the same value again saves nothing.
 #[test]
 fn the_spectrum_switch_is_kept_in_the_settings() {
     let mut m = fresh();
@@ -86,8 +86,8 @@ fn the_spectrum_switch_is_kept_in_the_settings() {
     assert_eq!(AppState::changes_from(&before, &m.view()), []);
 }
 
-/// The settings of E7 and D4 are read and written back as they are; the chosen language is
-/// the screen's.
+/// The settings 「音の動きを見せる」 and 「ことば / Language」 are read and written back as
+/// they are; the chosen language is the screen's.
 #[test]
 fn the_spectrum_and_the_language_are_settings() {
     let settings = Settings {

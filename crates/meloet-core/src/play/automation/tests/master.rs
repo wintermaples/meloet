@@ -1,4 +1,4 @@
-//! The master's lane, of its volume (round 12, M5), and 「フェードアウトをつける」.
+//! The master's lane, of its volume, and 「フェードアウトをつける」.
 
 use meloet_model::{LaneHome as Home, StepKind, StripId};
 use meloet_protocol::{

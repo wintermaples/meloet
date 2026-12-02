@@ -18,7 +18,7 @@ enum Then {
     Stay,
     Close,
     NewSong,
-    /// Round 14 F3: the song of the template of that id.
+    /// The song of the template of that id.
     NewSongFrom(u32),
     Open,
     /// The file the PC handed over ([`Files::given`]).
@@ -95,25 +95,25 @@ impl Model {
         self
     }
 
-    /// 「自分で残したもの」 of the effects as the PC keeps them (round 12, M1).
+    /// 「自分で残したもの」 of the effects as the PC keeps them.
     pub fn with_user_presets(mut self, presets: crate::presets::UserPresets) -> Model {
         self.play.set_user_presets(presets);
         self
     }
 
-    /// The templates, as the PC keeps them (round 14, F3).
+    /// The templates, as the PC keeps them.
     pub fn with_templates(mut self, templates: crate::templates::Templates) -> Model {
         self.play.set_templates(templates);
         self
     }
 
-    /// The macros, as the PC keeps them (round 14, F5).
+    /// The macros, as the PC keeps them.
     pub fn with_macros(mut self, macros: crate::macros::Macros) -> Model {
         self.play.set_macros(macros);
         self
     }
 
-    /// The plugins kept with their settings, as the PC keeps them (round 13, P11).
+    /// The plugins kept with their settings, as the PC keeps them.
     pub fn with_plugin_favorites(
         mut self,
         favorites: crate::plugin_favorites::PluginFavorites,

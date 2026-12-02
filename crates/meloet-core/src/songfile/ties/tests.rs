@@ -1,4 +1,4 @@
-//! Round 13 P5 in the song file: the keyboard knobs come back; a song without them is written
+//! In the song file: the keyboard knobs come back; a song without them is written
 //! as before; what cannot be kept is left out and the song still reads.
 
 use std::sync::Arc;

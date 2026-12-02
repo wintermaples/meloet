@@ -1,4 +1,4 @@
-//! Round 14 E7 in the song file (still version 7): `"chords": {"chords": [{"tick": 0, "root":
+//! In the song file (still version 7): `"chords": {"chords": [{"tick": 0, "root":
 //! 9, "quality": "minorSeventh"}], "keys": [{"tick": 0, "root": 7, "mode": "major"}],
 //! "follow": [3]}`, each list in the order of tick, the field left out when the lane is empty
 //! (and each list when it is). Chords and key changes have no ids in the file: they get new

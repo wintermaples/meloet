@@ -1,4 +1,4 @@
-//! The clash map (round 14 M12; docs/architecture.md 27-27) as the rules see it. 「ぶつかりを
+//! The clash map (docs/architecture.md 27-27) as the rules see it. 「ぶつかりを
 //! 見る」 starts a job of the export that renders the chosen track and the tracks that sound
 //! with it, each alone, over the bars of the chosen track's clips, and hears the octave
 //! bands of every window (`export/analysis/clash.rs`, on the job's thread). One map at a

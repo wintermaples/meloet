@@ -224,8 +224,7 @@ impl Play {
     }
 }
 
-/// A sound of the song's audio: every key, or a slice on each key from C1 up, unnamed
-/// (round 14, E4).
+/// A sound of the song's audio: every key, or a slice on each key from C1 up, unnamed.
 fn sampler_keys(sampler: &Arc<meloet_model::SamplerRef>) -> AiKeyMap {
     let rows = sampler.drum_rows();
     let mut map = map_of(InstrumentRef::Sampler(sampler.clone()), rows.is_some());
@@ -269,7 +268,7 @@ fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> AiKeyMap {
     map
 }
 
-/// An SFZ file (round 14, X6): a kit's keys named after General MIDI, as an SF2 kit's before
+/// An SFZ file: a kit's keys named after General MIDI, as an SF2 kit's before
 /// its file is read; the range of its regions.
 fn sfz_keys(sfz: &Arc<meloet_model::SfzRef>, catalog: &Catalog) -> AiKeyMap {
     let mut map = map_of(InstrumentRef::Sfz(sfz.clone()), sfz.kit);

@@ -1,4 +1,4 @@
-//! Round 14 AI3 (spec 3, docs/architecture.md 27-38): the proposals of an AI. A proposal is
+//! The proposals of an AI (spec 3, docs/architecture.md 27-38). A proposal is
 //! the `Doc` a batch made, kept after the batch was taken back; the song and its history are
 //! as they were. The person hears the song with parts of it and takes parts of it as one
 //! step (`meloet_model::proposal` says what a part is and what taking it makes).
@@ -9,8 +9,8 @@
 //!
 //! Hearing is an arm of the listen-only state (`listen.rs`), told to the engine in two ways:
 //! what plays (clips, lanes, the tempo) as another `Doc` in place of the song
-//! (`Play::tell_doc`, K1's song swap; [`Play::sync_heard_proposal`] keeps the engine with
-//! what the arm says), and the mixer as changes over the song's values (M10's `mix_diff`).
+//! (`Play::tell_doc`, the song swap of another order of the sections;
+//! [`Play::sync_heard_proposal`] keeps the engine with what the arm says), and the mixer as changes over the song's values (`mix_diff`).
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -130,7 +130,7 @@ enum Ended {
 }
 
 /// The parts of a proposal that went into the song with one step, for what keeps a record of
-/// the AI's help (N7): the step is the last of the history, and everything it changed is of
+/// the AI's help: the step is the last of the history, and everything it changed is of
 /// the AI.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ProposalTaken {
@@ -435,7 +435,7 @@ impl Play {
         let edit = proposal::accept(self.doc(), &proposal.to, &picked).ok()?;
         let before = Arc::new(self.doc().clone());
         let version = self.history.version();
-        // What the person takes was written by the AI link: the step marks it so (N7).
+        // What the person takes was written by the AI link: the step marks it so.
         self.by_ai(|play| play.apply(edit, effects));
         if self.history.version() == version {
             // Refused (a frozen track): the proposals wait as they did.

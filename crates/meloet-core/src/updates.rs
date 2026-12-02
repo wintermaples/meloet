@@ -1,4 +1,4 @@
-//! 「新しい版をたしかめる」 (round 12, D1): after the screen's greeting, at most once a day, one
+//! 「新しい版をたしかめる」: after the screen's greeting, at most once a day, one
 //! read of the newest release. Only the `User-Agent` goes out; a failure says nothing. Runs on
 //! a thread of its own, never on the core thread.
 

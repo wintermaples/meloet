@@ -1,4 +1,4 @@
-//! 「フリーズ」 (round 14 M7, docs/architecture.md 27-11) through the whole core: the export's
+//! 「フリーズ」 (docs/architecture.md 27-11) through the whole core: the export's
 //! job renders the track's sound, the thread that reads audio files in takes the file, the
 //! song keeps it; a save puts it into the song's folder, the song opens frozen with it, and
 //! thawed when the file is gone. No device: nothing sounds here.

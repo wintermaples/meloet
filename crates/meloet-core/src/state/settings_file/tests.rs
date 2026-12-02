@@ -1,4 +1,4 @@
-//! Round 13: 「設定を書き出す…」 and 「設定を読み込む…」 as the rules see them.
+//! 「設定を書き出す…」 and 「設定を読み込む…」 as the rules see them.
 
 use std::path::PathBuf;
 

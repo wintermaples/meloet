@@ -138,7 +138,7 @@ pub enum EngineOp {
     Metronome {
         on: bool,
     },
-    /// How the metronome sounds from its next click on (R3), and whether it is quiet while
+    /// How the metronome sounds from its next click on, and whether it is quiet while
     /// playing.
     Click {
         settings: ClickSettings,
@@ -207,7 +207,7 @@ pub enum EngineOp {
     PlayTarget {
         seat: Option<usize>,
     },
-    /// Round 14 R1: the keyboard the play target takes (`None`: every keyboard), and the
+    /// The keyboard the play target takes (`None`: every keyboard), and the
     /// other seats that sound keyboards, each with the one it takes; at most
     /// `MAX_ALSO_KEYS`. Keyboards are named by `meloet_midi::Keyboard::id`.
     KeyRoutes {
@@ -246,7 +246,7 @@ pub enum EngineOp {
         param: u32,
         value: f32,
     },
-    /// The knobs of the sound of the track on the seat (round 12, E3), as the song has them
+    /// The knobs of the sound of the track on the seat, as the song has them
     /// with what is being dragged on top. Kept by the engine for the seat, whatever
     /// instrument comes on it.
     Knobs {
@@ -286,7 +286,7 @@ pub enum EngineOp {
     PlaySample {
         instrument: InstrumentRef,
     },
-    /// As `PlaySample`, with the notes of a drum pattern (P4) at the song's tempo in place of
+    /// As `PlaySample`, with the notes of a drum pattern at the song's tempo in place of
     /// the phrase of its group.
     PlayPattern {
         instrument: InstrumentRef,
@@ -331,7 +331,6 @@ pub enum EngineOp {
     AudioSources {
         sources: Arc<Vec<Arc<meloet_model::AudioSource>>>,
     },
-    // round 13 P2
     /// 「何の音で下げるか」: the effect in insert `slot` of the track on `seat` hears the sound
     /// of the track on seat `source` after its fader, or its own (`None`). The mark is the
     /// slot's, as 「とばす」 is.
@@ -345,7 +344,6 @@ pub enum EngineOp {
     KeyOnly {
         tracks: Vec<usize>,
     },
-    // round 13 P1
     /// Where the sound of the track on `seat` goes after its strip: the bus `folder` of a
     /// folder, or the master (`None`).
     TrackFolder {
@@ -356,7 +354,6 @@ pub enum EngineOp {
     ClearFolder {
         folder: usize,
     },
-    // round 14 M11
     /// The insert slot heard in and out in turn (`None`: none is), as
     /// `meloet_engine::EngineCommand::SetListenSlot`: `out` heard passed by with its delay
     /// kept, `heard` and `passed` the listen-only gains of its two sounds, `serial` the number
@@ -368,14 +365,12 @@ pub enum EngineOp {
         passed: Gain,
         serial: u32,
     },
-    // round 14 M1
     /// Where the bus `folder` goes after its strip: the bus `to` of another folder, or the
     /// master (`None`).
     FolderOut {
         folder: usize,
         to: Option<usize>,
     },
-    // round 14 M7
     /// For the engine at any time, as `Voice`: the clips of the track on the seat are its
     /// baked sound, heard in place of its instrument and its inserts while `on`
     /// (`meloet_engine::EngineCommand::SetFrozen`). Comes before the `Clips` of a baked sound.
@@ -383,14 +378,12 @@ pub enum EngineOp {
         seat: usize,
         on: bool,
     },
-    // round 14 K1
     /// While playing: at `at` the song goes on from `to`
     /// (`meloet_engine::EngineCommand::JumpAt`).
     JumpAt {
         at: u64,
         to: u64,
     },
-    // round 14 M5
     /// The insert slot whose sound goes to the watch ring (`None`: none), as
     /// `meloet_engine::EngineCommand::SetWatchSlot`, under `serial` (0 with none). Only for
     /// listening (`play/eq.rs`).
@@ -398,7 +391,6 @@ pub enum EngineOp {
         at: Option<(StripSeat, usize)>,
         serial: u32,
     },
-    // round 14 M10
     /// The listen-only gain after the master's inserts, as
     /// `meloet_engine::EngineCommand::SetListenTrim` (`play/listen.rs`).
     ListenTrim {
@@ -412,7 +404,6 @@ pub enum StripSeat {
     Track(usize),
     Return(Bus),
     Master,
-    // round 13 P1
     /// The engine's bus of a folder (`Play::folder_seats`).
     Folder(usize),
 }
@@ -516,12 +507,12 @@ struct Rec {
     keys_seat: Option<usize>,
     /// The seats of the vocal tracks recorded.
     vocal_seats: TrackSet,
-    /// The keys tracks recorded beside `track` (round 14 R1).
+    /// The keys tracks recorded beside `track`.
     also: Vec<keys_in::AlsoKeys>,
     /// 「重ねる」 for them, as it was when the recording began: their passes go on top of
     /// what the track holds when the recording stops.
     also_overdub: bool,
-    /// Round 14 N2, 「弾き直し」 for the pass going on: it goes in as with 「重ねる」
+    /// 「弾き直し」 for the pass going on: it goes in as with 「重ねる」
     /// (`overdub` is on with it), and the old notes it replays go.
     replay: bool,
     also_replay: bool,
@@ -636,7 +627,7 @@ pub struct Play {
     /// When the play line was last sent somewhere (`now_us`).
     located_at_us: Option<u64>,
     metronome: bool,
-    /// 「メトロノーム ▾」: a meloet setting (round 12, R3).
+    /// 「メトロノーム ▾」: a meloet setting.
     click: ClickSettings,
     /// While the volume is dragged (`SetClick` with `commit: false`): what the engine was
     /// told, which the settings do not have yet.
@@ -644,7 +635,7 @@ pub struct Play {
     /// 「重ねる」: a recording on a keys track adds to the clip there. Read when a recording
     /// starts and at each pass of a loop.
     overdub: bool,
-    /// Round 14 N2, 「弾き直し」: read when `overdub` is; never on with it. Not saved.
+    /// 「弾き直し」: read when `overdub` is; never on with it. Not saved.
     replay: bool,
     count_in_bars: u8,
     /// Every selected clip, in order of id.
@@ -652,11 +643,11 @@ pub struct Play {
     /// The clip clicked last, while it is selected (`ArrangeView::selected_clip`).
     selected: Option<ClipId>,
     piano_roll: Option<ClipId>,
-    /// Round 14 R8: the clip whose shown take the piano roll compares with another of its
+    /// The clip whose shown take the piano roll compares with another of its
     /// takes, and that take. Not a step, not saved; it counts only while the piano roll shows
     /// that clip and the take is another take of it (`keycomp.rs`).
     take_compare: Option<(ClipId, TakeId)>,
-    /// Round 14 O2: the spots of 「ペダルのにごり取り」 as last read (`pedal.rs`).
+    /// The spots of 「ペダルのにごり取り」 as last read (`pedal.rs`).
     pedal_seen: std::cell::RefCell<Option<pedal::PedalSeen>>,
     note_sel: NoteSel,
     /// One for each step of the history, in the same order: what was selected before the step
@@ -712,7 +703,7 @@ pub struct Play {
     autosync: autosync::AutoSync,
     /// What the engine was last told by `EngineOp::Voice`, in the order of the seats.
     voices_sent: Vec<(usize, VoiceSpec)>,
-    /// Round 13 V2: the values of 「効果 ▾」 being dragged, heard but not yet in the song.
+    /// The values of 「効果 ▾」 being dragged, heard but not yet in the song.
     monitor_preview: Option<(TrackId, meloet_model::MonitorFx)>,
     uid_seed: u64,
     /// Blocks of the vocal recording going on, or of the last one, that are not what came
@@ -720,50 +711,42 @@ pub struct Play {
     faults: Option<meloet_protocol::RecordingFaults>,
     /// What is known of the song's audio files (found, being read, missing).
     audio: audio::AudioBook,
-    /// Round 13 V5: the voices of vocal takes, for the piano roll.
+    /// The voices of vocal takes, for the piano roll.
     voice: voice::VoiceBook,
-    /// Round 14 E3: 「ワープ」 and the onsets found.
+    /// 「ワープ」 and the onsets found.
     warp: warp::WarpBook,
-    /// Round 14 E1: an intent that waits for onsets (`play/groove.rs`).
+    /// An intent that waits for onsets (`play/groove.rs`).
     groove: groove::GrooveWork,
-    /// 「自分で残したもの」 of the PC (round 12, M1).
+    /// 「自分で残したもの」 of the PC.
     user_presets: crate::presets::UserPresets,
-    /// The plugins kept with their settings (round 13, P11).
+    /// The plugins kept with their settings.
     favorites: plugin_favorites::Favorites,
-    /// The language the names of new songs and tracks are made in (round 12, D4).
+    /// The language the names of new songs and tracks are made in.
     names: meloet_model::Language,
-    /// 「1 音ずつ」 (round 13 W4).
+    /// 「1 音ずつ」.
     step: step::StepInput,
-    /// What the engine was last told by `EngineOp::KeyOnly` (round 13 P2).
+    /// What the engine was last told by `EngineOp::KeyOnly`.
     key_only_sent: Vec<usize>,
-    /// What the engine was last told by `EngineOp::KeyRoutes` (round 14 R1).
+    /// What the engine was last told by `EngineOp::KeyRoutes`.
     key_routes_sent: EngineOp,
-    // round 14 M11
     /// What is heard in place of the song's mixer, while something is (`play/listen.rs`).
     listen: listen::ListenSide,
-    // round 14 M7
     /// 「フリーズ」: the baked sounds as the engine was told them (`play/freeze.rs`).
     freeze: freeze::FreezeSide,
-    // round 14 E4
     /// The sounds of the song's audio being made (`play/sampler.rs`).
     sampler: sampler::SamplerSide,
-    // round 14 K1
     /// The section lane: another order heard, a jump that waits (`play/sections.rs`).
     sections: sections::SectionSide,
-    // round 14 AI3
     proposals: proposal::ProposalSide,
-    // round 14 M5
     /// What the drawn EQ asks of the sound (`play/eq.rs`).
     eq: eq::EqSide,
-    // round 14 F3
     /// The templates of the PC (`crate::templates`).
     templates: crate::templates::Templates,
-    // round 14 R9
     /// 「お手本」 and 「歌い直しリスト」 (`play/retake.rs`).
     retake: retake::RetakeBook,
-    /// The macros of the PC (`crate::macros`; round 14 F5).
+    /// The macros of the PC (`crate::macros`).
     macros: crate::macros::Macros,
-    /// The take table (round 14 N1, `play/taketable.rs`).
+    /// The take table (`play/taketable.rs`).
     table: taketable::TableBook,
 }
 
@@ -1029,13 +1012,13 @@ impl Play {
             _ if self.rec.is_some() || !can_play || self.auditioning() => return None,
             _ => {}
         }
-        // Nothing is recorded into another order that is heard (round 14 K1): it ends, and
+        // Nothing is recorded into another order that is heard: it ends, and
         // the next press records into the song.
         if self.hears_sections() {
             self.end_hear_sections(effects);
             return None;
         }
-        // Nor into the song with parts of a proposal (round 14 AI3): the song is heard
+        // Nor into the song with parts of a proposal: the song is heard
         // again, and this press records into it.
         if self.end_hear_proposal() {
             self.sync_heard_proposal(effects);
@@ -1183,7 +1166,7 @@ impl Play {
         if self.busy() {
             return;
         }
-        // `tick` is a place of the song, not of another order that is heard (round 14 K1).
+        // `tick` is a place of the song, not of another order that is heard.
         self.end_hear_sections(effects);
         self.sections_located();
         self.position = tick;
@@ -1285,7 +1268,7 @@ impl Play {
     }
 
     fn send_loop(&self, effects: &mut Vec<Effect>) {
-        // Another order of the sections is heard straight through (round 14 K1): the loop
+        // Another order of the sections is heard straight through: the loop
         // is told again when it ends.
         if self.hears_sections() {
             return;
@@ -1672,11 +1655,11 @@ impl Play {
 
     /// Sends what the engine must hear again, and lets go of clips that are gone.
     fn after_change(&mut self, before: &Doc, effects: &mut Vec<Effect>) {
-        // Another order of the sections was heard (round 14 K1): the engine has that `Doc`,
+        // Another order of the sections was heard: the engine has that `Doc`,
         // and is told the song from it.
         let heard = self.leave_heard_song(effects);
         let before = heard.as_deref().unwrap_or(before);
-        // What plays of a proposal was heard (round 14 AI3): the engine gets `before` back.
+        // What plays of a proposal was heard: the engine gets `before` back.
         self.leave_heard_proposal(before, effects);
         self.changes += 1;
         self.inserts_follow(effects);
@@ -2546,7 +2529,6 @@ impl Play {
         }
     }
 
-    // round 13 P3
     /// 「参考曲」: the song keeps the place of `path` (`None`: it has none). No step; the
     /// song counts as changed, so it is saved and kept in the recovery file.
     pub fn set_reference(&mut self, path: Option<std::path::PathBuf>) {
@@ -2594,7 +2576,7 @@ impl Play {
             habit: self.habit_view(),
             replay: self.replay_view(),
             pedal: self.pedal_view(),
-            // round 14 E12: the model's (`state/earcopy.rs`).
+            // The model's (`state/earcopy.rs`).
             ear: None,
         }
     }
@@ -2812,7 +2794,7 @@ impl Play {
 
     /// The write tool. `take: None` only when the piano roll shows no clip: the note goes on the
     /// track the keys play, in the clip there or in a new one. Outside the shown clip, the clip
-    /// grows by bars (B-82). Returns the notice to show.
+    /// grows by bars. Returns the notice to show.
     pub fn add_note(
         &mut self,
         take: Option<u32>,
@@ -2845,7 +2827,7 @@ impl Play {
 
     /// The chord stamp: a note on each of `keys`, as one step, all of them selected. Keys past
     /// 127 are left out and a key given twice is written once. With the scale locked, keys
-    /// outside it are written too (the owner's decision, 2026-11-23). As `add_note` otherwise.
+    /// outside it are written too (the owner's decision). As `add_note` otherwise.
     pub fn add_notes(
         &mut self,
         take: Option<u32>,
@@ -2911,7 +2893,7 @@ impl Play {
         None
     }
 
-    /// Out of the shown clip, the clip grows by bars (B-82). Returns the notice to show.
+    /// Out of the shown clip, the clip grows by bars. Returns the notice to show.
     pub fn move_notes(
         &mut self,
         take: u32,
@@ -2931,7 +2913,7 @@ impl Play {
         self.apply_growing(r, overlap, effects)
     }
 
-    /// Out of the shown clip, the clip grows by bars (B-82). Returns the notice to show.
+    /// Out of the shown clip, the clip grows by bars. Returns the notice to show.
     pub fn resize_notes(
         &mut self,
         take: u32,
@@ -3070,7 +3052,7 @@ impl Play {
         self.apply_notes(Ok(edited), effects);
     }
 
-    /// Out of the shown clip, the clip grows by bars (B-82). Returns the notice to show.
+    /// Out of the shown clip, the clip grows by bars. Returns the notice to show.
     pub fn paste_notes(&mut self, at: u64, effects: &mut Vec<Effect>) -> Option<StatusMessage> {
         if self.busy() || self.clipboard.is_empty() {
             return None;
@@ -3193,7 +3175,7 @@ impl Play {
             return;
         }
         // Every key sounds, also outside a locked scale: the keys column and the notes are heard
-        // as they are (B-62). The write tool does not press outside the scale on its own.
+        // as they are. The write tool does not press outside the scale on its own.
         let keys: Vec<u8> = keys.iter().copied().filter(|&k| k <= 127).collect();
         if keys.is_empty() {
             return;
@@ -3290,6 +3272,8 @@ fn index_ranges(sorted: &[u32]) -> Vec<IndexRange> {
 }
 
 pub(crate) mod ai;
+mod ai_point;
+mod ai_round14;
 mod arp;
 mod audio;
 mod audiosync;
@@ -3299,27 +3283,37 @@ pub(crate) mod bounce;
 mod bulk;
 mod buttons;
 mod chords;
+pub(crate) mod clash;
 mod clips;
 mod comp;
+mod compare;
+mod eq;
 mod folders;
 pub(crate) mod freeze;
+mod groove;
+mod habit;
+mod harmony;
 mod history;
-// round 14 R1
 pub(crate) mod join;
+mod keycomp;
 pub mod keynames;
 mod keys_in;
+pub(crate) mod level;
+pub(crate) mod listen;
 mod lyrics;
+pub(crate) mod macros;
+mod midi_import;
 mod mix;
-mod mix_listen;
-// round 14 M10, the whole-mix level match
 mod mix_level;
+mod mix_listen;
 pub(crate) mod mixer;
-// round 14 AI3
 mod mixsync;
 mod monitor_fx;
 mod mute_sets;
+mod outside;
 mod params;
 mod patterns;
+mod pedal;
 mod plugin_favorites;
 mod plugs;
 mod presets;
@@ -3327,13 +3321,19 @@ mod progression;
 pub(crate) mod proposal;
 mod punch;
 mod recent;
+mod replay;
+pub(crate) mod retake;
 mod reverse;
 mod routing;
+mod sampler;
 mod seats;
+pub(crate) mod sections;
 mod shelf;
 mod sidechain;
 mod sounds;
 mod step;
+mod taketable;
+mod templates;
 pub(crate) mod ties;
 mod timeline;
 mod tracks;
@@ -3344,47 +3344,6 @@ mod voice_time;
 mod warp;
 pub(crate) mod wave3;
 mod windows;
-// round 14 X1
-mod midi_import;
-// round 14 M11
-mod compare;
-pub(crate) mod listen;
-// round 14 R5
-pub(crate) mod level;
-// round 14 E4
-mod sampler;
-// round 14 R2
-mod harmony;
-// round 14 K1
-pub(crate) mod sections;
-// round 14 M5
-mod eq;
-// round 14 F3
-mod templates;
-// round 14 R8
-mod keycomp;
-// round 14 E1
-mod groove;
-// round 14 M12
-pub(crate) mod clash;
-// round 14 R9
-pub(crate) mod retake;
-// round 14 N1
-mod taketable;
-// round 14 E11
-mod habit;
-// round 14 F5
-pub(crate) mod macros;
-// round 14 N2
-mod replay;
-// round 14 O2
-mod pedal;
-// round 14 X2
-mod outside;
-// round 14 AI4
-mod ai_point;
-// round 14 AI1
-mod ai_round14;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};

@@ -1,4 +1,4 @@
-//! Sends and buses (spec 3, round 14 M1): the intents that add and take away returns, put a
+//! Sends and buses (spec 3): the intents that add and take away returns, put a
 //! send before or after the fader, and choose where a track or a folder's bus goes; and what
 //! the screen is shown of them. Each is one step. A send's place is changed at any time, as
 //! its level is; returns and outputs are not changed while counting in or recording.

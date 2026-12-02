@@ -1,4 +1,4 @@
-//! 「トラックを複製」 (round 12, A3) of a track whose plugins sound: the copy starts from the
+//! 「トラックを複製」 of a track whose plugins sound: the copy starts from the
 //! states they have now, which the song may not have yet (a visit to a window becomes a step
 //! only as it ends). They are asked first, and the step is made with what they said once every
 //! one has answered: the copy's plugins then have the state the song has for them.

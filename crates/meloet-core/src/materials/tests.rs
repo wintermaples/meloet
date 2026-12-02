@@ -1,4 +1,4 @@
-//! Round 14 X3: names, folders and trials of the shelf's materials, with files the test
+//! Names, folders and trials of the shelf's materials, with files the test
 //! writes.
 
 use std::f32::consts::TAU;

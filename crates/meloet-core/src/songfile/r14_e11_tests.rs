@@ -1,4 +1,4 @@
-//! Round 14 E11 in the song file: 「クセを残す」 of the panel and of a quantized take come
+//! In the song file: 「クセを残す」 of the panel and of a quantized take come
 //! back, and a song without it is written as before.
 
 use serde_json::{Value, json};

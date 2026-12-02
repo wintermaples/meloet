@@ -50,7 +50,7 @@ fn the_thread_takes_what_the_engine_writes_and_ends_with_its_owner() {
         }
     }
     assert_eq!(readings.frames(), written);
-    // The bands are off until told; M3 fills the rest, until then they say none.
+    // The bands are off until told; the rest say none until then.
     assert_eq!(readings.spectrum(), [0; SPECTRUM_BANDS]);
     assert_eq!(
         (
@@ -515,7 +515,7 @@ fn the_compared_slot_is_measured_after_3_s_of_sound_whichever_of_the_two_is_hear
     assert_eq!(side.readings.compare(), None);
 }
 
-/// Round 14 M5: the band of the EQ's spectrum `hz` is in.
+/// The band of the EQ's spectrum `hz` is in.
 fn eq_band_of(hz: f64) -> usize {
     let (low, high) = (EQ_SPECTRUM_LOWEST_HZ, EQ_SPECTRUM_HIGHEST_HZ);
     ((hz / low).ln() / (high / low).ln() * EQ_SPECTRUM_BANDS as f64) as usize

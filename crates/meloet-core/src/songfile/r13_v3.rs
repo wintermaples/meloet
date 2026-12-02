@@ -1,4 +1,4 @@
-//! Round 13 V3 in the song file (still version 7), each left out at its default:
+//! In the song file (still version 7), each left out at its default:
 //!
 //! - vocal track `"voice": {"preset": "clear", "strength": 60}`: 「声の音」 and 「強さ」 in
 //!   percent. Left out for 「なし」.

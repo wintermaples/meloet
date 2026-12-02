@@ -1,4 +1,4 @@
-//! Round 13 P3, 「参考曲」, on the core thread's side: the thread that makes the file ready,
+//! 「参考曲」, on the core thread's side: the thread that makes the file ready,
 //! and the reference's ring and clip for the read-ahead thread and the engine that plays.
 //! An export's engine is never told of it.
 

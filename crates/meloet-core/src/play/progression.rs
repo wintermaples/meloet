@@ -1,4 +1,4 @@
-//! 「並べる」 of 「進行から並べる ▾」 (round 12, P6): notes of different starts written as one
+//! 「並べる」 of 「進行から並べる ▾」: notes of different starts written as one
 //! step (`Command::AddNotesAt`).
 
 use std::collections::BTreeSet;

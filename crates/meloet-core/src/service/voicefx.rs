@@ -1,4 +1,4 @@
-//! Round 13 V2: what the voice of a vocal track goes through before it is heard (「効果 ▾」).
+//! What the voice of a vocal track goes through before it is heard (「効果 ▾」).
 //! The effects are made here, off the audio thread, the first time the track's values are not
 //! both off, and stay on its seat after that (at 0 % and 0.0 dB they leave the voice as it
 //! is); their values follow `VoiceSpec::fx`.

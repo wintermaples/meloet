@@ -1,4 +1,4 @@
-//! Round 14 F5, macros made from the history (docs/architecture.md 27-29), as the song sees
+//! Macros made from the history (docs/architecture.md 27-29), as the song sees
 //! them: beside each step that one intent made, what that intent is as a step of a macro
 //! (`StepNotes::acts`, by the number of the step, so it goes and comes back with undo and
 //! redo as the step does); what is selected now, which a macro is done to; keeping and

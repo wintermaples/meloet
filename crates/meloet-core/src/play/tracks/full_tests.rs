@@ -1,5 +1,5 @@
 //! At [`MAX_TRACKS`] tracks every way of adding a track says 「トラックは 1024 本まで…」 and
-//! adds nothing (A3). Duplicate, bounce, patterns and imported audio have their own tests.
+//! adds nothing. Duplicate, bounce, patterns and imported audio have their own tests.
 
 use meloet_model::BuiltinInstrument;
 use meloet_protocol::{Command, InstrumentKind, ShelfMode, StatusMessage};

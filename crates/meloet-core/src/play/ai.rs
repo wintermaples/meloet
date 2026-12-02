@@ -137,7 +137,6 @@ impl Play {
         self.state == meloet_protocol::TransportState::CountIn
     }
 
-    // round 14 N7
     /// The steps made inside `f` come from the AI link: what they make or change is marked
     /// as its (`meloet_model::made`). Every way a change of the AI link, or one the person
     /// accepts from it, becomes a step goes through here.

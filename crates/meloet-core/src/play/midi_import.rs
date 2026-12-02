@@ -1,4 +1,4 @@
-//! Round 14 X1: a MIDI file brought in from the screen, as one step (docs/architecture.md
+//! A MIDI file brought in from the screen, as one step (docs/architecture.md
 //! 27-5). The edit itself is [`crate::midi::import::import_edit`].
 
 use meloet_model::TempoMap;

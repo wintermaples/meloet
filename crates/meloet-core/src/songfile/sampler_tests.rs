@@ -1,4 +1,4 @@
-//! Round 14 E4 in the song file: a sound of the song's audio comes back as it was, its file is
+//! In the song file: a sound of the song's audio comes back as it was, its file is
 //! one the song names and saves, and one that cannot be played reads as the sine wave.
 
 use std::sync::Arc;

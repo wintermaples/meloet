@@ -39,7 +39,7 @@ impl Model {
         }
     }
 
-    /// Round 14 X7: what 「箱に詰める」 makes of the song now, while the dialog is at it or is
+    /// What 「箱に詰める」 makes of the song now, while the dialog is at it or is
     /// opened for it. Each keys track with a plugin and a clip is rendered when its plugins can
     /// render here, or else gets the baked sound the song has of it when that is the track's
     /// sound as it is, or else gets none (as one with an effect that listens to another track).
@@ -87,7 +87,7 @@ impl Model {
         self.pack_plan = Some(plan);
     }
 
-    /// Round 14 X7: a song was opened from a pack. The SF2 and SFZ files it uses that this PC
+    /// A song was opened from a pack. The SF2 and SFZ files it uses that this PC
     /// does not have and its folder holds (「SF2」, 「SFZ」) are added as if the person added
     /// them, and its tracks are tied to them once they are. Returns their names.
     pub(super) fn add_packed_sounds(&mut self, effects: &mut Vec<Effect>) -> Vec<String> {
@@ -138,7 +138,7 @@ impl Model {
             effects.push(Effect::OpenFile(path.to_path_buf()));
             return;
         }
-        // One job of the second engine at a time (round 12, A7); a baked sound made by itself
+        // One job of the second engine at a time; a baked sound made by itself
         // gives way.
         let opens = matches!(
             command,
@@ -158,7 +158,7 @@ impl Model {
         export.command(command, &self.export_scene(), &mut asks);
         self.export = export;
         effects.extend(asks.into_iter().map(Effect::Export));
-        // F2 「作者」 is kept with the PC's settings.
+        // 「作者」 is kept with the PC's settings.
         if self.export.artist() != artist {
             effects.push(Effect::SaveSettings(self.settings()));
         }

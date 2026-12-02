@@ -1,4 +1,4 @@
-//! Round 14 M10, the whole-mix level match: the two mixes are measured in turn by jobs of the
+//! The whole-mix level match: the two mixes are measured in turn by jobs of the
 //! export, the louder is brought down after the master's inserts while it is heard, and the
 //! song, its history and what the engine is told of the song never change. The jobs are not
 //! run here: their news are made up (the rendering and its loudness: `state/mix_match`).

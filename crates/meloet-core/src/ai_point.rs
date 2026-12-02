@@ -1,4 +1,4 @@
-//! 「AI に見せる」 (round 14 AI4; docs/architecture.md 27-39): what the person pointed at for
+//! 「AI に見せる」 (docs/architecture.md 27-39): what the person pointed at for
 //! their AI app, as it was when they pointed. Core keeps the latest one (`state/ai_point.rs`)
 //! and the AI link reads it ([`crate::ai::AiAsk::Pointed`]). Never a step, never saved.
 

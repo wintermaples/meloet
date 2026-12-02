@@ -1,5 +1,5 @@
-//! What the hand-off package holds besides the audio of each track (round 14 X4,
-//! 「ほかのソフトへ渡す」; docs/architecture.md 27-35): the MIDI of the keys tracks, the tempo
+//! What the hand-off package holds besides the audio of each track
+//! (「ほかのソフトへ渡す」; docs/architecture.md 27-35): the MIDI of the keys tracks, the tempo
 //! map as a MIDI file and as a table, the lyrics, the list of the tracks and a note on what is
 //! where. Made from a copy of the song, with no file access; the names and the words are in
 //! the language of the screen, as the song's own first names are (`meloet_model::names`).

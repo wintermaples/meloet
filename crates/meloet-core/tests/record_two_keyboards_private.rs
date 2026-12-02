@@ -1,4 +1,4 @@
-//! Round 14 R1: two keyboards recorded to two keys tracks in one pass, through the real ALSA
+//! Two keyboards recorded to two keys tracks in one pass, through the real ALSA
 //! sequencer and a PipeWire of the test's own (the PipeWire of the person using the PC is
 //! never touched). Each track takes one of two virtual keyboards; both play on every beat, a
 //! known time apart. Every key must be on its own track, where it was heard, and the pass must

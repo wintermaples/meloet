@@ -1,4 +1,4 @@
-//! Round 14 E12 on the playing side: the ear-copy desk's part on the engine's sample seat,
+//! On the playing side: the ear-copy desk's part on the engine's sample seat,
 //! heard again and again, and stopped. The test stands in for the stream and calls the
 //! engine's blocks.
 

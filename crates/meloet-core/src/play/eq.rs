@@ -1,4 +1,4 @@
-//! The drawn view of the built-in EQ (round 14 M5; docs/architecture.md 27-17): a band dragged
+//! The drawn view of the built-in EQ (docs/architecture.md 27-17): a band dragged
 //! (its rows heard as previews of `Preview::Param`, so `mixsync.rs` sends them as any drag's,
 //! and one step on release), bands 5 to 8 put in use and out of it, and which slot's sound goes
 //! to the watch ring for the spectrum behind the line (`mixsync.rs`, `sync_watch_slot`).

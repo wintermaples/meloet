@@ -40,7 +40,7 @@ pub enum Preview {
         param: u32,
         value: f32,
     },
-    /// A knob of a track's sound (round 12, E3), in percent.
+    /// A knob of a track's sound, in percent.
     Knob {
         track: TrackId,
         knob: SoundKnob,
@@ -158,7 +158,7 @@ impl Mixer {
         &self.previews
     }
 
-    /// For a drag that moves several values at once (「強さ」 of round 13 V3).
+    /// For a drag that moves several values at once (「強さ」).
     pub(super) fn previews_mut(&mut self) -> &mut Vec<Preview> {
         &mut self.previews
     }
@@ -385,7 +385,7 @@ impl Play {
         self.mix(preview, commit, false, edit, effects);
     }
 
-    /// E3 `SetSoundKnob`, as the mixer's knobs. Dropped for a track whose sound is not
+    /// `SetSoundKnob`, as the mixer's knobs. Dropped for a track whose sound is not
     /// `instrument` now, and for a knob that sound does not use.
     pub fn set_sound_knob(
         &mut self,
@@ -424,7 +424,7 @@ impl Play {
         self.cancel_plugin_drags(effects);
     }
 
-    /// M2 「全部のトラックを N dB 下げる」: one step (`mixer::lower_all_tracks`); nothing when no
+    /// 「全部のトラックを N dB 下げる」: one step (`mixer::lower_all_tracks`); nothing when no
     /// track changes or `db` is not above 0.
     pub fn lower_all_tracks(&mut self, db: f32, effects: &mut Vec<Effect>) {
         if let Ok(e) = mixer::lower_all_tracks(self.doc(), f64::from(db)) {

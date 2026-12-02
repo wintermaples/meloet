@@ -334,13 +334,13 @@ impl ExportEngine {
             | EngineOp::Voice { .. }
             // Only the keyboards go through an arpeggio, and an export has none.
             | EngineOp::Arp { .. }
-            // Only for listening (round 14 M11, M5): the song an export is made of has none.
+            // Only for listening: the song an export is made of has none.
             | EngineOp::ListenSlot { .. }
-            // A box of the section lane pressed while playing (round 14 K1).
+            // A box of the section lane pressed while playing.
             | EngineOp::JumpAt { .. }
             | EngineOp::WatchSlot { .. }
             | EngineOp::ListenTrim { .. }
-            // An export's song has no baked sounds (round 14 M7): every track is rendered
+            // An export's song has no baked sounds: every track is rendered
             // through its instrument and its inserts.
             | EngineOp::Frozen { .. } => {}
         }
@@ -438,7 +438,7 @@ impl ExportEngine {
     }
 
     /// Other tracks are silent from now on (the next track of 「トラックごと」), but for
-    /// `key_only`, which only the keys of the track hear (round 13 P2).
+    /// `key_only`, which only the keys of the track hear.
     pub fn set_silent(&mut self, seats: Vec<usize>, key_only: Vec<usize>) {
         self.silent = seats;
         self.key_only = key_only;

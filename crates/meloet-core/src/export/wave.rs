@@ -1,4 +1,4 @@
-//! The waveform of an exported file for the dialog 「書き出しました」 (round 12, E9): the file
+//! The waveform of an exported file for the dialog 「書き出しました」: the file
 //! cut into [`EXPORT_WAVE_BARS`] parts of the same length, each the largest absolute sample
 //! of its part as 0..=255 (1.0 and more is 255).
 

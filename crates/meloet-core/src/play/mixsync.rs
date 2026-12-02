@@ -1,5 +1,5 @@
 //! Tells the engine what the mixer is to sound like: the song's values, what is heard in their
-//! place while a listen-only state is on (round 14 M11, `listen.rs`), and the previews of the
+//! place while a listen-only state is on (`listen.rs`), and the previews of the
 //! controls being dragged on top. Only what differs from what the engine was told last is
 //! sent, strip by strip (docs/architecture.md 19-11).
 
@@ -34,7 +34,7 @@ struct Told {
     bypassed: [bool; INSERT_SLOTS],
     /// The knobs of a track's sound.
     knobs: SoundKnobs,
-    /// The seat each slot was told to hear (round 13 P2). A mark of the slot, as `bypassed`.
+    /// The seat each slot was told to hear. A mark of the slot, as `bypassed`.
     keys: [Option<usize>; INSERT_SLOTS],
 }
 
@@ -65,7 +65,7 @@ fn knobs_of(track: &Track, previews: &[Preview]) -> SoundKnobs {
     })
 }
 
-/// The slot the engine was told is heard in and out in turn (round 14 M11).
+/// The slot the engine was told is heard in and out in turn.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct ToldListen {
     at: (StripSeat, usize),
@@ -85,22 +85,19 @@ pub(super) struct MixTold {
     /// 「アルペジオ」 as the engine was told it, by seat (`EngineOp::Arp`); a seat it was
     /// told nothing of has it off.
     arps: Vec<Arp>,
-    /// The folder on each bus of the engine (round 13 P1). A folder keeps its bus while it
+    /// The folder on each bus of the engine. A folder keeps its bus while it
     /// is in the song; a new one takes the first free bus.
     folders: [Option<FolderId>; FOLDER_BUSES],
     folder_strips: Vec<Told>,
     /// The bus each track seat was told to go to (`EngineOp::TrackFolder`).
     routes: Vec<Option<usize>>,
-    // round 14 M11
     listen: Option<ToldListen>,
-    /// The bus each bus was told to go to (`EngineOp::FolderOut`, round 14 M1).
+    /// The bus each bus was told to go to (`EngineOp::FolderOut`).
     outs: [Option<usize>; FOLDER_BUSES],
-    // round 14 M5
     /// The slot whose sound goes to the watch ring (`EngineOp::WatchSlot`), and the number of
     /// the last one told.
     watch: Option<(StripSeat, usize)>,
     watch_serial: u32,
-    // round 14 M10
     /// The gain after the master's inserts (`EngineOp::ListenTrim`).
     trim: Gain,
 }
@@ -467,7 +464,7 @@ impl Play {
                     .and_then(|i| i.key)
                     .and_then(|k| self.seats.of(k))
             });
-            // A frozen track that sounds baked holds no plugin (M7): its slots count as empty
+            // A frozen track that sounds baked holds no plugin: its slots count as empty
             // of them, so they are let go of, and wanted again when it thaws.
             let bare;
             let mut channel = &t.channel;
@@ -600,7 +597,7 @@ impl Play {
         }
     }
 
-    /// The slot whose sound goes to the watch ring, where its insert is now (round 14 M5).
+    /// The slot whose sound goes to the watch ring, where its insert is now.
     fn sync_watch_slot(&mut self, effects: &mut Vec<Effect>) {
         let wanted =
             (self.eq_watched()).and_then(|(strip, slot)| Some((self.strip_seat(strip)?, slot)));
@@ -619,7 +616,7 @@ impl Play {
         effects.push(Effect::Engine(EngineOp::WatchSlot { at: wanted, serial }));
     }
 
-    /// The slot heard in and out in turn, where its insert is now (round 14 M11).
+    /// The slot heard in and out in turn, where its insert is now.
     fn sync_listen_slot(&mut self, listen: &Listen, effects: &mut Vec<Effect>) {
         let wanted = listen.slot.and_then(|l| {
             let seat = self.strip_seat(l.strip)?;

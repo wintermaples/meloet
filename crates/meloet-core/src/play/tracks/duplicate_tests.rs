@@ -1,4 +1,4 @@
-//! 「トラックを複製」 (round 12, A3) through the rules: one step, right below the track and
+//! 「トラックを複製」 through the rules: one step, right below the track and
 //! selected, its plugins started from the ones that sound, the most tracks a song has, and
 //! what is not copied.
 

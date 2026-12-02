@@ -1,4 +1,4 @@
-//! Round 14 E4 in the song file (still version 7): a track's instrument
+//! In the song file (still version 7): a track's instrument
 //! `{"kind": "sampler", "id": 41, "name": "ドラム", "audio": 12, "first": 0, "frames": 96000,
 //! "keys": {"start": 0, "end": 96000, "loop": [12000, 36000], "root": 60, "attack": 2,
 //! "decay": 300, "sustain": 100, "release": 300}}`, or with

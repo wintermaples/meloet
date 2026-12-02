@@ -1,4 +1,4 @@
-//! 「フリーズ」 (round 14 M7, docs/architecture.md 27-11) as the rules see it: when baked
+//! 「フリーズ」 (docs/architecture.md 27-11) as the rules see it: when baked
 //! sounds are made, and when they stand in by themselves.
 //!
 //! - A baked sound is made by a job of the export, as 「音のクリップにする」 is

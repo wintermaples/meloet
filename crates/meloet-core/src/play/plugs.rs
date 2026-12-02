@@ -523,7 +523,7 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) {
         let given = match instrument {
-            // The plugin of a frozen track that sounds baked is not loaded (M7).
+            // The plugin of a frozen track that sounds baked is not loaded.
             InstrumentRef::Plugin(_) if self.seat_unloaded(seat) => {
                 self.drop_plug(Spot::Seat(seat), effects);
                 self.engine_instrument(instrument)

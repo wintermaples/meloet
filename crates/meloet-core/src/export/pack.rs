@@ -1,6 +1,6 @@
-//! 「箱に詰める」 (round 14 X7, 「箱詰めと「鳴る保険」」; docs/architecture.md 27-36): one new
+//! 「箱に詰める」 (「箱詰めと「鳴る保険」」; docs/architecture.md 27-36): one new
 //! folder with the song file, its audio, the SF2 and SFZ files it uses, and the baked sound
-//! (round 14 M7) of each keys track with a plugin, which the song file names as sounds that
+//! of each keys track with a plugin, which the song file names as sounds that
 //! came in a pack (`Baked::insured`). On a PC without one of those plugins the track sounds
 //! from its baked sound, and the SF2 and SFZ files that PC does not have are added from the
 //! folder when the song is opened.
@@ -8,7 +8,7 @@
 //! The rules make the plan ([`PackPlan`]); a job of the export renders the baked sounds of the
 //! tracks whose plugins render here, each alone as 「トラックごと」 renders a track, all from
 //! one start; the service finds the files to copy ([`folder_out`]); the job's thread puts the
-//! renderings in as they are (32-bit floats at the rate the audio runs at, as M7 bakes them)
+//! renderings in as they are (32-bit floats at the rate the audio runs at, as 「フリーズ」 does)
 //! and writes the song file last ([`song_bytes`]), with the states the plugins said when the
 //! job began, as a save writes them.
 

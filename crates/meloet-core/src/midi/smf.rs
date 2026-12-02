@@ -390,7 +390,7 @@ pub fn write(file: &OutFile) -> Vec<u8> {
     write_marked(file, &[])
 }
 
-/// [`write`] with markers in the first track: tick and name, in order of tick (round 14 X4).
+/// [`write`] with markers in the first track: tick and name, in order of tick.
 pub fn write_marked(file: &OutFile, markers: &[(u64, String)]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend(b"MThd");

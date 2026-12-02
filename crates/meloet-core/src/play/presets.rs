@@ -1,4 +1,4 @@
-//! 「プリセット ▾」 of an effect that comes with meloet (round 12, M1): using a preset is one
+//! 「プリセット ▾」 of an effect that comes with meloet: using a preset is one
 //! step on the song; keeping and removing one changes only the PC's `presets.json`.
 
 use meloet_model::effects::EffectKind as ModelEffect;

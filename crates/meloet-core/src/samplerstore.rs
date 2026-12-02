@@ -1,4 +1,4 @@
-//! The pieces of audio the song's own sounds are made of (round 14, E4; docs/architecture.md
+//! The pieces of audio the song's own sounds are made of (docs/architecture.md
 //! 27-12): read from the song's audio files on a thread of their own, with their onsets, and
 //! kept while a sound wants them; and the banks made of them.
 //!

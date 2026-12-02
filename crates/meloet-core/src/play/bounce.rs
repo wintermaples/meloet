@@ -1,4 +1,4 @@
-//! 「音のクリップにする」 and 「このトラックを音にする」 (round 12, A7), as far as they touch the
+//! 「音のクリップにする」 and 「このトラックを音にする」, as far as they touch the
 //! song: what is rendered, and the one step made of the audio once it is in the work place.
 
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! 「音のクリップにする」 (round 12, A7) on the thread that reads audio files in: the file a
+//! 「音のクリップにする」 on the thread that reads audio files in: the file a
 //! job of the export rendered into the work place under a name of its own gets a name the
 //! song can use, and its peaks.
 

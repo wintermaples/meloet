@@ -1,4 +1,4 @@
-//! 「音のクリップにする」 (round 12, A7) through the real threads: the export's job renders
+//! 「音のクリップにする」 through the real threads: the export's job renders
 //! the track, the thread that reads audio files in takes the file, the rules make the step.
 
 use std::path::Path;

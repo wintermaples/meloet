@@ -1,4 +1,4 @@
-//! Round 14 N7 in the song file: the marks come back as they were, a song that is all the
+//! In the song file: the marks come back as they were, a song that is all the
 //! person's is written as before, and a mark that is not understood reads as the person's.
 
 use serde_json::{Value, json};

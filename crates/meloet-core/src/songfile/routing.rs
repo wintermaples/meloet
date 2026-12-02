@@ -1,4 +1,4 @@
-//! Round 14 M1 in the song file: the returns after B, the sends to them, the sends taken
+//! In the song file: the returns after B, the sends to them, the sends taken
 //! before the fader, and the outputs of tracks and folders. All are left out at their
 //! default, so a song with the two returns and nothing chosen is written as before; a meloet
 //! of version 7 that does not know them skips them, and the song opens with its two returns.

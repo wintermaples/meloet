@@ -1,4 +1,4 @@
-//! Round 14 X1: 「MIDI を読みこむ…」, a MIDI file dropped, and the question about the file's
+//! 「MIDI を読みこむ…」, a MIDI file dropped, and the question about the file's
 //! tempo and meter.
 
 use meloet_protocol::{DropMode, Event, StepName, StepWhat};

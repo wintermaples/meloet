@@ -1,4 +1,4 @@
-//! R2: the keys of the PC keyboard on the core thread.
+//! The keys of the PC keyboard on the core thread.
 
 use std::sync::mpsc::channel;
 

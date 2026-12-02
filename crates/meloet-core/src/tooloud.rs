@@ -1,4 +1,4 @@
-//! 「音が大きすぎます」 (round 12, M2): finding, from the master's readings the telemetry thread
+//! 「音が大きすぎます」: finding, from the master's readings the telemetry thread
 //! takes about 60 times a second, that the song is too loud while it plays.
 //!
 //! - With a limiter on the master that is not passed by: for half of the last 4 s or more of

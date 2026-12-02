@@ -1,4 +1,4 @@
-//! Round 14 E12, the ear-copy desk, off the core thread (the thread `meloet-earcopy`): the
+//! The ear-copy desk, off the core thread (the thread `meloet-earcopy`): the
 //! part of the song a source has, read as the song plays it, the focus laid on it, the notes
 //! found in it ([`meloet_stretch::ear_notes`]), and the part heard slower with its pitch kept
 //! (Signalsmith Stretch, as a material's trial). The rules are in `state/earcopy.rs`.

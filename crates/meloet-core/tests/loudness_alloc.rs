@@ -1,4 +1,4 @@
-//! The loudness meters of M3 are fed on the analysis thread every 10 ms for as long as meloet
+//! The meters of 「仕上げのメーター」 are fed on the analysis thread every 10 ms for as long as meloet
 //! runs: once made, they take no memory however long the song plays (30 minutes here), and
 //! reading them takes none either. In its own test binary because it counts with the global
 //! allocator.

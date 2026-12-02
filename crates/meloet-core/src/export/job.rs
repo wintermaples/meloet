@@ -77,7 +77,7 @@ pub struct Setup {
     pub work: PathBuf,
 }
 
-/// Where a rendered job goes (round 14 X4: or into a folder with other files).
+/// Where a rendered job goes (or into a folder with other files).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Finish {
     Files(ExportTarget),
@@ -91,7 +91,7 @@ impl From<ExportTarget> for Finish {
 }
 
 /// A folder a job of 「トラックごと」 is written into, with files that are not rendered
-/// (round 14 X4, the hand-off package; X7, the pack). `target.path` of its
+/// (the hand-off package, the pack). `target.path` of its
 /// [`Finish::Folder`] is the folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FolderOut {
@@ -106,7 +106,6 @@ pub struct FolderOut {
     pub files: Vec<FolderFile>,
     /// The folder has files, and the person said to write into it (`outfolder::There::Files`).
     pub into_files: bool,
-    // round 14 X7
     /// A pack: the renderings go in as they are (not brought into the form of the target),
     /// and this song file is written after every other file.
     pub pack: Option<Box<super::pack::PackSong>>,
@@ -212,7 +211,7 @@ fn run(setup: Setup, targets: &Receiver<Finish>, stop: &AtomicBool, tell: &dyn F
     let _ = fs::remove_dir_all(work);
 }
 
-/// What the plugins that play said of themselves when the job began (round 14 X7: the song
+/// What the plugins that play said of themselves when the job began (the song
 /// file of a pack is written with them, as a save writes them).
 #[derive(Default)]
 struct Said {
@@ -373,7 +372,7 @@ fn go(
     Ok(())
 }
 
-/// 「書き出す」 of a job that goes into a folder (round 14 X4): each rendering is brought
+/// 「書き出す」 of a job that goes into a folder: each rendering is brought
 /// into the form of `target` right in the folder's work folder, on the folder's disk, and
 /// taken out of the work place once it is; then the other files; then the folder is put in
 /// place whole ([`OutFolder`]).
@@ -423,7 +422,7 @@ fn into_folder(
             false => made.path_of(&format!("{}/{name}", out.rendered_dir))?,
         };
         if out.pack.is_some() {
-            // A baked sound, as M7 makes one: the rendering as it is.
+            // A baked sound, as 「フリーズ」 makes one: the rendering as it is.
             put_as_it_is(&file.path, &to)?;
             let wav = WavPcm::open(&to)?;
             packed.push(pack::RenderedFile {
@@ -638,7 +637,7 @@ fn render(
         .collect();
     let bands = (job.measure.as_ref().and_then(|m| m.bands))
         .map(|layout| analysis::bands(layout, job.sample_rate));
-    // F1: the loudness and the true peak of one file (the dialog's; the AI link's too).
+    // The loudness and the true peak of one file (the dialog's; the AI link's too).
     let loud = !job.per_track && job.measure.is_none();
     let mut watch = Watch {
         job: job.id,
@@ -858,7 +857,7 @@ struct Watch {
     over: u32,
     /// The frames of the longest file so far.
     longest: u64,
-    /// F1, once the one file is rendered: its loudness and true peak.
+    /// Once the one file is rendered: its loudness and true peak.
     loudness: (Option<f32>, Option<f32>),
 }
 
@@ -935,9 +934,9 @@ struct Taker {
     squares: f64,
     written: u64,
     over: bool,
-    /// Hears the range for the AI link, or for F1.
+    /// Hears the range for the AI link, or for 「音の大きさ」.
     listen: Option<Listener>,
-    /// F1: hears all that is written, the tail too.
+    /// For 「音の大きさ」: hears all that is written, the tail too.
     true_peak: Option<TruePeak>,
 }
 
@@ -993,7 +992,7 @@ impl OverPlaces {
 }
 
 impl Taker {
-    /// F1 so far: the loudness of the range and the true peak of the file.
+    /// 「音の大きさ」 so far: the loudness of the range and the true peak of the file.
     fn loudness(&self) -> (Option<f32>, Option<f32>) {
         match &self.true_peak {
             Some(true_peak) => (
@@ -1276,7 +1275,7 @@ fn load_plugins(
 /// Brings a rendered file into the form of `target`, as the file `to` of the work place.
 /// `gain` (dB) is on every sample before anything else; without it the samples are as read.
 /// With `pad_to`, a file shorter than that many frames goes on with silence to there.
-/// Returns the waveform of what is written (E9), before the sample rate is changed.
+/// Returns the waveform of what is written, before the sample rate is changed.
 fn convert(
     from: &Path,
     to: &Path,

@@ -145,7 +145,7 @@ impl Told {
             .unwrap_or_default()
     }
 
-    /// The seats only the keys hear (round 13 P2), as the last word of [`Told::ops`] on it.
+    /// The seats only the keys hear, as the last word of [`Told::ops`] on it.
     pub fn key_only(&self) -> Vec<usize> {
         (self.ops.iter().rev())
             .find_map(|op| match op {

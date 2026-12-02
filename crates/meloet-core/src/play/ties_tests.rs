@@ -1,4 +1,4 @@
-//! Round 13 P5 in the model: tying a knob, moving what it is tied to, and the steps.
+//! In the model: tying a knob, moving what it is tied to, and the steps.
 
 use meloet_model::Gain;
 use meloet_model::effects::EffectKind as ModelEffect;

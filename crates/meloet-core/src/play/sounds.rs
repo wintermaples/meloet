@@ -30,7 +30,7 @@ pub(super) struct Sample {
     pub(super) instrument: InstrumentRef,
     /// When its first sound reaches the ear.
     pub(super) started_us: u64,
-    /// P4: it plays this drum pattern, not the phrase of its group.
+    /// It plays this drum pattern, not the phrase of its group.
     pub(super) pattern: Option<PatternSample>,
 }
 
@@ -52,7 +52,7 @@ impl Sample {
 pub(super) struct SampleWaiting {
     pub(super) instrument: InstrumentRef,
     pub(super) latency_us: u64,
-    /// P4: the drum pattern it is to play.
+    /// The drum pattern it is to play.
     pub(super) pattern: Option<String>,
 }
 
@@ -79,7 +79,7 @@ fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
     }
 }
 
-/// The piece of audio a sound of the song's audio is made of (round 14, E4).
+/// The piece of audio a sound of the song's audio is made of.
 pub(super) fn piece_key(instrument: &InstrumentRef) -> Option<PieceKey> {
     match instrument {
         InstrumentRef::Sampler(s) => Some(PieceKey::of(s)),
@@ -200,7 +200,6 @@ impl Play {
         );
     }
 
-    // round 14: removing sounds added later
     /// A preset of the SF2 file (or the SFZ file, by its key) is being read.
     pub fn sf2_reading(&self, file: &str) -> bool {
         (self.sounds.sf2_loading.iter()).any(|k| &*k.file == file)
@@ -218,7 +217,7 @@ impl Play {
         );
     }
 
-    /// The SFZ file was removed (round 14): as [`Play::sf2_removed`].
+    /// The SFZ file was removed: as [`Play::sf2_removed`].
     pub fn sfz_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
         self.added_removed(file, effects);
         (self.shelf.unreadable)
@@ -244,7 +243,7 @@ impl Play {
         }
     }
 
-    /// The SFZ files that were added (round 14, X6), by the keys their samples are kept by.
+    /// The SFZ files that were added, by the keys their samples are kept by.
     /// Told at the start.
     pub fn set_sfz_files(&mut self, listed: Vec<Sf2Key>) {
         self.sounds.sf2_listed.extend(listed);
@@ -404,7 +403,7 @@ impl Play {
     }
 
     /// The answer to [`Effect::LoadPiece`]: the piece is in memory. The seats of its sounds
-    /// get them made anew, and the sounds waiting for it are made (round 14, E4). Returns
+    /// get them made anew, and the sounds waiting for it are made. Returns
     /// the notice to show and the last track made.
     pub fn piece_loaded(
         &mut self,

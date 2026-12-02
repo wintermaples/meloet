@@ -1,4 +1,4 @@
-//! `takes_from` with 「録音の範囲」 (round 13, V4): the takes hold only the frames sung
+//! `takes_from` with 「録音の範囲」: the takes hold only the frames sung
 //! inside it, counted from the frame the song rolled at.
 
 use meloet_model::{Meter, NewAudioTake, Tempo, TempoMap, Timeline};

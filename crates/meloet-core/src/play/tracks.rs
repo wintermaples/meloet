@@ -70,7 +70,7 @@ impl Play {
         }
     }
 
-    /// 「トラックを複製」 (round 12, A3): a copy of the track right below it, selected. Its
+    /// 「トラックを複製」: a copy of the track right below it, selected. Its
     /// plugins start from the states the track's have now: when it has plugins that sound,
     /// the copy is made once they said them (`plugs/copies.rs`). Returns the notice to show.
     pub fn duplicate_track(

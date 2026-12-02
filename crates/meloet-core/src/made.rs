@@ -94,7 +94,7 @@ pub struct MadePlan {
     pub fixes: Vec<Fix>,
     /// 「作り方」 of the clip.
     pub method: PitchMethod,
-    /// The warp of the take (round 14, E3), in frames of the file at `sample_rate`, laid
+    /// The warp of the take, in frames of the file at `sample_rate`, laid
     /// over `place`; empty for a take that is not warped.
     pub warp: WarpMap,
 }
@@ -163,7 +163,7 @@ impl MadePlan {
         straight && curved && kept && self.method == PitchMethod::Psola
     }
 
-    /// A plan as for [`Self::voice_frame`] whose take is warped as well (round 14, R4: a
+    /// A plan as for [`Self::voice_frame`] whose take is warped as well (a
     /// sung line with its pitch and its timing fixed). It is made in two runs: the voice's
     /// own engine makes the pitch over the file at the file's own speed, and the stretcher
     /// lays the warp over what that made, with no transpose

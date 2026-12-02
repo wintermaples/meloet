@@ -1,4 +1,4 @@
-//! Curves and shapes of automation (round 14 E2; docs/architecture.md 27-4).
+//! Curves and shapes of automation (docs/architecture.md 27-4).
 
 use meloet_model::{Curve, CurveKind, StepKind, TrackId};
 use meloet_protocol::{

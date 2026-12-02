@@ -1,4 +1,4 @@
-//! Round 13 P3: the rules of 「参考曲」.
+//! The rules of 「参考曲」.
 
 use std::path::PathBuf;
 

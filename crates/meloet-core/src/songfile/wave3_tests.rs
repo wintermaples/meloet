@@ -1,4 +1,4 @@
-//! Round 12, waves 3 and 4 in the song file (`wave3`): the arpeggio, the knobs, a comp, a
+//! The fields of `wave3` in the song file: the arpeggio, the knobs, a comp, a
 //! tune and the master's lane come back; a song without them reads with the defaults; what is
 //! not understood reads as the default.
 
@@ -10,7 +10,7 @@ use super::*;
 
 const BAR: u64 = 4 * meloet_model::TICKS_PER_QUARTER;
 
-/// `vocal_song` with every field of waves 3 and 4 away from its default.
+/// `vocal_song` with every field of `wave3` away from its default.
 fn with_all() -> Song {
     let mut song = vocal_song();
     let piano = Arc::make_mut(&mut song.doc.tracks[0]);

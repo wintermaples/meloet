@@ -1,4 +1,4 @@
-//! Round 14 K1: the section lane (docs/architecture.md 27-19). The boxes dragged, the color
+//! The section lane (docs/architecture.md 27-19). The boxes dragged, the color
 //! of a box, the jump at the end of the bar, and 「並べかえの試し聞き」.
 //!
 //! 「並べかえの試し聞き」 is the song-swap arm of the listen-only state (`listen.rs`): the
@@ -255,7 +255,7 @@ impl Play {
             ..as_step.doc
         });
 
-        // The engine is told from the song's clips (round 14 N1).
+        // The engine is told from the song's clips.
         self.end_take_hearing(effects);
         if self.state == TransportState::Playing {
             self.stop(effects);

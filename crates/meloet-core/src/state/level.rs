@@ -1,4 +1,4 @@
-//! 「大きさをそろえる」 (round 14, R5; docs/architecture.md 27-16) as the rules see it. The
+//! 「大きさをそろえる」 (docs/architecture.md 27-16) as the rules see it. The
 //! words of each take the clip sounds are found on a thread (`Effect::ListenLevel`, kept by
 //! the range of their file); into the clip the line is written at once, into the lane a
 //! job of the export first renders the song without the clip's track over the clip (and

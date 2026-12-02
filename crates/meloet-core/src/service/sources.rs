@@ -1,4 +1,4 @@
-//! Round 14 R1: the keyboards as the numbers the engine knows them by (`MidiIn::source`), and
+//! The keyboards as the numbers the engine knows them by (`MidiIn::source`), and
 //! what each one holds of the pedal, the bend and the modulation, so that a recording starts
 //! with what its own keyboard holds.
 //!

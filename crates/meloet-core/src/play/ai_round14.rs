@@ -1,5 +1,5 @@
-//! Round 14 AI1: what the AI link reads of a vocal clip's voice, 「ノートを加工する」 on any
-//! take a clip shows, and why the screen's intents it may send since round 14 did nothing.
+//! What the AI link reads of a vocal clip's voice, 「ノートを加工する」 on any
+//! take a clip shows, and why a screen's intent it may send did nothing.
 
 use meloet_model::edit::EditError;
 use meloet_model::notes::{self, NotesEdited};
@@ -115,7 +115,7 @@ impl Play {
         Ok(voice)
     }
 
-    /// Whether the switch an intent of round 14 AI1 flips is on now (`ai_switch`).
+    /// Whether the switch such an intent flips is on now (`ai_switch`).
     pub(super) fn ai1_switch(&self, command: &Command) -> Option<bool> {
         let doc = self.doc();
         let session = &self.song.session;
@@ -130,7 +130,7 @@ impl Play {
         }
     }
 
-    /// Why an intent the AI link may send since round 14 did nothing (`ai_why_not`). What
+    /// Why an intent the AI link may send did nothing (`ai_why_not`). What
     /// the line said wins; the link checks most of these before it sends.
     pub(super) fn ai1_why_not(&self, command: &Command, said: Option<String>) -> AiRefusal {
         use Command as C;

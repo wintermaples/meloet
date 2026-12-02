@@ -1,4 +1,4 @@
-//! Round 14 F3 through the rules: keeping is no step, adding a track or a chain is one, a new
+//! Through the rules: keeping is no step, adding a track or a chain is one, a new
 //! song from a template is a new song.
 
 use std::path::PathBuf;

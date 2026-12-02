@@ -1,4 +1,4 @@
-//! Round 14 X3, the materials of the shelf, on the core thread's side: the thread that looks
+//! The materials of the shelf, on the core thread's side: the thread that looks
 //! through the folders, the thread that makes a trial ready, and the trial put on the
 //! engine's sample seat. An export's engine is never told of it.
 

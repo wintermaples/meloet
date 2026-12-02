@@ -1,4 +1,4 @@
-//! Round 14 X1: 「ファイル ▸ MIDI を読みこむ…」 and MIDI files dropped on the window, as the
+//! 「ファイル ▸ MIDI を読みこむ…」 and MIDI files dropped on the window, as the
 //! rules see them; the question about the file's tempo and meter (docs/architecture.md 27-5).
 
 use std::path::PathBuf;

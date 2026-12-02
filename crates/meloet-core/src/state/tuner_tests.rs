@@ -1,4 +1,4 @@
-//! Round 13 V9, 「チューナー」: a meloet setting, not a step, which has the analysis thread
+//! 「チューナー」: a meloet setting, not a step, which has the analysis thread
 //! listen to the vocal track the input meter shows.
 
 use meloet_devices::{Availability, ClockSettings, LinkKind};

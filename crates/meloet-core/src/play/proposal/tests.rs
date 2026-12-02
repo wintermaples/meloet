@@ -1,4 +1,4 @@
-//! Round 14 AI3: a batch kept as a proposal leaves the song and its history as they were;
+//! A batch kept as a proposal leaves the song and its history as they were;
 //! the engine hears the parts asked for and the song again afterwards; taking parts is one
 //! step that makes what was heard; a proposal is usable only on the song it was made from.
 

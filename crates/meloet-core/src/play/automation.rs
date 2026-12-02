@@ -209,7 +209,7 @@ impl Play {
     }
 
     fn can_write(&self) -> bool {
-        // Another order of the sections heard (round 14 K1) is not the song: nothing of
+        // Another order of the sections heard is not the song: nothing of
         // it is written.
         !self.hears_sections()
             && !self.hears_proposal()
@@ -411,7 +411,7 @@ impl Play {
     }
 
     /// The lanes of the song that move a parameter of a plugin, and the keyboard knobs that
-    /// do (round 13 P5): the plugin's key and its own number for the parameter.
+    /// do: the plugin's key and its own number for the parameter.
     fn plugin_lanes(&self) -> impl Iterator<Item = (&Arc<str>, u32)> {
         let lanes = self.doc().tracks.iter().flat_map(move |t| {
             t.automation.iter().filter_map(move |l| {

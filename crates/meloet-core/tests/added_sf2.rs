@@ -322,7 +322,6 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-// round 14: removing sounds added later
 #[test]
 fn a_removed_file_leaves_meloets_folder_but_not_the_pc_and_its_tracks_stand_in() {
     let root = temp_dir("sf2-remove");

@@ -1,4 +1,4 @@
-//! Round 14 N7 in the song file (still version 7): who made what (`meloet_model::made`).
+//! In the song file (still version 7): who made what (`meloet_model::made`).
 //!
 //! - A take: `"made": [[4, 12, 1], [20, 1, 2]]`, runs of notes that are not the person's
 //!   alone: the index of the first, how many, and the mark (1 the AI link wrote it, 2 the AI

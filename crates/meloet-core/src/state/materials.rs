@@ -1,4 +1,4 @@
-//! Round 14 X3, the materials of the shelf, as the rules see them (docs/architecture.md
+//! The materials of the shelf, as the rules see them (docs/architecture.md
 //! 27-13): the folders and the stars (settings of the PC), what the looks through the
 //! folders found, the row chosen and its trial, and a material placed in the song. Only
 //! placing is a step.

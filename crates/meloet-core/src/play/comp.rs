@@ -1,4 +1,4 @@
-//! 「いいとこ取り」 of a vocal clip (round 12, A8): the two intents of the band. What a comp
+//! 「いいとこ取り」 of a vocal clip: the two intents of the band. What a comp
 //! is and what happens to it when the clip changes is `meloet_model::audio::comp`; how it
 //! sounds is `pcm::feed_pieces`.
 

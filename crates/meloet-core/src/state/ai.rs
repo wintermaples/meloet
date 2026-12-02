@@ -206,7 +206,7 @@ impl Model {
     }
 
     pub(super) fn ai_ask(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) {
-        // Round 14 N7: every step an ask makes is the AI link's.
+        // Every step an ask makes is the AI link's.
         self.play.set_author(meloet_model::Author::Ai);
         let answer = self.ai_answer(ask, effects);
         self.play.set_author(meloet_model::Author::Person);
@@ -245,7 +245,6 @@ impl Model {
                 Ok(params) => AiAnswer::Params(params),
                 Err(refused) => AiAnswer::Refused(refused),
             },
-            // round 14 AI1
             AiAsk::Voice { clip } => match self.play.ai_voice(clip, effects) {
                 Ok(voice) => AiAnswer::Voice(Box::new(voice)),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -439,7 +438,7 @@ impl Model {
             {
                 Err(AiRefusal::BatchLost)
             }
-            // Round 14 AI3: the song the batch made is kept, and the batch taken back.
+            // The song the batch made is kept, and the batch taken back.
             AiAsk::Propose { .. } => {
                 let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
                 if let Some(busy) = self.ai_busy() {
@@ -1069,7 +1068,7 @@ impl Model {
             bits: ask.bits,
             loudness: ExportLoudness::AsIs,
             mp3_kbps: meloet_protocol::EXPORT_MP3_DEFAULT_KBPS,
-            // The AI link's files say nothing of themselves, as before 「曲の情報」.
+            // The AI link's files carry no 「曲の情報」.
             info: crate::export::tags::SongInfo::default(),
         };
         Ok((job, target))

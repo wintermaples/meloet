@@ -1,4 +1,4 @@
-//! Round 13 V2 in the song file (still version 7): `"session": {"monitorEffects": [{"track": 6,
+//! In the song file (still version 7): `"session": {"monitorEffects": [{"track": 6,
 //! "reverb": 30, "brightness": -1.5}]}`, 「効果 ▾」 of the vocal tracks that have one on
 //! (whole percent, dB by tenths). Left out when no track has one; an entry that is not
 //! understood, names no vocal track or holds nothing is skipped.

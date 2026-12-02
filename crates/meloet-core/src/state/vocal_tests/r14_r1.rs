@@ -1,4 +1,4 @@
-//! Round 14 R1: two inputs on two vocal tracks and two keyboards on two keys tracks, in one
+//! Two inputs on two vocal tracks and two keyboards on two keys tracks, in one
 //! pass and one step. At 96 a bar is 2.5 s, 120000 frames (`record_vocals`).
 
 use meloet_engine::ROUTE_TARGET;

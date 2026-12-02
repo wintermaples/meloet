@@ -461,7 +461,7 @@ fn a_stretched_clip_is_made_after_a_while_and_its_clicks_are_where_the_song_has_
     }
 }
 
-/// Round 14 E3: a warped clip at the file's own speed. The click a marker moved sounds where
+/// A warped clip at the file's own speed. The click a marker moved sounds where
 /// the marker says, and the clicks its neighbours hold stay where they were.
 #[test]
 fn a_warped_clip_is_made_with_its_clicks_where_the_markers_put_them() {
@@ -911,7 +911,7 @@ fn loud_from(x: &[f32], from: usize) -> usize {
         .unwrap_or(x.len())
 }
 
-/// Round 14 R4: a take with a note fixed in pitch and another moved in time. The pitch is
+/// A take with a note fixed in pitch and another moved in time. The pitch is
 /// the voice's engine's, the time the stretcher's, in two runs.
 #[test]
 fn a_fixed_and_warped_take_has_its_notes_where_and_as_they_are_put() {

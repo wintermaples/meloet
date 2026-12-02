@@ -1,4 +1,4 @@
-//! D4 「ことば / Language」: a setting; the PC's language until one is chosen; the names of new
+//! 「ことば / Language」: a setting; the PC's language until one is chosen; the names of new
 //! songs and tracks in the language they are made in.
 
 use meloet_protocol::Language;

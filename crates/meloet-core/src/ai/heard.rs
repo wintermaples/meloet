@@ -1,4 +1,4 @@
-//! Round 14 AI1: an audio file heard as the AI link hears a rendering (loudness, peak, RMS
+//! An audio file heard as the AI link hears a rendering (loudness, peak, RMS
 //! and frequency bands), at the file's own rate. For 「参考曲」 and other files to compare the
 //! song with; nothing of the song changes. Not for the core thread.
 

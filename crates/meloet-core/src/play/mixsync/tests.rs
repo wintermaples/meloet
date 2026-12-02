@@ -472,7 +472,7 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
         insert: Some(reverb)
     }));
     let mut ops = go(m, e, Command::Undo);
-    // The EQ back in the slot the panel shows has its sound watched again (round 14 M5).
+    // The EQ back in the slot the panel shows has its sound watched again.
     ops.retain(|op| !matches!(op, EngineOp::WatchSlot { .. }));
     assert_eq!(ops.len(), 2, "{ops:?}");
     assert!(ops.contains(&bypass(2, true)));

@@ -85,7 +85,7 @@ pub struct VoiceSpec {
     pub input: VocalInput,
     /// The ● and the monitor are on, and the input has the channels.
     pub on: bool,
-    /// Round 13 V2: what the voice goes through before it is heard.
+    /// What the voice goes through before it is heard.
     pub fx: MonitorFx,
 }
 
@@ -195,7 +195,7 @@ impl Play {
     }
 
     /// The vocal track the input meter shows, with the channels it reads: the selected track
-    /// when it is one, else the first with its ● on (round 13 V9: the tuner listens to it).
+    /// when it is one, else the first with its ● on (the tuner listens to it).
     pub fn shown_vocal(&self) -> Option<(TrackId, VocalInput)> {
         let session = &self.song.session;
         (session.play_target)

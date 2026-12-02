@@ -181,7 +181,7 @@ fn the_voice_of_a_take_is_found_in_its_audio() {
     );
 }
 
-/// Round 14 R9: two sung phrases (0.5–1.0 s and 1.3–1.7 s of a file at 48 kHz), the first
+/// Two sung phrases (0.5–1.0 s and 1.3–1.7 s of a file at 48 kHz), the first
 /// with five samples at the top and, later, two.
 struct Phrases;
 

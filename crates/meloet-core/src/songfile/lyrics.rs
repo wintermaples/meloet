@@ -1,4 +1,4 @@
-//! Round 13 V1 in the song file (still version 7): `"lyrics": [{"tick": 7680, "text":
+//! In the song file (still version 7): `"lyrics": [{"tick": 7680, "text":
 //! "あしたのそらへ"}]`, in the order of tick, left out when the song has no lines. Lines have no
 //! ids in the file: they get new ones when the song is read. A line that is not understood (not
 //! a tick and a text, a tick past the song's limit, a text with nothing in it) is skipped, and

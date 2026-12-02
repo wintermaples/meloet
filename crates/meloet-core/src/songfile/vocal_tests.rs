@@ -533,7 +533,7 @@ fn the_fixes_of_a_take_come_back_and_a_take_without_is_written_as_before() {
         fixed[0]["fixes"],
         json!([[2_000, 9_000, -100, 0], [9_000, 5_000_000_000u64, 0, 60]])
     );
-    // No fixes: the take is written as before round 13, and a file from before reads.
+    // No fixes: the take is written without them, and a file without them reads.
     assert!(
         vocal_json()["audioTakes"]
             .as_array()
@@ -555,7 +555,7 @@ fn the_fixes_of_a_take_come_back_and_a_take_without_is_written_as_before() {
     );
 }
 
-/// Round 14 E3: the warp markers of a take are written with it and read back; a take with
+/// The warp markers of a take are written with it and read back; a take with
 /// none is written as before.
 #[test]
 fn warp_markers_are_kept_and_left_out_when_there_are_none() {

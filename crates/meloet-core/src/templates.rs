@@ -1,4 +1,4 @@
-//! Round 14 F3, templates (docs/architecture.md 27-24): tracks, effect chains and songs kept
+//! Templates (docs/architecture.md 27-24): tracks, effect chains and songs kept
 //! under a name in `templates.json` next to the settings. They belong to the PC, not to a
 //! song: keeping or deleting one is no step.
 //!

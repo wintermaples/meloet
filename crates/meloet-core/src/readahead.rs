@@ -306,7 +306,7 @@ fn splice_frames(sample_rate: u32) -> u64 {
     u64::from(sample_rate / 100).max(1)
 }
 
-/// Round 13 P3: the reference is one piece of music, so where the loop turns it goes down to
+/// The reference is one piece of music, so where the loop turns it goes down to
 /// nothing over this many frames (5 ms) and comes up again over as many: no click each time
 /// round.
 fn turn_frames(sample_rate: u32) -> u64 {

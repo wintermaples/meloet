@@ -1,4 +1,4 @@
-//! Round 14 X7 in the rules: 「箱に詰める」 in the export dialog, and a song that brought its
+//! In the rules: 「箱に詰める」 in the export dialog, and a song that brought its
 //! baked sounds in a pack, on a PC that has its plugin and on one that has not.
 
 use std::path::PathBuf;

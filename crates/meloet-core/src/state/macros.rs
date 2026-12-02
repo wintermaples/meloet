@@ -1,4 +1,4 @@
-//! Round 14 F5, macros made from the history (docs/architecture.md 27-29): every intent
+//! Macros made from the history (docs/architecture.md 27-29): every intent
 //! comes through [`Model::command`], which notes the step it makes; a macro runs its steps
 //! as the intents of the screen they were, aimed at what is selected then, and the steps
 //! they make become one (as a batch of the AI link does).

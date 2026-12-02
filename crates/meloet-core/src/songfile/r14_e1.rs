@@ -1,4 +1,4 @@
-//! Round 14 E1 in the song file (still version 7): the grooves kept in the song and the
+//! In the song file (still version 7): the grooves kept in the song and the
 //! track marked 「ノリの親」, and the 「型」 of a quantize. All left out when there are none.
 //! A meloet of version 7 that does not know the fields skips them (and drops them when it
 //! saves).

@@ -1,4 +1,4 @@
-//! Round 14 X2 in the rules: the ports of the PC's MIDI meloet can send to, and where the
+//! In the rules: the ports of the PC's MIDI meloet can send to, and where the
 //! MIDI clock goes (a setting of this PC).
 
 use std::sync::Arc;

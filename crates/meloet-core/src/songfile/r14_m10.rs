@@ -1,4 +1,4 @@
-//! Round 14 M10 in the song file (still version 7): `"song": {"mixSnapshots": [...]}`, the
+//! In the song file (still version 7): `"song": {"mixSnapshots": [...]}`, the
 //! mixes kept under a name, left out when there are none. A meloet of version 7 that does not
 //! know the field skips it (and drops the snapshots when it saves).
 //!

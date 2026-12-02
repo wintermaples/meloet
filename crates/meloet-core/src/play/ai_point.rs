@@ -1,4 +1,4 @@
-//! 「AI に見せる」 (round 14 AI4): what is selected now, for [`crate::ai_point::AiPointed`].
+//! 「AI に見せる」: what is selected now, for [`crate::ai_point::AiPointed`].
 
 use meloet_protocol::{PluginSlotRef, SelectedParams};
 

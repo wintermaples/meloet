@@ -15,6 +15,7 @@
 //! [`MidiInput::start_boxed`].
 
 mod input;
+mod keyclock;
 mod output;
 mod rules;
 pub mod vkeys;
@@ -124,7 +125,9 @@ pub enum MidiMessage {
         /// The MIDI channel the event came on, 0..=15 (shown as 1..=16).
         channel: u8,
         event: MidiEvent,
-        /// CLOCK_MONOTONIC in microseconds, taken when the event was read.
+        /// CLOCK_MONOTONIC in microseconds: when the event arrived at the sequencer (its queue
+        /// stamp), or when it was read if the sequencer gave no queue. Never later than the
+        /// read, and never before the time of an earlier event.
         t_us: u64,
     },
     Added(Keyboard),

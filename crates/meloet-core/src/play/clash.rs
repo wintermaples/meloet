@@ -13,7 +13,7 @@ use meloet_protocol::{
 };
 
 use super::Play;
-use crate::export::analysis::clash::PartnerBand;
+use crate::hearing::clash::PartnerBand;
 use crate::state::Effect;
 
 /// Slices at most: past this many bars, a slice holds two bars or more.

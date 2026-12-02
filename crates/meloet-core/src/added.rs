@@ -12,8 +12,8 @@ use meloet_protocol::{
     StandIn,
 };
 
+use crate::convert::effect_kind;
 use crate::instruments;
-use crate::play::mixer::effect_kind;
 use crate::plugins::shown_path;
 
 /// The sound of meloet an instrument is made as. An SF2 preset and a plugin have none of

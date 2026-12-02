@@ -16,7 +16,6 @@ use std::time::{Duration, Instant};
 use meloet_model::{Doc, InstrumentRef, PluginPlace, TickRange, TrackId};
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportFailure, ExportFormat, ExportLoudness, ExportTail};
 
-use super::analysis::{self, Heard, Listener};
 use super::loudness::{self, TruePeak};
 use super::outfolder::{self, FolderFile, FolderProblem, OutFolder};
 use super::pack;
@@ -30,7 +29,7 @@ use crate::ai::{AiOutputLevel, AiRefusal, PassLevels, capture_longest_s};
 use crate::audiofiles::resample::Resample;
 use crate::audiofiles::wav::{CacheWav, WavPcm};
 use crate::audiofiles::{AudioStore, Playable};
-use crate::instruments::Samples;
+use crate::hearing::{self, Heard, Listener};
 use crate::made::MadeKey;
 use crate::maker::make_now;
 use crate::pcm::PcmFile;
@@ -38,6 +37,7 @@ use crate::plugins::export::{
     ExportPlugin, ExportPluginError, ExportSeats, ExportWant, export_seats,
 };
 use crate::plugins::hosts::{HostError, HostOptions, capture_frames_max};
+use crate::sounds::Samples;
 
 /// 「書き出す前のたしかめ」 hears how far the job is this often at most.
 const TELL_EVERY: Duration = Duration::from_millis(250);
@@ -262,8 +262,8 @@ fn go(
             .collect();
         let analysis = (measure.bands.is_some() || !measure.cuts.is_empty()).then(|| {
             let bands = (measure.bands)
-                .map_or_else(Vec::new, |layout| analysis::bands(layout, job.sample_rate));
-            Box::new(analysis::gather(
+                .map_or_else(Vec::new, |layout| hearing::bands(layout, job.sample_rate));
+            Box::new(hearing::gather(
                 bands,
                 job.sample_rate,
                 &heard,
@@ -274,7 +274,7 @@ fn go(
         });
         let clash = measure.clash.as_ref().map(|ask| {
             let alone: Vec<&[f64]> = heard.iter().skip(1).map(|h| &h.windows[..]).collect();
-            Box::new(analysis::clash::clash(&alone, ask, job.sample_rate))
+            Box::new(hearing::clash::clash(&alone, ask, job.sample_rate))
         });
         tell(ExportNews::Measured {
             job: job.id,
@@ -541,7 +541,7 @@ pub(crate) fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
         .chars()
         .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
         .collect();
-    let clean = cut_name(clean.trim().trim_matches('.'));
+    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
     let clean = if clean.is_empty() { "_" } else { clean };
     let mut name = format!("{clean}.{ending}");
     let mut n = 1;
@@ -550,20 +550,6 @@ pub(crate) fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
         name = format!("{clean} {n}.{ending}");
     }
     name
-}
-
-/// The bytes of a file name that a name made from a track's name may take: a file name holds
-/// 255, and a number, an id and an ending go after it.
-pub(crate) const NAME_BYTES: usize = 200;
-
-/// `name` cut to at most [`NAME_BYTES`] bytes, between two characters, with no space or dot
-/// left at its end.
-pub(crate) fn cut_name(name: &str) -> &str {
-    let mut end = name.len().min(NAME_BYTES);
-    while !name.is_char_boundary(end) {
-        end -= 1;
-    }
-    name[..end].trim_end().trim_end_matches('.')
 }
 
 /// Renders the job into the work place. A target that comes meanwhile is kept in `target`,
@@ -636,7 +622,7 @@ fn render(
         .map(|&tick| frames_to(&engine, job.span, tick))
         .collect();
     let bands = (job.measure.as_ref().and_then(|m| m.bands))
-        .map(|layout| analysis::bands(layout, job.sample_rate));
+        .map(|layout| hearing::bands(layout, job.sample_rate));
     // The loudness and the true peak of one file (the dialog's; the AI link's too).
     let loud = !job.per_track && job.measure.is_none();
     let mut watch = Watch {

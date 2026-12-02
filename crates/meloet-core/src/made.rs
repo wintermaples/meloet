@@ -21,8 +21,7 @@ use meloet_stretch::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::pcm::{FeedClip, feed_take};
-use crate::play::clip_tables_of;
+use crate::pcm::{FeedClip, clip_tables_of, feed_take};
 
 /// The name audio made for a clip is kept under: a digest of everything it is made from.
 pub type MadeKey = [u8; 32];

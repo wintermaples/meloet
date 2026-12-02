@@ -2209,13 +2209,13 @@ impl Audio {
         let samples = match instrument {
             InstrumentRef::Builtin(b) => self.sounds.samples(*b),
             InstrumentRef::Sf2(preset) => self.sf2.samples(preset),
-            InstrumentRef::Plugin(_) => instruments::Samples::NotRead,
+            InstrumentRef::Plugin(_) => sounds::Samples::NotRead,
             InstrumentRef::Sampler(sound) => match &self.samplers {
                 Some(samplers) => samplers.samples(sound),
-                None => instruments::Samples::NotRead,
+                None => sounds::Samples::NotRead,
             },
             InstrumentRef::Sfz(sfz) => self.sf2.samples_sfz(sfz),
-            InstrumentRef::Outside(_) => instruments::Samples::NotRead,
+            InstrumentRef::Outside(_) => sounds::Samples::NotRead,
         };
         instruments::make(instrument, samples)
     }

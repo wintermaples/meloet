@@ -7,7 +7,7 @@ use meloet_midi::Keyboard;
 use meloet_protocol::{Band, InstrumentKind, ServerMessage, ShelfMode, StatusMessage, Theme};
 
 use super::*;
-use crate::instruments::Samples;
+use crate::sounds::Samples;
 
 fn keyboard() -> Keyboard {
     Keyboard {
@@ -336,7 +336,8 @@ fn letting_go_of_everything_lets_go_of_bend_and_modulation_too() {
 /// clip is written, not only asked for.
 #[test]
 fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
-    use crate::vocalrec::{Marks, NoteFile, RecNote, WavFile, work_audio_dir, write_note};
+    use crate::audiofiles::work_audio_dir;
+    use crate::vocalrec::{Marks, NoteFile, RecNote, WavFile, write_note};
     use meloet_protocol::RecordFormat;
     let dir = crate::settings::temp_dir("core-kept-note");
     let audio = work_audio_dir(&dir);

@@ -580,7 +580,7 @@ fn the_note_is_written_whole_read_back_and_removed() {
     fs::write(dir.join("work/rec.json"), b"{\"version\": 99}").unwrap();
     assert_eq!(read_note(&dir), None);
     assert!(!dir.join("work/rec.json").exists(), "put away");
-    assert_eq!(work_audio_dir(&dir), dir.join("work/音"));
+    assert_eq!(crate::audiofiles::work_audio_dir(&dir), dir.join("work/音"));
     let _ = fs::remove_dir_all(dir);
 }
 

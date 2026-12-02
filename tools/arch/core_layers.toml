@@ -1,0 +1,56 @@
+# The layers of crates/meloet-core, lowest first (docs/architecture.md chapter 1).
+#
+# A module uses only modules of its own layer and of the layers below it. A layer with
+# `alone = true` holds leaves: they use no other module of core. Every module is in one layer.
+# `python3 -I tools/arch/core_graph.py --check` (run by scripts/check-all.sh) fails on an edge
+# that goes up, a leaf that uses another module, a module in no layer, and a cycle that the
+# edges listed under [[cycle]] do not explain.
+
+[[layers]]
+name = "leaf"
+alone = true
+modules = [
+    "ai_point", "convert", "hearing", "hub", "language", "layout", "macros", "midi", "patterns",
+    "pcm", "peaks", "plugins", "recent", "render_threads", "shortcuts", "songfile", "tooloud",
+    "updates",
+]
+
+# Data, files and the threads that read and write them: each module holds its types and its
+# thread. The rules use the types; the I/O side starts the threads.
+[[layers]]
+name = "library"
+modules = [
+    "added", "ai", "aihelp", "analysis", "audiofiles", "catalog", "earcopy", "instruments",
+    "level", "made", "maker", "materials", "measure", "onsets", "plugin_favorites", "presets",
+    "readahead", "recovery", "reference", "samplerstore", "settings", "settings_file",
+    "sf2store", "sfzstore", "sounds", "templates", "vocalrec", "voice",
+]
+
+# The pure rules: `Model` (state) and the song side of it, `Play`.
+[[layers]]
+name = "rules"
+modules = ["play", "state"]
+
+# The core thread and its effects, and the export, which drives an engine of its own.
+[[layers]]
+name = "io"
+modules = ["export", "mixbook", "service"]
+
+# The cycles that remain. Each entry lists the edges that close one, and what must happen to
+# remove them. An entry whose edge is gone fails the check: take it out.
+
+[[cycle]]
+edges = ["play -> state"]
+remove = "Play pushes state::Effect (66 places) and uses state::{PluginAsk, StateAsk, PluginSaid, vocal_input_view}: move Effect and those asks below the rules, or make play a part of state."
+
+[[cycle]]
+edges = ["state -> export"]
+remove = "The rules hold the export's dialog state and asks (export::{Exporting, ExportAsk, ExportNews, ExportJob, ExportTarget, ExportDirs, Measuring, Scene}, pack::PackPlan, told::KnownPlugins, job::free_name, tags::SongInfo): move them out of export into a module below the rules, so that export keeps only its thread."
+
+[[cycle]]
+edges = ["export -> service"]
+remove = "export/render.rs uses service::{auto_lanes, sequence_event} and export/pack.rs service::with_plugin_state: move the three below export and service."
+
+[[cycle]]
+edges = ["sfzstore -> sf2store"]
+remove = "sfzstore is the SFZ half of the store of added sample files and keys its samples by sf2store::Sf2Key: move Sf2Key below both, or lift the two together."

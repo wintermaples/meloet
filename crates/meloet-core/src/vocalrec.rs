@@ -42,8 +42,6 @@ use serde::{Deserialize, Serialize};
 use crate::audiofiles::wav::wav_head;
 use crate::peaks::{PeakBuilder, SharedPeaks};
 
-/// Under the state directory: where recorded audio is written first.
-pub const WORK_AUDIO: &str = "work/音";
 /// Under the state directory: the note about the recording going on.
 pub const REC_NOTE: &str = "work/rec.json";
 const REC_NOTE_VERSION: u32 = 1;
@@ -64,10 +62,6 @@ const CAPTURE_S: usize = 4;
 /// How many late blocks wait for the blocks after them to say whether frames are missing.
 const HELD_BLOCKS: usize = 2;
 
-pub fn work_audio_dir(state_dir: &Path) -> PathBuf {
-    state_dir.join(WORK_AUDIO)
-}
-
 /// `<track name> <audio id>.wav`, with what a file name cannot hold taken out, and the track
 /// name cut to fit a file name.
 pub fn file_name(track_name: &str, id: u32) -> String {
@@ -75,7 +69,7 @@ pub fn file_name(track_name: &str, id: u32) -> String {
         .chars()
         .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
         .collect();
-    let clean = crate::export::job::cut_name(clean.trim().trim_matches('.'));
+    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
     let name = if clean.is_empty() { "歌" } else { clean };
     format!("{name} {id}.wav")
 }

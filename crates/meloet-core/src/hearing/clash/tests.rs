@@ -3,8 +3,8 @@
 use std::f64::consts::TAU;
 
 use super::*;
-use crate::ai::AiBandLayout;
-use crate::export::analysis::{Listener, bands};
+use crate::hearing::AiBandLayout;
+use crate::hearing::{Listener, bands};
 
 const RATE: u32 = 48_000;
 const LOW_MID: usize = 1;

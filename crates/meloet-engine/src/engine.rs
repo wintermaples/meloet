@@ -672,9 +672,9 @@ pub struct LatencyRecord {
     pub playback_us: u64,
 }
 
-/// The most tracks an engine has ([`EngineConfig::max_tracks`] is cut to it): those of a song,
-/// before its audition track.
-pub const MAX_TRACKS: usize = 1024;
+/// The most tracks an engine has ([`EngineConfig::max_tracks`] is cut to it): those of a song
+/// ([`meloet_model::MAX_TRACKS`]), before its audition track.
+pub const MAX_TRACKS: usize = meloet_model::MAX_TRACKS;
 
 #[derive(Clone, Copy, Debug)]
 pub struct EngineConfig {

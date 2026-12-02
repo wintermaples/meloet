@@ -13,9 +13,10 @@ use meloet_protocol::{
 
 use super::Play;
 use super::ai::AiPut;
-use super::mixer::{effect_kind, model_effect, strip_id, strip_ref};
+use super::mixer::{strip_id, strip_ref};
 use super::shelf::{Chosen, Mode};
 use crate::added::effect_ref;
+use crate::convert::{effect_kind, model_effect};
 use crate::macros::{Act, Macros, Target, name_of, shape, shape_add_effect, shape_quantize};
 use crate::state::Effect;
 

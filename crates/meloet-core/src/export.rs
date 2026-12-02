@@ -13,7 +13,6 @@
 //! starts another; the format, the sample rate and the bits belong to the last step and
 //! leave it running.
 
-pub(crate) mod analysis;
 #[cfg(test)]
 pub(crate) mod fixture;
 #[cfg(test)]
@@ -155,7 +154,7 @@ pub struct Measuring {
     pub capture: Option<TrackId>,
     /// The clash map of one track of `alone` against the others (docs/architecture.md 27-27),
     /// answered in [`ExportNews::Measured::clash`].
-    pub clash: Option<analysis::clash::ClashAsk>,
+    pub clash: Option<crate::hearing::clash::ClashAsk>,
 }
 
 /// Where a rendered job goes, and as what.
@@ -231,7 +230,7 @@ pub enum ExportNews {
         /// none. When the capture could not begin, nothing is rendered and `passes` is empty.
         captured: Option<Result<Vec<crate::ai::AiOutputLevel>, crate::ai::AiRefusal>>,
         /// With [`Measuring::clash`].
-        clash: Option<Box<analysis::clash::ClashFound>>,
+        clash: Option<Box<crate::hearing::clash::ClashFound>>,
     },
 }
 

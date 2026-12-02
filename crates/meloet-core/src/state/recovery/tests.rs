@@ -779,7 +779,8 @@ fn a_recording_over_a_song_that_is_written_already_writes_nothing_more() {
 
 /// A recording that was going on when meloet ended: its note and its file in `dir`.
 fn left_recording(dir: &Path, frames: usize) {
-    use crate::vocalrec::{Marks, NoteFile, RecNote, WavFile, work_audio_dir, write_note};
+    use crate::audiofiles::work_audio_dir;
+    use crate::vocalrec::{Marks, NoteFile, RecNote, WavFile, write_note};
     use meloet_protocol::RecordFormat;
     let audio = work_audio_dir(dir);
     fs::create_dir_all(&audio).unwrap();
@@ -862,7 +863,7 @@ fn a_file_with_only_its_head_is_not_left_behind() {
     // meloet ended while counting in: the file was made, and nothing was written into it.
     let dir = temp_dir("recovery-head-only");
     left_recording(&dir, 0);
-    let file = crate::vocalrec::work_audio_dir(&dir).join("歌 9.wav");
+    let file = crate::audiofiles::work_audio_dir(&dir).join("歌 9.wav");
     assert_eq!(fs::metadata(&file).unwrap().len(), 44);
     assert!(
         recovery_start(&dir, meloet_model::Language::Ja).is_some_and(|start| matches!(

@@ -133,8 +133,8 @@ pub use retake::{
 pub use roll::{Grid, MusicalScale, QuantizeAlign, QuantizeSettings, RollSettings, ScaleMode};
 pub use sampler::{KeysForm, SamplerForm, SamplerId, SamplerRef, SliceBy, SlicesForm};
 pub use song::{
-    Clip, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc, Marker, MarkerId, Note,
-    OriginIndex, Session, Song, Take, TakeId, TakeOrigin, Track,
+    Clip, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc, MAX_TRACKS, Marker,
+    MarkerId, Note, OriginIndex, Session, Song, Take, TakeId, TakeOrigin, Track,
 };
 pub use tempo_map::{Beat, MeterAt, MeterChange, TempoMap, TempoPoint, Timeline, TimelineError};
 pub use ties::{KnobTarget, KnobTie};

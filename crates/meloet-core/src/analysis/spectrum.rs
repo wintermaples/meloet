@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use meloet_protocol::SPECTRUM_BANDS;
 
-use crate::export::analysis::fft::{Complex, Fft};
+use crate::hearing::fft::{Complex, Fft};
 
 /// Frames of one FFT.
 pub const FFT_FRAMES: usize = 2048;

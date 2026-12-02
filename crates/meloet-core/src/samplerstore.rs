@@ -18,7 +18,7 @@ use meloet_sound::sampler::{OwnAudio, SampleBank};
 
 use crate::audiofiles::AudioStore;
 use crate::audiofiles::decode::Decoder;
-use crate::instruments::Samples;
+use crate::sounds::Samples;
 
 /// A piece of a file: frames `first_frame..first_frame + frames` of the file at its own rate.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

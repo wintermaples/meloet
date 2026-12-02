@@ -473,7 +473,7 @@ fn the_engine_gets_the_line_in_song_frames() {
     let doc = &m.play().song().doc;
     let map = TempoMap::new(&doc.timeline);
     let clips = doc.track(TrackId(3)).unwrap().clips.clone();
-    let (table, _) = crate::play::clip_tables(&map, RATE, &clips);
+    let (table, _) = crate::pcm::clip_tables(&map, RATE, &clips);
     let frame = |tick: u64| meloet_engine::song_frame(&map, tick as f64, f64::from(RATE));
     assert_eq!(
         table.line(0),

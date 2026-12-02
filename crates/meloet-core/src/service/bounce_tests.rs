@@ -44,7 +44,7 @@ fn a_track_turned_into_audio_goes_into_the_song_and_a_cancel_leaves_no_file() {
         cache_dir: Some(root.join("cache")),
         ..CoreOptions::offline()
     });
-    let work = crate::vocalrec::work_audio_dir(&state_dir);
+    let work = crate::audiofiles::work_audio_dir(&state_dir);
     core.send(Command::CreateClip { track: 1, tick: 0 });
     core.send(Command::BounceTrack { track: 1 });
     let state = wait(&core, "the audio is in", |s| s.song.tracks.len() == 2);
@@ -158,7 +158,7 @@ fn surge_xt_a_track_turned_into_audio_sounds_as_it_plays_now() {
         key: 60,
         velocity: 100,
     });
-    let work = crate::vocalrec::work_audio_dir(&state_dir);
+    let work = crate::audiofiles::work_audio_dir(&state_dir);
     let bounce = |count: usize| {
         core.send(Command::BounceTrack { track });
         let state = wait(&core, "the audio is in", |s| s.song.tracks.len() == count);

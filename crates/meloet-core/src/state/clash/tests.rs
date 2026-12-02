@@ -11,8 +11,8 @@ use meloet_protocol::{
 };
 
 use super::CLASH_JOBS;
-use crate::export::analysis::clash::{ClashCell, ClashFound, PartnerBand, PartnerFound};
 use crate::export::{ExportAsk, ExportJob, ExportNews};
+use crate::hearing::clash::{ClashCell, ClashFound, PartnerBand, PartnerFound};
 use crate::play::tests::{cmd, ready, status};
 use crate::state::{Effect, Input, Model};
 

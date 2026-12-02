@@ -229,9 +229,10 @@ fn the_writer_says_written_only_when_the_file_is_written() {
             vec![written],
         );
         done_rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        written_rx.try_recv()
+        // Told, or let go of untold: `done` comes in no order with these.
+        written_rx.recv_timeout(Duration::from_secs(5))
     };
-    assert_eq!(write("1"), Err(mpsc::TryRecvError::Disconnected));
+    assert_eq!(write("1"), Err(mpsc::RecvTimeoutError::Disconnected));
     assert!(!dir.join(FILE_NAME).exists());
     fs::remove_dir(&blocker).unwrap();
     assert_eq!(write("2"), Ok(()));

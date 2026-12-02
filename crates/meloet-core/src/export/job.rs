@@ -8,7 +8,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{
+    AtomicBool, AtomicUsize,
+    Ordering::{Acquire, Relaxed, Release},
+};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -116,6 +119,8 @@ pub struct JobHandle {
     pub id: u64,
     target: Sender<Finish>,
     stop: Arc<AtomicBool>,
+    /// Set by the job's thread once it has let go of all it held, before its last word.
+    over: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -130,8 +135,10 @@ impl JobHandle {
         self.stop.store(true, Relaxed);
     }
 
+    /// Its work place is gone and its engine and plugin seats are let go of. True already
+    /// when its last word is heard, so that whoever hears it may ask for the next job at once.
     pub fn is_over(&self) -> bool {
-        self.thread.as_ref().is_none_or(|t| t.is_finished())
+        self.over.load(Acquire) || self.thread.as_ref().is_none_or(|t| t.is_finished())
     }
 
     /// Waits for the thread to end. A plugin process that is starting is waited for.
@@ -153,20 +160,22 @@ pub fn spawn(setup: Setup, tell: impl Fn(ExportNews) + Send + 'static) -> io::Re
     let id = setup.job.id;
     let (target, targets) = mpsc::channel();
     let stop = Arc::new(AtomicBool::new(false));
+    let over = Arc::new(AtomicBool::new(false));
     let thread = std::thread::Builder::new()
         .name("meloet-export".into())
         .spawn({
-            let stop = stop.clone();
+            let (stop, over) = (stop.clone(), over.clone());
             move || {
                 // The threads this one starts (the export's `Hosts`) are at the same priority.
                 meloet_plugin::launch::low_priority();
-                run(setup, &targets, &stop, &tell)
+                run(setup, &targets, &stop, &tell, &over)
             }
         })?;
     Ok(JobHandle {
         id,
         target,
         stop,
+        over,
         thread: Some(thread),
     })
 }
@@ -187,28 +196,39 @@ impl From<io::Error> for Ended {
     }
 }
 
-fn run(setup: Setup, targets: &Receiver<Finish>, stop: &AtomicBool, tell: &dyn Fn(ExportNews)) {
+fn run(
+    setup: Setup,
+    targets: &Receiver<Finish>,
+    stop: &AtomicBool,
+    tell: &dyn Fn(ExportNews),
+    over: &AtomicBool,
+) {
     let id = setup.job.id;
     let work = setup.work.clone();
     let mut made = Vec::new();
-    match go(setup, targets, stop, tell, &mut made) {
+    let last = match go(setup, targets, stop, tell, &mut made) {
+        Ok(last) => Some(last),
         Err(Ended::Failed(reason)) => {
-            tell(ExportNews::Failed { job: id, reason });
             // What is already where the person wanted it is not left there half done.
             for file in made {
                 let _ = fs::remove_file(file);
             }
+            Some(ExportNews::Failed { job: id, reason })
         }
-        Err(Ended::Refused(refusal)) => tell(ExportNews::Measured {
+        Err(Ended::Refused(refusal)) => Some(ExportNews::Measured {
             job: id,
             passes: Vec::new(),
             analysis: None,
             captured: Some(Err(refusal)),
             clash: None,
         }),
-        Ok(()) | Err(Ended::Dropped) => {}
-    }
+        Err(Ended::Dropped) => None,
+    };
     let _ = fs::remove_dir_all(work);
+    over.store(true, Release);
+    if let Some(last) = last {
+        tell(last);
+    }
 }
 
 /// What the plugins that play said of themselves when the job began (the song
@@ -232,13 +252,14 @@ struct Rendered {
     true_peak_db: Option<f32>,
 }
 
+/// Returns the job's last word, which [`run`] says once the job has let go of everything.
 fn go(
     setup: Setup,
     targets: &Receiver<Finish>,
     stop: &AtomicBool,
     tell: &dyn Fn(ExportNews),
     moved: &mut Vec<PathBuf>,
-) -> Result<(), Ended> {
+) -> Result<ExportNews, Ended> {
     let job = &setup.job;
     fs::create_dir_all(&setup.work)?;
     if job.measure.is_some() {
@@ -276,14 +297,13 @@ fn go(
             let alone: Vec<&[f64]> = heard.iter().skip(1).map(|h| &h.windows[..]).collect();
             Box::new(analysis::clash::clash(&alone, ask, job.sample_rate))
         });
-        tell(ExportNews::Measured {
+        return Ok(ExportNews::Measured {
             job: job.id,
             passes: rendered.iter().map(|r| r.levels).collect(),
             analysis,
             captured,
             clash,
         });
-        return Ok(());
     }
     let finish = match target {
         Some(target) => target,
@@ -301,7 +321,7 @@ fn go(
     let target = match finish {
         Finish::Files(target) => target,
         Finish::Folder(target, out) => {
-            return into_folder(&setup, &rendered, (&target, &out), said, stop, tell);
+            return into_folder(&setup, &rendered, (&target, &out), said, stop);
         }
     };
     // The files are made in the work place, then moved: room for them there, and where they
@@ -364,26 +384,24 @@ fn go(
         move_to(&out, &to)?;
         moved.push(to);
     }
-    tell(ExportNews::Finished {
+    Ok(ExportNews::Finished {
         job: job.id,
         files: std::mem::take(moved),
         wave,
-    });
-    Ok(())
+    })
 }
 
 /// 「書き出す」 of a job that goes into a folder: each rendering is brought
 /// into the form of `target` right in the folder's work folder, on the folder's disk, and
 /// taken out of the work place once it is; then the other files; then the folder is put in
-/// place whole ([`OutFolder`]).
+/// place whole ([`OutFolder`]). Returns the last word, as [`go`].
 fn into_folder(
     setup: &Setup,
     rendered: &[Rendered],
     (target, out): (&ExportTarget, &FolderOut),
     said: Said,
     stop: &AtomicBool,
-    tell: &dyn Fn(ExportNews),
-) -> Result<(), Ended> {
+) -> Result<ExportNews, Ended> {
     let job = &setup.job;
     let longest = rendered.iter().map(|r| r.levels.frames).max().unwrap_or(0);
     let pad = out.same_length.then_some(longest);
@@ -457,12 +475,11 @@ fn into_folder(
         return Err(Ended::Dropped);
     }
     let files = made.finish()?;
-    tell(ExportNews::Finished {
+    Ok(ExportNews::Finished {
         job: job.id,
         files,
         wave: Vec::new(),
-    });
-    Ok(())
+    })
 }
 
 /// `from` (the work place) at `to` as it is: moved, or across disks copied.

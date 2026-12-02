@@ -72,7 +72,13 @@ jobs:
 
       # The UI build lists the crates with `cargo metadata --offline`, so all of them must be here first.
       - name: cargo fetch
-        run: cargo fetch --locked
+        run: |
+          cargo fetch --locked
+          # License texts for crates that ship none come from the spdx crate's source
+          # (tools/licenses/inventory.mjs); the same pin as scripts/build-deb.sh.
+          mkdir -p "$RUNNER_TEMP/spdx/src" && touch "$RUNNER_TEMP/spdx/src/lib.rs"
+          printf '[package]\nname = "spdx-texts"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nspdx = "=0.13.4"\n[workspace]\n' > "$RUNNER_TEMP/spdx/Cargo.toml"
+          cargo fetch --manifest-path "$RUNNER_TEMP/spdx/Cargo.toml"
 
       - name: scripts/check-all.sh
         run: scripts/check-all.sh

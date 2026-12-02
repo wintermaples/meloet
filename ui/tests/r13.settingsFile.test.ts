@@ -1,4 +1,4 @@
-// Round 13 (user:2026-11-29): 「設定を書き出す…」 and 「設定を読み込む…」 at the bottom of the settings window, and
+// Round 13 (user): 「設定を書き出す…」 and 「設定を読み込む…」 at the bottom of the settings window, and
 // the status line's notices of the settings file.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

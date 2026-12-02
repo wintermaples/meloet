@@ -1144,7 +1144,7 @@
       return { parts: run.parts, strong: [], button: run.folder ? { label: t("button.openFolder"), command: { type: "showExported" } } : null };
     const m = statusMessage;
     const usual = m === null || m.id === "summary";
-    // While the 「窓」 list is open, it replaces the usual summary (user:2026-11-19, mock F-WindowOpen).
+    // While the 「窓」 list is open, it replaces the usual summary (user, mock F-WindowOpen).
     if (windowsOpen && usual) {
       const loop = m?.loopBars ?? null;
       const open = windows.length === 1 ? textParts("msg.windowOpen", { name: windows[0]!.name }) : textParts("msg.windowsOpen", { count: windows.length });

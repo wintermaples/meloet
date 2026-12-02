@@ -45,7 +45,7 @@
   /** A vocal clip has no notes to write (round 13 V5). */
   const vocal = $derived(clip !== null && clip.audio !== null);
 
-  // The name of the track the piano roll shows (user:2026-11-24). Where there is no clip (spec 3): the track of 「弾くと鳴る先」.
+  // The name of the track the piano roll shows (user). Where there is no clip (spec 3): the track of 「弾くと鳴る先」.
   const info = $derived.by((): string | null => {
     if (clip) return track?.name ?? null;
     if (app.transport.recording !== null) return null;

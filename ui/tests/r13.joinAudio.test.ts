@@ -1,4 +1,4 @@
-// Round 13, joining audio clips (spec 3 "Joining clips", user:2026-11-29): 「つなげる」 of an audio clip's menu, Mod J and
+// Round 13, joining audio clips (spec 3 "Joining clips", user): 「つなげる」 of an audio clip's menu, Mod J and
 // 「編集 ▸ クリップをつなげる」 are usable for two or more audio clips of one vocal track, and the status line says 「つなげています…」
 // while Rust writes the joined file.
 import { flushSync, mount, unmount, type Component } from "svelte";

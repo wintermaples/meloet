@@ -1,6 +1,6 @@
 // The fake's 「音程を直す」 (round 13, V5): a made-up voice for a vocal take (`voice_pitch`), and `fixPitch` as one step
 // with Rust's rules: the blobs are named by where they start, the fixed take gets a new id over the same audio, a blob
-// with no move and no flattening has no fix. 「作り方」 (user:2026-11-29): `setPitchMethod` as one step, kept by clip.
+// with no move and no flattening has no fix. 「作り方」 (user): `setPitchMethod` as one step, kept by clip.
 
 import type { FakeState } from "./fake";
 import { FIX_CENTS_MAX } from "./generated/r13v5";

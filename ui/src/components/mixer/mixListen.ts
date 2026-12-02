@@ -61,7 +61,7 @@ export function mixListenButtons(listen: MixListenView, song: Pick<SongView, "pl
   ];
 }
 
-// The loudness of the two whole mixes matched (user:2026-12-01): measured by Rust over 「範囲」, the louder brought down while heard.
+// The loudness of the two whole mixes matched (user): measured by Rust over 「範囲」, the louder brought down while heard.
 
 /** Below this the two count as equally loud (the number is to 0.1 dB), as in 「聞きくらべ」. */
 const SAME_DB = 0.05;

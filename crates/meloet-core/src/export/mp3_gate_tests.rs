@@ -293,7 +293,7 @@ fn gate_one_a_song_exported_as_mp3_is_as_long_as_it_plays_at_44100_and_48000() {
     }
 }
 
-/// The residual of pink noise at 192 kbps the owner accepts (user:2026-11-24): it comes back
+/// The residual of pink noise at 192 kbps the owner accepts (user): it comes back
 /// 14.4 dB (44100 Hz) and 13.4 dB (48000 Hz) below, not the 20 dB of a tone; LAME 3.101 is
 /// about the same on it. The numbers are printed; the test fails only when they get worse.
 const PINK_ACCEPTED_DB: f64 = -13.0;

@@ -261,7 +261,7 @@ describe("band picture (paintLane)", () => {
     expect(rects.some((r) => r[1] === 24 && r[3] === 25 && r[2]! - r[0]! === 696 && colorOf(r) === is("color.gray.5"))).toBe(true);
   });
 
-  it("the grid lines of the note area: bar lines line.bar 2 pixels wide, beat lines line.beat 1 wide (user:2026-11-24)", () => {
+  it("the grid lines of the note area: bar lines line.bar 2 pixels wide, beat lines line.beat 1 wide (user)", () => {
     const rects = draw(picture());
     const line = (x: number) => rects.find((r) => r[0] === x && r[1] === 0 && r[3] === 48 && r[2]! - r[0]! < 10)!;
     expect([line(0)[2], colorOf(line(0))]).toEqual([2, is("color.line.bar")]);

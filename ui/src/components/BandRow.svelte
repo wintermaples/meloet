@@ -14,7 +14,7 @@
 
   const app = $derived(current.state!);
   const lower = $derived(app.workspace.layout.lower.map((l) => l.band));
-  /** The name of the track the piano roll shows, as on its open head (Toolbar.svelte; user:2026-11-24). */
+  /** The name of the track the piano roll shows, as on its open head (Toolbar.svelte; user). */
   const rollTrack = $derived.by(() => {
     const clip = app.arrange.pianoRollClip;
     if (clip !== null) return app.song.tracks.find((x) => x.clips.some((c) => c.id === clip))?.name ?? "";

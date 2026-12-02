@@ -1,4 +1,4 @@
-//! The sizes chosen by dragging borders (user:2026-11-29) in settings.json.
+//! The sizes chosen by dragging borders (user) in settings.json.
 
 use super::*;
 use crate::layout::PaneSizes;

@@ -245,7 +245,7 @@ describe("「（何を）」 in history rows (spec 3 (92-3))", () => {
     ).toBe("1 ピアノ ・ グランドピアノ → パイプオルガン");
   });
 
-  it("step that changes the vocal input (name not final: builder:2026-11-21)", () => {
+  it("step that changes the vocal input (name not final: builder)", () => {
     expect(stepNameText({ kind: "setVocalInput" })).toBe("歌の入口を変える");
     expect(says("setVocalInput", { kind: "vocalInput", track: { number: 6, name: "歌" }, from: "mono1", to: "stereo12" })).toBe(
       "6 歌 ・ 入口 1 ・ モノ → 入口 1 ・ 2 ・ ステレオ",

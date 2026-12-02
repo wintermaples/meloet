@@ -1,7 +1,7 @@
-// Keys and rows in every theme (the owner, user:2026-11-23): white keys and their rows are lighter than black keys and
-// theirs; rows that cannot be written are row.out alone (user:2026-11-24); the meter colors are the same in every theme,
+// Keys and rows in every theme (the owner, user): white keys and their rows are lighter than black keys and
+// theirs; rows that cannot be written are row.out alone (user); the meter colors are the same in every theme,
 // on meter grounds of their own; lines have color names of their own (line.*). Sakura and lime share everything but the
-// accent, rec and track colors with dark and light (user:2026-11-24).
+// accent, rec and track colors with dark and light (user).
 import { afterEach, describe, expect, it } from "vitest";
 import * as G from "../src/components/pianoroll/geom";
 import { paintRoll, paintRollKeys, type RollPicture } from "../src/components/pianoroll/paint";
@@ -67,7 +67,7 @@ const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Mat
 const DARK: readonly ThemeId[] = ["dark", "pinkDark", "mintDark"];
 const LIGHT: readonly ThemeId[] = ["light", "pinkLight", "mintLight"];
 
-describe("sakura and lime (user:2026-11-24)", () => {
+describe("sakura and lime (user)", () => {
   // Only these follow the accent; everything else is that of dark or light.
   const OWN = (n: string) => n.startsWith("color.accent") || n.startsWith("color.track.") || n === "color.rec" || n === "color.meter.clip";
 
@@ -147,7 +147,7 @@ function draw(p: RollPicture, dpr = 1, box = BOX): Batch {
   return out;
 }
 
-describe("rows that cannot be written (user:2026-11-24)", () => {
+describe("rows that cannot be written (user)", () => {
   afterEach(() => setColorTheme("dark"));
 
   it("row.out alone: no hatch over them; the lines and the note on them are drawn as on other rows", () => {
@@ -205,7 +205,7 @@ describe("the grid lines in every theme", () => {
   });
 });
 
-describe("meters draw on their own grounds in every theme (user:2026-11-23)", () => {
+describe("meters draw on their own grounds in every theme (user)", () => {
   afterEach(() => setColorTheme("dark"));
   const silent = { length: 0, clipped: false };
 

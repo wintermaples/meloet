@@ -133,7 +133,7 @@ export function valueOfStep(kind: ParamKind, step: number): number {
   return Math.max(0, Math.min(1, step / (n - 1)));
 }
 
-/** The value text, as the plugin gives it. 「—」 for a row whose value is unknown (user:2026-11-19). For a plugin that gives no text, 0..1 as %. */
+/** The value text, as the plugin gives it. 「—」 for a row whose value is unknown (user). For a plugin that gives no text, 0..1 as %. */
 export function pluginValueText(row: Pick<ParamRow, "value" | "text" | "kind">): string {
   if (row.value === null) return t("params.unknownValue");
   if (row.text !== null) return row.text;
@@ -142,7 +142,7 @@ export function pluginValueText(row: Pick<ParamRow, "value" | "text" | "kind">):
   return row.value.toFixed(2);
 }
 
-/** The names in the list of steps that Enter opens. 「1」「2」… for a plugin that gives no names (user:2026-11-19). */
+/** The names in the list of steps that Enter opens. 「1」「2」… for a plugin that gives no names (user). */
 export function stepLabels(kind: ParamKind): string[] {
   if (kind.kind !== "steps") return [];
   const n = stepCount(kind)!;

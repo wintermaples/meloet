@@ -63,7 +63,7 @@ pub struct Settings {
     pub pack_fetch: bool,
     /// 「チューナー」 of the input meter (round 13, V9; `Command::SetTuner`).
     pub tuner: bool,
-    /// The sizes chosen by dragging borders (user:2026-11-29; `Command::SetBandSizes`).
+    /// The sizes chosen by dragging borders (user; `Command::SetBandSizes`).
     pub panes: crate::layout::PaneSizes,
     /// 「表示 ▸ コードの帯」 (round 14, E7; `Command::SetChordsLane`).
     pub chords_lane: bool,

@@ -1,5 +1,5 @@
 //! 「音のクリップにする」 and 「このトラックを音にする」 (round 12, A7) as the rules see them, and
-//! 「クリップをつなげる」 of vocal clips (round 13, user:2026-11-29), which goes the same way.
+//! 「クリップをつなげる」 of vocal clips (round 13, user), which goes the same way.
 //! One at a time, a job of the export (with ids of its own) renders the track alone (or the
 //! clips alone) into a file of the work place; the thread that reads audio files in gives
 //! the file its name and its peaks; then the step is made, once the song may change, if the

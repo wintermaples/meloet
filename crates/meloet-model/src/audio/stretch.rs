@@ -69,7 +69,7 @@ pub fn set_clip_keep_formant(doc: &Doc, clip: ClipId, on: bool) -> Result<Edit, 
     )
 }
 
-/// 「作り方」 of the pitch (round 13, user:2026-11-29). The clip keeps it also while the
+/// 「作り方」 of the pitch (round 13, user). The clip keeps it also while the
 /// voice's own engine cannot be used for it.
 pub fn set_clip_pitch_method(
     doc: &Doc,

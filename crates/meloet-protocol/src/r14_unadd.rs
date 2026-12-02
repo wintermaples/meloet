@@ -1,4 +1,4 @@
-//! Round 14: removing sounds added later (user:2026-12-01; docs/architecture.md 27-26).
+//! Round 14: removing sounds added later (user; docs/architecture.md 27-26).
 //!
 //! An added file is a sound file meloet keeps a copy of in its own folder (an SF2 file, or an
 //! SFZ file with its samples).

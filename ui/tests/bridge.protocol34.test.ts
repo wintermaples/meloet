@@ -47,7 +47,7 @@ describe("shape of protocol 34", () => {
 
   it("five more step names, each with its text, in Japanese and in English", () => {
     expect(STEP_NAME_KINDS).toEqual(expect.arrayContaining(["saveMuteSet", "recallMuteSet", "deleteMuteSet", "renameMuteSet", "batch"]));
-    expect(stepNames.batch).toMatchObject({ text: "まとめて変える（{count} 個）", source: "user:2026-11-24" });
+    expect(stepNames.batch).toMatchObject({ text: "まとめて変える（{count} 個）", source: "user" });
     const names: HistoryRow["name"][] = [
       { kind: "saveMuteSet" },
       { kind: "recallMuteSet" },

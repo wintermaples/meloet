@@ -451,9 +451,9 @@ describe("the wording", () => {
       expect(enTexts[k], k).toBeTruthy();
     }
     expect([texts["voice.snapHeads"], texts["voice.align"], texts["voice.headLate"]].map((e) => [e.text, e.source])).toEqual([
-      ["頭を拍に寄せる", "user:2026-11-29"],
-      ["主旋律にそろえる", "user:2026-11-29"],
-      ["{ms} ms おそい", "user:2026-11-29"],
+      ["頭を拍に寄せる", "user"],
+      ["主旋律にそろえる", "user"],
+      ["{ms} ms おそい", "user"],
     ]);
     for (const k of ["moveVoiceTime", "snapVoice", "alignVoice"] as const) {
       expect(stepNames[k].text.length).toBeGreaterThan(0);

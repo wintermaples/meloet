@@ -1907,7 +1907,7 @@
           >
         </div>
       {/if}
-      <!-- Round 14 E7: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29). -->
+      <!-- Round 14 E7: 「コード」 right under the ruler, 「歌詞」 under it (user). -->
       {#if layout.chordsLane}
         <div class="row" data-test="chords-head"><span class="m-lbl">{t("arrange.chords")}</span></div>
       {/if}

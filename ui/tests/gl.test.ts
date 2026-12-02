@@ -19,7 +19,7 @@ interface NodeFs {
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): NodeFs } }).process.getBuiltinModule("node:fs");
 const here = import.meta.url;
 const mockHtml = (board: string) => fs.readFileSync(new URL(`../../docs/design/mock/${board}.dc.html`, here), "utf8");
-/** The dark grays the mock boards were drawn with, before the contrast fix of user:2026-11-23 (docs/spec/1-tokens.md). The mocks draw the lines of the keyboard picture in gray.6; the picture uses line.thin for them. */
+/** The dark grays the mock boards were drawn with, before the contrast fix of user (docs/spec/1-tokens.md). The mocks draw the lines of the keyboard picture in gray.6; the picture uses line.thin for them. */
 const mockColors: Partial<Record<keyof typeof colors, string>> = {
   "color.gray.0": "#0A0A0A",
   "color.gray.3": "#1A1A1A",
@@ -471,7 +471,7 @@ describe("rect lists", () => {
     expect(ofColor(scrolled, "color.line.bar").map((r) => r[0])).toEqual([90]);
     expect(ofColor(scrolled, "color.line.beat").map((r) => r[0])).toEqual([10, 30, 50, 70]);
   });
-  it("lines at given places (the arrange lanes): bar lines 2 pixels wide, beat lines 1 (user:2026-11-24)", () => {
+  it("lines at given places (the arrange lanes): bar lines 2 pixels wide, beat lines 1 (user)", () => {
     const b = batch();
     b.clip(0, 0, 300, 10);
     paintGridLines(b, { x0: 0, y0: 0, x1: 300, y1: 10 }, [{ x: 0, bar: true }, { x: 20, bar: false }, { x: 80, bar: true }], true, 1.5);

@@ -220,7 +220,7 @@ pub struct AudioWorkView {
     /// Round 12 A7: the keys being turned into audio (`Command::BounceToAudio`,
     /// `Command::BounceTrack`); `None` when none is.
     pub bounce: Option<BounceView>,
-    // round 13 (joining audio clips, user:2026-11-29)
+    // round 13 (joining audio clips, user)
     /// 「つなげています…」 on the status line: vocal clips are being joined into one file
     /// (`Command::JoinClips`); the step is made once it is written.
     pub joining: bool,

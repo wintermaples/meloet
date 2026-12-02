@@ -57,7 +57,7 @@ export function midiDropTarget(map: TempoMap, tick: number, rows: number): DropT
   return { track: null, row: rows, tick: map.meterAt(Math.max(0, tick)).barTick };
 }
 
-/** Whether the held files get the gray.7 frame: audio files, or exactly one MIDI file (two or more go nowhere; user:2026-11-29). */
+/** Whether the held files get the gray.7 frame: audio files, or exactly one MIDI file (two or more go nowhere; user). */
 export function dropFramed(drop: FileDropView): boolean {
   return drop.audio > 0 || drop.midi === 1;
 }

@@ -122,7 +122,7 @@ describe("plugin parameter list (pluginRows)", () => {
     expect(pluginEntries(t, [], { ...look, query: "zzz" })).toEqual([]);
   });
 
-  it("value text: as the plugin writes it. 「—」 for unknown values. The Enter list of a plugin that does not name its steps is 1, 2… (user:2026-11-19)", () => {
+  it("value text: as the plugin writes it. 「—」 for unknown values. The Enter list of a plugin that does not name its steps is 1, 2… (user)", () => {
     expect(pluginValueText({ value: 0.5, text: "523.25 Hz", kind: { kind: "smooth" } })).toBe("523.25 Hz");
     expect(pluginValueText({ value: null, text: null, kind: { kind: "smooth" } })).toBe("—");
     expect(stepLabels({ kind: "steps", steps: 12, labels: [] })).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]);
@@ -589,7 +589,7 @@ describe("the rest of 86 in the mixer", () => {
     expect(target.querySelectorAll("[data-test=window-mark]")).toHaveLength(2);
   });
 
-  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user:2026-11-19) and 「設定ごとお気に入りに…」 (round 13 P11)", () => {
+  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user) and 「設定ごとお気に入りに…」 (round 13 P11)", () => {
     const s = scene("windowOpen");
     show(s, MixerStrips);
     const frame = target.querySelector<HTMLElement>('[data-strip^="track-"] [data-test=mixer-frame]')!;
@@ -771,7 +771,7 @@ describe("key B (bypass)", () => {
 });
 
 // how 30 Hz is done (left and right one frame each) is in gl.surface.test.ts.
-describe("mixer meters are always 30 Hz, whatever the number of tracks (user:2026-11-20)", () => {
+describe("mixer meters are always 30 Hz, whatever the number of tracks (user)", () => {
   it("only mixerMeters. Other regions (keys, play line, master) stay at 60 Hz", () => {
     expect(regionHz("mixerMeters")).toBe(30);
     expect(regionHz("masterMeter")).toBe(60);

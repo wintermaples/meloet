@@ -396,7 +396,7 @@ describe("WebGL surfaces", () => {
     frame();
     expect(drawn.slice(8).map((d) => d.width)).toEqual([393, 457]);
 
-    // Even with tracks down to 10, it stays split (always 30 Hz, user:2026-11-20).
+    // Even with tracks down to 10, it stays split (always 30 Hz, user).
     engine.setTracks(tracks(10));
     frame();
     expect([...strips.querySelectorAll("canvas")]).toEqual(tiles);

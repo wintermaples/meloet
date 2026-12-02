@@ -1,4 +1,4 @@
-<!-- A border the person drags (spec 3, user:2026-11-29): above a lower band (border 0 under the arrange, 1 between the two bands), or the left
+<!-- A border the person drags (spec 3, user): above a lower band (border 0 under the arrange, 1 between the two bands), or the left
      border of the right panel. It takes no room: a strip space.1 deep lies just inside the band or panel it sizes, and its first hair line is
      the hover look of spec 2 (border gray.8) while hovered or held (7-readings). The rules are in panes.svelte.ts. -->
 <script lang="ts">

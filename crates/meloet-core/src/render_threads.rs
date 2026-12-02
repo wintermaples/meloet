@@ -1,4 +1,4 @@
-//! How many threads render the tracks of the playing engine (B-105, user:2026-12-02): the
+//! How many threads render the tracks of the playing engine (B-105, user): the
 //! audio thread and `EngineConfig::workers` more. An export's engine gets as many workers,
 //! at a normal priority.
 //!

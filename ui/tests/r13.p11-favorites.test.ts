@@ -393,7 +393,7 @@ describe("the fake", () => {
   });
 });
 
-describe("「設定ごとお気に入りに…」 in the arrange (user:2026-11-29)", () => {
+describe("「設定ごとお気に入りに…」 in the arrange (user)", () => {
   it("the track menu and the instrument name's menu have the row for a plugin track only", async () => {
     const { trackContextMenu, pluginKeepRows } = await import("../src/components/trackMenu");
     const s = scene("r13P11");

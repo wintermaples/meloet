@@ -39,10 +39,10 @@ pub const MAX_BOTTOM_OPEN: usize = 2;
 /// `size.tab.v`: the vertical headings of the right rail, there whatever is open.
 pub const SIZE_TAB_V: f64 = 24.0;
 /// A dragged right panel leaves the arrange (and the lower bands) the width they have in the
-/// smallest window with a panel open (user:2026-11-29).
+/// smallest window with a panel open (user).
 pub const WORK_MIN_WIDTH: f64 = MIN_WINDOW.width - SIZE_TAB_V - SIZE_SHELF;
 
-/// The sizes the person chose by dragging a border (user:2026-11-29), px at 100 %; `None` is
+/// The sizes the person chose by dragging a border (user), px at 100 %; `None` is
 /// the automatic size. They are wishes: [`Bands::layout_for`] gives no more than fits. Kept in
 /// the settings under these names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -1197,7 +1197,7 @@ mod tests {
         assert!(b.layout_for(chords).chords_lane);
     }
 
-    // ---- Chosen sizes (user:2026-11-29) ----
+    // ---- Chosen sizes (user) ----
 
     fn choose_height(b: &mut Bands, band: BottomBand, height: f64) -> bool {
         b.choose(band.into(), Some(height))

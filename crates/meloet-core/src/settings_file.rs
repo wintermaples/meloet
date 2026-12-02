@@ -1,4 +1,4 @@
-//! 「設定を書き出す…」 and 「設定を読み込む…」 of the settings window (round 13, user:2026-11-29):
+//! 「設定を書き出す…」 and 「設定を読み込む…」 of the settings window (round 13, user):
 //! the PC's settings in a file the person keeps where they like, to take them to another PC.
 //!
 //! The file: `{"meloet": "settings", "version": 1, "settings": {…}, "pluginFavorites": {…},

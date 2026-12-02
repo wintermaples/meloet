@@ -8,7 +8,7 @@ import { busLetter } from "./sends";
 
 /**
  * The name a return takes from its top-most effect: an effect that comes with meloet by its name, a plugin by its
- * kind (14-A, 「リバーブ」), or by its own name when its kind is 「そのほか」 or the shelf does not have it (user:2026-11-19).
+ * kind (14-A, 「リバーブ」), or by its own name when its kind is 「そのほか」 or the shelf does not have it (user).
  */
 export function returnEffectName(insert: InsertView, library: LibraryView): string {
   const effect = insert.effect;

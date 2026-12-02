@@ -126,7 +126,7 @@ describe("step names (spec 3 (Y19))", () => {
       setSourceTempo: "この音のテンポを決める",
       setVocalInput: "歌の入口を変える",
       unmute: "ミュートを外す",
-      // The round 14 names were decided by the owner as they are (user:2026-12-02, B-103/B-104).
+      // The round 14 names were decided by the owner as they are (user, B-103/B-104).
     });
   });
 

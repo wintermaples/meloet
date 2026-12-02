@@ -25,7 +25,7 @@ describe("grid and scales", () => {
     expect(G.writable(61, { ...cMajor, lock: false })).toBe(true);
   });
 
-  it("row background: white keys row.white, black keys row.black, rows outside a locked scale row.out (highlight is not read; user:2026-11-24)", () => {
+  it("row background: white keys row.white, black keys row.black, rows outside a locked scale row.out (highlight is not read; user)", () => {
     const off = { root: 0, mode: "major" as const, lock: false, highlight: false };
     expect(G.rowColor(60, off)).toBe("color.row.white");
     expect(G.rowColor(61, off)).toBe("color.row.black");

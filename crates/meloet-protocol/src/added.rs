@@ -526,7 +526,7 @@ pub struct FileDropView {
     /// How many of them are standard MIDI files (.mid, .midi). With exactly one the pointer's
     /// place comes as `Event::FileDrag` as for audio files, and it goes in as new keys tracks
     /// at the bar it is let go of (`Command::DropAudio` says where; its `track` and `mode` do
-    /// not matter to it). Two or more go nowhere (user:2026-11-29).
+    /// not matter to it). Two or more go nowhere (user).
     #[serde(default)]
     pub midi: u32,
     // round 14 X6

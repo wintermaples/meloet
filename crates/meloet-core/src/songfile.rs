@@ -253,7 +253,7 @@ struct ShapeFile {
         skip_serializing_if = "Option::is_none"
     )]
     tune: Option<wave3::TuneFile>,
-    /// 「作り方」 (round 13, user:2026-11-29): `"stretch"`; left out at 「声向き（PSOLA）」, and
+    /// 「作り方」 (round 13, user): `"stretch"`; left out at 「声向き（PSOLA）」, and
     /// read as it when it is not understood.
     #[serde(
         default,

@@ -1,4 +1,4 @@
-//! 「クリップをつなげる」 of vocal clips (round 13, user:2026-11-29) as the rules run it: the job,
+//! 「クリップをつなげる」 of vocal clips (round 13, user) as the rules run it: the job,
 //! 「つなげています…」, the one step once the file is taken in, what keeps the song as it is.
 
 use std::path::PathBuf;

@@ -1669,7 +1669,7 @@ impl Model {
                     .filter(|p| crate::midi::import::looks_like_midi(p))
                     .count() as u32;
                 let first = first_audio.or(first_midi).or(paths.first());
-                // Several MIDI files at once go nowhere (user:2026-11-29).
+                // Several MIDI files at once go nowhere (user).
                 let midi_in = u32::from(midi == 1);
                 let sfz = (paths.iter())
                     .filter(|p| crate::sfzstore::looks_like_sfz(p))
@@ -3312,7 +3312,7 @@ impl Model {
             Command::CancelMidiImport => {
                 self.cancel_midi_import();
             }
-            // round 13 (user:2026-11-29)
+            // round 13 (user)
             Command::SetBandSizes { sizes } => {
                 let mut changed = false;
                 for size in sizes {

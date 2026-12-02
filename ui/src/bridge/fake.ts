@@ -203,7 +203,7 @@ const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, his
 const BAND_TOOLS = 32;
 const MAX_BOTTOM_OPEN = 2;
 const MIN_WINDOW = { width: 1024, height: 640 };
-/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user:2026-11-29). */
+/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user). */
 const SHELF = 320;
 const TAB_V = 24;
 const WORK_MIN_WIDTH = MIN_WINDOW.width - TAB_V - SHELF;
@@ -1599,7 +1599,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["history"],
     meters: QUIET,
   },
-  // Not from a mock: right after 「戻さない」, whether the recovery file goes too (builder:2026-11-25).
+  // Not from a mock: right after 「戻さない」, whether the recovery file goes too (builder).
   deleteRecovery: {
     setup(s) {
       changedSong(s);
@@ -2896,7 +2896,7 @@ function windowSong(s: AppState): void {
   Object.assign(vocal, { name: "ボーカル", inserts: ["eq4", "compressor", null, null], sends: sendsOf(-9, -18), gainDb: -3.2 });
   Object.assign(s.song.returns[0]!, { inserts: noInserts(), slots: [pluginSlot("Dragonfly Reverb"), null, null, null] });
   s.song.returns[1]!.gainDb = -2;
-  // The shelf knows the plugins of the song: the return takes the kind of its plugin as its name (「A リバーブ」, user:2026-11-19).
+  // The shelf knows the plugins of the song: the return takes the kind of its plugin as its name (「A リバーブ」, user).
   const effect = (category: PluginEffectCategory) => ({ role: "effect", category }) as const;
   s.library = {
     ...emptyLibrary(),
@@ -4317,7 +4317,7 @@ SCENES.r13V5 = {
   meters: QUIET,
 };
 
-// Round 13 (user:2026-11-29): r13V5 with the clip stretched to the song's tempo (it was played at 120, the song is at 96), so the
+// Round 13 (user): r13V5 with the clip stretched to the song's tempo (it was played at 120, the song is at 96), so the
 // voice's own engine cannot be used for it. The shot r13V5Smooth opens 「作り方」: 「なめらか（Stretch）」 chosen, 「声向き（PSOLA）」
 // disabled.
 SCENES.r13V5Smooth = {
@@ -5237,7 +5237,7 @@ function chordLaneSong(s: AppState): void {
 }
 SCENES.r14E7 = { setup: chordLaneSong, meters: QUIET };
 SCENES.r14E7Roll = { setup: chordLaneSong, bands: ["pianoRoll"], meters: QUIET };
-// Both lanes: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29).
+// Both lanes: 「コード」 right under the ruler, 「歌詞」 under it (user).
 SCENES.r14E7Lyrics = {
   setup(s) {
     chordLaneSong(s);
@@ -7378,7 +7378,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     case "goArrange":
       bands.goArrange();
       break;
-    // Round 13 (user:2026-11-29): a setting, not a step.
+    // Round 13 (user): a setting, not a step.
     case "setBandSizes":
       for (const { band, size } of command.sizes) bands.choose(band, size);
       break;

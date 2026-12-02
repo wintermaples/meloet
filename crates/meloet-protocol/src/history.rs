@@ -259,7 +259,7 @@ pub enum StepName {
     // round 13 V5
     /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
     FixPitch,
-    // round 13 「作り方」 (user:2026-11-29)
+    // round 13 「作り方」 (user)
     /// `Command::SetPitchMethod`, 「音程の作り方を変える」; 「（何を）」 the clip's name.
     SetPitchMethod,
     // round 13 P5

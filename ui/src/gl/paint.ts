@@ -16,7 +16,7 @@ export interface Box {
   y1: number;
 }
 export const HAIR = 1;
-/** Bar lines are two hair lines wide (user:2026-11-24). */
+/** Bar lines are two hair lines wide (user). */
 export const BAR_LINE = 2 * HAIR;
 
 /** A small size at the app's scale (spec 1: multiply, round, .5 goes up), in device pixels. */

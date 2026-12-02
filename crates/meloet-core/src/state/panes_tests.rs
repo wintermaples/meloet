@@ -1,4 +1,4 @@
-//! Borders dragged by the person (user:2026-11-29): the sizes are settings, for every song,
+//! Borders dragged by the person (user): the sizes are settings, for every song,
 //! and the layout takes them as wishes.
 
 use meloet_protocol::BandSize;

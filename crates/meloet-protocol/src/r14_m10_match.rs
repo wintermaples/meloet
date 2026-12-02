@@ -1,4 +1,4 @@
-//! Round 14 M10, the loudness of two whole mixes matched (user:2026-12-01): while a mix is heard
+//! Round 14 M10, the loudness of two whole mixes matched (user): while a mix is heard
 //! in place of the song's (`MixListenView`), the song is rendered over one stretch twice, once
 //! with its own mix and once with the mix heard, faster than it plays and with no sound, and the
 //! integrated loudness of both (BS.1770, gated) is measured at the master. With 「音量をそろえる」

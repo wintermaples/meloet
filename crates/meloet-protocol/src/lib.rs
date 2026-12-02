@@ -44,9 +44,9 @@ mod r14_e7;
 // round 13 settings file
 #[cfg(test)]
 mod r13_settings_file;
-// round 13 (user:2026-11-29)
+// round 13 (user)
 mod r13_panes;
-// round 13 「作り方」 (user:2026-11-29)
+// round 13 「作り方」 (user)
 mod r13_pitch_method;
 // round 14 X1
 mod r14_midi_import;
@@ -844,7 +844,7 @@ pub enum Command {
     /// count of notes). As `AddNote` otherwise: a note past the clip makes the clip longer, and
     /// `take: None` makes a clip. Keys past 127 are left out, and a key given twice is written
     /// once. With the scale locked, keys outside it are written too (the owner's decision,
-    /// user:2026-11-23). With no key left it does nothing. Every note written is selected
+    /// user). With no key left it does nothing. Every note written is selected
     /// afterwards.
     AddNotes {
         take: Option<u32>,
@@ -1212,7 +1212,7 @@ pub enum Command {
     },
     /// Closes the window of the plugin at `slot` (`PluginWindowView::slot`), as its own close
     /// button does: what was changed in it becomes a step first. Nothing when it has no
-    /// window open. No part of the screen sends this (user:2026-11-19: a window is closed
+    /// window open. No part of the screen sends this (user: a window is closed
     /// with its own button, and when its plugin leaves the song).
     ClosePluginWindow {
         slot: Option<PluginSlotRef>,
@@ -2040,7 +2040,7 @@ pub enum Command {
         blobs: Vec<u64>,
         change: PitchFix,
     },
-    // round 13 「作り方」 (user:2026-11-29)
+    // round 13 「作り方」 (user)
     /// 「作り方」 of the vocal clip `clip` (`VoiceView::method`). One step
     /// (`StepName::SetPitchMethod`); the sound of a tuned or fixed clip is made again where
     /// the engine changes. Nothing for the method the clip has, for a keys clip, and while
@@ -2205,7 +2205,7 @@ pub enum Command {
         from: String,
         to: String,
     },
-    // round 13 settings file (user:2026-11-29)
+    // round 13 settings file (user)
     /// 「設定を書き出す…」 at the bottom of the settings window: the PC's save window, then
     /// the PC's settings go into that JSON file: all of them but the output and the input
     /// chosen, the latencies measured with them and the sound pack's fetch, with the plugin
@@ -2218,7 +2218,7 @@ pub enum Command {
     /// that does not read as one: `SettingsUnreadable`, and nothing changes. Not a step.
     /// Nothing while counting in or recording.
     ImportSettings,
-    // round 13 (user:2026-11-29)
+    // round 13 (user)
     /// The release of a drag of a border (the one under the arrange, the one between two lower
     /// bands, the left one of the right panel), or a double click on it (`size: None`): the
     /// sizes are kept in the settings, for every song, and the layout takes them as wishes
@@ -4550,7 +4550,7 @@ pub struct LayoutView {
     /// and without any band below its smallest. Its height is taken out of `arrange_height`
     /// and the heights in `lower`.
     pub lyrics_strip: bool,
-    // round 13 (user:2026-11-29)
+    // round 13 (user)
     /// The smallest height of each band of `lower`, in its order: a dragged border keeps each
     /// band at it (or at its height, when it is lower already) and the arrange at
     /// `size.overview`.
@@ -5048,7 +5048,7 @@ pub enum StatusMessage {
     PluginWindowOpen {
         name: String,
     },
-    /// A plugin window came up and others are open too (user:2026-11-19): "プラグインの窓が
+    /// A plugin window came up and others are open too (user): "プラグインの窓が
     /// 2 つひらいています". `count`: the windows open now, this one with them; 2 or more.
     PluginWindowsOpen {
         count: u32,
@@ -5058,7 +5058,7 @@ pub enum StatusMessage {
     PluginWindowFailed {
         name: String,
     },
-    /// The mixer was opened while insert slots are passed by (user:2026-11-19, mock
+    /// The mixer was opened while insert slots are passed by (user, mock
     /// F5-MixerBypass): "4 パッド の MVerb をとばしています ・ 3 ドラム の Brick EQ は止まって
     /// います（音は、その枠をとばして流しています）". Said once as the mixer opens, and only when
     /// one of the two lists is not empty. The slots in the mixer's order (tracks, returns,
@@ -5734,7 +5734,7 @@ pub enum StatusMessage {
     /// `Command::ReadChords` found no chord in the track's notes.
     NoChordsRead,
     /// Round 14 X1: two or more MIDI files and no audio or SF2 files are held over the
-    /// window; letting go puts nothing in (user:2026-11-29).
+    /// window; letting go puts nothing in (user).
     MidiManyDragging,
     // round 14 R1
     /// `Command::ToggleKeysArm` on one track more than `max`.

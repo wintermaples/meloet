@@ -1,7 +1,7 @@
 <!-- The right panel of the piano roll while it shows a vocal clip (round 13, V5): what is done to the chosen blobs of the voice.
      「揺れを平らに」 is a 0–100 % slider (only the screen moves while it is held; one fixPitch on release), 「スケールに寄せる」 a button.
      With no blob chosen, while counting in or recording, and until the voice is found, both are 「使えない」.
-     「作り方」 (user:2026-11-29) is the clip's: a list of 「声向き（PSOLA）」 and 「なめらか（Stretch）」 (the pattern of 「揃える」 in NoteInspector),
+     「作り方」 (user) is the clip's: a list of 「声向き（PSOLA）」 and 「なめらか（Stretch）」 (the pattern of 「揃える」 in NoteInspector),
      one setPitchMethod on a pick. While the voice's engine cannot be used for the clip it shows 「なめらか（Stretch）」 with 「声向き（PSOLA）」 disabled.
      「使えない」 while counting in or recording.
      Timing (round 14 R4): the row 「頭」 says how far the head of the first chosen blob is from the nearest line of the piano roll's

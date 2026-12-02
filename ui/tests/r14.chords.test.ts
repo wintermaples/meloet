@@ -250,7 +250,7 @@ describe("the 「コード」 lane (spec 3 E7)", () => {
     expect(cells.map((c) => c.style.left)).toEqual(["0px", "64px", "128px", "192px", "256px"]);
   });
 
-  it("is right under the ruler, the 「歌詞」 lane under it, heads in the same order (user:2026-11-29)", () => {
+  it("is right under the ruler, the 「歌詞」 lane under it, heads in the same order (user)", () => {
     show(fakeScene("r14E7Lyrics")!.state);
     const row = q('[data-test="chords-row"]')!;
     expect(row.previousElementSibling!.classList.contains("ruler")).toBe(true);

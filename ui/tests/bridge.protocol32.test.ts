@@ -63,7 +63,7 @@ describe("shape of protocol 32", () => {
   it("five more step names, each with its text", () => {
     for (const kind of ["keepPlayed", "placePattern", "repeatClips", "applyPreset", "lowerAll"] as const) {
       expect(STEP_NAME_KINDS).toContain(kind);
-      expect(stepNames[kind].source).toBe("user:2026-11-23");
+      expect(stepNames[kind].source).toBe("user");
     }
     expect(stepNames.lowerAll.text).toBe("全部のトラックを下げる");
   });

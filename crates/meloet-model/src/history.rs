@@ -564,7 +564,7 @@ pub enum StepKind {
     FixPitch {
         clip: ClipId,
     },
-    /// 「音程の作り方を変える」 (round 13, user:2026-11-29): 「作り方」 of a vocal clip.
+    /// 「音程の作り方を変える」 (round 13, user): 「作り方」 of a vocal clip.
     SetPitchMethod {
         clip: ClipId,
     },

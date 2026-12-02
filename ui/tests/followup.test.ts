@@ -277,7 +277,7 @@ describe("strength and swing bars are reached with Tab and move with ← → (sp
 });
 
 describe("term tips (spec 5)", () => {
-  it("band tabs: the names arrange, piano roll and mixer; the piano roll tab has the track name, with no term (user:2026-11-24)", () => {
+  it("band tabs: the names arrange, piano roll and mixer; the piano roll tab has the track name, with no term (user)", () => {
     // jsdom has no width, so give a width that fits the count.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1280);
     const s = app.stateWith(() => {});

@@ -55,7 +55,7 @@ async function opened(state: FakeState) {
   return { send };
 }
 
-describe("wording (user:2026-11-23)", () => {
+describe("wording (user)", () => {
   it("is the spec's", () => {
     expect(t("update.newVersion", { version: "0.3.0" })).toBe("新しい版 0.3.0 があります");
     expect([t("button.openReleasePage"), t("button.newVersionLater"), t("settings.checkUpdates")]).toEqual(["ページをひらく", "あとで", "新しい版をたしかめる"]);

@@ -36,11 +36,11 @@ describe("spec 5 (Term tips)", () => {
   it("terms outside the spec are only the 5 from the round 10 proposal mocks (text as in the mocks). 「仮の音」 became 「サイン波」 (spec 3)", () => {
     const outside = terms.filter((x) => x.source !== "spec:5");
     expect(outside.map((x) => [x.term, x.source])).toEqual([
-      ["重ねる", "user:2026-11-23"],
-      ["和音のスタンプ", "user:2026-11-23"],
-      ["根音", "user:2026-11-23"],
-      ["調の和音", "user:2026-11-23"],
-      ["AI とつなぐ", "user:2026-11-23"],
+      ["重ねる", "user"],
+      ["和音のスタンプ", "user"],
+      ["根音", "user"],
+      ["調の和音", "user"],
+      ["AI とつなぐ", "user"],
     ]);
     const mocks = ["P10-Overdub", "P10-ChordStamp", "P10-ChordTable", "P10-AiLink"]
       .map((b) => readRepoFile(`docs/design/proposals/${b}.dc.html`))

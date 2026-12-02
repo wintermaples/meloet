@@ -1,4 +1,4 @@
-// Borders the person drags (spec 3, user:2026-11-29): the one under the arrange, the one between two lower bands, and the left one of the right panel.
+// Borders the person drags (spec 3, user): the one under the arrange, the one between two lower bands, and the left one of the right panel.
 // While a border is held only the screen moves: the sizes here stand in for those of the layout, once a frame. On release one setBandSizes
 // (a setting, not a step) carries the heights of every open lower band, or the panel's width, as shown; the look stays until its answer arrives.
 // Esc puts the sizes back (cancelDrag, first in the Esc order). A double click sends the automatic size again. Sizes are px at 100 %.

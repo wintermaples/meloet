@@ -47,7 +47,7 @@ export const KEY_FORMS = {
 } as const;
 export type KeyForm = keyof typeof KEY_FORMS;
 
-/** F-Connect2 (a keyboard is there) and F-Connect1 (none: `dim`). The keys have colors of their own; the lines are line.thin, and the white-key lines of `dim` gray.5 (user:2026-11-23). */
+/** F-Connect2 (a keyboard is there) and F-Connect1 (none: `dim`). The keys have colors of their own; the lines are line.thin, and the white-key lines of `dim` gray.5 (user). */
 export const KEYBOARD = {
   whiteFill: "color.key.meter.white",
   blackFill: "color.key.meter.black",

@@ -1,4 +1,4 @@
-// The highlighted row (user:2026-11-25): the row under the pointer, from the key column to the right edge of the note area, as the row's
+// The highlighted row (user): the row under the pointer, from the key column to the right edge of the note area, as the row's
 // ground (under the grid lines and the notes); while notes are dragged, the row where the grabbed note lies. Only a look: it goes when the
 // pointer leaves. And the letters of the key column: every row carries its letter (sharps, the octave only on C) when a row is as tall as
 // the label's text; only the C rows below that. Drum rows keep their names.

@@ -245,8 +245,8 @@ describe("the fake", () => {
 
 describe("the wording", () => {
   it("is in both languages, the card's words as they are", () => {
-    expect([texts["transport.replay"].text, texts["transport.replay"].source]).toEqual(["弾き直し", "user:2026-11-29"]);
-    expect([texts["replay.putPlayed"].text, texts["replay.putPlayed"].source]).toEqual(["さっきのを、弾き直しとして入れる", "user:2026-11-29"]);
+    expect([texts["transport.replay"].text, texts["transport.replay"].source]).toEqual(["弾き直し", "user"]);
+    expect([texts["replay.putPlayed"].text, texts["replay.putPlayed"].source]).toEqual(["さっきのを、弾き直しとして入れる", "user"]);
     expect(enTexts["transport.replay"]).toBeTruthy();
     expect(enTexts["replay.putPlayed"]).toBeTruthy();
     expect(stepNames.replay.text).toBe("弾き直し");

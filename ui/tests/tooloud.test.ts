@@ -47,7 +47,7 @@ async function opened(state: FakeState) {
   return { send };
 }
 
-describe("wording (user:2026-11-23)", () => {
+describe("wording (user)", () => {
   it("is the spec's, with the spec's numbers", () => {
     expect(t("msg.tooLoudLimiter", { db: "6" })).toBe("音が大きすぎます。リミッターがずっと 6 dB おさえています");
     expect(t("msg.tooLoudOver", { db: "2.1" })).toBe("音が大きすぎます。マスターが 2.1 dB 越えています");

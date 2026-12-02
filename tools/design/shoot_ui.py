@@ -1221,7 +1221,7 @@ CLICKS = {
     "pianoRollGhostFolded": ("pianoRollGhost", ('[data-test="pr-ghost-menu"]', '[data-test="pr-ghost-tracks"] [data-row="0"]')),
     # E1 (round 12): 表示 opened, with 「鳴っている音を光らせる」 checked at its end.
     "pianoRollGlowMenu": ("pianoRollGlow", '[data-menu="2"]'),
-    # The row under the pointer highlighted (user:2026-11-25): over the note area on E4, on the clap row of the drums, and the
+    # The row under the pointer highlighted (user): over the note area on E4, on the clap row of the drums, and the
     # real pointer on 「D」 of the key column. Every row has its letter at the row height of 12; at 8 only the C rows do.
     "pianoRollRowHover": ("pianoRoll", hover_row('.key-name[data-key="64"]', 240)),
     "drumRollRowHover": ("drumRoll", hover_row('.drum-name[data-key="39"]', 240)),

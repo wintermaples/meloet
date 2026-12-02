@@ -1,4 +1,4 @@
-//! 「設定を書き出す…」 and 「設定を読み込む…」 (round 13, user:2026-11-29) as the rules see
+//! 「設定を書き出す…」 and 「設定を読み込む…」 (round 13, user) as the rules see
 //! them. The settings belong to the PC: none of it is a step of the song.
 
 use std::path::PathBuf;

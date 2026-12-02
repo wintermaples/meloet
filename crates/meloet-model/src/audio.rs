@@ -213,7 +213,7 @@ pub struct AudioShape {
     pub keep_formant: bool,
     /// 「音程を寄せる」 (round 12, M7). `None`: strength 0, the audio as it is.
     pub tune: Option<Tune>,
-    /// 「作り方」 of 「音程を寄せる」 and 「音程を直す」 (round 13, user:2026-11-29).
+    /// 「作り方」 of 「音程を寄せる」 and 「音程を直す」 (round 13, user).
     pub method: PitchMethod,
 }
 
@@ -241,7 +241,7 @@ impl AudioShape {
     }
 }
 
-/// 「作り方」 of the pitch of a vocal clip (round 13, user:2026-11-29): what makes its
+/// 「作り方」 of the pitch of a vocal clip (round 13, user): what makes its
 /// 「音程を寄せる」 and 「音程を直す」 (docs/architecture.md 26-16).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PitchMethod {

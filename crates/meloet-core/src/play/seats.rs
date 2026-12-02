@@ -12,7 +12,7 @@ use super::mixsync::MixTold;
 use super::{EngineOp, Play};
 use crate::state::Effect;
 
-/// A song has at most this many tracks: the seats of the engine (user:2026-11-29).
+/// A song has at most this many tracks: the seats of the engine (user).
 pub const MAX_TRACKS: usize = meloet_engine::MAX_TRACKS;
 /// The engine's track after the seats: where an instrument is tried out before it is on a
 /// track of the song (the shelf's "新しいトラックの音源をえらぶ").

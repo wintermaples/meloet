@@ -1,7 +1,7 @@
 // WebGL pictures of the piano roll (lists of rectangles). Does not know the DOM. Coordinates are screen pixels of the region's canvas (box is the slot's box).
 // Notes follow spec 2 "Note": height 11, a 2px gray.10 at the left end, an accent face as strong as the velocity with an accent.ink frame, gray.10 when selected,
 // the position before aligning only as a gray.7 border (accent for selected notes), rows that cannot be written row.out.
-// Rows, keys and the grid lines have colors of their own (spec 1, user:2026-11-23). Bar lines are BAR_LINE wide, the other lines HAIR.
+// Rows, keys and the grid lines have colors of their own (spec 1, user). Bar lines are BAR_LINE wide, the other lines HAIR.
 // The original position while dragging is an accent border. Both borders are drawn after the notes so notes do not hide them.
 
 import type { ControlKind, LiveNote, MusicalScale } from "../../bridge";

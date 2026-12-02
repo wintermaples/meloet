@@ -1,4 +1,4 @@
-//! Borders the person drags (round 13, user:2026-11-29): the height of the open lower bands
+//! Borders the person drags (round 13, user): the height of the open lower bands
 //! and the width of the right panel. What is chosen belongs to the PC (settings.json), for
 //! every song; it is no step, and it can be done while counting in and recording.
 

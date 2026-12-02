@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every check in one command. Stops at the first failure with a non-zero exit code.
-#   scripts/check-all.sh            formatting, the layers of meloet-core, lints, tests, the UI checks, licenses
+#   scripts/check-all.sh            formatting, the layers of meloet-core and of the screen code, lints, tests, the UI checks, licenses
 #   scripts/check-all.sh --devices  also the tests that need real devices (#[ignore])
 #   scripts/check-all.sh --release  also scripts/check-release.sh (two release builds, minutes)
 set -euo pipefail
@@ -36,6 +36,9 @@ product=(); for d in crates/*/; do product+=(-p "$(basename "$d")"); done
 step cargo fmt --check "${product[@]}"
 # The layers of meloet-core (docs/architecture.md chapter 1, tools/arch/core_layers.toml).
 step python3 -I tools/arch/core_graph.py --check
+# The layers of the screen code, its runes and vi.mock paths (docs/architecture.md chapter 7, tools/arch/ui_layers.json).
+step node tools/arch/ui_graph.mjs --check
+step node tools/arch/ui_graph.mjs --self-test
 # The tests reach the development hooks (docs/architecture.md 23-11); the second clippy looks at
 # the programs as they are handed out, without them.
 step cargo clippy --all-targets --features dev-hooks -- -D warnings

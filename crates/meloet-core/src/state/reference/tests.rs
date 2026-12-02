@@ -10,8 +10,8 @@ use super::super::tests::{HP_NODE, playing};
 use super::super::{Effect, Input, Model};
 use super::*;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn place() -> PathBuf {

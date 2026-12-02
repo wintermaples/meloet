@@ -6,8 +6,8 @@ use meloet_analysis::live::Wants;
 use super::tests::{HP_NODE, playing};
 use super::*;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn status(m: &Model) -> Option<StatusMessage> {

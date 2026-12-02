@@ -164,7 +164,7 @@ pub struct InsertBarsArgs {
 
 impl Tools {
     /// A change of the song's sections as one step, with the sections afterwards.
-    async fn sections_step(&self, command: Command) -> CallToolResult {
+    async fn sections_step(&self, command: impl Into<Command>) -> CallToolResult {
         let d = match self.ask_screen(command).await {
             Ok(d) => d,
             Err(result) => return result,

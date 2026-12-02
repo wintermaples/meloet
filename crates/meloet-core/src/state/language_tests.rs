@@ -6,8 +6,8 @@ use meloet_protocol::Language;
 use super::tests::playing;
 use super::*;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn names(m: &Model) -> (String, String) {

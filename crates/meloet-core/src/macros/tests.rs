@@ -416,3 +416,52 @@ fn the_settings_file_carries_them() {
     let old = text.replace("\"macros\"", "\"somethingElse\"");
     assert_eq!(crate::settings_file::from_text(&old).unwrap().macros, None);
 }
+
+/// A `macros.json` as meloet 0.7 wrote it, with every kind of step and every intent a macro can
+/// hold (`tests/fixtures/macros-v1.json`; its keys are sorted, so each intent's `type` comes
+/// last): every macro and every step reads back, and is written again as it was.
+#[test]
+fn a_file_written_before_reads_back_step_by_step() {
+    const TEXT: &str = include_str!("../../tests/fixtures/macros-v1.json");
+    let file: Value = serde_json::from_str(TEXT).unwrap();
+    let on_disk = file["macros"].as_array().unwrap();
+    let dir = temp_dir("macros-before");
+    std::fs::write(dir.join(FILE_NAME), TEXT).unwrap();
+    let read = load(&dir);
+    let got: Vec<(&str, usize)> = (read.list().iter())
+        .map(|m| (m.name.as_str(), m.acts.len()))
+        .collect();
+    let want: Vec<(&str, usize)> = (on_disk.iter())
+        .map(|m| {
+            (
+                m["name"].as_str().unwrap(),
+                m["steps"].as_array().unwrap().len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got, want,
+        "a macro with a step that does not read is left out"
+    );
+    assert_eq!(&read.list()[..2], kept().list());
+    for (made, disk) in read.list().iter().zip(on_disk) {
+        for (act, step) in made.acts.iter().zip(disk["steps"].as_array().unwrap()) {
+            assert_eq!(
+                &serde_json::to_value(act).unwrap(),
+                step,
+                "in {}",
+                made.name
+            );
+        }
+    }
+    save(&dir, &read).unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join(FILE_NAME)).unwrap(), TEXT);
+    // 「設定を書き出す…」 carries them the same way.
+    let mut part = file.clone();
+    part.as_object_mut().unwrap().remove("version");
+    let text = json!({"meloet": "settings", "version": 1, "macros": part}).to_string();
+    assert_eq!(
+        crate::settings_file::from_text(&text).unwrap().macros,
+        Some(read)
+    );
+}

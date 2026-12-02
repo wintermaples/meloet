@@ -19,8 +19,8 @@ use crate::state::{BounceAsk, Input, is_bake_job};
 const BAR: u64 = 7_680;
 const SECOND: u64 = 1_000_000;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// A model with a stream open at 48 kHz and a clip on track 1 「ピアノ」, bars 1 to 4.

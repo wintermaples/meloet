@@ -14,8 +14,8 @@ use crate::state::Input;
 
 const BAR: u64 = 7_680;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// A model with a stream open at 48 kHz, at 120 a minute, and a vocal track with three files

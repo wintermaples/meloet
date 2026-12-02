@@ -8,8 +8,8 @@ use super::*;
 
 const BAR: u64 = 7_680;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// Two parts, 480 a quarter note; `bpm` at the start, 4/4.

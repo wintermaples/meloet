@@ -1,0 +1,412 @@
+{ "type": "acceptProposal", proposal: number, parts: Array<number>, }
+{ "type": "addAutoPoint", lane: number, tick: number, value: number | null, }
+{ "type": "addChord", tick: number, chord: ChordName, }
+{ "type": "addControl", take: number, tick: number, control: ControlKind, value: number, }
+{ "type": "addEqBand", insert: InsertRef, at: [number, number] | null, }
+{ "type": "addFadeOut", bars: number, }
+{ "type": "addKeyChange", tick: number, key: KeyName, }
+{ "type": "addLane", home: LaneHome, target: AutoTarget, }
+{ "type": "addLevelPoint", clip: number, tick: number, db: number, }
+{ "type": "addLyric", tick: number, text: string, }
+{ "type": "addMarker", name: string, tick: number | null, }
+{ "type": "addMaterialFolder" }
+{ "type": "addMeterChange", bar: number, num: number, den: number, }
+{ "type": "addNote", take: number | null, start: number, length: number, key: number, velocity: number, }
+{ "type": "addNotes", take: number | null, start: number, length: number, keys: Array<number>, velocity: number, }
+{ "type": "addNotesAt", take: number | null, notes: Array<NoteAt>, }
+{ "type": "addPattern", take: number | null, id: string, start: number, }
+{ "type": "addPluginPlace" }
+{ "type": "addReturn" }
+{ "type": "addSf2" }
+{ "type": "addSfz" }
+{ "type": "addTempoPoint", tick: number, bpm: number, }
+{ "type": "addTrackFromTemplate", id: number, }
+{ "type": "addVocalTrack" }
+{ "type": "alignVoiceBlobs", clip: number, take: number, blobs: Array<number>, }
+{ "type": "answerMidiImport", ask: number, takeTimeline: boolean, }
+{ "type": "answerSongDialog", dialog: number, answer: SongAnswer, }
+{ "type": "applyMix", from: MixFrom, strip: StripRef | null, }
+{ "type": "applyPreset", insert: InsertRef, preset: PresetRef, }
+{ "type": "audition", keys: Array<number>, velocity: number, }
+{ "type": "auditionOff" }
+{ "type": "back" }
+{ "type": "bounceToAudio", clips: Array<number>, }
+{ "type": "bounceTrack", track: number, }
+{ "type": "cancelBounce" }
+{ "type": "cancelExport" }
+{ "type": "cancelFileDrop" }
+{ "type": "cancelKnobLearn" }
+{ "type": "cancelMidiImport" }
+{ "type": "cancelMixPreview" }
+{ "type": "cancelRemoveAddedFile" }
+{ "type": "changeVelocity", take: number, notes: Array<number>, delta: number, }
+{ "type": "chooseExportPlace" }
+{ "type": "chooseReference" }
+{ "type": "chooserConfirm" }
+{ "type": "chooserMove", delta: number, }
+{ "type": "chooserSelect", output: string, }
+{ "type": "clampValue", field: ValueField, value: string, range: string | null, }
+{ "type": "clearAiPoint" }
+{ "type": "clearComp", clip: number, }
+{ "type": "clearLevel", clip: number, }
+{ "type": "clearNoteSelection" }
+{ "type": "clearRecent" }
+{ "type": "clearWarp", clip: number, take: number, }
+{ "type": "closeAiRecord" }
+{ "type": "closeClash" }
+{ "type": "closeExport" }
+{ "type": "closeLatencyMeasure" }
+{ "type": "closeMarkerName" }
+{ "type": "closePluginWindow", slot: PluginSlotRef | null, }
+{ "type": "closeRetakeList" }
+{ "type": "closeScanStopped" }
+{ "type": "closeTakeTable" }
+{ "type": "compareInsert", insert: InsertRef, }
+{ "type": "compareTake", clip: number, number: number | null, }
+{ "type": "confirmRemoveAddedFile", file: AddedFileRef, }
+{ "type": "copyClips", clips: Array<number>, }
+{ "type": "copyNotes", take: number, notes: Array<number>, }
+{ "type": "createClip", track: number, tick: number, }
+{ "type": "cutClips", clips: Array<number>, }
+{ "type": "cutNotes", take: number, notes: Array<number>, }
+{ "type": "deleteAutoPoints", lane: number, points: Array<number>, }
+{ "type": "deleteControls", take: number, points: Array<number>, }
+{ "type": "deleteGroove", id: number, }
+{ "type": "deleteLane", home: LaneHome, target: AutoTarget, }
+{ "type": "deleteLevelPoint", clip: number, tick: number, }
+{ "type": "deleteMacro", name: string, }
+{ "type": "deleteMixSnapshot", name: string, }
+{ "type": "deleteMuteSet", name: string, }
+{ "type": "deleteNotes", take: number, notes: Array<number>, }
+{ "type": "deleteOtherTakes", clip: number, }
+{ "type": "deletePluginFavorite", id: number, }
+{ "type": "deletePreset", effect: EffectKind, name: string, }
+{ "type": "deleteSection", marker: number, }
+{ "type": "deleteSelected" }
+{ "type": "deleteTake", clip: number, }
+{ "type": "deleteTemplate", id: number, }
+{ "type": "deleteTimeline", target: TimelineRef, }
+{ "type": "deleteTrack", track: number, }
+{ "type": "discardRecovered" }
+{ "type": "dismissHint" }
+{ "type": "dismissNewVersion" }
+{ "type": "dismissTooLoud" }
+{ "type": "dropAudio", drop: number, track: number | null, tick: number, mode: DropMode, }
+{ "type": "dropProposals", proposal: number | null, }
+{ "type": "duplicateClips", clips: Array<number>, }
+{ "type": "duplicateSection", marker: number, }
+{ "type": "duplicateTrack", track: number, }
+{ "type": "endCompare" }
+{ "type": "endHearProposal" }
+{ "type": "endHearSections" }
+{ "type": "endListenMix" }
+{ "type": "endStandIn", track: number, }
+{ "type": "evenLevel", clip: number, ask: EvenLevelAsk, }
+{ "type": "exportSettings" }
+{ "type": "extractGroove", clip: number, }
+{ "type": "fetchPack" }
+{ "type": "findAudio", audio: number, }
+{ "type": "findSourceTempo", clip: number, }
+{ "type": "fixClash", partner: number, band: number, fix: ClashFix, }
+{ "type": "fixPedal", take: number, spots: Array<number>, }
+{ "type": "fixPitch", clip: number, take: number, blobs: Array<number>, change: PitchFix, }
+{ "type": "foldFolder", folder: number, folded: boolean, }
+{ "type": "foldLane", home: LaneHome, target: AutoTarget, folded: boolean, }
+{ "type": "goArrange" }
+{ "type": "goToMarker", id: number, }
+{ "type": "goToStart" }
+{ "type": "groupTracks", tracks: Array<number>, }
+{ "type": "hearProposal", proposal: number, parts: Array<number>, }
+{ "type": "hearProposalSong" }
+{ "type": "hearSections", order: Array<number>, from: number, }
+{ "type": "hearTakeLine", clip: number, from: number, take: number, }
+{ "type": "historyJump", index: number, step: number, }
+{ "type": "importAudio", track: number | null, }
+{ "type": "importMidi" }
+{ "type": "importSettings" }
+{ "type": "insertAutoShape", lane: number, shape: AutoShape, start: number, end: number, rate: number, from: number, to: number, }
+{ "type": "insertSpace", marker: number, bars: number, }
+{ "type": "joinClips", clips: Array<number>, }
+{ "type": "jumpToSection", marker: number, }
+{ "type": "keepMacro", steps: Array<number>, name: string, }
+{ "type": "keepPlayed" }
+{ "type": "keepPluginFavorite", slot: PluginSlotRef, name: string, category: string | null, }
+{ "type": "keepTemplate", from: TemplateFrom, name: string, }
+{ "type": "learnKnob", target: KnobTarget, }
+{ "type": "legato", take: number, notes: Array<number>, }
+{ "type": "listenMix", from: MixFrom, }
+{ "type": "locate", tick: number, }
+{ "type": "loopFromMarker", id: number, }
+{ "type": "lowerAllTracks", db: number, }
+{ "type": "makeHarmony", clip: number, take: number, kind: HarmonyKind, }
+{ "type": "makeSampler", clip: number, layout: SamplerLayout, }
+{ "type": "makeSamplerFromFile", layout: SamplerLayout, }
+{ "type": "matchLength", take: number, notes: Array<number>, value: number, }
+{ "type": "matchVelocity", take: number, notes: Array<number>, value: number, }
+{ "type": "measureListenMix", over: MixMatchOver, }
+{ "type": "medianTake", take: number, numbers: Array<number>, }
+{ "type": "moveAutoPoints", lane: number, points: Array<number>, dTick: number, dValue: number, }
+{ "type": "moveChord", id: number, tick: number, }
+{ "type": "moveClips", clips: Array<number>, ticks: number, tracks: number, copy: boolean, }
+{ "type": "moveControls", take: number, points: Array<number>, ticks: number, value: number, }
+{ "type": "moveInsert", insert: InsertRef, to: number, }
+{ "type": "moveKeyChange", id: number, tick: number, }
+{ "type": "moveLevelPoint", clip: number, from: number, tick: number, db: number, }
+{ "type": "moveLyric", id: number, tick: number, }
+{ "type": "moveMarker", id: number, tick: number, }
+{ "type": "moveMeterChange", bar: number, toBar: number, }
+{ "type": "moveNotes", take: number, notes: Array<number>, ticks: number, keys: number, copy: boolean, }
+{ "type": "moveSection", marker: number, before: number | null, copy: boolean, }
+{ "type": "moveTempoPoint", tick: number, toTick: number, bpm: number, }
+{ "type": "moveTrack", track: number, to: number, }
+{ "type": "moveVoiceBlobs", clip: number, take: number, blobs: Array<number>, part: BlobPart, anchor: number, tick: number, }
+{ "type": "moveWarpMarker", clip: number, take: number, onset: number, tick: number, }
+{ "type": "newSong" }
+{ "type": "newSongFromTemplate", id: number, }
+{ "type": "normalizeClips", clips: Array<number>, }
+{ "type": "openAiRecord" }
+{ "type": "openExport" }
+{ "type": "openHandoff" }
+{ "type": "openLatencyMeasure" }
+{ "type": "openMarkerName", id: number, }
+{ "type": "openPack" }
+{ "type": "openPianoRoll", track: number, }
+{ "type": "openPluginPlaces" }
+{ "type": "openPluginWindow", slot: PluginSlotRef | null, }
+{ "type": "openRecent", id: number, }
+{ "type": "openReleasePage" }
+{ "type": "openRetakeList", track: number, }
+{ "type": "openScanStopped" }
+{ "type": "openSettings", advanced: boolean, }
+{ "type": "openShelf", mode: ShelfMode, }
+{ "type": "openSong" }
+{ "type": "openTakeTable", clip: number, }
+{ "type": "openUserGuide" }
+{ "type": "packLater" }
+{ "type": "pasteClips", to: ClipSpot | null, }
+{ "type": "pasteLyrics", tick: number, text: string, }
+{ "type": "pasteNotes", at: number, }
+{ "type": "placeMaterial", material: number, at: MaterialPlace | null, }
+{ "type": "placeProgression", take: number | null, notes: Array<NoteAt>, chords: Array<ChordAt>, }
+{ "type": "placeTrack", track: number, to: number, folder: number | null, }
+{ "type": "playEarCopy", on: boolean, }
+{ "type": "playExported" }
+{ "type": "playPattern", id: string, track: number | null, }
+{ "type": "playSample", instrument: InstrumentKind, }
+{ "type": "playSampleOf", sound: SoundRef, }
+{ "type": "playStop" }
+{ "type": "pointForAi", note: string, }
+{ "type": "prepareOutsideRecording", track: number, }
+{ "type": "putEffectChain", id: number, strip: StripRef, }
+{ "type": "quantize", take: number, notes: Array<number>, }
+{ "type": "quit" }
+{ "type": "raisePluginWindows" }
+{ "type": "rampVelocity", take: number, notes: Array<number>, from: number, to: number, }
+{ "type": "randomVelocity", take: number, notes: Array<number>, amount: number, seed: number, }
+{ "type": "readChords", track: number, }
+{ "type": "recallMuteSet", name: string, }
+{ "type": "record" }
+{ "type": "redo" }
+{ "type": "rejectValue", field: ValueField, kept: string, range: string | null, }
+{ "type": "reloadPlugin", slot: PluginSlotRef, }
+{ "type": "removeAddedFile", file: AddedFileRef, }
+{ "type": "removeEffect", insert: InsertRef, }
+{ "type": "removeEqBand", insert: InsertRef, band: number, }
+{ "type": "removeKnobTie", channel: number, cc: number, }
+{ "type": "removeMaterialFolder", folder: number, }
+{ "type": "removeMissing", missing: MissingRef, }
+{ "type": "removePlugin", slot: PluginSlotRef, }
+{ "type": "removePluginPlace", path: string, }
+{ "type": "removeReference" }
+{ "type": "removeReturn", bus: SendBus, }
+{ "type": "renameClip", clip: number, name: string, }
+{ "type": "renameFolder", folder: number, name: string, }
+{ "type": "renameMarker", id: number, name: string, }
+{ "type": "renameMixSnapshot", name: string, to: string, }
+{ "type": "renameMuteSet", name: string, to: string, }
+{ "type": "renamePluginFavorite", id: number, name: string, }
+{ "type": "renamePluginFavoriteCategory", from: string, to: string, }
+{ "type": "renameTrack", track: number, name: string, }
+{ "type": "reorderSections", order: Array<number>, }
+{ "type": "repeatClips", clips: Array<number>, count: number, }
+{ "type": "replayPlayed" }
+{ "type": "rescanMaterials" }
+{ "type": "rescanPlugins" }
+{ "type": "resetShortcuts" }
+{ "type": "resizeNotes", take: number, notes: Array<number>, edge: ClipEdge, ticks: number, }
+{ "type": "restoreLane", home: LaneHome, target: AutoTarget, }
+{ "type": "retakeLine", line: number, record: boolean, }
+{ "type": "retryStoppedPlugin", path: string, id: string | null, }
+{ "type": "reverseClips", clips: Array<number>, }
+{ "type": "runMacro", name: string, }
+{ "type": "saveMixSnapshot", name: string, overwrite: boolean, }
+{ "type": "saveMuteSet", name: string, overwrite: boolean, }
+{ "type": "savePreset", insert: InsertRef, name: string, }
+{ "type": "saveSong" }
+{ "type": "saveSongAs" }
+{ "type": "scaleAutoPoints", lane: number, points: Array<number>, pivot: number, factor: number, }
+{ "type": "scaleVelocity", take: number, notes: Array<number>, percent: number, }
+{ "type": "selectAllClips" }
+{ "type": "selectAllNotes" }
+{ "type": "selectAutoPoints", lane: number, points: Array<number>, }
+{ "type": "selectClip", clip: number | null, }
+{ "type": "selectClips", clips: Array<number>, mode: SelectMode, }
+{ "type": "selectControls", take: number, points: Array<number>, mode: SelectMode, }
+{ "type": "selectInsert", insert: InsertRef | null, }
+{ "type": "selectInstrument", track: number, }
+{ "type": "selectMaterial", material: number | null, }
+{ "type": "selectNotes", take: number, notes: Array<number>, mode: SelectMode, }
+{ "type": "selectParam", param: number | null, }
+{ "type": "selectTimeline", target: TimelineRef | null, }
+{ "type": "selectTrack", track: number, fromArm: boolean, }
+{ "type": "setAiLink", on: boolean, }
+{ "type": "setAiNoteOnExport", on: boolean, }
+{ "type": "setArp", track: number, arp: Arp, }
+{ "type": "setAutoCurve", lane: number, point: number, curve: AutoCurve, }
+{ "type": "setBandSizes", sizes: Array<BandSize>, }
+{ "type": "setCheckUpdates", on: boolean, }
+{ "type": "setChord", id: number, chord: ChordName, }
+{ "type": "setChordsLane", on: boolean, }
+{ "type": "setClick", volumeDb: number | null, sound: ClickSound | null, when: ClickWhen | null, commit: boolean, }
+{ "type": "setClipField", clip: number, field: ClipField, value: number, }
+{ "type": "setClipGains", clips: Array<number>, db: number, }
+{ "type": "setClipStretch", clip: number, change: StretchChange, }
+{ "type": "setClipsStretch", clips: Array<number>, change: StretchChange, }
+{ "type": "setComp", clip: number, span: TickSpan, pieces: Array<CompPiece>, }
+{ "type": "setCompareIn", heardIn: boolean, }
+{ "type": "setCompareMatch", on: boolean, }
+{ "type": "setCountIn", bars: number, }
+{ "type": "setEarCopy", on: boolean, }
+{ "type": "setEarFocus", focus: EarFocus, }
+{ "type": "setEarSource", source: EarSource, }
+{ "type": "setEarSpeed", percent: number, }
+{ "type": "setEqBand", insert: InsertRef, band: number, freq: number, gain: number, width: number, commit: boolean, }
+{ "type": "setEqSpectrum", on: boolean, }
+{ "type": "setExport", change: ExportChange, }
+{ "type": "setFolderOutput", folder: number, to: OutputRef, }
+{ "type": "setFollowChords", track: number, on: boolean, }
+{ "type": "setFrozen", track: number, on: boolean, }
+{ "type": "setGain", strip: StripRef, db: number | null, commit: boolean, }
+{ "type": "setGrid", division: number, triplet: boolean, }
+{ "type": "setGroove", choice: GrooveChoice, velocity: boolean, }
+{ "type": "setGrooveParent", track: number | null, }
+{ "type": "setKeepHabit", keep: boolean, }
+{ "type": "setKey", insert: InsertRef, source: number | null, }
+{ "type": "setKeyChange", id: number, key: KeyName, }
+{ "type": "setKeysFrom", track: number, keyboard: string | null, }
+{ "type": "setLaneWrite", home: LaneHome, target: AutoTarget, on: boolean, }
+{ "type": "setLanguage", language: Language, }
+{ "type": "setListenMixMatch", on: boolean, }
+{ "type": "setListenMixThen", then: boolean, }
+{ "type": "setLoop", fromBar: number, toBar: number, }
+{ "type": "setLyric", id: number, text: string, }
+{ "type": "setLyricsBig", on: boolean, }
+{ "type": "setLyricsLane", on: boolean, }
+{ "type": "setMeter", num: number, den: number, }
+{ "type": "setMeterChange", bar: number, num: number, den: number, }
+{ "type": "setMidiClock", port: string | null, }
+{ "type": "setMonitorEffects", track: number, effects: MonitorEffects, commit: boolean, }
+{ "type": "setMonoListen", on: boolean, }
+{ "type": "setMusicalScale", root: number, mode: ScaleMode, lock: boolean, highlight: boolean, }
+{ "type": "setNoteGlow", on: boolean, }
+{ "type": "setNotesField", take: number, notes: Array<number>, field: NoteField, value: number, }
+{ "type": "setOutside", track: number, channel: number, earlyMs: number, }
+{ "type": "setOverdub", on: boolean, }
+{ "type": "setPan", strip: StripRef, pan: number, commit: boolean, }
+{ "type": "setParam", insert: InsertRef, effect: EffectKind, param: number, value: number, commit: boolean, }
+{ "type": "setPitchMethod", clip: number, method: PitchMethod, }
+{ "type": "setPluginFavoriteCategory", id: number, category: string | null, }
+{ "type": "setPluginParam", slot: PluginSlotRef, table: number, param: number, value: number, commit: boolean, }
+{ "type": "setPunchRange", start: number, end: number, }
+{ "type": "setQuantize", division: number, triplet: boolean, strength: number, swing: number, align: QuantizeAlign, }
+{ "type": "setReference", on: boolean, }
+{ "type": "setReplay", on: boolean, }
+{ "type": "setSamplerKeys", track: number, keys: SamplerKeysView, }
+{ "type": "setSamplerLayout", track: number, layout: SamplerLayout, }
+{ "type": "setScale", percent: number, }
+{ "type": "setSectionColor", marker: number, color: number | null, }
+{ "type": "setSend", track: number, bus: SendBus, db: number | null, commit: boolean, }
+{ "type": "setSendPre", track: number, bus: SendBus, pre: boolean, }
+{ "type": "setShortcut", id: string, key: string | null, }
+{ "type": "setSingGuide", guide: GuideChoice, }
+{ "type": "setSoundKnob", track: number, instrument: InstrumentKind, knob: SoundKnob, value: number, commit: boolean, }
+{ "type": "setSpectrum", on: boolean, }
+{ "type": "setStepInput", on: boolean, }
+{ "type": "setTallTrack", track: number | null, }
+{ "type": "setTempo", bpm: number, }
+{ "type": "setTempoRamp", tick: number, on: boolean, }
+{ "type": "setTheme", theme: Theme, }
+{ "type": "setTimelineOpen", open: boolean, }
+{ "type": "setTrackColor", track: number, color: number, }
+{ "type": "setTrackOutput", track: number, to: OutputRef, }
+{ "type": "setTuner", on: boolean, }
+{ "type": "setVelocityFixed", on: boolean, value: number, }
+{ "type": "setViewport", width: number, height: number, }
+{ "type": "setVocalInput", track: number, input: VocalInput, }
+{ "type": "setVoiceLead", track: number | null, }
+{ "type": "setVoicePreset", track: number, preset: VoicePresetId | null, }
+{ "type": "setVoiceStrength", track: number, strength: number, commit: boolean, }
+{ "type": "settingsApply" }
+{ "type": "settingsCancel" }
+{ "type": "settingsSelectInput", input: string | null, }
+{ "type": "settingsSelectOutput", output: string, }
+{ "type": "settingsSetBuffer", frames: number, }
+{ "type": "settingsSetManualLatency", ms: number | null, }
+{ "type": "settingsSetRecordFormat", format: RecordFormat, }
+{ "type": "settingsSetSampleRate", hz: number, }
+{ "type": "settingsToggleAdvanced" }
+{ "type": "shapeNotes", take: number, notes: Array<number>, shape: NoteShape, }
+{ "type": "shelfCancel" }
+{ "type": "shelfChooseEffect", effect: EffectRef | null, }
+{ "type": "shelfChooseFavorite", id: number, }
+{ "type": "shelfConfirm" }
+{ "type": "shelfSelect", instrument: InstrumentKind | null, }
+{ "type": "shelfSelectEffect", effect: EffectKind | null, }
+{ "type": "shelfSelectSound", sound: SoundRef | null, }
+{ "type": "shiftClipGains", clips: Array<number>, byDb: number, }
+{ "type": "showClash", track: number, }
+{ "type": "showExported" }
+{ "type": "showRecoveryFile" }
+{ "type": "showWarp", on: boolean, }
+{ "type": "snapOnsets", clip: number, take: number, grid: number, }
+{ "type": "snapVoiceBlobs", clip: number, take: number, blobs: Array<number>, grid: number, }
+{ "type": "splitClipAt", clip: number, tick: number, }
+{ "type": "splitClips" }
+{ "type": "startExport" }
+{ "type": "startLatencyMeasure" }
+{ "type": "stepMarker", forward: boolean, }
+{ "type": "stepPlayLine", forward: boolean, }
+{ "type": "stepTake", delta: number, }
+{ "type": "stopLatencyMeasure" }
+{ "type": "stopMaterial" }
+{ "type": "stopPackFetch" }
+{ "type": "stopSample" }
+{ "type": "takeFromTake", take: number, other: number, mine: Array<number>, theirs: Array<number>, }
+{ "type": "testTone", output: string, }
+{ "type": "toggleBand", band: Band, }
+{ "type": "toggleBypass", insert: InsertRef, }
+{ "type": "toggleFavorite", instrument: InstrumentKind, }
+{ "type": "toggleFavoriteEffect", effect: EffectRef, }
+{ "type": "toggleFavoriteSound", sound: SoundRef, }
+{ "type": "toggleFolderMute", folder: number, }
+{ "type": "toggleFolderSolo", folder: number, }
+{ "type": "toggleKeysArm", track: number, }
+{ "type": "toggleLoop" }
+{ "type": "toggleMaterialStar", material: number, }
+{ "type": "toggleMetronome" }
+{ "type": "toggleMonitor", track: number, }
+{ "type": "toggleMute", track: number, }
+{ "type": "togglePluginPlaces" }
+{ "type": "togglePunch" }
+{ "type": "toggleReturnMute", bus: SendBus, }
+{ "type": "toggleSolo", track: number, }
+{ "type": "toggleVocalArm", track: number, }
+{ "type": "trimClip", clip: number, edge: ClipEdge, ticks: number, }
+{ "type": "typeParam", param: ParamRef, text: string, }
+{ "type": "typedKey", note: number, down: boolean, tUs: number, }
+{ "type": "typedKeys", on: boolean, }
+{ "type": "undo" }
+{ "type": "ungroupFolder", folder: number, }
+{ "type": "unquantize", take: number, notes: Array<number>, }
+{ "type": "useMeasuredLatency" }
+{ "type": "usePluginFormat", key: string, }

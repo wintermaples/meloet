@@ -45,8 +45,8 @@ fn mic(channels: u8) -> Endpoint {
     endpoint(MIC, MIC_NODE, Availability::Yes, Some(channels))
 }
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// The output chosen and open at 48 kHz, with these inputs.

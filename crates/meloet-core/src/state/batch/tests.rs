@@ -34,8 +34,8 @@ fn in_batch(batch: u64, ask: AiAsk) -> AiAsk {
     }
 }
 
-fn screen(batch: u64, command: Command) -> AiAsk {
-    in_batch(batch, AiAsk::Screen(command))
+fn screen(batch: u64, command: impl Into<Command>) -> AiAsk {
+    in_batch(batch, AiAsk::Screen(command.into()))
 }
 
 fn note(start: u64, key: u8) -> Note {
@@ -90,13 +90,13 @@ fn rename(track: u32, name: &str) -> Command {
 }
 
 /// An intent of the person.
-fn person(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn person(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// An intent that did not wait for the open batch: what the waiting keeps from happening.
-fn past(m: &mut Model, command: Command) {
-    m.handle(Input::Held(Box::new(Input::Command(command))));
+fn past(m: &mut Model, command: impl Into<Command>) {
+    m.handle(Input::Held(Box::new(Input::Command(command.into()))));
 }
 
 /// What the core thread does after every input: serves what waited, each as an input of

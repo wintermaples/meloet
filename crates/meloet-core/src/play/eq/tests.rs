@@ -24,7 +24,8 @@ fn rig() -> (Model, FakeEngine) {
     (m, engine)
 }
 
-fn go(m: &mut Model, engine: &mut FakeEngine, command: Command) -> Vec<EngineOp> {
+fn go(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) -> Vec<EngineOp> {
+    let command: Command = command.into();
     let ctx = format!("{command:?}");
     let effects = m.handle(Input::Command(command));
     engine.take(&effects);

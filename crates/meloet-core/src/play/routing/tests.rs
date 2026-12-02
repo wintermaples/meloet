@@ -21,7 +21,8 @@ fn rig() -> (Model, FakeEngine) {
 }
 
 /// The ops one command sends, after the engine took them and was compared with the song.
-fn go(m: &mut Model, engine: &mut FakeEngine, command: Command) -> Vec<EngineOp> {
+fn go(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) -> Vec<EngineOp> {
+    let command: Command = command.into();
     let ctx = format!("{command:?}");
     let effects = cmd(m, command);
     engine.take(&effects);

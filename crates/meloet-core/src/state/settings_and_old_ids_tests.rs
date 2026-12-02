@@ -10,8 +10,8 @@ fn fresh() -> Model {
     Model::new(Settings::default())
 }
 
-fn cmd(model: &mut Model, command: Command) -> Vec<Effect> {
-    model.handle(Input::Command(command))
+fn cmd(model: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    model.handle(Input::Command(command.into()))
 }
 
 #[test]

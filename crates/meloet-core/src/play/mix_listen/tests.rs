@@ -33,8 +33,8 @@ fn go(m: &mut Model, engine: &mut FakeEngine, input: Input) -> Vec<EngineOp> {
         .collect()
 }
 
-fn cmd(m: &mut Model, e: &mut FakeEngine, command: Command) -> Vec<EngineOp> {
-    go(m, e, Input::Command(command))
+fn cmd(m: &mut Model, e: &mut FakeEngine, command: impl Into<Command>) -> Vec<EngineOp> {
+    go(m, e, Input::Command(command.into()))
 }
 
 fn gain(m: &mut Model, e: &mut FakeEngine, strip: StripRef, db: f32) {

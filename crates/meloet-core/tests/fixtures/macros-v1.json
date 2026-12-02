@@ -1,0 +1,845 @@
+{
+  "macros": [
+    {
+      "name": "重ねる",
+      "steps": [
+        {
+          "intent": {
+            "copy": true,
+            "keys": 12,
+            "notes": [],
+            "take": 0,
+            "ticks": 0,
+            "type": "moveNotes"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "kind": "quantize",
+          "settings": {
+            "align": "start",
+            "division": 16,
+            "strength": 80,
+            "swing": 0,
+            "triplet": false,
+            "type": "setQuantize"
+          }
+        }
+      ]
+    },
+    {
+      "name": "歌",
+      "steps": [
+        {
+          "effect": {
+            "effect": "compressor",
+            "kind": "builtin"
+          },
+          "kind": "addEffect",
+          "slot": 0,
+          "strip": {
+            "id": 0,
+            "kind": "track"
+          }
+        },
+        {
+          "intent": {
+            "commit": true,
+            "effect": "compressor",
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "param": 0,
+            "type": "setParam",
+            "value": -30.0
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "pan": 0,
+            "strip": {
+              "kind": "master"
+            },
+            "type": "setPan"
+          },
+          "kind": "intent",
+          "on": "strip"
+        }
+      ]
+    },
+    {
+      "name": "ノート",
+      "steps": [
+        {
+          "intent": {
+            "copy": false,
+            "keys": 0,
+            "notes": [],
+            "take": 0,
+            "ticks": -480,
+            "type": "moveNotes"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "edge": "end",
+            "notes": [],
+            "take": 0,
+            "ticks": 240,
+            "type": "resizeNotes"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "delta": -10,
+            "notes": [],
+            "take": 0,
+            "type": "changeVelocity"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "take": 0,
+            "type": "unquantize"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "field": "velocity",
+            "notes": [],
+            "take": 0,
+            "type": "setNotesField",
+            "value": 90
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "take": 0,
+            "type": "matchVelocity",
+            "value": 100
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "take": 0,
+            "type": "matchLength",
+            "value": 480
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "percent": 120,
+            "take": 0,
+            "type": "scaleVelocity"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "from": 40,
+            "notes": [],
+            "take": 0,
+            "to": 110,
+            "type": "rampVelocity"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "amount": 10,
+            "notes": [],
+            "seed": 7,
+            "take": 0,
+            "type": "randomVelocity"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "take": 0,
+            "type": "legato"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "shape": {
+              "from": "top",
+              "kind": "strum",
+              "ms": 30
+            },
+            "take": 0,
+            "type": "shapeNotes"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "shape": {
+              "kind": "transpose",
+              "semitones": -12
+            },
+            "take": 0,
+            "type": "shapeNotes"
+          },
+          "kind": "intent",
+          "on": "notes"
+        },
+        {
+          "intent": {
+            "notes": [],
+            "take": 0,
+            "type": "deleteNotes"
+          },
+          "kind": "intent",
+          "on": "notes"
+        }
+      ]
+    },
+    {
+      "name": "クリップ",
+      "steps": [
+        {
+          "intent": {
+            "clips": [],
+            "copy": false,
+            "ticks": 7680,
+            "tracks": 0,
+            "type": "moveClips"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "byDb": -1.5,
+            "clips": [],
+            "type": "shiftClipGains"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "clips": [],
+            "db": -3.0,
+            "type": "setClipGains"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "change": {
+              "kind": "semitones",
+              "semitones": 2.0
+            },
+            "clips": [],
+            "type": "setClipsStretch"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "clips": [],
+            "type": "normalizeClips"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "clips": [],
+            "type": "reverseClips"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "clips": [],
+            "count": 3,
+            "type": "repeatClips"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "clips": [],
+            "type": "duplicateClips"
+          },
+          "kind": "intent",
+          "on": "clips"
+        },
+        {
+          "intent": {
+            "clips": [],
+            "type": "joinClips"
+          },
+          "kind": "intent",
+          "on": "clips"
+        }
+      ]
+    },
+    {
+      "name": "ひとつずつ",
+      "steps": [
+        {
+          "intent": {
+            "clip": 0,
+            "edge": "start",
+            "ticks": 960,
+            "type": "trimClip"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "name": "サビ",
+            "type": "renameClip"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "field": "length",
+            "type": "setClipField",
+            "value": 7680.0
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "field": "fadeIn",
+            "type": "setClipField",
+            "value": 120.0
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "change": {
+              "kind": "follow",
+              "on": true
+            },
+            "clip": 0,
+            "type": "setClipStretch"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "change": {
+              "kind": "tuneScale"
+            },
+            "clip": 0,
+            "type": "setClipStretch"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "type": "clearComp"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "type": "clearLevel"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "method": "stretch",
+            "type": "setPitchMethod"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "type": "deleteOtherTakes"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        },
+        {
+          "intent": {
+            "clip": 0,
+            "type": "deleteTake"
+          },
+          "kind": "intent",
+          "on": "eachClip"
+        }
+      ]
+    },
+    {
+      "name": "トラック",
+      "steps": [
+        {
+          "intent": {
+            "name": "ピアノ",
+            "track": 0,
+            "type": "renameTrack"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "color": 5,
+            "track": 0,
+            "type": "setTrackColor"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "track": 0,
+            "type": "toggleMute"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "bus": "a",
+            "commit": true,
+            "db": -12.0,
+            "track": 0,
+            "type": "setSend"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "bus": "b",
+            "commit": true,
+            "db": null,
+            "track": 0,
+            "type": "setSend"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "bus": "a",
+            "pre": true,
+            "track": 0,
+            "type": "setSendPre"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "arp": {
+              "hold": false,
+              "octaves": 2,
+              "on": true,
+              "rate": "sixteenth",
+              "shape": "upDown",
+              "triplet": false
+            },
+            "track": 0,
+            "type": "setArp"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "instrument": "grandPiano",
+            "knob": "brightness",
+            "track": 0,
+            "type": "setSoundKnob",
+            "value": 0.25
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "preset": "radio",
+            "track": 0,
+            "type": "setVoicePreset"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "preset": null,
+            "track": 0,
+            "type": "setVoicePreset"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "strength": 70,
+            "track": 0,
+            "type": "setVoiceStrength"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "effects": {
+              "brightnessDb": 1.5,
+              "reverb": 20
+            },
+            "track": 0,
+            "type": "setMonitorEffects"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "on": true,
+            "track": 0,
+            "type": "setFollowChords"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "track": 0,
+            "type": "duplicateTrack"
+          },
+          "kind": "intent",
+          "on": "track"
+        },
+        {
+          "intent": {
+            "track": 0,
+            "type": "deleteTrack"
+          },
+          "kind": "intent",
+          "on": "track"
+        }
+      ]
+    },
+    {
+      "name": "曲",
+      "steps": [
+        {
+          "intent": {
+            "bpm": 96.5,
+            "type": "setTempo"
+          },
+          "kind": "intent",
+          "on": "song"
+        },
+        {
+          "intent": {
+            "den": 8,
+            "num": 6,
+            "type": "setMeter"
+          },
+          "kind": "intent",
+          "on": "song"
+        },
+        {
+          "intent": {
+            "db": 6.0,
+            "type": "lowerAllTracks"
+          },
+          "kind": "intent",
+          "on": "song"
+        },
+        {
+          "intent": {
+            "bars": 4,
+            "type": "addFadeOut"
+          },
+          "kind": "intent",
+          "on": "song"
+        },
+        {
+          "intent": {
+            "type": "addReturn"
+          },
+          "kind": "intent",
+          "on": "song"
+        },
+        {
+          "intent": {
+            "type": "addVocalTrack"
+          },
+          "kind": "intent",
+          "on": "song"
+        }
+      ]
+    },
+    {
+      "name": "ミキサー",
+      "steps": [
+        {
+          "intent": {
+            "commit": true,
+            "db": -6.0,
+            "strip": {
+              "id": 0,
+              "kind": "track"
+            },
+            "type": "setGain"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "db": null,
+            "strip": {
+              "bus": "b",
+              "kind": "return"
+            },
+            "type": "setGain"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "pan": -30,
+            "strip": {
+              "id": 0,
+              "kind": "track"
+            },
+            "type": "setPan"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "commit": true,
+            "effect": "limiter",
+            "insert": {
+              "slot": 3,
+              "strip": {
+                "kind": "master"
+              }
+            },
+            "param": 1,
+            "type": "setParam",
+            "value": -1.0
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "insert": {
+              "slot": 1,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "type": "toggleBypass"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "insert": {
+              "slot": 1,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "to": 2,
+            "type": "moveInsert"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "insert": {
+              "slot": 2,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "preset": {
+              "id": "vocal",
+              "kind": "factory"
+            },
+            "type": "applyPreset"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "kind": "master"
+              }
+            },
+            "preset": {
+              "kind": "user",
+              "name": "いつもの"
+            },
+            "type": "applyPreset"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "band": 1,
+            "commit": true,
+            "freq": 250.0,
+            "gain": -3.0,
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "type": "setEqBand",
+            "width": 1.0
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "at": null,
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "type": "addEqBand"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "at": [
+              3000.0,
+              2.5
+            ],
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "type": "addEqBand"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "band": 2,
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "id": 0,
+                "kind": "track"
+              }
+            },
+            "type": "removeEqBand"
+          },
+          "kind": "intent",
+          "on": "strip"
+        },
+        {
+          "intent": {
+            "insert": {
+              "slot": 0,
+              "strip": {
+                "bus": "a",
+                "kind": "return"
+              }
+            },
+            "type": "removeEffect"
+          },
+          "kind": "intent",
+          "on": "strip"
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

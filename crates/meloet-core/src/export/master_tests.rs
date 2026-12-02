@@ -22,8 +22,8 @@ use crate::plugins::hosts::{DEFAULT_GEOMETRY, HostOptions};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};
 
-fn cmd(m: &mut Model, command: Command) -> Vec<ExportAsk> {
-    (m.handle(Input::Command(command)).into_iter())
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<ExportAsk> {
+    (m.handle(Input::Command(command.into())).into_iter())
         .filter_map(|e| match e {
             Effect::Export(ask) => Some(ask),
             _ => None,

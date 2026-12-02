@@ -631,14 +631,18 @@ impl Tools {
     }
 
     /// One of the screen's intents, as one step.
-    async fn screen(&self, command: Command) -> CallToolResult {
-        self.write(AiAsk::Screen(command)).await
+    async fn screen(&self, command: impl Into<Command>) -> CallToolResult {
+        self.write(AiAsk::Screen(command.into())).await
     }
 
     /// A toggle of the screen's, for the state `on`: meloet does nothing when the switch is
     /// so already as the ask reaches it.
-    async fn screen_when(&self, command: Command, on: bool) -> CallToolResult {
-        self.write(AiAsk::ScreenWhen { command, on }).await
+    async fn screen_when(&self, command: impl Into<Command>, on: bool) -> CallToolResult {
+        self.write(AiAsk::ScreenWhen {
+            command: command.into(),
+            on,
+        })
+        .await
     }
 
     /// An ask answered with a ticket, and then how it ended.

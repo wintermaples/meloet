@@ -16,8 +16,8 @@ use super::{ExportAsk, ExportDirs, midi};
 use crate::settings::{Settings, temp_dir};
 use crate::state::{Effect, Input, Model};
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn asks(effects: Vec<Effect>) -> Vec<ExportAsk> {

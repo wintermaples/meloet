@@ -1116,8 +1116,8 @@ impl SeatRig {
         }
     }
 
-    fn send(&mut self, command: Command) {
-        for effect in self.model.handle(Input::Command(command)) {
+    fn send(&mut self, command: impl Into<Command>) {
+        for effect in self.model.handle(Input::Command(command.into())) {
             if let Effect::Engine(op) = effect {
                 self.audio.op(op);
             }
@@ -1389,8 +1389,8 @@ impl SoundRig {
         }
     }
 
-    fn send(&mut self, command: Command) {
-        self.handle(Input::Command(command));
+    fn send(&mut self, command: impl Into<Command>) {
+        self.handle(Input::Command(command.into()));
     }
 
     /// Waits for the reading thread's next answer and takes it in.

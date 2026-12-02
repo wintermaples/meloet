@@ -9,8 +9,8 @@ use crate::state::Input;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn folder() -> PathBuf {

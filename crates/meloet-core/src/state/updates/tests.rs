@@ -3,8 +3,8 @@
 use super::super::tests::playing;
 use super::super::*;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn asked(effects: &[Effect]) -> usize {

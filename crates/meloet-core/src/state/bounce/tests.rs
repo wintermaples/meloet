@@ -14,8 +14,8 @@ use crate::state::Input;
 
 const BAR: u64 = 7_680;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// A model with a stream open at 48 kHz, at 120 a minute, and two clips on track 1 「ピアノ」:
@@ -63,7 +63,7 @@ fn asked(effects: &[Effect]) -> Option<&BounceAsk> {
     })
 }
 
-fn bounce(m: &mut Model, command: Command) -> BounceAsk {
+fn bounce(m: &mut Model, command: impl Into<Command>) -> BounceAsk {
     let effects = cmd(m, command);
     asked(&effects).expect("a job is asked for").clone()
 }

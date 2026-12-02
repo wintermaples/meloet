@@ -41,8 +41,8 @@ fn go_input(m: &mut Model, engine: &mut FakeEngine, input: Input) -> Vec<EngineO
         .collect()
 }
 
-fn go(m: &mut Model, engine: &mut FakeEngine, command: Command) -> Vec<EngineOp> {
-    go_input(m, engine, Input::Command(command))
+fn go(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) -> Vec<EngineOp> {
+    go_input(m, engine, Input::Command(command.into()))
 }
 
 fn at(strip: StripRef, slot: u8) -> InsertRef {

@@ -16,8 +16,8 @@ use crate::exporting::{ExportAsk, ExportDirs, ExportNews, ExportTarget};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};
 
-fn effects(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn effects(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn asks(effects: Vec<Effect>) -> Vec<ExportAsk> {

@@ -81,7 +81,7 @@ impl Model {
         self
     }
 
-    pub(super) fn pack_command(&mut self, command: &Command, effects: &mut Vec<Effect>) {
+    pub(super) fn pack_command(&mut self, command: Command, effects: &mut Vec<Effect>) {
         let failed = matches!(self.pack.fetch, PackFetchView::Failed { .. });
         let fetching = matches!(self.pack.fetch, PackFetchView::Fetching { .. });
         match command {

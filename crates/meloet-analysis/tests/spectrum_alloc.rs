@@ -1,6 +1,6 @@
-//! The bands of 「音の動きを見せる」 are worked on the analysis thread every 10 ms: once made, they take no
-//! memory however many frames come. In its own test binary because it counts with the global
-//! allocator.
+//! The bands of 「音の動きを見せる」 and of the drawn EQ are worked on the analysis thread every 10 ms:
+//! once made, they take no memory however many frames come. In its own test binary because it
+//! counts with the global allocator.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use meloet_analysis::live::spectrum::{HOP_FRAMES, Spectrum};
+use meloet_protocol::{EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ};
 
 struct Counting;
 
@@ -49,17 +50,26 @@ fn the_bands_take_no_memory_while_frames_come() {
         })
         .collect();
     let mut spectrum = Spectrum::new(48_000);
+    let mut eq = Spectrum::<EQ_SPECTRUM_BANDS>::with(
+        48_000,
+        (EQ_SPECTRUM_LOWEST_HZ, EQ_SPECTRUM_HIGHEST_HZ),
+        4096,
+    );
 
     WATCHED.with(|w| w.set(true));
     spectrum.restart(rate);
+    eq.restart(rate);
     for piece in frames.chunks(480) {
         spectrum.push(piece);
         black_box(spectrum.bars());
+        eq.push(piece);
+        black_box(eq.bars());
     }
     spectrum.fall_for(Duration::from_millis(10));
     spectrum.push(&frames[..HOP_FRAMES]);
     WATCHED.with(|w| w.set(false));
 
     assert!(spectrum.ffts() > 90);
+    assert!(eq.ffts() > 40);
     assert_eq!(ALLOCS.load(Ordering::Relaxed), 0);
 }

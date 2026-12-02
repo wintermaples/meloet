@@ -26,7 +26,7 @@ function pluginKit(names: readonly PluginKeyName[]): PluginKit {
   return kit;
 }
 
-// Round 14 E4: the slices of a sound of the song's audio, one on each key from FIRST_SLICE_KEY up, named 「切れ 1」…
+// The slices of a sound of the song's audio, one on each key from FIRST_SLICE_KEY up, named 「切れ 1」…
 const sliceKits = new Map<number, PluginKit>();
 function sliceKit(count: number): PluginKit {
   let kit = sliceKits.get(count);
@@ -56,7 +56,7 @@ export function trackDrums(track: Pick<TrackView, "sound" | "keyNames"> | null |
   if (s.kind === "builtin") return isDrumKit(s.instrument) ? "builtin" : false;
   if (s.kind === "plugin") return track.keyNames && track.keyNames.length > 0 ? pluginKit(track.keyNames) : false;
   if (s.kind === "sampler") return s.form.kind === "slices" ? sliceKit(s.form.cuts.length) : false;
-  // An SFZ kit (round 14 X6) has its rows as an SF2 kit: the keys it has, named by General MIDI.
+  // An SFZ kit has its rows as an SF2 kit: the keys it has, named by General MIDI.
   if (s.kind === "sfz") return s.kit ? "sf2" : false;
   return s.kind === "sf2" && s.family === "drumKit" ? "sf2" : false;
 }

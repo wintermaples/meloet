@@ -1,4 +1,4 @@
-// Round 14 F5 on the screen: macros made from the history (spec 3, "Rules added in round 14"). Core keeps them (`LibraryView.macros`)
+// Macros made from the history (spec 3). Core keeps them (`LibraryView.macros`)
 // next to the settings and knows which steps can be part of one (`HistoryRow.noMacro`); the screen keeps only which rows are picked
 // while 「型にする」 is on, and the name being typed. Keeping and deleting are no steps; running one is one.
 

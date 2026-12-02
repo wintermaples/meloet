@@ -1,4 +1,4 @@
-// The fake's part of round 13 V9, 「チューナー」: its switch is a setting, not a step, and works while recording too, as Rust
+// The fake's part of 「チューナー」: its switch is a setting, not a step, and works while recording too, as Rust
 // does it. The fake hears no input: a scene's meters say what the tuner shows (`MicMeter.pitch`).
 import type { FakeState } from "./fake";
 import type { Change, Command } from "./types";

@@ -1,4 +1,4 @@
-// Round 14 M11 「聞きくらべ」: the row of a slot's right-click menu, the box (its buttons, the line of the result, the thin line), the slot
+// 「聞きくらべ」: the row of a slot's right-click menu, the box (its buttons, the line of the result, the thin line), the slot
 // that says what is heard, Esc, and the fake. Listening only: no intent here is a step.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

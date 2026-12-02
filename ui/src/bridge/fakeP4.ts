@@ -1,4 +1,4 @@
-// The fake's drum patterns of the piano roll's 「パターン ▾」 (P4): the rows, ▶ and 「置く」, as Rust does them. The rows are a
+// The fake's drum patterns of the piano roll's 「パターン ▾」: the rows, ▶ and 「置く」, as Rust does them. The rows are a
 // copy of tools/patterns/drums.json (a test compares them); the notes the fake writes are a plain 8 beat for every bar,
 // enough for pictures. The fake has no audio: ▶ only shows the row playing.
 

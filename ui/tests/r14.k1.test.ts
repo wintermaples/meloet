@@ -1,4 +1,4 @@
-// Round 14 K1: the section lane — where a dragged box may go and the intent of a drag, the row of 「並べかえの試し聞き」, where the
+// The section lane — where a dragged box may go and the intent of a drag, the row of 「並べかえの試し聞き」, where the
 // play line is while another order is heard, the lane in the arrange (boxes, drag, Alt, a press, the menu), the box of the row, the
 // texts, and the fake's side.
 import { flushSync, mount, unmount } from "svelte";

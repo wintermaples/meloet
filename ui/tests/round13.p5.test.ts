@@ -1,4 +1,4 @@
-// Round 13 P5, keyboard knobs on the screen: 「鍵盤のつまみで動かす」 of the right-click menus, Esc while a knob is awaited,
+// Keyboard knobs on the screen: 「鍵盤のつまみで動かす」 of the right-click menus, Esc while a knob is awaited,
 // 「つまみ：3 つ ▾」 and its list at the right end of the input meter, the wording of a tie, and where the list fits.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

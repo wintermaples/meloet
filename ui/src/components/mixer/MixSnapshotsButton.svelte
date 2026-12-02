@@ -1,4 +1,4 @@
-<!-- 「残したミックス ▾」 at the head of the mixer band (round 14 M10): opens the list of mixSnapshots.svelte.ts under it. Shown only
+<!-- 「残したミックス ▾」 at the head of the mixer band: opens the list of mixSnapshots.svelte.ts under it. Shown only
      in the room the other parts leave, folding before 「ミュートのセット ▾」 (fold.ts); then 「トラック ▸ 残したミックス ▸」 is the way in. -->
 <script lang="ts">
   import { current, send } from "../../state/app.svelte";

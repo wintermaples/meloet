@@ -246,7 +246,7 @@ export interface ClipPlace {
 }
 
 /**
- * The copies a repeat would make (round 12 A1): copy k of each clip `k × length` later, a gray.2 face with a gray.7 border, for k = 1..count;
+ * The copies a repeat would make: copy k of each clip `k × length` later, a gray.2 face with a gray.7 border, for k = 1..count;
  * then a line.mark accent bar at the right end of `handle` after the last copy (where the handle is held). Nothing outside the visible width.
  */
 export function paintRepeats(out: GlRect[], v: View, d: LaneDims, clips: readonly ClipPlace[], length: number, count: number, handle: ClipPlace): void {
@@ -408,7 +408,7 @@ export function rulerStep(barPx: number, perBar: number, perBeat: number, labelE
   return beatsShown(barPx, perBar, perBeat, minGap) ? perBeat : labelEvery * perBar;
 }
 
-/** Whether it is zoomed in enough for the ruler to snap to beats. Only then are beat lines drawn in the clip area too (B-61). */
+/** Whether it is zoomed in enough for the ruler to snap to beats. Only then are beat lines drawn in the clip area too. */
 export function beatsShown(barPx: number, perBar: number, perBeat: number, minGap: number): boolean {
   return (barPx * perBeat) / perBar >= minGap;
 }
@@ -513,7 +513,7 @@ export function scrollMax(end: number, position: number, v: Omit<View, "scrollX"
   return Math.max(0, Math.max(end, position) * v.pxPerTick - v.width / 2);
 }
 
-// ---- Horizontal zoom in and out, and the "visible range frame" of the overview (spec 3 "Rules for round 3") ----
+// ---- Horizontal zoom in and out, and the "visible range frame" of the overview (spec 3) ----
 
 /** Every how many bars the ruler shows a number (1, 2, 4, 8 …), so that numbers are not closer than minGap px. */
 export function labelEvery(barPx: number, minGap: number): number {

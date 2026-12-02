@@ -1,4 +1,4 @@
-// The 「コード」 lane (spec 3 E7, round 14). No DOM: chord names, reading a typed name, the keys a chord sounds when pressed, the chords a
+// The 「コード」 lane (spec 3 E7). No DOM: chord names, reading a typed name, the keys a chord sounds when pressed, the chords a
 // place offers, the cells of the lane, and the rows the piano roll lights. The rules of the chords themselves are Rust's (meloet-model
 // chords.rs); the tones here only name, sound and light them.
 

@@ -20,7 +20,7 @@ export interface LanePoints {
   ticks: Float64Array;
   /** The place of the knob, 0..1. */
   values: Float32Array;
-  /** How the line leaves each point (round 14 E2): 0 a bend, 1 an S. Missing: every line is straight. */
+  /** How the line leaves each point: 0 a bend, 1 an S. Missing: every line is straight. */
   kinds?: Uint8Array;
   /** The amount of that curve in steps of 1 / 32767, −32767..32767; 0 is the straight line. */
   amounts?: Int16Array;

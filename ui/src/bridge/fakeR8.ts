@@ -1,5 +1,5 @@
-// The fake's keys takes compared note by note (round 14 R8): `compareTake`, `takeFromTake` and `medianTake` on the clip 「Aメロ」 of the
-// scene `r14R8` (four takes of one phrase; take 2 shown, compared with take 4, as the sample of the proposal card R8).
+// The fake's keys takes compared note by note: `compareTake`, `takeFromTake` and `medianTake` on the clip 「Aメロ」 of the
+// scene `r14R8` (four takes of one phrase; take 2 shown, compared with take 4, as the sample of the proposal card).
 // The pairing is rough (Rust's is `meloet_model::notes::keycomp`): on each key, in order, a note pairs with the nearest note of the other
 // take not yet paired that starts within a 32nd note and after the last one paired. Only a clip whose takes this module knows can be compared.
 

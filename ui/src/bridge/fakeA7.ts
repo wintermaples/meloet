@@ -1,4 +1,4 @@
-// The fake's 「音のクリップにする」 and 「このトラックを音にする」 (round 12, A7). Rust renders the track alone in the background
+// The fake's 「音のクリップにする」 and 「このトラックを音にする」. Rust renders the track alone in the background
 // (「音にしています… 40 %」) and makes one step when the file is ready; the fake answers at once with a made-up file as
 // long as the range and a second of tail.
 

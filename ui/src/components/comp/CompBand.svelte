@@ -1,4 +1,4 @@
-<!-- The time side of the band 「いいとこ取り」 under a vocal track (round 12, A8): a heading row, then a row for each take (the newest first).
+<!-- The time side of the band 「いいとこ取り」 under a vocal track: a heading row, then a row for each take (the newest first).
      Each row has a bar as wide as the clip with the take's wave on it; where the take is chosen the bar is accent.
      Holding a row and moving sideways chooses that take for the range: only the screen changes first (the parts chosen before keep a gray.7
      frame), and one setComp is sent on release. The ends snap to the grid lines in view (not with Shift). Esc cancels (cancelDrag in pianoroll/view.svelte.ts).

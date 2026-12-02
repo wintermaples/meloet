@@ -1,4 +1,4 @@
-// What the dialog 「書き出しました」 shows when an export is done (round 12 E9). Pure functions that do not know the DOM.
+// What the dialog 「書き出しました」 shows when an export is done. Pure functions that do not know the DOM.
 // Core holds whether it is open: it is open while `export.run` is `done` (not MIDI), and `closeExport` closes it.
 import type { AppState, ExportRunView } from "../../bridge";
 import { t } from "../../text";
@@ -25,7 +25,7 @@ export function exportedLength(seconds: number): string {
 }
 
 /**
- * 「3 分 12 秒 ・ 48000 Hz ・ 24 ビット」. The one place where the form of the file is said: an mp3 (round 12 F2) says its
+ * 「3 分 12 秒 ・ 48000 Hz ・ 24 ビット」. The one place where the form of the file is said: an mp3 says its
  * bitrate here instead of the bits.
  */
 export function exportedDetails(run: ExportedDone): string {

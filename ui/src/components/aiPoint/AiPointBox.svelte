@@ -1,4 +1,4 @@
-<!-- Round 14 AI4: the note box of 「AI に見せる…」, where the menu was opened (under the menu bar for the 「編集」 menu and the
+<!-- The note box of 「AI に見せる…」, where the menu was opened (under the menu bar for the 「編集」 menu and the
      command palette). The look of the one-field boxes (the template name box). Enter shows what is selected to the AI with the
      note (`pointForAi`; an empty note is fine); Esc or leaving the field closes it without sending. Only one in App. -->
 <script lang="ts">

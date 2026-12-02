@@ -1,4 +1,4 @@
-// Round 14 F3 on the screen: templates of tracks, effect chains and songs (spec 3, "Rules added in round 14"). Core keeps them
+// Templates of tracks, effect chains and songs (spec 3). Core keeps them
 // (`LibraryView.templates`) next to the settings; the screen keeps only whether the name box of 「雛形として残す…」 or
 // 「エフェクトの並びを残す…」 is open. Keeping and deleting are no steps; adding a track or putting a chain is one.
 

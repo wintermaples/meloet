@@ -1,4 +1,4 @@
-// The fake's part of round 14, removing sounds added later (docs/architecture.md 27-26). 「（名前）を外す」 asks when a track of the song uses
+// The fake's part of (docs/architecture.md 27-26). 「（名前）を外す」 asks when a track of the song uses
 // the file, else takes it off the library at once; the tracks that used it then stand in with the sine wave as in Rust.
 import type { FakeState } from "./fake";
 import type { AddedFileRef, Change, Command, MissingView, UnaddView } from "./types";

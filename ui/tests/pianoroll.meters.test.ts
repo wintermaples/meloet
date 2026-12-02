@@ -1,4 +1,4 @@
-// Songs whose time signature changes (UI-ROLL-004, -005, -006): the readings while dragging, the snapping of CC points and pastes,
+// Songs whose time signature changes: the readings while dragging, the snapping of CC points and pastes,
 // and one step of the 「1 小節」 grid follow the tempo map, not only the song's first time signature.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,7 +97,7 @@ const EIGHTH: Grid = { division: 8, triplet: false };
 const HALF: Grid = { division: 2, triplet: false };
 const BAR_GRID: Grid = { division: 0, triplet: false };
 
-describe("readings while dragging follow the time signature changes (UI-ROLL-004)", () => {
+describe("readings while dragging follow the time signature changes", () => {
   it("drawing at bar 7 beat 1 of a 4/4 song with 3/4 from bar 5 reads 7.1.0000", () => {
     const sent: Command[] = [];
     const d = rollDrag(FOUR_THEN_THREE, SIXTEENTH, null, 20 * TPQ, sent);
@@ -125,7 +125,7 @@ describe("readings while dragging follow the time signature changes (UI-ROLL-004
   });
 });
 
-describe("CC points and pastes land on the grid lines (UI-ROLL-005)", () => {
+describe("CC points and pastes land on the grid lines", () => {
   it("3/4 with 4/4 from bar 2, grid 1/2: a CC point drawn at tick 9000 lands on 9600", () => {
     const sent: Command[] = [];
     const m = laneMouse(THREE_THEN_FOUR, HALF, G.shownOf(take([[0, TPQ, 60]]), 0), sent, "draw");
@@ -156,7 +156,7 @@ describe("CC points and pastes land on the grid lines (UI-ROLL-005)", () => {
   });
 });
 
-describe("the 「1 小節」 grid in bars of another time signature (UI-ROLL-006)", () => {
+describe("the 「1 小節」 grid in bars of another time signature", () => {
   it("a note drawn at the head of bar 6 (3/4) is one 3/4 bar long", () => {
     const sent: Command[] = [];
     const d = rollDrag(FOUR_THEN_THREE, BAR_GRID, null, 30720, sent);

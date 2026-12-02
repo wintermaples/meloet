@@ -1,4 +1,4 @@
-<!-- The volume line inside the chosen vocal clips (round 14 R5; docs/architecture.md 27-16; spec 3 "Rules added in round 14", R5).
+<!-- The volume line inside the chosen vocal clips (docs/architecture.md 27-16; spec 3).
      The WebGL side draws the line and the 6×6 squares of its points (paintAudioFrame in Arrange, with levelRects in level.ts);
      here what was pressed is found from the geometry, as the fade handles are (no HTML per point). Only the point or the place
      of the line under the pointer has HTML (for the cursor shape, and the accent frame of a hovered point).

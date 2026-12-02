@@ -1,4 +1,4 @@
-// Protocol 35 (the owner, 2026-11-24): 「このテイク以外を消す」 in the right-click menu of a clip, its step name, and the
+// Protocol 35 (the owner): 「このテイク以外を消す」 in the right-click menu of a clip, its step name, and the
 // fake's copy of the intent.
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command, HistoryRow } from "../src/bridge";

@@ -1,9 +1,9 @@
 <!-- The rows of the undo history band (mock F-History, R10-History, spec 2 "History row: hover, chosen", spec 3 (Y19)).
      The newest step is at the top. Only the visible rows are made; bridge's historyRowBook fetches and keeps only the visible rows.
      Pressing a row chooses it. A hovered or chosen row has a gray.4 background and 「ここまで戻す Enter」 on the right. Pressing it or Enter sends HistoryJump.
-     Before it, 「ミックスだけこの時にして聞く」 (round 14 M10) sends ListenMix; the row whose mix is heard says so when not lit.
+     Before it, 「ミックスだけこの時にして聞く」 sends ListenMix; the row whose mix is heard says so when not lit.
      Keys (↑ ↓ Home Enter Esc) come from keys/attach.ts while the band has focus.
-     Round 14 F5: while 「型にする」 is on (macros.svelte.ts), pressing a row (or Enter) picks it for the macro or lets it go; a picked row says so,
+     While 「型にする」 is on (macros.svelte.ts), pressing a row (or Enter) picks it for the macro or lets it go; a picked row says so,
      a row that cannot be part of a macro has the 「使えない」 look and says why, and the buttons of a lit row are not shown. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";

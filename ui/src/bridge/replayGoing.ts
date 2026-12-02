@@ -1,4 +1,4 @@
-// While recording with 「弾き直し」 (round 14 N2): the notes of the shown take that the keys played so far replace. Rust says the whole set
+// While recording with 「弾き直し」: the notes of the shown take that the keys played so far replace. Rust says the whole set
 // each time it changes (`ServerMessage::ReplayGoing`); only the last one counts, and it means something only for the recording and the take
 // it names.
 

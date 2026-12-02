@@ -1,4 +1,4 @@
-// The fake's mute sets (round 12, the owner's answers of 2026-11-24; B-97-3, B-97-5): `saveMuteSet`, `recallMuteSet`,
+// The fake's mute sets (the owner's answers): `saveMuteSet`, `recallMuteSet`,
 // `deleteMuteSet` and `renameMuteSet` by Rust's rules (`crates/meloet-model/src/mute_sets.rs`), one step each, and
 // `SongView.muteSets` made from the sets the fake keeps on its song (`muteSetsKept`). The fake has no undo, does not rest
 // mute lanes on a recall, and keeps solo on the track views (so no solo of a deleted track is left behind).

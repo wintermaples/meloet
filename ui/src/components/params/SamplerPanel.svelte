@@ -1,4 +1,4 @@
-<!-- The parameters of a sound of the song's audio (round 14 E4), under the name rows of ParamsPanel: what it is made of,
+<!-- The parameters of a sound of the song's audio, under the name rows of ParamsPanel: what it is made of,
      「並べ方」 (one sound on every key, or slices at the onsets or at the beats; one step each), and for a sound on every key
      its rows (SamplerRow): 「はじめ」「おわり」「ループ」 with its two ends, 「もとの高さ」, 「立ち上がり」「おちつくまで」「おちつく大きさ」
      「のび」. A change is one step 「音色を変える」 and changes every track that plays the sound. Nothing while counting in or

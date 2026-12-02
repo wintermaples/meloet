@@ -30,7 +30,7 @@ const M44 = { num: 4, den: 4 };
 const BAR = 4 * TPQ;
 const at = (bar: number, beat: number, tick: number) => (bar - 1) * BAR + (beat - 1) * TPQ + tick;
 
-describe("vertical zoom (B-63)", () => {
+describe("vertical zoom", () => {
   beforeEach(() => {
     prView.rowPx = DEFAULT_ROW_PX;
     prView.topKey = 84;
@@ -82,7 +82,7 @@ describe("vertical zoom (B-63)", () => {
   });
 });
 
-describe("left edge of notes (B-69)", () => {
+describe("left edge of notes", () => {
   // 1 beat is 40 px. Note 0: C4 from 1.1 for 1 beat, note 1: D4 from 1.2 for 1 beat, note 2: E4 from 1.3 for 1/16 (TPQ / 4 ticks, 10 px).
   const n = G.shownOf(
     take([
@@ -178,7 +178,7 @@ describe("left edge of notes (B-69)", () => {
   });
 });
 
-describe("playing or not (B-62, 66)", () => {
+describe("playing or not", () => {
   let sent: Command[];
   let timers: { ms: number; run: () => void }[];
   const clock: Timer = { set: (run, ms) => timers.push({ ms, run }), clear: () => (timers.length = 0) };
@@ -340,7 +340,7 @@ describe("playing or not (B-62, 66)", () => {
   });
 });
 
-describe("out-of-range values (B-68)", () => {
+describe("out-of-range values", () => {
   const clip = { start: 0, end: 4 * BAR, takeOffset: 0 };
   const notes = take([
     [at(3, 1, 0), (3 * TPQ) / 4, 62, 80],
@@ -396,7 +396,7 @@ describe("out-of-range values (B-68)", () => {
   });
 });
 
-describe("context menu (B-60)", () => {
+describe("context menu", () => {
   const facts: RollMenuFacts = { onNote: true, busy: false, clipboard: true, origin: false, pasteAt: 2 * TPQ, mac: false };
   const did: unknown[] = [];
   const act = { key: (k: unknown) => did.push(k), unquantize: () => did.push("unquantize"), pasteAt: (t: number) => did.push(t) };

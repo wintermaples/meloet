@@ -715,7 +715,7 @@ describe("WebGL surfaces", () => {
     engine.destroy();
   });
 
-  it("number of sections: at most 11 for any window height and band mix (round 14 M5: the drawn EQ in the params panel). Walking through every mix makes 11 contexts", () => {
+  it("number of sections: at most 11 for any window height and band mix (the drawn EQ in the params panel). Walking through every mix makes 11 contexts", () => {
     const { made, frame } = fakePage();
     const engine = new Engine();
     // Always there. The input meter has one box, full or slim.

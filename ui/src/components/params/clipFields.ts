@@ -1,5 +1,5 @@
 // The text of the chosen clip panel (spec 3 (93-4), mock F7-AudioEdit). Pure functions that do not know the DOM.
-// Position 「7. 1. 0000」, length 「2. 0. 0000」 (bar . beat . tick, all from 0), fade 「0.0480」 (beat . tick; B-94-28).
+// Position 「7. 1. 0000」, length 「2. 0. 0000」 (bar . beat . tick, all from 0), fade 「0.0480」 (beat . tick).
 
 import type { StretchView } from "../../bridge";
 import { t } from "../../text";
@@ -62,7 +62,7 @@ export function parseSourceBpm(s: string): number | null {
   return bpm > 0 ? bpm : null;
 }
 
-/** The number of the 「×1.25」 mark (2 decimals). null when it does not follow the tempo or comes to 1.00 (B-94-55). */
+/** The number of the 「×1.25」 mark (2 decimals). null when it does not follow the tempo or comes to 1.00. */
 export function ratioMarkValue(ratio: number | null): string | null {
   if (ratio === null || !Number.isFinite(ratio)) return null;
   const text = ratio.toFixed(2);

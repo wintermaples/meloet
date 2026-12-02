@@ -7,7 +7,7 @@
      twice, gives the typing box (spec 3 (86-6); ValueField). Enter sends TypeParam.
      The mark on the right writes automation (AutoMark). While a band moves it, the value is the one on the line (`auto`,
      given by the screen; architecture 21-8).
-     The same row moves a knob of a sound that comes with meloet (`knob`, round 12 E3): SetSoundKnob in place of SetParam,
+     The same row moves a knob of a sound that comes with meloet (`knob`): SetSoundKnob in place of SetParam,
      and a value typed is sent with commit: true. A knob the sound does not use is shown disabled. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";

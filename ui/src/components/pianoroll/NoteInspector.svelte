@@ -4,8 +4,8 @@
      Each change to the quantize settings sends setQuantize (all current settings). 「かける」 (「かけなおす」 after applying) sends quantize,
      「もとの位置へ戻す」 sends unquantize (the selected notes, or all if none). Scale sends setMusicalScale.
      「長さをそろえる」 and 「ベロシティをまとめて変える」, when opened, give one 「まとめて変える行」 row (spec 2). Enter or the button sends matchLength / matchVelocity.
-     「ノートを加工する」 (round 13, W5) sends shapeNotes; its boxes follow the P3 rules.
-     Numbers in fields out of range are set to the nearest end and decided (B-68).
+     「ノートを加工する」 sends shapeNotes; its boxes follow the P3 rules.
+     Numbers in fields out of range are set to the nearest end and decided.
      On a drum track, the note is the drum piece name, and the scale is 「—」 with lock 「使えない」 (spec 3, mock R7-Drum). -->
 <script lang="ts">
   import { mapOf, meterAtOf } from "../../time/bars";
@@ -190,7 +190,7 @@
     ev.stopPropagation();
   }
 
-  // ---- 「割合」 「だんだん」 「ばらつき」 and 「次の音までのばす」 (P3) ----
+  // ---- 「割合」 「だんだん」 「ばらつき」 and 「次の音までのばす」 ----
 
   const toolUsable = $derived(editable && selected.length > 0);
   const toolDrafts = $state<Record<ToolField, string>>({
@@ -260,7 +260,7 @@
     const next = { ...q, ...change };
     send({ type: "setQuantize", ...next } satisfies Command);
   }
-  // Round 14 E1: 「型」. A built-in or a kept groove does not use the swing; only they have velocities to give.
+  // 「型」. A built-in or a kept groove does not use the swing; only they have velocities to give.
   const grooves = $derived(pr.grooves);
   const grooveUse = $derived(grooveUses(grooves));
   const shownClip = $derived(app.arrange.pianoRollClip);
@@ -272,7 +272,7 @@
   /** The row whose slider is being moved (the "moving" state of spec 2 "Parameter row"). */
   const moving = $state({ strength: false, swing: false });
 
-  // The key Q at the right end of 「かけなおす」 (B-73). Not shown if there is not enough width.
+  // The key Q at the right end of 「かけなおす」. Not shown if there is not enough width.
   let buttonsRow = $state<HTMLElement>();
   let quantizeKey = $state(true);
   let keyWidth = 0;

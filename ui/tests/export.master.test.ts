@@ -1,4 +1,4 @@
-// Round 13 P4: 「マスター」 of a 「トラックごと」 export in an audio format, 「通さない」 (at first) or 「通す」; the check's hint for
+// 「マスター」 of a 「トラックごと」 export in an audio format, 「通さない」 (at first) or 「通す」; the check's hint for
 // files that do not go through the master.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

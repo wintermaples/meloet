@@ -1,4 +1,4 @@
-// The fake's keyboard knobs (round 13 P5): LearnKnob, CancelKnobLearn and RemoveKnobTie as Rust does them. The fake has no
+// The fake's keyboard knobs: LearnKnob, CancelKnobLearn and RemoveKnobTie as Rust does them. The fake has no
 // keyboard, so no knob is ever turned: a scene puts its ties in place itself (fakeKnobTie).
 
 import type { FakeState } from "./fake";

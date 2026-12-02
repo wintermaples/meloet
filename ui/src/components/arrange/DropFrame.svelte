@@ -25,7 +25,7 @@
   let root = $state<HTMLElement>();
   const drop = $derived(current.state!.workspace.fileDrop);
 
-  /** Page place → where it goes inside the clip area. 「別々のトラックに」 makes a new track even over a vocal track (B-94-21). */
+  /** Page place → where it goes inside the clip area. 「別々のトラックに」 makes a new track even over a vocal track. */
   function targetAt(pageX: number, pageY: number, mode: DropMode): DropTarget {
     const r = root?.getBoundingClientRect();
     const x = Math.min(Math.max(pageX - (r?.left ?? 0), 0), view.width);
@@ -40,7 +40,7 @@
     if (!drop) fileDrag.at = null;
   });
 
-  /** Round 14 X3: a material of the shelf held over the arrange goes in a row as one audio file does, as long as it is (two bars when not known). */
+  /** A material of the shelf held over the arrange goes in a row as one audio file does, as long as it is (two bars when not known). */
   const materialFrame = $derived.by(() => {
     const at = materialDrag.at;
     if (materialDrag.material === null || !at || !root) return null;
@@ -59,7 +59,7 @@
     const seen = (root.closest("[data-gl-clip]") ?? root).getBoundingClientRect();
     if (at.x < seen.left || at.x >= seen.right || at.y < seen.top || at.y >= seen.bottom) return null;
     const audioTarget = targetAt(at.x, at.y, dropModeFor(drop.audio, at.x, window.innerWidth));
-    // Round 14 X1: a MIDI file goes on new keys tracks from the head of the bar (Rust floors the tick to it).
+    // A MIDI file goes on new keys tracks from the head of the bar (Rust floors the tick to it).
     const target = drop.audio === 0 ? midiDropTarget(map, audioTarget.tick, tracks.length) : audioTarget;
     const box = dropFrameBox(view, dims, target, tracks.length, 2 * perBar, tracksBottom);
     const name = drop.audio > 1 ? t("drop.frameMore", { file: drop.name, more: drop.audio - 1 }) : drop.name;

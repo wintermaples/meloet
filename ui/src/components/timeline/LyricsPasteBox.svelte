@@ -1,4 +1,4 @@
-<!-- The box of 「歌詞を貼る…」 (spec 3 V1, round 13): under the lyrics lane where it was right-clicked, a field for many lines. Each line that
+<!-- The box of 「歌詞を貼る…」 (spec 3 V1): under the lyrics lane where it was right-clicked, a field for many lines. Each line that
      is not empty goes one bar apart from the head of that bar, as one step (Rust splits the lines and keeps them; the reading on the status line
      counts them the same way). 「貼る」 or Mod Enter sends one intent; 「やめる」, Esc or a press outside closes it. The look of the arpeggio window. -->
 <script lang="ts">

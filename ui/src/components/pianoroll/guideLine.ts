@@ -1,4 +1,4 @@
-// The guide line for singing (round 14 R9): while the song plays or records, the pitch of what comes into the vocal track,
+// The guide line for singing: while the song plays or records, the pitch of what comes into the vocal track,
 // drawn in the note area where it was sung (the telemetry's `pitch` and `pitchAgoMs`, placed against the song as it was
 // heard then). Rust reads the pitch on its analysis thread (the tuner's); the screen only keeps the points of this pass. The
 // newest points, those in the newest one's column of the note area, are drawn on the small pianoRollLive canvas with each

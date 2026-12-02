@@ -15,7 +15,7 @@ export function dbNumber(db: number): string {
   return s === "-0.0" ? "0.0" : s.replace("-", MINUS);
 }
 
-/** A gain in dB with its sign and 1 decimal place ("+2.0", "0.0", "−3.1"; round 13 P3). */
+/** A gain in dB with its sign and 1 decimal place ("+2.0", "0.0", "−3.1"). */
 export function signedDb(db: number): string {
   const s = dbNumber(db);
   return s === "0.0" || s.startsWith(MINUS) ? s : `+${s}`;

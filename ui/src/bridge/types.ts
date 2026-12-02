@@ -103,14 +103,14 @@ export type { ScanStopReason } from "./generated/ScanStopReason";
 export type { ScanView } from "./generated/ScanView";
 export type { SelectMode } from "./generated/SelectMode";
 export type { SelectedInsert } from "./generated/SelectedInsert";
-// round 13 P2: the rows of 「何の音で下げるか」 (SelectedInsert.keyChoices).
+// The rows of 「何の音で下げるか」 (SelectedInsert.keyChoices).
 export type { KeyChoice } from "./generated/KeyChoice";
-// round 13 P1: folders (SongView.folders) and their names in the history band.
+// Folders (SongView.folders) and their names in the history band.
 export type { FolderView } from "./generated/FolderView";
 export type { FolderRef } from "./generated/FolderRef";
 /** At most this many folders in a song (`meloet_protocol::MAX_FOLDERS`). */
 export const MAX_FOLDERS = 16;
-// round 14 M1: where a track or a folder's bus goes, and how many returns a song can have (`meloet_protocol::MAX_RETURNS`).
+// Where a track or a folder's bus goes, and how many returns a song can have (`meloet_protocol::MAX_RETURNS`).
 export type { OutputRef } from "./generated/OutputRef";
 export type { OutputName } from "./generated/OutputName";
 export const MAX_RETURNS = 8;
@@ -176,7 +176,7 @@ export type { SelectedSound } from "./generated/SelectedSound";
 export type { TrackKindView } from "./generated/TrackKindView";
 export type { VocalInput } from "./generated/VocalInput";
 export type { VocalRecordingView } from "./generated/VocalRecordingView";
-// Round 14 R1: several tracks recorded at once.
+// Several tracks recorded at once.
 export type { KeysInView } from "./generated/KeysInView";
 export type { KeysRecordingView } from "./generated/KeysRecordingView";
 export type { VocalRef } from "./generated/VocalRef";
@@ -217,7 +217,7 @@ export type { PackFailure } from "./generated/PackFailure";
 export type { PackFetchView } from "./generated/PackFetchView";
 export type { SelectedClips } from "./generated/SelectedClips";
 export type { SoundsView } from "./generated/SoundsView";
-// Protocol 31 (round 12, wave 1): the metronome's settings, scales, notes of several starts, the loudness of an export, recent songs, new versions.
+// Protocol 31: the metronome's settings, scales, notes of several starts, the loudness of an export, recent songs, new versions.
 export type { ClickSound } from "./generated/ClickSound";
 export type { ClickWhen } from "./generated/ClickWhen";
 export type { ExportLoudness } from "./generated/ExportLoudness";
@@ -237,7 +237,7 @@ export {
   RECENT_SHOWN,
   SCALE_MODES,
 } from "./generated/round12";
-// Protocol 32 (round 12, wave 2): patterns, presets, playing with the PC keyboard, repeating clips, mp3.
+// Protocol 32: patterns, presets, playing with the PC keyboard, repeating clips, mp3.
 export type { PatternGroup } from "./generated/PatternGroup";
 export type { PatternSampleView } from "./generated/PatternSampleView";
 export type { PatternView } from "./generated/PatternView";
@@ -256,7 +256,7 @@ export {
   TYPED_KEYBOARD_ID,
 } from "./generated/round12wave2";
 export { FACTORY_PRESETS, type FactoryPreset } from "./generated/presets";
-// Protocol 33 (round 12, waves 3 and 4): the arpeggio, the knobs of a built-in sound, sections, keys made audio, the master's
+// Protocol 33: the arpeggio, the knobs of a built-in sound, sections, keys made audio, the master's
 // lane, 「いいとこ取り」, 「音程を寄せる」, the language.
 export type { Arp } from "./generated/Arp";
 export type { ArpRate } from "./generated/ArpRate";
@@ -272,11 +272,9 @@ export type { SoundKnobsView } from "./generated/SoundKnobsView";
 export type { TuneView } from "./generated/TuneView";
 export type { PitchFix } from "./generated/PitchFix";
 export type { PitchMethod } from "./generated/PitchMethod";
-// round 14 E2
 export type { AutoCurve } from "./generated/AutoCurve";
 export type { AutoShape } from "./generated/AutoShape";
 export type { CurveKind } from "./generated/CurveKind";
-// round 14 E3
 export type { OnsetsState } from "./generated/OnsetsState";
 export type { WarpMarkerView } from "./generated/WarpMarkerView";
 export type { WarpView } from "./generated/WarpView";
@@ -304,61 +302,60 @@ export {
   SOUND_KNOBS,
   TUNE_STRENGTH_MAX,
 } from "./generated/round12wave3";
-// Protocol 34 (round 12, the owner's answers of 2026-11-24): mute sets on the screen, and the step names of mute sets and
+// Protocol 34 (the owner's answers): mute sets on the screen, and the step names of mute sets and
 // of a batch of the AI link.
 export type { MuteSetView } from "./generated/MuteSetView";
 export { MUTE_SET_NAME_MAX, MUTE_SETS_MAX } from "./generated/muteSets";
-// Round 13 V1: the lyrics lane.
+// The lyrics lane.
 export type { LyricView } from "./generated/LyricView";
 export { LYRIC_CHARS_MAX, LYRIC_LAST_BARS } from "./generated/lyrics";
-// Round 13 V2: 「効果 ▾」 of a vocal track (what is heard through 「モニター」).
+// 「効果 ▾」 of a vocal track (what is heard through 「モニター」).
 export type { MonitorEffects } from "./generated/MonitorEffects";
 export { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./generated/r13V2";
-// Protocol 36 (the owner, 2026-11-24): MIDI export from the dialog 「書き出し」.
+// Protocol 36 (the owner): MIDI export from the dialog 「書き出し」.
 export type { ExportMidiProblem } from "./generated/ExportMidiProblem";
 export type { ExportMidiTrack } from "./generated/ExportMidiTrack";
 export type { ExportMidiTracks } from "./generated/ExportMidiTracks";
-// Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already.
+// Protocol 39 (the owner): the export dialog asks before it writes over files that are there already.
 export type { ExportReplace } from "./generated/ExportReplace";
-// Round 13 P4: 「マスター」 of a 「トラックごと」 export.
+// 「マスター」 of a 「トラックごと」 export.
 export type { ExportMaster } from "./generated/ExportMaster";
-// round 13 W5: 「ノートを加工する」 of the piano roll's right panel.
+// 「ノートを加工する」 of the piano roll's right panel.
 export type { NoteShape } from "./generated/NoteShape";
 export type { StrumFrom } from "./generated/StrumFrom";
-// Round 13 P11: plugins kept with their settings as favorites.
+// Plugins kept with their settings as favorites.
 export type { PluginFavoriteView } from "./generated/PluginFavoriteView";
 export type { PluginFavoritesView } from "./generated/PluginFavoritesView";
 export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./generated/pluginFavorites";
-// Round 13 P5: keyboard knobs.
+// Keyboard knobs.
 export type { KnobTarget } from "./generated/KnobTarget";
 export type { KnobTieName } from "./generated/KnobTieName";
 export type { KnobTieView } from "./generated/KnobTieView";
-// Round 13 V3: 「声の音 ▾」 of a vocal track's strip.
+// 「声の音 ▾」 of a vocal track's strip.
 export type { VoicePresetId } from "./generated/VoicePresetId";
 export type { VoicePresetView } from "./generated/VoicePresetView";
 export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./generated/voice";
-// Round 14 X1: the question about a MIDI file's tempo and time signature.
+// The question about a MIDI file's tempo and time signature.
 export type { MidiAskView } from "./generated/MidiAskView";
-// Round 14 M11: the box 「聞きくらべ」.
+// The box 「聞きくらべ」.
 export type { CompareView } from "./generated/CompareView";
-// round 14 M7
 export type { FreezeBlocked } from "./generated/FreezeBlocked";
 export type { FreezeState } from "./generated/FreezeState";
 export type { FreezeView } from "./generated/FreezeView";
 export type { StandInWhy } from "./generated/StandInWhy";
-// Round 14 K1: the section lane.
+// The section lane.
 export type { HeardPieceView } from "./generated/HeardPieceView";
 export type { SectionBoxView } from "./generated/SectionBoxView";
 export type { SectionJumpView } from "./generated/SectionJumpView";
 export type { SectionLaneView } from "./generated/SectionLaneView";
 export type { SectionsHeardView } from "./generated/SectionsHeardView";
 export { SECTION_ORDER_MAX } from "./generated/r14k1";
-// Round 14 X2: outside devices.
+// Outside devices.
 export type { MidiClockView } from "./generated/MidiClockView";
 export type { OutPortView } from "./generated/OutPortView";
 export type { OutsideView } from "./generated/OutsideView";
 export { OUTSIDE_EARLY_MAX_MS } from "./generated/r14x2";
-// Round 14 E7: the chord lane.
+// The chord lane.
 export type { ChordAt } from "./generated/ChordAt";
 export type { ChordLaneView } from "./generated/ChordLaneView";
 export type { ChordName } from "./generated/ChordName";
@@ -366,9 +363,9 @@ export type { ChordQuality } from "./generated/ChordQuality";
 export type { ChordView } from "./generated/ChordView";
 export type { KeyChangeView } from "./generated/KeyChangeView";
 export type { KeyName } from "./generated/KeyName";
-// Round 14 F2: the keys the person set in 「キーの一覧」.
+// The keys the person set in 「キーの一覧」.
 export type { Shortcut } from "./generated/Shortcut";
-// Round 14 X3: the materials of the shelf.
+// The materials of the shelf.
 export type { MaterialFolderView } from "./generated/MaterialFolderView";
 export type { MaterialKey } from "./generated/MaterialKey";
 export type { MaterialPickView } from "./generated/MaterialPickView";
@@ -377,44 +374,40 @@ export type { MaterialTrial } from "./generated/MaterialTrial";
 export type { MaterialView } from "./generated/MaterialView";
 export type { MaterialsView } from "./generated/MaterialsView";
 export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./generated/materials";
-// Round 14 R5: the volume line inside a vocal clip and 「大きさをそろえる」.
+// The volume line inside a vocal clip and 「大きさをそろえる」.
 export type { EvenLevelAsk } from "./generated/EvenLevelAsk";
 export type { LevelInto } from "./generated/LevelInto";
 export type { LevelPointView } from "./generated/LevelPointView";
 export type { LevelingView } from "./generated/LevelingView";
 export { LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN, LEVEL_STRENGTH_DEFAULT } from "./generated/r14r5";
-// Round 14 E4: sounds of the song's own audio.
+// Sounds of the song's own audio.
 export type { SamplerFormView } from "./generated/SamplerFormView";
 export type { SamplerKeysView } from "./generated/SamplerKeysView";
 export type { SamplerLayout } from "./generated/SamplerLayout";
 export type { SamplerView } from "./generated/SamplerView";
 export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./generated/sampler";
-// Round 14 M10
 export type { MixFrom } from "./generated/MixFrom";
 export type { MixListenView } from "./generated/MixListenView";
 export type { MixSnapshotView } from "./generated/MixSnapshotView";
-// Round 14: removing sounds added later.
+// Removing sounds added later.
 export type { AddedFileRef } from "./generated/AddedFileRef";
 export type { UnaddAskView } from "./generated/UnaddAskView";
 export type { UnaddView } from "./generated/UnaddView";
-// Round 14 F3: templates of tracks, effect chains and songs.
+// Templates of tracks, effect chains and songs.
 export type { TemplateFrom } from "./generated/TemplateFrom";
 export type { TemplateKind } from "./generated/TemplateKind";
 export type { TemplateView } from "./generated/TemplateView";
 export type { TemplatesView } from "./generated/TemplatesView";
 export { TEMPLATE_NAME_MAX } from "./generated/templates";
-// Round 14 E1
 export type { GrooveChoice } from "./generated/GrooveChoice";
 export type { GrooveRefused } from "./generated/GrooveRefused";
 export type { GrooveView } from "./generated/GrooveView";
 export type { GroovesView } from "./generated/GroovesView";
 /** The same number as `GROOVES_MAX` in crates/meloet-protocol/src/r14_e1.rs. */
 export const GROOVES_MAX = 32;
-// Round 14 E11
 export type { HabitCellView } from "./generated/HabitCellView";
 export type { HabitChartView } from "./generated/HabitChartView";
 export type { HabitView } from "./generated/HabitView";
-// Round 14 O2
 export type { PedalFixView } from "./generated/PedalFixView";
 export type { PedalMoveView } from "./generated/PedalMoveView";
 export type { PedalSpotKind } from "./generated/PedalSpotKind";
@@ -422,14 +415,13 @@ export type { PedalSpotView } from "./generated/PedalSpotView";
 export type { MixLevelState } from "./generated/MixLevelState";
 export type { MixLevelView } from "./generated/MixLevelView";
 export type { MixMatchOver } from "./generated/MixMatchOver";
-// Round 14 AI3
 export type { ProposalHeardView } from "./generated/ProposalHeardView";
 export type { ProposalPartKind } from "./generated/ProposalPartKind";
 export type { ProposalPartView } from "./generated/ProposalPartView";
 export type { ProposalView } from "./generated/ProposalView";
 export type { ProposalsView } from "./generated/ProposalsView";
 export { PROPOSALS_MAX } from "./generated/r14ai3";
-// Round 14 M12: the clash map.
+// The clash map.
 export type { ClashFix } from "./generated/ClashFix";
 export type { ClashPartnerView } from "./generated/ClashPartnerView";
 export type { ClashState } from "./generated/ClashState";
@@ -445,7 +437,7 @@ export {
   CLASH_SOME,
   CLASH_STRONG,
 } from "./generated/r14m12";
-// Round 14 N7: the AI help record.
+// The AI help record.
 export type { AiCounts } from "./generated/AiCounts";
 export type { AiHelpView } from "./generated/AiHelpView";
 export type { AiRecordTrack } from "./generated/AiRecordTrack";
@@ -453,7 +445,7 @@ export type { AiRecordView } from "./generated/AiRecordView";
 export type { AiValueGroup } from "./generated/AiValueGroup";
 export type { AiValueKind } from "./generated/AiValueKind";
 export { MADE_AI, MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED } from "./generated/r14n7";
-// Round 14 R9: the guide for singing and 「歌い直しリスト」.
+// The guide for singing and 「歌い直しリスト」.
 export type { GuideChoice } from "./generated/GuideChoice";
 export type { RetakeLate } from "./generated/RetakeLate";
 export type { RetakeOff } from "./generated/RetakeOff";
@@ -462,17 +454,17 @@ export type { RetakeState } from "./generated/RetakeState";
 export type { RetakeView } from "./generated/RetakeView";
 export type { SingGuideView } from "./generated/SingGuideView";
 export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./generated/r14r9";
-// Round 14 N1: the take table.
+// The take table.
 export type { TakeCell } from "./generated/TakeCell";
 export type { TakeColumn } from "./generated/TakeColumn";
 export type { TakeHeard } from "./generated/TakeHeard";
 export type { TakeRow } from "./generated/TakeRow";
 export type { TakeTableState } from "./generated/TakeTableState";
 export type { TakeTableView } from "./generated/TakeTableView";
-// Round 14 X6: SFZ files.
+// SFZ files.
 export type { SfzProblem } from "./generated/SfzProblem";
 export type { SfzView } from "./generated/SfzView";
-// Round 14 F5: macros made from the history.
+// Macros made from the history.
 export type { MacroNo } from "./generated/MacroNo";
 export type { MacroOn } from "./generated/MacroOn";
 export type { MacroView } from "./generated/MacroView";
@@ -482,7 +474,6 @@ export type { ReplayGoing } from "./generated/ReplayGoing";
 export type { ReplayModeView } from "./generated/ReplayModeView";
 export type { ReplayNote } from "./generated/ReplayNote";
 export type { ReplayView } from "./generated/ReplayView";
-// Round 14 E12
 export type { EarCopyView } from "./generated/EarCopyView";
 export type { EarFocus } from "./generated/EarFocus";
 export type { EarNoteView } from "./generated/EarNoteView";
@@ -494,7 +485,6 @@ export const EAR_SPEED_LEAST = 50;
 export const EAR_SPEED_MOST = 100;
 export const EAR_SPEED_START = 75;
 export const EAR_MOST_S = 30;
-// Round 14 AI4
 export type { AiPointView } from "./generated/AiPointView";
 /** The same number as `AI_NOTE_MAX` in crates/meloet-protocol/src/r14_ai4.rs. */
 export const AI_NOTE_MAX = 200;

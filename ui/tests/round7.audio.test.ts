@@ -71,7 +71,7 @@ describe("selected clip panel (spec 3 (93-4), mock F7-AudioEdit)", () => {
     expect(text(q('[data-test="clip-value-start"]'))).toBe("7. 1. 0000");
     expect(text(q('[data-test="clip-value-length"]'))).toBe("2. 0. 0000");
     expect(text(q('[data-test="clip-value-gainDb"]'))).toBe("−3.0 dB");
-    // the mock's 「前 0.120 ・ 後 0.000」 as 4-digit ticks (B-94-28).
+    // the mock's 「前 0.120 ・ 後 0.000」 as 4-digit ticks.
     expect(text(q('[data-test="clip-value-fade"]'))).toBe("前 0.0480 ・ 後 0.0000");
     const stretch = ["follow", "source-tempo", "pitch", "keepFormant"].map((k) => text(q(`[data-test="clip-${k}"]`)));
     expect(stretch).toEqual(["曲のテンポについていく オン", "この音のテンポ 96.00", "音の高さ +0 半音 0 セント", "声の感じを保つ オン"]);

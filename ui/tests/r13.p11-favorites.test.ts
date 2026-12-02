@@ -1,4 +1,4 @@
-// Round 13 P11: plugins kept with their settings as favorites (spec 3, "Rules added in round 13"). The name the small window starts
+// Plugins kept with their settings as favorites (spec 3). The name the small window starts
 // with, the rows and headings of the shelf's 「お気に入り」, choosing one, the right-click menus, the small window, and the fake.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

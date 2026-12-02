@@ -1,4 +1,4 @@
-<!-- The head side of the clash map (round 14 M12): 「▾ ぶつかり地図」 (pressing it closes the map) and what the map says. Once the song changed
+<!-- The head side of the clash map: 「▾ ぶつかり地図」 (pressing it closes the map) and what the map says. Once the song changed
      or the measuring failed, 「はかり直す」; after a change it stands alone (the head is narrow) and its tip says why. -->
 <script lang="ts">
   import type { ClashView } from "../../bridge";

@@ -1,4 +1,4 @@
-// Round 14 E1, grooves: the rows of 「型」, which rows of the quantize panel a choice leaves usable, the commands of the panel,
+// Grooves: the rows of 「型」, which rows of the quantize panel a choice leaves usable, the commands of the panel,
 // 「ノリの親にする」 of the track menu, the fake, the step names and the notices.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

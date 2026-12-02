@@ -1,6 +1,6 @@
 // What the shelf list shows (spec 2 "Instrument row (shelf)", "Plugin row in the shelf"; spec 3 (83, 85, 86-4, Y12)). Pure functions that do not know the DOM.
 // Order: built-in → added later (an SF2 file heading (instruments only) → a plugin kind heading). 「お気に入り」 puts the plugins kept with their
-// settings first, under their category headings (round 13 P11).
+// settings first, under their category headings.
 // Rows inside a folded heading are not made. Even with hundreds of rows, the screen draws only the visible part (Shelf.svelte).
 
 import { EFFECT_KINDS, GM_FAMILIES, PLUGIN_EFFECT_CATEGORIES, PLUGIN_INSTRUMENT_CATEGORIES } from "../bridge/types";
@@ -25,7 +25,7 @@ import { rowHasKey, sameEffect, sameSound } from "./sounds";
 
 export type ShelfList = "instruments" | "effects";
 
-/** The id of the heading of the SFZ files (round 14 X6). */
+/** The id of the heading of the SFZ files. */
 export const SFZ_HEADING = "z:sfz";
 
 /** The shelf look that only the screen keeps (shelfUi in tracks.svelte.ts). */
@@ -59,9 +59,9 @@ export interface ShelfRow {
    * No star, no ▶, no audition. It cannot be chosen (↑ ↓ skip it too).
    */
   notYet?: "fetching" | "waiting";
-  /** A plugin kept with its settings (round 13 P11): no star, no ▶. One this PC does not have cannot be chosen (↑ ↓ skip it too). */
+  /** A plugin kept with its settings: no star, no ▶. One this PC does not have cannot be chosen (↑ ↓ skip it too). */
   favorite?: PluginFavoriteView;
-  /** An SFZ file (round 14 X6): 「キット」 and 「読めない書き方 3」 on the right. */
+  /** An SFZ file: 「キット」 and 「読めない書き方 3」 on the right. */
   sfz?: SfzView;
 }
 
@@ -77,13 +77,13 @@ export interface ShelfHeading {
   sf2: boolean;
   /** A category heading of the plugins kept with their settings: its name, null for 「カテゴリなし」. */
   category?: string | null;
-  /** Round 14: the heading of an added file (its right-click menu has 「（名前）を外す」). */
+  /** The heading of an added file (its right-click menu has 「（名前）を外す」). */
   added?: AddedFileRef;
-  /** The heading of the SFZ files (round 14 X6): 「SFZ を足す…」 on its right. Shown with none added too. */
+  /** The heading of the SFZ files: 「SFZ を足す…」 on its right. Shown with none added too. */
   addSfz?: boolean;
 }
 
-/** The 「あとから入れたもの ・ 1」 row, (round 14 E4) 「この曲の音色 ・ 2」 and (round 14 X2) 「外の機械 ・ 1」. */
+/** The 「あとから入れたもの ・ 1」 row, 「この曲の音色 ・ 2」 and 「外の機械 ・ 1」. */
 export interface ShelfSection {
   kind: "section";
   id: "section:added" | "section:song" | "section:outside";
@@ -190,7 +190,7 @@ export function rowIs(row: ShelfRow, sound: SoundRef | null | undefined, effect?
   return false;
 }
 
-/** The shelf list. fetching: the presets being fetched now (the 「取ってきています」 rows). outs: the ports of the PC's MIDI (round 14 X2). */
+/** The shelf list. fetching: the presets being fetched now (the 「取ってきています」 rows). outs: the ports of the PC's MIDI. */
 export function shelfModel(
   list: ShelfList,
   shelf: ShelfView,
@@ -352,7 +352,7 @@ export function shelfModel(
     if (folded) continue;
     for (const f of families) group({ id: `ff:${f.family}:${file.file}`, label: f.familyName, depth: 1, sf2: false }, f.items, f.total);
   }
-  // Round 14 X6: one heading for the SFZ files, a row for each; with none, the heading alone for its button, but in the
+  // One heading for the SFZ files, a row for each; with none, the heading alone for its button, but in the
   // plain form (nothing added later), which stays as it was.
   if (list === "instruments") {
     addedTotal += sfz.length;
@@ -400,7 +400,7 @@ export function shelfModel(
   entries.push({ kind: "section", id: "section:added", label: t("shelf.sectionCount", { name: t("shelf.added"), count: count(addedShown, addedTotal) }) });
   entries.push(...addedEntries);
 
-  // ---- Round 14 E4: the song's own sounds, last; they have no star ----
+  // ---- The song's own sounds, last; they have no star ----
   if (list === "instruments") {
     const all = shelf.samplers ?? [];
     const items = all
@@ -418,7 +418,7 @@ export function shelfModel(
     }
   }
 
-  // ---- Round 14 X2: the outside devices, while the PC has a port to send to; no star ----
+  // ---- The outside devices, while the PC has a port to send to; no star ----
   if (list === "instruments" && outs.length > 0) {
     const items = outs
       .filter((p) => !look.favoritesOnly && (!searching || hit(p.name) || hit(p.portName)))

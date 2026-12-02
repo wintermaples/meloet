@@ -1,4 +1,4 @@
-// R1 「さっきのを残す」: the button right of 「重ねる」, Shift R, the row of the play menu, the status line, the fake's answer.
+// 「さっきのを残す」: the button right of 「重ねる」, Shift R, the row of the play menu, the status line, the fake's answer.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
@@ -40,7 +40,7 @@ function show(component: Component<any>, state: AppState): void {
   flushSync();
 }
 
-describe("the wording of R1", () => {
+describe("the wording of 「さっきのを残す」", () => {
   it("is the spec's", () => {
     expect(t("transport.keepPlayed")).toBe("さっきのを残す");
     expect(t("menu.keepPlayed")).toBe("さっきの演奏を残す");
@@ -64,7 +64,7 @@ describe("Shift R", () => {
     expect(keyCommand({ kind: "keepPlayed" }, s, depsOf(s, []))).toEqual({ type: "keepPlayed" });
   });
 
-  it("is in the key list under 「再生と録音」's group, and no longer among the keys to come", () => {
+  it("is in the key list under 「再生と録音」's group, and not among the keys to come", () => {
     expect(ACTION_ROWS.keepPlayed).toHaveLength(1);
     const play = keyListGroups(keyNames("other")).find((g) => g.group === "play")!;
     const rows = play.rows.filter((r) => r.label === "さっきのを残す");
@@ -77,7 +77,7 @@ describe("the button in the top band", () => {
 
   it("is right of 「重ねる」, disabled while there is nothing to keep, and sends nothing then", () => {
     show(Transport, scene("nothingToKeep"));
-    // 「弾き直し」 (round 14 N2) sits between them, next to 「重ねる」.
+    // 「弾き直し」 sits between them, next to 「重ねる」.
     expect(button().previousElementSibling?.getAttribute("data-test")).toBe("transport-replay");
     expect(button().previousElementSibling?.previousElementSibling?.getAttribute("data-test")).toBe("transport-overdub");
     expect(button().textContent?.trim()).toBe("さっきのを残す");

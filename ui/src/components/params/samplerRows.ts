@@ -1,4 +1,4 @@
-// The rows of a sound of the song's audio on every key (round 14 E4; SamplerPanel.svelte). Pure functions that do not know the DOM.
+// The rows of a sound of the song's audio on every key (SamplerPanel.svelte). Pure functions that do not know the DOM.
 // The values are the song's (frames of the piece, ms, percent, a key); Rust brings what is sent into the piece
 // (`KeysForm::tidied`), so the screen only keeps each bar inside its own range.
 

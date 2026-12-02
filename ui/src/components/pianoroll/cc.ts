@@ -1,4 +1,4 @@
-// CC lanes (the band table in spec 3 and the CC lanes in "Rules for round 3 (piano roll and clips)", mock R3-Lanes). Does not know the DOM.
+// CC lanes (the band table in spec 3 and its CC lane rules, mock R3-Lanes). Does not know the DOM.
 // A point is named by its index among the take's controls (in tick order). Each lane picks only the points of its kind.
 // Pressing with the draw tool adds a point; the select tool moves or boxes; the erase tool removes by pressing or tracing. Only one intent is sent on release.
 // y is CSS px from the top edge of the lane; x is the same horizontal coordinate as the note area.

@@ -1,4 +1,4 @@
-// Protocol 31 (round 12, wave 1): the shapes only. The behaviour comes with each feature; here the fake takes the new intents and changes nothing.
+// Protocol 31: the shapes only. The behaviour comes with each feature; here the fake takes the new intents and changes nothing.
 import { describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import {

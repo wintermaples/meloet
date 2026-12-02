@@ -1,5 +1,5 @@
-// Screen: the export dialog asks before it writes over files that are there already (protocol 39; the owner,
-// 2026-11-25): the question in rec in the place of the check, 「このまま書き出す」, 「やめる」 and the keys.
+// Screen: the export dialog asks before it writes over files that are there already (protocol 39; the owner):
+// the question in rec in the place of the check, 「このまま書き出す」, 「やめる」 and the keys.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";

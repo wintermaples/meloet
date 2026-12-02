@@ -1,4 +1,4 @@
-// Keys set in 「キーの一覧」 (round 14 F2): how keys are written, which keys are free, what a set key does, the menus, the command
+// Keys set in 「キーの一覧」: how keys are written, which keys are free, what a set key does, the menus, the command
 // palette, the dialog and the fake.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-// Round 14 E12, the ear-copy desk (docs/architecture.md 27-32): the notes found in the picture and under the pointer, the note a press
+// The ear-copy desk (docs/architecture.md 27-32): the notes found in the picture and under the pointer, the note a press
 // writes, the line while the part is heard, the row and its intents, the fake, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

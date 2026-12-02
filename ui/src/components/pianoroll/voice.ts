@@ -1,10 +1,10 @@
-// 「音程を直す」 in the piano roll (round 13, V5): the voice of a vocal clip laid on the song's ticks and the key rows,
+// 「音程を直す」 in the piano roll: the voice of a vocal clip laid on the song's ticks and the key rows,
 // and the mouse over its blobs. Does not know the DOM.
 // A blob is chosen like a note (click, Shift, a box). Dragging the chosen blobs up or down puts each on its nearest key
 // and moves it by rows of a semitone (with Shift, steps of 1 cent are added to each); while moving only the look
 // changes, and one intent is sent on release. Esc goes back to before moving. Which blobs are chosen is the screen's
 // own (they are named by the file frame they start at, which stays the same through every fix).
-// Round 14 R4: the blobs also move left and right. A blob is heard where the take's warp markers put it (`atOf`); a drag
+// The blobs also move left and right. A blob is heard where the take's warp markers put it (`atOf`); a drag
 // to the side (or of an edge of a blob) makes markers with the arithmetic of voiceTime.ts, the screen draws the voice with
 // them while the drag is held, and one `moveVoiceBlobs` is sent on release. Without Shift the dragged head (or end) goes
 // to the lines of the grid, with Shift anywhere. Which way a drag goes is decided when it leaves the press: further to
@@ -117,7 +117,7 @@ export function layoutVoice(voice: Voice, clip: ClipView, song: TempoMap, marker
   };
 }
 
-// ---- A drag in time (round 14 R4) ----
+// ---- A drag in time ----
 
 /** What a drag in time does now: the markers the voice is drawn with, and how far the held edge went. */
 export interface TimeMove {

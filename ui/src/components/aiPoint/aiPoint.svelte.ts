@@ -1,4 +1,4 @@
-// Round 14 AI4 on the screen: 「AI に見せる…」 opens a one-field box for a short note; Enter sends `pointForAi`, and core keeps
+// 「AI に見せる…」 opens a one-field box for a short note; Enter sends `pointForAi`, and core keeps
 // what is selected then for the AI link (`get_pointed`). The screen keeps only whether the box is open. No step.
 
 import { AI_NOTE_MAX, type AppState, type Command } from "../../bridge";

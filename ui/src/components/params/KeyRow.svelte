@@ -1,4 +1,4 @@
-<!-- 「何の音で下げるか」 at the head of the parameters of a compressor or a gate on a track (spec 3, round 13 P2). The row has the height and
+<!-- 「何の音で下げるか」 at the head of the parameters of a compressor or a gate on a track (spec 3). The row has the height and
      the name column of a parameter row; its button says what the effect hears (「このトラック」, or the track by number and name) and opens
      the list: 「このトラック」 and every other track in the order of the tracks. A track whose sound comes from this one is disabled (Rust says
      which: SelectedInsert.keyChoices). Choosing sends SetKey, one step; not while counting in or recording, as Rust. -->

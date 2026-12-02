@@ -1,4 +1,4 @@
-// The fake's part of round 14 X3, the materials of the shelf. The fake reads no folder and plays nothing: two made-up folders as
+// The fake's part of the materials of the shelf. The fake reads no folder and plays nothing: two made-up folders as
 // the proposal card's picture has them; choosing a row only marks it as sounding, a star and taking a folder off change the list,
 // and placing says on the status line what Rust would have put in (no clip is made here).
 import type { FakeState } from "./fake";

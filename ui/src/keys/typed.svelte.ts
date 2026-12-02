@@ -1,7 +1,7 @@
-// R2 「キーで弾く」: while it is on, the PC keyboard plays notes. Keys by their place (KeyboardEvent.code), so the
+// 「キーで弾く」: while it is on, the PC keyboard plays notes. Keys by their place (KeyboardEvent.code), so the
 // layout and the input method's letters do not matter: white keys A S D F G H J K L ; are C D E F G A B C D E, black
 // keys W E are C# D#, T Y U are F# G# A#, O P are C# D# above. Z and X lower and raise the octave of A (C0 to C7, C3 at
-// first; kept while meloet runs). Letters and digits without a modifier are not shortcuts meanwhile (spec R2).
+// first; kept while meloet runs). Letters and digits without a modifier are not shortcuts meanwhile.
 // Does not know Tauri: the keys go out through `post`, which does not wait for Rust.
 
 import type { Command } from "../bridge";

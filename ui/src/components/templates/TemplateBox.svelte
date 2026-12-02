@@ -1,4 +1,4 @@
-<!-- Round 14 F3: the name box of 「雛形として残す…」 (a track's, the song's) and of 「エフェクトの並びを残す…」 (a strip's), where the menu was
+<!-- The name box of 「雛形として残す…」 (a track's, the song's) and of 「エフェクトの並びを残す…」 (a strip's), where the menu was
      opened (under the menu bar for the 「ファイル」 menu). The look of the one-field boxes (the mute set name box): the field starts with the
      track's, the strip's or the song's name, selected. Enter keeps (`keepTemplate`); Esc or leaving the field closes it without sending.
      Only one in App. -->

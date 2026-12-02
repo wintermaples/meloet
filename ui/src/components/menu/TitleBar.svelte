@@ -1,4 +1,4 @@
-<!-- The window's title bar (B-106): a row size.menubar high with what the caller puts at the left (the menu bar's names),
+<!-- The window's title bar: a row size.menubar high with what the caller puts at the left (the menu bar's names),
      the title in the empty part, which moves the window (a double press maximizes it or puts it back), and the window's
      buttons at the right end. The same text is the window's own title (the task bar, the desktop's window list).
      With `quit`, 「閉じる」 ends meloet without the core (the screen shown when the core cannot be reached). -->

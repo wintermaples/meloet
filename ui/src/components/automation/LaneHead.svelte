@@ -25,7 +25,7 @@
   const armed = $derived(hasLaneRef(automation.armed, track.id, lane.target));
   const writing = $derived(automation.writing.some((w) => isOnTrack(w.lane, track.id) && JSON.stringify(w.lane.target) === JSON.stringify(lane.target)));
   const title = $derived(termParts(t("lane.title", { target: laneNameText(lane.name) }), "オートメーション"));
-  /** The master's row says whose it is in place of 「オートメーション」 (round 12 M5). */
+  /** The master's row says whose it is in place of 「オートメーション」. */
   const ofMaster = $derived(track.id === MASTER_HOME);
 
   /** A value set by a step of a built-in effect is known only while the params panel shows that slot. */

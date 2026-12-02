@@ -1,4 +1,4 @@
-// The fake's part of round 14 N1, the take table. The fake cuts and measures nothing: a table comes from a scene
+// The fake's part of the take table. The fake cuts and measures nothing: a table comes from a scene
 // (`fakeTakeTables`, by clip) and stays as it was set, but for the take each row plays, which follows the clip's comp as
 // Rust's `take_over` does. A cell heard is only marked; the fake does not play. None of it is a step.
 

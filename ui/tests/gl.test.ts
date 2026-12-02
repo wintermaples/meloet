@@ -459,7 +459,7 @@ describe("rect lists", () => {
     paintArrangeGrid(none, { x0: 0, y0: 0, x1: 100, y1: 10 }, 0, 0);
     expect(none.rectCount).toBe(0);
   });
-  it("when beat lines are drawn too (B-61): bars line.bar, beats line.beat (split the same way as the piano roll)", () => {
+  it("when beat lines are drawn too: bars line.bar, beats line.beat (split the same way as the piano roll)", () => {
     const b = batch();
     b.clip(0, 0, 300, 10);
     paintArrangeGrid(b, { x0: 0, y0: 0, x1: 300, y1: 10 }, 0, 128, 4);

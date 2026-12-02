@@ -1,4 +1,4 @@
-// Protocol 39 (bug sweep, 2026-11-25): right after 「戻さない」, the song dialog asks whether the recovery file goes too.
+// Protocol 39: right after 「戻さない」, the song dialog asks whether the recovery file goes too.
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type AppState, type Command, type SongDialogView } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../src/bridge/fake";

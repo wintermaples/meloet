@@ -7,7 +7,7 @@
      that cannot open its window yet, or has none, a text above the list. Two lines when nothing is chosen (86-5).
      Built-in sounds and SF2 sounds (`sound` of SelectedParams; spec 3 92-1 and 19-A, mock F7-Answers92): the name and
      「最初から入っている」 (the 「SF2」 mark for SF2), 「この音色には、動かせるパラメータがありません。」, in gray.8
-     「音量とパンはミキサーで、音色を変えるには入れかえます。」, and the button 「音源を入れかえる…」. From round 12 (E3) a sound that
+     「音量とパンはミキサーで、音色を変えるには入れかえます。」, and the button 「音源を入れかえる…」. A sound that
      comes with meloet has the four rows of its knobs in place of the two texts (SoundKnobList); the button stays under them.
      An audio clip (`clip` of SelectedParams): the chosen clip panel (ClipPanel). Two or more audio clips (`clips` of ParamsView):
      the panel that changes them together (ClipsPanel). -->
@@ -43,18 +43,18 @@
   const insert = $derived(selectedInsert(app.params));
   const pluginView = $derived(plugin ? pluginAt(app.song, plugin.slot) : null);
   const sound = $derived(app.params.selected?.kind === "sound" ? app.params.selected : null);
-  /** Round 14 E4: the sound of the song's audio of the selected instrument, as the song has it. */
+  /** The sound of the song's audio of the selected instrument, as the song has it. */
   const sampler = $derived.by(() => {
     const s = sound && app.song.tracks.find((tr) => tr.id === sound.track)?.sound;
     return s?.kind === "sampler" ? s : null;
   });
-  /** Round 14 X6: what the selected SFZ file has and meloet does not read. */
+  /** What the selected SFZ file has and meloet does not read. */
   const sfzSkipped = $derived.by(() => {
     const s = sound?.sound;
     const view = s?.kind === "sfz" ? app.library.sfz.find((f) => f.file === s.file) : undefined;
     return view ? sfzSkippedTip(view) : null;
   });
-  /** Round 14 X2: the outside device of the selected instrument, as the song has it. */
+  /** The outside device of the selected instrument, as the song has it. */
   const outside = $derived.by(() => {
     const s = sound && app.song.tracks.find((tr) => tr.id === sound.track)?.sound;
     return s?.kind === "outside" ? s : null;

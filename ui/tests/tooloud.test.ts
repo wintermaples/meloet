@@ -1,4 +1,4 @@
-// 「音が大きすぎます」 (round 12, M2): the status line with 「全部のトラックを N dB 下げる」 and 「閉じる」, and the fake's
+// 「音が大きすぎます」: the status line with 「全部のトラックを N dB 下げる」 and 「閉じる」, and the fake's
 // copy of the core's intents.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

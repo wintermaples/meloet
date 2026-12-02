@@ -368,7 +368,7 @@ describe("fake scene pianoRoll", () => {
   });
 });
 
-describe("CC drags: the take of the press, and while recording (UI-ROLL-003, UI-ROLL-008)", () => {
+describe("CC drags: the take of the press, and while recording", () => {
   const none = { shift: false, alt: false, mod: false };
   let sent: Command[];
   let tool: Tool;

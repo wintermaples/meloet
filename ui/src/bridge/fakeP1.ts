@@ -1,4 +1,4 @@
-// Round 13 P1 for the fake: folders, by Rust's rules (`crates/meloet-model/src/folders.rs`, `crates/meloet-core/src/play/folders.rs`).
+// For the fake: folders, by Rust's rules (`crates/meloet-model/src/folders.rs`, `crates/meloet-core/src/play/folders.rs`).
 // Each change of the song is one step and none happens while counting in or recording, but for the M of a folder (as a return's);
 // folding and solo are no steps. The fake has no undo, does not check that a drop lands next to the folder, and does not mute its tracks.
 

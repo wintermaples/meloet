@@ -1,4 +1,4 @@
-// The fake's part of round 14 X4, 「ほかのソフトへ渡す」: the export dialog with 「範囲」 at the hand-off. Rust's rules are in
+// The fake's part of 「ほかのソフトへ渡す」: the export dialog with 「範囲」 at the hand-off. Rust's rules are in
 // crates/meloet-core/src/export.rs; here only what the pictures and the tests need: wav, every track, and a new folder named after the
 // song beside where the other ranges write.
 import type { ExportDialogView, SongView } from "./types";

@@ -1,4 +1,4 @@
-// A plugin instrument that names its keys (LV2 midnam; the owner, 2026-11-25) gets the drum piano roll as an SF2 kit does:
+// A plugin instrument that names its keys (LV2 midnam; the owner) gets the drum piano roll as an SF2 kit does:
 // its named keys as rows (TrackView.drumKeys), named as the plugin names them. Without names, the normal piano roll.
 // The names may come in a later state (DrumGizmo names its keys after its kit has loaded), and may go away.
 import { flushSync, mount, unmount, type Component } from "svelte";

@@ -1,4 +1,4 @@
-// 「ペダルのにごり取り」 (round 14 O2): which spots the box shows, their words, the frames on the sustain lane and the
+// 「ペダルのにごり取り」: which spots the box shows, their words, the frames on the sustain lane and the
 // command of 「直す」. Pure functions; Rust finds the spots and works out where the pedal goes (`PianoRollView.pedal`).
 
 import type { Command, PedalFixView, PedalSpotView } from "../../bridge";

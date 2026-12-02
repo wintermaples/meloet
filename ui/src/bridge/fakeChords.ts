@@ -1,4 +1,4 @@
-// The fake's side of round 14 E7, the chord lane: chords and key changes as Rust keeps them (each change one step with its history row,
+// The fake's side of the chord lane: chords and key changes as Rust keeps them (each change one step with its history row,
 // refused while counting in or recording), 「表示 ▸ コードの帯」, and what the layout says of the lane. The fake has no undo, does not read
 // chords from notes, and does not move the notes of the tracks that follow the chords.
 

@@ -1,4 +1,4 @@
-// Round 12 P1: the 9 kinds of scale. The screen's table against Rust's, the row colors (only with scale lock, user),
+// The 9 kinds of scale. The screen's table against Rust's, the row colors (only with scale lock, user),
 // the chords of the key (5- and 6-note scales list their parent's), names, and the toolbar and right panel.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-<!-- The settings of an outside device (round 14 X2), under the name rows of ParamsPanel: the port (gray.8 with 「（つながっていません）」
+<!-- The settings of an outside device, under the name rows of ParamsPanel: the port (gray.8 with 「（つながっていません）」
      while it is not there; the song keeps it), 「チャンネル」 1–16 and 「早めに出す」 0–500 ms (typed with NumberField; one step
      「外の機械の設定を変える」 each), 「外の音を録る準備」 (the first of the two steps of recording the device's sound back; R is the second),
      and that its sound is not in an export or a freeze. Nothing while counting in or recording. -->

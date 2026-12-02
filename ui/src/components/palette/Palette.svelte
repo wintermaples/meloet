@@ -1,4 +1,4 @@
-<!-- The command palette (round 14 F1). Mod Shift P opens a box under the menu bar, at the middle; typing lists the operations
+<!-- The command palette. Mod Shift P opens a box under the menu bar, at the middle; typing lists the operations
      whose name has it (operations.ts) with their keys, and the tracks and markers to jump to. ↑ ↓ move, Enter runs the row,
      Esc or a press outside closes. Rows that cannot be used now are shown in the disabled form of the List and do not run.
      The rows are those of the List (spec 2), the box that of the key list's search bar. -->

@@ -1,4 +1,4 @@
-// 「いいとこ取り」 of a vocal clip (round 12, A8): the pieces of a comp and the shape of its band under the track.
+// 「いいとこ取り」 of a vocal clip: the pieces of a comp and the shape of its band under the track.
 // Pure functions that know neither the DOM nor WebGL. A piece is `{ from, take }`: from `from` (ticks from the clip's
 // start) to the next piece's `from`, the take with that id sounds. The rules of a list of pieces are Rust's
 // (`meloet_model::comp_is_valid`): the first at 0, in the order of `from`, inside the clip, no two in a row of one take.

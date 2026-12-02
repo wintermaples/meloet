@@ -1,4 +1,4 @@
-// Round 13 P11 for the fake: plugins kept with their settings as favorites, as Rust's `play/plugin_favorites.rs` and
+// For the fake: plugins kept with their settings as favorites, as Rust's `play/plugin_favorites.rs` and
 // `crates/meloet-core/src/plugin_favorites.rs` keep them (the fake keeps them for as long as the page lives, with no state:
 // it has no plugins). None of the intents is a step.
 
@@ -59,7 +59,7 @@ export function forgetPickedFavorite(command: Command, shelf: ShelfView): void {
   if (picks.includes(command.type)) shelf.pickedFavorite = null;
 }
 
-/** The six intents of P11. null: not one of them. */
+/** The six intents of plugin favorites. null: not one of them. */
 export function reduceP11(state: FakeState, command: Command): Change[] | null {
   let view = state.library.favorites;
   let notice: StatusMessage | null = null;

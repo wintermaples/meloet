@@ -1,4 +1,4 @@
-<!-- 「声の音 ▾」 above the inserts of a vocal track's strip, and 「強さ」 under it while a preset is chosen (round 13 V3, spec 3).
+<!-- 「声の音 ▾」 above the inserts of a vocal track's strip, and 「強さ」 under it while a preset is chosen (spec 3).
      The button opens the list 「なし」, 「くっきり」 … under it (the chosen one checked); a row is one step. With a preset chosen the button
      has the look of Button "on" and reads its name, 「くっきり（変えてあります）」 after a hand change; a name that does not fit ends with 「…」
      and shows whole on hover.

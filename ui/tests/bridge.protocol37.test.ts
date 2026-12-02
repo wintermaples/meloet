@@ -1,4 +1,4 @@
-// Protocol 37 (the owner, 2026-11-25): the keys a plugin instrument names (TrackView.keyNames), and its drum rows (drumKeys).
+// Protocol 37 (the owner): the keys a plugin instrument names (TrackView.keyNames), and its drum rows (drumKeys).
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type PluginKeyName, type TrackView } from "../src/bridge";
 import { fakeScene } from "../src/bridge/fake";

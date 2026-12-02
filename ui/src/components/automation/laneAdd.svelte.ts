@@ -1,4 +1,4 @@
-// The list to add a lane (spec 3 (92-5, 20-A), (94-9, 36-B)): gain, pan, mute, send A, send B (and the sends to the returns added since, round 14 M1) / effect parameters….
+// The list to add a lane (spec 3 (92-5, 20-A), (94-9, 36-B)): gain, pan, mute, send A, send B (and the sends to the returns added since) / effect parameters….
 // The 「＋ 帯を足す ▾」 row below the heading and the 「帯」 button in the head (mock F8-FirstLane) open the same list.
 // Lanes already added have a choice mark. Pressing a row sends AddLane (if the added lane is folded, the core opens it). 「エフェクトのパラメータ…」
 // opens the list in the params panel on the right (a lane is added with the mark on the right of a row there).

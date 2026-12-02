@@ -1,4 +1,4 @@
-// Round 14 X3: a material of the shelf held and moved over the arrange. Only the screen moves while it is held: the arrange shows the
+// A material of the shelf held and moved over the arrange. Only the screen moves while it is held: the arrange shows the
 // gray.7 frame where it would go (arrange/DropFrame.svelte); letting go over the clip area sends one PlaceMaterial, letting go
 // elsewhere or Esc (the front of the Esc order, `onDragCancel`) puts nothing.
 

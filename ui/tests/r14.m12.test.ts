@@ -1,4 +1,4 @@
-// Round 14 M12, the clash map: the cells of the strip, where a press lands, what a cell says and its menu, the head, the row of the track
+// The clash map: the cells of the strip, where a press lands, what a cell says and its menu, the head, the row of the track
 // menu, the rows of the arrange with the strip, and the fake.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

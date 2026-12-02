@@ -51,7 +51,7 @@ const withDialog = (name: string, over: Partial<ExportDialogView>): FakeState =>
   return s;
 };
 
-describe("text parts (B-94-75)", () => {
+describe("text parts", () => {
   it("the peak: 1 decimal place, + above 0 dB, −∞ when there is no sound", () => {
     expect([peakNumber(-0.6), peakNumber(1.44), peakNumber(0.01), peakNumber(null), peakNumber(-200)]).toEqual(["−0.6", "+1.4", "0.0", "−∞", "−∞"]);
   });
@@ -76,7 +76,7 @@ describe("export dialog (mock F7-Export, spec 3 (34-B))", () => {
   it("F7-Export: 3 ranges, formats wav, flac, mp3 and MIDI, where to save, the check, folded 「くわしく」, cancel and export", () => {
     show(ExportDialog, scene("exportDialog"));
     expect(text(q(".head"))).toBe("書き出し 閉じるEsc");
-    // Round 14 X4: the fourth range.
+    // The fourth range.
     expect(qa('[data-test^="export-range-"]').map(text)).toEqual(["曲ぜんぶ", "ループ 5〜9", "トラックごと", "ほかのソフトへ渡す", "箱に詰める"]);
     expect(q('[data-test="export-range-song"]')!.classList.contains("on")).toBe(true);
     expect(text(q('[data-test="export-span"]'))).toBe("曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで");
@@ -244,7 +244,7 @@ describe("keys (spec 4, Esc order in spec 3)", () => {
     expect(key(s, { key: "Escape" })).toEqual([{ type: "closeExport" }]);
   });
 
-  it("opens with Mod Shift E. Not sent while recording, during count-in, while exporting, or when already open (B-94-74)", () => {
+  it("opens with Mod Shift E. Not sent while recording, during count-in, while exporting, or when already open", () => {
     const modShiftE = { key: "E", code: "KeyE", ctrlKey: true, shiftKey: true };
     expect(key(scene("tracks6"), modShiftE)).toEqual([{ type: "openExport" }]);
     for (const st of ["recording", "countIn"] as const) {

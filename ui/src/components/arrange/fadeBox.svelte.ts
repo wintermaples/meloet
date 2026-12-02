@@ -1,4 +1,4 @@
-// The box of 「曲の終わりにフェードアウトをつける…」 (round 12 M5): whether it is open belongs to the screen only; Enter
+// The box of 「曲の終わりにフェードアウトをつける…」: whether it is open belongs to the screen only; Enter
 // sends one addFadeOut. Opened from 「編集」; arrange/FadeBox.svelte draws it on the bar ruler at the song's end.
 
 export const fadeBox = $state({ open: false });

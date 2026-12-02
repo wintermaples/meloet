@@ -1,4 +1,4 @@
-// Round 14 F3: templates of tracks, effect chains and songs (spec 3, "Rules added in round 14"). The menu rows, the chain rows of an
+// Templates of tracks, effect chains and songs (spec 3). The menu rows, the chain rows of an
 // insert slot, the name box, and the fake.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

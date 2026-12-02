@@ -309,7 +309,7 @@ describe("status line (piano roll where there is no clip, mock F-PREmpty)", () =
     expect(left()).toBe("ほかのクリップと重なるので、貼りつけませんでした。");
   });
 
-  it("could not write outside the clip (B-82)", () => {
+  it("could not write outside the clip", () => {
     empty((s) => (s.status.message = { id: "notesNotWritten" }));
     show(StatusLine);
     expect(left()).toBe("ほかのクリップと重なるので、書けませんでした。");
@@ -372,7 +372,7 @@ describe("typing values in the note list (mock R3-Lanes)", () => {
     expect(field()!.value).toBe("あ");
   });
 
-  it("a value out of range (200) is not broken; it becomes 127 and is decided, then clampValue (B-68)", async () => {
+  it("a value out of range (200) is not broken; it becomes 127 and is decided, then clampValue", async () => {
     const { take } = await scene("pianoRoll");
     show(NoteListPanel);
     double(4, "velocity");
@@ -387,7 +387,7 @@ describe("typing values in the note list (mock R3-Lanes)", () => {
     ]);
   });
 
-  it("position: outside the clip gives the clip range text; outside only by beats gives the beat range (B-68)", async () => {
+  it("position: outside the clip gives the clip range text; outside only by beats gives the beat range", async () => {
     const { take } = await scene("pianoRoll");
     show(NoteListPanel);
     double(0, "position");
@@ -662,14 +662,14 @@ describe("status line: quantized, typed an unusable value", () => {
     expect(left()).toBe("音は C-1〜G9 です。もとの C4 のままです。");
   });
 
-  it("typed something unreadable in the play position field (B-61, does not use the range text form)", async () => {
+  it("typed something unreadable in the play position field (does not use the range text form)", async () => {
     await scene("pianoRoll", (s) => (s.status.message = { id: "valueRejected", field: "playPosition", kept: "1. 1. 000", range: null }));
     show(StatusLine);
     expect(left()).toBe("位置は「5」「5.2」「5.2.240」の形で打ちます。もとの 1. 1. 000 のままです。");
   });
 });
 
-// ---- fixes of the bug sweep (2026-11-25) ----
+// ---- Tab, pressing outside and recording in the panels ----
 
 /** Rust's answer to moving note i to start: a take with a new id, in start (then key) order. index: where note i went. */
 function withNoteAt(t: TakeNotes, id: number, i: number, start: number): { take: TakeNotes; index: number } {
@@ -690,7 +690,7 @@ function withNoteAt(t: TakeNotes, id: number, i: number, start: number): { take:
   };
 }
 
-describe("Tab after a value that changes the order of the notes (UI-ROLL-002)", () => {
+describe("Tab after a value that changes the order of the notes", () => {
   it("the next field opens on the moved note once Rust's take is shown, with its text. Deciding it unchanged sends nothing", async () => {
     const { s, take } = await scene("pianoRoll");
     show(NoteListPanel);
@@ -728,7 +728,7 @@ describe("Tab after a value that changes the order of the notes (UI-ROLL-002)", 
   });
 });
 
-describe("pressing outside a field box leaves the focus there (UI-PARITY-008)", () => {
+describe("pressing outside a field box leaves the focus there", () => {
   /** Another text box of the page (the shelf search, say), outside the panel. */
   let other: HTMLInputElement;
   beforeEach(() => {
@@ -771,7 +771,7 @@ describe("pressing outside a field box leaves the focus there (UI-PARITY-008)", 
   });
 });
 
-describe("while recording or counting in, the panels do not edit (UI-ROLL-008)", () => {
+describe("while recording or counting in, the panels do not edit", () => {
   it("note list: rows still select, but no field opens", async () => {
     const { take } = await scene("pianoRoll", (s) => (s.transport = { ...s.transport, state: "countIn" }));
     show(NoteListPanel);

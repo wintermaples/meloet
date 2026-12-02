@@ -1,4 +1,4 @@
-// Sends and buses in the mixer (round 14 M1): the letter of a send and its return, the list of 「出し先」 of a strip, and the list of a return's heading.
+// Sends and buses in the mixer: the letter of a send and its return, the list of 「出し先」 of a strip, and the list of a return's heading.
 
 import type { AppState, Command, OutputRef, SendBus, SongView } from "../../bridge";
 import { MAX_RETURNS } from "../../bridge/types";

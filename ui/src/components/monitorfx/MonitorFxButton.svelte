@@ -1,4 +1,4 @@
-<!-- 「効果 ▾」 right of 「モニター」 in the right part of the input meter (round 13 V2, spec 3). Usable only while the track's 「モニター」 is on;
+<!-- 「効果 ▾」 right of 「モニター」 in the right part of the input meter (spec 3). Usable only while the track's 「モニター」 is on;
      it opens the small window MonitorFxWindow. Only the screen holds "open" (as the arpeggio's window): Esc, a press outside, the
      monitor going off or another vocal track close it. `measuring`: the copy the input meter measures its widths with. -->
 <script lang="ts">

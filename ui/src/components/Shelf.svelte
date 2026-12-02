@@ -6,7 +6,7 @@
      A shelf opened from 「入れかえる…」 in the context menu (replaceEffect; spec 3 (86-3), mock R9-Inserts) has the same form: the current row shows 「いまのエフェクト」, and the box has the replace text and 「入れかえる」.
      A box under the chosen row (audition, loading, cannot load, put in the insert). When the row of the effect to put in is not visible, at the bottom of the list.
      While scanning, the scan strip sits right under the 「あとから入れたもの」 heading (Y13). Stopped plugins get a box with a red border under the shelf (spec 6 "a plugin stopped").
-     「お気に入り」 lists the plugins kept with their settings first (round 13 P11): no star and no ▶, the plugin's name and format on the right, gray
+     「お気に入り」 lists the plugins kept with their settings first: no star and no ▶, the plugin's name and format on the right, gray
      with 「このパソコンにありません」 when this PC does not have it; right-click 「名前を変える」, 「カテゴリを変える ▸」, 「消す」. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -49,7 +49,7 @@
   );
   const inserting = $derived(shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect");
   const effectsView = $derived(shelfUi.view === "effects");
-  // Round 14 X3: the list of the person's materials.
+  // The list of the person's materials.
   const materialsView = $derived(shelfUi.view === "materials");
   const listOf = $derived(shelfUi.view === "materials" ? "instruments" : shelfUi.view);
   const materialNumbers = $derived(materialCounts(app.materials));
@@ -233,7 +233,7 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openContextMenu(e.clientX, e.clientY, categoryHeadingMenu(category, { x: r.left, y: r.top }));
   }
-  /** Round 14: 「（名前）を外す」 of an added file's heading, or of a row under it. */
+  /** 「（名前）を外す」 of an added file's heading, or of a row under it. */
   function unaddAt(e: MouseEvent, file: AddedFileRef | null | undefined): void {
     if (!file) return;
     e.preventDefault();
@@ -303,7 +303,7 @@
   </div>
 {/snippet}
 
-<!-- A plugin kept with its settings (round 13 P11). The name starts where a plugin row's does. -->
+<!-- A plugin kept with its settings. The name starts where a plugin row's does. -->
 {#snippet favoriteRow(r: ShelfRow, f: PluginFavoriteView)}
   <div
     class="row added"
@@ -587,7 +587,7 @@
       {:else if e.kind === "row"}
         {@render row(e)}
       {:else if e.kind === "heading" && e.addSfz}
-        <!-- Round 14 X6: the heading of the SFZ files, with 「SFZ を足す…」 on its right. -->
+        <!-- The heading of the SFZ files, with 「SFZ を足す…」 on its right. -->
         <div class="group sfz-line" data-test="shelf-sfz-heading">
           <button class="m-plain fold-part m-focus-in" onclick={() => toggleHeading(e.id, library)} data-group={e.id} data-test="shelf-heading">
             <span class={e.folded ? "m-lbl" : "m-hi"}>{e.folded ? "▸" : "▾"}</span>

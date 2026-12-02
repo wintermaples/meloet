@@ -1,17 +1,17 @@
-<!-- The right panel of the piano roll while it shows a vocal clip (round 13, V5): what is done to the chosen blobs of the voice.
+<!-- The right panel of the piano roll while it shows a vocal clip: what is done to the chosen blobs of the voice.
      「揺れを平らに」 is a 0–100 % slider (only the screen moves while it is held; one fixPitch on release), 「スケールに寄せる」 a button.
      With no blob chosen, while counting in or recording, and until the voice is found, both are 「使えない」.
      「作り方」 (user) is the clip's: a list of 「声向き（PSOLA）」 and 「なめらか（Stretch）」 (the pattern of 「揃える」 in NoteInspector),
      one setPitchMethod on a pick. While the voice's engine cannot be used for the clip it shows 「なめらか（Stretch）」 with 「声向き（PSOLA）」 disabled.
      「使えない」 while counting in or recording.
-     Timing (round 14 R4): the row 「頭」 says how far the head of the first chosen blob is from the nearest line of the piano roll's
+     Timing: the row 「頭」 says how far the head of the first chosen blob is from the nearest line of the piano roll's
      grid (「28 ms おそい」); 「頭を拍に寄せる」 puts the heads of the chosen blobs on the lines (one snapVoiceBlobs). 「主旋律」 is a list
      of the other vocal tracks and 「なし」 (setVoiceLead; not part of the song); 「主旋律にそろえる」 puts the chosen heads on the
      lead's (one alignVoiceBlobs), 「使えない」 until a lead is chosen and its voice is found.
-     「ハモリを作る…」 (round 14 R2) opens a list of 「3 度上」, 「3 度下」, 「オクターブ上」 and 「オクターブ下」; a pick sends one makeHarmony
+     「ハモリを作る…」 opens a list of 「3 度上」, 「3 度下」, 「オクターブ上」 and 「オクターブ下」; a pick sends one makeHarmony
      for the whole clip (no blob has to be chosen). 「使えない」 until the voice is found, while counting in or recording, and
      for a clip of 「いいとこ取り」.
-     「お手本」 (round 14 R9) is the list of the guide melody (setSingGuide; not part of the song): 「自動（1 ピアノ）」, 「なし」, the
+     「お手本」 is the list of the guide melody (setSingGuide; not part of the song): 「自動（1 ピアノ）」, 「なし」, the
      keys tracks; 「歌い直しリスト」 opens the list of the clip's track (openRetakeList, RetakeBox.svelte).
      The heading and its count are drawn by the band part (PianoRoll.svelte). -->
 <script lang="ts">
@@ -40,7 +40,7 @@
     sendFix({ type: "fixPitch", clip: layout.clip, take: layout.take, blobs: chosen.map((b) => b.from), change });
   }
 
-  // ---- Timing (round 14 R4) ----
+  // ---- Timing ----
 
   const map = $derived(mapOf(app.timeline));
   const grid = $derived(app.pianoRoll.grid);
@@ -90,7 +90,7 @@
     sendFix({ type: "alignVoiceBlobs", clip: layout.clip, take: layout.take, blobs: chosen.map((b) => b.from) });
   }
 
-  // ---- 「ハモリを作る…」 (round 14 R2) ----
+  // ---- 「ハモリを作る…」 ----
 
   /** The shown clip has pieces of several takes (「いいとこ取り」): the voice here is of one of them only. */
   const comped = $derived(app.song.tracks.some((tr) => tr.clips.some((c) => c.id === voice.view?.clip && c.comp.length > 0)));
@@ -108,7 +108,7 @@
     if (view && harmonyUsable) send({ type: "makeHarmony", clip: view.clip, take: view.take, kind });
   }
 
-  // ---- 「お手本」 and 「歌い直しリスト」 (round 14 R9) ----
+  // ---- 「お手本」 and 「歌い直しリスト」 ----
 
   const guide = $derived(app.workspace.singGuide);
   const guideMenu = $derived(guideRows(guide, app.song.tracks));

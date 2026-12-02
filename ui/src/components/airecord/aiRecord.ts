@@ -1,4 +1,4 @@
-// Round 14 N7: the lines of 「AI の手伝いの記録」 (no mock; the proposal card). Does not know the DOM.
+// The lines of 「AI の手伝いの記録」 (no mock; the proposal card). Does not know the DOM.
 
 import type { AiCounts, AiRecordView, AiValueGroup, AppState, Command } from "../../bridge";
 import { LIST_COMMA, t, type TextKey } from "../../text";

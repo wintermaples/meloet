@@ -1,4 +1,4 @@
-// Round 14 M10: the limits of mix snapshots. The same numbers as `MIX_SNAPSHOTS_MAX` and `MIX_SNAPSHOT_NAME_MAX` in
+// The limits of mix snapshots. The same numbers as `MIX_SNAPSHOTS_MAX` and `MIX_SNAPSHOT_NAME_MAX` in
 // crates/meloet-protocol/src/r14_m10.rs (not written out to TS; keep them equal by hand).
 
 /** A song holds at most this many snapshots. */

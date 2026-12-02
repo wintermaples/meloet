@@ -1,4 +1,4 @@
-// The fake's side of protocols 28 and 29 (round 10): clip names, cutting a clip at a place, joining clips, an empty
+// The fake's side of protocols 28 and 29: clip names, cutting a clip at a place, joining clips, an empty
 // clip made in the arrange, a marker at a place, overdub, the chord stamp, 「ピアノロールでひらく」 of a track's header
 // and the switch 「AI とつなぐ」. Each changes the fake's song as Rust does
 // and gives the row of the history band; the fake has no undo. The scenes are in fake.ts.
@@ -150,7 +150,7 @@ export function reduceRound10(
       transport.overdub = command.on;
       if (command.on) transport.replay = { ...transport.replay, on: false };
       break;
-    // R1: the fake holds no keys. What waits to be kept is one phrase of two bars from the bar of the play line, a
+    // The fake holds no keys. What waits to be kept is one phrase of two bars from the bar of the play line, a
     // new clip on the keys track where nothing is in the way (Rust adds a take to a clip there).
     case "keepPlayed": {
       const track = song.tracks.find((t) => t.id === song.keysTarget);
@@ -255,8 +255,8 @@ export function reduceRound10(
       };
       break;
     }
-    // P6 (round 12) 「並べる」: only into the take the piano roll shows (the fake makes no clip for it). The clip grows to the
-    // right by bars; chords from the one that would reach the next clip are left out, as Rust. Round 14 E7: 「並べる」 also puts the
+    // 「並べる」: only into the take the piano roll shows (the fake makes no clip for it). The clip grows to the
+    // right by bars; chords from the one that would reach the next clip are left out, as Rust. 「並べる」 also puts the
     // chords into the 「コード」 lane, from the first one to where the notes end.
     case "placeProgression":
     case "addNotesAt": {

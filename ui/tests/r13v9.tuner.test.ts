@@ -1,4 +1,4 @@
-// Round 13 V9: 「チューナー」 in the input meter's right part (spec 3): the switch, the reading 「A4 +12」 or 「—」 and its bar
+// 「チューナー」 in the input meter's right part (spec 3): the switch, the reading 「A4 +12」 or 「—」 and its bar
 // from −50 to +50 cents, read from the telemetry's mic meter of the vocal track shown.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

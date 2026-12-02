@@ -1,4 +1,4 @@
-// Round 14 AI3, the box of an AI's proposals (`WorkspaceView.proposals`): which parts are chosen, the texts of a part, and the
+// The box of an AI's proposals (`WorkspaceView.proposals`): which parts are chosen, the texts of a part, and the
 // intents. Rust keeps the proposals and what is heard; which parts are chosen is the screen's (`proposalUi.svelte.ts`) and goes
 // along with each intent. Pure functions that do not know the DOM.
 

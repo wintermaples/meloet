@@ -42,7 +42,7 @@ describe("telemetry binary, version 6", () => {
     }).toEqual(expected);
     // The sample has a reading of each kind and one with none.
     expect([expected.lufsShort, expected.lufsIntegrated, expected.truePeakDb]).toEqual([-13.2, null, -1.4]);
-    // Round 13 V9: one mic meter with the tuner's reading (A4 −12), one without.
+    // One mic meter with the tuner's reading (A4 −12), one without.
     expect(expected.mics.map((m) => m.pitch)).toEqual([{ note: 69, cents: -12 }, null]);
   });
 

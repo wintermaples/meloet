@@ -1,4 +1,4 @@
-// Round 14 R5: the settings of 「大きさをそろえる」 in the panel 「選んだクリップ」 (the screen's own: not in the song, not
+// The settings of 「大きさをそろえる」 in the panel 「選んだクリップ」 (the screen's own: not in the song, not
 // saved; they go with the intent `evenLevel`).
 
 import { LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN, LEVEL_STRENGTH_DEFAULT, type EvenLevelAsk, type LevelInto } from "../../bridge/types";

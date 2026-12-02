@@ -1,4 +1,4 @@
-// 「パンチ」 and 「録音の範囲」 (spec 3, V4): what a press on the ruler begins and the range a drag gives (punchGeom.ts),
+// 「パンチ」 and 「録音の範囲」 (spec 3): what a press on the ruler begins and the range a drag gives (punchGeom.ts),
 // the bar on the ruler (PunchRange.svelte) and the switch in the transport.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

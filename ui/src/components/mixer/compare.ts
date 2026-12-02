@@ -1,4 +1,4 @@
-// Round 14 M11 「聞きくらべ」 on the screen (spec 3, "Rules added in round 14"): what the box and the compared slot say. Rust keeps the
+// 「聞きくらべ」 on the screen (spec 3): what the box and the compared slot say. Rust keeps the
 // whole state (`WorkspaceView.compare`); none of it is a step, and the song never changes.
 
 import type { Command, CompareView, InsertRef, InsertView } from "../../bridge";

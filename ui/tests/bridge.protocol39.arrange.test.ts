@@ -1,4 +1,4 @@
-// Protocol 39 (bug sweep, 2026-11-25): the kind of the first clip kept for 「貼りつけ」 (ArrangeView.clipboardKind).
+// Protocol 39: the kind of the first clip kept for 「貼りつけ」 (ArrangeView.clipboardKind).
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ArrangeView, type ClipKind } from "../src/bridge";
 import { fakeScene, reduceClips } from "../src/bridge/fake";

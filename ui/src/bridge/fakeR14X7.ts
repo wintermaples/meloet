@@ -1,4 +1,4 @@
-// The fake's part of round 14 X7, 「箱詰めと「鳴る保険」」: the export dialog at 「箱に詰める」, and the ❄ of a track whose baked sound came in
+// The fake's part of 「箱詰めと「鳴る保険」」: the export dialog at 「箱に詰める」, and the ❄ of a track whose baked sound came in
 // a pack. Rust's rules are in crates/meloet-core/src/export.rs and export/pack.rs; here only what the pictures and the tests need.
 import type { ExportDialogView, ExportPackView, SongView } from "./types";
 

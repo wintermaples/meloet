@@ -1,4 +1,4 @@
-<!-- Round 14 X1: whether a MIDI file being brought in takes its tempo and time signature into the song. Rust asks only when they differ from the song's
+<!-- Whether a MIDI file being brought in takes its tempo and time signature into the song. Rust asks only when they differ from the song's
      where the file goes. The frame is the song dialog's (spec 2 "Dialog"). Esc is Rust's back (nothing goes in); Enter is the bright button 「入れる」 (keys/attach.ts). -->
 <script lang="ts">
   import { movableDialog } from "../lib/dialogMove";

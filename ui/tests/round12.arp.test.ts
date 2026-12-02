@@ -1,4 +1,4 @@
-// E2 (round 12): the arpeggio of the track the keyboards play. The input meter's 「アルペジオ」 and its ▾ window, the mixer strip's
+// The arpeggio of the track the keyboards play. The input meter's 「アルペジオ」 and its ▾ window, the mixer strip's
 // 「アルペジオ」 while on, the fit of the input meter, the wording, and the fake.
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -196,7 +196,7 @@ describe("the input meter", () => {
     const slim: MeterFitInput = { ...full, meter: "slim", name: 200, rest: 820, available: 1196 };
     expect(meterFit(slim)).toMatchObject({ arp: true, typed: 2, modulation: true, nameWidth: "size.meter.name.slim" });
     expect(meterFit({ ...slim, available: 1075 })).toMatchObject({ arp: false, typed: 1, modulation: true });
-    // Without the input the arpeggio is not shown and R2's fit is as it was.
+    // Without the input the arpeggio is not shown and the fit of 「キーで弾く」 is as it was.
     const { arp: _, ...r2 } = full;
     expect(meterFit({ ...r2, rest: 800, available: 1107 })).toMatchObject({ arp: false, typed: 1, modulation: true });
   });

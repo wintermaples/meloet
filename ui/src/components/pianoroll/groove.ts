@@ -1,4 +1,4 @@
-// Round 14 E1: 「型」 of the quantize panel (spec 3, round 14 E1). Rust says what there is to choose from and what is chosen
+// 「型」 of the quantize panel (spec 3). Rust says what there is to choose from and what is chosen
 // (`PianoRollView.grooves`); this turns it into the rows of the list and says which rows of the panel a choice leaves usable.
 
 import type { Command, GrooveChoice, GroovesView } from "../../bridge";

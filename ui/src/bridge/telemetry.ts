@@ -9,9 +9,9 @@ export const TELEMETRY_VERSION = 6;
 export const TELEMETRY_HEADER_LEN = 124;
 /** The 16-bit value of `lufsShort`, `lufsIntegrated` and `truePeakDb` when there is none. */
 export const TELEMETRY_NO_VALUE = -32768;
-/** E7: the bars of `spectrum`, low to high. */
+/** The bars of `spectrum`, low to high. */
 export const SPECTRUM_BANDS = 24;
-/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and how long ago that was sung (round 14 R9). */
+/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and how long ago that was sung. */
 export const TELEMETRY_MIC_LEN = 16;
 const HEADER_LEN = TELEMETRY_HEADER_LEN;
 const STATES: readonly TransportState[] = ["stopped", "countIn", "playing", "recording"];
@@ -43,12 +43,12 @@ export interface MicMeter {
   /** The track records two channels (「入口 1 ・ 2 ・ ステレオ」). */
   stereo: boolean;
   /**
-   * Round 13 V9: what 「チューナー」 hears on this input: the nearest note (MIDI, 69 is A4) and the cents from it
+   * What 「チューナー」 hears on this input: the nearest note (MIDI, 69 is A4) and the cents from it
    * (−50..50). Only on the track the input meter shows, while the tuner is on and a pitch is found; else null.
    */
   pitch: MicPitch | null;
   /**
-   * Round 14 R9: how long before `sentUs` the voice of `pitch` was sung, against the song as it was heard then, in ms;
+   * How long before `sentUs` the voice of `pitch` was sung, against the song as it was heard then, in ms;
    * left out when not known. The guide line puts the point at `position.tick − pitchAgoMs × 1000 × position.ticksPerUs`.
    */
   pitchAgoMs?: number;
@@ -84,24 +84,24 @@ export interface Telemetry {
   trackPeaks: Float32Array;
   /** The vocal tracks whose input is metered now, in the order of the tracks. Empty while the input is not open. */
   mics: MicMeter[];
-  /** M2: how far the master's limiter holds the sound down, dB in 0.1 steps (25.5 at most); 0 when it does not. */
+  /** How far the master's limiter holds the sound down, dB in 0.1 steps (25.5 at most); 0 when it does not. */
   masterReductionDb: number;
-  /** E7: the master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB as 0..255. All 0 when silent. */
+  /** The master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB as 0..255. All 0 when silent. */
   spectrum: Uint8Array;
-  /** M3 「いまの大きさ」: LUFS of the last 3 s, in 0.01 steps; null when there is none. */
+  /** 「いまの大きさ」: LUFS of the last 3 s, in 0.01 steps; null when there is none. */
   lufsShort: number | null;
-  /** M3 「曲ぜんたい」: LUFS since the play started; null when there is none. */
+  /** 「曲ぜんたい」: LUFS since the play started; null when there is none. */
   lufsIntegrated: number | null;
-  /** M3 「トゥルーピーク」: dBTP, the highest since the play started; null when there is none. */
+  /** 「トゥルーピーク」: dBTP, the highest since the play started; null when there is none. */
   truePeakDb: number | null;
-  /** P3 (round 13): the reference as it is heard, as `spectrum`, while its toggle is on and the bars are shown; else null. */
+  /** The reference as it is heard, as `spectrum`, while its toggle is on and the bars are shown; else null. */
   referenceSpectrum: Uint8Array | null;
-  /** Round 13 P1: left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
+  /** Left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
   folderPeaks?: Float32Array;
-  /** Round 14 M1: left, right of the returns after B, C first, up to the last one the song has. Always there when decoded. */
+  /** Left, right of the returns after B, C first, up to the last one the song has. Always there when decoded. */
   moreReturnPeaks?: Float32Array;
   /**
-   * Round 14 M5: the sound that comes out of the built-in EQ the params panel shows, low to high in `EQ_SPECTRUM_BANDS`
+   * The sound that comes out of the built-in EQ the params panel shows, low to high in `EQ_SPECTRUM_BANDS`
    * bands from 20 Hz to 20 kHz, as `spectrum`, while the panel shows one and its 「スペクトル」 is on; else null (or missing).
    */
   eqSpectrum?: Uint8Array | null;
@@ -124,7 +124,7 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   const micCount = view.getUint16(88, true);
   const flags = view.getUint8(35);
   // After the mic meters: the folder peaks (their count at byte 90), the peaks of the returns after B (their count at byte 99),
-  // then the reference's bars when flag 8 says so, and last the EQ's bars when flag 16 says so (round 14 M5).
+  // then the reference's bars when flag 8 says so, and last the EQ's bars when flag 16 says so.
   const folderCount = view.getUint16(90, true);
   const moreReturns = view.getUint8(99);
   const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;

@@ -1,4 +1,4 @@
-// Round 14 M5: the drawn EQ. Its line is the model's (the table Rust writes), its rows follow the bands in use, its points
+// The drawn EQ. Its line is the model's (the table Rust writes), its rows follow the bands in use, its points
 // are dragged into one step, the telemetry carries the sound behind it, and the fake answers as Rust does.
 import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";

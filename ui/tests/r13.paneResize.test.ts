@@ -1,4 +1,4 @@
-// Round 13 (user): the borders the person drags (spec 3): the one under the arrange, the one between two lower bands, and the left
+// The borders the person drags (spec 3): the one under the arrange, the one between two lower bands, and the left
 // one of the right panel. While held only the screen moves; the release sends one setBandSizes with the sizes shown; Esc puts them back;
 // a double click asks for the automatic sizes. Resizing reuses the WebGL regions: no context is made.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

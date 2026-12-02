@@ -1,4 +1,4 @@
-// Round 13 P2: 「何の音で下げるか」 at the head of the parameters of a compressor or a gate on a track, its list, and the fake's
+// 「何の音で下げるか」 at the head of the parameters of a compressor or a gate on a track, its list, and the fake's
 // copy of Rust's rules.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

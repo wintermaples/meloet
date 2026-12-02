@@ -1,4 +1,4 @@
-// Round 12 A1, repeating clips: the handle at the right end of the name strip (arrangeDrag.ts), the frames of the copies,
+// Repeating clips: the handle at the right end of the name strip (arrangeDrag.ts), the frames of the copies,
 // one RepeatClips on release, Esc; the box of 「くり返す…」 (Mod R, 「編集」, the right-click menu); the fake's answer.
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -174,7 +174,7 @@ describe("Mod R and the menus", () => {
     expect(keyAction(k({}), false, "other")).toEqual({ kind: "record" });
     expect(keyAction(k({ ctrl: true, shift: true }), false, "other")).toBeNull();
   });
-  it("the key list has the row under 「アレンジ」 (no longer among the rows to come)", () => {
+  it("the key list has the row under 「アレンジ」 (not among the rows to come)", () => {
     expect(ACTION_ROWS.repeatClips.map((r) => r.label)).toEqual(["keyList.repeatClips"]);
   });
 });

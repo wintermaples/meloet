@@ -1,4 +1,4 @@
-// The fake's side of round 12 A2: a section copied right after itself, a section taken out, empty bars put in.
+// The fake's side of whole sections: a section copied right after itself, a section taken out, empty bars put in.
 // As Rust (`crates/meloet-model/src/sections.rs`), all three are one splice: the song before `keep`, `gap` empty
 // ticks, then the song from `resume` on. The fake moves the clips (cut at the two places), the markers, the tempo
 // points, the meter changes and the loop. It does not move lane points, and it puts in none of the points Rust adds

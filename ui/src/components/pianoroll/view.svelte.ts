@@ -222,7 +222,7 @@ export const inspectorFolds = $state({ sameLength: false, velocityAll: false, sh
 /** folded is the key of the folded kind headings (`ccGroupKey`). */
 export const ccList = $state({ open: false, folded: [] as string[] });
 
-// ---- 「ほかのトラックも見る」 (round 12 P2; ghosts.ts). Kept until the app closes, not saved ----
+// ---- 「ほかのトラックも見る」 (ghosts.ts). Kept until the app closes, not saved ----
 
 /**
  * on: the notes of other tracks are drawn. hidden: the tracks taken off in its list (every track the list offers is shown at first).

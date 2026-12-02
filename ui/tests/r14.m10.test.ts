@@ -1,4 +1,4 @@
-// Round 14 M10, mix snapshots and hearing an old mix: the list of 「残したミックス ▾」 (and 「トラック ▸ 残したミックス ▸」), the
+// Mix snapshots and hearing an old mix: the list of 「残したミックス ▾」 (and 「トラック ▸ 残したミックス ▸」), the
 // name box, the commands of the history band's rows, the box while a mix is heard, the fake, and the step names.
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

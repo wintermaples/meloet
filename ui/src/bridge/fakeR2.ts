@@ -1,4 +1,4 @@
-// The fake's 「ハモリを作る」 (round 14 R2): `makeHarmony` as one step that puts a vocal track named 「ハモリ」 right below
+// The fake's 「ハモリを作る」: `makeHarmony` as one step that puts a vocal track named 「ハモリ」 right below
 // the clip's track, with one clip in the same place whose take has a new id over the same voice. The rules are rough
 // (Rust's are `meloet_model::audio::harmony`): a third is the note of the piano roll's scale 3 or 4 semitones from the key
 // each blob is sung on (else 5), with no chords and no short blobs; an octave moves the clip by 12 semitones where

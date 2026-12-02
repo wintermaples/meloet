@@ -1,4 +1,4 @@
-// 「ほかのトラックも見る」 (round 12 P2): the notes of other tracks, drawn faintly in the note area. Pure functions that do not know the DOM.
+// 「ほかのトラックも見る」: the notes of other tracks, drawn faintly in the note area. Pure functions that do not know the DOM.
 // Which tracks, which clips (a window three visible widths wide, as Arrange's lanePicture), and the picture: one color.gray.6 rectangle per note,
 // no edge, drawn by paintRoll after the grid lines and before the shown clip's notes. They cannot be pressed: nothing here is used by hit tests.
 

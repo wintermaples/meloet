@@ -12,7 +12,7 @@ const run = (s: FakeState, command: Command) => reduceMixer(s, s.shelf, s.song, 
 const rows = (table: ParamTable) => table.groups.flatMap((g) => g.params);
 
 describe("shape of protocol 18", () => {
-  it("version is 23 (after 22). A new song has no windows and nothing chosen. The old panel is no longer in the protocol", () => {
+  it("version is 23 (after 22). A new song has no windows and nothing chosen. There is no old panel in the protocol", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(26);
     const s = fakeState();
     expect(s.windows).toEqual({ list: [] });

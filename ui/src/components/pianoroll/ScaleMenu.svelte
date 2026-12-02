@@ -1,5 +1,5 @@
 <!-- The scale list (spec 2 "List": width 220, background gray.3, border gray.8, rows 24 high with a choice mark and a name, heading rows 「hd」).
-     The content is the owner's decision: under the heading 「種類」, the 9 kinds (round 12, P1); under the heading 「主音」, C to B.
+     The content is the owner's decision: under the heading 「種類」, the 9 kinds; under the heading 「主音」, C to B.
      On open, focus goes to the row of the chosen kind. ↑ ↓ choose, Enter decides. On Esc or pressing outside, the side that opened it closes it. -->
 <script lang="ts">
   import { onMount } from "svelte";

@@ -114,7 +114,7 @@ describe("the helper that moves by itself", () => {
     expect(s.reports.at(-1)!.done).toBe(true);
   });
 
-  it("pr-ghosts: turns 「ほかのトラックも見る」 on before the parts after it (round 12 P2: scrolling and zooming measured with it on)", async () => {
+  it("pr-ghosts: turns 「ほかのトラックも見る」 on before the parts after it (scrolling and zooming measured with it on)", async () => {
     const shown: boolean[] = [];
     const s = setup({ ghosts: (on) => shown.push(on) });
     expect(parseUiScript("pr-ghosts,pr-scroll:2")).toEqual([

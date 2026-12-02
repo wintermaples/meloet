@@ -1,4 +1,4 @@
-// Which clip's band 「いいとこ取り」 is open (round 12, A8). It belongs to the screen only: one band at a time, opened
+// Which clip's band 「いいとこ取り」 is open. It belongs to the screen only: one band at a time, opened
 // from the clip's right-click menu, closed with the ▾ of its heading or when the clip is gone or has one take left.
 
 import type { AppState, AudioTakeView, ClipView, TrackView } from "../../bridge";

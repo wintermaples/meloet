@@ -122,7 +122,7 @@ export interface ParamRow {
   /** The numbers this row covers (two for the delay 「間隔」). Used to mark the chosen row. */
   covers: number[];
   name: string;
-  /** Round 14 M5: shown, but it does nothing now (the EQ's gain while its band cuts). */
+  /** Shown, but it does nothing now (the EQ's gain while its band cuts). */
   idle?: boolean;
 }
 
@@ -146,7 +146,7 @@ export function paramName(effect: EffectKind, param: number): string {
 /**
  * The rows shown in the panel. The delay 「間隔」 is one row: steps when 「テンポに合わせる」 is on, ms when off
  * (spec 7 A-14). Those with a heading are put in groups (in the order of EFFECT_PARAMS).
- * Round 14 M5: the EQ's rows of round 14 join the group of their band, and bands 5 to 8 are listed only while in use.
+ * The EQ's cut rows and bands 5 to 8 join the group of their band, and bands 5 to 8 are listed only while in use.
  */
 export function allRows(
   effect: EffectKind,

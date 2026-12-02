@@ -1,4 +1,4 @@
-// What the screen keeps for 「テイク N とくらべる」 (round 14 R8): the notes of the other take picked for 「こちらをもらう」.
+// What the screen keeps for 「テイク N とくらべる」: the notes of the other take picked for 「こちらをもらう」.
 // Rust holds which take is compared (`pianoRoll.compare`) and the selection of the shown take; the picked notes of the other take
 // are the screen's, and count only for the pair of takes they were picked in.
 

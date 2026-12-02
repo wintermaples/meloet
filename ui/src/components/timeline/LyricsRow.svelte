@@ -1,4 +1,4 @@
-<!-- The 「歌詞」 lane of the arrange, right under the ruler (spec 3 V1, round 13). A line is its text at its tick; its box reaches to the next
+<!-- The 「歌詞」 lane of the arrange, right under the ruler (spec 3 V1). A line is its text at its tick; its box reaches to the next
      line (the last one 4 bars), and a text longer than that is cut with 「…」. The look of the marker row: a chosen line has an accent line on
      the left and a gray.4 background.
      Pressing a line chooses it (Delete then removes it, keys.ts). Double-clicking an empty place opens a text box at the head of that bar

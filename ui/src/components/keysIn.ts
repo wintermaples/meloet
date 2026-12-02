@@ -1,5 +1,5 @@
-// Round 14 R1: several tracks recorded at once. The ● of a keys track and the keyboard a keys track takes
-// (spec 3 "Rules added in round 14", R1). Used by the track heads, the mixer strips, the track's context menu and the 「トラック」 menu.
+// Several tracks recorded at once. The ● of a keys track and the keyboard a keys track takes
+//  (spec 3). Used by the track heads, the mixer strips, the track's context menu and the 「トラック」 menu.
 
 import type { Command, KeyboardView, KeysRecordingView, SongView, TrackView, VocalRecordingView } from "../bridge";
 import { BRACKET_CLOSE, BRACKET_OPEN, t } from "../text";

@@ -93,7 +93,7 @@ describe("notes", () => {
     expect(colorOf(line(160, 2))).toBe(is("color.line.bar"));
   });
 
-  it("a quantized take shows a gray.7 border at the old position only for notes that moved. Drawn after (on top of) the notes (B-64)", () => {
+  it("a quantized take shows a gray.7 border at the old position only for notes that moved. Drawn after (on top of) the notes", () => {
     const played = G.shownOf(take([[(3 * TPQ) / 40, TPQ, 60], [TPQ, (3 * TPQ) / 4, 62], [2 * TPQ, TPQ / 2, 64]], 3), 0);
     const quantized = G.shownOf(
       take([[0, TPQ, 60], [TPQ, (3 * TPQ) / 4, 62], [2 * TPQ, TPQ / 2, 64]], 4, { origin: 3, froms: Uint32Array.from([0, 1, 2]) }),
@@ -106,7 +106,7 @@ describe("notes", () => {
     expect(rects.slice(-4)).toEqual(frames);
   });
 
-  it("the border of the position before quantize is accent only for selected notes (B-64)", () => {
+  it("the border of the position before quantize is accent only for selected notes", () => {
     const played = G.shownOf(take([[(3 * TPQ) / 40, TPQ, 60], [(25 * TPQ) / 24, (3 * TPQ) / 4, 62], [2 * TPQ, TPQ / 2, 64]], 3), 0);
     const quantized = G.shownOf(
       take([[0, TPQ, 60], [TPQ, (3 * TPQ) / 4, 62], [2 * TPQ, TPQ / 2, 64]], 4, { origin: 3, froms: Uint32Array.from([0, 1, 2]) }),
@@ -121,7 +121,7 @@ describe("notes", () => {
     expect(Math.min(...accentFrames.map((r) => r[0]!))).toBe(Math.round(((25 * TPQ) / 24) * GEOM.ppt) + 1);
   });
 
-  it("while moving, the old position is only an accent border, drawn after the other notes (the moving surface draws the notes, B-64)", () => {
+  it("while moving, the old position is only an accent border, drawn after the other notes (the moving surface draws the notes)", () => {
     const drag: Drag = {
       kind: "move",
       press: { x: 0, y: 0, moved: true },

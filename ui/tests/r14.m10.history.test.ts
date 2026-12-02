@@ -1,4 +1,4 @@
-// Round 14 M10 in the whole app (the fake): the history band's 「ミックスだけこの時にして聞く」, the mark of the row whose mix is heard,
+// In the whole app (the fake): the history band's 「ミックスだけこの時にして聞く」, the mark of the row whose mix is heard,
 // and the box that opens and closes with it.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

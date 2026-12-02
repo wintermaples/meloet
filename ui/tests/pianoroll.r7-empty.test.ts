@@ -92,7 +92,7 @@ function drawAt(x: number, y: number): Extract<Command, { type: "addNote" }> {
 const viewNow = () => ({ quarterPx: prView.quarterPx, rowPx: prView.rowPx, scrollTick: prView.scrollTick, topKey: prView.topKey });
 
 describe("placing the first note does not change the view", () => {
-  it("drawing where there is no clip (B-52): the new clip is not an \"opened\" one", async () => {
+  it("drawing where there is no clip: the new clip is not an \"opened\" one", async () => {
     const { s, track } = await pianoRollSong();
     const empty = structuredClone(s);
     empty.song.tracks[0]!.clips = [];

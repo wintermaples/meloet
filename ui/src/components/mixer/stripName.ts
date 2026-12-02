@@ -1,4 +1,4 @@
-// The name a strip goes by in the mixer, the parameters panel and the status line (B-86).
+// The name a strip goes by in the mixer, the parameters panel and the status line.
 
 import type { InsertView, LibraryView, SongView, StripRef } from "../../bridge/types";
 import { returnOf } from "../../bridge/sends";

@@ -32,9 +32,9 @@ export type KeyAction =
   | { kind: "chooserConfirm" }
   | { kind: "playStop" }
   | { kind: "record" }
-  /** Shift R: 「さっきのを残す」 (round 12, R1). */
+  /** Shift R: 「さっきのを残す」. */
   | { kind: "keepPlayed" }
-  /** Mod K: 「キーで弾く」 on and off (round 12, R2). */
+  /** Mod K: 「キーで弾く」 on and off. */
   | { kind: "typedKeys" }
   | { kind: "toStart" }
   | { kind: "loop" }
@@ -42,9 +42,9 @@ export type KeyAction =
   /** The next take (1) or the previous take (-1) of the chosen clip. */
   | { kind: "stepTake"; delta: 1 | -1 }
   | { kind: "splitClips" }
-  /** Mod J: join the chosen keyboard clips of one track (spec 4, round 10). */
+  /** Mod J: join the chosen keyboard clips of one track (spec 4). */
   | { kind: "joinClips" }
-  /** Mod R: the box of 「くり返す…」 on the chosen clips (round 12 A1). */
+  /** Mod R: the box of 「くり返す…」 on the chosen clips. */
   | { kind: "repeatClips" }
   | { kind: "deleteSelected" }
   | { kind: "newSong" }
@@ -57,7 +57,7 @@ export type KeyAction =
   /** Shift M, Shift S: mute, solo of the selected track (song.playTarget). */
   | { kind: "trackMute" }
   | { kind: "trackSolo" }
-  /** F10: open the first menu of the menu bar (B-59). */
+  /** Open the first menu of the menu bar. */
   | { kind: "menuBar" }
   | { kind: "undo" }
   | { kind: "redo" }
@@ -74,7 +74,7 @@ export type KeyAction =
   | { kind: "cut" }
   | { kind: "copy" }
   | { kind: "paste" }
-  /** F2: rename the selected track (an input box in place). With a clip chosen, the clip's name instead (round 10). */
+  /** Rename the selected track (an input box in place). With a clip chosen, the clip's name instead. */
   | { kind: "renameTrack" }
   // In the shelf (spec 4): choose a row up or down, put in the chosen instrument, play or stop the sample, the favorite mark.
   | { kind: "shelfStep"; delta: 1 | -1 }
@@ -87,7 +87,7 @@ export type KeyAction =
   | { kind: "historyStep"; delta: 1 | -1 }
   | { kind: "historyHome" }
   | { kind: "historyConfirm" }
-  /** Mod Shift P: open or close the command palette (round 14 F1). */
+  /** Mod Shift P: open or close the command palette. */
   | { kind: "palette" };
 
 const TOOL_DIGITS: Record<string, "select" | "draw" | "erase"> = { "1": "select", "2": "draw", "3": "erase" };
@@ -214,7 +214,7 @@ export function keyAction(k: KeyInput, typing: boolean, platform: Platform, cont
 
   const l = letter(k);
   if (k.shift) {
-    // Shift M, Shift S mute and solo the selected track. Like other one-letter keys, they do not work while typing (B-70).
+    // Shift M, Shift S mute and solo the selected track. Like other one-letter keys, they do not work while typing.
     if (l === "m") return { kind: "trackMute" };
     if (l === "s") return { kind: "trackSolo" };
     if (l === "r") return { kind: "keepPlayed" };

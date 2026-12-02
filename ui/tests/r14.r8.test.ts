@@ -1,4 +1,4 @@
-// Round 14 R8, keys takes compared note by note (docs/architecture.md 27-22): the notes that go and come (noteDiff.ts) in the picture
+// Keys takes compared note by note (docs/architecture.md 27-22): the notes that go and come (noteDiff.ts) in the picture
 // and under the pointer, the intents, the row of the takes, the fake's steps, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

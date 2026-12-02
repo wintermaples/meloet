@@ -1,4 +1,4 @@
-// 「音のクリップにする」 (round 12, A7) on the arrange: the row of a keys clip's right-click menu.
+// 「音のクリップにする」 on the arrange: the row of a keys clip's right-click menu.
 
 import type { TrackView } from "../../bridge";
 

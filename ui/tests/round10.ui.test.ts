@@ -1,4 +1,4 @@
-// Round 10 on the screen (spec 3 "Rules added in round 10", 4, 7 A-27; mocks P10-ClipName, P10-Overdub and P10-AiLink B):
+// Clip names, cutting and joining clips, overdub and the AI link row on the screen (spec 3, 4, 7 A-27; mocks P10-ClipName, P10-Overdub and P10-AiLink B):
 // the context menu rows, the clip name box, F2, Mod J, double presses, the marker row, 「重ねる」 and its texts, 「AI とつなぐ」.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -145,7 +145,7 @@ describe("rules for join, split here and the target of F2 (clipEdits.ts)", () =>
 });
 
 describe("arrange right click (spec 3)", () => {
-  it("audio clip: no「ピアノロールでひらく」; 「つなげる」 (round 13). Reverse and normalize at the bottom", () => {
+  it("audio clip: no「ピアノロールでひらく」; 「つなげる」. Reverse and normalize at the bottom", () => {
     show(Arrange, song([61], 61));
     mouse(lanes(), "contextmenu", 64, 150);
     expect(labels()).toEqual([

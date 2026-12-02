@@ -1,4 +1,4 @@
-<!-- The head side of the band 「いいとこ取り」 (round 12, A8): 「▾ いいとこ取り」 (pressing it closes the band), then the name of each take's row. -->
+<!-- The head side of the band 「いいとこ取り」: 「▾ いいとこ取り」 (pressing it closes the band), then the name of each take's row. -->
 <script lang="ts">
   import { t } from "../../text";
   import { metrics } from "../metrics.svelte";

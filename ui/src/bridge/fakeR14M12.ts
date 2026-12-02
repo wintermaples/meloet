@@ -1,4 +1,4 @@
-// The fake's part of round 14 M12, the clash map. The fake renders nothing: each track's instrument group gives it a made-up weight in each
+// The fake's part of the clash map. The fake renders nothing: each track's instrument group gives it a made-up weight in each
 // band, and a bar's cell is how much the other tracks that play in that bar weigh where the chosen one does. 「ぶつかり地図を見る」 shows it at
 // once (no percent), a fix only says on the status line what Rust would have done (no effect is put in).
 import type { FakeState, FakeTrack } from "./fake";

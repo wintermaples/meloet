@@ -1,4 +1,4 @@
-// P4 (round 12): 「パターン ▾」 of the piano roll: the rows under six headings, where 「置く」 puts the chosen one, the button
+// 「パターン ▾」 of the piano roll: the rows under six headings, where 「置く」 puts the chosen one, the button
 // (「使えない」 off drum rows), the list (▶, Space, Enter, the list staying open, closing stops ▶) and the fake's answers.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -3,7 +3,7 @@
      Pressing and releasing on an empty place adds a point (with the value on the line at that place, snapped to the start of a beat). Holding a point and moving it changes the value up and down, and the position sideways.
      Holding and moving from an empty place chooses by a box. A point is removed by pressing it twice, or by choosing it and pressing Delete (laneKeys.ts).
      While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in pianoroll/view.svelte.ts).
-     Round 14 E2 (docs/architecture.md 27-4): the empty square on a line is held and moved up or down to bend the line (a press without a move puts a point, as anywhere on the line);
+     Docs/architecture.md 27-4: the empty square on a line is held and moved up or down to bend the line (a press without a move puts a point, as anywhere on the line);
      holding a selected point with Alt scales the selected points; the box dragged from an empty place is also the stretch a shape goes into
      (it stays drawn until the next press), and the list of a right click has 「線の曲がり方」「形を入れる」「形の速さ」. -->
 <script lang="ts">
@@ -82,7 +82,7 @@
   // ---- Dragging ----
 
   let drag = $state.raw<A.PointDrag | null>(null);
-  /** The line being bent (round 14 E2). Its index means the points of `dragLane`, as the held point's. */
+  /** The line being bent. Its index means the points of `dragLane`, as the held point's. */
   let bend = $state.raw<C.CurveDrag | null>(null);
   let hoveredLine = $state(-1);
   /** The stretch the last box chose, for 「形を入れる」: the screen's own, until the next press. */

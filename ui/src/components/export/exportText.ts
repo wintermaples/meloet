@@ -5,7 +5,7 @@ import { t, type TextKey } from "../../text";
 import { dbNumber, SILENT_DB, textParts, type TextPart } from "../format";
 import { barBeatTick, positionText, type Bars } from "../time";
 
-/** The peak number (「−0.6」, 「+1.2」 over 0 dB; spec 3 41-A). No sound (null) or too quiet gives 「−∞」 (the same text as the master meter; B-94-75). */
+/** The peak number (「−0.6」, 「+1.2」 over 0 dB; spec 3 41-A). No sound (null) or too quiet gives 「−∞」 (the same text as the master meter). */
 export function peakNumber(db: number | null): string {
   if (db === null || db < SILENT_DB) return t("common.dbSilentBare");
   const text = dbNumber(db);
@@ -37,7 +37,7 @@ export function rangeLabel(range: ExportDialogView["range"], d: ExportDialogView
   return t("export.rangeLoop", { from: barBeatTick(d.loopRange.start, bars).bar, to: barBeatTick(d.loopRange.end, bars).bar });
 }
 
-/** The line under the range (「曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで」); 「ほかのソフトへ渡す」 (round 14 X4) is the whole song. */
+/** The line under the range (「曲ぜんぶ ・ 1. 1. 0000 〜 17. 1. 0000 と、音が消えるまで」); 「ほかのソフトへ渡す」 is the whole song. */
 export function spanText(d: ExportDialogView, bars: Bars): string {
   if (d.range === "tracks") return t("export.spanTracks", { count: d.tracks });
   const span = { start: positionText(d.span.start, bars), end: positionText(d.span.end, bars) };
@@ -79,7 +79,7 @@ const textLine = (key: TextKey, values: Record<string, string | number>, tone: "
 
 /**
  * The 2 lines about going over 0 dB (spec 3 41-A: a rec sentence and a gray.8 sentence). Files of 「トラックごと」 that do not go
- * through the master (round 13 P4) are not helped by the master's fader nor its limiter: the hint says so.
+ * through the master are not helped by the master's fader nor its limiter: the hint says so.
  */
 const overLines = (over: number, peakDb: number | null, d: CheckShown | null): CheckLine[] => [
   textLine("export.checkOver", { count: over, peak: peakNumber(peakDb) }, "rec"),
@@ -100,7 +100,7 @@ function resultLine(r: ExportLoudnessResult): CheckLine {
 }
 
 /**
- * The loudness lines of the check (round 12 F1). Only when something was measured: not for 「トラックごと」 (both numbers null) nor for silence.
+ * The loudness lines of the check. Only when something was measured: not for 「トラックごと」 (both numbers null) nor for silence.
  * While counting, the loudness not known yet is 「—」.
  */
 function loudnessLines(check: ExportCheck, d: LoudnessShown | null): CheckLine[] {
@@ -114,11 +114,11 @@ function loudnessLines(check: ExportCheck, d: LoudnessShown | null): CheckLine[]
 /** What of the dialog the loudness lines need. */
 export type LoudnessShown = Pick<ExportDialogView, "loudness" | "loudnessResult">;
 
-/** What of the dialog the check lines need: the loudness, and whether the files go through the master (round 13 P4). */
+/** What of the dialog the check lines need: the loudness, and whether the files go through the master. */
 export type CheckShown = LoudnessShown & Partial<Pick<ExportDialogView, "range" | "master">>;
 
 /**
- * The lines of 「書き出す前のたしかめ」 (spec 3 41-A, spec 6 "Before export"): the peak, then the loudness (round 12 F1).
+ * The lines of 「書き出す前のたしかめ」 (spec 3 41-A, spec 6 "Before export"): the peak, then the loudness.
  * The clipping sentence only when the current format would clip (`clips`).
  * The count of places over is `over` (a run of samples over 0 dB is one place; 100 ms not over ends it); for 「トラックごと」 those of every file
  * together, and the peak is the largest of them.
@@ -183,7 +183,7 @@ export function midiProblemText(problem: ExportMidiProblem): string {
 
 /**
  * The question before writing over files that are there already (in rec): one file by its name, more by their count. For
- * 「ほかのソフトへ渡す」 (round 14 X4, `folder`) the one entry is the folder, which has files in it.
+ * 「ほかのソフトへ渡す」 (`folder`) the one entry is the folder, which has files in it.
  */
 export const replaceText = (replace: ExportReplace, folder = false): string =>
   folder
@@ -192,10 +192,10 @@ export const replaceText = (replace: ExportReplace, folder = false): string =>
       ? t("export.replaceOne", { file: replace.file })
       : t("export.replaceMany", { count: replace.count });
 
-/** Round 14 X4: what the folder of 「ほかのソフトへ渡す」 gets, under the range. */
+/** What the folder of 「ほかのソフトへ渡す」 gets, under the range. */
 export const handoffWhat = (d: ExportDialogView): string => t("export.handoffWhat", { count: d.tracks });
 
-/** Round 14 X7: what the folder of 「箱に詰める」 gets, under the range, and the tracks with plugins that get no baked sound. */
+/** What the folder of 「箱に詰める」 gets, under the range, and the tracks with plugins that get no baked sound. */
 export function packLines(d: ExportDialogView): string[] {
   const p = d.pack;
   if (!p) return [];

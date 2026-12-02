@@ -1,4 +1,4 @@
-// Bug sweep 2026-11-25: values of the mixer, the params panel rows, the typing box, the strength and swing bars,
+// Values of the mixer, the params panel rows, the typing box, the strength and swing bars,
 // and the history rows of the arpeggio and the sound knobs.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,7 +91,7 @@ const mixRow = (auto: number | null) => ({
   auto,
 });
 
-describe("UI-MIX-001: a drag whose part goes away is cancelled", () => {
+describe("a drag whose part goes away is cancelled", () => {
   it("fader: unmounted while moving sends CancelMixPreview, and no later commit: false", () => {
     show(scene("mixer"), MixerStrips);
     const fader = q(`${T1} [data-test=mixer-fader]`)!;
@@ -119,7 +119,7 @@ describe("UI-MIX-001: a drag whose part goes away is cancelled", () => {
   });
 });
 
-describe("UI-MIX-002 / UI-MIX-006: a param row moved by a lane", () => {
+describe("a param row moved by a lane", () => {
   it("after a drag whose answer leaves the song value as it was, the row follows the lane again", async () => {
     show(app.stateWith(() => {}), ParamRow, mixRow(50));
     const bar = q("[data-test=param-slider]")!;
@@ -141,7 +141,7 @@ describe("UI-MIX-002 / UI-MIX-006: a param row moved by a lane", () => {
   });
 });
 
-describe("UI-MIX-003: → moves at the bottom of log-scale rows", () => {
+describe("→ moves at the bottom of log-scale rows", () => {
   it("compressor attack, delay interval and limiter release", () => {
     expect(keyStep(spec("compressor", "attack"), 0.1, 1, false)).toBe(0.2);
     expect(keyStep(spec("delay", "intervalMs"), 1, 1, false)).toBe(2);
@@ -150,7 +150,7 @@ describe("UI-MIX-003: → moves at the bottom of log-scale rows", () => {
   });
 });
 
-describe("UI-MIX-005: a typed value Rust keeps as it was", () => {
+describe("a typed value Rust keeps as it was", () => {
   it("after the answer the strip shows the song value, not the typed number", async () => {
     show(scene("mixer"), MixerStrips);
     const gain = () => q(`${T1} [data-test=mixer-gain]`);
@@ -163,7 +163,7 @@ describe("UI-MIX-005: a typed value Rust keeps as it was", () => {
   });
 });
 
-describe("UI-MIX-007: grabbing a fader right after arrow keys", () => {
+describe("grabbing a fader right after arrow keys", () => {
   it("makes the key step first and starts from the shown value", () => {
     const s = scene("mixer");
     show(s, MixerStrips);
@@ -180,7 +180,7 @@ describe("UI-MIX-007: grabbing a fader right after arrow keys", () => {
   });
 });
 
-describe("UI-PARITY-007: after an Enter that could not be read, leaving the box closes it", () => {
+describe("after an Enter that could not be read, leaving the box closes it", () => {
   it("mixer fader", async () => {
     show(scene("mixer"), MixerStrips);
     doubleClick(q(`${T1} [data-test=mixer-gain]`)!);
@@ -194,7 +194,7 @@ describe("UI-PARITY-007: after an Enter that could not be read, leaving the box 
   });
 });
 
-describe("UI-PARITY-009: full-width digits", () => {
+describe("full-width digits", () => {
   it("dB, pan, metronome volume and sound knobs", () => {
     expect(parseDb("－３")).toBe(-3);
     expect(parseDb("－３．５ ｄＢ")).toBe(-3.5);
@@ -206,7 +206,7 @@ describe("UI-PARITY-009: full-width digits", () => {
   });
 });
 
-describe("UI-PARITY-013: the strength and swing bars show where the drag started", () => {
+describe("the strength and swing bars show where the drag started", () => {
   it("a gray.7 frame at the old value while held, none after release", () => {
     show(app.stateWith(() => {}), PercentSlider, { value: 75, label: "強さ", test: "s", onchange: () => {} });
     const bar = q('[data-test="s"]')!;
@@ -219,7 +219,7 @@ describe("UI-PARITY-013: the strength and swing bars show where the drag started
   });
 });
 
-describe("CORE-PLAY-A-003: rows whose right column is the track do not name it again", () => {
+describe("rows whose right column is the track do not name it again", () => {
   const ctx = scene("historyUndone3");
   const ref = { number: 1, name: "ピアノ" };
   it("「アルペジオを変える」 is the bare row; 「音のつまみを変える」 says the knob and the values", () => {

@@ -1,4 +1,4 @@
-// Protocol 39 (the owner, 2026-11-25): the export dialog asks before it writes over files that are there already. The
+// Protocol 39 (the owner): the export dialog asks before it writes over files that are there already. The
 // shape, its texts, the fake's scenes and its copy of the intents.
 import { describe, expect, it } from "vitest";
 import type { Command, ExportReplace } from "../src/bridge";

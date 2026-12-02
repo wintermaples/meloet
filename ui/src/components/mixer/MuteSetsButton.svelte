@@ -1,4 +1,4 @@
-<!-- 「ミュートのセット ▾」 at the head of the mixer band (B-97-3): opens the list of muteSets.svelte.ts under it. It came after the
+<!-- 「ミュートのセット ▾」 at the head of the mixer band: opens the list of muteSets.svelte.ts under it. It came after the
      parts the spec shows in that row, so it is shown only in the room they leave (it folds away first); then 「トラック ▸ ミュートのセット ▸」
      is the way in. A hidden copy keeps its width for the fit (fold.ts; 「残したミックス ▾」 folds before it). -->
 <script lang="ts">

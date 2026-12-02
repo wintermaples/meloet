@@ -1,4 +1,4 @@
-// The voice of a vocal take (round 13, V5), binary, version 1, little-endian: the reply of `voice_pitch`. The layout is
+// The voice of a vocal take, binary, version 1, little-endian: the reply of `voice_pitch`. The layout is
 // fixed in crates/meloet-protocol/src/r13_v5.rs. A take never changes once made (fixing a note gives the clip a take
 // with a new id), so the voice is fetched once and kept by the take's id.
 

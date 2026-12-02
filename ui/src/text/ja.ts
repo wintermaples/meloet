@@ -1,13 +1,12 @@
 // All screen text lives here, in Japanese: the source. en.ts follows it key by key; the screen reads both through index.ts.
-// Sources: spec:<chapter> (docs/spec/<chapter>-*.md), mock:<board> (docs/design/mock/<board>.dc.html), user:<date> (the owner's decision),
-// draft:<date> (the developers' proposal for text that is in neither the spec nor the mocks; check with the owner, then make it user: or mock:).
-// builder:<date> (text the developers decided for now where the spec has none; kept until the design gives the text).
+// Sources: spec:<chapter> (docs/spec/<chapter>-*.md), mock:<board> (docs/design/mock/<board>.dc.html), user (the owner's decision),
+// draft (the developers' proposal for text that is in neither the spec nor the mocks; check with the owner, then make it user or mock:),
+// builder (text the developers decided where the spec has none; kept until the design gives the text).
 // {name} is a hole for a value. example holds the example values written in the source; the tests fill them in and compare with the source.
 
 import type { StepName } from "../bridge/generated/StepName";
 
-export type Source =
-  `spec:${number}` | `mock:${string}` | `user:${string}` | `draft:${string}` | `builder:${string}`;
+export type Source = `spec:${number}` | `mock:${string}` | "user" | "builder" | "draft";
 
 export interface Entry {
   readonly text: string;
@@ -91,7 +90,7 @@ export const texts = {
     "Unusable output: the PC switches to it",
     "さすと、PC がこちらに切りかえます",
   ),
-  // When the plugged-in input is not chosen by the PC because other inputs are plugged in too (the owner's wording, now in spec 6).
+  // When the plugged-in input is not chosen by the PC because other inputs are plugged in too (the owner's wording, in spec 6).
   "msg.inputPluggedNotChosen": s6(
     "Input plugged in but not used",
     "ささっています ・ PC の設定でほかの入口をえらんでいます（設定 ▸ サウンド ▸ 入力 で変えられます）",
@@ -287,7 +286,7 @@ export const texts = {
     "{track} を消しました。取り消せます（{undoKey}）",
     { track: "3 ドラム", undoKey: "Mod Z" },
   ),
-  // A3: a song has 1024 tracks and one more was asked for (not in the spec; in the words of 「SF2 のファイルではないので、足せません。」).
+  // A song has 1024 tracks and one more was asked for (not in the spec; in the words of 「SF2 のファイルではないので、足せません。」).
   // The number was 64 (user: 1024).
   "msg.tooManyTracks": e("トラックは 1024 本までなので、これ以上足せません。", "builder"),
   "msg.drumsNoScaleLock": s6(
@@ -533,14 +532,14 @@ export const texts = {
     undefined,
     "quoted",
   ),
-  // In the piano roll, writing outside the clip could not grow the clip (B-82).
+  // In the piano roll, writing outside the clip could not grow the clip.
   "msg.notesNotWritten": s6(
     "Cannot write outside the clip",
     "ほかのクリップと重なるので、書けませんでした。",
   ),
-  // P4 「置く」 where the meter is not 4/4.
+  // 「置く」 of a pattern where the meter is not 4/4.
   "msg.patternNeedsFourFour": e("4/4 のところにだけ置けます", "user"),
-  // P4 「置く」 on a kit that does not have some of the keys.
+  // 「置く」 of a pattern on a kit that does not have some of the keys.
   "msg.patternKeysMissing": e("{count} つの音は、この音源にないキーなので書きませんでした。", "builder", { count: "3" }),
   "msg.notesNotResized": s6(
     "Cannot change the length",
@@ -903,7 +902,7 @@ export const texts = {
   "params.nothingInstrument": e("音源の枠をえらぶと、音源のパラメータが出ます。", "spec:3"),
   "params.bypass": e("とばす", "spec:3"),
   "params.bypassing": e("とばしている", "spec:3"),
-  // Round 13 P2: the row at the head of the compressor's and the gate's parameters, and its list.
+  // The row at the head of the compressor's and the gate's parameters, and its list.
   "params.key": e("何の音で下げるか", "user"),
   "params.keyOwn": e("このトラック", "user"),
   "params.keyChoice": e("{name} ▾", "builder", { name: "1 キック" }),
@@ -916,7 +915,7 @@ export const texts = {
   "insert.moveUp": e("上へ動かす", "spec:3"),
   "insert.moveDown": e("下へ動かす", "spec:3"),
   "track.replaceSound": e("音源を入れかえる…", "user"),
-  // Round 13 P11: a plugin kept with its settings (spec 3, "Rules added in round 13"). The row of the right-click menu of an insert or instrument slot.
+  // A plugin kept with its settings (spec 3). The row of the right-click menu of an insert or instrument slot.
   "favorite.keep": e("設定ごとお気に入りに…", "spec:3"),
   "shelf.titleReplaceEffect": e("{strip} のインサート {slot} を入れかえる", "mock:R9-Inserts", { strip: "2 ベース", slot: "1" }),
   "shelf.currentEffect": e("いまのエフェクト", "spec:3"),
@@ -1021,7 +1020,7 @@ export const texts = {
     undefined,
     "part",
   ),
-  // Round 12 P3: 「割合」 and 「ばらつき」 of 「ベロシティをまとめて変える」 (the ranges of the round's spec).
+  // 「割合」 and 「ばらつき」 of 「ベロシティをまとめて変える」 (the ranges are the spec's).
   "value.percent": e("割合", "user"),
   "value.percentRange": e("10〜300", "user"),
   "value.amount": e("ばらつき", "user"),
@@ -1134,18 +1133,18 @@ export const texts = {
   "transport.stop": e("停止", "mock:Main"),
   "transport.record": e("録音", "mock:Main"),
   "transport.loop": e("ループ", "mock:Main"),
-  // V4 (round 13): punch in. The switch, and the name of the red range on the ruler.
+  // Punch in. The switch, and the name of the red range on the ruler.
   "transport.punch": e("パンチ", "spec:3"),
   "arrange.punchRange": e("録音の範囲", "spec:3"),
   // The overdub switch (mock P10-Overdub, option A; the owner kept the mock's words).
   "transport.overdub": e("重ねる", "user"),
-  // R1 (round 12): what was played while not recording becomes a clip.
+  // What was played while not recording becomes a clip.
   "transport.keepPlayed": e("さっきのを残す", "user"),
   "msg.nothingToKeep": e("残せる演奏がありません", "user"),
-  // round 14 N2: the words of the proposal card the owner chose (its 「どんな機能」 and its sample).
+  // The words of the proposal card the owner chose (its 「どんな機能」 and its sample).
   "transport.replay": e("弾き直し", "user"),
   "replay.putPlayed": e("さっきのを、弾き直しとして入れる", "user"),
-  // P3 (round 13): the reference, heard in place of the song while it plays.
+  // The reference, heard in place of the song while it plays.
   "transport.reference": e("参考曲", "spec:3"),
   "transport.referenceTip": e("再生しているあいだ、曲の代わりに参考曲を聞きます", "builder"),
   "transport.referenceMenu": e("参考曲のファイル", "builder"),
@@ -1183,7 +1182,7 @@ export const texts = {
   ),
   // The metronome ▾ when the count-in is hidden (spec 2 "Metronome ▾").
   "transport.metronomeMenu": e("メトロノームとカウントイン", "mock:F-Menus"),
-  // The small window of the metronome ▾ (round 12 R3).
+  // The small window of the metronome ▾.
   "metronome.on": e("オン", "user"),
   "metronome.off": e("オフ", "user"),
   "metronome.volume": e("音量", "user"),
@@ -1331,7 +1330,7 @@ export const texts = {
     length: "0:04",
   }),
   "shelf.current": e("いまの音源", "mock:F4-ShelfReplace"),
-  // Round 13 P11: the small window of 「設定ごとお気に入りに…」, the rows of the shelf's 「お気に入り」 and their right-click menu.
+  // The small window of 「設定ごとお気に入りに…」, the rows of the shelf's 「お気に入り」 and their right-click menu.
   "favorite.name": e("名前", "spec:3"),
   "favorite.defaultName": e("{plugin} ・ {number}", "spec:3", { plugin: "（プラグイン）", number: "1" }),
   "favorite.category": e("カテゴリ", "spec:3"),
@@ -1354,7 +1353,7 @@ export const texts = {
     count: "6",
   }),
 
-  // P4 (round 12): 「パターン ▾」 of the piano roll. The part after "pattern." is the id of the pattern (tools/patterns/drums.json).
+  // 「パターン ▾」 of the piano roll. The part after "pattern." is the id of the pattern (tools/patterns/drums.json).
   "pr.patterns": e("パターン", "user"),
   "pr.patternOpen": e("パターン ▾", "builder"),
   "pr.patternDrums": e("パターンはドラムのトラックで使えます。", "builder"),
@@ -1425,7 +1424,6 @@ export const texts = {
   "effect.delay": e("ディレイ", "spec:3"),
   "effect.chorus": e("コーラス", "spec:3"),
   "effect.limiter": e("リミッター", "spec:3"),
-  // Round 12 M6 (the table of the round's spec).
   "effect.gate": e("ゲート", "user"),
   "effect.deEsser": e("ディエッサー", "user"),
   "effect.saturation": e("サチュレーション", "user"),
@@ -1490,10 +1488,10 @@ export const texts = {
   "param.saturation.tone": e("明るさ", "user"),
   "param.saturation.mix": e("まぜる量", "user"),
   "param.saturation.output": e("出る大きさ", "user"),
-  // round 14 M3: 「マルチバンドコンプ」 and 「ダイナミック EQ」 are the proposal card's (the owner chose it).
+  // 「マルチバンドコンプ」 and 「ダイナミック EQ」 are the proposal card's (the owner chose it).
   "effect.multiband": e("マルチバンドコンプ", "user"),
   "effect.dynamicEq": e("ダイナミック EQ", "user"),
-  // round 14 M3 (to ask): the rows of the two. The bands and their rows take the words of the EQ, the compressor and the de-esser.
+  // The rows of the two. The bands and their rows take the words of the EQ, the compressor and the de-esser.
   "param.multiband.lowSplit": e("低と中の境目", "user"),
   "param.multiband.highSplit": e("中と高の境目", "user"),
   "param.multiband.attack": e("おさえるまで", "user"),
@@ -1516,7 +1514,7 @@ export const texts = {
   "param.dynamicEq.lowFreq": e("高さ", "user"),
   "param.dynamicEq.lowWidth": e("幅", "user"),
   "param.dynamicEq.lowThreshold": e("しきい値", "user"),
-  // round 14 M3 (to ask): a band goes down or up (at most +6 dB, user), so its amount takes the EQ's 「上げ下げ」.
+  // A band goes down or up (at most +6 dB, user), so its amount takes the EQ's 「上げ下げ」.
   "param.dynamicEq.lowGain": e("上げ下げ", "user"),
   "param.dynamicEq.midFreq": e("高さ", "user"),
   "param.dynamicEq.midWidth": e("幅", "user"),
@@ -1526,7 +1524,7 @@ export const texts = {
   "param.dynamicEq.highWidth": e("幅", "user"),
   "param.dynamicEq.highThreshold": e("しきい値", "user"),
   "param.dynamicEq.highGain": e("上げ下げ", "user"),
-  // 「プリセット ▾」 at the head of the parameter list of a built-in effect (round 12 M1). preset.named: the name of the preset whose values the insert has.
+  // 「プリセット ▾」 at the head of the parameter list of a built-in effect. preset.named: the name of the preset whose values the insert has.
   "preset.button": e("プリセット ▾", "user"),
   "preset.named": e("{name} ▾", "builder", { name: "歌をそろえる" }),
   "preset.factory": e("はじめから入っているもの", "user"),
@@ -1561,7 +1559,7 @@ export const texts = {
   "msg.presetOverwritten": e("「{name}」を上書きしました", "builder", { name: "いつものピアノ" }),
   "msg.presetLanesKept": e("レーンが動かしている {count} つのパラメータは、そのままにしました", "builder", { count: "2" }),
   "msg.tooManyPresets": e("{effect}のプリセットは {max} 個までなので、これ以上残せません。", "builder", { effect: "コンプレッサー", max: "100" }),
-  // Round 12 E3: the knobs of a built-in sound (the round's spec).
+  // The knobs of a built-in sound (spec 3).
   "knob.brightness": e("明るさ", "user"),
   "knob.attack": e("立ち上がり", "user"),
   "knob.release": e("のび", "user"),
@@ -1632,31 +1630,24 @@ export const texts = {
     effect: "リバーブ",
   }),
   "mixer.returnOf": e("センド {bus} の戻り", "mock:F4-Mixer", { bus: "A" }),
-  // Round 13 P1: the slot of a folder's bus strip where a track has its instrument.
+  // The slot of a folder's bus strip where a track has its instrument.
   "mixer.folderOf": e("{count} トラック", "builder", { count: "3" }),
   "mixer.master": e("マスター", "mock:F4-Mixer"),
   "mixer.output": e("出口 ・ {name}", "mock:F4-Mixer", { name: "ヘッドホン" }),
-  // round 14 M1: 「フェーダーの前から送る」「フェーダーの後から送る」 and 「出し先」 are the proposal card's (the owner chose it).
+  // 「フェーダーの前から送る」「フェーダーの後から送る」 and 「出し先」 are the proposal card's (the owner chose it).
   "mixer.sendPre": e("フェーダーの前から送る", "user"),
   "mixer.sendPost": e("フェーダーの後から送る", "user"),
-  // round 14 M1 (to ask)
   "mixer.outTo": e("出し先 ・ {name}", "user", { name: "マスター" }),
-  // round 14 M1 (to ask): the same in the narrow row of a strip.
+  // The same in the narrow row of a strip.
   "mixer.outToShort": e("→ {name}", "user", { name: "マスター" }),
-  // round 14 M1 (to ask)
   "mixer.outLoop": e("音がひとまわりして戻ってくるので選べません", "user"),
-  // round 14 M1 (to ask)
   "mixer.addReturn": e("リターンを足す", "user"),
-  // round 14 M1 (to ask)
   "mixer.addReturnShort": e("＋", "user"),
-  // round 14 M1 (to ask)
   "mixer.removeReturn": e("このリターンを消す", "user"),
-  // round 14 M1 (to ask)
   "mixer.returnsFull": e("リターンは {max} 本までです", "user", { max: "8" }),
-  // round 14 M1 (to ask)
   "mixer.returnStays": e("A と B は消せません", "user"),
   "mixer.db": e("dB", "mock:F4-Mixer"),
-  // Round 13 V3: 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
+  // 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
   // 「強さ」 under it while a preset is chosen (the value with param.value.percent).
   "voice.title": e("声の音", "spec:3"),
   "voice.open": e("▾", "spec:3"),
@@ -1673,7 +1664,7 @@ export const texts = {
   }),
   "history.voice": e("{track} ・ {preset}", "builder", { track: "6 歌", preset: "くっきり" }),
   "history.voiceStrength": e("{track} ・ 強さ {from} → {to} %", "builder", { track: "6 歌", from: "60", to: "85" }),
-  // Mute sets (B-97-3, B-97-5): 「ミュートのセット ▾」 at the head of the mixer band, its list, the name box and what Enter does in it.
+  // Mute sets: 「ミュートのセット ▾」 at the head of the mixer band, its list, the name box and what Enter does in it.
   "mixer.muteSets": e("ミュートのセット ▾", "builder"),
   "menu.muteSets": e("ミュートのセット", "builder"),
   "mixer.muteSetSave": e("いまのミュートを残す…", "builder"),
@@ -1690,9 +1681,9 @@ export const texts = {
   "arrange.title": e("アレンジ", "mock:F-Empty"),
   "arrange.grid": e("グリッド", "mock:F-Empty"),
   "arrange.marker": e("マーカー", "mock:F-Empty"),
-  // Round 13 V1: the lyrics lane under the ruler, and the strip under the input meter while playing.
+  // The lyrics lane under the ruler, and the strip under the input meter while playing.
   "arrange.lyrics": e("歌詞", "user"),
-  // round 14 E7: the words of the proposal card the owner chose.
+  // The words of the proposal card the owner chose.
   "arrange.chords": e("コード", "user"),
   "lyrics.next": e("つぎ：{text}", "builder", { text: "あしたのそらへ" }),
   "arrange.tempoChanges": e("テンポ ・ 拍子の変更", "mock:F-Empty"),
@@ -1705,7 +1696,7 @@ export const texts = {
   "arrange.armShort": e("●", "mock:F-Empty"),
   // The 「帯」 button in the heading (spec 2) and the status line while its list is open (mock F8-FirstLane).
   "arrange.laneShort": e("帯", "spec:2"),
-  // Round 13 P1: ▾ / ▸ of a folder's row, and its name box.
+  // ▾ / ▸ of a folder's row, and its name box.
   "arrange.foldFolder": e("たたむ", "builder"),
   "arrange.unfoldFolder": e("ひらく", "builder"),
   "arrange.folderName": e("フォルダの名前", "builder"),
@@ -2066,7 +2057,7 @@ export const texts = {
   "status.noClip": e("{track} ・ クリップなし", "mock:F-PREmpty", {
     track: "1 ピアノ",
   }),
-  // While 「1 音ずつ」 is on (round 13 W4), in place of the usual left text.
+  // While 「1 音ずつ」 is on, in place of the usual left text.
   "status.stepInput": e("1 音ずつ ・ 弾くと再生ラインに {grid} のノートを書きます。← → で動かします", "builder", {
     grid: "1/16",
   }),
@@ -2095,7 +2086,7 @@ export const texts = {
   "pr.toolErase": e("消す", "mock:A-PianoRoll"),
   "pr.grid": e("グリッド", "mock:A-PianoRoll"),
   "pr.scaleLock": e("スケール固定", "mock:A-PianoRoll"),
-  // Round 13 W4: step input, a toggle after the tools.
+  // Step input, a toggle after the tools.
   "pr.stepInput": e("1 音ずつ", "spec:3"),
   "pr.stepInputBusy": e("止まっているあいだだけ使えます。", "builder"),
   // Chord help: the words of docs/design/proposals/P10-ChordStamp and P10-ChordTable (option A), as the mocks have them.
@@ -2133,7 +2124,7 @@ export const texts = {
   "pr.keyChordSeventh": e("{root}7", "builder", { root: "E" }),
   "pr.keyChordMajorSeventh": e("{root}M7", "builder", { root: "F" }),
   "pr.keyChordMinorSeventh": e("{root}m7", "builder", { root: "A" }),
-  // round 14 E7 (to ask): the kinds of the 「コード」 lane the piano roll does not name, and the lane's chord box.
+  // The kinds of the 「コード」 lane the piano roll does not name, and the lane's chord box.
   "chords.sus4": e("{root}sus4", "user", { root: "G" }),
   "chords.sus2": e("{root}sus2", "user", { root: "D" }),
   "chords.halfDim": e("{root}m7(♭5)", "user", { root: "B" }),
@@ -2146,7 +2137,7 @@ export const texts = {
   "chords.noKey": e("転調を置くか、スケール固定をオンにすると、その調の和音がならびます。", "user"),
   "chords.shapes": e("ほかの形", "user"),
   "chords.pickHint": e("押しているあいだ鳴ります ・ はなすと、そのコードになります", "user"),
-  // P6 (round 12): 「進行から並べる ▾」 at the right end of the chord row. The separator and the bottom line are those of the spec's picture.
+  // 「進行から並べる ▾」 at the right end of the chord row. The separator and the bottom line are those of the spec's picture.
   "pr.progressionOpen": e("進行から並べる ▾", "user"),
   "pr.progressionPlace": e("並べる", "user"),
   "pr.progressionListen": e("聞く", "user"),
@@ -2158,7 +2149,7 @@ export const texts = {
   "pr.progCircle": e("循環", "user"),
   "pr.progPop": e("ポップ", "user"),
   "pr.progSad": e("切ない", "user"),
-  // The headings and the rows added on 2026-11-28 (spec 7, P6 "The rows").
+  // The headings and the rows (spec 7 P6, "The rows").
   "pr.progGroupBasic": e("定番", "builder"),
   "pr.progGroupMore": e("ほかにも", "builder"),
   "pr.progGroupSeventh": e("セブンス", "builder"),
@@ -2182,14 +2173,14 @@ export const texts = {
   "pr.voicing": e("並べ方", "user"),
   "pr.voicingRoot": e("基本形", "user"),
   "pr.voicingCommon": e("コモン・トーン", "user"),
-  // P2 (round 12): 「ほかのトラックも見る ▾」 in the tool row; the ▾ is a button of its own (as the scale ▾). The other two are made up (docs/round12/P2.md).
+  // 「ほかのトラックも見る ▾」 in the tool row; the ▾ is a button of its own (as the scale ▾). The other two are made up.
   "pr.ghost": e("ほかのトラックも見る", "user"),
   "pr.ghostTracks": e("見せるトラック", "builder"),
   "pr.ghostDrums": e("ドラムのトラックでは、ほかのトラックは見られません。", "builder"),
-  // round 14 R8: the words of the proposal card the owner chose (its 「どんな機能」).
+  // The words of the proposal card the owner chose (its 「どんな機能」).
   "takes.takeThese": e("こちらをもらう", "user"),
   "takes.median": e("真ん中をとる…", "user"),
-  // round 14 R8 (to ask): the first two and the tip of the second are the words of the card's sample.
+  // The first two and the tip of the second are the words of the card's sample.
   "takes.compare": e("テイク {take} とくらべる", "user", { take: "4" }),
   "takes.differ": e("違う音 {count} 個", "user", { count: "5" }),
   "takes.differTip": e(
@@ -2206,7 +2197,7 @@ export const texts = {
   "takes.medianMake": e("{count} 個のテイクから作る", "user", { count: "3" }),
   "pr.noteList": e("ノートの一覧", "mock:A-PianoRoll"),
   "pr.selectedNotes": e("選んだノート", "mock:A-PianoRoll"),
-  // Round 13, V5: the voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
+  // The voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
   "voice.flatten": e("揺れを平らに", "user"),
   "voice.toScale": e("スケールに寄せる", "user"),
   "voice.none": e("—", "builder"),
@@ -2215,15 +2206,14 @@ export const texts = {
   "voice.unreadable": e("音のファイルが読めないので、声の高さを出せません", "builder"),
   "voice.moveReading": e("{cents} セント", "builder", { cents: "+100" }),
   "voice.moveKeys": e("{semitones} 半音", "user", { semitones: "+2" }),
-  // 「作り方」 of the pitch of the vocal clip (round 13; the owner's words).
+  // 「作り方」 of the pitch of the vocal clip (the owner's words).
   "voice.method": e("作り方", "user"),
   "voice.methodPsola": e("声向き（PSOLA）", "user"),
   "voice.methodStretch": e("なめらか（Stretch）", "user"),
-  // round 14 R4: the words of the proposal card the owner chose.
+  // The words of the proposal card the owner chose.
   "voice.snapHeads": e("頭を拍に寄せる", "user"),
   "voice.align": e("主旋律にそろえる", "user"),
   "voice.headLate": e("{ms} ms おそい", "user", { ms: "28" }),
-  // round 14 R4 (to ask)
   "voice.headEarly": e("{ms} ms はやい", "user", { ms: "28" }),
   "voice.headOn": e("拍の上", "user"),
   "voice.head": e("頭", "user"),
@@ -2233,11 +2223,10 @@ export const texts = {
   "voice.leadUnreadable": e("主旋律のトラックの、この場所の歌が読めません", "user"),
   "voice.timeReading": e("{ms} ms", "user", { ms: "+28" }),
   "voice.hintTime": e("左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります", "user"),
-  // round 14 R2: the words of the proposal card the owner chose.
+  // The words of the proposal card the owner chose.
   "voice.harmony": e("ハモリを作る…", "user"),
   "voice.harmonyThirdAbove": e("3 度上", "user"),
   "voice.harmonyThirdBelow": e("3 度下", "user"),
-  // round 14 R2 (to ask)
   "voice.harmonyOctaveAbove": e("オクターブ上", "user"),
   "voice.harmonyOctaveBelow": e("オクターブ下", "user"),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
@@ -2297,7 +2286,7 @@ export const texts = {
   "menu.track": e("トラック", "user"),
   "menu.newSong": e("新しい曲", "user"),
   "menu.openSong": e("ひらく…", "user"),
-  // A5: the ▸ child list under 「ひらく…」 (the song's name, its place in thin text).
+  // The ▸ child list under 「ひらく…」 (the song's name, its place in thin text).
   "menu.recentSongs": e("最近ひらいた曲", "user"),
   "menu.clearRecent": e("一覧を消す", "user"),
   "menu.noRecent": e("まだありません", "user"),
@@ -2328,7 +2317,7 @@ export const texts = {
   "menu.theme": e("テーマ", "user"),
   "menu.spectrum": e("音の動きを見せる", "user"),
   "menu.lyricsLane": e("歌詞の帯", "user"),
-  // round 14 E7: 「コード」の帯 of the proposal card.
+  // 「コード」の帯 of the proposal card.
   "menu.chordsLane": e("コードの帯", "user"),
   "menu.lyricsBig": e("再生中に歌詞を大きく出す", "user"),
   "theme.dark": e("ダーク", "user"),
@@ -2337,7 +2326,7 @@ export const texts = {
   "theme.pinkLight": e("桜 ・ ライト", "user"),
   "theme.mintDark": e("ライム ・ ダーク", "user"),
   "theme.mintLight": e("ライム ・ ライト", "user"),
-  // 「ことば / Language」 (round 12 D4): the same words in both languages, so that it can be found in either.
+  // 「ことば / Language」: the same words in both languages, so that it can be found in either.
   "menu.language": e("ことば / Language", "user"),
   "language.ja": e("日本語", "user"),
   "language.en": e("English", "user"),
@@ -2364,7 +2353,7 @@ export const texts = {
   "menu.deleteTake": e("テイクを消す", "user"),
   "menu.deleteOtherTakes": e("このテイク以外を消す", "user"),
   "menu.openInPianoRoll": e("ピアノロールでひらく", "user"),
-  // Round 10 rows of the context menus and of 「編集」 (spec 3, "Rules added in round 10").
+  // Rows of the context menus and of 「編集」 (spec 3).
   "menu.splitHere": e("ここで切る", "spec:3"),
   "menu.join": e("つなげる", "spec:3"),
   "menu.renameClip": e("名前を変える", "spec:3"),
@@ -2372,7 +2361,7 @@ export const texts = {
   "menu.addMarkerHere": e("ここにマーカーを足す", "spec:3"),
   "menu.pasteLyrics": e("歌詞を貼る…", "user"),
   "menu.editLyric": e("歌詞を直す", "builder"),
-  // round 14 E7 (to ask), but 「ノートから読む」 and 「コードについて行く」, which are the proposal card's.
+  // 「ノートから読む」 and 「コードについて行く」 are the proposal card's.
   "menu.writeChord": e("コードを書く…", "user"),
   "menu.changeChord": e("コードを変える…", "user"),
   "menu.addKeyChange": e("転調を置く…", "user"),
@@ -2384,30 +2373,30 @@ export const texts = {
   "lyrics.readPaste": e("{count} 行を {bar} 小節目から並べます", "builder", { count: "12", bar: "5" }),
   "menu.splitClip": e("クリップを切る", "spec:3"),
   "menu.joinClips": e("クリップをつなげる", "spec:3"),
-  // Round 12 A1: repeating clips (the handle at the right end of the name strip, and the menus' row with its box).
+  // Repeating clips (the handle at the right end of the name strip, and the menus' row with its box).
   "menu.repeatClips": e("くり返す…", "user"),
   "arrange.repeatMark": e("⟳", "user"),
   "arrange.readRepeat": e("{count} 回くり返します", "user", { count: "3" }),
   "arrange.repeatCount": e("くり返す回数", "builder"),
-  // Round 12 M5: the fade-out at the song's end on the master's volume lane (「編集」 and its box of bars on the ruler).
+  // The fade-out at the song's end on the master's volume lane (「編集」 and its box of bars on the ruler).
   "menu.fadeOut": e("曲の終わりにフェードアウトをつける…", "user"),
   "arrange.readFadeOut": e("曲の終わりの {count} 小節をフェードアウトにします", "builder", { count: "4" }),
   "arrange.fadeOutBars": e("フェードアウトの小節の数", "builder"),
   "msg.fadeOutNoClips": e("クリップがないので、フェードアウトをつけられませんでした。", "builder"),
-  // Velocity lock (B-66) and changing velocities together (B-67).
+  // Velocity lock and changing velocities together.
   "input.velocityFixed": e("固定", "user"),
-  // R2 (round 12): the PC keyboard plays while 「キーで弾く」 is on. The octave is the note of the A key.
+  // The PC keyboard plays while 「キーで弾く」 is on. The octave is the note of the A key.
   "input.typedKeys": e("キーで弾く", "user"),
   "input.typedKeyboard": e("パソコンのキーボード", "user"),
   "input.octave": e("オクターブ", "user"),
   "menu.typedKeys": e("キーで弾く", "user"),
   "msg.typedKeysOn": e("キーで弾く：オン。1文字のショートカットは止まっています。Z ／ X でオクターブ、Esc でやめる", "user"),
   "msg.typedKeysIme": e("日本語入力がオンだと鳴りません", "builder"),
-  // E2 (round 12): the arpeggio of the track the keyboards play (the input meter, its ▾ window, the mixer strip).
+  // The arpeggio of the track the keyboards play (the input meter, its ▾ window, the mixer strip).
   "input.arp": e("アルペジオ", "user"),
   "input.arpMenu": e("アルペジオの設定", "builder"),
-  // P5 (round 13): keyboard knobs. The row of the right-click menus of a fader, a pan, a send, a parameter row and the
-  // master's fader; the status line while waiting; the list at the right end of the input meter (spec 3, "Rules added in round 13").
+  // Keyboard knobs. The row of the right-click menus of a fader, a pan, a send, a parameter row and the
+  // master's fader; the status line while waiting; the list at the right end of the input meter (spec 3).
   "knob.learn": e("鍵盤のつまみで動かす", "user"),
   "msg.knobLearning": e("鍵盤のつまみを回してください（Esc でやめる）", "user"),
   "msg.knobTied": e("つまみを割り当てました：{tie}", "builder", { tie: "CC 21 → 2 歌 の音量" }),
@@ -2418,7 +2407,7 @@ export const texts = {
   // A knob on another channel than the first: the same number on two channels are two knobs.
   "knob.ccChannel": e("CC {cc}（チャンネル {channel}）", "builder", { cc: "21", channel: "2" }),
   "knob.remove": e("外す", "user"),
-  // The 「再生」 menu row for the same on/off as 「アルペジオ」 (B-98-6, the lead's proposal chosen by the owner).
+  // The 「再生」 menu row for the same on/off as 「アルペジオ」 (the lead's proposal chosen by the owner).
   "menu.arp": e("アルペジオ", "user"),
   "arp.on": e("オン", "user"),
   "arp.off": e("オフ", "user"),
@@ -2437,7 +2426,7 @@ export const texts = {
   "arp.hold": e("指を離しても続ける", "user"),
   "arp.hint": e("和音を押さえるだけで、テンポに合ったフレーズになります", "user"),
   "inspector.matchVelocity": e("そろえる", "user"),
-  // P3 (round 12): more rows of 「ベロシティをまとめて変える」 and 「長さをそろえる」. The marks % → ± are those of the spec's picture.
+  // More rows of 「ベロシティをまとめて変える」 and 「長さをそろえる」. The marks % → ± are those of the spec's picture.
   "inspector.scaleVelocity": e("割合", "user"),
   "inspector.rampVelocity": e("だんだん", "user"),
   "inspector.randomVelocity": e("ばらつき", "user"),
@@ -2447,7 +2436,7 @@ export const texts = {
   "inspector.spreadMark": e("±", "user"),
   "inspector.legato": e("次の音までのばす", "user"),
   "inspector.legatoApply": e("のばす", "user"),
-  // W5 (round 13): 「ノートを加工する」, after 「ベロシティをまとめて変える」. The buttons 「かける」 are inspector.applyTool.
+  // 「ノートを加工する」, after 「ベロシティをまとめて変える」. The buttons 「かける」 are inspector.applyTool.
   "inspector.shapeNotes": e("ノートを加工する", "spec:3"),
   "inspector.strum": e("ストラム", "spec:3"),
   "inspector.strumFromTop": e("上から", "spec:3"),
@@ -2511,7 +2500,7 @@ export const texts = {
   "menu.tempoRamp": e("次の点まで、だんだん", "spec:3"),
   "menu.loopFromMarker": e("ここから次のマーカーまでをループに", "spec:3"),
   "menu.renameMarker": e("名前を変える", "spec:3"),
-  // Round 12 A2: whole sections (a marker to the next one), in the marker's context menu.
+  // Whole sections (a marker to the next one), in the marker's context menu.
   "menu.duplicateSection": e("この区間をすぐ後ろに複製", "user"),
   "menu.deleteSection": e("この区間を消して詰める", "user"),
   "menu.insertSpace": e("この前に空きを入れる…", "user"),
@@ -2581,7 +2570,7 @@ export const texts = {
   "lane.rangeBottom": e("下 {value}", "spec:3", { value: "−9.0 dB" }),
   "lane.readAdd": e("{position} ・ {value}", "mock:R10-AutoEdit", { position: "5. 3. 000", value: "−8.4 dB" }),
   "lane.readMove": e("{delta} ・ {from} → {to}", "mock:R10-AutoEdit", { delta: "+0. 1. 000", from: "−2.1", to: "−0.6 dB" }),
-  // round 14 E2 (to ask): the list of a right click on a lane: how the line under the pointer goes, and the shapes put into the stretch chosen by a box.
+  // The list of a right click on a lane: how the line under the pointer goes, and the shapes put into the stretch chosen by a box.
   "lane.curve": e("線の曲がり方", "user"),
   "lane.curve.line": e("まっすぐ", "user"),
   "lane.curve.slow": e("ゆっくり始まる", "user"),
@@ -2595,7 +2584,7 @@ export const texts = {
   "lane.shapeNoRange": e("先に、形を入れる範囲を囲んでえらびます", "user"),
   "lane.shapeRate": e("形の速さ", "user"),
   "lane.shapeRateValue": e("1/{division}", "user", { division: "4" }),
-  // round 14 E2 (to ask): the reading while a line is bent, and while points are scaled with Alt.
+  // The reading while a line is bent, and while points are scaled with Alt.
   "lane.readCurve": e("曲がり {value}", "user", { value: "40 %" }),
   "lane.readScale": e("のび縮み {value}", "user", { value: "150 %" }),
   // Under the mixer fader value (spec 2 "Handle moved by automation"). Resting is lane.restingBare and lane.restore.
@@ -2625,14 +2614,11 @@ export const texts = {
   "history.color": e("{track} ・ 色 {color}", "spec:3", { track: "4 パッド", color: "3" }),
   "history.section": e("{name} ・ {bars} 小節", "builder", { name: "A メロ", bars: "8" }),
   "history.lines": e("{count} 行", "builder", { count: "12" }),
-  // round 14 E7 (to ask)
   "history.chords": e("{count} コード", "user", { count: "4" }),
-  // Round 13 P1: 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
+  // 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
   "history.folder": e("{folder} ・ {count} トラック", "builder", { folder: "ドラム", count: "3" }),
   "history.trackFolder": e("{track} ・ {folder}", "builder", { track: "3 ベース", folder: "ドラム" }),
-  // round 14 M1 (to ask)
   "history.sendOf": e("{track} ・ センド {bus}", "user", { track: "3 ベース", bus: "C" }),
-  // round 14 M1 (to ask)
   "history.output": e("{strip} → {to}", "user", { strip: "3 ベース", to: "ドラム" }),
   "history.soundReplaced": e("{track} ・ {from} → {to}", "spec:3", { track: "1 ピアノ", from: "グランドピアノ", to: "オルガン" }),
   // Input list of a vocal track (spec 3, the vocal track head).
@@ -2767,16 +2753,15 @@ export const texts = {
   "clipParams.pitchValue": e("{semitones} 半音 {cents} セント", "mock:F7-AudioEdit", { semitones: "+0", cents: "0" }),
   "clipParams.keepFormant": e("声の感じを保つ", "spec:3"),
   "clipParams.findTempo": e("さがす", "spec:3"),
-  // Round 12, M7: the strength row and the scale row under it (the strength is shown with param.value.percent, the scale with scale.name).
+  // The strength row and the scale row under it (the strength is shown with param.value.percent, the scale with scale.name).
   "clipParams.tune": e("音程を寄せる", "user"),
   "clipParams.tuneToScale": e("いまのスケールにする", "user"),
   "clipParams.tuneTip": e("ひとりの声や、音が1つずつの楽器に使えます", "user"),
-  // round 14 E3: the words of the proposal card the owner chose.
+  // The words of the proposal card the owner chose.
   "clipParams.groupWarp": e("ワープ", "user"),
   "clipParams.snapOnsets": e("頭を拍に寄せる", "user"),
   "clipParams.tempoGuess": e("テンポの見立て", "user"),
   "clipParams.onsets": e("音の頭", "user"),
-  // round 14 E3 (to ask)
   "clipParams.warpShow": e("音の頭を見せる", "user"),
   "clipParams.onsetsCount": e("{count} 個", "user", { count: "12" }),
   "clipParams.onsetsListening": e("さがしています", "user"),
@@ -2793,10 +2778,10 @@ export const texts = {
   "clip.ratioMark": e("×{ratio}", "spec:2", { ratio: "1.25" }),
   "clip.pitchMarkCents": e("{semitones} ・ {cents}", "spec:3", { semitones: "−1", cents: "+30" }),
   "clip.rendering": e("音を作っています {percent} %", "spec:2", { percent: "34" }),
-  // Places for later rounds under the audio clip context menu (spec 3, while the sound is being made).
+  // Rows of the audio clip context menu (spec 3, while the sound is being made).
   "menu.reverse": e("逆にする", "spec:3"),
   "menu.normalize": e("ノーマライズ", "spec:3"),
-  // 「いいとこ取り」 of a vocal clip (round 12, A8): the row of the clip's menu, and the band under the track.
+  // 「いいとこ取り」 of a vocal clip: the row of the clip's menu, and the band under the track.
   "menu.comp": e("いいとこ取り", "user"),
   "comp.title": e("いいとこ取り", "user"),
   "comp.clear": e("もとに戻す", "user"),
@@ -2805,7 +2790,7 @@ export const texts = {
   // Why a row of the menu is disabled (shown in the row on hover). The spec has no text for them.
   "comp.needsTakes": e("テイクが 2 つ以上あるクリップで使えます", "builder"),
   "comp.notWhileComp": e("いいとこ取りがあるあいだは使えません", "builder"),
-  // What 「ノーマライズ」 and 「逆にする」 say (round 12, A9). The spec has no text for them: made in the words of the lines around.
+  // What 「ノーマライズ」 and 「逆にする」 say. The spec has no text for them: made in the words of the lines around.
   "msg.normalizeLimited": e(
     "{count} つのクリップは、いちばん大きい音を −1.0 dB にできませんでした（クリップの音量は −60 〜 +12 dB まで）。",
     "builder",
@@ -2818,7 +2803,7 @@ export const texts = {
     "builder",
     { count: "1" },
   ),
-  // 「音のクリップにする」 (round 12, A7): the rows of the keys clip's and the keys track head's right-click menus, and the status line.
+  // 「音のクリップにする」: the rows of the keys clip's and the keys track head's right-click menus, and the status line.
   "menu.bounceClips": e("音のクリップにする", "user"),
   "menu.bounceTrack": e("このトラックを音にする", "user"),
   "msg.bouncing": e("音にしています… {percent} %", "user", { percent: "40" }),
@@ -2833,7 +2818,7 @@ export const texts = {
   "msg.bounceBusy": e("書き出しか「音にする」の途中なので、終わってからもう一度ためしてください。", "builder"),
   "msg.nothingToBounce": e("このトラックにはクリップがありません。", "builder"),
   "msg.exportWaitsForBounce": e("音にしているあいだは書き出せません。終わってからひらいてください。", "builder"),
-  // 「クリップをつなげる」 of audio clips (round 13): on the status line while the joined file is written (spec 3 "Joining clips").
+  // 「クリップをつなげる」 of audio clips: on the status line while the joined file is written (spec 3 "Joining clips").
   "msg.joining": e("つなげています…", "user"),
   "latency.measuring": s6("Measuring the latency", "測っています {done} / {total}", { done: "3", total: "5" }),
   "latency.failed": s6("Latency cannot be measured", "音が小さくて測れませんでした。ヘッドホンの音量を上げて、もう一度測ってください。"),
@@ -2867,7 +2852,7 @@ export const texts = {
   "export.rangeSong": e("曲ぜんぶ", "mock:F7-Export"),
   "export.rangeLoop": e("ループ {from}〜{to}", "mock:F7-Export", { from: "5", to: "9" }),
   "export.rangeTracks": e("トラックごと", "mock:F7-Export"),
-  // 「マスター」 of 「トラックごと」 in an audio format (round 13 P4).
+  // 「マスター」 of 「トラックごと」 in an audio format.
   "export.master": e("マスター", "spec:3"),
   "export.masterWithout": e("通さない", "spec:3"),
   "export.masterThrough": e("通す", "spec:3"),
@@ -2903,7 +2888,7 @@ export const texts = {
     file: "はじめての曲.wav",
     left: "40 秒",
   }),
-  // Provisional text where the spec and mocks have none (B-94-69 and on).
+  // Provisional text where the spec and mocks have none.
   "export.checkFailedPlugin": e("{plugin} を書き出し用に読みこめませんでした", "builder", { plugin: "Surge XT" }),
   "export.checkFailedWrite": e("作業の場所に書けませんでした", "builder"),
   "export.spanSongNoTail": e("曲ぜんぶ ・ {start} 〜 {end}", "builder", { start: "1. 1. 0000", end: "17. 1. 0000" }),
@@ -2920,7 +2905,7 @@ export const texts = {
   "export.detailsRealtime": e("・ 実時間", "builder"),
   "export.leftSeconds": e("{seconds} 秒", "builder", { seconds: "40" }),
   "export.leftMinutes": e("{minutes} 分", "builder", { minutes: "2" }),
-  // While the time left is not known yet (the first few blocks), 「残り 約 …」 is left out (B-94-81).
+  // While the time left is not known yet (the first few blocks), 「残り 約 …」 is left out.
   "export.runningRestUnknown": e("{file} ・ 弾けます（書き出しの音は聞こえません）", "builder", { file: "はじめての曲.wav" }),
   "msg.exportFailedPlugin": e("書き出せませんでした。{plugin} が止まりました。途中までのファイルは消しました。", "builder", {
     plugin: "Surge XT",
@@ -2948,7 +2933,7 @@ export const texts = {
   // Right of the input meter (the microphone meter). The scale marks use the mock's text.
   "meter.monitorOn": e("モニター オン", "mock:F7-VocalRec"),
   "meter.monitorOff": e("モニター オフ", "mock:F7-VocalTrack"),
-  // Round 13 V2: right of 「モニター」, 「効果 ▾」 and its small window (only what is heard through 「モニター」 gets them).
+  // Right of 「モニター」, 「効果 ▾」 and its small window (only what is heard through 「モニター」 gets them).
   "meter.monitorFx": e("効果 ▾", "spec:3"),
   "meter.monitorFxMenu": e("モニターの効果", "builder"),
   "meter.monitorFxReverb": e("リバーブ", "spec:3"),
@@ -2958,11 +2943,11 @@ export const texts = {
   "meter.micScaleLow": e("−60", "mock:F7-VocalTrack"),
   "meter.micScaleMid": e("−12", "mock:F7-VocalTrack"),
   "meter.micScaleTop": e("0", "mock:F7-VocalTrack"),
-  // Round 13 V9: 「チューナー」 right of the dB reading; while on, the nearest note and the cents (「−」 is U+2212; 0 is 「+0」).
+  // 「チューナー」 right of the dB reading; while on, the nearest note and the cents (「−」 is U+2212; 0 is 「+0」).
   "meter.tuner": e("チューナー", "spec:3"),
   "meter.tunerReading": e("{note} {cents}", "spec:3", { note: "A4", cents: "+12" }),
   "meter.tunerNone": e("—", "spec:3"),
-  // There is no play target (not a single keyboard track; B-94-1).
+  // There is no play target (not a single keyboard track).
   "meter.playTargetNone": e("—", "spec:3"),
   // Sound settings ▸ advanced settings (mock F7-SettingsAdv).
   "settings.advTitle": e("音の設定", "mock:F7-SettingsAdv"),
@@ -2982,18 +2967,15 @@ export const texts = {
   "button.measureLatency": e("遅れを測る…", "mock:F7-SettingsAdv"),
   "button.manualLatency": e("手で決める…", "mock:F7-SettingsAdv"),
   "button.openPlaces": e("ひらく…", "mock:F7-SettingsAdv"),
-  // The bottom of the settings window: the settings file (round 13).
+  // The bottom of the settings window: the settings file.
   "button.exportSettings": e("設定を書き出す…", "user"),
   "button.importSettings": e("設定を読み込む…", "user"),
   // The notices of the settings file.
   "msg.settingsExported": e("設定を書き出しました", "user"),
   "msg.settingsImported": e("設定を読み込みました", "user"),
   "msg.settingsUnreadable": e("設定のファイルを読めませんでした", "user"),
-  // round 14 E7 (to ask)
   "msg.noChordsRead": e("ノートからコードが読めませんでした", "user"),
-  // round 14 M1 (to ask)
   "msg.outputLoop": e("音がひとまわりして戻ってくるので、出し先は変えませんでした", "user"),
-  // round 14 M1 (to ask)
   "msg.tooManyReturns": e("リターンは {max} 本までなので、これ以上足せません", "user", { max: "8" }),
   "msg.settingsNotExported": e("設定を書き出せませんでした", "user"),
   // Measuring latency (mock F7-Latency).
@@ -3010,7 +2992,7 @@ export const texts = {
   "latency.quietHint": e("音が小さくて測れないときは、ヘッドホンの音量を上げてください。", "mock:F7-Latency"),
   "button.measure": e("測る", "mock:F7-Latency"),
 
-  // [Messages from the core, and the sound pack] (spec 6 version 12, mock F8-*)
+  // [Messages from the core, and the sound pack] (spec 6, mock F8-*)
   "latency.failedUnsteady": s6(
     "Latency cannot be measured: spread",
     "測るたびに数が大きくちがったので、決められませんでした。まわりの音を小さくして、もう一度測ってください。",
@@ -3044,7 +3026,7 @@ export const texts = {
     totalMb: "240",
   }),
   "msg.diskTooSlow": s6("Disk too slow", "音のファイルを読むのが間に合わず、歌が少し切れました（ディスクがいそがしかったため）。"),
-  // When the files of a recording, or a file brought in, cannot be written (spec 7, A-24 "Texts when a recording or a file cannot be written", CORE-AUDIO-003, 004, 005).
+  // When the files of a recording, or a file brought in, cannot be written (spec 7 A-24, "Texts when a recording or a file cannot be written").
   "msg.vocalsNotRecorded": e("歌を録れません。作業の場所に書けません。", "builder"),
   "msg.vocalsNotRecordedKeys": e("歌を録れません。作業の場所に書けません。鍵盤はこのまま録ります。", "builder"),
   "msg.recordingStoppedDisk": e("ディスクに書けなくなったので、録音を止めました。録れた所までは残しています。", "builder"),
@@ -3094,19 +3076,19 @@ export const texts = {
   "settings.aiConnected": e("つながっています", "user"),
   "settings.aiLinkNote": e("オンの間だけ、この PC の中に口をひらきます。同じユーザーのアプリだけがつなげます。", "user"),
   "settings.aiLinkCan": e("できること: 曲を読んで助言する ・ 頼まれたら書く（1 手ずつ取り消せます） ・ 書き出した音を調べる", "user"),
-  // 「新しい版をたしかめる」 (round 12, D1): the status line, 「meloet について」 and the row of the advanced settings.
+  // 「新しい版をたしかめる」: the status line, 「meloet について」 and the row of the advanced settings.
   "update.newVersion": e("新しい版 {version} があります", "user", { version: "0.3.0" }),
   "button.openReleasePage": e("ページをひらく", "user"),
   "button.newVersionLater": e("あとで", "user"),
   "settings.checkUpdates": e("新しい版をたしかめる", "user"),
   "settings.checkUpdatesOn": e("オン", "user"),
   "settings.checkUpdatesOff": e("オフ", "user"),
-  // 「音が大きすぎます」 (round 12, M2): the status line while it plays and after; {db} is the measured amount to a tenth, the
+  // 「音が大きすぎます」: the status line while it plays and after; {db} is the measured amount to a tenth, the
   // button's {db} the whole dB it lowers by. 「閉じる」 is button.close.
   "msg.tooLoudLimiter": e("音が大きすぎます。リミッターがずっと {db} dB おさえています", "user", { db: "6" }),
   "msg.tooLoudOver": e("音が大きすぎます。マスターが {db} dB 越えています", "user", { db: "2.1" }),
   "button.lowerAllTracks": e("全部のトラックを {db} dB 下げる", "user", { db: "6" }),
-  // 「仕上げのメーター」 right of the master strip (round 12, M3). {lufs} and {peak} are numbers like 「−13.2」 (「−∞」 for silence);
+  // 「仕上げのメーター」 right of the master strip. {lufs} and {peak} are numbers like 「−13.2」 (「−∞」 for silence);
   // the units and 「低い音 ← → 高い音」 are those of the spec's picture.
   "mixer.finish": e("仕上げのメーター", "user"),
   "mixer.finishNow": e("いまの大きさ", "user"),
@@ -3144,7 +3126,7 @@ export const texts = {
   // The 「トラック」 and 「ヘルプ」 rows of the menu bar (the menu bar of spec 3). Context menus use the same names.
   "menu.renameTrack": e("名前を変える", "spec:3"),
   "menu.duplicateTrack": e("トラックを複製", "user"),
-  // Round 13 P1: a track's right-click (spec 3) and a folder row's right-click.
+  // A track's right-click (spec 3) and a folder row's right-click.
   "menu.groupTracks": e("フォルダにまとめる", "user"),
   "menu.ungroupFolder": e("フォルダをほどく", "user"),
   "menu.trackColor": e("色", "spec:3"),
@@ -3159,7 +3141,7 @@ export const texts = {
   "menu.colorNumber": e("色 {number}", "spec:2", { number: "1" }),
   "key.renameTrack": e("F2", "spec:4"),
   "key.favorite": e("F", "spec:4"),
-  // Key names of the key list (spec 4, round 12 G1).
+  // Key names of the key list (spec 4).
   "key.up": e("↑", "spec:4"),
   "key.down": e("↓", "spec:4"),
   "key.left": e("←", "spec:4"),
@@ -3171,7 +3153,7 @@ export const texts = {
   "key.plus": e("＋", "spec:4"),
   "key.wheel": e("ホイール", "spec:4"),
   "key.drag": e("ドラッグ", "spec:4"),
-  // The keys of round 12 wave 2 (R1, R2, A1).
+  // Keys of 「さっきの演奏を残す」, 「キーで弾く」 and repeating clips.
   "key.keepLast": e("R", "user"),
   "key.playByKeys": e("K", "user"),
   "key.repeatClips": e("R", "user"),
@@ -3244,7 +3226,7 @@ export const texts = {
     "オルガン 5 つ、ビブラフォン、マリンバ、ギター 4 つ、ベース 2 つ、ピチカート、管楽器 4 つと、ブラシキットの 12 の音をとり出し、左右の組と重なって鳴る層を 1 つのファイルにまとめ、同じ音を使う強さの段を 1 つにし、くり返す所の終わりと音の前の無音を切り、音量の減りを（4 つはフィルタも）ファイルに焼きこみ、ずれていたドラムの左右の高さをそろえ、ほかのフィルタ・ゆれ・響きの送りを外し、ファイルの形を変えた",
     "user",
   ),
-  // [Key list] (round 12 G1). Row labels that are not menu rows are builder text.
+  // [Key list]. Row labels that are not menu rows are builder text.
   "keyList.title": e("キーの一覧", "user"),
   "keyList.search": e("さがす…", "user"),
   "keyList.openGuide": e("使い方のページをひらく", "user"),
@@ -3294,10 +3276,10 @@ export const texts = {
   "keyList.paramMove": e("パラメータ：値を動かす（細かく）", "builder"),
   "keyList.paramType": e("パラメータ：値を打ちこむ", "builder"),
   "keyList.paramFind": e("パラメータ：さがす箱へ", "builder"),
-  // Rows added in the bug sweep (spec 7, G1 "Rows added in the bug sweep", UI-SHELL-008).
+  // The rows of the metronome and of 「書き出しました」 (spec 7 G1).
   "keyList.metronome": e("メトロノーム：音量を動かす ／ テンポを手拍子で", "builder"),
   "keyList.closeExported": e("「書き出しました」を閉じる", "builder"),
-  // [Text made by the screen alone] (spec 3, spec 6 version 12, mock F8-*)
+  // [Text made by the screen alone] (spec 3, spec 6, mock F8-*)
   // Status line progress while the sound pack is fetched and a flow hint is shown (「44-B の形」 of spec 3 (44-A), mock Opt8-PackShow).
   "pack.fetchingPercent": e("{percent} %", "mock:Opt8-PackShow", { percent: "38" }),
   // The params panel when two or more audio clips are chosen (spec 3 (40-A)), and the status line then (mock F8-MultiClip).
@@ -3311,11 +3293,11 @@ export const texts = {
   "export.checkPeakSoFar": e("ここまでのいちばん大きい所 {peak}", "spec:3", { peak: "−3.5 dB" }),
   "export.checkOver": e("0 dB をこえる所が {count} か所あります（いちばん大きい所 {peak} dB）。音が割れます。", "spec:3", { count: "3", peak: "+1.2" }),
   "export.checkOverHint": e("マスターのフェーダーを下げるか、リミッターの上限を見てください。", "spec:3"),
-  // In its place for 「トラックごと」 with 「マスター」 「通さない」 (round 13 P4): the master's fader and limiter do not reach those files.
+  // In its place for 「トラックごと」 with 「マスター」 「通さない」: the master's fader and limiter do not reach those files.
   "export.checkOverHintTracks": e("マスターを通さないので、トラックのフェーダーを下げてください。", "builder"),
   "export.solo": e("いま {track} をソロにしています。書き出しには入れません（曲ぜんぶを書き出します）。", "spec:3", { track: "2 ベース" }),
   "export.soloMore": e("{track} ほか {count} 本", "spec:3", { track: "2 ベース", count: "1" }),
-  // 「音の大きさ」 of the export and its lines in the check (round 12 F1). {lufs}, {peak} and {db} are numbers like 「−18.6」.
+  // 「音の大きさ」 of the export and its lines in the check. {lufs}, {peak} and {db} are numbers like 「−18.6」.
   "export.loudness": e("音の大きさ", "user"),
   "export.loudnessAsIs": e("そのまま", "user"),
   "export.loudnessMatch": e("公開先に合わせる", "user"),
@@ -3325,7 +3307,7 @@ export const texts = {
   "export.loudnessLouder": e("合わせると {db} dB 大きくなります", "user", { db: "4.6" }),
   "export.loudnessQuieter": e("合わせると {db} dB 小さくなります", "builder", { db: "2.4" }),
   "export.loudnessLimited": e("−1 dBTP を越えないよう、{lufs} LUFS になります", "user", { lufs: "−15.2" }),
-  // 「曲の情報」 in 「くわしく」 of the export (round 12 F2).
+  // 「曲の情報」 in 「くわしく」 of the export.
   "export.songInfo": e("曲の情報", "user"),
   "export.songTitle": e("題名", "user"),
   "export.artist": e("作者", "user"),
@@ -3338,7 +3320,7 @@ export const texts = {
     mb: "5",
   }),
   "msg.exportPictureUnreadable": e("「{file}」は絵として読めません（使えるのは png ・ jpg）。", "builder", { file: "表紙.bmp" }),
-  // mp3 in the export (round 12 F2): 「ビットレート」 in place of 「ビット」.
+  // mp3 in the export: 「ビットレート」 in place of 「ビット」.
   "export.bitrate": e("ビットレート", "user"),
   "export.kbps": e("{kbps} kbps", "user", { kbps: "192" }),
   "export.detailsSummaryMp3": e("{rate} Hz ・ {kbps} kbps ・ しっぽは音が消えるまで（最大 {seconds} 秒）", "builder", {
@@ -3366,49 +3348,37 @@ export const texts = {
   "export.midiVocal": e("{track} は声のトラックなので入りません", "builder", { track: "3 ボーカル" }),
   "export.midiNoSuchTrack": e("{number} 番のトラックはありません", "builder", { number: "8" }),
   "export.midiUnreadable": e("番号は「1-3, 5」のように書きます", "builder"),
-  // round 14 X1: the menu row is the card's (the owner chose it); the rest is made up (to ask).
+  // The menu row is the card's (the owner chose it).
   "menu.importMidi": e("MIDI を読みこむ…", "user"),
-  // round 14 X1 (to ask)
   "midiAsk.title": e("テンポと拍子", "user"),
-  // round 14 X1 (to ask)
   "midiAsk.body": e("{file} のテンポと拍子を、曲に入れますか？", "user", { file: "ドラム.mid" }),
-  // round 14 X1 (to ask)
   "midiAsk.file": e("ファイル　{bpm} ・ {meter}", "user", { bpm: "100.00", meter: "3/4" }),
-  // round 14 X1 (to ask)
   "midiAsk.song": e("曲　{bpm} ・ {meter}", "user", { bpm: "96.00", meter: "4/4" }),
-  // round 14 X1 (to ask)
   "midiAsk.changes": e("ファイルの中で {count} 回変わります", "user", { count: "2" }),
-  // round 14 X1 (to ask)
   "midiAsk.take": e("入れる", "user"),
-  // round 14 X1 (to ask)
   "midiAsk.keep": e("入れない", "user"),
-  // round 14 X1 (to ask)
   "msg.midiImported": e("{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。", "user", {
     file: "ドラム.mid",
     tracks: "3",
     notes: "812",
   }),
-  // round 14 X1 (to ask)
   "msg.midiUnreadable": e("{file} は MIDI のファイルとして読めませんでした。", "user", { file: "ドラム.mid" }),
-  // round 14 X1 (to ask)
   "msg.midiNoNotes": e("{file} にはノートがありません。", "user", { file: "ドラム.mid" }),
-  // round 14 X1 (to ask)
   "msg.midiTooManyNotes": e("{file} はノートが多すぎます（{max} まで）。", "user", { file: "ドラム.mid", max: "50000" }),
-  // round 14 X1 (to ask)
   "msg.midiDragging": e("MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます", "user"),
-  // round 14 X1 (to ask): under the name in the box of a MIDI file held over the window.
+  // Under the name in the box of a MIDI file held over the window.
   "drop.midiSay": e("落とした小節から、新しい鍵盤のトラックに入れます。", "user"),
-  // round 14 X1 (to ask): two or more MIDI files held go nowhere (user); the status line and the box.
+  // Two or more MIDI files held go nowhere (user); the status line and the box.
   "msg.midiMany": e("MIDI のファイルは 1 つずつ落としてください", "user"),
   "drop.midiMany": e("MIDI のファイルは 1 つずつ落としてください。", "user"),
   "export.midiNoTrack": e("入れるトラックがありません", "builder"),
-  // 「書き出す」 asks before it writes over files that are there already (the owner, 2026-11-25), from 「「{name}」はもうあります」 and 「上書き」.
+  // 「書き出す」 asks before it writes over files that are there already (the owner), from 「「{name}」はもうあります」 and 「上書き」.
   // One file by its name; two or more (「トラックごと」) by their count.
   "export.replaceOne": e("「{file}」はもうあります。上書きします。", "builder", { file: "はじめての曲.wav" }),
   "export.replaceMany": e("同じ名前のファイルが {count} 個もうあります。上書きします。", "builder", { count: "3" }),
   "msg.exportedMidi": e("{file} を書き出しました（MIDI ・ {tracks} トラック）。", "builder", { file: "はじめての曲.mid", tracks: "3" }),
   "msg.exportedMidiFiles": e("{count} つのファイルを書き出しました（MIDI）。", "builder", { count: "3" }),
-  // The dialog 「書き出しました」 when an export ends (round 12 E9). 「フォルダをひらく」 and 「閉じる」 are button.openFolder and button.close.
+  // The dialog 「書き出しました」 when an export ends. 「フォルダをひらく」 and 「閉じる」 are button.openFolder and button.close.
   "exported.title": e("書き出しました", "user"),
   "exported.files": e("{count} つのファイル", "user", { count: "5" }),
   "exported.length": e("{minutes} 分 {seconds} 秒", "user", { minutes: "3", seconds: "12" }),
@@ -3445,13 +3415,13 @@ export const texts = {
   "clip.fadeEdgeOut": e("後", "mock:F7-AudioEdit"),
   // Status line while dragging the pitch (semitones, cents). The live reading has the form of clip.pitchMarkCents (「+2 ・ +30」).
   "msg.pitchDragging": s6("Moving the pitch", "音の高さ {semitones} 半音 {cents} セント（ドラッグ中）", { semitones: "+2", cents: "+30" }),
-  // Status line while dragging the strength of 「音程を寄せる」 (round 12, M7; in the form of msg.pitchDragging).
+  // Status line while dragging the strength of 「音程を寄せる」 (in the form of msg.pitchDragging).
   "msg.tuneDragging": e("音程を寄せる {percent} %（ドラッグ中）", "builder", { percent: "60" }),
   // The unit after the 「手で決める…」 box (spec 3 (94-19) 「「8.0」と「ms」」).
   "settings.latencyUnit": e("ms", "spec:3"),
   // Short, at the end of the status line left while recording during export (spec 3 (94-84)).
   "status.exportShort": s6("Recording while exporting", "書き出し {percent} %", { percent: "46" }, "part"),
-  // round 14 F1 (to ask): the command palette.
+  // The command palette.
   "key.palette": e("P", "user"),
   "menu.palette": e("名前でさがして実行…", "user"),
   "palette.search": e("操作やトラック、マーカーの名前…", "user"),
@@ -3462,7 +3432,7 @@ export const texts = {
   "palette.prevMarker": e("前のマーカーへ", "user"),
   "palette.whereClip": e("選んだクリップ", "user"),
   "palette.whereTrack": e("選んだトラック", "user"),
-  // round 14 F2 (to ask): keys set in 「キーの一覧」. 「はじめに戻す」 is the word of the proposal card the owner chose.
+  // Keys set in 「キーの一覧」. 「はじめに戻す」 is the word of the proposal card the owner chose.
   "keyList.group.others": e("そのほかの操作", "user"),
   "keyList.setKey": e("押してから、新しいキーを押します", "user"),
   "keyList.pressKey": e("新しいキーを押してください", "user"),
@@ -3472,52 +3442,36 @@ export const texts = {
   "keyList.taken": e("「{name}」で使われています", "user", { name: "ミキサー" }),
   "keyList.takenOther": e("ほかの操作で使われています", "user"),
   "keyList.notAllowed": e("このキーは使えません", "user"),
-  // round 14 R1 (to ask): several tracks recorded at once. 「{count} 本に録っています」 is the proposal card's.
+  // Several tracks recorded at once. 「{count} 本に録っています」 is the proposal card's.
   "menu.armAlso": e("ほかのトラックといっしょに録る", "user"),
-  // round 14 R1 (to ask)
   "menu.keysFrom": e("受ける鍵盤", "user"),
-  // round 14 R1 (to ask)
   "keysIn.all": e("すべての鍵盤", "user"),
-  // round 14 R1 (to ask): a keyboard's name as a row of the list.
+  // A keyboard's name as a row of the list.
   "keysIn.keyboard": e("{keyboard}", "user", { keyboard: "Keystation 49 MK3" }),
-  // round 14 R1 (to ask): the keyboard a track takes is not plugged in.
+  // The keyboard a track takes is not plugged in.
   "keysIn.missing": e("{keyboard}（つながっていません）", "user", { keyboard: "Keystation 49 MK3" }),
-  // round 14 R1 (to ask): the head of a keys track, as 「入口 1 ・ モノ ▾」 of a vocal track.
+  // The head of a keys track, as 「入口 1 ・ モノ ▾」 of a vocal track.
   "keysIn.choose": e("{keyboard} ▾", "user", { keyboard: "すべての鍵盤" }),
-  // round 14 R1 (to ask)
   "msg.tooManyArmedKeys": e("いっしょに録れる鍵盤のトラックは {max} 本までです。", "user", { max: "8" }),
-  // round 14 R1 (to ask): after the tag 「● 録音中」 on the left of the status line.
+  // After the tag 「● 録音中」 on the left of the status line.
   "msg.recordingTracks": e("{count} 本に録っています ・ 止めるには {stopKey}", "user", { count: "3", stopKey: "Space" }),
-  // round 14 M7: the mark and the word of the proposal card the owner chose.
+  // The mark and the word of the proposal card the owner chose.
   "arrange.freezeShort": e("❄", "user"),
   "arrange.freeze": e("フリーズ", "user"),
-  // round 14 M7 (to ask)
   "freeze.tip.off": e("フリーズ ・ このトラックを音にして、プラグインを止めます", "user"),
-  // round 14 M7 (to ask)
   "freeze.tip.frozen": e("フリーズ中 ・ もう一度押すと元に戻り、ノートを直せます", "user"),
-  // round 14 M7 (to ask)
   "freeze.tip.preparing": e("音にしています… {percent}% ・ できるまでは今のまま鳴ります", "user", { percent: "40" }),
-  // round 14 M7 (to ask)
   "freeze.tip.waiting": e("音にするのを待っています ・ できるまでは今のまま鳴ります", "user"),
-  // round 14 M7 (to ask)
   "freeze.tip.standInOverload": e("PC が追いつかないので、音にしたもので鳴らしています ・ 押すとプラグインに戻します", "user"),
-  // round 14 M7 (to ask)
   "freeze.tip.standInPlugin": e("プラグインが止まっているので、音にしたもので鳴らしています", "user"),
-  // round 14 M7 (to ask)
   "freeze.blocked.nothing": e("クリップがないのでフリーズできません", "user"),
-  // round 14 M7 (to ask)
   "freeze.blocked.keyed": e("ほかのトラックの音で動くエフェクトがあるのでフリーズできません", "user"),
-  // round 14 M7 (to ask)
   "msg.frozenTrack": e("{track} はフリーズ中なので変えられません ・ ❄ をもう一度押すと直せます", "user", { track: "2 ベース" }),
-  // round 14 M7 (to ask)
   "msg.freezeFailed": e("{track} を音にできなかったので、プラグインのまま鳴らしています", "user", { track: "2 ベース" }),
-  // round 14 M7 (to ask)
   "msg.frozenLost": e("音にしたファイルが見つからないので、{count} 本のフリーズをときました", "user", { count: "1" }),
-  // round 14 M7 (to ask)
   "msg.stoodInOverload": e("PC が追いつかないので、{count} 本を音にしたもので鳴らしています ・ トラックの ❄ を押すと戻ります", "user", { count: "2" }),
-  // round 14 M7 (to ask)
   "msg.stoodInPlugin": e("プラグインが止まったので、{count} 本を音にしたもので鳴らしています", "user", { count: "1" }),
-  // round 14 M11: the words of the proposal card's box the owner chose.
+  // The words of the proposal card's box the owner chose.
   "compare.title": e("聞きくらべ（聞くだけ。曲と書き出しは変わりません）", "user"),
   "compare.in": e("入れる", "user"),
   "compare.out": e("切る", "user"),
@@ -3526,60 +3480,46 @@ export const texts = {
   "compare.louder": e("大きくなっていました", "user"),
   "compare.note": e("そろえて聞くと、ちがいは音の質だけになります", "user"),
   "compare.heardOut": e("切って聞いています", "user"),
-  // round 14 M11 (to ask)
   "compare.quieter": e("小さくなっていました", "user"),
-  // round 14 M11 (to ask)
   "compare.same": e("入れても大きさは変わりませんでした", "user"),
-  // round 14 M11 (to ask)
   "compare.measuring": e("大きさをはかっています。音が 3 秒ほど出ると出ます", "user"),
-  // round 14 M11 (to ask)
   "compare.measuringAgain": e("変わったので、はかりなおしています", "user"),
-  // round 14 M11 (to ask)
   "compare.heardIn": e("入れて聞いています", "user"),
-  // round 14 M11 (to ask): the row of an insert slot's right-click menu.
+  // The row of an insert slot's right-click menu.
   "insert.compare": e("聞きくらべる…", "user"),
-  // round 14 X3: the words of the proposal card's picture the owner chose (「素材」, 「128 個」, 「0.4 秒」, 「2 小節」, the line under the list).
+  // The words of the proposal card's picture the owner chose (「素材」, 「128 個」, 「0.4 秒」, 「2 小節」, the line under the list).
   "shelf.materialCount": e("素材 {count}", "user", { count: "128" }),
   "material.count": e("{count} 個", "user", { count: "128" }),
   "material.seconds": e("{seconds} 秒", "user", { seconds: "0.4" }),
   "material.bars": e("{bars} 小節", "user", { bars: "2" }),
   "material.hint": e("↑ ↓ で選ぶと鳴る。ループは曲のテンポに合わせて鳴る。Enter で再生線の所に置く。", "user"),
-  // round 14 X3 (to ask): the card's 「120 → 96 に合わせる」 without 「に合わせる」, which leaves the file's name no room in a row of the shelf.
+  // The card's 「120 → 96 に合わせる」 without 「に合わせる」, which leaves the file's name no room in a row of the shelf.
   "material.fit": e("{from} → {to}", "user", { from: "120", to: "96" }),
-  // round 14 X3 (to ask)
   "material.section": e("自分のフォルダ", "user"),
-  // round 14 X3 (to ask)
   "material.addFolder": e("フォルダを足す…", "user"),
-  // round 14 X3 (to ask)
   "material.empty": e("ループやワンショットの入ったフォルダを足すと、中の音がここにならびます。", "user"),
-  // round 14 X3 (to ask)
   "material.scanning": e("フォルダの中をさがしています…", "user"),
-  // round 14 X3 (to ask)
   "material.cut": e("多すぎるので、はじめの {max} 個だけをならべています", "user", { max: "5000" }),
-  // round 14 X3 (to ask): on a folder's heading in place of the count.
+  // On a folder's heading in place of the count.
   "material.missing": e("見つかりません", "user"),
-  // round 14 X3 (to ask): the right-click menu of a folder's heading.
+  // The right-click menu of a folder's heading.
   "material.rescan": e("さがしなおす", "user"),
-  // round 14 X3 (to ask)
   "material.remove": e("棚から外す", "user"),
-  // round 14 X3 (to ask): the ▶ of a row.
+  // The ▶ of a row.
   "material.play": e("試し聞き", "user"),
-  // round 14 X3 (to ask): a row whose file does not read.
+  // A row whose file does not read.
   "material.unreadable": e("鳴らせません", "user"),
-  // round 14 X3 (to ask): the tip of a tempo read from the onsets.
+  // The tip of a tempo read from the onsets.
   "material.guessed": e("名前にテンポがないので、音の頭の間かくから見立てました", "user"),
-  // round 14 X3 (to ask): the search box and the keys in the bar while the list shows the materials.
+  // The search box and the keys in the bar while the list shows the materials.
   "material.searchLabel": e("名前 ・ フォルダ", "user"),
   "material.keys": e("試し聞き {playKey} ・ 印 {favoriteKey}", "user", { playKey: "Space", favoriteKey: "F" }),
-  // round 14 X3 (to ask)
   "msg.materialUnreadable": e("{file} を鳴らせませんでした", "user", { file: "kick_808_long.wav" }),
-  // round 14 X3 (to ask)
   "msg.tooManyMaterialFolders": e("素材のフォルダは {max} 個までです", "user", { max: "32" }),
-  // round 14 R5: the words of the proposal card the owner chose (its title, its mock: 「大きさをそろえる」「強さ」, and 「音量の線」).
+  // The words of the proposal card the owner chose (its title, its mock: 「大きさをそろえる」「強さ」, and 「音量の線」).
   "clipParams.groupLevel": e("音量の線", "user"),
   "clipParams.evenLevel": e("大きさをそろえる", "user"),
   "clipParams.levelStrength": e("強さ", "user"),
-  // round 14 R5 (to ask)
   "clipParams.levelPoints": e("点", "user"),
   "clipParams.levelPointCount": e("{count} 個", "user", { count: "12" }),
   "clipParams.levelNone": e("なし", "user"),
@@ -3610,55 +3550,40 @@ export const texts = {
   "msg.levelEvened": e("{clip} の {words} 個の言葉の大きさをそろえました", "user", { clip: "歌 テイク 1", words: "24" }),
   "msg.levelNoWords": e("{clip} には歌の言葉が見つからなかったので、そのままにしました", "user", { clip: "歌 テイク 1" }),
   "msg.levelFailed": e("{clip} の音を読めなかったので、大きさをそろえられませんでした", "user", { clip: "歌 テイク 1" }),
-  // round 14 E4 (to ask): the rows of a vocal clip's right-click menu.
+  // The rows of a vocal clip's right-click menu.
   "menu.makeSampler": e("音色にする", "user"),
-  // round 14 E4 (to ask)
   "sampler.layoutKeys": e("鍵盤に並べる", "user"),
-  // round 14 E4 (to ask)
   "sampler.layoutOnsets": e("音の頭で切る", "user"),
-  // round 14 E4 (to ask)
   "sampler.layoutBeats": e("拍で切る", "user"),
-  // round 14 E4 (to ask): the shelf's section of the song's own sounds, and its button.
+  // The shelf's section of the song's own sounds, and its button.
   "shelf.songSounds": e("この曲の音色", "user"),
-  // round 14 E4 (to ask)
   "button.samplerFromFile": e("音のファイルから作る…", "user"),
-  // round 14 E4 (to ask): the number on the right of a shelf row of slices.
+  // The number on the right of a shelf row of slices.
   "shelf.sliceCount": e("{count} 切れ", "user", { count: "12" }),
-  // round 14 E4 (to ask): the mark beside the name in the parameters panel.
+  // The mark beside the name in the parameters panel.
   "sampler.mark": e("曲の音から", "user"),
-  // round 14 E4 (to ask): what the sound is made of, under the name.
+  // What the sound is made of, under the name.
   "sampler.piece": e("{seconds} 秒の音 ・ {channels}", "user", { seconds: "1.52", channels: "ステレオ" }),
-  // round 14 E4 (to ask)
   "sampler.mono": e("モノ", "user"),
-  // round 14 E4 (to ask)
   "sampler.stereo": e("ステレオ", "user"),
-  // round 14 E4 (to ask): the heading of the choice of layout.
+  // The heading of the choice of layout.
   "sampler.layout": e("並べ方", "user"),
-  // round 14 E4 (to ask): the rows of a sound on every key.
+  // The rows of a sound on every key.
   "sampler.start": e("はじめ", "user"),
-  // round 14 E4 (to ask)
   "sampler.end": e("おわり", "user"),
-  // round 14 E4 (to ask)
   "sampler.loop": e("ループ", "user"),
-  // round 14 E4 (to ask)
   "sampler.loopStart": e("ループのはじめ", "user"),
-  // round 14 E4 (to ask)
   "sampler.loopEnd": e("ループのおわり", "user"),
-  // round 14 E4 (to ask)
   "sampler.root": e("もとの高さ", "user"),
-  // round 14 E4 (to ask): between the knobs' 「立ち上がり」 and 「のび」 (`knob.attack`, `knob.release`), which the panel uses too.
+  // Between the knobs' 「立ち上がり」 and 「のび」 (`knob.attack`, `knob.release`), which the panel uses too.
   "sampler.decay": e("おちつくまで", "user"),
-  // round 14 E4 (to ask)
   "sampler.sustain": e("おちつく大きさ", "user"),
-  // round 14 E4 (to ask): the slices, under the choice of layout.
+  // The slices, under the choice of layout.
   "sampler.slices": e("{count} 切れ ・ C1 から上の鍵盤に 1 つずつ", "user", { count: "12" }),
-  // round 14 E4 (to ask): the name of a slice's row in the drum piano roll.
+  // The name of a slice's row in the drum piano roll.
   "sampler.slice": e("切れ {number}", "user", { number: "1" }),
-  // round 14 E4 (to ask)
   "msg.samplerUnreadable": e("「{name}」の音が読めなかったので、音色にできませんでした", "user", { name: "ループ" }),
-  // round 14 E4 (to ask)
   "msg.samplerNoBeat": e("拍が見つからなかったので、音の頭で切りました", "user"),
-  // round 14 M10 (to ask)
   "mixer.mixSnapshots": e("残したミックス ▾", "user"),
   "menu.mixSnapshots": e("残したミックス", "user"),
   "mixer.mixSnapshotSave": e("今のミックスを残す…", "user"),
@@ -3681,254 +3606,189 @@ export const texts = {
   "mixListen.apply": e("この時のミックスにする", "user"),
   "mixListen.applyTrack": e("選んだトラックだけ", "user"),
   "mixListen.end": e("やめる", "user"),
-  // round 14 M10 (to ask): the loudness of the two whole mixes matched (user); the line reads as M11's
+  // The loudness of the two whole mixes matched (user); the line reads as the comparison box's
   // 「入れると +1.8 dB 大きくなっていました」 with 「大きくなっていました」「小さくなっていました」.
   "mixListen.ifThen": e("この時のミックスだと", "user"),
-  // round 14 M10 (to ask)
   "mixListen.levelSame": e("この時のミックスでも、大きさは変わりませんでした", "user"),
-  // round 14 M10 (to ask)
   "mixListen.measuring": e("大きさをはかっています（{percent} %）", "user", { percent: "40" }),
-  // round 14 M10 (to ask)
   "mixListen.silent": e("この範囲は音が小さすぎて、くらべられませんでした", "user"),
-  // round 14 M10 (to ask)
   "mixListen.failed": e("この範囲を鳴らせなかったので、はかれませんでした", "user"),
-  // round 14 M10 (to ask)
   "mixListen.noRange": e("この範囲には何もありません", "user"),
-  // round 14 M10 (to ask): a row of the list of 「範囲」.
+  // A row of the list of 「範囲」.
   "mixListen.rangeHere": e("再生位置から {bars} 小節", "user", { bars: "8" }),
-  // round 14 M10 (to ask): the button of 「範囲」 once it is chosen; bar lines as 「ループ 5〜9」.
+  // The button of 「範囲」 once it is chosen; bar lines as 「ループ 5〜9」.
   "mixListen.rangeHereAt": e("再生位置から {bars} 小節（{from}〜{to}）", "user", { bars: "8", from: "5", to: "13" }),
-  // round 14 M10 (to ask): a box of the section lane.
+  // A box of the section lane.
   "mixListen.rangeSection": e("{name}（{from}〜{to}）", "user", { name: "サビ", from: "17", to: "25" }),
-  // round 14 K1: the words of the proposal card the owner chose (its mock: 「セクション」; its text: 「並べかえの試し聞き」「この順にする」).
+  // The words of the proposal card the owner chose (its mock: 「セクション」; its text: 「並べかえの試し聞き」「この順にする」).
   "arrange.sections": e("セクション", "user"),
   "sections.orderTitle": e("並べかえの試し聞き", "user"),
   "sections.apply": e("この順にする", "user"),
   "menu.sectionOrder": e("並べかえの試し聞き…", "user"),
-  // round 14 K1 (to ask): the button of the lane's head that opens the box.
+  // The button of the lane's head that opens the box.
   "sections.order": e("並べかえ", "user"),
-  // round 14 K1 (to ask)
   "sections.hear": e("聞く", "user"),
-  // round 14 K1 (to ask)
   "sections.stop": e("止める", "user"),
-  // round 14 K1 (to ask)
   "sections.close": e("閉じる", "user"),
-  // round 14 K1 (to ask): how often a box of the row comes (「サビ ×2」).
+  // How often a box of the row comes (「サビ ×2」).
   "sections.times": e("×{count}", "user", { count: "2" }),
-  // round 14 K1 (to ask): the buttons that act on the chosen box of the row.
+  // The buttons that act on the chosen box of the row.
   "sections.earlier": e("前へ", "user"),
-  // round 14 K1 (to ask)
   "sections.later": e("後ろへ", "user"),
-  // round 14 K1 (to ask)
   "sections.fewer": e("−1 回", "user"),
-  // round 14 K1 (to ask)
   "sections.more": e("＋1 回", "user"),
-  // round 14 K1 (to ask)
   "sections.remove": e("外す", "user"),
-  // round 14 K1 (to ask): before the names of the sections that can be put into the row.
+  // Before the names of the sections that can be put into the row.
   "sections.add": e("足す", "user"),
-  // round 14 K1 (to ask): the row under the five colors of a box's 「色 ▸」.
+  // The row under the five colors of a box's 「色 ▸」.
   "menu.sectionNoColor": e("色なし", "user"),
-  // round 14 M5 (to ask): the rows of the EQ's cuts and of bands 5 to 8. 「落とす」 as the delay's and the reverb's 「低い音を落とす」.
+  // The rows of the EQ's cuts and of bands 5 to 8. 「落とす」 as the delay's and the reverb's 「低い音を落とす」.
   "param.eq4.lowCut": e("低い音を落とす", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.lowSlope": e("傾き", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.highCut": e("高い音を落とす", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.highSlope": e("傾き", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.step.db12": e("12 dB/oct", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.step.db24": e("24 dB/oct", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.step.db36": e("36 dB/oct", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.step.db48": e("48 dB/oct", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.group.band5": e("帯域 5", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.band5On": e("使う", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band5Freq": e("高さ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band5Gain": e("上げ下げ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band5Width": e("幅", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.group.band6": e("帯域 6", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.band6On": e("使う", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band6Freq": e("高さ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band6Gain": e("上げ下げ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band6Width": e("幅", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.group.band7": e("帯域 7", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.band7On": e("使う", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band7Freq": e("高さ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band7Gain": e("上げ下げ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band7Width": e("幅", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.group.band8": e("帯域 8", "user"),
-  // round 14 M5 (to ask)
   "param.eq4.band8On": e("使う", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band8Freq": e("高さ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band8Gain": e("上げ下げ", "user"),
-  // round 14 M5: as the rows of the first four bands.
+  // As the rows of the first four bands.
   "param.eq4.band8Width": e("幅", "user"),
-  // round 14 M5 (to ask): the toggle over the drawn EQ, the word of the proposal card's sample.
+  // The toggle over the drawn EQ, the word of the proposal card's sample.
   "eq.spectrum": e("スペクトル", "user"),
-  // round 14 M5 (to ask)
   "eq.addBand": e("＋ 帯域", "user"),
-  // round 14 M5 (to ask): the chosen band over the drawn EQ, in the form of the proposal card's sample.
+  // The chosen band over the drawn EQ, in the form of the proposal card's sample.
   "eq.selected": e("選択：帯域 {band} ・ {freq} ・ {gain} ・ 幅 {width}", "user", { band: "3", freq: "2.4 kHz", gain: "−4.5 dB", width: "1.2" }),
-  // round 14 M5 (to ask): a shelf has no width.
+  // A shelf has no width.
   "eq.selectedShelf": e("選択：帯域 {band} ・ {freq} ・ {gain}", "user", { band: "1", freq: "100 Hz", gain: "+3.0 dB" }),
-  // round 14 M5 (to ask): a band that cuts has its slope in place of its gain.
+  // A band that cuts has its slope in place of its gain.
   "eq.selectedCut": e("選択：帯域 {band} ・ {freq} ・ {slope}", "user", { band: "1", freq: "80 Hz", slope: "24 dB/oct" }),
-  // round 14 M5 (to ask)
   "eq.hz": e("{value} Hz", "user", { value: "120" }),
-  // round 14 M5 (to ask)
   "eq.khz": e("{value} kHz", "user", { value: "2.4" }),
-  // round 14 M5 (to ask): the marks under the drawn EQ (1k, 10k).
+  // The marks under the drawn EQ (1k, 10k).
   "eq.axisK": e("{value}k", "user", { value: "1" }),
-  // round 14 M5 (to ask): over the drawn EQ while no band is chosen; from the proposal card's 「白い点をつかんで動かす」.
+  // Over the drawn EQ while no band is chosen; from the proposal card's 「白い点をつかんで動かす」.
   "eq.hint": e("点をつかんで動かします", "user"),
-  // round 14 M5 (to ask): the right-click menu of a band's point.
+  // The right-click menu of a band's point.
   "eq.removeBand": e("帯域を外す", "user"),
-  // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
+  // What the drawn EQ is, for the screen reader and the tip.
   "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "user"),
-  // round 14 removing sounds added later (to ask): the right-click menu of an added file's heading in the shelf, and of a row under it.
+  // The right-click menu of an added file's heading in the shelf, and of a row under it.
   "unadd.menu": e("{name} を外す", "user", { name: "FluidR3_GM.sf2" }),
-  // round 14 removing sounds added later (to ask): the dialog put up when the open song uses the file.
+  // The dialog put up when the open song uses the file.
   "unadd.title": e("音源を外す", "user"),
-  // round 14 removing sounds added later (to ask)
   "unadd.body": e("{name} を meloet から外します。meloet が持っている写しを消します。もとのファイルは消しません。", "user", { name: "FluidR3_GM.sf2" }),
-  // round 14 removing sounds added later (to ask): the tracks are 「1 ピアノ、3 ドラム」.
+  // The tracks are 「1 ピアノ、3 ドラム」.
   "unadd.tracks": e("いまの曲の {count} 本のトラックが使っています：{tracks}", "user", { count: "2", tracks: "1 ピアノ、3 ドラム" }),
-  // round 14 removing sounds added later (to ask)
   "unadd.after": e("外したあとは、サイン波で鳴らします。曲はそのままなので、もう一度足すと、もとの音で鳴ります。", "user"),
-  // round 14 removing sounds added later (to ask): the status line after removing a file no track uses.
+  // The status line after removing a file no track uses.
   "msg.addedFileRemoved": e("{name} を外しました。", "user", { name: "FluidR3_GM.sf2" }),
-  // round 14 removing sounds added later (to ask): the same when tracks of the song used it.
+  // The same when tracks of the song used it.
   "msg.addedFileRemovedTracks": e("{name} を外しました。{count} 本のトラックはサイン波で鳴らしています。", "user", { name: "FluidR3_GM.sf2", count: "2" }),
-  // round 14 F3: the proposal card's words.
+  // The proposal card's words.
   "menu.keepTemplate": e("雛形として残す…", "user"),
-  // round 14 F3 (to ask)
   "menu.newSongFromTemplate": e("雛形から新しい曲", "user"),
   "menu.addTrackFromTemplate": e("雛形からトラックを足す", "user"),
   "menu.deleteTemplate": e("雛形を消す", "user"),
-  // round 14 F3: the words of 「最近ひらいた曲 ▸」 with none.
+  // The words of 「最近ひらいた曲 ▸」 with none.
   "menu.noTemplates": e("まだありません", "user"),
-  // round 14 F3 (to ask): from the proposal card's 「エフェクトの並び」.
+  // From the proposal card's 「エフェクトの並び」.
   "insert.keepChain": e("エフェクトの並びを残す…", "user"),
   "insert.putChain": e("残した並びを入れる", "user"),
-  // round 14 F3 (to ask): the headings of 「雛形を消す ▸」.
+  // The headings of 「雛形を消す ▸」.
   "template.kindSong": e("曲", "user"),
   "template.kindTrack": e("トラック", "user"),
   "template.kindChain": e("エフェクトの並び", "user"),
-  // round 14 F3 (to ask): the name box, for the screen reader.
+  // The name box, for the screen reader.
   "template.nameLabel": e("雛形の名前", "user"),
-  // round 14 F3 (to ask)
   "msg.templateKept": e("「{name}」を雛形として残しました", "user", { name: "いつもの歌" }),
-  // round 14 F3 (to ask)
   "msg.chainDoesNotFit": e("エフェクトの空きが {effects} つないので、並びを入れられません", "user", { effects: "3" }),
-  // round 14 E1: the name on the proposal card (「型 ▾」).
+  // The name on the proposal card (「型 ▾」).
   "inspector.groove": e("型", "user"),
-  // round 14 E1 (to ask)
   "inspector.grooveVelocity": e("強さも寄せる", "user"),
-  // round 14 E1 (to ask)
   "inspector.grooveExtract": e("ノリを取り出す", "user"),
-  // round 14 E1 (to ask)
   "inspector.grooveDelete": e("このノリを消す", "user"),
-  // round 14 E1 (to ask)
   "groove.none": e("なし", "user"),
-  // round 14 E1 (to ask)
   "groove.builtin.swing16Light": e("ハネる 16 分 ・ 軽め", "user"),
-  // round 14 E1: the names on the proposal card.
+  // The names on the proposal card.
   "groove.builtin.swing16": e("ハネる 16 分", "user"),
-  // round 14 E1 (to ask)
   "groove.builtin.swing16Heavy": e("ハネる 16 分 ・ 強め", "user"),
-  // round 14 E1 (to ask)
   "groove.builtin.swing8": e("ハネる 8 分", "user"),
   "groove.builtin.laidBack": e("後ろノリ", "user"),
   "groove.builtin.pushed": e("前のめり", "user"),
-  // round 14 E1 (to ask): the heading over the grooves taken out of clips.
+  // The heading over the grooves taken out of clips.
   "groove.stored": e("取り出したノリ", "user"),
-  // round 14 E1: the name on the proposal card.
+  // The name on the proposal card.
   "groove.parent": e("ノリの親", "user"),
-  // round 14 E1 (to ask)
   "menu.extractGroove": e("ノリを取り出す", "user"),
-  // round 14 E1 (to ask)
   "menu.grooveParent": e("ノリの親にする", "user"),
-  // round 14 E1 (to ask)
   "msg.grooveTaken": e("「{name}」のノリを取り出しました", "user", { name: "ドラム" }),
-  // round 14 E1 (to ask)
   "msg.grooveNotTaken.noHits": e("ノートや音の頭が見つからなかったので、ノリを取り出せませんでした", "user"),
-  // round 14 E1 (to ask)
   "msg.grooveNotTaken.full": e("取り出したノリは {max} 個まで残せます", "user", { max: "32" }),
-  // round 14 E1 (to ask)
   "msg.grooveNotTaken.unreadable": e("音が読めなかったので、ノリを取り出せませんでした", "user"),
-  // round 14 E1 (to ask): the step name when the mark is taken off (`setGrooveParent` is the name when it is put on).
+  // The step name when the mark is taken off (`setGrooveParent` is the name when it is put on).
   "history.grooveParentOff": e("ノリの親をやめる", "user"),
-  // round 14 M12: the name of the proposal card the owner chose, and its four bands.
+  // The name of the proposal card the owner chose, and its four bands.
   "clash.title": e("ぶつかり地図", "user"),
   "clash.band0": e("低", "user"),
   "clash.band1": e("中低", "user"),
   "clash.band2": e("中", "user"),
   "clash.band3": e("高", "user"),
-  // round 14 M12 (to ask): the row of the track's right-click menu.
+  // The row of the track's right-click menu.
   "menu.showClash": e("ぶつかり地図を見る", "user"),
-  // round 14 M12 (to ask): the head of the strip after 「ぶつかり地図」.
+  // The head of the strip after 「ぶつかり地図」.
   "clash.measuring": e("はかっています {percent} %", "user", { percent: "40" }),
-  // round 14 M12 (to ask)
   "clash.compared": e("{count} 本とくらべました", "user", { count: "5" }),
-  // round 14 M12 (to ask)
   "clash.leftOut": e("ほかの {count} 本はくらべていません", "user", { count: "3" }),
-  // round 14 M12 (to ask)
   "clash.nothing": e("いっしょに鳴るトラックがありません", "user"),
-  // round 14 M12 (to ask)
   "clash.failed": e("はかれませんでした", "user"),
-  // round 14 M12 (to ask)
   "clash.stale": e("曲が変わりました", "user"),
-  // round 14 M12 (to ask)
   "clash.again": e("はかり直す", "user"),
-  // round 14 M12 (to ask): the tip of a cell and the head of its menu (「12 小節 ・ 中低（178 Hz〜708 Hz） ・ 62 % が隠れています ・ おもに ベース」).
+  // The tip of a cell and the head of its menu (「12 小節 ・ 中低（178 Hz〜708 Hz） ・ 62 % が隠れています ・ おもに ベース」).
   "clash.bar": e("{bar} 小節", "user", { bar: "12" }),
-  // round 14 M12 (to ask)
   "clash.bars": e("{from}〜{to} 小節", "user", { from: "12", to: "13" }),
-  // round 14 M12 (to ask)
   "clash.hidden": e("{amount} % が隠れています", "user", { amount: "62" }),
-  // round 14 M12 (to ask)
   "clash.mostly": e("おもに {track}", "user", { track: "ベース" }),
-  // round 14 M12 (to ask)
   "clash.mostlyTwo": e("おもに {track} と {other}", "user", { track: "ベース", other: "ドラム" }),
-  // round 14 M12 (to ask)
   "clash.silent": e("このトラックは鳴っていません", "user"),
-  // round 14 M12 (to ask)
   "clash.nobody": e("隠しているトラックはありません", "user"),
-  // round 14 M12 (to ask): the two fixes, from the card's 「相手の EQ をここで下げる」 and 「この音でへこませる（サイドチェイン）」.
+  // The two fixes, from the card's 「相手の EQ をここで下げる」 and 「この音でへこませる（サイドチェイン）」.
   "clash.cut": e("{track} の EQ で {hz} を下げる", "user", { track: "ベース", hz: "251 Hz" }),
-  // round 14 M12 (to ask)
   "clash.duck": e("{track} をこの音でへこませる（サイドチェイン）", "user", { track: "ベース" }),
-  // round 14 M12 (to ask)
   "msg.clashCut": e("{track} の EQ で {hz} のあたりを下げました", "user", { track: "ベース", hz: "251 Hz" }),
-  // round 14 M12 (to ask)
   "msg.clashDuck": e("このトラックが鳴る間だけ、{track} の {hz} のあたりが下がるようにしました", "user", { track: "ベース", hz: "251 Hz" }),
-  // round 14 M12 (to ask)
   "msg.clashNoSlot": e("{track} にはエフェクトを入れる空きがありません", "user", { track: "ベース" }),
-  // round 14 M12 (to ask)
   "msg.clashCannotDuck": e("音の流れが輪になるので、{track} をこの音でへこませることはできません", "user", { track: "ベース" }),
-  // round 14 R9: the words of the proposal card the owner chose (its title, its text: 「お手本」; its mock: 「歌い直しリスト ・ 2 歌」,
+  // The words of the proposal card the owner chose (its title, its text: 「お手本」; its mock: 「歌い直しリスト ・ 2 歌」,
   // 「3 行に気になる所があります」, 「5 小節」, 「入りが 60 ms おそい」, 「音が割れた（1 か所）」, 「ここを録り直す」).
   "retake.title": e("歌い直しリスト ・ {track}", "user", { track: "2 歌" }),
   "retake.summary": e("{count} 行に気になる所があります", "user", { count: "3" }),
@@ -3938,124 +3798,99 @@ export const texts = {
   "retake.redo": e("ここを録り直す", "user"),
   "retake.guide": e("お手本", "user"),
   "retake.open": e("歌い直しリスト", "user"),
-  // round 14 R9 (to ask): the card's 「「とど」が 40 セント低い」 names the sung syllable, which meloet does not know; the guide's note instead.
+  // The card's 「「とど」が 40 セント低い」 names the sung syllable, which meloet does not know; the guide's note instead.
   "retake.offLow": e("{note} が {cents} セント低い", "user", { note: "E4", cents: "40" }),
-  // round 14 R9 (to ask)
   "retake.offHigh": e("{note} が {cents} セント高い", "user", { note: "E4", cents: "40" }),
-  // round 14 R9 (to ask)
   "retake.more": e("（ほか {count} か所）", "user", { count: "2" }),
-  // round 14 R9 (to ask)
   "retake.allGood": e("歌った {count} 行に気になる所はありません", "user", { count: "8" }),
-  // round 14 R9 (to ask)
   "retake.listening": e("声をしらべています", "user"),
-  // round 14 R9 (to ask)
   "retake.noLyrics": e("歌詞の帯に行がないので、行ごとに分けられません", "user"),
-  // round 14 R9 (to ask)
   "retake.nothingSung": e("歌詞のある所に、まだ歌がありません", "user"),
-  // round 14 R9 (to ask)
   "retake.noGuide": e("お手本がないので、音の割れだけを見ています", "user"),
-  // round 14 R9 (to ask)
   "retake.guideAuto": e("自動", "user"),
-  // round 14 R9 (to ask)
   "retake.guideAutoWith": e("自動（{track}）", "user", { track: "1 ピアノ" }),
-  // round 14 R9 (to ask)
   "retake.guideOff": e("なし", "user"),
-  // round 14 X6 (to ask): beside 「SF2 を足す…」, and on the notice of an SFZ file that is not found.
+  // Beside 「SF2 を足す…」, and on the notice of an SFZ file that is not found.
   "button.addSfz": e("SFZ を足す…", "user"),
-  // round 14 X6 (to ask): the heading of the SFZ files on the shelf, and their format mark (as 「SF2」).
+  // The heading of the SFZ files on the shelf, and their format mark (as 「SF2」).
   "shelf.sfzHeading": e("SFZ", "user"),
-  // round 14 X6 (to ask)
   "shelf.sfzMark": e("SFZ", "user"),
-  // round 14 X6 (to ask): on the right of the row of a drum kit.
+  // On the right of the row of a drum kit.
   "shelf.sfzKit": e("キット", "user"),
-  // round 14 X6 (to ask): on the right of a row whose file has things meloet does not read.
+  // On the right of a row whose file has things meloet does not read.
   "shelf.sfzSkipped": e("読めない書き方 {count}", "user", { count: "3" }),
-  // round 14 X6 (to ask): on hover over that, and in the parameters panel.
+  // On hover over that, and in the parameters panel.
   "sfz.skippedTip": e("この SFZ には、meloet が読まない書き方があります：{names}。そのぶん、ほかのプレーヤーとは音がちがうかもしれません。", "user", {
     names: "cutoff、amp_velcurve_N ほか 3",
   }),
-  // round 14 X6 (to ask): the end of the list above when more names are left out.
+  // The end of the list above when more names are left out.
   "sfz.skippedMore": e("{names} ほか {count}", "user", { names: "cutoff、amp_velcurve_N", count: "3" }),
-  // round 14 X6 (to ask): regions left out (key switches, controllers, files not found), on hover over the row.
+  // Regions left out (key switches, controllers, files not found), on hover over the row.
   "sfz.leftOutTip": e("鳴らさないリージョン {count}（キースイッチやペダルで切りかわる物、見つからない音のファイル）", "user", { count: "4" }),
-  // round 14 X6 (to ask): the status line, in the form of spec 6 「SF2 を足した」.
+  // The status line, in the form of spec 6 「SF2 を足した」.
   "sfz.added": e("{file} を足しました。リージョン {regions}", "user", { file: "Upright.sfz", regions: "120" }),
-  // round 14 X6 (to ask)
   "sfz.addedSkipped": e("{file} を足しました。リージョン {regions} ・ 読めない書き方 {skipped}", "user", {
     file: "Upright.sfz",
     regions: "120",
     skipped: "3",
   }),
-  // round 14 X6 (to ask): in the form of spec 6 「SF2 が読めない」.
+  // In the form of spec 6 「SF2 が読めない」.
   "sfz.notSfz": e("{file} は読めませんでした。ファイルがこわれているか、SFZ ではないかもしれません。", "user", { file: "Upright.sfz" }),
-  // round 14 X6 (to ask)
   "sfz.noSamples": e("{file} の音のファイルが見つかりませんでした。SFZ のファイルといっしょの場所にあるか確かめてください。", "user", { file: "Upright.sfz" }),
-  // round 14 X6 (to ask)
   "sfz.tooBig": e("{file} は大きすぎるので足せません（音は {mb} MB まで）。", "user", { file: "Upright.sfz", mb: "2048" }),
-  // round 14 X6 (to ask)
   "sfz.diskFull": e("ディスクがいっぱいで、{file} をうつせません（あと {mb} MB 要ります）。", "user", { file: "Upright.sfz", mb: "150" }),
-  // round 14 X6 (to ask): an added file whose samples did not read.
+  // An added file whose samples did not read.
   "sfz.unplayable": e("{file} の音を読みこめなかったので、サイン波で鳴らしています。", "user", { file: "Upright.sfz" }),
-  // round 14 X6 (to ask)
   "sfz.unplayableTooBig": e("{file} は大きすぎて読みこめないので、サイン波で鳴らしています（音は {mb} MB まで）。", "user", {
     file: "Upright.sfz",
     mb: "2048",
   }),
-  // round 14 X6 (to ask): in the form of spec 6 「SF2 が見つからない」.
+  // In the form of spec 6 「SF2 が見つからない」.
   "sfz.missing": e("曲で使っている {file} が見つかりません。{count} 本のトラックはサイン波で鳴らしています。", "user", {
     file: "Upright.sfz",
     count: "2",
   }),
-  // round 14 X6 (to ask): in the form of spec 6 「SF2 を持ってきている」.
+  // In the form of spec 6 「SF2 を持ってきている」.
   "sfz.dragging": e("SFZ のファイルを持ってきています", "user"),
-  // round 14 X6 (to ask): the box in the middle of the window.
+  // The box in the middle of the window.
   "sfz.dropHere": e("ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。", "user"),
-  // round 14 X6 (to ask)
   "sfz.manyFiles": e("{files} つのファイル ・ SFZ は {sfz} つ", "user", { files: "3", sfz: "2" }),
-  // round 14 E11: the name on the proposal card (「タイミングのクセ」).
+  // The name on the proposal card (「タイミングのクセ」).
   "habit.title": e("タイミングのクセ", "user"),
-  // round 14 E11 (to ask)
   "habit.keep": e("クセを残す", "user"),
-  // round 14 E11 (to ask)
   "habit.late": e("遅い", "user"),
-  // round 14 E11 (to ask)
   "habit.early": e("早い", "user"),
-  // round 14 E11 (to ask): the cell read out under the chart. `beat` counts from 1 and may have a part (2.5).
+  // The cell read out under the chart. `beat` counts from 1 and may have a part (2.5).
   "habit.place": e("{beat} 拍目 ・ {hits} 回", "user", { beat: "2", hits: "8" }),
-  // round 14 E11 (to ask): the quantize keeps this cell's habit.
+  // The quantize keeps this cell's habit.
   "habit.kept": e("クセとして残す", "user"),
-  // round 14 E11 (to ask): the cell has no habit; the quantize puts its notes on the line.
+  // The cell has no habit; the quantize puts its notes on the line.
   "habit.fixed": e("直す", "user"),
-  // round 14 E11 (to ask)
   "habit.usual": e("いつも", "user"),
-  // round 14 E11 (to ask): `side` is 「遅い」 or 「早い」.
+  // `side` is 「遅い」 or 「早い」.
   "habit.offset": e("{ticks} ティック（{ms} ms）{side}", "user", { ticks: "58", ms: "15", side: "遅い" }),
-  // round 14 E11 (to ask)
   "habit.onIt": e("ぴったり", "user"),
-  // round 14 E11: the word on the proposal card (「平均と散らばり」).
+  // The word on the proposal card (「平均と散らばり」).
   "habit.spread": e("散らばり", "user"),
-  // round 14 E11 (to ask)
   "habit.spreadValue": e("±{ticks} ティック（{ms} ms）", "user", { ticks: "12", ms: "3" }),
-  // round 14 E11 (to ask)
   "habit.empty": e("ノートがないので、クセは見えません", "user"),
-  // round 14 F5: the proposal card's words.
+  // The proposal card's words.
   "history.makeMacro": e("型にする", "user"),
-  // round 14 F5 (to ask): the history band's heading row while steps are picked.
+  // The history band's heading row while steps are picked.
   "history.macroPick": e("型にする手をえらんでください（{count} 個）", "user", { count: "2" }),
   "history.macroName": e("型の名前", "user"),
   "history.macroKeep": e("残す", "user"),
-  // round 14 F5 (to ask): the right end of a row that is picked, and of one that cannot be.
+  // The right end of a row that is picked, and of one that cannot be.
   "history.macroPicked": e("型に入れる", "user"),
   "history.noMacroNoRecord": e("型にできません（画面の操作ではない手）", "user"),
   "history.noMacroOnlyHere": e("型にできません（この曲の場所や物への手）", "user"),
-  // round 14 F5 (to ask): the rows of the 「編集」 menu.
+  // The rows of the 「編集」 menu.
   "menu.makeMacro": e("履歴から型にする…", "user"),
   "menu.macros": e("型を行う", "user"),
   "menu.deleteMacro": e("型を消す", "user"),
-  // round 14 F5 (to ask): a macro in the command palette and in 「キーの一覧」.
+  // A macro in the command palette and in 「キーの一覧」.
   "palette.macro": e("型「{name}」を行う", "user", { name: "上に重ねて弱く" }),
   "palette.whereMacro": e("型", "user"),
-  // round 14 F5 (to ask)
   "msg.macroKept": e("{steps} 個の手を、型「{name}」として残しました", "user", { steps: "2", name: "上に重ねて弱く" }),
   "msg.macroNotKeptGone": e("型にできませんでした。えらんだ手が、もう履歴にありません", "user"),
   "msg.macroNotKeptNoRecord": e("型にできませんでした。画面の操作ではない手が入っています", "user"),
@@ -4072,196 +3907,141 @@ export const texts = {
   "msg.macroNeedsClips": e("型「{name}」を行うには、クリップをえらんでください", "user", { name: "後ろに写す" }),
   "msg.macroNeedsTrack": e("型「{name}」を行うには、トラックをえらんでください", "user", { name: "歌の下ごしらえ" }),
   "msg.macroStopped": e("型「{name}」の {at} 個目ができなかったので、何もしませんでした", "user", { name: "歌の下ごしらえ", at: "3" }),
-  // round 14 N1 (to ask): the take table. The name, the keys' line, 「おすすめで埋める」, 「歌詞の行」 and the words of the marks
-  // (「低い」, 「遅い」, 「割れ」, ◎ ○ △ × —, ▶) are the sample of the proposal card N1; the rest is made up.
+  // The take table. The name, the keys' line, 「おすすめで埋める」, 「歌詞の行」 and the words of the marks
+  // (「低い」, 「遅い」, 「割れ」, ◎ ○ △ × —, ▶) are the sample of the proposal card.
   "takeTable.open": e("テイク表", "user"),
-  // round 14 N1 (to ask)
   "takeTable.title": e("テイク表 ・ {track} ・ {clip}", "user", { track: "2 歌", clip: "サビ" }),
-  // round 14 N1 (to ask)
   "takeTable.keys": e("↑ ↓ 行　← → テイク　Enter えらぶ", "user"),
-  // round 14 N1 (to ask)
   "takeTable.fill": e("おすすめで埋める", "user"),
-  // round 14 N1 (to ask)
   "takeTable.lines": e("歌詞の行", "user"),
-  // round 14 N1 (to ask)
   "takeTable.phrases": e("フレーズ", "user"),
-  // round 14 N1 (to ask)
   "takeTable.phrase": e("フレーズ {number}", "user", { number: "2" }),
-  // round 14 N1 (to ask)
   "takeTable.low": e("低い", "user"),
-  // round 14 N1 (to ask)
   "takeTable.high": e("高い", "user"),
-  // round 14 N1 (to ask)
   "takeTable.late": e("遅い", "user"),
-  // round 14 N1 (to ask)
   "takeTable.clipped": e("割れ", "user"),
-  // round 14 N1 (to ask)
   "takeTable.best": e("◎", "user"),
-  // round 14 N1 (to ask)
   "takeTable.good": e("○", "user"),
-  // round 14 N1 (to ask)
   "takeTable.marked": e("△", "user"),
-  // round 14 N1 (to ask)
   "takeTable.bad": e("×", "user"),
-  // round 14 N1 (to ask)
   "takeTable.none": e("—", "user"),
-  // round 14 N1 (to ask)
   "takeTable.heard": e("▶", "user"),
-  // round 14 N1 (to ask)
   "takeTable.noLines": e("ここに歌詞の行がないので、無音で区切っています", "user"),
-  // round 14 N1 (to ask)
   "takeTable.frozen": e("フリーズ中は、聞くことも選ぶこともできません", "user"),
-  // round 14 O2: the name on the proposal card.
+  // The name on the proposal card.
   "pedal.title": e("ペダルのにごり取り", "user"),
-  // round 14 O2 (to ask): the button after 「サステイン」 in the row of CC tabs; `count` spots at the 「強さ」 chosen.
+  // The button after 「サステイン」 in the row of CC tabs; `count` spots at the 「強さ」 chosen.
   "pedal.open": e("にごり {count}", "user", { count: "3" }),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.found": e("見つけた所：{count} つ", "user", { count: "3" }),
-  // round 14 O2 (to ask)
   "pedal.none": e("にごる所は見つかりませんでした", "user"),
-  // round 14 O2 (to ask)
   "pedal.strength": e("強さ", "user"),
-  // round 14 O2: the proposal card's words.
+  // The proposal card's words.
   "pedal.strengthClear": e("はっきりにごる所だけ", "user"),
-  // round 14 O2 (to ask)
   "pedal.strengthUsual": e("ふつう", "user"),
-  // round 14 O2: the proposal card's word.
+  // The proposal card's word.
   "pedal.strengthAll": e("全部", "user"),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.place": e("{bar} 小節 {beat} 拍", "user", { bar: "5", beat: "1" }),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.late": e("離すのが {ms} ms 遅い", "user", { ms: "180" }),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.earlyRepress": e("踏み直しが早い（前の音をもう一度つかんでいる）", "user"),
-  // round 14 O2 (to ask): the pedal stays down over the chord change.
+  // The pedal stays down over the chord change.
   "pedal.noChange": e("踏みかえていません", "user"),
-  // round 14 O2: the proposal card's words.
+  // The proposal card's words.
   "pedal.fingerHeld": e("ここは指で残っています", "user"),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.notes": e("にごる音 {notes}", "user", { notes: "E3 G3 C4" }),
-  // round 14 O2 (to ask)
   "pedal.fingerNotes": e("指で残っている音 {notes}", "user", { notes: "C3" }),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.listen": e("聞く", "user"),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.exclude": e("直しから外す", "user"),
-  // round 14 O2 (to ask)
   "pedal.include": e("直しに入れる", "user"),
-  // round 14 O2 (to ask)
   "pedal.fix": e("直す（{count} か所）", "user", { count: "2" }),
-  // round 14 O2 (to ask): the proposal card's picture.
+  // The proposal card's picture.
   "pedal.note": e("動かすのは、見つけた所のペダルだけ。弾いたままのテイクは残る。", "user"),
-  // round 14 E12 (to ask): the toggle of the piano roll's toolbar (the card's 「耳コピ台」, shortened).
+  // The toggle of the piano roll's toolbar (the card's 「耳コピ台」, shortened).
   "ear.toggle": e("耳コピ", "user"),
-  // round 14 E12 (to ask)
   "ear.toggleTip": e("耳コピは、鍵盤のトラックのピアノロールで使えます", "user"),
-  // round 14 E12 (to ask): the ▾ of what is listened to, and the heading of its list.
+  // The ▾ of what is listened to, and the heading of its list.
   "ear.source": e("聞く音", "user"),
-  // round 14 E12 (to ask)
   "ear.sourceReference": e("参考曲 ・ {name}", "user", { name: "好きな曲.flac" }),
-  // round 14 E12 (to ask)
   "ear.sourceNone": e("なし", "user"),
-  // round 14 E12 (to ask): ▶ and ■ of the desk.
+  // ▶ and ■ of the desk.
   "ear.play": e("ゆっくり聞く", "user"),
-  // round 14 E12 (to ask)
   "ear.stop": e("止める", "user"),
-  // round 14 E12 (to ask): the ▾ of the speed, and the heading of its list.
+  // The ▾ of the speed, and the heading of its list.
   "ear.speed": e("速さ", "user"),
-  // round 14 E12 (to ask)
   "ear.speedValue": e("{percent} %", "user", { percent: "75" }),
-  // round 14 E12 (to ask): the card says 「低い所だけ聞く／真ん中だけ聞く」.
+  // The card says 「低い所だけ聞く／真ん中だけ聞く」.
   "ear.focusAll": e("全部聞く", "user"),
   "ear.focusLow": e("低い所だけ聞く", "user"),
   "ear.focusMiddle": e("真ん中だけ聞く", "user"),
-  // round 14 E12 (to ask)
   "ear.focusLowTip": e("300 Hz より下だけを聞きます。ベースの音を拾うときに", "user"),
-  // round 14 E12 (to ask)
   "ear.focusMiddleTip": e("200 Hz から 3 kHz までだけを聞きます。メロディを拾うときに", "user"),
-  // round 14 E12 (to ask): what the desk says on its right.
+  // What the desk says on its right.
   "ear.noSource": e("参考曲か歌のトラックがあると聞けます", "user"),
-  // round 14 E12 (to ask)
   "ear.noRange": e("ルーラーをドラッグして、聞く所をループの範囲にしてください", "user"),
-  // round 14 E12 (to ask)
   "ear.tooLong": e("ループの範囲は {seconds} 秒までにしてください", "user", { seconds: "30" }),
-  // round 14 E12 (to ask)
   "ear.noOutput": e("出力がないので聞けません", "user"),
-  // round 14 E12 (to ask)
   "ear.finding": e("音の高さをさがしています…", "user"),
-  // round 14 E12 (to ask)
   "ear.found": e("音 {count} 個 ・ 押すとノートになります", "user", { count: "12" }),
-  // round 14 E12 (to ask)
   "ear.nothing": e("音の高さが見つかりませんでした", "user"),
-  // round 14 E12 (to ask)
   "ear.unreadable": e("音のファイルが読めません", "user"),
-  // round 14 X2: the proposal card's word for the kind of sound.
+  // The proposal card's word for the kind of sound.
   "shelf.outside": e("外の機械", "user"),
-  // round 14 X2 (to ask)
   "outside.mark": e("外の機械", "user"),
-  // round 14 X2 (to ask): as 「受ける鍵盤」 of a keyboard pulled out (R1).
+  // As 「受ける鍵盤」 of a keyboard pulled out.
   "outside.missing": e("{name}（つながっていません）", "user", { name: "reface DX" }),
-  // round 14 X2 (to ask)
   "outside.port": e("出口", "user"),
-  // round 14 X2 (to ask)
   "outside.channel": e("チャンネル", "user"),
-  // round 14 X2 (to ask)
   "outside.channelValue": e("{channel}", "user", { channel: "1" }),
-  // round 14 X2: the proposal card's 「出すタイミングは、出口の遅れの分だけ早める」 (to ask).
+  // The proposal card's 「出すタイミングは、出口の遅れの分だけ早める」.
   "outside.early": e("早めに出す", "user"),
-  // round 14 X2 (to ask)
   "outside.earlyUnit": e("ms", "user"),
-  // round 14 X2 (to ask)
   "outside.earlyValue": e("{ms} ms", "user", { ms: "12" }),
-  // round 14 X2 (to ask)
   "outside.earlyHint": e("外の機械の音が遅れて聞こえるときは、その分だけ早めます", "user"),
-  // round 14 X2 (to ask): the first of the two steps of the card's 「外の音を音にする」.
+  // The first of the two steps of the card's 「外の音を音にする」.
   "button.prepareOutside": e("外の音を録る準備", "user"),
-  // round 14 X2 (to ask)
   "outside.prepareHint": e("下に歌のトラックを足して ● をつけます。外の機械の音を入口につないで、R で録ります", "user"),
-  // round 14 X2 (to ask)
   "outside.silent": e("この音は meloet の外で鳴ります。書き出しとフリーズには入りません", "user"),
-  // round 14 X2 (to ask)
   "settings.midiClock": e("MIDI クロックを送る", "user"),
-  // round 14 X2 (to ask)
   "settings.midiClockOff": e("送らない", "user"),
-  // round 14 X2 (to ask)
   "settings.midiClockPort": e("{name}", "user", { name: "TR-8S" }),
-  // round 14 X2 (to ask)
   "settings.midiClockNote": e("再生と録音の間、テンポと位置を外の機械に送ります", "user"),
-  // round 14 X2 (to ask)
   "freeze.blocked.outside": e("外の機械の音は meloet の中にないので、フリーズできません", "user"),
-  // round 14 X2 (to ask)
   "msg.outsideRecordingReady": e("{track} に外の機械の音を録ります ・ R で録音", "user", { track: "4 reface DXの音" }),
-  // round 14 X4: the name on the proposal card, in 「ファイル」 under 「書き出し…」.
+  // The name on the proposal card, in 「ファイル」 under 「書き出し…」.
   "menu.handoff": e("ほかのソフトへ渡す…", "user"),
-  // round 14 X4: the same, as the fourth choice of 「範囲」 in the export dialog.
+  // The same, as the fourth choice of 「範囲」 in the export dialog.
   "export.rangeHandoff": e("ほかのソフトへ渡す", "user"),
-  // round 14 X4 (to ask): under the range, what the folder gets.
+  // Under the range, what the folder gets.
   "export.handoffWhat": e(
     "トラックごとの音 {count} 本（wav、頭をそろえて同じ長さ）、鍵盤のトラックの MIDI、テンポマップ、歌詞、トラックの一覧を、1 つの新しいフォルダに書きます。",
     "user",
     { count: "4" },
   ),
-  // round 14 X4 (to ask): the question in the place of 「export.replaceOne」 when the folder has something in it.
+  // The question in the place of 「export.replaceOne」 when the folder has something in it.
   "export.replaceFolder": e("「{file}」にはもうファイルがあります。同じ名前のファイルは上書きします。", "user", {
     file: "はじめての曲（渡す用）",
   }),
-  // round 14 X4 (to ask): the check, when the disk has too little room for what is rendered or written.
+  // The check, when the disk has too little room for what is rendered or written.
   "export.checkFailedRoom": e("ディスクの空きが足りません（あと {mb} MB 要ります）", "user", { mb: "1200" }),
-  // round 14 X4 (to ask): the status line, in the form of 「msg.exportFailedWrite」.
+  // The status line, in the form of 「msg.exportFailedWrite」.
   "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "user", {
     mb: "1200",
   }),
-  // round 14 AI4: the proposal card's 「AI に見せる」, with 「…」 for the box it opens (to ask).
+  // The proposal card's 「AI に見せる」, with 「…」 for the box it opens.
   "menu.pointForAi": e("AI に見せる…", "user"),
-  // round 14 AI4 (to ask)
   "menu.clearAiPoint": e("AI に見せるのをやめる", "user"),
-  // round 14 AI4 (to ask): the hint of both rows while the AI link is off.
+  // The hint of both rows while the AI link is off.
   "aiPoint.needsLink": e("くわしい設定の「AI とつなぐ」をオンにすると使えます", "user"),
-  // round 14 AI4 (to ask): the empty field of the box (the card's 「ひとことメモ」); also its name for screen readers.
+  // The empty field of the box (the card's 「ひとことメモ」); also its name for screen readers.
   "aiPoint.noteLabel": e("ひとことメモ（なくてもよい）・ Enter で見せる", "user"),
-  // round 14 AI4 (to ask)
   "msg.pointedForAi": e("AI に見せました。AI のアプリで「ここ」と書けば伝わります", "user"),
-  // round 14 AI3: the words of the proposal card the owner chose (its mock).
+  // The words of the proposal card the owner chose (its mock).
   "proposal.title": e("AI の案が届いています", "user"),
   "proposal.song": e("今の曲", "user"),
   "proposal.name": e("AI の案 {number}", "user", { number: "1" }),
@@ -4274,48 +4054,35 @@ export const texts = {
   "proposal.kindNotes": e("ノート", "user"),
   "proposal.kindMix": e("ミックス", "user"),
   "proposal.kindEffects": e("エフェクト", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindClips": e("クリップ", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindSound": e("音源", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindName": e("名前と色", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindRest": e("そのほかの設定", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindNewTrack": e("新しいトラック", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindRemovedTrack": e("トラックを消す", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindTempo": e("テンポと拍子", "user"),
-  // round 14 AI3 (to ask)
   "proposal.kindMarkers": e("マーカー", "user"),
-  // round 14 AI3 (to ask): the order of the tracks, the folders, the loop's range and so on.
+  // The order of the tracks, the folders, the loop's range and so on.
   "proposal.kindOther": e("そのほか（並び順など）", "user"),
-  // round 14 AI3 (to ask): what a part of the whole song is of.
+  // What a part of the whole song is of.
   "proposal.ofSong": e("曲", "user"),
-  // round 14 AI3 (to ask): what a part holds, after its name.
+  // What a part holds, after its name.
   "proposal.added": e("{count} 個ふえる", "user", { count: "24" }),
-  // round 14 AI3 (to ask)
   "proposal.removed": e("{count} 個へる", "user", { count: "3" }),
-  // round 14 AI3 (to ask)
   "proposal.changed": e("{count} か所変わる", "user", { count: "2" }),
-  // round 14 AI3 (to ask): a part that is only seen after it is taken.
+  // A part that is only seen after it is taken.
   "proposal.notHeard": e("聞きくらべでは鳴りません", "user"),
-  // round 14 AI3 (to ask)
   "proposal.stale": e("曲が変わったので、今は使えません。取り消して元に戻すと、また使えます", "user"),
-  // round 14 AI3 (to ask)
   "proposal.lost": e("案のエフェクト {count} 個は、今の曲にないので鳴りません", "user", { count: "1" }),
-  // round 14 AI3 (to ask): the line of the loudness, as 「この時のミックスだと +1.8 dB 大きくなっていました」.
+  // The line of the loudness, as 「この時のミックスだと +1.8 dB 大きくなっていました」.
   "proposal.ifThen": e("AI の案だと", "user"),
-  // round 14 AI3 (to ask)
   "proposal.levelSame": e("AI の案でも、大きさは変わりませんでした", "user"),
-  // round 14 AI3 (to ask): drops the one proposal shown.
+  // Drops the one proposal shown.
   "proposal.dropOne": e("この案をやめる", "user"),
-  // round 14 N7: the name on the proposal card, in 「ファイル」 under 「ほかのソフトへ渡す…」, and the title of its box.
+  // The name on the proposal card, in 「ファイル」 under 「ほかのソフトへ渡す…」, and the title of its box.
   "menu.aiRecord": e("AI の手伝いの記録…", "user"),
   "aiRecord.title": e("AI の手伝いの記録", "user"),
-  // round 14 N7 (to ask): the box. The words of the card's picture where it has them.
+  // The box. The words of the card's picture where it has them.
   "aiRecord.marks": e("ピアノロールに印を出す", "user"),
   "aiRecord.notes": e("ノート {count} 個：{who}", "user", { count: "96", who: "自分 60、AI が書いた 24" }),
   "aiRecord.clips": e("クリップ {count} 個：{who}", "user", { count: "3", who: "ぜんぶ自分" }),
@@ -4351,31 +4118,31 @@ export const texts = {
     "棒は「自分で作った割合」です。AI が書いた物は、自分が直しても「AI が書いて自分が直した」として残ります。",
     "user",
   ),
-  // round 14 N7 (to ask): 「くわしく」 of the export dialog, under 「実時間で書き出す」.
+  // 「くわしく」 of the export dialog, under 「実時間で書き出す」.
   "export.aiNote": e("AI の使い方の申告も書く", "user"),
-  // round 14 X7 (to ask): in 「ファイル」 under 「ほかのソフトへ渡す…」; the proposal card's 「箱詰め」.
+  // In 「ファイル」 under 「ほかのソフトへ渡す…」; the proposal card's 「箱詰め」.
   "menu.pack": e("箱に詰める…", "user"),
-  // round 14 X7 (to ask): the same, as the fifth choice of 「範囲」 in the export dialog.
+  // The same, as the fifth choice of 「範囲」 in the export dialog.
   "export.rangePack": e("箱に詰める", "user"),
-  // round 14 X7 (to ask): under the range, what the folder gets.
+  // Under the range, what the folder gets.
   "export.packWhat": e(
     "曲と、音のファイル {audio} つ、SF2 と SFZ {sounds} つ、プラグインのトラック {baked} 本を音にしたものを、1 つの新しいフォルダにまとめます。プラグインのない PC では、そのトラックはこの音で鳴ります。",
     "user",
     { audio: "3", sounds: "1", baked: "2" },
   ),
-  // round 14 X7 (to ask): under it, when some tracks with plugins get no baked sound.
+  // Under it, when some tracks with plugins get no baked sound.
   "export.packUnbaked": e(
     "{count} 本のトラックは音にできないので、プラグインがない PC では鳴りません（ほかのトラックの音で動くエフェクトがあるか、プラグインが止まっています）。",
     "user",
     { count: "1" },
   ),
-  // round 14 X7 (to ask): the tip of the ❄ while the baked sound the song came with stands in for a plugin this PC does not have.
+  // The tip of the ❄ while the baked sound the song came with stands in for a plugin this PC does not have.
   "freeze.tip.standInMissing": e("プラグインが見つからないので、入っていた音で鳴らしています ・ 押すとこの音でフリーズします", "user"),
-  // round 14 X7 (to ask): the tip of the ❄ of a track whose plugin is there, when the song came with its baked sound (the card's 「入っていた音で鳴らす」).
+  // The tip of the ❄ of a track whose plugin is there, when the song came with its baked sound (the card's 「入っていた音で鳴らす」).
   "freeze.tip.offPacked": e("フリーズ ・ 入っていた音で鳴らして、プラグインを止めます", "user"),
-  // round 14 X7 (to ask): the status line, in the form of 「msg.stoodInPlugin」.
+  // The status line, in the form of 「msg.stoodInPlugin」.
   "msg.stoodInMissing": e("プラグインが見つからないので、{count} 本を入っていた音で鳴らしています", "user", { count: "1" }),
-  // B-106: the menu bar's row holds the window's title and its buttons. window.title alone is the title with no song.
+  // The menu bar's row holds the window's title and its buttons. window.title alone is the title with no song.
   "window.title": e("meloet", "user"),
   "window.songTitle": e("{song} — meloet", "user", { song: "はじめての曲" }),
   "window.songTitleChanged": e("● {song} — meloet", "user", { song: "はじめての曲" }),
@@ -4392,7 +4159,7 @@ export type TextKey = keyof typeof texts;
  * spec:3 is how the step name list in spec 3 says it (「CC の点を書く ・ 動かす ・ 消す」 is opened up as 「CC の点を動かす」 and so on.
  * 「録音（テイク）」 in the list is 「録音」. 「クリップを … 切る」 is S (cut at the play line; spec 3 "a fix to the mock"), and
  * cut (Mod X) is 「クリップを切り取る」 for now).
- * Provisional names added to the list in version 11 (92-7) are also spec:3. Names not in the list are builder:.
+ * Provisional names in the list are also spec:3. Names not in the list are builder.
  */
 export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   writeNote: e("ノートを書く", "spec:3"),
@@ -4522,16 +4289,14 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   moveLyric: e("歌詞を動かす", "user"),
   deleteLyric: e("歌詞を消す", "user"),
   pasteLyrics: e("歌詞を貼る", "user"),
-  // Round 13 V3 (the round's rules in spec 3, which the owner chose).
+  // 「声の音」 (spec 3).
   setVoicePreset: e("声の音を選ぶ", "user"),
   setVoiceStrength: e("声の音の強さを変える", "user"),
-  // round 14 X1 (to ask)
   importMidi: e("MIDI を読みこむ", "user"),
-  // round 14 E2 (to ask)
   setAutoCurve: e("オートメーションの線を曲げる", "user"),
   insertAutoShape: e("オートメーションに形を入れる", "user"),
   scaleAutoPoints: e("オートメーションの点をのび縮みさせる", "user"),
-  // round 14 E7 (to ask), but 「コードについて行く」, which is the proposal card's.
+  // 「コードについて行く」 is the proposal card's.
   writeChord: e("コードを書く", "user"),
   changeChord: e("コードを変える", "user"),
   moveChord: e("コードを動かす", "user"),
@@ -4544,69 +4309,57 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   deleteKeyChange: e("転調を消す", "user"),
   followChords: e("コードについて行く", "user"),
   unfollowChords: e("コードについて行くのをやめる", "user"),
-  // round 14 E3 (to ask), but 「頭を拍に寄せる」, which is the proposal card's.
+  // 「頭を拍に寄せる」 is the proposal card's.
   warpAudio: e("音の頭を動かす", "user"),
   snapOnsets: e("頭を拍に寄せる", "user"),
   clearWarp: e("ワープを消す", "user"),
-  // round 14 M1 (to ask), but the two of the send, which are the proposal card's.
+  // The two of the send are the proposal card's.
   addReturn: e("リターンを足す", "user"),
   removeReturn: e("リターンを消す", "user"),
   sendBeforeFader: e("フェーダーの前から送る", "user"),
   sendAfterFader: e("フェーダーの後から送る", "user"),
   setOutput: e("出し先を変える", "user"),
-  // round 14 R4 (to ask), but 「頭を拍に寄せる」 and 「主旋律にそろえる」, which are the proposal card's.
+  // 「頭を拍に寄せる」 and 「主旋律にそろえる」 are the proposal card's.
   moveVoiceTime: e("歌のタイミングを動かす", "user"),
   snapVoice: e("頭を拍に寄せる", "user"),
   alignVoice: e("主旋律にそろえる", "user"),
-  // round 14 M7: the card's word, and its opposite (to ask).
+  // The card's word, and its opposite.
   freeze: e("フリーズ", "user"),
   unfreeze: e("フリーズをとく", "user"),
-  // round 14 R5 (to ask), but 「大きさをそろえる」, which is the proposal card's.
+  // 「大きさをそろえる」 is the proposal card's.
   addLevelPoint: e("音量の点を書く", "user"),
   moveLevelPoint: e("音量の点を動かす", "user"),
   deleteLevelPoint: e("音量の点を消す", "user"),
   clearLevel: e("音量の線を消す", "user"),
   evenLevel: e("大きさをそろえる", "user"),
-  // round 14 E4 (to ask)
   makeSampler: e("音色にする", "user"),
   setSampler: e("音色を変える", "user"),
-  // round 14 R2: the name of the proposal card.
+  // The name of the proposal card.
   makeHarmony: e("ハモリを作る", "user"),
-  // round 14 M10 (to ask)
   saveMixSnapshot: e("ミックスを残す", "user"),
   deleteMixSnapshot: e("残したミックスを消す", "user"),
   renameMixSnapshot: e("残したミックスの名前を変える", "user"),
   applyMix: e("この時のミックスにする", "user"),
-  // round 14 K1 (to ask)
   moveSection: e("セクションを動かす", "user"),
   copySection: e("セクションを複製", "user"),
   reorderSections: e("セクションを並べかえる", "user"),
   setSectionColor: e("セクションの色を変える", "user"),
-  // round 14 M5 (to ask): the band, numbered from 1, as in 「選択：帯域 3」.
+  // The band, numbered from 1, as in 「選択：帯域 3」.
   moveEqBand: e("{effect}の「帯域 {band}」を動かす", "user", { effect: "EQ 4 バンド", band: "3" }),
-  // round 14 M5 (to ask)
   addEqBand: e("{effect}に「帯域 {band}」を足す", "user", { effect: "EQ 4 バンド", band: "5" }),
-  // round 14 M5 (to ask)
   removeEqBand: e("{effect}の「帯域 {band}」を外す", "user", { effect: "EQ 4 バンド", band: "5" }),
-  // round 14 F3 (to ask)
   addTrackFromTemplate: e("雛形からトラックを足す", "user"),
   putEffectChain: e("エフェクトの並びを入れる", "user"),
-  // round 14 R8 (to ask)
   takeFromTake: e("ほかのテイクからもらう", "user"),
   medianTake: e("テイクの真ん中をとる", "user"),
-  // round 14 E1 (to ask)
   extractGroove: e("ノリを取り出す", "user"),
   deleteGroove: e("取り出したノリを消す", "user"),
   setGrooveParent: e("ノリの親にする", "user"),
-  // round 14 F5 (to ask)
   runMacro: e("型「{name}」を行う（{count} 個）", "user", { name: "上に重ねて弱く", count: "2" }),
-  // round 14 N2 (to ask)
   replay: e("弾き直し", "user"),
-  // round 14 O2 (to ask)
   fixPedal: e("ペダルのにごり取り", "user"),
-  // round 14 X2 (to ask)
   setOutside: e("外の機械の設定を変える", "user"),
-  // round 14 AI3 (to ask): as 「まとめて変える（N 個）」.
+  // As 「まとめて変える（N 個）」.
   acceptProposal: e("AI の案をもらう（{count} 個）", "user", { count: "2" }),
 };
 

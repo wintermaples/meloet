@@ -42,7 +42,7 @@ export const REGIONS = {
   mixerMeters: { opaque: false },
   /** Sound settings: the level beside the test tone and the keyboard that lights (rows of text lie between them). */
   settings: { opaque: false },
-  /** Round 14 M5, params panel: the drawn EQ (its line and points, and the sound behind them). Up to 60 Hz while there is sound. */
+  /** Params panel: the drawn EQ (its line and points, and the sound behind them). Up to 60 Hz while there is sound. */
   eqGraph: { opaque: false },
 } as const satisfies Record<string, { opaque: boolean }>;
 

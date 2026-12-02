@@ -81,7 +81,7 @@ describe("shelf headings (mock F5-SF2Shelf, F5-PluginLoading, spec 3 83, Y12)", 
     expect(q('[data-group="guitar"]')!.classList.contains("sub")).toBe(true);
     click('[data-group="builtin:sounds"]');
     expect(h.at(-2)).toBe("▸ ドラムのキット 9");
-    // Round 14 X6: the heading of the SFZ files, there with none for its 「SFZ を足す…」.
+    // The heading of the SFZ files, there with none for its 「SFZ を足す…」.
     expect(h.at(-1)).toBe("▸ SFZ 0");
     expect(qa("[data-test=shelf-row]")).toEqual([]);
     // Opening a group shows rows (English names as they are, the GM number on the right. The 「SF2」 format mark is not shown on rows).

@@ -59,7 +59,7 @@ export function parseKeyName(s: string): number | null {
   return n >= 0 && n <= 127 ? n : null;
 }
 
-// ---- Also reads out-of-range values (B-68). Returns what was rounded (bar, beat, tick) ----
+// ---- Also reads out-of-range values. Returns what was rounded (bar, beat, tick) ----
 
 /** How to say what was rounded (field and range of ClampValue). */
 export interface ClampedUnit {
@@ -151,7 +151,7 @@ export interface FieldSpec {
   range: string | null;
   format: (v: number) => string;
   read: (s: string) => number | null;
-  /** Also reads out-of-range values (B-68). Null if it cannot be read. */
+  /** Also reads out-of-range values. Null if it cannot be read. */
   loose: (s: string) => LooseValue | null;
 }
 

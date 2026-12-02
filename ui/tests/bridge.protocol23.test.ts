@@ -103,7 +103,7 @@ describe("shape of protocol 23", () => {
   });
 });
 
-describe("meter binary (version 4, 5 from protocol 32, 6 from round 13): mic meter", () => {
+describe("meter binary (versions 4 to 6): mic meter", () => {
   it("after the tracks, 16 bytes per vocal track. The fake writes it and the screen reads it", () => {
     expect(TELEMETRY_VERSION).toBe(6);
     expect([TELEMETRY_HEADER_LEN, TELEMETRY_MIC_LEN]).toEqual([124, 16]);
@@ -150,7 +150,7 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
     for (const name of ROUND_7) expect(names.filter((n) => n === name), name).toEqual([name]);
   });
 
-  it("F7-VocalTrack: added 「6 歌」. Selected with ●, keys still play on 「1 ピアノ」 (B-94-1). The input is open and the meter comes", () => {
+  it("F7-VocalTrack: added 「6 歌」. Selected with ●, keys still play on 「1 ピアノ」. The input is open and the meter comes", () => {
     const { state: s, meters } = scene("vocalTrack");
     const vocal = vocalOf(s);
     expect([vocal.id, vocal.number, vocal.name]).toEqual([VOCAL, 6, "歌"]);

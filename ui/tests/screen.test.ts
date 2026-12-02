@@ -55,7 +55,7 @@ describe("how the transport hides things (spec 1 (Rules for the scale) (1), meas
   });
 });
 
-describe("keys at the right end of buttons (spec 4, B-73): hidden before anything else", () => {
+describe("keys at the right end of buttons (spec 4): hidden before anything else", () => {
   // The widths are examples (rough sizes at 100 % and 150 %). In the real screen, that Main, F-PR720, F-PR150 hide the same as before was checked by shooting the fake scenes.
   const cases = [
     { name: "Main（100 %）", w: { base: 905, songName: 156, load: 64, countIn: 160, positionLabels: 60 }, keys: 146 },

@@ -61,7 +61,7 @@ describe("step names (spec 3 (Y19))", () => {
     expect(names.map(([kind]) => kind).sort()).toEqual([...STEP_NAME_KINDS].sort());
     for (const [kind, e] of names) {
       expect(e.text.trim(), kind).not.toBe("");
-      expect(e.source, kind).toMatch(/^(spec:\d|mock:[\w-]+|(user|builder):\d{4}-\d{2}-\d{2})$/);
+      expect(e.source, kind).toMatch(/^(spec:\d|mock:[\w-]+|user|builder)$/);
       expect(filled(e), kind).not.toMatch(/\{\w+\}/);
     }
   });
@@ -113,8 +113,8 @@ describe("step names (spec 3 (Y19))", () => {
     expect(mockScreenText("F-Recover2")).toContain(filled(stepNames.recovered));
   });
 
-  it("temporary names of steps not in the list (builder). The other temporary names went into the chapter 3 list in version 11 (92-7)", () => {
-    expect(Object.fromEntries(names.filter(([, e]) => e.source.startsWith("builder:")).map(([kind, e]) => [kind, e.text]))).toEqual({
+  it("temporary names of steps not in the list (builder)", () => {
+    expect(Object.fromEntries(names.filter(([, e]) => e.source === "builder").map(([kind, e]) => [kind, e.text]))).toEqual({
       clearComp: "いいとこ取りを外す",
       cutClips: "クリップを切り取る",
       cutNotes: "ノートを切り取る",
@@ -126,7 +126,6 @@ describe("step names (spec 3 (Y19))", () => {
       setSourceTempo: "この音のテンポを決める",
       setVocalInput: "歌の入口を変える",
       unmute: "ミュートを外す",
-      // The round 14 names were decided by the owner as they are (user, B-103/B-104).
     });
   });
 

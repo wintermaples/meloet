@@ -1,5 +1,5 @@
-// 「割合」 「だんだん」 「ばらつき」 of 「ベロシティをまとめて変える」 and 「次の音までのばす」 of 「長さをそろえる」 (round 12, P3),
-// and 「ストラム」 「ゆれ」 of 「ノートを加工する」 (round 13, W5).
+// 「割合」 「だんだん」 「ばらつき」 of 「ベロシティをまとめて変える」 and 「次の音までのばす」 of 「長さをそろえる」,
+// and 「ストラム」 「ゆれ」 of 「ノートを加工する」.
 // Pure functions that do not know the DOM: the fields' ranges, reading typed text, and the intents to send. Rust does the maths.
 
 import type { Command, ValueField } from "../../bridge";

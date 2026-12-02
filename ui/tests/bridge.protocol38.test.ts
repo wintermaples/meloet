@@ -1,4 +1,4 @@
-// Protocol 38 (bug sweep, 2026-11-25): what the status line says when the files of a recording, or a file brought in, cannot be written.
+// Protocol 38: what the status line says when the files of a recording, or a file brought in, cannot be written.
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type StatusMessage } from "../src/bridge";
 import { t } from "../src/text";

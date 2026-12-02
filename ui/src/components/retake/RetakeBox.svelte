@@ -1,4 +1,4 @@
-<!-- Round 14 R9, 「歌い直しリスト」 while it is open (`WorkspaceView.retake`): the title with the vocal track, how far it is, 「お手本」
+<!-- 「歌い直しリスト」 while it is open (`WorkspaceView.retake`): the title with the vocal track, how far it is, 「お手本」
      with its list, and a row for each lyric line where something was found: the bar, the line, what was found, 「ここを録り直す」.
      A press on a row sends retakeLine (record: false): the punch range becomes the line and the song plays from the bar before;
      「ここを録り直す」 sends it with record: true. Both 「使えない」 while counting in or recording. The look of CompareBox and

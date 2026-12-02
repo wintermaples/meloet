@@ -1,4 +1,4 @@
-// The four rows of a sound that comes with meloet (round 12 E3): 「明るさ」「立ち上がり」「のび」「ゆれ」, each 0 to 100 %.
+// The four rows of a sound that comes with meloet: 「明るさ」「立ち上がり」「のび」「ゆれ」, each 0 to 100 %.
 // A knob's place in SOUND_KNOBS is its row and its `param` (a lane moves it as `{ kind: "instrument", param }`).
 
 import {

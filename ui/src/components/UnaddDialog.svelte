@@ -1,4 +1,4 @@
-<!-- Round 14: removing sounds added later. Rust puts it up when the open song uses the file 「（名前）を外す」 was chosen for; it names the tracks.
+<!-- Removing sounds added later. Rust puts it up when the open song uses the file 「（名前）を外す」 was chosen for; it names the tracks.
      The frame is the MIDI question's (spec 2 "Dialog"). Esc is Rust's back (nothing is removed); Enter is the bright button 「外す」 (keys/attach.ts). -->
 <script lang="ts">
   import { movableDialog } from "../lib/dialogMove";

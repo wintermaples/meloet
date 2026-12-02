@@ -1,5 +1,5 @@
 <!-- An open lower band (piano roll, mixer, undo history). The piano roll includes its content (pianoroll/PianoRoll.svelte).
-     The mixer is the tool row (the signal flow text and the meter unit; mock F4-Mixer; 「ミュートのセット ▾」 in the room they leave) and the strips (mixer/MixerStrips.svelte). The undo history is history/HistoryHead.svelte and history/HistoryList.svelte. The heading row is the top row of the band in A-Mixer and F-History. Pressing 「▾ 名前」 folds the band (B-74). -->
+     The mixer is the tool row (the signal flow text and the meter unit; mock F4-Mixer; 「ミュートのセット ▾」 in the room they leave) and the strips (mixer/MixerStrips.svelte). The undo history is history/HistoryHead.svelte and history/HistoryList.svelte. The heading row is the top row of the band in A-Mixer and F-History. Pressing 「▾ 名前」 folds the band. -->
 <script lang="ts">
   import type { Band } from "../bridge";
   import { term } from "../lib/tip.svelte";

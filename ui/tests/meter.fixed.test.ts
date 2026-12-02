@@ -34,7 +34,7 @@ const q = <T extends HTMLElement = HTMLElement>(sel: string) => target.querySele
 const KEYBOARD = { id: "kb", name: "鍵盤 49", portName: "鍵盤 49 MIDI 1", address: "24:0" };
 const withKeyboard = (s: AppState) => (s.keyboards = { ...s.keyboards, list: [KEYBOARD], active: "kb", lost: null, inputStopped: false });
 
-describe("fixed velocity (B-66)", () => {
+describe("fixed velocity", () => {
   it("「固定」 right of the readout. Pressing sends setVelocityFixed (the current value, on/off). Has a term tip", () => {
     show(InputMeter, app.stateWith(withKeyboard));
     const toggle = q('[data-test="velocity-fixed"]')!;

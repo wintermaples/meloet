@@ -1,4 +1,4 @@
-<!-- The dialog 「書き出しました」 when an export is done (round 12 E9). Built like 「meloet について」 (spec 2 "Dialog"),
+<!-- The dialog 「書き出しました」 when an export is done. Built like 「meloet について」 (spec 2 "Dialog"),
      but core holds it: it is open while `export.run` is `done`, and 「閉じる」, Esc and Enter send `closeExport`. -->
 <script lang="ts">
   import type { ExportRunView } from "../../bridge";

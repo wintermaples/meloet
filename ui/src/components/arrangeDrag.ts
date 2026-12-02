@@ -1,4 +1,4 @@
-// The mouse on arrange clips (spec 3 "Rules for round 3", the arrange clip part; spec 4; mock R3-Arrange). Does not know the DOM.
+// The mouse on arrange clips (spec 3, the arrange clip part; spec 4; mock R3-Arrange). Does not know the DOM.
 // Press → move → release. While moving, only the look changes; on release, exactly one MoveClips, TrimClip or RepeatClips is sent (architecture 17).
 // Moving and repeating take all selected clips together. Trimming or extending an edge is only for the one grabbed clip.
 // Coordinates are the same as arrangeGeom.ts (x from the left edge of the visible part, y from the top of the track rows, CSS px).
@@ -15,11 +15,11 @@ export interface ClipHit {
   row: number;
   /** The left or right edge (part.clip.edge). null when not on an edge. */
   edge: ClipEdge | null;
-  /** On the repeat handle (round 12 A1). It comes before `edge`. */
+  /** On the repeat handle. It comes before `edge`. */
   repeat: boolean;
 }
 
-/** The repeat handle (round 12 A1): `width` px at the right end of the name strip, at most 1/3 of the clip; none on a clip narrower than `minClip`. */
+/** The repeat handle: `width` px at the right end of the name strip, at most 1/3 of the clip; none on a clip narrower than `minClip`. */
 export interface RepeatGrip {
   width: number;
   minClip: number;
@@ -71,7 +71,7 @@ export type ClipDrag =
   /** start, end: the current edge positions (ticks in the song). */
   | { kind: "trim"; press: Press; clip: ClipView; row: number; edge: ClipEdge; start: number; end: number }
   /**
-   * The repeat handle (round 12 A1). group: the clips repeated as one block (as for a move). count: the copies now (whole ones, 0 at first).
+   * The repeat handle. group: the clips repeated as one block (as for a move). count: the copies now (whole ones, 0 at first).
    * room: how many copies fit before another clip, up to REPEAT_COUNT_MAX (null until it first moves).
    */
   | { kind: "repeat"; press: Press; clip: ClipView; row: number; group: GroupClip[]; count: number; room: number | null };

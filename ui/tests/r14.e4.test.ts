@@ -1,4 +1,4 @@
-// Round 14 E4: sounds of the song's own audio. The rows of a sound on every key (their bars and what they send), the panel, the
+// Sounds of the song's own audio. The rows of a sound on every key (their bars and what they send), the panel, the
 // shelf's 「この曲の音色」, the drum rows of slices, the words, and the fake's copy of Rust's rules.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

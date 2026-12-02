@@ -1,4 +1,4 @@
-// Round 12 D4 「ことば / Language」: the screen's words in the language of the page, and the fake's setting.
+// 「ことば / Language」: the screen's words in the language of the page, and the fake's setting.
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeState } from "../src/bridge/fake";
@@ -93,7 +93,7 @@ describe("t() in the language of the page", () => {
   });
 });
 
-describe("drum row names of the piano roll keep their term tips in English (UI-TEXT-005)", () => {
+describe("drum row names of the piano roll keep their term tips in English", () => {
   it("the English kit names find the same terms as the Japanese ones", () => {
     const terms = () => DRUM_KEYS.map((k) => drumTerm(drumName(k)!));
     const ja = terms();

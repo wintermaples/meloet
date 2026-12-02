@@ -1,4 +1,4 @@
-<!-- Round 14 M11, the box 「聞きくらべ」 (spec 3, "Rules added in round 14"; the look of the proposal card's box, the rows of the small
+<!-- The box 「聞きくらべ」 (spec 3; the look of the proposal card's box, the rows of the small
      windows): the heading with 「閉じる」, 「入れる」「切る」 and 「音量をそろえる」, the line of the result once measured (「入れると +1.8 dB
      大きくなっていました」), and a thin line under it. Rust keeps all of it (`WorkspaceView.compare`); a press sends one intent, never a
      step. It stands next to the compared slot (data-compared), and goes with it when the mixer scrolls; with no such slot on the screen

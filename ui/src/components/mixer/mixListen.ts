@@ -1,4 +1,4 @@
-// Round 14 M10, hearing a mix in place of the song's: what the box (MixListenBox.svelte) and the history band say and send. Rust
+// Hearing a mix in place of the song's: what the box (MixListenBox.svelte) and the history band say and send. Rust
 // keeps the whole state (`WorkspaceView.mixListen`); listening is never a step, 「この時のミックスにする」 is one.
 
 import type { Command, HistoryRow, MixFrom, MixLevelView, MixListenView, MixMatchOver, SectionBoxView, SongView, TickSpan } from "../../bridge";
@@ -135,7 +135,7 @@ export function mixLevelLine(listen: MixListenView): MixLevelLine | null {
   }
 }
 
-/** The thin line under a number: measuring again after a change, else M11's note. */
+/** The thin line under a number: measuring again after a change, else the note of 「聞きくらべ」. */
 export function mixLevelNote(listen: MixListenView): TextKey | null {
   if (listen.strips === 0 || listen.level.louderDb === null) return null;
   return listen.level.state.kind === "measuring" ? "compare.measuringAgain" : "compare.note";

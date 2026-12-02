@@ -362,7 +362,7 @@ describe("plugins in the params panel (mock F-ParamFew, F-ParamMany, F-ParamNoWi
     expect(app.sent.at(-1)).toMatchObject({ type: "setPluginParam", param: 0, value: 0.5, commit: true });
   });
 
-  it("UI-PARITY-011: with the focus on the list, ← → move the chosen plugin row and go no further", async () => {
+  it("with the focus on the list, ← → move the chosen plugin row and go no further", async () => {
     const s = scene("paramNoWindow");
     const sel = s.params.selected!;
     if (sel.kind !== "plugin") throw new Error("the scene shows a plugin");
@@ -589,7 +589,7 @@ describe("the rest of 86 in the mixer", () => {
     expect(target.querySelectorAll("[data-test=window-mark]")).toHaveLength(2);
   });
 
-  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user) and 「設定ごとお気に入りに…」 (round 13 P11)", () => {
+  it("plugin instrument slot: pressing sends SelectInstrument, right-click gives 「音源を入れかえる…」 (user) and 「設定ごとお気に入りに…」", () => {
     const s = scene("windowOpen");
     show(s, MixerStrips);
     const frame = target.querySelector<HTMLElement>('[data-strip^="track-"] [data-test=mixer-frame]')!;
@@ -688,7 +688,7 @@ describe("the rest of 86 in the mixer", () => {
     expect(app.sent).toEqual([{ type: "setGain", strip, db: -3, commit: true }]);
   });
 
-  it("UI-PARITY-015: after Enter or Esc in the typing box, the fader or pan has the keys again", async () => {
+  it("after Enter or Esc in the typing box, the fader or pan has the keys again", async () => {
     const s = scene("mixer");
     show(s, MixerStrips);
     const piano = target.querySelector<HTMLElement>('[data-strip^="track-"]')!;

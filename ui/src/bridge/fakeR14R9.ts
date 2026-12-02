@@ -1,4 +1,4 @@
-// The fake's part of round 14 R9, 「お手本」 and 「歌い直しリスト」. The fake measures nothing: a list comes from a scene
+// The fake's part of 「お手本」 and 「歌い直しリスト」. The fake measures nothing: a list comes from a scene
 // (`fakeRetakeLists`, by track) and stays as it was set; 「自動」 picks the first keys track that is not drums or bass.
 // A line pressed sets the punch range to the line, turns 「パンチ」 on, selects the list's track and puts the play line at
 // the head of the bar before; the fake does not start playing or recording. None of it is a step.

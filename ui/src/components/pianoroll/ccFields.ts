@@ -1,4 +1,4 @@
-// Rows of the open 「CC の一覧」 and typing in its fields (spec 3 "Rules added in version 5 (after round 3)", mock R5-Lists). Does not know the DOM.
+// Rows of the open 「CC の一覧」 and typing in its fields (spec 3, mock R5-Lists). Does not know the DOM.
 // The rows are a heading for each kind and all points of that kind (in tick order). Position and value can be typed. Deciding sends one MoveControls.
 
 import { CONTROL_PITCH_BEND, type ClipView, type Command, type ControlKind, type TakeNotes } from "../../bridge";

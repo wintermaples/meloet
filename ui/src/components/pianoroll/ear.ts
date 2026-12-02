@@ -1,4 +1,4 @@
-// Round 14 E12, 「耳コピ」 (no mock; spec 3 E12, readings spec 7 A-33 E12): what the desk's row says, the notes it found as the note area
+// 「耳コピ」 (no mock; spec 3 E12, readings spec 7 A-33 E12): what the desk's row says, the notes it found as the note area
 // draws and presses them, and where its line is while the part is heard. Pure functions that do not know the DOM.
 // A note found is drawn at its pitch as a voice's blob is (between two rows when it is not on a key): a gray.5 note with a gray.8 frame,
 // under the notes of the shown take. A press on it writes the nearest key there, as long as the note found (one step, `addNote`).

@@ -1,4 +1,4 @@
-// Round 12 E3: the knobs of a sound that comes with meloet in the parameters panel, the fake's copy, the status line and
+// The knobs of a sound that comes with meloet in the parameters panel, the fake's copy, the status line and
 // the history row.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,7 +74,7 @@ describe("the four rows of a sound that comes with meloet", () => {
     expect(qa("[data-test=param-automation]")).toHaveLength(4);
   });
 
-  it("UI-PARITY-011: with the focus on the list, → moves the chosen row (「明るさ」 35 %) and goes no further", () => {
+  it("with the focus on the list, → moves the chosen row (「明るさ」 35 %) and goes no further", () => {
     show(ParamsPanel, scene("paramsSoundKnobs"), { onfold: () => {} });
     const list = q("[data-test=sound-knobs]")!;
     list.focus();

@@ -1,4 +1,4 @@
-// Round 14 X6: SFZ files. The shelf's heading 「SFZ」 and its rows (what each says on its right and on hover), the notice of a
+// SFZ files. The shelf's heading 「SFZ」 and its rows (what each says on its right and on hover), the notice of a
 // file that is not found, the drum rows of a kit, the words of the status line, the drop box and the parameters panel.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

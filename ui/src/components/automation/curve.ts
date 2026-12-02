@@ -1,4 +1,4 @@
-// The curve of the line between two automation points (round 14 E2; docs/architecture.md 27-4). Does not know the DOM.
+// The curve of the line between two automation points (docs/architecture.md 27-4). Does not know the DOM.
 // The same arithmetic as crates/meloet-model/src/automation/curve.rs, in the same order, so that the screen draws the line
 // the engine plays (ui/tests/fixtures/curve-table.json is written by Rust).
 // A curve bends the share of the way done (0 to 1 over the ticks) into the share of the height done.

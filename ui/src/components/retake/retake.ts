@@ -1,4 +1,4 @@
-// 「お手本」 and 「歌い直しリスト」 (round 14 R9): the words of the box and of the guide's list. Pure functions; Rust measures
+// 「お手本」 and 「歌い直しリスト」: the words of the box and of the guide's list. Pure functions; Rust measures
 // everything (`WorkspaceView.retake`, `WorkspaceView.singGuide`).
 
 import type { GuideChoice, RetakeRow, RetakeView, SingGuideView, TrackView } from "../../bridge";

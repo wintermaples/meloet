@@ -1,4 +1,4 @@
-// The take table (round 14 N1, docs/architecture.md 27-33): the words of its cells, where the arrow keys go, and the pieces a
+// The take table (docs/architecture.md 27-33): the words of its cells, where the arrow keys go, and the pieces a
 // choice makes. Pure functions; Rust cuts the rows and measures the cells (`WorkspaceView.takeTable`). A choice is `setComp`
 // with the pieces the clip plays and the row laid over them (`chooseTake`, the rule of the band 「いいとこ取り」).
 

@@ -11,7 +11,7 @@ export const MAX_CHORD = 16;
 /** How long to play when moved with ↑ ↓ (ms). */
 export const NUDGE_MS = 300;
 
-/** The strength for the keyboard column and the draw tool: the fixed velocity value when it is on, otherwise 100 (B-66). */
+/** The strength for the keyboard column and the draw tool: the fixed velocity value when it is on, otherwise 100. */
 export function fixedOr100(state: Pick<AppState, "keyboards">): number {
   const f = state.keyboards.velocityFixed;
   return f.on ? f.value : DRAW_VELOCITY;

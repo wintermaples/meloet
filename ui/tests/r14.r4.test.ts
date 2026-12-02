@@ -1,4 +1,4 @@
-// Round 14 R4, the timing of a sung line (docs/architecture.md 27-15): the screen's arithmetic against Rust's table, the
+// The timing of a sung line (docs/architecture.md 27-15): the screen's arithmetic against Rust's table, the
 // voice laid where the warp markers put it, a drag of blobs to the side, the fake, the panel, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

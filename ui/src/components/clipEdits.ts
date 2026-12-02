@@ -1,11 +1,11 @@
-// When joining, cutting and pasting clips can be used (spec 3 "Rules added in round 10", 7 A-27). No DOM.
+// When joining, cutting and pasting clips can be used (spec 3, 7 A-27). No DOM.
 // The context menus, the menu bar and the keys share these rules; Rust decides what is joined and pasted, these only disable rows.
 
 import { REPEAT_COUNT_MAX, type AppState, type ClipView, type TrackView } from "../bridge";
 
 /**
  * Two or more clips of one track, with no clip that is not chosen between them: keyboard clips, or audio clips of a vocal
- * track (round 13), which a track never mixes.
+ * track, which a track never mixes.
  */
 export function joinable(tracks: readonly TrackView[], ids: readonly number[]): boolean {
   const picked = new Set(ids);
@@ -45,7 +45,7 @@ export function splitTick(clip: ClipView, snapped: number): number | null {
 }
 
 /**
- * The clips Mod R and 「くり返す…」 repeat (round 12 A1): the chosen ones. null when none, while recording or counting in,
+ * The clips Mod R and 「くり返す…」 repeat: the chosen ones. null when none, while recording or counting in,
  * or while the arrange is only the overview (the box goes on the clips).
  */
 export function repeatTarget(state: AppState): number[] | null {
@@ -54,7 +54,7 @@ export function repeatTarget(state: AppState): number[] | null {
   return ids.length === 0 || busy || state.workspace.layout.arrangeOverview ? null : [...ids];
 }
 
-/** The count typed in the box of 「くり返す…」: a whole number, put into 1..REPEAT_COUNT_MAX (B-68); null when it is not one. */
+/** The count typed in the box of 「くり返す…」: a whole number, put into 1..REPEAT_COUNT_MAX; null when it is not one. */
 export function repeatCountOf(text: string): number | null {
   const s = text.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
   if (!/^[0-9]+$/.test(s)) return null;

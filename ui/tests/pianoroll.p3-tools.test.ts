@@ -1,4 +1,4 @@
-// P3 (round 12): 「割合」 「だんだん」 「ばらつき」 of 「ベロシティをまとめて変える」 and 「次の音までのばす」 of 「長さをそろえる」.
+// 「割合」 「だんだん」 「ばらつき」 of 「ベロシティをまとめて変える」 and 「次の音までのばす」 of 「長さをそろえる」.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, TakeNotes } from "../src/bridge";

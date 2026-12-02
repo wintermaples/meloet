@@ -1,4 +1,4 @@
-// The box of 「くり返す…」 (round 12 A1): which clips it repeats and which clip it sits on belong to the screen only;
+// The box of 「くり返す…」: which clips it repeats and which clip it sits on belong to the screen only;
 // Enter sends one repeatClips. Opened from the clip's right-click menu, 「編集」 and Mod R; Arrange.svelte draws it.
 
 export const repeatBox = $state({ clips: null as number[] | null, at: null as number | null });

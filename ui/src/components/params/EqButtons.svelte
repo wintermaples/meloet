@@ -1,4 +1,4 @@
-<!-- Round 14 M5: 「スペクトル」 and 「＋ 帯域」 of the drawn EQ (EqGraph), on the left of the row of 「プリセット ▾」. -->
+<!-- 「スペクトル」 and 「＋ 帯域」 of the drawn EQ (EqGraph), on the left of the row of 「プリセット ▾」. -->
 <script lang="ts">
   import type { SelectedInsert } from "../../bridge";
   import { current, send } from "../../state/app.svelte";

@@ -26,7 +26,7 @@ export interface TakeNotes {
   velocities: Uint8Array;
   /** The index of the note of the origin take each note came from; NO_FROM for none. */
   froms: Uint32Array;
-  /** Round 14 N7: who made each note (MADE_PERSON and the others, generated/r14n7.ts). Left out: every note is the person's. */
+  /** Who made each note (MADE_PERSON and the others, generated/r14n7.ts). Left out: every note is the person's. */
   mades?: Uint8Array;
   /** In order of tick. */
   controlTicks: Uint32Array;

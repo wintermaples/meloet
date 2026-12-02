@@ -6,7 +6,7 @@
      because choosing opens the plugin window). Delete removes the chosen slot.
      Pressing an empty slot opens the shelf as 「（ストリップ）にエフェクトを入れる」. Also usable while recording and during count-in (A-14).
      Strip owns the reorder drag (lift: the vertical offset of the slot being moved, line: the line where it goes in).
-     Round 14 M11: while the slot is compared and what is heard is not what the song has, 「切って聞いています」 (or 「入れて聞いています」) is
+     While the slot is compared and what is heard is not what the song has, 「切って聞いています」 (or 「入れて聞いています」) is
      in place of its name (the strip has no room for both); the name is in the tip. The box 「聞きくらべ」 stands next to the slot
      (data-compared). -->
 <script lang="ts">
@@ -55,7 +55,7 @@
 
   function context(e: MouseEvent): void {
     e.preventDefault();
-    // Round 14 F3: an empty slot's menu has only 「残した並びを入れる ▸」.
+    // An empty slot's menu has only 「残した並びを入れる ▸」.
     if (view === null && !current.state) return;
     openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, send, { x: e.clientX, y: e.clientY }, current.state));
   }

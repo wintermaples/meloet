@@ -1,5 +1,5 @@
-// The fake's 「弾き直し」 (round 14 N2): `setReplay` and `replayPlayed` on the clip 「サビ」 of the scene `r14N2` (two hands over two bars;
-// the right hand of bar 6 was played again along with the song, as the sample of the proposal card N2). The fake holds no keys and does not
+// The fake's 「弾き直し」: `setReplay` and `replayPlayed` on the clip 「サビ」 of the scene `r14N2` (two hands over two bars;
+// the right hand of bar 6 was played again along with the song, as the sample of the proposal card). The fake holds no keys and does not
 // work out which notes a replay replaces (Rust's rule is `meloet_model::record::replay`): the scene says them, and `replayPlayed` puts in
 // what `pianoRoll.replay` says.
 

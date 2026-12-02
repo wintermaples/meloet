@@ -1,4 +1,4 @@
-// Mute sets on the screen (B-97-3, B-97-5): the list of 「ミュートのセット ▾」 at the head of the mixer band (and of
+// Mute sets on the screen: the list of 「ミュートのセット ▾」 at the head of the mixer band (and of
 // 「トラック ▸ ミュートのセット ▸」), and the name box that saving and renaming open. Core keeps the sets; the screen keeps
 // only whether the box is open. The screen does not send what core would refuse (no name, a name taken, 64 sets).
 

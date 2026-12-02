@@ -1,4 +1,4 @@
-// The fake's part of round 14 R1, several tracks recorded at once: the ● of the keys tracks set by hand and the keyboard each takes,
+// The fake's part of several tracks recorded at once: the ● of the keys tracks set by hand and the keyboard each takes,
 // as Rust keeps them (neither is a step; refused while counting in or recording). The fake records nothing to the other tracks.
 import type { FakeState } from "./fake";
 import type { Change, Command, KeyboardView, KeysInView } from "./types";

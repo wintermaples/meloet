@@ -1,4 +1,4 @@
-// Round 14 AI3, the proposals of an AI: which parts are chosen (with the parts they need), the texts of a part, the intents of the
+// The proposals of an AI: which parts are chosen (with the parts they need), the texts of a part, the intents of the
 // box, and the fake. Hearing is listening only; the one step is 「えらんだ N つを曲に入れる」.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

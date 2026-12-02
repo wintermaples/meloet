@@ -1,4 +1,4 @@
-<!-- Round 14 M5: the drawn view of the built-in EQ, above its rows in the params panel (spec 3, "Rules added in round 14", M5;
+<!-- The drawn view of the built-in EQ, above its rows in the params panel (spec 3;
      docs/architecture.md 27-17). The line (what the EQ does at each pitch) and a point for each band in use, over the sound that
      comes out of the EQ (the telemetry's `eqSpectrum`, while 「スペクトル」 is on), all on the one canvas of the region `eqGraph`.
      A point is dragged: left and right its 「高さ」, up and down its 「上げ下げ」 (a band that cuts only left and right). While it moves

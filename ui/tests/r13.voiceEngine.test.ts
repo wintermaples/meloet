@@ -1,4 +1,4 @@
-// Round 13 (user): 「作り方」 of the pitch of a vocal clip in the right panel of 「音程を直す」: 「声向き（PSOLA）」 (at first) or
+// 「作り方」 of the pitch of a vocal clip in the right panel of 「音程を直す」: 「声向き（PSOLA）」 (at first) or
 // 「なめらか（Stretch）」, one step 「音程の作り方を変える」. While the voice's own engine cannot be used for the clip (stretched in time, or
 // moved as a whole with 「声の感じを保つ」 off) the row shows 「なめらか（Stretch）」 and 「声向き（PSOLA）」 is disabled.
 import { flushSync, mount, unmount } from "svelte";

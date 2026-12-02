@@ -1,4 +1,4 @@
-// Round 14 E7: the 「コード」 lane — chord names and typed names, the cells of the lane, the rows the piano roll lights, the lane in the
+// The 「コード」 lane — chord names and typed names, the cells of the lane, the rows the piano roll lights, the lane in the
 // arrange (its boxes, the chord box with its sound while pressed, the scale list of a key change, the menus), 「並べる」 into the lane,
 // the track's 「コードについて行く」, the history texts, and the fake's side.
 import { flushSync, mount, unmount } from "svelte";

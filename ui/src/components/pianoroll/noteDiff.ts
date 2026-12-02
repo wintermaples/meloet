@@ -1,4 +1,4 @@
-// Notes that go and notes that come, drawn over the shown take (round 14 R8; made to be used again by N2). Pure functions that do not know the DOM.
+// Notes that go and notes that come, drawn over the shown take (also used by 「弾き直し」). Pure functions that do not know the DOM.
 // A NoteDiff says which notes of the shown take go (drawn faint) and holds the notes that come as a small take of their own, read at song
 // positions: a note that is new is a gray.10 frame with nothing inside, the same note at another place a dashed gray.10 frame, the same note
 // with another strength a gray.10 frame over the note that is there. A picked note that comes has the face of a selected note.
@@ -22,7 +22,7 @@ export interface NoteDiff {
   coming: Shown;
   /** For each note of `coming`: COME_NEW, COME_MOVED or COME_CHANGED. */
   kinds: Uint8Array;
-  /** For each note of `coming`: the name its maker knows it by (R8: its index in the other take). */
+  /** For each note of `coming`: the name its maker knows it by (for compared takes: its index in the other take). */
   ids: Uint32Array;
   /** For each note of the shown take: 1 when it goes. Null when none goes. */
   goes: Uint8Array | null;
@@ -108,7 +108,7 @@ function marks(indexes: readonly number[], shownCount: number): Uint8Array | nul
 const NO_NOTES: readonly number[] = [];
 
 /**
- * The diff of 「弾き直し」 (round 14 N2): Rust says which notes of the shown take (of `shownCount` notes) what was played replaces
+ * The diff of 「弾き直し」: Rust says which notes of the shown take (of `shownCount` notes) what was played replaces
  * (`goes`) and the notes that come in their place (`comes`, at song positions, in order of start). Every note that comes is new.
  */
 export function diffOfReplay(replay: Pick<ReplayView, "goes" | "comes">, shownCount: number): NoteDiff {

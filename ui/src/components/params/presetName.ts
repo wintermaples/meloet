@@ -1,4 +1,4 @@
-// The name of a preset of a built-in effect (round 12 M1): one that comes with meloet by `preset.<effect>.<id>`, one of
+// The name of a preset of a built-in effect: one that comes with meloet by `preset.<effect>.<id>`, one of
 // the PC by the name it was kept under.
 import type { EffectKind, PresetRef } from "../../bridge";
 import { hasText, t } from "../../text";

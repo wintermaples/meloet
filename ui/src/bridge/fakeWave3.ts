@@ -1,10 +1,10 @@
-// The fake's part of protocol 33 (round 12, waves 3 and 4). Until each feature is built, the fake takes its intents
+// The fake's part of protocol 33. Until each feature is built, the fake takes its intents
 // and changes nothing, as Rust does (`// round12 stub: <ID>`).
 import type { FakeState } from "./fake";
 import { ARP_OCTAVES_MAX, INSTRUMENT_GROUPS, LANGUAGES, SOUND_KNOB_DEFAULTS, SOUND_KNOBS } from "./types";
 import type { Arp, Change, Command, HistoryRow, InstrumentKind, Language, SelectedParams, SoundKnobsView, StatusMessage } from "./types";
 
-/** E2: the arpeggio a track starts with (off). */
+/** The arpeggio a track starts with (off). */
 export const FAKE_ARP_OFF: Arp = { on: false, shape: "up", rate: "sixteenth", triplet: false, octaves: 1, hold: false };
 
 /**
@@ -59,7 +59,7 @@ export function languageFromUrl(): Language | null {
 }
 
 /**
- * M3 「モノで聞く」: only for listening, not a step, not a setting. While it is on the status line says 「モノで聞いています」 (Rust says it
+ * 「モノで聞く」: only for listening, not a step, not a setting. While it is on the status line says 「モノで聞いています」 (Rust says it
  * when it is turned on, and in place of the summary while it stays on). `null`: not this command.
  */
 export function reduceMonoListen(state: FakeState, command: Command): Change[] | null {
@@ -80,7 +80,7 @@ export function reduceMonoListen(state: FakeState, command: Command): Change[] |
 /** dB of each band under the master's peak: a song with a full low end and highs that fall away. */
 const SONG_SHAPE = [-10, -6, -4, -3, -5, -4, -6, -8, -7, -9, -10, -12, -11, -13, -15, -14, -17, -19, -18, -21, -24, -27, -31, -36];
 
-/** E7: the telemetry's 24 bands (−72..0 dB as 0..255) of a scene whose master sounds at `master` (1.0 = 0 dBFS); none when it is silent. */
+/** The telemetry's 24 bands (−72..0 dB as 0..255) of a scene whose master sounds at `master` (1.0 = 0 dBFS); none when it is silent. */
 export function fakeSpectrum(master: readonly [number, number] | undefined): number[] | undefined {
   const peak = Math.max(master?.[0] ?? 0, master?.[1] ?? 0);
   if (!(peak > 0)) return undefined;
@@ -88,13 +88,13 @@ export function fakeSpectrum(master: readonly [number, number] | undefined): num
   return SONG_SHAPE.map((d) => Math.round(Math.min(Math.max((db + d + 72) / 72, 0), 1) * 255));
 }
 
-/** E3: which knobs a sound that comes with meloet uses: a drum kit only 「明るさ」 and 「のび」. */
+/** Which knobs a sound that comes with meloet uses: a drum kit only 「明るさ」 and 「のび」. */
 export function fakeKnobsUsable(instrument: InstrumentKind): [boolean, boolean, boolean, boolean] {
   const drums = INSTRUMENT_GROUPS.find((g) => g.group === "drums")?.instruments.includes(instrument) ?? false;
   return drums ? [true, false, true, false] : [true, true, true, true];
 }
 
-/** E3: the knobs of a sound as they start. */
+/** The knobs of a sound as they start. */
 export function fakeKnobs(instrument: InstrumentKind): SoundKnobsView {
   return { values: [...SOUND_KNOB_DEFAULTS] as SoundKnobsView["values"], usable: fakeKnobsUsable(instrument), row: null };
 }

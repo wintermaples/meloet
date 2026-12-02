@@ -47,16 +47,16 @@ export interface ArrangeRows {
   heights: number[];
   lanes: OpenLane[];
   rows: AddRow[];
-  /** The row 「マスター」 at the foot, while the master has a lane (round 12 M5): its lane open (size.lane), or folded (size.row). */
+  /** The row 「マスター」 at the foot, while the master has a lane: its lane open (size.lane), or folded (size.row). */
   master: { top: number; height: number; folded: boolean } | null;
   /** The height of the tracks' rows, without the master's. */
   tracksHeight: number;
-  /** The top of the band 「いいとこ取り」, when one is open (round 12, A8). */
+  /** The top of the band 「いいとこ取り」, when one is open. */
   bandTop: number | null;
-  /** The rows of folders (round 13 P1; size.row each), right above their first tracks. */
+  /** The rows of folders (size.row each), right above their first tracks. */
   folders: { folder: FolderView; top: number; height: number }[];
   height: number;
-  /** The top of the strip of the clash map (round 14 M12), right under its track's row, when one is shown. */
+  /** The top of the strip of the clash map, right under its track's row, when one is shown. */
   stripTop: number | null;
 }
 
@@ -70,7 +70,7 @@ export const showsAddRow = (track: TrackView) => track.lanes.length > 0;
  * Lanes in the order they were added. Folded lanes are not shown (they are opened again from the 「＋ 帯を足す ▾」 list).
  * `band`: the band 「いいとこ取り」 that is open, right under its track's row and above the track's lanes.
  * `spots`: the rows of folders before the tracks they say (`folderLayout`; `tracks` are then the shown ones).
- * `strip`: the strip of the clash map (round 14 M12), right under its track's row, above the band 「いいとこ取り」.
+ * `strip`: the strip of the clash map, right under its track's row, above the band 「いいとこ取り」.
  */
 export function arrangeRows(
   tracks: readonly TrackView[],
@@ -197,7 +197,7 @@ export const dyToValue = (d: LaneDims, dy: number) => (-dy / span(d)) * widthOf(
 export interface Pt {
   tick: number;
   value: number;
-  /** How the line leaves the point (round 14 E2, curve.ts): 0 a bend, 1 an S. Missing: a bend. */
+  /** How the line leaves the point (curve.ts): 0 a bend, 1 an S. Missing: a bend. */
   kind?: number;
   /** The amount of that curve in steps. Missing or 0: the line is straight. */
   steps?: number;
@@ -224,7 +224,7 @@ export interface PointDrag {
   moved: boolean;
   dTick: number;
   dValue: number;
-  /** With Alt (round 14 E2): the values go `factor` times as far from `pivot` as they were, and no point moves sideways. */
+  /** With Alt: the values go `factor` times as far from `pivot` as they were, and no point moves sideways. */
   scale?: { pivot: number; factor: number };
 }
 
@@ -301,11 +301,11 @@ export interface LaneLook {
   /** The selected points (indexes in the lane; while dragging, the points being moved). */
   selected: (i: number) => boolean;
   hovered: number;
-  /** Round 14 E2: whether the places to hold the lines by are drawn. */
+  /** Whether the places to hold the lines by are drawn. */
   holds?: boolean;
-  /** Round 14 E2: the line whose middle the pointer is on (the index of its first point), or -1. */
+  /** The line whose middle the pointer is on (the index of its first point), or -1. */
   hoveredLine?: number;
-  /** Round 14 E2: while the middle of a line is dragged, where it was (gray.7 border). */
+  /** While the middle of a line is dragged, where it was (gray.7 border). */
   fromLine?: { x: number; y: number } | null;
   /** While dragging, the original place of the points (accent border). */
   from: readonly Pt[];
@@ -378,7 +378,7 @@ export function laneRects(v: View, pts: readonly Pt[], step: boolean, d: LaneDim
       { x: x0 + size - d.hair, y: y0, w: d.hair, h: size, color: ink },
     );
   };
-  // Round 14 E2: where a line is held to bend it, an empty square on the line (gray.0 inside, so the line does not cross it).
+  // Where a line is held to bend it, an empty square on the line (gray.0 inside, so the line does not cross it).
   if (look.fromLine) frame(look.fromLine.x, look.fromLine.y, d.point, "color.gray.7");
   for (const hd of look.holds ? lineHandles(v, pts, step, d) : []) {
     out.push({ x: hd.x - half + d.hair, y: hd.y - half + d.hair, w: d.point - 2 * d.hair, h: d.point - 2 * d.hair, color: "color.gray.0" });
@@ -401,7 +401,7 @@ export function laneRects(v: View, pts: readonly Pt[], step: boolean, d: LaneDim
   return out;
 }
 
-// ---- Round 14 E2: the middle of a line, held to bend it ----
+// ---- The middle of a line, held to bend it ----
 
 export interface LineHandle {
   /** The index of the line's first point. */

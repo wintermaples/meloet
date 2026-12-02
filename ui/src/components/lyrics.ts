@@ -1,4 +1,4 @@
-// Lyric lines in time (spec 3 V1, round 13). Pure functions with no DOM: where a line ends, which line the play position is in,
+// Lyric lines in time (spec 3 V1). Pure functions with no DOM: where a line ends, which line the play position is in,
 // and how many of its characters are lit (one at a time, linearly in time from the line's start to the next line's start).
 
 import { LYRIC_LAST_BARS, type LyricView } from "../bridge";

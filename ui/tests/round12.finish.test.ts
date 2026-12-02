@@ -1,4 +1,4 @@
-// M3 「仕上げのメーター」: its wording, its numbers and how often they change, its two bars as painted, the box right of the master
+// 「仕上げのメーター」: its wording, its numbers and how often they change, its two bars as painted, the box right of the master
 // strip, 「モノで聞く」, and the fake's answer.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +38,7 @@ function show(state: AppState): void {
 const q = (sel: string) => target.querySelector<HTMLElement>(sel);
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim() ?? null;
 
-describe("the wording of M3", () => {
+describe("the wording of 「仕上げのメーター」", () => {
   it("is the spec's", () => {
     expect([t("mixer.finish"), t("mixer.finishNow"), t("mixer.finishWhole"), t("mixer.finishTruePeak")]).toEqual([
       "仕上げのメーター",

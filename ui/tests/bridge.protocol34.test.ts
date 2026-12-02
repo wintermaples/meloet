@@ -1,5 +1,5 @@
-// Protocol 34 (round 12, the owner's answers of 2026-11-24): mute sets on the screen (B-97-3, B-97-5), their step names
-// (B-97-2) and the step name of a batch of the AI link (B-97-1). The fake's copy of the four intents, by Rust's rules.
+// Protocol 34 (the owner's answers): mute sets on the screen, their step names
+//  and the step name of a batch of the AI link. The fake's copy of the four intents, by Rust's rules.
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command, HistoryRow, MuteSetView } from "../src/bridge";
 import { MUTE_SET_NAME_MAX, MUTE_SETS_MAX, PROTOCOL_VERSION, STEP_NAME_KINDS } from "../src/bridge";

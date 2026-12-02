@@ -1,4 +1,4 @@
-<!-- Round 14 E11: 「タイミングのクセ」 under 「クセを残す」 of the quantize panel (spec 3, round 14 E11). One bar cut into the cells of
+<!-- 「タイミングのクセ」 under 「クセを残す」 of the quantize panel (spec 3). One bar cut into the cells of
      the quantize settings; for each cell a bar from the line in the middle to where its notes usually are (later is up; accent when
      the quantize keeps it, gray.7 when it puts it right) and a thin line for the spread. The rows under it read out the cell under
      the pointer, or the strongest habit. Plain HTML: it changes only when the notes or the settings change. -->

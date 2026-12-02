@@ -1,4 +1,4 @@
-// Round 14 E11: 「タイミングのクセ」 of the quantize panel (spec 3, round 14 E11). Rust measures the habit
+// 「タイミングのクセ」 of the quantize panel (spec 3). Rust measures the habit
 // (`PianoRollView.habit`); this lays its cells out as the columns of the chart and words the cell that is read out.
 
 import type { HabitCellView, HabitChartView } from "../../bridge";

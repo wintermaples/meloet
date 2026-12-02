@@ -1,4 +1,4 @@
-// Round 14 N2, 「弾き直し」 (docs/architecture.md 27-30): the notes that go and come as Rust says them (noteDiff.ts), the last word on the
+// 「弾き直し」 (docs/architecture.md 27-30): the notes that go and come as Rust says them (noteDiff.ts), the last word on the
 // notes a recording replaces (replayGoing.ts), the row and the transport button, the menu, the fake's step, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

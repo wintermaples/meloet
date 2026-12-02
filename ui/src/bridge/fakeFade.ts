@@ -1,4 +1,4 @@
-// The fake's side of round 12 M5 「フェードアウトをつける」, as Rust (`meloet_model::automation::add_fade_out`): on the
+// The fake's side of 「フェードアウトをつける」, as Rust (`meloet_model::automation::add_fade_out`): on the
 // master's volume lane a straight line down to the bottom at the last clip's end, over the length of the `bars` bars
 // before the bar that end is in. Pure: the fake keeps the points and the lane's view (fake.ts).
 

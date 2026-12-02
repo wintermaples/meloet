@@ -1,4 +1,4 @@
-// The fake's 「参考曲」 (round 13 P3). As in Rust: not a step; the toggle only while the reference is ready; while it is on, the
+// The fake's 「参考曲」. As in Rust: not a step; the toggle only while the reference is ready; while it is on, the
 // status line says the gain in place of the summary.
 import type { FakeState } from "./fake";
 import type { Change, Command, ReferenceView, StatusMessage } from "./types";
@@ -7,7 +7,7 @@ import type { Change, Command, ReferenceView, StatusMessage } from "./types";
 export const FAKE_REFERENCE: ReferenceView = { file: "好きな曲.flac", state: "ready", on: false, gainDb: -3.1 };
 export const NO_REFERENCE: ReferenceView = { file: null, state: "none", on: false, gainDb: null };
 
-/** E7's shape of a mastered song: louder and brighter than the scene's own (`fakeSpectrum`). */
+/** The spectrum of a mastered song: louder and brighter than the scene's own (`fakeSpectrum`). */
 const REFERENCE_SHAPE = [-9, -5, -3, -2, -3, -3, -4, -5, -5, -6, -6, -7, -7, -8, -9, -9, -10, -11, -11, -12, -14, -16, -19, -24];
 
 /** The reference's 24 bands of a scene whose master sounds at `master` (1.0 = 0 dBFS), heard as loud as the song. */

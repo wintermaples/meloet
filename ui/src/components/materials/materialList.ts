@@ -1,4 +1,4 @@
-// Round 14 X3: what the shelf's 「素材」 list shows (spec 3, round 14 X3). Pure functions that do not know the DOM.
+// What the shelf's 「素材」 list shows (spec 3). Pure functions that do not know the DOM.
 // The list goes folder by folder (a heading each, open at first), each folder's files in the order of their places in it, as Rust sends them.
 // The query and 「お気に入り」 are the shelf's own (shelfUi in tracks.svelte.ts); a folded heading is kept only by the screen.
 

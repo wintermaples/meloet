@@ -1,4 +1,4 @@
-// Round 14 E11, a quantize that keeps the habit: the columns of 「タイミングのクセ」, the cell read out, 「クセを残す」 of the
+// A quantize that keeps the habit: the columns of 「タイミングのクセ」, the cell read out, 「クセを残す」 of the
 // quantize panel, the fake and the texts.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

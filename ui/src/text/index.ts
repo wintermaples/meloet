@@ -1,4 +1,4 @@
-// The screen's wording in the language of the page (docs/architecture.md 25, D4). ja.ts is the source, with sources;
+// The screen's wording in the language of the page (docs/architecture.md 25). ja.ts is the source, with sources;
 // en.ts follows it key by key. The language is set once, before the first component is made (main.ts), and stays until
 // the page loads again, so t() is a plain lookup.
 
@@ -83,7 +83,7 @@ export function t(key: TextKey, values?: Values): string {
   return fill(rawText(key, values), values);
 }
 
-/** The text of `key` in `lang`, whatever the page's language (the command palette looks names up in both, round 14 F1). */
+/** The text of `key` in `lang`, whatever the page's language (the command palette looks names up in both). */
 export function textIn(lang: Language, key: TextKey, values?: Values): string {
   return fill(lang === "en" ? english(enTexts[key], values) : texts[key].text, values);
 }

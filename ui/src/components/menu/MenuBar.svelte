@@ -1,7 +1,7 @@
 <!-- Menu bar (spec 2 "Menu bar", mock R5-Menus). Above the transport, height size.menubar. From the left 「ファイル 編集 表示 再生 ノート トラック」.
      A press opens the list right below (MenuList). While open, hovering another name switches to it. F10 is in keys/attach.ts.
      Esc takes the 「用語の説明やメニュー」 turn in the Esc order (keys/attach.ts). A press outside closes it.
-     The same row is the window's title bar (B-106, TitleBar): "<song name> — meloet" in the empty part, and the window's buttons. -->
+     The same row is the window's title bar (TitleBar): "<song name> — meloet" in the empty part, and the window's buttons. -->
 <script lang="ts">
   import { platformOf } from "../../keys/keys";
   import { menuOpened } from "../../lib/menu";

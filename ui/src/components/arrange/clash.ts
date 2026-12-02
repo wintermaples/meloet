@@ -1,4 +1,4 @@
-// Round 14 M12, the clash map (「ぶつかり地図」; spec 3 "Rules added in round 14", M12): a thin strip under the chosen track's row,
+// The clash map (「ぶつかり地図」; spec 3): a thin strip under the chosen track's row,
 // a bar of cells for each slice (a bar of the song), one row of cells for each band, the high band on top. Does not know the DOM.
 // Coordinates are CSS px from the strip's top left; x as arrangeGeom: "px from the song start − horizontal scroll".
 

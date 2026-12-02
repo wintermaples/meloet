@@ -1,4 +1,4 @@
-// Round 13 P2 for the fake: 「何の音で下げるか」 of a compressor, a gate, a multiband compressor or a dynamic EQ (round 14 M3) on a track, by Rust's rules
+// For the fake: 「何の音で下げるか」 of a compressor, a gate, a multiband compressor or a dynamic EQ on a track, by Rust's rules
 // (`crates/meloet-model/src/mixer/keys.rs`, `crates/meloet-core/src/play/sidechain.rs`). One step; nothing while counting
 // in or recording. The fake has no undo and does not take the key back when a track is deleted.
 

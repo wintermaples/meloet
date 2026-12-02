@@ -1,4 +1,4 @@
-// 「声の音 ▾」 and 「強さ」 of a vocal track's strip (round 13 V3): the words and values the parts in VoicePreset.svelte show.
+// 「声の音 ▾」 and 「強さ」 of a vocal track's strip: the words and values the parts in VoicePreset.svelte show.
 
 import { VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, type VoicePresetView } from "../../bridge";
 import { t } from "../../text";

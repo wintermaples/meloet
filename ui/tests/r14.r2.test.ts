@@ -1,4 +1,4 @@
-// Round 14 R2, 「ハモリを作る」 (docs/architecture.md 27-20): the fake's step, the panel's button and list, and the wording.
+// 「ハモリを作る」 (docs/architecture.md 27-20): the fake's step, the panel's button and list, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";

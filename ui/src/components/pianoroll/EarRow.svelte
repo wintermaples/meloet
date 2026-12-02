@@ -1,4 +1,4 @@
-<!-- The row of 「耳コピ」 (round 14 E12; no mock, spec 3 E12, readings spec 7 A-33 E12), under the row of the takes while the desk is open on
+<!-- The row of 「耳コピ」 (no mock, spec 3 E12, readings spec 7 A-33 E12), under the row of the takes while the desk is open on
      the piano roll of a keys track. 24 high. 「聞く音 ▾」 (the reference and the vocal tracks), ▶ / ■ (the loop's range heard slower with
      its pitch kept, again and again), 「速さ 75 % ▾」, the three focuses, and at the right what the desk is doing. Nothing here is a step.
      The notes found are drawn in the note area, and a press on one writes it (Roll, ear.ts). -->

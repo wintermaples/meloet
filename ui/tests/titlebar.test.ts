@@ -1,4 +1,4 @@
-// The window's title (B-106 3) and the row on the screen shown when the core cannot be reached (B-106 4).
+// The window's title and the row on the screen shown when the core cannot be reached.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { windowFrame } from "../src/bridge";

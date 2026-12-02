@@ -1,4 +1,4 @@
-// 「ペダルのにごり取り」 (round 14 O2): what the screen keeps. The box is open or not, 「強さ」, and the spots taken out of
+// 「ペダルのにごり取り」: what the screen keeps. The box is open or not, 「強さ」, and the spots taken out of
 // the fix (by the tick of their chord, which stays the same when another spot is put right).
 
 import { PEDAL_STRENGTH_DEFAULT, type PedalStrength } from "./pedal";

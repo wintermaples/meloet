@@ -1,4 +1,4 @@
-<!-- The small window of 「設定ごとお気に入りに…」 (round 13 P11, spec 3 "Rules added in round 13"), where the slot's right-click menu was
+<!-- The small window of 「設定ごとお気に入りに…」 (spec 3), where the slot's right-click menu was
      opened: 「名前」 (at first 「（プラグイン） ・ 1」, the next free number), 「カテゴリ」 (▾: the categories made so far, 「カテゴリなし」 and
      「新しく作る…」, which turns the row into a field for the new name; 「カテゴリなし」 at first), 「残す」 and 「やめる」. Enter in a field is
      「残す」; Esc or a press outside closes it without sending; so does the slot's plugin going away.

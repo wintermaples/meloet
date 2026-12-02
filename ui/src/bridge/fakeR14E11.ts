@@ -1,4 +1,4 @@
-// The fake's part of round 14 E11, a quantize that keeps the habit. The fake measures nothing: while 「クセを残す」 is on,
+// The fake's part of a quantize that keeps the habit. The fake measures nothing: while 「クセを残す」 is on,
 // `pianoRoll.habit.chart` is a made chart (eighths in 4/4 at 120, beats 2 and 4 late), and a quantize moves the notes as before.
 
 import type { Command, HabitChartView, HabitView } from "./types";

@@ -1,4 +1,4 @@
-// Screen: 「音の大きさ」 of the export (round 12 F1): 「そのまま」 / 「公開先に合わせる」, the loudness and true peak in the check,
+// Screen: 「音の大きさ」 of the export: 「そのまま」 / 「公開先に合わせる」, the loudness and true peak in the check,
 // and the line of what matching does. The fake follows Rust's rules (crates/meloet-core/src/export.rs, export/loudness.rs).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +43,7 @@ const q = <T extends HTMLElement = HTMLElement>(sel: string) => target.querySele
 const qa = (sel: string) => [...target.querySelectorAll<HTMLElement>(sel)];
 const checkTexts = () => qa('[data-test="export-check-line"]').map(text);
 
-describe("the lines of the check (round 12 F1)", () => {
+describe("the lines of the check", () => {
   const done = (lufs: number | null, truePeakDb: number | null): ExportCheck => ({ state: "done", peakDb: -3.4, clips: false, over: 0, lufs, truePeakDb });
   const shown = (check: ExportCheck, loudness: ExportDialogView["loudness"]) => ({ loudness, loudnessResult: fakeLoudnessOf(check, "song", loudness).loudnessResult });
 
@@ -84,7 +84,7 @@ describe("the lines of the check (round 12 F1)", () => {
   });
 });
 
-describe("the row 「音の大きさ」 in the dialog (round 12 F1)", () => {
+describe("the row 「音の大きさ」 in the dialog", () => {
   it("after 「形」: 「そのまま」 is on at first, 「公開先に合わせる」 can be chosen, the target on the right", () => {
     show(ExportDialog, scene("exportDialog"));
     const sections = qa("section").map((s) => s.querySelector(".label")?.textContent);
@@ -138,7 +138,7 @@ describe("the row 「音の大きさ」 in the dialog (round 12 F1)", () => {
   });
 });
 
-describe("the fake as Rust's rules (round 12 F1)", () => {
+describe("the fake as Rust's rules", () => {
   const dialogAfter = (s: FakeState, ...commands: Command[]) => {
     for (const command of commands) {
       const changes = reduceExport(s, command) ?? [];

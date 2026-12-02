@@ -1,4 +1,4 @@
-// Round 12 R3: the window of the metronome ▾ (on and off, 「音量」, 「音」, 「鳴らすとき」, 「テンポを手拍子で」) and its numbers.
+// The window of the metronome ▾ (on and off, 「音量」, 「音」, 「鳴らすとき」, 「テンポを手拍子で」) and its numbers.
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../src/bridge";
@@ -115,7 +115,7 @@ const volume = () => q('[data-test="metronome-volume"]')!;
 const volumeText = () => text(q('[data-test="metronome-volume-value"]'));
 const click = (volumeDb: number | null, sound: string | null, when: string | null, commit: boolean) => ({ type: "setClick", volumeDb, sound, when, commit });
 
-describe("the metronome window (R3)", () => {
+describe("the metronome window", () => {
   it("rows as in the mock: on, the volume, the sound, when it clicks, and tapping (the count-in button is there, so no count-in row)", async () => {
     const win = await open(scene());
     const rows = [...win.querySelectorAll(".row")].map((r) => [...r.children].map(text).filter(Boolean).join(" "));

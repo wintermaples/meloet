@@ -1,5 +1,5 @@
-<!-- The open list of 「プリセット ▾」 at the head of the parameter list of a built-in effect (round 12 M1; the mock in the
-     round 12 spec): 「はじめから入っているもの」, 「自分で残したもの」 and 「いまの設定を残す…」, in a gray.5 frame on gray.2, the row of the
+<!-- The open list of 「プリセット ▾」 at the head of the parameter list of a built-in effect (the mock in the
+     spec): 「はじめから入っているもの」, 「自分で残したもの」 and 「いまの設定を残す…」, in a gray.5 frame on gray.2, the row of the
      preset the values are on gray.3. A row uses the preset (not while counting in or recording, as Rust). 「いまの設定を残す…」 turns
      into a name box in its place (at most PRESET_NAME_MAX characters): Enter keeps, Esc puts the row back. Right click on a row of
      「自分で残したもの」: 「消す」. Esc closes the list. Core keeps the presets; the screen keeps only whether the list is open. -->

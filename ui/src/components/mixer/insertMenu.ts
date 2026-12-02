@@ -1,9 +1,9 @@
 // The context menu of an insert slot (spec 3 (86-1, 86-2, 86-3), mock R9-Inserts: 「入れかえる…」「上へ動かす」「下へ動かす」 / 「外す」).
 // Bypass (13-A) goes under 「下へ動かす」, as the mock's 「ここにも入る」 says (with a choice mark, key B).
 // A stopped plugin gets 「もう一度読みこむ」「外す」 (spec 6 「プラグインが止まった」).
-// A plugin also gets 「設定ごとお気に入りに…」 (round 13 P11) above 「外す」, its window opening where the menu was opened.
-// 「聞きくらべる…」 (round 14 M11) opens the box 「聞きくらべ」 of the slot; under 「とばす」, as it hears the slot with and without it.
-// Round 14 F3: 「エフェクトの並びを残す…」 and 「残した並びを入れる ▸」 above 「外す」; an empty slot's menu has only 「残した並びを入れる ▸」.
+// A plugin also gets 「設定ごとお気に入りに…」 above 「外す」, its window opening where the menu was opened.
+// 「聞きくらべる…」 opens the box 「聞きくらべ」 of the slot; under 「とばす」, as it hears the slot with and without it.
+// 「エフェクトの並びを残す…」 and 「残した並びを入れる ▸」 above 「外す」; an empty slot's menu has only 「残した並びを入れる ▸」.
 
 import type { AppState, Command, InsertRef, InsertView } from "../../bridge";
 import { INSERT_SLOTS } from "../../bridge/types";

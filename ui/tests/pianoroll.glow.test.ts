@@ -1,4 +1,4 @@
-// 「鳴っている音を光らせる」 (round 12 E1, sounding.ts and glow.ts): which notes sound (starts, ends, overlaps, the clip's edges, a loop
+// 「鳴っている音を光らせる」 (sounding.ts and glow.ts): which notes sound (starts, ends, overlaps, the clip's edges, a loop
 // wrap, a tempo change read through the screen's tempo map), when they light (the setting, the transport, mute and solo, drags), the
 // width limit and the change in two frames, the picture in the track's color at the place of the note, and the fake's copy of the setting.
 import { describe, expect, it } from "vitest";

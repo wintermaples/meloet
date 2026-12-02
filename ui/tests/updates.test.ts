@@ -1,4 +1,4 @@
-// 「新しい版をたしかめる」 (round 12, D1): the status line, the line in 「meloet について」, the row of the advanced
+// 「新しい版をたしかめる」: the status line, the line in 「meloet について」, the row of the advanced
 // settings, and the fake's intents.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

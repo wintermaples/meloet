@@ -1,4 +1,4 @@
-// The voice of the vocal clip the piano roll shows (round 13, V5): what Rust found in its audio, where that is heard
+// The voice of the vocal clip the piano roll shows: what Rust found in its audio, where that is heard
 // in the song, and which blobs are chosen. The note area, and the right panel read this.
 //
 // Usage: the piano roll band part calls `followVoice()` once at the start, after `followShownTake()`.
@@ -16,7 +16,7 @@ let data = $state.raw<Voice | null>(null);
 let selected = $state.raw<readonly number[]>([]);
 /** A fix that was sent and is not in the shown voice yet: drawn as if it were, so the blobs do not jump back. */
 let sent = $state.raw<{ take: number; froms: ReadonlySet<number>; change: DragFix } | null>(null);
-/** A move in time (round 14 R4) that was sent and is not in the song yet: the voice is placed with its markers, so the blobs do not jump back. */
+/** A move in time that was sent and is not in the song yet: the voice is placed with its markers, so the blobs do not jump back. */
 let sentTime = $state.raw<{ take: number; markers: readonly Marker[] } | null>(null);
 
 const view = $derived(current.state?.pianoRoll.voice ?? null);
@@ -54,7 +54,7 @@ export const voice = {
 };
 
 /**
- * Sends a `fixPitch`, or a command that moves blobs in time (round 14 R4). A move is drawn until the fixed take's voice is
+ * Sends a `fixPitch`, or a command that moves blobs in time. A move is drawn until the fixed take's voice is
  * here (or Rust did nothing with it); a move in time with `markers` until the song has the moved take.
  */
 export function sendFix(command: Command, markers?: readonly Marker[]): void {

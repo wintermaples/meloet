@@ -1,4 +1,4 @@
-// 「選んだノート」 and the list in version 5: match length, apply / apply again,
+// 「選んだノート」 and the list: match length, apply / apply again,
 // Shift 12 in the sound field, the opened 「CC の一覧」.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -165,7 +165,7 @@ describe("sizes of the change-all row (C-6 67)", () => {
     inspectorFolds.sameLength = true;
     inspectorFolds.velocityAll = true;
     show(NoteInspector);
-    // The rows of P3 (round 12) sit among them; pianoroll.p3-tools.test.ts checks those.
+    // The velocity and length rows sit among them; pianoroll.p3-tools.test.ts checks those.
     const rows = qa(".bulk-row").filter((r) => r.querySelector('[data-test="inspector-same-length-field"], [data-test="inspector-velocity-all-field"]'));
     expect(rows.map(text)).toEqual(["長さ そろえる", "ベロシティ そろえる"]);
     for (const r of rows) {
@@ -394,7 +394,7 @@ describe("opened CC list (mount)", () => {
   });
 });
 
-// ---- fixes of the bug sweep (2026-11-25) ----
+// ---- the opened CC list: Tab, pressing outside, recording ----
 
 const settle = async () => {
   await Promise.resolve();
@@ -403,7 +403,7 @@ const settle = async () => {
 };
 
 describe("the opened CC list: Tab after a position, pressing outside, recording", () => {
-  it("Tab after a position that changes the order opens 「値」 of the moved point once Rust's take is shown; unchanged it sends nothing (UI-ROLL-002)", async () => {
+  it("Tab after a position that changes the order opens 「値」 of the moved point once Rust's take is shown; unchanged it sends nothing", async () => {
     const { s, take } = await scene("pianoRoll", undefined, withControls);
     show(CcListPanel);
     q('[data-point="0"] [data-field="position"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -433,7 +433,7 @@ describe("the opened CC list: Tab after a position, pressing outside, recording"
     expect(app.sent).toEqual([]);
   });
 
-  it("pressing another text box closes the box and leaves the focus there (UI-PARITY-008)", async () => {
+  it("pressing another text box closes the box and leaves the focus there", async () => {
     await scene("pianoRoll", undefined, withControls);
     show(CcListPanel);
     q('[data-point="2"] [data-field="value"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -450,7 +450,7 @@ describe("the opened CC list: Tab after a position, pressing outside, recording"
     }
   });
 
-  it("while recording or counting in, no field opens (UI-ROLL-008)", async () => {
+  it("while recording or counting in, no field opens", async () => {
     await scene("pianoRoll", (s) => (s.transport = { ...s.transport, state: "recording" }), withControls);
     show(CcListPanel);
     q('[data-point="2"] [data-field="value"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));

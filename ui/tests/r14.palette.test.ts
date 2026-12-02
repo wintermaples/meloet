@@ -1,4 +1,4 @@
-// The command palette (round 14 F1): the key, the table, the search, the recent list, the jumps and the box.
+// The command palette: the key, the table, the search, the recent list, the jumps and the box.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";

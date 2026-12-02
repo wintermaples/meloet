@@ -1,4 +1,4 @@
-<!-- CC lanes (the 「サステイン ・ ピッチベンド ・ モジュレーション」 row of the band table in spec 3 and the CC lanes in "Rules for round 3 (piano roll and clips)", mock R3-Lanes).
+<!-- CC lanes (the 「サステイン ・ ピッチベンド ・ モジュレーション」 row of the band table in spec 3 and its CC lane rules, mock R3-Lanes).
      Below the velocity lane, only the open ones, in the order sustain, pitch bend, modulation, other CCs. size.lane each.
      If the note area goes below 10 rows, the ones opened earliest are folded first.
      Each lane is drawn in the WebGL pianoRoll region (only when the points or the visible range change).
@@ -39,7 +39,7 @@
   const pr = $derived(current.state!.pianoRoll);
   const scale = $derived(metrics.scale);
   const laneH = $derived(metrics.px("size.lane"));
-  /** The row height (the vertical zoom step; B-63). */
+  /** The row height (the vertical zoom step). */
   const rowH = $derived(g.rowH);
   const pad = $derived(metrics.px("mock.pianoroll.cc-pad"));
   const point = $derived(metrics.px("part.cc.point"));
@@ -69,7 +69,7 @@
 
   const selectedRanges = $derived(take && pr.take === take.take.id ? pr.selectedControls : []);
 
-  // Round 14 O2: while 「ペダルのにごり取り」 is open, a frame on the sustain lane over each spot it lists.
+  // While 「ペダルのにごり取り」 is open, a frame on the sustain lane over each spot it lists.
   let sustainW = $state(0);
   const marks = $derived(
     pedalFix.open && take && pr.take === take.take.id ? pedalMarks(pr.pedal, pedalFix.strength, new Set(pedalFix.excluded), g, sustainW) : [],

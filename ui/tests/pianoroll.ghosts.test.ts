@@ -1,4 +1,4 @@
-// 「ほかのトラックも見る」 (round 12 P2, ghosts.ts): which tracks and clips, where their notes are drawn (by the take offset, only those
+// 「ほかのトラックも見る」 (ghosts.ts): which tracks and clips, where their notes are drawn (by the take offset, only those
 // starting inside the clip), the order in the picture (after the grid lines, before the shown notes), gray.6 with no edge, the limit of
 // 20 000 rectangles (the farthest from the play line left out), not on drum rows, and that hit tests do not see them.
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-<!-- Round 14 AI3, the box while proposals of an AI wait (`WorkspaceView.proposals`): the title, 「今の曲」 and one button for each
+<!-- The box while proposals of an AI wait (`WorkspaceView.proposals`): the title, 「今の曲」 and one button for each
      proposal (what is heard), 「音量をそろえる」 and 「範囲」 with the line of the result, the parts of the proposal shown with
      「もらう」 or 「いらない」 each, and 「えらんだ N つを曲に入れる」「この案をやめる」「ぜんぶやめる」. The look of MixListenBox.svelte.
      It stands fixed at the right, just above the row of bands and the status line. Rust keeps the proposals and what is heard;

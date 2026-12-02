@@ -1,4 +1,4 @@
-// Round 14 X1: MIDI files brought in from the screen. 「ファイル ▸ MIDI を読みこむ…」, a MIDI file dropped on the arrange (the frame
+// MIDI files brought in from the screen. 「ファイル ▸ MIDI を読みこむ…」, a MIDI file dropped on the arrange (the frame
 // on a new row from the head of the bar), the question about the file's tempo and time signature, and the status line's notices.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

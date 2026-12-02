@@ -330,7 +330,7 @@
         return plain("msg.automationRested", { track: track(m.track), target: laneNameText(m.target) });
       case "automationRestored":
         return plain("msg.automationRestored", { track: track(m.track), target: laneNameText(m.target) });
-      // Round 12 M5: the master's lane, in the sentences of a track's with 「マスター」 for the track.
+      // The master's lane, in the sentences of a track's with 「マスター」 for the track.
       case "masterAutomationWriting":
         return plain("msg.automationWriting", { track: t("mixer.master"), target: t("lane.volume") });
       case "masterAutomationRested":
@@ -505,12 +505,11 @@
         return plain("msg.nothingToKeep");
       case "songTooLong":
         return plain("msg.songTooLong");
-      // R2: and that the keys do not sound while the input method is on.
+      // And that the keys do not sound while the input method is on.
       case "typedKeysOn":
         return { parts: joined(textParts("msg.typedKeysOn", {}), textParts("msg.typedKeysIme", {})), strong: [], button: null };
       case "monoListening":
         return plain("msg.monoListening");
-      // P3 (round 13)
       case "referenceMatched":
         return m.gainDb === null ? plain("msg.referenceUnmatched") : plain("msg.referenceMatched", { gain: signedDb(m.gainDb) });
       case "referenceMissing":
@@ -830,7 +829,6 @@
         return plain("msg.settingsImported");
       case "settingsUnreadable":
         return plain("msg.settingsUnreadable");
-      // round 14 X1
       case "midiImported":
         return plain("msg.midiImported", { file: m.file, tracks: m.tracks, notes: m.notes });
       case "midiUnreadable":
@@ -845,7 +843,6 @@
         return plain("msg.midiMany");
       case "noChordsRead":
         return plain("msg.noChordsRead");
-      // round 14 R1
       case "tooManyArmedKeys":
         return plain("msg.tooManyArmedKeys", { max: m.max });
       case "recordingTracks":
@@ -854,7 +851,6 @@
         return plain("msg.outputLoop");
       case "tooManyReturns":
         return plain("msg.tooManyReturns", { max: MAX_RETURNS });
-      // round 14 M7
       case "freezeBlocked":
         return plain(`freeze.blocked.${m.why}`);
       case "frozenTrack":
@@ -865,37 +861,31 @@
         return plain("msg.frozenLost", { count: m.count });
       case "stoodIn":
         return plain(m.why === "pluginDown" ? "msg.stoodInPlugin" : m.why === "pluginMissing" ? "msg.stoodInMissing" : "msg.stoodInOverload", { count: m.count });
-      // round 14 X3
       case "materialUnreadable":
         return plain("msg.materialUnreadable", { file: m.file });
       case "tooManyMaterialFolders":
         return plain("msg.tooManyMaterialFolders", { max: m.max });
-      // round 14 R5
       case "levelEvened":
         return plain("msg.levelEvened", { clip: m.clip, words: m.words });
       case "levelNoWords":
         return plain("msg.levelNoWords", { clip: m.clip });
       case "levelFailed":
         return plain("msg.levelFailed", { clip: m.clip });
-      // round 14 E4
       case "samplerUnreadable":
         return plain("msg.samplerUnreadable", { name: m.name });
       case "samplerNoBeat":
         return plain("msg.samplerNoBeat");
-      // round 14: removing sounds added later
+      // Removing sounds added later
       case "addedFileRemoved":
         return m.tracks > 0 ? plain("msg.addedFileRemovedTracks", { name: m.name, count: m.tracks }) : plain("msg.addedFileRemoved", { name: m.name });
-      // round 14 F3
       case "templateKept":
         return plain("msg.templateKept", { name: m.name });
       case "chainDoesNotFit":
         return plain("msg.chainDoesNotFit", { effects: m.effects });
-      // round 14 E1
       case "grooveTaken":
         return plain("msg.grooveTaken", { name: m.name });
       case "grooveNotTaken":
         return plain(`msg.grooveNotTaken.${m.why}`, { max: GROOVES_MAX });
-      // round 14 M12
       case "clashFixed":
         return plain(m.fix === "cut" ? "msg.clashCut" : "msg.clashDuck", { track: m.track, hz: freqText(m.hz) });
       case "clashNoSlot":
@@ -910,7 +900,6 @@
         const said = sfzSaid(m)!;
         return plain(said.key, said.values);
       }
-      // round 14 F5
       case "macroKept":
         return plain("msg.macroKept", { name: m.name, steps: m.steps });
       case "macroNotKept":
@@ -927,10 +916,8 @@
         return plain(m.on === "notes" ? "msg.macroNeedsNotes" : m.on === "clips" ? "msg.macroNeedsClips" : "msg.macroNeedsTrack", { name: m.name });
       case "macroStopped":
         return plain("msg.macroStopped", { name: m.name, at: m.at });
-      // round 14 X2
       case "outsideRecordingReady":
         return plain("msg.outsideRecordingReady", { track: track(m.track) });
-      // round 14 AI4
       case "pointedForAi":
         return plain("msg.pointedForAi");
       case "tooLoud":
@@ -1157,7 +1144,7 @@
     if (laneTrack && usual) return { parts: textParts("status.laneAddOpen", { track: track(laneTrack) }), strong: [], button: null };
     // While searching parameters (the screen does the search; mock F-ParamSearch).
     if (searching && usual) return { parts: textParts("status.paramSearching", { query: paramUi.query.trim(), count: paramUi.matches }), strong: [], button: null };
-    // While a track is turned into audio (round 12, A7): 「音にしています… 40 %」 and 「やめる」. As 「音を作っています」, the progress is
+    // While a track is turned into audio: 「音にしています… 40 %」 and 「やめる」. As 「音を作っています」, the progress is
     // audioWork; it replaces the usual summary and comes after other messages.
     const bouncing = app.audioWork.bounce;
     if (bouncing && usual)
@@ -1166,11 +1153,11 @@
         strong: [],
         button: { label: t("button.cancel"), command: { type: "cancelBounce" } },
       };
-    // While vocal clips are joined into one file (round 13): 「つなげています…」, the same way.
+    // While vocal clips are joined into one file: 「つなげています…」, the same way.
     if (app.audioWork.joining && usual) return { parts: textParts("msg.joining", {}), strong: [], button: null };
     // While making the sound (spec 6 "Making the sound", mock F7-Stretch). The progress is audioWork, so the screen makes the text. It replaces the usual summary and comes after other messages.
     if (rendering && usual) return { parts: textParts("msg.audioRendering", rendering), strong: [], button: null };
-    // While 「1 音ずつ」 is on (round 13 W4): what the keys do, and the keys held, in place of the usual summary.
+    // While 「1 音ずつ」 is on: what the keys do, and the keys held, in place of the usual summary.
     if (app.pianoRoll.stepInput && usual) {
       const grid = gridText(app.pianoRoll.grid.division, app.pianoRoll.grid.triplet);
       const keys = held.length > 0 ? textParts("status.held", { keys: keysLabel(held, heldDrums) }) : [];

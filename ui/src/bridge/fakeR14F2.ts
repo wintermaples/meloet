@@ -1,4 +1,4 @@
-// The fake's part of round 14 F2, the keys set in 「キーの一覧」: kept as Rust keeps them (one key to one id, a key another id has
+// The fake's part of the keys set in 「キーの一覧」: kept as Rust keeps them (one key to one id, a key another id has
 // is not taken), in the fake's workspace only.
 import type { FakeState } from "./fake";
 import type { Change, Command, Shortcut } from "./types";

@@ -1,4 +1,4 @@
-// Round 14, songs of more tracks than the speed is promised for (docs/architecture.md 27-1): the mixer builds only the strips near
+// Songs of more tracks than the speed is promised for (docs/architecture.md 27-1): the mixer builds only the strips near
 // the view (at any count: building all of them made the frame that opens it long), and above 128 tracks the arrange only the clips
 // of the rows near it (a song of 1024 took 93 s to show its mixer and 12 s to show itself). Up to 128 every row is built, as before.
 import { flushSync, mount, unmount } from "svelte";

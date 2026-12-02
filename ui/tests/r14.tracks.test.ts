@@ -1,4 +1,4 @@
-// Round 14, the track limit of 1024 (user): the telemetry of 1024 tracks, the fake's limit and scenes, and the
+// The track limit of 1024 (user): the telemetry of 1024 tracks, the fake's limit and scenes, and the
 // WebGL engine's work per frame with that many meters (it measures only the meters that show).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeTelemetry } from "../src/bridge/telemetry";

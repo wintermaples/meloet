@@ -1,4 +1,4 @@
-// Round 14 E2, the curves and shapes of automation (docs/architecture.md 27-4): the screen's arithmetic against Rust's table,
+// The curves and shapes of automation (docs/architecture.md 27-4): the screen's arithmetic against Rust's table,
 // the points binary of both versions, the geometry of a bent line, and a lane mounted in the arrange.
 import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";

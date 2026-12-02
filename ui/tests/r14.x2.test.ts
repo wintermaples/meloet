@@ -1,4 +1,4 @@
-// Round 14 X2: a keys track whose sound is an outside device. The shelf's 「外の機械」, the names of a device (and of one pulled
+// A keys track whose sound is an outside device. The shelf's 「外の機械」, the names of a device (and of one pulled
 // out), the parameters panel (channel, 「早めに出す」, 「外の音を録る準備」), the clock's row of the advanced settings, the words,
 // and the fake's copy of Rust's rules.
 import { flushSync, mount, unmount } from "svelte";

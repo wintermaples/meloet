@@ -1,4 +1,4 @@
-// 「効果 ▾」 of a vocal track (round 13 V2): the numbers of its two bars, 「リバーブ」 0–100 % and 「明るさ」 −6.0–+6.0 dB.
+// 「効果 ▾」 of a vocal track: the numbers of its two bars, 「リバーブ」 0–100 % and 「明るさ」 −6.0–+6.0 dB.
 // Pure; knows no DOM.
 
 import { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, type MonitorEffects, type TrackView } from "../../bridge";

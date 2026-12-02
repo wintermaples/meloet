@@ -1,4 +1,4 @@
-// 「鍵盤のつまみで動かす」 (round 13 P5, spec 3 "Rules added in round 13"): the row of the right-click menu of a fader, a pan,
+// 「鍵盤のつまみで動かす」 (spec 3): the row of the right-click menu of a fader, a pan,
 // a send knob, a parameter row and the master's fader. The parts had no menu before, so the menu is this row alone.
 // Choosing it sends LearnKnob; the status line then asks for a knob, and Esc sends CancelKnobLearn (knobEsc).
 

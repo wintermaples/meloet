@@ -1,13 +1,13 @@
 <!-- The piano roll toolbar (the top row of the band in mock A-PianoRoll, F-PRPlay, F-PRRec).
-     「▾ ピアノロール」 (pressing folds it; B-74), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
-     grid (a list), triplet, scale lock and the scale ▾ (B-65). On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150, B-73).
-     After the tools, 「1 音ずつ」 (round 13 W4; always shown, so it is part of what the row keeps; 「使えない」 while the song moves).
-     Between 「三連符」 and scale lock, 「耳コピ」 (round 14 E12; 「使えない」 on a vocal clip and on drums).
-     Right of the track name, 「ほかのトラックも見る ▾」 (round 12 P2; 「使えない」 on a drum track), then 「パターン ▾」 (round 12 P4;
-     only on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
-     On a vocal clip the note area chooses and moves the blobs of its voice (round 13 V5): 「書く」, 「消す」, the ▾ of 「和音の形」 and
+     「▾ ピアノロール」 (pressing folds it), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
+     grid (a list), triplet, scale lock and the scale ▾. On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150).
+     After the tools, 「1 音ずつ」 (always shown, so it is part of what the row keeps; 「使えない」 while the song moves).
+     Between 「三連符」 and scale lock, 「耳コピ」 (「使えない」 on a vocal clip and on drums).
+     Right of the track name, 「ほかのトラックも見る ▾」 (「使えない」 on a drum track), then 「パターン ▾」 (only
+     on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
+     On a vocal clip the note area chooses and moves the blobs of its voice: 「書く」, 「消す」, the ▾ of 「和音の形」 and
      「1 音ずつ」 (unless it is on, so that it can be turned off) are 「使えない」, and 「選ぶ」 shows as the tool.
-     When keys go to the piano roll, an accent line on the top edge (B-72). -->
+     When keys go to the piano roll, an accent line on the top edge. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { Command, ScaleMode } from "../../bridge";
@@ -42,7 +42,7 @@
       : null,
   );
   const drums = $derived(rollShowsDrums(app, clip, track));
-  /** A vocal clip has no notes to write (round 13 V5). */
+  /** A vocal clip has no notes to write. */
   const vocal = $derived(clip !== null && clip.audio !== null);
 
   // The name of the track the piano roll shows (user). Where there is no clip (spec 3): the track of 「弾くと鳴る先」.
@@ -115,16 +115,16 @@
     send({ type: "setGrid", division, triplet: pr.grid.triplet });
     closeMenu();
   }
-  // Choosing with the scale ▾ turns scale lock on (B-65).
+  // Choosing with the scale ▾ turns scale lock on.
   function pickScale(root: number, mode: ScaleMode): void {
     send({ type: "setMusicalScale", root, mode, lock: true, highlight: pr.scale.highlight } satisfies Command);
     closeMenu();
   }
   const toggleTriplet = () => send({ type: "setGrid", division: pr.grid.division, triplet: !pr.grid.triplet });
-  // 「1 音ずつ」 (round 13 W4): only while stopped; Rust turns it off when play starts. On a vocal clip it writes nothing: it can only be turned off.
+  // 「1 音ずつ」: only while stopped; Rust turns it off when play starts. On a vocal clip it writes nothing: it can only be turned off.
   const stepUsable = $derived(app.transport.state === "stopped" && (!vocal || pr.stepInput));
   const toggleStepInput = () => send({ type: "setStepInput", on: !pr.stepInput });
-  // 「耳コピ」 (round 14 E12): the desk's row (EarRow) and the notes it found; on the piano roll of a keys track only.
+  // 「耳コピ」: the desk's row (EarRow) and the notes it found; on the piano roll of a keys track only.
   const earUsable = $derived(!vocal && !drums);
   const toggleEar = () => send({ type: "setEarCopy", on: pr.ear === null });
   const toggleLock = () => send({ type: "setMusicalScale", root: pr.scale.root, mode: pr.scale.mode, lock: !pr.scale.lock, highlight: pr.scale.highlight } satisfies Command);
@@ -138,7 +138,7 @@
     closeMenu();
   }
 
-  // 「ほかのトラックも見る」 (round 12 P2; drawn by Roll through ghosts.ts) and its ▾: the tracks to show, chosen one by one (the list stays open).
+  // 「ほかのトラックも見る」 (drawn by Roll through ghosts.ts) and its ▾: the tracks to show, chosen one by one (the list stays open).
   // When the label does not fit, only the ▾ stays and the switch is the first row of its list.
   const GHOST_SWITCH = -1;
   const ghostChoices = $derived(ghostCandidates(app.song.tracks, shownTrackId(clip, track, app.song.keysTarget)));
@@ -226,7 +226,7 @@
     if (!drums && open === "pattern") menu = null;
   });
 
-  // 「パターン ▾」 (round 12 P4): ▶ plays with the kit of the shown track; 「置く」 keeps the list open. Closing the list stops ▶.
+  // 「パターン ▾」: ▶ plays with the kit of the shown track; 「置く」 keeps the list open. Closing the list stops ▶.
   const shownTrack = $derived(shownTrackId(clip, track, app.song.keysTarget));
   const listenPattern = (id: string) => send(listenCommand(pr.patternSample, id, shownTrack));
   const placePattern = (id: string) => send(placeCommand(mapOf(app.timeline), app.transport.position, clip, id));
@@ -463,7 +463,7 @@
     white-space: nowrap;
     overflow: hidden;
   }
-  /* The mark of the band that keys go to (B-72): a line.mark accent on the top edge. Drawn on top without changing the height. */
+  /* The mark of the band that keys go to: a line.mark accent on the top edge. Drawn on top without changing the height. */
   .focus-mark {
     position: absolute;
     left: 0;
@@ -565,7 +565,7 @@
     padding: 0;
     border-left: 0;
   }
-  /* The scale ▾ (B-65): the same shape as the metronome ▾. 20 wide, right after the scale lock button with no gap. One line between. */
+  /* The scale ▾: the same shape as the metronome ▾. 20 wide, right after the scale lock button with no gap. One line between. */
   .scale-stub {
     width: calc(var(--part-metronomemenu-width) - var(--line-hair));
     padding: 0;

@@ -1,4 +1,4 @@
-// Round 14 M7: 「フリーズ」. The ❄ of the track heads as Rust's `TrackView.freeze` says it (lit, standing in, being made, disabled),
+// 「フリーズ」. The ❄ of the track heads as Rust's `TrackView.freeze` says it (lit, standing in, being made, disabled),
 // what a press sends, the words of the status line and the steps, and the fake's copy of the rules.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

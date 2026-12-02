@@ -1,4 +1,4 @@
-// Round 12, M7 「音程を寄せる」: the two rows in the panel of the chosen clip (the strength, the scale with
+// 「音程を寄せる」: the two rows in the panel of the chosen clip (the strength, the scale with
 // 「いまのスケールにする」), the tooltip, the disabled form, the fake's copy of the intents and the scenes.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

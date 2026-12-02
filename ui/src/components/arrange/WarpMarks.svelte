@@ -1,4 +1,4 @@
-<!-- The onset marks of the clip of the panel 「選んだクリップ」 while 「ワープ」 is on (round 14 E3; docs/architecture.md 27-6).
+<!-- The onset marks of the clip of the panel 「選んだクリップ」 while 「ワープ」 is on (docs/architecture.md 27-6).
      The WebGL side draws the lines (paintAudioFrame in Arrange, with markRects in warp.ts). Here the pressed line is found from
      the geometry, as the fade handles are (no HTML per mark); only the line under the pointer has HTML (for the cursor shape).
      Dragging a line sideways moves that onset: during the drag only the screen moves first and writes the markers to

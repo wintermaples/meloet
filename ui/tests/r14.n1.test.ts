@@ -1,4 +1,4 @@
-// Round 14 N1, the take table (docs/architecture.md 27-33): the words of its cells, the cursor, the pieces a choice makes,
+// The take table (docs/architecture.md 27-33): the words of its cells, the cursor, the pieces a choice makes,
 // the box and its keys, and the fake.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

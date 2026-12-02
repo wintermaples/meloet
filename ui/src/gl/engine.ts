@@ -162,13 +162,13 @@ export class Engine {
   private readonly held = new HeldKeys();
   private readonly levels = new Levels();
   private velocity = 0;
-  /** The telemetry's last bands (E7). */
+  /** The telemetry's last bands. */
   private readonly spectrum = new Uint8Array(SPECTRUM_BANDS);
-  /** P3: the reference's last bands; null while its toggle is off. */
+  /** The reference's last bands; null while its toggle is off. */
   private referenceSpectrum: Uint8Array | null = null;
-  /** The telemetry's last short-term loudness (M3). */
+  /** The telemetry's last short-term loudness. */
   private lufsShort: number | null = null;
-  /** Round 14 M5: the telemetry's last bands of the sound behind the drawn EQ; null while there are none. */
+  /** The telemetry's last bands of the sound behind the drawn EQ; null while there are none. */
   private eqSpectrum: Uint8Array | null = null;
   private scale: Scale = 100;
   private theme: ThemeId = colorTheme();

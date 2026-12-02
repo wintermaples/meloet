@@ -75,7 +75,7 @@ describe("toolbar", () => {
     expect(app.sent).toEqual([{ type: "stepTake", delta: -1 }]);
   });
 
-  it("◂ ▸ switch the take of the shown clip: when the arrange chose another clip or none, the shown one is chosen first (UI-ROLL-001)", () => {
+  it("◂ ▸ switch the take of the shown clip: when the arrange chose another clip or none, the shown one is chosen first", () => {
     const s = scene();
     const clip = s.song.tracks[0]!.clips[0]!;
     s.song.tracks[0]!.clips[0] = { ...clip, take: 2, takes: 3 };
@@ -89,7 +89,7 @@ describe("toolbar", () => {
     ]);
   });
 
-  it("◂ ▸ cannot be used while counting in or recording, as the menu's 「次のテイク」「前のテイク」 (UI-ROLL-001)", () => {
+  it("◂ ▸ cannot be used while counting in or recording, as the menu's 「次のテイク」「前のテイク」", () => {
     const s = scene();
     s.song.tracks[0]!.clips[0] = { ...s.song.tracks[0]!.clips[0]!, take: 2, takes: 3 };
     s.transport = { ...s.transport, state: "countIn" };

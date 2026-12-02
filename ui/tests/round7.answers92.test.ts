@@ -1,4 +1,4 @@
-// The answers to 92 in spec version 11 (spec 3 (Rules added in version 10, What the owner chose), mock F7-Answers92, R11-Answers92).
+// The answers to 92 (spec 3, mock F7-Answers92, R11-Answers92).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, LanePoints } from "../src/bridge";

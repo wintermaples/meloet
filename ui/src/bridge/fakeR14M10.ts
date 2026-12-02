@@ -1,4 +1,4 @@
-// The fake's part of round 14 M10, mix snapshots and hearing an old mix. The fake keeps no mixes: `song.mixSnapshots` holds only
+// The fake's part of mix snapshots and hearing an old mix. The fake keeps no mixes: `song.mixSnapshots` holds only
 // names and `asNow` (a snapshot just saved or applied is as now; the others keep what they had), and hearing a mix changes
 // nothing but `workspace.mixListen` (the counts come from a scene). Saving, deleting, renaming and applying are one step each.
 // The loudness of the two mixes is made up and measured at once (+1.8 dB); the range takes the bars of the loop, of the

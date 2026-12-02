@@ -1,4 +1,4 @@
-// Round 13 P11 on the screen: plugins kept with their settings as favorites (spec 3, "Rules added in round 13"). Core keeps them
+// Plugins kept with their settings as favorites (spec 3). Core keeps them
 // (`LibraryView.favorites`) next to the settings; the screen keeps only whether the small window of 「設定ごとお気に入りに…」 or a
 // name box (「名前を変える」, a new category) is open. None of the intents is a step.
 

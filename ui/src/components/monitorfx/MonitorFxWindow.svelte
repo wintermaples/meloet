@@ -1,4 +1,4 @@
-<!-- The small window of 「効果 ▾」 in the input meter (round 13 V2, spec 3): 「リバーブ」 0–100 % and 「明るさ」 −6.0–+6.0 dB, each the bar of a
+<!-- The small window of 「効果 ▾」 in the input meter (spec 3): 「リバーブ」 0–100 % and 「明るさ」 −6.0–+6.0 dB, each the bar of a
      parameter row (spec 2), and the line 「録音には入りません。聞こえる声だけにかかります」. Neither is a step. A bar jumps to the press and moves while
      held: only the sound changes (SetMonitorEffects commit: false, at most once a frame), the release keeps it (commit: true); the setting
      is a gray.7 frame meanwhile, and Esc puts the sound back. ← → move it by 1 % or 0.1 dB; a double click on the number types it. -->

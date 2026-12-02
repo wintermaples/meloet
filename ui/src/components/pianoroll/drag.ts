@@ -1,4 +1,4 @@
-// Mouse in the piano roll (spec 3 "Rules for round 3 (piano roll and clips)", mock R3-PRMouse, R3-Lanes). Does not know the DOM.
+// Mouse in the piano roll (spec 3, mock R3-PRMouse, R3-Lanes). Does not know the DOM.
 // Press → move → release. While moving only the look changes (drag is drawn), and one intent that changes the song is sent on release.
 // Esc (cancel) goes back to before moving. Coordinates are CSS px of the note area (the velocity lane uses the same horizontal coordinate).
 

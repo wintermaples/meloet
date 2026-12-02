@@ -1,4 +1,4 @@
-// E2: which track 「アルペジオ」 acts on and whether it can be pressed, for the input meter's button and the 「再生」 menu's row.
+// Which track 「アルペジオ」 acts on and whether it can be pressed, for the input meter's button and the 「再生」 menu's row.
 
 import type { AppState, Command, TrackView } from "../bridge";
 

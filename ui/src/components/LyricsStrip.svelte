@@ -1,4 +1,4 @@
-<!-- The line being sung, under the input meter (spec 3 V1, round 13): while playing, counting in and recording, when the song has lines and
+<!-- The line being sung, under the input meter (spec 3 V1): while playing, counting in and recording, when the song has lines and
      「表示 ▸ 再生中に歌詞を大きく出す」 is on (Rust decides it: `layout.lyricsStrip`, which also gives it its height size.meter.slim). The line is
      text.l in gray.8, its characters up to the play position in accent.ink (one at a time, linearly in time to the next line's start); the next
      line small on the right. Before the first line it shows the first one, nothing lit; after the last one ended, nothing.

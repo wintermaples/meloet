@@ -1,4 +1,4 @@
-// Notes that sound light up in the piano roll while playing (round 12 E1, 「鳴っている音を光らせる」). Pure functions that do not know the DOM.
+// Notes that sound light up in the piano roll while playing (「鳴っている音を光らせる」). Pure functions that do not know the DOM.
 // The lit notes are drawn on the small pianoRollLive canvas (Roll.svelte), never on the large pianoRoll one, and only when the set changes.
 // Their box is as tall as the note area, so its top and bottom line up with the keyboard column and the play line, which change in the
 // same frames. It starts at the lit notes and leaves room to their right, and stays where it is while the lit notes stay inside it, so

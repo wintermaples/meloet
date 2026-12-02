@@ -40,7 +40,7 @@ describe("shape of protocol 27", () => {
     expect(s.params.clips).toBeNull();
   });
 
-  it("fetch order is B-95-1: grand piano, studio kit, those of the Y2 urgent order that are in the pack, then the shelf order. The 5 computed sounds are not fetched", () => {
+  it("fetch order: grand piano, studio kit, those of the Y2 urgent order that are in the pack, then the shelf order. The 5 computed sounds are not fetched", () => {
     expect(FETCH_ORDER.slice(0, 6)).toEqual(["grandPiano", "studioKit", "fingerBass", "strings", "electricPiano", "organ"]);
     expect(FETCH_ORDER).toHaveLength(26);
     for (const computed of ["synthBass", "electroKit", "warmPad", "synthLead", "sine"] as const) expect(FETCH_ORDER).not.toContain(computed);

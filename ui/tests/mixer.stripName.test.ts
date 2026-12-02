@@ -17,7 +17,7 @@ const library = { sf2: [], plugins: [] } as unknown as LibraryView;
 const row = (key: string, name: string, category: string) =>
   ({ name, vendor: "", kind: { role: "effect", category }, key, formats: [{ format: "lv2", key }] }) as unknown as PluginRowView;
 
-describe("strip names (B-86)", () => {
+describe("strip names", () => {
   it("a track is its number and name", () => {
     expect(stripName(song([null, null, null, null]), { kind: "track", id: 7 }, library)).toBe("2 ベース");
     expect(stripName(song([null, null, null, null]), { kind: "track", id: 99 }, library)).toBe("");

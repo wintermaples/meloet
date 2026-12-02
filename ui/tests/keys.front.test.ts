@@ -33,20 +33,20 @@ describe("keys while a dialog is in front", () => {
     closeKeyList();
   });
 
-  it("UI-SHELL-001: with the output chooser behind the sound settings, ↓ and Enter belong to the settings", () => {
+  it("with the output chooser behind the sound settings, ↓ and Enter belong to the settings", () => {
     state.workspace = { ...state.workspace, chooser: { highlighted: null }, settings: { draftOutput: null, advancedOpen: false } };
     press("ArrowDown");
     press("Enter");
     expect(sent).toEqual([{ type: "settingsApply" }]);
   });
 
-  it("UI-SHELL-001: with the output chooser behind a song dialog, Enter answers the dialog", () => {
+  it("with the output chooser behind a song dialog, Enter answers the dialog", () => {
     state.workspace = { ...state.workspace, chooser: { highlighted: null }, songDialog: { id: 1, kind: "unsaved", title: "はじめての曲", previous: false } };
     press("Enter");
     expect(sent.map((c) => c.type)).toEqual(["answerSongDialog"]);
   });
 
-  it("UI-SHELL-002: the shelf behind the export dialog or 「書き出しました」 does not take Enter or ↓", () => {
+  it("the shelf behind the export dialog or 「書き出しました」 does not take Enter or ↓", () => {
     const s = scene("exportDialog");
     state = { ...s, workspace: { ...s.workspace, layout: { ...s.workspace.layout, rightFront: "shelf", rightOpen: ["shelf"] } } };
     shelfUi.keys = true;
@@ -60,7 +60,7 @@ describe("keys while a dialog is in front", () => {
     expect(sent).toEqual([{ type: "closeExport" }]);
   });
 
-  it("UI-SHELL-003: Esc in the latency dialog stops measuring, or closes it; Enter does not apply the settings under it", () => {
+  it("Esc in the latency dialog stops measuring, or closes it; Enter does not apply the settings under it", () => {
     state = scene("latency");
     press("Enter");
     expect(sent).toEqual([]);
@@ -72,7 +72,7 @@ describe("keys while a dialog is in front", () => {
     expect(sent).toEqual([{ type: "closeLatencyMeasure" }]);
   });
 
-  it("UI-SHELL-005: the key list and About cannot be opened over the export dialog or 「書き出しました」", () => {
+  it("the key list and About cannot be opened over the export dialog or 「書き出しました」", () => {
     for (const name of ["exportDialog", "exportDone"]) {
       const s = scene(name);
       const help = topMenus(s, { ...deps, state: () => s }, "other")[6]!.entries;
@@ -80,7 +80,7 @@ describe("keys while a dialog is in front", () => {
     }
   });
 
-  it("UI-SHELL-005: Enter in the key list or About over the export dialog does not export", () => {
+  it("Enter in the key list or About over the export dialog does not export", () => {
     state = scene("exportDialog");
     openKeyList();
     press("Enter");
@@ -143,7 +143,7 @@ describe("keys while a dialog is in front", () => {
     }
   });
 
-  it("UI-SHELL-004: a key a part already took is not used again", () => {
+  it("a key a part already took is not used again", () => {
     state = scene("exportDialog");
     const ev = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
     ev.preventDefault();

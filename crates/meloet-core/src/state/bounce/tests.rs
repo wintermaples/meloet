@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use meloet_model::NewAudio;
 use meloet_protocol::{
-    Command, ExportFailure, ExportTail, RecordFormat, SongAnswer, StatusMessage, StepName,
-    TrackKindView, TrackRef, TrackView, TransportState,
+    Command, ExportCommand, ExportFailure, ExportTail, RecordFormat, SongAnswer, StatusMessage,
+    StepName, TimelineCommand, TrackKindView, TrackRef, TrackView, TransportState,
 };
 
 use super::*;
@@ -23,7 +23,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 fn model() -> (Model, u32, u32) {
     let mut m = ready();
     cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
     cmd(
         &mut m,
@@ -323,19 +326,19 @@ fn not_while_recording_nor_while_another_job_runs() {
     assert!(asked(&cmd(&mut m, Command::BounceToAudio { clips: vec![first] })).is_none());
     assert_eq!(status(&m), Some(StatusMessage::BounceBusy));
     // The export waits: its dialog does not open.
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(status(&m), Some(StatusMessage::ExportWaitsForBounce));
     assert!(m.view().export.dialog.is_none());
     cmd(&mut m, Command::CancelBounce);
     assert_eq!(status(&m), Some(StatusMessage::BounceCancelled));
 
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert!(m.view().export.dialog.is_some());
     assert!(asked(&cmd(&mut m, Command::BounceTrack { track: 1 })).is_none());
     // The open dialog is what the status line says over it.
     assert_eq!(m.notice, Some(StatusMessage::BounceBusy));
     assert!(shown(&m).is_none());
-    cmd(&mut m, Command::CloseExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
 
     // The worker finds the AI link's export running.
     let ask = bounce(&mut m, Command::BounceTrack { track: 1 });

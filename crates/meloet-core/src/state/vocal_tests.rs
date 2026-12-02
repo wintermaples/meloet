@@ -11,6 +11,7 @@ use meloet_protocol::{
 use super::*;
 use crate::settings::MeasuredLatency;
 use crate::vocalrec::Marks;
+use meloet_protocol::TimelineCommand;
 
 const OUT: &str = "card:out";
 const OUT_NODE: &str = "alsa_output.card";
@@ -1310,10 +1311,10 @@ fn a_vocal_recording_opens_the_retake_list_when_the_song_has_lyrics() {
         if lyrics {
             cmd(
                 &mut m,
-                Command::AddLyric {
+                Command::Timeline(TimelineCommand::AddLyric {
                     tick: 0,
                     text: "きみのこえが".into(),
-                },
+                }),
             );
         }
         record_vocals(&mut m);

@@ -5,7 +5,7 @@
 mod common;
 use common::*;
 
-use meloet_protocol::{Command, InsertRef, SelectMode, StripRef};
+use meloet_protocol::{Command, EffectsCommand, InsertRef, SelectMode, StripRef};
 use serde_json::json;
 
 /// Until the core has done what was sent before (the link and the screen go to the same
@@ -47,13 +47,15 @@ fn the_ai_reads_what_the_person_pointed_at_and_nothing_is_a_step() {
         mode: SelectMode::Replace,
     });
     let track = r.core.ai_song().unwrap().song.doc.tracks[0].id.0;
-    r.core.send(Command::SelectInsert {
+    r.core.send(Command::Effects(EffectsCommand::SelectInsert {
         insert: Some(InsertRef {
             strip: StripRef::Track { id: track },
             slot: 1,
         }),
-    });
-    r.core.send(Command::SelectParam { param: Some(1) });
+    }));
+    r.core.send(Command::Effects(EffectsCommand::SelectParam {
+        param: Some(1),
+    }));
     r.core.send(Command::PointForAi {
         note: "このベースを跳ねさせて".into(),
     });

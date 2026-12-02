@@ -7,6 +7,7 @@ use meloet_protocol::{PluginFormat, PluginPlaceView, ScanStopReason, ScanView, S
 use super::*;
 use crate::play::tests::{cmd, ready, status};
 use crate::plugins::ScanWhat;
+use meloet_protocol::PluginsCommand;
 
 fn usual() -> Vec<PathBuf> {
     vec!["/p/lv2".into(), "/p/vst3".into()]
@@ -138,7 +139,11 @@ fn scanned() -> (Model, ScanCache) {
 fn the_first_scan_counts_and_says_what_it_put_on_the_shelf() {
     let mut m = model();
     assert!(
-        jobs(&cmd(&mut m, Command::RescanPlugins)).is_empty(),
+        jobs(&cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::RescanPlugins)
+        ))
+        .is_empty(),
         "no scanner yet"
     );
     let asked = jobs(&start(&mut m, ScanCache::default(), true));
@@ -269,14 +274,23 @@ fn from_the_second_start_only_new_plugins_are_told() {
 #[test]
 fn scan_again_looks_at_everything_and_one_scan_runs_at_a_time() {
     let (mut m, cache) = scanned();
-    let asked = jobs(&cmd(&mut m, Command::RescanPlugins));
+    let asked = jobs(&cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::RescanPlugins),
+    ));
     let places = usual();
     assert_eq!(asked[0].what, ScanWhat::Places { places, all: true });
     assert_eq!(asked[0].known, cache);
     let again = asked[0].id;
-    assert!(jobs(&cmd(&mut m, Command::RescanPlugins)).is_empty());
+    assert!(
+        jobs(&cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::RescanPlugins)
+        ))
+        .is_empty()
+    );
     // A place added meanwhile waits for its turn.
-    cmd(&mut m, Command::AddPluginPlace);
+    cmd(&mut m, Command::Plugins(PluginsCommand::AddPluginPlace));
     let effects = m.handle(Input::PluginPlacePicked(Some("/home/me/Plugins".into())));
     assert!(jobs(&effects).is_empty());
     counted(&mut m, again, 2);
@@ -318,16 +332,16 @@ fn scan_again_looks_at_everything_and_one_scan_runs_at_a_time() {
 fn a_stopped_plugin_is_tried_again_alone() {
     let (mut m, _) = scanned();
     let row = |m: &Model, at: usize| m.view().plugins.stopped[at].clone();
-    let fog = Command::RetryStoppedPlugin {
+    let fog = Command::Plugins(PluginsCommand::RetryStoppedPlugin {
         path: "/p/lv2/mixed.lv2".into(),
         id: Some("urn:d".into()),
-    };
-    let unknown = Command::RetryStoppedPlugin {
+    });
+    let unknown = Command::Plugins(PluginsCommand::RetryStoppedPlugin {
         path: "/p/lv2/mixed.lv2".into(),
         id: Some("urn:c".into()),
-    };
+    });
     assert!(jobs(&cmd(&mut m, unknown)).is_empty());
-    cmd(&mut m, Command::OpenScanStopped);
+    cmd(&mut m, Command::Plugins(PluginsCommand::OpenScanStopped));
     let asked = jobs(&cmd(&mut m, fog.clone()));
     let what = ScanWhat::Retry {
         path: "/p/lv2/mixed.lv2".into(),
@@ -366,10 +380,10 @@ fn a_stopped_plugin_is_tried_again_alone() {
     assert_eq!(m.view().plugins.stopped.len(), 1);
 
     // A whole bundle that still does not read.
-    let old = Command::RetryStoppedPlugin {
+    let old = Command::Plugins(PluginsCommand::RetryStoppedPlugin {
         path: "/p/vst3/Old.vst3".into(),
         id: None,
-    };
+    });
     let asked = jobs(&cmd(&mut m, old));
     bundle(
         &mut m,
@@ -383,7 +397,7 @@ fn a_stopped_plugin_is_tried_again_alone() {
     news(&mut m, ScanNews::Done { job: asked[0].id });
     let said = StatusMessage::ScanRetryStopped { name: "Old".into() };
     assert_eq!(status(&m), Some(said));
-    cmd(&mut m, Command::CloseScanStopped);
+    cmd(&mut m, Command::Plugins(PluginsCommand::CloseScanStopped));
     assert_ne!(status(&m), Some(StatusMessage::ScanStoppedOpen));
 }
 
@@ -391,7 +405,7 @@ fn a_stopped_plugin_is_tried_again_alone() {
 fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
     let (mut m, _) = scanned();
     assert_eq!(
-        cmd(&mut m, Command::AddPluginPlace),
+        cmd(&mut m, Command::Plugins(PluginsCommand::AddPluginPlace)),
         [Effect::PickPluginPlace]
     );
     assert!(m.handle(Input::PluginPlacePicked(None)).is_empty());
@@ -424,13 +438,13 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
     news(&mut m, ScanNews::Done { job: asked[0].id });
     assert_eq!(m.plugins.cache().plugins().count(), 5);
 
-    let usual_place = Command::RemovePluginPlace {
+    let usual_place = Command::Plugins(PluginsCommand::RemovePluginPlace {
         path: "/p/lv2".into(),
-    };
+    });
     assert!(cmd(&mut m, usual_place).is_empty(), "a usual place stays");
-    let remove = Command::RemovePluginPlace {
+    let remove = Command::Plugins(PluginsCommand::RemovePluginPlace {
         path: "/home/me/Plugins".into(),
-    };
+    });
     let effects = cmd(&mut m, remove);
     assert!(
         effects
@@ -463,7 +477,10 @@ fn a_bundle_of_a_place_removed_during_its_scan_is_left_out() {
     let effects = m.handle(Input::PluginPlacePicked(Some("/x".into())));
     let job = jobs(&effects)[0].id;
     counted(&mut m, job, 1);
-    cmd(&mut m, Command::RemovePluginPlace { path: "/x".into() });
+    cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::RemovePluginPlace { path: "/x".into() }),
+    );
     bundle(&mut m, job, record("/x/y.lv2", &["urn:y"], &[]));
     news(&mut m, ScanNews::Done { job });
     assert_eq!(m.plugins.cache().plugins().count(), 4);
@@ -478,18 +495,18 @@ fn the_dialog_and_the_places_heading() {
         !view.stopped_open && !view.places_open,
         "the places start closed (94-89)"
     );
-    cmd(&mut m, Command::OpenScanStopped);
+    cmd(&mut m, Command::Plugins(PluginsCommand::OpenScanStopped));
     assert!(m.view().plugins.stopped_open);
     assert_eq!(status(&m), Some(StatusMessage::ScanStoppedOpen));
     cmd(&mut m, Command::Back);
     assert!(!m.view().plugins.stopped_open, "Esc closes it");
 
-    cmd(&mut m, Command::TogglePluginPlaces);
+    cmd(&mut m, Command::Plugins(PluginsCommand::TogglePluginPlaces));
     assert!(m.view().plugins.places_open);
-    cmd(&mut m, Command::TogglePluginPlaces);
+    cmd(&mut m, Command::Plugins(PluginsCommand::TogglePluginPlaces));
     assert!(!m.view().plugins.places_open);
-    cmd(&mut m, Command::OpenScanStopped);
-    cmd(&mut m, Command::OpenPluginPlaces);
+    cmd(&mut m, Command::Plugins(PluginsCommand::OpenScanStopped));
+    cmd(&mut m, Command::Plugins(PluginsCommand::OpenPluginPlaces));
     let view = m.view();
     assert!(!view.plugins.stopped_open && view.plugins.places_open);
     assert!(view.workspace.settings.is_some_and(|s| s.advanced_open));

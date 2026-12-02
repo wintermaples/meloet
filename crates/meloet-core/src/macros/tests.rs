@@ -3,6 +3,9 @@ use serde_json::json;
 
 use super::*;
 use crate::settings::temp_dir;
+use meloet_protocol::EffectsCommand;
+use meloet_protocol::MixerCommand;
+use meloet_protocol::TimelineCommand;
 
 const MASTER: StripRef = StripRef::Master;
 
@@ -28,13 +31,13 @@ fn again(command: &Command) -> Vec<Command> {
 }
 
 fn set_param(strip: StripRef, slot: u8) -> Command {
-    Command::SetParam {
+    Command::Effects(EffectsCommand::SetParam {
         insert: InsertRef { strip, slot },
         effect: EffectKind::Compressor,
         param: 0,
         value: -30.0,
         commit: true,
-    }
+    })
 }
 
 #[test]
@@ -103,23 +106,25 @@ fn clip_intents_go_to_the_selected_clips_one_by_one_when_they_name_one() {
 
 #[test]
 fn track_and_strip_intents_go_to_the_selected_track_and_the_master_stays() {
-    let made = Command::SetSend {
+    let made = Command::Mixer(MixerCommand::SetSend {
         track: 1,
         bus: SendBus::A,
         db: Some(-12.0),
         commit: true,
-    };
-    let aimed = Command::SetSend {
+    });
+    let aimed = Command::Mixer(MixerCommand::SetSend {
         track: 3,
         bus: SendBus::A,
         db: Some(-12.0),
         commit: true,
-    };
+    });
     assert_eq!(again(&made), vec![aimed]);
-    let gain = |strip| Command::SetGain {
-        strip,
-        db: None,
-        commit: true,
+    let gain = |strip| {
+        Command::Mixer(MixerCommand::SetGain {
+            strip,
+            db: None,
+            commit: true,
+        })
     };
     assert_eq!(again(&gain(track(1))), vec![gain(track(3))]);
     assert_eq!(
@@ -140,7 +145,7 @@ fn track_and_strip_intents_go_to_the_selected_track_and_the_master_stays() {
         aim(on, &intent, &nothing, &Slots::new()),
         vec![gain(MASTER)]
     );
-    let tempo = Command::SetTempo { bpm: 96.0 };
+    let tempo = Command::Timeline(TimelineCommand::SetTempo { bpm: 96.0 });
     assert_eq!(again(&tempo), vec![tempo.clone()]);
     assert_eq!(shape(&tempo).unwrap().needs(), None);
 }
@@ -193,11 +198,11 @@ fn intents_of_a_place_or_a_thing_of_one_song_are_no_steps_of_a_macro() {
             field: ClipField::Start,
             value: 0.0,
         },
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Folder { id: 4 },
             db: None,
             commit: true,
-        },
+        }),
         Command::MoveTrack { track: 1, to: 3 },
         Command::Undo,
         Command::RunMacro { name: "a".into() },
@@ -291,11 +296,11 @@ fn kept() -> Macros {
     assert!(macros.keep("重ねる".into(), vec![up.unwrap(), quantize.unwrap()]));
     let add = shape_add_effect(track(1), 0, comp()).unwrap();
     let param = shape(&set_param(track(1), 0)).unwrap();
-    let master = shape(&Command::SetPan {
+    let master = shape(&Command::Mixer(MixerCommand::SetPan {
         strip: MASTER,
         pan: 0,
         commit: true,
-    });
+    }));
     assert!(macros.keep("歌".into(), vec![add, param, master.unwrap()]));
     macros
 }
@@ -303,7 +308,7 @@ fn kept() -> Macros {
 #[test]
 fn names_are_kept_once_and_a_macro_has_steps() {
     let mut macros = kept();
-    let act = shape(&Command::AddReturn).unwrap();
+    let act = shape(&Command::Mixer(MixerCommand::AddReturn)).unwrap();
     assert!(!macros.keep("歌".into(), vec![act.clone()]));
     assert!(!macros.keep("空".into(), vec![]));
     assert!(!macros.keep("多い".into(), vec![act.clone(); MACRO_STEPS_MAX + 1]));

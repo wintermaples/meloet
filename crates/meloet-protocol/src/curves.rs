@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 pub const CURVE_BEND_MOST: f64 = 0.45;
 /// The steps of the amount 1 in the points binary (`LaneCurve::steps`).
 pub const CURVE_AMOUNT_STEPS: i16 = i16::MAX;
-/// The shortest turn of a shape, in ticks (`Command::InsertAutoShape::rate`).
+/// The shortest turn of a shape, in ticks (`AutomationCommand::InsertAutoShape::rate`).
 pub const SHAPE_RATE_MIN: u64 = 30;
 /// The most turns one shape has.
 pub const SHAPE_TURNS_MAX: u64 = 4096;
@@ -31,8 +31,8 @@ pub enum CurveKind {
     S,
 }
 
-/// `Command::SetAutoCurve`: the curve a line gets. `amount`: −1.0..=1.0 (past them is them),
-/// 0 the straight line whatever the kind.
+/// `AutomationCommand::SetAutoCurve`: the curve a line gets. `amount`: −1.0..=1.0 (past them
+/// is them), 0 the straight line whatever the kind.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -48,7 +48,7 @@ pub struct LaneCurve {
     pub steps: i16,
 }
 
-/// `Command::InsertAutoShape`.
+/// `AutomationCommand::InsertAutoShape`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -70,7 +70,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{AutomationCommand, Command, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -110,19 +110,19 @@ mod tests {
     #[test]
     fn the_commands_and_the_steps() {
         both_ways(
-            Command::SetAutoCurve {
+            Command::Automation(AutomationCommand::SetAutoCurve {
                 lane: 31,
                 point: 2,
                 curve: AutoCurve {
                     kind: CurveKind::S,
                     amount: -0.5,
                 },
-            },
+            }),
             json!({"type": "setAutoCurve", "lane": 31, "point": 2,
                    "curve": {"kind": "s", "amount": -0.5}}),
         );
         both_ways(
-            Command::InsertAutoShape {
+            Command::Automation(AutomationCommand::InsertAutoShape {
                 lane: 31,
                 shape: AutoShape::Wave,
                 start: 7680,
@@ -130,7 +130,7 @@ mod tests {
                 rate: 1920,
                 from: 0.25,
                 to: 0.75,
-            },
+            }),
             json!({"type": "insertAutoShape", "lane": 31, "shape": "wave", "start": 7680,
                    "end": 15360, "rate": 1920, "from": 0.25, "to": 0.75}),
         );
@@ -142,12 +142,12 @@ mod tests {
             both_ways(shape, json!(name));
         }
         both_ways(
-            Command::ScaleAutoPoints {
+            Command::Automation(AutomationCommand::ScaleAutoPoints {
                 lane: 31,
                 points: vec![1, 2, 3],
                 pivot: 0.5,
                 factor: 1.5,
-            },
+            }),
             json!({"type": "scaleAutoPoints", "lane": 31, "points": [1, 2, 3], "pivot": 0.5,
                    "factor": 1.5}),
         );

@@ -2,8 +2,9 @@ use std::path::PathBuf;
 
 use meloet_model::NewAudio;
 use meloet_protocol::{
-    Command, ExportFailure, FreezeBlocked, FreezeState, PluginState, RecordFormat, ShelfMode,
-    StandInWhy, StatusMessage, StepName, StripRef, TrackRef, TrackView,
+    Command, ExportFailure, FreezeBlocked, FreezeState, MixerCommand, PluginState, PluginsCommand,
+    RecordFormat, ShelfMode, StandInWhy, StatusMessage, StepName, StripRef, TimelineCommand,
+    TrackRef, TrackView,
 };
 
 use super::*;
@@ -27,7 +28,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 fn model() -> Model {
     let mut m = ready();
     cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
     m
 }
@@ -229,11 +233,11 @@ fn what_would_change_the_sound_of_a_frozen_track_is_refused_and_the_strip_stays_
     let strip = StripRef::Track { id: 1 };
     cmd(
         &mut m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip,
             db: Some(-6.0),
             commit: true,
-        },
+        }),
     );
     cmd(
         &mut m,
@@ -250,7 +254,10 @@ fn what_would_change_the_sound_of_a_frozen_track_is_refused_and_the_strip_stays_
 #[test]
 fn another_tempo_makes_the_baked_sound_stale_and_a_new_one_is_made_by_itself() {
     let (mut m, _) = frozen();
-    let effects = cmd(&mut m, Command::SetTempo { bpm: 90.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
     // The track is heard through its instrument until the new one is there.
     assert_eq!(told(&effects), [("no clips", 0), ("off", 0)]);
     assert_eq!(state_of(&m, 0), FreezeState::Preparing);
@@ -322,7 +329,10 @@ fn a_baked_sound_that_cannot_be_made_is_said_once_and_the_track_stays_live() {
     assert!(asked(&tick(&mut m, 60 * SECOND)).is_none(), "not again");
     // Thawed and frozen again it is the same track: still not tried. Another tempo is
     // another sound to make.
-    let effects = cmd(&mut m, Command::SetTempo { bpm: 100.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     assert!(asked(&effects).is_some());
 }
 
@@ -493,7 +503,10 @@ fn the_baked_sound_stands_in_while_the_plugin_is_stopped_and_until_it_is_loaded_
 
     // 「もう一度読みこむ」: loading, the baked sound still stands in; loaded, the plugin sounds.
     let slot = meloet_protocol::PluginSlotRef::Instrument { track: second(&m) };
-    let effects = cmd(&mut m, Command::ReloadPlugin { slot });
+    let effects = cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::ReloadPlugin { slot }),
+    );
     assert_eq!(told(&effects), []);
     let again = match effects.iter().find_map(|e| match e {
         Effect::ReloadPlugin { ticket, .. } | Effect::LoadPlugin { ticket, .. } => Some(*ticket),

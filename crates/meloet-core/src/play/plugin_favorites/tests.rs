@@ -1,7 +1,7 @@
 use meloet_model::{InstrumentRef, PluginPlace, StripId, TrackId};
 use meloet_protocol::{
-    Command, EffectRef, InsertRef, PluginFavoriteView, PluginSlotRef, ShelfMode, SoundRef,
-    StatusMessage, StripRef,
+    Command, EffectRef, InsertRef, PluginFavoriteView, PluginSlotRef, PluginsCommand, ShelfMode,
+    SoundRef, StatusMessage, StripRef,
 };
 
 use meloet_protocol::PLUGIN_FAVORITE_CATEGORY_MAX;
@@ -28,11 +28,11 @@ fn favorites(rig: &Rig) -> Vec<PluginFavoriteView> {
 }
 
 fn keep(slot: PluginSlotRef, name: &str, category: Option<&str>) -> Command {
-    Command::KeepPluginFavorite {
+    Command::Plugins(PluginsCommand::KeepPluginFavorite {
         slot,
         name: name.into(),
         category: category.map(str::to_owned),
-    }
+    })
 }
 
 /// Surge XT on the first track with `SET` in it, as its window left it (no step yet), and
@@ -123,7 +123,7 @@ fn a_kept_instrument_comes_back_on_a_new_track_with_its_state_before_it_sounds()
     rig.cmd(Command::OpenShelf {
         mode: ShelfMode::NewTrack,
     });
-    let effects = rig.cmd(Command::ShelfChooseFavorite { id });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let loads = loads(&effects);
     assert_eq!(
         loads
@@ -188,7 +188,7 @@ fn a_kept_effect_fills_the_slot_with_its_state_and_a_plain_row_is_its_own() {
         mode: ShelfMode::InsertEffect { strip, slot: 1 },
     });
     // An effect cannot be tried among the instruments, nor an instrument among the effects.
-    rig.cmd(Command::ShelfChooseFavorite { id });
+    rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let shelf = rig.m.view().shelf;
     assert_eq!(shelf.picked_favorite, Some(id));
     let chosen = Some(EffectRef::Plugin {
@@ -200,7 +200,7 @@ fn a_kept_effect_fills_the_slot_with_its_state_and_a_plain_row_is_its_own() {
         effect: chosen.clone(),
     });
     assert_eq!(rig.m.view().shelf.picked_favorite, None);
-    rig.cmd(Command::ShelfChooseFavorite { id });
+    rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let effects = rig.cmd(Command::ShelfConfirm);
     let loads = loads(&effects);
     assert_eq!(loads.len(), 1);
@@ -224,7 +224,7 @@ fn a_row_of_a_plugin_this_pc_does_not_have_or_of_the_other_list_does_nothing() {
     rig.cmd(Command::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 0 },
     });
-    let effects = rig.cmd(Command::ShelfChooseFavorite { id });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     assert!(loads(&effects).is_empty());
     let shelf = rig.m.view().shelf;
     assert_eq!((shelf.chosen_effect, shelf.picked_favorite), (None, None));
@@ -245,7 +245,9 @@ fn a_row_of_a_plugin_this_pc_does_not_have_or_of_the_other_list_does_nothing() {
     rig.cmd(Command::OpenShelf {
         mode: ShelfMode::NewTrack,
     });
-    let effects = rig.cmd(Command::ShelfChooseFavorite { id: gone });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite {
+        id: gone,
+    }));
     assert!(loads(&effects).is_empty());
     assert_eq!(rig.m.view().shelf.picked_favorite, None);
 }
@@ -260,7 +262,7 @@ fn a_kept_state_the_plugin_refuses_is_a_row_that_did_not_load() {
     rig.cmd(Command::OpenShelf {
         mode: ShelfMode::NewTrack,
     });
-    let effects = rig.cmd(Command::ShelfChooseFavorite { id });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let ticket = loads(&effects)[0].0;
     rig.go(Input::PluginUnreadable { ticket });
     let shelf = rig.m.view().shelf;
@@ -294,33 +296,46 @@ fn renaming_moving_and_removing_are_written_and_no_steps() {
     let ids: Vec<u32> = favorites(&rig).iter().map(|f| f.id).collect();
     let steps = rig.undo_count();
 
-    let effects = rig.cmd(Command::RenamePluginFavorite {
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::RenamePluginFavorite {
         id: ids[0],
         name: " 太いベース ".into(),
-    });
+    }));
     assert_eq!(saved(&effects).unwrap().list()[0].name, "太いベース");
-    let unchanged = rig.cmd(Command::RenamePluginFavorite {
+    let unchanged = rig.cmd(Command::Plugins(PluginsCommand::RenamePluginFavorite {
         id: ids[0],
         name: "".into(),
-    });
+    }));
     assert!(saved(&unchanged).is_none());
 
-    let effects = rig.cmd(Command::SetPluginFavoriteCategory {
-        id: ids[1],
-        category: Some("ベース".into()),
-    });
+    let effects = rig.cmd(Command::Plugins(
+        PluginsCommand::SetPluginFavoriteCategory {
+            id: ids[1],
+            category: Some("ベース".into()),
+        },
+    ));
     assert_eq!(saved(&effects).unwrap().categories(), ["ベース"]);
-    rig.cmd(Command::SetPluginFavoriteCategory {
-        id: ids[0],
-        category: None,
-    });
+    rig.cmd(Command::Plugins(
+        PluginsCommand::SetPluginFavoriteCategory {
+            id: ids[0],
+            category: None,
+        },
+    ));
     let view = rig.m.view().library.favorites;
     assert_eq!(view.categories, ["ベース"]);
     assert_eq!(view.list[0].category, None);
 
-    let effects = rig.cmd(Command::DeletePluginFavorite { id: ids[1] });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::DeletePluginFavorite {
+        id: ids[1],
+    }));
     assert_eq!(saved(&effects).unwrap().list().len(), 1);
-    assert!(saved(&rig.cmd(Command::DeletePluginFavorite { id: ids[1] })).is_none());
+    assert!(
+        saved(
+            &rig.cmd(Command::Plugins(PluginsCommand::DeletePluginFavorite {
+                id: ids[1]
+            }))
+        )
+        .is_none()
+    );
     assert!(rig.m.view().library.favorites.categories.is_empty());
     assert_eq!(rig.undo_count(), steps);
 }
@@ -334,9 +349,11 @@ fn a_category_renamed_is_written_and_no_step() {
         rig.settle();
     }
     let steps = rig.undo_count();
-    let rename = |from: &str, to: &str| Command::RenamePluginFavoriteCategory {
-        from: from.into(),
-        to: to.into(),
+    let rename = |from: &str, to: &str| {
+        Command::Plugins(PluginsCommand::RenamePluginFavoriteCategory {
+            from: from.into(),
+            to: to.into(),
+        })
     };
 
     for nothing in [
@@ -395,7 +412,9 @@ fn a_plugin_of_both_lists_is_kept_in_the_list_of_its_slot() {
     rig.cmd(Command::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 1 },
     });
-    rig.cmd(Command::ShelfChooseFavorite { id: view[0].id });
+    rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite {
+        id: view[0].id,
+    }));
     let effects = rig.cmd(Command::ShelfConfirm);
     let roles: Vec<_> = (effects.iter())
         .filter_map(|e| match e {
@@ -408,7 +427,9 @@ fn a_plugin_of_both_lists_is_kept_in_the_list_of_its_slot() {
     rig.cmd(Command::OpenShelf {
         mode: ShelfMode::NewTrack,
     });
-    let effects = rig.cmd(Command::ShelfChooseFavorite { id: view[0].id });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite {
+        id: view[0].id,
+    }));
     assert!(loads(&effects).is_empty());
 }
 
@@ -458,7 +479,7 @@ fn a_kept_instrument_replaces_one_and_goes_into_the_same_plugin_already_tried() 
     let tried = rig.loaded(&effects);
     rig.settle();
     assert_eq!(rig.host.plugins[&tried], FRESH);
-    let effects = rig.cmd(Command::ShelfChooseFavorite { id });
+    let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     assert!(loads(&effects).is_empty(), "no new load");
     assert_eq!(rig.host.plugins[&tried], SET);
     assert_eq!(rig.m.view().shelf.picked_favorite, Some(id));

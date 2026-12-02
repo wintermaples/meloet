@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use meloet_analysis::live::Wants;
 use meloet_model::Song;
-use meloet_protocol::Command;
+use meloet_protocol::{Command, MixerCommand};
 
 use super::super::tests::{HP_NODE, playing};
 use super::super::{Effect, Input, Model};
@@ -46,7 +46,7 @@ fn heard(effects: &[Effect]) -> Option<(bool, f32)> {
 /// A song with the reference chosen and made ready at 48 kHz.
 fn ready() -> Model {
     let mut m = playing();
-    cmd(&mut m, Command::ChooseReference);
+    cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference));
     let effects = m.handle(Input::ReferencePicked(Some(place())));
     let (ticket, _, _) = asked(&effects).unwrap();
     m.handle(Input::Reference(ReferenceNews::Ready {
@@ -62,11 +62,14 @@ fn a_file_chosen_is_kept_as_its_place_and_made_ready_with_no_step() {
     let view = m.view().transport.reference;
     assert_eq!(view.state, ReferenceState::None);
     assert_eq!(
-        cmd(&mut m, Command::ChooseReference),
+        cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference)),
         [Effect::PickReference]
     );
     // The window is open already.
-    assert_eq!(cmd(&mut m, Command::ChooseReference), []);
+    assert_eq!(
+        cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference)),
+        []
+    );
     let effects = m.handle(Input::ReferencePicked(Some(place())));
     assert_eq!(asked(&effects), Some((1, place(), 48_000)));
     let view = m.view().transport.reference;
@@ -76,7 +79,10 @@ fn a_file_chosen_is_kept_as_its_place_and_made_ready_with_no_step() {
     assert_eq!(m.play().undo_count(), 0);
     assert!(m.play().has_unsaved_changes());
     // Not before it is ready.
-    cmd(&mut m, Command::SetReference { on: true });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
     assert!(!m.view().transport.reference.on);
 
     let effects = m.handle(Input::Reference(ReferenceNews::Ready {
@@ -94,7 +100,7 @@ fn a_file_chosen_is_kept_as_its_place_and_made_ready_with_no_step() {
         (ReferenceState::Ready, false, None)
     );
     assert_eq!(
-        cmd(&mut m, Command::ChooseReference),
+        cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference)),
         [Effect::PickReference]
     );
     m.handle(Input::ReferencePicked(None));
@@ -104,7 +110,10 @@ fn a_file_chosen_is_kept_as_its_place_and_made_ready_with_no_step() {
 #[test]
 fn the_toggle_is_heard_as_loud_as_the_song_and_said_in_the_status_line() {
     let mut m = ready();
-    let effects = cmd(&mut m, Command::SetReference { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
     assert_eq!(heard(&effects).map(|h| h.0), Some(true));
     assert!(m.view().transport.reference.on);
     assert_eq!(
@@ -124,7 +133,10 @@ fn the_toggle_is_heard_as_loud_as_the_song_and_said_in_the_status_line() {
     );
     // The same gain again tells the engine nothing.
     assert_eq!(heard(&m.handle(Input::SongLoudness(-16.01))), None);
-    let effects = cmd(&mut m, Command::SetReference { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: false }),
+    );
     assert_eq!(heard(&effects).map(|h| h.0), Some(false));
     assert_ne!(
         m.view().status.message,
@@ -154,7 +166,10 @@ fn a_file_not_there_says_so_and_cannot_be_heard() {
         })
     );
     assert_eq!(m.view().transport.reference.state, ReferenceState::Missing);
-    cmd(&mut m, Command::SetReference { on: true });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
     assert!(!m.view().transport.reference.on);
     // Chosen again, it is looked for again.
     let other = PathBuf::from("/home/someone/音楽/別の曲.mp3");
@@ -178,8 +193,11 @@ fn a_file_not_there_says_so_and_cannot_be_heard() {
 #[test]
 fn taken_away_it_goes_from_the_engine_and_the_song() {
     let mut m = ready();
-    cmd(&mut m, Command::SetReference { on: true });
-    let effects = cmd(&mut m, Command::RemoveReference);
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
+    let effects = cmd(&mut m, Command::Mixer(MixerCommand::RemoveReference));
     assert!(effects.contains(&Effect::ReferenceAudio(None)));
     assert_eq!(heard(&effects).map(|h| h.0), Some(false));
     assert_eq!(m.view().transport.reference, ReferenceView::default());
@@ -190,7 +208,10 @@ fn taken_away_it_goes_from_the_engine_and_the_song() {
 #[test]
 fn a_stream_that_opens_is_told_again_and_another_rate_makes_it_again() {
     let mut m = ready();
-    cmd(&mut m, Command::SetReference { on: true });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
     let effects = m.handle(Input::AudioOpened {
         node_name: HP_NODE.into(),
         sample_rate: 48_000,
@@ -209,7 +230,10 @@ fn a_stream_that_opens_is_told_again_and_another_rate_makes_it_again() {
 #[test]
 fn another_song_has_its_own_reference_and_the_toggle_is_off() {
     let mut m = ready();
-    cmd(&mut m, Command::SetReference { on: true });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
     m.handle(Input::SongLoudness(-12.0));
     let mut effects = Vec::new();
     m.play_mut()
@@ -263,7 +287,10 @@ fn the_analysis_measures_the_song_while_a_reference_is_ready() {
         prepared: prepared(48_000),
     }));
     assert_eq!(m.analysis_wants(), wants(true, false));
-    cmd(&mut m, Command::SetReference { on: true });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetReference { on: true }),
+    );
     assert_eq!(m.analysis_wants(), wants(true, true));
     // Without the bars in the top band, its bars are not worked.
     cmd(&mut m, Command::SetSpectrum { on: false });

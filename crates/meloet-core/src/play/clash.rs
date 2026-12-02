@@ -209,7 +209,7 @@ impl Play {
         })
     }
 
-    /// `Command::FixClash` on `partner` for `band`, which `at` describes: the step, or why
+    /// `MixerCommand::FixClash` on `partner` for `band`, which `at` describes: the step, or why
     /// none.
     pub(crate) fn fix_clash(
         &mut self,

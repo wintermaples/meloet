@@ -5,8 +5,8 @@
 use meloet_model::effects::compressor;
 use meloet_model::{Doc, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
-    BarSpan, Command, EffectKind, InsertRef, MixFrom, MixLevelState, MixLevelView, MixListenView,
-    MixMatchOver, SendBus, ShelfMode, StepName, StepWhat, StripRef,
+    BarSpan, Command, EffectKind, EffectsCommand, InsertRef, MixFrom, MixLevelState, MixLevelView,
+    MixListenView, MixMatchOver, MixerCommand, SendBus, ShelfMode, StepName, StepWhat, StripRef,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -38,11 +38,11 @@ fn cmd(m: &mut Model, e: &mut FakeEngine, command: impl Into<Command>) -> Vec<En
 }
 
 fn gain(m: &mut Model, e: &mut FakeEngine, strip: StripRef, db: f32) {
-    let command = Command::SetGain {
+    let command = Command::Mixer(MixerCommand::SetGain {
         strip,
         db: Some(db),
         commit: true,
-    };
+    });
     cmd(m, e, command);
 }
 
@@ -55,13 +55,13 @@ fn add_effect(m: &mut Model, e: &mut FakeEngine, strip: StripRef, slot: u8, effe
 }
 
 fn ratio(m: &mut Model, e: &mut FakeEngine, value: f32) {
-    let command = Command::SetParam {
+    let command = Command::Effects(EffectsCommand::SetParam {
         insert: InsertRef { strip: T1, slot: 1 },
         effect: EffectKind::Compressor,
         param: compressor::RATIO,
         value,
         commit: true,
-    };
+    });
     cmd(m, e, command);
 }
 
@@ -78,11 +78,11 @@ fn rig() -> (Model, FakeEngine) {
         add_effect(m, e, T1, 1, EffectKind::Compressor);
         ratio(m, e, 8.0);
         gain(m, e, T1, -6.0);
-        let pre = Command::SetSendPre {
+        let pre = Command::Mixer(MixerCommand::SetSendPre {
             track: 1,
             bus: SendBus::B,
             pre: true,
-        };
+        });
         cmd(m, e, pre);
         ratio(m, e, 2.0);
         gain(m, e, T1, -12.0);
@@ -141,7 +141,11 @@ fn the_mix_of_a_step_is_heard_and_nothing_of_the_song_changes() {
     let (m, e) = &mut rig();
     let before = song(m);
     let from = step(m, 4);
-    let ops = cmd(m, e, Command::ListenMix { from: from.clone() });
+    let ops = cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+    );
     let seat = StripSeat::Track(0);
     assert!(ops.contains(&EngineOp::Strip {
         strip: seat,
@@ -182,14 +186,22 @@ fn the_mix_of_a_step_is_heard_and_nothing_of_the_song_changes() {
     assert_eq!(m.view().song.redo_count, 0);
 
     // 「今」 and 「この時」.
-    let ops = cmd(m, e, Command::SetListenMixThen { then: false });
+    let ops = cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixThen { then: false }),
+    );
     assert_eq!(ops.len(), 4, "{ops:?}");
     assert_eq!(heard(m).map(|v| v.then), Some(false));
-    let ops = cmd(m, e, Command::SetListenMixThen { then: true });
+    let ops = cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixThen { then: true }),
+    );
     assert_eq!(ops.len(), 4, "{ops:?}");
 
     // Left: the song's values again, and then nothing more.
-    let ops = cmd(m, e, Command::EndListenMix);
+    let ops = cmd(m, e, Command::Mixer(MixerCommand::EndListenMix));
     assert_eq!(ops.len(), 4, "{ops:?}");
     assert!(ops.contains(&EngineOp::Strip {
         strip: seat,
@@ -205,7 +217,7 @@ fn the_mix_of_a_step_is_heard_and_nothing_of_the_song_changes() {
 fn a_send_taken_elsewhere_then_is_heard_so() {
     let (m, e) = &mut rig();
     let from = step(m, 3);
-    let ops = cmd(m, e, Command::ListenMix { from });
+    let ops = cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }));
     let sends = ops.iter().find_map(|op| match op {
         EngineOp::Sends { seat: 0, pre, .. } => Some(*pre),
         _ => None,
@@ -219,12 +231,16 @@ fn what_is_applied_is_what_was_heard_and_one_step() {
     for only in [None, Some(T1), Some(T2), Some(StripRef::Master)] {
         let (m, e) = &mut rig();
         let from = step(m, 4);
-        cmd(m, e, Command::ListenMix { from: from.clone() });
+        cmd(
+            m,
+            e,
+            Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+        );
         let listening = song(m);
-        let apply = Command::ApplyMix {
+        let apply = Command::Mixer(MixerCommand::ApplyMix {
             from: from.clone(),
             strip: only,
-        };
+        });
         let ops = cmd(m, e, apply);
         match only {
             // The engine has the mix already: nothing of the mixer is told again.
@@ -275,18 +291,24 @@ fn what_is_applied_is_what_was_heard_and_one_step() {
 fn the_song_changing_under_the_mix_keeps_it_and_the_songs_mix_changing_ends_it() {
     let (m, e) = &mut rig();
     let from = step(m, 4);
-    cmd(m, e, Command::ListenMix { from: from.clone() });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+    );
     // A mute is no part of a mix: a step, and the mix is heard on.
-    cmd(m, e, Command::ToggleMute { track: 3 });
+    cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
     assert_eq!(m.view().song.undo_count, 9);
     assert_eq!(heard(m).map(|v| v.from), Some(from.clone()));
     cmd(m, e, Command::Undo);
     assert!(heard(m).is_some());
     // A drag goes over the mix, and its release is the song's mix changed.
-    let drag = |commit| Command::SetGain {
-        strip: T1,
-        db: Some(-20.0),
-        commit,
+    let drag = |commit| {
+        Command::Mixer(MixerCommand::SetGain {
+            strip: T1,
+            db: Some(-20.0),
+            commit,
+        })
     };
     let ops = cmd(m, e, drag(false));
     assert_eq!(ops.len(), 1, "{ops:?}");
@@ -297,7 +319,11 @@ fn the_song_changing_under_the_mix_keeps_it_and_the_songs_mix_changing_ends_it()
     assert_eq!(ops.len(), 3, "{ops:?}");
 
     // An undo of a step of the mixer ends it too.
-    cmd(m, e, Command::ListenMix { from: step(m, 4) });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: step(m, 4) }),
+    );
     assert!(heard(m).is_some());
     cmd(m, e, Command::Undo);
     assert_eq!(heard(m), None);
@@ -317,46 +343,54 @@ fn a_row_that_is_another_step_names_nothing() {
         cmd(
             m,
             e,
-            Command::ListenMix {
+            Command::Mixer(MixerCommand::ListenMix {
                 from: wrong.clone()
-            }
+            })
         )
         .is_empty()
     );
     assert_eq!(heard(m), None);
     let none = MixFrom::Step { index: 0, step: 0 };
-    cmd(m, e, Command::ListenMix { from: none });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from: none }));
     let far = MixFrom::Step {
         index: 99,
         step: number,
     };
-    cmd(m, e, Command::ListenMix { from: far });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from: far }));
     assert_eq!(heard(m), None);
-    let apply = Command::ApplyMix {
+    let apply = Command::Mixer(MixerCommand::ApplyMix {
         from: wrong,
         strip: None,
-    };
+    });
     cmd(m, e, apply);
     assert_eq!(m.view().song.undo_count, 8);
 
     // A step that could be redone is heard, until a new step drops it.
-    cmd(m, e, Command::ToggleMute { track: 3 });
-    cmd(m, e, Command::ToggleMute { track: 2 });
+    cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
+    cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
     cmd(m, e, Command::Undo);
     let dropped = step(m, 10);
-    let listen = Command::ListenMix { from: step(m, 4) };
+    let listen = Command::Mixer(MixerCommand::ListenMix { from: step(m, 4) });
     cmd(m, e, listen);
     assert!(heard(m).is_some());
-    cmd(m, e, Command::ToggleMute { track: 3 });
+    cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
     assert!(heard(m).is_some(), "row 4 is still its step");
     cmd(m, e, Command::Undo);
     // Row 10 is the new step now: its old number names nothing, and row 4 is heard on.
-    cmd(m, e, Command::ListenMix { from: dropped });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: dropped }),
+    );
     assert_eq!(heard(m).map(|v| v.from), Some(step(m, 4)));
     let redo = step(m, 10);
-    cmd(m, e, Command::ListenMix { from: redo.clone() });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: redo.clone() }),
+    );
     assert_eq!(heard(m).map(|v| (v.from, v.strips)), Some((redo, 0)));
-    cmd(m, e, Command::ToggleMute { track: 1 });
+    cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert_eq!(heard(m), None, "the row is another step now");
 }
 
@@ -364,7 +398,11 @@ fn a_row_that_is_another_step_names_nothing() {
 fn the_row_that_is_now_is_the_songs_mix() {
     let (m, e) = &mut rig();
     let from = step(m, 8);
-    let ops = cmd(m, e, Command::ListenMix { from: from.clone() });
+    let ops = cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+    );
     assert!(ops.is_empty());
     assert_eq!(
         heard(m),
@@ -377,7 +415,11 @@ fn the_row_that_is_now_is_the_songs_mix() {
             level: level_at_first(MixLevelState::Idle),
         })
     );
-    cmd(m, e, Command::ApplyMix { from, strip: None });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ApplyMix { from, strip: None }),
+    );
     assert_eq!(m.view().song.undo_count, 8);
     assert!(heard(m).is_some());
     // Esc.
@@ -388,12 +430,12 @@ fn the_row_that_is_now_is_the_songs_mix() {
 #[test]
 fn an_effect_taken_out_since_cannot_be_heard_and_is_counted() {
     let (m, e) = &mut rig();
-    let remove = Command::RemoveEffect {
+    let remove = Command::Effects(EffectsCommand::RemoveEffect {
         insert: InsertRef { strip: T1, slot: 1 },
-    };
+    });
     cmd(m, e, remove);
     let from = step(m, 4);
-    cmd(m, e, Command::ListenMix { from });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }));
     let view = heard(m).unwrap();
     assert_eq!((view.strips, view.passed, view.lost), (2, 1, 1));
     assert!(m.play().song().doc.insert(S1, 1).is_none());
@@ -402,9 +444,11 @@ fn an_effect_taken_out_since_cannot_be_heard_and_is_counted() {
 #[test]
 fn snapshots_are_kept_heard_named_and_applied() {
     let (m, e) = &mut rig();
-    let save = |name: &str, overwrite| Command::SaveMixSnapshot {
-        name: name.into(),
-        overwrite,
+    let save = |name: &str, overwrite| {
+        Command::Mixer(MixerCommand::SaveMixSnapshot {
+            name: name.into(),
+            overwrite,
+        })
     };
     cmd(m, e, save(" はじめ ", false));
     assert_eq!(m.view().song.undo_count, 9);
@@ -437,7 +481,11 @@ fn snapshots_are_kept_heard_named_and_applied() {
     let from = MixFrom::Snapshot {
         name: "はじめ".into(),
     };
-    let ops = cmd(m, e, Command::ListenMix { from: from.clone() });
+    let ops = cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+    );
     assert_eq!(
         ops,
         [EngineOp::Strip {
@@ -449,10 +497,10 @@ fn snapshots_are_kept_heard_named_and_applied() {
     assert_eq!(heard(m).map(|v| (v.from, v.strips)), Some((from, 1)));
 
     // Named anew while it is heard: heard on, under the new name.
-    let rename = Command::RenameMixSnapshot {
+    let rename = Command::Mixer(MixerCommand::RenameMixSnapshot {
         name: "はじめ".into(),
         to: "A".into(),
-    };
+    });
     cmd(m, e, rename);
     let a = MixFrom::Snapshot { name: "A".into() };
     assert_eq!(heard(m).map(|v| v.from), Some(a.clone()));
@@ -467,10 +515,10 @@ fn snapshots_are_kept_heard_named_and_applied() {
     );
 
     // Applied: one step that names it, and the engine is told nothing of the mixer.
-    let apply = Command::ApplyMix {
+    let apply = Command::Mixer(MixerCommand::ApplyMix {
         from: a.clone(),
         strip: None,
-    };
+    });
     let ops = cmd(m, e, apply);
     assert!(mixer_ops(&ops).is_empty(), "{ops:?}");
     assert_eq!(heard(m), None);
@@ -486,11 +534,11 @@ fn snapshots_are_kept_heard_named_and_applied() {
     let two = MixFrom::Snapshot {
         name: "二つ目".into(),
     };
-    cmd(m, e, Command::ListenMix { from: two });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from: two }));
     assert!(heard(m).is_some());
-    let delete = Command::DeleteMixSnapshot {
+    let delete = Command::Mixer(MixerCommand::DeleteMixSnapshot {
         name: "二つ目".into(),
-    };
+    });
     let ops = cmd(m, e, delete);
     assert_eq!(ops.len(), 1, "{ops:?}");
     assert_eq!(heard(m), None);
@@ -498,16 +546,18 @@ fn snapshots_are_kept_heard_named_and_applied() {
     let gone = MixFrom::Snapshot {
         name: "二つ目".into(),
     };
-    cmd(m, e, Command::ListenMix { from: gone });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from: gone }));
     assert_eq!(heard(m), None);
 }
 
 #[test]
 fn a_snapshot_written_over_while_it_is_heard_is_heard_as_it_is_now() {
     let (m, e) = &mut rig();
-    let save = |overwrite| Command::SaveMixSnapshot {
-        name: "a".into(),
-        overwrite,
+    let save = |overwrite| {
+        Command::Mixer(MixerCommand::SaveMixSnapshot {
+            name: "a".into(),
+            overwrite,
+        })
     };
     cmd(m, e, save(false));
     cmd(m, e, Command::Undo);
@@ -516,7 +566,7 @@ fn a_snapshot_written_over_while_it_is_heard_is_heard_as_it_is_now() {
     cmd(m, e, Command::Redo);
     gain(m, e, T1, -40.0);
     let from = MixFrom::Snapshot { name: "a".into() };
-    cmd(m, e, Command::ListenMix { from });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }));
     assert_eq!(heard(m).map(|v| v.strips), Some(1));
     let ops = cmd(m, e, save(true));
     assert_eq!(ops.len(), 1, "{ops:?}");
@@ -528,7 +578,7 @@ fn another_song_ends_it() {
     let (m, e) = &mut rig();
     let _ = &e;
     let from = step(m, 4);
-    cmd(m, e, Command::ListenMix { from });
+    cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }));
     assert!(heard(m).is_some());
     let mut effects = Vec::new();
     let another = meloet_model::Song::new_default();

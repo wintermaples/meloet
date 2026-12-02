@@ -58,26 +58,26 @@ fn the_clip_commands() {
 #[test]
 fn a_marker_at_a_place_or_at_the_play_line() {
     both_ways(
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "マーカー 2".into(),
             tick: Some(3 * BAR + 100),
-        },
+        }),
         json!({"type": "addMarker", "name": "マーカー 2", "tick": 3 * BAR + 100}),
     );
     both_ways(
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "マーカー 2".into(),
             tick: None,
-        },
+        }),
         json!({"type": "addMarker", "name": "マーカー 2", "tick": null}),
     );
     // tools/design/shoot_app.py still sends the shape of protocol 27.
     assert_eq!(
         serde_json::from_value::<Command>(json!({"type": "addMarker", "name": "サビ"})).unwrap(),
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "サビ".into(),
             tick: None,
-        }
+        })
     );
 }
 

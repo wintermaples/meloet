@@ -4,7 +4,7 @@
 //! (each track rendered alone), never changes the song, and is not saved. Its own section
 //! (`AppState::clash`), so that the percent of the measuring sends nothing else again.
 //!
-//! A fix (`Command::FixClash`) is one step of an edit that is there already: a band of the
+//! A fix (`MixerCommand::FixClash`) is one step of an edit that is there already: a band of the
 //! other track's built-in EQ (「EQ の帯域を足す」), or a new effect in its first empty slot
 //! (「エフェクトを入れる」): an EQ with that band, or a dynamic EQ that listens to the chosen
 //! track.
@@ -97,7 +97,7 @@ pub enum ClashState {
     Failed,
 }
 
-/// What `Command::FixClash` does to the other track.
+/// What `MixerCommand::FixClash` does to the other track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -114,7 +114,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{AppState, Change, Command, StatusMessage};
+    use crate::{AppState, Change, Command, MixerCommand, StatusMessage};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -127,24 +127,27 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::ShowClash { track: 3 },
+            Command::Mixer(MixerCommand::ShowClash { track: 3 }),
             json!({"type": "showClash", "track": 3}),
         );
-        both_ways(Command::CloseClash, json!({"type": "closeClash"}));
         both_ways(
-            Command::FixClash {
+            Command::Mixer(MixerCommand::CloseClash),
+            json!({"type": "closeClash"}),
+        );
+        both_ways(
+            Command::Mixer(MixerCommand::FixClash {
                 partner: 5,
                 band: 1,
                 fix: ClashFix::Duck,
-            },
+            }),
             json!({"type": "fixClash", "partner": 5, "band": 1, "fix": "duck"}),
         );
         both_ways(
-            Command::FixClash {
+            Command::Mixer(MixerCommand::FixClash {
                 partner: 5,
                 band: 3,
                 fix: ClashFix::Cut,
-            },
+            }),
             json!({"type": "fixClash", "partner": 5, "band": 3, "fix": "cut"}),
         );
     }

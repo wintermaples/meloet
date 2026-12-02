@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::{Song, StepKind};
 use meloet_protocol::{
-    Command, Hint, RecoveryCause, RecoveryView, SongAnswer, SongDialogKind, SongFile, StatusMessage,
+    Command, Hint, RecoveryCause, RecoveryView, SongAnswer, SongDialogKind, SongFile,
+    StatusMessage, TimelineCommand,
 };
 use meloet_songfile::recovery;
 
@@ -126,7 +127,7 @@ fn a_change_is_written_when_the_hands_rest_for_two_seconds() {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     assert!(m.recovery_waiting());
     assert!(writes(&tick(m, 1_000_000 + QUIET_US - 1)).is_empty());
@@ -134,7 +135,7 @@ fn a_change_is_written_when_the_hands_rest_for_two_seconds() {
     at(
         m,
         2_000_000,
-        Input::Command(Command::SetTempo { bpm: 110.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 110.0 })),
     );
     assert!(writes(&tick(m, 1_000_000 + QUIET_US)).is_empty());
     assert_eq!(
@@ -157,7 +158,7 @@ fn nothing_is_written_while_recording_and_the_take_is_written_after() {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     cmd(m, Command::SetCountIn { bars: 0 });
     // The change still waits when the recording starts: it is written at once, so that a
@@ -218,7 +219,7 @@ fn every_recording_over_a_waiting_change_writes_it_first() {
     at(
         m,
         2_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     let record = at(m, 2_500_000, Input::Command(Command::Record));
     assert_eq!(writes(&record), [(100.0, RecoveryCause::Sudden, false)]);
@@ -231,7 +232,7 @@ fn saving_removes_the_file_and_so_does_closing_without_saving() {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     assert_eq!(writes(&tick(m, 4_000_000)).len(), 1);
     assert_eq!(removes(&save(m, &songs)), 1);
@@ -243,7 +244,7 @@ fn saving_removes_the_file_and_so_does_closing_without_saving() {
     at(
         m,
         10_000_000,
-        Input::Command(Command::SetTempo { bpm: 120.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 })),
     );
     let closing = at(m, 10_000_001, Input::CloseRequested);
     assert_eq!(removes(&closing), 0, "the dialog asks first");
@@ -270,7 +271,7 @@ fn a_new_song_lets_the_file_go() {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     cmd(m, Command::NewSong);
     let dialog = m.view().workspace.song_dialog.unwrap().id;
@@ -293,7 +294,7 @@ fn the_pc_ending_writes_at_once_or_says_there_is_nothing() {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     let effects = at(m, 1_000_001, Input::PcEnding);
     assert_eq!(writes(&effects), [(100.0, RecoveryCause::PcEnding, true)]);
@@ -311,7 +312,7 @@ fn the_pc_ending_writes_over_a_file_written_every_now_and_then() {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     assert_eq!(
         writes(&tick(m, 4_000_000)),
@@ -369,7 +370,7 @@ fn saved_then_changed(dir: &Path, songs: &Path) -> (Song, Song, PathBuf) {
     at(
         m,
         1_000_000,
-        Input::Command(Command::SetTempo { bpm: 140.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 140.0 })),
     );
     record_once(m, &[(62, 0.0, 100.0)], BAR as f64);
     let effects = at(m, 2_000_000, Input::PcEnding);
@@ -772,7 +773,7 @@ fn a_recording_over_a_song_that_is_written_already_writes_nothing_more() {
     at(
         m,
         2_000_000,
-        Input::Command(Command::SetTempo { bpm: 100.0 }),
+        Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     assert_eq!(writes(&tick(m, 2_000_000 + QUIET_US)).len(), 1);
     let record = at(m, 9_000_000, Input::Command(Command::Record));

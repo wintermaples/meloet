@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use meloet_model::made::{Made, Thing};
 use meloet_model::{Doc, Note, StripId, TrackId};
-use meloet_protocol::{AiCounts, Command, StripRef};
+use meloet_protocol::{AiCounts, Command, ExportCommand, MixerCommand, StripRef};
 
 use crate::ai::rule::testing::write_track;
 use crate::ai::{AiAnswer, AiAsk, AiDone};
@@ -93,10 +93,12 @@ fn asks_of_the_ai_link_and_intents_of_the_screen_on_one_song() {
 
     // A fader the AI link sets through an intent of the screen, and the person afterwards.
     let strip = StripRef::Track { id: 1 };
-    let gain = |db: f32| Command::SetGain {
-        strip,
-        db: Some(db),
-        commit: true,
+    let gain = |db: f32| {
+        Command::Mixer(MixerCommand::SetGain {
+            strip,
+            db: Some(db),
+            commit: true,
+        })
     };
     done(m, AiAsk::Screen(gain(-3.0)));
     let volume = Thing::Volume(StripId::Track(TrackId(1)));
@@ -211,7 +213,7 @@ fn notes_of(effects: &[Effect]) -> Vec<(PathBuf, bool, String)> {
 
 /// Exports the song as one wav and returns what the news of its end asked for.
 fn export(m: &mut Model) -> Vec<Effect> {
-    let opened = cmd(m, Command::OpenExport);
+    let opened = cmd(m, Command::Export(ExportCommand::OpenExport));
     let job = (opened.iter())
         .find_map(|e| match e {
             Effect::Export(ExportAsk::Render(job)) => Some(job.id),
@@ -229,7 +231,7 @@ fn export(m: &mut Model) -> Vec<Effect> {
         true_peak_db: None,
         done: true,
     }));
-    let started = cmd(m, Command::StartExport);
+    let started = cmd(m, Command::Export(ExportCommand::StartExport));
     let path = (started.iter())
         .find_map(|e| match e {
             Effect::Export(ExportAsk::Finish { target, .. }) => Some(target.path.clone()),
@@ -241,7 +243,7 @@ fn export(m: &mut Model) -> Vec<Effect> {
         files: vec![path],
         wave: vec![1; meloet_protocol::EXPORT_WAVE_BARS],
     }));
-    cmd(m, Command::CloseExport);
+    cmd(m, Command::Export(ExportCommand::CloseExport));
     ended
 }
 

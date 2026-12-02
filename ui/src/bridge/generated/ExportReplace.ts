@@ -4,9 +4,10 @@
  * The question of `ExportDialogView::replace`, in `color.rec` in the place of the check (for
  * MIDI, where the check would be), with 「このまま書き出す」: 「「はじめての曲.wav」はもう
  * あります。上書きします。」, or for two or more files 「同じ名前のファイルが 3 個もうあります。
- * 上書きします。」. `Command::StartExport` writes over them; `Command::CloseExport` and any
- * `Command::SetExport` or `Command::ChooseExportPlace` take the question away and leave the
- * dialog open. A file the PC's save window has just asked about is not asked about again.
+ * 上書きします。」. `ExportCommand::StartExport` writes over them; `ExportCommand::CloseExport`
+ * and any `ExportCommand::SetExport` or `ExportCommand::ChooseExportPlace` take the question
+ * away and leave the dialog open. A file the PC's save window has just asked about is not
+ * asked about again.
  */
 export type ExportReplace = { 
 /**

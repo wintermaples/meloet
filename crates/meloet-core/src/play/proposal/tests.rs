@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use meloet_model::proposal::{PartKey, PartKind, PartOf};
 use meloet_model::{Doc, Gain, Note, StripId, TrackId};
 use meloet_protocol::{
-    Command, EffectKind, MixLevelState, ProposalPartKind, ProposalsView, ShelfMode, StepName,
-    StripRef,
+    Command, EffectKind, EffectsCommand, MixLevelState, MixerCommand, ProposalPartKind,
+    ProposalsView, ShelfMode, StepName, StripRef,
 };
 
 use crate::ai::rule::testing::{add_marker, set_tempo, write_track as write};
@@ -147,11 +147,11 @@ fn note(start: u64, key: u8) -> Note {
 }
 
 fn fader(strip: StripRef, db: f32) -> AiAsk {
-    AiAsk::Screen(Command::SetGain {
+    AiAsk::Screen(Command::Mixer(MixerCommand::SetGain {
         strip,
         db: Some(db),
         commit: true,
-    })
+    }))
 }
 
 /// Three tracks; track 1 has two notes and a compressor (two steps).
@@ -246,7 +246,9 @@ fn a_proposal_leaves_the_song_and_its_history_as_they_were() {
 fn a_batch_that_changes_nothing_is_no_proposal() {
     let mut r = rig();
     let answer = r.batch(
-        vec![AiAsk::Screen(Command::ToggleSolo { track: 1 })],
+        vec![AiAsk::Screen(Command::Mixer(MixerCommand::ToggleSolo {
+            track: 1,
+        }))],
         |batch| AiAsk::Propose { batch },
     );
     assert_eq!(answer, AiAnswer::Refused(AiRefusal::Unchanged));
@@ -466,11 +468,11 @@ fn what_is_taken_is_marked_as_the_ais_and_what_is_not_taken_leaves_no_mark() {
     assert_eq!(doc.made.iter().count(), song.made.iter().count() + 1);
 
     // The steps that follow are the person's again.
-    r.cmd(Command::SetGain {
+    r.cmd(Command::Mixer(MixerCommand::SetGain {
         strip: T1,
         db: Some(-3.0),
         commit: true,
-    });
+    }));
     assert_eq!(fader_of(&r.doc()), Made::AiEdited);
     r.cmd(Command::Undo);
     r.cmd(Command::Undo);
@@ -509,11 +511,11 @@ fn a_step_makes_the_proposals_stale_and_undo_makes_them_usable_again() {
     assert_ne!(r.told, home);
 
     // A step by the person, made while the proposal is heard.
-    r.cmd(Command::SetGain {
+    r.cmd(Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Track { id: 3 },
         db: Some(-4.0),
         commit: true,
-    });
+    }));
     let view = r.proposals().expect("it still waits");
     assert!(view.stale);
     assert_eq!(view.heard, None);
@@ -556,11 +558,11 @@ fn a_step_makes_the_proposals_stale_and_undo_makes_them_usable_again() {
 fn a_proposal_made_from_another_place_of_the_history_drops_the_old_ones() {
     let mut r = rig();
     let old = r.propose(vec![fader(T1, -3.0)]);
-    r.cmd(Command::SetGain {
+    r.cmd(Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Track { id: 3 },
         db: Some(-4.0),
         commit: true,
-    });
+    }));
     let new = r.propose(vec![fader(T1, -6.0)]);
     let view = r.proposals().unwrap();
     assert!(!view.stale);
@@ -648,9 +650,9 @@ fn another_listen_only_state_takes_the_place_of_the_proposal() {
         proposal: id,
         parts: vec![0, 3],
     });
-    r.cmd(Command::CompareInsert {
+    r.cmd(Command::Effects(EffectsCommand::CompareInsert {
         insert: meloet_protocol::InsertRef { strip: T1, slot: 0 },
-    });
+    }));
     assert!(matches!(
         r.m.play().listening(),
         Some(Listening::Compare(_))
@@ -704,7 +706,9 @@ fn the_two_are_measured_by_rendering_the_song_and_what_is_heard() {
     assert_eq!(r.m.play().listen_now().trim, None);
     r.cmd(Command::HearProposalSong);
     assert_eq!(r.m.play().listen_now().trim, Some(Gain::from_db(-4.5)));
-    r.cmd(Command::SetListenMixMatch { on: false });
+    r.cmd(Command::Mixer(MixerCommand::SetListenMixMatch {
+        on: false,
+    }));
     assert_eq!(r.m.play().listen_now().trim, None);
 
     // Parts that cannot be heard: nothing to measure.

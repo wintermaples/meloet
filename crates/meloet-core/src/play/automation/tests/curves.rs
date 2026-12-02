@@ -2,7 +2,8 @@
 
 use meloet_model::{Curve, CurveKind, StepKind, TrackId};
 use meloet_protocol::{
-    AutoCurve, AutoShape, Command, CurveKind as Kind, IndexRange, LaneCurve, LanePoints, StepName,
+    AutoCurve, AutoShape, AutomationCommand, Command, CurveKind as Kind, IndexRange, LaneCurve,
+    LanePoints, MixerCommand, StepName,
 };
 use meloet_songfile::ReadError;
 
@@ -19,20 +20,20 @@ fn with_points(at: &[(u64, f32)]) -> Model {
     let home = meloet_protocol::LaneHome::Track { track: 1 };
     cmd(
         &mut m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home,
             target: VOLUME,
-        },
+        }),
     );
     for &(tick, value) in at {
         let lane = lane_id(&m, VOLUME);
         cmd(
             &mut m,
-            Command::AddAutoPoint {
+            Command::Automation(AutomationCommand::AddAutoPoint {
                 lane,
                 tick,
                 value: Some(value),
-            },
+            }),
         );
     }
     m
@@ -45,11 +46,11 @@ fn curves(m: &Model) -> Vec<LaneCurve> {
 }
 
 fn bend(lane: u32, point: u32, kind: Kind, amount: f32) -> Command {
-    Command::SetAutoCurve {
+    Command::Automation(AutomationCommand::SetAutoCurve {
         lane,
         point,
         curve: AutoCurve { kind, amount },
-    }
+    })
 }
 
 /// The curves of track 1's lane each time the engine is told of its lanes.
@@ -71,10 +72,10 @@ fn bending_a_line_is_one_step_the_screen_and_the_engine_get() {
     let old = lane_id(m, VOLUME);
     cmd(
         m,
-        Command::SelectAutoPoints {
+        Command::Automation(AutomationCommand::SelectAutoPoints {
             lane: old,
             points: vec![2],
-        },
+        }),
     );
     let effects = cmd(m, bend(old, 0, Kind::S, 0.5));
     assert_eq!(steps(m).len(), before + 1);
@@ -133,22 +134,24 @@ fn a_shape_is_one_step_and_its_points_are_selected() {
     let m = &mut with_points(&[]);
     cmd(
         m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: super::T1,
             db: Some(0.0),
             commit: true,
-        },
+        }),
     );
     let before = steps(m).len();
     let old = lane_id(m, VOLUME);
-    let shape = |lane, shape, rate| Command::InsertAutoShape {
-        lane,
-        shape,
-        start: BAR,
-        end: 2 * BAR,
-        rate,
-        from: 0.25,
-        to: 0.75,
+    let shape = |lane, shape, rate| {
+        Command::Automation(AutomationCommand::InsertAutoShape {
+            lane,
+            shape,
+            start: BAR,
+            end: 2 * BAR,
+            rate,
+            from: 0.25,
+            to: 0.75,
+        })
     };
     cmd(m, shape(old, AutoShape::Saw, 2 * Q));
     assert_eq!(steps(m).len(), before + 1);
@@ -206,12 +209,12 @@ fn scaling_points_is_one_step_and_keeps_them_selected() {
     let old = lane_id(m, VOLUME);
     cmd(
         m,
-        Command::ScaleAutoPoints {
+        Command::Automation(AutomationCommand::ScaleAutoPoints {
             lane: old,
             points: vec![2, 0, 1],
             pivot: 0.2,
             factor: 0.5,
-        },
+        }),
     );
     assert_eq!(steps(m).len(), before + 1);
     assert_eq!(

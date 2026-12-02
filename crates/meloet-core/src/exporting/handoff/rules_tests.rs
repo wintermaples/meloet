@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use meloet_protocol::{
-    Command, ExportChange, ExportCheck, ExportFailure, ExportFormat, ExportRange, ExportReplace,
-    ExportRunView,
+    Command, ExportChange, ExportCheck, ExportCommand, ExportFailure, ExportFormat, ExportRange,
+    ExportReplace, ExportRunView,
 };
 
 use crate::exporting::{ExportAsk, ExportDirs, ExportJob, ExportNews};
@@ -35,7 +35,7 @@ fn news(m: &mut Model, news: ExportNews) -> Vec<ExportAsk> {
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {
-    cmd(m, Command::SetExport { change })
+    cmd(m, Command::Export(ExportCommand::SetExport { change }))
 }
 
 fn done(job: u64) -> ExportNews {
@@ -81,17 +81,17 @@ fn the_job(asks: &[ExportAsk]) -> &ExportJob {
 fn the_menu_opens_the_dialog_for_a_new_folder_of_every_track() {
     let mut m = song();
     // The format chosen for the other ranges stays theirs.
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     set(
         &mut m,
         ExportChange::Format {
             format: ExportFormat::Mp3,
         },
     );
-    cmd(&mut m, Command::CloseExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
     let undo = m.view().song.undo_count;
 
-    let asked = cmd(&mut m, Command::OpenHandoff);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::OpenHandoff));
     let job = the_job(&asked);
     assert!(job.per_track);
     assert_eq!(job.span.start(), 0);
@@ -131,7 +131,7 @@ fn the_menu_opens_the_dialog_for_a_new_folder_of_every_track() {
 
     news(&mut m, done(id));
     assert!(m.view().export.dialog.unwrap().can_export);
-    let asked = cmd(&mut m, Command::StartExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::FinishInFolder { job, target, out }] = &asked[..] else {
         panic!("{asked:?}");
     };
@@ -178,7 +178,10 @@ fn the_menu_opens_the_dialog_for_a_new_folder_of_every_track() {
         ("はじめての曲（渡す用）", 7, "~/音楽/はじめての曲（渡す用）")
     );
     assert!(wave.is_empty() && midi_tracks.is_none());
-    let shown = effects(&mut m, Input::Command(Command::ShowExported));
+    let shown = effects(
+        &mut m,
+        Input::Command(Command::Export(ExportCommand::ShowExported)),
+    );
     assert!(shown.contains(&Effect::ShowFile(PathBuf::from(FOLDER))));
     // Nothing of it is a step.
     assert_eq!(m.view().song.undo_count, undo);
@@ -187,10 +190,10 @@ fn the_menu_opens_the_dialog_for_a_new_folder_of_every_track() {
 #[test]
 fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
     let mut m = song();
-    let id = the_job(&cmd(&mut m, Command::OpenHandoff)).id;
+    let id = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenHandoff))).id;
     news(&mut m, done(id));
     assert_eq!(
-        cmd(&mut m, Command::ChooseExportPlace),
+        cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace)),
         [ExportAsk::PickPlace {
             folder: Some(PathBuf::from("/home/me/音楽")),
             name: "はじめての曲（渡す用）".into(),
@@ -205,7 +208,7 @@ fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
 
     // An empty folder is taken as it is.
     std::fs::create_dir(&folder).unwrap();
-    let asked = cmd(&mut m, Command::StartExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     assert!(
         matches!(&asked[..], [ExportAsk::FinishInFolder { .. }]),
         "{asked:?}"
@@ -220,9 +223,9 @@ fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
 
     // One with something in it is asked about first, then written into.
     std::fs::write(folder.join("mine.txt"), "mine").unwrap();
-    let id = the_job(&cmd(&mut m, Command::OpenHandoff)).id;
+    let id = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenHandoff))).id;
     news(&mut m, done(id));
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(
         m.view().export.dialog.unwrap().replace,
         Some(ExportReplace {
@@ -230,7 +233,7 @@ fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
             file: "ミックス用".into()
         })
     );
-    let asked = cmd(&mut m, Command::StartExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::FinishInFolder { out, .. }] = &asked[..] else {
         panic!("{asked:?}");
     };
@@ -240,7 +243,7 @@ fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
 #[test]
 fn a_disk_without_room_fails_the_check() {
     let mut m = song();
-    let id = the_job(&cmd(&mut m, Command::OpenHandoff)).id;
+    let id = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenHandoff))).id;
     news(
         &mut m,
         ExportNews::Failed {
@@ -261,10 +264,10 @@ fn a_disk_without_room_fails_the_check() {
 #[test]
 fn a_package_that_came_after_the_cancel_is_taken_away_with_its_folders() {
     let mut m = song();
-    let id = the_job(&cmd(&mut m, Command::OpenHandoff)).id;
+    let id = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenHandoff))).id;
     news(&mut m, done(id));
-    cmd(&mut m, Command::StartExport);
-    cmd(&mut m, Command::CancelExport);
+    cmd(&mut m, Command::Export(ExportCommand::StartExport));
+    cmd(&mut m, Command::Export(ExportCommand::CancelExport));
     let folder = PathBuf::from(FOLDER);
     let files = vec![
         folder.join("a.csv"),

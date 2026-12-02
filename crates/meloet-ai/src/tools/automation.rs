@@ -2,7 +2,7 @@
 
 use meloet_core::ai::AiSong;
 use meloet_model::{AutoPoint, AutoTarget, Bus, Gain, Pan, StripId, TempoMap};
-use meloet_protocol::{AutoTarget as ScreenTarget, Command, LaneHome, SendBus};
+use meloet_protocol::{AutoTarget as ScreenTarget, AutomationCommand, Command, LaneHome, SendBus};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -301,7 +301,12 @@ impl Tools {
             return Ok(self.no_change().await);
         }
         let home = LaneHome::Track { track };
-        Ok(self.screen(Command::AddLane { home, target }).await)
+        Ok(self
+            .screen(Command::Automation(AutomationCommand::AddLane {
+                home,
+                target,
+            }))
+            .await)
     }
 
     /// Deletes an automation lane with its points, as one undo step.
@@ -320,7 +325,12 @@ impl Tools {
         let read = check!(self.read().await);
         let (track, _, target) = check!(target_of(&read, a.track, a.target, a.slot, a.param));
         let home = LaneHome::Track { track };
-        Ok(self.screen(Command::DeleteLane { home, target }).await)
+        Ok(self
+            .screen(Command::Automation(AutomationCommand::DeleteLane {
+                home,
+                target,
+            }))
+            .await)
     }
 
     /// Writes points into a lane (add it first with add_lane), as one undo step.

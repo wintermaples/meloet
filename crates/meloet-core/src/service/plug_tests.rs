@@ -16,6 +16,8 @@ use meloet_protocol::{
 
 use super::*;
 use crate::plugins::hosts::{ProcessInfo, wait};
+use meloet_protocol::EffectsCommand;
+use meloet_protocol::PluginsCommand;
 use plughost::wait_for;
 
 pub(super) const PATIENCE: Duration = Duration::from_secs(60);
@@ -241,7 +243,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     );
 
     // "もう一度読みこむ": a new process, with what was remembered of it.
-    core.send(Command::ReloadPlugin { slot });
+    core.send(Command::Plugins(PluginsCommand::ReloadPlugin { slot }));
     state_when(&core, "loaded again", |s| {
         plugin_of(s, 1) == Some(PluginState::Ready)
     });
@@ -257,7 +259,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     state_when(&core, "stopped again", |s| {
         plugin_of(s, 1) == Some(PluginState::Stopped)
     });
-    core.send(Command::RemovePlugin { slot });
+    core.send(Command::Plugins(PluginsCommand::RemovePlugin { slot }));
     let state = core.snapshot().state;
     assert_eq!(state.song.tracks[1].instrument(), InstrumentKind::Sine);
     assert_eq!(state.song.tracks[1].name, "Fake Sine", "the name stays");
@@ -269,7 +271,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
 
     // The effect is taken out: its process ends, the sine's stays.
     let insert = InsertRef { strip, slot: 3 };
-    core.send(Command::RemoveEffect { insert });
+    core.send(Command::Effects(EffectsCommand::RemoveEffect { insert }));
     wait_for(PATIENCE, || (core.processes().len() == 1).then_some(()))
         .unwrap_or_else(|| panic!("{:?}", core.processes()));
     let left: Vec<u32> = core.processes().iter().map(|p| p.pid).collect();

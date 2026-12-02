@@ -11,8 +11,8 @@ use meloet_model::{
     TrackColor, TrackId, edit, mixer,
 };
 use meloet_protocol::{
-    AutoTarget as TargetView, Command, LaneRef, PluginState, SoundView, StatusMessage,
-    TrackKindView,
+    AutoTarget as TargetView, AutomationCommand, Command, LaneRef, MixerCommand, PluginState,
+    SoundView, StatusMessage, TrackKindView,
 };
 
 use crate::catalog::tests::{COMP_LV2, SURGE_VST3};
@@ -111,11 +111,11 @@ fn a_copy_is_one_step_right_below_the_track_and_selected() {
     };
     cmd(
         m,
-        Command::FoldLane {
+        Command::Automation(AutomationCommand::FoldLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: on_reverb,
             folded: true,
-        },
+        }),
     );
     cmd(
         m,
@@ -411,11 +411,11 @@ fn a_plugin_with_no_answer_gives_the_copy_the_state_of_the_song() {
 fn a_step_taken_back_while_the_states_are_asked_for_leaves_no_copy() {
     let mut m = rigged();
     let surge = surge_loaded(&mut m);
-    let fader = Command::SetGain {
+    let fader = Command::Mixer(MixerCommand::SetGain {
         strip: meloet_protocol::StripRef::Track { id: 1 },
         db: Some(-3.0),
         commit: true,
-    };
+    });
     cmd(&mut m, fader);
     let serial = copy_asks(&cmd(&mut m, Command::DuplicateTrack { track: 2 }))[0].1;
     cmd(&mut m, Command::Undo);
@@ -470,7 +470,7 @@ fn the_copy_of_a_vocal_track_has_its_input_and_neither_its_solo_nor_its_monitor(
         },
     );
     cmd(m, Command::ToggleMonitor { track: vocal });
-    cmd(m, Command::ToggleSolo { track: vocal });
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: vocal }));
     // Its ● off: the copy has it all the same, as the track that is selected (spec 3, 24-C).
     cmd(m, Command::ToggleVocalArm { track: vocal });
 

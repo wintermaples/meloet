@@ -7,7 +7,7 @@ use common::*;
 
 use std::path::PathBuf;
 
-use meloet_protocol::Command;
+use meloet_protocol::{Command, MixerCommand};
 use serde_json::{Value, json};
 
 fn note(at: &str, key: u32) -> Value {
@@ -74,11 +74,11 @@ fn the_record_tells_what_the_tools_and_the_person_made() {
     assert!(note_en.contains("Performance: AI helped (of 4 notes, 3 written by AI)."));
 
     // The person moves the fader: the value is both's.
-    r.core.send(Command::SetGain {
+    r.core.send(Command::Mixer(MixerCommand::SetGain {
         strip: meloet_protocol::StripRef::Track { id: 1 },
         db: Some(-7.0),
         commit: true,
-    });
+    }));
     let before = steps(&r);
     wait_for("the person's fader", || {
         let read = r.core.ai_song().unwrap();

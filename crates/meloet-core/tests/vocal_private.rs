@@ -20,7 +20,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions};
-use meloet_protocol::{AppState, Command, RecoveryView, Telemetry, TrackKindView, TransportState};
+use meloet_protocol::{
+    AppState, Command, RecoveryView, Telemetry, TimelineCommand, TrackKindView, TransportState,
+};
 use record_timing::wait_for;
 
 const RATE: f64 = 48_000.0;
@@ -151,7 +153,7 @@ fn record_the_metronome(root: &Path, buffer: u32, bits: u8) -> Run {
         Some(buffer),
         "the private daemon gives what is asked"
     );
-    core.send(Command::SetTempo { bpm: 120.0 });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
     core.send(Command::AddVocalTrack);
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open

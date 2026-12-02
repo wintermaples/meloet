@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use meloet_model::TrackColor;
 use meloet_protocol::{
-    AutoTarget, Command, HeardPieceView, LaneHome, SectionJumpView, StatusMessage, StepName,
-    StepWhat, TransportState,
+    AutoTarget, AutomationCommand, Command, HeardPieceView, LaneHome, SectionJumpView,
+    StatusMessage, StepName, StepWhat, TimelineCommand, TransportState,
 };
 
 use crate::feed::EngineOp;
@@ -20,13 +20,13 @@ const BAR: u64 = 4 * Q;
 fn mark(m: &mut Model, tick: u64, name: &str) -> u32 {
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: name.into(),
             tick: Some(tick),
-        },
+        }),
     );
     let id = m.view().timeline.renaming.unwrap();
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     id
 }
 
@@ -47,18 +47,24 @@ fn song() -> (Model, [u32; 3]) {
     ];
     let home = LaneHome::Track { track: 1 };
     let target = AutoTarget::Volume;
-    cmd(&mut m, Command::AddLane { home, target });
+    cmd(
+        &mut m,
+        Command::Automation(AutomationCommand::AddLane { home, target }),
+    );
     for (tick, value) in [(0, 0.9), (6 * BAR, 0.3)] {
         let lane = m.view().song.tracks[0].lanes[0].lane_id;
         let value = Some(value);
-        cmd(&mut m, Command::AddAutoPoint { lane, tick, value });
+        cmd(
+            &mut m,
+            Command::Automation(AutomationCommand::AddAutoPoint { lane, tick, value }),
+        );
     }
     cmd(
         &mut m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 4 * BAR,
             bpm: 120.0,
-        },
+        }),
     );
     cmd(&mut m, Command::Locate { tick: BAR });
     (m, ids)
@@ -158,11 +164,11 @@ fn the_lane_has_a_box_for_each_section() {
     let before = steps(&m);
     cmd(
         &mut m,
-        Command::MoveSection {
+        Command::Timeline(TimelineCommand::MoveSection {
             marker: a,
             before: None,
             copy: false,
-        },
+        }),
     );
     assert_eq!(steps(&m), before);
 }
@@ -173,11 +179,11 @@ fn a_box_dragged_moves_all_it_holds_as_one_step() {
     let before = (m.play().song().doc.clone(), steps(&m));
     let o = cmd(
         &mut m,
-        Command::MoveSection {
+        Command::Timeline(TimelineCommand::MoveSection {
             marker: c,
             before: Some(a),
             copy: false,
-        },
+        }),
     );
     assert_eq!(steps(&m), before.1 + 1);
     assert_eq!(
@@ -225,11 +231,11 @@ fn a_box_dragged_moves_all_it_holds_as_one_step() {
     // With Alt: a copy, after the last box.
     cmd(
         &mut m,
-        Command::MoveSection {
+        Command::Timeline(TimelineCommand::MoveSection {
             marker: b,
             before: None,
             copy: true,
-        },
+        }),
     );
     assert_eq!(steps(&m), before.1 + 1);
     let names: Vec<String> = boxes(&m).into_iter().map(|x| x.0).collect();
@@ -244,11 +250,11 @@ fn a_box_dragged_moves_all_it_holds_as_one_step() {
     for before_box in [Some(c), None] {
         cmd(
             &mut m,
-            Command::MoveSection {
+            Command::Timeline(TimelineCommand::MoveSection {
                 marker: c,
                 before: before_box,
                 copy: false,
-            },
+            }),
         );
         assert_eq!(steps(&m), before.1);
     }
@@ -260,9 +266,9 @@ fn another_order_is_one_step_and_a_box_has_a_color() {
     let before = steps(&m);
     cmd(
         &mut m,
-        Command::ReorderSections {
+        Command::Timeline(TimelineCommand::ReorderSections {
             order: vec![b, c, b, c, c],
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 1);
     let names: Vec<String> = boxes(&m).into_iter().map(|x| x.0).collect();
@@ -278,16 +284,19 @@ fn another_order_is_one_step_and_a_box_has_a_color() {
     assert_eq!(boxes(&m).len(), 3);
     // The order the song has, and none: no step.
     for order in [vec![a, b, c], vec![], vec![a, 9_999]] {
-        cmd(&mut m, Command::ReorderSections { order });
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::ReorderSections { order }),
+        );
         assert_eq!(steps(&m), before);
     }
 
     cmd(
         &mut m,
-        Command::SetSectionColor {
+        Command::Timeline(TimelineCommand::SetSectionColor {
             marker: c,
             color: Some(3),
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 1);
     assert_eq!(m.view().timeline.sections.boxes[2].color, Some(3));
@@ -300,7 +309,10 @@ fn another_order_is_one_step_and_a_box_has_a_color() {
         }
     );
     for color in [Some(3), Some(0), Some(6)] {
-        cmd(&mut m, Command::SetSectionColor { marker: c, color });
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::SetSectionColor { marker: c, color }),
+        );
         assert_eq!(steps(&m), before + 1);
     }
     // The color is in the song's file, and left out where there is none.
@@ -319,10 +331,10 @@ fn another_order_is_one_step_and_a_box_has_a_color() {
     assert_eq!(read.doc.markers[2].color, None);
     cmd(
         &mut m,
-        Command::SetSectionColor {
+        Command::Timeline(TimelineCommand::SetSectionColor {
             marker: c,
             color: None,
-        },
+        }),
     );
     assert_eq!(m.view().timeline.sections.boxes[2].color, None);
 }
@@ -338,10 +350,10 @@ fn another_order_is_heard_and_the_song_stays_as_it_is() {
     let order = vec![c, a, c];
     let o = cmd(
         &mut m,
-        Command::HearSections {
+        Command::Timeline(TimelineCommand::HearSections {
             order: order.clone(),
             from: 1,
-        },
+        }),
     );
     told.take(&o);
     // Nothing of the song changed, and nothing is a step.
@@ -399,7 +411,10 @@ fn another_order_is_heard_and_the_song_stays_as_it_is() {
     assert_eq!((steps(&m), m.view().song.serial), before);
 
     // What was heard is what 「この順にする」 makes.
-    cmd(&mut m, Command::ReorderSections { order });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::ReorderSections { order }),
+    );
     let made = Told::of(&mut m);
     assert_eq!(told, made);
     assert_ne!(told, home);
@@ -408,24 +423,26 @@ fn another_order_is_heard_and_the_song_stays_as_it_is() {
 #[test]
 fn a_step_and_undo_end_what_is_heard_and_the_engine_has_the_song() {
     for change in [
-        Command::SetTempo { bpm: 90.0 },
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
         Command::Undo,
-        Command::ReorderSections { order: vec![2, 1] },
-        Command::EndHearSections,
+        Command::Timeline(TimelineCommand::ReorderSections { order: vec![2, 1] }),
+        Command::Timeline(TimelineCommand::EndHearSections),
     ] {
         let (mut m, [a, b, c]) = song();
         let mut told = Told::of(&mut m);
         let change = match change {
-            Command::ReorderSections { .. } => Command::ReorderSections { order: vec![b, a] },
+            Command::Timeline(TimelineCommand::ReorderSections { .. }) => {
+                Command::Timeline(TimelineCommand::ReorderSections { order: vec![b, a] })
+            }
             other => other,
         };
         let what = format!("{change:?}");
         let o = cmd(
             &mut m,
-            Command::HearSections {
+            Command::Timeline(TimelineCommand::HearSections {
                 order: vec![c, b, a],
                 from: 0,
-            },
+            }),
         );
         told.take(&o);
         hear(&mut m, 300, BAR as f64, TransportState::Playing, 0);
@@ -451,7 +468,10 @@ fn another_order_heard_again_takes_the_place_of_the_first() {
     let home = Told::of(&mut m);
     let mut told = home.clone();
     for order in [vec![c, b, a], vec![b, b], vec![a, b, c]] {
-        let o = cmd(&mut m, Command::HearSections { order, from: 0 });
+        let o = cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::HearSections { order, from: 0 }),
+        );
         told.take(&o);
         assert_eq!(m.view().transport.state, TransportState::Playing);
         hear(&mut m, 300, Q as f64, TransportState::Playing, 0);
@@ -460,11 +480,14 @@ fn another_order_heard_again_takes_the_place_of_the_first() {
     assert_eq!(told, home);
     assert!(m.view().timeline.sections.heard.is_some());
     // Where the song was before the first one.
-    let o = cmd(&mut m, Command::EndHearSections);
+    let o = cmd(&mut m, Command::Timeline(TimelineCommand::EndHearSections));
     assert!(engine_ops(&o).contains(&EngineOp::Locate { tick: BAR }));
     // Not while recording, and not an order that is none.
     for order in [vec![], vec![9_999]] {
-        cmd(&mut m, Command::HearSections { order, from: 0 });
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::HearSections { order, from: 0 }),
+        );
         assert_eq!(m.view().timeline.sections.heard, None);
         assert_eq!(m.view().transport.state, TransportState::Stopped);
     }
@@ -477,10 +500,10 @@ fn another_listen_only_state_ends_it_at_the_next_input() {
     let mut told = home.clone();
     let o = cmd(
         &mut m,
-        Command::HearSections {
+        Command::Timeline(TimelineCommand::HearSections {
             order: vec![c, a],
             from: 0,
-        },
+        }),
     );
     told.take(&o);
     m.play_mut().end_listening();
@@ -495,7 +518,10 @@ fn another_listen_only_state_ends_it_at_the_next_input() {
 fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
     let (mut m, [a, b, c]) = song();
     // Stopped: the position goes there at once.
-    let o = cmd(&mut m, Command::JumpToSection { marker: c });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: c }),
+    );
     assert_eq!(engine_ops(&o), [EngineOp::Locate { tick: 4 * BAR }]);
     assert_eq!(m.view().transport.position, 4 * BAR);
     assert_eq!(m.view().timeline.sections.jump, None);
@@ -503,7 +529,10 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
     cmd(&mut m, Command::Locate { tick: 0 });
     cmd(&mut m, Command::PlayStop);
     hear(&mut m, 1_000, (BAR + Q) as f64, TransportState::Playing, 0);
-    let o = cmd(&mut m, Command::JumpToSection { marker: c });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: c }),
+    );
     assert_eq!(
         engine_ops(&o),
         [EngineOp::JumpAt {
@@ -518,7 +547,10 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
     assert_eq!(m.view().timeline.sections.jump, jump);
     assert_eq!(steps(&m), m.view().song.undo_count);
     // Another box takes its place.
-    let o = cmd(&mut m, Command::JumpToSection { marker: a });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: a }),
+    );
     assert_eq!(engine_ops(&o), [EngineOp::JumpAt { at: 2 * BAR, to: 0 }]);
     hear(
         &mut m,
@@ -541,7 +573,10 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
         TransportState::Playing,
         0,
     );
-    let o = cmd(&mut m, Command::JumpToSection { marker: b });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: b }),
+    );
     assert_eq!(
         engine_ops(&o),
         [EngineOp::JumpAt {
@@ -567,7 +602,10 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
         },
     );
     hear(&mut m, 6_000, Q as f64, TransportState::Playing, 0);
-    let o = cmd(&mut m, Command::JumpToSection { marker: c });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: c }),
+    );
     assert_eq!(
         engine_ops(&o),
         [EngineOp::JumpAt {
@@ -579,19 +617,25 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
     cmd(&mut m, Command::Locate { tick: 2 * Q });
     assert_eq!(m.view().timeline.sections.jump, None);
     hear(&mut m, 7_000, (2 * Q) as f64, TransportState::Playing, 0);
-    cmd(&mut m, Command::JumpToSection { marker: c });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: c }),
+    );
     assert!(m.view().timeline.sections.jump.is_some());
     cmd(&mut m, Command::PlayStop);
     assert_eq!(m.view().timeline.sections.jump, None);
     // While another order is heard a box does nothing.
     cmd(
         &mut m,
-        Command::HearSections {
+        Command::Timeline(TimelineCommand::HearSections {
             order: vec![c, a],
             from: 0,
-        },
+        }),
     );
-    let o = cmd(&mut m, Command::JumpToSection { marker: a });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::JumpToSection { marker: a }),
+    );
     assert!(engine_ops(&o).is_empty());
     assert_eq!(status_of(&m), None);
 }
@@ -609,7 +653,10 @@ fn the_position_moved_and_a_recording_asked_for_end_what_is_heard_first() {
         let home = Told::of(&mut m);
         let mut told = home.clone();
         let order = vec![c, a];
-        let o = cmd(&mut m, Command::HearSections { order, from: 0 });
+        let o = cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::HearSections { order, from: 0 }),
+        );
         told.take(&o);
         hear(&mut m, 300, (BAR + Q) as f64, TransportState::Playing, 0);
         let o = cmd(&mut m, change);

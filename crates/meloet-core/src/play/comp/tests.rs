@@ -6,6 +6,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     Command, CompPiece, SelectMode, SelectedParams, StepName, StretchChange, TickSpan,
+    TimelineCommand,
 };
 
 use super::super::tests::{cmd, ready};
@@ -290,20 +291,23 @@ fn sections_cut_the_comp() {
     let mark = |m: &mut Model, tick: u64, name: &str| {
         cmd(
             m,
-            Command::AddMarker {
+            Command::Timeline(TimelineCommand::AddMarker {
                 name: name.into(),
                 tick: Some(tick),
-            },
+            }),
         );
         let id = m.view().timeline.renaming.unwrap();
-        cmd(m, Command::CloseMarkerName);
+        cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
         id
     };
     let a = mark(m, 2 * BAR, "A");
     mark(m, 3 * BAR, "B");
 
     // A bar of space at bar 2, in the middle of the second piece.
-    cmd(m, Command::InsertSpace { marker: a, bars: 1 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::InsertSpace { marker: a, bars: 1 }),
+    );
     assert_eq!(
         comps(m),
         [
@@ -315,7 +319,10 @@ fn sections_cut_the_comp() {
     assert_eq!(comps(m), [(0, 4 * BAR, THREE.to_vec())]);
 
     // The section of bar 2 goes: the rest closes up, each part with its pieces.
-    cmd(m, Command::DeleteSection { marker: a });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::DeleteSection { marker: a }),
+    );
     assert_eq!(
         comps(m),
         [
@@ -326,7 +333,10 @@ fn sections_cut_the_comp() {
     cmd(m, Command::Undo);
 
     // The section is played twice: the copy has the pieces of the section.
-    cmd(m, Command::DuplicateSection { marker: a });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: a }),
+    );
     assert_eq!(
         comps(m),
         [

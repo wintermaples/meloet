@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use meloet_core::{Core, CoreOptions};
 use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, MidiOptions, monotonic_us};
-use meloet_protocol::{AppState, Command, TakeNotes, TransportState};
+use meloet_protocol::{AppState, Command, TakeNotes, TimelineCommand, TransportState};
 use record_timing::{reading, wait_for, wait_until};
 
 const BPM: f64 = 120.0;
@@ -131,7 +131,7 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
         assert_eq!(keys_in.from.as_ref(), Some(id));
     }
     core.send(Command::GoToStart);
-    core.send(Command::SetTempo { bpm: BPM });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: BPM }));
     let map = record_timing::map_of(&core.snapshot().state.timeline);
     let steps = core.snapshot().state.song.undo_count;
 

@@ -23,7 +23,7 @@ then: boolean,
 lost: number, 
 /**
  * The two at the same loudness, as for a mix heard (`MixListenView::level`;
- * `Command::SetListenMixMatch` and `MeasureListenMix` set it here too). `louder_db`: the
+ * `MixerCommand::SetListenMixMatch` and `MeasureListenMix` set it here too). `louder_db`: the
  * proposal against the song.
  */
 level: MixLevelView, };

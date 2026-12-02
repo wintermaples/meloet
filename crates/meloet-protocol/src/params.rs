@@ -43,7 +43,7 @@ pub struct WindowsView {
 
 /// A row of the list above 「窓 N」: the mark, `name`, and where the plugin sits, which the
 /// screen names from `slot` ("1 ピアノ ・ 音源", "A リバーブ ・ インサート 1"). A click on the row
-/// is `Command::OpenPluginWindow` with `slot`.
+/// is `PluginsCommand::OpenPluginWindow` with `slot`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -103,7 +103,7 @@ pub struct SelectedPlugin {
     /// How many parameters the table has ("Surge XT 774" on the folded panel), not counting
     /// `ParamTable::keyboard_knobs`; 0 with no table.
     pub count: u32,
-    /// The chosen row, by `ParamRow::id` (`Command::SelectParam`).
+    /// The chosen row, by `ParamRow::id` (`EffectsCommand::SelectParam`).
     pub row: Option<u32>,
     /// The parameters an automation lane writes, by `ParamRow::id`, in the order of the
     /// table: the group 「オートメーションに書いている」 at the top of the list. Empty until
@@ -192,8 +192,8 @@ pub enum ParamKind {
 /// Values of the table the panel shows that changed, on the messages Channel: at most 30
 /// messages a second, each with only the parameters that changed since the one before, and
 /// only for the table of `ParamsView::selected`. Whatever moved them: the plugin's window,
-/// `Command::SetPluginParam` (also with `commit: false`, so that the text of a dragged
-/// value follows), `Command::TypeParam`, the plugin itself.
+/// `EffectsCommand::SetPluginParam` (also with `commit: false`, so that the text of a dragged
+/// value follows), `EffectsCommand::TypeParam`, the plugin itself.
 ///
 /// `seq` goes up by one with every message of a table, from `ParamTable::seq`. The screen
 /// drops messages of another table and those not above the `seq` it has, and fetches the
@@ -218,7 +218,7 @@ pub struct ParamValue {
     pub text: Option<String>,
 }
 
-/// A parameter a value is typed into (`Command::TypeParam`).
+/// A parameter a value is typed into (`EffectsCommand::TypeParam`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -227,13 +227,13 @@ pub struct ParamValue {
     rename_all_fields = "camelCase"
 )]
 pub enum ParamRef {
-    /// As `Command::SetParam` names it.
+    /// As `EffectsCommand::SetParam` names it.
     Builtin {
         insert: InsertRef,
         effect: EffectKind,
         param: u32,
     },
-    /// As `Command::SetPluginParam` names it.
+    /// As `EffectsCommand::SetPluginParam` names it.
     Plugin {
         slot: PluginSlotRef,
         table: u32,

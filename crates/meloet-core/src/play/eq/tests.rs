@@ -3,7 +3,8 @@
 
 use meloet_model::effects::eq4;
 use meloet_protocol::{
-    Band, Command, EffectKind, InsertRef, SelectedParams, ShelfMode, StepName, StripRef,
+    Band, Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, SelectedParams, ShelfMode,
+    StepName, StripRef,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -58,14 +59,14 @@ fn values(m: &Model) -> Vec<f32> {
 }
 
 fn band(insert: InsertRef, band: u8, freq: f32, gain: f32, width: f32, commit: bool) -> Command {
-    Command::SetEqBand {
+    Command::Effects(EffectsCommand::SetEqBand {
         insert,
         band,
         freq,
         gain,
         width,
         commit,
-    }
+    })
 }
 
 fn watched(ops: &[EngineOp]) -> Option<Option<(StripSeat, usize)>> {
@@ -87,9 +88,9 @@ fn a_band_dragged_is_heard_and_is_one_step_when_let_go() {
     go(
         m,
         e,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 0)),
-        },
+        }),
     );
     let steps = m.view().history.total;
     let before = values(m);
@@ -115,7 +116,7 @@ fn a_band_dragged_is_heard_and_is_one_step_when_let_go() {
 
     // Esc during a drag: the sound is the song's again.
     go(m, e, band(at(T1, 0), 1, 300.0, 6.0, 1.0, false));
-    go(m, e, Command::CancelMixPreview);
+    go(m, e, Command::Mixer(MixerCommand::CancelMixPreview));
     assert!(m.play().mix_previews().is_empty());
     assert_eq!(values(m), v);
 
@@ -135,13 +136,15 @@ fn bands_5_to_8_come_and_go_and_the_new_one_is_chosen() {
     go(
         m,
         e,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 1)),
-        },
+        }),
     );
-    let add_band = |at: Option<[f32; 2]>| Command::AddEqBand {
-        insert: InsertRef { strip: T1, slot: 1 },
-        at,
+    let add_band = |at: Option<[f32; 2]>| {
+        Command::Effects(EffectsCommand::AddEqBand {
+            insert: InsertRef { strip: T1, slot: 1 },
+            at,
+        })
     };
     go(m, e, add_band(Some([300.0, 3.0])));
     let v = values(m);
@@ -161,20 +164,20 @@ fn bands_5_to_8_come_and_go_and_the_new_one_is_chosen() {
     go(
         m,
         e,
-        Command::RemoveEqBand {
+        Command::Effects(EffectsCommand::RemoveEqBand {
             insert: at(T1, 1),
             band: 6,
-        },
+        }),
     );
     assert_eq!(values(m)[eq4::extra(2, eq4::ON) as usize], 0.0);
     assert_eq!(newest_step(m), StepName::RemoveEqBand { band: 6 });
     go(
         m,
         e,
-        Command::RemoveEqBand {
+        Command::Effects(EffectsCommand::RemoveEqBand {
             insert: at(T1, 1),
             band: 1,
-        },
+        }),
     );
     assert_eq!(m.view().history.total, total + 1, "the first four stay");
 }
@@ -188,16 +191,16 @@ fn the_watched_slot_follows_the_panel_and_its_spectrum() {
     go(
         m,
         e,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 0)),
-        },
+        }),
     );
     let ops = go(
         m,
         e,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 2)),
-        },
+        }),
     );
     assert_eq!(m.view().workspace.layout.right_front, Some(Band::Params));
     let s = StripSeat::Track(0);
@@ -206,27 +209,27 @@ fn the_watched_slot_follows_the_panel_and_its_spectrum() {
     let ops = go(
         m,
         e,
-        Command::MoveInsert {
+        Command::Effects(EffectsCommand::MoveInsert {
             insert: at(T1, 2),
             to: 0,
-        },
+        }),
     );
     assert_eq!(watched(&ops), None);
     // Another effect in the panel: none.
     let ops = go(
         m,
         e,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 1)),
-        },
+        }),
     );
     assert_eq!(watched(&ops), Some(None));
     let ops = go(
         m,
         e,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 0)),
-        },
+        }),
     );
     assert_eq!(watched(&ops), Some(Some((s, 0))));
     // 「スペクトル」 off: none, and it is a setting.

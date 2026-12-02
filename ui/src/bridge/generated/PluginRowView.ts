@@ -9,7 +9,7 @@ import type { PluginKindView } from "./PluginKindView";
 export type PluginRowView = { name: string, vendor: string, kind: PluginKindView, 
 /**
  * The format the row uses, and what commands name the row by. Of `formats` it is the
- * one the person chose (`Command::UsePluginFormat`); else the one the song already
+ * one the person chose (`PluginsCommand::UsePluginFormat`); else the one the song already
  * uses, else the first that opens a window, else the first of VST3, LV2.
  */
 key: string, 

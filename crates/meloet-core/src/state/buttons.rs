@@ -3,7 +3,7 @@
 
 use meloet_midi::Button;
 use meloet_model::mixer::Gain;
-use meloet_protocol::{Command, StripRef};
+use meloet_protocol::{Command, MixerCommand, StripRef};
 
 use super::{Effect, Model};
 
@@ -115,11 +115,11 @@ impl Model {
         });
         let strip = StripRef::Track { id: track };
         self.command(
-            Command::SetGain {
+            Command::Mixer(MixerCommand::SetGain {
                 strip,
                 db,
                 commit: false,
-            },
+            }),
             effects,
         );
     }
@@ -135,11 +135,11 @@ impl Model {
         if let Some(p) = self.fader.pending.take() {
             let strip = StripRef::Track { id: p.track };
             self.command(
-                Command::SetGain {
+                Command::Mixer(MixerCommand::SetGain {
                     strip,
                     db: p.db,
                     commit: true,
-                },
+                }),
                 effects,
             );
         }

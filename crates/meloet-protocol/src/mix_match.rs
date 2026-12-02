@@ -79,7 +79,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, MixFrom, MixListenView};
+    use crate::{Command, MixFrom, MixListenView, MixerCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetListenMixMatch { on: false },
+            Command::Mixer(MixerCommand::SetListenMixMatch { on: false }),
             json!({"type": "setListenMixMatch", "on": false}),
         );
         for (over, json) in [
@@ -105,7 +105,7 @@ mod tests {
             (MixMatchOver::Song, json!({"kind": "song"})),
         ] {
             both_ways(
-                Command::MeasureListenMix { over },
+                Command::Mixer(MixerCommand::MeasureListenMix { over }),
                 json!({"type": "measureListenMix", "over": json}),
             );
         }

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 /// A knob, in the order of the rows. Its place in `ALL` is its `param`: in
-/// `Command::SelectParam`, and in `AutoTarget::Instrument` of a lane of a built-in sound.
+/// `EffectsCommand::SelectParam`, and in `AutoTarget::Instrument` of a lane of a built-in sound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +43,6 @@ pub struct SoundKnobsView {
     /// Whether each knob does something to this sound: a drum kit has only 「明るさ」 and
     /// 「のび」; the other rows are shown disabled.
     pub usable: [bool; 4],
-    /// The chosen row (`Command::SelectParam`), by its place in `SoundKnob::ALL`.
+    /// The chosen row (`EffectsCommand::SelectParam`), by its place in `SoundKnob::ALL`.
     pub row: Option<u32>,
 }

@@ -15,6 +15,6 @@ values: [number, number, number, number],
  */
 usable: [boolean, boolean, boolean, boolean], 
 /**
- * The chosen row (`Command::SelectParam`), by its place in `SoundKnob::ALL`.
+ * The chosen row (`EffectsCommand::SelectParam`), by its place in `SoundKnob::ALL`.
  */
 row: number | null, };

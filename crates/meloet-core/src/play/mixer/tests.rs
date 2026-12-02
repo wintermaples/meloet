@@ -2,9 +2,9 @@ use crate::seen::*;
 use meloet_model::effects::{EffectKind as ModelEffect, reverb};
 use meloet_model::{Bus, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
-    AutoTarget, Band, BarSpan, Command, EffectKind, EffectName, EffectRef, InsertRef, NamedInsert,
-    ParamEnd, ParamRef, SelectedParams, SendBus, ShelfMode, SongFile, SoundName, StatusMessage,
-    StripRef, TransportState,
+    AutoTarget, AutomationCommand, Band, BarSpan, Command, EffectKind, EffectName, EffectRef,
+    EffectsCommand, InsertRef, MixerCommand, NamedInsert, ParamEnd, ParamRef, SelectedParams,
+    SendBus, ShelfMode, SongFile, SoundName, StatusMessage, StripRef, TransportState,
 };
 
 use super::Preview;
@@ -21,17 +21,17 @@ fn at(strip: StripRef, slot: u8) -> InsertRef {
 }
 
 fn gain(strip: StripRef, db: Option<f32>, commit: bool) -> Command {
-    Command::SetGain { strip, db, commit }
+    Command::Mixer(MixerCommand::SetGain { strip, db, commit })
 }
 
 fn decay(value: f32, commit: bool) -> Command {
-    Command::SetParam {
+    Command::Effects(EffectsCommand::SetParam {
         insert: at(A, 0),
         effect: EffectKind::Reverb,
         param: reverb::DECAY,
         value,
         commit,
-    }
+    })
 }
 
 fn previews(m: &Model) -> Vec<Preview> {
@@ -89,22 +89,22 @@ fn esc_and_a_change_of_the_song_end_the_previews() {
     cmd(m, gain(T1, Some(-9.0), false));
     cmd(
         m,
-        Command::SetPan {
+        Command::Mixer(MixerCommand::SetPan {
             strip: A,
             pan: 40,
             commit: false,
-        },
+        }),
     );
     cmd(m, decay(5.0, false));
     assert_eq!(previews(m).len(), 3);
-    cmd(m, Command::CancelMixPreview);
+    cmd(m, Command::Mixer(MixerCommand::CancelMixPreview));
     assert!(previews(m).is_empty());
     assert_eq!(undo_count(m), 0);
     assert_eq!(m.view().song.tracks[0].gain_db, Some(0.0));
 
     // A step under a drag, an undo, and another song.
     cmd(m, gain(T1, Some(-9.0), false));
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(previews(m).is_empty());
     cmd(m, gain(T1, Some(-9.0), false));
     cmd(m, Command::Undo);
@@ -112,9 +112,9 @@ fn esc_and_a_change_of_the_song_end_the_previews() {
     cmd(m, gain(T1, Some(-9.0), false));
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(A, 0)),
-        },
+        }),
     );
     three_tracks(m);
     assert!(previews(m).is_empty());
@@ -143,7 +143,7 @@ fn values_are_brought_into_range_and_strips_that_are_not_there_do_nothing() {
     cmd(m, gain(B, Some(-0.3), true));
     assert_eq!(m.view().song.returns[1].gain_db, Some(-0.3));
 
-    let pan = |strip, pan, commit| Command::SetPan { strip, pan, commit };
+    let pan = |strip, pan, commit| Command::Mixer(MixerCommand::SetPan { strip, pan, commit });
     cmd(m, pan(T1, -20, true));
     cmd(m, pan(A, 900, true));
     let song = m.view().song;
@@ -154,11 +154,13 @@ fn values_are_brought_into_range_and_strips_that_are_not_there_do_nothing() {
     assert_eq!(m.view().song.master.pan, 10, "the master has a pan too");
     let steps = undo_count(m);
 
-    let send = |track, bus, db, commit| Command::SetSend {
-        track,
-        bus,
-        db,
-        commit,
+    let send = |track, bus, db, commit| {
+        Command::Mixer(MixerCommand::SetSend {
+            track,
+            bus,
+            db,
+            commit,
+        })
     };
     cmd(m, send(1, SendBus::B, Some(-18.0), false));
     assert_eq!(
@@ -185,9 +187,9 @@ fn a_parameter_names_its_effect_and_is_clamped() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(A, 0)),
-        },
+        }),
     );
     cmd(m, decay(99.0, false));
     assert_eq!(
@@ -210,12 +212,14 @@ fn a_parameter_names_its_effect_and_is_clamped() {
     assert_eq!(values(m)[0], 2.4);
 
     // Another effect than the one in the slot, an empty slot, a parameter it has not.
-    let stale = |effect, slot, param| Command::SetParam {
-        insert: at(A, slot),
-        effect,
-        param,
-        value: 1.0,
-        commit: true,
+    let stale = |effect, slot, param| {
+        Command::Effects(EffectsCommand::SetParam {
+            insert: at(A, slot),
+            effect,
+            param,
+            value: 1.0,
+            commit: true,
+        })
     };
     cmd(m, stale(EffectKind::Delay, 0, 0));
     cmd(m, stale(EffectKind::Reverb, 1, 0));
@@ -231,18 +235,18 @@ fn an_insert_is_selected_and_the_panel_opens_in_front() {
     assert_eq!(m.view().params.selected, None);
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 0)),
-        },
+        }),
     );
     assert_eq!(m.view().params.selected, None, "an empty slot");
     assert!(!params_in_front(m));
 
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(A, 0)),
-        },
+        }),
     );
     let selected = m.view().params.selected.builtin();
     assert_eq!(selected.insert, at(A, 0));
@@ -256,7 +260,10 @@ fn an_insert_is_selected_and_the_panel_opens_in_front() {
     assert_eq!(undo_count(m), 0, "selecting is no step");
 
     // A row, and the status line for it; the loop goes in front (mock F4-Mixer).
-    cmd(m, Command::SelectParam { param: Some(0) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(0) }),
+    );
     assert_eq!(m.view().params.selected.builtin().row, Some(0));
     let said = |loop_bars| {
         Some(StatusMessage::ParamSelected {
@@ -285,20 +292,29 @@ fn an_insert_is_selected_and_the_panel_opens_in_front() {
     assert!(m.view().params.selected.is_some(), "it stays selected");
     cmd(m, Command::ToggleBand { band: Band::Params });
 
-    cmd(m, Command::SelectParam { param: Some(7) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(7) }),
+    );
     assert_eq!(m.view().params.selected.builtin().row, None, "no such row");
-    cmd(m, Command::SelectParam { param: Some(6) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(6) }),
+    );
     // Another insert: no row. The master's limiter.
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(StripRef::Master, 0)),
-        },
+        }),
     );
     let selected = m.view().params.selected.builtin();
     assert_eq!((selected.effect, selected.row), (EffectKind::Limiter, None));
     assert_eq!(selected.values, [-0.3, 0.0, 100.0]);
-    cmd(m, Command::SelectInsert { insert: None });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInsert { insert: None }),
+    );
     assert_eq!(m.view().params.selected, None);
 }
 
@@ -375,15 +391,21 @@ fn an_effect_goes_in_from_the_shelf_and_comes_out() {
     // Taking it out is a step; the selected one is no longer selected.
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 1)),
-        },
+        }),
     );
-    cmd(m, Command::RemoveEffect { insert: at(T1, 1) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(T1, 1) }),
+    );
     assert_eq!(m.view().song.tracks[0].inserts(), [None; 4]);
     assert_eq!(m.view().params.selected, None);
     let steps = undo_count(m);
-    cmd(m, Command::RemoveEffect { insert: at(T1, 1) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(T1, 1) }),
+    );
     assert_eq!(undo_count(m), steps, "an empty slot");
     cmd(m, Command::Undo);
     assert_eq!(
@@ -408,7 +430,10 @@ fn a_deleted_track_takes_its_selected_insert_along() {
         },
     );
     cmd(m, Command::ShelfConfirm);
-    cmd(m, Command::SelectParam { param: Some(3) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(3) }),
+    );
     assert!(m.view().params.selected.is_some());
     cmd(m, Command::DeleteTrack { track: 1 });
     assert_eq!(m.view().params.selected, None);
@@ -427,7 +452,10 @@ fn a_deleted_track_takes_its_selected_insert_along() {
 #[test]
 fn the_mute_of_a_return_is_a_step() {
     let m = &mut ready();
-    cmd(m, Command::ToggleReturnMute { bus: SendBus::B });
+    cmd(
+        m,
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::B }),
+    );
     let song = m.view().song;
     assert_eq!(
         (song.returns[0].muted, song.returns[1].muted),
@@ -445,9 +473,9 @@ fn the_mixer_works_while_recording() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(A, 0)),
-        },
+        }),
     );
     // A drag that began before the recording goes on and ends as a step.
     cmd(m, gain(T1, Some(-6.0), false));
@@ -467,8 +495,14 @@ fn the_mixer_works_while_recording() {
     assert_eq!(m.view().song.tracks[0].gain_db, Some(-9.0));
 
     cmd(m, decay(5.0, true));
-    cmd(m, Command::ToggleReturnMute { bus: SendBus::A });
-    cmd(m, Command::RemoveEffect { insert: at(B, 0) });
+    cmd(
+        m,
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::A }),
+    );
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(B, 0) }),
+    );
     cmd(
         m,
         Command::OpenShelf {
@@ -498,9 +532,9 @@ fn the_mixer_works_while_recording() {
     // Looking is fine: another insert can be selected.
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(A, 0)),
-        },
+        }),
     );
     assert_eq!(
         m.view().params.selected.builtin().effect,
@@ -551,7 +585,10 @@ fn passing_an_insert_by_is_a_step_that_is_said_and_keeps_the_values() {
             bypassed,
         })
     };
-    cmd(m, Command::ToggleBypass { insert: reverb });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: reverb }),
+    );
     assert_eq!(passed_by(m, A), [true, false, false, false]);
     assert_eq!(status(m), said(true));
     let song = m.view().song;
@@ -561,13 +598,16 @@ fn passing_an_insert_by_is_a_step_that_is_said_and_keeps_the_values() {
     cmd(m, decay(4.0, true));
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(reverb),
-        },
+        }),
     );
     assert_eq!(m.view().params.selected.builtin().values[0], 4.0);
 
-    cmd(m, Command::ToggleBypass { insert: reverb });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: reverb }),
+    );
     assert_eq!(passed_by(m, A), [false; 4]);
     assert_eq!(status(m), said(false));
     assert_eq!(undo_count(m), 3);
@@ -587,7 +627,7 @@ fn passing_an_insert_by_is_a_step_that_is_said_and_keeps_the_values() {
         at(StripRef::Track { id: 9 }, 0),
         at(A, 7),
     ] {
-        cmd(m, Command::ToggleBypass { insert });
+        cmd(m, Command::Effects(EffectsCommand::ToggleBypass { insert }));
         assert_eq!(undo_count(m), steps);
         assert!(!matches!(
             status(m),
@@ -601,9 +641,9 @@ fn passing_an_insert_by_is_a_step_that_is_said_and_keeps_the_values() {
     crate::play::tests::started(m);
     cmd(
         m,
-        Command::ToggleBypass {
+        Command::Effects(EffectsCommand::ToggleBypass {
             insert: at(StripRef::Master, 0),
-        },
+        }),
     );
     assert_eq!(m.view().transport.state, TransportState::Recording);
     assert_eq!(passed_by(m, StripRef::Master), [true, false, false, false]);
@@ -621,21 +661,27 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
         })
     );
     put(m, T1, 1, EffectKind::Compressor);
-    cmd(m, Command::ToggleBypass { insert: at(T1, 0) });
     cmd(
         m,
-        Command::SelectInsert {
-            insert: Some(at(T1, 0)),
-        },
+        Command::Effects(EffectsCommand::ToggleBypass { insert: at(T1, 0) }),
     );
-    cmd(m, Command::SelectParam { param: Some(2) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInsert {
+            insert: Some(at(T1, 0)),
+        }),
+    );
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(2) }),
+    );
     let steps = undo_count(m);
 
     // To the last slot: the ones between move up by one, the empty one too.
-    let moved = Command::MoveInsert {
+    let moved = Command::Effects(EffectsCommand::MoveInsert {
         insert: at(T1, 0),
         to: 3,
-    };
+    });
     cmd(m, moved.clone());
     use EffectKind::{Compressor, Eq4};
     let inserts = |m: &Model| m.view().song.tracks[0].inserts();
@@ -665,22 +711,28 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
     // Past the end is the end, where it is already; an empty slot does not move.
     for (slot, to) in [(3, 9), (3, 3), (1, 0), (2, 3), (7, 0)] {
         let insert = at(T1, slot);
-        cmd(m, Command::MoveInsert { insert, to });
+        cmd(
+            m,
+            Command::Effects(EffectsCommand::MoveInsert { insert, to }),
+        );
         assert_eq!(undo_count(m), steps + 1, "{slot} to {to}");
     }
     let nowhere = at(StripRef::Track { id: 9 }, 0);
     cmd(
         m,
-        Command::MoveInsert {
+        Command::Effects(EffectsCommand::MoveInsert {
             insert: nowhere,
             to: 1,
-        },
+        }),
     );
     assert_eq!(undo_count(m), steps + 1);
 
     // Another one moves past the selected one.
     let insert = at(T1, 0);
-    cmd(m, Command::MoveInsert { insert, to: 9 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 9 }),
+    );
     assert_eq!(inserts(m), [None, None, Some(Eq4), Some(Compressor)]);
     assert_eq!(selected_at(m), (at(T1, 2), Eq4, Some(2)));
     assert_eq!(passed_by(m, T1), [false, false, true, false]);
@@ -689,12 +741,18 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
     let replace = |slot| ShelfMode::ReplaceEffect { strip: T1, slot };
     cmd(m, Command::OpenShelf { mode: replace(2) });
     let insert = at(T1, 2);
-    cmd(m, Command::MoveInsert { insert, to: 0 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 0 }),
+    );
     assert_eq!(m.view().shelf.mode, replace(0));
     let empty = |slot| ShelfMode::InsertEffect { strip: T1, slot };
     cmd(m, Command::OpenShelf { mode: empty(1) });
     let insert = at(T1, 3);
-    cmd(m, Command::MoveInsert { insert, to: 1 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 1 }),
+    );
     assert_eq!(inserts(m), [Some(Eq4), Some(Compressor), None, None]);
     assert_eq!(m.view().shelf.mode, empty(2));
     cmd(m, Command::Undo);
@@ -703,7 +761,10 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
     // The returns and the master move theirs the same way.
     put(m, A, 2, EffectKind::Chorus);
     let insert = at(A, 2);
-    cmd(m, Command::MoveInsert { insert, to: 0 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 0 }),
+    );
     assert_eq!(
         m.view().song.returns[0].inserts(),
         [
@@ -727,7 +788,10 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     let m = &mut ready();
     let reverb = at(A, 0);
     cmd(m, decay(4.0, true));
-    cmd(m, Command::ToggleBypass { insert: reverb });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: reverb }),
+    );
     let steps = undo_count(m);
 
     // Not for an empty slot, nor for one that is not there.
@@ -808,7 +872,10 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     // The shelf waiting for a slot that is emptied goes back to the instruments.
     cmd(m, Command::OpenShelf { mode });
     cmd(m, choose(Some(EffectKind::Chorus)));
-    cmd(m, Command::RemoveEffect { insert: reverb });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: reverb }),
+    );
     assert_eq!(
         status(m),
         Some(StatusMessage::EffectRemoved {
@@ -849,7 +916,10 @@ fn a_typed_value_is_read_brought_into_range_or_turned_down() {
     let typed = |m: &mut Model, text: &str| {
         let param = of(EffectKind::Reverb, reverb::DECAY);
         let text = text.to_owned();
-        cmd(m, Command::TypeParam { param, text });
+        cmd(
+            m,
+            Command::Effects(EffectsCommand::TypeParam { param, text }),
+        );
     };
     let decay_now = |m: &Model| {
         let reverb = m.play().song().doc.returns[0].channel.inserts[0].clone();
@@ -926,12 +996,18 @@ fn a_typed_value_is_read_brought_into_range_or_turned_down() {
         },
     ] {
         let text = "5".to_owned();
-        cmd(m, Command::TypeParam { param, text });
+        cmd(
+            m,
+            Command::Effects(EffectsCommand::TypeParam { param, text }),
+        );
         assert_eq!(undo_count(m), steps);
         assert!(!spoke(m));
     }
     // A step and a switch read their number too.
-    cmd(m, Command::RemoveEffect { insert: at(B, 0) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(B, 0) }),
+    );
     cmd(m, Command::Undo);
     for (param, text, value) in [(0, "3", 3.0), (0, "9", 4.0), (2, "0", 0.0)] {
         let param = ParamRef::Builtin {
@@ -942,16 +1018,16 @@ fn a_typed_value_is_read_brought_into_range_or_turned_down() {
         let text = text.to_owned();
         cmd(
             m,
-            Command::TypeParam {
+            Command::Effects(EffectsCommand::TypeParam {
                 param: param.clone(),
                 text,
-            },
+            }),
         );
         cmd(
             m,
-            Command::SelectInsert {
+            Command::Effects(EffectsCommand::SelectInsert {
                 insert: Some(at(B, 0)),
-            },
+            }),
         );
         let ParamRef::Builtin { param, .. } = param else {
             unreachable!()
@@ -981,7 +1057,7 @@ fn opening_the_mixer_says_once_what_is_passed_by() {
     cmd(m, mixer.clone());
     put(m, T1, 2, EffectKind::Chorus);
     for insert in [at(StripRef::Master, 0), at(T1, 2), at(B, 0)] {
-        cmd(m, Command::ToggleBypass { insert });
+        cmd(m, Command::Effects(EffectsCommand::ToggleBypass { insert }));
     }
     let named = |insert, effect| NamedInsert {
         insert,
@@ -1015,7 +1091,10 @@ fn opening_the_mixer_says_once_what_is_passed_by() {
 #[test]
 fn a_sound_with_no_parameters_is_selected_and_the_panel_and_the_status_line_say_so() {
     let m = &mut ready();
-    cmd(m, Command::SelectInstrument { track: 1 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: 1 }),
+    );
     let Some(SelectedParams::Sound(selected)) = m.view().params.selected else {
         panic!("the sound is what the panel shows");
     };
@@ -1030,7 +1109,10 @@ fn a_sound_with_no_parameters_is_selected_and_the_panel_and_the_status_line_say_
             sound: selected.sound.clone()
         })
     );
-    cmd(m, Command::SelectParam { param: Some(0) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(0) }),
+    );
     let Some(SelectedParams::Sound(chosen)) = m.view().params.selected else {
         panic!("the sound is still what the panel shows");
     };
@@ -1040,16 +1122,22 @@ fn a_sound_with_no_parameters_is_selected_and_the_panel_and_the_status_line_say_
     put(m, T1, 0, EffectKind::Compressor);
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(T1, 0)),
-        },
+        }),
     );
     assert_eq!(selected_at(m).1, EffectKind::Compressor);
-    cmd(m, Command::SelectInstrument { track: 99 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: 99 }),
+    );
     assert_eq!(selected_at(m).1, EffectKind::Compressor);
 
     // The track deleted: nothing is selected.
-    cmd(m, Command::SelectInstrument { track: 1 });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: 1 }),
+    );
     assert!(matches!(
         m.view().params.selected,
         Some(SelectedParams::Sound(_))
@@ -1069,23 +1157,26 @@ fn an_effect_taken_out_says_how_many_lanes_went_with_it() {
     for param in [0, 1] {
         cmd(
             m,
-            Command::AddLane {
+            Command::Automation(AutomationCommand::AddLane {
                 home: meloet_protocol::LaneHome::Track { track: 1 },
                 target: AutoTarget::Insert { insert, param },
-            },
+            }),
         );
     }
     // A lane of the track's own fader stays.
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: AutoTarget::Volume,
-        },
+        }),
     );
     assert_eq!(m.view().song.tracks[0].lanes.len(), 3);
 
-    cmd(m, Command::RemoveEffect { insert: at(T1, 0) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(T1, 0) }),
+    );
     assert_eq!(
         status(m),
         Some(StatusMessage::EffectRemoved {
@@ -1131,7 +1222,7 @@ fn a_value_typed_for_a_plugin_goes_with_plain_digits() {
 
     let mut r = Rig::new();
     let (surge, track, slot) = r.surge();
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     let table = r.selected().table.unwrap();
     let param = ParamRef::Plugin {
@@ -1140,10 +1231,10 @@ fn a_value_typed_for_a_plugin_goes_with_plain_digits() {
         param: LEVEL,
     };
     let text = "－１２．５ ｄＢ".to_owned();
-    let effects = r.cmd(Command::TypeParam {
+    let effects = r.cmd(Command::Effects(EffectsCommand::TypeParam {
         param: param.clone(),
         text,
-    });
+    }));
     let text = "-12.5 ｄＢ".to_owned();
     let ask = PluginAsk::ReadText { param: LEVEL, text };
     let asked = Effect::AskPlugin { ticket: surge, ask };
@@ -1151,7 +1242,7 @@ fn a_value_typed_for_a_plugin_goes_with_plain_digits() {
     r.settle();
 
     let text = "３０ %".to_owned();
-    r.cmd(Command::TypeParam { param, text });
+    r.cmd(Command::Effects(EffectsCommand::TypeParam { param, text }));
     r.settle();
     assert_eq!(r.host.plugins[&surge], [0.3, 0.0, 0.0]);
 }

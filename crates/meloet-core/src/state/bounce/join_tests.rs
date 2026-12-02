@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 
 use meloet_model::{Doc, ImportedAudio, NewAudio};
-use meloet_protocol::{ClipField, Command, ExportFailure, StatusMessage, StepName, TrackView};
+use meloet_protocol::{
+    ClipField, Command, ExportFailure, StatusMessage, StepName, TimelineCommand, TrackView,
+};
 
 use super::*;
 use crate::audiofiles::keeper::{AudioNews, Brought, SourceState};
@@ -24,7 +26,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 fn model() -> (Model, u32, [u32; 3]) {
     let mut m = ready();
     cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     cmd(&mut m, Command::ImportAudio { track: None });
     let names = ["あ.wav", "い.wav", "う.wav"];
     let paths = names.iter().map(|n| PathBuf::from("/in").join(n)).collect();
@@ -417,7 +422,10 @@ fn clips_that_changed_meanwhile_keep_the_song_as_it_is_and_the_file_goes() {
     // The song's tempo is another.
     cmd(&mut m, Command::Undo);
     let job = join(&mut m, &[a, b]).job.id;
-    cmd(&mut m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     let effects = written(&mut m, job, "歌 22.wav", 2);
     assert_eq!(dropped(&effects), ["歌 22.wav"]);
     assert_eq!(newest(&m), StepName::SetTempo);

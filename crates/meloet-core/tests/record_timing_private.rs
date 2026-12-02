@@ -33,44 +33,44 @@ const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 /// from bar 13 (the beat is an eighth note from there); 150 from bar 14, going down to 90 at
 /// bar 16. Bars as shown, from 1.
 fn set_changing_timeline(core: &Core) {
-    use meloet_protocol::Command as C;
+    use meloet_protocol::{Command as C, TimelineCommand};
     core.send(C::GoToStart);
-    core.send(C::SetTempo { bpm: 96.0 });
+    core.send(C::Timeline(TimelineCommand::SetTempo { bpm: 96.0 }));
     for command in [
-        C::AddTempoPoint {
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 16 * Q,
             bpm: 104.0,
-        },
-        C::AddTempoPoint {
+        }),
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 32 * Q,
             bpm: 120.0,
-        },
-        C::SetTempoRamp {
+        }),
+        C::Timeline(TimelineCommand::SetTempoRamp {
             tick: 16 * Q,
             on: true,
-        },
-        C::AddMeterChange {
+        }),
+        C::Timeline(TimelineCommand::AddMeterChange {
             bar: 8,
             num: 3,
             den: 4,
-        },
-        C::AddMeterChange {
+        }),
+        C::Timeline(TimelineCommand::AddMeterChange {
             bar: 12,
             num: 6,
             den: 8,
-        },
-        C::AddTempoPoint {
+        }),
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 47 * Q,
             bpm: 150.0,
-        },
-        C::AddTempoPoint {
+        }),
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 53 * Q,
             bpm: 90.0,
-        },
-        C::SetTempoRamp {
+        }),
+        C::Timeline(TimelineCommand::SetTempoRamp {
             tick: 47 * Q,
             on: true,
-        },
+        }),
     ] {
         core.send(command);
     }
@@ -198,7 +198,9 @@ fn every_quantum(keep: bool) {
 
         let mut meter_label = String::new();
         if let Some((num, den)) = meter {
-            core.send(meloet_protocol::Command::SetMeter { num, den });
+            core.send(meloet_protocol::Command::Timeline(
+                meloet_protocol::TimelineCommand::SetMeter { num, den },
+            ));
             let t = core.snapshot().state.timeline;
             assert_eq!((t.meter_num, t.meter_den), (num, den));
             meter_label = format!(" {num}/{den}");

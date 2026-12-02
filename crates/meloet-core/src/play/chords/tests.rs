@@ -1,6 +1,6 @@
 use meloet_protocol::{
     ChordAt, ChordName, ChordQuality as Q, ClipView, Command, KeyName, NoteAt, ScaleMode, StepName,
-    StepWhat, TakeNotes, TimelineRef, TrackRef, TransportState,
+    StepWhat, TakeNotes, TimelineCommand, TimelineRef, TrackRef, TransportState,
 };
 
 use super::super::tests::{cmd, ready, status};
@@ -32,7 +32,10 @@ fn steps(m: &Model) -> u32 {
 }
 
 fn add(m: &mut Model, tick: u64, chord: ChordName) {
-    cmd(m, Command::AddChord { tick, chord });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::AddChord { tick, chord }),
+    );
 }
 
 fn clips(m: &Model) -> Vec<ClipView> {
@@ -98,23 +101,23 @@ fn change_move_and_delete_are_steps_with_their_names() {
     let (a, b) = (id_at(m, 0), id_at(m, BAR));
     cmd(
         m,
-        Command::SetChord {
+        Command::Timeline(TimelineCommand::SetChord {
             id: a,
             chord: name(9, Q::MinorSeventh),
-        },
+        }),
     );
     cmd(
         m,
-        Command::MoveChord {
+        Command::Timeline(TimelineCommand::MoveChord {
             id: b,
             tick: 2 * BAR,
-        },
+        }),
     );
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Chord { id: a },
-        },
+        }),
     );
     assert_eq!(lane(m), [(2 * BAR, 3 * BAR, name(7, Q::Major))]);
     let rows = m.history_rows(0, 10);
@@ -153,10 +156,10 @@ fn key_changes_go_to_the_head_of_their_bar() {
     };
     cmd(
         m,
-        Command::AddKeyChange {
+        Command::Timeline(TimelineCommand::AddKeyChange {
             tick: BAR + BEAT,
             key: g,
-        },
+        }),
     );
     let keys = m.view().timeline.chords.keys.clone();
     assert_eq!(keys.len(), 1);
@@ -170,14 +173,20 @@ fn key_changes_go_to_the_head_of_their_bar() {
         root: 9,
         mode: ScaleMode::Minor,
     };
-    cmd(m, Command::SetKeyChange { id, key: am });
-    cmd(m, Command::MoveKeyChange { id, tick: 4 * BAR });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetKeyChange { id, key: am }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveKeyChange { id, tick: 4 * BAR }),
+    );
     assert_eq!(m.view().timeline.chords.keys[0].tick, 4 * BAR);
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::KeyChange { id },
-        },
+        }),
     );
     assert!(m.view().timeline.chords.keys.is_empty());
     let rows = m.history_rows(0, 10);
@@ -199,17 +208,20 @@ fn a_following_track_moves_with_a_changed_chord() {
     let m = &mut with_notes();
     add(m, 0, name(0, Q::Major));
     add(m, BAR, name(0, Q::Major));
-    cmd(m, Command::SetFollowChords { track: 1, on: true });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetFollowChords { track: 1, on: true }),
+    );
     assert_eq!(m.view().timeline.chords.followers, [1]);
     let n = steps(m);
     let take = clips(m)[0].take_id;
     let second = id_at(m, BAR);
     cmd(
         m,
-        Command::SetChord {
+        Command::Timeline(TimelineCommand::SetChord {
             id: second,
             chord: name(5, Q::Major),
-        },
+        }),
     );
     assert_eq!(steps(m), n + 1, "the chord and the notes: one step");
     let clip = clips(m)[0].clone();
@@ -223,17 +235,17 @@ fn a_following_track_moves_with_a_changed_chord() {
     // Off: the notes stay.
     cmd(
         m,
-        Command::SetFollowChords {
+        Command::Timeline(TimelineCommand::SetFollowChords {
             track: 1,
             on: false,
-        },
+        }),
     );
     cmd(
         m,
-        Command::SetChord {
+        Command::Timeline(TimelineCommand::SetChord {
             id: second,
             chord: name(5, Q::Major),
-        },
+        }),
     );
     assert_eq!(clips(m)[0].take_id, take);
     let rows = m.history_rows(0, 20);
@@ -251,7 +263,10 @@ fn a_following_track_moves_with_a_changed_chord() {
 fn reading_the_notes_puts_their_chords_in_the_lane() {
     let m = &mut with_notes();
     let n = steps(m);
-    cmd(m, Command::ReadChords { track: 1 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::ReadChords { track: 1 }),
+    );
     assert_eq!(steps(m), n + 1);
     assert_eq!(lane(m), [(0, 4 * BAR, name(0, Q::Major))]);
     assert_eq!(
@@ -259,7 +274,10 @@ fn reading_the_notes_puts_their_chords_in_the_lane() {
         StepName::ReadChords
     );
     // Reading again changes nothing, and the status line says so.
-    cmd(m, Command::ReadChords { track: 1 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::ReadChords { track: 1 }),
+    );
     assert_eq!(steps(m), n + 1);
     assert_eq!(status(m), Some(StatusMessage::NoChordsRead));
 }
@@ -276,7 +294,7 @@ fn a_progression_is_its_notes_and_its_chords_in_one_step() {
     notes.extend(triad(BAR, [55, 59, 62]));
     cmd(
         m,
-        Command::PlaceProgression {
+        Command::Timeline(TimelineCommand::PlaceProgression {
             take,
             notes,
             chords: vec![
@@ -289,7 +307,7 @@ fn a_progression_is_its_notes_and_its_chords_in_one_step() {
                     chord: name(7, Q::Major),
                 },
             ],
-        },
+        }),
     );
     assert_eq!(steps(m), n + 1);
     assert_eq!(
@@ -318,27 +336,27 @@ fn nothing_changes_while_counting_in() {
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let n = steps(m);
     for command in [
-        Command::AddChord {
+        Command::Timeline(TimelineCommand::AddChord {
             tick: BAR,
             chord: name(7, Q::Major),
-        },
-        Command::SetChord {
+        }),
+        Command::Timeline(TimelineCommand::SetChord {
             id,
             chord: name(7, Q::Major),
-        },
-        Command::MoveChord { id, tick: BAR },
-        Command::DeleteTimeline {
+        }),
+        Command::Timeline(TimelineCommand::MoveChord { id, tick: BAR }),
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Chord { id },
-        },
-        Command::ReadChords { track: 1 },
-        Command::SetFollowChords { track: 1, on: true },
-        Command::AddKeyChange {
+        }),
+        Command::Timeline(TimelineCommand::ReadChords { track: 1 }),
+        Command::Timeline(TimelineCommand::SetFollowChords { track: 1, on: true }),
+        Command::Timeline(TimelineCommand::AddKeyChange {
             tick: 0,
             key: KeyName {
                 root: 7,
                 mode: ScaleMode::Major,
             },
-        },
+        }),
     ] {
         cmd(m, command);
     }

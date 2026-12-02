@@ -59,13 +59,13 @@ fn the_arpeggio() {
 #[test]
 fn the_knobs_of_a_built_in_sound() {
     both_ways(
-        Command::SetSoundKnob {
+        Command::Effects(EffectsCommand::SetSoundKnob {
             track: 7,
             instrument: InstrumentKind::GrandPiano,
             knob: SoundKnob::Brightness,
             value: 62.5,
             commit: false,
-        },
+        }),
         json!({"type": "setSoundKnob", "track": 7, "instrument": "grandPiano",
                "knob": "brightness", "value": 62.5, "commit": false}),
     );
@@ -135,15 +135,15 @@ fn the_spectrum_mono_and_language_switches() {
 #[test]
 fn sections() {
     both_ways(
-        Command::DuplicateSection { marker: 4 },
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: 4 }),
         json!({"type": "duplicateSection", "marker": 4}),
     );
     both_ways(
-        Command::DeleteSection { marker: 4 },
+        Command::Timeline(TimelineCommand::DeleteSection { marker: 4 }),
         json!({"type": "deleteSection", "marker": 4}),
     );
     both_ways(
-        Command::InsertSpace { marker: 4, bars: 8 },
+        Command::Timeline(TimelineCommand::InsertSpace { marker: 4, bars: 8 }),
         json!({"type": "insertSpace", "marker": 4, "bars": 8}),
     );
     assert_eq!((INSERT_SPACE_BARS_DEFAULT, INSERT_SPACE_BARS_MAX), (4, 64));
@@ -193,10 +193,10 @@ fn keys_made_audio() {
 #[test]
 fn the_masters_lane_and_the_fade_out() {
     both_ways(
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: LaneHome::Master,
             target: AutoTarget::Volume,
-        },
+        }),
         json!({"type": "addLane", "home": {"kind": "master"}, "target": {"kind": "volume"}}),
     );
     both_ways(
@@ -209,7 +209,7 @@ fn the_masters_lane_and_the_fade_out() {
     assert_eq!(LaneHome::Track { track: 7 }.track(), Some(7));
     assert_eq!(LaneHome::Master.track(), None);
     both_ways(
-        Command::AddFadeOut { bars: 4 },
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 4 }),
         json!({"type": "addFadeOut", "bars": 4}),
     );
     assert_eq!((FADE_OUT_BARS_DEFAULT, FADE_OUT_BARS_MAX), (4, 16));

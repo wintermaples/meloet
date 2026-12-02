@@ -193,24 +193,24 @@ pub enum StepName {
     PlacePattern,
     /// `Command::RepeatClips`.
     RepeatClips,
-    /// `Command::ApplyPreset`.
+    /// `EffectsCommand::ApplyPreset`.
     ApplyPreset,
-    /// `Command::LowerAllTracks`.
+    /// `MixerCommand::LowerAllTracks`.
     LowerAll,
     // Protocol 33.
     /// `Command::SetArp`.
     SetArp,
-    /// `Command::SetSoundKnob`.
+    /// `EffectsCommand::SetSoundKnob`.
     SetSoundKnob,
-    /// `Command::DuplicateSection`.
+    /// `TimelineCommand::DuplicateSection`.
     DuplicateSection,
-    /// `Command::DeleteSection`.
+    /// `TimelineCommand::DeleteSection`.
     DeleteSection,
-    /// `Command::InsertSpace`.
+    /// `TimelineCommand::InsertSpace`.
     InsertSpace,
     /// `Command::BounceToAudio` and `Command::BounceTrack`.
     Bounce,
-    /// `Command::AddFadeOut`.
+    /// `AutomationCommand::AddFadeOut`.
     AddFadeOut,
     /// `Command::SetComp`.
     SetComp,
@@ -219,13 +219,13 @@ pub enum StepName {
     /// `StretchChange::TuneStrength` and `StretchChange::TuneScale`.
     SetClipTune,
     // Protocol 34.
-    /// `Command::SaveMuteSet` and the AI link's `save_mute_set`; 「（何を）」 the set's name.
+    /// `MixerCommand::SaveMuteSet` and the AI link's `save_mute_set`; 「（何を）」 the set's name.
     SaveMuteSet,
-    /// `Command::RecallMuteSet`; 「（何を）」 the set's name.
+    /// `MixerCommand::RecallMuteSet`; 「（何を）」 the set's name.
     RecallMuteSet,
-    /// `Command::DeleteMuteSet`; 「（何を）」 the set's name.
+    /// `MixerCommand::DeleteMuteSet`; 「（何を）」 the set's name.
     DeleteMuteSet,
-    /// `Command::RenameMuteSet`; 「（何を）」 the names before and after.
+    /// `MixerCommand::RenameMuteSet`; 「（何を）」 the names before and after.
     RenameMuteSet,
     /// The AI link's `batch`: `count` steps made one (「まとめて変える（N 個）」), at least 2.
     /// Nothing follows the name, and the row names no place.
@@ -244,15 +244,15 @@ pub enum StepName {
     ReverseStarts,
     // The 「歌詞」 lane. 「（何を）」 the line's text (`StepWhat::Name`, and
     // `Renamed` for `EditLyric`); for `PasteLyrics` how many lines (`StepWhat::Lines`).
-    /// `Command::AddLyric`.
+    /// `TimelineCommand::AddLyric`.
     WriteLyric,
-    /// `Command::SetLyric`.
+    /// `TimelineCommand::SetLyric`.
     EditLyric,
-    /// `Command::MoveLyric`.
+    /// `TimelineCommand::MoveLyric`.
     MoveLyric,
-    /// `Command::DeleteTimeline` of a line.
+    /// `TimelineCommand::DeleteTimeline` of a line.
     DeleteLyric,
-    /// `Command::PasteLyrics`.
+    /// `TimelineCommand::PasteLyrics`.
     PasteLyrics,
     /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
     FixPitch,
@@ -262,11 +262,11 @@ pub enum StepName {
     AssignKnob,
     /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
     RemoveKnob,
-    /// `Command::SetKey`: 「下げる音を変える」, at the insert's track.
+    /// `EffectsCommand::SetKey`: 「下げる音を変える」, at the insert's track.
     SetKey,
-    /// `Command::SetVoicePreset`.
+    /// `MixerCommand::SetVoicePreset`.
     SetVoicePreset,
-    /// `Command::SetVoiceStrength`.
+    /// `MixerCommand::SetVoiceStrength`.
     SetVoiceStrength,
     /// `Command::GroupTracks`: 「フォルダにまとめる」; 「（何を）」 the folder and how many
     /// tracks (`StepWhat::Folder`).
@@ -283,38 +283,38 @@ pub enum StepName {
     RenameFolder,
     /// `Command::ImportMidi`, a MIDI file dropped: 「MIDI を読みこむ」; 「（何を）」 the notes.
     ImportMidi,
-    /// `Command::SetAutoCurve`: 「（何を）」 the lane.
+    /// `AutomationCommand::SetAutoCurve`: 「（何を）」 the lane.
     SetAutoCurve,
-    /// `Command::InsertAutoShape`: 「（何を）」 the lane.
+    /// `AutomationCommand::InsertAutoShape`: 「（何を）」 the lane.
     InsertAutoShape,
-    /// `Command::ScaleAutoPoints`: 「（何を）」 the lane and how many points.
+    /// `AutomationCommand::ScaleAutoPoints`: 「（何を）」 the lane and how many points.
     ScaleAutoPoints,
     // The 「コード」 lane. 「（何を）」 the chord (`StepWhat::Chord`, and
     // `ChordChange` for `ChangeChord`), the key (`Key`, `KeyChange`), how many chords
     // (`Chords`) or the track.
-    /// `Command::AddChord`.
+    /// `TimelineCommand::AddChord`.
     WriteChord,
-    /// `Command::SetChord`.
+    /// `TimelineCommand::SetChord`.
     ChangeChord,
-    /// `Command::MoveChord`.
+    /// `TimelineCommand::MoveChord`.
     MoveChord,
-    /// `Command::DeleteTimeline` of a chord.
+    /// `TimelineCommand::DeleteTimeline` of a chord.
     DeleteChord,
-    /// `Command::ReadChords`.
+    /// `TimelineCommand::ReadChords`.
     ReadChords,
-    /// `Command::PlaceProgression`.
+    /// `TimelineCommand::PlaceProgression`.
     PlaceProgression,
-    /// `Command::AddKeyChange`.
+    /// `TimelineCommand::AddKeyChange`.
     WriteKeyChange,
-    /// `Command::SetKeyChange`.
+    /// `TimelineCommand::SetKeyChange`.
     ChangeKeyChange,
-    /// `Command::MoveKeyChange`.
+    /// `TimelineCommand::MoveKeyChange`.
     MoveKeyChange,
-    /// `Command::DeleteTimeline` of a key change.
+    /// `TimelineCommand::DeleteTimeline` of a key change.
     DeleteKeyChange,
-    /// `Command::SetFollowChords` on.
+    /// `TimelineCommand::SetFollowChords` on.
     FollowChords,
-    /// `Command::SetFollowChords` off.
+    /// `TimelineCommand::SetFollowChords` off.
     UnfollowChords,
     // 「（何を）」 the clip's name.
     /// `Command::MoveWarpMarker`, 「音の頭を動かす」.
@@ -323,16 +323,16 @@ pub enum StepName {
     SnapOnsets,
     /// `Command::ClearWarp`, 「ワープを消す」.
     ClearWarp,
-    /// `Command::AddReturn`: 「（何を）」 the return (`StepWhat::Strip`).
+    /// `MixerCommand::AddReturn`: 「（何を）」 the return (`StepWhat::Strip`).
     AddReturn,
-    /// `Command::RemoveReturn`, as `AddReturn`.
+    /// `MixerCommand::RemoveReturn`, as `AddReturn`.
     RemoveReturn,
-    /// `Command::SetSendPre` with `pre`: 「（何を）」 the track and the send
+    /// `MixerCommand::SetSendPre` with `pre`: 「（何を）」 the track and the send
     /// (`StepWhat::SendOf`).
     SendBeforeFader,
-    /// `Command::SetSendPre` without `pre`, as `SendBeforeFader`.
+    /// `MixerCommand::SetSendPre` without `pre`, as `SendBeforeFader`.
     SendAfterFader,
-    /// `Command::SetTrackOutput`, `Command::SetFolderOutput`: 「（何を）」 the strip and where
+    /// `MixerCommand::SetTrackOutput`, `MixerCommand::SetFolderOutput`: 「（何を）」 the strip and where
     /// it goes now (`StepWhat::Output`).
     SetOutput,
     // 「（何を）」 the clip's name.
@@ -365,35 +365,35 @@ pub enum StepName {
     // 「（何を）」 the new track (`StepWhat::Track`).
     /// `Command::MakeHarmony`, 「ハモリを作る」.
     MakeHarmony,
-    /// `Command::SaveMixSnapshot`; 「（何を）」 the snapshot's name.
+    /// `MixerCommand::SaveMixSnapshot`; 「（何を）」 the snapshot's name.
     SaveMixSnapshot,
-    /// `Command::DeleteMixSnapshot`; 「（何を）」 the snapshot's name.
+    /// `MixerCommand::DeleteMixSnapshot`; 「（何を）」 the snapshot's name.
     DeleteMixSnapshot,
-    /// `Command::RenameMixSnapshot`; 「（何を）」 the names before and after.
+    /// `MixerCommand::RenameMixSnapshot`; 「（何を）」 the names before and after.
     RenameMixSnapshot,
-    /// `Command::ApplyMix`, 「この時のミックスにする」; 「（何を）」 the snapshot's name, or the
+    /// `MixerCommand::ApplyMix`, 「この時のミックスにする」; 「（何を）」 the snapshot's name, or the
     /// strip when it was only one, or nothing.
     ApplyMix,
     // 「（何を）」 the section (`StepWhat::Section`), but for `ReorderSections`.
-    /// `Command::MoveSection`.
+    /// `TimelineCommand::MoveSection`.
     MoveSection,
-    /// `Command::MoveSection` with `copy`.
+    /// `TimelineCommand::MoveSection` with `copy`.
     CopySection,
-    /// `Command::ReorderSections`.
+    /// `TimelineCommand::ReorderSections`.
     ReorderSections,
-    /// `Command::SetSectionColor`.
+    /// `TimelineCommand::SetSectionColor`.
     SetSectionColor,
     // A band of the built-in EQ, 0 to 7 (「帯域 1」 to 「帯域 8」); at the insert's
     // strip.
-    /// `Command::SetEqBand`, 「EQ の帯域を動かす」.
+    /// `EffectsCommand::SetEqBand`, 「EQ の帯域を動かす」.
     MoveEqBand {
         band: u8,
     },
-    /// `Command::AddEqBand`, 「EQ の帯域を足す」.
+    /// `EffectsCommand::AddEqBand`, 「EQ の帯域を足す」.
     AddEqBand {
         band: u8,
     },
-    /// `Command::RemoveEqBand`, 「EQ の帯域を外す」.
+    /// `EffectsCommand::RemoveEqBand`, 「EQ の帯域を外す」.
     RemoveEqBand {
         band: u8,
     },

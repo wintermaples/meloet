@@ -5,7 +5,7 @@
 use meloet_core::ai::AiSong;
 use meloet_model::mixer::{can_listen, track_output};
 use meloet_model::{Bus, OutTo, StripId, Track};
-use meloet_protocol::{Command, InsertRef, OutputRef};
+use meloet_protocol::{Command, EffectsCommand, InsertRef, MixerCommand, OutputRef};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -127,7 +127,10 @@ impl Tools {
                 meloet_model::MAX_RETURNS
             )));
         }
-        let d = check!(self.ask_screen(Command::AddReturn).await);
+        let d = check!(
+            self.ask_screen(Command::Mixer(MixerCommand::AddReturn))
+                .await
+        );
         let after = check!(self.read().await);
         let added = (after.song.doc.returns.lettered())
             .map(|(b, _)| b)
@@ -164,7 +167,9 @@ impl Tools {
             )));
         }
         let bus = send_bus(bus);
-        Ok(self.screen(Command::RemoveReturn { bus }).await)
+        Ok(self
+            .screen(Command::Mixer(MixerCommand::RemoveReturn { bus }))
+            .await)
     }
 
     /// Takes a track's send to a return before its fader and pan (after its effects) or
@@ -193,11 +198,11 @@ impl Tools {
         if t.sends_pre[bus.index()] == a.before_fader {
             return Ok(self.no_change().await);
         }
-        let command = Command::SetSendPre {
+        let command = Command::Mixer(MixerCommand::SetSendPre {
             track: t.id.0,
             bus: send_bus(bus),
             pre: a.before_fader,
-        };
+        });
         Ok(self.screen(command).await)
     }
 
@@ -229,7 +234,10 @@ impl Tools {
             (Some(track), None) => {
                 let t = check!(track_of(&read, track));
                 let now = track_output(doc, t.id);
-                (now, Command::SetTrackOutput { track: t.id.0, to })
+                (
+                    now,
+                    Command::Mixer(MixerCommand::SetTrackOutput { track: t.id.0, to }),
+                )
             }
             (None, Some(folder)) => {
                 let f = check!(folder_of(&read, folder));
@@ -237,7 +245,10 @@ impl Tools {
                     return Ok(failed("a folder's bus cannot go to itself"));
                 }
                 let now = Some(f.output.map_or(OutTo::Master, OutTo::Folder));
-                (now, Command::SetFolderOutput { folder: f.id.0, to })
+                (
+                    now,
+                    Command::Mixer(MixerCommand::SetFolderOutput { folder: f.id.0, to }),
+                )
             }
             _ => return Ok(failed("give `track` or `folder`, one of them")),
         };
@@ -296,10 +307,10 @@ impl Tools {
             strip: strip_ref(strip),
             slot: slot as u8,
         };
-        let command = Command::SetKey {
+        let command = Command::Effects(EffectsCommand::SetKey {
             insert,
             source: source.map(|s| s.0),
-        };
+        });
         Ok(self.screen(command).await)
     }
 }

@@ -70,7 +70,8 @@ pub(crate) fn arp_of(arp: &Arp) -> meloet_model::Arp {
 mod tests {
     use meloet_model::record::{HeldControls, RecEventKind};
     use meloet_protocol::{
-        Arp, ArpRate, ArpShape, Command, StepName, StepWhat, TakeNotes, TransportState,
+        Arp, ArpRate, ArpShape, Command, StepName, StepWhat, TakeNotes, TimelineCommand,
+        TransportState,
     };
 
     use super::super::recent::{HeldNow, Played};
@@ -308,7 +309,10 @@ mod tests {
         };
         for arp_on in [true, false] {
             let mut m = ready();
-            cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+            cmd(
+                &mut m,
+                Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+            );
             let track = m.view().song.tracks[0].id;
             let arp = Arp {
                 on: arp_on,

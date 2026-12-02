@@ -3,6 +3,7 @@
 
 use super::tests::playing;
 use super::*;
+use meloet_protocol::MixerCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -44,7 +45,7 @@ fn once_a_play_until_it_is_closed_or_the_next_play() {
     cmd(&mut m, Command::PlayStop);
     assert!(!m.play.is_moving());
     assert_eq!(status(&m), loud(5.6, 6, true));
-    cmd(&mut m, Command::DismissTooLoud);
+    cmd(&mut m, Command::Mixer(MixerCommand::DismissTooLoud));
     assert_ne!(status(&m), loud(5.6, 6, true));
 
     // The next play finds anew, and puts away what is not answered.
@@ -54,7 +55,7 @@ fn once_a_play_until_it_is_closed_or_the_next_play() {
     cmd(&mut m, Command::PlayStop);
     cmd(&mut m, Command::PlayStop);
     assert_ne!(status(&m), loud(2.1, 3, false));
-    cmd(&mut m, Command::DismissTooLoud);
+    cmd(&mut m, Command::Mixer(MixerCommand::DismissTooLoud));
     found(&mut m, 4.0, true);
     assert_eq!(status(&m), loud(4.0, 4, true));
 }
@@ -64,7 +65,7 @@ fn closing_it_holds_until_the_next_play() {
     let mut m = playing();
     cmd(&mut m, Command::PlayStop);
     found(&mut m, 7.0, true);
-    cmd(&mut m, Command::DismissTooLoud);
+    cmd(&mut m, Command::Mixer(MixerCommand::DismissTooLoud));
     found(&mut m, 7.0, true);
     assert_ne!(status(&m), loud(7.0, 7, true), "not again in this play");
     cmd(&mut m, Command::PlayStop);
@@ -95,7 +96,10 @@ fn found_while_recording_it_is_said_once_the_recording_is_over() {
     found(&mut m, 6.0, true);
     assert_ne!(status(&m), loud(6.0, 6, true), "not over the recording");
     let undo = m.view().song.undo_count;
-    cmd(&mut m, Command::LowerAllTracks { db: 6.0 });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::LowerAllTracks { db: 6.0 }),
+    );
     assert_eq!(gain_db(&m, 1), Some(0.0), "refused while recording");
     assert_eq!(m.view().song.undo_count, undo);
     cmd(&mut m, Command::PlayStop);
@@ -116,16 +120,19 @@ fn lowering_every_track_is_one_step_and_puts_the_notice_away() {
     let second = m.view().song.tracks[1].id;
     cmd(
         &mut m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: meloet_protocol::StripRef::Track { id: second },
             db: Some(-58.0),
             commit: true,
-        },
+        }),
     );
     let undo = m.view().song.undo_count;
     cmd(&mut m, Command::PlayStop);
     found(&mut m, 6.0, true);
-    cmd(&mut m, Command::LowerAllTracks { db: 6.0 });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::LowerAllTracks { db: 6.0 }),
+    );
     let view = m.view();
     assert_eq!(view.song.undo_count, undo + 1, "one step");
     assert_eq!((gain_db(&m, 1), gain_db(&m, 2)), (Some(-6.0), Some(-60.0)));
@@ -141,7 +148,7 @@ fn lowering_every_track_is_one_step_and_puts_the_notice_away() {
     assert_eq!((gain_db(&m, 1), gain_db(&m, 2)), (Some(-6.0), Some(-60.0)));
     // What is not a lowering does nothing.
     for db in [0.0, -6.0, f32::NAN] {
-        cmd(&mut m, Command::LowerAllTracks { db });
+        cmd(&mut m, Command::Mixer(MixerCommand::LowerAllTracks { db }));
     }
     assert_eq!(m.view().song.undo_count, undo + 1);
 }

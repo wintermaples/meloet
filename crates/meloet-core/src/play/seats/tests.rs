@@ -5,7 +5,8 @@ use meloet_model::mixer::{move_slot, moved_slot, new_track_sends};
 use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::{Bus, Channel, Doc, Gain, Insert, InstrumentRef, Pan, Sends, StripId, TrackId};
 use meloet_protocol::{
-    Band, Command, EffectKind, InsertRef, InstrumentKind, SendBus, ShelfMode, StripRef,
+    Band, Command, EffectKind, EffectsCommand, InsertRef, InstrumentKind, MixerCommand, SendBus,
+    ShelfMode, StripRef, TimelineCommand,
 };
 
 use super::{AUDITION_SEAT, MAX_TRACKS};
@@ -620,8 +621,8 @@ fn a_track_keeps_its_seat_and_its_instrument_when_others_move_or_go() {
             name: "うら".into(),
         },
         Command::SetTrackColor { track: 3, color: 5 },
-        Command::ToggleMute { track: 2 },
-        Command::ToggleSolo { track: 3 },
+        Command::Mixer(MixerCommand::ToggleMute { track: 2 }),
+        Command::Mixer(MixerCommand::ToggleSolo { track: 3 }),
         Command::MoveTrack { track: 2, to: 0 },
     ] {
         step(m, &mut engine, command);
@@ -820,8 +821,8 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                 11 => {
                     let track = some_track(&mut rng);
                     go(match rng.below(3) {
-                        0 => Command::ToggleMute { track },
-                        1 => Command::ToggleSolo { track },
+                        0 => Command::Mixer(MixerCommand::ToggleMute { track }),
+                        1 => Command::Mixer(MixerCommand::ToggleSolo { track }),
                         _ => Command::SelectTrack {
                             track,
                             from_arm: false,
@@ -856,29 +857,29 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     2 => Command::ToggleBand { band: Band::Shelf },
                     _ => Command::ShelfSelect { instrument: None },
                 }),
-                15 => go(Command::SetTempo {
+                15 => go(Command::Timeline(TimelineCommand::SetTempo {
                     bpm: 60.0 + rng.below(120) as f64,
-                }),
+                })),
                 16 => {
                     // A fader, a pan or a send: a move of a drag, or its end.
                     let commit = rng.below(2) == 0;
                     go(match rng.below(3) {
-                        0 => Command::SetGain {
+                        0 => Command::Mixer(MixerCommand::SetGain {
                             strip: some_strip(&mut rng),
                             db: some_db(&mut rng),
                             commit,
-                        },
-                        1 => Command::SetPan {
+                        }),
+                        1 => Command::Mixer(MixerCommand::SetPan {
                             strip: some_strip(&mut rng),
                             pan: rng.below(9) as i32 * 25 - 100,
                             commit,
-                        },
-                        _ => Command::SetSend {
+                        }),
+                        _ => Command::Mixer(MixerCommand::SetSend {
                             track: some_track(&mut rng),
                             bus: [SendBus::A, SendBus::B][rng.below(2) as usize],
                             db: some_db(&mut rng),
                             commit,
-                        },
+                        }),
                     });
                 }
                 17 => {
@@ -908,7 +909,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     let params = kind.params();
                     let param = rng.below(params.len() as u64) as usize;
                     let spec = &params[param];
-                    go(Command::SetParam {
+                    go(Command::Effects(EffectsCommand::SetParam {
                         insert: InsertRef {
                             strip: strip_ref(strip),
                             slot,
@@ -917,7 +918,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                         param: param as u32,
                         value: spec.min + (spec.max - spec.min) * rng.below(5) as f32 / 4.0,
                         commit: rng.below(2) == 0,
-                    });
+                    }));
                 }
                 18 | 19 => {
                     // An effect goes in from the shelf, or comes out.
@@ -926,7 +927,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                         slot: rng.below(4) as u8,
                     };
                     if rng.below(3) == 0 {
-                        go(Command::RemoveEffect { insert });
+                        go(Command::Effects(EffectsCommand::RemoveEffect { insert }));
                     } else {
                         go(Command::OpenShelf {
                             mode: ShelfMode::InsertEffect {
@@ -946,10 +947,10 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     track: some_track(&mut rng),
                 }),
                 _ => go(match rng.below(3) {
-                    0 => Command::CancelMixPreview,
-                    n => Command::ToggleReturnMute {
+                    0 => Command::Mixer(MixerCommand::CancelMixPreview),
+                    n => Command::Mixer(MixerCommand::ToggleReturnMute {
                         bus: [SendBus::A, SendBus::B][n as usize - 1],
-                    },
+                    }),
                 }),
             }
             for command in commands {

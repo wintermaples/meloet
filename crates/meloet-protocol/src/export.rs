@@ -144,9 +144,10 @@ pub struct ExportDialogView {
 /// The question of `ExportDialogView::replace`, in `color.rec` in the place of the check (for
 /// MIDI, where the check would be), with 「このまま書き出す」: 「「はじめての曲.wav」はもう
 /// あります。上書きします。」, or for two or more files 「同じ名前のファイルが 3 個もうあります。
-/// 上書きします。」. `Command::StartExport` writes over them; `Command::CloseExport` and any
-/// `Command::SetExport` or `Command::ChooseExportPlace` take the question away and leave the
-/// dialog open. A file the PC's save window has just asked about is not asked about again.
+/// 上書きします。」. `ExportCommand::StartExport` writes over them; `ExportCommand::CloseExport`
+/// and any `ExportCommand::SetExport` or `ExportCommand::ChooseExportPlace` take the question
+/// away and leave the dialog open. A file the PC's save window has just asked about is not
+/// asked about again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -407,7 +408,7 @@ pub enum ExportFailure {
 )]
 pub enum ExportRunView {
     /// "書き出しています 46 % ・ はじめての曲.wav ・ 残り 約 40 秒 ・ 弾けます（書き出しの音は
-    /// 聞こえません）", with 「やめる」 (`Command::CancelExport`).
+    /// 聞こえません）", with 「やめる」 (`ExportCommand::CancelExport`).
     Running {
         /// 0..=99.
         percent: u8,
@@ -425,7 +426,7 @@ pub enum ExportRunView {
     },
     /// "はじめての曲.wav を書き出しました（3:02 ・ 48000 Hz ・ 24 ビット）。" and "書き出し
     /// ました: ~/ミュージック/はじめての曲/はじめての曲.wav", with 「フォルダをひらく」
-    /// (`Command::ShowExported`). A MIDI export (`midi_tracks` is `Some`) says
+    /// (`ExportCommand::ShowExported`). A MIDI export (`midi_tracks` is `Some`) says
     /// "はじめての曲.mid を書き出しました（MIDI ・ 3 トラック）。" and opens no dialog
     /// 「書き出しました」; its `sample_rate` and `bits` are the dialog's and are not shown.
     Done {
@@ -464,7 +465,7 @@ pub enum ExportRunView {
     Failed { reason: ExportFailure },
 }
 
-/// What `Command::SetExport` sets. None is a step: the song does not change.
+/// What `ExportCommand::SetExport` sets. None is a step: the song does not change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(

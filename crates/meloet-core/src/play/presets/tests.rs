@@ -4,7 +4,8 @@ use meloet_model::effects::{EffectKind as ModelEffect, compressor, reverb};
 use meloet_model::mixer::INSERT_MIX;
 use meloet_model::{Song, StepKind, StripId, TrackId, mixer, presets};
 use meloet_protocol::{
-    AutoTarget, Command, EffectKind, InsertRef, PresetRef, SelectedParams, StatusMessage, StripRef,
+    AutoTarget, AutomationCommand, Command, EffectKind, EffectsCommand, InsertRef, PresetRef,
+    SelectedParams, StatusMessage, StripRef,
 };
 
 use crate::play::tests::{cmd, ready, status};
@@ -29,7 +30,10 @@ fn with_effect(m: &mut Model, kind: ModelEffect) -> u32 {
         song: Box::new(song),
         from_previous: false,
     });
-    cmd(m, Command::SelectInsert { insert: Some(T1) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInsert { insert: Some(T1) }),
+    );
     insert
 }
 
@@ -57,7 +61,10 @@ fn user(name: &str) -> PresetRef {
 }
 
 fn apply(m: &mut Model, preset: PresetRef) -> Vec<Effect> {
-    cmd(m, Command::ApplyPreset { insert: T1, preset })
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::ApplyPreset { insert: T1, preset }),
+    )
 }
 
 fn saved(effects: &[Effect]) -> Option<crate::presets::UserPresets> {
@@ -98,13 +105,13 @@ fn a_factory_preset_sets_every_value_in_one_step_and_undo_takes_it_back() {
     // One value moved by hand: the name goes.
     cmd(
         m,
-        Command::SetParam {
+        Command::Effects(EffectsCommand::SetParam {
             insert: T1,
             effect: EffectKind::Compressor,
             param: compressor::RATIO,
             value: 7.0,
             commit: true,
-        },
+        }),
     );
     assert_eq!(shown(m), None);
 
@@ -128,10 +135,10 @@ fn a_preset_of_another_effect_an_unknown_id_or_an_empty_slot_does_nothing() {
     let empty = InsertRef { slot: 3, ..T1 };
     cmd(
         m,
-        Command::ApplyPreset {
+        Command::Effects(EffectsCommand::ApplyPreset {
             insert: empty,
             preset: factory("vocalEven"),
-        },
+        }),
     );
     assert_eq!(m.play().undo_count(), steps);
 }
@@ -158,10 +165,10 @@ fn a_parameter_a_lane_moves_stays_and_the_status_line_says_how_many() {
     };
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target,
-        },
+        }),
     );
     let lane = (m.view().song.tracks[0].lanes.iter())
         .find(|l| l.target == target)
@@ -169,11 +176,11 @@ fn a_parameter_a_lane_moves_stays_and_the_status_line_says_how_many() {
         .lane_id;
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.5),
-        },
+        }),
     );
     let threshold = values(m)[compressor::THRESHOLD as usize];
     let steps = m.play().undo_count();
@@ -190,13 +197,13 @@ fn a_parameter_a_lane_moves_stays_and_the_status_line_says_how_many() {
     // Moved by hand, the lane rests: the preset sets it now.
     cmd(
         m,
-        Command::SetParam {
+        Command::Effects(EffectsCommand::SetParam {
             insert: T1,
             effect: EffectKind::Compressor,
             param: compressor::THRESHOLD,
             value: -40.0,
             commit: true,
-        },
+        }),
     );
     let lanes = m.view().song.tracks[0].lanes.clone();
     assert!(lanes.iter().any(|l| l.target == target && l.resting));
@@ -224,10 +231,10 @@ fn keeping_writing_over_and_removing_a_preset_of_the_pc() {
 
     let kept = saved(&cmd(
         m,
-        Command::SavePreset {
+        Command::Effects(EffectsCommand::SavePreset {
             insert: T1,
             name: "  静かに  ".into(),
-        },
+        }),
     ))
     .expect("written");
     assert_eq!(kept.of(ModelEffect::Gate)[0].name, "静かに");
@@ -243,31 +250,31 @@ fn keeping_writing_over_and_removing_a_preset_of_the_pc() {
     // A name of nothing is not kept.
     let none = cmd(
         m,
-        Command::SavePreset {
+        Command::Effects(EffectsCommand::SavePreset {
             insert: T1,
             name: "   ".into(),
-        },
+        }),
     );
     assert_eq!(saved(&none), None);
 
     // Another value, kept under the same name: written over, and said.
     cmd(
         m,
-        Command::SetParam {
+        Command::Effects(EffectsCommand::SetParam {
             insert: T1,
             effect: EffectKind::Gate,
             param: 0,
             value: -30.0,
             commit: true,
-        },
+        }),
     );
     assert_eq!(shown(m), None);
     let over = cmd(
         m,
-        Command::SavePreset {
+        Command::Effects(EffectsCommand::SavePreset {
             insert: T1,
             name: "静かに".into(),
-        },
+        }),
     );
     assert!(saved(&over).is_some());
     assert_eq!(
@@ -286,20 +293,20 @@ fn keeping_writing_over_and_removing_a_preset_of_the_pc() {
 
     let gone = cmd(
         m,
-        Command::DeletePreset {
+        Command::Effects(EffectsCommand::DeletePreset {
             effect: EffectKind::Gate,
             name: "静かに".into(),
-        },
+        }),
     );
     assert_eq!(saved(&gone).map(|p| p.of(ModelEffect::Gate).len()), Some(0));
     assert_eq!(m.view().presets.user, []);
     assert_eq!(shown(m), None);
     let again = cmd(
         m,
-        Command::DeletePreset {
+        Command::Effects(EffectsCommand::DeletePreset {
             effect: EffectKind::Gate,
             name: "静かに".into(),
-        },
+        }),
     );
     assert_eq!(saved(&again), None);
 }
@@ -310,14 +317,17 @@ fn past_a_hundred_nothing_is_kept_and_the_status_line_says_so() {
     with_effect(m, ModelEffect::Chorus);
     for n in 0..meloet_protocol::PRESETS_PER_EFFECT {
         let name = format!("p{n}");
-        cmd(m, Command::SavePreset { insert: T1, name });
+        cmd(
+            m,
+            Command::Effects(EffectsCommand::SavePreset { insert: T1, name }),
+        );
     }
     let more = cmd(
         m,
-        Command::SavePreset {
+        Command::Effects(EffectsCommand::SavePreset {
             insert: T1,
             name: "one more".into(),
-        },
+        }),
     );
     assert_eq!(saved(&more), None);
     assert_eq!(

@@ -7,7 +7,7 @@ import type { HeardPieceView } from "./HeardPieceView";
  */
 export type SectionsHeardView = { 
 /**
- * As `Command::HearSections` gave it.
+ * As `TimelineCommand::HearSections` gave it.
  */
 order: Array<number>, 
 /**

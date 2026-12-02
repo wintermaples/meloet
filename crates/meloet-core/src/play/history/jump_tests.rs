@@ -8,8 +8,9 @@ use std::time::Instant;
 use meloet_model::playback::PlayEvent;
 use meloet_model::{InsertId, PluginPlace, Timeline};
 use meloet_protocol::{
-    AutoTarget, Command, EffectKind, EffectRef, InsertRef, InstrumentKind, ParamRef, PluginSlotRef,
-    SelectedParams, ShelfMode, SoundRef, StatusMessage, StripRef,
+    AutoTarget, AutomationCommand, Command, EffectKind, EffectRef, EffectsCommand, InsertRef,
+    InstrumentKind, MixerCommand, ParamRef, PluginSlotRef, SelectedParams, ShelfMode, SoundRef,
+    StatusMessage, StripRef, TimelineCommand,
 };
 
 use super::*;
@@ -275,52 +276,52 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 });
             }
         }
-        10 => commands.push(Command::SetTempo {
+        10 => commands.push(Command::Timeline(TimelineCommand::SetTempo {
             bpm: (60 + rng.below(120)) as f64,
-        }),
-        11 => commands.push(Command::AddTempoPoint {
+        })),
+        11 => commands.push(Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: (1 + rng.below(16)) * (4 * Q),
             bpm: (60 + rng.below(120)) as f64,
-        }),
+        })),
         12 => {
             commands.push(Command::Locate {
                 tick: rng.below(32) * Q,
             });
-            commands.push(Command::AddMarker {
+            commands.push(Command::Timeline(TimelineCommand::AddMarker {
                 name: format!("m{round}"),
                 tick: None,
-            });
-            commands.push(Command::CloseMarkerName);
+            }));
+            commands.push(Command::Timeline(TimelineCommand::CloseMarkerName));
         }
         13 => {
             if !view.timeline.markers.is_empty() {
-                commands.push(Command::MoveMarker {
+                commands.push(Command::Timeline(TimelineCommand::MoveMarker {
                     id: rng.of(&view.timeline.markers).id,
                     tick: rng.below(64) * Q,
-                });
+                }));
             }
         }
-        14..=16 => commands.push(Command::SetGain {
+        14..=16 => commands.push(Command::Mixer(MixerCommand::SetGain {
             strip,
             db: Some(-(rng.below(24) as f32)),
             commit: true,
-        }),
-        17 => commands.push(Command::SetPan {
+        })),
+        17 => commands.push(Command::Mixer(MixerCommand::SetPan {
             strip,
             pan: rng.below(201) as i32 - 100,
             commit: true,
-        }),
-        18 => commands.push(Command::SetSend {
+        })),
+        18 => commands.push(Command::Mixer(MixerCommand::SetSend {
             track,
             bus: meloet_protocol::SendBus::A,
             db: Some(-(rng.below(30) as f32)),
             commit: true,
-        }),
+        })),
         19 => commands.push(match rng.below(2) {
-            0 => Command::ToggleMute { track },
-            _ => Command::ToggleReturnMute {
+            0 => Command::Mixer(MixerCommand::ToggleMute { track }),
+            _ => Command::Mixer(MixerCommand::ToggleReturnMute {
                 bus: meloet_protocol::SendBus::B,
-            },
+            }),
         }),
         20..=22 => {
             let mode = ShelfMode::InsertEffect {
@@ -332,12 +333,16 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
             commands.push(Command::ShelfChooseEffect { effect });
             commands.push(Command::ShelfConfirm);
         }
-        23 => commands.push(Command::RemoveEffect { insert: held_at }),
-        24..=27 => commands.push(Command::MoveInsert {
+        23 => commands.push(Command::Effects(EffectsCommand::RemoveEffect {
+            insert: held_at,
+        })),
+        24..=27 => commands.push(Command::Effects(EffectsCommand::MoveInsert {
             insert: held_at,
             to: rng.below(4) as u8,
-        }),
-        28 => commands.push(Command::ToggleBypass { insert: held_at }),
+        })),
+        28 => commands.push(Command::Effects(EffectsCommand::ToggleBypass {
+            insert: held_at,
+        })),
         29 => {
             let mode = ShelfMode::ReplaceEffect {
                 strip: held_at.strip,
@@ -355,7 +360,7 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 param: rng.below(4) as u32,
             };
             let text = rng.of(&["4", "−3 dB", "0.5 s", "1", "30"]).to_owned();
-            commands.push(Command::TypeParam { param, text });
+            commands.push(Command::Effects(EffectsCommand::TypeParam { param, text }));
         }
         31 => {
             let mode = match rng.below(3) {
@@ -400,10 +405,14 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 let (place, _) = rng.of(&of_song);
                 let slot = Play::slot_ref(place);
                 let select = match slot {
-                    PluginSlotRef::Instrument { track } => Command::SelectInstrument { track },
-                    PluginSlotRef::Insert { insert } => Command::SelectInsert {
-                        insert: Some(insert),
-                    },
+                    PluginSlotRef::Instrument { track } => {
+                        Command::Effects(EffectsCommand::SelectInstrument { track })
+                    }
+                    PluginSlotRef::Insert { insert } => {
+                        Command::Effects(EffectsCommand::SelectInsert {
+                            insert: Some(insert),
+                        })
+                    }
                 };
                 w.cmd(select, ctx);
                 w.rest(ctx);
@@ -411,36 +420,36 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                     Some(SelectedParams::Plugin(plugin)) => plugin.table.unwrap_or(0),
                     _ => 0,
                 };
-                commands.push(Command::SetPluginParam {
+                commands.push(Command::Effects(EffectsCommand::SetPluginParam {
                     slot,
                     table,
                     param: rng.below(3) as u32,
                     value: rng.below(11) as f64 / 10.0,
                     commit: true,
-                });
+                }));
             }
         }
-        37 => commands.push(Command::AddLane {
+        37 => commands.push(Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track },
             target: match rng.below(2) {
                 0 => AutoTarget::Volume,
                 _ => AutoTarget::Pan,
             },
-        }),
+        })),
         38 | 39 => {
             if !lanes.is_empty() {
-                commands.push(Command::AddAutoPoint {
+                commands.push(Command::Automation(AutomationCommand::AddAutoPoint {
                     lane: rng.of(&lanes),
                     tick: rng.below(32) * Q,
                     value: Some(rng.below(11) as f32 / 10.0),
-                });
+                }));
             }
         }
         40 | 41 => commands.push(Command::Undo),
         42 => commands.push(Command::Redo),
-        _ => commands.push(Command::SelectInsert {
+        _ => commands.push(Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(held_at),
-        }),
+        })),
     }
     for command in commands {
         w.cmd(command, ctx);
@@ -658,11 +667,17 @@ fn a_jump_over_moves_of_inserts_makes_no_effect_anew() {
     ];
     for (n, (from, to)) in moves.into_iter().enumerate() {
         let insert = InsertRef { strip, slot: from };
-        w.cmd(Command::MoveInsert { insert, to }, "moved");
+        w.cmd(
+            Command::Effects(EffectsCommand::MoveInsert { insert, to }),
+            "moved",
+        );
         if n == 4 {
             let filled = filled_slots(&w.m.play().song().doc);
             let at = filled.iter().find(|(at, _)| at.strip == strip).unwrap().0;
-            w.cmd(Command::ToggleBypass { insert: at }, "moved");
+            w.cmd(
+                Command::Effects(EffectsCommand::ToggleBypass { insert: at }),
+                "moved",
+            );
         }
     }
     let end = w.total();
@@ -713,10 +728,22 @@ fn undo_redo_and_a_jump_say_what_the_rows_say() {
         crate::play::tests::status(m_after(&mut m, Command::Redo)),
         Some(StatusMessage::NothingToRedo)
     );
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
-    cmd(&mut m, Command::ToggleMute { track: 1 });
-    cmd(&mut m, Command::SetTempo { bpm: 90.0 });
-    cmd(&mut m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ToggleMute { track: 1 }),
+    );
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     let rows = m.history_rows(1, 9);
     assert_eq!(rows.len(), 4);
     let status = |m: &Model| m.view().status.message;
@@ -770,7 +797,10 @@ fn undo_redo_and_a_jump_say_what_the_rows_say() {
         assert_eq!(m.view().history, before.history);
     }
     cmd(&mut m, jump(2));
-    cmd(&mut m, Command::SetTempo { bpm: 70.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 70.0 }),
+    );
     assert_eq!(m.view().history.total, 3);
     assert!(cmd(&mut m, jump(3)).is_empty(), "row 3 is another step now");
     assert_eq!(m.view().history.current, 3);
@@ -784,8 +814,14 @@ fn m_after(m: &mut Model, command: impl Into<Command>) -> &Model {
 #[test]
 fn no_jump_while_counting_in_or_recording() {
     let mut m = ready();
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
-    cmd(&mut m, Command::SetTempo { bpm: 90.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
     let rows = m.history_rows(1, 2);
     let jump = Command::HistoryJump {
         index: 1,
@@ -822,18 +858,18 @@ fn no_jump_while_counting_in_or_recording() {
 fn the_step_of_a_plugins_parameter_is_named_with_the_parameter() {
     let mut r = Rig::new();
     let (_, track, slot) = r.surge();
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     let table = r.selected().table.expect("its table");
     let first = r.m.plugin_params(table).unwrap().groups[0].params[0].clone();
     let steps = r.m.view().history.total;
-    let set = Command::SetPluginParam {
+    let set = Command::Effects(EffectsCommand::SetPluginParam {
         slot,
         table,
         param: first.id,
         value: 0.9,
         commit: true,
-    };
+    });
     r.cmd(set);
     r.settle();
     assert_eq!(r.m.view().history.total, steps + 1);
@@ -853,7 +889,7 @@ fn the_step_of_a_plugins_parameter_is_named_with_the_parameter() {
     assert_eq!(r.m.history_rows(steps + 1, steps + 1)[0].name, named);
     // When another step takes its place, what was noted of it goes.
     r.settle();
-    r.cmd(Command::SetTempo { bpm: 77.0 });
+    r.cmd(Command::Timeline(TimelineCommand::SetTempo { bpm: 77.0 }));
     assert_eq!(
         r.m.history_rows(steps + 1, steps + 1)[0].name,
         StepName::SetTempo
@@ -898,28 +934,28 @@ fn five_thousand_steps_rows_and_a_jump_over_500() {
             ),
             2 => cmd(
                 &mut m,
-                Command::SetGain {
+                Command::Mixer(MixerCommand::SetGain {
                     strip: StripRef::Track { id: 1 },
                     db: Some(-((n % 30) as f32)),
                     commit: true,
-                },
+                }),
             ),
             3 => cmd(
                 &mut m,
-                Command::SetTempo {
+                Command::Timeline(TimelineCommand::SetTempo {
                     bpm: 60.0 + (n % 100) as f64,
-                },
+                }),
             ),
             _ => {
                 cmd(&mut m, Command::Locate { tick: (n % 64) * Q });
                 cmd(
                     &mut m,
-                    Command::AddMarker {
+                    Command::Timeline(TimelineCommand::AddMarker {
                         name: format!("m{n}"),
                         tick: None,
-                    },
+                    }),
                 );
-                cmd(&mut m, Command::CloseMarkerName)
+                cmd(&mut m, Command::Timeline(TimelineCommand::CloseMarkerName))
             }
         };
     }

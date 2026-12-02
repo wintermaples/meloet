@@ -2,7 +2,7 @@
 import type { CurveKind } from "./CurveKind";
 
 /**
- * `Command::SetAutoCurve`: the curve a line gets. `amount`: −1.0..=1.0 (past them is them),
- * 0 the straight line whatever the kind.
+ * `AutomationCommand::SetAutoCurve`: the curve a line gets. `amount`: −1.0..=1.0 (past them
+ * is them), 0 the straight line whatever the kind.
  */
 export type AutoCurve = { kind: CurveKind, amount: number, };

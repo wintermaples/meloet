@@ -71,12 +71,12 @@ sends: [number | null, number | null, number | null, number | null, number | nul
  */
 sendDefaults: [number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null], 
 /**
- * The sends taken before the fader and pan (`Command::SetSendPre`), as `sends`.
+ * The sends taken before the fader and pan (`MixerCommand::SetSendPre`), as `sends`.
  */
 sendsPre: [boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean], 
 /**
  * Where the sound goes after the fader: the bus of its folder or the master, unless
- * the person chose (`Command::SetTrackOutput`).
+ * the person chose (`MixerCommand::SetTrackOutput`).
  */
 output: OutputRef, slots: [InsertView | null, InsertView | null, InsertView | null, InsertView | null], 
 /**

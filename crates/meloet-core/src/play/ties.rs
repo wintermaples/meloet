@@ -7,8 +7,8 @@ use meloet_model::{
     Doc, EditError, Gain, InstrumentRef, Pan, PluginPlace, SoundKnob, StripId, TrackId,
 };
 use meloet_protocol::{
-    Command, InsertRef, KnobTarget as KnobTargetView, KnobTieName, KnobTieView, LaneName,
-    StripName, TrackRef,
+    Command, EffectsCommand, InsertRef, KnobTarget as KnobTargetView, KnobTieName, KnobTieView,
+    LaneName, MixerCommand, StripName, TrackRef,
 };
 
 use super::Play;
@@ -230,22 +230,22 @@ impl Play {
         let place = f32::from(value.min(127)) / 127.0;
         let db = |place| Gain::from_position(place).db().map(|db| db as f32);
         let command = match target {
-            KnobTarget::Gain(strip) => Command::SetGain {
+            KnobTarget::Gain(strip) => Command::Mixer(MixerCommand::SetGain {
                 strip: strip_ref(strip),
                 db: db(place),
                 commit,
-            },
-            KnobTarget::Pan(strip) => Command::SetPan {
+            }),
+            KnobTarget::Pan(strip) => Command::Mixer(MixerCommand::SetPan {
                 strip: strip_ref(strip),
                 pan: i32::from(Pan::new(knob_pan(value)).get()),
                 commit,
-            },
-            KnobTarget::Send(track, bus) => Command::SetSend {
+            }),
+            KnobTarget::Send(track, bus) => Command::Mixer(MixerCommand::SetSend {
                 track: track.0,
                 bus: send_bus(bus),
                 db: db(place),
                 commit,
-            },
+            }),
             KnobTarget::Insert {
                 strip,
                 insert,
@@ -255,7 +255,7 @@ impl Play {
                 let slot = (channel.inserts.iter())
                     .position(|i| i.as_ref().is_some_and(|i| i.id == insert))?;
                 match channel.inserts[slot].as_ref()?.kind() {
-                    Some(kind) => Command::SetParam {
+                    Some(kind) => Command::Effects(EffectsCommand::SetParam {
                         insert: InsertRef {
                             strip: strip_ref(strip),
                             slot: slot as u8,
@@ -264,7 +264,7 @@ impl Play {
                         param,
                         value: kind.param(param)?.value_at(place),
                         commit,
-                    },
+                    }),
                     None => {
                         return Some(KnobMove::Plugin {
                             place: PluginPlace::Insert(strip, slot),
@@ -275,13 +275,13 @@ impl Play {
                 }
             }
             KnobTarget::Instrument { track, param } => match &self.doc().track(track)?.instrument {
-                InstrumentRef::Builtin(sound) => Command::SetSoundKnob {
+                InstrumentRef::Builtin(sound) => Command::Effects(EffectsCommand::SetSoundKnob {
                     track: track.0,
                     instrument: kind_of(*sound),
                     knob: knob_view(SoundKnob::from_index(param)?),
                     value: place * 100.0,
                     commit,
-                },
+                }),
                 InstrumentRef::Plugin(_) => {
                     return Some(KnobMove::Plugin {
                         place: PluginPlace::Instrument(track),

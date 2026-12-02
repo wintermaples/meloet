@@ -343,10 +343,13 @@ mod tests {
 
     /// A volume lane with points on track 1.
     fn with_volume_lane(m: &mut crate::state::Model) {
-        use meloet_protocol::{AutoTarget, Command, LaneHome};
+        use meloet_protocol::{AutoTarget, AutomationCommand, Command, LaneHome};
         let home = LaneHome::Track { track: 1 };
         let target = AutoTarget::Volume;
-        cmd(m, Command::AddLane { home, target });
+        cmd(
+            m,
+            Command::Automation(AutomationCommand::AddLane { home, target }),
+        );
         let mut effects = Vec::new();
         for tick in [0, 4 * meloet_model::TICKS_PER_QUARTER] {
             // The lane's number changes with its points.
@@ -356,7 +359,10 @@ mod tests {
                 .expect("the lane")
                 .lane_id;
             let value = Some(0.0);
-            effects = cmd(m, Command::AddAutoPoint { lane, tick, value });
+            effects = cmd(
+                m,
+                Command::Automation(AutomationCommand::AddAutoPoint { lane, tick, value }),
+            );
         }
         assert_eq!(told(&effects), [(0, 1)], "the lane plays on seat 0");
     }
@@ -394,13 +400,16 @@ mod tests {
 
     #[test]
     fn a_new_stream_hears_of_a_lane_deleted_while_none_ran() {
-        use meloet_protocol::{AutoTarget, Command, LaneHome};
+        use meloet_protocol::{AutoTarget, AutomationCommand, Command, LaneHome};
         let m = &mut ready();
         with_volume_lane(m);
         // What the engine is told of while no stream runs is lost.
         let home = LaneHome::Track { track: 1 };
         let target = AutoTarget::Volume;
-        cmd(m, Command::DeleteLane { home, target });
+        cmd(
+            m,
+            Command::Automation(AutomationCommand::DeleteLane { home, target }),
+        );
         let mut effects = Vec::new();
         m.play_mut().stream_opened(&mut effects);
         assert!(told(&effects).contains(&(0, 0)));

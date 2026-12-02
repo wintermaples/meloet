@@ -7,7 +7,7 @@ export type ReferenceView = {
  */
 file: string | null, state: ReferenceState, 
 /**
- * The toggle (`Command::SetReference`). Only while `state` is `Ready`; off with a new
+ * The toggle (`MixerCommand::SetReference`). Only while `state` is `Ready`; off with a new
  * or another song.
  */
 on: boolean, 

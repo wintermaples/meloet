@@ -1,5 +1,5 @@
 //! The section lane of the arrange (`TimelineView::sections`,
-//! `Command::MoveSection`, `ReorderSections`, `SetSectionColor`, `JumpToSection`,
+//! `TimelineCommand::MoveSection`, `ReorderSections`, `SetSectionColor`, `JumpToSection`,
 //! `HearSections`, `EndHearSections`).
 //!
 //! A section is what a marker starts: from it to the next later marker, or to the song's
@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The most sections `Command::ReorderSections` and `Command::HearSections` take.
+/// The most sections `TimelineCommand::ReorderSections` and `TimelineCommand::HearSections` take.
 pub const SECTION_ORDER_MAX: usize = 256;
 
 /// A box of the lane.
@@ -50,7 +50,7 @@ pub struct HeardPieceView {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SectionsHeardView {
-    /// As `Command::HearSections` gave it.
+    /// As `TimelineCommand::HearSections` gave it.
     pub order: Vec<u32>,
     /// What is heard, in the order of `at`. The position the transport tells
     /// (`Telemetry::position`) is counted in what is heard: the screen shows it at
@@ -83,7 +83,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{Command, StepName, TimelineCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -96,46 +96,49 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::MoveSection {
+            Command::Timeline(TimelineCommand::MoveSection {
                 marker: 7,
                 before: Some(3),
                 copy: false,
-            },
+            }),
             json!({"type": "moveSection", "marker": 7, "before": 3, "copy": false}),
         );
         both_ways(
-            Command::MoveSection {
+            Command::Timeline(TimelineCommand::MoveSection {
                 marker: 7,
                 before: None,
                 copy: true,
-            },
+            }),
             json!({"type": "moveSection", "marker": 7, "before": null, "copy": true}),
         );
         both_ways(
-            Command::ReorderSections {
+            Command::Timeline(TimelineCommand::ReorderSections {
                 order: vec![3, 7, 3],
-            },
+            }),
             json!({"type": "reorderSections", "order": [3, 7, 3]}),
         );
         both_ways(
-            Command::SetSectionColor {
+            Command::Timeline(TimelineCommand::SetSectionColor {
                 marker: 7,
                 color: Some(2),
-            },
+            }),
             json!({"type": "setSectionColor", "marker": 7, "color": 2}),
         );
         both_ways(
-            Command::JumpToSection { marker: 7 },
+            Command::Timeline(TimelineCommand::JumpToSection { marker: 7 }),
             json!({"type": "jumpToSection", "marker": 7}),
         );
         both_ways(
-            Command::HearSections {
+            Command::Timeline(TimelineCommand::HearSections {
                 order: vec![3, 7],
                 from: 1,
-            },
+            }),
             json!({"type": "hearSections", "order": [3, 7], "from": 1}),
         );
-        both_ways(Command::EndHearSections, json!({"type": "endHearSections"}));
+        both_ways(
+            Command::Timeline(TimelineCommand::EndHearSections),
+            json!({"type": "endHearSections"}),
+        );
     }
 
     #[test]

@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use meloet_model::Doc;
 use meloet_protocol::{
-    BarSpan, Command, MarkerView, MeterChangeView, TempoPointView, TickSpan, TimelineRef,
-    TimelineView, TransportState,
+    BarSpan, Command, MarkerView, MeterChangeView, TempoPointView, TickSpan, TimelineCommand,
+    TimelineRef, TimelineView, TransportState,
 };
 
 use super::super::tests::{cmd, hear, ready, record_once, started, status};
@@ -75,10 +75,10 @@ fn add_marker_at(m: &mut Model, tick: u64, name: &str) -> u32 {
     cmd(m, Command::Locate { tick });
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: name.into(),
             tick: None,
-        },
+        }),
     );
     tl(m).renaming.unwrap()
 }
@@ -89,10 +89,10 @@ fn a_tempo_point_snaps_is_selected_and_is_one_step() {
     // 4 bars and a little under half a beat: the beat before. Half a beat: the later one.
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 4 * BAR + Q / 2 - 1,
             bpm: 104.0,
-        },
+        }),
     );
     assert_eq!(points(m), [(4 * BAR, 104.0, false)]);
     assert_eq!(tl(m).selected, point(4 * BAR));
@@ -107,39 +107,42 @@ fn a_tempo_point_snaps_is_selected_and_is_one_step() {
     );
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 8 * BAR - Q / 2,
             bpm: 120.004,
-        },
+        }),
     );
     assert_eq!(points(m)[1], (8 * BAR, 120.0, false));
     assert_eq!(tl(m).selected, point(8 * BAR));
     // On a point: it takes the value. The same value: no step, selected all the same.
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 4 * BAR,
             bpm: 100.0,
-        },
+        }),
     );
     assert_eq!(points(m)[0], (4 * BAR, 100.0, false));
     assert_eq!(steps(m), 3);
-    cmd(m, Command::SelectTimeline { target: None });
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 4 * BAR,
             bpm: 100.0,
-        },
+        }),
     );
     assert_eq!((steps(m), tl(m).selected), (3, point(4 * BAR)));
     // Tick 0 is the head's tempo.
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 100,
             bpm: 90.0,
-        },
+        }),
     );
     assert_eq!((tl(m).tempo_bpm, points(m).len()), (90.0, 2));
     assert_eq!(tl(m).selected, point(0));
@@ -148,10 +151,10 @@ fn a_tempo_point_snaps_is_selected_and_is_one_step() {
     // A tempo out of range does nothing.
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 12 * BAR,
             bpm: 301.0,
-        },
+        }),
     );
     assert_eq!((steps(m), points(m).len()), (4, 2));
 
@@ -169,21 +172,21 @@ fn a_tempo_point_snaps_is_selected_and_is_one_step() {
     assert_eq!(tl(m).selected, point(4 * BAR));
     // Commands for a point that undo took away do nothing.
     for command in [
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 8 * BAR,
             to_tick: 9 * BAR,
             bpm: 130.0,
-        },
-        Command::SetTempoRamp {
+        }),
+        Command::Timeline(TimelineCommand::SetTempoRamp {
             tick: 8 * BAR,
             on: true,
-        },
-        Command::DeleteTimeline {
+        }),
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::TempoPoint { tick: 8 * BAR },
-        },
-        Command::SelectTimeline {
+        }),
+        Command::Timeline(TimelineCommand::SelectTimeline {
             target: point(8 * BAR),
-        },
+        }),
     ] {
         cmd(m, command);
         assert_eq!((steps(m), m.view().song.redo_count), (1, 3));
@@ -195,22 +198,25 @@ fn a_tempo_point_snaps_is_selected_and_is_one_step() {
 fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
     let m = &mut ready();
     for (tick, bpm) in [(4 * BAR, 104.0), (8 * BAR, 120.0), (12 * BAR, 90.0)] {
-        cmd(m, Command::AddTempoPoint { tick, bpm });
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::AddTempoPoint { tick, bpm }),
+        );
     }
     cmd(
         m,
-        Command::SetTempoRamp {
+        Command::Timeline(TimelineCommand::SetTempoRamp {
             tick: 4 * BAR,
             on: true,
-        },
+        }),
     );
     assert_eq!(steps(m), 4);
     assert_eq!(tl(m).selected, point(12 * BAR), "a ramp selects nothing");
     cmd(
         m,
-        Command::SelectTimeline {
+        Command::Timeline(TimelineCommand::SelectTimeline {
             target: point(4 * BAR),
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -224,7 +230,10 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
         })
     );
     // The head, with and without a ramp.
-    cmd(m, Command::SelectTimeline { target: point(0) });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SelectTimeline { target: point(0) }),
+    );
     assert_eq!(
         status(m),
         Some(StatusMessage::TempoPointSelected {
@@ -233,9 +242,15 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
             tempo_bpm: 96.0
         })
     );
-    cmd(m, Command::SetTempoRamp { tick: 0, on: true });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempoRamp { tick: 0, on: true }),
+    );
     assert!(tl(m).head_ramp);
-    cmd(m, Command::SelectTimeline { target: point(0) });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SelectTimeline { target: point(0) }),
+    );
     assert!(matches!(
         status(m),
         Some(StatusMessage::TempoRampSelected {
@@ -249,11 +264,11 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
     // A drag: place and value in one step, the ramp stays, the point stays selected.
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 4 * BAR,
             to_tick: 5 * BAR + Q + 20,
             bpm: 110.0,
-        },
+        }),
     );
     assert_eq!(points(m)[0], (5 * BAR + Q, 110.0, true));
     assert_eq!((steps(m), tl(m).selected), (6, point(5 * BAR + Q)));
@@ -268,20 +283,20 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
     // Onto another point: that one goes. Past another point: it is passed.
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 5 * BAR + Q,
             to_tick: 8 * BAR + 10,
             bpm: 110.0,
-        },
+        }),
     );
     assert_eq!(points(m), [(8 * BAR, 110.0, true), (12 * BAR, 90.0, false)]);
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 8 * BAR,
             to_tick: 14 * BAR,
             bpm: 110.0,
-        },
+        }),
     );
     assert_eq!(
         points(m),
@@ -295,20 +310,20 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
     // Toward the head: the first beat after it. The head only takes the value.
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 12 * BAR,
             to_tick: 3,
             bpm: 90.0,
-        },
+        }),
     );
     assert_eq!(points(m)[0], (Q, 90.0, false));
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 0,
             to_tick: 7 * BAR,
             bpm: 100.0,
-        },
+        }),
     );
     assert_eq!((tl(m).tempo_bpm, points(m).len()), (100.0, 2));
     assert_eq!(tl(m).selected, point(0));
@@ -316,28 +331,28 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
     // Nothing changes: no step.
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: Q,
             to_tick: Q + 20,
             bpm: 90.0,
-        },
+        }),
     );
     assert_eq!((steps(m), tl(m).selected), (before, point(Q)));
 
     // Delete; the head does not go.
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::TempoPoint { tick: Q },
-        },
+        }),
     );
     assert_eq!(points(m), [(14 * BAR, 110.0, true)]);
     assert_eq!((steps(m), tl(m).selected), (before + 1, None));
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::TempoPoint { tick: 0 },
-        },
+        }),
     );
     assert_eq!(steps(m), before + 1);
     cmd(m, Command::Undo);
@@ -349,27 +364,27 @@ fn a_value_typed_on_a_point_between_beats_leaves_it_there() {
     let m = &mut ready();
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 10 * BAR + Q,
             bpm: 120.0,
-        },
+        }),
     );
     // Half notes from bar 2 on: the point is in the middle of a beat now.
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 2,
             num: 3,
             den: 2,
-        },
+        }),
     );
     cmd(
         m,
-        Command::MoveTempoPoint {
+        Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: 10 * BAR + Q,
             to_tick: 10 * BAR + Q,
             bpm: 126.0,
-        },
+        }),
     );
     assert_eq!(points(m), [(10 * BAR + Q, 126.0, false)]);
     assert_eq!(
@@ -388,11 +403,11 @@ fn a_meter_change_is_added_moved_set_and_deleted() {
     let m = &mut ready();
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 8,
             num: 3,
             den: 4,
-        },
+        }),
     );
     assert_eq!(changes(m), [(8, 3, 4)]);
     assert_eq!((steps(m), tl(m).selected), (1, flag(8)));
@@ -406,26 +421,32 @@ fn a_meter_change_is_added_moved_set_and_deleted() {
     );
     // Values that are no meter do nothing.
     for (num, den) in [(0, 4), (13, 4), (4, 3)] {
-        cmd(m, Command::AddMeterChange { bar: 4, num, den });
-        cmd(m, Command::SetMeterChange { bar: 8, num, den });
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::AddMeterChange { bar: 4, num, den }),
+        );
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetMeterChange { bar: 8, num, den }),
+        );
     }
     assert_eq!((steps(m), changes(m).len()), (1, 1));
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 4,
             num: 6,
             den: 8,
-        },
+        }),
     );
     // Bar 0 is the head's meter.
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 0,
             num: 2,
             den: 2,
-        },
+        }),
     );
     assert_eq!((tl(m).meter_num, tl(m).meter_den), (2, 2));
     assert_eq!(tl(m).selected, flag(0));
@@ -434,36 +455,48 @@ fn a_meter_change_is_added_moved_set_and_deleted() {
 
     cmd(
         m,
-        Command::SetMeterChange {
+        Command::Timeline(TimelineCommand::SetMeterChange {
             bar: 4,
             num: 7,
             den: 8,
-        },
+        }),
     );
     assert_eq!(changes(m)[0], (4, 7, 8));
     assert_eq!((steps(m), tl(m).selected), (4, flag(4)));
     // Onto another flag: that one goes. Bar 0 is no place for a flag, and does not move.
-    cmd(m, Command::MoveMeterChange { bar: 4, to_bar: 8 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveMeterChange { bar: 4, to_bar: 8 }),
+    );
     assert_eq!(changes(m), [(8, 7, 8)]);
     assert_eq!((steps(m), tl(m).selected), (5, flag(8)));
-    cmd(m, Command::MoveMeterChange { bar: 8, to_bar: 0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveMeterChange { bar: 8, to_bar: 0 }),
+    );
     assert_eq!(changes(m), [(1, 7, 8)]);
-    cmd(m, Command::MoveMeterChange { bar: 0, to_bar: 3 });
-    cmd(m, Command::MoveMeterChange { bar: 5, to_bar: 3 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveMeterChange { bar: 0, to_bar: 3 }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveMeterChange { bar: 5, to_bar: 3 }),
+    );
     assert_eq!((steps(m), changes(m)), (6, vec![(1, 7, 8)]));
 
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::MeterChange { bar: 1 },
-        },
+        }),
     );
     assert_eq!((steps(m), changes(m).len(), tl(m).selected), (7, 0, None));
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::MeterChange { bar: 0 },
-        },
+        }),
     );
     assert_eq!(steps(m), 7);
     cmd(m, Command::Undo);
@@ -478,38 +511,56 @@ fn a_meter_change_is_added_moved_set_and_deleted() {
 fn the_transport_changes_the_point_in_force_and_says_which() {
     let m = &mut ready();
     // With no changes in the song: the head, and nothing is said of it.
-    cmd(m, Command::SetTempo { bpm: 100.0 });
-    cmd(m, Command::SetMeter { num: 3, den: 4 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetMeter { num: 3, den: 4 }),
+    );
     assert_eq!((tl(m).tempo_bpm, tl(m).meter_num), (100.0, 3));
     assert!(!matches!(
         status(m),
         Some(StatusMessage::TempoPointSet { .. } | StatusMessage::MeterChangeSet { .. })
     ));
-    cmd(m, Command::SetMeter { num: 4, den: 4 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetMeter { num: 4, den: 4 }),
+    );
 
     for (tick, bpm) in [(4 * BAR, 104.0), (8 * BAR, 120.0)] {
-        cmd(m, Command::AddTempoPoint { tick, bpm });
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::AddTempoPoint { tick, bpm }),
+        );
     }
     cmd(
         m,
-        Command::SetTempoRamp {
+        Command::Timeline(TimelineCommand::SetTempoRamp {
             tick: 4 * BAR,
             on: true,
-        },
+        }),
     );
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 8,
             num: 3,
             den: 4,
-        },
+        }),
     );
-    cmd(m, Command::SelectTimeline { target: None });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
+    );
     let before = steps(m);
     // Before the first point: the head.
     cmd(m, Command::Locate { tick: BAR });
-    cmd(m, Command::SetTempo { bpm: 90.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
     assert_eq!(tl(m).tempo_bpm, 90.0);
     assert_eq!(
         status(m),
@@ -519,7 +570,10 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
             tempo_bpm: 90.0
         })
     );
-    cmd(m, Command::SetMeter { num: 5, den: 4 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetMeter { num: 5, den: 4 }),
+    );
     assert_eq!(
         status(m),
         Some(StatusMessage::MeterChangeSet {
@@ -528,10 +582,16 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
             meter_den: 4
         })
     );
-    cmd(m, Command::SetMeter { num: 4, den: 4 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetMeter { num: 4, den: 4 }),
+    );
     // Inside the ramp: the point it starts from.
     cmd(m, Command::Locate { tick: 6 * BAR + 77 });
-    cmd(m, Command::SetTempo { bpm: 108.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 108.0 }),
+    );
     assert_eq!(points(m)[0], (4 * BAR, 108.0, true));
     assert_eq!(
         status(m),
@@ -543,7 +603,10 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
     );
     // At the flag and after it: the flag.
     cmd(m, Command::Locate { tick: 8 * BAR });
-    cmd(m, Command::SetMeter { num: 6, den: 8 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetMeter { num: 6, den: 8 }),
+    );
     assert_eq!(changes(m), [(8, 6, 8)]);
     assert_eq!(
         status(m),
@@ -553,12 +616,18 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
             meter_den: 8
         })
     );
-    cmd(m, Command::SetTempo { bpm: 130.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 130.0 }),
+    );
     assert_eq!(points(m)[1], (8 * BAR, 130.0, false));
     assert_eq!(steps(m), before + 6);
     assert_eq!(tl(m).selected, None, "the transport selects nothing");
     // The same value: no step, and nothing is said.
-    cmd(m, Command::SetTempo { bpm: 130.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 130.0 }),
+    );
     assert_eq!(steps(m), before + 6);
     assert!(!matches!(
         status(m),
@@ -572,10 +641,10 @@ fn a_marker_at_a_tick_snaps_there_and_not_at_the_play_line() {
     cmd(m, Command::Locate { tick: 6 * BAR });
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "マーカー 1".into(),
             tick: Some(2 * BAR + Q / 2 + 10),
-        },
+        }),
     );
     let id = tl(m).markers[0].id;
     assert_eq!(markers(m), [(2 * BAR + Q, "マーカー 1".to_owned())]);
@@ -589,10 +658,10 @@ fn a_marker_at_a_tick_snaps_there_and_not_at_the_play_line() {
     assert_eq!(steps(m), 1);
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "マーカー 2".into(),
             tick: Some(u64::MAX),
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
     assert!(markers(m)[1].0 <= meloet_model::MAX_TICK);
@@ -611,10 +680,10 @@ fn a_marker_and_the_name_typed_into_its_field_are_one_step() {
     );
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "マーカー 1".into(),
             tick: None,
-        },
+        }),
     );
     let id = tl(m).markers[0].id;
     assert_eq!(markers(m), [(2 * BAR + Q, "マーカー 1".to_owned())]);
@@ -628,10 +697,10 @@ fn a_marker_and_the_name_typed_into_its_field_are_one_step() {
     assert_eq!(steps(m), 1);
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id,
             name: "  サビ ".into(),
-        },
+        }),
     );
     assert_eq!(markers(m)[0].1, "サビ");
     assert_eq!((steps(m), tl(m).renaming), (1, None));
@@ -649,38 +718,41 @@ fn a_marker_and_the_name_typed_into_its_field_are_one_step() {
     assert_eq!((tl(m).selected, tl(m).renaming), (marker(id), None));
 
     // Afterwards a name is its own step.
-    cmd(m, Command::OpenMarkerName { id });
+    cmd(m, Command::Timeline(TimelineCommand::OpenMarkerName { id }));
     assert_eq!(tl(m).renaming, Some(id));
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id,
             name: "A メロ".into(),
-        },
+        }),
     );
     assert_eq!((steps(m), tl(m).renaming), (2, None));
     // Empty, spaces only, the same: the old name, no step, and the field closes.
     for name in ["", " 　 ", "A メロ", " A メロ "] {
-        cmd(m, Command::OpenMarkerName { id });
+        cmd(m, Command::Timeline(TimelineCommand::OpenMarkerName { id }));
         cmd(
             m,
-            Command::RenameMarker {
+            Command::Timeline(TimelineCommand::RenameMarker {
                 id,
                 name: name.into(),
-            },
+            }),
         );
         assert_eq!((steps(m), tl(m).renaming), (2, None), "{name:?}");
         assert_eq!(markers(m)[0].1, "A メロ");
     }
     // A marker that is not there.
-    cmd(m, Command::OpenMarkerName { id: id + 50 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::OpenMarkerName { id: id + 50 }),
+    );
     assert_eq!(tl(m).renaming, None);
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id: id + 50,
             name: "x".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
 }
@@ -690,32 +762,35 @@ fn what_ends_the_one_step_of_a_new_marker() {
     // Esc: the name it was added with stays, and a name typed later is another step.
     let m = &mut ready();
     let id = add_marker_at(m, 0, "マーカー 1");
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     assert_eq!(
         (tl(m).renaming, markers(m)[0].1.as_str()),
         (None, "マーカー 1")
     );
-    cmd(m, Command::OpenMarkerName { id });
+    cmd(m, Command::Timeline(TimelineCommand::OpenMarkerName { id }));
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id,
             name: "サビ".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
 
     // Another step in between.
     let m = &mut ready();
     let id = add_marker_at(m, 0, "マーカー 1");
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     assert_eq!(tl(m).renaming, Some(id), "the field stays open");
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id,
             name: "サビ".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 3);
     cmd(m, Command::Undo);
@@ -730,10 +805,10 @@ fn what_ends_the_one_step_of_a_new_marker() {
     assert_eq!(tl(m).renaming, None);
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id,
             name: "サビ".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
 
@@ -742,9 +817,9 @@ fn what_ends_the_one_step_of_a_new_marker() {
     let id = add_marker_at(m, 0, "マーカー 1");
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Marker { id },
-        },
+        }),
     );
     assert_eq!((tl(m).renaming, tl(m).selected, steps(m)), (None, None, 2));
     cmd(m, Command::Undo);
@@ -757,18 +832,18 @@ fn what_ends_the_one_step_of_a_new_marker() {
     assert_ne!(first, second);
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id: first,
             name: "イントロ".into(),
-        },
+        }),
     );
     assert_eq!((steps(m), tl(m).renaming), (3, Some(second)));
     cmd(
         m,
-        Command::RenameMarker {
+        Command::Timeline(TimelineCommand::RenameMarker {
             id: second,
             name: "サビ".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 4, "the first name was a step in between");
 
@@ -793,7 +868,7 @@ fn markers_move_go_and_step() {
     let a = add_marker_at(m, 4 * BAR, "A");
     let b = add_marker_at(m, 8 * BAR, "B");
     let c = add_marker_at(m, 8 * BAR, "C");
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     assert_eq!(
         tl(m).markers,
         [
@@ -821,48 +896,66 @@ fn markers_move_go_and_step() {
     let before = steps(m);
 
     // A press: selected, and the play line goes there. No step.
-    cmd(m, Command::GoToMarker { id: a });
+    cmd(m, Command::Timeline(TimelineCommand::GoToMarker { id: a }));
     assert_eq!(tl(m).selected, marker(a));
     assert_eq!(m.view().transport.position, 4 * BAR);
     // Alt → and Alt ←: the next one later, the last one earlier, selected as one pressed.
-    cmd(m, Command::StepMarker { forward: true });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::StepMarker { forward: true }),
+    );
     assert_eq!(
         (m.view().transport.position, tl(m).selected),
         (8 * BAR, marker(b))
     );
-    cmd(m, Command::StepMarker { forward: true });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::StepMarker { forward: true }),
+    );
     assert_eq!(m.view().transport.position, 8 * BAR, "none after it");
-    cmd(m, Command::StepMarker { forward: false });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::StepMarker { forward: false }),
+    );
     assert_eq!(
         (m.view().transport.position, tl(m).selected),
         (4 * BAR, marker(a))
     );
-    cmd(m, Command::StepMarker { forward: false });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::StepMarker { forward: false }),
+    );
     assert_eq!(m.view().transport.position, 4 * BAR, "none before it");
     cmd(m, Command::Locate { tick: 5 * BAR });
-    cmd(m, Command::StepMarker { forward: false });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::StepMarker { forward: false }),
+    );
     assert_eq!(m.view().transport.position, 4 * BAR);
     assert_eq!(steps(m), before);
-    cmd(m, Command::GoToMarker { id: c + 9 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::GoToMarker { id: c + 9 }),
+    );
     assert_eq!(tl(m).selected, marker(a));
 
     // A drag: snapped, selected, one step; the order follows.
     cmd(
         m,
-        Command::MoveMarker {
+        Command::Timeline(TimelineCommand::MoveMarker {
             id: c,
             tick: 2 * BAR + 100,
-        },
+        }),
     );
     assert_eq!(tl(m).markers[0].id, c);
     assert_eq!(tl(m).markers[0].tick, 2 * BAR);
     assert_eq!((steps(m), tl(m).selected), (before + 1, marker(c)));
     cmd(
         m,
-        Command::MoveMarker {
+        Command::Timeline(TimelineCommand::MoveMarker {
             id: c,
             tick: 2 * BAR + 30,
-        },
+        }),
     );
     assert_eq!(steps(m), before + 1);
     cmd(m, Command::Undo);
@@ -871,13 +964,19 @@ fn markers_move_go_and_step() {
 
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Marker { id: a },
-        },
+        }),
     );
     assert_eq!((tl(m).markers.len(), tl(m).selected), (2, None));
-    cmd(m, Command::MoveMarker { id: a, tick: 0 });
-    cmd(m, Command::LoopFromMarker { id: a });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveMarker { id: a, tick: 0 }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: a }),
+    );
     assert_eq!(steps(m), before + 1);
     assert!(!m.view().song.loop_on);
 }
@@ -903,10 +1002,10 @@ fn the_marker_at_the_ear_while_playing() {
     );
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "ここ".into(),
             tick: None,
-        },
+        }),
     );
     assert_eq!(markers(m), [(3 * BAR + 2 * Q, "ここ".to_owned())]);
 }
@@ -971,11 +1070,11 @@ fn bars_follow_the_meter_where_they_are() {
     // Two bars of 4/4, then 3/4: bar 3 starts at 2 * BAR, bar 4 at 2 * BAR + 3 * Q.
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 2,
             num: 3,
             den: 4,
-        },
+        }),
     );
     cmd(
         m,
@@ -991,7 +1090,10 @@ fn bars_follow_the_meter_where_they_are() {
             end: 2 * BAR + 2 * 3 * Q
         })
     );
-    cmd(m, Command::SelectTimeline { target: None });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
+    );
     assert!(matches!(
         status(m),
         Some(StatusMessage::Summary {
@@ -1028,11 +1130,11 @@ fn a_paste_lands_on_the_bar_of_the_meter_there() {
     let clip = m.view().song.tracks[0].clips[0].id;
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 2,
             num: 3,
             den: 4,
-        },
+        }),
     );
     cmd(m, Command::CopyClips { clips: vec![clip] });
     cmd(
@@ -1055,35 +1157,53 @@ fn loop_from_a_marker_to_the_next_or_to_the_song_end() {
     let b = add_marker_at(m, 4 * BAR, "B");
     let b2 = add_marker_at(m, 4 * BAR, "B2");
     let late = add_marker_at(m, 9 * BAR + Q, "おわり");
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     let before = steps(m);
-    let o = cmd(m, Command::LoopFromMarker { id: a });
+    let o = cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: a }),
+    );
     assert_eq!(loops(&o), [(2 * BAR, 4 * BAR, true)]);
     assert_eq!(steps(m), before + 1);
     assert!(m.view().song.loop_on);
     assert_eq!(tl(m).selected, marker(late), "selects nothing");
     // The same range: on again, with no step.
     cmd(m, Command::ToggleLoop);
-    let o = cmd(m, Command::LoopFromMarker { id: a });
+    let o = cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: a }),
+    );
     assert_eq!(loops(&o), [(2 * BAR, 4 * BAR, true)]);
     assert_eq!(steps(m), before + 1);
     // Two markers at one tick: to the next later one.
-    let o = cmd(m, Command::LoopFromMarker { id: b });
+    let o = cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: b }),
+    );
     assert_eq!(loops(&o), [(4 * BAR, 9 * BAR + Q, true)]);
-    let o = cmd(m, Command::LoopFromMarker { id: b2 });
+    let o = cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: b2 }),
+    );
     assert_eq!(loops(&o), [(4 * BAR, 9 * BAR + Q, true)]);
     assert_eq!(steps(m), before + 2);
     // The last marker, after every clip: 4 bars from it.
-    let o = cmd(m, Command::LoopFromMarker { id: late });
+    let o = cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: late }),
+    );
     assert_eq!(loops(&o), [(9 * BAR + Q, 13 * BAR + Q, true)]);
     // The last marker with a clip after it: to the clip's end, up to the head of a bar.
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Marker { id: late },
-        },
+        }),
     );
-    let o = cmd(m, Command::LoopFromMarker { id: b });
+    let o = cmd(
+        m,
+        Command::Timeline(TimelineCommand::LoopFromMarker { id: b }),
+    );
     assert_eq!(loops(&o), [(4 * BAR, 6 * BAR, true)]);
     // Undo takes the range back and leaves the loop on.
     let o = cmd(m, Command::Undo);
@@ -1094,73 +1214,76 @@ fn loop_from_a_marker_to_the_next_or_to_the_song_end() {
 fn nothing_of_the_timeline_changes_while_recording() {
     let m = &mut ready();
     let id = add_marker_at(m, BAR, "A");
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     cmd(
         m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 4 * BAR,
             bpm: 104.0,
-        },
+        }),
     );
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 4,
             num: 3,
             den: 4,
-        },
+        }),
     );
-    cmd(m, Command::SelectTimeline { target: None });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
+    );
     let before = (tl(m), steps(m), m.view().song.loop_range);
     cmd(m, Command::Record);
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     for round in 0..2 {
         for command in [
-            Command::SetTempo { bpm: 100.0 },
-            Command::SetMeter { num: 3, den: 4 },
-            Command::AddTempoPoint {
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+            Command::Timeline(TimelineCommand::SetMeter { num: 3, den: 4 }),
+            Command::Timeline(TimelineCommand::AddTempoPoint {
                 tick: 8 * BAR,
                 bpm: 99.0,
-            },
-            Command::MoveTempoPoint {
+            }),
+            Command::Timeline(TimelineCommand::MoveTempoPoint {
                 tick: 4 * BAR,
                 to_tick: 5 * BAR,
                 bpm: 99.0,
-            },
-            Command::SetTempoRamp {
+            }),
+            Command::Timeline(TimelineCommand::SetTempoRamp {
                 tick: 4 * BAR,
                 on: true,
-            },
-            Command::AddMeterChange {
+            }),
+            Command::Timeline(TimelineCommand::AddMeterChange {
                 bar: 6,
                 num: 5,
                 den: 4,
-            },
-            Command::MoveMeterChange { bar: 4, to_bar: 5 },
-            Command::SetMeterChange {
+            }),
+            Command::Timeline(TimelineCommand::MoveMeterChange { bar: 4, to_bar: 5 }),
+            Command::Timeline(TimelineCommand::SetMeterChange {
                 bar: 4,
                 num: 5,
                 den: 4,
-            },
-            Command::DeleteTimeline {
+            }),
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: TimelineRef::TempoPoint { tick: 4 * BAR },
-            },
-            Command::DeleteTimeline {
+            }),
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: TimelineRef::Marker { id },
-            },
-            Command::AddMarker {
+            }),
+            Command::Timeline(TimelineCommand::AddMarker {
                 name: "B".into(),
                 tick: None,
-            },
-            Command::OpenMarkerName { id },
-            Command::RenameMarker {
+            }),
+            Command::Timeline(TimelineCommand::OpenMarkerName { id }),
+            Command::Timeline(TimelineCommand::RenameMarker {
                 id,
                 name: "C".into(),
-            },
-            Command::MoveMarker { id, tick: 3 * BAR },
-            Command::GoToMarker { id },
-            Command::StepMarker { forward: true },
-            Command::LoopFromMarker { id },
+            }),
+            Command::Timeline(TimelineCommand::MoveMarker { id, tick: 3 * BAR }),
+            Command::Timeline(TimelineCommand::GoToMarker { id }),
+            Command::Timeline(TimelineCommand::StepMarker { forward: true }),
+            Command::Timeline(TimelineCommand::LoopFromMarker { id }),
             Command::SetLoop {
                 from_bar: 1,
                 to_bar: 3,
@@ -1182,32 +1305,44 @@ fn nothing_of_the_timeline_changes_while_recording() {
         }
     }
     // Selecting and opening the row change nothing of the song, and work.
-    cmd(m, Command::SelectTimeline { target: marker(id) });
-    cmd(m, Command::SetTimelineOpen { open: true });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SelectTimeline { target: marker(id) }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTimelineOpen { open: true }),
+    );
     assert_eq!((tl(m).selected, tl(m).open), (marker(id), true));
 }
 
 #[test]
 fn the_section_as_the_screen_gets_it() {
     let m = &mut ready();
-    cmd(m, Command::SetTempoRamp { tick: 0, on: true });
     cmd(
         m,
-        Command::AddTempoPoint {
-            tick: 4 * BAR,
-            bpm: 104.5,
-        },
+        Command::Timeline(TimelineCommand::SetTempoRamp { tick: 0, on: true }),
     );
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
+            tick: 4 * BAR,
+            bpm: 104.5,
+        }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 8,
             num: 6,
             den: 8,
-        },
+        }),
     );
     let id = add_marker_at(m, BAR, "A");
-    cmd(m, Command::SetTimelineOpen { open: true });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTimelineOpen { open: true }),
+    );
     assert_eq!(
         tl(m),
         TimelineView {
@@ -1239,7 +1374,10 @@ fn the_section_as_the_screen_gets_it() {
             sections: Default::default(),
         }
     );
-    cmd(m, Command::SetTimelineOpen { open: false });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTimelineOpen { open: false }),
+    );
     assert!(!tl(m).open);
     assert_eq!(steps(m), 4);
 }
@@ -1279,7 +1417,7 @@ fn random_command(rng: &mut Rng, view: &TimelineView) -> Command {
         && rng.below(3) == 0
     {
         let name = ["サビ", "A メロ"][rng.below(2) as usize].into();
-        return Command::RenameMarker { id, name };
+        return Command::Timeline(TimelineCommand::RenameMarker { id, name });
     }
     // Now and then a place with nothing at it, as a command sent just before an undo has.
     let stale = rng.below(6) == 0;
@@ -1301,52 +1439,52 @@ fn random_command(rng: &mut Rng, view: &TimelineView) -> Command {
         _ => TimelineRef::Marker { id: a_marker },
     };
     match rng.below(21) {
-        0 => Command::AddTempoPoint { tick, bpm },
-        1 => Command::MoveTempoPoint {
+        0 => Command::Timeline(TimelineCommand::AddTempoPoint { tick, bpm }),
+        1 => Command::Timeline(TimelineCommand::MoveTempoPoint {
             tick: a_point,
             to_tick: if rng.below(4) == 0 { a_point } else { tick },
             bpm,
-        },
-        2 => Command::SetTempoRamp {
+        }),
+        2 => Command::Timeline(TimelineCommand::SetTempoRamp {
             tick: a_point,
             on: rng.below(2) == 0,
-        },
-        3 => Command::AddMeterChange { bar, num, den },
-        4 => Command::MoveMeterChange {
+        }),
+        3 => Command::Timeline(TimelineCommand::AddMeterChange { bar, num, den }),
+        4 => Command::Timeline(TimelineCommand::MoveMeterChange {
             bar: a_flag,
             to_bar: bar,
-        },
-        5 => Command::SetMeterChange {
+        }),
+        5 => Command::Timeline(TimelineCommand::SetMeterChange {
             bar: a_flag,
             num,
             den,
-        },
-        6 => Command::SelectTimeline {
+        }),
+        6 => Command::Timeline(TimelineCommand::SelectTimeline {
             target: (rng.below(5) > 0).then_some(target),
-        },
-        7 => Command::DeleteTimeline { target },
-        8 | 9 => Command::AddMarker {
+        }),
+        7 => Command::Timeline(TimelineCommand::DeleteTimeline { target }),
+        8 | 9 => Command::Timeline(TimelineCommand::AddMarker {
             name: format!("マーカー {}", view.markers.len() + 1),
             tick: None,
-        },
-        10 => Command::OpenMarkerName { id: a_marker },
-        11 => Command::RenameMarker {
+        }),
+        10 => Command::Timeline(TimelineCommand::OpenMarkerName { id: a_marker }),
+        11 => Command::Timeline(TimelineCommand::RenameMarker {
             id: a_marker,
             name: ["サビ", "A メロ", "", " 間奏 "][rng.below(4) as usize].into(),
-        },
-        12 => Command::CloseMarkerName,
-        13 => Command::MoveMarker { id: a_marker, tick },
-        14 => Command::GoToMarker { id: a_marker },
-        15 => Command::StepMarker {
+        }),
+        12 => Command::Timeline(TimelineCommand::CloseMarkerName),
+        13 => Command::Timeline(TimelineCommand::MoveMarker { id: a_marker, tick }),
+        14 => Command::Timeline(TimelineCommand::GoToMarker { id: a_marker }),
+        15 => Command::Timeline(TimelineCommand::StepMarker {
             forward: rng.below(2) == 0,
-        },
-        16 => Command::LoopFromMarker { id: a_marker },
+        }),
+        16 => Command::Timeline(TimelineCommand::LoopFromMarker { id: a_marker }),
         17 => Command::SetLoop {
             from_bar: 1 + bar,
             to_bar: 1 + rng.below(20) as u32,
         },
         18 => Command::ToggleLoop,
-        19 => Command::SetTempo { bpm },
+        19 => Command::Timeline(TimelineCommand::SetTempo { bpm }),
         _ => Command::Locate { tick },
     }
 }
@@ -1416,7 +1554,13 @@ fn random_commands_undo_and_redo_come_back_to_the_same_songs_and_selections() {
                         assert_eq!(now, at, "{ctx}");
                         if held(&doc) != held(&before) {
                             // The name typed into the field of the marker just made.
-                            assert!(matches!(command, Command::RenameMarker { .. }), "{ctx}");
+                            assert!(
+                                matches!(
+                                    command,
+                                    Command::Timeline(TimelineCommand::RenameMarker { .. })
+                                ),
+                                "{ctx}"
+                            );
                             assert_eq!(m.view().song.redo_count, 0, "{ctx}");
                             amended += 1;
                             line[at].0 = doc.clone();

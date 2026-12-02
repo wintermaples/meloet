@@ -24,7 +24,7 @@ Answers (user:2026-11-29):
 - E2: stretching points in time — not now (may come later; not ruled out). The right-click list for 「形」 and 「速さ」, and the square handle — OK.
 - E7: the chord lane goes above the lyrics lane. A newly written chord does not move notes — OK. The lit chord-tone rows need no switch.
 - Tracks: song file stays version 7 — OK.
-- The made-up texts: not answered yet.
+- The made-up texts: kept as they are (user:2026-12-02), and so are those of B-100 and B-101.
 
 ## B-100: round 14, wave 2 (2026-11-29)
 

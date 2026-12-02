@@ -1,7 +1,10 @@
 <!-- The rows of the undo history band (mock F-History, R10-History, spec 2 "History row: hover, chosen", spec 3 (Y19)).
      The newest step is at the top. Only the visible rows are made; bridge's historyRowBook fetches and keeps only the visible rows.
      Pressing a row chooses it. A hovered or chosen row has a gray.4 background and 「ここまで戻す Enter」 on the right. Pressing it or Enter sends HistoryJump.
-     Keys (↑ ↓ Home Enter Esc) come from keys/attach.ts while the band has focus. -->
+     Before it, 「ミックスだけこの時にして聞く」 (round 14 M10) sends ListenMix; the row whose mix is heard says so when not lit.
+     Keys (↑ ↓ Home Enter Esc) come from keys/attach.ts while the band has focus.
+     Round 14 F5: while 「型にする」 is on (macros.svelte.ts), pressing a row (or Enter) picks it for the macro or lets it go; a picked row says so,
+     a row that cannot be part of a macro has the 「使えない」 look and says why, and the buttons of a lit row are not shown. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { historyRowBook } from "../../bridge";
@@ -10,7 +13,9 @@
   import { t } from "../../text";
   import { metrics } from "../metrics.svelte";
   import { historyJumpCommand, historyUi, pickRow, selectedRow } from "./historyUi.svelte";
+  import { heardHere, listenStepCommand } from "../mixer/mixListen";
   import { historyRowText, stepPlaceText } from "./stepText";
+  import { endMacroPick, macroPick, noMacroText, toggleMacroRow } from "./macros.svelte";
 
   /** How many rows before and after the visible rows to fetch early. */
   const AHEAD = 16;
@@ -25,7 +30,11 @@
   onMount(() => {
     // The chosen row is dropped each time the band opens (it opens at the current step).
     historyUi.selected = null;
-    return book.listen(() => version++);
+    const off = book.listen(() => version++);
+    return () => {
+      off();
+      endMacroPick();
+    };
   });
 
   let viewport = $state<HTMLDivElement>();
@@ -72,6 +81,9 @@
     index: number;
     text: string | null;
     place: string | null;
+    heard: boolean;
+    /** While 「型にする」 is on: why the row cannot be picked. */
+    noMacro: string | null;
   }
   const lines = $derived.by((): Line[] => {
     void version;
@@ -80,7 +92,14 @@
     for (let line = shown.first; line <= shown.last; line++) {
       const index = total - line;
       const row = book.row(index);
-      out.push({ line, index, text: row ? historyRowText(row, ctx) : null, place: row ? stepPlaceText(row.place, ctx) : null });
+      out.push({
+        line,
+        index,
+        text: row ? historyRowText(row, ctx) : null,
+        place: row ? stepPlaceText(row.place, ctx) : null,
+        heard: heardHere(app.workspace.mixListen, index, row),
+        noMacro: row && macroPick.on ? noMacroText(row) : null,
+      });
     }
     return out;
   });
@@ -122,10 +141,16 @@
     e.preventDefault();
     list?.focus();
     pickRow(index);
+    if (macroPick.on) toggleMacroRow(book.row(index));
   }
 
   function jump(index: number): void {
     const c = historyJumpCommand(app, index, book);
+    if (c) send(c);
+  }
+
+  function listenMix(index: number): void {
+    const c = listenStepCommand(index, book.row(index));
     if (c) send(c);
   }
 </script>
@@ -147,12 +172,15 @@
       {#each lines as l (l.index)}
         {@const now = l.index === history.current}
         {@const undone = l.index > history.current}
-        {@const lit = !now && (l.index === hover || l.index === selected)}
+        {@const picking = macroPick.on}
+        {@const picked = picking && macroPick.picked.some((p) => p.index === l.index)}
+        {@const lit = picking ? picked : !now && (l.index === hover || l.index === selected)}
         <div
           class="row"
           class:now
           class:undone
           class:lit
+          class:off={l.noMacro !== null}
           class:ring={focused && historyUi.byKeys && l.index === selected}
           id="history-row-{l.index}"
           role="option"
@@ -170,7 +198,23 @@
           <span class="name" class:m-hi={now}>{l.text ?? ""}</span>
           <span class="m-lbl">{l.place ?? ""}</span>
           <span class="m-spacer"></span>
-          {#if lit}
+          {#if picking}
+            {#if picked}
+              <span class="here" data-test="history-macro-picked">{t("history.macroPicked")}</span>
+            {:else if l.noMacro !== null}
+              <span data-test="history-no-macro">{l.noMacro}</span>
+            {/if}
+          {:else if lit}
+            <button
+              type="button"
+              class="m-btn"
+              data-test="history-listen-mix"
+              onclick={(e) => {
+                e.stopPropagation();
+                pickRow(l.index);
+                listenMix(l.index);
+              }}>{t("history.listenMix")}</button
+            >
             <button
               type="button"
               class="m-btn"
@@ -183,6 +227,8 @@
             >
           {:else if now}
             <span class="here">{t("history.current")}</span>
+          {:else if l.heard}
+            <span class="here" data-test="history-mix-heard">{t("history.mixHeard")}</span>
           {:else if undone}
             <span class="m-lbl">{t("history.redoable")}</span>
           {/if}
@@ -235,6 +281,11 @@
   .row.lit {
     background: var(--color-gray-4);
   }
+  /* 「使えない」: the text gray.7 (spec 2, "List row: added forms"). */
+  .row.off,
+  .row.off :global(.m-lbl) {
+    color: var(--color-gray-7);
+  }
   .row.ring {
     outline: var(--line-hair) solid var(--color-gray-10);
     outline-offset: calc(-1 * var(--line-hair));
@@ -244,9 +295,11 @@
     flex-shrink: 0;
     text-align: right;
   }
+  /* It gives up its width before the buttons of a lit row do. */
   .name {
     width: var(--mock-history-name);
-    flex-shrink: 0;
+    min-width: 0;
+    flex-shrink: 1;
     overflow: hidden;
     text-overflow: ellipsis;
   }

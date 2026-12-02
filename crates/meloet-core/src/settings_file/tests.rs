@@ -31,6 +31,7 @@ pub(crate) fn mine() -> Settings {
         plugin_places: vec![PathBuf::from("/home/me/Plugins")],
         pack_fetch: true,
         tuner: true,
+        render_threads: crate::render_threads::RenderThreads::Count(3),
         ..Settings::default()
     };
     s.lyrics.lane = true;
@@ -51,6 +52,10 @@ pub(crate) fn mine() -> Settings {
         at_ms: 1,
     }];
     s.shelf.plugin_formats = vec!["vst3:0123".into()];
+    s.shortcuts = crate::shortcuts::Shortcuts::from_disk(
+        serde_json::from_str(r#"{"menu.mixer": "Shift+M", "newer.shape": {"keys": ["Mod+1"]}}"#)
+            .unwrap(),
+    );
     s
 }
 
@@ -90,13 +95,28 @@ fn without_this_pc(mut s: Settings) -> Settings {
     s.sound.input = d.sound.input;
     s.sound.measured = d.sound.measured;
     s.pack_fetch = d.pack_fetch;
+    s.render_threads = d.render_threads;
     s
 }
 
 #[test]
 fn what_is_written_reads_back_without_the_devices_of_this_pc() {
-    let text = to_text(&mine(), &kept_favorites(), &kept_presets()).unwrap();
-    for left_out in ["alsa:usb", "alsa:mic", "USB の音", "pack_fetch", "measured"] {
+    let text = to_text(
+        &mine(),
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
+    for left_out in [
+        "alsa:usb",
+        "alsa:mic",
+        "USB の音",
+        "pack_fetch",
+        "measured",
+        "render_threads",
+    ] {
         assert!(!text.contains(left_out), "{left_out} in {text}");
     }
     let read = from_text(&text).unwrap();
@@ -110,7 +130,14 @@ fn it_is_written_whole_and_written_over() {
     let dir = temp_dir("settings-file");
     let path = dir.join(FILE_NAME);
     std::fs::write(&path, "old").unwrap();
-    let text = to_text(&mine(), &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(
+        &mine(),
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
     write(&path, &text).unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     let names: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().collect();

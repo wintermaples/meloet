@@ -3,13 +3,18 @@
 // The screen works out the value on the line itself from the points and the play line position (values are not streamed).
 
 import type { AutoTarget, LaneHome, LaneName, LanePoints, LaneRef, LaneView, MasterView, TrackView } from "../../bridge";
+import { busIndex, sendsOf } from "../../bridge/sends";
 import { EFFECT_PARAMS, type EffectParam } from "../../bridge/types";
 import { t } from "../../text";
 import { dbToFrac, faderText, fracToDb, panText } from "../mixer/scale";
 import { fractionOf, unitText, valueAt as paramValueAt, valueText as paramValueText } from "../params/paramRows";
+import { curveShape } from "./curve";
 
-/** The value on the line. Before the first point, the first point; after the last point, the last point. Stepped: the nearest point at or before the position. Null if there are no points. */
-export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step">, tick: number): number | null {
+/**
+ * The value on the line. Before the first point, the first point; after the last point, the last point. Stepped: the nearest point at or before the position. Null if there are no points.
+ * Between two points the line goes as the curve of the first of them says (round 14 E2, curve.ts), straight when it has none.
+ */
+export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step" | "kinds" | "amounts">, tick: number): number | null {
   const n = p.ticks.length;
   if (n === 0) return null;
   if (tick <= p.ticks[0]!) return p.values[0]!;
@@ -25,6 +30,8 @@ export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step">, tick: 
   if (p.step) return a;
   const t0 = p.ticks[lo]!;
   const t1 = p.ticks[hi]!;
+  const steps = p.amounts?.[lo] ?? 0;
+  if (steps !== 0) return a + (p.values[hi]! - a) * curveShape(p.kinds?.[lo] ?? 0, steps, (tick - t0) / (t1 - t0));
   return a + ((p.values[hi]! - a) * (tick - t0)) / (t1 - t0);
 }
 
@@ -62,7 +69,7 @@ export const masterOwner = (master: MasterView): LaneOwner => ({
   lanes: master.lanes,
   gainDb: master.gainDb,
   pan: master.pan,
-  sends: [null, null],
+  sends: sendsOf(null, null),
   muted: false,
   slots: master.slots,
 });
@@ -151,7 +158,7 @@ export function handPosition(track: LaneOwner, target: AutoTarget, values: reado
     case "pan":
       return panPosition(track.pan);
     case "send":
-      return dbToFrac(track.sends[target.bus === "a" ? 0 : 1]);
+      return dbToFrac(track.sends[busIndex(target.bus)] ?? null);
     case "mute":
       return track.muted ? 1 : 0;
     case "insert": {
@@ -176,7 +183,8 @@ export type AutoLook = "moving" | "resting" | null;
 export interface StripAuto {
   gain: AutoLook;
   pan: AutoLook;
-  sends: readonly [AutoLook, AutoLook];
+  /** By the place of the send's letter (`busIndex`). */
+  sends: readonly AutoLook[];
   /** Whether to show the line below the fader value (if any track has a gain lane, it is shown in every strip so the heights line up). */
   row: boolean;
   /** 「もどす」 for the gain lane. */

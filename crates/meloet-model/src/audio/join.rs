@@ -123,6 +123,7 @@ pub fn join_audio(
         frames: source.frames,
         sync: Some(SourceTempo::from_timeline(&doc.timeline, span.start())),
         fixes: Vec::new(),
+        warp: Vec::new(),
     };
     let clip = Arc::new(Clip {
         id: first.id,
@@ -138,6 +139,7 @@ pub fn join_audio(
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut clips = track.clips.clone();
     clips.splice(low..=high, [clip]);

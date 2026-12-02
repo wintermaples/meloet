@@ -65,6 +65,7 @@ fn song() -> Model {
                         frames: KEY.frames,
                         sync: None,
                         fixes: Vec::new(),
+                        warp: Vec::new(),
                     }),
                     offset: 0,
                 }],
@@ -72,6 +73,7 @@ fn song() -> Model {
             },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })],
         ..keys
     }));
@@ -169,6 +171,7 @@ fn the_voice_of_the_shown_vocal_clip_is_asked_for_once_and_then_is_there() {
         state: VoiceState::Listening,
         method: PitchMethod::Psola,
         psola: true,
+        lead: None,
     };
     assert_eq!(view(&m), Some(listening));
     assert_eq!(m.voice_pitch(TAKE), None);
@@ -619,6 +622,7 @@ fn a_vocal_clip_chosen_while_the_piano_roll_is_open_is_shown_there() {
             state: VoiceState::Listening,
             method: PitchMethod::Psola,
             psola: true,
+            lead: None,
         })
     );
     // E closes it as on a keys track.

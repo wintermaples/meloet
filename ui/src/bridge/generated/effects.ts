@@ -2,7 +2,7 @@
 import type { EffectKind } from "./EffectKind";
 
 /** The effects that come with meloet, in the order of the shelf. */
-export const EFFECT_KINDS: readonly EffectKind[] = ["eq4","compressor","reverb","delay","chorus","limiter","gate","deEsser","saturation"];
+export const EFFECT_KINDS: readonly EffectKind[] = ["eq4","compressor","reverb","delay","chorus","limiter","gate","deEsser","saturation","multiband","dynamicEq"];
 
 /** The insert slots of every strip. */
 export const INSERT_SLOTS = 4;
@@ -239,6 +239,128 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
       "unit": "percent"
     }
   ],
+  "dynamicEq": [
+    {
+      "default": 150.0,
+      "group": "low",
+      "id": "lowFreq",
+      "max": 2000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 1.0,
+      "group": "low",
+      "id": "lowWidth",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": -30.0,
+      "group": "low",
+      "id": "lowThreshold",
+      "max": 0.0,
+      "min": -60.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 0.0,
+      "group": "low",
+      "id": "lowGain",
+      "max": 6.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1000.0,
+      "group": "mid",
+      "id": "midFreq",
+      "max": 10000.0,
+      "min": 100.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 1.0,
+      "group": "mid",
+      "id": "midWidth",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": -30.0,
+      "group": "mid",
+      "id": "midThreshold",
+      "max": 0.0,
+      "min": -60.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 0.0,
+      "group": "mid",
+      "id": "midGain",
+      "max": 6.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 5000.0,
+      "group": "high",
+      "id": "highFreq",
+      "max": 20000.0,
+      "min": 1000.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 1.0,
+      "group": "high",
+      "id": "highWidth",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": -30.0,
+      "group": "high",
+      "id": "highThreshold",
+      "max": 0.0,
+      "min": -60.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 0.0,
+      "group": "high",
+      "id": "highGain",
+      "max": 6.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    }
+  ],
   "eq4": [
     {
       "default": 100.0,
@@ -339,6 +461,216 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
       "shape": "continuous",
       "steps": [],
       "unit": "db"
+    },
+    {
+      "default": 0.0,
+      "group": "low",
+      "id": "lowCut",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 1.0,
+      "group": "low",
+      "id": "lowSlope",
+      "max": 3.0,
+      "min": 0.0,
+      "shape": "steps",
+      "steps": [
+        "db12",
+        "db24",
+        "db36",
+        "db48"
+      ],
+      "unit": "none"
+    },
+    {
+      "default": 0.0,
+      "group": "high",
+      "id": "highCut",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 1.0,
+      "group": "high",
+      "id": "highSlope",
+      "max": 3.0,
+      "min": 0.0,
+      "shape": "steps",
+      "steps": [
+        "db12",
+        "db24",
+        "db36",
+        "db48"
+      ],
+      "unit": "none"
+    },
+    {
+      "default": 0.0,
+      "group": "band5",
+      "id": "band5On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 200.0,
+      "group": "band5",
+      "id": "band5Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band5",
+      "id": "band5Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band5",
+      "id": "band5Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": 0.0,
+      "group": "band6",
+      "id": "band6On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 1000.0,
+      "group": "band6",
+      "id": "band6Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band6",
+      "id": "band6Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band6",
+      "id": "band6Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": 0.0,
+      "group": "band7",
+      "id": "band7On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 6000.0,
+      "group": "band7",
+      "id": "band7Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band7",
+      "id": "band7Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band7",
+      "id": "band7Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
+    },
+    {
+      "default": 0.0,
+      "group": "band8",
+      "id": "band8On",
+      "max": 1.0,
+      "min": 0.0,
+      "shape": "switch",
+      "steps": [],
+      "unit": "none"
+    },
+    {
+      "default": 12000.0,
+      "group": "band8",
+      "id": "band8Freq",
+      "max": 20000.0,
+      "min": 20.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 0.0,
+      "group": "band8",
+      "id": "band8Gain",
+      "max": 18.0,
+      "min": -18.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 1.0,
+      "group": "band8",
+      "id": "band8Width",
+      "max": 4.0,
+      "min": 0.2,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "oct"
     }
   ],
   "gate": [
@@ -403,6 +735,138 @@ export const EFFECT_PARAMS: { readonly [K in EffectKind]: readonly EffectParam[]
       "shape": "continuous",
       "steps": [],
       "unit": "ms"
+    }
+  ],
+  "multiband": [
+    {
+      "default": 200.0,
+      "group": null,
+      "id": "lowSplit",
+      "max": 1000.0,
+      "min": 40.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 3000.0,
+      "group": null,
+      "id": "highSplit",
+      "max": 16000.0,
+      "min": 1000.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "hz"
+    },
+    {
+      "default": 10.0,
+      "group": null,
+      "id": "attack",
+      "max": 100.0,
+      "min": 0.1,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "ms"
+    },
+    {
+      "default": 100.0,
+      "group": null,
+      "id": "release",
+      "max": 1000.0,
+      "min": 10.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "ms"
+    },
+    {
+      "default": -18.0,
+      "group": "low",
+      "id": "lowThreshold",
+      "max": 0.0,
+      "min": -60.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 2.0,
+      "group": "low",
+      "id": "lowRatio",
+      "max": 20.0,
+      "min": 1.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "ratio"
+    },
+    {
+      "default": 0.0,
+      "group": "low",
+      "id": "lowMakeup",
+      "max": 24.0,
+      "min": 0.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": -18.0,
+      "group": "mid",
+      "id": "midThreshold",
+      "max": 0.0,
+      "min": -60.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 2.0,
+      "group": "mid",
+      "id": "midRatio",
+      "max": 20.0,
+      "min": 1.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "ratio"
+    },
+    {
+      "default": 0.0,
+      "group": "mid",
+      "id": "midMakeup",
+      "max": 24.0,
+      "min": 0.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": -18.0,
+      "group": "high",
+      "id": "highThreshold",
+      "max": 0.0,
+      "min": -60.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
+    },
+    {
+      "default": 2.0,
+      "group": "high",
+      "id": "highRatio",
+      "max": 20.0,
+      "min": 1.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "ratio"
+    },
+    {
+      "default": 0.0,
+      "group": "high",
+      "id": "highMakeup",
+      "max": 24.0,
+      "min": 0.0,
+      "shape": "continuous",
+      "steps": [],
+      "unit": "db"
     }
   ],
   "reverb": [

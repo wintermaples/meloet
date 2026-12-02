@@ -147,6 +147,8 @@ describe("shownTick (the transport numbers and the play line)", () => {
     clickSound: "beep",
     clickWhen: "always",
     reference: { file: null, state: "none", on: false, gainDb: null },
+    recordingKeys: [],
+    replay: { on: false, canPutPlayed: false },
   });
   const tel = (tick: number): Telemetry =>
     ({ sentUs: 1000, position: { tick, ticksPerUs: 0.5, state: "playing", countInBeatsLeft: 0, lap: 0 } }) as Telemetry;

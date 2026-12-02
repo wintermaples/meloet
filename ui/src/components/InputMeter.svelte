@@ -119,7 +119,7 @@
     if (app.outputs.chosen === null) return { kind: "noOutput" as const };
     // While trying a sound (spec 3): the target is the instrument chosen in the shelf. Never hidden at any step of the hiding order.
     const picked = app.shelf.selectedSound;
-    if (picked !== null && !app.transport.recording) return { kind: "audition" as const, name: soundRefName(picked, app.library) };
+    if (picked !== null && !app.transport.recording) return { kind: "audition" as const, name: soundRefName(picked, app.library, app.shelf.samplers, app.audio.midiOuts) };
     // During the count-in and recording: the track being recorded and the take being recorded now (mock F-Connect4, F-ArrangeRec).
     const rec = app.transport.recording;
     const recTrack = rec && app.song.tracks.find((x) => x.id === rec.track);

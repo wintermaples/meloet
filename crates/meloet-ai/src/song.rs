@@ -107,6 +107,27 @@ pub fn sound_name(instrument: &InstrumentRef) -> String {
             "sf2: {} ({} bank {} program {})",
             s.name, s.file, s.bank, s.program
         ),
+        InstrumentRef::Sampler(s) => match &s.form {
+            meloet_model::SamplerForm::Keys(_) => {
+                format!("sampler: {} (on every key, from {})", s.name, s.audio.file)
+            }
+            meloet_model::SamplerForm::Slices(c) => format!(
+                "sampler: {} ({} slices from key 36, from {})",
+                s.name,
+                c.cuts.len(),
+                s.audio.file
+            ),
+        },
+        InstrumentRef::Sfz(s) if s.kit => format!("sfz: {} ({}, a drum kit)", s.name, s.file),
+        InstrumentRef::Sfz(s) => format!("sfz: {} ({})", s.name, s.file),
+        // round 14 X2
+        InstrumentRef::Outside(o) => format!(
+            "outside device: {} (MIDI port {}, channel {}, {} ms early; meloet makes no sound of it)",
+            o.name,
+            o.port,
+            u16::from(o.channel) + 1,
+            o.early_ms
+        ),
     }
 }
 
@@ -137,7 +158,8 @@ pub fn busy_name(busy: AiBusy) -> &'static str {
     }
 }
 
-fn track_value(number: usize, track: &Track, soloed: bool) -> Value {
+fn track_value(read: &AiSong, number: usize, track: &Track, soloed: bool) -> Value {
+    let folder = read.song.doc.folder_of(track.id);
     json!({
         "number": number + 1,
         "id": crate::trackref::id_text(track.id),
@@ -147,6 +169,8 @@ fn track_value(number: usize, track: &Track, soloed: bool) -> Value {
         "muted": track.muted,
         "soloed": soloed,
         "volume_db": track.channel.gain.db(),
+        // Round 14 AI1.
+        "folder": folder.map(|f| json!({ "id": f.id.0, "name": f.name })),
     })
 }
 
@@ -196,7 +220,7 @@ pub fn overview(read: &AiSong) -> Value {
         }
     }
     let tracks: Vec<Value> = (doc.tracks.iter().enumerate())
-        .map(|(i, t)| track_value(i, t, session.soloed.contains(&t.id)))
+        .map(|(i, t)| track_value(read, i, t, session.soloed.contains(&t.id)))
         .collect();
     json!({
         "name": doc.name,
@@ -230,6 +254,10 @@ pub fn overview(read: &AiSong) -> Value {
         "sample_rate": read.sample_rate,
         "tracks": tracks,
         "clips": clips,
+        // Round 14 AI1: 「パンチ」, and how many lyric lines and chords the song has.
+        "punch": crate::tools::punch_value(read),
+        "lyric_lines": doc.lyrics.len(),
+        "chords": doc.chords.chords.len(),
     })
 }
 

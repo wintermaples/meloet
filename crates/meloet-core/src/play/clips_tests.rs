@@ -81,6 +81,7 @@ fn three_tracks(m: &mut Model) {
         frames: 96_000,
         sync: None,
         fixes: Vec::new(),
+        warp: Vec::new(),
     });
     let clip = |id: u32, start: u64| {
         Arc::new(Clip {
@@ -97,6 +98,7 @@ fn three_tracks(m: &mut Model) {
             },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     };
     song.doc.tracks.push(Arc::new(Track {

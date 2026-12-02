@@ -54,7 +54,10 @@ fn a_new_song_has_reverb_delay_and_limiter() {
     }
     assert!(doc.returns.iter().all(|r| !r.muted));
     assert_eq!(doc.channel(T1), Some(&Channel::default()));
-    assert_eq!(doc.tracks[0].sends, [Gain::from_db(-15.0), Gain::SILENT]);
+    assert_eq!(
+        doc.tracks[0].sends[..2],
+        [Gain::from_db(-15.0), Gain::SILENT]
+    );
     assert_eq!(doc.channel(StripId::Track(TrackId(9))), None);
 }
 
@@ -92,7 +95,7 @@ fn a_new_track_sends_by_its_group() {
     let drums = InstrumentRef::Builtin(I::StudioKit);
     let (e, id) = edit::add_track(&doc, None, drums, crate::Language::Ja).unwrap();
     let t = e.doc.track(id).unwrap();
-    assert_eq!(t.sends, [Gain::from_db(-24.0), Gain::SILENT]);
+    assert_eq!(t.sends[..2], [Gain::from_db(-24.0), Gain::SILENT]);
     assert_eq!(t.channel, Channel::default());
 }
 
@@ -136,7 +139,7 @@ fn fader_pan_and_send_are_steps() {
         }
     );
     assert_eq!(
-        e.doc.tracks[0].sends,
+        e.doc.tracks[0].sends[..2],
         [Gain::from_db(-15.0), Gain::from_db(-18.0)]
     );
     assert_eq!(
@@ -403,7 +406,7 @@ fn passing_by_moving_and_replacing_are_steps_that_undo_takes_back() {
 #[test]
 fn return_mute_flips() {
     let doc = Doc::new_default();
-    let e = toggle_return_mute(&doc, Bus::B);
+    let e = toggle_return_mute(&doc, Bus::B).unwrap();
     assert_eq!(
         e.step,
         StepKind::MuteReturn {
@@ -412,7 +415,7 @@ fn return_mute_flips() {
         }
     );
     assert!(e.doc.returns[1].muted && !e.doc.returns[0].muted);
-    let back = toggle_return_mute(&e.doc, Bus::B);
+    let back = toggle_return_mute(&e.doc, Bus::B).unwrap();
     assert_eq!(held(&back.doc), held(&doc));
 }
 
@@ -429,7 +432,7 @@ fn undo_and_redo_bring_the_mixer_back() {
         Box::new(|d| set_send(d, TrackId(1), Bus::B, Gain::from_db(-18.0)).unwrap()),
         Box::new(|d| add_effect(d, T1, 0, EffectKind::Eq4).unwrap()),
         Box::new(|d| set_param(d, T1, 0, EffectKind::Eq4, 1, 6.0).unwrap()),
-        Box::new(|d| toggle_return_mute(d, Bus::A)),
+        Box::new(|d| toggle_return_mute(d, Bus::A).unwrap()),
         Box::new(|d| remove_effect(d, StripId::Master, 0).unwrap()),
         Box::new(|d| set_gain(d, StripId::Master, Gain::SILENT).unwrap()),
     ];
@@ -786,7 +789,7 @@ fn lowering_every_track_is_one_step_that_leaves_returns_and_master() {
     ] {
         let (e, _) = add_lane(&doc, track, AutoTarget::Volume, false).unwrap();
         let put: Vec<_> = (points.iter())
-            .map(|&(tick, value)| AutoPoint { tick, value })
+            .map(|&(tick, value)| AutoPoint::new(tick, value))
             .collect();
         doc = put_points(&e.doc, track, AutoTarget::Volume, &put)
             .unwrap()
@@ -838,4 +841,41 @@ fn lowering_every_track_is_one_step_that_leaves_returns_and_master() {
         track.automation.clear();
     }
     assert_eq!(lower_all_tracks(&silent, 6.0), Err(EditError::Unchanged));
+}
+
+// round 14 X6
+#[test]
+fn an_sfz_track_is_named_sends_as_its_group_and_can_be_taken_out() {
+    use crate::{InstrumentGroup, Kept, SfzRef};
+    let sfz = |file: &str, kit| {
+        InstrumentRef::Sfz(Arc::new(SfzRef {
+            file: file.into(),
+            sha256: "".into(),
+            name: file.trim_end_matches(".sfz").into(),
+            kit,
+            kept: Kept::NONE,
+        }))
+    };
+    let (kit, keys) = (sfz("Room Kit.sfz", true), sfz("Upright.sfz", false));
+    assert_eq!(kit.group(), InstrumentGroup::Drums);
+    assert_eq!(keys.group(), InstrumentGroup::Synth);
+    assert_eq!(new_track_sends(&kit)[0], Gain::from_db(-24.0));
+    assert_eq!(new_track_sends(&keys)[0], Gain::from_db(-15.0));
+    let (e, first) =
+        edit::add_track(&Doc::new_default(), None, keys.clone(), crate::Language::Ja).unwrap();
+    let (e, second) = edit::add_track(&e.doc, None, kit, crate::Language::Ja).unwrap();
+    assert_eq!(e.doc.track(first).unwrap().name, "Upright");
+    let e = remove_missing(&e.doc, Missing::Sfz("Upright.sfz")).unwrap();
+    assert_eq!(e.doc.track(first).unwrap().instrument, InstrumentRef::SINE);
+    assert_eq!(e.doc.track(first).unwrap().name, "Upright");
+    assert_ne!(e.doc.track(second).unwrap().instrument, InstrumentRef::SINE);
+    assert_eq!(
+        e.step,
+        StepKind::RemoveMissing {
+            tracks: 1,
+            inserts: 0
+        }
+    );
+    let again = remove_missing(&e.doc, Missing::Sfz("Upright.sfz"));
+    assert_eq!(again.unwrap_err(), EditError::Unchanged);
 }

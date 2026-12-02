@@ -1,44 +1,24 @@
 <!-- 「ミュートのセット ▾」 at the head of the mixer band (B-97-3): opens the list of muteSets.svelte.ts under it. It came after the
      parts the spec shows in that row, so it is shown only in the room they leave (it folds away first); then 「トラック ▸ ミュートのセット ▸」
-     is the way in. A hidden copy keeps its width for the fit. -->
+     is the way in. A hidden copy keeps its width for the fit (fold.ts; 「残したミックス ▾」 folds before it). -->
 <script lang="ts">
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
   import { openContextMenu } from "../menu/contextMenu.svelte";
+  import { watchFold } from "./fold";
   import { muteSetEntries } from "./muteSets.svelte";
 
   let ruler = $state<HTMLElement>();
   let slot = $state<HTMLElement>();
   let fits = $state(true);
 
-  /** The room the other parts of the row leave, against the button's width and the gap before it. */
-  function measure(): void {
-    const row = ruler?.parentElement;
-    if (!row || !ruler) return;
-    const style = getComputedStyle(row);
-    const gap = parseFloat(style.columnGap) || 0;
-    let used = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-    let parts = 0;
-    for (const el of row.children) {
-      if (!(el instanceof HTMLElement) || el === ruler || el === slot || el.classList.contains("m-spacer")) continue;
-      used += el.offsetWidth;
-      parts += 1;
-    }
-    // The spacer is a part too, with its gap.
-    used += gap * parts;
-    const next = used + ruler.offsetWidth + gap <= row.clientWidth;
-    if (next !== fits) fits = next;
-  }
-
   $effect(() => {
     const row = ruler?.parentElement;
     if (!row || !ruler) return;
-    const seen = new ResizeObserver(measure);
-    seen.observe(row);
-    seen.observe(ruler);
-    measure();
-    return () => seen.disconnect();
+    return watchFold(row, ruler, 0, (next) => {
+      if (next !== fits) fits = next;
+    });
   });
 
   function open(): void {
@@ -48,9 +28,9 @@
   }
 </script>
 
-<span class="ruler" aria-hidden="true" bind:this={ruler}><Button>{t("mixer.muteSets")}</Button></span>
+<span class="ruler" aria-hidden="true" data-fold-ruler="0" bind:this={ruler}><Button>{t("mixer.muteSets")}</Button></span>
 {#if fits}
-  <span class="slot" data-test="mute-sets" bind:this={slot}><Button onclick={open} test="mute-sets-button">{t("mixer.muteSets")}</Button></span>
+  <span class="slot" data-test="mute-sets" data-fold bind:this={slot}><Button onclick={open} test="mute-sets-button">{t("mixer.muteSets")}</Button></span>
 {/if}
 
 <style>

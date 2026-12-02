@@ -192,6 +192,8 @@ pub struct Layout {
     /// Round 13 V1: the strip of the line being sung is under the input meter, its
     /// `size.meter.slim` taken out of the arrange view and the bottom bands.
     pub lyrics_strip: bool,
+    /// Round 14 E7: the 「コード」 lane is in the arrange.
+    pub chords_lane: bool,
 }
 
 /// What the arrange view and the top hold besides their own rows ([`Bands::layout_for`]).
@@ -203,6 +205,10 @@ pub struct Extras {
     pub lyrics_lane: bool,
     /// Round 13 V1: the strip of the line being sung is wanted under the input meter.
     pub lyrics_strip: bool,
+    /// Round 14 E7: the 「コード」 lane, a row of the arrange.
+    pub chords_lane: bool,
+    /// Round 14 K1: the section lane, a row of the arrange.
+    pub sections_lane: bool,
 }
 
 /// A bottom band folded by the rules, not by the user.
@@ -384,9 +390,12 @@ impl Bands {
     pub fn layout_for(&self, extras: Extras) -> Layout {
         let rows_from = ARRANGE_ROWS
             + if extras.timeline_open { SIZE_LANE } else { 0.0 }
-            + if extras.lyrics_lane { SIZE_ROW } else { 0.0 };
+            + if extras.lyrics_lane { SIZE_ROW } else { 0.0 }
+            + if extras.chords_lane { SIZE_ROW } else { 0.0 }
+            + if extras.sections_lane { SIZE_ROW } else { 0.0 };
         let without = Layout {
             lyrics_lane: extras.lyrics_lane,
+            chords_lane: extras.chords_lane,
             ..self.layout_taking(rows_from, 0.0)
         };
         if !extras.lyrics_strip || self.spare() < SIZE_METER_SLIM {
@@ -399,6 +408,7 @@ impl Bands {
         Layout {
             lyrics_lane: extras.lyrics_lane,
             lyrics_strip: true,
+            chords_lane: extras.chords_lane,
             ..with
         }
     }
@@ -437,6 +447,7 @@ impl Bands {
             show_back_hint: !self.bottom_open.is_empty(),
             lyrics_lane: false,
             lyrics_strip: false,
+            chords_lane: false,
         }
     }
 
@@ -1178,6 +1189,12 @@ mod tests {
             ..Extras::default()
         };
         assert!(b.layout_for(lane).arrange_overview);
+        let chords = Extras {
+            chords_lane: true,
+            ..Extras::default()
+        };
+        assert!(b.layout_for(chords).arrange_overview);
+        assert!(b.layout_for(chords).chords_lane);
     }
 
     // ---- Chosen sizes (user:2026-11-29) ----

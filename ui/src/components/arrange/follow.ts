@@ -53,6 +53,13 @@ export function clipFrameAt(song: TempoMap, source: TempoMap | null, clip: Follo
   return clip.firstFrame + seconds * clip.sampleRate;
 }
 
+/** The song tick at which file frame `frame` is heard: `clipFrameAt` the other way round (`FileClock::tick_at`). */
+export function clipTickAt(song: TempoMap, source: TempoMap | null, clip: FollowClip, frame: number): number {
+  const zero = clip.start + clip.takeOffset;
+  const seconds = (frame - clip.firstFrame) / clip.sampleRate;
+  return source === null ? song.tickAt(song.secondsAt(zero) + seconds) : zero + source.tickAt(seconds);
+}
+
 /** Song tempo ÷ the audio's own tempo (at that point; 「×1.25」). null when not following. */
 export function stretchRatioAt(song: TempoMap, source: TempoMap | null, clip: FollowClip, tick: number): number | null {
   return source === null ? null : song.tempoAt(tick) / source.tempoAt(tick - (clip.start + clip.takeOffset));

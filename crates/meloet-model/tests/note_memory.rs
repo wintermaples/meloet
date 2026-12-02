@@ -47,6 +47,7 @@ fn a_thousand_moves_on_a_take_of_ten_thousand_notes() {
                 length: 100,
                 key: 36 + (i % 48) as u8,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new(),
@@ -90,6 +91,7 @@ fn a_thousand_writes_and_deletes_on_a_take_of_ten_thousand_notes() {
                 length: 100,
                 key: 36 + (i % 48) as u8,
                 velocity: 90,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new(),
@@ -107,6 +109,7 @@ fn a_thousand_writes_and_deletes_on_a_take_of_ten_thousand_notes() {
                 length: 50,
                 key: 70,
                 velocity: 80,
+                made: meloet_model::Made::Person,
             };
             notes::write_note(&doc, WriteAt::Clip(added.clip), note).unwrap()
         } else {

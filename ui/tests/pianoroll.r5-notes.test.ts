@@ -179,14 +179,14 @@ describe("apply and apply again (C-6 58)", () => {
   it("a take not applied yet shows 「かける」, and going back to the original position is disabled. After applying, 「かけなおす」", async () => {
     await scene("pianoRoll", undefined, (take) => (take.origin = 0));
     show(NoteInspector);
-    const buttons = qa(".buttons .m-btn");
+    const buttons = qa('[data-test="quantize-apply"], [data-test="quantize-restore"]');
     expect(buttons.map(text)).toEqual(["かけるQ", "もとの位置へ戻す"]);
     expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual(["false", "true"]);
     unmount(mounted!);
     mounted = null;
     await scene("pianoRoll");
     show(NoteInspector);
-    expect(qa(".buttons .m-btn").map(text)).toEqual(["かけなおすQ", "もとの位置へ戻す"]);
+    expect(qa('[data-test="quantize-apply"], [data-test="quantize-restore"]').map(text)).toEqual(["かけなおすQ", "もとの位置へ戻す"]);
   });
 });
 

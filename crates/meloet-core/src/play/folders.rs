@@ -120,6 +120,8 @@ impl Play {
                 gain_db: super::mixer::gain_view(f.channel.gain),
                 pan: f.channel.pan.get(),
                 slots: self.slots_of(meloet_model::StripId::Folder(f.id), &f.channel.inserts),
+                output: self.folder_output_view(f.id),
+                output_blocked: self.folder_output_blocked(f.id),
             })
             .collect()
     }

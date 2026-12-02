@@ -806,6 +806,7 @@ fn a_song_keeps_its_lanes_and_folds_through_the_file() {
     );
 }
 
+mod curves;
 mod master;
 
 mod random {
@@ -1342,7 +1343,7 @@ mod file {
             r#"[{"target":{"kind":"pan"},"points":[]},{"target":{"kind":"pan"},"points":[]}]"#,
         ] {
             assert!(
-                matches!(songfile::decode(&song(bad)), Err(ReadError::Broken)),
+                matches!(songfile::decode(&song(bad)), Err(ReadError::Broken(_))),
                 "{bad}"
             );
         }

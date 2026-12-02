@@ -422,6 +422,7 @@ fn started(m: &mut Model, from: u64) {
     m.handle(Input::Record(RecordReport::Started {
         from,
         held: HeldControls::default(),
+        also_held: Default::default(),
     }));
 }
 
@@ -534,12 +535,14 @@ fn the_keys_and_the_voice_are_recorded_together_as_one_step() {
         t_us: 10,
         tick: 100.0,
         lap: 0,
+        routes: 1,
     }));
     m.handle(Input::Record(RecordReport::Event {
         kind: meloet_model::record::RecEventKind::NoteOff { key: 60 },
         t_us: 11,
         tick: 500.0,
         lap: 0,
+        routes: 1,
     }));
     cmd(&mut m, Command::PlayStop);
     let effects = m.handle(Input::Record(RecordReport::Stopped {
@@ -1297,3 +1300,33 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
 #[path = "vocal_monitor_tests.rs"]
 mod monitor;
 mod punch;
+// round 14 R1
+mod r14_r1;
+
+/// Round 14 R9: a vocal recording on a song with lyric lines opens 「歌い直しリスト」 of its
+/// track; without lines it does not.
+#[test]
+fn a_vocal_recording_opens_the_retake_list_when_the_song_has_lyrics() {
+    for lyrics in [false, true] {
+        let (mut m, id) = with_vocal(1);
+        if lyrics {
+            cmd(
+                &mut m,
+                Command::AddLyric {
+                    tick: 0,
+                    text: "きみのこえが".into(),
+                },
+            );
+        }
+        record_vocals(&mut m);
+        cmd(&mut m, Command::PlayStop);
+        m.handle(Input::Record(RecordReport::Stopped {
+            t_us: 12,
+            tick: 4.0 * Q as f64,
+            lap: 0,
+        }));
+        m.handle(written(140_000));
+        let open = m.view().workspace.retake.map(|r| r.track);
+        assert_eq!(open, lyrics.then_some(id), "lyrics: {lyrics}");
+    }
+}

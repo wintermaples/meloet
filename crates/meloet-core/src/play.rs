@@ -4,14 +4,14 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use meloet_engine::TrackSet;
+use meloet_engine::{MAX_ALSO_KEYS, ROUTE_TARGET, TrackSet};
 use meloet_model::arrange::KeptClip;
 use meloet_model::controls::{self, ControlKind as ModelControlKind};
 use meloet_model::edit::{self, Edit, EditError, RecordingAdded};
 use meloet_model::notes::{self, NoteField as ModelNoteField, NotesEdited, WriteAt};
 use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::quantize;
-use meloet_model::record::{HeldControls, RecEvent, RecEventKind, Recorder, overdub_recording};
+use meloet_model::record::{HeldControls, RecEvent, RecEventKind, Recorder};
 use meloet_model::{
     AutoTarget, Bus, Clip, ClipEdited, ClipId, Doc, Gain, History, Insert, InstrumentGroup,
     InstrumentRef, Note, OriginIndex, Pan, Sends, Song, StepKind, TakeId, TempoMap, TickRange,
@@ -67,13 +67,19 @@ pub enum RecordReport {
     Started {
         /// Where the recording starts; while playing, the engine says where the listener was.
         from: u64,
+        /// What the keyboards of the keys target hold of the controllers.
         held: HeldControls,
+        /// The same for the tracks of `EngineOp::KeyRoutes::also`.
+        also_held: [HeldControls; MAX_ALSO_KEYS],
     },
     Event {
         kind: RecEventKind,
         t_us: u64,
         tick: f64,
         lap: u32,
+        /// The tracks it sounded on: `ROUTE_TARGET` for the keys target, bit `i + 1` for
+        /// `EngineOp::KeyRoutes::also[i]`.
+        routes: u16,
     },
     /// The song is at `tick` at the engine's frame `frame`, and is recorded from there.
     /// `file_frame`: the frame of the files of the input that was sung when it was heard
@@ -201,6 +207,13 @@ pub enum EngineOp {
     PlayTarget {
         seat: Option<usize>,
     },
+    /// Round 14 R1: the keyboard the play target takes (`None`: every keyboard), and the
+    /// other seats that sound keyboards, each with the one it takes; at most
+    /// `MAX_ALSO_KEYS`. Keyboards are named by `meloet_midi::Keyboard::id`.
+    KeyRoutes {
+        target_from: Option<String>,
+        also: Vec<(usize, Option<String>)>,
+    },
     /// 「アルペジオ」 of the track on the seat.
     Arp {
         seat: usize,
@@ -212,10 +225,12 @@ pub enum EngineOp {
         gain: Gain,
         pan: Pan,
     },
-    /// What the track on the seat sends to return A and to return B.
+    /// What the track on the seat sends to each return, and which of the sends are taken
+    /// before its fader.
     Sends {
         seat: usize,
         sends: Sends,
+        pre: meloet_model::SendsPre,
     },
     /// A new effect with these values in the insert slot, in place of what is there; `None`
     /// empties the slot.
@@ -341,6 +356,54 @@ pub enum EngineOp {
     ClearFolder {
         folder: usize,
     },
+    // round 14 M11
+    /// The insert slot heard in and out in turn (`None`: none is), as
+    /// `meloet_engine::EngineCommand::SetListenSlot`: `out` heard passed by with its delay
+    /// kept, `heard` and `passed` the listen-only gains of its two sounds, `serial` the number
+    /// its sound in and out is measured under. Only for listening (`play/listen.rs`).
+    ListenSlot {
+        at: Option<(StripSeat, usize)>,
+        out: bool,
+        heard: Gain,
+        passed: Gain,
+        serial: u32,
+    },
+    // round 14 M1
+    /// Where the bus `folder` goes after its strip: the bus `to` of another folder, or the
+    /// master (`None`).
+    FolderOut {
+        folder: usize,
+        to: Option<usize>,
+    },
+    // round 14 M7
+    /// For the engine at any time, as `Voice`: the clips of the track on the seat are its
+    /// baked sound, heard in place of its instrument and its inserts while `on`
+    /// (`meloet_engine::EngineCommand::SetFrozen`). Comes before the `Clips` of a baked sound.
+    Frozen {
+        seat: usize,
+        on: bool,
+    },
+    // round 14 K1
+    /// While playing: at `at` the song goes on from `to`
+    /// (`meloet_engine::EngineCommand::JumpAt`).
+    JumpAt {
+        at: u64,
+        to: u64,
+    },
+    // round 14 M5
+    /// The insert slot whose sound goes to the watch ring (`None`: none), as
+    /// `meloet_engine::EngineCommand::SetWatchSlot`, under `serial` (0 with none). Only for
+    /// listening (`play/eq.rs`).
+    WatchSlot {
+        at: Option<(StripSeat, usize)>,
+        serial: u32,
+    },
+    // round 14 M10
+    /// The listen-only gain after the master's inserts, as
+    /// `meloet_engine::EngineCommand::SetListenTrim` (`play/listen.rs`).
+    ListenTrim {
+        gain: Gain,
+    },
 }
 
 /// A strip of the engine's mixer. A track is named by its seat.
@@ -453,6 +516,17 @@ struct Rec {
     keys_seat: Option<usize>,
     /// The seats of the vocal tracks recorded.
     vocal_seats: TrackSet,
+    /// The keys tracks recorded beside `track` (round 14 R1).
+    also: Vec<keys_in::AlsoKeys>,
+    /// 「重ねる」 for them, as it was when the recording began: their passes go on top of
+    /// what the track holds when the recording stops.
+    also_overdub: bool,
+    /// Round 14 N2, 「弾き直し」 for the pass going on: it goes in as with 「重ねる」
+    /// (`overdub` is on with it), and the old notes it replays go.
+    replay: bool,
+    also_replay: bool,
+    /// The last `ReplayGoing` sent for this recording.
+    going: Option<meloet_protocol::ReplayGoing>,
 }
 
 impl Rec {
@@ -464,6 +538,11 @@ impl Rec {
             && let Some(seat) = self.keys_seat
         {
             muted.insert(seat);
+        }
+        if !self.also_overdub {
+            for a in &self.also {
+                muted.insert(a.seat);
+            }
         }
         muted
     }
@@ -565,12 +644,20 @@ pub struct Play {
     /// 「重ねる」: a recording on a keys track adds to the clip there. Read when a recording
     /// starts and at each pass of a loop.
     overdub: bool,
+    /// Round 14 N2, 「弾き直し」: read when `overdub` is; never on with it. Not saved.
+    replay: bool,
     count_in_bars: u8,
     /// Every selected clip, in order of id.
     clips_sel: Vec<ClipId>,
     /// The clip clicked last, while it is selected (`ArrangeView::selected_clip`).
     selected: Option<ClipId>,
     piano_roll: Option<ClipId>,
+    /// Round 14 R8: the clip whose shown take the piano roll compares with another of its
+    /// takes, and that take. Not a step, not saved; it counts only while the piano roll shows
+    /// that clip and the take is another take of it (`keycomp.rs`).
+    take_compare: Option<(ClipId, TakeId)>,
+    /// Round 14 O2: the spots of 「ペダルのにごり取り」 as last read (`pedal.rs`).
+    pedal_seen: std::cell::RefCell<Option<pedal::PedalSeen>>,
     note_sel: NoteSel,
     /// One for each step of the history, in the same order: what was selected before the step
     /// and after it.
@@ -635,6 +722,10 @@ pub struct Play {
     audio: audio::AudioBook,
     /// Round 13 V5: the voices of vocal takes, for the piano roll.
     voice: voice::VoiceBook,
+    /// Round 14 E3: 「ワープ」 and the onsets found.
+    warp: warp::WarpBook,
+    /// Round 14 E1: an intent that waits for onsets (`play/groove.rs`).
+    groove: groove::GrooveWork,
     /// 「自分で残したもの」 of the PC (round 12, M1).
     user_presets: crate::presets::UserPresets,
     /// The plugins kept with their settings (round 13, P11).
@@ -645,6 +736,35 @@ pub struct Play {
     step: step::StepInput,
     /// What the engine was last told by `EngineOp::KeyOnly` (round 13 P2).
     key_only_sent: Vec<usize>,
+    /// What the engine was last told by `EngineOp::KeyRoutes` (round 14 R1).
+    key_routes_sent: EngineOp,
+    // round 14 M11
+    /// What is heard in place of the song's mixer, while something is (`play/listen.rs`).
+    listen: listen::ListenSide,
+    // round 14 M7
+    /// 「フリーズ」: the baked sounds as the engine was told them (`play/freeze.rs`).
+    freeze: freeze::FreezeSide,
+    // round 14 E4
+    /// The sounds of the song's audio being made (`play/sampler.rs`).
+    sampler: sampler::SamplerSide,
+    // round 14 K1
+    /// The section lane: another order heard, a jump that waits (`play/sections.rs`).
+    sections: sections::SectionSide,
+    // round 14 AI3
+    proposals: proposal::ProposalSide,
+    // round 14 M5
+    /// What the drawn EQ asks of the sound (`play/eq.rs`).
+    eq: eq::EqSide,
+    // round 14 F3
+    /// The templates of the PC (`crate::templates`).
+    templates: crate::templates::Templates,
+    // round 14 R9
+    /// 「お手本」 and 「歌い直しリスト」 (`play/retake.rs`).
+    retake: retake::RetakeBook,
+    /// The macros of the PC (`crate::macros`; round 14 F5).
+    macros: crate::macros::Macros,
+    /// The take table (round 14 N1, `play/taketable.rs`).
+    table: taketable::TableBook,
 }
 
 impl Play {
@@ -674,6 +794,7 @@ impl Play {
             click: ClickSettings::default(),
             click_heard: None,
             overdub: false,
+            replay: false,
             count_in_bars: if COUNT_IN_BARS.contains(&count_in_bars) {
                 count_in_bars
             } else {
@@ -682,6 +803,8 @@ impl Play {
             clips_sel: Vec::new(),
             selected: None,
             piano_roll: None,
+            take_compare: None,
+            pedal_seen: Default::default(),
             note_sel: NoteSel::default(),
             sel_undo: Vec::new(),
             sel_redo: Vec::new(),
@@ -712,8 +835,25 @@ impl Play {
             faults: None,
             audio: audio::AudioBook::default(),
             voice: voice::VoiceBook::default(),
+            warp: warp::WarpBook::default(),
+            groove: groove::GrooveWork::default(),
             step: step::StepInput::default(),
             key_only_sent: Vec::new(),
+            // As the engine starts.
+            key_routes_sent: EngineOp::KeyRoutes {
+                target_from: None,
+                also: Vec::new(),
+            },
+            listen: listen::ListenSide::default(),
+            freeze: freeze::FreezeSide::new(),
+            sampler: sampler::SamplerSide::default(),
+            sections: sections::SectionSide::default(),
+            proposals: proposal::ProposalSide::default(),
+            eq: eq::EqSide::default(),
+            templates: Default::default(),
+            retake: retake::RetakeBook::default(),
+            macros: Default::default(),
+            table: taketable::TableBook::default(),
         };
         // As with the play target: the engine gets the mixer of the first song with
         // `engine_seats`, so it counts as told.
@@ -889,9 +1029,22 @@ impl Play {
             _ if self.rec.is_some() || !can_play || self.auditioning() => return None,
             _ => {}
         }
-        let track = self.song.keys_target();
+        // Nothing is recorded into another order that is heard (round 14 K1): it ends, and
+        // the next press records into the song.
+        if self.hears_sections() {
+            self.end_hear_sections(effects);
+            return None;
+        }
+        // Nor into the song with parts of a proposal (round 14 AI3): the song is heard
+        // again, and this press records into it.
+        if self.end_hear_proposal() {
+            self.sync_heard_proposal(effects);
+        }
+        // The engine names the other keys tracks by their place in what it was last told.
+        self.sync_key_routes(effects);
+        let track = self.song.keys_armed().target;
         let any_armed = !self.song.session.armed_vocals.is_empty();
-        if track.is_none() && !any_armed {
+        if track.is_none() && !any_armed && self.song.keys_armed().also.is_empty() {
             return Some(StatusMessage::NoArmedTrack);
         }
         let keys_seat = match track {
@@ -916,11 +1069,14 @@ impl Play {
         let joined = punch.or(loop_range);
         let (vocals, no_input) = self.vocals_to_record(input.map(|(open, ..)| open), from, joined);
         let notice = no_input.then_some(StatusMessage::NoInput);
-        if track.is_none() && vocals.is_empty() {
+        let layered = self.overdub || self.replay;
+        let also_overdub = layered && punch.is_none();
+        let also = self.also_to_record(from, joined, also_overdub);
+        if track.is_none() && vocals.is_empty() && also.is_empty() {
             return notice;
         }
         // A recording with 「パンチ」 replaces what its range holds: nothing goes on top.
-        let overdub = self.overdub && track.is_some() && punch.is_none();
+        let overdub = layered && track.is_some() && punch.is_none();
         let clip = track.and_then(|t| self.doc().track(t)).and_then(|t| {
             let span = joined.unwrap_or_else(|| TickRange::new(from, from + 1).expect("1"));
             t.clips.iter().find(|c| c.range().overlaps(span)).map(|c| {
@@ -974,6 +1130,11 @@ impl Play {
             ahead: None,
             keys_seat,
             vocal_seats,
+            also,
+            also_overdub,
+            replay: self.replay && overdub,
+            also_replay: self.replay && also_overdub,
+            going: None,
         });
         let muted = self.rec.as_ref().expect("just made").muted();
         self.position = from;
@@ -1022,6 +1183,9 @@ impl Play {
         if self.busy() {
             return;
         }
+        // `tick` is a place of the song, not of another order that is heard (round 14 K1).
+        self.end_hear_sections(effects);
+        self.sections_located();
         self.position = tick;
         self.homed_at_us = None;
         self.located_at_us = Some(self.now_us);
@@ -1121,6 +1285,11 @@ impl Play {
     }
 
     fn send_loop(&self, effects: &mut Vec<Effect>) {
+        // Another order of the sections is heard straight through (round 14 K1): the loop
+        // is told again when it ends.
+        if self.hears_sections() {
+            return;
+        }
         let range = self.doc().loop_range;
         let (start, end) = range.map_or((0, 0), |r| (r.start(), r.end()));
         effects.push(Effect::Engine(EngineOp::Loop {
@@ -1463,6 +1632,10 @@ impl Play {
         clips: Option<ClipPick>,
         effects: &mut Vec<Effect>,
     ) {
+        if let Some(track) = self.frozen_refuses(&e) {
+            self.note_refused(track);
+            return;
+        }
         let sel_before = self.sel();
         let before = self.doc().clone();
         self.tl.forget_fresh();
@@ -1499,6 +1672,12 @@ impl Play {
 
     /// Sends what the engine must hear again, and lets go of clips that are gone.
     fn after_change(&mut self, before: &Doc, effects: &mut Vec<Effect>) {
+        // Another order of the sections was heard (round 14 K1): the engine has that `Doc`,
+        // and is told the song from it.
+        let heard = self.leave_heard_song(effects);
+        let before = heard.as_deref().unwrap_or(before);
+        // What plays of a proposal was heard (round 14 AI3): the engine gets `before` back.
+        self.leave_heard_proposal(before, effects);
         self.changes += 1;
         self.inserts_follow(effects);
         // Before any state is put back into a plugin: that takes in what a drag changed.
@@ -1520,6 +1699,7 @@ impl Play {
             self.selected_track_changed(None);
         }
         self.drop_gone_vocals();
+        self.drop_gone_keys();
         self.recent_follow_target();
         let doc = &self.song.doc;
         if doc.timeline != before.timeline {
@@ -1557,6 +1737,8 @@ impl Play {
     /// Everything the engine is told, for a stream that just opened. Whatever it was doing is
     /// stopped there.
     pub fn stream_opened(&mut self, effects: &mut Vec<Effect>) {
+        self.end_hear_sections(effects);
+        self.proposal_untold();
         self.recent.lost_track();
         effects.push(Effect::Engine(EngineOp::Stop { t_us: self.now_us }));
         effects.push(Effect::Engine(EngineOp::Locate {
@@ -1588,6 +1770,7 @@ impl Play {
     /// The stream is gone: stops where the listener was. A recording keeps what was played up
     /// to there; returns the number of the take it gave, if any.
     pub fn stream_gone(&mut self, effects: &mut Vec<Effect>) -> Option<u32> {
+        self.end_hear_sections(effects);
         if self.state == TransportState::Stopped && self.rec.is_none() {
             return None;
         }
@@ -1620,6 +1803,7 @@ impl Play {
         let keys: Vec<u8> = (0..128u8)
             .filter(|&k| rec.held[usize::from(k)].is_some())
             .collect();
+        rec.also_let_go(tick, h.lap);
         let Some(recorder) = &mut rec.recorder else {
             return;
         };
@@ -1641,13 +1825,18 @@ impl Play {
 
     pub fn report(&mut self, report: RecordReport, effects: &mut Vec<Effect>) {
         match report {
-            RecordReport::Started { from, held } => {
+            RecordReport::Started {
+                from,
+                held,
+                also_held,
+            } => {
                 if let Some(rec) = &mut self.rec
                     && rec.recorder.is_none()
                 {
                     rec.from = from;
                     rec.loop_range = rec.loop_range.filter(|r| r.end() > from);
                     rec.recorder = Some(Recorder::new(from, rec.loop_range, held));
+                    rec.also_started(from, &also_held);
                     rec.vocal.roll = None;
                     rec.vocal.lap_frames.clear();
                     if self.state != TransportState::Stopped {
@@ -1660,7 +1849,8 @@ impl Play {
                 t_us,
                 tick,
                 lap,
-            } => self.record_event(kind, t_us, tick, lap, effects),
+                routes,
+            } => self.record_event(kind, t_us, tick, lap, routes, effects),
             RecordReport::Rolling {
                 frame,
                 tick,
@@ -1719,6 +1909,7 @@ impl Play {
         t_us: u64,
         tick: f64,
         lap: u32,
+        routes: u16,
         effects: &mut Vec<Effect>,
     ) {
         let Some(rec) = &mut self.rec else {
@@ -1727,11 +1918,15 @@ impl Play {
         if rec.stop_us.is_some_and(|s| t_us > s) {
             return;
         }
+        let lap = if rec.loop_range.is_some() { lap } else { 0 };
+        let t = tick.round() as i64;
+        rec.also_event(RecEvent { tick: t, lap, kind }, routes);
+        if routes & ROUTE_TARGET == 0 {
+            return;
+        }
         let Some(recorder) = &mut rec.recorder else {
             return;
         };
-        let lap = if rec.loop_range.is_some() { lap } else { 0 };
-        let t = tick.round() as i64;
         recorder.push(RecEvent { tick: t, lap, kind });
         let mut changed = Vec::new();
         rec.enter_lap(lap, &mut changed);
@@ -1748,6 +1943,7 @@ impl Play {
             _ => {}
         }
         self.send_live(changed, effects);
+        self.replay_going(effects);
     }
 
     fn send_live(&mut self, mut changed: Vec<usize>, effects: &mut Vec<Effect>) {
@@ -1796,6 +1992,7 @@ impl Play {
         // the keys on top of them. The step is the keys' when there are keys.
         let mut unused = unused;
         let (mut edit, mut pick, mut shown) = (None, None, None);
+        let sung_on = vocals.first().map(|v| v.track);
         if !vocals.is_empty() {
             let files: Vec<String> = vocals.iter().map(|v| v.audio.file.clone()).collect();
             let added = match rec.window() {
@@ -1806,6 +2003,7 @@ impl Play {
                 Ok((e, added)) => {
                     pick = added.first().map(|a| a.clip);
                     edit = Some(e);
+                    self.retake_after_recording(sung_on);
                 }
                 Err(_) => unused.extend(files),
             }
@@ -1813,23 +2011,21 @@ impl Play {
         if !unused.is_empty() {
             effects.push(Effect::DropVocalFiles(unused));
         }
+        // The other keys tracks next, and the keys target on top of them: the step and
+        // the clip picked are its own when it has notes.
+        let kits = if rec.also_replay {
+            self.kit_tracks()
+        } else {
+            Vec::new()
+        };
+        let also = rec.also_finish(self.doc(), tick.round() as i64, lap, &kits, &mut edit);
+        pick = also.or(pick);
         if let Some((track, recorded)) = rec.track.zip(recorded) {
             let base = edit.as_ref().map_or(self.doc(), |e| &e.doc);
-            let added = if rec.overdub {
-                // What is left of the passes, each on top of the one before, as one step.
-                let mut done: Option<(Edit, RecordingAdded)> = None;
-                for take in recorded.takes {
-                    let on = done.as_ref().map_or(base, |(e, _)| &e.doc);
-                    if let Ok(d) = overdub_recording(on, track, take) {
-                        done = Some(d);
-                    }
-                }
-                done.ok_or(EditError::NoTakes)
-            } else if rec.punch.is_some() {
-                edit::add_punch_recording(base, track, recorded.takes, recorded.active)
-            } else {
-                edit::add_recording(base, track, recorded.takes, recorded.active)
-            };
+            // With 「重ねる」: what is left of the passes, as one step.
+            let punch = rec.punch.is_some();
+            let replay = rec.replay.then(|| self.is_kit(track));
+            let added = keys_in::add_keys(base, track, recorded, rec.overdub, replay, punch);
             if let Ok((e, added)) = added {
                 pick = Some(added.clip);
                 shown = Some(added.active as u32 + 1);
@@ -1898,6 +2094,7 @@ impl Play {
     /// Takes effect at the next pass of a loop recording going on, else at the next recording.
     pub fn set_overdub(&mut self, on: bool) {
         self.overdub = on;
+        self.replay &= !on;
     }
 
     /// Called now and then while moving. In a loop recording, a pass is over once it is no
@@ -1923,7 +2120,9 @@ impl Play {
         let Some(rec) = &self.rec else {
             return;
         };
-        if !rec.overdub || rec.ahead.as_ref().is_some_and(|(lap, _)| *lap >= h.lap) {
+        // With 「弾き直し」 the next pass does not hold every note of this one: nothing is
+        // sent ahead, and the pass goes to the engine whole when it is over.
+        if !rec.overdub || rec.replay || rec.ahead.as_ref().is_some_and(|(lap, _)| *lap >= h.lap) {
             return;
         }
         let map = self.map();
@@ -1943,7 +2142,7 @@ impl Play {
         let mut doc: Option<Doc> = None;
         for take in recorder.close_laps(lap) {
             let on = doc.as_ref().unwrap_or(self.doc());
-            if let Ok((e, _)) = overdub_recording(on, track, take) {
+            if let Ok((e, _)) = replay::layer(on, track, take, None) {
                 doc = Some(e.doc);
             }
         }
@@ -1965,12 +2164,14 @@ impl Play {
         let Some(rec) = &mut self.rec else {
             return;
         };
-        let next = self.overdub && rec.punch.is_none();
+        let next = (self.overdub || self.replay) && rec.punch.is_none();
+        let next_replay = self.replay && next;
         let Some(track) = rec.track else {
             return;
         };
         rec.closed = upto + 1;
         let was = rec.overdub;
+        let was_replay = std::mem::replace(&mut rec.replay, next_replay);
         if !was && !next {
             return;
         }
@@ -1982,12 +2183,15 @@ impl Play {
         rec.overdub = next;
         let start = effects.len();
         if was {
+            let replay = was_replay.then(|| self.is_kit(track));
             for take in takes {
-                if let Ok((e, added)) = overdub_recording(self.doc(), track, take) {
+                if let Ok((e, added)) = replay::layer(self.doc(), track, take, replay) {
                     self.apply_pass(e, added, effects);
                 }
             }
-            self.grow_instead(start, ahead, effects);
+            if !was_replay {
+                self.grow_instead(start, ahead, effects);
+            }
         } else if !takes.is_empty() {
             let active = takes.len() - 1;
             if let Ok((e, added)) = edit::add_recording(self.doc(), track, takes, active) {
@@ -2085,6 +2289,7 @@ impl Play {
                 key: n.key,
                 velocity: n.velocity,
                 from: n.from.map(OriginIndex::get),
+                made: n.made.number(),
             });
         }
         let controls = take
@@ -2194,13 +2399,17 @@ impl Play {
     /// Puts another song in place of this one, with no steps. `unsaved`: it does not match its
     /// file. Only while not busy.
     pub fn replace_song(&mut self, song: Song, unsaved: bool, effects: &mut Vec<Effect>) {
+        self.end_hear_sections(effects);
+        self.proposals_of_another_song();
         self.shelf_closed(effects);
         self.stop_sample(effects);
         self.forget_copy();
         self.song = song;
+        self.forget_stand_ins();
         self.monitor_preview = None;
         self.saving = None;
         self.forget_mixer();
+        self.end_listening();
         self.forget_automation(effects);
         self.reseat(effects);
         self.changes += 1;
@@ -2215,6 +2424,7 @@ impl Play {
         self.clip_board.clear();
         self.selected = None;
         self.piano_roll = None;
+        self.take_compare = None;
         self.note_sel = NoteSel::default();
         self.tl = timeline::Tl::default();
         self.sel_undo.clear();
@@ -2306,7 +2516,8 @@ impl Play {
             can_keep_played: self.can_keep_played(),
             can_record: open
                 && (self.song.keys_target().is_some()
-                    || !self.song.session.armed_vocals.is_empty())
+                    || !self.song.session.armed_vocals.is_empty()
+                    || !self.song.keys_armed().also.is_empty())
                 && !self.auditioning(),
             recording: self.rec.as_ref().and_then(|r| {
                 Some(RecordingView {
@@ -2327,6 +2538,11 @@ impl Play {
             click_when: self.click.when,
             // The model's (`state/reference.rs`).
             reference: meloet_protocol::ReferenceView::default(),
+            recording_keys: self.recording_keys_view(),
+            replay: meloet_protocol::ReplayModeView {
+                on: self.replay,
+                can_put_played: self.can_replay_played(),
+            },
         }
     }
 
@@ -2373,6 +2589,13 @@ impl Play {
             pattern_sample: self.pattern_sample_view(),
             voice: self.voice_view(),
             step_input: self.step_input_on(),
+            compare: self.take_compare_view(),
+            grooves: self.grooves_view(),
+            habit: self.habit_view(),
+            replay: self.replay_view(),
+            pedal: self.pedal_view(),
+            // round 14 E12: the model's (`state/earcopy.rs`).
+            ear: None,
         }
     }
 
@@ -2409,10 +2632,19 @@ impl Play {
                 beats: rec.count_in_beats,
             });
         }
+        let count = usize::from(rec.track.is_some()) + rec.also.len() + rec.vocal.tracks.len();
+        if !rec.also.is_empty() && count > 1 {
+            return Some(StatusMessage::RecordingTracks {
+                count: count as u32,
+            });
+        }
         if let Some(said) = self.vocal_recording_status(rec) {
             return Some(said);
         }
-        let track = self.track_ref(rec.track?)?;
+        // One keys track that is not the keys target.
+        let alone = rec.also.first();
+        let track = self.track_ref(rec.track.or(alone.map(|a| a.track))?)?;
+        let take = alone.map_or(rec.take, |a| a.take);
         Some(match rec.loop_range {
             Some(r) => {
                 let bars = self.bars(r);
@@ -2423,10 +2655,7 @@ impl Play {
                     lap: rec.lap + 1,
                 }
             }
-            None => StatusMessage::Recording {
-                track,
-                take: rec.take,
-            },
+            None => StatusMessage::Recording { track, take },
         })
     }
 
@@ -2640,6 +2869,7 @@ impl Play {
                 length,
                 key,
                 velocity,
+                made: meloet_model::Made::New,
             })
             .collect();
         self.write_notes(at, &notes, effects)
@@ -2850,26 +3080,6 @@ impl Play {
         self.apply_growing(r, StatusMessage::ClipsNotPasted, effects)
     }
 
-    /// Q and "かけなおす", with the settings of the quantize panel. Returns the notice to show.
-    pub fn quantize(
-        &mut self,
-        take: u32,
-        picked: &[u32],
-        effects: &mut Vec<Effect>,
-    ) -> Option<StatusMessage> {
-        let clip = self.aimed(take)?;
-        let settings = self.song.session.roll.quantize;
-        let (edited, count) =
-            quantize::quantize(self.doc(), clip, &indexes(picked), settings).ok()?;
-        self.apply_notes(Ok(edited), effects);
-        Some(StatusMessage::Quantized {
-            division: settings.grid.division(),
-            triplet: settings.grid.triplet,
-            strength: settings.strength(),
-            count: count as u32,
-        })
-    }
-
     pub fn unquantize(&mut self, take: u32, picked: &[u32], effects: &mut Vec<Effect>) {
         if let Some(clip) = self.aimed(take) {
             let r = quantize::unquantize(self.doc(), clip, &indexes(picked));
@@ -2963,7 +3173,11 @@ impl Play {
         if let Some(grid) = roll::Grid::new(s.division, s.triplet)
             && let Some(q) = roll::QuantizeSettings::new(grid, s.strength, s.swing, align)
         {
-            self.song.session.roll.quantize = q;
+            // 「型」 and 「クセを残す」 are set apart (`Command::SetGroove`, `SetKeepHabit`).
+            let had = self.song.session.roll.quantize;
+            self.song.session.roll.quantize = q
+                .with_groove(had.groove, had.groove_velocity)
+                .with_habit(had.keep_habit);
         }
     }
 
@@ -3084,15 +3298,23 @@ mod autosync;
 pub(crate) mod bounce;
 mod bulk;
 mod buttons;
+mod chords;
 mod clips;
 mod comp;
 mod folders;
+pub(crate) mod freeze;
 mod history;
+// round 14 R1
 pub(crate) mod join;
 pub mod keynames;
+mod keys_in;
 mod lyrics;
 mod mix;
+mod mix_listen;
+// round 14 M10, the whole-mix level match
+mod mix_level;
 pub(crate) mod mixer;
+// round 14 AI3
 mod mixsync;
 mod monitor_fx;
 mod mute_sets;
@@ -3102,9 +3324,11 @@ mod plugin_favorites;
 mod plugs;
 mod presets;
 mod progression;
+pub(crate) mod proposal;
 mod punch;
 mod recent;
 mod reverse;
+mod routing;
 mod seats;
 mod shelf;
 mod sidechain;
@@ -3116,8 +3340,51 @@ mod tracks;
 pub(crate) mod vocal;
 mod voice;
 pub(crate) mod voice_preset;
+mod voice_time;
+mod warp;
 pub(crate) mod wave3;
 mod windows;
+// round 14 X1
+mod midi_import;
+// round 14 M11
+mod compare;
+pub(crate) mod listen;
+// round 14 R5
+pub(crate) mod level;
+// round 14 E4
+mod sampler;
+// round 14 R2
+mod harmony;
+// round 14 K1
+pub(crate) mod sections;
+// round 14 M5
+mod eq;
+// round 14 F3
+mod templates;
+// round 14 R8
+mod keycomp;
+// round 14 E1
+mod groove;
+// round 14 M12
+pub(crate) mod clash;
+// round 14 R9
+pub(crate) mod retake;
+// round 14 N1
+mod taketable;
+// round 14 E11
+mod habit;
+// round 14 F5
+pub(crate) mod macros;
+// round 14 N2
+mod replay;
+// round 14 O2
+mod pedal;
+// round 14 X2
+mod outside;
+// round 14 AI4
+mod ai_point;
+// round 14 AI1
+mod ai_round14;
 
 pub use audio::ClipGains;
 pub use audiosync::{clip_tables, clip_tables_of};
@@ -3141,6 +3408,8 @@ mod arrange_tests;
 mod buttons_tests;
 #[cfg(test)]
 mod clips_tests;
+#[cfg(test)]
+mod keys_in_tests;
 #[cfg(test)]
 mod overdub_tests;
 #[cfg(test)]

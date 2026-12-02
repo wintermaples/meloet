@@ -459,6 +459,42 @@ impl SampleBank {
     }
 }
 
+impl SampleBank {
+    /// A bank of regions made in memory (`own.rs`). `spans[i]` is the trigger and the keys of
+    /// region i.
+    pub(super) fn from_regions(
+        kind: String,
+        polyphony: usize,
+        sustain_pedal: bool,
+        samples: Vec<SampleData>,
+        spans: &[(Trigger, u8, u8)],
+        regions: Vec<Region>,
+    ) -> SampleBank {
+        let shaped = regions.iter().any(|r| r.shape.is_some());
+        let Tables {
+            order,
+            attack,
+            release,
+            pedal_down,
+            pedal_up,
+        } = tables(spans);
+        SampleBank {
+            kind,
+            polyphony: polyphony.clamp(1, MAX_POLYPHONY as usize),
+            sustain_pedal,
+            samples,
+            regions,
+            order,
+            attack,
+            release,
+            pedal_down,
+            pedal_up,
+            round_robin_groups: 0,
+            shaped,
+        }
+    }
+}
+
 fn region(
     r: &RegionFile,
     sample: &SampleData,

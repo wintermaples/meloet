@@ -113,6 +113,10 @@ impl Svf {
     pub fn is_finite(&self) -> bool {
         self.ic1.is_finite() && self.ic2.is_finite()
     }
+
+    pub fn is_zero(&self) -> bool {
+        self.ic1 == 0.0 && self.ic2 == 0.0
+    }
 }
 
 /// A value that moves to its target in a straight line.

@@ -116,6 +116,20 @@ pub struct AudioTake {
     /// clip a take with a new id over the same audio (`audio::fix::fix_pitch`). The file
     /// stays as it is: the sound with the fixes is made from it.
     pub fixes: Vec<BlobFix>,
+    /// The warp markers (round 14, E3): which frame of the file sounds where, in the order
+    /// of `src` ([`warp::warp_is_valid`]); empty for audio that is not warped. Changing
+    /// them gives the clip a take with a new id over the same audio, as the fixes do.
+    pub warp: Vec<WarpMarker>,
+}
+
+/// One warp marker of a vocal take (round 14, E3), in frames of the take's file at the
+/// file's own rate: the audio of frame `src` sounds at the moment frame `at` would sound
+/// with no warp. Between two markers the audio is stretched evenly, and outside the first
+/// and the last it runs at its own speed (`warp::WarpMap`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WarpMarker {
+    pub src: u64,
+    pub at: u64,
 }
 
 /// One note of the voice moved or made flat by hand (round 13, V5): the frames `from..to` of
@@ -275,10 +289,14 @@ pub mod comp;
 pub mod fade;
 pub mod fix;
 pub mod follow;
+pub mod harmony;
 pub mod join;
+pub mod level;
 pub mod record;
 pub mod reverse;
 pub mod stretch;
+pub mod timing;
+pub mod warp;
 
 #[cfg(test)]
 mod clip_tests;

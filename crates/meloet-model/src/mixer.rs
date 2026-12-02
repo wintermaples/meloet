@@ -1,4 +1,4 @@
-//! The mixer: what each strip holds (fader, pan, inserts, sends), the two returns and the
+//! The mixer: what each strip holds (fader, pan, inserts, sends), the returns and the
 //! master, and the steps that change them (spec 3 「センド」, docs/architecture.md 19-3).
 
 use std::sync::Arc;
@@ -312,29 +312,183 @@ impl Channel {
     }
 }
 
-/// The two sends and the returns they go to. There are always these two (spec 3 Y9).
+/// At most this many returns in a song, and sends on a track (round 14 M1).
+pub const MAX_RETURNS: usize = 8;
+
+/// A send and the return it goes to. A and B are always there (spec 3 Y9); C to H are there
+/// once added ([`add_return`]) and keep their letter until taken away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Bus {
     A,
     B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
 }
 
 impl Bus {
-    pub const ALL: [Bus; 2] = [Bus::A, Bus::B];
+    pub const ALL: [Bus; MAX_RETURNS] = [
+        Bus::A,
+        Bus::B,
+        Bus::C,
+        Bus::D,
+        Bus::E,
+        Bus::F,
+        Bus::G,
+        Bus::H,
+    ];
 
     pub fn index(self) -> usize {
         self as usize
     }
+
+    pub fn from_index(index: usize) -> Option<Bus> {
+        Self::ALL.get(index).copied()
+    }
+
+    /// A and B: the song always has them.
+    pub fn fixed(self) -> bool {
+        matches!(self, Bus::A | Bus::B)
+    }
+
+    /// "A" to "H".
+    pub fn letter(self) -> char {
+        (b'A' + self as u8) as char
+    }
 }
 
-/// How much of a track goes to return A and to return B, taken after its fader and pan.
-pub type Sends = [Gain; 2];
+/// How much of a track goes to each return, by [`Bus::index`]. What goes to a return the
+/// song does not have is −∞.
+pub type Sends = [Gain; MAX_RETURNS];
+
+/// Nothing to any return.
+pub const NO_SENDS: Sends = [Gain::SILENT; MAX_RETURNS];
+
+/// `a` to return A, `b` to return B, and nothing to the others.
+pub fn sends_ab(a: Gain, b: Gain) -> Sends {
+    let mut sends = NO_SENDS;
+    (sends[0], sends[1]) = (a, b);
+    sends
+}
+
+/// Which sends are taken before the track's fader and pan (after its inserts), by
+/// [`Bus::index`]; the others after them.
+pub type SendsPre = [bool; MAX_RETURNS];
+
+/// Where the sound of a track or of a folder's bus goes when the person chose it
+/// ([`set_track_output`], [`set_folder_output`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum OutTo {
+    Master,
+    /// The bus of a folder.
+    Folder(FolderId),
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Return {
     pub channel: Channel,
     /// The return is silent. Saved with the song.
     pub muted: bool,
+}
+
+/// The returns of a song, by their letter. A and B are always there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Returns([Option<Arc<Return>>; MAX_RETURNS]);
+
+impl Returns {
+    /// A and B as given, and no others.
+    pub fn new(a: Arc<Return>, b: Arc<Return>) -> Returns {
+        let mut all: [Option<Arc<Return>>; MAX_RETURNS] = Default::default();
+        all[0] = Some(a);
+        all[1] = Some(b);
+        Returns(all)
+    }
+
+    pub fn get(&self, bus: Bus) -> Option<&Arc<Return>> {
+        self.0[bus.index()].as_ref()
+    }
+
+    pub fn has(&self, bus: Bus) -> bool {
+        self.0[bus.index()].is_some()
+    }
+
+    /// The return to change. `None` when the song does not have it.
+    pub fn get_mut(&mut self, bus: Bus) -> Option<&mut Arc<Return>> {
+        self.0[bus.index()].as_mut()
+    }
+
+    /// Puts `ret` on `bus`, in place of what was there.
+    pub fn put(&mut self, bus: Bus, ret: Arc<Return>) {
+        self.0[bus.index()] = Some(ret);
+    }
+
+    /// Takes the return away. A and B stay.
+    pub fn take(&mut self, bus: Bus) -> Option<Arc<Return>> {
+        if bus.fixed() {
+            return None;
+        }
+        self.0[bus.index()].take()
+    }
+
+    /// The returns the song has, A first.
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<Return>> {
+        self.0.iter().flatten()
+    }
+
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Arc<Return>> {
+        self.0.iter_mut().flatten()
+    }
+
+    /// The returns the song has with their letters, A first.
+    pub fn lettered(&self) -> impl Iterator<Item = (Bus, &Arc<Return>)> {
+        (Bus::ALL.into_iter().zip(&self.0)).filter_map(|(bus, r)| Some((bus, r.as_ref()?)))
+    }
+
+    pub fn count(&self) -> usize {
+        self.0.iter().flatten().count()
+    }
+
+    /// The first letter with no return.
+    pub fn first_free(&self) -> Option<Bus> {
+        Bus::ALL.into_iter().find(|bus| !self.has(*bus))
+    }
+}
+
+/// `[0]` is A and `[1]` is B, which are always there. A return the song may not have is
+/// asked for with [`Returns::get`]: this panics for one.
+impl std::ops::Index<usize> for Returns {
+    type Output = Arc<Return>;
+
+    fn index(&self, index: usize) -> &Arc<Return> {
+        self.0[index].as_ref().expect("a return the song has")
+    }
+}
+
+impl std::ops::IndexMut<usize> for Returns {
+    fn index_mut(&mut self, index: usize) -> &mut Arc<Return> {
+        self.0[index].as_mut().expect("a return the song has")
+    }
+}
+
+impl<'a> IntoIterator for &'a Returns {
+    type Item = &'a Arc<Return>;
+    type IntoIter = std::iter::Flatten<std::slice::Iter<'a, Option<Arc<Return>>>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter().flatten()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut Returns {
+    type Item = &'a mut Arc<Return>;
+    type IntoIter = std::iter::Flatten<std::slice::IterMut<'a, Option<Arc<Return>>>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter_mut().flatten()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -361,7 +515,9 @@ pub fn new_track_sends(instrument: &InstrumentRef) -> Sends {
         InstrumentGroup::Drums => Gain::from_db(-24.0),
         InstrumentGroup::Bass => Gain::SILENT,
     };
-    [a, Gain::SILENT]
+    let mut sends = NO_SENDS;
+    sends[Bus::A.index()] = a;
+    sends
 }
 
 /// The `next_id` of a new song: its three inserts ([`new_song_returns`], [`new_song_master`])
@@ -369,13 +525,14 @@ pub fn new_track_sends(instrument: &InstrumentRef) -> Sends {
 pub const NEW_SONG_NEXT_ID: u32 = 4;
 
 /// The returns of a new song: a reverb on A and a delay on B.
-pub fn new_song_returns() -> [Arc<Return>; 2] {
-    [(1, EffectKind::Reverb), (2, EffectKind::Delay)].map(|(id, kind)| {
+pub fn new_song_returns() -> Returns {
+    let [a, b] = [(1, EffectKind::Reverb), (2, EffectKind::Delay)].map(|(id, kind)| {
         Arc::new(Return {
             channel: Channel::with_first(InsertId(id), kind),
             muted: false,
         })
-    })
+    });
+    Returns::new(a, b)
 }
 
 /// The master of a new song: a limiter, whose default ceiling is −0.3 dB.
@@ -393,7 +550,7 @@ impl Doc {
     pub fn channel(&self, strip: StripId) -> Option<&Channel> {
         match strip {
             StripId::Track(id) => self.track(id).map(|t| &t.channel),
-            StripId::Return(bus) => Some(&self.returns[bus.index()].channel),
+            StripId::Return(bus) => self.returns.get(bus).map(|r| &r.channel),
             StripId::Master => Some(&self.master),
             StripId::Folder(id) => self.folder(id).map(|f| &f.channel),
         }
@@ -405,7 +562,7 @@ impl Doc {
 }
 
 /// A `Doc` whose strip `strip` is changed by `change`; the other strips stay shared.
-fn with_channel(
+pub(crate) fn with_channel(
     doc: &Doc,
     strip: StripId,
     change: impl FnOnce(&mut Channel) -> Result<(), EditError>,
@@ -421,9 +578,10 @@ fn with_channel(
             new.tracks[ti] = Arc::new(track);
         }
         StripId::Return(bus) => {
-            let mut ret = Return::clone(&doc.returns[bus.index()]);
+            let old = doc.returns.get(bus).ok_or(EditError::NoSuchReturn)?;
+            let mut ret = Return::clone(old);
             change(&mut ret.channel)?;
-            new.returns[bus.index()] = Arc::new(ret);
+            new.returns.put(bus, Arc::new(ret));
         }
         StripId::Master => {
             let mut master = Channel::clone(&doc.master);
@@ -465,6 +623,9 @@ pub fn set_pan(doc: &Doc, strip: StripId, pan: Pan) -> Result<Edit, EditError> {
 }
 
 pub fn set_send(doc: &Doc, track: TrackId, bus: Bus, gain: Gain) -> Result<Edit, EditError> {
+    if !doc.returns.has(bus) {
+        return Err(EditError::NoSuchReturn);
+    }
     let ti = track_index(doc, track)?;
     let mut t = Track::clone(&doc.tracks[ti]);
     unless_same(&mut t.sends[bus.index()], gain)?;
@@ -740,11 +901,14 @@ pub fn replace_plugin_effect(
     replace(doc, strip, slot, |id| Insert::plugin(id, plugin))
 }
 
-/// What 「曲から外す」 names: every preset of an SF2 file, or a plugin by its exact key.
+/// What 「曲から外す」 names: every preset of an SF2 file, a plugin by its exact key, or an
+/// SFZ file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Missing<'a> {
     Sf2(&'a str),
     Plugin(&'a str),
+    // round 14 X6
+    Sfz(&'a str),
 }
 
 /// Takes `missing` out of the song: every track that sounds with it gets the sine wave (its
@@ -754,6 +918,7 @@ pub fn remove_missing(doc: &Doc, missing: Missing) -> Result<Edit, EditError> {
     let uses = |instrument: &InstrumentRef| match (instrument, missing) {
         (InstrumentRef::Sf2(s), Missing::Sf2(file)) => &*s.file == file,
         (InstrumentRef::Plugin(p), Missing::Plugin(key)) => &*p.key == key,
+        (InstrumentRef::Sfz(s), Missing::Sfz(file)) => &*s.file == file,
         _ => false,
     };
     let held = |insert: &Option<Insert>| {
@@ -901,24 +1066,35 @@ pub fn lower_all_tracks(doc: &Doc, db: f64) -> Result<Edit, EditError> {
     })
 }
 
-/// Mutes the return, or lets it sound again.
-pub fn toggle_return_mute(doc: &Doc, bus: Bus) -> Edit {
-    let old = &doc.returns[bus.index()];
+/// Mutes the return, or lets it sound again. `NoSuchReturn` when the song does not have it.
+pub fn toggle_return_mute(doc: &Doc, bus: Bus) -> Result<Edit, EditError> {
+    let old = doc.returns.get(bus).ok_or(EditError::NoSuchReturn)?;
     let muted = !old.muted;
     let mut new = doc.clone();
-    new.returns[bus.index()] = Arc::new(Return {
-        muted,
-        ..Return::clone(old)
-    });
-    Edit {
+    new.returns.put(
+        bus,
+        Arc::new(Return {
+            muted,
+            ..Return::clone(old)
+        }),
+    );
+    Ok(Edit {
         doc: new,
         step: StepKind::MuteReturn { bus, muted },
-    }
+    })
 }
 
+// round 14 M5
+pub mod eq;
 mod keys;
+mod routing;
 pub(crate) use keys::forget_key;
 pub use keys::{can_listen, depends_on, drop_bad_keys, set_key};
+pub(crate) use routing::forget_outputs;
+pub use routing::{
+    add_return, folder_can_go_to, folder_output, mend_routing, remove_return, set_folder_output,
+    set_send_pre, set_track_output, track_output,
+};
 
 #[cfg(test)]
 mod tests;

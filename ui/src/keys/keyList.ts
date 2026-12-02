@@ -2,55 +2,62 @@
 // Every KeyAction kind has an entry, so a key added to keys.ts without a row here fails the type check.
 // Does not know the DOM.
 
+import type { Shortcut } from "../bridge";
 import type { keyNames } from "../components/menu/menus";
+import type { Operation } from "../components/palette/operations";
 import { t, type TextKey } from "../text";
-import type { KeyAction } from "./keys";
+import type { KeyAction, Platform } from "./keys";
+import { settable, shortcutMap, chordText } from "./shortcuts";
 
 export type KeyNames = ReturnType<typeof keyNames>;
 
 export const KEY_GROUPS = ["file", "play", "bands", "arrange", "pianoRoll", "mixer", "view"] as const;
 export type KeyGroup = (typeof KEY_GROUPS)[number];
+/** The groups of the dialog: spec 4's, then (round 14 F2) the operations that are on no row of spec 4. */
+export type ShownGroupId = KeyGroup | "others";
 
 export interface KeyRow {
   group: KeyGroup;
   /** Several keys are shown joined with 「 ／ 」. */
   label: TextKey | readonly TextKey[];
   keys: (k: KeyNames) => string;
+  /** The command palette's id of the one operation the row is (operations.ts): its key can be set (round 14 F2). */
+  id?: string;
 }
 
 const or = (...parts: string[]) => parts.join(t("keyList.or"));
 const both = (...keys: TextKey[]) => keys.map((key) => t(key)).join(" ");
-const row = (group: KeyGroup, label: KeyRow["label"], keys: KeyRow["keys"]): KeyRow => ({ group, label, keys });
+const row = (group: KeyGroup, label: KeyRow["label"], keys: KeyRow["keys"], id?: string): KeyRow => ({ group, label, keys, id });
 /** Cut, copy, paste and the like go to whichever of the arrange and the piano roll was pressed last: listed in both. */
-const inBoth = (label: TextKey, keys: KeyRow["keys"]): KeyRow[] => [row("arrange", label, keys), row("pianoRoll", label, keys)];
+const inBoth = (label: TextKey, keys: KeyRow["keys"]): KeyRow[] => [row("arrange", label, keys, label), row("pianoRoll", label, keys, label)];
 
 /** The keys of keys.ts. An empty list is a key that is not shown (the output chooser's keys live in its own hint). */
 export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
-  newSong: [row("file", "menu.newSong", (k) => k.mod(t("key.newSong")))],
-  openSong: [row("file", "menu.openSong", (k) => k.mod(t("key.openSong")))],
-  saveSong: [row("file", "menu.save", (k) => k.mod(t("key.saveSong")))],
-  saveSongAs: [row("file", "menu.saveAs", (k) => k.modShift(t("key.saveSong")))],
-  export: [row("file", "menu.export", (k) => k.modShift(t("key.export")))],
-  audioSettings: [row("file", "menu.audioSettings", (k) => k.mod(t("key.audioSettings")))],
-  undo: [row("file", "menu.undo", (k) => k.mod(t("key.undo")))],
-  redo: [row("file", "menu.redo", (k) => k.modShift(t("key.undo")))],
-  quit: [row("file", "menu.quit", (k) => k.mod(t("key.quit")))],
+  newSong: [row("file", "menu.newSong", (k) => k.mod(t("key.newSong")), "menu.newSong")],
+  openSong: [row("file", "menu.openSong", (k) => k.mod(t("key.openSong")), "menu.openSong")],
+  saveSong: [row("file", "menu.save", (k) => k.mod(t("key.saveSong")), "menu.save")],
+  saveSongAs: [row("file", "menu.saveAs", (k) => k.modShift(t("key.saveSong")), "menu.saveAs")],
+  export: [row("file", "menu.export", (k) => k.modShift(t("key.export")), "menu.export")],
+  audioSettings: [row("file", "menu.audioSettings", (k) => k.mod(t("key.audioSettings")), "menu.audioSettings")],
+  undo: [row("file", "menu.undo", (k) => k.mod(t("key.undo")), "menu.undo")],
+  redo: [row("file", "menu.redo", (k) => k.modShift(t("key.undo")), "menu.redo")],
+  quit: [row("file", "menu.quit", (k) => k.mod(t("key.quit")), "menu.quit")],
 
   playStop: [row("play", "keyList.playStop", () => t("key.playStop"))],
-  record: [row("play", "menu.record", () => t("key.record"))],
-  keepPlayed: [row("play", "keyList.keepLast", (k) => k.shift(t("key.keepLast")))],
-  typedKeys: [row("play", "keyList.playByKeys", (k) => k.mod(t("key.playByKeys")))],
-  toStart: [row("play", "menu.toStart", () => t("key.toStart"))],
-  loop: [row("play", "menu.loop", () => t("key.loop"))],
-  metronome: [row("play", "menu.metronome", () => t("key.metronome"))],
+  record: [row("play", "menu.record", () => t("key.record"), "menu.record")],
+  keepPlayed: [row("play", "keyList.keepLast", (k) => k.shift(t("key.keepLast")), "menu.keepPlayed")],
+  typedKeys: [row("play", "keyList.playByKeys", (k) => k.mod(t("key.playByKeys")), "menu.typedKeys")],
+  toStart: [row("play", "menu.toStart", () => t("key.toStart"), "menu.toStart")],
+  loop: [row("play", "menu.loop", () => t("key.loop"), "menu.loop")],
+  metronome: [row("play", "menu.metronome", () => t("key.metronome"), "menu.metronome")],
 
-  arrange: [row("bands", "menu.goArrange", () => t("key.arrange"))],
+  arrange: [row("bands", "menu.goArrange", () => t("key.arrange"), "menu.goArrange")],
   toggleBand: [
-    row("bands", "menu.pianoRoll", () => t("key.pianoRoll")),
-    row("bands", "menu.mixer", () => t("key.mixer")),
-    row("bands", "menu.history", () => t("key.history")),
-    row("bands", "menu.shelf", () => t("key.shelf")),
-    row("bands", "menu.params", () => t("key.params")),
+    row("bands", "menu.pianoRoll", () => t("key.pianoRoll"), "menu.pianoRoll"),
+    row("bands", "menu.mixer", () => t("key.mixer"), "menu.mixer"),
+    row("bands", "menu.history", () => t("key.history"), "menu.history"),
+    row("bands", "menu.shelf", () => t("key.shelf"), "menu.shelf"),
+    row("bands", "menu.params", () => t("key.params"), "menu.params"),
   ],
   back: [row("bands", "keyList.back", () => t("key.esc"))],
   shelfStep: [row("bands", "keyList.shelfStep", () => both("key.up", "key.down"))],
@@ -64,20 +71,23 @@ export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
   chooserDown: [],
   chooserConfirm: [],
 
-  splitClips: [row("arrange", "menu.splitClip", () => t("key.split"))],
-  joinClips: [row("arrange", "menu.joinClips", (k) => k.mod(t("key.join")))],
-  repeatClips: [row("arrange", "keyList.repeatClips", (k) => k.mod(t("key.repeatClips")))],
-  stepTake: [row("arrange", ["menu.nextTake", "menu.prevTake"], (k) => or(t("key.take"), k.shift(t("key.take"))))],
-  trackMute: [row("arrange", "menu.mute", (k) => k.shift(t("key.mute")))],
-  trackSolo: [row("arrange", "menu.solo", (k) => k.shift(t("key.solo")))],
-  renameTrack: [row("arrange", "keyList.renameTrack", () => t("key.renameTrack"))],
+  splitClips: [row("arrange", "menu.splitClip", () => t("key.split"), "menu.splitClip")],
+  joinClips: [row("arrange", "menu.joinClips", (k) => k.mod(t("key.join")), "menu.joinClips")],
+  repeatClips: [row("arrange", "keyList.repeatClips", (k) => k.mod(t("key.repeatClips")), "menu.repeatClips")],
+  stepTake: [
+    row("arrange", "menu.nextTake", () => t("key.take"), "menu.nextTake"),
+    row("arrange", "menu.prevTake", (k) => k.shift(t("key.take")), "menu.prevTake"),
+  ],
+  trackMute: [row("arrange", "menu.mute", (k) => k.shift(t("key.mute")), "menu.mute")],
+  trackSolo: [row("arrange", "menu.solo", (k) => k.shift(t("key.solo")), "menu.solo")],
+  renameTrack: [row("arrange", "keyList.renameTrack", () => t("key.renameTrack"), "keys.renameTrack")],
 
   tool: [row("pianoRoll", "keyList.tools", () => or(t("key.toolSelect"), t("key.toolDraw"), t("key.toolErase")))],
   nudge: [
     row("pianoRoll", "keyList.nudgeKeys", (k) => or(both("key.up", "key.down"), k.shift(both("key.up", "key.down")))),
     row("pianoRoll", "keyList.nudgeSteps", () => both("key.left", "key.right")),
   ],
-  quantize: [row("pianoRoll", "keyList.quantize", () => t("key.quantize"))],
+  quantize: [row("pianoRoll", "keyList.quantize", () => t("key.quantize"), "menu.quantize")],
 
   cut: inBoth("menu.cut", (k) => k.mod(t("key.cut"))),
   copy: inBoth("menu.copy", (k) => k.mod(t("key.copy"))),
@@ -86,11 +96,15 @@ export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
   selectAll: inBoth("menu.selectAll", (k) => k.mod(t("key.selectAll"))),
   deleteSelected: inBoth("menu.delete", () => t("key.delete")),
 
-  bypass: [row("mixer", "keyList.bypass", () => t("key.bypass"))],
+  bypass: [row("mixer", "keyList.bypass", () => t("key.bypass"), "keys.bypass")],
 
-  zoom: [row("view", ["menu.zoomIn", "menu.zoomOut"], (k) => or(k.mod(t("key.zoomIn")), k.mod(t("key.zoomOut"))))],
+  zoom: [
+    row("view", "menu.zoomIn", (k) => k.mod(t("key.zoomIn")), "menu.zoomIn"),
+    row("view", "menu.zoomOut", (k) => k.mod(t("key.zoomOut")), "menu.zoomOut"),
+  ],
   scale: [row("view", "menu.scale", (k) => or(k.modAlt("1"), "2"))],
-  menuBar: [row("view", "keyList.menuBar", () => t("key.f10"))],
+  menuBar: [row("view", "keyList.menuBar", () => t("key.f10"), "keys.menuBar")],
+  palette: [row("view", "menu.palette", (k) => k.modShift(t("key.palette")))],
 };
 
 /** Keys spec 4 lists that are taken outside keys.ts (the timeline, the mixer, the parameters panel, drags, boxes, windows and dialogs). */
@@ -122,11 +136,24 @@ export const OTHER_ROWS: readonly KeyRow[] = [
 export interface ShownRow {
   label: string;
   keys: string;
+  /** Round 14 F2: the operation whose key the row sets (only when the dialog can set keys). */
+  op?: Operation;
+  /** A key the person set is shown (「はじめに戻す」 is offered). */
+  set?: boolean;
+  /** Thin text after the name in 「そのほかの操作」: the menu, or the part it acts on (as in the command palette). */
+  where?: string;
 }
 export interface ShownGroup {
-  group: KeyGroup;
+  group: ShownGroupId;
   label: string;
   rows: ShownRow[];
+}
+
+/** What the dialog needs to set keys (round 14 F2): the command palette's table and the keys set. */
+export interface KeyEditing {
+  ops: readonly Operation[];
+  shortcuts: readonly Shortcut[];
+  platform: Platform;
 }
 
 export function labelOf(r: KeyRow): string {
@@ -137,13 +164,28 @@ export function labelOf(r: KeyRow): string {
  * The groups in KEY_GROUPS order, rows in table order, with the words written out. query filters by the label, the keys
  * and the group name (case does not matter); a group whose name matches shows all its rows. Groups left empty are dropped.
  */
-export function keyListGroups(names: KeyNames, query = ""): ShownGroup[] {
+export function keyListGroups(names: KeyNames, query = "", editing?: KeyEditing): ShownGroup[] {
   const all = [...Object.values(ACTION_ROWS).flat(), ...OTHER_ROWS];
   const q = query.trim().toLowerCase();
   const has = (text: string) => text.toLowerCase().includes(q);
-  return KEY_GROUPS.map((group) => {
+  const set = shortcutMap(editing?.shortcuts ?? []);
+  const opOf = (id: string | undefined) => (id === undefined ? undefined : editing?.ops.find((o) => o.id === id && settable(o)));
+  const shown = (label: string, keys: string, op: Operation | undefined): ShownRow => {
+    const chord = op ? set.get(op.id) : undefined;
+    return chord !== undefined && editing ? { label, keys: chordText(chord, editing.platform), op, set: true } : { label, keys, op };
+  };
+  const filtered = (label: string, rows: ShownRow[]) => (q === "" || has(label) ? rows : rows.filter((r) => has(r.label) || has(r.keys)));
+  const groups: ShownGroup[] = KEY_GROUPS.map((group) => {
     const label = t(`keyList.group.${group}`);
-    const rows = all.filter((r) => r.group === group).map((r) => ({ label: labelOf(r), keys: r.keys(names) }));
-    return { group, label, rows: q === "" || has(label) ? rows : rows.filter((r) => has(r.label) || has(r.keys)) };
-  }).filter((g) => g.rows.length > 0);
+    const rows = all.filter((r) => r.group === group).map((r) => shown(labelOf(r), r.keys(names), opOf(r.id)));
+    return { group, label, rows: filtered(label, rows) };
+  });
+  if (editing) {
+    const onRows = new Set(all.map((r) => r.id));
+    const label = t("keyList.group.others");
+    const rows = (editing.ops.filter((o) => settable(o) && !onRows.has(o.id)))
+      .map((o) => ({ ...shown(o.label, o.defaultKey ?? "", o), where: o.where }));
+    groups.push({ group: "others", label, rows: filtered(label, rows) });
+  }
+  return groups.filter((g) => g.rows.length > 0);
 }

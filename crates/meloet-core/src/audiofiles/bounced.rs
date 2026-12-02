@@ -79,7 +79,7 @@ pub fn adopt(
 }
 
 /// A number no other file gets: what is kept beside the file (peaks, the cache) goes by it.
-fn fresh_uid(file: &str) -> [u8; 16] {
+pub(crate) fn fresh_uid(file: &str) -> [u8; 16] {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();

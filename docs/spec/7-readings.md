@@ -501,8 +501,8 @@ The rules are in spec 3, "Rules added in round 12"; how each is built is archite
 | ● of a vocal copy | "Not copied" is read as "the source's ● does not carry over"; the copy gets its ● because it is selected (24-C). A source that was armed stays armed, so R records the same input to both. | the developers' reading |
 | Monitor, mute sets | The monitor is not copied (session only). The copy is in no mute set, as any track added later. | the developers' decision |
 | Plugin state | The plugins are asked for their state first and the copy gets it in the same step (the request said to copy the state object); reason: architecture 25-6. A plugin that is loading, failed, stopped or missing: the copy has the song's state. | the developers' decision (changed from the request) |
-| The menu row at 64 tracks | Usable; core answers on the status line. Every way of adding a track says `TooManyTracks` (B-98-27, user:2026-11-24): 「トラックを複製」, 「音のクリップにする」, 「パターンを置く」, the shelf's new track (the row stays auditioned, so a track can be deleted and the row confirmed), 「＋ 歌のトラック」, audio files brought in onto a new track (nothing goes in; over a vocal track they still go in), and the AI link's tracks (the AI gets its refusal and the status line says it too). | user:2026-11-24; the details the developers' decision |
-| Wording | 「トラックは 64 本までなので、これ以上足せません。」 (`msg.tooManyTracks`, status line). | builder:2026-11-23 |
+| The menu row at 1024 tracks | Usable; core answers on the status line. Every way of adding a track says `TooManyTracks` (B-98-27, user:2026-11-24): 「トラックを複製」, 「音のクリップにする」, 「パターンを置く」, the shelf's new track (the row stays auditioned, so a track can be deleted and the row confirmed), 「＋ 歌のトラック」, audio files brought in onto a new track (nothing goes in; over a vocal track they still go in), and the AI link's tracks (the AI gets its refusal and the status line says it too). | user:2026-11-24; the details the developers' decision |
+| Wording | 「トラックは 1024 本までなので、これ以上足せません。」 (`msg.tooManyTracks`, status line). The number was 64 (user:2026-11-29: 1024). | builder:2026-11-23 |
 
 ### A5 Recently opened songs
 
@@ -1261,3 +1261,910 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Heights | A chosen height may be more than the spec's largest (the undo history, 248 smallest and largest, could not change otherwise), never less than its smallest, and never more than fits with the arrange at 40 and the other band at its smallest. | the developers' reading of user:2026-11-29 |
 | Widths | From `size.shelf` up to where the arrange keeps 680 (1024 − 24 − 320: its width in the smallest window with a panel open). | the developers' reading of user:2026-11-29 |
 | Known limit | While the lyrics strip is shown (round 13 V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. | the developers' note |
+
+## A-33 Round 14 (the owner's request of 2026-11-29)
+
+Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)".
+
+### F1 The command palette
+
+| Where | Rule | Basis |
+|---|---|---|
+| The key | <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd> was free in spec 4 (<kbd>P</kbd> alone is the shelf; <kbd>Mod</kbd> <kbd>Shift</kbd> was only Z, S, E). Pressing it again closes the box. Not while a dialog is in front, like the other keys that act behind it. | the proposal card; the developers' decision |
+| Menu row | 「表示」 has the row 「名前でさがして実行…」 with its key (<kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd>), after 「パラメータ」 in the band rows, so 「表示」 keeps its two separators (mock R5-Menus); it is also in the key list (「表示」). The palette does not list its own row. | user:2026-11-29 (the row in 「表示」); the place in the list: the developers' decision |
+| Look | A box under the menu bar, at the middle: `part.dialog.width` wide, the search bar of the key list on top, List rows (spec 2) under it; the cursor row has the List hover look. No mock board. | the developers' reading of spec 2 |
+| What it finds | Japanese and English names both, hiragana and katakana alike (so 「のーま」 finds 「ノーマライズ」), full and half width alike, case and marks left out; the key text too (「ctrl z」). Hiragana does not find a name written in kanji (「とりけす」 does not find 「取り消す」): there is no reading table. | the developers' decision |
+| Order | The ones used lately (newest first), then names that start with the text, then names that have it, then table order; the jumps last; at most 50 rows. With nothing typed: the recent ones, then the table. | the developers' decision |
+| Recent | At most 8, kept while the page lives (not in the song or the settings file); changing the language loads the page again and forgets them. Jumps are not kept. | the developers' decision (F2 adds the settings file; it can move there) |
+| Child rows | Shown as 「親 ▸ 子」 (「テーマ ▸ ライト」). Not 「最近ひらいた曲 ▸」 or 「ミュートのセット ▸」. | the developers' decision |
+| Right-click rows | Of the selected track: what its menu has beyond the 「トラック」 menu (「ピアノロールでひらく」, 「このトラックを音にする」, 「トラックを複製」, 「フォルダにまとめる」 for that one track, …). Of the chosen clips: 「名前を変える」, 「逆にする」, 「ノーマライズ」, 「音のクリップにする」. Rows that need a pressed place (「ここで切る」, 「ここにクリップを作る」) are not in it. | the developers' reading of the card |
+| Jump to a track | Selects it (the same intent as pressing its head) and scrolls the arrange so the whole row shows; a track in a folded folder is only selected. | the developers' decision |
+
+Texts (`builder:2026-11-29`, all "(to ask)"):
+
+| Key | Japanese | English |
+|---|---|---|
+| `key.palette` | P | P |
+| `menu.palette` (the 「表示」 row, the key list row, the box's name) | 名前でさがして実行… | Find and run by name… |
+| `palette.search` (placeholder) | 操作やトラック、マーカーの名前… | Name of an action, track or marker… |
+| `palette.none` | 見つかりません | Nothing found |
+| `palette.toTrack` | → トラック「{name}」へ飛ぶ (from the proposal card's sample) | → Go to track “{name}” |
+| `palette.toMarker` | → マーカー「{name}」へ飛ぶ | → Go to marker “{name}” |
+| `palette.nextMarker` / `palette.prevMarker` | 次のマーカーへ / 前のマーカーへ | To the next marker / To the previous marker |
+| `palette.whereClip` / `palette.whereTrack` | 選んだクリップ / 選んだトラック | Chosen clip / Selected track |
+
+### X1 MIDI files from the screen
+
+| What | Reading or text | Source |
+|---|---|---|
+| Menu row | 「MIDI を読みこむ…」 under 「音のファイルを入れる…」 | the card (user:2026-11-29) |
+| Step name | 「MIDI を読みこむ」 | developers (to ask) |
+| Dialog heading | 「テンポと拍子」 | developers (to ask) |
+| Dialog text | 「{file} のテンポと拍子を、曲に入れますか？」, 「ファイル　{bpm} ・ {meter}」, 「曲　{bpm} ・ {meter}」, 「ファイルの中で {count} 回変わります」 | developers (to ask) |
+| Dialog buttons | 「やめる」, 「入れない」, 「入れる」 (bright, Enter) | developers (to ask) |
+| Box of a held MIDI file | 「落とした小節から、新しい鍵盤のトラックに入れます。」 | developers (to ask) |
+| Status line | 「{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。」, 「{file} は MIDI のファイルとして読めませんでした。」, 「{file} にはノートがありません。」, 「{file} はノートが多すぎます（{max} まで）。」, 「MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます」 | developers (to ask) |
+| When to ask | Only when taking the file's tempo and meter would change the song's timeline (a file with no tempo is 120 in 4/4, as the standard says) | developers |
+| Program to sound | A small table (`gm_instrument` in crates/meloet-core/src/midi/import.rs): pianos, mallets, organs, guitars, basses, strings, pads, brass, reeds and pipes, synth leads to the nearest built-in sound; 47 and 113 to 127 to the grand piano | developers |
+| Several MIDI files dropped | None is read (each would ask its own question); while they are held no frame shows and the box has the gray.8 border of a file that cannot be added. Text 「MIDI のファイルは 1 つずつ落としてください」 (status line, `msg.midiMany`) and the same with 「。」 in the box (`drop.midiMany`) | user:2026-11-29 (nothing goes in); the text: developers, builder:2026-11-29 (to ask) |
+| MIDI and audio files dropped together | The audio files go as before, one MIDI file at the bar of the same place (two or more MIDI files: none); the box and the line speak only of the audio files | developers |
+
+### E2 Automation curves and shapes
+
+| Text or reading | Where | Basis |
+|---|---|---|
+| 「線の曲がり方」 | The row of a lane's right-click list that opens the four ways a line goes | made up (to ask) |
+| 「まっすぐ」 | A row of 「線の曲がり方」 | made up (to ask) |
+| 「ゆっくり始まる」「速く始まる」「S 字」 | Rows of 「線の曲がり方」 | the words of the proposal card (to ask) |
+| 「形を入れる」 | The row that opens the four shapes | made up (to ask) |
+| 「波」「のこぎり」「階段」「だんだん」 | Rows of 「形を入れる」 | the words of the proposal card (to ask) |
+| 「先に、形を入れる範囲を囲んでえらびます」 | Inside a shape's row while no box was dragged | made up (to ask) |
+| 「形の速さ」, 「1/4」 | The row that opens the rates, and a rate | made up; the card's sketch says 「速さ 1/4」 (to ask) |
+| 「曲がり 40 %」 | The reading while a line is bent: the amount, −100 to 100 | made up (to ask) |
+| 「のび縮み 150 %」 | The reading while points are scaled with Alt | made up (to ask) |
+| 「オートメーションの線を曲げる」「オートメーションに形を入れる」「オートメーションの点をのび縮みさせる」 | Step names in the history | made up (to ask) |
+| The tools are in the right-click list | The card's sketch has 「形 ▾」 and 「速さ」 in the lane's heading; the heading's two lines are full (write, value, points), so the list of the right click has them. | the developers' decision (to ask) |
+| The place a line is held by | An empty square of `part.cc.point` with a `color.gray.10` border, `color.gray.0` inside; hovered: the `color.accent.ink` border a hovered point has. Lines narrower than 4 points on the screen, flat lines and lines of a stepped lane have none. The card's sketch has a white circle; the lane draws rectangles only. | the developers' decision (to ask) |
+| The stretch of a shape | The box that selects points. Its left and right edges snap to beats (ticks with Shift) as points do; the shape starts at the value of its left corner and goes to the value of its right corner, so the way the box was dragged gives a rising or a falling shape and its depth. | the developers' decision (to ask) |
+| 「のび縮み」 | Read as scaling the values (the lead's reading). Stretching the points in time is not built. | the developers' reading (to ask) |
+| Stretching points in time | Not now. | user:2026-11-29 |
+| Scaling | Alt while dragging a selected point. The pivot is the lowest selected value, or the highest when the held point is in the lower half of the group. | the developers' decision (to ask) |
+| 「S 字」 and a new point | A point put on an S makes it two bends with a point in its middle, so the line stays as it was. | the developers' decision |
+| 「波」 | Two points a turn with an S of the amount 0.43 between them: within 2.7 % of the wave's height from a sine wave. | the developers' decision |
+
+
+### E7 The chord lane
+
+| Where | Rule | Basis |
+|---|---|---|
+| Where the lane is | Right under the ruler, above the 「歌詞」 lane, as chord charts put chords above the words; with the chord lane hidden, the 「歌詞」 lane stays right under the ruler. A row of `size.row`, counted as a row of the arrange as the lyrics lane is. | user:2026-11-29 |
+| A chord's span | Until the next chord; the last one until the end of the bar where the last clip ends, at least to the end of its own bar. It is worked out each time, never kept. | the developers' decision |
+| Where a chord goes | A written chord goes to the head of the beat (Rust floors to it); a moved one to the grid as drawn (beats, else bars), as a lyric line. A key change goes to the head of the bar. | the developers' decision |
+| The kinds | The nine the piano roll knows (major, m, 7, M7, m7, sus4, dim, aug) and sus2, m7(♭5), dim7, add9. No slash chords (on-bass) and no sixth chords this round: C E G A reads as Am7. | the developers' decision (to ask) |
+| Names | As the piano roll's chords (「Dm」「E7」「FM7」「Am7」), the root with sharps. Typed names also take flats, ♭ ♯, full-width letters, 「maj7」「△7」「min」「-」「°」「ø」「+」「sus」「add2」. | the developers' decision |
+| The key of a place | The last key change at it or before; else the piano roll's scale while it is locked; else none (the box then lists no 調の和音). | the developers' decision |
+| Hearing a chord | Pressing a chord of the box sounds it (root in C4–B4, the fixed velocity or 100) on the selected track while held, through 「試し弾き」 (`Command::Audition`); no step. Letting go over it writes it; moving off it before letting go writes nothing. | the developers' reading of 「押している間だけその場で聞ける」 |
+| Lit rows | `color.gray.4` over each chord's span, on the rows of its notes: between the rows' own grounds and the highlighted row's `color.gray.5`. Always on when the lane has chords. | the developers' decision (to ask) |
+| Reading notes (「ノートから読む」) | The notes of the clips' shown takes, cut at the clips' ends. Each bar whole, and as two halves when its meter has an even number of beats. Weights: the ticks each pitch class sounds. A chord's score, in hundredths of the sounding ticks t: 100 × the ticks of its tones − 100 × the others − 15 t for each tone missing (under 5 % of the strongest) + 10 t when the lowest key sounding an eighth of the part or more is its root − 20 t for four notes; its root must sound, and four notes need their third and fourth tone. Ties: the bass as root, all tones in the key, the order of the kinds, the lower root. Under 30 t: nothing. A bar is split when the halves give two chords, each at least 50 per tick, and together over 10 per bar tick better. The lane's chords over the read bars are replaced. | the developers' rule, checked with Fable |
+| Following (「コードについて行く」) | When a chord is changed, moved or deleted, a following track's note (inside its clip) whose chord changed moves: its chord is the one a 32nd note after its start (a played note comes early). It moves with the root the shorter way (a tritone up when the new root's number is higher). A third, fifth or seventh of the old chord takes the new chord's (a sus chord's 2nd or 4th counts as its third); a role the new chord lacks goes to its nearest note. Other notes move with the root; one that was in the key and lands outside goes to the key's nearest note (ties: the lower). Keys stay in 0–127 by octaves. Two notes coming onto one key over each other: the one starting first stays (together: the longer). Writing a new chord moves nothing: a person writing names over what is played does not want it moved. | the developers' rule, checked with Fable (to ask: writing a chord moves nothing) |
+| Sections | Chords and key changes move and copy with the bars as lyric lines. At a seam, the chord (and the key) sounding where the right side starts is put there when nothing starts there and the left side ends on another. | the developers' decision |
+| Tracks | Only keys tracks that are not drums can follow and be read (Rust: an instrument of the drum group; the screen also leaves out a plugin that names its keys). A deleted track stays in the followers for undo. | the developers' decision |
+| Wording (to ask) | 「コードを書く…」 (`menu.writeChord`), 「コードを変える…」 (`menu.changeChord`), 「転調を置く…」 (`menu.addKeyChange`), 「転調を変える…」 (`menu.changeKeyChange`), 「調 {key}」 (`chords.keyMark`), 「コード名」 (`chords.name`), 「Am7 など」 (`chords.typeHint`), 「このコード名は読めません」 (`chords.unread`), 「転調を置くか、スケール固定をオンにすると、その調の和音がならびます。」 (`chords.noKey`), 「ほかの形」 (`chords.shapes`), 「押しているあいだ鳴ります ・ はなすと、そのコードになります」 (`chords.pickHint`), 「{root}sus4」「{root}sus2」「{root}m7(♭5)」「{root}dim7」「{root}add9」, 「{count} コード」 (`history.chords`), 「ノートからコードが読めませんでした」 (`msg.noChordsRead`); the steps 「コードを書く」「コードを変える」「コードを動かす」「コードを消す」「ノートからコードを読む」「進行を並べる」「転調を置く」「転調を変える」「転調を動かす」「転調を消す」「コードについて行くのをやめる」. | builder:2026-11-29 |
+| Wording from the card | 「コード」 (the lane), 「コードの帯」 (`menu.chordsLane`), 「ノートから読む」, 「コードについて行く」 (menu row and step). | user:2026-11-29 (the proposal card E7) |
+| Not done | Slash chords; the piano roll's scale lock following the key changes; reading chords from audio; the AI tools (AI1) and harmonies (R2) reading the lane (the model gives `chord_at`, `chords_in`, `chord_spans`, `key_at`); chords in MIDI files; following on 「ノートから読む」 or 「進行から並べる」. | the developers' note |
+
+
+### Tracks (1024)
+
+No new text: the one of A3 now says 1024 (user:2026-11-29: 1024; the row of B-98-27 above).
+
+| What | Reading | Source |
+|---|---|---|
+| A song file of more than 1024 tracks | Does not open; it reads as broken (as one of more than 64 did). A song of 65 to 1024 tracks reads as broken in meloet of round 13 and before; the file's version stays 7. | the developers' decision |
+| The AI link's lists of tracks | `render_audio`, `measure_mix`, `analyze_bands` and `export_midi` take 1 to 1024 tracks (they took 1 to 64, the most a song had). | the developers' reading of user:2026-11-29 |
+| "Slower" past 128 tracks | Nothing is left out or shown otherwise past 128; it takes longer. One thing shows: with more than 160 meters in the track heads or the mixer, a meter that scrolls into view may come a frame or two late (only the meters in view are measured). | the developers' decision |
+
+### F2 Keys the person sets
+
+| What | Reading | Source |
+|---|---|---|
+| A key another operation has | Refused: nothing changes, and the row says who has it (「「ミキサー」で使われています」; 「ほかの操作で使われています」 for an operation of a newer meloet). The other way, moving the key and leaving the other operation with none, was not taken: an operation would lose its key without being looked at. To swap two keys, give one of them a free key first. (to ask: refuse, or move with a question?) | the developers' decision |
+| One key for one operation | A key set takes the place of all the default keys of that operation (Mod + also stands for Mod = and the number pad's +); the default keys then do nothing (a Mod key is still not passed to the browser). | the developers' decision |
+| Esc | Never set, never given up: it is 「ひとつ戻る」 and the end of a drag. While a row waits for its key, Esc gives up the waiting (the dialog stays open). | the brief of the lead; spec 4 |
+| Keys that cannot be set | Enter, Space, Tab, Backspace and the arrows (they belong to buttons, boxes, lists and the parts with focus), marks (they move between keyboard layouts), Mac's Ctrl. Always taken (their operations cannot take another key): K (a marker), Mod F (the parameters' search), the digits 1 2 3 (the tools), Mod Alt 1 2 (the scale), Mod Shift P (the palette). The other default keys are free once their operation has another key. | the developers' decision |
+| Operations without a key to give up | Rows whose default key no intent of keys.ts names (「再生」「停止」, the tools, 「マーカーを足す」, the marker steps, 「拡大率 ▸」, 「名前を変える」 of the track and clip menus) cannot take a key: their default would stay too. 「名前を変える」 is set through its key-list row (「トラック ／ クリップの名前を変える」). | the developers' decision |
+| Rows of the key list split | 「次のテイク ／ 前のテイク」 and 「横に拡大 ／ 横に縮小」 are two rows each, so that each key can be set. The other rows of the key list are as before. | the developers' decision |
+| 「そのほかの操作」 | The command palette's operations that are on no row of spec 4 (menu rows without a key, the right-click rows of the selected track and the chosen clip), with the menu or the part as thin text, as in the palette. A right-click row runs on what is selected when its key is pressed. | the developers' reading of the card |
+| Where keys work | As the default keys: one letter, digit, Shift or Alt with a letter: not while typing, nor while 「キーで弾く」 is on; Mod keys (but Mod A X C V, which belong to the text) and F keys: while typing too. In the shelf and the undo history band their own keys come first (F, Home). With a dialog in front, only the operations that work over dialogs (play and stop, the 「ファイル」 rows, undo, the view, 「キーで弾く」). Delete with points or a marker chosen, F2 with a marker chosen, K and Alt ← → keep going to the timeline first. | the developers' decision |
+| 「はじめに戻す」 | Gives the operation its default key back; refused (with who has it) while another operation has that key. 「すべてはじめに戻す」 forgets every key set, those of a newer meloet too. | the developers' decision |
+| Kept | A meloet setting, not a step: `settings.json` `"shortcuts": {"<id>": "<key>"}`, so also in the settings file. An entry of another shape (a newer meloet's) is kept and written back. Reading a settings file takes its keys as the other settings (a file without keys leaves none set). Ids are the command palette's (architecture 27-3). | the developers' decision |
+| How a key is written | 「Ctrl Shift K」, 「Cmd Option K」, as in the menus; Home and Delete as in spec 4; End, Insert, PageUp, PageDown, F1–F12 and letters as the key caps say. | the developers' decision |
+
+Texts (`builder:2026-11-29`, all "(to ask)"):
+
+| Key | Japanese | English |
+|---|---|---|
+| `keyList.group.others` | そのほかの操作 | Other actions |
+| `keyList.setKey` (tip of the key button) | 押してから、新しいキーを押します | Click, then press the new key |
+| `keyList.pressKey` | 新しいキーを押してください | Press the new key |
+| `keyList.noKey` | キーなし | No key |
+| `keyList.reset` | はじめに戻す (the word of the proposal card) | Back to default |
+| `keyList.resetAll` | すべてはじめに戻す | All back to defaults |
+| `keyList.taken` | 「{name}」で使われています | Used by “{name}” |
+| `keyList.takenOther` | ほかの操作で使われています | Used by another action |
+| `keyList.notAllowed` | このキーは使えません | This key cannot be used |
+
+
+### E3 Warp
+
+| What | Reading | Source |
+|---|---|---|
+| Where the parts are | The card's mock shows a bar of its own («3 ギター ・ テイク 2», 「ワープ」, 「頭を拍に寄せる」, 「1/8」, 「テンポの見立て 92.4」) and says it is not true to the screen. The parts are a group 「ワープ」 of the panel 「選んだクリップ」 (parameter rows, the 12×12 switch, Buttons), and the marks are drawn over the clip in the arrange (the `arrangeLanes` region; no new region). | the developers' decision |
+| The marks | `line.hair` wide, the height of the waveform; `color.accent` on the grid and `color.gray.10` off it (the card: 「だいだい色は拍に合っている頭、白はずれている頭」). "On the grid": within a hundredth of a quarter note (19 ticks). Only the clip of the panel shows them. | the proposal card E3; the tolerance is the developers' decision |
+| What stretches when a mark is dragged | The audio between the mark and the onsets beside it; where there is none on a side, up to the end of the audio (the take). A marker already between them is the nearer neighbour. | the proposal card E3 («印を引くと、その前後だけ伸び縮みする»); the ends are the developers' decision |
+| How far | A stretch between two markers is at most twice or half the file's speed (the stretcher keeps places right up to there); a drag stops there. | the developers' decision |
+| Sticking to the grid | A dragged onset within 6 px (`part.audioclip.handle`) of a line of the chosen grid goes onto it; elsewhere it is free. | the developers' decision |
+| 「頭を拍に寄せる」 | Over what the clip sounds; the clip's two ends are held, so a clip cut in two (S) still meets its other half. The grid counts from the song's head. Markers inside the clip are replaced; those outside stay. The stronger onset wins a line. | the developers' decision |
+| Follow | Warp does not turn 「曲のテンポについていく」 on. The markers say "this audio sounds when that frame would have sounded", so they follow whatever the clip does: ticks for a following clip, seconds for one that does not. | the developers' decision |
+| 「テンポの見立て」 | Shown only while 「音の頭を見せる」 is on (the onsets are looked for then). Bringing a file in does not set its tempo by itself (it stays 「—」): 「さがす」 takes the guess. | the developers' reading of the card («テンポの分からないファイルは、頭の並びからテンポを推す») |
+| 「作り方」 | (Changed by R4, below.) A warped clip that is tuned or fixed: with 「声向き（PSOLA）」 the voice's own engine makes the pitch and the stretcher lays the warp over it; with 「なめらか（Stretch）」 the stretcher makes both. | the developers' decision |
+| Other takes | Warp is of the shown take. A clip of 「いいとこ取り」 can be warped take by take; the waveform shows the warp of the shown take only. 「逆にする」 makes a new file without the markers, as it does with the pitch fixes. | the developers' decision |
+| Wording from the card | 「ワープ」 (`clipParams.groupWarp`), 「頭を拍に寄せる」 (`clipParams.snapOnsets`, and the step), 「テンポの見立て」 (`clipParams.tempoGuess`), 「音の頭」 (`clipParams.onsets`). | user:2026-11-29 (the proposal card E3) |
+| Wording (to ask) | 「音の頭を見せる」 (`clipParams.warpShow`), 「{count} 個」 (`clipParams.onsetsCount`), 「さがしています」 (`clipParams.onsetsListening`), 「ワープを消す」 (`clipParams.clearWarp`, and the step), 「{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}」 (`msg.warpDragging`), the step 「音の頭を動かす」 (`warpAudio`). | builder:2026-11-29 |
+| Not done | Adding a marker where no onset was found, and taking one marker away; a status line for 「頭を拍に寄せる」 that moved nothing; the grid's triplets; the key list; the AI link; the warp of takes that are not shown in the waveform of 「いいとこ取り」. | — |
+
+
+### R1 Several tracks recorded at once
+
+| What | Reading or text | Source |
+|---|---|---|
+| Status line while recording | 「{count} 本に録っています ・ 止めるには {stopKey}」 after the tag 「● 録音中」 | 「3 本に録っています」 is the card's (user:2026-11-29); the rest as the lines of 24-C, developers (to ask) |
+| Row of a keyboard track's right-click list | 「ほかのトラックといっしょに録る」 (a check row), after 「録音待機」 | developers (to ask) |
+| Row of the same list | 「受ける鍵盤 ▸」 with 「すべての鍵盤」, the keyboards' names, and 「{keyboard}（つながっていません）」 | the card says 「どの鍵盤から受けるか」; the texts are the developers' (to ask) |
+| Head of a keyboard track | 「{keyboard} ▾」 after the sound's name, cut with 「…」 at 40 % of the line | developers (to ask); the form of 「入口 1 ・ モノ ▾」 |
+| Status line | 「いっしょに録れる鍵盤のトラックは {max} 本までです。」 | developers (to ask) |
+| How a second ● is set | Shift and a press on a ●, or the row above; from then on a plain press on any ● of a keyboard track is a switch | developers (to ask): 12-A (a press on a ● selects the track) stays as it is until then |
+| The selected track without a ● | Once a ● is set by hand the selected keyboard track sounds what is played and is not recorded unless its ● is lit (the card: 「● のついたトラックだけに録る」) | developers' reading of the card |
+| 8 keyboard tracks at most | The engine keeps a fixed table of the tracks that take keyboards (the audio thread allocates nothing) | developers |
+| Two keyboards of one name | The list tells them apart by their address (「Keystation 49 MK3（24:0）」) | developers |
+| 「トラック」 menu | No new row (its rows are the spec's); 「録音待機」 there is the switch of the selected track once a ● is set by hand | developers |
+| The pedal held when a recording starts | A track that takes one keyboard starts with what that keyboard holds (pedal, bend, modulation), not with another keyboard's | developers |
+| 「重ねる」 on the other keyboard tracks | All passes go on top of what the track holds when the recording stops (one step with the rest); pass by pass only on the selected track | developers (a limit, to ask) |
+| The arpeggio on the other keyboard tracks | Not played: they sound and record the keys as played | developers (a limit, to ask) |
+| The take number on the clip being recorded | Of a keyboard track other than the selected one: the number its first take of this recording gets (it does not count the passes of a loop) | developers (a limit) |
+| A keyboard pulled out | As before, everything the keyboards hold is let go in the sound (also the other keyboard's keys); in the recording only the pulled keyboard's keys end there | developers; the old rule kept (to ask) |
+
+
+### M11 Level-matched A/B
+
+| What | Reading | Source |
+|---|---|---|
+| What is compared | One insert, with its effect and without it ("切る"). Presets, M10's mixes and AI3's proposals are later items on the same seam (architecture 27-9). | the developers' reading of the card |
+| Where it opens | 「聞きくらべる…」 of the slot's right-click menu, under 「とばす」; the box stands right of the slot (left of it when there is no room), and at the top right while the slot is not on the screen. | the developers' decision (to ask) |
+| What is heard at first | What the song has; 「音量をそろえる」 on (as the card's box shows it). Neither is remembered. | the developers' decision |
+| Which side comes down | The louder one, by the difference: nothing is ever made louder than the song has it (no clipping that was not there). | the developers' decision (to ask) |
+| How it is measured | Integrated loudness (BS.1770-4, gated) of what goes into the slot and of what comes out of its effect, over the same frames, from the last change of the insert; ready after 3 s of sound over the gates in both. Every gating block is kept (not the 0.1 LU steps of a histogram, which would make the difference off by up to 0.1 dB); after 8 minutes of sound it starts again. | the developers' decision |
+| Silence | Under the absolute gate (−70 LUFS): it counts for nothing. Before the first number nothing is brought down; afterwards the gains stay where they are. An effect that silences what it is given is never measured. | the developers' decision |
+| A change of the insert | Its values heard (a drag too), its slot, what it listens to: measured anew; the old number stays (with the line 「変わったので、はかりなおしています」) and the gains with it. 「とばす」 is not a change of the measurement: what is heard follows it. | the developers' decision |
+| At most | 24 dB is taken away; a larger difference is shown as it is. | the developers' decision |
+| The slot | 「切って聞いています」 in place of the effect's name while 「切る」 is heard and the song has it in; 「入れて聞いています」 while 「入れる」 is heard and the song passes it by. The strip has no room for both; the name is in the tip. The card's box shows the name and the words together. | the developers' reading of the card's box |
+| Wording from the card | 「聞きくらべ（聞くだけ。曲と書き出しは変わりません）」 (`compare.title`), 「入れる」 (`compare.in`), 「切る」 (`compare.out`), 「音量をそろえる」 (`compare.match`), 「入れると」 (`compare.ifIn`), 「大きくなっていました」 (`compare.louder`), 「そろえて聞くと、ちがいは音の質だけになります」 (`compare.note`), 「切って聞いています」 (`compare.heardOut`). | user:2026-11-29 (the proposal card M11) |
+| Wording (to ask) | 「聞きくらべる…」 (`insert.compare`), 「小さくなっていました」 (`compare.quieter`), 「入れても大きさは変わりませんでした」 (`compare.same`), 「大きさをはかっています。音が 3 秒ほど出ると出ます」 (`compare.measuring`), 「変わったので、はかりなおしています」 (`compare.measuringAgain`), 「入れて聞いています」 (`compare.heardIn`). 「閉じる」 is `button.close`. | builder:2026-11-29 |
+| Not done | Presets compared (the card's 「プリセットの切りかえ」), and an AI's proposal heard at the same loudness (AI3: the loudness of the whole mix measured one after the other, as M10 does by rendering, architecture 27-18). A plugin's values changed in its own window do not start a new measurement. | the developers' note |
+
+
+### M1 Sends and buses
+
+The card: 「いまのリターンは A と B の 2 本だけ。これを 8 本まで足せるようにする。センドごとに「フェーダーの前から送る／後から送る」を選べる。トラックやフォルダの出し先に、マスターのほか別のフォルダ（バス）も選べる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Which returns there are | A and B stay as Y9 has them (never deleted), so a song made before and a new track's sends are as they were. The six more are C to H; each keeps its letter while it is there (deleting C leaves D as D), and a new one takes the first free letter. | the developers' decision |
+| A new return | 0.0 dB, the middle, no effects, not muted; nothing is sent to it (a return added again on a letter does not get the sends the old one had). | the developers' decision |
+| Deleting a return | Its effects (and their plugins' windows), every send to it, the "before the fader" marks and the lanes of those sends go in the one step; undo brings all of it back. | the developers' decision |
+| "Before the fader" | After the track's inserts and before its fader and pan (the pan is with the fader, as A-11 has the send after both). A lane of the fader does not move it either. | the developers' reading of the card |
+| Mute, solo and a send before the fader | Mute stops the track's clips, so nothing is sent; a track that solo silences sends nothing, before the fader or after. | the developers' decision (to ask: some mixers let a send before the fader through a mute) |
+| Changing where a send is taken while it sounds | One way goes over into the other in 20 ms, as a value does. | CLAUDE.md (values move over 20 ms) |
+| What "a bus" is | The bus of a folder (round 13 P1). There is no bus without a folder: a folder of one track is one. | the card (「別のフォルダ（バス）」) |
+| A track's 「出し先」 | By itself the bus of its folder, else the master. A choice is kept only when it differs from that, so a track sent "to its own folder" follows its folder again. Choosing does not move the track's row or change which folder it is in (the folder's M and fold still take it). | the developers' decision |
+| A folder's 「出し先」 | The master, or another folder's bus; never round in a loop. A track cannot make a loop (nothing goes into a track), a return goes only to the master, and what a compressor listens to is a track after its fader, never a bus: so only the buses can go round. | the developers' decision |
+| A folder that goes | The choices that named it are let go of in the same step. | the developers' decision |
+| Where 「出し先」 shows | A row under the sends, on every strip, only while the song has a folder (there is nothing to choose otherwise); returns and the master keep the row empty. | the developers' decision (to ask) |
+| Sends of a folder's bus, and where a return goes | A folder's bus has no sends, and a return always goes to the master, as before. | not asked for by the card |
+| Mute sets | A set keeps the M of returns A and B only, as its file shape has it. | the developers' decision (later work) |
+| While counting in or recording | Returns are not added or deleted and no output is changed (as folders); where a send is taken can be changed (as its amount). | the developers' decision |
+| The meters of the returns after B | In the telemetry after the folders' peaks, their count in the byte that was empty after the limiter's reduction; with the two returns the message is the one of before, so the telemetry is still version 6. | the developers' decision (to ask the lead: or version 7) |
+| The song file | Version 7: `mixer.returns` gains `"c"`…`"h"`, a track's `sends` gains `"c"`…`"h"` (left out at −∞) and the track has `sendsPre` (a list of letters) and `output` (`"master"` or a folder's id); a folder has `output` (a folder's id). All left out at their default. A meloet of round 13 opens such a song with its two returns and drops the rest when it saves. | CLAUDE.md (version 7, fields left out at the default) |
+| Wording from the card | 「フェーダーの前から送る」 (`mixer.sendPre`, step `sendBeforeFader`), 「フェーダーの後から送る」 (`mixer.sendPost`, step `sendAfterFader`); 「出し先」 as a word. | user:2026-11-29 (the proposal card M1) |
+| Wording (to ask) | 「出し先 ・ {name}」 (`mixer.outTo`, the tip and the name read aloud), 「→ {name}」 (`mixer.outToShort`, the row), 「音がひとまわりして戻ってくるので選べません」 (`mixer.outLoop`), 「リターンを足す」 (`mixer.addReturn`, step `addReturn`), 「＋」 (`mixer.addReturnShort`), 「このリターンを消す」 (`mixer.removeReturn`), 「リターンを消す」 (step `removeReturn`), 「リターンは {max} 本までです」 (`mixer.returnsFull`), 「A と B は消せません」 (`mixer.returnStays`), 「出し先を変える」 (step `setOutput`), 「音がひとまわりして戻ってくるので、出し先は変えませんでした」 (`msg.outputLoop`), 「リターンは {max} 本までなので、これ以上足せません」 (`msg.tooManyReturns`), 「{track} ・ センド {bus}」 (`history.sendOf`), 「{strip} → {to}」 (`history.output`). | builder:2026-11-29 |
+| Looks (to ask) | The letter of a send taken before the fader: `color.accent.ink` with a hair line under it. 「＋」 after the returns: a button (spec 2) of `size.row` in a narrow column of the returns' gray. 「出し先」: the look of the instrument slot of a strip. No new color or size. | the developers' decision |
+| Not done | Sends on a folder's bus or on a return; a return into a bus; the audition of a new track through its output; mute sets for returns C to H; the AI tools that add or delete returns, put a send before the fader or choose outputs (`get_mixer` reads them, `set_send` and the `bus` arguments take `c` to `h`); the delay of a bus's plugins is not made up for in the sends (as before). | the developers' decision |
+
+### M3 Multiband compressor and dynamic EQ
+
+The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ（低・中・高の 3 つに分けて別々におさえる）と、ダイナミック EQ（決めた帯域が大きくなった時だけ下げる）。どちらもサイドチェイン（「何の音で下げるか」）が使える。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| How many bands | The multiband compressor has three (the card). The dynamic EQ has three bells, each free over a wide range. | the card; the developers' decision for the dynamic EQ |
+| The rows of the multiband compressor | Two borders, one 「おさえるまで」 and 「もどるまで」 for all bands, and 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」 for each band: the compressor's rows and ranges. As it is new: −18 dB, 2 : 1 (the compressor has 4 : 1; three bands at 4 : 1 change the tone much more than one compressor does). | the developers' decision (to ask) |
+| The rows of the dynamic EQ | 「高さ」 and 「幅」 as the EQ's peaks, 「しきい値」 as the de-esser, and one signed row 「上げ下げ」 −18.0–+6.0 dB per band, as the EQ's gain: below 0 the band goes down by what is over the threshold, at most the amount (the de-esser's rule); above 0 it goes up the same way, at most 6 dB. Not a second row for raising: one row cannot ask for both at once, and its sign reads as the EQ's does (「−6.0 dB」, 「+6.0 dB」). Attack 3 ms and release 80 ms are fixed, as the de-esser's are, the same up and down. Without a key a band watches the sound that comes into it, not what it made, so raising does not feed itself. | the developers' decision (to ask) |
+| Down and up | The card says 「下げる」 only; the owner wants it to raise too, up to +6 dB. The 6 dB is the most of one band; bands set on one place add up. | user:2026-11-29 (B-101) |
+| Songs and presets of before | A song or a person's preset saved while the row was 「下げる量」 (`lowReduction`, `midReduction`, `highReduction`, 0–18 dB, down) opens with the same cut: the value is negated into `lowGain` and so on; an automation lane on it keeps its cuts (each point is put where the same cut is on the new bar) and a folded one stays folded; written back by the new names. A MIDI learn tie names its parameter by number, so it stays on the same row and moves 「上げ下げ」 along its whole bar (the knob's low end is now the most cut, where it was no cut). The song file stays at version 7. | the developers' decision |
+| As it is new | The dynamic EQ moves nothing (「上げ下げ」 0 dB on every band), as the EQ is flat when new. The multiband compressor works at once, as the compressor does. | the developers' decision (to ask) |
+| The key in bands | Each band listens to the key in its own range, not to the whole key. | the developers' decision |
+| Presets | None (the card asks for none). 「プリセット ▾」 shows only 「自分で残したもの」. | the card |
+| Wording from the card | 「マルチバンドコンプ」 (`effect.multiband`), 「ダイナミック EQ」 (`effect.dynamicEq`). | user:2026-11-29 (the proposal card M3) |
+| Wording (to ask) | 「低と中の境目」 (`param.multiband.lowSplit`), 「中と高の境目」 (`param.multiband.highSplit`), the band heading 「中の音」 (`param.multiband.group.mid`, `param.dynamicEq.group.mid`). The other rows and headings reuse words the owner gave for the EQ (「低い音」, 「高い音」, 「高さ」, 「幅」, and 「上げ下げ」 for the dynamic EQ's amount, `param.dynamicEq.lowGain` and so on, which was 「下げる量」 before it could raise), the compressor (「おさえるまで」, 「もどるまで」, 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」) and the de-esser (「しきい値」), under new keys. 「何の音で下げるか」 (round 13 P2) stays as it is, also for a band that goes up with a key. | builder:2026-11-29 |
+| The shelf's count | 「エフェクト 11」 where it was 9 (the mocks show 9). | follows from the card |
+| Not done | Attack and release per band; a band that moves when the sound is under the threshold; a meter of how far each band is held down or raised (the strip's reduction is the band lowered the most, a raised band counts 0); presets. The AI link needs nothing new (the insert tool takes `multiband` and `dynamicEq`, and lists the rows by their names). | — |
+
+
+
+### R4 The timing of a sung line
+
+| What | Reading or text | Source |
+|---|---|---|
+| Where the parts are | The card's mock shows a bar of its own (「歌の音程」, 「揺れを平らに」, 「頭を拍に寄せる」, 「主旋律にそろえる」, 「選択：「こ」 28 ms おそい」) and says it is not true to the screen. The parts are rows and buttons of the piano roll's right panel for a vocal clip (V5), under 「スケールに寄せる」: the row 「頭」, 「頭を拍に寄せる」, the row 「主旋律」 (a list), 「主旋律にそろえる」. The blobs are drawn in the piano roll's own region as before. | the developers' decision |
+| One model of time | A move in time is warp markers on the take (E3), at the edges of blobs; there is no second map. So 「ワープ」 of the panel 「選んだクリップ」 shows the same markers, and 「ワープを消す」 takes the timing moves away too. | the developers' decision (the lead's request) |
+| Up, down or to the side | Decided once, when the drag leaves the press: further to the side than up or down is time. An end of a blob (within `part.note.resize`, a third of a short blob at most) goes only to the side. | the developers' decision |
+| Shift | Without Shift the held head (or end) goes to the lines of the grid, as a dragged note does; with Shift anywhere. (For the pitch: without Shift the keys, with Shift cents.) | the developers' decision |
+| What holds | Only heads hold: of the blob before the first moved frame and of the blob after the last. The end of a blob is not held, so a blob beside a moved one shares the stretch with the silence next to it. A blob that touches the next one takes that one's head along when it is dragged as a whole. The ends of the take do not hold (E3's dragged onset holds them). | the developers' decision |
+| 「頭を拍に寄せる」 | Of the chosen blobs only (E3's is of every onset of the clip). The grid is the piano roll's, counted from the song's head. | the developers' decision |
+| 「主旋律にそろえる」: which blob to which | By nearest head with the order kept: the pairs keep the order of both voices, no two share a partner, none is further apart than 150 ms, and of those the matching with the least distance in sum is taken (a head with no partner counts 150 ms). Not by lyric line: a sung line need not have lyrics. The lead is another vocal track; its clips under the shown clip (the first four), each with its shown take, heard where its own warp puts it. | the developers' decision |
+| The original place | The `color.gray.7` border is where the blob was sung (in the file), in pitch and in time. While blobs are dragged to the side, where they were before the drag is a `color.gray.7` border too, as CLAUDE.md asks for the place before a drag. The two are told apart by when they show: during the drag a dragged blob has only the border of where it was before the drag (its border of where it was sung is left out), and once it is let go only the border of where it was sung. For a blob that was never moved the two are the same place. A blob that is not dragged keeps its border of where it was sung (also one that the drag stretches beside a dragged one). The pitch drag of V5 (up or down) keeps its `color.accent.ink` border, as spec 2 has for selected notes. | user:2026-11-29 (B-101: gray.7); the developers' decision (when each shows) |
+| 「作り方」 of a clip moved in time | Changes E3's reading: a warped clip that is tuned or fixed is no longer always the stretcher's. With 「声向き（PSOLA）」 the voice's own engine makes the pitch and the stretcher only the time; 「声向き（PSOLA）」 stays usable. | the developers' decision |
+| Wording from the card | 「頭を拍に寄せる」 (`voice.snapHeads`, and the step `snapVoice`), 「主旋律にそろえる」 (`voice.align`, and the step `alignVoice`), 「{ms} ms おそい」 (`voice.headLate`). | user:2026-11-29 (the proposal card R4) |
+| Wording (to ask) | 「{ms} ms はやい」 (`voice.headEarly`), 「拍の上」 (`voice.headOn`), 「頭」 (`voice.head`), 「主旋律」 (`voice.lead`), 「なし」 (`voice.leadNone`), 「主旋律の声の高さを調べています」 (`voice.leadListening`), 「主旋律のトラックの、この場所の歌が読めません」 (`voice.leadUnreadable`), 「{ms} ms」 (`voice.timeReading`, beside the pointer), 「左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります」 (`voice.hintTime`), the step 「歌のタイミングを動かす」 (`moveVoiceTime`). | builder:2026-11-29 |
+| Not done | The lead's blobs are not drawn; the dotted line of the card's mock at the place on the beat; a lead that is another take of the same track; lyric lines in the matching; a status line for a button that moved nothing; the key list; the AI link; the blobs of the takes of 「いいとこ取り」 that are not shown. | — |
+
+
+### M7 Freeze
+
+| What | Reading | Source |
+|---|---|---|
+| Which tracks | Keys tracks only. A vocal track with heavy inserts is not frozen in this round (its clips already go through the same reader the baked sound uses). | the developers' decision (to ask) |
+| When the step is made | At the press, before the baked sound exists; the track sounds live until it does. So the ❄ answers at once, and a long render never holds the song. | the developers' decision |
+| What stays live | Fader, pan, sends, output, mute, solo and their lanes (the card: 「フェーダー・パン・センドはフリーズ中も動かせる」). The mute lane is played over the baked sound: a mute cuts it in 10 ms where a live instrument would ring out. | the card; the developers' decision for the lanes |
+| Lanes of the inserts and of the sound | Baked in, and locked with the rest of the sound while frozen. | the developers' decision |
+| Editing a frozen track | Refused with a message, not thawed by itself: thawing loads plugins, which takes seconds and CPU the person froze the track to save. | the developers' decision (to ask) |
+| The tempo changed | The baked sound is stale; the track is heard live until a new one is made by itself. What is heard is always the song as it is. | the developers' decision (to ask) |
+| The export | Always live, through the plugins, never the baked sound. | the developers' decision |
+| A compared slot (M11) | 「聞きくらべる…」 does nothing for a slot of a frozen track, and freezing a track closes the box of one of its slots: the slots do not run. | the developers' decision |
+| Standing in for the PC | "Cannot keep up" is three xruns within 10 seconds while the song moves; a track is "not touched for a while" after 20 seconds without a change to its sound, and is baked only while the song stands still. Standing in ends by a touch, never by itself. | the developers' decision (to ask) |
+| Standing in for a plugin | While one of the track's plugins is stopped, did not load, or is being loaded. A plugin this PC does not have is not stood in for unless the track is frozen (X7 may widen this). | the developers' decision (to ask) |
+| The song never changes by itself | Standing in is no step and is not saved; the ❄ shows it and the status line says it. The one step meloet makes by itself is 「フリーズをとく」 for a baked file that is lost, as the round's rule asks, and it is said and can be undone. | the developers' decision |
+| The song file | Version 7: `song.frozen` (track ids) and `session.baked` (for frozen tracks: track, key, file, uid, frames, rate, channels, bits, start). Both left out when no track is frozen. A meloet of round 13 opens such a song with the tracks live and drops both when it saves. | the developers' decision |
+| Wording from the card | 「❄」 (`arrange.freezeShort`), 「フリーズ」 (`arrange.freeze`, step `freeze`). | user:2026-11-29 (the proposal card M7) |
+| Wording (to ask) | 「フリーズをとく」 (step `unfreeze`); the tips 「フリーズ ・ このトラックを音にして、プラグインを止めます」 (`freeze.tip.off`), 「フリーズ中 ・ もう一度押すと元に戻り、ノートを直せます」 (`freeze.tip.frozen`), 「音にしています… {percent}% ・ できるまでは今のまま鳴ります」 (`freeze.tip.preparing`), 「音にするのを待っています ・ できるまでは今のまま鳴ります」 (`freeze.tip.waiting`), 「PC が追いつかないので、音にしたもので鳴らしています ・ 押すとプラグインに戻します」 (`freeze.tip.standInOverload`), 「プラグインが止まっているので、音にしたもので鳴らしています」 (`freeze.tip.standInPlugin`), 「クリップがないのでフリーズできません」 (`freeze.blocked.nothing`), 「ほかのトラックの音で動くエフェクトがあるのでフリーズできません」 (`freeze.blocked.keyed`); the status lines 「{track} はフリーズ中なので変えられません ・ ❄ をもう一度押すと直せます」 (`msg.frozenTrack`), 「{track} を音にできなかったので、プラグインのまま鳴らしています」 (`msg.freezeFailed`), 「音にしたファイルが見つからないので、{count} 本のフリーズをときました」 (`msg.frozenLost`), 「PC が追いつかないので、{count} 本を音にしたもので鳴らしています ・ トラックの ❄ を押すと戻ります」 (`msg.stoodInOverload`), 「プラグインが止まったので、{count} 本を音にしたもので鳴らしています」 (`msg.stoodInPlugin`); the file name 「（トラック名）（フリーズ） N.wav」. | builder:2026-11-29 |
+| Looks (to ask) | ❄ is a toggle of the track head (spec 2), lit as 「M」 is while frozen; while the baked sound stands in by itself it is not lit and has `color.accent.ink` on its border and mark. No new color or size. | the developers' decision |
+| Not done | Vocal tracks; a ❄ in the mixer, the track menu and the command palette; a setting to turn standing in off; the plugin of a frozen track reads 「読みこみ中」 in the panel; AI tools; tried in the real app. | — |
+
+
+### X3 The materials of the shelf
+
+The card: 「棚に「素材」の段を足す。自分で選んだフォルダ（いくつでも）の中の wav・flac・mp3・ogg を一覧にして、選ぶと曲のテンポに合わせて試し聞きできる（再生中は拍に合わせて始まる）。Enter か、引いてアレンジに置く。ファイル名の BPM やキー（「120bpm」「Am」）を読み、名前とフォルダで絞りこめる。お気に入りの印もつく。」 Its picture (「いまの画面に忠実ではありません」) is the only look there is; nothing is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Where the list is | A third switch 「素材 N」 in the shelf's heading, after 「エフェクト N」 (the card's picture has tabs 「音色 ・ プラグイン ・ 素材」; the shelf has two switches with counts, so a third one of the same kind). It fits the heading at 1280 × 800 at 100 % and 125 %. Opening the shelf shows the instruments as before, the materials while one is chosen. | the developers' reading of the card |
+| 「いくつでも」 folders | At most 32, so that a list of folders never grows without end; at most 5000 files listed over all of them, at most 12 folders deep, at most 200 000 entries of folders read in one folder (a folder as large as a disk ends there). Folders whose names start with a dot and links to folders are passed over. | the developers' decision |
+| The folders and the stars | Settings of this PC (`settings.json`: `material_folders`, `material_stars`, each a full place), not of the song, not steps. They go in the settings file: they name places on this PC, as the places to look for plugins in do, which the settings file has; the round 13 rule leaves out only what names a device (the output, the input) and the sound pack's fetch. A star stays with its file's place when its folder is taken off and comes back with it. | the developers' decision (to ask) |
+| When the folders are looked through | After the screen's greeting at start, when a folder is added, and with 「さがしなおす」; never while nobody added a folder. No watch of the folders: files added later show after 「さがしなおす」 or the next start. | the developers' decision |
+| A tempo in the name | 「120bpm」, 「120 BPM」, 「bpm120」, 「BPM_120」 (40 to 300) as written. A plain number (「loop_96_Am」, 60 to 200, two or three digits) only when the file is two beats or more long at it and within 2 % of a whole number of beats, so that 「kick_100」 or 「take_120」 of a short hit is not a tempo. | the developers' decision |
+| A key in the name | A part (between spaces, `_`, `-`, brackets) that is a capital A to G, with #, b, ♯ or ♭, and m, min, minor, maj, major or M; the last one. Small letters (「am」) are words, not keys. Shown as meloet names notes, with sharps (「Bbm」 is 「A#m」), as the piano roll does. The key is only shown; nothing is transposed (the card asks for none). | the developers' decision |
+| No tempo in the name | E3's onsets and `guess_tempo`, made exact by the length as 「さがす」 is (`pick_onset_guess`), the first time the file is tried or placed, not while the folders are looked through (that would read every file whole). Kept while meloet runs. A tip on the row: 「名前にテンポがないので、音の頭の間かくから見立てました」. Onsets that keep no beat: a one-shot. | the developers' decision (to ask) |
+| Which tempo a loop is heard at | Its tempo taken twice or half as fast as often as brings it nearest the song's (as 「さがす」 picks between octaves): a loop of 174 in a song of 87 is heard at its own speed, two of its beats to one. The placed clip's 「この音のテンポ」 is that tempo too, so the trial and the clip sound alike. | the developers' decision |
+| The song's tempo | Where the play line is (where the song is heard while it plays). A tempo change during a trial does not change the trial. | the developers' decision |
+| 「拍に合わせて始まる」 | The next beat of the metronome's grid (`Meter::ticks_per_click`), heard or not, exactly on its frame; while the song stands still, at once. | the developers' reading of the card |
+| How long a trial plays | Once, to its end; at most the first 30 s of the file (cut with a 10 ms fade). Not again and again: the card does not ask for a repeating trial. | the developers' decision (to ask) |
+| What ends a trial | ■ or Space, another row (while the song plays, at that one's beat), Esc, closing the shelf, another sample of the shelf, the output going away. | the developers' decision |
+| While counting in or recording | Nothing sounds and nothing is placed; the list, the stars and the folders still work. | the developers' decision |
+| Placing | As an audio file let go of over the window (the rows, the new vocal track, the beat, the file copied into the song); a keys track under the pointer makes a new vocal track, as for files. Enter: the selected track when it is a vocal track, else a new vocal track, at the play line (as 「音のファイルを入れる…」). One step, the step of files brought in, 「音のファイルを入れる」 (no new step name: the step names stay 151). A loop whose tempo is not known yet waits for its onsets, then goes in. | the developers' decision |
+| The frame while held | `color.gray.7` as for files, as long as the material (its length at its tempo; a one-shot's at the song's), two bars when not known. The pointer must move 4 px before a press is a drag. | the developers' decision |
+| Wording from the card | 「素材」 (`shelf.materialCount` 「素材 {count}」), 「{count} 個」 (`material.count`), 「{seconds} 秒」 (`material.seconds`), 「{bars} 小節」 (`material.bars`), 「↑ ↓ で選ぶと鳴る。ループは曲のテンポに合わせて鳴る。Enter で再生線の所に置く。」 (`material.hint`). | user:2026-11-29 (the proposal card X3) |
+| Wording (to ask) | 「{from} → {to}」 (`material.fit`: the card's 「120 → 96 に合わせる」 without 「に合わせる」, which leaves a file's name no room in a row of a shelf 320 wide), 「自分のフォルダ」 (`material.section`), 「フォルダを足す…」 (`material.addFolder`), 「ループやワンショットの入ったフォルダを足すと、中の音がここにならびます。」 (`material.empty`), 「フォルダの中をさがしています…」 (`material.scanning`), 「多すぎるので、はじめの {max} 個だけをならべています」 (`material.cut`), 「見つかりません」 (`material.missing`), 「さがしなおす」 (`material.rescan`), 「棚から外す」 (`material.remove`), 「試し聞き」 (`material.play`), 「鳴らせません」 (`material.unreadable`), 「名前にテンポがないので、音の頭の間かくから見立てました」 (`material.guessed`), 「名前 ・ フォルダ」 (`material.searchLabel`), 「試し聞き {playKey} ・ 印 {favoriteKey}」 (`material.keys`), 「{file} を鳴らせませんでした」 (`msg.materialUnreadable`), 「素材のフォルダは {max} 個までです」 (`msg.tooManyMaterialFolders`). English: 「素材」 is "Loops" (short enough for the switch). | builder:2026-11-29 (to ask) |
+| Looks (to ask) | The rows, the headings, the star, ▶ / ■ and the chosen row are those of the instrument rows of the shelf (spec 2); the section row 「自分のフォルダ」 is that of 「あとから入れたもの」; the empty notice is the shelf's notice; the line under the list is `m-lbl` over a thin line. No new color or size. | the developers' decision |
+| Not done | Tags, a search for sounds like this one, sorting by tempo or key, transposing a trial to the song's key, a repeating trial, a watch of the folders, the guessed tempos kept after meloet ends, AI tools for the materials. | the developers' decision |
+
+
+
+### R5 Vocal level
+
+The card: 「音のクリップの中に、音量の線（点）を書ける。「大きさをそろえる」を押すと、言葉ごとの大きさを測って、小さい所を上げ大きい所を下げる線が入る（あとで手で直せる）。トラックのオートメーションとは別で、クリップと一緒に動く。線をトラックの音量のオートメーションとして書くこともえらべる（伴奏の大きさも曲ぜんたいで測り、歌がいつも同じくらい前に出るようにする）。」 Its mock: a button 「大きさをそろえる」, 「強さ」 60 %, and the line in the accent over the waveform.
+
+| What | Reading | Source |
+|---|---|---|
+| Which line | The clip's gain line of 39-B with points: one accent line, the clip's 「音量」 plus the line's gain, on the fader's scale. Not a second line. The card's mock draws the line in the accent, the gain line's color. | the developers' reading of the card |
+| Where it lives | On the clip (a take never changes), in ticks from its start; the song file has `clips[i].level` as `[[tick, centi-dB], …]`, left out when there is none (still version 7; a meloet of round 13 drops it when it saves). | the developers' decision |
+| A cut, a trim, a recording over it, 「逆にする」 | Each half keeps its part, cut at the edge with the value the line had there; a trimmed edge cuts it there and the points outside go (they do not come back when the edge is pulled out again; undo does); a recording over clips joins their lines (a clip without one counts as 0 dB), as 「いいとこ取り」 is joined; 「逆にする」 turns it round. Points stay on their ticks when the song's tempo changes, as fades do. | the developers' decision (to ask) |
+| What the words are | The lyric lines (V1) say where a line begins, not where its words are; the blobs of 「音程を直す」 end at every change of note, also in the middle of a held word, and leave out the consonants. So a word is a stretch of the voice between two rests (60 ms or more, 30 dB under the loud parts of the take), measured K-weighted every 10 ms; the line moves only in the rests, never inside a sound. A long legato phrase with no rest is one word. | the developers' decision (to ask; the lead's request named the lyrics and the blobs) |
+| A word's loudness | The mean K-weighted power of its 10 ms parts within 10 dB of its loudest (a long soft ending does not make a loud word quiet), as LUFS of one block. Measured on the take's file as it is (before the pitch, the inserts and the clip's volume). | the developers' decision |
+| The target | 「まんなか」: the middle (median) of the words' loudness, so the clip keeps its overall loudness; a typed value is a loudness in dB as the words are measured. Into the lane: how far the voice is above the accompaniment in the middle of the words, or the typed value (「伴奏より +3.0 dB」). | the developers' decision (to ask; 「目標」 and 「上げ下げの上限」 are from the lead's request, not the card) |
+| Into the lane: the accompaniment | The song without the clip's track's clips, rendered as the export renders over the clip and 1.5 s around it, measured every 100 ms (RMS); a word's accompaniment is the mean over 1.5 s on each side. Where it is more than 20 dB under its middle it counts as 20 dB under (a place with no accompaniment does not take the voice away). The voice is measured before the track's inserts: a compressor there makes the change heard smaller than written. | the developers' decision (to ask) |
+| Into the lane: what is written | Over the clip, the lane's own line (or the fader's value) plus each word's change, its own points kept as places, up to the fader's +6 dB; the lane is made or woken from 「休み」. | the developers' decision |
+| Gestures | A point: drag; twice to take it away (as automation points). Alt and a press on the line: a point there (also on a clip with no points: with two more at its ends at 0 dB). The line itself: the clip's 「音量」, as before. No grid for the points. No right-click row. | the developers' decision (to ask: the card says only 「書ける」; Alt is not found by a beginner, the panel's tip tells it) |
+| Points close on the screen | A point less than two squares (12 px) after the square before it has no square and cannot be held, until zoomed in. | the developers' decision |
+| The waveform | Not scaled by the line (it is by the clip's 「音量」); the line over it shows the change. | the developers' decision (later work) |
+| In the engine | The line multiplies the clip's sound with its fades and volume, worked out as a factor every 64 frames of the song and straight between, so the export hears what is played; a change comes in over 20 ms. Between two points it is straight in dB over the song's time; where the tempo changes inside, it may stray from the drawn line by a little. | the developers' decision |
+| Wording from the card | 「音量の線」 (`clipParams.groupLevel`), 「大きさをそろえる」 (`clipParams.evenLevel`, step `evenLevel`), 「強さ」 (`clipParams.levelStrength`). | user:2026-11-29 (the proposal card R5) |
+| Wording (to ask) | 「点」 (`clipParams.levelPoints`), 「{count} 個」 (`clipParams.levelPointCount`), 「なし」 (`clipParams.levelNone`), 「線を消す」 (`clipParams.levelClear`), the tip 「Alt を押しながら線を押すと、そこに点を足せます。点はドラッグで動かし、2 回押すと消えます。」 (`clipParams.levelTip`), 「上げ下げの上限」 (`clipParams.levelMost`), 「± {value} dB」 (`clipParams.levelMostValue`), 「目標」 (`clipParams.levelTarget`), 「まんなか」 (`clipParams.levelTargetMiddle`), 「伴奏より {value}」 (`clipParams.levelTargetOver`), 「書く先」 (`clipParams.levelInto`), 「クリップ」 (`clipParams.levelIntoClip`), 「トラックの音量」 (`clipParams.levelIntoTrack`), the tip 「「トラックの音量」は、このクリップの所の音量のオートメーションに書きます。まわりの伴奏の大きさもはかって、歌がいつも同じくらい前に出るようにします。」 (`clipParams.levelIntoTip`), 「言葉をはかっています」 (`clipParams.levelListening`), 「伴奏をはかっています {percent} %」 (`clipParams.levelAccompaniment`), 「{clip} の音量の点 {value}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}」 (`msg.levelPointDragging`), 「{clip} の {words} 個の言葉の大きさをそろえました」 (`msg.levelEvened`), 「{clip} には歌の言葉が見つからなかったので、そのままにしました」 (`msg.levelNoWords`), 「{clip} の音を読めなかったので、大きさをそろえられませんでした」 (`msg.levelFailed`); steps 「音量の点を書く」 (`addLevelPoint`), 「音量の点を動かす」 (`moveLevelPoint`), 「音量の点を消す」 (`deleteLevelPoint`), 「音量の線を消す」 (`clearLevel`). | builder:2026-11-29 |
+| Looks (to ask) | The line `line.hair` `color.accent.ink`, the squares `part.audioclip.handle` `color.gray.10`, the hovered point a hair accent frame, the old line and points `color.gray.7` while dragged. The panel's rows are the ones of 「ワープ」 (switch-less): buttons and numbers dragged up and down. No new color or size. | the developers' decision |
+| Not done | The waveform scaled by the line; a right-click row to add a point; several points chosen and moved together; AI tools for the line; the speed of 「大きさをそろえる」 on a long take was not measured; tried on made-up tones only, not on sung takes. | — |
+
+
+### E4 Sounds of the song's own audio (the sampler)
+
+The card: 「音のクリップやファイルを「音色」にする。1 つの音を鍵盤全体に高さを変えて並べる形（始まり・終わり・ループ・ADSR つき）と、拍や音の頭ごとに切ってドラムの行に並べる形がある。棚から選べる音色として曲に残る。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Where a sound is made | From a vocal clip's right-click menu (three ways to lay it out), or from a file through the shelf (laid out on the keys; 「並べ方」 changes it afterwards). Each makes a new keyboard track right below (for a file, at the end), selected, its panel shown. | the developers' decision (to ask) |
+| What of a clip | The audio the shown take sounds in the clip, as the file has it: no fades, gain, stretch, pitch fixes or warp; the first 60 seconds of it. A clip with 「いいとこ取り」 is not made into a sound. | the developers' decision |
+| 「棚から選べる音色として曲に残る」 | The sound is the instrument of its tracks; the shelf lists each sound the song's tracks play, once, under 「この曲の音色」. A sound no track plays any more is gone from the shelf (undo brings it back). Tracks that play one sound share it: a change of it changes all of them. | the developers' reading of the card (to ask: a list of the song's sounds kept even when no track plays them) |
+| Where its audio is kept | In the song's audio table, as the files of vocal clips: saved into 「音/」 beside the song, in the recovery file's work place before that. A file brought in for a sound is copied in as 「音のファイルを入れる…」 copies. | CLAUDE.md (the request: "copied into the song's own storage") |
+| ADSR | 「立ち上がり」 and 「のび」 are the knobs' words; the decay is the time to reach the level held, and the release the time from it to silence (the envelope falls in a straight line in dB, as an SF2 zone's). 「サステイン」 is not used: in meloet it is the pedal (spec 5). | the developers' decision (to ask) |
+| The slices | One on each key from C1 (GM's kick) up, at their own pitch, played whole (as a drum kit's hits); 1 ms faded in and 4 ms faded out so a cut does not click. Rows of the drum piano roll as an SF2 kit's: the highest key on top. | the developers' decision |
+| 「拍で切る」 | The beat of the audio's own tempo (E3's guess), not the song's grid: the sound is not tied to a place in the song. | the developers' decision |
+| A loop | The end of the loop is faded over 10 ms into what comes before its start, so the turn is smooth. | the developers' decision |
+| Changing a sound while a note sounds | The track's instrument is made anew from the audio in memory and swapped in over 10 ms (as when an instrument is replaced): a held note stops. | CLAUDE.md (10 ms overlap) |
+| A sound whose file is not found | The sine wave, as an SF2 preset whose file is missing (spec 3); its file is in the list of the song's missing files. | the developers' decision |
+| Not on the keys yet | No ▶ phrase of its own: the ▶ of its shelf row plays its group's phrase (a sound on the keys is a synth, slices are drums). The AI link sees it (`get_song`, the keys of `get_key_names`) but cannot make or change one. | the developers' decision |
+| Wording (to ask) | 「音色にする」 (`menu.makeSampler`, and the step `makeSampler`), 「鍵盤に並べる」 (`sampler.layoutKeys`), 「音の頭で切る」 (`sampler.layoutOnsets`), 「拍で切る」 (`sampler.layoutBeats`), 「この曲の音色」 (`shelf.songSounds`), 「音のファイルから作る…」 (`button.samplerFromFile`), 「{count} 切れ」 (`shelf.sliceCount`), 「曲の音から」 (`sampler.mark`), 「{seconds} 秒の音 ・ {channels}」 (`sampler.piece`) with 「モノ」 「ステレオ」 (`sampler.mono`, `sampler.stereo`), 「並べ方」 (`sampler.layout`), 「はじめ」 「おわり」 「ループ」 「ループのはじめ」 「ループのおわり」 「もとの高さ」 「おちつくまで」 「おちつく大きさ」 (`sampler.start` … `sampler.sustain`), 「{count} 切れ ・ C1 から上の鍵盤に 1 つずつ」 (`sampler.slices`), 「切れ {number}」 (`sampler.slice`, the drum rows), 「「{name}」の音が読めなかったので、音色にできませんでした」 (`msg.samplerUnreadable`), 「拍が見つからなかったので、音の頭で切りました」 (`msg.samplerNoBeat`), the step 「音色を変える」 (`setSampler`). 「立ち上がり」 and 「のび」 are `knob.attack` and `knob.release`. | builder:2026-11-29 |
+| Looks | The panel's rows are parameter rows (spec 2), 「並べ方」 three Buttons; the shelf's section is the row of 「あとから入れたもの」; no new color or size. | the developers' decision |
+| Not done | A picture of the sound to drag its ends and its loop on; moving one cut by hand, or a slice's own pitch, level or loop; a clip of notes that plays the slices where they were (the card cites Ableton's "Slice to New MIDI Track"); the pitch of the sound found by itself for 「もとの高さ」; a list of the song's sounds kept when no track plays them; sounds made from a selection of several clips; the AI tools; the command palette's rows for 「音色にする」. | the developers' note |
+
+
+### R2 A harmony
+
+The card: 「歌のクリップから、スケールに沿って 3 度上・3 度下・オクターブのハモリを新しい歌のトラックに作る。「音程を直す」の塊（ノート）をもとにするので、作ったあと 1 音ずつ直せる。コードの帯（E7）があれば、コードの音に寄せる。」 Nothing of it is in the mocks.
+
+| What | Reading or text | Source |
+|---|---|---|
+| Where the part is | A button 「ハモリを作る…」 in the piano roll's right panel of a vocal clip, under 「主旋律にそろえる」; it opens a list of the four kinds. | the card's code list names `VoicePanel.svelte` (「ハモリを作る…」); the list is the developers' decision |
+| 「オクターブ」 | Both ways: 「オクターブ上」 and 「オクターブ下」 (a low voice wants the one, a high voice the other). | the developers' decision (to ask) |
+| What a harmony is in the song | A new vocal track right below, one clip, one take with a new id over the same file; the pitch is fixes of 「音程を直す」 (a third) or the clip's 「半音」 (an octave). No audio is made into a file: the made-sound path of fixed takes plays it, and export and 「クリップをつなげる」 read the same. | the developers' decision (a take never changes; the card: 「作ったあと 1 音ずつ直せる」) |
+| The whole clip | Every blob of the shown take, not the chosen ones. | the developers' decision (to ask) |
+| Onto the key | A blob of the harmony lands on its key exactly; how far the lead was off its key is not copied. | the developers' decision (to ask: the other way is to keep the lead's distance from its key) |
+| The scale with no key in the lane | The piano roll's scale, locked or not (as 「スケールに寄せる」 uses it). There is always one, so no fixed number of semitones is needed. | the developers' decision (the card: 「スケールに沿って」) |
+| A third with a chord | The chord's note 3, 4 or 5 semitones away (a third, else a fourth); the scale's third when the chord has it or has none of them. Never a second from the lead. | the developers' reading of 「コードの音に寄せる」 (to ask) |
+| Which chord | The one that sounds for the most of the blob, not the one a 32nd after its start (E7's rule for notes): a sung note is long and often comes in before the bar. | the developers' decision |
+| Between two keys | More than 30 cents from the nearest key and only the other one is a note of the chord or the scale: the other one. | the developers' decision |
+| Short blobs | Under 120 ms and touching (30 ms) a longer blob: the same move as that one (of two, the one nearer in pitch, else the earlier). | the developers' decision |
+| The new track | Named 「ハモリ」 (「Harmony」 in English), numbered from 2 when the name is taken; the lead's input, no effects, volume 0 dB, not selected, not armed. The clip keeps the lead's name. | the developers' decision (to ask: copying the lead's effects and 「声の音」) |
+| A clip of 「いいとこ取り」 | No harmony: the button is disabled (the voice shown is of one take only). 「クリップをつなげる」 first makes one take of it. | the developers' decision (later work) |
+| Wording from the card | 「ハモリを作る…」 (`voice.harmony`), the step 「ハモリを作る」 (`makeHarmony`), 「3 度上」 (`voice.harmonyThirdAbove`), 「3 度下」 (`voice.harmonyThirdBelow`). | user:2026-11-29 (the proposal card R2) |
+| Wording (to ask) | 「オクターブ上」 (`voice.harmonyOctaveAbove`), 「オクターブ下」 (`voice.harmonyOctaveBelow`), the track's name 「ハモリ」 (`meloet_model::harmony_track_name`). | builder:2026-12-01 |
+| Not done | A sixth or a fifth, a harmony of only the chosen blobs, a second harmony that avoids the first one's notes, a status line after the step, AI tools, the command palette, a harmony of a clip of 「いいとこ取り」, 「音程を寄せる」 of the lead counted when its key is found. Tried on made-up tones only, not on sung takes. | — |
+
+
+
+### M10 Mix snapshots, and hearing an old mix
+
+The card: 「いまのミキサーの状態（フェーダー・パン・センド・エフェクトの値）に名前をつけて曲に残し、ボタンで切りかえて聞きくらべる（いまのミュートのセットを広げる）。さらに、残していなくても、取り消しの履歴で昔のステップを選んで「ミックスだけこの時にして聞く」ができる：ノートやクリップは今のまま、ミキサーだけがその時の値で鳴る。離すと今に戻る。気に入れば「この時のミックスにする」で 1 ステップ（トラック 1 本だけ、も選べる）。」 Nothing of it is in the mocks.
+
+What a mix is (`meloet_model::mix_snapshots::Mix`; one rule for hearing and for applying, `mix_diff`):
+
+| Part of the mixer | In a mix | Why |
+|---|---|---|
+| Fader and pan of every strip (tracks, folders' buses, returns, master) | Yes | the card |
+| Sends of a track: the level to each return | Yes. To a return the mix did not have yet: −∞ (nothing went there then). To a return the song does not have any more: passed over. | the card; the developers' decision |
+| Sends before or after the fader | Yes | it changes how loud the send is (the developers' decision) |
+| An effect of meloet: 「とばす」 and its values | Yes, by the insert's id, wherever its slot is now | the card |
+| A plugin: 「とばす」 | Yes | architecture 27-9 |
+| A plugin: what it is set to inside (its state) | No: it sounds as it is set now | a plugin's state is never touched for listening (27-9), and what is applied must be what was heard |
+| An effect the song has and the mix did not | Heard passed by; applying turns its 「とばす」 on (it stays in its slot with its values) | it was not in the sound then (27-9) |
+| An effect the mix had and the song does not have | Cannot be heard and is not put back; the box says how many | an effect made only for listening is not built (27-9) |
+| The order of the slots, 「何の音で下げるか」 | No: as the song has them now | the developers' decision |
+| Mute and solo | No | mute sets keep those; the notes and clips heard are today's (the developers' decision, to ask) |
+| Where a track or a bus goes (「出し先」), folders, the returns there are | No | the shape of the mixer, not its values |
+| Automation lanes | No: today's lanes go on moving what they move; a mix has the value put by hand under a lane | the developers' decision (to ask) |
+| The knobs of a built-in sound, the arpeggio, a clip's volume | No | not the mixer |
+| A track, folder or return added since | Stays as it is | as a mute set does |
+| The effects of a frozen track | Stay as they are (its fader, pan and sends are part of the mix) | they are in the baked sound, and a change of them is refused (M7) |
+
+| What | Reading | Source |
+|---|---|---|
+| 「昔のステップ」 | The mix the song had after the step of that row; rows that can be redone too. The row 「いまここ」 has no button (it is the song's mix). | the developers' decision |
+| 「離すと今に戻る」 | 「やめる」, Esc, 「今」 (the box stays), and by itself when the song's own mix changes, when what was heard is gone, and with another song. Notes, clips, recording, mute and solo leave it on. | the developers' decision |
+| Touching the mixer while a mix is heard | A drag is heard over the mix; its release is a step of the song's mix, so the song's mix is heard again. | the developers' decision (to ask) |
+| 「この時のミックスにする」 | One step of exactly what was heard. Nothing when the song sounds so already. | the card |
+| 「トラック 1 本だけ」 | 「選んだトラックだけ」: the strip of the selected track (with its sends). Returns, buses and the master one at a time are in the protocol (`ApplyMix.strip`) and not on the screen. | the developers' decision |
+| Kept mixes | At most 32 in a song, by name (as mute sets), one step each to keep, write over, name and delete. In the song file as `mixSnapshots`, left out when none (version 7). | the developers' decision |
+| 「音量をそろえて」 (M11's card names M10) | Each mix is measured in turn over one range (user:2026-12-01), by rendering it as 「書き出し」 does, faster than it plays and with no sound: no waiting for the range to play twice, nothing heard while measuring, and no need for the transport. What is rendered for 「この時」 is the song with the same changes that are heard (and that 「この時のミックスにする」 makes). The loudness is the export's BS.1770-4 (integrated, gated, every block kept), not M11's ebur128 on the analysis thread; both measure the same thing. | the developers' decision (architecture 27-18) |
+| The range at first | The loop while it is on, else 8 bars from the head of the bar the play line is in, taken when it is chosen (it does not follow the play line). The list has the loop, those 8 bars, each box of the section lane and 「曲ぜんぶ」. | user:2026-12-01 (the loop, else 8 bars from the play position); the list is the developers' decision |
+| What brings the louder down | A listen-only gain after the master's effects, so the sound comes down by exactly the difference (the master's fader is before them, and a limiter there would not pass a fader's change on). Whichever of 「この時」「今」 is louder comes down while it is heard, as in 「聞きくらべ」: never anything brought up, at most 24 dB. | the developers' decision |
+| What the two renderings have | The song's mutes, not its solo (as 「書き出し」); every plugin as it is set now; no tail after the range; what rings into the range from before it is in neither. | the developers' decision (to ask) |
+| Measured anew | Every change of the song that leaves the hearing on (any step that is not of the mix) and a range chosen again; the number and the gain stay until the new number. Not a plugin's own window. Nothing starts while counting in or recording. | as 「聞きくらべ」 (the developers' decision) |
+| Wording reused | 「音量をそろえる」 (`compare.match`), 「大きくなっていました」 「小さくなっていました」 (`compare.louder`, `compare.quieter`), 「変わったので、はかりなおしています」 (`compare.measuringAgain`), 「そろえて聞くと、ちがいは音の質だけになります」 (`compare.note`) of M11; 「範囲」 (`export.range`), 「ループ 5〜9」 (`export.rangeLoop`), 「曲ぜんぶ」 (`export.rangeSong`) of 「書き出し」; 「ループ」 (`transport.loop`) for the loop row with no loop range, as the export dialog. | — |
+| Wording (to ask) | 「この時のミックスだと」 (`mixListen.ifThen`), 「この時のミックスでも、大きさは変わりませんでした」 (`mixListen.levelSame`), 「大きさをはかっています（{percent} %）」 (`mixListen.measuring`), 「この範囲は音が小さすぎて、くらべられませんでした」 (`mixListen.silent`), 「この範囲を鳴らせなかったので、はかれませんでした」 (`mixListen.failed`), 「この範囲には何もありません」 (`mixListen.noRange`), 「再生位置から {bars} 小節」 (`mixListen.rangeHere`), 「再生位置から {bars} 小節（{from}〜{to}）」 (`mixListen.rangeHereAt`), 「{name}（{from}〜{to}）」 (`mixListen.rangeSection`). | builder:2026-12-01 |
+| Wording from the card | 「ミックスだけこの時にして聞く」 (`history.listenMix`), 「この時のミックスにする」 (`mixListen.apply`, step `applyMix`). | user:2026-11-29 (the proposal card M10) |
+| Wording (to ask) | 「残したミックス ▾」 (`mixer.mixSnapshots`), 「残したミックス」 (`menu.mixSnapshots`), 「今のミックスを残す…」 (`mixer.mixSnapshotSave`), 「聞く」 (`mixer.mixSnapshotListen`), 「このミックスにする」 (`mixer.mixSnapshotApply`), 「今のミックスで上書きする」 (`mixer.mixSnapshotOverwrite`), 「名前を変える…」 (`mixer.mixSnapshotRename`), 「消す」 (`mixer.mixSnapshotDelete`), 「残せるミックスは {max} 個までです」 (`mixer.mixSnapshotsFull`), 「残すミックスの名前」 (`mixer.mixSnapshotName`), 「このミックスで聞いています」 (`history.mixHeard`), 「{index} 手目のミックスで聞いています」 (`mixListen.titleStep`), 「「{name}」のミックスで聞いています」 (`mixListen.titleSnapshot`), 「この時」 (`mixListen.then`), 「今」 (`mixListen.now`), 「今のミックスと同じです」 (`mixListen.same`), 「この時になかったエフェクト {count} 個は、とばして鳴らしています」 (`mixListen.passed`), 「この時にあったエフェクト {count} 個は、今の曲にないので鳴りません」 (`mixListen.lost`), 「選んだトラックだけ」 (`mixListen.applyTrack`), 「やめる」 (`mixListen.end`); the steps 「ミックスを残す」 (`saveMixSnapshot`), 「残したミックスを消す」 (`deleteMixSnapshot`), 「残したミックスの名前を変える」 (`renameMixSnapshot`). The naming box reads with the mute sets' lines (`mixer.muteSetReadSave` and the three beside it). | builder:2026-12-01 |
+| Looks (to ask) | The box has the look of 「聞きくらべ」 (M11), fixed in the middle above the row of bands; it may cover the foot of the faders. The button at the head of the mixer band is a Button as 「ミュートのセット ▾」. 「音量をそろえる」 sits on the row of 「この時」「今」 as in 「聞きくらべ」; 「範囲」 is a row of its own with a button 「ループ 5〜9 ▾」 whose list is a List (spec 2) under it; the line of the result and the thin line come under that, so the box has up to two rows more than before. No new color or size. | the developers' decision |
+| Not done | An effect of the old mix made for listening; the mix of one strip heard alone; a kept mix's plugin states; AI tools; numbers kept for a range measured before (each change renders again); not tried in the real app. | — |
+
+
+### K1 The section lane
+
+The card: 「いまのマーカーと「区間ごと動かす」の上に、名前と色のついたセクションの帯を置く。帯の箱をドラッグすると、全部のトラックの中身・オートメーション・テンポ・歌詞が一緒に動く。Alt を押しながら引くと複製。再生中に箱を押すと、その小節の終わりで飛ぶ。何も動かさずに別の順番で聞く「並べかえの試し聞き」も付ける：セクションを小さな列に並べて（A → B → サビ → B → サビ ×2）再生し、気に入れば「この順にする」で 1 ステップとして本当に並べかえる。」 Its picture: a lane 「セクション」 above the track rows, with a dotted line where the dragged box goes. Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| What a section is | Not new data: 「いまのマーカー … の上に」 is read as "the sections are the markers' sections" (A2: a marker to the next later one, or to the song's end). The lane is another view of the markers; a section is made by adding a marker and named by naming it. Only the color is new (kept on the marker). | the card; the developers' decision |
+| Where the lane is | Under the ruler, above 「コード」 and 「歌詞」 (the request: "else above chords, and ask"); shown while the song has a section, with no setting of its own. | the developers' decision (to ask: the owner put 「コード」 right under the ruler, user:2026-11-29) |
+| The colors | The five track colors (`color.track.1`–`5`), or none (gray.7): no new color. | CLAUDE.md (spec tokens only) |
+| What moves | Everything A2's whole-section rows move, by the same rule at every seam (the new song is made of pieces of the old one, each seam a seam of 「区間を複製」). Warp, the volume line, fades and pitch fixes ride on their clips and takes. | the card; spec 3 A2 |
+| A clip, a held note, a curve, a tempo ramp over an edge | As A2: cut at the edge. Every cut is the head of a bar, so a section whose end is not one does not move. | spec 3 A2 |
+| Where a box can be dropped | Only between sections (and after the last), never inside one: a section is never split by a drop. | the card's picture (the line is between two boxes) |
+| What is before the first marker, and after the last section | Stay where they are (the head and the tail): in a drag, in 「この順にする」 and in what is heard. The tail keeps its tempo and meter, so a tempo point may come at the end of the last section. | the developers' decision |
+| Ids | A moved section keeps its markers, clips, lyric lines and chords (the piano roll keeps showing its clip). Of a copy, the one that stays keeps them. | architecture 16 |
+| The loop | With its section when all inside one; else at its ticks (A2 moves the loop's ends with what moves; here a section can go anywhere). | the developers' decision |
+| 「その小節の終わりで飛ぶ」 | On the frame of the next bar line, by the engine. The notes that sound are let go there and the vocal clips come in again after their short fade, as when the position is moved while playing (the loop's seamless turn is not used: a jump can go forward). With the loop on, at the loop's end when it comes before the bar line. A press less than 0.2 s before the line jumps a bar later (the engine is ahead of what is heard). | the card; the developers' decision |
+| A box pressed while stopped | The position goes to the head of the box (the card says nothing). | the developers' decision (to ask) |
+| 「並べかえの試し聞き」 | A box of small-window form opened from the lane's head, not a second lane: the heights of the bands do not change. The row is the screen's; what is heard is Rust's (the listen-only state of M11, its song-swap arm). | the developers' decision |
+| What ends listening | The stop, any step (a fader let go too), undo and redo, another song, a new output, another listen-only state (「聞きくらべ」). The song is stopped at the position it had before. Mixing while another order is heard is not possible yet. | the developers' decision |
+| Sections left out of the row | Not heard, and gone with 「この順にする」 (one undo brings them back). | the card (「2 番を短く」) |
+| Frozen tracks | 「この順にする」 and a drag are refused while a frozen track would change (M7), and so is 「聞く」, with the same words. | spec 3 M7 |
+| Wording from the card | 「セクション」 (`arrange.sections`), 「並べかえの試し聞き」 (`sections.orderTitle`, `menu.sectionOrder` with 「…」), 「この順にする」 (`sections.apply`). | user:2026-11-29 |
+| Wording (to ask) | 「並べかえ」 (`sections.order`), 「聞く」 (`sections.hear`), 「止める」 (`sections.stop`), 「閉じる」 (`sections.close`), 「×{count}」 (`sections.times`), 「前へ」 (`sections.earlier`), 「後ろへ」 (`sections.later`), 「−1 回」 (`sections.fewer`), 「＋1 回」 (`sections.more`), 「外す」 (`sections.remove`), 「足す」 (`sections.add`), 「色なし」 (`menu.sectionNoColor`); the steps 「セクションを動かす」 (`moveSection`), 「セクションを複製」 (`copySection`), 「セクションを並べかえる」 (`reorderSections`), 「セクションの色を変える」 (`setSectionColor`). A2's rows say 「区間」 for the same thing: one of the two words should go. | builder:2026-12-01 |
+| Looks | The lane is a row of the arrange like 「歌詞」 (gray.3, plain HTML); a box is gray.4 with a line.mark edge in its color; the place it goes is a dotted line.mark line in accent.ink; a box that waits has an accent.ink border; the original place gray.7. The box of the row has the look of 「歌詞を貼る…」. No new color or size. | the developers' decision |
+| Not done | Dragging the boxes of the row; dragging several sections at once; a setting to hide the lane; the lane in the piano roll; AI tools; Alt in the key list; mixing while another order is heard; the vocal clips going on without a gap at a jump. | — |
+
+
+### M5 The drawn EQ
+
+The card: 「内蔵の EQ を、線と山の絵で見せる。山の点をつかんで左右（周波数）・上下（量）、ホイールで幅を変える。うしろに、そのトラックのいまの音のスペクトルを重ねる。帯域は 4 つから 8 つまで増やせ、ハイパスとローパスの傾きも選べる。」 Its sample: 「スペクトル」 (on), 「選択：帯域 3 ・ 2.4 kHz ・ −4.5 dB ・ 幅 1.2」, the blue of the sound behind, the orange line, the white point that is held. Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| One EQ or a new one | The built-in 「EQ 4 バンド」 grows (20 more rows after its 10; the song file writes them only when not at their defaults), so old songs, presets, voice presets, lanes and knob ties keep working and get the drawn view. The name stays 「EQ 4 バンド」 (spec 3's word) though it can have 8 bands. | the developers' decision (to ask: a name such as 「EQ」) |
+| 「4 つから 8 つまで」 | Bands 1–4 are the four of before and are always there; 5–8 are peaks put in use and out of use. | the developers' reading of the card |
+| 「ハイパスとローパス」 | 「低い音を落とす」 of band 1 and 「高い音を落とす」 of band 4 (the words of the delay's and the reverb's cuts), each in place of the band's shelf; 「傾き」 12/24/36/48 dB/oct, Butterworth (3 dB down at 「高さ」). | the developers' decision |
+| 「そのトラックのいまの音」 | What comes out of the EQ itself (after its own bands, before the inserts after it and the fader): it shows what the EQ did. On a return or the master, theirs. 96 bands from 20 Hz to 20 kHz, read like the bars of 「音の動きを見せる」 (−72 to 0 dB to the view's height, falling 30 dB a second), FFTs of 4096 frames. Only while the panel shows the EQ in front and 「スペクトル」 is on; the engine copies that one slot's sound only then. | the developers' decision |
+| Where the points are | A peak and a shelf at their 「高さ」 and 「上げ下げ」; a cut on the 0 dB line at its 「高さ」. The line's scale is ±20 dB; the sound's is its own (−72 to 0 dB). | the developers' decision |
+| The wheel | Up: wider (×1.12 a notch), down: narrower; heard at once, one step 1 s after the last notch (as the keys of a fader, spec 3 (86-7)). Over a point that is not a peak, the chosen peak; otherwise nothing. | the developers' decision (to ask) |
+| Adding and taking away | A double click where there is no point, and 「＋ 帯域」 (at the band's own place: 200, 1000, 6000, 12000 Hz, 0 dB); 「帯域を外す」 in the right-click menu of a point and the row 「使う」. A band taken away keeps its values in the song but is put back at its own place by 「＋ 帯域」. | the developers' decision (to ask) |
+| Chosen band | The band of the chosen row (`SelectedInsert.row`): pressing a point chooses its 「高さ」 row, choosing any row of a band chooses the band. | the developers' decision |
+| 「スペクトル」 | A setting of this PC (`eq_spectrum` in settings.json, written only when off), not of the song. | the developers' decision |
+| Wording from the card | 「スペクトル」 (`eq.spectrum`), 「選択：帯域 {band} ・ {freq} ・ {gain} ・ 幅 {width}」 (`eq.selected`). | the proposal card M5's sample (builder:2026-12-01; to ask) |
+| Wording (to ask) | 「低い音を落とす」 (`param.eq4.lowCut`), 「高い音を落とす」 (`param.eq4.highCut`), 「傾き」 (`param.eq4.lowSlope`, `highSlope`), 「12 dB/oct」 … 「48 dB/oct」 (`param.eq4.step.db12` …), 「帯域 5」 … 「帯域 8」 (`param.eq4.group.band5` …), 「使う」 (`param.eq4.band5On` …), 「＋ 帯域」 (`eq.addBand`), 「選択：帯域 {band} ・ {freq} ・ {gain}」 (`eq.selectedShelf`), 「選択：帯域 {band} ・ {freq} ・ {slope}」 (`eq.selectedCut`), 「{value} Hz」 「{value} kHz」 (`eq.hz`, `eq.khz`), 「{value}k」 (`eq.axisK`), 「点をつかんで動かします」 (`eq.hint`), 「帯域を外す」 (`eq.removeBand`), 「EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します」 (`eq.graph`, for the screen reader); steps 「{effect}の「帯域 {band}」を動かす」 (`moveEqBand`), 「{effect}に「帯域 {band}」を足す」 (`addEqBand`), 「{effect}の「帯域 {band}」を外す」 (`removeEqBand`). The rows 「高さ」 「上げ下げ」 「幅」 of bands 5–8 are those of bands 1–4 (user:2026-11-18). | builder:2026-12-01 |
+| Looks (to ask) | The view's ground `color.meter.ground`, height 2 × `size.lane.vel`; the sound `color.gray.5` with a `line.hair` `color.track.2` top (the renderer paints without see-through, so the card's see-through blue is a gray with a blue edge); the lines at 50 Hz … 10 kHz and ±12 dB `color.line.grid`, 0 dB `color.line.thin`; the EQ's line `line.mark` `color.accent`; points `space.2` across in `color.accent`, the chosen one `space.3` in `color.gray.10`; while dragged the song's line and point `color.gray.7`; the marks under it `text.s` gray.8 in a `size.row.s` row; the chosen band's row `size.row`. No new color or size. | the developers' decision |
+| Not done | Per-band lines under the whole one; a band's own on/off without taking it away; other shapes for bands 5–8 (shelves, notches); dragging a band while its lane plays (the lane is not rested or written, unlike a row's drag); the sound before the EQ beside the one after; Shift for fine moves; keys on the view (arrows, Delete). The WebKit redraw rules were not checked in the real app (`tools/measure/webkit-damage.sh` could not be run). | the developers' note |
+
+### Removing sounds added later
+
+The owner's words (user:2026-12-01): 「音源で、後から追加したものを消せるようにしたい。今は追加のみで消すことができない」. Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| What 「後から追加したもの」 are | The SF2 files meloet copied into its folder (`~/.local/share/meloet/sf2`): the only added sounds that could not be removed. Plugins are the PC's own installs, found by scanning places; a place the person added could already be taken out (「プラグインの場所」 「外す」), favorites kept with settings be deleted (「消す」), materials' folders be taken off (「棚から外す」). SFZ files (X6) joined as another kind of added file: meloet keeps their copies too. | the developers' reading (to ask: whether a single plugin should be hidden from the shelf too) |
+| Where | The right-click menu of the file's heading in the shelf, and of the rows under it. No button: the heading row has room only for the mark and the count. An SFZ file is a row of its own under the heading 「SFZ」, so its row has the menu and the heading (all SFZ files) has none; the name shown is the file's name with 「.sfz」 (「Upright.sfz を外す」), as the dialog and the status line say it, not the row's name. | the developers' decision (to ask) |
+| Asking | Only when the open song uses the file (its tracks are named); otherwise at once, with the status line. | the owner's request as the lead wrote it (user:2026-12-01) |
+| What is deleted | meloet's copy and its hash note (`<file>.sha256`); for an SFZ file its folder `sfz/<file>/` (with the samples copied in) and one put aside for a new copy. Never the file chosen or dropped, nor its samples. The file goes off the shelf and the stars at once; the copy is deleted on the SF2 thread, after the jobs sent before. | the developers' decision |
+| The song | Not changed and no step: removing is the PC's library. Its tracks behave as with a missing SF2 (the sine wave, the notice with 「SF2 を足す…」 and 「曲から外す」), or a missing SFZ (the same with 「SFZ を足す…」). | the lead's request (user:2026-12-01) |
+| Not now | While counting in or recording, while files are being added (SF2 and SFZ alike: an add of the same name queued before the delete would be deleted after it), while a sound of the file is being read: the menu row is disabled and the intent does nothing. | the lead's request |
+| Wording (to ask) | 「{name} を外す」 (`unadd.menu`); the dialog 「音源を外す」 (`unadd.title`), 「{name} を meloet から外します。meloet が持っている写しを消します。もとのファイルは消しません。」 (`unadd.body`), 「いまの曲の {count} 本のトラックが使っています：{tracks}」 (`unadd.tracks`), 「外したあとは、サイン波で鳴らします。曲はそのままなので、もう一度足すと、もとの音で鳴ります。」 (`unadd.after`); its buttons are 「やめる」 and 「外す」 (spec 6's `button.cancel`, `button.remove`); the status line 「{name} を外しました。」 (`msg.addedFileRemoved`) and 「{name} を外しました。{count} 本のトラックはサイン波で鳴らしています。」 (`msg.addedFileRemovedTracks`, its second sentence as spec 6 「SF2 が見つからない」). | builder:2026-12-01 |
+| Looks | The dialog is the frame of the MIDI question (spec 2 "Dialog"); its last line in `color.gray.8`. No new color or size. | the developers' decision |
+| Not done | Removing many files at once; undoing a removal (add the file again); a way from the track's own menu. | the developers' note |
+
+
+
+### F3 Templates
+
+The card: 「トラックの構成（音源・エフェクトの並びと値・音量・センド・色）を名前をつけて PC に残し、トラックの追加で呼び出す。インサートの並びだけを残して、ほかのトラックに入れることもできる。曲ぜんたい（トラックの組・フォルダ・リターン・テンポ）も「雛形として残す…」で残り、「新しい曲」で選べる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Where they are kept | `templates.json` next to the settings (like the plugin favorites), each template a small song in the song file's own shape, so plugin states (base64) and SF2 presets come back as kept; and a 「templates」 part in the settings file of 「設定を書き出す…」 (the card names `settings_file.rs`). A template can be large (plugin states). | the developers' decision |
+| 「トラックの追加で呼び出す」 | 「雛形からトラックを足す ▸」 in the 「トラック」 menu, under 「歌のトラックを足す」; not in the shelf or the arrange's ＋ buttons. | the developers' decision (to ask) |
+| 「「新しい曲」で選べる」 | A row 「雛形から新しい曲 ▸」 under 「名前をつけて保存…」, so 「新しい曲」 keeps its key (Mod N) and does not become a list. | the developers' decision (to ask) |
+| What a track template keeps | Its set-up, not what ties it to its song: no clips, lanes, mute, output, or 「何の音で下げるか」. A sampler sound (E4) is the sine wave: its audio lives in the song's folder. | the developers' reading of the card |
+| What a song template keeps | The card's list plus the meter, the markers (sections), the master, the piano roll's grid and scale and the vocal monitors' effects; not lyrics, chords, mute sets, kept mixes, knob ties, freezes or the master's lane. | the developers' decision (to ask: the markers) |
+| Putting a chain in | After what the strip has, in its free slots in order; refused with a notice when it does not fit (nothing is replaced). | the developers' decision (to ask: replace the strip's chain instead) |
+| Plugin states | The ones the song has (a window's changes are the song's once the visit ends); the plugins are not asked, unlike 「トラックを複製」 and 「設定ごとお気に入りに…」. | the developers' decision |
+| Same name | A template of the same kind and name is written over in its place (as effect presets). There is no 「名前を変える」. | the developers' decision |
+| Wording from the card | 「雛形として残す…」 (`menu.keepTemplate`, a track head's and 「ファイル」's). | user:2026-11-29 |
+| Wording (to ask) | 「雛形から新しい曲」 (`menu.newSongFromTemplate`), 「雛形からトラックを足す」 (`menu.addTrackFromTemplate`, also the step `addTrackFromTemplate`), 「雛形を消す」 (`menu.deleteTemplate`), 「エフェクトの並びを残す…」 (`insert.keepChain`), 「残した並びを入れる」 (`insert.putChain`), the headings 「曲」 「トラック」 「エフェクトの並び」 (`template.kind*`), 「雛形の名前」 (`template.nameLabel`, for the screen reader), 「「{name}」を雛形として残しました」 (`msg.templateKept`), 「エフェクトの空きが {effects} つないので、並びを入れられません」 (`msg.chainDoesNotFit`), the step 「エフェクトの並びを入れる」 (`putEffectChain`). 「まだありません」 (`menu.noTemplates`) is the words of 「最近ひらいた曲 ▸」 (user:2026-11-23). | builder:2026-12-01 |
+| Looks | Menu rows and the one-field name box of the mute sets; no new color or size. | the developers' decision |
+| Not done | Renaming a template; templates in the shelf; the AI link's tools; asking the plugins for their states as the template is kept; the fake does not add tracks, put chains or make songs. | — |
+
+
+
+### R8 Keys takes compared note by note
+
+The card: 「ピアノロールで 2 つのテイクを重ねて見せ、「片方にしかない音」「位置がずれた音」「強さが違う音」を形（枠・うすさ）で分ける。違う音を選んで「こちらをもらう」で、今のテイクに 1 ステップで入れる（左手はテイク 2、右手の 3 拍目だけテイク 4）。「真ん中をとる」は、何回かのテイクからノートごとに位置・長さ・強さの中央の値をとり、半分より多くのテイクにある音だけを残した新しいテイクを作る。」 Its sample: 「1 ピアノ ・ テイク 2」, 「テイク 4 とくらべる」 (on), 「こちらをもらう」, 「真ん中をとる…」, 「違う音 5 個」, and under it 「だいだい色は今のテイク。白い枠はテイク 4 にしかない音、点線は位置がずれた音、うすい音は今のテイクにしかない音。」 Nothing of it is in the mocks.
+
+| What | Reading or text | Source |
+|---|---|---|
+| Where the parts are | A row of its own under the row of the chords, only for a clip of notes with two takes or more. It takes 24 from the note area (two rows of keys) while it is there; 「Adding up the piano roll height」 of spec 3 does not count it. | the developers' decision (to ask: the tool row has no room; the other way is to put the parts in a list of the take tag 「テイク 2 / 4」) |
+| The same played note | Same key, starts within a 32nd note (240 ticks), in order, the nearest pairing in all. In ticks, not ms: the takes of a clip are at the same place of the song, so the tempo is the same for both. A note later than a 32nd counts as another note (one that goes and one that comes). | the developers' decision (to ask: the width) |
+| 「位置がずれた音」 | The starts are a 64th note (120 ticks, 31 ms at 120) or more apart. Below that, played notes always differ a little and every note would be marked. | the developers' decision (to ask: the width) |
+| 「強さが違う音」 | The velocities are 16 or more apart. Its form is not in the sample: a white frame over the note. | the developers' decision (to ask) |
+| Length | A length that differs is not marked by itself (two played takes never have the same lengths); a note that comes brings its length. | the developers' decision |
+| 「こちらをもらう」 on a note only the shown take has | It is removed: where the selection is, the shown take becomes as the other take is (the card: 「右手の 3 拍目だけテイク 4」). | the developers' reading of the card (to ask) |
+| 「こちらをもらう」 on a note that does not differ enough to be marked | It still gets the other take's start, length and velocity when it is selected. | the developers' decision |
+| Picking a frame | A press with the select tool where no note of the shown take is; the box picks frames too. Frames picked are the screen's (Rust holds the selection of the shown take), and are let go when either take is another. | the developers' decision |
+| 「真ん中をとる」 makes a new take | Added at the end of the clip's takes and shown; the rule 「the number of takes does not grow」 is for edits of notes, and this makes a take as a recording does. | the developers' reading of 「新しいテイクを作る」 |
+| Which takes | A list with every take taken at first (the 「…」 of the sample); two or more. | the developers' decision |
+| 「半分より多く」 | Strictly more than half: of two takes both, of four takes three. | the card |
+| The middle of an even number | The mean of the two in the middle, rounded down. | the developers' decision |
+| Control points of the new take (pedal, bend) | Those of the take shown before; a middle of pedal moves is not made. | the developers' decision (to ask) |
+| Drums | The same rules; frames are squares, and a note at another place has a whole frame as its square is small. | the developers' decision |
+| Wording from the card | 「こちらをもらう」 (`takes.takeThese`), 「真ん中をとる…」 (`takes.median`). | user:2026-11-29 |
+| Wording (to ask) | 「テイク {take} とくらべる」 (`takes.compare`), 「違う音 {count} 個」 (`takes.differ`), 「白い枠はテイク {take} にしかない音、点線は位置がずれた音、うすい音は今のテイクにしかない音です。」 (`takes.differTip`; these three after the card's sample), 「くらべるテイク」 (`takes.compareWith`), 「くらべているテイクの音を、選んだところだけ今のテイクに入れます。ノートか白い枠を選ぶと使えます。」 (`takes.takeTheseTip`), 「真ん中をとるテイク」 (`takes.medianHeading`), 「{count} 個のテイクから作る」 (`takes.medianMake`), the step names 「ほかのテイクからもらう」 (`takeFromTake`) and 「テイクの真ん中をとる」 (`medianTake`). | builder:2026-12-01 |
+| Looks (to ask) | The frames `color.gray.10`, `line.hair` wide; dashes 3 px with gaps of 2 px; a picked frame as a selected note (`color.gray.10` with a `color.accent.ink` frame); a note that goes at 40 % of its colors over `color.gray.1` (the sample's opacity .4; the renderer paints without see-through, so the colors are mixed). The row as the row of the chords (`color.gray.3`, `size.row`). | the card's sample; the developers' decision |
+| Not done | Comparing with more than one take at once; hearing the other take; keys for the three parts and rows in the menu and the command palette; AI tools; the velocity lane and the note list do not show what differs; undo in the fake. | — |
+
+
+
+### E1 Groove types
+
+The card: 「いまのクオンタイズには強さとスウィングがある。そこに「型」を足す（「ハネる 16 分」「後ろノリ」「前のめり」など）。位置だけでなく強さ（ベロシティ）も型に寄せられる。選んだクリップや音のクリップからノリを取りこんで、ほかのトラックにかけることもできる。あるトラック（ドラムや、録った生のベース）を「ノリの親」に選ぶと、ほかのトラックのクオンタイズの的が、マス目ではなく親の音の位置になる。親を直したら、ついて行く側もやり直せる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| The built-in grooves | Six, written for meloet as numbers in `meloet-model/src/groove.rs` (no file or template of another product was read): the second of each pair of sixteenths at 54 %, 58 % and 2/3 of the pair (38, 77, 160 ticks late), the second eighth on the triplet (320 late), 「後ろノリ」 (every sixteenth but the first of two beats 14 to 36 ticks late, the second beat the most), 「前のめり」 (12 to 30 early). Each cell has a velocity (64 to 108). Their rows are one or two beats long, so they line up with any meter of quarters. | the developers' decision (to ask: which grooves, their numbers) |
+| The grid with a groove | A built-in or a kept groove has its own cell length: the panel's 「グリッド」 and 「スウィング」 are not used by the quantize. Only 「スウィング」 is shown 「使えない」; 「グリッド」 stays usable because 「ノリを取り出す」 and 「ノリの親」 use it. | the developers' decision (to ask) |
+| 「強さも寄せる」 | A switch of the panel, off at first. The velocity goes toward the cell's by 「強さ」, starting from the velocity the note was played with (so 「かけなおす」 does not add up). 「もとの位置へ戻す」 takes the places back, not the velocities, as its name says. | the developers' decision (to ask: velocities back too?) |
+| 「ノリを取り出す」 | The cells are those of the panel's grid, counted from the head of the song (of the meter stretch), over the whole bars the clip covers, at most 128 cells (fewer bars when they do not fit). A cell gets the mean of the notes nearest to its line; a cell with no note says nothing (a note quantized to it goes to the line). The name is the clip's (the track's when it has none), with 「 2」, 「 3」 when taken. No name box and no renaming. | the developers' decision |
+| Audio | The onsets of the clip's shown take (27-6), where they sound now (warp counted); every onset counts the same, no velocity. The intent waits until they are found and is dropped when the take is not the shown one any more. A clip of 「いいとこ取り」 gives only its shown take. | the developers' decision |
+| 「ノリの親」 | One track of the song. A note follows the parent's nearest sound within half a step of the panel's grid (the swing counts in the grid where the parent is silent); no velocities. The followers are not moved when the parent changes: the person presses 「かけなおす」 (the card: 「やり直せる」). A deleted parent is no parent. | the developers' reading of the card |
+| Where the choice lives | In the song's settings like the other quantize settings (not undone). A choice that names a groove or a parent the song no longer has (deleted, or undone) goes back to 「なし」. | the developers' decision |
+| Wording from the card | 「型」 (`inspector.groove`), 「ハネる 16 分」, 「後ろノリ」, 「前のめり」 (`groove.builtin.swing16`, `laidBack`, `pushed`), 「ノリの親」 (`groove.parent`). | user:2026-11-29 |
+| Wording (to ask) | 「なし」 (`groove.none`), 「ハネる 16 分 ・ 軽め」, 「ハネる 16 分 ・ 強め」, 「ハネる 8 分」 (`groove.builtin.swing16Light`, `swing16Heavy`, `swing8`), 「取り出したノリ」 (`groove.stored`), 「強さも寄せる」 (`inspector.grooveVelocity`), 「ノリを取り出す」 (`inspector.grooveExtract`, `menu.extractGroove`, the step `extractGroove`), 「このノリを消す」 (`inspector.grooveDelete`), 「ノリの親にする」 (`menu.grooveParent`, the step `setGrooveParent`), 「ノリの親をやめる」 (`history.grooveParentOff`), 「取り出したノリを消す」 (the step `deleteGroove`), 「「{name}」のノリを取り出しました」 (`msg.grooveTaken`), 「ノートや音の頭が見つからなかったので、ノリを取り出せませんでした」 (`msg.grooveNotTaken.noHits`), 「取り出したノリは {max} 個まで残せます」 (`msg.grooveNotTaken.full`), 「音が読めなかったので、ノリを取り出せませんでした」 (`msg.grooveNotTaken.unreadable`). | builder:2026-12-01 |
+| Looks | The row 「型」 is a row of the panel like 「グリッド」 (the value opens a 「一覧」, the switch on its right looks like 「三連符」); the two buttons are a second row of buttons under 「かけなおす」. A slider that is 「使えない」: label and value gray.7, fill and handle gray.7. No new color or size. | the developers' decision |
+| Not done | Nothing shows that a quantize waits for the parent's audio (it takes a moment); the parent has no mark on its track head (only the check in the menu); renaming a kept groove; a groove shown as a picture; a groove's amount of timing and velocity apart; random 「ゆれ」; grooves kept across songs; 「ノート」 menu rows and keys; AI tools; the status line and the history say a quantize with a groove like one on the grid (「1/16 ・ 12 ノート」). Not tried in the real app. | — |
+
+
+### M12 The clash map
+
+The card: 「トラックを 1 本選ぶと、曲の時間にそって「どのトラックと、どの帯域（低・中低・中・高）でぶつかっているか」を、アレンジのクリップの下に細い帯で出す。濃い所を押すと相手のトラックと帯域が分かり、「相手の EQ をここで下げる」「この音でへこませる（サイドチェイン）」を選べる。ミキサーでは、選んだ何本かのスペクトルを重ねて見ることもできる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| 「クリップの下に細い帯」 | A strip of `size.row` right under the chosen track's row (its clips), not under every track: the map is of one track. It moves with the track's row and is drawn in the arrange's own region (no new WebGL region). | the developers' reading of the card |
+| The four bands | Groups of the octave bands the AI link's `analyze_bands` measures (base 10): 「低」 31.5–125 Hz (below 178 Hz), 「中低」 250 and 500 Hz (to 708 Hz), 「中」 1 and 2 kHz (to 2.8 kHz), 「高」 4 to 16 kHz. A fix goes to the middle of one octave, so it is finer than the band. | the developers' decision |
+| Over time | A cell for each bar (「どの小節か」 of the card's reason), two bars or more past 1024 bars. Windows of about 0.17 s (half overlapping) go to the bar that holds their middle. | the developers' decision |
+| How much 「ぶつかる」 | In each window and octave band, a part of the chosen track counts when it is no more than 24 dB under its loudest band in that window, the more the nearer (a window counts only when its loudest band is no more than 30 dB under the track's loud windows). The other tracks together cover it fully when as loud or louder in that octave band, by part when up to 10 dB under, not at all further down. A cell is the share of the chosen track's counted sound (weighted by its power) that is covered, 0 to 100 %; where the chosen track sounds in under a tenth of the bar's windows, the cell is empty. The track named is the one that alone covers the most (of two that cover as much, the louder); a second is named when the first covers less than 60 % of what they all cover. A guide, not a model of hearing: left and right are added (panning is not seen), and a short hit counts for less than it sounds. Checked on made tones (`export/analysis/clash/tests.rs`). | the developers' decision (Fable consulted: several quieter tracks together, the second name, the duck first) |
+| Which tracks | Those whose clips overlap the chosen track's in time, not muted, not in a muted folder; at most 31 (those that overlap the longest). Each is rendered alone through the export's engine, as `analyze_bands` renders them; the tracks an effect of theirs listens to are rendered too (for the sidechain), but not compared. | the developers' decision |
+| 「相手の EQ をここで下げる」 | −4.0 dB, one octave wide, at the octave's middle: a band of the first built-in EQ of that track with one of bands 5–8 to spare (M5), else a new 「EQ 4 バンド」 in its first empty slot with band 5 there. One step, the existing one of that edit. The EQ is then shown with that band chosen (M5's drawn view). | the developers' decision (to ask: how deep) |
+| 「この音でへこませる（サイドチェイン）」 | A new 「ダイナミック EQ」 (M3) in the first empty slot of that track, listening to the chosen track: the bell of the band (low for 「低」 and 「中低」, mid for 「中」, high for 「高」) at the octave's middle, 「上げ下げ」 −6.0 dB, 「しきい値」 10 dB under the chosen track's median level there as the bell hears it. One step 「エフェクトを入れる」. A dynamic EQ and not the compressor, so only the band goes down. It comes first in the menu when that track sounds in the band mostly (60 % of its windows or more) without the chosen one. | the developers' decision (to ask) |
+| After a change | The map is kept as measured; the head says 「はかり直す」 with the tip 「曲が変わりました」 (any step; undoing back makes it current). Not measured again by itself: a measure renders every track. | the developers' decision |
+| Wording from the card | 「ぶつかり地図」 (`clash.title`), 「低」「中低」「中」「高」 (`clash.band0` … `clash.band3`). | the proposal card M12 (user:2026-11-29) |
+| Wording (to ask) | 「ぶつかり地図を見る」 (`menu.showClash`), 「はかっています {percent} %」 (`clash.measuring`), 「{count} 本とくらべました」 (`clash.compared`), 「ほかの {count} 本はくらべていません」 (`clash.leftOut`), 「いっしょに鳴るトラックがありません」 (`clash.nothing`), 「はかれませんでした」 (`clash.failed`), 「曲が変わりました」 (`clash.stale`), 「はかり直す」 (`clash.again`), 「{bar} 小節」 (`clash.bar`), 「{from}〜{to} 小節」 (`clash.bars`), 「{amount} % が隠れています」 (`clash.hidden`), 「おもに {track}」 (`clash.mostly`), 「おもに {track} と {other}」 (`clash.mostlyTwo`), 「このトラックは鳴っていません」 (`clash.silent`), 「隠しているトラックはありません」 (`clash.nobody`), 「{track} の EQ で {hz} を下げる」 (`clash.cut`), 「{track} をこの音でへこませる（サイドチェイン）」 (`clash.duck`); the status line 「{track} の EQ で {hz} のあたりを下げました」 (`msg.clashCut`), 「このトラックが鳴る間だけ、{track} の {hz} のあたりが下がるようにしました」 (`msg.clashDuck`), 「{track} にはエフェクトを入れる空きがありません」 (`msg.clashNoSlot`), 「音の流れが輪になるので、{track} をこの音でへこませることはできません」 (`msg.clashCannotDuck`). The words 「隠れる」 for masking. | builder:2026-12-01 |
+| Looks (to ask) | The strip's ground `color.gray.2` with a `line.hair` `color.line.thin` foot, as the band 「いいとこ取り」; four rows of a quarter of `size.row` each, the high band on top; a cell under 30 % `color.gray.5`, from 30 % `color.meter.hot`, from 60 % `color.meter.clip` (the meter's words for "getting full" and "too much"; the card's 「濃い所」 as steps, since the renderer has no see-through), a hair of gap after a bar when it is wide enough. The head as 「▾ いいとこ取り」's. No new color or size. | the developers' decision |
+| Not done | 「ミキサーでは、選んだ何本かのスペクトルを重ねて見ることもできる」: not built (it needs a spectrum of several strips at once, live or measured, and a drawing place in the mixer; to ask). The map is measured, never live. Panning is not seen. A fix acts on the other track only (not a cut on the chosen one). No AI tool reads the map. The mixer has no way to open it (only the track menu). The fake makes up its map from the instruments' groups. Not tried in the real app. | the developers' note |
+
+
+
+### R9 Guide line and redo list
+
+The card: 「歌を録るとき、同じ場所のキーのクリップ（メロディ）をお手本としてピアノロールに出し、その上に今の声の高さの線を流す。録り終わると、音程が大きく外れた所・音が割れた所・入りが遅れた所を、歌詞の行ごとに「歌い直しリスト」に並べる。行を押すと、その行にパンチの範囲が合い、少し前から再生して録り直せる。」 Its sample: 「歌い直しリスト ・ 2 歌」, 「3 行に気になる所があります」, rows 「5 小節」 「きみのこえがとどくまで」 「「とど」が 40 セント低い」 「ここを録り直す」, 「入りが 60 ms おそい」, 「音が割れた（1 か所）」, and 「行を押すと、パンチの範囲がその行に合い、1 小節前から再生する。」 Nothing of it is in the mocks.
+
+| What | Reading or decision | Source |
+|---|---|---|
+| Which keys track is the guide | 「お手本」: 「自動」 at first, else a keys track the person picks, or 「なし」. 「自動」: of the keys tracks that are neither drums nor bass (by the instrument's group), those whose notes sound one at a time at least twice as long as several at a time, the one whose notes are highest on average; of two as high, the upper. A plugin drum kit counts as a synth here. | the developers' reading of 「同じ場所のキーのクリップ（メロディ）」 (to ask: whether 「自動」 is wanted at all) |
+| Where the guide is kept | Not in the song and not a step, as 「主旋律」 of R4; another song puts it back to 「自動」. | the developers' decision (to ask) |
+| The guide in the piano roll | Its notes drawn faintly behind a vocal clip's blobs, as 「ほかのトラックも見る」 draws other tracks (the same look; the guide's own clips are not shown as the clip). | the developers' decision |
+| 「今の声の高さの線」 | The tuner's pitch (V9, about 20 readings a second, each the middle of the last five points), read also while 「チューナー」 is off, while the piano roll is open and the song moves. Each reading carries when its voice was sung (the input's capture time, less the measured latency the recording is placed with), so the line lies where the recording will put the voice. Kept for the pass, gone when the song stops. The audio thread does no new work: the input callback copies into the tuner's ring as it does while 「チューナー」 is on. | the developers' decision |
+| The line's look | `line.mark` thick, `color.accent.ink` while playing, `color.rec` while counting in or recording (as the play line); not joined across 150 ms without a pitch or a jump back. | the developers' decision (to ask) |
+| Which take is measured | Every clip of the track over the lyric lines, the shown take; with 「いいとこ取り」 each take where it sounds. | the developers' decision |
+| Far off in pitch | A guide note that starts in the line: the middle (median) of the points with a pitch over the note, without its first 80 ms (at most a third of the note: the voice slides into a note), each point taken to the octave nearest the guide's note; at least 5 points (50 ms). **35 cents** or more from the guide's note is listed. The text names the guide's note (「D4 が 40 セント低い」), not the syllable of the card's 「「とど」が」: meloet does not know where each syllable is sung. | the developers' decision (to ask: the threshold) |
+| Late entry | An entry is a guide note after a rest of the guide of **100 ms** or more (and the guide's first note). The voice's start is where a sung word starts, by loudness (R5's rule: 30 dB under the take's loud parts for 60 ms ends a word; words of 80 ms or more), so a consonant counts. A word that starts from 250 ms before the entry to less than **60 ms** after it, or one held over it, is in time; else the first word that starts from 60 ms after it, within 400 ms and before the note ends, is late by that much. No word there: nothing is said. Only late, not early (the card says late). | the developers' decision (to ask: the thresholds, and whether early entries are wanted) |
+| Clipped sound | **3 samples in a row** at **0.999** (−0.01 dBFS) or louder on one channel; places less than 100 ms apart are one. Read from the take's audio when its pitch is looked for (V5). | the developers' decision (to ask) |
+| Without a guide | Only clipped sound is looked for; the box says 「お手本がないので、音の割れだけを見ています」. | the developers' decision |
+| A line's range | From its tick to the next line's (the last one: four bars), as V1 draws it. A long instrumental before the next line is part of the range. | spec 3 V1 |
+| A row pressed | 「録音の範囲」 = the line, 「パンチ」 on (not a step: V4's range is not one), the list's track selected, the play line at the head of the bar before the line's bar, and play. The loop, when on, is kept: play and recording start from its start as they do. | the card (「1 小節前から再生する」); the developers' decision |
+| 「ここを録り直す」 | The same as the row, and records instead of playing; a song that plays stops first so that the recording starts where the list says (with the count-in as set). | the developers' reading of the card's button (to ask: two actions, or one) |
+| When the list opens | By itself when a vocal recording on a song with lyric lines goes into the song (the first vocal track recorded), and by 「歌い直しリスト」 in the right panel of a vocal clip; 「閉じる」 closes it. Not part of the song. | the developers' decision (to ask: opening by itself after every recording) |
+| Wording from the card | 「歌い直しリスト ・ {track}」 (`retake.title`), 「{count} 行に気になる所があります」 (`retake.summary`), 「{bar} 小節」 (`retake.bar`), 「入りが {ms} ms おそい」 (`retake.late`), 「音が割れた（{count} か所）」 (`retake.clipped`), 「ここを録り直す」 (`retake.redo`), 「お手本」 (`retake.guide`), 「歌い直しリスト」 (`retake.open`). | user:2026-11-29 (the proposal card R9) |
+| Wording (to ask) | 「{note} が {cents} セント低い」 (`retake.offLow`), 「{note} が {cents} セント高い」 (`retake.offHigh`), 「（ほか {count} か所）」 (`retake.more`), 「歌った {count} 行に気になる所はありません」 (`retake.allGood`), 「声をしらべています」 (`retake.listening`), 「歌詞の帯に行がないので、行ごとに分けられません」 (`retake.noLyrics`), 「歌詞のある所に、まだ歌がありません」 (`retake.nothingSung`), 「お手本がないので、音の割れだけを見ています」 (`retake.noGuide`), 「自動」 (`retake.guideAuto`), 「自動（{track}）」 (`retake.guideAutoWith`), 「なし」 (`retake.guideOff`). | builder:2026-12-01 |
+| Looks | The box has the look of CompareBox and MixListenBox (gray.3, a gray.8 hair border), at the right above the row of bands; rows `size.row`, a row pressed last gray.4 with a `line.mark` accent.ink edge and its button lit. No new color or size. | the developers' decision |
+| Not done | Early entries; per-syllable places; a guide from another vocal track; showing which take of 「いいとこ取り」 a mark is in; AI tools; the command palette; `tools/measure/webkit-damage.sh` for the line (not run: no screen for the agent user). Tried on made tones and made-up voices only, not on a sung take. | — |
+
+
+
+### X6 SFZ files
+
+The card: 「SF2 に加えて、SFZ（テキストとサンプルのフォルダでできた音色の形式）を棚に足せるようにする。よく使われる書き方（鍵の範囲、強さの段、ループ、ラウンドロビン、ADSR）だけを読む。読めなかった書き方は知らせる。」 Nothing of it is in the mocks. How sfizz reads SFZ was looked up on sfzformat.com and in the sfizz source (A; read on 2026-12-01, the `develop` branch).
+
+| What | Reading | Source |
+|---|---|---|
+| Where to add one | 「SFZ を足す…」 on the right of a heading 「SFZ」 under 「あとから入れたもの」, there with no SFZ file too, but not in the shelf's form without headings (which stays as the mocks F4 and R8 have it); the window of 「SF2 を足す…」 offers SFZ files too; dropping. Two buttons on the row 「あとから入れたもの」 cut its words at the shelf's width. | the developers' decision (to ask) |
+| What is copied | The SFZ file, its `#include` files and the sound files found, kept in their places under the deepest folder that holds them all (so `..\Samples\` still works), in `<the SF2 folder>/sfz/<file name>/`. Files nothing names are not copied. | the developers' decision |
+| The limits | Copy: at most 4 GB, with 256 MB left on the disk. Reading: at most 20 000 regions, 8 000 sound files, texts of 4 MB, 64 included files 8 deep; at most 2048 MB of samples in memory (16 bits). | the developers' decision (to ask) |
+| A file's name | The file's name ties a song to it, as for SF2; one of the same name takes the place of the one before. | spec 3 (SF2), the developers' reading |
+| 「読めなかった書き方は知らせる」 | Each opcode or header not followed, numbers written N, on the shelf row (how many kinds) and its hover and in the parameters panel (the names); also the status line when added. Conditions taken as they are before anything is played (key switches, controllers) are listed too. | the developers' reading of the card |
+| 「ラウンドロビン」 | `seq_length` and `seq_position`; `lorand` and `hirand` taken as turns in the order of `lorand`, as the player has no chance. | the developers' decision (to ask) |
+| ADSR | `ampeg_*` as sfizz: the attack a straight line, the decay and the release fall 78 dB (e^-9) in their time, at least 6 ms; the release default 0.001 s. | sfizz `ADSREnvelope.cpp` (A) |
+| Loudness | A region at full velocity plays its file at its own level (a mono file at its level on both sides), as a sound of E4; `volume` in dB on top. Controllers 7, 10 and 11 move it as an SF2 preset. | the developers' decision |
+| A kit | Every region on at most three keys, and `pitch_keytrack=0` everywhere or 「drum」「kit」「perc」 in the file's or its folder's name. Decided when added; the song keeps it. | the developers' decision (to ask) |
+| A stereo file | Two voices, one on each side (as a stereo SF2 sample); `pan` moves both. `width` is not read. | the developers' decision |
+| Notes and roots | A note name as sfizz reads it (c4 is 60); `pitch_keycenter=sample` takes the key of the WAV file's `smpl` chunk, 60 when it has none (sfzformat.com says 0). `release` and `release_key` regions play to their end. | sfizz `Opcode.cpp`, `Synth.cpp` (A); the developers' decision for 60 |
+| Wording (to ask) | 「SFZ を足す…」 (`button.addSfz`), 「SFZ」 (`shelf.sfzHeading`, `shelf.sfzMark`), 「キット」 (`shelf.sfzKit`), 「読めない書き方 {count}」 (`shelf.sfzSkipped`), 「この SFZ には、meloet が読まない書き方があります：{names}。そのぶん、ほかのプレーヤーとは音がちがうかもしれません。」 (`sfz.skippedTip`), 「{names} ほか {count}」 (`sfz.skippedMore`), 「鳴らさないリージョン {count}（キースイッチやペダルで切りかわる物、見つからない音のファイル）」 (`sfz.leftOutTip`), 「{file} を足しました。リージョン {regions}」 (`sfz.added`), 「{file} を足しました。リージョン {regions} ・ 読めない書き方 {skipped}」 (`sfz.addedSkipped`), 「{file} は読めませんでした。ファイルがこわれているか、SFZ ではないかもしれません。」 (`sfz.notSfz`), 「{file} の音のファイルが見つかりませんでした。SFZ のファイルといっしょの場所にあるか確かめてください。」 (`sfz.noSamples`), 「{file} は大きすぎるので足せません（音は {mb} MB まで）。」 (`sfz.tooBig`), 「ディスクがいっぱいで、{file} をうつせません（あと {mb} MB 要ります）。」 (`sfz.diskFull`), 「{file} の音を読みこめなかったので、サイン波で鳴らしています。」 (`sfz.unplayable`), 「{file} は大きすぎて読みこめないので、サイン波で鳴らしています（音は {mb} MB まで）。」 (`sfz.unplayableTooBig`), 「曲で使っている {file} が見つかりません。{count} 本のトラックはサイン波で鳴らしています。」 (`sfz.missing`), 「SFZ のファイルを持ってきています」 (`sfz.dragging`), 「ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。」 (`sfz.dropHere`), 「{files} つのファイル ・ SFZ は {sfz} つ」 (`sfz.manyFiles`). The forms of the SF2 ones of spec 6. | builder:2026-12-01 |
+| Looks | The heading 「SFZ」 is a shelf heading with a Button on its right; the row's note is `m-lbl`; the mark 「SFZ」 of the parameters panel is the SF2 mark's. No new color or size. | the developers' decision |
+| Not done | Filters (`cutoff`, `fil_*`), LFOs and the pitch and filter envelopes, velocity curves (`amp_velcurve_N`), crossfades (`xf*`), key switches and controllers while playing, `trigger=legato`, `polyphony`, `<effect>`, `<curve>`, the waves `*sine` and others, aiff and other kinds of sound files, the bend range of a file; several SFZ files of one library share no copy of their samples (each has its own). Not tried in the real app, nor on SFZ libraries made by others (only on files made in the tests). | the developers' note |
+
+
+### E11 A quantize that keeps your habit
+
+The card: 「録ったテイクのずれを「いつも同じ向きのずれ（クセ：裏拍が少し遅い、など）」と「その時だけのずれ」に分け、後ろだけを直す。先に「タイミングのクセ」を小さな図で見せる（拍の中の場所ごとの平均と散らばり、ms とティック）。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| The cells | The card says 「拍の中の場所ごと」. A habit such as "late on 2 and 4" repeats by the bar, not by the beat, so a cell is a place in the **bar**; the place in the beat is used where a cell of the bar has too few notes (a short clip). The beat is the metronome's click (a dotted quarter in 6/8). | the developers' decision |
+| 「平均」 | The median, not the mean: one wild note must not move the habit. The chart's 「散らばり」 is the mean distance from the median. | the developers' decision |
+| 「いつも同じ向き」 | 4 notes or more in the cell, and three of four or more on the median's side of the target (a note on the target is on no side). A cell that fails has no habit: its notes go to the target. There is no part-way: a cell is kept or not. | the developers' decision |
+| Which notes | The whole clip's notes that start inside it, at their recorded places, whichever notes are selected: a habit is the player's, and a few selected notes could not show one. Notes drawn by hand count like played ones (the model cannot tell them apart). | the developers' decision |
+| Against what | Against the target of the panel as it is set (grid and swing, 「型」, 「ノリの親」), so the habit works with E1. The chart with 「ノリの親」 is measured against the parent's keys only (its audio is listened to only when a quantize asks). | the developers' decision |
+| Ends and velocities | Only starts have a habit; ends go to their targets; velocities are left alone (the card speaks of timing). | the developers' decision |
+| When the chart shows | Only while 「クセを残す」 is on (the measuring runs with every state sent, so it is not done while off). The chart is one bar of the meter at the clip's head; ms use the tempo at the clip's head. | the developers' decision |
+| Wording from the card | 「タイミングのクセ」 (`habit.title`), 「散らばり」 (`habit.spread`). | user:2026-11-29 |
+| Wording (to ask) | 「クセを残す」 (`habit.keep`), 「遅い」 (`habit.late`), 「早い」 (`habit.early`), 「{beat} 拍目 ・ {hits} 回」 (`habit.place`), 「クセとして残す」 (`habit.kept`), 「直す」 (`habit.fixed`), 「いつも」 (`habit.usual`), 「{ticks} ティック（{ms} ms）{side}」 (`habit.offset`), 「ぴったり」 (`habit.onIt`), 「±{ticks} ティック（{ms} ms）」 (`habit.spreadValue`), 「ノートがないので、クセは見えません」 (`habit.empty`). | builder:2026-12-01 |
+| Looks | The row is a row of the panel with a switch like 「三連符」. The chart is three rows high (`size.row` × 3) on gray.2, the middle line `color.line.beat`, lines between beats `color.line.grid`, bars accent (kept) or gray.7, the spread a hair line of gray.9, the cell read out on gray.4. | the developers' decision |
+| Not done | The AI's `quantize_notes` has no habit. How much of the habit to keep is not a number (all or nothing). A chart of many cells (1/64 in a long bar) gets very thin columns. Not tried in the real app. | — |
+
+
+### F5 Macros made from the history
+
+| What | Reading or made-up text | Source |
+|---|---|---|
+| How a macro is recorded | A step of the history is the song before it, not an operation. Core keeps, beside each step one intent of the screen made, that intent; a macro is the list of those intents without the ids they named. | the developers' decision |
+| What 「別の選択・別のトラックに対して」 means | Each step goes to what is selected when its turn comes (notes of the shown take, clips, the selected track and its strip), whatever it was done to when it was made. Two steps made on two different tracks both go to the selected track. | the developers' reading of the card |
+| A step that changes nothing | Passed over and said; the rest is done. Refusing the whole macro would make 「EQ → コンプ → センド 20 %」 useless on a track whose send is 20 % already. | the developers' decision (to ask) |
+| A step that cannot make what the next are done to | Everything is taken back and said (the next steps would be done to something else). | the developers' decision (to ask) |
+| A name a macro has | Refused; the person deletes the old one first (no silent replacing). | the developers' decision (to ask) |
+| Quantize | Done with the settings of the quantize panel at the time the step was made; the panel's settings now stay. | the developers' decision |
+| 「トグル」 steps (mute, bypass) | Done as the press they were: on a track that is muted already, the macro's mute step takes the mute off. | the developers' decision (to ask) |
+| Limits | 32 steps, 40 characters. | the developers' decision |
+| Where it runs from | 「編集 ▸ 型を行う ▸」, the command palette, a key (F2). The right-click menus have no rows for macros. | the card (「メニューやキー、コマンドパレットから」) |
+| Wording from the card | 「型にする」 (`history.makeMacro`). | user:2026-11-29 |
+| Wording (to ask) | 「型にする手をえらんでください（{count} 個）」 (`history.macroPick`), 「型の名前」 (`history.macroName`), 「残す」 (`history.macroKeep`), 「型に入れる」 (`history.macroPicked`), 「型にできません（画面の操作ではない手）」 (`history.noMacroNoRecord`), 「型にできません（この曲の場所や物への手）」 (`history.noMacroOnlyHere`), 「型を行う」 (`menu.macros`), 「履歴から型にする…」 (`menu.makeMacro`), 「型を消す」 (`menu.deleteMacro`), 「型「{name}」を行う」 (`palette.macro`), 「型」 (`palette.whereMacro`), the step name 「型「{name}」を行う（{count} 個）」 (`runMacro`). | builder:2026-12-01 |
+| Status line (to ask) | 「{steps} 個の手を、型「{name}」として残しました」, 「型にできませんでした。えらんだ手が、もう履歴にありません」, 「型にできませんでした。画面の操作ではない手が入っています」, 「型にできませんでした。この曲の場所や物への手が入っています」, 「「{name}」という型は、もうあります。別の名前にしてください」, 「型「{name}」を行いました（{steps} 個）」, 「型「{name}」を行いました。{steps} 個のうち {skipped} 個は、何も変えませんでした」, 「型「{name}」は、何も変えませんでした」, 「型「{name}」を行うには、ノート（クリップ、トラック）をえらんでください」, 「型「{name}」の {at} 個目ができなかったので、何もしませんでした」 (`msg.macro…`). | builder:2026-12-01 |
+| Looks (to ask) | The heading row's name field is the one-field boxes' field (the template name box), as wide as the list's name column; a picked row has the lit row's background (`color.gray.4`) and 「型に入れる」 in `color.accent.ink` at its right end, as 「いまここ」; a row that cannot be picked has the 「使えない」 text (`color.gray.7`). No new token. | the developers' decision |
+| Not done | Changing or renaming a macro, seeing its steps, running it on several tracks at once; control points of the piano roll, automation points, lyrics, chords and sections as steps of a macro; E1's groove (built at the same time); AI tools; the fake changes no song when a macro runs. | — |
+
+
+### N2 Replay replaces only what you replay
+
+The card: 「もう録ってあるキーのクリップの上で、まちがえた所をもう一度弾くと、弾いた音に当たる古い音だけが入れ替わる。当たる音とは、「弾き直した時間の中」にあって「同じ高さのあたり（同じ手）」の音。もう片方の手、のばしている低い音、前後の音はそのまま残る。ドラムでは、たたいた太鼓のキーだけが入れ替わる。パンチの範囲は引かない。録音を押していなくてもよい：再生に合わせて弾いたあとで「さっきのを、弾き直しとして入れる」を押せば、同じことが起きる（いまの「さっきのを残す」の仲間）。入れ替わって消える音は先に枠だけで見せ、結果は 1 ステップ（新しいテイクが同じ場所に入り、テイクの数は増えない）。」 Its sample: the badge 「弾き直し」, the button 「さっきのを、弾き直しとして入れる」.
+
+| What | Reading or text | Source |
+|---|---|---|
+| 「弾き直した時間の中」 | The played notes are cut into phrases: a note starts a new phrase when it starts more than a half note (3840 ticks) after everything before it was let go. A phrase covers from a 32nd note (240 ticks) before its first note to the last release less a 32nd, and at least a 32nd past each start. An old note counts by its start. So two places fixed in one recording leave what is between them. | the developers' decision (to ask: the numbers) |
+| 「同じ高さのあたり（同じ手）」 | Around the old note, the played notes that sound or start within a half note are "the hand there". Their keys are split where two neighbours are more than an octave (12 keys) apart; the old note goes when its key lies inside one group (on a key of it or between two). The hand is read where the old note is, not over the whole phrase, so a line that climbs does not take the other hand's notes from where it was still low. Two hands played again that are an octave or less apart count as one. | the developers' decision (to ask) |
+| A wrong note played right alone | A played note with no old note of its own key within a 32nd takes one old note that starts within a 32nd of it and is at most 2 keys away (the nearest in key, then in time). A wrong note a third or more away is replaced only when the notes around it are played too. | the developers' decision (to ask: 2 keys) |
+| Drums | An old note goes when it starts in a phrase in which its own key was struck, wherever in the phrase. A track is drums as the piano roll shows it (a kit, or a plugin that names its keys). | the card; the developers' decision |
+| The same key struck again under a long old note | The old note stays and ends where the new one starts. | the developers' decision |
+| Notes trimmed off by the clip | Not replaced (they do not sound). | the developers' decision |
+| Pedal, bend and modulation | The old points stay; the played ones are added as with 「重ねる」. | the developers' decision (to ask) |
+| Where it is switched on | 「弾き直し」 right of 「重ねる」; one of the two at most. Not kept when meloet closes (a mode that removes notes starts off). No key. | the card (「「重ねる」のとなりに切りかえ」); the developers' decision |
+| 「先に枠だけで見せ」 | R8's piece is used as it is (the card: 「R8 があると、消える音と入る音の見せ方を共有できる」): a note that goes is faint, a note that comes is a white frame. The card's sample has it the other way round (white for the played notes, dashed frames for the notes that go). | the developers' decision (to ask) |
+| When the notes are shown ahead | For what was played without recording: once the playing is over (the song stopped, or the keys went to something else), so the picture does not move under the eyes; before that the menu row can be pressed, with nothing shown. While recording: each time a key goes down or up. | the developers' decision |
+| What was played while the song stood still | Not a replay: it has no place of its own in the song. 「さっきのを、弾き直しとして入れる」 says 「残せる演奏がありません」 and the playing stays for 「さっきのを残す」. | the developers' decision |
+| A loop | Each pass replaces on top of the pass before (the last try wins). The pass goes to the engine when it is over, not ahead of its end as with 「重ねる」: the very start of the next pass may still sound the old notes. | the developers' decision |
+| Wording from the card | 「弾き直し」 (`transport.replay`), 「さっきのを、弾き直しとして入れる」 (`replay.putPlayed`; the row's button and the menu row). | user:2026-11-29 |
+| Wording (to ask) | The step name 「弾き直し」 (`replay`). | builder:2026-12-01 |
+| Not done | No key for either; the old notes are not muted while they are replayed (they sound with the new ones until the step); nothing is shown ahead while the playing along still goes on; other keys tracks recorded at once (R1) replace too but show nothing ahead; the old notes of a 「重ねる」 recording are still hidden in the piano roll while recording (only 「弾き直し」 shows them). | — |
+
+
+### N1 The take table
+
+| What | Reading | Source |
+|---|---|---|
+| Which clip, which takes | The card says 「歌を何回か録ったあと」. A comp belongs to one clip (round 12), so the table is of one vocal clip, and its columns are all the takes of that clip, the oldest first (the band 「いいとこ取り」 shows the newest 8; the table scrolls). | the developers' decision |
+| Rows | The lyric lines that reach into the clip; what is before the first line belongs to its row, the last row reaches the clip's end. No line there: phrases, split where every take is silent for 600 ms or more, in the middle of the silence. | the developers' decision (the card: 「歌詞がなければ、無音で区切ったフレーズ」) |
+| Silence | The sung words R5 and R9 already find in a take (`Voice::words`, 10 ms steps), not the peaks files: one measure for the marks and the cuts, in the take's own time (through its warp and tempo). | the developers' decision |
+| The cut | One cut for all takes at each line's start, moved to the nearest place where the fewest takes sing, within 500 ms before and 150 ms after the start and at most half of the line on that side; words count 30 ms longer at both ends; of two places as near, the earlier. It does not depend on which takes are chosen, so a cell always means the same ticks. | the developers' decision |
+| 「歌っていない」 (—) | A take whose words in the row last less than half as long as those of the take that sings longest there, or whose file does not read. | the developers' decision |
+| The marks | R9's measures over the row as it is cut: × clipped; △ a note 35 cents or more off (低い / 高い, the furthest) or an entry 60 ms or more late (遅い); ○ nothing; ◎ the best take of the row when it has no marks and its pitch was measured. The card's sample shows one word per cell; a cell here shows all that was found, joined with 「 ・ 」. | the developers' decision |
+| 「印のいちばん少ないテイク」 | Fewest marks (notes off + late entries + clipped places); then a take whose pitch was measured before one whose was not; then the smaller mean distance from the notes (whole cents); then the take the row plays; then the newest. | the developers' decision |
+| 「少し前から」 | From the head of the bar before the bar the line starts in (as R9's list plays a line), to a quarter note after the row's end; then stop, and the play line goes back to where it played from. The loop is off for it. | the developers' decision (to ask: a shorter lead may be wanted) |
+| One step | Each Enter is one step (heard at once, undone one by one); 「おすすめで埋める」 is one step. The step name is 「いいとこ取り」 (the same `SetComp`): no new step name. | the developers' decision |
+| Choosing with the mouse | A double click on a cell chooses it (the card names only Enter). | the developers' decision (to ask) |
+| Where it opens | 「テイク表」 in the clip's right-click menu under 「いいとこ取り」; the box stands at the left above the row of bands (「歌い直しリスト」 is at the right). No button in the band's heading yet. | the developers' decision (to ask) |
+| Esc | Closes the table at its turn of the global order (after a drag, menus, dialogs, the shelf's audition, 「聞きくらべ」, a heard mix; before a band). | the developers' decision |
+| Wording (to ask) | From the card's sample: 「テイク表」 (`takeTable.open`), 「テイク表 ・ {track} ・ {clip}」 (`takeTable.title`), 「↑ ↓ 行　← → テイク　Enter えらぶ」 (`takeTable.keys`), 「おすすめで埋める」 (`takeTable.fill`), 「歌詞の行」 (`takeTable.lines`), 「低い」 (`takeTable.low`), 「遅い」 (`takeTable.late`), 「割れ」 (`takeTable.clipped`), 「◎」 「○」 「△」 「×」 「—」 「▶」 (`takeTable.best`, `good`, `marked`, `bad`, `none`, `heard`). Made up: 「高い」 (`takeTable.high`), 「フレーズ」 (`takeTable.phrases`), 「フレーズ {number}」 (`takeTable.phrase`), 「ここに歌詞の行がないので、無音で区切っています」 (`takeTable.noLines`), 「フリーズ中は、聞くことも選ぶこともできません」 (`takeTable.frozen`). Reused: 「声をしらべています」, 「お手本がないので、音の割れだけを見ています」 (R9), 「テイク {take}」 (`comp.take`), 「閉じる」. | builder:2026-12-01 |
+| Looks | The box of 「歌い直しリスト」 (gray.3, a gray.8 hairline, rows of `size.row`, the heading rows `size.toolbar`); the chosen cell accent with `color.accent.fg`, the cursor a `line.mark` frame of `color.accent.ink` (gray.10 on a chosen cell), cells that cannot be pressed gray.7. No new color or size. | the developers' decision |
+| Not done | A take that is stretched or tuned and is not in the comp plays its file as it is the first time it is heard, until its audio is made. The marks of a punched-in take that starts inside a row are measured as if it started with the row (R9's rule). No button for the table in the band's heading. The lead before a row is not a setting. Not tried in the real app (no screen or sound for the agent user): the cuts and the marks were tried on made-up voices only. | — |
+
+
+### O2 Clearing a muddy pedal
+
+The card: 「録ったテイクの中で、ノートから和音の変わり目を見つけ、その時に「ペダルだけで伸びている、前の和音の音」が残っている所を自動で探す。見つけた所は、一覧とピアノロールに出す。直す時は、その人のペダルの「離す」と「踏み直す」の時刻を、ふつうの踏みかえの形（新しい和音を弾いた直後に離し、前の鍵から指が離れた後に踏み直す）へ動かす。」 The card has a sample picture ("not true to the screen as it is"); nothing of it is in the mocks.
+
+**Patents (kept from the card)**: the card says 「作る前に、近くの特許（ヤマハの 2 つ）を専門の人に見てもらう」: US 12437737 B2 and US 12249305 B2 (both make pedal data with a trained model; filed 2021 and 2022, status not checked). The owner adopted the item and it was built as the card describes: a fixed procedure that moves the pedal the person recorded, no model, no pedal added where there was none. The developers did not search or judge patents; the look by a professional is still to be done before this ships.
+
+| What | Reading | Source |
+|---|---|---|
+| A chord change | From the chord lane when it has a chord sounding over the clip; else from the clip's own notes with E7's reading (a bar, or two halves). A chord the same as the one before is no change. So without the lane a change on beat 2 or 4 is not seen. | the developers' decision |
+| Where the change is played | The note start nearest to the lane's place (the earlier of two as near), at most a sixteenth note (480 ticks) from it; then the first start of that strike (starts 50 ms apart or less: a rolled chord). A change with no such start is passed over. | the developers' decision |
+| 「前の和音の音」 | A note that starts before the strike and is no tone of the new chord and of no key played in the strike (within 50 ms of its start). A tone both chords share is not muddy. | the developers' decision |
+| 「ペダルだけで伸びている」 | Counted as the song is played: the pedal is down from 64 (a pedal that sends many values is down while 64 or more), only what is inside the clip sounds, and at one tick a release comes before the pedal and the pedal before a press. | architecture 11, `playback.rs` |
+| How late is late | The note rings by the pedal alone for 60 ms or more after the chord (「全部」), 100 ms (「ふつう」), 150 ms (「はっきりにごる所だけ」). In ms, not scaled by the tempo: how muddy it sounds does not depend on the tempo. The card's picture has 150 and 180 ms as spots. | the developers' decision |
+| A late change, or none | Late: the pedal is let go at most 600 ms after the chord, and nearer to it than to the next change. Else the release belongs to another chord: 「踏みかえていません」, shown and not moved (the card speaks only of moving a release and a press that are there; putting in a pedal change is not built). | the developers' decision |
+| The usual form | The release goes to 20 ms after the new chord (「新しい和音を弾いた直後に離し」). The second press keeps its distance from the release as played (the person's own way of changing), and waits for every finger that left a key between the old release and the old press (「前の鍵から指が離れた後に踏み直す」); it never goes later than it was played. So what the old change cleared stays cleared, and the new chord is caught earlier than before. | the developers' decision |
+| 「踏み直しが早い」 | A note of the chord before is still held by a finger at the second press and then rings by the pedal alone for 60 ms or more. The press moves to one tick after the last such finger, when that is at most 300 ms after the chord and no other note (of the new chord, or a tone both share) is let go between the old press and the new one: such a note would lose the pedal. Else 「ここは指で残っています」. | the developers' decision |
+| 「ここは指で残っています」 | Shown for the case above only (fingers and then the pedal); a note held by a finger alone over a chord change, with no pedal after it, is not listed: it is how a melody is played. A late release with such notes is still moved and says both. | the developers' decision |
+| Points passed over | A pedal point between the old and the new place of a moved point is taken out (values of a down pedal after the new release, of an up pedal after the new press): left behind it would press or let go again. Other controllers and all notes stay. | the developers' decision |
+| 「聞きくらべて」 | Not built: hearing the fix before it is made needs the listen-only other song of architecture 27-9 (K1's part), which is not there. 「聞く」 plays the take as it is from a quarter note before the chord; after 「直す」 the same button plays the fixed take, and undo brings the played one back. | the developers' decision |
+| 「離すのが早すぎて音がとぎれる」 | Named on the card as a thing that happens, not as something found; not built (a pedal lifted before a chord is often meant). | the developers' decision |
+| Where it is | 「にごり n」 after 「サステイン」 in the row of CC tabs, only while the shown take has a spot; the box stands at the right like 「歌い直しリスト」. The card says the place and the words are for the owner to decide. | the developers' decision (to ask) |
+| Wording from the card | 「ペダルのにごり取り」 (`pedal.title`), 「はっきりにごる所だけ」 (`pedal.strengthClear`), 「全部」 (`pedal.strengthAll`), 「ここは指で残っています」 (`pedal.fingerHeld`). | user:2026-11-29 |
+| Wording from the card's picture (to ask) | 「見つけた所：{count} つ」 (`pedal.found`), 「{bar} 小節 {beat} 拍」 (`pedal.place`), 「離すのが {ms} ms 遅い」 (`pedal.late`), 「踏み直しが早い（前の音をもう一度つかんでいる）」 (`pedal.earlyRepress`), 「にごる音 {notes}」 (`pedal.notes`), 「聞く」 (`pedal.listen`), 「直しから外す」 (`pedal.exclude`), 「動かすのは、見つけた所のペダルだけ。弾いたままのテイクは残る。」 (`pedal.note`). | builder:2026-12-01 |
+| Wording (to ask) | 「にごり {count}」 (`pedal.open`), 「にごる所は見つかりませんでした」 (`pedal.none`), 「強さ」 (`pedal.strength`), 「ふつう」 (`pedal.strengthUsual`), 「踏みかえていません」 (`pedal.noChange`), 「指で残っている音 {notes}」 (`pedal.fingerNotes`), 「直しに入れる」 (`pedal.include`), 「直す（{count} か所）」 (`pedal.fix`), the step name 「ペダルのにごり取り」 (`fixPedal`). | builder:2026-12-01 |
+| Looks | The box as `RetakeBox` (gray.3, hair line gray.8, rows of `size.row`); a row taken out or shown only has its words in gray.7; 「直す」 is accent while it has something to do. The frames on the sustain lane: a hair line of `color.accent.ink` (the card's 「だいだい色」) for a spot that would move, gray.8 for the others. | the developers' decision |
+| Not done | See above (hearing before and after, a release that is too early, putting in a missing change). The status line says nothing after 「直す」 (the step is in 「操作の記録」). No row in the menus or the command palette. Not tried in the real app; no real recorded performance was tried, only made ones. | — |
+
+
+### E12 The ear-copy desk
+
+The card: 「参考曲や音のクリップの一部を、高さを変えずに 50〜100 % の速さでループし、その部分の音の高さを「音程を直す」と同じ塊でピアノロールに出す。「低い所だけ聞く／真ん中だけ聞く」の切りかえを付け、塊を押すとノートになる。曲そのものは変わらない（聞くだけ）。和音の聞き取りはしない（単音だけ）。」 It has no sample, and nothing of it is in the mocks.
+
+| What | Reading or text | Source |
+|---|---|---|
+| Where the desk is | A toggle of the piano roll's toolbar (between 「三連符」 and scale lock: the place after 「1 音ずつ」 is the tools' and the zoom's, which the W4 reading keeps together) and a row of its own under the row of the takes, as R8's. It takes 24 from the note area while it is open; 「Adding up the piano roll height」 of spec 3 does not count it. | the developers' decision (to ask) |
+| 「一部」 | The song's loop range, on or off: it is drawn on both rulers already and set by a drag, so the desk needs no range of its own. At most 30 seconds of the song (60 s of sound at 50 %); a longer range says so and is not listened to. | the developers' reading of the card (to ask: the limit) |
+| 「音のクリップ」 | The audio clips of a vocal track, chosen by the track: the range may cross several clips. They are read as the song plays them (made audio where it is there; a stretched clip whose audio is still being made is read as its file, and listened to again once its audio is made), before the fader and the effects, without the clips' volume line and fades. | the developers' reading of the card |
+| The reference | From the song's head, as its toggle plays it, at the gain that makes it as loud as the song. It is the first choice when the song has one. | the developers' decision |
+| The speed | A list of 100, 90, 80, 75, 70, 60 and 50 % (75 at first), not a slider: one choice, one new slowed sound. Not a step, not saved; kept while meloet runs. | the developers' decision (to ask) |
+| How it is heard | On the sample seat (as the shelf's ▶ and a material's trial), into the master, again and again from the head of the part, 5 ms in and out at the seam. Only while the song stands still; the song's play line does not move. The song plays, a sample, a material, the desk or the piano roll closing stop it; ▶ again starts it from the head. | the developers' decision |
+| The focus | 「低い所だけ聞く」: under 300 Hz; 「真ん中だけ聞く」: 200 Hz to 3 kHz (filters run forward and back, so nothing moves in time). The same focus is heard and looked at. 「全部聞く」 is the third choice (not on the card). | the developers' reading of the card (to ask: the edges) |
+| 「単音だけ」 in a mix | At each 10 ms the one pitch the detector (the YIN of V5, in a wider range: down to 30 Hz under the low focus) hears most clearly, or none. Under a chord that is one of its notes, or nothing; nothing is guessed. A note played again on the same key is cut where the sound begins again (E3's onsets). | the developers' decision |
+| 「塊」 | Drawn as notes at their pitch (as V5 draws a voice's blobs: between two rows when not on a key), `color.gray.5` with a `color.gray.8` frame, under the notes of the shown take (V5's blobs are notes of their own; here they must not look like notes yet). No pitch line. | the developers' decision (to ask: the looks) |
+| A press on a 「塊」 | With the select or the draw tool, where no note of the shown take is: the nearest key, from where the 「塊」 starts to where it ends (not on the grid; Q quantizes it after), with the draw tool's velocity, as one step 「ノートを書く」. The key sounds as the draw tool's does. | the developers' decision |
+| The line | `color.gray.10`, `line.hair` wide, from the top of the note area to its bottom (as the play line); it moves by the screen's clock from when the part starts again, so it may be a few ms off what is heard. | the developers' decision |
+| Wording from the card | 「低い所だけ聞く」 (`ear.focusLow`), 「真ん中だけ聞く」 (`ear.focusMiddle`). | user:2026-11-29 |
+| Wording (to ask) | 「耳コピ」 (`ear.toggle`), 「耳コピは、鍵盤のトラックのピアノロールで使えます」 (`ear.toggleTip`), 「聞く音」 (`ear.source`), 「参考曲 ・ {name}」 (`ear.sourceReference`), 「なし」 (`ear.sourceNone`), 「ゆっくり聞く」 (`ear.play`), 「止める」 (`ear.stop`), 「速さ」 (`ear.speed`), 「{percent} %」 (`ear.speedValue`), 「全部聞く」 (`ear.focusAll`), 「300 Hz より下だけを聞きます。ベースの音を拾うときに」 (`ear.focusLowTip`), 「200 Hz から 3 kHz までだけを聞きます。メロディを拾うときに」 (`ear.focusMiddleTip`), 「参考曲か歌のトラックがあると聞けます」 (`ear.noSource`), 「ルーラーをドラッグして、聞く所をループの範囲にしてください」 (`ear.noRange`), 「ループの範囲は {seconds} 秒までにしてください」 (`ear.tooLong`), 「出力がないので聞けません」 (`ear.noOutput`), 「音の高さをさがしています…」 (`ear.finding`), 「音 {count} 個 ・ 押すとノートになります」 (`ear.found`), 「音の高さが見つかりませんでした」 (`ear.nothing`), 「音のファイルが読めません」 (`ear.unreadable`). | builder:2026-12-01 |
+| Not done | Chords; the clips' volume line and fades in what is heard; a range of the desk's own; changing the speed while it plays without a stop (the new sound is made first); notes found shown on drum rows or over a voice; the pitch line; marking the 「塊」 already written; AI tools; keys and menu rows. Not tried in the real app; the detector was tried on made sounds only (a bass line under a louder melody, notes played again, silence and noise), not on real songs. | — |
+
+
+### X2 Outside synths
+
+The card: 「トラックの音源に「外の機械」を選ぶと、そのトラックのノートと CC を、選んだ MIDI の出口（ALSA シーケンサーのポート）へ送る。戻ってくる音は歌のトラックの入口で聞き、録る。MIDI クロックと再生・停止を送って、外のドラムマシンやアルペジエーターをテンポに合わせることもできる。出すタイミングは、出口の遅れの分だけ早める。往復の遅れは「遅れを測る」と同じ考え方で測る。「外の音を音にする」で、送る・戻りを録る・耳に届く位置へ置く、を 1 回で行う。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Which ports | Every port of the ALSA sequencer anyone may write to (WRITE and SUBS_WRITE), but the system's, the kernel's 「Midi Through」 loop and meloet's own; PipeWire's own clients have no SUBS_WRITE. The test synth (`meloet-vkeys`) only with `MELOET_ACCEPT_VIRTUAL`. | the developers' decision |
+| A port's id | 「client name:port name」 (and 「#2」 for a second of the same names), as a keyboard's id: the same when the device is plugged in again. | the developers' decision |
+| The shelf's section | Only while the PC has a port: a beginner with no device sees nothing new. | the developers' decision (to ask) |
+| 「出口の遅れの分だけ早める」 | 「早めに出す」 per track (the request said a per-port offset saved per track): 0–500 ms, typed. Song notes only; keys played go out at once. The clock is not early. | the developers' decision (to ask) |
+| 「往復の遅れを測る」 | Not built: 「早めに出す」 is set by hand. With it as late as the device (the time from the note going out to the device's sound at the input, less the measured latency of 遅れの補正), the recorded sound lands on the beat, by the rule of 22-6. | not done |
+| 「外の音を音にする」 in one press | Two steps: 「外の音を録る準備」 (a vocal track below, ● lit), then R as any recording. One press would also have to choose the input, the range and when to stop. | the developers' decision (to ask) |
+| The clock's start | The position on the next sixteenth (a receiver can only be put on one), the first clock there; Start, Continue and the song position 1 ms before it (the MIDI 1.0 specification asks for at least 1 ms). No clock while stopped and during the count-in. | the developers' reading of the MIDI 1.0 Detailed Specification (A for the rules; which clock plays the position is C) |
+| Wording from the card | 「外の機械」 (`shelf.outside`). | the proposal card X2 (builder:2026-12-01; to ask) |
+| Wording (to ask) | 「外の機械」 as the mark of the panel (`outside.mark`), 「{name}（つながっていません）」 (`outside.missing`), 「出口」 (`outside.port`), 「チャンネル」 (`outside.channel`), 「早めに出す」 (`outside.early`), 「ms」 (`outside.earlyUnit`), 「{ms} ms」 (`outside.earlyValue`), 「外の機械の音が遅れて聞こえるときは、その分だけ早めます」 (`outside.earlyHint`), 「外の音を録る準備」 (`button.prepareOutside`), 「下に歌のトラックを足して ● をつけます。外の機械の音を入口につないで、R で録ります」 (`outside.prepareHint`), 「この音は meloet の外で鳴ります。書き出しとフリーズには入りません」 (`outside.silent`), 「MIDI クロックを送る」 (`settings.midiClock`), 「送らない」 (`settings.midiClockOff`), 「再生と録音の間、テンポと位置を外の機械に送ります」 (`settings.midiClockNote`), 「外の機械の音は meloet の中にないので、フリーズできません」 (`freeze.blocked.outside`), 「{track} に外の機械の音を録ります ・ R で録音」 (`msg.outsideRecordingReady`); the step 「外の機械の設定を変える」 (`setOutside`); the vocal track's name 「（device）の音」 / 「（device） audio」 (the model's `add_outside_return`). | builder:2026-12-01 |
+| Looks | The panel's rows have the form of the sampler's (`part.param.name` labels, NumberField); a device pulled out is gray.8 as a keyboard pulled out; the clock is a row of the advanced settings with the dropdown of 「録る形」. No new color or size. | the developers' decision |
+| Not done | Measuring the round trip; one press for 「外の音を音にする」; a program change and a bank on the track; clock while stopped; clock early; the export saying that outside tracks are silent in it; 「音にする」 (A7) of an outside track (it makes silence); AI tools. | — |
+
+
+### X4 The hand-off package
+
+The card: 「「ほかのソフトへ渡す…」で、1 つのフォルダに次を書く：トラックごとの音（頭をそろえた wav）、全部の MIDI、テンポと拍子とマーカーの入った MIDI、歌詞のテキスト、トラックの一覧（名前・音量・パン）。そのあと、開いた形式の DAWproject … で書くことも考える。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Where it lives | A fourth choice of 「範囲」 in the export dialog, opened by the menu row the card names: the check, 「くわしく」, the place, the question before writing over and the run of the status line are the export's, so nothing of them is made twice. | the developers' decision (to ask) |
+| The audio | As 「トラックごと」 renders (its 「マスター」, 「通さない」 at first: the receiver mixes), wav only (the card says wav), every file padded with silence to the longest, so they all start at 0 seconds and end together. Muted tracks are written silent, as 「トラックごと」 writes them. | the developers' decision (to ask about muted tracks) |
+| 「全部の MIDI」 and 「テンポと拍子とマーカーの入った MIDI」 | One file of every keys track with the tempos, meters and markers in its first track, and one more with only the first track, for an app that takes the tempo map alone. Markers are written only here, not by the MIDI export of the dialog (spec 3 "MIDI export" lists what that file has). | the developers' decision |
+| The track list | The card's name, volume and pan, and also the kind, the sound, the effects, mute, the color, the audio file and the MIDI track. A built-in sound or effect is named by its id (「meloet の音 (grandPiano)」, 「meloet eq4」): their names on the screen live in the screen's texts, not in Rust. A color is its number and the dark theme's value (`color.track.1` 「1 #09E0DB」). CSV with a byte order mark, so that spreadsheets read the letters. | the developers' decision (to ask) |
+| Places and times | 「5. 1. 0000」 and 「00:00:16.562」, as the screen writes them. | the developers' decision |
+| A folder with files | Asked about, then written into: only the files of the same names are written over, nothing else is taken away. An empty folder is taken without asking. | the developers' decision |
+| Room | Before rendering: each kept rendering of the range as 32-bit float; before writing: the files as they will be. 256 MB left over, as for SFZ files. Checked for every export. | the developers' decision |
+| DAWproject | Not made; architecture 27-35 says what it would take. | the card |
+| Wording from the card | 「ほかのソフトへ渡す…」 (`menu.handoff`), 「ほかのソフトへ渡す」 (`export.rangeHandoff`). | user:2026-11-29 |
+| Wording (to ask) | 「トラックごとの音 {count} 本（wav、頭をそろえて同じ長さ）、鍵盤のトラックの MIDI、テンポマップ、歌詞、トラックの一覧を、1 つの新しいフォルダに書きます。」 (`export.handoffWhat`), 「「{file}」にはもうファイルがあります。同じ名前のファイルは上書きします。」 (`export.replaceFolder`), 「ディスクの空きが足りません（あと {mb} MB 要ります）」 (`export.checkFailedRoom`), 「書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。」 (`msg.exportFailedRoom`). | builder:2026-12-01 |
+| Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/handoff.rs`, English when the screen is) | The folder 「{曲}（渡す用）」 / "{song} (handoff)"; 「トラックの音」 / "Track audio"; 「{番号} {トラック}.wav」; 「{曲}.mid」; 「テンポマップ.mid」 / "Tempo map.mid"; 「テンポマップ.csv」 / "Tempo map.csv" (種類, 位置, 時間, テンポ, 変わり方 「すぐ」「次のテンポまでだんだん」, 拍子, マーカー); 「歌詞.txt」 / "Lyrics.txt" (位置, 時間, 歌詞, split by tabs); 「トラックの一覧.csv」 / "Tracks.csv" (番号, 名前, 種類 「鍵盤」「歌」, 音色, エフェクト, 音量（dB）, パン, ミュート 「はい」, 色, 音のファイル, MIDI のトラック); 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, the rate and bits, that every file starts at 0 seconds, whether the master is in). | builder:2026-12-01 |
+| Looks | The line of what the folder gets is a wrapping gray.8 line under the span, as the solo line; nothing new. | the developers' decision |
+| Not done | DAWproject; send returns as files of their own (they are in each track's file); the plugins' states or presets; the stems of folder buses; an AI tool; not tried in the real app. | — |
+
+### AI4 Pointing for the AI
+
+The card: 「meloet の中で範囲・トラック・ノート・パラメータを選んで「AI に見せる」を押すと、AI 側の道具から「人が今さしている物」（選択、再生位置、ループ、直前の数ステップ、ひとことメモ）が読める。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| What is shown | What core already holds as selected: the selected track, the selected clips, the selected notes of the clip the piano roll shows, and what the parameters panel shows with its chosen row (the card's 「パラメータ」). The card's 「範囲」 is not a selection of its own in meloet: the tool gives the span of the notes, else of the clips, and the loop. Control points, automation points and the selected marker are not shown. | the developers' decision (to ask) |
+| When it is taken | When the person shows, as it is then (a snapshot), not live: "this part" stays what they pointed at while they go on working. The AI is told whether the song changed since, and whether the notes' take is still the one shown. | the developers' decision (to ask) |
+| 「直前の数ステップ」 | The five newest steps done before, as the history band names them. | the developers' decision (to ask) |
+| How many are kept | Only the newest one; showing again replaces it. Not a step, not saved, not in the recovery file. It goes with 「AI に見せるのをやめる」, another song (new, open, recovery), meloet ending, and while 「AI とつなぐ」 is off. | the developers' decision (to ask) |
+| Where it lives | 「編集」 (after the macros) and so the command palette and a key of 「キーの一覧」 (F2); the right-click menus of a clip, a note and a track head. Not the right-click of an insert slot: right-clicking a slot does not select it; the panel's selection is shown from 「編集」. | the developers' decision (to ask) |
+| The note | A one-field box (the look of the template name box) where the menu was opened; may be empty; at most 200 characters, the spaces at the ends taken off; it starts with the note shown last. | the developers' decision (to ask) |
+| Off while the link is off | Both rows are disabled while 「AI とつなぐ」 is off: nothing could read it. | the developers' decision (to ask) |
+| Privacy | The note and what is shown stay in meloet's memory on this PC. Only an AI app connected to the AI link's socket (inside the PC, the same user, architecture 24-11) reads them, with `get_pointed`; meloet sends them nowhere else. What the AI app does with them is the app's. | the developers' decision |
+| Wording from the card | 「AI に見せる」, with 「…」 for the box it opens (`menu.pointForAi`). | the proposal card AI4 (builder:2026-12-02; to ask) |
+| Wording (to ask) | 「AI に見せるのをやめる」 (`menu.clearAiPoint`), 「くわしい設定の「AI とつなぐ」をオンにすると使えます」 (`aiPoint.needsLink`), 「ひとことメモ（なくてもよい）・ Enter で見せる」 (`aiPoint.noteLabel`, the empty field and its name), 「AI に見せました。AI のアプリで「ここ」と書けば伝わります」 (`msg.pointedForAi`). | builder:2026-12-02 |
+| Looks | The box is the template name box with a gray.7 placeholder (as the palette's search field). No new color or size. | the developers' decision |
+| Not done | No mark on the screen of what is shown (only the status line, once); control points, automation points and markers; a list of earlier points; not tried in the real app with an AI app. | — |
+
+
+### AI3 The AI's proposal branch
+
+| What | The reading | Source |
+|---|---|---|
+| A part | One kind of thing of one strip or of the song. Of a track: notes (its clips; 「クリップ」 on a vocal track), mix (fader, pan, sends, where they are taken, mute, where the sound goes), effects (the inserts and 「声の音」), automation, the instrument (with its knobs and arpeggio), name and color. Of a return: mix (with its mute), effects. Of the master: mix, effects, automation. Of the song: tempo and meter, markers, and the rest (the order of the tracks, folders, the loop's range, lyrics, chords …). A track only the proposal has, and a track it took out, are one part each. | the developers' decision |
+| Parts that go together | A clip moved between two tracks: both tracks' notes (or the new track). A lane of an effect only the proposal has: that track's effects. Choosing one chooses what it needs; taking one out takes out what needs it. | the developers' decision |
+| What can be heard | Notes and clips, automation, tempo and meter, and of the mixer what a mix heard (M10) can: faders, pans, sends, the values and 「とばす」 of effects the song has; an effect the proposal took out is passed by. Not heard: a new track, a track taken out, another instrument, an effect the song does not have, mute, where the sound goes, names, markers, the rest. | the developers' decision (M10's limits) |
+| The song changed while proposals wait | Kept and marked; usable again when undo or redo brings the song back to where they were made. A new proposal made from the changed song drops the old ones. | the developers' decision (to ask) |
+| After 「曲に入れる」 | Every proposal is closed, also the ones not chosen. Undo takes the step back; the proposals do not come back. | the developers' decision (to ask) |
+| Who made what was taken (N7) | The parts taken are the AI link's in the record of the AI's help: a note the proposal wrote is 「AI が書いた」, not 「AI が書いて人が直した」 (the person chose it, and did not change it); a person's note the proposal moved is 「自分が作って AI が直した」. A proposal that waits, is heard or is dropped marks nothing. The marks are not a part of their own in the list. | the developers' decision |
+| Recording | R ends the hearing and records into the song. | the developers' decision |
+| The count in the row | The numbers of things more, fewer and changed: notes for a keys track; clips, effects, lanes, markers by their ids; values for a mix. | the developers' decision |
+| Wording from the card | 「AI の案が届いています」 (`proposal.title`), 「今の曲」 (`proposal.song`), 「AI の案 {number}」 (`proposal.name`), 「再生しながら切りかえられます」 (`proposal.hint`), 「もらう」 (`proposal.take`), 「いらない」 (`proposal.leave`), 「えらんだ {count} つを曲に入れる」 (`proposal.accept`), 「ぜんぶやめる」 (`proposal.dropAll`), 「{of} ・ {kind}」 (`proposal.part`), 「ノート」「ミックス」「エフェクト」 (`proposal.kindNotes`, `kindMix`, `kindEffects`). | user:2026-11-29 (the proposal card AI3 and its mock) |
+| Wording (to ask) | 「クリップ」 (`proposal.kindClips`), 「音源」 (`proposal.kindSound`), 「名前と色」 (`proposal.kindName`), 「そのほかの設定」 (`proposal.kindRest`), 「新しいトラック」 (`proposal.kindNewTrack`), 「トラックを消す」 (`proposal.kindRemovedTrack`), 「テンポと拍子」 (`proposal.kindTempo`), 「マーカー」 (`proposal.kindMarkers`), 「そのほか（並び順など）」 (`proposal.kindOther`), 「曲」 (`proposal.ofSong`), 「{count} 個ふえる」 (`proposal.added`), 「{count} 個へる」 (`proposal.removed`), 「{count} か所変わる」 (`proposal.changed`), 「聞きくらべでは鳴りません」 (`proposal.notHeard`), 「曲が変わったので、今は使えません。取り消して元に戻すと、また使えます」 (`proposal.stale`), 「案のエフェクト {count} 個は、今の曲にないので鳴りません」 (`proposal.lost`), 「AI の案だと」 (`proposal.ifThen`), 「AI の案でも、大きさは変わりませんでした」 (`proposal.levelSame`), 「この案をやめる」 (`proposal.dropOne`); the step 「AI の案をもらう（{count} 個）」 (`acceptProposal`). Automation uses 「オートメーション」 (`mixer.automation`); the level lines use M10's and M11's words. | builder:2026-12-02 |
+| Looks | The look of the box of a mix heard (M10), fixed at the right above the row of bands; more than eight parts scroll inside it. Nothing new. | the developers' decision |
+| Not done | Hearing a new track, another instrument or a new effect; a name or a note of the AI for a proposal; the card's sentence for each part (「サビの 8 小節に 24 個書いた」: the counts stand in); not tried in the real app. | — |
+
+
+### N7 The AI help record
+
+The card: 「AI リンクから入った変更に、曲のデータの中で印を付けて残す：どのノート・クリップ・ミキサーやエフェクトの値・オートメーション・歌詞の行を AI が書いたか、人が作ったか（録音・手書き）、AI が書いて人が直したか。ピアノロールでは AI が書いたノートに小さな印を出し（切りかえ）、トラックごとに「ノートの 92 % は自分で弾いた・書いた」のような割合を見せる。あとから直しても記録は続く。書き出しの時に、人が読める「AI の使い方の申告」をテキストで一緒に書ける（作詞・歌・演奏・制作などの区分ごと。配信の側の分け方に合わせる）。AI リンクからも同じ記録を読める。」 Nothing of it is in the mocks; the card has a picture ("not true to the screen").
+
+| What | Reading | Source |
+|---|---|---|
+| A fourth mark | The card names three (the AI wrote it, a person made it, the AI wrote it and a person changed it). A note the person played and the AI link then moved fits none of them: called the person's it would hide the AI's hand, called the AI's it would take the playing away from the person. So there is a fourth, 「自分が作って AI が直した」 (in the note: 「人が作って AI が直した」). | the developers' decision (to ask) |
+| Recorded or written by hand | The card's picture splits the person's notes into 「録音 380、手書き 32」. Not done: the songs made so far do not say which of their notes were recorded, so the split would be wrong for them. | the developers' decision (to ask) |
+| What "changed" is for a note | Its place in the song (or in its clip), its key, its length or its velocity is another one after the step. Moving, trimming, splitting, joining or duplicating clips keeps the marks of the notes; the clip itself is marked as changed. A note the AI link copies (`copy_notes`) is a note the AI link wrote. A note the person pastes into a clip that was there is "changed" when it carries the AI's mark (it is in a place the AI link did not put it). | the developers' decision |
+| Single values | A fader, a pan, a send, a value of a built-in effect, the sound of a track, a tempo, a meter: whoever sets it last has decided it, so the AI link's set makes it the AI's whatever it was; the person's change of an AI value makes it both's (the card: 「AI が書いた物は、人が直しても…残る」). The values a new track or effect starts with carry no mark, or every new effect of the AI link would count as a dozen decisions. | the developers' decision (to ask) |
+| Not marked | Control points of a take (pedal, pitch bend, CC); markers; chords and key changes; sections; mute and solo; the bypass and key of an effect are part of the effect's own mark; values of plugins (a plugin's state is one thing: its effect's or its track's sound's mark); folders; mix snapshots; templates and macros. | the developers' decision (to ask) |
+| Where the box is | 「ファイル」, under 「ほかのソフトへ渡す…」: the record is about the song as a whole and is needed when it is published. The box only shows; its frame is the dialog's. | the developers' decision (to ask) |
+| The share | The bar and 「自分で作った割合」 are the part the person made alone. It never says 100 % while the AI link had a hand in one thing, nor 0 % while the person made one alone. | the developers' decision |
+| The mark of the piano roll | A square twice the note's edge wide, inside the frame at the upper right; left out on a note too narrow or too low for it. Colors of the spec only (gray.10, gray.7, accent.ink). The switch is in the box (the card's picture has it there) and is kept by the screen while it runs. | the developers' decision (to ask) |
+| The note at export | A switch under 「くわしく」 (the card: 「書き出しの時に…一緒に書ける」), a text file beside the export rather than a tag in the audio file: the places that ask (the card names DistroKid, Spotify, YouTube, DDEX) take the answer in a form, and a text can be read and pasted. The roles are the card's four. A role with nothing in the song says so (「歌詞はありません。」). Vocals count the clips of the vocal tracks: a recording is the person's, an audio file the AI link brought in is the AI's. The note is written by the core, in the language of the screen, as the hand-off package's files are. | the developers' decision (to ask) |
+| Wording of the menu and the box (to ask) | 「AI の手伝いの記録…」 (`menu.aiRecord`) and 「AI の手伝いの記録」 (`aiRecord.title`) are the card's name (user:2026-11-29). Made by the developers: 「ピアノロールに印を出す」 (`aiRecord.marks`, the card's picture), 「ノート {count} 個：{who}」 (`aiRecord.notes`), 「クリップ {count} 個：{who}」 (`aiRecord.clips`), 「歌詞 {count} 行：{who}」 (`aiRecord.lyrics`), 「ノートはありません」 (`aiRecord.notesNone`), 「クリップはありません」 (`aiRecord.clipsNone`), 「歌詞はありません」 (`aiRecord.lyricsNone`), 「歌詞」 (`aiRecord.lyricsName`), 「ぜんぶ自分」 (`aiRecord.allMine`), 「自分 {count}」 (`aiRecord.mine`), 「AI が書いた {count}」 (`aiRecord.ai`), 「AI が書いて自分が直した {count}」 (`aiRecord.aiEdited`), 「自分が作って AI が直した {count}」 (`aiRecord.personAiEdited`), 「AI が入れた {count}」 (`aiRecord.clipAi`), 「AI が入れて自分が直した {count}」 (`aiRecord.clipAiEdited`), 「自分が録って AI が直した {count}」 (`aiRecord.clipPersonAiEdited`), 「自分で作った割合 {percent} %」 (`aiRecord.share`), 「ミキサーと設定」 (`aiRecord.settings`), 「AI が決めた値 {count} 個（{what}）」 (`aiRecord.values`), 「{name} {count}」 (`aiRecord.valueOf`), 「AI が決めた値はありません」 (`aiRecord.valuesNone`), 「そのうち、自分が直した値 {count} 個」 (`aiRecord.valuesEdited`), 「音量」「パン」「センド」「音色」「テンポ」「拍子」 (`aiRecord.value.*`), 「AI が入れたエフェクト {count} 個」 (`aiRecord.effects`), 「AI が書いたオートメーション {count} 本」 (`aiRecord.lanes`), 「申告の文（書き出しと一緒に置けるテキスト）」 (`aiRecord.noteHead`), 「棒は「自分で作った割合」です。AI が書いた物は、自分が直しても「AI が書いて自分が直した」として残ります。」 (`aiRecord.foot`), 「AI の使い方の申告も書く」 (`export.aiNote`). | builder:2026-12-02 |
+| Words of the note (to ask; made in Rust, `crates/meloet-core/src/aihelp.rs`, English when the screen is) | 「AI の使い方（「{曲}」）」; 「meloet が、曲の中の記録から書きました。」; the roles 「作詞」「歌」「演奏」「制作」 with 「：」; 「AI は使っていません。」; 「歌詞はありません。」「歌はありません。」「ノートはありません。」; 「AI の助けを使いました（…）。」 with, joined by 「、」: 「歌詞 {n} 行のうち」「歌のクリップ {n} 個のうち」「ノート {n} 個のうち」, 「AI が書いた行 {n}」「AI が書いて人が直した行 {n}」「人が書いて AI が直した行 {n}」, 「AI が入れたクリップ {n}」「AI が入れて人が直したクリップ {n}」「人が録って AI が直したクリップ {n}」, 「AI が書いた音 {n}」「AI が書いて人が直した音 {n}」「人が作って AI が直した音 {n}」, 「AI が決めた値 {n}」「AI が決めて人が直した値 {n}」「AI が入れたエフェクト {n}」「AI が書いたオートメーション {n}」; 「「AI」は AI リンクから入った変更、「人」は画面と鍵盤からの変更です。」. The files: 「{書き出したファイルの名前}（AI の使い方）.txt」 / "{name} (AI use).txt", 「AI の使い方.txt」 / "AI use.txt". | builder:2026-12-02 |
+| Looks | The frame, the rows and the choice mark are the dialogs'; the bar is space.1 high, gray.5 with the person's share in accent; the note is a gray.2 box with a gray.6 line. Nothing new. | the developers' decision |
+| Not done | The split into recorded and hand-written notes; marks on control points, markers, chords and plugin values; a row for each mark in the history band (the history knows who made each step, the band does not show it); keeping 「ピアノロールに印を出す」 and 「AI の使い方の申告も書く」 across starts; a tag in the audio file (C2PA, ID3); the DDEX or Spotify field names; the status line does not name the box as a dialog in front; not tried in the real app. | — |
+
+
+
+### X7 The pack and the sounding insurance
+
+The card: 「曲、音のファイル、SF2、プラグインの状態を 1 つのフォルダ（または 1 つのファイル）にまとめる。その時、プラグインのトラックはそれぞれ音にした物も一緒に入れる。別の PC や 5 年後に開いて、プラグインがない・版が違って音が変わった時は、「入っていた音で鳴らす」を選べる。」 Nothing of it is in the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| A folder or a file | A folder: the song opens from it as any song, and nothing new reads or writes an archive (no new dependency). | the developers' decision (to ask) |
+| Where it lives | A fifth choice of 「範囲」 in the export dialog, as 「ほかのソフトへ渡す」 (X4): the check renders the audio of the plugin tracks, and the place, the question, the room and the run are the export's. | the developers' decision (to ask) |
+| 「プラグインのトラックはそれぞれ音にした物」 | The baked sound of M7 (the notes through the sound and the slots, not the strip, the sends or the master), of every keys track that has a plugin as its sound or in a slot and a clip; wav of 32-bit floats at the rate the sound runs at, from the first clip of those tracks, until silent. Vocal tracks, plugins on the returns and on the master, and tracks with an effect that listens to another track get none. | the developers' decision (to ask) |
+| The plugins' settings | As they are now (asked of the plugins when the dialog opens, as a save asks them), in the song file and in the audio alike. The song in meloet is not changed by it. | the developers' decision (after asking Fable) |
+| 「プラグインがない」 | The track sounds from the audio of the folder by itself, in the place of the sine wave, and its ❄ shows it as M7's stand-in does; a press freezes it with that audio. | the lead's request; the developers' decision |
+| 「版が違って音が変わった時は、「入っていた音で鳴らす」を選べる」 | The ❄ of such a track freezes it with the audio of the folder without asking the plugin (its tip says so). meloet cannot tell that a plugin sounds otherwise, so the choice is the person's. | the developers' decision (to ask) |
+| When the audio stops being the track's | When anything it was made of changes (as for M7's baked sounds): the track then sounds as one whose plugin is missing. | the developers' decision |
+| SF2 and SFZ files | Added to this PC's meloet when the song is opened, as if the person added them, when this PC has none of that name. | the developers' decision (to ask) |
+| Saves | A save keeps the audio that came in the folder, so the song stays packed after it is changed elsewhere; a new pack makes it again. | the developers' decision |
+| Wording (to ask) | 「箱に詰める…」 (`menu.pack`), 「箱に詰める」 (`export.rangePack`), 「曲と、音のファイル {audio} つ、SF2 と SFZ {sounds} つ、プラグインのトラック {baked} 本を音にしたものを、1 つの新しいフォルダにまとめます。プラグインのない PC では、そのトラックはこの音で鳴ります。」 (`export.packWhat`), 「{count} 本のトラックは音にできないので、プラグインがない PC では鳴りません（ほかのトラックの音で動くエフェクトがあるか、プラグインが止まっています）。」 (`export.packUnbaked`), 「プラグインが見つからないので、入っていた音で鳴らしています ・ 押すとこの音でフリーズします」 (`freeze.tip.standInMissing`), 「フリーズ ・ 入っていた音で鳴らして、プラグインを止めます」 (`freeze.tip.offPacked`), 「プラグインが見つからないので、{count} 本を入っていた音で鳴らしています」 (`msg.stoodInMissing`). | builder:2026-12-02 |
+| Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/pack.rs`, English when the screen is) | The folder 「{曲}（箱詰め）」 / "{song} (packed)"; the song file as a first save names it; 「音」 (the song's audio folder, as always); 「{トラック}（箱詰め）.wav」 / "{track} (packed).wav"; 「SF2」, 「SFZ/{file}/…」; 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, and that the SF2 and SFZ files are added when the song is opened). | builder:2026-12-02 |
+| Looks | The lines under the range are wrapping gray.8 lines, as X4's; the ❄ uses M7's stand-in outline. No new color or size. | the developers' decision |
+| Not done | An archive file; the export of a song whose plugin is missing still renders the sine wave (it does not use the audio of the folder); returns, the master and vocal tracks have no audio of their own in the pack; the reference track is not in it; an AI tool; not tried in the real app. | — |
+
+### Rendering tracks on several CPU cores (B-105)
+
+The owner's answers to B-105 (user:2026-12-02). Nothing of it is on the screen or in the mocks. How it is built: architecture 27-41.
+
+| What | Reading | Source |
+|---|---|---|
+| On or off | On by default ("auto"): the workers take part only while the tracks' work is over 25 % of a block, and stop after 1 s under 15 %. | user:2026-12-02 (B-105 1) |
+| How many threads | Auto: physical cores − 2, at least 1, at most 8, the audio thread among them. | user:2026-12-02 (B-105 2) |
+| Where it is set | Only in the settings file (`render_threads`: auto, `off`, or a number); no part on the screen yet. | user:2026-12-02 (B-105 3) |
+| The settings file of 「設定を書き出す…」 | `render_threads` is left out: it belongs to this PC's CPU, as the output and the input do. | the developers' decision |
+| On the screen | No new display; the engine load is shown as before. When rtkit refuses a worker, it is only logged and fewer workers are used. | user:2026-12-02 (B-105 5, 10) |
+| The sound | Changes once, very slightly: each track is cut at its own points, so lane steps and once-per-call changes fall on other frames (event times do not move). After that, the sound is the same bit for bit with any number of workers. | user:2026-12-02 (B-105 6) |
+| Export | Uses workers too (the same sound, faster). | user:2026-12-02 (B-105 8) |
+
+### meloet's own title bar (B-106)
+
+The owner's answers to B-106 (user:2026-12-02): meloet draws its own title bar, in the menu bar's row. Nothing of it is in the spec or the mocks. How it is built: architecture 7, "Own title bar".
+
+| What | Reading | Source |
+|---|---|---|
+| The row | The menu bar's row is also the window's title bar: the names at the left as before (space.1 before them), the window's title in the middle of the empty part, the three buttons at the right end with no space after them. The row stays `size.menubar` high; the window has no other frame. | user:2026-12-02 (B-106 2) |
+| The title | 「<song name> — meloet」, with 「● 」 first while the song has unsaved changes (the same as 「変更あり」 in the transport); a song never saved and not changed has no mark. The name is the one the transport shows (「はじめての曲」 for a new song). A long name is cut with 「…」 before the buttons. The window's own title (task bar, Alt+Tab) is the same text. The song's name also stays in the transport. | user:2026-12-02 (B-106 3) |
+| Looks | Only the menu bar's colours and sizes: the title in gray.9; each button 2 × `size.menubar` wide and the row high, with a 10 px line icon (`part.button.icon`; one hair line in the text colour, as the window mark) — a line, a square, two squares while maximized, a cross; hover and press: background gray.4 and icon gray.10, as an open name. 「閉じる」 has no red. | the developers' reading of user:2026-12-02 |
+| Words | 「最小化」「最大化」「閉じる」, and 「元に戻す」 in place of 「最大化」 while maximized: each button's name for screen readers and its tip (shown after 0.6 s, as other tips). | user:2026-12-02 (B-106) |
+| Moving | A press on the empty part moves the window (the desktop moves it while the button is held); the second press of a double press maximizes it or puts it back. The names, the buttons, other mouse buttons and a third press do not. A press there closes an open menu, as a press outside does. | user:2026-12-02 (B-106); the developers' reading |
+| Resizing | At the window's own edges, 5 px inside, as Tauri gives every window without a frame; not while maximized. Nothing on the page. | the developers' decision |
+| Keys | The three buttons are not in the Tab order, so F10, the arrows, Esc and Tab work as before; the desktop's own window keys stay as they are. | the developers' reading |
+| Closing | 「閉じる」 is the desktop's close: unsaved changes are asked about as before. | user:2026-12-02 (B-106) |
+| Cannot connect | The screen shown when the page cannot reach the core has the same row at its top: the title 「meloet」 (no song), no menu names, the three buttons. Its 「閉じる」 ends meloet at once (there is no song on the screen to ask about). | user:2026-12-02 (B-106 4); the developers' reading |
+| Not done | The desktop's double-press setting (always maximize); right press for the window menu. | — |

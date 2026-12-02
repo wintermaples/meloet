@@ -67,6 +67,8 @@ pub(super) fn audio_clip_view(
         },
         source_tempo,
         takes: Vec::new(),
+        warp: super::warp::markers_view(take),
+        level: super::level::level_view(&clip.level),
     })
 }
 
@@ -423,7 +425,7 @@ impl Play {
     pub fn vocals_not_started(&mut self) -> Option<bool> {
         let rec = self.rec.as_mut().filter(|r| !r.vocal.tracks.is_empty())?;
         rec.vocal.tracks.clear();
-        Some(rec.track.is_some())
+        Some(rec.track.is_some() || !rec.also.is_empty())
     }
 
     /// The disk writer stopped and says what it wrote: a recording that waited for it goes
@@ -668,6 +670,7 @@ mod tests {
                 frames: 400_000,
                 sync,
                 fixes: Vec::new(),
+                warp: Vec::new(),
             }),
             offset: -1_920,
         };
@@ -679,6 +682,7 @@ mod tests {
             takes: ClipTakes::Vocal { takes, shape },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         };
         let shape = AudioShape {
             fade_in: 240,
@@ -722,6 +726,8 @@ mod tests {
                 },
                 source_tempo: None,
                 takes: Vec::new(),
+                warp: Vec::new(),
+                level: Vec::new(),
             }
         );
         let sync = Some(SourceTempo {

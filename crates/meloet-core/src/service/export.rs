@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use meloet_model::{Doc, InstrumentRef};
 
 use super::{Input, Msg, ShellRequest, Worker};
-use crate::export::job::{self, JobHandle, LiveState, Setup};
-use crate::export::{ExportAsk, ExportJob, ExportNews, ExportTarget};
+use crate::export::job::{self, Finish, JobHandle, LiveState, Setup};
+use crate::export::{ExportAsk, ExportJob, ExportNews};
 use crate::instruments::Samples;
 use meloet_protocol::ExportFailure;
 
@@ -29,7 +29,7 @@ type Teller = Option<mpsc::Sender<ExportNews>>;
 struct Waiting {
     job: Box<ExportJob>,
     since: Instant,
-    target: Option<ExportTarget>,
+    target: Option<Finish>,
     tell: Teller,
 }
 
@@ -105,11 +105,26 @@ impl Worker {
                 None
             }
             ExportAsk::Finish { job, target } => {
-                if let Some(handle) = self.exports.jobs.iter().find(|j| j.id == job) {
-                    handle.finish(target);
-                } else if let Some(w) = self.exports.waiting.iter_mut().find(|w| w.job.id == job) {
-                    w.target = Some(target);
-                }
+                self.export_finish(job, Finish::Files(target));
+                None
+            }
+            ExportAsk::FinishInFolder { job, target, out } => {
+                self.export_finish(job, Finish::Folder(target, out));
+                None
+            }
+            ExportAsk::FinishPack { job, target, pack } => {
+                let store = &self.audio_store;
+                let sf2 = &self.audio.sf2;
+                let audio = |name: &str| store.find(name);
+                let sf2_path = |file: &str| sf2.path_of(file);
+                let sfz_folder = |file: &str| sf2.sfz_folder_of(file);
+                let find = crate::export::pack::Finding {
+                    audio: &audio,
+                    sf2: &sf2_path,
+                    sfz: &sfz_folder,
+                };
+                let out = crate::export::pack::folder_out(*pack, &find);
+                self.export_finish(job, Finish::Folder(target, Box::new(out)));
                 None
             }
             ExportAsk::PickPlace {
@@ -136,10 +151,24 @@ impl Worker {
             }
             ExportAsk::Remove { files } => {
                 for file in files {
-                    let _ = std::fs::remove_file(file);
+                    // A folder goes only when it is empty; a link was never written by an
+                    // export, so it stays.
+                    let _ = match std::fs::symlink_metadata(&file) {
+                        Ok(m) if m.is_dir() => std::fs::remove_dir(&file),
+                        Ok(m) if m.is_file() => std::fs::remove_file(&file),
+                        _ => Ok(()),
+                    };
                 }
                 None
             }
+        }
+    }
+
+    fn export_finish(&mut self, job: u64, finish: Finish) {
+        if let Some(handle) = self.exports.jobs.iter().find(|j| j.id == job) {
+            handle.finish(finish);
+        } else if let Some(w) = self.exports.waiting.iter_mut().find(|w| w.job.id == job) {
+            w.target = Some(finish);
         }
     }
 
@@ -212,7 +241,13 @@ impl Worker {
             let samples = match &track.instrument {
                 InstrumentRef::Builtin(b) => self.audio.sounds.samples(*b),
                 InstrumentRef::Sf2(preset) => self.audio.sf2.samples(preset),
-                InstrumentRef::Plugin(_) => continue,
+                // Nothing of an outside device is in an export (`instruments::make`).
+                InstrumentRef::Plugin(_) | InstrumentRef::Outside(_) => continue,
+                InstrumentRef::Sampler(sound) => match &self.audio.samplers {
+                    Some(samplers) => samplers.samples(sound),
+                    None => Samples::NotInstalled,
+                },
+                InstrumentRef::Sfz(sfz) => self.audio.sf2.samples_sfz(sfz),
             };
             read &= !matches!(samples, Samples::NotRead);
             all.push((track.instrument.clone(), samples));
@@ -237,7 +272,8 @@ impl Worker {
             .unwrap_or(USUAL_BLOCK);
         // What the plugins that play say of themselves now, as a save asks them.
         let mut states = None;
-        if let Some(side) = &self.plugins {
+        // A baked sound is the sound of the song as it is written (round 14 M7).
+        if let Some(side) = (self.plugins.as_ref()).filter(|_| !crate::state::is_bake_job(job.id)) {
             let (tx, rx) = mpsc::channel::<LiveState>();
             for (place, ticket) in self.model.plugin_tickets() {
                 if let Some((id, _)) = side.ids.get(&ticket) {

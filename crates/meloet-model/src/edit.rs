@@ -64,6 +64,22 @@ pub enum EditError {
     NoSuchFolder,
     /// The song has [`crate::folders::MAX_FOLDERS`] folders already.
     TooManyFolders,
+    // round 14 E2
+    /// A curve on a lane of steps.
+    BadCurve,
+    /// A shape that cannot be put in: see [`crate::automation::insert_shape`].
+    BadShape,
+    // round 14 M1
+    /// No return of that letter.
+    NoSuchReturn,
+    /// The song has [`crate::mixer::MAX_RETURNS`] returns already.
+    TooManyReturns,
+    /// The bus of a folder would get its own sound back.
+    OutputLoop,
+    // round 14 E4
+    /// A sound of the song's audio whose piece or form cannot be played
+    /// ([`crate::sampler::SamplerRef::is_valid`]).
+    BadSampler,
 }
 
 /// No clip ends after this, so that every song position of a take fits in an `i64`.
@@ -236,6 +252,7 @@ fn add_recording_cut(
         takes: ClipTakes::Keys(merged),
         active: first_new + active,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let at = clips.partition_point(|c| c.start < clip.start);
     clips.insert(at, clip);
@@ -637,7 +654,7 @@ pub fn set_vocal_input(doc: &Doc, track: TrackId, input: VocalInput) -> Result<E
     }
 }
 
-fn add_track_of(
+pub(crate) fn add_track_of(
     doc: &Doc,
     below: Option<TrackId>,
     kind: TrackKind,
@@ -663,13 +680,15 @@ fn add_track_of(
     doc.tracks.insert(
         at,
         Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             id,
             name,
             color: TrackColor::for_index(at),
             kind,
             sends: match kind {
                 TrackKind::Keys => mixer::new_track_sends(&instrument),
-                TrackKind::Vocal { .. } => [mixer::Gain::SILENT; 2],
+                TrackKind::Vocal { .. } => mixer::NO_SENDS,
             },
             instrument,
             channel: Channel::default(),

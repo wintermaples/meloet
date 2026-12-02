@@ -24,6 +24,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
                     length: 30 + i % 5,
                     key: base + (i % 24) as u8,
                     velocity: 1 + (i % 127) as u8,
+                    made: meloet_model::Made::Person,
                 })
                 .collect(),
             controls: vec![
@@ -64,6 +65,7 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
             ),
             active,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     };
     let mut doc = Doc::new_default();
@@ -96,13 +98,14 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
         id: MarkerId(4),
         tick: 6 * Q,
         name: "サビ".into(),
+        color: None,
     }]);
     doc.loop_range = TickRange::new(16 * Q, 32 * Q);
     doc.next_id = 8;
     let mut track = (*doc.tracks[0]).clone();
     track.channel.gain = Gain::from_db(-3.5);
     track.channel.pan = Pan::new(-20);
-    track.sends = [Gain::from_db(-15.0), Gain::from_db(-18.0)];
+    track.sends = mixer::sends_ab(Gain::from_db(-15.0), Gain::from_db(-18.0));
     let mut compressor = Insert::new(NO_INSERT_ID, EffectKind::Compressor);
     compressor.set(effects::compressor::THRESHOLD, -24.5);
     let mut delay = Insert::new(NO_INSERT_ID, EffectKind::Delay);
@@ -148,6 +151,8 @@ fn rich_song(name: &str, notes_per_take: u64) -> Song {
         doc,
         session: Session {
             armed_vocals: std::collections::BTreeSet::new(),
+            keys_in: meloet_model::KeysIn::default(),
+            baked: Vec::new(),
             last_keys: None,
             monitored: std::collections::BTreeSet::new(),
             play_target: Some(TrackId(1)),
@@ -341,7 +346,7 @@ fn with_mute_sets(song: &Song) -> Song {
     let doc = meloet_model::edit::toggle_mute(&doc, TrackId(1))
         .unwrap()
         .doc;
-    let doc = mixer::toggle_return_mute(&doc, Bus::B).doc;
+    let doc = mixer::toggle_return_mute(&doc, Bus::B).unwrap().doc;
     let doc = mute_sets::save_mute_set(&doc, &BTreeSet::new(), "クール", false)
         .unwrap()
         .doc;
@@ -387,7 +392,7 @@ fn mute_sets_come_back_and_a_song_without_them_is_written_as_before() {
         session: plain.session.clone(),
     };
     let none = Song {
-        doc: mixer::toggle_return_mute(&none.doc, Bus::B).doc,
+        doc: mixer::toggle_return_mute(&none.doc, Bus::B).unwrap().doc,
         ..none
     };
     assert_eq!(encode(&none), bytes);
@@ -558,9 +563,9 @@ fn newer_older_and_broken_files_do_not_read() {
     }
     assert!(matches!(
         decode(b"{\"format\": \"meloet-song\", \"vers"),
-        Err(ReadError::Broken)
+        Err(ReadError::Broken(_))
     ));
-    assert!(matches!(decode(b""), Err(ReadError::Broken)));
+    assert!(matches!(decode(b""), Err(ReadError::Broken(_))));
     let broken: [&dyn Fn(&mut serde_json::Value); 8] = [
         &|v| v["format"] = "other".into(),
         &|v| v["song"]["tempo"] = 1.into(),
@@ -572,7 +577,7 @@ fn newer_older_and_broken_files_do_not_read() {
         &|v| v["takes"][0]["notes"][0] = serde_json::json!([0, 0, 40, 1]),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(with(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(with(*f), Err(ReadError::Broken(_))), "case {i}");
     }
 }
 
@@ -594,7 +599,7 @@ fn ticks_past_max_tick_do_not_read() {
         &|v| v["song"]["loop"]["end"] = (MAX_TICK + 1).into(),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(with(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(with(*f), Err(ReadError::Broken(_))), "case {i}");
     }
     let song = with(&|v| {
         v["takes"][0]["notes"][0] = serde_json::json!([0, MAX_TICK, 60, 100]);
@@ -836,6 +841,7 @@ fn quantized_song() -> Song {
                 key: 60,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new().into(),
@@ -851,6 +857,7 @@ fn quantized_song() -> Song {
                 key: 60,
                 velocity: 90,
                 from: OriginIndex::new(1),
+                made: meloet_model::Made::Person,
             },
             Note {
                 start: Q,
@@ -858,6 +865,7 @@ fn quantized_song() -> Song {
                 key: 62,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             },
         ]
         .into(),
@@ -945,7 +953,7 @@ fn origins_that_cannot_be_do_not_read() {
         &|v| v["takes"][q]["origin"]["strength"] = 101.into(),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(with(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(with(*f), Err(ReadError::Broken(_))), "case {i}");
     }
 }
 
@@ -987,6 +995,7 @@ fn a_joined_quantized_clip_comes_back() {
                 key: 60,
                 velocity: 90,
                 from: None,
+                made: meloet_model::Made::Person,
             }],
             controls: Vec::new(),
         };
@@ -1118,7 +1127,7 @@ fn offsets_below_0_read_and_offsets_out_of_range_do_not() {
         *offset(&mut v) = bad;
         assert!(matches!(
             decode(&serde_json::to_vec(&v).unwrap()),
-            Err(ReadError::Broken)
+            Err(ReadError::Broken(_))
         ));
     }
 }
@@ -1145,7 +1154,7 @@ fn a_file_without_the_mixer_reads() {
     assert_eq!(t.channel.gain, Gain::from_db(-3.5), "the fader was there");
     assert_eq!(t.channel.pan, Pan::CENTER);
     assert_eq!(t.channel.inserts, Inserts::default());
-    assert_eq!(t.sends, [Gain::SILENT; 2]);
+    assert_eq!(t.sends, meloet_model::NO_SENDS);
     assert_eq!(
         mixer_without_ids(&song.doc),
         mixer_without_ids(&Doc::new_default())
@@ -1158,7 +1167,7 @@ fn a_file_without_the_mixer_reads() {
         .remove("gainDb");
     assert!(matches!(
         decode(&serde_json::to_vec(&v).unwrap()),
-        Err(ReadError::Broken)
+        Err(ReadError::Broken(_))
     ));
 }
 
@@ -1309,7 +1318,7 @@ fn mixer_values_out_of_range_are_brought_into_range() {
     let t = &song.doc.tracks[0];
     assert_eq!(t.channel.gain.db(), Some(6.0));
     assert_eq!(t.channel.pan.get(), 100);
-    assert_eq!(t.sends, [Gain::SILENT, Gain::from_db(6.0)]);
+    assert_eq!(t.sends[..2], [Gain::SILENT, Gain::from_db(6.0)]);
     let compressor = t.channel.inserts[1].as_ref().unwrap();
     assert_eq!(compressor.value(effects::compressor::THRESHOLD), Some(0.0));
     assert_eq!(compressor.value(effects::compressor::RATIO), Some(20.0));
@@ -1324,7 +1333,7 @@ fn mixer_values_out_of_range_are_brought_into_range() {
     v["song"]["tracks"][0]["sends"] = "all".into();
     let song = read_json(&v);
     assert_eq!(song.doc.tracks[0].channel.pan, Pan::CENTER);
-    assert_eq!(song.doc.tracks[0].sends, [Gain::SILENT; 2]);
+    assert_eq!(song.doc.tracks[0].sends, meloet_model::NO_SENDS);
     // Written again, everything is in range and reads the same.
     assert_eq!(decode(&encode(&song)).unwrap(), song);
 }
@@ -1376,6 +1385,8 @@ fn added_song() -> Song {
         (22, "ドラム", InstrumentRef::Sf2(Arc::new(kit))),
     ] {
         doc.tracks.push(Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             kind: meloet_model::TrackKind::Keys,
             id: TrackId(id),
             name: name.into(),
@@ -1628,7 +1639,7 @@ fn plugins_and_presets_that_cannot_be_read_do_not_cost_the_song() {
     v["song"]["tracks"][0]["instrument"] = "grandPiano".into();
     assert!(matches!(
         decode(&serde_json::to_vec(&v).unwrap()),
-        Err(ReadError::Broken)
+        Err(ReadError::Broken(_))
     ));
 }
 
@@ -1936,7 +1947,7 @@ fn timelines_and_markers_that_cannot_be_do_not_read() {
     ];
     for (i, f) in broken.iter().enumerate() {
         assert!(
-            matches!(with(f.as_ref()), Err(ReadError::Broken)),
+            matches!(with(f.as_ref()), Err(ReadError::Broken(_))),
             "case {i}"
         );
     }
@@ -1966,7 +1977,7 @@ fn number_inserts(doc: &mut Doc) {
 }
 
 /// The returns and the master, leaving out which ids their inserts have.
-fn mixer_without_ids(doc: &Doc) -> ([Arc<Return>; 2], Arc<Channel>) {
+fn mixer_without_ids(doc: &Doc) -> (meloet_model::Returns, Arc<Channel>) {
     let mut doc = Doc {
         tracks: Vec::new(),
         ..doc.clone()
@@ -2033,6 +2044,6 @@ fn inserts_keep_their_ids_and_get_one_when_the_file_has_none() {
         &|s| set(s, PLACES[5], 4),
     ];
     for (i, f) in broken.iter().enumerate() {
-        assert!(matches!(read(*f), Err(ReadError::Broken)), "case {i}");
+        assert!(matches!(read(*f), Err(ReadError::Broken(_))), "case {i}");
     }
 }

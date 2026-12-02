@@ -1,11 +1,36 @@
 //! The interface every effect sits behind.
 
+use meloet_plugin::ipc::Transport;
+
 /// What the engine tells an effect about the block it is about to process.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectContext {
     /// Quarter notes per minute at the first frame of the block. An effect that follows the
     /// tempo (the delay) must take a change here without a click.
     pub tempo_bpm: f32,
+    /// Where the song is at the first frame of the block, for a plugin in another process.
+    pub transport: Transport,
+}
+
+impl EffectContext {
+    /// A block at `tempo_bpm`, with nothing told of where the song is.
+    pub const fn at_tempo(tempo_bpm: f32) -> EffectContext {
+        EffectContext {
+            tempo_bpm,
+            transport: Transport {
+                flags: 0,
+                meter_num: 0,
+                meter_den: 0,
+                tempo_bpm: 0.0,
+                position_quarters: 0.0,
+                bar_start_quarters: 0.0,
+                loop_start_quarters: 0.0,
+                loop_end_quarters: 0.0,
+                position_frames: 0,
+                bar: 0,
+            },
+        }
+    }
 }
 
 /// One effect in one slot (an insert, a return, the master).
@@ -64,6 +89,15 @@ pub trait Effect: Send {
     }
     /// A limiter: what the master's limiter holds down is read from these only (round 12, M2).
     fn is_limiter(&self) -> bool {
+        false
+    }
+    /// Fed silence, the effect gives silence and stays exactly as it is: `process` of a block
+    /// of zeros (or `process_keyed` with a silent key too) would change nothing in it. The
+    /// engine then leaves it out while its sound is silent (docs/architecture.md 27-1), so it
+    /// must not say so while anything in it still moves (a tail, an envelope, a glide, a
+    /// phase). Read on the audio thread. An effect that cannot tell says `false` and always
+    /// runs.
+    fn resting(&self) -> bool {
         false
     }
     /// As `process`, for an effect that is to hear another sound than the one it works on to

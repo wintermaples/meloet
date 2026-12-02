@@ -48,6 +48,7 @@ fn take(origin: u64, length: u64) -> NewTake {
             length: 1,
             key: 60,
             velocity: 100,
+            made: crate::Made::Person,
         }],
         controls: Vec::new(),
     }
@@ -567,6 +568,7 @@ fn a_clip_written_or_grown_after_a_meter_change_takes_the_bars_there() {
         length: 100,
         key: 60,
         velocity: 100,
+        made: crate::Made::Person,
     };
     let range = |doc: &Doc, i: usize| {
         let c = &doc.tracks[0].clips[i];

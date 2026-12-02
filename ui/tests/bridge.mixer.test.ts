@@ -11,11 +11,11 @@ describe("protocol 14: fake scene (mixer)", () => {
   it("mixer is the song of mock F4-Mixer", () => {
     const s = scene("mixer");
     expect(s.song.tracks.map((t) => [t.number, t.name, t.instrument, t.gainDb, t.pan, t.sends, t.inserts[0]])).toEqual([
-      [1, "ピアノ", "grandPiano", 0, 0, [-15, null], null],
-      [2, "ベース", "fingerBass", 0, 0, [null, null], "compressor"],
-      [3, "ドラム", "studioKit", 0, 0, [-24, null], "compressor"],
-      [4, "パッド", "strings", -3, -20, [-15, null], "eq4"],
-      [5, "シンセ", "synthLead", 0, 20, [-15, -18], null],
+      [1, "ピアノ", "grandPiano", 0, 0, [-15, null, null, null, null, null, null, null], null],
+      [2, "ベース", "fingerBass", 0, 0, [null, null, null, null, null, null, null, null], "compressor"],
+      [3, "ドラム", "studioKit", 0, 0, [-24, null, null, null, null, null, null, null], "compressor"],
+      [4, "パッド", "strings", -3, -20, [-15, null, null, null, null, null, null, null], "eq4"],
+      [5, "シンセ", "synthLead", 0, 20, [-15, -18, null, null, null, null, null, null], null],
     ]);
     for (const t of s.song.tracks) {
       expect(t.inserts.length).toBe(INSERT_SLOTS);
@@ -52,7 +52,7 @@ describe("protocol 14: fake scene (mixer)", () => {
     const s = fakeState();
     expect(s.song.returns.map((r) => r.inserts[0])).toEqual(["reverb", "delay"]);
     expect(s.song.master.inserts[0]).toBe("limiter");
-    expect(s.song.tracks[0]!.sends).toEqual([-15, null]);
+    expect(s.song.tracks[0]!.sends.slice(0, 2)).toEqual([-15, null]);
     expect(s.params).toEqual({ selected: null, clips: null });
     expect(effectDefaults("limiter")).toEqual([-0.3, 0, 100]);
   });
@@ -62,7 +62,7 @@ describe("protocol 14: the effect table and its text", () => {
   const has = (key: string) => expect(key in texts, key).toBe(true);
 
   it("9 effects, and every parameter has a name", () => {
-    expect(EFFECT_KINDS).toEqual(["eq4", "compressor", "reverb", "delay", "chorus", "limiter", "gate", "deEsser", "saturation"]);
+    expect(EFFECT_KINDS).toEqual(["eq4", "compressor", "reverb", "delay", "chorus", "limiter", "gate", "deEsser", "saturation", "multiband", "dynamicEq"]);
     for (const kind of EFFECT_KINDS) {
       has(`effect.${kind}`);
       for (const p of EFFECT_PARAMS[kind]) {
@@ -105,7 +105,7 @@ describe("protocol 14: the fake's commit and sound-only preview", () => {
     expect(run(s, { type: "setGain", strip: track, db: -70, commit: true })!.song.tracks[0]!.gainDb).toBeNull();
     expect(run(s, { type: "setGain", strip: { kind: "master" }, db: 9, commit: true })!.song.master.gainDb).toBe(6);
     expect(run(s, { type: "setPan", strip: { kind: "return", bus: "b" }, pan: 150, commit: true })!.song.returns[1].pan).toBe(100);
-    expect(run(s, { type: "setSend", track: track.id, bus: "b", db: -18, commit: true })!.song.tracks[0]!.sends).toEqual([-15, -18]);
+    expect(run(s, { type: "setSend", track: track.id, bus: "b", db: -18, commit: true })!.song.tracks[0]!.sends.slice(0, 2)).toEqual([-15, -18]);
     expect(run(s, { type: "toggleReturnMute", bus: "a" })!.song.returns[0].muted).toBe(true);
     const insert = builtinOf(s.params)!.insert;
     const set = (value: number, commit: boolean) => builtinOf(run(s, { type: "setParam", insert, effect: "reverb", param: 0, value, commit })!.params)!.values[0];

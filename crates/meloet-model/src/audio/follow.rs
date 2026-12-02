@@ -210,6 +210,16 @@ impl FileClock {
         self.first_frame + seconds * self.sample_rate
     }
 
+    /// The tick of the song at which frame `frame` of the file sounds: `frame_at` the other
+    /// way round.
+    pub fn tick_at(&self, song: &TempoMap, frame: f64) -> f64 {
+        let seconds = (frame - self.first_frame) / self.sample_rate;
+        match &self.source {
+            Some(source) => self.zero + source.tick_at(seconds),
+            None => song.tick_at(song.seconds_at(self.zero) + seconds),
+        }
+    }
+
     /// How much faster than recorded the audio plays at `tick`: the song's tempo there over
     /// the take's ("×1.25"). `None` for a clip that does not follow.
     pub fn ratio_at(&self, song: &TempoMap, tick: f64) -> Option<f64> {

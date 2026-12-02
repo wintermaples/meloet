@@ -90,6 +90,10 @@ fn library(files: &[(&str, &[(u16, u8)])], keys: &[&str]) -> LibraryView {
         opened_sf2: None,
         pack_missing: false,
         favorites: Default::default(),
+        templates: Default::default(),
+        sfz: Vec::new(),
+        opened_sfz: None,
+        macros: Default::default(),
     }
 }
 
@@ -208,7 +212,7 @@ fn why_a_track_sounds_as_the_sine_wave() {
 fn the_song_s_sounds_and_slots_as_the_screen_names_them() {
     let doc = song();
     let views: Vec<SoundView> = (doc.tracks.iter())
-        .map(|t| sound_view(&t.instrument, PluginState::Loading))
+        .map(|t| sound_view(&t.instrument, PluginState::Loading, &[]))
         .collect();
     assert_eq!(
         views[..2],

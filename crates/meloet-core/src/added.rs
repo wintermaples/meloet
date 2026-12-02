@@ -7,8 +7,9 @@ use meloet_model::{BuiltinInstrument, Doc, Insert, Inserts, InstrumentRef, Plugi
 use meloet_plugin::PluginKey;
 use meloet_protocol::{
     EffectKind, EffectRef, GmFamily, INSERT_SLOTS, InsertEffectView, InsertView, LibraryView,
-    MissingView, PluginFormat, PluginRole, PluginState, PluginView, SlotsView, SoundName, SoundRef,
-    SoundView, StandIn,
+    MissingView, PluginFormat, PluginRole, PluginState, PluginView, SamplerFormView,
+    SamplerKeysView, SamplerLayout, SamplerView, SlotsView, SoundName, SoundRef, SoundView,
+    StandIn,
 };
 
 use crate::instruments;
@@ -21,7 +22,11 @@ use crate::plugins::shown_path;
 pub(crate) fn builtin_or_sine(instrument: &InstrumentRef) -> BuiltinInstrument {
     match instrument {
         InstrumentRef::Builtin(b) => *b,
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) => BuiltinInstrument::Sine,
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => BuiltinInstrument::Sine,
     }
 }
 
@@ -66,8 +71,13 @@ pub(crate) fn plugin_view(plugin: &PluginRef, state: PluginState) -> PluginView 
     }
 }
 
-/// `plugin`: how the plugin is, when the instrument is one.
-pub(crate) fn sound_view(instrument: &InstrumentRef, plugin: PluginState) -> SoundView {
+/// `plugin`: how the plugin is, when the instrument is one. `ports`: the ports of the PC's
+/// MIDI there are now, for an outside device.
+pub(crate) fn sound_view(
+    instrument: &InstrumentRef,
+    plugin: PluginState,
+    ports: &[meloet_midi::OutPort],
+) -> SoundView {
     match instrument {
         InstrumentRef::Builtin(b) => SoundView::Builtin {
             instrument: instruments::kind_of(*b),
@@ -79,6 +89,60 @@ pub(crate) fn sound_view(instrument: &InstrumentRef, plugin: PluginState) -> Sou
             program: s.program,
             name: s.name.to_string(),
             family: family(s.family()),
+        },
+        InstrumentRef::Sampler(s) => SoundView::Sampler(sampler_view(s)),
+        InstrumentRef::Sfz(s) => SoundView::Sfz {
+            file: s.file.to_string(),
+            name: s.name.to_string(),
+            kit: s.kit,
+        },
+        InstrumentRef::Outside(o) => SoundView::Outside(outside_view(o, ports)),
+    }
+}
+
+/// An outside device as the screen has it (round 14, X2): the port's name while it is there.
+pub(crate) fn outside_view(
+    o: &meloet_model::OutsideRef,
+    ports: &[meloet_midi::OutPort],
+) -> meloet_protocol::OutsideView {
+    let port = ports.iter().find(|p| *p.id == *o.port);
+    meloet_protocol::OutsideView {
+        port: o.port.to_string(),
+        name: port.map_or_else(|| o.name.to_string(), |p| p.name.clone()),
+        channel: o.channel,
+        early_ms: o.early_ms,
+        connected: port.is_some(),
+    }
+}
+
+/// A sound of the song's audio as the screen has it (round 14, E4).
+pub(crate) fn sampler_view(s: &meloet_model::SamplerRef) -> SamplerView {
+    use meloet_model::{SamplerForm, SliceBy};
+    SamplerView {
+        id: s.id.0,
+        name: s.name.to_string(),
+        audio: s.audio.id.0,
+        frames: s.frames,
+        sample_rate: s.audio.sample_rate,
+        channels: s.audio.channels,
+        form: match &s.form {
+            SamplerForm::Keys(k) => SamplerFormView::Keys(SamplerKeysView {
+                start: k.start,
+                end: k.end,
+                looped: k.looped.map(|(a, b)| [a, b]),
+                root: k.root,
+                attack_ms: k.attack_ms,
+                decay_ms: k.decay_ms,
+                sustain: k.sustain,
+                release_ms: k.release_ms,
+            }),
+            SamplerForm::Slices(c) => SamplerFormView::Slices {
+                by: match c.by {
+                    SliceBy::Onsets => SamplerLayout::Onsets,
+                    SliceBy::Beats => SamplerLayout::Beats,
+                },
+                cuts: c.cuts.to_vec(),
+            },
         },
     }
 }
@@ -96,6 +160,13 @@ pub(crate) fn sound_ref(instrument: &InstrumentRef) -> SoundRef {
             bank: s.bank,
             program: s.program,
         },
+        InstrumentRef::Sampler(s) => SoundRef::Sampler { id: s.id.0 },
+        InstrumentRef::Sfz(s) => SoundRef::Sfz {
+            file: s.file.to_string(),
+        },
+        InstrumentRef::Outside(o) => SoundRef::Outside {
+            port: o.port.to_string(),
+        },
     }
 }
 
@@ -110,6 +181,16 @@ pub(crate) fn sound_name(instrument: &InstrumentRef) -> SoundName {
         InstrumentRef::Sf2(s) => SoundName::Sf2 {
             name: s.name.to_string(),
             file: s.file.to_string(),
+        },
+        InstrumentRef::Sampler(s) => SoundName::Sampler {
+            name: s.name.to_string(),
+        },
+        InstrumentRef::Sfz(s) => SoundName::Sfz {
+            name: s.name.to_string(),
+            file: s.file.to_string(),
+        },
+        InstrumentRef::Outside(o) => SoundName::Outside {
+            name: o.name.to_string(),
         },
     }
 }
@@ -190,15 +271,23 @@ pub(crate) fn stand_in(
         InstrumentRef::Plugin(p) => {
             (!has_plugin(library, &p.key)).then_some(StandIn::PluginMissing)
         }
+        // A file of the song that is not found is told of with the song's audio files; a
+        // device that is not plugged in, on the track's own name.
+        InstrumentRef::Sampler(_) | InstrumentRef::Outside(_) => None,
+        InstrumentRef::Sfz(s) => {
+            let there = library.sfz.iter().any(|f| *f.file == *s.file);
+            (!there).then_some(StandIn::SfzMissing)
+        }
     }
 }
 
 /// What the song uses and the library does not have: SF2 files by their names first, in the
 /// order of the tracks, then plugins, instruments before the effects of the same track, the
-/// returns and the master last. Each once. An SF2 file that is there but lacks a preset the
-/// song uses is not one of these: the file is found.
+/// returns and the master, then SFZ files. Each once. An SF2 file that is there but lacks a
+/// preset the song uses is not one of these: the file is found.
 pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> Vec<MissingView> {
     let mut files: Vec<(String, u32)> = Vec::new();
+    let mut sfz: Vec<(String, u32)> = Vec::new();
     let mut plugins: Vec<MissingView> = Vec::new();
     let mut plugin = |p: &PluginRef, role: PluginRole| {
         let known =
@@ -222,12 +311,17 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
     };
     for t in &doc.tracks {
         match &t.instrument {
-            InstrumentRef::Builtin(_) => {}
+            InstrumentRef::Builtin(_) | InstrumentRef::Sampler(_) | InstrumentRef::Outside(_) => {}
             InstrumentRef::Plugin(p) => plugin(p, PluginRole::Instrument),
             InstrumentRef::Sf2(s) if library.sf2.iter().any(|f| *f.file == *s.file) => {}
             InstrumentRef::Sf2(s) => match files.iter_mut().find(|(file, _)| *file == *s.file) {
                 Some((_, tracks)) => *tracks += 1,
                 None => files.push((s.file.to_string(), 1)),
+            },
+            InstrumentRef::Sfz(s) if library.sfz.iter().any(|f| *f.file == *s.file) => {}
+            InstrumentRef::Sfz(s) => match sfz.iter_mut().find(|(file, _)| *file == *s.file) {
+                Some((_, tracks)) => *tracks += 1,
+                None => sfz.push((s.file.to_string(), 1)),
             },
         }
         effects(&t.channel.inserts, &mut plugin);
@@ -239,6 +333,10 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
     (files.into_iter())
         .map(|(file, tracks)| MissingView::Sf2 { file, tracks })
         .chain(plugins)
+        .chain(
+            sfz.into_iter()
+                .map(|(file, tracks)| MissingView::Sfz { file, tracks }),
+        )
         .collect()
 }
 

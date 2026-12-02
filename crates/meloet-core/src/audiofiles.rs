@@ -624,4 +624,4 @@ pub fn looks_like_audio(path: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

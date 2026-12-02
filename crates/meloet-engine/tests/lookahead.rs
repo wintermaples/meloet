@@ -8,8 +8,8 @@ mod common;
 
 use meloet_engine::{
     BlockTiming, ClickSound, Effect, EffectContext, Engine, EngineCommand, EngineConfig,
-    EngineParts, HeardPosition, Instrument, InstrumentEvent, MidiIn, MixStrip, PluginBlock,
-    RecentAt, Recorded, Sequence, SequenceEvent, TrackSet, TransportState,
+    EngineParts, HeardPosition, Instrument, InstrumentEvent, MidiIn, MixStrip, RecentAt, Recorded,
+    Sequence, SequenceEvent, TrackSet, TransportState,
 };
 use meloet_plugin::ipc::Transport;
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -195,7 +195,11 @@ impl Rig {
 
     fn key(&mut self, t_us: f64, event: InstrumentEvent) {
         let t_us = t_us.round() as u64;
-        self.keys.push(MidiIn { event, t_us });
+        self.keys.push(MidiIn {
+            event,
+            t_us,
+            source: 0,
+        });
         self.keys.sort_by_key(|k| k.t_us);
     }
 
@@ -337,6 +341,7 @@ fn keys_played_by_hand_are_not_sent_early() {
         let key = MidiIn {
             event: on(60),
             t_us: 1_000_000 + rig.frames * 1_000_000 / RATE,
+            source: 0,
         };
         rig.parts.midi_in.push(key).expect("midi ring full");
         rig.run(20);
@@ -374,8 +379,14 @@ fn a_lookahead_that_changes_while_playing_loses_and_doubles_nothing() {
 #[test]
 fn plugins_are_told_where_the_song_is() {
     let mut rig = Rig::new();
+    let (tx, mut heard) = RingBuffer::new(1 << 12);
+    rig.instrument(0, Box::new(Hears { tx }));
     rig.run(2);
-    let told = |rig: &Rig| rig.parts.handle.plugin_block().transport();
+    // What the last stretch rendered was told.
+    let mut told = |_: &Rig| {
+        let all = std::iter::from_fn(|| heard.pop().ok());
+        all.last().expect("a stretch was rendered")
+    };
     let stopped = told(&rig);
     assert_eq!(stopped.flags, 0);
     assert_eq!((stopped.meter_num, stopped.meter_den), (4, 4));
@@ -412,17 +423,34 @@ fn plugins_are_told_where_the_song_is() {
     assert_eq!(common::audio_block_counts(), (0, 0));
 }
 
-/// Stands for a plugin effect: where the song is, as its block is told when it runs.
+/// Stands for a plugin instrument: writes down what it is told of the song.
+struct Hears {
+    tx: Producer<Transport>,
+}
+
+impl Instrument for Hears {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn event(&mut self, _ev: InstrumentEvent) {}
+    fn told(&mut self, transport: &Transport) {
+        self.tx.push(*transport).expect("ring full");
+    }
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        left.fill(0.0);
+        right.fill(0.0);
+    }
+    fn reset(&mut self) {}
+}
+
+/// Stands for a plugin effect: where the song is, as it is told when it runs.
 struct Told {
-    block: Arc<PluginBlock>,
     position_frames: Arc<AtomicI64>,
 }
 
 impl Effect for Told {
     fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
     fn set_param(&mut self, _index: u32, _value: f32) {}
-    fn process(&mut self, _left: &mut [f32], _right: &mut [f32], _ctx: &EffectContext) {
-        let told = self.block.transport().position_frames;
+    fn process(&mut self, _left: &mut [f32], _right: &mut [f32], ctx: &EffectContext) {
+        let told = ctx.transport.position_frames;
         self.position_frames.store(told, Relaxed);
     }
     fn reset(&mut self) {}
@@ -439,14 +467,12 @@ fn plugins_on_the_returns_and_the_master_are_told_the_head_of_the_piece() {
         .map(|n| (n * 8 + 4, if n % 2 == 0 { on(60) } else { off(60) }))
         .collect();
     rig.sequence(0, &keys);
-    let block = rig.parts.handle.plugin_block().clone();
     let told: [Arc<AtomicI64>; 2] = Default::default();
     for (strip, position_frames) in [
         (MixStrip::Return(0), &told[0]),
         (MixStrip::Master, &told[1]),
     ] {
         let effect = Told {
-            block: block.clone(),
             position_frames: position_frames.clone(),
         };
         let set = rig

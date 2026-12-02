@@ -37,6 +37,7 @@ fn side() -> Side {
         sample_rate: 48_000,
         max_frames: 256,
         max_tracks: 2,
+        ..EngineConfig::default()
     });
     Side { hosts, news, parts }
 }

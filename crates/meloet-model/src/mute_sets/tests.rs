@@ -45,7 +45,7 @@ fn a_set_keeps_the_mutes_the_returns_and_the_solo() {
         panic!("three tracks")
     };
     let doc = mute(&mute(&doc, t2), t3);
-    let doc = toggle_return_mute(&doc, Bus::B).doc;
+    let doc = toggle_return_mute(&doc, Bus::B).unwrap().doc;
     let soloed = BTreeSet::from([T1]);
     let e = save_mute_set(&doc, &soloed, "  爽快セット ", false).unwrap();
     assert_eq!(e.step, StepKind::SaveMuteSet { index: 0 });
@@ -104,7 +104,9 @@ fn a_recall_mutes_as_the_set_says_and_gives_the_solo() {
     let fresh = save_mute_set(&mute(&doc, t2), &BTreeSet::from([t3]), "爽快", false)
         .unwrap()
         .doc;
-    let cool = toggle_return_mute(&mute(&mute(&mute(&fresh, t2), T1), t3), Bus::A).doc;
+    let cool = toggle_return_mute(&mute(&mute(&mute(&fresh, t2), T1), t3), Bus::A)
+        .unwrap()
+        .doc;
     let doc = save_mute_set(&cool, &none(), "クール", false).unwrap().doc;
 
     let r = recall_mute_set(&doc, &none(), "爽快").unwrap();
@@ -248,10 +250,7 @@ fn a_mute_lane_that_moves_the_mute_rests_when_the_recall_changes_it() {
     let mut doc = mute(&doc, t2);
     for t in [t2, t3] {
         doc = add_lane(&doc, t, AutoTarget::Mute, true).unwrap().0.doc;
-        let point = AutoPoint {
-            tick: 0,
-            value: 1.0,
-        };
+        let point = AutoPoint::new(0, 1.0);
         doc = put_points(&doc, t, AutoTarget::Mute, &[point])
             .unwrap()
             .0
@@ -353,7 +352,7 @@ fn a_set_is_now_when_a_recall_would_change_nothing() {
         ("a mute less", mute(&doc, t2), soloed.clone()),
         (
             "a return",
-            toggle_return_mute(&doc, Bus::A).doc,
+            toggle_return_mute(&doc, Bus::A).unwrap().doc,
             soloed.clone(),
         ),
         ("a soloed track deleted", deleted.clone(), none()),

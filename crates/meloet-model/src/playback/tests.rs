@@ -16,6 +16,7 @@ fn note(start: u64, length: u64, key: u8) -> Note {
         length,
         key,
         velocity: 80,
+        made: crate::Made::Person,
     }
 }
 
@@ -88,6 +89,7 @@ fn clip(start: u64, end: u64, offset: i64, take: Take) -> Clip {
         }]),
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     }
 }
 

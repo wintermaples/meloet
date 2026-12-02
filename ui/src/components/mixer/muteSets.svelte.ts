@@ -4,7 +4,7 @@
 
 import { MUTE_SET_NAME_MAX, MUTE_SETS_MAX, type AppState, type Command } from "../../bridge";
 import { songBusy } from "../../keys/attach";
-import { t } from "../../text";
+import { t, type TextKey } from "../../text";
 import type { MenuEntry } from "../menu/contextMenu.svelte";
 
 /** `draft` as a set keeps it (the spaces at its ends taken off), or null when it is no name (Rust: `mute_sets::name_of`). */
@@ -84,3 +84,26 @@ export function muteSetEntries(state: AppState, send: (c: Command) => void, at: 
     { kind: "row", label: "mixer.muteSetDelete", usable: !busy, run: none, sub: each((name) => send({ type: "deleteMuteSet", name })) },
   ];
 }
+
+/** What a name box (MuteSetBox.svelte) is for: its open state, what Enter does, and whether the thing renamed is still there. */
+export interface NameBoxUse {
+  box: { open: (MuteSetBoxKind & { at: MuteSetBoxAt }) | null };
+  close: () => boolean;
+  result: (state: AppState, box: MuteSetBoxKind, draft: string) => { command: Command | null; reading: string | null };
+  nameOf: (draft: string) => string | null;
+  has: (state: AppState, name: string) => boolean;
+  max: number;
+  label: TextKey;
+  test: string;
+}
+
+export const muteSetBoxUse: NameBoxUse = {
+  box: muteSetBox,
+  close: closeMuteSetBox,
+  result: muteSetBoxResult,
+  nameOf: muteSetName,
+  has: (state, name) => state.song.muteSets.some((s) => s.name === name),
+  max: MUTE_SET_NAME_MAX,
+  label: "mixer.muteSetName",
+  test: "mute-set-name",
+};

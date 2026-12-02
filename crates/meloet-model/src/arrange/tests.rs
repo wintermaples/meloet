@@ -17,6 +17,7 @@ fn note(start: u64, length: u64, key: u8) -> Note {
         length,
         key,
         velocity: 80,
+        made: crate::Made::Person,
     }
 }
 
@@ -38,13 +39,15 @@ fn record(doc: &Doc, track: TrackId, t: NewTake) -> (Doc, ClipId) {
 fn two_tracks() -> Doc {
     let mut doc = Doc::new_default();
     doc.tracks.push(Arc::new(Track {
+        output: None,
+        sends_pre: Default::default(),
         kind: crate::TrackKind::Keys,
         id: T2,
         name: "ベース".into(),
         color: TrackColor::for_index(1),
         instrument: InstrumentRef::SINE,
         channel: Default::default(),
-        sends: [crate::Gain::SILENT; 2],
+        sends: crate::NO_SENDS,
         muted: false,
         clips: Vec::new(),
         automation: Vec::new(),
@@ -1028,6 +1031,7 @@ fn an_audio_clip_repeats_with_its_takes_and_shape() {
                     frames: 96_000,
                     sync: None,
                     fixes: Vec::new(),
+                    warp: Vec::new(),
                 }),
                 offset: 0,
             }],
@@ -1035,6 +1039,7 @@ fn an_audio_clip_repeats_with_its_takes_and_shape() {
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     doc.tracks[1] = Arc::new(Track {
         kind: TrackKind::Vocal {

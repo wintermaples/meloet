@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use meloet_model::effects::EffectKind;
-use meloet_model::{ClipEdge, InsertId, MarkerId};
-use meloet_protocol::{Command, SendBus as ProtocolBus, StripRef};
+use meloet_model::{Bus, ClipEdge, InsertId, MarkerId};
+use meloet_protocol::{Command, SendBus, SendBus as ProtocolBus, StripRef};
 
 use super::*;
 use crate::play::tests::{cmd, ready};
@@ -308,6 +308,122 @@ fn every_step_kind() -> Vec<StepKind> {
             folder: meloet_model::FolderId(90),
             muted: true,
         },
+        ImportMidi {
+            tracks: 2,
+            notes: 40,
+        },
+        SetAutoCurve { home, target },
+        InsertAutoShape { home, target },
+        ScaleAutoPoints {
+            home,
+            target,
+            count,
+        },
+        WriteChord {
+            chord: meloet_model::ChordId(9),
+        },
+        ChangeChord {
+            chord: meloet_model::ChordId(9),
+        },
+        MoveChord {
+            chord: meloet_model::ChordId(9),
+        },
+        DeleteChord {
+            chord: meloet_model::ChordId(9),
+        },
+        ReadChords { track, count: 4 },
+        PlaceProgression { clip, count: 4 },
+        WriteKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        ChangeKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        MoveKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        DeleteKeyChange {
+            key: meloet_model::KeyChangeId(9),
+        },
+        FollowChords { track, on: true },
+        FollowChords { track, on: false },
+        WarpAudio { clip },
+        SnapOnsets { clip },
+        ClearWarp { clip },
+        AddReturn { bus: Bus::C },
+        RemoveReturn { bus: Bus::C },
+        SetSendPre {
+            track,
+            bus: Bus::A,
+            pre: true,
+        },
+        SetSendPre {
+            track,
+            bus: Bus::A,
+            pre: false,
+        },
+        SetTrackOutput {
+            track,
+            to: meloet_model::OutTo::Master,
+        },
+        SetFolderOutput {
+            folder: meloet_model::FolderId(9),
+            to: meloet_model::OutTo::Master,
+        },
+        MoveVoiceTime { clip },
+        SnapVoice { clip },
+        AlignVoice { clip },
+        Freeze { track },
+        Unfreeze { track },
+        AddLevelPoint { clip },
+        MoveLevelPoint { clip },
+        DeleteLevelPoint { clip },
+        ClearLevel { clip },
+        EvenLevel { clip },
+        EvenLevelVolume { track },
+        MakeSampler { track },
+        SetSampler { track },
+        MakeHarmony { track },
+        SaveMixSnapshot { index: 0 },
+        DeleteMixSnapshot { index: 0 },
+        RenameMixSnapshot { index: 0 },
+        ApplyMix {
+            snapshot: None,
+            strip: None,
+        },
+        MoveSection { marker, bars: 8 },
+        CopySection { marker, bars: 8 },
+        ReorderSections { sections: 5 },
+        SetSectionColor { marker },
+        MoveEqBand {
+            strip: StripId::Track(track),
+            slot: 0,
+            band: 2,
+        },
+        AddEqBand {
+            strip: StripId::Master,
+            slot: 1,
+            band: 4,
+        },
+        RemoveEqBand {
+            strip: StripId::Track(track),
+            slot: 0,
+            band: 7,
+        },
+        AddTrackFromTemplate { track },
+        PutEffectChain {
+            strip: StripId::Master,
+        },
+        TakeFromTake { clip, count: 2 },
+        MedianTake { clip, takes: 3 },
+        ExtractGroove { index: 0 },
+        DeleteGroove { index: 0 },
+        SetGrooveParent { track, on: true },
+        SetGrooveParent { track, on: false },
+        Replay { track, clip },
+        FixPedal { clip, count: 2 },
+        SetOutside { track },
+        AcceptProposal { parts: 2, of: 3 },
     ];
     for kind in &all {
         match kind {
@@ -446,7 +562,66 @@ fn every_step_kind() -> Vec<StepKind> {
             | IntoFolder { .. }
             | OutOfFolder { .. }
             | RenameFolder { .. }
-            | MuteFolder { .. } => {}
+            | MuteFolder { .. }
+            | ImportMidi { .. }
+            | SetAutoCurve { .. }
+            | InsertAutoShape { .. }
+            | ScaleAutoPoints { .. }
+            | WriteChord { .. }
+            | ChangeChord { .. }
+            | MoveChord { .. }
+            | DeleteChord { .. }
+            | ReadChords { .. }
+            | PlaceProgression { .. }
+            | WriteKeyChange { .. }
+            | ChangeKeyChange { .. }
+            | MoveKeyChange { .. }
+            | DeleteKeyChange { .. }
+            | FollowChords { .. }
+            | WarpAudio { .. }
+            | SnapOnsets { .. }
+            | ClearWarp { .. }
+            | AddReturn { .. }
+            | RemoveReturn { .. }
+            | SetSendPre { .. }
+            | SetTrackOutput { .. }
+            | SetFolderOutput { .. }
+            | MoveVoiceTime { .. }
+            | SnapVoice { .. }
+            | AlignVoice { .. }
+            | Freeze { .. }
+            | Unfreeze { .. }
+            | AddLevelPoint { .. }
+            | MoveLevelPoint { .. }
+            | DeleteLevelPoint { .. }
+            | ClearLevel { .. }
+            | EvenLevel { .. }
+            | EvenLevelVolume { .. }
+            | MakeSampler { .. }
+            | SetSampler { .. }
+            | MakeHarmony { .. }
+            | SaveMixSnapshot { .. }
+            | DeleteMixSnapshot { .. }
+            | RenameMixSnapshot { .. }
+            | ApplyMix { .. }
+            | MoveSection { .. }
+            | CopySection { .. }
+            | ReorderSections { .. }
+            | SetSectionColor { .. }
+            | MoveEqBand { .. }
+            | AddEqBand { .. }
+            | RemoveEqBand { .. }
+            | AddTrackFromTemplate { .. }
+            | PutEffectChain { .. }
+            | TakeFromTake { .. }
+            | MedianTake { .. }
+            | ExtractGroove { .. }
+            | DeleteGroove { .. }
+            | SetGrooveParent { .. }
+            | Replay { .. }
+            | FixPedal { .. }
+            | SetOutside { .. }
+            | AcceptProposal { .. } => {}
         }
     }
     all
@@ -476,7 +651,10 @@ fn every_step_has_a_name_and_every_name_a_step() {
             kind_of(&name)
         })
         .collect();
-    let names: BTreeSet<String> = StepName::every_kind().iter().map(kind_of).collect();
+    let mut names: BTreeSet<String> = StepName::every_kind().iter().map(kind_of).collect();
+    // The run of a macro is named by what core noted of the step (`StepNotes::macros`),
+    // whatever kind the step has.
+    assert!(names.remove("runMacro"));
     assert_eq!(named, names);
 }
 

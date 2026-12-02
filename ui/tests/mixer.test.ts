@@ -150,8 +150,8 @@ describe("strips (mock F4-Mixer)", () => {
         { track: 3 },
         { track: 4 },
         { track: 5 },
-        { ret: "a" },
-        { ret: "b" },
+        { ret: 0 },
+        { ret: 1 },
         "master",
       ]);
       expect(meters.every((m) => (m.slot as Extract<GlSlot, { kind: "meter" }>).vertical === true)).toBe(true);
@@ -296,6 +296,11 @@ describe("insert slots", () => {
       ["insert.moveUp", false, null, null],
       ["insert.moveDown", true, null, null],
       ["params.bypass", true, "B", false],
+      ["insert.compare", true, null, null],
+      "-",
+      // Round 14 F3: no chain kept yet.
+      ["insert.keepChain", true, null, null],
+      ["insert.putChain", false, null, null],
       "-",
       ["mixer.removeEffect", true, "Delete", null],
     ]);
@@ -308,6 +313,7 @@ describe("insert slots", () => {
       { type: "openShelf", mode: { kind: "replaceEffect", strip: insert.strip, slot: 0 } },
       { type: "moveInsert", insert, to: 1 },
       { type: "toggleBypass", insert },
+      { type: "compareInsert", insert },
       { type: "removeEffect", insert },
     ]);
     contextMenu.open = null;

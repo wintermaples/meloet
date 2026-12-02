@@ -13,7 +13,7 @@ pub const TELEMETRY_NO_VALUE: i16 = i16::MIN;
 /// E7: the bars of `Telemetry::spectrum`, low to high.
 pub const SPECTRUM_BANDS: usize = 24;
 /// One mic meter: the track's id, the peak left and right, the flags, the tuner's note and
-/// cents, and a spare byte.
+/// cents, and how long ago the voice of that pitch was sung (round 14 R9).
 pub const TELEMETRY_MIC_LEN: usize = 16;
 
 const MIC_FLAG_CLIPPED: u8 = 1 << 0;
@@ -25,6 +25,8 @@ const FLAG_MASTER_CLIPPED: u8 = 1 << 1;
 const FLAG_POSITION: u8 = 1 << 2;
 // round 13 P3
 const FLAG_REFERENCE: u8 = 1 << 3;
+// round 14 M5
+const FLAG_EQ_SPECTRUM: u8 = 1 << 4;
 
 /// What the listener hears at the send time. The screen goes on from it with `ticks_per_us`
 /// until the next message: `tick + (now_us - sent_us) * ticks_per_us`.
@@ -76,9 +78,18 @@ pub struct MicMeter {
     /// The track records two channels (「入口 1 ・ 2 ・ ステレオ」).
     pub stereo: bool,
     /// Round 13 V9: what the tuner hears on this track's input. Only on the track the input
-    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) and a pitch is found.
+    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) or, round 14 R9, while
+    /// the piano roll is open and the song plays or records; and a pitch is found.
     pub pitch: Option<MicPitch>,
+    // round 14 R9
+    /// How long before this message the voice of `pitch` was sung, against the song as it was
+    /// heard then, in ms (`None`: not known; the byte after the cents, 255). The point is
+    /// drawn at `position.tick − pitch_ago_ms × 1000 × position.ticks_per_us`.
+    pub pitch_ago_ms: Option<u8>,
 }
+
+/// The byte of `MicMeter::pitch_ago_ms` when it is not known.
+const PITCH_AGO_UNKNOWN: u8 = u8::MAX;
 
 /// The nearest note and how far from it, as the tuner shows it (「A4 +12」).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -152,6 +163,18 @@ pub struct Telemetry {
     /// Round 13 P1: the bus of each folder, after its fader and pan, in the order of
     /// `SongView::folders`; left, right, as `master_peak`.
     pub folder_peaks: Vec<[f32; 2]>,
+    // round 14 M1
+    /// The returns after B, C first, up to the last one the song has (a letter with no
+    /// return in between reads 0); left, right, as `return_peaks`. At most six. Their count
+    /// is the byte after `master_reduction`, and they come after the folder peaks.
+    pub more_return_peaks: Vec<[f32; 2]>,
+    // round 14 M5
+    /// The sound that comes out of the built-in EQ the parameters panel shows, low to high:
+    /// `EQ_SPECTRUM_BANDS` bands from `EQ_SPECTRUM_LOWEST_HZ` to `EQ_SPECTRUM_HIGHEST_HZ`, as
+    /// `spectrum` (−72..0 dB as 0..=255, falling 30 dB a second), while the panel shows one
+    /// and its 「スペクトル」 is on; `None` otherwise. Its bytes come last, after the
+    /// reference's, and flag bit 4 says they are there.
+    pub eq_spectrum: Option<[u8; crate::EQ_SPECTRUM_BANDS]>,
 }
 
 impl Default for Telemetry {
@@ -180,6 +203,8 @@ impl Default for Telemetry {
             true_peak: TELEMETRY_NO_VALUE,
             reference_spectrum: None,
             folder_peaks: Vec::new(),
+            more_return_peaks: Vec::new(),
+            eq_spectrum: None,
         }
     }
 }
@@ -225,7 +250,9 @@ impl Telemetry {
             + 8 * self.track_peaks.len()
             + TELEMETRY_MIC_LEN * self.mics.len()
             + 8 * self.folder_peaks.len()
+            + 8 * self.more_return_peaks.len()
             + self.reference_spectrum.map_or(0, |_| SPECTRUM_BANDS)
+            + self.eq_spectrum.map_or(0, |_| crate::EQ_SPECTRUM_BANDS)
     }
 
     /// Clears `out` and writes the message into it. The caller keeps one Vec and reuses it.
@@ -236,6 +263,7 @@ impl Telemetry {
         let n = u16::try_from(self.track_peaks.len()).expect("track count fits in u16");
         let m = u16::try_from(self.mics.len()).expect("mic count fits in u16");
         let f = u16::try_from(self.folder_peaks.len()).expect("folder count fits in u16");
+        let r = u8::try_from(self.more_return_peaks.len()).expect("return count fits in u8");
         out.clear();
         out.reserve(self.encoded_len());
         out.push(TELEMETRY_KIND);
@@ -261,6 +289,9 @@ impl Telemetry {
         if self.reference_spectrum.is_some() {
             flags |= FLAG_REFERENCE;
         }
+        if self.eq_spectrum.is_some() {
+            flags |= FLAG_EQ_SPECTRUM;
+        }
         out.push(flags);
         out.extend_from_slice(&self.pitch_bend.to_le_bytes());
         out.extend_from_slice(&self.load_permille.to_le_bytes());
@@ -285,7 +316,7 @@ impl Telemetry {
         out.extend_from_slice(&self.lufs_integrated.to_le_bytes());
         out.extend_from_slice(&self.true_peak.to_le_bytes());
         out.push(self.master_reduction);
-        out.push(0);
+        out.push(r);
         out.extend_from_slice(&self.spectrum);
         for pair in &self.track_peaks {
             for v in pair {
@@ -308,16 +339,24 @@ impl Telemetry {
                 flags |= MIC_FLAG_PITCH;
             }
             let pitch = mic.pitch.unwrap_or_default();
-            out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], 0]);
+            let ago = mic
+                .pitch_ago_ms
+                .map_or(PITCH_AGO_UNKNOWN, |ms| ms.min(PITCH_AGO_UNKNOWN - 1));
+            out.extend_from_slice(&[flags, pitch.note, pitch.cents.to_le_bytes()[0], ago]);
         }
         // After the header, in this order: the track peaks, the mic meters, the folder peaks
-        // (their count at byte 90), and last the reference's bars (when flag bit 3 is set).
-        for pair in &self.folder_peaks {
+        // (their count at byte 90), the peaks of the returns after B (their count at byte
+        // 99), the reference's bars (when flag bit 3 is set), and last the bars of the EQ's
+        // sound (when flag bit 4 is set).
+        for pair in self.folder_peaks.iter().chain(&self.more_return_peaks) {
             for v in pair {
                 out.extend_from_slice(&v.to_le_bytes());
             }
         }
         if let Some(bars) = &self.reference_spectrum {
+            out.extend_from_slice(bars);
+        }
+        if let Some(bars) = &self.eq_spectrum {
             out.extend_from_slice(bars);
         }
     }
@@ -336,10 +375,14 @@ impl Telemetry {
         let m = usize::from(u16::from_le_bytes(at(bytes, 88)));
         let f = usize::from(u16::from_le_bytes(at(bytes, 90)));
         let flags = bytes[35];
+        let r = usize::from(bytes[99]);
         let folders_at = TELEMETRY_HEADER_LEN + 8 * n + TELEMETRY_MIC_LEN * m;
-        let tail = folders_at + 8 * f;
+        let returns_at = folders_at + 8 * f;
+        let tail = returns_at + 8 * r;
         let reference = flags & FLAG_REFERENCE != 0;
-        let expected = tail + if reference { SPECTRUM_BANDS } else { 0 };
+        let eq_at = tail + if reference { SPECTRUM_BANDS } else { 0 };
+        let eq = flags & FLAG_EQ_SPECTRUM != 0;
+        let expected = eq_at + if eq { crate::EQ_SPECTRUM_BANDS } else { 0 };
         if bytes.len() != expected {
             return Err(TelemetryError::WrongLength {
                 len: bytes.len(),
@@ -389,6 +432,7 @@ impl Telemetry {
                             note: bytes[pos + 13],
                             cents: i8::from_le_bytes([bytes[pos + 14]]),
                         }),
+                        pitch_ago_ms: Some(bytes[pos + 15]).filter(|&b| b != PITCH_AGO_UNKNOWN),
                     }
                 })
                 .collect(),
@@ -399,6 +443,8 @@ impl Telemetry {
             spectrum: at(bytes, 100),
             reference_spectrum: reference.then(|| at(bytes, tail)),
             folder_peaks: (0..f).map(|i| pair(folders_at + 8 * i)).collect(),
+            more_return_peaks: (0..r).map(|i| pair(returns_at + 8 * i)).collect(),
+            eq_spectrum: eq.then(|| at(bytes, eq_at)),
         })
     }
 
@@ -426,6 +472,8 @@ impl Telemetry {
             && self.true_peak == other.true_peak
             && self.reference_spectrum == other.reference_spectrum
             && self.folder_peaks == other.folder_peaks
+            && self.more_return_peaks == other.more_return_peaks
+            && self.eq_spectrum == other.eq_spectrum
     }
 }
 

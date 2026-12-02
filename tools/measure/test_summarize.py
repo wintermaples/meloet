@@ -72,6 +72,33 @@ def main():
     assert r["keyToDrawByGap"]["spaced"]["lineMet"] is None
     summarize.markdown(r)
 
+    # Where in the page's frames Rust got the keys: frames every 16 ms, each busy for 10 ms. A
+    # key Rust got 2 ms into a frame reaches JS when that frame is done (8 ms later); one 12 ms
+    # into a frame at once; one 15.5 ms in has the next frame's start within 1 ms, so it waits
+    # for that frame. All at one place of the frames is marked; spread over them, not.
+    frames = [{"atMs": 16.0 * i, "busyMs": 10.0} for i in range(40)]
+
+    def at_place(places):
+        keys = []
+        for n, place in enumerate(places):
+            start = 16.0 * (2 + 3 * n)
+            rust_ms = start + place
+            recv = start + 10.0 if place < 10 else start + 16.0 + 10.0 if place > 15 else rust_ms + 0.2
+            keys.append({"note": 60, "tUs": int(rust_ms * 1000) + 1_000_000, "recvMs": recv, "drawMs": recv + 1})
+        return {"offsetUs": 1_000_000, "offsetRoundTripMs": 1, "keys": keys}
+
+    f = summarize.summarize(None, at_place([2] * 10), None, frames=frames)["keyInFrame"]
+    assert f["keys"] == 10 and f["of"] == 10 and f["locked"] is True, f
+    assert round(f["keyToJsInFrameMs"]["p50"], 6) == 8.0 and f["keyToJsOtherMs"] is None, f
+    f = summarize.summarize(None, at_place([1, 3, 5, 7, 9, 11, 12, 13, 14, 15.5]), None, frames=frames)["keyInFrame"]
+    assert f["keys"] == 6 and f["of"] == 10 and f["locked"] is False, f
+    assert round(f["keyToJsOtherMs"]["max"], 6) == 0.2, f
+    r = summarize.summarize(None, at_place([2] * 10), None, frames=frames)
+    text = summarize.markdown(r)
+    assert "10 of 10" in text and "holds only for that place" in text and "round trip of 1.00 ms" in text, text
+    # No frame profile (an older run): nothing about frames.
+    assert summarize.summarize(None, at_place([2] * 10), None)["keyInFrame"] is None
+
     # Callback -> DAC exactly one quantum (256 frames at 48 kHz: 5333.3 us) is marked, with
     # the keys it was; two quanta are not.
     records = []

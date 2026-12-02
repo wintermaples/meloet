@@ -4,7 +4,8 @@ mod support;
 
 use meloet_engine::Effect;
 use meloet_model::effects::{
-    EffectKind, chorus, compressor, de_esser, delay, eq4, gate, limiter, reverb, saturation,
+    EffectKind, chorus, compressor, de_esser, delay, dynamic_eq, eq4, gate, limiter, multiband,
+    reverb, saturation,
 };
 use support::*;
 
@@ -666,6 +667,22 @@ fn lively(kind: EffectKind) -> Box<dyn Effect> {
             fx.set_param(saturation::DRIVE, 24.0);
             fx.set_param(saturation::TONE, 4000.0);
         }
+        // 6 dB held down on the test's -12 dB sine: when a crossover moves over the tone, the
+        // band that takes it over starts from no reduction, and the tone is that much louder
+        // until the attack has passed (a level change, not a click).
+        EffectKind::Multiband => {
+            for band in 0..3 {
+                fx.set_param(multiband::of(band, multiband::THRESHOLD), -24.0);
+            }
+        }
+        // The low band is down all the way an octave over the test's 110 Hz sine, which its
+        // side lowers. (Right on the tone, a jump of the width from narrowest to widest lets
+        // the tone through for the 20 ms of the move, as the EQ's peak does.)
+        EffectKind::DynamicEq => {
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::FREQUENCY), 220.0);
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::THRESHOLD), -60.0);
+            fx.set_param(dynamic_eq::of(0, dynamic_eq::GAIN), -18.0);
+        }
     }
     fx
 }
@@ -902,7 +919,7 @@ fn other_sample_rates_and_block_sizes() {
         for rate in [44_100.0, 96_000.0, 192_000.0] {
             let mut fx = meloet_sound::effects::create(kind);
             fx.prepare(rate, 1024);
-            let ctx = meloet_engine::EffectContext { tempo_bpm: 30.0 };
+            let ctx = meloet_engine::EffectContext::at_tempo(30.0);
             let mut seen = 0.0_f32;
             for block in [1, 7, 64, 1024, 333, 1024, 1024, 1024, 1024] {
                 for _ in 0..40 {
@@ -944,7 +961,7 @@ fn at_rate(
     let mut fx = meloet_sound::effects::create(kind);
     fx.prepare(rate, 1024);
     setup(fx.as_mut());
-    let ctx = meloet_engine::EffectContext { tempo_bpm: TEMPO };
+    let ctx = meloet_engine::EffectContext::at_tempo(TEMPO);
     let mut l = input.to_vec();
     let mut r = input.to_vec();
     for (l, r) in l.chunks_mut(1024).zip(r.chunks_mut(1024)) {
@@ -1555,7 +1572,7 @@ fn the_new_effects_do_the_same_in_every_block_size() {
         .enumerate()
         .map(|(i, (v, b))| if i / 7000 % 2 == 0 { v + b } else { v * 1.0e-3 })
         .collect();
-    let ctx = meloet_engine::EffectContext { tempo_bpm: TEMPO };
+    let ctx = meloet_engine::EffectContext::at_tempo(TEMPO);
     for kind in [
         EffectKind::Gate,
         EffectKind::DeEsser,

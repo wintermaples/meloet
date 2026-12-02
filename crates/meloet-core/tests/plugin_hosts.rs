@@ -38,6 +38,7 @@ impl Rig {
             sample_rate: RATE,
             max_frames: 256,
             max_tracks: 2,
+            ..EngineConfig::default()
         });
         parts.engine.prepare(RATE);
         Rig {
@@ -552,7 +553,16 @@ fn a_recording_goes_on_when_the_instrument_stops() {
                 InstrumentEvent::NoteOff { note: 60 }
             };
             let t_us = monotonic_us();
-            assert!(rig.parts.midi_in.push(MidiIn { event, t_us }).is_ok());
+            assert!(
+                rig.parts
+                    .midi_in
+                    .push(MidiIn {
+                        event,
+                        t_us,
+                        source: 0
+                    })
+                    .is_ok()
+            );
             keys += 1;
         }
         if n == 100 {

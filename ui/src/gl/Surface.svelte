@@ -2,7 +2,7 @@
   // Starts the WebGL engine and feeds it; shows nothing itself. The engine puts a canvas into
   // every box marked with glSlot (see slot.ts), wherever in the page that box is.
   import { onMount } from "svelte";
-  import { clockOffsetUs, measureEnabled, measureReport, uiScript } from "../bridge";
+  import { clockSample, measureEnabled, measureReport, uiScript } from "../bridge";
   import { metrics } from "../components/metrics.svelte";
   import { current, onEvent, onTelemetry } from "../state/app.svelte";
   import { Engine } from "./engine";
@@ -13,6 +13,7 @@
 
   onMount(() => {
     const made = new Engine();
+    made.spareAtStart = true;
     engine = made;
     if (current.telemetry) made.onTelemetry(current.telemetry);
     let measure: KeyToScreen | null = null;
@@ -30,7 +31,7 @@
       measureEnabled()
         .then((on) => {
           if (!on || gone) return;
-          measure = new KeyToScreen({ clockOffsetUs, report: measureReport, now: () => performance.now() });
+          measure = new KeyToScreen({ clockSample, report: measureReport, now: () => performance.now() });
           made.onFrame = (ts) => measure?.drawn(ts);
           measure.start();
           profile = new FrameProfile(measureReport);

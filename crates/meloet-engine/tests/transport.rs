@@ -120,13 +120,24 @@ impl Rig {
     }
 
     fn key(&mut self, t_us: u64, event: InstrumentEvent) {
-        self.keys.push(MidiIn { event, t_us });
+        self.keys.push(MidiIn {
+            event,
+            t_us,
+            source: 0,
+        });
         self.keys.sort_by_key(|k| k.t_us);
     }
 
     /// A key of the PC keyboard played at `t_us` that reaches the engine's ring at `arrive_us`.
     fn typed_key(&mut self, t_us: u64, arrive_us: u64, event: InstrumentEvent) {
-        self.typed.push((arrive_us, MidiIn { event, t_us }));
+        self.typed.push((
+            arrive_us,
+            MidiIn {
+                event,
+                t_us,
+                source: 0,
+            },
+        ));
         self.typed.sort_by_key(|(arrive, _)| *arrive);
     }
 
@@ -2284,6 +2295,225 @@ fn the_pc_keyboards_keys_take_the_position_heard_when_played_though_they_come_la
                     );
                 }
             }
+        }
+    }
+}
+
+// ---- round 14 K1: a jump that waits for its tick ----
+
+/// The song goes on from the other place on the very frame it reaches the jump's tick: what
+/// sounds is let go, the controls of the new place are chased, and the heard position and
+/// the run of the transport change on that frame.
+#[test]
+fn a_jump_waits_for_its_tick_and_the_song_goes_on_from_the_other_place_on_that_frame() {
+    let bpm = 13_750;
+    for block in [32usize, 1024] {
+        for delay_ms in [0u64, 40] {
+            let label = format!("block {block}, delay {delay_ms}");
+            let mut rig = Rig::new(block, delay_ms * 1000);
+            let mut tape = rig.tape(0);
+            rig.tempo(bpm);
+            rig.sequence(
+                0,
+                &[
+                    (0, cc(1, 20)),
+                    (3 * Q, on(60)),
+                    (BAR + 50, on(61)),
+                    (2 * BAR, cc(1, 90)),
+                    (3 * BAR, on(72)),
+                    (3 * BAR + 100, off(72)),
+                ],
+            );
+            rig.run(block as u64);
+            let start = rig.frames;
+            rig.send(EngineCommand::Play { from: 0 });
+            rig.run(block as u64);
+            rig.send(EngineCommand::JumpAt {
+                at: BAR,
+                to: 3 * BAR,
+            });
+            let jump = start + frame_of(BAR, 0, bpm);
+            // A key the engine reads before it renders the jump, and one heard after it.
+            let early = rig.dac_us(jump - block as u64 - 1).floor() as u64 - delay_ms * 1000;
+            rig.key(early, on(80));
+            rig.key(rig.dac_us(jump).ceil() as u64 + 1, on(81));
+            // Not longer than the clock remembers with the small block.
+            rig.run(jump - rig.frames + 4_096);
+            let got = drain(&mut tape);
+            let sequenced: Vec<_> = (got.iter())
+                .filter(|e| !matches!(e.1, InstrumentEvent::NoteOn { note: 80 | 81, .. }))
+                .copied()
+                .collect();
+            assert_eq!(
+                sequenced,
+                vec![
+                    (start, cc(1, 20)),
+                    (start + frame_of(3 * Q, 0, bpm), on(60)),
+                    (jump, off(60)),
+                    (jump, cc(1, 0)),
+                    (jump, cc(1, 90)),
+                    (jump, on(72)),
+                    (
+                        jump + frame_of(3 * BAR + 100, 3 * BAR as i128, bpm),
+                        off(72)
+                    ),
+                ],
+                "{label}"
+            );
+            let clock = &rig.parts.handle;
+            let heard = |n: u64| clock.heard_at(rig.dac_us(n).ceil() as u64).unwrap();
+            let before = heard(jump - 1);
+            assert!(
+                before.tick > BAR as f64 - 0.2 && before.tick < BAR as f64,
+                "{label}: {before:?}"
+            );
+            let after = heard(jump);
+            assert!(
+                (after.tick - (3 * BAR) as f64).abs() < 0.1,
+                "{label}: {after:?}"
+            );
+            assert_eq!(after.state, TransportState::Playing, "{label}");
+            assert_eq!(after.run, before.run + 1, "{label}");
+
+            // The keys around it: each in its run, at the place it was heard.
+            let recent = rig.recent();
+            let keys = recent_keys(&recent);
+            assert_eq!(keys.len(), 2, "{label}: {recent:?}");
+            let (a, b) = (keys[0].2.expect("placed"), keys[1].2.expect("placed"));
+            assert_eq!((keys[0].1, keys[1].1), (before.run, after.run), "{label}");
+            assert!(
+                a.tick > BAR as f64 - 300.0 && a.tick < BAR as f64,
+                "{label}: {a:?}"
+            );
+            assert!(
+                b.tick >= (3 * BAR) as f64 && b.tick < (3 * BAR) as f64 + 1.0,
+                "{label}: {b:?}"
+            );
+            let ends: Vec<_> = (recent.iter())
+                .filter_map(|r| match *r {
+                    Recorded::RecentEnd { run, t_us, at } => Some((run, t_us, at)),
+                    _ => None,
+                })
+                .collect();
+            let (run, t_us, at) = *ends.last().expect("the run ended");
+            assert_eq!(run, before.run, "{label}");
+            // The block's time is told in whole microseconds.
+            let want = rig.dac_us(jump).round() as u64;
+            assert!(t_us.abs_diff(want) <= 1, "{label}: {t_us} {want}");
+            assert_eq!(
+                at,
+                Some(RecentAt {
+                    tick: BAR as f64,
+                    lap: 0
+                }),
+                "{label}"
+            );
+        }
+    }
+    assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+#[test]
+fn a_jump_is_taken_back_replaced_and_forgotten_with_its_run() {
+    let bpm = 12_000;
+    let play = |rig: &mut Rig| {
+        rig.send(EngineCommand::Play { from: 0 });
+        rig.run(256);
+    };
+    let tick_after = |rig: &mut Rig, frames: u64| {
+        rig.run(frames);
+        let h = rig
+            .parts
+            .handle
+            .heard_at(rig.dac_us(rig.frames - 1).ceil() as u64);
+        h.unwrap().tick
+    };
+    let two_bars = frame_of(2 * BAR, 0, bpm);
+
+    // Taken back by a jump at a tick that is not ahead.
+    let mut rig = Rig::new(256, 0);
+    play(&mut rig);
+    rig.send(EngineCommand::JumpAt {
+        at: BAR,
+        to: 8 * BAR,
+    });
+    rig.run(256);
+    rig.send(EngineCommand::JumpAt { at: 0, to: 0 });
+    let tick = tick_after(&mut rig, two_bars);
+    assert!(tick > (2 * BAR) as f64 && tick < (3 * BAR) as f64, "{tick}");
+
+    // Another takes its place.
+    let mut rig = Rig::new(256, 0);
+    play(&mut rig);
+    rig.send(EngineCommand::JumpAt {
+        at: BAR,
+        to: 8 * BAR,
+    });
+    rig.run(256);
+    rig.send(EngineCommand::JumpAt {
+        at: BAR,
+        to: 20 * BAR,
+    });
+    let tick = tick_after(&mut rig, two_bars);
+    assert!(
+        tick > (21 * BAR) as f64 && tick < (22 * BAR) as f64,
+        "{tick}"
+    );
+
+    // A locate, a stop and a new play end the run it waited in.
+    for command in [
+        EngineCommand::Locate { tick: Q },
+        EngineCommand::Stop { t_us: 0 },
+    ] {
+        let stops = matches!(command, EngineCommand::Stop { .. });
+        let mut rig = Rig::new(256, 0);
+        play(&mut rig);
+        rig.send(EngineCommand::JumpAt {
+            at: BAR,
+            to: 8 * BAR,
+        });
+        rig.run(256);
+        rig.send(command);
+        rig.run(256);
+        if stops {
+            rig.send(EngineCommand::Play { from: 0 });
+        }
+        let tick = tick_after(&mut rig, two_bars);
+        assert!(
+            tick > (2 * BAR - Q) as f64 && tick < (3 * BAR) as f64,
+            "{tick}"
+        );
+    }
+
+    // Not while the song stands still.
+    let mut rig = Rig::new(256, 0);
+    rig.send(EngineCommand::JumpAt {
+        at: BAR,
+        to: 8 * BAR,
+    });
+    rig.run(256);
+    play(&mut rig);
+    let tick = tick_after(&mut rig, two_bars);
+    assert!(tick > (2 * BAR) as f64 && tick < (3 * BAR) as f64, "{tick}");
+
+    // The loop goes round before the jump's tick: the jump is forgotten there. On the
+    // loop's end itself the jump comes first.
+    for (at, lands) in [(2 * BAR, false), (BAR, true)] {
+        let mut rig = Rig::new(256, 0);
+        rig.send(EngineCommand::SetLoop {
+            start: 0,
+            end: BAR,
+            on: true,
+        });
+        play(&mut rig);
+        rig.send(EngineCommand::JumpAt { at, to: 8 * BAR });
+        let tick = tick_after(&mut rig, two_bars + two_bars / 4);
+        match lands {
+            true => assert!(
+                tick > (9 * BAR) as f64 && tick < (10 * BAR) as f64,
+                "{tick}"
+            ),
+            false => assert!(tick < BAR as f64, "{tick}"),
         }
     }
 }

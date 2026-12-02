@@ -1,11 +1,12 @@
 // Shape math for the arrange (clip pictures, take tags, ruler drags, paging, the overview). Pure functions that do not know the DOM.
 // Positions are CSS px. x is "px from the song start − horizontal scroll". y is px from the top of the track rows.
 
-import type { ClipView, Command, LiveNote, TickSpan, TrackView } from "../bridge";
+import type { ClipView, Command, LiveNote, TickSpan, TimelineView, TrackView } from "../bridge";
 import type { ColorName } from "../design/tokens";
 import type { GlRect } from "../gl/slot";
 import { barLineTick, nearestBarLine } from "../time/bars";
 import { TempoMap } from "../time/tempoMap";
+import { TICKS_PER_QUARTER } from "../time/ticks";
 
 /** Where bar lines go: ticks per bar (a song with one time signature), or the tempo map (a song with time signature changes). */
 export type BarGrid = number | TempoMap;
@@ -48,6 +49,25 @@ export function trackRowAt(d: LaneDims, y: number): number {
   if (!d.tops) return y >= 0 ? Math.floor(y / d.trackH) : -1;
   for (let i = 0; i < d.tops.length; i++) if (y >= d.tops[i]! && y < d.tops[i]! + rowHeight(d, i)) return i;
   return -1;
+}
+
+/** The track rows, from `from` to `to` (not included), whose boxes meet [y0, y1); `count` rows, tops in order. */
+export function rowsMeeting(d: LaneDims, count: number, y0: number, y1: number): { from: number; to: number } {
+  let lo = 0;
+  let hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rowTop(d, mid) + rowHeight(d, mid) <= y0) lo = mid + 1;
+    else hi = mid;
+  }
+  const from = lo;
+  hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rowTop(d, mid) < y1) lo = mid + 1;
+    else hi = mid;
+  }
+  return { from, to: lo };
 }
 
 /** Which track block (the row and the bands under it) y is in. Above the top is 0; below the bottom is the last row. */
@@ -293,6 +313,30 @@ export function followScroll(x: number, scrollX: number, width: number): number 
   return Math.max(0, scrollX + Math.floor((x - scrollX) / width) * width);
 }
 
+/** How far back the play line's box reaches: the line's move in this many seconds of play, but at least LINE_REACH_MIN px and at most LINE_REACH_MAX px. */
+export const LINE_REACH_S = 0.1;
+export const LINE_REACH_MIN = 8;
+export const LINE_REACH_MAX = 64;
+
+/**
+ * The width (px, on device pixels) of the play line's box, which reaches back from the line. WebKit repaints a box moved by `transform`
+ * at its old and its new place; for a box as thin as the line, a move of 2 device px or more between two paints leaves a gap, so the line is
+ * two rectangles in every band it crosses, and with the meters and a canvas beside them that passes WebKit's 10 (architecture 7).
+ * A box that reaches back further than the line moves between paints keeps its old and new place in one rectangle.
+ */
+export function lineReach(pxPerTick: number, fastestBpm: number, dpr: number): number {
+  const pxPerS = (pxPerTick * fastestBpm * TICKS_PER_QUARTER) / 60;
+  const px = Math.min(LINE_REACH_MAX, Math.max(LINE_REACH_MIN, pxPerS * LINE_REACH_S));
+  return Math.ceil(px * dpr - 1e-6) / dpr;
+}
+
+/** The fastest tempo in the song (quarter notes per minute). A ramp never goes past the points at its ends. */
+export function fastestTempo(timeline: Pick<TimelineView, "tempoBpm" | "tempoPoints">): number {
+  let bpm = timeline.tempoBpm;
+  for (const p of timeline.tempoPoints) bpm = Math.max(bpm, p.tempoBpm);
+  return bpm;
+}
+
 /** Bar line numbers (from 1). The 5 and 9 of 「5–9」. */
 export function barLineAt(v: View, x: number, perBar: BarGrid): number {
   return lineNear(perBar, xToTick(v, x));
@@ -457,16 +501,16 @@ export function wheelScroll(scrollX: number, dx: number, max: number): number {
   return Math.max(0, Math.min(scrollX + dx, Math.max(max, scrollX)));
 }
 
-/** The right end of horizontal scrolling: until the last thing in the song comes to the middle of the screen. */
-export function scrollMax(
-  tracks: readonly TrackView[],
-  loop: TickSpan | null,
-  position: number,
-  v: Omit<View, "scrollX">,
-): number {
-  let end = Math.max(position, loop?.end ?? 0);
+/** Where the last thing in the song ends (ticks): the end of the last clip or of the loop range. Walks every clip: keep it per song. */
+export function songEnd(tracks: readonly TrackView[], loop: TickSpan | null): number {
+  let end = loop?.end ?? 0;
   for (const t of tracks) for (const c of t.clips) end = Math.max(end, c.end);
-  return Math.max(0, end * v.pxPerTick - v.width / 2);
+  return end;
+}
+
+/** The right end of horizontal scrolling: until the last thing in the song (`end`, from songEnd) or the play position comes to the middle of the screen. */
+export function scrollMax(end: number, position: number, v: Omit<View, "scrollX">): number {
+  return Math.max(0, Math.max(end, position) * v.pxPerTick - v.width / 2);
 }
 
 // ---- Horizontal zoom in and out, and the "visible range frame" of the overview (spec 3 "Rules for round 3") ----

@@ -6,12 +6,26 @@ mod common;
 mod support;
 
 use meloet_engine::EffectContext;
-use meloet_model::effects::EffectKind;
+use meloet_model::effects::{EffectKind, dynamic_eq, eq4};
 use support::*;
 
 #[test]
 fn processing_and_parameter_changes_do_not_allocate() {
     let mut effects: Vec<_> = EffectKind::ALL.into_iter().map(prepared).collect();
+    // A dynamic EQ whose three bands are up (round 14 M3, 「上げ下げ」 above 0).
+    let mut raising = prepared(EffectKind::DynamicEq);
+    for band in 0..3 {
+        raising.set_param(dynamic_eq::of(band, dynamic_eq::THRESHOLD), -60.0);
+        raising.set_param(dynamic_eq::of(band, dynamic_eq::GAIN), 6.0);
+    }
+    // Round 14 M5: an EQ with all eight bands and both cuts.
+    let mut full_eq = prepared(EffectKind::Eq4);
+    for e in 0..eq4::EXTRA_COUNT {
+        full_eq.set_param(eq4::extra(e, eq4::ON), 1.0);
+        full_eq.set_param(eq4::extra(e, eq4::GAIN), 6.0);
+    }
+    full_eq.set_param(eq4::LOW_CUT, 1.0);
+    full_eq.set_param(eq4::HIGH_CUT, 1.0);
     let mut left = noise(0.5, BLOCK, 1);
     let mut right = noise(0.5, BLOCK, 2);
     let source = left.clone();
@@ -43,9 +57,7 @@ fn processing_and_parameter_changes_do_not_allocate() {
                     _ => {}
                 }
                 let frames = [BLOCK, 1, 64, 200][round % 4];
-                let ctx = EffectContext {
-                    tempo_bpm: [120.0, 30.0, 300.0][round / 50 % 3],
-                };
+                let ctx = EffectContext::at_tempo([120.0, 30.0, 300.0][round / 50 % 3]);
                 if round % 3 == 0 {
                     let key = &source[..frames];
                     fx.process_keyed(&mut left[..frames], &mut right[..frames], key, key, &ctx);
@@ -57,6 +69,34 @@ fn processing_and_parameter_changes_do_not_allocate() {
                 assert_eq!(fx.is_limiter(), kind == EffectKind::Limiter);
                 blocks += 1;
             }
+        }
+        let ctx = EffectContext::at_tempo(120.0);
+        for round in 0..100_usize {
+            left.copy_from_slice(&source);
+            right.copy_from_slice(&source);
+            raising.set_param(
+                dynamic_eq::of(1, dynamic_eq::GAIN),
+                [6.0, 3.0][round / 25 % 2],
+            );
+            if round % 2 == 0 {
+                raising.process_keyed(&mut left, &mut right, &source, &source, &ctx);
+            } else {
+                raising.process(&mut left, &mut right, &ctx);
+            }
+            assert!(left.iter().any(|v| v.abs() > 0.5), "raised");
+        }
+        for round in 0..100_usize {
+            left.copy_from_slice(&source);
+            right.copy_from_slice(&source);
+            full_eq.set_param(eq4::LOW_SLOPE, (round % 4) as f32);
+            full_eq.set_param(eq4::HIGH_FREQ, [3000.0, 9000.0][round / 10 % 2]);
+            full_eq.set_param(
+                eq4::extra((round % 4) as u32, eq4::ON),
+                (round / 7 % 2) as f32,
+            );
+            full_eq.set_param(eq4::HIGH_CUT, (round / 13 % 2) as f32);
+            full_eq.process(&mut left, &mut right, &ctx);
+            assert!(left.iter().all(|v| v.is_finite()));
         }
     }
     assert_eq!(blocks, 400 * EffectKind::ALL.len() as u64);

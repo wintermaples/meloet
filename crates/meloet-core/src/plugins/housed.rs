@@ -11,6 +11,8 @@ use meloet_engine::{
     Effect, EffectContext, Instrument, InstrumentEvent, PluginEffect, PluginInstrument, PluginSlot,
 };
 
+use meloet_plugin::ipc::Transport as PluginTransport;
+
 use super::hosts::SlotId;
 
 /// Which load of which plugin: a plugin that stopped and was loaded again keeps its id, and
@@ -59,6 +61,14 @@ impl Instrument for HousedInstrument {
 
     fn reset(&mut self) {
         self.inner.reset();
+    }
+
+    fn told(&mut self, transport: &PluginTransport) {
+        self.inner.told(transport);
+    }
+
+    fn asks_ahead(&self) -> bool {
+        self.inner.asks_ahead()
     }
 
     fn ask(&mut self, frames: usize) {

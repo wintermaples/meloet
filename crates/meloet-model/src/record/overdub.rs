@@ -36,6 +36,17 @@ pub fn overdub_recording(
     track: TrackId,
     take: NewTake,
 ) -> Result<(Edit, RecordingAdded), EditError> {
+    layered(doc, track, take, None)
+}
+
+/// `replay`: with 「弾き直し」 ([`super::replay`]), whether the track plays a kit; the old notes
+/// the take replays go, and the step is a `StepKind::Replay`.
+pub(super) fn layered(
+    doc: &Doc,
+    track: TrackId,
+    take: NewTake,
+    replay: Option<bool>,
+) -> Result<(Edit, RecordingAdded), EditError> {
     let ti = track_index(doc, track)?;
     let old = &doc.tracks[ti];
     if old.kind.is_vocal() {
@@ -91,12 +102,31 @@ pub fn overdub_recording(
     let single = hit.len() == 1;
     let mut notes: Vec<(i64, Note)> = Vec::new();
     let mut controls: Vec<(i64, ControlValue)> = Vec::new();
+    let played = replay.map(|_| super::replay::heard_new(&take));
     for &i in &hit {
         let c = &old.clips[i];
         let shown = c.active_take();
         let zero = c.zero(shown);
-        for n in shown.take.notes.iter() {
+        let gone = (replay.zip(played.as_ref()))
+            .map(|(drums, new)| super::replay::replaced_in(c, new, drums))
+            .unwrap_or_default();
+        let (mut goes, mut cut) = (gone.goes.iter().peekable(), gone.cut.iter().peekable());
+        for (k, n) in shown.take.notes.iter().enumerate() {
+            if goes.next_if_eq(&&k).is_some() {
+                continue;
+            }
             let at = zero + n.start as i64;
+            let shorter;
+            let n = match cut.next_if(|(i, _)| *i == k) {
+                Some(&(_, end)) => {
+                    shorter = Note {
+                        length: (end - at).max(1) as u64,
+                        ..*n
+                    };
+                    &shorter
+                }
+                None => n,
+            };
             if single {
                 notes.push((at, *n));
             } else if c.holds(n.start) {
@@ -216,6 +246,7 @@ pub fn overdub_recording(
         takes: ClipTakes::Keys(takes),
         active,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut clips: Vec<Arc<Clip>> = (old.clips.iter().enumerate())
         .filter(|(i, _)| !hit.contains(i))
@@ -235,10 +266,16 @@ pub fn overdub_recording(
     Ok((
         Edit {
             doc: new,
-            step: StepKind::Record {
-                track,
-                clip: primary.id,
-                takes: 0,
+            step: match replay {
+                Some(_) => StepKind::Replay {
+                    track,
+                    clip: primary.id,
+                },
+                None => StepKind::Record {
+                    track,
+                    clip: primary.id,
+                    takes: 0,
+                },
             },
         },
         RecordingAdded {

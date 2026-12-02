@@ -5,6 +5,7 @@
 // The original position while dragging is an accent border. Both borders are drawn after the notes so notes do not hide them (docs/history/design-notes.ja.md B-64).
 
 import type { ControlKind, LiveNote, MusicalScale } from "../../bridge";
+import { MADE_AI, MADE_PERSON } from "../../bridge/types";
 import type { ColorName } from "../../design/tokens";
 import type { Batch } from "../../gl/batch";
 import { rgb, type Rgb } from "../../gl/color";
@@ -18,6 +19,9 @@ import type { Drag } from "./drag";
 import { draggedVelocity } from "./drag";
 import { eachNoteIn, keyToY, movedFrom, noteEnd, noteStart, rowColor, rowsShown, velocityStrength, type RollGeom, type Shown } from "./geom";
 import { paintGhosts, type GhostPicture } from "./ghosts";
+import { paintEar, type EarPicture } from "./ear";
+import { goingColor, paintComing, type NoteDiff } from "./noteDiff";
+import type { ChordRows } from "../timeline/chordLane";
 
 /** Sizes (CSS px, with the scale applied). */
 export interface RollSizes {
@@ -57,6 +61,16 @@ export interface RollPicture {
   ghosts?: GhostPicture | null;
   /** The key of the highlighted row (the row under the pointer, or where a dragged note lies), or none. */
   row?: number | null;
+  /** Round 14 E7: the chords of the 「コード」 lane; the rows of each one's notes are lit over its span. */
+  chords?: readonly ChordRows[] | null;
+  /** Round 14 R8: notes of the shown take that go (drawn faint) and notes that come (frames over the notes); noteDiff.ts. */
+  diff?: NoteDiff | null;
+  /** The picked notes that come (`NoteDiff.ids`). */
+  picked?: ReadonlySet<number> | null;
+  /** Round 14 E12: the notes the ear-copy desk found, under the notes (ear.ts). */
+  ear?: EarPicture | null;
+  /** Round 14 N7: 「ピアノロールに印を出す」 is on: the notes the AI link had a hand in get a small mark (`TakeNotes.mades`). */
+  made?: boolean;
 }
 
 const FRAME: ColorName = "color.gray.7";
@@ -65,6 +79,34 @@ const FRAME: ColorName = "color.gray.7";
 export const ROW_HIGHLIGHT: ColorName = "color.gray.5";
 /** The highlighted row of the drum name column, whose rows are gray.5 already (its name is gray.10 there). */
 export const DRUM_NAME_HIGHLIGHT: ColorName = "color.gray.6";
+/** The ground of a row whose note is in the chord sounding there (round 14 E7): lighter than the rows, darker than the highlighted one. */
+export const CHORD_ROW: ColorName = "color.gray.4";
+
+/**
+ * The lit parts of the rows: for each chord that reaches into the view, the rows of its notes over its span. Not the highlighted row,
+ * nor rows that can not be written (outside the locked scale).
+ */
+export function chordRowRects(
+  g: Pick<RollGeom, "scrollTick" | "width" | "ppt" | "topKey">,
+  rows: number,
+  chords: readonly ChordRows[],
+  scale: MusicalScale,
+  row: number | null,
+): { from: number; to: number; key: number }[] {
+  const from = g.scrollTick;
+  const to = g.scrollTick + g.width / g.ppt;
+  const out: { from: number; to: number; key: number }[] = [];
+  for (const c of chords) {
+    if (c.to <= from || c.from >= to) continue;
+    for (let r = 0; r < rows; r++) {
+      const key = g.topKey - r;
+      if (key < 0) break;
+      if (key === row || !c.pcs.includes(key % 12) || rowColor(key, scale) === "color.row.out") continue;
+      out.push({ from: Math.max(from, c.from), to: Math.min(to, c.to), key });
+    }
+  }
+  return out;
+}
 
 /** The grid lines by kind: 0 bar, 1 beat, 2 other. */
 const GRID = ["color.line.bar", "color.line.beat", "color.line.grid"] as const satisfies readonly ColorName[];
@@ -144,10 +186,43 @@ function lookFill(look: NoteLook): Rgb {
   return [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t, b[2] + (a[2] - b[2]) * t];
 }
 
+/**
+ * Round 14 N7: the mark of a note the AI link had a hand in, a square twice the note's edge wide in the upper right corner inside the
+ * frame: gray.10 for a note as the AI link wrote it, gray.7 for one both changed; accent.ink on a selected note, whose face is gray.10.
+ * Not on a face too narrow or too low to hold it clear of the edge.
+ */
+export function paintMadeMark(out: Batch, x0: number, y0: number, x1: number, y1: number, edge: number, made: number, selected: boolean): void {
+  if (made === MADE_PERSON) return;
+  const side = Math.max(2 * HAIR, 2 * edge);
+  const b = x1 - 2 * HAIR;
+  const top = y0 + 2 * HAIR;
+  if (b - side < x0 + edge + HAIR || top + side > y1 - HAIR) return;
+  const color: ColorName = selected ? "color.accent.ink" : made === MADE_AI ? "color.gray.10" : "color.gray.7";
+  out.rect(b - side, top, b, top + side, rgb(color));
+}
+
 /** A face with, for ordinary and selected notes, a line.hair accent.ink frame inside its edge. */
 function face(out: Batch, x0: number, y0: number, x1: number, y1: number, look: NoteLook): void {
   out.rect(x0, y0, x1, y1, lookFill(look));
   if (typeof look === "number" || look === "selected") frame(out, x0, y0, x1, y1, "color.accent.ink");
+}
+
+/** The face and frame of an ordinary note that goes (round 14 R8): its colors at the strength of `goingColor`. */
+function goingFace(out: Batch, x0: number, y0: number, x1: number, y1: number, velocity: number): void {
+  out.rect(x0, y0, x1, y1, goingColor(lookFill(velocity)));
+  const c = goingColor(rgb("color.accent.ink"));
+  out.rect(x0, y0, x1, y0 + HAIR, c);
+  out.rect(x0, y1 - HAIR, x1, y1, c);
+  out.rect(x0, y0, x0 + HAIR, y1, c);
+  out.rect(x1 - HAIR, y0, x1, y1, c);
+}
+
+/** A note that goes, in the place `paintNote` gives it. */
+function paintGoingNote(out: Batch, x0: number, x1: number, y: number, h: number, edge: number, velocity: number): void {
+  const a = Math.round(x0) + HAIR;
+  const b = Math.max(a + HAIR, Math.round(x1) - HAIR);
+  goingFace(out, a, y, b, y + h, velocity);
+  out.rect(a, y, Math.min(b, a + edge), y + h, goingColor(rgb("color.gray.10")));
 }
 
 /** One note. x0 and x1 are the positions of the start and end lines (pixels). Drawn leaving the line's 1px free. */
@@ -207,7 +282,9 @@ function paintDrumRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Array |
       const q = square(noteStart(n, i), key);
       if (q.y0 > box.y1 || q.y1 < box.y0) return;
       const look: NoteLook = mark === 4 ? FRAME : mark === 3 || (sel && sel[i]) ? "selected" : n.take.velocities[i]!;
-      face(out, q.x0, q.y0, q.x1, q.y1, look);
+      if (typeof look === "number" && p.diff?.goes?.[i]) goingFace(out, q.x0, q.y0, q.x1, q.y1, look);
+      else face(out, q.x0, q.y0, q.x1, q.y1, look);
+      if (p.made && look !== FRAME) paintMadeMark(out, q.x0, q.y0, q.x1, q.y1, 0, n.take.mades?.[i] ?? MADE_PERSON, look === "selected");
     });
   }
   if (n && p.origin) {
@@ -225,6 +302,13 @@ function paintDrumRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Array |
       const q = square(noteStart(n, i), n.take.keys[i]!);
       frame(out, q.x0, q.y0, q.x1, q.y1, "color.accent.ink");
     }
+  }
+  if (n && p.diff) {
+    paintComing(out, p.diff, p.picked ?? null, from, to, (start, _end, key) => {
+      if (!shownKey(key)) return null;
+      const q = square(start, key);
+      return q.y0 > box.y1 || q.y1 < box.y0 ? null : q;
+    });
   }
   if (p.live) {
     for (const l of p.live) {
@@ -269,11 +353,18 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
     const y = Y(key);
     out.rect(box.x0, y, box.x1, y + rowH - HAIR, rgb(key === p.row ? ROW_HIGHLIGHT : rowColor(key, p.scale)));
   }
+  if (p.chords && p.chords.length > 0) {
+    for (const lit of chordRowRects(g, rows, p.chords, p.scale, p.row ?? null)) {
+      const y = Y(lit.key);
+      out.rect(Math.round(X(lit.from)), y, Math.round(X(lit.to)), y + rowH - HAIR, rgb(CHORD_ROW));
+    }
+  }
 
   const from = g.scrollTick;
   const to = g.scrollTick + g.width / g.ppt;
   gridLines(out, box, p, X, box.y1);
   if (p.ghosts) paintGhosts(out, box, g, p.ghosts, noteH, dpr);
+  if (p.ear) paintEar(out, box, g, p.ear, noteH, dpr);
 
   const rowTop = (key: number) => Math.round(Y(key));
   const noteFrame = (x0: number, x1: number, y: number, color: ColorName) =>
@@ -303,7 +394,12 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
         return;
       }
       const look: NoteLook = mark === 4 ? FRAME : mark === 3 || (sel && sel[i]) ? "selected" : n.take.velocities[i]!;
-      paintNote(out, x0, x1, y, noteH, edge, look);
+      if (typeof look === "number" && p.diff?.goes?.[i]) paintGoingNote(out, x0, x1, y, noteH, edge, look);
+      else paintNote(out, x0, x1, y, noteH, edge, look);
+      if (p.made && look !== FRAME) {
+        const a = Math.round(x0) + HAIR;
+        paintMadeMark(out, a, y, Math.max(a + HAIR, Math.round(x1) - HAIR), y + noteH, edge, n.take.mades?.[i] ?? MADE_PERSON, look === "selected");
+      }
     });
   }
 
@@ -320,6 +416,15 @@ export function paintRoll(out: Batch, box: Box, p: RollPicture, marks: Uint8Arra
   }
 
   if (n) for (const i of moving) noteFrame(X(noteStart(n, i)), X(noteEnd(n, i)), rowTop(n.take.keys[i]!), "color.accent.ink");
+
+  if (n && p.diff) {
+    paintComing(out, p.diff, p.picked ?? null, from, to, (start, end, key) => {
+      const y = rowTop(key);
+      if (y > box.y1 || y + rowH < box.y0) return null;
+      const a = Math.round(X(start)) + HAIR;
+      return { x0: a, y0: y, x1: Math.max(a + 2 * HAIR, Math.round(X(end)) - HAIR), y1: y + noteH };
+    });
+  }
 
   if (p.live) {
     for (const l of p.live) {

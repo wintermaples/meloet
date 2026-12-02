@@ -4,9 +4,11 @@ import type {
   EffectRef,
   InsertView,
   LibraryView,
+  OutPortView,
   PluginFormat,
   PluginRole,
   PluginRowView,
+  SamplerView,
   SoundName,
   SoundRef,
   SoundView,
@@ -19,6 +21,9 @@ export function sameSound(a: SoundRef | null | undefined, b: SoundRef | null | u
   if (!a || !b || a.kind !== b.kind) return false;
   if (a.kind === "builtin") return a.instrument === (b as typeof a).instrument;
   if (a.kind === "plugin") return a.key === (b as typeof a).key;
+  if (a.kind === "sampler") return a.id === (b as typeof a).id;
+  if (a.kind === "sfz") return a.file === (b as typeof a).file;
+  if (a.kind === "outside") return a.port === (b as typeof a).port;
   const c = b as typeof a;
   return a.file === c.file && a.bank === c.bank && a.program === c.program;
 }
@@ -41,13 +46,20 @@ export function pluginRowOf(library: LibraryView, key: string, role?: PluginRole
 /** The instrument name of a track (built-in ones in Japanese; SF2 and plugins keep their own names). */
 export function soundViewName(sound: SoundView): string {
   if (sound.kind === "builtin") return t(`instrument.${sound.instrument}`);
+  if (sound.kind === "outside" && !sound.connected) return t("outside.missing", { name: sound.name });
   return sound.name;
 }
 
-/** The instrument name of a shelf row. Things not in the shelf show the key. */
-export function soundRefName(sound: SoundRef, library: LibraryView): string {
+/**
+ * The instrument name of a shelf row. Things not in the shelf show the key. `samplers`: the song's own sounds (`ShelfView.samplers`);
+ * `outs`: the ports of the PC's MIDI (`AudioView.midiOuts`, round 14 X2).
+ */
+export function soundRefName(sound: SoundRef, library: LibraryView, samplers: readonly SamplerView[] = [], outs: readonly OutPortView[] = []): string {
   if (sound.kind === "builtin") return t(`instrument.${sound.instrument}`);
   if (sound.kind === "plugin") return pluginRowOf(library, sound.key)?.name ?? sound.key;
+  if (sound.kind === "sampler") return samplers.find((s) => s.id === sound.id)?.name ?? "";
+  if (sound.kind === "sfz") return library.sfz.find((f) => f.file === sound.file)?.name ?? sound.file;
+  if (sound.kind === "outside") return outs.find((p) => p.id === sound.port)?.name ?? sound.port;
   const preset = library.sf2.find((f) => f.file === sound.file)?.presets.find((p) => p.bank === sound.bank && p.program === sound.program);
   return preset?.name ?? sound.file;
 }
@@ -65,7 +77,7 @@ export function insertName(insert: InsertView): string {
 /** The instrument name in the status line (SF2: 「Clean Guitar ・ FluidR3_GM.sf2」). */
 export function soundNameText(sound: SoundName): string {
   if (sound.kind === "builtin") return t(`instrument.${sound.instrument}`);
-  if (sound.kind === "sf2") return t("sound.sf2Name", { name: sound.name, file: sound.file });
+  if (sound.kind === "sf2" || sound.kind === "sfz") return t("sound.sf2Name", { name: sound.name, file: sound.file });
   return sound.name;
 }
 
@@ -80,6 +92,8 @@ export function standInTip(standIn: StandIn, sound: SoundView): string {
       return t("track.standInPluginTip", { name: soundViewName(sound) });
     case "pluginUnreadable":
       return t("track.standInUnreadableTip", { name: soundViewName(sound) });
+    case "sfzMissing":
+      return sound.kind === "sfz" ? t("track.standInSf2Tip", { file: sound.file }) : t("track.standInPackTip");
   }
 }
 

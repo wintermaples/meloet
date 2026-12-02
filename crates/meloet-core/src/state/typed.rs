@@ -45,6 +45,23 @@ impl Model {
         self.keyboards.iter().chain(&self.typed)
     }
 
+    /// Round 14 R1: the name of the keyboard each keys track takes, and whether it is
+    /// plugged in (`KeysInView`). The PC keyboard is not one a track can take.
+    pub(super) fn with_keyboards(
+        &self,
+        mut song: meloet_protocol::SongView,
+    ) -> meloet_protocol::SongView {
+        for keys in song.tracks.iter_mut().filter_map(|t| t.keys_in.as_mut()) {
+            let plugged =
+                (keys.from.as_ref()).and_then(|id| self.keyboards.iter().find(|k| &k.id == id));
+            keys.from_ready = keys.from.is_none() || plugged.is_some();
+            if let Some(k) = plugged {
+                keys.from_name = Some(k.name.clone());
+            }
+        }
+        song
+    }
+
     pub(super) fn keyboard_views(&self) -> Vec<KeyboardView> {
         let view = |k: &Keyboard| KeyboardView {
             id: k.id.clone(),

@@ -1,5 +1,6 @@
 // The WebGL side of the waveform: how peaks go into a texture (folding, adding while it grows, the limit kept), the order of
-// boxes and waveforms, whether a picture is the same, and lining up the recording clip's surface with the track meter's surface.
+// boxes and waveforms, whether a picture is the same, and lining up the recording clip's surface (and the drawn
+// EQ's) with the track meter's surface.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Batch, type WaveQuad } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
@@ -9,6 +10,7 @@ import { resetPool } from "../src/gl/pool";
 import { Renderer } from "../src/gl/renderer";
 import { glRegion, glSlot, type GlSlot, type GlWave } from "../src/gl/slot";
 import type { RegionName } from "../src/gl/budget";
+import { EFFECT_PARAMS } from "../src/bridge/types";
 import {
   WAVE_TEX_MAX_PEAKS,
   WAVE_TEX_MAX_ROWS,
@@ -404,6 +406,70 @@ describe("renderer and waveforms", () => {
     high.destroy();
     frame();
     expect([meters.style.top, meters.height]).toEqual(["53px", 139]);
+    engine.destroy();
+  });
+
+  const eqPicture = { values: EFFECT_PARAMS.eq4.map((p) => p.default), before: null, chosen: null, rate: 48000 };
+
+  it("alignY of the drawn EQ: its surface grows up over the rows above the view to the track meters' top, never below its box; the meters stay in theirs", () => {
+    const { frame } = fakePage();
+    // The heights of docs/measurements/2026-12-02-round14-real.md section 3 (b): meters 221..372, the view 248..392.
+    const heads = region(box(new DOMRect(0, 96, 220, 276)), "trackMeters");
+    slot(box(new DOMRect(12, 221, 199, 6), heads), { kind: "meter", source: { track: 1 }, gap: 1 });
+    slot(box(new DOMRect(12, 365, 199, 11), heads), { kind: "meter", source: { track: 3 }, gap: 1 });
+    const graph = region(box(new DOMRect(640, 248, 319, 144)), "eqGraph");
+    const eq = slot(graph, { kind: "eq", picture: eqPicture });
+    const engine = new Engine();
+    frame();
+    const meters = heads.querySelector("canvas")!;
+    const view = graph.querySelector("canvas")!;
+    expect([meters.style.top, meters.height]).toEqual(["125px", 151]);
+    expect([view.style.top, view.height]).toEqual(["0px", 144]);
+    eq.update({ kind: "eq", picture: eqPicture, alignY: "trackMeters" });
+    frame();
+    expect([view.style.top, view.height, view.style.left, view.width]).toEqual(["-27px", 171, "0px", 319]);
+    expect([meters.style.top, meters.height]).toEqual(["125px", 151]);
+    // Without alignY, its own box again.
+    eq.update({ kind: "eq", picture: eqPicture });
+    frame();
+    expect([view.style.top, view.height]).toEqual(["0px", 144]);
+    engine.destroy();
+  });
+
+  it("alignY: the recording clip's tip and the drawn EQ asking for the same meters share one top and bottom, all three", () => {
+    const { frame } = fakePage();
+    const heads = region(box(new DOMRect(0, 96, 220, 276)), "trackMeters");
+    slot(box(new DOMRect(12, 221, 199, 6), heads), { kind: "meter", source: { track: 1 }, gap: 1 });
+    slot(box(new DOMRect(12, 349, 199, 6), heads), { kind: "meter", source: { track: 3 }, gap: 1 });
+    const lanes = region(box(new DOMRect(220, 96, 400, 276)), "recordingClip");
+    slot(box(new DOMRect(300, 290, 129, 57), lanes), { kind: "rects", rects: [], alignY: "trackMeters" });
+    // A view higher than the first meter (more rows above the tracks in the arrange).
+    const graph = region(box(new DOMRect(640, 150, 319, 144)), "eqGraph");
+    const eq = slot(graph, { kind: "eq", picture: eqPicture, alignY: "trackMeters" });
+    const engine = new Engine();
+    frame();
+    const meters = heads.querySelector("canvas")!;
+    const rec = lanes.querySelector("canvas")!;
+    const view = graph.querySelector("canvas")!;
+    // From the view's top (150) to the lowest bottom (355), each within its own box.
+    expect([meters.style.top, meters.height]).toEqual(["54px", 205]);
+    expect([rec.style.top, rec.height]).toEqual(["54px", 205]);
+    expect([view.style.top, view.height]).toEqual(["0px", 144]);
+    eq.destroy();
+    frame();
+    expect([meters.style.top, meters.height]).toEqual(["125px", 134]);
+    expect([rec.style.top, rec.height]).toEqual(["125px", 134]);
+    // The view closed (its box goes with its slot): the others go back the same way.
+    const again = box(new DOMRect(640, 150, 319, 144));
+    const againRegion = glRegion(again, "eqGraph");
+    const againSlot = glSlot(again, { kind: "eq", picture: eqPicture, alignY: "trackMeters" });
+    frame();
+    expect([meters.style.top, meters.height]).toEqual(["54px", 205]);
+    againSlot.destroy();
+    againRegion.destroy();
+    frame();
+    expect([meters.style.top, meters.height]).toEqual(["125px", 134]);
+    expect([rec.style.top, rec.height]).toEqual(["125px", 134]);
     engine.destroy();
   });
 

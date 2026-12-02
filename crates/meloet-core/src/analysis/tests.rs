@@ -445,3 +445,179 @@ fn the_bands_of_the_reference_are_worked_only_while_wanted() {
     side.set_reference(false);
     assert_eq!(side.readings.reference_spectrum(), None);
 }
+
+/// Halves what goes through it.
+struct Half;
+
+impl meloet_engine::Effect for Half {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn set_param(&mut self, _index: u32, _value: f32) {}
+    fn process(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        _ctx: &meloet_engine::EffectContext,
+    ) {
+        for s in left.iter_mut().chain(right.iter_mut()) {
+            *s *= 0.5;
+        }
+    }
+    fn reset(&mut self) {}
+}
+
+fn compare_slot(parts: &mut EngineParts, at: Option<usize>, out: bool, serial: u32) {
+    tell(
+        parts,
+        EngineCommand::SetListenSlot {
+            at: at.map(|slot| (MixStrip::Track(0), slot)),
+            out,
+            heard: 1.0,
+            passed: 1.0,
+            serial,
+        },
+    );
+}
+
+#[test]
+fn the_compared_slot_is_measured_after_3_s_of_sound_whichever_of_the_two_is_heard() {
+    let mut parts = sine_engine(1000.0);
+    let half: Box<dyn meloet_engine::Effect> = Box::new(Half);
+    assert!(
+        (parts.handle)
+            .set_effect(MixStrip::Track(0), 0, Some(half))
+            .is_ok()
+    );
+    let mut side = Side::new(Arc::default());
+    side.set_reader(parts.handle.take_analysis().expect("the reader"));
+    hear(&mut parts, &mut side, 1.0);
+    assert_eq!(side.readings.compare(), None, "nothing is compared");
+
+    compare_slot(&mut parts, Some(0), false, 4);
+    hear(&mut parts, &mut side, 2.5);
+    assert_eq!(side.readings.compare(), None, "not yet");
+    // Heard passed by from here on: measured all the same.
+    compare_slot(&mut parts, Some(0), true, 4);
+    hear(&mut parts, &mut side, 1.5);
+    let (serial, louder) = side.readings.compare().expect("measured");
+    assert_eq!(serial, 4);
+    assert!((-603..=-601).contains(&louder), "{louder}");
+
+    // Measured anew under another number: none until it has heard 3 s again.
+    compare_slot(&mut parts, Some(0), true, 5);
+    hear(&mut parts, &mut side, 0.5);
+    assert_eq!(side.readings.compare(), None);
+    hear(&mut parts, &mut side, 3.0);
+    assert_eq!(side.readings.compare().map(|(s, _)| s), Some(5));
+
+    // Nothing compared: nothing read.
+    compare_slot(&mut parts, None, false, 0);
+    hear(&mut parts, &mut side, 0.5);
+    assert_eq!(side.readings.compare(), None);
+}
+
+/// Round 14 M5: the band of the EQ's spectrum `hz` is in.
+fn eq_band_of(hz: f64) -> usize {
+    let (low, high) = (EQ_SPECTRUM_LOWEST_HZ, EQ_SPECTRUM_HIGHEST_HZ);
+    ((hz / low).ln() / (high / low).ln() * EQ_SPECTRUM_BANDS as f64) as usize
+}
+
+fn watch_slot(parts: &mut EngineParts, at: Option<usize>, serial: u32) {
+    tell(
+        parts,
+        EngineCommand::SetWatchSlot {
+            at: at.map(|slot| (MixStrip::Track(0), slot)),
+            serial,
+        },
+    );
+}
+
+#[test]
+fn the_watched_slot_is_read_into_the_bands_of_the_eq() {
+    let mut parts = sine_engine(1000.0);
+    let half: Box<dyn meloet_engine::Effect> = Box::new(Half);
+    assert!(
+        (parts.handle)
+            .set_effect(MixStrip::Track(0), 1, Some(half))
+            .is_ok()
+    );
+    let mut side = Side::new(Arc::default());
+    side.set_reader(parts.handle.take_analysis().expect("the reader"));
+    hear(&mut parts, &mut side, 0.5);
+    assert_eq!(side.readings.eq_spectrum(), None, "nothing is watched");
+
+    watch_slot(&mut parts, Some(1), 3);
+    hear(&mut parts, &mut side, 0.5);
+    let bars = side.readings.eq_spectrum().expect("watched");
+    let band = eq_band_of(1000.0);
+    // Half of full scale: 6 dB down from the top, a little less where the main lobe of the
+    // sine reaches into the next band (a band is 1/9.6 octave, 75 Hz at 1 kHz).
+    let want = (255.0 - 6.02 * 255.0 / 72.0_f64).round() as u8;
+    assert!(
+        (want - 6..=want + 1).contains(&bars[band]),
+        "{} vs {want}",
+        bars[band]
+    );
+    assert_eq!(bars.iter().max(), Some(&bars[band]));
+    assert!(bars[eq_band_of(100.0)] < 100 && bars[eq_band_of(10_000.0)] < 100);
+
+    // Another number: the bands start from silence.
+    watch_slot(&mut parts, Some(1), 4);
+    blocks(&mut parts, 1);
+    side.pump();
+    side.pump();
+    assert_eq!(side.readings.eq_spectrum(), Some([0; EQ_SPECTRUM_BANDS]));
+
+    // None watched: none.
+    watch_slot(&mut parts, None, 0);
+    hear(&mut parts, &mut side, 0.2);
+    assert_eq!(side.readings.eq_spectrum(), None);
+}
+
+#[test]
+fn the_bands_of_the_eq_fall_when_its_sound_stops_or_no_frames_come() {
+    let mut parts = sine_engine(1000.0);
+    let mut side = Side::new(Arc::default());
+    side.set_reader(parts.handle.take_analysis().expect("the reader"));
+    let half: Box<dyn meloet_engine::Effect> = Box::new(Half);
+    assert!(
+        (parts.handle)
+            .set_effect(MixStrip::Track(0), 1, Some(half))
+            .is_ok()
+    );
+    watch_slot(&mut parts, Some(1), 3);
+    hear(&mut parts, &mut side, 0.5);
+    let band = eq_band_of(1000.0);
+    let bar = |side: &Side| side.readings.eq_spectrum().expect("watched")[band];
+    let start = bar(&side);
+    // The stream stops: after a few wakes the bars fall by the time, 30 dB a second.
+    for _ in 0..STALLED_WAKES + 100 {
+        side.pump();
+    }
+    let fallen = bar(&side);
+    assert!(
+        (f64::from(start) - 30.0 * 255.0 / 72.0 - f64::from(fallen)).abs() <= 2.0,
+        "{start} → {fallen}"
+    );
+    // The sound stops: they fall by the time heard.
+    hear(&mut parts, &mut side, 0.5);
+    let start = bar(&side);
+    assert!(parts.handle.swap_instrument(0, Box::new(Silence)).is_ok());
+    hear(&mut parts, &mut side, 1.0);
+    let fallen = bar(&side);
+    assert!(
+        f64::from(start) - f64::from(fallen) >= 25.0 * 255.0 / 72.0,
+        "{start} → {fallen}"
+    );
+}
+
+struct Silence;
+
+impl Instrument for Silence {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn event(&mut self, _ev: InstrumentEvent) {}
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        left.fill(0.0);
+        right.fill(0.0);
+    }
+    fn reset(&mut self) {}
+}

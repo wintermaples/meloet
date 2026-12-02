@@ -10,12 +10,14 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 use std::thread::JoinHandle;
 
-use meloet_model::{GmFamily, SF2_DRUM_BANK, Sf2Ref};
+use meloet_model::{GmFamily, SF2_DRUM_BANK, Sf2Ref, SfzRef};
+use meloet_protocol::SfzProblem;
 use meloet_sound::sampler::SampleBank;
 use meloet_sound::sf2::{Sf2Error, Sf2File};
 use sha2::{Digest, Sha256};
 
 use crate::instruments::Samples;
+use crate::sfzstore::{self, SfzInfo};
 
 /// `$MELOET_SF2_DIR` (for tests), else `meloet/sf2` in the user's data folder
 /// (`$XDG_DATA_HOME`, usually `~/.local/share`).
@@ -223,11 +225,20 @@ pub(crate) enum Sf2Done {
     /// `Err`: the name of the file that was not added.
     Added(Result<Sf2Info, String>),
     Loaded(Sf2Key, Result<Arc<SampleBank>, Sf2Error>),
+    // round 14 X6
+    /// `Err`: the name of the SFZ file that was not added, and why.
+    SfzAdded(Result<SfzInfo, (String, SfzProblem)>),
+    /// The samples of an added SFZ file did not read; a load that did is `Loaded`.
+    SfzFailed(Sf2Key, SfzProblem),
 }
 
 enum Job {
     Add(PathBuf),
     Load(Sf2Key, u32),
+    /// Round 14: delete the copy of this name (and its hash note; for an SFZ file, its
+    /// folder). Not answered.
+    Remove(String),
+    AddSfz(PathBuf),
 }
 
 pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
@@ -237,6 +248,8 @@ pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
 pub(crate) struct Sf2Store {
     dir: Option<PathBuf>,
     files: Vec<Sf2Info>,
+    /// The SFZ files added (round 14, X6), in the order of their names.
+    sfz: Vec<SfzInfo>,
     banks: Vec<(Sf2Key, Arc<SampleBank>)>,
     done: Option<Done>,
     jobs: Option<Sender<Job>>,
@@ -248,6 +261,9 @@ impl Sf2Store {
     pub fn open(dir: Option<PathBuf>, done: Done) -> Sf2Store {
         Sf2Store {
             files: dir.as_deref().map(list).unwrap_or_default(),
+            sfz: (dir.as_deref())
+                .map(|d| sfzstore::list(&sfzstore::dir(d)))
+                .unwrap_or_default(),
             dir,
             banks: Vec::new(),
             done: Some(done),
@@ -260,10 +276,20 @@ impl Sf2Store {
         &self.files
     }
 
+    pub fn sfz_files(&self) -> &[SfzInfo] {
+        &self.sfz
+    }
+
     /// Where the added file of this name is; `None` when none of that name was added.
     pub fn path_of(&self, file: &str) -> Option<PathBuf> {
         let dir = self.dir.as_ref()?;
         (self.files.iter().any(|f| f.file == file)).then(|| dir.join(file))
+    }
+
+    /// The folder of the copy of the added SFZ file of this name (round 14 X7).
+    pub fn sfz_folder_of(&self, file: &str) -> Option<PathBuf> {
+        let dir = self.dir.as_ref()?;
+        (self.sfz.iter().any(|f| f.file == file)).then(|| sfzstore::dir(dir).join(file))
     }
 
     fn job(&mut self, job: Job) {
@@ -279,7 +305,9 @@ impl Sf2Store {
                 .name("meloet-sf2".into())
                 .spawn(move || {
                     for job in rx {
-                        done(run(&dir, job));
+                        if let Some(answer) = run(&dir, job) {
+                            done(answer);
+                        }
                     }
                 })
                 .ok();
@@ -303,6 +331,34 @@ impl Sf2Store {
         self.files.retain(|f| f.file != info.file);
         self.files.push(info);
         self.files.sort_by(|a, b| a.file.cmp(&b.file));
+    }
+
+    /// Round 14: the file of this name (SF2 or SFZ) is removed. It is listed no more and its
+    /// samples are let go now; the copy in the folder is deleted off this thread, after the
+    /// jobs sent before. The file it was copied from is not touched.
+    pub fn remove(&mut self, file: &str) {
+        self.banks.retain(|(key, _)| *key.file != *file);
+        let before = self.files.len() + self.sfz.len();
+        self.files.retain(|f| f.file != file);
+        self.sfz.retain(|f| f.file != file);
+        if self.files.len() + self.sfz.len() != before {
+            self.job(Job::Remove(file.to_owned()));
+        }
+    }
+
+    /// Copies the SFZ file and its samples in, off this thread. Answered with
+    /// [`Sf2Done::SfzAdded`]. False when there is no folder to copy into: no answer comes.
+    pub fn add_sfz(&mut self, source: PathBuf) -> bool {
+        self.job(Job::AddSfz(source));
+        self.dir.is_some()
+    }
+
+    /// The SFZ file was added: as [`Sf2Store::added`].
+    pub fn sfz_added(&mut self, info: SfzInfo) {
+        self.banks.retain(|(key, _)| *key.file != *info.file);
+        self.sfz.retain(|f| f.file != info.file);
+        self.sfz.push(info);
+        self.sfz.sort_by(|a, b| a.file.cmp(&b.file));
     }
 
     /// Reads the samples of the preset, off this thread. Answered with [`Sf2Done::Loaded`].
@@ -334,6 +390,10 @@ impl Sf2Store {
     /// The preset does not read: it is listed no more.
     pub fn unreadable(&mut self, key: &Sf2Key) {
         self.let_go(key);
+        if key.is_sfz() {
+            self.sfz.retain(|f| *f.file != *key.file);
+            return;
+        }
         for f in self.files.iter_mut().filter(|f| *f.file == *key.file) {
             (f.presets).retain(|p| (p.bank, p.program) != (key.bank, key.program));
         }
@@ -351,6 +411,19 @@ impl Sf2Store {
     }
 }
 
+impl Sf2Store {
+    /// As [`Sf2Store::samples`], for an SFZ file.
+    pub fn samples_sfz(&self, sfz: &SfzRef) -> Samples {
+        let key = Sf2Key::sfz(&sfz.file);
+        let listed = self.sfz.iter().any(|f| *f.file == *sfz.file);
+        match self.banks.iter().find(|(k, _)| *k == key) {
+            Some((_, bank)) => Samples::Ready(bank.clone()),
+            None if listed => Samples::NotRead,
+            None => Samples::NotInstalled,
+        }
+    }
+}
+
 impl Drop for Sf2Store {
     fn drop(&mut self) {
         drop(self.jobs.take());
@@ -360,16 +433,82 @@ impl Drop for Sf2Store {
     }
 }
 
-fn run(dir: &Path, job: Job) -> Sf2Done {
-    match job {
+/// Deletes the copy of `file` in `dir` and its hash note. A name that is not a plain name
+/// of an SF2 file in `dir` deletes nothing.
+pub fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
+    let plain = Path::new(file).file_name().is_some_and(|n| n == file);
+    if !plain || !is_sf2_name(file) {
+        return Err(std::io::Error::other("not a file of the folder"));
+    }
+    let path = dir.join(file);
+    let _ = std::fs::remove_file(hash_note(&path));
+    match std::fs::remove_file(&path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn run(dir: &Path, job: Job) -> Option<Sf2Done> {
+    Some(match job {
         Job::Add(source) => Sf2Done::Added(add(dir, &source).map_err(|e| {
             eprintln!("meloet: {} was not added: {e}", source.display());
             file_name(&source)
         })),
+        Job::AddSfz(source) => {
+            let added = sfzstore::add(&sfzstore::dir(dir), &source).map_err(|problem| {
+                eprintln!("meloet: {} was not added: {problem:?}", source.display());
+                (file_name(&source), problem)
+            });
+            Sf2Done::SfzAdded(added)
+        }
+        Job::Load(key, _) if key.is_sfz() => {
+            let threads = crate::sounds::decode_threads();
+            match sfzstore::load(&sfzstore::dir(dir), &key.file, threads) {
+                Ok(bank) => Sf2Done::Loaded(key, Ok(Arc::new(bank))),
+                Err(problem) => Sf2Done::SfzFailed(key, problem),
+            }
+        }
         Job::Load(key, sample_rate) => {
             let read = Sf2File::open(&dir.join(&*key.file))
                 .and_then(|file| file.load(key.bank, u16::from(key.program), sample_rate as f32));
             Sf2Done::Loaded(key, read.map(Arc::new))
         }
+        Job::Remove(file) => {
+            let removed = if sfzstore::is_sfz_name(&file) {
+                sfzstore::remove(&sfzstore::dir(dir), &file)
+            } else {
+                remove(dir, &file)
+            };
+            if let Err(e) = removed {
+                eprintln!("meloet: {file} was not deleted: {e}");
+            }
+            return None;
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remove_deletes_the_copy_and_its_note_and_nothing_outside_the_folder() {
+        let root = std::env::temp_dir().join(format!("meloet-sf2-remove-{}", std::process::id()));
+        let dir = root.join("sf2");
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("A.sf2");
+        std::fs::write(&copy, b"x").unwrap();
+        std::fs::write(hash_note(&copy), "ab 1\n").unwrap();
+        let outside = root.join("B.sf2");
+        std::fs::write(&outside, b"x").unwrap();
+
+        assert!(remove(&dir, "../B.sf2").is_err());
+        assert!(remove(&dir, "A.sf2.sha256").is_err());
+        assert!(outside.is_file() && copy.is_file());
+        remove(&dir, "A.sf2").unwrap();
+        assert!(!copy.exists() && !hash_note(&copy).exists());
+        // Gone already: nothing to do.
+        remove(&dir, "A.sf2").unwrap();
+        let _ = std::fs::remove_dir_all(root);
     }
 }

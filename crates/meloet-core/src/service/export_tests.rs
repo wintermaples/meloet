@@ -414,6 +414,7 @@ fn a_fade_out_reaches_its_end_at_the_last_frame_of_the_whole_song() {
         key: 60 + (start / 480) as u8,
         velocity: 110,
         from: None,
+        made: meloet_model::Made::Person,
     };
     let take = meloet_model::NewTake {
         origin: 6 * BAR,

@@ -6,6 +6,7 @@ mod audio;
 mod bounce;
 mod buttons;
 mod export;
+mod freeze;
 mod pack;
 mod recovery;
 // round 13 P3
@@ -17,10 +18,38 @@ mod ties;
 mod typed;
 mod updates;
 mod vocal;
+// round 14 X1
+mod midi_import;
+// round 14 X3
+mod materials;
+// round 14 R5
+mod level;
+// round 14: removing sounds added later
+mod unadd;
+// round 14 M10, the whole-mix level match
+mod mix_match;
+// round 14 M12
+mod clash;
+// round 14 N7
+mod aihelp;
+// round 14 X6
+mod sfz;
+// round 14 F5
+mod macros;
+// round 14 E12
+mod earcopy;
+// round 14 X2
+mod outside;
+// round 14 AI4
+mod ai_point;
 
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
+pub(crate) use bounce::is_bake_job;
+#[cfg(test)]
+pub(crate) use level::LEVEL_JOBS;
+pub use materials::MaterialTrialNews;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -350,6 +379,11 @@ pub enum Input {
         key: crate::voice::VoiceKey,
         done: crate::voice::VoiceDone,
     },
+    /// The answer to [`Effect::ListenOnsets`] (round 14, E3).
+    OnsetsListened {
+        key: crate::onsets::OnsetKey,
+        done: crate::onsets::OnsetsDone,
+    },
     /// From the export's worker and from the shell: the answers to [`Effect::Export`].
     Export(crate::export::ExportNews),
     /// The answer to [`Effect::Bounce`] when the AI link's export runs: the job did not start.
@@ -391,6 +425,66 @@ pub enum Input {
     /// The answer to [`Effect::ReadSettingsFile`]; `None`: the file does not read as a
     /// meloet settings file.
     SettingsFileRead(Option<Box<crate::settings_file::SettingsFile>>),
+    // round 14 X1
+    /// The answer to [`Effect::PickMidi`]; `None` when the window was put away.
+    MidiPicked(Option<PathBuf>),
+    /// The answer to [`Effect::ReadMidi`]: the file's `name` (without its folder), and the
+    /// file, `None` when it is no MIDI file meloet reads.
+    MidiRead {
+        name: String,
+        origin: u64,
+        file: Option<Box<crate::midi::smf::Smf>>,
+    },
+    // round 14 M11
+    /// From the telemetry thread: the insert compared under `serial` makes the sound this many
+    /// dB louder (`analysis::Readings::compare`).
+    CompareLoudness {
+        serial: u32,
+        louder_db: f32,
+    },
+    // round 14 X3
+    /// The answer to [`Effect::PickMaterialFolder`]; `None` when the window was put away.
+    MaterialFolderPicked(Option<PathBuf>),
+    /// From the thread that looks through the folders ([`Effect::ScanMaterials`]).
+    MaterialsScan(crate::materials::ScanNews),
+    /// The answer to [`Effect::PrepareMaterial`].
+    MaterialTrial(MaterialTrialNews),
+    // round 14 R5
+    /// The answer to [`Effect::ListenLevel`].
+    LevelListened {
+        key: crate::level::LevelKey,
+        done: crate::level::LevelDone,
+    },
+    // round 14 E4
+    /// The answer to [`Effect::LoadPiece`]: the piece is in memory, with what was found in it.
+    PieceLoaded(
+        crate::samplerstore::PieceKey,
+        crate::samplerstore::PieceFacts,
+    ),
+    /// The other answer to [`Effect::LoadPiece`]: its file is not there or does not read.
+    PieceUnreadable(crate::samplerstore::PieceKey),
+    // round 14 X6
+    /// The answer to [`Effect::PickSfz`]; `None` when the window was put away.
+    SfzPicked(Option<PathBuf>),
+    /// An answer to [`Effect::AddSfz`]: the copy is in meloet's folder, and this is what it
+    /// holds.
+    SfzAdded(Box<crate::sfzstore::SfzInfo>),
+    /// The other answer to [`Effect::AddSfz`].
+    SfzNotAdded {
+        file: String,
+        problem: meloet_protocol::SfzProblem,
+    },
+    /// The other answer to [`Effect::LoadSf2`] for an SFZ file: its samples did not read.
+    SfzUnplayable {
+        key: Sf2Key,
+        problem: meloet_protocol::SfzProblem,
+    },
+    // round 14 E12
+    /// The answer to [`Effect::EarCopy`].
+    EarCopy(crate::earcopy::EarNews),
+    // round 14 X2
+    /// From the MIDI thread: the ports meloet can send to, all of them.
+    MidiOutputs(Vec<meloet_midi::OutPort>),
 }
 
 /// What a loaded plugin tells: its window, its parameters, its state.
@@ -616,6 +710,15 @@ pub enum Effect {
     OpenUrl(String),
     /// Open this file with the PC's own app for it.
     OpenFile(PathBuf),
+    // round 14 N7
+    /// Write the note on the use of AI beside what an export wrote
+    /// ([`crate::aihelp::note_path`]), off the core thread. Nothing is answered.
+    WriteAiNote {
+        shown: PathBuf,
+        several: bool,
+        language: meloet_model::Language,
+        text: String,
+    },
     /// Look for a new version of meloet, off the core thread. Answer with
     /// [`Input::NewVersion`] when there is one.
     CheckUpdates,
@@ -691,6 +794,10 @@ pub enum Effect {
     /// Read the SF2 file and copy it into meloet's folder, off the core thread. Answer with
     /// [`Input::Sf2Added`] or [`Input::Sf2NotAdded`].
     AddSf2(PathBuf),
+    // round 14: removing sounds added later
+    /// The SF2 file of this name is removed: list it no more and let go of its samples now
+    /// (before any engine op after this effect), and delete meloet's copy off the core thread.
+    RemoveSf2(String),
     /// Open the PC's input on this node, at the rate of the open output (closing the one
     /// that is open). `sink_monitor`: the node is a sink, and its monitor is the input.
     /// Answer with [`Input::InputOpened`] or [`Input::InputOpenFailed`].
@@ -772,6 +879,9 @@ pub enum Effect {
     /// Round 13 V5: look for the pitch of a take's audio on a thread of its own, giving up
     /// the one asked for before. Answer with [`Input::VoiceListened`].
     ListenVoice(crate::voice::VoiceAsk),
+    /// Round 14 E3: look for the onsets of a take's audio on a thread of its own, giving up
+    /// the ones asked for before. Answer with [`Input::OnsetsListened`].
+    ListenOnsets(crate::onsets::OnsetAsk),
     /// 「音のクリップにする」, 「クリップをつなげる」: the thread that reads audio files in takes
     /// the file at `temp` (the work place) for the song under the name wanted, or one like it.
     /// `taken`: names a new file must not get. Answer with `AudioNews::Adopted`.
@@ -823,6 +933,75 @@ pub enum Effect {
     /// Read the settings file at `path` (`settings_file::read`). Answer with
     /// [`Input::SettingsFileRead`].
     ReadSettingsFile(PathBuf),
+    // round 14 X1
+    /// The PC's open window for a MIDI file. Answer with [`Input::MidiPicked`].
+    PickMidi,
+    /// Read the MIDI file at `path` (`midi::import::read_path`), to go in at `origin`.
+    /// Answer with [`Input::MidiRead`].
+    ReadMidi {
+        path: PathBuf,
+        origin: u64,
+    },
+    // round 14 X3
+    /// The PC's folder window for a folder of materials. Answer with
+    /// [`Input::MaterialFolderPicked`].
+    PickMaterialFolder,
+    /// Look through `folders` for audio files, at most `room` in all, off the core thread; a
+    /// later ticket gives up the one before. Answers come as [`Input::MaterialsScan`].
+    ScanMaterials {
+        ticket: u64,
+        folders: Vec<PathBuf>,
+        room: usize,
+    },
+    /// Make a trial ready, off the core thread; a later ticket gives up the one before.
+    /// Answer with [`Input::MaterialTrial`].
+    PrepareMaterial {
+        ticket: u64,
+        ask: crate::materials::TrialAsk,
+    },
+    /// The trial on the engine's sample seat, at the next beat while the song moves. For an
+    /// open stream only.
+    PlayMaterial(std::sync::Arc<meloet_sound::material::MaterialSound>),
+    // round 14 R5
+    /// Find the sung words of a take's audio on a thread of its own (`level::listen`).
+    /// Answer with [`Input::LevelListened`].
+    ListenLevel(crate::level::LevelFileAsk),
+    // round 14 E4
+    /// Read a piece of a file of the song's audio into memory, with its onsets, for the
+    /// sounds made of it. Answer with [`Input::PieceLoaded`] or [`Input::PieceUnreadable`].
+    LoadPiece(crate::samplerstore::PieceKey),
+    /// Let go of the piece: no sound wants it any more.
+    DropPiece(crate::samplerstore::PieceKey),
+    // round 14 F3
+    /// Keep the templates (`crate::templates`) next to the settings.
+    SaveTemplates(Box<crate::templates::Templates>),
+    // round 14 X6
+    /// The PC's open window for an SFZ file. Answer with [`Input::SfzPicked`].
+    PickSfz,
+    /// Copy the SFZ file and its samples into meloet's folder, off the core thread. Answer
+    /// with [`Input::SfzAdded`] or [`Input::SfzNotAdded`].
+    AddSfz(PathBuf),
+    // round 14 F5
+    /// Keep the macros (`crate::macros`) next to the settings.
+    SaveMacros(Box<crate::macros::Macros>),
+    // round 14 N2
+    ReplayGoing(meloet_protocol::ReplayGoing),
+    // round 14 E12
+    /// Read a part of the song, find its notes and make it heard slower, off the core thread
+    /// (`earcopy::make`); a later ticket gives up the one before, and `None` only gives it
+    /// up. Answer with [`Input::EarCopy`].
+    EarCopy {
+        ticket: u64,
+        ask: Option<crate::earcopy::EarAsk>,
+    },
+    /// The part made for the ear-copy desk on the engine's sample seat, again and again from
+    /// its head. For an open stream only.
+    PlayEarCopy(std::sync::Arc<meloet_sound::material::MaterialSound>),
+    // round 14 X2
+    /// The sending side learns the ports there are now.
+    MidiOutPorts(Vec<meloet_midi::OutPort>),
+    /// The MIDI clock goes to this port (`OutPort::id`) from now on; `None`: nowhere.
+    MidiClock(Option<String>),
 }
 
 pub struct Model {
@@ -942,6 +1121,8 @@ pub struct Model {
     audio: audio::AudioSide,
     /// 「音のクリップにする」 (round 12, A7).
     bounce: bounce::BounceSide,
+    /// Round 14 M7: when baked sounds are made and stand in.
+    freeze: freeze::FreezeBaker,
     export: crate::export::Exporting,
     pack: pack::PackSide,
     ai: ai::AiSide,
@@ -952,6 +1133,10 @@ pub struct Model {
     spectrum: bool,
     /// Round 13 V1: 「歌詞の帯」 and 「再生中に歌詞を大きく出す」, meloet settings.
     lyrics: crate::settings::LyricsSettings,
+    /// Round 14 E7: 「表示 ▸ コードの帯」, a meloet setting.
+    chords_lane: bool,
+    /// Round 14 F2: the keys set in 「キーの一覧」, a meloet setting.
+    shortcuts: crate::shortcuts::Shortcuts,
     /// 「モノで聞く」 (round 12, M3): only for listening; not kept anywhere, off at the start.
     mono_listen: bool,
     // round 13 P3
@@ -963,6 +1148,34 @@ pub struct Model {
     pc_language: meloet_protocol::Language,
     /// 「チューナー」 (round 13, V9): a meloet setting.
     tuner: bool,
+    // round 14 X1
+    midi: midi_import::MidiSide,
+    // round 14 X3
+    materials: materials::MaterialSide,
+    // round 14 R5
+    level: level::LevelSide,
+    // round 14 M10
+    mix_match: mix_match::MixMatchSide,
+    // round 14 M5
+    /// 「スペクトル」 of the drawn EQ: a meloet setting.
+    eq_spectrum: bool,
+    // round 14: removing sounds added later
+    unadd: unadd::UnaddSide,
+    // round 14 M12
+    clash: clash::ClashSide,
+    // round 14 N7
+    ai_help: aihelp::AiHelpSide,
+    // round 14 E12
+    ear: earcopy::EarSide,
+    // round 14 X2
+    outside: outside::OutsideSide,
+    // round 14 AI4
+    ai_point: ai_point::PointSide,
+    // round 14 X7
+    /// What 「箱に詰める」 would make of the song now, while the export dialog is at it.
+    pack_plan: Option<crate::export::pack::PackPlan>,
+    /// Kept as read, for the file: the engine takes it only at start (B-105).
+    render_threads: crate::render_threads::RenderThreads,
 }
 
 /// Audio files let go of over the window (`Model::pending_drop`).
@@ -971,6 +1184,9 @@ struct PendingDrop {
     id: u32,
     /// As they were held.
     paths: Vec<PathBuf>,
+    // round 14 X1
+    /// The first MIDI file among them.
+    midi: Option<PathBuf>,
 }
 
 /// The SF2 files of one drop of several files, said as one once the last is answered.
@@ -1085,6 +1301,7 @@ impl Model {
             monitor_said: false,
             audio: audio::AudioSide::default(),
             bounce: bounce::BounceSide::default(),
+            freeze: freeze::FreezeBaker::default(),
             export: crate::export::Exporting::default().with_artist(settings.export_artist.clone()),
             pack: pack::PackSide::new(settings.pack_fetch),
             ai: ai::AiSide::new(settings.ai_link),
@@ -1092,11 +1309,26 @@ impl Model {
             updates: updates::UpdatesSide::default(),
             spectrum: settings.spectrum,
             lyrics: settings.lyrics,
+            chords_lane: settings.chords_lane,
+            shortcuts: settings.shortcuts.clone(),
             mono_listen: false,
             reference: reference::ReferenceSide::default(),
             language: settings.language,
             pc_language: meloet_protocol::Language::Ja,
             tuner: settings.tuner,
+            midi: midi_import::MidiSide::default(),
+            materials: materials::MaterialSide::new(settings.materials.clone()),
+            level: level::LevelSide::default(),
+            mix_match: mix_match::MixMatchSide::default(),
+            eq_spectrum: settings.eq_spectrum,
+            unadd: unadd::UnaddSide::default(),
+            clash: clash::ClashSide::default(),
+            ai_help: aihelp::AiHelpSide::default(),
+            ear: earcopy::EarSide::default(),
+            outside: outside::OutsideSide::new(settings.midi_clock.clone()),
+            ai_point: ai_point::PointSide::default(),
+            pack_plan: None,
+            render_threads: settings.render_threads,
         };
         model.start_names();
         model
@@ -1128,6 +1360,14 @@ impl Model {
         self
     }
 
+    /// `files`: the SFZ files that were added before (round 14, X6).
+    pub fn with_sfz(mut self, files: Vec<crate::sfzstore::SfzInfo>) -> Model {
+        self.play
+            .set_sfz_files(files.iter().map(|f| Sf2Key::sfz(&f.file)).collect());
+        self.catalog.set_sfz(files);
+        self
+    }
+
     /// `installed`: the sampled instruments the sound pack of this PC has.
     pub fn with_sounds(mut self, installed: Vec<BuiltinInstrument>) -> Model {
         self.play.set_installed_sounds(installed);
@@ -1148,15 +1388,20 @@ impl Model {
 
     /// What the analysis thread works: the bands while 「音の動きを見せる」 is on or the mixer
     /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open,
-    /// the pitch of the vocal track the input meter shows while 「チューナー」 is on.
+    /// the pitch of the vocal track the input meter shows while 「チューナー」 is on (and,
+    /// round 14 R9, while the piano roll is open and the song moves: the guide line).
     pub fn analysis_wants(&self) -> crate::analysis::Wants {
         let mixer = self.mixer_is_open();
+        let guide_line = self.play.is_moving() && self.bands.bottom_is_open(BottomBand::PianoRoll);
         crate::analysis::Wants {
             spectrum: self.spectrum || mixer,
             // The song's loudness is what a reference is made as loud as.
             loudness: mixer || self.reference_ready(),
-            tuner: self.tuner.then(|| self.play.shown_vocal()).flatten(),
+            tuner: (self.tuner || guide_line)
+                .then(|| self.play.shown_vocal())
+                .flatten(),
             reference: self.spectrum && self.reference_heard(),
+            tuner_x_us: self.latency_x_us(),
         }
     }
 
@@ -1228,6 +1473,7 @@ impl Model {
                     self.play.stream_opened(&mut effects);
                     effects.push(Effect::MonoListen(self.mono_listen));
                     self.reference_opened();
+                    self.ear_opened();
                     self.play.set_plug_rate(sample_rate, &mut effects);
                 }
             }
@@ -1258,6 +1504,7 @@ impl Model {
             Input::AudioXruns { count } => {
                 if self.open.is_some() {
                     self.xruns = count;
+                    self.freeze_xruns(count);
                 }
             }
             Input::AudioRetry => {
@@ -1382,19 +1629,31 @@ impl Model {
                 self.play.sf2_unreadable(&key, &mut effects);
             }
             Input::Sf2Picked(path) => {
+                // The SF2 window offers SFZ files too (round 14, X6).
                 if let Some(path) = path {
-                    effects.push(Effect::AddSf2(path));
+                    self.unadd.adding(1);
+                    if crate::sfzstore::looks_like_sfz(&path) {
+                        effects.push(Effect::AddSfz(path));
+                    } else {
+                        effects.push(Effect::AddSf2(path));
+                    }
                 }
             }
-            Input::Sf2Added(info) => self.sf2_added(*info, &mut effects),
-            Input::Sf2NotAdded { file } => match &mut self.sf2_batch {
-                Some(batch) => {
-                    batch.skipped += 1;
-                    batch.unreadable.get_or_insert(file);
-                    self.sf2_answered();
+            Input::Sf2Added(info) => {
+                self.unadd.answered();
+                self.sf2_added(*info, &mut effects);
+            }
+            Input::Sf2NotAdded { file } => {
+                self.unadd.answered();
+                match &mut self.sf2_batch {
+                    Some(batch) => {
+                        batch.skipped += 1;
+                        batch.unreadable.get_or_insert(file);
+                        self.sf2_answered();
+                    }
+                    None => self.notice = Some(StatusMessage::Sf2Unreadable { file }),
                 }
-                None => self.notice = Some(StatusMessage::Sf2Unreadable { file }),
-            },
+            }
             Input::FilesOver(paths) => {
                 self.drop_cancelled = false;
                 self.pending_drop = None;
@@ -1403,19 +1662,35 @@ impl Model {
                 let audio = (paths.iter())
                     .filter(|p| audiofiles::looks_like_audio(p))
                     .count() as u32;
-                self.file_drop = first_audio.or(paths.first()).map(|path| FileDropView {
-                    name: (path.file_name())
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    addable: sf2 + audio > 0,
+                let first_midi = paths
+                    .iter()
+                    .find(|p| crate::midi::import::looks_like_midi(p));
+                let midi = (paths.iter())
+                    .filter(|p| crate::midi::import::looks_like_midi(p))
+                    .count() as u32;
+                let first = first_audio.or(first_midi).or(paths.first());
+                // Several MIDI files at once go nowhere (user:2026-11-29).
+                let midi_in = u32::from(midi == 1);
+                let sfz = (paths.iter())
+                    .filter(|p| crate::sfzstore::looks_like_sfz(p))
+                    .count() as u32;
+                self.file_drop = first.map(|path| FileDropView {
+                    name: crate::midi::import::file_name(path),
+                    addable: sf2 + audio + midi_in + sfz > 0,
                     files: paths.len() as u32,
                     sf2,
                     audio,
+                    midi,
+                    sfz,
                 });
             }
             Input::FilesAt { x, y } => {
                 self.drop_at = (x, y);
-                if self.file_drop.as_ref().is_some_and(|d| d.audio > 0) {
+                if self
+                    .file_drop
+                    .as_ref()
+                    .is_some_and(|d| d.audio > 0 || d.midi == 1)
+                {
                     effects.push(Effect::FileEvent(meloet_protocol::Event::FileDrag { x, y }));
                 }
             }
@@ -1432,7 +1707,12 @@ impl Model {
                     // The audio files wait for the screen to say where they were let go of.
                     let (audio, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| audiofiles::looks_like_audio(p));
-                    if !audio.is_empty() {
+                    let (mut midi, paths): (Vec<PathBuf>, Vec<PathBuf>) =
+                        (paths.into_iter()).partition(|p| crate::midi::import::looks_like_midi(p));
+                    if midi.len() > 1 {
+                        midi.clear();
+                    }
+                    if !audio.is_empty() || !midi.is_empty() {
                         self.drop_serial = self.drop_serial.wrapping_add(1);
                         let (x, y) = self.drop_at;
                         effects.push(Effect::FileEvent(meloet_protocol::Event::FileDrop {
@@ -1443,8 +1723,13 @@ impl Model {
                         self.pending_drop = Some(PendingDrop {
                             id: self.drop_serial,
                             paths: audio,
+                            midi: midi.pop(),
                         });
                     }
+                    let (sfz, paths): (Vec<PathBuf>, Vec<PathBuf>) =
+                        (paths.into_iter()).partition(|p| crate::sfzstore::looks_like_sfz(p));
+                    self.unadd.adding(sfz.len());
+                    effects.extend(sfz.into_iter().map(Effect::AddSfz));
                     let (sf2, others): (Vec<PathBuf>, Vec<PathBuf>) =
                         paths.into_iter().partition(|p| sf2store::looks_like_sf2(p));
                     if sf2.len() + others.len() > 1 && !sf2.is_empty() {
@@ -1454,6 +1739,7 @@ impl Model {
                             ..Sf2Batch::default()
                         });
                     }
+                    self.unadd.adding(sf2.len());
                     effects.extend(sf2.into_iter().map(Effect::AddSf2));
                 }
             }
@@ -1553,13 +1839,25 @@ impl Model {
             Input::Audio(news) => self.audio_news(news),
             Input::AudioMaking(jobs) => self.play.set_audio_making(jobs),
             Input::VoiceListened { key, done } => self.play.voice_listened(key, done),
-            Input::Export(news) => self.export_news(news),
+            Input::OnsetsListened { key, done } => self.play.onsets_listened(key, done),
+            Input::Export(news) => {
+                if !self.level_export_news(&news, &mut effects)
+                    && !self.mix_match_news(&news, &mut effects)
+                    && !self.clash_export_news(&news)
+                {
+                    let was_done = self.export.exported().is_some();
+                    self.export_news(news);
+                    // round 14 N7
+                    self.ai_note_beside_export(was_done, &mut effects);
+                }
+            }
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
             Input::ScreenUp => {
                 self.pack_screen_up(&mut effects);
                 self.songs_screen_up(&mut effects);
                 self.updates_screen_up(&mut effects);
+                self.materials_screen_up(&mut effects);
             }
             Input::NewVersion(version) => self.new_version_found(version),
             Input::OpenGiven(path) => self.open_given(path, &mut effects),
@@ -1584,10 +1882,38 @@ impl Model {
             Input::ReferencePicked(path) => self.reference_picked(path),
             Input::Reference(news) => self.reference_news(news),
             Input::SongLoudness(lufs) => self.song_loudness(lufs),
+            Input::CompareLoudness { serial, louder_db } => {
+                self.play.compare_loudness(serial, louder_db);
+            }
             Input::SettingsExportPicked(path) => self.settings_export_picked(path, &mut effects),
             Input::SettingsExportWritten(written) => self.settings_export_written(written),
             Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
             Input::SettingsFileRead(file) => self.settings_file_read(file, &mut effects),
+            Input::MidiPicked(path) => self.midi_picked(path, &mut effects),
+            Input::MidiRead { name, origin, file } => {
+                self.midi_read(name, origin, file, &mut effects);
+            }
+            Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),
+            Input::MaterialsScan(news) => self.materials_scan_news(news),
+            Input::MaterialTrial(news) => self.material_trial_news(news, &mut effects),
+            Input::LevelListened { key, done } => self.level_listened(key, done, &mut effects),
+            // round 14 E4
+            Input::PieceLoaded(key, facts) => {
+                let (said, made) = self.play.piece_loaded(&key, facts, &mut effects);
+                self.sampler_answer(said, made, &mut effects);
+            }
+            Input::PieceUnreadable(key) => {
+                if let Some(said) = self.play.piece_unreadable(&key, &mut effects) {
+                    self.notice = Some(said);
+                }
+            }
+            // round 14 X6
+            Input::SfzPicked(_)
+            | Input::SfzAdded(_)
+            | Input::SfzNotAdded { .. }
+            | Input::SfzUnplayable { .. } => self.sfz_input(input, &mut effects),
+            Input::EarCopy(news) => self.ear_news(news),
+            Input::MidiOutputs(ports) => self.midi_outputs(ports, &mut effects),
         }
         self.settle_export(&mut effects);
         self.settle_updates();
@@ -1607,6 +1933,7 @@ impl Model {
         if !self.bands.side_is_open(SidePanel::Shelf) {
             self.play.shelf_closed(&mut effects);
         }
+        self.materials_follow(self.bands.side_is_open(SidePanel::Shelf), &mut effects);
         self.settle(&mut effects);
         self.settle_input(&mut effects);
         let input = self.open_input();
@@ -1631,7 +1958,14 @@ impl Model {
         self.watch_buffer();
         self.play.sync_silent(&mut effects);
         self.play.sync_target(&mut effects);
+        self.freeze_follow(&mut effects);
+        self.play.sync_freeze(&mut effects);
+        self.freeze_said();
+        self.play.sync_heard_song(&mut effects);
+        self.play.sync_heard_proposal(&mut effects);
+        self.play.want_eq_watch(self.eq_watch_wanted());
         self.play.sync_mix(&mut effects);
+        self.mix_match_follow(&mut effects);
         self.play.sync_plugs(&mut effects);
         self.play.sync_windows(&mut effects);
         self.play.sync_panel(&mut effects);
@@ -1645,9 +1979,24 @@ impl Model {
             self.loading_said = None;
         }
         self.audio_follow(&mut effects);
+        // round 14 E4: a file just brought in for a sound wants its piece.
+        self.play.sync_pieces(&mut effects);
+        self.midi_follow();
         self.bounce_follow(&mut effects);
+        // A baked sound that was just made is heard at once.
+        self.play.sync_freeze(&mut effects);
+        self.freeze_said();
         self.play.want_voice(&mut effects);
+        self.play.follow_retake(&mut effects);
+        self.play.follow_take_table(&mut effects);
+        self.play.want_onsets(&mut effects);
+        self.play.groove_follow(&mut effects);
+        if let Some(n) = self.play.take_groove_notice() {
+            self.notice = Some(n);
+        }
         self.reference_follow(&mut effects);
+        // round 14 E12
+        self.ear_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
         if !self.ai_batch_open() {
@@ -1765,8 +2114,9 @@ impl Model {
         }
     }
 
-    /// Returns the node a test tone was asked on.
-    fn command(&mut self, command: Command, effects: &mut Vec<Effect>) -> Option<String> {
+    /// Returns the node a test tone was asked on. Every intent comes through
+    /// `Model::command` (`state/macros.rs`), which notes the step it makes.
+    fn command_now(&mut self, command: Command, effects: &mut Vec<Effect>) -> Option<String> {
         // A resize is not something the user does to answer a notice, and neither is the sound
         // of the write tool, which comes and goes around the write that may give a notice, nor a
         // key of the PC keyboard, which is played as a keyboard's.
@@ -1873,9 +2223,15 @@ impl Model {
             Command::GoArrange => self.bands.go_arrange(),
             Command::Back => {
                 if !self.plugins.close_stopped()
+                    && !self.cancel_remove_added()
+                    && !self.cancel_midi_import()
                     && !self.cancel_song_dialog()
                     && !self.settings_back()
                     && !self.play.end_audition(effects)
+                    && !self.play.end_compare()
+                    && !self.play.end_listen_mix()
+                    && !self.play.end_hear_proposal()
+                    && !self.play.close_take_table(effects)
                 {
                     self.bands.back();
                 }
@@ -2128,6 +2484,8 @@ impl Model {
             Command::AddVocalTrack
             | Command::SetVocalInput { .. }
             | Command::ToggleVocalArm { .. }
+            | Command::ToggleKeysArm { .. }
+            | Command::SetKeysFrom { .. }
             | Command::ToggleMonitor { .. }
             | Command::SetMonitorEffects { .. }
             | Command::SettingsSelectInput { .. }
@@ -2182,6 +2540,8 @@ impl Model {
                 }
             }
             Command::OpenExport
+            | Command::OpenHandoff
+            | Command::OpenPack
             | Command::CloseExport
             | Command::SetExport { .. }
             | Command::ChooseExportPlace
@@ -2220,6 +2580,7 @@ impl Model {
             Command::ShelfCancel => {
                 self.play.end_audition(effects);
                 self.play.forget_unreadable();
+                self.choose_material(None, effects);
             }
             Command::PlaySample { instrument } => {
                 if self.bands.side_is_open(SidePanel::Shelf) {
@@ -2296,6 +2657,28 @@ impl Model {
             Command::DeleteAutoPoints { lane, points } => {
                 self.play.delete_auto_points(lane, &points, effects);
             }
+            Command::SetAutoCurve { lane, point, curve } => {
+                self.play.set_auto_curve(lane, point, curve, effects);
+            }
+            Command::InsertAutoShape {
+                lane,
+                shape,
+                start,
+                end,
+                rate,
+                from,
+                to,
+            } => self
+                .play
+                .insert_auto_shape(lane, shape, (start, end), rate, (from, to), effects),
+            Command::ScaleAutoPoints {
+                lane,
+                points,
+                pivot,
+                factor,
+            } => self
+                .play
+                .scale_auto_points(lane, &points, pivot, factor, effects),
             Command::SelectAutoPoints { lane, points } => {
                 self.play.select_auto_points(lane, points);
             }
@@ -2341,6 +2724,7 @@ impl Model {
                     length,
                     key,
                     velocity,
+                    made: meloet_model::Made::New,
                 };
                 self.notice = self.play.add_note(take, note, effects);
             }
@@ -2529,6 +2913,18 @@ impl Model {
                     let instrument = Some(instrument);
                     return self.command(Command::ShelfSelect { instrument }, effects);
                 }
+                Some(SoundRef::Sampler { id }) => {
+                    if self.bands.side_is_open(SidePanel::Shelf) {
+                        let found = self.play.sampler_by_id(id);
+                        self.play.shelf_select_sound(found, effects);
+                    }
+                }
+                Some(SoundRef::Outside { port }) => {
+                    if self.bands.side_is_open(SidePanel::Shelf) {
+                        let found = self.outside_instrument(&port);
+                        self.play.shelf_select_sound(found, effects);
+                    }
+                }
                 // A sound the shelf does not have is no row: as `ShelfCancel`.
                 sound => {
                     if self.bands.side_is_open(SidePanel::Shelf) {
@@ -2540,6 +2936,28 @@ impl Model {
             Command::PlaySampleOf { sound } => match sound {
                 SoundRef::Builtin { instrument } => {
                     return self.command(Command::PlaySample { instrument }, effects);
+                }
+                SoundRef::Outside { port } => {
+                    if self.bands.side_is_open(SidePanel::Shelf)
+                        && let Some(instrument) = self.outside_instrument(&port)
+                    {
+                        let ms = self.audio_view().latency_ms.unwrap_or(0.0);
+                        let latency_us = (ms * 1000.0) as u64;
+                        let group = instrument.group();
+                        (self.play)
+                            .play_sample_of(instrument, group, can_play, latency_us, effects);
+                    }
+                }
+                SoundRef::Sampler { id } => {
+                    if self.bands.side_is_open(SidePanel::Shelf)
+                        && let Some(instrument) = self.play.sampler_by_id(id)
+                    {
+                        let ms = self.audio_view().latency_ms.unwrap_or(0.0);
+                        let latency_us = (ms * 1000.0) as u64;
+                        let group = instrument.group();
+                        (self.play)
+                            .play_sample_of(instrument, group, can_play, latency_us, effects);
+                    }
                 }
                 sound => {
                     if self.bands.side_is_open(SidePanel::Shelf)
@@ -2590,6 +3008,11 @@ impl Model {
                     effects.push(Effect::PickSf2);
                 }
             }
+            Command::AddSfz => {
+                if !self.play.busy() {
+                    effects.push(Effect::PickSfz);
+                }
+            }
             Command::CancelFileDrop => {
                 if self.file_drop.take().is_some() {
                     self.drop_cancelled = true;
@@ -2602,10 +3025,12 @@ impl Model {
                 let named = notices.iter().any(|notice| match (notice, &missing) {
                     (MissingView::Sf2 { file, .. }, MissingRef::Sf2 { file: f }) => file == f,
                     (MissingView::Plugin { key, .. }, MissingRef::Plugin { key: k }) => key == k,
+                    (MissingView::Sfz { file, .. }, MissingRef::Sfz { file: f }) => file == f,
                     _ => false,
                 });
                 let missing = match &missing {
                     MissingRef::Sf2 { file } => Missing::Sf2(file),
+                    MissingRef::Sfz { file } => Missing::Sfz(file),
                     MissingRef::Plugin { key } => Missing::Plugin(key),
                     MissingRef::Audio { audio } => {
                         self.remove_missing_audio(*audio, effects);
@@ -2735,6 +3160,22 @@ impl Model {
             Command::InsertSpace { marker, bars } => {
                 self.say(|p| p.insert_space(marker, bars, effects));
             }
+            Command::MoveSection {
+                marker,
+                before,
+                copy,
+            } => self.say(|p| p.move_section(marker, before, copy, effects)),
+            Command::ReorderSections { order } => {
+                self.say(|p| p.reorder_sections(&order, effects));
+            }
+            Command::SetSectionColor { marker, color } => {
+                self.play.set_section_color(marker, color, effects);
+            }
+            Command::JumpToSection { marker } => self.play.jump_to_section(marker, effects),
+            Command::HearSections { order, from } => {
+                self.say(|p| p.hear_sections(&order, from, can_play, effects));
+            }
+            Command::EndHearSections => self.play.end_hear_sections(effects),
 
             Command::BounceToAudio { clips } => self.bounce_clips(&clips, effects),
             Command::BounceTrack { track } => self.bounce_whole_track(track, effects),
@@ -2863,6 +3304,14 @@ impl Model {
             }
             Command::ExportSettings => self.export_settings(effects),
             Command::ImportSettings => self.import_settings(effects),
+            // round 14 X1
+            Command::ImportMidi => self.import_midi(effects),
+            Command::AnswerMidiImport { ask, take_timeline } => {
+                self.answer_midi_import(ask, take_timeline, effects);
+            }
+            Command::CancelMidiImport => {
+                self.cancel_midi_import();
+            }
             // round 13 (user:2026-11-29)
             Command::SetBandSizes { sizes } => {
                 let mut changed = false;
@@ -2873,8 +3322,323 @@ impl Model {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
             }
+            // round 14 E7
+            Command::AddChord { tick, chord } => self.play.add_chord(tick, chord, effects),
+            Command::SetChord { id, chord } => self.play.set_chord(id, chord, effects),
+            Command::MoveChord { id, tick } => self.play.move_chord(id, tick, effects),
+            Command::AddKeyChange { tick, key } => self.play.add_key_change(tick, key, effects),
+            Command::SetKeyChange { id, key } => self.play.set_key_change(id, key, effects),
+            Command::MoveKeyChange { id, tick } => self.play.move_key_change(id, tick, effects),
+            Command::ReadChords { track } => self.say(|p| p.read_chords(track, effects)),
+            Command::PlaceProgression {
+                take,
+                notes,
+                chords,
+            } => self.say(|p| p.place_progression(take, &notes, &chords, effects)),
+            Command::SetFollowChords { track, on } => {
+                self.play.set_follow_chords(track, on, effects);
+            }
+            Command::SetChordsLane { on } if on == self.chords_lane => {}
+            Command::SetChordsLane { on } => {
+                self.chords_lane = on;
+                effects.push(Effect::SaveSettings(self.settings()));
+            }
+            Command::SetShortcut { id, key } => {
+                if self.shortcuts.set(&id, key.as_deref()) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            Command::ResetShortcuts => {
+                if self.shortcuts.reset() {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            Command::ShowWarp { on } => self.play.show_warp(on),
+            Command::MoveWarpMarker {
+                clip,
+                take,
+                onset,
+                tick,
+            } => self.play.move_warp_marker(clip, take, onset, tick, effects),
+            Command::SnapOnsets { clip, take, grid } => {
+                self.play.snap_onsets(clip, take, grid, effects)
+            }
+            Command::ClearWarp { clip, take } => self.play.clear_warp(clip, take, effects),
+            Command::MoveVoiceBlobs {
+                clip,
+                take,
+                blobs,
+                part,
+                anchor,
+                tick,
+            } => (self.play).move_voice_blobs(clip, take, &blobs, part, anchor, tick, effects),
+            Command::SnapVoiceBlobs {
+                clip,
+                take,
+                blobs,
+                grid,
+            } => (self.play).snap_voice_blobs(clip, take, &blobs, grid, effects),
+            Command::AlignVoiceBlobs { clip, take, blobs } => {
+                self.play.align_voice_blobs(clip, take, &blobs, effects)
+            }
+            Command::SetVoiceLead { track } => self.play.set_voice_lead(track),
+            // round 14 M11
+            Command::CompareInsert { insert } => {
+                self.play.compare_insert(insert);
+            }
+            Command::SetCompareIn { heard_in } => self.play.set_compare_in(heard_in),
+            Command::SetCompareMatch { on } => self.play.set_compare_match(on),
+            Command::EndCompare => {
+                self.play.end_compare();
+            }
+            // round 14 M10
+            Command::SaveMixSnapshot { name, overwrite } => {
+                self.play.save_mix_snapshot(&name, overwrite, effects);
+            }
+            Command::DeleteMixSnapshot { name } => self.play.delete_mix_snapshot(&name, effects),
+            Command::RenameMixSnapshot { name, to } => {
+                self.play.rename_mix_snapshot(&name, &to, effects);
+            }
+            Command::ListenMix { from } => {
+                self.play.listen_mix(from);
+            }
+            Command::SetListenMixThen { then } => self.play.set_listen_mix_then(then),
+            Command::EndListenMix => {
+                self.play.end_listen_mix();
+            }
+            Command::ApplyMix { from, strip } => self.play.apply_mix(from, strip, effects),
+            Command::SetListenMixMatch { on } => self.play.set_listen_mix_match(on),
+            Command::MeasureListenMix { over } => self.play.measure_listen_mix(over),
+            // round 14 AI3
+            Command::HearProposal { proposal, parts } => {
+                self.play.hear_proposal(proposal, &parts);
+            }
+            Command::HearProposalSong => self.play.hear_proposal_song(),
+            Command::EndHearProposal => {
+                self.play.end_hear_proposal();
+            }
+            Command::AcceptProposal { proposal, parts } => {
+                // The one place where parts of an AI's proposal become a step (made as the
+                // AI link's, inside). What comes back names the proposal, the parts and the
+                // song before the step.
+                let _taken = self.play.accept_proposal(proposal, &parts, effects);
+            }
+            Command::DropProposals { proposal } => self.play.drop_proposals(proposal),
+            // round 14 N2
+            Command::SetReplay { on } => {
+                if self.play.replay() != on && self.play.set_replay(on) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            Command::ReplayPlayed => self.notice = self.play.replay_played(effects),
+            // round 14 M1
+            Command::AddReturn => self.say(|p| p.add_return(effects)),
+            Command::RemoveReturn { bus } => self.play.remove_return(bus, effects),
+            Command::SetSendPre { track, bus, pre } => {
+                self.play.set_send_pre(track, bus, pre, effects);
+            }
+            Command::SetTrackOutput { track, to } => {
+                self.play.set_track_output(track, to, effects);
+            }
+            Command::SetFrozen { track, on } => self.set_frozen(track, on, effects),
+            Command::EndStandIn { track } => self.play.end_stand_in(track),
+            Command::SetFolderOutput { folder, to } => {
+                self.say(|p| p.set_folder_output(folder, to, effects));
+            }
+            // round 14 X3
+            Command::AddMaterialFolder => self.add_material_folder(effects),
+            Command::RemoveMaterialFolder { folder } => {
+                self.remove_material_folder(folder, effects);
+            }
+            Command::RescanMaterials => self.rescan_materials(effects),
+            Command::SelectMaterial { material } => self.choose_material(material, effects),
+            Command::StopMaterial => self.stop_material(effects),
+            Command::PlaceMaterial { material, at } => self.place_material(material, at, effects),
+            Command::ToggleMaterialStar { material } => {
+                self.toggle_material_star(material, effects);
+            }
+            // round 14 R5
+            Command::AddLevelPoint { clip, tick, db } => {
+                self.play.add_level_point(clip, tick, db, effects);
+            }
+            Command::MoveLevelPoint {
+                clip,
+                from,
+                tick,
+                db,
+            } => self.play.move_level_point(clip, from, tick, db, effects),
+            Command::DeleteLevelPoint { clip, tick } => {
+                self.play.delete_level_point(clip, tick, effects);
+            }
+            Command::ClearLevel { clip } => self.play.clear_level(clip, effects),
+            Command::EvenLevel { clip, ask } => self.even_level(clip, ask, effects),
+            // round 14 E4
+            Command::MakeSampler { clip, layout } => {
+                let (said, made) = self.play.make_sampler_of_clip(clip, layout, effects);
+                self.sampler_answer(said, made, effects);
+            }
+            Command::MakeSamplerFromFile { layout } => {
+                self.make_sampler_from_file(layout, effects);
+            }
+            Command::SetSamplerLayout { track, layout } => {
+                self.say(|p| p.set_sampler_layout(track, layout, effects));
+            }
+            Command::SetSamplerKeys { track, keys } => {
+                self.play.set_sampler_keys(track, &keys, effects);
+            }
+            // round 14 R2
+            Command::MakeHarmony { clip, take, kind } => {
+                self.say(|p| p.make_harmony(clip, take, kind, effects));
+            }
+            // round 14 M5
+            Command::SetEqBand {
+                insert,
+                band,
+                freq,
+                gain,
+                width,
+                commit,
+            } => {
+                let at = meloet_model::mixer::eq::EqBandAt { freq, gain, width };
+                self.play.set_eq_band(insert, band, at, commit, effects);
+            }
+            Command::AddEqBand { insert, at } => self.play.add_eq_band(insert, at, effects),
+            Command::RemoveEqBand { insert, band } => {
+                self.play.remove_eq_band(insert, band, effects);
+            }
+            Command::SetEqSpectrum { on } => {
+                if on != self.eq_spectrum {
+                    self.eq_spectrum = on;
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            Command::RemoveAddedFile { file } => self.remove_added(file, effects),
+            Command::ConfirmRemoveAddedFile { file } => self.confirm_remove_added(file, effects),
+            Command::CancelRemoveAddedFile => {
+                self.cancel_remove_added();
+            }
+            // round 14 F3
+            Command::KeepTemplate { from, name } => {
+                self.say(|p| p.keep_template(from, &name, effects));
+            }
+            Command::AddTrackFromTemplate { id } => self.say(|p| p.add_track_from(id, effects)),
+            Command::PutEffectChain { id, strip } => {
+                self.say(|p| p.put_effect_chain(id, strip, effects));
+            }
+            Command::NewSongFromTemplate { id } => self.new_song_from(id, effects),
+            Command::DeleteTemplate { id } => self.play.delete_template(id, effects),
+            // round 14 R8
+            Command::CompareTake { clip, number } => {
+                self.play.compare_take(clip, number);
+            }
+            Command::TakeFromTake {
+                take,
+                other,
+                mine,
+                theirs,
+            } => self
+                .play
+                .take_from_take(take, other, &mine, &theirs, effects),
+            Command::MedianTake { take, numbers } => {
+                self.play.median_take(take, &numbers, effects);
+            }
+            // round 14 E1
+            Command::SetGroove { choice, velocity } => self.play.set_groove(choice, velocity),
+            Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
+            Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
+            Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
+            // round 14 N7
+            Command::OpenAiRecord => self.open_ai_record(),
+            Command::CloseAiRecord => self.close_ai_record(),
+            Command::SetAiNoteOnExport { on } => self.set_ai_note_on_export(on),
+            // round 14 M12
+            Command::ShowClash { track } => self.show_clash(track, effects),
+            Command::CloseClash => self.close_clash(effects),
+            Command::FixClash { partner, band, fix } => {
+                self.fix_clash(partner, band, fix, effects);
+            }
+            // round 14 R9
+            Command::SetSingGuide { guide } => self.play.set_sing_guide(guide),
+            Command::OpenRetakeList { track } => self.play.open_retake_list(track),
+            Command::CloseRetakeList => self.play.close_retake_list(),
+            Command::RetakeLine { line, record } => {
+                self.retake_line(line, record, can_play, effects)
+            }
+            // round 14 E11
+            Command::SetKeepHabit { keep } => self.play.set_keep_habit(keep),
+            // round 14 F5
+            Command::KeepMacro { steps, name } => {
+                self.notice = self.play.keep_macro(&steps, &name, effects);
+            }
+            Command::RunMacro { name } => self.run_macro(&name, effects),
+            Command::DeleteMacro { name } => self.delete_macro(&name, effects),
+            // round 14 N1
+            Command::OpenTakeTable { clip } => self.play.open_take_table(clip),
+            Command::CloseTakeTable => {
+                self.play.close_take_table(effects);
+            }
+            Command::HearTakeLine { clip, from, take } => {
+                self.play
+                    .hear_take_line(clip, from, take, can_play, effects);
+            }
+            // round 14 O2
+            Command::FixPedal { take, spots } => self.play.fix_pedal(take, &spots, effects),
+            // round 14 E12
+            Command::SetEarCopy { on } => self.set_ear_copy(on),
+            Command::SetEarSource { source } => self.set_ear_source(source),
+            Command::SetEarSpeed { percent } => self.set_ear_speed(percent),
+            Command::SetEarFocus { focus } => self.set_ear_focus(focus),
+            Command::PlayEarCopy { on } => self.play_ear_copy(on, can_play),
+            // round 14 X2
+            Command::SetOutside {
+                track,
+                channel,
+                early_ms,
+            } => self.play.set_outside(track, channel, early_ms, effects),
+            Command::SetMidiClock { port } => self.set_midi_clock(port, effects),
+            Command::PrepareOutsideRecording { track } => {
+                if let Some(said) = self.play.prepare_outside_recording(track, effects) {
+                    self.notice = Some(said);
+                }
+            }
+            // round 14 AI4
+            Command::PointForAi { note } => self.point_for_ai(&note),
+            Command::ClearAiPoint => self.clear_ai_point(),
         }
         None
+    }
+
+    /// `Command::RetakeLine` (round 14 R9): the range and the place from the list, the list's
+    /// track selected, then play or record as the buttons do. A song that moves stops first
+    /// when it is to record, so that the recording starts where the list says.
+    fn retake_line(&mut self, line: u32, record: bool, can_play: bool, effects: &mut Vec<Effect>) {
+        let Some((track, from)) = self.play.retake_line(line) else {
+            return;
+        };
+        if record && self.play.is_moving() {
+            self.play.play_stop(can_play, effects);
+        }
+        let before = self.play.selected_vocal();
+        self.play.select_track(track.0, false);
+        self.no_input_if_vocal_selected(before);
+        self.play.locate(from, effects);
+        if record {
+            let input = self.open_input();
+            let setup = input.map(|i| (i, self.sound.record_format, self.latency_x_us()));
+            self.notice = self
+                .play
+                .record(can_play, setup, effects)
+                .or(self.notice.take());
+        } else if !self.play.is_moving() {
+            self.play.play_stop(can_play, effects);
+        }
+    }
+
+    // round 14 M5
+    /// Whether the drawn EQ shows the sound behind its line: the parameters panel is in front
+    /// and 「スペクトル」 is on (the panel then shows the selected built-in EQ, if any).
+    fn eq_watch_wanted(&self) -> bool {
+        self.eq_spectrum && self.bands.layout().side_front == Some(SidePanel::Params)
     }
 
     fn mixer_is_open(&self) -> bool {
@@ -3012,16 +3776,33 @@ impl Model {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn say_missing(&mut self) {
+        self.say_missing_but(&[]);
+    }
+
+    /// A song was opened: says so when it uses sounds this PC does not have (spec 6), but not
+    /// of the SF2 and SFZ files of `adding`, which come from the song's pack (round 14 X7), nor
+    /// of tracks that sound from a baked sound that came in it.
+    pub(super) fn say_missing_but(&mut self, adding: &[String]) {
         let library = self.library_view();
         let sounds = self.play.available_sounds();
+        let ids: Vec<meloet_model::TrackId> =
+            self.play.song().doc.tracks.iter().map(|t| t.id).collect();
+        let packed: Vec<meloet_model::TrackId> = (ids.into_iter())
+            .filter(|t| self.play.packed_holds(*t))
+            .collect();
         let doc = &self.play.song().doc;
         let pack = (doc.tracks.iter())
             .filter(|t| {
                 added::stand_in(&t.instrument, &library, &sounds) == Some(StandIn::PackMissing)
             })
             .count() as u32;
-        let missing = added::missing(doc, &library, self.plugins.home());
+        let mut missing = added::missing(doc, &library, self.plugins.home());
+        missing.retain(|m| match m {
+            MissingView::Sf2 { file, .. } | MissingView::Sfz { file, .. } => !adding.contains(file),
+            _ => true,
+        });
         let scanning = matches!(self.plugins.view().scan, ScanView::Running { .. });
         let plugin = (missing.iter()).find_map(|m| match m {
             MissingView::Plugin {
@@ -3034,13 +3815,21 @@ impl Model {
         });
         if pack > 0 {
             self.notice = Some(StatusMessage::SoundsMissing { tracks: pack });
-        } else if let Some(MissingView::Sf2 { file, tracks }) = missing.into_iter().next() {
+        } else if let Some(MissingView::Sf2 { file, tracks }) = missing.first().cloned() {
             self.notice = Some(StatusMessage::Sf2Missing { file, tracks });
-        } else if let Some((key, name)) = plugin {
+        } else if let Some((name, tracks)) = plugin.and_then(|(key, name)| {
             let tracks = (doc.tracks.iter())
                 .filter(|t| matches!(&t.instrument, InstrumentRef::Plugin(p) if *p.key == *key))
+                .filter(|t| !packed.contains(&t.id))
                 .count() as u32;
+            (tracks > 0).then_some((name, tracks))
+        }) {
             self.notice = Some(StatusMessage::PluginMissing { name, tracks });
+        } else if let Some((file, tracks)) = missing.into_iter().find_map(|m| match m {
+            MissingView::Sfz { file, tracks } => Some((file, tracks)),
+            _ => None,
+        }) {
+            self.notice = Some(StatusMessage::SfzMissing { file, tracks });
         }
     }
 
@@ -3152,6 +3941,7 @@ impl Model {
             self.actual_frames = None;
             self.latencies.clear();
             self.xruns = 0;
+            self.freeze_stream_anew();
             self.input_reset(effects);
         }
     }
@@ -3206,15 +3996,21 @@ impl Model {
             pack_fetch: self.pack.wanted,
             spectrum: self.spectrum,
             lyrics: self.lyrics,
+            chords_lane: self.chords_lane,
+            shortcuts: self.shortcuts.clone(),
             language: self.language,
             tuner: self.tuner,
             panes: self.bands.chosen(),
+            materials: self.material_settings(),
+            eq_spectrum: self.eq_spectrum,
+            midi_clock: self.outside.clock.clone(),
+            render_threads: self.render_threads,
         })
     }
 
     fn shelf_view(&self, library: &LibraryView) -> ShelfView {
         let used = added::plugin_keys(&self.play.song().doc);
-        self.play.shelf_view(
+        let mut view = self.play.shelf_view(
             InstrumentKind::ALL
                 .into_iter()
                 .filter(|&k| self.favorites.contains(&instruments::builtin_of(k)))
@@ -3225,7 +4021,10 @@ impl Model {
             ),
             library,
             self.plugins.home(),
-        )
+            self.material_pick_view(),
+        );
+        view.unadd = self.unadd_view();
+        view
     }
 
     /// 「あとから入れたもの」: the SF2 files that were added, and the scanned plugins as the
@@ -3235,6 +4034,8 @@ impl Model {
         let mut view = self.catalog.view(&used, self.play.pack_missing());
         view.favorites = (self.play.plugin_favorites())
             .view(|key, role| self.catalog.plugin(key, role).is_some());
+        view.templates = self.play.templates().view();
+        view.macros = self.play.macros().view();
         view
     }
 
@@ -3259,7 +4060,10 @@ impl Model {
                 .flatten()
                 .min(),
         };
-        [self.play.wake_at_us(), waits].into_iter().flatten().min()
+        [self.play.wake_at_us(), waits, self.material_wake_us()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// A sample plays: [`Input::Tick`] is wanted now and then, to end it.
@@ -3280,6 +4084,12 @@ impl Model {
     /// The engine's bus of each folder of the song, in the order of the folders.
     pub fn folder_seats(&self) -> Vec<Option<usize>> {
         self.play.folder_seats()
+    }
+
+    /// How many returns after B there are up to the last one the song has.
+    pub fn returns_past_b(&self) -> u8 {
+        let last = self.play.song().doc.returns.lettered().last();
+        last.map_or(0, |(bus, _)| bus.index().saturating_sub(1) as u8)
     }
 
     /// The velocity every key played takes now, if it is fixed.
@@ -3367,15 +4177,20 @@ impl Model {
             timeline_open: timeline.open,
             lyrics_lane: has_lyrics || self.lyrics.lane,
             lyrics_strip: has_lyrics && self.lyrics.big && !self.play.is_stopped(),
+            chords_lane: !timeline.chords.chords.is_empty()
+                || !timeline.chords.keys.is_empty()
+                || self.chords_lane,
+            sections_lane: !timeline.sections.boxes.is_empty(),
         });
         AppState {
-            song: song_view(
+            song: self.with_baking(self.with_keyboards(song_view(
                 &self.play,
                 self.song_file(),
                 &library,
                 &self.catalog,
                 self.input_channels(),
-            ),
+                &self.outside.ports,
+            ))),
             timeline,
             automation: self.play.automation_view(),
             history: self.play.history_view(),
@@ -3389,7 +4204,10 @@ impl Model {
                 tall_track: self.tall_track_view(),
                 ..self.play.arrange_view()
             },
-            piano_roll: self.play.piano_roll_view(),
+            piano_roll: meloet_protocol::PianoRollView {
+                ear: self.ear_view(),
+                ..self.play.piano_roll_view()
+            },
             workspace: WorkspaceView {
                 scale: self.scale,
                 theme: self.theme,
@@ -3420,6 +4238,17 @@ impl Model {
                 lyrics_lane: self.lyrics.lane,
                 lyrics_big: self.lyrics.big,
                 tuner: self.tuner,
+                midi_ask: self.midi.view(),
+                chords_lane: self.chords_lane,
+                shortcuts: self.shortcuts.view(),
+                compare: self.play.compare_view(),
+                mix_listen: self.play.mix_listen_view(),
+                eq_spectrum: self.eq_spectrum,
+                sing_guide: self.play.sing_guide_view(),
+                retake: self.play.retake_view(),
+                take_table: self.play.take_table_view(),
+                ai_point: self.ai_point_view(),
+                proposals: (self.play.proposals_view(self.ai_batch_open())).map(Box::new),
             },
             shelf: self.shelf_view(&library),
             library,
@@ -3454,6 +4283,9 @@ impl Model {
             recent: self.recent_view(),
             updates: self.updates_view(),
             status: StatusView { message: status },
+            materials: self.materials_view(),
+            clash: self.clash_view(),
+            ai_help: self.ai_help_view(),
         }
     }
 
@@ -3489,6 +4321,8 @@ impl Model {
             sample_rate_choices: SAMPLE_RATE_CHOICES.to_vec(),
             record_format: self.sound.record_format,
             latency: self.latency_view(),
+            midi_outs: self.out_ports_view(),
+            midi_clock: self.midi_clock_view(),
         }
     }
 
@@ -3570,6 +4404,18 @@ impl Model {
                     audio: drop.audio,
                     sf2: *sf2,
                 },
+                FileDropView {
+                    audio: 0, midi: 1, ..
+                } => StatusMessage::MidiDragging,
+                FileDropView {
+                    audio: 0,
+                    midi: 2..,
+                    sf2: 0,
+                    ..
+                } => StatusMessage::MidiManyDragging,
+                FileDropView {
+                    sf2: 0, sfz: 1.., ..
+                } => StatusMessage::SfzDragging,
                 FileDropView { addable: true, .. } => StatusMessage::Sf2Dragging,
                 _ => StatusMessage::NotSf2Dragging,
             });
@@ -3734,6 +4580,7 @@ fn layout_view(layout: &layout::Layout) -> LayoutView {
             .collect(),
         right_width: layout.right_width as f32,
         right_width_max: layout.right_width_max as f32,
+        chords_lane: layout.chords_lane,
     }
 }
 
@@ -3752,6 +4599,7 @@ fn song_view(
     library: &LibraryView,
     catalog: &Catalog,
     input_channels: Option<u16>,
+    ports: &[meloet_midi::OutPort],
 ) -> SongView {
     let song = play.song();
     let doc = &song.doc;
@@ -3786,16 +4634,24 @@ fn song_view(
                     sound: added::sound_view(
                         &t.instrument,
                         play.plugin_state(PluginPlace::Instrument(t.id)),
+                        ports,
                     ),
-                    stand_in: added::stand_in(&t.instrument, library, &sounds).or_else(|| {
-                        (play.plugin_failed(PluginPlace::Instrument(t.id)))
-                            .then_some(StandIn::PluginUnreadable)
-                    }),
+                    stand_in: added::stand_in(&t.instrument, library, &sounds)
+                        .or_else(|| {
+                            (play.plugin_failed(PluginPlace::Instrument(t.id)))
+                                .then_some(StandIn::PluginUnreadable)
+                        })
+                        // round 14 X7: its baked sound sounds, not the sine wave.
+                        .filter(|_| !play.sounds_baked(t.id)),
                     drum_keys: match &t.instrument {
                         InstrumentRef::Sf2(s) if s.family() == GmFamily::DrumKit => catalog
                             .sf2_preset(&s.file, s.bank, s.program)
                             .map(|(_, preset)| gm_kit_rows(&preset.keys)),
                         InstrumentRef::Plugin(_) => key_names.as_deref().map(keys::drum_rows),
+                        InstrumentRef::Sampler(s) => s.drum_rows(),
+                        InstrumentRef::Sfz(s) if s.kit => {
+                            catalog.sfz(&s.file).map(|info| gm_kit_rows(&info.keys))
+                        }
                         _ => None,
                     },
                     key_names: key_names.map(|names| {
@@ -3811,6 +4667,8 @@ fn song_view(
                     sends: t.sends.map(gain_view),
                     send_defaults: meloet_model::mixer::new_track_sends(&t.instrument)
                         .map(gain_view),
+                    sends_pre: t.sends_pre,
+                    output: play.track_output_view(t.id),
                     slots: play.slots_of(StripId::Track(t.id), &t.channel.inserts),
                     muted: t.muted,
                     soloed: play.is_soloed(t.id),
@@ -3819,6 +4677,8 @@ fn song_view(
                     arp: crate::play::wave3::arp_view(&t.arp),
                     monitor_effects: play.monitor_effects_view(t.id),
                     voice: crate::play::voice_preset::voice_view(t),
+                    keys_in: play.keys_in_view(t.id),
+                    freeze: play.freeze_view(t),
                 }
             })
             .collect(),
@@ -3833,6 +4693,7 @@ fn song_view(
         punch_range: play.punch_span(),
         punch_on: song.session.punch_on,
         knob_ties: play.knob_ties_view(),
+        mix_snapshots: play.mix_snapshots_view(),
     }
 }
 
@@ -3905,10 +4766,15 @@ mod language_tests;
 mod mono_tests;
 #[cfg(test)]
 mod pack_tests;
+// round 14 X7
+#[cfg(test)]
+mod packed_tests;
 #[cfg(test)]
 mod panes_tests;
 #[cfg(test)]
 mod plugin_tests;
+#[cfg(test)]
+mod shortcuts_tests;
 #[cfg(test)]
 mod speed;
 #[cfg(test)]
@@ -3923,3 +4789,12 @@ mod typed_tests;
 mod vocal_tests;
 #[cfg(test)]
 mod wave3_tests;
+// round 14 X1
+#[cfg(test)]
+mod midi_import_tests;
+// round 14: removing sounds added later
+#[cfg(test)]
+mod unadd_tests;
+// round 14 X6
+#[cfg(test)]
+mod sfz_tests;

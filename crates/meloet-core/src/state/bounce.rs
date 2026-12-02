@@ -14,6 +14,7 @@ use meloet_protocol::{
     BounceView, ExportFailure, ExportTail, RecordFormat, StatusMessage, TrackRef,
 };
 
+use super::freeze::Baking;
 use super::{Effect, Model};
 use crate::export::{ExportAsk, ExportJob, ExportNews};
 use crate::play::MAX_TRACKS;
@@ -25,6 +26,15 @@ use crate::play::join::{JOIN_BITS, join_doc};
 pub(crate) const BOUNCE_JOBS: u64 = 1 << 47;
 /// Where the AI link's jobs start (`service/export.rs`).
 const AI_JOBS: u64 = 1 << 48;
+/// The jobs that make the baked sound of a track (round 14 M7) start here, among the ones
+/// above: they render with the states the song has for its plugins, not with what the
+/// plugins say now, so that the baked sound is the sound of what its key is the key of.
+pub(crate) const BAKE_JOBS: u64 = BOUNCE_JOBS + (1 << 46);
+
+/// A job that makes a baked sound.
+pub(crate) fn is_bake_job(job: u64) -> bool {
+    (BAKE_JOBS..AI_JOBS).contains(&job)
+}
 
 #[derive(Debug)]
 enum Phase {
@@ -40,11 +50,13 @@ enum Phase {
 
 /// What the audio is rendered for.
 #[derive(Debug)]
-enum Purpose {
+pub(super) enum Purpose {
     /// 「音のクリップにする」, 「このトラックを音にする」.
     Bounce(BounceRange),
     /// 「クリップをつなげる」 of vocal clips.
     Join(AudioJoin),
+    /// The baked sound of a track (round 14 M7, `state/freeze.rs`).
+    Bake(Baking),
 }
 
 impl Purpose {
@@ -52,6 +64,7 @@ impl Purpose {
         match self {
             Purpose::Bounce(range) => range.track,
             Purpose::Join(join) => join.track,
+            Purpose::Bake(baking) => baking.track,
         }
     }
 
@@ -59,6 +72,7 @@ impl Purpose {
         match self {
             Purpose::Bounce(range) => range.span,
             Purpose::Join(join) => join.span(),
+            Purpose::Bake(baking) => baking.span,
         }
     }
 }
@@ -83,6 +97,8 @@ pub(super) struct BounceSide {
     now: Option<Bouncing>,
     /// Names of files in the work place that nothing uses, to take out.
     unused: Vec<String>,
+    /// Jobs that render and are let go of.
+    dropped: Vec<u64>,
 }
 
 /// What the job is to write into the work place, as the export writes a file.
@@ -146,6 +162,8 @@ impl Model {
 
     /// Nothing else renders with a second engine; else that is said.
     fn second_engine_free(&mut self) -> bool {
+        // What a person asks for comes before a baked sound made by itself.
+        self.drop_bake();
         let busy = self.bouncing() || self.export.dialog_open() || self.export.running();
         if busy {
             self.notice = Some(StatusMessage::BounceBusy);
@@ -168,8 +186,42 @@ impl Model {
         self.start_render(purpose, doc, ExportTail::UntilSilent, wanted, effects);
     }
 
+    /// The baked sound being made, if one is.
+    pub(super) fn baking(&self) -> Option<Baking> {
+        match self.bounce.now.as_ref()?.purpose {
+            Purpose::Bake(baking) => Some(baking),
+            _ => None,
+        }
+    }
+
+    /// [`Model::baking`], with how far it is.
+    pub(super) fn baking_percent(&self) -> Option<(Baking, u8)> {
+        let percent = self.bounce.now.as_ref()?.percent;
+        Some((self.baking()?, percent))
+    }
+
+    /// Files of baked sounds that nothing uses any more.
+    pub(super) fn drop_baked_files(&mut self, names: Vec<String>) {
+        self.bounce.unused.extend(names);
+    }
+
+    /// The baked sound being made is not wanted: its job is let go of, and nothing is said.
+    /// It is asked for again when its turn comes.
+    pub(super) fn drop_bake(&mut self) {
+        let Some(b) = (self.bounce.now).take_if(|b| matches!(b.purpose, Purpose::Bake(_))) else {
+            return;
+        };
+
+        match b.phase {
+            Phase::Rendering => self.bounce.dropped.push(b.job),
+            Phase::Written(path) => self.bounce.unused.extend(name_of(&path)),
+            Phase::Taking => {}
+            Phase::Made(audio) => self.bounce.unused.push(audio.file),
+        }
+    }
+
     /// `doc`: the song the job renders (`None`: the track is not there, and nothing starts).
-    fn start_render(
+    pub(super) fn start_render(
         &mut self,
         purpose: Purpose,
         doc: Option<Doc>,
@@ -189,7 +241,10 @@ impl Model {
             name: song.tracks[at].name.clone(),
         };
         self.bounce.last += 1;
-        let job = BOUNCE_JOBS + self.bounce.last;
+        let job = match purpose {
+            Purpose::Bake(_) => BAKE_JOBS + self.bounce.last,
+            _ => BOUNCE_JOBS + self.bounce.last,
+        };
         let scene = self.export_scene();
         let ask = ExportJob {
             id: job,
@@ -199,12 +254,18 @@ impl Model {
             tail,
             realtime: false,
             skip: scene.stopped_plugins.iter().map(|p| p.slot).collect(),
-            sample_rate: scene.sample_rate,
+            sample_rate: match purpose {
+                // At the rate the engine plays it at: it is played as it is.
+                Purpose::Bake(_) => self.play.engine_rate(),
+                _ => scene.sample_rate,
+            },
             measure: None,
         };
         let bits = match purpose {
             Purpose::Bounce(_) => self.sound.record_format,
             Purpose::Join(_) => JOIN_BITS,
+            // As it is, in 32-bit float.
+            Purpose::Bake(_) => RecordFormat::Bits32,
         };
         effects.push(Effect::Bounce(BounceAsk {
             job: Box::new(ask),
@@ -285,13 +346,16 @@ impl Model {
             Purpose::Join(join) => StatusMessage::ClipWorkFailed {
                 count: join.clips.len() as u32,
             },
+            Purpose::Bake(baking) => return self.bake_failed(baking),
         });
     }
 
     /// The worker did not start the job: the AI link's export runs.
     pub(super) fn bounce_refused(&mut self, job: u64) {
-        if self.bounce.now.take_if(|b| b.job == job).is_some() {
-            self.notice = Some(StatusMessage::BounceBusy);
+        match self.bounce.now.take_if(|b| b.job == job) {
+            Some(b) if matches!(b.purpose, Purpose::Bake(_)) => self.bake_later(),
+            Some(_) => self.notice = Some(StatusMessage::BounceBusy),
+            None => {}
         }
     }
 
@@ -322,12 +386,15 @@ impl Model {
                         taken: doc.audio.iter().map(|s| s.file.clone()).collect(),
                     });
                 }
-                Phase::Made(audio) if free => {
+                Phase::Made(audio) if free || matches!(b.purpose, Purpose::Bake(_)) => {
                     let b = self.bounce.now.take().expect("matched above");
                     self.bounce_in(b, audio, effects);
                 }
                 phase => b.phase = phase,
             }
+        }
+        for job in std::mem::take(&mut self.bounce.dropped) {
+            effects.push(Effect::Export(ExportAsk::Drop { job }));
         }
         if !self.bounce.unused.is_empty() {
             let names = std::mem::take(&mut self.bounce.unused);
@@ -345,6 +412,15 @@ impl Model {
                 if !(same_song && self.play.join_made(&join, audio, effects)) {
                     self.bounce.unused.push(file);
                 }
+                return;
+            }
+            // Not a step: the song keeps the baked sound beside itself.
+            Purpose::Bake(baking) => {
+                let unused = match same_song {
+                    true => self.bake_in(baking, audio),
+                    false => Some(file),
+                };
+                self.bounce.unused.extend(unused);
                 return;
             }
         };

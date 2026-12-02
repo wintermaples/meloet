@@ -1,12 +1,15 @@
 <!-- Menu bar (spec 2 "Menu bar", mock R5-Menus). Above the transport, height size.menubar. From the left 「ファイル 編集 表示 再生 ノート トラック」.
      A press opens the list right below (MenuList). While open, hovering another name switches to it. F10 is in keys/attach.ts.
-     Esc takes the 「用語の説明やメニュー」 turn in the Esc order (keys/attach.ts). A press outside closes it. -->
+     Esc takes the 「用語の説明やメニュー」 turn in the Esc order (keys/attach.ts). A press outside closes it.
+     The same row is the window's title bar (B-106, TitleBar): "<song name> — meloet" in the empty part, and the window's buttons. -->
 <script lang="ts">
   import { platformOf } from "../../keys/keys";
   import { menuOpened } from "../../lib/menu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import MenuList from "./MenuList.svelte";
+  import TitleBar from "./TitleBar.svelte";
+  import { windowTitle } from "./windowTitle";
   import { closeMenuBar, menuBar, openMenuBar } from "./menuBar.svelte";
   import { TOP_MENUS, topMenus, type ListRow } from "./menus";
 
@@ -16,16 +19,19 @@
   // The content is built only while a menu is open.
   const menus = $derived(menuBar.open !== null && current.state ? topMenus(current.state, deps, platform) : null);
   const open = $derived(menuBar.open);
+  // A new string only when the name or the unsaved mark changes, so the window title is not set with every state.
+  const title = $derived(windowTitle(current.state?.song));
 
+  let row = $state<HTMLElement>();
   let bar = $state<HTMLElement>();
   const names: (HTMLButtonElement | undefined)[] = $state([]);
   let popup = $state<HTMLElement>();
   let anchor = $state({ left: 0, top: 0 });
 
   function place(): void {
-    if (open === null || !bar) return;
+    if (open === null || !row) return;
     const name = names[open];
-    anchor = { left: name?.getBoundingClientRect().left ?? 0, top: bar.getBoundingClientRect().bottom };
+    anchor = { left: name?.getBoundingClientRect().left ?? 0, top: row.getBoundingClientRect().bottom };
   }
   // The list is shown above dialogs, so it is put outside the stacking of .app (in body).
   function toBody(node: HTMLElement): { destroy(): void } {
@@ -82,23 +88,25 @@
   });
 </script>
 
-<div class="menubar" role="menubar" tabindex="-1" bind:this={bar} data-test="menubar">
-  {#each TOP_MENUS as label, i (label)}
-    <button
-      class="m-plain name"
-      class:open={open === i}
-      role="menuitem"
-      aria-haspopup="menu"
-      aria-expanded={open === i}
-      data-menu={i}
-      bind:this={names[i]}
-      onclick={() => toggle(i)}
-      onpointerenter={() => {
-        if (open !== null && open !== i) openMenuBar(i, false);
-      }}>{t(label)}</button
-    >
-  {/each}
-</div>
+<TitleBar {title} test="menubar-row" bind:row>
+  <div class="names" role="menubar" tabindex="-1" bind:this={bar} data-test="menubar">
+    {#each TOP_MENUS as label, i (label)}
+      <button
+        class="m-plain name"
+        class:open={open === i}
+        role="menuitem"
+        aria-haspopup="menu"
+        aria-expanded={open === i}
+        data-menu={i}
+        bind:this={names[i]}
+        onclick={() => toggle(i)}
+        onpointerenter={() => {
+          if (open !== null && open !== i) openMenuBar(i, false);
+        }}>{t(label)}</button
+      >
+    {/each}
+  </div>
+</TitleBar>
 {#if open !== null && menus}
   <div class="popup" style:left="{anchor.left}px" style:top="{anchor.top}px" use:toBody bind:this={popup}>
     {#key open}
@@ -115,16 +123,11 @@
 {/if}
 
 <style>
-  .menubar {
-    height: var(--size-menubar);
+  .names {
     flex-shrink: 0;
     display: flex;
     align-items: stretch;
-    padding: 0 var(--space-1);
-    background: var(--color-gray-1);
-    border-bottom: var(--line-hair) solid var(--color-line-thin);
-    white-space: nowrap;
-    overflow: hidden;
+    padding-left: var(--space-1);
   }
   .name {
     display: inline-flex;

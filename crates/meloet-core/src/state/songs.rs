@@ -18,6 +18,8 @@ enum Then {
     Stay,
     Close,
     NewSong,
+    /// Round 14 F3: the song of the template of that id.
+    NewSongFrom(u32),
     Open,
     /// The file the PC handed over ([`Files::given`]).
     OpenGiven,
@@ -96,6 +98,18 @@ impl Model {
     /// 「自分で残したもの」 of the effects as the PC keeps them (round 12, M1).
     pub fn with_user_presets(mut self, presets: crate::presets::UserPresets) -> Model {
         self.play.set_user_presets(presets);
+        self
+    }
+
+    /// The templates, as the PC keeps them (round 14, F3).
+    pub fn with_templates(mut self, templates: crate::templates::Templates) -> Model {
+        self.play.set_templates(templates);
+        self
+    }
+
+    /// The macros, as the PC keeps them (round 14, F5).
+    pub fn with_macros(mut self, macros: crate::macros::Macros) -> Model {
+        self.play.set_macros(macros);
         self
     }
 
@@ -235,6 +249,13 @@ impl Model {
     pub(super) fn new_song(&mut self, effects: &mut Vec<Effect>) {
         if self.song_free() {
             self.let_go(Then::NewSong, effects);
+        }
+    }
+
+    /// `NewSongFromTemplate`: nothing for no song template of that id.
+    pub(super) fn new_song_from(&mut self, id: u32, effects: &mut Vec<Effect>) {
+        if self.song_free() && self.play.template_song(id).is_some() {
+            self.let_go(Then::NewSongFrom(id), effects);
         }
     }
 
@@ -474,7 +495,8 @@ impl Model {
                 self.note_recent(&path, effects);
                 self.files.path = Some(path);
                 self.take_song(*song, from_previous, effects);
-                self.say_missing();
+                let adding = self.add_packed_sounds(effects);
+                self.say_missing_but(&adding);
                 if std::mem::take(&mut self.files.close_when_answered) {
                     self.close_requested(effects);
                 }
@@ -572,6 +594,12 @@ impl Model {
                 self.take_song(self.play.new_song(), false, effects);
                 self.new_song_unsaid = true;
             }
+            Then::NewSongFrom(id) => {
+                self.files.path = None;
+                let song = (self.play.template_song(id)).unwrap_or_else(|| self.play.new_song());
+                self.take_song(song, false, effects);
+                self.new_song_unsaid = true;
+            }
             Then::Open => {
                 self.files.waiting = Some(Waiting::PickFile);
                 effects.push(Effect::PickSongFile);
@@ -600,6 +628,7 @@ impl Model {
     /// `unsaved`: the song does not match its file.
     pub(super) fn replace_song(&mut self, song: Song, unsaved: bool, effects: &mut Vec<Effect>) {
         self.play.replace_song(song, unsaved, effects);
+        self.freeze_song_anew();
         // A keyboard fader's level that waits to become a step goes with the song it was for.
         self.fader = Default::default();
         self.buffer_unsaid = true;

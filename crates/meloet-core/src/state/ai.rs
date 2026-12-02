@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use meloet_model::notes::{self, WriteAt};
 use meloet_model::{
-    Channel, Doc, Gain, InstrumentRef, Kept, Note, Sf2Ref, TICKS_PER_QUARTER, TickRange, Timeline,
-    Track, TrackId,
+    Channel, Doc, InstrumentRef, Kept, Note, Sf2Ref, TICKS_PER_QUARTER, TickRange, Timeline, Track,
+    TrackId,
 };
 use meloet_protocol::{AiLinkView, AiPort, SoundRef, StatusMessage};
 
@@ -19,6 +19,8 @@ use crate::ai::{
 };
 use crate::export::{ExportJob, ExportTarget, Measuring};
 use crate::play::ai::{AiMark, AiPoints, AiPut, AiWrote};
+use crate::play::proposal::NoProposal;
+use meloet_protocol::PROPOSALS_MAX;
 use meloet_protocol::{ExportLoudness, ExportTail};
 
 /// Outcomes of asks with a ticket that are kept for the AI link to read.
@@ -204,11 +206,20 @@ impl Model {
     }
 
     pub(super) fn ai_ask(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) {
-        let answer = match ask {
+        // Round 14 N7: every step an ask makes is the AI link's.
+        self.play.set_author(meloet_model::Author::Ai);
+        let answer = self.ai_answer(ask, effects);
+        self.play.set_author(meloet_model::Author::Person);
+        self.ai.answer = Some(answer);
+    }
+
+    fn ai_answer(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) -> AiAnswer {
+        match ask {
             AiAsk::PluginParams { place } => match self.play.ai_params(place, effects) {
                 Ok(params) => AiAnswer::Params(params),
                 Err(refused) => AiAnswer::Refused(refused),
             },
+            AiAsk::Pointed => AiAnswer::Pointed(self.ai_pointed_now().map(Box::new)),
             AiAsk::KeyNames { track } => match self.play.ai_key_names(track, &self.catalog) {
                 Ok(map) => AiAnswer::KeyNames(Box::new(map)),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -217,6 +228,7 @@ impl Model {
                 Ok(state) => AiAnswer::State(state),
                 Err(refused) => AiAnswer::Refused(refused),
             },
+            AiAsk::Proposals => AiAnswer::Proposals(self.play.ai_proposals()),
             AiAsk::StatePut { ticket } => match self.play.ai_state_put_end(ticket) {
                 Ok(state) => AiAnswer::State(state),
                 Err(refused) => AiAnswer::Refused(refused),
@@ -233,12 +245,21 @@ impl Model {
                 Ok(params) => AiAnswer::Params(params),
                 Err(refused) => AiAnswer::Refused(refused),
             },
+            // round 14 AI1
+            AiAsk::Voice { clip } => match self.play.ai_voice(clip, effects) {
+                Ok(voice) => AiAnswer::Voice(Box::new(voice)),
+                Err(refused) => AiAnswer::Refused(refused),
+            },
             ask => match self.ai_in_turn(ask, effects) {
                 Ok(done) => AiAnswer::Done(Box::new(done)),
                 Err(refused) => AiAnswer::Refused(refused),
             },
-        };
-        self.ai.answer = Some(answer);
+        }
+    }
+
+    /// The audio side brings files in under `bringing` for the AI link.
+    pub(super) fn ai_brings(&self, bringing: u64) -> bool {
+        self.ai.imports.iter().any(|(b, _)| *b == bringing)
     }
 
     /// A save, an open or a file brought in for the AI link ended.
@@ -413,8 +434,32 @@ impl Model {
             AiAsk::Rollback { batch } if open.is_none() && self.ai.taken_back == Some(batch) => {
                 Ok(self.ai_done(None))
             }
-            AiAsk::Commit { batch } | AiAsk::Rollback { batch } if open != Some(batch) => {
+            AiAsk::Commit { batch } | AiAsk::Rollback { batch } | AiAsk::Propose { batch }
+                if open != Some(batch) =>
+            {
                 Err(AiRefusal::BatchLost)
+            }
+            // Round 14 AI3: the song the batch made is kept, and the batch taken back.
+            AiAsk::Propose { .. } => {
+                let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
+                if let Some(busy) = self.ai_busy() {
+                    return Err(AiRefusal::Busy(busy));
+                }
+                let to = self.play.song().doc.clone();
+                if !self.play.ai_rewind(b.mark, b.place, effects) {
+                    return Err(AiRefusal::BatchLost);
+                }
+                match self.play.propose(to) {
+                    Ok(id) => Ok(AiDone {
+                        ticket: Some(u64::from(id)),
+                        ..self.ai_done(None)
+                    }),
+                    Err(NoProposal::Nothing) => Err(AiRefusal::Unchanged),
+                    Err(NoProposal::Full) => Err(AiRefusal::Cannot(format!(
+                        "{PROPOSALS_MAX} proposals wait for the person already; nothing was \
+                         changed. Ask the person to take or drop one in meloet first"
+                    ))),
+                }
             }
             AiAsk::Commit { .. } => {
                 let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
@@ -515,7 +560,9 @@ impl Model {
             AiAsk::Begin { .. }
             | AiAsk::InBatch { .. }
             | AiAsk::Commit { .. }
-            | AiAsk::Rollback { .. } => return Err(AiRefusal::NotInBatch),
+            | AiAsk::Rollback { .. }
+            | AiAsk::Propose { .. }
+            | AiAsk::Proposals => return Err(AiRefusal::NotInBatch),
             AiAsk::Screen(command) | AiAsk::ScreenWhen { command, .. } => {
                 if !screen_allowed(&command) {
                     return Err(AiRefusal::Cannot("an AI may not send that intent".into()));
@@ -633,7 +680,9 @@ impl Model {
             | AiAsk::StatePut { .. }
             | AiAsk::Preset { .. }
             | AiAsk::ParamsSet { .. }
-            | AiAsk::ParamTexts { .. } => {
+            | AiAsk::ParamTexts { .. }
+            | AiAsk::Pointed
+            | AiAsk::Voice { .. } => {
                 return Err(AiRefusal::Cannot("that is a read, not a write".into()));
             }
             AiAsk::SetPluginState { place, state } => {
@@ -871,6 +920,7 @@ impl Model {
                 compare,
                 cuts,
                 capture: None,
+                clash: None,
             }),
         };
         Ok((job, named))
@@ -926,6 +976,7 @@ impl Model {
                 compare: Vec::new(),
                 cuts: Vec::new(),
                 capture: Some(track.id),
+                clash: None,
             }),
             doc: Arc::new(doc),
             span: ask.span,
@@ -1053,7 +1104,7 @@ fn note_doc(
     };
     if !effects {
         alone.channel = Channel::default();
-        alone.sends = [Gain::SILENT; 2];
+        alone.sends = meloet_model::NO_SENDS;
     }
     let id = alone.id;
     let base = Doc {
@@ -1074,6 +1125,7 @@ fn note_doc(
         key,
         velocity,
         from: None,
+        made: meloet_model::Made::New,
     };
     let written =
         notes::write_notes(&base, WriteAt::Track(id), &[note]).map_err(|_| AiRefusal::BadNote)?;
@@ -1093,7 +1145,7 @@ fn clip_doc(song: &Doc, clip: u32, effects: bool) -> Result<(Doc, TickRange), Ai
     };
     if !effects {
         alone.channel = Channel::default();
-        alone.sends = [Gain::SILENT; 2];
+        alone.sends = meloet_model::NO_SENDS;
         alone.automation = Vec::new();
     }
     let doc = Doc {
@@ -1201,6 +1253,7 @@ mod tests {
             key,
             velocity: 90,
             from: None,
+            made: meloet_model::Made::Person,
         }
     }
 

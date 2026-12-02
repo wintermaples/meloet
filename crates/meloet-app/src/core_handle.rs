@@ -71,6 +71,10 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The answer of the PC's open window for an SF2 file. Does not wait.
     fn sf2_picked(&self, path: Option<PathBuf>);
 
+    // round 14 X6
+    /// The answer of the PC's open window for an SFZ file. Does not wait.
+    fn sfz_picked(&self, path: Option<PathBuf>);
+
     /// The answer of the PC's window for where an export goes. Does not wait.
     fn export_place_picked(&self, path: Option<PathBuf>);
 
@@ -87,6 +91,10 @@ pub trait CoreHandle: Send + Sync + 'static {
 
     /// The answer of the PC's open window for 「設定を読み込む…」. Does not wait.
     fn settings_import_picked(&self, path: Option<PathBuf>);
+
+    // round 14 X1
+    /// The answer of the PC's open window for 「MIDI を読みこむ…」. Does not wait.
+    fn midi_picked(&self, path: Option<PathBuf>);
 
     /// The answer of the PC's open window for audio files: none when it was put away. Does
     /// not wait.
@@ -108,6 +116,11 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The PC is ending: waits up to `timeout` for the recovery file. Returns whether it was
     /// written in time (or there was nothing to write).
     fn pc_ending(&self, timeout: Duration) -> bool;
+
+    // round 14 X3
+    /// The answer of the PC's folder window for a folder of the shelf's materials. Does not
+    /// wait.
+    fn material_folder_picked(&self, path: Option<PathBuf>);
 }
 
 impl CoreHandle for meloet_core::Core {
@@ -195,6 +208,10 @@ impl CoreHandle for meloet_core::Core {
         meloet_core::Core::sf2_picked(self, path);
     }
 
+    fn sfz_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::sfz_picked(self, path);
+    }
+
     fn export_place_picked(&self, path: Option<PathBuf>) {
         meloet_core::Core::export_place_picked(self, path);
     }
@@ -213,6 +230,10 @@ impl CoreHandle for meloet_core::Core {
 
     fn settings_import_picked(&self, path: Option<PathBuf>) {
         meloet_core::Core::settings_import_picked(self, path);
+    }
+
+    fn midi_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::midi_picked(self, path);
     }
 
     fn audio_picked(&self, paths: Vec<PathBuf>) {
@@ -237,5 +258,9 @@ impl CoreHandle for meloet_core::Core {
 
     fn pc_ending(&self, timeout: Duration) -> bool {
         meloet_core::Core::pc_ending(self, timeout)
+    }
+
+    fn material_folder_picked(&self, path: Option<PathBuf>) {
+        meloet_core::Core::material_folder_picked(self, path);
     }
 }

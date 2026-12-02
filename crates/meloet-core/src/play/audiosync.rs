@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use meloet_engine::{ClipRegion, ClipTable};
+use meloet_engine::{ClipRegion, ClipTable, LevelFrame, song_frame};
 use meloet_model::song::Clip;
 use meloet_model::{Doc, TempoMap, Track};
 
@@ -19,7 +19,12 @@ use crate::state::Effect;
 
 /// The vocal clips of a track.
 fn audio_clips(track: &Track) -> Vec<Arc<Clip>> {
-    (track.clips.iter())
+    audio_clips_of(&track.clips)
+}
+
+/// The vocal clips among `clips`.
+pub(super) fn audio_clips_of(clips: &[Arc<Clip>]) -> Vec<Arc<Clip>> {
+    (clips.iter())
         .filter(|c| c.active_audio().is_some())
         .cloned()
         .collect()
@@ -73,14 +78,30 @@ pub fn clip_tables_of(
         }
         fits
     });
-    let (regions, clips): (Vec<ClipRegion>, Vec<Arc<Clip>>) = both.into_iter().unzip();
+    let rate = f64::from(sample_rate);
+    let lined: Vec<(ClipRegion, Vec<LevelFrame>)> = (both.iter())
+        .map(|(region, clip)| {
+            let line = (clip.level.points().iter())
+                .map(|p| LevelFrame {
+                    frame: song_frame(map, (clip.start + p.tick) as f64, rate),
+                    db: p.gain.db() as f32,
+                })
+                .collect();
+            (*region, line)
+        })
+        .collect();
+    let clips: Vec<Arc<Clip>> = both.into_iter().map(|(_, clip)| clip).collect();
     let (feeds, kept) = (clips.iter())
         .flat_map(|clip| {
             (feed_pieces(map, sample_rate, clip).into_iter())
                 .map(move |(feed, take)| (feed, (Arc::clone(clip), take)))
         })
         .unzip();
-    (ClipTable::new(regions).unwrap_or_default(), feeds, kept)
+    (
+        ClipTable::with_lines(lined).unwrap_or_default(),
+        feeds,
+        kept,
+    )
 }
 
 impl Play {
@@ -101,26 +122,25 @@ impl Play {
     }
 
     /// The song's audio table, when it is another one than `before` had.
-    pub(super) fn sync_audio_sources(&self, before: &Doc, effects: &mut Vec<Effect>) {
+    pub(super) fn sync_audio_sources(&mut self, before: &Doc, effects: &mut Vec<Effect>) {
         if !Arc::ptr_eq(&self.song.doc.audio, &before.audio) {
             self.send_audio_sources(effects);
         }
     }
 
-    fn send_audio_sources(&self, effects: &mut Vec<Effect>) {
-        effects.push(Effect::Engine(EngineOp::AudioSources {
-            sources: Arc::clone(&self.song.doc.audio),
-        }));
+    fn send_audio_sources(&mut self, effects: &mut Vec<Effect>) {
+        let sources = self.all_audio();
+        effects.push(Effect::Engine(EngineOp::AudioSources { sources }));
     }
 
     /// Another song is on the seats: the audio table, and the vocal clips of every seat.
     /// `fresh`: for an engine that was told of no clips yet, which needs to hear only of
     /// the ones there are.
-    pub(super) fn send_audio(&self, fresh: bool, effects: &mut Vec<Effect>) {
-        let doc = &self.song.doc;
-        if !(fresh && doc.audio.is_empty()) {
+    pub(super) fn send_audio(&mut self, fresh: bool, effects: &mut Vec<Effect>) {
+        if !(fresh && self.song.doc.audio.is_empty()) {
             self.send_audio_sources(effects);
         }
+        let doc = &self.song.doc;
         for (seat, id, _) in self.seats.taken() {
             let clips = doc.track(id).map(|t| audio_clips(t)).unwrap_or_default();
             if !(fresh && clips.is_empty()) {
@@ -164,6 +184,7 @@ mod tests {
                         frames: 400_000,
                         sync: None,
                         fixes: Vec::new(),
+                        warp: Vec::new(),
                     }),
                     offset: 0,
                 }],
@@ -171,6 +192,7 @@ mod tests {
             },
             active: 0,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })
     }
 

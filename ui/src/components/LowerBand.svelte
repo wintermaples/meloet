@@ -10,6 +10,7 @@
   import { metrics } from "./metrics.svelte";
   import MixerStrips from "./mixer/MixerStrips.svelte";
   import MuteSetsButton from "./mixer/MuteSetsButton.svelte";
+  import MixSnapshotsButton from "./mixer/MixSnapshotsButton.svelte";
   import PianoRoll from "./pianoroll/PianoRoll.svelte";
 
   let { band, height }: { band: Band; height: number } = $props();
@@ -39,6 +40,7 @@
         <span class="m-lbl">{t("mixer.flow")}</span>
         <span class="m-spacer"></span>
         <MuteSetsButton />
+        <MixSnapshotsButton />
         <span class="m-lbl unit" data-cut-off>{t("mixer.meterUnit")} <span class="m-num" use:term={"dB"}>{t("mixer.db")}</span></span>
       {:else if band === "history"}
         <HistoryHead />

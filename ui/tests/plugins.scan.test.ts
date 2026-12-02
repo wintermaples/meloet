@@ -310,8 +310,10 @@ it("every dialog's heading row has the move pointer, and bg gray.4 on hover", ()
   const files = Object.keys(sources).sort();
   expect(files).toEqual([
     "../src/components/LatencyDialog.svelte",
+    "../src/components/MidiAskDialog.svelte",
     "../src/components/SettingsDialog.svelte",
     "../src/components/SongDialog.svelte",
+    "../src/components/UnaddDialog.svelte",
     "../src/components/about/AboutDialog.svelte",
     "../src/components/export/ExportDialog.svelte",
     "../src/components/export/ExportedDialog.svelte",

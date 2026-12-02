@@ -4,12 +4,13 @@ import { createFakeTransport, fakeMeasureEnabled, fakeMeasureReport, fakeUiScrip
 import { HistoryRowStore } from "./historyRows";
 import { LaneStore, songLaneIds, type LanePoints } from "./lane";
 import { LiveNotesBook } from "./live";
+import { ReplayGoingBook } from "./replayGoing";
 import { ParamTableBook } from "./paramTable";
 import { PeakStore, songAudioIds, type LevelPeaks } from "./peaks";
-import { connectWith, type Connection, type Handlers, type Transport } from "./session";
+import { connectWith, type ClockSample, type Connection, type Handlers, type Transport } from "./session";
 import { songTakeIds, TakeStore, type TakeNotes } from "./take";
 import { VoiceStore, type Voice } from "./voice";
-import { tauriMeasureEnabled, tauriMeasureReport, tauriTransport, tauriUiScript } from "./tauri";
+import { tauriMeasureEnabled, tauriMeasureReport, tauriTransport, tauriUiScript, tauriWindowFrame } from "./tauri";
 import { PROTOCOL_VERSION, type AppState, type Command, type HelloReply, type HistoryRow, type Language } from "./types";
 
 export type * from "./types";
@@ -59,9 +60,24 @@ export {
 } from "./types";
 export { MUTE_SET_NAME_MAX, MUTE_SETS_MAX } from "./types";
 export { LYRIC_CHARS_MAX, LYRIC_LAST_BARS } from "./types";
+export { SECTION_ORDER_MAX } from "./types";
+export { OUTSIDE_EARLY_MAX_MS } from "./types";
 export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./types";
 export { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./types";
 export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./types";
+export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./types";
+// round 14 E4
+export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./types";
+// round 14 F3
+export { TEMPLATE_NAME_MAX } from "./types";
+// round 14 R9
+export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./types";
+// round 14 F5
+export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./types";
+// round 14 E12
+export { EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START } from "./types";
+// round 14 AI4
+export { AI_NOTE_MAX } from "./types";
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type MicPitch, type Telemetry, type TransportReading } from "./telemetry";
 export { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type TakeNotes } from "./take";
@@ -69,6 +85,7 @@ export type { Voice, VoiceBlob } from "./voice";
 export type { LanePoints } from "./lane";
 export type { HistoryRowStore } from "./historyRows";
 export type { LiveNotesBook } from "./live";
+export type { ReplayGoingBook } from "./replayGoing";
 export type { ParamTableBook, ParamTableListener } from "./paramTable";
 export { ProtocolVersionError, type Connection, type Handlers } from "./session";
 
@@ -108,6 +125,7 @@ const lanes = new LaneStore((id) => connected().lane(id));
 const peakStore = new PeakStore((audio, level, first, count) => connected().peaks(audio, level, first, count));
 const historyBook = new HistoryRowStore(async (from, to) => connected().historyRows(from, to));
 let book: LiveNotesBook | null = null;
+const going = new ReplayGoingBook();
 let params: ParamTableBook | null = null;
 
 /** hello → subscribe → snapshot. Rejects when the protocol versions differ. */
@@ -154,7 +172,9 @@ export async function connect(handlers: Handlers): Promise<Connection> {
           peakStore.clear();
           newSong = true;
         }
-        takes.keepOnly(songTakeIds(song));
+        // The take the piano roll compares with (round 14 R8) is drawn too.
+        const compared = state.pianoRoll.compare?.other;
+        takes.keepOnly(compared === undefined ? songTakeIds(song) : [...songTakeIds(song), compared]);
         lanes.keepOnly(songLaneIds(song));
         peakStore.keepOnly(songAudioIds(song, state.transport.recordingVocals));
       }
@@ -172,6 +192,9 @@ export async function connect(handlers: Handlers): Promise<Connection> {
     onLiveNotes(notes) {
       live.receive(notes);
       handlers.onLiveNotes?.(notes);
+    },
+    onReplayGoing(message) {
+      going.receive(message);
     },
   });
   ready(connection);
@@ -242,6 +265,11 @@ export function liveNotes(): LiveNotesBook {
   return book;
 }
 
+/** Round 14 N2: the notes the recording going on replaces so far. */
+export function replayGoing(): ReplayGoingBook {
+  return going;
+}
+
 /** The parameters of the plugin the parameters panel shows. */
 export function paramTable(): ParamTableBook {
   if (!params) throw new Error("bridge: connect() has not started");
@@ -268,6 +296,11 @@ export async function clockOffsetUs(): Promise<number> {
   return connected().clockOffsetUs();
 }
 
+/** The clock offset with the round trip it was taken from (key → screen measurement). */
+export async function clockSample(): Promise<ClockSample> {
+  return connected().clockSample();
+}
+
 const inTauri = () => "__TAURI_INTERNALS__" in window;
 
 /** Development only: whether to measure key → screen. Does not need connect(). */
@@ -283,4 +316,36 @@ export function measureReport(name: string, json: string): Promise<void> {
 /** Development only: the input script to play while measuring (ui/src/dev/script.ts), or null. */
 export function uiScript(): Promise<string | null> {
   return inTauri() ? tauriUiScript() : fakeUiScript();
+}
+
+/** The window around the page (B-106). Does not need connect(). */
+export interface WindowFrame {
+  minimize(): Promise<void>;
+  /** Maximizes the window, or puts a maximized one back. */
+  toggleMaximize(): Promise<void>;
+  /** As the desktop closes it: the core asks about unsaved changes first. */
+  close(): Promise<void>;
+  /** Ends meloet at once, without asking the core: only where the core cannot be reached. */
+  quit(): Promise<void>;
+  /** The window's own title (the task bar, the desktop's window list). */
+  setTitle(title: string): Promise<void>;
+  /** Only while the mouse button is down: the desktop moves the window until it is let go. */
+  startMove(): Promise<void>;
+  /** Calls back with whether the window is maximized, now and at every change; the last page to ask is told. */
+  watch(onMaximized: (maximized: boolean) => void): Promise<void>;
+}
+
+/** Outside Tauri (the fake scenes, tests) there is no window to move: nothing happens, and it is never maximized. */
+const noWindowFrame: WindowFrame = {
+  minimize: async () => {},
+  toggleMaximize: async () => {},
+  close: async () => {},
+  quit: async () => {},
+  setTitle: async () => {},
+  startMove: async () => {},
+  watch: async (onMaximized) => onMaximized(false),
+};
+
+export function windowFrame(): WindowFrame {
+  return inTauri() ? tauriWindowFrame : noWindowFrame;
 }

@@ -31,3 +31,15 @@ export const tauriMeasureEnabled = () => invoke<boolean>("measure_enabled");
 export const tauriMeasureReport = (name: string, json: string) => invoke<void>("measure_report", { name, json });
 /** Development only: the screen's input script (MELOET_UI_SCRIPT), or null. */
 export const tauriUiScript = () => invoke<string | null>("ui_script");
+
+/** The window around the page (B-106): the shell's commands behind the buttons and the title of the menu bar's row. */
+export const tauriWindowFrame = {
+  minimize: () => invoke<void>("window_minimize"),
+  toggleMaximize: () => invoke<void>("window_toggle_maximize"),
+  close: () => invoke<void>("window_close"),
+  quit: () => invoke<void>("window_quit"),
+  setTitle: (title: string) => invoke<void>("window_set_title", { title }),
+  startMove: () => invoke<void>("window_start_move"),
+  watch: (onMaximized: (maximized: boolean) => void) =>
+    invoke<void>("window_watch", { maximized: new Channel<boolean>(onMaximized) }),
+};

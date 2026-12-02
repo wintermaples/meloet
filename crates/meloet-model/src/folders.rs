@@ -30,6 +30,9 @@ pub struct Folder {
     pub channel: Channel,
     /// Its tracks do not play, and the bus is silent. Saved with the song.
     pub muted: bool,
+    /// The folder whose bus this bus goes to (round 14 M1); `None`: the master. Never itself,
+    /// and never round in a loop ([`crate::mixer::set_folder_output`]).
+    pub output: Option<FolderId>,
 }
 
 /// The name a new folder starts with: 「フォルダ」, then 「フォルダ 2」 and on.
@@ -66,6 +69,7 @@ fn folder_index(doc: &Doc, id: FolderId) -> Result<usize, EditError> {
 /// tracks. Each step that changes which tracks there are, or their order, ends with it.
 pub(crate) fn tidy(doc: &mut Doc) {
     if doc.folders.is_empty() {
+        crate::mixer::forget_outputs(doc);
         return;
     }
     let place = |doc: &Doc, id: TrackId| doc.tracks.iter().position(|t| t.id == id);
@@ -93,6 +97,7 @@ pub(crate) fn tidy(doc: &mut Doc) {
         doc.folders.iter().map(|f| (first(f), f.clone())).collect();
     order.sort_by_key(|(at, _)| *at);
     doc.folders = order.into_iter().map(|(_, f)| f).collect();
+    crate::mixer::forget_outputs(doc);
 }
 
 /// `track` is gone from the song: it leaves its folder, and a folder left with none goes.
@@ -180,6 +185,7 @@ pub fn group_tracks(
         tracks: chosen.iter().map(|t| t.id).collect(),
         channel: Channel::default(),
         muted: false,
+        output: None,
     }));
     tidy(&mut new);
     let count = chosen.len();
@@ -197,6 +203,7 @@ pub fn ungroup(doc: &Doc, folder: FolderId) -> Result<Edit, EditError> {
     let at = folder_index(doc, folder)?;
     let mut new = doc.clone();
     new.folders.remove(at);
+    crate::mixer::forget_outputs(&mut new);
     Ok(Edit {
         doc: new,
         step: StepKind::Ungroup { folder },

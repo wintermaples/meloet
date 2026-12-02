@@ -10,12 +10,14 @@ use crate::TrackId;
 use crate::arrange::ClipEdge;
 use crate::audio::AudioId;
 use crate::automation::{AutoTarget, LaneHome};
+use crate::chords::{ChordId, KeyChangeId};
 use crate::edit::Edit;
 use crate::effects::EffectKind;
 use crate::folders::FolderId;
 use crate::knobs::SoundKnob;
 use crate::lyrics::LyricId;
-use crate::mixer::{Bus, PluginPlace, StripId};
+use crate::made::Author;
+use crate::mixer::{Bus, OutTo, PluginPlace, StripId};
 use crate::notes::NoteField;
 use crate::song::{ClipId, Doc, MarkerId};
 use crate::time::{Meter, Tempo, TickRange};
@@ -672,12 +674,308 @@ pub enum StepKind {
     MuteFolder {
         folder: FolderId,
         muted: bool,
+    }, // round 14 X1
+    /// 「MIDI を読みこむ」: `tracks` keys tracks made, holding `notes` notes; the song's tempo
+    /// and meter may have changed too.
+    ImportMidi {
+        tracks: usize,
+        notes: usize,
+    }, // round 14 E2
+    /// The line between two points bent, or made straight again.
+    SetAutoCurve {
+        home: LaneHome,
+        target: AutoTarget,
+    },
+    /// 「波」「のこぎり」「階段」「だんだん」 put into a stretch of a lane.
+    InsertAutoShape {
+        home: LaneHome,
+        target: AutoTarget,
+    },
+    /// The values of `count` points scaled together.
+    ScaleAutoPoints {
+        home: LaneHome,
+        target: AutoTarget,
+        count: usize,
+    },
+    // round 14 E7: the 「コード」 lane. For the chords, the `Doc` after the step has the chord
+    // (for `DeleteChord` the one before); `ChangeChord`, `MoveChord` and `DeleteChord` also
+    // move the notes of the tracks that follow the chords.
+    /// 「コードを書く」.
+    WriteChord {
+        chord: ChordId,
+    },
+    /// 「コードを変える」.
+    ChangeChord {
+        chord: ChordId,
+    },
+    /// 「コードを動かす」. A chord that was where it went is gone; the `Doc` before has it.
+    MoveChord {
+        chord: ChordId,
+    },
+    /// 「コードを消す」.
+    DeleteChord {
+        chord: ChordId,
+    },
+    /// 「ノートからコードを読む」: `count` chords put in from the notes of `track`.
+    ReadChords {
+        track: TrackId,
+        count: usize,
+    },
+    /// 「進行を並べる」: the notes of a progression into `clip` and its `count` chords into the
+    /// lane.
+    PlaceProgression {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「転調を置く」.
+    WriteKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「転調を変える」.
+    ChangeKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「転調を動かす」.
+    MoveKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「転調を消す」.
+    DeleteKeyChange {
+        key: KeyChangeId,
+    },
+    /// 「コードについて行く」 on or off.
+    FollowChords {
+        track: TrackId,
+        on: bool,
+    },
+    // round 14 E3
+    /// A warp marker of a vocal clip is dragged: the clip shows a new take with the same
+    /// audio and other markers. The `Doc` before the step has the old take.
+    WarpAudio {
+        clip: ClipId,
+    },
+    /// 「頭を拍に寄せる」 of a vocal clip.
+    SnapOnsets {
+        clip: ClipId,
+    },
+    /// The warp markers of a vocal clip are taken away.
+    ClearWarp {
+        clip: ClipId,
+    },
+    // round 14 M1
+    /// 「リターンを足す」.
+    AddReturn {
+        bus: Bus,
+    },
+    /// 「リターンを消す」. The `Doc` before the step has the return.
+    RemoveReturn {
+        bus: Bus,
+    },
+    /// A send taken before the fader (`pre`), or after it.
+    SetSendPre {
+        track: TrackId,
+        bus: Bus,
+        pre: bool,
+    },
+    /// 「出し先を変える」 of a track.
+    SetTrackOutput {
+        track: TrackId,
+        to: OutTo,
+    },
+    /// 「出し先を変える」 of a folder's bus.
+    SetFolderOutput {
+        folder: FolderId,
+        to: OutTo,
+    },
+    // round 14 R4
+    /// Blobs of a vocal clip's voice are dragged left or right, or made longer or shorter:
+    /// the clip shows a new take with the same audio and other warp markers.
+    MoveVoiceTime {
+        clip: ClipId,
+    },
+    /// 「頭を拍に寄せる」 of the chosen blobs of a vocal clip's voice.
+    SnapVoice {
+        clip: ClipId,
+    },
+    /// 「主旋律にそろえる」 of the chosen blobs of a vocal clip's voice.
+    AlignVoice {
+        clip: ClipId,
+    },
+    // round 14 M7
+    /// 「フリーズ」.
+    Freeze {
+        track: TrackId,
+    },
+    /// 「フリーズをとく」.
+    Unfreeze {
+        track: TrackId,
+    },
+    // round 14 R5
+    /// A point put on the volume line of a vocal clip (`audio::level`).
+    AddLevelPoint {
+        clip: ClipId,
+    },
+    /// A point of the volume line of a vocal clip dragged.
+    MoveLevelPoint {
+        clip: ClipId,
+    },
+    /// A point of the volume line of a vocal clip taken away.
+    DeleteLevelPoint {
+        clip: ClipId,
+    },
+    /// The volume line of a vocal clip taken away.
+    ClearLevel {
+        clip: ClipId,
+    },
+    /// 「大きさをそろえる」 into the clip's volume line.
+    EvenLevel {
+        clip: ClipId,
+    },
+    /// 「大きさをそろえる」 into the volume lane of the clip's track.
+    EvenLevelVolume {
+        track: TrackId,
+    },
+    // round 14 E4
+    /// 「音色にする」: a new track that plays a sound of the song's audio.
+    MakeSampler {
+        track: TrackId,
+    },
+    /// The sound of `track` was changed, and so of every track that plays it.
+    SetSampler {
+        track: TrackId,
+    },
+    // round 14 R2
+    /// 「ハモリを作る」: a new vocal track with a second voice of a vocal clip.
+    MakeHarmony {
+        track: TrackId,
+    },
+    // round 14 M10
+    /// A mix snapshot kept, new or written over: `index` in the `Doc` after the step.
+    SaveMixSnapshot {
+        index: usize,
+    },
+    /// `index` in the `Doc` before the step.
+    DeleteMixSnapshot {
+        index: usize,
+    },
+    /// The snapshot at `index` of either `Doc` has another name: the one before the step the
+    /// old.
+    RenameMixSnapshot {
+        index: usize,
+    },
+    /// 「この時のミックスにする」: the strips got the values of a mix. `snapshot`: of the
+    /// snapshot at that index (either `Doc`), else of a step of the history. `strip`: only
+    /// that strip.
+    ApplyMix {
+        snapshot: Option<usize>,
+        strip: Option<StripId>,
+    },
+    // round 14 K1
+    /// A box of the section lane dragged to another place: the section of `marker`, which
+    /// the `Doc` before and after the step has, `bars` long.
+    MoveSection {
+        marker: MarkerId,
+        bars: u32,
+    },
+    /// The same with Alt: a copy.
+    CopySection {
+        marker: MarkerId,
+        bars: u32,
+    },
+    /// 「この順にする」: the song is `sections` sections in the order asked for.
+    ReorderSections {
+        sections: u32,
+    },
+    /// The color of the box of `marker`.
+    SetSectionColor {
+        marker: MarkerId,
+    },
+    // round 14 M5: a band of the built-in EQ in `slot` of `strip`, 0 to 7 (band 1 to 8).
+    /// A band dragged in the drawn view, or its 「幅」 turned with the wheel.
+    MoveEqBand {
+        strip: StripId,
+        slot: usize,
+        band: u32,
+    },
+    /// One of bands 5 to 8 put in use.
+    AddEqBand {
+        strip: StripId,
+        slot: usize,
+        band: u32,
+    },
+    /// One of bands 5 to 8 not used any more.
+    RemoveEqBand {
+        strip: StripId,
+        slot: usize,
+        band: u32,
+    },
+    // round 14 F3
+    /// A track added from a track template (`crate::templates`).
+    AddTrackFromTemplate {
+        track: TrackId,
+    },
+    /// The effects of a chain template put in the strip's free slots.
+    PutEffectChain {
+        strip: StripId,
+    },
+    // round 14 R8
+    /// 「こちらをもらう」: `count` notes of the shown take of `clip` came from another of its
+    /// takes, or went as that take has none there.
+    TakeFromTake {
+        clip: ClipId,
+        count: usize,
+    },
+    /// 「真ん中をとる」: a new take of `clip`, made of `takes` of its takes.
+    MedianTake {
+        clip: ClipId,
+        takes: usize,
+    },
+    // round 14 E1
+    /// 「ノリを取り出す」: a groove kept in the song, at `index` in the `Doc` after the step.
+    ExtractGroove {
+        index: usize,
+    },
+    /// A kept groove gone: `index` in the `Doc` before the step.
+    DeleteGroove {
+        index: usize,
+    },
+    /// 「ノリの親」: `track` got the mark (`on`) or lost it.
+    SetGrooveParent {
+        track: TrackId,
+        on: bool,
+    },
+    // round 14 N2
+    /// 「弾き直し」: what was played went into the shown take of `clip` in place of the old
+    /// notes it replays; no take added.
+    Replay {
+        track: TrackId,
+        clip: ClipId,
+    },
+    // round 14 O2
+    /// 「ペダルのにごり取り」: the pedal changes of `count` places of `clip` moved.
+    FixPedal {
+        clip: ClipId,
+        count: usize,
+    },
+    // round 14 X2
+    /// The channel or the time early of the outside device of `track`.
+    SetOutside {
+        track: TrackId,
+    },
+    // round 14 AI3
+    /// 「えらんだ分を曲に入れる」: `parts` of the `of` parts of an AI's proposal went into the
+    /// song (`crate::proposal`).
+    AcceptProposal {
+        parts: usize,
+        of: usize,
     },
 }
 
 #[derive(Debug, Clone)]
 struct Step {
     kind: StepKind,
+    /// Who made it (`crate::made`).
+    author: Author,
     /// On the undo list the `Doc` before the step, on the redo list the one after.
     doc: Doc,
     version: u64,
@@ -730,6 +1028,8 @@ pub struct History {
     saved: u64,
     /// The highest `next_id` of every `Doc` seen.
     next_id: u32,
+    /// Who the steps made from now on come from.
+    author: Author,
 }
 
 impl Default for History {
@@ -748,7 +1048,18 @@ impl History {
             next_version: 1,
             saved: 0,
             next_id: 0,
+            author: Author::Person,
         }
+    }
+
+    /// Who the steps made from now on come from: [`History::apply`] marks what each makes
+    /// or changes as theirs (`crate::made::settle`). The person's until told otherwise.
+    pub fn set_author(&mut self, author: Author) {
+        self.author = author;
+    }
+
+    pub fn author(&self) -> Author {
+        self.author
     }
 
     /// Puts `edit.doc` in `doc` as a new step. Steps that could be redone are dropped. The new
@@ -756,11 +1067,13 @@ impl History {
     pub fn apply(&mut self, doc: &mut Doc, edit: Edit) {
         let mut new = edit.doc;
         crate::ties::drop_gone_ties(doc, &mut new);
+        crate::made::settle(doc, &mut new, self.author);
         let before = std::mem::replace(doc, new);
         self.next_id = self.next_id.max(before.next_id).max(doc.next_id);
         doc.next_id = self.next_id;
         self.undo.push(Step {
             kind: edit.step,
+            author: self.author,
             doc: before,
             version: self.version,
         });
@@ -770,15 +1083,16 @@ impl History {
     }
 
     /// Puts `new` in `doc` as what the last step made, in place of what it made: the step
-    /// stays one. `false`, and nothing changes, when there is no last step or a step could be
-    /// redone.
+    /// stays one, and whoever made it has made all of it. `false`, and nothing changes, when
+    /// there is no last step or a step could be redone.
     pub fn amend(&mut self, doc: &mut Doc, new: Doc) -> bool {
-        if self.undo.is_empty() || !self.redo.is_empty() {
+        let Some(last) = self.undo.last().filter(|_| self.redo.is_empty()) else {
             return false;
-        }
+        };
         self.next_id = self.next_id.max(doc.next_id).max(new.next_id);
         let mut new = new;
         crate::ties::drop_gone_ties(doc, &mut new);
+        crate::made::settle(&last.doc, &mut new, last.author);
         *doc = new;
         doc.next_id = self.next_id;
         self.version = self.next_version;
@@ -898,6 +1212,7 @@ impl History {
         let version = std::mem::replace(&mut self.version, step.version);
         Step {
             kind: step.kind,
+            author: step.author,
             doc: other,
             version,
         }

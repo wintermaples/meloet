@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use meloet_engine::{Effect, EngineCommand, MixStrip};
-use meloet_model::mixer::move_slot;
-use meloet_model::{Arp, Gain, INSERT_SLOTS, Insert, Inserts, Pan, Sends, SoundKnobs};
+use meloet_model::mixer::{move_slot, moved_slot};
+use meloet_model::{Arp, Gain, INSERT_SLOTS, Insert, Inserts, Pan, Sends, SendsPre, SoundKnobs};
 use meloet_sound::effects;
 
 use crate::play::{EngineOp, StripSeat};
@@ -12,7 +12,7 @@ use crate::play::{EngineOp, StripSeat};
 #[derive(Debug, Clone, PartialEq, Default)]
 struct Strip {
     level: Option<(Gain, Pan)>,
-    sends: Option<Sends>,
+    sends: Option<(Sends, SendsPre)>,
     knobs: Option<SoundKnobs>,
     inserts: Inserts,
     /// The slots that are passed by, whatever they hold (a plugin is not in `inserts`).
@@ -22,7 +22,8 @@ struct Strip {
     arp: Option<Arp>,
     /// The seat each slot hears in place of its own sound (round 13 P2).
     keys: [Option<usize>; INSERT_SLOTS],
-    /// The bus of the folder the track on the seat goes to (round 13 P1).
+    /// The bus of the folder the track on the seat goes to (round 13 P1); for the bus of a
+    /// folder, the bus it goes to (round 14 M1).
     folder: Option<usize>,
 }
 
@@ -30,6 +31,13 @@ struct Strip {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct MixBook {
     strips: BTreeMap<StripSeat, Strip>,
+    /// Round 14 M11: the slot heard in and out in turn (`EngineOp::ListenSlot`, never one
+    /// with no slot).
+    listen: Option<EngineOp>,
+    /// Round 14 M5: the slot whose sound goes to the watch ring, and its number.
+    watch: Option<((StripSeat, usize), u32)>,
+    /// Round 14 M10: the gain after the master's inserts, when it is not 0 dB.
+    trim: Option<Gain>,
 }
 
 impl MixBook {
@@ -39,9 +47,9 @@ impl MixBook {
             EngineOp::Strip { strip, gain, pan } => {
                 self.strips.entry(*strip).or_default().level = Some((*gain, *pan));
             }
-            EngineOp::Sends { seat, sends } => {
+            EngineOp::Sends { seat, sends, pre } => {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
-                strip.sends = Some(*sends);
+                strip.sends = Some((*sends, *pre));
             }
             EngineOp::Knobs { seat, knobs } => {
                 let strip = self.strips.entry(StripSeat::Track(*seat)).or_default();
@@ -84,6 +92,19 @@ impl MixBook {
                 }
             }
             EngineOp::MoveInsert { strip, from, to } => {
+                if let Some(EngineOp::ListenSlot {
+                    at: Some((s, slot)),
+                    ..
+                }) = self.listen.as_mut()
+                    && s == strip
+                {
+                    *slot = moved_slot(*slot, *from, *to);
+                }
+                if let Some(((s, slot), _)) = self.watch.as_mut()
+                    && s == strip
+                {
+                    *slot = moved_slot(*slot, *from, *to);
+                }
                 let strip = self.strips.entry(*strip).or_default();
                 move_slot(&mut strip.inserts, *from, *to);
                 move_slot(&mut strip.bypassed, *from, *to);
@@ -105,15 +126,38 @@ impl MixBook {
             }
             EngineOp::ClearFolder { folder } => {
                 self.strips.remove(&StripSeat::Folder(*folder));
+                self.forget_listen(StripSeat::Folder(*folder));
+            }
+            EngineOp::ListenSlot { at, .. } => {
+                self.listen = at.is_some().then(|| op.clone());
+            }
+            EngineOp::WatchSlot { at, serial } => {
+                self.watch = at.map(|at| (at, *serial));
+            }
+            EngineOp::ListenTrim { gain } => {
+                self.trim = (*gain != Gain::UNITY).then_some(*gain);
+            }
+            EngineOp::FolderOut { folder, to } => {
+                let strip = self.strips.entry(StripSeat::Folder(*folder)).or_default();
+                strip.folder = *to;
             }
             // The engine empties the strip with the seat. Not a mixer op: the seats see it.
             EngineOp::ClearSeat { seat } => {
                 self.strips.remove(&StripSeat::Track(*seat));
+                self.forget_listen(StripSeat::Track(*seat));
                 return false;
             }
             _ => return false,
         }
         true
+    }
+
+    /// The strip is a new one in the engine: no slot of it is heard in and out, or watched.
+    fn forget_listen(&mut self, strip: StripSeat) {
+        self.listen.take_if(
+            |op| matches!(op, EngineOp::ListenSlot { at: Some((s, _)), .. } if *s == strip),
+        );
+        self.watch.take_if(|((s, _), _)| *s == strip);
     }
 
     /// The ops that bring an empty engine to this.
@@ -123,8 +167,8 @@ impl MixBook {
             if let Some((gain, pan)) = s.level {
                 ops.push(EngineOp::Strip { strip, gain, pan });
             }
-            if let (StripSeat::Track(seat), Some(sends)) = (strip, s.sends) {
-                ops.push(EngineOp::Sends { seat, sends });
+            if let (StripSeat::Track(seat), Some((sends, pre))) = (strip, s.sends) {
+                ops.push(EngineOp::Sends { seat, sends, pre });
             }
             if let (StripSeat::Track(seat), Some(knobs)) = (strip, s.knobs) {
                 ops.push(EngineOp::Knobs { seat, knobs });
@@ -165,7 +209,21 @@ impl MixBook {
                     folder: s.folder,
                 });
             }
+            // The ways of a song's buses make no ring, so neither do some of them, in
+            // whatever order an empty engine is told them.
+            if let (StripSeat::Folder(folder), Some(_)) = (strip, s.folder) {
+                ops.push(EngineOp::FolderOut {
+                    folder,
+                    to: s.folder,
+                });
+            }
         }
+        ops.extend(self.listen.clone());
+        ops.extend(self.watch.map(|(at, serial)| EngineOp::WatchSlot {
+            at: Some(at),
+            serial,
+        }));
+        ops.extend(self.trim.map(|gain| EngineOp::ListenTrim { gain }));
         ops
     }
 }
@@ -197,9 +255,10 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             gain: gain.linear(),
             pan: f32::from(pan.get()) / 100.0,
         },
-        EngineOp::Sends { seat, sends } => EngineCommand::SetSends {
+        EngineOp::Sends { seat, sends, pre } => EngineCommand::SetSends {
             track: seat,
             sends: sends.map(Gain::linear),
+            pre: (pre.iter().enumerate()).fold(0, |bits, (bus, pre)| bits | u8::from(*pre) << bus),
         },
         EngineOp::Knobs { seat, knobs } => EngineCommand::SetKnobs {
             track: seat,
@@ -241,6 +300,27 @@ pub(crate) fn command(op: &EngineOp) -> Option<EngineCommand> {
             folder,
         },
         EngineOp::ClearFolder { folder } => EngineCommand::ClearFolder { folder },
+        EngineOp::ListenSlot {
+            at,
+            out,
+            heard,
+            passed,
+            serial,
+        } => EngineCommand::SetListenSlot {
+            at: at.map(|(strip, slot)| (mix_strip(strip), slot)),
+            out,
+            heard: heard.linear(),
+            passed: passed.linear(),
+            serial,
+        },
+        EngineOp::FolderOut { folder, to } => EngineCommand::SetFolderOut { folder, to },
+        EngineOp::WatchSlot { at, serial } => EngineCommand::SetWatchSlot {
+            at: at.map(|(strip, slot)| (mix_strip(strip), slot)),
+            serial,
+        },
+        EngineOp::ListenTrim { gain } => EngineCommand::SetListenTrim {
+            gain: gain.linear(),
+        },
         _ => return None,
     })
 }

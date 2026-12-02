@@ -253,6 +253,7 @@ fn the_analysis_measures_the_song_while_a_reference_is_ready() {
         loudness,
         tuner: None,
         reference,
+        ..Wants::default()
     };
     assert_eq!(m.analysis_wants(), wants(false, false));
     let effects = m.handle(Input::ReferencePicked(Some(place())));
@@ -273,6 +274,7 @@ fn the_analysis_measures_the_song_while_a_reference_is_ready() {
             loudness: true,
             tuner: None,
             reference: false,
+            ..Wants::default()
         }
     );
 }

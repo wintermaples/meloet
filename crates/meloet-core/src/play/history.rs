@@ -5,12 +5,12 @@
 use std::collections::HashMap;
 
 use meloet_model::{
-    AutoTarget as ModelTarget, Bus, ClipId, ControlValue, Doc, InstrumentRef, LaneHome, NoteField,
+    AutoTarget as ModelTarget, ClipId, ControlValue, Doc, InstrumentRef, LaneHome, NoteField,
     PluginPlace, StepKind, StepRow, StripId, TempoMap, TickRange, TrackId,
 };
 use meloet_protocol::{
-    BarSpan, ControlKind, EffectName, HistoryRow, HistoryView, LaneName, MeterValue, SendBus,
-    StatusMessage, StepName, StepPlace, StepWhat, StripName, TrackRef,
+    BarSpan, ControlKind, EffectName, HistoryRow, HistoryView, LaneName, MeterValue, StatusMessage,
+    StepName, StepPlace, StepWhat, StripName, TrackRef,
 };
 
 use super::Play;
@@ -28,6 +28,12 @@ pub(super) struct StepNotes {
     /// The solo a `StepKind::Bounce` moved from the keys track to the new one: undo moves
     /// it back, redo again.
     solo_moves: HashMap<u64, (TrackId, TrackId)>,
+    /// Round 14 F5: of a step one intent of the screen made, that intent as a step of a
+    /// macro; `None` when it cannot be done to another selection (`play/macros.rs`).
+    pub(super) acts: HashMap<u64, Option<crate::macros::Act>>,
+    /// Round 14 F5: of a step that is the run of a macro, the macro's name and how many of
+    /// its steps changed something.
+    pub(super) macros: HashMap<u64, (String, u32)>,
 }
 
 fn count(n: usize) -> u32 {
@@ -38,12 +44,7 @@ fn shown(n: u64) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-fn send_bus(bus: Bus) -> SendBus {
-    match bus {
-        Bus::A => SendBus::A,
-        Bus::B => SendBus::B,
-    }
-}
+use super::mixer::send_bus;
 
 fn meter_value(meter: meloet_model::Meter) -> MeterValue {
     MeterValue {
@@ -106,6 +107,15 @@ impl Around<'_> {
             StripId::Return(bus) => StripName::Return { bus: send_bus(bus) },
             StripId::Master => StripName::Master,
             StripId::Folder(id) => StripName::Folder {
+                folder: self.folder(id),
+            },
+        }
+    }
+
+    fn output(&self, to: meloet_model::OutTo) -> meloet_protocol::OutputName {
+        match to {
+            meloet_model::OutTo::Master => meloet_protocol::OutputName::Master,
+            meloet_model::OutTo::Folder(id) => meloet_protocol::OutputName::Folder {
                 folder: self.folder(id),
             },
         }
@@ -1141,6 +1151,25 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             a.lane(home, target, Some(n)),
             on_home(home),
         ),
+        StepKind::SetAutoCurve { home, target } => (
+            StepName::SetAutoCurve,
+            a.lane(home, target, None),
+            on_home(home),
+        ),
+        StepKind::InsertAutoShape { home, target } => (
+            StepName::InsertAutoShape,
+            a.lane(home, target, None),
+            on_home(home),
+        ),
+        StepKind::ScaleAutoPoints {
+            home,
+            target,
+            count: n,
+        } => (
+            StepName::ScaleAutoPoints,
+            a.lane(home, target, Some(n)),
+            on_home(home),
+        ),
         StepKind::DeleteAutoPoints {
             home,
             target,
@@ -1202,6 +1231,18 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         StepKind::InsertSpace { marker, bars } => {
             (StepName::InsertSpace, a.section(marker, bars), arrange)
         }
+        StepKind::MoveSection { marker, bars } => {
+            (StepName::MoveSection, a.section(marker, bars), arrange)
+        }
+        StepKind::CopySection { marker, bars } => {
+            (StepName::CopySection, a.section(marker, bars), arrange)
+        }
+        StepKind::ReorderSections { .. } => (StepName::ReorderSections, StepWhat::None, arrange),
+        StepKind::SetSectionColor { marker } => (
+            StepName::SetSectionColor,
+            named(marker_name(a.after, marker)),
+            arrange,
+        ),
         StepKind::Bounce { track } => (
             StepName::Bounce,
             StepWhat::Track {
@@ -1238,6 +1279,36 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         ),
         StepKind::SetPitchMethod { clip } => (
             StepName::SetPitchMethod,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::WarpAudio { clip } => (
+            StepName::WarpAudio,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::SnapOnsets { clip } => (
+            StepName::SnapOnsets,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::ClearWarp { clip } => (
+            StepName::ClearWarp,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::MoveVoiceTime { clip } => (
+            StepName::MoveVoiceTime,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::SnapVoice { clip } => (
+            StepName::SnapVoice,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::AlignVoice { clip } => (
+            StepName::AlignVoice,
             named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
             a.clip_track(clip),
         ),
@@ -1371,6 +1442,339 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             mixer,
         ),
+        // round 14 X1
+        StepKind::ImportMidi { notes, .. } => (
+            StepName::ImportMidi,
+            StepWhat::Notes {
+                count: notes as u32,
+            },
+            arrange,
+        ),
+        // round 14 E7
+        StepKind::WriteChord { chord } => {
+            (StepName::WriteChord, chord_what(a.after, chord), arrange)
+        }
+        StepKind::ChangeChord { chord } => (
+            StepName::ChangeChord,
+            match (a.before.chord_mark(chord), a.after.chord_mark(chord)) {
+                (Some(from), Some(to)) => StepWhat::ChordChange {
+                    from: super::chords::chord_view(from.chord),
+                    to: super::chords::chord_view(to.chord),
+                },
+                _ => chord_what(a.after, chord),
+            },
+            arrange,
+        ),
+        StepKind::MoveChord { chord } => (StepName::MoveChord, chord_what(a.after, chord), arrange),
+        StepKind::DeleteChord { chord } => {
+            (StepName::DeleteChord, chord_what(a.before, chord), arrange)
+        }
+        StepKind::ReadChords { track, .. } => (
+            StepName::ReadChords,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::PlaceProgression { count: n, .. } => (
+            StepName::PlaceProgression,
+            StepWhat::Chords { count: count(n) },
+            piano_roll,
+        ),
+        StepKind::WriteKeyChange { key } => {
+            (StepName::WriteKeyChange, key_what(a.after, key), arrange)
+        }
+        StepKind::ChangeKeyChange { key } => (
+            StepName::ChangeKeyChange,
+            match (a.before.key_change(key), a.after.key_change(key)) {
+                (Some(from), Some(to)) => StepWhat::KeyChange {
+                    from: super::chords::key_view(from.key),
+                    to: super::chords::key_view(to.key),
+                },
+                _ => key_what(a.after, key),
+            },
+            arrange,
+        ),
+        StepKind::MoveKeyChange { key } => {
+            (StepName::MoveKeyChange, key_what(a.after, key), arrange)
+        }
+        StepKind::DeleteKeyChange { key } => {
+            (StepName::DeleteKeyChange, key_what(a.before, key), arrange)
+        }
+        StepKind::FollowChords { track, on } => (
+            if on {
+                StepName::FollowChords
+            } else {
+                StepName::UnfollowChords
+            },
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            on_track(track),
+        ),
+        // round 14 M1
+        StepKind::AddReturn { bus } => (
+            StepName::AddReturn,
+            StepWhat::Strip {
+                strip: a.strip(StripId::Return(bus)),
+            },
+            mixer,
+        ),
+        StepKind::RemoveReturn { bus } => (
+            StepName::RemoveReturn,
+            StepWhat::Strip {
+                strip: a.strip(StripId::Return(bus)),
+            },
+            mixer,
+        ),
+        StepKind::SetSendPre { track, bus, pre } => (
+            if pre {
+                StepName::SendBeforeFader
+            } else {
+                StepName::SendAfterFader
+            },
+            StepWhat::SendOf {
+                track: a.track(track),
+                bus: send_bus(bus),
+            },
+            mixer,
+        ),
+        StepKind::SetTrackOutput { track, to } => (
+            StepName::SetOutput,
+            StepWhat::Output {
+                strip: a.strip(StripId::Track(track)),
+                to: a.output(to),
+            },
+            mixer,
+        ),
+        StepKind::SetFolderOutput { folder, to } => (
+            StepName::SetOutput,
+            StepWhat::Output {
+                strip: a.strip(StripId::Folder(folder)),
+                to: a.output(to),
+            },
+            mixer,
+        ),
+        StepKind::Freeze { track } => (
+            StepName::Freeze,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::Unfreeze { track } => (
+            StepName::Unfreeze,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        // round 14 R5
+        StepKind::AddLevelPoint { clip } => (
+            StepName::AddLevelPoint,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::MoveLevelPoint { clip } => (
+            StepName::MoveLevelPoint,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::DeleteLevelPoint { clip } => (
+            StepName::DeleteLevelPoint,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::ClearLevel { clip } => (
+            StepName::ClearLevel,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::EvenLevel { clip } => (
+            StepName::EvenLevel,
+            named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
+            a.clip_track(clip),
+        ),
+        StepKind::EvenLevelVolume { track } => (
+            StepName::EvenLevel,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            on_track(track),
+        ),
+        // round 14 E4
+        StepKind::MakeSampler { track } => (
+            StepName::MakeSampler,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::MakeHarmony { track } => (
+            StepName::MakeHarmony,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::SetSampler { track } => (
+            StepName::SetSampler,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        // round 14 M10
+        StepKind::SaveMixSnapshot { index } => (
+            StepName::SaveMixSnapshot,
+            named(snapshot_name(a.after, index)),
+            mixer,
+        ),
+        StepKind::DeleteMixSnapshot { index } => (
+            StepName::DeleteMixSnapshot,
+            named(snapshot_name(a.before, index)),
+            mixer,
+        ),
+        StepKind::RenameMixSnapshot { index } => (
+            StepName::RenameMixSnapshot,
+            match (
+                snapshot_name(a.before, index),
+                snapshot_name(a.after, index),
+            ) {
+                (Some(from), Some(to)) => StepWhat::Renamed { from, to },
+                (_, to) => named(to),
+            },
+            mixer,
+        ),
+        StepKind::ApplyMix { snapshot, strip } => (
+            StepName::ApplyMix,
+            match (snapshot, strip) {
+                (Some(index), _) => named(snapshot_name(a.after, index)),
+                (None, Some(strip)) => StepWhat::Strip {
+                    strip: a.strip(strip),
+                },
+                (None, None) => StepWhat::None,
+            },
+            strip.and_then(|s| a.strip_place(s)).or(mixer),
+        ),
+        // round 14 M5
+        StepKind::MoveEqBand { strip, band, .. } => (
+            StepName::MoveEqBand { band: band as u8 },
+            StepWhat::None,
+            a.strip_place(strip),
+        ),
+        StepKind::AddEqBand { strip, band, .. } => (
+            StepName::AddEqBand { band: band as u8 },
+            StepWhat::None,
+            a.strip_place(strip),
+        ),
+        StepKind::RemoveEqBand { strip, band, .. } => (
+            StepName::RemoveEqBand { band: band as u8 },
+            StepWhat::None,
+            a.strip_place(strip),
+        ),
+        // round 14 F3
+        StepKind::AddTrackFromTemplate { track } => (
+            StepName::AddTrackFromTemplate,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        StepKind::PutEffectChain { strip } => (
+            StepName::PutEffectChain,
+            StepWhat::Strip {
+                strip: a.strip(strip),
+            },
+            a.strip_place(strip),
+        ),
+        // round 14 R8
+        StepKind::TakeFromTake { clip, count: n } => {
+            (StepName::TakeFromTake, notes(clip, n), piano_roll)
+        }
+        StepKind::MedianTake { clip, .. } => (
+            StepName::MedianTake,
+            match a.after.clip(clip) {
+                Some((_, c)) => StepWhat::Take {
+                    number: count(c.active + 1),
+                },
+                None => StepWhat::None,
+            },
+            a.clip_track(clip),
+        ),
+        // round 14 N2
+        StepKind::Replay { track, clip } => (
+            StepName::Replay,
+            match a.after.clip(clip) {
+                Some((_, c)) => StepWhat::Take {
+                    number: count(c.active + 1),
+                },
+                None => StepWhat::None,
+            },
+            on_track(track),
+        ),
+        // round 14 E1
+        StepKind::ExtractGroove { index } => (
+            StepName::ExtractGroove,
+            named(groove_name(a.after, index)),
+            None,
+        ),
+        StepKind::DeleteGroove { index } => (
+            StepName::DeleteGroove,
+            named(groove_name(a.before, index)),
+            None,
+        ),
+        StepKind::SetGrooveParent { track, on } => (
+            StepName::SetGrooveParent { on },
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+        // round 14 O2
+        StepKind::FixPedal { .. } => (StepName::FixPedal, StepWhat::None, piano_roll),
+        // round 14 AI3
+        StepKind::AcceptProposal { parts, .. } => (
+            StepName::AcceptProposal {
+                count: count(parts),
+            },
+            StepWhat::None,
+            None,
+        ),
+        // round 14 X2
+        StepKind::SetOutside { track } => (
+            StepName::SetOutside,
+            StepWhat::Track {
+                track: a.track(track),
+            },
+            arrange,
+        ),
+    }
+}
+
+fn groove_name(doc: &Doc, index: usize) -> Option<String> {
+    doc.grooves.stored.get(index).map(|g| g.name.clone())
+}
+
+fn snapshot_name(doc: &Doc, index: usize) -> Option<String> {
+    doc.mix_snapshots.get(index).map(|s| s.name.clone())
+}
+
+fn chord_what(doc: &Doc, id: meloet_model::ChordId) -> StepWhat {
+    match doc.chord_mark(id) {
+        Some(c) => StepWhat::Chord {
+            chord: super::chords::chord_view(c.chord),
+        },
+        None => StepWhat::None,
+    }
+}
+
+fn key_what(doc: &Doc, id: meloet_model::KeyChangeId) -> StepWhat {
+    match doc.key_change(id) {
+        Some(k) => StepWhat::Key {
+            key: super::chords::key_view(k.key),
+        },
+        None => StepWhat::None,
     }
 }
 
@@ -1382,6 +1786,9 @@ fn lane_of(kind: &StepKind) -> Option<(LaneHome, ModelTarget)> {
         | StepKind::AddAutoPoint { home, target }
         | StepKind::MoveAutoPoints { home, target, .. }
         | StepKind::DeleteAutoPoints { home, target, .. }
+        | StepKind::SetAutoCurve { home, target }
+        | StepKind::InsertAutoShape { home, target }
+        | StepKind::ScaleAutoPoints { home, target, .. }
         | StepKind::WriteAutomation { home, target }
         | StepKind::RestLane { home, target }
         | StepKind::RestoreLane { home, target } => Some((home, target)),
@@ -1460,12 +1867,25 @@ impl Play {
                 .or_else(|| lane_plugin(row.before, track, target))
                 .and_then(|(key, n)| self.auto.names.get(key, n));
         }
+        let run = self.step_notes.macros.get(&row.number);
+        let (name, what, place) = match run {
+            Some((macro_name, steps)) => (
+                StepName::RunMacro {
+                    name: macro_name.clone(),
+                    count: *steps,
+                },
+                StepWhat::None,
+                None,
+            ),
+            None => (name, what, place),
+        };
         Some(HistoryRow {
             index: count(index),
             step: row.number,
             name,
             what,
             place,
+            no_macro: self.macro_no(row.number),
         })
     }
 
@@ -1494,6 +1914,8 @@ impl Play {
             let now = self.history.version();
             self.step_notes.param_names.retain(|&step, _| step <= now);
             self.step_notes.solo_moves.retain(|&step, _| step <= now);
+            self.step_notes.acts.retain(|&step, _| step <= now);
+            self.step_notes.macros.retain(|&step, _| step <= now);
         }
     }
 

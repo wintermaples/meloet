@@ -42,10 +42,7 @@ fn pass(tick: u64, count: usize) -> Vec<AutoPoint> {
         .map(|i| {
             let tick = tick + i * GAP;
             let noise = (tick.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40) as f32 / 16_777_216.0;
-            AutoPoint {
-                tick,
-                value: if i % 2 == 0 { 0.2 } else { 0.6 } + noise * 0.2,
-            }
+            AutoPoint::new(tick, if i % 2 == 0 { 0.2 } else { 0.6 } + noise * 0.2)
         })
         .collect()
 }

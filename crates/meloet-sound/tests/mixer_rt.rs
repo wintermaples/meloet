@@ -1,15 +1,19 @@
 //! The audio thread's rule with the whole mixer on the real engine: sixteen tracks with four
-//! effects each, the returns, the master, effects going in and out, parameters and faders
-//! dragged. One test only, so nothing else runs in this binary while the counts are taken.
+//! effects each, the eight returns, four buses that go into one another, the master, effects
+//! going in and out, parameters, faders and sends dragged, sends put before and after the
+//! fader, tracks and buses sent another way. One test only, so nothing else runs in this binary while the counts are taken.
 
 #[path = "../../meloet-engine/tests/common/mod.rs"]
 mod common;
 mod support;
 
-use meloet_engine::{EngineCommand, INSERT_SLOTS, MixStrip};
+use meloet_engine::{EngineCommand, INSERT_SLOTS, MixStrip, RETURNS};
 use meloet_model::effects::EffectKind;
 use meloet_sound::effects::create;
 use support::mix::{Song, TRACKS, gain};
+
+/// The buses of folders the tracks are sent through.
+const BUSES: usize = 4;
 
 #[test]
 fn the_whole_mixer_never_touches_the_allocator() {
@@ -29,7 +33,9 @@ fn the_whole_mixer_never_touches_the_allocator() {
 
     let strips: Vec<MixStrip> = (0..TRACKS)
         .map(MixStrip::Track)
-        .chain([MixStrip::Return(0), MixStrip::Return(1), MixStrip::Master])
+        .chain((0..RETURNS).map(MixStrip::Return))
+        .chain((0..BUSES).map(MixStrip::Folder))
+        .chain([MixStrip::Master])
         .collect();
     let mut seed = 99u32;
     let mut next = move |n: usize| {
@@ -55,9 +61,14 @@ fn the_whole_mixer_never_touches_the_allocator() {
                 gain: gain(next(67) as f32 - 60.0),
                 pan: next(201) as f32 / 100.0 - 1.0,
             }),
+            // Every send of a track, each before or after its fader.
             3 => song.send(EngineCommand::SetSends {
                 track: next(TRACKS),
-                sends: [gain(next(67) as f32 - 60.0), gain(next(67) as f32 - 60.0)],
+                sends: std::array::from_fn(|_| match next(3) {
+                    0 => 0.0,
+                    _ => gain(next(47) as f32 - 60.0),
+                }),
+                pre: next(256) as u8,
             }),
             4..=6 => {
                 let kind: EffectKind = kinds[at][slot].unwrap_or(K::Reverb);
@@ -86,7 +97,35 @@ fn the_whole_mixer_never_touches_the_allocator() {
                 kinds[at][slot] = None;
                 song.effect(strip, slot, None);
             }
+            // A track into a bus or back to the master, and a bus into another one: the
+            // ways that would close a ring are sent too, and not taken.
+            9 => {
+                let to = |n: usize| (n < BUSES).then_some(n);
+                if round % 2 == 0 {
+                    song.send(EngineCommand::SetTrackFolder {
+                        track: next(TRACKS),
+                        folder: to(next(BUSES + 2)),
+                    });
+                } else {
+                    song.send(EngineCommand::SetFolderOut {
+                        folder: next(BUSES),
+                        to: to(next(BUSES + 2)),
+                    });
+                }
+                if round % 97 == 0 {
+                    song.send(EngineCommand::ClearFolder {
+                        folder: next(BUSES),
+                    });
+                }
+            }
             _ => {}
+        }
+        if round % 37 == 5 {
+            // 「フリーズ」 and back (round 14 M7); with no baked sound the track stays live.
+            song.send(EngineCommand::SetFrozen {
+                track: round % TRACKS,
+                on: round % 2 == 1,
+            });
         }
         if round % 50 == 25 {
             // A tempo map with a ramp and a meter change, made here and swapped in by the

@@ -295,7 +295,7 @@ describe("bridge session", () => {
     const s = scripted();
     const r = recorder();
     // Each round reads now() twice: [0, 10], [20, 22], [30, 38] ms. The 2 ms round wins.
-    const times = [0, 10, 20, 22, 30, 38];
+    const times = [0, 10, 20, 22, 30, 38, 0, 10, 20, 22, 30, 38];
     const connecting = connectWith(s.transport, r.handlers, { now: () => times.shift()! });
     await tick();
     s.snapshots[0]!.resolve({ rev: 1, state: fakeState() });
@@ -303,6 +303,8 @@ describe("bridge session", () => {
 
     s.setClockReplies([5_000_000, 5_021_500, 5_034_000]);
     expect(await connection.clockOffsetUs(3)).toBe(5_021_500 - 21_000);
+    s.setClockReplies([5_000_000, 5_021_500, 5_034_000]);
+    expect(await connection.clockSample(3)).toEqual({ offsetUs: 5_021_500 - 21_000, roundTripMs: 2 });
   });
 
   it("the fake transport connects and answers a command with a patch", async () => {

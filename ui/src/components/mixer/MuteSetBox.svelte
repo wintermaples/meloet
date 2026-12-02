@@ -1,25 +1,27 @@
 <!-- The name box of 「いまのミュートを残す…」 and 「名前を変える ▸」 of the mute sets (B-97-3, B-97-5): the list closes and a frame of the
      list's look with one name field opens where it was (the look of the track and marker name fields). Enter sends one intent when it
      can be done; while it is open the status line says what Enter does or why it cannot (a name taken by another set). Esc or a press
-     outside closes it without sending; so do counting in, recording, and the set being renamed going away. Only one in App. -->
+     outside closes it without sending; so do counting in, recording, and the set being renamed going away. One in App for each `use`
+     (also the mix snapshots, round 14 M10). -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { MUTE_SET_NAME_MAX } from "../../bridge";
   import { menuOpened } from "../../lib/menu";
   import { songBusy } from "../../keys/attach";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { dragReading } from "../pianoroll/view.svelte";
-  import { closeMuteSetBox, muteSetBox, muteSetBoxResult, muteSetName } from "./muteSets.svelte";
+  import { muteSetBoxUse, type NameBoxUse } from "./muteSets.svelte";
 
-  const open = $derived(muteSetBox.open);
+  let { use = muteSetBoxUse }: { use?: NameBoxUse } = $props();
+  const closeMuteSetBox = () => use.close();
+  const open = $derived(use.box.open);
   const app = $derived(current.state);
   let draft = $state("");
   let field = $state<HTMLInputElement>();
   let at = $state({ x: 0, y: 0 });
   let popup = $state<HTMLElement>();
 
-  const result = $derived(open && app ? muteSetBoxResult(app, open, draft) : null);
+  const result = $derived(open && app ? use.result(app, open, draft) : null);
   const broken = $derived(result !== null && result.command === null && result.reading !== null);
 
   function toBody(node: HTMLElement): { destroy(): void } {
@@ -49,7 +51,7 @@
 
   $effect(() => {
     if (!open || !app) return;
-    if (songBusy(app) || (open.kind === "rename" && !app.song.muteSets.some((s) => s.name === open.from))) closeMuteSetBox();
+    if (songBusy(app) || (open.kind === "rename" && !use.has(app, open.from))) closeMuteSetBox();
   });
 
   $effect(() => {
@@ -73,7 +75,7 @@
       if (command) {
         closeMuteSetBox();
         send(command);
-      } else if (open?.kind === "rename" && muteSetName(draft) === open.from) {
+      } else if (open?.kind === "rename" && use.nameOf(draft) === open.from) {
         closeMuteSetBox();
       }
     } else if (e.key === "Escape") {
@@ -94,12 +96,12 @@
         class="name-field"
         class:broken
         type="text"
-        maxlength={MUTE_SET_NAME_MAX}
+        maxlength={use.max}
         spellcheck="false"
         autocomplete="off"
-        aria-label={t("mixer.muteSetName")}
+        aria-label={t(use.label)}
         aria-invalid={broken}
-        data-test="mute-set-name"
+        data-test={use.test}
         bind:this={field}
         bind:value={draft}
         onkeydown={key}

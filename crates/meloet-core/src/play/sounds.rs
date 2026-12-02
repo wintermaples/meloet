@@ -16,6 +16,7 @@ use super::shelf::Mode;
 use super::{EngineOp, Play};
 use crate::added::sound_name;
 use crate::instruments;
+use crate::samplerstore::PieceKey;
 use crate::sf2store::Sf2Key;
 use crate::state::Effect;
 
@@ -58,14 +59,35 @@ pub(super) struct SampleWaiting {
 fn builtin(instrument: &InstrumentRef) -> Option<BuiltinInstrument> {
     match instrument {
         InstrumentRef::Builtin(b) => Some(*b),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) => None,
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
+/// The key the samples of an SF2 preset, or of an SFZ file, are read and kept by.
 fn sf2_key(instrument: &InstrumentRef) -> Option<Sf2Key> {
     match instrument {
         InstrumentRef::Sf2(s) => Some(Sf2Key::of(s)),
-        InstrumentRef::Builtin(_) | InstrumentRef::Plugin(_) => None,
+        InstrumentRef::Sfz(s) => Some(Sf2Key::sfz(&s.file)),
+        InstrumentRef::Builtin(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Outside(_) => None,
+    }
+}
+
+/// The piece of audio a sound of the song's audio is made of (round 14, E4).
+pub(super) fn piece_key(instrument: &InstrumentRef) -> Option<PieceKey> {
+    match instrument {
+        InstrumentRef::Sampler(s) => Some(PieceKey::of(s)),
+        InstrumentRef::Builtin(_)
+        | InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -178,6 +200,65 @@ impl Play {
         );
     }
 
+    // round 14: removing sounds added later
+    /// A preset of the SF2 file (or the SFZ file, by its key) is being read.
+    pub fn sf2_reading(&self, file: &str) -> bool {
+        (self.sounds.sf2_loading.iter()).any(|k| &*k.file == file)
+    }
+
+    /// The SF2 file was removed: its presets leave the shelf, and the seats that hold one
+    /// get the sine wave in its place. The song is not changed.
+    pub fn sf2_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        self.added_removed(file, effects);
+        (self.shelf.unreadable)
+            .take_if(|s| matches!(s, meloet_protocol::SoundRef::Sf2 { file: f, .. } if f == file));
+        self.gone_from_shelf(
+            |i| matches!(i, InstrumentRef::Sf2(s) if &*s.file == file),
+            effects,
+        );
+    }
+
+    /// The SFZ file was removed (round 14): as [`Play::sf2_removed`].
+    pub fn sfz_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        self.added_removed(file, effects);
+        (self.shelf.unreadable)
+            .take_if(|s| matches!(s, meloet_protocol::SoundRef::Sfz { file: f } if f == file));
+        self.gone_from_shelf(
+            |i| matches!(i, InstrumentRef::Sfz(s) if &*s.file == file),
+            effects,
+        );
+    }
+
+    /// The samples kept by the keys of the file are listed, kept and read no more.
+    fn added_removed(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        let sounds = &mut self.sounds;
+        sounds.sf2_listed.retain(|k| &*k.file != file);
+        for list in [&mut sounds.sf2_loaded, &mut sounds.sf2_loading] {
+            list.retain(|k| {
+                let keep = &*k.file != file;
+                if !keep {
+                    effects.push(Effect::DropSf2(k.clone()));
+                }
+                keep
+            });
+        }
+    }
+
+    /// The SFZ files that were added (round 14, X6), by the keys their samples are kept by.
+    /// Told at the start.
+    pub fn set_sfz_files(&mut self, listed: Vec<Sf2Key>) {
+        self.sounds.sf2_listed.extend(listed);
+    }
+
+    /// An SFZ file was added, maybe in place of one of the same name: as [`Play::sf2_added`].
+    pub fn sfz_added(&mut self, file: &str, effects: &mut Vec<Effect>) {
+        self.sf2_added(file, vec![Sf2Key::sfz(file)], effects);
+        self.remake(
+            |i| matches!(i, InstrumentRef::Sfz(s) if &*s.file == file),
+            effects,
+        );
+    }
+
     /// What `tools/measure/memory.py` waits on and counts.
     #[cfg(feature = "dev-hooks")]
     pub(crate) fn memory_counts(&self) -> serde_json::Value {
@@ -209,6 +290,19 @@ impl Play {
         wanted
     }
 
+    /// The pieces of the song's audio to have in memory: those of the sounds the song, the
+    /// shelf and the sample want, and those of the sounds being made.
+    fn wanted_pieces(&self) -> Vec<PieceKey> {
+        let mut wanted = Vec::new();
+        let making = self.sampler.making.iter().map(|m| m.key.clone());
+        for key in (self.wanted_instruments().filter_map(piece_key)).chain(making) {
+            if !wanted.contains(&key) && !self.sounds.piece_unreadable.contains(&key) {
+                wanted.push(key);
+            }
+        }
+        wanted
+    }
+
     fn wanted_sf2(&self) -> Vec<Sf2Key> {
         let mut wanted = Vec::new();
         for key in self.wanted_instruments().filter_map(sf2_key) {
@@ -226,6 +320,9 @@ impl Play {
             InstrumentRef::Builtin(b) => self.sounds.ready(*b),
             InstrumentRef::Sf2(s) => self.sounds.sf2_ready(&Sf2Key::of(s)),
             InstrumentRef::Plugin(_) => !self.plug_loading(spot),
+            InstrumentRef::Sampler(s) => self.sounds.piece_ready(&PieceKey::of(s)),
+            InstrumentRef::Sfz(s) => self.sounds.sf2_ready(&Sf2Key::sfz(&s.file)),
+            InstrumentRef::Outside(_) => true,
         }
     }
 
@@ -275,6 +372,85 @@ impl Play {
                 sounds.sf2_loading.push(key.clone());
                 effects.push(Effect::LoadSf2(key));
             }
+        }
+        self.sync_pieces(effects);
+    }
+
+    /// The pieces part of [`Play::sync_sounds`]; also after a file brought in for a sound.
+    pub fn sync_pieces(&mut self, effects: &mut Vec<Effect>) {
+        let wanted_pieces = self.wanted_pieces();
+        let sounds = &mut self.sounds;
+        sounds.pieces_loaded.retain(|(key, _)| {
+            let keep = wanted_pieces.contains(key);
+            if !keep {
+                effects.push(Effect::DropPiece(key.clone()));
+            }
+            keep
+        });
+        sounds.pieces_loading.retain(|key| {
+            let keep = wanted_pieces.contains(key);
+            if !keep {
+                effects.push(Effect::DropPiece(key.clone()));
+            }
+            keep
+        });
+        for key in wanted_pieces {
+            let loaded = sounds.pieces_loaded.iter().any(|(k, _)| *k == key);
+            if !loaded && !sounds.pieces_loading.contains(&key) {
+                sounds.pieces_loading.push(key.clone());
+                effects.push(Effect::LoadPiece(key));
+            }
+        }
+    }
+
+    /// The answer to [`Effect::LoadPiece`]: the piece is in memory. The seats of its sounds
+    /// get them made anew, and the sounds waiting for it are made (round 14, E4). Returns
+    /// the notice to show and the last track made.
+    pub fn piece_loaded(
+        &mut self,
+        key: &PieceKey,
+        facts: crate::samplerstore::PieceFacts,
+        effects: &mut Vec<Effect>,
+    ) -> (Option<StatusMessage>, Option<meloet_model::TrackId>) {
+        let sounds = &mut self.sounds;
+        if sounds.pieces_loaded.iter().any(|(k, _)| k == key) {
+            return (None, None);
+        }
+        if !sounds.pieces_loading.contains(key) {
+            effects.push(Effect::DropPiece(key.clone()));
+            return (None, None);
+        }
+        sounds.pieces_loading.retain(|k| k != key);
+        sounds.pieces_loaded.push((key.clone(), facts));
+        let is = |i: &InstrumentRef| piece_key(i).as_ref() == Some(key);
+        self.remake(is, effects);
+        self.start_waiting_sample(is, effects);
+        self.made_when_read(key, effects)
+    }
+
+    /// The other answer to [`Effect::LoadPiece`]: the file is not there or does not read.
+    /// Its sounds are the sine wave; it is read again when the file is found.
+    pub fn piece_unreadable(
+        &mut self,
+        key: &PieceKey,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
+        let sounds = &mut self.sounds;
+        if !sounds.pieces_loading.contains(key) {
+            return None;
+        }
+        sounds.pieces_loading.retain(|k| k != key);
+        sounds.piece_unreadable.push(key.clone());
+        self.remake(|i| piece_key(i).as_ref() == Some(key), effects);
+        self.unmade_unreadable(key)
+    }
+
+    /// The file of the audio table with this id was found (「さがす…」): the pieces of it that
+    /// did not read are read again.
+    pub(crate) fn pieces_found(&mut self, audio: u32) {
+        if let Some(source) = self.doc().audio(meloet_model::AudioId(audio)) {
+            let uid = source.uid;
+            self.sounds.piece_unreadable.retain(|k| k.uid != uid);
         }
     }
 

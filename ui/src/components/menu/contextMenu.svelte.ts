@@ -53,6 +53,7 @@ export function listEntries(entries: readonly MenuEntry[]): ListEntry[] {
       : {
           kind: "row",
           label: e.text ?? t(e.label),
+          id: e.label,
           key: e.key,
           usable: e.usable,
           run: e.run,

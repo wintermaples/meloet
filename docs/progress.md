@@ -75,7 +75,7 @@ Items from rounds 7 and 8 that are still open. Older items that rounds 7 and 8 d
 - Arrange with 192 audio clips: zoom 30.6 ms (waveforms made again on every zoom). While the 192 clips are being made, an 11 ms frame each time the state arrives (cause not known). Making the selected clip while playing with the panel open redraws everything every 0.5 s.
 - Pan and send value text change 15 times a second, not every frame (every frame made the damage cover the whole box on the CPU path). This may not match the spec's "the mixer's value text every frame".
 - **Mixer with 64 tracks and 4 lanes each: 47 to 49 frames a second** (round 7: 56 to 60). Keep "value text every frame" from the spec and win it back by making the fonts lighter: `CSSFontAccessor::isLoading` walks the 123 `@font-face` of IBM Plex Sans JP for each drawn text (about 10 %). Another idea (not taken): 30 Hz only when heavy.
-- Fonts: fewer `@font-face` while keeping the `@fontsource` pieces as they are (expected about 2 ms less busyMs while playing, with no pixel change). See `refs/archive/k7f3-font-trial` and `docs/history/measurements/2026-11-21-round7-step3-fix.md`.
+- Fonts: done in round 14 (G2): IBM Plex Sans JP with fewer unicode-range parts, same files and glyphs (architecture 7, "Fewer unicode-range parts for IBM Plex Sans JP"); `tools/fonts/plex-ranges.mjs` must be run again when @fontsource is raised (`ui/tests/fonts.test.ts` fails otherwise).
 - While playing, the CPU path draws 60 or more frames a second even when the window is hidden or the screen is off. Stop drawing while not seen?
 - WebKit memory in play longer than 2 hours.
 - While dragging a clip's gain, the other clips' waveforms are drawn with the same dB; not yet measured with `tools/measure/webkit-damage.sh`.
@@ -378,6 +378,7 @@ The owner's request of 2026-11-23 (`docs/history/round12-spec.ja.html`; it calls
 - Sound and engine
   - The master limiter's gain does not come back to exactly 1 after it has held the sound down (`gain += step × (1 − gain)` stops one step under 1 in f32, `effects/limiter.rs`), so two plays of a song that drove the limiter differ in the last bits.
   - An effect that follows the tempo (the delay with 「テンポに合わせる」) reads the tempo per rendered stretch, and stretches are cut at the next note of every track: inside a tempo ramp it sounds slightly different solo than in the mix (found by A7; up to 5e-3).
+    - Fixed (2026-12-02, multi-core step 3, `c74c3fcf`): each track is cut only at its own points and the song's, so a track sounds the same solo and in the mix (architecture 27-41, `meloet-sound/tests/track_stretches.rs`).
   - A hand-set pan under a moving volume lane jumps within 32 frames instead of 20 ms (since round 6; now also the master).
   - Knob lanes and effect lanes glide 20 ms at a jump of the play line while playing.
   - The arpeggio: `stream_gone` does not call `drop_after` (a take can be a note or two longer); the settings' measured latency counts MIDI NoteOns that the arpeggio delays; no look-ahead for tracks whose plugins delay the sound.
@@ -567,6 +568,84 @@ The owner chose 14 items from the proposal of 2026-11-28 (user:2026-11-29). The 
 - P4 with P1: 「通さない」 keeps the folder buses (only the master is left out); not tested.
 - `webkit-damage.sh` for V1, V9 and P3.
 - P1: AI tools for folders; no automation lanes for folders; mute sets do not hold folder M; recording into a folded folder shows no clip; folder rows cannot be dragged; the audition of a new track does not go through its folder.
+
+### Round 14 (2026-11-29, `fea/round14`)
+
+The owner chose 38 items from the proposal page for intermediate and advanced users (the claude.ai page "meloet 機能提案 中級〜上級", the JSON pasted on 2026-11-29): R1 R2 R4 R5 R8 R9, E1 E2 E3 E4 E7 E11 E12, M1 M3 M5 M7 M10 M11 M12, K1, F1 F2 F3 F5, X1 X2 X3 X4 X6 X7, AI1 AI3 AI4, N1 N2 N7, O2 (AI2, stem separation, was chosen and then taken back, user:2026-11-29); and the track limit raised from 64 to 1024, with speed promised up to 128 tracks (user:2026-11-29). Rules: spec 3, "Rules added in round 14". Readings and made-up texts: spec 7, A-33. How each is built: architecture chapter 27. Protocol 42 for the whole round.
+
+Order (the lead's decision, by what each stands on):
+1. Wave 1, foundations and small ones: the track limit (1024, measured at 128); E7 the chord lane (R2 and AI1 read it); F1 the command palette (F2 and F5 sit on it); E2 automation curves and shapes; X1 MIDI files from the screen.
+2. Wave 2: E3 warp (E4 and X3 stand on its onsets); M1 sends and buses (changes spec 3's two sends; the song file shape grows); M7 freeze (X7 shares its baked sound); R1 several tracks recorded at once; M11 level-matched A/B, with the one "listen-only other state" that M10, AI3 and K1 use; F2.
+3. Wave 3: E4, X3, M3, M5, M10, K1, R2, R4, R5.
+4. Wave 4: R8, R9, N1, N2, E1, E11, E12, M12, O2, F3, F5, X2, X4, X6, X7.
+5. Wave 5, the AI link: AI1, AI3, AI4, N7.
+
+Wave 1 merged (2026-11-29): the track limit (27-1), E7 (27-2), F1 (27-3), E2 (27-4), X1 (27-5); `scripts/check-all.sh` passed on `6f286388`. Step names are now 143. Not tried in the real app: the agent user could not open the owner's screen and sound (`/run/user/1000`), so the 64/128/1024 measurements in the real app wait (commands in `docs/measurements/2026-11-29-round14-tracks.md`). The made-up texts and the questions are in `docs/spec/open-questions.md`, B-99.
+
+Follow-ups noted by the wave 1 helpers (not done):
+- Tracks: `sync_seats` and `Seats::of` are quadratic in tracks (1.6 ms a step at 1024); each mixer strip's `bind:clientHeight` lays out on mount (about 1.2 s for 1024); the whole `song` (0.7 MB at 1024) is sent on every change; the mixer's `place()` filters every slot each frame; stems of 1024 tracks have no free-space check.
+- E7: no slash or 6th chords; the scale lock does not follow key changes; no AI tools (AI1); chords not in MIDI export; the fake does not read or follow.
+- F1: the clip rows' "usable" rules are copied from `Arrange.svelte`'s `clipMenu`; jumps stop at 50 rows without saying so; recent ids live only while the page lives.
+- E2: the AI's `put_points` does not read or write curves; curves go to plugins as points every 64 frames; CC lanes of the piano roll have no curves; Alt drag is not in the key list; the fake does nothing for shapes and scaling.
+- X1: a second import with meter changes may shift bars in rare mixes (only the main forms tested); the fake adds no tracks.
+
+Wave 2 runs E3, M1, R1, M11 and F2 together on `0234dc69`; M7 waits for M1 (both change the mixer's routing in the engine; done in parallel they would clash in logic, not only in text).
+
+Wave 2 merged (2026-11-29): F2 (27-10), E3 (27-6), R1 (27-8), M11 (27-9), M1 (27-7); `scripts/check-all.sh` passed on `acf0e1e3`. Step names 151. Questions in open-questions B-100. M7 started on `acf0e1e3`.
+
+Follow-ups noted by the wave 2 helpers (not done):
+- R1: the timing device test (`record_two_keyboards_private`, `record_timing_private`) failed 1 in 4 under load 13-17 (BASE fails the same); run again on a quiet PC. Other keys tracks play no arpeggio; notes show only on the selected track while recording; meters show all keyboards.
+- E3: no marker where no onset, no single-marker delete, no triplet grid, no AI tools; reverse drops the markers; comp lanes show no warp.
+- M1: no sends from buses or returns; no AI tools to add or remove returns, set pre or outputs; mute sets keep only A and B; `make_song.py` writes no C-H.
+- M11: presets A/B, the whole-mix match for M10 and AI3, K1's song swap, mute/solo override and re-measuring on plugin-window changes are not built (27-9 says how).
+- F2: right-click menus do not show set keys; rename rows still show F2; Enter, Space, arrows and marks cannot be set.
+- The flaky `recovery::tests::the_writer_says_written_only_when_the_file_is_written` failed for four helpers this wave.
+
+Wave 3, first half, runs on `9fb81b68` with M7: E4 (27-12), X3 (27-13), M3 (27-14), R4 (27-15), R5 (27-16). M5, M10, K1 and R2 wait: M5 and M10 touch the mixer and the listen-only state with M7 and M3; K1 moves sections that R4 and R5 also change; R2 builds on R4's blob timing.
+
+The owner (user:2026-11-29): stop when the first half of wave 3 (E4, X3, M3, R4, R5) and M7 are merged, because the usage limit is close (this replaces "stop after wave 3"). M5, M10, K1, R2 and waves 4 and 5 wait for a later request.
+
+Wave 3 first half and M7 merged (2026-11-29): M7 (27-11), E4 (27-12), X3 (27-13), M3 (27-14), R4 (27-15), R5 (27-16); `scripts/check-all.sh` passed on `43247127`. Step names 163. Questions in open-questions B-101. **Stopped here (user:2026-11-29).** Not merged into main.
+
+B-101 answered (user:2026-11-29); the two fixes (dynamic EQ boosts up to +6 dB, R4's drag frame gray.7) merged as `9d4ea458`; check-all passed. Waiting for the usage limit to come back.
+
+Resumed (user:2026-12-01): do all the rest in order. Wave 3 second half (M5, M10, K1, R2) runs on this head together: M10 adds the mix arm of the listen-only state (27-9) and K1 the song-swap arm; they touch `play/listen.rs` in separate arms.
+
+Wave 3 second half merged (2026-12-01): M5 (27-17), M10 (27-18), K1 (27-19), R2 (27-20); `scripts/check-all.sh` passed on `474851ed`. Step names 175. WebGL regions at most 11 of 12. Questions in open-questions B-102. Shared helper files now live in `target/r14-shared/` (the common rules, the proposal page copy, `resolve3.py`), since `/tmp` is emptied on restart.
+
+Follow-ups (not done): M5's damage area near 25 % with the mixer open while playing (measure with `webkit-damage.sh` in the real app); A2's `splice_tempo` makes an "open ramp" last tempo point ramp to the seam when a stretch is copied (K1 avoids it with `without_open_ramp`); M10 builds the diff of every snapshot on each view; K1 preview ends at the first step (no mixing while hearing a reorder).
+
+Wave 4 runs in two groups, at most 8 helpers at once (user:2026-12-01): group 1 R9, R8, E1, F3, X6, M12, X2, F5; group 2 N1, N2, E11, E12, O2, X4, X7 (N1 stands on R9, N2 next to R8, E11 next to E1, X7 on M7 and X4). Also running: the M10 whole-mix level match (B-102 answer) and removing sounds added later (user:2026-12-01).
+
+Wave 4 merged (2026-12-02) except X7: F3, R8, E1, R9, X6, M12, E11, F5, N2, N1, O2, E12, X2, X4 (27-21 to 27-35), plus the M10 whole-mix level match and removing added sounds (27-26, SF2 and SFZ). Step names 186. `scripts/check-all.sh` passed on `aeb2aa79` (before X4). Questions in open-questions B-103 (O2 has a patent note to clear before a release). X7 and wave 5 (AI1, AI3, AI4, N7) run on `a94604fa`.
+
+Wave 4 done with X7 (27-36), and wave 5 merged (2026-12-02): AI4 (27-39), AI3 (27-38), AI1 (27-37), N7 (27-40). Step names 187. Questions in open-questions B-104. AI3 × N7 connected (`58d1b2a3`: marks go with the parts they mark; accepted parts are the AI's). `scripts/check-all.sh` passed on `58d1b2a3`: every round 14 item is merged. Next: the real app (try it; measure 64/128/1024 tracks, R1 record timing, M5 damage).
+
+Real app (2026-12-02, `docs/measurements/2026-12-02-round14-real.md`, on `bc365604`, quantum 256 not changed): up to 128 tracks the frames are as in round 12 (engine load 37 % at 64, 70 % at 128 with dense test songs); 1024 tracks cannot play in real time, and opening the mixer stopped the page for 93 s. R1 record timing 4/4 passed (max error 0.465 ms). Smoke run of the round 14 parts: nothing crashed or broke. Found, not fixed yet:
+- **Bug**: opening a song of 128+ tracks with the output running fills the engine's command ring (256) and drops `Sequence` / lane sets / a command (`service.rs` `command`, `Automation`, `Sequence`; only printed). At 1024 about half the tracks play nothing.
+- M5's drawn EQ: its top and bottom edges do not line up with the track-head meters, so a frame has 9 to 10 rectangles and sometimes the whole page is drawn again (arch 7 rule b not met).
+- R9's live line: its box (note area width × rows) hits the 25 % rule in 12 % of frames.
+- Key → screen at 128 tracks is 4 to 7 ms later (p50) than at 64; still within 2 frames. Cause not looked into.
+- Later: the pack's readme names 「音/」 even with no sound files (`export/pack.rs` `readme`); a song file with a non-hex `uid` shows only 「Broken」.
+
+Round 14 real-app fixes (2026-12-02), all merged by `db4855e5`, check-all passed: F1 engine commands wait on the control side and are never dropped; F2/F2b/G3 M5 EQ and the meters' numbers line up (no whole-window paints); F3/G4 R9 live line and the piano roll's play line; F4/F4b/G1 many tracks on screen (strips and rows near the view, mixer opens in about 0.1 s at any count, sideways scroll 17 to 21 ms); F5/F5b silent tracks and resting instruments skip their work (stopped 1024 tracks: 87 % → 4.6 %); F6 key → screen was the measuring (latency.sh now spreads keys); F7 pack readme and the reason of 「Broken」 in the log; G2 IBM Plex Sans JP with fewer unicode-range parts. Quiet re-measure: `docs/measurements/2026-12-02-round14-fixes.md`. Open from it: one R1 key 0.784 ms off (within the test's limit; largest seen so far; cause not looked into) and one key where the time → position map moved; `arrange_parts.py` no longer compares on a 16-bar song (use a longer song); start-up frame about 200 ms longer (G1's spare context, the lead's choice). Later: the E12 ear line is still a 1 px box; E1 glow boxes cause whole paints when zoomed in; stale comments about strip content-visibility in `automation/coverIf.ts` and `tests/round8.mixer64.test.ts`; padthv1 and Yoshimi-Multi recorded as crashed when the first scan runs on a busy PC.
+
+Next: multi-core track rendering and export (B-105 answered; plan `target/r14-shared/multicore-plan.md`, research `docs/research/2026-12-02-rlimit-rttime.md`).
+
+Multi-core (branch `fea/multicore` on `fea/round14`, steps 1 to 7 merged by `b11e9d23`; architecture 27-41): tracks are shared with render workers (`auto` = physical cores − 2, 5 here) above 25 % of a block; export uses them too. Real app (step 8, `docs/measurements/2026-12-03-multicore.md`, quantum 256 not changed): engine load playing 64 tracks 36 → 20 %, 128 65 → 27 %, 512 tracks play with no xrun (768 is at the edge, 1024 still does not play); key → sound and key → screen as before; 64 Surge XT tracks: unanswered blocks 17 → 0; export of 64 tracks 12.3 → 2.8 s, the same file bit for bit; small songs cost no more CPU; RSS +21 to 26 MB. Open: R1 `record-timing.sh private` failed 4/4 on one q64 key (1.2 to 1.47 ms, after the map moved), but the build from before multi-core fails the same way now (3/3), so the PC is the likely cause (not proven); its `check()` also fails keys recorded right when the map moves after sending. 10 minutes of recording over 128 dense tracks had 9 to 12 xruns with and without workers (cause not known). At 768+ tracks the workers take CPU from the page (gaps up to 116 ms); with 15 workers the page falls to about 36 frames a second. The chooser's first output is now the HDMI monitor. The crew's meters cannot be read in the real app. Step 9 (docs) done. The 10-minute xrun bursts: glycin (GTK3's title-bar icons on a focus change) forks the whole 1 GB process, which stops the audio callback 17 to 21 ms (measurement doc section 4); fix chosen (B-106): meloet draws its own title bar in the menu bar's row (being built). R1's q64 failures: late wake-ups on this PC (near gnome-shell redraws; not the engine) make the private PipeWire miss a cycle, plus a weak check in the test, now fixed (`6884eea5`); q64 can still fail now and then with the screen unlocked. Follow-ups from it: the `meloet-midi` thread is SCHED_OTHER and stamps the time it reads an event, so its late wake-ups go into a key's place (also for real users; looked into (midirt, 2026-12-02, raw data `target/midirt-scratch/`): the late keys are late on the receiver side; a temporary change using the sequencer's own real-time stamps (a queue on the input port, mapped to CLOCK_MONOTONIC by the smallest seen offset, never later than the read time) passed q64 4 of 4 with the receiver side at most 0.157 ms, against 2 failures in 3 before; making the thread real-time would not help with these PC-wide late wake-ups; fixed as the owner chose (B-106 7, `meloet-midi/src/keyclock.rs`): key times come from the sequencer's real-time stamps on a 1000 Hz queue, mapped by the smallest offset over about a minute, a key read within 50 µs of its stamp counted back from the read; q64 6 of 6 passed (receiver side at most 0.162 ms), two keyboards 3 of 3, key → DAC p95 unchanged; a key stamped while the queue lags and read late can be early, about 1 in 3000 over 0.1 ms, at most 0.97 ms; not tried with a USB keyboard; the fallback (no queue) has no automatic test); vkeys `send()` could also return the time after the syscall; the engine's xrun count misses graph xruns ("triggered"), which show only as map moves.
+
+Merge notes: when two helpers write the same step count, git shows no conflict — set the sum by hand. X2 and X6 both added an instrument kind; that merge was done by a helper in a worktree (`ff94d10e`). Export job id ranges: CLASH 2^44, MIX_MATCH 2^45, LEVEL 2^46, BOUNCE 2^47 (+BAKE 2^46 above it), AI 2^48.
+
+Next time, in order: the owner's answers to B-101 (and the made-up texts of B-99 to B-101); M5, M10, K1, R2; then waves 4 and 5. Not tried in the real app at all this round (the agent user could not open the owner's screen and sound): try it, and measure 64/128/1024 tracks and R1's record timing on a quiet PC.
+
+Follow-ups noted by these helpers (not done):
+- Flaky under load: `recovery::tests::the_writer_says_written_only_when_the_file_is_written`, `meloet-midi --test sequencer a_failed_thread_says_stopped_last_and_its_sink_starts_again`, `meloet-ai --test link` (`the_export_writes_over_a_file_only_when_asked`: "another measurement is running"), `--test analyze`, `service::window_tests::a_plugins_parameters_…`. Each passes alone.
+- M7: `sync_freeze` walks every track on each input when any baked sound exists; a frozen track does not sound when played on keys; frozen plugins show as 「読みこみ中」 in the panel; export always renders the plugins.
+- M3: the heaviest built-in effects (multiband 12.7 µs, dynamic EQ 3 bands 17 µs a block, measured under load); no per-band reduction meter; the old EQ's peak width jump over a steady tone is loud for 20 ms (pre-existing).
+- R4: warped takes go through Stretch even where the speed does not change; `render_voice_warped` holds a clip twice in memory; lead blobs are not drawn.
+- X3: no repeat preview, no transposing to the key, no folder watching; tempo guesses are not kept across starts; mp3 without tags shows no length until previewed.
+- R5: the waveform does not follow the level line; normalize ignores it; points are fixed in ticks.
+- E4: removing an audio file a sampler uses leaves the sampler pointing nowhere; changing a setting swaps the instrument and stops held notes.
 
 ## 7. Notes for Windows and Mac
 

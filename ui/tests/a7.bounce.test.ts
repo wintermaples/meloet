@@ -132,7 +132,8 @@ describe("「このトラックを音にする」 in the right-click menu of a k
     const sent: Command[] = [];
     const list = menu(s, 1, sent);
     const at = list.findIndex((r) => r.label === "menu.bounceTrack");
-    expect(list[at - 1]!.label).toBe("menu.arm");
+    // The record arm's rows end with 「受ける鍵盤 ▸」 (round 14 R1).
+    expect(list.slice(at - 3, at).map((r) => r.label)).toEqual(["menu.arm", "menu.armAlso", "menu.keysFrom"]);
     expect(list[at + 1]!.label).toBe("menu.renameTrack");
     expect(list[at]!.usable).toBe(true);
     list[at]!.run();

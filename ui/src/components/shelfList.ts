@@ -6,21 +6,27 @@
 import { EFFECT_KINDS, GM_FAMILIES, PLUGIN_EFFECT_CATEGORIES, PLUGIN_INSTRUMENT_CATEGORIES } from "../bridge/types";
 import {
   INSTRUMENT_GROUPS,
+  type AddedFileRef,
   type EffectRef,
   type InstrumentKind,
   type InstrumentGroup,
   type LibraryView,
   type MissingView,
+  type OutPortView,
   type PluginFavoriteView,
   type PluginRole,
   type PluginRowView,
   type ShelfView,
+  type SfzView,
   type SoundRef,
 } from "../bridge";
 import { t, type TextKey } from "../text";
 import { rowHasKey, sameEffect, sameSound } from "./sounds";
 
 export type ShelfList = "instruments" | "effects";
+
+/** The id of the heading of the SFZ files (round 14 X6). */
+export const SFZ_HEADING = "z:sfz";
 
 /** The shelf look that only the screen keeps (shelfUi in tracks.svelte.ts). */
 export interface ShelfLook {
@@ -55,6 +61,8 @@ export interface ShelfRow {
   notYet?: "fetching" | "waiting";
   /** A plugin kept with its settings (round 13 P11): no star, no ▶. One this PC does not have cannot be chosen (↑ ↓ skip it too). */
   favorite?: PluginFavoriteView;
+  /** An SFZ file (round 14 X6): 「キット」 and 「読めない書き方 3」 on the right. */
+  sfz?: SfzView;
 }
 
 export interface ShelfHeading {
@@ -69,12 +77,16 @@ export interface ShelfHeading {
   sf2: boolean;
   /** A category heading of the plugins kept with their settings: its name, null for 「カテゴリなし」. */
   category?: string | null;
+  /** Round 14: the heading of an added file (its right-click menu has 「（名前）を外す」). */
+  added?: AddedFileRef;
+  /** The heading of the SFZ files (round 14 X6): 「SFZ を足す…」 on its right. Shown with none added too. */
+  addSfz?: boolean;
 }
 
-/** The 「あとから入れたもの ・ 1」 row. */
+/** The 「あとから入れたもの ・ 1」 row, (round 14 E4) 「この曲の音色 ・ 2」 and (round 14 X2) 「外の機械 ・ 1」. */
 export interface ShelfSection {
   kind: "section";
-  id: "section:added";
+  id: "section:added" | "section:song" | "section:outside";
   label: string;
 }
 
@@ -106,15 +118,27 @@ export interface ShelfModel {
 }
 
 const soundId = (s: SoundRef) =>
-  s.kind === "builtin" ? `b:${s.instrument}` : s.kind === "sf2" ? `s:${s.file}:${s.bank}:${s.program}` : `p:${s.key}`;
+  s.kind === "builtin"
+    ? `b:${s.instrument}`
+    : s.kind === "sf2"
+      ? `s:${s.file}:${s.bank}:${s.program}`
+      : s.kind === "sampler"
+        ? `m:${s.id}`
+        : s.kind === "sfz"
+          ? `z:${s.file}`
+          : s.kind === "outside"
+            ? `o:${s.port}`
+            : `p:${s.key}`;
 const pluginId = (r: PluginRowView) => `p:${r.name}\u0000${r.vendor}`;
 
 /** The numbers of instruments and effects (「音源 182」 「エフェクト 512」 in the heading, the vertical heading). */
-export function shelfCounts(shelf: ShelfView, library: LibraryView): { instruments: number; effects: number } {
+export function shelfCounts(shelf: ShelfView, library: LibraryView, outs: readonly OutPortView[] = []): { instruments: number; effects: number } {
   const plugins = (role: PluginRole) => library.plugins.filter((r) => r.kind.role === role).length;
   const sf2 = library.sf2.reduce((n, f) => n + f.presets.length, 0);
   const builtin = shelf.available.length + shelf.notYet.length;
-  return { instruments: builtin + sf2 + plugins("instrument"), effects: EFFECT_KINDS.length + plugins("effect") };
+  const song = shelf.samplers?.length ?? 0;
+  const sfz = library.sfz.length;
+  return { instruments: builtin + sf2 + plugins("instrument") + song + sfz + outs.length, effects: EFFECT_KINDS.length + plugins("effect") };
 }
 
 /** The number of favorites (only the ones in the shelf; of the plugins kept with their settings, the ones this PC has). */
@@ -129,6 +153,8 @@ export function favoriteCount(list: ShelfList, shelf: ShelfView, library: Librar
   return kept + shelf.favoriteSounds.filter((s) => {
     if (s.kind === "builtin") return shelf.available.includes(s.instrument);
     if (s.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && rowHasKey(r, s.key));
+    if (s.kind === "sampler" || s.kind === "outside") return false;
+    if (s.kind === "sfz") return library.sfz.some((f) => f.file === s.file);
     return library.sf2.some((f) => f.file === s.file && f.presets.some((p) => p.bank === s.bank && p.program === s.program));
   }).length;
 }
@@ -141,6 +167,7 @@ function openAtFirst(id: string, library: LibraryView): boolean {
   if (id.startsWith("fav:")) return true;
   if (!id.includes(":")) return library.sf2.length === 0 && !library.plugins.some((r) => r.kind.role === "instrument");
   if (id.startsWith("f:")) return library.openedSf2 === id.slice(2);
+  if (id === SFZ_HEADING) return library.openedSfz != null;
   return false;
 }
 
@@ -163,13 +190,14 @@ export function rowIs(row: ShelfRow, sound: SoundRef | null | undefined, effect?
   return false;
 }
 
-/** The shelf list. fetching: the presets being fetched now (the 「取ってきています」 rows). */
+/** The shelf list. fetching: the presets being fetched now (the 「取ってきています」 rows). outs: the ports of the PC's MIDI (round 14 X2). */
 export function shelfModel(
   list: ShelfList,
   shelf: ShelfView,
   library: LibraryView,
   look: ShelfLook,
   fetching: InstrumentKind | null = null,
+  outs: readonly OutPortView[] = [],
 ): ShelfModel {
   const q = look.query.trim().toLowerCase();
   const searching = q !== "";
@@ -205,8 +233,8 @@ export function shelfModel(
   // The notice of missing things (above the list).
   if (list === "instruments" && library.packMissing) entries.push({ kind: "notice", id: "notice:pack", missing: null });
   for (const m of shelf.missing) {
-    if (m.kind === "sf2" ? list === "instruments" : m.role === role)
-      entries.push({ kind: "notice", id: m.kind === "sf2" ? `notice:s:${m.file}` : `notice:p:${m.key}`, missing: m });
+    if (m.kind === "sf2" || m.kind === "sfz" ? list === "instruments" : m.role === role)
+      entries.push({ kind: "notice", id: m.kind === "plugin" ? `notice:p:${m.key}` : `notice:${m.kind === "sf2" ? "s" : "z"}:${m.file}`, missing: m });
   }
 
   // ---- Kept with their settings (only in 「お気に入り」): a heading per category in the order made, 「カテゴリなし」 last ----
@@ -261,8 +289,9 @@ export function shelfModel(
   }
 
   const sf2 = list === "instruments" ? library.sf2 : [];
+  const sfz = list === "instruments" ? library.sfz : [];
   const plugins = library.plugins.filter((r) => r.kind.role === role);
-  const hasAdded = sf2.length > 0 || plugins.length > 0;
+  const hasAdded = sf2.length > 0 || plugins.length > 0 || sfz.length > 0;
   const builtinShown = builtin.reduce((n, b) => n + b.items.length, 0);
   const builtinTotal = builtin.reduce((n, b) => n + b.total, 0);
   shown += builtinShown;
@@ -318,9 +347,27 @@ export function shelfModel(
     addedShown += fileShown;
     if (fileShown === 0) continue;
     const folded = !headingOpen(fileId, look, library);
-    entries.push({ kind: "heading", id: fileId, label: file.file, count: count(fileShown, file.presets.length), folded, depth: 0, sf2: true });
+    const added: AddedFileRef = { kind: "sf2", file: file.file };
+    entries.push({ kind: "heading", id: fileId, label: file.file, count: count(fileShown, file.presets.length), folded, depth: 0, sf2: true, added });
     if (folded) continue;
     for (const f of families) group({ id: `ff:${f.family}:${file.file}`, label: f.familyName, depth: 1, sf2: false }, f.items, f.total);
+  }
+  // Round 14 X6: one heading for the SFZ files, a row for each; with none, the heading alone for its button, but in the
+  // plain form (nothing added later), which stays as it was.
+  if (list === "instruments") {
+    addedTotal += sfz.length;
+    const label = t("shelf.sfzHeading");
+    const headingHit = !searching || hit(label);
+    const items = sfz
+      .filter((f) => (!look.favoritesOnly || favSound({ kind: "sfz", file: f.file })) && (headingHit || hit(f.name) || hit(f.file)))
+      .map((f): ShelfRow => {
+        const sound: SoundRef = { kind: "sfz", file: f.file };
+        return { kind: "row", id: soundId(sound), sound, effect: null, name: f.name, builtin: false, number: null, plugin: null, added: true, sfz: f };
+      });
+    addedShown += items.length;
+    const heading = { id: SFZ_HEADING, label, depth: 0 as const, sf2: false, addSfz: true };
+    if (items.length > 0) group(heading, items, sfz.length);
+    else if (hasAdded && !searching && !look.favoritesOnly) entries.push({ kind: "heading", ...heading, count: count(0, sfz.length), folded: true });
   }
   const categories = role === "instrument" ? PLUGIN_INSTRUMENT_CATEGORIES : PLUGIN_EFFECT_CATEGORIES;
   addedTotal += plugins.length;
@@ -352,6 +399,40 @@ export function shelfModel(
   shown += addedShown;
   entries.push({ kind: "section", id: "section:added", label: t("shelf.sectionCount", { name: t("shelf.added"), count: count(addedShown, addedTotal) }) });
   entries.push(...addedEntries);
+
+  // ---- Round 14 E4: the song's own sounds, last; they have no star ----
+  if (list === "instruments") {
+    const all = shelf.samplers ?? [];
+    const items = all
+      .filter((m) => !look.favoritesOnly && (!searching || hit(m.name)))
+      .map((m): ShelfRow => {
+        const sound: SoundRef = { kind: "sampler", id: m.id };
+        const number = m.form.kind === "slices" ? t("shelf.sliceCount", { count: m.form.cuts.length }) : null;
+        return { kind: "row", id: soundId(sound), sound, effect: null, name: m.name, builtin: false, number, plugin: null, added: true };
+      });
+    shown += items.length;
+    entries.push({ kind: "section", id: "section:song", label: t("shelf.sectionCount", { name: t("shelf.songSounds"), count: count(items.length, all.length) }) });
+    for (const r of items) {
+      entries.push(r);
+      rows.push(r);
+    }
+  }
+
+  // ---- Round 14 X2: the outside devices, while the PC has a port to send to; no star ----
+  if (list === "instruments" && outs.length > 0) {
+    const items = outs
+      .filter((p) => !look.favoritesOnly && (!searching || hit(p.name) || hit(p.portName)))
+      .map((p): ShelfRow => {
+        const sound: SoundRef = { kind: "outside", port: p.id };
+        return { kind: "row", id: soundId(sound), sound, effect: null, name: p.name, builtin: false, number: p.portName, plugin: null, added: true };
+      });
+    shown += items.length;
+    entries.push({ kind: "section", id: "section:outside", label: t("shelf.sectionCount", { name: t("shelf.outside"), count: count(items.length, outs.length) }) });
+    for (const r of items) {
+      entries.push(r);
+      rows.push(r);
+    }
+  }
 
   return { entries, rows, shown, open };
 }

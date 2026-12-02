@@ -12,8 +12,8 @@ use super::mixsync::MixTold;
 use super::{EngineOp, Play};
 use crate::state::Effect;
 
-/// A song has at most this many tracks: the seats of the engine.
-pub const MAX_TRACKS: usize = 64;
+/// A song has at most this many tracks: the seats of the engine (user:2026-11-29).
+pub const MAX_TRACKS: usize = meloet_engine::MAX_TRACKS;
 /// The engine's track after the seats: where an instrument is tried out before it is on a
 /// track of the song (the shelf's "新しいトラックの音源をえらぶ").
 pub const AUDITION_SEAT: usize = MAX_TRACKS;
@@ -108,8 +108,10 @@ impl Play {
         });
         let mut mixer = Vec::new();
         self.mix_told = MixTold::new();
+        self.freeze_retell();
         self.sync_mix(&mut mixer);
         self.send_audio(true, &mut mixer);
+        self.sync_freeze(&mut mixer);
         ops.extend(mixer.into_iter().filter_map(|e| match e {
             Effect::Engine(op) => Some(op),
             _ => None,
@@ -129,6 +131,7 @@ impl Play {
         if seat != self.target_sent {
             self.send_target(effects);
         }
+        self.sync_key_routes(effects);
     }
 
     pub(super) fn send_target(&mut self, effects: &mut Vec<Effect>) {
@@ -195,6 +198,7 @@ impl Play {
     pub(super) fn reseat(&mut self, effects: &mut Vec<Effect>) {
         let old: Vec<usize> = self.seats.taken().map(|(seat, _, _)| seat).collect();
         self.seats = Seats::for_song(&self.song.doc);
+        self.freeze_reseated();
         let taken: Vec<(usize, InstrumentRef)> = (self.seats.taken())
             .map(|(seat, _, instrument)| (seat, instrument.clone()))
             .collect();

@@ -3,10 +3,16 @@
      Meters are one surface in this box's WebGL region mixerMeters (docs/architecture.md 19-5). With more than 10 tracks, at 30 Hz, the left and right halves are drawn one frame each (gl/engine.ts, architecture 7).
      Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user:2026-11-19).
      A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)).
-     Round 13 P1: each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return). -->
+     Round 13 P1: each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return).
+     Round 14 M1: one return strip for each return of the song (A and B always, up to H), a 「＋」 after them that adds one, and the list of a return's
+     heading that adds or takes away; every track has a send row for each return; with a folder in the song, tracks and folders have 「出し先」. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { InsertRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
+  import type { FolderView, InsertRef, OutputRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
+  import { busIndex, SEND_BUSES } from "../../bridge/sends";
+  import { MAX_RETURNS } from "../../bridge/types";
+  import { tip } from "../../lib/tip.svelte";
+  import { busLetter, outputName as outName, outputRows, returnRows } from "./sends";
   import { glRegion } from "../../gl/slot";
   import HScrollbar from "../../lib/HScrollbar.svelte";
   import { current, send } from "../../state/app.svelte";
@@ -17,6 +23,7 @@
   import { selectedInsert, windowOf } from "../params/selected";
   import { openShelf } from "../tracks.svelte";
   import { vocalInputRows } from "../trackMenu";
+  import { armCommand, armOn } from "../keysIn";
   import Strip from "./Strip.svelte";
   import FinishMeters from "./FinishMeters.svelte";
   import { mixerLivePosition, shownMuted, shownPosition } from "../automation/autoState.svelte";
@@ -25,6 +32,8 @@
   import type { AutoTarget } from "../../bridge";
   import { returnEffectName, stripName } from "./stripName";
   import VScrollbar from "./VScrollbar.svelte";
+  import { metrics } from "../metrics.svelte";
+  import { inView, MANY_TRACKS, runsKept, type Run } from "../manyTracks";
 
   const app = $derived(current.state!);
   const song = $derived(app.song);
@@ -62,13 +71,13 @@
     return {
       gain: lookOf(track, { kind: "volume" }),
       pan: lookOf(track, { kind: "pan" }),
-      sends: [lookOf(track, { kind: "send", bus: "a" }), lookOf(track, { kind: "send", bus: "b" })],
+      sends: SEND_BUSES.map((bus) => lookOf(track, { kind: "send", bus })),
       row: autoRow,
       restore: volume?.resting && !busy ? () => send({ type: "restoreLane", home: { kind: "track", track: track.id }, target: { kind: "volume" } }) : null,
     };
   }
   /** Returns have no lanes (A-19, item 7). Only the row under the value is shown, to keep the heights equal. */
-  const noAuto = $derived<StripAuto>({ gain: null, pan: null, sends: [null, null], row: autoRow, restore: null });
+  const noAuto = $derived<StripAuto>({ gain: null, pan: null, sends: [], row: autoRow, restore: null });
   /** The master has a lane of its volume only (round 12 M5): the fader follows it as a track's does, and the mark by the value makes it. */
   const master = $derived(masterOwner(song.master));
   const masterAuto = $derived.by((): StripAuto => {
@@ -89,11 +98,11 @@
     const pos = look === "moving" ? shownPosition(track.id, { kind: "pan" }) : null;
     return pos === null ? track.pan : panAt(pos);
   }
-  function shownSends(track: TrackView, auto: StripAuto): [number | null, number | null] {
-    return BUSES.map((bus, i) => {
+  function shownSends(track: TrackView, auto: StripAuto): TrackView["sends"] {
+    return SEND_BUSES.map((bus, i) => {
       const pos = auto.sends[i] === "moving" ? shownPosition(track.id, { kind: "send", bus }) : null;
       return pos === null ? track.sends[i]! : fracToDb(pos);
-    }) as [number | null, number | null];
+    }) as TrackView["sends"];
   }
   /** The newest value on the lane line for the fader value text (every frame). undefined when not moving. */
   function liveValues(track: LaneOwner, auto: StripAuto): { gainDb?: number | null } {
@@ -103,7 +112,28 @@
   const sameStrip = (a: StripRef, b: StripRef) => JSON.stringify(a) === JSON.stringify(b);
   const slotOf = (strip: StripRef, sel: InsertRef | null) => (sel && sameStrip(sel.strip, strip) ? sel.slot : null);
   const off = { on: false, usable: false, run: () => {} };
-  const BUSES = ["a", "b"] as const;
+  /** The returns the song has, by their letters: a send row for each on every track. */
+  const buses = $derived(song.returns.map((r) => r.bus));
+  const returnsFull = $derived(song.returns.length >= MAX_RETURNS);
+
+  // ---- 「出し先」 (round 14 M1): shown while the song has a folder, the only thing beside the master a strip can go to ----
+  const outRow = $derived(song.folders.length > 0);
+  function outOf(now: OutputRef, blocked: readonly number[], command: (to: OutputRef) => Parameters<typeof send>[0]) {
+    const name = outName(song, now);
+    return {
+      text: t("mixer.outToShort", { name }),
+      label: t("mixer.outTo", { name }),
+      usable: !busy,
+      open: (e: MouseEvent) => {
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        openContextMenu(r.left, r.bottom, outputRows(app, now, blocked, command, send));
+      },
+    };
+  }
+  function returnMenu(e: MouseEvent, bus: (typeof SEND_BUSES)[number]): void {
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, returnRows(app, bus, send));
+  }
 
   /**
    * During audition for a replace, the auditioned instrument's name is in accent (as in the track head).
@@ -126,7 +156,7 @@
       };
     }
     const trial = shelf.mode.kind === "replace" && shelf.mode.track === track.id ? shelf.selectedSound : null;
-    const name = trial ? soundRefName(trial, app.library) : track.standIn ? t("track.standIn") : soundViewName(track.sound);
+    const name = trial ? soundRefName(trial, app.library, app.shelf.samplers, app.audio.midiOuts) : track.standIn ? t("track.standIn") : soundViewName(track.sound);
     const replace = () => send(openShelf({ kind: "replace", track: track.id }));
     if (trial === null && track.sound.kind === "plugin" && !track.standIn) {
       const slot: PluginSlotRef = { kind: "instrument", track: track.id };
@@ -163,22 +193,32 @@
 
   let view = $state<HTMLDivElement>();
   let scroll = $state({ left: 0, top: 0, width: 0, height: 0, viewW: 0, viewH: 0 });
+  /** The view's sizes have been read (keepBottom); until then its width is taken as the window's. */
+  let measured = $state(false);
   /** Position from the bottom. 0 (the very bottom) at first. */
   let fromBottom = 0;
 
+  /** The sizes, read when the view or the row changes size (a scroll does not change them). */
   function measure(): void {
     if (!view) return;
     scroll = { left: view.scrollLeft, top: view.scrollTop, width: view.scrollWidth, height: view.scrollHeight, viewW: view.clientWidth, viewH: view.clientHeight };
+    measured = true;
+    const one = view.querySelector('[data-strip^="track-"], [data-strip^="folder-"]');
+    if (one) pitch = one.getBoundingClientRect().width;
   }
+
   /** The scrollTop that keepBottom set. Its scroll event comes later (the content height may have changed already), so it is not taken as a move by a person. */
   let placed: number | null = null;
+  /** Reads only where the view is: every other read here would lay the page out again in each frame of a scroll. */
   function onScroll(): void {
     if (!view) return;
-    if (placed === null || view.scrollTop !== placed) {
+    const left = view.scrollLeft;
+    const top = view.scrollTop;
+    if (top !== scroll.top && (placed === null || top !== placed)) {
       placed = null;
-      fromBottom = Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop);
+      fromBottom = Math.max(0, view.scrollHeight - view.clientHeight - top);
     }
-    measure();
+    if (left !== scroll.left || top !== scroll.top) scroll = { ...scroll, left, top };
   }
   /** When the size changes, keep the position from the bottom. */
   function keepBottom(): void {
@@ -196,77 +236,126 @@
     keepBottom();
     return () => observer.disconnect();
   });
+
+  // ---- Only the track and folder strips near the view are built, at any count (docs/architecture.md 27-1) ----
+  // Building every strip makes the frame that opens the mixer long. The strips have one width, so an empty box stands for each run of strips left out.
+
+  type Lined = { kind: "track"; key: string; track: TrackView } | { kind: "folder"; key: string; folder: FolderView; i: number };
+  const lined = $derived<Lined[]>([
+    ...song.tracks.map((track): Lined => ({ kind: "track", key: `track-${track.id}`, track })),
+    ...song.folders.map((folder, i): Lined => ({ kind: "folder", key: `folder-${folder.id}`, folder, i })),
+  ]);
+  /** Strips built beyond each side of the view, so that Tab and the wheel reach a built strip. */
+  const EXTRA = 3;
+  /** The width of one strip as laid out (a track strip's width, side padding and right border before one is measured). */
+  let pitch = $state(0);
+  const shownPitch = $derived(pitch || metrics.px("size.strip") + 2 * metrics.px("space.1") + metrics.px("line.hair"));
+  /** The mixer is never wider than the window: before its sizes are read, the strips the window could show are built. */
+  const near = $derived(inView(scroll.left, measured ? scroll.viewW : innerWidth, shownPitch, lined.length, EXTRA));
+  const nearFrom = $derived(near.from);
+  const nearTo = $derived(near.to);
+  /** The strip a press began in (a fader or insert drag goes on while the view scrolls) and the strip holding the focus (a value being typed) stay built. */
+  let held = $state<string | null>(null);
+  let focused = $state<string | null>(null);
+  const stripOf = (target: EventTarget | null) => (target instanceof Element ? (target.closest("[data-strip]")?.getAttribute("data-strip") ?? null) : null);
+  const entries = new WeakMap<Lined, Run<Lined>>();
+  const built = $derived.by(() => {
+    // A view with no width is not laid out (tests): the page cannot tell which strips show, so every one is built up to MANY_TRACKS.
+    if (measured && scroll.viewW === 0 && lined.length <= MANY_TRACKS) return lined.map((item, at) => ({ kind: "one" as const, at, item }));
+    const keep = lined.flatMap((l, at) => (l.key === held || l.key === focused ? [at] : []));
+    return runsKept(lined, nearFrom, nearTo, keep, entries);
+  });
 </script>
 
 <div class="mixer">
   <div class="view" bind:this={view} onscroll={onScroll} use:glRegion={"mixerMeters"} data-test="mixer-view">
-    <div class="row">
-      {#each song.tracks as track (track.id)}
-        {@const strip: StripRef = { kind: "track", id: track.id }}
-        {@const auto = autoOf(track)}
-        <Strip
-          {strip}
-          mark={String(track.number)}
-          name={track.name}
-          color="var(--color-track-{((track.color - 1) % 5) + 1})"
-          frame={instrumentFrame(track)}
-          slots={track.slots}
-          selectedSlot={slotOf(strip, selected)}
-          windowSlots={windowSlots(strip)}
-          sends={{ track: track.id, dbs: shownSends(track, auto), homes: track.sendDefaults }}
-          pan={shownPan(track, auto.pan)}
-          gainDb={shownGain(track, auto.gain)}
-          meter={{ track: track.number }}
-          mute={{ on: shownMuted(track, app.automation.held), usable: true, run: () => send({ type: "toggleMute", track: track.id }) }}
-          {auto}
-          live={liveValues(track, auto)}
-          solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
-          arm={track.kind.kind === "vocal"
-            ? { on: track.kind.armed, usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }) }
-            : { on: song.keysTarget === track.id, usable: true, run: () => send({ type: "selectTrack", track: track.id, fromArm: true }) }}
-          arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
-          voice={track.voice}
-          {voiceRows}
-        />
+    <div
+      class="row"
+      role="presentation"
+      onpointerdowncapture={(e) => (held = stripOf(e.target))}
+      onpointerup={() => (held = null)}
+      onpointercancel={() => (held = null)}
+      onfocusin={(e) => (focused = stripOf(e.target))}
+      onfocusout={(e) => (focused = stripOf(e.relatedTarget))}
+    >
+      {#each built as b (b.kind === "gap" ? `gap-${b.at}` : b.item.key)}
+        {#if b.kind === "gap"}
+          <div class="gap" style:width="{b.count * shownPitch}px"></div>
+        {:else if b.item.kind === "track"}
+          {@const track = b.item.track}
+          {@const strip: StripRef = { kind: "track", id: track.id }}
+          {@const auto = autoOf(track)}
+          <Strip
+            {strip}
+            mark={String(track.number)}
+            name={track.name}
+            color="var(--color-track-{((track.color - 1) % 5) + 1})"
+            frame={instrumentFrame(track)}
+            slots={track.slots}
+            selectedSlot={slotOf(strip, selected)}
+            windowSlots={windowSlots(strip)}
+            sends={{ track: track.id, buses, dbs: shownSends(track, auto), homes: track.sendDefaults, pre: track.sendsPre }}
+            sendRows={buses.length}
+            {outRow}
+            out={outOf(track.output, [], (to) => ({ type: "setTrackOutput", track: track.id, to }))}
+            pan={shownPan(track, auto.pan)}
+            gainDb={shownGain(track, auto.gain)}
+            meter={{ track: track.number }}
+            mute={{ on: shownMuted(track, app.automation.held), usable: true, run: () => send({ type: "toggleMute", track: track.id }) }}
+            {auto}
+            live={liveValues(track, auto)}
+            solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
+            arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
+            arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
+            voice={track.voice}
+            {voiceRows}
+          />
+        {:else}
+          {@const folder = b.item.folder}
+          {@const strip: StripRef = { kind: "folder", id: folder.id }}
+          <Strip
+            {strip}
+            mark=""
+            name={folder.name}
+            color="var(--color-gray-8)"
+            frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
+            slots={folder.slots}
+            selectedSlot={slotOf(strip, selected)}
+            windowSlots={windowSlots(strip)}
+            sends={null}
+            sendRows={buses.length}
+            {outRow}
+            out={outOf(folder.output, folder.outputBlocked, (to) => ({ type: "setFolderOutput", folder: folder.id, to }))}
+            pan={folder.pan}
+            gainDb={folder.gainDb}
+            meter={{ folder: b.item.i }}
+            mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
+            solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
+            arm={off}
+            auto={noAuto}
+          />
+        {/if}
       {/each}
-      {#each song.folders as folder, i (folder.id)}
-        {@const strip: StripRef = { kind: "folder", id: folder.id }}
-        <Strip
-          {strip}
-          mark=""
-          name={folder.name}
-          color="var(--color-gray-8)"
-          frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
-          slots={folder.slots}
-          selectedSlot={slotOf(strip, selected)}
-          windowSlots={windowSlots(strip)}
-          sends={null}
-          pan={folder.pan}
-          gainDb={folder.gainDb}
-          meter={{ folder: i }}
-          mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
-          solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
-          arm={off}
-          auto={noAuto}
-        />
-      {/each}
-      {#each BUSES as bus, i (bus)}
-        {@const ret = song.returns[i]!}
+      {#each song.returns as ret (ret.bus)}
+        {@const bus = ret.bus}
         {@const strip: StripRef = { kind: "return", bus }}
         {@const top = ret.slots.find((e) => e !== null)}
         <Strip
           {strip}
-          mark={t(bus === "a" ? "mixer.sendA" : "mixer.sendB")}
+          mark={busLetter(bus)}
           name={top ? returnEffectName(top, app.library) : ""}
           color="var(--color-gray-8)"
-          frame={{ text: t("mixer.returnOf", { bus: t(bus === "a" ? "mixer.sendA" : "mixer.sendB") }) }}
+          frame={{ text: t("mixer.returnOf", { bus: busLetter(bus) }) }}
           slots={ret.slots}
           selectedSlot={slotOf(strip, selected)}
           windowSlots={windowSlots(strip)}
           sends={null}
+          sendRows={buses.length}
+          {outRow}
+          headMenu={(e) => returnMenu(e, bus)}
           pan={ret.pan}
           gainDb={ret.gainDb}
-          meter={{ ret: bus }}
+          meter={{ ret: busIndex(bus) }}
           mute={{ on: ret.muted, usable: true, run: () => send({ type: "toggleReturnMute", bus }) }}
           solo={off}
           arm={off}
@@ -274,6 +363,16 @@
           {voiceRows}
         />
       {/each}
+      <div class="add-return">
+        <button
+          class="m-btn add"
+          aria-label={t("mixer.addReturn")}
+          aria-disabled={busy || returnsFull || undefined}
+          data-test="mixer-add-return"
+          use:tip={returnsFull ? t("mixer.returnsFull", { max: MAX_RETURNS }) : t("mixer.addReturn")}
+          onclick={() => !busy && !returnsFull && send({ type: "addReturn" })}>{t("mixer.addReturnShort")}</button
+        >
+      </div>
       <Strip
         strip={{ kind: "master" }}
         mark=""
@@ -284,6 +383,8 @@
         selectedSlot={slotOf({ kind: "master" }, selected)}
         windowSlots={windowSlots({ kind: "master" })}
         sends={null}
+        sendRows={buses.length}
+        {outRow}
         pan={song.master.pan}
         gainDb={shownGain(master, masterAuto.gain)}
         meter="master"
@@ -320,5 +421,24 @@
     display: flex;
     width: max-content;
     min-height: 100%;
+  }
+  /* In place of strips left out (many tracks): their width, in the strips' ground. */
+  .gap {
+    flex-shrink: 0;
+    background: var(--color-gray-3);
+  }
+  /* 「＋」 after the last return: a narrow column of the returns' gray, the button at the height of the headings. */
+  .add-return {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    padding: 0 var(--space-1);
+    background: var(--color-gray-2);
+    border-right: var(--line-hair) solid var(--color-line-thin);
+  }
+  .add {
+    height: var(--size-row);
+    min-width: var(--size-row);
+    padding: 0;
   }
 </style>

@@ -144,12 +144,34 @@ pub trait Instrument: Send {
     fn render(&mut self, left: &mut [f32], right: &mut [f32]);
     /// Silence at once: all voices and all held state (pedal, bend, modulation) are cleared.
     fn reset(&mut self);
+    /// Where the song is at the first frame of the next `render`, on the audio thread before
+    /// the `ask` of that `render`: for a plugin in another process, which passes it on.
+    fn told(&mut self, _transport: &meloet_plugin::ipc::Transport) {}
     /// On the audio thread, as soon as the engine knows the length of the next `render` and
     /// has sent every event that comes before it. An instrument that renders somewhere else
     /// (a plugin in another process) starts now, so that all of them work at the same time
     /// while the engine goes through its tracks. No `event` comes between this and the
     /// `render` it announces; a `render` may also come unannounced.
     fn ask(&mut self, _frames: usize) {}
+    /// Whether the instrument renders somewhere else and is to be asked before the engine
+    /// goes through its tracks ([`Instrument::ask`]): a plugin in another process, a synth
+    /// outside meloet. Read on the audio thread.
+    fn asks_ahead(&self) -> bool {
+        false
+    }
+    // round 14 X2
+    /// [`Instrument::ask`] with the time (CLOCK_MONOTONIC µs) at which an instrument whose
+    /// sound is made outside meloet is to be told the events that came before it, so that
+    /// its sound reaches the ear with the song's: the events of the stretch heard through the
+    /// master, less [`Instrument::latency`]. The engine calls this one for every stretch.
+    fn ask_at(&mut self, frames: usize, _send_us: f64) {
+        self.ask(frames);
+    }
+    /// A key, pedal, bend or wheel of a keyboard, played now: the same as
+    /// [`Instrument::event`], except for an instrument outside meloet, which sends it at once.
+    fn played(&mut self, ev: InstrumentEvent) {
+        self.event(ev);
+    }
     /// Frames by which the sound comes out late (a plugin that looks ahead). Read on the
     /// audio thread at every block; the engine sends the track's sequence early by this much
     /// (docs/architecture.md 20-8).
@@ -166,4 +188,17 @@ pub trait Instrument: Send {
     /// and before `prepare` outside it. An instrument without knobs passes it over; one with
     /// knobs takes its lanes through [`Instrument::set_param_at`] with the knob's number.
     fn set_knob(&mut self, _knob: u32, _place: f32) {}
+    /// A `render` of any length now would give only zeros (0.0, not -0.0) and leave the
+    /// instrument exactly as it is, but for what [`Instrument::rest`] moves. The engine then
+    /// calls `rest` in place of that `render` (docs/architecture.md 27-1), so it must not say
+    /// so while anything in it still moves (a voice, a glide, a value taken at once only
+    /// before the first `render`). Read on the audio thread, after the events of the block.
+    /// An instrument that cannot tell says `false` and is always rendered.
+    fn resting(&self) -> bool {
+        false
+    }
+    /// In place of a `render` of `frames` while [`Instrument::resting`]: moves on what such a
+    /// `render` moves whatever sounds (a count of frames, a phase that runs freely), exactly
+    /// as it would. On the audio thread, as `render`.
+    fn rest(&mut self, _frames: usize) {}
 }

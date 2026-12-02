@@ -59,9 +59,9 @@ pub struct ReadStats {
     pub read_errors: AtomicU64,
     /// Generations started.
     pub generations: AtomicU64,
-    /// The seats (one bit each, below 64) with a clip whose file the store did not have:
-    /// the ones to feed again when the store has more (`AudioStore::generation`).
-    pub unopened: AtomicU64,
+    /// The seats with a clip whose file the store did not have: the ones to feed again when
+    /// the store has more (`AudioStore::generation`).
+    pub unopened: SeatBits,
     /// Audio made for a clip was asked for and was not in the store (somebody emptied the
     /// cache): the core makes it again.
     pub made_lost: AtomicBool,
@@ -69,8 +69,46 @@ pub struct ReadStats {
     pub splices: AtomicU64,
 }
 
-fn seat_bit(seat: u32) -> u64 {
-    1u64.checked_shl(seat).unwrap_or(0)
+const SEAT_WORDS: usize = (meloet_engine::MAX_TRACKS + 1).div_ceil(64);
+
+/// One bit for each seat of the engine; a seat past them (the reference's) has none.
+#[derive(Debug, Default)]
+pub struct SeatBits([AtomicU64; SEAT_WORDS]);
+
+impl SeatBits {
+    fn bit(seat: u32) -> Option<(usize, u64)> {
+        let seat = seat as usize;
+        (seat < SEAT_WORDS * 64).then(|| (seat / 64, 1u64 << (seat % 64)))
+    }
+
+    fn set(&self, seat: u32) {
+        if let Some((word, bit)) = Self::bit(seat) {
+            self.0[word].fetch_or(bit, SeqCst);
+        }
+    }
+
+    fn clear(&self, seat: u32) {
+        if let Some((word, bit)) = Self::bit(seat) {
+            self.0[word].fetch_and(!bit, Relaxed);
+        }
+    }
+
+    fn clear_all(&self) {
+        self.0.iter().for_each(|word| word.store(0, Relaxed));
+    }
+
+    /// The seats marked, in order.
+    pub fn seats(&self) -> Vec<usize> {
+        let mut seats = Vec::new();
+        for (at, word) in self.0.iter().enumerate() {
+            let mut bits = word.load(SeqCst);
+            while bits != 0 {
+                seats.push(at * 64 + bits.trailing_zeros() as usize);
+                bits &= bits - 1;
+            }
+        }
+        seats
+    }
 }
 
 enum Msg {
@@ -367,7 +405,7 @@ impl Fed {
         (self.files).retain(|(key, file)| {
             file.is_some() && clips.iter().chain(old).any(|c| key_of(c) == *key)
         });
-        stats.unopened.fetch_and(!seat_bit(self.seat), Relaxed);
+        stats.unopened.clear(self.seat);
     }
 
     fn file(
@@ -387,7 +425,7 @@ impl Fed {
                 let seen = store.generation();
                 let mut file = open();
                 if file.is_none() {
-                    stats.unopened.fetch_or(seat_bit(self.seat), SeqCst);
+                    stats.unopened.set(self.seat);
                     // The file may have come between the open and the mark, and the core
                     // may have looked at the marks in between: it would not tell this
                     // thread to ask again.
@@ -645,7 +683,7 @@ impl Side {
             Msg::Map(map, map_gen) => self.map = Some((map, map_gen)),
             Msg::Track { seat, ring, clips } => {
                 self.tracks.retain(|t| t.seat != seat);
-                self.stats.unopened.fetch_and(!seat_bit(seat), Relaxed);
+                self.stats.unopened.clear(seat);
                 if let Some((writer, sample_rate)) = ring {
                     let mut track = Fed {
                         seat,
@@ -675,7 +713,7 @@ impl Side {
             }
             Msg::NoTracks => {
                 self.tracks.clear();
-                self.stats.unopened.store(0, Relaxed);
+                self.stats.unopened.clear_all();
             }
             Msg::StoreChanged => {
                 for track in self.tracks.iter_mut() {
@@ -684,7 +722,7 @@ impl Side {
             }
             Msg::Store(store) => {
                 self.store = store;
-                self.stats.unopened.store(0, Relaxed);
+                self.stats.unopened.clear_all();
                 for track in self.tracks.iter_mut() {
                     track.files.clear();
                 }

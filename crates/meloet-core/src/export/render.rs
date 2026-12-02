@@ -11,6 +11,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use meloet_engine::crew::CrewPriority;
 use meloet_engine::{
     BlockTiming, Effect, Engine, EngineCommand, EngineConfig, EngineHandle, Instrument, MidiFeed,
     PluginBlock, Sequence, TrackSet, stream_ring,
@@ -72,11 +73,34 @@ impl ExportEngine {
         store: Arc<dyn PcmStore>,
         samples: Vec<(InstrumentRef, Samples)>,
     ) -> ExportEngine {
+        let workers = crate::render_threads::for_export();
+        ExportEngine::with_workers(rate, block, store, samples, workers)
+    }
+
+    /// As [`ExportEngine::new`], the tracks rendered on `workers` threads besides this one.
+    /// They run at a normal priority and take part in every block: nothing is heard while
+    /// an export renders, and what comes out is the same with any number of them.
+    /// The batches of tracks handed to the workers so far.
+    #[cfg(test)]
+    pub fn crew_batches(&self) -> u64 {
+        self.handle.meters().crew_batches()
+    }
+
+    pub fn with_workers(
+        rate: u32,
+        block: usize,
+        store: Arc<dyn PcmStore>,
+        samples: Vec<(InstrumentRef, Samples)>,
+        workers: usize,
+    ) -> ExportEngine {
         let mut parts = Engine::new(EngineConfig {
             sample_rate: rate,
             max_tracks: MAX_TRACKS,
+            workers,
+            worker_priority: CrewPriority::Normal,
             ..EngineConfig::default()
         });
+        parts.engine.crew_always();
         parts.engine.prepare(rate);
         // The check counts what goes over 0 dB, and a 32 bit float file keeps it; the
         // 16 and 24 bit files cut it where they are written (architecture 23-16).
@@ -208,6 +232,8 @@ impl ExportEngine {
                 self.push(EngineCommand::SetPlayTarget { track });
             }
             EngineOp::PlayTarget { seat: None } => self.push(EngineCommand::ClearPlayTarget),
+            // No keyboard plays into an export.
+            EngineOp::KeyRoutes { .. } => {}
             EngineOp::Insert {
                 strip,
                 slot,
@@ -225,7 +251,8 @@ impl ExportEngine {
             | EngineOp::MoveInsert { .. }
             | EngineOp::Key { .. }
             | EngineOp::TrackFolder { .. }
-            | EngineOp::ClearFolder { .. }) => {
+            | EngineOp::ClearFolder { .. }
+            | EngineOp::FolderOut { .. }) => {
                 if let Some(command) = mixbook::command(&op) {
                     self.push(command);
                 }
@@ -306,7 +333,16 @@ impl ExportEngine {
             | EngineOp::HoldMasterLane { .. }
             | EngineOp::Voice { .. }
             // Only the keyboards go through an arpeggio, and an export has none.
-            | EngineOp::Arp { .. } => {}
+            | EngineOp::Arp { .. }
+            // Only for listening (round 14 M11, M5): the song an export is made of has none.
+            | EngineOp::ListenSlot { .. }
+            // A box of the section lane pressed while playing (round 14 K1).
+            | EngineOp::JumpAt { .. }
+            | EngineOp::WatchSlot { .. }
+            | EngineOp::ListenTrim { .. }
+            // An export's song has no baked sounds (round 14 M7): every track is rendered
+            // through its instrument and its inserts.
+            | EngineOp::Frozen { .. } => {}
         }
     }
 

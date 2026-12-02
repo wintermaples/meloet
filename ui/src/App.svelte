@@ -5,9 +5,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import AboutDialog from "./components/about/AboutDialog.svelte";
+  import AiRecordBox from "./components/airecord/AiRecordBox.svelte";
   import { about } from "./components/about/about.svelte";
   import KeyListDialog from "./components/keylist/KeyListDialog.svelte";
   import { keyList } from "./components/keylist/keyList.svelte";
+  import Palette from "./components/palette/Palette.svelte";
+  import { palette } from "./components/palette/palette.svelte";
   import Arrange from "./components/Arrange.svelte";
   import AutoClock from "./components/automation/AutoClock.svelte";
   import BandRow from "./components/BandRow.svelte";
@@ -21,8 +24,17 @@
   import LyricsStrip from "./components/LyricsStrip.svelte";
   import ContextMenu from "./components/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
+  import MixListenBox from "./components/mixer/MixListenBox.svelte";
+  import ProposalBox from "./components/proposal/ProposalBox.svelte";
+  import RetakeBox from "./components/retake/RetakeBox.svelte";
+  import TakeTableBox from "./components/comp/TakeTableBox.svelte";
+  import { mixSnapshotBoxUse } from "./components/mixer/mixSnapshots.svelte";
   import FavoriteBox from "./components/plugins/FavoriteBox.svelte";
+  import TemplateBox from "./components/templates/TemplateBox.svelte";
+  import AiPointBox from "./components/aiPoint/AiPointBox.svelte";
+  import CompareBox from "./components/mixer/CompareBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
+  import TitleBar from "./components/menu/TitleBar.svelte";
   import { metrics, watchDevicePixelRatio } from "./components/metrics.svelte";
   import OutputChooser from "./components/OutputChooser.svelte";
   import PaneBorder from "./components/PaneBorder.svelte";
@@ -32,6 +44,8 @@
   import RightRail from "./components/RightRail.svelte";
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import SongDialog from "./components/SongDialog.svelte";
+  import MidiAskDialog from "./components/MidiAskDialog.svelte";
+  import UnaddDialog from "./components/UnaddDialog.svelte";
   import SoundHint from "./components/SoundHint.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import Transport from "./components/Transport.svelte";
@@ -41,6 +55,7 @@
   import { attachKeys } from "./keys/attach";
   import Tip from "./lib/Tip.svelte";
   import { current, post, send, start } from "./state/app.svelte";
+  import { t } from "./text";
 
   const state = $derived(current.state);
 
@@ -101,6 +116,16 @@
       <SongDialog />
     </div>
   {/if}
+  {#if state.workspace.midiAsk}
+    <div class="dialog">
+      <MidiAskDialog />
+    </div>
+  {/if}
+  {#if state.shelf.unadd.ask}
+    <div class="dialog">
+      <UnaddDialog />
+    </div>
+  {/if}
   {#if state.workspace.latencyDialog}
     <!-- The latency dialog goes over the sound settings (in mock F7-Latency the sound settings are not seen). -->
     <div class="dialog">
@@ -132,6 +157,11 @@
       <KeyListDialog />
     </div>
   {/if}
+  {#if state.aiHelp.record}
+    <div class="dialog">
+      <AiRecordBox />
+    </div>
+  {/if}
   {#if state.plugins.stoppedOpen}
     <div class="dialog">
       <ScanStoppedDialog />
@@ -139,11 +169,24 @@
   {/if}
   {#if state.workspace.fileDrop}<FileDropNotice drop={state.workspace.fileDrop} />{/if}
 {:else if current.failure}
-  <pre class="failure">{current.failure}</pre>
+  <!-- The core cannot be reached: the window's row alone, so the window can still be moved and closed (closing ends meloet). -->
+  <div class="app" data-test="failure-screen">
+    <TitleBar title={t("window.title")} quit />
+    <pre class="failure">{current.failure}</pre>
+  </div>
 {/if}
+{#if palette.open && current.state}<Palette />{/if}
 <ContextMenu />
 <MuteSetBox />
+<MuteSetBox use={mixSnapshotBoxUse} />
 <FavoriteBox />
+<TemplateBox />
+<AiPointBox />
+<CompareBox />
+<MixListenBox />
+<ProposalBox />
+<RetakeBox />
+<TakeTableBox />
 <Tip />
 <Surface />
 
@@ -179,6 +222,9 @@
     pointer-events: none;
   }
   .failure {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
     margin: var(--space-4);
     color: var(--color-gray-10);
     white-space: pre-wrap;

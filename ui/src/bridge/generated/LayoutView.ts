@@ -36,4 +36,10 @@ rightWidth: number,
  * The widest a drag makes the right panel in this window: the arrange keeps the width it
  * has in the smallest window with a panel open. Never under `size.shelf`.
  */
-rightWidthMax: number, };
+rightWidthMax: number, 
+/**
+ * The arrange has the 「コード」 lane (`size.row`, right under the ruler, above the
+ * 「歌詞」 lane; counted in `arrange_overview`): the song has chords or key changes, or
+ * `WorkspaceView::chords_lane`.
+ */
+chordsLane: boolean, };

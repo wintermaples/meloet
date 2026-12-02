@@ -36,6 +36,7 @@ fn note(start: u64, length: u64, key: u8) -> Note {
         length,
         key,
         velocity: 80,
+        made: crate::Made::Person,
     }
 }
 
@@ -60,7 +61,7 @@ fn lane(doc: &mut Doc, target: AutoTarget, step: bool, points: &[(u64, f32)]) ->
         step,
         points: points
             .iter()
-            .map(|&(tick, value)| AutoPoint { tick, value })
+            .map(|&(tick, value)| AutoPoint::new(tick, value))
             .collect(),
         resting: false,
     })
@@ -956,6 +957,7 @@ fn vocal_track(doc: &mut Doc, start: u64, end: u64, shape: AudioShape) -> ClipId
                 points: Vec::new(),
             }),
             fixes: Vec::new(),
+            warp: Vec::new(),
         }),
         offset: 0,
     };
@@ -972,6 +974,7 @@ fn vocal_track(doc: &mut Doc, start: u64, end: u64, shape: AudioShape) -> ClipId
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     doc.tracks.push(Arc::new(Track {
         id: T3,
@@ -1646,3 +1649,5 @@ fn every_section_of_every_song_splices_and_comes_back() {
         }
     }
 }
+
+mod arranged;

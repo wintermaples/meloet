@@ -339,6 +339,8 @@ impl Model {
                 let has_input = self.has_input();
                 self.notice = self.play.toggle_vocal_arm(track, has_input);
             }
+            Command::ToggleKeysArm { track } => self.notice = self.play.toggle_keys_arm(track),
+            Command::SetKeysFrom { track, keyboard } => self.play.set_keys_from(track, keyboard),
             Command::SetMonitorEffects {
                 track,
                 effects,

@@ -13,7 +13,13 @@
 
   let { drop }: { drop: FileDropView } = $props();
   const title = $derived(
-    drop.files <= 1 ? drop.name : drop.sf2 > 0 ? t("sf2.manyFiles", { files: drop.files, sf2: drop.sf2 }) : t("sf2.manyFilesNoSf2", { files: drop.files }),
+    drop.files <= 1
+      ? drop.name
+      : drop.sf2 > 0
+        ? t("sf2.manyFiles", { files: drop.files, sf2: drop.sf2 })
+        : drop.sfz > 0
+          ? t("sfz.manyFiles", { files: drop.files, sfz: drop.sfz })
+          : t("sf2.manyFilesNoSf2", { files: drop.files }),
   );
   /** SF2 and audio files mixed: SF2 go to the shelf, audio files to the arrange. */
   const mixed = $derived(drop.audio > 0 && drop.sf2 > 0 ? t("drop.mixed", { sf2: drop.sf2, audio: drop.audio }) : null);
@@ -48,6 +54,12 @@
       <span class="name" data-test="file-drop-name">{title}</span>
       {#if mixed}
         <span class="say" data-test="file-drop-mixed">{mixed}</span>
+      {:else if drop.audio === 0 && drop.midi === 1 && drop.sf2 === 0}
+        <span class="say" data-test="file-drop-midi-say">{t("drop.midiSay")}</span>
+      {:else if drop.audio === 0 && drop.midi > 1 && drop.sf2 === 0}
+        <span class="say" data-test="file-drop-midi-many">{t("drop.midiMany")}</span>
+      {:else if drop.audio === 0 && drop.sf2 === 0 && drop.sfz > 0}
+        <span class="say" data-test="file-drop-sfz-say">{t("sfz.dropHere")}</span>
       {:else if drop.audio === 0}
         <span class="say">{drop.addable ? t("sf2.dropHere") : t("sf2.notSf2")}</span>
       {:else if intoTrack !== null}

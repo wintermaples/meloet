@@ -7,6 +7,10 @@
 //! delays add up to, a parameter of an insert as far ahead as the delays of that slot and
 //! the ones after it, the fader, the pan and the sends not ahead at all.
 //!
+//! Between two points the line goes as the curve of the first one says (docs/architecture.md
+//! 27-4), worked out where it is read: at the end of each step, at each piece's start, and
+//! for a plugin every [`EFFECT_STEP`] frames of a stretch where the line is bent.
+//!
 //! - Fader, pan, sends: every [`MIX_STEP`] frames the value at the end of the step, and the
 //!   gain goes there in a straight line. A place moves no faster than the whole way in
 //!   [`crate::RAMP_S`], so a jump is a short slope.
@@ -18,6 +22,7 @@
 //! - The mute: a step, read where the track's sequence is read.
 
 use meloet_model::AutoTarget;
+use meloet_model::Curve;
 use meloet_model::effects::EffectKind;
 use meloet_model::{Gain, Pan};
 
@@ -41,6 +46,9 @@ pub struct AutoLane {
     pub step: bool,
     /// Tick and place, ticks rising. A lane without points is left out.
     pub points: Vec<(u64, f32)>,
+    /// How the line leaves each point: one for each of `points`, or none at all when every
+    /// line is straight.
+    pub curves: Vec<Curve>,
     /// For a target of an insert: the slot it is in now. Moves with the slot.
     pub slot: usize,
     /// For a target of an insert: the effect that comes with meloet whose table gives the
@@ -52,21 +60,43 @@ pub struct AutoLane {
 impl AutoLane {
     /// The place on the line at `tick`.
     pub fn place_at(&self, tick: f64) -> f32 {
-        place_at(&self.points, self.step, tick)
+        curved_place_at(&self.points, &self.curves, self.step, tick)
+    }
+
+    /// Whether the line is bent at `tick`.
+    fn bent_at(&self, tick: f64) -> bool {
+        if self.curves.is_empty() || self.step {
+            return false;
+        }
+        let after = self.points.partition_point(|p| p.0 as f64 <= tick);
+        after < self.points.len()
+            && after.checked_sub(1).is_some_and(|i| {
+                !self.curves[i].is_line() && self.points[i].1 != self.points[after].1
+            })
     }
 }
 
 /// The place on the line through `points` at `tick`: straight between two points, or the
 /// point before in a `step` lane; the first point's before it, the last's after.
 pub fn place_at(points: &[(u64, f32)], step: bool, tick: f64) -> f32 {
+    curved_place_at(points, &[], step, tick)
+}
+
+/// As [`place_at`], the line leaving each point as its curve says: `curves` has one for each
+/// point, or none.
+pub fn curved_place_at(points: &[(u64, f32)], curves: &[Curve], step: bool, tick: f64) -> f32 {
     let after = points.partition_point(|p| p.0 as f64 <= tick);
     match (after.checked_sub(1).map(|i| points[i]), points.get(after)) {
         (None, Some(first)) => first.1,
         (Some(before), None) => before.1,
         (Some(before), Some(_)) if step => before.1,
         (Some((t0, v0)), Some((t1, v1))) => {
-            let share = ((tick - t0 as f64) / (t1 - t0) as f64) as f32;
-            v0 + (v1 - v0) * share.clamp(0.0, 1.0)
+            let share = ((tick - t0 as f64) / (t1 - t0) as f64).clamp(0.0, 1.0);
+            let share = match curves.get(after - 1) {
+                Some(curve) => curve.shape(share),
+                None => share,
+            };
+            v0 + (v1 - v0) * share as f32
         }
         (None, None) => f32::NAN,
     }
@@ -102,6 +132,12 @@ impl AutoSet {
     pub fn new(lanes: Vec<AutoLane>) -> AutoSet {
         let lanes = (lanes.into_iter())
             .filter(|lane| !lane.points.is_empty())
+            .map(|mut lane| {
+                if lane.curves.len() != lane.points.len() {
+                    lane.curves.clear();
+                }
+                lane
+            })
             .map(|lane| LaneRun {
                 lane,
                 sent: f32::NAN,
@@ -168,16 +204,6 @@ impl AutoSet {
                 s
             };
         }
-    }
-
-    pub(crate) fn has_mix(&self) -> bool {
-        (self.lanes.iter()).any(|r| {
-            !r.held
-                && matches!(
-                    r.lane.target,
-                    AutoTarget::Volume | AutoTarget::Pan | AutoTarget::Send(_)
-                )
-        })
     }
 
     pub(crate) fn has_level(&self) -> bool {
@@ -396,8 +422,9 @@ impl LaneRun {
         self.now
     }
 
-    /// The points of a stretch for a plugin: the bends inside it, while `spare` lasts, and
-    /// the value at its last frame. Nothing the plugin was sent last.
+    /// The points of a stretch for a plugin: the bends inside it and, where the line is a
+    /// curve, its value every [`EFFECT_STEP`] frames, while `spare` lasts, and the value at
+    /// its last frame. Nothing the plugin was sent last.
     fn points(
         &mut self,
         clock: &dyn AutoClock,
@@ -413,17 +440,33 @@ impl LaneRun {
         if last_tick > first_tick && clock.frames_to(last_tick, ahead).is_some() {
             let points = &self.lane.points;
             let from = points.partition_point(|p| p.0 as f64 <= first_tick);
-            for &(tick, _) in points[from..]
-                .iter()
+            let mut bends = (points[from..].iter())
                 .take_while(|p| p.0 as f64 <= last_tick)
-            {
-                if *spare == 0 {
-                    break;
-                }
-                let Some(frame) = clock.frames_to(tick as f64, ahead) else {
-                    break;
+                .map_while(|&(tick, _)| Some((clock.frames_to(tick as f64, ahead)?, tick as f64)))
+                .peekable();
+            let curved = !self.lane.curves.is_empty();
+            // The last frame of each step, as the stretch's own last frame is sent.
+            let mut step = EFFECT_STEP as u64 - 1;
+            while *spare > 0 {
+                // The next bend, or before it the next step along a curve.
+                let (frame, tick) = match bends.peek() {
+                    Some(&(frame, _)) if !curved || step >= last || frame <= step => {
+                        if frame == step {
+                            step += EFFECT_STEP as u64;
+                        }
+                        bends.next().expect("peeked")
+                    }
+                    _ if curved && step < last => {
+                        let at = (step, clock.tick_ahead(ahead + step));
+                        step += EFFECT_STEP as u64;
+                        if !self.lane.bent_at(at.1) {
+                            continue;
+                        }
+                        at
+                    }
+                    _ => break,
                 };
-                let place = self.lane.place_at(tick as f64);
+                let place = self.lane.place_at(tick);
                 if place != sent && frame < last {
                     push(frame as u32, place);
                     sent = place;

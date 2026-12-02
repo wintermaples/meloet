@@ -7,7 +7,7 @@ import type { Change, Command, FolderView, HistoryRow, SongView } from "./types"
 
 /** A new folder's place in the fake: no effects, unity, the middle. */
 export function fakeFolder(id: number, name: string, tracks: number[], more: Partial<FolderView> = {}): FolderView {
-  return { id, name, tracks, folded: false, muted: false, soloed: false, gainDb: 0, pan: 0, slots: [null, null, null, null], ...more };
+  return { id, name, tracks, folded: false, muted: false, soloed: false, gainDb: 0, pan: 0, slots: [null, null, null, null], output: { kind: "master" }, outputBlocked: [id], ...more };
 }
 
 /** The folders' tracks in the order of the song, and none left empty. */

@@ -2,6 +2,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Surface from "../src/gl/Surface.svelte";
+import { decodeTelemetry } from "../src/bridge/telemetry";
+import { encodeTelemetry } from "../src/bridge/fake";
 import { CONTEXT_BUDGET, REGIONS } from "../src/gl/budget";
 import type { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
@@ -235,7 +237,7 @@ describe("WebGL surfaces", () => {
     vi.spyOn(performance, "now").mockReturnValue(1000);
     // A box that scrolls sideways (visible x 100–500). 12 strips every 64: 9 tracks, returns A and B, master.
     const strips = region(box(new DOMRect(100, 300, 400, 200)), "mixerMeters");
-    const sources: MeterSource[] = [...Array.from({ length: 9 }, (_, i) => ({ track: i + 1 })), { ret: "a" }, { ret: "b" }, "master"];
+    const sources: MeterSource[] = [...Array.from({ length: 9 }, (_, i) => ({ track: i + 1 })), { ret: 0 }, { ret: 1 }, "master"];
     sources.forEach((source, i) => {
       const el = strips.appendChild(document.createElement("div"));
       el.getBoundingClientRect = () => new DOMRect(100 + 64 * i + 40 - strips.scrollLeft, 320, 9, 100);
@@ -312,7 +314,7 @@ describe("WebGL surfaces", () => {
     });
     // 15 strips every 64 (12 tracks, returns A and B, master). All visible.
     const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
-    const sources: MeterSource[] = [...Array.from({ length: 12 }, (_, i) => ({ track: i + 1 })), { ret: "a" }, { ret: "b" }, "master"];
+    const sources: MeterSource[] = [...Array.from({ length: 12 }, (_, i) => ({ track: i + 1 })), { ret: 0 }, { ret: 1 }, "master"];
     sources.forEach((source, i) => {
       const el = strips.appendChild(document.createElement("div"));
       el.getBoundingClientRect = () => new DOMRect(64 * i + 40, 320, 9, 100);
@@ -381,11 +383,18 @@ describe("WebGL surfaces", () => {
     frame();
     expect(drawn.slice(4).map((d) => d.width)).toEqual([393, 457]);
 
-    // Scrolling and resizing (frames that draw at once) do both in the same frame.
+    // The mixer's own box scrolls: the copies move with its content, and only what changed is drawn (the levels, in turn).
     strips.dispatchEvent(new Event("scroll"));
     levels(0.95);
     frame();
+    expect(drawn.slice(6).map((d) => d.width)).toEqual([393]);
+    frame();
     expect(drawn.slice(6).map((d) => d.width)).toEqual([393, 457]);
+    // A new size draws both in the same frame.
+    window.dispatchEvent(new Event("resize"));
+    levels(1.2);
+    frame();
+    expect(drawn.slice(8).map((d) => d.width)).toEqual([393, 457]);
 
     // Even with tracks down to 10, it stays split (always 30 Hz, user:2026-11-20).
     engine.setTracks(tracks(10));
@@ -394,6 +403,118 @@ describe("WebGL surfaces", () => {
     expect(made).toHaveLength(1);
     engine.destroy();
     expect(strips.querySelectorAll("canvas")).toHaveLength(0);
+  });
+
+  it("mixer in halves: the copies sit in the scrolling content, so a scroll draws again only a half a strip came into or left, in the same frame; the halves are made again after the scroll", () => {
+    const { drawn, frame } = fakePage();
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    // A box that scrolls sideways (visible x 0 to 980): 20 meters every 64 in its content, at content x 40, 104, and so on.
+    const strips = region(box(new DOMRect(0, 300, 980, 200)), "mixerMeters");
+    let left = 0;
+    Object.defineProperty(strips, "scrollLeft", { configurable: true, get: () => left });
+    for (let i = 0; i < 20; i++) {
+      const el = strips.appendChild(document.createElement("div"));
+      el.getBoundingClientRect = () => new DOMRect(64 * i + 40 - left, 320, 9, 100);
+      slot(el, { kind: "meter", source: { track: i + 1 }, gap: 1, vertical: true });
+    }
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 20 }, (_, i) => i + 1));
+    frame();
+    const tiles = [...strips.querySelectorAll("canvas")];
+    const placed = () => tiles.map((c) => [c.style.left, c.style.width]);
+    // Shown: the 1st to the 15th; the halves meet at the view's middle (content 510): the 1st to 8th and the 9th to 15th.
+    expect(placed()).toEqual([
+      ["40px", "457px"],
+      ["552px", "393px"],
+    ]);
+    expect(drawn.map((d) => d.width)).toEqual([457, 393]);
+    const scroll = (to: number) => {
+      left = to;
+      strips.dispatchEvent(new Event("scroll"));
+      frame();
+    };
+    // 10 px: nothing comes in or goes, so nothing is drawn again or moved (the copies went with the content).
+    scroll(10);
+    expect(drawn).toHaveLength(2);
+    // 30 px: the 16th comes in at the right: only the right half, in the same frame.
+    scroll(30);
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457]);
+    expect(placed()).toEqual([
+      ["40px", "457px"],
+      ["552px", "457px"],
+    ]);
+    // 60 px: the 1st has gone at the left: only the left half.
+    scroll(60);
+    expect(drawn.slice(3).map((d) => d.width)).toEqual([393]);
+    // 100 px: the 17th comes in; the view's middle has moved 80 from where the halves meet, under a quarter of the view: they stay.
+    scroll(100);
+    expect(drawn.slice(4).map((d) => d.width)).toEqual([521]);
+    expect(placed()).toEqual([
+      ["104px", "393px"],
+      ["552px", "521px"],
+    ]);
+    // Within 100 ms of the scroll the halves stay (the steps of a wheel are one scroll).
+    now += 50;
+    engine.onTelemetry(decodeTelemetry(encodeTelemetry({}, 1, 0, 20)));
+    frame();
+    expect(drawn).toHaveLength(5);
+    // The scroll has stopped: the next frame that draws makes the halves again at the view's middle (content 590), both at once.
+    now += 100;
+    engine.onTelemetry(decodeTelemetry(encodeTelemetry({}, 1, 0, 20)));
+    frame();
+    expect(drawn.slice(5).map((d) => d.width)).toEqual([457, 457]);
+    expect(placed()).toEqual([
+      ["104px", "457px"],
+      ["616px", "457px"],
+    ]);
+    engine.destroy();
+  });
+
+  it("mixer in halves: a paint slot is called in the frames that build its half, not the other's (the finishing meters' numbers wait for them)", () => {
+    const { drawn, frame } = fakePage();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    const sources: MeterSource[] = [...Array.from({ length: 12 }, (_, i) => ({ track: i + 1 })), { ret: 0 }, { ret: 1 }, "master"];
+    sources.forEach((source, i) => slot(box(new DOMRect(64 * i + 40, 320, 9, 100), strips), { kind: "meter", source, gap: 1, vertical: true }));
+    // Right of the master, as 「仕上げのメーター」.
+    const painted: number[] = [];
+    slot(box(new DOMRect(950, 320, 40, 100), strips), { kind: "paint", paint: () => void painted.push(drawn.length) });
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 12 }, (_, i) => i + 1));
+    const levels = (peak: number) =>
+      engine.onTelemetry({
+        seq: 0,
+        sentUs: 0,
+        keys: new Uint32Array(4),
+        lastVelocity: 0,
+        sustain: 0,
+        modulation: 0,
+        running: true,
+        masterClipped: false,
+        pitchBend: 0,
+        loadPermille: 0,
+        masterPeak: [peak, peak],
+        position: null,
+        returnPeaks: new Float32Array(4),
+        trackPeaks: new Float32Array(24).fill(peak),
+        mics: [],
+        ...TELEMETRY_V5,
+      });
+    frame();
+    // The first frame builds both halves: the left (the 1st–8th, 457 wide), then the right (438).
+    expect(drawn.map((d) => d.width)).toEqual([457, 438]);
+    expect(painted).toEqual([1]);
+    levels(0.5);
+    frame();
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457]);
+    expect(painted).toEqual([1]);
+    frame();
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457, 438]);
+    expect(painted).toEqual([1, 3]);
+    engine.destroy();
   });
 
   it("where copies cannot be made (no createImageBitmap), one WebGL surface, drawn once per 33 ms", () => {
@@ -476,7 +597,8 @@ describe("WebGL surfaces", () => {
     expect(m.calls.clear).toBe(1);
 
     const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
-    slot(box(new DOMRect(40, 320, 9, 100), strips), { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    const meter = box(new DOMRect(40, 320, 9, 100), strips);
+    slot(meter, { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
     frame();
     const x = made[1]!;
     expect([m.calls.clear, x.calls.clear]).toEqual([2, 1]);
@@ -490,6 +612,26 @@ describe("WebGL surfaces", () => {
     engine.onTelemetry(telemetry(0.4));
     frame();
     expect([m.calls.clear, x.calls.clear]).toEqual([3, 2]);
+    // The mixer's own box scrolled (the page paints all of it anyway): its surface shows, the master surface does not.
+    now.mockReturnValue(1120);
+    meter.getBoundingClientRect = () => new DOMRect(16, 320, 9, 100);
+    engine.onTelemetry(telemetry(0.6));
+    strips.dispatchEvent(new Event("scroll"));
+    frame();
+    expect([m.calls.clear, x.calls.clear]).toEqual([3, 3]);
+    engine.destroy();
+  });
+
+  it("a cover box between two pixels: the surface takes every pixel it touches (text there is repainted from the pixel above), a drawn slot is rounded", () => {
+    const { made, frame } = fakePage();
+    // The real top band: a band of 47 px under its line, the boxes centred at y 29.5 (the master's dB number starts there).
+    const bar = region(box(new DOMRect(0, 24, 1000, 48)), "masterMeter");
+    slot(box(new DOMRect(300.2, 29.5, 80, 36), bar), { kind: "cover" });
+    slot(box(new DOMRect(820, 49.5, 100, 12), bar), { kind: "meter", source: "master", gap: 1 });
+    const engine = new Engine();
+    frame();
+    const m = made[0]!;
+    expect([m.canvas.style.left, m.canvas.style.top, m.canvas.width, m.canvas.height]).toEqual(["300px", "5px", 620, 37]);
     engine.destroy();
   });
 
@@ -573,7 +715,7 @@ describe("WebGL surfaces", () => {
     engine.destroy();
   });
 
-  it("number of sections: at most 10 for any window height and band mix. Walking through every mix makes 10 contexts", () => {
+  it("number of sections: at most 11 for any window height and band mix (round 14 M5: the drawn EQ in the params panel). Walking through every mix makes 11 contexts", () => {
     const { made, frame } = fakePage();
     const engine = new Engine();
     // Always there. The input meter has one box, full or slim.
@@ -590,24 +732,33 @@ describe("WebGL surfaces", () => {
       for (const pr of [false, true]) {
         for (const mixer of [false, true]) {
           for (const settings of [false, true]) {
-            const names = [...always, ...arrange[form], ...(pr ? pianoRoll : []), ...(mixer ? (["mixerMeters"] as const) : []), ...(settings ? (["settings"] as const) : [])];
-            const open = names.map((name, i) => glRegion(box(new DOMRect(0, 10 * i, 100, 8)), name));
-            frame();
-            const count = document.querySelectorAll("canvas").length;
-            expect(count).toBe(names.length);
-            if (count > most) [most, mostAt] = [count, `${form} pianoRoll=${pr} mixer=${mixer} settings=${settings}`];
-            for (const r of open) r.destroy();
-            frame();
-            expect(document.querySelectorAll("canvas")).toHaveLength(0);
+            for (const eq of [false, true]) {
+              const names = [
+                ...always,
+                ...arrange[form],
+                ...(pr ? pianoRoll : []),
+                ...(mixer ? (["mixerMeters"] as const) : []),
+                ...(settings ? (["settings"] as const) : []),
+                ...(eq ? (["eqGraph"] as const) : []),
+              ];
+              const open = names.map((name, i) => glRegion(box(new DOMRect(0, 10 * i, 100, 8)), name));
+              frame();
+              const count = document.querySelectorAll("canvas").length;
+              expect(count).toBe(names.length);
+              if (count > most) [most, mostAt] = [count, `${form} pianoRoll=${pr} mixer=${mixer} settings=${settings} eq=${eq}`];
+              for (const r of open) r.destroy();
+              frame();
+              expect(document.querySelectorAll("canvas")).toHaveLength(0);
+            }
           }
         }
       }
     }
-    expect(most).toBe(10);
-    expect(mostAt).toBe("rows pianoRoll=true mixer=true settings=true");
-    expect(made).toHaveLength(10);
-    expect(contextsMade()).toBe(10);
-    expect(CONTEXT_BUDGET - most).toBe(2);
+    expect(most).toBe(11);
+    expect(mostAt).toBe("rows pianoRoll=true mixer=true settings=true eq=true");
+    expect(made).toHaveLength(11);
+    expect(contextsMade()).toBe(11);
+    expect(CONTEXT_BUDGET - most).toBe(1);
     engine.destroy();
   });
 
@@ -646,6 +797,39 @@ describe("WebGL surfaces", () => {
     frame();
     expect(canvas.parentElement).toBe(next);
     expect(contextsMade()).toBe(1);
+    engine.destroy();
+  });
+
+  it("with spareAtStart, the frame that opens the first sections makes one context more, and the next section that opens takes it (the mixer's first open makes none)", () => {
+    const { made, frame } = fakePage();
+    const engine = new Engine();
+    engine.spareAtStart = true;
+    frame();
+    expect(contextsMade()).toBe(0);
+    slot(region(box(new DOMRect(0, 0, 400, 40)), "masterMeter"), { kind: "meter", source: "master", gap: 1 });
+    frame();
+    expect(contextsMade()).toBe(2);
+    const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    slot(box(new DOMRect(40, 320, 9, 100), strips), { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    frame();
+    expect(contextsMade()).toBe(2);
+    expect(made[1]!.canvas.parentElement).toBe(strips);
+    // Once only: the next section makes its own.
+    slot(region(box(new DOMRect(0, 600, 400, 40)), "inputMeter"), { kind: "velocity" });
+    frame();
+    expect(contextsMade()).toBe(3);
+    engine.destroy();
+  });
+
+  it("with spareAtStart and the mixer open at start-up, no context more", () => {
+    const { frame } = fakePage();
+    const engine = new Engine();
+    engine.spareAtStart = true;
+    slot(region(box(new DOMRect(0, 0, 400, 40)), "masterMeter"), { kind: "meter", source: "master", gap: 1 });
+    const strips = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    slot(box(new DOMRect(40, 320, 9, 100), strips), { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    frame();
+    expect(contextsMade()).toBe(2);
     engine.destroy();
   });
 

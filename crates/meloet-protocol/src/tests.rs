@@ -62,6 +62,31 @@ fn sample_timeline() -> TimelineView {
             tick: 2 * BAR,
             text: "きみのこえがとどくまで".into(),
         }],
+        chords: ChordLaneView {
+            chords: vec![ChordView {
+                id: 11,
+                tick: 0,
+                end: 4 * BAR,
+                chord: ChordName {
+                    root: 5,
+                    quality: ChordQuality::MajorSeventh,
+                },
+            }],
+            keys: Vec::new(),
+            followers: vec![7],
+        },
+        sections: SectionLaneView {
+            boxes: vec![SectionBoxView {
+                marker: 4,
+                name: "サビ".into(),
+                color: Some(2),
+                from: 8 * BAR,
+                to: 12 * BAR,
+                bars: Some(4),
+            }],
+            heard: None,
+            jump: None,
+        },
     }
 }
 
@@ -120,8 +145,10 @@ pub(super) fn sample_state() -> AppState {
                 key_names: None,
                 gain_db: Some(-3.0),
                 pan: -20,
-                sends: [Some(-15.0), None],
-                send_defaults: [Some(-15.0), None],
+                sends: [Some(-15.0), None, None, None, None, None, None, None],
+                send_defaults: [Some(-15.0), None, None, None, None, None, None, None],
+                sends_pre: [false; 8],
+                output: OutputRef::Master,
                 slots: [
                     None,
                     Some(InsertView::builtin(12, EffectKind::Compressor)),
@@ -177,9 +204,12 @@ pub(super) fn sample_state() -> AppState {
                 },
                 monitor_effects: None,
                 voice: None,
+                keys_in: None,
+                freeze: None,
             }],
-            returns: [
+            returns: vec![
                 ReturnView {
+                    bus: SendBus::A,
                     gain_db: Some(0.0),
                     pan: 0,
                     muted: false,
@@ -191,6 +221,7 @@ pub(super) fn sample_state() -> AppState {
                     ],
                 },
                 ReturnView {
+                    bus: SendBus::B,
                     gain_db: None,
                     pan: 100,
                     muted: true,
@@ -238,6 +269,10 @@ pub(super) fn sample_state() -> AppState {
             punch_on: true,
             knob_ties: Vec::new(),
             folders: Vec::new(),
+            mix_snapshots: vec![MixSnapshotView {
+                name: "サビ前".into(),
+                as_now: false,
+            }],
         },
         timeline: sample_timeline(),
         transport: TransportView {
@@ -270,6 +305,8 @@ pub(super) fn sample_state() -> AppState {
                 on: true,
                 gain_db: Some(-3.1),
             },
+            recording_keys: Vec::new(),
+            replay: ReplayModeView::default(),
         },
         arrange: ArrangeView {
             selected_clips: vec![4, 9],
@@ -312,6 +349,12 @@ pub(super) fn sample_state() -> AppState {
             }),
             voice: None,
             step_input: false,
+            compare: None,
+            grooves: GroovesView::default(),
+            habit: HabitView::default(),
+            replay: None,
+            pedal: crate::PedalFixView::default(),
+            ear: None,
         },
         workspace: WorkspaceView {
             note_glow: true,
@@ -337,6 +380,7 @@ pub(super) fn sample_state() -> AppState {
                 lower_smallest: vec![292.0],
                 right_width: 320.0,
                 right_width_max: 576.0,
+                chords_lane: true,
             },
             settings: None,
             chooser: None,
@@ -360,6 +404,8 @@ pub(super) fn sample_state() -> AppState {
                 files: 3,
                 sf2: 2,
                 audio: 0,
+                midi: 0,
+                sfz: 0,
             }),
             language: Language::Ja,
             mono_listen: true,
@@ -367,6 +413,44 @@ pub(super) fn sample_state() -> AppState {
             lyrics_lane: false,
             lyrics_big: true,
             tuner: false,
+            midi_ask: None,
+            chords_lane: false,
+            shortcuts: vec![Shortcut {
+                id: "menu.mixer".into(),
+                key: "Shift+M".into(),
+            }],
+            compare: Some(CompareView {
+                insert: InsertRef {
+                    strip: StripRef::Track { id: 1 },
+                    slot: 0,
+                },
+                heard_in: false,
+                matched: true,
+                louder_db: Some(-1.2),
+                measuring: false,
+            }),
+            mix_listen: Some(MixListenView {
+                from: MixFrom::Snapshot {
+                    name: "サビ前".into(),
+                },
+                then: true,
+                strips: 2,
+                passed: 0,
+                lost: 1,
+                level: MixLevelView {
+                    matched: true,
+                    over: MixMatchOver::Section { marker: 2 },
+                    bars: Some(BarSpan { from: 9, to: 17 }),
+                    louder_db: Some(-2.4),
+                    state: MixLevelState::Measured,
+                },
+            }),
+            eq_spectrum: true,
+            sing_guide: crate::SingGuideView::default(),
+            retake: None,
+            take_table: None,
+            ai_point: None,
+            proposals: None,
         },
         library: LibraryView {
             sf2: vec![Sf2FileView {
@@ -405,6 +489,10 @@ pub(super) fn sample_state() -> AppState {
             opened_sf2: Some("FluidR3_GM.sf2".into()),
             pack_missing: false,
             favorites: PluginFavoritesView::default(),
+            templates: TemplatesView::default(),
+            sfz: Vec::new(),
+            opened_sfz: None,
+            macros: Default::default(),
         },
         shelf: ShelfView {
             mode: ShelfMode::Replace { track: 7 },
@@ -446,6 +534,9 @@ pub(super) fn sample_state() -> AppState {
             }],
             not_yet: Vec::new(),
             picked_favorite: None,
+            material: None,
+            samplers: Vec::new(),
+            unadd: Default::default(),
         },
         params: ParamsView {
             selected: Some(SelectedParams::Builtin(SelectedInsert {
@@ -545,6 +636,8 @@ pub(super) fn sample_state() -> AppState {
                 used_ms: None,
             },
             record_format: RecordFormat::Bits24,
+            midi_outs: vec![],
+            midi_clock: None,
             running: false,
             system: "PipeWire".into(),
             sample_rate: None,
@@ -575,6 +668,9 @@ pub(super) fn sample_state() -> AppState {
         status: StatusView {
             message: Some(StatusMessage::SearchingKeyboard),
         },
+        materials: MaterialsView::default(),
+        clash: None,
+        ai_help: AiHelpView::default(),
     }
 }
 
@@ -590,6 +686,7 @@ fn sample_telemetry() -> Telemetry {
                     note: 69,
                     cents: -12,
                 }),
+                pitch_ago_ms: Some(70),
             },
             MicMeter {
                 track: 0x0a0b_0c0d,
@@ -597,6 +694,7 @@ fn sample_telemetry() -> Telemetry {
                 clipped: true,
                 stereo: true,
                 pitch: None,
+                pitch_ago_ms: None,
             },
         ],
         seq: 0x0102_0304,
@@ -627,6 +725,8 @@ fn sample_telemetry() -> Telemetry {
         true_peak: -140,
         reference_spectrum: None,
         folder_peaks: Vec::new(),
+        more_return_peaks: Vec::new(),
+        eq_spectrum: None,
     }
 }
 
@@ -642,6 +742,7 @@ fn sample_take() -> TakeNotes {
                 key: 60,
                 velocity: 100,
                 from: Some(0x0E0F_1011),
+                made: 0,
             },
             TakeNote {
                 start: 0x0506_0708,
@@ -649,6 +750,7 @@ fn sample_take() -> TakeNotes {
                 key: 127,
                 velocity: 1,
                 from: None,
+                made: 0,
             },
         ],
         controls: vec![
@@ -975,7 +1077,9 @@ fn mixer_command_json_shape() {
             "limiter",
             "gate",
             "deEsser",
-            "saturation"
+            "saturation",
+            "multiband",
+            "dynamicEq"
         ])
     );
     assert_eq!(
@@ -1496,7 +1600,13 @@ fn state_json_is_camel_case_and_round_trips() {
                "selected": {"kind": "marker", "id": 4},
                "renaming": 4,
                "open": true,
-               "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}]})
+               "lyrics": [{"id": 9, "tick": 2 * BAR, "text": "きみのこえがとどくまで"}],
+               "chords": {"chords": [{"id": 11, "tick": 0, "end": 4 * BAR,
+                                      "chord": {"root": 5, "quality": "majorSeventh"}}],
+                          "keys": [], "followers": [7]},
+               "sections": {"boxes": [{"marker": 4, "name": "サビ", "color": 2,
+                                       "from": 8 * BAR, "to": 12 * BAR, "bars": 4}],
+                            "heard": null, "jump": null}})
     );
     assert_eq!(v["state"]["song"]["tracks"][0]["id"], 7);
     assert_eq!(v["state"]["song"]["tracks"][0]["number"], 1);
@@ -1518,7 +1628,8 @@ fn state_json_is_camel_case_and_round_trips() {
                "favoriteEffects": [{"kind": "builtin", "effect": "reverb"},
                                    {"kind": "builtin", "effect": "delay"}],
                "missing": [{"kind": "sf2", "file": "Old Keys.sf2", "tracks": 2}],
-               "notYet": [], "pickedFavorite": null})
+               "notYet": [], "pickedFavorite": null, "material": null, "samplers": [],
+               "unadd": {"notNow": [], "ask": null}})
     );
     assert_eq!(
         v["state"]["library"],
@@ -1531,17 +1642,28 @@ fn state_json_is_camel_case_and_round_trips() {
                             "formats": [{"format": "vst3", "key": SURGE_VST3},
                                         {"format": "lv2", "key": SURGE_LV2}]}],
                "openedSf2": "FluidR3_GM.sf2", "packMissing": false,
-               "favorites": {"categories": [], "list": []}})
+               "favorites": {"categories": [], "list": []},
+               "templates": {"list": []}, "sfz": [], "openedSfz": null, "macros": {"list": []}})
     );
     assert_eq!(
         v["state"]["workspace"]["fileDrop"],
-        json!({"name": "FluidR3_GM.sf2", "addable": true, "files": 3, "sf2": 2, "audio": 0})
+        json!({"name": "FluidR3_GM.sf2", "addable": true, "files": 3, "sf2": 2, "audio": 0,
+                "midi": 0, "sfz": 0})
     );
     let track = &v["state"]["song"]["tracks"][0];
     assert_eq!(track["gainDb"], -3.0);
     assert_eq!(track["pan"], -20);
-    assert_eq!(track["sends"], json!([-15.0, null]), "null is −∞");
-    assert_eq!(track["sendDefaults"], json!([-15.0, null]));
+    assert_eq!(
+        track["sends"],
+        json!([-15.0, null, null, null, null, null, null, null]),
+        "null is −∞"
+    );
+    assert_eq!(track["sendsPre"], json!(vec![false; 8]));
+    assert_eq!(track["output"], json!({"kind": "master"}));
+    assert_eq!(
+        track["sendDefaults"],
+        json!([-15.0, null, null, null, null, null, null, null])
+    );
     assert!(track.get("inserts").is_none() && track.get("instrument").is_none());
     assert_eq!(
         track["slots"],
@@ -1562,9 +1684,9 @@ fn state_json_is_camel_case_and_round_trips() {
     };
     assert_eq!(
         v["state"]["song"]["returns"],
-        json!([{"gainDb": 0.0, "pan": 0, "muted": false,
+        json!([{"bus": "a", "gainDb": 0.0, "pan": 0, "muted": false,
                 "slots": [slot(1, "reverb"), null, null, null]},
-               {"gainDb": null, "pan": 100, "muted": true,
+               {"bus": "b", "gainDb": null, "pan": 100, "muted": true,
                 "slots": [slot(2, "delay"), null, null, null]}])
     );
     assert_eq!(
@@ -1629,7 +1751,12 @@ fn state_json_is_camel_case_and_round_trips() {
                "clipboardNotes": 0,
                "patterns": [{"id": "eightBeat", "group": "basic", "bars": 1}],
                "patternSample": {"id": "eightBeat", "playing": null},
-               "voice": null, "stepInput": false})
+               "voice": null, "stepInput": false, "compare": null, "replay": null,
+               "grooves": {"choice": {"kind": "grid"}, "velocity": false, "builtin": [],
+                           "stored": [], "parent": null},
+               "habit": {"keep": false, "chart": null},
+               "pedal": {"spots": []},
+               "ear": null})
     );
     assert_eq!(
         v["state"]["workspace"]["songDialog"],
@@ -3207,6 +3334,9 @@ fn change_section_names_match_state_keys() {
         Change::Updates(state.updates.clone()),
         Change::Presets(state.presets.clone()),
         Change::Status(state.status.clone()),
+        Change::Materials(state.materials.clone()),
+        Change::Clash(state.clash.clone()),
+        Change::AiHelp(state.ai_help.clone()),
     ];
     assert_eq!(all.len(), v.as_object().unwrap().len());
     for change in all {
@@ -3313,13 +3443,13 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[148..152], 0.375f32.to_le_bytes(), "mic 1 right");
     assert_eq!(
         b[152..156],
-        [0b100, 69, (-12i8) as u8, 0],
-        "mic 1: a pitch, A4 −12"
+        [0b100, 69, (-12i8) as u8, 70],
+        "mic 1: a pitch, A4 −12, sung 70 ms ago (round 14 R9)"
     );
     assert_eq!(b[156..160], [0x0d, 0x0c, 0x0b, 0x0a], "mic 2 track");
     assert_eq!(b[160..164], 1.25f32.to_le_bytes(), "mic 2 left");
     assert_eq!(b[164..168], 0.03125f32.to_le_bytes(), "mic 2 right");
-    assert_eq!(b[168..172], [0b11, 0, 0, 0], "mic 2: clipped, stereo");
+    assert_eq!(b[168..172], [0b11, 0, 0, 0xFF], "mic 2: clipped, stereo");
 
     for (state, byte) in [
         (TransportState::Stopped, 0),
@@ -3571,11 +3701,18 @@ fn write_fixtures_for_the_ui() {
             },
             "returnPeaks": t.return_peaks.iter().flatten().copied().map(f64::from).collect::<Vec<_>>(),
             "trackPeaks": t.track_peaks.iter().flatten().copied().map(f64::from).collect::<Vec<_>>(),
-            "mics": t.mics.iter().map(|m| json!({
-                "track": m.track, "peak": m.peak.map(f64::from),
-                "clipped": m.clipped, "stereo": m.stereo,
-                "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
-            })).collect::<Vec<_>>(),
+            "mics": t.mics.iter().map(|m| {
+                let mut mic = json!({
+                    "track": m.track, "peak": m.peak.map(f64::from),
+                    "clipped": m.clipped, "stereo": m.stereo,
+                    "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
+                });
+                // Round 14 R9: left out when not known.
+                if let Some(ago) = m.pitch_ago_ms {
+                    mic["pitchAgoMs"] = json!(ago);
+                }
+                mic
+            }).collect::<Vec<_>>(),
             "masterReductionDb": f64::from(t.master_reduction) / 10.0,
             "spectrum": t.spectrum,
             "lufsShort": hundredths(t.lufs_short),
@@ -3584,15 +3721,18 @@ fn write_fixtures_for_the_ui() {
         }),
     );
 
+    // `lane-v1` stays as the version before round 14 wrote it: it is still read.
     let lane = sample_lane();
     write(
-        "lane-v1",
+        "lane-v2",
         &lane.encode(),
         json!({
             "id": lane.id,
             "step": lane.step,
             "points": lane.points.iter().map(|p| json!({
                 "tick": p.tick, "value": f64::from(p.value),
+                "kind": p.curve.kind,
+                "amount": f64::from(p.curve.steps) / f64::from(CURVE_AMOUNT_STEPS),
             })).collect::<Vec<_>>(),
         }),
     );
@@ -3625,14 +3765,23 @@ fn sample_lane() -> LanePoints {
             LanePoint {
                 tick: 0,
                 value: 0.8,
+                curve: LaneCurve {
+                    kind: CurveKind::S,
+                    steps: -12345,
+                },
             },
             LanePoint {
                 tick: 0x0000_0001_0000_1E00,
                 value: 0.0,
+                curve: LaneCurve {
+                    kind: CurveKind::Bend,
+                    steps: CURVE_AMOUNT_STEPS,
+                },
             },
             LanePoint {
                 tick: 9_007_199_254_740_991,
                 value: 1.0,
+                curve: LaneCurve::default(),
             },
         ],
     }
@@ -3646,7 +3795,7 @@ fn lane_layout_matches_the_table() {
     assert_eq!(b.len(), 16 + 16 * 3);
     assert_eq!(b.len(), l.encoded_len());
     assert_eq!(b[0], 3, "kind");
-    assert_eq!(b[1], 1, "version");
+    assert_eq!(b[1], 2, "version");
     assert_eq!(b[2], 1, "flags: step");
     assert_eq!(b[3], 0, "reserved");
     assert_eq!(b[4..8], [0x04, 0x03, 0x02, 0x01], "lane id");
@@ -3654,7 +3803,10 @@ fn lane_layout_matches_the_table() {
     assert_eq!(b[12..16], [0; 4], "reserved");
     assert_eq!(b[16..24], 0u64.to_le_bytes(), "point 1 tick");
     assert_eq!(b[24..28], 0.8f32.to_le_bytes(), "point 1 value");
-    assert_eq!(b[28..32], [0; 4], "point 1 reserved");
+    assert_eq!(b[28..30], (-12345i16).to_le_bytes(), "point 1 curve amount");
+    assert_eq!(b[30..32], [1, 0], "point 1 curve kind: s; reserved");
+    assert_eq!(b[44..48], [0xff, 0x7f, 0, 0], "point 2 curve: a bend of 1");
+    assert_eq!(b[60..64], [0; 4], "point 3: straight");
     assert_eq!(
         b[32..40],
         [0x00, 0x1E, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00],
@@ -3689,8 +3841,26 @@ fn lane_round_trips_and_rejects_bad_input() {
     wrong[0] = 2;
     assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongKind(2)));
     let mut wrong = b.clone();
-    wrong[1] = 2;
-    assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongVersion(2)));
+    wrong[1] = 3;
+    assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongVersion(3)));
+    let mut wrong = b.clone();
+    wrong[30] = 2;
+    assert_eq!(LanePoints::decode(&wrong), Err(LaneError::WrongCurve(2)));
+    // Version 1 had nothing where the curves are: every line is straight.
+    let mut old = b.clone();
+    old[1] = 1;
+    let straight = LanePoints::decode(&old).unwrap();
+    assert!(
+        straight
+            .points
+            .iter()
+            .all(|p| p.curve == LaneCurve::default())
+    );
+    assert_eq!(straight.points[1].tick, l.points[1].tick);
+    let kept = include_bytes!("../../../ui/tests/fixtures/lane-v1.bin");
+    let kept = LanePoints::decode(kept).unwrap();
+    assert_eq!((kept.id, kept.step, kept.points.len()), (l.id, true, 3));
+    assert_eq!(kept.points[0].value, 0.8);
     assert_eq!(
         LanePoints::decode(&b[..b.len() - 1]),
         Err(LaneError::WrongLength {
@@ -3912,6 +4082,7 @@ fn history_json_shape() {
                 name: StepName::MoveNotes,
                 what: StepWhat::Notes { count: 3 },
                 place: Some(StepPlace::PianoRoll),
+                no_macro: None,
             },
             json!({"index": 16, "step": 21, "name": {"kind": "moveNotes"},
                    "what": {"kind": "notes", "count": 3}, "place": {"kind": "pianoRoll"}}),
@@ -3927,6 +4098,7 @@ fn history_json_shape() {
                     to_db: None,
                 },
                 place: Some(StepPlace::Mixer),
+                no_macro: None,
             },
             json!({"index": 13, "step": 18, "name": {"kind": "setGain"},
                    "what": {"kind": "gain",
@@ -3945,6 +4117,7 @@ fn history_json_shape() {
                     },
                 },
                 place: Some(StepPlace::Track { track: pad.clone() }),
+                no_macro: None,
             },
             json!({"index": 12, "step": 17, "name": {"kind": "bypassEffect"},
                    "what": {"kind": "effect", "effect": {"kind": "plugin", "name": "MVerb"}},
@@ -3962,6 +4135,7 @@ fn history_json_shape() {
                     to_bpm: Some(120.0),
                 },
                 place: Some(StepPlace::Arrange),
+                no_macro: None,
             },
             json!({"index": 10, "step": 15, "name": {"kind": "setTempo"},
                    "what": {"kind": "tempo", "bar": 5, "beat": 1, "fromBpm": 96.0,
@@ -3981,6 +4155,7 @@ fn history_json_shape() {
                     to: -24.0,
                 },
                 place: Some(StepPlace::Mixer),
+                no_macro: None,
             },
             json!({"index": 2, "step": 2,
                    "name": {"kind": "setParam", "effect": "compressor", "param": 0},
@@ -3998,6 +4173,7 @@ fn history_json_shape() {
                 place: Some(StepPlace::PluginWindow {
                     strip: StripName::Return { bus: SendBus::A },
                 }),
+                no_macro: None,
             },
             json!({"index": 3, "step": 3,
                    "name": {"kind": "pluginWindow", "plugin": "Surge XT"},
@@ -4012,6 +4188,7 @@ fn history_json_shape() {
                 name: StepName::Recovered,
                 what: StepWhat::None,
                 place: None,
+                no_macro: None,
             },
             json!({"index": 1, "step": 1, "name": {"kind": "recovered"},
                    "what": {"kind": "none"}, "place": null}),
@@ -4026,6 +4203,7 @@ fn history_json_shape() {
                     points: Some(3),
                 },
                 place: Some(StepPlace::Track { track: pad.clone() }),
+                no_macro: None,
             },
             json!({"index": 4, "step": 4, "name": {"kind": "moveAutoPoints"},
                    "what": {"kind": "lane", "target": {"kind": "volume"}, "points": 3},
@@ -4042,6 +4220,7 @@ fn history_json_shape() {
                     to: Some(MeterValue { num: 3, den: 4 }),
                 },
                 place: Some(StepPlace::Arrange),
+                no_macro: None,
             },
             json!({"index": 5, "step": 5, "name": {"kind": "setMeter"},
                    "what": {"kind": "meter", "bar": 9, "from": {"num": 4, "den": 4},
@@ -4067,7 +4246,7 @@ fn every_step_name_has_a_kind_of_its_own() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds.len(), 127);
+    assert_eq!(kinds.len(), 187);
     kinds.sort();
     kinds.dedup();
     assert_eq!(kinds.len(), all.len(), "a kind is listed twice");

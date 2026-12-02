@@ -6,7 +6,9 @@ use crate::time::TickRange;
 
 mod overdub;
 mod punch;
+pub mod replay;
 pub use overdub::overdub_recording;
+pub use replay::replay_recording;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecEventKind {
@@ -163,6 +165,17 @@ impl Recorder {
         }
     }
 
+    /// The keyboards are gone at `tick` in pass `lap`: every key still down is let go there.
+    pub fn let_go(&mut self, tick: i64, lap: u32) {
+        let lap = if self.loop_range.is_some() { lap } else { 0 };
+        for key in 0..128u8 {
+            if self.held[usize::from(key)].is_some() {
+                let kind = RecEventKind::NoteOff { key };
+                self.push(RecEvent { tick, lap, kind });
+            }
+        }
+    }
+
     /// The notes of pass `lap` so far, at their song positions. Keys still down reach `now`.
     pub fn live_notes(&self, now: i64, lap: u32) -> Vec<Note> {
         let lap = if self.loop_range.is_some() { lap } else { 0 };
@@ -194,6 +207,7 @@ impl Recorder {
                     length: (e - s) as u64,
                     key: n.key,
                     velocity: n.velocity,
+                    made: crate::Made::Person,
                 }
             })
             .collect();
@@ -329,6 +343,7 @@ impl Recorder {
                     length: (e - s) as u64,
                     key,
                     velocity,
+                    made: crate::Made::Person,
                 })
                 .collect(),
             controls,

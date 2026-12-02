@@ -39,6 +39,8 @@ fn has(doc: &Doc, at: TimelineRef) -> bool {
         }
         TimelineRef::Marker { id } => doc.marker(MarkerId(id)).is_some(),
         TimelineRef::Lyric { id } => doc.lyric(LyricId(id)).is_some(),
+        TimelineRef::Chord { id } => doc.chord_mark(meloet_model::ChordId(id)).is_some(),
+        TimelineRef::KeyChange { id } => doc.key_change(meloet_model::KeyChangeId(id)).is_some(),
     }
 }
 
@@ -105,6 +107,8 @@ impl Play {
             renaming: self.tl.renaming.map(|m| m.0),
             open: self.tl.open,
             lyrics: super::lyrics::views(doc),
+            chords: super::chords::view(doc),
+            sections: self.sections_view(),
         }
     }
 
@@ -157,7 +161,10 @@ impl Play {
                     meter_den: meter.den(),
                 })
             }
-            TimelineRef::Marker { .. } | TimelineRef::Lyric { .. } => None,
+            TimelineRef::Marker { .. }
+            | TimelineRef::Lyric { .. }
+            | TimelineRef::Chord { .. }
+            | TimelineRef::KeyChange { .. } => None,
         }
     }
 
@@ -362,6 +369,10 @@ impl Play {
             TimelineRef::MeterChange { bar } => edits::delete_meter_change(doc, bar),
             TimelineRef::Marker { id } => edits::delete_marker(doc, MarkerId(id)),
             TimelineRef::Lyric { id } => meloet_model::lyrics::delete_lyric(doc, LyricId(id)),
+            TimelineRef::Chord { id } => self.chord_deleted(id),
+            TimelineRef::KeyChange { id } => {
+                meloet_model::chords::delete_key_change(doc, meloet_model::KeyChangeId(id))
+            }
         };
         if let Ok(e) = edited {
             self.apply(e, effects);
@@ -527,7 +538,7 @@ impl Play {
 
     /// Makes the step of a whole section and lets go of everything selected, as a part of
     /// the step: undo brings the selection back. The play line stays where it is.
-    fn section_step(
+    pub(super) fn section_step(
         &mut self,
         edited: Result<Edit, EditError>,
         effects: &mut Vec<Effect>,

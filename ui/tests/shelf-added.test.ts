@@ -80,7 +80,9 @@ describe("shelf headings (mock F5-SF2Shelf, F5-PluginLoading, spec 3 83, Y12)", 
     expect(h.slice(0, 8)).toEqual(["▾ 最初から入っているもの 31", "▸ ピアノ ・ 鍵盤 11", "▸ ギター 4", "▸ ベース 4", "▸ ドラム 3", "▸ パッド ・ 弦 3", "▸ 管楽器 4", "▸ シンセ 2"]);
     expect(q('[data-group="guitar"]')!.classList.contains("sub")).toBe(true);
     click('[data-group="builtin:sounds"]');
-    expect(h.at(-1)).toBe("▸ ドラムのキット 9");
+    expect(h.at(-2)).toBe("▸ ドラムのキット 9");
+    // Round 14 X6: the heading of the SFZ files, there with none for its 「SFZ を足す…」.
+    expect(h.at(-1)).toBe("▸ SFZ 0");
     expect(qa("[data-test=shelf-row]")).toEqual([]);
     // Opening a group shows rows (English names as they are, the GM number on the right. The 「SF2」 format mark is not shown on rows).
     click(`[data-group="ff:guitar:${FLUID}"]`);
@@ -100,13 +102,13 @@ describe("shelf headings (mock F5-SF2Shelf, F5-PluginLoading, spec 3 83, Y12)", 
     expect(text(rowNamed("Standard"))).toBe("Standard 1 ・ バンク 128");
     // Folding by the file heading hides the headings inside too (the heading and count stay).
     click(`[data-group="f:${FLUID}"]`);
-    expect(headings().at(-1)).toBe(`▸ ${FLUID} SF2 137`);
+    expect(headings().at(-2)).toBe(`▸ ${FLUID} SF2 137`);
   });
 
   it("plugin type headings (in the 14-A order). A row has a star, ▶, name, maker, the mark of the format used, and 「＋1」", () => {
     show(RightRail, scene("shelfPlugins"));
     // 31 + SF2 137 + plugins 34 (the mock's 182 is from when there were 11 instruments).
-    expect(text(q(".head"))).toBe("▾ 棚 音源 202 エフェクト 515 P");
+    expect(text(q(".head"))).toBe("▾ 棚 音源 202 エフェクト 517 素材 0 P");
     expect(headings().slice(-5)).toEqual(["▸ シンセ 21", "▸ サンプラー 6", "▸ ドラム 4", "▸ ピアノ ・ 鍵盤 2", "▸ そのほか 1"]);
     click('[data-group="c:instrument:synth"]');
     const surge = rowNamed("Surge XT");
@@ -117,7 +119,7 @@ describe("shelf headings (mock F5-SF2Shelf, F5-PluginLoading, spec 3 83, Y12)", 
     // Effect headings (in the order EQ, dynamics, reverb…).
     click("[data-test=shelf-effects]");
     expect(headings()).toEqual([
-      "▸ 最初から入っているもの 9",
+      "▸ 最初から入っているもの 11",
       "▸ EQ 64",
       "▸ ダイナミクス 88",
       "▸ リバーブ 23",
@@ -223,7 +225,7 @@ describe("search (mock F5-ShelfSearch)", () => {
 describe("favorites (spec 3 86-4)", () => {
   it("the effect list also has stars and 「すべて ・ お気に入り」. At first, reverb and delay. A star sends ToggleFavoriteEffect", () => {
     show(RightRail, scene("shelfFx"));
-    expect(text(q("[data-test=shelf-all]"))).toBe("すべて 515");
+    expect(text(q("[data-test=shelf-all]"))).toBe("すべて 517");
     expect(text(q("[data-test=shelf-favorites]"))).toBe("お気に入り 2");
     expect(text(q(".keys"))).toBe("印 F");
     click("[data-test=shelf-favorites]");

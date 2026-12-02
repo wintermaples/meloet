@@ -2,10 +2,11 @@
 //! the PC's settings in a file the person keeps where they like, to take them to another PC.
 //!
 //! The file: `{"meloet": "settings", "version": 1, "settings": {…}, "pluginFavorites": {…},
-//! "presets": {…}}`. Each of the three is what `settings.json`, `plugin-favorites.json` and
-//! `presets.json` hold, without their `version`. `settings` leaves out what names a device of
-//! this PC (the output and the input chosen, and the latencies measured with them) and the
-//! sound pack's fetch. A field this meloet does not know (one a newer meloet wrote) is not
+//! "presets": {…}, "templates": {…}}`. Each of the four is what `settings.json`,
+//! `plugin-favorites.json`, `presets.json` and `templates.json` (round 14 F3) hold, without
+//! their `version`. `settings` leaves out what names a device of
+//! this PC (the output and the input chosen, and the latencies measured with them, and the
+//! threads that render the tracks) and the sound pack's fetch. A field this meloet does not know (one a newer meloet wrote) is not
 //! read; a part the file does not have leaves that part as it is.
 
 use std::io::Write;
@@ -13,9 +14,11 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::macros::Macros;
 use crate::plugin_favorites::PluginFavorites;
 use crate::presets::UserPresets;
 use crate::settings::Settings;
+use crate::templates::Templates;
 
 /// The ending of the file: any JSON reader, editor or mail takes it as it is.
 pub const EXTENSION: &str = "json";
@@ -26,13 +29,14 @@ const VERSION: u32 = 1;
 
 /// The fields of `settings.json` that are not written: they name a device of this PC, or
 /// are the sound pack's fetch.
-const LEFT_OUT: [&str; 6] = [
+const LEFT_OUT: [&str; 7] = [
     "version",
     "output",
     "output_name",
     "input",
     "measured_latency_2",
     "pack_fetch",
+    "render_threads",
 ];
 
 /// What a settings file holds, each part when the file has it.
@@ -42,6 +46,10 @@ pub struct SettingsFile {
     pub settings: Option<Settings>,
     pub plugin_favorites: Option<PluginFavorites>,
     pub presets: Option<UserPresets>,
+    // round 14 F3
+    pub templates: Option<Templates>,
+    // round 14 F5
+    pub macros: Option<Macros>,
 }
 
 fn without_version(value: Value) -> Value {
@@ -68,6 +76,8 @@ pub fn to_text(
     settings: &Settings,
     favorites: &PluginFavorites,
     presets: &UserPresets,
+    templates: &Templates,
+    macros: &Macros,
 ) -> std::io::Result<String> {
     let mut fields = crate::settings::to_map(settings).map_err(std::io::Error::other)?;
     for key in LEFT_OUT {
@@ -81,6 +91,10 @@ pub fn to_text(
     file.insert("pluginFavorites".into(), without_version(favorites));
     let presets = crate::presets::to_value(presets)?;
     file.insert("presets".into(), without_version(presets));
+    let templates = crate::templates::to_value(templates)?;
+    file.insert("templates".into(), without_version(templates));
+    let macros = crate::macros::to_value(macros)?;
+    file.insert("macros".into(), without_version(macros));
     let mut text = serde_json::to_string_pretty(&Value::Object(file))?;
     text.push('\n');
     Ok(text)
@@ -123,10 +137,26 @@ pub fn from_text(text: &str) -> Option<SettingsFile> {
             Some(crate::presets::from_value(part)?)
         }
     };
+    let templates = match file.remove("templates") {
+        None => None,
+        Some(part) => {
+            let part = with_version(part, crate::templates::VERSION)?;
+            Some(crate::templates::from_value(part)?)
+        }
+    };
+    let macros = match file.remove("macros") {
+        None => None,
+        Some(part) => {
+            let part = with_version(part, crate::macros::VERSION)?;
+            Some(crate::macros::from_value(part)?)
+        }
+    };
     Some(SettingsFile {
         settings,
         plugin_favorites,
         presets,
+        templates,
+        macros,
     })
 }
 

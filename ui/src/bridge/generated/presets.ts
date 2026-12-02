@@ -140,6 +140,7 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
       ]
     }
   ],
+  "dynamicEq": [],
   "eq4": [
     {
       "id": "vocalClear",
@@ -153,7 +154,27 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
         3.0,
         1.5,
         10000.0,
-        2.0
+        2.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        200.0,
+        0.0,
+        1.0,
+        0.0,
+        1000.0,
+        0.0,
+        1.0,
+        0.0,
+        6000.0,
+        0.0,
+        1.0,
+        0.0,
+        12000.0,
+        0.0,
+        1.0
       ]
     },
     {
@@ -168,7 +189,27 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
         0.0,
         1.0,
         8000.0,
-        0.0
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        200.0,
+        0.0,
+        1.0,
+        0.0,
+        1000.0,
+        0.0,
+        1.0,
+        0.0,
+        6000.0,
+        0.0,
+        1.0,
+        0.0,
+        12000.0,
+        0.0,
+        1.0
       ]
     },
     {
@@ -183,7 +224,27 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
         0.0,
         1.0,
         8000.0,
-        0.0
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        200.0,
+        0.0,
+        1.0,
+        0.0,
+        1000.0,
+        0.0,
+        1.0,
+        0.0,
+        6000.0,
+        0.0,
+        1.0,
+        0.0,
+        12000.0,
+        0.0,
+        1.0
       ]
     },
     {
@@ -198,7 +259,27 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
         2.0,
         1.5,
         8000.0,
-        0.0
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        200.0,
+        0.0,
+        1.0,
+        0.0,
+        1000.0,
+        0.0,
+        1.0,
+        0.0,
+        6000.0,
+        0.0,
+        1.0,
+        0.0,
+        12000.0,
+        0.0,
+        1.0
       ]
     }
   ],
@@ -238,6 +319,7 @@ export const FACTORY_PRESETS: { readonly [K in EffectKind]: readonly FactoryPres
       ]
     }
   ],
+  "multiband": [],
   "reverb": [
     {
       "id": "smallRoom",

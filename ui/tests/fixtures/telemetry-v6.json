@@ -33,6 +33,7 @@
         "cents": -12,
         "note": 69
       },
+      "pitchAgoMs": 70,
       "stereo": false,
       "track": 6
     },

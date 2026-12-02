@@ -10,6 +10,7 @@ import {
   type Event,
   type Telemetry,
 } from "../bridge";
+import { asSong, heardEntry as entryHeard } from "../components/timeline/sectionLane";
 import { noteCopied } from "./copied";
 
 let state = $state.raw<AppState | null>(null);
@@ -17,6 +18,7 @@ let rev = $state(0);
 let failure = $state<string | null>(null);
 let connected = $state(false);
 let telemetry = $state.raw<Telemetry | null>(null);
+let heardEntry = $state<number | null>(null);
 
 export const current = {
   get state(): AppState | null {
@@ -35,6 +37,10 @@ export const current = {
   /** The latest telemetry. Sent about 60 times a second while something moves. */
   get telemetry(): Telemetry | null {
     return telemetry;
+  },
+  /** Round 14 K1: while another order of the sections is heard, which entry of it sounds. */
+  get heardEntry(): number | null {
+    return heardEntry;
   },
 };
 
@@ -63,7 +69,13 @@ export async function start(): Promise<void> {
       onEvent(e) {
         for (const listener of eventListeners) listener(e);
       },
-      onTelemetry(t) {
+      onTelemetry(raw) {
+        // Round 14 K1: while another order of the sections is heard, the position is counted in what is heard. The screen shows the
+        // song, so everything reads it as a place of the song.
+        const pieces = state?.timeline.sections.heard?.pieces ?? null;
+        const entry = pieces && raw.position?.state === "playing" ? entryHeard(pieces, raw.position.tick) : null;
+        if (entry !== heardEntry) heardEntry = entry;
+        const t = asSong(raw, pieces);
         telemetry = t;
         for (const listener of telemetryListeners) listener(t);
       },

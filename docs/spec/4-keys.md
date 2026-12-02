@@ -2,6 +2,8 @@
 
 <kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Linux and Windows, and <kbd>Cmd</kbd> on Mac. This one table is read for both.
 
+The keys of this table are the defaults: in 「キーの一覧」 the person can give an operation another key, which then takes the place of its default (spec 3, round 14 F2).
+
 - Keys marked “one letter” (「一文字」) do not work while typing text (when the cursor is in a name, a search box, or a number box). Then they go in as plain characters.
 - Even while typing, <kbd>Esc</kbd> (stop typing), <kbd>Enter</kbd> (confirm), and keys with <kbd>Mod</kbd> work. <kbd>Space</kbd> does not work and goes in as a space. <kbd>Delete</kbd> and <kbd>Backspace</kbd> do not work either; they delete only the text in the box (they do not delete the chosen clips or notes).
 - While a plugin window is in front, all keys, <kbd>Space</kbd> and keys with <kbd>Mod</kbd> too, belong to the plugin. meloet does not receive them. To play and stop, go back to the meloet window first.
@@ -81,3 +83,4 @@
 | Close 「書き出しました」 (round 12) | <kbd>Esc</kbd> / <kbd>Enter</kbd> | <kbd>Esc</kbd> / <kbd>Enter</kbd> | Works |
 | In the metronome window: move the volume by 1 dB / tap the tempo on 「タップ」 (round 12) | <kbd>←</kbd> <kbd>→</kbd> / <kbd>Space</kbd> <kbd>Enter</kbd> | <kbd>←</kbd> <kbd>→</kbd> / <kbd>Space</kbd> <kbd>Enter</kbd> | Works (when it has focus) |
 | In the piano roll's 「パターン ▾」: choose a row / play or stop it / place it (round 12; moved 2026-11-28) | <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Space</kbd> / <kbd>Enter</kbd> | <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Space</kbd> / <kbd>Enter</kbd> | Works |
+| Find and run an operation by name (the command palette; round 14, F1) | <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd> | <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd> | Works |

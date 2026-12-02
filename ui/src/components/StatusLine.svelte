@@ -38,13 +38,15 @@
   import { knobTieText, laneNameText, stepNameText, stepWhatText } from "./history/stepText";
   import { laneAddOpenFor } from "./automation/laneAdd.svelte";
   import { stripName } from "./mixer/stripName";
+  import { freqText } from "./params/eq";
   import { paramName, valueText } from "./params/paramRows";
   import { paramUi } from "./params/paramUi.svelte";
-  import { EFFECT_PARAMS, PRESETS_PER_EFFECT } from "../bridge/types";
+  import { EFFECT_PARAMS, GROOVES_MAX, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
   import WindowMark from "./WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
   import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "./pianoroll/drums";
   import { soundNameText } from "./sounds";
+  import { sfzSaid } from "./sfz";
   import { askInStatus, packInStatus, packMb, percentOf } from "./pack/pack";
   import { indexesOf } from "./pianoroll/geom";
   import { shown as shownNotes } from "./pianoroll/shown.svelte";
@@ -828,6 +830,109 @@
         return plain("msg.settingsImported");
       case "settingsUnreadable":
         return plain("msg.settingsUnreadable");
+      // round 14 X1
+      case "midiImported":
+        return plain("msg.midiImported", { file: m.file, tracks: m.tracks, notes: m.notes });
+      case "midiUnreadable":
+        return plain("msg.midiUnreadable", { file: m.file });
+      case "midiNoNotes":
+        return plain("msg.midiNoNotes", { file: m.file });
+      case "midiTooManyNotes":
+        return plain("msg.midiTooManyNotes", { file: m.file, max: m.max });
+      case "midiDragging":
+        return plain("msg.midiDragging");
+      case "midiManyDragging":
+        return plain("msg.midiMany");
+      case "noChordsRead":
+        return plain("msg.noChordsRead");
+      // round 14 R1
+      case "tooManyArmedKeys":
+        return plain("msg.tooManyArmedKeys", { max: m.max });
+      case "recordingTracks":
+        return plain("msg.recordingTracks", { count: m.count, stopKey: t("key.playStop") });
+      case "outputLoop":
+        return plain("msg.outputLoop");
+      case "tooManyReturns":
+        return plain("msg.tooManyReturns", { max: MAX_RETURNS });
+      // round 14 M7
+      case "freezeBlocked":
+        return plain(`freeze.blocked.${m.why}`);
+      case "frozenTrack":
+        return plain("msg.frozenTrack", { track: track(m.track) });
+      case "freezeFailed":
+        return plain("msg.freezeFailed", { track: track(m.track) });
+      case "frozenLost":
+        return plain("msg.frozenLost", { count: m.count });
+      case "stoodIn":
+        return plain(m.why === "pluginDown" ? "msg.stoodInPlugin" : m.why === "pluginMissing" ? "msg.stoodInMissing" : "msg.stoodInOverload", { count: m.count });
+      // round 14 X3
+      case "materialUnreadable":
+        return plain("msg.materialUnreadable", { file: m.file });
+      case "tooManyMaterialFolders":
+        return plain("msg.tooManyMaterialFolders", { max: m.max });
+      // round 14 R5
+      case "levelEvened":
+        return plain("msg.levelEvened", { clip: m.clip, words: m.words });
+      case "levelNoWords":
+        return plain("msg.levelNoWords", { clip: m.clip });
+      case "levelFailed":
+        return plain("msg.levelFailed", { clip: m.clip });
+      // round 14 E4
+      case "samplerUnreadable":
+        return plain("msg.samplerUnreadable", { name: m.name });
+      case "samplerNoBeat":
+        return plain("msg.samplerNoBeat");
+      // round 14: removing sounds added later
+      case "addedFileRemoved":
+        return m.tracks > 0 ? plain("msg.addedFileRemovedTracks", { name: m.name, count: m.tracks }) : plain("msg.addedFileRemoved", { name: m.name });
+      // round 14 F3
+      case "templateKept":
+        return plain("msg.templateKept", { name: m.name });
+      case "chainDoesNotFit":
+        return plain("msg.chainDoesNotFit", { effects: m.effects });
+      // round 14 E1
+      case "grooveTaken":
+        return plain("msg.grooveTaken", { name: m.name });
+      case "grooveNotTaken":
+        return plain(`msg.grooveNotTaken.${m.why}`, { max: GROOVES_MAX });
+      // round 14 M12
+      case "clashFixed":
+        return plain(m.fix === "cut" ? "msg.clashCut" : "msg.clashDuck", { track: m.track, hz: freqText(m.hz) });
+      case "clashNoSlot":
+        return plain("msg.clashNoSlot", { track: m.track });
+      case "clashCannotDuck":
+        return plain("msg.clashCannotDuck", { track: m.track });
+      case "sfzAdded":
+      case "sfzNotAdded":
+      case "sfzUnplayable":
+      case "sfzMissing":
+      case "sfzDragging": {
+        const said = sfzSaid(m)!;
+        return plain(said.key, said.values);
+      }
+      // round 14 F5
+      case "macroKept":
+        return plain("msg.macroKept", { name: m.name, steps: m.steps });
+      case "macroNotKept":
+        return plain(m.reason === "noRecord" ? "msg.macroNotKeptNoRecord" : m.reason === "onlyHere" ? "msg.macroNotKeptOnlyHere" : "msg.macroNotKeptGone");
+      case "macroNameTaken":
+        return plain("msg.macroNameTaken", { name: m.name });
+      case "macroRan":
+        return m.done === m.steps
+          ? plain("msg.macroRan", { name: m.name, steps: m.steps })
+          : plain("msg.macroRanSome", { name: m.name, steps: m.steps, skipped: m.steps - m.done });
+      case "macroDidNothing":
+        return plain("msg.macroDidNothing", { name: m.name });
+      case "macroNeeds":
+        return plain(m.on === "notes" ? "msg.macroNeedsNotes" : m.on === "clips" ? "msg.macroNeedsClips" : "msg.macroNeedsTrack", { name: m.name });
+      case "macroStopped":
+        return plain("msg.macroStopped", { name: m.name, at: m.at });
+      // round 14 X2
+      case "outsideRecordingReady":
+        return plain("msg.outsideRecordingReady", { track: track(m.track) });
+      // round 14 AI4
+      case "pointedForAi":
+        return plain("msg.pointedForAi");
       case "tooLoud":
         return {
           ...plain(m.limiter ? "msg.tooLoudLimiter" : "msg.tooLoudOver", { db: m.byDb.toFixed(1) }),

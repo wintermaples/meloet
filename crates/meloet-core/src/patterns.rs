@@ -48,6 +48,7 @@ impl Pattern {
                 length: h.length,
                 key: h.piece.note(),
                 velocity: h.velocity,
+                made: meloet_model::Made::New,
             })
             .collect()
     }

@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, Band, Command, FileDropView, GmFamily, MissingRef, MissingView, ShelfMode, SongFile,
-    SoundRef, SoundView, StandIn, StatusMessage,
+    AddedFileRef, AppState, Band, Command, FileDropView, GmFamily, MissingRef, MissingView,
+    ShelfMode, SongFile, SoundRef, SoundView, StandIn, StatusMessage,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -155,6 +155,8 @@ fn a_file_is_copied_in_replaced_by_one_of_its_name_and_a_broken_one_is_not_added
         files: 2,
         sf2: 1,
         audio: 0,
+        midi: 0,
+        sfz: 0,
     };
     assert_eq!(state.workspace.file_drop, Some(held));
     assert_eq!(state.status.message, Some(StatusMessage::Sf2Dragging));
@@ -316,6 +318,54 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     let missing = MissingRef::Sf2 { file: RICH.into() };
     core.send(Command::RemoveMissing { missing });
     assert_eq!(core.snapshot().state.song.undo_count, 0);
+    drop(core);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// round 14: removing sounds added later
+#[test]
+fn a_removed_file_leaves_meloets_folder_but_not_the_pc_and_its_tracks_stand_in() {
+    let root = temp_dir("sf2-remove");
+    let source = write(&root, "in", RICH, &font::rich().bytes());
+    let (core, pick) = start(&root, "sf2");
+    add(&core, &pick, &source);
+    state_when(&core, "added", |s| s.library.sf2.len() == 1);
+    core.send(Command::OpenShelf {
+        mode: ShelfMode::NewTrack,
+    });
+    select(&core, &preset(RICH, 0, 0));
+    core.send(Command::ShelfConfirm);
+    let copy = root.join("sf2").join(RICH);
+    let note = root.join("sf2").join(format!("{RICH}.sha256"));
+    assert!(copy.is_file() && note.is_file());
+    let undo = core.snapshot().state.song.undo_count;
+
+    // The song uses it: asked first.
+    let file = AddedFileRef::Sf2 { file: RICH.into() };
+    core.send(Command::RemoveAddedFile { file: file.clone() });
+    let state = core.snapshot().state;
+    let track = state.song.tracks[1].id;
+    assert_eq!(state.shelf.unadd.ask.map(|a| a.tracks), Some(vec![track]));
+    core.send(Command::ConfirmRemoveAddedFile { file });
+    let state = state_when(&core, "removed", |s| s.library.sf2.is_empty());
+    assert_eq!(state.song.tracks[1].stand_in, Some(StandIn::Sf2Missing));
+    assert_eq!(state.song.undo_count, undo, "the song did not change");
+    assert_eq!(
+        state.status.message,
+        Some(StatusMessage::AddedFileRemoved {
+            name: RICH.into(),
+            tracks: 1
+        })
+    );
+    // The copy goes off the core thread; the file it was copied from stays.
+    wait_for(PATIENCE, || (!copy.exists()).then_some(())).expect("the copy is deleted");
+    assert!(!note.exists());
+    assert!(source.is_file());
+    drop(core);
+
+    // The next start does not have it.
+    let (core, _) = start(&root, "sf2");
+    assert!(core.snapshot().state.library.sf2.is_empty());
     drop(core);
     let _ = std::fs::remove_dir_all(root);
 }

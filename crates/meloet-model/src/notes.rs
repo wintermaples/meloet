@@ -299,6 +299,7 @@ fn with_new_clip(
         }]),
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut clips = old.clips.clone();
     let at = clips.partition_point(|c| c.start < start);
@@ -1036,6 +1037,11 @@ mod bulk;
 pub use bulk::{
     RANDOM_AMOUNT, SCALE_PERCENT, legato, ramp_velocity, random_delta, random_velocity,
     scale_velocity, splitmix64,
+};
+mod keycomp;
+pub use keycomp::{
+    Compared, Heard, MATCH_WINDOW, MOVED_TICKS, TakePair, VELOCITY_STEP, compare, heard,
+    match_notes, match_starts, median_notes, median_take, take_from,
 };
 mod shape;
 pub use shape::{

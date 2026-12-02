@@ -49,6 +49,11 @@ pub struct Tuner {
     since: usize,
     idle: u32,
     reading: TunerReading,
+    // round 14 R9
+    /// When the voice of `reading` was sung, against the song as it was heard: microseconds
+    /// on the clock of the output's `playback` times, less [`Tuner::set_x_us`].
+    heard_us: Option<f64>,
+    x_us: f64,
 }
 
 impl Default for Tuner {
@@ -63,6 +68,8 @@ impl Default for Tuner {
             since: 0,
             idle: 0,
             reading: None,
+            heard_us: None,
+            x_us: 0.0,
         }
     }
 }
@@ -85,6 +92,18 @@ impl Tuner {
         }
     }
 
+    /// Round 14 R9: how much later than when it was captured the input is heard as sung (the
+    /// latency of the recording's placing, `HeardLine::x_us`).
+    pub fn set_x_us(&mut self, x_us: i64) {
+        self.x_us = x_us as f64;
+    }
+
+    /// Round 14 R9: when the voice of the last reading was sung (see `heard_us`); `None`
+    /// before the first.
+    pub fn heard_us(&self) -> Option<f64> {
+        self.heard_us
+    }
+
     /// Takes the blocks that came. Returns what to show.
     pub fn pump(&mut self) -> TunerReading {
         let Tuner {
@@ -97,6 +116,8 @@ impl Tuner {
             since,
             idle,
             reading,
+            heard_us,
+            x_us,
         } = self;
         let (Some(input), Some((track, vocal)), Some(pitch)) = (input, *want, pitch) else {
             return *reading;
@@ -104,6 +125,9 @@ impl Tuner {
         let channels = usize::from(input.reader.channels()).max(1);
         let picks = vocal.channels();
         let gain = 1.0 / picks.len() as f32;
+        let frame_us = 1e6 / f64::from(input.reader.sample_rate().max(1));
+        // A reading is the middle of the last points: about two points before the newest.
+        let lag_us = (pitch.lag_frames() + 2 * pitch.hop_frames()) as f64 * frame_us;
         let mut came = false;
         while let Some(block) = input.reader.pop(scratch) {
             came = true;
@@ -114,9 +138,12 @@ impl Tuner {
                 continue;
             }
             let data = &scratch[..block.frames as usize * channels];
+            let first_us = block.first_frame_us(input.reader.sample_rate());
+            let taken = std::cell::Cell::new(0usize);
             let mono = data
                 .chunks_exact(channels)
-                .map(|frame| picks.iter().map(|&c| frame[usize::from(c)]).sum::<f32>() * gain);
+                .map(|frame| picks.iter().map(|&c| frame[usize::from(c)]).sum::<f32>() * gain)
+                .inspect(|_| taken.set(taken.get() + 1));
             pitch.push(mono, |note| {
                 points[*next] = note.map_or(f32::NAN, |n| n as f32);
                 *next = (*next + 1) % POINTS;
@@ -124,6 +151,8 @@ impl Tuner {
                 if *since >= POINTS {
                     *since = 0;
                     *reading = Some((track, heard(points)));
+                    let newest = first_us + (taken.get() - 1) as f64 * frame_us;
+                    *heard_us = Some(newest - lag_us - *x_us);
                 }
             });
         }
@@ -147,6 +176,7 @@ impl Tuner {
         }
         self.points = [f32::NAN; POINTS];
         (self.next, self.since, self.idle) = (0, 0, 0);
+        self.heard_us = None;
         let Some(input) = self.input.as_ref().filter(|_| listening) else {
             self.pitch = None;
             self.reading = None;

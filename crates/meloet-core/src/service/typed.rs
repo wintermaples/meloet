@@ -112,7 +112,15 @@ impl Worker {
 
     fn play_typed(&mut self, event: MidiEvent, t_us: u64) {
         let ring = self.audio.handle.typed_in();
-        play_key(event, t_us, &self.shared, ring, &self.hub, &self.links.tx);
+        play_key(
+            event,
+            t_us,
+            0,
+            &self.shared,
+            ring,
+            &self.hub,
+            &self.links.tx,
+        );
     }
 }
 

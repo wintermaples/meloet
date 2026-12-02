@@ -12,7 +12,11 @@
 //! is open. What is not worked reads 0 (the bands) or none (the loudness).
 //!
 //! The thread also works the tuner ([`tuner`], round 13 V9) from a ring of the PC's input
-//! ([`Analysis::set_input`]), while 「チューナー」 is on and a vocal track is shown.
+//! ([`Analysis::set_input`]), while 「チューナー」 is on and a vocal track is shown; and the
+//! loudness of the insert slot being compared ([`compare`], round 14 M11), from the engine's
+//! compare ring, whenever a slot is compared (the engine writes nothing otherwise); and the
+//! bands of what comes out of the watched slot (round 14 M5, the sound behind the drawn EQ),
+//! from the engine's watch ring, whenever a slot is watched.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI16, AtomicU8, AtomicU64, Ordering::Relaxed};
@@ -22,12 +26,17 @@ use std::time::Duration;
 
 use meloet_engine::AnalysisReader;
 use meloet_model::{TrackId, VocalInput};
-use meloet_protocol::{MicPitch, SPECTRUM_BANDS, TELEMETRY_NO_VALUE};
+use meloet_protocol::{
+    EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ, MicPitch, SPECTRUM_BANDS,
+    TELEMETRY_NO_VALUE,
+};
 
+use compare::CompareMeter;
 use loudness::Loudness;
 use spectrum::Spectrum;
 use tuner::{Tuner, TunerInput, TunerReading};
 
+pub mod compare;
 pub mod loudness;
 pub mod spectrum;
 pub mod tuner;
@@ -42,6 +51,10 @@ const STALLED_WAKES: u32 = 20;
 /// Round 13 P3: how much of a play is measured before its loudness is what a reference is
 /// made as loud as.
 const SONG_LUFS_AFTER_S: u32 = 3;
+
+/// Round 14 M5: frames of one FFT of the sound behind the drawn EQ: 85 ms at 48 kHz, so that
+/// two low notes a few Hz apart read apart (a bin is 11.7 Hz).
+const EQ_FFT_FRAMES: usize = 4096;
 
 /// What the analysis found last, in the telemetry's units. Only the analysis thread writes.
 pub struct Readings {
@@ -59,6 +72,13 @@ pub struct Readings {
     reference_on: AtomicBool,
     /// `lufs_integrated` once [`SONG_LUFS_AFTER_S`] of the play were measured.
     song_lufs: AtomicI16,
+    // round 14 M11
+    /// The compared slot's difference ([`compare_word`]).
+    compare: AtomicU64,
+    // round 14 M5
+    /// The bands of what comes out of the watched slot, while one is watched.
+    eq: [AtomicU8; EQ_SPECTRUM_BANDS],
+    eq_on: AtomicBool,
 }
 
 impl Default for Readings {
@@ -73,6 +93,9 @@ impl Default for Readings {
             reference: std::array::from_fn(|_| AtomicU8::new(0)),
             reference_on: AtomicBool::new(false),
             song_lufs: AtomicI16::new(TELEMETRY_NO_VALUE),
+            compare: AtomicU64::new(0),
+            eq: std::array::from_fn(|_| AtomicU8::new(0)),
+            eq_on: AtomicBool::new(false),
         }
     }
 }
@@ -107,6 +130,19 @@ impl Readings {
         tuner_reading(self.tuner.load(Relaxed))
     }
 
+    /// Round 14 R9: the tuner's reading with how long before `now_us` (on the clock of the
+    /// output's `playback` times) its voice was sung, in ms; `None` for that when not known
+    /// or 255 ms or more.
+    pub fn tuner_heard(&self, now_us: u64) -> (TunerReading, Option<u8>) {
+        let word = self.tuner.load(Relaxed);
+        let reading = tuner_reading(word);
+        let pitched = reading.is_some_and(|(_, p)| p.is_some());
+        let stamp = word >> 48 & STAMP_MASK;
+        let ago = ((now_us / 1000) & STAMP_MASK).wrapping_sub(stamp) & STAMP_MASK;
+        let ago = (pitched && word >> 61 & 1 == 1 && ago < 255).then_some(ago as u8);
+        (reading, ago)
+    }
+
     /// Round 13 P3: the reference's 24 bands as `spectrum`, while they are worked.
     pub fn reference_spectrum(&self) -> Option<[u8; SPECTRUM_BANDS]> {
         (self.reference_on.load(Relaxed))
@@ -118,18 +154,44 @@ impl Readings {
     pub fn song_lufs(&self) -> i16 {
         self.song_lufs.load(Relaxed)
     }
+
+    /// Round 14 M5: the bands of what comes out of the watched slot (the built-in EQ whose
+    /// drawn view is open), as `spectrum`, while a slot is watched.
+    pub fn eq_spectrum(&self) -> Option<[u8; EQ_SPECTRUM_BANDS]> {
+        (self.eq_on.load(Relaxed)).then(|| std::array::from_fn(|band| self.eq[band].load(Relaxed)))
+    }
+
+    /// Round 14 M11: the number the compared slot is measured under, and how much louder it
+    /// makes the sound in 0.01 dB, once it is measured.
+    pub fn compare(&self) -> Option<(u32, i16)> {
+        let word = self.compare.load(Relaxed);
+        (word >> 63 == 1).then_some((word as u32, (word >> 32) as u16 as i16))
+    }
 }
+
+/// A reading of the compared slot in one word, so that the number and the difference are read
+/// together: bit 63 it was measured, bits 0..32 the number, bits 32..48 the hundredths.
+fn compare_word(serial: u32, hundredths: i16) -> u64 {
+    1 << 63 | u64::from(hundredths as u16) << 32 | u64::from(serial)
+}
+
+/// Bits of the millisecond a reading was sung at (round 14 R9): it is read within 8 s.
+const STAMP_MASK: u64 = (1 << 13) - 1;
 
 /// A reading of the tuner in one word, so that the track and its pitch are read together:
 /// bit 63 a track is listened to, bits 0..32 its id, bit 62 a pitch was found, bits 32..40
-/// the note, bits 40..48 the cents.
-fn tuner_word(reading: TunerReading) -> u64 {
+/// the note, bits 40..48 the cents; round 14 R9: bit 61 bits 48..61 hold the millisecond
+/// (of `heard_us`, on the clock of the output's `playback` times) its voice was sung at.
+fn tuner_word(reading: TunerReading, heard_us: Option<f64>) -> u64 {
     let Some((track, pitch)) = reading else {
         return 0;
     };
     let mut word = 1 << 63 | u64::from(track.0);
     if let Some(p) = pitch {
         word |= 1 << 62 | u64::from(p.note) << 32 | u64::from(p.cents.to_le_bytes()[0]) << 40;
+        if let Some(us) = heard_us.filter(|us| *us >= 0.0) {
+            word |= 1 << 61 | ((us / 1000.0) as u64 & STAMP_MASK) << 48;
+        }
     }
     word
 }
@@ -157,6 +219,10 @@ pub struct Wants {
     // round 13 P3
     /// The reference's bands: its toggle is on and 「音の動きを見せる」 is.
     pub reference: bool,
+    // round 14 R9
+    /// How much later than captured the input is heard as sung (`HeardLine::x_us`): the
+    /// tuner's readings are placed with it.
+    pub tuner_x_us: i64,
 }
 
 enum Msg {
@@ -252,6 +318,17 @@ struct Side {
     reference_on: bool,
     /// Frames of the play going on fed to the loudness.
     play_fed: usize,
+    // round 14 M11
+    /// Made with the first slot compared.
+    compare: Option<CompareMeter>,
+    /// `AnalysisReader::compare_serial` as last seen.
+    compare_serial: u32,
+    /// Frames fed to `compare` since its reading was written.
+    compare_unread: usize,
+    // round 14 M5
+    eq: Spectrum<EQ_SPECTRUM_BANDS>,
+    /// `AnalysisReader::watch_serial` as last seen; 0: no slot is watched.
+    watch_serial: u32,
 }
 
 impl Side {
@@ -272,6 +349,15 @@ impl Side {
             reference: Spectrum::new(0),
             reference_on: false,
             play_fed: 0,
+            compare: None,
+            compare_serial: 0,
+            compare_unread: 0,
+            eq: Spectrum::with(
+                0,
+                (EQ_SPECTRUM_LOWEST_HZ, EQ_SPECTRUM_HIGHEST_HZ),
+                EQ_FFT_FRAMES,
+            ),
+            watch_serial: 0,
         }
     }
 
@@ -283,6 +369,7 @@ impl Side {
                     self.set_spectrum(wants.spectrum);
                     self.set_loudness(wants.loudness);
                     self.tuner.want(wants.tuner);
+                    self.tuner.set_x_us(wants.tuner_x_us);
                     self.set_reference(wants.reference);
                 }
                 Ok(Msg::Input(input)) => self.tuner.set_input(input),
@@ -297,6 +384,8 @@ impl Side {
         self.dropped = reader.dropped();
         self.sample_rate = reader.sample_rate();
         self.plays = reader.playing().1;
+        self.compare_serial = reader.compare_serial();
+        self.watch_serial = reader.watch_serial();
         self.reader = Some(reader);
         self.afresh();
     }
@@ -337,6 +426,97 @@ impl Side {
         if self.loudness_on {
             self.restart_loudness();
         }
+        self.restart_compare();
+        self.eq.restart(self.sample_rate);
+        self.write_eq();
+    }
+
+    /// Takes what is in the watch ring (round 14 M5). `heard`: the frames the master's ring
+    /// gave at this wake; when the watched slot gave none of them (its strip was not run, as
+    /// a silent track's is not), its bars fall by that time.
+    fn pump_watch(&mut self, heard: usize) {
+        let Some(reader) = self.reader.as_mut() else {
+            return;
+        };
+        let serial = reader.watch_serial();
+        if serial != self.watch_serial {
+            // What the ring holds is of the slot watched before.
+            reader.read_watch(|_| {});
+            self.watch_serial = serial;
+            self.eq.restart(self.sample_rate);
+            self.write_eq();
+            return;
+        }
+        let eq = &mut self.eq;
+        let frames = reader.read_watch(|frames| eq.push(frames));
+        if serial == 0 {
+            return;
+        }
+        if frames == 0 && heard > 0 {
+            let seconds = heard as f64 / f64::from(self.sample_rate.max(1));
+            self.eq.fall_for(Duration::from_secs_f64(seconds));
+        } else if frames == 0 && self.idle > STALLED_WAKES {
+            self.eq.fall_for(ANALYSIS_TICK);
+        }
+        self.write_eq();
+    }
+
+    fn write_eq(&self) {
+        for (band, bar) in self.readings.eq.iter().zip(self.eq.bars()) {
+            band.store(bar, Relaxed);
+        }
+        (self.readings.eq_on).store(self.watch_serial != 0, Relaxed);
+    }
+
+    /// The compared slot is measured from now on; made anew only for another rate.
+    fn restart_compare(&mut self) {
+        match &mut self.compare {
+            Some(meter) if meter.rate() == self.sample_rate => meter.restart(),
+            _ if self.compare_serial == 0 => self.compare = None,
+            _ => self.compare = CompareMeter::new(self.sample_rate),
+        }
+        self.compare_unread = 0;
+        self.write_compare();
+    }
+
+    /// Takes what is in the compare ring.
+    fn pump_compare(&mut self) {
+        let Some(reader) = self.reader.as_mut() else {
+            return;
+        };
+        let serial = reader.compare_serial();
+        if serial != self.compare_serial {
+            // What the ring holds is of the slot as it was compared before.
+            reader.read_compare(|_| {});
+            self.compare_serial = serial;
+            self.restart_compare();
+            return;
+        }
+        let Side {
+            reader, compare, ..
+        } = self;
+        let mut fed = 0;
+        if let (Some(reader), Some(meter)) = (reader.as_mut(), compare.as_mut()) {
+            reader.read_compare(|frames| {
+                meter.feed(frames);
+                fed += frames.len();
+            });
+        } else if let Some(reader) = reader.as_mut() {
+            reader.read_compare(|_| {});
+        }
+        self.compare_unread += fed;
+        if self.compare_unread >= (self.sample_rate / 10).max(1) as usize {
+            self.compare_unread = 0;
+            self.write_compare();
+        }
+    }
+
+    fn write_compare(&self) {
+        let louder = self.compare.as_ref().and_then(CompareMeter::louder_db);
+        let word = louder.map_or(0, |db| {
+            compare_word(self.compare_serial, hundredths(Some(db)))
+        });
+        self.readings.compare.store(word, Relaxed);
     }
 
     /// The meters start from silence; made anew only for another rate.
@@ -433,8 +613,10 @@ impl Side {
             loudness.stop_hearing();
             self.write_loudness();
         }
-        let tuner = tuner_word(self.tuner.pump());
+        let tuner = tuner_word(self.tuner.pump(), self.tuner.heard_us());
         self.readings.tuner.store(tuner, Relaxed);
+        self.pump_compare();
+        self.pump_watch(frames);
         frames
     }
 

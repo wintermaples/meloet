@@ -72,7 +72,11 @@ pub(super) struct Shelf {
 fn builtin(instrument: &InstrumentRef) -> Option<InstrumentKind> {
     match instrument {
         InstrumentRef::Builtin(b) => Some(instruments::kind_of(*b)),
-        InstrumentRef::Plugin(_) | InstrumentRef::Sf2(_) => None,
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sf2(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => None,
     }
 }
 
@@ -446,13 +450,15 @@ impl Play {
 
     /// `favorites`: the starred instruments of meloet, a setting. `stars`: the other starred
     /// sounds, and the starred effects. `library`: what the shelf has of SF2 files and
-    /// plugins; `home`: the home folder, shown as "~".
+    /// plugins; `home`: the home folder, shown as "~". `material`: the material chosen
+    /// (round 14 X3).
     pub fn shelf_view(
         &self,
         favorites: Vec<InstrumentKind>,
         stars: (Vec<SoundRef>, Vec<EffectRef>),
         library: &LibraryView,
         home: Option<&Path>,
+        material: Option<meloet_protocol::MaterialPickView>,
     ) -> ShelfView {
         let current = match self.shelf.mode {
             Mode::NewTrack | Mode::InsertEffect(..) | Mode::ReplaceEffect(..) => None,
@@ -518,6 +524,9 @@ impl Play {
                 .map(instruments::kind_of)
                 .collect(),
             picked_favorite: self.picked_favorite(),
+            material,
+            samplers: self.samplers_view(),
+            unadd: Default::default(),
         }
     }
 

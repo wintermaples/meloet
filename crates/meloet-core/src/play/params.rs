@@ -795,7 +795,10 @@ impl Play {
         let values = (self.panel.table.as_ref())
             .filter(|table| !table.changed.is_empty())
             .and_then(|table| Some(table.sent_us? + VALUES_EVERY_US));
-        [values, self.windows_wake_us()].into_iter().flatten().min()
+        [values, self.windows_wake_us(), self.freeze_wake_us()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// The reply of `plugin_params`.
@@ -888,6 +891,9 @@ impl Play {
                 state,
             } => {
                 let (track, states) = self.copy_state_said(ticket, serial, state)?;
+                if self.freeze_states_said(track, &states, effects) {
+                    return None;
+                }
                 return self.make_copy(track, states, effects);
             }
             PluginSaid::State {
@@ -925,7 +931,12 @@ impl Play {
                 let current = plug.is_some_and(|plug| plug.puts == puts);
                 if current {
                     self.visit_goes_on_from(ticket, &state);
-                    self.plugin_changed(ticket, state, PluginChange::Param(param), effects);
+                    // Round 14 N7: the state after a set of the AI link is its step.
+                    let change = PluginChange::Param(param);
+                    match ai {
+                        Some(_) => self.by_ai(|p| p.plugin_changed(ticket, state, change, effects)),
+                        None => self.plugin_changed(ticket, state, change, effects),
+                    }
                 }
                 if let Some(ai) = ai {
                     let now = self.undo_count();

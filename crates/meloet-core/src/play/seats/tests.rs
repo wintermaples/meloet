@@ -1,7 +1,7 @@
 use crate::seen::*;
 use std::collections::{HashMap, HashSet};
 
-use meloet_model::mixer::{move_slot, new_track_sends};
+use meloet_model::mixer::{move_slot, moved_slot, new_track_sends};
 use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::{Bus, Channel, Doc, Gain, Insert, InstrumentRef, Pan, Sends, StripId, TrackId};
 use meloet_protocol::{
@@ -38,6 +38,8 @@ pub(crate) struct Strip {
     pub gain: Gain,
     pub pan: Pan,
     pub sends: Sends,
+    /// The sends taken before the fader.
+    pub pre: meloet_model::SendsPre,
     pub inserts: [Option<(u32, Insert)>; 4],
     /// The slots that are passed by, whatever they hold.
     pub bypassed: [bool; 4],
@@ -48,7 +50,8 @@ impl Default for Strip {
         Strip {
             gain: Gain::UNITY,
             pan: Pan::CENTER,
-            sends: [Gain::SILENT; 2],
+            sends: meloet_model::NO_SENDS,
+            pre: Default::default(),
             inserts: Default::default(),
             bypassed: [false; 4],
         }
@@ -78,10 +81,27 @@ impl Strip {
     }
 }
 
-/// What a strip is to sound like: the song's values under the previews.
+/// What a strip is to sound like: the song's values, what a listen-only state hears in their
+/// place (round 14 M11), and the previews.
 fn wanted(m: &Model, id: StripId, channel: &Channel, sends: Sends, muted: bool) -> StripValues {
     let (mut gain, mut pan, mut sends) = (channel.gain, channel.pan, sends);
     let mut inserts = channel.inserts.clone();
+    let listen = m.play().listen_now();
+    gain = listen.gain(id).unwrap_or(gain);
+    pan = listen.pan(id).unwrap_or(pan);
+    if let StripId::Track(track) = id {
+        for bus in Bus::ALL {
+            sends[bus.index()] = listen.send(track, bus).unwrap_or(sends[bus.index()]);
+        }
+    }
+    for insert in inserts.iter_mut().flatten() {
+        insert.bypassed = listen.bypassed(id, insert.id).unwrap_or(insert.bypassed);
+        for param in 0..insert.values().len() as u32 {
+            if let Some(value) = listen.param(id, insert.id, param) {
+                insert.set(param, value);
+            }
+        }
+    }
     for p in m.play().mix_previews() {
         match *p {
             Preview::Gain(strip, g) if strip == id => gain = g,
@@ -113,14 +133,21 @@ fn wanted(m: &Model, id: StripId, channel: &Channel, sends: Sends, muted: bool) 
 /// What the engine does with the ops, as far as the song can be compared with it.
 pub(crate) struct FakeEngine {
     seats: Vec<Seat>,
-    returns: [Strip; 2],
+    returns: [Strip; meloet_model::MAX_RETURNS],
     master: Strip,
     folders: Vec<Strip>,
+    /// The bus each seat goes to, and the bus each bus goes to (`None`: the master).
+    routes: Vec<Option<usize>>,
+    outs: Vec<Option<usize>>,
     target: Option<usize>,
     silent: Vec<usize>,
     made: u32,
     /// Effects made or put away.
     pub effects_made: u32,
+    /// Round 14 M11: the slot heard in and out (`EngineOp::ListenSlot`, one with a slot).
+    pub listen: Option<EngineOp>,
+    /// Round 14 M10: the gain after the master's inserts (`EngineOp::ListenTrim`).
+    pub trim: Gain,
 }
 
 impl FakeEngine {
@@ -131,10 +158,14 @@ impl FakeEngine {
             returns: Default::default(),
             master: Strip::default(),
             folders: vec![Strip::default(); meloet_engine::FOLDER_BUSES],
+            routes: vec![None; MAX_TRACKS + 1],
+            outs: vec![None; meloet_engine::FOLDER_BUSES],
             target: Some(0),
             silent: Vec::new(),
             made: 0,
             effects_made: 0,
+            listen: None,
+            trim: Gain::UNITY,
         };
         for op in m.engine_seats() {
             engine.op(op);
@@ -185,7 +216,11 @@ impl FakeEngine {
                     self.target = Some(to);
                 }
             }
-            EngineOp::ClearSeat { seat } => self.seats[seat] = Seat::default(),
+            EngineOp::ClearSeat { seat } => {
+                self.seats[seat] = Seat::default();
+                self.routes[seat] = None;
+                self.forget_listen(StripSeat::Track(seat));
+            }
             EngineOp::PlayTarget { seat } => self.target = seat,
             EngineOp::Sequence { track, events } => self.seats[track].events = Some(events),
             EngineOp::SilentTracks { tracks } => self.silent = tracks,
@@ -194,9 +229,10 @@ impl FakeEngine {
                 assert_ne!((strip.gain, strip.pan), (gain, pan), "told what it has");
                 (strip.gain, strip.pan) = (gain, pan);
             }
-            EngineOp::Sends { seat, sends } => {
-                assert_ne!(self.seats[seat].strip.sends, sends, "told what it has");
-                self.seats[seat].strip.sends = sends;
+            EngineOp::Sends { seat, sends, pre } => {
+                let strip = &mut self.seats[seat].strip;
+                assert_ne!((strip.sends, strip.pre), (sends, pre), "told what it has");
+                (strip.sends, strip.pre) = (sends, pre);
             }
             EngineOp::Insert {
                 strip,
@@ -238,13 +274,57 @@ impl FakeEngine {
             }
             EngineOp::MoveInsert { strip, from, to } => {
                 assert_ne!(from, to, "moved to where it is");
+                if let Some(EngineOp::ListenSlot {
+                    at: Some((s, slot)),
+                    ..
+                }) = self.listen.as_mut()
+                    && *s == strip
+                {
+                    *slot = moved_slot(*slot, from, to);
+                }
                 let strip = self.strip_mut(strip);
                 move_slot(&mut strip.inserts, from, to);
                 move_slot(&mut strip.bypassed, from, to);
             }
-            EngineOp::ClearFolder { folder } => self.folders[folder] = Strip::default(),
+            EngineOp::ClearFolder { folder } => {
+                self.folders[folder] = Strip::default();
+                self.outs[folder] = None;
+                self.forget_listen(StripSeat::Folder(folder));
+            }
+            EngineOp::ListenSlot { at, .. } => {
+                assert!(
+                    at.is_some() || self.listen.is_some(),
+                    "told none is heard in and out"
+                );
+                assert_ne!(self.listen.as_ref(), Some(&op), "told what it has");
+                self.listen = at.is_some().then_some(op);
+            }
+            EngineOp::ListenTrim { gain } => {
+                assert_ne!(self.trim, gain, "told what it has");
+                self.trim = gain;
+            }
+            EngineOp::TrackFolder { seat, folder } => {
+                assert_ne!(self.routes[seat], folder, "told what it has");
+                self.routes[seat] = folder;
+            }
+            EngineOp::FolderOut { folder, to } => {
+                assert_ne!(self.outs[folder], to, "told what it has");
+                // The engine does not take a way that brings a bus its own sound back.
+                let mut at = to;
+                while let Some(bus) = at {
+                    assert_ne!(bus, folder, "a ring of buses");
+                    at = self.outs[bus];
+                }
+                self.outs[folder] = to;
+            }
             _ => {}
         }
+    }
+
+    fn forget_listen(&mut self, strip: StripSeat) {
+        self.listen.take_if(
+            |op| matches!(op, EngineOp::ListenSlot { at: Some((s, _)), .. } if *s == strip),
+        );
     }
 
     fn strip_mut(&mut self, strip: StripSeat) -> &mut Strip {
@@ -312,20 +392,85 @@ impl FakeEngine {
                 t.id.0
             );
         }
-        let none = [Gain::SILENT; 2];
+        let none = meloet_model::NO_SENDS;
+        // A return the song does not have is a new strip.
+        let no_return = meloet_model::Return {
+            channel: Channel::default(),
+            muted: false,
+        };
         for bus in Bus::ALL {
-            let r = &doc.returns[bus.index()];
+            let r = doc.returns.get(bus).map_or(&no_return, |r| &**r);
             assert_eq!(
                 self.returns[bus.index()].values(),
                 wanted(m, StripId::Return(bus), &r.channel, none, r.muted),
                 "{ctx}: return {bus:?}"
             );
         }
+        self.check_routing(m, ctx);
+        self.check_trim(m, ctx);
         assert_eq!(
             self.master.values(),
             wanted(m, StripId::Master, &doc.master, none, false),
             "{ctx}: the master"
         );
+    }
+
+    /// The gain after the master's inserts is the one the listen-only state has.
+    fn check_trim(&self, m: &Model, ctx: &str) {
+        let trim = m.play().listen_now().trim.unwrap_or(Gain::UNITY);
+        assert_eq!(
+            self.trim, trim,
+            "{ctx}: the gain after the master's inserts"
+        );
+    }
+
+    /// Every send is taken where the song says, every track goes to the bus the song says,
+    /// and every bus too.
+    fn check_routing(&self, m: &Model, ctx: &str) {
+        let p = m.play();
+        let doc = &p.song().doc;
+        let bus_of = |to: Option<meloet_model::OutTo>| match to {
+            Some(meloet_model::OutTo::Folder(id)) => p.mix_told.folder_seat(id),
+            _ => None,
+        };
+        for (t, seat) in doc.tracks.iter().zip(p.track_seats()) {
+            let Some(seat) = seat else {
+                continue;
+            };
+            let listen = p.listen_now();
+            let mut pre = t.sends_pre;
+            for bus in Bus::ALL {
+                pre[bus.index()] = listen.send_pre(t.id, bus).unwrap_or(pre[bus.index()]);
+            }
+            assert_eq!(
+                self.seats[seat].strip.pre, pre,
+                "{ctx}: the sends before the fader of track {}",
+                t.id.0
+            );
+            assert_eq!(
+                self.routes[seat],
+                bus_of(meloet_model::mixer::track_output(doc, t.id)),
+                "{ctx}: where track {} goes",
+                t.id.0
+            );
+        }
+        let mut used = Vec::new();
+        for f in &doc.folders {
+            let seat = p.mix_told.folder_seat(f.id).expect("a folder has a bus");
+            used.push(seat);
+            assert_eq!(
+                self.outs[seat],
+                bus_of(meloet_model::mixer::folder_output(doc, f.id)),
+                "{ctx}: where the bus of folder {} goes",
+                f.id.0
+            );
+        }
+        for (seat, out) in self.outs.iter().enumerate() {
+            assert!(
+                used.contains(&seat) || out.is_none(),
+                "{ctx}: bus {seat} is new"
+            );
+        }
     }
 
     /// The engine has what the song and the shelf say, and nothing else.
@@ -374,15 +519,22 @@ impl FakeEngine {
                 t.id.0
             );
         }
-        let none = [Gain::SILENT; 2];
+        let none = meloet_model::NO_SENDS;
+        // A return the song does not have is a new strip.
+        let no_return = meloet_model::Return {
+            channel: Channel::default(),
+            muted: false,
+        };
         for bus in Bus::ALL {
-            let r = &doc.returns[bus.index()];
+            let r = doc.returns.get(bus).map_or(&no_return, |r| &**r);
             assert_eq!(
                 self.returns[bus.index()].values(),
                 wanted(m, StripId::Return(bus), &r.channel, none, r.muted),
                 "{ctx}: return {bus:?}"
             );
         }
+        self.check_routing(m, ctx);
+        self.check_trim(m, ctx);
         assert_eq!(
             self.master.values(),
             wanted(m, StripId::Master, &doc.master, none, false),
@@ -911,7 +1063,7 @@ fn a_song_takes_no_more_tracks_than_the_engine_has_seats() {
     assert_eq!(seats, (0..MAX_TRACKS).map(Some).collect::<Vec<_>>());
     let steps = m.view().song.undo_count;
 
-    // The 65th: the row is still auditioned, and nothing is added or said.
+    // One too many: the row is still auditioned, and nothing is added or said.
     add(m, &mut engine);
     engine.check(m, "one too many");
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);

@@ -176,6 +176,10 @@ impl Play {
                 let names = self.instrument_key_names(id);
                 plugin_keys(sound.clone(), names.as_deref().unwrap_or_default(), drums)
             }
+            InstrumentRef::Sampler(sampler) => sampler_keys(sampler),
+            InstrumentRef::Sfz(sfz) => sfz_keys(sfz, catalog),
+            // An outside device names no key to meloet.
+            InstrumentRef::Outside(_) => map_of(sound.clone(), false),
         };
         Ok(map)
     }
@@ -220,6 +224,30 @@ impl Play {
     }
 }
 
+/// A sound of the song's audio: every key, or a slice on each key from C1 up, unnamed
+/// (round 14, E4).
+fn sampler_keys(sampler: &Arc<meloet_model::SamplerRef>) -> AiKeyMap {
+    let rows = sampler.drum_rows();
+    let mut map = map_of(InstrumentRef::Sampler(sampler.clone()), rows.is_some());
+    match rows {
+        Some(mut keys) => {
+            keys.sort_unstable();
+            map.range = range_of(&keys);
+            map.keys = (keys.into_iter())
+                .map(|key| AiKey {
+                    key,
+                    name: None,
+                    id: None,
+                    sounds: Some(true),
+                    source: AiKeySource::None,
+                })
+                .collect();
+        }
+        None => map.range = Some((0, 127)),
+    }
+    map
+}
+
 fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> AiKeyMap {
     let kit = preset.family() == GmFamily::DrumKit;
     let mut map = map_of(InstrumentRef::Sf2(preset.clone()), kit);
@@ -237,6 +265,20 @@ fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> AiKeyMap {
             map.range = range_of(&listed.keys);
         }
         Some(_) => {}
+    }
+    map
+}
+
+/// An SFZ file (round 14, X6): a kit's keys named after General MIDI, as an SF2 kit's before
+/// its file is read; the range of its regions.
+fn sfz_keys(sfz: &Arc<meloet_model::SfzRef>, catalog: &Catalog) -> AiKeyMap {
+    let mut map = map_of(InstrumentRef::Sfz(sfz.clone()), sfz.kit);
+    let keys = catalog.sfz(&sfz.file).map(|info| info.keys.clone());
+    if sfz.kit {
+        guess(&mut map, keys.as_deref());
+    }
+    if let Some(keys) = &keys {
+        map.range = range_of(keys);
     }
     map
 }
@@ -276,7 +318,10 @@ pub(crate) fn heard(answer: AiAnswer, sounds: &Library, sf2: &Sf2Store) -> AiAns
             }
         }
         InstrumentRef::Sf2(preset) => map.sf2_path = sf2.path_of(&preset.file),
-        InstrumentRef::Plugin(_) => {}
+        InstrumentRef::Plugin(_)
+        | InstrumentRef::Sampler(_)
+        | InstrumentRef::Sfz(_)
+        | InstrumentRef::Outside(_) => {}
     }
     AiAnswer::KeyNames(map)
 }

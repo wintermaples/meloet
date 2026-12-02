@@ -175,6 +175,8 @@ fn a_new_song() {
             renaming: None,
             open: false,
             lyrics: vec![],
+            chords: Default::default(),
+            sections: Default::default(),
         }
     );
     assert_eq!(song.play_target, Some(1));
@@ -195,8 +197,10 @@ fn a_new_song() {
             key_names: None,
             gain_db: Some(0.0),
             pan: 0,
-            sends: [Some(-15.0), None],
-            send_defaults: [Some(-15.0), None],
+            sends: [Some(-15.0), None, None, None, None, None, None, None],
+            send_defaults: [Some(-15.0), None, None, None, None, None, None, None],
+            sends_pre: [false; 8],
+            output: meloet_protocol::OutputRef::Master,
             slots: [const { None }; 4],
             muted: false,
             soloed: false,
@@ -205,6 +209,20 @@ fn a_new_song() {
             arp: Default::default(),
             monitor_effects: None,
             voice: None,
+            keys_in: Some(meloet_protocol::KeysInView {
+                armed: true,
+                by_hand: false,
+                from: None,
+                from_name: None,
+                from_ready: true,
+            }),
+            freeze: Some(meloet_protocol::FreezeView {
+                state: meloet_protocol::FreezeState::Off,
+                percent: None,
+                stand_in: None,
+                blocked: Some(meloet_protocol::FreezeBlocked::Nothing),
+                packed: false,
+            }),
         }]
     );
     assert!(state.library.pack_missing);
@@ -219,7 +237,12 @@ fn a_new_song() {
     let first_slot = |id, kind| [Some(InsertView::builtin(id, kind)), None, None, None];
     assert_eq!(
         song.returns,
-        [(1, EffectKind::Reverb), (2, EffectKind::Delay)].map(|(id, kind)| ReturnView {
+        [
+            (meloet_protocol::SendBus::A, 1, EffectKind::Reverb),
+            (meloet_protocol::SendBus::B, 2, EffectKind::Delay)
+        ]
+        .map(|(bus, id, kind)| ReturnView {
+            bus,
             gain_db: Some(0.0),
             pan: 0,
             muted: false,
@@ -1248,6 +1271,16 @@ fn the_scale_comes_from_the_settings() {
     );
 }
 
+#[test]
+fn the_render_threads_are_kept_when_the_settings_are_saved() {
+    let threads = crate::render_threads::RenderThreads::Count(3);
+    let m = Model::new(Settings {
+        render_threads: threads,
+        ..Settings::default()
+    });
+    assert_eq!(m.settings().render_threads, threads);
+}
+
 fn viewport(m: &mut Model, width: f32, height: f32) -> Vec<Effect> {
     cmd(m, Command::SetViewport { width, height })
 }
@@ -1810,6 +1843,9 @@ fn the_shelf_starts_closed_with_the_two_favorites_and_a_star_is_a_setting() {
             missing: vec![],
             not_yet: vec![],
             picked_favorite: None,
+            material: None,
+            samplers: Vec::new(),
+            unadd: Default::default(),
         }
     );
     let star = |m: &mut Model, instrument| {

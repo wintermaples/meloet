@@ -22,8 +22,9 @@ use meloet_model::{
     TrackId, knob_usable,
 };
 use meloet_protocol::{
-    AutoSelection, AutoTarget, AutomationView, LaneHome, LaneName, LanePoint, LanePoints, LaneRef,
-    LaneView, SendBus, StatusMessage, TransportState, WritingLane,
+    AutoCurve, AutoSelection, AutoShape, AutoTarget, AutomationView, CurveKind, LaneCurve,
+    LaneHome, LaneName, LanePoint, LanePoints, LaneRef, LaneView, StatusMessage, TransportState,
+    WritingLane,
 };
 
 use super::mixer::effect_kind;
@@ -73,7 +74,7 @@ struct Writing {
 
 impl Writing {
     fn add(&mut self, lap: u32, tick: u64, value: f32) {
-        let point = AutoPoint { tick, value };
+        let point = AutoPoint::new(tick, value);
         match self.passes.last_mut() {
             Some((l, points)) if *l == lap => points.push(point),
             _ => self.passes.push((lap, vec![point])),
@@ -157,10 +158,7 @@ pub(super) fn model_target(target: AutoTarget) -> ModelTarget {
     match target {
         AutoTarget::Volume => ModelTarget::Volume,
         AutoTarget::Pan => ModelTarget::Pan,
-        AutoTarget::Send { bus } => ModelTarget::Send(match bus {
-            SendBus::A => Bus::A,
-            SendBus::B => Bus::B,
-        }),
+        AutoTarget::Send { bus } => ModelTarget::Send(super::mixer::bus_of(bus)),
         AutoTarget::Mute => ModelTarget::Mute,
         AutoTarget::Instrument { param } => ModelTarget::Instrument { param },
         AutoTarget::Insert { insert, param } => ModelTarget::Insert {
@@ -175,10 +173,7 @@ pub(super) fn protocol_target(target: ModelTarget) -> AutoTarget {
         ModelTarget::Volume => AutoTarget::Volume,
         ModelTarget::Pan => AutoTarget::Pan,
         ModelTarget::Send(bus) => AutoTarget::Send {
-            bus: match bus {
-                Bus::A => SendBus::A,
-                Bus::B => SendBus::B,
-            },
+            bus: super::mixer::send_bus(bus),
         },
         ModelTarget::Mute => AutoTarget::Mute,
         ModelTarget::Instrument { param } => AutoTarget::Instrument { param },
@@ -214,10 +209,14 @@ impl Play {
     }
 
     fn can_write(&self) -> bool {
-        matches!(
-            self.state,
-            TransportState::Playing | TransportState::Recording
-        )
+        // Another order of the sections heard (round 14 K1) is not the song: nothing of
+        // it is written.
+        !self.hears_sections()
+            && !self.hears_proposal()
+            && matches!(
+                self.state,
+                TransportState::Playing | TransportState::Recording
+            )
     }
 
     fn armed(&self, key: LaneKey) -> bool {
@@ -364,10 +363,7 @@ impl Play {
             ModelTarget::Volume => LaneName::Volume,
             ModelTarget::Pan => LaneName::Pan,
             ModelTarget::Send(bus) => LaneName::Send {
-                bus: match bus {
-                    Bus::A => SendBus::A,
-                    Bus::B => SendBus::B,
-                },
+                bus: super::mixer::send_bus(bus),
             },
             ModelTarget::Mute => LaneName::Mute,
             ModelTarget::Instrument { param } => match &t.instrument {
@@ -626,6 +622,82 @@ impl Play {
         if let Ok((e, id)) = auto::delete_points(self.doc(), LaneId(lane), &picked) {
             self.apply_points(e, id, Vec::new(), effects);
         }
+    }
+
+    /// `SetAutoCurve` (docs/architecture.md 27-4). The points selected stay so: the line
+    /// changes and no point's place in the lane.
+    pub fn set_auto_curve(
+        &mut self,
+        lane: u32,
+        point: u32,
+        curve: AutoCurve,
+        effects: &mut Vec<Effect>,
+    ) {
+        let kind = match curve.kind {
+            CurveKind::Bend => meloet_model::CurveKind::Bend,
+            CurveKind::S => meloet_model::CurveKind::S,
+        };
+        let curve = meloet_model::Curve::new(kind, curve.amount);
+        if let Ok((e, id)) = auto::set_curve(self.doc(), LaneId(lane), point as usize, curve) {
+            let selected = self.selected_on(LaneId(lane));
+            self.apply_points(e, id, selected, effects);
+        }
+    }
+
+    /// `InsertAutoShape`: the shape's points are selected.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_auto_shape(
+        &mut self,
+        lane: u32,
+        shape: AutoShape,
+        (start, end): (u64, u64),
+        rate: u64,
+        values: (f32, f32),
+        effects: &mut Vec<Effect>,
+    ) {
+        let Some((home, l)) = self.doc().lane(LaneId(lane)) else {
+            return;
+        };
+        let flat = self.hand_place((home, l.target));
+        let shape = match shape {
+            AutoShape::Wave => meloet_model::Shape::Wave,
+            AutoShape::Saw => meloet_model::Shape::Saw,
+            AutoShape::Stairs => meloet_model::Shape::Stairs,
+            AutoShape::Ramp => meloet_model::Shape::Ramp,
+        };
+        let lane = LaneId(lane);
+        if let Ok((e, id, at)) =
+            auto::insert_shape(self.doc(), lane, shape, start, end, rate, values, flat)
+        {
+            let at = at.into_iter().map(|i| i as u32).collect();
+            self.apply_points(e, id, at, effects);
+        }
+    }
+
+    /// `ScaleAutoPoints`: the points scaled stay selected.
+    pub fn scale_auto_points(
+        &mut self,
+        lane: u32,
+        points: &[u32],
+        pivot: f32,
+        factor: f32,
+        effects: &mut Vec<Effect>,
+    ) {
+        let picked: Vec<usize> = points.iter().map(|&i| i as usize).collect();
+        if let Ok((e, id)) = auto::scale_points(self.doc(), LaneId(lane), &picked, pivot, factor) {
+            let mut at = points.to_vec();
+            at.sort_unstable();
+            at.dedup();
+            self.apply_points(e, id, at, effects);
+        }
+    }
+
+    /// The points selected on `lane`; none when the selection is another lane's.
+    fn selected_on(&self, lane: LaneId) -> Vec<u32> {
+        (self.auto.selected.as_ref())
+            .filter(|sel| sel.lane == lane)
+            .map(|sel| sel.points.clone())
+            .unwrap_or_default()
     }
 
     /// A step on points, which leaves `selected` of the lane's new points selected.
@@ -1197,6 +1269,13 @@ impl Play {
                 .map(|p| LanePoint {
                     tick: p.tick,
                     value: p.value,
+                    curve: LaneCurve {
+                        kind: match p.curve.kind() {
+                            meloet_model::CurveKind::Bend => CurveKind::Bend,
+                            meloet_model::CurveKind::S => CurveKind::S,
+                        },
+                        steps: p.curve.steps(),
+                    },
                 })
                 .collect(),
         };

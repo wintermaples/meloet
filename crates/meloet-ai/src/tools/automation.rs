@@ -28,6 +28,13 @@ pub enum TargetKind {
     /// A parameter of an insert effect (`slot`, and `param`: a built-in effect's index or a
     /// plugin's id).
     Insert,
+    // Round 14 M1: the sends to the returns a song has beside A and B.
+    SendC,
+    SendD,
+    SendE,
+    SendF,
+    SendG,
+    SendH,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
@@ -118,7 +125,7 @@ pub struct TrackArgs {
 }
 
 /// The track's id and the target, as the song and as the screen name it.
-fn target_of(
+pub(super) fn target_of(
     read: &AiSong,
     track: TrackRef,
     kind: TargetKind,
@@ -141,6 +148,27 @@ fn target_of(
             ScreenTarget::Send { bus: SendBus::B },
         ),
         TargetKind::Mute => (id.0, AutoTarget::Mute, ScreenTarget::Mute),
+        TargetKind::SendC
+        | TargetKind::SendD
+        | TargetKind::SendE
+        | TargetKind::SendF
+        | TargetKind::SendG
+        | TargetKind::SendH => {
+            let at = kind as usize - TargetKind::SendC as usize + 2;
+            let bus = Bus::from_index(at).expect("c to h are returns");
+            if !read.song.doc.returns.has(bus) {
+                return Err(failed(format!(
+                    "the song has no return {}; get_mixer lists its returns",
+                    bus.letter()
+                )));
+            }
+            let send = super::mixer::send_bus(bus);
+            (
+                id.0,
+                AutoTarget::Send(bus),
+                ScreenTarget::Send { bus: send },
+            )
+        }
         TargetKind::Instrument => {
             let param = need(param)?;
             (
@@ -189,8 +217,9 @@ fn target_value(track: &meloet_model::Track, target: AutoTarget) -> Value {
     match target {
         AutoTarget::Volume => json!({ "target": "volume" }),
         AutoTarget::Pan => json!({ "target": "pan" }),
-        AutoTarget::Send(Bus::A) => json!({ "target": "send_a" }),
-        AutoTarget::Send(Bus::B) => json!({ "target": "send_b" }),
+        AutoTarget::Send(bus) => {
+            json!({ "target": format!("send_{}", bus.letter().to_ascii_lowercase()) })
+        }
         AutoTarget::Mute => json!({ "target": "mute" }),
         AutoTarget::Instrument { param } => json!({ "target": "instrument", "param": param }),
         AutoTarget::Insert { insert, param } => {
@@ -226,8 +255,14 @@ impl Tools {
             .map(|lane| {
                 let points: Vec<Value> = (lane.points.iter().enumerate().skip(first).take(max))
                     .map(|(i, p)| {
-                        json!({ "index": i, "tick": p.tick, "at": song::at(&map, p.tick),
-                            "value": p.value, "means": shown(track, lane.target, p.value) })
+                        let mut point = json!({ "index": i, "tick": p.tick,
+                            "at": song::at(&map, p.tick), "value": p.value,
+                            "means": shown(track, lane.target, p.value) });
+                        // Round 14 E2: how the line goes on to the next point.
+                        if !p.curve.is_line() {
+                            point["curve"] = super::curves::curve_value(p.curve);
+                        }
+                        point
                     })
                     .collect();
                 let mut v = target_value(track, lane.target);
@@ -312,10 +347,7 @@ impl Tools {
                 return Ok(failed("a value is 0 to 1"));
             }
             let tick = check!(at_or_tick(&map, p.at.as_deref(), p.tick));
-            points.push(AutoPoint {
-                tick,
-                value: p.value,
-            });
+            points.push(AutoPoint::new(tick, p.value));
         }
         Ok(self
             .write(AiAsk::WriteAutomation {

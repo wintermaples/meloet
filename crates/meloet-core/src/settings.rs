@@ -65,6 +65,35 @@ pub struct Settings {
     pub tuner: bool,
     /// The sizes chosen by dragging borders (user:2026-11-29; `Command::SetBandSizes`).
     pub panes: crate::layout::PaneSizes,
+    /// 「表示 ▸ コードの帯」 (round 14, E7; `Command::SetChordsLane`).
+    pub chords_lane: bool,
+    /// The keys set in 「キーの一覧」 (round 14, F2; `Command::SetShortcut`).
+    pub shortcuts: crate::shortcuts::Shortcuts,
+    /// The materials of the shelf (round 14, X3).
+    pub materials: MaterialSettings,
+    /// 「スペクトル」 of the drawn EQ (round 14, M5; `Command::SetEqSpectrum`).
+    pub eq_spectrum: bool,
+    /// Where the MIDI clock goes (round 14, X2; `Command::SetMidiClock`).
+    pub midi_clock: Option<MidiClockSetting>,
+    /// The threads that render the tracks (B-105; only in the file, not on the screen).
+    pub render_threads: crate::render_threads::RenderThreads,
+}
+
+/// The port of the PC's MIDI the clock goes to, by its id, and its name when it was chosen
+/// (shown while it is not plugged in).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MidiClockSetting {
+    pub port: String,
+    pub name: String,
+}
+
+/// The folders of the shelf's materials, in the order they were added, and the starred
+/// files, each by its place on this PC (round 14, X3). Both go into the settings file, as
+/// the places to look for plugins in do.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MaterialSettings {
+    pub folders: Vec<PathBuf>,
+    pub stars: Vec<PathBuf>,
 }
 
 /// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
@@ -228,6 +257,12 @@ impl Default for Settings {
             pack_fetch: false,
             tuner: false,
             panes: crate::layout::PaneSizes::default(),
+            chords_lane: false,
+            shortcuts: crate::shortcuts::Shortcuts::default(),
+            materials: MaterialSettings::default(),
+            eq_spectrum: true,
+            midi_clock: None,
+            render_threads: Default::default(),
         }
     }
 }
@@ -318,6 +353,37 @@ struct OnDisk {
     tuner: bool,
     #[serde(default, skip_serializing_if = "crate::layout::PaneSizes::is_empty")]
     pane_sizes: crate::layout::PaneSizes,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    chords_lane: bool,
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    shortcuts: serde_json::Map<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    material_folders: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    material_stars: Vec<PathBuf>,
+    /// Missing: on. Written only when off.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    eq_spectrum: bool,
+    // round 14 X6
+    /// The starred SFZ files, by their file names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    favorite_sfz: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    midi_clock_port: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    midi_clock_name: Option<String>,
+    /// `"off"` or a number of threads; missing, or something else: auto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    render_threads: Option<serde_json::Value>,
+}
+
+fn is_true(on: &bool) -> bool {
+    *on
+}
+
+/// Each place once, only those written out from the root.
+fn places_once(places: Vec<PathBuf>) -> Vec<PathBuf> {
+    once(places.into_iter().filter(|p| p.is_absolute()))
 }
 
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
@@ -362,6 +428,7 @@ fn shelf_from_disk(disk: &mut OnDisk) -> ShelfSettings {
         program: s.program,
     });
     let plugins = std::mem::take(&mut disk.favorite_plugins).into_iter();
+    let sfz = std::mem::take(&mut disk.favorite_sfz).into_iter();
     let effects = match disk.favorite_effects.take() {
         // Names this meloet does not know are left out.
         Some(names) => (names.iter())
@@ -372,7 +439,10 @@ fn shelf_from_disk(disk: &mut OnDisk) -> ShelfSettings {
     };
     let plugin_effects = std::mem::take(&mut disk.favorite_plugin_effects).into_iter();
     ShelfSettings {
-        favorite_sounds: once(sf2.chain(plugins.map(|key| SoundRef::Plugin { key }))),
+        favorite_sounds: once(
+            (sf2.chain(plugins.map(|key| SoundRef::Plugin { key })))
+                .chain(sfz.map(|file| SoundRef::Sfz { file })),
+        ),
         favorite_effects: once(
             (effects
                 .into_iter()
@@ -508,6 +578,22 @@ fn from_disk(mut disk: OnDisk) -> Settings {
         pack_fetch: disk.pack_fetch,
         tuner: disk.tuner,
         panes: disk.pane_sizes.usable(),
+        chords_lane: disk.chords_lane,
+        shortcuts: crate::shortcuts::Shortcuts::from_disk(std::mem::take(&mut disk.shortcuts)),
+        materials: MaterialSettings {
+            folders: places_once(std::mem::take(&mut disk.material_folders)),
+            stars: places_once(std::mem::take(&mut disk.material_stars)),
+        },
+        eq_spectrum: disk.eq_spectrum,
+        render_threads: (disk.render_threads.as_ref())
+            .map(crate::render_threads::RenderThreads::from_disk)
+            .unwrap_or_default(),
+        midi_clock: (disk.midi_clock_port)
+            .filter(|port| !port.is_empty())
+            .map(|port| MidiClockSetting {
+                name: disk.midi_clock_name.unwrap_or_else(|| port.clone()),
+                port,
+            }),
         fixed_velocity: if (1..=127).contains(&disk.fixed_velocity) {
             disk.fixed_velocity
         } else {
@@ -641,6 +727,20 @@ fn to_disk(settings: &Settings) -> OnDisk {
         pack_fetch: settings.pack_fetch,
         tuner: settings.tuner,
         pane_sizes: settings.panes,
+        chords_lane: settings.chords_lane,
+        shortcuts: settings.shortcuts.to_disk(),
+        material_folders: settings.materials.folders.clone(),
+        material_stars: settings.materials.stars.clone(),
+        eq_spectrum: settings.eq_spectrum,
+        favorite_sfz: (shelf.favorite_sounds.iter())
+            .filter_map(|s| match s {
+                SoundRef::Sfz { file } => Some(file.clone()),
+                _ => None,
+            })
+            .collect(),
+        midi_clock_port: settings.midi_clock.as_ref().map(|c| c.port.clone()),
+        midi_clock_name: settings.midi_clock.as_ref().map(|c| c.name.clone()),
+        render_threads: settings.render_threads.to_disk(),
     }
 }
 
@@ -783,6 +883,23 @@ mod tests {
                 history: Some(300.5),
                 right: Some(480.0),
             },
+            chords_lane: true,
+            shortcuts: {
+                let mut keys = crate::shortcuts::Shortcuts::default();
+                keys.set("menu.mixer", Some("Shift+M"));
+                keys.set("menu.importMidi", Some("Mod+Shift+I"));
+                keys
+            },
+            materials: MaterialSettings {
+                folders: vec!["/home/me/音の素材".into(), "/media/loops".into()],
+                stars: vec!["/media/loops/kick 120bpm.wav".into()],
+            },
+            eq_spectrum: false,
+            midi_clock: Some(MidiClockSetting {
+                port: "TR-8S:TR-8S MIDI 1".into(),
+                name: "TR-8S".into(),
+            }),
+            render_threads: crate::render_threads::RenderThreads::Count(3),
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -871,6 +988,12 @@ mod tests {
                 pack_fetch: false,
                 tuner: false,
                 panes: crate::layout::PaneSizes::default(),
+                chords_lane: false,
+                shortcuts: crate::shortcuts::Shortcuts::default(),
+                materials: MaterialSettings::default(),
+                eq_spectrum: true,
+                midi_clock: None,
+                render_threads: crate::render_threads::RenderThreads::Auto,
             }
         );
     }
@@ -983,6 +1106,69 @@ mod tests {
             save(&dir, &settings).unwrap();
             assert_eq!(load(&dir), settings);
         }
+    }
+
+    /// B-105: missing is auto and auto is not written; `"off"` and numbers read back.
+    #[test]
+    fn the_render_threads_read_back() {
+        use crate::render_threads::RenderThreads;
+        let dir = temp_dir("threads");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version":1,"output":null,"scale":125}"#,
+        )
+        .unwrap();
+        assert_eq!(load(&dir).render_threads, RenderThreads::Auto);
+        for (setting, written) in [
+            (RenderThreads::Auto, None),
+            (RenderThreads::Off, Some(serde_json::json!("off"))),
+            (RenderThreads::Count(4), Some(serde_json::json!(4))),
+        ] {
+            let settings = Settings {
+                render_threads: setting,
+                ..Settings::default()
+            };
+            save(&dir, &settings).unwrap();
+            assert_eq!(load(&dir), settings);
+            let json: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(json.get("render_threads").cloned(), written);
+        }
+        for (text, setting) in [
+            (r#""auto""#, RenderThreads::Auto),
+            (r#""many""#, RenderThreads::Auto),
+            ("12", RenderThreads::Count(8)),
+            ("0", RenderThreads::Count(1)),
+            ("[2]", RenderThreads::Auto),
+        ] {
+            std::fs::write(
+                dir.join("settings.json"),
+                format!(r#"{{"version":1,"output":null,"scale":125,"render_threads":{text}}}"#),
+            )
+            .unwrap();
+            let read = load(&dir);
+            assert_eq!(read.render_threads, setting, "{text}");
+            assert_eq!(read.scale, 125, "the other fields are kept");
+        }
+    }
+
+    /// Round 14 E7: missing, the lane is off.
+    #[test]
+    fn the_chords_lane_setting_reads_back() {
+        let dir = temp_dir("chords");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version":1,"output":null,"scale":100}"#,
+        )
+        .unwrap();
+        assert!(!load(&dir).chords_lane);
+        let settings = Settings {
+            chords_lane: true,
+            ..Settings::default()
+        };
+        save(&dir, &settings).unwrap();
+        assert_eq!(load(&dir), settings);
     }
 
     #[test]

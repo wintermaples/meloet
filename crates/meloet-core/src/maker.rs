@@ -502,6 +502,17 @@ fn render_plan(
     };
     let p = |j: u64| plan.file_frame_at(j);
     let made = match (plan.voice_frame(), plan.fixes.is_empty(), plan.tuning()) {
+        _ if plan.voice_then_warp() => render_voice_warped(
+            plan,
+            channels,
+            read,
+            &mut write,
+            |percent| {
+                (wrote.borrow_mut())();
+                progress(percent);
+            },
+            cancel,
+        ),
         (Some(file_frame), _, tune) => render_voice(
             channels,
             plan.frames,
@@ -578,6 +589,70 @@ fn render_plan(
             Err(e.to_string().into())
         }
     }
+}
+
+/// A plan of [`MadePlan::voice_then_warp`]: the voice's own engine makes the pitch of the
+/// part of the file the clip sounds (and a second on each side, for the stretcher's reach),
+/// at the file's own speed and held in memory; then the stretcher makes the clip from that,
+/// with the warp and no transpose. So the notes are the ones the voice's engine makes, and
+/// only the time is the stretcher's.
+fn render_voice_warped(
+    plan: &MadePlan,
+    channels: usize,
+    read: impl FnMut(i64, &mut [&mut [f32]]) -> io::Result<()>,
+    write: impl FnMut(&[&[f32]]) -> io::Result<()>,
+    mut progress: impl FnMut(u8),
+    cancel: &AtomicBool,
+) -> Result<(), RenderError<io::Error>> {
+    let pad = i64::from(plan.sample_rate);
+    let from = plan.file_frame_at(0).floor() as i64 - pad;
+    let to = plan.file_frame_at(plan.frames).ceil() as i64 + pad;
+    let frames = u64::try_from(to - from).unwrap_or(0);
+    let mut voice: Vec<Vec<f32>> = vec![Vec::with_capacity(frames as usize); channels];
+    render_voice(
+        channels,
+        frames,
+        from,
+        plan.sample_rate,
+        &plan.fixes,
+        plan.tuning().as_ref(),
+        plan.semitones,
+        read,
+        |piece: &[&[f32]]| -> io::Result<()> {
+            for (kept, new) in voice.iter_mut().zip(piece) {
+                kept.extend_from_slice(new);
+            }
+            Ok(())
+        },
+        |percent| progress(percent / 2),
+        cancel,
+    )?;
+    let mut stretcher = plan
+        .plain_stretcher(channels)
+        .map_err(RenderError::Stretch)?;
+    // Frame `k` of `voice` is frame `from + k` of the file; the stretcher is told places in
+    // `voice`.
+    let read_voice = |start: i64, into: &mut [&mut [f32]]| -> io::Result<()> {
+        for (kept, out) in voice.iter().zip(into.iter_mut()) {
+            for (i, v) in out.iter_mut().enumerate() {
+                let at = start + i as i64;
+                *v = (usize::try_from(at).ok())
+                    .and_then(|at| kept.get(at))
+                    .copied()
+                    .unwrap_or(0.0);
+            }
+        }
+        Ok(())
+    };
+    render(
+        &mut stretcher,
+        plan.frames,
+        |j| plan.file_frame_at(j) - from as f64,
+        read_voice,
+        write,
+        |percent| progress(50 + percent / 2),
+        cancel,
+    )
 }
 
 /// Makes the audio of `plan` on the calling thread, for an export whose song the maker's

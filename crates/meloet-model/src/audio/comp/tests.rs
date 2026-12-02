@@ -46,6 +46,7 @@ fn song() -> Doc {
                 points: Vec::new(),
             }),
             fixes: Vec::new(),
+            warp: Vec::new(),
         }),
         offset: 0,
     };
@@ -64,6 +65,7 @@ fn song() -> Doc {
         },
         active: 2,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     let keys = Track::clone(&song.doc.tracks[0]);
     song.doc.tracks.push(Arc::new(Track {

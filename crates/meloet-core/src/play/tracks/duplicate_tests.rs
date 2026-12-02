@@ -76,6 +76,7 @@ fn piano_and_bass() -> Song {
             key: 60,
             velocity: 100,
             from: None,
+            made: meloet_model::Made::Person,
         }],
         controls: Vec::new(),
     };
@@ -498,7 +499,7 @@ fn the_copy_of_a_vocal_track_has_its_input_and_neither_its_solo_nor_its_monitor(
 }
 
 #[test]
-fn a_song_has_at_most_sixty_four_tracks() {
+fn a_song_has_at_most_max_tracks() {
     let m = &mut ready();
     let mut song = crate::play::tests::new_song_without_pack();
     for id in 2..=MAX_TRACKS as u32 {
@@ -516,7 +517,12 @@ fn a_song_has_at_most_sixty_four_tracks() {
     assert_eq!(m.view().song.undo_count, 0);
     assert!(ops(&effects).is_empty());
     // One less, and there is room.
-    cmd(m, Command::DeleteTrack { track: 64 });
+    cmd(
+        m,
+        Command::DeleteTrack {
+            track: MAX_TRACKS as u32,
+        },
+    );
     cmd(m, Command::DuplicateTrack { track: 1 });
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);
     assert_eq!(m.view().song.tracks[1].name, "シンセ 2");

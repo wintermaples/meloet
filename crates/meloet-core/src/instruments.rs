@@ -41,6 +41,15 @@ pub(crate) struct Sounds {
     /// The last fetch found the pack broken (spec 3, 45-A: only then a new song starts with
     /// the sine wave).
     pub broken: bool,
+    // round 14 E4
+    /// The pieces of the song's audio its own sounds are made of: in memory (with their
+    /// onsets), on their way there, and those whose file is not there or does not read.
+    pub pieces_loaded: Vec<(
+        crate::samplerstore::PieceKey,
+        crate::samplerstore::PieceFacts,
+    )>,
+    pub pieces_loading: Vec<crate::samplerstore::PieceKey>,
+    pub piece_unreadable: Vec<crate::samplerstore::PieceKey>,
 }
 
 impl Sounds {
@@ -65,6 +74,23 @@ impl Sounds {
     /// The same for an SF2 preset: its samples are in memory, or no added file has it.
     pub fn sf2_ready(&self, key: &Sf2Key) -> bool {
         !self.sf2_listed.contains(key) || self.sf2_loaded.contains(key)
+    }
+
+    /// The same for a sound of the song's audio: its piece is in memory, or its file is not
+    /// there (it stays silent).
+    pub fn piece_ready(&self, key: &crate::samplerstore::PieceKey) -> bool {
+        self.piece_unreadable.contains(key) || self.pieces_loaded.iter().any(|(k, _)| k == key)
+    }
+
+    /// What was found in a piece in memory.
+    pub fn piece_facts(
+        &self,
+        key: &crate::samplerstore::PieceKey,
+    ) -> Option<&crate::samplerstore::PieceFacts> {
+        self.pieces_loaded
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, f)| f)
     }
 
     /// The rows of the shelf's own instruments. Without the sound pack and without a way to
@@ -120,12 +146,16 @@ impl Instrument for Silent {
 /// until it is loaded and put on the seat (`EngineOp::Plug`) its seat is silent. A plugin
 /// this PC does not have never comes here; the rules ask for the sine wave in its place.
 /// A sound that comes with meloet has its knobs (round 12, E3); an SF2 preset has none.
+/// A sound of the song's audio goes as an SF2 preset, with the bank made of its piece; so
+/// does an SFZ file, with the bank of its samples.
 pub(crate) fn make(instrument: &InstrumentRef, samples: Samples) -> Box<dyn Instrument> {
     use BuiltinInstrument as B;
     let builtin = match instrument {
         InstrumentRef::Builtin(b) => *b,
-        InstrumentRef::Plugin(_) => return Box::new(Silent),
-        InstrumentRef::Sf2(_) => {
+        // The outside device is told by the engine's live seat only (`service/outside.rs`):
+        // an export or a baked sound has nothing of it.
+        InstrumentRef::Plugin(_) | InstrumentRef::Outside(_) => return Box::new(Silent),
+        InstrumentRef::Sf2(_) | InstrumentRef::Sampler(_) | InstrumentRef::Sfz(_) => {
             return match samples {
                 Samples::Ready(bank) => Box::new(Sampler::new(bank)),
                 Samples::NotRead => Box::new(Silent),

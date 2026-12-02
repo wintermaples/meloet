@@ -167,7 +167,7 @@ fn values_are_brought_into_range_and_strips_that_are_not_there_do_nothing() {
     );
     cmd(m, send(1, SendBus::B, Some(-18.0), true));
     cmd(m, send(1, SendBus::A, None, true));
-    assert_eq!(m.view().song.tracks[0].sends, [None, Some(-18.0)]);
+    assert_eq!(m.view().song.tracks[0].sends[..2], [None, Some(-18.0)]);
     assert_eq!(undo_count(m), steps + 2);
 
     let gone = StripRef::Track { id: 9 };
@@ -516,8 +516,10 @@ fn passed_by(m: &Model, strip: StripRef) -> [bool; 4] {
     let song = m.view().song;
     let slots = match strip {
         StripRef::Track { id } => song.tracks.into_iter().find(|t| t.id == id).unwrap().slots,
-        StripRef::Return { bus: SendBus::A } => song.returns[0].slots.clone(),
-        StripRef::Return { bus: SendBus::B } => song.returns[1].slots.clone(),
+        StripRef::Return { bus } => {
+            let r = song.returns.iter().find(|r| r.bus == bus).unwrap();
+            r.slots.clone()
+        }
         StripRef::Master => song.master.slots,
         StripRef::Folder { id } => song.folders.into_iter().find(|f| f.id == id).unwrap().slots,
     };

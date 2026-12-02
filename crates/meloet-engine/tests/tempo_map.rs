@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use meloet_engine::{
     BlockTiming, Effect, EffectContext, Engine, EngineCommand, EngineConfig, EngineParts,
-    Instrument, InstrumentEvent, MidiIn, MixStrip, PluginBlock, Recorded, Sequence, SequenceEvent,
-    TrackSet, TransportState,
+    Instrument, InstrumentEvent, MidiIn, MixStrip, Recorded, Sequence, SequenceEvent, TrackSet,
+    TransportState,
 };
 use meloet_model::{Meter, MeterChange, Tempo, TempoMap, TempoPoint, Timeline};
 use meloet_plugin::ipc::Transport;
@@ -46,7 +46,7 @@ impl Instrument for Tape {
 
 /// Stands for a plugin: writes down what plugins are told at the head of every stretch.
 struct Listener {
-    block: Arc<PluginBlock>,
+    told: Transport,
     tx: Producer<(u64, Transport)>,
     frames: u64,
 }
@@ -54,9 +54,12 @@ struct Listener {
 impl Instrument for Listener {
     fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
     fn event(&mut self, _ev: InstrumentEvent) {}
+    fn told(&mut self, transport: &Transport) {
+        self.told = *transport;
+    }
     fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
         self.tx
-            .push((self.frames, self.block.transport()))
+            .push((self.frames, self.told))
             .expect("listener full");
         left.fill(0.0);
         right.fill(0.0);
@@ -108,6 +111,7 @@ impl Rig {
             sample_rate: rate,
             max_frames: 1024,
             max_tracks: 4,
+            ..EngineConfig::default()
         };
         Rig {
             parts: Engine::new(config),
@@ -174,6 +178,7 @@ impl Rig {
         self.keys.push(MidiIn {
             event: on(note),
             t_us,
+            source: 0,
         });
         self.keys.sort_by_key(|k| k.t_us);
     }
@@ -859,7 +864,7 @@ fn plugins_and_effects_hear_the_tempo_and_meter_from_the_very_frame_of_a_change(
         let mut rig = Rig::new(48_000, 0);
         let (tx, mut told) = RingBuffer::new(1 << 16);
         let listener = Listener {
-            block: rig.parts.handle.plugin_block().clone(),
+            told: Transport::default(),
             tx,
             frames: 0,
         };

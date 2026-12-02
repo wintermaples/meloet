@@ -41,6 +41,7 @@ fn doc() -> Doc {
                 points: Vec::new(),
             }),
             fixes: Vec::new(),
+            warp: Vec::new(),
         }),
         offset: 0,
     };
@@ -59,6 +60,7 @@ fn doc() -> Doc {
         },
         active: 1,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     let keys = Track::clone(&song.doc.tracks[0]);
     song.doc.tracks.push(Arc::new(Track {
@@ -431,4 +433,34 @@ fn a_file_taken_out_takes_its_clips_and_its_takes() {
         remove_audio(&e.doc, AudioId(11)).unwrap_err(),
         EditError::Unchanged
     );
+}
+
+#[test]
+fn a_file_with_its_tempo_follows_the_song_and_is_as_long_as_it_is_at_that_tempo() {
+    let doc = doc();
+    // Two seconds played at 96 are 3.2 quarter notes; at the song's 120 the file alone
+    // would be four.
+    let loop96 = Tempo::from_centi(9_600).unwrap();
+    let files = vec![
+        (file("loop.wav", 96_000, 48_000), Some(loop96)),
+        (file("hit.wav", 24_000, 48_000), None),
+    ];
+    let (e, made) = import_audio_with(
+        &doc,
+        files,
+        ImportPlan::InRow(None),
+        3 * BAR,
+        crate::Language::Ja,
+    )
+    .unwrap();
+    assert_eq!(e.step, StepKind::ImportAudio { count: 2 });
+    let (_, looped) = e.doc.clip(made[0].clip).unwrap();
+    assert_eq!((looped.start, looped.end), (3 * BAR, 3 * BAR + 16 * Q / 5));
+    assert!(looped.takes.shape().unwrap().follow);
+    let take = &looped.active_audio().unwrap().take;
+    assert_eq!(take.sync, Some(SourceTempo::steady(loop96)));
+    let (_, hit) = e.doc.clip(made[1].clip).unwrap();
+    assert_eq!((hit.start, hit.end), (looped.end, looped.end + Q));
+    assert!(!hit.takes.shape().unwrap().follow);
+    assert_eq!(hit.active_audio().unwrap().take.sync, None);
 }

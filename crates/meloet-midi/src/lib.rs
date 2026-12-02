@@ -15,16 +15,24 @@
 //! [`MidiInput::start_boxed`].
 
 mod input;
+mod keyclock;
+mod output;
 mod rules;
 pub mod vkeys;
 
 use std::fmt;
 
 pub use input::{MidiInput, MidiSink, list_ports};
+pub use output::{
+    MidiOutput, OUT_PORT_NAME, OutDest, OutItem, OutSource, SourceId, list_out_ports,
+};
 
 /// Client name prefix of the virtual test keyboard. Clients whose name starts with this count as
 /// keyboards only when [`MidiOptions::accept_virtual`] is set.
 pub const VKEYS_CLIENT_NAME: &str = "meloet-vkeys";
+
+/// The client name meloet joins the sequencer with, for listening and for sending.
+pub const OWN_CLIENT_NAME: &str = "meloet";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MidiEvent {
@@ -117,7 +125,9 @@ pub enum MidiMessage {
         /// The MIDI channel the event came on, 0..=15 (shown as 1..=16).
         channel: u8,
         event: MidiEvent,
-        /// CLOCK_MONOTONIC in microseconds, taken when the event was read.
+        /// CLOCK_MONOTONIC in microseconds: when the event arrived at the sequencer (its queue
+        /// stamp), or when it was read if the sequencer gave no queue. Never later than the
+        /// read, and never before the time of an earlier event.
         t_us: u64,
     },
     Added(Keyboard),
@@ -138,6 +148,40 @@ pub enum MidiMessage {
     Stopped {
         reason: String,
     },
+    // round 14 X2
+    /// The ports meloet can send to ([`list_out_ports`]), all of them: once right after
+    /// `Ready`, then whenever the list changes.
+    Outputs(Vec<OutPort>),
+}
+
+/// A port of the sequencer that meloet can send to: an outside synth, a drum machine, a sound
+/// module (round 14 X2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutPort {
+    /// Made like [`Keyboard::id`]: the same when the device is plugged in again.
+    pub id: String,
+    /// The ALSA client name, shown to people.
+    pub name: String,
+    pub port_name: String,
+    pub client: i32,
+    pub port: i32,
+}
+
+/// What meloet sends out to a port.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutEvent {
+    /// A note, a controller or the bend, on the MIDI channel `channel` (0..=15).
+    Voice {
+        channel: u8,
+        event: MidiEvent,
+    },
+    /// The timing clock, 24 a quarter note.
+    Clock,
+    Start,
+    Continue,
+    Stop,
+    /// The song position pointer, in sixteenth notes (0..=16383).
+    SongPosition(u16),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

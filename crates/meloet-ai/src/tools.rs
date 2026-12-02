@@ -23,11 +23,30 @@ mod notes;
 mod outputs;
 mod params;
 mod plugstate;
+// round 14 AI4
+mod pointed;
 mod presets;
 mod render;
 mod sets;
 mod surge;
 mod timing;
+// round 14 AI1
+mod chords;
+mod curves;
+mod folders;
+mod grooves;
+mod lyrics;
+mod punch;
+mod reference;
+mod routing;
+mod sections;
+mod several;
+mod shape;
+mod vocal;
+
+pub(crate) use punch::punch_value;
+// round 14 N7
+mod aihelp;
 
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -65,6 +84,8 @@ pub const MAX_NAME: usize = 64;
 pub const MAX_LENGTH: u64 = 1920 * 4 * 64;
 /// What one `measure_mix` may render, in seconds of the song.
 pub const MAX_MEASURE_S: f64 = 600.0;
+/// Tracks a list of tracks may name: as many as a song has at most.
+pub const MAX_TRACKS: usize = meloet_core::play::MAX_TRACKS;
 /// Calls in a burst, and calls a second after it, over every connection together.
 const BURST: f64 = 30.0;
 const PER_SECOND: f64 = 10.0;
@@ -83,7 +104,7 @@ these tools read and change the song open in it now. Places: \"bar.beat.tick\" (
 from 0; 1920 ticks a quarter note) or ticks. Tracks: the number from 1 of song_overview, or \
 the id like \"id:7\", which stays when tracks move: prefer ids.\n\
 Groups: song (song_overview, list_songs, save_song, save_song_as, open_song, new_song, \
-export_song, undo, batch); notes (get_notes, write_notes, delete_notes, move_notes, copy_notes, \
+export_song, undo, batch, get_ai_record); notes (get_notes, write_notes, delete_notes, move_notes, copy_notes, \
 resize_notes, set_note_length, set_velocity, quantize_notes, unquantize_notes, import_midi, \
 export_midi); time (set_tempo, set_tempo_ramp, delete_tempo_change, set_meter, \
 delete_meter_change, add_marker, move_marker, rename_marker, delete_marker, set_loop, \
@@ -98,8 +119,20 @@ set_param, set_params, get_plugin_state, set_plugin_state, set_plugin_state_text
 (surge_list_modulations, surge_get_patch_params, surge_set_modulation, \
 surge_remove_modulation, surge_set_patch_params); automation (get_automation, add_lane, \
 delete_lane, write_automation, move_automation, delete_automation); listening (measure_mix, \
-analyze_bands, measure_plugin_outputs, render_audio, render_note, get_clip_audio).\n\
+analyze_bands, measure_plugin_outputs, render_audio, render_note, get_clip_audio); pointing \
+(get_pointed: what the person pointed at with 「AI に見せる」, for \"this\" or \"here\").\n\
+Since round 14: lyrics (get_lyrics, add_lyric, set_lyric, move_lyric, delete_lyric, \
+paste_lyrics); chords (get_chords, write_chords, move_chord, delete_chords, set_key_change, \
+delete_key_change, read_chords, set_follow_chords); folders (group_tracks, ungroup_folder, \
+rename_folder, set_track_folder; mixer tools take bus {\"folder\": id}); routing (add_return, \
+remove_return, set_send_pre, set_output, set_effect_key); voice (set_voice_preset, \
+set_voice_strength, get_voice, fix_pitch, set_pitch_method, make_harmony); set_punch; \
+shape_notes; compare_reference; set_automation_curve, insert_automation_shape; sections \
+(get_sections, move_section, reorder_sections, duplicate_section, delete_section, \
+insert_bars); grooves (list_grooves, extract_groove, delete_groove, set_groove_parent; \
+quantize_notes takes groove).\n\
 Each change is one undo step in meloet; undo takes back the last one, whoever made it. \
+meloet keeps in the song which notes and values came through these tools (get_ai_record). \
 batch makes many changes ONE step, all or nothing. \"No change\" (changed: false) is a \
 success. Nothing changes while meloet records or exports. Ask before changes not asked for, \
 and before open_song or new_song with unsaved changes.\n\
@@ -508,8 +541,22 @@ impl Tools {
                 + Self::keynames_router()
                 + Self::files_router()
                 + Self::sets_router()
+                + Self::aihelp_router()
                 + Self::render_router()
-                + Self::analyze_router(),
+                + Self::analyze_router()
+                + Self::pointed_router()
+                // round 14 AI1
+                + Self::lyrics_router()
+                + Self::chords_router()
+                + Self::folders_router()
+                + Self::routing_router()
+                + Self::vocal_router()
+                + Self::punch_router()
+                + Self::shape_router()
+                + Self::reference_router()
+                + Self::curves_router()
+                + Self::sections_router()
+                + Self::grooves_router(),
         }
     }
 

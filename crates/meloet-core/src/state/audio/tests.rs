@@ -161,6 +161,8 @@ fn one_file_let_go_of_over_a_vocal_track_goes_there_as_one_step() {
             clip: clip.id,
             missing: None,
             tune_usable: true,
+            warp: None,
+            leveling: None,
         }))
     );
     let rows = m.history_rows(steps + 1, steps + 1);
@@ -171,11 +173,12 @@ fn one_file_let_go_of_over_a_vocal_track_goes_there_as_one_step() {
 }
 
 #[test]
-fn a_file_that_needs_a_new_track_past_sixty_four_is_said() {
+fn a_file_that_needs_a_new_track_past_the_last_is_said() {
     let mut m = model();
-    while m.view().song.tracks.len() < crate::play::MAX_TRACKS {
-        vocal_track(&mut m);
-    }
+    let full = crate::play::MAX_TRACKS;
+    crate::play::tests::open_song(&mut m, crate::play::tests::song_of(full - 1));
+    vocal_track(&mut m);
+    assert_eq!(m.view().song.tracks.len(), full);
     let steps = undo_count(&m);
     drop_files(
         &mut m,
@@ -613,6 +616,8 @@ fn a_missing_file_is_said_looked_for_and_taken_out() {
                 was_at: None,
             }),
             tune_usable: false,
+            warp: None,
+            leveling: None,
         }))
     );
     // 「さがす…」: the PC's window, then the audio thread; the song does not change.

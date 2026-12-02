@@ -2,8 +2,8 @@
 //! (docs/architecture.md 22-8, 22-19 pass 2).
 //!
 //! A clip plays its file as it is unless it is stretched (it follows the song's tempo and
-//! the song's tempo under it is not the one its audio was played to) or its pitch is
-//! changed. For those a [`MadePlan`] says what to make: which frame of the file sounds at
+//! the song's tempo under it is not the one its audio was played to, or its take is warped)
+//! or its pitch is changed. For those a [`MadePlan`] says what to make: which frame of the file sounds at
 //! each frame of the clip, the pitch, and the key of the result in the cache. The thread
 //! that makes it is [`crate::maker`].
 
@@ -13,7 +13,7 @@ use std::sync::Arc;
 use meloet_engine::ClipTable;
 use meloet_model::song::{Clip, ClipTake};
 use meloet_model::{
-    AudioTake, FileClock, PitchMethod, SourceTempo, TempoMap, Timeline, tempo_piece,
+    AudioTake, FileClock, PitchMethod, SourceTempo, TempoMap, Timeline, WarpMap, tempo_piece,
 };
 use meloet_stretch::{
     FIX_VERSION, Fix, PITCH_VERSION, PSOLA_VERSION, Preset, RENDER_STEP, STRETCH_VERSION,
@@ -41,6 +41,9 @@ const TUNE_PRESET: &str = "tune-120-20";
 /// How the stretcher is driven along a curve (`meloet_stretch::render_tuned`,
 /// `render_fixed`): another number when that changes.
 const CURVED_RECIPE: u32 = 2;
+
+/// How a plan of `MadePlan::voice_then_warp` is made: another number when that changes.
+const VOICE_WARP_RECIPE: u32 = 1;
 
 /// 「音程を寄せる」 of a clip: the notes it is brought toward and how far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,11 +94,19 @@ pub struct MadePlan {
     pub fixes: Vec<Fix>,
     /// 「作り方」 of the clip.
     pub method: PitchMethod,
+    /// The warp of the take (round 14, E3), in frames of the file at `sample_rate`, laid
+    /// over `place`; empty for a take that is not warped.
+    pub warp: WarpMap,
 }
 
 impl MadePlan {
     /// The frame of the file, with its fraction, that sounds at frame `j` of the clip.
     pub fn file_frame_at(&self, j: u64) -> f64 {
+        self.warp.src_at(self.unwarped_frame_at(j))
+    }
+
+    /// The frame of the file that would sound at frame `j` of the clip with no warp.
+    fn unwarped_frame_at(&self, j: u64) -> f64 {
         match &self.place {
             Place::Straight { file_frame } => *file_frame as f64 + j as f64,
             Place::Follow {
@@ -135,13 +146,35 @@ impl MadePlan {
     /// move with the pitch, which only the stretcher does. 「なめらか（Stretch）」 of 「作り方」
     /// leaves every clip to the stretcher.
     pub fn voice_frame(&self) -> Option<i64> {
-        let curved = self.tune.is_some() || !self.fixes.is_empty();
-        let kept = self.semitones == 0.0 || self.keep_formant;
-        let psola = self.method == PitchMethod::Psola;
         match self.place {
-            Place::Straight { file_frame } if curved && kept && psola => Some(file_frame),
+            Place::Straight { file_frame } if self.voiced() && self.warp.is_empty() => {
+                Some(file_frame)
+            }
             _ => None,
         }
+    }
+
+    /// The voice's own engine makes the pitch of this plan: what [`Self::voice_frame`] says,
+    /// whether the take is warped or not.
+    fn voiced(&self) -> bool {
+        let curved = self.tune.is_some() || !self.fixes.is_empty();
+        let kept = self.semitones == 0.0 || self.keep_formant;
+        let straight = matches!(self.place, Place::Straight { .. });
+        straight && curved && kept && self.method == PitchMethod::Psola
+    }
+
+    /// A plan as for [`Self::voice_frame`] whose take is warped as well (round 14, R4: a
+    /// sung line with its pitch and its timing fixed). It is made in two runs: the voice's
+    /// own engine makes the pitch over the file at the file's own speed, and the stretcher
+    /// lays the warp over what that made, with no transpose
+    /// ([`Self::plain_stretcher`]).
+    pub fn voice_then_warp(&self) -> bool {
+        self.voiced() && !self.warp.is_empty()
+    }
+
+    /// The part that stretches for the second run of [`Self::voice_then_warp`]: time only.
+    pub fn plain_stretcher(&self, channels: usize) -> Result<Stretcher, meloet_stretch::Error> {
+        Stretcher::new(channels, self.sample_rate as f32, PRESET.0)
     }
 
     /// What `meloet_stretch::render_tuned` is told for a tuned plan: the voice is brought
@@ -184,8 +217,9 @@ fn stretched_by<'a>(
 
 /// Whether the voice's own engine can make the pitch of the shown take of `clip` as it is
 /// now (「声向き（PSOLA）」 of 「作り方」 can be chosen): a vocal clip that plays its file at the
-/// file's own speed and, moved as a whole, keeps 「声の感じを保つ」 on. As
-/// [`MadePlan::voice_frame`] says for a plan of a clip that is tuned or fixed.
+/// file's own speed (it may be warped: `MadePlan::voice_then_warp`) and, moved as a whole,
+/// keeps 「声の感じを保つ」 on. As [`MadePlan::voice_frame`] says for a plan of a clip that is
+/// tuned or fixed.
 pub fn voice_usable(timeline: &Timeline, clip: &Clip) -> bool {
     let (Some(shown), Some(shape)) = (clip.active_audio(), clip.takes.shape()) else {
         return false;
@@ -236,7 +270,8 @@ pub fn plan_take(
     let sync = stretched_by(timeline, clip, shown);
     let frames = feed.end.saturating_sub(feed.start);
     let fixed = !take.fixes.is_empty();
-    if (!pitched && sync.is_none() && tune.is_none() && !fixed) || frames == 0 {
+    let warped = !take.warp.is_empty();
+    if (!pitched && sync.is_none() && tune.is_none() && !fixed && !warped) || frames == 0 {
         return None;
     }
     // The formant step does nothing while the pitch stays.
@@ -355,6 +390,21 @@ pub fn plan_take(
             key.int(i64::from(f.flatten));
         }
     }
+    // And only a warped take these: where its markers are.
+    if warped {
+        // The voice's engine first, then the warp (`MadePlan::voice_then_warp`).
+        if voice {
+            key.bytes(b"voice-warp");
+            key.int(i64::from(VOICE_WARP_RECIPE));
+        }
+        key.bytes(b"warp");
+        key.int(i64::from(take.source.sample_rate));
+        key.int(take.warp.len() as i64);
+        for m in &take.warp {
+            key.int(m.src as i64);
+            key.int(m.at as i64);
+        }
+    }
     Some(MadePlan {
         key: key.0.finalize().into(),
         clip: clip.id.0,
@@ -371,6 +421,7 @@ pub fn plan_take(
         tune,
         fixes,
         method: shape.method,
+        warp: WarpMap::new(&take.warp, to_rate),
     })
 }
 

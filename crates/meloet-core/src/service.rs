@@ -18,7 +18,7 @@ use meloet_engine::{
     Instrument, InstrumentEvent, LatencyRecord, MidiFeed, MidiIn, OutputTarget, Recorded,
     RunningOutput, Sequence, SequenceEvent, TrackSet, TransportClock, monotonic_us, stream_ring,
 };
-use meloet_midi::{MidiEvent, MidiInput, MidiMessage, MidiOptions, MidiSink};
+use meloet_midi::{MidiEvent, MidiInput, MidiMessage, MidiOptions, MidiOutput, MidiSink};
 use meloet_model::TempoMap;
 use meloet_model::mixer::set_plugin_state;
 use meloet_model::playback::{PlayEvent, PlayKind};
@@ -65,6 +65,7 @@ use crate::plugins::scanner::Scanner;
 use crate::plugins::{PluginOptions, ScanJob, ScanNews};
 use crate::readahead::ReadAhead;
 use crate::recovery;
+use crate::samplerstore::SamplerStore;
 use crate::settings::{self, Settings};
 use crate::sf2store::{self, Sf2Done, Sf2Store};
 use crate::songfile;
@@ -85,6 +86,9 @@ const SCAN_WAITS_FOR_SCREEN: Duration = Duration::from_secs(10);
 const MOVING_TICK: Duration = Duration::from_millis(15);
 /// How often the core thread looks at the engine's rings when no message wakes it.
 const HOUSEKEEPING: Duration = Duration::from_millis(100);
+/// How often it gives the engine the commands that wait for room in its ring
+/// (`Audio::flush`): well under a block of 256 frames.
+const FLUSH_TICK: Duration = Duration::from_millis(2);
 /// -60 dBFS.
 const SOUND_THRESHOLD: f32 = 0.001;
 const LOAD_STEP: u16 = 10;
@@ -92,6 +96,9 @@ const LOAD_STEP: u16 = 10;
 /// LU) and the last went at least this long ago.
 const SONG_LUFS_STEP: u16 = 5;
 const SONG_LUFS_EVERY: Duration = Duration::from_millis(500);
+/// Round 14 M11: as those, for how much louder the compared insert makes the sound (0.01 dB).
+const COMPARE_STEP: u16 = 5;
+const COMPARE_EVERY: Duration = Duration::from_millis(250);
 /// A key-to-sound time above this is a key that waited for a stream, not a measurement.
 const LATENCY_SANE_US: u64 = 1_000_000;
 /// How long a save waits for the plugins of the song to say their states. One that has not
@@ -244,6 +251,18 @@ pub enum ShellRequest {
     /// The PC's open window for a settings file (`.json`), starting in `folder`. Answer with
     /// [`Core::settings_import_picked`].
     PickSettingsImport { folder: Option<PathBuf> },
+    // round 14 X1
+    /// The PC's open window for a standard MIDI file (`.mid`, `.midi`), starting in
+    /// `folder`. Answer with [`Core::midi_picked`].
+    PickMidi { folder: Option<PathBuf> },
+    // round 14 X3
+    /// The PC's folder window for a folder of the shelf's materials, starting in `folder`.
+    /// Answer with [`Core::material_folder_picked`].
+    PickMaterialFolder { folder: Option<PathBuf> },
+    // round 14 X6
+    /// The PC's open window for an SFZ file, starting in `folder`. Answer with
+    /// [`Core::sfz_picked`].
+    PickSfz { folder: Option<PathBuf> },
 }
 
 /// Called on the core thread; must not wait for the main thread.
@@ -326,6 +345,10 @@ enum Msg {
     VoicePitch(u32, Sender<Option<Vec<u8>>>),
     /// From a thread that looked for the pitch of a take.
     Voice(crate::voice::VoiceKey, crate::voice::VoiceDone),
+    /// From a thread that looked for the onsets of a take.
+    Onsets(crate::onsets::OnsetKey, crate::onsets::OnsetsDone),
+    /// From a thread that found the sung words of a take (round 14, R5).
+    Level(crate::level::LevelKey, crate::level::LevelDone),
     Lane(u32, Sender<Option<Vec<u8>>>),
     MadeCounts(Sender<MadeCounts>),
     PeaksPlace(u32, Sender<Option<crate::peaks::PeaksPlace>>),
@@ -388,12 +411,20 @@ enum Msg {
     AiDrop(u64),
     AiSwitch(AiSwitch),
     Stop,
+    // round 14 E4
+    /// From the thread that reads the pieces of the song's own sounds.
+    Piece(
+        crate::samplerstore::PieceKey,
+        Result<Arc<crate::samplerstore::Piece>, String>,
+    ),
 }
 
 /// What the MIDI thread and the PC keyboard (on the core thread) write, and the telemetry
 /// thread reads.
 #[derive(Default)]
 struct Held {
+    /// Round 14 R1: the keyboards by number, and what each holds of the controllers.
+    sources: sources::KeySources,
     keys_low: AtomicU64,
     keys_high: AtomicU64,
     last_velocity: AtomicU8,
@@ -478,6 +509,9 @@ struct StreamFacts {
     track_seats: Mutex<Vec<Option<usize>>>,
     /// The engine's bus of each folder of the song (round 13 P1), as `track_seats`.
     folder_seats: Mutex<Vec<Option<usize>>>,
+    /// How many returns after B the meters go to the screen for (round 14 M1): up to the
+    /// last one the song has.
+    returns_past_b: std::sync::atomic::AtomicU8,
     /// The core thread wants one `SoundHeard`.
     wants_sound: AtomicBool,
     /// The core thread wants one `KeyWhileLoading`.
@@ -577,6 +611,7 @@ impl Core {
             Sf2Store::open(options.sf2_dir.clone(), Box::new(done))
         };
         let wishes = (settings.sound.buffer, settings.sound.sample_rate);
+        let workers = crate::render_threads::chosen(settings.render_threads);
         let mut model = Model::new(settings)
             .with_pc_language(options.pc_language)
             .with_sounds(library.installed());
@@ -587,6 +622,7 @@ impl Core {
         }
         let mut model = model
             .with_sf2(sf2.files().to_vec())
+            .with_sfz(sf2.sfz_files().to_vec())
             .with_cache_dir(options.cache_dir.clone())
             .with_export_dirs(crate::export::ExportDirs {
                 home: dirs::home_dir(),
@@ -602,6 +638,13 @@ impl Core {
             .with_plugin_favorites(
                 (options.config_dir.as_deref())
                     .map_or_else(Default::default, crate::plugin_favorites::load),
+            )
+            .with_templates(
+                (options.config_dir.as_deref())
+                    .map_or_else(Default::default, crate::templates::load),
+            )
+            .with_macros(
+                (options.config_dir.as_deref()).map_or_else(Default::default, crate::macros::load),
             );
         let audio_store = Arc::new(
             crate::audiofiles::AudioStore::new(options.state_dir.clone())
@@ -642,6 +685,7 @@ impl Core {
         let parts = Engine::new(EngineConfig {
             sample_rate: 48_000,
             max_tracks: MAX_TRACKS,
+            workers,
             ..EngineConfig::default()
         });
         let shared = Arc::new(Shared {
@@ -661,6 +705,7 @@ impl Core {
         let meters = parts.handle.meters().clone();
         *lock(&shared.stream.track_seats) = model.track_seats();
         *lock(&shared.stream.folder_seats) = model.folder_seats();
+        (shared.stream.returns_past_b).store(model.returns_past_b(), Relaxed);
 
         let links = Links {
             hub: hub.clone(),
@@ -698,6 +743,12 @@ impl Core {
                 gone_rx,
             }
         });
+        // Sends to outside devices only where keyboards are listened to.
+        let midi_out = options.midi.as_ref().and_then(|_| {
+            MidiOutput::start()
+                .inspect_err(|e| eprintln!("meloet: no MIDI output: {e}"))
+                .ok()
+        });
         let midi = options.midi.and_then(|midi_options| {
             MidiInput::start_boxed(midi_options.clone(), links.midi_sink(parts.midi_in))
                 .inspect_err(|(e, _)| eprintln!("meloet: no keyboard input: {e}"))
@@ -726,8 +777,16 @@ impl Core {
             model.engine_seats(),
             wishes,
         )
+        .with_midi_out(midi_out)
         .with_store(audio_store.clone())
-        .with_maker(maker);
+        .with_maker(maker)
+        .with_samplers({
+            let tx = Mutex::new(tx.clone());
+            let done = move |key, read| {
+                let _ = lock(&tx).send(Msg::Piece(key, read));
+            };
+            SamplerStore::new(audio_store.clone(), Box::new(done))
+        });
         audio.analysis.want(model.analysis_wants());
         let readings = audio.analysis.readings().clone();
         let core = {
@@ -750,6 +809,7 @@ impl Core {
                 song_told: None,
                 voice_stop: None,
                 voice_tx: tx.clone(),
+                onsets_stop: None,
                 exports: export::Exports::new(options.state_dir.as_deref()),
                 fetcher,
                 updates: options.updates.clone(),
@@ -774,6 +834,8 @@ impl Core {
                 held_replies: VecDeque::new(),
                 typed: typed::TypedHands::default(),
                 reference_ticket: Arc::default(),
+                material_tickets: materials::MaterialTickets::default(),
+                ear_stop: None,
             };
             std::thread::Builder::new()
                 .name("meloet-core".into())
@@ -854,6 +916,11 @@ impl Core {
         let _ = self.tx.send(Msg::Input(Input::Sf2Picked(path), None));
     }
 
+    /// The answer to [`ShellRequest::PickSfz`]. Does not wait.
+    pub fn sfz_picked(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Msg::Input(Input::SfzPicked(path), None));
+    }
+
     /// The answer to [`ShellRequest::PickReference`]; `None` when the window was put away.
     /// Does not wait.
     pub fn reference_picked(&self, path: Option<PathBuf>) {
@@ -872,6 +939,18 @@ impl Core {
     pub fn settings_import_picked(&self, path: Option<PathBuf>) {
         let input = Input::SettingsImportPicked(path);
         let _ = self.tx.send(Msg::Input(input, None));
+    }
+
+    /// The answer to [`ShellRequest::PickMidi`]; `None` when the window was put away. Does
+    /// not wait.
+    pub fn midi_picked(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Msg::Input(Input::MidiPicked(path), None));
+    }
+
+    /// The answer to [`ShellRequest::PickMaterialFolder`]; `None` when the window was put
+    /// away. Does not wait.
+    pub fn material_folder_picked(&self, path: Option<PathBuf>) {
+        let _ = (self.tx).send(Msg::Input(Input::MaterialFolderPicked(path), None));
     }
 
     /// The answer to [`ShellRequest::PickAudio`]: the files chosen, none when the window
@@ -1279,6 +1358,7 @@ impl Links {
         let (hub, shared, tx) = (self.hub.clone(), self.shared.clone(), self.tx.clone());
         let mut last_played = String::new();
         let mut hands = keys::Hands::default();
+        let mut numbers = sources::SourceCache::default();
         Box::new(move |message: MidiMessage| match message {
             MidiMessage::Event {
                 keyboard,
@@ -1286,6 +1366,7 @@ impl Links {
                 event,
                 t_us,
             } => {
+                let source = numbers.of(&shared.held.sources, &keyboard);
                 if let MidiEvent::Control { controller, value } = event
                     && let Some(tell) = shared.knobs.saw(channel, controller, value)
                 {
@@ -1316,13 +1397,15 @@ impl Links {
                 };
                 if let Some(reset) = reset {
                     for event in hands.let_go(&keyboard, reset) {
-                        play_key(event, t_us, &shared, &mut midi_in, &hub, &tx);
+                        shared.held.sources.saw(source, event);
+                        play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
                     }
                     return;
                 }
                 hands.saw(&keyboard, event);
+                shared.held.sources.saw(source, event);
                 let event = fixed(event, shared.fixed_velocity.load(Relaxed));
-                play_key(event, t_us, &shared, &mut midi_in, &hub, &tx);
+                play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
                 // Only a change of keyboard goes to the core thread.
                 if matches!(event, MidiEvent::NoteOn { .. })
                     && (shared.typed_played.swap(false, Relaxed) | (keyboard != last_played))
@@ -1339,6 +1422,14 @@ impl Links {
                 let _ = tx.send(Msg::Input(Input::KeyboardButton(button), None));
             }
             MidiMessage::Removed { id } => {
+                // What the keyboard held is let go where it was pulled out, on the tracks
+                // that take it: a recording going on has its keys end there.
+                let source = numbers.of(&shared.held.sources, &id);
+                let t_us = meloet_engine::monotonic_us();
+                for event in hands.let_go(&id, true) {
+                    play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
+                }
+                shared.held.sources.let_go(source);
                 hands.forget(&id);
                 if id == last_played {
                     last_played.clear();
@@ -1348,10 +1439,14 @@ impl Links {
             MidiMessage::Ready => {
                 let _ = tx.send(Msg::Input(Input::MidiBack, None));
             }
+            MidiMessage::Outputs(ports) => {
+                let _ = tx.send(Msg::Input(Input::MidiOutputs(ports), None));
+            }
             MidiMessage::Stopped { reason } => {
                 // The next thread reports every keyboard again, the played one too.
                 last_played.clear();
                 hands.clear();
+                shared.held.sources.let_go_all();
                 let _ = tx.send(Msg::MidiStopped { reason });
             }
         })
@@ -1471,11 +1566,13 @@ enum DevicesState {
     },
 }
 
-/// A key, pedal or bend to the instrument of the selected track (so to a recording too), to
-/// the meters and to the screen.
+/// A key, pedal or bend to the instruments of the tracks that take keyboard `source` (so to
+/// a recording too; 0: the PC keyboard, which the selected track takes), to the meters and to
+/// the screen.
 fn play_key(
     event: MidiEvent,
     t_us: u64,
+    source: u8,
     shared: &Shared,
     midi_in: &mut MidiFeed,
     hub: &Hub,
@@ -1486,6 +1583,7 @@ fn play_key(
         let _ = midi_in.push(MidiIn {
             event: instrument_event(event),
             t_us,
+            source,
         });
         let stream = &shared.stream;
         if matches!(event, MidiEvent::NoteOn { .. })
@@ -1582,11 +1680,18 @@ struct Audio {
     sounds: Library,
     /// The same for the presets of the added SF2 files.
     sf2: Sf2Store,
+    /// Round 14 E4: the same for the sounds of the song's audio; `None` until
+    /// `with_samplers` (a test without one has them silent).
+    samplers: Option<SamplerStore>,
     /// The frames and the rate asked of the PC (the advanced sound settings).
     wish_frames: u32,
     wish_rate: u32,
+    /// Round 14 R1: which keyboards sound where, for the same as `seats`.
+    key_routes: meloet_engine::KeyRoutes,
     /// The seats that sound the input, for the same as `seats`.
     voices: Vec<(usize, VoiceSpec)>,
+    /// Round 14 M7: the seats told `EngineOp::Frozen`, and whether on, for the same.
+    frozen: Vec<(usize, bool)>,
     /// Round 13 V2: the seats whose voice has its effects in the engine (`service/voicefx.rs`).
     voice_fx: Vec<usize>,
     /// The vocal clips of the seats, for every stream that opens and every map that comes.
@@ -1619,6 +1724,8 @@ struct Audio {
     /// (`Audio::open_by_hand`).
     #[cfg(test)]
     by_hand: Option<u32>,
+    // round 14 X2
+    outside: outside::OutsideOut,
 }
 
 /// The vocal clips of a seat.
@@ -1714,9 +1821,6 @@ impl SeatBook {
     }
 }
 
-/// How long a command about instruments waits for room in the engine's ring.
-const SEAT_COMMAND_WAIT: Duration = Duration::from_millis(100);
-
 impl Audio {
     fn new(
         engine: Engine,
@@ -1740,9 +1844,12 @@ impl Audio {
             mix: MixBook::default(),
             sounds,
             sf2,
+            samplers: None,
             wish_frames,
             wish_rate,
+            key_routes: meloet_engine::KeyRoutes::default(),
             voices: Vec::new(),
+            frozen: Vec::new(),
             voice_fx: Vec::new(),
             clips: Vec::new(),
             reference_live: false,
@@ -1760,6 +1867,7 @@ impl Audio {
             redone: Vec::new(),
             #[cfg(test)]
             by_hand: None,
+            outside: outside::OutsideOut::default(),
         };
         if let Some(wants) = audio.handle.take_stream_wants() {
             audio.readahead.set_wants(wants);
@@ -1804,6 +1912,11 @@ impl Audio {
 
     fn with_maker(mut self, maker: Option<Maker>) -> Audio {
         self.maker = maker;
+        self
+    }
+
+    fn with_samplers(mut self, samplers: SamplerStore) -> Audio {
+        self.samplers = Some(samplers);
         self
     }
 
@@ -1977,16 +2090,12 @@ impl Audio {
         if let Some(maker) = &self.maker {
             maker.retry();
         }
-        let unopened = self
-            .readahead
-            .stats()
-            .unopened
-            .load(std::sync::atomic::Ordering::SeqCst);
-        if unopened == 0 {
+        let unopened = self.readahead.stats().unopened.seats();
+        if unopened.is_empty() {
             return;
         }
         self.readahead.store_changed();
-        for seat in (0..64).filter(|seat| unopened & (1u64 << seat) != 0) {
+        for seat in unopened {
             self.send_clips(seat, true);
         }
     }
@@ -2042,11 +2151,45 @@ impl Audio {
         if let Some(engine) = &mut self.engine {
             loop {
                 engine.settle();
-                if self.handle.drop_retired() == 0 {
+                let retired = self.handle.drop_retired();
+                let waited = self.handle.waiting();
+                self.handle.flush();
+                if retired == 0 && waited == 0 {
                     break;
                 }
             }
         }
+    }
+
+    /// Gives the engine the commands that waited for room in its ring, as many as fit now.
+    /// Returns whether some still wait.
+    fn flush(&mut self) -> bool {
+        if self.handle.waiting() == 0 {
+            return false;
+        }
+        // The audio thread reads no command while a ring of what it is done with is full.
+        self.handle.drop_retired();
+        self.handle.flush() > 0
+    }
+
+    /// What a method of the handle gave back for want of room waits for it, in its place
+    /// among the commands (`EngineHandle::queue`).
+    fn keep(&mut self, sent: Result<(), EngineCommand>) {
+        if let Err(command) = sent {
+            self.handle.queue(command);
+        }
+    }
+
+    /// `EngineOp::KeyRoutes`, with the keyboards as numbers: for the engine also when no
+    /// stream runs.
+    fn set_key_routes(&mut self, routes: meloet_engine::KeyRoutes) {
+        self.key_routes = routes;
+        if self.stream.is_none() && self.engine.is_none() {
+            // The engine is lost; the one made in its place gets what is kept here.
+            return;
+        }
+        self.push(EngineCommand::SetKeyRoutes { routes });
+        self.settle();
     }
 
     /// An op about instruments, the play target or the mixer: for the engine also when no
@@ -2056,6 +2199,7 @@ impl Audio {
         self.mix.note(&op);
         if let EngineOp::ClearSeat { seat } = &op {
             self.clips_gone(*seat);
+            self.frozen.retain(|(s, _)| s != seat);
             // The engine lets go of the voice's effects with the seat.
             self.voice_fx.retain(|s| s != seat);
         }
@@ -2069,10 +2213,19 @@ impl Audio {
 
     /// An instrument as it can sound now: silent while its samples are still to be read.
     fn make(&self, instrument: &InstrumentRef) -> Box<dyn Instrument> {
+        if let Some(made) = self.make_outside(instrument) {
+            return made;
+        }
         let samples = match instrument {
             InstrumentRef::Builtin(b) => self.sounds.samples(*b),
             InstrumentRef::Sf2(preset) => self.sf2.samples(preset),
             InstrumentRef::Plugin(_) => instruments::Samples::NotRead,
+            InstrumentRef::Sampler(sound) => match &self.samplers {
+                Some(samplers) => samplers.samples(sound),
+                None => instruments::Samples::NotRead,
+            },
+            InstrumentRef::Sfz(sfz) => self.sf2.samples_sfz(sfz),
+            InstrumentRef::Outside(_) => instruments::Samples::NotRead,
         };
         instruments::make(instrument, samples)
     }
@@ -2152,24 +2305,13 @@ impl Audio {
         self.push(command);
     }
 
-    /// Sends a command that must not be lost, or the engine and the song no longer agree.
-    /// A full ring empties within a block or two.
-    fn push(&mut self, mut command: EngineCommand) {
-        let until = Instant::now() + SEAT_COMMAND_WAIT;
-        loop {
-            command = match self.handle.send(command) {
-                Ok(()) => return,
-                Err(command) => command,
-            };
-            self.handle.drop_retired();
-            if self.stream.is_none() {
-                self.settle();
-            } else if Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(1));
-            } else {
-                eprintln!("meloet: the engine's command ring stayed full");
-                return;
-            }
+    /// Sends a command, also when no stream runs. No command is lost, or the engine and the
+    /// song no longer agree: one the ring has no room for waits in the handle, and goes in
+    /// as the audio thread makes room (`Audio::flush`) or, with the engine here, at once.
+    fn push(&mut self, command: EngineCommand) {
+        self.handle.queue(command);
+        if self.stream.is_none() && self.handle.waiting() > 0 {
+            self.settle();
         }
     }
 
@@ -2190,12 +2332,20 @@ impl Audio {
             if let Some(reader) = self.handle.take_analysis() {
                 self.analysis.set_reader(reader);
             }
+            self.clock_again();
             for op in self.mix.ops().into_iter().chain(self.seats.ops()) {
                 self.send_seat_op(op);
                 self.settle();
             }
+            let routes = self.key_routes;
+            self.push(EngineCommand::SetKeyRoutes { routes });
+            self.settle();
             for (seat, voice) in self.voices.clone() {
                 self.push(voice_command(seat, Some(voice)));
+                self.settle();
+            }
+            for (track, on) in self.frozen.clone() {
+                self.push(EngineCommand::SetFrozen { track, on });
                 self.settle();
             }
             self.voice_fx_anew();
@@ -2248,8 +2398,8 @@ impl Audio {
 
     fn command(&mut self, command: EngineCommand) {
         // Without a stream the command would wait in the ring and act when one opens.
-        if self.running().is_some() && self.handle.send(command).is_err() {
-            eprintln!("meloet: the engine's command ring is full");
+        if self.running().is_some() {
+            self.handle.queue(command);
         }
     }
 
@@ -2271,10 +2421,16 @@ impl Audio {
             | EngineOp::Arp { .. }
             | EngineOp::Key { .. }
             | EngineOp::TrackFolder { .. }
-            | EngineOp::ClearFolder { .. } => {
+            | EngineOp::ClearFolder { .. }
+            | EngineOp::ListenSlot { .. }
+            | EngineOp::FolderOut { .. }
+            | EngineOp::WatchSlot { .. }
+            | EngineOp::ListenTrim { .. } => {
                 self.seat_op(op);
                 return;
             }
+            // The core thread names the keyboards by number first (`Audio::set_key_routes`).
+            EngineOp::KeyRoutes { .. } => return,
             EngineOp::Play { from } => EngineCommand::Play { from },
             EngineOp::Record {
                 from,
@@ -2290,19 +2446,17 @@ impl Audio {
             EngineOp::RecordRange { start, end } => EngineCommand::RecordRange { start, end },
             EngineOp::Stop { t_us } => EngineCommand::Stop { t_us },
             EngineOp::Locate { tick } => EngineCommand::Locate { tick },
+            EngineOp::JumpAt { at, to } => EngineCommand::JumpAt { at, to },
             EngineOp::Timeline { timeline } => {
                 // Made here, off the audio thread; the engine only swaps it in.
                 let map = Arc::new(TempoMap::new(&timeline));
                 self.timeline = Some(timeline);
                 if self.running().is_some() {
-                    if self.handle.set_tempo_map(map).is_err() {
-                        eprintln!("meloet: the engine did not take the tempo map");
-                    } else {
-                        // The clips are at other frames now.
-                        let (map, map_gen) = self.handle.tempo_map();
-                        self.readahead.set_map(map.clone(), map_gen);
-                        self.resend_clips();
-                    }
+                    self.handle.queue_tempo_map(map);
+                    // The clips are at other frames now.
+                    let (map, map_gen) = self.handle.tempo_map();
+                    self.readahead.set_map(map.clone(), map_gen);
+                    self.resend_clips();
                 }
                 return;
             }
@@ -2323,18 +2477,16 @@ impl Audio {
                 if self.running().is_some() {
                     let phrase = phrases::for_group(instrument.group());
                     let player = PhrasePlayer::new(self.make(&instrument), phrase);
-                    if self.handle.play_sample(Box::new(player)).is_err() {
-                        eprintln!("meloet: the engine did not take the sample");
-                    }
+                    let sent = self.handle.play_sample(Box::new(player));
+                    self.keep(sent);
                 }
                 return;
             }
             EngineOp::PlayPattern { instrument, hits } => {
                 if self.running().is_some() {
                     let player = PhrasePlayer::hits(self.make(&instrument), hits);
-                    if self.handle.play_sample(Box::new(player)).is_err() {
-                        eprintln!("meloet: the engine did not take the sample");
-                    }
+                    let sent = self.handle.play_sample(Box::new(player));
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2354,6 +2506,15 @@ impl Audio {
                 self.clips_op(seat, clips);
                 return;
             }
+            EngineOp::Frozen { seat, on } => {
+                self.frozen.retain(|(s, _)| *s != seat);
+                self.frozen.push((seat, on));
+                if self.stream.is_some() || self.engine.is_some() {
+                    self.push(EngineCommand::SetFrozen { track: seat, on });
+                    self.settle();
+                }
+                return;
+            }
             EngineOp::AudioSources { sources } => {
                 self.store.set_sources(source_names(&sources));
                 self.sources = sources;
@@ -2368,10 +2529,9 @@ impl Audio {
                 tracks: tracks.into_iter().collect::<TrackSet>(),
             },
             EngineOp::Automation { seat, lanes } => {
-                if self.running().is_some()
-                    && self.handle.set_automation(seat, auto_lanes(lanes)).is_err()
-                {
-                    eprintln!("meloet: the engine did not take the lanes of track {seat}");
+                if self.running().is_some() {
+                    let sent = self.handle.set_automation(seat, auto_lanes(lanes));
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2381,10 +2541,9 @@ impl Audio {
                 on,
             },
             EngineOp::MasterAutomation { lanes } => {
-                if self.running().is_some()
-                    && (self.handle.set_master_automation(auto_lanes(lanes))).is_err()
-                {
-                    eprintln!("meloet: the engine did not take the lane of the master");
+                if self.running().is_some() {
+                    let sent = self.handle.set_master_automation(auto_lanes(lanes));
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2392,18 +2551,16 @@ impl Audio {
             EngineOp::Sequence { track, events } => {
                 if self.running().is_some() {
                     let sequence = Sequence::new(events.into_iter().map(sequence_event).collect());
-                    if self.handle.swap_sequence(track, sequence).is_err() {
-                        eprintln!("meloet: the engine did not take the sequence of track {track}");
-                    }
+                    let sent = self.handle.swap_sequence(track, sequence);
+                    self.keep(sent);
                 }
                 return;
             }
             EngineOp::GrowSequence { track, events } => {
                 if self.running().is_some() {
                     let sequence = Sequence::new(events.into_iter().map(sequence_event).collect());
-                    if self.handle.grow_sequence(track, sequence).is_err() {
-                        eprintln!("meloet: the engine did not take the sequence of track {track}");
-                    }
+                    let sent = self.handle.grow_sequence(track, sequence);
+                    self.keep(sent);
                 }
                 return;
             }
@@ -2451,6 +2608,7 @@ pub(crate) fn auto_lanes(lanes: Vec<crate::play::SeatLane>) -> Vec<meloet_engine
             target: lane.target,
             step: lane.step,
             points: lane.points,
+            curves: lane.curves,
             slot: lane.slot,
             effect: lane.effect,
         })
@@ -2477,22 +2635,37 @@ pub(crate) fn sequence_event(e: PlayEvent) -> SequenceEvent {
     }
 }
 
-fn record_report(r: Recorded, held: &Held, file_frame: Option<f64>) -> Option<RecordReport> {
+fn record_report(
+    r: Recorded,
+    held: &Held,
+    routes: &meloet_engine::KeyRoutes,
+    file_frame: Option<f64>,
+) -> Option<RecordReport> {
     Some(match r {
-        Recorded::Started { from, .. } => RecordReport::Started {
-            from,
-            held: held.controls(),
-        },
+        Recorded::Started { from, .. } => {
+            // A track that takes one keyboard starts with what that keyboard holds.
+            let all = held.controls();
+            let of = |from: u8| held.sources.held(from, all);
+            RecordReport::Started {
+                from,
+                held: of(routes.target_from),
+                also_held: routes
+                    .also
+                    .map(|route| route.map_or(all, |(_, from)| of(from))),
+            }
+        }
         Recorded::Event {
             event,
             t_us,
             tick,
             lap,
+            routes,
         } => RecordReport::Event {
             kind: rec_event_kind(event)?,
             t_us,
             tick,
             lap,
+            routes,
         },
         Recorded::Rolling { frame, tick } => RecordReport::Rolling {
             frame,
@@ -2596,6 +2769,8 @@ struct Worker {
     voice_stop: Option<Arc<AtomicBool>>,
     /// Where the thread that looks for it answers.
     voice_tx: Sender<Msg>,
+    /// Set to give up the onsets that are being looked for (round 14, E3).
+    onsets_stop: Option<Arc<AtomicBool>>,
     /// The jobs of the export, each on its thread.
     exports: export::Exports,
     /// The thread that fetches the sound pack.
@@ -2614,6 +2789,11 @@ struct Worker {
     // round 13 P3
     /// The ticket of the reference being made ready; the thread of an older one gives up.
     reference_ticket: Arc<std::sync::atomic::AtomicU64>,
+    // round 14 X3
+    material_tickets: materials::MaterialTickets,
+    // round 14 E12
+    /// Set when the part the ear-copy desk's thread works on is no longer wanted.
+    ear_stop: Option<Arc<AtomicBool>>,
 }
 
 /// The threads behind the plugins. Dropped when the core ends: scanning children are killed,
@@ -2809,6 +2989,11 @@ impl Worker {
             } else {
                 wait
             };
+            let wait = if self.audio.flush() {
+                wait.min(FLUSH_TICK)
+            } else {
+                wait
+            };
             match rx.recv_timeout(wait) {
                 Ok(Msg::Input(Input::Command(Command::TypedKey { note, down, t_us }), reply)) => {
                     self.typed_key(note, down, t_us);
@@ -2817,7 +3002,10 @@ impl Worker {
                     }
                 }
                 Ok(Msg::Input(input, reply)) => {
-                    if input == Input::Command(Command::KeepPlayed) {
+                    if matches!(
+                        input,
+                        Input::Command(Command::KeepPlayed | Command::ReplayPlayed)
+                    ) {
                         // The keys the engine has said nothing of yet are kept too.
                         self.poll_engine();
                     }
@@ -2889,6 +3077,12 @@ impl Worker {
                 }
                 Ok(Msg::Voice(key, done)) => {
                     self.handle(Input::VoiceListened { key, done });
+                }
+                Ok(Msg::Onsets(key, done)) => {
+                    self.handle(Input::OnsetsListened { key, done });
+                }
+                Ok(Msg::Level(key, done)) => {
+                    self.handle(Input::LevelListened { key, done });
                 }
                 Ok(Msg::Lane(id, reply)) => {
                     let _ = reply.send(self.model.lane(id));
@@ -3004,6 +3198,25 @@ impl Worker {
                 Ok(Msg::Made(MadeNews::Work(jobs))) => {
                     self.handle(Input::AudioMaking(jobs));
                 }
+                Ok(Msg::Piece(key, read)) => {
+                    let input = match read {
+                        Ok(piece) => {
+                            let facts = piece.facts();
+                            if let Some(samplers) = &mut self.audio.samplers {
+                                samplers.keep(key.clone(), piece);
+                            }
+                            Input::PieceLoaded(key, facts)
+                        }
+                        Err(e) => {
+                            eprintln!("meloet: the audio of a sound does not read: {e}");
+                            if let Some(samplers) = &mut self.audio.samplers {
+                                samplers.unreadable(key.clone());
+                            }
+                            Input::PieceUnreadable(key)
+                        }
+                    };
+                    self.handle(input);
+                }
                 Ok(Msg::Sf2(done)) => {
                     let input = match done {
                         Sf2Done::Added(Ok(info)) => {
@@ -3022,6 +3235,18 @@ impl Worker {
                             );
                             self.audio.sf2.unreadable(&key);
                             Input::Sf2Unreadable(key)
+                        }
+                        Sf2Done::SfzAdded(Ok(info)) => {
+                            self.audio.sf2.sfz_added(info.clone());
+                            Input::SfzAdded(Box::new(info))
+                        }
+                        Sf2Done::SfzAdded(Err((file, problem))) => {
+                            Input::SfzNotAdded { file, problem }
+                        }
+                        Sf2Done::SfzFailed(key, problem) => {
+                            eprintln!("meloet: {} does not sound: {problem:?}", key.file);
+                            self.audio.sf2.unreadable(&key);
+                            Input::SfzUnplayable { key, problem }
                         }
                     };
                     self.handle(input);
@@ -3198,7 +3423,8 @@ impl Worker {
                 self.handle(Input::Played { items, held });
             }
             let file_frame = self.vocal_mark(&r);
-            if let Some(report) = record_report(r, &self.shared.held, file_frame) {
+            let routes = self.audio.key_routes;
+            if let Some(report) = record_report(r, &self.shared.held, &routes, file_frame) {
                 self.handle(Input::Record(report));
             }
         }
@@ -3312,6 +3538,52 @@ impl Worker {
         }
     }
 
+    /// [`Effect::ListenOnsets`]: the onsets of a take's audio are looked for on a thread
+    /// of its own, which answers with [`Msg::Onsets`]. The ones asked for before are given
+    /// up.
+    fn listen_onsets(&mut self, ask: crate::onsets::OnsetAsk) {
+        if let Some(stop) = self.onsets_stop.take() {
+            stop.store(true, Relaxed);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let store = self.audio_store.clone();
+        let tx = self.voice_tx.clone();
+        let cancel = stop.clone();
+        let spawned = std::thread::Builder::new()
+            .name("meloet-onsets".into())
+            .spawn(move || {
+                let done = crate::onsets::listen(&*store, &ask, &cancel);
+                let _ = tx.send(Msg::Onsets(ask.key, done));
+            });
+        match spawned {
+            Ok(_) => self.onsets_stop = Some(stop),
+            Err(e) => {
+                eprintln!("meloet: no thread to look for the onsets of a take: {e}");
+                let done = crate::onsets::OnsetsDone::Unreadable;
+                let _ = self.voice_tx.send(Msg::Onsets(ask.key, done));
+            }
+        }
+    }
+
+    /// [`Effect::ListenLevel`] (round 14, R5): the words of a take's audio are found on a
+    /// thread of its own, which answers with [`Msg::Level`]. Nothing gives it up: it reads
+    /// one take once.
+    fn listen_level(&mut self, ask: crate::level::LevelFileAsk) {
+        let store = self.audio_store.clone();
+        let tx = self.voice_tx.clone();
+        let spawned = std::thread::Builder::new()
+            .name("meloet-level".into())
+            .spawn(move || {
+                let done = crate::level::listen(&*store, &ask, &AtomicBool::new(false));
+                let _ = tx.send(Msg::Level(ask.key, done));
+            });
+        if let Err(e) = spawned {
+            eprintln!("meloet: no thread to find the words of a take: {e}");
+            let done = crate::level::LevelDone::Unreadable;
+            let _ = self.voice_tx.send(Msg::Level(ask.key, done));
+        }
+    }
+
     /// One input, the effects it asks for, and the inputs those answer with. Returns the rev.
     fn handle_now(&mut self, input: Input) -> u64 {
         let mut inputs = VecDeque::from([input]);
@@ -3381,6 +3653,8 @@ impl Worker {
                     Effect::MonoListen(on) => {
                         self.audio.command(EngineCommand::SetMonoListen { on });
                     }
+                    Effect::MidiOutPorts(ports) => self.audio.midi_out_ports(ports),
+                    Effect::MidiClock(port) => self.audio.midi_clock(port),
                     Effect::AllNotesOff => {
                         self.shared.held.release_all();
                         self.typed.forget();
@@ -3388,6 +3662,11 @@ impl Worker {
                     }
                     Effect::RetryAudio { after } => {
                         self.audio_retry_at = Some(Instant::now() + after);
+                    }
+                    Effect::Engine(EngineOp::KeyRoutes { target_from, also }) => {
+                        let sources = &self.shared.held.sources;
+                        let routes = sources.routes(target_from.as_deref(), &also);
+                        self.audio.set_key_routes(routes);
                     }
                     Effect::Engine(EngineOp::Plug { ticket, spot }) => self.plug(ticket, spot),
                     Effect::Engine(EngineOp::PlugSample { ticket, group }) => {
@@ -3401,6 +3680,7 @@ impl Worker {
                         }
                     }
                     Effect::LiveNotes(notes) => self.hub.live_notes(notes),
+                    Effect::ReplayGoing(going) => self.hub.replay_going(going),
                     Effect::SaveSettings(settings) => {
                         self.audio.wish_frames = settings.sound.buffer;
                         self.audio.wish_rate = settings.sound.sample_rate;
@@ -3423,6 +3703,20 @@ impl Worker {
                         {
                             let dir = dir.display();
                             eprintln!("meloet: plugin favorites not saved in {dir}: {e}");
+                        }
+                    }
+                    Effect::SaveTemplates(templates) => {
+                        if let Some(dir) = &self.config_dir
+                            && let Err(e) = crate::templates::save(dir, &templates)
+                        {
+                            eprintln!("meloet: templates not saved in {}: {e}", dir.display());
+                        }
+                    }
+                    Effect::SaveMacros(macros) => {
+                        if let Some(dir) = &self.config_dir
+                            && let Err(e) = crate::macros::save(dir, &macros)
+                        {
+                            eprintln!("meloet: macros not saved in {}: {e}", dir.display());
                         }
                     }
                     Effect::SaveRecentSongs(songs) => {
@@ -3512,6 +3806,22 @@ impl Worker {
                     }
                     Effect::OpenFile(path) => {
                         self.ask_shell(ShellRequest::OpenFile { path });
+                    }
+                    // round 14 N7
+                    Effect::WriteAiNote {
+                        shown,
+                        several,
+                        language,
+                        text,
+                    } => {
+                        let _ = std::thread::Builder::new()
+                            .name("meloet-ai-note".into())
+                            .spawn(move || {
+                                let path = crate::aihelp::note_path(&shown, several, language);
+                                if let Err(e) = crate::aihelp::write_note(&path, &text) {
+                                    eprintln!("meloet: the note on the use of AI: {e}");
+                                }
+                            });
                     }
                     Effect::CheckUpdates => {
                         if let Some(options) = &self.updates {
@@ -3610,6 +3920,16 @@ impl Worker {
                         self.audio.sf2.load(key, rate);
                     }
                     Effect::DropSf2(key) => self.audio.sf2.let_go(&key),
+                    Effect::RemoveSf2(file) => self.audio.sf2.remove(&file),
+                    Effect::LoadPiece(key) => match &mut self.audio.samplers {
+                        Some(samplers) => samplers.load(key),
+                        None => inputs.push_back(Input::PieceUnreadable(key)),
+                    },
+                    Effect::DropPiece(key) => {
+                        if let Some(samplers) = &mut self.audio.samplers {
+                            samplers.let_go(&key);
+                        }
+                    }
                     Effect::PickSf2 => {
                         let folder = dirs::home_dir().filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickSf2 { folder }) {
@@ -3621,6 +3941,21 @@ impl Worker {
                             let file = path.file_name().unwrap_or_default();
                             inputs.push_back(Input::Sf2NotAdded {
                                 file: file.to_string_lossy().into_owned(),
+                            });
+                        }
+                    }
+                    Effect::PickSfz => {
+                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickSfz { folder }) {
+                            inputs.push_back(Input::SfzPicked(None));
+                        }
+                    }
+                    Effect::AddSfz(path) => {
+                        if !self.audio.sf2.add_sfz(path.clone()) {
+                            let file = path.file_name().unwrap_or_default();
+                            inputs.push_back(Input::SfzNotAdded {
+                                file: file.to_string_lossy().into_owned(),
+                                problem: meloet_protocol::SfzProblem::NotSfz,
                             });
                         }
                     }
@@ -3682,6 +4017,8 @@ impl Worker {
                     Effect::Export(ask) => inputs.extend(self.export_ask(ask)),
                     Effect::Bounce(ask) => inputs.extend(self.bounce_ask(ask)),
                     Effect::ListenVoice(ask) => self.listen_voice(ask),
+                    Effect::ListenOnsets(ask) => self.listen_onsets(ask),
+                    Effect::ListenLevel(ask) => self.listen_level(ask),
                     Effect::TakeBounced {
                         ticket,
                         temp,
@@ -3750,6 +4087,40 @@ impl Worker {
                         let file = crate::settings_file::read(&path).map(Box::new);
                         inputs.push_back(Input::SettingsFileRead(file));
                     }
+                    Effect::PickMidi => {
+                        let folder =
+                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickMidi { folder }) {
+                            inputs.push_back(Input::MidiPicked(None));
+                        }
+                    }
+                    Effect::ReadMidi { path, origin } => {
+                        let read = crate::midi::import::read_path(&path);
+                        if let Err(why) = &read {
+                            eprintln!("meloet: {why}");
+                        }
+                        inputs.push_back(Input::MidiRead {
+                            name: crate::midi::import::file_name(&path),
+                            origin,
+                            file: read.ok().map(Box::new),
+                        });
+                    }
+                    Effect::PickMaterialFolder => {
+                        let folder =
+                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        if !self.ask_shell(ShellRequest::PickMaterialFolder { folder }) {
+                            inputs.push_back(Input::MaterialFolderPicked(None));
+                        }
+                    }
+                    Effect::ScanMaterials {
+                        ticket,
+                        folders,
+                        room,
+                    } => self.scan_materials(ticket, folders, room),
+                    Effect::PrepareMaterial { ticket, ask } => self.prepare_material(ticket, ask),
+                    Effect::PlayMaterial(sound) => self.audio.play_material(sound),
+                    Effect::EarCopy { ticket, ask } => self.ear_copy(ticket, ask),
+                    Effect::PlayEarCopy(sound) => self.audio.play_ear_copy(sound),
                 }
             }
             if let Some(side) = &mut self.plugins {
@@ -3783,6 +4154,7 @@ impl Worker {
             *told = seats;
         }
         drop(told);
+        (self.shared.stream.returns_past_b).store(self.model.returns_past_b(), Relaxed);
         self.sync_mics();
         self.follow_typed();
         self.audio.analysis.want(self.model.analysis_wants());
@@ -3966,9 +4338,8 @@ impl Worker {
         let plugin = Box::new(HousedInstrument::new(slot, which, tell));
         if self.audio.stream.is_some() {
             let player = PhrasePlayer::new(plugin, phrases::for_group(group));
-            if self.audio.handle.play_sample(Box::new(player)).is_err() {
-                eprintln!("meloet: the engine did not take the sample");
-            }
+            let sent = self.audio.handle.play_sample(Box::new(player));
+            self.audio.keep(sent);
         }
     }
 
@@ -4006,7 +4377,7 @@ impl Worker {
         };
         let store = self.audio_store.clone();
         let side = self.plugins.as_ref().filter(|_| !asked.is_empty());
-        if side.is_none() && songfile::used_audio(&song.doc).is_empty() {
+        if side.is_none() && songfile::saved_audio(&song).is_empty() {
             return Some(save_song(
                 songs_dir.as_deref(),
                 &song,
@@ -4098,7 +4469,7 @@ fn first_folder(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathB
 
 /// The song with `state` as the state of the plugin at `place`: what a save writes. The
 /// song itself keeps the state it knows.
-fn with_plugin_state(song: &mut Song, place: PluginPlace, state: Vec<u8>) {
+pub(crate) fn with_plugin_state(song: &mut Song, place: PluginPlace, state: Vec<u8>) {
     let Some(key) = song.doc.plugin(place).map(|p| p.key.clone()) else {
         return;
     };
@@ -4120,8 +4491,9 @@ pub(crate) fn save_song(
     store: &crate::audiofiles::AudioStore,
     tell: &mut dyn FnMut(Settling),
 ) -> Input {
-    // Only what a clip plays: the audio of deleted clips stays in the work place.
-    let names: Vec<String> = (songfile::used_audio(&song.doc).iter())
+    // Only what a clip plays, and the baked sounds a save keeps: the audio of deleted
+    // clips stays in the work place.
+    let names: Vec<String> = (songfile::saved_audio(song).iter())
         .map(|a| a.file.clone())
         .collect();
     let saved = match to {
@@ -4301,9 +4673,11 @@ impl Worker {
                 };
                 let sounds = audio.sounds.held().into_iter();
                 let sf2 = audio.sf2.held().into_iter();
+                let samplers = audio.samplers.as_ref().map(|s| s.held()).unwrap_or_default();
                 serde_json::json!({
                     "sounds": sounds.map(|(i, b, h)| bank(i.name().to_owned(), b, h)).collect::<Vec<_>>(),
                     "sf2": sf2.map(|(k, b, h)| bank(k, b, h)).collect::<Vec<_>>(),
+                    "samplers": samplers.into_iter().map(|(k, b, h)| bank(k, b, h)).collect::<Vec<_>>(),
                     "model": model.memory_counts(),
                     "malloc": meloet_sound::memory::malloc_counts().map(|m| serde_json::json!({
                         "inUseMb": m.in_use as f64 / 1048576.0,
@@ -4349,6 +4723,8 @@ fn telemetry_loop(
     let mut too_loud = tooloud::Watch::default();
     let mut callbacks_seen = meters.callbacks();
     let mut song_lufs_told = None;
+    let mut compare_told = None;
+    let mut crew_log = crewlog::CrewLog::default();
 
     while !shared.stop.load(Relaxed) {
         let stream = &shared.stream;
@@ -4393,6 +4769,10 @@ fn telemetry_loop(
         let bus_peaks: [[f32; 2]; meloet_engine::FOLDER_BUSES] =
             std::array::from_fn(|bus| meters.take_folder_peak(bus));
         let folder_peaks = peaks_in_song_order(&lock(&stream.folder_seats), &bus_peaks);
+        // Every return is read, as every bus is.
+        let return_peaks: [[f32; 2]; meloet_engine::RETURNS] =
+            std::array::from_fn(|bus| meters.take_return_peak(bus));
+        let past_b = usize::from(stream.returns_past_b.load(Relaxed));
         // Track peaks, not the master: the test tone is not what the keys played.
         let heard = seat_peaks.iter().flatten().any(|p| *p > SOUND_THRESHOLD);
         if open && heard && stream.wants_sound.swap(false, Relaxed) {
@@ -4433,9 +4813,10 @@ fn telemetry_loop(
             };
             let _ = tx.send(Msg::Input(too_loud, None));
         }
+        let sent_us = monotonic_us();
         let now = Telemetry {
             seq,
-            sent_ns: monotonic_us() * 1000,
+            sent_ns: sent_us * 1000,
             keys_low: shared.held.keys_low.load(Relaxed),
             keys_high: shared.held.keys_high.load(Relaxed),
             last_velocity: shared.held.last_velocity.load(Relaxed),
@@ -4447,7 +4828,7 @@ fn telemetry_loop(
             load_permille: steady_load(open, meters.load_permille(), last.as_ref()),
             master_peak,
             transport,
-            return_peaks: [meters.take_return_peak(0), meters.take_return_peak(1)],
+            return_peaks: [return_peaks[0], return_peaks[1]],
             track_peaks,
             mics: {
                 let (mut mics, clipped) = input::mic_meters(shared);
@@ -4455,10 +4836,11 @@ fn telemetry_loop(
                     said_loud = Some(Instant::now());
                     let _ = tx.send(Msg::Input(Input::MicClipped, None));
                 }
-                if let Some((track, pitch)) = readings.tuner()
+                if let (Some((track, pitch)), ago) = readings.tuner_heard(sent_us)
                     && let Some(mic) = mics.iter_mut().find(|m| m.track == track.0)
                 {
                     mic.pitch = pitch;
+                    mic.pitch_ago_ms = ago;
                 }
                 mics
             },
@@ -4470,6 +4852,8 @@ fn telemetry_loop(
             true_peak: readings.true_peak(),
             reference_spectrum: readings.reference_spectrum(),
             folder_peaks,
+            more_return_peaks: (return_peaks.iter().skip(2).take(past_b).copied()).collect(),
+            eq_spectrum: readings.eq_spectrum(),
         };
         // round 13 P3: what a reference is made as loud as, now and then.
         let lufs = readings.song_lufs();
@@ -4481,6 +4865,27 @@ fn telemetry_loop(
             song_lufs_told = Some((lufs, Instant::now()));
             let said = Input::SongLoudness(f32::from(lufs) / 100.0);
             let _ = tx.send(Msg::Input(said, None));
+        }
+        // round 14 M11: how much louder the compared insert makes the sound, as it settles.
+        if let Some((serial, louder)) = readings.compare()
+            && compare_told.is_none_or(|(told, by, at): (u32, i16, Instant)| {
+                told != serial
+                    || (by.abs_diff(louder) >= COMPARE_STEP && at.elapsed() >= COMPARE_EVERY)
+            })
+        {
+            compare_told = Some((serial, louder, Instant::now()));
+            let said = Input::CompareLoudness {
+                serial,
+                louder_db: f32::from(louder) / 100.0,
+            };
+            let _ = tx.send(Msg::Input(said, None));
+        }
+        if let Some(line) = crew_log.read(
+            Instant::now(),
+            meters.crew_backoffs(),
+            meters.crew_pause_s(),
+        ) {
+            eprintln!("{line}");
         }
         let fresh = hub.take_telemetry_fresh();
         if fresh || !last.as_ref().is_some_and(|l| l.same_readings(&now)) {
@@ -4528,18 +4933,34 @@ fn steady_load(open: bool, permille: u32, last: Option<&Telemetry>) -> u16 {
 mod bounce;
 #[cfg(test)]
 mod bounce_tests;
+mod crewlog;
+// round 14 E12
+mod earcopy;
+#[cfg(test)]
+mod earcopy_tests;
 mod export;
 #[cfg(test)]
 mod export_tests;
 mod input;
 mod keys;
+// round 14 X3
+mod materials;
+// round 14 X2
+mod outside;
 #[cfg(test)]
 mod plug_tests;
 mod reference;
+// round 14 R1
+#[cfg(test)]
+mod keys_in_tests;
 #[cfg(test)]
 mod reference_tests;
+// round 14 E4
+#[cfg(test)]
+mod sampler_tests;
 #[cfg(test)]
 mod shell_tests;
+mod sources;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]

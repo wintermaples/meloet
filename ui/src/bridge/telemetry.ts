@@ -1,6 +1,7 @@
 // Telemetry binary, version 6, little-endian. The layout is fixed in
 // crates/meloet-protocol/src/telemetry.rs (table: docs/architecture.md 3-3).
 
+import { EQ_SPECTRUM_BANDS } from "./generated/r14m5";
 import type { TransportState } from "./types";
 
 export const TELEMETRY_KIND = 1;
@@ -10,7 +11,7 @@ export const TELEMETRY_HEADER_LEN = 124;
 export const TELEMETRY_NO_VALUE = -32768;
 /** E7: the bars of `spectrum`, low to high. */
 export const SPECTRUM_BANDS = 24;
-/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and a spare byte. */
+/** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and how long ago that was sung (round 14 R9). */
 export const TELEMETRY_MIC_LEN = 16;
 const HEADER_LEN = TELEMETRY_HEADER_LEN;
 const STATES: readonly TransportState[] = ["stopped", "countIn", "playing", "recording"];
@@ -46,6 +47,11 @@ export interface MicMeter {
    * (−50..50). Only on the track the input meter shows, while the tuner is on and a pitch is found; else null.
    */
   pitch: MicPitch | null;
+  /**
+   * Round 14 R9: how long before `sentUs` the voice of `pitch` was sung, against the song as it was heard then, in ms;
+   * left out when not known. The guide line puts the point at `position.tick − pitchAgoMs × 1000 × position.ticksPerUs`.
+   */
+  pitchAgoMs?: number;
 }
 
 export interface MicPitch {
@@ -92,6 +98,13 @@ export interface Telemetry {
   referenceSpectrum: Uint8Array | null;
   /** Round 13 P1: left, right of each folder's bus, in the order of `SongView.folders`: [l1, r1, l2, r2, ...]. Always there when decoded. */
   folderPeaks?: Float32Array;
+  /** Round 14 M1: left, right of the returns after B, C first, up to the last one the song has. Always there when decoded. */
+  moreReturnPeaks?: Float32Array;
+  /**
+   * Round 14 M5: the sound that comes out of the built-in EQ the params panel shows, low to high in `EQ_SPECTRUM_BANDS`
+   * bands from 20 Hz to 20 kHz, as `spectrum`, while the panel shows one and its 「スペクトル」 is on; else null (or missing).
+   */
+  eqSpectrum?: Uint8Array | null;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -110,12 +123,17 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   const tracks = view.getUint16(2, true);
   const micCount = view.getUint16(88, true);
   const flags = view.getUint8(35);
-  // After the mic meters: the folder peaks (their count at byte 90), then the reference's bars when flag 8 says so.
+  // After the mic meters: the folder peaks (their count at byte 90), the peaks of the returns after B (their count at byte 99),
+  // then the reference's bars when flag 8 says so, and last the EQ's bars when flag 16 says so (round 14 M5).
   const folderCount = view.getUint16(90, true);
+  const moreReturns = view.getUint8(99);
   const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
-  const tail = foldersAt + 8 * folderCount;
+  const returnsAt = foldersAt + 8 * folderCount;
+  const tail = returnsAt + 8 * moreReturns;
   const reference = (flags & 8) !== 0;
-  const expected = tail + (reference ? SPECTRUM_BANDS : 0);
+  const eqAt = tail + (reference ? SPECTRUM_BANDS : 0);
+  const eq = (flags & 16) !== 0;
+  const expected = eqAt + (eq ? EQ_SPECTRUM_BANDS : 0);
   if (view.byteLength !== expected) {
     throw new Error(`telemetry is ${view.byteLength} bytes, expected ${expected}`);
   }
@@ -137,10 +155,13 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
       clipped: (micFlags & 1) !== 0,
       stereo: (micFlags & 2) !== 0,
       pitch: (micFlags & 4) !== 0 ? { note: view.getUint8(p + 13), cents: view.getInt8(p + 14) } : null,
+      pitchAgoMs: view.getUint8(p + 15) === 255 ? undefined : view.getUint8(p + 15),
     });
   }
   const folderPeaks = new Float32Array(2 * folderCount);
   for (let i = 0; i < folderPeaks.length; i++) folderPeaks[i] = view.getFloat32(foldersAt + 4 * i, true);
+  const moreReturnPeaks = new Float32Array(2 * moreReturns);
+  for (let i = 0; i < moreReturnPeaks.length; i++) moreReturnPeaks[i] = view.getFloat32(returnsAt + 4 * i, true);
   const hundredths = (at: number): number | null => {
     const v = view.getInt16(at, true);
     return v === TELEMETRY_NO_VALUE ? null : v / 100;
@@ -151,6 +172,11 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   if (reference) {
     referenceSpectrum = new Uint8Array(SPECTRUM_BANDS);
     for (let i = 0; i < SPECTRUM_BANDS; i++) referenceSpectrum[i] = view.getUint8(tail + i);
+  }
+  let eqSpectrum: Uint8Array | null = null;
+  if (eq) {
+    eqSpectrum = new Uint8Array(EQ_SPECTRUM_BANDS);
+    for (let i = 0; i < EQ_SPECTRUM_BANDS; i++) eqSpectrum[i] = view.getUint8(eqAt + i);
   }
   const state = STATES[view.getUint8(64)];
   if (state === undefined) throw new Error(`telemetry transport state ${view.getUint8(64)}`);
@@ -188,6 +214,8 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     truePeakDb: hundredths(96),
     referenceSpectrum,
     folderPeaks,
+    moreReturnPeaks,
+    eqSpectrum,
   };
 }
 

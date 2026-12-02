@@ -10,13 +10,16 @@ mod automation;
 mod clipplay;
 mod clips;
 mod clock;
+pub mod crew;
 mod effect;
 mod engine;
 mod input;
 mod instrument;
 pub mod knobs;
+mod listen;
 mod mixer;
 mod output;
+mod outside;
 mod plugin;
 mod priority;
 mod probe;
@@ -26,14 +29,19 @@ mod synth;
 mod transport;
 
 pub use analysis::{ANALYSIS_RING_FRAMES, AnalysisReader};
-pub use automation::{AutoLane, AutoSet, EFFECT_STEP, HOLDS, MIX_STEP, PLUGIN_POINTS, place_at};
-pub use clips::{ClipRegion, ClipTable, song_frame, song_frame_at};
+pub use automation::{
+    AutoLane, AutoSet, EFFECT_STEP, HOLDS, MIX_STEP, PLUGIN_POINTS, curved_place_at, place_at,
+};
+pub use clips::{
+    ClipRegion, ClipTable, LEVEL_STEP, LevelFrame, LineCursor, song_frame, song_frame_at,
+};
 pub use clock::{HeardPosition, TransportClock, TransportState};
 pub use effect::{Effect, EffectContext};
 pub use engine::{
     BlockTiming, Chord, Engine, EngineCommand, EngineConfig, EngineHandle, EngineMeters,
-    EngineParts, FADE_S, LatencyRecord, MidiFeed, MidiIn, ProbeSent, REFERENCE_GAIN_MAX,
-    REFERENCE_SEAT, RecentAt, Recorded, Voice, monotonic_us,
+    EngineParts, FADE_S, KeyRoutes, LatencyRecord, MAX_ALSO_KEYS, MAX_TRACKS, MidiFeed, MidiIn,
+    ProbeSent, REFERENCE_GAIN_MAX, REFERENCE_SEAT, ROUTE_TARGET, RecentAt, Recorded, Voice,
+    monotonic_us,
 };
 pub use input::{
     AudioInput, InputBlock, InputEnds, InputError, InputFeed, InputMeters, InputRingReader,
@@ -42,8 +50,10 @@ pub use input::{
 };
 pub use instrument::{Instrument, InstrumentEvent, SongPlace};
 pub use knobs::{KNOB_DEFAULTS, KNOB_GLIDE_S, KNOBS, VoiceKnobs};
-pub use mixer::{FOLDER_BUSES, INSERT_SLOTS, MixStrip, RAMP_S, pan_gains};
+pub use listen::LISTEN_DELAY_FRAMES;
+pub use mixer::{FOLDER_BUSES, INSERT_SLOTS, MixStrip, RAMP_S, RETURNS, pan_gains, sends_ab};
 pub use output::{AudioOutput, OpenError, OutputTarget, RunningOutput};
+pub use outside::{ClockMessage, OUTSIDE_RING, Outside, OutsideItem, OutsideReader, outside_ring};
 pub use plugin::{
     PLUGIN_WAIT_SHARE, PluginBlock, PluginEffect, PluginInstrument, PluginSlot, PluginWatch,
 };

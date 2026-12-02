@@ -10,16 +10,16 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use meloet_model::effects::{EffectKind, ParamShape, ParamSpec};
+use meloet_model::effects::{EffectKind, OldParam, ParamShape, ParamSpec};
 use meloet_model::mute_sets::MuteSet;
 use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BlobFix, BuiltinInstrument,
-    Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Doc,
-    Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId, MAX_TICK, Marker,
-    MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan, PitchMethod, PluginOutputs,
-    PluginRef, QuantizeAlign, QuantizeSettings, Return, RollSettings, ScaleMode, Session, Sf2Ref,
-    Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint, TickRange, Timeline, Track,
-    TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
+    Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Curve,
+    CurveKind, Doc, Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId,
+    MAX_TICK, Marker, MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan,
+    PitchMethod, PluginOutputs, PluginRef, QuantizeAlign, QuantizeSettings, Return, RollSettings,
+    ScaleMode, Session, Sf2Ref, Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint,
+    TickRange, Timeline, Track, TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -39,8 +39,9 @@ const MAX_TRACKS: usize = crate::play::MAX_TRACKS;
 #[derive(Debug)]
 pub enum ReadError {
     Io(io::Error),
-    /// Not JSON, not a song, or a song that breaks a rule of the model.
-    Broken,
+    /// Not JSON, not a song, or a song that breaks a rule of the model. The text says why, for
+    /// the log: serde's message with the line and column, when the shape is wrong.
+    Broken(String),
     /// Written by a newer meloet.
     TooNew {
         version: u32,
@@ -123,6 +124,34 @@ struct DocFile {
     /// Round 13 P1 (`folders`), left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     folders: Vec<serde_json::Value>,
+    /// Round 14 E7 (`chords.rs`), left out when the lane is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chords: Option<serde_json::Value>,
+    /// Round 14 M7 (`freeze.rs`): the ids of the frozen tracks, left out when there are none.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    frozen: Vec<u32>,
+    /// Round 14 M10 (`r14_m10.rs`): the mix snapshots, left out when there are none.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    mix_snapshots: Vec<serde_json::Value>,
+    /// Round 14 E1 (`r14_e1.rs`): the kept grooves and 「ノリの親」, left out when there are
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    grooves: Option<serde_json::Value>,
+    /// Round 14 N7 (`r14_n7.rs`): who made what, left out when all is the person's.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    made: Vec<serde_json::Value>,
 }
 
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
@@ -133,6 +162,7 @@ struct DocFile {
 #[serde(rename_all = "camelCase")]
 struct AudioFile {
     id: u32,
+    #[serde(deserialize_with = "hex_text::<_, 16>")]
     uid: String,
     file: String,
     frames: u64,
@@ -140,8 +170,37 @@ struct AudioFile {
     channels: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bits: Option<u8>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "hex_text_or_none::<_, 32>",
+        skip_serializing_if = "Option::is_none"
+    )]
     sha256: Option<String>,
+}
+
+/// Refused here rather than in `to_song`, so that the log tells where.
+fn hex_text<'de, D: Deserializer<'de>, const N: usize>(d: D) -> Result<String, D::Error> {
+    checked_hex::<D, N>(String::deserialize(d)?)
+}
+
+fn hex_text_or_none<'de, D: Deserializer<'de>, const N: usize>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    Option::<String>::deserialize(d)?
+        .map(checked_hex::<D, N>)
+        .transpose()
+}
+
+fn checked_hex<'de, D: Deserializer<'de>, const N: usize>(
+    text: String,
+) -> Result<String, D::Error> {
+    match unhex::<N>(&text) {
+        Some(_) => Ok(text),
+        None => Err(serde::de::Error::custom(format!(
+            "{text:?} is not {} hex digits",
+            2 * N
+        ))),
+    }
 }
 
 /// `audio`: an id of the audio table. `firstFrame`: the frame of the file at the take's
@@ -159,6 +218,10 @@ struct AudioTakeFile {
     /// frames of the file at its own rate. Left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fixes: Vec<(u64, u64, i16, u8)>,
+    /// Warp (round 14, E3): `[src, at]` for each marker, frames of the file at its own
+    /// rate. Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    warp: Vec<(u64, u64)>,
 }
 
 /// As the song's own tempo: hundredths, and the points in ticks from the take's tick 0.
@@ -232,6 +295,9 @@ struct MarkerFile {
     id: u32,
     tick: u64,
     name: String,
+    /// Round 14 K1: the color of its box in the section lane, 1..=5. Left out with none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    color: Option<u8>,
 }
 
 /// `{"name": "爽快セット", "tracks": [1, 2, 5], "muted": [2], "mutedReturns": ["b"],
@@ -255,7 +321,7 @@ fn mute_set_file(set: &MuteSet) -> serde_json::Value {
         name: set.name.clone(),
         tracks: ids(&set.tracks),
         muted: ids(&set.muted),
-        muted_returns: (Bus::ALL.into_iter())
+        muted_returns: (mute_sets::SET_RETURNS.into_iter())
             .filter(|b| set.muted_returns[b.index()])
             .map(|b| bus_name(b).to_owned())
             .collect(),
@@ -298,7 +364,8 @@ fn mute_sets_of(values: Vec<serde_json::Value>, kept: impl Fn(u32) -> bool) -> V
             name: name.to_owned(),
             muted: of_set(file.muted),
             soloed: of_set(file.soloed),
-            muted_returns: Bus::ALL.map(|b| file.muted_returns.iter().any(|n| n == bus_name(b))),
+            muted_returns: mute_sets::SET_RETURNS
+                .map(|b| file.muted_returns.iter().any(|n| n == bus_name(b))),
             tracks,
         });
     }
@@ -328,6 +395,11 @@ struct TrackFile {
     /// Missing or not understood: nothing is sent.
     #[serde(default, deserialize_with = "or_default")]
     sends: Option<SendsFile>,
+    /// Round 14 M1 (`routing`): the sends taken before the fader, and where the track goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sends_pre: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    output: Option<serde_json::Value>,
     /// One entry for each insert slot, top first.
     #[serde(default, deserialize_with = "or_default")]
     inserts: Option<Vec<SlotFile>>,
@@ -370,7 +442,10 @@ struct TrackFile {
 /// own number) and `{"kind": "insert", "insert": 7, "param": "threshold" | 12}` (the insert's
 /// id; the parameter's name for an effect of meloet, the plugin's own number for a plugin).
 /// The points are `[tick, value]`, the value the place of the knob, 0..=1. A lane's id is
-/// not written: it is given when the song is read.
+/// not written: it is given when the song is read. `curves` (round 14 E2; left out when
+/// every line is straight) has the lines that are bent, in the order of the points:
+/// `{"at": 0, "amount": 0.5}` bends the line that leaves the point 0, `"s": true` makes it
+/// an S (docs/architecture.md 27-4).
 #[derive(Serialize, Deserialize)]
 struct LaneFile {
     target: serde_json::Value,
@@ -379,6 +454,58 @@ struct LaneFile {
     #[serde(default)]
     resting: bool,
     points: Vec<(u64, f32)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    curves: Vec<CurveFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CurveFile {
+    at: usize,
+    amount: f32,
+    #[serde(default, skip_serializing_if = "is_false")]
+    s: bool,
+}
+
+impl LaneFile {
+    fn new(target: serde_json::Value, lane: &Lane) -> LaneFile {
+        let curved = (lane.points.iter().enumerate()).filter(|(_, p)| !p.curve.is_line());
+        LaneFile {
+            target,
+            step: lane.step,
+            resting: lane.resting,
+            points: lane.points.iter().map(|p| (p.tick, p.value)).collect(),
+            curves: curved
+                .map(|(at, p)| CurveFile {
+                    at,
+                    amount: p.curve.amount(),
+                    s: p.curve.kind() == CurveKind::S,
+                })
+                .collect(),
+        }
+    }
+
+    /// The points with their curves. `None` for points out of order, on one tick, past the
+    /// end of the song or with a value outside 0..=1, and for a curve of a point that is
+    /// not there, out of order, with an amount outside −1..=1, or on a lane of steps.
+    fn points(&self, step: bool) -> Option<Vec<AutoPoint>> {
+        let mut points: Vec<AutoPoint> = (self.points.iter())
+            .map(|&(tick, value)| AutoPoint::new(tick, value))
+            .collect();
+        let ordered = points.windows(2).all(|w| w[0].tick < w[1].tick);
+        let inside = (points.iter()).all(|p| p.tick <= MAX_TICK && (0.0..=1.0).contains(&p.value));
+        let curves = self.curves.windows(2).all(|w| w[0].at < w[1].at)
+            && (self.curves.iter())
+                .all(|c| c.at < points.len() && (-1.0..=1.0).contains(&c.amount))
+            && !(step && !self.curves.is_empty());
+        if !ordered || !inside || !curves {
+            return None;
+        }
+        for c in &self.curves {
+            let kind = if c.s { CurveKind::S } else { CurveKind::Bend };
+            points[c.at].curve = Curve::new(kind, c.amount);
+        }
+        Some(points)
+    }
 }
 
 /// `{"track": 1, "target": {…}}`, the target as in `LaneFile`.
@@ -410,6 +537,42 @@ struct SendsFile {
     a: Option<f64>,
     #[serde(default)]
     b: Option<f64>,
+    // Round 14 M1: the returns after B, left out at −∞.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    d: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    e: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    f: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    g: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    h: Option<f64>,
+}
+
+impl SendsFile {
+    fn of(sends: &meloet_model::Sends) -> SendsFile {
+        let db = |bus: Bus| sends[bus.index()].db();
+        SendsFile {
+            a: db(Bus::A),
+            b: db(Bus::B),
+            c: db(Bus::C),
+            d: db(Bus::D),
+            e: db(Bus::E),
+            f: db(Bus::F),
+            g: db(Bus::G),
+            h: db(Bus::H),
+        }
+    }
+
+    fn sends(&self) -> meloet_model::Sends {
+        [
+            self.a, self.b, self.c, self.d, self.e, self.f, self.g, self.h,
+        ]
+        .map(gain_of)
+    }
 }
 
 /// An insert slot: `null` when empty. An entry that is neither an effect nor a plugin is read
@@ -527,6 +690,43 @@ struct MixerFile {
 struct ReturnsFile {
     a: ReturnFile,
     b: ReturnFile,
+    // Round 14 M1: the returns that were added. One that is not understood is not there.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    c: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    d: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    e: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    f: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    g: Option<ReturnFile>,
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    h: Option<ReturnFile>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -593,7 +793,12 @@ fn slots_file(inserts: &Inserts) -> Vec<SlotFile> {
                 None => SlotFile::Other(serde_json::Value::Null),
             },
             (Some(insert), Some(kind)) => {
-                let params = kind.params().iter().zip(insert.values());
+                // Round 14 M5: the EQ's later rows only when they are not at their defaults.
+                let params = (kind.params().iter().zip(insert.values()).enumerate())
+                    .filter(|&(i, (spec, &v))| {
+                        !(kind.left_out_at_default(i as u32) && v == spec.default)
+                    })
+                    .map(|(_, param)| param);
                 SlotFile::Insert(InsertFile {
                     id: Some(insert.id.0),
                     effect: kind.name().into(),
@@ -638,6 +843,12 @@ fn inserts_of(slots: Vec<SlotFile>) -> Inserts {
         insert.key = file.key.map(TrackId);
         insert.voice = file.voice;
         for (name, value) in file.params {
+            if let Some(old) = kind.old_param(&name) {
+                if let Some(v) = param_value(old.was, value) {
+                    insert.set(old.index, old.value(v));
+                }
+                continue;
+            }
             let Some(index) = kind.param_index(&name) else {
                 continue;
             };
@@ -712,10 +923,7 @@ fn target_json(track: &Track, target: AutoTarget) -> serde_json::Value {
 }
 
 fn bus_name(bus: Bus) -> &'static str {
-    match bus {
-        Bus::A => "a",
-        Bus::B => "b",
-    }
+    ["a", "b", "c", "d", "e", "f", "g", "h"][bus.index()]
 }
 
 /// What a target of the file names on `track`; `None` when it is not understood or the track
@@ -726,11 +934,7 @@ fn target_of(track: &Track, value: &serde_json::Value) -> Option<AutoTarget> {
         "volume" => AutoTarget::Volume,
         "pan" => AutoTarget::Pan,
         "mute" => AutoTarget::Mute,
-        "send" => AutoTarget::Send(match value.get("bus")?.as_str()? {
-            "a" => Bus::A,
-            "b" => Bus::B,
-            _ => return None,
-        }),
+        "send" => AutoTarget::Send(routing::bus_named(value.get("bus")?.as_str()?)?),
         "instrument" => AutoTarget::Instrument {
             param: number("param")?,
         },
@@ -738,7 +942,8 @@ fn target_of(track: &Track, value: &serde_json::Value) -> Option<AutoTarget> {
             let insert = InsertId(number("insert")?);
             let held = (track.channel.inserts.iter().flatten()).find(|i| i.id == insert)?;
             let param = match (held.kind(), value.get("param")?) {
-                (Some(kind), serde_json::Value::String(name)) => kind.param_index(name)?,
+                (Some(kind), serde_json::Value::String(name)) => (kind.param_index(name))
+                    .or_else(|| kind.old_param(name).map(|old| old.index))?,
                 (None, _) => number("param")?,
                 (Some(_), _) => return None,
             };
@@ -747,6 +952,16 @@ fn target_of(track: &Track, value: &serde_json::Value) -> Option<AutoTarget> {
         _ => return None,
     };
     track.has_target(target).then_some(target)
+}
+
+/// The parameter of an effect of meloet that a lane of the file names by an older name
+/// (`EffectKind::old_param`).
+fn old_param_of(track: &Track, target: AutoTarget, file: &serde_json::Value) -> Option<OldParam> {
+    let AutoTarget::Insert { insert, .. } = target else {
+        return None;
+    };
+    let held = (track.channel.inserts.iter().flatten()).find(|i| i.id == insert)?;
+    held.kind()?.old_param(file.get("param")?.as_str()?)
 }
 
 /// Whether a lane of `target` holds steps: what the target itself says, and for a plugin's
@@ -791,20 +1006,19 @@ fn lanes_of(
         if lanes.iter().any(|l| l.target == target) {
             return None;
         }
-        let points: Vec<AutoPoint> = (file.points.into_iter())
-            .map(|(tick, value)| AutoPoint { tick, value })
-            .collect();
-        let ordered = points.windows(2).all(|w| w[0].tick < w[1].tick);
-        let inside = (points.iter()).all(|p| p.tick <= MAX_TICK && (0.0..=1.0).contains(&p.value));
-        if !ordered || !inside {
-            return None;
+        let step = steps_of(track, target, file.step);
+        let mut points = file.points(step)?;
+        if let Some(old) = old_param_of(track, target, &file.target) {
+            for p in &mut points {
+                p.value = old.position(p.value);
+            }
         }
         let id = LaneId(*next_id);
         *next_id = next_id.checked_add(1)?;
         lanes.push(Arc::new(Lane {
             id,
             target,
-            step: steps_of(track, target, file.step),
+            step,
             points: points.into(),
             resting: file.resting,
         }));
@@ -813,19 +1027,23 @@ fn lanes_of(
 }
 
 fn mixer_file(doc: &Doc) -> MixerFile {
-    let ret = |bus: Bus| {
-        let r = &doc.returns[bus.index()];
-        ReturnFile {
-            gain_db: r.channel.gain.db(),
-            pan: i64::from(r.channel.pan.get()),
-            muted: r.muted,
-            inserts: slots_file(&r.channel.inserts),
-        }
+    let file = |r: &Arc<Return>| ReturnFile {
+        gain_db: r.channel.gain.db(),
+        pan: i64::from(r.channel.pan.get()),
+        muted: r.muted,
+        inserts: slots_file(&r.channel.inserts),
     };
+    let more = |bus: Bus| doc.returns.get(bus).map(file);
     MixerFile {
         returns: ReturnsFile {
-            a: ret(Bus::A),
-            b: ret(Bus::B),
+            a: file(&doc.returns[Bus::A.index()]),
+            b: file(&doc.returns[Bus::B.index()]),
+            c: more(Bus::C),
+            d: more(Bus::D),
+            e: more(Bus::E),
+            f: more(Bus::F),
+            g: more(Bus::G),
+            h: more(Bus::H),
         },
         master: MasterFile {
             gain_db: doc.master.gain.db(),
@@ -959,6 +1177,9 @@ fn instrument_file(instrument: &InstrumentRef) -> InstrumentFile {
             (KIND_PLUGIN, fields)
         }
         InstrumentRef::Sf2(sf2) => (KIND_SF2, sf2_fields(sf2)),
+        InstrumentRef::Sampler(s) => (sampler::KIND_SAMPLER, sampler::sampler_fields(s)),
+        InstrumentRef::Sfz(s) => (sfz::KIND_SFZ, sfz::sfz_fields(s)),
+        InstrumentRef::Outside(o) => (outside::KIND_OUTSIDE, outside::outside_fields(o)),
     };
     fields.insert("kind".into(), text(kind));
     InstrumentFile(fields)
@@ -968,7 +1189,7 @@ fn instrument_file(instrument: &InstrumentRef) -> InstrumentFile {
 /// hand, a kind it has no word for) becomes the sine: the notes of a song are worth more than
 /// the name of a sound, so the song is not refused for it. A plugin or an SF2 preset is not
 /// such a one: it is kept as it was read, whether or not this PC has it.
-fn instrument_of(file: InstrumentFile) -> InstrumentRef {
+fn instrument_of(file: InstrumentFile, audio: &HashMap<u32, Arc<AudioSource>>) -> InstrumentRef {
     let mut fields = file.0;
     let known = match take_text(&mut fields, "kind").as_deref() {
         Some(KIND_BUILTIN) => take_text(&mut fields, "name")
@@ -979,12 +1200,27 @@ fn instrument_of(file: InstrumentFile) -> InstrumentRef {
             plugin_of(fields).map(|p| InstrumentRef::Plugin(Arc::new(PluginRef { outputs, ..p })))
         }
         Some(KIND_SF2) => sf2_of(fields).map(|s| InstrumentRef::Sf2(Arc::new(s))),
+        Some(sampler::KIND_SAMPLER) => {
+            sampler::sampler_of(fields, audio).map(|s| InstrumentRef::Sampler(Arc::new(s)))
+        }
+        Some(sfz::KIND_SFZ) => sfz::sfz_of(fields).map(|s| InstrumentRef::Sfz(Arc::new(s))),
+        Some(outside::KIND_OUTSIDE) => {
+            outside::outside_of(fields).map(|o| InstrumentRef::Outside(Arc::new(o)))
+        }
         _ => None,
     };
     known.unwrap_or(InstrumentRef::SINE)
 }
 
+// round 14 R1
+mod keys_in;
 mod monitor;
+// round 14 E4
+mod sampler;
+// round 14 X6
+mod sfz;
+// round 14 X2
+mod outside;
 
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
 pub(crate) mod base64 {
@@ -1057,6 +1293,13 @@ struct ClipFile {
         skip_serializing_if = "Option::is_none"
     )]
     comp: Option<Vec<(u64, usize)>>,
+    /// Round 14 R5 (`r14_r5`).
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    level: Option<Vec<(u64, i32)>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1079,6 +1322,13 @@ struct TakeFile {
     /// A quantized take: the recorded take it was made from, and how it was quantized.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<OriginFile>,
+    /// Round 14 N7 (`r14_n7.rs`): the notes that are not the person's alone.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    made: Vec<serde_json::Value>,
 }
 
 /// `[start, length, key, velocity]`, and the index of the note in the origin take when it came
@@ -1101,6 +1351,12 @@ struct OriginFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
+    /// Round 14 E1 (`r14_e1.rs`): left out for the grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    groove: Option<serde_json::Value>,
+    /// Round 14 E11: the quantize kept the habit. Left out when it did not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    habit: bool,
 }
 
 /// `[tick, number, value]` for a CC, `[tick, "bend", value]` for the pitch bend.
@@ -1149,6 +1405,9 @@ struct SessionFile {
     /// Round 13 V2 (`monitor.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     monitor_effects: Vec<serde_json::Value>,
+    /// Round 14 R1 (`keys_in.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    keys_from: Vec<serde_json::Value>,
     // round 13 P3
     /// 「参考曲」: the whole path of its file on the PC. Left out without one; one that is not
     /// a whole path, or not text, is skipped.
@@ -1165,6 +1424,13 @@ struct SessionFile {
         skip_serializing_if = "Vec::is_empty"
     )]
     folded_folders: Vec<u32>,
+    /// Round 14 M7 (`freeze.rs`): the baked sounds of the frozen tracks.
+    #[serde(
+        default,
+        deserialize_with = "or_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    baked: Vec<serde_json::Value>,
 }
 
 /// A list that is not understood is empty.
@@ -1248,6 +1514,12 @@ struct QuantizeFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
+    /// Round 14 E1 (`r14_e1.rs`): 「型」, left out for the grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    groove: Option<serde_json::Value>,
+    /// Round 14 E11: 「クセを残す」, left out when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    habit: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1292,10 +1564,9 @@ pub fn encode(song: &Song) -> Vec<u8> {
             instrument: instrument_file(&t.instrument),
             gain_db: t.channel.gain.db(),
             pan: Some(i64::from(t.channel.pan.get())),
-            sends: Some(SendsFile {
-                a: t.sends[Bus::A.index()].db(),
-                b: t.sends[Bus::B.index()].db(),
-            }),
+            sends: Some(SendsFile::of(&t.sends)),
+            sends_pre: routing::sends_pre_file(&t.sends_pre),
+            output: routing::output_file(t.output),
             inserts: Some(slots_file(&t.channel.inserts)),
             muted: t.muted,
             clips: t
@@ -1353,17 +1624,13 @@ pub fn encode(song: &Song) -> Vec<u8> {
                         },
                     }),
                     comp: Some(wave3::comp_file(c)).filter(|p| !p.is_empty()),
+                    level: r14_r5::level_file(c),
                 })
                 .collect(),
             plugins: Vec::new(),
             automation: (t.automation.iter())
                 .map(|l| {
-                    let file = LaneFile {
-                        target: target_json(t, l.target),
-                        step: l.step,
-                        resting: l.resting,
-                        points: l.points.iter().map(|p| (p.tick, p.value)).collect(),
-                    };
+                    let file = LaneFile::new(target_json(t, l.target), l);
                     serde_json::to_value(file).expect("a lane always serializes")
                 })
                 .collect(),
@@ -1401,6 +1668,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     id: m.id.0,
                     tick: m.tick,
                     name: m.name.clone(),
+                    color: m.color.map(TrackColor::get),
                 })
                 .collect(),
             mute_sets: doc.mute_sets.iter().map(mute_set_file).collect(),
@@ -1426,6 +1694,11 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .collect(),
             knob_ties: ties::ties_file(doc),
             folders: folders::folders_file(doc),
+            chords: chords::chords_file(doc),
+            frozen: freeze::frozen_file(doc),
+            mix_snapshots: r14_m10::snapshots_file(doc),
+            grooves: r14_e1::grooves_file(doc),
+            made: r14_n7::made_file(doc),
         },
         takes,
         audio_takes,
@@ -1452,6 +1725,8 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     strength: q.strength(),
                     swing: q.swing(),
                     align: align_file(q.align),
+                    groove: r14_e1::choice_file(&q),
+                    habit: q.keep_habit,
                 }
             }),
             folded_lanes: (s.folded_lanes.iter())
@@ -1466,10 +1741,12 @@ pub fn encode(song: &Song) -> Vec<u8> {
                 .chain(s.master_lane_folded.then(wave3::master_fold_file))
                 .collect(),
             monitor_effects: monitor::monitor_fx_file(&s.monitor_fx, doc),
+            keys_from: keys_in::keys_from_file(&s.keys_in.from, doc),
             reference: (s.reference.as_deref())
                 .and_then(|p| p.to_str())
                 .map(str::to_owned),
             folded_folders: folders::folded_file(doc, &s.folded_folders),
+            baked: freeze::baked_file(song),
         },
     };
     let mut bytes = serde_json::to_vec(&file).expect("a song always serializes");
@@ -1522,6 +1799,7 @@ fn roll_settings(s: &SessionFile) -> RollSettings {
             .and_then(|q| {
                 let align = align_of(&q.align);
                 QuantizeSettings::new(grid(q.division, q.triplet)?, q.strength, q.swing, align)
+                    .map(|new| r14_e1::with_choice(new, q.groove.as_ref()).with_habit(q.habit))
             })
             .unwrap_or_default(),
     }
@@ -1560,14 +1838,20 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
     Some(out)
 }
 
-/// The audio files of the table that a take of a clip plays, shown or not, in the order of
-/// the table: what a song file names, and what a save puts into the song's folder
+/// The audio files of the table that a take of a clip plays, shown or not, or that a sound
+/// of a track is made of (round 14, E4), in the order of the table: what a song file names,
+/// and what a save puts into the song's folder
 /// (docs/architecture.md 22-4, 22-18 A2). The table of an open song may hold more: files of
 /// clips that were deleted, which an undo brings back.
 pub fn used_audio(doc: &Doc) -> Vec<Arc<AudioSource>> {
+    let sounds = (doc.tracks.iter()).filter_map(|t| match &t.instrument {
+        InstrumentRef::Sampler(s) => Some(s.audio.id.0),
+        _ => None,
+    });
     let used: HashSet<u32> = (doc.tracks.iter())
         .flat_map(|t| t.clips.iter())
         .flat_map(|c| c.takes.vocal().iter().map(|ct| ct.take.source.id.0))
+        .chain(sounds)
         .collect();
     (doc.audio.iter())
         .filter(|a| used.contains(&a.id.0))
@@ -1595,6 +1879,7 @@ fn audio_take_file(take: &AudioTake) -> AudioTakeFile {
         fixes: (take.fixes.iter())
             .map(|f| (f.from, f.to, f.cents, f.flatten))
             .collect(),
+        warp: take.warp.iter().map(|m| (m.src, m.at)).collect(),
     }
 }
 
@@ -1654,6 +1939,10 @@ fn audio_take(t: AudioTakeFile, audio: &HashMap<u32, Arc<AudioSource>>) -> Optio
             flatten,
         })
         .collect();
+    // And markers that cannot be are none: the take is not warped.
+    let warp: Vec<meloet_model::WarpMarker> = (t.warp.into_iter())
+        .map(|(src, at)| meloet_model::WarpMarker { src, at })
+        .collect();
     Some(AudioTake {
         id: TakeId(t.id),
         source,
@@ -1662,6 +1951,9 @@ fn audio_take(t: AudioTakeFile, audio: &HashMap<u32, Arc<AudioSource>>) -> Optio
         sync,
         fixes: Some(fixes)
             .filter(|f| meloet_model::fixes_are_valid(f))
+            .unwrap_or_default(),
+        warp: Some(warp)
+            .filter(|w| meloet_model::warp_is_valid(w))
             .unwrap_or_default(),
     })
 }
@@ -1693,14 +1985,21 @@ fn take_file(take: &Take) -> TakeFile {
             strength: o.settings.strength(),
             swing: o.settings.swing(),
             align: align_file(o.settings.align),
+            groove: r14_e1::choice_file(&o.settings),
+            habit: o.settings.keep_habit,
         }),
+        made: r14_n7::note_marks_file(take),
     }
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Song, ReadError> {
-    let head: Head = serde_json::from_slice(bytes).map_err(|_| ReadError::Broken)?;
+    let broken = |e: serde_json::Error| ReadError::Broken(e.to_string());
+    let head: Head = serde_json::from_slice(bytes).map_err(broken)?;
     if head.format != FORMAT {
-        return Err(ReadError::Broken);
+        return Err(ReadError::Broken(format!(
+            "the format is {:?}",
+            head.format
+        )));
     }
     let version = head.version;
     if version > VERSION {
@@ -1709,8 +2008,8 @@ pub fn decode(bytes: &[u8]) -> Result<Song, ReadError> {
     if version < OLDEST_VERSION {
         return Err(ReadError::TooOld { version });
     }
-    let file: SongFile = serde_json::from_slice(bytes).map_err(|_| ReadError::Broken)?;
-    to_song(file).ok_or(ReadError::Broken)
+    let file: SongFile = serde_json::from_slice(bytes).map_err(broken)?;
+    to_song(file).ok_or_else(|| ReadError::Broken("a value breaks a rule of the song".to_owned()))
 }
 
 /// `None` when anything breaks a rule the model keeps.
@@ -1733,6 +2032,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 let grid = Grid::new(o.division, o.triplet)?;
                 let settings =
                     QuantizeSettings::new(grid, o.strength, o.swing, align_of(&o.align))?;
+                let settings = r14_e1::with_choice(settings, o.groove.as_ref()).with_habit(o.habit);
                 Some(TakeOrigin {
                     take: take.clone(),
                     settings,
@@ -1865,6 +2165,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 c.end - c.start,
                 c.takes.len(),
             );
+            let level = r14_r5::level_of(c.level, kind.is_vocal(), c.end - c.start);
             clips.push(Arc::new(Clip {
                 id: ClipId(c.id),
                 name: c.name,
@@ -1873,6 +2174,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                 takes: clip_takes,
                 active: c.active,
                 comp,
+                level,
             }));
         }
         tracks.push(Arc::new(Track {
@@ -1880,13 +2182,15 @@ fn to_song(file: SongFile) -> Option<Song> {
             name: t.name,
             color: TrackColor::new(t.color)?,
             kind,
-            instrument: instrument_of(t.instrument),
+            instrument: instrument_of(t.instrument, &audio),
             channel: Channel {
                 gain: gain_of(t.gain_db),
                 pan: pan_of(t.pan.unwrap_or(0)),
                 inserts: inserts_of(t.inserts.unwrap_or_default()),
             },
-            sends: (t.sends).map_or([Gain::SILENT; 2], |s| [gain_of(s.a), gain_of(s.b)]),
+            sends: (t.sends).map_or(meloet_model::NO_SENDS, |s| s.sends()),
+            sends_pre: routing::sends_pre_of(t.sends_pre),
+            output: routing::output_of(t.output),
             muted: t.muted,
             clips,
             automation: Vec::new(),
@@ -1933,6 +2237,11 @@ fn to_song(file: SongFile) -> Option<Song> {
     timeline.check().ok()?;
     let loop_range = d.loop_range;
     let lyric_files = std::mem::take(&mut d.lyrics);
+    let chord_file = d.chords.take();
+    let frozen_file = std::mem::take(&mut d.frozen);
+    let mix_snapshot_file = std::mem::take(&mut d.mix_snapshots);
+    let groove_file = d.grooves.take();
+    let made_file = std::mem::take(&mut d.made);
     let mut markers = Vec::with_capacity(d.markers.len());
     let mut marker_ids = HashSet::new();
     for m in d.markers {
@@ -1950,6 +2259,8 @@ fn to_song(file: SongFile) -> Option<Song> {
             id: MarkerId(m.id),
             tick: m.tick,
             name: m.name,
+            // A color a newer meloet wrote is no color here.
+            color: m.color.and_then(TrackColor::new),
         });
     }
     markers.sort_by_key(|m| (m.tick, m.id));
@@ -1968,7 +2279,16 @@ fn to_song(file: SongFile) -> Option<Song> {
         },
         tracks,
         returns: match returns {
-            Some(r) => [return_of(r.a), return_of(r.b)],
+            Some(r) => {
+                let mut returns = mixer::Returns::new(return_of(r.a), return_of(r.b));
+                let more = [r.c, r.d, r.e, r.f, r.g, r.h];
+                for (bus, file) in Bus::ALL[2..].iter().zip(more) {
+                    if let Some(file) = file {
+                        returns.put(*bus, return_of(file));
+                    }
+                }
+                returns
+            }
             None => mixer::new_song_returns(),
         },
         master: match master {
@@ -1984,6 +2304,11 @@ fn to_song(file: SongFile) -> Option<Song> {
         next_id: d.next_id,
         knob_ties: Arc::default(),
         folders: folders::folders_of(d.folders),
+        chords: Arc::default(),
+        frozen: Arc::default(),
+        mix_snapshots: Arc::default(),
+        grooves: Arc::default(),
+        made: Arc::default(),
     };
     // The returns and the master of a new song come with ids of their own, which this song
     // may have given to something else.
@@ -2006,14 +2331,30 @@ fn to_song(file: SongFile) -> Option<Song> {
             || other_id(id)
     };
     give_insert_ids(&mut doc, taken)?;
+    // round 14 E4: no id given out from now on is a sound's.
+    let sounds = (doc.tracks.iter()).filter_map(|t| match &t.instrument {
+        InstrumentRef::Sampler(s) => Some(s.id.0),
+        _ => None,
+    });
+    if let Some(high) = sounds.max() {
+        doc.next_id = doc.next_id.max(high.saturating_add(1));
+    }
     let folded_folders = folders::settle_folders(&mut doc, s.folded_folders.clone(), taken)?;
     meloet_model::mixer::drop_bad_keys(&mut doc);
     for (slot, files) in doc.tracks.iter_mut().zip(lane_files) {
         let track = Arc::make_mut(slot);
         track.automation = lanes_of(track, files, &mut doc.next_id)?;
     }
+    meloet_model::mixer::mend_routing(&mut doc);
     doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
     doc.lyrics = Arc::new(lyrics::lyrics_of(lyric_files, &mut doc.next_id)?);
+    let mut next_id = doc.next_id;
+    doc.chords = Arc::new(chords::chords_of(chord_file, &doc, &mut next_id)?);
+    doc.next_id = next_id;
+    freeze::frozen_of(frozen_file, &mut doc);
+    doc.mix_snapshots = Arc::new(r14_m10::snapshots_of(mix_snapshot_file, &doc));
+    doc.grooves = Arc::new(r14_e1::grooves_of(groove_file, &doc));
+    doc.made = Arc::new(r14_n7::made_of(made_file, &doc));
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2044,6 +2385,11 @@ fn to_song(file: SongFile) -> Option<Song> {
             })
             .collect(),
         monitor_fx: monitor::monitor_fx_of(s.monitor_effects, &doc),
+        keys_in: meloet_model::KeysIn {
+            armed: BTreeSet::new(),
+            from: keys_in::keys_from_of(s.keys_from, &doc),
+        },
+        baked: freeze::baked_of(s.baked, &doc),
         reference: (s.reference.map(PathBuf::from)).filter(|p| p.is_absolute()),
         folded_folders,
     };
@@ -2052,7 +2398,7 @@ fn to_song(file: SongFile) -> Option<Song> {
 
 fn to_take(t: TakeFile, origin: Option<TakeOrigin>) -> Option<Take> {
     let from_len = origin.as_ref().map_or(0, |o| o.take.notes.len());
-    let notes = t
+    let mut notes = t
         .notes
         .into_iter()
         .map(|n| {
@@ -2070,9 +2416,11 @@ fn to_take(t: TakeFile, origin: Option<TakeOrigin>) -> Option<Take> {
                 key,
                 velocity,
                 from,
+                made: meloet_model::Made::Person,
             })
         })
         .collect::<Option<Vec<_>>>()?;
+    r14_n7::put_note_marks(&mut notes, t.made);
     let controls = t
         .controls
         .into_iter()
@@ -2225,6 +2573,11 @@ pub fn save_new_with(
     unreachable!("u32 names run out")
 }
 
+/// The name of the file of a song named `song`, as the first save names it (round 14 X7).
+pub(crate) fn file_name_for(song: &str) -> String {
+    format!("{}.{EXTENSION}", folder_name(song))
+}
+
 /// The song's name with what a folder name cannot hold made into "_", cut so that the file
 /// names made from it ([`save_new_with`], [`save`]) fit.
 fn folder_name(song: &str) -> String {
@@ -2264,7 +2617,10 @@ pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
+mod chords;
 mod folders;
+mod freeze;
+pub use freeze::saved_audio;
 #[cfg(test)]
 mod folders_tests;
 #[cfg(test)]
@@ -2277,6 +2633,11 @@ mod r13_v3;
 #[cfg(test)]
 mod r13_v3_tests;
 #[cfg(test)]
+mod r14_m3_tests;
+mod routing;
+#[cfg(test)]
+mod routing_tests;
+#[cfg(test)]
 mod tests;
 mod ties;
 #[cfg(test)]
@@ -2284,3 +2645,24 @@ mod vocal_tests;
 mod wave3;
 #[cfg(test)]
 mod wave3_tests;
+// round 14 R5
+mod r14_m10;
+#[cfg(test)]
+mod r14_m10_tests;
+// round 14 E1
+mod r14_e1;
+#[cfg(test)]
+mod r14_e1_tests;
+// round 14 E11
+#[cfg(test)]
+mod r14_e11_tests;
+mod r14_r5;
+// round 14 N7
+mod r14_n7;
+#[cfg(test)]
+mod r14_n7_tests;
+// round 14 M5
+#[cfg(test)]
+mod r14_m5_tests;
+#[cfg(test)]
+mod r14_r5_tests;

@@ -595,6 +595,23 @@ fn the_mixer_and_its_effects_are_steps() {
     assert_eq!(t["inserts"][0]["effect"], "compressor");
     assert_eq!(mixer["master"]["volume_db"], Value::Null);
     assert_eq!(mixer["returns"][0]["muted"], true);
+    // Round 14 M1: the returns by their names, where each send is taken, and where a track
+    // goes; a return the song does not have takes nothing.
+    assert_eq!(mixer["returns"][0]["bus"], "return_a");
+    assert_eq!(mixer["returns"].as_array().unwrap().len(), 2);
+    assert_eq!(t["sends_before_fader"], json!([]));
+    assert_eq!(t["output"], "master");
+    assert!(t.get("send_c_db").is_none());
+    let at = steps(&r);
+    for (tool, args) in [
+        ("set_send", json!({ "track": 2, "send": "c", "db": -6 })),
+        ("set_volume", json!({ "bus": "return_c", "db": -6 })),
+        ("set_mute", json!({ "bus": "return_h", "on": true })),
+    ] {
+        let why = refused(&mut c, tool, args);
+        assert!(why.contains("no return"), "{why}");
+    }
+    assert_eq!(steps(&r), at);
 
     // Solo is no step, and the same state again changes nothing.
     let at = steps(&r);
@@ -637,7 +654,7 @@ fn the_mixer_and_its_effects_are_steps() {
     assert_eq!(steps(&r), at);
 
     let effects = ok(&mut c, "list_effects", json!({}));
-    assert_eq!(effects["builtin"].as_array().unwrap().len(), 9);
+    assert_eq!(effects["builtin"].as_array().unwrap().len(), 11);
     assert_eq!(effects["builtin"][2]["params"][0]["name"], "decay");
     let instruments = ok(&mut c, "list_instruments", json!({}));
     assert!(instruments["builtin"].as_array().unwrap().len() > 20);

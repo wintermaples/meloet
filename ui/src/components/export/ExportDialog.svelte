@@ -1,5 +1,7 @@
 <!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mock F7-Export, F-Export, F8-ExportCheck, F8-ExportClip, R11-Fit; round 12 F1).
      Range, format, 「マスター」 of 「トラックごと」 (round 13 P4), loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
+     「ほかのソフトへ渡す」 (round 14 X4) is a fourth range: wav into a new folder, so 「形」 and 「音の大きさ」 are not shown and a line says what the folder gets.
+     「箱に詰める」 (round 14 X7) is a fifth: the song and what it needs into a new folder, so 「マスター」 and 「くわしく」 are not shown either.
      When 「書き出す」 finds its files there already, Rust keeps the dialog and asks in the place of the check, with 「このまま書き出す」 (protocol 39).
      The content is a copy of Rust's export.dialog; the screen only sends intents.
      When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (R11-Fit). -->
@@ -21,10 +23,12 @@
     checkLines,
     clips,
     detailsSummary,
+    handoffWhat,
     loudnessTarget,
     midiProblemText,
     midiTakenText,
     midiVocalLines,
+    packLines,
     rangeLabel,
     replaceText,
     soloText,
@@ -32,7 +36,7 @@
     tailText,
   } from "./exportText";
 
-  const RANGES: ExportRange[] = ["song", "loop", "tracks"];
+  const RANGES: ExportRange[] = ["song", "loop", "tracks", "handoff", "pack"];
   const FORMAT_NAMES: Record<ExportFormat, TextKey> = { wav: "export.formatWav", flac: "export.formatFlac", mp3: "export.formatMp3", midi: "export.formatMidi" };
   const MIDI_TRACKS: [ExportMidiTracks, TextKey][] = [
     ["all", "export.midiAll"],
@@ -57,7 +61,8 @@
   const dialog = $derived<ExportDialogView | null>(exportShown.current?.dialog ?? null);
   const bars = $derived(app ? mapOf(app.timeline) : null);
 
-  const usable = (d: ExportDialogView, r: ExportRange) => (r === "loop" ? d.loopRange !== null : r === "tracks" ? d.tracks > 0 : true);
+  const usable = (d: ExportDialogView, r: ExportRange) =>
+    r === "loop" ? d.loopRange !== null : r === "tracks" ? d.tracks > 0 : r === "handoff" || r === "pack" ? (app?.song.tracks.length ?? 0) > 0 : true;
   const set = (change: ExportChange) => send({ type: "setExport", change });
   const close = () => send({ type: "closeExport" });
   const start = () => send({ type: "startExport" });
@@ -79,7 +84,11 @@
   const midi = $derived(dialog?.format === "midi");
   /** Nothing is measured for MIDI, so it never clips. */
   const clipping = $derived(dialog !== null && !midi && clips(dialog.check));
-  const replacing = $derived(dialog?.replace ? replaceText(dialog.replace) : null);
+  const handoff = $derived(dialog?.range === "handoff");
+  const pack = $derived(dialog?.range === "pack");
+  /** A new folder: 「ほかのソフトへ渡す」 or 「箱に詰める」. */
+  const folderRange = $derived(handoff || pack);
+  const replacing = $derived(dialog?.replace ? replaceText(dialog.replace, folderRange) : null);
 
   /** Pressing ▾ opens a list under it (the same form as the advanced sound settings). */
   function choose(e: MouseEvent, entries: MenuEntry[]): void {
@@ -142,6 +151,8 @@
     if (e.key === "Escape") drafts[field] = null;
     (e.currentTarget as HTMLInputElement).blur();
   }
+  // Round 14 N7
+  const aiNote = $derived(current.state?.aiHelp.noteOnExport ?? false);
 </script>
 
 {#snippet dropdown(label: string, test: string, open: (e: MouseEvent) => void)}
@@ -171,18 +182,28 @@
             {/each}
           </div>
           <span class="label" data-test="export-span">{spanText(dialog, bars)}</span>
-        </section>
-
-        <section>
-          <span class="label">{t("export.format")}</span>
-          <div class="choices">
-            {#each dialog.formats as f (f)}
-              <Button test="export-format-{f}" on={dialog.format === f} onclick={() => set({ kind: "format", format: f })}>{t(FORMAT_NAMES[f])}</Button>
+          {#if handoff}
+            <span class="label wrap" data-test="export-handoff-what">{handoffWhat(dialog)}</span>
+          {/if}
+          {#if pack}
+            {#each packLines(dialog) as line, i (i)}
+              <span class="label wrap" data-test="export-pack-what">{line}</span>
             {/each}
-          </div>
+          {/if}
         </section>
 
-        {#if !midi && dialog.range === "tracks"}
+        {#if !folderRange}
+          <section>
+            <span class="label">{t("export.format")}</span>
+            <div class="choices">
+              {#each dialog.formats as f (f)}
+                <Button test="export-format-{f}" on={dialog.format === f} onclick={() => set({ kind: "format", format: f })}>{t(FORMAT_NAMES[f])}</Button>
+              {/each}
+            </div>
+          </section>
+        {/if}
+
+        {#if !midi && (dialog.range === "tracks" || handoff)}
           <!-- 「マスター」 (round 13 P4): whether each track's file goes through the master. -->
           <section data-test="export-master">
             <span class="label">{t("export.master")}</span>
@@ -231,7 +252,7 @@
               <span class="rec wrap" data-test="export-midi-problem">{midiProblemText(dialog.midiProblem)}</span>
             {/if}
           </section>
-        {:else}
+        {:else if !folderRange}
           <!-- 「音の大きさ」 (round 12 F1): 「公開先に合わせる」 cannot be chosen for 「トラックごと」 nor for a song near silence. -->
           <section data-test="export-loudness">
             <span class="label">{t("export.loudness")}</span>
@@ -309,6 +330,7 @@
             {/if}
           </section>
 
+          {#if !pack}
           <button
             type="button"
             class="adv"
@@ -355,6 +377,20 @@
                   <span>{t("export.realtime")}</span>
                 </button>
               </div>
+              <!-- Round 14 N7: the note on the use of AI, written beside what the export writes. -->
+              <div class="row">
+                <button
+                  type="button"
+                  class="pick"
+                  role="checkbox"
+                  aria-checked={aiNote}
+                  data-test="export-ai-note"
+                  onclick={() => send({ type: "setAiNoteOnExport", on: !aiNote })}
+                >
+                  <span class="mark" class:on={aiNote}><span class="dot"></span></span>
+                  <span>{t("export.aiNote")}</span>
+                </button>
+              </div>
               <!-- 「曲の情報」 (round 12 F2): a wav holds no picture, so its row is there but cannot be used. -->
               <div class="sub label" data-test="export-song-info">{t("export.songInfo")}</div>
               {#each TEXT_FIELDS as [field, name] (field)}
@@ -385,6 +421,7 @@
                 >
               </div>
             </div>
+          {/if}
           {/if}
         {/if}
       </ScrollArea>

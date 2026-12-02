@@ -40,6 +40,7 @@ mod timeline;
 mod vocal;
 // round 13 W5
 mod r13_w5;
+mod r14_e7;
 // round 13 settings file
 #[cfg(test)]
 mod r13_settings_file;
@@ -47,6 +48,69 @@ mod r13_settings_file;
 mod r13_panes;
 // round 13 「作り方」 (user:2026-11-29)
 mod r13_pitch_method;
+// round 14 X1
+mod r14_midi_import;
+// round 14 E2
+mod r14_e2;
+// round 14 F2
+mod r14_e3;
+mod r14_f2;
+// round 14 R1
+mod r14_r1;
+// round 14 M11
+mod r14_m10;
+mod r14_m11;
+mod r14_n2;
+mod r14_r2;
+mod r14_r4;
+mod r14_r8;
+// round 14 M1
+mod r14_m1;
+// round 14 M7
+mod r14_m7;
+// round 14 X3
+mod r14_ai3;
+mod r14_x2;
+mod r14_x3;
+// round 14 R5
+mod r14_r5;
+// round 14 E4
+mod r14_e4;
+// round 14 K1
+mod r14_k1;
+// round 14 M5
+mod r14_m5;
+// round 14: removing sounds added later
+mod r14_unadd;
+// round 14 F3
+mod r14_f3;
+// round 14 E1
+mod r14_e1;
+// round 14 M10, the whole-mix level match
+mod r14_m10_match;
+// round 14 M12
+mod r14_m12;
+// round 14 R9
+mod r14_r9;
+// round 14 X6
+mod r14_x6;
+// round 14 E11
+mod r14_e11;
+// round 14 F5
+mod r14_f5;
+// round 14 N1
+mod r14_n1;
+mod r14_o2;
+// round 14 E12
+mod r14_e12;
+// round 14 X4
+mod r14_x4;
+// round 14 AI4
+mod r14_ai4;
+// round 14 N7
+mod r14_n7;
+// round 14 X7
+mod r14_x7;
 
 use serde::{Deserialize, Serialize};
 
@@ -68,8 +132,8 @@ pub use audio::{
 };
 pub use automation::{
     AutoSelection, AutoTarget, AutomationView, FADE_OUT_BARS_DEFAULT, FADE_OUT_BARS_MAX,
-    LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION, LaneError, LaneHome, LaneName,
-    LanePoint, LanePoints, LaneRef, LaneView, WritingLane,
+    LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION, LANE_VERSION_STRAIGHT, LaneError,
+    LaneHome, LaneName, LanePoint, LanePoints, LaneRef, LaneView, WritingLane,
 };
 pub use bounce::BounceView;
 pub use click::{CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, ClickSound, ClickWhen};
@@ -111,6 +175,79 @@ pub use r13_v5::{
     VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
 };
 pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
+pub use r14_e1::{GROOVES_MAX, GrooveChoice, GrooveRefused, GrooveView, GroovesView};
+pub use r14_e2::{
+    AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
+    SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
+};
+pub use r14_e3::{OnsetsState, WARP_SPEED_MOST, WarpMarkerView, WarpView};
+pub use r14_e4::{
+    FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS, SamplerFormView,
+    SamplerKeysView, SamplerLayout, SamplerView,
+};
+pub use r14_e7::{
+    ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
+};
+pub use r14_e11::{HabitCellView, HabitChartView, HabitView};
+pub use r14_e12::{
+    EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START, EarCopyView, EarFocus,
+    EarNoteView, EarSource, EarSourceView, EarState,
+};
+pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
+pub use r14_f3::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
+pub use r14_f5::{MACRO_NAME_MAX, MACRO_STEPS_MAX, MacroNo, MacroOn, MacroView, MacrosView};
+pub use r14_k1::{
+    HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
+    SectionsHeardView,
+};
+pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
+pub use r14_m5::{EQ_BANDS, EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ};
+pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
+pub use r14_m10::{
+    MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, MixFrom, MixListenView, MixSnapshotView,
+};
+pub use r14_m10_match::{MIX_MATCH_HERE_BARS, MixLevelState, MixLevelView, MixMatchOver};
+pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
+pub use r14_m12::{
+    CLASH_ABSENT, CLASH_BANDS, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_EDGES_HZ, CLASH_NOBODY,
+    CLASH_PARTNERS_MAX, CLASH_SOME, CLASH_STRONG, ClashFix, ClashPartnerView, ClashState,
+    ClashView,
+};
+pub use r14_midi_import::MidiAskView;
+pub use r14_n1::{TakeCell, TakeColumn, TakeHeard, TakeRow, TakeTableState, TakeTableView};
+pub use r14_n2::{ReplayGoing, ReplayModeView, ReplayNote, ReplayView};
+pub use r14_o2::{PedalFixView, PedalMoveView, PedalSpotKind, PedalSpotView};
+pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
+pub use r14_r2::HarmonyKind;
+pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
+// round 14 R9
+pub use r14_ai3::{
+    PROPOSALS_MAX, ProposalHeardView, ProposalPartKind, ProposalPartView, ProposalView,
+    ProposalsView,
+};
+pub use r14_n7::{
+    AiCounts, AiHelpView, AiRecordTrack, AiRecordView, AiValueGroup, AiValueKind, MADE_AI,
+    MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED,
+};
+pub use r14_r5::{
+    EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
+    LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
+};
+pub use r14_r8::{TakeCompareView, TakePairView};
+pub use r14_r9::{
+    GuideChoice, RETAKE_LATE_MS, RETAKE_OFF_CENTS, RetakeLate, RetakeOff, RetakeRow, RetakeState,
+    RetakeView, SingGuideView,
+};
+pub use r14_unadd::{AddedFileRef, UnaddAskView, UnaddView};
+pub use r14_x2::{MidiClockView, OUTSIDE_EARLY_MAX_MS, OutPortView, OutsideView};
+pub use r14_x3::{
+    MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
+    MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
+};
+pub use r14_x6::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
+// round 14 AI4
+pub use r14_ai4::{AI_NOTE_MAX, AiPointView};
+pub use r14_x7::ExportPackView;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -131,7 +268,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 41;
+pub const PROTOCOL_VERSION: u32 = 42;
 
 /// Screen → Rust. Intent only; Rust decides what the state becomes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -495,8 +632,8 @@ pub enum Command {
         pan: i32,
         commit: bool,
     },
-    /// How much of a track goes to return A or B, taken after its fader and pan. `db` as in
-    /// `SetGain`.
+    /// How much of a track goes to a return, taken after its fader and pan or before them
+    /// (`SetSendPre`). `db` as in `SetGain`. Nothing for a return the song does not have.
     SetSend {
         track: u32,
         bus: SendBus,
@@ -1089,7 +1226,8 @@ pub enum Command {
     /// instruments; the status line says `StatusMessage::Sf2Added`. A file of a name that is
     /// there already takes that one's place. A file that does not read is not added
     /// (`StatusMessage::Sf2Unreadable`). Dropping a file on the window does the same with no
-    /// command. Not while counting in or recording.
+    /// command. Not while counting in or recording. The window offers SFZ files too: one
+    /// chosen goes as with `AddSfz` (round 14 X6).
     AddSf2,
     /// Esc while files are held over the window: `WorkspaceView::file_drop` is `None` again,
     /// and letting go of them adds nothing.
@@ -1706,10 +1844,10 @@ pub enum Command {
     /// 「（元の名前）（音）」, the volume, pan and sends of the track; the track is muted.
     /// Nothing for clips of more than one track or no keys clip; refused
     /// (`StatusMessage::BounceBusy`) while an export, the AI link's export or another bounce
-    /// runs or the export dialog is open, and at 64 tracks (`StatusMessage::TooManyTracks`).
+    /// runs or the export dialog is open, and at 1024 tracks (`StatusMessage::TooManyTracks`).
     /// When the job is done: while counting in or recording, the step waits for the end; a
     /// track that is gone by then, or another song, throws the audio away
-    /// (`StatusMessage::BounceGone`); 64 tracks by then, too (`StatusMessage::TooManyTracks`).
+    /// (`StatusMessage::BounceGone`); 1024 tracks by then, too (`StatusMessage::TooManyTracks`).
     BounceToAudio {
         clips: Vec<u32>,
     },
@@ -2091,6 +2229,860 @@ pub enum Command {
     SetBandSizes {
         sizes: Vec<BandSize>,
     },
+    // round 14 X1
+    /// 「ファイル ▸ MIDI を読みこむ…」: the PC's open window for a standard MIDI file (.mid,
+    /// .midi); the file goes in at bar 1 as `Event::FileDrop` of a MIDI file does at its bar:
+    /// a keys track for each track of the file (for each channel of a track that has several,
+    /// as format 0 files do), channel 10 a drum kit, a General MIDI program the nearest
+    /// built-in sound (else the grand piano), one step 「MIDI を読みこむ」. When the file's
+    /// tempo or meter differ from the song's there, `WorkspaceView::midi_ask` asks first.
+    /// `StatusMessage::MidiImported`, `MidiUnreadable`, `MidiNoNotes`, `MidiTooManyNotes` or
+    /// `TooManyTracks`. Nothing while counting in or recording.
+    ImportMidi,
+    /// The answer to `WorkspaceView::midi_ask` of this `ask`: bring the file in, with the
+    /// file's tempos and meters in place of the song's from where it goes (`take_timeline`),
+    /// or keeping the song's. Both are the same one step.
+    AnswerMidiImport {
+        ask: u32,
+        take_timeline: bool,
+    },
+    /// 「やめる」 or Esc on `WorkspaceView::midi_ask` (`Command::Back` too): nothing goes in.
+    CancelMidiImport,
+    // round 14 E2
+    /// A drag of the middle of the line between two points up or down, or a row of the
+    /// list on it: the line from the point `point` (its place in the lane, from 0) to the
+    /// next one goes as `curve` says. One step (`StepName::SetAutoCurve`); the points stay
+    /// selected as they were. Nothing for the last point, for a lane of steps, for the
+    /// curve the line has, and for a lane number that is no lane's now.
+    SetAutoCurve {
+        lane: u32,
+        point: u32,
+        curve: AutoCurve,
+    },
+    /// 「形を入れる」: `shape` from the tick `start` up to `end`, which it does not reach, a
+    /// turn every `rate` ticks (not looked at for `ramp`), between the places `from` and `to`
+    /// (0..=1). The points there go, and at both ends the line goes back to where it was, as
+    /// after 「● 書く」. One step (`StepName::InsertAutoShape`); the shape's points are
+    /// selected. Nothing for a stretch shorter than two ticks, a turn shorter than
+    /// `SHAPE_RATE_MIN` ticks, more than `SHAPE_TURNS_MAX` turns, and on a lane of steps
+    /// any shape but `stairs`.
+    InsertAutoShape {
+        lane: u32,
+        shape: AutoShape,
+        start: u64,
+        end: u64,
+        rate: u64,
+        from: f32,
+        to: f32,
+    },
+    /// A drag of selected points with Alt: their values go to `factor` times as far from
+    /// the place `pivot` as they were, the group stopping together at 0 and 1; a factor
+    /// below 0 is 0. One step (`StepName::ScaleAutoPoints`); the points stay selected.
+    ScaleAutoPoints {
+        lane: u32,
+        points: Vec<u32>,
+        pivot: f32,
+        factor: f32,
+    },
+    // round 14 E7: the 「コード」 lane. Each that changes the song is one step and does nothing
+    // while counting in or recording; adding, changing and moving select the chord or the key
+    // change (`TimelineRef::Chord`, `TimelineRef::KeyChange`), as a part of the step.
+    /// A new chord at the head of the beat `tick` is in (「コードを書く」). Nothing when that
+    /// tick has a chord. The tracks that follow the chords stay as they are.
+    AddChord {
+        tick: u64,
+        chord: ChordName,
+    },
+    /// Another chord in place of `id` (「コードを変える」). The notes of the tracks that follow
+    /// the chords under it move to the new chord, in the same step (spec 3, E7).
+    SetChord {
+        id: u32,
+        chord: ChordName,
+    },
+    /// The end of a drag of a chord, at `tick` as the screen snapped it (「コードを動かす」). A
+    /// chord that was at `tick` goes; the following tracks' notes whose chord changed move.
+    /// Deleting a chord (`DeleteTimeline`) moves them too.
+    MoveChord {
+        id: u32,
+        tick: u64,
+    },
+    /// A key change at the head of the bar `tick` is in (「転調を置く」). Nothing when that tick
+    /// has one.
+    AddKeyChange {
+        tick: u64,
+        key: KeyName,
+    },
+    /// 「転調を変える」.
+    SetKeyChange {
+        id: u32,
+        key: KeyName,
+    },
+    /// The end of a drag of a key change (「転調を動かす」).
+    MoveKeyChange {
+        id: u32,
+        tick: u64,
+    },
+    /// 「ノートから読む」: the chords of the notes of `track` (a keys track that is not drums)
+    /// into the lane, over the bars its notes are in (「ノートからコードを読む」).
+    /// `StatusMessage::NoChordsRead` when no chord comes out.
+    ReadChords {
+        track: u32,
+    },
+    /// 「並べる」 of 「進行から並べる ▾」: the notes as `AddNotesAt` writes them, and `chords` into
+    /// the lane from the first bar to the end of the last one, one step (「進行を並べる」).
+    /// The tracks that follow the chords stay as they are.
+    PlaceProgression {
+        take: Option<u32>,
+        notes: Vec<NoteAt>,
+        chords: Vec<ChordAt>,
+    },
+    /// 「コードについて行く」 of a track's menu: one step. Only a keys track that is not drums
+    /// can be set on.
+    SetFollowChords {
+        track: u32,
+        on: bool,
+    },
+    /// 「表示 ▸ コードの帯」 (`WorkspaceView::chords_lane`). A meloet setting, not a step.
+    SetChordsLane {
+        on: bool,
+    },
+    // round 14 F2
+    /// 「キーの一覧」: `key` in place of the default key of the operation `id`; `None` gives
+    /// it back its default. Nothing when another id has `key` already, or past the limits
+    /// (`SHORTCUTS_MAX`, `SHORTCUT_ID_MAX`, `SHORTCUT_KEY_MAX`). A meloet setting, not a step.
+    SetShortcut {
+        id: String,
+        key: Option<String>,
+    },
+    /// 「すべてはじめに戻す」: every operation back to its default key.
+    ResetShortcuts,
+    // round 14 E3
+    /// 「ワープ」 of the panel 「選んだクリップ」: the onsets of the panel's clip are looked for
+    /// and shown (`SelectedClip::warp`). Not part of the song and not a step; off at first.
+    ShowWarp {
+        on: bool,
+    },
+    /// A warp marker dragged: the audio of the onset `onset` (a frame of `WarpView::onsets`)
+    /// of the take `take` (the one the clip shows) is to sound at `tick` of the song. The
+    /// onsets beside it stay where they sound (the ends of the take where there is none), and
+    /// the audio between is stretched, to no more than twice or half its speed. One step
+    /// (`StepName::WarpAudio`): the clip shows a take with a new id over the same audio. An
+    /// old `take`, an `onset` that is none, a `tick` that is no number and a place it is at
+    /// already do nothing.
+    MoveWarpMarker {
+        clip: u32,
+        take: u32,
+        onset: u64,
+        tick: f64,
+    },
+    /// 「頭を拍に寄せる」: every onset of what the clip sounds goes to the nearest line of a
+    /// grid of `grid` ticks (from the song's head), the stronger first where two cannot
+    /// both go; the clip's two ends stay. One step (`StepName::SnapOnsets`).
+    SnapOnsets {
+        clip: u32,
+        take: u32,
+        grid: u64,
+    },
+    /// 「ワープを消す」: the take loses its markers. One step (`StepName::ClearWarp`).
+    ClearWarp {
+        clip: u32,
+        take: u32,
+    },
+    // round 14 R1
+    /// Sets the ● of a keys track by hand, or takes it away (`KeysInView::by_hand`). The
+    /// first one set keeps the ● of the keys target too. Not a step, not saved; not taken
+    /// while counting in or recording. `StatusMessage::TooManyArmedKeys` when
+    /// `MAX_ARMED_KEYS` tracks have it already.
+    ToggleKeysArm {
+        track: u32,
+    },
+    /// The keyboard a keys track takes (`KeyboardView::id`; one that is not plugged in is
+    /// kept too); `None`: every keyboard. Saved with the song; not a step. Not taken while
+    /// counting in or recording.
+    SetKeysFrom {
+        track: u32,
+        keyboard: Option<String>,
+    },
+    // round 14 M11: 「聞きくらべ」 (spec 3, round 14 M11; `WorkspaceView::compare`). Listening
+    // only: none of these is a step, changes the song or the export, or is saved. They work
+    // while counting in and recording too.
+    /// 「聞きくらべる」 of the slot's right-click menu: the box opens for this insert, in place
+    /// of one open for another. Nothing for an empty slot, and for a plugin that is stopped or
+    /// not on this PC.
+    CompareInsert {
+        insert: InsertRef,
+    },
+    /// 「入れる」 (`true`) or 「切る」 of the box. 「切る」 passes the insert by with its delay
+    /// kept, so nothing moves in time; the two go over in 10 ms.
+    SetCompareIn {
+        heard_in: bool,
+    },
+    /// 「音量をそろえる」 of the box (on at first).
+    SetCompareMatch {
+        on: bool,
+    },
+    /// The box closes (its ✕, Esc in the turn of `Back`): the sound is the song's again.
+    EndCompare,
+    // round 14 M1
+    /// 「リターンを足す」: a new return on the first free letter (C to H), at 0 dB, in the
+    /// middle, with no effects; one step. `StatusMessage::TooManyReturns` at `MAX_RETURNS`.
+    AddReturn,
+    /// 「リターンを消す」: the return goes with its effects, and every track's send to it and
+    /// the lanes of those sends with it; one step. Nothing for A and B, which stay, and for
+    /// a return the song does not have.
+    RemoveReturn {
+        bus: SendBus,
+    },
+    /// 「フェーダーの前から送る」 (`pre`) and 「フェーダーの後から送る」: where the send of
+    /// `track` to `bus` is taken, before the track's fader and pan (after its inserts) or
+    /// after them; one step.
+    SetSendPre {
+        track: u32,
+        bus: SendBus,
+        pre: bool,
+    },
+    /// 「出し先」 of a track: where its sound goes after its fader, pan and sends; one step
+    /// (「出し先を変える」). The rows of the arrange do not change: the track stays in its
+    /// folder, or in none.
+    SetTrackOutput {
+        track: u32,
+        to: OutputRef,
+    },
+    /// 「出し先」 of a folder's bus. A way that would bring the bus its own sound back is
+    /// refused (`StatusMessage::OutputLoop`; `FolderView::output_blocked` lists them).
+    SetFolderOutput {
+        folder: u32,
+        to: OutputRef,
+    },
+    // round 14 R4 (`crate::r14_r4`): the timing of a vocal clip's voice. Each of the three
+    // that move is one step and gives the clip a take with a new id over the same audio and
+    // other warp markers; an old `take`, a blob that is none, and a place the blobs are at
+    // already do nothing.
+    /// The blobs `blobs` (`VoiceBlob::from`) of the take `take` dragged left or right:
+    /// `part` of each moves by the same distance, the one that brings `part` of the blob
+    /// `anchor` (one of `blobs`) to `tick` of the song, as far as the audio beside them is
+    /// stretched to no more than twice or half its speed. The heads of the blobs before and
+    /// after stay where they sound. `StepName::MoveVoiceTime`.
+    MoveVoiceBlobs {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+        part: BlobPart,
+        anchor: u64,
+        tick: f64,
+    },
+    /// 「頭を拍に寄せる」 of the chosen blobs: the head of each goes to the nearest line of a
+    /// grid of `grid` ticks (from the song's head). A blob keeps its length when the silence
+    /// after it can take that up; else only its head moves. `StepName::SnapVoice`.
+    SnapVoiceBlobs {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+        grid: u64,
+    },
+    /// 「主旋律にそろえる」 of the chosen blobs: each head goes to the head of the lead
+    /// (`VoiceView::lead`, when it is `ready`) it is matched to, in the order of both and no
+    /// further than `ALIGN_REACH_MS` away; a blob with no partner stays.
+    /// `StepName::AlignVoice`.
+    AlignVoiceBlobs {
+        clip: u32,
+        take: u32,
+        blobs: Vec<u64>,
+    },
+    /// 「主旋律」 of the piano roll's voice panel: the vocal track whose voice the chosen blobs
+    /// are aligned to, or none. Its voice is looked for under the shown clip. Not part of the
+    /// song and not a step; none at first. Nothing for a track that is no vocal track.
+    SetVoiceLead {
+        track: Option<u32>,
+    },
+    // round 14 M7
+    /// The ❄ of a keys track. `on`: 「フリーズ」, one step; the track goes on sounding through
+    /// its instrument and its inserts until its baked sound is made
+    /// (`FreezeState::Preparing`), then the baked sound takes over and its plugins are
+    /// stopped. Without `on`: 「フリーズをとく」, one step; the plugins come back with the
+    /// states they had, and the baked sound goes on sounding until they are loaded. Refused
+    /// with `StatusMessage::FreezeBlocked` for a track with no clip or with an insert that
+    /// listens to another track; nothing for a vocal track.
+    SetFrozen {
+        track: u32,
+        on: bool,
+    },
+    /// The ❄ of a track whose baked sound stands in by itself (`FreezeState::StandIn`): its
+    /// instrument and its inserts sound again, until meloet is started again or the track
+    /// changes. Not a step.
+    EndStandIn {
+        track: u32,
+    },
+    // round 14 X3: the materials of the shelf (`AppState::materials`, `ShelfView::material`).
+    // The folders and the stars are settings of the PC: none of these is a step but
+    // `PlaceMaterial`.
+    /// 「フォルダを足す…」: the PC's folder window; the folder chosen is added after the others
+    /// and looked through. One the shelf has is not added twice;
+    /// `StatusMessage::TooManyMaterialFolders` at `MATERIAL_FOLDERS_MAX`.
+    AddMaterialFolder,
+    /// 「棚から外す」 of a folder's heading: its materials leave the shelf (the files stay).
+    RemoveMaterialFolder {
+        folder: u32,
+    },
+    /// 「さがしなおす」: every folder is looked through again.
+    RescanMaterials,
+    /// A row chosen (a press, ↑ ↓): it sounds at the song's tempo, at once while the song
+    /// stands still, from the next beat while it plays; the one chosen already sounds again
+    /// from its start. `None`: nothing is chosen and nothing sounds. Not while counting in or
+    /// recording.
+    SelectMaterial {
+        material: Option<u32>,
+    },
+    /// ■, or Space while it sounds: the trial stops; the row stays chosen.
+    StopMaterial,
+    /// Enter (`at` `None`: at the play line, on the selected vocal track or else a new one) or
+    /// a drop on the arrange: an audio clip of the file, which follows the song's tempo when
+    /// the material has a tempo; one step (「音のファイルを入れる」). The file is copied into
+    /// the song as a file brought in is. Not while counting in or recording.
+    PlaceMaterial {
+        material: u32,
+        at: Option<MaterialPlace>,
+    },
+    /// The star of a row.
+    ToggleMaterialStar {
+        material: u32,
+    },
+    // round 14 R5
+    /// A point put on the volume line of a vocal clip at `tick` (from the clip's start; put
+    /// inside it), at `db` (put into the clip volume's range). On a clip with no line the
+    /// line also gets a point at each end at 0 dB. One step (`StepName::AddLevelPoint`).
+    AddLevelPoint {
+        clip: u32,
+        tick: u64,
+        db: f32,
+    },
+    /// The point of the line at tick `from` dragged to `tick` and `db`; it stays between
+    /// the points beside it. One step. Nothing when the line has no point at `from`.
+    MoveLevelPoint {
+        clip: u32,
+        from: u64,
+        tick: u64,
+        db: f32,
+    },
+    /// The point of the line at `tick` taken away (a double click on it); the last one
+    /// takes the line with it. One step.
+    DeleteLevelPoint {
+        clip: u32,
+        tick: u64,
+    },
+    /// 「線を消す」: the clip's volume line goes. One step.
+    ClearLevel {
+        clip: u32,
+    },
+    /// 「大きさをそろえる」: the sung words of the clip are found and measured (and, into the
+    /// lane, the accompaniment around them; `SelectedClip::leveling` meanwhile), then one
+    /// step (`StepName::EvenLevel`) writes the line, if the clip is still as it was. Not
+    /// taken while counting in or recording, or while it is at work for a clip already.
+    EvenLevel {
+        clip: u32,
+        ask: EvenLevelAsk,
+    },
+    // round 14 E4: sounds of the song's own audio (`SamplerView`). Not while counting in or
+    // recording.
+    /// 「音色にする ▸」 of a vocal clip: what the clip sounds (its first 60 seconds) becomes
+    /// a sound, the instrument of a new keys track right below the clip's track, which is
+    /// selected and played by the keys. One step 「音色にする」, made once the audio is read
+    /// (`StatusMessage::SamplerUnreadable` when it does not read).
+    MakeSampler {
+        clip: u32,
+        layout: SamplerLayout,
+    },
+    /// 「音のファイルから作る…」 of the shelf: the PC's window for one audio file, which is
+    /// brought in (as 「音のファイルを入れる…」 copies it) and becomes a sound as
+    /// `MakeSampler` makes one, on a new keys track below the last.
+    MakeSamplerFromFile {
+        layout: SamplerLayout,
+    },
+    /// 「並べ方」 of the panel: the sound of `track` laid out anew (the cuts worked out
+    /// again from its audio), for every track that plays it; one step 「音色を変える」.
+    SetSamplerLayout {
+        track: u32,
+        layout: SamplerLayout,
+    },
+    /// A value of a sound on every key (the panel's rows); one step 「音色を変える」. Nothing
+    /// for a sound in slices.
+    SetSamplerKeys {
+        track: u32,
+        keys: SamplerKeysView,
+    },
+    // round 14 R2 (`crate::r14_r2`)
+    /// 「ハモリを作る」 of the vocal clip `clip`, whose shown take is `take`: a new vocal track
+    /// right below the clip's, with one clip in the same place over the same audio, each blob
+    /// of its voice moved to the note of the chord or the scale a third away (`kind`), or the
+    /// clip moved by an octave. One step (`StepName::MakeHarmony`). Nothing when `take` is not
+    /// the clip's shown take any more, for a clip of 「いいとこ取り」, while the pitch is not
+    /// found yet (`VoiceState::Ready` only), and while counting in or recording;
+    /// `StatusMessage::TooManyTracks` when the song has no room for a track.
+    MakeHarmony {
+        clip: u32,
+        take: u32,
+        kind: HarmonyKind,
+    },
+    // round 14 M10 (`crate::r14_m10`): mix snapshots, and hearing an old mix.
+    /// 「今のミックスを残す…」: the song's mix now is kept as the snapshot `name` (the spaces
+    /// at its ends taken off; not empty, at most `MIX_SNAPSHOT_NAME_MAX` characters). One
+    /// step. A snapshot of that name is written over only with `overwrite`; nothing when the
+    /// name is taken and it is not, when the song has `MIX_SNAPSHOTS_MAX` snapshots, and when
+    /// the snapshot would be as it is. Not while counting in or recording, as the next two.
+    SaveMixSnapshot {
+        name: String,
+        overwrite: bool,
+    },
+    /// One step.
+    DeleteMixSnapshot {
+        name: String,
+    },
+    /// The snapshot keeps its place and gets the name `to`. One step; nothing when another
+    /// snapshot has that name.
+    RenameMixSnapshot {
+        name: String,
+        to: String,
+    },
+    /// 「ミックスだけこの時にして聞く」 of a row of the history band, and 「聞く」 of a snapshot:
+    /// the song as it is now is heard with that mix (`WorkspaceView::mix_listen`), in place
+    /// of what was heard (an open 「聞きくらべ」 closes). Listening only: no step, nothing
+    /// saved. Nothing when `from` names nothing.
+    ListenMix {
+        from: MixFrom,
+    },
+    /// 「この時」 (`true`) and 「今」 of the box, while a mix is heard.
+    SetListenMixThen {
+        then: bool,
+    },
+    /// 「やめる」: the song's own mix is heard again.
+    EndListenMix,
+    /// 「この時のミックスにする」: the mix becomes the song's, as one step
+    /// (`StepName::ApplyMix`), and what it makes is what `ListenMix` of it lets hear. With
+    /// `strip` only that strip (「選んだトラックだけ」). Hearing a mix ends. Nothing when `from`
+    /// names nothing or the song is as the mix says already; not while counting in or
+    /// recording.
+    ApplyMix {
+        from: MixFrom,
+        strip: Option<StripRef>,
+    },
+    // round 14 K1: the section lane (`TimelineView::sections`). Not while counting in or
+    // recording.
+    /// A box of the lane dragged: the section of `marker` goes to the head of the section
+    /// of `before` (`None`: after the last box) with everything it holds on every track,
+    /// and what was between moves over. `copy` (Alt): a copy goes there and the section
+    /// stays. One step (「セクションを動かす」「セクションを複製」). Nothing when an end is
+    /// not the head of a bar (`SectionBoxView::bars`) or nothing would move.
+    MoveSection {
+        marker: u32,
+        before: Option<u32>,
+        copy: bool,
+    },
+    /// 「この順にする」: the song becomes what is before the first box, the boxes of `order`
+    /// (one may come more than once; one left out goes) and what is after the last box. One
+    /// step (「セクションを並べかえる」). Nothing for the order the song has, for an empty
+    /// one, for more than `SECTION_ORDER_MAX`, or while a box cannot be moved.
+    ReorderSections {
+        order: Vec<u32>,
+    },
+    /// The color of a box, 1..=5; `None`: none of its own. One step.
+    SetSectionColor {
+        marker: u32,
+        color: Option<u8>,
+    },
+    /// A box pressed while the song plays: at the end of the bar that plays, the song goes
+    /// on from the head of the box (`SectionLaneView::jump` until then). Stopped, the
+    /// position goes there at once. Not a step.
+    JumpToSection {
+        marker: u32,
+    },
+    /// 「並べかえの試し聞き」: the song is heard as `ReorderSections` with `order` would make
+    /// it, from the head of entry `from`, and plays. Nothing of the song changes
+    /// (`SectionLaneView::heard`); it ends with `EndHearSections`, when the song stops, and
+    /// with any change of the song.
+    HearSections {
+        order: Vec<u32>,
+        from: u32,
+    },
+    /// Ends 「並べかえの試し聞き」: the song stops and is where it was.
+    EndHearSections,
+    // round 14 M5: the drawn view of the built-in EQ (`r14_m5`). Each is dropped when the
+    // slot holds no built-in EQ by now.
+    /// A band dragged in the drawn view (its 「高さ」 and 「上げ下げ」), or its 「幅」 turned with
+    /// the wheel. `commit` as for `SetParam`: `false` only the sound has the values (at most
+    /// one a frame), `true` the song gets them as one step 「EQ の帯域を動かす」, and
+    /// `CancelMixPreview` puts the sound back. `width` counts for the peaks only, `gain` not
+    /// while the band cuts (it keeps its value). Values out of range are brought into range.
+    /// Nothing for a band past `EQ_BANDS`, or one of bands 5 to 8 not in use.
+    SetEqBand {
+        insert: InsertRef,
+        band: u8,
+        freq: f32,
+        gain: f32,
+        width: f32,
+        commit: bool,
+    },
+    /// 「＋ 帯域」, or a double click on the drawn view: the first of bands 5 to 8 not in use
+    /// is put in use, at `at` (its 「高さ」 in Hz and 「上げ下げ」 in dB) or at its own default
+    /// place, its 「幅」 the default; one step 「EQ の帯域を足す」. It becomes the chosen row
+    /// (its 「高さ」). Nothing when all eight are in use.
+    AddEqBand {
+        insert: InsertRef,
+        at: Option<[f32; 2]>,
+    },
+    /// 「帯域を外す」: band 5 to 8 (4 to 7 here) is not used any more; its values stay. One
+    /// step 「EQ の帯域を外す」.
+    RemoveEqBand {
+        insert: InsertRef,
+        band: u8,
+    },
+    /// 「スペクトル」 of the drawn view (`WorkspaceView::eq_spectrum`). Not a step; kept in the
+    /// settings.
+    SetEqSpectrum {
+        on: bool,
+    },
+    // round 14: removing sounds added later (`r14_unadd`). None is a step: the files are
+    // the PC's, not the song's.
+    /// 「（名前）を外す」 of the right-click menu of an added file's heading in the shelf, or of
+    /// a row under it. When the open song uses the file, `UnaddView::ask` is put up first;
+    /// else it is removed at once: meloet's copy is deleted (never the file it was copied
+    /// from), it leaves the shelf and the stars, and the status line says
+    /// `StatusMessage::AddedFileRemoved`. Tracks that use it go on as a song whose file is
+    /// not found (`MissingView`, `StandIn`); the song is not changed. Nothing for a file in
+    /// `UnaddView::not_now`, or one the shelf does not have.
+    RemoveAddedFile {
+        file: AddedFileRef,
+    },
+    /// 「外す」 (Enter) of the dialog: removes `file` as above. Nothing when the dialog is not
+    /// up for that file, or the file is in `UnaddView::not_now` by now (the dialog stays).
+    ConfirmRemoveAddedFile {
+        file: AddedFileRef,
+    },
+    /// 「やめる」 of the dialog, and Esc (`Back` puts it away first).
+    CancelRemoveAddedFile,
+    // round 14 F3: templates (`r14_f3`). Keeping and deleting are no steps.
+    /// 「雛形として残す…」 of a track or of the song, 「エフェクトの並びを残す…」 of a strip:
+    /// kept under `name` (the spaces at its ends taken off, at most `TEMPLATE_NAME_MAX`
+    /// characters), then `StatusMessage::TemplateKept`. A template of that kind with that
+    /// name is written over in its place. Nothing for a name that is no name, a track or
+    /// strip not there, or a strip with no effect.
+    KeepTemplate {
+        from: TemplateFrom,
+        name: String,
+    },
+    /// 「雛形からトラックを足す ▸」: a track as the template has it, at the end, selected. One
+    /// step (`StepName::AddTrackFromTemplate`). Not while counting in or recording.
+    AddTrackFromTemplate {
+        id: u32,
+    },
+    /// 「残した並びを入れる ▸」: the chain's effects in the strip's free slots, in their
+    /// order, after those it has. One step (`StepName::PutEffectChain`);
+    /// `StatusMessage::ChainDoesNotFit` and nothing when there are too few free slots.
+    PutEffectChain {
+        id: u32,
+        strip: StripRef,
+    },
+    /// 「雛形から新しい曲 ▸」: as `NewSong` (asking first about what is unsaved), the new song
+    /// being the template's.
+    NewSongFromTemplate {
+        id: u32,
+    },
+    /// 「雛形を消す ▸」.
+    DeleteTemplate {
+        id: u32,
+    },
+    // round 14 R8: keys takes compared note by note (`crate::r14_r8`).
+    /// 「テイク N とくらべる」: the piano roll shows the take of number `number` (from 1) of
+    /// the keys clip `clip` over the shown take (`PianoRollView::compare`); `None` ends it.
+    /// Not a step, not saved. Nothing for a clip the piano roll does not show, a vocal clip,
+    /// the shown take's own number and a number the clip does not have. It ends by itself when
+    /// the take compared with is gone or becomes the shown one.
+    CompareTake {
+        clip: u32,
+        number: Option<u32>,
+    },
+    /// 「こちらをもらう」: where the picked notes are, the shown take `take` becomes as the
+    /// take `other` (its id) of the same clip is. `mine` are indexes in the shown take,
+    /// `theirs` in the other take: a note both have gets the other's start, length and
+    /// velocity; a note only the other has is added; a note only the shown take has goes.
+    /// One step (`StepName::TakeFromTake`), a new take in place of the shown one as for every
+    /// edit of notes; the notes that came are selected. Nothing for an old `take`, an `other`
+    /// that is not a take of the clip, an index past the end, or when nothing would change.
+    TakeFromTake {
+        take: u32,
+        other: u32,
+        mine: Vec<u32>,
+        theirs: Vec<u32>,
+    },
+    /// 「真ん中をとる」: a new take at the end of the takes of the clip that shows `take`,
+    /// made of its takes of the numbers `numbers` (from 1, two or more): each note more than
+    /// half of them played, with the median start, length and velocity. The clip shows it;
+    /// the takes it was made from stay. One step (`StepName::MedianTake`). Nothing for an old
+    /// `take`, a number the clip does not have, fewer than two takes, or when no note is in
+    /// more than half of them.
+    MedianTake {
+        take: u32,
+        numbers: Vec<u32>,
+    },
+    // round 14 E1 (`crate::r14_e1`): grooves.
+    /// 「型」 and 「強さも寄せる」 of the quantize panel: what the next `Quantize` pulls
+    /// toward. Not a step; kept with the song like `SetQuantize`. A choice that names nothing
+    /// is dropped.
+    SetGroove {
+        choice: GrooveChoice,
+        velocity: bool,
+    },
+    /// 「ノリを取り出す」: the groove of `clip` (the notes of a keys clip, the onsets of a
+    /// vocal clip's audio, which are listened for first) is kept in the song under the
+    /// clip's name, on the grid of the quantize panel, and becomes the chosen 「型」. One
+    /// step; `StatusMessage::GrooveTaken` or `GrooveNotTaken` says how it went.
+    ExtractGroove {
+        clip: u32,
+    },
+    /// A kept groove leaves the song (`GrooveView::id`). One step.
+    DeleteGroove {
+        id: u32,
+    },
+    /// 「ノリの親にする」: `track` gets the mark (and the track that had it loses it), `None`
+    /// takes it off. One step.
+    SetGrooveParent {
+        track: Option<u32>,
+    },
+    // round 14 M10, the whole-mix level match (`r14_m10_match`). Each does nothing while no mix
+    // is heard. Not steps.
+    /// 「音量をそろえる」 of the mix heard (`MixLevelView::matched`).
+    SetListenMixMatch {
+        on: bool,
+    },
+    /// The two mixes are measured anew over `over` (`MixLevelView::over`), also when it is
+    /// the stretch measured already.
+    MeasureListenMix {
+        over: MixMatchOver,
+    },
+    // round 14 M12
+    /// 「ぶつかりを見る」 of a track (`TrackView::id`): its clash map is measured (again) off
+    /// the core thread, as the export renders, each track alone (`AppState::clash`). A map
+    /// being measured is given up. Not a step; nothing changes in the song. Nothing while
+    /// counting in or recording, or for a track that is gone; while the export or a bounce
+    /// renders the status line says `StatusMessage::BounceBusy`.
+    ShowClash {
+        track: u32,
+    },
+    /// The map goes away (its measuring is given up). Not a step.
+    CloseClash,
+    /// A fix of the map: on track `partner` (one of `ClashView::partners`), in band `band`
+    /// (from 0, low), at `ClashPartnerView::hz` of that band. `Cut`: a band of its first
+    /// built-in EQ (one step 「EQ の帯域を足す」), or a new EQ in its first empty slot with
+    /// that band (one step 「エフェクトを入れる」). `Duck`: a new dynamic EQ in its first empty
+    /// slot that listens to the chosen track (one step 「エフェクトを入れる」). The effect then
+    /// becomes the selected insert, as `SelectInsert`. Nothing while the map is not `Ready`,
+    /// while counting in or recording, or for a track the map did not compare.
+    FixClash {
+        partner: u32,
+        band: u8,
+        fix: ClashFix,
+    },
+    // round 14 R9: the guide for singing and 「歌い直しリスト」 (`r14_r9`). None is a step.
+    /// 「お手本」 (`WorkspaceView::sing_guide`): not part of the song, kept while it is open.
+    SetSingGuide {
+        guide: GuideChoice,
+    },
+    /// Opens 「歌い直しリスト」 of a vocal track (`WorkspaceView::retake`); nothing for another
+    /// track.
+    OpenRetakeList {
+        track: u32,
+    },
+    CloseRetakeList,
+    /// A line of the list: 「録音の範囲」 becomes the line and 「パンチ」 is on, the play line
+    /// goes to the head of the bar before the line's bar, the list's track is selected, and
+    /// the song plays (`record: false`) or records (`true`). Nothing while counting in or
+    /// recording, or for a line not on the list.
+    RetakeLine {
+        line: u32,
+        record: bool,
+    },
+    // round 14 X6
+    /// 「SFZ を足す…」 (the heading 「あとから入れたもの」, and the notice of an SFZ file that is
+    /// not found): Rust shows the PC's window for choosing an SFZ file. The file, the files it
+    /// includes and the sample files it names are copied into meloet, the file joins
+    /// `LibraryView::sfz` as `opened_sfz`, and the status line says `StatusMessage::SfzAdded`
+    /// (or `SfzNotAdded`). A file of a name that is there already takes that one's place.
+    /// Dropping SFZ files on the window does the same with no command. Not while counting in
+    /// or recording.
+    AddSfz,
+    // round 14 E11 (`crate::r14_e11`). Not a step: a setting of the quantize panel, kept in the
+    // song with the others.
+    /// 「クセを残す」 of the quantize panel (`PianoRollView::habit`).
+    SetKeepHabit {
+        keep: bool,
+    },
+    // round 14 F5: macros made from the history (`r14_f5`). Keeping and deleting are no
+    // steps.
+    /// 「型にする」: the steps of the history whose `HistoryRow::step` are `steps` are kept as
+    /// a macro under `name` (the spaces at its ends taken off, at most `MACRO_NAME_MAX`
+    /// characters), in the order of the history, then `StatusMessage::MacroKept`. Nothing
+    /// is kept, and `StatusMessage::MacroNotKept` says so, when a step is gone or cannot be
+    /// part of a macro (`HistoryRow::no_macro`), or when there are none or more than
+    /// `MACRO_STEPS_MAX`; `StatusMessage::MacroNameTaken` when a macro has that name.
+    KeepMacro {
+        steps: Vec<u64>,
+        name: String,
+    },
+    /// Does the macro's steps, in their order, each to what is selected when its turn comes
+    /// (`MacroOn`). One step (`StepName::RunMacro`). Before anything: `MacroNeeds` and
+    /// nothing when what it is done to is not selected. A step that changes nothing is
+    /// passed over and `MacroRan::done` counts the others; but when a step that makes
+    /// what the next ones are done to (a copy) cannot be made, everything is taken back
+    /// (`MacroStopped`). Not while counting in or recording.
+    RunMacro {
+        name: String,
+    },
+    DeleteMacro {
+        name: String,
+    },
+    // round 14 N2: 「弾き直し」 (`crate::r14_n2`).
+    /// 「弾き直し」 of the transport band (`TransportView::replay`), next to 「重ねる」:
+    /// while on, a recording on a keys track goes into the shown take of the clip there as
+    /// with 「重ねる」, and the old notes it replays go. Turning it on turns 「重ねる」 off,
+    /// and `SetOverdub` on turns it off. Not a step and not saved; taken while recording
+    /// too, for the next pass of a loop.
+    SetReplay {
+        on: bool,
+    },
+    /// 「さっきのを、弾き直しとして入れる」: as `KeepPlayed`, for what was played along with
+    /// the song, and into the clip there in place of the old notes it replays
+    /// (`PianoRollView::replay` says them ahead). One step (`StepName::Replay`; with no
+    /// clip there, `KeepPlayed`'s). Nothing while busy.
+    ReplayPlayed,
+    // round 14 N1: the take table (`crate::r14_n1`). None is a step; a cell is chosen with
+    // `SetComp`.
+    /// Opens the take table of a vocal clip of two takes or more (`WorkspaceView::take_table`);
+    /// nothing for another clip.
+    OpenTakeTable {
+        clip: u32,
+    },
+    /// Closes it; what is heard of it stops.
+    CloseTakeTable,
+    /// A cell pressed, or reached with an arrow key: the row that starts at `from`
+    /// (`TakeRow::from`) of the open table of `clip` is heard in take `take`
+    /// (`TakeColumn::take_id`), with the rest of the song, from the head of the bar before
+    /// the row's bar to a quarter note after the row. Listening only: the song does not
+    /// change. Nothing while counting in or recording, for a frozen track, for a cell that
+    /// is not sung, or for a clip, a row or a take the table does not have.
+    HearTakeLine {
+        clip: u32,
+        from: u64,
+        take: u32,
+    },
+    // round 14 O2 (`crate::r14_o2`)
+    /// 「ペダルのにごり取り」 「直す」: the pedal changes of the spots at `spots` (indexes in
+    /// `PianoRollView::pedal`) of the shown take `take` moved. One step
+    /// (`StepName::FixPedal`), a new take in place of the shown one; the moved pedal points
+    /// are selected. Nothing for an old `take`, an index past the end, or when none of the
+    /// spots can be put right.
+    FixPedal {
+        take: u32,
+        spots: Vec<u32>,
+    },
+    // round 14 E12: the ear-copy desk (`r14_e12`). None is a step; nothing is saved. A note
+    // is written from it with `AddNote`.
+    /// 「耳コピ」 of the piano roll's toolbar: the desk opens (`PianoRollView::ear`) or
+    /// closes; closing stops what it plays. Its source, speed and focus are kept while meloet
+    /// runs.
+    SetEarCopy {
+        on: bool,
+    },
+    /// What the desk listens to. A track that is not a vocal track of the song, or the
+    /// reference while the song has none, is passed over.
+    SetEarSource {
+        source: EarSource,
+    },
+    /// How fast the part is heard, in percent; brought into
+    /// `EAR_SPEED_LEAST..=EAR_SPEED_MOST`.
+    SetEarSpeed {
+        percent: u8,
+    },
+    SetEarFocus {
+        focus: EarFocus,
+    },
+    /// ▶ and ■ of the desk: the part heard again and again on the sample seat, or not. ▶
+    /// does nothing while the song moves; the song starting, a sample or a material tried,
+    /// and the desk closing stop it.
+    PlayEarCopy {
+        on: bool,
+    },
+    // round 14 X2
+    /// The channel and 「早めに出す」 of a track whose sound is an outside device
+    /// (`SoundView::Outside`). One step 「外の機械の設定を変える」; nothing when neither changes.
+    SetOutside {
+        track: u32,
+        channel: u8,
+        early_ms: u16,
+    },
+    /// Where the MIDI clock goes (`AudioView::midi_clock`): a port of `AudioView::midi_outs`,
+    /// or `None` for none. A setting of this PC, not a step.
+    SetMidiClock {
+        port: Option<String>,
+    },
+    /// 「外の音を録る準備」 of a track whose sound is an outside device: a new vocal track right
+    /// below it, named after the device, with its ● lit and the other ● as they were; R then
+    /// records the device's sound coming back while the track's notes go out. One step
+    /// 「トラックを足す」. Not while counting in or recording.
+    PrepareOutsideRecording {
+        track: u32,
+    },
+    // round 14 X4
+    /// 「ファイル ▸ ほかのソフトへ渡す…」: `OpenExport` with 「範囲」 set to
+    /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
+    /// while an export runs.
+    OpenHandoff,
+    // round 14 AI4
+    /// 「AI に見せる」: core keeps what is selected now, with `note` (the spaces at the ends
+    /// taken off, cut at `AI_NOTE_MAX` characters), for the AI link to read
+    /// (`crate::r14_ai4`), in place of what it kept before; the status line says
+    /// `StatusMessage::PointedForAi`. Not while the AI link is off. No step.
+    PointForAi {
+        note: String,
+    },
+    /// 「AI に見せるのをやめる」: what `PointForAi` kept goes. No step.
+    ClearAiPoint,
+    // round 14 AI3 (`crate::r14_ai3`): the proposals of an AI.
+    /// The song is heard with `parts` (indexes of `ProposalView::parts`; the parts they
+    /// need come along) of `proposal` in place of the song's (`ProposalsView::heard`), in
+    /// place of what was heard before. Listening only: no step. Nothing for a proposal that
+    /// is not there, while the proposals are stale, while counting in or recording.
+    HearProposal {
+        proposal: u32,
+        parts: Vec<u32>,
+    },
+    /// 「今の曲」: the song as it is is heard, with the proposal still the one compared
+    /// (`ProposalHeardView::then` false). Nothing when none is heard.
+    HearProposalSong,
+    /// The song is heard again, and no proposal is compared.
+    EndHearProposal,
+    /// 「えらんだ分を曲に入れる」: `parts` of `proposal` (with the parts they need) go into the
+    /// song as one step (`StepName::AcceptProposal`); every proposal that waits is dropped
+    /// then. Nothing with no part, for a proposal that is not there, while the proposals are
+    /// stale, while counting in or recording; a frozen track's part refuses as its edits do.
+    AcceptProposal {
+        proposal: u32,
+        parts: Vec<u32>,
+    },
+    /// 「ぜんぶやめる」 (`None`), or one proposal dropped. The song is as it was.
+    DropProposals {
+        proposal: Option<u32>,
+    },
+    // round 14 N7 (`crate::r14_n7`). None is a step.
+    /// 「AI の手伝いの記録…」: its box opens (`AiHelpView::record`).
+    OpenAiRecord,
+    CloseAiRecord,
+    /// 「AI の使い方の申告も書く」 of the export dialog.
+    SetAiNoteOnExport {
+        on: bool,
+    },
+    // round 14 X7
+    /// 「ファイル ▸ 箱に詰める…」: `OpenExport` with 「範囲」 set to `ExportRange::Pack`
+    /// (`crate::r14_x7`), as `OpenHandoff`.
+    OpenPack,
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -2255,7 +3247,8 @@ pub enum ValueField {
     Jitter,
 }
 
-/// A strip of the mixer. The returns are always these two, and there is one master.
+/// A strip of the mixer. The returns are those of `SongView::returns`, and there is one
+/// master.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -2279,13 +3272,20 @@ pub enum StripRef {
     },
 }
 
-/// Send A and send B, and the returns they go to.
+/// The sends and the returns they go to. A and B are always there; C to H once added
+/// (`Command::AddReturn`, round 14 M1), each keeping its letter until taken away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SendBus {
     A,
     B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
 }
 
 /// An insert slot of a strip. `slot` counts from 0, top first ("インサート 1" is 0).
@@ -2431,10 +3431,14 @@ pub enum EffectKind {
     DeEsser,
     /// M6: 「サチュレーション」.
     Saturation,
+    /// Round 14 M3: 「マルチバンドコンプ」.
+    Multiband,
+    /// Round 14 M3: 「ダイナミック EQ」.
+    DynamicEq,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 9] = [
+    pub const ALL: [EffectKind; 11] = [
         EffectKind::Eq4,
         EffectKind::Compressor,
         EffectKind::Reverb,
@@ -2444,6 +3448,8 @@ impl EffectKind {
         EffectKind::Gate,
         EffectKind::DeEsser,
         EffectKind::Saturation,
+        EffectKind::Multiband,
+        EffectKind::DynamicEq,
     ];
 }
 
@@ -2522,6 +3528,15 @@ pub struct AppState {
     /// M1: 「自分で残したもの」 of the presets. Not part of the song.
     pub presets: PresetsView,
     pub status: StatusView,
+    // round 14 X3
+    /// The materials of the shelf. Not part of the song.
+    pub materials: MaterialsView,
+    // round 14 M12
+    /// The clash map of one track. Not part of the song.
+    pub clash: Option<ClashView>,
+    // round 14 N7
+    /// 「AI の手伝いの記録」 and the note beside an export. Not part of the song.
+    pub ai_help: AiHelpView,
 }
 
 impl AppState {
@@ -2603,6 +3618,15 @@ impl AppState {
         if old.status != new.status {
             out.push(Change::Status(new.status.clone()));
         }
+        if old.materials != new.materials {
+            out.push(Change::Materials(new.materials.clone()));
+        }
+        if old.clash != new.clash {
+            out.push(Change::Clash(new.clash.clone()));
+        }
+        if old.ai_help != new.ai_help {
+            out.push(Change::AiHelp(new.ai_help.clone()));
+        }
         out
     }
 
@@ -2634,6 +3658,9 @@ impl AppState {
             Change::Updates(v) => self.updates = v,
             Change::Presets(v) => self.presets = v,
             Change::Status(v) => self.status = v,
+            Change::Materials(v) => self.materials = v,
+            Change::Clash(v) => self.clash = v,
+            Change::AiHelp(v) => self.ai_help = v,
         }
     }
 }
@@ -2652,8 +3679,9 @@ pub struct SongView {
     /// longer shows it; it shows the track name).
     pub note_count: u32,
     pub tracks: Vec<TrackView>,
-    /// Return A, then return B.
-    pub returns: [ReturnView; 2],
+    /// The returns the song has, in the order of their letters: A and B always, then those
+    /// of C to H that were added (at most `MAX_RETURNS` in all).
+    pub returns: Vec<ReturnView>,
     pub master: MasterView,
     /// The selected track, by `TrackView::id` (B-70: its header is gray.4). `SelectTrack`,
     /// and a click on a clip, change it. `None` only when the song has no tracks.
@@ -2681,6 +3709,9 @@ pub struct SongView {
     // round 13 P1
     /// The folders, in the order of their rows (that of their first tracks).
     pub folders: Vec<FolderView>,
+    // round 14 M10
+    /// The song's mix snapshots, in the order the song keeps them (a new one goes last).
+    pub mix_snapshots: Vec<MixSnapshotView>,
 }
 
 /// The song against its file.
@@ -2740,11 +3771,18 @@ pub struct TrackView {
     pub gain_db: Option<f32>,
     /// -100 (all left) to 100 (all right), 0 the middle.
     pub pan: i8,
-    /// How much goes to return A and to return B, as `gain_db`.
-    pub sends: [Option<f32>; 2],
+    /// How much goes to each return, as `gain_db`: A first, by the place of the letter
+    /// (`None` for a return the song does not have).
+    pub sends: [Option<f32>; MAX_RETURNS],
     /// What Home puts the sends at (spec 3, 86-7): the amounts a new track with this sound
     /// starts with.
-    pub send_defaults: [Option<f32>; 2],
+    pub send_defaults: [Option<f32>; MAX_RETURNS],
+    // round 14 M1
+    /// The sends taken before the fader and pan (`Command::SetSendPre`), as `sends`.
+    pub sends_pre: [bool; MAX_RETURNS],
+    /// Where the sound goes after the fader: the bus of its folder or the master, unless
+    /// the person chose (`Command::SetTrackOutput`).
+    pub output: OutputRef,
     pub slots: SlotsView,
     /// Saved with the song (`ToggleMute`).
     pub muted: bool,
@@ -2767,6 +3805,12 @@ pub struct TrackView {
     // round 13 V3
     /// 「声の音 ▾」 of a vocal track; `None` for a keys track.
     pub voice: Option<VoicePresetView>,
+    // round 14 R1
+    /// The ● and the keyboard of a keys track; `None` for a vocal track.
+    pub keys_in: Option<KeysInView>,
+    // round 14 M7
+    /// The ❄ of a keys track; `None` for a vocal track.
+    pub freeze: Option<FreezeView>,
 }
 
 /// A key a plugin instrument names: a drum kit's "Kick Drum" on 36.
@@ -2784,6 +3828,9 @@ pub struct PluginKeyName {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ReturnView {
+    // round 14 M1
+    /// Its letter: what `StripRef::Return` and the sends name it by.
+    pub bus: SendBus,
     pub gain_db: Option<f32>,
     pub pan: i8,
     /// Saved with the song (`ToggleReturnMute`).
@@ -3082,6 +4129,19 @@ pub struct ShelfView {
     /// `selected_sound`, `loading_sound`, `unreadable` or `chosen_effect` is its plugin with
     /// the kept state, not the plugin's own row.
     pub picked_favorite: Option<u32>,
+    // round 14 X3
+    /// The material chosen (`Command::SelectMaterial`) and its trial; `None` also while the
+    /// shelf is closed.
+    pub material: Option<MaterialPickView>,
+    // round 14 E4
+    /// 「この曲の音色」: the sounds of the song's own audio, each once, in the order of the
+    /// tracks. Picked by `SoundRef::Sampler`.
+    #[serde(default)]
+    pub samplers: Vec<SamplerView>,
+    // round 14: removing sounds added later
+    /// 「（名前）を外す」 of the added files.
+    #[serde(default)]
+    pub unadd: UnaddView,
 }
 
 /// What Enter does in the shelf.
@@ -3165,6 +4225,13 @@ pub struct TransportView {
     // round 13 P3
     /// P3 「参考曲」.
     pub reference: ReferenceView,
+    // round 14 R1
+    /// The keys tracks recorded to beside the one of `recording`, in the order of the
+    /// tracks. Their notes come with the take when the recording stops.
+    pub recording_keys: Vec<KeysRecordingView>,
+    // round 14 N2
+    /// 「弾き直し」.
+    pub replay: ReplayModeView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3244,6 +4311,25 @@ pub struct PianoRollView {
     // round 13 W4
     /// W4 「1 音ずつ」 is on (`Command::SetStepInput`).
     pub step_input: bool,
+    // round 14 R8
+    /// The take the shown take is compared with (`Command::CompareTake`), and what differs.
+    pub compare: Option<TakeCompareView>,
+    // round 14 E1
+    /// 「型」 of the quantize panel, the grooves to choose from, and 「ノリの親」.
+    pub grooves: GroovesView,
+    // round 14 E11
+    /// 「クセを残す」 of the quantize panel and 「タイミングのクセ」.
+    pub habit: HabitView,
+    // round 14 N2
+    /// What 「さっきのを、弾き直しとして入れる」 would do to the shown take; `None` when
+    /// nothing waits or it would not touch the clip shown.
+    pub replay: Option<ReplayView>,
+    // round 14 O2
+    /// 「ペダルのにごり取り」: where the pedal makes the shown take muddy.
+    pub pedal: PedalFixView,
+    // round 14 E12
+    /// The ear-copy desk (`Command::SetEarCopy`), while it is open.
+    pub ear: Option<EarCopyView>,
 }
 
 /// `[start, end)`.
@@ -3334,7 +4420,43 @@ pub struct WorkspaceView {
     pub lyrics_big: bool,
     // round 13 V9
     /// 「チューナー」 is on (`Command::SetTuner`). Off at first.
-    pub tuner: bool,
+    pub tuner: bool, // round 14 X1
+    /// The question of a MIDI file being brought in whose tempo or meter differ from the
+    /// song's where it goes (`Command::AnswerMidiImport`, `CancelMidiImport`).
+    pub midi_ask: Option<MidiAskView>,
+    // round 14 E7
+    /// 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
+    /// has no chords (`LayoutView::chords_lane`).
+    pub chords_lane: bool,
+    // round 14 F2
+    /// The keys the person set (`Command::SetShortcut`), by id; ids this meloet's screen does
+    /// not know (a newer meloet's) are among them.
+    pub shortcuts: Vec<Shortcut>,
+    // round 14 M11
+    /// The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
+    pub compare: Option<CompareView>,
+    // round 14 M10
+    /// A mix is heard in place of the song's (`Command::ListenMix`).
+    pub mix_listen: Option<MixListenView>,
+    // round 14 M5
+    /// 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
+    /// line (`Telemetry::eq_spectrum`).
+    pub eq_spectrum: bool,
+    // round 14 R9
+    /// 「お手本」, the guide melody for singing.
+    pub sing_guide: SingGuideView,
+    /// 「歌い直しリスト」, while it is open.
+    pub retake: Option<RetakeView>,
+    // round 14 N1
+    /// The take table, while it is open.
+    pub take_table: Option<TakeTableView>,
+    // round 14 AI4
+    /// What `Command::PointForAi` kept, while it is kept.
+    pub ai_point: Option<AiPointView>,
+    // round 14 AI3
+    /// The proposals of an AI that wait (`crate::r14_ai3`); `None`: none. Boxed: it is
+    /// large and mostly not there.
+    pub proposals: Option<Box<ProposalsView>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3440,6 +4562,11 @@ pub struct LayoutView {
     /// The widest a drag makes the right panel in this window: the arrange keeps the width it
     /// has in the smallest window with a panel open. Never under `size.shelf`.
     pub right_width_max: f32,
+    // round 14 E7
+    /// The arrange has the 「コード」 lane (`size.row`, right under the ruler, above the
+    /// 「歌詞」 lane; counted in `arrange_overview`): the song has chords or key changes, or
+    /// `WorkspaceView::chords_lane`.
+    pub chords_lane: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3639,6 +4766,11 @@ pub struct AudioView {
     pub sample_rate_choices: Vec<u32>,
     pub record_format: RecordFormat,
     pub latency: LatencyView,
+    // round 14 X2
+    /// The ports of the PC's MIDI that meloet can send to, now.
+    pub midi_outs: Vec<OutPortView>,
+    /// Where the MIDI clock goes; `None`: nowhere.
+    pub midi_clock: Option<MidiClockView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4399,7 +5531,7 @@ pub enum StatusMessage {
         count: u32,
     },
     /// A3 (and every other way of adding a track): the song has as many tracks as meloet can
-    /// hold (64), so nothing was added.
+    /// hold (1024), so nothing was added.
     TooManyTracks,
     /// A9 `Command::NormalizeClips`: the volume of `count` clips stopped at an end of
     /// `CLIP_GAIN_MIN_DB..=CLIP_GAIN_MAX_DB` short of −1.0 dBFS.
@@ -4576,7 +5708,226 @@ pub enum StatusMessage {
     SettingsImported,
     /// The file does not read, or is not a meloet settings file: 「設定のファイルを読めません
     /// でした」. Nothing changed.
-    SettingsUnreadable,
+    SettingsUnreadable, // round 14 X1
+    /// A MIDI file went in: `tracks` keys tracks with `notes` notes (`Command::ImportMidi`).
+    MidiImported {
+        file: String,
+        tracks: u32,
+        notes: u32,
+    },
+    /// The file is not a standard MIDI file meloet reads (format 2, SMPTE time, broken,
+    /// larger than 8 MiB). Nothing changed.
+    MidiUnreadable {
+        file: String,
+    },
+    /// The file has no notes. Nothing changed.
+    MidiNoNotes {
+        file: String,
+    },
+    /// The file has more than `max` notes. Nothing changed.
+    MidiTooManyNotes {
+        file: String,
+        max: u32,
+    },
+    /// MIDI files and no audio files are held over the window (`FileDropView::midi`).
+    MidiDragging,
+    // round 14 E7
+    /// `Command::ReadChords` found no chord in the track's notes.
+    NoChordsRead,
+    /// Round 14 X1: two or more MIDI files and no audio or SF2 files are held over the
+    /// window; letting go puts nothing in (user:2026-11-29).
+    MidiManyDragging,
+    // round 14 R1
+    /// `Command::ToggleKeysArm` on one track more than `max`.
+    TooManyArmedKeys {
+        max: u8,
+    },
+    /// Recording to `count` tracks (two or more), one of them a keys track that is not the
+    /// keys target, in place of `Recording`, `LoopRecording` and `RecordingVocals`:
+    /// "● 録音中 ・ 3 本に録っています ・ 止めるには Space".
+    RecordingTracks {
+        count: u32,
+    },
+    // round 14 M1
+    /// `Command::SetFolderOutput`: the bus would get its own sound back, so its output stays
+    /// as it was.
+    OutputLoop,
+    /// `Command::AddReturn`: the song has `MAX_RETURNS` returns already.
+    TooManyReturns,
+    // round 14 M7
+    /// `Command::SetFrozen` with `on` on a track that cannot be frozen.
+    FreezeBlocked {
+        why: FreezeBlocked,
+    },
+    /// An intent would have changed what a frozen track sounds like (its notes, its sound,
+    /// its inserts or their lanes): nothing changed.
+    FrozenTrack {
+        track: TrackRef,
+    },
+    /// The baked sound of a frozen track could not be made: the track stays frozen in the
+    /// song and goes on sounding through its instrument and its inserts.
+    FreezeFailed {
+        track: TrackRef,
+    },
+    /// A song was opened whose baked sounds were not found for `count` frozen tracks: those
+    /// are not frozen any more (the song has unsaved changes).
+    FrozenLost {
+        count: u32,
+    },
+    /// The baked sounds of `count` tracks that are not frozen stand in from now on.
+    StoodIn {
+        count: u32,
+        why: StandInWhy,
+    },
+    // round 14 X3
+    /// The trial of a material did not sound: the file does not read (any more).
+    MaterialUnreadable {
+        file: String,
+    },
+    /// `Command::AddMaterialFolder`: the shelf has `max` folders already.
+    TooManyMaterialFolders {
+        max: u32,
+    },
+    // round 14 R5
+    /// `Command::EvenLevel` found no sung words in the clip (silence, or too short).
+    /// Nothing changed.
+    LevelNoWords {
+        clip: String,
+    },
+    /// `Command::EvenLevel` could not read the clip's audio, or could not render the
+    /// accompaniment. Nothing changed.
+    LevelFailed {
+        clip: String,
+    },
+    /// `Command::EvenLevel` wrote its line: `words` words were evened.
+    LevelEvened {
+        clip: String,
+        words: u32,
+    },
+    // round 14 E4
+    /// The audio of `Command::MakeSampler` (the clip's or the file's name) did not read, or
+    /// is not there: no sound was made.
+    SamplerUnreadable {
+        name: String,
+    },
+    /// 「拍で切る」 found no beat in the audio: it was cut at its onsets.
+    SamplerNoBeat,
+    // round 14: removing sounds added later
+    /// `Command::RemoveAddedFile` removed the file of this name; `tracks` tracks of the open
+    /// song used it and sound as the sine wave now.
+    AddedFileRemoved {
+        name: String,
+        tracks: u32,
+    },
+    // round 14 F3
+    /// `Command::KeepTemplate` kept it.
+    TemplateKept {
+        name: String,
+    },
+    /// `Command::PutEffectChain`: the strip has fewer free slots than the chain's `effects`.
+    /// Nothing changed.
+    ChainDoesNotFit {
+        effects: u32,
+    },
+    // round 14 E1
+    /// `Command::ExtractGroove` kept the groove `name`.
+    GrooveTaken {
+        name: String,
+    },
+    /// `Command::ExtractGroove` kept nothing.
+    GrooveNotTaken {
+        why: GrooveRefused,
+    },
+    // round 14 M12
+    /// `Command::FixClash` made its step on `track`, at `hz`.
+    ClashFixed {
+        track: String,
+        fix: ClashFix,
+        hz: u32,
+    },
+    /// `Command::FixClash`: `track` has no empty insert slot (and for a cut no built-in EQ
+    /// with a band to spare). Nothing changed.
+    ClashNoSlot {
+        track: String,
+    },
+    /// `Command::FixClash` with `ClashFix::Duck`: `track` cannot listen to the chosen track
+    /// (the chosen one listens to it already, or through others). Nothing changed.
+    ClashCannotDuck {
+        track: String,
+    },
+    // round 14 X6
+    /// An SFZ file was added. `regions`: those that sound; `skipped`: how many different
+    /// opcodes and headers it has that this meloet does not follow (`SfzView::skipped`).
+    SfzAdded {
+        file: String,
+        regions: u32,
+        skipped: u32,
+    },
+    /// An SFZ file was not added.
+    SfzNotAdded {
+        file: String,
+        problem: crate::SfzProblem,
+    },
+    /// A song was opened that uses an SFZ file this PC does not have, as for `Sf2Missing`.
+    SfzMissing {
+        file: String,
+        tracks: u32,
+    },
+    /// An added SFZ file did not sound when its samples were read (`NoSamples`, `TooBig`):
+    /// its tracks sound as the sine wave.
+    SfzUnplayable {
+        file: String,
+        problem: crate::SfzProblem,
+    },
+    /// Files are held over the window, SFZ files among them and no SF2 file.
+    SfzDragging,
+    // round 14 F5
+    /// `Command::KeepMacro` kept it, with `steps` steps.
+    MacroKept {
+        name: String,
+        steps: u32,
+    },
+    /// `Command::KeepMacro` kept nothing: a picked step cannot be part of a macro
+    /// (`reason`), or (`None`) a step is gone, or there are none or too many.
+    MacroNotKept {
+        reason: Option<MacroNo>,
+    },
+    /// `Command::KeepMacro`: a macro has that name already. Nothing changed.
+    MacroNameTaken {
+        name: String,
+    },
+    /// `Command::RunMacro` ran: `done` of its `steps` steps changed something (at least
+    /// one). The others changed nothing where they were done.
+    MacroRan {
+        name: String,
+        steps: u32,
+        done: u32,
+    },
+    /// `Command::RunMacro`: none of its `steps` steps changed anything. No step was made.
+    MacroDidNothing {
+        name: String,
+        steps: u32,
+    },
+    /// `Command::RunMacro`: nothing of this kind is selected. Nothing changed.
+    MacroNeeds {
+        name: String,
+        on: MacroOn,
+    },
+    /// `Command::RunMacro`: step `at` (from 1) of `steps` could not make what the next ones
+    /// are done to, so the steps before it were taken back. Nothing changed.
+    MacroStopped {
+        name: String,
+        at: u32,
+        steps: u32,
+    },
+    // round 14 X2
+    /// `Command::PrepareOutsideRecording` made `track`, armed: R records the outside device.
+    OutsideRecordingReady {
+        track: TrackRef,
+    },
+    // round 14 AI4
+    /// `Command::PointForAi` kept what is selected for the AI.
+    PointedForAi,
 }
 
 /// The selected notes of the piano roll, for the status line.
@@ -4659,6 +6010,12 @@ pub enum Change {
     Updates(UpdatesView),
     Presets(PresetsView),
     Status(StatusView),
+    // round 14 X3
+    Materials(MaterialsView),
+    // round 14 M12
+    Clash(Option<ClashView>),
+    // round 14 N7
+    AiHelp(AiHelpView),
 }
 
 /// Things sent the moment they arrive.
@@ -4714,6 +6071,8 @@ pub enum ServerMessage {
     Event(Event),
     LiveNotes(LiveNotes),
     ParamValues(ParamValues),
+    // round 14 N2
+    ReplayGoing(ReplayGoing),
 }
 
 /// Notes of the recording going on, added a little at a time. `seq` goes up by one with every
@@ -4818,7 +6177,7 @@ mod tests39;
 #[cfg(test)]
 mod tests40;
 #[cfg(test)]
-mod tests41;
+mod tests42;
 // round 13 P4
 #[cfg(test)]
 mod tests_r13_join;

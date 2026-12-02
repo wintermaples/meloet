@@ -25,13 +25,15 @@ fn two_sounds(m: &mut Model) {
     Arc::make_mut(&mut song.doc.tracks[0]).instrument =
         InstrumentRef::Builtin(BuiltinInstrument::GrandPiano);
     song.doc.tracks.push(Arc::new(Track {
+        output: None,
+        sends_pre: Default::default(),
         kind: meloet_model::TrackKind::Keys,
         id: TrackId(KIT),
         name: "ドラム".into(),
         color: TrackColor::for_index(1),
         instrument: InstrumentRef::Builtin(BuiltinInstrument::StudioKit),
         channel: Default::default(),
-        sends: [meloet_model::Gain::SILENT; 2],
+        sends: meloet_model::NO_SENDS,
         muted: false,
         clips: Vec::new(),
         automation: Vec::new(),

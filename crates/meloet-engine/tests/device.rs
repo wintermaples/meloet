@@ -53,6 +53,7 @@ fn quiet_note(midi_in: &mut rtrb::Producer<MidiIn>, note: u8, on: bool) {
         .push(MidiIn {
             event,
             t_us: monotonic_us(),
+            source: 0,
         })
         .expect("midi ring has room");
 }

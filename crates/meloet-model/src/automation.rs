@@ -1,8 +1,9 @@
 //! Automation (docs/architecture.md 21-5, 21-9): the lanes of a track, their points, and the
 //! steps on them.
 //!
-//! A value is the place of the knob a person sees, 0.0..=1.0. Between two points the line is
-//! straight over ticks; in a lane with `step` the value stays at the point before. Before the
+//! A value is the place of the knob a person sees, 0.0..=1.0. Between two points the line
+//! goes over ticks as the curve of the first of them says, straight when it has none
+//! ([`Curve`]); in a lane with `step` the value stays at the point before. Before the
 //! first point it is the first point's value, after the last the last's. A lane with no point
 //! moves nothing: what sounds is the value the hand put, as for a lane that rests.
 //!
@@ -22,7 +23,7 @@ use crate::{InstrumentRef, TickRange, TrackId};
 
 /// Where a lane lives: on a track, or on the master, which has one of its volume only. The
 /// returns have no lanes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LaneHome {
     Track(TrackId),
     Master,
@@ -44,7 +45,7 @@ impl LaneHome {
 }
 
 /// What a lane moves. The master's lane moves its fader ([`AutoTarget::Volume`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AutoTarget {
     /// The fader.
     Volume,
@@ -67,11 +68,31 @@ pub enum AutoTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct LaneId(pub u32);
 
+pub mod curve;
+mod shape;
+
+pub use curve::{Curve, CurveKind};
+pub use shape::{SHAPE_RATE_MIN, SHAPE_TURNS_MAX, Shape, insert_shape, scale_points};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AutoPoint {
     pub tick: u64,
     /// 0.0..=1.0.
     pub value: f32,
+    /// How the line goes from here to the next point. It says nothing on the last point and
+    /// where the two values are the same; a lane with `step` has none.
+    pub curve: Curve,
+}
+
+impl AutoPoint {
+    /// A point the line leaves straight.
+    pub fn new(tick: u64, value: f32) -> AutoPoint {
+        AutoPoint {
+            tick,
+            value,
+            curve: Curve::LINE,
+        }
+    }
 }
 
 /// A value in a lane is never NaN (`clamp_value`, `Doc::check_lanes`), so a point equals itself.
@@ -82,6 +103,7 @@ impl Hash for AutoPoint {
         self.tick.hash(state);
         // 0.0 and -0.0 are equal and must hash alike.
         (self.value + 0.0).to_bits().hash(state);
+        self.curve.hash(state);
     }
 }
 
@@ -133,20 +155,66 @@ pub(crate) fn line_at(points: &[AutoPoint], step: bool, tick: u64) -> Option<f32
     Some(between(points[i - 1], points.get(i).copied(), step, tick))
 }
 
-/// The value at `tick` of the straight line from `a` to `b`, at `a` or after it.
+/// The value at `tick` of the line from `a` to `b`, at `a` or after it.
 pub(crate) fn on_line(a: AutoPoint, b: AutoPoint, tick: u64) -> f32 {
     between(a, Some(b), false, tick)
+}
+
+/// The share of the way from the tick `a` to `b` done at `tick`.
+pub(super) fn share(a: u64, b: u64, tick: u64) -> f64 {
+    (tick - a) as f64 / (b - a) as f64
 }
 
 /// The line's value at `tick`, at or after the point `a` and before the next one `b`.
 fn between(a: AutoPoint, b: Option<AutoPoint>, step: bool, tick: u64) -> f32 {
     match b {
         Some(b) if !step && a.tick != tick => {
-            let f = (tick - a.tick) as f64 / (b.tick - a.tick) as f64;
+            let f = a.curve.shape(share(a.tick, b.tick, tick));
             (f64::from(a.value) + f * f64::from(b.value - a.value)) as f32
         }
         _ => a.value,
     }
+}
+
+/// Puts a point on the line at `tick` where there is none, and gives its place. The line
+/// stays as it is: a bend is cut into its two pieces, and an S first gets a point in its
+/// middle, where its two bends meet. Where the line is flat the new point takes the curve
+/// of the one before, and that one keeps its own. `points` is not empty.
+pub(crate) fn cut_line(points: &mut Vec<AutoPoint>, step: bool, tick: u64) -> usize {
+    let at = match points.binary_search_by_key(&tick, |p| p.tick) {
+        Ok(at) => return at,
+        Err(at) => at,
+    };
+    let value = line_at(points, step, tick).expect("the lane has points");
+    let before = at.checked_sub(1).map(|i| points[i]);
+    let ends = before.and_then(|a| Some((a, *points.get(at)?)));
+    let Some((a, b)) = ends.filter(|(a, b)| !step && !a.curve.is_line() && a.value != b.value)
+    else {
+        let curve = match before {
+            Some(a) if !step => a.curve,
+            _ => Curve::LINE,
+        };
+        points.insert(at, AutoPoint { tick, value, curve });
+        return at;
+    };
+    let middle = a.tick + (b.tick - a.tick) / 2;
+    if a.curve.kind() == CurveKind::S && middle != tick {
+        split(points, at - 1, middle, on_line(a, b, middle));
+        // Each half is a bend now.
+        return cut_line(points, step, tick);
+    }
+    split(points, at - 1, tick, value);
+    at
+}
+
+/// A point at `tick` with `value` between the point at `i` and the next one, each of the
+/// two pieces with its part of the curve.
+fn split(points: &mut Vec<AutoPoint>, i: usize, tick: u64, value: f32) {
+    let (a, b) = (points[i], points[i + 1]);
+    let x = share(a.tick, b.tick, tick);
+    points[i].curve = a.curve.piece(0.0, x);
+    let curve = a.curve.piece(x, 1.0);
+    points.insert(i + 1, AutoPoint { tick, value, curve });
 }
 
 impl Track {
@@ -215,7 +283,10 @@ impl Doc {
     /// volume).
     pub fn has_lane_target(&self, home: LaneHome, target: AutoTarget) -> bool {
         match home {
-            LaneHome::Track(track) => self.track(track).is_some_and(|t| t.has_target(target)),
+            LaneHome::Track(track) => {
+                let sent = !matches!(target, AutoTarget::Send(bus) if !self.returns.has(bus));
+                sent && self.track(track).is_some_and(|t| t.has_target(target))
+            }
             LaneHome::Master => target == AutoTarget::Volume,
         }
     }
@@ -245,13 +316,16 @@ impl Doc {
                 if !ordered || !values || l.points.last().is_some_and(|p| p.tick > MAX_TICK) {
                     return Err(format!("lane {}: points out of order or range", l.id.0));
                 }
+                if l.step && l.points.iter().any(|p| !p.curve.is_line()) {
+                    return Err(format!("lane {}: a curve in a lane of steps", l.id.0));
+                }
             }
         }
         Ok(())
     }
 }
 
-fn clamp_value(value: f32) -> Option<f32> {
+pub(super) fn clamp_value(value: f32) -> Option<f32> {
     (!value.is_nan()).then(|| value.clamp(0.0, 1.0))
 }
 
@@ -267,13 +341,13 @@ fn lanes_mut(doc: &mut Doc, home: LaneHome) -> &mut Vec<Arc<Lane>> {
 }
 
 /// The lane at `li` of `home`, which is there.
-fn lane_at(doc: &Doc, home: LaneHome, li: usize) -> &Arc<Lane> {
+pub(super) fn lane_at(doc: &Doc, home: LaneHome, li: usize) -> &Arc<Lane> {
     &doc.lanes(home).expect("the lane's home")[li]
 }
 
 /// A copy of `doc` whose lane at `li` of `home` has `points` and a new id. The new lane
 /// shares with the old one the chunks of points that are the same in both.
-fn with_points(
+pub(super) fn with_points(
     doc: &Doc,
     home: LaneHome,
     li: usize,
@@ -294,7 +368,7 @@ fn with_points(
     Ok((new, id))
 }
 
-fn find(doc: &Doc, lane: LaneId) -> Result<(LaneHome, usize), EditError> {
+pub(super) fn find(doc: &Doc, lane: LaneId) -> Result<(LaneHome, usize), EditError> {
     let (home, _) = doc.lane(lane).ok_or(EditError::NoSuchPoint)?;
     let lanes = doc.lanes(home).expect("the lane's home");
     let li = (lanes.iter().position(|l| l.id == lane)).expect("the lane is there");
@@ -365,8 +439,8 @@ pub fn delete_lane(
 
 /// A point at `tick` (past `MAX_TICK` is `MAX_TICK`). `value`: without it, or not a number,
 /// the line's value there, or `flat` on a lane with no points (nothing happens when that
-/// is not a number either). A point at that tick takes the value. Returns the lane's new id
-/// and the point's place.
+/// is not a number either). A point at that tick takes the value. A curve the point lands
+/// on is cut in two at it ([`cut_line`]). Returns the lane's new id and the point's place.
 pub fn add_point(
     doc: &Doc,
     lane: LaneId,
@@ -382,16 +456,14 @@ pub fn add_point(
         .or_else(|| clamp_value(flat))
         .ok_or(EditError::Unchanged)?;
     let mut points = l.points.to_vec();
-    let at = match points.binary_search_by_key(&tick, |p| p.tick) {
-        Ok(at) => {
-            points[at].value = value;
-            at
+    let at = match points.is_empty() {
+        true => {
+            points.push(AutoPoint::new(tick, value));
+            0
         }
-        Err(at) => {
-            points.insert(at, AutoPoint { tick, value });
-            at
-        }
+        false => cut_line(&mut points, l.step, tick),
     };
+    points[at].value = value;
     let target = l.target;
     let (new, id) = with_points(doc, home, li, points)?;
     Ok((
@@ -406,7 +478,7 @@ pub fn add_point(
 
 /// The places of `picked` among `len` points, in order, each once; `NoSuchPoint` for one that is not
 /// there, `Unchanged` for none.
-fn picked_places(len: usize, picked: &[usize]) -> Result<Vec<usize>, EditError> {
+pub(super) fn picked_places(len: usize, picked: &[usize]) -> Result<Vec<usize>, EditError> {
     let mut picked = picked.to_vec();
     picked.sort_unstable();
     picked.dedup();
@@ -453,6 +525,7 @@ pub fn move_points(
         .map(|p| AutoPoint {
             tick: p.tick.saturating_add_signed(d_tick),
             value: (p.value + d_value).clamp(0.0, 1.0),
+            curve: p.curve,
         })
         .collect();
     let mut points: Vec<(AutoPoint, bool)> = (l.points.iter().enumerate())
@@ -512,9 +585,40 @@ pub fn delete_points(
     ))
 }
 
+/// The line from the point at `point` to the next one goes as `curve` says (a drag of its
+/// middle, a choice in the list). `NoSuchPoint` for the last point, which no line leaves,
+/// `BadCurve` on a lane of steps.
+pub fn set_curve(
+    doc: &Doc,
+    lane: LaneId,
+    point: usize,
+    curve: Curve,
+) -> Result<(Edit, LaneId), EditError> {
+    let (home, li) = find(doc, lane)?;
+    let l = lane_at(doc, home, li);
+    if point + 1 >= l.points.len() {
+        return Err(EditError::NoSuchPoint);
+    }
+    if l.step {
+        return Err(EditError::BadCurve);
+    }
+    let mut points = l.points.to_vec();
+    points[point].curve = curve;
+    let target = l.target;
+    let (new, id) = with_points(doc, home, li, points)?;
+    Ok((
+        Edit {
+            doc: new,
+            step: StepKind::SetAutoCurve { home, target },
+        },
+        id,
+    ))
+}
+
 /// Leaves out what the line needs not: on a stepped lane every point whose value is the one
 /// before's; on any other, by Ramer–Douglas–Peucker over the value, the points within
 /// `tolerance` of the straight line between the ones kept. The first and the last stay.
+/// The points are ones as written, which the line leaves straight.
 pub fn thin(points: &[AutoPoint], step: bool, tolerance: f32) -> Vec<AutoPoint> {
     if points.len() <= 2 {
         return points.to_vec();
@@ -539,12 +643,12 @@ pub fn thin(points: &[AutoPoint], step: bool, tolerance: f32) -> Vec<AutoPoint> 
         if b <= a + 1 {
             continue;
         }
-        let ends = [points[a], points[b]];
+        let from = AutoPoint::new(points[a].tick, points[a].value);
         let (far, gap) = (a + 1..b)
             .map(|i| {
                 (
                     i,
-                    (points[i].value - line_at(&ends, false, points[i].tick).unwrap()).abs(),
+                    (points[i].value - on_line(from, points[b], points[i].tick)).abs(),
                 )
             })
             .fold((a, -1.0f32), |best, x| if x.1 > best.1 { x } else { best });
@@ -564,37 +668,33 @@ pub fn thin(points: &[AutoPoint], step: bool, tolerance: f32) -> Vec<AutoPoint> 
 /// a tick after the last go, the written ones come in, and the two ticks around them get the
 /// line's value as it was, so that the line goes back to it. `flat`: the value of a lane
 /// with no points.
-fn write_pass(points: &mut Vec<AutoPoint>, pass: &[AutoPoint], step: bool, flat: f32) {
+pub(super) fn write_pass(points: &mut Vec<AutoPoint>, pass: &[AutoPoint], step: bool, flat: f32) {
     let (Some(first), Some(last)) = (pass.first(), pass.last()) else {
         return;
     };
-    let line = |points: &[AutoPoint], tick: u64| line_at(points, step, tick).unwrap_or(flat);
-    let before = first.tick.checked_sub(1).map(|tick| AutoPoint {
-        tick,
-        value: line(points, tick),
-    });
-    let after = (last.tick < MAX_TICK).then(|| AutoPoint {
-        tick: last.tick + 1,
-        value: line(points, last.tick + 1),
-    });
-    let from = before.map_or(first.tick, |p| p.tick);
-    let to = after.map_or(last.tick, |p| p.tick);
-    let head = points.partition_point(|p| p.tick < from);
-    let tail = points.partition_point(|p| p.tick <= to);
-    let written = before.into_iter().chain(pass.iter().copied()).chain(after);
-    points.splice(head..tail, written);
+    if points.is_empty() {
+        // A flat line at the hand's value, which the two ticks around the pass go back to.
+        points.push(AutoPoint::new(first.tick, flat));
+    }
+    if last.tick < MAX_TICK {
+        cut_line(points, step, last.tick + 1);
+    }
+    if let Some(before) = first.tick.checked_sub(1) {
+        let at = cut_line(points, step, before);
+        // The next point is the first one written, a tick on. Only now: the cut after the
+        // pass read the line that left this point.
+        points[at].curve = Curve::LINE;
+    }
+    let head = points.partition_point(|p| p.tick < first.tick);
+    let tail = points.partition_point(|p| p.tick <= last.tick);
+    points.splice(head..tail, pass.iter().copied());
 }
 
 /// The points of one pass as written: in the order of tick, each tick once (the later value
 /// wins), inside the song and 0..=1, thinned.
 fn written(pass: &[AutoPoint], step: bool) -> Vec<AutoPoint> {
     let mut sorted: Vec<AutoPoint> = (pass.iter())
-        .filter_map(|p| {
-            Some(AutoPoint {
-                tick: p.tick.min(MAX_TICK),
-                value: clamp_value(p.value)?,
-            })
-        })
+        .filter_map(|p| Some(AutoPoint::new(p.tick.min(MAX_TICK), clamp_value(p.value)?)))
         .collect();
     sorted.sort_by_key(|p| p.tick);
     let mut once: Vec<AutoPoint> = Vec::with_capacity(sorted.len());
@@ -654,13 +754,13 @@ pub fn write_press(
     let home = home.into();
     let li = find_target(doc, home, target)?;
     let l = lane_at(doc, home, li);
-    let point = AutoPoint {
-        tick: tick.min(MAX_TICK),
-        value: clamp_value(value).ok_or(EditError::Unchanged)?,
-    };
+    let point = AutoPoint::new(
+        tick.min(MAX_TICK),
+        clamp_value(value).ok_or(EditError::Unchanged)?,
+    );
     let mut points = l.points.to_vec();
     match points.binary_search_by_key(&point.tick, |p| p.tick) {
-        Ok(at) => points[at] = point,
+        Ok(at) => points[at].value = point.value,
         Err(at) => points.insert(at, point),
     }
     let (new, id) = with_points(doc, home, li, points)?;
@@ -674,8 +774,9 @@ pub fn write_press(
 }
 
 /// Points put into the lane of `target` as they are, in one step (the AI link writes them).
-/// One at the tick of a point there takes its place; ticks past [`MAX_TICK`] are
-/// `MAX_TICK`. `Unchanged` for a value that is not a number.
+/// One at the tick of a point there takes its place, curve and all; ticks past
+/// [`MAX_TICK`] are `MAX_TICK`. `Unchanged` for a value that is not a number, `BadCurve` for
+/// a curve on a lane of steps.
 pub fn put_points(
     doc: &Doc,
     home: impl Into<LaneHome>,
@@ -684,11 +785,16 @@ pub fn put_points(
 ) -> Result<(Edit, LaneId), EditError> {
     let home = home.into();
     let li = find_target(doc, home, target)?;
-    let mut points = lane_at(doc, home, li).points.to_vec();
+    let l = lane_at(doc, home, li);
+    let mut points = l.points.to_vec();
     for p in put {
+        if l.step && !p.curve.is_line() {
+            return Err(EditError::BadCurve);
+        }
         let point = AutoPoint {
             tick: p.tick.min(MAX_TICK),
             value: clamp_value(p.value).ok_or(EditError::Unchanged)?,
+            curve: p.curve,
         };
         match points.binary_search_by_key(&point.tick, |p| p.tick) {
             Ok(at) => points[at] = point,
@@ -712,8 +818,8 @@ pub(crate) fn lower_volume_points(doc: &Doc, ti: usize, db: f64) -> Result<Doc, 
     let li = find_target(doc, home, AutoTarget::Volume)?;
     let points = (lane_at(doc, home, li).points.iter())
         .map(|p| AutoPoint {
-            tick: p.tick,
             value: Gain::lowered_place(p.value, db),
+            ..*p
         })
         .collect();
     with_points(doc, home, li, points).map(|(new, _)| new)
@@ -808,11 +914,13 @@ pub fn add_fade_out(doc: &Doc, bars: u32) -> Result<Edit, EditError> {
     };
     let range = TickRange::new(start, end).ok_or(EditError::Unchanged)?;
     let old = doc.lane_of(HOME, AutoTarget::Volume);
-    let mut points: Vec<AutoPoint> = (old.iter())
-        .flat_map(|l| l.points.iter().copied())
-        .take_while(|p| p.tick < start)
-        .collect();
+    let mut points: Vec<AutoPoint> = old.map_or_else(Vec::new, |l| l.points.to_vec());
     let fade = old.and_then(|l| old_fade(l, start).map(|head| (l, head)));
+    if fade.is_none() && !points.is_empty() {
+        // A curve that goes over the start keeps its shape up to it.
+        cut_line(&mut points, false, start);
+    }
+    points.retain(|p| p.tick < start);
     if let Some((l, _)) = fade {
         // Up to the head: the end of a fade that ends before the start goes with it.
         points.truncate(l.points.len() - 1);
@@ -830,14 +938,8 @@ pub fn add_fade_out(doc: &Doc, bars: u32) -> Result<Edit, EditError> {
         }
         None => (moving.and_then(|l| l.value_at(start))).unwrap_or(doc.master.gain.position()),
     };
-    points.push(AutoPoint {
-        tick: start,
-        value: from,
-    });
-    points.push(AutoPoint {
-        tick: end,
-        value: 0.0,
-    });
+    points.push(AutoPoint::new(start, from));
+    points.push(AutoPoint::new(end, 0.0));
     let mut new = match old {
         None => add_lane(doc, HOME, AutoTarget::Volume, false)?.0.doc,
         Some(_) => doc.clone(),
@@ -865,5 +967,67 @@ fn old_fade(lane: &Lane, start: u64) -> Option<AutoPoint> {
     (foot.value == 0.0 && head.tick < start).then_some(head)
 }
 
+/// 「大きさをそろえる」 into the volume lane of `track` (round 14, R5; `audio::level`): over
+/// `range`, the lane's line becomes the line it has (the fader's value where it has no
+/// points) raised or lowered by `changes` (ticks of the song in order, and dB each;
+/// straight between, held before the first and after the last). Its own points inside
+/// the range stay as places of the new line, so its shape stays under the changes; the
+/// line outside the range stays as it is. The lane is made or woken. One step.
+pub fn even_volume(
+    doc: &Doc,
+    track: TrackId,
+    range: TickRange,
+    changes: &[(u64, f64)],
+) -> Result<Edit, EditError> {
+    const TARGET: AutoTarget = AutoTarget::Volume;
+    let home = LaneHome::Track(track);
+    let ti = track_index(doc, track)?;
+    if changes.is_empty() || changes.iter().any(|c| !c.1.is_finite()) {
+        return Err(EditError::Unchanged);
+    }
+    let old = doc.lane_of(home, TARGET);
+    let fader = doc.tracks[ti].channel.gain.position();
+    let base = |tick: u64| old.and_then(|l| l.value_at(tick)).unwrap_or(fader);
+    let change_at = |tick: u64| {
+        let i = changes.partition_point(|c| c.0 <= tick);
+        match (i.checked_sub(1).map(|j| changes[j]), changes.get(i)) {
+            (Some(a), Some(b)) => a.1 + (b.1 - a.1) * (tick - a.0) as f64 / (b.0 - a.0) as f64,
+            (Some(a), None) => a.1,
+            (None, Some(b)) => b.1,
+            (None, None) => 0.0,
+        }
+    };
+    let (start, end) = (range.start(), range.end().min(MAX_TICK));
+    let mut ticks: Vec<u64> = (changes.iter().map(|c| c.0))
+        .chain(old.iter().flat_map(|l| l.points.iter().map(|p| p.tick)))
+        .chain([start, end])
+        .filter(|t| (start..=end).contains(t))
+        .collect();
+    ticks.sort_unstable();
+    ticks.dedup();
+    let pass: Vec<AutoPoint> = (ticks.iter())
+        .map(|&t| AutoPoint::new(t, Gain::lowered_place(base(t), -change_at(t))))
+        .collect();
+    let mut points: Vec<AutoPoint> = old.map_or_else(Vec::new, |l| l.points.to_vec());
+    write_pass(&mut points, &written(&pass, false), false, fader);
+    let mut new = match old {
+        None => add_lane(doc, home, TARGET, false)?.0.doc,
+        Some(_) => doc.clone(),
+    };
+    let li = find_target(&new, home, TARGET)?;
+    let woke = set_resting(&mut new, home, TARGET, false);
+    let doc = match with_points(&new, home, li, points) {
+        Ok((with, _)) => with,
+        Err(EditError::Unchanged) if woke => new,
+        Err(e) => return Err(e),
+    };
+    Ok(Edit {
+        doc,
+        step: StepKind::EvenLevelVolume { track },
+    })
+}
+
+#[cfg(test)]
+mod curve_tests;
 #[cfg(test)]
 mod tests;

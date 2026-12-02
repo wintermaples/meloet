@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use super::comp::comp_renumbered;
-use super::{AudioId, AudioShape, AudioSource, AudioTake, ClipGain};
+use super::{AudioId, AudioShape, AudioSource, AudioTake, ClipGain, SourceTempo};
 use crate::edit::{Edit, EditError, Ids, MAX_TICK, add_vocal_track, clip_index, with_track};
 use crate::history::StepKind;
 use crate::song::{Clip, ClipId, ClipTake, ClipTakes, Doc, TakeId, Track};
 use crate::tempo_map::TempoMap;
-use crate::time::TickRange;
+use crate::time::{Tempo, TickRange};
 use crate::{NewAudio, TrackId};
 
 /// The shape with its fades no longer than a clip of `length` ticks: the fade-out gives way
@@ -187,6 +187,20 @@ pub fn import_audio(
     tick: u64,
     language: crate::Language,
 ) -> Result<(Edit, Vec<ImportedClip>), EditError> {
+    let files = files.into_iter().map(|f| (f, None)).collect();
+    import_audio_with(doc, files, plan, tick, language)
+}
+
+/// As [`import_audio`], each file with the tempo it was played at when it has one (round 14
+/// X3, a material of the shelf): its take has that one tempo all along, and its clip follows
+/// the song's tempo (`AudioShape::follow` on) and is as long as the audio at its own tempo.
+pub fn import_audio_with(
+    doc: &Doc,
+    files: Vec<(ImportedAudio, Option<Tempo>)>,
+    plan: ImportPlan,
+    tick: u64,
+    language: crate::Language,
+) -> Result<(Edit, Vec<ImportedClip>), EditError> {
     if files.is_empty() {
         return Err(EditError::Unchanged);
     }
@@ -202,7 +216,7 @@ pub fn import_audio(
             && (1..=2).contains(&f.audio.channels)
             && !f.audio.file.is_empty()
     };
-    if let Some(bad) = files.iter().position(|f| !good(f)) {
+    if let Some(bad) = files.iter().position(|(f, _)| !good(f)) {
         return Err(EditError::BadTake(bad));
     }
     let map = TempoMap::new(&doc.timeline);
@@ -212,10 +226,16 @@ pub fn import_audio(
     // The track files go to when they cannot go where the plan says.
     let mut spare: Option<TrackId> = None;
     let mut cursor = tick;
-    for file in files {
+    for (file, tempo) in files {
         let seconds = file.audio.frames as f64 / f64::from(file.audio.sample_rate);
+        let sync = tempo.map(SourceTempo::steady);
+        let follow = sync.is_some();
+        let ticks = match &sync {
+            Some(sync) => cursor as f64 + sync.map().tick_at(seconds),
+            None => map.tick_at(map.seconds_at(cursor as f64) + seconds),
+        };
         // Up to the tick the file ends in; a hair over a tick is the arithmetic, not audio.
-        let end = (map.tick_at(map.seconds_at(cursor as f64) + seconds) - 1e-6).ceil() as u64;
+        let end = (ticks - 1e-6).ceil() as u64;
         let end = end.max(cursor.saturating_add(1));
         if end > MAX_TICK {
             return Err(EditError::OffTheSong);
@@ -263,18 +283,20 @@ pub fn import_audio(
                         first_frame: 0,
                         frames: source.frames,
                         source: source.clone(),
-                        sync: None,
+                        sync,
                         fixes: Vec::new(),
+                        warp: Vec::new(),
                     }),
                     offset: 0,
                 }],
                 shape: AudioShape {
-                    follow: false,
+                    follow,
                     ..AudioShape::RECORDED
                 },
             },
             active: 0,
             comp: Vec::new(),
+            level: crate::ClipLevel::NONE,
         });
         made.push(ImportedClip {
             track,

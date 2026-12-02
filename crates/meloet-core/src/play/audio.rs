@@ -75,6 +75,11 @@ impl Play {
         self.audio.making = jobs;
     }
 
+    /// Round 14 E12: the audio of the clip `clip` is being made or waits to be.
+    pub fn audio_being_made(&self, clip: u32) -> bool {
+        self.audio.making.iter().any(|j| j.clip == clip)
+    }
+
     /// Returns whether the clips look different now.
     pub fn audio_news(&mut self, news: AudioNews) -> bool {
         let book = &mut self.audio;
@@ -94,6 +99,9 @@ impl Play {
                 book.states = new;
                 if changed {
                     self.voice.files_changed();
+                    self.retake.files_changed();
+                    self.table.files_changed();
+                    self.warp.files_changed();
                 }
                 changed
             }
@@ -524,7 +532,9 @@ impl Play {
         }
         let id = ClipId(clip);
         let doc = self.doc();
-        let guess = meloet_model::guess_source_tempo(doc, id).ok()?;
+        // The onsets say more than the length, when they were looked for (「ワープ」).
+        let heard = self.onsets_tempo(id);
+        let guess = meloet_model::guess_source_tempo_with(doc, id, heard).ok()?;
         let name = doc.clip(id)?.1.name.clone();
         let Some(guess) = guess else {
             return Some(StatusMessage::SourceTempoNotFound { name });
@@ -563,6 +573,20 @@ impl Play {
         skipped: u32,
         effects: &mut Vec<Effect>,
     ) -> Option<StatusMessage> {
+        let files = files.into_iter().map(|f| (f, None)).collect();
+        self.import_audio_with(files, plan, tick, skipped, effects)
+    }
+
+    /// As [`Play::import_audio`], each file with the tempo it was played at, when it has one
+    /// (round 14 X3: its clip follows the song's tempo).
+    pub fn import_audio_with(
+        &mut self,
+        files: Vec<(ImportedAudio, Option<meloet_model::Tempo>)>,
+        plan: ImportPlan,
+        tick: u64,
+        skipped: u32,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
         if self.busy() {
             return None;
         }
@@ -576,7 +600,7 @@ impl Play {
             plan => plan,
         };
         let (edit, made): (_, Vec<ImportedClip>) =
-            meloet_model::import_audio(self.doc(), files, plan, tick, self.names).ok()?;
+            meloet_model::import_audio_with(self.doc(), files, plan, tick, self.names).ok()?;
         if edit.doc.tracks.len() > super::MAX_TRACKS {
             return Some(StatusMessage::TooManyTracks);
         }

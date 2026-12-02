@@ -7,21 +7,28 @@
 //! All `unsafe` and all C++ of meloet's stretching live in this crate.
 
 mod blobs;
+mod ear;
 mod ffi;
 mod fix;
 mod follow;
 mod live;
+mod onsets;
 mod pitch;
 mod psola;
 mod render;
 mod tune;
 
 pub use blobs::{BLOB_VERSION, Blob, blobs, mean_note};
+pub use ear::{EarNote, Focus, ear_notes, ear_pitch, focus_on};
 pub use fix::{FIX_MOST_SEMITONES, FIX_VERSION, Fix, fix_curve};
 pub use follow::{Follower, Latency, Seek, Step};
 pub use live::LivePitch;
+pub use onsets::{
+    GUESS_MAX_BPM, GUESS_MIN_BPM, ONSET_VERSION, Onset, OnsetFinder, find_onsets, guess_tempo,
+    onsets_of,
+};
 pub use pitch::{
-    PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_VERSION, PitchTrack, Yin, note_of_hz, track_pitch,
+    PITCH_MAX_HZ, PITCH_MIN_HZ, PITCH_VERSION, PitchRange, PitchTrack, Yin, note_of_hz, track_pitch,
 };
 pub use psola::{PSOLA_VERSION, shift_voice};
 pub use render::{

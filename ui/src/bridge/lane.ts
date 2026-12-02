@@ -1,9 +1,11 @@
-// The points of one automation lane, binary, version 1, little-endian: the reply of `lane`. The layout
-// is fixed in crates/meloet-protocol/src/automation.rs (table: docs/architecture.md 21-15).
+// The points of one automation lane, binary, version 2, little-endian: the reply of `lane`. The layout
+// is fixed in crates/meloet-protocol/src/automation.rs (table: docs/architecture.md 21-15, 27-4).
+// Version 2 has the curve of each point where version 1 had four empty bytes; version 1 is still read (every line straight).
 // A lane whose points change gets a new id, so the points are fetched once and kept by that id.
 
 export const LANE_KIND = 3;
-export const LANE_VERSION = 1;
+export const LANE_VERSION = 2;
+export const LANE_VERSION_STRAIGHT = 1;
 export const LANE_HEADER_LEN = 16;
 export const LANE_POINT_LEN = 16;
 const FLAG_STEP = 1;
@@ -18,6 +20,10 @@ export interface LanePoints {
   ticks: Float64Array;
   /** The place of the knob, 0..1. */
   values: Float32Array;
+  /** How the line leaves each point (round 14 E2): 0 a bend, 1 an S. Missing: every line is straight. */
+  kinds?: Uint8Array;
+  /** The amount of that curve in steps of 1 / 32767, −32767..32767; 0 is the straight line. */
+  amounts?: Int16Array;
 }
 
 export function decodeLane(data: ArrayBuffer | ArrayBufferView): LanePoints {
@@ -26,8 +32,9 @@ export function decodeLane(data: ArrayBuffer | ArrayBufferView): LanePoints {
     : new DataView(data);
   if (view.byteLength < LANE_HEADER_LEN) throw new Error(`lane is ${view.byteLength} bytes, shorter than the header`);
   if (view.getUint8(0) !== LANE_KIND) throw new Error(`lane kind ${view.getUint8(0)}, expected ${LANE_KIND}`);
-  if (view.getUint8(1) !== LANE_VERSION) {
-    throw new Error(`lane version ${view.getUint8(1)}, expected ${LANE_VERSION}`);
+  const version = view.getUint8(1);
+  if (version !== LANE_VERSION && version !== LANE_VERSION_STRAIGHT) {
+    throw new Error(`lane version ${version}, expected ${LANE_VERSION}`);
   }
   const n = view.getUint32(8, true);
   const expected = LANE_HEADER_LEN + LANE_POINT_LEN * n;
@@ -38,11 +45,18 @@ export function decodeLane(data: ArrayBuffer | ArrayBufferView): LanePoints {
     step: (view.getUint8(2) & FLAG_STEP) !== 0,
     ticks: new Float64Array(n),
     values: new Float32Array(n),
+    kinds: new Uint8Array(n),
+    amounts: new Int16Array(n),
   };
   for (let i = 0, p = LANE_HEADER_LEN; i < n; i++, p += LANE_POINT_LEN) {
     // A u64; ticks stay far below 2^53.
     lane.ticks[i] = view.getUint32(p, true) + view.getUint32(p + 4, true) * 2 ** 32;
     lane.values[i] = view.getFloat32(p + 8, true);
+    if (version === LANE_VERSION_STRAIGHT) continue;
+    const kind = view.getUint8(p + 14);
+    if (kind > 1) throw new Error(`lane curve of kind ${kind}`);
+    lane.kinds![i] = kind;
+    lane.amounts![i] = Math.max(-32767, view.getInt16(p + 12, true));
   }
   return lane;
 }

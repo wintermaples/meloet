@@ -31,6 +31,9 @@ struct FolderFile {
     muted: bool,
     #[serde(default)]
     inserts: Vec<SlotFile>,
+    /// Round 14 M1: the folder whose bus this one goes to; left out for the master.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    output: Option<u32>,
 }
 
 pub(super) fn folders_file(doc: &Doc) -> Vec<serde_json::Value> {
@@ -44,6 +47,7 @@ pub(super) fn folders_file(doc: &Doc) -> Vec<serde_json::Value> {
                 pan: i64::from(f.channel.pan.get()),
                 muted: f.muted,
                 inserts: slots_file(&f.channel.inserts),
+                output: f.output.map(|id| id.0),
             };
             serde_json::to_value(file).expect("a folder always serializes")
         })
@@ -74,6 +78,7 @@ pub(super) fn folders_of(values: Vec<serde_json::Value>) -> Vec<Arc<Folder>> {
                         inserts: inserts_of(f.inserts),
                     },
                     muted: f.muted,
+                    output: f.output.map(FolderId),
                 })
             })
         })

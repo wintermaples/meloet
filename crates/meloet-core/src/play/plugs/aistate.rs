@@ -268,7 +268,7 @@ impl Play {
                     plug.plugin = now;
                 }
                 let steps = self.undo_count();
-                self.apply_own(edit, effects);
+                self.by_ai(|play| play.apply_own(edit, effects));
                 match self.undo_count() {
                     now if now > steps => {
                         AiPutEnd::Step(self.history_rows(now, now).pop().map(Box::new))

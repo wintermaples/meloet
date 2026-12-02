@@ -5,13 +5,18 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::arp::Arp;
+use crate::audio::level::ClipLevel;
 use crate::audio::{AudioId, AudioShape, AudioSource, AudioTake, CompPiece, TrackKind};
 use crate::automation::{AutoTarget, Lane};
+use crate::chords::ChordLane;
 use crate::chunked::ChunkedVec;
 use crate::folders::{Folder, FolderId};
+use crate::groove::GrooveBook;
 use crate::knobs::SoundKnobs;
 use crate::lyrics::Lyric;
-use crate::mixer::{self, Channel, Return, Sends};
+use crate::made::{Made, MadeBook};
+use crate::mix_snapshots::MixSnapshot;
+use crate::mixer::{self, Channel, OutTo, Returns, Sends, SendsPre};
 use crate::monitor::MonitorFx;
 use crate::mute_sets::MuteSet;
 use crate::roll::{QuantizeSettings, RollSettings};
@@ -35,13 +40,17 @@ pub struct Note {
     pub length: u64,
     pub key: u8,
     pub velocity: u8,
+    // round 14 N7
+    /// Who made it (`crate::made`). A note made from another keeps its mark; one that comes
+    /// from no other note starts as [`Made::New`].
+    pub made: Made,
     /// The note of the take's origin this one came from. `None` for a note written, copied or
     /// pasted, and in a take with no origin.
     pub from: Option<OriginIndex>,
 }
 
 /// The index of a note in the origin take. Kept as index + 1, so that `Option<OriginIndex>`
-/// takes 4 bytes and a note 24.
+/// takes 4 bytes and a note, with its `made` in what was padding, 24.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OriginIndex(NonZeroU32);
 
@@ -243,6 +252,8 @@ pub struct Clip {
     /// 「いいとこ取り」 of a vocal clip (round 12, A8), in the order of `from`: which take
     /// sounds where. Empty: `active` sounds all along (always for a keys clip).
     pub comp: Vec<CompPiece>,
+    /// The volume line inside a vocal clip (round 14, R5); none for a keys clip.
+    pub level: ClipLevel,
 }
 
 impl Clip {
@@ -328,6 +339,11 @@ pub struct Track {
     /// The fader, the pan and the inserts.
     pub channel: Channel,
     pub sends: Sends,
+    /// The sends taken before the fader and pan (round 14 M1).
+    pub sends_pre: SendsPre,
+    /// Where the sound goes after the fader when the person chose it; `None`: the bus of the
+    /// folder the track is in, else the master ([`mixer::track_output`]).
+    pub output: Option<OutTo>,
     /// Its clips do not play. Keys played on it still sound.
     pub muted: bool,
     /// In order of start, never overlapping.
@@ -352,6 +368,9 @@ pub struct Marker {
     pub id: MarkerId,
     pub tick: u64,
     pub name: String,
+    // round 14 K1
+    /// The color of its box in the section lane; `None`: no color of its own.
+    pub color: Option<crate::TrackColor>,
 }
 
 /// What undo covers. Cheap to clone: tracks, clips and takes are shared.
@@ -370,8 +389,8 @@ pub struct Doc {
     /// The loop's range; whether the loop is on is in the `Session`.
     pub loop_range: Option<TickRange>,
     pub tracks: Vec<Arc<Track>>,
-    /// Return A and return B.
-    pub returns: [Arc<Return>; 2],
+    /// The returns: A and B always, C to H once added.
+    pub returns: Returns,
     pub master: Arc<Channel>,
     /// The master's automation lanes (round 12, M5): of its volume only.
     pub master_lanes: Vec<Arc<Lane>>,
@@ -385,6 +404,22 @@ pub struct Doc {
     // round 13 P1
     /// The folders, in the order of their rows (that of their first tracks).
     pub folders: Vec<Arc<Folder>>,
+    // round 14 E7
+    /// The 「コード」 lane: chords, key changes and the tracks that follow the chords.
+    pub chords: Arc<ChordLane>,
+    // round 14 M7
+    /// The tracks marked frozen (`crate::freeze`).
+    pub frozen: Arc<BTreeSet<TrackId>>,
+    // round 14 M10
+    /// The mixes kept under a name, in the order they were made (`crate::mix_snapshots`).
+    pub mix_snapshots: Arc<Vec<MixSnapshot>>,
+    // round 14 E1
+    /// The grooves kept in the song and the track marked 「ノリの親」 (`crate::groove`).
+    pub grooves: Arc<GrooveBook>,
+    // round 14 N7
+    /// What the AI link made or changed, besides the notes, which carry their own marks
+    /// (`crate::made`).
+    pub made: Arc<MadeBook>,
 }
 
 impl Doc {
@@ -413,6 +448,8 @@ impl Doc {
                 instrument: InstrumentRef::GRAND_PIANO,
                 channel: Channel::default(),
                 sends: mixer::new_track_sends(&InstrumentRef::GRAND_PIANO),
+                sends_pre: Default::default(),
+                output: None,
                 muted: false,
                 clips: Vec::new(),
                 automation: Vec::new(),
@@ -427,11 +464,21 @@ impl Doc {
             next_id: mixer::NEW_SONG_NEXT_ID,
             knob_ties: Arc::default(),
             folders: Vec::new(),
+            chords: Arc::default(),
+            frozen: Arc::default(),
+            mix_snapshots: Arc::default(),
+            grooves: Arc::default(),
+            made: Arc::default(),
         }
     }
 
     pub fn track(&self, id: TrackId) -> Option<&Arc<Track>> {
         self.tracks.iter().find(|t| t.id == id)
+    }
+
+    /// 「フリーズ」 is on for the track (round 14 M7).
+    pub fn is_frozen(&self, id: TrackId) -> bool {
+        self.frozen.contains(&id) && self.track(id).is_some()
     }
 
     /// Whether the clips of `track` play: not muted, and soloed when any track is.
@@ -494,6 +541,13 @@ pub struct Session {
     /// The folders folded (▸): their tracks are not shown. Saved with the song; an id of a
     /// folder the song does not have does nothing.
     pub folded_folders: BTreeSet<FolderId>,
+    // round 14 R1
+    /// The keys tracks that record together, and the keyboard each one takes.
+    pub keys_in: crate::keys_in::KeysIn,
+    // round 14 M7
+    /// The baked sounds of tracks, one for a track at most (`crate::freeze`). Saved with the
+    /// song; no step.
+    pub baked: Vec<crate::freeze::Baked>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -537,6 +591,8 @@ impl Song {
                 monitor_fx: BTreeMap::new(),
                 reference: None,
                 folded_folders: BTreeSet::new(),
+                keys_in: crate::keys_in::KeysIn::default(),
+                baked: Vec::new(),
             },
         }
     }

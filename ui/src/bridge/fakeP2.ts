@@ -1,4 +1,4 @@
-// Round 13 P2 for the fake: 「何の音で下げるか」 of a compressor or a gate on a track, by Rust's rules
+// Round 13 P2 for the fake: 「何の音で下げるか」 of a compressor, a gate, a multiband compressor or a dynamic EQ (round 14 M3) on a track, by Rust's rules
 // (`crates/meloet-model/src/mixer/keys.rs`, `crates/meloet-core/src/play/sidechain.rs`). One step; nothing while counting
 // in or recording. The fake has no undo and does not take the key back when a track is deleted.
 
@@ -21,10 +21,13 @@ function dependsOn(tracks: Tracks, from: number, of: number): boolean {
   return false;
 }
 
-/** `SelectedInsert.keyChoices`: every other track for a compressor or a gate on a track, else null. */
+/** The effects that can hear another track (`EffectKind::takes_key`). */
+const TAKES_KEY: readonly EffectKind[] = ["compressor", "gate", "multiband", "dynamicEq"];
+
+/** `SelectedInsert.keyChoices`: every other track for an effect on a track that can hear one, else null. */
 export function fakeKeyChoices(tracks: Tracks, insert: InsertRef, effect: EffectKind): KeyChoice[] | null {
   const strip = insert.strip;
-  if (strip.kind !== "track" || (effect !== "compressor" && effect !== "gate")) return null;
+  if (strip.kind !== "track" || !TAKES_KEY.includes(effect)) return null;
   return tracks.filter((t) => t.id !== strip.id).map((t) => ({ track: t.id, usable: !dependsOn(tracks, t.id, strip.id) }));
 }
 

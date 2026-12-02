@@ -43,6 +43,7 @@ fn song() -> Model {
                 frames: 400_000,
                 sync: None,
                 fixes: Vec::new(),
+                warp: Vec::new(),
             }),
             offset: 0,
         })
@@ -65,6 +66,7 @@ fn song() -> Model {
             },
             active: 2,
             comp: Vec::new(),
+            level: meloet_model::ClipLevel::NONE,
         })],
         ..keys
     }));

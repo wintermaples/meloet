@@ -291,7 +291,7 @@ impl Drop for Library {
 
 /// Decoding threads for one instrument: enough to be quick, few enough to leave the PC to the
 /// person who is playing.
-fn decode_threads() -> usize {
+pub(crate) fn decode_threads() -> usize {
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     (cores / 2).clamp(2, 4)
 }

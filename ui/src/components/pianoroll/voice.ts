@@ -4,10 +4,17 @@
 // and moves it by rows of a semitone (with Shift, steps of 1 cent are added to each); while moving only the look
 // changes, and one intent is sent on release. Esc goes back to before moving. Which blobs are chosen is the screen's
 // own (they are named by the file frame they start at, which stays the same through every fix).
+// Round 14 R4: the blobs also move left and right. A blob is heard where the take's warp markers put it (`atOf`); a drag
+// to the side (or of an edge of a blob) makes markers with the arithmetic of voiceTime.ts, the screen draws the voice with
+// them while the drag is held, and one `moveVoiceBlobs` is sent on release. Without Shift the dragged head (or end) goes
+// to the lines of the grid, with Shift anywhere. Which way a drag goes is decided when it leaves the press: further to
+// the side than up or down is time, else pitch.
 
 import { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, type ClipView, type Command, type PitchFix, type Voice } from "../../bridge";
 import type { TempoMap } from "../../time/tempoMap";
-import { cachedSourceMap } from "../arrange/follow";
+import { atOf, type Marker } from "../../time/warpMap";
+import { cachedSourceMap, clipFrameAt } from "../arrange/follow";
+import { blobsShifted, type BlobPart, type BlobSpan } from "./voiceTime";
 import type { Mods } from "./drag";
 import type { RollGeom } from "./geom";
 
@@ -18,6 +25,11 @@ export interface PlacedBlob {
   /** Song ticks, cut to the clip. */
   start: number;
   end: number;
+  /** The song tick at which its head is heard, not cut to the clip. */
+  head: number;
+  /** Where it would be heard with no warp (where it was sung), cut to the clip; the same as `start` and `end` for a blob that was not moved in time. */
+  sungStart: number;
+  sungEnd: number;
   /** The mean pitch as sung, with the clip's semitones and cents (a MIDI note number with its fraction). */
   sung: number;
   cents: number;
@@ -33,6 +45,16 @@ export interface VoiceLayout {
   lineTicks: Float64Array;
   lineNotes: Float32Array;
   lineBlobs: Int32Array;
+  /** Every blob of the take as file frames, in order (also those that are not heard in the clip or have no pitch): what a drag in time reckons with. */
+  spans: BlobSpan[];
+  /** The warp markers the voice is placed with. */
+  markers: readonly Marker[];
+  song: TempoMap;
+  /** The song tick at which what would sound at file frame `at` with no warp is heard, and the other way round. */
+  tickOf(at: number): number;
+  frameAt(tick: number): number;
+  /** The same voice placed with other markers (a drag in time that is held). */
+  placed(markers: readonly Marker[]): VoiceLayout;
 }
 
 /** The song tick at which file frame `frame` of the clip's take is heard (the other way round of `clipFrameAt`). */
@@ -43,22 +65,26 @@ export function clipTickAt(song: TempoMap, source: TempoMap | null, clip: ClipVi
   return source === null ? song.tickAt(song.secondsAt(zero) + seconds) : zero + source.tickAt(seconds);
 }
 
-/** The voice of `clip`'s shown take, placed in the song. */
-export function layoutVoice(voice: Voice, clip: ClipView, song: TempoMap): VoiceLayout {
+/** The voice of `clip`'s shown take, placed in the song by the take's warp markers (or by `markers`). */
+export function layoutVoice(voice: Voice, clip: ClipView, song: TempoMap, markers: readonly Marker[] = clip.audio!.warp): VoiceLayout {
   const audio = clip.audio!;
   const source = cachedSourceMap(audio.sourceTempo);
   const transpose = audio.stretch.semitones + audio.stretch.cents / 100;
-  const tickOf = (frame: number) => clipTickAt(song, source, clip, frame);
+  const tickAt = (at: number) => clipTickAt(song, source, clip, at);
+  const tickOf = markers.length === 0 ? tickAt : (frame: number) => tickAt(atOf(markers, frame));
 
   const blobs: PlacedBlob[] = [];
   /** For each placed blob, the frames it has in the file. */
   const frames: [number, number][] = [];
   for (const b of voice.blobs) {
     if (Number.isNaN(b.note)) continue;
-    const start = Math.max(clip.start, tickOf(b.from));
+    const head = tickOf(b.from);
+    const start = Math.max(clip.start, head);
     const end = Math.min(clip.end, tickOf(b.to));
     if (end <= start) continue;
-    blobs.push({ from: b.from, start, end, sung: b.note + transpose, cents: b.cents, flatten: b.flatten });
+    const sungStart = Math.max(clip.start, tickAt(b.from));
+    const sungEnd = Math.max(sungStart, Math.min(clip.end, tickAt(b.to)));
+    blobs.push({ from: b.from, start, end, head, sungStart, sungEnd, sung: b.note + transpose, cents: b.cents, flatten: b.flatten });
     frames.push([b.from, b.to]);
   }
 
@@ -75,13 +101,72 @@ export function layoutVoice(voice: Voice, clip: ClipView, song: TempoMap): Voice
     notes.push(voice.notes[i]! + transpose);
     owners.push(at < frames.length && frames[at]![0] <= frame ? at : -1);
   }
-  return { clip: clip.id, take: voice.take, blobs, lineTicks: Float64Array.from(ticks), lineNotes: Float32Array.from(notes), lineBlobs: Int32Array.from(owners) };
+  return {
+    clip: clip.id,
+    take: voice.take,
+    blobs,
+    lineTicks: Float64Array.from(ticks),
+    lineNotes: Float32Array.from(notes),
+    lineBlobs: Int32Array.from(owners),
+    spans: voice.blobs.map((b) => [b.from, b.to] as const),
+    markers,
+    song,
+    tickOf: tickAt,
+    frameAt: (tick) => clipFrameAt(song, source, { start: clip.start, takeOffset: clip.takeOffset, firstFrame: audio.firstFrame, sampleRate: audio.sampleRate }, tick),
+    placed: (other) => layoutVoice(voice, clip, song, other),
+  };
+}
+
+// ---- A drag in time (round 14 R4) ----
+
+/** What a drag in time does now: the markers the voice is drawn with, and how far the held edge went. */
+export interface TimeMove {
+  /** The blobs that are dragged, by their names. */
+  froms: ReadonlySet<number>;
+  part: BlobPart;
+  /** The blob that is held, and the tick its head (its end for `end`) is to be heard at: what `moveVoiceBlobs` takes. */
+  anchor: number;
+  tick: number;
+  /** Not tidied. */
+  markers: Marker[];
+  /** How far everything went, in frames of the file and in milliseconds; 0: nothing moves and nothing is sent. */
+  went: number;
+  ms: number;
+}
+
+/**
+ * The blobs `froms` of `layout` dragged by `part` so that the held edge of the blob `anchor` is heard at `tick`: Rust's
+ * `move_voice_blobs` with the same steps, so the blobs land where they are drawn. null where there is nothing to drag.
+ */
+export function timeMove(layout: VoiceLayout, froms: readonly number[], part: BlobPart, anchor: number, tick: number): TimeMove | null {
+  const chosen: number[] = [];
+  layout.spans.forEach((s, i) => {
+    if (froms.includes(s[0])) chosen.push(i);
+  });
+  const held = layout.spans.find((s) => s[0] === anchor);
+  if (!held || !froms.includes(anchor) || chosen.length !== froms.length || !Number.isFinite(tick)) return null;
+  const src = part === "end" ? held[1] : held[0];
+  const now = Math.max(0, roundAway(atOf(layout.markers, src)));
+  const shifted = blobsShifted(layout.markers, layout.spans, chosen, part, roundAway(layout.frameAt(tick)) - now);
+  if (!shifted) return null;
+  const ms = (layout.song.secondsAt(layout.tickOf(now + shifted.went)) - layout.song.secondsAt(layout.tickOf(now))) * 1000;
+  return { froms: new Set(froms), part, anchor, tick, markers: shifted.markers, went: shifted.went, ms };
+}
+
+/** Which part of `blob` a press at `x` (CSS px of the note area) holds: its head or its end within `edgePx` of it (a third of a short blob at most), else the whole. */
+export function partAt(blob: PlacedBlob, g: RollGeom, x: number, edgePx: number): BlobPart {
+  const x0 = (blob.start - g.scrollTick) * g.ppt;
+  const x1 = (blob.end - g.scrollTick) * g.ppt;
+  const edge = Math.min(edgePx, (x1 - x0) / 3);
+  return x - x0 < edge ? "head" : x1 - x < edge ? "end" : "whole";
 }
 
 const clampCents = (cents: number) => Math.min(FIX_CENTS_MAX, Math.max(-FIX_CENTS_MAX, cents));
 
 /** Rust's `f64::round`: a half goes away from 0 (`Math.round` takes it up); never −0. */
-const roundAway = (x: number) => Math.sign(x) * Math.round(Math.abs(x)) + 0;
+function roundAway(x: number): number {
+  return Math.sign(x) * Math.round(Math.abs(x)) + 0;
+}
 
 /** From pitch `heard` to the nearest key, in cents; the lower key when two are as near. The same steps as Rust's `cents_to_key`, so that a dragged blob lands where it was drawn. */
 export function centsToKey(heard: number): number {
@@ -169,8 +254,11 @@ interface Press {
 }
 
 export type VoiceDragState =
-  /** `only`: the blob that alone stays chosen when the press ends without a move. */
-  | { kind: "move"; press: Press; froms: number[]; change: DragFix | null; only: number | null }
+  /**
+   * `only`: the blob that alone stays chosen when the press ends without a move. `held`: the blob under the press and the
+   * part of it. `axis`: null until the press moved; then a drag up or down (`change`) or to the side (`time`).
+   */
+  | { kind: "move"; press: Press; froms: number[]; change: DragFix | null; only: number | null; held: number; part: BlobPart; axis: "pitch" | "time" | null; time: TimeMove | null }
   | { kind: "box"; press: Press; x: number; y: number; add: boolean; hits: number[] };
 
 export interface VoiceInput {
@@ -183,7 +271,12 @@ export interface VoiceInput {
   busy(): boolean;
   /** How far a press may move and still be a press (space.1, CSS px). */
   slopPx(): number;
-  send(command: Command): void;
+  /** How near an end of a blob a press holds that end (CSS px); without it only whole blobs are held. */
+  edgePx?(): number;
+  /** The line of the grid nearest to `tick`; without it a drag in time goes anywhere. */
+  snap?(tick: number): number;
+  /** `markers`: for a `moveVoiceBlobs`, what the voice is drawn with until the moved take is here. */
+  send(command: Command, markers?: readonly Marker[]): void;
 }
 
 export class VoiceDrag {
@@ -194,6 +287,12 @@ export class VoiceDrag {
   /** Whether a blob is under (x, y): the pointer shows that it can be moved. */
   over(x: number, y: number): boolean {
     return hitBlob(this.input.layout(), this.input.geom(), x, y) !== null;
+  }
+
+  /** The part of a blob under (x, y): the pointer shows which way it goes. null for no blob. */
+  partOver(x: number, y: number): BlobPart | null {
+    const hit = hitBlob(this.input.layout(), this.input.geom(), x, y);
+    return hit && partAt(hit, this.input.geom(), x, this.input.edgePx?.() ?? 0);
   }
 
   down(x: number, y: number, mods: Mods): void {
@@ -217,7 +316,8 @@ export class VoiceDrag {
       froms = [hit.from];
       this.input.select(froms);
     }
-    this.drag = this.input.busy() ? null : { kind: "move", press, froms, change: null, only };
+    const part = partAt(hit, this.input.geom(), x, this.input.edgePx?.() ?? 0);
+    this.drag = this.input.busy() ? null : { kind: "move", press, froms, change: null, only, held: hit.from, part, axis: null, time: null };
   }
 
   /** Returns whether the look changed. */
@@ -229,6 +329,20 @@ export class VoiceDrag {
       d.press.moved = true;
     }
     if (d.kind === "move") {
+      // An edge of a blob goes only to the side.
+      d.axis ??= d.part !== "whole" || Math.abs(x - d.press.x) > Math.abs(y - d.press.y) ? "time" : "pitch";
+      if (d.axis === "time") {
+        const layout = this.input.layout();
+        const blob = layout?.blobs.find((b) => b.from === d.held);
+        if (!layout || !blob) return false;
+        const g = this.input.geom();
+        const was = d.part === "end" ? layout.tickOf(atOf(layout.markers, layout.spans.find((s) => s[0] === d.held)![1])) : blob.head;
+        const free = was + (x - d.press.x) / g.ppt;
+        const time = timeMove(layout, d.froms, d.part, d.held, mods.shift || !this.input.snap ? free : this.input.snap(free));
+        if ((time?.went ?? 0) === (d.time?.went ?? 0)) return false;
+        d.time = time;
+        return true;
+      }
       const change = dragFix(y - d.press.y, this.input.geom().rowH, mods.shift);
       if (sameFix(change, d.change)) return false;
       d.change = change;
@@ -259,7 +373,15 @@ export class VoiceDrag {
       return null;
     }
     const layout = this.input.layout();
-    if (!d.change || !layout) return null;
+    if (!layout) return null;
+    if (d.axis === "time") {
+      const time = d.time;
+      if (!time || time.went === 0) return null;
+      const command: Command = { type: "moveVoiceBlobs", clip: layout.clip, take: layout.take, blobs: d.froms, part: time.part, anchor: time.anchor, tick: time.tick };
+      this.input.send(command, time.markers);
+      return command;
+    }
+    if (!d.change) return null;
     const command: Command = { type: "fixPitch", clip: layout.clip, take: layout.take, blobs: d.froms, change: d.change };
     this.input.send(command);
     return command;
@@ -275,7 +397,13 @@ export class VoiceDrag {
   /** The blobs that move now, and how. */
   moving(): VoiceMoving | null {
     const d = this.drag;
-    return d && d.kind === "move" && d.press.moved ? { froms: new Set(d.froms), change: d.change } : null;
+    return d && d.kind === "move" && d.press.moved && d.axis === "pitch" ? { froms: new Set(d.froms), change: d.change } : null;
+  }
+
+  /** The drag in time that is held; null for none, and while it is back where it began. */
+  timing(): TimeMove | null {
+    const d = this.drag;
+    return d && d.kind === "move" && d.press.moved && d.axis === "time" && d.time && d.time.went !== 0 ? d.time : null;
   }
 
   /** The box being drawn (CSS px of the note area). */

@@ -98,6 +98,7 @@ pub fn bounce_track(
                     source: source.clone(),
                     sync: None,
                     fixes: Vec::new(),
+                    warp: Vec::new(),
                 }),
                 offset: 0,
             }],
@@ -108,6 +109,7 @@ pub fn bounce_track(
         },
         active: 0,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     });
     let mut automation = Vec::new();
     for lane in source_track.automation.iter() {
@@ -121,6 +123,8 @@ pub fn bounce_track(
     let clip_id = clip.id;
     let at = ti + 1;
     let new_track = Track {
+        output: source_track.output,
+        sends_pre: source_track.sends_pre,
         id: track,
         name,
         color: TrackColor::for_index(at),

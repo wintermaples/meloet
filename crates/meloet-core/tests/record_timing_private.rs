@@ -266,3 +266,88 @@ fn every_quantum(keep: bool) {
         );
     }
 }
+
+/// 96 bpm: 3.072 ticks a millisecond; one block of 64 frames at 48 kHz is 4.096 ticks.
+const BLOCK: f64 = 4.096;
+
+/// Each key as (where it landed, where the listener was by the readings just before and just
+/// after its press, by the reading 0.4 beat later), in ticks from the beat it was planned on.
+fn judged(keys: &[(f64, [f64; 2], f64)]) -> Outcome {
+    const TICKS_PER_S: f64 = 3072.0;
+    let presses: Vec<record_timing::Press> = (keys.iter().enumerate())
+        .map(|(i, &(landed, around, later))| {
+            let beat = (i as u64 + 4) * Q;
+            let at = |ticks: f64| (beat as f64 + ticks, (beat as f64 + ticks) / TICKS_PER_S);
+            let recorded = (beat as f64 + landed).round();
+            record_timing::Press {
+                beat,
+                expected_tick: beat as f64,
+                beat_s: beat as f64 / TICKS_PER_S,
+                expected_s: beat as f64 / TICKS_PER_S,
+                recorded_s: Some(recorded / TICKS_PER_S),
+                ticks_per_ms: TICKS_PER_S / 1000.0,
+                planned_at_send: beat as f64,
+                target_us: 0.0,
+                send_late_us: 0.0,
+                send_took_us: 0.0,
+                heard_around_send: around.map(at),
+                heard_later: at(later).0,
+                recorded_tick: Some(recorded as u64),
+            }
+        })
+        .collect();
+    Outcome {
+        run: Run {
+            label: "judged".into(),
+            bpm: Some(96.0),
+            beats: presses.len() as u32,
+            late_ms: 0.0,
+        },
+        actual_frames: Some(64),
+        latency_ms: None,
+        notes_in_take: presses.len(),
+        presses,
+    }
+}
+
+#[test]
+fn a_key_is_judged_on_the_map_of_its_press() {
+    record_timing::check(&judged(&[
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        // The map moved after the press: the later reading is a block early.
+        (0.2, [0.0, 0.0], -BLOCK),
+        // It moved between the plan and the press.
+        (-BLOCK, [-BLOCK, -BLOCK], -BLOCK),
+        // It moved between the two readings around the press: either side may hold.
+        (-BLOCK, [0.0, -BLOCK], -BLOCK),
+        (0.0, [0.0, -BLOCK], -BLOCK),
+    ]));
+}
+
+#[test]
+#[should_panic(expected = "ticks off")]
+fn a_key_a_block_late_with_no_move_is_off() {
+    record_timing::check(&judged(&[
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (BLOCK, [0.0, 0.0], 0.0),
+    ]));
+}
+
+#[test]
+#[should_panic(expected = "ticks off")]
+fn a_move_around_the_press_does_not_excuse_the_other_way() {
+    record_timing::check(&judged(&[
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (0.0, [0.0, 0.0], 0.0),
+        (BLOCK, [0.0, -BLOCK], -BLOCK),
+    ]));
+}

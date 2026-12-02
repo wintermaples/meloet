@@ -4,6 +4,7 @@ mod clock;
 mod core_handle;
 #[cfg(feature = "dev-hooks")]
 mod devhooks;
+mod frame;
 mod logind;
 #[cfg(target_os = "linux")]
 mod mcp;
@@ -384,6 +385,9 @@ fn shell_request(
             (pcwindow::Pick::SettingsExport { name }, folder)
         }
         ShellRequest::PickSettingsImport { folder } => (pcwindow::Pick::SettingsImport, folder),
+        ShellRequest::PickMidi { folder } => (pcwindow::Pick::Midi, folder),
+        ShellRequest::PickMaterialFolder { folder } => (pcwindow::Pick::MaterialFolder, folder),
+        ShellRequest::PickSfz { folder } => (pcwindow::Pick::Sfz, folder),
     };
     let answer = {
         let (core, pick) = (core.clone(), pick.clone());
@@ -407,6 +411,9 @@ fn shell_request(
                     pcwindow::Pick::Reference => core.reference_picked(path),
                     pcwindow::Pick::SettingsExport { .. } => core.settings_export_picked(path),
                     pcwindow::Pick::SettingsImport => core.settings_import_picked(path),
+                    pcwindow::Pick::Midi => core.midi_picked(path),
+                    pcwindow::Pick::MaterialFolder => core.material_folder_picked(path),
+                    pcwindow::Pick::Sfz => core.sfz_picked(path),
                     pcwindow::Pick::Audio { .. } => {}
                 }
             }
@@ -557,11 +564,19 @@ fn main() {
             takes::lane,
             takes::history_rows,
             takes::live_notes,
-            takes::plugin_params
+            takes::plugin_params,
+            frame::window_watch,
+            frame::window_minimize,
+            frame::window_toggle_maximize,
+            frame::window_close,
+            frame::window_quit,
+            frame::window_set_title,
+            frame::window_start_move
         ])
         .setup(move |app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = main_window.set(window.clone());
+                frame::follow(&window);
                 follow_scale(&window_side, window.clone());
                 follow_screen(&window_side, &window);
                 #[cfg(feature = "dev-hooks")]

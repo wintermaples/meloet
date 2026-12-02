@@ -18,7 +18,8 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    MAX_MEASURE_S, Tools, closing, db, done, failed, levels_value, refusal_text, shown_db,
+    MAX_MEASURE_S, MAX_TRACKS, Tools, closing, db, done, failed, levels_value, refusal_text,
+    shown_db,
 };
 use crate::MAX_BAR;
 use crate::song::at;
@@ -59,12 +60,12 @@ pub struct AnalyzeArgs {
     /// Tracks (numbers from 1 or ids like "id:7") to analyse, each alone; the mix then holds
     /// only these. Leave out for every track.
     #[serde(default)]
-    #[schemars(length(min = 1, max = 64))]
+    #[schemars(length(min = 1, max = MAX_TRACKS))]
     pub tracks: Option<Vec<TrackRef>>,
     /// Tracks (numbers or ids) to analyse each alone while the mix stays every track, mutes
     /// as in the song. Not together with `tracks`.
     #[serde(default)]
-    #[schemars(length(min = 1, max = 64))]
+    #[schemars(length(min = 1, max = MAX_TRACKS))]
     pub alone: Option<Vec<TrackRef>>,
     /// Analyse each track alone as if it were not muted; the mix keeps the song's mutes.
     #[serde(default)]
@@ -121,9 +122,9 @@ pub(super) fn measure_ask(
         return Err(failed(format!("give 1 <= from_bar <= to_bar <= {MAX_BAR}")));
     }
     for (name, list) in [("tracks", tracks), ("alone", alone)] {
-        if list.is_some_and(|t| t.is_empty() || t.len() > 64) {
+        if list.is_some_and(|t| t.is_empty() || t.len() > MAX_TRACKS) {
             return Err(failed(format!(
-                "give 1 to 64 track numbers in `{name}`, or leave it out"
+                "give 1 to {MAX_TRACKS} track numbers in `{name}`, or leave it out"
             )));
         }
     }

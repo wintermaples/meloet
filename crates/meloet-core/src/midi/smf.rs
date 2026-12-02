@@ -36,6 +36,8 @@ pub struct SmfTrack {
     pub tempos: Vec<(u64, u32)>,
     /// Tick, numerator, and the denominator as a power of two.
     pub meters: Vec<(u64, u8, u8)>,
+    /// Program changes: tick, channel (0 to 15) and program (0 to 127).
+    pub programs: Vec<(u64, u8, u8)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,6 +202,7 @@ fn read_track(r: &mut Reader) -> Result<SmfTrack, SmfError> {
                 let channel = status & 0x0F;
                 let sounding = &mut open[usize::from(channel) * 128 + usize::from(a)];
                 match status & 0xF0 {
+                    0xC0 => track.programs.push((tick, channel, a)),
                     0x90 if b > 0 => sounding.push((tick, b)),
                     0x80 | 0x90 if !sounding.is_empty() => {
                         let (start, velocity) = sounding.remove(0);
@@ -384,6 +387,11 @@ fn name_event(name: &str) -> Vec<u8> {
 }
 
 pub fn write(file: &OutFile) -> Vec<u8> {
+    write_marked(file, &[])
+}
+
+/// [`write`] with markers in the first track: tick and name, in order of tick (round 14 X4).
+pub fn write_marked(file: &OutFile, markers: &[(u64, String)]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend(b"MThd");
     out.extend(6u32.to_be_bytes());
@@ -405,6 +413,11 @@ pub fn write(file: &OutFile) -> Vec<u8> {
         let mut bytes = Vec::new();
         put_meta(&mut bytes, 0x51, &us[1..]);
         events.push((tick, bytes));
+    }
+    for (tick, name) in markers {
+        let mut bytes = Vec::new();
+        put_meta(&mut bytes, 0x06, name.as_bytes());
+        events.push((*tick, bytes));
     }
     events.sort_by_key(|(tick, _)| *tick);
     put_track(&mut out, &events, file.length);
@@ -504,6 +517,7 @@ mod tests {
                 length: 384,
                 tempos: vec![(0, 500_000)],
                 meters: vec![(0, 3, 2)],
+                programs: vec![(0, 0, 5)],
             }]
         );
     }

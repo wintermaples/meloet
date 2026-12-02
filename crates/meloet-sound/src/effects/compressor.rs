@@ -33,7 +33,7 @@ pub fn static_gain_db(level_db: f32, threshold_db: f32, ratio: f32) -> f32 {
 }
 
 #[inline]
-fn reduction(level_db: f32, threshold_db: f32, slope: f32) -> f32 {
+pub(super) fn reduction(level_db: f32, threshold_db: f32, slope: f32) -> f32 {
     let over = level_db - threshold_db;
     if 2.0 * over < -KNEE_DB {
         0.0
@@ -130,6 +130,16 @@ impl Effect for Compressor {
 
     fn reduction_db(&self) -> f32 {
         self.reduction_db.max(0.0)
+    }
+
+    fn resting(&self) -> bool {
+        let floor_db = FLOOR.ln() / LN10_OVER_20;
+        !self.fresh
+            && self.reduction_db == 0.0
+            && !self.threshold.active()
+            && !self.slope.active()
+            && !self.makeup_db.active()
+            && reduction(floor_db, self.threshold.get(), self.slope.get()) == 0.0
     }
 }
 

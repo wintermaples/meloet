@@ -345,15 +345,14 @@ fn not_while_recording_nor_while_another_job_runs() {
 }
 
 #[test]
-fn a_track_with_no_clip_and_a_song_of_64_tracks_say_so() {
+fn a_track_with_no_clip_and_a_full_song_say_so() {
     let mut m = ready();
     assert!(asked(&cmd(&mut m, Command::BounceTrack { track: 1 })).is_none());
     assert_eq!(status(&m), Some(StatusMessage::NothingToBounce));
 
+    crate::play::tests::open_song(&mut m, crate::play::tests::song_of(MAX_TRACKS));
     cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
-    while tracks(&m).len() < MAX_TRACKS {
-        cmd(&mut m, Command::AddVocalTrack);
-    }
+    assert_eq!(tracks(&m).len(), MAX_TRACKS);
     assert!(asked(&cmd(&mut m, Command::BounceTrack { track: 1 })).is_none());
     assert_eq!(status(&m), Some(StatusMessage::TooManyTracks));
 }

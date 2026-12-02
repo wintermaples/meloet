@@ -18,6 +18,8 @@
   import type { CursorKind, Mods } from "./drag";
   import * as G from "./geom";
   import { paintLane, paintLaneLive, type LanePicture } from "./paint";
+  import { pedalMarks } from "./pedal";
+  import { pedalFix } from "./pedalFix.svelte";
   import { ccLanes, dragReading, onDragCancel, prView, type LaneTag } from "./view.svelte";
 
   interface Props {
@@ -66,6 +68,12 @@
   const fold = (tag: LaneTag) => (ccLanes.open = ccLanes.open.filter((x) => x !== tag));
 
   const selectedRanges = $derived(take && pr.take === take.take.id ? pr.selectedControls : []);
+
+  // Round 14 O2: while 「ペダルのにごり取り」 is open, a frame on the sustain lane over each spot it lists.
+  let sustainW = $state(0);
+  const marks = $derived(
+    pedalFix.open && take && pr.take === take.take.id ? pedalMarks(pr.pedal, pedalFix.strength, new Set(pedalFix.excluded), g, sustainW) : [],
+  );
   const selFlags = $derived(take ? G.selectionFlags(take.take.controlTicks.length, selectedRanges) : null);
 
   // ---- Mouse ----
@@ -348,6 +356,13 @@
       onpointerleave={leave}
       use:laneSlot={tag}
     >
+      {#if tag === "sustain"}
+        <div class="marks" bind:clientWidth={sustainW}>
+          {#each marks as m (m.at)}
+            <div class="pedal-mark" class:only={!m.fix} style:left="{m.left}px" style:width="{m.width}px" data-test="pedal-mark"></div>
+          {/each}
+        </div>
+      {/if}
       {#if boxFrame && boxFrame.tag === tag}
         <div class="box-frame" style:left="{boxFrame.x}px" style:top="{boxFrame.y}px" style:width="{boxFrame.w}px" style:height="{boxFrame.h}px"></div>
       {/if}
@@ -388,6 +403,22 @@
     border: var(--line-hair) solid var(--color-accent-ink);
     pointer-events: none;
     z-index: 2;
+  }
+  .marks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pedal-mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border: var(--line-hair) solid var(--color-accent-ink);
+    z-index: 1;
+  }
+  .pedal-mark.only {
+    border-color: var(--color-gray-8);
   }
   .live {
     position: absolute;

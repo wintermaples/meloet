@@ -6,8 +6,13 @@ import { MAX_FOLDERS } from "../bridge/types";
 import { songBusy } from "../keys/attach";
 import { t } from "../text";
 import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
+import { trackDrums } from "./pianoroll/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
+import { armCommand, keysInRows } from "./keysIn";
+import { clashMenuRow } from "./arrange/clash";
 import { startRename } from "./tracks.svelte";
+import { openTemplateBox } from "./templates/templates.svelte";
+import { aiPointMenuRow } from "./aiPoint/aiPoint.svelte";
 
 export const TRACK_COLORS = [1, 2, 3, 4, 5] as const;
 
@@ -69,6 +74,8 @@ export function trackContextMenu(
   const groupable =
     !songBusy(state) && folders.length < MAX_FOLDERS && chosen.length > 0 && !chosen.some((id) => folders.some((f) => f.tracks.includes(id)));
   const open = (): void => send({ type: "openPianoRoll", track: track.id });
+  const following = state.timeline.chords.followers.includes(track.id);
+  const grooveParent = state.pianoRoll.grooves.parent === track.id;
   // Mute is taken while recording and during count-in too (A-14).
   return [
     ...(track.kind.kind === "keys"
@@ -82,7 +89,9 @@ export function trackContextMenu(
     track.kind.kind === "vocal"
       ? // The ● of a vocal track is set and cleared on its own, even when not selected (spec 3 (24-C)). Selecting sets it.
         { kind: "row", label: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
-      : { kind: "row", label: "menu.arm", usable: true, run: () => send({ type: "selectTrack", track: track.id, fromArm: true }), checked: selected },
+      : { kind: "row", label: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
+    // Round 14 R1: keys tracks only.
+    ...keysInRows(track, state.keyboards.list, songBusy(state), send),
     { kind: "separator" },
     // Vocal tracks only: put a sound file at the playhead on that track (spec 3 (29-A)).
     ...(track.kind.kind === "vocal"
@@ -91,7 +100,7 @@ export function trackContextMenu(
           { kind: "separator" },
         ] satisfies MenuEntry[])
       : ([
-          // A7: in the same place, keys tracks only. A track with no clip, another job running or 64 tracks: core says so
+          // A7: in the same place, keys tracks only. A track with no clip, another job running or 1024 tracks: core says so
           // on the status line.
           { kind: "row", label: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
           { kind: "separator" },
@@ -99,12 +108,43 @@ export function trackContextMenu(
           ...pluginKeepRows(track, at),
         ] satisfies MenuEntry[])),
     rows.rename,
-    // A3: only here, with no key. At 64 tracks core says so on the status line.
+    // A3: only here, with no key. At 1024 tracks core says so on the status line.
     { kind: "row", label: "menu.duplicateTrack", usable: !songBusy(state), run: () => send({ type: "duplicateTrack", track: track.id }) },
     rows.color,
     rows.up,
     rows.down,
     { kind: "row", label: "menu.groupTracks", usable: groupable, run: () => send({ type: "groupTracks", tracks: [...chosen] }) },
+    // Round 14 E7: one step; keys tracks that are not drums.
+    ...(track.kind.kind === "keys" && !trackDrums(track)
+      ? ([
+          {
+            kind: "row",
+            label: "menu.followChords",
+            usable: !songBusy(state),
+            checked: following,
+            run: () => send({ type: "setFollowChords", track: track.id, on: !following }),
+          },
+        ] satisfies MenuEntry[])
+      : []),
+    // Round 14 F3: no step, so usable while recording too. The box opens where the menu was opened.
+    {
+      kind: "row",
+      label: "menu.keepTemplate",
+      usable: true,
+      run: () => openTemplateBox({ kind: "track", track: track.id }, track.name, at ?? { x: 0, y: 0 }),
+    },
+    // Round 14 E1: one track of the song; one step.
+    {
+      kind: "row",
+      label: "menu.grooveParent",
+      usable: !songBusy(state),
+      checked: grooveParent,
+      run: () => send({ type: "setGrooveParent", track: grooveParent ? null : track.id }),
+    },
+    // Round 14 M12.
+    clashMenuRow(state.clash, track, songBusy(state), send),
+    // Round 14 AI4: this track becomes the selected one first, so that core reads it.
+    aiPointMenuRow(state, at ?? { x: 0, y: 0 }, send, state.song.playTarget === track.id ? null : { type: "selectTrack", track: track.id, fromArm: false }),
     { kind: "separator" },
     rows.remove,
   ];

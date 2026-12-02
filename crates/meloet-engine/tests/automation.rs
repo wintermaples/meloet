@@ -7,12 +7,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 use meloet_engine::{
-    AutoLane, BlockTiming, Effect, EffectContext, Engine, EngineCommand, EngineConfig, EngineParts,
-    Instrument, InstrumentEvent, MIX_STEP, MixStrip, PLUGIN_POINTS, RAMP_S, Sequence,
-    SequenceEvent, place_at,
+    AutoLane, AutoSet, BlockTiming, EFFECT_STEP, Effect, EffectContext, Engine, EngineCommand,
+    EngineConfig, EngineParts, Instrument, InstrumentEvent, MIX_STEP, MixStrip, PLUGIN_POINTS,
+    RAMP_S, Sequence, SequenceEvent, curved_place_at, place_at,
 };
 use meloet_model::effects::EffectKind;
-use meloet_model::{AutoTarget, Bus, Gain, InsertId};
+use meloet_model::{AutoTarget, Bus, Curve, CurveKind, Gain, InsertId};
 use rtrb::{Consumer, Producer, RingBuffer};
 
 const RATE: usize = 48_000;
@@ -247,6 +247,7 @@ fn lane(target: AutoTarget, step: bool, points: &[(u64, f32)]) -> AutoLane {
         target,
         step,
         points: points.to_vec(),
+        curves: Vec::new(),
         slot: 0,
         effect: None,
     }
@@ -260,6 +261,7 @@ fn insert(slot: usize, param: u32, effect: Option<EffectKind>, points: &[(u64, f
         },
         step: false,
         points: points.to_vec(),
+        curves: Vec::new(),
         slot,
         effect,
     }
@@ -841,6 +843,15 @@ fn automation_allocates_nothing_on_the_audio_thread() {
             l.slot = 1;
             lanes.push(l);
         }
+        // Every other line bent, one way or the other.
+        for l in lanes.iter_mut().filter(|l| !l.step) {
+            let curve = |i: usize| match i % 4 {
+                0 => Curve::new(CurveKind::Bend, 0.7),
+                2 => Curve::new(CurveKind::S, -0.6),
+                _ => Curve::LINE,
+            };
+            l.curves = (0..l.points.len()).map(curve).collect();
+        }
         lanes
     };
     for track in 0..8 {
@@ -890,4 +901,139 @@ fn automation_allocates_nothing_on_the_audio_thread() {
     rig.send(EngineCommand::Stop { t_us: 0 });
     rig.run(BLOCK * 4);
     assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+// ---- curves (docs/architecture.md 27-4) ----
+
+const CURVED: [(u64, f32); 4] = [(0, 0.8), (1000, 0.4), (2000, 0.95), (3000, 0.1)];
+
+fn curves() -> Vec<Curve> {
+    vec![
+        Curve::new(CurveKind::Bend, 0.7),
+        Curve::new(CurveKind::S, -0.5),
+        Curve::new(CurveKind::S, 0.6),
+        Curve::LINE,
+    ]
+}
+
+/// The engine's line and the song's are one: the screen draws the song's.
+#[test]
+fn a_curve_is_the_line_the_song_has() {
+    let points: Vec<meloet_model::AutoPoint> = (CURVED.iter().zip(curves()))
+        .map(|(&(tick, value), curve)| meloet_model::AutoPoint { tick, value, curve })
+        .collect();
+    let song = meloet_model::Lane {
+        id: meloet_model::LaneId(1),
+        target: AutoTarget::Volume,
+        step: false,
+        points: points.into(),
+        resting: false,
+    };
+    for tick in 0..=3100 {
+        let (a, b) = (
+            curved_place_at(&CURVED, &curves(), false, tick as f64),
+            song.value_at(tick).unwrap(),
+        );
+        assert!((a - b).abs() < 1e-6, "tick {tick}: {a} {b}");
+    }
+    // A slow start is below the straight line, and a lane of steps has no curves.
+    assert!(curved_place_at(&CURVED, &curves(), false, 500.0) > 0.6);
+    assert_eq!(curved_place_at(&CURVED, &curves(), true, 500.0), 0.8);
+    // Curves that are not one for a point are not looked at.
+    let mut short = lane(AutoTarget::Volume, false, &CURVED);
+    short.curves = curves()[..2].to_vec();
+    let set = AutoSet::new(vec![short]);
+    assert!(set.lanes().all(|l| l.curves.is_empty()));
+}
+
+/// As `the_fader_follows_its_line_frame_by_frame`, the line bent: right on the curve at the
+/// end of every step of 32 frames, the track's fader and the master's.
+#[test]
+fn the_fader_follows_a_curved_line_frame_by_frame() {
+    let frames = 3200 * PER_TICK;
+    let place = |f: usize| curved_place_at(&CURVED, &curves(), false, f as f64 / PER_TICK as f64);
+    let want = |f: usize| 0.25 * Gain::from_position(place(f)).linear();
+    for (block, master) in [(64, false), (1000, false), (256, true)] {
+        let mut rig = Rig::new();
+        rig.instrument(0, Box::new(Dc(0.25)));
+        let mut l = lane(AutoTarget::Volume, false, &CURVED);
+        l.curves = curves();
+        if master {
+            rig.master_lanes(vec![l]);
+        } else {
+            rig.lanes(0, vec![l]);
+        }
+        rig.send(EngineCommand::Play { from: 0 });
+        let (out, _) = rig.run_in(frames, block);
+        let mut starts: Vec<usize> = (0..frames).step_by(block).collect();
+        starts.extend((0..frames).step_by(24_000));
+        starts.sort();
+        starts.dedup();
+        starts.push(frames);
+        let (mut before, mut worst, mut far) = (0.25f32, 0.0f32, 0.0f32);
+        for stretch in starts.windows(2) {
+            for step in (stretch[0]..stretch[1]).step_by(MIX_STEP) {
+                let end = (step + MIX_STEP).min(stretch[1]);
+                let target = want(end - 1);
+                for (f, x) in out.iter().enumerate().take(end).skip(step) {
+                    let line =
+                        before + (target - before) * (f + 1 - step) as f32 / (end - step) as f32;
+                    worst = worst.max((x - line).abs() / line);
+                    far = far.max((x - want(f)).abs() / want(f));
+                }
+                before = target;
+            }
+        }
+        assert!(worst < 2e-5, "block {block}, master {master}: {worst}");
+        assert!(far < 0.007, "block {block}, master {master}: {far}");
+    }
+}
+
+/// Along a curve a plugin gets a point every 64 frames of a stretch, each on the curve;
+/// along a straight line only the last frame of the stretch, as before.
+#[test]
+fn a_plugin_gets_a_curve_every_sixty_four_frames() {
+    let mut rig = Rig::new();
+    rig.instrument(0, Box::new(Dc(0.25)));
+    let mut rx = tape(&mut rig, 0);
+    let points = [(0, 0.0), (100, 1.0), (200, 0.5), (300, 0.5)];
+    let curves = vec![
+        Curve::new(CurveKind::Bend, 0.8),
+        Curve::LINE,
+        Curve::new(CurveKind::S, 0.8),
+        Curve::LINE,
+    ];
+    let mut l = insert(0, 7, None, &points);
+    l.curves = curves.clone();
+    rig.lanes(0, vec![l]);
+    rig.run(BLOCK);
+    while rx.pop().is_ok() {}
+    rig.send(EngineCommand::Play { from: 0 });
+    rig.run(320 * PER_TICK);
+    let tape: Vec<(u64, u32, f32)> = std::iter::from_fn(|| rx.pop().ok()).collect();
+    let sent: Vec<(u64, f32)> = (tape.iter())
+        .filter(|p| p.1 == 7)
+        .map(|p| (p.0 - BLOCK as u64, p.2))
+        .collect();
+    for &(frame, value) in &sent {
+        let want = curved_place_at(&points, &curves, false, frame as f64 / PER_TICK as f64);
+        assert!((value - want).abs() < 1e-6, "frame {frame}: {value} {want}");
+    }
+    let end = 100 * PER_TICK as u64;
+    let on_curve: Vec<u64> = (sent.iter().map(|p| p.0).filter(|&f| f < end)).collect();
+    assert!(
+        on_curve
+            .windows(2)
+            .all(|w| w[1] - w[0] <= EFFECT_STEP as u64)
+    );
+    assert!(
+        on_curve.len() as u64 >= end / EFFECT_STEP as u64,
+        "{}",
+        on_curve.len()
+    );
+    // The straight line from 100 to 200: the bend at its head and one point a stretch.
+    let straight = (sent.iter()).filter(|p| p.0 > end && p.0 < 2 * end).count();
+    assert!(straight <= (end as usize).div_ceil(BLOCK) + 1, "{straight}");
+    // A flat line, whatever its curve says, sends nothing.
+    assert_eq!(sent.iter().filter(|p| p.0 > 2 * end).count(), 0);
 }

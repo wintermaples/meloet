@@ -192,7 +192,25 @@ fn decode_all(paths: &[PathBuf], threads: usize) -> Result<Vec<SampleData>, Load
     all.into_iter().map(|(_, decoded)| decoded).collect()
 }
 
+/// A file decoded whole, for `crate::sfz`: (frames a second, channels, the values
+/// interleaved). A file of more than `max_values` values is an error, found before or while
+/// decoding.
+pub(crate) fn decode_file(
+    path: &Path,
+    max_values: usize,
+) -> Result<(f32, usize, Vec<i16>), LoadError> {
+    let d = decode_at_most(path, max_values)?;
+    Ok((d.rate, d.channels, d.data))
+}
+
+/// What [`decode_file`] says of a file over its limit.
+pub(crate) const TOO_LONG: &str = "too long";
+
 fn decode(path: &Path) -> Result<SampleData, LoadError> {
+    decode_at_most(path, usize::MAX)
+}
+
+fn decode_at_most(path: &Path, max_values: usize) -> Result<SampleData, LoadError> {
     let fail = |what: &str, e: &dyn fmt::Display| LoadError::new(path, format!("{what}: {e}"));
     let file = File::open(path).map_err(|e| LoadError::new(path, e))?;
     let stream = MediaSourceStream::new(Box::new(file), Default::default());
@@ -232,10 +250,16 @@ fn decode(path: &Path) -> Result<SampleData, LoadError> {
                 return Err(LoadError::new(path, what));
             }
             if let Some(frames) = expected_frames {
+                if (frames as usize).saturating_mul(channels) > max_values {
+                    return Err(LoadError::new(path, TOO_LONG));
+                }
                 data.reserve_exact(frames as usize * channels);
             }
         }
         let at = data.len();
+        if at + buffer.samples_interleaved() > max_values {
+            return Err(LoadError::new(path, TOO_LONG));
+        }
         data.resize(at + buffer.samples_interleaved(), 0);
         buffer.copy_to_slice_interleaved(&mut data[at..]);
     }

@@ -101,7 +101,8 @@ fn the_engine_starts_with_the_mixer_of_the_new_song() {
         [
             EngineOp::Sends {
                 seat: 0,
-                sends: [db(-15.0), Gain::SILENT]
+                sends: meloet_model::mixer::sends_ab(db(-15.0), Gain::SILENT),
+                pre: Default::default(),
             },
             insert(StripSeat::Return(Bus::A), 1, ModelEffect::Reverb),
             insert(StripSeat::Return(Bus::B), 2, ModelEffect::Delay),
@@ -158,11 +159,12 @@ fn a_drag_is_heard_at_every_move_and_only_on_its_strip() {
         ops,
         [EngineOp::Sends {
             seat: 1,
-            sends: [Gain::SILENT, db(-20.0)]
+            sends: meloet_model::mixer::sends_ab(Gain::SILENT, db(-20.0)),
+            pre: Default::default(),
         }]
     );
     go(m, e, send(None, true));
-    assert_eq!(e.strip(m, S2).sends, [Gain::SILENT; 2]);
+    assert_eq!(e.strip(m, S2).sends, meloet_model::NO_SENDS);
     go(m, e, pan(100, false));
     go(m, e, Command::Undo);
     assert_eq!(e.strip(m, S2).pan, Pan::CENTER, "undo ends the preview too");
@@ -313,10 +315,11 @@ fn an_auditioned_instrument_sends_as_its_track_will() {
     let ops = go(m, e, select(InstrumentKind::StudioKit));
     assert!(ops.contains(&EngineOp::Sends {
         seat: AUDITION_SEAT,
-        sends: [db(-24.0), Gain::SILENT]
+        sends: meloet_model::mixer::sends_ab(db(-24.0), Gain::SILENT),
+        pre: Default::default(),
     }));
     go(m, e, select(InstrumentKind::FingerBass));
-    assert_eq!(e.audition_strip().sends, [Gain::SILENT; 2]);
+    assert_eq!(e.audition_strip().sends, meloet_model::NO_SENDS);
     go(m, e, select(InstrumentKind::WarmPad));
 
     // Enter: the new seat has its sends before the instrument moves onto it.
@@ -324,7 +327,8 @@ fn an_auditioned_instrument_sends_as_its_track_will() {
     let sends = ops.iter().position(|op| {
         *op == EngineOp::Sends {
             seat: 3,
-            sends: [db(-15.0), Gain::SILENT],
+            sends: meloet_model::mixer::sends_ab(db(-15.0), Gain::SILENT),
+            pre: Default::default(),
         }
     });
     let moved = ops.iter().position(|op| {
@@ -334,7 +338,7 @@ fn an_auditioned_instrument_sends_as_its_track_will() {
         }
     });
     assert!(sends.is_some() && sends < moved, "{ops:?}");
-    assert_eq!(e.audition_strip().sends, [Gain::SILENT; 2]);
+    assert_eq!(e.audition_strip().sends, meloet_model::NO_SENDS);
 
     // Esc on a row: the audition seat is emptied, and its strip with it.
     go(m, e, select(InstrumentKind::Organ));
@@ -467,7 +471,9 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
         slot: 2,
         insert: Some(reverb)
     }));
-    let ops = go(m, e, Command::Undo);
+    let mut ops = go(m, e, Command::Undo);
+    // The EQ back in the slot the panel shows has its sound watched again (round 14 M5).
+    ops.retain(|op| !matches!(op, EngineOp::WatchSlot { .. }));
     assert_eq!(ops.len(), 2, "{ops:?}");
     assert!(ops.contains(&bypass(2, true)));
     assert_eq!(e.effects_made, made + 2);

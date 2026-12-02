@@ -2,10 +2,11 @@
 //! the song out as one. The files are read and written here, on the blocking pool; the
 //! core only gets the notes, as one step.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::Path;
 
 use meloet_core::ai::{AiAsk, AiNote, AiPlace, AiRefusal, AiSong};
+use meloet_core::midi::import::{self, read_path as read_file};
 use meloet_core::midi::smf::{self, OutFile, Smf, SmfNote, SmfTrack};
 use meloet_core::midi::{self, midi_file};
 use meloet_model::{ClipId, TICKS_PER_QUARTER, TempoMap};
@@ -17,14 +18,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::notes::notes_line;
-use super::{Tools, at_or_tick, closing, done, failed, path_ok, refusal_text};
+use super::{MAX_TRACKS, Tools, at_or_tick, closing, done, failed, path_ok, refusal_text};
 use crate::song::{self, Place};
 use crate::trackref::{TrackRef, id_text};
 
-/// The largest MIDI file read.
-const MAX_FILE: u64 = 8 << 20;
 /// Notes one import_midi brings in (one step).
-pub const MAX_IMPORT_NOTES: usize = 50_000;
+pub const MAX_IMPORT_NOTES: usize = import::MAX_IMPORT_NOTES;
 /// Tempo and meter events of a file listed in an answer.
 const MAX_LISTED: usize = 32;
 
@@ -79,7 +78,7 @@ pub struct ExportMidiArgs {
     pub to: Option<Place>,
     /// Keys tracks (numbers from 1, or ids) of the range to write. Default: every keys track.
     #[serde(default)]
-    #[schemars(length(min = 1, max = 64))]
+    #[schemars(length(min = 1, max = MAX_TRACKS))]
     pub tracks: Option<Vec<TrackRef>>,
     /// The file to write (.mid), an absolute path in a folder that is there. Leave out to
     /// get a file in the private temporary folder (deleted after an hour).
@@ -92,31 +91,6 @@ pub struct ExportMidiArgs {
     /// 480, 960 or 1920 (default: 1920, meloet's own ticks, so no note moves).
     #[serde(default)]
     pub ticks_per_quarter: Option<u32>,
-}
-
-fn read_file(path: &Path) -> Result<Smf, String> {
-    let cannot = |e: &dyn std::fmt::Display| format!("{} cannot be read ({e})", path.display());
-    let meta = std::fs::metadata(path).map_err(|e| cannot(&e))?;
-    if !meta.is_file() {
-        return Err(format!("{} is not a file", path.display()));
-    }
-    let too_large = || {
-        format!(
-            "{} is larger than {} MiB; that is no MIDI file meloet reads",
-            path.display(),
-            MAX_FILE >> 20
-        )
-    };
-    if meta.len() > MAX_FILE {
-        return Err(too_large());
-    }
-    let mut bytes = Vec::new();
-    let file = std::fs::File::open(path).map_err(|e| cannot(&e))?;
-    (file.take(MAX_FILE + 1).read_to_end(&mut bytes)).map_err(|e| cannot(&e))?;
-    if bytes.len() as u64 > MAX_FILE {
-        return Err(too_large());
-    }
-    smf::read(&bytes).map_err(|e| format!("{} cannot be read: {e}", path.display()))
 }
 
 fn bpm_of(us_per_quarter: u32) -> f64 {
@@ -322,8 +296,7 @@ fn export_of(read: &AiSong, a: &ExportMidiArgs, division: u16) -> Result<Export,
 }
 
 fn is_midi_name(path: &Path) -> bool {
-    (path.extension().and_then(|e| e.to_str()))
-        .is_some_and(|e| e.eq_ignore_ascii_case("mid") || e.eq_ignore_ascii_case("midi"))
+    import::looks_like_midi(path)
 }
 
 #[tool_router(router = midi_router, vis = "pub(super)")]
@@ -395,13 +368,12 @@ impl Tools {
             (None, None) => 0,
             (at, tick) => check!(at_or_tick(&map, at.as_deref(), tick)),
         };
-        let in_song = |tick: u64| origin.saturating_add(smf::scaled(tick, file.division));
         let notes: Vec<AiNote> = (notes.iter())
             .map(|n| {
-                let start = in_song(n.start);
+                let (start, length) = import::placed(n, file.division, origin);
                 AiNote {
                     start: i64::try_from(start).unwrap_or(i64::MAX),
-                    length: in_song(n.end).saturating_sub(start).max(1),
+                    length,
                     key: i32::from(n.key) + transpose,
                     velocity: n.velocity.clamp(1, 127),
                 }

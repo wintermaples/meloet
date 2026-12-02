@@ -4,13 +4,15 @@
 import { EFFECT_PARAMS } from "../../bridge/types";
 import type { EffectName, HistoryRow, KnobTieName, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
 import { fill, stepNameText as rawStepName, t, textLanguage } from "../../text";
-import { gridText, tempoText } from "../format";
+import { gridText, scaleName, tempoText } from "../format";
 import { noteName } from "../meterFormat";
 import { faderText, panText } from "../mixer/scale";
+import { busLetter } from "../mixer/sends";
 import { stripName } from "../mixer/stripName";
 import { paramName, valueNumberText, valueText } from "../params/paramRows";
 import { controlName } from "../pianoroll/ccFields";
 import { soundNameText } from "../sounds";
+import { chordText } from "../timeline/chordLane";
 
 /** The return name (「A リバーブ」) is made from the current song. */
 export interface StepContext {
@@ -22,7 +24,7 @@ export interface StepContext {
 const spaced = (name: string) => (textLanguage() === "en" ? name : `${name} `);
 const trackLabel = (r: TrackRef) => t("track.label", { number: r.number, name: r.name });
 const effectText = (e: EffectName) => (e.kind === "builtin" ? t(`effect.${e.effect}`) : e.name);
-const busText = (bus: "a" | "b") => t(bus === "a" ? "mixer.sendA" : "mixer.sendB");
+const busText = busLetter;
 const placeText = (bar: number, beat: number) =>
   bar === 1 && beat === 1 ? t("timeline.placeHead") : beat === 1 ? t("timeline.placeBar", { bar }) : t("timeline.placeBeat", { bar, beat });
 
@@ -74,7 +76,20 @@ export function stepNameText(name: StepName): string {
     case "pluginWindow":
       return fill(text, { name: name.plugin });
     case "batch":
+    // round 14 AI3
+    case "acceptProposal":
       return fill(text, { count: name.count });
+    // round 14 F5
+    case "runMacro":
+      return fill(text, { name: name.name, count: name.count });
+    // round 14 M5: the band numbered from 1.
+    case "moveEqBand":
+    case "addEqBand":
+    case "removeEqBand":
+      return fill(text, { effect: t("effect.eq4"), band: name.band + 1 });
+    // round 14 E1
+    case "setGrooveParent":
+      return name.on ? text : t("history.grooveParentOff");
     default:
       return text;
   }
@@ -191,6 +206,20 @@ export function stepWhatText(name: StepName, what: StepWhat, ctx: StepContext): 
       return what.count === 0 ? what.folder.name : t("history.folder", { folder: what.folder.name, count: what.count });
     case "trackFolder":
       return t("history.trackFolder", { track: trackLabel(what.track), folder: what.folder.name });
+    case "chord":
+      return chordText(what.chord);
+    case "chordChange":
+      return t("history.change", { from: chordText(what.from), to: chordText(what.to) });
+    case "key":
+      return scaleName(what.key.root, what.key.mode);
+    case "keyChange":
+      return t("history.change", { from: scaleName(what.from.root, what.from.mode), to: scaleName(what.to.root, what.to.mode) });
+    case "chords":
+      return t("history.chords", { count: what.count });
+    case "sendOf":
+      return t("history.sendOf", { track: trackLabel(what.track), bus: busText(what.bus) });
+    case "output":
+      return t("history.output", { strip: stripText(what.strip, ctx), to: what.to.kind === "master" ? t("mixer.master") : what.to.folder.name });
   }
 }
 

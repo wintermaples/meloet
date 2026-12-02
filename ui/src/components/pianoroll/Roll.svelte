@@ -14,11 +14,14 @@
      On a drum track, the rows are only the kit's 12 sounds (the key column shows drum piece names, width part.drum.keys), and notes are hit squares (drums.ts, drum in geom.ts).
      The velocity lane folds with 「▾ ベロシティ」 (the band table in spec 3; it opens with 「▸ ベロシティ」 in the CC tab row). The folded height goes to the note area.
      Even when folded, the region (pianoRoll) box stays, so the WebGL context is not made again.
-     For a vocal clip the note area shows its voice (round 13, V5; voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas. -->
+     For a vocal clip the note area shows its voice (round 13, V5; voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas.
+     Round 14 R9: for a vocal clip the notes of 「お手本」 (WorkspaceView.singGuide) are drawn faintly as the other tracks' notes are; while
+     the song plays or records, the pitch of what comes in is a line on the pianoRollLive canvas (guideLine.ts). -->
 <script lang="ts">
+  import { aiMarks } from "../airecord/aiMarks.svelte";
   import { keepWidthsOf, labelsBesideMarkers } from "./rulerMarks";
   import { onDestroy, onMount, untrack } from "svelte";
-  import { clockOffsetUs, liveNotes, peekTakeNotes, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
+  import { clockOffsetUs, liveNotes, peekTakeNotes, replayGoing, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
   import type { ColorName } from "../../design/tokens";
   import { everyGlFrame, glRegion, glSlot, type GlSlot } from "../../gl/slot";
   import { platformOf } from "../../keys/keys";
@@ -27,6 +30,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { termParts, textParts } from "../format";
+  import { aiPointMenuRow } from "../aiPoint/aiPoint.svelte";
   import { closeContextMenu, openContextMenu } from "../menu/contextMenu.svelte";
   import * as AG from "../arrangeGeom";
   import { metrics } from "../metrics.svelte";
@@ -39,9 +43,14 @@
   import { heldRow, RollDrag, type CursorKind, type Drag, type Mods, type Shadow } from "./drag";
   import { chordHover, chordPick } from "./chordPick.svelte";
   import { SINGLE, stampStatus } from "./chords";
+  import { chordRows } from "../timeline/chordLane";
   import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "./drums";
   import * as G from "./geom";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
+  import { comingAt, comingInBox, diffOfGoing, diffOfReplay, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
+  import { earKey, earLineTick, earNoteAt, earWriteCommand } from "./ear";
+  import { pickedComing, setPickedComing } from "./takeCompare.svelte";
+  import { addToTrail, emptyTrail, paintTrail, settledKey, trailBox, type TrailPicture } from "./guideLine";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
     noteMarks,
@@ -187,12 +196,20 @@
   let ghostMade = new Map<number, G.Shown>();
   let ghostList: readonly G.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
+  /** Round 14 R9: the guide's track, for a vocal clip; its notes are drawn as the other tracks' are. */
+  const guideTrack = $derived.by(() => {
+    const id = current.state?.workspace.singGuide.track ?? null;
+    return voice.view !== null && !liveMode && id !== null ? (song.tracks.find((tr) => tr.id === id) ?? null) : null;
+  });
   const ghosts = $derived.by((): readonly G.Shown[] | null => {
     void ghostVersion;
-    if (!ghostView.on || drums || !(areaW > 0)) return null;
+    if (drums || !(areaW > 0)) return null;
+    const others = ghostView.on ? ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)) : [];
+    const tracks = guideTrack && !others.includes(guideTrack) ? [...others, guideTrack] : others;
+    if (tracks.length === 0) return null;
     const w = ghostWindow(ghostAt, ppt, areaW);
     const made = new Map<number, G.Shown>();
-    for (const clip of ghostClips(ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)), w.from, w.to)) {
+    for (const clip of ghostClips(tracks, w.from, w.to)) {
       const take = ghostTake(clip.takeId);
       if (take) made.set(clip.id, ghostShown(take, clip, ghostMade.get(clip.id)));
     }
@@ -201,6 +218,19 @@
     if (list.length !== ghostList.length || list.some((s, i) => s !== ghostList[i])) ghostList = list;
     return ghostList;
   });
+
+  // ---- 「テイク N とくらべる」 (round 14 R8; noteDiff.ts): the other take is fetched once, the pairing is Rust's (`pianoRoll.compare`) ----
+
+  const diff = $derived.by((): NoteDiff | null => {
+    void ghostVersion;
+    const c = pr.compare;
+    const clip = shown.clip;
+    if (!c || !n || !clip || liveMode || pr.take !== n.take.id || clip.takeId !== n.take.id) return null;
+    const other = ghostTake(c.other);
+    return other ? diffOfTakes(c, G.noteCount(n), other, clip) : null;
+  });
+  const pickedIds = $derived(diff ? pickedComing(pr) : []);
+  const pickedSet = $derived(pickedIds.length > 0 ? new Set(pickedIds) : null);
 
   // ---- Notes being recorded ----
 
@@ -227,6 +257,19 @@
     return book.notesOf(rec.id, lap);
   });
   const held = $derived(live ? live.filter((l) => l.length === null) : []);
+
+  // ---- 「弾き直し」 (round 14 N2): the notes that go, as Rust says them: for what was just played (`pianoRoll.replay`), and while recording ----
+
+  const replayRec = $derived(liveMode && rec !== null && rec.overdub && transport.replay.on);
+  let goingVersion = $state(0);
+  onDestroy(replayGoing().listen(() => (goingVersion += 1)));
+  const replayDiff = $derived.by((): NoteDiff | null => {
+    if (!n || pr.take !== n.take.id) return null;
+    if (!liveMode) return pr.replay ? diffOfReplay(pr.replay, G.noteCount(n)) : null;
+    void goingVersion;
+    const going = rec ? replayGoing().of(rec.id, n.take.id) : null;
+    return going ? diffOfGoing(going, G.noteCount(n)) : null;
+  });
 
   // ---- Mouse ----
 
@@ -332,6 +375,8 @@
   // ---- The voice of a vocal clip (round 13, V5): its blobs are chosen and dragged here, and no note is written ----
 
   const voiceMode = $derived(voice.view !== null && !liveMode);
+  /** Round 14 E12: the notes the ear-copy desk found, on the rows of keys (not over a voice, drum rows or what is being recorded). */
+  const earNotes = $derived(pr.ear && !drums && !voiceMode && !liveMode ? pr.ear.notes : null);
   let voiceVersion = $state(0);
   const voiceDrag = new VoiceDrag({
     layout: () => voice.layout,
@@ -340,17 +385,22 @@
     select: (froms) => (voice.selected = froms),
     busy: () => busy,
     slopPx: () => metrics.px("space.1"),
+    edgePx: () => metrics.px("part.note.resize"),
+    snap: (tick) => gridTick(map, tick, stepAt(tick), false, pr.grid.division === 0),
     send: sendFix,
   });
   function voiceChanged(e: MouseEvent | null): void {
     voiceVersion += 1;
     const moving = voiceDrag.moving();
     const change = moving?.change ?? null;
-    dragReading.text = !moving
-      ? null
-      : change?.kind === "toKey"
-        ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
-        : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
+    const timing = voiceDrag.timing();
+    dragReading.text = timing
+      ? t("voice.timeReading", { ms: G.signed(Math.round(timing.ms)) })
+      : !moving
+        ? null
+        : change?.kind === "toKey"
+          ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
+          : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
     onreading?.(dragReading.text && e ? { x: e.clientX, y: e.clientY } : null);
   }
   function voiceCancel(): boolean {
@@ -506,6 +556,30 @@
     pending = null;
     const p = at(e);
     clearShadow();
+    // A note that comes (round 14 R8) is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
+    // A press on a note of the shown take alone lets go of them, as it does of the other selected notes.
+    if (where === "notes" && diff && !busy && prView.tool === "select") {
+      const mods = modsOf(e);
+      const more = mods.shift || mods.mod;
+      const id = G.hitNote(n, g, p.x, p.y, 0) ? null : comingAt(diff, g, p.x, p.y);
+      if (id !== null) {
+        setPickedComing(pr, more ? togglePicked(pickedIds, id) : [id]);
+        if (!more && selectedRanges.length > 0) void send({ type: "clearNoteSelection" });
+        return;
+      }
+      if (!more && G.hitNote(n, g, p.x, p.y, 0)) setPickedComing(pr, []);
+    }
+    // Round 14 E12: a press on a note the ear-copy desk found, where no note of the shown take is, writes it (one step).
+    if (where === "notes" && earNotes && !busy && prView.tool !== "erase" && !G.hitNote(n, g, p.x, p.y, 0)) {
+      const found = earNoteAt(earNotes, g, p.x, p.y);
+      const command = found && earWriteCommand(found, n?.take.id ?? null, fixedOr100(app));
+      if (found && command) {
+        const sent = send(command);
+        if (command.type === "addNote" && command.take === null) awaitMadeClip(command.start, sent);
+        if (mayAudition()) audition.play([earKey(found.cents)], fixedOr100(app), msOf(found.end - found.start));
+        return;
+      }
+    }
     if (where === "notes") drag.down(p.x, p.y, modsOf(e));
     else {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -520,7 +594,10 @@
     const p = at(e);
     if (voiceMode) {
       if (where !== "notes") return;
-      if (!voiceDrag.drag) cursor = !busy && voiceDrag.over(p.x, p.y) ? "ns-resize" : "default";
+      if (!voiceDrag.drag) {
+        const part = busy ? null : voiceDrag.partOver(p.x, p.y);
+        cursor = part === null ? "default" : part === "whole" ? "move" : "ew-resize";
+      }
       else if (voiceDrag.move(p.x, p.y, modsOf(e))) voiceChanged(e);
       else if (dragReading.text) onreading?.({ x: e.clientX, y: e.clientY });
       return;
@@ -550,6 +627,11 @@
     }
     if (!drag.drag) return;
     const was = drag.drag;
+    // The box picks the notes that come too (round 14 R8); a press on nothing lets go of them.
+    if (diff && was.kind === "box") {
+      const inBox = was.press.moved ? comingInBox(diff, g, was.press.x, was.press.y, was.x, was.y) : [];
+      setPickedComing(pr, was.add ? [...pickedIds, ...inBox] : inBox);
+    }
     lastSent = null;
     const command = drag.up();
     if (command && lastSent) {
@@ -688,6 +770,7 @@
   let voicePicture: VoicePicture | null = null;
   let rollMarks: Uint8Array | null = null;
   let livePicture: LivePicture | null = null;
+  let trailPicture: TrailPicture | null = null;
   let glowPicture: LivePicture | null = null;
   let sounding: number[] = [];
   const isSounding = (k: number) => sounding.includes(k);
@@ -725,6 +808,10 @@
       paint: (out, box, ctx) => {
         if (rollPicture) paintRoll(out, box, rollPicture, rollMarks, ctx.dpr);
         if (rollPicture && voicePicture) paintVoice(out, box, voicePicture, ctx.dpr);
+        if (rollPicture && trailShown) {
+          const p: TrailPicture = { g: rollPicture.g, trail, part: "settled", left: 0, top: 0, color: trailColor, thick: trailThick() };
+          paintTrail(out, box, p, ctx.dpr);
+        }
       },
     },
     vel: { kind: "paint", paint: (out, box, ctx) => rollPicture && paintVelocityLane(out, box, rollPicture, ctx.dpr) },
@@ -738,7 +825,13 @@
         if (keysGeom.drum) markDrumNames(lit, rowKey);
       },
     },
-    live: { kind: "paint", paint: (out, box, ctx) => livePicture && paintLive(out, box, livePicture, ctx.dpr) },
+    live: {
+      kind: "paint",
+      paint: (out, box, ctx) => {
+        if (livePicture) paintLive(out, box, livePicture, ctx.dpr);
+        if (trailPicture) paintTrail(out, box, trailPicture, ctx.dpr);
+      },
+    },
     glow: { kind: "paint", paint: (out, box, ctx) => glowPicture && paintLive(out, box, glowPicture, ctx.dpr) },
   };
 
@@ -784,7 +877,8 @@
   $effect(() => {
     void rollDragKey;
     const d = untrack(() => shownDrag);
-    const notes = liveMode ? null : n;
+    // While recording with 「弾き直し」 the take that is there stays in sight: its notes are what the keys replace.
+    const notes = liveMode && !replayRec ? null : n;
     rollPicture = {
       g,
       sizes,
@@ -801,6 +895,11 @@
       eraseHover,
       ghosts: ghosts && { notes: ghosts, playTick: untrack(() => shownTick(transport, current.telemetry, null)) },
       row: untrack(() => rowKey),
+      chords: drums ? null : chordRows(timeline.chords.chords, -Infinity, Infinity),
+      diff: diff ?? replayDiff,
+      picked: pickedSet,
+      ear: earNotes && { notes: earNotes },
+      made: aiMarks.on,
     };
     rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);
     untrack(() => {
@@ -815,8 +914,17 @@
     void voiceVersion;
     const layout = voiceMode ? voice.layout : null;
     const held = untrack(() => voiceDrag.moving());
+    const timing = untrack(() => voiceDrag.timing());
     const chosen = new Set(voiceDrag.shownSelected());
-    voicePicture = layout && { g, sizes, layout, selected: chosen, moving: held ?? voice.sent, dragging: held !== null };
+    voicePicture = layout && {
+      g,
+      sizes,
+      layout: timing ? layout.placed(timing.markers) : layout,
+      selected: chosen,
+      moving: held ?? voice.sent,
+      dragging: held !== null,
+      before: timing && { layout, froms: timing.froms },
+    };
     untrack(() => redraw("roll"));
   });
 
@@ -847,7 +955,39 @@
     ty: number;
   }
   let nowTick = $state(0);
+  // ---- The guide line (round 14 R9; guideLine.ts): the points of this pass, added in the frame loop. The newest column's
+  // points are drawn on the live canvas, the ones before on the roll's own canvas ----
+  let trail = emptyTrail();
+  let trailVersion = $state(0);
+  /** The roll's own part of the line as it was last asked to be drawn (`settledKey`). */
+  let trailSettled = -1;
+  const trailShown = $derived(transport.state !== "stopped" && !drums);
+  const trailColor: ColorName = $derived(transport.state === "recording" || transport.state === "countIn" ? "color.rec" : "color.accent.ink");
+  const trailThick = () => Math.round(metrics.px("line.mark") * metrics.dpr);
+  const trailAt = $derived.by(() => {
+    void trailVersion;
+    return trailShown ? trailBox(trail, g, metrics.dpr) : null;
+  });
+  $effect(() => {
+    void trailColor;
+    void trailShown;
+    untrack(() => {
+      if (trail.ticks.length > 0) redraw("roll");
+    });
+  });
+  /** The box of the live canvas: what is dragged or recorded, with the guide line when nothing moves the canvas. */
   const liveBox: LiveBox | null = $derived.by(() => {
+    const notes = notesLiveBox;
+    const line = trailAt;
+    if (!line || (notes && (notes.tx !== 0 || notes.ty !== 0))) return notes;
+    if (!notes) return { ...line, tx: 0, ty: 0 };
+    const left = Math.min(notes.left, line.left);
+    const top = Math.min(notes.top, line.top);
+    const right = Math.max(notes.left + notes.width, line.left + line.width);
+    const bottom = Math.max(notes.top + notes.height, line.top + line.height);
+    return { left, top, width: right - left, height: bottom - top, tx: 0, ty: 0 };
+  });
+  const notesLiveBox: LiveBox | null = $derived.by(() => {
     void dragVersion;
     const d = shownDrag;
     if (d && n && !liveMode) {
@@ -962,7 +1102,12 @@
     void dragVersion;
     const d = shownDrag;
     void nowTick;
+    void trailVersion;
     livePicture = box ? { g, sizes, left: box.left, top: box.top, ty: box.ty, areaH, notes: liveNotesOf(d) } : null;
+    trailPicture =
+      box && trailAt && box.tx === 0 && box.ty === 0
+        ? { g, trail, part: "fresh", left: box.left, top: box.top, color: trailColor, thick: trailThick() }
+        : null;
     untrack(() => redraw("live"));
   });
 
@@ -1067,6 +1212,10 @@
 
   /** Nothing sounds (stopped): the keyboard column and the notes go back. */
   function quiet(): void {
+    if (trail.ticks.length > 0) redraw("roll");
+    trail = emptyTrail();
+    trailSettled = -1;
+    trailVersion += 1;
     soundFor = null;
     soundNow = [];
     setSounding([]);
@@ -1080,6 +1229,8 @@
   // ---- Moving things: the play line, page turns, sounding notes, the tip of notes being recorded ----
 
   let playLine = $state<HTMLElement | null>(null);
+  /** The width of the play line's box, which reaches back from the line (AG.lineReach). Changes only with the zoom, the scale and the tempos. */
+  const lineReach = $derived(AG.lineReach(ppt, AG.fastestTempo(timeline), metrics.dpr));
   let offsetUs: number | null = null;
   let drawnLinePx = NaN;
   let drawnLineRec = false;
@@ -1097,6 +1248,41 @@
     line.style.visibility = px < 0 || px / dpr >= areaW ? "hidden" : "";
   }
 
+  // Round 14 E12: the line of the part the ear-copy desk plays, while it is heard (the song stands still then). It moves by the
+  // screen's clock from when a new `serial` came, as the play line does between telemetry readings.
+  let earLine = $state<HTMLElement | null>(null);
+  let earSince: { serial: number; at: number } | null = null;
+  let earDrawnPx = NaN;
+  function placeEarLine(tick: number | null): void {
+    const line = earLine;
+    if (!line) return;
+    if (tick === null) {
+      earDrawnPx = NaN;
+      if (line.style.visibility !== "hidden") line.style.visibility = "hidden";
+      return;
+    }
+    const dpr = metrics.dpr;
+    const px = Math.round((tick - prView.scrollTick) * ppt * dpr);
+    if (px === earDrawnPx) return;
+    earDrawnPx = px;
+    line.style.transform = `translateX(${px / dpr}px)`;
+    line.style.visibility = px < 0 || px / dpr >= areaW ? "hidden" : "visible";
+  }
+  const earHeard = $derived(pr.ear && pr.ear.playing && pr.ear.heardMs > 0 && earNotes !== null ? pr.ear : null);
+  $effect(() => {
+    const view = earHeard;
+    void earLine;
+    if (!view) {
+      earSince = null;
+      untrack(() => placeEarLine(null));
+      return;
+    }
+    if (earSince?.serial !== view.serial) earSince = { serial: view.serial, at: performance.now() + untrack(() => app.audio.latencyMs ?? 0) };
+    earDrawnPx = NaN;
+    const since = earSince.at;
+    return everyGlFrame(() => placeEarLine(earLineTick(view, map, performance.now() - since)));
+  });
+
   /** A pointer is held down in the piano roll: no page turn then (what is held would slip from under the pointer). */
   let pointerHeld = false;
   const letGo = () => (pointerHeld = false);
@@ -1110,6 +1296,13 @@
       if (x !== prView.scrollTick * ppt) prView.scrollTick = x / ppt;
     }
     placeLine(tick);
+    if (!drums && addToTrail(trail, tel)) trailVersion += 1;
+    // Measured against the view the roll was last drawn with: a page turn made above reaches it in the next frame.
+    const settled = rollPicture && trailShown ? settledKey(trail, rollPicture.g) : -1;
+    if (settled !== trailSettled) {
+      trailSettled = settled;
+      redraw("roll");
+    }
     const notes = liveMode ? null : n;
     soundingNotes(notes && notes.take, shown.clip, tick, soundScratch, notes?.maxLength);
     if (notes !== soundFor || !sameKeys(soundScratch, soundNow)) {
@@ -1333,6 +1526,8 @@
       },
       actions,
     );
+    // Round 14 AI4: on a note.
+    if (hit && notes && current.state) entries.push({ kind: "separator" }, aiPointMenuRow(current.state, { x: e.clientX, y: e.clientY }, send));
     closeContextMenu();
     openContextMenu(e.clientX, e.clientY, entries);
   }
@@ -1467,8 +1662,9 @@
           <span>{t(voice.view.state === "listening" ? "voice.listening" : "voice.unreadable")}</span>
         </div>
       {/if}
-      <div class="play-line" class:rec={lineRec} bind:this={playLine}></div>
-      {#if shown.clip === null && !liveMode}
+      <div class="play-line" class:rec={lineRec} style:--reach="{lineReach}px" bind:this={playLine}></div>
+      <div class="ear-line" bind:this={earLine} data-test="pr-ear-line"></div>
+      {#if shown.clip === null && !liveMode && !earNotes?.length}
         <div class="empty-hint" data-test="pr-empty-hint">
           <span class="strong">{t("pr.emptyTitle")}</span>
           <span
@@ -1764,18 +1960,31 @@
   .empty-hint .strong {
     color: var(--color-gray-10);
   }
+  /* The line is the right border of a clear box that reaches back from it (--reach), so its old and new places are one repaint rectangle. */
   .play-line {
+    position: absolute;
+    left: calc(var(--line-hair) - var(--reach));
+    top: 0;
+    bottom: 0;
+    width: var(--reach);
+    box-sizing: border-box;
+    border-right: var(--line-hair) solid var(--color-accent-ink);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .play-line.rec {
+    border-right-color: var(--color-rec);
+  }
+  .ear-line {
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
     width: var(--line-hair);
-    background: var(--color-accent-ink);
+    background: var(--color-gray-10);
     pointer-events: none;
     z-index: 3;
-  }
-  .play-line.rec {
-    background: var(--color-rec);
+    visibility: hidden;
   }
   .notes :global([data-testid="hscrollbar"]) {
     z-index: 4;

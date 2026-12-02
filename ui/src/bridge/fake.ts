@@ -7,6 +7,7 @@ import type { Transport } from "./session";
 import { LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION } from "./lane";
 import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NOTE_LEN, TAKE_VERSION } from "./take";
 import { SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "./telemetry";
+import { EQ_SPECTRUM_BANDS } from "./generated/r14m5";
 import { TICKS_PER_QUARTER as TPQ } from "../time/ticks";
 import { FLUID, emptyLibrary, fullLibrary, lv2Key, row as pluginRow, vst3Key } from "./fakeLibrary";
 import { FAKE_TABLES, FakeParamTables, SURGE_AUTOMATED, fakeParamCount } from "./fakeParams";
@@ -24,19 +25,55 @@ import { fakeMidiTaken } from "./fakeMidi";
 import { reduceA7 } from "./fakeA7";
 import { reduceA9 } from "./fakeA9";
 import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
-import { fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
+import { fakeSetVoiceLead, fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
 import { reduceTuner } from "./fakeV9";
+import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
+import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
+import { reduceUnadd } from "./fakeR14Unadd";
+import { reduceShortcuts } from "./fakeR14F2";
+import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
+import { reduceCompare } from "./fakeR14M11";
+import { fakeMixLevel, fakeMixListen, reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
+import { fakeProposalHeard, fakeProposals, reduceProposals } from "./fakeR14AI3";
+import { fakeGrooves, reduceGrooves } from "./fakeR14E1";
+import { fakeHabit, fakeHabitChart, reduceHabit } from "./fakeR14E11";
+import { fakePedal, fakePedalSpots, reducePedal } from "./fakeR14O2";
+import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
+import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
+import { FAKE_OUT_PORTS, fakeOutsideTrack, reduceOutside } from "./fakeR14X2";
+import { reduceAiPoint } from "./fakeR14AI4";
+import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
+import { fakeClash, reduceClash } from "./fakeR14M12";
+import { fakeAiRecord, reduceAiHelp } from "./fakeR14N7";
+import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeR14X4";
+import { fakePackName, fakePackOf } from "./fakeR14X7";
 import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
 import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
+import { fakeEarView, reduceEarCopy, resetEar } from "./fakeR14E12";
 import { fakeFadeOut } from "./fakeFade";
 import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
+import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
+import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
+import { reduceHarmony } from "./fakeR2";
+import { fakeTemplate, reduceTemplates } from "./fakeF3";
+import { fakeMacro, reduceMacros } from "./fakeF5";
+import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, reduceR8, resetR8Takes } from "./fakeR8";
+import { fakeGuideTake, fakeRetakeLists, reduceRetake } from "./fakeR14R9";
+import { fakeTakeTable, fakeTakeTables, fakeTableFollows, reduceTakeTable } from "./fakeR14N1";
+import type { RetakeView } from "./types";
+import { fakeReplay, n2Take, N2_CLIP, N2_START, N2_TAKE, reduceN2 } from "./fakeN2";
+import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
+import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
 import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
 import { fakeKeyChoices, reduceKey } from "./fakeP2";
 import { fakeFolder, reduceFolders } from "./fakeP1";
+import { reduceM1, r14M1Song } from "./fakeM1";
+import { fakeFreeze, reduceM7 } from "./fakeM7";
+import { busIndex, NO_SENDS_PRE, sendsOf } from "./sends";
 import {
   CLIP_CENTS_MAX,
   TUNE_STRENGTH_MAX,
@@ -94,6 +131,7 @@ import {
   type PluginView,
   type PluginWindowView,
   type PluginsView,
+  type SamplerView,
   type SelectedPlugin,
   type ServerMessage,
   type ShelfView as WireShelf,
@@ -129,7 +167,7 @@ interface OwnStrip {
 export type FakeTrack = WireTrack & OwnStrip & { /** "sine" for an SF2 preset and for a plugin. */ instrument: InstrumentKind };
 export type FakeSong = Omit<WireSong, "tracks" | "returns" | "master"> & {
   tracks: FakeTrack[];
-  returns: [WireSong["returns"][0] & OwnStrip, WireSong["returns"][1] & OwnStrip];
+  returns: (WireSong["returns"][number] & OwnStrip)[];
   master: WireSong["master"] & OwnStrip;
   /** What the mute sets hold; `muteSets` is made from them (`withMuteSets`). */
   muteSetsKept?: FakeMuteSet[];
@@ -278,13 +316,16 @@ export class FakeBands {
   }
 
   /** Round 13 V1: the lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
-  layout(extras: { lyricsLane: boolean; lyricsStrip: boolean } = { lyricsLane: false, lyricsStrip: false }): LayoutView {
-    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0);
-    const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane };
+  layout(
+    extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean; sectionsLane?: boolean } = { lyricsLane: false, lyricsStrip: false },
+  ): LayoutView {
+    const chordsLane = extras.chordsLane ?? false;
+    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0) + (chordsLane ? ROW : 0) + (extras.sectionsLane ? ROW : 0);
+    const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane, chordsLane };
     if (!extras.lyricsStrip || this.spare() < METER_SLIM) return without;
     const withStrip = this.taking(rows, METER_SLIM);
     if (withStrip.arrangeOverview !== without.arrangeOverview) return without;
-    return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true };
+    return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true, chordsLane };
   }
 
   private taking(rows: number, taken: number): LayoutView {
@@ -320,6 +361,7 @@ export class FakeBands {
       lowerSmallest: lower.map((b) => SMALLEST[b] ?? 0),
       rightWidth: Math.min(rightWidthMax, Math.max(SHELF, this.chosen.get("right") ?? SHELF)),
       rightWidthMax,
+      chordsLane: false,
     };
   }
 }
@@ -486,6 +528,9 @@ function closedShelf(): ShelfView {
     missing: [],
     notYet: [],
     pickedFavorite: null,
+    material: null,
+    samplers: [],
+    unadd: { notNow: [], ask: null },
   };
 }
 
@@ -504,7 +549,7 @@ function builtinEffect(effect: EffectKind): EffectRef {
 const NO_INSERT_ID = 0;
 
 /** A song has at most this many tracks (`MAX_TRACKS` in meloet-core/src/play/seats.rs). */
-const MAX_TRACKS = 64;
+const MAX_TRACKS = 1024;
 
 /**
  * The slots of a strip that holds only effects that come with meloet, none passed by. The inserts get the ids
@@ -543,7 +588,7 @@ function giveInsertIds(song: SongView): SongView {
   const give = <T extends { slots: Slots }>(s: T): T =>
     s.slots.some((i) => i?.id === NO_INSERT_ID) ? { ...s, slots: s.slots.map((i) => (i?.id === NO_INSERT_ID ? { ...i, id: next++ } : i)) as Slots } : s;
   const tracks = song.tracks.map(give);
-  return { ...song, tracks, returns: [give(song.returns[0]), give(song.returns[1])], master: give(song.master) };
+  return { ...song, tracks, returns: song.returns.map(give), master: give(song.master) };
 }
 
 function settleSong(song: SongView): SongView {
@@ -563,7 +608,7 @@ function settleSong(song: SongView): SongView {
         keyNames: own ? null : t.keyNames,
       });
     }),
-    returns: [strip(song.returns[0]), strip(song.returns[1])],
+    returns: song.returns.map(strip),
     master: strip(song.master),
   });
 }
@@ -596,15 +641,15 @@ export const insertDefaults = (effect: EffectKind, strip: StripRef): number[] =>
 /** What a new track sends to return A and B (spec 3, Y9). */
 const newTrackSends = (instrument: InstrumentKind): TrackView["sends"] => {
   const group = INSTRUMENT_GROUPS.find((g) => g.instruments.includes(instrument))!.group;
-  return [group === "bass" ? null : group === "drums" ? -24 : -15, null];
+  return sendsOf(group === "bass" ? null : group === "drums" ? -24 : -15, null);
 };
 
 /** The returns and the master of a new song: a reverb on A, a delay on B, a limiter on the master (spec 3, Y9). */
 function newSongMixer(): Pick<SongView, "returns" | "master"> {
   return {
     returns: [
-      { gainDb: 0, pan: 0, muted: false, inserts: firstInsert("reverb"), slots: builtinSlots(firstInsert("reverb"), 1) },
-      { gainDb: 0, pan: 0, muted: false, inserts: firstInsert("delay"), slots: builtinSlots(firstInsert("delay"), 2) },
+      { bus: "a", gainDb: 0, pan: 0, muted: false, inserts: firstInsert("reverb"), slots: builtinSlots(firstInsert("reverb"), 1) },
+      { bus: "b", gainDb: 0, pan: 0, muted: false, inserts: firstInsert("delay"), slots: builtinSlots(firstInsert("delay"), 2) },
     ],
     master: { gainDb: 0, pan: 0, inserts: firstInsert("limiter"), slots: builtinSlots(firstInsert("limiter"), 3), lanes: [] },
   };
@@ -635,6 +680,8 @@ export function fakeState(): AppState {
           pan: 0,
           sends: newTrackSends("grandPiano"),
           sendDefaults: newTrackSends("grandPiano"),
+          sendsPre: [...NO_SENDS_PRE],
+          output: { kind: "master" },
           inserts: noInserts(),
           slots: builtinSlots(noInserts()),
           muted: false,
@@ -644,6 +691,8 @@ export function fakeState(): AppState {
           arp: FAKE_ARP_OFF,
           monitorEffects: null,
           voice: null,
+          keysIn: null,
+          freeze: null,
         },
       ],
       ...newSongMixer(),
@@ -653,6 +702,7 @@ export function fakeState(): AppState {
       loopOn: false,
       file: "neverSaved",
       muteSets: [],
+      mixSnapshots: [],
       punchRange: null,
       punchOn: false,
       knobTies: [],
@@ -670,6 +720,8 @@ export function fakeState(): AppState {
       renaming: null,
       open: false,
       lyrics: [],
+      chords: { chords: [], keys: [], followers: [] },
+      sections: { boxes: [], heard: null, jump: null },
     },
     automation: { folded: [], armed: [], writing: [], held: [], selected: null },
     history: { total: 0, redo: 0, current: 0, newest: 0 },
@@ -690,6 +742,8 @@ export function fakeState(): AppState {
       clickSound: "beep",
       clickWhen: "always",
       reference: { file: null, state: "none", on: false, gainDb: null },
+      recordingKeys: [],
+      replay: { on: false, canPutPlayed: false },
     },
     arrange: arrangeOf(null),
     pianoRoll: {
@@ -704,6 +758,12 @@ export function fakeState(): AppState {
       patternSample: null,
       voice: null,
       stepInput: false,
+      compare: null,
+      grooves: fakeGrooves(),
+      habit: fakeHabit(),
+      replay: null,
+      pedal: fakePedal(),
+      ear: null,
     },
     workspace: {
       scale: 100,
@@ -726,6 +786,17 @@ export function fakeState(): AppState {
       lyricsLane: false,
       lyricsBig: true,
       tuner: false,
+      midiAsk: null,
+      chordsLane: false,
+      shortcuts: [],
+      compare: null,
+      mixListen: null,
+      eqSpectrum: true,
+      singGuide: { choice: { kind: "auto" }, track: null },
+      retake: null,
+      takeTable: null,
+      aiPoint: null,
+      proposals: null,
     },
     shelf: closedShelf(),
     library: emptyLibrary(),
@@ -752,6 +823,8 @@ export function fakeState(): AppState {
       sampleRateChoices: [44100, 48000, 88200, 96000],
       recordFormat: "bits24",
       latency: { reportedMs: null, measuredMs: null, manualMs: null, used: "reported", usedMs: null },
+      midiOuts: [],
+      midiClock: null,
     },
     audioWork: { jobs: [], bounce: null, joining: false },
     export: { dialog: null, run: null },
@@ -760,6 +833,9 @@ export function fakeState(): AppState {
     recent: [],
     updates: { check: true, newVersion: null },
     status: { message: NEW_SONG },
+    materials: { folders: [], items: [], scanning: false, cut: false },
+    clash: null,
+    aiHelp: { record: null, noteOnExport: false },
   };
 }
 
@@ -773,8 +849,8 @@ export interface FakeMeters {
   loadPermille?: number;
   /** 1.0 = 0 dBFS */
   master?: [number, number];
-  /** Return A, then return B. */
-  returns?: [[number, number], [number, number]];
+  /** Return A, then return B, then those after B up to the last one the song has. */
+  returns?: [number, number][];
   tracks?: [number, number][];
   /** The inputs of the vocal tracks that are metered. */
   mics?: MicMeter[];
@@ -792,6 +868,8 @@ export interface FakeMeters {
   referenceSpectrum?: number[];
   /** Round 13 P1: the folders' buses, in the order of `SongView.folders`. */
   folders?: [number, number][];
+  /** Round 14 M5: the sound behind the drawn EQ, `EQ_SPECTRUM_BANDS` bands, 0..255 each. */
+  eqSpectrum?: number[];
 }
 
 interface Scene {
@@ -805,6 +883,8 @@ interface Scene {
   history: HistoryRow[];
   /** Sent on the messages Channel once the screen listens (where files are held over the window). */
   events: Event[];
+  /** The greeting is refused, so the screen shows that it cannot connect. */
+  refuse?: boolean;
 }
 
 interface SceneDef {
@@ -823,6 +903,7 @@ interface SceneDef {
   /** The rows of the history band, oldest first. */
   history?: HistoryRow[];
   events?: Event[];
+  refuse?: boolean;
 }
 
 const dbfs = (db: number) => 10 ** (db / 20);
@@ -911,7 +992,7 @@ export interface FakeTake {
   /** The take a quantized take was made from. */
   origin?: number;
   /** `from`: the index of the note of the origin take it came from. */
-  notes: { start: number; length: number; key: number; velocity: number; from?: number }[];
+  notes: { start: number; length: number; key: number; velocity: number; from?: number; made?: number }[];
   /** In order of tick. `number` 0 for pitch bend. */
   controls?: { tick: number; kind: typeof CONTROL_CC | typeof CONTROL_PITCH_BEND; number: number; value: number }[];
 }
@@ -970,6 +1051,7 @@ export function encodeTake(t: FakeTake): ArrayBuffer {
     v.setUint32(p + 4, n.length, true);
     v.setUint8(p + 8, n.key);
     v.setUint8(p + 9, n.velocity);
+    v.setUint8(p + 10, n.made ?? 0);
     v.setUint32(p + 12, n.from ?? NO_FROM, true);
   });
   controls.forEach((c, i) => {
@@ -1142,6 +1224,12 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
     patternSample: null,
     voice: null,
     stepInput: false,
+    compare: null,
+    grooves: fakeGrooves(),
+    habit: fakeHabit(),
+    replay: null,
+    pedal: fakePedal(),
+    ear: null,
   };
 }
 
@@ -1666,6 +1754,17 @@ export const SCENES: Record<string, SceneDef> = {
     },
     meters: QUIET,
   },
+  // B-106 3: the title of the menu bar's row with unsaved changes (「● <name> — meloet」), and with a long name cut before the buttons.
+  titleChanged: { setup: changedSong, meters: QUIET },
+  titleLong: {
+    setup(s) {
+      changedSong(s);
+      s.song.name = "夏の終わりに書きはじめて冬になってもまだ終わらない、とても長い名前の曲（その二・弾きなおし）".repeat(2);
+    },
+    meters: QUIET,
+  },
+  // B-106 4: the screen shown when the core cannot be reached (the fake answers the greeting with another protocol).
+  connectFailed: { setup: ready, meters: QUIET, refuse: true },
   // A5: 「ファイル ▸ 最近ひらいた曲 ▸」 with songs in it (shoot_ui.py menuRecent).
   recentSongs: {
     setup(s) {
@@ -1838,6 +1937,8 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
     pan: 0,
     sends: newTrackSends(t.instrument),
     sendDefaults: newTrackSends(t.instrument),
+    sendsPre: [...NO_SENDS_PRE],
+    output: { kind: "master" },
     inserts: noInserts(),
     slots: builtinSlots(noInserts()),
     muted: false,
@@ -1851,6 +1952,8 @@ function bandSong(s: AppState, tracks = BAND_TRACKS): void {
     arp: FAKE_ARP_OFF,
     monitorEffects: null,
     voice: null,
+    keysIn: null,
+    freeze: null,
   }));
   s.song.playTarget = BAND_TRACK_ID + 1;
   s.song.undoCount = 14;
@@ -1948,7 +2051,7 @@ SCENES.nothingToKeep = {
   after: (s) => (s.status.message = { id: "nothingToKeep" }),
   meters: QUIET,
 };
-// A3: 「トラックを複製」 in a song of 64 tracks.
+// A3: 「トラックを複製」 in a song of 1024 tracks.
 SCENES.tooManyTracks = {
   setup(s) {
     bandSong(s, Array.from({ length: MAX_TRACKS }, (_, i) => ({ ...BAND_TRACKS[i % BAND_TRACKS.length]!, name: `トラック ${i + 1}`, clips: [] })));
@@ -1957,6 +2060,25 @@ SCENES.tooManyTracks = {
   after: (s) => (s.status.message = { id: "tooManyTracks" }),
   meters: QUIET,
 };
+// Round 14: songs of 64, 128 and 1024 tracks of the band's clips, playing, every meter lit, the mixer open; for measuring the
+// screen (?measure=1 keeps the frame profile).
+function manyTracks(n: number): SceneDef {
+  return {
+    setup(s) {
+      bandSong(s, Array.from({ length: n }, (_, i) => ({ ...BAND_TRACKS[i % BAND_TRACKS.length]!, name: `トラック ${i + 1}` })));
+      s.transport.state = "playing";
+    },
+    bands: ["mixer"],
+    meters: {
+      master: [dbfs(-6), dbfs(-7)],
+      tracks: Array.from({ length: n }, (_, i): [number, number] => [dbfs(-12 - (i % 7)), dbfs(-13 - (i % 5))]),
+      position: { tick: 4 * BAR, ticksPerUs: (2 * TPQ) / 1e6, state: "playing", countInBeatsLeft: 0, lap: 0 },
+    },
+  };
+}
+SCENES.manyTracks64 = manyTracks(64);
+SCENES.manyTracks128 = manyTracks(128);
+SCENES.manyTracks1024 = manyTracks(1024);
 // F4-ShelfSample without the sample: 「＋ トラックを追加」 opened the shelf, no row picked yet.
 SCENES.shelfNewTrack = { setup: (s) => shelfSong(s, {}), bands: ["shelf"], meters: QUIET };
 // R8-Shelf84: the 31 instruments of the shelf (spec 3, 84). The folded groups are the screen's own
@@ -1994,11 +2116,11 @@ SCENES.shelfReplace = {
 const RETURN_A: StripRef = { kind: "return", bus: "a" };
 const RETURN_B: StripRef = { kind: "return", bus: "b" };
 const MIXER_STRIPS: Pick<TrackView, "gainDb" | "pan" | "sends" | "inserts">[] = [
-  { gainDb: 0, pan: 0, sends: [-15, null], inserts: noInserts() },
-  { gainDb: 0, pan: 0, sends: [null, null], inserts: firstInsert("compressor") },
-  { gainDb: 0, pan: 0, sends: [-24, null], inserts: firstInsert("compressor") },
-  { gainDb: -3, pan: -20, sends: [-15, null], inserts: firstInsert("eq4") },
-  { gainDb: 0, pan: 20, sends: [-15, -18], inserts: noInserts() },
+  { gainDb: 0, pan: 0, sends: sendsOf(-15, null), inserts: noInserts() },
+  { gainDb: 0, pan: 0, sends: sendsOf(null, null), inserts: firstInsert("compressor") },
+  { gainDb: 0, pan: 0, sends: sendsOf(-24, null), inserts: firstInsert("compressor") },
+  { gainDb: -3, pan: -20, sends: sendsOf(-15, null), inserts: firstInsert("eq4") },
+  { gainDb: 0, pan: 20, sends: sendsOf(-15, -18), inserts: noInserts() },
 ];
 function mixerSong(s: AppState, selected: InsertRef, effect: EffectKind, row: number | null): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
@@ -2113,9 +2235,25 @@ function r13P1Song(s: AppState): void {
 const R13P1_METERS: FakeMeters = { ...MIXER_METERS, folders: [[dbfs(-6), dbfs(-7.5)], [dbfs(-14), dbfs(-15)]] };
 SCENES.r13P1 = { setup: r13P1Song, bands: [], meters: R13P1_METERS };
 SCENES.r13P1Mixer = { setup: r13P1Song, bands: ["mixer"], meters: R13P1_METERS };
+// Round 14 M1 (no mock): the song of r13P1 with returns C and D, sends to them (one before the fader), 「リズム」 into 「うわもの」 and 「1 ピアノ」 into 「リズム」.
+const R14M1_METERS: FakeMeters = {
+  ...R13P1_METERS,
+  returns: [...MIXER_METERS.returns!, [dbfs(-18), dbfs(-20)], [dbfs(-9), dbfs(-10.5)]],
+};
+SCENES.r14M1Mixer = {
+  setup: (s) => {
+    r13P1Song(s);
+    r14M1Song(s);
+  },
+  bands: ["mixer"],
+  meters: R14M1_METERS,
+};
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
+// Round 14 M3 (no mock): the multiband compressor and the dynamic EQ in the first slot of track 1, as they are new.
+SCENES.paramsMultiband = newEffectScene("multiband");
+SCENES.paramsDynamicEq = newEffectScene("dynamicEq");
 // Round 12, the owner's answers (B-97-3; no mock): the mixer band, its song with three mute sets for the menu at the
 // head of the band. 「シンセなし」 is as the song is now (「5 シンセ」 is muted); the others are not.
 function mixerWithSets(s: AppState): void {
@@ -2292,7 +2430,7 @@ SCENES.sf2Unreadable = {
 SCENES.sf2DropAddable = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: FLUID, addable: true, files: 1, sf2: 1, audio: 0 };
+    s.workspace.fileDrop = { name: FLUID, addable: true, files: 1, sf2: 1, audio: 0, midi: 0, sfz: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Dragging" }),
@@ -2302,7 +2440,7 @@ SCENES.sf2DropAddable = {
 SCENES.sf2DropNotAddable = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: "piano-demo.wav", addable: false, files: 1, sf2: 0, audio: 0 };
+    s.workspace.fileDrop = { name: "piano-demo.wav", addable: false, files: 1, sf2: 0, audio: 0, midi: 0, sfz: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "notSf2Dragging" }),
@@ -2312,7 +2450,7 @@ SCENES.sf2DropNotAddable = {
 SCENES.sf2DropMany = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
-    s.workspace.fileDrop = { name: FLUID, addable: true, files: 3, sf2: 2, audio: 0 };
+    s.workspace.fileDrop = { name: FLUID, addable: true, files: 3, sf2: 2, audio: 0, midi: 0, sfz: 0 };
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Dragging" }),
@@ -2335,14 +2473,14 @@ function surgeMixer(s: AppState): void {
   const [piano, bass, drums, pad, surge] = s.song.tracks as [TrackView, TrackView, TrackView, TrackView, TrackView];
   piano.inserts = ["eq4", "compressor", null, null];
   bass.inserts = ["compressor", null, null, null];
-  bass.sends = [null, null];
+  bass.sends = sendsOf(null, null);
   drums.inserts = ["compressor", null, null, null];
   drums.slots = [null, pluginSlot("Brick EQ", "stopped"), null, null];
   pad.inserts = [null, "eq4", null, null];
   pad.slots = [pluginSlot("MVerb"), null, null, null];
   Object.assign(pad, { pan: -20, gainDb: -3 });
   surge.slots = [pluginSlot("Calf Reverb"), null, null, null];
-  Object.assign(surge, { pan: 20, gainDb: 0, sends: [-15, -18] });
+  Object.assign(surge, { pan: 20, gainDb: 0, sends: sendsOf(-15, -18) });
   for (const t of [piano, bass, drums]) t.gainDb = 0;
 }
 
@@ -2373,6 +2511,23 @@ SCENES.shelfPlugins = {
   setup(s) {
     surgeSong(s);
     shelfOpen(s, {}, fullLibrary());
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+// Round 14 X3 (no mock; the proposal card's picture): the materials of two folders, the loop of 120 chosen and sounding.
+SCENES.shelfMaterials = {
+  setup(s) {
+    shelfSong(s, { material: { material: 14, state: "playing" } });
+    s.materials = fakeMaterials();
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+// Round 14 X3: no folder yet (the list is chosen by a press on 「素材 0」).
+SCENES.shelfMaterialsEmpty = {
+  setup(s) {
+    shelfSong(s, {});
   },
   bands: ["shelf"],
   meters: QUIET,
@@ -2473,6 +2628,37 @@ SCENES.missingSf2 = {
   },
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "sf2Missing", file: FLUID, tracks: 2 }),
+  meters: QUIET,
+};
+// Not from a mock (round 14, removing sounds added later): two tracks use presets of FluidR3_GM.sf2, and 「FluidR3_GM.sf2 を外す」 was chosen:
+// the dialog names them. unaddRemoved: after 「外す」.
+function unaddSong(s: AppState): void {
+  bandSong(s, BAND_TRACKS.slice(0, 4));
+  const preset = (program: number, name: string): Partial<TrackView> => ({
+    instrument: "sine",
+    sound: { kind: "sf2", file: FLUID, bank: 0, program, name, family: "guitar" },
+  });
+  Object.assign(s.song.tracks[0]!, preset(27, "Clean Guitar"), { name: "ギター" });
+  Object.assign(s.song.tracks[3]!, preset(24, "Nylon String Guitar"), { name: "ギター 2" });
+  shelfOpen(s, {}, { ...emptyLibrary(), sf2: fullLibrary().sf2 });
+  s.song.loopOn = false;
+}
+SCENES.unaddAsk = {
+  setup(s) {
+    unaddSong(s);
+    s.shelf.unadd = { notNow: [], ask: { file: { kind: "sf2", file: FLUID }, tracks: [s.song.tracks[0]!.id, s.song.tracks[3]!.id] } };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+SCENES.unaddRemoved = {
+  setup(s) {
+    unaddSong(s);
+    for (const i of [0, 3]) s.song.tracks[i]!.standIn = "sf2Missing";
+    shelfOpen(s, { missing: [{ kind: "sf2", file: FLUID, tracks: 2 }] }, emptyLibrary());
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "addedFileRemoved", name: FLUID, tracks: 2 }),
   meters: QUIET,
 };
 // Not from a mock (spec 6 「プラグインが見つからない」): the song uses a plugin instrument and a plugin effect this PC
@@ -2608,7 +2794,7 @@ function knobsSong(s: AppState): void {
   mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
   s.params = { selected: null, clips: null };
   const second = s.song.tracks[1]!.id;
-  const reverb = s.song.returns[0].slots[0]!.id;
+  const reverb = s.song.returns[0]!.slots[0]!.id;
   s.song.knobTies = [
     fakeKnobTie(s, 0, 21, { kind: "gain", strip: { kind: "track", id: second } }, { kind: "volume" }),
     fakeKnobTie(s, 0, 22, { kind: "insert", strip: RETURN_A, insert: reverb, param: 6 }, { kind: "builtin", effect: "reverb", param: 6 }),
@@ -2659,14 +2845,15 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   state.workspace.viewportWidth = viewport.width;
   state.workspace.viewportHeight = viewport.height;
   state.workspace.unfitScales = unfit;
-  state.workspace.layout = bands.layout(fakeLyricsExtras(state));
+  state.timeline.sections = withSectionBoxes(state);
+  state.workspace.layout = bands.layout({ ...fakeLyricsExtras(state), ...fakeChordsExtras(state), ...fakeSectionsExtras(state) });
   def.after?.(state);
   if (theme) state.workspace.theme = theme;
   state.song = withMuteSets(settleSong(state.song));
   state.shelf = settleShelf(state.shelf);
   state.history = historyOf(state.song);
   const meters = { ...def.meters, spectrum: def.meters.spectrum ?? fakeSpectrum(def.meters.master) };
-  return { state, bands, meters, scrollToEnd: def.scrollToEnd, live: def.live ?? NO_LIVE, history: def.history ?? [], events: def.events ?? [] };
+  return { state, bands, meters, scrollToEnd: def.scrollToEnd, live: def.live ?? NO_LIVE, history: def.history ?? [], events: def.events ?? [], refuse: def.refuse };
 }
 
 /** The section `history` of the fake: the counts of the song; a row's `step` is its `index`. */
@@ -2702,13 +2889,13 @@ const playingAt = (text: string): FakeMeters["position"] => ({ tick: at(text), t
 function windowSong(s: AppState): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
   const [piano, bass, drums, pad, vocal] = s.song.tracks as [TrackView, TrackView, TrackView, TrackView, TrackView];
-  Object.assign(piano, { inserts: ["eq4", "compressor", null, null], sends: [-12, null], pan: -12 });
-  Object.assign(bass, { inserts: firstInsert("compressor"), sends: [null, null] });
-  Object.assign(drums, { inserts: firstInsert("compressor"), slots: [null, pluginSlot("Brick EQ", "stopped"), null, null], sends: [-18, null] });
-  Object.assign(pad, { instrument: "warmPad", sends: [-6, -15], pan: 24 });
-  Object.assign(vocal, { name: "ボーカル", inserts: ["eq4", "compressor", null, null], sends: [-9, -18], gainDb: -3.2 });
-  Object.assign(s.song.returns[0], { inserts: noInserts(), slots: [pluginSlot("Dragonfly Reverb"), null, null, null] });
-  s.song.returns[1].gainDb = -2;
+  Object.assign(piano, { inserts: ["eq4", "compressor", null, null], sends: sendsOf(-12, null), pan: -12 });
+  Object.assign(bass, { inserts: firstInsert("compressor"), sends: sendsOf(null, null) });
+  Object.assign(drums, { inserts: firstInsert("compressor"), slots: [null, pluginSlot("Brick EQ", "stopped"), null, null], sends: sendsOf(-18, null) });
+  Object.assign(pad, { instrument: "warmPad", sends: sendsOf(-6, -15), pan: 24 });
+  Object.assign(vocal, { name: "ボーカル", inserts: ["eq4", "compressor", null, null], sends: sendsOf(-9, -18), gainDb: -3.2 });
+  Object.assign(s.song.returns[0]!, { inserts: noInserts(), slots: [pluginSlot("Dragonfly Reverb"), null, null, null] });
+  s.song.returns[1]!.gainDb = -2;
   // The shelf knows the plugins of the song: the return takes the kind of its plugin as its name (「A リバーブ」, user:2026-11-19).
   const effect = (category: PluginEffectCategory) => ({ role: "effect", category }) as const;
   s.library = {
@@ -3001,6 +3188,8 @@ interface FakeLane {
   id: number;
   step: boolean;
   points: [number, number][];
+  /** Round 14 E2: the curve of the line that leaves the point of that place, `[kind (0 bend, 1 s), amount in steps]`. */
+  curves?: Record<number, [number, number]>;
 }
 
 /** Writes the lane binary (docs/architecture.md 21-15). */
@@ -3017,6 +3206,10 @@ export function encodeLane(l: FakeLane): ArrayBuffer {
     view.setUint32(p, tick % 2 ** 32, true);
     view.setUint32(p + 4, Math.floor(tick / 2 ** 32), true);
     view.setFloat32(p + 8, value, true);
+    const curve = l.curves?.[i];
+    if (!curve) return;
+    view.setInt16(p + 12, curve[1], true);
+    view.setUint8(p + 14, curve[0]);
   });
   return out;
 }
@@ -3206,6 +3399,15 @@ SCENES.autoAdd = { setup: (s) => autoEditSong(s, EDIT_VOLUME_ADDED, [{ start: 3,
 SCENES.autoMove = { setup: (s) => autoEditSong(s, EDIT_VOLUME, [{ start: 1, end: 2 }]), meters: QUIET };
 // R10-AutoEdit, 「囲んでえらんだ」: three points are selected.
 SCENES.autoBox = { setup: (s) => autoEditSong(s, EDIT_VOLUME, [{ start: 1, end: 4 }]), meters: QUIET };
+// Round 14 E2: the same lane with its lines bent: a slow start, an S, a fast start.
+SCENES.autoCurves = {
+  setup(s) {
+    const lane: FakeLane = { ...EDIT_VOLUME, id: 530, curves: { 0: [0, 26000], 1: [1, 22000], 2: [0, -26000] } };
+    FAKE_LANES.set(lane.id, lane);
+    autoEditSong(s, lane, []);
+  },
+  meters: QUIET,
+};
 
 // F6-ParamMany: Surge XT is the sound of 「1 ピアノ」; the lanes of its two parameters are folded under the volume
 // lane (「▸ プラグインのパラメータ 2」), and the panel lists them first, under 「オートメーションに書いている」.
@@ -3473,8 +3675,27 @@ function reduceRound6(state: AppState, command: Command, rows: readonly HistoryR
       step();
       break;
     }
+    // Round 14 E2: the line bent under a new lane id, as `auto::set_curve` in Rust does. The amount is kept in steps.
+    case "setAutoCurve": {
+      const home = [...song.tracks, song.master].find((t) => t.lanes.some((l) => l.laneId === command.lane));
+      const old = FAKE_LANES.get(command.lane);
+      if (!home || !old || old.step || command.point + 1 >= old.points.length) return [];
+      const steps = Math.round(Math.min(1, Math.max(-1, command.curve.amount)) * 32767);
+      const had = old.curves?.[command.point] ?? [0, 0];
+      const next: [number, number] = steps === 0 ? [0, 0] : [command.curve.kind === "s" ? 1 : 0, steps];
+      if (had[0] === next[0] && had[1] === next[1]) return [];
+      const made: FakeLane = { ...old, id: Math.max(600, ...FAKE_LANES.keys()) + 1, curves: { ...old.curves, [command.point]: next } };
+      FAKE_LANES.set(made.id, made);
+      const at = home.lanes.findIndex((l) => l.laneId === command.lane);
+      home.lanes[at] = { ...home.lanes[at]!, laneId: made.id };
+      if (automation.selected?.laneId === command.lane) automation.selected = { ...automation.selected, laneId: made.id };
+      step();
+      break;
+    }
     case "addAutoPoint":
     case "deleteAutoPoints":
+    case "insertAutoShape":
+    case "scaleAutoPoints":
       return [];
     // Round 12 M5: the points of the master's lane are made anew under a new id, as Rust does; no row of the history.
     case "addFadeOut": {
@@ -3584,10 +3805,14 @@ function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selec
     instrument: "sine",
     sound: builtinSound("sine"),
     gainDb: 0,
-    sends: [null, null],
-    sendDefaults: [null, null],
+    sends: sendsOf(null, null),
+    sendDefaults: sendsOf(null, null),
+    sendsPre: [...NO_SENDS_PRE],
+    output: { kind: "master" },
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
+    keysIn: null,
+    freeze: null,
   });
   s.song.playTarget = vocal.selected ? VOCAL_TRACK_ID : keys.id;
   s.song.keysTarget = keys.id;
@@ -3687,6 +3912,69 @@ SCENES.twoRec = {
       vocals: [{ track: VOCAL_REF, input: "mono1" }],
       monitor: true,
     };
+  },
+  meters: { ...QUIET, keys: [60, 64, 67], mics: [micAt(-14)], position: VOCAL_REC_AT },
+  live: {
+    seq: 3,
+    recording: 1,
+    notes: [
+      { lap: 0, index: 0, key: 60, velocity: 83, start: 4 * BAR, length: TPQ },
+      { lap: 0, index: 1, key: 64, velocity: 83, start: 5 * BAR, length: TPQ },
+      { lap: 0, index: 2, key: 67, velocity: 83, start: 6 * BAR, length: null },
+    ],
+  },
+};
+
+/**
+ * Round 14 R1: two keyboards plugged in. 「1 ピアノ」 and 「3 ベース」 have their ● set by hand and take one keyboard each; 「2 …」 takes a
+ * keyboard that is not plugged in; 「6 歌」 has its ●.
+ */
+function twoKeyboardsArmed(s: AppState): number {
+  vocalSong(s, { armed: true, monitor: false, selected: false });
+  s.keyboards.list.push(keyboard("microKEY2-37", 2));
+  const [first, second] = s.keyboards.list;
+  const [piano, other, third] = s.song.tracks;
+  fakeKeysIn(s.song, s.keyboards.list, [piano!.id, third!.id], { [piano!.id]: first!.id, [other!.id]: "KeyLab 61", [third!.id]: second!.id });
+  return third!.id;
+}
+// Round 14 M7: 「1 ピアノ」 frozen, 「2 …」 frozen with its baked sound still being made, the baked sound of 「3 …」 standing in for the PC,
+// the others not frozen.
+SCENES.r14M7 = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    const [piano, second, third] = s.song.tracks;
+    fakeFreeze(s.song, {
+      [piano!.id]: { state: "frozen" },
+      [second!.id]: { state: "preparing", percent: 40 },
+      [third!.id]: { state: "standIn", standIn: "overload" },
+    });
+    s.status.message = { id: "stoodIn", count: 1, why: "overload" };
+  },
+  meters: QUIET,
+};
+// Round 14 X7: a song opened from its pack on a PC without one of its plugins: the baked sound the pack brought stands in for
+// 「1 ピアノ」 (not the sine wave), and 「3 …」 can be frozen with the one it brought.
+SCENES.r14X7StandIn = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    const [piano, , third] = s.song.tracks;
+    fakeFreeze(s.song, {
+      [piano!.id]: { state: "standIn", standIn: "pluginMissing" },
+      [third!.id]: { packed: true },
+    });
+    s.status.message = { id: "stoodIn", count: 1, why: "pluginMissing" };
+  },
+  meters: QUIET,
+};
+// Round 14 R1: three tracks wait for R.
+SCENES.r14R1 = { setup: (s) => void twoKeyboardsArmed(s), meters: QUIET };
+// Round 14 R1: recording to the three of them at once (the proposal card's 「3 本に録っています」).
+SCENES.r14R1Rec = {
+  setup(s) {
+    const third = twoKeyboardsArmed(s);
+    vocalRecording(s, true);
+    s.transport.recordingKeys = [{ track: third, from: 4 * BAR, take: 1, clip: null }];
+    s.status.message = { id: "recordingTracks", count: 3 };
   },
   meters: { ...QUIET, keys: [60, 64, 67], mics: [micAt(-14)], position: VOCAL_REC_AT },
   live: {
@@ -3844,7 +4132,7 @@ function audioEditSong(s: AppState): void {
   ];
   vocalTrackOf(s).clips[1]!.takeId = LEFT_CLIP + 1;
   s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
   s.transport.position = 6 * BAR;
   s.song.undoCount = 22;
   s.status.message = { id: "clipSplit", name: "歌 テイク 1", tick: 6 * BAR, count: 1 };
@@ -3869,7 +4157,7 @@ const audioDrop = (name: string, files: number, sf2: number, x: number, y: numbe
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: false });
     s.song.file = "saved";
-    s.workspace.fileDrop = { name, addable: true, files, sf2, audio: files - sf2 };
+    s.workspace.fileDrop = { name, addable: true, files, sf2, audio: files - sf2, midi: 0, sfz: 0 };
   },
   after: (s) => (s.status.message = { id: "audioDragging", audio: files - sf2, sf2 }),
   meters: QUIET,
@@ -3884,6 +4172,49 @@ SCENES.audioDrop = audioDrop("ドラム キック.wav", 8, 0, 520, 385);
 SCENES.audioDropRight = audioDrop("ドラム キック.wav", 8, 0, 760, 385);
 // An SF2 file among them: 「SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ」.
 SCENES.audioDropMixed = audioDrop("ドラム キック.wav", 4, 1, 520, 385);
+// Round 14 X1: one MIDI file over a keys track: the frame is on a new row, from the head of the bar under the pointer.
+SCENES.midiDrop = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    s.song.file = "saved";
+    s.workspace.fileDrop = FAKE_MIDI_DROP;
+  },
+  after: (s) => (s.status.message = { id: "midiDragging" }),
+  meters: QUIET,
+  events: [{ type: "fileDrag", x: 640, y: 385 }],
+};
+// Round 14 F2: keys the person set (Save, the mixer, 「MIDI を読みこむ…」, a newer meloet's), for the key list.
+SCENES.r14Shortcuts = {
+  setup(s) {
+    bandSong(s);
+    s.song.playTarget = BAND_TRACK_ID + 2;
+    s.workspace.shortcuts = [
+      { id: "menu.importMidi", key: "Mod+Shift+I" },
+      { id: "menu.mixer", key: "Shift+X" },
+      { id: "menu.save", key: "Mod+Alt+S" },
+      { id: "newer.operation", key: "Mod+Alt+N" },
+    ];
+  },
+  meters: QUIET,
+};
+// Round 14 X1: the question about the file's tempo and time signature.
+SCENES.midiAsk = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    s.song.file = "saved";
+    s.workspace.midiAsk = FAKE_MIDI_ASK;
+  },
+  meters: QUIET,
+};
+// Round 14 X1: what the status line says once the file went in.
+SCENES.midiImported = {
+  setup(s) {
+    vocalSong(s, { armed: false, monitor: false, selected: false });
+    s.song.file = "saved";
+  },
+  after: (s) => (s.status.message = { id: "midiImported", file: "ドラム.mid", tracks: 3, notes: 812 }),
+  meters: QUIET,
+};
 
 // F7-AudioMissing: a song opened on a PC where two of its audio files are not found.
 SCENES.audioMissing = {
@@ -3901,6 +4232,8 @@ SCENES.audioMissing = {
       clip: LEFT_CLIP,
       missing: { audio: 64, file: TAKE_1.file, wasAt: `はじめての曲/音/${TAKE_1.file}` },
       tuneUsable: false,
+      warp: null,
+      leveling: null,
     };
   },
   bands: ["params"],
@@ -3933,7 +4266,7 @@ SCENES.audioKinds = {
       fakeVocalClip(76, "歌 テイク 1", 6 * BAR, 8 * BAR, fakeAudioClip(FAKE_AUDIO.get(64)!)),
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
     s.audioWork = { jobs: [{ kind: "rendering", audio: DRUMS_WAV.id, clip: 74, percent: 34 }], bounce: null, joining: false };
   },
   bands: ["params"],
@@ -3995,6 +4328,100 @@ SCENES.r13V5Smooth = {
   meters: QUIET,
 };
 
+// Round 14 R4: r13V5 with a second vocal track 「7 歌 2」 that is chosen as 「主旋律」, and the head of the fourth blob moved
+// 50 ms later (the gray.7 border is where it was sung). The shot presses the clip and E as r13V5 does, then that blob.
+SCENES.r14R4 = {
+  setup(s) {
+    SCENES.r13V5!.setup(s);
+    const own = vocalTrackOf(s);
+    const lead = VOCAL_TRACK_ID + 1;
+    s.song.tracks.push({ ...structuredClone(own), id: lead, number: 7, name: "歌 2", clips: [fakeVocalClip(VOICE_CLIP + 4, "歌 2 テイク 1", 4 * BAR, 8 * BAR, fakeAudioClip(TAKE_1))] });
+    fakeSetVoiceLead(lead);
+    own.clips[0]!.audio!.warp = fakeHeadMoved(VOICE_CLIP + 1, 3, 2400);
+  },
+  meters: QUIET,
+};
+
+// Round 14 R9: r13V5 with lyric lines on bars 5 to 8, the melody the voice sings in tune on 「5 シンセ」 over bars 5–8 (the
+// guide 「自動」 picks), and 「歌い直しリスト」 of 「6 歌」 open as Rust would list it (the card's three lines). The shot presses the
+// clip and E as r13V5 does: the guide's notes are drawn faintly behind the blobs.
+function retakeSong(s: AppState): void {
+  SCENES.r13V5!.setup(s);
+  const synth = s.song.tracks[4]!;
+  const take = fakeGuideTake(VOICE_CLIP + 8, (4 * BAR) / ((TPQ * FAKE_SONG_BPM) / 60), (TPQ * FAKE_SONG_BPM) / 60);
+  FAKE_TAKES.set(take.id, take);
+  synth.clips = [...synth.clips, { ...fakeClip(VOICE_CLIP + 9, "メロディ", 5, 9, 1, [take.id]) }].sort((a, b) => a.start - b.start);
+  s.timeline.lyrics = [
+    { id: 701, tick: 4 * BAR, text: "きみのこえが とどくまで" },
+    { id: 702, tick: 5 * BAR, text: "あしたのそらへ" },
+    { id: 703, tick: 6 * BAR, text: "ほら いま" },
+    { id: 704, tick: 7 * BAR, text: "うたうよ" },
+  ];
+  s.workspace.singGuide = { choice: { kind: "auto" }, track: synth.id };
+}
+SCENES.r14R9 = {
+  setup(s) {
+    retakeSong(s);
+    const list: RetakeView = {
+      track: VOCAL_TRACK_ID,
+      state: "ready",
+      sung: 4,
+      rows: [
+        { line: 701, start: 4 * BAR, end: 5 * BAR, bar: 5, text: "きみのこえが とどくまで", off: { tick: 4 * BAR + 2 * TPQ, key: 62, cents: -40 }, offMore: 0, late: null, lateMore: 0, clipped: 0 },
+        { line: 702, start: 5 * BAR, end: 6 * BAR, bar: 6, text: "あしたのそらへ", off: null, offMore: 0, late: { tick: 5 * BAR, key: 64, ms: 60 }, lateMore: 0, clipped: 0 },
+        { line: 703, start: 6 * BAR, end: 7 * BAR, bar: 7, text: "ほら いま", off: { tick: 6 * BAR + TPQ, key: 59, cents: 38 }, offMore: 1, late: null, lateMore: 0, clipped: 1 },
+      ],
+    };
+    fakeRetakeLists.set(VOCAL_TRACK_ID, list);
+    s.workspace.retake = list;
+  },
+  meters: QUIET,
+};
+// Round 14 R9: the guide line while the song plays: the piano roll on the clip of r13V5 (the shot presses it and E), the
+// listener moving from bar 5 and the input singing D4 −20 cents, heard 60 ms before each message.
+SCENES.r14R9Line = {
+  setup(s) {
+    retakeSong(s);
+    s.transport.state = "playing";
+  },
+  meters: {
+    ...QUIET,
+    mics: [{ track: VOCAL_TRACK_ID, peak: [0.3, 0.3], clipped: false, stereo: false, pitch: { note: 62, cents: -20 }, pitchAgoMs: 60 }],
+    position: { tick: 4 * BAR + TPQ, ticksPerUs: (TPQ * FAKE_SONG_BPM) / 60 / 1e6, state: "playing", countInBeatsLeft: 0, lap: 0 },
+  },
+};
+
+// Round 14 N1: compTakes with three lyric lines over the clip (bars 5–8) and its take table open as Rust would give it:
+// the rows cut a little before bars 6 and 7, the marks of the card's sample, and the second row heard in take 3.
+// r14N1Listening: the table while the voices of the takes are still looked for.
+SCENES.r14N1 = {
+  setup(s) {
+    SCENES.compTakes!.setup(s);
+    s.timeline.lyrics = [
+      { id: 701, tick: 4 * BAR, text: "きみのこえがとどくまで" },
+      { id: 702, tick: 5 * BAR, text: "あしたのそらへ" },
+      { id: 703, tick: 6 * BAR, text: "ほら いま" },
+    ];
+    const clip = vocalTrackOf(s).clips[0]!;
+    clip.comp = [
+      { from: 0, take: COMP_CLIP + 2 },
+      { from: BAR - 180, take: COMP_CLIP + 3 },
+      { from: 2 * BAR - 240, take: COMP_CLIP + 1 },
+    ];
+    const table = fakeTakeTable(VOCAL_TRACK_ID, clip, BAR, TPQ);
+    fakeTakeTables.set(clip.id, table);
+    s.workspace.takeTable = { ...table, heard: { from: BAR - 180, take: COMP_CLIP + 3 } };
+  },
+  meters: QUIET,
+};
+SCENES.r14N1Listening = {
+  setup(s) {
+    SCENES.compTakes!.setup(s);
+    s.workspace.takeTable = { clip: COMP_CLIP, track: VOCAL_TRACK_ID, state: "listening", lines: false, guide: true, frozen: false, takes: [], rows: [], heard: null };
+  },
+  meters: QUIET,
+};
+
 // Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {
@@ -4038,7 +4465,7 @@ function stretchSong(s: AppState, name: string, audio: AudioClipView): void {
   vocalSong(s, { armed: true, monitor: false, selected: true });
   vocalTrackOf(s).clips = [fakeVocalClip(LEFT_CLIP, name, 4 * BAR, 6 * BAR, audio)];
   s.arrange = { ...arrangeOf(LEFT_CLIP), pianoRollClip: null };
-  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true };
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
   s.transport.position = 4 * BAR;
   s.song.undoCount = 14;
 }
@@ -4078,7 +4505,7 @@ SCENES.stretchTune = {
 SCENES.stretchTuneUnusable = {
   setup(s) {
     stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, fakeStretch(steadyTempo(FAKE_SONG_BPM), FAKE_SONG_BPM)));
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: false };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: false, warp: null, leveling: null };
   },
   bands: ["params"],
   meters: QUIET,
@@ -4086,6 +4513,69 @@ SCENES.stretchTuneUnusable = {
 // A file brought in: it does not follow, 「この音のテンポ」 is 「—」 with 「さがす」.
 SCENES.stretchNoTempo = {
   setup: (s) => stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM))),
+  bands: ["params"],
+  meters: QUIET,
+};
+// Round 14 E3 「ワープ」: a file brought in with 「ワープ」 on. Its onsets are drawn over the clip: on the eighth-note grid
+// in accent, off it in gray.10.
+function warpSong(s: AppState): void {
+  stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
+  const clip = vocalTrackOf(s).clips[0]!;
+  s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: LEFT_CLIP, missing: null, tuneUsable: true, warp: fakeWarpView(clip, FAKE_SONG_BPM), leveling: null };
+  s.arrange = { ...s.arrange, tallTrack: VOCAL_TRACK_ID };
+}
+SCENES.warp = { setup: warpSong, bands: ["params"], meters: QUIET };
+// The onsets are still looked for.
+SCENES.warpListening = {
+  setup(s) {
+    warpSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind === "clip" && sel.warp) sel.warp = { ...sel.warp, state: "listening", onsets: [], tempoGuessCenti: null };
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// After 「頭を拍に寄せる」: every onset is on the grid, and the wave is stretched between them.
+SCENES.warpSnapped = {
+  setup(s) {
+    warpSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind !== "clip" || !sel.warp) return;
+    for (const change of fakeWarpCommand(s, { type: "snapOnsets", clip: LEFT_CLIP, take: sel.warp.take, grid: TPQ / 2 }) ?? []) {
+      // A copy of the fake's own song: it has what the fake keeps beside the views.
+      if (change.section === "song") s.song = change.value as typeof s.song;
+      if (change.section === "params") s.params = change.value;
+    }
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// Round 14 R5 「音量の線」: the chosen clip's volume line after 「大きさをそろえる」 (a made-up word every half note), in its tall
+// row: the line goes up for the quiet words and down for the loud ones, and its points are squares on it.
+function levelSong(s: AppState): void {
+  stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, { gainDb: -3 }));
+  const clip = vocalTrackOf(s).clips[0]!;
+  clip.audio = { ...clip.audio!, level: fakeEvenLine(fakeWords(clip), 60, 6, null) };
+  s.arrange = { ...s.arrange, tallTrack: VOCAL_TRACK_ID };
+}
+SCENES.level = { setup: levelSong, bands: ["params"], meters: QUIET };
+// The words are being measured.
+SCENES.levelListening = {
+  setup(s) {
+    levelSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind === "clip") sel.leveling = { kind: "listening" };
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// Into the track's volume: the accompaniment is being measured.
+SCENES.levelAccompaniment = {
+  setup(s) {
+    levelSong(s);
+    const sel = s.params.selected;
+    if (sel?.kind === "clip") sel.leveling = { kind: "accompaniment", percent: 40 };
+  },
   bands: ["params"],
   meters: QUIET,
 };
@@ -4116,7 +4606,7 @@ SCENES.stretchRamp = {
       fakeVocalClip(RIGHT_CLIP, "歌 テイク 2", 5 * BAR, 9 * BAR, fakeAudioClip(HARMONY, fakeStretch(steadyTempo(FAKE_SONG_BPM), 108))),
     ];
     s.arrange = { ...arrangeOf(RIGHT_CLIP), pianoRollClip: null };
-    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true };
+    s.params.selected = { kind: "clip", track: VOCAL_TRACK_ID, clip: RIGHT_CLIP, missing: null, tuneUsable: true, warp: null, leveling: null };
   },
   bands: ["params"],
   meters: QUIET,
@@ -4289,10 +4779,14 @@ function midiSong(s: AppState): void {
     instrument: "sine",
     sound: builtinSound("sine"),
     gainDb: 0,
-    sends: [null, null],
-    sendDefaults: [null, null],
+    sends: sendsOf(null, null),
+    sendDefaults: sendsOf(null, null),
+    sendsPre: [...NO_SENDS_PRE],
+    output: { kind: "master" },
     clips: [],
     voice: { ...FAKE_VOICE_NONE },
+    keysIn: null,
+    freeze: null,
   });
   s.song.tracks.forEach((t, i) => (t.number = i + 1));
   s.song.name = "はじめての曲";
@@ -4422,6 +4916,63 @@ SCENES.exportDoneMidiTracks = exportingScene({
 // Spec 6 「書き出しをやめた」.
 SCENES.exportCancelled = exportingScene({ state: "cancelled" });
 SCENES.exportFailed = exportingScene({ state: "failed", reason: { kind: "cannotWrite" } });
+
+// Round 14 X4 「ほかのソフトへ渡す」: the dialog at the hand-off, its question about a folder with files, a disk without room, and
+// the run that ended (「9 つのファイル」, the folder).
+const handoffScene = (over: Partial<ExportDialogView> = {}): SceneDef => ({
+  setup(s) {
+    exportDialogScene().setup(s);
+    const d = s.export.dialog!;
+    Object.assign(d, fakeHandoffOf(s.song, d, fakeExportFolder(d)), over);
+  },
+  after: (s) => (s.status.message = { id: "exportDialogOpen" }),
+  meters: QUIET,
+});
+SCENES.exportHandoff = handoffScene();
+SCENES.exportHandoffReplace = handoffScene({ replace: { count: 1, file: fakeHandoffName("はじめての曲") } });
+SCENES.exportHandoffNoRoom = handoffScene({ check: { state: "failed", reason: { kind: "noRoom", needMb: 1200 } }, canExport: false });
+SCENES.exportDoneHandoff = exportingScene({
+  state: "done",
+  file: fakeHandoffName("はじめての曲"),
+  files: 9,
+  place: `~/ミュージック/はじめての曲/${fakeHandoffName("はじめての曲")}`,
+  lengthS: 182,
+  sampleRate: 48000,
+  mp3Kbps: null,
+  bits: "bits24",
+  wave: [],
+  lufs: null,
+  truePeakDb: null,
+  midiTracks: null,
+});
+SCENES.exportFailedNoRoom = exportingScene({ state: "failed", reason: { kind: "noRoom", needMb: 1200 } });
+
+// Round 14 X7 「箱に詰める」: the dialog at the pack (one track with plugins that gets no baked sound), and the run that ended.
+const boxScene = (over: Partial<ExportDialogView> = {}): SceneDef => ({
+  setup(s) {
+    exportDialogScene().setup(s);
+    const d = s.export.dialog!;
+    Object.assign(d, fakePackOf(s.song, d, fakeExportFolder(d), { audio: 3, sounds: 1, baked: 2, unbaked: 1 }), over);
+  },
+  after: (s) => (s.status.message = { id: "exportDialogOpen" }),
+  meters: QUIET,
+});
+SCENES.exportPack = boxScene();
+SCENES.exportPackReplace = boxScene({ replace: { count: 1, file: fakePackName("はじめての曲") } });
+SCENES.exportDonePack = exportingScene({
+  state: "done",
+  file: fakePackName("はじめての曲"),
+  files: 8,
+  place: `~/ミュージック/はじめての曲/${fakePackName("はじめての曲")}`,
+  lengthS: 182,
+  sampleRate: 48000,
+  mp3Kbps: null,
+  bits: "bits32",
+  wave: [],
+  lufs: null,
+  truePeakDb: null,
+  midiTracks: null,
+});
 
 // ---- round 8 (protocol 27): the sound pack, several vocal clips, the check and the solo of the export ----
 // The states of the mocks F8-PackAsk, F8-PackGet, F8-PackFail, F8-PackSettings, F8-MultiClip, F8-ExportCheck and
@@ -4662,6 +5213,542 @@ SCENES.exportCheck = checkScene({ state: "counting", percent: 38, peakDb: -3.5, 
 // F8-ExportClip: 「0 dB をこえる所が 3 か所あります（いちばん大きい所 +1.2 dB）。音が割れます。」
 SCENES.exportClip = checkScene({ state: "done", peakDb: 1.2, clips: true, over: 3, lufs: null, truePeakDb: null }, false);
 
+// Round 14 E7 (not from a mock; the proposal's picture): the 「コード」 lane under the ruler with C, Am, F and G7 a bar each and D from
+// bar 5, the key C major at the head and a key change to D major at bar 5; Am chosen; the piano follows the chords. r14E7Roll: the piano
+// roll shows the clip 「イントロ」, the rows of the chord sounding there lit.
+function chordLaneSong(s: AppState): void {
+  pianoRollSong(s);
+  const chords = [
+    { id: 951, tick: 0, chord: { root: 0, quality: "major" as const } },
+    { id: 952, tick: BAR, chord: { root: 9, quality: "minor" as const } },
+    { id: 953, tick: 2 * BAR, chord: { root: 5, quality: "major" as const } },
+    { id: 954, tick: 3 * BAR, chord: { root: 7, quality: "seventh" as const } },
+    { id: 955, tick: 4 * BAR, chord: { root: 2, quality: "major" as const } },
+  ];
+  s.timeline.chords = {
+    chords: fakeChordEnds(s, chords),
+    keys: [
+      { id: 961, tick: 0, key: { root: 0, mode: "major" } },
+      { id: 962, tick: 4 * BAR, key: { root: 2, mode: "major" } },
+    ],
+    followers: [1],
+  };
+  s.timeline.selected = { kind: "chord", id: 952 };
+}
+SCENES.r14E7 = { setup: chordLaneSong, meters: QUIET };
+SCENES.r14E7Roll = { setup: chordLaneSong, bands: ["pianoRoll"], meters: QUIET };
+// Both lanes: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29).
+SCENES.r14E7Lyrics = {
+  setup(s) {
+    chordLaneSong(s);
+    s.timeline.lyrics = [
+      { id: 901, tick: 0, text: "きみのこえがとどくまで" },
+      { id: 902, tick: 2 * BAR, text: "あしたのそらへ" },
+    ];
+  },
+  meters: QUIET,
+};
+// Round 14 M11 (the box of the proposal card): 「聞きくらべ」 of the compressor of 2, chosen in the panel; `heardIn`, `louderDb` and
+// `measuring` as the scene says (the fake measures nothing).
+function compareScene(heardIn: boolean, louderDb: number | null, measuring: boolean): SceneDef {
+  return {
+    setup(s) {
+      mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+      const insert: InsertRef = { strip: { kind: "track", id: s.song.tracks[1]!.id }, slot: 0 };
+      const keyChoices = fakeKeyChoices(s.song.tracks, insert, "compressor");
+      s.params.selected = { kind: "builtin", insert, effect: "compressor", values: effectDefaults("compressor"), row: null, preset: null, keyChoices };
+      s.workspace.compare = { insert, heardIn, matched: true, louderDb, measuring };
+      s.transport.state = "playing";
+    },
+    bands: ["mixer", "params"],
+    meters: MIXER_METERS,
+  };
+}
+SCENES.r14M11 = compareScene(false, 1.8, false);
+SCENES.r14M11Measuring = compareScene(true, null, true);
+SCENES.r14M11Quieter = compareScene(true, -1.2, false);
+// Round 14 M5 (the proposal card's sample): the EQ of 2 ベース, its low cut at 24 dB/oct, 「帯域 3」 chosen at 2.4 kHz −4.5 dB,
+// band 5 in use, over the sound that comes out of it while the song plays. `spectrum`: 「スペクトル」 on.
+function eqScene(spectrum: boolean, plain: boolean): SceneDef {
+  return {
+    setup(s) {
+      mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+      const track = s.song.tracks[1]!;
+      track.inserts = firstInsert("eq4");
+      track.slots = builtinSlots(track.inserts);
+      const insert: InsertRef = { strip: { kind: "track", id: track.id }, slot: 0 };
+      const values = effectDefaults("eq4");
+      const at = (id: string) => EFFECT_PARAMS.eq4.findIndex((p) => p.id === id);
+      if (!plain) {
+        for (const [id, v] of [
+          ["lowCut", 1],
+          ["lowFreq", 60],
+          ["lowMidFreq", 250],
+          ["lowMidGain", 3],
+          ["highMidFreq", 2400],
+          ["highMidGain", -4.5],
+          ["highMidWidth", 1.2],
+          ["highGain", 2.5],
+          ["band5On", 1],
+          ["band5Freq", 800],
+          ["band5Gain", -2],
+          ["band5Width", 2],
+        ] as const)
+          values[at(id)] = v;
+      }
+      s.params.selected = { kind: "builtin", insert, effect: "eq4", values, row: plain ? null : at("highMidFreq"), preset: null, keyChoices: null };
+      s.workspace.eqSpectrum = spectrum;
+      s.transport.state = "playing";
+    },
+    bands: ["params"],
+    meters: { ...MIXER_METERS, ...(spectrum ? { eqSpectrum: fakeEqSpectrum() } : {}) },
+  };
+}
+SCENES.r14M5 = eqScene(true, false);
+SCENES.r14M5New = eqScene(false, true);
+
+// Round 14 K1 (the proposal card's picture): the section lane over the markers of R10-Markers, 「サビ」 and 「Aメロ」 with colors.
+// `r14K1Heard`: 「並べかえの試し聞き」 plays 「サビ → Aメロ → サビ」, the second box sounding. `r14K1Jump`: 「サビ」 was pressed
+// while the song plays, and waits for the end of the bar.
+function sectionsScene(more: (s: AppState) => void = () => {}): SceneDef {
+  return {
+    setup: markerSong,
+    after(s) {
+      const colors: Record<number, number> = { 2: 2, 3: 4 };
+      s.timeline.sections = { ...s.timeline.sections, boxes: s.timeline.sections.boxes.map((b) => ({ ...b, color: colors[b.marker] ?? null })) };
+      more(s);
+    },
+    meters: QUIET,
+  };
+}
+// Round 14 E11: the quantize panel with 「クセを残す」 on and 「タイミングのクセ」 under it.
+SCENES.r14E11 = {
+  setup: (s) => {
+    pianoRollSong(s);
+    s.pianoRoll.habit = { keep: true, chart: fakeHabitChart() };
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
+// Round 14 O2: 「ペダルのにごり取り」; the take's pedal has four spots (two late, one pressed again too early, one left by fingers).
+SCENES.r14O2 = {
+  setup: (s) => {
+    pianoRollSong(s);
+    s.pianoRoll.pedal = fakePedalSpots();
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
+// Round 14 E1: the quantize panel with a groove taken out of a clip chosen, 「強さも寄せる」 on, and a track the 「ノリの親」.
+SCENES.r14E1 = {
+  setup: (s) => {
+    pianoRollSong(s);
+    const parent = s.song.tracks.at(-1)?.id ?? null;
+    s.pianoRoll.grooves = {
+      ...fakeGrooves(),
+      stored: [
+        { id: 1000, name: "ドラム イントロ" },
+        { id: 1001, name: "ベース 生" },
+      ],
+      choice: { kind: "stored", id: 1000 },
+      velocity: true,
+      parent,
+    };
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
+SCENES.r14K1 = sectionsScene();
+SCENES.r14K1Heard = {
+  ...sectionsScene((s) => {
+    const order = [3, 2, 3];
+    const pieces = fakeHeardPieces(s.timeline.sections.boxes, order)!;
+    s.timeline.sections = { ...s.timeline.sections, heard: { order, pieces } };
+    s.transport.state = "playing";
+  }),
+  meters: { ...QUIET, position: { tick: 8 * BAR, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
+};
+SCENES.r14K1Jump = {
+  ...sectionsScene((s) => {
+    s.timeline.sections = { ...s.timeline.sections, jump: { marker: 3, at: 7 * BAR } };
+    s.transport.state = "playing";
+  }),
+  meters: { ...QUIET, position: { tick: 6 * BAR + TPQ, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
+};
+
+// Round 14 E4: 「ドラム」 of the vocal track made into a sound on the track below it, selected, its panel open.
+function samplerSong(s: AppState, form: "keys" | "slices"): FakeTrack {
+  stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
+  const frames = 4 * FAKE_SAMPLER_RATE;
+  const view: SamplerView = {
+    id: 90,
+    name: "ドラム",
+    audio: DRUMS_WAV.id,
+    frames,
+    sampleRate: FAKE_SAMPLER_RATE,
+    channels: 2,
+    form:
+      form === "keys"
+        ? { kind: "keys", ...fakeKeysForm(frames), start: 2_400, looped: [96_000, 168_000], root: 57, sustain: 70, releaseMs: 450 }
+        : fakeForm("onsets", frames, 0.3125 * FAKE_SAMPLER_RATE),
+  };
+  const at = s.song.tracks.findIndex((t) => t.id === VOCAL_TRACK_ID);
+  const made = fakeSamplerTrack(s.song.tracks[0]!, 80, "ドラム", view);
+  s.song.tracks.splice(at + 1, 0, made);
+  s.song.tracks.forEach((t, i) => (t.number = i + 1));
+  s.song.playTarget = made.id;
+  s.song.keysTarget = made.id;
+  s.shelf.samplers = [view];
+  s.params.selected = { kind: "sound", track: made.id, sound: { kind: "sampler", name: view.name }, knobs: null };
+  s.arrange = { ...s.arrange, selectedClips: [], pianoRollClip: null };
+  return made;
+}
+SCENES.r14E4Keys = { setup: (s) => void samplerSong(s, "keys"), bands: ["params"], meters: QUIET };
+SCENES.r14E4Slices = { setup: (s) => void samplerSong(s, "slices"), bands: ["pianoRoll", "params"], meters: QUIET };
+// A vocal clip 「歌 テイク 1」 to open 「音色にする ▸」 on (shoot_ui's r14E4Menu).
+SCENES.r14E4Clip = {
+  setup: (s) => stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, fakeStretch(null, FAKE_SONG_BPM))),
+  meters: QUIET,
+};
+// The shelf lists the song's own sounds last, under 「この曲の音色」 with 「音のファイルから作る…」.
+SCENES.r14E4Shelf = {
+  setup(s) {
+    const made = samplerSong(s, "slices");
+    s.shelf.mode = { kind: "replace", track: s.song.tracks[0]!.id };
+    s.shelf.selectedSound = { kind: "sampler", id: (made.sound as SamplerView).id };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+// Round 14 X2 (no mock): the first track's sound is an outside device, selected, its settings in the parameters panel.
+function outsideSong(s: AppState, connected = true): FakeTrack {
+  s.audio.midiOuts = FAKE_OUT_PORTS.filter((p) => connected || p !== FAKE_OUT_PORTS[0]);
+  s.audio.midiClock = { port: FAKE_OUT_PORTS[1]!.id, name: FAKE_OUT_PORTS[1]!.name, connected: true };
+  const track = s.song.tracks[0] as FakeTrack;
+  fakeOutsideTrack(track, FAKE_OUT_PORTS[0]!, connected);
+  s.song.playTarget = track.id;
+  s.song.keysTarget = track.id;
+  s.params.selected = { kind: "sound", track: track.id, sound: { kind: "outside", name: FAKE_OUT_PORTS[0]!.name }, knobs: null };
+  s.arrange = { ...s.arrange, selectedClips: [], pianoRollClip: null };
+  return track;
+}
+SCENES.r14X2 = { setup: (s) => void outsideSong(s), bands: ["params"], meters: QUIET };
+// The device pulled out: the song keeps it, its name in gray.8 with 「（つながっていません）」.
+SCENES.r14X2Missing = { setup: (s) => void outsideSong(s, false), bands: ["params"], meters: QUIET };
+// The advanced settings with 「MIDI クロックを送る」 on TR-8S.
+SCENES.r14X2Clock = {
+  setup(s) {
+    settingsAdv7(s);
+    s.audio.midiOuts = [...FAKE_OUT_PORTS];
+    s.audio.midiClock = { port: FAKE_OUT_PORTS[1]!.id, name: FAKE_OUT_PORTS[1]!.name, connected: true };
+  },
+  meters: QUIET,
+};
+// The shelf lists the PC's ports last, under 「外の機械」.
+SCENES.r14X2Shelf = {
+  setup(s) {
+    const track = outsideSong(s);
+    s.shelf.mode = { kind: "replace", track: track.id };
+    s.shelf.currentSound = { kind: "outside", port: FAKE_OUT_PORTS[0]!.id };
+    s.shelf.selectedSound = { kind: "outside", port: FAKE_OUT_PORTS[1]!.id };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+
+// Round 14 M10 (no mock): the mixer band with two kept mixes, 「サビ用」 as the song's mix is now.
+function mixSnapshotSong(s: AppState): void {
+  mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+  s.params = { selected: null, clips: null };
+  s.song.mixSnapshots = [
+    { name: "サビ用", asNow: true },
+    { name: "静かめ", asNow: false },
+  ];
+  Object.assign(s.song, { undoCount: 14, redoCount: 0, file: "changed" });
+}
+SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
+
+// Round 14 R8 (the sample of the proposal card): the clip 「Aメロ」 has four takes of one phrase and shows take 2 in the piano roll.
+// `r14R8`: compared with take 4. `r14R8Off`: the row of the takes with nothing compared.
+for (const take of r8Takes()) FAKE_TAKES.set(take.id, take);
+function keysTakesSong(s: AppState, compared: boolean): void {
+  ready(s);
+  resetR8Takes();
+  s.song.undoCount = 5;
+  s.song.tracks[0]!.clips = [fakeClip(1, "イントロ", 1, 5, 1, [2]), fakeClip(R8_CLIP, "Aメロ", 5, 9, 2, R8_TAKES)];
+  const shown = FAKE_TAKES.get(R8_TAKES[1]!)!;
+  s.song.noteCount = shown.notes.length;
+  s.arrange = arrangeOf(R8_CLIP);
+  s.pianoRoll = { ...s.pianoRoll, take: shown.id, compare: compared ? fakeCompare(shown, FAKE_TAKES.get(R8_TAKES[3]!)!, 4) : null };
+  s.transport.position = 4 * BAR;
+  s.status.message = null;
+}
+const R8_METERS: FakeMeters = { ...QUIET, position: { tick: 4 * BAR, ticksPerUs: 0, state: "stopped", countInBeatsLeft: 0, lap: 0 } };
+SCENES.r14R8 = { setup: (s) => keysTakesSong(s, true), bands: ["pianoRoll"], meters: R8_METERS };
+SCENES.r14R8Off = { setup: (s) => keysTakesSong(s, false), bands: ["pianoRoll"], meters: R8_METERS };
+
+// Round 14 N2 (the sample of the proposal card): the clip 「サビ」 of two bars shows its one take in the piano roll; the right hand of bar 6
+// was played again along with the song, and waits. `r14N2`: 「弾き直し」 is on and the notes that would go are shown. `r14N2Off`: nothing waits.
+function replaySong(s: AppState, waiting: boolean): void {
+  ready(s);
+  const take = n2Take();
+  FAKE_TAKES.set(take.id, take);
+  s.song.undoCount = 3;
+  s.song.tracks[0]!.clips = [fakeClip(1, "イントロ", 1, 5, 1, [2]), fakeClip(N2_CLIP, "サビ", 5, 7, 1, [N2_TAKE])];
+  s.song.noteCount = take.notes.length;
+  s.arrange = arrangeOf(N2_CLIP);
+  s.pianoRoll = { ...s.pianoRoll, take: take.id, replay: waiting ? fakeReplay(take) : null };
+  s.transport.position = N2_START;
+  s.transport.replay = { on: waiting, canPutPlayed: waiting };
+  s.transport.canKeepPlayed = waiting;
+  s.status.message = null;
+}
+SCENES.r14N2 = { setup: (s) => replaySong(s, true), bands: ["pianoRoll"], meters: R8_METERS };
+SCENES.r14N2Off = { setup: (s) => replaySong(s, false), bands: ["pianoRoll"], meters: R8_METERS };
+// The mix of step 11 heard: 3 strips differ, 1 effect the song has now is passed by, 2 it had are gone.
+SCENES.r14M10Listen = {
+  setup(s) {
+    mixSnapshotSong(s);
+    s.song.loopRange = { start: 4 * 7680, end: 8 * 7680 };
+    s.song.loopOn = true;
+    s.workspace.mixListen = {
+      from: { kind: "step", index: 11, step: 11 },
+      then: true,
+      strips: 3,
+      passed: 1,
+      lost: 2,
+      level: fakeMixLevel(s, { kind: "loop" }),
+    };
+    s.transport.state = "playing";
+  },
+  bands: ["mixer"],
+  meters: MIXER_METERS,
+};
+// The same while its loudness is measured: no number yet, over 8 bars from bar 1.
+SCENES.r14M10Measuring = {
+  ...SCENES.r14M10Listen!,
+  setup(s) {
+    SCENES.r14M10Listen!.setup!(s);
+    const listen = s.workspace.mixListen!;
+    s.workspace.mixListen = { ...listen, level: { ...fakeMixLevel(s, { kind: "here" }), louderDb: null, state: { kind: "measuring", percent: 40 } } };
+  },
+};
+// Round 14 AI3 (the sample of the proposal card): two proposals of an AI wait. `r14AI3`: nothing heard yet. `r14AI3Heard`: the
+// first is heard while the song plays, without its last part. `r14AI3Stale`: the song changed since they were made.
+SCENES.r14AI3 = {
+  setup(s) {
+    mixSnapshotSong(s);
+    s.workspace.proposals = fakeProposals();
+  },
+  bands: ["mixer"],
+  meters: QUIET,
+};
+SCENES.r14AI3Heard = {
+  setup(s) {
+    SCENES.r14AI3!.setup!(s);
+    const view = s.workspace.proposals!;
+    s.workspace.proposals = { ...view, heard: fakeProposalHeard(s as FakeState, view.list[0]!, [0, 1, 2], null) };
+    s.transport.state = "playing";
+  },
+  bands: ["mixer"],
+  meters: MIXER_METERS,
+};
+SCENES.r14AI3Stale = {
+  ...SCENES.r14AI3!,
+  setup(s) {
+    SCENES.r14AI3!.setup!(s);
+    s.workspace.proposals = { ...s.workspace.proposals!, stale: true };
+  },
+};
+// Round 14 X6 (no mock): two SFZ files were added; the kit is on a track, and its sound is chosen in the parameters panel.
+const SFZ_KIT = "Room Kit.sfz";
+function sfzSong(s: AppState): void {
+  bandSong(s, BAND_TRACKS.slice(0, 4));
+  const sfz = [
+    { file: SFZ_KIT, name: "Room Kit", kit: true, regions: 48, leftOut: 6, skipped: ["<effect>", "amp_velcurve_N", "cutoff"], skippedKinds: 3, bytes: 41_000_000 },
+    { file: "Upright.sfz", name: "Upright", kit: false, regions: 176, leftOut: 0, skipped: [], skippedKinds: 0, bytes: 380_000_000 },
+  ];
+  shelfOpen(s, { selectedSound: { kind: "sfz", file: "Upright.sfz" } }, { ...emptyLibrary(), sf2: fullLibrary().sf2, sfz, openedSfz: SFZ_KIT });
+  Object.assign(s.song.tracks[3]!, {
+    name: "Room Kit",
+    instrument: "sine",
+    sound: { kind: "sfz", file: SFZ_KIT, name: "Room Kit", kit: true },
+    drumKeys: [49, 42, 38, 36],
+  });
+}
+SCENES.r14X6Shelf = { setup: sfzSong, bands: ["shelf"], meters: QUIET };
+SCENES.r14X6Params = {
+  setup(s) {
+    sfzSong(s);
+    s.shelf = closedShelf();
+    s.params.selected = { kind: "sound", track: s.song.tracks[3]!.id, sound: { kind: "sfz", name: "Room Kit", file: SFZ_KIT }, knobs: null };
+  },
+  bands: ["params"],
+  meters: QUIET,
+};
+// A song from another PC uses an SFZ file this PC does not have.
+SCENES.r14X6Missing = {
+  setup(s) {
+    bandSong(s, BAND_TRACKS.slice(0, 4));
+    Object.assign(s.song.tracks[0]!, { instrument: "sine", sound: { kind: "sfz", file: "Upright.sfz", name: "Upright", kit: false }, standIn: "sfzMissing", name: "Upright" });
+    shelfOpen(s, { missing: [{ kind: "sfz", file: "Upright.sfz", tracks: 1 }] }, emptyLibrary());
+    s.song.loopOn = false;
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "sfzMissing", file: "Upright.sfz", tracks: 1 }),
+  meters: QUIET,
+};
+// An SFZ file held over the window.
+SCENES.r14X6Drop = {
+  setup(s) {
+    bandSong(s, BAND_TRACKS.slice(0, 4));
+    s.workspace.fileDrop = { name: SFZ_KIT, addable: true, files: 1, sf2: 0, audio: 0, midi: 0, sfz: 1 };
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "sfzDragging" }),
+  meters: QUIET,
+};
+// Round 14, removing sounds added later (no mock): 「Room Kit.sfz を外す」 was chosen and the kit is on a track.
+SCENES.r14UnaddSfzAsk = {
+  setup(s) {
+    sfzSong(s);
+    s.shelf.unadd = { notNow: [], ask: { file: { kind: "sfz", file: SFZ_KIT }, tracks: [s.song.tracks[3]!.id] } };
+  },
+  bands: ["shelf"],
+  meters: QUIET,
+};
+
+// The history band of historyList with the mix of step 10 heard: its row says so.
+SCENES.r14M10History = {
+  ...SCENES.historyList!,
+  setup(s) {
+    SCENES.historyList!.setup!(s);
+    s.workspace.mixListen = fakeMixListen(s, { kind: "step", index: 10, step: 10 });
+  },
+};
+// Round 14 F3 (no mock): the mixer with templates of every kind kept. tools/design/shoot_ui.py opens 「雛形から新しい曲 ▸」, the
+// 「残した並びを入れる ▸」 of an insert slot, and the name box of a track's 「雛形として残す…」.
+SCENES.r14F3 = {
+  ...SCENES.mixer!,
+  setup(s) {
+    SCENES.mixer!.setup!(s);
+    fakeTemplate(s, "バンドの基本", "song");
+    fakeTemplate(s, "弾き語り", "song");
+    fakeTemplate(s, "いつもの歌", "track");
+    fakeTemplate(s, "太いベース", "track");
+    fakeTemplate(s, "歌の並び", "chain", 3);
+    fakeTemplate(s, "ドラムのバス", "chain", 2);
+  },
+};
+// Round 14 M12 (no mock; the proposal card): the six tracks of R7-Arrange6, the clash map of 「2 ベース」 under its row.
+SCENES.r14M12 = {
+  setup(s) {
+    bandSong(s);
+    s.clash = fakeClash(s, BAND_TRACK_ID + 2);
+  },
+  meters: QUIET,
+};
+// The same while it is measured, and after the song changed.
+SCENES.r14M12Measuring = {
+  setup(s) {
+    bandSong(s);
+    s.clash = { ...fakeClash(s, BAND_TRACK_ID + 2)!, state: { kind: "measuring", percent: 40 }, edges: [], amounts: [], firsts: [], seconds: [], partners: [] };
+  },
+  meters: QUIET,
+};
+SCENES.r14M12Stale = {
+  setup(s) {
+    bandSong(s);
+    s.clash = { ...fakeClash(s, BAND_TRACK_ID + 4)!, stale: true };
+  },
+  meters: QUIET,
+};
+// Round 14 F5 (no mock): the history band with macros kept. The rows a recording made cannot be part of a macro, nor the marker
+// and the loop (places of this song); row 12 is the run of a macro. tools/design/shoot_ui.py turns 「型にする」 on and picks rows,
+// and opens 「型を行う ▸」 of 「編集」.
+SCENES.r14F5 = {
+  ...SCENES.historyList!,
+  setup(s) {
+    SCENES.historyList!.setup!(s);
+    fakeMacro(s, "上に重ねて弱く", 2, ["notes"]);
+    fakeMacro(s, "歌の下ごしらえ", 4, ["track"]);
+  },
+  history: SCENES.historyList!.history!.map((r): HistoryRow => {
+    if (r.index === 12) return { ...r, name: { kind: "runMacro", name: "上に重ねて弱く", count: 2 }, what: { kind: "none" }, place: null, noMacro: "noRecord" };
+    if (r.name.kind === "record") return { ...r, noMacro: "noRecord" };
+    if (r.name.kind === "addMarker" || r.name.kind === "setLoop") return { ...r, noMacro: "onlyHere" };
+    return r;
+  }),
+};
+// Round 14 AI4 (no mock): the piano roll with notes selected, the AI link connected, and what was just shown to the AI (the status
+// line and the note kept). tools/design/shoot_ui.py opens 「編集」 and its 「AI に見せる…」 box.
+SCENES.r14AI4 = {
+  ...SCENES.pianoRoll!,
+  setup(s) {
+    SCENES.pianoRoll!.setup(s);
+    s.aiLink = { on: true, port: "connected" };
+    s.workspace.aiPoint = { note: "ここのベースをもっと跳ねさせて" };
+  },
+  after(s) {
+    s.status.message = { id: "pointedForAi" };
+  },
+};
+// Round 14 E12 (no mock): the ear-copy desk open on the clip 「ベース」 of a keys track, listening to the reference with the low focus;
+// the loop's range is bars 1–3 and the first two notes found are written. `r14E12Playing`: the part heard at 75 %. `r14E12NoRange`: the
+// song has no loop range.
+const E12_TAKE = 980;
+FAKE_TAKES.set(E12_TAKE, {
+  id: E12_TAKE,
+  length: 4 * BAR,
+  notes: [
+    { start: 0, length: TPQ, key: 40, velocity: 100 },
+    { start: TPQ, length: TPQ, key: 40, velocity: 100 },
+  ],
+});
+function earSong(s: AppState, playing: boolean, range: boolean): void {
+  ready(s);
+  s.song.undoCount = 6;
+  s.song.file = "changed";
+  s.song.tracks[0]!.name = "ベース";
+  s.song.tracks[0]!.clips = [fakeClip(981, "ベース", 1, 5, 1, [E12_TAKE])];
+  s.song.noteCount = 2;
+  s.arrange = arrangeOf(981);
+  s.pianoRoll = { ...pianoRollView(E12_TAKE, false), selectedNotes: [] };
+  s.transport.reference = { ...FAKE_REFERENCE };
+  s.song.loopRange = range ? { start: 0, end: 2 * BAR } : null;
+  s.song.loopOn = range;
+  s.transport.position = 0;
+  resetEar(true, "low", playing);
+  s.pianoRoll.ear = fakeEarView(s);
+  s.status.message = null;
+}
+SCENES.r14E12 = { setup: (s) => earSong(s, false, true), bands: ["pianoRoll"], meters: QUIET };
+SCENES.r14E12Playing = { setup: (s) => earSong(s, true, true), bands: ["pianoRoll"], meters: QUIET };
+SCENES.r14E12NoRange = { setup: (s) => earSong(s, false, false), bands: ["pianoRoll"], meters: QUIET };
+// Round 14 N7 (no mock; the proposal card): the six tracks of R7-Arrange6 with 「AI の手伝いの記録」 open.
+SCENES.r14N7 = {
+  setup(s) {
+    bandSong(s);
+    s.aiHelp = { record: fakeAiRecord(s), noteOnExport: false };
+  },
+  meters: QUIET,
+};
+// The piano roll of A-PianoRoll with a take whose notes carry marks: every third one as the AI link wrote it, some changed by both.
+const N7_TAKE = 881;
+SCENES.r14N7Roll = {
+  setup(s) {
+    pianoRollSong(s);
+    const from = FAKE_TAKES.get(QUANTIZED_TAKE)!;
+    const notes = from.notes.map((n, i) => ({ ...n, from: undefined, made: i % 3 === 1 ? 1 : i % 5 === 0 ? 2 : 0 }));
+    FAKE_TAKES.set(N7_TAKE, { id: N7_TAKE, length: from.length, notes });
+    s.song.tracks[0]!.clips = [fakeClip(10, "イントロ", 1, 5, 1, [N7_TAKE])];
+    s.pianoRoll = { ...pianoRollView(N7_TAKE, false), selectedNotes: [] };
+    s.aiHelp = { record: fakeAiRecord(s), noteOnExport: false };
+  },
+  bands: ["pianoRoll"],
+  meters: QUIET,
+};
+
 /**
  * Protocol 26, enough for pictures and tests: the dialog opens, takes its choices and closes; 「書き出す」 starts a run
  * that stays at the percent of the check; 「やめる」 ends it. The fake's check is done at once, and 「えらぶ…」 and
@@ -4673,8 +5760,14 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
   let message: StatusMessage | null | undefined = undefined;
   switch (command.type) {
     case "openExport":
+    case "openHandoff":
+    case "openPack":
       if (view.dialog || view.run?.state === "running" || busy) return [];
       view.dialog = fakeExportDialog(state.song, { canExport: state.song.tracks.some((t) => t.clips.length > 0) });
+      // Round 14 X4: 「ほかのソフトへ渡す…」 opens it at the hand-off.
+      if (command.type === "openHandoff" && state.song.tracks.length > 0) Object.assign(view.dialog, fakeHandoffOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
+      // Round 14 X7: 「箱に詰める…」 opens it at the pack.
+      if (command.type === "openPack" && state.song.tracks.length > 0) Object.assign(view.dialog, fakePackOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
       view.run = null;
       message = { id: "exportDialogOpen" };
       break;
@@ -4698,13 +5791,15 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
       const c = command.change;
       if (!d) return [];
       d.replace = null;
+      const before = fakeExportFolder(d);
       if (c.kind === "range") {
         if ((c.range === "loop" && !d.loopRange) || (c.range === "tracks" && d.tracks === 0)) return [];
+        if ((c.range === "handoff" || c.range === "pack") && state.song.tracks.length === 0) return [];
         d.range = c.range;
         d.span = c.range === "loop" ? d.loopRange! : fakeExportDialog(state.song).span;
         // Round 12 F1: one file for each track has no loudness, and is not matched.
         const base = fakeExportDialog(state.song).check;
-        const measured = c.range !== "tracks" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
+        const measured = c.range !== "tracks" && c.range !== "handoff" && c.range !== "pack" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
         if (d.check.state === "done" || d.check.state === "counting") d.check = { ...d.check, lufs: measured.lufs, truePeakDb: measured.truePeakDb };
         Object.assign(d, fakeLoudnessOf(d.check, d.range, d.loudness));
       } else if (c.kind === "format") {
@@ -4739,8 +5834,9 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
       } else if (c.kind === "loudness") {
         if (c.loudness === "asIs" || d.canMatch) d.loudness = c.loudness;
       }
-      const folder = d.place.slice(0, d.place.lastIndexOf("/") + 1);
-      d.place = d.range === "tracks" ? folder : `${folder}${state.song.name}.${extensionOf(d.format)}`;
+      if (d.range === "handoff") Object.assign(d, fakeHandoffOf(state.song, d, before));
+      else if (d.range === "pack") Object.assign(d, fakePackOf(state.song, d, before));
+      else d.place = d.range === "tracks" ? before : `${before}${state.song.name}.${extensionOf(d.format)}`;
       Object.assign(d, fakeMidiOf(state.song, d));
       break;
     }
@@ -4955,8 +6051,10 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         keyNames: null,
         gainDb: 0,
         pan: 0,
-        sends: [null, null],
-        sendDefaults: [null, null],
+        sends: sendsOf(null, null),
+        sendDefaults: sendsOf(null, null),
+        sendsPre: [...NO_SENDS_PRE],
+        output: { kind: "master" },
         slots: [null, null, null, null],
         muted: false,
         soloed: false,
@@ -4965,6 +6063,8 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
         arp: FAKE_ARP_OFF,
         monitorEffects: { ...FAKE_MONITOR_FX_OFF },
         voice: { ...FAKE_VOICE_NONE },
+        keysIn: null,
+        freeze: null,
         instrument: "sine",
         inserts: noInserts(),
       });
@@ -5086,8 +6186,12 @@ export function encodeTelemetry(
   const folders = m.folders ?? [];
   const foldersAt = H + 8 * trackCount + TELEMETRY_MIC_LEN * mics.length;
   // After the mic meters: the folder peaks, then the reference's bars.
-  const tail = foldersAt + 8 * folders.length;
-  const buf = new ArrayBuffer(tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0));
+  // After the folder peaks: the peaks of the returns after B (their count at byte 99).
+  const moreReturns = (m.returns ?? []).slice(2);
+  const returnsAt = foldersAt + 8 * folders.length;
+  const tail = returnsAt + 8 * moreReturns.length;
+  const eqAt = tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0);
+  const buf = new ArrayBuffer(eqAt + (m.eqSpectrum ? EQ_SPECTRUM_BANDS : 0));
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
   v.setUint8(1, TELEMETRY_VERSION);
@@ -5100,7 +6204,10 @@ export function encodeTelemetry(
   v.setUint8(32, m.velocity ?? 0);
   v.setUint8(33, m.sustain ?? 0);
   v.setUint8(34, m.modulation ?? 0);
-  v.setUint8(35, (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0));
+  v.setUint8(
+    35,
+    (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0) | (m.eqSpectrum ? 16 : 0),
+  );
   v.setInt16(36, m.pitchBend ?? 0, true);
   v.setUint16(38, m.loadPermille ?? 0, true);
   v.setFloat32(40, m.master?.[0] ?? 0, true);
@@ -5112,7 +6219,9 @@ export function encodeTelemetry(
     v.setUint16(66, position.countInBeatsLeft, true);
     v.setUint32(68, position.lap, true);
   }
-  (m.returns ?? []).flat().forEach((peak, i) => v.setFloat32(72 + 4 * i, peak, true));
+  (m.returns ?? []).slice(0, 2).flat().forEach((peak, i) => v.setFloat32(72 + 4 * i, peak, true));
+  v.setUint8(99, moreReturns.length);
+  moreReturns.flat().forEach((peak, i) => v.setFloat32(returnsAt + 4 * i, peak, true));
   v.setUint16(88, mics.length, true);
   v.setUint16(90, folders.length, true);
   folders.flat().forEach((peak, i) => v.setFloat32(foldersAt + 4 * i, peak, true));
@@ -5132,6 +6241,7 @@ export function encodeTelemetry(
       v.setUint8(p + 13, mic.pitch.note);
       v.setInt8(p + 14, mic.pitch.cents);
     }
+    v.setUint8(p + 15, mic.pitchAgoMs ?? 255);
   });
   for (let i = 0; i < trackCount; i++) {
     const [l, r] = m.tracks?.[i] ?? [0, 0];
@@ -5139,6 +6249,7 @@ export function encodeTelemetry(
     v.setFloat32(H + 4 + 8 * i, r, true);
   }
   (m.referenceSpectrum ?? []).forEach((band, i) => v.setUint8(tail + i, band));
+  (m.eqSpectrum ?? []).forEach((band, i) => v.setUint8(eqAt + i, band));
   return buf;
 }
 
@@ -5512,20 +6623,31 @@ const SAMPLE_US = 4_000_000;
 /** Whether the shelf has the sound: one that comes with meloet, a preset of a file that was added, or a plugin in one of its formats. */
 function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   if (sound.kind === "builtin") return true;
+  // Round 14 E4: a sound of the song is the song's (fakeR14E4.ts).
+  if (sound.kind === "sampler") return false;
+  // Round 14 X2: an outside device of the fake's PC (fakeR14X2.ts).
+  if (sound.kind === "outside") return FAKE_OUT_PORTS.some((p) => p.id === sound.port);
   if (sound.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && r.formats.some((f) => f.key === sound.key));
+  if (sound.kind === "sfz") return library.sfz.some((f) => f.file === sound.file);
   return library.sf2.some((f) => f.file === sound.file && f.presets.some((p) => p.bank === sound.bank && p.program === sound.program));
 }
 
 /** The name the status line gives a sound of the shelf. */
 function soundName(sound: SoundRef, library: LibraryView): SoundName {
   if (sound.kind === "builtin") return sound;
+  if (sound.kind === "sampler") return { kind: "sampler", name: "" };
+  if (sound.kind === "outside") return { kind: "outside", name: FAKE_OUT_PORTS.find((p) => p.id === sound.port)?.name ?? sound.port };
   if (sound.kind === "plugin") return { kind: "plugin", name: library.plugins.find((r) => r.formats.some((f) => f.key === sound.key))?.name ?? sound.key };
+  if (sound.kind === "sfz") return { kind: "sfz", name: library.sfz.find((f) => f.file === sound.file)?.name ?? sound.file, file: sound.file };
   const preset = library.sf2.find((f) => f.file === sound.file)?.presets.find((p) => p.bank === sound.bank && p.program === sound.program);
   return { kind: "sf2", name: preset?.name ?? "", file: sound.file };
 }
 
 function soundNameOf(view: SoundView): SoundName {
   if (view.kind === "builtin") return view;
+  if (view.kind === "sampler") return { kind: "sampler", name: view.name };
+  if (view.kind === "sfz") return { kind: "sfz", name: view.name, file: view.file };
+  if (view.kind === "outside") return { kind: "outside", name: view.name };
   return view.kind === "plugin" ? { kind: "plugin", name: view.name } : { kind: "sf2", name: view.name, file: view.file };
 }
 
@@ -5556,7 +6678,7 @@ function withoutMissing(song: SongView, gone: Extract<Command, { type: "removeMi
       const uses = t.sound.kind === "plugin" ? is(t.sound) : t.sound.kind === "sf2" && gone.kind === "sf2" && t.sound.file === gone.file;
       return strip(uses ? { ...t, instrument: "sine", kind: { kind: "keys" }, sound: builtinSound("sine"), standIn: null, drumKeys: null } : t);
     }),
-    returns: [strip(song.returns[0]), strip(song.returns[1])],
+    returns: song.returns.map(strip),
     master: strip(song.master),
   };
 }
@@ -5637,7 +6759,10 @@ function reduceAdded(command: Command, shelf: ShelfView, library: LibraryView, w
       break;
     case "removeMissing": {
       const gone = command.missing;
-      shelf.missing = shelf.missing.filter((m) => !(m.kind === gone.kind && (m.kind === "sf2" ? gone.kind === "sf2" && m.file === gone.file : gone.kind === "plugin" && m.key === gone.key)));
+      shelf.missing = shelf.missing.filter(
+        (m) =>
+          !(m.kind === gone.kind && (m.kind === "plugin" ? gone.kind === "plugin" && m.key === gone.key : "file" in gone && m.file === gone.file)),
+      );
       break;
     }
     default:
@@ -5783,6 +6908,8 @@ export function reduceTracks(
           pan: 0,
           sends: newTrackSends(picked),
           sendDefaults: newTrackSends(picked),
+          sendsPre: [...NO_SENDS_PRE],
+          output: { kind: "master" },
           inserts: noInserts(),
           slots: builtinSlots(noInserts()),
           muted: false,
@@ -5792,6 +6919,8 @@ export function reduceTracks(
           arp: FAKE_ARP_OFF,
           monitorEffects: null,
           voice: null,
+          keysIn: null,
+          freeze: null,
         });
         renumber();
         song.playTarget = id;
@@ -5838,7 +6967,7 @@ const PLUGIN_TABLES: Record<string, number> = {
 /** The strip `strip` names in `song`: a track, a return or the master. */
 function stripOf(song: SongView, strip: StripRef) {
   if (strip.kind === "master") return song.master;
-  if (strip.kind === "return") return song.returns[strip.bus === "a" ? 0 : 1];
+  if (strip.kind === "return") return song.returns.find((r) => r.bus === strip.bus);
   const id = strip.id;
   return song.tracks.find((t) => t.id === id);
 }
@@ -5942,7 +7071,7 @@ export function reduceMixer(
     }
     case "setSend": {
       const track = song.tracks.find((t) => t.id === command.track);
-      if (track && command.commit) track.sends[command.bus === "a" ? 0 : 1] = clampDb(command.db);
+      if (track && command.commit && song.returns.some((r) => r.bus === command.bus)) track.sends[busIndex(command.bus)] = clampDb(command.db);
       break;
     }
     case "setParam": {
@@ -5982,8 +7111,8 @@ export function reduceMixer(
       break;
     }
     case "toggleReturnMute": {
-      const ret = song.returns[command.bus === "a" ? 0 : 1];
-      ret.muted = !ret.muted;
+      const ret = song.returns.find((r) => r.bus === command.bus);
+      if (ret) ret.muted = !ret.muted;
       break;
     }
     case "removeEffect": {
@@ -6092,8 +7221,7 @@ export function reduceMixer(
 function passedBy(song: SongView): StatusMessage | null {
   const strips: { strip: StripRef; slots: SongView["master"]["slots"] }[] = [
     ...song.tracks.map((t) => ({ strip: { kind: "track", id: t.id } as StripRef, slots: t.slots })),
-    { strip: RETURN_A, slots: song.returns[0].slots },
-    { strip: { kind: "return", bus: "b" }, slots: song.returns[1].slots },
+    ...song.returns.map((r) => ({ strip: { kind: "return", bus: r.bus } as StripRef, slots: r.slots })),
     { strip: { kind: "master" }, slots: song.master.slots },
   ];
   const bypassed: NamedInsert[] = [];
@@ -6121,6 +7249,17 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   /** The clip the piano roll opened on, when it opened while a vocal track was selected. */
   let rollShows: number | undefined;
   reducePianoRoll(pianoRoll, command);
+  // round 14 E1
+  pianoRoll.grooves = reduceGrooves(
+    pianoRoll.grooves,
+    command,
+    (clip) => state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === clip)?.name ?? null,
+    state.song.tracks.map((t) => t.id),
+  );
+  // round 14 E11
+  pianoRoll.habit = reduceHabit(pianoRoll.habit, command, pianoRoll.take !== null);
+  // round 14 O2
+  pianoRoll.pedal = reducePedal(pianoRoll.pedal, command, pianoRoll.take);
   const tracks = reduceTracks(state, bands, command, nowUs);
   if (tracks) transport.canRecord = tracks.canRecord;
   const choosable = outputs.list.filter((o) => o.unusable === null).map((o) => o.id);
@@ -6440,6 +7579,7 @@ export function createFakeTransport(initial?: AppState): Transport {
 
   return {
     async hello(protocolVersion) {
+      if (scene?.refuse) return { protocolVersion: PROTOCOL_VERSION - 1, ok: false, monoUs: nowUs(), language: state.workspace.language };
       return { protocolVersion: PROTOCOL_VERSION, ok: protocolVersion === PROTOCOL_VERSION, monoUs: nowUs(), language: state.workspace.language };
     },
     async subscribe(onMessage, onTelemetry) {
@@ -6472,9 +7612,19 @@ export function createFakeTransport(initial?: AppState): Transport {
         reduceArp(state, command) ??
         reduceMuteSets(state, command) ??
         reduceLyrics(state, command) ??
+        reduceChords(state, command) ??
         reduceKnobs(state, command) ??
         reduceKey(state, command) ??
-        reduceFolders(state, command);
+        reduceFolders(state, command) ??
+        reduceM1(state, command) ??
+        reduceSampler(state, command) ??
+        reduceOutside(state, command) ??
+        reduceHarmony(state, command) ??
+        reduceMixSnapshots(state, command) ??
+        reduceK1(state, command) ??
+        reduceR8(state, command, FAKE_TAKES) ??
+        reduceN2(state, command, FAKE_TAKES) ??
+        reduceProposals(state, command);
       if (round10?.row) {
         historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
         historyRows[round10.row.index - 1] = round10.row;
@@ -6483,11 +7633,26 @@ export function createFakeTransport(initial?: AppState): Transport {
         round10?.changes ??
         reducePack(state, command) ??
         reduceP11(state, command) ??
+        reduceTemplates(state, command) ??
+        reduceMacros(state, command) ??
         reduceUpdates(state, command) ??
         reduceSpectrum(state, command) ??
         reduceTuner(state, command) ??
+        reduceUnadd(state, command) ??
+        reduceMidiImport(state, command) ??
+        reduceMaterials(state, command) ??
+        reduceShortcuts(state, command) ??
+        reduceKeysIn(state, command) ??
+        reduceM7(state, command) ??
+        reduceCompare(state, command) ??
+        reduceMixListen(state, command) ??
+        reduceRetake(state, command) ??
+        reduceTakeTable(state, command) ??
+        reduceAiPoint(state, command) ??
+        reduceEq(state, command) ??
         reduceMonoListen(state, command) ??
         reduceReference(state, command) ??
+        reduceEarCopy(state, command) ??
         reduceLanguage(state, command) ??
         reduceMonitorEffects(state, command) ??
         reduceClips27(state, command) ??
@@ -6499,9 +7664,14 @@ export function createFakeTransport(initial?: AppState): Transport {
           if (points) FAKE_LANES.set(to, { ...points, id: to });
         }) ??
         reduceExport(state, command) ??
+        fakeWarpCommand(state, command) ??
+        reduceVoiceTime(state, command) ??
+        fakeLevelCommand(state, command) ??
         reduceAudio(state, command) ??
         reduceRound7(state, command, vocalMemo) ??
         reduceRound6(state, command, historyRows) ??
+        reduceClash(state, command) ??
+        reduceAiHelp(state, command) ??
         reduce(state, bands, rest, command, clipboard, nowUs());
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;
@@ -6521,6 +7691,14 @@ export function createFakeTransport(initial?: AppState): Transport {
         const at = changes.findIndex((c) => c.section === "params");
         if (at >= 0) changes.splice(at, 1);
         changes.push({ section: "params", value: params });
+      }
+      // Round 14 N1: the take each row of the open table plays follows the clip's comp.
+      const workspaceNow = (changes.find((c) => c.section === "workspace")?.value ?? state.workspace) as AppState["workspace"];
+      const tableNow = fakeTableFollows(workspaceNow.takeTable, songNow);
+      if (tableNow !== workspaceNow.takeTable) {
+        const at = changes.findIndex((c) => c.section === "workspace");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "workspace", value: { ...workspaceNow, takeTable: tableNow } });
       }
       // Whether each mute set is as the song is now follows every change of the song.
       const songChange = changes.find((c) => c.section === "song");
@@ -6552,7 +7730,15 @@ export function createFakeTransport(initial?: AppState): Transport {
       // Round 13 V1: the lyrics lane and strip follow the lines, the settings and the transport.
       const after = { ...state } as AppState;
       for (const c of changes) (after as Record<string, unknown>)[c.section] = c.value;
-      const laid = bands.layout(fakeLyricsExtras(after));
+      // Round 14 K1: the boxes of the section lane follow the markers and the clips.
+      const boxed = withSectionBoxes(after);
+      if (JSON.stringify(boxed) !== JSON.stringify(after.timeline.sections)) {
+        after.timeline = { ...after.timeline, sections: boxed };
+        const at = changes.findIndex((c) => c.section === "timeline");
+        if (at >= 0) changes.splice(at, 1);
+        changes.push({ section: "timeline", value: after.timeline });
+      }
+      const laid = bands.layout({ ...fakeLyricsExtras(after), ...fakeChordsExtras(after as FakeState), ...fakeSectionsExtras(after) });
       if (JSON.stringify(laid) !== JSON.stringify(after.workspace.layout)) {
         const at = changes.findIndex((c) => c.section === "workspace");
         if (at >= 0) changes.splice(at, 1);

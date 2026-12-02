@@ -89,13 +89,13 @@ describe("row order", () => {
     expect(off[0]!.covers).toEqual([param("delay", "intervalStep"), param("delay", "intervalMs")]);
   });
 
-  it("EQ is under 4 headings", () => {
+  it("EQ is under 4 headings (round 14 M5: with the cut of the low and the high band; bands 5 to 8 only while in use)", () => {
     const groups = allRows("eq4", []);
     expect(groups.map((g) => [g.name, g.rows.map((r) => r.name)])).toEqual([
-      ["低い音", ["高さ", "上げ下げ"]],
+      ["低い音", ["高さ", "上げ下げ", "低い音を落とす", "傾き"]],
       ["中の低い音", ["高さ", "上げ下げ", "幅"]],
       ["中の高い音", ["高さ", "上げ下げ", "幅"]],
-      ["高い音", ["高さ", "上げ下げ"]],
+      ["高い音", ["高さ", "上げ下げ", "高い音を落とす", "傾き"]],
     ]);
   });
 

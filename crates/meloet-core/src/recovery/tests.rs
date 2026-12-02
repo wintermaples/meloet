@@ -25,6 +25,7 @@ pub(crate) fn song_with_notes(name: &str, notes: u64) -> Song {
                 length: 100,
                 key: 36 + (i % 60) as u8,
                 velocity: 1 + (i % 127) as u8,
+                made: meloet_model::Made::Person,
             })
             .collect(),
         controls: Vec::new().into(),
@@ -38,6 +39,7 @@ pub(crate) fn song_with_notes(name: &str, notes: u64) -> Song {
         takes: meloet_model::ClipTakes::Keys(vec![ClipTake { take, offset: 0 }]),
         active: 0,
         comp: Vec::new(),
+        level: meloet_model::ClipLevel::NONE,
     })];
     song.doc = Doc {
         name: name.into(),

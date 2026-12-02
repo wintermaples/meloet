@@ -177,5 +177,8 @@ pub fn clear_comp(doc: &Doc, clip: ClipId) -> Result<Edit, EditError> {
     })
 }
 
+// round 14 N1
+pub mod table;
+
 #[cfg(test)]
 mod tests;

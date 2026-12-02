@@ -23,10 +23,13 @@
   import { metrics } from "./metrics.svelte";
   import { onDragCancel } from "./pianoroll/view.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
+  import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "./keysIn";
+  import { freezeButton } from "./freeze";
   import { soundRefName, soundViewName, standInTip } from "./sounds";
   import { openShelf, trackEdit } from "./tracks.svelte";
   import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
   import type { FolderView } from "../bridge";
+  import { byKey, runsKept, spansHeight, type Run } from "./manyTracks";
   import { arrangeRows, showsAddRow } from "./automation/autoGeom";
   import LaneAddRow from "./automation/LaneAddRow.svelte";
   import LaneHead from "./automation/LaneHead.svelte";
@@ -36,6 +39,7 @@
   import { laneNameText } from "./history/stepText";
   import { bandHeight } from "./comp/comp";
   import CompHead from "./comp/CompHead.svelte";
+  import ClashHead from "./arrange/ClashHead.svelte";
   import { openCompOf } from "./comp/compState.svelte";
   import { laneAddOpenFor, openLaneAdd } from "./automation/laneAdd.svelte";
   import { windowOf } from "./params/selected";
@@ -66,7 +70,7 @@
   /** The id of the track being auditioned for a replacement, and the auditioned instrument. */
   const auditioned = $derived(
     shelf.mode.kind === "replace" && shelf.selectedSound !== null
-      ? { track: shelf.mode.track, name: soundRefName(shelf.selectedSound, current.state!.library) }
+      ? { track: shelf.mode.track, name: soundRefName(shelf.selectedSound, current.state!.library, shelf.samplers, current.state!.audio.midiOuts) }
       : null,
   );
 
@@ -122,8 +126,11 @@
 
   let press: { id: number; from: number; y0: number; pointer: number; el: HTMLElement; shift: boolean } | null = null;
   let drag = $state<{ id: number; from: number; dy: number } | null>(null);
-  /** A head is being dragged: the arrange does not scroll the rows under it with the wheel. */
-  let { reordering = $bindable(false) }: { reordering?: boolean } = $props();
+  /**
+   * A head is being dragged: the arrange does not scroll the rows under it with the wheel.
+   * `near`: the rows whose heads are in the page (more tracks than MANY_TRACKS, docs/architecture.md 27-1); all without it.
+   */
+  let { reordering = $bindable(false), near = null }: { reordering?: boolean; near?: { from: number; to: number } | null } = $props();
   const trackH = $derived(metrics.px("size.track"));
   /** The master standing in as the owner of its lane (round 12 M5); null while it has none. */
   const master = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
@@ -131,6 +138,9 @@
   /** The band 「いいとこ取り」 that is open (round 12, A8), as on the time side. */
   const comp = $derived(openCompOf(current.state!));
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);
+  /** Round 14 M12: the clash map, as on the time side. */
+  const clash = $derived(current.state!.clash);
+  const clashStrip = $derived(clash ? { track: clash.track, height: metrics.px("size.row") } : null);
   const rows = $derived(
     arrangeRows(
       rowTracks,
@@ -144,6 +154,7 @@
       master,
       compRows,
       folderLay.spots,
+      clashStrip,
     ),
   );
   /** Where a head can be dropped: the tracks' rows (with what is under them) and the folders' rows, top first. */
@@ -160,6 +171,29 @@
     return track ? placeOf(dropOf(d), song.tracks.indexOf(track), track, song.folders) : null;
   };
   const drop = $derived(drag && placeFor(drag) ? dropOf(drag) : null);
+
+  // ---- The heads in the page: those of `near`, and of the rows with a head being dragged, a name or a value being typed, or the focus ----
+  // An empty box as tall as the rows left out stands for each run of them.
+
+  let tracksBox = $state<HTMLElement>();
+  let focusedRow = $state<number | null>(null);
+  function rowOfNode(node: EventTarget | null): number | null {
+    const head = node instanceof Element ? node.closest<HTMLElement>("[data-row]") : null;
+    return head && tracksBox?.contains(head) ? Number(head.dataset.row) : null;
+  }
+  const keptRows = $derived.by(() => {
+    const ids = [trackEdit.renaming, typingGain];
+    const out = rowTracks.flatMap((tr, at) => (ids.includes(tr.id) ? [at] : []));
+    if (drag) out.push(drag.from);
+    const spot = renamingFolder === null ? undefined : folderLay.spots.find((s) => s.folder.id === renamingFolder);
+    if (spot) out.push(spot.at);
+    if (focusedRow !== null) out.push(focusedRow);
+    return out;
+  });
+  const headEntries = new WeakMap<TrackView, Run<TrackView>>();
+  const builtRows = $derived(runsKept(rowTracks, near?.from ?? 0, near?.to ?? rowTracks.length, keptRows, headEntries));
+  const lanesOf = $derived(byKey(rows.lanes, (l) => l.track.id));
+  const spotsAt = $derived(byKey(folderLay.spots, (s) => s.at));
 
   function headDown(e: PointerEvent, track: TrackView, at: number): void {
     if (e.button !== 0 || (e.target as Element | null)?.closest("button, input")) return;
@@ -211,10 +245,11 @@
     if (drag) return;
     const select = song.playTarget !== track.id && !busy;
     if (select) send({ type: "selectTrack", track: track.id, fromArm: false });
-    const armed = track.kind.kind === "keys" && song.keysTarget === track.id;
+    // Selecting a keys track gives it the ● only while none was set by hand (round 14 R1).
+    const armed = track.kind.kind === "keys" ? armOn(track) || (select && !armsByHand(song)) : select;
     if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
     const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
-    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed || select, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
+    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
   }
 
   // ---- Folders (round 13 P1) ----
@@ -279,11 +314,20 @@
     if (!busy) send({ type: "addVocalTrack" });
   }
 
-  /** The ● of a keyboard track is where playing sounds (SongView.keysTarget); the ● of a vocal track is the one set on it. */
-  const armOn = (track: TrackView) => (track.kind.kind === "vocal" ? track.kind.armed : song.keysTarget === track.id);
-  function arm(track: TrackView): void {
-    if (track.kind.kind === "vocal") send({ type: "toggleVocalArm", track: track.id });
-    else send({ type: "selectTrack", track: track.id, fromArm: true });
+  /**
+   * The ● of a keyboard track is where playing sounds (SongView.keysTarget) until one is set by hand (round 14 R1: Shift and a press, or
+   * 「ほかのトラックといっしょに録る」); the ● of a vocal track is the one set on it.
+   */
+  const armOn = (track: TrackView) => armLit(song, track);
+  function arm(track: TrackView, also: boolean): void {
+    send(armCommand(song, track, also));
+  }
+
+  /** The list of 「受ける鍵盤」 (round 14 R1), right under the button, as the input list of a vocal track. */
+  function openKeysFrom(e: MouseEvent, track: TrackView): void {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    openContextMenu(r.left, r.bottom, keysFromRows(track, current.state!.keyboards.list, busy, send));
   }
 
   /** The input list (mock F7-VocalTrack): 「入口 1 ・ モノ」 / 「入口 2 ・ モノ」 / 「入口 1 ・ 2 ・ ステレオ」 / 「音の設定…」. Opens right under the button. */
@@ -322,10 +366,19 @@
   </div>
 {/snippet}
 
-<div class="tracks">
-  {#each rowTracks as track, at (track.id)}
+<div
+  class="tracks"
+  role="presentation"
+  bind:this={tracksBox}
+  onfocusin={(e) => (focusedRow = rowOfNode(e.target))}
+  onfocusout={(e) => (focusedRow = rowOfNode(e.relatedTarget))}
+>
+  {#each builtRows as b (b.kind === "gap" ? `gap-${b.at}` : b.item.id)}
+    {#if b.kind === "gap"}<div style:height="{spansHeight(rows.bottoms, b.at, b.count)}px"></div>{:else}
+    {@const track = b.item}
+    {@const at = b.at}
     {@const lifted = drag?.id === track.id}
-    {#each folderLay.spots.filter((s) => s.at === at) as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
+    {#each spotsAt.get(at) ?? [] as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
     <div
       class="track-head"
       class:selected={song.playTarget === track.id || trackEdit.chosen.includes(track.id)}
@@ -335,6 +388,7 @@
       style:height={rows.heights[at] !== trackH ? `${rows.heights[at]}px` : null}
       role="presentation"
       data-test="track-head"
+      data-row={at}
       onpointerdown={(e) => headDown(e, track, at)}
       onpointermove={headMove}
       onpointerup={headUp}
@@ -378,6 +432,23 @@
             data-test="track-lanes"
             onclick={(e) => !busy && openLaneAdd(e.currentTarget, track, busy, true)}>{t("arrange.laneShort")}</button
           >
+          <!-- Round 14 M7: lit while frozen; an outline while the baked sound stands in by itself. -->
+          {#if freezeButton(track, busy)}
+            {@const freeze = freezeButton(track, busy)!}
+            <button
+              class="tog freeze"
+              class:live={freeze.command !== null}
+              class:on={freeze.on}
+              class:stand-in={freeze.standIn}
+              aria-pressed={freeze.on}
+              aria-disabled={freeze.command === null || undefined}
+              aria-busy={freeze.preparing || undefined}
+              aria-label={t("arrange.freeze")}
+              data-test="track-freeze"
+              use:tip={freeze.tip}
+              onclick={() => freeze.command && send(freeze.command)}>{t("arrange.freezeShort")}</button
+            >
+          {/if}
           <!-- Usable while recording and during count-in too (A-14). -->
           <button
             class="tog live"
@@ -403,7 +474,7 @@
             aria-label={t("arrange.arm")}
             data-test="track-arm"
             use:term={"録音待機"}
-            onclick={() => arm(track)}>{t("arrange.armShort")}</button
+            onclick={(e) => arm(track, e.shiftKey)}>{t("arrange.armShort")}</button
           >
         </div>
         <div class="line gap2">
@@ -459,11 +530,21 @@
             {:else}
               <button
                 class="m-plain m-lbl instrument"
+                class:missing={track.sound.kind === "outside" && !track.sound.connected}
                 data-test="track-instrument"
                 onclick={() => send({ type: "selectInstrument", track: track.id })}
                 oncontextmenu={(e) => instrumentContext(e, track)}>{name}</button
               >
             {/if}
+          {/if}
+          {#if showsKeysFrom(track)}
+            <button
+              class="m-plain m-lbl keys-from"
+              class:missing={!track.keysIn?.fromReady}
+              aria-haspopup="menu"
+              data-test="track-keys-from"
+              onclick={(e) => openKeysFrom(e, track)}>{t("keysIn.choose", { keyboard: keysFromText(track, current.state!.keyboards.list) })}</button
+            >
           {/if}
           {#if track.kind.kind === "keys"}
             {#if typingGain === track.id}
@@ -491,13 +572,15 @@
         ></div>
       </div>
     </div>
+    {#if clash && clash.track === track.id}<ClashHead {clash} {busy} />{/if}
     {#if comp && comp.track.id === track.id}<CompHead band={comp} />{/if}
-    {#each rows.lanes.filter((l) => l.track.id === track.id) as l (JSON.stringify(l.lane.target))}
+    {#each lanesOf.get(track.id) ?? [] as l (JSON.stringify(l.lane.target))}
       <LaneHead {track} lane={l.lane} />
     {/each}
     {#if showsAddRow(track)}<LaneAddRow {track} />{/if}
+    {/if}
   {/each}
-  {#each folderLay.spots.filter((s) => s.at === rowTracks.length) as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
+  {#each spotsAt.get(rowTracks.length) ?? [] as s (s.folder.id)}{@render folderHead(s.folder)}{/each}
   {#if master && rows.master}
     {@const lane = master.lanes[0]!}
     {#if rows.master.folded}
@@ -712,6 +795,11 @@
     background: var(--color-gray-1);
     color: var(--color-rec);
   }
+  /* ❄ while the baked sound stands in by itself (round 14 M7): not on, so the accent is on the border and the mark only. */
+  .tog.freeze.stand-in {
+    border-color: var(--color-accent-ink);
+    color: var(--color-accent-ink);
+  }
   /* Pressed (spec 2: bg gray.2, border gray.8). */
   .tog.live:active {
     background: var(--color-gray-2);
@@ -722,6 +810,22 @@
   }
   /* 「入口なし ▾」 of a vocal track (spec 3: gray.8). */
   .instrument.no-input {
+    color: var(--color-gray-8);
+  }
+  /* The keyboard a keys track takes (round 14 R1): after the sound's name, cut before the name is; gray.8 while it is not plugged in. */
+  .keys-from {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .keys-from:hover {
+    color: var(--color-gray-10);
+  }
+  .keys-from.missing,
+  .instrument.missing {
     color: var(--color-gray-8);
   }
   /* 「モニター」 (mock F7-VocalTrack: height 20; on is the On state of spec 2). */

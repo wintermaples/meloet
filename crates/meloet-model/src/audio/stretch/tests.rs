@@ -524,3 +524,38 @@ fn the_guess_nearest_to_the_songs_tempo_is_picked() {
         Err(EditError::NoSuchClip(ClipId(999)))
     );
 }
+
+#[test]
+fn the_onsets_say_the_tempo_and_the_length_makes_it_exact() {
+    let g = |bars: u8, centi: u32| TempoGuess {
+        bars,
+        tempo: Tempo::from_centi(centi).unwrap(),
+    };
+    // Of twice and half the one nearer the song's tempo; from the onsets alone: bars 0.
+    assert_eq!(pick_onset_guess(92.4, &[], 120.0), Some(g(0, 9_240)));
+    assert_eq!(pick_onset_guess(70.0, &[], 150.0), Some(g(0, 14_000)));
+    assert_eq!(pick_onset_guess(70.0, &[], 80.0), Some(g(0, 7_000)));
+    // Whatever octave it comes in.
+    assert_eq!(pick_onset_guess(280.0, &[], 150.0), Some(g(0, 14_000)));
+    assert_eq!(pick_onset_guess(17.5, &[], 80.0), Some(g(0, 7_000)));
+    // Above 90 only one of the octave is inside 60..=180.
+    assert_eq!(pick_onset_guess(110.0, &[], 240.0), Some(g(0, 11_000)));
+    assert_eq!(pick_onset_guess(60.0, &[], 60.0), Some(g(0, 6_000)));
+    assert_eq!(pick_onset_guess(f64::NAN, &[], 120.0), None);
+    assert_eq!(pick_onset_guess(0.0, &[], 120.0), None);
+    // A length that says nearly the same is the exact one; one that says another is not.
+    let by_length = [g(2, 6_000), g(4, 12_000)];
+    assert_eq!(
+        pick_onset_guess(119.2, &by_length, 100.0),
+        Some(g(4, 12_000))
+    );
+    assert_eq!(
+        pick_onset_guess(61.0, &by_length, 100.0),
+        Some(g(4, 12_000))
+    );
+    assert_eq!(pick_onset_guess(61.0, &by_length, 65.0), Some(g(2, 6_000)));
+    assert_eq!(
+        pick_onset_guess(112.0, &by_length, 100.0),
+        Some(g(0, 11_200))
+    );
+}

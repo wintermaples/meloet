@@ -456,7 +456,7 @@ fn a_file_that_is_not_there_is_silence_until_the_store_has_it() {
     // Asked once for each file, not at every chunk; and the seat is marked as one to
     // feed again when the store has more.
     assert_eq!(store.opened.load(Relaxed), 2);
-    assert_eq!(rig.ahead.stats().unopened.load(Relaxed), 1 << SEAT);
+    assert_eq!(rig.ahead.stats().unopened.seats(), [SEAT]);
 
     *store.gone_from.lock().unwrap() = u8::MAX;
     rig.ahead.store_changed();
@@ -465,7 +465,7 @@ fn a_file_that_is_not_there_is_silence_until_the_store_has_it() {
         rig.fed() >= 96_000 + 2_000
     });
     let (out, _) = rig.read(0, 2_000);
-    assert_eq!(rig.ahead.stats().unopened.load(Relaxed), 0);
+    assert!(rig.ahead.stats().unopened.seats().is_empty());
     // Only the file that was not there was asked for again.
     assert_eq!(store.opened.load(Relaxed), 3);
     assert_eq!(out[1_000][0], sample(2, 0));
@@ -611,7 +611,7 @@ fn made_audio_that_is_gone_is_silence_and_is_told() {
     assert_eq!(missing, 0);
     assert!(out.iter().all(|f| *f == [0.0; 2]));
     assert!(rig.ahead.stats().made_lost.load(Relaxed));
-    assert_ne!(rig.ahead.stats().unopened.load(Relaxed), 0);
+    assert!(!rig.ahead.stats().unopened.seats().is_empty());
 }
 
 /// A piece of 「いいとこ取り」 of file `n`, in its place in the file (frame `f` of the song
@@ -695,4 +695,18 @@ fn the_seams_of_a_comp_go_from_one_take_to_the_next_without_a_step() {
     assert_eq!(reader.read(1, 0, &mut same).missing, 0);
     let heard = out.iter().flatten();
     assert!(heard.zip(&same).all(|(a, b)| a.to_bits() == b.to_bits()));
+}
+
+#[test]
+fn every_seat_of_the_engine_has_a_mark() {
+    let bits = SeatBits::default();
+    let last = meloet_engine::MAX_TRACKS as u32;
+    for seat in [0, 63, 64, 1000, last, REFERENCE_SEAT as u32] {
+        bits.set(seat);
+    }
+    assert_eq!(bits.seats(), [0, 63, 64, 1000, last as usize]);
+    bits.clear(64);
+    assert_eq!(bits.seats(), [0, 63, 1000, last as usize]);
+    bits.clear_all();
+    assert!(bits.seats().is_empty());
 }

@@ -139,6 +139,24 @@
     }));
   }
   const bits = $derived(RECORD_FORMATS.find((f) => f.format === audio?.recordFormat)?.bits ?? 24);
+  // Round 14 X2: 「MIDI クロックを送る」, a port of the PC's MIDI or none.
+  function clockRows(): MenuEntry[] {
+    const clock = audio!.midiClock;
+    const ports: MenuEntry[] = audio!.midiOuts.map((p) => ({
+      kind: "row",
+      label: "settings.midiClockPort",
+      text: p.name,
+      usable: true,
+      checked: clock?.port === p.id,
+      run: () => send({ type: "setMidiClock", port: p.id }),
+    }));
+    return [{ kind: "row", label: "settings.midiClockOff", usable: true, checked: clock === null, run: () => send({ type: "setMidiClock", port: null }) }, ...ports];
+  }
+  const clockName = $derived.by(() => {
+    const clock = audio?.midiClock;
+    if (!clock) return t("settings.midiClockOff");
+    return clock.connected ? clock.name : t("outside.missing", { name: clock.name });
+  });
 </script>
 
 {#snippet dropdown(label: string, test: string, open: (e: MouseEvent) => void)}
@@ -299,6 +317,11 @@
                 <span class="strong name">{t("settings.recordFormat")}</span>
                 {@render dropdown(t("settings.bits", { bits }), "settings-format", (e) => choose(e, formatRows()))}
               </div>
+              <div class="row joined" data-test="settings-midi-clock">
+                <span class="strong name">{t("settings.midiClock")}</span>
+                {@render dropdown(clockName, "settings-midi-clock-port", (e) => choose(e, clockRows()))}
+              </div>
+              <div class="note" data-test="settings-midi-clock-note">{t("settings.midiClockNote")}</div>
               <div class="row">
                 <span class="strong name" use:term={"遅れの補正"}>{t("settings.latencyAlign")}</span>
                 {#if typingLatency}

@@ -71,6 +71,9 @@ The `MELOET_*` variables below exist **only in development builds** (`cargo buil
 | `MELOET_INPUT_SINK_MONITOR=sink` | For measuring: uses the monitor of that output as the input |
 | `MELOET_PCWINDOW_SHOT=out.png` | 1.5 s after the PC file dialog opens, draws it to a PNG |
 | `MELOET_DEBUG_SCREEN=1` | Prints the work area, window and inner size to stderr each time they are measured |
+| `MELOET_ENGINE_RT=off\|rtkit` | For tests: how the audio thread and the render workers ask for real-time priority. `off` asks nothing; `rtkit` asks rtkit even when the limits would allow it directly |
+| `MELOET_ENGINE_WORKERS=N` | The number of render workers beside the audio thread (0 to 63; 0 = the audio thread alone), in place of the settings file's `render_threads` |
+| `MELOET_ENGINE_SHARE=always` | The engine shares the tracks' work with the workers in every block, also when the work is small |
 
 `JSC_useGenerationalGC` is not a hook: meloet sets it to 0 at start in every build (so the web process memory does not keep growing). A value set from outside wins.
 

@@ -39,6 +39,7 @@ fn song() -> Song {
                 points: Vec::new(),
             }),
             fixes: Vec::new(),
+            warp: Vec::new(),
         }),
         offset: 0,
     };
@@ -53,6 +54,7 @@ fn song() -> Song {
         },
         active: 1,
         comp: Vec::new(),
+        level: crate::ClipLevel::NONE,
     };
     let keys = Track::clone(&song.doc.tracks[0]);
     song.doc.tracks.push(Arc::new(Track {
@@ -79,6 +81,7 @@ fn a_vocal_clip_takes_no_notes() {
         key: 60,
         velocity: 100,
         from: None,
+        made: crate::Made::Person,
     };
     assert_eq!(
         write_note(doc, WriteAt::Clip(ClipId(10)), note).unwrap_err(),
@@ -176,7 +179,7 @@ fn a_vocal_track_is_added_named_and_given_another_input() {
     assert_eq!(track.name, "歌");
     assert_eq!(track.kind.input(), Some(VocalInput::Mono1));
     assert_eq!(track.color.get(), 2);
-    assert_eq!(track.sends, [crate::Gain::SILENT; 2]);
+    assert_eq!(track.sends, crate::NO_SENDS);
     assert!(track.clips.is_empty());
     let (second, id2) = add_vocal_track(&added.doc, Some(TrackId(1)), crate::Language::Ja).unwrap();
     assert_eq!(second.doc.tracks[1].id, id2);

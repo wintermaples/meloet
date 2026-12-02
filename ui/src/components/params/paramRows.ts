@@ -6,6 +6,7 @@ import {
   type EffectParam,
 } from "../../bridge/types";
 import { t, type TextKey } from "../../text";
+import { eqRowIdle, eqRowShown } from "./eq";
 
 const MINUS = "−";
 
@@ -121,6 +122,8 @@ export interface ParamRow {
   /** The numbers this row covers (two for the delay 「間隔」). Used to mark the chosen row. */
   covers: number[];
   name: string;
+  /** Round 14 M5: shown, but it does nothing now (the EQ's gain while its band cuts). */
+  idle?: boolean;
 }
 
 export interface ParamGroup {
@@ -143,6 +146,7 @@ export function paramName(effect: EffectKind, param: number): string {
 /**
  * The rows shown in the panel. The delay 「間隔」 is one row: steps when 「テンポに合わせる」 is on, ms when off
  * (docs/history/design-notes.ja.md A-14). Those with a heading are put in groups (in the order of EFFECT_PARAMS).
+ * Round 14 M5: the EQ's rows of round 14 join the group of their band, and bands 5 to 8 are listed only while in use.
  */
 export function allRows(
   effect: EffectKind,
@@ -166,7 +170,11 @@ export function allRows(
         name: paramName(effect, i),
       };
     } else row = { param: i, covers: [i], name: paramName(effect, i) };
-    const last = groups.at(-1);
+    if (effect === "eq4") {
+      if (!eqRowShown(values, i)) return;
+      if (eqRowIdle(values, i)) row.idle = true;
+    }
+    const last = effect === "eq4" ? groups.find((g) => g.group === p.group) : groups.at(-1);
     if (last && last.group === p.group) last.rows.push(row);
     else
       groups.push({

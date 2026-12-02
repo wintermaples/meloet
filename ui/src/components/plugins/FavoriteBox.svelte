@@ -67,7 +67,7 @@
       strip.kind === "track"
         ? state.song.tracks.find((tr) => tr.id === strip.id)?.slots
         : strip.kind === "return"
-          ? state.song.returns[strip.bus === "a" ? 0 : 1].slots
+          ? state.song.returns.find((r) => r.bus === strip.bus)?.slots
           : state.song.master.slots;
     return slots?.[slot.insert.slot]?.effect.kind === "plugin";
   }

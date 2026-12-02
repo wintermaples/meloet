@@ -20,13 +20,15 @@ fn big_song() -> Song {
     let mut song = Song::new_default();
     for i in 2..=TRACKS {
         song.doc.tracks.push(Arc::new(Track {
+            output: None,
+            sends_pre: Default::default(),
             kind: meloet_model::TrackKind::Keys,
             id: TrackId(i),
             name: format!("トラック {i}"),
             color: TrackColor::for_index(i as usize - 1),
             instrument: InstrumentRef::SINE,
             channel: Default::default(),
-            sends: [meloet_model::Gain::SILENT; 2],
+            sends: meloet_model::NO_SENDS,
             muted: false,
             clips: Vec::new(),
             automation: Vec::new(),
@@ -45,6 +47,7 @@ fn big_song() -> Song {
                 length: step / 2,
                 key: 36 + (i % 48) as u8,
                 velocity: 90,
+                made: meloet_model::Made::New,
             })
             .collect(),
         controls: Vec::new(),

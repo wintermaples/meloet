@@ -1,7 +1,8 @@
 // Connects the key rules (keys.ts) to the screen. The Esc order and clearing the 「音が出ました」 hint are here too.
 // Menu bar rows that have a key also go through runKeyAction here (so the choice between the piano roll and the arrange is made in one place).
-import { clockOffsetUs, type AppState, type Command } from "../bridge";
+import { clockOffsetUs, historyRowBook, type AppState, type Command } from "../bridge";
 import { aboutBack } from "../components/about/about.svelte";
+import { aiRecordBack } from "../components/airecord/aiRecord";
 import { keyListBack } from "../components/keylist/keyList.svelte";
 import { closeContextMenu } from "../components/menu/contextMenu.svelte";
 import { closeMenuBar, openMenuBar } from "../components/menu/menuBar.svelte";
@@ -36,11 +37,14 @@ import { laneDeleteCommand } from "../components/automation/laneKeys";
 import { joinTarget, pasteableOnSelected, renameClipTarget, repeatTarget } from "../components/clipEdits";
 import { openRepeatBox } from "../components/arrange/repeatBox.svelte";
 import { startClipRename } from "../components/clipName.svelte";
-import { historyFocused, historyHome, historyJumpCommand, historyStep } from "../components/history/historyUi.svelte";
+import { historyFocused, historyHome, historyJumpCommand, historyStep, selectedRow } from "../components/history/historyUi.svelte";
+import { endMacroPick, macroPick, toggleMacroRow } from "../components/history/macros.svelte";
 import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../components/timeline/pick";
+import { sectionOrderBack } from "../components/timeline/sectionOrder.svelte";
 import { knobEsc } from "../components/knobs/learnMenu";
 import { closeMenu, menuVisible } from "../lib/menu";
+import { togglePalette } from "../components/palette/palette.svelte";
 import { hideTip, tipVisible } from "../lib/tip.svelte";
 import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";
@@ -52,6 +56,8 @@ import {
   type KeyAction,
 } from "./keys";
 import { dialogInFront, latencyCancel } from "./front";
+import { paletteOperations, type Operation } from "../components/palette/operations";
+import { movedAway, shortcutFor, shortcutMap } from "./shortcuts";
 import { forgetTyped, letGoTyped, switchTypedKeys, typedKeyDown, typedKeyUp, type TypedDeps } from "./typed.svelte";
 
 export interface KeyDeps {
@@ -283,6 +289,12 @@ function command(action: KeyAction, state: AppState): Command | null {
       return shelfFavoriteCommand(state);
     // When an insert is chosen and the mixer or the params panel is shown (spec 4: "Does not work (one letter; mixer)").
     case "historyConfirm":
+      // Round 14 F5: while 「型にする」 is on, Enter picks the chosen row and nothing is sent.
+      if (macroPick.on) {
+        const chosen = selectedRow(state.history);
+        if (chosen !== null) toggleMacroRow(historyRowBook().row(chosen));
+        return null;
+      }
       return historyJumpCommand(state);
     case "bypass": {
       const insert = selectedInsert(state.params);
@@ -313,7 +325,8 @@ function screenOnly(action: KeyAction): boolean {
     action.kind === "menuBar" ||
     action.kind === "renameTrack" ||
     action.kind === "historyStep" ||
-    action.kind === "historyHome"
+    action.kind === "historyHome" ||
+    action.kind === "palette"
   );
 }
 
@@ -389,6 +402,9 @@ export function runKeyAction(
     case "typedKeys":
       switchTypedKeys(!state.keyboards.typedKeys, { ...typedDeps(deps), send: (c) => deps.send(c) });
       return true;
+    case "palette":
+      togglePalette();
+      return true;
   }
   const c = keyCommand(action, state, deps, toPianoRoll);
   if (c) deps.send(c);
@@ -430,6 +446,7 @@ const WITH_MOD = new Set<KeyAction["kind"]>([
   "joinClips",
   "repeatClips",
   "typedKeys",
+  "palette",
 ]);
 
 /**
@@ -475,6 +492,8 @@ function closeMenus(): boolean {
     return true;
   }
   if (closeMenuBar() || closeContextMenu()) return true;
+  // Round 14 K1: the box of 「並べかえの試し聞き」, and what is heard with it.
+  if (sectionOrderBack()) return true;
   if (menuVisible()) {
     closeMenu();
     return true;
@@ -541,12 +560,23 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     }
   }
 
-  const action = keyAction(
-    keyInputOf(ev),
-    typing,
-    platformOf(deps.nav ?? navigator),
-    context,
-  );
+  // Round 14 F2: a key the person set runs its operation; a default key whose operation was given another key does nothing.
+  const platform = platformOf(deps.nav ?? navigator);
+  const shortcuts = state.workspace.shortcuts;
+  let table: readonly Operation[] | null = null;
+  const ops = () => (table ??= paletteOperations(state, deps, platform));
+  const set = shortcutFor(keyInputOf(ev), { typing, platform, context, dialog: front !== null, overDialogs: OVER_DIALOGS }, shortcuts, ops);
+  if (set) {
+    ev.preventDefault();
+    set.op?.run();
+    return;
+  }
+
+  const action = keyAction(keyInputOf(ev), typing, platform, context);
+  if (action && action.kind !== "back" && movedAway(action, shortcuts.length > 0 ? ops() : [], shortcutMap(shortcuts))) {
+    if (WITH_MOD.has(action.kind)) ev.preventDefault();
+    return;
+  }
 
   if (!action) {
     const plainEnter =
@@ -560,6 +590,14 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       // The bright button on the right, 「閉じる」 (the same rule as the save dialogs of spec 3).
       ev.preventDefault();
       deps.send({ type: "closeScanStopped" });
+    } else if (plainEnter && front === "unadd" && state.shelf.unadd.ask) {
+      // Round 14: the bright button 「外す」.
+      ev.preventDefault();
+      deps.send({ type: "confirmRemoveAddedFile", file: state.shelf.unadd.ask.file });
+    } else if (plainEnter && front === "midiAsk" && state.workspace.midiAsk) {
+      // Round 14 X1: the bright button 「入れる」.
+      ev.preventDefault();
+      deps.send({ type: "answerMidiImport", ask: state.workspace.midiAsk.id, takeTimeline: true });
     } else if (plainEnter && front === "song" && state.workspace.songDialog) {
       ev.preventDefault();
       const d = state.workspace.songDialog;
@@ -594,7 +632,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       return;
     }
     if (typing) (doc.activeElement as HTMLElement | null)?.blur();
-    else if (!closeMenus() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack())
+    else if (!closeMenus() && !endMacroPick() && !knobEsc(state, (c) => deps.send(c)) && !typedKeysOff(state, deps) && !aboutBack() && !keyListBack() && !aiRecordBack(state, (c) => deps.send(c)))
       deps.send(
         context === "history"
           ? { type: "toggleBand", band: "history" }
@@ -602,9 +640,11 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
             ? { type: "closeExport" }
             : front === "latency"
               ? latencyCancel(state.workspace.latencyDialog?.measure ?? null)
-              : auditionToCancel(state)
-                ? { type: "shelfCancel" }
-                : { type: "back" },
+              : front === "unadd"
+                ? { type: "cancelRemoveAddedFile" }
+                : auditionToCancel(state)
+                  ? { type: "shelfCancel" }
+                  : { type: "back" },
       );
     return;
   }

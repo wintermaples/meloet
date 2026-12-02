@@ -209,9 +209,9 @@ fn a_reading_goes_through_one_word_whole() {
             }),
         )),
     ] {
-        assert_eq!(tuner_reading(tuner_word(reading)), reading);
+        assert_eq!(tuner_reading(tuner_word(reading, None)), reading);
     }
-    assert_eq!(tuner_word(None), 0, "what the readings start with");
+    assert_eq!(tuner_word(None, None), 0, "what the readings start with");
 }
 
 #[test]
@@ -263,4 +263,70 @@ fn the_thread_hears_the_input_and_lets_go_of_it_when_it_closes() {
         std::thread::sleep(Duration::from_millis(2));
     }
     assert_eq!(readings.tuner(), None);
+}
+
+/// Round 14 R9: the first reading of a new note is stamped with about the time the note came
+/// in, on the clock the input's blocks are stamped with, less `x_us`.
+#[test]
+fn a_reading_is_stamped_with_when_its_voice_was_sung() {
+    let (mut tap, _, mut tuner) = rig(1);
+    tuner.want(Some((TRACK, VocalInput::Mono1)));
+    tuner.set_x_us(4_000);
+    let start_us = 5_000_000.0;
+    let change = 0.4;
+    let mut sung = tones(&[cents_up(57.0, 0.0)], 0, change);
+    sung.extend(tones(&[cents_up(64.0, 0.0)], sung.len(), 0.3));
+    let mut first_high: Option<f64> = None;
+    for (i, block) in sung.chunks(256).enumerate() {
+        let at = start_us + (i * 256) as f64 * 1e6 / f64::from(RATE);
+        tap.block(block, at as u64, at as u64);
+        if i % 2 == 1
+            && let Some((_, Some(p))) = tuner.pump()
+            && p.note == 64
+            && first_high.is_none()
+        {
+            first_high = tuner.heard_us();
+        }
+    }
+    let heard = first_high.expect("the new note is read");
+    let want = start_us + change * 1e6 - 4_000.0;
+    assert!((heard - want).abs() <= 25_000.0, "{heard} for {want}");
+}
+
+#[test]
+fn the_word_holds_when_the_voice_was_sung() {
+    use crate::analysis::{Readings, tuner_word};
+    let reading = Some((TRACK, Some(MicPitch { note: 69, cents: 3 })));
+    let readings = Readings::default();
+    let at_us = 1_234_567.0;
+    readings.tuner.store(
+        tuner_word(reading, Some(at_us)),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    let now = |ms: u64| 1_234_000 + ms * 1000;
+    assert_eq!(readings.tuner_heard(now(70)), (reading, Some(70)));
+    assert_eq!(readings.tuner_heard(now(254)), (reading, Some(254)));
+    assert_eq!(readings.tuner_heard(now(255)), (reading, None), "too old");
+    // Over the wrap of the stamp.
+    let wrap = 8_191_000.0 + 500.0;
+    readings.tuner.store(
+        tuner_word(reading, Some(wrap)),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    assert_eq!(
+        readings.tuner_heard(8_192_000 + 20_000),
+        (reading, Some(21))
+    );
+    // No pitch, or no time: no age.
+    let quiet = Some((TRACK, None));
+    readings.tuner.store(
+        tuner_word(quiet, Some(at_us)),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    assert_eq!(readings.tuner_heard(now(10)), (quiet, None));
+    readings.tuner.store(
+        tuner_word(reading, None),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    assert_eq!(readings.tuner_heard(now(10)), (reading, None));
 }

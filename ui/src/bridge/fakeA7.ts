@@ -9,7 +9,7 @@ import type { Change, Command, StatusMessage } from "./types";
 import { TempoMap } from "../time/tempoMap";
 
 /** A song has at most this many tracks (`MAX_TRACKS` in meloet-core/src/play/seats.rs). */
-const MAX_TRACKS = 64;
+const MAX_TRACKS = 1024;
 const RATE = 48000;
 /** What the fake's tail rings on for. */
 const TAIL_S = 1;

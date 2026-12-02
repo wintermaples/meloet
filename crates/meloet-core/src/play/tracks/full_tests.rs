@@ -1,20 +1,21 @@
-//! At 64 tracks every way of adding a track says 「トラックは 64 本まで…」 and adds nothing
-//! (A3). Duplicate, bounce, patterns and imported audio have their own tests.
+//! At [`MAX_TRACKS`] tracks every way of adding a track says 「トラックは 1024 本まで…」 and
+//! adds nothing (A3). Duplicate, bounce, patterns and imported audio have their own tests.
 
 use meloet_model::BuiltinInstrument;
 use meloet_protocol::{Command, InstrumentKind, ShelfMode, StatusMessage};
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiRefusal};
 use crate::play::MAX_TRACKS;
-use crate::play::tests::{cmd, ready, status};
+use crate::play::tests::{cmd, open_song, ready, song_of, status};
 use crate::state::{Input, Model};
 
-/// A model whose song has 64 tracks, the last ones vocal tracks.
+/// A model whose song has as many tracks as it can, the last ones vocal tracks.
 fn full() -> Model {
     let mut m = ready();
-    while m.view().song.tracks.len() < MAX_TRACKS {
-        cmd(&mut m, Command::AddVocalTrack);
-    }
+    open_song(&mut m, song_of(MAX_TRACKS - 2));
+    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::AddVocalTrack);
+    assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);
     m
 }
 
@@ -24,7 +25,7 @@ fn tracks_and_steps(m: &Model) -> (usize, u32) {
 }
 
 #[test]
-fn a_vocal_track_past_sixty_four_is_said() {
+fn a_vocal_track_past_the_last_is_said() {
     let m = &mut full();
     let before = tracks_and_steps(m);
     cmd(m, Command::AddVocalTrack);
@@ -33,7 +34,7 @@ fn a_vocal_track_past_sixty_four_is_said() {
 }
 
 #[test]
-fn the_shelfs_new_track_past_sixty_four_is_said() {
+fn the_shelfs_new_track_past_the_last_is_said() {
     let m = &mut full();
     let before = tracks_and_steps(m);
     cmd(
@@ -54,7 +55,7 @@ fn the_shelfs_new_track_past_sixty_four_is_said() {
 }
 
 #[test]
-fn the_ais_track_past_sixty_four_is_refused_and_said() {
+fn the_ais_track_past_the_last_is_refused_and_said() {
     let m = &mut full();
     let before = tracks_and_steps(m);
     m.handle(Input::Ai(AiAsk::AddTrack {

@@ -10,7 +10,7 @@
      with 「このパソコンにありません」 when this PC does not have it; right-click 「名前を変える」, 「カテゴリを変える ▸」, 「消す」. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { clockOffsetUs, type EffectRef, type MissingView, type PluginFavoriteView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
+  import { clockOffsetUs, type AddedFileRef, type EffectRef, type MissingView, type PluginFavoriteView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
   import ScrollArea from "../lib/ScrollArea.svelte";
   import { term, tip } from "../lib/tip.svelte";
   import { current, send } from "../state/app.svelte";
@@ -24,8 +24,12 @@
   import ScanStrip from "./plugins/ScanStrip.svelte";
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
   import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "./sounds";
+  import { sfzRowNote, sfzRowTip } from "./sfz";
   import { categoryHeadingMenu, favoriteRowMenu } from "./plugins/favorites.svelte";
   import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./tracks.svelte";
+  import MaterialList from "./materials/MaterialList.svelte";
+  import { materialCounts } from "./materials/materialList";
+  import { addedFileOfSound, unaddMenu } from "./unadd";
 
   const app = $derived(current.state!);
   const shelf = $derived(app.shelf);
@@ -45,10 +49,15 @@
   );
   const inserting = $derived(shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect");
   const effectsView = $derived(shelfUi.view === "effects");
-  const counts = $derived(shelfCounts(shelf, library));
-  const favorites = $derived(favoriteCount(shelfUi.view, shelf, library));
+  // Round 14 X3: the list of the person's materials.
+  const materialsView = $derived(shelfUi.view === "materials");
+  const listOf = $derived(shelfUi.view === "materials" ? "instruments" : shelfUi.view);
+  const materialNumbers = $derived(materialCounts(app.materials));
+  const outs = $derived(app.audio.midiOuts);
+  const counts = $derived(shelfCounts(shelf, library, outs));
+  const favorites = $derived(materialsView ? materialNumbers.favorites : favoriteCount(listOf, shelf, library));
   const fetchingNow = $derived(app.sounds.fetch.state === "fetching" ? app.sounds.fetch.instrument : null);
-  const model = $derived(shelfModel(shelfUi.view, shelf, library, shelfUi, fetchingNow));
+  const model = $derived(shelfModel(listOf, shelf, library, shelfUi, fetchingNow, outs));
   const picks = $derived(shelfPicks(app));
   const picked = $derived(pickedRow(app, model.rows));
   /** Whether to show the box: there is a chosen instrument (audition, loading, could not load). In a shelf for putting in an effect, always (「入れる」 is disabled until something is chosen). */
@@ -70,7 +79,9 @@
     void modeKey;
     untrack(() => {
       shelfUi.keys = true;
-      shelfUi.view = shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect" ? "effects" : "instruments";
+      // A material still chosen (the screen loaded again) keeps the list of materials.
+      shelfUi.view =
+        shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect" ? "effects" : shelf.material !== null ? "materials" : "instruments";
     });
   });
 
@@ -210,7 +221,7 @@
 
   // ---- Box ----
 
-  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library) : (picked?.name ?? ""));
+  const pickedName = $derived(picked?.favorite ? picked.favorite.plugin : picked?.sound ? soundRefName(picked.sound, library, shelf.samplers, outs) : (picked?.name ?? ""));
   function favoriteMenu(e: MouseEvent, favorite: PluginFavoriteView): void {
     e.preventDefault();
     const at = { x: e.clientX, y: e.clientY };
@@ -221,6 +232,12 @@
     e.preventDefault();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openContextMenu(e.clientX, e.clientY, categoryHeadingMenu(category, { x: r.left, y: r.top }));
+  }
+  /** Round 14: 「（名前）を外す」 of an added file's heading, or of a row under it. */
+  function unaddAt(e: MouseEvent, file: AddedFileRef | null | undefined): void {
+    if (!file) return;
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, unaddMenu(file, shelf.unadd, send));
   }
   /** The mix of reverb and delay put on a track or the master starts at 30 % (spec 3 (86); the text is from mock F5-ShelfFx). */
   const mixStart = $derived.by(() => {
@@ -242,8 +259,7 @@
     }
     const strips = [
       ...song.tracks.map((tr) => ({ strip: { kind: "track" as const, id: tr.id }, slots: tr.slots })),
-      { strip: { kind: "return" as const, bus: "a" as const }, slots: song.returns[0].slots },
-      { strip: { kind: "return" as const, bus: "b" as const }, slots: song.returns[1].slots },
+      ...song.returns.map((r) => ({ strip: { kind: "return" as const, bus: r.bus }, slots: r.slots })),
       { strip: { kind: "master" as const }, slots: song.master.slots },
     ];
     for (const { strip, slots } of strips)
@@ -254,7 +270,8 @@
     return out;
   });
 
-  const missingRef = (m: MissingView) => (m.kind === "sf2" ? { kind: "sf2" as const, file: m.file } : { kind: "plugin" as const, key: m.key });
+  const missingRef = (m: MissingView) =>
+    m.kind === "plugin" ? { kind: "plugin" as const, key: m.key } : { kind: m.kind, file: m.file };
 </script>
 
 <!-- Star (part.shelfrow.star) (spec 2 "Instrument row (shelf)") and the sample button ▶ / ■. -->
@@ -323,17 +340,22 @@
     data-effect={r.effect ? (r.effect.kind === "builtin" ? r.effect.effect : r.id) : undefined}
     data-test="shelf-row"
     onclick={() => pick(r)}
+    oncontextmenu={(e) => unaddAt(e, addedFileOfSound(r.sound))}
   >
-    <button
-      class="m-plain star-hit m-focus-in"
-      aria-label={t("shelf.favorite")}
-      aria-pressed={isFavorite(r)}
-      data-test="shelf-star"
-      onclick={(e) => {
-        e.stopPropagation();
-        toggleFavorite(r);
-      }}>{@render star(isFavorite(r))}</button
-    >
+    {#if r.sound?.kind === "sampler" || r.sound?.kind === "outside"}
+      <span class="star-hit" aria-hidden="true"></span>
+    {:else}
+      <button
+        class="m-plain star-hit m-focus-in"
+        aria-label={t("shelf.favorite")}
+        aria-pressed={isFavorite(r)}
+        data-test="shelf-star"
+        onclick={(e) => {
+          e.stopPropagation();
+          toggleFavorite(r);
+        }}>{@render star(isFavorite(r))}</button
+      >
+    {/if}
     {#if r.sound}
       {@const sound = r.sound}
       <button
@@ -361,6 +383,8 @@
       <span class="m-lbl" data-test="shelf-current-effect">{t("shelf.currentEffect")}</span>
     {:else if r.number}
       <span class="m-num m-lbl">{r.number}</span>
+    {:else if r.sfz && sfzRowNote(r.sfz)}
+      <span class="m-lbl" data-test="shelf-sfz-note" use:tip={sfzRowTip(r.sfz)}>{sfzRowNote(r.sfz)}</span>
     {:else if r.plugin}
       <span class="m-lbl vendor">{r.plugin.vendor}</span>
       {@render formats(r.plugin)}
@@ -403,7 +427,7 @@
   {:else if shelf.selectedSound === null && shelf.loadingSound === null && shelf.unreadable}
     <!-- Under a row that could not load, the box of the notice of missing things (spec 3 (89-12)). -->
     <div class="notice" data-test="shelf-unreadable">
-      <span class="say">{t("plugin.loadFailedShelf", { name: soundRefName(shelf.unreadable, library) })}</span>
+      <span class="say">{t("plugin.loadFailedShelf", { name: soundRefName(shelf.unreadable, library, shelf.samplers, outs) })}</span>
       <div class="buttons">
         <Button onclick={() => send({ type: "shelfCancel" })} test="shelf-cancel"
           >{t("button.cancel")} <span class="m-num m-lbl">{t("key.esc")}</span></Button
@@ -464,6 +488,16 @@
         >
       </div>
     </div>
+  {:else if m.kind === "sfz"}
+    <div class="notice" data-test="shelf-notice-sfz">
+      <span class="say">{t("sfz.missing", { file: m.file, count: m.tracks })}</span>
+      <div class="buttons">
+        <Button primary disabled={busy} onclick={() => send({ type: "addSfz" })} test="shelf-add-sfz">{t("button.addSfz")}</Button>
+        <Button disabled={busy} onclick={() => send({ type: "removeMissing", missing: missingRef(m) })} test="shelf-remove-missing"
+          >{t("button.removeFromSong")}</Button
+        >
+      </div>
+    </div>
   {:else}
     <div class="missing" data-test="shelf-notice-plugin">
       <div class="row added look">
@@ -504,29 +538,45 @@
       <Button on={effectsView} onclick={() => (shelfUi.view = "effects")} test="shelf-effects"
         >{t("shelf.effectCount", { count: counts.effects })}</Button
       >
+      <Button on={materialsView} onclick={() => (shelfUi.view = "materials")} test="shelf-materials"
+        >{t("shelf.materialCount", { count: materialNumbers.all })}</Button
+      >
     </span>
     <span class="m-num m-lbl">{t("key.shelf")}</span>
   </div>
   <div class="mode" data-test="shelf-mode" data-cut-off>{title}</div>
   <label class="bar">
     <span class="m-lbl">{t("shelf.search")}</span>
-    <input class="search" type="text" placeholder={t("shelf.searchLabel")} bind:value={shelfUi.query} data-test="shelf-search" />
+    <input
+      class="search"
+      type="text"
+      placeholder={t(materialsView ? "material.searchLabel" : "shelf.searchLabel")}
+      bind:value={shelfUi.query}
+      data-test="shelf-search"
+    />
   </label>
   <div class="bar">
     <Button on={!shelfUi.favoritesOnly} onclick={() => (shelfUi.favoritesOnly = false)} test="shelf-all"
-      >{t("shelf.all")} <span class="m-num">{effectsView ? counts.effects : counts.instruments}</span></Button
+      >{t("shelf.all")} <span class="m-num">{materialsView ? materialNumbers.all : effectsView ? counts.effects : counts.instruments}</span></Button
     >
     <Button on={shelfUi.favoritesOnly} onclick={() => (shelfUi.favoritesOnly = true)} test="shelf-favorites"
       >{t("shelf.favorites")} <span class="m-num">{favorites}</span></Button
     >
     <span class="m-spacer"></span>
     <span class="m-lbl keys"
-      >{#each effectsView ? textParts("shelf.favoriteKey", { favoriteKey: t("key.favorite") }) : textParts("shelf.keys", {
-            sampleKey: t("key.playStop"),
-            favoriteKey: t("key.favorite"),
-          }) as part, i (i)}{#if part.hole !== null}<span class="m-num">{part.text}</span>{:else}{part.text}{/if}{/each}</span
+      >{#each materialsView
+        ? textParts("material.keys", { playKey: t("key.playStop"), favoriteKey: t("key.favorite") })
+        : effectsView
+          ? textParts("shelf.favoriteKey", { favoriteKey: t("key.favorite") })
+          : textParts("shelf.keys", {
+              sampleKey: t("key.playStop"),
+              favoriteKey: t("key.favorite"),
+            }) as part, i (i)}{#if part.hole !== null}<span class="m-num">{part.text}</span>{:else}{part.text}{/if}{/each}</span
     >
   </div>
+  {#if materialsView}
+    <MaterialList {app} />
+  {:else}
   <ScrollArea bind:viewport data-test="shelf-list">
     <div style:height="{offsets[range.from]}px"></div>
     {#each visible as e (e.id)}
@@ -536,12 +586,22 @@
         {@render favoriteRow(e, e.favorite)}
       {:else if e.kind === "row"}
         {@render row(e)}
+      {:else if e.kind === "heading" && e.addSfz}
+        <!-- Round 14 X6: the heading of the SFZ files, with 「SFZ を足す…」 on its right. -->
+        <div class="group sfz-line" data-test="shelf-sfz-heading">
+          <button class="m-plain fold-part m-focus-in" onclick={() => toggleHeading(e.id, library)} data-group={e.id} data-test="shelf-heading">
+            <span class={e.folded ? "m-lbl" : "m-hi"}>{e.folded ? "▸" : "▾"}</span>
+            <span class="m-hi group-name">{e.label}</span>
+            <span class="m-num m-lbl">{e.count}</span>
+          </button>
+          <Button disabled={busy} onclick={() => send({ type: "addSfz" })} test="shelf-add-sfz">{t("button.addSfz")}</Button>
+        </div>
       {:else if e.kind === "heading"}
         <button
           class="m-plain group m-focus-in"
           class:sub={e.depth === 1}
           onclick={() => toggleHeading(e.id, library)}
-          oncontextmenu={e.category === undefined ? undefined : (ev) => categoryMenu(ev, e.category ?? null)}
+          oncontextmenu={e.category !== undefined ? (ev) => categoryMenu(ev, e.category ?? null) : e.added ? (ev) => unaddAt(ev, e.added) : undefined}
           data-group={e.id}
           data-test="shelf-heading"
         >
@@ -559,6 +619,10 @@
             {:else}
               <Button disabled={busy} onclick={() => send({ type: "addSf2" })} test="shelf-add-sf2">{t("button.addSf2")}</Button>
             {/if}
+          {:else if e.id === "section:song"}
+            <Button disabled={busy} onclick={() => send({ type: "makeSamplerFromFile", layout: "keys" })} test="shelf-sampler-from-file"
+              >{t("button.samplerFromFile")}</Button
+            >
           {/if}
         </div>
       {:else if e.kind === "box"}
@@ -573,6 +637,7 @@
     {/each}
     <div style:height="{offsets[entries.length]! - offsets[range.to]!}px"></div>
   </ScrollArea>
+  {/if}
   {#each stopped as s (JSON.stringify(s.slot))}
     <div class="stopped" data-test="shelf-stopped">
       <span class="stopped-head">{t("plugin.stoppedHead", { name: s.name, track: s.where })}</span>
@@ -677,8 +742,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  button.group:hover {
+  button.group:hover,
+  .fold-part:hover {
     box-shadow: inset 0 0 0 var(--line-hair) var(--color-gray-8);
+  }
+  .fold-part {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   /* Instrument row (spec 2: height 24; star, sample button, name, format mark). */
   .row {

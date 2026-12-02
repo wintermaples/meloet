@@ -17,8 +17,10 @@
     onchange: (value: number) => void;
     /** Started or stopped moving (for the row's "moving" look). */
     onmoving?: (moving: boolean) => void;
+    /** 「使えない」: shown, not moved or typed. */
+    disabled?: boolean;
   }
-  let { value, label, test, onchange, onmoving }: Props = $props();
+  let { value, label, test, onchange, onmoving, disabled = false }: Props = $props();
 
   /** One step of ← → (finer with Shift). */
   const KEY_STEP = 10;
@@ -47,7 +49,7 @@
   }
 
   function ondown(ev: PointerEvent): void {
-    if (ev.button !== 0 || !bar) return;
+    if (ev.button !== 0 || !bar || disabled) return;
     ev.preventDefault();
     bar.setPointerCapture?.(ev.pointerId);
     from = shown;
@@ -69,7 +71,7 @@
 
   function onkeydown(ev: KeyboardEvent): void {
     if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || disabled) return;
     // Not passed on to ← → that move notes (the document's key handler).
     ev.preventDefault();
     ev.stopPropagation();
@@ -108,12 +110,14 @@
 
 <div
   class="slider"
+  class:disabled
   role="slider"
+  aria-disabled={disabled || undefined}
   aria-label={label}
   aria-valuemin={0}
   aria-valuemax={100}
   aria-valuenow={shown}
-  tabindex="0"
+  tabindex={disabled ? -1 : 0}
   data-test={test}
   bind:this={bar}
   onpointerdown={ondown}
@@ -130,7 +134,13 @@
 {#if typing}
   <span class="value"><ValueField initial={String(shown)} {label} onsubmit={submit} oncancel={() => (typing = false)} /></span>
 {:else}
-  <span class="m-num m-hi value" class:m-typable={!dragging} role="presentation" data-test="{test}-value" ondblclick={() => (typing = !dragging)}
+  <span
+    class="m-num m-hi value"
+    class:m-typable={!dragging && !disabled}
+    class:off={disabled}
+    role="presentation"
+    data-test="{test}-value"
+    ondblclick={() => (typing = !dragging && !disabled)}
     >{t("inspector.percent", { value: shown })}</span
   >
 {/if}
@@ -141,6 +151,17 @@
     width: var(--mock-inspector-slider-value);
     flex-shrink: 0;
     text-align: right;
+  }
+  /* 「使えない」 (spec 2 "Parameter row": text gray.7; the fader's disabled face is gray.7). */
+  .value.off {
+    color: var(--color-gray-7);
+  }
+  .slider.disabled {
+    cursor: default;
+  }
+  .slider.disabled .fill,
+  .slider.disabled .knob {
+    background: var(--color-gray-7);
   }
   .slider {
     flex: 1;

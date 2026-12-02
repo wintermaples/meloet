@@ -11,11 +11,11 @@ use meloet_model::effects::EffectKind;
 use meloet_model::history::{Mark, StepKind};
 use meloet_model::notes::{self, CutAt, NotesEdited, WriteAt, WriteTold};
 use meloet_model::{
-    AutoPoint, AutoTarget, Bus, ClipGain, ClipId, FadeEnd, Gain, INSERT_SLOTS, InstrumentRef,
-    MarkerId, Meter, Note, Pan, PluginPlace, PluginRef, StripId, TakeId, Tempo, TempoMap, TrackId,
-    arrange, mixer, quantize, timeline as timeline_edit,
+    AutoPoint, AutoTarget, ClipGain, ClipId, FadeEnd, Gain, INSERT_SLOTS, InstrumentRef, MarkerId,
+    Meter, Note, Pan, PluginPlace, PluginRef, StripId, TakeId, Tempo, TempoMap, TrackId, arrange,
+    mixer, quantize, timeline as timeline_edit,
 };
-use meloet_protocol::{ClipField, Command, LaneHome, PluginState, SendBus, TimelineRef};
+use meloet_protocol::{ClipField, Command, LaneHome, PluginState, TimelineRef};
 
 use super::automation::model_target;
 use super::history::StepNotes;
@@ -117,6 +117,7 @@ fn refusal(e: EditError) -> AiRefusal {
         EditError::NoSuchPlugin => AiRefusal::NoSuchPlugin,
         EditError::NoSuchPoint => AiRefusal::NoSuchPoint,
         EditError::Unchanged => AiRefusal::Unchanged,
+        EditError::NoSuchReturn => cannot("the song has no such return; get_mixer lists them"),
         e => AiRefusal::Cannot(format!("meloet could not do it ({e:?})")),
     }
 }
@@ -125,12 +126,7 @@ fn cannot(why: &str) -> AiRefusal {
     AiRefusal::Cannot(why.to_owned())
 }
 
-fn bus_of(bus: SendBus) -> Bus {
-    match bus {
-        SendBus::A => Bus::A,
-        SendBus::B => Bus::B,
-    }
-}
+use super::mixer::bus_of;
 
 fn gain_of(db: Option<f32>) -> Gain {
     db.map_or(Gain::SILENT, |db| Gain::from_db(f64::from(db)))
@@ -139,6 +135,23 @@ fn gain_of(db: Option<f32>) -> Gain {
 impl Play {
     pub fn counting_in(&self) -> bool {
         self.state == meloet_protocol::TransportState::CountIn
+    }
+
+    // round 14 N7
+    /// The steps made inside `f` come from the AI link: what they make or change is marked
+    /// as its (`meloet_model::made`). Every way a change of the AI link, or one the person
+    /// accepts from it, becomes a step goes through here.
+    pub(crate) fn by_ai<R>(&mut self, f: impl FnOnce(&mut Play) -> R) -> R {
+        let was = self.history.author();
+        self.history.set_author(meloet_model::Author::Ai);
+        let out = f(self);
+        self.history.set_author(was);
+        out
+    }
+
+    /// Whose the steps made from now on are; [`Play::by_ai`] where a closure will do.
+    pub(crate) fn set_author(&mut self, author: meloet_model::Author) {
+        self.history.set_author(author);
     }
 
     /// The song, and the place in its history: another value once anyone has changed the
@@ -160,7 +173,7 @@ impl Play {
         let session = &self.song.session;
         match command {
             Command::ToggleMute { track } => doc.track(TrackId(*track)).map(|t| t.muted),
-            Command::ToggleReturnMute { bus } => Some(doc.returns[bus_of(*bus).index()].muted),
+            Command::ToggleReturnMute { bus } => doc.returns.get(bus_of(*bus)).map(|r| r.muted),
             Command::ToggleSolo { track } => {
                 (doc.track(TrackId(*track))).map(|_| session.soloed.contains(&TrackId(*track)))
             }
@@ -169,7 +182,7 @@ impl Play {
                 doc.insert(strip_id(insert.strip), slot).map(|i| i.bypassed)
             }
             Command::ToggleLoop => Some(session.loop_on),
-            _ => None,
+            _ => self.ai1_switch(command),
         }
     }
 
@@ -351,6 +364,12 @@ impl Play {
                 TimelineRef::Lyric { id } => {
                     meloet_model::lyrics::delete_lyric(doc, meloet_model::LyricId(id))
                 }
+                TimelineRef::Chord { id } => {
+                    meloet_model::chords::delete_chord(doc, meloet_model::ChordId(id), None)
+                }
+                TimelineRef::KeyChange { id } => {
+                    meloet_model::chords::delete_key_change(doc, meloet_model::KeyChangeId(id))
+                }
             }
             .map(drop),
             C::RenameMarker { id, name } => {
@@ -456,7 +475,7 @@ impl Play {
                 home: LaneHome::Track { track },
                 target,
             } => auto_edit::delete_lane(doc, TrackId(*track), model_target(*target)).map(drop),
-            _ => return cannot("an AI may not send that intent"),
+            _ => return self.ai1_why_not(command, said),
         };
         match tried {
             Err(EditError::NoSuchPoint) => cannot(
@@ -732,6 +751,7 @@ impl Play {
                         key: n.key as u8,
                         velocity: n.velocity,
                         from: None,
+                        made: meloet_model::Made::New,
                     });
                 }
             }
@@ -1013,6 +1033,7 @@ impl Play {
                 quantize::quantize(doc, clip, &picked, settings).map(|(e, _)| e)
             }
             AiNoteEdit::Unquantize => quantize::unquantize(doc, clip, &picked),
+            AiNoteEdit::Shape(shape) => super::ai_round14::shaped(doc, clip, &picked, shape),
         };
         self.apply(edited.map_err(refusal)?.edit, effects);
         Ok(AiWrote {

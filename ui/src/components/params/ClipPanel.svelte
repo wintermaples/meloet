@@ -8,6 +8,12 @@
      twice. 「音程を寄せる」 (round 12, M7): the strength in percent, dragged or typed like the pitch, and under it the scale
      the clip is brought toward (its own, or at strength 0 the song's) with 「いまのスケールにする」. Both rows are shown
      disabled when `tuneUsable` is false.
+     The group 「ワープ」 (round 14 E3): the switch 「音の頭を見せる」 (ShowWarp: the onsets of the clip are looked for and
+     drawn over it in the arrange, where they are dragged); with it on, how many were found, 「テンポの見立て」, the grid and
+     「頭を拍に寄せる」 (SnapOnsets), and 「ワープを消す」 (ClearWarp).
+     The group 「音量の線」 (round 14 R5): how many points the clip's volume line has and 「線を消す」 (ClearLevel);
+     「大きさをそろえる」 (EvenLevel) with what it is doing; its settings 「強さ」, 「上げ下げの上限」, 「目標」 (pressed twice to
+     type; empty is 「まんなか」) and 「書く先」, which are the screen's own (levelUi.svelte.ts).
      While the sound is being made, a progress bar above the panel (`rendering` of audioWork).
      When the audio file is not found, the notice of missing things (「さがす…」「曲から外す」) instead of the groups. -->
 <script lang="ts">
@@ -31,12 +37,15 @@
   import { STATUS_JOIN, t } from "../../text";
   import { mapOf } from "../../time/bars";
   import Button from "../Button.svelte";
-  import { dbNumber, scaleName, tempoText, textParts } from "../format";
+  import { dbNumber, scaleName, signedDb, tempoText, textParts } from "../format";
   import { parseDb } from "../mixer/scale";
   import { stripName } from "../mixer/stripName";
   import { signed } from "../pianoroll/geom";
   import { positionText } from "../time";
   import { centsText, clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition, parseSourceBpm, parseWhole, pitchReading } from "./clipFields";
+  import { SNAP_GRIDS, warpUi } from "../arrange/warpUi.svelte";
+  import { levelAsk, levelUi } from "../arrange/levelUi.svelte";
+  import { LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN } from "../../bridge/types";
   import StretchNumber from "./StretchNumber.svelte";
   import ValueField from "./ValueField.svelte";
 
@@ -96,7 +105,7 @@
   const toggle = (group: string) => (folded = folded.includes(group) ? folded.filter((g) => g !== group) : [...folded, group]);
 
   /** The field being typed (fade in and fade out are separate fields; so are semitones and cents). */
-  type TypedField = ClipField | "sourceBpm" | "semitones" | "cents" | "tune";
+  type TypedField = ClipField | "sourceBpm" | "semitones" | "cents" | "tune" | "levelTarget";
   let typing = $state<TypedField | null>(null);
 
   function texts(c: ClipView): Record<ClipField, string> {
@@ -184,6 +193,40 @@
     if (v === null) return;
     if (field === "semitones" && v !== s.semitones) setStretch({ kind: "semitones", semitones: v });
     if (field === "cents" && v !== s.cents) setStretch({ kind: "cents", cents: v });
+  }
+
+  // ---- 「ワープ」 (round 14 E3) ----
+  const warp = $derived(sel.warp);
+  const onsetsText = $derived(
+    warp === null ? "" : warp.state === "ready" ? t("clipParams.onsetsCount", { count: warp.onsets.length }) : warp.state === "listening" ? t("clipParams.onsetsListening") : t("params.unknownValue"),
+  );
+  const guessText = $derived(warp?.tempoGuessCenti == null ? t("params.unknownValue") : tempoText(warp.tempoGuessCenti / 100));
+  const warpReady = $derived(!busy && warp?.state === "ready");
+
+  // ---- 「音量の線」 and 「大きさをそろえる」 (round 14 R5) ----
+  const leveling = $derived(sel.leveling);
+  const levelCount = $derived(
+    clip?.audio && clip.audio.level.length > 0 ? t("clipParams.levelPointCount", { count: clip.audio.level.length }) : t("clipParams.levelNone"),
+  );
+  const levelWork = $derived(
+    leveling === null ? "" : leveling.kind === "listening" ? t("clipParams.levelListening") : t("clipParams.levelAccompaniment", { percent: leveling.percent }),
+  );
+  const mostText = (v: number) => t("clipParams.levelMostValue", { value: dbNumber(v) });
+  const targetText = $derived.by(() => {
+    const db = levelUi.targetDb;
+    if (db === null) return t("clipParams.levelTargetMiddle");
+    const value = t("common.db", { value: levelUi.into === "trackVolume" ? signedDb(db) : dbNumber(db) });
+    return levelUi.into === "trackVolume" ? t("clipParams.levelTargetOver", { value }) : value;
+  });
+  /** An empty box is 「まんなか」; what cannot be read changes nothing. */
+  function submitTarget(text: string): void {
+    typing = null;
+    if (text.trim() === "") {
+      levelUi.targetDb = null;
+      return;
+    }
+    const db = parseDb(text);
+    if (db !== null && db !== undefined && Number.isFinite(db)) levelUi.targetDb = Math.round(db * 10) / 10;
   }
 
   /** The render progress of this clip (`audioWork` of protocol 24, the job whose clip is this one; the % changes in the same frame as under the clip and in the status line). */
@@ -393,6 +436,121 @@
           <span class="m-lbl label" data-test="clip-tune-scale-name">{scaleName(tuneScale.root, tuneScale.mode)}</span>
           <Button test="clip-tune-to-scale" disabled={tuneOff || tuneStrength === 0 || sameScale} onclick={() => setStretch({ kind: "tuneScale" })}
             >{t("clipParams.tuneToScale")}</Button
+          >
+        </div>
+      {/if}
+      <button class="m-plain group m-focus-in" onclick={() => toggle("warp")} data-group="warp">
+        <span class={folded.includes("warp") ? "m-lbl" : "m-hi"}>{folded.includes("warp") ? "▸" : "▾"}</span>
+        <span class="m-hi group-name">{t("clipParams.groupWarp")}</span>
+        <span class="m-num m-lbl">{warp === null ? 1 : 5}</span>
+      </button>
+      {#if !folded.includes("warp")}
+        <div class="row" data-test="clip-warp">
+          <span class="m-lbl label">{t("clipParams.warpShow")}</span>
+          <button
+            class="m-plain switch"
+            class:on={warp !== null}
+            role="switch"
+            aria-checked={warp !== null}
+            aria-label={t("clipParams.warpShow")}
+            data-test="clip-switch-warp"
+            onclick={() => send({ type: "showWarp", on: warp === null })}><span></span></button
+          >
+          <span class="m-num m-hi value">{onOff(warp !== null)}</span>
+        </div>
+        {#if warp !== null}
+          <div class="row" data-test="clip-onsets">
+            <span class="m-lbl label">{t("clipParams.onsets")}</span>
+            <span class="m-num m-hi value">{onsetsText}</span>
+          </div>
+          <div class="row" data-test="clip-tempo-guess">
+            <span class="m-lbl label">{t("clipParams.tempoGuess")}</span>
+            <span class="m-num m-hi value">{guessText}</span>
+          </div>
+          <div class="row" data-test="clip-snap-onsets">
+            <Button test="clip-snap" disabled={!warpReady} onclick={() => send({ type: "snapOnsets", clip: clip.id, take: warp.take, grid: warpUi.grid })}
+              >{t("clipParams.snapOnsets")}</Button
+            >
+            <span class="label"></span>
+            {#each SNAP_GRIDS as g (g.division)}
+              <Button test="clip-snap-grid-{g.division}" on={warpUi.grid === g.ticks} onclick={() => (warpUi.grid = g.ticks)}>{t("grid.division", { division: g.division })}</Button>
+            {/each}
+          </div>
+          <div class="row" data-test="clip-clear-warp">
+            <span class="label"></span>
+            <Button test="clip-warp-clear" disabled={busy || clip.audio.warp.length === 0} onclick={() => send({ type: "clearWarp", clip: clip.id, take: clip.takeId })}
+              >{t("clipParams.clearWarp")}</Button
+            >
+          </div>
+        {/if}
+      {/if}
+      <button class="m-plain group m-focus-in" onclick={() => toggle("level")} data-group="level">
+        <span class={folded.includes("level") ? "m-lbl" : "m-hi"}>{folded.includes("level") ? "▸" : "▾"}</span>
+        <span class="m-hi group-name">{t("clipParams.groupLevel")}</span>
+        <span class="m-num m-lbl">6</span>
+      </button>
+      {#if !folded.includes("level")}
+        <div class="row" data-test="clip-level-points">
+          <span class="m-lbl label" use:tip={t("clipParams.levelTip")}>{t("clipParams.levelPoints")}</span>
+          <Button test="clip-level-clear" disabled={busy || clip.audio.level.length === 0} onclick={() => send({ type: "clearLevel", clip: clip.id })}
+            >{t("clipParams.levelClear")}</Button
+          >
+          <span class="m-num m-hi value">{levelCount}</span>
+        </div>
+        <div class="row" data-test="clip-even-level">
+          <Button test="clip-even" on={leveling !== null} disabled={busy || leveling !== null} onclick={() => send({ type: "evenLevel", clip: clip.id, ask: levelAsk() })}
+            >{t("clipParams.evenLevel")}</Button
+          >
+          <span class="m-lbl label">{levelWork}</span>
+        </div>
+        <div class="row" data-test="clip-level-strength">
+          <span class="m-lbl label">{t("clipParams.levelStrength")}</span>
+          <span class="m-num m-hi value"
+            ><StretchNumber
+              value={levelUi.strength}
+              min={0}
+              max={100}
+              text={percentText}
+              label={t("clipParams.levelStrength")}
+              test="clip-value-level-strength"
+              disabled={busy}
+              step="line.mark"
+              commit={(v) => (levelUi.strength = v)}
+              ontype={() => {}}
+            /></span
+          >
+        </div>
+        <div class="row" data-test="clip-level-most">
+          <span class="m-lbl label">{t("clipParams.levelMost")}</span>
+          <span class="m-num m-hi value"
+            ><StretchNumber
+              value={levelUi.mostDb}
+              min={LEVEL_MOST_DB_MIN}
+              max={LEVEL_MOST_DB_MAX}
+              text={mostText}
+              label={t("clipParams.levelMost")}
+              test="clip-value-level-most"
+              disabled={busy}
+              commit={(v) => (levelUi.mostDb = v)}
+              ontype={() => {}}
+            /></span
+          >
+        </div>
+        <div class="row" data-test="clip-level-target">
+          <span class="m-lbl label">{t("clipParams.levelTarget")}</span>
+          {#if typing === "levelTarget"}
+            <ValueField initial={levelUi.targetDb === null ? "" : dbNumber(levelUi.targetDb)} label={t("clipParams.levelTarget")} onsubmit={submitTarget} oncancel={() => (typing = null)} />
+          {:else}
+            <span class="m-num m-hi value" class:m-typable={!busy} role="presentation" data-test="clip-value-level-target" ondblclick={() => startTyping("levelTarget")}
+              >{targetText}</span
+            >
+          {/if}
+        </div>
+        <div class="row" data-test="clip-level-into">
+          <span class="m-lbl label" use:tip={t("clipParams.levelIntoTip")}>{t("clipParams.levelInto")}</span>
+          <Button test="clip-level-into-clip" on={levelUi.into === "clip"} onclick={() => (levelUi.into = "clip")}>{t("clipParams.levelIntoClip")}</Button>
+          <Button test="clip-level-into-track" on={levelUi.into === "trackVolume"} onclick={() => (levelUi.into = "trackVolume")}
+            >{t("clipParams.levelIntoTrack")}</Button
           >
         </div>
       {/if}

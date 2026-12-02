@@ -1,7 +1,7 @@
 // The menu bar (docs/history/design-notes.ja.md B-59) and the context menu (B-60), F10 and arrows, Esc order, new keys, Space.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppState, ClipView, Command } from "../src/bridge";
+import { windowFrame, type AppState, type ClipView, type Command } from "../src/bridge";
 import { fakeScene, fakeState } from "../src/bridge/fake";
 import ContextMenu from "../src/components/menu/ContextMenu.svelte";
 import { closeContextMenu, contextMenu, openContextMenu } from "../src/components/menu/contextMenu.svelte";
@@ -68,8 +68,19 @@ describe("menu contents (B-59)", () => {
       "最近ひらいた曲 ▸",
       "保存 Ctrl S",
       "名前をつけて保存… Ctrl Shift S",
+      // Round 14 F3.
+      "雛形から新しい曲 ▸",
+      "雛形として残す…",
+      "雛形を消す ▸",
       "音のファイルを入れる…",
+      "MIDI を読みこむ…",
       "書き出し… Ctrl Shift E",
+      // Round 14 X4.
+      "ほかのソフトへ渡す…",
+      // Round 14 X7.
+      "箱に詰める…",
+      // Round 14 N7.
+      "AI の手伝いの記録…",
       "音の設定… Ctrl ,",
       "meloet を終わる Ctrl Q",
     ]);
@@ -85,6 +96,13 @@ describe("menu contents (B-59)", () => {
       "ぜんぶ選ぶ Ctrl A",
       "クリップを切る S",
       "クリップをつなげる Ctrl J",
+      // Round 14 F5.
+      "型を行う ▸",
+      "履歴から型にする…",
+      "型を消す ▸",
+      // Round 14 AI4.
+      "AI に見せる…",
+      "AI に見せるのをやめる",
       "曲の終わりにフェードアウトをつける…",
     ]);
     expect(keyed(2)).toEqual([
@@ -94,6 +112,7 @@ describe("menu contents (B-59)", () => {
       "取り消しの履歴 H",
       "棚 P",
       "パラメータ U",
+      "名前でさがして実行… Ctrl Shift P",
       "横に拡大 Ctrl +",
       "横に縮小 Ctrl −",
       "縦に拡大",
@@ -103,6 +122,7 @@ describe("menu contents (B-59)", () => {
       "ことば / Language ▸",
       "歌詞の帯",
       "再生中に歌詞を大きく出す",
+      "コードの帯",
       "鳴っている音を光らせる",
       "音の動きを見せる",
     ]);
@@ -111,6 +131,7 @@ describe("menu contents (B-59)", () => {
       "停止 Space",
       "録音 R",
       "さっきの演奏を残す Shift R",
+      "さっきのを、弾き直しとして入れる",
       "先頭へ Home",
       "ループ L",
       "メトロノーム C",
@@ -125,12 +146,14 @@ describe("menu contents (B-59)", () => {
       "ソロ Shift S",
       "録音待機",
       "ミュートのセット ▸",
+      "残したミックス ▸",
       "次のテイク T",
       "前のテイク Shift T",
       "テイクを消す",
       "このテイク以外を消す",
       "鍵盤のトラックを足す…",
       "歌のトラックを足す",
+      "雛形からトラックを足す ▸",
       "名前を変える F2",
       "色 ▸",
       "上へ動かす",
@@ -155,8 +178,9 @@ describe("menu contents (B-59)", () => {
     expect(row(view, "アレンジへ").checked).toBeUndefined();
     expect(row(view, "ピアノロール").checked).toBe(s.workspace.layout.lower.some((l) => l.band === "pianoRoll"));
     expect(row(view, "ミキサー").checked).toBe(false);
-    // 「編集」 has a third one, before the fade-out of round 12 M5.
-    for (const i of [0, 1, 2]) expect(menus[i]!.entries.filter((e) => e.kind === "separator")).toHaveLength(i === 1 ? 3 : 2);
+    // 「編集」 has a third one, before the fade-out of round 12 M5, a fourth, before the macros of round 14 F5, and a fifth, before
+    // 「AI に見せる…」 of round 14 AI4.
+    for (const i of [0, 1, 2]) expect(menus[i]!.entries.filter((e) => e.kind === "separator")).toHaveLength(i === 1 ? 5 : 2);
   });
 
   it("「書き出し…」 is openExport, same as Mod Shift E. Adding a keyboard track opens the shelf with 「新しいトラック」. Adding a vocal track adds it at once (23-A)", () => {
@@ -240,7 +264,8 @@ describe("menu contents (B-59)", () => {
     const s = withClip((s) => (s.arrange.clipboardClips = 1));
     const menus = topMenus(s, depsOf(s, []), "other");
     // Joining clips needs 2 or more keyboard clips chosen on the same track.
-    expect(Object.values(usableOf(menus[1]!.entries))).toEqual([true, false, true, true, true, true, true, true, true, true, false, true]);
+    // The song has no step yet: there is nothing to make a macro of (round 14 F5). The AI link is off (round 14 AI4).
+    expect(Object.values(usableOf(menus[1]!.entries))).toEqual([true, false, true, true, true, true, true, true, true, true, false, true, false, true, false, false, true]);
     expect(usableOf(menus[3]!.entries)).toMatchObject({ 再生: true, 停止: false, 録音: true });
   });
 
@@ -623,7 +648,7 @@ describe("menu bar (mount)", () => {
     await settle();
     expect(menuBar.open).toBe(2);
     // View: vertical zoom in / out is disabled as the piano roll is closed. To the row 「拡大率 ▸」 (before 「テーマ ▸」).
-    for (let i = 0; i < 8; i++) keydown("ArrowDown");
+    for (let i = 0; i < 9; i++) keydown("ArrowDown");
     expect(document.activeElement?.textContent).toContain("拡大率");
     keydown("ArrowRight");
     await settle();
@@ -662,6 +687,116 @@ describe("menu bar (mount)", () => {
     listRows()[0]!.dispatchEvent(new PointerEvent("pointerenter"));
     await settle();
     expect(document.querySelector('[data-test="menubar-list-sub"]')).toBeNull();
+  });
+});
+
+describe("the menu bar's row is the window's title bar (B-106)", () => {
+  let mounted: Record<string, unknown> | null = null;
+  let tell: (maximized: boolean) => void = () => {};
+  const frame = windowFrame();
+  beforeEach(() => {
+    app.reset();
+    app.setState(withClip());
+    vi.spyOn(frame, "watch").mockImplementation(async (on) => {
+      tell = on;
+      on(false);
+    });
+    for (const name of ["minimize", "toggleMaximize", "close", "quit", "startMove", "setTitle"] as const) vi.spyOn(frame, name);
+    mounted = mount(MenuBar, { target: document.body });
+    flushSync();
+  });
+  afterEach(() => {
+    if (mounted) unmount(mounted);
+    mounted = null;
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+  });
+
+  const button = (name: string) => document.querySelector<HTMLButtonElement>(`[data-test="window-${name}"]`)!;
+  const title = () => document.querySelector<HTMLElement>('[data-test="window-title"]')!;
+  const press = (target: Element, detail: number, button = 0) => {
+    const ev = new MouseEvent("mousedown", { bubbles: true, cancelable: true, detail, button });
+    target.dispatchEvent(ev);
+    return ev;
+  };
+
+  it("the names stay the menu bar's own; the title is the window's; the three buttons are not in the Tab order", () => {
+    const names = [...document.querySelectorAll('[data-test="menubar"] button')].map((b) => b.textContent);
+    expect(names).toEqual(["ファイル", "編集", "表示", "再生", "ノート", "トラック", "ヘルプ"]);
+    expect(title().textContent).toBe("はじめての曲 — meloet");
+    expect(["minimize", "maximize", "close"].map((n) => button(n).getAttribute("aria-label"))).toEqual(["最小化", "最大化", "閉じる"]);
+    expect(["minimize", "maximize", "close"].map((n) => button(n).tabIndex)).toEqual([-1, -1, -1]);
+    expect(frame.watch).toHaveBeenCalledTimes(1);
+  });
+
+  it("the buttons minimize, maximize and close through the window, and send no intent", () => {
+    button("minimize").click();
+    button("maximize").click();
+    button("close").click();
+    expect(frame.minimize).toHaveBeenCalledTimes(1);
+    expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
+    expect(frame.close).toHaveBeenCalledTimes(1);
+    expect(frame.quit).not.toHaveBeenCalled();
+    expect(app.sent).toEqual([]);
+  });
+
+  it("the title is the song's name and meloet, with ● while unsaved; the window's own title follows only when it changes", () => {
+    expect(frame.setTitle).toHaveBeenLastCalledWith("はじめての曲 — meloet");
+    expect(frame.setTitle).toHaveBeenCalledTimes(1);
+    // Another state with the same name and file (a step undone, the playhead moving) does not set it again.
+    app.setState(withClip((s) => (s.song.undoCount = 3)));
+    flushSync();
+    expect(frame.setTitle).toHaveBeenCalledTimes(1);
+    app.setState(withClip((s) => (s.song.file = "changed")));
+    flushSync();
+    expect(title().textContent).toBe("● はじめての曲 — meloet");
+    expect(frame.setTitle).toHaveBeenLastCalledWith("● はじめての曲 — meloet");
+    app.setState(withClip((s) => Object.assign(s.song, { name: "夏のうた", file: "saved" })));
+    flushSync();
+    expect(title().textContent).toBe("夏のうた — meloet");
+    expect(frame.setTitle).toHaveBeenLastCalledWith("夏のうた — meloet");
+    expect(frame.setTitle).toHaveBeenCalledTimes(3);
+  });
+
+  it("a long name stays whole in the text (cut with an ellipsis by the style) and the buttons stay in the row", () => {
+    const long = "とても長い名前の曲".repeat(20);
+    app.setState(withClip((s) => (s.song.name = long)));
+    flushSync();
+    expect(title().textContent).toBe(`${long} — meloet`);
+    expect(title().firstElementChild!.classList.contains("title-text")).toBe(true);
+    expect(["minimize", "maximize", "close"].every((n) => button(n).parentElement!.classList.contains("frame"))).toBe(true);
+  });
+
+  it("a maximized window shows 「元に戻す」, and 「最大化」 again when put back", () => {
+    tell(true);
+    flushSync();
+    expect(button("maximize").getAttribute("aria-label")).toBe("元に戻す");
+    tell(false);
+    flushSync();
+    expect(button("maximize").getAttribute("aria-label")).toBe("最大化");
+  });
+
+  it("a press on the title moves the window, a double press maximizes it; other buttons and the names do not", () => {
+    expect(press(title(), 1).defaultPrevented).toBe(true);
+    expect(frame.startMove).toHaveBeenCalledTimes(1);
+    press(title().firstElementChild!, 2);
+    expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
+    press(title(), 1, 2);
+    press(title(), 3);
+    press(document.querySelector('[data-test="menubar"] [data-menu="0"]')!, 1);
+    expect(frame.startMove).toHaveBeenCalledTimes(1);
+    expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
+  });
+
+  it("a press on the title closes an open menu, as a press outside does", async () => {
+    document.querySelector<HTMLButtonElement>('[data-test="menubar"] [data-menu="0"]')!.click();
+    await settle();
+    expect(menuBar.open).toBe(0);
+    title().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    press(title(), 1);
+    await settle();
+    expect(menuBar.open).toBeNull();
+    expect(frame.startMove).toHaveBeenCalledTimes(1);
   });
 });
 

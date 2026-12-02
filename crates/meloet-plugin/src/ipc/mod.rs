@@ -46,6 +46,18 @@
 //! The host process may run several audio threads. Each sleeps on `bell`, and
 //! `plugin_waiting` counts the sleepers.
 //!
+//! The engine may be at the slots of one mapping with several threads at once (its audio
+//! thread and the workers that render tracks beside it, docs/architecture.md 27-41): one
+//! thread at a slot at a time, as a slot belongs to one track, and any number of slots at
+//! once. Everything of a slot is then that thread's alone on the engine's side, and each
+//! thread sleeps on its own slot's `done`. Of the header the engine's threads share `bell`,
+//! which each only adds to; `plugin_waiting` and `progress`, which they only read; and
+//! `stopped`, which only ever goes from 0 to 1. A thread that decides whether the process is
+//! gone reads `taken`, `taken_ms` and `done` of the other slots and writes none of them.
+//! The host's threads take whatever is asked, whoever asked: a request is stored before
+//! the bell is rung, and no thread of the host sleeps on a bell that was rung after it began
+//! to look at the slots.
+//!
 //! The engine trusts nothing the host process writes: it keeps the geometry and its own ring
 //! positions in its own memory, and every length and position read from the shared memory is
 //! brought into range before it is used. The sound and the transport are copied in and out

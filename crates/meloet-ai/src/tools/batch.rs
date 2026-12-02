@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use meloet_core::ai::{
-    AiAnswer, AiAsk, AiLevels, AiMeasure, AiOutputLevels, AiOutputsMeasure, AiRefusal, AiRender,
-    AiRendered, AiSong,
+    AiAnswer, AiAsk, AiLevels, AiMeasure, AiOutputLevels, AiOutputsMeasure, AiProposal,
+    AiProposalEnd, AiRefusal, AiRender, AiRendered, AiSong,
 };
 use meloet_protocol::AiPort;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -62,6 +62,10 @@ const NOT_IN_A_BATCH: &[(&str, &str)] = &[
         "the plugin takes a state later; call it by itself",
     ),
     ("batch", "a batch cannot hold a batch"),
+    (
+        "propose_changes",
+        "a batch cannot hold a proposal; call it by itself",
+    ),
     ("undo", "undo takes back a step; it cannot be a part of one"),
     ("save_song", "a save ends later; call it after the batch"),
     ("save_song_as", "a save ends later; call it after the batch"),
@@ -74,6 +78,11 @@ const NOT_IN_A_BATCH: &[(&str, &str)] = &[
     (
         "export_song",
         "an export takes a while and changes nothing in the song; call it by itself",
+    ),
+    // round 14 AI1
+    (
+        "set_punch",
+        "the punch range is no undo step, so a batch could not take it back; call it by itself",
     ),
 ];
 
@@ -287,6 +296,87 @@ impl Tools {
         Parameters(args): Parameters<BatchArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
+        self.run(args, context, false).await
+    }
+
+    /// Like `batch`, but the song is NOT changed: what the operations make waits as a
+    /// proposal. In meloet the person hears the song with and without it, and takes the
+    /// parts they want (per track: notes, mix, effects …) as one undo step, or drops it.
+    /// At most 3 wait. Call `proposals` to learn what they took.
+    #[tool(annotations(
+        title = "Propose changes for the person to hear and pick from",
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = false,
+        open_world_hint = false
+    ))]
+    async fn propose_changes(
+        &self,
+        Parameters(args): Parameters<BatchArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.run(args, context, true).await
+    }
+
+    /// The proposals made with `propose_changes`: those that wait for the person, and what
+    /// became of the last ones (which parts the person took, or that it was dropped).
+    #[tool(annotations(
+        title = "Proposals: waiting, taken or dropped",
+        read_only_hint = true,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    async fn proposals(&self) -> Result<CallToolResult, McpError> {
+        check!(self.allowed());
+        let list = match check!(self.answer(AiAsk::Proposals).await) {
+            AiAnswer::Proposals(list) => list,
+            AiAnswer::Refused(r) => {
+                return Ok(failed(format!(
+                    "Could not read the proposals: {}.",
+                    refusal_text(&r)
+                )));
+            }
+            _ => return Ok(super::closing()),
+        };
+        let waiting = list.iter().filter(|p| p.end.is_none()).count();
+        let value = json!({ "proposals": list.iter().map(proposal_json).collect::<Vec<_>>() });
+        let summary = match (list.len(), waiting) {
+            (0, _) => "No proposals.".to_owned(),
+            (n, w) => format!("{n} proposals, {w} waiting for the person."),
+        };
+        Ok(done(format!("{summary}\n{value}"), value))
+    }
+}
+
+/// A proposal as `proposals` and `propose_changes` tell it.
+fn proposal_json(p: &AiProposal) -> Value {
+    let state = match (p.end, p.stale) {
+        (None, false) => "waiting",
+        (None, true) => "waiting_stale",
+        (Some(AiProposalEnd::Accepted), _) => "accepted",
+        (Some(AiProposalEnd::Declined), _) => "dropped_by_person",
+        (Some(AiProposalEnd::AnotherTaken), _) => "dropped_another_taken",
+        (Some(AiProposalEnd::SongChanged), _) => "dropped_song_changed",
+    };
+    let parts: Vec<Value> = (p.parts.iter())
+        .map(|part| match part.taken {
+            Some(taken) => json!({ "what": part.what, "taken": taken }),
+            None => json!({ "what": part.what }),
+        })
+        .collect();
+    json!({ "proposal": p.id, "state": state, "parts": parts })
+}
+
+impl Tools {
+    /// `batch` and `propose_changes`: the operations in order, then one step of them
+    /// (`propose` false) or a proposal of them with the song as it was.
+    async fn run(
+        &self,
+        args: BatchArgs,
+        context: RequestContext<RoleServer>,
+        propose: bool,
+    ) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
         let count = args.operations.len();
         if count == 0 || count > MAX_OPERATIONS {
@@ -356,10 +446,28 @@ impl Tools {
         }
 
         let Some((at, tool, why)) = failure else {
-            let closed = self.answer(AiAsk::Commit { batch }).await;
+            let close = match propose {
+                true => AiAsk::Propose { batch },
+                false => AiAsk::Commit { batch },
+            };
+            let closed = self.answer(close).await;
             open.closed = true;
             let d = match check!(closed) {
                 AiAnswer::Done(d) => *d,
+                // The batch was taken back and no proposal waits.
+                AiAnswer::Refused(AiRefusal::Unchanged) if propose => {
+                    let value = json!({ "changed": false, "proposed": false });
+                    return Ok(done(
+                        format!("No proposal: the operations leave the song as it is.\n{value}"),
+                        value,
+                    ));
+                }
+                AiAnswer::Refused(AiRefusal::Cannot(why)) if propose => {
+                    let mut result = failed(format!("No proposal was made: {why}."));
+                    result.structured_content =
+                        Some(json!({ "changed": false, "proposed": false }));
+                    return Ok(result);
+                }
                 AiAnswer::Refused(r) => {
                     // meloet closes a batch by itself (left open too long, too much
                     // waiting for it, meloet ending) and takes it back.
@@ -384,6 +492,33 @@ impl Tools {
                 }
                 _ => return Ok(super::closing()),
             };
+            if propose {
+                let id = d.ticket.unwrap_or_default();
+                let told = match self.answer(AiAsk::Proposals).await {
+                    Ok(AiAnswer::Proposals(list)) => (list.iter())
+                        .find(|p| u64::from(p.id) == id)
+                        .map(proposal_json),
+                    _ => None,
+                };
+                let parts = told.as_ref().map(|t| t["parts"].clone());
+                let value = json!({
+                    "changed": false,
+                    "proposed": true,
+                    "proposal": id,
+                    "parts": parts,
+                    "undo_steps": d.undo_count,
+                    "operations": count,
+                    "results": results,
+                });
+                return Ok(done(
+                    format!(
+                        "Proposed as proposal {id}: the song is NOT changed. The person now \
+                         hears it in meloet and takes the parts they want, or drops it. Call \
+                         proposals to learn what they took.\n{value}"
+                    ),
+                    value,
+                ));
+            }
             let changed = results.iter().any(|r| r["result"]["changed"] != false);
             let value = json!({
                 "changed": changed,

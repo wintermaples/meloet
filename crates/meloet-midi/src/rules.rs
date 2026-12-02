@@ -3,7 +3,7 @@
 
 use alsa::seq::{EvCtrl, EvNote, Event, EventType, PortCap, PortType};
 
-use crate::{Button, MidiEvent, MidiOptions, VKEYS_CLIENT_NAME};
+use crate::{Button, MidiEvent, MidiOptions, OWN_CLIENT_NAME, VKEYS_CLIENT_NAME};
 
 pub(crate) struct PortFacts {
     pub port: i32,
@@ -43,6 +43,34 @@ pub(crate) fn keyboard_ports(
         keys,
         buttons: buttons.to_vec(),
     })
+}
+
+/// The client numbers the kernel gives the system and the "Midi Through" loop (`snd-seq-dummy`).
+const SYSTEM_CLIENT: i32 = 0;
+const THROUGH_CLIENT: i32 = 14;
+
+/// Whether meloet may send to a port (round 14 X2): anyone may write to it, and its client is
+/// not the system, not the kernel's "Midi Through" loop and not one of meloet's own. A virtual
+/// test client counts by the same options as a virtual keyboard.
+pub(crate) fn out_port_wanted(
+    client: i32,
+    client_name: &str,
+    cap: PortCap,
+    options: &MidiOptions,
+) -> bool {
+    if matches!(client, SYSTEM_CLIENT | THROUGH_CLIENT) || client_name == OWN_CLIENT_NAME {
+        return false;
+    }
+    if !cap.contains(PortCap::WRITE | PortCap::SUBS_WRITE) {
+        return false;
+    }
+    if client_name.starts_with(VKEYS_CLIENT_NAME) {
+        (options.accept_virtual || options.only_virtual)
+            && (options.virtual_names.is_empty()
+                || options.virtual_names.iter().any(|n| n == client_name))
+    } else {
+        !options.only_virtual
+    }
 }
 
 /// What a message from a button port means: only presses of known MCU buttons count.
@@ -246,6 +274,28 @@ mod tests {
             }),
             None
         );
+    }
+
+    #[test]
+    fn ports_meloet_sends_to() {
+        let wanted = |client, name, cap| out_port_wanted(client, name, cap, &NO);
+        assert!(wanted(24, "Reface DX", READ | WRITE));
+        assert!(wanted(130, "FLUID Synth (1234)", WRITE));
+        assert!(!wanted(24, "Reface DX", READ));
+        assert!(!wanted(24, "Odd", PortCap::WRITE));
+        assert!(!wanted(0, "System", WRITE));
+        assert!(!wanted(14, "Midi Through", READ | WRITE));
+        assert!(!wanted(129, "meloet", WRITE));
+        assert!(!wanted(140, "meloet-vkeys-synth", WRITE));
+        assert!(out_port_wanted(140, "meloet-vkeys-synth", WRITE, &YES));
+        let only = MidiOptions {
+            virtual_names: vec!["meloet-vkeys-mine".into()],
+            ..YES
+        };
+        assert!(out_port_wanted(140, "meloet-vkeys-mine", WRITE, &only));
+        assert!(!out_port_wanted(141, "meloet-vkeys-other", WRITE, &only));
+        assert!(out_port_wanted(24, "Reface DX", WRITE, &only));
+        assert!(!out_port_wanted(24, "Reface DX", WRITE, &ONLY));
     }
 
     #[test]

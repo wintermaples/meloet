@@ -19,13 +19,81 @@ use crate::song::{self, Sf2Arg};
 use crate::trackref::{TrackRef, id_text};
 use meloet_core::ai::AiSong;
 
-/// A strip that is not a track's.
+/// A strip that is not a track's: "master", "return_a" to "return_h", or a folder's bus as
+/// `{"folder": <id or name>}` (round 14 AI1).
+#[derive(Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum BusArg {
+    Named(NamedBus),
+    Folder { folder: super::folders::FolderRef },
+}
+
+const BUS_FORMS: &str = "a bus is \"master\", \"return_a\" to \"return_h\", or a folder's \
+    bus as {\"folder\": <its id or name>}";
+
+impl<'de> Deserialize<'de> for BusArg {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<BusArg, D::Error> {
+        use serde::de::Error;
+        let value = Value::deserialize(d)?;
+        let folder = value.as_object().filter(|o| o.len() == 1);
+        match (&value, folder.and_then(|o| o.get("folder"))) {
+            (Value::String(_), _) => NamedBus::deserialize(value)
+                .map(BusArg::Named)
+                .map_err(|_| D::Error::custom(BUS_FORMS)),
+            (_, Some(folder)) => super::folders::FolderRef::deserialize(folder.clone())
+                .map(|folder| BusArg::Folder { folder })
+                .map_err(D::Error::custom),
+            _ => Err(D::Error::custom(BUS_FORMS)),
+        }
+    }
+}
+
+/// The strips that have a name of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum BusArg {
+pub enum NamedBus {
     Master,
     ReturnA,
     ReturnB,
+    // Round 14 M1: the returns a song has once they were added.
+    ReturnC,
+    ReturnD,
+    ReturnE,
+    ReturnF,
+    ReturnG,
+    ReturnH,
+}
+
+/// The letters as the song and as the screen have them, in order.
+const BUSES: [(Bus, SendBus); meloet_model::MAX_RETURNS] = [
+    (Bus::A, SendBus::A),
+    (Bus::B, SendBus::B),
+    (Bus::C, SendBus::C),
+    (Bus::D, SendBus::D),
+    (Bus::E, SendBus::E),
+    (Bus::F, SendBus::F),
+    (Bus::G, SendBus::G),
+    (Bus::H, SendBus::H),
+];
+
+pub(super) fn send_bus(bus: Bus) -> SendBus {
+    BUSES[bus.index()].1
+}
+
+/// "return_a" to "return_h".
+pub(super) fn return_name(bus: Bus) -> String {
+    format!("return_{}", bus.letter().to_ascii_lowercase())
+}
+
+/// The return of a letter, when the song has it.
+fn return_of(read: &AiSong, bus: Bus) -> Result<StripId, CallToolResult> {
+    if read.song.doc.returns.has(bus) {
+        return Ok(StripId::Return(bus));
+    }
+    Err(failed(format!(
+        "the song has no return {}; get_mixer lists its returns",
+        bus.letter()
+    )))
 }
 
 pub(super) fn screen_effect(kind: EffectKind) -> ScreenEffect {
@@ -39,14 +107,15 @@ pub(super) fn screen_effect(kind: EffectKind) -> ScreenEffect {
         EffectKind::Gate => ScreenEffect::Gate,
         EffectKind::DeEsser => ScreenEffect::DeEsser,
         EffectKind::Saturation => ScreenEffect::Saturation,
+        EffectKind::Multiband => ScreenEffect::Multiband,
+        EffectKind::DynamicEq => ScreenEffect::DynamicEq,
     }
 }
 
 pub(super) fn strip_ref(strip: StripId) -> StripRef {
     match strip {
         StripId::Track(t) => StripRef::Track { id: t.0 },
-        StripId::Return(Bus::A) => StripRef::Return { bus: SendBus::A },
-        StripId::Return(Bus::B) => StripRef::Return { bus: SendBus::B },
+        StripId::Return(bus) => StripRef::Return { bus: send_bus(bus) },
         StripId::Master => StripRef::Master,
         StripId::Folder(f) => StripRef::Folder { id: f.0 },
     }
@@ -60,9 +129,18 @@ pub(super) fn strip_of(
 ) -> Result<StripId, CallToolResult> {
     match (track, bus) {
         (Some(n), None) => Ok(StripId::Track(track_of(read, n)?.id)),
-        (None, Some(BusArg::Master)) => Ok(StripId::Master),
-        (None, Some(BusArg::ReturnA)) => Ok(StripId::Return(Bus::A)),
-        (None, Some(BusArg::ReturnB)) => Ok(StripId::Return(Bus::B)),
+        (None, Some(BusArg::Named(NamedBus::Master))) => Ok(StripId::Master),
+        (None, Some(BusArg::Named(NamedBus::ReturnA))) => return_of(read, Bus::A),
+        (None, Some(BusArg::Named(NamedBus::ReturnB))) => return_of(read, Bus::B),
+        (None, Some(BusArg::Named(NamedBus::ReturnC))) => return_of(read, Bus::C),
+        (None, Some(BusArg::Named(NamedBus::ReturnD))) => return_of(read, Bus::D),
+        (None, Some(BusArg::Named(NamedBus::ReturnE))) => return_of(read, Bus::E),
+        (None, Some(BusArg::Named(NamedBus::ReturnF))) => return_of(read, Bus::F),
+        (None, Some(BusArg::Named(NamedBus::ReturnG))) => return_of(read, Bus::G),
+        (None, Some(BusArg::Named(NamedBus::ReturnH))) => return_of(read, Bus::H),
+        (None, Some(BusArg::Folder { folder })) => Ok(StripId::Folder(
+            super::folders::folder_of(read, &folder)?.id,
+        )),
         _ => Err(failed("give `track` or `bus`, one of them")),
     }
 }
@@ -124,6 +202,26 @@ pub(super) fn mixer(read: &AiSong) -> Value {
             v["soloed"] = json!(soloed.contains(&t.id));
             v["send_a_db"] = json!(t.sends[0].db());
             v["send_b_db"] = json!(t.sends[1].db());
+            // Round 14 M1: the sends to the returns after B, the sends taken before the
+            // fader, and where the track goes.
+            for (bus, _) in doc.returns.lettered().skip(2) {
+                let name = format!("send_{}_db", bus.letter().to_ascii_lowercase());
+                v[name] = json!(t.sends[bus.index()].db());
+            }
+            let before: Vec<String> = (doc.returns.lettered())
+                .filter(|(bus, _)| t.sends_pre[bus.index()])
+                .map(|(bus, _)| bus.letter().to_ascii_lowercase().to_string())
+                .collect();
+            v["sends_before_fader"] = json!(before);
+            v["output"] = match meloet_model::mixer::track_output(doc, t.id) {
+                Some(meloet_model::OutTo::Folder(id)) => {
+                    json!({ "folder": doc.folder(id).map(|f| f.name.clone()), "folder_id": id.0 })
+                }
+                _ => json!("master"),
+            };
+            v["folder"] = super::folders::track_folder(read, t.id);
+            super::routing::add_track_routing(read, t, &mut v);
+            super::vocal::add_track_voice(t, &mut v);
             v["instrument"] = match t.kind.is_vocal() {
                 true => Value::Null,
                 false => json!(song::sound_name(&t.instrument)),
@@ -132,21 +230,29 @@ pub(super) fn mixer(read: &AiSong) -> Value {
             v
         })
         .collect();
-    let returns: Vec<Value> = (doc.returns.iter().zip(["return_a", "return_b"]))
-        .map(|(r, name)| {
+    let returns: Vec<Value> = (doc.returns.lettered())
+        .map(|(bus, r)| {
             let mut v = channel_value(&r.channel);
-            v["bus"] = json!(name);
+            v["bus"] = json!(return_name(bus));
             v["muted"] = json!(r.muted);
             v
         })
         .collect();
     let mut master = channel_value(&doc.master);
     master["bus"] = json!("master");
+    let folders: Vec<Value> = (doc.folders.iter())
+        .map(|f| {
+            let mut v = channel_value(&f.channel);
+            super::folders::add_folder(read, f, &mut v);
+            v
+        })
+        .collect();
     json!({
         "volume_note": "dB from -60 to +6; null is silence (-inf). Pan -100 (left) to 100 (right).",
         "tracks": tracks,
         "returns": returns,
         "master": master,
+        "folders": folders,
     })
 }
 
@@ -182,12 +288,19 @@ pub struct PanArgs {
 pub enum SendArg {
     A,
     B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 pub struct SendArgs {
     pub track: TrackRef,
-    /// "a" (to return A) or "b" (to return B).
+    /// "a" (to return A) or "b" (to return B); "c" to "h" for the returns the song has
+    /// beside them (`get_mixer` lists them).
     pub send: SendArg,
     /// dB, -60 to 6. Below -60 sends nothing.
     #[schemars(range(min = -200.0, max = 6.0))]
@@ -207,7 +320,12 @@ pub struct MuteArgs {
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 pub struct SoloArgs {
-    pub track: TrackRef,
+    /// A track (number or id). Give this or `folder`.
+    #[serde(default)]
+    pub track: Option<TrackRef>,
+    /// A folder (its id or name): every track of it is soloed, or none.
+    #[serde(default)]
+    pub folder: Option<super::folders::FolderRef>,
     pub on: bool,
 }
 
@@ -221,7 +339,7 @@ pub struct EffectArgs {
     #[schemars(range(min = 1, max = 4))]
     pub slot: u32,
     /// A built-in effect (eq4, compressor, reverb, delay, chorus, limiter, gate, deEsser,
-    /// saturation) or an effect plugin's key from list_effects.
+    /// saturation, multiband, dynamicEq) or an effect plugin's key from list_effects.
     #[schemars(length(min = 1, max = 1024))]
     pub effect: String,
 }
@@ -293,9 +411,9 @@ fn effect_of(text: &str) -> AiEffect {
 
 #[tool_router(router = mixer_router, vis = "pub(super)")]
 impl Tools {
-    /// Every strip of the mixer: the tracks (volume dB, pan, mute, solo, sends A and B, the
-    /// instrument, an instrument plugin's outputs), returns A and B, and the master; their
-    /// insert effects with bypass and parameter values.
+    /// Every strip of the mixer: the tracks (volume dB, pan, mute, solo, sends, the
+    /// instrument, an instrument plugin's outputs, folder, output), the returns, the master
+    /// and the folders' buses; their insert effects with bypass and parameter values.
     #[tool(annotations(title = "Get mixer", read_only_hint = true, open_world_hint = false))]
     async fn get_mixer(&self) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
@@ -405,7 +523,8 @@ impl Tools {
             .await)
     }
 
-    /// Sets how much of a track goes to return A or B, as one undo step.
+    /// Sets how much of a track goes to a return (A or B, or one the song has beside them),
+    /// as one undo step.
     #[tool(annotations(
         title = "Set send",
         read_only_hint = false,
@@ -421,10 +540,9 @@ impl Tools {
         let db = check!(db_of(args.db));
         let read = check!(self.read().await);
         let track = check!(track_of(&read, args.track)).id.0;
-        let bus = match args.send {
-            SendArg::A => SendBus::A,
-            SendArg::B => SendBus::B,
-        };
+        let (bus, send) = BUSES[args.send as usize];
+        check!(return_of(&read, bus));
+        let bus = send;
         Ok(self
             .screen(Command::SetSend {
                 track,
@@ -456,18 +574,17 @@ impl Tools {
                 (t, Command::ToggleMute { track: id.0 })
             }
             StripId::Return(bus) => {
-                let send = match bus {
-                    Bus::A => SendBus::A,
-                    Bus::B => SendBus::B,
-                };
+                let send = send_bus(bus);
                 (
-                    doc.returns[bus.index()].muted,
+                    doc.returns.get(bus).is_some_and(|r| r.muted),
                     Command::ToggleReturnMute { bus: send },
                 )
             }
             StripId::Master => return Ok(failed("the master has no mute")),
-            // The AI names no folder (round 13 P1): `strip_of` never gives one.
-            StripId::Folder(_) => return Ok(failed("give `track` or `bus`, one of them")),
+            StripId::Folder(id) => (
+                doc.folder(id).is_some_and(|f| f.muted),
+                Command::ToggleFolderMute { folder: id.0 },
+            ),
         };
         if muted == args.on {
             return Ok(self.no_change().await);
@@ -500,8 +617,8 @@ impl Tools {
         Ok(done(format!("Done: change the song.\n{value}"), value))
     }
 
-    /// Solos a track or ends its solo. Solo changes only what plays: it is no undo step and
-    /// is not saved.
+    /// Solos a track, or every track of a folder, or ends that. Solo changes only what
+    /// plays: it is no undo step and is not saved.
     #[tool(annotations(
         title = "Set solo",
         read_only_hint = false,
@@ -515,11 +632,22 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
         let read = check!(self.read().await);
-        let id = check!(track_of(&read, args.track)).id;
-        if read.song.session.soloed.contains(&id) == args.on {
+        let soloed = &read.song.session.soloed;
+        let (now, command) = match (args.track, &args.folder) {
+            (Some(track), None) => {
+                let id = check!(track_of(&read, track)).id;
+                (soloed.contains(&id), Command::ToggleSolo { track: id.0 })
+            }
+            (None, Some(folder)) => {
+                let f = check!(super::folders::folder_of(&read, folder));
+                let all = f.tracks.iter().all(|t| soloed.contains(t));
+                (all, Command::ToggleFolderSolo { folder: f.id.0 })
+            }
+            _ => return Ok(failed("give `track` or `folder`, one of them")),
+        };
+        if now == args.on {
             return Ok(self.no_change().await);
         }
-        let command = Command::ToggleSolo { track: id.0 };
         Ok(self.screen_when(command, args.on).await)
     }
 

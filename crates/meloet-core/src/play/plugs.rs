@@ -523,6 +523,11 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) {
         let given = match instrument {
+            // The plugin of a frozen track that sounds baked is not loaded (M7).
+            InstrumentRef::Plugin(_) if self.seat_unloaded(seat) => {
+                self.drop_plug(Spot::Seat(seat), effects);
+                self.engine_instrument(instrument)
+            }
             InstrumentRef::Plugin(p) => match self.want_plug(Spot::Seat(seat), p, None, effects) {
                 Want::Kept => return,
                 Want::Loading => instrument.clone(),
@@ -808,6 +813,11 @@ impl Play {
         }
     }
 
+    /// The rate the plugins are loaded for: the one the engine runs at.
+    pub(super) fn plug_rate(&self) -> u32 {
+        self.plugs.rate
+    }
+
     /// The engine was made anew, without the plugins the old one held.
     pub fn plugs_lost(&mut self, effects: &mut Vec<Effect>) {
         for plug in &mut self.plugs.list {
@@ -826,7 +836,9 @@ impl Play {
                 _ => None,
             })
             .filter(|(seat, p)| {
-                self.plugs.at(Spot::Seat(*seat)).is_none() && self.has_plugin(&p.key)
+                self.plugs.at(Spot::Seat(*seat)).is_none()
+                    && self.has_plugin(&p.key)
+                    && !self.seat_unloaded(*seat)
             })
             .collect();
         for (seat, plugin) in waiting {

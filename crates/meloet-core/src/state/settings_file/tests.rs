@@ -28,7 +28,14 @@ fn saved(effects: &[Effect]) -> Vec<Settings> {
 }
 
 fn file_of_mine() -> SettingsFile {
-    let text = to_text(&mine(), &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(
+        &mine(),
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
     from_text(&text).unwrap()
 }
 
@@ -103,6 +110,10 @@ fn import_takes_the_file_keeps_it_once_and_leaves_the_output() {
     assert_eq!(now.plugin_places, wanted.plugin_places);
     assert_eq!(now.shelf, wanted.shelf);
     assert_eq!(now.tuner, wanted.tuner);
+    assert_eq!(
+        now.shortcuts, wanted.shortcuts,
+        "with what a newer meloet wrote"
+    );
     assert_eq!(now.sound.buffer, wanted.sound.buffer);
     assert_eq!(now.sound.sample_rate, wanted.sound.sample_rate);
     assert_eq!(now.sound.record_format, wanted.sound.record_format);
@@ -177,7 +188,14 @@ fn places_come_as_added_by_hand_and_places_that_go_are_taken_away() {
 fn the_pane_sizes_of_the_file_are_taken() {
     let mut s = mine();
     s.panes.right = Some(400.0);
-    let text = to_text(&s, &kept_favorites(), &kept_presets()).unwrap();
+    let text = to_text(
+        &s,
+        &kept_favorites(),
+        &kept_presets(),
+        &Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
     let file = from_text(&text).unwrap();
     let mut m = playing();
     assert_eq!(m.settings().panes.right, None);

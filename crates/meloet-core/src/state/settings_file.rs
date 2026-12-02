@@ -35,6 +35,8 @@ impl Model {
             &self.settings(),
             self.play.plugin_favorites(),
             self.play.user_presets(),
+            self.play.templates(),
+            self.play.macros(),
         );
         match text {
             Ok(text) => effects.push(Effect::WriteSettingsFile { path, text }),
@@ -126,6 +128,7 @@ impl Model {
             }
             self.export = std::mem::take(&mut self.export).with_artist(s.export_artist);
             self.favorites = s.favorites;
+            self.shortcuts = s.shortcuts;
             self.bands = self.bands.clone().with_chosen(s.panes);
             self.catalog.set_settings(s.shelf);
             self.sound.manual_latency_us = s.sound.manual_latency_us;
@@ -136,6 +139,8 @@ impl Model {
                 self.reopen_output(effects);
             }
             self.take_plugin_places(s.plugin_places, effects);
+            self.take_material_settings(s.materials, effects);
+            self.take_midi_clock(s.midi_clock, effects);
         }
         effects.retain_mut({
             let mut at = 0;
@@ -156,6 +161,16 @@ impl Model {
             effects.push(Effect::SavePresets(Box::new(
                 self.play.user_presets().clone(),
             )));
+        }
+        if let Some(templates) = file.templates {
+            self.play.set_templates(templates);
+            let templates = self.play.templates().clone();
+            effects.push(Effect::SaveTemplates(Box::new(templates)));
+        }
+        if let Some(macros) = file.macros {
+            self.play.set_macros(macros);
+            let macros = self.play.macros().clone();
+            effects.push(Effect::SaveMacros(Box::new(macros)));
         }
     }
 

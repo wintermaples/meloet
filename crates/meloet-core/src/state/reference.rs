@@ -291,6 +291,14 @@ impl Model {
         }
     }
 
+    /// Round 14 E12: the reference made ready for the stream that is open, and the factor that
+    /// makes it as loud as the song (as the toggle hears it).
+    pub(super) fn reference_for_ear(&self) -> Option<(&Prepared, f32)> {
+        let prepared = self.reference_prepared().filter(|_| self.open.is_some())?;
+        let gain = match_gain_db(self.song_lufs(), prepared.lufs, prepared.true_peak);
+        Some((prepared, gain.map_or(1.0, factor)))
+    }
+
     /// While the toggle is on, in place of the summary.
     pub(super) fn reference_status(&self) -> Option<StatusMessage> {
         self.reference_heard()

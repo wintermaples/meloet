@@ -209,6 +209,7 @@ fn add_vocal_recordings_cut(
                     frames: t.frames,
                     sync: Some(SourceTempo::from_timeline(&doc.timeline, t.origin)),
                     fixes: Vec::new(),
+                    warp: Vec::new(),
                 }),
             });
         }
@@ -224,6 +225,7 @@ fn add_vocal_recordings_cut(
             },
             active,
             comp: comp_joined(&hit, range.start()),
+            level: super::level::level_joined(&hit, range.start()),
         });
         let at = clips.partition_point(|c| c.start < clip.start);
         clips.insert(at, clip);

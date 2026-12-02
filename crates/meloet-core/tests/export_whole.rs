@@ -18,8 +18,8 @@ use meloet_core::audiofiles::wav::WavPcm;
 use meloet_core::pcm::PcmFile;
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, Command, ExportChange, ExportCheck, ExportCommand, ExportRunView, ExportTail,
-    RecordFormat, SongCommand,
+    AppState, AudioCommand, Command, ExportChange, ExportCheck, ExportCommand, ExportRunView,
+    ExportTail, RecordFormat, SongCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -178,7 +178,7 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
     state_when(&core, "the dialog is closed", |s| s.export.dialog.is_none());
 
     pick.lock().unwrap().audio = vec![wav];
-    core.send(Command::ImportAudio { track: None });
+    core.send(Command::Audio(AudioCommand::ImportAudio { track: None }));
     state_when(&core, "the file is in the song", |s| {
         s.song.tracks.iter().any(|t| !t.clips.is_empty())
     });

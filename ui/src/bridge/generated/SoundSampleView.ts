@@ -3,7 +3,7 @@ import type { SamplePlaying } from "./SamplePlaying";
 import type { SoundRef } from "./SoundRef";
 
 /**
- * A sample of the shelf (`Command::PlaySampleOf`).
+ * A sample of the shelf (`ShelfCommand::PlaySampleOf`).
  */
 export type SoundSampleView = { sound: SoundRef, 
 /**

@@ -7,6 +7,10 @@ use meloet_protocol::{AppState, StatusMessage};
 
 use super::*;
 use crate::settings::temp_dir;
+use meloet_protocol::ArrangeCommand;
+use meloet_protocol::AudioCommand;
+use meloet_protocol::NotesCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 
 fn wait(core: &Core, what: &str, done: impl Fn(&AppState) -> bool) -> AppState {
@@ -46,8 +50,11 @@ fn a_track_turned_into_audio_goes_into_the_song_and_a_cancel_leaves_no_file() {
         ..CoreOptions::offline()
     });
     let work = crate::audiofiles::work_audio_dir(&state_dir);
-    core.send(Command::CreateClip { track: 1, tick: 0 });
-    core.send(Command::BounceTrack { track: 1 });
+    core.send(Command::Arrange(ArrangeCommand::CreateClip {
+        track: 1,
+        tick: 0,
+    }));
+    core.send(Command::Audio(AudioCommand::BounceTrack { track: 1 }));
     let state = wait(&core, "the audio is in", |s| s.song.tracks.len() == 2);
     let new = &state.song.tracks[1];
     assert_eq!(new.name, format!("{}（音）", state.song.tracks[0].name));
@@ -70,8 +77,8 @@ fn a_track_turned_into_audio_goes_into_the_song_and_a_cancel_leaves_no_file() {
     assert_eq!(files(&work), std::slice::from_ref(&file));
 
     // Cancelled at once: no step, and nothing more in the work place once the job ended.
-    core.send(Command::BounceTrack { track: 1 });
-    core.send(Command::CancelBounce);
+    core.send(Command::Audio(AudioCommand::BounceTrack { track: 1 }));
+    core.send(Command::Audio(AudioCommand::CancelBounce));
     let state = wait(&core, "cancelled", |s| s.audio_work.bounce.is_none());
     assert_eq!(state.status.message, Some(StatusMessage::BounceCancelled));
     let export = state_dir.join("export");
@@ -139,30 +146,30 @@ fn surge_xt_a_track_turned_into_audio_sounds_as_it_plays_now() {
     let surge = SoundRef::Plugin {
         key: row.key.clone(),
     };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(surge.clone()),
-    });
+    }));
     state_when(&core, "Surge XT is read", |s| {
         s.shelf.selected_sound == Some(surge.clone()) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     state_when(&core, "on its track", |s| {
         plugin_of(s, 1) == Some(PluginState::Ready)
     });
     let track = core.snapshot().state.song.tracks[1].id;
-    core.send(Command::AddNote {
+    core.send(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 4 * 1_920,
         key: 60,
         velocity: 100,
-    });
+    }));
     let work = crate::audiofiles::work_audio_dir(&state_dir);
     let bounce = |count: usize| {
-        core.send(Command::BounceTrack { track });
+        core.send(Command::Audio(AudioCommand::BounceTrack { track }));
         let state = wait(&core, "the audio is in", |s| s.song.tracks.len() == count);
         assert!(
             matches!(state.status.message, Some(StatusMessage::Bounced { .. })),

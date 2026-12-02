@@ -1,4 +1,6 @@
-use meloet_protocol::{ClipEdge, ClipSpot, Command, SelectMode, SongCommand, TransportCommand};
+use meloet_protocol::{
+    ArrangeCommand, ClipEdge, ClipSpot, Command, SelectMode, SongCommand, TransportCommand,
+};
 
 use super::tests::{cmd, ready, record_once, report, started, status};
 use super::*;
@@ -30,16 +32,19 @@ fn one_clip() -> (Model, ClipView) {
 fn a_move_is_one_step_and_selects_the_clip() {
     let (mut m, c) = one_clip();
     let m = &mut m;
-    cmd(m, Command::SelectClip { clip: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     let steps = m.view().song.undo_count;
     let effects = cmd(
         m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: 2 * BAR as i64,
             tracks: 0,
             copy: false,
-        },
+        }),
     );
     assert_eq!(sequences(&effects), 1);
     let moved = clips(m)[0].clone();
@@ -51,21 +56,21 @@ fn a_move_is_one_step_and_selects_the_clip() {
     // Nowhere to go: no step.
     cmd(
         m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: 0,
             tracks: 0,
             copy: false,
-        },
+        }),
     );
     cmd(
         m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: 0,
             tracks: 6,
             copy: false,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps + 1);
     cmd(m, Command::Song(SongCommand::Undo));
@@ -78,12 +83,12 @@ fn a_copy_and_a_duplicate_are_selected_and_shown() {
     let m = &mut m;
     cmd(
         m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: 4 * BAR as i64,
             tracks: 0,
             copy: true,
-        },
+        }),
     );
     let all = clips(m);
     assert_eq!(all.len(), 2);
@@ -92,14 +97,20 @@ fn a_copy_and_a_duplicate_are_selected_and_shown() {
     assert_eq!(copy.take_id, c.take_id, "the take is shared");
     assert_eq!(m.view().arrange.selected_clip, Some(copy.id));
     assert_eq!(m.view().arrange.piano_roll_clip, Some(copy.id));
-    cmd(m, Command::DuplicateClips { clips: vec![c.id] });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![c.id] }),
+    );
     let all = clips(m);
     assert_eq!(all.len(), 3);
     assert_eq!(all[1].start, c.end);
     assert_eq!(m.view().arrange.selected_clip, Some(all[1].id));
     // The first duplicate is right after it now: no room.
     let steps = m.view().song.undo_count;
-    cmd(m, Command::DuplicateClips { clips: vec![c.id] });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![c.id] }),
+    );
     assert_eq!(m.view().song.undo_count, steps);
     // Undo takes the copy away, and the piano roll with it.
     cmd(m, Command::Song(SongCommand::Undo));
@@ -113,11 +124,11 @@ fn a_trim_keeps_the_notes_in_place_and_tells_the_screen_the_offset() {
     let m = &mut m;
     let effects = cmd(
         m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: c.id,
             edge: ClipEdge::Start,
             ticks: Q as i64,
-        },
+        }),
     );
     assert_eq!(sequences(&effects), 1);
     let t = clips(m)[0].clone();
@@ -135,11 +146,11 @@ fn a_trim_keeps_the_notes_in_place_and_tells_the_screen_the_offset() {
     )));
     cmd(
         m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: c.id,
             edge: ClipEdge::Start,
             ticks: -(Q as i64),
-        },
+        }),
     );
     assert_eq!(clips(m)[0], c);
 }
@@ -156,34 +167,34 @@ fn nothing_changes_clips_while_recording() {
     started(m);
     let before = m.view().song;
     for command in [
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: BAR as i64,
             tracks: 0,
             copy: false,
-        },
-        Command::MoveClips {
+        }),
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: 8 * BAR as i64,
             tracks: 0,
             copy: true,
-        },
-        Command::DuplicateClips { clips: vec![c.id] },
-        Command::TrimClip {
+        }),
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![c.id] }),
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: c.id,
             edge: ClipEdge::End,
             ticks: -10,
-        },
-        Command::CopyClips { clips: vec![c.id] },
-        Command::PasteClips {
+        }),
+        Command::Arrange(ArrangeCommand::CopyClips { clips: vec![c.id] }),
+        Command::Arrange(ArrangeCommand::PasteClips {
             to: Some(ClipSpot {
                 track: 1,
                 tick: 12 * BAR,
             }),
-        },
-        Command::CutClips { clips: vec![c.id] },
-        Command::SelectAllClips,
-        Command::DeleteSelected,
+        }),
+        Command::Arrange(ArrangeCommand::CutClips { clips: vec![c.id] }),
+        Command::Arrange(ArrangeCommand::SelectAllClips),
+        Command::Arrange(ArrangeCommand::DeleteSelected),
     ] {
         cmd(m, command);
     }
@@ -201,11 +212,11 @@ fn nothing_changes_clips_while_recording() {
     cmd(m, Command::Transport(TransportCommand::PlayStop));
     let effects = cmd(
         m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: c.id,
             edge: ClipEdge::End,
             ticks: -10,
-        },
+        }),
     );
     assert_eq!(sequences(&effects), 1);
     assert_eq!(clips(m)[0].end, c.end - 10);
@@ -468,24 +479,36 @@ fn delete_cut_copy_and_paste_clips() {
 fn the_status_line_says_when_clips_overlap() {
     let (mut m, c) = one_clip();
     let m = &mut m;
-    cmd(m, Command::DuplicateClips { clips: vec![c.id] });
-    cmd(m, Command::SelectClip { clip: Some(c.id) });
     cmd(
         m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![c.id] }),
+    );
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(c.id) }),
+    );
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![c.id],
             ticks: 100,
             tracks: 0,
             copy: false,
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::ClipsNotMoved));
-    cmd(m, Command::DuplicateClips { clips: vec![c.id] });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![c.id] }),
+    );
     assert_eq!(status(m), Some(StatusMessage::ClipsNotDuplicated));
-    cmd(m, Command::CopyClips { clips: vec![c.id] });
-    cmd(m, Command::PasteClips { to: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::CopyClips { clips: vec![c.id] }),
+    );
+    cmd(m, Command::Arrange(ArrangeCommand::PasteClips { to: None }));
     assert_eq!(status(m), Some(StatusMessage::ClipsNotPasted));
-    cmd(m, Command::SelectAllClips);
+    cmd(m, Command::Arrange(ArrangeCommand::SelectAllClips));
     assert_eq!(m.view().arrange.selected_clips.len(), 2);
 }
 
@@ -551,10 +574,10 @@ fn repeat_is_refused_while_recording_and_past_the_song_end_is_an_overlap() {
     let before = m.view().song;
     cmd(
         m,
-        Command::RepeatClips {
+        Command::Arrange(ArrangeCommand::RepeatClips {
             clips: vec![c.id],
             count: 2,
-        },
+        }),
     );
     assert_eq!(m.view().song, before);
     cmd(m, Command::Transport(TransportCommand::Record));
@@ -569,10 +592,10 @@ fn repeat_is_refused_while_recording_and_past_the_song_end_is_an_overlap() {
     let steps = m.view().song.undo_count;
     let effects = cmd(
         m,
-        Command::RepeatClips {
+        Command::Arrange(ArrangeCommand::RepeatClips {
             clips: vec![c.id],
             count: 2,
-        },
+        }),
     );
     assert_eq!(sequences(&effects), 1);
     assert_eq!(m.view().song.undo_count, steps + 1);
@@ -581,19 +604,19 @@ fn repeat_is_refused_while_recording_and_past_the_song_end_is_an_overlap() {
     let last = clips(m)[2].clone();
     cmd(
         m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![last.id],
             ticks: (meloet_model::MAX_TICK - last.end) as i64,
             tracks: 0,
             copy: false,
-        },
+        }),
     );
     cmd(
         m,
-        Command::RepeatClips {
+        Command::Arrange(ArrangeCommand::RepeatClips {
             clips: vec![last.id],
             count: 1,
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::ClipsNotDuplicated));
 }

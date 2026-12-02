@@ -6,7 +6,8 @@ use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::{Bus, Channel, Doc, Gain, Insert, InstrumentRef, Pan, Sends, StripId, TrackId};
 use meloet_protocol::{
     Band, Command, EffectKind, EffectsCommand, InsertRef, InstrumentKind, MixerCommand, SendBus,
-    ShelfMode, SongCommand, StripRef, TimelineCommand, TracksCommand, TransportCommand,
+    ShelfCommand, ShelfMode, SongCommand, StripRef, TimelineCommand, TracksCommand,
+    TransportCommand, WorkspaceCommand,
 };
 
 use super::{AUDITION_SEAT, MAX_TRACKS};
@@ -794,18 +795,18 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
             match action {
                 0 | 1 => {
                     // A track from the shelf, now and then with a look at another row first.
-                    go(Command::OpenShelf {
+                    go(Command::Shelf(ShelfCommand::OpenShelf {
                         mode: ShelfMode::NewTrack,
-                    });
+                    }));
                     if rng.below(3) == 0 {
-                        go(Command::ShelfSelect {
+                        go(Command::Shelf(ShelfCommand::ShelfSelect {
                             instrument: Some(some_kind(&mut rng)),
-                        });
+                        }));
                     }
-                    go(Command::ShelfSelect {
+                    go(Command::Shelf(ShelfCommand::ShelfSelect {
                         instrument: Some(some_kind(&mut rng)),
-                    });
-                    go(Command::ShelfConfirm);
+                    }));
+                    go(Command::Shelf(ShelfCommand::ShelfConfirm));
                 }
                 2 => go(Command::Tracks(TracksCommand::DeleteTrack {
                     track: some_track(&mut rng),
@@ -825,18 +826,18 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                 6 | 7 => {
                     // Another instrument from the shelf.
                     let track = some_track(&mut rng);
-                    go(Command::OpenShelf {
+                    go(Command::Shelf(ShelfCommand::OpenShelf {
                         mode: ShelfMode::Replace { track },
-                    });
-                    go(Command::ShelfSelect {
+                    }));
+                    go(Command::Shelf(ShelfCommand::ShelfSelect {
                         instrument: Some(some_kind(&mut rng)),
-                    });
+                    }));
                     if rng.below(3) == 0 {
-                        go(Command::ShelfSelect {
+                        go(Command::Shelf(ShelfCommand::ShelfSelect {
                             instrument: Some(some_kind(&mut rng)),
-                        });
+                        }));
                     }
-                    go(Command::ShelfConfirm);
+                    go(Command::Shelf(ShelfCommand::ShelfConfirm));
                 }
                 8 | 9 => go(Command::Song(SongCommand::Undo)),
                 10 => go(Command::Song(SongCommand::Redo)),
@@ -853,7 +854,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                 }
                 12 => {
                     // A recording on the selected track; the shelf lets go first.
-                    go(Command::ShelfCancel);
+                    go(Command::Shelf(ShelfCommand::ShelfCancel));
                     if !ids.is_empty() {
                         let at = (4 * Q) as f64 * rng.below(8) as f64;
                         go(Command::Transport(TransportCommand::Locate {
@@ -870,16 +871,16 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                             track: some_track(&mut rng),
                         },
                     };
-                    go(Command::OpenShelf { mode });
-                    go(Command::ShelfSelect {
+                    go(Command::Shelf(ShelfCommand::OpenShelf { mode }));
+                    go(Command::Shelf(ShelfCommand::ShelfSelect {
                         instrument: Some(some_kind(&mut rng)),
-                    });
+                    }));
                 }
                 14 => go(match rng.below(4) {
-                    0 => Command::ShelfCancel,
-                    1 => Command::Back,
-                    2 => Command::ToggleBand { band: Band::Shelf },
-                    _ => Command::ShelfSelect { instrument: None },
+                    0 => Command::Shelf(ShelfCommand::ShelfCancel),
+                    1 => Command::Workspace(WorkspaceCommand::Back),
+                    2 => Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+                    _ => Command::Shelf(ShelfCommand::ShelfSelect { instrument: None }),
                 }),
                 15 => go(Command::Timeline(TimelineCommand::SetTempo {
                     bpm: 60.0 + rng.below(120) as f64,
@@ -953,18 +954,18 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     if rng.below(3) == 0 {
                         go(Command::Effects(EffectsCommand::RemoveEffect { insert }));
                     } else {
-                        go(Command::OpenShelf {
+                        go(Command::Shelf(ShelfCommand::OpenShelf {
                             mode: ShelfMode::InsertEffect {
                                 strip: insert.strip,
                                 slot: insert.slot,
                             },
-                        });
-                        go(Command::ShelfSelectEffect {
+                        }));
+                        go(Command::Shelf(ShelfCommand::ShelfSelectEffect {
                             effect: Some(
                                 EffectKind::ALL[rng.below(EffectKind::ALL.len() as u64) as usize],
                             ),
-                        });
-                        go(Command::ShelfConfirm);
+                        }));
+                        go(Command::Shelf(ShelfCommand::ShelfConfirm));
                     }
                 }
                 21 => go(Command::Tracks(TracksCommand::DuplicateTrack {
@@ -1065,19 +1066,19 @@ fn a_song_takes_no_more_tracks_than_the_engine_has_seats() {
     let mut engine = FakeEngine::new(m);
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     let add = |m: &mut Model, engine: &mut FakeEngine| {
         let kind = InstrumentKind::ALL[m.view().song.tracks.len() % 11];
         engine.take(&cmd(
             m,
-            Command::ShelfSelect {
+            Command::Shelf(ShelfCommand::ShelfSelect {
                 instrument: Some(kind),
-            },
+            }),
         ));
-        engine.take(&cmd(m, Command::ShelfConfirm));
+        engine.take(&cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm)));
     };
     for _ in 1..MAX_TRACKS {
         add(m, &mut engine);
@@ -1104,7 +1105,7 @@ fn a_song_takes_no_more_tracks_than_the_engine_has_seats() {
         m,
         Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
     ));
-    engine.take(&cmd(m, Command::ShelfConfirm));
+    engine.take(&cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm)));
     engine.check(m, "room again");
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);
     assert!(

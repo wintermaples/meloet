@@ -2,9 +2,10 @@
 
 use meloet_model::{LaneHome as Home, StepKind, StripId};
 use meloet_protocol::{
-    AutoTarget, AutomationCommand, BarSpan, Command, ExportCommand, FADE_OUT_BARS_MAX, IndexRange,
-    LaneHome, LanePoints, LaneRef, MixerCommand, SongCommand, StatusMessage, StepName, StepPlace,
-    StepWhat, StripRef, TimelineCommand, TransportCommand, TransportState,
+    ArrangeCommand, AutoTarget, AutomationCommand, BarSpan, Command, ExportCommand,
+    FADE_OUT_BARS_MAX, IndexRange, LaneHome, LanePoints, LaneRef, MixerCommand, SongCommand,
+    StatusMessage, StepName, StepPlace, StepWhat, StripRef, TimelineCommand, TransportCommand,
+    TransportState,
 };
 
 use super::{BAR, Q, VOLUME, last_step, play_at, steps};
@@ -541,11 +542,11 @@ fn a_fade_out_ends_where_the_whole_song_is_exported_to() {
     let clip = m.view().song.tracks[0].clips[0].id;
     cmd(
         m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip,
             edge: meloet_protocol::ClipEdge::End,
             ticks: -((3 * Q) as i64),
-        },
+        }),
     );
     let end = m.view().song.tracks[0].clips[0].end;
     assert_eq!(end, 3 * BAR + Q, "inside bar 4");

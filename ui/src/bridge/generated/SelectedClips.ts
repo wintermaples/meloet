@@ -4,8 +4,8 @@
  * The panel 「選んだクリップ」 for two or more vocal clips (spec 3, 40-A; `ParamsView::clips`):
  * "3 クリップを選んでいます", the names of their tracks, and the group 「まとめて変える」.
  * A value is `None` when the clips do not all have the same one: the field shows 「—」.
- * Typing into it gives every clip the value (`Command::SetClipGains`,
- * `Command::SetClipsStretch`).
+ * Typing into it gives every clip the value (`AudioCommand::SetClipGains`,
+ * `AudioCommand::SetClipsStretch`).
  */
 export type SelectedClips = { 
 /**

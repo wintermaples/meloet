@@ -10,7 +10,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     AutomationCommand, Command, ExportChange, ExportCommand, ExportFailure, ExportFormat,
-    ExportMaster, ExportRange, ExportTail, MixerCommand, PluginWindowKind, StripRef,
+    ExportMaster, ExportRange, ExportTail, MixerCommand, NotesCommand, PluginWindowKind, StripRef,
 };
 
 use super::fixture::{BAR, Place, Run, loud, song as fixture_song};
@@ -54,13 +54,13 @@ fn each_tracks_file_leaves_the_master_out_at_first_and_the_choice_stays() {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    m.handle(Input::Command(Command::AddNote {
+    m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 480,
         key: 60,
         velocity: 100,
-    }));
+    })));
     m.handle(Input::Command(Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Master,
         db: Some(-6.0),

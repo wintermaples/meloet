@@ -202,7 +202,7 @@ impl Play {
         self.retake.list.as_ref().map(|(_, view)| view.clone())
     }
 
-    /// `Command::SetSingGuide`: a track must be a keys track of the song.
+    /// `AudioCommand::SetSingGuide`: a track must be a keys track of the song.
     pub fn set_sing_guide(&mut self, guide: GuideChoice) {
         if let GuideChoice::Track { track } = guide {
             let keys = self.doc().track(TrackId(track)).map(|t| t.kind);
@@ -214,7 +214,7 @@ impl Play {
         self.retake.serial = self.serial;
     }
 
-    /// `Command::OpenRetakeList`: of a vocal track.
+    /// `AudioCommand::OpenRetakeList`: of a vocal track.
     pub fn open_retake_list(&mut self, track: u32) {
         let id = TrackId(track);
         if self.doc().track(id).is_some_and(|t| t.kind.is_vocal()) {
@@ -236,7 +236,7 @@ impl Play {
         }
     }
 
-    /// `Command::RetakeLine`, its part in the song: 「録音の範囲」 becomes the line and
+    /// `AudioCommand::RetakeLine`, its part in the song: 「録音の範囲」 becomes the line and
     /// 「パンチ」 is on. Returns the list's track and where to play from (the head of the bar
     /// before the line's bar); `None` while counting in or recording, and for a line that is
     /// not on the list.

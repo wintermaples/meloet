@@ -3,7 +3,9 @@ use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::notes::song_controls;
 use meloet_model::song::{CC_SUSTAIN, ControlPoint, ControlValue};
 use meloet_model::{Chord, ChordQuality, ClipId, Note};
-use meloet_protocol::{Command, PedalSpotKind, SongCommand, StepName, TimelineCommand};
+use meloet_protocol::{
+    Command, NotesCommand, PedalSpotKind, SongCommand, StepName, TimelineCommand,
+};
 
 use super::super::tests::{cmd, ready};
 use crate::state::Model;
@@ -122,10 +124,10 @@ fn fixing_is_one_step_and_a_new_take() {
     // The second spot only: the first stays as played and stays listed.
     cmd(
         &mut m,
-        Command::FixPedal {
+        Command::Notes(NotesCommand::FixPedal {
             take,
             spots: vec![1],
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 1);
     let fixed = m.view().piano_roll.take.unwrap();
@@ -153,34 +155,34 @@ fn fixing_is_one_step_and_a_new_take() {
     // An intent with the old take's id does nothing; neither does a spot that is not there.
     cmd(
         &mut m,
-        Command::FixPedal {
+        Command::Notes(NotesCommand::FixPedal {
             take,
             spots: vec![0],
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::FixPedal {
+        Command::Notes(NotesCommand::FixPedal {
             take: fixed,
             spots: vec![1],
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::FixPedal {
+        Command::Notes(NotesCommand::FixPedal {
             take: fixed,
             spots: vec![],
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 1);
     assert_eq!(pedal(&m, clip), after);
 
     cmd(
         &mut m,
-        Command::FixPedal {
+        Command::Notes(NotesCommand::FixPedal {
             take: fixed,
             spots: vec![0],
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 2);
     assert!(m.view().piano_roll.pedal.spots.is_empty());

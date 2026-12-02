@@ -30,7 +30,7 @@ use meloet_core::{Core, CoreOptions};
 use meloet_model::TempoMap;
 use meloet_protocol::{
     AppState, Command, LatencyMeasure, TimelineCommand, TrackKindView, TracksCommand,
-    TransportCommand, TransportState,
+    TransportCommand, TransportState, WorkspaceCommand,
 };
 use record_timing::{map_of, wait_for};
 
@@ -388,9 +388,11 @@ fn record(root: &Path, quantum: u32, plan: &Plan, x_us: Option<i32>, tag: &str) 
     if let Some(us) = x_us {
         // 「手で決める…」 is the whole way round: what the PC says and the rest.
         let ms = f64::from(reported_ms) + f64::from(us) / 1000.0;
-        core.send(Command::SettingsSetManualLatency {
-            ms: Some(ms as f32),
-        });
+        core.send(Command::Workspace(
+            WorkspaceCommand::SettingsSetManualLatency {
+                ms: Some(ms as f32),
+            },
+        ));
     }
     match plan.shape {
         Shape::Tempo(bpm) => {
@@ -515,8 +517,8 @@ fn measure(root: &Path, quantum: u32, tag: &str) -> (f32, Option<f32>, Option<i6
     );
     write_settings(&config);
     let (core, reported) = ready(&config, &state, quantum);
-    core.send(Command::OpenLatencyMeasure);
-    core.send(Command::StartLatencyMeasure);
+    core.send(Command::Workspace(WorkspaceCommand::OpenLatencyMeasure));
+    core.send(Command::Workspace(WorkspaceCommand::StartLatencyMeasure));
     wait_for(
         &core,
         "the clicks come back",
@@ -538,8 +540,8 @@ fn measure(root: &Path, quantum: u32, tag: &str) -> (f32, Option<f32>, Option<i6
             None
         }
     };
-    core.send(Command::UseMeasuredLatency);
-    core.send(Command::CloseLatencyMeasure);
+    core.send(Command::Workspace(WorkspaceCommand::UseMeasuredLatency));
+    core.send(Command::Workspace(WorkspaceCommand::CloseLatencyMeasure));
     std::thread::sleep(Duration::from_millis(300));
     let reported_after = core.snapshot().state.audio.latency.reported_ms;
     core.stop();

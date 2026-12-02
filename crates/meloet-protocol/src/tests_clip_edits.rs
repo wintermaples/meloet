@@ -23,30 +23,30 @@ where
 fn the_clip_commands() {
     let cases = vec![
         (
-            Command::RenameClip {
+            Command::Arrange(ArrangeCommand::RenameClip {
                 clip: 4,
                 name: "サビ".into(),
-            },
+            }),
             json!({"type": "renameClip", "clip": 4, "name": "サビ"}),
         ),
         (
-            Command::SplitClipAt {
+            Command::Arrange(ArrangeCommand::SplitClipAt {
                 clip: 4,
                 tick: 6 * BAR + 960,
-            },
+            }),
             json!({"type": "splitClipAt", "clip": 4, "tick": 6 * BAR + 960}),
         ),
         (
-            Command::JoinClips {
+            Command::Arrange(ArrangeCommand::JoinClips {
                 clips: vec![4, 9, 12],
-            },
+            }),
             json!({"type": "joinClips", "clips": [4, 9, 12]}),
         ),
         (
-            Command::CreateClip {
+            Command::Arrange(ArrangeCommand::CreateClip {
                 track: 7,
                 tick: 9 * BAR + 480,
-            },
+            }),
             json!({"type": "createClip", "track": 7, "tick": 9 * BAR + 480}),
         ),
     ];
@@ -113,24 +113,24 @@ fn overdub_is_a_command_and_a_field_of_the_transport() {
 #[test]
 fn the_chord_stamp() {
     both_ways(
-        Command::AddNotes {
+        Command::Notes(NotesCommand::AddNotes {
             take: Some(31),
             start: 2 * BAR,
             length: 1920,
             keys: vec![60, 64, 67],
             velocity: 96,
-        },
+        }),
         json!({"type": "addNotes", "take": 31, "start": 2 * BAR, "length": 1920,
                "keys": [60, 64, 67], "velocity": 96}),
     );
     both_ways(
-        Command::AddNotes {
+        Command::Notes(NotesCommand::AddNotes {
             take: None,
             start: 0,
             length: 480,
             keys: vec![57, 60, 64],
             velocity: 100,
-        },
+        }),
         json!({"type": "addNotes", "take": null, "start": 0, "length": 480,
                "keys": [57, 60, 64], "velocity": 100}),
     );

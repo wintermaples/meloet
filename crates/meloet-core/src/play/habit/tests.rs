@@ -1,7 +1,7 @@
 use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::notes::song_notes;
 use meloet_model::{ClipId, Note};
-use meloet_protocol::{Command, QuantizeAlign, SongCommand, StatusMessage, StepName};
+use meloet_protocol::{Command, NotesCommand, QuantizeAlign, SongCommand, StatusMessage, StepName};
 
 use super::super::tests::{cmd, ready};
 use crate::state::Model;
@@ -50,23 +50,23 @@ fn quantize(m: &mut Model) {
     let take = m.view().piano_roll.take.unwrap();
     cmd(
         m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     );
 }
 
 fn quarters(m: &mut Model) {
     cmd(
         m,
-        Command::SetQuantize {
+        Command::Notes(NotesCommand::SetQuantize {
             division: 4,
             triplet: false,
             strength: 100,
             swing: 0,
             align: QuantizeAlign::Start,
-        },
+        }),
     );
 }
 
@@ -77,7 +77,10 @@ fn the_chart_is_shown_while_the_habit_is_kept() {
     let h = m.view().piano_roll.habit;
     assert_eq!((h.keep, h.chart), (false, None));
 
-    cmd(&mut m, Command::SetKeepHabit { keep: true });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetKeepHabit { keep: true }),
+    );
     assert_eq!(m.view().song.undo_count, 0, "a setting, not a step");
     let h = m.view().piano_roll.habit;
     assert!(h.keep);
@@ -94,13 +97,13 @@ fn the_chart_is_shown_while_the_habit_is_kept() {
     // The other settings of the panel leave it on; the chart follows them.
     cmd(
         &mut m,
-        Command::SetQuantize {
+        Command::Notes(NotesCommand::SetQuantize {
             division: 2,
             triplet: false,
             strength: 100,
             swing: 0,
             align: QuantizeAlign::Start,
-        },
+        }),
     );
     let h = m.view().piano_roll.habit;
     assert!(h.keep);
@@ -116,7 +119,10 @@ fn the_chart_is_shown_while_the_habit_is_kept() {
 fn a_quantize_that_keeps_the_habit_is_one_step() {
     let (mut m, clip) = song();
     quarters(&mut m);
-    cmd(&mut m, Command::SetKeepHabit { keep: true });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetKeepHabit { keep: true }),
+    );
     let before = starts(&m, clip);
     let take = m.view().piano_roll.take.unwrap();
     quantize(&mut m);
@@ -147,13 +153,16 @@ fn a_quantize_that_keeps_the_habit_is_one_step() {
     assert_eq!((chart.cells[1].middle, chart.cells[1].spread), (80, 10));
 
     // An intent with the old take's id does nothing.
-    cmd(&mut m, Command::SetKeepHabit { keep: false });
     cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::SetKeepHabit { keep: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 1);
     // Without the habit, from where the notes were played to the lines.

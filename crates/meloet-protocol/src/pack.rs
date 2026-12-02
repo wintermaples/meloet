@@ -13,7 +13,7 @@ use crate::InstrumentKind;
 #[serde(rename_all = "camelCase")]
 pub struct SoundsView {
     /// The band asks "音の素材（約 240 MB）を取りにいきます" with 「取りにいく」
-    /// (`Command::FetchPack`) and 「あとで」 (`Command::PackLater`): something of the pack is
+    /// (`ShelfCommand::FetchPack`) and 「あとで」 (`ShelfCommand::PackLater`): something of the pack is
     /// missing and the person has not answered yet, at the first start and at each start
     /// after 「あとで」. False again once answered. The screen puts it after the hints of
     /// flows 1 to 4: while one of them is up it waits.
@@ -51,7 +51,7 @@ pub enum PackFetchView {
     #[default]
     Idle,
     /// "音の素材を取りにいっています ・ 38 % ・ 92 / 240 MB ・ のこり 約 2 分", with 「やめる」
-    /// (`Command::StopPackFetch`). The percent is `done_bytes / total_bytes`.
+    /// (`ShelfCommand::StopPackFetch`). The percent is `done_bytes / total_bytes`.
     Fetching {
         /// The instrument whose file is coming now: its row of the shelf says
         /// 「取ってきています」. `None` for the small file the instruments share.
@@ -64,8 +64,8 @@ pub enum PackFetchView {
         /// `None` until there is something to guess from.
         remaining_s: Option<u32>,
     },
-    /// The band says why, with 「もう一度」 (`Command::FetchPack`; 「続きから」 for `CutOff`)
-    /// and 「あとで」 (`Command::PackLater`, which makes it `Idle`). The status line says it
+    /// The band says why, with 「もう一度」 (`ShelfCommand::FetchPack`; 「続きから」 for `CutOff`)
+    /// and 「あとで」 (`ShelfCommand::PackLater`, which makes it `Idle`). The status line says it
     /// too (`StatusMessage::PackFailed`).
     Failed {
         failure: PackFailure,

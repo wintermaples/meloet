@@ -5,8 +5,8 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, CompPiece, SelectMode, SelectedParams, SongCommand, StepName, StretchChange, TickSpan,
-    TimelineCommand, TracksCommand, TransportCommand,
+    ArrangeCommand, AudioCommand, Command, CompPiece, SelectMode, SelectedParams, SongCommand,
+    StepName, StretchChange, TickSpan, TimelineCommand, TracksCommand, TransportCommand,
 };
 
 use super::super::tests::{cmd, ready};
@@ -91,11 +91,11 @@ fn set(m: &mut Model, span: (u64, u64), list: &[(u64, u32)]) -> Vec<Effect> {
     let pieces = pieces(list);
     cmd(
         m,
-        Command::SetComp {
+        Command::Audio(AudioCommand::SetComp {
             clip: CLIP,
             span,
             pieces,
-        },
+        }),
     )
 }
 
@@ -151,12 +151,12 @@ fn a_comp_is_one_step_by_take_ids_and_undo_brings_the_song_back() {
     assert_eq!((&old.takes, old.active), (&new.takes, new.active));
     assert_eq!(m.view().song.tracks[1].clips[0].take_id, TAKES[2]);
 
-    let effects = cmd(m, Command::ClearComp { clip: CLIP });
+    let effects = cmd(m, Command::Audio(AudioCommand::ClearComp { clip: CLIP }));
     assert_eq!(comp(m), []);
     assert_eq!((steps(m), last_step(m)), (2, StepName::ClearComp));
     assert_eq!(clips_sent(&effects), 1);
     assert_eq!(doc(m), before);
-    cmd(m, Command::ClearComp { clip: CLIP });
+    cmd(m, Command::Audio(AudioCommand::ClearComp { clip: CLIP }));
     assert_eq!(steps(m), 2, "no comp to take away");
 
     cmd(m, Command::Song(SongCommand::Undo));
@@ -195,13 +195,13 @@ fn what_does_not_fit_the_clip_does_nothing() {
     let before = steps(m);
     cmd(
         m,
-        Command::SetComp {
+        Command::Audio(AudioCommand::SetComp {
             clip: 999,
             span,
             pieces: pieces(&THREE),
-        },
+        }),
     );
-    cmd(m, Command::ClearComp { clip: 999 });
+    cmd(m, Command::Audio(AudioCommand::ClearComp { clip: 999 }));
     assert_eq!(steps(m), before);
 
     // While counting in or recording nothing changes.
@@ -210,7 +210,7 @@ fn what_does_not_fit_the_clip_does_nothing() {
     cmd(m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     set(m, WHOLE, &[(0, TAKES[1])]);
-    cmd(m, Command::ClearComp { clip: CLIP });
+    cmd(m, Command::Audio(AudioCommand::ClearComp { clip: CLIP }));
     assert_eq!((doc(m), steps(m)), with);
 }
 
@@ -218,16 +218,31 @@ fn what_does_not_fit_the_clip_does_nothing() {
 fn takes_cuts_and_lengths_with_a_comp() {
     let m = &mut song();
     set(m, WHOLE, &THREE);
-    cmd(m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
 
     // 「テイクを消す」 and 「このテイク以外を消す」 do nothing; neither do 「逆にする」 and
     // 「ノーマライズ」.
     let before = (doc(m), steps(m));
-    cmd(m, Command::DeleteTake { clip: CLIP });
-    cmd(m, Command::DeleteOtherTakes { clip: CLIP });
-    let asked = cmd(m, Command::ReverseClips { clips: vec![CLIP] });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteTake { clip: CLIP }),
+    );
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: CLIP }),
+    );
+    let asked = cmd(
+        m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![CLIP] }),
+    );
     assert!(asked.is_empty(), "{asked:?}");
-    let asked = cmd(m, Command::NormalizeClips { clips: vec![CLIP] });
+    let asked = cmd(
+        m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![CLIP] }),
+    );
     assert!(asked.is_empty(), "{asked:?}");
     assert_eq!((doc(m), steps(m)), before);
 
@@ -238,7 +253,10 @@ fn takes_cuts_and_lengths_with_a_comp() {
     };
     assert!(!tune_usable(m));
     let change = StretchChange::TuneStrength { percent: 50.0 };
-    cmd(m, Command::SetClipStretch { clip: CLIP, change });
+    cmd(
+        m,
+        Command::Audio(AudioCommand::SetClipStretch { clip: CLIP, change }),
+    );
     assert_eq!((doc(m), steps(m)), before);
 
     // S at bar 2, inside the second piece: each half has its pieces, from its own start.
@@ -246,7 +264,7 @@ fn takes_cuts_and_lengths_with_a_comp() {
         m,
         Command::Transport(TransportCommand::Locate { tick: 2 * BAR }),
     );
-    cmd(m, Command::SplitClips);
+    cmd(m, Command::Arrange(ArrangeCommand::SplitClips));
     assert_eq!(
         comps(m),
         [
@@ -258,15 +276,18 @@ fn takes_cuts_and_lengths_with_a_comp() {
     assert_eq!(comps(m), [(0, 4 * BAR, THREE.to_vec())]);
 
     // The length typed shorter: the pieces stay inside the clip.
-    cmd(m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let before = steps(m);
     cmd(
         m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: CLIP,
             edge: meloet_protocol::ClipEdge::End,
             ticks: -(2 * BAR as i64),
-        },
+        }),
     );
     assert_eq!(steps(m), before + 1);
     assert_eq!(
@@ -277,7 +298,7 @@ fn takes_cuts_and_lengths_with_a_comp() {
 
     // T: the next take whole, and the comp is gone, in one step.
     let before = steps(m);
-    cmd(m, Command::StepTake { delta: 1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
     assert_eq!((steps(m), last_step(m)), (before + 1, StepName::SwitchTake));
     assert_eq!(comp(m), []);
     assert_eq!(m.view().song.tracks[1].clips[0].take_id, TAKES[0]);
@@ -357,17 +378,17 @@ fn copies_of_the_clip_and_of_the_track_have_the_comp() {
     set(m, WHOLE, &THREE);
     cmd(
         m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![CLIP],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     cmd(
         m,
-        Command::RepeatClips {
+        Command::Arrange(ArrangeCommand::RepeatClips {
             clips: vec![CLIP],
             count: 1,
-        },
+        }),
     );
     assert_eq!(
         comps(m),

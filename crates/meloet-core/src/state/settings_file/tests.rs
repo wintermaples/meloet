@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use meloet_protocol::{Command, StatusMessage};
+use meloet_protocol::{Command, StatusMessage, WorkspaceCommand};
 
 use super::super::tests::{HP_NODE, playing};
 use super::super::{Effect, Input, Model};
@@ -43,7 +43,7 @@ fn file_of_mine() -> SettingsFile {
 fn export_asks_for_a_place_and_writes_the_file_with_no_step() {
     let mut m = playing();
     assert_eq!(
-        cmd(&mut m, Command::ExportSettings),
+        cmd(&mut m, Command::Workspace(WorkspaceCommand::ExportSettings)),
         [Effect::PickSettingsExport]
     );
     assert!(m.handle(Input::SettingsExportPicked(None)).is_empty());
@@ -68,7 +68,7 @@ fn import_takes_the_file_keeps_it_once_and_leaves_the_output() {
     let output = m.settings().output.clone();
     assert!(output.is_some());
     assert_eq!(
-        cmd(&mut m, Command::ImportSettings),
+        cmd(&mut m, Command::Workspace(WorkspaceCommand::ImportSettings)),
         [Effect::PickSettingsImport]
     );
     assert!(m.handle(Input::SettingsImportPicked(None)).is_empty());

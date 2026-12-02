@@ -166,46 +166,49 @@ fn audio_clip_json_shape() {
 #[test]
 fn audio_clip_commands_json_shape() {
     for (command, json) in [
-        (Command::SplitClips, json!({"type": "splitClips"})),
         (
-            Command::SetClipField {
+            Command::Arrange(ArrangeCommand::SplitClips),
+            json!({"type": "splitClips"}),
+        ),
+        (
+            Command::Audio(AudioCommand::SetClipField {
                 clip: 9,
                 field: ClipField::GainDb,
                 value: -3.0,
-            },
+            }),
             json!({"type": "setClipField", "clip": 9, "field": "gainDb", "value": -3.0}),
         ),
         (
-            Command::SetClipField {
+            Command::Audio(AudioCommand::SetClipField {
                 clip: 9,
                 field: ClipField::FadeOut,
                 value: 480.0,
-            },
+            }),
             json!({"type": "setClipField", "clip": 9, "field": "fadeOut", "value": 480.0}),
         ),
         (
-            Command::SetTallTrack { track: Some(6) },
+            Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(6) }),
             json!({"type": "setTallTrack", "track": 6}),
         ),
         (
-            Command::SetTallTrack { track: None },
+            Command::Arrange(ArrangeCommand::SetTallTrack { track: None }),
             json!({"type": "setTallTrack", "track": null}),
         ),
         (
-            Command::ImportAudio { track: None },
+            Command::Audio(AudioCommand::ImportAudio { track: None }),
             json!({"type": "importAudio", "track": null}),
         ),
         (
-            Command::DropAudio {
+            Command::Audio(AudioCommand::DropAudio {
                 drop: 3,
                 track: Some(6),
                 tick: 30_720,
                 mode: DropMode::InRow,
-            },
+            }),
             json!({"type": "dropAudio", "drop": 3, "track": 6, "tick": 30_720, "mode": "inRow"}),
         ),
         (
-            Command::FindAudio { audio: 31 },
+            Command::Audio(AudioCommand::FindAudio { audio: 31 }),
             json!({"type": "findAudio", "audio": 31}),
         ),
         (

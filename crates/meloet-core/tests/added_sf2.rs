@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
     AddedFileRef, AppState, Band, Command, FileDropView, GmFamily, MissingRef, MissingView,
-    ShelfMode, SongCommand, SongFile, SoundRef, SoundView, StandIn, StatusMessage, TracksCommand,
+    ShelfCommand, ShelfMode, SongCommand, SongFile, SoundRef, SoundView, StandIn, StatusMessage,
+    TracksCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -65,7 +66,7 @@ fn write(root: &Path, folder: &str, name: &str, bytes: &[u8]) -> PathBuf {
 
 fn add(core: &Core, pick: &Pick, path: &Path) {
     *pick.lock().unwrap() = Some(path.to_path_buf());
-    core.send(Command::AddSf2);
+    core.send(Command::Shelf(ShelfCommand::AddSf2));
 }
 
 fn sha256(bytes: &[u8]) -> String {
@@ -94,9 +95,9 @@ fn preset(file: &str, bank: u16, program: u8) -> SoundRef {
 
 /// Tries the preset and waits until its samples are read.
 fn select(core: &Core, sound: &SoundRef) {
-    core.send(Command::ShelfSelectSound {
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(sound.clone()),
-    });
+    }));
     state_when(core, "the preset is read", |s| {
         s.shelf.selected_sound.as_ref() == Some(sound) && s.shelf.loading_sound.is_none()
     });
@@ -200,11 +201,11 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
 
     // A new track with the piano and one with the kit, each named after its family.
     for sound in [preset(RICH, 0, 0), preset(RICH, 128, 0)] {
-        core.send(Command::OpenShelf {
+        core.send(Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        });
+        }));
         select(&core, &sound);
-        core.send(Command::ShelfConfirm);
+        core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     }
     let state = core.snapshot().state;
     let names: Vec<&str> = state.song.tracks.iter().map(|t| t.name.as_str()).collect();
@@ -229,11 +230,11 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     );
     // A track gets the kit in place of its sound.
     let track = state.song.tracks[1].id;
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::Replace { track },
-    });
+    }));
     select(&core, &preset(RICH, 128, 0));
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let said = core.snapshot().state.status.message;
     assert!(
         matches!(said, Some(StatusMessage::InstrumentReplacedSound { .. })),
@@ -329,11 +330,11 @@ fn a_removed_file_leaves_meloets_folder_but_not_the_pc_and_its_tracks_stand_in()
     let (core, pick) = start(&root, "sf2");
     add(&core, &pick, &source);
     state_when(&core, "added", |s| s.library.sf2.len() == 1);
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     select(&core, &preset(RICH, 0, 0));
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let copy = root.join("sf2").join(RICH);
     let note = root.join("sf2").join(format!("{RICH}.sha256"));
     assert!(copy.is_file() && note.is_file());
@@ -341,11 +342,15 @@ fn a_removed_file_leaves_meloets_folder_but_not_the_pc_and_its_tracks_stand_in()
 
     // The song uses it: asked first.
     let file = AddedFileRef::Sf2 { file: RICH.into() };
-    core.send(Command::RemoveAddedFile { file: file.clone() });
+    core.send(Command::Shelf(ShelfCommand::RemoveAddedFile {
+        file: file.clone(),
+    }));
     let state = core.snapshot().state;
     let track = state.song.tracks[1].id;
     assert_eq!(state.shelf.unadd.ask.map(|a| a.tracks), Some(vec![track]));
-    core.send(Command::ConfirmRemoveAddedFile { file });
+    core.send(Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile {
+        file,
+    }));
     let state = state_when(&core, "removed", |s| s.library.sf2.is_empty());
     assert_eq!(state.song.tracks[1].stand_in, Some(StandIn::Sf2Missing));
     assert_eq!(state.song.undo_count, undo, "the song did not change");
@@ -408,13 +413,13 @@ fn fluidr3_is_added_listed_and_played_when_this_pc_has_it() {
     assert!(families.is_sorted_by_key(|f| GmFamily::ALL.iter().position(|g| g == f)));
     assert_eq!((listed[0].bank, listed[0].program), (0, 0));
 
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     let began = Instant::now();
     select(&core, &preset(&file, 0, 0));
     eprintln!("the piano read in {:.2} s", began.elapsed().as_secs_f64());
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     select_kit(&core, &file);
     let state = core.snapshot().state;
     assert_eq!(state.song.tracks[1].name, "ピアノ");
@@ -438,11 +443,11 @@ fn fluidr3_is_added_listed_and_played_when_this_pc_has_it() {
 }
 
 fn select_kit(core: &Core, file: &str) {
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     select(core, &preset(file, 128, 0));
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
 }
 
 fn dirs_home() -> Option<PathBuf> {

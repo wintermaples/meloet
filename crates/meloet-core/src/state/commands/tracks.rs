@@ -3,12 +3,7 @@ use meloet_protocol::TracksCommand;
 use super::*;
 
 impl Model {
-    /// Always `None`, which `command_now` returns: `RemoveMissing` of an audio file ends early.
-    pub(super) fn tracks_command(
-        &mut self,
-        command: TracksCommand,
-        effects: &mut Vec<Effect>,
-    ) -> Option<String> {
+    pub(super) fn tracks_command(&mut self, command: TracksCommand, effects: &mut Vec<Effect>) {
         match command {
             TracksCommand::SelectTrack { track, from_arm } => {
                 if let Some(n) = self.play.select_track(track, from_arm) {
@@ -65,7 +60,7 @@ impl Model {
                     MissingRef::Plugin { key } => Missing::Plugin(key),
                     MissingRef::Audio { audio } => {
                         self.remove_missing_audio(*audio, effects);
-                        return None;
+                        return;
                     }
                 };
                 if named {
@@ -103,6 +98,5 @@ impl Model {
             }
             TracksCommand::DeleteTemplate { id } => self.play.delete_template(id, effects),
         }
-        None
     }
 }

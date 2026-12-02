@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Which voice `Command::MakeHarmony` makes.
+/// Which voice `AudioCommand::MakeHarmony` makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -37,7 +37,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{AudioCommand, Command, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -50,11 +50,11 @@ mod tests {
     #[test]
     fn the_command_the_kinds_and_the_step() {
         both_ways(
-            Command::MakeHarmony {
+            Command::Audio(AudioCommand::MakeHarmony {
                 clip: 31,
                 take: 40,
                 kind: HarmonyKind::ThirdAbove,
-            },
+            }),
             json!({"type": "makeHarmony", "clip": 31, "take": 40, "kind": "thirdAbove"}),
         );
         let names = ["thirdAbove", "thirdBelow", "octaveAbove", "octaveBelow"];

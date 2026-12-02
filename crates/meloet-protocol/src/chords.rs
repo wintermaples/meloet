@@ -126,7 +126,10 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{Command, NoteAt, StatusMessage, StepName, StepWhat, TimelineCommand, TimelineRef};
+    use crate::{
+        Command, NoteAt, StatusMessage, StepName, StepWhat, TimelineCommand, TimelineRef,
+        WorkspaceCommand,
+    };
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -216,7 +219,7 @@ mod tests {
             json!({"type": "setFollowChords", "track": 3, "on": true}),
         );
         both_ways(
-            Command::SetChordsLane { on: true },
+            Command::Workspace(WorkspaceCommand::SetChordsLane { on: true }),
             json!({"type": "setChordsLane", "on": true}),
         );
         both_ways(

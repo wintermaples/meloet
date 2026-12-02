@@ -2,7 +2,7 @@
 //!
 //! Rust finds, in the shown take of the piano roll's keys clip, the chord changes where notes
 //! of the chord before still ring by the sustain pedal alone (`PianoRollView::pedal`).
-//! `Command::FixPedal` moves the pedal changes of the spots named to the usual form: one step,
+//! `NotesCommand::FixPedal` moves the pedal changes of the spots named to the usual form: one step,
 //! a new take in place of the shown one.
 
 use serde::{Deserialize, Serialize};
@@ -62,7 +62,7 @@ pub struct PedalSpotView {
 
 /// `PianoRollView::pedal`: the spots of the shown take of `ArrangeView::piano_roll_clip`, in
 /// the order of the song. Empty for a vocal clip and for a take with no pedal.
-/// `Command::FixPedal` names them by their index here.
+/// `NotesCommand::FixPedal` names them by their index here.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -75,7 +75,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{Command, NotesCommand, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -88,10 +88,10 @@ mod tests {
     #[test]
     fn the_command_and_the_step() {
         both_ways(
-            Command::FixPedal {
+            Command::Notes(NotesCommand::FixPedal {
                 take: 40,
                 spots: vec![0, 2],
-            },
+            }),
             json!({"type": "fixPedal", "take": 40, "spots": [0, 2]}),
         );
         both_ways(StepName::FixPedal, json!({"kind": "fixPedal"}));

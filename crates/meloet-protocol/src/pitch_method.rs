@@ -1,11 +1,11 @@
 //! 「作り方」 of the pitch of a vocal clip (user): what makes its
 //! 「音程を寄せる」 and 「音程を直す」. The right panel of the piano roll shows it while the roll
-//! shows a vocal clip (`VoiceView::method`, `VoiceView::psola`); `Command::SetPitchMethod`
+//! shows a vocal clip (`VoiceView::method`, `VoiceView::psola`); `AudioCommand::SetPitchMethod`
 //! changes it.
 
 use serde::{Deserialize, Serialize};
 
-/// `Command::SetPitchMethod`, `VoiceView::method`: the clip's choice as the song has it.
+/// `AudioCommand::SetPitchMethod`, `VoiceView::method`: the clip's choice as the song has it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -23,7 +23,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName, VoiceState, VoiceView};
+    use crate::{AudioCommand, Command, StepName, VoiceState, VoiceView};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -36,10 +36,10 @@ mod tests {
     #[test]
     fn the_command_the_view_and_the_step() {
         both_ways(
-            Command::SetPitchMethod {
+            Command::Audio(AudioCommand::SetPitchMethod {
                 clip: 7,
                 method: PitchMethod::Stretch,
-            },
+            }),
             json!({"type": "setPitchMethod", "clip": 7, "method": "stretch"}),
         );
         both_ways(PitchMethod::Psola, json!("psola"));

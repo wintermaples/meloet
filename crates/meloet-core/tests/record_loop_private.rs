@@ -16,7 +16,8 @@ use meloet_core::{Core, CoreOptions};
 use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, monotonic_us};
 use meloet_protocol::{
-    Command, TakeControlValue, TakeNotes, TimelineCommand, TransportCommand, TransportState,
+    ArrangeCommand, Command, TakeControlValue, TakeNotes, TimelineCommand, TransportCommand,
+    TransportState,
 };
 use record_timing::{Reading, reading, wait_until};
 
@@ -201,7 +202,7 @@ fn loop_recording_makes_one_take_per_lap_with_notes() {
     let mut takes = Vec::new();
     for step in 0..clip.takes {
         if step > 0 {
-            core.send(Command::StepTake { delta: -1 });
+            core.send(Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
         }
         let c = clip_of(&core.snapshot().state);
         let take = TakeNotes::decode(&core.take_notes(c.take_id).expect("notes")).unwrap();

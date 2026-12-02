@@ -2,8 +2,8 @@
 
 use meloet_model::{Doc, Note, TrackId};
 use meloet_protocol::{
-    Command, MixerCommand, SendBus, SongCommand, StripRef, TimelineCommand, TimelineRef,
-    TracksCommand, TransportCommand,
+    ArrangeCommand, Command, MixerCommand, SendBus, SongCommand, StripRef, TimelineCommand,
+    TimelineRef, TracksCommand, TransportCommand,
 };
 
 use crate::ai::rule::testing::{add_marker, create_clip, delete_clips, set_tempo, write_clip};
@@ -430,7 +430,9 @@ fn undoing_a_batch_brings_back_what_was_selected_before_it() {
     let m = &mut Model::new(Settings::default());
     done(m, create_clip(1, 0));
     let a = clip_at(m, 0);
-    m.handle(Input::Command(Command::SelectClip { clip: Some(a) }));
+    m.handle(Input::Command(Command::Arrange(
+        ArrangeCommand::SelectClip { clip: Some(a) },
+    )));
     assert_eq!(m.view().arrange.selected_clips, [a]);
 
     done(m, AiAsk::Begin { batch: 1 });
@@ -857,11 +859,11 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
         ),
         AiRefusal::NoSuchTrack(none)
     );
-    let split = Command::SplitClipAt { clip: 999, tick: 0 };
+    let split = Command::Arrange(ArrangeCommand::SplitClipAt { clip: 999, tick: 0 });
     assert_eq!(screen(m, split), AiRefusal::NoSuchClip(999));
-    let join = Command::JoinClips {
+    let join = Command::Arrange(ArrangeCommand::JoinClips {
         clips: vec![998, 999],
-    };
+    });
     assert_eq!(screen(m, join), AiRefusal::NoSuchClip(998));
     for wrong in [
         Command::Timeline(TimelineCommand::DeleteTimeline {
@@ -880,7 +882,7 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
         }),
         // Not an intent of the AI link.
         Command::Song(SongCommand::SaveSong),
-        Command::DeleteSelected,
+        Command::Arrange(ArrangeCommand::DeleteSelected),
     ] {
         let refusal = screen(m, wrong.clone());
         assert!(
@@ -892,21 +894,21 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
     // A clip cut on its edge, and clips that cannot be joined.
     done(m, create_clip(1, 0));
     let a = clip_at(m, 0);
-    let split = Command::SplitClipAt { clip: a, tick: 0 };
+    let split = Command::Arrange(ArrangeCommand::SplitClipAt { clip: a, tick: 0 });
     assert!(matches!(screen(m, split), AiRefusal::Cannot(_)));
     done(m, create_clip(1, 1920 * 4 * 8));
     done(m, create_clip(1, 1920 * 4 * 16));
-    let join = Command::JoinClips {
+    let join = Command::Arrange(ArrangeCommand::JoinClips {
         clips: vec![a, clip_at(m, 1920 * 4 * 16)],
-    };
+    });
     assert!(matches!(screen(m, join), AiRefusal::Cannot(_)));
     // Onto another clip.
-    let onto = Command::MoveClips {
+    let onto = Command::Arrange(ArrangeCommand::MoveClips {
         clips: vec![a],
         ticks: 1920 * 4 * 8,
         tracks: 0,
         copy: false,
-    };
+    });
     assert_eq!(screen(m, onto), AiRefusal::Overlap);
     assert_eq!(m.ai_song().undo_count, 4);
 }

@@ -5,8 +5,8 @@ use meloet_model::ControlValue;
 use meloet_model::record::HeldControls;
 use meloet_model::song::CC_SUSTAIN;
 use meloet_protocol::{
-    Command, KeysCommand, KeysRecordingView, SongCommand, StatusMessage, TracksCommand,
-    TransportCommand, TransportState,
+    Command, KeysCommand, KeysRecordingView, ShelfCommand, SongCommand, StatusMessage,
+    TracksCommand, TransportCommand, TransportState,
 };
 
 use super::tests::{cmd, hear, off, on, open_song, ready, report, song_of};
@@ -578,9 +578,12 @@ fn what_the_shelf_tries_out_is_played_by_every_keyboard() {
     );
     assert_eq!(routes(&effects), std::slice::from_ref(&chosen));
     let mode = ShelfMode::NewTrack;
-    cmd(&mut m, Command::OpenShelf { mode });
+    cmd(&mut m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let instrument = Some(InstrumentKind::SynthBass);
-    let effects = cmd(&mut m, Command::ShelfSelect { instrument });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelect { instrument }),
+    );
     assert!(m.play().auditioning());
     assert_eq!(
         routes(&effects),
@@ -589,6 +592,6 @@ fn what_the_shelf_tries_out_is_played_by_every_keyboard() {
             also: vec![],
         }]
     );
-    let effects = cmd(&mut m, Command::ShelfCancel);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(routes(&effects), [chosen]);
 }

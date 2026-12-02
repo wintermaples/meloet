@@ -82,12 +82,12 @@ fn the_nine_kinds_of_scale() {
         json!({"root": 7, "mode": "blues", "lock": false, "highlight": true}),
     );
     both_ways(
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 2,
             mode: ScaleMode::Dorian,
             lock: true,
             highlight: false,
-        },
+        }),
         json!({"type": "setMusicalScale", "root": 2, "mode": "dorian", "lock": true,
                "highlight": false}),
     );
@@ -96,41 +96,41 @@ fn the_nine_kinds_of_scale() {
 #[test]
 fn the_note_commands() {
     both_ways(
-        Command::ScaleVelocity {
+        Command::Notes(NotesCommand::ScaleVelocity {
             take: 6,
             notes: vec![1, 2],
             percent: 120,
-        },
+        }),
         json!({"type": "scaleVelocity", "take": 6, "notes": [1, 2], "percent": 120}),
     );
     both_ways(
-        Command::RampVelocity {
+        Command::Notes(NotesCommand::RampVelocity {
             take: 6,
             notes: vec![1, 2, 3],
             from: 40,
             to: 110,
-        },
+        }),
         json!({"type": "rampVelocity", "take": 6, "notes": [1, 2, 3], "from": 40, "to": 110}),
     );
     both_ways(
-        Command::RandomVelocity {
+        Command::Notes(NotesCommand::RandomVelocity {
             take: 6,
             notes: vec![0],
             amount: 8,
             seed: 0xDEAD_BEEF,
-        },
+        }),
         json!({"type": "randomVelocity", "take": 6, "notes": [0], "amount": 8,
                "seed": 0xDEAD_BEEF_u32}),
     );
     both_ways(
-        Command::Legato {
+        Command::Notes(NotesCommand::Legato {
             take: 6,
             notes: vec![4, 5],
-        },
+        }),
         json!({"type": "legato", "take": 6, "notes": [4, 5]}),
     );
     both_ways(
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: None,
             notes: vec![
                 NoteAt {
@@ -146,7 +146,7 @@ fn the_note_commands() {
                     velocity: 100,
                 },
             ],
-        },
+        }),
         json!({"type": "addNotesAt", "take": null, "notes": [
             {"start": 0, "length": 7680, "key": 53, "velocity": 100},
             {"start": 7680, "length": 7680, "key": 55, "velocity": 100}]}),
@@ -158,9 +158,18 @@ fn the_other_commands() {
     let plain = [
         (Command::Export(ExportCommand::PlayExported), "playExported"),
         (Command::Song(SongCommand::ClearRecent), "clearRecent"),
-        (Command::OpenUserGuide, "openUserGuide"),
-        (Command::OpenReleasePage, "openReleasePage"),
-        (Command::DismissNewVersion, "dismissNewVersion"),
+        (
+            Command::Workspace(WorkspaceCommand::OpenUserGuide),
+            "openUserGuide",
+        ),
+        (
+            Command::Workspace(WorkspaceCommand::OpenReleasePage),
+            "openReleasePage",
+        ),
+        (
+            Command::Workspace(WorkspaceCommand::DismissNewVersion),
+            "dismissNewVersion",
+        ),
     ];
     for (command, name) in plain {
         both_ways(command, json!({"type": name}));
@@ -174,15 +183,15 @@ fn the_other_commands() {
         json!({"type": "openRecent", "id": 3}),
     );
     both_ways(
-        Command::NormalizeClips { clips: vec![4, 9] },
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![4, 9] }),
         json!({"type": "normalizeClips", "clips": [4, 9]}),
     );
     both_ways(
-        Command::ReverseClips { clips: vec![4] },
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![4] }),
         json!({"type": "reverseClips", "clips": [4]}),
     );
     both_ways(
-        Command::SetCheckUpdates { on: false },
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: false }),
         json!({"type": "setCheckUpdates", "on": false}),
     );
     both_ways(

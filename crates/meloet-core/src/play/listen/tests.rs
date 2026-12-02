@@ -3,7 +3,7 @@
 
 use meloet_model::effects::compressor;
 use meloet_model::{Bus, Gain, InsertId, Pan, StripId, TrackId};
-use meloet_protocol::{Command, EffectKind, MixerCommand, ShelfMode, StripRef};
+use meloet_protocol::{Command, EffectKind, MixerCommand, ShelfCommand, ShelfMode, StripRef};
 
 use super::{Listen, ListenChange, Listening};
 use crate::feed::{EngineOp, StripSeat};
@@ -48,10 +48,22 @@ fn db(db: f64) -> Gain {
 fn another_mix_is_heard_over_the_song_and_leaving_it_puts_the_song_back() {
     let (m, e) = &mut rig();
     let mode = ShelfMode::InsertEffect { strip: T1, slot: 1 };
-    go(m, e, Input::Command(Command::OpenShelf { mode }));
+    go(
+        m,
+        e,
+        Input::Command(Command::Shelf(ShelfCommand::OpenShelf { mode })),
+    );
     let effect = Some(EffectKind::Compressor);
-    go(m, e, Input::Command(Command::ShelfSelectEffect { effect }));
-    go(m, e, Input::Command(Command::ShelfConfirm));
+    go(
+        m,
+        e,
+        Input::Command(Command::Shelf(ShelfCommand::ShelfSelectEffect { effect })),
+    );
+    go(
+        m,
+        e,
+        Input::Command(Command::Shelf(ShelfCommand::ShelfConfirm)),
+    );
     let song = m.play().song().doc.clone();
     let steps = m.view().song.undo_count;
     let comp = song.insert(S1, 1).expect("the compressor").id;

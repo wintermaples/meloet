@@ -8,9 +8,10 @@ use std::time::Instant;
 use meloet_model::playback::PlayEvent;
 use meloet_model::{InsertId, PluginPlace, Timeline};
 use meloet_protocol::{
-    AutoTarget, AutomationCommand, Command, EffectKind, EffectRef, EffectsCommand, InsertRef,
-    InstrumentKind, MixerCommand, ParamRef, PluginSlotRef, SelectedParams, ShelfMode, SongCommand,
-    SoundRef, StatusMessage, StripRef, TimelineCommand, TracksCommand, TransportCommand,
+    ArrangeCommand, AutoTarget, AutomationCommand, Command, EffectKind, EffectRef, EffectsCommand,
+    InsertRef, InstrumentKind, MixerCommand, NotesCommand, ParamRef, PluginSlotRef, SelectedParams,
+    ShelfCommand, ShelfMode, SongCommand, SoundRef, StatusMessage, StripRef, TimelineCommand,
+    TracksCommand, TransportCommand,
 };
 
 use super::*;
@@ -233,47 +234,47 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
     ];
     let mut commands = Vec::new();
     match rng.below(44) {
-        0..=3 => commands.push(Command::AddNote {
+        0..=3 => commands.push(Command::Notes(NotesCommand::AddNote {
             take,
             start: rng.below(32) * (Q / 2),
             length: Q / 2,
             key: 48 + rng.below(24) as u8,
             velocity: 90,
-        }),
+        })),
         4 | 5 => {
             if let Some(take) = take {
-                commands.push(Command::MoveNotes {
+                commands.push(Command::Notes(NotesCommand::MoveNotes {
                     take,
                     notes: vec![0],
                     ticks: (rng.below(5) as i64 - 2) * (Q / 4) as i64,
                     keys: rng.below(5) as i32 - 2,
                     copy: rng.below(4) == 0,
-                });
+                }));
             }
         }
         6 => {
             if let Some(take) = take {
-                commands.push(Command::DeleteNotes {
+                commands.push(Command::Notes(NotesCommand::DeleteNotes {
                     take,
                     notes: vec![0],
-                });
+                }));
             }
         }
         7 | 8 => {
             if !clips.is_empty() {
-                commands.push(Command::MoveClips {
+                commands.push(Command::Arrange(ArrangeCommand::MoveClips {
                     clips: vec![rng.of(&clips)],
                     ticks: (rng.below(9) as i64 - 4) * (4 * Q) as i64,
                     tracks: 0,
                     copy: rng.below(3) == 0,
-                });
+                }));
             }
         }
         9 => {
             if !clips.is_empty() {
-                commands.push(Command::SelectClip {
+                commands.push(Command::Arrange(ArrangeCommand::SelectClip {
                     clip: Some(rng.of(&clips)),
-                });
+                }));
             }
         }
         10 => commands.push(Command::Timeline(TimelineCommand::SetTempo {
@@ -328,10 +329,10 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 strip,
                 slot: insert.slot,
             };
-            commands.push(Command::OpenShelf { mode });
+            commands.push(Command::Shelf(ShelfCommand::OpenShelf { mode }));
             let effect = Some(rng.of(&effects));
-            commands.push(Command::ShelfChooseEffect { effect });
-            commands.push(Command::ShelfConfirm);
+            commands.push(Command::Shelf(ShelfCommand::ShelfChooseEffect { effect }));
+            commands.push(Command::Shelf(ShelfCommand::ShelfConfirm));
         }
         23 => commands.push(Command::Effects(EffectsCommand::RemoveEffect {
             insert: held_at,
@@ -348,10 +349,10 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 strip: held_at.strip,
                 slot: held_at.slot,
             };
-            commands.push(Command::OpenShelf { mode });
+            commands.push(Command::Shelf(ShelfCommand::OpenShelf { mode }));
             let effect = Some(rng.of(&effects));
-            commands.push(Command::ShelfChooseEffect { effect });
-            commands.push(Command::ShelfConfirm);
+            commands.push(Command::Shelf(ShelfCommand::ShelfChooseEffect { effect }));
+            commands.push(Command::Shelf(ShelfCommand::ShelfConfirm));
         }
         30 => {
             let param = ParamRef::Builtin {
@@ -367,10 +368,10 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 0 => ShelfMode::NewTrack,
                 _ => ShelfMode::Replace { track },
             };
-            commands.push(Command::OpenShelf { mode });
+            commands.push(Command::Shelf(ShelfCommand::OpenShelf { mode }));
             let sound = Some(rng.of(&sounds));
-            commands.push(Command::ShelfSelectSound { sound });
-            commands.push(Command::ShelfConfirm);
+            commands.push(Command::Shelf(ShelfCommand::ShelfSelectSound { sound }));
+            commands.push(Command::Shelf(ShelfCommand::ShelfConfirm));
         }
         32 => {
             if tracks.len() > 2 && rng.below(3) == 0 {
@@ -454,7 +455,7 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
     for command in commands {
         w.cmd(command, ctx);
     }
-    w.cmd(Command::ShelfCancel, ctx);
+    w.cmd(Command::Shelf(ShelfCommand::ShelfCancel), ctx);
     w.rest(ctx);
 }
 
@@ -631,24 +632,27 @@ fn a_jump_over_moves_of_inserts_makes_no_effect_anew() {
                 strip,
                 slot: slot as u8,
             };
-            w.cmd(Command::OpenShelf { mode }, "made");
+            w.cmd(Command::Shelf(ShelfCommand::OpenShelf { mode }), "made");
             w.cmd(
-                Command::ShelfChooseEffect {
+                Command::Shelf(ShelfCommand::ShelfChooseEffect {
                     effect: Some(effect),
-                },
+                }),
                 "made",
             );
-            w.cmd(Command::ShelfConfirm, "made")
+            w.cmd(Command::Shelf(ShelfCommand::ShelfConfirm), "made")
         };
         assert!(!effects.is_empty());
     }
     let mode = ShelfMode::InsertEffect { strip, slot: 2 };
-    w.cmd(Command::OpenShelf { mode }, "made");
+    w.cmd(Command::Shelf(ShelfCommand::OpenShelf { mode }), "made");
     let effect = Some(EffectRef::Plugin {
         key: COMP_LV2.into(),
     });
-    w.cmd(Command::ShelfChooseEffect { effect }, "made");
-    w.cmd(Command::ShelfConfirm, "made");
+    w.cmd(
+        Command::Shelf(ShelfCommand::ShelfChooseEffect { effect }),
+        "made",
+    );
+    w.cmd(Command::Shelf(ShelfCommand::ShelfConfirm), "made");
     w.rest("made");
     let start = w.total();
     let order_at_start = w.insert_ids();
@@ -919,13 +923,13 @@ fn five_thousand_steps_rows_and_a_jump_over_500() {
         let take = m.view().piano_roll.take;
         cmd(
             &mut m,
-            Command::AddNote {
+            Command::Notes(NotesCommand::AddNote {
                 take,
                 start: (n % 64) * (Q / 4),
                 length: Q / 4,
                 key: 36 + (n % 48) as u8,
                 velocity: 90,
-            },
+            }),
         );
     }
     let mut n = 0u64;
@@ -935,13 +939,13 @@ fn five_thousand_steps_rows_and_a_jump_over_500() {
         match n % 5 {
             0 | 1 => cmd(
                 &mut m,
-                Command::MoveNotes {
+                Command::Notes(NotesCommand::MoveNotes {
                     take,
                     notes: vec![(n % 1500) as u32],
                     ticks: 0,
                     keys: if n % 4 < 2 { 1 } else { -1 },
                     copy: false,
-                },
+                }),
             ),
             2 => cmd(
                 &mut m,

@@ -2,7 +2,9 @@
 //! adds nothing. Duplicate, bounce, patterns and imported audio have their own tests.
 
 use meloet_model::BuiltinInstrument;
-use meloet_protocol::{Command, InstrumentKind, ShelfMode, StatusMessage, TracksCommand};
+use meloet_protocol::{
+    Command, InstrumentKind, ShelfCommand, ShelfMode, StatusMessage, TracksCommand,
+};
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiRefusal};
 use crate::play::MAX_TRACKS;
@@ -39,17 +41,17 @@ fn the_shelfs_new_track_past_the_last_is_said() {
     let before = tracks_and_steps(m);
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShelfSelect {
+        Command::Shelf(ShelfCommand::ShelfSelect {
             instrument: Some(InstrumentKind::Sine),
-        },
+        }),
     );
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(status(m), Some(StatusMessage::TooManyTracks));
     assert_eq!(tracks_and_steps(m), before);
 }

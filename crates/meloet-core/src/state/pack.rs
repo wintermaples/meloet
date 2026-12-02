@@ -4,7 +4,7 @@
 
 use meloet_model::BuiltinInstrument;
 use meloet_protocol::{
-    Command, InstrumentKind, PackFailure, PackFetchView, SoundsView, StatusMessage,
+    InstrumentKind, PackFailure, PackFetchView, ShelfCommand, SoundsView, StatusMessage,
 };
 use meloet_soundfiles::fetch::{Job, Numbers, Outlook, PackNews};
 
@@ -81,18 +81,18 @@ impl Model {
         self
     }
 
-    pub(super) fn pack_command(&mut self, command: Command, effects: &mut Vec<Effect>) {
+    pub(super) fn pack_command(&mut self, command: ShelfCommand, effects: &mut Vec<Effect>) {
         let failed = matches!(self.pack.fetch, PackFetchView::Failed { .. });
         let fetching = matches!(self.pack.fetch, PackFetchView::Fetching { .. });
         match command {
-            Command::FetchPack => self.start_fetch(effects),
-            Command::PackLater if self.pack.ask || failed => {
+            ShelfCommand::FetchPack => self.start_fetch(effects),
+            ShelfCommand::PackLater if self.pack.ask || failed => {
                 self.pack.ask = false;
                 self.pack.fetch = PackFetchView::Idle;
                 self.pack.wanted = false;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
-            Command::StopPackFetch if fetching => {
+            ShelfCommand::StopPackFetch if fetching => {
                 let round = self.pack.round;
                 effects.push(Effect::Pack(PackAsk::Stop { round }));
                 // What the stopped fetch still says is not taken; what it put in place is.

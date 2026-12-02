@@ -11,7 +11,7 @@ use meloet_model::song::{Clip, ClipTake, ClipTakes, Track};
 use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
-use meloet_protocol::{Command, SamplerLayout};
+use meloet_protocol::{Command, SamplerLayout, ShelfCommand};
 
 use super::*;
 use crate::audiofiles::wav::CacheWav;
@@ -214,10 +214,10 @@ impl Drop for Rig {
 #[test]
 fn a_clip_made_into_a_sound_sounds_on_its_track() {
     let mut rig = Rig::new();
-    rig.handle(Input::Command(Command::MakeSampler {
+    rig.handle(Input::Command(Command::Shelf(ShelfCommand::MakeSampler {
         clip: 31,
         layout: SamplerLayout::Keys,
-    }));
+    })));
     rig.read_one();
     let seats = rig.model.track_seats();
     assert_eq!(seats.len(), 3);
@@ -227,10 +227,12 @@ fn a_clip_made_into_a_sound_sounds_on_its_track() {
     assert!(loudest > 0.05, "{loudest}");
     // Into slices: one slice on key 36, none on 69; at once, from the piece in memory.
     let track = rig.model.view().song.tracks[2].id;
-    rig.handle(Input::Command(Command::SetSamplerLayout {
-        track,
-        layout: SamplerLayout::Onsets,
-    }));
+    rig.handle(Input::Command(Command::Shelf(
+        ShelfCommand::SetSamplerLayout {
+            track,
+            layout: SamplerLayout::Onsets,
+        },
+    )));
     assert!(rig.read.try_recv().is_err(), "nothing is read again");
     assert_eq!(rig.play(69).0, [] as [usize; 0]);
     assert_eq!(rig.play(36).0, [seat]);

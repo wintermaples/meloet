@@ -38,24 +38,24 @@ fn several_clips() {
                "keepFormant": true}}),
     );
     both_ways(
-        Command::ShiftClipGains {
+        Command::Audio(AudioCommand::ShiftClipGains {
             clips: vec![31, 32],
             by_db: -3.0,
-        },
+        }),
         json!({"type": "shiftClipGains", "clips": [31, 32], "byDb": -3.0}),
     );
     both_ways(
-        Command::SetClipGains {
+        Command::Audio(AudioCommand::SetClipGains {
             clips: vec![31, 32],
             db: 0.0,
-        },
+        }),
         json!({"type": "setClipGains", "clips": [31, 32], "db": 0.0}),
     );
     both_ways(
-        Command::SetClipsStretch {
+        Command::Audio(AudioCommand::SetClipsStretch {
             clips: vec![31, 32],
             change: StretchChange::KeepFormant { on: false },
-        },
+        }),
         json!({"type": "setClipsStretch", "clips": [31, 32],
                "change": {"kind": "keepFormant", "on": false}}),
     );
@@ -234,9 +234,18 @@ fn the_sound_pack() {
         [PackFailure::CutOff, PackFailure::Corrupt],
         json!([{"kind": "cutOff"}, {"kind": "corrupt"}]),
     );
-    both_ways(Command::FetchPack, json!({"type": "fetchPack"}));
-    both_ways(Command::PackLater, json!({"type": "packLater"}));
-    both_ways(Command::StopPackFetch, json!({"type": "stopPackFetch"}));
+    both_ways(
+        Command::Shelf(ShelfCommand::FetchPack),
+        json!({"type": "fetchPack"}),
+    );
+    both_ways(
+        Command::Shelf(ShelfCommand::PackLater),
+        json!({"type": "packLater"}),
+    );
+    both_ways(
+        Command::Shelf(ShelfCommand::StopPackFetch),
+        json!({"type": "stopPackFetch"}),
+    );
     // Only the pack differs: only it is sent, and it lands in its place.
     let old = super::tests::sample_state();
     let mut new = old.clone();

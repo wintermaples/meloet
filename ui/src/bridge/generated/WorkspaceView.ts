@@ -21,7 +21,7 @@ import type { Theme } from "./Theme";
 
 export type WorkspaceView = { scale: number, 
 /**
- * The colors the screen paints with (`Command::SetTheme`).
+ * The colors the screen paints with (`WorkspaceCommand::SetTheme`).
  */
 theme: Theme, viewportWidth: number, viewportHeight: number, 
 /**
@@ -36,7 +36,7 @@ unfitScales: Array<number>, layout: LayoutView, settings: SettingsDialogView | n
 recovery: RecoveryView | null, 
 /**
  * Files are held over the window. `None` again when they are let go, taken out of the
- * window, or Esc (`Command::CancelFileDrop`).
+ * window, or Esc (`WorkspaceCommand::CancelFileDrop`).
  */
 fileDrop: FileDropView | null, 
 /**
@@ -44,35 +44,35 @@ fileDrop: FileDropView | null,
  */
 latencyDialog: LatencyDialogView | null, 
 /**
- * 「表示 ▸ 鳴っている音を光らせる」 (`Command::SetNoteGlow`): while playing, the notes
+ * 「表示 ▸ 鳴っている音を光らせる」 (`WorkspaceCommand::SetNoteGlow`): while playing, the notes
  * the play line is on light up in the piano roll.
  */
 noteGlow: boolean, 
 /**
- * 「表示 ▸ 音の動きを見せる」 (`Command::SetSpectrum`): the 24 bars left of 「マスター」
+ * 「表示 ▸ 音の動きを見せる」 (`WorkspaceCommand::SetSpectrum`): the 24 bars left of 「マスター」
  * in the top band (the telemetry's `spectrum`).
  */
 spectrum: boolean, 
 /**
- * 「モノで聞く」 is on (`Command::SetMonoListen`). Not saved; off at start.
+ * 「モノで聞く」 is on (`WorkspaceCommand::SetMonoListen`). Not saved; off at start.
  */
 monoListen: boolean, 
 /**
- * The language the settings name (`Command::SetLanguage`). The screen loads itself
+ * The language the settings name (`WorkspaceCommand::SetLanguage`). The screen loads itself
  * again when it differs from `HelloReply::language`.
  */
 language: Language, 
 /**
- * 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane is shown even when the song has
+ * 「表示 ▸ 歌詞の帯」 (`WorkspaceCommand::SetLyricsLane`): the lane is shown even when the song has
  * no lines (`LayoutView::lyrics_lane`).
  */
 lyricsLane: boolean, 
 /**
- * 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+ * 「表示 ▸ 再生中に歌詞を大きく出す」 (`WorkspaceCommand::SetLyricsBig`).
  */
 lyricsBig: boolean, 
 /**
- * 「チューナー」 is on (`Command::SetTuner`). Off at first.
+ * 「チューナー」 is on (`WorkspaceCommand::SetTuner`). Off at first.
  */
 tuner: boolean, 
 /**
@@ -81,13 +81,13 @@ tuner: boolean,
  */
 midiAsk: MidiAskView | null, 
 /**
- * 「表示 ▸ コードの帯」 (`Command::SetChordsLane`): the lane is shown even when the song
+ * 「表示 ▸ コードの帯」 (`WorkspaceCommand::SetChordsLane`): the lane is shown even when the song
  * has no chords (`LayoutView::chords_lane`).
  */
 chordsLane: boolean, 
 /**
- * The keys the person set (`Command::SetShortcut`), by id; ids this meloet's screen does
- * not know (a newer meloet's) are among them.
+ * The keys the person set (`WorkspaceCommand::SetShortcut`), by id; ids this meloet's screen
+ * does not know (a newer meloet's) are among them.
  */
 shortcuts: Array<Shortcut>, 
 /**

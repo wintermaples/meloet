@@ -4,6 +4,6 @@ import type { PedalSpotView } from "./PedalSpotView";
 /**
  * `PianoRollView::pedal`: the spots of the shown take of `ArrangeView::piano_roll_clip`, in
  * the order of the song. Empty for a vocal clip and for a take with no pedal.
- * `Command::FixPedal` names them by their index here.
+ * `NotesCommand::FixPedal` names them by their index here.
  */
 export type PedalFixView = { spots: Array<PedalSpotView>, };

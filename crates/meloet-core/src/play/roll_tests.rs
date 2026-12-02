@@ -8,8 +8,8 @@ use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::song::Track;
 use meloet_model::{InstrumentRef, Take, TrackColor};
 use meloet_protocol::{
-    ClipSpot, Command, ControlKind, IndexRange, NoteField, SelectMode, SongCommand, StatusMessage,
-    TakeNotes, TransportCommand,
+    ArrangeCommand, ClipSpot, Command, ControlKind, IndexRange, NoteField, NotesCommand,
+    SelectMode, SongCommand, StatusMessage, TakeNotes, TransportCommand,
 };
 
 use super::tests::{cmd, ready, record_once, report, started, status};
@@ -901,11 +901,11 @@ fn the_screen_sees_new_takes_selections_and_the_summary() {
     assert_eq!(m.view().song.note_count, 3);
     cmd(
         m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take: c.take_id,
             notes: vec![2, 0],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -923,7 +923,10 @@ fn the_screen_sees_new_takes_selections_and_the_summary() {
             }),
         })
     );
-    cmd(m, Command::SelectClip { clip: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert!(matches!(
         status(m),
         Some(StatusMessage::Summary {
@@ -934,10 +937,10 @@ fn the_screen_sees_new_takes_selections_and_the_summary() {
     ));
     cmd(
         m,
-        Command::DeleteNotes {
+        Command::Notes(NotesCommand::DeleteNotes {
             take: c.take_id,
             notes: vec![1],
-        },
+        }),
     );
     let after = clip_view(m);
     assert_ne!(after.take_id, c.take_id);
@@ -986,70 +989,70 @@ fn nothing_changes_notes_while_recording() {
     let before = m.view().song;
     let take = c.take_id;
     for command in [
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take),
             start: 10,
             length: 10,
             key: 60,
             velocity: 100,
-        },
-        Command::MoveNotes {
+        }),
+        Command::Notes(NotesCommand::MoveNotes {
             take,
             notes: vec![0],
             ticks: 10,
             keys: 0,
             copy: false,
-        },
-        Command::ResizeNotes {
+        }),
+        Command::Notes(NotesCommand::ResizeNotes {
             take,
             notes: vec![0],
             edge: ClipEdge::End,
             ticks: 10,
-        },
-        Command::ChangeVelocity {
+        }),
+        Command::Notes(NotesCommand::ChangeVelocity {
             take,
             notes: vec![0],
             delta: 3,
-        },
-        Command::DeleteNotes {
+        }),
+        Command::Notes(NotesCommand::DeleteNotes {
             take,
             notes: vec![0],
-        },
-        Command::CutNotes {
+        }),
+        Command::Notes(NotesCommand::CutNotes {
             take,
             notes: vec![0],
-        },
-        Command::PasteNotes { at: 0 },
-        Command::Quantize {
+        }),
+        Command::Notes(NotesCommand::PasteNotes { at: 0 }),
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: Vec::new(),
-        },
-        Command::Unquantize {
+        }),
+        Command::Notes(NotesCommand::Unquantize {
             take,
             notes: Vec::new(),
-        },
-        Command::SetNotesField {
+        }),
+        Command::Notes(NotesCommand::SetNotesField {
             take,
             notes: vec![0],
             field: NoteField::Velocity,
             value: 3,
-        },
-        Command::AddControl {
+        }),
+        Command::Notes(NotesCommand::AddControl {
             take,
             tick: 10,
             control: ControlKind::PitchBend,
             value: 30,
-        },
-        Command::MoveControls {
+        }),
+        Command::Notes(NotesCommand::MoveControls {
             take,
             points: vec![0],
             ticks: 10,
             value: 1,
-        },
-        Command::DeleteControls {
+        }),
+        Command::Notes(NotesCommand::DeleteControls {
             take,
             points: vec![0],
-        },
+        }),
     ] {
         cmd(m, command);
     }
@@ -1057,10 +1060,10 @@ fn nothing_changes_notes_while_recording() {
     // Selecting and copying still work.
     cmd(
         m,
-        Command::CopyNotes {
+        Command::Notes(NotesCommand::CopyNotes {
             take,
             notes: vec![0],
-        },
+        }),
     );
     assert_eq!(m.view().piano_roll.clipboard_notes, 1);
     cmd(m, Command::Transport(TransportCommand::Record));
@@ -1076,13 +1079,13 @@ fn nothing_changes_notes_while_recording() {
     cmd(m, Command::Transport(TransportCommand::PlayStop));
     let effects = cmd(
         m,
-        Command::MoveNotes {
+        Command::Notes(NotesCommand::MoveNotes {
             take,
             notes: vec![0],
             ticks: 10,
             keys: 0,
             copy: false,
-        },
+        }),
     );
     assert!(
         effects
@@ -1098,34 +1101,34 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys() {
     let c = clip_view(m);
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 0,
             mode: ScaleMode::Major,
             lock: true,
             highlight: true,
-        },
+        }),
     );
     // The audition sounds every key; writing is what the lock keeps on its keys.
     assert!(
         cmd(
             m,
-            Command::Audition {
+            Command::Notes(NotesCommand::Audition {
                 keys: vec![63],
                 velocity: 100
-            }
+            })
         )
         .iter()
         .any(|e| matches!(e, Effect::Engine(EngineOp::Audition { .. })))
     );
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(c.take_id),
             start: 200,
             length: 100,
             key: 63,
             velocity: 100,
-        },
+        }),
     );
     let said = Some(StatusMessage::OutOfScale {
         key: 63,
@@ -1133,74 +1136,74 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys() {
         mode: ScaleMode::Major,
     });
     assert_eq!(status(m), said);
-    cmd(m, Command::AuditionOff);
+    cmd(m, Command::Notes(NotesCommand::AuditionOff));
     assert_eq!(status(m), said, "the audition does not put the notice away");
     assert_eq!(m.view().song.undo_count, 1);
     // In the scale, and moving off it with ↑ is fine.
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(c.take_id),
             start: 200,
             length: 100,
             key: 62,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 2);
     let take = clip_view(m).take_id;
     cmd(
         m,
-        Command::MoveNotes {
+        Command::Notes(NotesCommand::MoveNotes {
             take,
             notes: vec![1],
             ticks: 0,
             keys: 1,
             copy: false,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 3);
     // Minor: A minor has no G#.
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 9,
             mode: ScaleMode::Minor,
             lock: true,
             highlight: true,
-        },
+        }),
     );
     let take = clip_view(m).take_id;
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take),
             start: 300,
             length: 100,
             key: 68,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 3);
     // Not locked: anything.
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 9,
             mode: ScaleMode::Minor,
             lock: false,
             highlight: true,
-        },
+        }),
     );
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take),
             start: 300,
             length: 100,
             key: 68,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 4);
 }
@@ -1216,12 +1219,12 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys_for_every_kind() {
                     let (steps, file) = (m.view().song.undo_count, m.view().song.file);
                     cmd(
                         m,
-                        Command::SetMusicalScale {
+                        Command::Notes(NotesCommand::SetMusicalScale {
                             root,
                             mode,
                             lock,
                             highlight,
-                        },
+                        }),
                     );
                     let v = m.view();
                     assert_eq!(
@@ -1236,13 +1239,13 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys_for_every_kind() {
                     let before = m.view().song.undo_count;
                     cmd(
                         m,
-                        Command::AddNote {
+                        Command::Notes(NotesCommand::AddNote {
                             take: Some(clip_view(m).take_id),
                             start: 200,
                             length: 100,
                             key,
                             velocity: 100,
-                        },
+                        }),
                     );
                     let inside = model.contains(key);
                     let step = (key + 12 - root) % 12;
@@ -1259,13 +1262,13 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys_for_every_kind() {
                 let before = m.view().song.undo_count;
                 cmd(
                     m,
-                    Command::AddNote {
+                    Command::Notes(NotesCommand::AddNote {
                         take: Some(clip_view(m).take_id),
                         start: 300,
                         length: 100,
                         key: outside,
                         velocity: 100,
-                    },
+                    }),
                 );
                 assert_eq!(m.view().song.undo_count, before + 1);
             }
@@ -1308,24 +1311,24 @@ fn writing_with_no_clip_makes_one_in_one_step() {
     // Two tracks would be nicer; the keys play track 1 in a new song.
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(5),
             start: BAR + 100,
             length: Q / 2,
             key: 60,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 0, "no such take");
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: None,
             start: BAR + 100,
             length: Q / 2,
             key: 60,
             velocity: 0,
-        },
+        }),
     );
     let v = m.view();
     assert_eq!(v.song.undo_count, 1);
@@ -1344,13 +1347,13 @@ fn writing_with_no_clip_makes_one_in_one_step() {
     // The piano roll shows a clip now: `None` is from before, and dropped.
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: None,
             start: 9 * BAR,
             length: Q / 2,
             key: 60,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 1);
     cmd(m, Command::Song(SongCommand::Undo));
@@ -1367,36 +1370,36 @@ fn the_audition_sounds_on_the_play_target() {
     let m = &mut ready();
     let effects = cmd(
         m,
-        Command::Audition {
+        Command::Notes(NotesCommand::Audition {
             keys: vec![60],
             velocity: 0,
-        },
+        }),
     );
     assert!(effects.contains(&Effect::Engine(EngineOp::Audition {
         track: 0,
         keys: vec![60],
         velocity: 1
     })));
-    let effects = cmd(m, Command::AuditionOff);
+    let effects = cmd(m, Command::Notes(NotesCommand::AuditionOff));
     assert!(effects.contains(&Effect::Engine(EngineOp::AuditionOff)));
     assert_eq!(m.view().song.undo_count, 0);
 
     // A locked scale does not keep the keys column and the notes quiet.
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 0,
             mode: ScaleMode::Major,
             lock: true,
             highlight: true,
-        },
+        }),
     );
     let effects = cmd(
         m,
-        Command::Audition {
+        Command::Notes(NotesCommand::Audition {
             keys: vec![61, 64],
             velocity: 90,
-        },
+        }),
     );
     assert!(effects.contains(&Effect::Engine(EngineOp::Audition {
         track: 0,
@@ -1405,10 +1408,12 @@ fn the_audition_sounds_on_the_play_target() {
     })));
 
     let mut silent = crate::state::Model::new(crate::settings::Settings::default());
-    let effects = silent.handle(crate::state::Input::Command(Command::Audition {
-        keys: vec![60],
-        velocity: 100,
-    }));
+    let effects = silent.handle(crate::state::Input::Command(Command::Notes(
+        NotesCommand::Audition {
+            keys: vec![60],
+            velocity: 100,
+        },
+    )));
     assert!(effects.iter().all(|e| !matches!(e, Effect::Engine(_))));
 }
 
@@ -1504,20 +1509,20 @@ fn quantize_and_back_through_the_commands() {
     let before = TakeNotes::decode(&m.take_notes(recorded).unwrap()).unwrap();
     cmd(
         m,
-        Command::SetQuantize {
+        Command::Notes(NotesCommand::SetQuantize {
             division: 4,
             triplet: false,
             strength: 100,
             swing: 0,
             align: QuantizeAlign::Start,
-        },
+        }),
     );
     cmd(
         m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take: recorded,
             notes: Vec::new(),
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -1551,11 +1556,11 @@ fn quantize_and_back_through_the_commands() {
     );
     cmd(
         m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take: c.take_id,
             notes: vec![1],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     assert!(matches!(
         status(m),
@@ -1571,18 +1576,18 @@ fn quantize_and_back_through_the_commands() {
     let song = m.view().song;
     cmd(
         m,
-        Command::Unquantize {
+        Command::Notes(NotesCommand::Unquantize {
             take: recorded,
             notes: Vec::new(),
-        },
+        }),
     );
     assert_eq!(m.view().song, song);
     cmd(
         m,
-        Command::Unquantize {
+        Command::Notes(NotesCommand::Unquantize {
             take: c.take_id,
             notes: Vec::new(),
-        },
+        }),
     );
     let back = clip_view(m);
     let take = TakeNotes::decode(&m.take_notes(back.take_id).unwrap()).unwrap();
@@ -1613,12 +1618,12 @@ fn control_points_through_the_commands() {
     let c = clip_view(m);
     cmd(
         m,
-        Command::AddControl {
+        Command::Notes(NotesCommand::AddControl {
             take: t0,
             tick: c.start + 100,
             control: ControlKind::Cc { number: 64 },
             value: 80,
-        },
+        }),
     );
     let t1 = clip_view(m).take_id;
     assert_ne!(t1, t0);
@@ -1642,20 +1647,20 @@ fn control_points_through_the_commands() {
     // Selecting notes leaves the points selected; a note edit keeps them too.
     cmd(
         m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take: t1,
             notes: vec![0],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     cmd(
         m,
-        Command::SetNotesField {
+        Command::Notes(NotesCommand::SetNotesField {
             take: t1,
             notes: vec![0],
             field: NoteField::Velocity,
             value: 10,
-        },
+        }),
     );
     let t2 = clip_view(m).take_id;
     let v = m.view().piano_roll;
@@ -1663,10 +1668,10 @@ fn control_points_through_the_commands() {
     assert_eq!(v.selected_controls.len(), 1);
     cmd(
         m,
-        Command::DeleteControls {
+        Command::Notes(NotesCommand::DeleteControls {
             take: t2,
             points: vec![added],
-        },
+        }),
     );
     let v = m.view().piano_roll;
     assert!(v.selected_controls.is_empty());
@@ -1677,11 +1682,11 @@ fn control_points_through_the_commands() {
     assert_eq!(m.view().piano_roll.selected_controls.len(), 1);
     cmd(
         m,
-        Command::SelectControls {
+        Command::Notes(NotesCommand::SelectControls {
             take: t2,
             points: vec![added],
             mode: SelectMode::Toggle,
-        },
+        }),
     );
     assert!(m.view().piano_roll.selected_controls.is_empty());
 }
@@ -1804,12 +1809,12 @@ fn the_start_edge_and_matching_velocities_through_the_commands() {
     let steps = m.view().song.undo_count;
     cmd(
         m,
-        Command::ResizeNotes {
+        Command::Notes(NotesCommand::ResizeNotes {
             take,
             notes: vec![0, 1],
             edge: ClipEdge::Start,
             ticks: 20,
-        },
+        }),
     );
     let take = clip_view(m).take_id;
     let after = TakeNotes::decode(&m.take_notes(take).unwrap()).unwrap();
@@ -1820,11 +1825,11 @@ fn the_start_edge_and_matching_velocities_through_the_commands() {
     assert_eq!(m.view().song.undo_count, steps + 1);
     cmd(
         m,
-        Command::MatchVelocity {
+        Command::Notes(NotesCommand::MatchVelocity {
             take,
             notes: vec![1, 0, 1],
             value: 64,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -1840,11 +1845,11 @@ fn the_start_edge_and_matching_velocities_through_the_commands() {
     // Already at the value: said, but no step. An old take: nothing.
     cmd(
         m,
-        Command::MatchVelocity {
+        Command::Notes(NotesCommand::MatchVelocity {
             take,
             notes: vec![0],
             value: 64,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -1856,11 +1861,11 @@ fn the_start_edge_and_matching_velocities_through_the_commands() {
     assert_eq!(m.view().song.undo_count, steps + 2);
     cmd(
         m,
-        Command::MatchVelocity {
+        Command::Notes(NotesCommand::MatchVelocity {
             take: take + 1000,
             notes: vec![0],
             value: 20,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps + 2);
 }
@@ -1878,11 +1883,11 @@ fn matching_lengths_is_one_step_and_undoes() {
     let steps = m.view().song.undo_count;
     cmd(
         m,
-        Command::MatchLength {
+        Command::Notes(NotesCommand::MatchLength {
             take,
             notes: vec![1, 0, 1],
             value: Q / 2,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -1908,11 +1913,11 @@ fn matching_lengths_is_one_step_and_undoes() {
     // Already at the value: said, but no step. An old take: nothing.
     cmd(
         m,
-        Command::MatchLength {
+        Command::Notes(NotesCommand::MatchLength {
             take,
             notes: vec![0],
             value: Q / 2,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -1924,33 +1929,33 @@ fn matching_lengths_is_one_step_and_undoes() {
     assert_eq!(m.view().song.undo_count, steps + 1);
     cmd(
         m,
-        Command::MatchLength {
+        Command::Notes(NotesCommand::MatchLength {
             take: take + 1000,
             notes: vec![0],
             value: Q / 4,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps + 1);
 
     // At least 1 tick; and no note goes past the end of its clip.
     cmd(
         m,
-        Command::MatchLength {
+        Command::Notes(NotesCommand::MatchLength {
             take,
             notes: vec![0],
             value: 0,
-        },
+        }),
     );
     let take = clip_view(m).take_id;
     let short = TakeNotes::decode(&m.take_notes(take).unwrap()).unwrap();
     assert_eq!(short.notes[0].length, 1);
     cmd(
         m,
-        Command::MatchLength {
+        Command::Notes(NotesCommand::MatchLength {
             take,
             notes: vec![0, 1],
             value: u64::MAX,
-        },
+        }),
     );
     let c = clip_view(m);
     let long = TakeNotes::decode(&m.take_notes(c.take_id).unwrap()).unwrap();
@@ -2023,52 +2028,58 @@ fn the_status_line_says_when_the_clip_cannot_grow() {
     let m = &mut ready();
     record_once(m, &[(60, 10.0, 100.0)], 1200.0);
     let c = clip_view(m);
-    cmd(m, Command::DuplicateClips { clips: vec![c.id] });
-    cmd(m, Command::SelectClip { clip: Some(c.id) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![c.id] }),
+    );
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(c.id) }),
+    );
     let take = clip_view(m).take_id;
     let steps = m.view().song.undo_count;
     let end = c.end;
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take),
             start: end + 10,
             length: 10,
             key: 60,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::NotesNotWritten));
     cmd(
         m,
-        Command::MoveNotes {
+        Command::Notes(NotesCommand::MoveNotes {
             take,
             notes: vec![0],
             ticks: (end + BAR) as i64,
             keys: 0,
             copy: false,
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::ClipsNotMoved));
     cmd(
         m,
-        Command::MoveNotes {
+        Command::Notes(NotesCommand::MoveNotes {
             take,
             notes: vec![0],
             ticks: (end + BAR) as i64,
             keys: 0,
             copy: true,
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::ClipsNotDuplicated));
     cmd(
         m,
-        Command::ResizeNotes {
+        Command::Notes(NotesCommand::ResizeNotes {
             take,
             notes: vec![0],
             edge: ClipEdge::End,
             ticks: (end + BAR) as i64,
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::NotesNotResized));
     assert_eq!(m.view().song.undo_count, steps);
@@ -2076,13 +2087,13 @@ fn the_status_line_says_when_the_clip_cannot_grow() {
     // Inside the clip: a step, and nothing said.
     cmd(
         m,
-        Command::MoveNotes {
+        Command::Notes(NotesCommand::MoveNotes {
             take,
             notes: vec![0],
             ticks: 1,
             keys: 0,
             copy: false,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps + 1);
     assert_ne!(status(m), Some(StatusMessage::ClipsNotMoved));

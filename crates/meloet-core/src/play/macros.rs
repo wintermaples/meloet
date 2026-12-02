@@ -8,8 +8,9 @@ use std::sync::Arc;
 
 use meloet_model::{PluginRef, roll};
 use meloet_protocol::{
-    Command, EffectRef, EffectsCommand, INSERT_SLOTS, MacroNo, MacroOn, MixerCommand,
-    QuantizeAlign, SongCommand, StatusMessage, StripRef, TracksCommand, TransportCommand,
+    Command, EffectRef, EffectsCommand, INSERT_SLOTS, MacroNo, MacroOn, MixerCommand, NotesCommand,
+    QuantizeAlign, ShelfCommand, SongCommand, StatusMessage, StripRef, TracksCommand,
+    TransportCommand,
 };
 
 use super::Play;
@@ -64,7 +65,7 @@ impl Play {
     /// The settings of the quantize panel, as the intent that sets them.
     pub(crate) fn quantize_command(&self) -> Command {
         let q = self.song.session.roll.quantize;
-        Command::SetQuantize {
+        Command::Notes(NotesCommand::SetQuantize {
             division: q.grid.division(),
             triplet: q.grid.triplet,
             strength: q.strength(),
@@ -73,7 +74,7 @@ impl Play {
                 roll::QuantizeAlign::Start => QuantizeAlign::Start,
                 roll::QuantizeAlign::StartAndEnd => QuantizeAlign::StartAndEnd,
             },
-        }
+        })
     }
 
     /// Before `command` is handled. `None` for what moves in the history or runs a macro:
@@ -86,7 +87,7 @@ impl Play {
             | C::Song(SongCommand::HistoryJump { .. })
             | C::Song(SongCommand::RunMacro { .. }) => return None,
             _ if only_heard(command) => return None,
-            C::ShelfConfirm => match (self.shelf.mode, &self.shelf.effect) {
+            C::Shelf(ShelfCommand::ShelfConfirm) => match (self.shelf.mode, &self.shelf.effect) {
                 (Mode::InsertEffect(strip, slot), Some(chosen)) => {
                     let effect = match chosen {
                         Chosen::Builtin(kind) => effect_ref(effect_kind(*kind)),
@@ -98,7 +99,7 @@ impl Play {
                 }
                 _ => None,
             },
-            C::Quantize { .. } => shape_quantize(self.quantize_command()),
+            C::Notes(NotesCommand::Quantize { .. }) => shape_quantize(self.quantize_command()),
             other => shape(other),
         };
         Some(Seen {

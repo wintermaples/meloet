@@ -5,7 +5,9 @@
 use meloet_protocol::{Arp, CompPiece, Language, StretchChange, TickSpan};
 
 use super::*;
+use meloet_protocol::AudioCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn fresh() -> Model {
     Model::new(Settings::default())
@@ -33,33 +35,33 @@ fn intents_with_old_ids_are_taken_and_change_nothing() {
             marker: 99,
             bars: 4,
         }),
-        Command::BounceToAudio { clips: vec![99] },
-        Command::BounceTrack { track },
-        Command::CancelBounce,
-        Command::SetComp {
+        Command::Audio(AudioCommand::BounceToAudio { clips: vec![99] }),
+        Command::Audio(AudioCommand::BounceTrack { track }),
+        Command::Audio(AudioCommand::CancelBounce),
+        Command::Audio(AudioCommand::SetComp {
             clip: 99,
             span: TickSpan {
                 start: 0,
                 end: 1920,
             },
             pieces: vec![CompPiece { from: 0, take: 98 }],
-        },
-        Command::ClearComp { clip: 99 },
-        Command::SetClipStretch {
+        }),
+        Command::Audio(AudioCommand::ClearComp { clip: 99 }),
+        Command::Audio(AudioCommand::SetClipStretch {
             clip: 99,
             change: StretchChange::TuneStrength { percent: 50.0 },
-        },
-        Command::SetClipStretch {
+        }),
+        Command::Audio(AudioCommand::SetClipStretch {
             clip: 99,
             change: StretchChange::TuneScale,
-        },
-        Command::SetClipsStretch {
+        }),
+        Command::Audio(AudioCommand::SetClipsStretch {
             clips: vec![99],
             change: StretchChange::TuneStrength { percent: 50.0 },
-        },
-        Command::SetLanguage {
+        }),
+        Command::Workspace(WorkspaceCommand::SetLanguage {
             language: Language::Ja,
-        },
+        }),
     ];
     for command in commands {
         assert_eq!(cmd(&mut m, command.clone()), [], "{command:?}");
@@ -73,16 +75,25 @@ fn intents_with_old_ids_are_taken_and_change_nothing() {
 fn the_spectrum_switch_is_kept_in_the_settings() {
     let mut m = fresh();
     let before = m.view();
-    let effects = cmd(&mut m, Command::SetSpectrum { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetSpectrum { on: false }),
+    );
     let [Effect::SaveSettings(saved)] = &effects[..] else {
         panic!("{effects:?}");
     };
     assert!(!saved.spectrum);
     assert!(!m.view().workspace.spectrum);
     assert_eq!(m.play().undo_count(), 0);
-    assert_eq!(cmd(&mut m, Command::SetSpectrum { on: false }), []);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetSpectrum { on: false })
+        ),
+        []
+    );
     assert!(matches!(
-        &cmd(&mut m, Command::SetSpectrum { on: true })[..],
+        &cmd(&mut m, Command::Workspace(WorkspaceCommand::SetSpectrum { on: true }))[..],
         [Effect::SaveSettings(s)] if s.spectrum
     ));
     assert_eq!(AppState::changes_from(&before, &m.view()), []);

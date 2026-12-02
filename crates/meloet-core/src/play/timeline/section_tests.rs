@@ -1,7 +1,7 @@
 use meloet_model::MAX_TICK;
 use meloet_protocol::{
-    Command, SectionUse, SelectMode, SongCommand, StatusMessage, StepName, StepWhat,
-    TimelineCommand, TimelineRef, TransportCommand,
+    ArrangeCommand, Command, SectionUse, SelectMode, SongCommand, StatusMessage, StepName,
+    StepWhat, TimelineCommand, TimelineRef, TransportCommand,
 };
 
 use super::super::StepKind;
@@ -85,10 +85,10 @@ fn a_section_is_copied_right_after_it_as_one_step() {
     let clip = m.view().song.tracks[0].clips[0].id;
     cmd(
         &mut m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![clip],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     cmd(
         &mut m,

@@ -7,7 +7,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use meloet_model::edit;
 use meloet_model::made::Made;
 use meloet_model::{BuiltinInstrument, ClipId, Doc, Note, TrackId};
-use meloet_protocol::{Command, MixerCommand, SongCommand, TracksCommand, TransportCommand};
+use meloet_protocol::{
+    ArrangeCommand, Command, MixerCommand, NotesCommand, SongCommand, TracksCommand,
+    TransportCommand,
+};
 
 use crate::ai::rule::testing::{write_clip, write_track};
 use crate::ai::{AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiRefusal, Rule, refusal};
@@ -116,15 +119,17 @@ fn a_rule_is_one_step_with_the_ai_mark() {
     assert_eq!(marks(m), [(60, Made::Ai), (64, Made::Ai)]);
 
     // The next step of the person is the person's.
-    m.handle(Input::Command(Command::OpenPianoRoll { track: 1 }));
+    m.handle(Input::Command(Command::Arrange(
+        ArrangeCommand::OpenPianoRoll { track: 1 },
+    )));
     let take = doc(m).tracks[0].clips[0].active_take_id().0;
-    m.handle(Input::Command(Command::AddNote {
+    m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
         take: Some(take),
         start: 960,
         length: 480,
         key: 67,
         velocity: 90,
-    }));
+    })));
     assert_eq!(counts(m), (2, 0));
     assert_eq!(
         marks(m),
@@ -284,19 +289,23 @@ fn a_held_intent_waits_for_a_batch_of_rules() {
 fn undo_after_a_rule_brings_back_the_song_and_the_selection() {
     let m = &mut Model::new(Settings::default());
     let t = TrackId(doc(m).tracks[0].id.0);
-    m.handle(Input::Command(Command::OpenPianoRoll { track: t.0 }));
+    m.handle(Input::Command(Command::Arrange(
+        ArrangeCommand::OpenPianoRoll { track: t.0 },
+    )));
     for (take, start) in [(false, 0), (true, 480)] {
         let take = take.then(|| doc(m).tracks[0].clips[0].active_take_id().0);
-        m.handle(Input::Command(Command::AddNote {
+        m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
             take,
             start,
             length: 480,
             key: 60,
             velocity: 90,
-        }));
+        })));
     }
     let clip = doc(m).tracks[0].clips[0].id.0;
-    m.handle(Input::Command(Command::SelectClip { clip: Some(clip) }));
+    m.handle(Input::Command(Command::Arrange(
+        ArrangeCommand::SelectClip { clip: Some(clip) },
+    )));
     let before = doc(m);
     let notes = m.view().piano_roll.selected_notes;
     assert_eq!(notes.len(), 1, "the note drawn last is selected");

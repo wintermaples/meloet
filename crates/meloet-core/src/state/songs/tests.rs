@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::{Song, TakeId};
 use meloet_protocol::{
-    Command, MixerCommand, SongAnswer, SongCommand, SongDialogKind, SongDialogView, SongFile,
-    StatusMessage, TimelineCommand, TransportCommand, TransportState,
+    ArrangeCommand, Command, MixerCommand, NotesCommand, SongAnswer, SongCommand, SongDialogKind,
+    SongDialogView, SongFile, StatusMessage, TimelineCommand, TransportCommand, TransportState,
+    WorkspaceCommand,
 };
 
 use crate::feed::EngineOp;
@@ -170,8 +171,11 @@ fn busy_song(m: &mut Model) {
         &[(67, 2.0 * BAR as f64, 2.5 * BAR as f64)],
         3.0 * BAR as f64,
     );
-    cmd(m, Command::SelectClip { clip: Some(1) });
-    cmd(m, Command::StepTake { delta: -1 });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(1) }),
+    );
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
     cmd(
         m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.5 }),
@@ -226,7 +230,10 @@ fn a_deleted_take_is_not_saved() {
     assert_eq!(clip.takes.len(), 2);
     let gone = clip.active_take().take.id;
     let kept = clip.keys()[1 - clip.active].take.id;
-    cmd(m, Command::DeleteTake { clip: clip.id.0 });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteTake { clip: clip.id.0 }),
+    );
     w.cmd(m, Command::Song(SongCommand::SaveSong));
     let path = m.song_path().unwrap().to_owned();
     let text = std::fs::read_to_string(&path).unwrap();
@@ -273,7 +280,7 @@ fn undo_and_redo_find_the_saved_place_again() {
     assert_eq!(m.view().song.undo_count, steps - 2);
     assert!(matches!(status(m), Some(StatusMessage::Redone { .. })));
     // The next thing done puts the notice away.
-    cmd(m, Command::ClearNoteSelection);
+    cmd(m, Command::Notes(NotesCommand::ClearNoteSelection));
     assert_eq!(status(m), Some(StatusMessage::UndoPending { count: 2 }));
     cmd(m, Command::Song(SongCommand::Redo));
     cmd(m, Command::Song(SongCommand::Redo));
@@ -548,7 +555,7 @@ fn a_broken_file_with_no_copy_before_only_says_so() {
     assert_eq!((d.kind, d.previous), (SongDialogKind::Broken, false));
     w.answer(m, SongAnswer::OpenPrevious);
     assert_eq!(kind(m), Some(SongDialogKind::Broken), "no such button");
-    cmd(m, Command::Back);
+    cmd(m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(dialog(m), None);
     assert_eq!(song(m), Song::new_default());
 }

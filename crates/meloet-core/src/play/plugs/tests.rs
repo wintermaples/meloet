@@ -3,8 +3,8 @@ use std::collections::{BTreeSet, HashMap};
 use meloet_model::{Doc, InstrumentRef, StepKind, StripId, TrackId};
 use meloet_protocol::{
     Band, Command, EffectKind, EffectRef, EffectsCommand, InsertRef, InstrumentKind, MixerCommand,
-    ParamRef, PluginSlotRef, PluginsCommand, SelectedParams, SendBus, ShelfMode, SongCommand,
-    SoundRef, StripRef, TracksCommand,
+    ParamRef, PluginSlotRef, PluginsCommand, SelectedParams, SendBus, ShelfCommand, ShelfMode,
+    SongCommand, SoundRef, StripRef, TracksCommand, WorkspaceCommand,
 };
 use meloet_soundfiles::sf2store::Sf2Key;
 
@@ -497,9 +497,14 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         0 => ShelfMode::NewTrack,
                         _ => ShelfMode::Replace { track },
                     };
-                    go(m, mini, Input::Command(Command::OpenShelf { mode }), &ctx);
+                    go(
+                        m,
+                        mini,
+                        Input::Command(Command::Shelf(ShelfCommand::OpenShelf { mode })),
+                        &ctx,
+                    );
                     let sound = Some(rng.of(&sounds));
-                    let select = Command::ShelfSelectSound { sound };
+                    let select = Command::Shelf(ShelfCommand::ShelfSelectSound { sound });
                     go(m, mini, Input::Command(select), &ctx);
                     if rng.below(3) > 0 && !mini.asked.is_empty() {
                         let last = mini.asked.len() - 1;
@@ -519,23 +524,23 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         tried_turned += 1;
                     }
                     if rng.below(4) > 0 {
-                        commands.push(Command::ShelfConfirm);
+                        commands.push(Command::Shelf(ShelfCommand::ShelfConfirm));
                     }
                 }
                 3 => commands.push(match rng.below(3) {
-                    0 => Command::ShelfCancel,
-                    1 => Command::Back,
-                    _ => Command::ToggleBand { band: Band::Shelf },
+                    0 => Command::Shelf(ShelfCommand::ShelfCancel),
+                    1 => Command::Workspace(WorkspaceCommand::Back),
+                    _ => Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
                 }),
                 4 | 5 => {
                     let mode = ShelfMode::InsertEffect {
                         strip,
                         slot: insert.slot,
                     };
-                    commands.push(Command::OpenShelf { mode });
+                    commands.push(Command::Shelf(ShelfCommand::OpenShelf { mode }));
                     let effect = rng.of(&effects);
-                    commands.push(Command::ShelfChooseEffect { effect });
-                    commands.push(Command::ShelfConfirm);
+                    commands.push(Command::Shelf(ShelfCommand::ShelfChooseEffect { effect }));
+                    commands.push(Command::Shelf(ShelfCommand::ShelfConfirm));
                 }
                 6 => commands.push(Command::Effects(EffectsCommand::RemoveEffect { insert })),
                 7 => commands.push(Command::Tracks(TracksCommand::DeleteTrack { track })),
@@ -564,10 +569,10 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     }
                 }
                 18 => commands.push(match rng.below(3) {
-                    0 => Command::StopSample,
-                    _ => Command::PlaySampleOf {
+                    0 => Command::Shelf(ShelfCommand::StopSample),
+                    _ => Command::Shelf(ShelfCommand::PlaySampleOf {
                         sound: rng.of(&sounds),
-                    },
+                    }),
                 }),
                 // 「トラックを複製」, also while the person is in a window of the track.
                 19 => commands.push(Command::Tracks(TracksCommand::DuplicateTrack { track })),
@@ -584,20 +589,20 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         strip: insert.strip,
                         slot: insert.slot,
                     };
-                    commands.push(Command::OpenShelf { mode });
+                    commands.push(Command::Shelf(ShelfCommand::OpenShelf { mode }));
                     let effect = match rng.below(3) {
                         0 => Some(EffectRef::Builtin {
                             effect: EffectKind::Chorus,
                         }),
                         _ => rng.of(&effects),
                     };
-                    commands.push(Command::ShelfChooseEffect { effect });
+                    commands.push(Command::Shelf(ShelfCommand::ShelfChooseEffect { effect }));
                     // Now and then the slot moves before Enter.
                     if rng.below(3) == 0 {
                         let to = rng.below(4) as u8;
                         commands.push(Command::Effects(EffectsCommand::MoveInsert { insert, to }));
                     }
-                    commands.push(Command::ShelfConfirm);
+                    commands.push(Command::Shelf(ShelfCommand::ShelfConfirm));
                 }
                 27 => {
                     let effect = held_kind.unwrap_or(EffectKind::Reverb);
@@ -756,7 +761,7 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     Command::Effects(EffectsCommand::ToggleBypass { .. }) => &mut passed,
                     Command::Effects(EffectsCommand::MoveInsert { .. }) => &mut moved,
                     Command::Effects(EffectsCommand::TypeParam { .. }) => &mut typed,
-                    Command::ShelfConfirm if replaces => &mut replaced,
+                    Command::Shelf(ShelfCommand::ShelfConfirm) if replaces => &mut replaced,
                     _ => &mut other,
                 };
                 // A window meloet closes takes the person out of it.
@@ -796,7 +801,12 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
             }
         }
         // Everything is answered, then every step is taken back and made again.
-        go(m, mini, Input::Command(Command::ShelfCancel), "end");
+        go(
+            m,
+            mini,
+            Input::Command(Command::Shelf(ShelfCommand::ShelfCancel)),
+            "end",
+        );
         while !mini.asked.is_empty() {
             answer(m, mini, 0, false, "end");
         }
@@ -901,11 +911,11 @@ fn surge_with_a_state(r: &mut Rig) -> (u64, u32, PluginPlace, Arc<[u8]>) {
 
 /// Another sound is tried in place of the track's own (「入れかえる」), loaded.
 fn try_on(r: &mut Rig, track: u32) {
-    r.cmd(Command::OpenShelf {
+    r.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::Replace { track },
-    });
+    }));
     let sound = Some(plugin(SURGE_LV2));
-    let effects = r.cmd(Command::ShelfSelectSound { sound });
+    let effects = r.cmd(Command::Shelf(ShelfCommand::ShelfSelectSound { sound }));
     r.loaded(&effects);
 }
 
@@ -978,7 +988,7 @@ fn a_tracks_plugin_that_does_not_load_under_a_trial_sounds_as_the_sine_wave_afte
         "the engine would take it for the tried one"
     );
 
-    let ops = engine_ops(&r.cmd(Command::ShelfCancel));
+    let ops = engine_ops(&r.cmd(Command::Shelf(ShelfCommand::ShelfCancel)));
     let end = EngineOp::EndTrial { seat, keep: false };
     let end = ops
         .iter()
@@ -1083,9 +1093,9 @@ fn state_in_song(r: &Rig, track: u32) -> Option<Arc<[u8]>> {
 
 /// Surge XT is tried on the shelf, and its level is turned in its window. Returns its ticket.
 fn tried_and_turned(r: &mut Rig, mode: ShelfMode) -> u64 {
-    r.cmd(Command::OpenShelf { mode });
+    r.cmd(Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let sound = Some(plugin(SURGE_VST3));
-    let effects = r.cmd(Command::ShelfSelectSound { sound });
+    let effects = r.cmd(Command::Shelf(ShelfCommand::ShelfSelectSound { sound }));
     let surge = r.loaded(&effects);
     r.settle();
     let turned = r.host.turn(surge, LEVEL, 0.9);
@@ -1102,7 +1112,7 @@ fn the_step_of_confirm_holds_what_was_changed_in_the_tried_plugin() {
     let before = track_ids(&r);
     let surge = tried_and_turned(&mut r, ShelfMode::NewTrack);
     let steps = r.undo_count();
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     r.settle();
     assert_eq!(r.undo_count(), steps + 1, "one step");
     let new = new_track(&r, &before);
@@ -1123,7 +1133,7 @@ fn the_step_of_confirm_holds_what_was_changed_in_the_tried_plugin() {
     let track = r.m.view().song.tracks[0].id;
     tried_and_turned(&mut r, ShelfMode::Replace { track });
     let steps = r.undo_count();
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     r.settle();
     assert_eq!(r.undo_count(), steps + 1, "one step");
     assert_eq!(state_in_song(&r, track), Some(turned.clone()));
@@ -1146,7 +1156,7 @@ fn with_no_answer_or_a_step_before_it_the_step_of_confirm_stays_as_it_was() {
     let surge = tried_and_turned(&mut r, ShelfMode::NewTrack);
     r.host.dead.insert(surge);
     let steps = r.undo_count();
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     r.settle();
     assert_eq!(r.undo_count(), steps + 1);
     let new = new_track(&r, &before);
@@ -1158,7 +1168,7 @@ fn with_no_answer_or_a_step_before_it_the_step_of_confirm_stays_as_it_was() {
     let before = track_ids(&r);
     let surge = tried_and_turned(&mut r, ShelfMode::NewTrack);
     let steps = r.undo_count();
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     let new = new_track(&r, &before);
     let name = "B".to_owned();
     r.cmd(Command::Tracks(TracksCommand::RenameTrack {
@@ -1179,7 +1189,7 @@ fn with_no_answer_or_a_step_before_it_the_step_of_confirm_stays_as_it_was() {
     let mut r = Rig::new();
     let before = track_ids(&r);
     tried_and_turned(&mut r, ShelfMode::NewTrack);
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     let new = new_track(&r, &before);
     r.cmd(Command::Song(SongCommand::Undo));
     r.cmd(Command::Song(SongCommand::Redo));

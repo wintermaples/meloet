@@ -12,10 +12,12 @@ use super::*;
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::KeysCommand;
 use meloet_protocol::MixerCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
 use meloet_protocol::TracksCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn keyboard() -> Keyboard {
     Keyboard {
@@ -78,14 +80,30 @@ fn rev_goes_up_by_one_per_patch_and_nothing_goes_out_when_nothing_changed() {
     let before = core.snapshot();
     assert_eq!(before.rev, 1);
 
-    let toggle = Command::ToggleBand {
+    let toggle = Command::Workspace(WorkspaceCommand::ToggleBand {
         band: Band::PianoRoll,
-    };
+    });
     assert_eq!(core.send(toggle.clone()), 2);
-    assert_eq!(core.send(Command::SetScale { percent: 100 }), 2);
-    assert_eq!(core.send(Command::SetScale { percent: 110 }), 2);
-    assert_eq!(core.send(Command::SettingsApply), 2);
-    assert_eq!(core.send(Command::DismissHint), 2);
+    assert_eq!(
+        core.send(Command::Workspace(WorkspaceCommand::SetScale {
+            percent: 100
+        })),
+        2
+    );
+    assert_eq!(
+        core.send(Command::Workspace(WorkspaceCommand::SetScale {
+            percent: 110
+        })),
+        2
+    );
+    assert_eq!(
+        core.send(Command::Workspace(WorkspaceCommand::SettingsApply)),
+        2
+    );
+    assert_eq!(
+        core.send(Command::Workspace(WorkspaceCommand::DismissHint)),
+        2
+    );
     assert_eq!(core.send(toggle), 3);
     assert_eq!(core.input(Input::KeyboardAdded(keyboard())), 4);
 
@@ -106,8 +124,10 @@ fn a_sink_whose_receiver_is_gone_is_dropped() {
     let (messages, telemetry) = subscribe(&core);
     drop((messages, telemetry));
     let (messages, _telemetry) = subscribe(&core);
-    core.send(Command::GoArrange);
-    core.send(Command::ToggleBand { band: Band::Mixer });
+    core.send(Command::Workspace(WorkspaceCommand::GoArrange));
+    core.send(Command::Workspace(WorkspaceCommand::ToggleBand {
+        band: Band::Mixer,
+    }));
     assert_eq!(patches(&messages).len(), 1);
 }
 
@@ -125,7 +145,7 @@ fn subscribing_while_the_state_changes_misses_nothing() {
                     } else {
                         Band::Params
                     };
-                    core.send(Command::ToggleBand { band });
+                    core.send(Command::Workspace(WorkspaceCommand::ToggleBand { band }));
                 }
             })
         };
@@ -182,8 +202,10 @@ fn the_chosen_output_is_saved_and_read_at_the_next_start() {
     let core = Core::start(options.clone());
     core.input(Input::KeyboardAdded(keyboard()));
     core.input(Input::Devices(picture));
-    core.send(Command::SetScale { percent: 125 });
-    core.send(Command::ChooserConfirm);
+    core.send(Command::Workspace(WorkspaceCommand::SetScale {
+        percent: 125,
+    }));
+    core.send(Command::Workspace(WorkspaceCommand::ChooserConfirm));
     let state = core.snapshot().state;
     assert_eq!(
         state.outputs.chosen.as_deref(),
@@ -222,14 +244,16 @@ fn a_remembered_scale_that_does_not_fit_the_screen_is_lowered_and_saved() {
         ..CoreOptions::offline()
     };
     let core = Core::start(options.clone());
-    core.send(Command::SetScale { percent: 125 });
+    core.send(Command::Workspace(WorkspaceCommand::SetScale {
+        percent: 125,
+    }));
     core.stop();
 
     let core = Core::start(options);
     assert_eq!(core.snapshot().state.workspace.scale, 125);
     core.set_screen_space(1200.0, 700.0);
     // `set_screen_space` does not wait; a command that changes nothing does.
-    core.send(Command::DismissHint);
+    core.send(Command::Workspace(WorkspaceCommand::DismissHint));
     let state = core.snapshot().state;
     assert_eq!(state.workspace.scale, 100);
     assert_eq!(state.workspace.unfit_scales, [125]);
@@ -251,9 +275,9 @@ fn the_chosen_theme_is_kept_and_read_at_the_next_start() {
     };
     let core = Core::start(options.clone());
     assert_eq!(core.snapshot().state.workspace.theme, Theme::Dark);
-    core.send(Command::SetTheme {
+    core.send(Command::Workspace(WorkspaceCommand::SetTheme {
         theme: Theme::PinkLight,
-    });
+    }));
     let state = core.snapshot().state;
     assert_eq!(state.workspace.theme, Theme::PinkLight);
     assert_eq!(state.song.undo_count, 0, "not a step");
@@ -1167,19 +1191,19 @@ fn keys_sound_on_the_selected_track_and_on_what_the_shelf_auditions_without_a_st
     assert_eq!(rig.sounding(), [0], "the first track of a new song");
 
     // A row of the shelf: the audition track, then the new track's seat.
-    rig.send(Command::OpenShelf {
+    rig.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    rig.send(Command::ShelfSelect {
+    }));
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::Sine),
-    });
+    }));
     assert_eq!(rig.sounding(), [AUDITION_SEAT]);
-    rig.send(Command::ShelfCancel);
+    rig.send(Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(rig.sounding(), [0]);
-    rig.send(Command::ShelfSelect {
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::Sine),
-    });
-    rig.send(Command::ShelfConfirm);
+    }));
+    rig.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(rig.model.track_seats(), [Some(0), Some(1)]);
     assert_eq!(rig.sounding(), [1], "the new track is selected");
 
@@ -1189,14 +1213,14 @@ fn keys_sound_on_the_selected_track_and_on_what_the_shelf_auditions_without_a_st
     }));
     assert_eq!(rig.sounding(), [0]);
     // Trying another instrument on track 2: the keys go there, and come back.
-    rig.send(Command::OpenShelf {
+    rig.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::Replace { track: 4 },
-    });
-    rig.send(Command::ShelfSelect {
+    }));
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::Sine),
-    });
+    }));
     assert_eq!(rig.sounding(), [1]);
-    rig.send(Command::Back);
+    rig.send(Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(rig.sounding(), [0]);
 
     // The selected track goes: the one left is played. With no track, nothing sounds.
@@ -1441,12 +1465,12 @@ fn seats_are_silent_until_their_samples_are_read_and_samples_nothing_needs_are_l
     assert_eq!(rig.in_memory(), [B::GrandPiano]);
 
     // A row of the shelf: silent on the audition seat, then sounding.
-    rig.send(Command::OpenShelf {
+    rig.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    rig.send(Command::ShelfSelect {
+    }));
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::Strings),
-    });
+    }));
     assert_eq!(
         rig.seats.model.view().shelf.loading(),
         Some(InstrumentKind::Strings)
@@ -1457,23 +1481,25 @@ fn seats_are_silent_until_their_samples_are_read_and_samples_nothing_needs_are_l
     assert_eq!(rig.seats.sounding(), [AUDITION_SEAT]);
 
     // The next row; the strings stay as the row before, and go with the row after that.
-    rig.send(Command::ShelfSelect {
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::Organ),
-    });
+    }));
     assert_eq!(rig.read_one(), B::Organ);
     assert_eq!(rig.in_memory(), [B::GrandPiano, B::Strings, B::Organ]);
-    rig.send(Command::ShelfSelect {
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::SynthLead),
-    });
+    }));
     assert_eq!(rig.in_memory(), [B::GrandPiano, B::Organ]);
     assert_eq!(rig.seats.sounding(), [AUDITION_SEAT], "a computed one");
     // Entered as a track; the shelf closes: only what the song sounds with stays.
-    rig.send(Command::ShelfSelect {
+    rig.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::Organ),
-    });
-    rig.send(Command::ShelfConfirm);
+    }));
+    rig.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(rig.seats.sounding(), [1]);
-    rig.send(Command::ToggleBand { band: Band::Shelf });
+    rig.send(Command::Workspace(WorkspaceCommand::ToggleBand {
+        band: Band::Shelf,
+    }));
     assert_eq!(rig.in_memory(), [B::GrandPiano, B::Organ]);
     rig.send(Command::Song(SongCommand::Undo));
     assert_eq!(rig.in_memory(), [B::GrandPiano]);
@@ -1529,12 +1555,12 @@ fn the_core_reads_the_sounds_off_its_thread_and_says_when_a_row_is_ready() {
     assert!(shelf.available.contains(&InstrumentKind::StudioKit));
     assert_eq!(shelf.available.len(), 7);
 
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelect {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::GrandPiano),
-    });
+    }));
     let until = Instant::now() + Duration::from_secs(10);
     while core.snapshot().state.shelf.loading().is_some() {
         assert!(Instant::now() < until, "the piano was never read");
@@ -1546,9 +1572,9 @@ fn the_core_reads_the_sounds_off_its_thread_and_says_when_a_row_is_ready() {
     );
 
     // Samples that do not read: the row is put away and the instrument leaves the shelf.
-    core.send(Command::ShelfSelect {
+    core.send(Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(InstrumentKind::StudioKit),
-    });
+    }));
     while core.snapshot().state.shelf.available.len() == 7 {
         assert!(Instant::now() < until, "the kit never left the shelf");
         std::thread::sleep(Duration::from_millis(5));

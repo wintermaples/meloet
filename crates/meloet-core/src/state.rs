@@ -1069,7 +1069,7 @@ pub struct Model {
     /// Counts the drops with audio files; `Event::FileDrop::drop`.
     drop_serial: u32,
     /// Audio files that were let go of over the window and wait for the screen to say where
-    /// that is in the song (`Command::DropAudio`).
+    /// that is in the song (`AudioCommand::DropAudio`).
     pending_drop: Option<PendingDrop>,
     /// `ArrangeView::tall_track`, with the serial of the song the track is in.
     tall_track: Option<(u32, u32)>,
@@ -2063,7 +2063,7 @@ impl Model {
         }
     }
 
-    /// `Command::RetakeLine`: the range and the place from the list, the list's
+    /// `AudioCommand::RetakeLine`: the range and the place from the list, the list's
     /// track selected, then play or record as the buttons do. A song that moves stops first
     /// when it is to record, so that the recording starts where the list says.
     fn retake_line(&mut self, line: u32, record: bool, can_play: bool, effects: &mut Vec<Effect>) {

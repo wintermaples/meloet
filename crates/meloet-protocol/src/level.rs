@@ -5,7 +5,7 @@
 //! straight in dB; before the first and after the last it keeps their values; a clip
 //! without points has no line. It moves with the clip and is the clip's, not a take's.
 //!
-//! 「大きさをそろえる」 (`Command::EvenLevel`) measures the sung words of the clip and
+//! 「大きさをそろえる」 (`AudioCommand::EvenLevel`) measures the sung words of the clip and
 //! writes a line that brings each toward the middle (or a target), or writes the same into
 //! the volume lane of the clip's track, measured against the accompaniment. While it
 //! measures, `SelectedClip::leveling` says so.
@@ -82,7 +82,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StatusMessage, StepName};
+    use crate::{AudioCommand, Command, StatusMessage, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -146,32 +146,32 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::AddLevelPoint {
+            Command::Audio(AudioCommand::AddLevelPoint {
                 clip: 31,
                 tick: 960,
                 db: 2.5,
-            },
+            }),
             json!({"type": "addLevelPoint", "clip": 31, "tick": 960, "db": 2.5}),
         );
         both_ways(
-            Command::MoveLevelPoint {
+            Command::Audio(AudioCommand::MoveLevelPoint {
                 clip: 31,
                 from: 960,
                 tick: 1_200,
                 db: -3.0,
-            },
+            }),
             json!({"type": "moveLevelPoint", "clip": 31, "from": 960, "tick": 1200, "db": -3.0}),
         );
         both_ways(
-            Command::DeleteLevelPoint { clip: 31, tick: 0 },
+            Command::Audio(AudioCommand::DeleteLevelPoint { clip: 31, tick: 0 }),
             json!({"type": "deleteLevelPoint", "clip": 31, "tick": 0}),
         );
         both_ways(
-            Command::ClearLevel { clip: 31 },
+            Command::Audio(AudioCommand::ClearLevel { clip: 31 }),
             json!({"type": "clearLevel", "clip": 31}),
         );
         both_ways(
-            Command::EvenLevel {
+            Command::Audio(AudioCommand::EvenLevel {
                 clip: 31,
                 ask: EvenLevelAsk {
                     strength: 60,
@@ -179,12 +179,12 @@ mod tests {
                     target_db: None,
                     into: LevelInto::Clip,
                 },
-            },
+            }),
             json!({"type": "evenLevel", "clip": 31, "ask":
                 {"strength": 60, "mostDb": 6.0, "targetDb": null, "into": "clip"}}),
         );
         both_ways(
-            Command::EvenLevel {
+            Command::Audio(AudioCommand::EvenLevel {
                 clip: 4,
                 ask: EvenLevelAsk {
                     strength: 100,
@@ -192,7 +192,7 @@ mod tests {
                     target_db: Some(3.0),
                     into: LevelInto::TrackVolume,
                 },
-            },
+            }),
             json!({"type": "evenLevel", "clip": 4, "ask":
                 {"strength": 100, "mostDb": 12.0, "targetDb": 3.0, "into": "trackVolume"}}),
         );

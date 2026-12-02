@@ -25,9 +25,11 @@ use meloet_protocol::AutomationCommand;
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::MixerCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
 use meloet_protocol::TracksCommand;
+use meloet_protocol::WorkspaceCommand;
 use plughost::wait_for;
 use x11::X;
 
@@ -130,17 +132,19 @@ impl Core {
     /// A new track with the plugin of `key`, loaded. Returns the track's id.
     fn plugin_track(&self, key: &str) -> u32 {
         let sound = SoundRef::Plugin { key: key.into() };
-        self.send(Command::OpenShelf {
+        self.send(Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        });
-        self.send(Command::ShelfSelectSound {
+        }));
+        self.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sound.clone()),
-        });
+        }));
         state_when(self, "the plugin is read", |s| {
             s.shelf.selected_sound == Some(sound.clone()) && s.shelf.loading_sound.is_none()
         });
-        self.send(Command::ShelfConfirm);
-        self.send(Command::ToggleBand { band: Band::Shelf });
+        self.send(Command::Shelf(ShelfCommand::ShelfConfirm));
+        self.send(Command::Workspace(WorkspaceCommand::ToggleBand {
+            band: Band::Shelf,
+        }));
         let state = self.snapshot().state;
         let at = state.song.tracks.len() - 1;
         assert_eq!(plugin_of(&state, at), Some(PluginState::Ready));
@@ -517,15 +521,15 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
 
     // One whose window meloet does not open: the panel comes instead, and it is said.
     let strip = StripRef::Track { id: slow_track };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 0 },
-    });
-    core.send(Command::ShelfChooseEffect {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfChooseEffect {
         effect: Some(meloet_protocol::EffectRef::Plugin {
             key: fake_key("notyet"),
         }),
-    });
-    core.send(Command::ShelfConfirm);
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let insert = InsertRef { strip, slot: 0 };
     let not_yet = PluginSlotRef::Insert { insert };
     state_when(&core, "the effect is read", |s| {
@@ -923,15 +927,15 @@ impl Core {
 fn lanes_move_the_plugins(core: &Core, seen: &Seen, keys: [&str; 2], params: [&'static str; 2]) {
     let track = core.plugin_track(keys[0]);
     let strip = StripRef::Track { id: track };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 0 },
-    });
-    core.send(Command::ShelfChooseEffect {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfChooseEffect {
         effect: Some(EffectRef::Plugin {
             key: keys[1].into(),
         }),
-    });
-    core.send(Command::ShelfConfirm);
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let ready = |s: &AppState| {
         let slot = s.song.tracks.last().and_then(|t| t.slots[0].as_ref());
         slot.is_some_and(|slot| match &slot.effect {

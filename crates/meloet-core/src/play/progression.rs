@@ -1,5 +1,5 @@
 //! 「並べる」 of 「進行から並べる ▾」: notes of different starts written as one
-//! step (`Command::AddNotesAt`).
+//! step (`NotesCommand::AddNotesAt`).
 
 use std::collections::BTreeSet;
 

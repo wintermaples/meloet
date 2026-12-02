@@ -15,11 +15,11 @@ where
 #[test]
 fn the_switch_and_the_arrows() {
     both_ways(
-        Command::SetStepInput { on: true },
+        Command::Notes(NotesCommand::SetStepInput { on: true }),
         json!({"type": "setStepInput", "on": true}),
     );
     both_ways(
-        Command::StepPlayLine { forward: false },
+        Command::Notes(NotesCommand::StepPlayLine { forward: false }),
         json!({"type": "stepPlayLine", "forward": false}),
     );
 }

@@ -18,6 +18,7 @@ use super::*;
 use crate::plugins::hosts::{ProcessInfo, wait};
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TracksCommand;
 use plughost::wait_for;
@@ -130,29 +131,29 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
 
     // A new track with the fake sine: read first, then tried, then the track's own.
     let sine = SoundRef::Plugin { key: SINE.into() };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(sine.clone()),
-    });
+    }));
     state_when(&core, "the sine is read", |s| {
         s.shelf.selected_sound == Some(sine.clone()) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let state = core.snapshot().state;
     assert_eq!(state.song.tracks[1].name, "Fake Sine");
     assert_eq!(plugin_of(&state, 1), Some(PluginState::Ready));
 
     // The effect on the master.
     let strip = StripRef::Master;
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 3 },
-    });
-    core.send(Command::ShelfChooseEffect {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfChooseEffect {
         effect: Some(EffectRef::Plugin { key: PASS.into() }),
-    });
-    core.send(Command::ShelfConfirm);
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     state_when(&core, "the effect is read", |s| {
         master_plugin(s) == Some(PluginState::Ready)
     });
@@ -384,16 +385,16 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
         key: row.key.clone(),
     };
 
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(surge.clone()),
-    });
+    }));
     state_when(&core, "Surge XT is read", |s| {
         s.shelf.selected_sound == Some(surge.clone()) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let state = core.snapshot().state;
     assert_eq!(state.song.tracks[1].name, "Surge XT");
     assert_eq!(plugin_of(&state, 1), Some(PluginState::Ready));
@@ -490,25 +491,25 @@ fn a_duplicated_track_starts_its_plugins_from_the_ones_that_sound() {
     let core = Core::start(options(&root));
     state_when(&core, "the scan", |s| s.library.plugins.len() == 2);
     let sine = SoundRef::Plugin { key: SINE.into() };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(sine.clone()),
-    });
+    }));
     state_when(&core, "the sine is read", |s| {
         s.shelf.selected_sound == Some(sine.clone()) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let track = core.snapshot().state.song.tracks[1].id;
     let strip = StripRef::Track { id: track };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 0 },
-    });
-    core.send(Command::ShelfChooseEffect {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfChooseEffect {
         effect: Some(EffectRef::Plugin { key: PASS.into() }),
-    });
-    core.send(Command::ShelfConfirm);
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let slot_state = |s: &AppState, track: usize| match &s.song.tracks.get(track)?.slots[0] {
         Some(insert) => match &insert.effect {
             InsertEffectView::Plugin(p) => Some(p.state),
@@ -593,16 +594,16 @@ fn surge_xt_a_duplicated_track_sounds_the_same() {
     let surge = SoundRef::Plugin {
         key: row.key.clone(),
     };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(surge.clone()),
-    });
+    }));
     state_when(&core, "Surge XT is read", |s| {
         s.shelf.selected_sound == Some(surge.clone()) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let track = core.snapshot().state.song.tracks[1].id;
     let first = core.hear(1);
     eprintln!("as it starts: {first:?}");

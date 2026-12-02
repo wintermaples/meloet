@@ -3,8 +3,9 @@
 use meloet_model::song::{Clip, ClipTake, ClipTakes, Track};
 use meloet_model::{AudioId, AudioShape, AudioSource, AudioTake, TrackColor, TrackKind};
 use meloet_protocol::{
-    Band, ClipView, Command, HistoryRow, IndexRange, ScaleMode, SongCommand, StatusMessage,
-    StepName, StepWhat, TracksCommand, TransportCommand,
+    ArrangeCommand, Band, ClipView, Command, HistoryRow, IndexRange, NotesCommand, ScaleMode,
+    SongCommand, StatusMessage, StepName, StepWhat, TracksCommand, TransportCommand,
+    WorkspaceCommand,
 };
 
 use super::tests::{cmd, ready, record_once, started, status};
@@ -34,22 +35,28 @@ fn open_bands(m: &Model) -> Vec<Band> {
 }
 
 fn create(m: &mut Model, track: u32, tick: u64) {
-    cmd(m, Command::CreateClip { track, tick });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::CreateClip { track, tick }),
+    );
 }
 
 /// A note at `start` in the clip, through the write tool.
 fn write(m: &mut Model, clip: u32, start: u64, key: u8) {
-    cmd(m, Command::SelectClip { clip: Some(clip) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(clip) }),
+    );
     let take = m.view().piano_roll.take;
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take,
             start,
             length: Q,
             key,
             velocity: 100,
-        },
+        }),
     );
 }
 
@@ -125,10 +132,10 @@ fn a_clip_name_is_one_step_on_keys_and_vocal_clips() {
     let take = c.take_id;
     cmd(
         m,
-        Command::RenameClip {
+        Command::Arrange(ArrangeCommand::RenameClip {
             clip: c.id,
             name: "  サビ ".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
     let now = clips_of(m, 0)[0].clone();
@@ -145,18 +152,18 @@ fn a_clip_name_is_one_step_on_keys_and_vocal_clips() {
     for same in ["", "  ", "サビ"] {
         cmd(
             m,
-            Command::RenameClip {
+            Command::Arrange(ArrangeCommand::RenameClip {
                 clip: c.id,
                 name: same.into(),
-            },
+            }),
         );
     }
     cmd(
         m,
-        Command::RenameClip {
+        Command::Arrange(ArrangeCommand::RenameClip {
             clip: 999,
             name: "x".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
     cmd(m, Command::Song(SongCommand::Undo));
@@ -167,10 +174,10 @@ fn a_clip_name_is_one_step_on_keys_and_vocal_clips() {
     three_tracks(m);
     cmd(
         m,
-        Command::RenameClip {
+        Command::Arrange(ArrangeCommand::RenameClip {
             clip: 31,
             name: "Aメロ".into(),
-        },
+        }),
     );
     assert_eq!(clips_of(m, 2)[0].name, "Aメロ");
     assert_eq!(last_row(m).name, StepName::RenameClip);
@@ -187,10 +194,10 @@ fn a_cut_at_a_place_selects_the_right_half() {
     );
     cmd(
         m,
-        Command::SplitClipAt {
+        Command::Arrange(ArrangeCommand::SplitClipAt {
             clip: c.id,
             tick: Q,
-        },
+        }),
     );
     let now = clips_of(m, 0);
     assert_eq!(now.len(), 2);
@@ -210,24 +217,24 @@ fn a_cut_at_a_place_selects_the_right_half() {
     // Not inside the clip (an edge is not inside): nothing.
     cmd(
         m,
-        Command::SplitClipAt {
+        Command::Arrange(ArrangeCommand::SplitClipAt {
             clip: c.id,
             tick: Q,
-        },
+        }),
     );
     cmd(
         m,
-        Command::SplitClipAt {
+        Command::Arrange(ArrangeCommand::SplitClipAt {
             clip: c.id,
             tick: 5 * BAR,
-        },
+        }),
     );
     cmd(
         m,
-        Command::SplitClipAt {
+        Command::Arrange(ArrangeCommand::SplitClipAt {
             clip: 999,
             tick: 10,
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
     cmd(m, Command::Song(SongCommand::Undo));
@@ -246,13 +253,16 @@ fn joined_clips_become_the_first_one_selected_and_undo_brings_them_back() {
     let before = clips_of(m, 0);
     cmd(
         m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![a, b],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     let n = steps(m);
-    cmd(m, Command::JoinClips { clips: vec![a, b] });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] }),
+    );
     assert_eq!(steps(m), n + 1);
     let now = clips_of(m, 0);
     assert_eq!(now.len(), 1);
@@ -298,15 +308,15 @@ fn joining_does_nothing_with_one_clip_other_tracks_vocal_clips_or_a_clip_between
         vec![31, 32],
         vec![a, 999],
     ] {
-        cmd(m, Command::JoinClips { clips });
+        cmd(m, Command::Arrange(ArrangeCommand::JoinClips { clips }));
     }
     assert_eq!(steps(m), n);
     assert_eq!(clips_of(m, 0).len(), 3);
     cmd(
         m,
-        Command::JoinClips {
+        Command::Arrange(ArrangeCommand::JoinClips {
             clips: vec![b, between, a],
-        },
+        }),
     );
     assert_eq!(steps(m), n + 1);
     assert_eq!(clips_of(m, 0).len(), 1);
@@ -376,23 +386,23 @@ fn nothing_of_the_clips_changes_while_recording() {
     started(m);
     let n = steps(m);
     for command in [
-        Command::RenameClip {
+        Command::Arrange(ArrangeCommand::RenameClip {
             clip: a,
             name: "x".into(),
-        },
-        Command::SplitClipAt { clip: a, tick: Q },
-        Command::JoinClips { clips: vec![a, b] },
-        Command::CreateClip {
+        }),
+        Command::Arrange(ArrangeCommand::SplitClipAt { clip: a, tick: Q }),
+        Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] }),
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: 1,
             tick: 4 * BAR,
-        },
-        Command::AddNotes {
+        }),
+        Command::Notes(NotesCommand::AddNotes {
             take: None,
             start: 0,
             length: Q,
             keys: vec![60],
             velocity: 100,
-        },
+        }),
     ] {
         cmd(m, command);
     }
@@ -407,23 +417,23 @@ fn the_chord_stamp_is_one_step_and_keeps_keys_outside_the_locked_scale() {
     let c = clips_of(m, 0)[0].clone();
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 0,
             mode: ScaleMode::Major,
             lock: true,
             highlight: true,
-        },
+        }),
     );
     // 63 is outside C major; 200 is no key; 60 twice is one note.
     cmd(
         m,
-        Command::AddNotes {
+        Command::Notes(NotesCommand::AddNotes {
             take: Some(c.take_id),
             start: Q,
             length: Q,
             keys: vec![67, 63, 60, 200, 60],
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(steps(m), 2);
     assert!(!matches!(status(m), Some(StatusMessage::OutOfScale { .. })));
@@ -447,13 +457,13 @@ fn the_chord_stamp_is_one_step_and_keeps_keys_outside_the_locked_scale() {
     for (take, keys) in [(Some(c.take_id), vec![60]), (Some(now.take_id), vec![128])] {
         cmd(
             m,
-            Command::AddNotes {
+            Command::Notes(NotesCommand::AddNotes {
                 take,
                 start: 2 * Q,
                 length: Q,
                 keys,
                 velocity: 100,
-            },
+            }),
         );
     }
     assert_eq!(steps(m), 2);
@@ -461,13 +471,13 @@ fn the_chord_stamp_is_one_step_and_keeps_keys_outside_the_locked_scale() {
     // Past the clip it grows by bars, as one step.
     cmd(
         m,
-        Command::AddNotes {
+        Command::Notes(NotesCommand::AddNotes {
             take: Some(now.take_id),
             start: 4 * BAR + Q,
             length: Q,
             keys: vec![60, 64],
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(steps(m), 3);
     assert_eq!(clips_of(m, 0)[0].end, 5 * BAR);
@@ -482,13 +492,13 @@ fn the_chord_stamp_with_no_clip_shown_makes_one() {
     let m = &mut ready();
     cmd(
         m,
-        Command::AddNotes {
+        Command::Notes(NotesCommand::AddNotes {
             take: None,
             start: 2 * BAR,
             length: Q,
             keys: vec![64, 60],
             velocity: 0,
-        },
+        }),
     );
     assert_eq!(steps(m), 1);
     let c = clips_of(m, 0)[0].clone();
@@ -506,7 +516,7 @@ fn the_chord_stamp_with_no_clip_shown_makes_one() {
 }
 
 fn open_roll(m: &mut Model, track: u32) {
-    cmd(m, Command::OpenPianoRoll { track });
+    cmd(m, Command::Arrange(ArrangeCommand::OpenPianoRoll { track }));
 }
 
 #[test]
@@ -517,9 +527,9 @@ fn open_in_the_piano_roll_shows_the_clip_under_the_play_line_or_none() {
     let a = clips_of(m, 0)[0].id;
     cmd(
         m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     assert!(!open_bands(m).contains(&Band::PianoRoll));
     cmd(
@@ -568,7 +578,10 @@ fn open_in_the_piano_roll_shows_the_clip_under_the_play_line_or_none() {
 fn open_in_the_piano_roll_does_nothing_on_a_vocal_track_or_no_track() {
     let m = &mut ready();
     three_tracks(m);
-    cmd(m, Command::SelectClip { clip: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     let before = m.view();
     assert!(!open_bands(m).contains(&Band::PianoRoll));
     open_roll(m, 3);
@@ -615,7 +628,10 @@ fn a_click_on_a_vocal_clip_selects_its_track_as_its_head_does() {
         })
     };
     cmd(m, select(2));
-    cmd(m, Command::SelectClip { clip: Some(31) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(31) }),
+    );
     let song = m.play().song();
     assert_eq!(song.session.play_target, Some(TrackId(3)));
     assert_eq!(song.keys_target(), Some(TrackId(2)), "the keys stay");
@@ -625,10 +641,10 @@ fn a_click_on_a_vocal_clip_selects_its_track_as_its_head_does() {
     cmd(m, select(1));
     cmd(
         m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![32],
             mode: SelectMode::Add,
-        },
+        }),
     );
     let song = m.play().song();
     assert_eq!(song.session.play_target, Some(TrackId(3)));

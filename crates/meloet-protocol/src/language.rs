@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 /// 「ことば / Language」. The screen takes it from `HelloReply::language` before its first
 /// paint and keeps it until the page is loaded again: when `WorkspaceView::language` comes
-/// to differ from the one of the greeting (`Command::SetLanguage`), the screen loads itself
-/// again ("つなぎ直す"). Japanese is the source text; English follows it.
+/// to differ from the one of the greeting (`WorkspaceCommand::SetLanguage`), the screen loads
+/// itself again ("つなぎ直す"). Japanese is the source text; English follows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

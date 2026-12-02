@@ -39,9 +39,9 @@ fn the_theme_names_are_those_of_the_screen() {
 #[test]
 fn the_new_command() {
     both_ways(
-        Command::SetTheme {
+        Command::Workspace(WorkspaceCommand::SetTheme {
             theme: Theme::PinkLight,
-        },
+        }),
         json!({"type": "setTheme", "theme": "pinkLight"}),
     );
     assert!(

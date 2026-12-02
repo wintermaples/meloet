@@ -96,55 +96,55 @@ fn vocal_command_json_shape() {
             json!({"type": "toggleMonitor", "track": 6}),
         ),
         (
-            Command::SettingsSelectInput {
+            Command::Workspace(WorkspaceCommand::SettingsSelectInput {
                 input: Some("alsa_input.usb-mic".to_owned()),
-            },
+            }),
             json!({"type": "settingsSelectInput", "input": "alsa_input.usb-mic"}),
         ),
         (
-            Command::SettingsSelectInput { input: None },
+            Command::Workspace(WorkspaceCommand::SettingsSelectInput { input: None }),
             json!({"type": "settingsSelectInput", "input": null}),
         ),
         (
-            Command::SettingsSetBuffer { frames: 128 },
+            Command::Workspace(WorkspaceCommand::SettingsSetBuffer { frames: 128 }),
             json!({"type": "settingsSetBuffer", "frames": 128}),
         ),
         (
-            Command::SettingsSetSampleRate { hz: 48_000 },
+            Command::Workspace(WorkspaceCommand::SettingsSetSampleRate { hz: 48_000 }),
             json!({"type": "settingsSetSampleRate", "hz": 48_000}),
         ),
         (
-            Command::SettingsSetRecordFormat {
+            Command::Workspace(WorkspaceCommand::SettingsSetRecordFormat {
                 format: RecordFormat::Bits32,
-            },
+            }),
             json!({"type": "settingsSetRecordFormat", "format": "bits32"}),
         ),
         (
-            Command::SettingsSetManualLatency { ms: Some(12.5) },
+            Command::Workspace(WorkspaceCommand::SettingsSetManualLatency { ms: Some(12.5) }),
             json!({"type": "settingsSetManualLatency", "ms": 12.5}),
         ),
         (
-            Command::SettingsSetManualLatency { ms: None },
+            Command::Workspace(WorkspaceCommand::SettingsSetManualLatency { ms: None }),
             json!({"type": "settingsSetManualLatency", "ms": null}),
         ),
         (
-            Command::OpenLatencyMeasure,
+            Command::Workspace(WorkspaceCommand::OpenLatencyMeasure),
             json!({"type": "openLatencyMeasure"}),
         ),
         (
-            Command::StartLatencyMeasure,
+            Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
             json!({"type": "startLatencyMeasure"}),
         ),
         (
-            Command::StopLatencyMeasure,
+            Command::Workspace(WorkspaceCommand::StopLatencyMeasure),
             json!({"type": "stopLatencyMeasure"}),
         ),
         (
-            Command::UseMeasuredLatency,
+            Command::Workspace(WorkspaceCommand::UseMeasuredLatency),
             json!({"type": "useMeasuredLatency"}),
         ),
         (
-            Command::CloseLatencyMeasure,
+            Command::Workspace(WorkspaceCommand::CloseLatencyMeasure),
             json!({"type": "closeLatencyMeasure"}),
         ),
     ] {

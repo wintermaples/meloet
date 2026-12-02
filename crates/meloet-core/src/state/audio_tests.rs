@@ -4,7 +4,10 @@
 use meloet_protocol::{DropMode, Event};
 
 use super::*;
+use meloet_protocol::ArrangeCommand;
+use meloet_protocol::AudioCommand;
 use meloet_protocol::TracksCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -75,11 +78,13 @@ fn audio_files_held_over_the_window_say_where_the_pointer_is() {
     assert_eq!(m.sf2_batch.as_ref().map(|b| b.skipped), Some(1));
 
     // An answer to another drop is not this one's.
-    let answer = |drop| Command::DropAudio {
-        drop,
-        track: None,
-        tick: 0,
-        mode: DropMode::InRow,
+    let answer = |drop| {
+        Command::Audio(AudioCommand::DropAudio {
+            drop,
+            track: None,
+            tick: 0,
+            mode: DropMode::InRow,
+        })
     };
     cmd(&mut m, answer(7));
     assert!(m.pending_drop.is_some());
@@ -114,7 +119,7 @@ fn files_with_no_audio_and_a_drag_given_up_send_no_place() {
         status(&m),
         Some(StatusMessage::AudioDragging { audio: 1, sf2: 0 })
     );
-    cmd(&mut m, Command::CancelFileDrop);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::CancelFileDrop));
     assert!(m.handle(Input::FilesAt { x: 3, y: 4 }).is_empty());
     assert!(m.handle(Input::FilesDropped(wav.clone())).is_empty());
     assert!(m.pending_drop.is_none());
@@ -134,24 +139,45 @@ fn only_a_vocal_track_gets_the_tall_row() {
     let vocal = m.view().song.tracks[1].id;
     assert_eq!(tall(&m), None);
 
-    cmd(&mut m, Command::SetTallTrack { track: Some(keys) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(keys) }),
+    );
     assert_eq!(tall(&m), None);
-    cmd(&mut m, Command::SetTallTrack { track: Some(99) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(99) }),
+    );
     assert_eq!(tall(&m), None);
-    cmd(&mut m, Command::SetTallTrack { track: Some(vocal) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(vocal) }),
+    );
     assert_eq!(tall(&m), Some(vocal));
     // No step: the song is as it was.
     let undo = m.view().song.undo_count;
     // The same track again, and `None`, put every row back.
-    cmd(&mut m, Command::SetTallTrack { track: Some(vocal) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(vocal) }),
+    );
     assert_eq!(tall(&m), None);
-    cmd(&mut m, Command::SetTallTrack { track: Some(vocal) });
-    cmd(&mut m, Command::SetTallTrack { track: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(vocal) }),
+    );
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: None }),
+    );
     assert_eq!(tall(&m), None);
     assert_eq!(m.view().song.undo_count, undo);
 
     // The track is deleted: no row is tall.
-    cmd(&mut m, Command::SetTallTrack { track: Some(vocal) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SetTallTrack { track: Some(vocal) }),
+    );
     cmd(
         &mut m,
         Command::Tracks(TracksCommand::DeleteTrack { track: vocal }),

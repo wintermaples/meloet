@@ -416,7 +416,9 @@ impl Model {
                     }
                     // Vocal clips are joined once a file is written, which the link does not
                     // wait for: keys clips only.
-                    meloet_protocol::Command::JoinClips { ref clips } => {
+                    meloet_protocol::Command::Arrange(
+                        meloet_protocol::ArrangeCommand::JoinClips { ref clips },
+                    ) => {
                         self.play.join_clips(clips, effects);
                     }
                     _ => {
@@ -962,8 +964,8 @@ mod rule_tests;
 mod tests {
     use meloet_model::Note;
     use meloet_protocol::{
-        AiCommand, AiLinkView, AiPort, Command, MixerCommand, SongCommand, StripRef,
-        TransportCommand,
+        AiCommand, AiLinkView, AiPort, ArrangeCommand, Command, MixerCommand, SongCommand,
+        StripRef, TransportCommand,
     };
 
     use crate::ai::rule::testing::{add_marker, write_track};
@@ -1106,7 +1108,7 @@ mod tests {
         let track = m.ai_song().song.doc.tracks[0].id.0;
         for command in [
             Command::Song(SongCommand::SaveSong),
-            Command::DeleteSelected,
+            Command::Arrange(ArrangeCommand::DeleteSelected),
             Command::Mixer(MixerCommand::SetGain {
                 strip: StripRef::Track { id: track },
                 db: Some(-3.0),

@@ -7,8 +7,9 @@ use std::sync::Arc;
 use meloet_model::freeze::baked_audio_id;
 use meloet_model::{AudioSource, Baked, Song, TrackId};
 use meloet_protocol::{
-    Command, ExportCommand, ExportFormat, ExportRange, ExportRunView, FreezeState, RecordFormat,
-    ShelfMode, SongCommand, StandIn, StandInWhy, StepName, TracksCommand, TransportCommand,
+    ArrangeCommand, Command, ExportCommand, ExportFormat, ExportRange, ExportRunView, FreezeState,
+    RecordFormat, ShelfCommand, ShelfMode, SongCommand, StandIn, StandInWhy, StepName,
+    TracksCommand, TransportCommand,
 };
 
 use crate::audiofiles::keeper::{AudioNews, SourceState};
@@ -59,15 +60,18 @@ fn with_surge() -> (Model, TrackId) {
         Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
     );
     let mode = ShelfMode::NewTrack;
-    cmd(&mut m, Command::OpenShelf { mode });
-    let select = Command::ShelfSelectSound {
+    cmd(&mut m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
+    let select = Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(plugin(SURGE_VST3)),
-    };
+    });
     let ticket = loads(&cmd(&mut m, select))[0].0;
     m.handle(Input::PluginLoaded { ticket });
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let track = m.view().song.tracks[1].id;
-    cmd(&mut m, Command::CreateClip { track, tick: BAR });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track, tick: BAR }),
+    );
     (m, TrackId(track))
 }
 
@@ -283,10 +287,10 @@ fn without_its_plugin_a_track_sounds_from_the_packed_sound_until_its_notes_chang
     // stands in again, as for any song without the plugin.
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: surge.0,
             tick: 8 * BAR,
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 1);
     assert_eq!(freeze_of(&m, 1).state, FreezeState::Off);

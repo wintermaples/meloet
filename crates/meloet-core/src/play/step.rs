@@ -48,7 +48,7 @@ impl Play {
         self.step.on
     }
 
-    /// `Command::SetStepInput`. Not a step; taken only while the song stands still.
+    /// `NotesCommand::SetStepInput`. Not a step; taken only while the song stands still.
     pub fn set_step_input(&mut self, on: bool) {
         if on && (self.is_moving() || self.busy()) {
             return;
@@ -76,7 +76,8 @@ impl Play {
         self.step.chord = None;
     }
 
-    /// `Command::StepPlayLine`: ← and → move the play line to the grid line before or after it.
+    /// `NotesCommand::StepPlayLine`: ← and → move the play line to the grid line before or after
+    /// it.
     pub fn step_play_line(&mut self, forward: bool, effects: &mut Vec<Effect>) {
         if !self.step.on || self.is_moving() {
             return;

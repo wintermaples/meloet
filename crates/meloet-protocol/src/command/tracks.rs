@@ -11,9 +11,6 @@ use crate::{MissingRef, MonitorEffects, StripRef, TemplateFrom, VocalInput};
     rename_all_fields = "camelCase"
 )]
 pub enum TracksCommand {
-    // Tracks are named by `TrackView::id` in every command, never by their number: the
-    // numbers change when tracks are added, deleted or moved, and a command sent just before
-    // that must not land on another track. A command for a track that is gone does nothing.
     /// A click on a track's header. The track becomes the selected one
     /// (`SongView::play_target`): the keys play it, and R records to it. There is no other
     /// "armed" keys track (spec 3, 12-A). Selecting a vocal track turns its ● on

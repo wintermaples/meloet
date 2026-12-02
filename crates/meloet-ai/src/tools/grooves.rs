@@ -5,7 +5,7 @@
 use meloet_core::ai::AiSong;
 use meloet_model::ClipId;
 use meloet_model::groove::{BuiltinGroove, Groove, GrooveChoice, GrooveId};
-use meloet_protocol::Command;
+use meloet_protocol::{Command, NotesCommand};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -136,7 +136,7 @@ impl Tools {
         }
         let had: Vec<GrooveId> = read.song.doc.grooves.stored.iter().map(|g| g.id).collect();
         let d = check!(
-            self.ask_screen(Command::ExtractGroove { clip: a.clip })
+            self.ask_screen(Command::Notes(NotesCommand::ExtractGroove { clip: a.clip }))
                 .await
         );
         let after = check!(self.read().await);
@@ -175,7 +175,9 @@ impl Tools {
                 a.id
             )));
         }
-        Ok(self.screen(Command::DeleteGroove { id: a.id }).await)
+        Ok(self
+            .screen(Command::Notes(NotesCommand::DeleteGroove { id: a.id }))
+            .await)
     }
 
     /// Marks the track whose notes others are pulled toward by quantize_notes with groove
@@ -200,9 +202,9 @@ impl Tools {
         if read.song.doc.groove_parent() == track {
             return Ok(self.no_change().await);
         }
-        let command = Command::SetGrooveParent {
+        let command = Command::Notes(NotesCommand::SetGrooveParent {
             track: track.map(|t| t.0),
-        };
+        });
         Ok(self.screen(command).await)
     }
 }

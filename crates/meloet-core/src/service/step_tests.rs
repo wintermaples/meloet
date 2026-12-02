@@ -3,7 +3,10 @@
 use meloet_protocol::TakeNotes;
 
 use super::*;
+use meloet_protocol::ArrangeCommand;
 use meloet_protocol::KeysCommand;
+use meloet_protocol::NotesCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn step_keys(core: &Receiver<Msg>) -> Vec<(u8, u8, bool)> {
     (core.try_iter())
@@ -70,8 +73,11 @@ fn a_keyboards_keys_are_said_only_while_it_is_on_with_no_output_too() {
 #[test]
 fn the_pc_keyboard_writes_a_chord_through_the_core_thread() {
     let core = Core::start(CoreOptions::offline());
-    core.send(Command::CreateClip { track: 1, tick: 0 });
-    core.send(Command::SetStepInput { on: true });
+    core.send(Command::Arrange(ArrangeCommand::CreateClip {
+        track: 1,
+        tick: 0,
+    }));
+    core.send(Command::Notes(NotesCommand::SetStepInput { on: true }));
     core.send(Command::Keys(KeysCommand::TypedKeys { on: true }));
     assert!(core.snapshot().state.piano_roll.step_input);
     assert!(core.shared.step_input.load(Relaxed));
@@ -84,8 +90,12 @@ fn the_pc_keyboard_writes_a_chord_through_the_core_thread() {
         }));
     }
     // The keys come back to the core thread behind what was sent with them.
-    core.send(Command::SetNoteGlow { on: false });
-    core.send(Command::SetNoteGlow { on: false });
+    core.send(Command::Workspace(WorkspaceCommand::SetNoteGlow {
+        on: false,
+    }));
+    core.send(Command::Workspace(WorkspaceCommand::SetNoteGlow {
+        on: false,
+    }));
     let state = core.snapshot().state;
     assert_eq!(
         state.transport.position,
@@ -96,7 +106,7 @@ fn the_pc_keyboard_writes_a_chord_through_the_core_thread() {
     let notes = TakeNotes::decode(&core.take_notes(take).unwrap()).unwrap();
     let keys: Vec<(u32, u8)> = notes.notes.iter().map(|n| (n.start, n.key)).collect();
     assert_eq!(keys, [(0, 60), (0, 64)]);
-    core.send(Command::SetStepInput { on: false });
+    core.send(Command::Notes(NotesCommand::SetStepInput { on: false }));
     assert!(!core.shared.step_input.load(Relaxed));
     core.stop();
 }

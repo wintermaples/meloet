@@ -1,7 +1,7 @@
 use meloet_model::{InstrumentRef, PluginPlace, StripId, TrackId};
 use meloet_protocol::{
-    Command, EffectRef, InsertRef, PluginFavoriteView, PluginSlotRef, PluginsCommand, ShelfMode,
-    SoundRef, StatusMessage, StripRef,
+    Command, EffectRef, InsertRef, PluginFavoriteView, PluginSlotRef, PluginsCommand, ShelfCommand,
+    ShelfMode, SoundRef, StatusMessage, StripRef,
 };
 
 use meloet_protocol::PLUGIN_FAVORITE_CATEGORY_MAX;
@@ -120,9 +120,9 @@ fn a_kept_instrument_comes_back_on_a_new_track_with_its_state_before_it_sounds()
     rig.settle();
     let id = favorites(&rig)[0].id;
 
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let loads = loads(&effects);
     assert_eq!(
@@ -146,7 +146,7 @@ fn a_kept_instrument_comes_back_on_a_new_track_with_its_state_before_it_sounds()
     assert_eq!(rig.host.plugins[&loads[0].0], SET);
 
     let steps = rig.undo_count();
-    rig.cmd(Command::ShelfConfirm);
+    rig.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     rig.settle();
     assert_eq!(rig.undo_count(), steps + 1);
     let doc = &rig.m.play().song().doc;
@@ -184,9 +184,9 @@ fn a_kept_effect_fills_the_slot_with_its_state_and_a_plain_row_is_its_own() {
     let id = favorites(&rig)[0].id;
 
     let strip = StripRef::Track { id: track };
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 1 },
-    });
+    }));
     // An effect cannot be tried among the instruments, nor an instrument among the effects.
     rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let shelf = rig.m.view().shelf;
@@ -196,12 +196,12 @@ fn a_kept_effect_fills_the_slot_with_its_state_and_a_plain_row_is_its_own() {
     });
     assert_eq!(shelf.chosen_effect, chosen);
     // The plugin's own row is not the favorite.
-    rig.cmd(Command::ShelfChooseEffect {
+    rig.cmd(Command::Shelf(ShelfCommand::ShelfChooseEffect {
         effect: chosen.clone(),
-    });
+    }));
     assert_eq!(rig.m.view().shelf.picked_favorite, None);
     rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
-    let effects = rig.cmd(Command::ShelfConfirm);
+    let effects = rig.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     let loads = loads(&effects);
     assert_eq!(loads.len(), 1);
     assert_eq!(loads[0].2, PlugState::Bytes(state_of(SET)));
@@ -221,9 +221,9 @@ fn a_row_of_a_plugin_this_pc_does_not_have_or_of_the_other_list_does_nothing() {
     // An instrument among the effects.
     let track = rig.m.view().song.tracks[0].id;
     let strip = StripRef::Track { id: track };
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 0 },
-    });
+    }));
     let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     assert!(loads(&effects).is_empty());
     let shelf = rig.m.view().shelf;
@@ -242,9 +242,9 @@ fn a_row_of_a_plugin_this_pc_does_not_have_or_of_the_other_list_does_nothing() {
         view.iter().map(|f| f.there).collect::<Vec<_>>(),
         [true, false]
     );
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite {
         id: gone,
     }));
@@ -259,9 +259,9 @@ fn a_kept_state_the_plugin_refuses_is_a_row_that_did_not_load() {
     rig.cmd(keep(slot, "a", None));
     rig.settle();
     let id = favorites(&rig)[0].id;
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite { id }));
     let ticket = loads(&effects)[0].0;
     rig.go(Input::PluginUnreadable { ticket });
@@ -279,9 +279,9 @@ fn a_kept_state_the_plugin_refuses_is_a_row_that_did_not_load() {
         "the notice is under its row"
     );
     let tracks = rig.m.view().song.tracks.len();
-    rig.cmd(Command::ShelfConfirm);
+    rig.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(rig.m.view().song.tracks.len(), tracks, "no track");
-    rig.cmd(Command::ShelfCancel);
+    rig.cmd(Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(rig.m.view().shelf.picked_favorite, None);
 }
 
@@ -409,13 +409,13 @@ fn a_plugin_of_both_lists_is_kept_in_the_list_of_its_slot() {
 
     // Among the effects it loads as an effect.
     let strip = StripRef::Track { id: track };
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::InsertEffect { strip, slot: 1 },
-    });
+    }));
     rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite {
         id: view[0].id,
     }));
-    let effects = rig.cmd(Command::ShelfConfirm);
+    let effects = rig.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     let roles: Vec<_> = (effects.iter())
         .filter_map(|e| match e {
             Effect::LoadPlugin { key, role, .. } => Some((key.to_string(), *role)),
@@ -424,9 +424,9 @@ fn a_plugin_of_both_lists_is_kept_in_the_list_of_its_slot() {
         .collect();
     assert_eq!(roles, [(PIANO_VST3.to_owned(), PluginRole::Effect)]);
     // Not among the instruments.
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     let effects = rig.cmd(Command::Plugins(PluginsCommand::ShelfChooseFavorite {
         id: view[0].id,
     }));
@@ -467,15 +467,15 @@ fn a_kept_instrument_replaces_one_and_goes_into_the_same_plugin_already_tried() 
     let id = favorites(&rig)[0].id;
     // The kept one replaces the instrument of the track it was kept from.
     let track = rig.m.view().song.tracks[0].id;
-    rig.cmd(Command::OpenShelf {
+    rig.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::Replace { track },
-    });
+    }));
     // The plugin's own row is tried first, then the kept one: the state goes into it.
-    let effects = rig.cmd(Command::ShelfSelectSound {
+    let effects = rig.cmd(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(SoundRef::Plugin {
             key: SURGE_VST3.into(),
         }),
-    });
+    }));
     let tried = rig.loaded(&effects);
     rig.settle();
     assert_eq!(rig.host.plugins[&tried], FRESH);
@@ -483,7 +483,7 @@ fn a_kept_instrument_replaces_one_and_goes_into_the_same_plugin_already_tried() 
     assert!(loads(&effects).is_empty(), "no new load");
     assert_eq!(rig.host.plugins[&tried], SET);
     assert_eq!(rig.m.view().shelf.picked_favorite, Some(id));
-    rig.cmd(Command::ShelfConfirm);
+    rig.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     rig.settle();
     let doc = &rig.m.play().song().doc;
     let held = doc.plugin(PluginPlace::Instrument(TrackId(track)));

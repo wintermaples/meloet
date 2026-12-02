@@ -200,7 +200,7 @@ fn reach_of(notes: &[Note]) -> (u64, u64) {
     (first, last)
 }
 
-/// `Command::ShapeNotes` on the notes `picked` of `clip`'s shown take, as the piano roll's
+/// `NotesCommand::ShapeNotes` on the notes `picked` of `clip`'s shown take, as the piano roll's
 /// right panel does it on the clip it shows.
 fn shaped(
     doc: &Doc,

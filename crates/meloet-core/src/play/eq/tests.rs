@@ -3,8 +3,8 @@
 
 use meloet_model::effects::eq4;
 use meloet_protocol::{
-    Band, Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, SelectedParams, ShelfMode,
-    SongCommand, StepName, StripRef,
+    Band, Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, SelectedParams,
+    ShelfCommand, ShelfMode, SongCommand, StepName, StripRef, WorkspaceCommand,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -45,10 +45,14 @@ fn at(strip: StripRef, slot: u8) -> InsertRef {
 
 fn add(m: &mut Model, e: &mut FakeEngine, strip: StripRef, slot: u8, effect: EffectKind) {
     let mode = ShelfMode::InsertEffect { strip, slot };
-    go(m, e, Command::OpenShelf { mode });
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(effect);
-    go(m, e, Command::ShelfSelectEffect { effect });
-    go(m, e, Command::ShelfConfirm);
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
 }
 
 fn values(m: &Model) -> Vec<f32> {
@@ -233,7 +237,9 @@ fn the_watched_slot_follows_the_panel_and_its_spectrum() {
     );
     assert_eq!(watched(&ops), Some(Some((s, 0))));
     // 「スペクトル」 off: none, and it is a setting.
-    let effects = m.handle(Input::Command(Command::SetEqSpectrum { on: false }));
+    let effects = m.handle(Input::Command(Command::Workspace(
+        WorkspaceCommand::SetEqSpectrum { on: false },
+    )));
     assert!(effects.iter().any(|e| matches!(e, Effect::SaveSettings(_))));
     e.take(&effects);
     let ops: Vec<EngineOp> = (effects.into_iter())
@@ -244,10 +250,18 @@ fn the_watched_slot_follows_the_panel_and_its_spectrum() {
         .collect();
     assert_eq!(watched(&ops), Some(None));
     assert!(!m.view().workspace.eq_spectrum);
-    let ops = go(m, e, Command::SetEqSpectrum { on: true });
+    let ops = go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::SetEqSpectrum { on: true }),
+    );
     assert_eq!(watched(&ops), Some(Some((s, 0))));
     // The panel folded: none.
-    let ops = go(m, e, Command::ToggleBand { band: Band::Params });
+    let ops = go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
+    );
     assert_ne!(m.view().workspace.layout.right_front, Some(Band::Params));
     assert_eq!(watched(&ops), Some(None));
 }

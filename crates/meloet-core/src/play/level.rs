@@ -49,7 +49,7 @@ impl Play {
         (!c.is_keys()).then(|| (t.id, c.clone()))
     }
 
-    /// `Command::AddLevelPoint`.
+    /// `AudioCommand::AddLevelPoint`.
     pub fn add_level_point(&mut self, clip: u32, tick: u64, db: f32, effects: &mut Vec<Effect>) {
         let Some(gain) = ClipGain::from_db(f64::from(db)) else {
             return;
@@ -62,7 +62,7 @@ impl Play {
         }
     }
 
-    /// `Command::MoveLevelPoint`.
+    /// `AudioCommand::MoveLevelPoint`.
     pub fn move_level_point(
         &mut self,
         clip: u32,
@@ -85,7 +85,7 @@ impl Play {
         }
     }
 
-    /// `Command::DeleteLevelPoint`.
+    /// `AudioCommand::DeleteLevelPoint`.
     pub fn delete_level_point(&mut self, clip: u32, tick: u64, effects: &mut Vec<Effect>) {
         let Some(index) = (self.vocal_clip(clip)).and_then(|(_, c)| point_at(&c, tick)) else {
             return;
@@ -98,7 +98,7 @@ impl Play {
         }
     }
 
-    /// `Command::ClearLevel`.
+    /// `AudioCommand::ClearLevel`.
     pub fn clear_level(&mut self, clip: u32, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;

@@ -3,7 +3,7 @@ import type { VoiceState } from "./VoiceState";
 
 /**
  * `VoiceView::lead`: the track whose voice is the lead for 「主旋律にそろえる」
- * (`Command::SetVoiceLead`).
+ * (`AudioCommand::SetVoiceLead`).
  */
 export type VoiceLeadView = { 
 /**
@@ -12,7 +12,7 @@ export type VoiceLeadView = {
 track: number, 
 /**
  * Of the lead's clips under the shown clip: `ready` when the voice of each is found
- * (`Command::AlignVoiceBlobs` works), `unreadable` when one cannot be read or there
+ * (`AudioCommand::AlignVoiceBlobs` works), `unreadable` when one cannot be read or there
  * is none.
  */
 state: VoiceState, };

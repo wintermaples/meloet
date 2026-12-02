@@ -1051,18 +1051,18 @@ fn mixer_command_json_shape() {
         json!({"type": "selectParam", "param": 3}),
     );
     shape(
-        Command::ShelfSelectEffect {
+        Command::Shelf(ShelfCommand::ShelfSelectEffect {
             effect: Some(EffectKind::Eq4),
-        },
+        }),
         json!({"type": "shelfSelectEffect", "effect": "eq4"}),
     );
     shape(
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::InsertEffect {
                 strip: StripRef::Track { id: 2 },
                 slot: 3,
             },
-        },
+        }),
         json!({"type": "openShelf", "mode": {"kind": "insertEffect",
                "strip": {"kind": "track", "id": 2}, "slot": 3}}),
     );
@@ -1097,27 +1097,30 @@ fn mixer_command_json_shape() {
 
 #[test]
 fn command_json_shape() {
-    let v = serde_json::to_value(Command::SetViewport {
+    let v = serde_json::to_value(Command::Workspace(WorkspaceCommand::SetViewport {
         width: 1280.0,
         height: 800.0,
-    })
+    }))
     .unwrap();
     assert_eq!(
         v,
         json!({"type": "setViewport", "width": 1280.0, "height": 800.0})
     );
     assert_eq!(
-        serde_json::to_value(Command::ToggleBand {
+        serde_json::to_value(Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll
-        })
+        }))
         .unwrap(),
         json!({"type": "toggleBand", "band": "pianoRoll"})
     );
     let back: Command = serde_json::from_value(json!({"type": "goArrange"})).unwrap();
-    assert_eq!(back, Command::GoArrange);
+    assert_eq!(back, Command::Workspace(WorkspaceCommand::GoArrange));
     let c: Command =
         serde_json::from_value(json!({"type": "settingsSelectOutput", "output": "x"})).unwrap();
-    assert_eq!(c, Command::SettingsSelectOutput { output: "x".into() });
+    assert_eq!(
+        c,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: "x".into() })
+    );
 
     for (command, json) in [
         (
@@ -1183,57 +1186,69 @@ fn command_json_shape() {
             json!({"type": "setTrackColor", "track": 3, "color": 5}),
         ),
         (
-            Command::OpenShelf {
+            Command::Shelf(ShelfCommand::OpenShelf {
                 mode: ShelfMode::NewTrack,
-            },
+            }),
             json!({"type": "openShelf", "mode": {"kind": "newTrack"}}),
         ),
         (
-            Command::OpenShelf {
+            Command::Shelf(ShelfCommand::OpenShelf {
                 mode: ShelfMode::Replace { track: 3 },
-            },
+            }),
             json!({"type": "openShelf", "mode": {"kind": "replace", "track": 3}}),
         ),
         (
-            Command::ShelfSelect {
+            Command::Shelf(ShelfCommand::ShelfSelect {
                 instrument: Some(InstrumentKind::SynthBass),
-            },
+            }),
             json!({"type": "shelfSelect", "instrument": "synthBass"}),
         ),
         (
-            Command::ShelfSelect { instrument: None },
+            Command::Shelf(ShelfCommand::ShelfSelect { instrument: None }),
             json!({"type": "shelfSelect", "instrument": null}),
         ),
-        (Command::ShelfConfirm, json!({"type": "shelfConfirm"})),
-        (Command::ShelfCancel, json!({"type": "shelfCancel"})),
         (
-            Command::ToggleFavorite {
+            Command::Shelf(ShelfCommand::ShelfConfirm),
+            json!({"type": "shelfConfirm"}),
+        ),
+        (
+            Command::Shelf(ShelfCommand::ShelfCancel),
+            json!({"type": "shelfCancel"}),
+        ),
+        (
+            Command::Shelf(ShelfCommand::ToggleFavorite {
                 instrument: InstrumentKind::StudioKit,
-            },
+            }),
             json!({"type": "toggleFavorite", "instrument": "studioKit"}),
         ),
         (
-            Command::PlaySample {
+            Command::Shelf(ShelfCommand::PlaySample {
                 instrument: InstrumentKind::WarmPad,
-            },
+            }),
             json!({"type": "playSample", "instrument": "warmPad"}),
         ),
-        (Command::StopSample, json!({"type": "stopSample"})),
         (
-            Command::SelectClip { clip: Some(4) },
+            Command::Shelf(ShelfCommand::StopSample),
+            json!({"type": "stopSample"}),
+        ),
+        (
+            Command::Arrange(ArrangeCommand::SelectClip { clip: Some(4) }),
             json!({"type": "selectClip", "clip": 4}),
         ),
         (
-            Command::SelectClip { clip: None },
+            Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
             json!({"type": "selectClip", "clip": null}),
         ),
-        (Command::DeleteSelected, json!({"type": "deleteSelected"})),
         (
-            Command::StepTake { delta: -1 },
+            Command::Arrange(ArrangeCommand::DeleteSelected),
+            json!({"type": "deleteSelected"}),
+        ),
+        (
+            Command::Arrange(ArrangeCommand::StepTake { delta: -1 }),
             json!({"type": "stepTake", "delta": -1}),
         ),
         (
-            Command::DeleteTake { clip: 4 },
+            Command::Arrange(ArrangeCommand::DeleteTake { clip: 4 }),
             json!({"type": "deleteTake", "clip": 4}),
         ),
         (Command::Song(SongCommand::Undo), json!({"type": "undo"})),
@@ -1272,19 +1287,19 @@ fn command_json_shape() {
             json!({"type": "answerSongDialog", "dialog": 5, "answer": "openPrevious"}),
         ),
         (
-            Command::RejectValue {
+            Command::Workspace(WorkspaceCommand::RejectValue {
                 field: ValueField::MeterDen,
                 kept: "4".into(),
                 range: None,
-            },
+            }),
             json!({"type": "rejectValue", "field": "meterDen", "kept": "4", "range": null}),
         ),
         (
-            Command::RejectValue {
+            Command::Workspace(WorkspaceCommand::RejectValue {
                 field: ValueField::Position,
                 kept: "3.1.000".into(),
                 range: Some("1.1.000〜4.4.479".into()),
-            },
+            }),
             json!({"type": "rejectValue", "field": "position", "kept": "3.1.000",
                    "range": "1.1.000〜4.4.479"}),
         ),
@@ -1298,231 +1313,240 @@ fn command_json_shape() {
 fn piano_roll_command_json_shape() {
     for (command, json) in [
         (
-            Command::SelectNotes {
+            Command::Notes(NotesCommand::SelectNotes {
                 take: 6,
                 notes: vec![14, 15, 16],
                 mode: SelectMode::Replace,
-            },
+            }),
             json!({"type": "selectNotes", "take": 6, "notes": [14, 15, 16], "mode": "replace"}),
         ),
-        (Command::SelectAllNotes, json!({"type": "selectAllNotes"})),
         (
-            Command::ClearNoteSelection,
+            Command::Notes(NotesCommand::SelectAllNotes),
+            json!({"type": "selectAllNotes"}),
+        ),
+        (
+            Command::Notes(NotesCommand::ClearNoteSelection),
             json!({"type": "clearNoteSelection"}),
         ),
         (
-            Command::AddNote {
+            Command::Notes(NotesCommand::AddNote {
                 take: Some(6),
                 start: 2 * Q,
                 length: Q / 4,
                 key: 50,
                 velocity: 100,
-            },
+            }),
             json!({"type": "addNote", "take": 6, "start": 2 * Q, "length": Q / 4, "key": 50,
                    "velocity": 100}),
         ),
         (
-            Command::MoveNotes {
+            Command::Notes(NotesCommand::MoveNotes {
                 take: 6,
                 notes: vec![14],
                 ticks: -(Q as i64) / 4,
                 keys: 2,
                 copy: true,
-            },
+            }),
             json!({"type": "moveNotes", "take": 6, "notes": [14], "ticks": -(Q as i64) / 4, "keys": 2,
                    "copy": true}),
         ),
         (
-            Command::ResizeNotes {
+            Command::Notes(NotesCommand::ResizeNotes {
                 take: 6,
                 notes: vec![14],
                 edge: ClipEdge::Start,
                 ticks: Q as i64 / 2,
-            },
+            }),
             json!({"type": "resizeNotes", "take": 6, "notes": [14], "edge": "start",
                    "ticks": Q / 2}),
         ),
         (
-            Command::DeleteNotes {
+            Command::Notes(NotesCommand::DeleteNotes {
                 take: 6,
                 notes: vec![1, 2],
-            },
+            }),
             json!({"type": "deleteNotes", "take": 6, "notes": [1, 2]}),
         ),
         (
-            Command::ChangeVelocity {
+            Command::Notes(NotesCommand::ChangeVelocity {
                 take: 6,
                 notes: vec![14, 15, 16],
                 delta: 12,
-            },
+            }),
             json!({"type": "changeVelocity", "take": 6, "notes": [14, 15, 16], "delta": 12}),
         ),
         (
-            Command::CopyNotes {
+            Command::Notes(NotesCommand::CopyNotes {
                 take: 6,
                 notes: vec![14],
-            },
+            }),
             json!({"type": "copyNotes", "take": 6, "notes": [14]}),
         ),
         (
-            Command::CutNotes {
+            Command::Notes(NotesCommand::CutNotes {
                 take: 6,
                 notes: vec![14],
-            },
+            }),
             json!({"type": "cutNotes", "take": 6, "notes": [14]}),
         ),
         (
-            Command::PasteNotes { at: 2 * BAR },
+            Command::Notes(NotesCommand::PasteNotes { at: 2 * BAR }),
             json!({"type": "pasteNotes", "at": 2 * BAR}),
         ),
         (
-            Command::SetGrid {
+            Command::Notes(NotesCommand::SetGrid {
                 division: 8,
                 triplet: true,
-            },
+            }),
             json!({"type": "setGrid", "division": 8, "triplet": true}),
         ),
         (
-            Command::SetMusicalScale {
+            Command::Notes(NotesCommand::SetMusicalScale {
                 root: 9,
                 mode: ScaleMode::Minor,
                 lock: false,
                 highlight: true,
-            },
+            }),
             json!({"type": "setMusicalScale", "root": 9, "mode": "minor", "lock": false,
                    "highlight": true}),
         ),
         (
-            Command::Audition {
+            Command::Notes(NotesCommand::Audition {
                 keys: vec![48, 52, 55],
                 velocity: 100,
-            },
+            }),
             json!({"type": "audition", "keys": [48, 52, 55], "velocity": 100}),
         ),
-        (Command::AuditionOff, json!({"type": "auditionOff"})),
         (
-            Command::SetQuantize {
+            Command::Notes(NotesCommand::AuditionOff),
+            json!({"type": "auditionOff"}),
+        ),
+        (
+            Command::Notes(NotesCommand::SetQuantize {
                 division: 16,
                 triplet: false,
                 strength: 75,
                 swing: 0,
                 align: QuantizeAlign::StartAndEnd,
-            },
+            }),
             json!({"type": "setQuantize", "division": 16, "triplet": false, "strength": 75,
                    "swing": 0, "align": "startAndEnd"}),
         ),
         (
-            Command::Quantize {
+            Command::Notes(NotesCommand::Quantize {
                 take: 6,
                 notes: vec![],
-            },
+            }),
             json!({"type": "quantize", "take": 6, "notes": []}),
         ),
         (
-            Command::Unquantize {
+            Command::Notes(NotesCommand::Unquantize {
                 take: 6,
                 notes: vec![14],
-            },
+            }),
             json!({"type": "unquantize", "take": 6, "notes": [14]}),
         ),
         (
-            Command::SetNotesField {
+            Command::Notes(NotesCommand::SetNotesField {
                 take: 6,
                 notes: vec![14],
                 field: NoteField::Velocity,
                 value: 77,
-            },
+            }),
             json!({"type": "setNotesField", "take": 6, "notes": [14], "field": "velocity",
                    "value": 77}),
         ),
         (
-            Command::SelectControls {
+            Command::Notes(NotesCommand::SelectControls {
                 take: 6,
                 points: vec![0],
                 mode: SelectMode::Toggle,
-            },
+            }),
             json!({"type": "selectControls", "take": 6, "points": [0], "mode": "toggle"}),
         ),
         (
-            Command::AddControl {
+            Command::Notes(NotesCommand::AddControl {
                 take: 6,
                 tick: 2 * Q,
                 control: ControlKind::Cc { number: 64 },
                 value: 127,
-            },
+            }),
             json!({"type": "addControl", "take": 6, "tick": 2 * Q,
                    "control": {"kind": "cc", "number": 64}, "value": 127}),
         ),
         (
-            Command::AddControl {
+            Command::Notes(NotesCommand::AddControl {
                 take: 6,
                 tick: 2 * Q,
                 control: ControlKind::PitchBend,
                 value: -8192,
-            },
+            }),
             json!({"type": "addControl", "take": 6, "tick": 2 * Q,
                    "control": {"kind": "pitchBend"}, "value": -8192}),
         ),
         (
-            Command::MoveControls {
+            Command::Notes(NotesCommand::MoveControls {
                 take: 6,
                 points: vec![1, 2],
                 ticks: Q as i64 / 4,
                 value: -512,
-            },
+            }),
             json!({"type": "moveControls", "take": 6, "points": [1, 2], "ticks": Q / 4,
                    "value": -512}),
         ),
         (
-            Command::DeleteControls {
+            Command::Notes(NotesCommand::DeleteControls {
                 take: 6,
                 points: vec![1],
-            },
+            }),
             json!({"type": "deleteControls", "take": 6, "points": [1]}),
         ),
         (
-            Command::MoveClips {
+            Command::Arrange(ArrangeCommand::MoveClips {
                 clips: vec![3, 8],
                 ticks: BAR as i64,
                 tracks: -1,
                 copy: false,
-            },
+            }),
             json!({"type": "moveClips", "clips": [3, 8], "ticks": BAR, "tracks": -1,
                    "copy": false}),
         ),
         (
-            Command::DuplicateClips { clips: vec![3] },
+            Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![3] }),
             json!({"type": "duplicateClips", "clips": [3]}),
         ),
         (
-            Command::CopyClips { clips: vec![3, 8] },
+            Command::Arrange(ArrangeCommand::CopyClips { clips: vec![3, 8] }),
             json!({"type": "copyClips", "clips": [3, 8]}),
         ),
         (
-            Command::CutClips { clips: vec![3] },
+            Command::Arrange(ArrangeCommand::CutClips { clips: vec![3] }),
             json!({"type": "cutClips", "clips": [3]}),
         ),
         (
-            Command::PasteClips { to: None },
+            Command::Arrange(ArrangeCommand::PasteClips { to: None }),
             json!({"type": "pasteClips", "to": null}),
         ),
         (
-            Command::PasteClips {
+            Command::Arrange(ArrangeCommand::PasteClips {
                 to: Some(ClipSpot {
                     track: 2,
                     tick: 1000,
                 }),
-            },
+            }),
             json!({"type": "pasteClips", "to": {"track": 2, "tick": 1000}}),
         ),
         (
-            Command::SelectClips {
+            Command::Arrange(ArrangeCommand::SelectClips {
                 clips: vec![3, 8],
                 mode: SelectMode::Add,
-            },
+            }),
             json!({"type": "selectClips", "clips": [3, 8], "mode": "add"}),
         ),
-        (Command::SelectAllClips, json!({"type": "selectAllClips"})),
+        (
+            Command::Arrange(ArrangeCommand::SelectAllClips),
+            json!({"type": "selectAllClips"}),
+        ),
         (
             Command::Tracks(TracksCommand::SelectTrack {
                 track: 2,
@@ -1539,27 +1563,27 @@ fn piano_roll_command_json_shape() {
             json!({"type": "toggleSolo", "track": 2}),
         ),
         (
-            Command::MatchVelocity {
+            Command::Notes(NotesCommand::MatchVelocity {
                 take: 6,
                 notes: vec![1, 2, 3],
                 value: 100,
-            },
+            }),
             json!({"type": "matchVelocity", "take": 6, "notes": [1, 2, 3], "value": 100}),
         ),
         (
-            Command::MatchLength {
+            Command::Notes(NotesCommand::MatchLength {
                 take: 6,
                 notes: vec![1, 2, 3],
                 value: 3 * Q / 4,
-            },
+            }),
             json!({"type": "matchLength", "take": 6, "notes": [1, 2, 3], "value": 3 * Q / 4}),
         ),
         (
-            Command::ClampValue {
+            Command::Workspace(WorkspaceCommand::ClampValue {
                 field: ValueField::ControlValue,
                 value: "+8191".into(),
                 range: Some("−8192〜+8191".into()),
-            },
+            }),
             json!({"type": "clampValue", "field": "controlValue", "value": "+8191",
                    "range": "−8192〜+8191"}),
         ),
@@ -1571,19 +1595,19 @@ fn piano_roll_command_json_shape() {
             json!({"type": "setVelocityFixed", "on": true, "value": 90}),
         ),
         (
-            Command::ClampValue {
+            Command::Workspace(WorkspaceCommand::ClampValue {
                 field: ValueField::MeterDen,
                 value: "4".into(),
                 range: None,
-            },
+            }),
             json!({"type": "clampValue", "field": "meterDen", "value": "4", "range": null}),
         ),
         (
-            Command::ClampValue {
+            Command::Workspace(WorkspaceCommand::ClampValue {
                 field: ValueField::PlayPosition,
                 value: "9. 4. 479".into(),
                 range: Some("1. 1. 000〜999. 4. 479".into()),
-            },
+            }),
             json!({"type": "clampValue", "field": "playPosition", "value": "9. 4. 479",
                    "range": "1. 1. 000〜999. 4. 479"}),
         ),
@@ -1593,11 +1617,11 @@ fn piano_roll_command_json_shape() {
         ),
         (Command::Song(SongCommand::Quit), json!({"type": "quit"})),
         (
-            Command::TrimClip {
+            Command::Arrange(ArrangeCommand::TrimClip {
                 clip: 3,
                 edge: ClipEdge::Start,
                 ticks: -(Q as i64),
-            },
+            }),
             json!({"type": "trimClip", "clip": 3, "edge": "start", "ticks": -(Q as i64)}),
         ),
     ] {
@@ -2307,47 +2331,47 @@ fn added_things_json_shape() {
     let surge_json = json!({"kind": "plugin", "key": SURGE_LV2});
     for (command, json) in [
         (
-            Command::ShelfSelectSound {
+            Command::Shelf(ShelfCommand::ShelfSelectSound {
                 sound: Some(surge.clone()),
-            },
+            }),
             json!({"type": "shelfSelectSound", "sound": surge_json}),
         ),
         (
-            Command::ShelfSelectSound { sound: None },
+            Command::Shelf(ShelfCommand::ShelfSelectSound { sound: None }),
             json!({"type": "shelfSelectSound", "sound": null}),
         ),
         (
-            Command::PlaySampleOf {
+            Command::Shelf(ShelfCommand::PlaySampleOf {
                 sound: guitar.clone(),
-            },
+            }),
             json!({"type": "playSampleOf", "sound": guitar_json}),
         ),
         (
-            Command::ToggleFavoriteSound {
+            Command::Shelf(ShelfCommand::ToggleFavoriteSound {
                 sound: SoundRef::Builtin {
                     instrument: InstrumentKind::Marimba,
                 },
-            },
+            }),
             json!({"type": "toggleFavoriteSound",
                    "sound": {"kind": "builtin", "instrument": "marimba"}}),
         ),
         (
-            Command::ToggleFavoriteEffect {
+            Command::Shelf(ShelfCommand::ToggleFavoriteEffect {
                 effect: EffectRef::Builtin {
                     effect: EffectKind::Chorus,
                 },
-            },
+            }),
             json!({"type": "toggleFavoriteEffect",
                    "effect": {"kind": "builtin", "effect": "chorus"}}),
         ),
         (
-            Command::ShelfChooseEffect {
+            Command::Shelf(ShelfCommand::ShelfChooseEffect {
                 effect: Some(EffectRef::Plugin { key: MVERB.into() }),
-            },
+            }),
             json!({"type": "shelfChooseEffect", "effect": {"kind": "plugin", "key": MVERB}}),
         ),
         (
-            Command::ShelfChooseEffect { effect: None },
+            Command::Shelf(ShelfCommand::ShelfChooseEffect { effect: None }),
             json!({"type": "shelfChooseEffect", "effect": null}),
         ),
         (
@@ -2366,8 +2390,14 @@ fn added_things_json_shape() {
             }),
             json!({"type": "openPluginWindow", "slot": {"kind": "instrument", "track": 5}}),
         ),
-        (Command::AddSf2, json!({"type": "addSf2"})),
-        (Command::CancelFileDrop, json!({"type": "cancelFileDrop"})),
+        (
+            Command::Shelf(ShelfCommand::AddSf2),
+            json!({"type": "addSf2"}),
+        ),
+        (
+            Command::Workspace(WorkspaceCommand::CancelFileDrop),
+            json!({"type": "cancelFileDrop"}),
+        ),
         (
             Command::Tracks(TracksCommand::RemoveMissing {
                 missing: MissingRef::Sf2 {
@@ -2894,12 +2924,12 @@ fn windows_and_plugin_params_json_shape() {
         json!({"type": "raisePluginWindows"}),
     );
     both(
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::ReplaceEffect {
                 strip: StripRef::Track { id: 8 },
                 slot: 0,
             },
-        },
+        }),
         json!({"type": "openShelf",
                "mode": {"kind": "replaceEffect", "strip": {"kind": "track", "id": 8},
                         "slot": 0}}),

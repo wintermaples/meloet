@@ -1,8 +1,8 @@
 use crate::seen::*;
 use meloet_devices::{ClockSettings, DevicesPicture};
 use meloet_protocol::{
-    Band, Command, InstrumentKind, ShelfMode, SongCommand, StatusMessage, TrackRef, TracksCommand,
-    TransportCommand, TransportState,
+    Band, Command, InstrumentKind, ShelfCommand, ShelfMode, SongCommand, StatusMessage, TrackRef,
+    TracksCommand, TransportCommand, TransportState, WorkspaceCommand,
 };
 
 use crate::feed::EngineOp;
@@ -33,13 +33,13 @@ fn go(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) {
 }
 
 fn select(instrument: InstrumentKind) -> Command {
-    Command::ShelfSelect {
+    Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(instrument),
-    }
+    })
 }
 
 fn open(mode: ShelfMode) -> Command {
-    Command::OpenShelf { mode }
+    Command::Shelf(ShelfCommand::OpenShelf { mode })
 }
 
 fn shelf_open(m: &Model) -> bool {
@@ -96,7 +96,7 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
         }),
     );
     assert_eq!(e.target(), Some(AUDITION_SEAT), "still the row");
-    let effects = cmd(m, Command::ShelfConfirm);
+    let effects = cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(
         effects.contains(&Effect::Engine(EngineOp::MoveInstrument {
             from: AUDITION_SEAT,
@@ -134,7 +134,7 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
     assert_eq!(e.target(), Some(3));
 
     // Enter with no row does nothing.
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(m.view().song.undo_count, 1);
 
     go(m, e, Command::Song(SongCommand::Undo));
@@ -145,7 +145,7 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
     // The next one never gets the id again.
     go(m, e, Command::Song(SongCommand::Undo));
     go(m, e, select(Sine));
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(rows(m).iter().any(|r| r.0 == 5 && r.1 == "シンセ"));
 }
 
@@ -158,7 +158,7 @@ fn a_song_with_no_tracks_gets_its_first_track_from_the_shelf() {
     go(m, e, open(ShelfMode::NewTrack));
     go(m, e, select(GrandPiano));
     assert_eq!(e.target(), Some(AUDITION_SEAT));
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(rows(m), [(4, "ピアノ".to_owned(), 1, GrandPiano)]);
     assert_eq!(m.view().song.play_target, Some(4));
     assert!(m.view().transport.can_record);
@@ -185,25 +185,33 @@ fn an_audition_ends_with_cancel_esc_closing_the_shelf_and_a_row_that_is_not_ther
     };
 
     audition(m, e);
-    go(m, e, Command::ShelfCancel);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfCancel));
     ended(m, e);
     assert!(shelf_open(m));
 
     // Esc ends the audition first, and closes the shelf the next time.
     audition(m, e);
-    go(m, e, Command::Back);
+    go(m, e, Command::Workspace(WorkspaceCommand::Back));
     ended(m, e);
     assert!(shelf_open(m));
-    go(m, e, Command::Back);
+    go(m, e, Command::Workspace(WorkspaceCommand::Back));
     assert!(!shelf_open(m));
 
     audition(m, e);
-    go(m, e, Command::ToggleBand { band: Band::Shelf });
+    go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+    );
     assert!(!shelf_open(m));
     ended(m, e);
 
     audition(m, e);
-    go(m, e, Command::ShelfSelect { instrument: None });
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelect { instrument: None }),
+    );
     ended(m, e);
 
     // A sound that is not on this PC is no row: without a sound pack, only the sine wave
@@ -223,7 +231,11 @@ fn an_audition_ends_with_cancel_esc_closing_the_shelf_and_a_row_that_is_not_ther
     ended(m, e);
 
     // A closed shelf takes no row.
-    go(m, e, Command::ToggleBand { band: Band::Shelf });
+    go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+    );
     go(m, e, select(Organ));
     ended(m, e);
 }
@@ -256,7 +268,7 @@ fn another_song_and_another_output_end_the_audition() {
 
     // Without a stream a row can still be picked and a track added.
     go(m, e, select(SynthBass));
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(m.view().song.tracks.len(), 4);
 }
 
@@ -267,10 +279,14 @@ fn the_shelf_does_not_open_or_audition_while_counting_in() {
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     go(m, e, open(ShelfMode::NewTrack));
     assert!(!shelf_open(m));
-    go(m, e, Command::ToggleBand { band: Band::Shelf });
+    go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+    );
     go(m, e, select(Organ));
     assert_eq!(m.view().shelf.selected(), None);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(m.view().song.tracks.len(), 3);
 }
 
@@ -312,7 +328,7 @@ fn replacing_tries_the_row_on_the_track_and_puts_its_own_instrument_back_on_canc
     assert_eq!(e.sounding(1), Some(Organ));
     assert_eq!(e.owns(m), own, "its own instrument waits, the same one");
 
-    go(m, e, Command::Back);
+    go(m, e, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(e.sounding(1), Some(Sine));
     assert_eq!(e.owns(m), own, "the one it had, not a new one");
     assert_eq!(e.target(), Some(0));
@@ -323,7 +339,7 @@ fn replacing_tries_the_row_on_the_track_and_puts_its_own_instrument_back_on_canc
 
     // The instrument it has already: no step, and its own one stays.
     go(m, e, select(Sine));
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(m.view().song.undo_count, 0);
     assert_eq!(m.view().shelf.selected(), None);
     assert_eq!(e.owns(m), own);
@@ -334,7 +350,7 @@ fn replacing_is_one_step_that_keeps_the_name_and_undo_brings_the_instrument_back
     let (m, e) = &mut rig();
     go(m, e, open(ShelfMode::Replace { track: 1 }));
     go(m, e, select(ElectricPiano));
-    let effects = cmd(m, Command::ShelfConfirm);
+    let effects = cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(
         effects
             .iter()
@@ -428,7 +444,7 @@ fn a_new_track_from_the_shelf_takes_the_keys_as_a_selected_track_does() {
     );
     cmd(m, open(ShelfMode::NewTrack));
     cmd(m, select(SynthBass));
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let added = m.view().song.play_target;
     assert_eq!(m.view().song.keys_target, added);
     // As after a track selected by hand: taken away again, the keys do not go back to the

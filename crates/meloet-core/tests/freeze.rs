@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, Command, FreezeState, SongCommand, SongFile, StatusMessage, StepName, TracksCommand,
+    AppState, ArrangeCommand, Command, FreezeState, SongCommand, SongFile, StatusMessage, StepName,
+    TracksCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -78,7 +79,10 @@ fn a_track_is_frozen_saved_opened_frozen_and_thawed_when_its_baked_file_is_gone(
     let root = temp_dir("freeze-core");
     let work = root.join("state/work").join(AUDIO);
     let (core, pick) = start(&root);
-    core.send(Command::CreateClip { track: 1, tick: 0 });
+    core.send(Command::Arrange(ArrangeCommand::CreateClip {
+        track: 1,
+        tick: 0,
+    }));
     core.send(Command::Tracks(TracksCommand::SetFrozen {
         track: 1,
         on: true,

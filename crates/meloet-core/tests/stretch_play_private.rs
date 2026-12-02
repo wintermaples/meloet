@@ -22,8 +22,8 @@ use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions};
 use meloet_protocol::{
-    AppState, AudioJobKind, Command, SongCommand, StretchChange, TimelineCommand, TrackKindView,
-    TracksCommand, TransportCommand, TransportState,
+    AppState, AudioCommand, AudioJobKind, Command, SongCommand, StretchChange, TimelineCommand,
+    TrackKindView, TracksCommand, TransportCommand, TransportState,
 };
 use record_timing::wait_for;
 
@@ -318,7 +318,10 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
         }
     };
     let change = StretchChange::Semitones { semitones: 2.0 };
-    core.send(Command::SetClipStretch { clip, change });
+    core.send(Command::Audio(AudioCommand::SetClipStretch {
+        clip,
+        change,
+    }));
     laid_over(1, "the pitched audio comes in");
     assert_eq!(made_files(&cache).len(), 3);
     core.send(Command::Song(SongCommand::Undo));

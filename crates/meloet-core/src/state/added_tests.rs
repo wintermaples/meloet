@@ -20,10 +20,12 @@ use crate::play::{AUDITION_SEAT, RecordReport};
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::MixerCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
 use meloet_protocol::TracksCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
@@ -77,11 +79,11 @@ pub(crate) fn sf2(bank: u16, program: u8) -> SoundRef {
 }
 
 fn select(sound: SoundRef) -> Command {
-    Command::ShelfSelectSound { sound: Some(sound) }
+    Command::Shelf(ShelfCommand::ShelfSelectSound { sound: Some(sound) })
 }
 
 fn open(mode: ShelfMode) -> Command {
-    Command::OpenShelf { mode }
+    Command::Shelf(ShelfCommand::OpenShelf { mode })
 }
 
 fn ops(effects: &[Effect]) -> Vec<EngineOp> {
@@ -134,7 +136,7 @@ fn with_surge() -> (Model, u64, PluginSlotRef) {
     cmd(&mut m, open(ShelfMode::Replace { track }));
     let ticket = one_load(&cmd(&mut m, select(plugin(SURGE_VST3))));
     loaded(&mut m, ticket);
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(plugin_state(&m, 0), Some(PluginState::Ready));
     (m, ticket, PluginSlotRef::Instrument { track })
 }
@@ -162,7 +164,7 @@ fn a_plugin_is_read_before_it_is_tried_and_enter_makes_its_track() {
     let name = "Surge XT".to_owned();
     assert_eq!(status(&m), Some(StatusMessage::PluginLoading { name }));
     assert!(
-        cmd(&mut m, Command::ShelfConfirm).is_empty(),
+        cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm)).is_empty(),
         "no track for a plugin that may yet not load"
     );
     assert_eq!(m.view().song.tracks.len(), 1);
@@ -179,7 +181,7 @@ fn a_plugin_is_read_before_it_is_tried_and_enter_makes_its_track() {
         Some(StatusMessage::AuditionNewTrackSound { sound })
     );
 
-    let effects = cmd(&mut m, Command::ShelfConfirm);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(
         loads(&effects).is_empty(),
         "the one that was tried: {effects:?}"
@@ -201,7 +203,7 @@ fn a_plugin_is_read_before_it_is_tried_and_enter_makes_its_track() {
     assert_eq!(m.view().library.plugins[1].key, SURGE_VST3);
     let second = one_load(&cmd(&mut m, select(plugin(SURGE_VST3))));
     loaded(&mut m, second);
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(track_names(&m), ["ピアノ", "Surge XT", "Surge XT 2"]);
 
     // Undo takes the track and its plugin away; redo loads it again as the song has it.
@@ -230,7 +232,7 @@ fn a_plugin_that_does_not_load_makes_no_track_and_the_shelf_says_so() {
     let shelf = m.view().shelf;
     assert_eq!(shelf.unreadable, Some(plugin(SURGE_LV2)));
     assert_eq!((shelf.selected_sound, shelf.loading_sound), (None, None));
-    assert!(cmd(&mut m, Command::ShelfConfirm).is_empty());
+    assert!(cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm)).is_empty());
     assert_eq!(m.view().song.tracks.len(), 1);
     // Until another row is selected, or 「やめる（Esc）」.
     cmd(&mut m, select(sf2(0, 0)));
@@ -238,12 +240,12 @@ fn a_plugin_that_does_not_load_makes_no_track_and_the_shelf_says_so() {
     let ticket = one_load(&cmd(&mut m, select(plugin(SURGE_LV2))));
     m.handle(Input::PluginUnreadable { ticket });
     assert!(m.view().shelf.unreadable.is_some());
-    cmd(&mut m, Command::ShelfCancel);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(m.view().shelf.unreadable, None);
 
     // A load that answers after the row was left is let go of.
     let ticket = one_load(&cmd(&mut m, select(plugin(SURGE_LV2))));
-    cmd(&mut m, Command::ShelfCancel);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(loaded(&mut m, ticket), [Effect::DropPlugin { ticket }]);
 }
 
@@ -273,7 +275,7 @@ fn a_track_gets_a_plugin_in_place_of_its_sound_and_cancel_gives_it_back() {
     ));
 
     // Cancel: the plugin goes with the trial, and the track's own sound is made again.
-    let effects = cmd(&mut m, Command::ShelfCancel);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::ShelfCancel));
     let own = m.play().song().doc.tracks[0].instrument.clone();
     assert_eq!(
         ops(&effects),
@@ -290,7 +292,7 @@ fn a_track_gets_a_plugin_in_place_of_its_sound_and_cancel_gives_it_back() {
     // Enter: it is the track's own, as one step; the name of the track stays.
     let ticket = one_load(&cmd(&mut m, select(plugin(SURGE_VST3))));
     loaded(&mut m, ticket);
-    let effects = cmd(&mut m, Command::ShelfConfirm);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(ops(&effects).contains(&EngineOp::EndTrial { seat, keep: true }));
     assert!(loads(&effects).is_empty());
     assert_eq!(
@@ -336,8 +338,10 @@ fn a_plugin_effect_goes_into_a_slot_is_loaded_and_comes_out_again() {
     let strip = StripRef::Track { id: track };
     let insert = InsertRef { strip, slot: 1 };
     cmd(&mut m, open(ShelfMode::InsertEffect { strip, slot: 1 }));
-    let choose = |key: &str| Command::ShelfChooseEffect {
-        effect: Some(EffectRef::Plugin { key: key.into() }),
+    let choose = |key: &str| {
+        Command::Shelf(ShelfCommand::ShelfChooseEffect {
+            effect: Some(EffectRef::Plugin { key: key.into() }),
+        })
     };
     // An instrument is no effect.
     cmd(&mut m, choose(SURGE_VST3));
@@ -349,7 +353,7 @@ fn a_plugin_effect_goes_into_a_slot_is_loaded_and_comes_out_again() {
     assert_eq!(m.view().shelf.chosen_effect, Some(chosen));
     assert_eq!(m.view().shelf.selected_effect(), None);
 
-    let effects = cmd(&mut m, Command::ShelfConfirm);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let ticket = one_load(&effects);
     assert!(
         ops(&effects).is_empty(),
@@ -409,7 +413,7 @@ fn a_plugin_effect_goes_into_a_slot_is_loaded_and_comes_out_again() {
     for strip in [StripRef::Master, StripRef::Return { bus: SendBus::B }] {
         cmd(&mut m, open(ShelfMode::InsertEffect { strip, slot: 3 }));
         cmd(&mut m, choose(COMP_LV2));
-        let ticket = one_load(&cmd(&mut m, Command::ShelfConfirm));
+        let ticket = one_load(&cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm)));
         assert!(matches!(
             ops(&loaded(&mut m, ticket))[..],
             [EngineOp::Plug {
@@ -471,11 +475,13 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     // A plugin whose window meloet does not open yet, in a slot: selected as it goes in,
     // and once it is read the panel shows it.
     cmd(m, open(ShelfMode::InsertEffect { strip, slot: 0 }));
-    let choose = |key: &str| Command::ShelfChooseEffect {
-        effect: Some(EffectRef::Plugin { key: key.into() }),
+    let choose = |key: &str| {
+        Command::Shelf(ShelfCommand::ShelfChooseEffect {
+            effect: Some(EffectRef::Plugin { key: key.into() }),
+        })
     };
     cmd(m, choose(COMP_VST3));
-    let ticket = one_load(&cmd(m, Command::ShelfConfirm));
+    let ticket = one_load(&cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm)));
     assert_eq!(
         status(m),
         Some(StatusMessage::EffectInserted {
@@ -571,7 +577,7 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
 
     // Opening the mixer names it; once it has stopped, it is named as stopped, and
     // 「とばす」 does nothing for it.
-    let mixer = Command::ToggleBand { band: Band::Mixer };
+    let mixer = Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer });
     let named = || {
         vec![NamedInsert {
             insert: at(2),
@@ -631,17 +637,17 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     };
     assert_eq!(m.view().shelf.current_effect, Some(held));
     cmd(m, choose(COMP_VST3));
-    assert!(loads(&cmd(m, Command::ShelfConfirm)).is_empty());
+    assert!(loads(&cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm))).is_empty());
     assert_eq!(m.view().shelf.mode, mode, "the plugin it holds: no step");
     cmd(
         m,
-        Command::ShelfChooseEffect {
+        Command::Shelf(ShelfCommand::ShelfChooseEffect {
             effect: Some(EffectRef::Builtin {
                 effect: EffectKind::Chorus,
             }),
-        },
+        }),
     );
-    let effects = cmd(m, Command::ShelfConfirm);
+    let effects = cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(ops(&effects).iter().any(|op| matches!(
         op,
         EngineOp::Insert {
@@ -681,7 +687,7 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     // A plugin in place of a plugin, and of an effect of meloet.
     cmd(m, open(mode));
     cmd(m, choose(COMP_LV2));
-    let lv2 = one_load(&cmd(m, Command::ShelfConfirm));
+    let lv2 = one_load(&cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm)));
     loaded(m, lv2);
     assert_eq!(m.plugin_tickets().len(), 2, "the track's and this one");
     assert!(m.plugin_tickets().contains(&(place(2), lv2)));
@@ -694,7 +700,7 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
         }),
     );
     cmd(m, choose(COMP_LV2));
-    let on_return = one_load(&cmd(m, Command::ShelfConfirm));
+    let on_return = one_load(&cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm)));
     loaded(m, on_return);
     assert_eq!(m.view().song.returns[0].inserts(), [None; 4]);
     cmd(m, Command::Song(SongCommand::Undo));
@@ -1199,11 +1205,11 @@ fn an_sf2_preset_is_tried_added_as_a_track_and_its_sample_waits_for_its_samples(
             if &*s.sha256 == "ab12" && &*s.name == "Ukulele"
     ));
     assert_eq!(m.view().shelf.loading_sound, None);
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     // The short name of the family (spec 3), and the drum kit with its rows.
     cmd(&mut m, open(ShelfMode::NewTrack));
     cmd(&mut m, select(sf2(128, 0)));
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(track_names(&m), ["ピアノ", "ギター", "ドラム"]);
     let view = m.view();
     assert_eq!(view.song.tracks[1].drum_keys, None);
@@ -1231,7 +1237,7 @@ fn an_sf2_preset_is_tried_added_as_a_track_and_its_sample_waits_for_its_samples(
 
     // ▶ waits for the samples, then plays the phrase of the nearest group.
     cmd(&mut m, open(ShelfMode::NewTrack));
-    let play = |m: &mut Model, sound| cmd(m, Command::PlaySampleOf { sound });
+    let play = |m: &mut Model, sound| cmd(m, Command::Shelf(ShelfCommand::PlaySampleOf { sound }));
     let effects = play(&mut m, sf2(0, 0));
     assert!(effects.contains(&Effect::LoadSf2(key(0, 0))));
     let sample = m.view().shelf.sound_sample.unwrap();
@@ -1252,7 +1258,7 @@ fn an_sf2_preset_is_tried_added_as_a_track_and_its_sample_waits_for_its_samples(
         })
     ));
     // A preset that does not read leaves the shelf.
-    cmd(&mut m, Command::StopSample);
+    cmd(&mut m, Command::Shelf(ShelfCommand::StopSample));
     cmd(&mut m, select(sf2(0, 24)));
     m.handle(Input::Sf2Unreadable(key(0, 24)));
     assert_eq!(m.view().shelf.selected_sound, None);
@@ -1263,7 +1269,12 @@ fn an_sf2_preset_is_tried_added_as_a_track_and_its_sample_waits_for_its_samples(
 fn the_sample_of_a_plugin_is_an_instance_of_its_own_with_the_sound_that_is_tried() {
     let mut m = rigged();
     cmd(&mut m, open(ShelfMode::NewTrack));
-    let play = |m: &mut Model, key: &str| cmd(m, Command::PlaySampleOf { sound: plugin(key) });
+    let play = |m: &mut Model, key: &str| {
+        cmd(
+            m,
+            Command::Shelf(ShelfCommand::PlaySampleOf { sound: plugin(key) }),
+        )
+    };
     let effects = play(&mut m, DRUMS_LV2);
     let ticket = one_load(&effects);
     assert_eq!(loads(&effects)[0].2, PlugState::Fresh);
@@ -1285,7 +1296,7 @@ fn the_sample_of_a_plugin_is_an_instance_of_its_own_with_the_sound_that_is_tried
     assert!(ops(&effects).contains(&EngineOp::StopSample));
     // Stopped before it is loaded: the load is let go of when it answers.
     let waiting = loads(&effects)[0].0;
-    cmd(&mut m, Command::StopSample);
+    cmd(&mut m, Command::Shelf(ShelfCommand::StopSample));
     assert_eq!(m.view().shelf.sound_sample, None);
     assert_eq!(
         loaded(&mut m, waiting),
@@ -1296,7 +1307,10 @@ fn the_sample_of_a_plugin_is_an_instance_of_its_own_with_the_sound_that_is_tried
 #[test]
 fn an_sf2_file_is_added_from_the_window_or_by_dropping_it() {
     let mut m = rigged();
-    assert_eq!(cmd(&mut m, Command::AddSf2), [Effect::PickSf2]);
+    assert_eq!(
+        cmd(&mut m, Command::Shelf(ShelfCommand::AddSf2)),
+        [Effect::PickSf2]
+    );
     assert!(m.handle(Input::Sf2Picked(None)).is_empty());
     let path = PathBuf::from("/home/me/FluidR3_GM.sf2");
     let add = Effect::AddSf2(path.clone());
@@ -1408,7 +1422,7 @@ fn an_sf2_file_is_added_from_the_window_or_by_dropping_it() {
     m.handle(Input::FilesLeft);
     assert_eq!(m.view().workspace.file_drop, None);
     m.handle(Input::FilesOver(vec![path.clone()]));
-    cmd(&mut m, Command::CancelFileDrop);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::CancelFileDrop));
     assert_eq!(m.view().workspace.file_drop, None);
     assert!(m.handle(Input::FilesDropped(vec![path.clone()])).is_empty());
     m.handle(Input::FilesOver(vec![path.clone()]));
@@ -1424,7 +1438,12 @@ fn stars_and_the_format_of_a_row_are_settings() {
             _ => None,
         })
     };
-    let star = |m: &mut Model, sound| cmd(m, Command::ToggleFavoriteSound { sound });
+    let star = |m: &mut Model, sound| {
+        cmd(
+            m,
+            Command::Shelf(ShelfCommand::ToggleFavoriteSound { sound }),
+        )
+    };
     let shelf = saved(&star(&mut m, sf2(8, 24))).unwrap();
     assert_eq!(shelf.favorite_sounds, [sf2(8, 24)]);
     star(&mut m, plugin(SURGE_LV2));
@@ -1436,7 +1455,11 @@ fn stars_and_the_format_of_a_row_are_settings() {
         effect: EffectKind::Chorus,
     };
     let effect = chorus.clone();
-    let shelf = saved(&cmd(&mut m, Command::ToggleFavoriteEffect { effect })).unwrap();
+    let shelf = saved(&cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ToggleFavoriteEffect { effect }),
+    ))
+    .unwrap();
     assert_eq!(shelf.favorite_effects.len(), 3);
     assert!(m.view().shelf.favorite_effects.contains(&chorus));
 
@@ -1592,7 +1615,7 @@ fn a_plugin_of_both_lists_is_loaded_as_an_instrument_on_a_track_and_as_an_effect
     let effects = cmd(&mut m, select(plugin(PIANO_LV2)));
     assert_eq!(roles(&effects), [(PIANO_LV2.to_owned(), AsInstrument)]);
     loaded(&mut m, one_load(&effects));
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let tracks = m.view().song.tracks;
     assert_eq!(tracks.len(), 2);
     assert!(
@@ -1610,12 +1633,12 @@ fn a_plugin_of_both_lists_is_loaded_as_an_instrument_on_a_track_and_as_an_effect
     let chosen = EffectRef::Plugin {
         key: PIANO_VST3.into(),
     };
-    let choose = Command::ShelfChooseEffect {
+    let choose = Command::Shelf(ShelfCommand::ShelfChooseEffect {
         effect: Some(chosen.clone()),
-    };
+    });
     cmd(&mut m, choose);
     assert_eq!(m.view().shelf.chosen_effect, Some(chosen));
-    let effects = cmd(&mut m, Command::ShelfConfirm);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(roles(&effects), [(PIANO_VST3.to_owned(), AsEffect)]);
     let ticket = one_load(&effects);
     let spot = Spot::Insert(StripSeat::Track(seat), 0);

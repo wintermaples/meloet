@@ -6,8 +6,9 @@ use meloet_model::{
     TrackId, TrackKind,
 };
 use meloet_protocol::{
-    ChordName, ChordQuality, Command, HarmonyKind, PitchFix, ScaleMode, SongCommand, StatusMessage,
-    StepName, StepWhat, TimelineCommand, TransportCommand,
+    ArrangeCommand, AudioCommand, ChordName, ChordQuality, Command, HarmonyKind, NotesCommand,
+    PitchFix, ScaleMode, SongCommand, StatusMessage, StepName, StepWhat, TimelineCommand,
+    TransportCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -114,7 +115,10 @@ fn voice() -> Voice {
 /// The song with the clip in the piano roll and its voice found.
 fn shown() -> Model {
     let mut m = song(FRAMES);
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let done = VoiceDone::Found(voice());
     m.handle(Input::VoiceListened {
         key: key(FRAMES),
@@ -125,7 +129,10 @@ fn shown() -> Model {
 
 fn harmony(m: &mut Model, take: u32, kind: HarmonyKind) {
     let clip = CLIP;
-    cmd(m, Command::MakeHarmony { clip, take, kind });
+    cmd(
+        m,
+        Command::Audio(AudioCommand::MakeHarmony { clip, take, kind }),
+    );
 }
 
 fn steps(m: &Model) -> u32 {
@@ -200,12 +207,12 @@ fn the_fixes_of_the_lead_and_the_chords_count() {
     // G from the song's head on.
     cmd(
         &mut m,
-        Command::FixPitch {
+        Command::Audio(AudioCommand::FixPitch {
             clip: CLIP,
             take: TAKE,
             blobs: vec![A],
             change: PitchFix::Move { cents: 200 },
-        },
+        }),
     );
     let take = m.view().piano_roll.voice.unwrap().take;
     assert_ne!(take, TAKE);
@@ -231,12 +238,12 @@ fn the_fixes_of_the_lead_and_the_chords_count() {
     let mut m = shown();
     cmd(
         &mut m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 2,
             mode: ScaleMode::Major,
             lock: false,
             highlight: true,
-        },
+        }),
     );
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
     // The C (59.9) is nearest to C, no note of D major: the note a minor third up, E? No:
@@ -260,7 +267,10 @@ fn an_octave_moves_the_clip() {
 fn what_makes_no_harmony() {
     // The voice is not found yet.
     let mut m = song(FRAMES);
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
     assert_eq!((steps(&m), track_names(&m).len()), (0, 2));
 
@@ -270,11 +280,11 @@ fn what_makes_no_harmony() {
     let kind = HarmonyKind::ThirdAbove;
     cmd(
         &mut m,
-        Command::MakeHarmony {
+        Command::Audio(AudioCommand::MakeHarmony {
             clip: 999,
             take,
             kind,
-        },
+        }),
     );
     assert_eq!(steps(&m), 0);
     let mut song = m.play().song().clone();
@@ -284,7 +294,10 @@ fn what_makes_no_harmony() {
     track.clips[0] = Arc::new(clip);
     song.doc.tracks[1] = Arc::new(track);
     m.play_mut().replace_song(song, false, &mut Vec::new());
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
     assert_eq!((steps(&m), track_names(&m).len()), (0, 2));
     assert_eq!(status(&m), None);
@@ -313,7 +326,10 @@ fn a_full_song_says_so() {
     }
     song.doc.next_id = 5000;
     m.play_mut().replace_song(song, false, &mut Vec::new());
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
     assert_eq!(status(&m), Some(StatusMessage::TooManyTracks));
     assert_eq!(m.play().song().doc.tracks.len(), MAX_TRACKS);
@@ -399,7 +415,10 @@ fn a_harmony_made_as_a_signal_is_heard_on_its_keys_at_the_moments_of_the_lead() 
 
     let frames = signal.len() as u64;
     let mut m = song(frames);
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let done = VoiceDone::Found(lead);
     m.handle(Input::VoiceListened {
         key: key(frames),

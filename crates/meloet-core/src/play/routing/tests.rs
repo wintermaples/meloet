@@ -1,7 +1,7 @@
 use meloet_model::{Bus, Gain, OutTo};
 use meloet_protocol::{
-    Command, MixerCommand, OutputName, OutputRef, SendBus, SongCommand, StatusMessage, StepName,
-    StepWhat, StripName, StripRef, TracksCommand, TransportCommand,
+    Command, MixerCommand, OutputName, OutputRef, SendBus, ShelfCommand, SongCommand,
+    StatusMessage, StepName, StepWhat, StripName, StripRef, TracksCommand, TransportCommand,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -400,10 +400,14 @@ fn a_return_that_goes_takes_its_effect_and_what_was_chosen_on_it() {
     go(m, e, Command::Mixer(MixerCommand::AddReturn));
     let strip = StripRef::Return { bus: SendBus::C };
     let mode = meloet_protocol::ShelfMode::InsertEffect { strip, slot: 1 };
-    go(m, e, Command::OpenShelf { mode });
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(meloet_protocol::EffectKind::Chorus);
-    go(m, e, Command::ShelfSelectEffect { effect });
-    go(m, e, Command::ShelfConfirm);
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let slots = |m: &Model| m.view().song.returns.get(2).map(|r| r.inserts());
     assert_eq!(slots(m).unwrap()[1], effect);
     assert!(
@@ -426,9 +430,13 @@ fn a_return_that_goes_takes_its_effect_and_what_was_chosen_on_it() {
         .all(Option::is_none)
     );
     // No effect goes into a return that is not there.
-    go(m, e, Command::OpenShelf { mode });
-    go(m, e, Command::ShelfSelectEffect { effect });
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(slots(m), None);
     // Back with undo, its effect made again.
     let steps = steps(m);

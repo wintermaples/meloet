@@ -13,12 +13,12 @@ export type AudioWorkView = {
  */
 jobs: Array<AudioJob>, 
 /**
- * The keys being turned into audio (`Command::BounceToAudio`,
- * `Command::BounceTrack`); `None` when none is.
+ * The keys being turned into audio (`AudioCommand::BounceToAudio`,
+ * `AudioCommand::BounceTrack`); `None` when none is.
  */
 bounce: BounceView | null, 
 /**
  * 「つなげています…」 on the status line: vocal clips are being joined into one file
- * (`Command::JoinClips`); the step is made once it is written.
+ * (`ArrangeCommand::JoinClips`); the step is made once it is written.
  */
 joining: boolean, };

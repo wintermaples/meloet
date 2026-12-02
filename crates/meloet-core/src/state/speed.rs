@@ -10,6 +10,8 @@ use meloet_model::{InstrumentRef, TrackColor, TrackId};
 
 use super::*;
 use crate::play::tests::{cmd, ready};
+use meloet_protocol::ArrangeCommand;
+use meloet_protocol::NotesCommand;
 
 const TRACKS: u32 = 16;
 const CLIPS: u64 = 100;
@@ -88,7 +90,10 @@ fn a_big_song() {
     let m = &mut ready();
     m.play.replace_song(big_song(), false, &mut Vec::new());
     let first = m.view().song.tracks[0].clips[0].id;
-    cmd(m, Command::SelectClip { clip: Some(first) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(first) }),
+    );
     let clips: usize = m.view().song.tracks.iter().map(|t| t.clips.len()).sum();
     assert_eq!(clips, (TRACKS as u64 * CLIPS) as usize);
 
@@ -106,7 +111,7 @@ fn a_big_song() {
         let start = Instant::now();
         let effects = cmd(
             m,
-            Command::MoveNotes {
+            Command::Notes(NotesCommand::MoveNotes {
                 take: if i == 0 {
                     take
                 } else {
@@ -116,7 +121,7 @@ fn a_big_song() {
                 ticks: if i % 2 == 0 { 3 } else { -3 },
                 keys: 0,
                 copy: false,
-            },
+            }),
         );
         let handled = start.elapsed();
         let after = m.view();

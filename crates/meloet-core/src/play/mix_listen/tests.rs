@@ -6,8 +6,8 @@ use meloet_model::effects::compressor;
 use meloet_model::{Doc, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
     BarSpan, Command, EffectKind, EffectsCommand, InsertRef, MixFrom, MixLevelState, MixLevelView,
-    MixListenView, MixMatchOver, MixerCommand, SendBus, ShelfMode, SongCommand, StepName, StepWhat,
-    StripRef,
+    MixListenView, MixMatchOver, MixerCommand, SendBus, ShelfCommand, ShelfMode, SongCommand,
+    StepName, StepWhat, StripRef, WorkspaceCommand,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -49,10 +49,14 @@ fn gain(m: &mut Model, e: &mut FakeEngine, strip: StripRef, db: f32) {
 
 fn add_effect(m: &mut Model, e: &mut FakeEngine, strip: StripRef, slot: u8, effect: EffectKind) {
     let mode = ShelfMode::InsertEffect { strip, slot };
-    cmd(m, e, Command::OpenShelf { mode });
+    cmd(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(effect);
-    cmd(m, e, Command::ShelfSelectEffect { effect });
-    cmd(m, e, Command::ShelfConfirm);
+    cmd(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    cmd(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
 }
 
 fn ratio(m: &mut Model, e: &mut FakeEngine, value: f32) {
@@ -424,7 +428,7 @@ fn the_row_that_is_now_is_the_songs_mix() {
     assert_eq!(m.view().song.undo_count, 8);
     assert!(heard(m).is_some());
     // Esc.
-    cmd(m, e, Command::Back);
+    cmd(m, e, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(heard(m), None);
 }
 

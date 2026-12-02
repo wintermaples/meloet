@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
-use meloet_protocol::{AppState, Command, ShelfMode, SoundRef, SoundView, StatusMessage};
+use meloet_protocol::{
+    AppState, Command, ShelfCommand, ShelfMode, SoundRef, SoundView, StatusMessage,
+};
 
 use plughost::{temp_dir, wait_for};
 
@@ -84,7 +86,7 @@ fn an_sfz_file_is_copied_in_put_on_a_track_and_found_after_a_start() {
     let (core, pick) = start(&root);
     assert!(core.snapshot().state.library.sfz.is_empty());
     *pick.lock().unwrap() = Some(source.clone());
-    core.send(Command::AddSfz);
+    core.send(Command::Shelf(ShelfCommand::AddSfz));
     let state = state_when(&core, "added", |s| s.library.sfz.len() == 1);
     assert_eq!(
         state.status.message,
@@ -104,16 +106,16 @@ fn an_sfz_file_is_copied_in_put_on_a_track_and_found_after_a_start() {
     let sound = SoundRef::Sfz {
         file: "Room Kit.sfz".into(),
     };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(sound.clone()),
-    });
+    }));
     state_when(&core, "read", |s| {
         s.shelf.selected_sound.as_ref() == Some(&sound) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let state = state_when(&core, "on a track", |s| s.song.tracks.len() == 2);
     let track = &state.song.tracks[1];
     assert_eq!(track.name, "Room Kit");
@@ -138,21 +140,21 @@ fn a_removed_sfz_file_leaves_meloets_folder_but_not_the_pc_and_its_track_stands_
     std::fs::write(&source, "<region> key=60 sample=c4.wav").unwrap();
     let (core, pick) = start(&root);
     *pick.lock().unwrap() = Some(source.clone());
-    core.send(Command::AddSfz);
+    core.send(Command::Shelf(ShelfCommand::AddSfz));
     state_when(&core, "added", |s| s.library.sfz.len() == 1);
     let sound = SoundRef::Sfz {
         file: "Upright.sfz".into(),
     };
-    core.send(Command::OpenShelf {
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
-    core.send(Command::ShelfSelectSound {
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(sound.clone()),
-    });
+    }));
     state_when(&core, "read", |s| {
         s.shelf.selected_sound.as_ref() == Some(&sound) && s.shelf.loading_sound.is_none()
     });
-    core.send(Command::ShelfConfirm);
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
     let state = state_when(&core, "on a track", |s| s.song.tracks.len() == 2);
     let undo = state.song.undo_count;
     let copy = root.join("sf2/sfz/Upright.sfz");
@@ -161,11 +163,15 @@ fn a_removed_sfz_file_leaves_meloets_folder_but_not_the_pc_and_its_track_stands_
     let file = AddedFileRef::Sfz {
         file: "Upright.sfz".into(),
     };
-    core.send(Command::RemoveAddedFile { file: file.clone() });
+    core.send(Command::Shelf(ShelfCommand::RemoveAddedFile {
+        file: file.clone(),
+    }));
     let state = core.snapshot().state;
     let track = state.song.tracks[1].id;
     assert_eq!(state.shelf.unadd.ask.map(|a| a.tracks), Some(vec![track]));
-    core.send(Command::ConfirmRemoveAddedFile { file });
+    core.send(Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile {
+        file,
+    }));
     let state = state_when(&core, "removed", |s| s.library.sfz.is_empty());
     assert_eq!(state.song.tracks[1].stand_in, Some(StandIn::SfzMissing));
     assert_eq!(state.song.undo_count, undo, "the song did not change");

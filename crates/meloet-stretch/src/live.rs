@@ -1,4 +1,4 @@
-//! The pitch of a voice as it comes in, block by block (round 13 V9, the tuner): the YIN of
+//! The pitch of a voice as it comes in, block by block (the tuner): the YIN of
 //! [`crate::pitch`] on the newest stretch of what came, one point every 10 ms, with the same
 //! low-pass and the same rate brought down.
 //!
@@ -56,7 +56,7 @@ impl LivePitch {
         self.sample_rate
     }
 
-    /// Round 14 R9: how many samples before the newest one a point is about (as
+    /// How many samples before the newest one a point is about (as
     /// [`crate::track_pitch`] places its points): where its window looks, and the delay of
     /// the low-pass.
     pub fn lag_frames(&self) -> usize {

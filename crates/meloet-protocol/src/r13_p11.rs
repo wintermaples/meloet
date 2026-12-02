@@ -1,4 +1,4 @@
-//! P11 plugins kept with their settings as favorites (round 13). They belong to the PC
+//! Plugins kept with their settings as favorites. They belong to the PC
 //! (`plugin-favorites.json` next to the settings), not to a song: keeping, renaming, moving
 //! or removing one is no step, and each can be done while counting in and recording.
 
@@ -167,7 +167,7 @@ mod tests {
         );
     }
 
-    /// Writes `ui/src/bridge/generated/pluginFavorites.ts`: the numbers P11 added.
+    /// Writes `ui/src/bridge/generated/pluginFavorites.ts`: the numbers of plugin favorites.
     #[test]
     fn export_plugin_favorite_numbers() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

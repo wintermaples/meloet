@@ -1,4 +1,4 @@
-//! Grooves (round 14 E1) for the AI link: the built-in ones, those taken out of a clip and
+//! Grooves for the AI link: the built-in ones, those taken out of a clip and
 //! kept in the song, and 「ノリの親」, the track whose notes others are pulled toward.
 //! quantize_notes takes one as `groove`.
 

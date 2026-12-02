@@ -1,4 +1,4 @@
-//! 「弾き直し」 (round 14 N2): a recording played over a keys clip replaces only the old notes
+//! 「弾き直し」: a recording played over a keys clip replaces only the old notes
 //! it covers, and goes in like 「重ねる」 ([`super::overdub`]) for the rest.
 //!
 //! Which old notes go is one pure rule, [`replaced`], over notes at song positions:

@@ -1,4 +1,4 @@
-//! The window's frame, drawn by the page (B-106): the window has no decorations, and the menu
+//! The window's frame, drawn by the page: the window has no decorations, and the menu
 //! bar's row holds the title, the window's buttons and the place that moves the window.
 //!
 //! With the title bar GTK draws, every focus change made GTK draw the bar's icons again through

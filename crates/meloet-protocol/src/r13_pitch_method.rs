@@ -1,4 +1,4 @@
-//! 「作り方」 of the pitch of a vocal clip (round 13, user): what makes its
+//! 「作り方」 of the pitch of a vocal clip (user): what makes its
 //! 「音程を寄せる」 and 「音程を直す」. The right panel of the piano roll shows it while the roll
 //! shows a vocal clip (`VoiceView::method`, `VoiceView::psola`); `Command::SetPitchMethod`
 //! changes it.

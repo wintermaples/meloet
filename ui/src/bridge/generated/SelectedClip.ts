@@ -24,14 +24,14 @@ clip: number,
  */
 missing: MissingAudioView | null, 
 /**
- * Round 12 M7: the row 「音程を寄せる」 can be used; `false` shows it disabled.
+ * The row 「音程を寄せる」 can be used; `false` shows it disabled.
  */
 tuneUsable: boolean, 
 /**
- * Round 14 E3: `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
+ * `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
  */
 warp: WarpView | null, 
 /**
- * Round 14 R5: 「大きさをそろえる」 is at work for this clip.
+ * 「大きさをそろえる」 is at work for this clip.
  */
 leveling: LevelingView | null, };

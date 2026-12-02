@@ -1,4 +1,4 @@
-//! 「いいとこ取り」 of a vocal clip (protocol 33, round 12 A8) and 「音程を寄せる」 (M7).
+//! 「いいとこ取り」 of a vocal clip (protocol 33) and 「音程を寄せる」.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,4 +1,4 @@
-//! Round 14 X3: the materials of the shelf (「素材」), the loops and one-shots in folders the
+//! The materials of the shelf (「素材」), the loops and one-shots in folders the
 //! person added (docs/architecture.md 27-13). The folders and the stars are settings of the
 //! PC, not of the song. A trial sounds at the song's tempo, its pitch kept; placing one puts
 //! an audio clip that follows the song's tempo when the material has a tempo of its own.
@@ -183,7 +183,7 @@ mod tests {
         );
     }
 
-    /// Writes `ui/src/bridge/generated/materials.ts`: the numbers X3 added.
+    /// Writes `ui/src/bridge/generated/materials.ts`: the numbers of the materials.
     #[test]
     fn export_material_numbers() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

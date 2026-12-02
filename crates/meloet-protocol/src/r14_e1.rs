@@ -1,4 +1,4 @@
-//! Round 14 E1: grooves (spec 3, round 14 E1; docs/architecture.md 27-23).
+//! Grooves (spec 3; docs/architecture.md 27-23).
 //!
 //! The quantize panel's 「型」 (`PianoRollView::grooves`, `Command::SetGroove`) says what the
 //! next `Command::Quantize` pulls the notes toward in place of the grid: a groove built into

@@ -69,7 +69,7 @@ pub fn set_clip_keep_formant(doc: &Doc, clip: ClipId, on: bool) -> Result<Edit, 
     )
 }
 
-/// 「作り方」 of the pitch (round 13, user). The clip keeps it also while the
+/// 「作り方」 of the pitch (user). The clip keeps it also while the
 /// voice's own engine cannot be used for it.
 pub fn set_clip_pitch_method(
     doc: &Doc,
@@ -249,7 +249,7 @@ pub fn guess_source_tempo(doc: &Doc, clip: ClipId) -> Result<Option<TempoGuess>,
 /// onsets suggest to be taken in its place: a loop cut at its bars has exactly that tempo.
 const LENGTH_NEAR: f64 = 1.02;
 
-/// 「さがす」 for audio whose onsets suggest a tempo (round 14, E3): `onsets_bpm` is that
+/// 「さがす」 for audio whose onsets suggest a tempo: `onsets_bpm` is that
 /// tempo or any tempo twice or half as fast as it any number of times. Of those from 60 to
 /// 180 the one nearest to the song's `song_bpm` is taken (as [`pick_guess`]); when one of
 /// `by_length` ([`source_tempo_guesses`]) is within 2 % of it, that one, with its bars.

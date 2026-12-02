@@ -1,4 +1,4 @@
-//! Sends and buses (spec 3, round 14 M1): returns added and taken away, sends taken before
+//! Sends and buses (spec 3): returns added and taken away, sends taken before
 //! or after the fader, and where the sound of a track or of a folder's bus goes.
 //!
 //! What goes where never makes a loop: a track goes to a folder's bus or to the master, a

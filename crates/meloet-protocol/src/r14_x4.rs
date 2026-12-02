@@ -1,4 +1,4 @@
-//! The hand-off package (round 14 X4, 「ほかの DAW へ渡すひと組を書き出す」;
+//! The hand-off package (「ほかの DAW へ渡すひと組を書き出す」;
 //! docs/architecture.md 27-35).
 //!
 //! 「ファイル ▸ ほかのソフトへ渡す…」 (`Command::OpenHandoff`) opens the export dialog with

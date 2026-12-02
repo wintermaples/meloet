@@ -1,4 +1,4 @@
-//! Round 13 W4, step input: the switch, the arrows, and the switch in the piano roll's view.
+//! Step input: the switch, the arrows, and the switch in the piano roll's view.
 
 use serde_json::{Value, json};
 

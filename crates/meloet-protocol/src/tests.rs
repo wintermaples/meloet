@@ -3425,7 +3425,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b[80..84], 0.0f32.to_le_bytes(), "return B left");
     assert_eq!(b[84..88], 2.0f32.to_le_bytes(), "return B right");
     assert_eq!(b[88..90], 2u16.to_le_bytes(), "mic count");
-    assert_eq!(b[90..92], [0, 0], "folder count (round 13 P1)");
+    assert_eq!(b[90..92], [0, 0], "folder count");
     assert_eq!(b[92..94], (-1320i16).to_le_bytes(), "short-term loudness");
     assert_eq!(b[94..96], [0x00, 0x80], "integrated loudness: none");
     assert_eq!(b[96..98], (-140i16).to_le_bytes(), "true peak");
@@ -3444,7 +3444,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(
         b[152..156],
         [0b100, 69, (-12i8) as u8, 70],
-        "mic 1: a pitch, A4 −12, sung 70 ms ago (round 14 R9)"
+        "mic 1: a pitch, A4 −12, sung 70 ms ago"
     );
     assert_eq!(b[156..160], [0x0d, 0x0c, 0x0b, 0x0a], "mic 2 track");
     assert_eq!(b[160..164], 1.25f32.to_le_bytes(), "mic 2 left");
@@ -3707,7 +3707,7 @@ fn write_fixtures_for_the_ui() {
                     "clipped": m.clipped, "stereo": m.stereo,
                     "pitch": m.pitch.map(|p| json!({"note": p.note, "cents": p.cents})),
                 });
-                // Round 14 R9: left out when not known.
+                // Left out when not known.
                 if let Some(ago) = m.pitch_ago_ms {
                     mic["pitchAgoMs"] = json!(ago);
                 }
@@ -3721,7 +3721,7 @@ fn write_fixtures_for_the_ui() {
         }),
     );
 
-    // `lane-v1` stays as the version before round 14 wrote it: it is still read.
+    // `lane-v1` stays in the older version: it is still read.
     let lane = sample_lane();
     write(
         "lane-v2",

@@ -1,4 +1,4 @@
-//! The language of the screen (protocol 33, round 12 D4).
+//! The language of the screen (protocol 33).
 
 use serde::{Deserialize, Serialize};
 

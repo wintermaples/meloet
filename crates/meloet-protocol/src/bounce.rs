@@ -1,4 +1,4 @@
-//! Turning keys into audio (protocol 33, round 12 A7): 「音のクリップにする」 and
+//! Turning keys into audio (protocol 33): 「音のクリップにする」 and
 //! 「このトラックを音にする」, made by a background job.
 
 use serde::{Deserialize, Serialize};

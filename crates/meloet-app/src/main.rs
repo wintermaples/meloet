@@ -126,7 +126,7 @@ fn send(command: Command, core: State<'_, Core>) -> SendReply {
 }
 
 /// `send` without the reply: the screen does not wait for the core (the keys of the PC
-/// keyboard, R2).
+/// keyboard).
 #[tauri::command]
 fn post(command: Command, core: State<'_, Core>) {
     core.post(command);

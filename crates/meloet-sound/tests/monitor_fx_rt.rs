@@ -1,4 +1,4 @@
-//! The audio thread's rule for 「効果 ▾」 of a vocal track (round 13 V2): the voice going
+//! The audio thread's rule for 「効果 ▾」 of a vocal track: the voice going
 //! through its effects in the engine, their values changing, the voice going off and on and
 //! the input stopping never allocate or free. One test only, so nothing else runs in this
 //! binary while the counts are taken.

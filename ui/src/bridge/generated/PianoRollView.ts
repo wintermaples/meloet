@@ -39,11 +39,11 @@ quantize: QuantizeSettings,
  */
 clipboardNotes: number, 
 /**
- * P4 the rows of 「パターン ▾」, in their order.
+ * The rows of 「パターン ▾」, in their order.
  */
 patterns: Array<PatternView>, 
 /**
- * P4 the pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
+ * The pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
  */
 patternSample: PatternSampleView | null, 
 /**
@@ -51,7 +51,7 @@ patternSample: PatternSampleView | null,
  */
 voice: VoiceView | null, 
 /**
- * W4 「1 音ずつ」 is on (`Command::SetStepInput`).
+ * 「1 音ずつ」 is on (`Command::SetStepInput`).
  */
 stepInput: boolean, 
 /**

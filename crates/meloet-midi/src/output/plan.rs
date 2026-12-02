@@ -1,5 +1,5 @@
 //! When what goes out goes out: the items the sources put in their rings become sends with a
-//! time, in order, and what a source left sounding is let go when it ends (round 14 X2). No
+//! time, in order, and what a source left sounding is let go when it ends. No
 //! device here, so it is tested on its own.
 
 use crate::{MidiEvent, OutEvent, OutItem, OutSource};

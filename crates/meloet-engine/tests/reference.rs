@@ -1,4 +1,4 @@
-//! Round 13 P3, the reference track, without a device and without a disk: a feeder in the test
+//! The reference track, without a device and without a disk: a feeder in the test
 //! plays the read-ahead thread for a vocal track (the song) and for the reference, each frame
 //! saying which frame of the song it is. So the output tells which of the two was heard, and
 //! how much of each.

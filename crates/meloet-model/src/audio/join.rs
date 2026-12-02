@@ -1,4 +1,4 @@
-//! 「クリップをつなげる」 of vocal clips (round 13, user): two or more audio clips of
+//! 「クリップをつなげる」 of vocal clips (user): two or more audio clips of
 //! one vocal track become one clip that plays a new file. The file holds what each clip
 //! sounds like now (its shown take or 「いいとこ取り」, fades, volume, pitch, 「音程を寄せる」,
 //! the pitch fixes, the stretch), with silence between them; it is made outside this crate.

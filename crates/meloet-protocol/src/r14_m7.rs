@@ -1,4 +1,4 @@
-//! Round 14 M7: 「フリーズ」, the ❄ of a keys track (`Command::SetFrozen`, `EndStandIn`;
+//! 「フリーズ」, the ❄ of a keys track (`Command::SetFrozen`, `EndStandIn`;
 //! `TrackView::freeze`). A frozen track sounds from its baked sound (what it gave through
 //! its instrument and its inserts) with its plugins stopped; the fader, the pan, the sends
 //! and the output stay live. The same baked sound stands in by itself for a track that is
@@ -33,7 +33,6 @@ pub enum StandInWhy {
     Overload,
     /// A plugin of the track stopped, or is still being loaded.
     PluginDown,
-    // round 14 X7
     /// A plugin of the track is not on this PC: the baked sound that came with the song
     /// sounds in its place.
     PluginMissing,
@@ -48,7 +47,6 @@ pub enum FreezeBlocked {
     Nothing,
     /// One of its inserts listens to another track (「何の音で下げるか」).
     Keyed,
-    // round 14 X2
     /// Its sound is an outside device: meloet has none of it to bake.
     Outside,
 }
@@ -65,7 +63,6 @@ pub struct FreezeView {
     pub stand_in: Option<StandInWhy>,
     /// With `FreezeState::Off`: the ❄ is shown disabled.
     pub blocked: Option<FreezeBlocked>,
-    // round 14 X7
     /// Not frozen, and the baked sound the song has for the track came in a pack and is the
     /// track's sound as it is: the ❄ freezes the track with it, without asking the plugins
     /// (「入っていた音で鳴らす」).

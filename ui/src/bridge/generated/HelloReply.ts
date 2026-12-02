@@ -3,7 +3,7 @@ import type { Language } from "./Language";
 
 export type HelloReply = { protocolVersion: number, ok: boolean, monoUs: number, 
 /**
- * Round 12 D4: the language of the screen, decided before its first paint (with the
+ * The language of the screen, decided before its first paint (with the
  * page's `lang`).
  */
 language: Language, };

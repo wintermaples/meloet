@@ -15,7 +15,7 @@ pub const INSERT_SLOTS: usize = 4;
 /// How long a fader, a pan or a send takes to reach a new value, in a straight line.
 pub const RAMP_S: f32 = 0.020;
 
-/// The returns, and the sends of a track (round 14 M1).
+/// The returns, and the sends of a track.
 pub const RETURNS: usize = 8;
 
 /// Sends to return A and to return B only, linear.
@@ -25,7 +25,7 @@ pub fn sends_ab(a: f32, b: f32) -> [f32; RETURNS] {
     sends
 }
 
-/// The buses of folders (round 13 P1): what the tracks of a folder go through on their way
+/// The buses of folders: what the tracks of a folder go through on their way
 /// to the master.
 pub const FOLDER_BUSES: usize = 16;
 
@@ -37,7 +37,6 @@ pub enum MixStrip {
     /// 0 is return A, 1 is return B, up to [`RETURNS`].
     Return(usize),
     Master,
-    // round 13 P1
     /// The bus of a folder, 0..[`FOLDER_BUSES`].
     Folder(usize),
 }
@@ -132,7 +131,7 @@ impl Ramp {
     }
 }
 
-/// Round 14 M11: listen-only gains of what a slot gives, while its effect is heard and while
+/// Listen-only gains of what a slot gives, while its effect is heard and while
 /// it is passed by. Belong to the slot, as 「とばす」 does.
 #[derive(Clone, Copy, Debug)]
 struct Trim {
@@ -167,7 +166,7 @@ impl Trim {
     }
 }
 
-/// What the compared slot is to sound like (round 14 M11).
+/// What the compared slot is to sound like.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SlotListen {
     /// 「切る」: passed by with its effect's delay kept.
@@ -199,7 +198,6 @@ struct Slot {
     /// sound down ([`Effect::process_keyed`]); `None`: the sound it works on. Belongs to the
     /// slot, as `bypassed` does.
     key: Option<usize>,
-    // round 14 M11
     /// The one slot of the engine being compared: the sound around it goes through the delay
     /// of [`ListenAid`], and what goes in and comes out goes to the compare ring.
     compared: bool,
@@ -207,7 +205,6 @@ struct Slot {
     /// still counts, and the sound around it is delayed as much, so nothing moves in time.
     out: bool,
     trim: Trim,
-    // round 14 M5
     /// The one slot of the engine whose sound goes to the watch ring.
     watched: bool,
 }
@@ -266,7 +263,7 @@ impl Slot {
         }
     }
 
-    /// Compared (round 14 M11): the gains go from where they are over `ramp`. Returns whether
+    /// Compared: the gains go from where they are over `ramp`. Returns whether
     /// the slot was not the compared one before.
     fn listen(&mut self, listen: SlotListen, fade: u32, ramp: u32) -> bool {
         let fresh = !self.compared;
@@ -440,7 +437,7 @@ fn run(
 }
 
 /// The sounds of the tracks after their faders, over the stretch being rendered, as far as
-/// the slots that hear one of them are to have them (「何の音で下げるか」, round 13 P2).
+/// the slots that hear one of them are to have them (「何の音で下げるか」).
 #[derive(Clone, Copy)]
 pub(crate) struct Keys<'a> {
     /// The tracks whose sound the slots of this strip hear now, each with its left and right
@@ -500,7 +497,7 @@ pub(crate) struct Io<'a> {
     pub ctx: EffectContext,
     pub fade_frames: u32,
     pub keys: Keys<'a>,
-    /// Round 14 M11: for the slot being compared, whichever strip it is on.
+    /// For the slot being compared, whichever strip it is on.
     pub listen: Option<&'a mut ListenAid>,
 }
 
@@ -748,7 +745,7 @@ impl Strip {
         }
     }
 
-    /// Round 14 M11: `slot` (as the commands number it) is the one compared, sounding as
+    /// `slot` (as the commands number it) is the one compared, sounding as
     /// `listen` says, and a slot of the strip that was compared before is not any more; `None`:
     /// no slot of the strip is. Returns whether `slot` was not compared before. `fade` and
     /// `ramp` 0: at once.
@@ -771,7 +768,6 @@ impl Strip {
         fresh
     }
 
-    // round 14 M5
     /// `slot` (as the commands number it) is the one whose sound goes to the watch ring, and
     /// no other slot of the strip; `None`: no slot of the strip.
     pub fn set_watch(&mut self, slot: Option<usize>) {
@@ -984,7 +980,7 @@ impl Strip {
     }
 
     /// The slots are where they are going, without the way there and without running: the
-    /// strip of a frozen track (M7). An old effect waits for [`Strip::give_back`].
+    /// strip of a frozen track. An old effect waits for [`Strip::give_back`].
     pub fn slots_rest(&mut self) {
         self.land();
         for slot in &mut self.slots {

@@ -1,4 +1,4 @@
-//! Round 14 M3: what the multiband compressor and the dynamic EQ do to known signals, with and
+//! What the multiband compressor and the dynamic EQ do to known signals, with and
 //! without a key. The speed (ignored):
 //! `cargo test --release -p meloet-sound --test r14_multiband -- --ignored --nocapture`
 

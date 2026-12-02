@@ -1,9 +1,9 @@
-//! Round 14 F3, templates (docs/architecture.md 27-24): what a track, a strip's effect chain
+//! Templates (docs/architecture.md 27-24): what a track, a strip's effect chain
 //! or the whole song keeps when it is kept as a template, and the steps that bring a track or
 //! a chain back into a song. The templates themselves are kept by `meloet-core`.
 //!
-//! No template holds clips, lanes or audio: a sound made of the song's own audio (round 14
-//! E4) becomes the sine wave, since its file lives in the song's folder.
+//! No template holds clips, lanes or audio: a sound made of the song's own audio
+//! becomes the sine wave, since its file lives in the song's folder.
 
 use std::sync::Arc;
 

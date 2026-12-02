@@ -1,4 +1,4 @@
-//! The knobs of the sounds that come with meloet (round 12, E3): at the values they start at
+//! The knobs of the sounds that come with meloet: at the values they start at
 //! nothing changes to the sample, and each one does what its name says.
 
 mod support;

@@ -1,4 +1,4 @@
-//! The audio thread's rule for the ear-copy desk's loop (round 14 E12): it never allocates or
+//! The audio thread's rule for the ear-copy desk's loop: it never allocates or
 //! frees, whatever the block sizes. One test only, so nothing else runs in this binary while
 //! the counts are taken.
 

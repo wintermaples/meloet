@@ -7,7 +7,7 @@
 //! instrument (as a plugin's would be: the engine works out the points, the computed
 //! instrument passes them over) and the compressor's threshold. Each lane bends every
 //! sixteenth note, over the four bars the song goes round. The last row adds the lane of the
-//! master's fader (round 12, M5).
+//! master's fader.
 
 mod support;
 

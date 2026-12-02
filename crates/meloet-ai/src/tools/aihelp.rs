@@ -1,4 +1,4 @@
-//! The AI help record (round 14 N7): who made what in the song, as meloet's own box shows it.
+//! The AI help record: who made what in the song, as meloet's own box shows it.
 
 use meloet_core::aihelp::record_view;
 use meloet_model::Language;

@@ -1,4 +1,4 @@
-//! Round 14 R9: the guide line for singing and 「歌い直しリスト」 (docs/architecture.md 27-21;
+//! The guide line for singing and 「歌い直しリスト」 (docs/architecture.md 27-21;
 //! `WorkspaceView::sing_guide`, `WorkspaceView::retake`, `Command::SetSingGuide`,
 //! `OpenRetakeList`, `CloseRetakeList`, `RetakeLine`).
 //!

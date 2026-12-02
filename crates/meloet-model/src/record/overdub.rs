@@ -11,7 +11,7 @@
 //! clip shows inside its range goes into it, a note running past its clip's end cut there.
 //!
 //! Notes that start or end outside make the clip grow by whole bars, as written notes do
-//! (B-82), but not over another clip: it stops where the next one starts, and a note reaching
+//! but not over another clip: it stops where the next one starts, and a note reaching
 //! past that stays in the take, trimmed off.
 
 use std::collections::HashSet;

@@ -116,7 +116,7 @@ pub fn add_vocal_recordings(
 }
 
 /// As [`add_vocal_recordings`] for a recording with 「パンチ」 that ends at `punch_end` (spec
-/// 3, V4): on each track the place recorded is from the start of its first take to
+/// 3): on each track the place recorded is from the start of its first take to
 /// `punch_end`. A clip that reaches over an edge of that place is first cut there
 /// ([`crate::arrange::split_clips`]), and the new clip fills the place, also where the
 /// takes end before it.

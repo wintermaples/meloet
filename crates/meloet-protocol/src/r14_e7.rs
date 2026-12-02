@@ -1,4 +1,4 @@
-//! Round 14 E7, the chord lane (spec 3): chords at ticks and the song's key changes in the
+//! The chord lane (spec 3): chords at ticks and the song's key changes in the
 //! arrange's 「コード」 lane (`TimelineView::chords`), the tracks that follow the chords
 //! (「コードについて行く」), 「ノートから読む」 and 「進行から並べる」 into the lane. Chords and key
 //! changes are named by their ids; one picked is `TimelineRef::Chord` or `KeyChange`, and

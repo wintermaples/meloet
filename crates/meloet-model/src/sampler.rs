@@ -1,4 +1,4 @@
-//! Sounds made of the song's own audio (round 14, E4): a piece of an audio file played on
+//! Sounds made of the song's own audio: a piece of an audio file played on
 //! every key at the pitch of the key ([`KeysForm`]), or cut at its onsets or beats into
 //! slices, one on each key from [`FIRST_SLICE_KEY`] up ([`SlicesForm`]), which a drum piano
 //! roll shows as its rows.

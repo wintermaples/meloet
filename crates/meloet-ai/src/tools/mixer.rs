@@ -20,7 +20,7 @@ use crate::trackref::{TrackRef, id_text};
 use meloet_core::ai::AiSong;
 
 /// A strip that is not a track's: "master", "return_a" to "return_h", or a folder's bus as
-/// `{"folder": <id or name>}` (round 14 AI1).
+/// `{"folder": <id or name>}`.
 #[derive(Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum BusArg {
@@ -55,7 +55,7 @@ pub enum NamedBus {
     Master,
     ReturnA,
     ReturnB,
-    // Round 14 M1: the returns a song has once they were added.
+    // The returns a song has once they were added.
     ReturnC,
     ReturnD,
     ReturnE,
@@ -202,7 +202,7 @@ pub(super) fn mixer(read: &AiSong) -> Value {
             v["soloed"] = json!(soloed.contains(&t.id));
             v["send_a_db"] = json!(t.sends[0].db());
             v["send_b_db"] = json!(t.sends[1].db());
-            // Round 14 M1: the sends to the returns after B, the sends taken before the
+            // The sends to the returns after B, the sends taken before the
             // fader, and where the track goes.
             for (bus, _) in doc.returns.lettered().skip(2) {
                 let name = format!("send_{}_db", bus.letter().to_ascii_lowercase());

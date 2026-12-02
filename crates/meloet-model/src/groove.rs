@@ -1,4 +1,4 @@
-//! Round 14 E1: grooves (docs/architecture.md 27-23).
+//! Grooves (docs/architecture.md 27-23).
 //!
 //! A [`Groove`] is a row of grid cells, each `step` ticks long, that says for every cell how
 //! far from its line a note of that cell is played ([`GrooveSlot::shift`], in ticks) and how

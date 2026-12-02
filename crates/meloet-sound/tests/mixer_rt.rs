@@ -45,7 +45,7 @@ fn the_whole_mixer_never_touches_the_allocator() {
     // What sits in each slot, to give parameters that the effect has.
     let mut kinds = vec![[None; INSERT_SLOTS]; strips.len()];
     let (mut loudest, mut blocks) = (0.0f32, 0);
-    // The analysis ring is written (round 12, M2), and the limiter's reduction is read.
+    // The analysis ring is written, and the limiter's reduction is read.
     let mut analysis = song.parts.handle.take_analysis().expect("the reader");
     let meters = song.parts.handle.meters().clone();
     let (mut analysed, mut held) = (0, 0.0f32);
@@ -121,7 +121,7 @@ fn the_whole_mixer_never_touches_the_allocator() {
             _ => {}
         }
         if round % 37 == 5 {
-            // 「フリーズ」 and back (round 14 M7); with no baked sound the track stays live.
+            // 「フリーズ」 and back; with no baked sound the track stays live.
             song.send(EngineCommand::SetFrozen {
                 track: round % TRACKS,
                 on: round % 2 == 1,

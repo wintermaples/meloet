@@ -1,4 +1,4 @@
-//! The take table (round 14 N1; docs/architecture.md 27-33): the rows of 「歌詞の行 × テイク」
+//! The take table (docs/architecture.md 27-33): the rows of 「歌詞の行 × テイク」
 //! of a vocal clip, and which take a row is filled with.
 //!
 //! Pure: the caller places the sung words of every take of the clip in the song's ticks

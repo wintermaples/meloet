@@ -1,4 +1,4 @@
-//! Round 14 M5: the one insert slot whose sound goes to the watch ring, for the spectrum behind
+//! The one insert slot whose sound goes to the watch ring, for the spectrum behind
 //! the drawn EQ (`EngineCommand::SetWatchSlot`, docs/architecture.md 27-17). Only for listening.
 
 mod common;

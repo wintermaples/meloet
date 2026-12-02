@@ -1,4 +1,4 @@
-//! The shapes protocol 38 added (bug sweep, 2026-11-25): what the status line says when the
+//! The shapes protocol 38 added: what the status line says when the
 //! files of a recording, or a file brought in, cannot be written.
 
 use serde_json::{Value, json};

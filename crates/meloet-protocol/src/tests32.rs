@@ -1,8 +1,7 @@
-//! The shapes protocol 32 added (round 12, wave 2): keeping what was just played (R1), playing
-//! with the PC keyboard (R2), the glow of the sounding notes (E1), drum patterns (P4),
-//! repeating clips (A1), presets of the built-in effects (M1), three more effects (M6), 「音が
-//! 大きすぎます」 (M2), mp3 and the song's information (F2), and the telemetry binary 5 (M2,
-//! E7, M3).
+//! The shapes protocol 32 added: keeping what was just played, playing with the PC
+//! keyboard, the glow of the sounding notes, drum patterns, repeating clips, presets of the
+//! built-in effects, three more effects, 「音が大きすぎます」, mp3 and the song's information,
+//! and the telemetry binary 5.
 
 use serde_json::{Value, json};
 

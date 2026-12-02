@@ -1,4 +1,4 @@
-//! The shape protocol 37 added (the owner, 2026-11-25): the keys a plugin instrument names
+//! The shape protocol 37 added (the owner's request): the keys a plugin instrument names
 //! (LV2 midnam), for the drum piano roll of its track.
 
 use serde_json::{Value, json};

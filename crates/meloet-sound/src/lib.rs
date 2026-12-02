@@ -7,12 +7,10 @@
 
 pub mod effects;
 pub mod knobs;
+pub mod material;
 pub mod memory;
 pub mod phrases;
 pub mod sampler;
 pub mod sf2;
-pub mod synth;
-// round 14 X3
-pub mod material;
-// round 14 X6
 pub mod sfz;
+pub mod synth;

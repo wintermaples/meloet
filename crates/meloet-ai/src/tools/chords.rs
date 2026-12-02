@@ -1,4 +1,4 @@
-//! The 「コード」 lane (round 14 E7) for the AI link: chords at beats, the song's key changes at
+//! The 「コード」 lane for the AI link: chords at beats, the song's key changes at
 //! bars, the tracks that follow the chords, and chords read from a track's notes. Chords are
 //! written as text such as "Am7"; slash chords and sixths are not in meloet.
 

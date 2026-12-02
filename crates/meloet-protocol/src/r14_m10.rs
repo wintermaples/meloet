@@ -1,4 +1,4 @@
-//! Round 14 M10: mix snapshots, and hearing an old mix (spec 3, round 14 M10; docs/architecture.md
+//! Mix snapshots, and hearing an old mix (spec 3; docs/architecture.md
 //! 27-18). A **mix** is what the faders, the pans, the sends and the effects of the strips are
 //! set to (the table is in docs/spec/7-readings.md, A-33 M10). A song keeps mixes under a name
 //! (`SongView::mix_snapshots`), and every step of the history has the mix the song had after it.

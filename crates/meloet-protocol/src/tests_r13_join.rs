@@ -1,4 +1,4 @@
-//! Round 13, joining audio clips (user): the same intent as for keys clips, and
+//! Joining audio clips (user): the same intent as for keys clips, and
 //! 「つなげています…」 in the section `audioWork` while the file is written.
 
 use serde_json::{Value, json};

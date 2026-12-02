@@ -1,4 +1,4 @@
-//! Macros made from the history (round 14 F5; docs/architecture.md 27-29): steps picked in
+//! Macros made from the history (docs/architecture.md 27-29): steps picked in
 //! the history band, kept under a name on the PC (`macros.json` next to the settings), and
 //! done again to what is selected then. Core keeps, beside each step an intent of the screen
 //! made, that intent; a macro is the list of them without the ids they named. Keeping and
@@ -202,7 +202,7 @@ mod tests {
         );
     }
 
-    /// Writes `ui/src/bridge/generated/macros.ts`: the numbers F5 added.
+    /// Writes `ui/src/bridge/generated/macros.ts`: the numbers of macros.
     #[test]
     fn export_macro_numbers() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

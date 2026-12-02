@@ -1,4 +1,4 @@
-//! Round 14 E12, the ear-copy desk: a part of a song heard with a focus, and the notes the
+//! The ear-copy desk: a part of a song heard with a focus, and the notes the
 //! piano roll shows of it.
 //!
 //! A focus keeps the low part (a bass line) or the middle (a melody) of the sound with

@@ -1,4 +1,4 @@
-//! Round 14 R1: the keys tracks that record together, and the keyboard each one takes.
+//! The keys tracks that record together, and the keyboard each one takes.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,7 +59,7 @@ impl Song {
         let target = self.keys_target();
         let armed = self.armed_keys();
         if armed.is_empty() {
-            // round 14 X2: a keys target that sounds outside plays while a vocal track
+            // A keys target that sounds outside plays while a vocal track
             // records that sound back; its ● set by hand records its keys too.
             let outside = |t: &TrackId| {
                 self.doc

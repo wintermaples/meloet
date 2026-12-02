@@ -625,7 +625,7 @@ fn random_steps_keep_every_lane_with_its_target() {
     assert_eq!(held(&doc), held(&Doc::new_default()));
 }
 
-// ---- the master's lane and the fade-out (round 12, M5) ----
+// ---- the master's lane and the fade-out ----
 
 const BAR: u64 = 4 * Q;
 const M: LaneHome = LaneHome::Master;

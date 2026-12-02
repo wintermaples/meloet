@@ -1,4 +1,4 @@
-//! Round 14 O2: 「ペダルのにごり取り」 (spec 3, round 14 O2; docs/architecture.md 27-34).
+//! 「ペダルのにごり取り」 (spec 3; docs/architecture.md 27-34).
 //!
 //! Rust finds, in the shown take of the piano roll's keys clip, the chord changes where notes
 //! of the chord before still ring by the sustain pedal alone (`PianoRollView::pedal`).

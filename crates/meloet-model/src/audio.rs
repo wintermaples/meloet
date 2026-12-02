@@ -111,18 +111,18 @@ pub struct AudioTake {
     pub frames: u64,
     /// `None`: the audio has no tempo (a file brought in, 「—」).
     pub sync: Option<SourceTempo>,
-    /// 「音程を直す」 (round 13, V5): the notes of the voice moved or made flat by hand, in
+    /// 「音程を直す」: the notes of the voice moved or made flat by hand, in
     /// the order of `from`, none over another ([`fixes_are_valid`]). Changing them gives the
     /// clip a take with a new id over the same audio (`audio::fix::fix_pitch`). The file
     /// stays as it is: the sound with the fixes is made from it.
     pub fixes: Vec<BlobFix>,
-    /// The warp markers (round 14, E3): which frame of the file sounds where, in the order
+    /// The warp markers: which frame of the file sounds where, in the order
     /// of `src` ([`warp::warp_is_valid`]); empty for audio that is not warped. Changing
     /// them gives the clip a take with a new id over the same audio, as the fixes do.
     pub warp: Vec<WarpMarker>,
 }
 
-/// One warp marker of a vocal take (round 14, E3), in frames of the take's file at the
+/// One warp marker of a vocal take, in frames of the take's file at the
 /// file's own rate: the audio of frame `src` sounds at the moment frame `at` would sound
 /// with no warp. Between two markers the audio is stretched evenly, and outside the first
 /// and the last it runs at its own speed (`warp::WarpMap`).
@@ -132,7 +132,7 @@ pub struct WarpMarker {
     pub at: u64,
 }
 
-/// One note of the voice moved or made flat by hand (round 13, V5): the frames `from..to` of
+/// One note of the voice moved or made flat by hand: the frames `from..to` of
 /// the take's file, at the file's own rate. The range is the one the note had when it was
 /// first touched; it says by itself what is moved, whatever is found in the audio later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -211,9 +211,9 @@ pub struct AudioShape {
     pub cents: i8,
     /// 「声の感じを保つ」.
     pub keep_formant: bool,
-    /// 「音程を寄せる」 (round 12, M7). `None`: strength 0, the audio as it is.
+    /// 「音程を寄せる」. `None`: strength 0, the audio as it is.
     pub tune: Option<Tune>,
-    /// 「作り方」 of 「音程を寄せる」 and 「音程を直す」 (round 13, user).
+    /// 「作り方」 of 「音程を寄せる」 and 「音程を直す」 (user).
     pub method: PitchMethod,
 }
 
@@ -241,7 +241,7 @@ impl AudioShape {
     }
 }
 
-/// 「作り方」 of the pitch of a vocal clip (round 13, user): what makes its
+/// 「作り方」 of the pitch of a vocal clip (user): what makes its
 /// 「音程を寄せる」 and 「音程を直す」 (docs/architecture.md 26-16).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PitchMethod {
@@ -253,7 +253,7 @@ pub enum PitchMethod {
     Stretch,
 }
 
-/// 「音程を寄せる」 of a vocal clip (round 12, M7): the sung pitch is brought toward the
+/// 「音程を寄せる」 of a vocal clip: the sung pitch is brought toward the
 /// nearest note of the scale the clip took when the strength left 0, by `strength` percent.
 /// Changing the song's scale later does not change it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,7 +274,7 @@ impl Tune {
 /// The strength of 「音程を寄せる」 at its end, in percent.
 pub const TUNE_STRENGTH_MAX: u8 = 100;
 
-/// A part of a vocal clip of 「いいとこ取り」 (round 12, A8): from `from` (ticks from the
+/// A part of a vocal clip of 「いいとこ取り」: from `from` (ticks from the
 /// clip's start) to the next piece's `from` (to the clip's end for the last), take `take`
 /// (its place in the clip's takes) sounds. The takes do not change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

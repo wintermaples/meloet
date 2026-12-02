@@ -1,4 +1,4 @@
-//! Round 14 R1: several tracks recorded at once. The ● of a keys track can be set by hand
+//! Several tracks recorded at once. The ● of a keys track can be set by hand
 //! (`Command::ToggleKeysArm`), and a keys track takes one keyboard or all of them
 //! (`Command::SetKeysFrom`).
 

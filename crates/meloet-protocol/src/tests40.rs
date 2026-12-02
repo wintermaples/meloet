@@ -1,5 +1,5 @@
-//! The shapes protocol 40 changed (2026-11-28): the drum patterns moved from the shelf into the
-//! piano roll's 「パターン ▾」, with the notes they leave out on a kit that lacks their keys.
+//! The shapes protocol 40 changed: the drum patterns are in the piano roll's
+//! 「パターン ▾」, with the notes they leave out on a kit that lacks their keys.
 
 use serde_json::{Value, json};
 

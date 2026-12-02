@@ -15,37 +15,34 @@ mod analyze;
 mod arrange;
 mod automation;
 mod batch;
+mod chords;
+mod curves;
 mod files;
+mod folders;
+mod grooves;
 mod keynames;
+mod lyrics;
 mod midi;
 mod mixer;
 mod notes;
 mod outputs;
 mod params;
 mod plugstate;
-// round 14 AI4
 mod pointed;
 mod presets;
-mod render;
-mod sets;
-mod surge;
-mod timing;
-// round 14 AI1
-mod chords;
-mod curves;
-mod folders;
-mod grooves;
-mod lyrics;
 mod punch;
 mod reference;
+mod render;
 mod routing;
 mod sections;
+mod sets;
 mod several;
 mod shape;
+mod surge;
+mod timing;
 mod vocal;
 
 pub(crate) use punch::punch_value;
-// round 14 N7
 mod aihelp;
 
 use std::path::{Component, Path, PathBuf};
@@ -91,7 +88,7 @@ const BURST: f64 = 30.0;
 const PER_SECOND: f64 = 10.0;
 
 /// The answer to open_song and new_song while the song has unsaved changes (the lead's
-/// words, 2026-11-23).
+/// words).
 const UNSAVED: &str = "保存していない変更があります。先に save_song するか、人に聞いてください。";
 
 /// Longest path a tool takes.
@@ -121,7 +118,7 @@ surge_remove_modulation, surge_set_patch_params); automation (get_automation, ad
 delete_lane, write_automation, move_automation, delete_automation); listening (measure_mix, \
 analyze_bands, measure_plugin_outputs, render_audio, render_note, get_clip_audio); pointing \
 (get_pointed: what the person pointed at with 「AI に見せる」, for \"this\" or \"here\").\n\
-Since round 14: lyrics (get_lyrics, add_lyric, set_lyric, move_lyric, delete_lyric, \
+Also: lyrics (get_lyrics, add_lyric, set_lyric, move_lyric, delete_lyric, \
 paste_lyrics); chords (get_chords, write_chords, move_chord, delete_chords, set_key_change, \
 delete_key_change, read_chords, set_follow_chords); folders (group_tracks, ungroup_folder, \
 rename_folder, set_track_folder; mixer tools take bus {\"folder\": id}); routing (add_return, \
@@ -545,7 +542,6 @@ impl Tools {
                 + Self::render_router()
                 + Self::analyze_router()
                 + Self::pointed_router()
-                // round 14 AI1
                 + Self::lyrics_router()
                 + Self::chords_router()
                 + Self::folders_router()

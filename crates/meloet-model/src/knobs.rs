@@ -1,4 +1,4 @@
-//! The four knobs of a built-in sound (round 12, E3): 「明るさ」「立ち上がり」「のび」「ゆれ」,
+//! The four knobs of a built-in sound: 「明るさ」「立ち上がり」「のび」「ゆれ」,
 //! each 0..=100 %. Part of the song, per track. At the default values a sound is as it was
 //! before the knobs (to the sample). A lane moves knob `n` as `AutoTarget::Instrument { param:
 //! n }` of a built-in sound.

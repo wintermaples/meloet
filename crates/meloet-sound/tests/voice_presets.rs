@@ -1,4 +1,4 @@
-//! The chains of 「声の音 ▾」 (round 13, V3) as sound: at 「強さ」 0 % they leave the voice as
+//! The chains of 「声の音 ▾」 as sound: at 「強さ」 0 % they leave the voice as
 //! it is, sample for sample; at 60 % and 100 % they change it, and stay finite.
 
 mod support;

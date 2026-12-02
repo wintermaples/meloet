@@ -78,13 +78,13 @@ pub struct AudioClipView {
     /// the take has a tempo. The tempo the audio was played at, as tempo points from the
     /// take's tick 0, for placing the waveform.
     pub source_tempo: Option<SourceTempoView>,
-    /// Round 12 A8: every take of the clip, in the order of the clip's takes (the shown one
+    /// Every take of the clip, in the order of the clip's takes (the shown one
     /// too), for the rows of the band 「いいとこ取り」.
     pub takes: Vec<AudioTakeView>,
-    /// Round 14 E3: the warp markers of the shown take, in the order of `src`; none for
+    /// The warp markers of the shown take, in the order of `src`; none for
     /// audio that is not warped (`crate::r14_e3`).
     pub warp: Vec<crate::WarpMarkerView>,
-    /// Round 14 R5: the clip's volume line (`crate::r14_r5`); none for no line.
+    /// The clip's volume line (`crate::r14_r5`); none for no line.
     pub level: Vec<crate::LevelPointView>,
 }
 
@@ -143,7 +143,7 @@ pub struct StretchView {
     pub cents: i8,
     /// 「声の感じを保つ」.
     pub keep_formant: bool,
-    /// Round 12 M7 「音程を寄せる」; `None` at strength 0.
+    /// 「音程を寄せる」; `None` at strength 0.
     pub tune: Option<TuneView>,
 }
 
@@ -162,11 +162,11 @@ pub struct SelectedClip {
     /// (`Command::FindAudio`) and 「曲から外す」 (`Command::RemoveMissing`) in place of the
     /// groups.
     pub missing: Option<MissingAudioView>,
-    /// Round 12 M7: the row 「音程を寄せる」 can be used; `false` shows it disabled.
+    /// The row 「音程を寄せる」 can be used; `false` shows it disabled.
     pub tune_usable: bool,
-    /// Round 14 E3: `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
+    /// `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
     pub warp: Option<crate::WarpView>,
-    /// Round 14 R5: 「大きさをそろえる」 is at work for this clip.
+    /// 「大きさをそろえる」 is at work for this clip.
     pub leveling: Option<crate::LevelingView>,
 }
 
@@ -217,10 +217,9 @@ pub struct MissingAudioView {
 pub struct AudioWorkView {
     /// In the order they were started. A job is gone when it is done.
     pub jobs: Vec<AudioJob>,
-    /// Round 12 A7: the keys being turned into audio (`Command::BounceToAudio`,
+    /// The keys being turned into audio (`Command::BounceToAudio`,
     /// `Command::BounceTrack`); `None` when none is.
     pub bounce: Option<BounceView>,
-    // round 13 (joining audio clips, user)
     /// 「つなげています…」 on the status line: vocal clips are being joined into one file
     /// (`Command::JoinClips`); the step is made once it is written.
     pub joining: bool,
@@ -298,13 +297,13 @@ pub enum StretchChange {
     Cents { cents: f64 },
     /// 「声の感じを保つ」.
     KeepFormant { on: bool },
-    /// Round 12 M7 「音程を寄せる」, the strength in percent: to the nearest whole number
+    /// 「音程を寄せる」, the strength in percent: to the nearest whole number
     /// inside 0..=`TUNE_STRENGTH_MAX`, sent when the drag of the bar ends (the screen alone
     /// moves while it goes on). From 0 the clip takes the song's scale (`PianoRollView::scale`)
     /// with it; to 0 the scale it kept goes (`StretchView::tune` is `None`). One step
     /// (`StepName::SetClipTune`). In `Command::SetClipsStretch` it does nothing.
     TuneStrength { percent: f64 },
-    /// M7 「いまのスケールにする」: the clip takes the song's scale now. Nothing at strength 0,
+    /// 「いまのスケールにする」: the clip takes the song's scale now. Nothing at strength 0,
     /// or when it has that scale already. One step (`StepName::SetClipTune`). In
     /// `Command::SetClipsStretch` it does nothing.
     TuneScale,

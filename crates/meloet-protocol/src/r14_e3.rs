@@ -1,4 +1,4 @@
-//! Warp of a vocal clip (round 14 E3; docs/architecture.md 27-6).
+//! Warp of a vocal clip (docs/architecture.md 27-6).
 //!
 //! A warp marker `{src, at}`, in frames of the clip's file at the file's own rate, says
 //! that the audio of frame `src` sounds at the moment frame `at` would sound with no warp.

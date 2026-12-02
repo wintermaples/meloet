@@ -148,14 +148,13 @@ pub enum MidiMessage {
     Stopped {
         reason: String,
     },
-    // round 14 X2
     /// The ports meloet can send to ([`list_out_ports`]), all of them: once right after
     /// `Ready`, then whenever the list changes.
     Outputs(Vec<OutPort>),
 }
 
 /// A port of the sequencer that meloet can send to: an outside synth, a drum machine, a sound
-/// module (round 14 X2).
+/// module.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutPort {
     /// Made like [`Keyboard::id`]: the same when the device is plugged in again.

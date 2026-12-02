@@ -1,4 +1,4 @@
-//! 「フリーズ」 (round 14 M7, docs/architecture.md 27-11): the baked sound of a track stands for
+//! 「フリーズ」 (docs/architecture.md 27-11): the baked sound of a track stands for
 //! its instrument and its slots. The baked sound here is what the same engine gave for the
 //! track alone (fader at unity, pan in the middle, no sends), as the core's job renders it;
 //! a feeder in the test plays the read-ahead thread.

@@ -1,5 +1,4 @@
-//! The volume line inside a vocal clip and 「大きさをそろえる」 (round 14 R5;
-//! docs/architecture.md 27-16).
+//! The volume line inside a vocal clip and 「大きさをそろえる」 (docs/architecture.md 27-16).
 //!
 //! A clip's line is points of a gain in dB at ticks from the clip's start
 //! (`AudioClipView::level`), on top of its volume and its fades. Between two points it goes

@@ -176,12 +176,12 @@ pub struct Insert {
     effect: InsertEffect,
     /// 「とばす」 (spec 3, 13-A): the sound passes the slot by. The values stay.
     pub bypassed: bool,
-    /// 「何の音で下げるか」 (spec 3, round 13 P2): the track whose sound after its fader the
+    /// 「何の音で下げるか」 (spec 3): the track whose sound after its fader the
     /// compressor or the gate of a track listens to, to know how far to bring its own sound
     /// down. `None`: its own sound, 「このトラック」. Only [`EffectKind::takes_key`] effects on
     /// a track have one ([`set_key`]).
     pub key: Option<TrackId>,
-    /// A voice preset put it (round 13, V3, `crate::voice`): another preset replaces it.
+    /// A voice preset put it (`crate::voice`): another preset replaces it.
     pub voice: bool,
 }
 
@@ -312,7 +312,7 @@ impl Channel {
     }
 }
 
-/// At most this many returns in a song, and sends on a track (round 14 M1).
+/// At most this many returns in a song, and sends on a track.
 pub const MAX_RETURNS: usize = 8;
 
 /// A send and the return it goes to. A and B are always there (spec 3 Y9); C to H are there
@@ -496,7 +496,6 @@ pub enum StripId {
     Track(TrackId),
     Return(Bus),
     Master,
-    // round 13 P1
     /// The bus of a folder.
     Folder(FolderId),
 }
@@ -907,7 +906,6 @@ pub fn replace_plugin_effect(
 pub enum Missing<'a> {
     Sf2(&'a str),
     Plugin(&'a str),
-    // round 14 X6
     Sfz(&'a str),
 }
 
@@ -1030,7 +1028,7 @@ pub fn set_plugin_state(
     })
 }
 
-/// 「全部のトラックを下げる」 (round 12, M2): every track `db` (> 0) lower, as one step. A
+/// 「全部のトラックを下げる」: every track `db` (> 0) lower, as one step. A
 /// track whose volume a lane moves (not resting) gets every point of the lane lowered and
 /// keeps its fader; the others get their fader lowered ([`Gain::lowered`]). The returns and
 /// the master stay. `Unchanged` when no track changes.
@@ -1084,7 +1082,6 @@ pub fn toggle_return_mute(doc: &Doc, bus: Bus) -> Result<Edit, EditError> {
     })
 }
 
-// round 14 M5
 pub mod eq;
 mod keys;
 mod routing;

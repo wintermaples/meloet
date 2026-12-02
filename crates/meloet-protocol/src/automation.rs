@@ -1,7 +1,7 @@
 //! Automation (protocol 21; docs/architecture.md 21-5, 21-8, 21-15).
 //!
 //! A lane belongs to a track and moves one thing of it; the master has a lane of its volume
-//! (protocol 33, round 12 M5). `song` has each lane's header only;
+//! (protocol 33). `song` has each lane's header only;
 //! the points are the reply of the `lane` invoke, binary, kept by the screen by `lane_id` as
 //! takes are: a lane whose points change gets a new `lane_id`.
 //!
@@ -9,7 +9,7 @@
 //! send's length (spec 2 「メーターとフェーダーの目盛」; 0 is −∞), `(pan + 100) / 200`, the
 //! bar of a parameter in the parameters panel, a step as n / (steps − 1), a switch and the
 //! mute 0 or 1. Between two points the value goes over ticks in a straight line, or as the
-//! curve of the first of them says (round 14 E2, `crate::r14_e2`); in a lane with `step` it
+//! curve of the first of them says (`crate::r14_e2`); in a lane with `step` it
 //! stays at the point before. Before the first point it is the first point's value, after
 //! the last the last's.
 
@@ -37,7 +37,7 @@ pub enum AutoTarget {
     },
     Mute,
     /// A parameter of the plugin that is the track's instrument: `ParamRow::id`. Of a sound
-    /// that comes with meloet (round 12 E3), a knob: its place in `SoundKnob::ALL`.
+    /// that comes with meloet, a knob: its place in `SoundKnob::ALL`.
     Instrument {
         param: u32,
     },
@@ -51,7 +51,7 @@ pub enum AutoTarget {
     },
 }
 
-/// Whose a lane is (round 12 M5): a track's (`TrackView::lanes`) or the master's
+/// Whose a lane is: a track's (`TrackView::lanes`) or the master's
 /// (`MasterView::lanes`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -87,7 +87,7 @@ pub struct LaneRef {
     pub target: AutoTarget,
 }
 
-/// M5 「曲の終わりにフェードアウトをつける…」 (`Command::AddFadeOut`): the bars its box starts
+/// 「曲の終わりにフェードアウトをつける…」 (`Command::AddFadeOut`): the bars its box starts
 /// at, and the most it takes (from 1).
 pub const FADE_OUT_BARS_DEFAULT: u32 = 4;
 pub const FADE_OUT_BARS_MAX: u32 = 16;
@@ -119,7 +119,7 @@ pub enum LaneName {
         plugin: String,
         param: Option<String>,
     },
-    /// A knob of a sound that comes with meloet (round 12 E3): the screen has its name.
+    /// A knob of a sound that comes with meloet: the screen has its name.
     Knob {
         knob: SoundKnob,
     },
@@ -190,7 +190,7 @@ pub struct AutoSelection {
 
 pub const LANE_KIND: u8 = 3;
 pub const LANE_VERSION: u8 = 2;
-/// The version before round 14, whose points have no curves: still read, every line straight.
+/// The older version, whose points have no curves: still read, every line straight.
 pub const LANE_VERSION_STRAIGHT: u8 = 1;
 pub const LANE_HEADER_LEN: usize = 16;
 pub const LANE_POINT_LEN: usize = 16;

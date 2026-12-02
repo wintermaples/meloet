@@ -1,4 +1,4 @@
-//! The language the names of new things are made in (round 12, D4): a new song, a new track.
+//! The language the names of new things are made in: a new song, a new track.
 //! Once made, a name is part of the song: it stays as it is when the language changes later,
 //! and a song made in one language keeps its names when opened in the other.
 

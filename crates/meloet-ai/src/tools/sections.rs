@@ -1,6 +1,6 @@
-//! Sections for the AI link (round 14 AI1): the song cut at its markers, each section from a
-//! marker to the next (round 14 K1, the section lane), moved, copied, put in another order,
-//! copied right after itself, taken out, or given empty bars before it (round 12 A2).
+//! Sections for the AI link: the song cut at its markers, each section from a
+//! marker to the next (the section lane), moved, copied, put in another order,
+//! copied right after itself, taken out, or given empty bars before it.
 
 use std::borrow::Cow;
 

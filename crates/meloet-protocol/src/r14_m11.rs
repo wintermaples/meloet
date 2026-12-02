@@ -1,4 +1,4 @@
-//! Round 14 M11: 「聞きくらべ」, an insert heard in and out in turn at the same loudness
+//! 「聞きくらべ」, an insert heard in and out in turn at the same loudness
 //! (`Command::CompareInsert`, `SetCompareIn`, `SetCompareMatch`, `EndCompare`). Listening only:
 //! the song, the history and the export never change, and nothing is a step or is saved.
 

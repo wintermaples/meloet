@@ -1,4 +1,4 @@
-//! 「いいとこ取り」 of a vocal clip (round 12, A8): which take sounds where.
+//! 「いいとこ取り」 of a vocal clip: which take sounds where.
 //!
 //! `Clip::comp` is empty (the shown take sounds all along) or covers the whole clip: the
 //! pieces are in the order of `from` (ticks from the clip's start), the first at 0, each
@@ -177,7 +177,6 @@ pub fn clear_comp(doc: &Doc, clip: ClipId) -> Result<Edit, EditError> {
     })
 }
 
-// round 14 N1
 pub mod table;
 
 #[cfg(test)]

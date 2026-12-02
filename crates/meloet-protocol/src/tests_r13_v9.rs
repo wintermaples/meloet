@@ -1,4 +1,4 @@
-//! Round 13 V9, the tuner: its switch, and its reading in the telemetry's mic meters
+//! The tuner: its switch, and its reading in the telemetry's mic meters
 //! (telemetry version 6).
 
 use serde_json::{Value, json};

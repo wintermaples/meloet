@@ -1,5 +1,5 @@
-//! Round 14 M11: the insert slot heard in and out in turn, at the same loudness
-//! (`EngineCommand::SetListenSlot`, docs/architecture.md 27-9). Round 14 M10: the gain after
+//! The insert slot heard in and out in turn, at the same loudness
+//! (`EngineCommand::SetListenSlot`, docs/architecture.md 27-9). The gain after
 //! the master's inserts that brings the louder of two mixes down (`SetListenTrim`, 27-18).
 //! Only for listening.
 

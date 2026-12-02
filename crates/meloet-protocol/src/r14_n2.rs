@@ -1,5 +1,4 @@
-//! 「弾き直し」: replaying replaces only what was replayed (round 14 N2;
-//! docs/architecture.md 27-30).
+//! 「弾き直し」: replaying replaces only what was replayed (docs/architecture.md 27-30).
 //!
 //! With 「弾き直し」 on (`Command::SetReplay`, next to 「重ねる」), a recording on a keys
 //! clip goes into its shown take in place of the old notes it replays

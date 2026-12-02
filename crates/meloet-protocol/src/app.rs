@@ -1,4 +1,4 @@
-//! What belongs to meloet on this PC rather than to a song (protocol 31; round 12 A5 and D1):
+//! What belongs to meloet on this PC rather than to a song (protocol 31):
 //! the songs opened lately and the check for a new version.
 
 use serde::{Deserialize, Serialize};

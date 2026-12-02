@@ -33,6 +33,7 @@ pub mod presets;
 pub mod proposal;
 pub mod quantize;
 pub mod record;
+pub mod retake;
 pub mod roll;
 pub mod sampler;
 pub mod sections;
@@ -43,18 +44,18 @@ pub mod ties;
 pub mod time;
 pub mod timeline;
 pub mod voice;
-// round 14 R9
-pub mod retake;
 
 pub use arp::{ARP_GATE_PERCENT, ARP_KEYS_MAX, ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape};
 pub use arrange::{ClipEdge, ClipEdited, ClipsSplit};
 pub use audio::bounce::{BOUNCED_SUFFIX, BOUNCED_SUFFIX_EN, Bounced, bounce_track};
+pub use audio::clips::import_audio_with;
 pub use audio::clips::{
     FadeEnd, ImportPlan, ImportedAudio, ImportedClip, fit_fades, import_audio, remove_audio,
     set_clip_fade, set_clip_gain, set_clips_shape,
 };
-// round 14 X3
-pub use audio::clips::import_audio_with;
+pub use audio::comp::table::{
+    CellScore, TableRow, best_take, comp_with, sung_there, table_rows, take_over,
+};
 pub use audio::comp::{clear_comp, comp_is_valid, set_comp};
 pub use audio::fade::{clip_fade_gain, fade_gain};
 pub use audio::fix::fix_pitch;
@@ -125,6 +126,10 @@ pub use mute_sets::MuteSet;
 pub use names::{Language, first_song_name};
 pub use notes::{NoteField, NotesEdited, WriteAt};
 pub use outside::{OUTSIDE_EARLY_MAX_MS, OutsideRef, add_outside_return, set_outside};
+pub use retake::{
+    GuideNote, LateEntry, LineMarks, LineSpan, PitchOff, Sung, SungPoint, auto_guide, guide_notes,
+    line_marks, line_spans, melody_height, pick_melody,
+};
 pub use roll::{Grid, MusicalScale, QuantizeAlign, QuantizeSettings, RollSettings, ScaleMode};
 pub use sampler::{KeysForm, SamplerForm, SamplerId, SamplerRef, SliceBy, SlicesForm};
 pub use song::{
@@ -135,15 +140,6 @@ pub use tempo_map::{Beat, MeterAt, MeterChange, TempoMap, TempoPoint, Timeline, 
 pub use ties::{KnobTarget, KnobTie};
 pub use time::{Meter, TICKS_PER_QUARTER, Tempo, TickRange};
 pub use voice::{VoiceChoice, VoicePreset};
-// round 14 R9
-pub use retake::{
-    GuideNote, LateEntry, LineMarks, LineSpan, PitchOff, Sung, SungPoint, auto_guide, guide_notes,
-    line_marks, line_spans, melody_height, pick_melody,
-};
-// round 14 N1
-pub use audio::comp::table::{
-    CellScore, TableRow, best_take, comp_with, sung_there, table_rows, take_over,
-};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackId(pub u32);
@@ -201,7 +197,7 @@ mod tests {
         assert!(!song.session.loop_on);
     }
 
-    /// Round 12 D4: the names of a new song, a new track and a new vocal track follow the
+    /// The names of a new song, a new track and a new vocal track follow the
     /// language they are made in; the rest of the song is the same.
     #[test]
     fn names_of_new_things_per_language() {

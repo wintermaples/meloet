@@ -1,4 +1,4 @@
-//! The knobs of a sound that comes with meloet (round 12, E3). [`Knobbed`] goes around every
+//! The knobs of a sound that comes with meloet. [`Knobbed`] goes around every
 //! such instrument of a track: it holds 「明るさ」, a filter on what the instrument puts out,
 //! and hands 「立ち上がり」, 「のび」 and 「ゆれ」 to the instrument's voices
 //! (`meloet_engine::knobs`). The filter's state is the track's own: the samples of a sound

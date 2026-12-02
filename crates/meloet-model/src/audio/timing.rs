@@ -1,4 +1,4 @@
-//! Timing of a sung line (round 14, R4; docs/architecture.md 27-15): the blobs of a vocal
+//! Timing of a sung line (docs/architecture.md 27-15): the blobs of a vocal
 //! take moved left and right, their heads put on the beat or on the heads of another voice.
 //!
 //! There is one model of "this audio sounds at another moment": the warp markers of the

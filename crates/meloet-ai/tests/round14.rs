@@ -1,4 +1,4 @@
-//! The tools of round 14 AI1 through the AI link's socket: lyrics, chords, folders, where sound
+//! The tools through the AI link's socket: lyrics, chords, folders, where sound
 //! goes, voice presets, punch, note shaping, automation curves, sections and grooves.
 
 mod common;

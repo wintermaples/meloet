@@ -1,4 +1,4 @@
-//! Keys takes compared note by note (round 14 R8; docs/architecture.md 27-22).
+//! Keys takes compared note by note (docs/architecture.md 27-22).
 //!
 //! The piano roll shows a keys clip's take against another take of the same clip
 //! (`Command::CompareTake`, not a step, not saved): Rust pairs the notes

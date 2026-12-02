@@ -42,7 +42,7 @@ const ENDING_WAIT: Duration = Duration::from_secs(3);
 /// Takes the mp3 encoder's tuning knobs out of the environment, so that an exported mp3 is
 /// the same whatever the person's environment holds.
 fn clear_mp3_tuning() {
-    for name in meloet_core::export::sink::MP3_ENCODER_ENV {
+    for name in meloet_export::sink::MP3_ENCODER_ENV {
         // SAFETY: called first in main, before any thread exists.
         unsafe { std::env::remove_var(name) };
     }

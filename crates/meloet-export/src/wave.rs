@@ -5,7 +5,7 @@
 use meloet_protocol::EXPORT_WAVE_BARS;
 
 #[derive(Debug)]
-pub(crate) struct WaveBars {
+pub struct WaveBars {
     frames: u64,
     at: u64,
     bars: [f32; EXPORT_WAVE_BARS],
@@ -13,7 +13,7 @@ pub(crate) struct WaveBars {
 
 impl WaveBars {
     /// For a file of `frames` frames.
-    pub(crate) fn new(frames: u64) -> WaveBars {
+    pub fn new(frames: u64) -> WaveBars {
         WaveBars {
             frames: frames.max(1),
             at: 0,
@@ -22,7 +22,7 @@ impl WaveBars {
     }
 
     /// Interleaved stereo, in the order of the file. Samples that are not finite count as 0.
-    pub(crate) fn feed(&mut self, samples: &[f32]) {
+    pub fn feed(&mut self, samples: &[f32]) {
         let bars = EXPORT_WAVE_BARS as u64;
         for frame in samples.as_chunks::<2>().0 {
             let bar = (self.at * bars / self.frames).min(bars - 1) as usize;
@@ -34,7 +34,7 @@ impl WaveBars {
         }
     }
 
-    pub(crate) fn finish(&self) -> Vec<u8> {
+    pub fn finish(&self) -> Vec<u8> {
         (self.bars.iter())
             .map(|b| (b.min(1.0) * 255.0).round() as u8)
             .collect()

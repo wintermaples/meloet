@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use super::*;
+use meloet_export::sink::{SinkSpec, create};
+use meloet_protocol::{ExportFormat, RecordFormat};
+
 use crate::audiofiles::decode::Decoder;
 use crate::audiofiles::wav::WavPcm;
 use crate::pcm::PcmFile;
@@ -191,53 +193,5 @@ fn a_flac_says_its_length_and_a_short_one_is_whole_too() {
         assert_eq!(flac.header_frames(), Some(frames as u64));
         assert_eq!(read_flac(&path).len(), 2 * frames);
     }
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
-fn what_a_format_does_not_take_is_refused_and_a_file_given_up_is_gone() {
-    let dir = temp_dir("export-sink-refuse");
-    let path = dir.join("a.flac");
-    assert!(create(&path, spec(ExportFormat::Flac, RecordFormat::Bits32)).is_err());
-    assert!(!path.exists());
-    // mp3: only its rates and bitrates.
-    let mp3 = spec(ExportFormat::Mp3, RecordFormat::Bits24);
-    for wrong in [
-        SinkSpec {
-            sample_rate: 96_000,
-            ..mp3
-        },
-        SinkSpec {
-            sample_rate: 32_000,
-            ..mp3
-        },
-        SinkSpec {
-            mp3_kbps: 160,
-            ..mp3
-        },
-    ] {
-        assert!(create(&path, wrong).is_err());
-        assert!(!path.exists());
-    }
-    assert!(create(&path, spec(ExportFormat::Midi, RecordFormat::Bits16)).is_err());
-    for format in ExportFormat::ALL
-        .into_iter()
-        .filter(|f| *f != ExportFormat::Midi)
-    {
-        let mut sink = create(&path, spec(format, RecordFormat::Bits16)).unwrap();
-        sink.write(&[0.1; 64]).unwrap();
-        assert!(path.exists());
-        sink.abandon();
-        assert!(!path.exists());
-    }
-    // Over what is there.
-    std::fs::write(&path, vec![7u8; 100_000]).unwrap();
-    write(
-        &path,
-        spec(ExportFormat::Flac, RecordFormat::Bits16),
-        &[0.0; 64],
-        64,
-    );
-    assert!(std::fs::metadata(&path).unwrap().len() < 1_000);
     let _ = std::fs::remove_dir_all(dir);
 }

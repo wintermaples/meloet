@@ -1,6 +1,6 @@
 //! What a folder of an export holds besides its rendered files, and what has the name of a
 //! folder to be written (docs/architecture.md 27-35). The folder itself is written by
-//! [`crate::export::outfolder`].
+//! [`crate::outfolder`].
 
 use std::fs;
 use std::path::{Path, PathBuf};

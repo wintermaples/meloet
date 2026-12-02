@@ -1,0 +1,25 @@
+[package]
+name = "meloet-export"
+version = "0.7.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# `test_help`: the picture that the export's tests of the crates using this one put in a file.
+# Tests only.
+test-help = []
+
+[dependencies]
+# Syncing the folders written, and whether the meloet that left a work folder is gone.
+meloet-os = { workspace = true }
+# The formats, bits, rates and limits the dialog offers, as the screen names them.
+meloet-protocol = { workspace = true }
+# The flac files. Without its threads: the export has a thread of its own.
+flacenc = { version = "=0.5.1", default-features = false }
+# The mp3 files (pure Rust, no dependencies). It reads tuning knobs from the environment:
+# `MP3_ENCODER_ENV` in src/sink.rs lists them for this version.
+rusty_mp3 = { version = "=1.2.2", default-features = false }
+# 「曲の情報」: ID3v2 in mp3, Vorbis comments in flac, RIFF INFO in wav. With its default feature
+# (flate2): 0.25.5 does not build without it.
+lofty = { version = "=0.25.5" }

@@ -23,6 +23,7 @@ meloet-songfile = { path = "crates/meloet-songfile" }
 meloet-stretch = { path = "crates/meloet-stretch" }
 meloet-analysis = { path = "crates/meloet-analysis" }
 meloet-sounds = { path = "crates/meloet-sounds" }
+meloet-export = { path = "crates/meloet-export" }
 # The `=` pins are the versions the audio and plugin paths were measured with; raise them only after measuring again.
 alsa = "=0.11.0"
 cpal = { version = "=0.18.2", default-features = false, features = ["pipewire"] }

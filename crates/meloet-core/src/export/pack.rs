@@ -5,13 +5,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use meloet_export::folder::FolderFile;
 use meloet_model::freeze::baked_audio_id;
 use meloet_model::{AudioSource, Baked, Language, PluginPlace};
 
 use crate::audiofiles::SONG_AUDIO;
 use crate::bakekey::bake_key;
 use crate::exporting::FolderOut;
-use crate::exporting::folder::FolderFile;
 use crate::exporting::pack::{PackAsk, PackSong, SF2_DIR, SFZ_DIR, sound_files};
 
 /// What a rendering put into the folder is, as read back from its file.

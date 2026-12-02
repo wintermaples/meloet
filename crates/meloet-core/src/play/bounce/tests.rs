@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use meloet_export::info::SongInfo;
 use meloet_model::effects::EffectKind;
 use meloet_model::{AutoTarget, Bus, InsertId, Pan, StripId, automation, mixer};
 use meloet_protocol::{ExportFormat, ExportLoudness, ExportTail, RecordFormat};
@@ -7,7 +8,6 @@ use meloet_protocol::{ExportFormat, ExportLoudness, ExportTail, RecordFormat};
 use super::*;
 use crate::audiofiles::bounced::adopt;
 use crate::export::fixture::{BAR, Place, RATE, Run, read_wav, song};
-use crate::exporting::info::SongInfo;
 use crate::exporting::{ExportJob, ExportNews, ExportTarget};
 
 fn render(place: &Place, id: u64, doc: &Doc, span: (u64, u64), tail: ExportTail) -> Run {

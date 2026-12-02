@@ -5,13 +5,13 @@
 //! the language of the screen, as the song's own first names are (`meloet_model::names`).
 //! Every position counts from the head of the song: bar 1 is 0 seconds, as in the audio.
 
+use meloet_export::folder::FolderFile;
 use meloet_model::effects::EffectKind;
 use meloet_model::{
     Doc, InstrumentRef, Language, TICKS_PER_QUARTER, TempoMap, Track, TrackId, sections,
 };
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportTail, RecordFormat};
 
-use super::folder::FolderFile;
 use super::free_name;
 use crate::midi::{self, smf};
 

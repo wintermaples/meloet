@@ -1,5 +1,5 @@
 {
-  "about": "Which color is drawn on which color, for tools/design/contrast.py. The minimums are the owner's rule of 2026-11-24 (no longer WCAG AA). Names are those of docs/spec/1-tokens.md without the 'color.' head. Every fg is checked against every name in bg. 'except' lists the themes where the owner decided to keep a pair under its minimum, and why (printed, never failing). 'where' says where the screen draws it (spec 2 and 3, ui/src/components CSS and the WebGL rgb(\"color.…\") calls).",
+  "about": "Which color is drawn on which color, for tools/design/contrast.py. The minimums are the owner's rule (not WCAG AA). Names are those of docs/spec/1-tokens.md without the 'color.' head. Every fg is checked against every name in bg. 'except' lists the themes where the owner decided to keep a pair under its minimum, and why (printed, never failing). 'where' says where the screen draws it (spec 2 and 3, ui/src/components CSS and the WebGL rgb(\"color.…\") calls).",
   "kinds": {
     "text": {"min": 4.5, "about": "Body text on its ground (normal size)."},
     "weak": {"min": 3.0, "about": "Weak text: labels, units, key hints, note names (gray.8 as text) (user)."},
@@ -69,7 +69,7 @@
     {"fg": "gray.10", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Selected notes and drum squares (gray.10 with an accent.ink frame), and the 2px left edge of a note, on the piano roll rows"},
     {"fg": "accent.ink", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "The frame of ordinary and selected notes and drum squares, the play head and the loop over the piano roll rows"},
     {"fg": "rec", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Notes being recorded on the piano roll rows"},
-    {"fg": "track.1", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Sounding notes lit in the track's color while playing (round 12 E1) on the piano roll rows and drum rows"},
+    {"fg": "track.1", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Sounding notes lit in the track's color while playing (E1) on the piano roll rows and drum rows"},
     {"fg": "track.2", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Lit notes of track color 2 (as track.1)"},
     {"fg": "track.3", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Lit notes of track color 3 (as track.1)"},
     {"fg": "track.4", "bg": ["row.white", "row.black", "row.out"], "kind": "ui", "where": "Lit notes of track color 4 (as track.1)"},
@@ -83,7 +83,7 @@
     {"fg": "gray.10", "bg": ["gray.5"], "kind": "ui", "where": "Selected notes and drum squares, and the 2px left edge of a note, on the highlighted row"},
     {"fg": "accent.ink", "bg": ["gray.5"], "kind": "ui", "where": "The frame of notes and drum squares and the play head on the highlighted row"},
     {"fg": "rec", "bg": ["gray.5"], "kind": "ui", "where": "Notes being recorded on the highlighted row"},
-    {"fg": "track.1", "bg": ["gray.5"], "kind": "ui", "where": "Lit notes (track colors, round 12 E1) on the highlighted row", "except": {"themes": ["light", "pinkLight", "mintLight"], "why": "The owner chose gray.5 for the highlighted row from pictures of gray.5 and gray.4 (user): it is one row, only while the pointer is on it"}},
+    {"fg": "track.1", "bg": ["gray.5"], "kind": "ui", "where": "Lit notes (track colors, E1) on the highlighted row", "except": {"themes": ["light", "pinkLight", "mintLight"], "why": "The owner chose gray.5 for the highlighted row from pictures of gray.5 and gray.4 (user): it is one row, only while the pointer is on it"}},
     {"fg": "track.2", "bg": ["gray.5"], "kind": "ui", "where": "Lit notes of track color 2 on the highlighted row", "except": {"themes": ["light", "pinkLight", "mintLight"], "why": "The owner chose gray.5 for the highlighted row from pictures of gray.5 and gray.4 (user): it is one row, only while the pointer is on it"}},
     {"fg": "track.3", "bg": ["gray.5"], "kind": "ui", "where": "Lit notes of track color 3 on the highlighted row", "except": {"themes": ["light", "pinkLight", "mintLight"], "why": "The owner chose gray.5 for the highlighted row from pictures of gray.5 and gray.4 (user): it is one row, only while the pointer is on it"}},
     {"fg": "track.4", "bg": ["gray.5"], "kind": "ui", "where": "Lit notes of track color 4 on the highlighted row", "except": {"themes": ["light", "pinkLight", "mintLight"], "why": "The owner chose gray.5 for the highlighted row from pictures of gray.5 and gray.4 (user): it is one row, only while the pointer is on it"}},

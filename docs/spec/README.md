@@ -25,6 +25,6 @@ Text that is shown on the screen, and the names of the values (`color.gray.4`, `
 
 ## Preface
 
-This document is for the developers who build 「meloet」, a DAW for beginners (its working name was 「計測」). The screen mocks are on the design canvas; this document collects the values, the parts, the rules and the wording. Every value is in px at scale 100 %.
+This document is for the developers who build 「meloet」, a DAW for beginners. The screen mocks are on the design canvas; this document collects the values, the parts, the rules and the wording. Every value is in px at scale 100 %.
 
-Version 12 of the design spec (2026-11-22; after round 7, with the questions for round 8). The person who decides is the owner of meloet (in older versions, read 「ヤチヨさん」 as the owner). From 2026-11-23 the spec lives in this repository and changes here.
+The person who decides is the owner of meloet (in the mocks, read 「ヤチヨさん」 as the owner). The spec lives in this repository and changes here.

@@ -14,8 +14,8 @@
 # --wait: seconds from the launch to attaching (default 12: the song is open and playing).
 # --shown: examples printed per kind of paint (default 5).
 # --whole-px: a paint of one rectangle this large or larger is a whole-window paint (default 500000).
-# --per-rect: also stop at every rectangle the page reports as changed, as the tool did before
-#   2026-11-24 (to compare with older numbers, or to see what was changed). Where many rectangles
+# --per-rect: also stop at every rectangle the page reports as changed (to compare with older
+#   numbers, or to see what was changed). Where many rectangles
 #   change, the page then runs slower (15 to 25 paints a second with E1's 10 000-note song), and a
 #   line that moves every frame moves further between paints and makes more rectangles: things
 #   that change every frame look worse than they are.

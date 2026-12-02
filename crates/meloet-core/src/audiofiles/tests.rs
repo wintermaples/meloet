@@ -27,42 +27,7 @@ fn click_frame(i: usize) -> [f32; 2] {
 }
 
 /// Writes a wav of plain samples: 16 or 24 bits, or 32-bit float.
-pub(crate) fn write_wav(
-    path: &Path,
-    sample_rate: u32,
-    channels: u16,
-    bits: u16,
-    frames: usize,
-    sample: impl Fn(usize, usize) -> f32,
-) {
-    let bytes = usize::from(bits / 8);
-    let data = frames * usize::from(channels) * bytes;
-    let block = channels * bits / 8;
-    let mut out = Vec::with_capacity(44 + data);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data as u32).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&(if bits == 32 { 3u16 } else { 1 }).to_le_bytes());
-    out.extend_from_slice(&channels.to_le_bytes());
-    out.extend_from_slice(&sample_rate.to_le_bytes());
-    out.extend_from_slice(&(sample_rate * u32::from(block)).to_le_bytes());
-    out.extend_from_slice(&block.to_le_bytes());
-    out.extend_from_slice(&bits.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&(data as u32).to_le_bytes());
-    for i in 0..frames {
-        for c in 0..usize::from(channels) {
-            let s = sample(i, c);
-            match bits {
-                16 => out.extend_from_slice(&((s * 32_767.0).round() as i16).to_le_bytes()),
-                24 => out.extend_from_slice(&((s * 8_388_607.0).round() as i32).to_le_bytes()[..3]),
-                _ => out.extend_from_slice(&s.to_le_bytes()),
-            }
-        }
-    }
-    std::fs::write(path, out).unwrap();
-}
+pub(crate) use meloet_testkit::write_wav;
 
 /// `click.wav` as `make.sh` writes it.
 pub(crate) fn write_click_wav(path: &Path) {

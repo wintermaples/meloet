@@ -18,7 +18,8 @@ use meloet_protocol::{
     SelectMode, SelectedParams, SongAnswer, SongCommand, SongFile, StatusMessage, TracksCommand,
 };
 
-use plughost::{temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::wait_for;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const AUDIO: &str = "音";
@@ -98,25 +99,9 @@ fn fixture(name: &str) -> PathBuf {
 
 /// One second at 44100 Hz, 16 bits, mono: a 441 Hz sine.
 fn write_wav(path: &Path) {
-    let frames = 44_100u32;
-    let mut out = Vec::new();
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + 2 * frames).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&44_100u32.to_le_bytes());
-    out.extend_from_slice(&88_200u32.to_le_bytes());
-    out.extend_from_slice(&2u16.to_le_bytes());
-    out.extend_from_slice(&16u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&(2 * frames).to_le_bytes());
-    for i in 0..frames {
-        let s = (std::f32::consts::TAU * 441.0 * i as f32 / 44_100.0).sin() * 0.5;
-        out.extend_from_slice(&((s * 32_767.0) as i16).to_le_bytes());
-    }
-    std::fs::write(path, out).unwrap();
+    meloet_testkit::write_wav(path, 44_100, 1, 16, 44_100, |i, _| {
+        (std::f32::consts::TAU * 441.0 * i as f32 / 44_100.0).sin() * 0.5
+    });
 }
 
 /// 「音のファイルを入れる…」 with these files chosen; waits for their clips.

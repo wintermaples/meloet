@@ -16,14 +16,7 @@ use std::time::{Duration, Instant};
 use meloet_engine::{
     AudioOutput, Engine, EngineConfig, EngineMeters, OutputTarget, PlaceholderSynth,
 };
-
-fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
-    let deadline = Instant::now() + limit;
-    while !done() {
-        assert!(Instant::now() < deadline, "timed out waiting for {what}");
-        sleep(Duration::from_millis(10));
-    }
-}
+use meloet_testkit::wait_until;
 
 fn wait_callbacks(meters: &EngineMeters, more_than: u64) {
     wait_until("the stream to run", Duration::from_secs(5), || {

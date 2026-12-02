@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use meloet_ai::{AiLink, CoreLink, Options};
 use meloet_core::ai::AiSong;
@@ -14,12 +14,7 @@ use meloet_core::{Core, CoreOptions};
 use meloet_protocol::AiPort;
 use serde_json::{Value, json};
 
-pub fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("k10ai2-link-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
+pub use meloet_testkit::temp_dir as scratch;
 
 pub fn my_uid() -> u32 {
     meloet_os::user::id()
@@ -45,12 +40,9 @@ pub fn offline(runtime: &Path) -> CoreOptions {
     }
 }
 
-pub fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(10);
-    while !ok() {
-        assert!(Instant::now() < until, "waited too long for {what}");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+/// [`meloet_testkit::wait_until`] for 10 s.
+pub fn wait_for(what: &str, ok: impl FnMut() -> bool) {
+    meloet_testkit::wait_until(what, Duration::from_secs(10), ok);
 }
 
 pub struct Client {

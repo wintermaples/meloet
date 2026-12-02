@@ -13,3 +13,7 @@ serde_json = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true }
+
+[dev-dependencies]
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }

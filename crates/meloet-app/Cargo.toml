@@ -42,5 +42,9 @@ gtk = "0.18"
 libc = { workspace = true }
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
 
+[dev-dependencies]
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }
+
 [build-dependencies]
 tauri-build = { workspace = true }

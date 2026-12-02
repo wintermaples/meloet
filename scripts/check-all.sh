@@ -36,6 +36,11 @@ product=(); for d in crates/*/; do product+=(-p "$(basename "$d")"); done
 step cargo fmt --check "${product[@]}"
 # The layers of meloet-core (docs/architecture.md chapter 1, tools/arch/core_layers.toml).
 step python3 -I tools/arch/core_graph.py --check
+# meloet-testkit is for tests: no crate holds it as a normal dependency.
+testkit_only_in_tests() {
+  [ "$(cargo tree -q -e normal -i meloet-testkit | wc -l)" = 1 ]
+}
+step testkit_only_in_tests
 # The tests reach the development hooks (docs/architecture.md 23-11); the second clippy looks at
 # the programs as they are handed out, without them.
 step cargo clippy --all-targets --features dev-hooks -- -D warnings

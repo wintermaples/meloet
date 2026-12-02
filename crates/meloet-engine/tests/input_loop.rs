@@ -20,16 +20,9 @@ use meloet_engine::{
     AudioInput, AudioOutput, Engine, EngineCommand, EngineConfig, InputBlock, InputFeed,
     InputTarget, OutputTarget, ProbeHeard, ProbeVerdict, Voice, judge_probes, probe_wave,
 };
+use meloet_testkit::wait_until;
 
 const RATE: u32 = 48_000;
-
-fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
-    let deadline = Instant::now() + limit;
-    while !done() {
-        assert!(Instant::now() < deadline, "timed out waiting for {what}");
-        sleep(Duration::from_millis(5));
-    }
-}
 
 /// The way round at `quantum`, in frames: what five clicks say, each one's answer.
 fn way_round(quantum: u32) -> (ProbeVerdict, Vec<Option<f64>>, u32) {

@@ -18,7 +18,8 @@ use meloet_protocol::{
     TracksCommand,
 };
 
-use plughost::{temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::wait_for;
 
 const PATIENCE: Duration = Duration::from_secs(120);
 const RICH: &str = "Rich.sf2";

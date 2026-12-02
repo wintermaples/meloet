@@ -2355,6 +2355,7 @@ dependencies = [
  "meloet-protocol",
  "meloet-smf",
  "meloet-songfile",
+ "meloet-testkit",
  "rmcp",
  "schemars 1.2.3",
  "serde",
@@ -2391,6 +2392,7 @@ dependencies = [
  "meloet-os",
  "meloet-protocol",
  "meloet-songfile",
+ "meloet-testkit",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -2418,6 +2420,7 @@ dependencies = [
  "meloet-sound",
  "meloet-soundfiles",
  "meloet-stretch",
+ "meloet-testkit",
  "rubato",
  "serde",
  "serde_json",
@@ -2445,6 +2448,7 @@ dependencies = [
  "meloet-model",
  "meloet-os",
  "meloet-plugin",
+ "meloet-testkit",
  "rtrb",
 ]
 
@@ -2456,6 +2460,7 @@ dependencies = [
  "lofty",
  "meloet-os",
  "meloet-protocol",
+ "meloet-testkit",
  "rusty_mp3",
 ]
 
@@ -2512,6 +2517,7 @@ dependencies = [
  "libc",
  "meloet-model",
  "meloet-os",
+ "meloet-testkit",
  "serde",
  "serde_json",
 ]
@@ -2541,6 +2547,7 @@ dependencies = [
  "base64 0.23.1",
  "meloet-model",
  "meloet-os",
+ "meloet-testkit",
  "serde",
  "serde_json",
 ]
@@ -2565,6 +2572,7 @@ dependencies = [
  "meloet-os",
  "meloet-protocol",
  "meloet-sound",
+ "meloet-testkit",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2576,6 +2584,13 @@ name = "meloet-stretch"
 version = "0.7.0"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "meloet-testkit"
+version = "0.7.0"
+dependencies = [
+ "meloet-os",
 ]
 
 [[package]]

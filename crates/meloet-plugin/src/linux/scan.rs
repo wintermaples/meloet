@@ -1,16 +1,9 @@
 //! Stamps of bundles made of what only Linux files have here: a folder nobody may read, a
 //! link.
 
-use std::path::PathBuf;
+use meloet_testkit::temp_dir;
 
 use crate::BundleStamp;
-
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("meloet-plugin-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 #[test]
 fn what_cannot_be_read_inside_a_bundle_is_left_out_of_its_stamp() {

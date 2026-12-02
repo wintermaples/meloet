@@ -213,21 +213,7 @@ fn a_bank_in_memory_says_which_keys_sound() {
 
 /// A short mono 16-bit WAV.
 fn write_wav(path: &std::path::Path) {
-    let frames: Vec<i16> = (0..480).map(|i| ((i % 48) * 500) as i16).collect();
-    let data: Vec<u8> = frames.iter().flat_map(|s| s.to_le_bytes()).collect();
-    let mut wav = Vec::new();
-    wav.extend(b"RIFF");
-    wav.extend((36 + data.len() as u32).to_le_bytes());
-    wav.extend(b"WAVEfmt ");
-    wav.extend(16u32.to_le_bytes());
-    wav.extend(1u16.to_le_bytes());
-    wav.extend(1u16.to_le_bytes());
-    wav.extend(48_000u32.to_le_bytes());
-    wav.extend(96_000u32.to_le_bytes());
-    wav.extend(2u16.to_le_bytes());
-    wav.extend(16u16.to_le_bytes());
-    wav.extend(b"data");
-    wav.extend((data.len() as u32).to_le_bytes());
-    wav.extend(data);
-    std::fs::write(path, wav).unwrap();
+    meloet_testkit::write_wav(path, 48_000, 1, 16, 480, |i, _| {
+        ((i % 48) * 500) as f32 / 32_767.0
+    });
 }

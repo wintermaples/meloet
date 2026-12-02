@@ -113,7 +113,7 @@ pub(super) fn kill(pid: u32) {
 
 #[test]
 fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_again() {
-    let root = plughost::temp_dir("plug-song");
+    let root = meloet_testkit::temp_dir("plug-song");
     let core = Core::start(options(&root));
     let pick: Arc<Mutex<Option<PathBuf>>> = Arc::default();
     let (shell_core, shell_pick) = (core.tx.clone(), pick.clone());
@@ -349,7 +349,7 @@ impl Core {
 #[ignore = "needs Surge XT (VST3)"]
 fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
     assert!(Path::new(SURGE_BUNDLE).is_dir(), "no {SURGE_BUNDLE}");
-    let root = plughost::temp_dir("plug-surge");
+    let root = meloet_testkit::temp_dir("plug-surge");
     // A place with nothing but Surge XT: the scan of every plugin of this PC takes a minute.
     std::fs::create_dir_all(root.join("vst3")).unwrap();
     std::os::unix::fs::symlink(SURGE_BUNDLE, root.join("vst3/Surge XT.vst3")).unwrap();
@@ -462,7 +462,7 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
 
 #[test]
 fn the_scan_waits_for_the_screen() {
-    let root = plughost::temp_dir("plug-screen");
+    let root = meloet_testkit::temp_dir("plug-screen");
     let mut waiting = options(&root);
     if let Some(plugins) = waiting.plugins.as_mut() {
         plugins.wait_for_screen = true;
@@ -487,7 +487,7 @@ fn the_scan_waits_for_the_screen() {
 /// them in their processes.
 #[test]
 fn a_duplicated_track_starts_its_plugins_from_the_ones_that_sound() {
-    let root = plughost::temp_dir("plug-duplicate");
+    let root = meloet_testkit::temp_dir("plug-duplicate");
     let core = Core::start(options(&root));
     state_when(&core, "the scan", |s| s.library.plugins.len() == 2);
     let sine = SoundRef::Plugin { key: SINE.into() };
@@ -569,7 +569,7 @@ fn a_duplicated_track_starts_its_plugins_from_the_ones_that_sound() {
 #[ignore = "needs Surge XT (VST3)"]
 fn surge_xt_a_duplicated_track_sounds_the_same() {
     assert!(Path::new(SURGE_BUNDLE).is_dir(), "no {SURGE_BUNDLE}");
-    let root = plughost::temp_dir("plug-surge-duplicate");
+    let root = meloet_testkit::temp_dir("plug-surge-duplicate");
     std::fs::create_dir_all(root.join("vst3")).unwrap();
     std::os::unix::fs::symlink(SURGE_BUNDLE, root.join("vst3/Surge XT.vst3")).unwrap();
     let core = Core::start(CoreOptions {

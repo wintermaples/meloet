@@ -379,7 +379,7 @@ fn a_plugin_that_says_it_is_live_asks_for_an_export_by_the_clock() {
 
 #[test]
 fn a_plugin_that_does_not_load_fails_the_export_and_leaves_no_process() {
-    let marker = plughost::temp_dir("export-noload");
+    let marker = meloet_testkit::temp_dir("export-noload");
     let mut options = options();
     // Named in no plugin's way; only so that this test finds its own processes.
     options

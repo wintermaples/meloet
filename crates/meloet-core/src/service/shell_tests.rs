@@ -13,9 +13,9 @@ use meloet_protocol::SongCommand;
 #[cfg(target_os = "linux")]
 #[test]
 fn the_shells_own_listening_is_not_the_screens_greeting() {
-    use super::plug_tests::{options, plughost, state_when};
+    use super::plug_tests::{options, state_when};
 
-    let root = plughost::temp_dir("shell-listen");
+    let root = meloet_testkit::temp_dir("shell-listen");
     let given = root.join("曲.meloet");
     let mut song = Song::new_default();
     song.doc.name = "曲".into();

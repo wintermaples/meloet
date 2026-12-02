@@ -25,3 +25,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 ureq = { workspace = true }
+
+[dev-dependencies]
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }

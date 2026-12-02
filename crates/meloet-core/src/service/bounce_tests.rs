@@ -118,7 +118,7 @@ fn surge_xt_a_track_turned_into_audio_sounds_as_it_plays_now() {
     use meloet_protocol::{PluginState, ShelfMode, SoundRef};
 
     assert!(Path::new(SURGE_BUNDLE).is_dir(), "no {SURGE_BUNDLE}");
-    let root = plughost::temp_dir("bounce-surge");
+    let root = meloet_testkit::temp_dir("bounce-surge");
     std::fs::create_dir_all(root.join("vst3")).unwrap();
     std::os::unix::fs::symlink(SURGE_BUNDLE, root.join("vst3/Surge XT.vst3")).unwrap();
     let state_dir = root.join("state");

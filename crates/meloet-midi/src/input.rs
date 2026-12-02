@@ -1,11 +1,14 @@
 use std::io::{PipeReader, PipeWriter, Write};
 use std::os::fd::AsRawFd;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use alsa::Direction;
 use alsa::poll::{Descriptors, pollfd};
 use alsa::seq::{Addr, ClientIter, EventType, PortCap, PortIter, PortSubscribe, PortType, Seq};
 
+use crate::keyclock::{KeyClock, SAMPLE_EVERY_MS, Stamp};
 use crate::output::out_ports_of;
 use crate::rules::{PortFacts, button_of, channel_of, convert, keyboard_id, keyboard_ports};
 use crate::{
@@ -49,6 +52,8 @@ impl MidiInput {
             me: parts.me,
             dest: parts.dest,
             options: parts.options,
+            queue: parts.queue,
+            clock: parts.clock,
             active: parts.active,
             events: parts.events,
             outputs: parts.outputs,
@@ -85,6 +90,16 @@ impl MidiInput {
             )
             .map_err(MidiError::alsa("create the input port"))?;
         let dest = Addr { client: me, port };
+        let queue = match stamping_queue(&seq, dest) {
+            Ok(queue) => Some(queue),
+            Err((doing, e)) => {
+                static SAID: AtomicBool = AtomicBool::new(false);
+                if !SAID.swap(true, Ordering::Relaxed) {
+                    eprintln!("meloet: keys get the time they are read at: {doing}: {e}");
+                }
+                None
+            }
+        };
         // Subscribe before counting: a keyboard plugged in while we count is then still announced.
         subscribe(&seq, Addr::system_announce(), dest)
             .map_err(MidiError::alsa("subscribe to System:Announce"))?;
@@ -103,6 +118,8 @@ impl MidiInput {
             me,
             dest,
             options,
+            queue,
+            clock: KeyClock::default(),
             active: Vec::new(),
             events: 0,
             outputs: Vec::new(),
@@ -152,6 +169,48 @@ pub fn list_ports(options: MidiOptions) -> Result<Vec<Keyboard>, MidiError> {
         }
     }
     Ok(found)
+}
+
+/// Makes a running queue and has the sequencer stamp every event that arrives at `port` with
+/// that queue's real time. On failure nothing is left behind and the port is as it was.
+fn stamping_queue(seq: &Seq, port: Addr) -> Result<i32, (&'static str, alsa::Error)> {
+    let queue = seq
+        .alloc_queue()
+        .map_err(|e| ("get a sequencer queue", e))?;
+    let set_up = || {
+        seq.control_queue(queue, EventType::Start, 0, None)
+            .map_err(|e| ("start the sequencer queue", e))?;
+        seq.drain_output()
+            .map_err(|e| ("start the sequencer queue", e))?;
+        // A queue that stands still would stamp every key with the same time.
+        match seq.get_queue_status(queue) {
+            Ok(status) if status.get_status() != 0 => {}
+            Ok(_) => {
+                return Err((
+                    "start the sequencer queue",
+                    alsa::Error::new("snd_seq_get_queue_status", libc::EIO),
+                ));
+            }
+            Err(e) => return Err(("read the sequencer queue", e)),
+        }
+        let mut info = seq
+            .get_any_port_info(port)
+            .map_err(|e| ("read the input port", e))?;
+        info.set_timestamping(true);
+        info.set_timestamp_real(true);
+        info.set_timestamp_queue(queue);
+        seq.set_port_info(port.port, &mut info)
+            .map_err(|e| ("set the input port's time stamps", e))
+    };
+    set_up().map(|()| queue).inspect_err(|_| {
+        let _ = seq.free_queue(queue);
+    })
+}
+
+/// The queue's time and the monotonic clock read right after it.
+fn queue_now(seq: &Seq, queue: i32) -> Option<(u64, u64)> {
+    let status = seq.get_queue_status(queue).ok()?;
+    Some((status.get_real_time().as_micros() as u64, monotonic_us()))
 }
 
 fn subscribe(seq: &Seq, sender: Addr, dest: Addr) -> alsa::Result<()> {
@@ -237,6 +296,10 @@ struct Listener<S> {
     me: i32,
     dest: Addr,
     options: MidiOptions,
+    /// The queue whose real time is stamped on every event that arrives. `None` when no queue
+    /// could be had: then a key's time is the time it was read.
+    queue: Option<i32>,
+    clock: KeyClock,
     active: Vec<Active>,
     /// Key events read so far, for [`MidiOptions::fail_after_events`].
     events: u32,
@@ -250,6 +313,9 @@ impl Listener<MidiSink> {
         if let Err(reason) = self.listen(fds, wake) {
             (self.sink)(MidiMessage::Stopped { reason });
         }
+        if let Some(queue) = self.queue {
+            let _ = self.seq.free_queue(queue);
+        }
         self.sink
     }
 }
@@ -262,8 +328,22 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
         self.outputs = out_ports_of(&self.seq, &self.options);
         (self.sink)(MidiMessage::Outputs(self.outputs.clone()));
         let wake = fds.len() - 1;
+        if let Some(queue) = self.queue {
+            // Spread over several timer ticks: the queue is behind for the rest of a late one.
+            for _ in 0..5 {
+                self.sample_queue(queue);
+                std::thread::sleep(Duration::from_micros(400));
+            }
+        }
+        let timeout = self.queue.map_or(-1, |_| SAMPLE_EVERY_MS);
         loop {
-            match alsa::poll::poll(&mut fds, -1) {
+            match alsa::poll::poll(&mut fds, timeout) {
+                Ok(0) => {
+                    if let Some(queue) = self.queue {
+                        self.sample_queue(queue);
+                    }
+                    continue;
+                }
                 Ok(_) => {}
                 Err(e) if e.errno() == libc::EINTR => continue,
                 Err(e) => return Err(format!("poll the sequencer: {e}")),
@@ -324,10 +404,16 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
         }
     }
 
-    fn read(&self) -> alsa::Result<Incoming> {
+    fn sample_queue(&mut self, queue: i32) {
+        if let Some((queue_us, after_us)) = queue_now(&self.seq, queue) {
+            self.clock.sample(queue_us, after_us);
+        }
+    }
+
+    fn read(&mut self) -> alsa::Result<Incoming> {
         let mut input = self.seq.input();
         let event = input.event_input()?;
-        let t_us = monotonic_us();
+        let read_us = monotonic_us();
         Ok(match event.get_type() {
             EventType::PortStart
             | EventType::PortExit
@@ -335,11 +421,23 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
             | EventType::ClientExit => event
                 .get_data::<Addr>()
                 .map_or(Incoming::Other, |a| Incoming::Client(a.client)),
-            _ => convert(&event).map_or(Incoming::Other, |e| Incoming::Midi {
-                source: event.get_source(),
-                channel: channel_of(&event),
-                event: e,
-                t_us,
+            _ => convert(&event).map_or(Incoming::Other, |e| {
+                // Without our queue the stamp is whatever the sender wrote, so it is not read.
+                let stamp = self.queue.and_then(|queue| {
+                    let stamp_us = event.get_time()?.as_micros() as u64;
+                    let (queue_us, after_us) = queue_now(&self.seq, queue)?;
+                    Some(Stamp {
+                        stamp_us,
+                        queue_us,
+                        after_us,
+                    })
+                });
+                Incoming::Midi {
+                    source: event.get_source(),
+                    channel: channel_of(&event),
+                    event: e,
+                    t_us: self.clock.key_time(read_us, stamp),
+                }
             }),
         })
     }

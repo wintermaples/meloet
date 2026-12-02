@@ -12,6 +12,9 @@ use meloet_midi::{
 };
 
 const WAIT: Duration = Duration::from_secs(3);
+/// A key's time may be this far before its send: the sequencer's queue is behind for a moment
+/// when its timer tick is handled late.
+const QUEUE_BEHIND_US: u64 = 2_000;
 const VIRTUAL: MidiOptions = MidiOptions {
     accept_virtual: true,
     only_virtual: false,
@@ -216,7 +219,7 @@ fn notes_controllers_and_bend_arrive_in_order() {
         });
         assert_eq!(got, want);
         assert!(
-            t_us >= before && t_us <= monotonic_us(),
+            t_us + QUEUE_BEHIND_US >= before && t_us <= monotonic_us(),
             "the time is on the monotonic clock"
         );
     }
@@ -434,14 +437,14 @@ fn vkeys_tool_plays_and_logs_what_it_sent() {
         let (off, off_t) = got[i * 2 + 1];
         assert_eq!(on, MidiEvent::NoteOn { note, velocity: 90 });
         assert_eq!(off, MidiEvent::NoteOff { note, velocity: 0 });
-        // Sent and received on the same clock; a send can never be later than its arrival.
+        // Sent and received on the same clock.
         let (sent_on, sent_off) = (field(line, "on_t_us"), field(line, "off_t_us"));
         assert!(
-            sent_on <= on_t && on_t - sent_on < 50_000,
+            sent_on <= on_t + QUEUE_BEHIND_US && on_t < sent_on + 50_000,
             "on: sent {sent_on}, got {on_t}"
         );
         assert!(
-            sent_off <= off_t && off_t - sent_off < 50_000,
+            sent_off <= off_t + QUEUE_BEHIND_US && off_t < sent_off + 50_000,
             "off: sent {sent_off}, got {off_t}"
         );
     }

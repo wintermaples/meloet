@@ -2,7 +2,7 @@
 //!
 //! In the piano roll of a vocal clip the blobs of the voice also move left
 //! and right. There is no second map of time: every move makes warp markers on the take
-//! (`AudioClipView::warp`, `crate::r14_e3`), at the edges of blobs, so a blob of the file
+//! (`AudioClipView::warp`, `crate::warp`), at the edges of blobs, so a blob of the file
 //! frames `from..to` is heard from the tick whose `clipFrameAt` is `atOf(from)`. The screen
 //! draws a drag with the arithmetic of `meloet_model::blobs_shifted`
 //! (`ui/src/components/pianoroll/voiceTime.ts`).

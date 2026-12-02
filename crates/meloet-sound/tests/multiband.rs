@@ -1,6 +1,6 @@
 //! What the multiband compressor and the dynamic EQ do to known signals, with and
 //! without a key. The speed (ignored):
-//! `cargo test --release -p meloet-sound --test r14_multiband -- --ignored --nocapture`
+//! `cargo test --release -p meloet-sound --test multiband -- --ignored --nocapture`
 
 mod support;
 

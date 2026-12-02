@@ -195,13 +195,13 @@ pub enum ExportRange {
     Loop,
     /// 「トラックごと」: a file for each track, named as the track.
     Tracks,
-    /// 「ほかのソフトへ渡す」 (`crate::r14_x4`): one new folder for another app, with a wav of
+    /// 「ほかのソフトへ渡す」 (`crate::handoff`): one new folder for another app, with a wav of
     /// each track from the head of the song, all of one length, the MIDI of the keys tracks,
     /// the tempo map, the lyrics and the list of the tracks. Over the whole song; the format
     /// is always wav (`ExportDialogView::format` says `Wav` while it is chosen, and the one
     /// chosen for the other ranges is kept). Usable when `ExportDialogView::tracks` is not 0.
     Handoff,
-    /// 「箱に詰める」 (`crate::r14_x7`): one new folder with the song, its audio, its SF2 and
+    /// 「箱に詰める」 (`crate::export_pack`): one new folder with the song, its audio, its SF2 and
     /// SFZ files and the baked sound of each keys track with a plugin. The baked sounds are
     /// wav files of 32-bit floats at the rate the audio runs at, until silent, so `format`,
     /// 「音の大きさ」, 「マスター」 and 「くわしく」 do not apply. Usable as `Handoff` is.
@@ -390,7 +390,7 @@ pub enum ExportFailure {
     Plugin { name: String },
     /// The file cannot be written: the disk is full, or the place does not take it.
     CannotWrite,
-    /// The disk has too little room for what is to be written (`crate::r14_x4`): `need_mb`
+    /// The disk has too little room for what is to be written (`crate::handoff`): `need_mb`
     /// more megabytes (MiB) are needed. Looked at before the audio is rendered and before the
     /// files are written.
     NoRoom { need_mb: u32 },

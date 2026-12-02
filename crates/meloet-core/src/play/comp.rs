@@ -2,8 +2,9 @@
 //! is and what happens to it when the clip changes is `meloet_model::audio::comp`; how it
 //! sounds is `pcm::feed_pieces`.
 
+use meloet_model::song::Clip;
 use meloet_model::{ClipId, CompPiece, TakeId, clear_comp, set_comp};
-use meloet_protocol::TickSpan;
+use meloet_protocol::{AudioClipView, AudioTakeView, SourceTempoView, TempoPointView, TickSpan};
 
 use super::Play;
 use crate::state::Effect;
@@ -48,6 +49,53 @@ impl Play {
         if let Ok(e) = clear_comp(self.doc(), ClipId(clip)) {
             self.apply(e, effects);
         }
+    }
+}
+
+/// `ClipView::comp`: the pieces, each naming its take by id.
+pub(crate) fn comp_view(clip: &Clip) -> Vec<meloet_protocol::CompPiece> {
+    (clip.comp.iter())
+        .filter_map(|p| {
+            Some(meloet_protocol::CompPiece {
+                from: p.from,
+                take: clip.takes.id(p.take)?.0,
+            })
+        })
+        .collect()
+}
+
+impl Play {
+    /// `AudioClipView::takes`: every take of the vocal clip, for the rows of 「いいとこ取り」.
+    pub(super) fn with_takes(&self, mut view: AudioClipView, clip: &Clip) -> AudioClipView {
+        view.takes = (clip.takes.vocal().iter().enumerate())
+            .map(|(i, ct)| {
+                let take = &ct.take;
+                let follows = clip.takes.shape().is_some_and(|s| s.follow);
+                AudioTakeView {
+                    take_id: take.id.0,
+                    number: i as u32 + 1,
+                    audio: take.source.id.0,
+                    first_frame: take.first_frame,
+                    frames: take.frames,
+                    take_offset: ct.offset,
+                    source_tempo: (take.sync.as_ref().filter(|_| follows)).map(|s| {
+                        SourceTempoView {
+                            tempo_bpm: s.tempo.bpm(),
+                            head_ramp: s.head_ramp,
+                            tempo_points: (s.points.iter())
+                                .map(|p| TempoPointView {
+                                    tick: p.tick,
+                                    tempo_bpm: p.tempo.bpm(),
+                                    ramp: p.ramp,
+                                })
+                                .collect(),
+                        }
+                    }),
+                    state: self.audio_state(&take.source),
+                }
+            })
+            .collect();
+        view
     }
 }
 

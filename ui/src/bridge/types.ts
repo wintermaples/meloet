@@ -403,7 +403,7 @@ export type { GrooveChoice } from "./generated/GrooveChoice";
 export type { GrooveRefused } from "./generated/GrooveRefused";
 export type { GrooveView } from "./generated/GrooveView";
 export type { GroovesView } from "./generated/GroovesView";
-/** The same number as `GROOVES_MAX` in crates/meloet-protocol/src/r14_e1.rs. */
+/** The same number as `GROOVES_MAX` in crates/meloet-protocol/src/grooves.rs. */
 export const GROOVES_MAX = 32;
 export type { HabitCellView } from "./generated/HabitCellView";
 export type { HabitChartView } from "./generated/HabitChartView";
@@ -480,11 +480,11 @@ export type { EarNoteView } from "./generated/EarNoteView";
 export type { EarSource } from "./generated/EarSource";
 export type { EarSourceView } from "./generated/EarSourceView";
 export type { EarState } from "./generated/EarState";
-/** The same numbers as in crates/meloet-protocol/src/r14_e12.rs. */
+/** The same numbers as in crates/meloet-protocol/src/earcopy.rs. */
 export const EAR_SPEED_LEAST = 50;
 export const EAR_SPEED_MOST = 100;
 export const EAR_SPEED_START = 75;
 export const EAR_MOST_S = 30;
 export type { AiPointView } from "./generated/AiPointView";
-/** The same number as `AI_NOTE_MAX` in crates/meloet-protocol/src/r14_ai4.rs. */
+/** The same number as `AI_NOTE_MAX` in crates/meloet-protocol/src/ai_point.rs. */
 export const AI_NOTE_MAX = 200;

@@ -1210,7 +1210,7 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
                 match (value(a.before), value(a.after)) {
                     (Some(from), Some(to)) => StepWhat::SoundKnob {
                         track: a.track(track),
-                        knob: super::wave3::knob_view(knob),
+                        knob: super::mixer::knob_view(knob),
                         from,
                         to,
                     },

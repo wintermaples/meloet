@@ -1299,7 +1299,7 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
 #[path = "vocal_monitor_tests.rs"]
 mod monitor;
 mod punch;
-mod r14_r1;
+mod several_at_once;
 
 /// A vocal recording on a song with lyric lines opens 「歌い直しリスト」 of its
 /// track; without lines it does not.

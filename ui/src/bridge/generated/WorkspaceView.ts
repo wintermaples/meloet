@@ -120,7 +120,7 @@ takeTable: TakeTableView | null,
  */
 aiPoint: AiPointView | null, 
 /**
- * The proposals of an AI that wait (`crate::r14_ai3`); `None`: none. Boxed: it is
+ * The proposals of an AI that wait (`crate::proposals`); `None`: none. Boxed: it is
  * large and mostly not there.
  */
 proposals: ProposalsView | null, };

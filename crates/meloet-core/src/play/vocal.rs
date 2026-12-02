@@ -6,12 +6,12 @@ use std::path::Path;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    ClipId, FileClock, MonitorFx, NewAudio, TempoMap, TrackId, TrackKind, VocalInput,
+    AudioShape, ClipId, FileClock, MonitorFx, NewAudio, TempoMap, TrackId, TrackKind, VocalInput,
     VocalRecording, edit,
 };
 use meloet_protocol::{
     AudioClipState, AudioClipView, RecordFormat, SourceTempoView, StatusMessage, StretchView,
-    TempoPointView, VocalRecordingView, VocalRef,
+    TempoPointView, TuneView, VocalRecordingView, VocalRef,
 };
 use sha2::{Digest, Sha256};
 
@@ -63,7 +63,7 @@ pub(super) fn audio_clip_view(
             semitones: shape.semitones,
             cents: shape.cents,
             keep_formant: shape.keep_formant,
-            tune: super::wave3::tune_view(shape),
+            tune: tune_view(shape),
         },
         source_tempo,
         takes: Vec::new(),
@@ -637,6 +637,14 @@ impl Play {
             vocals,
         })
     }
+}
+
+pub(crate) fn tune_view(shape: &AudioShape) -> Option<TuneView> {
+    shape.tune.map(|t| TuneView {
+        root: t.root,
+        mode: super::scale_mode(t.mode),
+        strength: t.strength,
+    })
 }
 
 #[cfg(test)]

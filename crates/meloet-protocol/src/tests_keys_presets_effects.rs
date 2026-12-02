@@ -311,7 +311,7 @@ fn generated_dir() -> std::path::PathBuf {
 
 /// Writes `ui/src/bridge/generated/round12wave2.ts`: the numbers and lists protocol 32 added.
 #[test]
-fn export_round12_wave2_numbers() {
+fn export_keys_repeat_and_preset_numbers() {
     let dir = generated_dir();
     std::fs::create_dir_all(&dir).unwrap();
     let list = |v: Value| serde_json::to_string(&v).unwrap();

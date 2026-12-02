@@ -85,10 +85,10 @@ sourceTempo: SourceTempoView | null,
 takes: Array<AudioTakeView>, 
 /**
  * The warp markers of the shown take, in the order of `src`; none for
- * audio that is not warped (`crate::r14_e3`).
+ * audio that is not warped (`crate::warp`).
  */
 warp: Array<WarpMarkerView>, 
 /**
- * The clip's volume line (`crate::r14_r5`); none for no line.
+ * The clip's volume line (`crate::level`); none for no line.
  */
 level: Array<LevelPointView>, };

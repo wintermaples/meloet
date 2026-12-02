@@ -1,7 +1,7 @@
 // The menu bar (docs/history/design-notes.ja.md B-59) and the context menu (B-60), F10 and arrows, Esc order, new keys, Space.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppState, ClipView, Command } from "../src/bridge";
+import { windowFrame, type AppState, type ClipView, type Command } from "../src/bridge";
 import { fakeScene, fakeState } from "../src/bridge/fake";
 import ContextMenu from "../src/components/menu/ContextMenu.svelte";
 import { closeContextMenu, contextMenu, openContextMenu } from "../src/components/menu/contextMenu.svelte";
@@ -687,6 +687,88 @@ describe("menu bar (mount)", () => {
     listRows()[0]!.dispatchEvent(new PointerEvent("pointerenter"));
     await settle();
     expect(document.querySelector('[data-test="menubar-list-sub"]')).toBeNull();
+  });
+});
+
+describe("the menu bar's row is the window's title bar (B-106)", () => {
+  let mounted: Record<string, unknown> | null = null;
+  let tell: (maximized: boolean) => void = () => {};
+  const frame = windowFrame();
+  beforeEach(() => {
+    app.reset();
+    app.setState(withClip());
+    vi.spyOn(frame, "watch").mockImplementation(async (on) => {
+      tell = on;
+      on(false);
+    });
+    for (const name of ["minimize", "toggleMaximize", "close", "startMove"] as const) vi.spyOn(frame, name);
+    mounted = mount(MenuBar, { target: document.body });
+    flushSync();
+  });
+  afterEach(() => {
+    if (mounted) unmount(mounted);
+    mounted = null;
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+  });
+
+  const button = (name: string) => document.querySelector<HTMLButtonElement>(`[data-test="window-${name}"]`)!;
+  const title = () => document.querySelector<HTMLElement>('[data-test="window-title"]')!;
+  const press = (target: Element, detail: number, button = 0) => {
+    const ev = new MouseEvent("mousedown", { bubbles: true, cancelable: true, detail, button });
+    target.dispatchEvent(ev);
+    return ev;
+  };
+
+  it("the names stay the menu bar's own; the title is the window's; the three buttons are not in the Tab order", () => {
+    const names = [...document.querySelectorAll('[data-test="menubar"] button')].map((b) => b.textContent);
+    expect(names).toEqual(["ファイル", "編集", "表示", "再生", "ノート", "トラック", "ヘルプ"]);
+    expect(title().textContent).toBe("meloet");
+    expect(["minimize", "maximize", "close"].map((n) => button(n).getAttribute("aria-label"))).toEqual(["最小化", "最大化", "閉じる"]);
+    expect(["minimize", "maximize", "close"].map((n) => button(n).tabIndex)).toEqual([-1, -1, -1]);
+    expect(frame.watch).toHaveBeenCalledTimes(1);
+  });
+
+  it("the buttons minimize, maximize and close through the window, and send no intent", () => {
+    button("minimize").click();
+    button("maximize").click();
+    button("close").click();
+    expect(frame.minimize).toHaveBeenCalledTimes(1);
+    expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
+    expect(frame.close).toHaveBeenCalledTimes(1);
+    expect(app.sent).toEqual([]);
+  });
+
+  it("a maximized window shows 「元に戻す」, and 「最大化」 again when put back", () => {
+    tell(true);
+    flushSync();
+    expect(button("maximize").getAttribute("aria-label")).toBe("元に戻す");
+    tell(false);
+    flushSync();
+    expect(button("maximize").getAttribute("aria-label")).toBe("最大化");
+  });
+
+  it("a press on the title moves the window, a double press maximizes it; other buttons and the names do not", () => {
+    expect(press(title(), 1).defaultPrevented).toBe(true);
+    expect(frame.startMove).toHaveBeenCalledTimes(1);
+    press(title().firstElementChild!, 2);
+    expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
+    press(title(), 1, 2);
+    press(title(), 3);
+    press(document.querySelector('[data-test="menubar"] [data-menu="0"]')!, 1);
+    expect(frame.startMove).toHaveBeenCalledTimes(1);
+    expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
+  });
+
+  it("a press on the title closes an open menu, as a press outside does", async () => {
+    document.querySelector<HTMLButtonElement>('[data-test="menubar"] [data-menu="0"]')!.click();
+    await settle();
+    expect(menuBar.open).toBe(0);
+    title().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    press(title(), 1);
+    await settle();
+    expect(menuBar.open).toBeNull();
+    expect(frame.startMove).toHaveBeenCalledTimes(1);
   });
 });
 

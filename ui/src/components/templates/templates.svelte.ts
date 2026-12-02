@@ -25,7 +25,7 @@ export function openTemplateBox(from: TemplateFrom, start: string, at: BoxAt): v
 
 /** Where the box of the 「ファイル」 menu's 「雛形として残す…」 opens: under the left end of the menu bar. */
 export function belowMenuBar(): BoxAt {
-  const bar = typeof document === "undefined" ? null : document.querySelector('[data-test="menubar"]');
+  const bar = typeof document === "undefined" ? null : document.querySelector('[data-test="menubar-row"]');
   const r = bar?.getBoundingClientRect();
   return r ? { x: r.left, y: r.bottom } : { x: 0, y: 0 };
 }

@@ -2151,3 +2151,19 @@ The owner's answers to B-105 (user:2026-12-02). Nothing of it is on the screen o
 | On the screen | No new display; the engine load is shown as before. When rtkit refuses a worker, it is only logged and fewer workers are used. | user:2026-12-02 (B-105 5, 10) |
 | The sound | Changes once, very slightly: each track is cut at its own points, so lane steps and once-per-call changes fall on other frames (event times do not move). After that, the sound is the same bit for bit with any number of workers. | user:2026-12-02 (B-105 6) |
 | Export | Uses workers too (the same sound, faster). | user:2026-12-02 (B-105 8) |
+
+### meloet's own title bar (B-106)
+
+The owner's answers to B-106 (user:2026-12-02): meloet draws its own title bar, in the menu bar's row. Nothing of it is in the spec or the mocks. How it is built: architecture 7, "Own title bar".
+
+| What | Reading | Source |
+|---|---|---|
+| The row | The menu bar's row is also the window's title bar: the names at the left as before (space.1 before them), the window's title in the middle of the empty part, the three buttons at the right end with no space after them. The row stays `size.menubar` high; the window has no other frame. | user:2026-12-02 (B-106 2) |
+| The title | 「meloet」, the title the window had (`tauri.conf.json`; it never held the song's name). The song's name stays in the transport. | the developers' reading (to ask: the owner's words were "the song name") |
+| Looks | Only the menu bar's colours and sizes: the title in gray.9; each button 2 × `size.menubar` wide and the row high, with a 10 px line icon (`part.button.icon`; one hair line in the text colour, as the window mark) — a line, a square, two squares while maximized, a cross; hover and press: background gray.4 and icon gray.10, as an open name. 「閉じる」 has no red. | the developers' reading of user:2026-12-02 |
+| Words | 「最小化」「最大化」「閉じる」, and 「元に戻す」 in place of 「最大化」 while maximized: each button's name for screen readers and its tip (shown after 0.6 s, as other tips). | user:2026-12-02 (B-106) |
+| Moving | A press on the empty part moves the window (the desktop moves it while the button is held); the second press of a double press maximizes it or puts it back. The names, the buttons, other mouse buttons and a third press do not. A press there closes an open menu, as a press outside does. | user:2026-12-02 (B-106); the developers' reading |
+| Resizing | At the window's own edges, 5 px inside, as Tauri gives every window without a frame; not while maximized. Nothing on the page. | the developers' decision |
+| Keys | The three buttons are not in the Tab order, so F10, the arrows, Esc and Tab work as before; the desktop's own window keys stay as they are. | the developers' reading |
+| Closing | 「閉じる」 is the desktop's close: unsaved changes are asked about as before. | user:2026-12-02 (B-106) |
+| Not done | A row for the screen shown when the page cannot connect (it has no buttons: the desktop's keys close it); the desktop's double-press setting (always maximize); right press for the window menu. | — |

@@ -2478,6 +2478,11 @@ export const enTexts: Record<TextKey, EnText> = {
   "freeze.tip.standInMissing": "The plugin is missing, so the audio the song came with is played · press to freeze the track with it",
   "freeze.tip.offPacked": "Freeze · play the audio the song came with, and stop the plugins",
   "msg.stoodInMissing": "Plugins are missing, so {count} tracks play the audio the song came with",
+  "window.title": "meloet",
+  "window.minimize": "Minimize",
+  "window.maximize": "Maximize",
+  "window.restore": "Restore",
+  "window.close": "Close",
 };
 
 /** The step names (spec 3 (Y19)), as stepNames of ja.ts. */

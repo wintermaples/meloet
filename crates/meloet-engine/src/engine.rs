@@ -759,6 +759,7 @@ pub struct EngineMeters {
     crew_waited_ns: AtomicU64,
     crew_late: AtomicU64,
     crew_backoffs: AtomicU64,
+    crew_pause_s: AtomicU32,
     sample_rate: AtomicU32,
     out_delay_us: AtomicU32,
 }
@@ -805,6 +806,7 @@ impl EngineMeters {
             crew_waited_ns: AtomicU64::new(0),
             crew_late: AtomicU64::new(0),
             crew_backoffs: AtomicU64::new(0),
+            crew_pause_s: AtomicU32::new(0),
             sample_rate: AtomicU32::new(config.sample_rate),
             out_delay_us: AtomicU32::new(0),
         }
@@ -967,6 +969,12 @@ impl EngineMeters {
     /// late blocks within a second.
     pub fn crew_backoffs(&self) -> u64 {
         self.crew_backoffs.load(Relaxed)
+    }
+
+    /// For how long, in seconds, the latest of those went back to the audio thread alone; 0
+    /// before the first.
+    pub fn crew_pause_s(&self) -> u32 {
+        self.crew_pause_s.load(Relaxed)
     }
 
     pub(crate) fn count_xrun(&self) {
@@ -2867,6 +2875,7 @@ impl Engine {
             meters.crew_late.fetch_add(1, Relaxed);
         }
         if done.backed_off {
+            (meters.crew_pause_s).store(self.sharing.last_pause_s(), Relaxed);
             meters.crew_backoffs.fetch_add(1, Relaxed);
         }
 

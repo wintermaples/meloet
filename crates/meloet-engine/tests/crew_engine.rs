@@ -179,6 +179,7 @@ fn a_late_worker_makes_blocks_late_not_wrong_and_is_left_out_for_a_while() {
     let meters = rig.parts.handle.meters().clone();
     assert!(meters.crew_threads() >= 2);
     assert_eq!((meters.crew_late(), meters.crew_backoffs()), (0, 0));
+    assert_eq!(meters.crew_pause_s(), 0);
 
     rig.slow.store(true, Relaxed);
     let mut blocks = 0;
@@ -191,6 +192,7 @@ fn a_late_worker_makes_blocks_late_not_wrong_and_is_left_out_for_a_while() {
         );
     }
     assert!(meters.crew_late() >= 3, "{}", meters.crew_late());
+    assert_eq!(meters.crew_pause_s(), 5);
     assert!(rig.slept.load(Relaxed) >= 3);
     assert!(meters.crew_waited_ns() >= 3 * 500_000);
     // Alone now: nothing is handed out, however slow a worker would be.

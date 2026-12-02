@@ -49,6 +49,8 @@ pub(super) struct Sharing {
     pause_until: u64,
     /// How long the next pause is, in seconds.
     pause_s: u32,
+    /// How long the latest pause was, in seconds; 0 before the first.
+    last_pause_s: u32,
 }
 
 impl Sharing {
@@ -61,7 +63,14 @@ impl Sharing {
             late_at: [None; LATE_BLOCKS - 1],
             pause_until: 0,
             pause_s: PAUSE_FIRST_S,
+            last_pause_s: 0,
         }
+    }
+
+    /// How long the workers were sent off for the latest time, in seconds; 0 before the
+    /// first.
+    pub fn last_pause_s(&self) -> u32 {
+        self.last_pause_s
     }
 
     pub fn always(&mut self) {
@@ -129,6 +138,7 @@ impl Sharing {
         if backed_off {
             self.late_at = [None; LATE_BLOCKS - 1];
             self.pause_until = end + (f64::from(self.pause_s) * rate) as u64;
+            self.last_pause_s = self.pause_s;
             self.pause_s = (self.pause_s * 2).min(PAUSE_MOST_S);
         } else {
             self.late_at.rotate_left(1);
@@ -242,12 +252,14 @@ mod tests {
             assert_eq!(stream.block(0.6, 0.2), (1, late));
             let (_, done) = stream.block(0.6, 0.2);
             assert!(done.late && done.backed_off);
+            let told = stream.sharing.last_pause_s();
             let mut alone = 0;
             while stream.block(0.6, 0.0).0 == 0 {
                 alone += 1;
                 assert!(alone < 20_000, "the workers never came back");
             }
             pauses.push((alone as f64 * BLOCK as f64 / RATE).round() as u32);
+            assert_eq!(pauses.last(), Some(&told));
         }
         assert_eq!(pauses, [5, 10, 20, 40, 60, 60]);
         // A minute without one: the next pause is the first again.

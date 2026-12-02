@@ -127,3 +127,11 @@ Found by measuring (`docs/measurements/2026-12-03-multicore.md` section 4): when
 2. If 2: the window buttons and the song name in the menu bar's row (one row less), or a thin row of their own above the menu bar? [in the menu bar's row]
 
 Answers (user:2026-12-02): 1: way 2, "it looks better" (2のほうが見た目がかっこいいから2で); 2: in the menu bar's row (as recommended). Colours and sizes from the menu bar's own tokens.
+
+Asked after the title bar was built (2026-12-02):
+3. The title in the bar: "song name — meloet" with ● before it while there are unsaved changes, song name without the mark, or "meloet" only? [with ●]
+4. The screen shown when the engine cannot be reached has no window buttons: add the same row there? [yes]
+5. Measure R1's record timing only with the owner's screen locked (on this PC an unlocked screen makes it fail now and then by about 1.4 ms)? [yes]
+6. The `meloet-midi` input thread is not real-time and stamps the time it reads an event, so its late wake-ups go into a key's place: look into it and fix? [yes]
+
+Answers (user:2026-12-02): 3 with ●; 4 yes; 5 no (do not lock; R1 may fail now and then on this PC, write it down); 6 yes, look into it and fix.

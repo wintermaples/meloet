@@ -3,18 +3,20 @@
 //! two tracks sound in one band at the same time, and the levels of sections. The samples
 //! come in as the export's thread takes them, block after block; nothing is kept but sums.
 
-pub(crate) mod clash;
-pub(crate) mod fft;
+pub mod clash;
+pub mod fft;
 #[cfg(test)]
 mod tests;
+mod true_peak;
 
 use meloet_model::TickRange;
 
 use fft::{Complex, Fft};
+pub use true_peak::TruePeak;
 
 /// How the sound is cut into frequency bands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiBandLayout {
+pub enum BandLayout {
     /// Low (below 120 Hz), low-mid (to 500 Hz), mid (to 2 kHz), high-mid (to 6 kHz), high.
     Five,
     /// Octaves centred on 31.5 Hz to 16 kHz (base 10, as IEC 61260 names them).
@@ -23,14 +25,14 @@ pub enum AiBandLayout {
 
 /// A frequency band, from `low_hz` up to `high_hz` (at most half the sample rate).
 #[derive(Debug, Clone, PartialEq)]
-pub struct AiBand {
+pub struct Band {
     pub name: &'static str,
     pub low_hz: f64,
     pub high_hz: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AiBandLevel {
+pub struct BandLevel {
     /// Mean square of the band over the range, both channels averaged, as `rms` squared.
     pub power: f64,
     /// Of the rendering's whole power, 0..=1.
@@ -39,7 +41,7 @@ pub struct AiBandLevel {
 
 /// How much two tracks sound in one band at the same time.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AiShared {
+pub struct Shared {
     /// Mean over the range of the smaller of the two band powers of each short window.
     pub power: f64,
     /// That, over the band power of the louder track: 0 never together, 1 the same all along.
@@ -47,17 +49,17 @@ pub struct AiShared {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AiOverlap {
-    /// Indexes into [`crate::ai::AiLevels::tracks`].
+pub struct Overlap {
+    /// Indexes into `meloet_core::ai::AiLevels::tracks`.
     pub a: usize,
     pub b: usize,
-    /// In the order of [`AiAnalysis::bands`].
-    pub bands: Vec<AiShared>,
+    /// In the order of [`Gathered::bands`].
+    pub bands: Vec<Shared>,
 }
 
 /// The levels of a part of a rendering.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AiLoudness {
+pub struct PartLevels {
     pub peak: f32,
     pub rms: f32,
     pub lufs: Option<f32>,
@@ -66,24 +68,24 @@ pub struct AiLoudness {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AiSection {
+pub struct Section {
     /// Ticks.
     pub start: u64,
     pub end: u64,
-    /// The mix, then each track alone, in the order of [`crate::ai::AiLevels::tracks`].
-    pub passes: Vec<AiLoudness>,
+    /// The mix, then each track alone, in the order of `meloet_core::ai::AiLevels::tracks`.
+    pub passes: Vec<PartLevels>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AiAnalysis {
+pub struct Gathered {
     /// Empty when no bands were asked for.
-    pub bands: Vec<AiBand>,
+    pub bands: Vec<Band>,
     /// The length of one window of the analysis, in seconds; windows overlap by half.
     pub window_s: f64,
     /// The mix, then each track alone: the level of each band.
-    pub levels: Vec<Vec<AiBandLevel>>,
-    pub overlaps: Vec<AiOverlap>,
-    pub sections: Vec<AiSection>,
+    pub levels: Vec<Vec<BandLevel>>,
+    pub overlaps: Vec<Overlap>,
+    pub sections: Vec<Section>,
 }
 
 /// BS.1770: a block's loudness is this plus 10·log10 of its K-weighted power.
@@ -113,18 +115,18 @@ const OCTAVES: [&str; 10] = [
 ];
 
 /// The bands of `layout`, their edges cut at half the sample rate.
-pub(crate) fn bands(layout: AiBandLayout, rate: u32) -> Vec<AiBand> {
+pub fn bands(layout: BandLayout, rate: u32) -> Vec<Band> {
     let nyquist = f64::from(rate) / 2.0;
-    let band = |name, low: f64, high: f64| AiBand {
+    let band = |name, low: f64, high: f64| Band {
         name,
         low_hz: low.min(nyquist),
         high_hz: high.min(nyquist),
     };
     match layout {
-        AiBandLayout::Five => (FIVE.iter())
+        BandLayout::Five => (FIVE.iter())
             .map(|&(name, low, high)| band(name, low, high))
             .collect(),
-        AiBandLayout::Octave => {
+        BandLayout::Octave => {
             // Base 10: an octave is 10^(3/10), mid-bands are 1 kHz times its powers.
             let g = 10f64.powf(0.3);
             (OCTAVES.iter().zip(-5..=4))
@@ -147,7 +149,7 @@ pub(crate) fn window_frames(rate: u32) -> usize {
 /// The two stages of K-weighting at `rate`, each as [b0, b1, b2, a1, a2]: the shelf and the
 /// high-pass of BS.1770-4, computed for any rate as libebur128 does; at 48 kHz they are the
 /// standard's tables.
-pub(crate) fn k_weighting(rate: f64) -> [[f64; 5]; 2] {
+pub fn k_weighting(rate: f64) -> [[f64; 5]; 2] {
     use std::f64::consts::PI;
     let (f0, gain, q) = (1681.974450955533, 3.999843853973347, 0.7071752369554196);
     let k = (PI * f0 / rate).tan();
@@ -307,12 +309,12 @@ impl Part {
         self.steps.add(k);
     }
 
-    fn levels(&self) -> AiLoudness {
+    fn levels(&self) -> PartLevels {
         let rms = match self.frames {
             0 => 0.0,
             n => (self.squares / (2 * n) as f64).sqrt() as f32,
         };
-        AiLoudness {
+        PartLevels {
             peak: self.peak,
             rms,
             lufs: integrated(&self.steps.sums, self.steps.frames),
@@ -326,7 +328,7 @@ impl Part {
 struct Sections {
     /// Frames where sections after the first begin.
     cuts: Vec<u64>,
-    done: Vec<AiLoudness>,
+    done: Vec<PartLevels>,
     now: Part,
 }
 
@@ -339,9 +341,9 @@ impl Sections {
     }
 
     /// One for each section, those the range did not reach empty.
-    fn finish(mut self) -> Vec<AiLoudness> {
+    fn finish(mut self) -> Vec<PartLevels> {
         self.done.push(self.now.levels());
-        self.done.resize(self.cuts.len() + 1, AiLoudness::default());
+        self.done.resize(self.cuts.len() + 1, PartLevels::default());
         self.done
     }
 }
@@ -374,7 +376,7 @@ fn hann(len: usize) -> Vec<f64> {
 }
 
 impl Spectrum {
-    fn new(rate: u32, bands: &[AiBand], keep: bool) -> Spectrum {
+    fn new(rate: u32, bands: &[Band], keep: bool) -> Spectrum {
         let n = window_frames(rate);
         let nyquist = f64::from(rate) / 2.0;
         let band_of = (0..=n / 2)
@@ -464,7 +466,7 @@ impl Spectrum {
         }
     }
 
-    fn finish(mut self) -> (Vec<AiBandLevel>, Vec<f64>) {
+    fn finish(mut self) -> (Vec<BandLevel>, Vec<f64>) {
         if self.windows == 0 && self.filled >= 2 {
             let len = self.filled;
             self.left[len..].fill(0.0);
@@ -473,7 +475,7 @@ impl Spectrum {
         }
         let windows = self.windows.max(1) as f64;
         let levels = (self.sums.iter())
-            .map(|&sum| AiBandLevel {
+            .map(|&sum| BandLevel {
                 power: sum / windows,
                 share: if self.total > 0.0 {
                     sum / self.total
@@ -488,19 +490,19 @@ impl Spectrum {
 
 /// What one rendering was heard as.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub(crate) struct Heard {
+pub struct Heard {
     pub lufs: Option<f32>,
     pub lufs_short_max: Option<f32>,
     /// Empty without bands.
-    pub bands: Vec<AiBandLevel>,
+    pub bands: Vec<BandLevel>,
     /// The band powers of each window, when kept.
     pub windows: Vec<f64>,
     /// Empty without cuts.
-    pub sections: Vec<AiLoudness>,
+    pub sections: Vec<PartLevels>,
 }
 
 /// Hears one rendering of the range, from its first frame on.
-pub(crate) struct Listener {
+pub struct Listener {
     /// Of the left and the right channel, each the shelf and the high-pass.
     filters: [[Biquad; 2]; 2],
     whole: Steps,
@@ -517,7 +519,7 @@ fn finite(sample: f32) -> f64 {
 impl Listener {
     /// `bands`: the bands to measure, and whether to keep their power in every window for
     /// comparing. `cuts`: the frames where sections after the first begin, rising.
-    pub fn new(rate: u32, bands: Option<(&[AiBand], bool)>, cuts: &[u64]) -> Listener {
+    pub fn new(rate: u32, bands: Option<(&[Band], bool)>, cuts: &[u64]) -> Listener {
         let [shelf, high_pass] = k_weighting(f64::from(rate));
         let channel = [Biquad::new(shelf), Biquad::new(high_pass)];
         // 100 ms to the nearest frame.
@@ -582,7 +584,7 @@ impl Listener {
 /// How much two renderings of one range sound in each band at the same time, from the band
 /// powers of their windows (`bands` to a window). A band under −90 dBFS in a window is
 /// silent there.
-pub(crate) fn shared(a: &[f64], b: &[f64], bands: usize) -> Vec<AiShared> {
+pub(crate) fn shared(a: &[f64], b: &[f64], bands: usize) -> Vec<Shared> {
     let heard = |power: f64| if power < SILENT_BAND { 0.0 } else { power };
     let windows = a.len().min(b.len()) / bands.max(1);
     (0..bands)
@@ -595,7 +597,7 @@ pub(crate) fn shared(a: &[f64], b: &[f64], bands: usize) -> Vec<AiShared> {
                 of_b += y;
             }
             let louder = of_a.max(of_b);
-            AiShared {
+            Shared {
                 power: if windows > 0 {
                     both / windows as f64
                 } else {
@@ -609,21 +611,21 @@ pub(crate) fn shared(a: &[f64], b: &[f64], bands: usize) -> Vec<AiShared> {
 
 /// What the renderings were heard as, for the AI link. `heard`: the mix, then each track
 /// alone; `compare`: places of tracks among those alone; `cuts`: ticks where sections begin.
-pub(crate) fn gather(
-    bands: Vec<AiBand>,
+pub fn gather(
+    bands: Vec<Band>,
     rate: u32,
     heard: &[Heard],
     compare: &[usize],
     span: TickRange,
     cuts: &[u64],
-) -> AiAnalysis {
+) -> Gathered {
     let mut overlaps = Vec::new();
     for (i, &a) in compare.iter().enumerate() {
         for &b in &compare[i + 1..] {
             let (Some(x), Some(y)) = (heard.get(a + 1), heard.get(b + 1)) else {
                 continue;
             };
-            overlaps.push(AiOverlap {
+            overlaps.push(Overlap {
                 a,
                 b,
                 bands: shared(&x.windows, &y.windows, bands.len()),
@@ -638,7 +640,7 @@ pub(crate) fn gather(
                 .chain(std::iter::once(span.end()))
                 .collect();
             (edges.windows(2).enumerate())
-                .map(|(s, edge)| AiSection {
+                .map(|(s, edge)| Section {
                     start: edge[0],
                     end: edge[1],
                     passes: (heard.iter())
@@ -648,7 +650,7 @@ pub(crate) fn gather(
                 .collect()
         }
     };
-    AiAnalysis {
+    Gathered {
         window_s: window_frames(rate) as f64 / f64::from(rate.max(1)),
         levels: heard.iter().map(|h| h.bands.clone()).collect(),
         bands,

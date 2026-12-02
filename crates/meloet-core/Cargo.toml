@@ -12,6 +12,7 @@ publish.workspace = true
 dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks"]
 
 [dependencies]
+meloet-analysis = { workspace = true }
 meloet-devices = { workspace = true }
 meloet-engine = { workspace = true }
 meloet-midi = { workspace = true }
@@ -33,7 +34,7 @@ symphonia = { version = "=0.6.1", default-features = false, features = ["flac", 
 rubato = { version = "=5.1.0", default-features = false, features = ["fft_resampler"] }
 # The flac files of an export. Without its threads: the export has a thread of its own.
 flacenc = { version = "=0.5.1", default-features = false }
-# The true peak of an export's check (ITU-R BS.1770 4× oversampling), on the export's thread.
+# The loudness and the true peak of a reference (ITU-R BS.1770), on its own thread.
 ebur128 = { version = "=0.1.11", default-features = false }
 # The mp3 files of an export (pure Rust, no dependencies). It reads tuning knobs from the
 # environment: `MP3_ENCODER_ENV` in src/export/sink.rs lists them for this version.

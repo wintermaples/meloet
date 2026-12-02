@@ -26,7 +26,7 @@ fn sine(rate: u32, hz: f64, peak: f64, seconds: f64) -> Vec<f32> {
         .collect()
 }
 
-fn hear(rate: u32, samples: &[f32], bands: Option<(&[AiBand], bool)>, cuts: &[u64]) -> Heard {
+fn hear(rate: u32, samples: &[f32], bands: Option<(&[Band], bool)>, cuts: &[u64]) -> Heard {
     let mut listener = Listener::new(rate, bands, cuts);
     // In blocks of an odd size, as the export's blocks need not line up with anything.
     for block in samples.chunks(2 * 301) {
@@ -170,7 +170,7 @@ fn the_gates_leave_out_what_ebu_tech_3341_says() {
 
 #[test]
 fn the_bands_have_the_edges_they_say() {
-    let five = bands(AiBandLayout::Five, RATE);
+    let five = bands(BandLayout::Five, RATE);
     let edges: Vec<(f64, f64)> = five.iter().map(|b| (b.low_hz, b.high_hz)).collect();
     assert_eq!(
         edges,
@@ -182,7 +182,7 @@ fn the_bands_have_the_edges_they_say() {
             (6000.0, 24000.0)
         ]
     );
-    let octaves = bands(AiBandLayout::Octave, RATE);
+    let octaves = bands(BandLayout::Octave, RATE);
     assert_eq!(octaves.len(), 10);
     close(octaves[0].low_hz, 22.387, 0.001, "31.5 Hz low");
     close(octaves[0].high_hz, 44.668, 0.001, "31.5 Hz high");
@@ -191,14 +191,14 @@ fn the_bands_have_the_edges_they_say() {
         close(pair[0].high_hz, pair[1].low_hz, 1e-9, "octaves touch");
     }
     // Above half the rate a band is empty.
-    let low_rate = bands(AiBandLayout::Octave, 22_050);
+    let low_rate = bands(BandLayout::Octave, 22_050);
     assert_eq!(low_rate[9].low_hz, low_rate[9].high_hz);
 }
 
 #[test]
 fn a_sine_lands_in_its_band_at_its_level() {
     for rate in [44_100, 48_000] {
-        let five = bands(AiBandLayout::Five, rate);
+        let five = bands(BandLayout::Five, rate);
         for (band, hz) in [60.0, 250.0, 1000.0, 4000.0, 10_000.0]
             .into_iter()
             .enumerate()
@@ -210,7 +210,7 @@ fn a_sine_lands_in_its_band_at_its_level() {
             close(db(level.power), -12.0 - 3.0103, 0.05, &what);
             assert!(level.share > 0.999, "{what}: {heard:?}");
         }
-        let octaves = bands(AiBandLayout::Octave, rate);
+        let octaves = bands(BandLayout::Octave, rate);
         for (band, b) in octaves.iter().enumerate() {
             let hz = (b.low_hz * b.high_hz).sqrt();
             let heard = hear(
@@ -228,7 +228,7 @@ fn a_sine_lands_in_its_band_at_its_level() {
 
 #[test]
 fn a_range_shorter_than_a_window_is_still_measured() {
-    let five = bands(AiBandLayout::Five, RATE);
+    let five = bands(BandLayout::Five, RATE);
     let heard = hear(
         RATE,
         &sine(RATE, 1000.0, -6.0, 0.1),
@@ -248,7 +248,7 @@ fn white_noise_fills_the_bands_as_wide_as_they_are() {
         .collect();
     let mean_square =
         samples.iter().map(|s| f64::from(*s).powi(2)).sum::<f64>() / samples.len() as f64;
-    let five = bands(AiBandLayout::Five, RATE);
+    let five = bands(BandLayout::Five, RATE);
     let heard = hear(RATE, &samples, Some((&five, false)), &[]);
     let all: f64 = heard.bands.iter().map(|b| b.power).sum();
     close(db(all), db(mean_square), 0.05, "all bands");
@@ -293,7 +293,7 @@ fn pink_noise_is_as_strong_in_every_octave() {
     let samples: Vec<f32> = (left.iter().zip(&right))
         .flat_map(|(l, r)| [*l as f32, *r as f32])
         .collect();
-    let octaves = bands(AiBandLayout::Octave, RATE);
+    let octaves = bands(BandLayout::Octave, RATE);
     let heard = hear(RATE, &samples, Some((&octaves, false)), &[]);
     let middle = db(heard.bands[5].power);
     for (b, level) in octaves.iter().zip(&heard.bands) {
@@ -303,7 +303,7 @@ fn pink_noise_is_as_strong_in_every_octave() {
 
 #[test]
 fn two_tracks_share_a_band_only_when_they_sound_in_it_together() {
-    let five = bands(AiBandLayout::Five, RATE);
+    let five = bands(BandLayout::Five, RATE);
     let windows = |samples: &[f32]| hear(RATE, samples, Some((&five, true)), &[]).windows;
     let a = windows(&sine(RATE, 1000.0, -12.0, 4.0));
     let same = shared(&a, &a, five.len());
@@ -344,7 +344,7 @@ fn sections_have_their_own_levels() {
     };
     assert_eq!(first.frames, u64::from(RATE));
     assert_eq!(second.frames, 4 * u64::from(RATE));
-    assert_eq!(past, AiLoudness::default());
+    assert_eq!(past, PartLevels::default());
     close(f64::from(first.peak), amplitude(-6.0), 1e-3, "first peak");
     close(
         f64::from(first.rms),

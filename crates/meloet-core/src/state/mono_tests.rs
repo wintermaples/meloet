@@ -1,9 +1,10 @@
 //! 「仕上げのメーター」: 「モノで聞く」, only for listening, and what the analysis thread is
 //! asked to work.
 
+use meloet_analysis::live::Wants;
+
 use super::tests::{HP_NODE, playing};
 use super::*;
-use crate::analysis::Wants;
 
 fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
     m.handle(Input::Command(command))

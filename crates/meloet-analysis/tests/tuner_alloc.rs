@@ -6,7 +6,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use meloet_core::analysis::tuner::{Tuner, TunerInput};
+use meloet_analysis::live::tuner::{Tuner, TunerInput};
 use meloet_engine::{InputEnds, input_ends};
 use meloet_model::{TrackId, VocalInput};
 

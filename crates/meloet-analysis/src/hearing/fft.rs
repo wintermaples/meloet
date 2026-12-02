@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(crate) struct Complex {
+pub struct Complex {
     pub re: f64,
     pub im: f64,
 }
@@ -14,7 +14,7 @@ impl Complex {
     }
 }
 
-pub(crate) struct Fft {
+pub struct Fft {
     n: usize,
     /// e^(−2πik/n) for k below n/2.
     twiddles: Vec<Complex>,

@@ -188,7 +188,7 @@ fn the_middle_of_the_points_with_a_pitch() {
 
 #[test]
 fn a_reading_goes_through_one_word_whole() {
-    use crate::analysis::{tuner_reading, tuner_word};
+    use crate::live::{tuner_reading, tuner_word};
     for reading in [
         None,
         Some((TrackId(0), None)),
@@ -218,7 +218,7 @@ fn a_reading_goes_through_one_word_whole() {
 fn the_thread_hears_the_input_and_lets_go_of_it_when_it_closes() {
     use std::time::{Duration, Instant};
 
-    use crate::analysis::{Analysis, Wants};
+    use crate::live::{Analysis, Wants};
 
     let mut analysis = Analysis::spawn(None);
     let readings = analysis.readings().clone();
@@ -295,7 +295,7 @@ fn a_reading_is_stamped_with_when_its_voice_was_sung() {
 
 #[test]
 fn the_word_holds_when_the_voice_was_sung() {
-    use crate::analysis::{Readings, tuner_word};
+    use crate::live::{Readings, tuner_word};
     let reading = Some((TRACK, Some(MicPitch { note: 69, cents: 3 })));
     let readings = Readings::default();
     let at_us = 1_234_567.0;

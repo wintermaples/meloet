@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
+use meloet_analysis::live::tuner::TunerInput;
 use meloet_engine::{
     AudioInput, EngineCommand, EngineHandle, InputFeed, InputMeters, InputTarget, ProbeHeard,
     Recorded, RunningInput, probe_wave,
@@ -18,7 +19,6 @@ use meloet_protocol::{DiskStop, KeptVocals, RecordFormat};
 use sha2::{Digest, Sha256};
 
 use super::{Audio, Shared, Worker, lock};
-use crate::analysis::tuner::TunerInput;
 use crate::audiofiles::{self, AudioStore};
 use crate::peaks::{PeaksPlace, SharedPeaks};
 use crate::play::VocalFileAsk;

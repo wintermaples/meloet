@@ -713,7 +713,7 @@ fn a_job_that_measures_bands_and_sections_answers_for_every_rendering() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_job_that_measures_a_clash_map_answers_it_for_each_slice() {
-    use crate::hearing::clash::ClashAsk;
+    use meloet_analysis::hearing::clash::ClashAsk;
     let place = Place::new("export-measure-clash");
     let (doc, parts) = song();
     place.files_of(&doc);

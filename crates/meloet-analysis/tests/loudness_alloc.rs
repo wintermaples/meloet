@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use meloet_core::analysis::loudness::Loudness;
+use meloet_analysis::live::loudness::Loudness;
 
 struct Counting;
 

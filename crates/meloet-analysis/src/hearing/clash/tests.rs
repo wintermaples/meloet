@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 use super::*;
-use crate::hearing::AiBandLayout;
+use crate::hearing::BandLayout;
 use crate::hearing::{Listener, bands};
 
 const RATE: u32 = 48_000;
@@ -35,7 +35,7 @@ fn whole(parts: &[(f64, f64)], seconds: f64) -> Vec<f32> {
 
 /// The map of the first track against the others, with slices cut at `cuts` seconds.
 fn map(tracks: &[Vec<f32>], cuts: &[f64]) -> ClashFound {
-    let octaves = bands(AiBandLayout::Octave, RATE);
+    let octaves = bands(BandLayout::Octave, RATE);
     let windows: Vec<Vec<f64>> = (tracks.iter())
         .map(|samples| {
             let mut listener = Listener::new(RATE, Some((&octaves, true)), &[]);

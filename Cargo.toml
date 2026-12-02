@@ -20,6 +20,7 @@ meloet-ai = { path = "crates/meloet-ai" }
 meloet-plugin = { path = "crates/meloet-plugin" }
 meloet-os = { path = "crates/meloet-os" }
 meloet-stretch = { path = "crates/meloet-stretch" }
+meloet-analysis = { path = "crates/meloet-analysis" }
 # The `=` pins are the versions the audio and plugin paths were measured with; raise them only after measuring again.
 alsa = "=0.11.0"
 cpal = { version = "=0.18.2", default-features = false, features = ["pipewire"] }

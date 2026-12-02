@@ -10,7 +10,7 @@ import { PeakStore, songAudioIds, type LevelPeaks } from "./peaks";
 import { connectWith, type ClockSample, type Connection, type Handlers, type Transport } from "./session";
 import { songTakeIds, TakeStore, type TakeNotes } from "./take";
 import { VoiceStore, type Voice } from "./voice";
-import { tauriMeasureEnabled, tauriMeasureReport, tauriTransport, tauriUiScript } from "./tauri";
+import { tauriMeasureEnabled, tauriMeasureReport, tauriTransport, tauriUiScript, tauriWindowFrame } from "./tauri";
 import { PROTOCOL_VERSION, type AppState, type Command, type HelloReply, type HistoryRow, type Language } from "./types";
 
 export type * from "./types";
@@ -316,4 +316,30 @@ export function measureReport(name: string, json: string): Promise<void> {
 /** Development only: the input script to play while measuring (ui/src/dev/script.ts), or null. */
 export function uiScript(): Promise<string | null> {
   return inTauri() ? tauriUiScript() : fakeUiScript();
+}
+
+/** The window around the page (B-106). Does not need connect(). */
+export interface WindowFrame {
+  minimize(): Promise<void>;
+  /** Maximizes the window, or puts a maximized one back. */
+  toggleMaximize(): Promise<void>;
+  /** As the desktop closes it: the core asks about unsaved changes first. */
+  close(): Promise<void>;
+  /** Only while the mouse button is down: the desktop moves the window until it is let go. */
+  startMove(): Promise<void>;
+  /** Calls back with whether the window is maximized, now and at every change; the last page to ask is told. */
+  watch(onMaximized: (maximized: boolean) => void): Promise<void>;
+}
+
+/** Outside Tauri (the fake scenes, tests) there is no window to move: nothing happens, and it is never maximized. */
+const noWindowFrame: WindowFrame = {
+  minimize: async () => {},
+  toggleMaximize: async () => {},
+  close: async () => {},
+  startMove: async () => {},
+  watch: async (onMaximized) => onMaximized(false),
+};
+
+export function windowFrame(): WindowFrame {
+  return inTauri() ? tauriWindowFrame : noWindowFrame;
 }

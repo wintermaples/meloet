@@ -4,6 +4,7 @@ mod clock;
 mod core_handle;
 #[cfg(feature = "dev-hooks")]
 mod devhooks;
+mod frame;
 mod logind;
 #[cfg(target_os = "linux")]
 mod mcp;
@@ -563,11 +564,17 @@ fn main() {
             takes::lane,
             takes::history_rows,
             takes::live_notes,
-            takes::plugin_params
+            takes::plugin_params,
+            frame::window_watch,
+            frame::window_minimize,
+            frame::window_toggle_maximize,
+            frame::window_close,
+            frame::window_start_move
         ])
         .setup(move |app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = main_window.set(window.clone());
+                frame::follow(&window);
                 follow_scale(&window_side, window.clone());
                 follow_screen(&window_side, &window);
                 #[cfg(feature = "dev-hooks")]

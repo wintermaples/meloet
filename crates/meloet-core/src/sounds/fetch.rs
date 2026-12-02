@@ -114,7 +114,7 @@ impl Disk {
     /// is here, else another one (until the new one is fetched).
     pub fn instruments(&self, catalog: &Catalog) -> Vec<(BuiltinInstrument, PathBuf)> {
         BuiltinInstrument::all()
-            .filter(|b| crate::instruments::sampled(*b))
+            .filter(|b| crate::sounds::sampled(*b))
             .filter(|b| !self.covered.iter().any(|c| c == b.name()))
             .filter_map(|b| {
                 let version = catalog.part_of(b).map(|p| p.version.as_str());

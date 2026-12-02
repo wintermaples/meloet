@@ -44,7 +44,7 @@ pub fn record_view(doc: &Doc, language: Language) -> AiRecordView {
                     ValueKind::Pan => AiValueKind::Pan,
                     ValueKind::Send => AiValueKind::Send,
                     ValueKind::Effect(kind) => AiValueKind::Effect {
-                        effect: crate::play::mixer::effect_kind(kind),
+                        effect: crate::convert::effect_kind(kind),
                     },
                     ValueKind::Instrument => AiValueKind::Instrument,
                     ValueKind::Tempo => AiValueKind::Tempo,

@@ -23,7 +23,7 @@ use std::time::{Duration, Instant, SystemTime};
 use meloet_stretch::{RenderError, render, render_fixed, render_tuned, render_voice};
 
 use crate::audiofiles::wav::CacheWav;
-use crate::audiofiles::{AudioStore, CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, hex};
+use crate::audiofiles::{AudioStore, CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, PART_LEFT, hex};
 use crate::made::{MadeKey, MadePlan};
 use crate::pcm::{PcmFile, PcmStore};
 
@@ -42,9 +42,6 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 pub const CACHE_LIMIT: u64 = 4 << 30;
 /// The cache is looked through this often at most, but for a file that was just made.
 const TRIM_EVERY: Duration = Duration::from_secs(30);
-/// A file that is being written (`….part`) and was not touched for this long was left
-/// behind by a meloet that ended in the middle.
-pub(crate) const PART_LEFT: Duration = Duration::from_secs(600);
 
 /// A clip whose audio is being made, or waits to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

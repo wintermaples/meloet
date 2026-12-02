@@ -19,12 +19,13 @@ use meloet_protocol::{ClipField, Command, LaneHome, PluginState, TimelineRef};
 
 use super::automation::model_target;
 use super::history::StepNotes;
-use super::mixer::{model_effect, strip_id};
+use super::mixer::strip_id;
 use super::{MAX_TRACKS, Play, Sel};
 use crate::ai::{
     AiNote, AiNoteCut, AiNoteEdit, AiNoteNot, AiNoteWhy, AiNotesDone, AiPick, AiPlace, AiRefusal,
     AiShift, MAX_TOLD,
 };
+use crate::convert::model_effect;
 use crate::state::Effect;
 
 /// Where the song and its history were when a batch of the AI link began.

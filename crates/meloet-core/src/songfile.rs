@@ -16,10 +16,11 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, AutoPoint, AutoTarget, BlobFix, BuiltinInstrument,
     Bus, Channel, Clip, ClipGain, ClipId, ClipTake, ClipTakes, ControlPoint, ControlValue, Curve,
     CurveKind, Doc, Gain, Grid, Insert, InsertId, Inserts, InstrumentRef, Kept, Lane, LaneId,
-    MAX_TICK, Marker, MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex, Pan,
-    PitchMethod, PluginOutputs, PluginRef, QuantizeAlign, QuantizeSettings, Return, RollSettings,
-    ScaleMode, Session, Sf2Ref, Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo, TempoPoint,
-    TickRange, Timeline, Track, TrackColor, TrackId, TrackKind, VocalInput, mixer, mute_sets,
+    MAX_TICK, MAX_TRACKS, Marker, MarkerId, Meter, MeterChange, MusicalScale, Note, OriginIndex,
+    Pan, PitchMethod, PluginOutputs, PluginRef, QuantizeAlign, QuantizeSettings, Return,
+    RollSettings, ScaleMode, Session, Sf2Ref, Song, SourceTempo, Take, TakeId, TakeOrigin, Tempo,
+    TempoPoint, TickRange, Timeline, Track, TrackColor, TrackId, TrackKind, VocalInput, mixer,
+    mute_sets,
 };
 use meloet_os::fs::{sync_dir, write_synced};
 use serde::de::DeserializeOwned;
@@ -34,8 +35,6 @@ pub const VERSION: u32 = 7;
 /// beats of the meter) do not read.
 pub const OLDEST_VERSION: u32 = 6;
 pub const EXTENSION: &str = "meloet";
-/// Tracks the engine has room for.
-const MAX_TRACKS: usize = crate::play::MAX_TRACKS;
 
 #[derive(Debug)]
 pub enum ReadError {
@@ -2587,7 +2586,7 @@ fn folder_name(song: &str) -> String {
             }
         })
         .collect();
-    let name = crate::export::job::cut_name(name.trim_matches('.'));
+    let name = meloet_os::fs::cut_name(name.trim_matches('.'));
     if name.is_empty() {
         "meloet".into()
     } else {

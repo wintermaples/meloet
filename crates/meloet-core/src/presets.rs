@@ -14,7 +14,7 @@ use meloet_model::effects::EffectKind;
 use meloet_protocol::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetsView, UserPresets as ViewOf};
 use serde::{Deserialize, Serialize};
 
-use crate::play::mixer::effect_kind;
+use crate::convert::effect_kind;
 use crate::songfile::{ParamFile, param_file, param_value};
 
 const FILE_NAME: &str = "presets.json";

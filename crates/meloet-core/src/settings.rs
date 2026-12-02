@@ -205,6 +205,7 @@ impl Default for ShelfSettings {
     }
 }
 
+pub const COUNT_IN_BARS: [u8; 3] = [0, 1, 2];
 pub const DEFAULT_COUNT_IN_BARS: u8 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -429,7 +430,7 @@ fn shelf_from_disk(disk: &mut OnDisk) -> ShelfSettings {
         // Names this meloet does not know are left out.
         Some(names) => (names.iter())
             .filter_map(|n| ModelEffect::from_name(n))
-            .map(crate::play::mixer::effect_kind)
+            .map(crate::convert::effect_kind)
             .collect(),
         None => DEFAULT_FAVORITE_EFFECTS.to_vec(),
     };
@@ -555,7 +556,7 @@ fn from_disk(mut disk: OnDisk) -> Settings {
         },
         language: disk.language.as_deref().and_then(Language::from_name),
         metronome: disk.metronome,
-        count_in_bars: if crate::play::COUNT_IN_BARS.contains(&disk.count_in_bars) {
+        count_in_bars: if COUNT_IN_BARS.contains(&disk.count_in_bars) {
             disk.count_in_bars
         } else {
             DEFAULT_COUNT_IN_BARS
@@ -688,7 +689,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
             (shelf.favorite_effects.iter())
                 .filter_map(|e| match e {
                     EffectRef::Builtin { effect } => {
-                        Some(crate::play::mixer::model_effect(*effect).name().to_owned())
+                        Some(crate::convert::model_effect(*effect).name().to_owned())
                     }
                     EffectRef::Plugin { .. } => None,
                 })

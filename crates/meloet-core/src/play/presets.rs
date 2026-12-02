@@ -6,7 +6,8 @@ use meloet_model::{StepKind, StripId, presets};
 use meloet_protocol::{EffectKind, InsertRef, PresetRef, PresetsView, StatusMessage};
 
 use super::Play;
-use super::mixer::{effect_kind, model_effect, strip_id};
+use super::mixer::strip_id;
+use crate::convert::{effect_kind, model_effect};
 use crate::presets::{Kept, UserPresets, name_of};
 use crate::state::Effect;
 

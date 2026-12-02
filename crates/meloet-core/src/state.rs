@@ -18,6 +18,7 @@ mod midi_import;
 mod mix_match;
 mod outside;
 mod pack;
+mod plugins;
 mod recovery;
 mod reference;
 mod settings_file;
@@ -76,9 +77,10 @@ use crate::play::{
     ClipGains, Cut, EngineOp, Heard, HeardRun, HeldNow, OpenInput, Play, Played, PlugState,
     RecordReport, VocalFileAsk, keys,
 };
-use crate::plugins::{Plugins, ScanJob, ScanNews};
+use crate::plugins::{ScanJob, ScanNews};
 use crate::settings::{SCALES, Settings, SoundSettings};
 use crate::vocalrec::{RecNote, Written};
+use plugins::Plugins;
 
 pub use pack::{PackAsk, PackStart};
 pub use recovery::{QUIET_US, RecoveryStart};

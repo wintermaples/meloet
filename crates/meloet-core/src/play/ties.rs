@@ -13,8 +13,9 @@ use meloet_protocol::{
 
 use super::Play;
 use super::automation::LetGo;
-use super::mixer::{effect_kind, strip_id, strip_ref};
+use super::mixer::{strip_id, strip_ref};
 use super::wave3::knob_view;
+use crate::convert::effect_kind;
 use crate::instruments::kind_of;
 use crate::state::{Effect, PluginAsk};
 

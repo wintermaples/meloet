@@ -16,8 +16,8 @@ use meloet_sound::sampler::SampleBank;
 use meloet_sound::sf2::{Sf2Error, Sf2File};
 use sha2::{Digest, Sha256};
 
-use crate::instruments::Samples;
 use crate::sfzstore::{self, SfzInfo};
+use crate::sounds::Samples;
 
 /// `$MELOET_SF2_DIR` (for tests), else `sf2` in meloet's data folder.
 pub fn dir() -> Option<PathBuf> {

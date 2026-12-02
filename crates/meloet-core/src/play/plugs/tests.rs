@@ -251,9 +251,7 @@ impl Mini {
             Some(SelectedParams::Builtin(insert)) => {
                 let (strip, slot) = (strip_id(insert.insert.strip), insert.insert.slot);
                 let held = doc.insert(strip, usize::from(slot));
-                let kind = held
-                    .and_then(|i| i.kind())
-                    .map(crate::play::mixer::effect_kind);
+                let kind = held.and_then(|i| i.kind()).map(crate::convert::effect_kind);
                 assert_eq!(kind, Some(insert.effect), "{ctx}: the selected insert");
             }
             Some(SelectedParams::Plugin(plugin)) => {
@@ -358,7 +356,7 @@ pub(crate) fn filled_slots(doc: &Doc) -> Vec<(InsertRef, Option<EffectKind>)> {
                     strip,
                     slot: slot as u8,
                 };
-                let kind = insert.kind().map(crate::play::mixer::effect_kind);
+                let kind = insert.kind().map(crate::convert::effect_kind);
                 filled.push((at, kind));
             }
         }

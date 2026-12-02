@@ -13,6 +13,9 @@ use meloet_model::{
 };
 use meloet_protocol::{Command, ExportFormat, HistoryRow, LibraryView, RecordFormat};
 
+pub use crate::hearing::{
+    AiAnalysis, AiBand, AiBandLayout, AiBandLevel, AiLoudness, AiOverlap, AiSection, AiShared,
+};
 pub use crate::plugins::hosts::{OutputSet, PresetAsk, PresetInfo, PresetSaid};
 
 /// Called on the core thread with the switch 「AI とつなぐ」, once when it is set and again
@@ -1015,15 +1018,6 @@ pub struct AiMeasure {
     pub analysis: Option<AiAnalysisAsk>,
 }
 
-/// How the sound is cut into frequency bands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiBandLayout {
-    /// Low (below 120 Hz), low-mid (to 500 Hz), mid (to 2 kHz), high-mid (to 6 kHz), high.
-    Five,
-    /// Octaves centred on 31.5 Hz to 16 kHz (base 10, as IEC 61260 names them).
-    Octave,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct AiAnalysisAsk {
     pub bands: AiBandLayout,
@@ -1138,71 +1132,6 @@ pub struct AiLevels {
     /// The numbers of those tracks that the song mutes.
     pub muted: Vec<u32>,
     pub analysis: Option<Box<AiAnalysis>>,
-}
-
-/// A frequency band, from `low_hz` up to `high_hz` (at most half the sample rate).
-#[derive(Debug, Clone, PartialEq)]
-pub struct AiBand {
-    pub name: &'static str,
-    pub low_hz: f64,
-    pub high_hz: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AiBandLevel {
-    /// Mean square of the band over the range, both channels averaged, as `rms` squared.
-    pub power: f64,
-    /// Of the rendering's whole power, 0..=1.
-    pub share: f64,
-}
-
-/// How much two tracks sound in one band at the same time.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AiShared {
-    /// Mean over the range of the smaller of the two band powers of each short window.
-    pub power: f64,
-    /// That, over the band power of the louder track: 0 never together, 1 the same all along.
-    pub score: f64,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct AiOverlap {
-    /// Indexes into [`AiLevels::tracks`].
-    pub a: usize,
-    pub b: usize,
-    /// In the order of [`AiAnalysis::bands`].
-    pub bands: Vec<AiShared>,
-}
-
-/// The levels of a part of a rendering.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AiLoudness {
-    pub peak: f32,
-    pub rms: f32,
-    pub lufs: Option<f32>,
-    pub lufs_short_max: Option<f32>,
-    pub frames: u64,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct AiSection {
-    /// Ticks.
-    pub start: u64,
-    pub end: u64,
-    /// The mix, then each track alone, in the order of [`AiLevels::tracks`].
-    pub passes: Vec<AiLoudness>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct AiAnalysis {
-    /// Empty when no bands were asked for.
-    pub bands: Vec<AiBand>,
-    /// The length of one window of the analysis, in seconds; windows overlap by half.
-    pub window_s: f64,
-    /// The mix, then each track alone: the level of each band.
-    pub levels: Vec<Vec<AiBandLevel>>,
-    pub overlaps: Vec<AiOverlap>,
-    pub sections: Vec<AiSection>,
 }
 
 pub mod heard;

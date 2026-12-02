@@ -10,9 +10,10 @@ use meloet_protocol::{
 
 use super::{AUDITION_SEAT, MAX_TRACKS};
 use crate::added::builtin_or_sine;
+use crate::convert::effect_kind;
 use crate::instruments;
 use crate::play::mix::tests::three_tracks;
-use crate::play::mixer::{effect_kind, strip_ref};
+use crate::play::mixer::strip_ref;
 use crate::play::tests::{cmd, ready, record_once};
 use crate::play::{EngineOp, Preview, StripSeat};
 use crate::songfile;

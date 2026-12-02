@@ -2,7 +2,7 @@
 //! of the mix and those rendered alone), and `analyze_bands`, which tells how the sound
 //! spreads over frequency bands, where two tracks sound in the same band at the same time,
 //! and how the levels move from section to section. Everything is rendered by the export's
-//! own engine and heard there (`meloet_core::export::analysis`); nothing changes the song.
+//! own engine and heard there (`hearing` in `meloet-core`); nothing changes the song.
 
 use meloet_core::ai::{
     AiAnalysis, AiAnalysisAsk, AiBandLayout, AiLevels, AiLoudness, AiMeasure, AiSong,

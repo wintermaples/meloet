@@ -27,7 +27,7 @@ use meloet_protocol::{
 
 pub use self::recent::{HeardRun, HeldNow, Played, PlayedAt};
 use crate::instruments::Sounds;
-use crate::settings::ClickSettings;
+use crate::settings::{COUNT_IN_BARS, ClickSettings};
 use crate::state::Effect;
 
 /// Bars the loop gets when it is turned on with no range.
@@ -36,7 +36,6 @@ const DEFAULT_LOOP_BARS: u64 = 4;
 /// engine: more than the engine plays ahead of what is heard, with the time between two
 /// ticks of the core thread.
 const SEND_PASS_AHEAD_S: f64 = 0.15;
-pub const COUNT_IN_BARS: [u8; 3] = [0, 1, 2];
 /// A second Home within this time goes on from the loop's head to the song's start.
 const HOME_AGAIN_US: u64 = 500_000;
 /// After a locate while moving, the heard line still shows the old place for a moment
@@ -3346,7 +3345,6 @@ pub(crate) mod wave3;
 mod windows;
 
 pub use audio::ClipGains;
-pub use audiosync::{clip_tables, clip_tables_of};
 pub use autosync::SeatLane;
 use mixer::Mixer;
 pub use mixer::{Preview, Selecting};

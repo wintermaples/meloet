@@ -54,7 +54,7 @@ impl Play {
         };
         let (plugs, doc) = (&self.plugs, &self.song.doc);
         let asks: Vec<CopyAsk> = (plugs.list.iter())
-            .filter(|p| p.phase == Phase::Ready && !plugs.ai.putting_into(p.ticket))
+            .filter(|p| p.phase == Phase::Ready && !plugs.state_puts.putting_into(p.ticket))
             .filter_map(|p| {
                 let place = match p.spot {
                     Spot::Seat(s) if s == seat => PluginPlace::Instrument(track),

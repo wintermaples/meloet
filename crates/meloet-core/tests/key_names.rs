@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use meloet_core::ai::{
-    AiAnswer, AiAsk, AiInstrument, AiKeyMap, AiKeyNote, AiKeySource, AiNote, AiPlace, AiRefusal,
+    AiAnswer, AiAsk, AiInstrument, AiNote, AiPlace, AiRefusal, KeyMap, KeyMapNote, KeyNameSource,
 };
 use meloet_core::play::keynames::read_sf2;
 use meloet_core::plugins::PluginOptions;
@@ -104,7 +104,7 @@ fn add(core: &Core, instrument: AiInstrument) -> u32 {
     }
 }
 
-fn names(core: &Core, track: u32) -> AiKeyMap {
+fn names(core: &Core, track: u32) -> KeyMap {
     match core.ai(AiAsk::KeyNames { track }) {
         AiAnswer::KeyNames(map) => *map,
         other => panic!("{other:?}"),
@@ -119,7 +119,7 @@ fn key_names(state: &AppState, track: u32) -> Vec<(u8, &str)> {
         .collect()
 }
 
-fn named(map: &AiKeyMap) -> Vec<(u8, Option<&str>, AiKeySource)> {
+fn named(map: &KeyMap) -> Vec<(u8, Option<&str>, KeyNameSource)> {
     (map.keys.iter())
         .map(|k| (k.key, k.name.as_deref(), k.source))
         .collect()
@@ -154,19 +154,19 @@ fn plugins_and_sf2_presets_name_their_keys() {
     assert_eq!((&view.drum_keys, &view.key_names), (&None, &None));
     let map = names(&core, drums);
     assert!(map.kit && map.certain);
-    assert_eq!(map.source, AiKeySource::Lv2Midnam);
+    assert_eq!(map.source, KeyNameSource::Lv2Midnam);
     assert_eq!(
         named(&map),
         [
-            (36, Some("Fake Kick"), AiKeySource::Lv2Midnam),
-            (38, Some("Fake Snare"), AiKeySource::Lv2Midnam)
+            (36, Some("Fake Kick"), KeyNameSource::Lv2Midnam),
+            (38, Some("Fake Snare"), KeyNameSource::Lv2Midnam)
         ]
     );
 
     // A drum plugin that names none: the usual layout, as a guess.
     let map = names(&core, kit);
     assert!(map.kit && !map.certain);
-    assert_eq!(map.source, AiKeySource::GeneralMidiGuess);
+    assert_eq!(map.source, KeyNameSource::GeneralMidiGuess);
     assert_eq!(map.keys.len(), 47);
     assert_eq!(map.keys[1].key, 36);
     assert_eq!(map.keys[1].name.as_deref(), Some("キック"));
@@ -181,20 +181,20 @@ fn plugins_and_sf2_presets_name_their_keys() {
     let sf2_kit = add(&core, sf2(128));
     let mut map = names(&core, sf2_kit);
     assert!(map.kit && !map.certain);
-    assert_eq!(map.source, AiKeySource::GeneralMidiGuess);
+    assert_eq!(map.source, KeyNameSource::GeneralMidiGuess);
     assert_eq!(map.range, Some((36, 38)));
     assert_eq!(map.sf2_path, Some(root.join("sf2").join(SF2)));
     read_sf2(&mut map);
     assert!(map.certain && map.sf2_path.is_none());
-    assert_eq!(map.source, AiKeySource::Sf2SampleName);
+    assert_eq!(map.source, KeyNameSource::Sf2SampleName);
     assert_eq!(
         named(&map),
         [
-            (36, Some("Kick"), AiKeySource::Sf2SampleName),
-            (38, Some("Snare"), AiKeySource::Sf2SampleName)
+            (36, Some("Kick"), KeyNameSource::Sf2SampleName),
+            (38, Some("Snare"), KeyNameSource::Sf2SampleName)
         ]
     );
-    assert_eq!(map.notes, [AiKeyNote::SampleNames]);
+    assert_eq!(map.notes, [KeyMapNote::SampleNames]);
 
     // A melodic preset: no names, the keys it plays.
     let piano = add(&core, sf2(0));
@@ -208,8 +208,8 @@ fn plugins_and_sf2_presets_name_their_keys() {
     let mut map = names(&core, sf2_kit);
     std::fs::remove_file(root.join("sf2").join(SF2)).unwrap();
     read_sf2(&mut map);
-    assert_eq!(map.source, AiKeySource::GeneralMidiGuess);
-    assert_eq!(map.notes, [AiKeyNote::Sf2Unreadable]);
+    assert_eq!(map.source, KeyNameSource::GeneralMidiGuess);
+    assert_eq!(map.notes, [KeyMapNote::Sf2Unreadable]);
 
     // No such track; reading is no step.
     let steps = core.ai_song().unwrap().undo_count;
@@ -251,8 +251,8 @@ fn names_a_plugin_gives_later_reach_the_screen_and_the_ai() {
     assert_eq!(
         named(&map),
         [
-            (36, Some("Fake Kick"), AiKeySource::Lv2Midnam),
-            (38, Some("Fake Snare"), AiKeySource::Lv2Midnam)
+            (36, Some("Fake Kick"), KeyNameSource::Lv2Midnam),
+            (38, Some("Fake Snare"), KeyNameSource::Lv2Midnam)
         ]
     );
     drop(core);

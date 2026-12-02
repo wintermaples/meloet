@@ -109,7 +109,7 @@ impl Model {
         if let Some(notice) = self.play.take_frozen_notice() {
             self.notice = Some(notice);
         }
-        let free = !self.play.busy() && !self.ai_batch_open();
+        let free = !self.play.busy() && !self.batch_open();
         if free {
             let lost = self.play.take_lost_baked();
             let count = self.play.unfreeze_lost(&lost, effects);

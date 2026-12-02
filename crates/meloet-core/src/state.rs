@@ -5,6 +5,7 @@ mod ai;
 mod ai_point;
 mod aihelp;
 mod audio;
+mod batch;
 mod bounce;
 mod buttons;
 mod clash;
@@ -588,7 +589,7 @@ pub enum StateAsk {
     /// back.
     Base,
     /// For the AI link, which reads the state as it is now.
-    Ai,
+    Read,
     /// As the person comes into the plugin's window; the number of the visit.
     Entered(u64),
     /// As the visit ends.
@@ -1088,6 +1089,7 @@ pub struct Model {
     export: crate::exporting::Exporting,
     pack: pack::PackSide,
     ai: ai::AiSide,
+    batch: batch::BatchSide,
     /// 「新しい版をたしかめる」: a meloet setting.
     check_updates: bool,
     updates: updates::UpdatesSide,
@@ -1254,6 +1256,7 @@ impl Model {
                 .with_artist(settings.export_artist.clone()),
             pack: pack::PackSide::new(settings.pack_fetch),
             ai: ai::AiSide::new(settings.ai_link),
+            batch: batch::BatchSide::default(),
             check_updates: settings.check_updates,
             updates: updates::UpdatesSide::default(),
             spectrum: settings.spectrum,
@@ -1367,7 +1370,7 @@ impl Model {
         // What waits for a batch of the AI link is handled later; only time passes now.
         let input = match input {
             Input::Held(held) => *held,
-            input => (self.ai_hold(input, &mut effects)).unwrap_or(Input::Tick),
+            input => (self.hold_for_batch(input, &mut effects)).unwrap_or(Input::Tick),
         };
         match input {
             Input::Command(command) => tone_on = self.command(command, &mut effects),
@@ -1512,7 +1515,7 @@ impl Model {
             Input::KeyWhileLoading => self.loading_said = self.play.target_loading(),
             Input::Tick => {
                 // The fader's step waits for the batch, as the person's intents do.
-                if !self.ai_batch_open() {
+                if !self.batch_open() {
                     self.fader_due(&mut effects);
                     self.knob_due(&mut effects);
                 }
@@ -1812,7 +1815,7 @@ impl Model {
             Input::AiPort(port) => self.ai.port_said(port),
             Input::Ai(ask) => self.ai_ask(ask, &mut effects),
             // A batch of the AI link is one step: what is played meanwhile writes nothing.
-            Input::StepKey { down: true, .. } if self.ai_batch_open() => {}
+            Input::StepKey { down: true, .. } if self.batch_open() => {}
             Input::StepKey {
                 key,
                 velocity,
@@ -1944,7 +1947,7 @@ impl Model {
         self.ear_follow(&mut effects);
         self.close_when_recorded(&mut effects);
         // The recovery file never holds a part of a batch.
-        if !self.ai_batch_open() {
+        if !self.batch_open() {
             self.recovery_tick(&mut effects);
         }
         if effects.iter().any(|e| matches!(e, Effect::AllNotesOff)) {
@@ -3967,7 +3970,7 @@ impl Model {
     /// When an [`Input::Tick`] is wanted next, as the time given with `set_now`: a window
     /// that is slow to open is said then, or parameter values held back are sent.
     pub fn wake_at_us(&self) -> Option<u64> {
-        let waits = match self.ai_batch_due_us() {
+        let waits = match self.batch_due_us() {
             Some(due) => Some(due),
             None => [self.fader_wake_us(), self.knob_wake_us()]
                 .into_iter()
@@ -4162,7 +4165,7 @@ impl Model {
                 retake: self.play.retake_view(),
                 take_table: self.play.take_table_view(),
                 ai_point: self.ai_point_view(),
-                proposals: (self.play.proposals_view(self.ai_batch_open())).map(Box::new),
+                proposals: (self.play.proposals_view(self.batch_open())).map(Box::new),
             },
             shelf: self.shelf_view(&library),
             library,

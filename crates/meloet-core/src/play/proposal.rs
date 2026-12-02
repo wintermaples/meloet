@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use meloet_model::mix_snapshots::{Mix, MixChange, MixDiff, apply_mix, mix_diff};
 use meloet_model::proposal::{self, Part, PartKey, PartKind, PartOf};
-use meloet_model::{Doc, StripId};
+use meloet_model::{Author, Doc, StripId};
 use meloet_protocol::{
     PROPOSALS_MAX, ProposalHeardView, ProposalPartKind, ProposalPartView, ProposalView,
     ProposalsView,
@@ -27,7 +27,7 @@ use super::Play;
 use super::listen::{Listen, ListenChange, Listening};
 use super::mix_level::MixLevel;
 use super::mixer::strip_ref;
-use crate::ai::{AiProposal, AiProposalEnd, AiProposalPart};
+use crate::ai::{ProposalEnd, ProposalPartTold, ProposalTold};
 use crate::state::Effect;
 
 /// How many proposals that ended are kept for the AI to read of.
@@ -58,9 +58,9 @@ impl Proposal {
         (self.parts.iter().position(|p| p.key == key)).map(|i| i as u32)
     }
 
-    fn told_parts(&self, taken: Option<&[PartKey]>) -> Vec<AiProposalPart> {
+    fn told_parts(&self, taken: Option<&[PartKey]>) -> Vec<ProposalPartTold> {
         (self.parts.iter().zip(&self.told))
-            .map(|(part, told)| AiProposalPart {
+            .map(|(part, told)| ProposalPartTold {
                 what: told.clone(),
                 taken: taken.map(|t| t.contains(&part.key)),
             })
@@ -126,7 +126,7 @@ impl ProposalHeard {
 enum Ended {
     /// The parts taken.
     Accepted(Vec<PartKey>),
-    Dropped(AiProposalEnd),
+    Dropped(ProposalEnd),
 }
 
 /// The parts of a proposal that went into the song with one step, for what keeps a record of
@@ -145,13 +145,13 @@ pub(crate) struct ProposalTaken {
 pub(crate) struct ProposalSide {
     /// In the order they came, at most `PROPOSALS_MAX`.
     list: Vec<Proposal>,
-    /// `Play::ai_place` of the song they were all made from.
+    /// `Play::song_place` of the song they were all made from.
     base: (u32, u64),
     /// The `Doc` the engine has in place of the song.
     told: Option<Arc<Doc>>,
     last: u32,
     /// Those that ended, the newest last.
-    ended: VecDeque<AiProposal>,
+    ended: VecDeque<ProposalTold>,
 }
 
 /// Why no proposal was made of a batch.
@@ -242,7 +242,7 @@ impl Play {
 
     /// The song is not where the proposals were made from.
     fn proposals_stale(&self) -> bool {
-        self.has_proposals() && self.proposals.base != self.ai_place()
+        self.has_proposals() && self.proposals.base != self.song_place()
     }
 
     fn proposal_heard(&self) -> Option<&ProposalHeard> {
@@ -254,13 +254,13 @@ impl Play {
 
     fn proposal_ended(&mut self, proposal: &Proposal, how: Ended) {
         let (state, taken) = match &how {
-            Ended::Accepted(taken) => (AiProposalEnd::Accepted, Some(&taken[..])),
+            Ended::Accepted(taken) => (ProposalEnd::Accepted, Some(&taken[..])),
             Ended::Dropped(why) => (*why, None),
         };
         if self.proposals.ended.len() >= ENDED {
             self.proposals.ended.pop_front();
         }
-        self.proposals.ended.push_back(AiProposal {
+        self.proposals.ended.push_back(ProposalTold {
             id: proposal.id,
             parts: proposal.told_parts(taken),
             end: Some(state),
@@ -268,7 +268,7 @@ impl Play {
         });
     }
 
-    fn drop_all_proposals(&mut self, why: AiProposalEnd) {
+    fn drop_all_proposals(&mut self, why: ProposalEnd) {
         for proposal in std::mem::take(&mut self.proposals.list) {
             self.proposal_ended(&proposal, Ended::Dropped(why));
         }
@@ -281,9 +281,9 @@ impl Play {
     /// its id. Proposals made from another song, or another place of the history, are
     /// dropped first.
     pub(crate) fn propose(&mut self, to: Doc) -> Result<u32, NoProposal> {
-        let place = self.ai_place();
+        let place = self.song_place();
         if self.has_proposals() && self.proposals.base != place {
-            self.drop_all_proposals(AiProposalEnd::SongChanged);
+            self.drop_all_proposals(ProposalEnd::SongChanged);
         }
         let song = self.doc();
         let parts = proposal::parts(song, &to);
@@ -416,7 +416,7 @@ impl Play {
     /// Another song: its proposals are not of it.
     pub(super) fn proposals_of_another_song(&mut self) {
         self.proposals.told = None;
-        self.drop_all_proposals(AiProposalEnd::SongChanged);
+        self.drop_all_proposals(ProposalEnd::SongChanged);
     }
 
     /// `Command::AcceptProposal`: one step. Returns what was taken; `None` when nothing
@@ -436,7 +436,7 @@ impl Play {
         let before = Arc::new(self.doc().clone());
         let version = self.history.version();
         // What the person takes was written by the AI link: the step marks it so.
-        self.by_ai(|play| play.apply(edit, effects));
+        self.by(Author::Ai, |play| play.apply(edit, effects));
         if self.history.version() == version {
             // Refused (a frozen track): the proposals wait as they did.
             return None;
@@ -456,7 +456,7 @@ impl Play {
                 });
                 self.proposal_ended(&proposal, Ended::Accepted(picked.clone()));
             } else {
-                self.proposal_ended(&proposal, Ended::Dropped(AiProposalEnd::AnotherTaken));
+                self.proposal_ended(&proposal, Ended::Dropped(ProposalEnd::AnotherTaken));
             }
         }
         if self.proposal_heard().is_some() {
@@ -468,14 +468,14 @@ impl Play {
     /// `Command::DropProposals`.
     pub fn drop_proposals(&mut self, id: Option<u32>) {
         let Some(id) = id else {
-            self.drop_all_proposals(AiProposalEnd::Declined);
+            self.drop_all_proposals(ProposalEnd::Declined);
             return;
         };
         let Some(at) = self.proposals.list.iter().position(|p| p.id == id) else {
             return;
         };
         let proposal = self.proposals.list.remove(at);
-        self.proposal_ended(&proposal, Ended::Dropped(AiProposalEnd::Declined));
+        self.proposal_ended(&proposal, Ended::Dropped(ProposalEnd::Declined));
         if self.proposal_heard().is_some_and(|h| h.id == id) {
             self.end_listening();
         }
@@ -527,9 +527,9 @@ impl Play {
 
     /// The proposals for the AI to read of: those that ended (a few are kept), then those
     /// that wait.
-    pub(crate) fn ai_proposals(&self) -> Vec<AiProposal> {
+    pub(crate) fn proposals_told(&self) -> Vec<ProposalTold> {
         let stale = self.proposals_stale();
-        let waiting = self.proposals.list.iter().map(|p| AiProposal {
+        let waiting = self.proposals.list.iter().map(|p| ProposalTold {
             id: p.id,
             parts: p.told_parts(None),
             end: None,

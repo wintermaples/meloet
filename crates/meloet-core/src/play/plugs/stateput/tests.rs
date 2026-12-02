@@ -60,7 +60,7 @@ fn state_asks(effects: &[Effect]) -> usize {
             matches!(
                 e,
                 Effect::AskPlugin {
-                    ask: PluginAsk::State(StateAsk::Ai),
+                    ask: PluginAsk::State(StateAsk::Read),
                     ..
                 }
             )

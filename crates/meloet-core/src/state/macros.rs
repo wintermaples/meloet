@@ -47,7 +47,7 @@ impl Model {
             self.notice = Some(StatusMessage::MacroNeeds { name, on });
             return;
         }
-        let mark = self.play.ai_mark();
+        let mark = self.play.mark_batch();
         let mut slots = Slots::new();
         let mut done = 0;
         for (at, act) in kept.acts.iter().enumerate() {
@@ -90,8 +90,8 @@ impl Model {
             if self.play.undo_count() > before {
                 done += 1;
             } else if act.makes() {
-                let end = self.play.ai_place();
-                self.play.ai_rewind(mark, end, effects);
+                let end = self.play.song_place();
+                self.play.rewind_batch(mark, end, effects);
                 let at = at as u32 + 1;
                 self.notice = Some(StatusMessage::MacroStopped { name, at, steps });
                 return;
@@ -101,8 +101,8 @@ impl Model {
             self.notice = Some(StatusMessage::MacroDidNothing { name, steps });
             return;
         }
-        let end = self.play.ai_place();
-        self.play.ai_merge(&mark, end);
+        let end = self.play.song_place();
+        self.play.merge_batch(&mark, end);
         self.play.note_macro_step(&name, done);
         self.notice = Some(StatusMessage::MacroRan { name, steps, done });
     }

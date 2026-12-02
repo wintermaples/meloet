@@ -28,9 +28,9 @@ use crate::feed::{EngineOp, Spot, StripSeat};
 use crate::plugins::hosts::OutputSet;
 use crate::state::{Effect, PluginAsk, StateAsk};
 
-mod aistate;
 mod copies;
 pub(crate) mod keys;
+mod stateput;
 
 pub(super) use copies::CopyStates;
 
@@ -134,7 +134,7 @@ pub(super) struct Plugs {
     /// The phrase the sample plays once its plugin is loaded.
     sample_group: InstrumentGroup,
     /// What the AI link reads of plugins' states and puts into them.
-    ai: aistate::AiStates,
+    state_puts: stateput::StatePuts,
     /// A duplicate that waits for the states of the track's plugins.
     copying: copies::Copying,
 }
@@ -148,7 +148,7 @@ impl Default for Plugs {
             rate: START_RATE,
             stopped: Vec::new(),
             sample_group: InstrumentGroup::Synth,
-            ai: aistate::AiStates::default(),
+            state_puts: stateput::StatePuts::default(),
             copying: copies::Copying::default(),
         }
     }
@@ -338,7 +338,7 @@ impl Play {
         if !plug.sounds() || !same {
             return;
         }
-        let at = self.ai_place();
+        let at = self.song_place();
         effects.push(Effect::AskPlugin {
             ticket: plug.ticket,
             ask: PluginAsk::State(StateAsk::Confirm {
@@ -365,7 +365,7 @@ impl Play {
         else {
             return;
         };
-        if self.ai_place() != at || self.history.redo_count() > 0 {
+        if self.song_place() != at || self.history.redo_count() > 0 {
             self.plugin_changed(ticket, state, PluginChange::Window, effects);
             return;
         }
@@ -748,7 +748,7 @@ impl Play {
         let state = match old.phase {
             // A state on its way in is not in the song yet, and its step never comes. One
             // that was never in the engine has the song's state.
-            Phase::Ready if live && old.placed && !plugs.ai.putting_into(old.ticket) => {
+            Phase::Ready if live && old.placed && !plugs.state_puts.putting_into(old.ticket) => {
                 PlugState::Of(old.ticket)
             }
             // A stopped one waits for 「もう一度読みこむ」 while the engine that holds it runs;

@@ -2,13 +2,12 @@
 //! intents are, with the step names those already have. Nothing is selected or opened on
 //! the screen: the AI is not the one looking at it.
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use meloet_model::automation as auto_edit;
 use meloet_model::edit::{self, EditError, MAX_TICK};
 use meloet_model::effects::EffectKind;
-use meloet_model::history::{Mark, StepKind};
+use meloet_model::history::StepKind;
 use meloet_model::notes::{self, CutAt, NotesEdited, WriteAt, WriteTold};
 use meloet_model::{
     AutoPoint, AutoTarget, ChordId, ClipGain, ClipId, Doc, FadeEnd, FolderId, Gain, INSERT_SLOTS,
@@ -20,33 +19,15 @@ use meloet_protocol::{
 };
 
 use super::automation::model_target;
-use super::history::StepNotes;
 use super::mixer::strip_id;
 use super::voice::key_of;
-use super::{MAX_TRACKS, Play, Sel};
+use super::{MAX_TRACKS, Play};
 use crate::ai::{
     AiNote, AiNoteCut, AiNoteEdit, AiNoteNot, AiNoteWhy, AiNotesDone, AiPick, AiPlace, AiRefusal,
     AiShift, MAX_TOLD,
 };
 use crate::convert::model_effect;
 use crate::state::Effect;
-
-/// Where the song and its history were when a batch of the AI link began.
-#[derive(Debug)]
-pub(crate) struct AiMark {
-    history: Mark,
-    sel_redo: Vec<(Sel, Sel)>,
-    step_notes: StepNotes,
-    loop_on: bool,
-    soloed: BTreeSet<TrackId>,
-}
-
-impl AiMark {
-    /// Steps done when the batch began.
-    pub(crate) fn undo_count(&self) -> u32 {
-        self.history.undo_count() as u32
-    }
-}
 
 /// What an AI puts into an insert slot, as the song takes it.
 pub(crate) enum AiPut {
@@ -164,34 +145,6 @@ impl Play {
         self.state == meloet_protocol::TransportState::CountIn
     }
 
-    /// The steps made inside `f` come from the AI link: what they make or change is marked
-    /// as its (`meloet_model::made`). Every way a change of the AI link, or one the person
-    /// accepts from it, becomes a step goes through here.
-    pub(crate) fn by_ai<R>(&mut self, f: impl FnOnce(&mut Play) -> R) -> R {
-        let was = self.history.author();
-        self.history.set_author(meloet_model::Author::Ai);
-        let out = f(self);
-        self.history.set_author(was);
-        out
-    }
-
-    /// Whose the steps made from now on are; [`Play::by_ai`] where a closure will do.
-    pub(crate) fn set_author(&mut self, author: meloet_model::Author) {
-        self.history.set_author(author);
-    }
-
-    /// The song, and the place in its history: another value once anyone has changed the
-    /// song, undone or redone a step, or put another song in its place.
-    pub(crate) fn ai_place(&self) -> (u32, u64) {
-        (self.serial, self.history.version())
-    }
-
-    /// What of the session an intent of the screen can change with no step.
-    pub(crate) fn ai_session(&self) -> (bool, BTreeSet<TrackId>) {
-        let session = &self.song.session;
-        (session.loop_on, session.soloed.clone())
-    }
-
     /// Whether the switch a toggle intent flips is on now; `None` for another intent, or
     /// when the switch is not there.
     pub(crate) fn ai_switch(&self, command: &Command) -> Option<bool> {
@@ -216,94 +169,6 @@ impl Play {
             Command::TogglePunch => Some(session.punch_on),
             _ => None,
         }
-    }
-
-    /// A batch begins here. The name field of a marker just made is no part of that
-    /// marker's step any more: a rename in the batch is a step of the batch.
-    pub(crate) fn ai_mark(&mut self) -> AiMark {
-        self.tl.forget_fresh();
-        let (loop_on, soloed) = self.ai_session();
-        AiMark {
-            history: self.history.mark(),
-            sel_redo: self.sel_redo.clone(),
-            step_notes: self.step_notes.clone(),
-            loop_on,
-            soloed,
-        }
-    }
-
-    /// Makes one step of the steps made since `mark`, when the song is at `end` still:
-    /// its row says how many they were (「まとめて変える（N 個）」), and undoing it brings back
-    /// what was selected before the first. Returns how many steps they were (0: none, or not
-    /// at `end`).
-    pub(crate) fn ai_merge(&mut self, mark: &AiMark, end: (u32, u64)) -> usize {
-        if end != self.ai_place() {
-            return 0;
-        }
-        let steps = self.history.merge(&mark.history, end.1);
-        if steps < 2 {
-            return steps;
-        }
-        let first = mark.history.undo_count();
-        if let Some((_, after)) = self.sel_undo.last().cloned()
-            && self.sel_undo.len() == first + steps
-        {
-            self.sel_undo.truncate(first + 1);
-            self.sel_undo[first].1 = after;
-        }
-        // The same song under another number.
-        let now = self.history.version();
-        for version in [&mut self.saving, &mut self.saved_too] {
-            if *version == Some(end.1) {
-                *version = Some(now);
-            }
-        }
-        steps
-    }
-
-    /// Takes back every step made since `mark`, and the solo marks and the loop's switch,
-    /// when the song is at `end` still and meloet does not record: the engine, the plugins
-    /// and the selection hear of it once, as of a jump in the history. The steps are not
-    /// kept to redo; the steps that could be redone when the batch began can be again.
-    /// Returns whether it was done.
-    pub(crate) fn ai_rewind(
-        &mut self,
-        mark: AiMark,
-        end: (u32, u64),
-        effects: &mut Vec<Effect>,
-    ) -> bool {
-        if end != self.ai_place() || self.busy() {
-            return false;
-        }
-        let AiMark {
-            history,
-            sel_redo,
-            step_notes,
-            loop_on,
-            soloed,
-        } = mark;
-        let first = history.undo_count();
-        let before = self.doc().clone();
-        if !self.history.rewind(&mut self.song.doc, history, end.1) {
-            return false;
-        }
-        self.tl.forget_fresh();
-        self.song.doc.name.clone_from(&before.name);
-        let session = &mut self.song.session;
-        session.loop_on = loop_on;
-        session.soloed = soloed;
-        if self.sel_undo.len() > first {
-            self.after_change(&before, effects);
-            let sel = self.sel_undo.drain(first..).next();
-            self.sel_redo = sel_redo;
-            self.step_notes = step_notes;
-            if let Some((sel, _)) = sel {
-                self.put_sel(sel, effects);
-            }
-        }
-        self.send_loop(effects);
-        self.sync_silent(effects);
-        true
     }
 
     /// Why an intent of the screen changed nothing, found by trying its edit on the song as

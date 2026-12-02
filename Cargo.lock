@@ -2347,6 +2347,7 @@ name = "meloet-ai"
 version = "0.7.0"
 dependencies = [
  "libc",
+ "meloet-analysis",
  "meloet-core",
  "meloet-model",
  "meloet-os",

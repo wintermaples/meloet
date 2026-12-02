@@ -11,7 +11,7 @@ use meloet_protocol::{
     StripRef,
 };
 
-use crate::ai::{AiAnswer, AiAsk, AiPlace, AiProposalEnd, AiRefusal};
+use crate::ai::{AiAnswer, AiAsk, AiPlace, AiRefusal, ProposalEnd};
 use crate::feed::EngineOp;
 use crate::instruments;
 use crate::play::listen::Listening;
@@ -414,10 +414,7 @@ fn taking_parts_is_one_step_that_makes_what_those_parts_are() {
         panic!("read")
     };
     assert_eq!(read.len(), 2);
-    assert_eq!(
-        (read[0].id, read[0].end),
-        (id, Some(AiProposalEnd::Accepted))
-    );
+    assert_eq!((read[0].id, read[0].end), (id, Some(ProposalEnd::Accepted)));
     assert_eq!(
         (read[0].parts.iter().map(|p| p.taken)).collect::<Vec<_>>(),
         [
@@ -434,7 +431,7 @@ fn taking_parts_is_one_step_that_makes_what_those_parts_are() {
     );
     assert_eq!(
         (read[1].id, read[1].end),
-        (other, Some(AiProposalEnd::AnotherTaken))
+        (other, Some(ProposalEnd::AnotherTaken))
     );
 }
 
@@ -588,7 +585,7 @@ fn a_proposal_made_from_another_place_of_the_history_drops_the_old_ones() {
     };
     assert_eq!(
         (read[0].id, read[0].end),
-        (old, Some(AiProposalEnd::SongChanged))
+        (old, Some(ProposalEnd::SongChanged))
     );
     assert_eq!((read[1].id, read[1].end), (new, None));
 }
@@ -617,8 +614,8 @@ fn dropping_one_or_all_leaves_the_song_as_it_was() {
     assert_eq!(
         read.iter().map(|p| (p.id, p.end)).collect::<Vec<_>>(),
         [
-            (a, Some(AiProposalEnd::Declined)),
-            (b, Some(AiProposalEnd::Declined))
+            (a, Some(ProposalEnd::Declined)),
+            (b, Some(ProposalEnd::Declined))
         ]
     );
 }
@@ -636,8 +633,8 @@ fn another_song_drops_the_proposals() {
     r.m.play_mut().replace_song(song, false, &mut effects);
     assert_eq!(r.proposals(), None);
     assert!(r.m.play().listening().is_none());
-    let read = r.m.play().ai_proposals();
-    assert_eq!(read[0].end, Some(AiProposalEnd::SongChanged));
+    let read = r.m.play().proposals_told();
+    assert_eq!(read[0].end, Some(ProposalEnd::SongChanged));
 }
 
 #[test]

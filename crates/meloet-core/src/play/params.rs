@@ -11,7 +11,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use meloet_model::effects::EffectKind;
-use meloet_model::{EditError, PluginChange, PluginPlace, StripId, mixer};
+use meloet_model::{Author, EditError, PluginChange, PluginPlace, StripId, mixer};
 use meloet_plugin::wire::{ParamInfo, ParamNow, ParamShape, TextValue};
 use meloet_protocol::{
     ParamEnd, ParamGroup, ParamKind, ParamRef, ParamRow, ParamTable, ParamValue, ParamValues,
@@ -902,7 +902,7 @@ impl Play {
             } => return self.favorite_state_said(ticket, serial, state, effects),
             PluginSaid::State { ask, state } => self.state_said(ticket, ask, state, effects),
             PluginSaid::KeyNames(names) => self.plug_key_names_said(ticket, names),
-            PluginSaid::StatePut(put) => self.ai_state_put(ticket, put, effects),
+            PluginSaid::StatePut(put) => self.state_put_said(ticket, put, effects),
             PluginSaid::TextRead { param, read } => {
                 return self.text_read(ticket, param, read, effects);
             }
@@ -924,7 +924,7 @@ impl Play {
     ) {
         match (ask, state) {
             (StateAsk::Base, Some(state)) => self.base_said(ticket, &state),
-            (StateAsk::Ai, state) => self.ai_state_said(ticket, state),
+            (StateAsk::Read, state) => self.state_read_said(ticket, state),
             (StateAsk::Param { param, puts, ai }, Some(state)) => {
                 let (steps, plug) = (self.undo_count(), self.plugs.of(ticket));
                 let placed = plug.is_some_and(|plug| self.place_of(plug.spot).is_some());
@@ -934,7 +934,9 @@ impl Play {
                     // The state after a set of the AI link is its step.
                     let change = PluginChange::Param(param);
                     match ai {
-                        Some(_) => self.by_ai(|p| p.plugin_changed(ticket, state, change, effects)),
+                        Some(_) => self.by(Author::Ai, |p| {
+                            p.plugin_changed(ticket, state, change, effects)
+                        }),
                         None => self.plugin_changed(ticket, state, change, effects),
                     }
                 }

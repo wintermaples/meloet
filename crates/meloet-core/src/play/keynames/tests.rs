@@ -48,7 +48,7 @@ fn ask(m: &mut Model, track: u32) -> AiAnswer {
     m.take_ai_answer().expect("an answer")
 }
 
-fn known(answer: AiAnswer) -> AiKeyMap {
+fn known(answer: AiAnswer) -> KeyMap {
     match answer {
         AiAnswer::KeyNames(map) => *map,
         other => panic!("{other:?}"),
@@ -74,7 +74,7 @@ fn a_built_in_kit_names_its_twelve_drums() {
 
     let map = known(ask(m, electro));
     assert!(map.kit && map.certain);
-    assert_eq!(map.source, AiKeySource::Builtin);
+    assert_eq!(map.source, KeyNameSource::Builtin);
     let keys: Vec<(u8, &str, &str)> = (map.keys.iter())
         .map(|k| (k.key, k.name.as_deref().unwrap(), k.id.unwrap()))
         .collect();
@@ -94,7 +94,7 @@ fn a_built_in_kit_names_its_twelve_drums() {
     assert!(map.kit);
     assert_eq!(map.keys.len(), 12);
     assert!(map.keys.iter().all(|k| k.sounds.is_none()));
-    assert_eq!(map.notes, [AiKeyNote::NotInstalled]);
+    assert_eq!(map.notes, [KeyMapNote::NotInstalled]);
     assert_eq!(m.ai_song().undo_count, steps, "reading is no step");
 }
 
@@ -104,7 +104,7 @@ fn an_instrument_has_no_names() {
     let lead = add(m, BuiltinInstrument::SynthLead);
     let map = known(ask(m, lead));
     assert!(!map.kit && map.certain);
-    assert_eq!(map.source, AiKeySource::None);
+    assert_eq!(map.source, KeyNameSource::None);
     assert!(map.keys.is_empty());
     assert_eq!(map.range, Some((0, 127)));
     assert_eq!(ask(m, 99), AiAnswer::Refused(AiRefusal::NoSuchTrack(99)));
@@ -150,7 +150,7 @@ fn a_plugin_is_named_by_what_it_says_and_guessed_when_it_is_a_drum_that_says_not
         false,
     );
     assert!(map.kit && map.certain);
-    assert_eq!(map.source, AiKeySource::Lv2Midnam);
+    assert_eq!(map.source, KeyNameSource::Lv2Midnam);
     let keys: Vec<(u8, Option<&str>)> = (map.keys.iter())
         .map(|k| (k.key, k.name.as_deref()))
         .collect();
@@ -158,32 +158,32 @@ fn a_plugin_is_named_by_what_it_says_and_guessed_when_it_is_a_drum_that_says_not
 
     let map = plugin_keys(plugin_sound(), &[], true);
     assert!(map.kit && !map.certain);
-    assert_eq!(map.source, AiKeySource::GeneralMidiGuess);
+    assert_eq!(map.source, KeyNameSource::GeneralMidiGuess);
     assert_eq!(map.keys.len(), 47);
     assert_eq!(map.keys[1].name.as_deref(), Some("キック"));
 
     let map = plugin_keys(plugin_sound(), &[], false);
     assert!(!map.kit && map.certain && map.keys.is_empty());
-    assert_eq!(map.source, AiKeySource::None);
+    assert_eq!(map.source, KeyNameSource::None);
 }
 
 #[test]
 fn a_bank_in_memory_says_which_keys_sound() {
     let mut map = map_of(InstrumentRef::Builtin(BuiltinInstrument::StudioKit), true);
     map.keys = vec![
-        AiKey {
+        KeyEntry {
             key: 36,
             name: Some("キック".into()),
             id: Some("kick"),
             sounds: None,
-            source: AiKeySource::Builtin,
+            source: KeyNameSource::Builtin,
         },
-        AiKey {
+        KeyEntry {
             key: 39,
             name: Some("クラップ".into()),
             id: Some("clap"),
             sounds: None,
-            source: AiKeySource::Builtin,
+            source: KeyNameSource::Builtin,
         },
     ];
     let json = r#"{"format":"meloet-instrument","version":1,"kind":"studioKit","regions":[

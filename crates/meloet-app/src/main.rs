@@ -25,7 +25,7 @@ use meloet_core::ShellRequest;
 use meloet_protocol::{
     Change, Command, HelloReply, Language, PROTOCOL_VERSION, SendReply, ServerMessage, Snapshot,
 };
-use tauri::ipc::{Channel, CommandArg, CommandItem, InvokeBody, InvokeError, InvokeResponseBody};
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::webview::PageLoadEvent;
 use tauri::{
     AppHandle, DragDropEvent, LogicalSize, Manager, RunEvent, State, WebviewWindow, WindowEvent,
@@ -99,36 +99,18 @@ fn snapshot(core: State<'_, Core>) -> Snapshot {
     core.snapshot()
 }
 
-/// The intent of `send` and `post`, read by [`Command::read`]: when it does not read, the
-/// rejected promise names the field that is wrong, not only that no feature took it.
-struct Intent(Command);
-
-impl<'de, R: tauri::Runtime> CommandArg<'de, R> for Intent {
-    fn from_command(item: CommandItem<'de, R>) -> Result<Self, InvokeError> {
-        let (name, key) = (item.name, item.key);
-        if let InvokeBody::Json(body) = item.message.payload()
-            && let Some(value) = body.get(key)
-        {
-            return Command::read(value).map(Intent).map_err(|e| {
-                InvokeError::from(format!("invalid args `{key}` for command `{name}`: {e}"))
-            });
-        }
-        Command::from_command(item).map(Intent)
-    }
-}
-
 #[tauri::command]
-fn send(command: Intent, core: State<'_, Core>) -> SendReply {
+fn send(command: Command, core: State<'_, Core>) -> SendReply {
     SendReply {
-        rev: core.send(command.0),
+        rev: core.send(command),
     }
 }
 
 /// `send` without the reply: the screen does not wait for the core (the keys of the PC
 /// keyboard).
 #[tauri::command]
-fn post(command: Intent, core: State<'_, Core>) {
-    core.post(command.0);
+fn post(command: Command, core: State<'_, Core>) {
+    core.post(command);
 }
 
 #[tauri::command]

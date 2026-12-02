@@ -101,16 +101,17 @@ fn parse_commands(text: &str) -> Result<Vec<(u64, Command)>, String> {
     entries
         .into_iter()
         .enumerate()
-        .map(|(index, entry)| {
+        .map(|(index, mut entry)| {
             let after_ms = entry
                 .get("afterMs")
                 .and_then(serde_json::Value::as_u64)
                 .ok_or(format!("entry {index}: afterMs must be a whole number"))?;
             let command = entry
-                .get("command")
+                .get_mut("command")
+                .map(serde_json::Value::take)
                 .ok_or(format!("entry {index}: no command"))?;
-            let command =
-                Command::read(command).map_err(|e| format!("entry {index}: command: {e}"))?;
+            let command = serde_json::from_value(command)
+                .map_err(|e| format!("entry {index}: command: {e}"))?;
             Ok((after_ms, command))
         })
         .collect()
@@ -293,15 +294,18 @@ enum PipeLine {
 }
 
 fn parse_pipe_line(line: &str) -> Result<PipeLine, String> {
-    let entry: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
+    let mut entry: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
     if let Some(js) = entry.get("js").and_then(serde_json::Value::as_str) {
         return Ok(PipeLine::Js(js.to_string()));
     }
     if let Some(path) = entry.get("shot").and_then(serde_json::Value::as_str) {
         return Ok(PipeLine::Shot(PathBuf::from(path)));
     }
-    let command = entry.get("command").ok_or("no js, shot or command")?;
-    Command::read(command)
+    let command = entry
+        .get_mut("command")
+        .map(serde_json::Value::take)
+        .ok_or("no js, shot or command")?;
+    serde_json::from_value(command)
         .map(|command| PipeLine::Command(Box::new(command)))
         .map_err(|e| format!("command: {e}"))
 }

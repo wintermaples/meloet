@@ -19,16 +19,26 @@ import type { WorkspaceCommand } from "./WorkspaceCommand";
 /**
  * Screen → Rust. Intent only; Rust decides what the state becomes.
  *
- * The intents of a feature are an enum of their own (`command/<feature>.rs`). On the wire an
- * intent is one flat object, `{"type": "setGain", …}`, as if `Command` were one enum: its
- * variants are untagged, and an intent's name is in one feature's enum only. JSON that
- * Rust did not write is read with [`Command::read`], which says what is wrong.
+ * The intents of a feature are an enum of their own (`command/<feature>.rs`). On the wire
+ * an intent is one flat object, `{"type": "setGain", …}`, as if `Command` were one enum:
+ * it is written untagged, and read by its `type` (its keys in any order), which only one
+ * feature's enum has. When an intent does not read, the error names its `type` and says
+ * what that feature's enum found wrong.
  *
- * Rules for every intent:
- * - A track is named by `TrackView::id`, never by its number: the numbers change when tracks
- *   are added, deleted or moved, and an intent sent just before that must not land on
- *   another track. An intent for a track that is gone does nothing.
- * - An intent that changes the song is one step that undo takes back. Unless its doc says
- *   it works then too (as the mixer's do), it does nothing while counting in or recording.
+ * - A track is named by `TrackView::id` in every intent, never by its number: the numbers
+ *   change when tracks are added, deleted or moved, and an intent sent just before that
+ *   must not land on another track. An intent for a track that is gone does nothing.
+ * - Each of these that changes the song is one step, and does nothing while counting in
+ *   or recording: `ArrangeCommand::RepeatClips`; `AudioCommand::{NormalizeClips,
+ *   ReverseClips, BounceToAudio, BounceTrack, CancelBounce, SetComp, ClearComp}`;
+ *   `AutomationCommand::AddFadeOut`; `EffectsCommand::{ApplyPreset, SavePreset,
+ *   DeletePreset, SetSoundKnob}`; `ExportCommand::PlayExported`;
+ *   `KeysCommand::{TypedKeys, TypedKey, SetArp}`; `MixerCommand::{LowerAllTracks,
+ *   DismissTooLoud}`; `NotesCommand::{ScaleVelocity, RampVelocity, RandomVelocity,
+ *   Legato, AddNotesAt, PlayPattern, AddPattern}`; `SongCommand::{OpenRecent,
+ *   ClearRecent}`; `TimelineCommand::{DuplicateSection, DeleteSection, InsertSpace}`;
+ *   `TracksCommand::DuplicateTrack`; `TransportCommand::{SetClick, KeepPlayed}`;
+ *   `WorkspaceCommand::{OpenUserGuide, SetCheckUpdates, OpenReleasePage,
+ *   DismissNewVersion, SetNoteGlow, SetSpectrum, SetMonoListen, SetLanguage}`.
  */
-export type Command = KeysCommand | NotesCommand | MixerCommand | EffectsCommand | WorkspaceCommand | TransportCommand | ArrangeCommand | AutomationCommand | TimelineCommand | TracksCommand | AudioCommand | ShelfCommand | PluginsCommand | SongCommand | AiCommand | ExportCommand;
+export type Command = AiCommand | ArrangeCommand | AudioCommand | AutomationCommand | EffectsCommand | ExportCommand | KeysCommand | MixerCommand | NotesCommand | PluginsCommand | ShelfCommand | SongCommand | TimelineCommand | TracksCommand | TransportCommand | WorkspaceCommand;

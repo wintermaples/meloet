@@ -121,9 +121,9 @@ pub use clash::{
 };
 pub use click::{CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, ClickSound, ClickWhen};
 pub use command::{
-    AiCommand, ArrangeCommand, AudioCommand, AutomationCommand, EffectsCommand, ExportCommand,
-    KeysCommand, MixerCommand, NotesCommand, PluginsCommand, ShelfCommand, SongCommand,
-    TimelineCommand, TracksCommand, TransportCommand, WorkspaceCommand,
+    AiCommand, ArrangeCommand, AudioCommand, AutomationCommand, Command, EffectsCommand,
+    ExportCommand, KeysCommand, MixerCommand, NotesCommand, PluginsCommand, ShelfCommand,
+    SongCommand, TimelineCommand, TracksCommand, TransportCommand, WorkspaceCommand,
 };
 pub use comp::{AudioTakeView, COMP_ROWS_MAX, CompPiece, TUNE_STRENGTH_MAX, TuneView};
 pub use compare::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
@@ -248,42 +248,6 @@ pub use vocal::{
 };
 
 pub const PROTOCOL_VERSION: u32 = 42;
-
-/// Screen → Rust. Intent only; Rust decides what the state becomes.
-///
-/// The intents of a feature are an enum of their own (`command/<feature>.rs`). On the wire an
-/// intent is one flat object, `{"type": "setGain", …}`, as if `Command` were one enum: its
-/// variants are untagged, and an intent's name is in one feature's enum only. JSON that
-/// Rust did not write is read with [`Command::read`], which says what is wrong.
-///
-/// Rules for every intent:
-/// - A track is named by `TrackView::id`, never by its number: the numbers change when tracks
-///   are added, deleted or moved, and an intent sent just before that must not land on
-///   another track. An intent for a track that is gone does nothing.
-/// - An intent that changes the song is one step that undo takes back. Unless its doc says
-///   it works then too (as the mixer's do), it does nothing while counting in or recording.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(untagged)]
-pub enum Command {
-    // By how often they come, as serde tries them in order; the wire test holds the names.
-    Keys(KeysCommand),
-    Notes(NotesCommand),
-    Mixer(MixerCommand),
-    Effects(EffectsCommand),
-    Workspace(WorkspaceCommand),
-    Transport(TransportCommand),
-    Arrange(ArrangeCommand),
-    Automation(AutomationCommand),
-    Timeline(TimelineCommand),
-    Tracks(TracksCommand),
-    Audio(AudioCommand),
-    Shelf(ShelfCommand),
-    Plugins(PluginsCommand),
-    Song(SongCommand),
-    Ai(AiCommand),
-    Export(ExportCommand),
-}
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

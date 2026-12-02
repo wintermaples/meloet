@@ -7,9 +7,9 @@ publish.workspace = true
 
 [dependencies]
 serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 # Only for writing the effects' parameter table for the screen.
 meloet-model = { workspace = true }
-serde_json = { workspace = true }
 ts-rs = { workspace = true }

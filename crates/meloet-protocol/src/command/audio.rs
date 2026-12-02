@@ -84,8 +84,6 @@ pub enum AudioCommand {
     FindSourceTempo {
         clip: u32,
     },
-    // Protocol 27 (spec 3, 39-B, 40-A, Y26, 43-B, 44-A, 45-A; docs/architecture.md
-    // 23-7).
     /// The end of a drag of the volume line of one of two or more selected vocal clips
     /// (39-B): every clip of `clips` moves by the same `by_db`, each put into
     /// `CLIP_GAIN_MIN_DB..=CLIP_GAIN_MAX_DB` on its own. One step (`StepName::SetClipGain`,

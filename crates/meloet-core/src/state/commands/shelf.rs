@@ -47,7 +47,7 @@ impl Model {
                     self.play.shelf_select_effect(effect);
                 }
             }
-            // Protocol 27: accepted, and nothing yet (docs/architecture.md 23-7).
+            // The sound pack's fetch (`state/pack.rs`).
             ShelfCommand::FetchPack | ShelfCommand::PackLater | ShelfCommand::StopPackFetch => {
                 self.pack_command(command, effects);
             }

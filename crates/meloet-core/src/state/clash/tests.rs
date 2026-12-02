@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use meloet_analysis::hearing::clash::{ClashCell, ClashFound, PartnerBand, PartnerFound};
 use meloet_model::effects::{EffectKind as ModelEffect, dynamic_eq, eq4};
 use meloet_model::{Doc, InstrumentRef, Language, Note, Song, TICKS_PER_QUARTER, TrackId, edit};
 use meloet_protocol::{
@@ -12,7 +13,6 @@ use meloet_protocol::{
 
 use super::CLASH_JOBS;
 use crate::export::{ExportAsk, ExportJob, ExportNews};
-use crate::hearing::clash::{ClashCell, ClashFound, PartnerBand, PartnerFound};
 use crate::play::tests::{cmd, ready, status};
 use crate::state::{Effect, Input, Model};
 

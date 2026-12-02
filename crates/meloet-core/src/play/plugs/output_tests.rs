@@ -244,7 +244,7 @@ fn a_song_opened_with_settings_loads_with_them() {
     change(&mut m, track, "d", off());
     let song = m.ai_song().song;
     // Through the song file and back.
-    let song: Song = crate::songfile::decode(&crate::songfile::encode(&song)).unwrap();
+    let song: Song = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
     let mut m = rigged();
     cmd(&mut m, Command::OpenSong);
     let path = PathBuf::from("/nowhere/曲/曲.meloet");

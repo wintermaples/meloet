@@ -145,7 +145,7 @@ fn a_made_song_is_packed_with_every_file_and_opens_from_it_on_a_pc_without_its_p
     let files = ended(&run).unwrap();
 
     // Every file the song needs is in the folder, and nothing else is beside it.
-    let song_file = crate::songfile::file_name_for(&song.doc.name);
+    let song_file = meloet_songfile::file_name_for(&song.doc.name);
     let mut wanted: Vec<String> = (song.doc.audio.iter())
         .map(|a| format!("音/{}", a.file))
         .chain([
@@ -174,7 +174,7 @@ fn a_made_song_is_packed_with_every_file_and_opens_from_it_on_a_pc_without_its_p
     );
 
     // The song file names the baked sound, as it is in the folder, as one of a pack.
-    let read = crate::songfile::read(&folder.join(&song_file)).unwrap();
+    let read = meloet_songfile::read(&folder.join(&song_file)).unwrap();
     // As the song is (lanes get new ids when a song is read).
     let instruments = |doc: &Doc| -> Vec<InstrumentRef> {
         doc.tracks.iter().map(|t| t.instrument.clone()).collect()
@@ -254,6 +254,6 @@ fn a_made_song_is_packed_with_every_file_and_opens_from_it_on_a_pc_without_its_p
     );
     // Nothing of it is a step, and a save keeps the sound the pack brought.
     assert_eq!(view.song.undo_count, 0);
-    let saved = crate::songfile::decode(&crate::songfile::encode(m.play().song())).unwrap();
+    let saved = meloet_songfile::decode(&meloet_songfile::encode(m.play().song())).unwrap();
     assert_eq!(saved.session.baked, read.session.baked);
 }

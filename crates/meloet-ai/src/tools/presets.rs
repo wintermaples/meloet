@@ -1,13 +1,15 @@
 //! Presets of plugins (`list_presets`, `load_preset`, `save_preset`) from three sources
-//! (`crate::presets`): Surge XT's patch files, VST3 preset files and LV2 presets, which the
-//! plugin's host lists with lilv. Loading one puts a state into the plugin as one undo step
-//! (`Tools::put_plugin_state`); saving one writes a file of the person and changes nothing in
-//! the song.
+//! (`meloet_plugin::presets`): Surge XT's patch files, VST3 preset files and LV2 presets,
+//! which the plugin's host lists with lilv. Loading one puts a state into the plugin as one
+//! undo step (`Tools::put_plugin_state`); saving one writes a file of the person and changes
+//! nothing in the song.
 
 use std::sync::Arc;
 
 use meloet_core::ai::{AiAnswer, AiAsk, AiRefusal, AiSong, PresetAsk, PresetSaid};
 use meloet_model::{PluginPlace, PluginRef};
+use meloet_plugin::presets::{Preset, PresetDirs, PresetError, inside, lv2, vst3};
+use meloet_plugin::surge;
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -18,8 +20,6 @@ use serde_json::{Value, json};
 use super::mixer::BusArg;
 use super::plugstate::{plugin_place, sha256_hex};
 use super::{Tools, closing, done, done_value, failed, refusal_text};
-use crate::presets::{Preset, PresetDirs, PresetError, inside, lv2, name_ok, vst3};
-use crate::surge;
 use crate::trackref::TrackRef;
 
 /// Presets a listing gives when `limit` is left out, and at most.
@@ -28,6 +28,28 @@ const MAX_LIMIT: u32 = 500;
 /// Categories a listing names, at most.
 const MAX_CATEGORIES: usize = 100;
 const SURGE: &str = "surge";
+/// Characters of a preset's name or category.
+const MAX_NAME: usize = 64;
+
+/// A name a preset is saved under, or its category: 1 to [`MAX_NAME`] characters, no path
+/// separators and no control characters, not only dots. Spaces at the ends are cut.
+fn name_ok(what: &str, name: &str) -> Result<String, String> {
+    let name = name.trim();
+    let count = name.chars().count();
+    if count == 0
+        || count > MAX_NAME
+        || name
+            .chars()
+            .any(|c| c.is_control() || c == '/' || c == '\\')
+        || name.chars().all(|c| c == '.')
+    {
+        return Err(format!(
+            "a preset's {what} is 1 to {MAX_NAME} characters, with no / or \\ and no control \
+             characters"
+        ));
+    }
+    Ok(name.to_owned())
+}
 
 /// What the preset tools keep for every connection: the folders.
 #[derive(Debug)]

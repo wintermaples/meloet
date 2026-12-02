@@ -9,7 +9,7 @@
   python3 -I tools/arch/core_graph.py inside       the edges inside each cycle, fewest lines first
   python3 -I tools/arch/core_graph.py --check      the layers and cycles of tools/arch/core_layers.toml
 
-A node is a top-level module (`play`, `songfile` ...). An edge A -> B is a `crate::B` path in A,
+A node is a top-level module (`play`, `export` ...). An edge A -> B is a `crate::B` path in A,
 or a `super::` path that leaves A. Comments, strings and items under `#[cfg(test)]` (test
 modules and their files too) are not read. Paths through the crate root's `pub use` count for
 the module they name.

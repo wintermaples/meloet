@@ -3,7 +3,7 @@
 //! song: keeping or deleting one is no step.
 //!
 //! Each template is a small song, written with the song file's own shape
-//! (`crate::songfile`), so a plugin's state (base64), an SF2 preset and every field of a track
+//! (`meloet_songfile`), so a plugin's state (base64), an SF2 preset and every field of a track
 //! come back as they were kept. The file:
 //! `{"version": 1, "templates": [{"name": "歌", "kind": "track", "song": {…a song file…}}]}`.
 //! A track template is a song with that one track; a chain template a song whose one track
@@ -201,7 +201,7 @@ pub(crate) fn from_value(value: serde_json::Value) -> Option<Templates> {
         let Ok(bytes) = serde_json::to_vec(&file.song) else {
             continue;
         };
-        let Ok(song) = crate::songfile::decode(&bytes) else {
+        let Ok(song) = meloet_songfile::decode(&bytes) else {
             continue;
         };
         if file.kind != TemplateKind::Song && song.doc.tracks.len() != 1 {
@@ -216,7 +216,7 @@ pub(crate) fn from_value(value: serde_json::Value) -> Option<Templates> {
 pub(crate) fn to_value(templates: &Templates) -> std::io::Result<serde_json::Value> {
     let list = (templates.list.iter())
         .map(|t| {
-            let song = serde_json::from_slice(&crate::songfile::encode(&t.song))?;
+            let song = serde_json::from_slice(&meloet_songfile::encode(&t.song))?;
             let file = TemplateFile {
                 name: t.name.clone(),
                 kind: t.kind,

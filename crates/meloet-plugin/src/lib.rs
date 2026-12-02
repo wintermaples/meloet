@@ -7,12 +7,17 @@
 //! - [`ipc`]: the shared memory the sound crosses in, its futex and its rings (20-2).
 //! - [`wire`]: the messages of the control socket; everything that is not sound.
 //! - [`launch`]: starting the host process with its file descriptors.
+//! - [`presets`]: where a plugin's presets are and how VST3 and LV2 preset files are read
+//!   and written.
+//! - [`surge`]: Surge XT's patch inside a plugin state, its patch files and its modulation.
 
 pub mod category;
 pub mod ipc;
 pub mod key;
 pub mod launch;
+pub mod presets;
 pub mod scan;
+pub mod surge;
 pub mod wire;
 
 #[cfg(target_os = "linux")]

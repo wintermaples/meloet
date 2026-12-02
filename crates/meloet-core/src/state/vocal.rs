@@ -432,7 +432,7 @@ impl Model {
                         input,
                         sample_rate,
                         x_us: x_us.round() as i32,
-                        at_ms: crate::recovery::now_ms(),
+                        at_ms: meloet_songfile::recovery::now_ms(),
                     });
                     effects.push(Effect::SaveSettings(self.settings()));
                     self.latency = None;

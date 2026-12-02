@@ -6,9 +6,9 @@ use meloet_model::{
     OutputSetting, PluginOutputs, PluginRef, Song, StripId, TICKS_PER_QUARTER, TrackId, automation,
     edit, mixer,
 };
+use meloet_songfile::{decode, encode};
 
 use super::*;
-use crate::songfile::{decode, encode};
 
 const BAR: u64 = 4 * TICKS_PER_QUARTER;
 

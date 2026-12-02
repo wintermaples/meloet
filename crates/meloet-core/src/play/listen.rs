@@ -46,7 +46,7 @@ pub enum ListenChange {
 /// The insert heard in and out in turn: `out` passes it by with its delay kept (the sound
 /// around it is delayed as much, so nothing moves in time), `heard` and `passed` are the
 /// listen-only gains of what it gives while heard and while passed by, and its sound going in
-/// and coming out is measured under `serial` (`crate::analysis::compare`).
+/// and coming out is measured under `serial` (`meloet_analysis::live::compare`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ListenSlot {
     pub strip: StripId,

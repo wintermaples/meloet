@@ -159,7 +159,7 @@ fn a_kept_instrument_comes_back_on_a_new_track_with_its_state_before_it_sounds()
 
     // The song as saved has the kept state.
     let song = rig.m.play().song().clone();
-    let read = crate::songfile::decode(&crate::songfile::encode(&song)).unwrap();
+    let read = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
     let place = PluginPlace::Instrument(new.id);
     assert_eq!(read.doc.plugin(place).unwrap().state, state_of(SET));
 }

@@ -4,9 +4,10 @@
 
 use std::path::Path;
 
+use meloet_analysis::hearing::{Listener, bands};
+
 use crate::ai::{AiBand, AiBandLayout, AiBandLevel};
 use crate::audiofiles::decode::Decoder;
-use crate::hearing::{Listener, bands};
 
 /// What [`hear_file`] heard.
 #[derive(Debug, Clone, PartialEq)]

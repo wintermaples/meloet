@@ -12,7 +12,6 @@ use meloet_protocol::{
 use crate::play::EngineOp;
 use crate::play::listen::Listening;
 use crate::play::tests::{cmd, hear, ready, record_once};
-use crate::songfile;
 use crate::state::{Effect, Input, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
@@ -305,18 +304,18 @@ fn another_order_is_one_step_and_a_box_has_a_color() {
         assert_eq!(steps(&m), before + 1);
     }
     // The color is in the song's file, and left out where there is none.
-    let bytes = songfile::encode(m.play().song());
+    let bytes = meloet_songfile::encode(m.play().song());
     let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let markers = json["song"]["markers"].as_array().unwrap();
     assert_eq!(markers[2]["color"], 3);
     assert!(markers[0].get("color").is_none());
-    let read = songfile::decode(&bytes).unwrap();
+    let read = meloet_songfile::decode(&bytes).unwrap();
     assert_eq!(read.doc.markers[2].color, TrackColor::new(3));
     assert_eq!(read.doc.markers[0].color, None);
     // A color this meloet does not have is no color.
     let mut json = json;
     json["song"]["markers"][2]["color"] = 9.into();
-    let read = songfile::decode(&serde_json::to_vec(&json).unwrap()).unwrap();
+    let read = meloet_songfile::decode(&serde_json::to_vec(&json).unwrap()).unwrap();
     assert_eq!(read.doc.markers[2].color, None);
     cmd(
         &mut m,

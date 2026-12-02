@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
+use meloet_analysis::live::tuner::TunerInput;
 use meloet_engine::{
     AudioInput, EngineCommand, EngineHandle, InputFeed, InputMeters, InputTarget, ProbeHeard,
     Recorded, RunningInput, probe_wave,
@@ -18,7 +19,6 @@ use meloet_protocol::{DiskStop, KeptVocals, RecordFormat};
 use sha2::{Digest, Sha256};
 
 use super::{Audio, Shared, Worker, lock};
-use crate::analysis::tuner::TunerInput;
 use crate::audiofiles::{self, AudioStore};
 use crate::peaks::{PeaksPlace, SharedPeaks};
 use crate::play::VocalFileAsk;
@@ -301,7 +301,7 @@ impl Worker {
                 .append(true)
                 .open(dir.join("vocal-faults.log"));
             if let Ok(mut file) = file {
-                let _ = writeln!(file, "{} {line}", crate::recovery::now_ms());
+                let _ = writeln!(file, "{} {line}", meloet_songfile::recovery::now_ms());
             }
         }
     }
@@ -711,7 +711,7 @@ pub(super) fn keep_vocals(
         hash.update(b"meloet kept audio");
         hash.update(file.file.as_bytes());
         hash.update(info.frames.to_le_bytes());
-        hash.update(crate::recovery::now_ms().to_le_bytes());
+        hash.update(meloet_songfile::recovery::now_ms().to_le_bytes());
         let mut uid = [0u8; 16];
         uid.copy_from_slice(&hash.finalize()[..16]);
         until = until.max(end);

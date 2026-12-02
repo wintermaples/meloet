@@ -1,5 +1,5 @@
 //! A plugin's state in a form an AI can read, for the plugins meloet knows how to read:
-//! Surge XT, whose patch is XML (`crate::surge`). `get_plugin_state` gives it beside the
+//! Surge XT, whose patch is XML (`meloet_plugin::surge`). `get_plugin_state` gives it beside the
 //! bytes, and `set_plugin_state_text` puts an edited text back.
 //!
 //! The bytes are the plugin host's container (`crates/meloet-plughost/src/formats/`):
@@ -11,8 +11,7 @@
 //!   text in UTF-8 to the end.
 
 use meloet_model::PluginRef;
-
-use crate::surge;
+use meloet_plugin::surge;
 
 /// A state as text.
 #[derive(Debug, Clone, PartialEq)]

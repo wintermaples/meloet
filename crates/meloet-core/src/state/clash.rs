@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 
+use meloet_analysis::hearing::clash::{ClashAsk, ClashFound};
 use meloet_model::TrackId;
 use meloet_protocol::{
     CLASH_ABSENT, CLASH_NOBODY, ClashFix, ClashPartnerView, ClashState, ClashView, ExportTail,
@@ -15,7 +16,6 @@ use meloet_protocol::{
 use super::{Effect, Model};
 use crate::ai::AiBandLayout;
 use crate::export::{ExportAsk, ExportJob, ExportNews, Measuring};
-use crate::hearing::clash::{ClashAsk, ClashFound};
 use crate::play::clash::ClashFixed;
 
 /// The ids of the export's jobs that measure a clash map start here, below the ones of the

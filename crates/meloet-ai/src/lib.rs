@@ -12,10 +12,8 @@ mod windows;
 use windows as os;
 
 mod port;
-mod presets;
 mod scratch;
 mod song;
-pub mod surge;
 mod tools;
 mod trackref;
 
@@ -35,8 +33,8 @@ use rmcp::ServiceExt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+pub use meloet_plugin::presets::PresetDirs;
 pub use port::{DIR, SOCKET};
-pub use presets::PresetDirs;
 pub use tools::refusal_text;
 
 /// Bars a position may name.

@@ -6,6 +6,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use meloet_analysis::hearing::{
+    Band as AiBand, BandLayout as AiBandLayout, BandLevel as AiBandLevel, Gathered as AiAnalysis,
+    Overlap as AiOverlap, PartLevels as AiLoudness, Section as AiSection, Shared as AiShared,
+};
 use meloet_model::effects::EffectKind;
 use meloet_model::{
     AutoPoint, AutoTarget, BuiltinInstrument, ClipEdge, InstrumentRef, Note, NoteField,
@@ -13,9 +17,6 @@ use meloet_model::{
 };
 use meloet_protocol::{Command, ExportFormat, HistoryRow, LibraryView, RecordFormat};
 
-pub use crate::hearing::{
-    AiAnalysis, AiBand, AiBandLayout, AiBandLevel, AiLoudness, AiOverlap, AiSection, AiShared,
-};
 pub use crate::plugins::hosts::{OutputSet, PresetAsk, PresetInfo, PresetSaid};
 
 /// Called on the core thread with the switch 「AI とつなぐ」, once when it is set and again

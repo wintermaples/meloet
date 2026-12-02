@@ -48,7 +48,7 @@ pub fn bake_key(doc: &Doc, track: TrackId) -> Option<BakeKey> {
     };
     let mut hash = Sha256::new();
     hash.update(KEY_RULES);
-    hash.update(crate::songfile::encode(&song));
+    hash.update(meloet_songfile::encode(&song));
     let mut key = [0u8; 16];
     key.copy_from_slice(&hash.finalize()[..16]);
     Some(BakeKey(key))

@@ -87,7 +87,7 @@ fn a_song_keeps_its_names_in_the_other_language() {
     let (e, _) =
         meloet_model::edit::add_vocal_track(&song.doc, None, meloet_model::Language::Ja).unwrap();
     song.doc = e.doc;
-    let read = crate::songfile::decode(&crate::songfile::encode(&song)).unwrap();
+    let read = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
     let mut m = Model::new(Settings::default()).with_pc_language(Language::En);
     m.replace_song(read, false, &mut Vec::new());
     let view = m.view().song;

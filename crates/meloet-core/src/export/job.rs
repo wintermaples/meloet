@@ -16,10 +16,11 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use meloet_analysis::hearing::{self, Heard, Listener, TruePeak};
 use meloet_model::{Doc, InstrumentRef, PluginPlace, TickRange, TrackId};
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportFailure, ExportFormat, ExportLoudness, ExportTail};
 
-use super::loudness::{self, TruePeak};
+use super::loudness;
 use super::outfolder::{self, FolderFile, FolderProblem, OutFolder};
 use super::pack;
 use super::render::{ExportEngine, Plugs};
@@ -32,7 +33,6 @@ use crate::ai::{AiOutputLevel, AiRefusal, PassLevels, capture_longest_s};
 use crate::audiofiles::resample::Resample;
 use crate::audiofiles::wav::{CacheWav, WavPcm};
 use crate::audiofiles::{AudioStore, Playable};
-use crate::hearing::{self, Heard, Listener};
 use crate::made::MadeKey;
 use crate::maker::make_now;
 use crate::pcm::PcmFile;

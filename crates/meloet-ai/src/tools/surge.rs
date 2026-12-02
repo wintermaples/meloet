@@ -1,5 +1,5 @@
 //! Surge XT's modulation routing and the parameters of its patch that are not in the
-//! plugin's parameter list as they are written (`crate::surge`). Each write reads the
+//! plugin's parameter list as they are written (`meloet_plugin::surge`). Each write reads the
 //! plugin's state now, edits its patch XML by the bytes it means, and puts the state back as
 //! one undo step; the answer is the patch as the plugin says it after.
 
@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 use meloet_core::ai::{AiAnswer, AiAsk, AiParams, AiSong};
 use meloet_model::PluginPlace;
+use meloet_plugin::surge::patch::{self, ParamEdit, Patch, Routing};
+use meloet_plugin::surge::{Format, format_of, param_id, sources, with_xml, xml_of};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -19,8 +21,6 @@ use serde_json::{Value, json};
 use super::mixer::BusArg;
 use super::plugstate::{PluginStateGot, off_thread, plugin_place};
 use super::{Tools, done, done_value, failed};
-use crate::surge::patch::{self, ParamEdit, Patch, Routing};
-use crate::surge::{Format, format_of, param_id, sources, with_xml, xml_of};
 use crate::trackref::TrackRef;
 
 /// Edits of parameters one call takes.

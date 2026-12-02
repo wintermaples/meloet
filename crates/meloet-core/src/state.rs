@@ -84,6 +84,7 @@ use plugins::Plugins;
 
 pub use pack::{PackAsk, PackStart};
 pub use recovery::{QUIET_US, RecoveryStart};
+pub(crate) use recovery::{cause_file, cause_view};
 
 /// The buffer size meloet asks for. What really runs is `AudioView::actual_frames`.
 pub const REQUESTED_FRAMES: u32 = crate::settings::DEFAULT_BUFFER;
@@ -397,7 +398,7 @@ pub enum Input {
     /// [`Effect::PrepareReference`].
     Reference(crate::reference::ReferenceNews),
     /// From the telemetry thread: the song's integrated loudness (LUFS) in the play going on,
-    /// once enough of it was measured (`analysis::Readings::song_lufs`).
+    /// once enough of it was measured (`meloet_analysis::live::Readings::song_lufs`).
     SongLoudness(f32),
     /// The answer to [`Effect::PickSettingsExport`]; `None` when the window was put away.
     SettingsExportPicked(Option<PathBuf>),
@@ -418,7 +419,7 @@ pub enum Input {
         file: Option<Box<crate::midi::smf::Smf>>,
     },
     /// From the telemetry thread: the insert compared under `serial` makes the sound this many
-    /// dB louder (`analysis::Readings::compare`).
+    /// dB louder (`meloet_analysis::live::Readings::compare`).
     CompareLoudness {
         serial: u32,
         louder_db: f32,
@@ -1336,10 +1337,10 @@ impl Model {
     /// is open (its 「仕上げのメーター」 has them too), the loudness while the mixer is open,
     /// the pitch of the vocal track the input meter shows while 「チューナー」 is on (and,
     /// while the piano roll is open and the song moves: the guide line).
-    pub fn analysis_wants(&self) -> crate::analysis::Wants {
+    pub fn analysis_wants(&self) -> meloet_analysis::live::Wants {
         let mixer = self.mixer_is_open();
         let guide_line = self.play.is_moving() && self.bands.bottom_is_open(BottomBand::PianoRoll);
-        crate::analysis::Wants {
+        meloet_analysis::live::Wants {
             spectrum: self.spectrum || mixer,
             // The song's loudness is what a reference is made as loud as.
             loudness: mixer || self.reference_ready(),

@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use meloet_analysis::hearing::clash::PartnerBand;
 use meloet_model::effects::{EffectKind as ModelEffect, dynamic_eq, eq4};
 use meloet_model::mixer::eq::add_eq_band;
 use meloet_model::mixer::{add_effect, can_listen, set_key, set_param};
@@ -13,7 +14,6 @@ use meloet_protocol::{
 };
 
 use super::Play;
-use crate::hearing::clash::PartnerBand;
 use crate::state::Effect;
 
 /// Slices at most: past this many bars, a slice holds two bars or more.

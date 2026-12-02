@@ -13,11 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use meloet_ai::surge::presets::{self, Roots};
 use meloet_ai::{AiLink, CoreLink};
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
 use meloet_model::PluginRef;
+use meloet_plugin::surge::presets::{self, Roots};
 use meloet_protocol::{AiPort, Command};
 use serde_json::{Value, json};
 

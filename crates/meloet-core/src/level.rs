@@ -17,10 +17,10 @@
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use meloet_analysis::hearing::k_weighting;
 use meloet_model::{ClipGain, LevelPoint};
 use meloet_protocol::{EvenLevelAsk, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN, LevelInto};
 
-use crate::hearing::k_weighting;
 use crate::pcm::PcmStore;
 
 /// The audio words are found in: a range of a file, in frames at the file's own rate (the

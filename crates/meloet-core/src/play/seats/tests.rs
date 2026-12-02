@@ -16,7 +16,6 @@ use crate::play::mix::tests::three_tracks;
 use crate::play::mixer::strip_ref;
 use crate::play::tests::{cmd, ready, record_once};
 use crate::play::{EngineOp, Preview, StripSeat};
-use crate::songfile;
 use crate::state::{Effect, Input, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
@@ -1000,7 +999,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
             if round % 50 == 49 {
                 // Solo is not saved; the rest of the song is.
                 let song = m.play().song();
-                let back = songfile::decode(&songfile::encode(song)).unwrap();
+                let back = meloet_songfile::decode(&meloet_songfile::encode(song)).unwrap();
                 assert_eq!(back.doc, song.doc, "{ctx}: saved and opened");
                 assert_eq!(back.session.play_target, song.session.play_target, "{ctx}");
             }

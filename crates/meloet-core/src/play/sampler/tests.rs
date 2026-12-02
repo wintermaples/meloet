@@ -435,7 +435,7 @@ fn a_file_brought_in_becomes_a_sound_and_goes_into_the_audio_table() {
     assert_eq!(s.audio.file, "キック.wav");
     assert_eq!(s.frames, 60 * u64::from(RATE));
     assert!(
-        crate::songfile::used_audio(doc)
+        meloet_songfile::used_audio(doc)
             .iter()
             .any(|a| a.id == s.audio.id)
     );

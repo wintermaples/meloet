@@ -171,8 +171,12 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     core.send(Command::SaveSong);
     let state = state_when(&core, "saved", |s| s.song.file == SongFile::Saved);
     let path = root.join("songs").join(&state.song.name);
-    let path = path.join(format!("{}.{}", state.song.name, songfile::EXTENSION));
-    let saved = songfile::read(&path).expect("the song reads");
+    let path = path.join(format!(
+        "{}.{}",
+        state.song.name,
+        meloet_songfile::EXTENSION
+    ));
+    let saved = meloet_songfile::read(&path).expect("the song reads");
     let level = |song: &Song| match &song.doc.tracks[1].instrument {
         InstrumentRef::Plugin(p) => p.state.to_vec(),
         other => panic!("{other:?}"),
@@ -422,8 +426,12 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
     core.send(Command::SaveSong);
     let state = state_when(&core, "saved", |s| s.song.file == SongFile::Saved);
     let path = root.join("songs").join(&state.song.name);
-    let path = path.join(format!("{}.{}", state.song.name, songfile::EXTENSION));
-    let saved = songfile::read(&path).expect("the song reads");
+    let path = path.join(format!(
+        "{}.{}",
+        state.song.name,
+        meloet_songfile::EXTENSION
+    ));
+    let saved = meloet_songfile::read(&path).expect("the song reads");
     let InstrumentRef::Plugin(in_file) = &saved.doc.tracks[1].instrument else {
         panic!("no plugin in the file");
     };

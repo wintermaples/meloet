@@ -2,6 +2,7 @@
 //! Surge XT, which names none. They come with the load (`LoadedPlugin::key_names`) and, when
 //! they change, by themselves (`Notice::KeyNames`). Ignored by default; a test whose plugin is
 //! not installed says so and passes. No window is opened.
+#![cfg(target_os = "linux")]
 
 mod common;
 

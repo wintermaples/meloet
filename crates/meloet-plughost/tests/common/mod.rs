@@ -4,8 +4,6 @@
 
 pub mod x11;
 
-use std::os::fd::AsFd;
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Child, ExitStatus};
 use std::sync::Arc;
@@ -13,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, Geometry, Mapping, ToPlugin};
+use meloet_plugin::launch::Channel;
 use meloet_plugin::wire::{
     FromHost, LoadedPlugin, Notice, OutputSettings, Reply, Request, ToHost, WIRE_VERSION,
     read_frame, write_frame,
@@ -103,7 +102,7 @@ impl Drop for Killed {
 
 pub struct Host {
     pub child: Killed,
-    pub control: UnixStream,
+    pub control: Channel,
     pub map: Arc<Mapping>,
     /// What the host said without being asked, in the order it came.
     pub notices: Vec<Notice>,
@@ -124,10 +123,9 @@ impl Host {
     /// As `start_with`; `offline`: a host process for an export.
     pub fn start_as(geometry: Geometry, env: &[(&str, &str)], offline: bool) -> Host {
         let map = Arc::new(Mapping::create(geometry).unwrap());
-        let (ours, theirs) = UnixStream::pair().unwrap();
+        let (ours, theirs) = Channel::pair().unwrap();
         let mut command =
-            launch::host_command(Path::new(exe()), theirs.as_fd(), map.fd(), None, offline)
-                .unwrap();
+            launch::host_command(Path::new(exe()), &theirs, &map, None, offline).unwrap();
         command.env_remove(FAKE);
         for (name, value) in env {
             command.env(name, value);
@@ -243,7 +241,7 @@ impl Host {
             }
             seen = self.notices.len();
             let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() || !launch::wait_readable(self.control.as_fd(), left) {
+            if left.is_zero() || !launch::wait_readable(&self.control, left) {
                 return None;
             }
             match read_frame::<FromHost>(&mut self.control).unwrap() {

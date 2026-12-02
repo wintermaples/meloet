@@ -14,12 +14,11 @@
 
 #[cfg(any(test, feature = "dev-hooks"))]
 pub mod fake;
-pub mod lv2;
 pub mod outputs;
 pub mod vst3;
 
-/// What plugins asked the main thread to watch and to call. Only VST3 has such a thing.
-pub use vst3::runloop;
+/// LV2 is read on Linux only; elsewhere it answers that it is not supported.
+pub use crate::os::lv2;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering::SeqCst};

@@ -28,8 +28,8 @@ use vst3::Steinberg::{
 };
 use vst3::{Class, ComRef, ComWrapper, Interface};
 
-use super::runloop;
 use crate::formats::Said;
+use crate::os::runloop;
 
 pub fn write_string128(to: &mut String128, text: &str) {
     let mut end = 0;

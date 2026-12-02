@@ -1,6 +1,7 @@
 //! The real `meloet-plughost` binary with real plugins of this PC (Surge XT, LSP, Zam,
 //! Dragonfly). Ignored by default: `scripts/check-all.sh --devices` runs them. A test whose
 //! plugin is not installed says so and passes. No window is opened.
+#![cfg(target_os = "linux")]
 
 mod common;
 

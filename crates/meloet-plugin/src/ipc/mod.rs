@@ -67,8 +67,10 @@
 mod ends;
 mod ring;
 
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 use std::sync::atomic::{AtomicU32, Ordering::Acquire, Ordering::Relaxed};
+
+use crate::launch::Handle;
+use crate::os::shm::{self, Memory};
 
 pub use ends::{Bell, Block, EngineEnd, HANG_MS, PluginEnd};
 pub use ring::{RAW_EVENT_LEN, RawEvent};
@@ -214,7 +216,7 @@ const _: () = assert!(std::mem::size_of::<SlotWords>() == SLOT_WORDS_LEN);
 pub struct Mapping {
     ptr: *mut u8,
     len: usize,
-    fd: OwnedFd,
+    memory: Memory,
     /// This process's own copy. Never read back from the shared memory after `attach`.
     geometry: Geometry,
 }
@@ -224,39 +226,14 @@ pub struct Mapping {
 unsafe impl Send for Mapping {}
 unsafe impl Sync for Mapping {}
 
-fn os_error() -> IpcError {
-    IpcError::Os(std::io::Error::last_os_error())
-}
-
 impl Mapping {
     /// Makes the memfd, sealed against shrinking and growing, maps it and writes the header.
     /// Every page is touched here, so the audio thread never meets a page for the first time.
     pub fn create(geometry: Geometry) -> Result<Mapping, IpcError> {
         geometry.validate()?;
         let len = geometry.total_len();
-        // SAFETY: a valid C string and flags; the result is checked.
-        let raw = unsafe {
-            libc::memfd_create(
-                c"meloet-plughost".as_ptr(),
-                libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
-            )
-        };
-        if raw < 0 {
-            return Err(os_error());
-        }
-        // SAFETY: `raw` is a new descriptor nobody else owns.
-        let fd = unsafe { OwnedFd::from_raw_fd(raw) };
-        // SAFETY: plain calls on a descriptor this function owns.
-        unsafe {
-            if libc::ftruncate(raw, len as libc::off_t) != 0 {
-                return Err(os_error());
-            }
-            let seals = libc::F_SEAL_SHRINK | libc::F_SEAL_GROW | libc::F_SEAL_SEAL;
-            if libc::fcntl(raw, libc::F_ADD_SEALS, seals) != 0 {
-                return Err(os_error());
-            }
-        }
-        let mapping = Mapping::map(fd, len, geometry)?;
+        let memory = Memory::create(len)?;
+        let mapping = Mapping::map(memory, len, geometry)?;
         let header = mapping.header();
         header.version.store(IPC_VERSION, Relaxed);
         header.max_frames.store(geometry.max_frames, Relaxed);
@@ -277,22 +254,13 @@ impl Mapping {
 
     /// Maps a memfd made by [`Mapping::create`] in another process, and reads the geometry
     /// from its header. Refuses anything whose header and size do not agree.
-    pub fn attach(fd: OwnedFd) -> Result<Mapping, IpcError> {
-        // SAFETY: `stat` is written by fstat before it is read.
-        let len = unsafe {
-            let mut stat: libc::stat = std::mem::zeroed();
-            if libc::fstat(fd.as_raw_fd(), &mut stat) != 0 {
-                return Err(os_error());
-            }
-            stat.st_size as usize
-        };
+    pub fn attach(memory: Handle) -> Result<Mapping, IpcError> {
+        let memory = Memory::from_handle(memory.0);
+        let len = memory.len()?;
         if len < HEADER_LEN {
             return Err(IpcError::Header("too small"));
         }
-        // SAFETY: a plain call on a live descriptor.
-        let seals = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GET_SEALS) };
-        if seals < 0 || seals & libc::F_SEAL_SHRINK == 0 {
-            // Memory that can shrink under the mapping would end this process with SIGBUS.
+        if !memory.sealed() {
             return Err(IpcError::Header("not sealed"));
         }
         let unknown = Geometry {
@@ -302,7 +270,7 @@ impl Mapping {
             to_plugin_events: 0,
             from_plugin_events: 0,
         };
-        let mut mapping = Mapping::map(fd, len, unknown)?;
+        let mut mapping = Mapping::map(memory, len, unknown)?;
         let header = mapping.header();
         if header.magic.load(Relaxed) != MAGIC {
             return Err(IpcError::Header("magic"));
@@ -325,28 +293,12 @@ impl Mapping {
         Ok(mapping)
     }
 
-    fn map(fd: OwnedFd, len: usize, geometry: Geometry) -> Result<Mapping, IpcError> {
-        // SAFETY: a new shared mapping of `len` bytes of a descriptor this function owns.
-        let ptr = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_SHARED | libc::MAP_POPULATE,
-                fd.as_raw_fd(),
-                0,
-            )
-        };
-        if ptr == libc::MAP_FAILED {
-            return Err(os_error());
-        }
-        // Best effort: without the right to lock memory the pages are only populated.
-        // SAFETY: the range is the mapping just made.
-        unsafe { libc::mlock(ptr, len) };
+    fn map(memory: Memory, len: usize, geometry: Geometry) -> Result<Mapping, IpcError> {
+        let ptr = memory.map(len)?;
         Ok(Mapping {
-            ptr: ptr.cast(),
+            ptr,
             len,
-            fd,
+            memory,
             geometry,
         })
     }
@@ -366,9 +318,9 @@ impl Mapping {
         self.header().stopped.load(Relaxed) != 0
     }
 
-    /// The memfd, to hand to the host process.
-    pub fn fd(&self) -> BorrowedFd<'_> {
-        self.fd.as_fd()
+    /// A copy of the memfd for the host process's standard output (`crate::launch`).
+    pub(crate) fn hand(&self) -> std::io::Result<std::process::Stdio> {
+        self.memory.hand()
     }
 
     pub fn len(&self) -> usize {
@@ -420,7 +372,7 @@ impl Mapping {
 impl Drop for Mapping {
     fn drop(&mut self) {
         // SAFETY: the range was mapped by `map` and nothing refers to it any more.
-        unsafe { libc::munmap(self.ptr.cast(), self.len) };
+        unsafe { shm::unmap(self.ptr, self.len) };
     }
 }
 
@@ -633,98 +585,6 @@ mod tests {
     }
 
     #[test]
-    fn attach_reads_the_geometry_from_the_header() {
-        let made = Mapping::create(geometry()).unwrap();
-        assert_eq!(made.len(), geometry().total_len());
-        let other = Mapping::attach(made.fd().try_clone_to_owned().unwrap()).unwrap();
-        assert_eq!(other.geometry(), geometry());
-        assert_eq!(other.len(), made.len());
-        // The same memory: a word written through one is seen through the other.
-        made.header().bell.store(41, Relaxed);
-        assert_eq!(other.header().bell.load(Relaxed), 41);
-        assert!(matches!(made.slot_base(3), Err(IpcError::NoSuchSlot(3))));
-        assert_eq!(
-            made.slot_base(2).unwrap(),
-            64 + 2 * geometry().slot_stride()
-        );
-    }
-
-    #[test]
-    fn the_memfd_cannot_be_shrunk_or_grown() {
-        let made = Mapping::create(geometry()).unwrap();
-        let fd = made.fd().as_raw_fd();
-        // SAFETY: plain calls on a live descriptor.
-        unsafe {
-            assert_ne!(libc::ftruncate(fd, 64), 0);
-            assert_ne!(libc::ftruncate(fd, made.len() as libc::off_t * 2), 0);
-            assert_ne!(libc::fcntl(fd, libc::F_ADD_SEALS, libc::F_SEAL_WRITE), 0);
-        }
-    }
-
-    fn memfd(len: usize, sealed: bool) -> OwnedFd {
-        // SAFETY: as in `Mapping::create`.
-        unsafe {
-            let raw = libc::memfd_create(
-                c"meloet-test".as_ptr(),
-                libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
-            );
-            assert!(raw >= 0);
-            assert_eq!(libc::ftruncate(raw, len as libc::off_t), 0);
-            if sealed {
-                assert_eq!(
-                    libc::fcntl(
-                        raw,
-                        libc::F_ADD_SEALS,
-                        libc::F_SEAL_SHRINK | libc::F_SEAL_GROW
-                    ),
-                    0
-                );
-            }
-            OwnedFd::from_raw_fd(raw)
-        }
-    }
-
-    #[test]
-    fn attach_refuses_memory_that_is_not_a_mapping() {
-        let refused = |fd: OwnedFd| match Mapping::attach(fd) {
-            Err(IpcError::Header(what)) => what,
-            Err(other) => panic!("{other}"),
-            Ok(_) => panic!("attached"),
-        };
-        assert_eq!(refused(memfd(16, true)), "too small");
-        assert_eq!(refused(memfd(4096, false)), "not sealed");
-        assert_eq!(refused(memfd(4096, true)), "magic");
-
-        // A header that names more memory than there is.
-        let made = Mapping::create(geometry()).unwrap();
-        let short = memfd(made.len() - 64, true);
-        // SAFETY: both ranges are valid for `HEADER_LEN` bytes and do not overlap.
-        unsafe {
-            let to = libc::mmap(
-                std::ptr::null_mut(),
-                HEADER_LEN,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_SHARED,
-                short.as_raw_fd(),
-                0,
-            );
-            assert_ne!(to, libc::MAP_FAILED);
-            std::ptr::copy_nonoverlapping(made.ptr, to.cast::<u8>(), HEADER_LEN);
-            libc::munmap(to, HEADER_LEN);
-        }
-        assert_eq!(refused(short), "size");
-
-        made.header().version.store(IPC_VERSION + 1, Relaxed);
-        assert_eq!(refused(made.fd().try_clone_to_owned().unwrap()), "version");
-        made.header().version.store(IPC_VERSION, Relaxed);
-        made.header().slots.store(5000, Relaxed);
-        assert!(matches!(
-            Mapping::attach(made.fd().try_clone_to_owned().unwrap()),
-            Err(IpcError::Geometry("slots"))
-        ));
-    }
-
-    #[test]
     fn events_round_trip() {
         for event in [
             ToPlugin::Midi {
@@ -791,5 +651,60 @@ mod tests {
         );
         assert_eq!(FromPlugin::decode(raw(0, KIND_MIDI, 1, 0.0)), None);
         assert_eq!(FromPlugin::decode(raw(0, 0, 0, 0.0)), None);
+    }
+}
+
+/// What needs memory shared the way only Linux shares it here.
+#[cfg(all(test, target_os = "linux"))]
+mod shared_tests {
+    use super::tests::geometry;
+    use super::*;
+    use crate::os::shm::test_memory;
+
+    #[test]
+    fn attach_reads_the_geometry_from_the_header() {
+        let made = Mapping::create(geometry()).unwrap();
+        assert_eq!(made.len(), geometry().total_len());
+        let other = Mapping::attach(made.memory.handle()).unwrap();
+        assert_eq!(other.geometry(), geometry());
+        assert_eq!(other.len(), made.len());
+        // The same memory: a word written through one is seen through the other.
+        made.header().bell.store(41, Relaxed);
+        assert_eq!(other.header().bell.load(Relaxed), 41);
+        assert!(matches!(made.slot_base(3), Err(IpcError::NoSuchSlot(3))));
+        assert_eq!(
+            made.slot_base(2).unwrap(),
+            64 + 2 * geometry().slot_stride()
+        );
+    }
+
+    #[test]
+    fn attach_refuses_memory_that_is_not_a_mapping() {
+        let refused = |memory: Handle| match Mapping::attach(memory) {
+            Err(IpcError::Header(what)) => what,
+            Err(other) => panic!("{other}"),
+            Ok(_) => panic!("attached"),
+        };
+        assert_eq!(refused(test_memory::memfd(16, true)), "too small");
+        assert_eq!(refused(test_memory::memfd(4096, false)), "not sealed");
+        assert_eq!(refused(test_memory::memfd(4096, true)), "magic");
+
+        // A header that names more memory than there is.
+        let made = Mapping::create(geometry()).unwrap();
+        let short = test_memory::memfd(made.len() - 64, true);
+        // SAFETY: the mapping is at least `HEADER_LEN` long.
+        test_memory::write(&short, unsafe {
+            std::slice::from_raw_parts(made.ptr, HEADER_LEN)
+        });
+        assert_eq!(refused(short), "size");
+
+        made.header().version.store(IPC_VERSION + 1, Relaxed);
+        assert_eq!(refused(made.memory.handle()), "version");
+        made.header().version.store(IPC_VERSION, Relaxed);
+        made.header().slots.store(5000, Relaxed);
+        assert!(matches!(
+            Mapping::attach(made.memory.handle()),
+            Err(IpcError::Geometry("slots"))
+        ));
     }
 }

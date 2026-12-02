@@ -1,5 +1,6 @@
 //! Blocks going round with the plugin's end in another process (a forked child that maps the
 //! same memory), and what the engine's end sees when that process dies.
+#![cfg(target_os = "linux")]
 
 use std::sync::Arc;
 

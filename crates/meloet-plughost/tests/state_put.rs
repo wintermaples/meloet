@@ -6,6 +6,7 @@
 //! cargo test -p meloet-plughost --features dev-hooks --test state_put -- --ignored \
 //!     --nocapture --test-threads=1
 //! ```
+#![cfg(target_os = "linux")]
 
 mod common;
 

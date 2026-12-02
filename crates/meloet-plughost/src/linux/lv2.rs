@@ -44,8 +44,8 @@ use meloet_plugin::ipc::{FromPlugin, MAX_LATENCY_FRAMES, ToPlugin, Transport};
 use meloet_plugin::wire::{KeyName, LoadedPlugin, ParamInfo, ParamNow, ParamShape, PresetInfo};
 use meloet_plugin::{EditorKind, Lv2Ports, PluginInfo, PluginKey, PluginKind, PluginRole};
 
-use super::outputs::{Outputs, Ports, SetShape, Side};
-use super::{
+use crate::formats::outputs::{Outputs, Ports, SetShape, Side};
+use crate::formats::{
     Activation, Candidate, Controller, GATE_WAIT, Gate, Loaded, Opened, ProcessBlock, Processor,
     Read, Said, leading_number,
 };
@@ -987,7 +987,7 @@ pub fn probe(bundle: &Path, id: &str) -> Result<PluginInfo, String> {
     info.audio_outputs = processor.channels_out();
     let silence = [0.0f32; 256];
     let (mut left, mut right) = ([0.0f32; 256], [0.0f32; 256]);
-    let mut sink = super::EventSink::with_capacity(16);
+    let mut sink = crate::formats::EventSink::with_capacity(16);
     processor.process(&mut ProcessBlock {
         inputs: [&silence, &silence],
         outputs: [&mut left, &mut right],
@@ -1673,7 +1673,7 @@ impl Lv2Processor {
     }
 
     /// One property the plugin says the value of.
-    fn heard(shared: &Shared, urid: u32, plain: f64, sink: &mut super::EventSink) {
+    fn heard(shared: &Shared, urid: u32, plain: f64, sink: &mut crate::formats::EventSink) {
         if let Some(&at) = shared.by_urid.get(&urid) {
             let param = &shared.params[at];
             let normal = param.normal(plain);
@@ -1686,7 +1686,7 @@ impl Lv2Processor {
     }
 
     /// Reads the `patch:Set` and `patch:Put` messages the plugin wrote in this block.
-    fn hear(&self, sink: &mut super::EventSink) {
+    fn hear(&self, sink: &mut crate::formats::EventSink) {
         let urids = &self.urids;
         for sequence in &self.atom_out {
             for event in sequence.iter() {
@@ -2031,7 +2031,7 @@ impl Link {
         self.shared.set_value(at, normal);
         self.shown[at].set(normal.to_bits());
         let id = self.shared.params[at].id;
-        (self.said.borrow_mut()).push(Said::ParamChanged(id, normal, super::now_us()));
+        (self.said.borrow_mut()).push(Said::ParamChanged(id, normal, crate::formats::now_us()));
     }
 
     /// The window wrote one atom to a port. A `patch:Set` of a parameter is a parameter
@@ -2126,7 +2126,7 @@ unsafe extern "C" fn ui_touch(handle: *mut c_void, port: u32, grabbed: bool) {
     if let Some((_, param)) = link.port_param(port)
         && !param.hidden
     {
-        let at = super::now_us();
+        let at = crate::formats::now_us();
         link.said.borrow_mut().push(if grabbed {
             Said::ParamBegin(param.id, at)
         } else {
@@ -2227,7 +2227,7 @@ impl Controller for Lv2Controller {
                     shape: param.shape,
                     labels: param.labels(),
                     automatable: param.automatable,
-                    midi_cc: super::named_midi_cc(&param.name),
+                    midi_cc: crate::formats::named_midi_cc(&param.name),
                     value: now.value,
                     text: now.text,
                 }

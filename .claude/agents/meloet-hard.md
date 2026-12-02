@@ -42,7 +42,7 @@ When you think "I'm stuck", even a little — a design you are not sure of, a te
 ```bash
 claude -p --model claude-fable-5-2 --effort medium \
   --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" \
-  "<your question>"
+  -- "<your question>"
 ```
 
 - Run it from the root of your worktree so Fable can read the code.

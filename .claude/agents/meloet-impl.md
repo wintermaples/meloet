@@ -43,7 +43,7 @@ You cannot start helpers yourself, but you can ask Fable (a stronger model) thro
 ```bash
 claude -p --model claude-fable-5-2 --effort medium \
   --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" \
-  "<your question>"
+  -- "<your question>"
 ```
 
 - Run it from the root of your worktree so Fable can read the code.

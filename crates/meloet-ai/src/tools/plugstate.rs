@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use meloet_core::ai::{AiAnswer, AiAsk, AiDone, AiPutEnd, AiSong, AiState};
 use meloet_model::{PluginPlace, PluginRef, StripId};
+use meloet_songfile::base64;
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -417,7 +418,7 @@ impl Tools {
                 if text.len() > MAX_STATE.div_ceil(3) * 4 + MAX_STATE / 32 {
                     return Ok(failed(too_large()));
                 }
-                let decoded = check!(off_thread(move || base64::decode(&text)).await);
+                let decoded = check!(off_thread(move || base64::decode_loose(&text)).await);
                 check!(decoded.ok_or_else(|| failed("`base64` is not base64 text")))
             }
             (None, Some(file)) => check!(check!(off_thread(move || read_state_file(&file)).await)),
@@ -528,83 +529,5 @@ impl Tools {
             format!("Done: set the plugin's state from the text.\n{value}"),
             value,
         ))
-    }
-}
-
-/// Base64 with the usual alphabet and padding, as the song file keeps plugin states.
-mod base64 {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub fn encode(bytes: &[u8]) -> String {
-        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-        for chunk in bytes.chunks(3) {
-            let n = (chunk.iter().enumerate())
-                .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
-            for i in 0..4 {
-                if i <= chunk.len() {
-                    out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
-                } else {
-                    out.push('=');
-                }
-            }
-        }
-        out
-    }
-
-    fn six(c: u8) -> Option<u32> {
-        Some(match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        } as u32)
-    }
-
-    /// Line breaks and spaces are passed over. `None` for anything else that `encode` does
-    /// not write.
-    pub fn decode(text: &str) -> Option<Vec<u8>> {
-        let text: Vec<u8> = (text.bytes())
-            .filter(|c| !c.is_ascii_whitespace())
-            .collect();
-        if !text.len().is_multiple_of(4) {
-            return None;
-        }
-        let mut out = Vec::with_capacity(text.len() / 4 * 3);
-        let last = text.len().saturating_sub(4);
-        for (at, chunk) in text.chunks(4).enumerate() {
-            let pad = chunk.iter().rev().take_while(|c| **c == b'=').count();
-            if pad > 2 || (pad > 0 && at * 4 != last) {
-                return None;
-            }
-            let mut n = 0u32;
-            for c in &chunk[..4 - pad] {
-                n = n << 6 | six(*c)?;
-            }
-            n <<= 6 * pad as u32;
-            out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
-        }
-        Some(out)
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn it_goes_both_ways() {
-            for bytes in [&b""[..], b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar"] {
-                assert_eq!(decode(&encode(bytes)).as_deref(), Some(bytes));
-            }
-            assert_eq!(encode(b"foobar"), "Zm9vYmFy");
-            assert_eq!(encode(b"fo"), "Zm8=");
-            let all: Vec<u8> = (0..=255).collect();
-            assert_eq!(decode(&encode(&all)), Some(all));
-            assert_eq!(decode("Zm9v\nYmFy\n").as_deref(), Some(&b"foobar"[..]));
-            for bad in ["Zm9", "Zm=v", "Z===", "Zm9v!mFy", "Zg==Zg=="] {
-                assert_eq!(decode(bad), None, "{bad}");
-            }
-        }
     }
 }

@@ -2537,6 +2537,7 @@ dependencies = [
 name = "meloet-songfile"
 version = "0.7.0"
 dependencies = [
+ "base64 0.23.1",
  "meloet-model",
  "meloet-os",
  "serde",

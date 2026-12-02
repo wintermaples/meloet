@@ -13,6 +13,7 @@ dev-hooks = []
 test-help = []
 
 [dependencies]
+base64 = { workspace = true }
 meloet-model = { workspace = true }
 meloet-os = { workspace = true }
 serde = { workspace = true }

@@ -1213,54 +1213,34 @@ mod outside;
 mod sampler;
 mod sfz;
 
-/// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
+/// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON. The one
+/// place that names the `base64` crate.
 pub mod base64 {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    use base64::Engine as _;
+    use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STANDARD};
+
+    /// Like `STANDARD`, but the bits after the last byte need not be zero.
+    const LOOSE: GeneralPurpose = GeneralPurpose::new(
+        &base64::alphabet::STANDARD,
+        GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
+    );
 
     pub fn encode(bytes: &[u8]) -> String {
-        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-        for chunk in bytes.chunks(3) {
-            let n = chunk
-                .iter()
-                .enumerate()
-                .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
-            for i in 0..4 {
-                if i <= chunk.len() {
-                    out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
-                } else {
-                    out.push('=');
-                }
-            }
-        }
-        out
+        STANDARD.encode(bytes)
     }
 
     /// `None` for text that `encode` does not write.
     pub fn decode(text: &str) -> Option<Vec<u8>> {
-        let text = text.as_bytes();
-        if !text.len().is_multiple_of(4) {
-            return None;
-        }
-        let mut out = Vec::with_capacity(text.len() / 4 * 3);
-        let last = text.len().saturating_sub(4);
-        for (at, chunk) in text.chunks(4).enumerate() {
-            let pad = chunk.iter().rev().take_while(|c| **c == b'=').count();
-            if pad > 2 || (pad > 0 && at * 4 != last) {
-                return None;
-            }
-            let mut n = 0u32;
-            for c in &chunk[..4 - pad] {
-                let six = ALPHABET.iter().position(|a| a == c)? as u32;
-                n = n << 6 | six;
-            }
-            n <<= 6 * pad as u32;
-            // The bits that padding leaves over are zero in what `encode` writes.
-            if n & ((1 << (8 * pad)) - 1) != 0 {
-                return None;
-            }
-            out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
-        }
-        Some(out)
+        STANDARD.decode(text).ok()
+    }
+
+    /// For text written by others (plugin states from AI apps): spaces and line breaks are
+    /// passed over, and the bits after the last byte need not be zero.
+    pub fn decode_loose(text: &str) -> Option<Vec<u8>> {
+        let text: Vec<u8> = (text.bytes())
+            .filter(|c| !c.is_ascii_whitespace())
+            .collect();
+        LOOSE.decode(text).ok()
     }
 }
 

@@ -1444,6 +1444,61 @@ fn base64_is_the_usual_one() {
     }
 }
 
+/// What each decoder takes and what it turns away. `decode` reads song files and plugin
+/// favorites; `decode_loose` reads plugin states that AI apps send.
+#[test]
+fn base64_takes_and_turns_away_the_same_text_as_before() {
+    let f = Some(&b"f"[..]);
+    let foo = Some(&b"foo"[..]);
+    let foobar = Some(&b"foobar"[..]);
+    let none: Option<&[u8]> = None;
+    type Answer<'a> = Option<&'a [u8]>;
+    // (what the case is, the text, the answer of `decode`, the answer of `decode_loose`)
+    let cases: [(&str, &str, Answer, Answer); 24] = [
+        ("empty text", "", Some(b""), Some(b"")),
+        ("one byte with padding", "Zg==", f, f),
+        ("two bytes with padding", "Zm8=", Some(b"fo"), Some(b"fo")),
+        ("three bytes, no padding needed", "Zm9v", foo, foo),
+        (
+            "plus and slash",
+            "+//+",
+            Some(&[0xfb, 0xff, 0xfe]),
+            Some(&[0xfb, 0xff, 0xfe]),
+        ),
+        ("padding left out", "Zg", none, none),
+        ("one padding sign of two", "Zg=", none, none),
+        ("one sign only", "Z", none, none),
+        ("five signs", "Zm9vY", none, none),
+        ("three padding signs", "Z===", none, none),
+        ("only padding", "====", none, none),
+        ("padding in the middle", "Zg==Zg==", none, none),
+        ("a padding sign between letters", "Zm=v", none, none),
+        ("a sign outside the alphabet", "Zm9v!mFy", none, none),
+        ("URL-safe minus and underscore", "-_8=", none, none),
+        ("a letter that is not ASCII", "Zm9v\u{e9}A==", none, none),
+        ("a line break at the end", "Zm9v\n", none, foo),
+        ("a space inside", "Zm 9v", none, foo),
+        ("CR LF and tab", "Zm9v\r\nYmFy\t", none, foobar),
+        ("spaces between padding signs", "Zg = =", none, f),
+        ("a form feed", "Zm9v\x0c", none, foo),
+        ("a vertical tab", "Zm9v\x0b", none, none),
+        ("leftover bits after one byte", "Zh==", none, f),
+        ("leftover bits after two bytes", "Zm9=", none, Some(b"fo")),
+    ];
+    for (what, text, strict, loose) in cases {
+        assert_eq!(base64::decode(text).as_deref(), strict, "decode: {what}");
+        assert_eq!(
+            base64::decode_loose(text).as_deref(),
+            loose,
+            "decode_loose: {what}"
+        );
+    }
+    let every: Vec<u8> = (0..=255u8).cycle().take(70_001).collect();
+    let text = base64::encode(&every);
+    assert!(!text.contains(['\n', '\r', ' ']), "no line breaks");
+    assert_eq!(base64::decode_loose(&text), Some(every));
+}
+
 #[test]
 fn plugins_sf2_presets_and_bypassed_inserts_come_back() {
     let song = added_song();

@@ -1954,7 +1954,7 @@ impl Play {
         })
     }
 
-    /// `Command::HistoryJump`: row `index` becomes the last step done. Nothing when the row
+    /// `SongCommand::HistoryJump`: row `index` becomes the last step done. Nothing when the row
     /// is not the step `step` any more, or is the last step done already.
     pub fn history_jump(
         &mut self,

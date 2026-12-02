@@ -4,7 +4,8 @@ use std::sync::Arc;
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_model::{Insert, InsertId, InstrumentRef, Song, Track, TrackColor, TrackId};
 use meloet_protocol::{
-    Command, EffectsCommand, InsertRef, KeyChoice, MixerCommand, SelectedParams, StepName, StripRef,
+    Command, EffectsCommand, InsertRef, KeyChoice, MixerCommand, SelectedParams, SongCommand,
+    StepName, StripRef, TracksCommand, TransportCommand,
 };
 
 use crate::feed::EngineOp;
@@ -42,7 +43,7 @@ fn keyed_song(m: &mut Model) {
         }));
     }
     meloet_songfile::test_help::renumber_inserts(&mut song.doc);
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -117,10 +118,10 @@ fn choosing_what_to_hear_is_one_step_and_the_engine_hears_it_on_the_seats() {
     assert!(keys_told(&cmd(m, set_key(at(2, 0), Some(1)))).is_empty());
     assert_eq!(m.view().song.undo_count, before + 1);
 
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(key_of(m, 2, 0), None);
     assert_eq!(keys_told(&effects), [(1, 0, None)]);
-    let effects = cmd(m, Command::Redo);
+    let effects = cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(keys_told(&effects), [(1, 0, Some(0))]);
 }
 
@@ -165,7 +166,7 @@ fn deleting_the_track_heard_brings_the_own_sound_back_in_the_same_step() {
     cmd(m, set_key(at(2, 0), Some(1)));
     cmd(m, set_key(at(3, 1), Some(1)));
     let before = m.view().song.undo_count;
-    let effects = cmd(m, Command::DeleteTrack { track: 1 });
+    let effects = cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(m.view().song.undo_count, before + 1);
     assert_eq!((key_of(m, 2, 0), key_of(m, 3, 1)), (None, None));
     let told = keys_told(&effects);
@@ -173,7 +174,7 @@ fn deleting_the_track_heard_brings_the_own_sound_back_in_the_same_step() {
         told.contains(&(1, 0, None)) && told.contains(&(2, 1, None)),
         "{told:?}"
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((key_of(m, 2, 0), key_of(m, 3, 1)), (Some(1), Some(1)));
 }
 
@@ -206,8 +207,11 @@ fn a_track_solo_silences_is_heard_by_the_keys_and_a_muted_one_is_not() {
 fn nothing_changes_while_recording() {
     let m = &mut ready();
     keyed_song(m);
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let before = m.view().song.undo_count;
     cmd(m, set_key(at(2, 0), Some(1)));

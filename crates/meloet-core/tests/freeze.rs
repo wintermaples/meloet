@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
-use meloet_protocol::{AppState, Command, FreezeState, SongFile, StatusMessage, StepName};
+use meloet_protocol::{
+    AppState, Command, FreezeState, SongCommand, SongFile, StatusMessage, StepName, TracksCommand,
+};
 
 use plughost::{temp_dir, wait_for};
 
@@ -67,7 +69,7 @@ fn freeze_of(state: &AppState) -> FreezeState {
 fn open(core: &Core, pick: &Pick, song: &Path) -> AppState {
     *pick.lock().unwrap() = Some(song.to_owned());
     let serial = core.snapshot().state.song.serial;
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     state_when(core, "the song is open", |s| s.song.serial != serial)
 }
 
@@ -77,7 +79,10 @@ fn a_track_is_frozen_saved_opened_frozen_and_thawed_when_its_baked_file_is_gone(
     let work = root.join("state/work").join(AUDIO);
     let (core, pick) = start(&root);
     core.send(Command::CreateClip { track: 1, tick: 0 });
-    core.send(Command::SetFrozen { track: 1, on: true });
+    core.send(Command::Tracks(TracksCommand::SetFrozen {
+        track: 1,
+        on: true,
+    }));
     let state = state_when(&core, "the baked sound took over", |s| {
         freeze_of(s) == FreezeState::Frozen
     });
@@ -93,16 +98,16 @@ fn a_track_is_frozen_saved_opened_frozen_and_thawed_when_its_baked_file_is_gone(
     assert_eq!(state.song.tracks.len(), 1, "no track is added");
 
     // Thawed and frozen again: the same baked sound, nothing is rendered a second time.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     state_when(&core, "thawed", |s| freeze_of(s) == FreezeState::Off);
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     state_when(&core, "frozen again", |s| {
         freeze_of(s) == FreezeState::Frozen
     });
     assert_eq!(names(&work), baked);
 
     // A save puts the file into the song's folder; the song opens frozen, with no new file.
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     state_when(&core, "saved", |s| s.song.file == SongFile::Saved);
     assert!(names(&work).is_empty(), "moved out of the work place");
     let songs = root.join("songs");
@@ -112,7 +117,7 @@ fn a_track_is_frozen_saved_opened_frozen_and_thawed_when_its_baked_file_is_gone(
         .map(|n| folder.join(n))
         .expect("the song's file");
     assert_eq!(names(&folder.join(AUDIO)), baked);
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     state_when(&core, "a new song", |s| s.song.file != SongFile::Saved);
     let state = open(&core, &pick, &song);
     assert_eq!(freeze_of(&state), FreezeState::Frozen);
@@ -121,7 +126,7 @@ fn a_track_is_frozen_saved_opened_frozen_and_thawed_when_its_baked_file_is_gone(
     assert_eq!(freeze_of(&core.snapshot().state), FreezeState::Frozen);
 
     // Without its file the track opens thawed, and that is said.
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     state_when(&core, "a new song", |s| s.song.file != SongFile::Saved);
     std::fs::remove_file(folder.join(AUDIO).join(&baked[0])).unwrap();
     open(&core, &pick, &song);

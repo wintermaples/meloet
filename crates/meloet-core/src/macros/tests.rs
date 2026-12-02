@@ -5,7 +5,9 @@ use super::*;
 use crate::settings::temp_dir;
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::MixerCommand;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TracksCommand;
 
 const MASTER: StripRef = StripRef::Master;
 
@@ -160,7 +162,7 @@ fn with_nothing_selected_a_step_has_no_intent() {
         },
         Command::DuplicateClips { clips: vec![1] },
         Command::ClearComp { clip: 1 },
-        Command::DuplicateTrack { track: 1 },
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
         set_param(track(1), 0),
     ] {
         let Some(Act::Intent { on, intent }) = shape(&made) else {
@@ -203,9 +205,9 @@ fn intents_of_a_place_or_a_thing_of_one_song_are_no_steps_of_a_macro() {
             db: None,
             commit: true,
         }),
-        Command::MoveTrack { track: 1, to: 3 },
-        Command::Undo,
-        Command::RunMacro { name: "a".into() },
+        Command::Tracks(TracksCommand::MoveTrack { track: 1, to: 3 }),
+        Command::Song(SongCommand::Undo),
+        Command::Song(SongCommand::RunMacro { name: "a".into() }),
         Command::ShelfConfirm,
         Command::DeleteSelected,
     ];
@@ -222,7 +224,7 @@ fn intents_of_a_place_or_a_thing_of_one_song_are_no_steps_of_a_macro() {
         shape_add_effect(StripRef::Folder { id: 1 }, 0, comp()),
         None
     );
-    assert_eq!(shape_quantize(Command::Undo), None);
+    assert_eq!(shape_quantize(Command::Song(SongCommand::Undo)), None);
 }
 
 fn comp() -> EffectRef {

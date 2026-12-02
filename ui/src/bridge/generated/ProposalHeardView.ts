@@ -2,7 +2,7 @@
 import type { MixLevelView } from "./MixLevelView";
 
 /**
- * A proposal is being heard in place of the song. It ends with `Command::EndHearProposal`,
+ * A proposal is being heard in place of the song. It ends with `AiCommand::EndHearProposal`,
  * `Back`, `AcceptProposal`, `DropProposals` of it, another listen-only state, a new audio
  * stream, and when the song changes.
  */

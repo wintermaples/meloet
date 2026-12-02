@@ -2,7 +2,7 @@ use meloet_model::effects::{EffectKind as ModelEffect, delay, limiter, reverb};
 use meloet_model::{Bus, Gain, Insert, InsertId, Pan, Song, StripId, TrackId};
 use meloet_protocol::{
     Command, EffectKind, EffectsCommand, InsertRef, InstrumentKind, MixerCommand, SendBus,
-    ShelfMode, SongAnswer, StripRef, TransportState,
+    ShelfMode, SongAnswer, SongCommand, StripRef, TracksCommand, TransportCommand, TransportState,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -64,14 +64,14 @@ fn add(m: &mut Model, e: &mut FakeEngine, strip: StripRef, slot: u8, effect: Eff
 
 /// Opens `song` as if read from a file, leaving what is not saved behind.
 fn open(m: &mut Model, song: Song) -> Vec<Effect> {
-    let mut effects = cmd(m, Command::OpenSong);
+    let mut effects = cmd(m, Command::Song(SongCommand::OpenSong));
     if let Some(dialog) = m.view().workspace.song_dialog {
         effects.extend(cmd(
             m,
-            Command::AnswerSongDialog {
+            Command::Song(SongCommand::AnswerSongDialog {
                 dialog: dialog.id,
                 answer: SongAnswer::DontSave,
-            },
+            }),
         ));
     }
     let path = std::path::PathBuf::from("/nowhere/曲/曲.meloet");
@@ -171,7 +171,7 @@ fn a_drag_is_heard_at_every_move_and_only_on_its_strip() {
     go(m, e, send(None, true));
     assert_eq!(e.strip(m, S2).sends, meloet_model::NO_SENDS);
     go(m, e, pan(100, false));
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(e.strip(m, S2).pan, Pan::CENTER, "undo ends the preview too");
 }
 
@@ -227,7 +227,7 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
     );
     assert_eq!(e.strip(m, SA).gain, db(-3.0));
     for _ in 0..4 {
-        go(m, e, Command::Undo);
+        go(m, e, Command::Song(SongCommand::Undo));
     }
     assert_eq!(e.effects_made, made);
     assert_eq!(e.strip(m, SA).inserts[0].as_ref().unwrap().0, reverb.0);
@@ -270,9 +270,9 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
             insert: None
         }]
     );
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert!(e.strip(m, S1).inserts[2].is_some());
-    go(m, e, Command::Redo);
+    go(m, e, Command::Song(SongCommand::Redo));
     assert!(e.strip(m, S1).inserts[2].is_none());
     assert_eq!(e.effects_made, made + 6);
     assert_eq!(e.strip(m, SA).inserts[0].as_ref().unwrap().0, reverb.0);
@@ -287,15 +287,37 @@ fn moving_tracks_sends_nothing_and_a_deleted_track_comes_back_with_its_strip() {
     let eq = e.strip(m, S2).inserts[0].clone().unwrap();
     let made = e.effects_made;
 
-    assert!(go(m, e, Command::MoveTrack { track: 2, to: 0 }).is_empty());
-    assert!(go(m, e, Command::MoveTrack { track: 3, to: 1 }).is_empty());
-    go(m, e, Command::DeleteTrack { track: 1 });
+    assert!(
+        go(
+            m,
+            e,
+            Command::Tracks(TracksCommand::MoveTrack { track: 2, to: 0 })
+        )
+        .is_empty()
+    );
+    assert!(
+        go(
+            m,
+            e,
+            Command::Tracks(TracksCommand::MoveTrack { track: 3, to: 1 })
+        )
+        .is_empty()
+    );
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     assert_eq!(e.strip(m, S2).inserts[0], Some(eq.clone()), "others stay");
     assert_eq!(e.effects_made, made);
 
-    let ops = go(m, e, Command::DeleteTrack { track: 2 });
+    let ops = go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 2 }),
+    );
     assert!(ops.contains(&EngineOp::ClearSeat { seat: 1 }), "{ops:?}");
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     let back = e.strip(m, S2);
     assert_eq!(back.gain, db(-5.0));
     assert_eq!(back.inserts[0].as_ref().unwrap().1, eq.1);
@@ -307,12 +329,12 @@ fn a_fader_does_not_send_the_notes_again() {
     let (m, e) = &mut rig();
     e.take(&record_once(m, &[(60, 0.0, 100.0)], 400.0));
     e.check(m, "recorded");
-    e.take(&cmd(m, Command::PlayStop));
+    e.take(&cmd(m, Command::Transport(TransportCommand::PlayStop)));
     for command in [
         gain(T1, -3.0, true),
         Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::B }),
         Command::Effects(EffectsCommand::RemoveEffect { insert: at(A, 0) }),
-        Command::Undo,
+        Command::Song(SongCommand::Undo),
     ] {
         let ops = go(m, e, command);
         assert!(
@@ -402,8 +424,11 @@ fn another_song_sends_what_differs_and_keeps_the_effects_that_stay() {
 #[test]
 fn the_engine_hears_the_mixer_while_recording() {
     let (m, e) = &mut rig();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    e.take(&cmd(m, Command::Record));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    e.take(&cmd(m, Command::Transport(TransportCommand::Record)));
     e.take(&started(m));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     assert_eq!(go(m, e, gain(T1, -4.0, false)).len(), 1);
@@ -484,12 +509,18 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
         }]
     );
 
-    assert_eq!(go(m, e, Command::Undo).len(), 1);
-    assert_eq!(go(m, e, Command::Undo), [moved(2, 0)]);
-    assert_eq!(go(m, e, Command::Undo), [bypass(0, false)]);
+    assert_eq!(go(m, e, Command::Song(SongCommand::Undo)).len(), 1);
+    assert_eq!(go(m, e, Command::Song(SongCommand::Undo)), [moved(2, 0)]);
+    assert_eq!(
+        go(m, e, Command::Song(SongCommand::Undo)),
+        [bypass(0, false)]
+    );
     assert_eq!(e.strip(m, S1).inserts[0], Some(eq.clone()));
-    assert_eq!(go(m, e, Command::Redo), [bypass(0, true)]);
-    assert_eq!(go(m, e, Command::Redo), [moved(0, 2)]);
+    assert_eq!(
+        go(m, e, Command::Song(SongCommand::Redo)),
+        [bypass(0, true)]
+    );
+    assert_eq!(go(m, e, Command::Song(SongCommand::Redo)), [moved(0, 2)]);
     assert_eq!(e.effects_made, made, "nothing made, nothing put away");
 
     // Replaced: a new effect, heard; undo makes the old one anew, passed by as it was.
@@ -508,7 +539,7 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
         slot: 2,
         insert: Some(reverb)
     }));
-    let mut ops = go(m, e, Command::Undo);
+    let mut ops = go(m, e, Command::Song(SongCommand::Undo));
     // The EQ back in the slot the panel shows has its sound watched again.
     ops.retain(|op| !matches!(op, EngineOp::WatchSlot { .. }));
     assert_eq!(ops.len(), 2, "{ops:?}");

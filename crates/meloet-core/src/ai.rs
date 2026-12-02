@@ -19,7 +19,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     AutomationCommand, Command, EffectsCommand, ExportFormat, HistoryRow, LibraryView,
-    MixerCommand, RecordFormat, TimelineCommand,
+    MixerCommand, RecordFormat, TimelineCommand, TracksCommand, TransportCommand,
 };
 
 pub use crate::exporting::{OutputLevel as AiOutputLevel, PassLevels, capture_longest_s};
@@ -260,12 +260,12 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::Timeline(TimelineCommand::DeleteTimeline { .. })
             | C::Timeline(TimelineCommand::RenameMarker { .. })
             | C::Timeline(TimelineCommand::MoveMarker { .. })
-            | C::SetLoop { .. }
-            | C::ToggleLoop
-            | C::DeleteTrack { .. }
-            | C::RenameTrack { .. }
-            | C::MoveTrack { .. }
-            | C::AddVocalTrack
+            | C::Transport(TransportCommand::SetLoop { .. })
+            | C::Transport(TransportCommand::ToggleLoop)
+            | C::Tracks(TracksCommand::DeleteTrack { .. })
+            | C::Tracks(TracksCommand::RenameTrack { .. })
+            | C::Tracks(TracksCommand::MoveTrack { .. })
+            | C::Tracks(TracksCommand::AddVocalTrack)
             | C::MoveClips { copy: false, .. }
             | C::DuplicateClips { .. }
             | C::SplitClipAt { .. }
@@ -278,17 +278,17 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::Timeline(TimelineCommand::SetLyric { .. })
             | C::Timeline(TimelineCommand::MoveLyric { .. })
             | C::Timeline(TimelineCommand::PasteLyrics { .. })
-            | C::GroupTracks { .. }
-            | C::UngroupFolder { .. }
-            | C::PlaceTrack { .. }
-            | C::RenameFolder { .. }
-            | C::ToggleFolderMute { .. }
-            | C::ToggleFolderSolo { .. }
+            | C::Tracks(TracksCommand::GroupTracks { .. })
+            | C::Tracks(TracksCommand::UngroupFolder { .. })
+            | C::Tracks(TracksCommand::PlaceTrack { .. })
+            | C::Tracks(TracksCommand::RenameFolder { .. })
+            | C::Tracks(TracksCommand::ToggleFolderMute { .. })
+            | C::Tracks(TracksCommand::ToggleFolderSolo { .. })
             | C::Effects(EffectsCommand::SetKey { .. })
             | C::Mixer(MixerCommand::SetVoicePreset { .. })
             | C::Mixer(MixerCommand::SetVoiceStrength { commit: true, .. })
-            | C::TogglePunch
-            | C::SetPunchRange { .. }
+            | C::Transport(TransportCommand::TogglePunch)
+            | C::Transport(TransportCommand::SetPunchRange { .. })
             | C::FixPitch { .. }
             | C::SetPitchMethod { .. }
             | C::MakeHarmony { .. }
@@ -353,7 +353,8 @@ pub fn batchable(ask: &AiAsk) -> bool {
 pub(crate) fn screen_no_step(command: &Command) -> bool {
     matches!(
         command,
-        Command::Mixer(MixerCommand::ToggleSolo { .. }) | Command::ToggleLoop
+        Command::Mixer(MixerCommand::ToggleSolo { .. })
+            | Command::Transport(TransportCommand::ToggleLoop)
     )
 }
 

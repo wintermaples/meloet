@@ -14,7 +14,7 @@ use std::time::Duration;
 use meloet_core::{Core, CoreOptions};
 use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, monotonic_us};
-use meloet_protocol::{Command, TakeNotes, TimelineCommand, TransportState};
+use meloet_protocol::{Command, TakeNotes, TimelineCommand, TransportCommand, TransportState};
 use record_timing::{Reading, reading, wait_until};
 
 const BPM: f64 = 120.0;
@@ -91,12 +91,14 @@ fn overdub_over_a_loop_adds_each_pass_as_one_step() {
         s.keyboards.list.iter().any(|k| k.name == name)
     });
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: BPM }));
-    core.send(Command::SetCountIn { bars: 1 });
-    core.send(Command::SetLoop {
+    core.send(Command::Transport(TransportCommand::SetCountIn { bars: 1 }));
+    core.send(Command::Transport(TransportCommand::SetLoop {
         from_bar: 2,
         to_bar: 4,
-    });
-    core.send(Command::SetOverdub { on: true });
+    }));
+    core.send(Command::Transport(TransportCommand::SetOverdub {
+        on: true,
+    }));
     record_timing::wait_for(
         &core,
         "「重ねる」 is on",
@@ -121,7 +123,7 @@ fn overdub_over_a_loop_adds_each_pass_as_one_step() {
     ];
 
     let asked = monotonic_us() as f64;
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     let deadline = std::time::Instant::now() + Duration::from_secs(3);
     while !reading(&latest)
         .is_some_and(|r| r.sent_us > asked && r.transport.state == TransportState::CountIn)
@@ -148,7 +150,7 @@ fn overdub_over_a_loop_adds_each_pass_as_one_step() {
         after_pass.push((c, s.song.undo_count - steps));
     }
     at(&latest, lap_tick(3, 8 * Q));
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     record_timing::wait_for(&core, "the notes are in", Duration::from_secs(3), |s| {
         s.transport.state == TransportState::Stopped && s.transport.recording.is_none()
     });

@@ -4,7 +4,7 @@
 use meloet_model::effects::eq4;
 use meloet_protocol::{
     Band, Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, SelectedParams, ShelfMode,
-    StepName, StripRef,
+    SongCommand, StepName, StripRef,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -125,7 +125,7 @@ fn a_band_dragged_is_heard_and_is_one_step_when_let_go() {
     go(m, e, band(at(T1, 0), 8, 300.0, 6.0, 1.0, true));
     go(m, e, band(at(T1, 3), 1, 300.0, 6.0, 1.0, true));
     assert_eq!(m.view().history.total, steps + 1);
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(values(m), before);
 }
 

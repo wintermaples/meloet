@@ -9,7 +9,7 @@ pub const MONITOR_REVERB_MAX: u8 = 100;
 pub const MONITOR_BRIGHTNESS_MAX_DB: f32 = 6.0;
 
 /// 「リバーブ」 and 「明るさ」 of a vocal track (`TrackView::monitor_effects`,
-/// `Command::SetMonitorEffects`). Only what is heard through 「モニター」 gets them (the built-in
+/// `TracksCommand::SetMonitorEffects`). Only what is heard through 「モニター」 gets them (the built-in
 /// reverb laid on top of the voice, and a high shelf); the recording stays as it came in, and
 /// neither delays the voice. Kept per vocal track in the song; changing them is not a step.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -27,7 +27,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{Command, tests::sample_state};
+    use crate::{Command, TracksCommand, tests::sample_state};
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -40,14 +40,14 @@ mod tests {
     #[test]
     fn monitor_effects() {
         both_ways(
-            Command::SetMonitorEffects {
+            Command::Tracks(TracksCommand::SetMonitorEffects {
                 track: 6,
                 effects: MonitorEffects {
                     reverb: 30,
                     brightness_db: -1.5,
                 },
                 commit: false,
-            },
+            }),
             json!({"type": "setMonitorEffects", "track": 6,
                    "effects": {"reverb": 30, "brightnessDb": -1.5}, "commit": false}),
         );

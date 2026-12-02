@@ -10,8 +10,12 @@ use meloet_soundfiles::Samples;
 
 use super::*;
 use meloet_protocol::EffectsCommand;
+use meloet_protocol::KeysCommand;
 use meloet_protocol::MixerCommand;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 fn keyboard() -> Keyboard {
     Keyboard {
@@ -741,8 +745,8 @@ fn notes_of_takes_and_of_the_recording_are_asked_on_the_core_thread() {
     assert!(live.notes.is_empty());
     assert_eq!(core.take_notes(1), None);
     // Without a stream nothing plays or records.
-    core.send(Command::PlayStop);
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::PlayStop));
+    core.send(Command::Transport(TransportCommand::Record));
     let t = core.snapshot().state.transport;
     assert_eq!(t.state, meloet_protocol::TransportState::Stopped);
     assert!(t.recording.is_none());
@@ -757,10 +761,10 @@ fn the_fixed_velocity_is_saved_and_back_at_the_next_start() {
     };
     let core = Core::start(options.clone());
     assert_eq!(core.shared.fixed_velocity.load(Relaxed), 0);
-    core.send(Command::SetVelocityFixed {
+    core.send(Command::Keys(KeysCommand::SetVelocityFixed {
         on: true,
         value: 200,
-    });
+    }));
     let fixed = core.snapshot().state.keyboards.velocity_fixed;
     assert_eq!((fixed.on, fixed.value), (true, 127), "1..=127");
     assert_eq!(core.shared.fixed_velocity.load(Relaxed), 127);
@@ -774,10 +778,10 @@ fn the_fixed_velocity_is_saved_and_back_at_the_next_start() {
         127,
         "from the start"
     );
-    core.send(Command::SetVelocityFixed {
+    core.send(Command::Keys(KeysCommand::SetVelocityFixed {
         on: false,
         value: 0,
-    });
+    }));
     let fixed = core.snapshot().state.keyboards.velocity_fixed;
     assert_eq!((fixed.on, fixed.value), (false, 1));
     assert_eq!(core.shared.fixed_velocity.load(Relaxed), 0);
@@ -1179,10 +1183,10 @@ fn keys_sound_on_the_selected_track_and_on_what_the_shelf_auditions_without_a_st
     assert_eq!(rig.model.track_seats(), [Some(0), Some(1)]);
     assert_eq!(rig.sounding(), [1], "the new track is selected");
 
-    rig.send(Command::SelectTrack {
+    rig.send(Command::Tracks(TracksCommand::SelectTrack {
         track: 1,
         from_arm: false,
-    });
+    }));
     assert_eq!(rig.sounding(), [0]);
     // Trying another instrument on track 2: the keys go there, and come back.
     rig.send(Command::OpenShelf {
@@ -1196,12 +1200,12 @@ fn keys_sound_on_the_selected_track_and_on_what_the_shelf_auditions_without_a_st
     assert_eq!(rig.sounding(), [0]);
 
     // The selected track goes: the one left is played. With no track, nothing sounds.
-    rig.send(Command::DeleteTrack { track: 1 });
+    rig.send(Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(rig.model.track_seats(), [Some(1)]);
     assert_eq!(rig.sounding(), [1]);
-    rig.send(Command::DeleteTrack { track: 4 });
+    rig.send(Command::Tracks(TracksCommand::DeleteTrack { track: 4 }));
     assert_eq!(rig.sounding(), [] as [usize; 0]);
-    rig.send(Command::Undo);
+    rig.send(Command::Song(SongCommand::Undo));
     assert_eq!(rig.sounding(), [0], "back on the first free seat");
 
     // What the engine has is what the book says, for an engine made anew.
@@ -1216,7 +1220,7 @@ fn keys_sound_on_the_selected_track_and_on_what_the_shelf_auditions_without_a_st
 
     // The engine is lost with a stream: the next one is set up from the book.
     rig.audio.engine = None;
-    rig.send(Command::Undo);
+    rig.send(Command::Song(SongCommand::Undo));
     assert_eq!(rig.model.track_seats(), [Some(1), Some(0)]);
     let (engine, feed) = rig.audio.handle.rebuild();
     rig.audio.engine = Some(engine);
@@ -1226,10 +1230,10 @@ fn keys_sound_on_the_selected_track_and_on_what_the_shelf_auditions_without_a_st
         rig.audio.settle();
     }
     assert_eq!(rig.sounding(), [0], "track 2, still the selected one");
-    rig.send(Command::SelectTrack {
+    rig.send(Command::Tracks(TracksCommand::SelectTrack {
         track: 1,
         from_arm: false,
-    });
+    }));
     assert_eq!(
         rig.sounding(),
         [1],
@@ -1331,7 +1335,7 @@ fn the_real_engine_has_the_songs_mixer_without_a_stream_and_when_made_anew() {
     );
 
     // A deleted track leaves nothing in the book.
-    rig.send(Command::DeleteTrack { track: 1 });
+    rig.send(Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert!(
         !(rig.audio.mix.ops().iter()).any(|op| matches!(
             op,
@@ -1471,7 +1475,7 @@ fn seats_are_silent_until_their_samples_are_read_and_samples_nothing_needs_are_l
     assert_eq!(rig.seats.sounding(), [1]);
     rig.send(Command::ToggleBand { band: Band::Shelf });
     assert_eq!(rig.in_memory(), [B::GrandPiano, B::Organ]);
-    rig.send(Command::Undo);
+    rig.send(Command::Song(SongCommand::Undo));
     assert_eq!(rig.in_memory(), [B::GrandPiano]);
     assert_eq!(rig.seats.sounding(), [0]);
 
@@ -1484,7 +1488,7 @@ fn seats_are_silent_until_their_samples_are_read_and_samples_nothing_needs_are_l
         3,
         "the library, the seat and here"
     );
-    rig.send(Command::DeleteTrack { track: 1 });
+    rig.send(Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(rig.in_memory(), [] as [B; 0]);
     assert_eq!(
         Arc::strong_count(&piano),

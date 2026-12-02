@@ -84,7 +84,7 @@ fn a_marker_at_a_place_or_at_the_play_line() {
 #[test]
 fn overdub_is_a_command_and_a_field_of_the_transport() {
     both_ways(
-        Command::SetOverdub { on: true },
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
         json!({"type": "setOverdub", "on": true}),
     );
     let transport = TransportView {

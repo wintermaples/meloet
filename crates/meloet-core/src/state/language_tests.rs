@@ -5,6 +5,8 @@ use meloet_protocol::Language;
 
 use super::tests::playing;
 use super::*;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TransportCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -64,14 +66,14 @@ fn choosing_is_kept_in_the_settings_and_names_what_is_made_from_then_on() {
     );
 
     // No sound pack here: the first track is the sine wave, under its group's name.
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert_eq!(names(&m), ("My first song".into(), "Synth".into()));
 }
 
 #[test]
 fn it_cannot_be_changed_while_counting_in_or_recording() {
     let mut m = playing();
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
     let command = Command::SetLanguage {
         language: Language::En,

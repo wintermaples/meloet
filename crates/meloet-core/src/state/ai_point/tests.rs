@@ -1,6 +1,6 @@
 //! Through the rules: what a point keeps, that it is no step, and when it goes.
 
-use meloet_protocol::{AiPointView, Command, SelectMode, StatusMessage};
+use meloet_protocol::{AiCommand, AiPointView, Command, SelectMode, SongCommand, StatusMessage};
 
 use crate::ai::{AiAnswer, AiAsk};
 use crate::ai_point::AiPointed;
@@ -11,7 +11,7 @@ const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
 fn recorded() -> Model {
     let mut m = ready();
-    cmd(&mut m, Command::SetAiLink { on: true });
+    cmd(&mut m, Command::Ai(AiCommand::SetAiLink { on: true }));
     record_once(
         &mut m,
         &[
@@ -53,9 +53,9 @@ fn a_point_keeps_the_selection_the_play_line_and_the_note_and_is_no_step() {
 
     cmd(
         &mut m,
-        Command::PointForAi {
+        Command::Ai(AiCommand::PointForAi {
             note: "  ここを跳ねさせて  ".into(),
-        },
+        }),
     );
     assert_eq!(status(&m), Some(StatusMessage::PointedForAi));
     assert_eq!(
@@ -87,7 +87,7 @@ fn a_point_keeps_the_selection_the_play_line_and_the_note_and_is_no_step() {
 fn the_note_is_cut_at_its_longest() {
     let mut m = recorded();
     let long = "あ".repeat(meloet_protocol::AI_NOTE_MAX + 10);
-    cmd(&mut m, Command::PointForAi { note: long });
+    cmd(&mut m, Command::Ai(AiCommand::PointForAi { note: long }));
     let note = m.view().workspace.ai_point.expect("a point").note;
     assert_eq!(note.chars().count(), meloet_protocol::AI_NOTE_MAX);
 }
@@ -98,11 +98,11 @@ fn a_change_after_the_point_is_said_and_the_point_stays() {
     select_notes(&mut m, &[0]);
     cmd(
         &mut m,
-        Command::PointForAi {
+        Command::Ai(AiCommand::PointForAi {
             note: String::new(),
-        },
+        }),
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let p = pointed(&mut m).expect("still kept");
     assert!(p.changed_since);
     assert_eq!(p.notes.expect("notes").notes[0].key, 60);
@@ -111,10 +111,16 @@ fn a_change_after_the_point_is_said_and_the_point_stays() {
 #[test]
 fn a_new_point_takes_the_place_of_the_last_and_clear_takes_it_away() {
     let mut m = recorded();
-    cmd(&mut m, Command::PointForAi { note: "1".into() });
-    cmd(&mut m, Command::PointForAi { note: "2".into() });
+    cmd(
+        &mut m,
+        Command::Ai(AiCommand::PointForAi { note: "1".into() }),
+    );
+    cmd(
+        &mut m,
+        Command::Ai(AiCommand::PointForAi { note: "2".into() }),
+    );
     assert_eq!(pointed(&mut m).expect("a point").note, "2");
-    cmd(&mut m, Command::ClearAiPoint);
+    cmd(&mut m, Command::Ai(AiCommand::ClearAiPoint));
     assert_eq!(m.view().workspace.ai_point, None);
     assert_eq!(pointed(&mut m), None);
 }
@@ -123,8 +129,11 @@ fn a_new_point_takes_the_place_of_the_last_and_clear_takes_it_away() {
 fn another_song_takes_the_point_away() {
     // Nothing unsaved, so that opening asks nothing.
     let mut m = ready();
-    cmd(&mut m, Command::SetAiLink { on: true });
-    cmd(&mut m, Command::PointForAi { note: "x".into() });
+    cmd(&mut m, Command::Ai(AiCommand::SetAiLink { on: true }));
+    cmd(
+        &mut m,
+        Command::Ai(AiCommand::PointForAi { note: "x".into() }),
+    );
     assert!(m.view().workspace.ai_point.is_some());
     let song = m.play.song().clone();
     open_song(&mut m, song);
@@ -135,14 +144,20 @@ fn another_song_takes_the_point_away() {
 #[test]
 fn nothing_is_kept_while_the_link_is_off() {
     let mut m = recorded();
-    cmd(&mut m, Command::SetAiLink { on: false });
-    cmd(&mut m, Command::PointForAi { note: "x".into() });
+    cmd(&mut m, Command::Ai(AiCommand::SetAiLink { on: false }));
+    cmd(
+        &mut m,
+        Command::Ai(AiCommand::PointForAi { note: "x".into() }),
+    );
     assert_eq!(m.view().workspace.ai_point, None);
     assert_ne!(status(&m), Some(StatusMessage::PointedForAi));
 
-    cmd(&mut m, Command::SetAiLink { on: true });
-    cmd(&mut m, Command::PointForAi { note: "x".into() });
-    cmd(&mut m, Command::SetAiLink { on: false });
+    cmd(&mut m, Command::Ai(AiCommand::SetAiLink { on: true }));
+    cmd(
+        &mut m,
+        Command::Ai(AiCommand::PointForAi { note: "x".into() }),
+    );
+    cmd(&mut m, Command::Ai(AiCommand::SetAiLink { on: false }));
     assert_eq!(m.view().workspace.ai_point, None, "not shown while off");
 }
 

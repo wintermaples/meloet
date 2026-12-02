@@ -3,7 +3,7 @@ use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::notes::song_controls;
 use meloet_model::song::{CC_SUSTAIN, ControlPoint, ControlValue};
 use meloet_model::{Chord, ChordQuality, ClipId, Note};
-use meloet_protocol::{Command, PedalSpotKind, StepName, TimelineCommand};
+use meloet_protocol::{Command, PedalSpotKind, SongCommand, StepName, TimelineCommand};
 
 use super::super::tests::{cmd, ready};
 use crate::state::Model;
@@ -185,14 +185,14 @@ fn fixing_is_one_step_and_a_new_take() {
     assert_eq!(m.view().song.undo_count, 2);
     assert!(m.view().piano_roll.pedal.spots.is_empty());
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(pedal(&m, clip), after);
     assert_eq!(m.view().piano_roll.pedal.spots.len(), 1);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(pedal(&m, clip), before);
     assert_eq!(m.view().piano_roll.take, Some(take));
     assert_eq!(m.view().piano_roll.pedal.spots.len(), 2);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(pedal(&m, clip), after);
 }
 
@@ -210,6 +210,6 @@ fn the_list_follows_the_chord_lane() {
     );
     let spots = m.view().piano_roll.pedal.spots;
     assert_eq!(spots.iter().map(|s| s.at).collect::<Vec<_>>(), [2 * BAR]);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().piano_roll.pedal.spots.len(), 2);
 }

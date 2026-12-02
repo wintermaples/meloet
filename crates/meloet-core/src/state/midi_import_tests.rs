@@ -5,6 +5,8 @@ use meloet_protocol::{DropMode, Event, StepName, StepWhat};
 use meloet_smf::smf::{Smf, SmfNote, SmfTrack};
 
 use super::*;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TransportCommand;
 
 const BAR: u64 = 7_680;
 
@@ -54,7 +56,10 @@ fn read(m: &mut Model, origin: u64, file: Option<Box<Smf>>) -> Vec<Effect> {
 #[test]
 fn the_menu_opens_the_window_and_the_file_chosen_is_read_for_bar_1() {
     let mut m = Model::new(Settings::default());
-    assert_eq!(cmd(&mut m, Command::ImportMidi), [Effect::PickMidi]);
+    assert_eq!(
+        cmd(&mut m, Command::Song(SongCommand::ImportMidi)),
+        [Effect::PickMidi]
+    );
     assert!(m.handle(Input::MidiPicked(None)).is_empty());
     let path = PathBuf::from("/home/me/song.mid");
     assert_eq!(
@@ -84,7 +89,7 @@ fn a_file_like_the_song_goes_in_at_once_as_one_step() {
     assert_eq!(rows[0].name, StepName::ImportMidi);
     assert_eq!(rows[0].what, StepWhat::Notes { count: 3 });
     // One undo takes both tracks away.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks.len(), 1);
 }
 
@@ -99,26 +104,26 @@ fn another_tempo_is_asked_about_first() {
     // Another question's answer, or a file read meanwhile, does nothing.
     cmd(
         &mut m,
-        Command::AnswerMidiImport {
+        Command::Song(SongCommand::AnswerMidiImport {
             ask: ask.id + 1,
             take_timeline: true,
-        },
+        }),
     );
     read(&mut m, 0, Some(file(Some(96))));
     assert_eq!(m.view().song.tracks.len(), 1);
     cmd(
         &mut m,
-        Command::AnswerMidiImport {
+        Command::Song(SongCommand::AnswerMidiImport {
             ask: ask.id,
             take_timeline: true,
-        },
+        }),
     );
     let view = m.view();
     assert_eq!(view.workspace.midi_ask, None);
     assert_eq!(view.song.tracks.len(), 3);
     assert_eq!(m.history_rows(0, u32::MAX).len(), 1);
     assert_eq!(m.play.song().doc.timeline.tempo.bpm(), 120.0);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.play.song().doc.timeline.tempo.bpm(), 96.0);
 
     // Keeping the song's tempo.
@@ -126,10 +131,10 @@ fn another_tempo_is_asked_about_first() {
     let ask = m.view().workspace.midi_ask.expect("asked");
     cmd(
         &mut m,
-        Command::AnswerMidiImport {
+        Command::Song(SongCommand::AnswerMidiImport {
             ask: ask.id,
             take_timeline: false,
-        },
+        }),
     );
     assert_eq!(m.view().song.tracks.len(), 3);
     assert_eq!(m.play.song().doc.timeline.tempo.bpm(), 96.0);
@@ -143,7 +148,7 @@ fn esc_or_cancel_brings_nothing_in() {
     cmd(&mut m, Command::Back);
     assert_eq!(m.view().workspace.midi_ask, None);
     read(&mut m, 0, Some(file(None)));
-    cmd(&mut m, Command::CancelMidiImport);
+    cmd(&mut m, Command::Song(SongCommand::CancelMidiImport));
     assert_eq!(m.view().workspace.midi_ask, None);
     assert_eq!(m.view().song.tracks.len(), 1);
     assert_eq!(m.history_rows(0, u32::MAX).len(), 0);
@@ -274,9 +279,9 @@ fn audio_dropped_with_several_midi_files_still_goes_in() {
 #[test]
 fn nothing_while_recording() {
     let mut m = super::tests::playing();
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
-    assert!(cmd(&mut m, Command::ImportMidi).is_empty());
+    assert!(cmd(&mut m, Command::Song(SongCommand::ImportMidi)).is_empty());
     let tracks = m.view().song.tracks.len();
     read(&mut m, 0, Some(file(Some(96))));
     assert_eq!(m.view().song.tracks.len(), tracks);

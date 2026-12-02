@@ -2,6 +2,7 @@
 
 use super::super::tests::playing;
 use super::super::*;
+use meloet_protocol::TransportCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -116,16 +117,16 @@ fn the_page_of_the_release_opens_in_the_browser() {
 fn found_while_playing_it_waits_until_stopped_and_is_said_once() {
     let mut m = playing();
     m.handle(Input::ScreenUp);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(m.play.is_moving());
     m.handle(Input::NewVersion("0.4.0".into()));
     assert!(!said(&m), "not while playing");
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(!m.play.is_moving());
     assert!(said(&m), "said once stopped");
     // Playing again puts it away for this run.
-    cmd(&mut m, Command::PlayStop);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(!m.play.is_moving());
     assert!(!said(&m));
 }
@@ -134,7 +135,7 @@ fn found_while_playing_it_waits_until_stopped_and_is_said_once() {
 fn not_in_the_count_in() {
     let mut m = found();
     assert!(said(&m));
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
     assert!(!said(&m));
 }

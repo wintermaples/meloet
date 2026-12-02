@@ -3,7 +3,7 @@
 
 use meloet_core::ai::AiSong;
 use meloet_model::TempoMap;
-use meloet_protocol::Command;
+use meloet_protocol::{Command, TransportCommand};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -86,11 +86,20 @@ impl Tools {
         }
         if let Some((start, end)) = range.filter(|_| !same_range) {
             // The range turns the punch on.
-            check!(self.ask_screen(Command::SetPunchRange { start, end }).await);
+            check!(
+                self.ask_screen(Command::Transport(TransportCommand::SetPunchRange {
+                    start,
+                    end
+                }))
+                .await
+            );
         }
         let now = check!(self.read().await);
         if now.song.session.punch_on != a.on {
-            check!(self.ask_screen_when(Command::TogglePunch, a.on).await);
+            check!(
+                self.ask_screen_when(Command::Transport(TransportCommand::TogglePunch), a.on)
+                    .await
+            );
         }
         let after = check!(self.read().await);
         let value = json!({

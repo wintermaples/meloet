@@ -29,7 +29,8 @@ use std::time::{Duration, Instant};
 use meloet_core::{Core, CoreOptions};
 use meloet_model::TempoMap;
 use meloet_protocol::{
-    AppState, Command, LatencyMeasure, TimelineCommand, TrackKindView, TransportState,
+    AppState, Command, LatencyMeasure, TimelineCommand, TrackKindView, TracksCommand,
+    TransportCommand, TransportState,
 };
 use record_timing::{map_of, wait_for};
 
@@ -221,7 +222,7 @@ fn ready(config: &Path, state: &Path, quantum: u32) -> (Core, f32) {
         Some(quantum),
         "the stream runs at the fixed quantum"
     );
-    core.send(Command::AddVocalTrack);
+    core.send(Command::Tracks(TracksCommand::AddVocalTrack));
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open
             && (s.song.tracks.iter()).any(|t| {
@@ -402,22 +403,22 @@ fn record(root: &Path, quantum: u32, plan: &Plan, x_us: Option<i32>, tag: &str) 
         Shape::Map => set_changing_timeline(&core),
         Shape::Loop => {
             core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
-            core.send(Command::SetLoop {
+            core.send(Command::Transport(TransportCommand::SetLoop {
                 from_bar: 2,
                 to_bar: 4,
-            });
+            }));
             assert!(core.snapshot().state.song.loop_on);
         }
     }
     let view = core.snapshot().state;
     let map = map_of(&view.timeline);
 
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     wait_for(&core, "it rolls", Duration::from_secs(20), |s| {
         s.transport.state == TransportState::Recording && !s.transport.recording_vocals.is_empty()
     });
     std::thread::sleep(Duration::from_secs_f64(plan.seconds));
-    core.send(Command::PlayStop);
+    core.send(Command::Transport(TransportCommand::PlayStop));
     wait_for(
         &core,
         "the voice is in the song",
@@ -827,7 +828,7 @@ fn the_monitor_is_as_late_as_the_status_line_says() {
             .find(|t| matches!(t.kind, TrackKindView::Vocal { .. }))
             .map(|t| t.id)
             .unwrap();
-        core.send(Command::ToggleMonitor { track });
+        core.send(Command::Tracks(TracksCommand::ToggleMonitor { track }));
         let said = match core.snapshot().state.status.message {
             Some(meloet_protocol::StatusMessage::MonitorFirstOn { latency_ms }) => latency_ms,
             other => panic!("{other:?}"),

@@ -8,7 +8,7 @@ use meloet_model::freeze::baked_audio_id;
 use meloet_model::{AudioSource, Baked, Song, TrackId};
 use meloet_protocol::{
     Command, ExportCommand, ExportFormat, ExportRange, ExportRunView, FreezeState, RecordFormat,
-    ShelfMode, StandIn, StandInWhy, StepName,
+    ShelfMode, SongCommand, StandIn, StandInWhy, StepName, TracksCommand, TransportCommand,
 };
 
 use crate::audiofiles::keeper::{AudioNews, SourceState};
@@ -54,7 +54,10 @@ fn with_surge() -> (Model, TrackId) {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     let mode = ShelfMode::NewTrack;
     cmd(&mut m, Command::OpenShelf { mode });
     let select = Command::ShelfSelectSound {
@@ -92,7 +95,7 @@ fn as_packed(m: &Model, track: TrackId) -> Song {
 }
 
 fn open(m: &mut Model, song: Song) -> Vec<Effect> {
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲（箱詰め）/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -240,10 +243,10 @@ fn a_packed_sound_of_a_plugin_this_pc_has_is_kept_and_the_freeze_takes_it_as_it_
     let before = steps(&m);
     let effects = cmd(
         &mut m,
-        Command::SetFrozen {
+        Command::Tracks(TracksCommand::SetFrozen {
             track: surge.0,
             on: true,
-        },
+        }),
     );
     assert!(!asked_states(&effects), "{effects:?}");
     assert_eq!(steps(&m), before + 1);
@@ -292,7 +295,7 @@ fn without_its_plugin_a_track_sounds_from_the_packed_sound_until_its_notes_chang
         Some(StandIn::PluginMissing)
     );
     // Back: the packed sound stands in again.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(freeze_of(&m, 1).state, FreezeState::StandIn);
     assert_eq!(m.view().song.tracks[1].stand_in, None);
 }

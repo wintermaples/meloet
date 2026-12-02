@@ -7,8 +7,8 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, CompPiece, GuideChoice, RetakeLate, RetakeOff, TakeCell, TakeColumn, TakeHeard,
-    TakeTableState, TakeTableView, TickSpan, TransportState,
+    Command, CompPiece, GuideChoice, RetakeLate, RetakeOff, SongCommand, TakeCell, TakeColumn,
+    TakeHeard, TakeTableState, TakeTableView, TickSpan, TransportCommand, TransportState,
 };
 use meloet_stretch::PitchTrack;
 
@@ -482,8 +482,8 @@ fn a_cell_chosen_is_one_step_and_the_rows_stay_where_they_are() {
     // A seam put somewhere else by hand: more than one take sounds in the first row.
     choose(&mut m, &[(0, TAKES[0]), (Q, TAKES[1]), (CUT, TAKES[2])]);
     assert_eq!(table(&m).rows[0].chosen, None);
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(table(&m), before);
 }
 
@@ -550,7 +550,7 @@ fn the_cell_that_plays_already_is_heard_as_the_song_is() {
     let effects = hear(&mut m, 0, TAKES[0]);
     assert_eq!(told_comps(&effects), [vec![]]);
     // Stopped by hand: nothing more to tell.
-    let effects = cmd(&mut m, Command::PlayStop);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(told_comps(&effects), Vec::<Vec<(u64, usize)>>::new());
     assert_eq!(table(&m).heard, None);
 }
@@ -558,7 +558,7 @@ fn the_cell_that_plays_already_is_heard_as_the_song_is() {
 #[test]
 fn the_loop_is_off_while_a_cell_is_heard() {
     let mut m = open(true);
-    cmd(&mut m, Command::ToggleLoop);
+    cmd(&mut m, Command::Transport(TransportCommand::ToggleLoop));
     assert!(m.play().song().session.loop_on);
     let effects = hear(&mut m, CUT, TAKES[1]);
     let off = EngineOp::Loop {
@@ -567,7 +567,7 @@ fn the_loop_is_off_while_a_cell_is_heard() {
         on: false,
     };
     assert!(engine(&effects).contains(&off), "{effects:?}");
-    let effects = cmd(&mut m, Command::PlayStop);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let ops = engine(&effects);
     assert!(
         ops.iter()
@@ -586,7 +586,7 @@ fn what_is_heard_ends_when_the_song_stops_the_table_closes_or_the_line_is_moved(
     // Space: the song stops where it is and the engine has the song's clips again.
     let mut m = open(true);
     hear(&mut m, CUT, TAKES[1]);
-    let effects = cmd(&mut m, Command::PlayStop);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(told_comps(&effects), [vec![]]);
     assert_eq!(table(&m).heard, None);
 
@@ -607,7 +607,10 @@ fn what_is_heard_ends_when_the_song_stops_the_table_closes_or_the_line_is_moved(
     // The play line put somewhere by hand: the song plays on from there, as it is.
     cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
     hear(&mut m, CUT, TAKES[1]);
-    let effects = cmd(&mut m, Command::Locate { tick: 3 * BAR });
+    let effects = cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 3 * BAR }),
+    );
     assert_eq!(told_comps(&effects), [vec![]]);
     assert_eq!(table(&m).heard, None);
     assert_eq!(m.view().transport.state, TransportState::Playing);
@@ -658,7 +661,7 @@ fn a_cell_that_cannot_be_heard_does_nothing() {
     assert!(engine(&cmd(&mut m, other)).is_empty());
     assert_eq!(table(&m).heard, None);
     // Nothing while recording.
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     let before = m.view().transport;
     hear(&mut m, CUT, TAKES[1]);
@@ -670,7 +673,7 @@ fn a_cell_that_cannot_be_heard_does_nothing() {
 fn a_recording_started_while_a_cell_is_heard_gets_the_songs_clips() {
     let mut m = open(true);
     hear(&mut m, CUT, TAKES[1]);
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     assert_eq!(told_comps(&effects), [vec![]]);
     assert_eq!(table(&m).heard, None);
@@ -681,6 +684,6 @@ fn the_table_closes_when_its_clip_has_one_take_left() {
     let mut m = open(true);
     cmd(&mut m, Command::DeleteOtherTakes { clip: CLIP });
     assert_eq!(m.view().workspace.take_table, None);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().workspace.take_table, None, "it stays closed");
 }

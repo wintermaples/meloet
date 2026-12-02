@@ -8,7 +8,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     Command, GuideChoice, RetakeLate, RetakeOff, RetakeState, RetakeView, SingGuideView,
-    TimelineCommand,
+    TimelineCommand, TracksCommand, TransportCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -387,21 +387,21 @@ fn the_pitch_is_listened_to_for_the_guide_line_while_the_roll_is_open_and_the_so
     let (mut m, _) = song();
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: VOCAL,
             from_arm: false,
-        },
+        }),
     );
     let listened = |m: &Model| m.analysis_wants().tuner.map(|(t, _)| t.0);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(listened(&m), None, "the piano roll is closed");
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let band = meloet_protocol::Band::PianoRoll;
     cmd(&mut m, Command::ToggleBand { band });
     assert_eq!(listened(&m), None, "stopped");
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(listened(&m), Some(VOCAL));
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(listened(&m), None);
     assert!(!m.view().workspace.tuner, "the tuner itself stays off");
 }

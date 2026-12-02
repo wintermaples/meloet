@@ -6,7 +6,8 @@ use meloet_model::effects::compressor;
 use meloet_model::{Doc, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
     BarSpan, Command, EffectKind, EffectsCommand, InsertRef, MixFrom, MixLevelState, MixLevelView,
-    MixListenView, MixMatchOver, MixerCommand, SendBus, ShelfMode, StepName, StepWhat, StripRef,
+    MixListenView, MixMatchOver, MixerCommand, SendBus, ShelfMode, SongCommand, StepName, StepWhat,
+    StripRef,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -282,7 +283,7 @@ fn what_is_applied_is_what_was_heard_and_one_step() {
             assert!(eq.bypassed);
         }
         // One undo takes all of it back.
-        cmd(m, e, Command::Undo);
+        cmd(m, e, Command::Song(SongCommand::Undo));
         assert_eq!(song(m), listening);
     }
 }
@@ -300,7 +301,7 @@ fn the_song_changing_under_the_mix_keeps_it_and_the_songs_mix_changing_ends_it()
     cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
     assert_eq!(m.view().song.undo_count, 9);
     assert_eq!(heard(m).map(|v| v.from), Some(from.clone()));
-    cmd(m, e, Command::Undo);
+    cmd(m, e, Command::Song(SongCommand::Undo));
     assert!(heard(m).is_some());
     // A drag goes over the mix, and its release is the song's mix changed.
     let drag = |commit| {
@@ -325,7 +326,7 @@ fn the_song_changing_under_the_mix_keeps_it_and_the_songs_mix_changing_ends_it()
         Command::Mixer(MixerCommand::ListenMix { from: step(m, 4) }),
     );
     assert!(heard(m).is_some());
-    cmd(m, e, Command::Undo);
+    cmd(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(heard(m), None);
 }
 
@@ -368,14 +369,14 @@ fn a_row_that_is_another_step_names_nothing() {
     // A step that could be redone is heard, until a new step drops it.
     cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
     cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
-    cmd(m, e, Command::Undo);
+    cmd(m, e, Command::Song(SongCommand::Undo));
     let dropped = step(m, 10);
     let listen = Command::Mixer(MixerCommand::ListenMix { from: step(m, 4) });
     cmd(m, e, listen);
     assert!(heard(m).is_some());
     cmd(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
     assert!(heard(m).is_some(), "row 4 is still its step");
-    cmd(m, e, Command::Undo);
+    cmd(m, e, Command::Song(SongCommand::Undo));
     // Row 10 is the new step now: its old number names nothing, and row 4 is heard on.
     cmd(
         m,
@@ -560,10 +561,10 @@ fn a_snapshot_written_over_while_it_is_heard_is_heard_as_it_is_now() {
         })
     };
     cmd(m, e, save(false));
-    cmd(m, e, Command::Undo);
-    cmd(m, e, Command::Undo);
-    cmd(m, e, Command::Redo);
-    cmd(m, e, Command::Redo);
+    cmd(m, e, Command::Song(SongCommand::Undo));
+    cmd(m, e, Command::Song(SongCommand::Undo));
+    cmd(m, e, Command::Song(SongCommand::Redo));
+    cmd(m, e, Command::Song(SongCommand::Redo));
     gain(m, e, T1, -40.0);
     let from = MixFrom::Snapshot { name: "a".into() };
     cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }));

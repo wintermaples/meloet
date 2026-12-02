@@ -70,7 +70,7 @@ pub(super) struct FreezeSide {
     refused: Option<TrackId>,
     /// The tracks asked to stand in (the PC cannot keep up).
     standing: BTreeSet<TrackId>,
-    /// `Command::EndStandIn`: these do not stand in by themselves.
+    /// `TracksCommand::EndStandIn`: these do not stand in by themselves.
     kept_live: BTreeSet<TrackId>,
     /// The tracks whose baked sound began to stand in since it was last asked.
     stood: Vec<(TrackId, StandInWhy)>,
@@ -461,7 +461,7 @@ impl Play {
         })
     }
 
-    /// The ❄ of a track (`Command::SetFrozen`). Returns the notice to show.
+    /// The ❄ of a track (`TracksCommand::SetFrozen`). Returns the notice to show.
     pub fn set_frozen(
         &mut self,
         track: u32,
@@ -576,7 +576,7 @@ impl Play {
         self.freeze.standing.clear();
     }
 
-    /// `Command::EndStandIn`: the track sounds through its plugins again, and does not stand
+    /// `TracksCommand::EndStandIn`: the track sounds through its plugins again, and does not stand
     /// in by itself any more.
     pub fn end_stand_in(&mut self, track: u32) {
         let id = TrackId(track);

@@ -21,7 +21,8 @@ use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions};
 use meloet_protocol::{
-    AppState, Command, RecoveryView, Telemetry, TimelineCommand, TrackKindView, TransportState,
+    AppState, Command, RecoveryView, Telemetry, TimelineCommand, TrackKindView, TracksCommand,
+    TransportCommand, TransportState,
 };
 use record_timing::wait_for;
 
@@ -154,7 +155,7 @@ fn record_the_metronome(root: &Path, buffer: u32, bits: u8) -> Run {
         "the private daemon gives what is asked"
     );
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
-    core.send(Command::AddVocalTrack);
+    core.send(Command::Tracks(TracksCommand::AddVocalTrack));
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open
             && (s.song.tracks.iter()).any(|t| {
@@ -185,7 +186,7 @@ fn record_the_metronome(root: &Path, buffer: u32, bits: u8) -> Run {
     // The streams run before WirePlumber has linked them.
     std::thread::sleep(Duration::from_millis(1_000));
 
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     wait_for(&core, "it records", Duration::from_secs(10), |s| {
         s.transport.state == TransportState::Recording && !s.transport.recording_vocals.is_empty()
     });
@@ -195,7 +196,7 @@ fn record_the_metronome(root: &Path, buffer: u32, bits: u8) -> Run {
     let killed = root.join(format!("killed-{tag}"));
     copy_dir(&state, &killed);
     std::thread::sleep(Duration::from_millis(1_300));
-    core.send(Command::PlayStop);
+    core.send(Command::Transport(TransportCommand::PlayStop));
     wait_for(
         &core,
         "the voice is in the song",

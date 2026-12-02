@@ -961,7 +961,10 @@ mod rule_tests;
 #[cfg(test)]
 mod tests {
     use meloet_model::Note;
-    use meloet_protocol::{AiLinkView, AiPort, Command, MixerCommand, StripRef};
+    use meloet_protocol::{
+        AiCommand, AiLinkView, AiPort, Command, MixerCommand, SongCommand, StripRef,
+        TransportCommand,
+    };
 
     use crate::ai::rule::testing::{add_marker, write_track};
     use crate::ai::{AiAnswer, AiAsk, AiBusy, AiRefusal};
@@ -996,7 +999,9 @@ mod tests {
         assert_eq!(m.view().ai_link, off);
         let steps = m.view().song.undo_count;
 
-        let effects = m.handle(Input::Command(Command::SetAiLink { on: true }));
+        let effects = m.handle(Input::Command(Command::Ai(AiCommand::SetAiLink {
+            on: true,
+        })));
         assert_eq!(saved(&effects), [true]);
         assert_eq!(told(&effects), [true]);
         // Closed until the socket's thread says it listens.
@@ -1012,11 +1017,15 @@ mod tests {
         m.handle(Input::AiPort(AiPort::Connected));
         assert_eq!(m.view().ai_link.port, AiPort::Connected);
         assert_eq!(m.view().song.undo_count, steps);
-        let again = m.handle(Input::Command(Command::SetAiLink { on: true }));
+        let again = m.handle(Input::Command(Command::Ai(AiCommand::SetAiLink {
+            on: true,
+        })));
         assert!(saved(&again).is_empty(), "the same again saves nothing");
         assert!(told(&again).is_empty());
 
-        let effects = m.handle(Input::Command(Command::SetAiLink { on: false }));
+        let effects = m.handle(Input::Command(Command::Ai(AiCommand::SetAiLink {
+            on: false,
+        })));
         assert_eq!(saved(&effects), [false]);
         assert_eq!(told(&effects), [false]);
         assert_eq!(m.view().ai_link, off);
@@ -1080,7 +1089,7 @@ mod tests {
     #[test]
     fn no_write_while_counting_in_or_recording() {
         let m = &mut crate::state::tests::playing();
-        m.handle(Input::Command(Command::Record));
+        m.handle(Input::Command(Command::Transport(TransportCommand::Record)));
         let busy = m.ai_song().busy;
         assert!(
             matches!(busy, Some(AiBusy::CountingIn | AiBusy::Recording)),
@@ -1096,7 +1105,7 @@ mod tests {
         let m = &mut Model::new(Settings::default());
         let track = m.ai_song().song.doc.tracks[0].id.0;
         for command in [
-            Command::SaveSong,
+            Command::Song(SongCommand::SaveSong),
             Command::DeleteSelected,
             Command::Mixer(MixerCommand::SetGain {
                 strip: StripRef::Track { id: track },

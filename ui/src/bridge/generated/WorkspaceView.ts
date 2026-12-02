@@ -77,7 +77,7 @@ lyricsBig: boolean,
 tuner: boolean, 
 /**
  * The question of a MIDI file being brought in whose tempo or meter differ from the
- * song's where it goes (`Command::AnswerMidiImport`, `CancelMidiImport`).
+ * song's where it goes (`SongCommand::AnswerMidiImport`, `CancelMidiImport`).
  */
 midiAsk: MidiAskView | null, 
 /**
@@ -116,7 +116,7 @@ retake: RetakeView | null,
  */
 takeTable: TakeTableView | null, 
 /**
- * What `Command::PointForAi` kept, while it is kept.
+ * What `AiCommand::PointForAi` kept, while it is kept.
  */
 aiPoint: AiPointView | null, 
 /**

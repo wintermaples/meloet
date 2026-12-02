@@ -18,12 +18,12 @@ inputStopped: boolean,
  */
 velocityFixed: VelocityFixed, 
 /**
- * 「キーで弾く」 is on (`Command::TypedKeys`): `list` then has 「パソコンのキーボード」
+ * 「キーで弾く」 is on (`KeysCommand::TypedKeys`): `list` then has 「パソコンのキーボード」
  * with the id `TYPED_KEYBOARD_ID`.
  */
 typedKeys: boolean, 
 /**
- * `Command::LearnKnob` waits for a knob to be turned for this target; Esc sends
- * `Command::CancelKnobLearn`.
+ * `KeysCommand::LearnKnob` waits for a knob to be turned for this target; Esc sends
+ * `KeysCommand::CancelKnobLearn`.
  */
 knobLearning: KnobTarget | null, };

@@ -25,7 +25,9 @@ use meloet_protocol::AutomationCommand;
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::MixerCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TracksCommand;
 use plughost::wait_for;
 use x11::X;
 
@@ -275,13 +277,13 @@ fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core
     check_values(&messages, table);
 
     // Undo and redo: the plugin gets its whole state back, and the screen a new table.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     core.value_when(id, LEVEL, 0.5, "taken back");
     let again = table_when(&core, Some(table));
     let rows = core.plugin_params(again).expect("the new table");
     assert_eq!(rows.groups[0].params[0].value, Some(0.5));
     assert_eq!(core.processes().len(), 1, "not loaded anew");
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     core.value_when(id, LEVEL, 0.8, "made again");
     let table = table_when(&core, Some(again));
 
@@ -414,9 +416,9 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
         core.last_step(),
         Some(StepKind::PluginWindow { .. })
     ));
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     core.value_when(id, LEVEL, 0.5, "before the visit");
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     core.value_when(id, LEVEL, 0.2, "after the visit");
     assert_eq!(core.snapshot().state.windows.list.len(), 1);
     assert!(x.on_screen(window));
@@ -486,7 +488,7 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     core.send(Command::Plugins(PluginsCommand::RaisePluginWindows));
 
     // The track is deleted: its window is gone from the list and from the screen.
-    core.send(Command::DeleteTrack { track });
+    core.send(Command::Tracks(TracksCommand::DeleteTrack { track }));
     let state = state_when(&core, "one window", |s| s.windows.list.len() == 1);
     assert_eq!(state.windows.list[0].slot, Some(knob_slot));
     assert_eq!(x.wait(pid, "Fake window", false), None);
@@ -660,9 +662,9 @@ fn surge_xt_a_visit_to_its_window_is_one_step_and_undo_puts_it_back() {
     // Undo: as before the visit, in the same process and with the window still open.
     let pid = core.window_pid(&key);
     // Surge XT gives a stepped parameter back a little inside its step (0.995 for 1).
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     core.near_when(id, octave, before, 0.01, "before the visit");
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     core.near_when(id, octave, 1.0, 0.01, "after the visit");
     assert_eq!(core.window_pid(&key), pid, "not loaded anew");
     assert_eq!(core.snapshot().state.windows.list.len(), 1);
@@ -681,7 +683,7 @@ fn surge_xt_a_visit_to_its_window_is_one_step_and_undo_puts_it_back() {
     assert!(wait_for(PATIENCE, octave_now).is_some(), "the new table");
 
     // The track is deleted: the window goes with its plugin.
-    core.send(Command::DeleteTrack { track });
+    core.send(Command::Tracks(TracksCommand::DeleteTrack { track }));
     state_when(&core, "no window", |s| s.windows.list.is_empty());
     assert_eq!(x.wait(pid, "Surge XT", false), None);
     drop(core);
@@ -777,10 +779,10 @@ fn surge_xt_a_jump_over_visits_to_its_window_puts_the_state_of_the_row_back() {
         let row = core.history_rows(index, index).remove(0);
         let was = core.undo_count();
         let asked = Instant::now();
-        core.send(Command::HistoryJump {
+        core.send(Command::Song(SongCommand::HistoryJump {
             index,
             step: row.step,
-        });
+        }));
         core.steps_when(index, what);
         core.near_when(id, octave, octave_then, 0.01, what);
         eprintln!(
@@ -811,7 +813,7 @@ fn surge_xt_a_jump_over_visits_to_its_window_puts_the_state_of_the_row_back() {
     std::thread::sleep(QUIET);
     assert_eq!(core.undo_count(), end, "no visit was made of the jumps");
 
-    core.send(Command::DeleteTrack { track });
+    core.send(Command::Tracks(TracksCommand::DeleteTrack { track }));
     state_when(&core, "no window", |s| s.windows.list.is_empty());
     drop(core);
     let _ = std::fs::remove_dir_all(root);

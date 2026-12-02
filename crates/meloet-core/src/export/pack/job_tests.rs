@@ -11,7 +11,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     Command, ExportFailure, ExportFormat, ExportLoudness, ExportTail, FreezeState, RecordFormat,
-    StandInWhy, StatusMessage,
+    SongCommand, StandInWhy, StatusMessage,
 };
 
 use super::*;
@@ -200,7 +200,7 @@ fn a_made_song_is_packed_with_every_file_and_opens_from_it_on_a_pc_without_its_p
     // sine wave; the SF2 and the SFZ file are added from the folder.
     let mut m = crate::play::tests::ready();
     let path = folder.join(&song_file);
-    m.handle(Input::Command(Command::OpenSong));
+    m.handle(Input::Command(Command::Song(SongCommand::OpenSong)));
     m.handle(Input::SongFilePicked(Some(path.clone())));
     let effects = m.handle(Input::SongRead {
         path,

@@ -3,7 +3,7 @@
 
 use meloet_model::effects::EffectKind;
 use meloet_model::{PluginPlace, StepKind, StripId, TrackId};
-use meloet_protocol::{AutoTarget, AutomationCommand, Command};
+use meloet_protocol::{AutoTarget, AutomationCommand, Command, SongCommand};
 
 use super::*;
 use crate::ai::{AiAnswer, AiAsk, AiEffect, AiParamNow};
@@ -96,7 +96,7 @@ fn several_values_are_one_step_and_the_set_ends_with_it() {
     assert_eq!(ended(&mut r, ticket), set);
 
     // Undo puts the whole state back.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     r.settle();
     assert_eq!(r.host.plugins[&surge], FRESH);
 }
@@ -162,7 +162,7 @@ fn a_state_put_back_first_or_a_plugin_that_cannot_say_ends_the_set_without_a_ste
 
     // Undo comes before the plugin's answer: the song's state goes back into the plugin.
     let ticket = set(&mut r, place, &[(LEVEL, 0.8)]);
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     r.settle();
     assert_eq!(ended(&mut r, ticket).end, AiSetEnd::Overtaken);
     assert_eq!(r.undo_count(), steps - 1);

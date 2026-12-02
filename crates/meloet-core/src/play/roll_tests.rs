@@ -8,7 +8,8 @@ use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::song::Track;
 use meloet_model::{InstrumentRef, Take, TrackColor};
 use meloet_protocol::{
-    ClipSpot, Command, ControlKind, IndexRange, NoteField, SelectMode, StatusMessage, TakeNotes,
+    ClipSpot, Command, ControlKind, IndexRange, NoteField, SelectMode, SongCommand, StatusMessage,
+    TakeNotes, TransportCommand,
 };
 
 use super::tests::{cmd, ready, record_once, report, started, status};
@@ -960,7 +961,7 @@ fn the_screen_sees_new_takes_selections_and_the_summary() {
             notes: None,
         })
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clip_view(m).take_id, c.take_id);
     assert_eq!(
         m.view().piano_roll.selected_notes,
@@ -976,8 +977,11 @@ fn nothing_changes_notes_while_recording() {
     let m = &mut ready();
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
     let c = clip_view(m);
-    cmd(m, Command::Locate { tick: 4 * BAR });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let before = m.view().song;
     let take = c.take_id;
@@ -1059,7 +1063,7 @@ fn nothing_changes_notes_while_recording() {
         },
     );
     assert_eq!(m.view().piano_roll.clipboard_notes, 1);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -1069,7 +1073,7 @@ fn nothing_changes_notes_while_recording() {
         },
     );
     // Playing: taken, and the engine hears the track again.
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     let effects = cmd(
         m,
         Command::MoveNotes {
@@ -1349,12 +1353,12 @@ fn writing_with_no_clip_makes_one_in_one_step() {
         },
     );
     assert_eq!(m.view().song.undo_count, 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let v = m.view();
     assert!(v.song.tracks[0].clips.is_empty());
     assert_eq!(v.arrange.piano_roll_clip, None);
     assert_eq!(v.piano_roll.take, None);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().song.tracks[0].clips.len(), 1);
 }
 
@@ -1595,8 +1599,8 @@ fn quantize_and_back_through_the_commands() {
             .map(|n| (n.start, n.length))
             .collect::<Vec<_>>()
     );
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clip_view(m).take_id, recorded);
     assert_eq!(m.view().song.undo_count, 1, "the recording");
 }
@@ -1668,7 +1672,7 @@ fn control_points_through_the_commands() {
     assert!(v.selected_controls.is_empty());
     assert_eq!(v.selected_notes, [IndexRange { start: 0, end: 1 }]);
     assert_eq!(m.view().song.undo_count, 4);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clip_view(m).take_id, t2);
     assert_eq!(m.view().piano_roll.selected_controls.len(), 1);
     cmd(
@@ -1895,10 +1899,10 @@ fn matching_lengths_is_one_step_and_undoes() {
         assert_eq!(a.start, b.start, "the starts stay");
     }
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let back = TakeNotes::decode(&m.take_notes(clip_view(m).take_id).unwrap()).unwrap();
     assert_eq!(back.notes, before.notes);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     let take = clip_view(m).take_id;
 
     // Already at the value: said, but no step. An old take: nothing.

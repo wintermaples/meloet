@@ -1,7 +1,7 @@
 //! Keyboard knobs (spec 3): a control change of a
 //! keyboard, by its channel and number, tied to a fader, a pan, a send or a parameter.
 //!
-//! 「鍵盤のつまみで動かす」 sends `Command::LearnKnob`; the first control change that comes is
+//! 「鍵盤のつまみで動かす」 sends `KeysCommand::LearnKnob`; the first control change that comes is
 //! tied to the target (one step, 「つまみを割り当てる」). Moving a tied knob moves the value
 //! at once, as a drag does (`commit: false`), and 300 ms after it stops the value is one step
 //! of its kind (「音量を変える」, 「パラメータを変える」 …), as `commit: true`. What a lane does
@@ -83,7 +83,7 @@ pub struct KnobTieView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Command, StatusMessage, StepName, StepWhat, TrackRef};
+    use crate::{Command, KeysCommand, StatusMessage, StepName, StepWhat, TrackRef};
     use serde_json::json;
 
     #[test]
@@ -97,21 +97,21 @@ mod tests {
             serde_json::to_value(target).unwrap(),
             json!({"kind": "insert", "strip": {"kind": "track", "id": 2}, "insert": 7, "param": 1})
         );
-        let learn = Command::LearnKnob {
+        let learn = Command::Keys(KeysCommand::LearnKnob {
             target: KnobTarget::Gain {
                 strip: StripRef::Master,
             },
-        };
+        });
         let text = r#"{"type":"learnKnob","target":{"kind":"gain","strip":{"kind":"master"}}}"#;
         assert_eq!(serde_json::from_str::<Command>(text).unwrap(), learn);
         assert_eq!(
             serde_json::from_str::<Command>(r#"{"type":"cancelKnobLearn"}"#).unwrap(),
-            Command::CancelKnobLearn
+            Command::Keys(KeysCommand::CancelKnobLearn)
         );
         assert_eq!(
             serde_json::from_str::<Command>(r#"{"type":"removeKnobTie","channel":0,"cc":21}"#)
                 .unwrap(),
-            Command::RemoveKnobTie { channel: 0, cc: 21 }
+            Command::Keys(KeysCommand::RemoveKnobTie { channel: 0, cc: 21 })
         );
     }
 

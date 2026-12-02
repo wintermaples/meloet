@@ -4,7 +4,8 @@ use meloet_model::{Bus, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Band, BarSpan, Command, EffectKind, EffectName, EffectRef,
     EffectsCommand, InsertRef, MixerCommand, NamedInsert, ParamEnd, ParamRef, SelectedParams,
-    SendBus, ShelfMode, SongFile, SoundName, StatusMessage, StripRef, TransportState,
+    SendBus, ShelfMode, SongCommand, SongFile, SoundName, StatusMessage, StripRef, TracksCommand,
+    TransportCommand, TransportState,
 };
 
 use super::Preview;
@@ -77,9 +78,9 @@ fn a_drag_is_heard_as_a_preview_and_is_one_step_when_it_ends() {
     assert!(previews(m).is_empty());
     assert_eq!(undo_count(m), 1);
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks[0].gain_db, Some(0.0));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().song.tracks[0].gain_db, Some(-4.8));
 }
 
@@ -107,7 +108,7 @@ fn esc_and_a_change_of_the_song_end_the_previews() {
     cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(previews(m).is_empty());
     cmd(m, gain(T1, Some(-9.0), false));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(previews(m).is_empty());
     cmd(m, gain(T1, Some(-9.0), false));
     cmd(
@@ -208,7 +209,7 @@ fn a_parameter_names_its_effect_and_is_clamped() {
     assert!(previews(m).is_empty());
     assert_eq!(values(m)[0], 4.0);
     assert_eq!(undo_count(m), 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(values(m)[0], 2.4);
 
     // Another effect than the one in the slot, an empty slot, a parameter it has not.
@@ -276,16 +277,16 @@ fn an_insert_is_selected_and_the_panel_opens_in_front() {
     assert_eq!(status(m), said(None));
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 5,
             to_bar: 9,
-        },
+        }),
     );
     assert_eq!(status(m), said(Some(BarSpan { from: 5, to: 9 })));
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(m.view().transport.state, TransportState::Playing);
     assert_eq!(status(m), said(Some(BarSpan { from: 5, to: 9 })));
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     // Not while the panel is closed.
     cmd(m, Command::ToggleBand { band: Band::Params });
     assert_ne!(status(m), said(Some(BarSpan { from: 5, to: 9 })));
@@ -368,17 +369,17 @@ fn an_effect_goes_in_from_the_shelf_and_comes_out() {
     assert!(state.workspace.layout.right_open.contains(&Band::Shelf));
 
     // Undo takes it out and nothing is selected; redo does not select it again.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks[0].inserts(), [None; 4]);
     assert_eq!(m.view().params.selected, None);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().params.selected, None);
 
     // The shelf waiting for a slot that an undo or redo fills goes back to the instruments.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     cmd(m, Command::OpenShelf { mode: slot });
     cmd(m, choose(Some(EffectKind::Chorus)));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     let shelf = m.view().shelf;
     assert_eq!(
         (shelf.mode, shelf.selected_effect()),
@@ -407,7 +408,7 @@ fn an_effect_goes_in_from_the_shelf_and_comes_out() {
         Command::Effects(EffectsCommand::RemoveEffect { insert: at(T1, 1) }),
     );
     assert_eq!(undo_count(m), steps, "an empty slot");
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(
         m.view().song.tracks[0].inserts()[1],
         Some(EffectKind::Compressor)
@@ -435,9 +436,9 @@ fn a_deleted_track_takes_its_selected_insert_along() {
         Command::Effects(EffectsCommand::SelectParam { param: Some(3) }),
     );
     assert!(m.view().params.selected.is_some());
-    cmd(m, Command::DeleteTrack { track: 1 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(m.view().params.selected, None);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(
         m.view().params.selected,
         None,
@@ -462,9 +463,9 @@ fn the_mute_of_a_return_is_a_step() {
         (false, true)
     );
     assert_eq!(song.undo_count, 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(!m.view().song.returns[1].muted);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert!(m.view().song.returns[1].muted);
 }
 
@@ -479,8 +480,11 @@ fn the_mixer_works_while_recording() {
     );
     // A drag that began before the recording goes on and ends as a step.
     cmd(m, gain(T1, Some(-6.0), false));
-    cmd(m, Command::SetCountIn { bars: 1 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     cmd(m, gain(T1, Some(-9.0), false));
     assert_eq!(
@@ -527,7 +531,7 @@ fn the_mixer_works_while_recording() {
     // Instruments are not tried while recording, and nothing is undone.
     let shelf = |mode| Command::OpenShelf { mode };
     assert!(cmd(m, shelf(ShelfMode::NewTrack)).is_empty());
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.undo_count, 5);
     // Looking is fine: another insert can be selected.
     cmd(
@@ -611,12 +615,12 @@ fn passing_an_insert_by_is_a_step_that_is_said_and_keeps_the_values() {
     assert_eq!(passed_by(m, A), [false; 4]);
     assert_eq!(status(m), said(false));
     assert_eq!(undo_count(m), 3);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(passed_by(m, A), [true, false, false, false]);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(passed_by(m, A), [false; 4]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(passed_by(m, A), [true, false, false, false]);
 
     // An empty slot, and a strip that is not there: nothing.
@@ -636,8 +640,11 @@ fn passing_an_insert_by_is_a_step_that_is_said_and_keeps_the_values() {
     }
 
     // While recording too.
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     crate::play::tests::started(m);
     cmd(
         m,
@@ -702,10 +709,10 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
     );
 
     // Undo and redo take the selection along.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(inserts(m), [Some(Eq4), Some(Compressor), None, None]);
     assert_eq!(selected_at(m), (at(T1, 0), Eq4, Some(2)));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(selected_at(m), (at(T1, 3), Eq4, Some(2)));
 
     // Past the end is the end, where it is already; an empty slot does not move.
@@ -755,7 +762,7 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
     );
     assert_eq!(inserts(m), [Some(Eq4), Some(Compressor), None, None]);
     assert_eq!(m.view().shelf.mode, empty(2));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().shelf.mode, empty(1));
 
     // The returns and the master move theirs the same way.
@@ -856,14 +863,14 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     assert!(params_in_front(m));
 
     // Undo: the reverb with its decay, passed by as it was.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let selected = m.view().params.selected.builtin();
     assert_eq!(
         (selected.effect, selected.values[0]),
         (EffectKind::Reverb, 4.0)
     );
     assert_eq!(passed_by(m, A), [true, false, false, false]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(
         m.view().song.returns[0].inserts()[0],
         Some(EffectKind::Delay)
@@ -891,9 +898,12 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     );
 
     // While recording too.
-    cmd(m, Command::Undo);
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     crate::play::tests::started(m);
     cmd(m, Command::OpenShelf { mode });
     cmd(m, choose(Some(EffectKind::Chorus)));
@@ -1008,7 +1018,7 @@ fn a_typed_value_is_read_brought_into_range_or_turned_down() {
         m,
         Command::Effects(EffectsCommand::RemoveEffect { insert: at(B, 0) }),
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     for (param, text, value) in [(0, "3", 3.0), (0, "9", 4.0), (2, "0", 0.0)] {
         let param = ParamRef::Builtin {
             insert: at(B, 0),
@@ -1076,10 +1086,10 @@ fn opening_the_mixer_says_once_what_is_passed_by() {
     // Once: the next command puts it away, and folding the mixer does not say it.
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     assert_ne!(status(m), said);
     cmd(m, mixer.clone());
@@ -1142,7 +1152,7 @@ fn a_sound_with_no_parameters_is_selected_and_the_panel_and_the_status_line_say_
         m.view().params.selected,
         Some(SelectedParams::Sound(_))
     ));
-    cmd(m, Command::DeleteTrack { track: 1 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(m.view().params.selected, None);
 }
 
@@ -1188,7 +1198,7 @@ fn an_effect_taken_out_says_how_many_lanes_went_with_it() {
     assert_eq!(m.view().song.tracks[0].lanes.len(), 1);
 
     // Replaced from the shelf: the same count in the other sentence.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks[0].lanes.len(), 3);
     cmd(
         m,

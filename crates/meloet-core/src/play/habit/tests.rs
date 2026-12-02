@@ -1,7 +1,7 @@
 use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::notes::song_notes;
 use meloet_model::{ClipId, Note};
-use meloet_protocol::{Command, QuantizeAlign, StatusMessage, StepName};
+use meloet_protocol::{Command, QuantizeAlign, SongCommand, StatusMessage, StepName};
 
 use super::super::tests::{cmd, ready};
 use crate::state::Model;
@@ -161,8 +161,8 @@ fn a_quantize_that_keeps_the_habit_is_one_step() {
     assert_eq!(starts(&m, clip)[7], 3 * BAR + Q);
     assert_eq!(m.view().song.undo_count, 2);
 
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(starts(&m, clip), before);
     assert_eq!(m.view().piano_roll.take, Some(take));
 }

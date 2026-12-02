@@ -15,7 +15,9 @@ use std::time::Duration;
 use meloet_core::{Core, CoreOptions};
 use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, monotonic_us};
-use meloet_protocol::{Command, TakeControlValue, TakeNotes, TimelineCommand, TransportState};
+use meloet_protocol::{
+    Command, TakeControlValue, TakeNotes, TimelineCommand, TransportCommand, TransportState,
+};
 use record_timing::{Reading, reading, wait_until};
 
 const BPM: f64 = 120.0;
@@ -102,11 +104,11 @@ fn loop_recording_makes_one_take_per_lap_with_notes() {
         s.keyboards.list.iter().any(|k| k.name == name)
     });
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: BPM }));
-    core.send(Command::SetCountIn { bars: 1 });
-    core.send(Command::SetLoop {
+    core.send(Command::Transport(TransportCommand::SetCountIn { bars: 1 }));
+    core.send(Command::Transport(TransportCommand::SetLoop {
         from_bar: 2,
         to_bar: 4,
-    });
+    }));
     let state = core.snapshot().state;
     assert!(state.song.loop_on);
     assert_eq!(
@@ -139,7 +141,7 @@ fn loop_recording_makes_one_take_per_lap_with_notes() {
 
     script.sort_by_key(|(c, _)| *c);
     let asked = monotonic_us() as f64;
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     let deadline = std::time::Instant::now() + Duration::from_secs(3);
     while !reading(&latest)
         .is_some_and(|r| r.sent_us > asked && r.transport.state == TransportState::CountIn)
@@ -171,7 +173,7 @@ fn loop_recording_makes_one_take_per_lap_with_notes() {
         sent.push((*c, event));
     }
     at(&latest, lap_tick(3, 8 * Q));
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     record_timing::wait_for(&core, "the takes are in", Duration::from_secs(3), |s| {
         s.transport.state == TransportState::Stopped && s.transport.recording.is_none()
     });

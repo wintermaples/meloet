@@ -4,6 +4,7 @@
 use meloet_protocol::{DropMode, Event};
 
 use super::*;
+use meloet_protocol::TracksCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -129,7 +130,7 @@ fn only_a_vocal_track_gets_the_tall_row() {
     let mut m = Model::new(Settings::default());
     let tall = |m: &Model| m.view().arrange.tall_track;
     let keys = m.view().song.tracks[0].id;
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = m.view().song.tracks[1].id;
     assert_eq!(tall(&m), None);
 
@@ -151,6 +152,9 @@ fn only_a_vocal_track_gets_the_tall_row() {
 
     // The track is deleted: no row is tall.
     cmd(&mut m, Command::SetTallTrack { track: Some(vocal) });
-    cmd(&mut m, Command::DeleteTrack { track: vocal });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: vocal }),
+    );
     assert_eq!(tall(&m), None);
 }

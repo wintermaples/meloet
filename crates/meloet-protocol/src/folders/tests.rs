@@ -1,47 +1,47 @@
 use serde_json::json;
 
 use crate::telemetry::Telemetry;
-use crate::{Command, StripRef};
+use crate::{Command, StripRef, TracksCommand};
 
 #[test]
 fn the_commands_of_folders_have_these_shapes() {
     let cases = [
         (
-            Command::GroupTracks { tracks: vec![3, 5] },
+            Command::Tracks(TracksCommand::GroupTracks { tracks: vec![3, 5] }),
             json!({"type": "groupTracks", "tracks": [3, 5]}),
         ),
         (
-            Command::UngroupFolder { folder: 9 },
+            Command::Tracks(TracksCommand::UngroupFolder { folder: 9 }),
             json!({"type": "ungroupFolder", "folder": 9}),
         ),
         (
-            Command::PlaceTrack {
+            Command::Tracks(TracksCommand::PlaceTrack {
                 track: 3,
                 to: 1,
                 folder: None,
-            },
+            }),
             json!({"type": "placeTrack", "track": 3, "to": 1, "folder": null}),
         ),
         (
-            Command::RenameFolder {
+            Command::Tracks(TracksCommand::RenameFolder {
                 folder: 9,
                 name: "ドラム".into(),
-            },
+            }),
             json!({"type": "renameFolder", "folder": 9, "name": "ドラム"}),
         ),
         (
-            Command::FoldFolder {
+            Command::Tracks(TracksCommand::FoldFolder {
                 folder: 9,
                 folded: true,
-            },
+            }),
             json!({"type": "foldFolder", "folder": 9, "folded": true}),
         ),
         (
-            Command::ToggleFolderMute { folder: 9 },
+            Command::Tracks(TracksCommand::ToggleFolderMute { folder: 9 }),
             json!({"type": "toggleFolderMute", "folder": 9}),
         ),
         (
-            Command::ToggleFolderSolo { folder: 9 },
+            Command::Tracks(TracksCommand::ToggleFolderSolo { folder: 9 }),
             json!({"type": "toggleFolderSolo", "folder": 9}),
         ),
     ];

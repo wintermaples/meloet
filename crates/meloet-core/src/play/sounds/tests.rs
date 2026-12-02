@@ -1,6 +1,9 @@
 use crate::seen::*;
 use meloet_model::{BuiltinInstrument as B, InstrumentRef, Song};
-use meloet_protocol::{Band, Command, InstrumentKind, ScaleMode, ShelfMode, StatusMessage};
+use meloet_protocol::{
+    Band, Command, InstrumentKind, ScaleMode, ShelfMode, SongCommand, StatusMessage, TracksCommand,
+    TransportCommand,
+};
 
 use crate::feed::EngineOp;
 use crate::play::seats::AUDITION_SEAT;
@@ -141,7 +144,7 @@ fn the_sounds_of_the_song_are_read_at_the_start_and_its_seats_made_again_with_th
     );
     // Undo brings the piano back: silent at first, read again, then sounding.
     assert_eq!(
-        sound(&command(m, e, Command::Undo)),
+        sound(&command(m, e, Command::Song(SongCommand::Undo))),
         [
             made(0, PIANO),
             Effect::DropSound(B::Organ),
@@ -155,7 +158,7 @@ fn the_sounds_of_the_song_are_read_at_the_start_and_its_seats_made_again_with_th
 
     // Another song (a new one: the piano again) keeps what it shares with this one.
     assert_eq!(
-        sound(&command(m, e, Command::NewSong)),
+        sound(&command(m, e, Command::Song(SongCommand::NewSong))),
         [made(0, PIANO)],
         "made with the samples that are there; nothing is read or let go of"
     );
@@ -511,7 +514,7 @@ fn a_key_on_a_track_whose_samples_are_not_read_says_so_until_they_are() {
     assert_eq!(status(m), loading(GrandPiano));
     assert!(!m.wants_loading_key(), "one key is enough");
     // What the user does meanwhile does not put it away.
-    command(m, e, Command::ToggleMetronome);
+    command(m, e, Command::Transport(TransportCommand::ToggleMetronome));
     assert_eq!(status(m), loading(GrandPiano));
 
     go(m, e, Input::SoundLoaded(B::GrandPiano));
@@ -543,10 +546,10 @@ fn a_key_on_a_track_whose_samples_are_not_read_says_so_until_they_are() {
     command(
         m,
         e,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     assert_ne!(status(m), loading(Organ));
     assert!(!m.wants_loading_key());
@@ -560,10 +563,10 @@ fn a_key_on_a_track_whose_samples_are_not_read_says_so_until_they_are() {
     command(
         m,
         e,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 4,
             from_arm: false,
-        },
+        }),
     );
     assert_ne!(status(m), loading(Organ));
     assert!(m.wants_loading_key());
@@ -585,13 +588,13 @@ fn without_the_sound_pack_a_new_song_starts_with_the_sine_wave_named_synth() {
         assert_eq!(view.song.tracks[0].stand_in, None, "it is no stand-in");
         // The rest is the song as ever.
         assert_eq!(song, crate::play::tests::new_song_without_pack());
-        command(&mut m, &mut engine, Command::NewSong);
+        command(&mut m, &mut engine, Command::Song(SongCommand::NewSong));
     }
 
     // With the pack: the grand piano, as ever.
     let (mut m, mut engine) = rig(&[B::GrandPiano]);
     for _ in 0..2 {
         assert_eq!(*m.play().song(), Song::new_default());
-        command(&mut m, &mut engine, Command::NewSong);
+        command(&mut m, &mut engine, Command::Song(SongCommand::NewSong));
     }
 }

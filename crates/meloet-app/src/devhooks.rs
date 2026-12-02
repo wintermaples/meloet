@@ -31,7 +31,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-use meloet_protocol::Command;
+use meloet_protocol::{Command, SongCommand};
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{LogicalSize, Manager, Webview, WebviewWindow};
 
@@ -205,7 +205,8 @@ fn run_script(webview: &Webview) {
     if open_song_slot().is_some() {
         let app = app.clone();
         std::thread::spawn(move || {
-            app.state::<crate::Core>().send(Command::OpenSong);
+            app.state::<crate::Core>()
+                .send(Command::Song(SongCommand::OpenSong));
         });
     }
     for (after_ms, command) in script.commands.iter().cloned() {

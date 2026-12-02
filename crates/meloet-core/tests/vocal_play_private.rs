@@ -25,7 +25,10 @@ use std::time::{Duration, Instant};
 
 use meloet_core::pcm::{PcmFile, PcmStore};
 use meloet_core::{Core, CoreOptions};
-use meloet_protocol::{AppState, Command, TimelineCommand, TrackKindView, TransportState};
+use meloet_protocol::{
+    AppState, Command, TimelineCommand, TrackKindView, TracksCommand, TransportCommand,
+    TransportState,
+};
 use record_timing::wait_for;
 
 /// 120: a beat is half a second, 24000 frames.
@@ -127,14 +130,14 @@ fn kept_song(state: &Path, takes: usize) -> serde_json::Value {
 
 /// Records for a little over three seconds, from the head, after a bar of count-in.
 fn record(core: &Core, clips: usize) {
-    core.send(Command::GoToStart);
+    core.send(Command::Transport(TransportCommand::GoToStart));
     std::thread::sleep(Duration::from_millis(300));
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     wait_for(core, "it records", Duration::from_secs(10), |s| {
         s.transport.state == TransportState::Recording && !s.transport.recording_vocals.is_empty()
     });
     std::thread::sleep(Duration::from_millis(3_300));
-    core.send(Command::PlayStop);
+    core.send(Command::Transport(TransportCommand::PlayStop));
     wait_for(
         core,
         "the voice is in the song",
@@ -213,7 +216,7 @@ fn play_what_was_recorded(
         s.audio.running && s.audio.actual_frames == Some(buffer)
     });
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
-    core.send(Command::AddVocalTrack);
+    core.send(Command::Tracks(TracksCommand::AddVocalTrack));
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open
             && (s.song.tracks.iter()).any(|t| {
@@ -260,9 +263,11 @@ fn play_what_was_recorded(
         core.set_pcm_store(Arc::new(OneWav(first_file)));
     }
     let first = vocal_tracks(&core.snapshot().state)[0].0;
-    core.send(Command::ToggleMetronome);
-    core.send(Command::AddVocalTrack);
-    core.send(Command::ToggleVocalArm { track: first });
+    core.send(Command::Transport(TransportCommand::ToggleMetronome));
+    core.send(Command::Tracks(TracksCommand::AddVocalTrack));
+    core.send(Command::Tracks(TracksCommand::ToggleVocalArm {
+        track: first,
+    }));
     wait_for(
         &core,
         "only the second track records",

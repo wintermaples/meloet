@@ -29,7 +29,7 @@ fn the_arpeggio() {
         hold: false,
     };
     both_ways(
-        Command::SetArp { track: 7, arp },
+        Command::Keys(KeysCommand::SetArp { track: 7, arp }),
         json!({"type": "setArp", "track": 7, "arp": {"on": true, "shape": "random",
                "rate": "thirtySecond", "triplet": false, "octaves": 3, "hold": false}}),
     );

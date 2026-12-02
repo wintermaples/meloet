@@ -2,11 +2,14 @@
 //! rolls 12000 frames into the file (`record_vocals`).
 
 use super::*;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 const BAR: u64 = 4 * Q;
 
 fn stop(m: &mut Model, tick: f64, frames: u64) -> Vec<Effect> {
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     let mut effects = m.handle(Input::Record(RecordReport::Stopped {
         t_us: 1,
         tick,
@@ -19,16 +22,22 @@ fn stop(m: &mut Model, tick: f64, frames: u64) -> Vec<Effect> {
 /// Only the vocal track, with a clip of four bars, the range on bar 2 and 「パンチ」 on.
 fn sung_four_bars() -> (Model, u32) {
     let (mut m, id) = with_vocal(1);
-    cmd(&mut m, Command::DeleteTrack { track: 1 });
-    record_vocals(&mut m);
-    stop(&mut m, (4 * BAR) as f64, 500_000);
-    cmd(&mut m, Command::Locate { tick: 0 });
     cmd(
         &mut m,
-        Command::SetPunchRange {
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
+    record_vocals(&mut m);
+    stop(&mut m, (4 * BAR) as f64, 500_000);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetPunchRange {
             start: BAR,
             end: 2 * BAR,
-        },
+        }),
     );
     (m, id)
 }
@@ -94,7 +103,7 @@ fn a_punch_keeps_only_what_was_sung_inside_the_range() {
     let frames = m.play.song().doc.audio.iter().map(|a| a.frames);
     assert_eq!(frames.collect::<Vec<_>>(), [500_000, 400_000]);
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let doc = &m.play.song().doc;
     assert_eq!((&doc.tracks, &doc.audio), (&whole.tracks, &whole.audio));
 }

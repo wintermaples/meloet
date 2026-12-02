@@ -5,6 +5,8 @@ use meloet_devices::{Availability, ClockSettings, LinkKind};
 use meloet_model::{TrackId, VocalInput};
 
 use super::*;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 const OUT: &str = "card:out";
 const OUT_NODE: &str = "alsa_output.card";
@@ -46,7 +48,7 @@ fn with_vocal(settings: Settings) -> (Model, u32) {
         node_name: OUT_NODE.into(),
         sample_rate: 48_000,
     });
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     m.handle(Input::InputOpened {
         node_name: MIC_NODE.into(),
         channels: 2,
@@ -98,25 +100,25 @@ fn it_listens_to_the_vocal_track_the_input_meter_shows() {
     let shown = |m: &Model| m.analysis_wants().tuner;
     cmd(
         &mut m,
-        Command::SetVocalInput {
+        Command::Tracks(TracksCommand::SetVocalInput {
             track: sung,
             input: meloet_protocol::VocalInput::Mono2,
-        },
+        }),
     );
     assert_eq!(shown(&m), Some((TrackId(sung), VocalInput::Mono2)));
 
     // A second vocal track, selected and armed: it is the one shown.
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let second = m.view().song.tracks[2].id;
     assert_eq!(shown(&m), Some((TrackId(second), VocalInput::Mono1)));
     // The keys track selected: the first vocal track with its ● on.
     let keys = m.view().song.tracks[0].id;
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: keys,
             from_arm: false,
-        },
+        }),
     );
     let armed = |m: &Model, id: u32| {
         (m.view().song.tracks.iter())
@@ -126,16 +128,19 @@ fn it_listens_to_the_vocal_track_the_input_meter_shows() {
     assert_eq!(shown(&m).map(|(t, _)| t.0), first);
     for id in [sung, second] {
         if armed(&m, id) {
-            cmd(&mut m, Command::ToggleVocalArm { track: id });
+            cmd(
+                &mut m,
+                Command::Tracks(TracksCommand::ToggleVocalArm { track: id }),
+            );
         }
     }
     assert_eq!(shown(&m), None, "no vocal track is shown");
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: sung,
             from_arm: false,
-        },
+        }),
     );
     assert_eq!(shown(&m), Some((TrackId(sung), VocalInput::Mono2)));
 }
@@ -143,7 +148,7 @@ fn it_listens_to_the_vocal_track_the_input_meter_shows() {
 #[test]
 fn it_is_switched_while_recording_too() {
     let (mut m, id) = with_vocal(Settings::default());
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     let names = (effects.iter())
         .find_map(|e| match e {
             Effect::StartVocalRecording { files, .. } => {

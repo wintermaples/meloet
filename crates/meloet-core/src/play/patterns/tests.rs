@@ -5,8 +5,8 @@ use meloet_model::InstrumentRef;
 use meloet_model::drums::DrumPiece;
 use meloet_plugin::wire::KeyName;
 use meloet_protocol::{
-    Band, ClipView, Command, ShelfMode, StatusMessage, StepName, StepPlace, TakeNotes,
-    TimelineCommand, TransportState,
+    Band, ClipView, Command, ShelfMode, SongCommand, StatusMessage, StepName, StepPlace, TakeNotes,
+    TimelineCommand, TracksCommand, TransportCommand, TransportState,
 };
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument};
@@ -42,10 +42,10 @@ fn add(m: &mut Model, instrument: AiInstrument) -> u32 {
 fn select(m: &mut Model, track: u32) {
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track,
             from_arm: false,
-        },
+        }),
     );
 }
 
@@ -198,9 +198,9 @@ fn into_the_shown_clip_as_one_step_and_the_play_line_goes_after_it() {
     assert_eq!(steps(m), n + 1);
 
     // One undo.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(notes_of(m, &clips_of(m, kit)[0]), [there]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(notes_of(m, &clips_of(m, kit)[0]), want);
 }
 
@@ -331,8 +331,11 @@ fn nothing_off_the_drum_rows_while_counting_in_or_for_an_old_take() {
     let n = steps(m);
     put(m, Some(take + 1000), "eightBeat", 0);
     assert_eq!(steps(m), n);
-    cmd(m, Command::SetCountIn { bars: 1 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     put(m, Some(take), "eightBeat", 0);
     assert_eq!(steps(m), n);

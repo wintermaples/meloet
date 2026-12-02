@@ -1,4 +1,6 @@
-use meloet_protocol::{Command, StatusMessage, TrackRef, TransportState};
+use meloet_protocol::{
+    Command, SongCommand, StatusMessage, TrackRef, TracksCommand, TransportCommand, TransportState,
+};
 
 use crate::feed::EngineOp;
 use crate::play::mix::tests::three_tracks;
@@ -40,7 +42,7 @@ fn track_ref(number: u32) -> TrackRef {
 fn deleting_a_track_is_a_step_that_says_so_and_renumbers() {
     let m = &mut ready();
     three_tracks(m);
-    let effects = cmd(m, Command::DeleteTrack { track: 2 });
+    let effects = cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 2 }));
     assert_eq!(
         status(m),
         Some(StatusMessage::TrackDeleted {
@@ -63,12 +65,12 @@ fn deleting_a_track_is_a_step_that_says_so_and_renumbers() {
     assert_eq!(m.view().song.undo_count, 1);
     assert_eq!(m.view().song.play_target, Some(1));
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ids(m), [1, 2, 3]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(ids(m), [1, 3]);
     // A track that is gone.
-    cmd(m, Command::DeleteTrack { track: 2 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 2 }));
     assert_eq!(m.view().song.undo_count, 1);
 }
 
@@ -79,23 +81,23 @@ fn deleting_the_selected_track_selects_the_one_below_or_above() {
     let target = |m: &Model| m.view().song.play_target;
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
-    cmd(m, Command::DeleteTrack { track: 2 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 2 }));
     assert_eq!(target(m), Some(3), "the one below");
-    cmd(m, Command::DeleteTrack { track: 3 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 3 }));
     assert_eq!(target(m), Some(1), "it was the last: the one above");
-    cmd(m, Command::DeleteTrack { track: 1 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(target(m), None);
     assert!(m.view().song.tracks.is_empty());
     // Undo brings a track back, and there is a selected track again.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((ids(m), target(m)), (vec![1], Some(1)));
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((ids(m), target(m)), (vec![1, 2, 3], Some(1)));
 }
 
@@ -104,18 +106,24 @@ fn a_step_that_takes_the_selected_track_away_selects_the_one_at_its_place_or_the
     let m = &mut ready();
     three_tracks(m);
     let target = |m: &Model| m.view().song.play_target;
-    cmd(m, Command::DuplicateTrack { track: 2 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    );
     let copy = ids(m)[2];
     assert_eq!(target(m), Some(copy));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(
         (ids(m), target(m)),
         (vec![1, 2, 3], Some(3)),
         "the one below"
     );
-    cmd(m, Command::DuplicateTrack { track: 3 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 3 }),
+    );
     assert_eq!(target(m), Some(ids(m)[3]));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(target(m), Some(3), "it was the last: the one above");
 }
 
@@ -126,10 +134,10 @@ fn renaming_keeps_the_old_name_for_an_empty_one() {
     let rename = |m: &mut Model, name: &str| {
         cmd(
             m,
-            Command::RenameTrack {
+            Command::Tracks(TracksCommand::RenameTrack {
                 track: 2,
                 name: name.into(),
-            },
+            }),
         );
         (tracks(m)[1].2.clone(), m.view().song.undo_count)
     };
@@ -137,7 +145,7 @@ fn renaming_keeps_the_old_name_for_an_empty_one() {
     assert_eq!(rename(m, ""), ("うら".to_owned(), 1));
     assert_eq!(rename(m, "  \u{3000}"), ("うら".to_owned(), 1));
     assert_eq!(rename(m, "うら"), ("うら".to_owned(), 1));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(tracks(m)[1].2, "トラック 2");
 }
 
@@ -145,7 +153,10 @@ fn renaming_keeps_the_old_name_for_an_empty_one() {
 fn moving_renumbers_keeps_colors_and_the_selected_track() {
     let m = &mut ready();
     three_tracks(m);
-    let effects = cmd(m, Command::MoveTrack { track: 1, to: 2 });
+    let effects = cmd(
+        m,
+        Command::Tracks(TracksCommand::MoveTrack { track: 1, to: 2 }),
+    );
     assert_eq!(
         tracks(m)
             .iter()
@@ -161,13 +172,22 @@ fn moving_renumbers_keeps_colors_and_the_selected_track() {
     );
     assert_eq!(m.view().song.undo_count, 1);
     // Past the end is the end; where it is already is no step.
-    cmd(m, Command::MoveTrack { track: 2, to: 99 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::MoveTrack { track: 2, to: 99 }),
+    );
     assert_eq!(ids(m), [3, 1, 2]);
-    cmd(m, Command::MoveTrack { track: 2, to: 99 });
-    cmd(m, Command::MoveTrack { track: 3, to: 0 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::MoveTrack { track: 2, to: 99 }),
+    );
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::MoveTrack { track: 3, to: 0 }),
+    );
     assert_eq!(m.view().song.undo_count, 2);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ids(m), [1, 2, 3]);
 }
 
@@ -176,14 +196,17 @@ fn a_color_is_one_of_five() {
     let m = &mut ready();
     three_tracks(m);
     let color = |m: &mut Model, color: u8| {
-        cmd(m, Command::SetTrackColor { track: 1, color });
+        cmd(
+            m,
+            Command::Tracks(TracksCommand::SetTrackColor { track: 1, color }),
+        );
         (tracks(m)[0].3, m.view().song.undo_count)
     };
     assert_eq!(color(m, 4), (4, 1));
     assert_eq!(color(m, 4), (4, 1));
     assert_eq!(color(m, 0), (4, 1));
     assert_eq!(color(m, 6), (4, 1));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(tracks(m)[0].3, 1);
 }
 
@@ -194,10 +217,10 @@ fn the_arm_button_only_selects_and_says_where_r_records() {
     let arm = |m: &mut Model, track: u32| {
         cmd(
             m,
-            Command::SelectTrack {
+            Command::Tracks(TracksCommand::SelectTrack {
                 track,
                 from_arm: true,
-            },
+            }),
         );
         (m.view().song.play_target, status(m))
     };
@@ -215,15 +238,15 @@ fn the_arm_button_only_selects_and_says_where_r_records() {
     // A plain click selects without the sentence.
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 3,
             from_arm: false,
-        },
+        }),
     );
     assert_eq!(m.view().song.play_target, Some(3));
     assert_ne!(status(m), moved(3));
     // R records to the selected track.
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.recording.map(|r| r.track), Some(3));
 }
 
@@ -231,21 +254,21 @@ fn the_arm_button_only_selects_and_says_where_r_records() {
 fn nothing_changes_the_tracks_while_counting_in() {
     let m = &mut ready();
     three_tracks(m);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = tracks(m);
     for command in [
-        Command::DeleteTrack { track: 2 },
-        Command::RenameTrack {
+        Command::Tracks(TracksCommand::DeleteTrack { track: 2 }),
+        Command::Tracks(TracksCommand::RenameTrack {
             track: 2,
             name: "うら".into(),
-        },
-        Command::MoveTrack { track: 2, to: 0 },
-        Command::SetTrackColor { track: 2, color: 5 },
-        Command::SelectTrack {
+        }),
+        Command::Tracks(TracksCommand::MoveTrack { track: 2, to: 0 }),
+        Command::Tracks(TracksCommand::SetTrackColor { track: 2, color: 5 }),
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: true,
-        },
+        }),
     ] {
         cmd(m, command);
     }

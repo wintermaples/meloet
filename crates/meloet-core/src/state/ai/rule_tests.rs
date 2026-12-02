@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use meloet_model::edit;
 use meloet_model::made::Made;
 use meloet_model::{BuiltinInstrument, ClipId, Doc, Note, TrackId};
-use meloet_protocol::{Command, MixerCommand};
+use meloet_protocol::{Command, MixerCommand, SongCommand, TracksCommand, TransportCommand};
 
 use crate::ai::rule::testing::{write_clip, write_track};
 use crate::ai::{AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiRefusal, Rule, refusal};
@@ -90,10 +90,10 @@ fn delete_clip(clip: u32) -> AiAsk {
 }
 
 fn rename(track: u32, name: &str) -> Command {
-    Command::RenameTrack {
+    Command::Tracks(TracksCommand::RenameTrack {
         track,
         name: name.into(),
-    }
+    })
 }
 
 #[test]
@@ -180,13 +180,13 @@ fn a_rule_in_a_batch_merges_and_rewinds_with_the_batch() {
     assert_eq!(counts(m), (2, 0));
     assert_eq!(closed.step.as_ref(), m.play.history_rows(2, 2).first());
     assert_eq!(doc(m), after);
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
     assert_eq!(doc(m), before);
     assert_eq!(counts(m), (1, 1));
-    m.handle(Input::Command(Command::Redo));
+    m.handle(Input::Command(Command::Song(SongCommand::Redo)));
     assert_eq!(doc(m), after);
     assert_eq!(marks(m), [(60, Made::Ai), (64, Made::Ai), (67, Made::Ai)]);
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
 
     // Taken back: the song, the steps, and the step that could be redone.
     done(m, AiAsk::Begin { batch: 2 });
@@ -196,7 +196,7 @@ fn a_rule_in_a_batch_merges_and_rewinds_with_the_batch() {
     done(m, AiAsk::Rollback { batch: 2 });
     assert_eq!(doc(m), before);
     assert_eq!(counts(m), (1, 1));
-    m.handle(Input::Command(Command::Redo));
+    m.handle(Input::Command(Command::Song(SongCommand::Redo)));
     assert_eq!(doc(m), after);
 }
 
@@ -228,7 +228,7 @@ fn a_rule_is_not_run_where_no_write_is_taken() {
 fn a_rule_while_recording_is_refused() {
     let runs = Arc::new(AtomicU32::new(0));
     let m = &mut crate::state::tests::playing();
-    m.handle(Input::Command(Command::Record));
+    m.handle(Input::Command(Command::Transport(TransportCommand::Record)));
     let busy = m.ai_song().busy.expect("counting in or recording");
     assert!(
         matches!(busy, AiBusy::CountingIn | AiBusy::Recording),
@@ -318,7 +318,7 @@ fn undo_after_a_rule_brings_back_the_song_and_the_selection() {
         m.view().piano_roll.selected_notes.is_empty(),
         "the note is gone, and what was selected with it"
     );
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
     assert_eq!(doc(m), before);
     assert_eq!(counts(m), (2, 1));
     assert_eq!(m.view().piano_roll.selected_notes, notes);
@@ -329,11 +329,11 @@ fn undo_after_a_rule_brings_back_the_song_and_the_selection() {
     assert_eq!(counts(m), (3, 0));
     assert!(doc(m).tracks[0].clips.is_empty());
     assert!(m.view().arrange.selected_clips.is_empty());
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
     assert_eq!(doc(m), before);
     assert_eq!(m.view().arrange.selected_clips, [clip]);
     assert_eq!(m.view().arrange.selected_clip, Some(clip));
-    m.handle(Input::Command(Command::Redo));
+    m.handle(Input::Command(Command::Song(SongCommand::Redo)));
     assert!(m.view().arrange.selected_clips.is_empty());
     // The AI link's own undo, too.
     done(m, AiAsk::Undo);

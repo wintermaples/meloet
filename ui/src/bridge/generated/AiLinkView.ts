@@ -8,7 +8,7 @@ import type { AiPort } from "./AiPort";
  */
 export type AiLinkView = { 
 /**
- * The switch (`Command::SetAiLink`): 「オン」 / 「オフ」. A meloet setting
+ * The switch (`AiCommand::SetAiLink`): 「オン」 / 「オフ」. A meloet setting
  * (settings.json), not part of the song.
  */
 on: boolean, port: AiPort, };

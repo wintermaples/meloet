@@ -23,7 +23,7 @@ use meloet_model::notes::{self, WriteAt};
 use meloet_model::{Made, Note};
 use meloet_protocol::{
     AppState, Command, ExportChange, ExportCommand, ExportFormat, ExportRunView, PluginState,
-    ScaleMode, SoundView, StatusMessage,
+    ScaleMode, SoundView, StatusMessage, TracksCommand,
 };
 
 use font::{Font, Inst, KEY_RANGE, Preset, SAMPLE_ID, Smp, flat, range};
@@ -284,10 +284,10 @@ fn a_plugin_that_names_its_keys_writes_keys_outside_the_locked_scale() {
         highlight: true,
     });
     let write = |track: u32| {
-        core.send(Command::SelectTrack {
+        core.send(Command::Tracks(TracksCommand::SelectTrack {
             track: id(track),
             from_arm: false,
-        });
+        }));
         core.send(Command::AddNote {
             take: None,
             start: 0,
@@ -430,10 +430,10 @@ fn a_pattern_goes_on_a_plugin_that_names_its_keys() {
     let tracks = state.song.tracks.len();
     let steps = state.song.undo_count;
     let place = |track: u32| {
-        core.send(Command::SelectTrack {
+        core.send(Command::Tracks(TracksCommand::SelectTrack {
             track: id(track),
             from_arm: false,
-        });
+        }));
         core.send(Command::AddPattern {
             take: None,
             id: "eightBeat".into(),

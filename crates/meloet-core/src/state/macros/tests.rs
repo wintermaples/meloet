@@ -6,8 +6,8 @@ use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_model::{Doc, Gain, Note, StripId, TrackId, mixer};
 use meloet_protocol::{
     Command, EffectKind, EffectRef, EffectsCommand, HistoryRow, InsertRef, MacroNo, MacroOn,
-    MixerCommand, QuantizeAlign, SelectMode, SendBus, ShelfMode, StatusMessage, StepName, StripRef,
-    TimelineCommand,
+    MixerCommand, QuantizeAlign, SelectMode, SendBus, ShelfMode, SongCommand, StatusMessage,
+    StepName, StripRef, TimelineCommand, TracksCommand, TransportCommand,
 };
 
 use crate::macros::Macros;
@@ -81,12 +81,12 @@ fn saved(effects: &[Effect]) -> Option<Macros> {
 
 fn keep(m: &mut Model, steps: &[u64], name: &str) -> Vec<Effect> {
     let (steps, name) = (steps.to_vec(), name.to_owned());
-    cmd(m, Command::KeepMacro { steps, name })
+    cmd(m, Command::Song(SongCommand::KeepMacro { steps, name }))
 }
 
 fn run(m: &mut Model, name: &str) -> Vec<Effect> {
     let name = name.to_owned();
-    cmd(m, Command::RunMacro { name })
+    cmd(m, Command::Song(SongCommand::RunMacro { name }))
 }
 
 /// Copies the selected notes an octave up, then makes the copies 20 softer: two steps.
@@ -117,8 +117,8 @@ fn with_macro() -> Model {
     select(&mut m, &[0]);
     let steps = octave_up_and_softer(&mut m);
     keep(&mut m, &steps, "重ねる");
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(notes(&m).len(), 3);
     m
 }
@@ -146,13 +146,13 @@ fn a_row_says_whether_its_step_can_be_part_of_a_macro() {
     // Written at a tick of this song.
     assert_eq!(rows[3].no_macro, Some(MacroNo::OnlyHere));
     // Undone steps keep what they are; a new step drops them and what was noted of them.
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(self::rows(m)[2].no_macro, None);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(self::rows(m)[2].no_macro, None);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     select(m, &[1]);
     let command = Command::DeleteNotes {
         take: take(m),
@@ -210,7 +210,7 @@ fn nothing_is_kept_of_steps_that_cannot_be_or_are_gone() {
     assert_eq!(status(m), Some(StatusMessage::MacroNameTaken { name }));
     assert_eq!(m.view().library.macros.list[0].steps, 2);
     // A step undone and dropped by a new one is gone.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     select(m, &[1]);
     let command = Command::DeleteNotes {
         take: take(m),
@@ -260,11 +260,11 @@ fn a_macro_is_done_to_what_is_selected_and_is_one_step() {
     // The run of a macro is not the step of one intent.
     assert_eq!(row.no_macro, Some(MacroNo::NoRecord));
     // One undo takes it all back and selects what was selected; one redo does it again.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m).tracks, before.tracks);
     assert_eq!(selected(m), vec![1, 2]);
     assert_eq!(undo_count(m), done);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(notes(m).len(), 5);
     assert_eq!(undo_count(m), done + 1);
     assert!(matches!(last_row(m).name, StepName::RunMacro { .. }));
@@ -289,7 +289,7 @@ fn a_macro_needs_what_it_is_done_to() {
     assert_eq!(undo_count(m), done);
     // Not while recording.
     select(m, &[0]);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     run(m, "重ねる");
     assert_eq!(doc(m).tracks, before.tracks);
@@ -329,7 +329,7 @@ fn a_step_that_changes_nothing_is_passed_over_and_said() {
     assert_eq!(undo_count(m), done + 1);
     assert_eq!(notes(m)[0].key, was[0].key + 2);
     assert_eq!(last_row(m).name, StepName::RunMacro { name, count: 1 });
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(notes(m), was);
 }
 
@@ -466,10 +466,10 @@ fn a_mix_macro_goes_to_the_selected_track_and_its_free_slot() {
     let done = undo_count(m);
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
     run(m, "歌の下ごしらえ");
     let ran = StatusMessage::MacroRan {
@@ -494,15 +494,15 @@ fn a_mix_macro_goes_to_the_selected_track_and_its_free_slot() {
     // Track 3, with every slot free: slot 0 again.
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 3,
             from_arm: false,
-        },
+        }),
     );
     run(m, "歌の下ごしらえ");
     let t3 = StripId::Track(TrackId(3));
     assert_eq!(doc(m).insert(t3, 0).unwrap().value(0), Some(-30.0));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(doc(m).insert(t3, 0).is_none());
     assert_eq!(doc(m).channel(t3).unwrap().gain, Gain::default());
 }
@@ -518,14 +518,14 @@ fn when_the_strip_has_no_free_slot_the_macro_is_taken_back() {
     open_song(m, song);
     let steps = mix_steps(m);
     keep(m, &steps, "歌の下ごしらえ");
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
     let before = doc(m).clone();
     let done = undo_count(m);
@@ -541,7 +541,7 @@ fn when_the_strip_has_no_free_slot_the_macro_is_taken_back() {
     assert_eq!(doc(m).channel(t2).unwrap().gain, Gain::default());
     // No step is left, and the steps that could be redone before can be still.
     assert_eq!((undo_count(m), m.view().history.redo), (done, 2));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(last_row(m).name, StepName::AddEffect);
     assert_eq!(last_row(m).no_macro, None);
 }
@@ -564,8 +564,8 @@ fn a_clip_macro_goes_on_with_the_copy_it_made() {
     cmd(m, Command::RenameClip { clip: copy, name });
     keep(m, &[copied, last_row(m).step], "後ろに写す");
     assert_eq!(m.view().library.macros.list[0].needs, vec![MacroOn::Clips]);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     let before = doc(m).clone();
     cmd(m, Command::SelectClip { clip: Some(clip) });
     run(m, "後ろに写す");
@@ -594,13 +594,16 @@ fn deleting_a_macro_is_written_and_takes_its_key_along() {
     cmd(m, Command::SetShortcut { id, key });
     assert_eq!(m.view().workspace.shortcuts.len(), 1);
     let name = "重ねる".to_owned();
-    let effects = cmd(m, Command::DeleteMacro { name: name.clone() });
+    let effects = cmd(
+        m,
+        Command::Song(SongCommand::DeleteMacro { name: name.clone() }),
+    );
     assert_eq!(saved(&effects).expect("written").list().len(), 0);
     assert!(effects.iter().any(|e| matches!(e, Effect::SaveSettings(_))));
     assert!(m.view().library.macros.list.is_empty());
     assert!(m.view().workspace.shortcuts.is_empty());
     // Gone: nothing more is written.
-    assert!(saved(&cmd(m, Command::DeleteMacro { name })).is_none());
+    assert!(saved(&cmd(m, Command::Song(SongCommand::DeleteMacro { name }))).is_none());
 }
 
 #[test]

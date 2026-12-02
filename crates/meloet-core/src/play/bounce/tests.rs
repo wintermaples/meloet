@@ -285,7 +285,7 @@ fn the_new_track_and_its_file_follow_the_language_of_the_names() {
 /// back, redo moves it again, and so does a jump over more than one step.
 #[test]
 fn the_solo_goes_with_the_sound() {
-    use meloet_protocol::{Command, MixerCommand, TimelineCommand};
+    use meloet_protocol::{Command, MixerCommand, SongCommand, TimelineCommand};
 
     use crate::play::tests::{cmd, ready};
     use crate::state::Model;
@@ -317,10 +317,10 @@ fn the_solo_goes_with_the_sound() {
     let first = m.view().song.tracks[1].id;
     assert_eq!(soloed(m), [first]);
     assert!(m.view().song.tracks[0].muted);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(soloed(m), [1]);
     assert!(!m.view().song.tracks[0].muted);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(soloed(m), [first]);
 
     // From a keys track with no solo nothing moves.
@@ -331,26 +331,26 @@ fn the_solo_goes_with_the_sound() {
     let row = m.history_rows(1, 1).pop().expect("the tempo's row");
     cmd(
         m,
-        Command::HistoryJump {
+        Command::Song(SongCommand::HistoryJump {
             index: row.index,
             step: row.step,
-        },
+        }),
     );
     assert_eq!(m.view().song.tracks.len(), 1);
     assert_eq!(soloed(m), [1]);
     let row = m.history_rows(3, 3).pop().expect("the second bounce's row");
     cmd(
         m,
-        Command::HistoryJump {
+        Command::Song(SongCommand::HistoryJump {
             index: row.index,
             step: row.step,
-        },
+        }),
     );
     assert_eq!(soloed(m), [first]);
 
     // Only a solo that is still where the step put it goes back.
     cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: first }));
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(soloed(m), Vec::<u32>::new());
 }

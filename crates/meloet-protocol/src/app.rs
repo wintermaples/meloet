@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RecentSong {
-    /// `Command::OpenRecent` names the row by it.
+    /// `SongCommand::OpenRecent` names the row by it.
     pub id: u32,
     /// The song's name.
     pub name: String,

@@ -181,7 +181,9 @@ fn a_batch_whose_fifth_operation_fails_changes_nothing() {
     let history = r.core.snapshot().state.history;
     assert_eq!((history.current, history.redo, history.total), (1, 1, 2));
     assert_eq!(song(&r).unsaved, before.unsaved);
-    r.core.send(meloet_protocol::Command::Redo);
+    r.core.send(meloet_protocol::Command::Song(
+        meloet_protocol::SongCommand::Redo,
+    ));
     wait_for("the redo", || steps(&r) == 2);
     let mixer = ok(&mut c, "get_mixer", json!({}));
     assert_eq!(mixer["tracks"][0]["volume_db"], -4.0, "{mixer}");
@@ -504,7 +506,7 @@ fn another_call_waits_for_the_batch_and_so_does_the_person() {
 
 #[test]
 fn a_proposal_changes_nothing_until_the_person_takes_parts_of_it() {
-    use meloet_protocol::Command;
+    use meloet_protocol::{AiCommand, Command};
     let r = running("batch-propose");
     let mut c = Client::start(&r.socket);
     ok(&mut c, "add_track", json!({ "sound": "sine" }));
@@ -540,10 +542,10 @@ fn a_proposal_changes_nothing_until_the_person_takes_parts_of_it() {
     assert_eq!(read["proposals"][0]["state"], "waiting", "{read}");
 
     // The person takes the notes and leaves the fader.
-    r.core.send(Command::AcceptProposal {
+    r.core.send(Command::Ai(AiCommand::AcceptProposal {
         proposal: id,
         parts: vec![1],
-    });
+    }));
     wait_for("the step", || song(&r).undo_count == before.undo_count + 1);
     let now = song(&r);
     assert_eq!(now.song.doc.tracks[1].clips.len(), 1);

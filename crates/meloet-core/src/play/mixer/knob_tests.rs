@@ -8,8 +8,8 @@ use meloet_model::{
 };
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Command, EffectsCommand, InstrumentKind, LaneHome, LaneName,
-    MixerCommand, SelectedParams, SoundKnob, SoundKnobsView, StatusMessage, StepName, StepWhat,
-    TrackRef,
+    MixerCommand, SelectedParams, SongCommand, SoundKnob, SoundKnobsView, StatusMessage, StepName,
+    StepWhat, TrackRef, TracksCommand,
 };
 
 use super::Preview;
@@ -42,7 +42,7 @@ fn two_sounds(m: &mut Model) {
         knobs: Default::default(),
         voice: None,
     }));
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/つまみ.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -194,10 +194,10 @@ fn a_drag_is_heard_and_is_one_step_when_let_go_and_esc_goes_back() {
         )
     );
 
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(knob_ops(&effects), [(seat, [50.0, 50.0, 50.0, 0.0])]);
     assert_eq!(shown(m).unwrap().values[0], 50.0);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(shown(m).unwrap().values[0], 25.0);
 
     cmd(m, piano(SoundKnob::Vibrato, 70.0, false));
@@ -318,7 +318,10 @@ fn a_copy_of_a_track_sounds_with_the_same_knobs() {
     two_sounds(m);
     cmd(m, piano(SoundKnob::Brightness, 20.0, true));
     cmd(m, piano(SoundKnob::Vibrato, 65.0, true));
-    let effects = cmd(m, Command::DuplicateTrack { track: PIANO });
+    let effects = cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: PIANO }),
+    );
     let seats = m.play().track_seats();
     let copy = seats[1].expect("the copy is next to the piano, on a seat");
     assert_ne!(Some(copy), seats[0]);

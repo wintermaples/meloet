@@ -15,7 +15,7 @@ use std::time::Duration;
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
     AppState, AudioClipState, ClipView, Command, MissingRef, Peaks, SelectMode, SelectedParams,
-    SongAnswer, SongFile, StatusMessage,
+    SongAnswer, SongCommand, SongFile, StatusMessage, TracksCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -131,7 +131,7 @@ fn import(core: &Core, pick: &Pick, files: Vec<PathBuf>, count: usize) -> AppSta
 }
 
 fn save(core: &Core) -> AppState {
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     state_when(core, "the song is saved", |s| {
         s.song.file == SongFile::Saved
     })
@@ -140,7 +140,7 @@ fn save(core: &Core) -> AppState {
 fn open(core: &Core, pick: &Pick, song: &Path) -> AppState {
     pick.lock().unwrap().song = Some(song.to_owned());
     let serial = core.snapshot().state.song.serial;
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     state_when(core, "the song is open", |s| s.song.serial != serial)
 }
 
@@ -207,7 +207,7 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
     // One more file, and its step undone: only the history names it from now on.
     import(&core, &pick, vec![fixture("click.flac")], 1);
     assert_eq!(names(&work), ["click.flac", "click.mp3", "ドラム.wav"]);
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     state_when(&core, "the import is undone", |s| clips(s).len() == 2);
 
     // The first save: what the song names moves into the song's folder, the rest stays.
@@ -222,7 +222,7 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
             .all(|(_, state)| *state == AudioClipState::Ready)
     );
     // Done again after the save: the clip is back and its file is still found.
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     let state = state_when(&core, "the clip is back", |s| clips(s).len() == 3);
     assert!(
         states(&state)
@@ -233,7 +233,7 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
     // A save under another name: what the folder has is copied, what is new is moved; the
     // folder before is as it was.
     pick.lock().unwrap().save_as = Some(root.join("elsewhere/別の曲"));
-    core.send(Command::SaveSongAs);
+    core.send(Command::Song(SongCommand::SaveSongAs));
     let state = state_when(&core, "the song is saved under another name", |s| {
         s.song.name == "別の曲" && s.song.file == SongFile::Saved
     });
@@ -254,14 +254,14 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
     // A new song without saving: what was brought in for the old one is nobody's.
     import(&core, &pick, vec![fixture("click.ogg")], 1);
     assert_eq!(names(&work), ["click.ogg"]);
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     let asked = state_when(&core, "the song asks before it goes", |s| {
         s.workspace.song_dialog.is_some()
     });
-    core.send(Command::AnswerSongDialog {
+    core.send(Command::Song(SongCommand::AnswerSongDialog {
         dialog: asked.workspace.song_dialog.unwrap().id,
         answer: SongAnswer::DontSave,
-    });
+    }));
     state_when(&core, "the new song is there", |s| s.song.tracks.len() == 1);
     wait_for(PATIENCE, || names(&work).is_empty().then_some(()))
         .expect("the work place is emptied");
@@ -352,9 +352,9 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
         s.status.message == Some(StatusMessage::AudioMissing { count: 2 })
     });
     let drum = clips(&state)[1].audio.as_ref().unwrap().audio;
-    core.send(Command::RemoveMissing {
+    core.send(Command::Tracks(TracksCommand::RemoveMissing {
         missing: MissingRef::Audio { audio: drum },
-    });
+    }));
     let state = state_when(&core, "the clip is taken out", |s| clips(s).len() == 1);
     assert_eq!(
         (state.history.total, state.song.file),
@@ -438,7 +438,7 @@ fn the_audio_of_a_deleted_clip_stays_out_of_the_song_folder() {
     assert_eq!(table_of(&song), ["click.mp3"]);
 
     // Undone after the save: the clip is back, and its file is found in the work place.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     let state = state_when(&core, "the clip is back", |s| clips(s).len() == 2);
     assert_eq!(
         states(&state),
@@ -459,14 +459,14 @@ fn the_audio_of_a_deleted_clip_stays_out_of_the_song_folder() {
     assert_eq!(table_of(&song), ["click.mp3"]);
     assert_eq!(names(&song_dir.join(AUDIO)), ["click.mp3", "click.ogg"]);
     // And an undo still finds it there.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     let state = state_when(&core, "the clip is back again", |s| clips(s).len() == 2);
     assert!(
         states(&state)
             .iter()
             .all(|(_, state)| *state == AudioClipState::Ready)
     );
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     state_when(&core, "the clip is deleted again", |s| clips(s).len() == 1);
 
     // A file that was never in the folder, its clip deleted, the song saved and let go of:
@@ -476,7 +476,7 @@ fn the_audio_of_a_deleted_clip_stays_out_of_the_song_folder() {
     save(&core);
     assert_eq!(names(&work), ["click.flac"]);
     assert_eq!(names(&song_dir.join(AUDIO)), ["click.mp3", "click.ogg"]);
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     state_when(&core, "the new song is there", |s| s.song.tracks.len() == 1);
     wait_for(PATIENCE, || names(&work).is_empty().then_some(()))
         .expect("the work place is emptied");

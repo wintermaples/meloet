@@ -4,6 +4,10 @@
 use meloet_engine::ROUTE_TARGET;
 
 use super::*;
+use meloet_protocol::KeysCommand;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 fn key(m: &mut Model, key: u8, down: bool, tick: f64, routes: u16) {
     use meloet_model::record::RecEventKind;
@@ -25,32 +29,41 @@ fn two_inputs_and_two_keyboards_are_recorded_to_four_tracks_as_one_step() {
     // Track 1 keys, the vocal track on input 1.
     let (mut m, sung) = with_vocal(2);
     // A second vocal track on input 2; it is selected, so both ● are on.
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let sung_2 = m.view().song.tracks[2].id;
     cmd(
         &mut m,
-        Command::SetVocalInput {
+        Command::Tracks(TracksCommand::SetVocalInput {
             track: sung_2,
             input: meloet_protocol::VocalInput::Mono2,
-        },
+        }),
     );
     // A second keys track with its ● set by hand; each takes its own keyboard.
-    cmd(&mut m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     let keys_2 = (m.view().song.tracks.iter())
         .find(|t| t.keys_in.is_some() && t.id != 1)
         .expect("the copy")
         .id;
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
-    cmd(&mut m, Command::ToggleKeysArm { track: keys_2 });
+    cmd(
+        &mut m,
+        Command::Keys(KeysCommand::ToggleKeysArm { track: keys_2 }),
+    );
     for (track, keyboard) in [(1, "kb a"), (keys_2, "kb b")] {
         let keyboard = Some(keyboard.to_owned());
-        cmd(&mut m, Command::SetKeysFrom { track, keyboard });
+        cmd(
+            &mut m,
+            Command::Keys(KeysCommand::SetKeysFrom { track, keyboard }),
+        );
     }
     let undo = m.view().song.undo_count;
 
@@ -83,7 +96,7 @@ fn two_inputs_and_two_keyboards_are_recorded_to_four_tracks_as_one_step() {
     key(&mut m, 72, true, 100.0, also);
     key(&mut m, 60, false, 500.0, ROUTE_TARGET);
     key(&mut m, 72, false, 900.0, also);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     m.handle(Input::Record(RecordReport::Stopped {
         t_us: 5_000_000,
         tick: 4.0 * Q as f64,
@@ -118,11 +131,11 @@ fn two_inputs_and_two_keyboards_are_recorded_to_four_tracks_as_one_step() {
     }
 
     // Undo takes all four away, redo brings them back.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let doc = &m.play.song().doc;
     assert!(doc.audio.is_empty());
     assert!(doc.tracks.iter().all(|t| t.clips.is_empty()));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     let doc = &m.play.song().doc;
     assert_eq!(doc.audio.len(), 2);
     assert!(doc.tracks.iter().all(|t| t.clips.len() == 1));

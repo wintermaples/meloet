@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use meloet_model::{InstrumentRef, Song, Track, TrackColor, TrackId};
 use meloet_protocol::{
-    AutomationCommand, Command, MixerCommand, SongFile, TimelineCommand, TransportState,
+    AutomationCommand, Command, MixerCommand, SongCommand, SongFile, TimelineCommand,
+    TransportCommand, TransportState,
 };
 
 use crate::feed::EngineOp;
@@ -49,7 +50,7 @@ pub(crate) fn three_tracks(m: &mut Model) -> Vec<Effect> {
             voice: None,
         }));
     }
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -69,10 +70,16 @@ fn mute_is_a_step_and_the_engine_follows_undo_and_redo() {
     assert_eq!(m.view().song.undo_count, 1);
     assert_eq!(m.view().song.file, SongFile::Changed);
 
-    assert_eq!(silent(&cmd(m, Command::Undo)), Some(vec![]));
+    assert_eq!(
+        silent(&cmd(m, Command::Song(SongCommand::Undo))),
+        Some(vec![])
+    );
     assert_eq!(flags(m)[1], (false, false));
     assert_eq!(m.view().song.file, SongFile::Saved);
-    assert_eq!(silent(&cmd(m, Command::Redo)), Some(vec![1]));
+    assert_eq!(
+        silent(&cmd(m, Command::Song(SongCommand::Redo))),
+        Some(vec![1])
+    );
     assert_eq!(flags(m)[1], (true, false));
     // Nothing that changes what plays tells the engine anything.
     assert_eq!(
@@ -119,7 +126,10 @@ fn solo_is_not_a_step_and_mute_beats_it() {
     );
     assert_eq!(flags(m), [(false, true), (true, true), (false, false)]);
     // Undo takes back the mute, not the solo.
-    assert_eq!(silent(&cmd(m, Command::Undo)), Some(vec![2]));
+    assert_eq!(
+        silent(&cmd(m, Command::Song(SongCommand::Undo))),
+        Some(vec![2])
+    );
     assert_eq!(flags(m), [(false, true), (false, true), (false, false)]);
     cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 1 }));
     assert_eq!(
@@ -150,13 +160,13 @@ fn another_song_drops_the_solo_and_the_engine_hears_it() {
 
     cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 1 }));
-    cmd(m, Command::NewSong);
+    cmd(m, Command::Song(SongCommand::NewSong));
     cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: m.view().workspace.song_dialog.unwrap().id,
             answer: meloet_protocol::SongAnswer::DontSave,
-        },
+        }),
     );
     assert_eq!(flags(m), [(false, false)]);
 }
@@ -177,8 +187,11 @@ fn a_stream_that_opens_hears_what_is_silent() {
 fn mute_is_taken_while_recording_and_the_recording_goes_on() {
     let m = &mut ready();
     cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
-    cmd(m, Command::SetCountIn { bars: 0 });
-    let effects = cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    let effects = cmd(m, Command::Transport(TransportCommand::Record));
     assert!(
         effects
             .iter()
@@ -205,7 +218,7 @@ fn mute_is_taken_while_recording_and_the_recording_goes_on() {
     assert!(m.view().song.tracks[0].soloed);
     // Undo waits.
     let steps = m.view().song.undo_count;
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.undo_count, steps);
 }
 

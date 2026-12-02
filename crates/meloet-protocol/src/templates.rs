@@ -26,7 +26,7 @@ pub enum TemplateKind {
     Song,
 }
 
-/// What `Command::KeepTemplate` keeps.
+/// What `TracksCommand::KeepTemplate` keeps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -67,7 +67,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StatusMessage, StepName};
+    use crate::{Command, SongCommand, StatusMessage, StepName, TracksCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -80,48 +80,48 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::KeepTemplate {
+            Command::Tracks(TracksCommand::KeepTemplate {
                 from: TemplateFrom::Track { track: 3 },
                 name: "いつもの歌".into(),
-            },
+            }),
             json!({"type": "keepTemplate", "from": {"kind": "track", "track": 3},
                    "name": "いつもの歌"}),
         );
         both_ways(
-            Command::KeepTemplate {
+            Command::Tracks(TracksCommand::KeepTemplate {
                 from: TemplateFrom::Chain {
                     strip: StripRef::Track { id: 2 },
                 },
                 name: "歌の並び".into(),
-            },
+            }),
             json!({"type": "keepTemplate",
                    "from": {"kind": "chain", "strip": {"kind": "track", "id": 2}},
                    "name": "歌の並び"}),
         );
         both_ways(
-            Command::KeepTemplate {
+            Command::Tracks(TracksCommand::KeepTemplate {
                 from: TemplateFrom::Song,
                 name: "バンド".into(),
-            },
+            }),
             json!({"type": "keepTemplate", "from": {"kind": "song"}, "name": "バンド"}),
         );
         both_ways(
-            Command::AddTrackFromTemplate { id: 4 },
+            Command::Tracks(TracksCommand::AddTrackFromTemplate { id: 4 }),
             json!({"type": "addTrackFromTemplate", "id": 4}),
         );
         both_ways(
-            Command::PutEffectChain {
+            Command::Tracks(TracksCommand::PutEffectChain {
                 id: 4,
                 strip: StripRef::Master,
-            },
+            }),
             json!({"type": "putEffectChain", "id": 4, "strip": {"kind": "master"}}),
         );
         both_ways(
-            Command::NewSongFromTemplate { id: 5 },
+            Command::Song(SongCommand::NewSongFromTemplate { id: 5 }),
             json!({"type": "newSongFromTemplate", "id": 5}),
         );
         both_ways(
-            Command::DeleteTemplate { id: 5 },
+            Command::Tracks(TracksCommand::DeleteTemplate { id: 5 }),
             json!({"type": "deleteTemplate", "id": 5}),
         );
     }

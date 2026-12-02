@@ -118,7 +118,7 @@ impl Play {
         self.replay
     }
 
-    /// 「弾き直し」 (`Command::SetReplay`): as [`Play::set_overdub`], takes effect at the
+    /// 「弾き直し」 (`TransportCommand::SetReplay`): as [`Play::set_overdub`], takes effect at the
     /// next pass of a loop recording going on, else at the next recording. Returns whether
     /// 「重ねる」 went off with it.
     pub fn set_replay(&mut self, on: bool) -> bool {
@@ -143,7 +143,7 @@ impl Play {
         !self.busy() && (self.recent.played_along(self.song.keys_target())).is_some()
     }
 
-    /// 「さっきのを、弾き直しとして入れる」 (`Command::ReplayPlayed`): what was played along
+    /// 「さっきのを、弾き直しとして入れる」 (`TransportCommand::ReplayPlayed`): what was played along
     /// with the song goes in as a recording with 「弾き直し」 on does, and is forgotten.
     /// What was played while the song stood still has no place of its own to replace at, and
     /// stays for 「さっきのを残す」.

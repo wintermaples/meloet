@@ -33,7 +33,7 @@ impl Play {
         }
     }
 
-    /// The end of a drag of a track's head (`Command::PlaceTrack`).
+    /// The end of a drag of a track's head (`TracksCommand::PlaceTrack`).
     pub fn place_track(
         &mut self,
         track: u32,

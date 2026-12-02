@@ -162,7 +162,9 @@ pub fn running(name: &str) -> Running {
     let core = Arc::new(Core::start(offline(&runtime)));
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(meloet_protocol::Command::SetAiLink { on: true });
+    core.send(meloet_protocol::Command::Ai(
+        meloet_protocol::AiCommand::SetAiLink { on: true },
+    ));
     wait_for("the socket", || socket.exists());
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }

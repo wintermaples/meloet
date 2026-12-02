@@ -8,7 +8,7 @@ use meloet_protocol::MonitorEffects;
 use super::Play;
 
 impl Play {
-    /// `Command::SetMonitorEffects`. Nothing for a track that is not a vocal one or whose
+    /// `TracksCommand::SetMonitorEffects`. Nothing for a track that is not a vocal one or whose
     /// 「モニター」 is off, also while counting in and recording (it is taken then).
     pub fn set_monitor_effects(&mut self, track: u32, effects: MonitorEffects, commit: bool) {
         let id = TrackId(track);

@@ -6,8 +6,8 @@ use meloet_model::{
     TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, SamplerFormView, SamplerKeysView, SamplerLayout, SelectedParams, ShelfMode, SoundRef,
-    SoundView, StatusMessage, StepName,
+    Command, SamplerFormView, SamplerKeysView, SamplerLayout, SelectedParams, ShelfMode,
+    SongCommand, SoundRef, SoundView, StatusMessage, StepName,
 };
 
 use super::super::tests::{cmd, ready};
@@ -298,7 +298,7 @@ fn the_layout_and_the_values_change_every_track_of_the_sound() {
         (1_000, 400_000, 48, 60)
     );
     assert_eq!(k.looped, Some((5_000, 5_064)));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let (_, back) = made(&m);
     assert!(matches!(back.form, meloet_model::SamplerForm::Keys(k) if k.root == 60));
 }
@@ -338,14 +338,14 @@ fn the_shelf_lists_and_auditions_the_songs_sounds() {
 #[test]
 fn a_piece_nothing_wants_is_let_go() {
     let (mut m, _) = make(SamplerLayout::Keys, facts(&[], None));
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(
         effects
             .iter()
             .any(|e| matches!(e, Effect::DropPiece(k) if *k == key())),
         "{effects:?}"
     );
-    let effects = cmd(&mut m, Command::Redo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(loads(&effects), [key()]);
 }
 
@@ -439,7 +439,7 @@ fn a_file_brought_in_becomes_a_sound_and_goes_into_the_audio_table() {
             .iter()
             .any(|a| a.id == s.audio.id)
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(
         m.play().song().doc.audio.len(),
         1,

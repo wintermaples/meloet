@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use meloet_model::Doc;
 use meloet_protocol::{
-    BarSpan, Command, MarkerView, MeterChangeView, TempoPointView, TickSpan, TimelineCommand,
-    TimelineRef, TimelineView, TransportState,
+    BarSpan, Command, MarkerView, MeterChangeView, SongCommand, TempoPointView, TickSpan,
+    TimelineCommand, TimelineRef, TimelineView, TransportCommand, TransportState,
 };
 
 use super::super::tests::{cmd, hear, ready, record_once, started, status};
@@ -72,7 +72,7 @@ fn recorded(m: &mut Model, stop: u64) {
 
 /// K at `tick`, the name field left open. Returns the marker's id.
 fn add_marker_at(m: &mut Model, tick: u64, name: &str) -> u32 {
-    cmd(m, Command::Locate { tick });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick }));
     cmd(
         m,
         Command::Timeline(TimelineCommand::AddMarker {
@@ -159,16 +159,16 @@ fn a_tempo_point_snaps_is_selected_and_is_one_step() {
     assert_eq!((steps(m), points(m).len()), (4, 2));
 
     // Undo and redo bring the selection back with the song.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((tl(m).tempo_bpm, tl(m).selected), (96.0, point(4 * BAR)));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m)[0], (4 * BAR, 104.0, false));
     assert_eq!(tl(m).selected, point(8 * BAR));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((points(m).len(), tl(m).selected), (1, point(4 * BAR)));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((points(m).len(), tl(m).selected), (0, None));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(tl(m).selected, point(4 * BAR));
     // Commands for a point that undo took away do nothing.
     for command in [
@@ -355,7 +355,7 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
         }),
     );
     assert_eq!(steps(m), before + 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((points(m).len(), tl(m).selected), (2, point(Q)));
 }
 
@@ -499,11 +499,11 @@ fn a_meter_change_is_added_moved_set_and_deleted() {
         }),
     );
     assert_eq!(steps(m), 7);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((changes(m), tl(m).selected), (vec![(1, 7, 8)], flag(1)));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((changes(m), tl(m).selected), (vec![(8, 7, 8)], flag(8)));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!((changes(m), tl(m).selected), (vec![(1, 7, 8)], flag(1)));
 }
 
@@ -556,7 +556,10 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
     );
     let before = steps(m);
     // Before the first point: the head.
-    cmd(m, Command::Locate { tick: BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: BAR }),
+    );
     cmd(
         m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
@@ -587,7 +590,10 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
         Command::Timeline(TimelineCommand::SetMeter { num: 4, den: 4 }),
     );
     // Inside the ramp: the point it starts from.
-    cmd(m, Command::Locate { tick: 6 * BAR + 77 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 6 * BAR + 77 }),
+    );
     cmd(
         m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 108.0 }),
@@ -602,7 +608,10 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
         })
     );
     // At the flag and after it: the flag.
-    cmd(m, Command::Locate { tick: 8 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 8 * BAR }),
+    );
     cmd(
         m,
         Command::Timeline(TimelineCommand::SetMeter { num: 6, den: 8 }),
@@ -638,7 +647,10 @@ fn the_transport_changes_the_point_in_force_and_says_which() {
 #[test]
 fn a_marker_at_a_tick_snaps_there_and_not_at_the_play_line() {
     let m = &mut ready();
-    cmd(m, Command::Locate { tick: 6 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 6 * BAR }),
+    );
     cmd(
         m,
         Command::Timeline(TimelineCommand::AddMarker {
@@ -665,7 +677,7 @@ fn a_marker_at_a_tick_snaps_there_and_not_at_the_play_line() {
     );
     assert_eq!(steps(m), 2);
     assert!(markers(m)[1].0 <= meloet_model::MAX_TICK);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(markers(m).len(), 1);
 }
 
@@ -674,9 +686,9 @@ fn a_marker_and_the_name_typed_into_its_field_are_one_step() {
     let m = &mut ready();
     cmd(
         m,
-        Command::Locate {
+        Command::Transport(TransportCommand::Locate {
             tick: 2 * BAR + Q / 2 + 10,
-        },
+        }),
     );
     cmd(
         m,
@@ -711,9 +723,9 @@ fn a_marker_and_the_name_typed_into_its_field_are_one_step() {
         }]
     );
     // Undo takes the marker away whole; redo brings it back with the name typed.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((markers(m).len(), tl(m).selected), (0, None));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(markers(m)[0].1, "サビ");
     assert_eq!((tl(m).selected, tl(m).renaming), (marker(id), None));
 
@@ -793,15 +805,15 @@ fn what_ends_the_one_step_of_a_new_marker() {
         }),
     );
     assert_eq!(steps(m), 3);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(markers(m)[0].1, "マーカー 1");
 
     // Undo while the field is open: the marker goes and the field with it.
     let m = &mut ready();
     let id = add_marker_at(m, 0, "マーカー 1");
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((tl(m).renaming, markers(m).len()), (None, 0));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(tl(m).renaming, None);
     cmd(
         m,
@@ -822,7 +834,7 @@ fn what_ends_the_one_step_of_a_new_marker() {
         }),
     );
     assert_eq!((tl(m).renaming, tl(m).selected, steps(m)), (None, None, 2));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!((tl(m).renaming, tl(m).selected), (None, marker(id)));
 
     // A second marker: the first one's field is not the open one any more.
@@ -926,7 +938,10 @@ fn markers_move_go_and_step() {
         Command::Timeline(TimelineCommand::StepMarker { forward: false }),
     );
     assert_eq!(m.view().transport.position, 4 * BAR, "none before it");
-    cmd(m, Command::Locate { tick: 5 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 5 * BAR }),
+    );
     cmd(
         m,
         Command::Timeline(TimelineCommand::StepMarker { forward: false }),
@@ -958,7 +973,7 @@ fn markers_move_go_and_step() {
         }),
     );
     assert_eq!(steps(m), before + 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(tl(m).markers[2].id, c);
     assert_eq!(tl(m).selected, marker(a));
 
@@ -984,7 +999,7 @@ fn markers_move_go_and_step() {
 #[test]
 fn the_marker_at_the_ear_while_playing() {
     let m = &mut ready();
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(
         m,
         1,
@@ -1013,35 +1028,38 @@ fn the_marker_at_the_ear_while_playing() {
 #[test]
 fn the_loop_range_is_a_step_and_on_and_off_are_not() {
     let m = &mut ready();
-    cmd(m, Command::Locate { tick: 2 * BAR + 5 });
-    let made = cmd(m, Command::ToggleLoop);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 2 * BAR + 5 }),
+    );
+    let made = cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert_eq!(loops(&made), [(2 * BAR, 6 * BAR, true)]);
     assert_eq!(steps(m), 1);
-    cmd(m, Command::ToggleLoop);
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert_eq!(steps(m), 1);
     let set = cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 9,
             to_bar: 5,
-        },
+        }),
     );
     assert_eq!(loops(&set), [(4 * BAR, 8 * BAR, true)]);
     assert_eq!(steps(m), 2);
     // The same range again: no step, and the loop comes on.
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     let again = cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 5,
             to_bar: 9,
-        },
+        }),
     );
     assert_eq!(loops(&again), [(4 * BAR, 8 * BAR, true)]);
     assert_eq!(steps(m), 2);
     // Undo brings the range back, tells the engine, and leaves the loop on.
-    let undone = cmd(m, Command::Undo);
+    let undone = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(loops(&undone), [(2 * BAR, 6 * BAR, true)]);
     assert_eq!(
         m.view().song.loop_range,
@@ -1050,12 +1068,12 @@ fn the_loop_range_is_a_step_and_on_and_off_are_not() {
             end: 6 * BAR
         })
     );
-    let undone = cmd(m, Command::Undo);
+    let undone = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(loops(&undone), [(0, 0, false)]);
     assert_eq!(m.view().song.loop_range, None);
     assert!(!m.view().song.loop_on, "no range, nothing to go round");
-    cmd(m, Command::Redo);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(
         m.play().steps()[1],
         StepKind::SetLoop {
@@ -1078,10 +1096,10 @@ fn bars_follow_the_meter_where_they_are() {
     );
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 2,
             to_bar: 5,
-        },
+        }),
     );
     assert_eq!(
         m.view().song.loop_range,
@@ -1101,14 +1119,14 @@ fn bars_follow_the_meter_where_they_are() {
             ..
         })
     ));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     cmd(
         m,
-        Command::Locate {
+        Command::Transport(TransportCommand::Locate {
             tick: 2 * BAR + 3 * Q + 60,
-        },
+        }),
     );
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert_eq!(
         m.view().song.loop_range,
         Some(TickSpan {
@@ -1117,9 +1135,12 @@ fn bars_follow_the_meter_where_they_are() {
         })
     );
     // The count-in counts the beats of the bar the recording starts in.
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert_eq!(m.view().transport.count_in_beats, 3);
-    cmd(m, Command::Locate { tick: 100 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 100 }),
+    );
     assert_eq!(m.view().transport.count_in_beats, 4);
 }
 
@@ -1139,9 +1160,9 @@ fn a_paste_lands_on_the_bar_of_the_meter_there() {
     cmd(m, Command::CopyClips { clips: vec![clip] });
     cmd(
         m,
-        Command::Locate {
+        Command::Transport(TransportCommand::Locate {
             tick: 2 * BAR + 3 * Q + 60,
-        },
+        }),
     );
     cmd(m, Command::PasteClips { to: None });
     let clips = m.view().song.tracks[0].clips.clone();
@@ -1168,7 +1189,7 @@ fn loop_from_a_marker_to_the_next_or_to_the_song_end() {
     assert!(m.view().song.loop_on);
     assert_eq!(tl(m).selected, marker(late), "selects nothing");
     // The same range: on again, with no step.
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     let o = cmd(
         m,
         Command::Timeline(TimelineCommand::LoopFromMarker { id: a }),
@@ -1206,7 +1227,7 @@ fn loop_from_a_marker_to_the_next_or_to_the_song_end() {
     );
     assert_eq!(loops(&o), [(4 * BAR, 6 * BAR, true)]);
     // Undo takes the range back and leaves the loop on.
-    let o = cmd(m, Command::Undo);
+    let o = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(loops(&o), [(9 * BAR + Q, 13 * BAR + Q, true)]);
 }
 
@@ -1235,7 +1256,7 @@ fn nothing_of_the_timeline_changes_while_recording() {
         Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
     );
     let before = (tl(m), steps(m), m.view().song.loop_range);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     for round in 0..2 {
         for command in [
@@ -1284,11 +1305,11 @@ fn nothing_of_the_timeline_changes_while_recording() {
             Command::Timeline(TimelineCommand::GoToMarker { id }),
             Command::Timeline(TimelineCommand::StepMarker { forward: true }),
             Command::Timeline(TimelineCommand::LoopFromMarker { id }),
-            Command::SetLoop {
+            Command::Transport(TransportCommand::SetLoop {
                 from_bar: 1,
                 to_bar: 3,
-            },
-            Command::ToggleLoop,
+            }),
+            Command::Transport(TransportCommand::ToggleLoop),
         ] {
             cmd(m, command.clone());
             assert_eq!(
@@ -1479,13 +1500,13 @@ fn random_command(rng: &mut Rng, view: &TimelineView) -> Command {
             forward: rng.below(2) == 0,
         }),
         16 => Command::Timeline(TimelineCommand::LoopFromMarker { id: a_marker }),
-        17 => Command::SetLoop {
+        17 => Command::Transport(TransportCommand::SetLoop {
             from_bar: 1 + bar,
             to_bar: 1 + rng.below(20) as u32,
-        },
-        18 => Command::ToggleLoop,
+        }),
+        18 => Command::Transport(TransportCommand::ToggleLoop),
         19 => Command::Timeline(TimelineCommand::SetTempo { bpm }),
-        _ => Command::Locate { tick },
+        _ => Command::Transport(TransportCommand::Locate { tick }),
     }
 }
 
@@ -1574,14 +1595,14 @@ fn random_commands_undo_and_redo_come_back_to_the_same_songs_and_selections() {
                 }
                 // Not past the recording the walk starts from.
                 7..=8 if at > 0 => {
-                    cmd(m, Command::Undo);
+                    cmd(m, Command::Song(SongCommand::Undo));
                     let before_step = line[at].1;
                     at -= 1;
                     assert_eq!(tl(m).selected, before_step, "{ctx}: undo");
                 }
                 7..=8 => {}
                 _ => {
-                    cmd(m, Command::Redo);
+                    cmd(m, Command::Song(SongCommand::Redo));
                     if at + 1 < line.len() {
                         at += 1;
                         assert_eq!(tl(m).selected, line[at].2, "{ctx}: redo");

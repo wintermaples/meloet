@@ -4,7 +4,8 @@ use meloet_model::{PluginPlace, StepKind, TrackId};
 use meloet_plugin::wire::{ParamInfo, ParamNow, ParamShape, TextValue};
 use meloet_protocol::{
     Command, EffectRef, EffectsCommand, InsertRef, ParamValues, PluginSlotRef, PluginWindowKind,
-    PluginWindowView, PluginsCommand, SelectedParams, ShelfMode, StripRef,
+    PluginWindowView, PluginsCommand, SelectedParams, ShelfMode, SongCommand, StripRef,
+    TracksCommand,
 };
 
 use super::*;
@@ -427,7 +428,7 @@ fn a_window_is_asked_for_said_when_slow_listed_when_up_and_stays_with_its_plugin
         to: 2,
     }));
     assert_eq!(r.windows(), [surge_row.clone(), zam(2)]);
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.windows(), [surge_row.clone(), zam(0)]);
 
     // Asked for again it comes to the front, and all of them do in the order of the list.
@@ -566,7 +567,7 @@ fn a_window_that_fails_one_meloet_does_not_open_and_the_one_of_a_tried_row() {
     let slot = Some(PluginSlotRef::Instrument { track: new });
     assert_eq!(r.windows(), [row(slot, "Surge XT", (912, 569), false)]);
     // The audition ends another way: the window goes with the plugin.
-    r.cmd(Command::DeleteTrack { track: new });
+    r.cmd(Command::Tracks(TracksCommand::DeleteTrack { track: new }));
     assert!(r.windows().is_empty());
 }
 
@@ -618,12 +619,12 @@ fn a_visit_to_a_window_is_one_step_when_the_plugin_changed_and_none_when_it_did_
 
     // Undo: as before the visit, which is "as it starts" for the song. The plugin is given
     // the state it said then, not loaded anew. Redo: as after the visit.
-    let effects = r.cmd(Command::Undo);
+    let effects = r.cmd(Command::Song(SongCommand::Undo));
     assert!(loads(&effects).is_empty());
     assert_eq!(r.host.plugins[&surge], FRESH);
     assert!(in_song(&r).is_empty());
     assert_eq!(r.undo_count(), steps);
-    r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Redo));
     assert_eq!(r.host.plugins[&surge], [0.9, 1.0, 0.0]);
     assert_eq!(r.host.states_put, 2);
     assert_eq!(r.windows().len(), 1, "the window stays through both");
@@ -636,7 +637,7 @@ fn a_visit_to_a_window_is_one_step_when_the_plugin_changed_and_none_when_it_did_
     r.settle();
     assert_eq!(r.undo_count(), steps + 2);
     assert_eq!(in_song(&r), state_of([0.9, 1.0, 1.0]));
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.host.plugins[&surge], [0.9, 1.0, 0.0]);
 
     // The process stops under the visit: it cannot say what it had, and nothing is a step
@@ -699,12 +700,12 @@ fn the_panel_moved_under_an_open_visit_makes_the_windows_step_first_then_its_own
     r.settle();
     assert_eq!(r.undo_count(), steps + 3);
     for back in [[0.7, 0.0, 1.0], [0.7, 0.0, 0.0], FRESH] {
-        r.cmd(Command::Undo);
+        r.cmd(Command::Song(SongCommand::Undo));
         r.settle();
         assert_eq!(r.host.plugins[&surge], back);
     }
     // Out of the window, a drag makes its one step and no visit starts.
-    r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Redo));
     r.settle();
     let table = r.selected().table.expect("its table");
     r.cmd(Command::Effects(EffectsCommand::SetPluginParam {

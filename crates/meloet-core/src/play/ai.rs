@@ -14,7 +14,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     AutomationCommand, ClipField, Command, EffectsCommand, LaneHome, MixerCommand, PluginState,
-    TimelineCommand, TimelineRef,
+    TimelineCommand, TimelineRef, TracksCommand, TransportCommand,
 };
 
 use super::automation::model_target;
@@ -83,13 +83,15 @@ impl Play {
                 let slot = usize::from(insert.slot);
                 doc.insert(strip_id(insert.strip), slot).map(|i| i.bypassed)
             }
-            Command::ToggleLoop => Some(session.loop_on),
-            Command::ToggleFolderMute { folder } => doc.folder(FolderId(*folder)).map(|f| f.muted),
-            Command::ToggleFolderSolo { folder } => {
+            Command::Transport(TransportCommand::ToggleLoop) => Some(session.loop_on),
+            Command::Tracks(TracksCommand::ToggleFolderMute { folder }) => {
+                doc.folder(FolderId(*folder)).map(|f| f.muted)
+            }
+            Command::Tracks(TracksCommand::ToggleFolderSolo { folder }) => {
                 let f = doc.folder(FolderId(*folder))?;
                 Some(f.tracks.iter().all(|t| session.soloed.contains(t)))
             }
-            Command::TogglePunch => Some(session.punch_on),
+            Command::Transport(TransportCommand::TogglePunch) => Some(session.punch_on),
             _ => None,
         }
     }
@@ -203,19 +205,23 @@ impl Play {
                 timeline_edit::move_marker(doc, MarkerId(*id), self.snapped(*tick)).map(drop)
             }
             // The range is the loop's range already, and the loop is on.
-            C::SetLoop { .. } => Err(EditError::Unchanged),
-            C::ToggleLoop => Ok(()),
-            C::DeleteTrack { track } => edit::delete_track(doc, TrackId(*track)).map(drop),
-            C::RenameTrack { track, name } => {
+            C::Transport(TransportCommand::SetLoop { .. }) => Err(EditError::Unchanged),
+            C::Transport(TransportCommand::ToggleLoop) => Ok(()),
+            C::Tracks(TracksCommand::DeleteTrack { track }) => {
+                edit::delete_track(doc, TrackId(*track)).map(drop)
+            }
+            C::Tracks(TracksCommand::RenameTrack { track, name }) => {
                 edit::rename_track(doc, TrackId(*track), name).map(drop)
             }
-            C::MoveTrack { track, to } => {
+            C::Tracks(TracksCommand::MoveTrack { track, to }) => {
                 edit::move_track(doc, TrackId(*track), *to as usize).map(drop)
             }
-            C::AddVocalTrack if doc.tracks.len() >= MAX_TRACKS => {
+            C::Tracks(TracksCommand::AddVocalTrack) if doc.tracks.len() >= MAX_TRACKS => {
                 return AiRefusal::TooManyTracks;
             }
-            C::AddVocalTrack => edit::add_vocal_track(doc, None, self.names).map(drop),
+            C::Tracks(TracksCommand::AddVocalTrack) => {
+                edit::add_vocal_track(doc, None, self.names).map(drop)
+            }
             C::MoveClips {
                 clips,
                 ticks,
@@ -352,15 +358,19 @@ impl Play {
                 "no line was written: the text has no line, or it would \
                 go past the end of the song meloet can hold"
             }
-            C::GroupTracks { .. } => {
+            C::Tracks(TracksCommand::GroupTracks { .. }) => {
                 "a track is in a folder already, the song has as many \
                 folders as it can, or there is no such track"
             }
-            C::UngroupFolder { .. } | C::RenameFolder { .. } | C::ToggleFolderMute { .. } => {
+            C::Tracks(TracksCommand::UngroupFolder { .. })
+            | C::Tracks(TracksCommand::RenameFolder { .. })
+            | C::Tracks(TracksCommand::ToggleFolderMute { .. }) => {
                 "there is no such folder, or it is like that already; call get_mixer"
             }
-            C::PlaceTrack { .. } => "the track cannot go there",
-            C::ToggleFolderSolo { .. } => "there is no such folder; call get_mixer",
+            C::Tracks(TracksCommand::PlaceTrack { .. }) => "the track cannot go there",
+            C::Tracks(TracksCommand::ToggleFolderSolo { .. }) => {
+                "there is no such folder; call get_mixer"
+            }
             C::Effects(EffectsCommand::SetKey { .. }) => {
                 "only a compressor or a gate of a track can listen to another \
                 track, and not to a track whose sound comes back to it"
@@ -369,7 +379,8 @@ impl Play {
             | C::Mixer(MixerCommand::SetVoiceStrength { .. }) => {
                 "only a vocal track has a voice preset, and 「強さ」 needs a preset chosen"
             }
-            C::TogglePunch | C::SetPunchRange { .. } => "the punch range was not set",
+            C::Transport(TransportCommand::TogglePunch)
+            | C::Transport(TransportCommand::SetPunchRange { .. }) => "the punch range was not set",
             C::FixPitch { clip, take, .. } => {
                 let found = (self.doc().clip(ClipId(*clip)))
                     .and_then(|(_, c)| c.active_audio().map(|t| t.take.clone()));

@@ -1,5 +1,5 @@
 use meloet_model::{PluginPlace, StepKind, TrackId};
-use meloet_protocol::{Command, EffectsCommand};
+use meloet_protocol::{Command, EffectsCommand, SongCommand};
 
 use super::*;
 use crate::ai::{AiAnswer, AiAsk};
@@ -156,12 +156,12 @@ fn a_state_put_in_is_one_step_and_undo_and_redo_put_the_states_back() {
     assert_eq!(ask(&mut r, again), same);
 
     // Undo: as the plugin started, which it said before it was changed; not loaded anew.
-    let effects = r.cmd(Command::Undo);
+    let effects = r.cmd(Command::Song(SongCommand::Undo));
     assert!(loads(&effects).is_empty());
     r.settle();
     assert_eq!(r.host.plugins[&surge], FRESH);
     assert!(in_song(&r, place).is_empty());
-    r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Redo));
     r.settle();
     assert_eq!(r.host.plugins[&surge], [0.9, 1.0, 1.0]);
     assert_eq!(in_song(&r, place), new);
@@ -179,7 +179,7 @@ fn a_state_put_in_is_one_step_and_undo_and_redo_put_the_states_back() {
     r.settle();
     assert_eq!(r.undo_count(), steps + 2);
     assert_eq!(in_song(&r, place), second);
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.host.plugins[&surge], [0.9, 1.0, 1.0]);
 }
 
@@ -222,7 +222,7 @@ fn a_refused_state_makes_no_step_and_the_plugin_gets_the_songs_state_again() {
     assert_eq!(in_song(&r, place), first);
 
     // On a plugin the song has "as it starts": what it said it started with goes back.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     r.settle();
     assert!(in_song(&r, place).is_empty());
     let ticket = put(&mut r, place, Arc::from(&b"broken"[..]));
@@ -295,7 +295,7 @@ fn an_undo_while_the_state_goes_in_wins_and_makes_it_no_step() {
     r.settle();
 
     let ticket = put(&mut r, place, state_of([0.1, 0.0, 0.0]));
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     r.settle();
     assert!(
         failed(&r, ticket).contains("undo"),
@@ -339,9 +339,9 @@ fn a_put_waits_for_a_visit_to_be_its_own_step_and_the_panel_reads_the_plugin_aga
     r.settle();
     assert_eq!(r.m.play().steps().len(), steps + 3);
     assert_eq!(in_song(&r, place), state_of([0.9, 1.0, 0.0]));
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.host.plugins[&surge], [0.9, 1.0, 1.0]);
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(
         r.host.plugins[&surge],
         [0.3, 0.0, 0.0],
@@ -360,7 +360,7 @@ fn an_undo_while_a_state_stops_the_process_loads_the_plugin_anew_with_the_songs_
     kill.resize(24, 0);
     let ticket = put(&mut r, place, kill.into());
     // The undo's state goes to a process that is ending: it never takes it.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     r.settle();
     assert!(failed(&r, ticket).contains("stopped"));
     assert_eq!(end(&mut r, ticket), AiPutEnd::Stopped);

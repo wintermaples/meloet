@@ -3,7 +3,7 @@
 use meloet_model::{Curve, CurveKind, StepKind, TrackId};
 use meloet_protocol::{
     AutoCurve, AutoShape, AutomationCommand, Command, CurveKind as Kind, IndexRange, LaneCurve,
-    LanePoints, MixerCommand, StepName,
+    LanePoints, MixerCommand, SongCommand, StepName,
 };
 use meloet_songfile::ReadError;
 
@@ -122,9 +122,9 @@ fn bending_a_line_is_one_step_the_screen_and_the_engine_get() {
     // Straight again: the engine gets no curves at all.
     let effects = cmd(m, bend(new, 0, Kind::S, 0.0));
     assert_eq!(told(&effects), [Vec::new()]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lane_id(m, VOLUME), new);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lane_id(m, VOLUME), old);
     assert!(curves(m).iter().all(|c| *c == LaneCurve::default()));
 }
@@ -196,7 +196,7 @@ fn a_shape_is_one_step_and_its_points_are_selected() {
     cmd(m, shape(old, AutoShape::Saw, Q));
     assert_eq!(steps(m).len(), now);
     for _ in 0..3 {
-        cmd(m, Command::Undo);
+        cmd(m, Command::Song(SongCommand::Undo));
     }
     assert_eq!(lane_id(m, VOLUME), old);
     assert!(points(m, VOLUME).is_empty());
@@ -231,7 +231,7 @@ fn scaling_points_is_one_step_and_keeps_them_selected() {
     }
     let sel = m.view().automation.selected.unwrap();
     assert_eq!(sel.points, [IndexRange { start: 0, end: 3 }]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lane_id(m, VOLUME), old);
 }
 

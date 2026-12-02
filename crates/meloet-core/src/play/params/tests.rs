@@ -1,7 +1,8 @@
 use meloet_model::{PluginPlace, StepKind, TrackId};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Band, Command, EffectsCommand, InsertRef, LaneName,
-    MixerCommand, PluginWindowKind, PluginsCommand, StepName, StepWhat, StripRef, TimelineCommand,
+    MixerCommand, PluginWindowKind, PluginsCommand, SongCommand, StepName, StepWhat, StripRef,
+    TimelineCommand,
 };
 
 use super::*;
@@ -266,7 +267,7 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
     // Undo and redo put the whole state back, without loading the plugin anew, and the
     // screen gets a new table each time.
     let table = r.selected().table;
-    let effects = r.cmd(Command::Undo);
+    let effects = r.cmd(Command::Song(SongCommand::Undo));
     assert!(loads(&effects).is_empty());
     r.settle();
     assert_eq!(r.host.plugins[&surge], FRESH);
@@ -276,7 +277,7 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
         r.m.plugin_params(table).unwrap().groups[0].params[0].value,
         Some(0.5)
     );
-    r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Redo));
     r.settle();
     assert_eq!(r.host.plugins[&surge], [0.8, 0.0, 0.0]);
 

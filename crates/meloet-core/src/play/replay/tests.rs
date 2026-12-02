@@ -1,7 +1,7 @@
 use meloet_model::TICKS_PER_QUARTER;
 use meloet_protocol::{
-    ClipView, Command, ReplayGoing, ReplayNote, StatusMessage, StepName, StepWhat, TakeNotes,
-    TimelineCommand, TransportState,
+    ClipView, Command, ReplayGoing, ReplayNote, SongCommand, StatusMessage, StepName, StepWhat,
+    TakeNotes, TimelineCommand, TransportCommand, TransportState,
 };
 
 use super::super::recent::{HeldNow, Played, PlayedAt};
@@ -33,7 +33,10 @@ fn two_hands() -> Model {
     let c = clip(&m);
     assert_eq!((c.takes, c.note_count), (1, 5));
     assert_eq!(m.view().arrange.piano_roll_clip, Some(c.id));
-    cmd(&mut m, Command::Locate { tick: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 0 }),
+    );
     m
 }
 
@@ -123,14 +126,26 @@ fn replay_and_overdub_are_never_on_together_and_replay_is_not_kept() {
     let mut m = ready();
     assert!(!m.view().transport.replay.on);
     let saved = |e: &[Effect]| e.iter().any(|e| matches!(e, Effect::SaveSettings(_)));
-    assert!(!saved(&cmd(&mut m, Command::SetReplay { on: true })));
+    assert!(!saved(&cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: true })
+    )));
     assert!(m.view().transport.replay.on && !m.view().transport.overdub);
-    assert!(saved(&cmd(&mut m, Command::SetOverdub { on: true })));
+    assert!(saved(&cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetOverdub { on: true })
+    )));
     assert!(!m.view().transport.replay.on && m.view().transport.overdub);
     // Taking 「重ねる」 off with it changes what is kept with the PC's settings.
-    assert!(saved(&cmd(&mut m, Command::SetReplay { on: true })));
+    assert!(saved(&cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: true })
+    )));
     assert!(m.view().transport.replay.on && !m.view().transport.overdub);
-    cmd(&mut m, Command::SetReplay { on: false });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: false }),
+    );
     assert!(!m.view().transport.replay.on && !m.view().transport.overdub);
 }
 
@@ -141,8 +156,11 @@ fn a_recording_with_replay_replaces_only_what_was_replayed_as_one_step() {
     let old = notes(&m);
     assert_eq!(old, [(36, 0), (72, 5), (74, 1920), (77, 3840), (79, 5760)]);
     let n = steps(&m);
-    cmd(&mut m, Command::SetReplay { on: true });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: true }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     let rec = m.view().transport.recording.unwrap();
     assert!(rec.overdub, "the take goes into the clip there");
@@ -166,7 +184,7 @@ fn a_recording_with_replay_replaces_only_what_was_replayed_as_one_step() {
             lap: 0,
         }),
     );
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     report(
         &mut m,
         RecordReport::Stopped {
@@ -187,10 +205,10 @@ fn a_recording_with_replay_replaces_only_what_was_replayed_as_one_step() {
         last_row(&m),
         (StepName::Replay, StepWhat::Take { number: 1 })
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(notes(&m), old);
     assert_eq!(clip(&m).take_id, before.take_id);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(notes(&m).len(), 5);
     assert!(notes(&m).contains(&(76, 1950)));
 }
@@ -224,7 +242,7 @@ fn what_was_played_along_is_shown_first_and_goes_in_as_one_step() {
     assert_eq!(notes(&m), old);
 
     m.set_now(6 * S, None);
-    cmd(&mut m, Command::ReplayPlayed);
+    cmd(&mut m, Command::Transport(TransportCommand::ReplayPlayed));
     assert_eq!(
         notes(&m),
         [(36, 0), (72, 5), (76, 1950), (77, 3840), (79, 5760)]
@@ -235,17 +253,20 @@ fn what_was_played_along_is_shown_first_and_goes_in_as_one_step() {
     let view = m.view();
     assert_eq!(view.piano_roll.replay, None);
     assert!(!view.transport.replay.can_put_played && !view.transport.can_keep_played);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(notes(&m), old);
 }
 
 #[test]
 fn keeping_what_was_played_with_replay_on_replaces_too() {
     let mut m = two_hands();
-    cmd(&mut m, Command::SetReplay { on: true });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: true }),
+    );
     play_the_fix(&mut m, true);
     m.set_now(6 * S, None);
-    cmd(&mut m, Command::KeepPlayed);
+    cmd(&mut m, Command::Transport(TransportCommand::KeepPlayed));
     assert_eq!(
         notes(&m),
         [(36, 0), (72, 5), (76, 1950), (77, 3840), (79, 5760)]
@@ -269,7 +290,7 @@ fn what_was_played_while_the_song_stood_still_is_not_a_replay() {
     assert!(!view.transport.replay.can_put_played);
     assert_eq!(view.piano_roll.replay, None);
     m.set_now(2 * S, None);
-    cmd(&mut m, Command::ReplayPlayed);
+    cmd(&mut m, Command::Transport(TransportCommand::ReplayPlayed));
     assert_eq!(status(&m), Some(StatusMessage::NothingToKeep));
     assert_eq!(steps(&m), n);
     assert!(m.view().transport.can_keep_played, "still there to keep");
@@ -295,7 +316,7 @@ fn played_where_no_clip_is_it_is_kept_as_a_new_clip() {
     );
     assert_eq!(m.view().piano_roll.replay, None, "nothing of this clip");
     m.set_now(21 * S, None);
-    cmd(&mut m, Command::ReplayPlayed);
+    cmd(&mut m, Command::Transport(TransportCommand::ReplayPlayed));
     assert_eq!(m.view().song.tracks[0].clips.len(), 2);
     assert_eq!(last_row(&m).0, StepName::KeepPlayed);
 }
@@ -328,14 +349,17 @@ fn in_a_loop_each_pass_replaces_and_is_sent_whole_when_it_is_over() {
     let mut m = two_hands();
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 2,
-        },
+        }),
     );
     let n = steps(&m);
-    cmd(&mut m, Command::SetReplay { on: true });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: true }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     let bar = BAR as f64;
 
@@ -366,7 +390,7 @@ fn in_a_loop_each_pass_replaces_and_is_sent_whole_when_it_is_over() {
     assert_eq!(g[0].notes.len(), 1);
     event(&mut m, off(75), 7, 2.0 * Q - 30.0, 1);
     m.set_now(8, None);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     report(
         &mut m,
         RecordReport::Stopped {
@@ -387,10 +411,13 @@ fn in_a_loop_each_pass_replaces_and_is_sent_whole_when_it_is_over() {
 #[test]
 fn with_punch_on_the_range_wins_over_replay() {
     let mut m = two_hands();
-    cmd(&mut m, Command::SetReplay { on: true });
-    cmd(&mut m, Command::TogglePunch);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetReplay { on: true }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::TogglePunch));
     if m.view().song.punch_on {
-        cmd(&mut m, Command::Record);
+        cmd(&mut m, Command::Transport(TransportCommand::Record));
         let rec = m.view().transport.recording;
         assert!(rec.is_some_and(|r| !r.overdub));
     }

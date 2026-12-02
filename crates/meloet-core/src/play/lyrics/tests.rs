@@ -1,4 +1,4 @@
-use meloet_protocol::{Command, StepName, StepWhat, TimelineRef, TransportState};
+use meloet_protocol::{Command, StepName, StepWhat, TimelineCommand, TimelineRef, TransportState};
 
 use super::super::tests::{cmd, hear, ready, status};
 use super::*;
@@ -31,10 +31,10 @@ fn lyric(id: u32) -> Option<TimelineRef> {
 fn add(m: &mut Model, tick: u64, text: &str) {
     cmd(
         m,
-        Command::AddLyric {
+        Command::Timeline(TimelineCommand::AddLyric {
             tick,
             text: text.into(),
-        },
+        }),
     );
 }
 
@@ -68,10 +68,10 @@ fn edit_move_and_delete_are_steps() {
     let b = id_at(m, BAR);
     cmd(
         m,
-        Command::SetLyric {
+        Command::Timeline(TimelineCommand::SetLyric {
             id: a,
             text: "きみのこえがとどくまで".into(),
-        },
+        }),
     );
     assert_eq!(lines(m)[0].1, "きみのこえがとどくまで");
     assert_eq!(m.view().timeline.selected, lyric(a));
@@ -79,33 +79,36 @@ fn edit_move_and_delete_are_steps() {
     // The same text, or nothing: no step.
     cmd(
         m,
-        Command::SetLyric {
+        Command::Timeline(TimelineCommand::SetLyric {
             id: a,
             text: " ".into(),
-        },
+        }),
     );
     assert_eq!(steps(m), 3);
 
     cmd(
         m,
-        Command::MoveLyric {
+        Command::Timeline(TimelineCommand::MoveLyric {
             id: b,
             tick: 3 * BAR + Q,
-        },
+        }),
     );
     assert_eq!(lines(m)[1], (3 * BAR + Q, "ほら いま".to_owned()));
     assert_eq!(m.view().timeline.selected, lyric(b));
     // Onto the other line: it goes, and undo brings it back.
-    cmd(m, Command::MoveLyric { id: b, tick: 0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::MoveLyric { id: b, tick: 0 }),
+    );
     assert_eq!(lines(m), [(0, "ほら いま".to_owned())]);
     cmd(m, Command::Undo);
     assert_eq!(lines(m).len(), 2);
 
     cmd(
         m,
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Lyric { id: a },
-        },
+        }),
     );
     assert_eq!(lines(m), [(3 * BAR + Q, "ほら いま".to_owned())]);
     assert_eq!(steps(m), 5);
@@ -142,10 +145,10 @@ fn a_paste_is_one_step_a_bar_apart() {
     add(m, 2 * BAR, "まえから");
     cmd(
         m,
-        Command::PasteLyrics {
+        Command::Timeline(TimelineCommand::PasteLyrics {
             tick: BAR + Q,
             text: "一行目\n\n二行目\n三行目\n".into(),
-        },
+        }),
     );
     assert_eq!(
         lines(m),
@@ -164,10 +167,10 @@ fn a_paste_is_one_step_a_bar_apart() {
     // Past the song's limit: nothing, and the status line says so.
     cmd(
         m,
-        Command::PasteLyrics {
+        Command::Timeline(TimelineCommand::PasteLyrics {
             tick: meloet_model::MAX_TICK,
             text: "a\nb".into(),
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::SongTooLong));
     assert_eq!(lines(m).len(), 1);
@@ -182,22 +185,22 @@ fn nothing_changes_while_counting_in() {
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = lines(m);
     for command in [
-        Command::AddLyric {
+        Command::Timeline(TimelineCommand::AddLyric {
             tick: BAR,
             text: "x".into(),
-        },
-        Command::SetLyric {
+        }),
+        Command::Timeline(TimelineCommand::SetLyric {
             id,
             text: "y".into(),
-        },
-        Command::MoveLyric { id, tick: BAR },
-        Command::PasteLyrics {
+        }),
+        Command::Timeline(TimelineCommand::MoveLyric { id, tick: BAR }),
+        Command::Timeline(TimelineCommand::PasteLyrics {
             tick: BAR,
             text: "z".into(),
-        },
-        Command::DeleteTimeline {
+        }),
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::Lyric { id },
-        },
+        }),
     ] {
         cmd(m, command);
     }

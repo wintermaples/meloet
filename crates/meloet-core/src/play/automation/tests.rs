@@ -1,8 +1,8 @@
 use meloet_model::automation::LaneId;
 use meloet_model::{StepKind, TrackId};
 use meloet_protocol::{
-    AutoTarget, Command, IndexRange, LanePoints, LaneRef, StatusMessage, StripRef, TrackRef,
-    TransportState,
+    AutoTarget, AutomationCommand, Command, IndexRange, LanePoints, LaneRef, MixerCommand,
+    StatusMessage, StripRef, TimelineCommand, TrackRef, TransportState,
 };
 
 use crate::play::tests::{cmd, hear, ready, status};
@@ -21,11 +21,11 @@ fn volume_ref() -> LaneRef {
 }
 
 fn gain(db: f32, commit: bool) -> Command {
-    Command::SetGain {
+    Command::Mixer(MixerCommand::SetGain {
         strip: T1,
         db: Some(db),
         commit,
-    }
+    })
 }
 
 fn steps(m: &Model) -> Vec<StepKind> {
@@ -66,20 +66,20 @@ fn track_gain(m: &Model) -> Option<f32> {
 fn with_volume_lane(m: &mut Model) {
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     for tick in [0, 8 * BAR] {
         let lane = lane_id(m, VOLUME);
         cmd(
             m,
-            Command::AddAutoPoint {
+            Command::Automation(AutomationCommand::AddAutoPoint {
                 lane,
                 tick,
                 value: Some(0.5),
-            },
+            }),
         );
     }
 }
@@ -127,10 +127,10 @@ fn the_engine_gets_the_lanes_that_move_and_not_one_at_rest() {
     let m = &mut ready();
     let effects = cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     assert!(
         sent_lanes(&effects).is_empty(),
@@ -139,11 +139,11 @@ fn the_engine_gets_the_lanes_that_move_and_not_one_at_rest() {
     let lane = lane_id(m, VOLUME);
     let effects = cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.5),
-        },
+        }),
     );
     assert_eq!(
         sent_lanes(&effects),
@@ -152,18 +152,21 @@ fn the_engine_gets_the_lanes_that_move_and_not_one_at_rest() {
     let lane = lane_id(m, VOLUME);
     let effects = cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: BAR,
             value: Some(0.25),
-        },
+        }),
     );
     assert_eq!(
         sent_lanes(&effects),
         [vec![(Target::Volume, vec![(0, 0.5), (BAR, 0.25)])]]
     );
     // A step that leaves its points tells the engine nothing of them.
-    let effects = cmd(m, Command::SetTempo { bpm: 90.0 });
+    let effects = cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
     assert!(sent_lanes(&effects).is_empty());
 
     // The fader set by hand rests the lane: the engine plays it no more.
@@ -179,10 +182,10 @@ fn the_engine_gets_the_lanes_that_move_and_not_one_at_rest() {
     cmd(m, Command::Redo);
     let effects = cmd(
         m,
-        Command::RestoreLane {
+        Command::Automation(AutomationCommand::RestoreLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     assert_eq!(sent_lanes(&effects).len(), 1);
 }
@@ -193,15 +196,15 @@ fn a_mute_lane_takes_the_place_of_the_mute_put_by_hand() {
     crate::play::mix::tests::three_tracks(m);
     let seat_of = |m: &Model, id: u32| m.play().seats.of(TrackId(id)).unwrap();
     let (seat, third) = (seat_of(m, 1), seat_of(m, 3));
-    let effects = cmd(m, Command::ToggleMute { track: 1 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert_eq!(silent(&effects), [vec![seat]]);
     let mute = AutoTarget::Mute;
     let effects = cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: mute,
-        },
+        }),
     );
     assert!(
         silent(&effects).is_empty(),
@@ -210,11 +213,11 @@ fn a_mute_lane_takes_the_place_of_the_mute_put_by_hand() {
     let lane = lane_id(m, mute);
     let effects = cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.0),
-        },
+        }),
     );
     assert_eq!(
         silent(&effects),
@@ -222,13 +225,13 @@ fn a_mute_lane_takes_the_place_of_the_mute_put_by_hand() {
         "the engine reads the lane now"
     );
     // Solo still counts: another track soloed leaves this one out.
-    let effects = cmd(m, Command::ToggleSolo { track: 2 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 2 }));
     assert_eq!(silent(&effects), [vec![seat, third]]);
-    cmd(m, Command::ToggleSolo { track: 2 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 2 }));
     // M mutes what the lane plays; at rest, the hand's mute is what counts again. The hand's
     // mute was on already, so the step is the rest alone.
     let before = steps(m).len();
-    let effects = cmd(m, Command::ToggleMute { track: 1 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(resting(m, mute));
     assert!(m.view().song.tracks[0].muted);
     assert_eq!(silent(&effects), [vec![seat]], "{effects:?}");
@@ -245,25 +248,25 @@ fn m_on_a_mute_lane_that_mutes_lets_the_track_play() {
     let mute = AutoTarget::Mute;
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: mute,
-        },
+        }),
     );
     let lane = lane_id(m, mute);
     // The engine reads the lane, which mutes the track; the hand's mute is off.
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(1.0),
-        },
+        }),
     );
     let seat = m.play().seats.of(TrackId(1)).unwrap();
     assert!(!m.view().song.tracks[0].muted);
     let before = steps(m).len();
-    let effects = cmd(m, Command::ToggleMute { track: 1 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(resting(m, mute));
     assert!(!m.view().song.tracks[0].muted);
     assert!(silent(&effects).is_empty(), "{effects:?}");
@@ -275,13 +278,13 @@ fn m_on_a_mute_lane_that_mutes_lets_the_track_play() {
     let lane = lane_id(m, mute);
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.0),
-        },
+        }),
     );
-    let effects = cmd(m, Command::ToggleMute { track: 1 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(resting(m, mute));
     assert!(m.view().song.tracks[0].muted);
     assert_eq!(silent(&effects), [vec![seat]], "{effects:?}");
@@ -294,10 +297,10 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     let before = steps(m).len();
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     assert_eq!(steps(m).len(), before + 1);
     let view = m.view();
@@ -307,19 +310,19 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     // A lane that is there already is unfolded, which is no step.
     cmd(
         m,
-        Command::FoldLane {
+        Command::Automation(AutomationCommand::FoldLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
             folded: true,
-        },
+        }),
     );
     assert_eq!(m.view().automation.folded, [volume_ref()]);
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     assert!(m.view().automation.folded.is_empty());
     assert_eq!(steps(m).len(), before + 1);
@@ -328,11 +331,11 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     // with Shift, 7-readings A-21); the line's value without one: the hand's.
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: first_id,
             tick: Q / 4 + 10,
             value: None,
-        },
+        }),
     );
     assert_eq!(points(m, VOLUME), [(Q / 4 + 10, 0.8)]);
     let second_id = lane_id(m, VOLUME);
@@ -343,32 +346,32 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     // An old id does nothing.
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: first_id,
             tick: 2 * Q,
             value: Some(0.1),
-        },
+        }),
     );
     assert_eq!(points(m, VOLUME).len(), 1);
     assert_eq!(m.play().lane(first_id), None);
 
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: second_id,
             tick: 2 * Q,
             value: Some(0.2),
-        },
+        }),
     );
     let third_id = lane_id(m, VOLUME);
     cmd(
         m,
-        Command::MoveAutoPoints {
+        Command::Automation(AutomationCommand::MoveAutoPoints {
             lane: third_id,
             points: vec![1],
             d_tick: (Q / 2) as i64,
             d_value: 0.1,
-        },
+        }),
     );
     let got = points(m, VOLUME);
     assert_eq!(got[1].0, 2 * Q + Q / 2);
@@ -396,10 +399,10 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     let id = lane_id(m, VOLUME);
     cmd(
         m,
-        Command::SelectAutoPoints {
+        Command::Automation(AutomationCommand::SelectAutoPoints {
             lane: id,
             points: vec![0, 1, 9],
-        },
+        }),
     );
     assert_eq!(
         m.view().automation.selected.unwrap().points,
@@ -407,19 +410,19 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     );
     cmd(
         m,
-        Command::DeleteAutoPoints {
+        Command::Automation(AutomationCommand::DeleteAutoPoints {
             lane: id,
             points: vec![0],
-        },
+        }),
     );
     assert_eq!(points(m, VOLUME).len(), 1);
     assert_eq!(m.view().automation.selected, None);
     cmd(
         m,
-        Command::DeleteLane {
+        Command::Automation(AutomationCommand::DeleteLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     assert!(m.view().song.tracks[0].lanes.is_empty());
     cmd(m, Command::Undo);
@@ -434,19 +437,19 @@ fn a_deleted_lane_leaves_the_value_where_the_line_was() {
     // From 0.6 (−6 dB) at the head.
     cmd(
         m,
-        Command::MoveAutoPoints {
+        Command::Automation(AutomationCommand::MoveAutoPoints {
             lane,
             points: vec![0],
             d_tick: 0,
             d_value: 0.1,
-        },
+        }),
     );
     cmd(
         m,
-        Command::DeleteLane {
+        Command::Automation(AutomationCommand::DeleteLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     assert_eq!(track_gain(m), Some(-6.0));
 }
@@ -483,10 +486,10 @@ fn a_hand_on_a_moving_fader_rests_its_lane_with_the_value_in_one_step() {
     // 「もどす」 is a step.
     let effects = cmd(
         m,
-        Command::RestoreLane {
+        Command::Automation(AutomationCommand::RestoreLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
-        },
+        }),
     );
     drop(effects);
     assert!(!resting(m, VOLUME));
@@ -509,7 +512,7 @@ fn esc_lets_the_lane_move_again_with_no_step() {
     with_volume_lane(m);
     let before = steps(m).len();
     cmd(m, gain(-6.0, false));
-    cmd(m, Command::CancelMixPreview);
+    cmd(m, Command::Mixer(MixerCommand::CancelMixPreview));
     assert_eq!(steps(m).len(), before);
     assert!(!resting(m, VOLUME));
 }
@@ -539,11 +542,11 @@ fn the_lanes_of_the_step_come_before_the_hand_lets_go() {
     cmd(m, Command::Undo);
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     cmd(m, Command::PlayStop);
     play_at(m, 1_000, (2 * Q) as f64);
@@ -560,11 +563,11 @@ fn a_typed_value_rests_the_lane_while_writing_too() {
     with_volume_lane(m);
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     cmd(m, Command::PlayStop);
     play_at(m, 1_000, (2 * Q) as f64);
@@ -583,11 +586,11 @@ fn writing_puts_what_was_heard_where_it_was_heard_and_is_one_step() {
     with_volume_lane(m);
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     assert_eq!(m.view().automation.armed, [volume_ref()]);
     cmd(m, Command::PlayStop);
@@ -645,11 +648,11 @@ fn stopping_ends_the_writing_and_the_rest_of_the_drag_goes_nowhere() {
     with_volume_lane(m);
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     cmd(m, Command::PlayStop);
     play_at(m, 1_000, (2 * Q) as f64);
@@ -685,11 +688,11 @@ fn a_loop_written_over_is_kept_pass_by_pass() {
     cmd(m, Command::ToggleLoop);
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     cmd(m, Command::PlayStop);
     let lap = |m: &mut Model, t: u64, tick: f64, lap: u32| {
@@ -724,36 +727,36 @@ fn the_mute_writes_a_point_or_rests() {
     let mute = AutoTarget::Mute;
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: mute,
-        },
+        }),
     );
     let lane = lane_id(m, mute);
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.0),
-        },
+        }),
     );
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: mute,
             on: true,
-        },
+        }),
     );
     cmd(m, Command::PlayStop);
     play_at(m, 1_000, 1000.0);
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert_eq!(points(m, mute), [(0, 0.0), (1000, 1.0)]);
     assert!(!m.view().song.tracks[0].muted, "the mute itself stays");
     // Stopped where the lane mutes (M is lit): the press lets the track play.
     cmd(m, Command::PlayStop);
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(!m.view().song.tracks[0].muted);
     assert!(resting(m, mute));
     assert!(matches!(last_step(m), StepKind::RestLane { .. }));
@@ -765,18 +768,18 @@ fn a_song_keeps_its_lanes_and_folds_through_the_file() {
     with_volume_lane(m);
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: AutoTarget::Pan,
-        },
+        }),
     );
     cmd(
         m,
-        Command::FoldLane {
+        Command::Automation(AutomationCommand::FoldLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: AutoTarget::Pan,
             folded: true,
-        },
+        }),
     );
     cmd(m, gain(-6.0, false));
     cmd(m, gain(-6.0, true));
@@ -813,7 +816,10 @@ mod random {
 
     use meloet_model::effects::{EffectKind, compressor};
     use meloet_model::{Song, StripId, TrackId, mixer};
-    use meloet_protocol::{AutoTarget, Command, SendBus, StripRef, TransportState};
+    use meloet_protocol::{
+        AutoTarget, AutomationCommand, Command, EffectsCommand, MixerCommand, SendBus, StripRef,
+        TransportState,
+    };
 
     use crate::play::tests::{cmd, hear, ready};
     use crate::state::{Input, Model};
@@ -895,49 +901,49 @@ mod random {
             let n = lane.map_or(1, |l| l.points.max(1) as u64);
             let value = rng.below(101) as f32 / 100.0;
             let command = match rng.below(20) {
-                0 | 1 => Command::AddLane {
+                0 | 1 => Command::Automation(AutomationCommand::AddLane {
                     home: meloet_protocol::LaneHome::Track { track: 1 },
                     target,
-                },
-                2 => Command::DeleteLane {
+                }),
+                2 => Command::Automation(AutomationCommand::DeleteLane {
                     home: meloet_protocol::LaneHome::Track { track: 1 },
                     target,
-                },
-                3..=5 => Command::AddAutoPoint {
+                }),
+                3..=5 => Command::Automation(AutomationCommand::AddAutoPoint {
                     lane: lane_id,
                     tick: rng.below(64) * (Q / 4),
                     value: Some(value),
-                },
-                6 => Command::MoveAutoPoints {
+                }),
+                6 => Command::Automation(AutomationCommand::MoveAutoPoints {
                     lane: lane_id,
                     points: vec![rng.below(n) as u32, rng.below(n) as u32],
                     d_tick: (rng.below(9) * (Q / 4)) as i64 - Q as i64,
                     d_value: value - 0.5,
-                },
-                7 => Command::DeleteAutoPoints {
+                }),
+                7 => Command::Automation(AutomationCommand::DeleteAutoPoints {
                     lane: lane_id,
                     points: vec![rng.below(n) as u32],
-                },
-                8 => Command::SetLaneWrite {
+                }),
+                8 => Command::Automation(AutomationCommand::SetLaneWrite {
                     home: meloet_protocol::LaneHome::Track { track: 1 },
                     target,
                     on: rng.below(3) > 0,
-                },
-                9 => Command::RestoreLane {
+                }),
+                9 => Command::Automation(AutomationCommand::RestoreLane {
                     home: meloet_protocol::LaneHome::Track { track: 1 },
                     target,
-                },
-                10 => Command::FoldLane {
+                }),
+                10 => Command::Automation(AutomationCommand::FoldLane {
                     home: meloet_protocol::LaneHome::Track { track: 1 },
                     target,
                     folded: rng.below(2) == 0,
-                },
-                11..=13 => Command::SetGain {
+                }),
+                11..=13 => Command::Mixer(MixerCommand::SetGain {
                     strip: StripRef::Track { id: 1 },
                     db: Some(-(rng.below(30) as f32)),
                     commit: rng.below(4) == 0,
-                },
-                14 => Command::SetParam {
+                }),
+                14 => Command::Effects(EffectsCommand::SetParam {
                     insert: meloet_protocol::InsertRef {
                         strip: StripRef::Track { id: 1 },
                         slot: 0,
@@ -946,9 +952,9 @@ mod random {
                     param: compressor::THRESHOLD,
                     value: -(rng.below(40) as f32),
                     commit: rng.below(3) == 0,
-                },
-                15 => Command::ToggleMute { track: 1 },
-                16 => Command::CancelMixPreview,
+                }),
+                15 => Command::Mixer(MixerCommand::ToggleMute { track: 1 }),
+                16 => Command::Mixer(MixerCommand::CancelMixPreview),
                 17 => {
                     playing = !playing;
                     Command::PlayStop
@@ -1013,7 +1019,10 @@ mod random {
 
 mod plugins {
     use meloet_model::{AutoTarget as Target, PluginPlace, StepKind, TrackId};
-    use meloet_protocol::{AutoTarget, Command, LaneRef, LaneView, TransportState};
+    use meloet_protocol::{
+        AutoTarget, AutomationCommand, Command, EffectsCommand, LaneRef, LaneView, PluginsCommand,
+        TransportState,
+    };
 
     use crate::feed::EngineOp;
     use crate::play::Heard;
@@ -1033,19 +1042,19 @@ mod plugins {
     /// Surge XT on track 1, its panel showing, and a lane of its level with one point.
     fn surge_with_lane(r: &mut Rig) -> (u64, u32, meloet_protocol::PluginSlotRef) {
         let (surge, track, slot) = r.surge();
-        r.cmd(Command::SelectInstrument { track });
+        r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
         r.settle();
         let target = AutoTarget::Instrument { param: LEVEL };
-        r.cmd(Command::AddLane {
+        r.cmd(Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track },
             target,
-        });
+        }));
         let lane = r.m.view().song.tracks[0].lanes[0].lane_id;
-        r.cmd(Command::AddAutoPoint {
+        r.cmd(Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.3),
-        });
+        }));
         (surge, track, slot)
     }
 
@@ -1108,10 +1117,10 @@ mod plugins {
             }
         );
         let target = AutoTarget::Instrument { param: MODE };
-        r.cmd(Command::AddLane {
+        r.cmd(Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track },
             target,
-        });
+        }));
         assert!(
             r.m.view().song.tracks[0].lanes[1].step,
             "the mode comes in steps"
@@ -1182,11 +1191,11 @@ mod plugins {
         let mut r = Rig::new();
         let (surge, track, _) = surge_with_lane(&mut r);
         let target = AutoTarget::Instrument { param: LEVEL };
-        r.cmd(Command::SetLaneWrite {
+        r.cmd(Command::Automation(AutomationCommand::SetLaneWrite {
             home: meloet_protocol::LaneHome::Track { track },
             target,
             on: true,
-        });
+        }));
         r.m.play_mut().state = TransportState::Playing;
         let steps = r.undo_count();
         r.said(surge, PluginSaid::WindowEntered);
@@ -1263,7 +1272,7 @@ mod plugins {
         let slot = meloet_protocol::PluginSlotRef::Instrument {
             track: r.m.view().song.tracks[0].id,
         };
-        r.cmd(Command::ReloadPlugin { slot });
+        r.cmd(Command::Plugins(PluginsCommand::ReloadPlugin { slot }));
         let effects = r.go(crate::state::Input::PluginLoaded { ticket: surge });
         assert_eq!(automation(&effects).len(), 1, "{effects:?}");
     }
@@ -1276,13 +1285,13 @@ mod plugins {
         let table = r.selected().table.expect("its table");
         let steps = r.undo_count();
         for (value, commit) in [(0.6, false), (0.7, false), (0.7, true)] {
-            r.cmd(Command::SetPluginParam {
+            r.cmd(Command::Effects(EffectsCommand::SetPluginParam {
                 slot,
                 table,
                 param: LEVEL,
                 value,
                 commit,
-            });
+            }));
         }
         r.settle();
         assert_eq!(r.undo_count(), steps + 1);

@@ -98,7 +98,7 @@ pub struct ProposalHeardView {
     /// Effects of the proposal that the song does not have: they cannot be heard.
     pub lost: u32,
     /// The two at the same loudness, as for a mix heard (`MixListenView::level`;
-    /// `Command::SetListenMixMatch` and `MeasureListenMix` set it here too). `louder_db`: the
+    /// `MixerCommand::SetListenMixMatch` and `MeasureListenMix` set it here too). `louder_db`: the
     /// proposal against the song.
     pub level: MixLevelView,
 }

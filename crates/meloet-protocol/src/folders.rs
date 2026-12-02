@@ -29,7 +29,7 @@ pub struct FolderView {
     pub pan: i8,
     pub slots: SlotsView,
     /// Where the bus goes after its fader: the master, or the bus of another folder
-    /// (`Command::SetFolderOutput`).
+    /// (`MixerCommand::SetFolderOutput`).
     pub output: OutputRef,
     /// The folders this bus cannot go to: itself, and those whose sound comes to it, so
     /// that it would get its own sound back. The screen shows them disabled.

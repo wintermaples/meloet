@@ -3,7 +3,7 @@
 
 use meloet_model::effects::EffectKind;
 use meloet_model::{PluginPlace, StepKind, StripId, TrackId};
-use meloet_protocol::{AutoTarget, Command};
+use meloet_protocol::{AutoTarget, AutomationCommand, Command};
 
 use super::*;
 use crate::ai::{AiAnswer, AiAsk, AiEffect, AiParamNow};
@@ -129,10 +129,10 @@ fn values_the_plugin_has_already_are_no_step_and_say_so() {
 fn a_lane_on_one_parameter_sets_none_of_them() {
     let mut r = Rig::new();
     let (surge, track, place) = surge(&mut r);
-    r.cmd(Command::AddLane {
+    r.cmd(Command::Automation(AutomationCommand::AddLane {
         home: meloet_protocol::LaneHome::Track { track },
         target: AutoTarget::Instrument { param: MODE },
-    });
+    }));
     r.settle();
     let steps = r.undo_count();
     let values = vec![(LEVEL, 0.9), (MODE, 1.0)];
@@ -261,13 +261,13 @@ fn values_of_a_built_in_effect_are_one_step() {
         ask(&mut r, bad),
         AiAnswer::Refused(AiRefusal::NoSuchParam(40))
     );
-    r.cmd(Command::AddLane {
+    r.cmd(Command::Automation(AutomationCommand::AddLane {
         home: meloet_protocol::LaneHome::Track { track },
         target: AutoTarget::Insert {
             insert: id.0,
             param: 3,
         },
-    });
+    }));
     let steps = r.undo_count();
     let laned = AiAsk::SetEffectParams {
         strip,

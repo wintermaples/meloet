@@ -1,7 +1,7 @@
 use meloet_model::TICKS_PER_QUARTER;
 use meloet_protocol::{
     ClipView, Command, ReplayGoing, ReplayNote, StatusMessage, StepName, StepWhat, TakeNotes,
-    TransportState,
+    TimelineCommand, TransportState,
 };
 
 use super::super::recent::{HeldNow, Played, PlayedAt};
@@ -18,7 +18,10 @@ const S: u64 = 1_000_000;
 /// (D for E). The piano roll shows it.
 fn two_hands() -> Model {
     let mut m = ready();
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     let notes = [
         (36, 0.0, 6.0 * Q),
         (72, 5.0, Q),

@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use meloet_model::{Gain, OutputChange, Pan, Song, TickRange, TrackId};
-use meloet_protocol::{Command, StepName};
+use meloet_protocol::{Command, PluginsCommand, StepName};
 
 use super::*;
 use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiOutputsMeasure, AiRefusal};
@@ -225,7 +225,10 @@ fn a_load_carries_the_settings_the_song_has_now() {
     change(&mut m, track, "a", gain(-3.0));
     m.handle(Input::PluginUnreadable { ticket });
     let slot = meloet_protocol::PluginSlotRef::Instrument { track: track.0 };
-    let effects = cmd(&mut m, Command::ReloadPlugin { slot });
+    let effects = cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::ReloadPlugin { slot }),
+    );
     assert_eq!(loads(&effects)[0].1, table(&m, track));
 }
 

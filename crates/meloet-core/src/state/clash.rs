@@ -118,7 +118,7 @@ impl Model {
         Some(view)
     }
 
-    /// `Command::ShowClash`.
+    /// `MixerCommand::ShowClash`.
     pub(super) fn show_clash(&mut self, track: u32, effects: &mut Vec<Effect>) {
         let track = TrackId(track);
         if self.play.busy() || self.play.song().doc.track(track).is_none() {
@@ -174,7 +174,7 @@ impl Model {
         self.clash.now = Some(now);
     }
 
-    /// `Command::CloseClash`, and before another map.
+    /// `MixerCommand::CloseClash`, and before another map.
     pub(super) fn close_clash(&mut self, effects: &mut Vec<Effect>) {
         if let Some(Clashing {
             phase: Phase::Measuring { job, .. },
@@ -224,7 +224,7 @@ impl Model {
         true
     }
 
-    /// `Command::FixClash`.
+    /// `MixerCommand::FixClash`.
     pub(super) fn fix_clash(
         &mut self,
         partner: u32,

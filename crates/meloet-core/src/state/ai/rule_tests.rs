@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use meloet_model::edit;
 use meloet_model::made::Made;
 use meloet_model::{BuiltinInstrument, ClipId, Doc, Note, TrackId};
-use meloet_protocol::Command;
+use meloet_protocol::{Command, MixerCommand};
 
 use crate::ai::rule::testing::{write_clip, write_track};
 use crate::ai::{AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiRefusal, Rule, refusal};
@@ -252,8 +252,10 @@ fn a_held_intent_waits_for_a_batch_of_rules() {
     done(m, in_batch(1, write_track(1, vec![note(0, 60)])));
     assert!(m.handle(Input::Command(rename(t, "p"))).is_empty());
     assert!(
-        m.handle(Input::Command(Command::ToggleMute { track: t }))
-            .is_empty()
+        m.handle(Input::Command(Command::Mixer(MixerCommand::ToggleMute {
+            track: t
+        })))
+        .is_empty()
     );
     let clip = doc(m).tracks[0].clips[0].id.0;
     done(m, in_batch(1, write_clip(clip, vec![note(480, 64)])));

@@ -10,6 +10,8 @@ use super::*;
 use crate::audiofiles::keeper::{Growing, SourceState};
 use crate::peaks::{PeakBuilder, PeaksPlace};
 use crate::state::Input;
+use meloet_protocol::EffectsCommand;
+use meloet_protocol::TimelineCommand;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 const BAR: u64 = 4 * Q;
@@ -720,7 +722,10 @@ fn the_panel_shows_the_clip_until_an_instrument_is_selected() {
     let is_clip = |m: &Model| matches!(m.view().params.selected, Some(SelectedParams::Clip(_)));
     assert!(is_clip(&m));
     let keys = m.view().song.tracks[0].id;
-    cmd(&mut m, Command::SelectInstrument { track: keys });
+    cmd(
+        &mut m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: keys }),
+    );
     assert!(!is_clip(&m));
     cmd(
         &mut m,
@@ -854,7 +859,10 @@ fn the_rows_of_stretching_and_pitch_are_steps_and_the_tempo_is_found() {
     );
     assert_eq!(newest(&m), StepName::SetClipFollow);
     // The mark goes with the song's tempo, and with the tempo that is typed.
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     assert_eq!(rows(&m).ratio, Some(1.25));
     stretch(&mut m, id, Row::SourceBpm { bpm: 48.004 });
     assert_eq!(
@@ -1259,7 +1267,10 @@ fn two_or_more_vocal_clips_change_together_as_one_step() {
     // An instrument selected afterwards takes the panel; the clips selected again bring it
     // back.
     let keys = m.view().song.tracks[0].id;
-    cmd(&mut m, Command::SelectInstrument { track: keys });
+    cmd(
+        &mut m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: keys }),
+    );
     assert_eq!(panel(&m), None);
     assert!(m.view().params.selected.is_some());
     cmd(
@@ -1329,19 +1340,22 @@ fn a_copied_section_cuts_an_audio_clip_and_tells_the_engine_its_clips() {
     let mark = |m: &mut Model, tick: u64, name: &str| {
         cmd(
             m,
-            Command::AddMarker {
+            Command::Timeline(TimelineCommand::AddMarker {
                 name: name.into(),
                 tick: Some(tick),
-            },
+            }),
         );
         let id = m.view().timeline.renaming.unwrap();
-        cmd(m, Command::CloseMarkerName);
+        cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
         id
     };
     let intro = mark(&mut m, 0, "イントロ");
     mark(&mut m, BAR, "A メロ");
     let steps = undo_count(&m);
-    let effects = cmd(&mut m, Command::DuplicateSection { marker: intro });
+    let effects = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: intro }),
+    );
     assert_eq!(undo_count(&m), steps + 1);
     let all: Vec<ClipView> = clips(&m).into_iter().map(|(_, c)| c).collect();
     assert_eq!(

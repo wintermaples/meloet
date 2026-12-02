@@ -2,6 +2,6 @@
 
 /**
  * A knob, in the order of the rows. Its place in `ALL` is its `param`: in
- * `Command::SelectParam`, and in `AutoTarget::Instrument` of a lane of a built-in sound.
+ * `EffectsCommand::SelectParam`, and in `AutoTarget::Instrument` of a lane of a built-in sound.
  */
 export type SoundKnob = "brightness" | "attack" | "release" | "vibrato";

@@ -84,7 +84,7 @@ impl Play {
         Ok(())
     }
 
-    /// `Command::SaveMuteSet`. Like every screen intent here, nothing while counting in or
+    /// `MixerCommand::SaveMuteSet`. Like every screen intent here, nothing while counting in or
     /// recording, and nothing (with no status line) when it does not fit.
     pub fn save_mute_set(&mut self, name: &str, overwrite: bool, effects: &mut Vec<Effect>) {
         if !self.busy() {
@@ -92,21 +92,21 @@ impl Play {
         }
     }
 
-    /// `Command::RecallMuteSet`.
+    /// `MixerCommand::RecallMuteSet`.
     pub fn recall_mute_set(&mut self, name: &str, effects: &mut Vec<Effect>) {
         if !self.busy() {
             let _ = self.bring_mute_set(name, effects);
         }
     }
 
-    /// `Command::DeleteMuteSet`.
+    /// `MixerCommand::DeleteMuteSet`.
     pub fn delete_mute_set(&mut self, name: &str, effects: &mut Vec<Effect>) {
         if !self.busy() {
             let _ = self.drop_mute_set(name, effects);
         }
     }
 
-    /// `Command::RenameMuteSet`.
+    /// `MixerCommand::RenameMuteSet`.
     pub fn rename_mute_set(&mut self, name: &str, to: &str, effects: &mut Vec<Effect>) {
         if !self.busy() {
             let _ = self.name_mute_set(name, to, effects);

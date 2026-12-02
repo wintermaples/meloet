@@ -3,9 +3,9 @@
 //! set to (the table is in docs/spec/7-readings.md, A-33 M10). A song keeps mixes under a name
 //! (`SongView::mix_snapshots`), and every step of the history has the mix the song had after it.
 //!
-//! 「ミックスだけこの時にして聞く」 (`Command::ListenMix`) hears the song as it is now with one of
+//! 「ミックスだけこの時にして聞く」 (`MixerCommand::ListenMix`) hears the song as it is now with one of
 //! those mixes: listening only, no step, nothing saved, the song and the export never see it
-//! (`WorkspaceView::mix_listen`). 「この時のミックスにする」 (`Command::ApplyMix`) makes it the
+//! (`WorkspaceView::mix_listen`). 「この時のミックスにする」 (`MixerCommand::ApplyMix`) makes it the
 //! song's, as one step, and what it makes is what was heard.
 
 use serde::{Deserialize, Serialize};
@@ -38,14 +38,14 @@ pub enum MixFrom {
 #[serde(rename_all = "camelCase")]
 pub struct MixSnapshotView {
     pub name: String,
-    /// Hearing it would change nothing: `Command::ApplyMix` of it would make no step.
+    /// Hearing it would change nothing: `MixerCommand::ApplyMix` of it would make no step.
     pub as_now: bool,
 }
 
 /// A mix is being heard in place of the song's (`WorkspaceView::mix_listen`). It ends with
-/// `Command::EndListenMix`, `Command::ApplyMix`, `Back`, another song, when the song's own mix
-/// changes (a fader moved, a step undone that had moved one), and when what `from` names is
-/// gone.
+/// `MixerCommand::EndListenMix`, `MixerCommand::ApplyMix`, `Back`, another song, when the
+/// song's own mix changes (a fader moved, a step undone that had moved one), and when what
+/// `from` names is gone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -68,7 +68,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName, StripRef};
+    use crate::{Command, MixerCommand, StepName, StripRef};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -81,49 +81,52 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SaveMixSnapshot {
+            Command::Mixer(MixerCommand::SaveMixSnapshot {
                 name: "サビ前".into(),
                 overwrite: false,
-            },
+            }),
             json!({"type": "saveMixSnapshot", "name": "サビ前", "overwrite": false}),
         );
         both_ways(
-            Command::DeleteMixSnapshot { name: "a".into() },
+            Command::Mixer(MixerCommand::DeleteMixSnapshot { name: "a".into() }),
             json!({"type": "deleteMixSnapshot", "name": "a"}),
         );
         both_ways(
-            Command::RenameMixSnapshot {
+            Command::Mixer(MixerCommand::RenameMixSnapshot {
                 name: "a".into(),
                 to: "b".into(),
-            },
+            }),
             json!({"type": "renameMixSnapshot", "name": "a", "to": "b"}),
         );
         both_ways(
-            Command::ListenMix {
+            Command::Mixer(MixerCommand::ListenMix {
                 from: MixFrom::Step {
                     index: 11,
                     step: 42,
                 },
-            },
+            }),
             json!({"type": "listenMix", "from": {"kind": "step", "index": 11, "step": 42}}),
         );
         both_ways(
-            Command::SetListenMixThen { then: false },
+            Command::Mixer(MixerCommand::SetListenMixThen { then: false }),
             json!({"type": "setListenMixThen", "then": false}),
         );
-        both_ways(Command::EndListenMix, json!({"type": "endListenMix"}));
         both_ways(
-            Command::ApplyMix {
+            Command::Mixer(MixerCommand::EndListenMix),
+            json!({"type": "endListenMix"}),
+        );
+        both_ways(
+            Command::Mixer(MixerCommand::ApplyMix {
                 from: MixFrom::Snapshot { name: "a".into() },
                 strip: None,
-            },
+            }),
             json!({"type": "applyMix", "from": {"kind": "snapshot", "name": "a"}, "strip": null}),
         );
         both_ways(
-            Command::ApplyMix {
+            Command::Mixer(MixerCommand::ApplyMix {
                 from: MixFrom::Step { index: 3, step: 9 },
                 strip: Some(StripRef::Track { id: 2 }),
-            },
+            }),
             json!({
                 "type": "applyMix", "from": {"kind": "step", "index": 3, "step": 9},
                 "strip": {"kind": "track", "id": 2},

@@ -229,7 +229,7 @@ pub struct SelectedSound {
     pub track: u32,
     /// `SoundName::Builtin` or `SoundName::Sf2`, never a plugin.
     pub sound: SoundName,
-    /// 「明るさ」「立ち上がり」「のび」「ゆれ」 (`Command::SetSoundKnob`). `None` for an SF2
+    /// 「明るさ」「立ち上がり」「のび」「ゆれ」 (`EffectsCommand::SetSoundKnob`). `None` for an SF2
     /// preset: no parameters.
     pub knobs: Option<SoundKnobsView>,
 }

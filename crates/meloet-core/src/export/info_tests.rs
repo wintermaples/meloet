@@ -8,7 +8,8 @@ use lofty::tag::{Accessor, TagType};
 use meloet_export::info::{PictureKind, PictureProblem, SongInfo};
 use meloet_export::test_help::picture;
 use meloet_protocol::{
-    Command, ExportChange, ExportFormat, ExportLoudness, ExportTail, RecordFormat, StatusMessage,
+    Command, ExportChange, ExportCommand, ExportFormat, ExportLoudness, ExportTail, RecordFormat,
+    StatusMessage,
 };
 
 use super::fixture::{BAR, Place, RATE, song as fixture_song};
@@ -30,7 +31,10 @@ fn asks(effects: Vec<Effect>) -> Vec<ExportAsk> {
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {
-    asks(effects(m, Command::SetExport { change }))
+    asks(effects(
+        m,
+        Command::Export(ExportCommand::SetExport { change }),
+    ))
 }
 
 fn news(m: &mut Model, news: ExportNews) {
@@ -89,7 +93,7 @@ fn target(asked: &[ExportAsk]) -> &ExportTarget {
 fn the_title_is_the_songs_name_until_typed_and_goes_with_the_song() {
     let mut m = song(Settings::default());
     let name = m.view().song.name;
-    effects(&mut m, Command::OpenExport);
+    effects(&mut m, Command::Export(ExportCommand::OpenExport));
     let d = dialog(&m);
     assert_eq!((d.title.as_str(), d.artist.as_str()), (name.as_str(), ""));
     assert_eq!((&d.picture, d.picture_usable), (&None, false));
@@ -119,11 +123,11 @@ fn the_title_is_the_songs_name_until_typed_and_goes_with_the_song() {
     );
 
     // Kept when the dialog opens again for the same song…
-    effects(&mut m, Command::CloseExport);
-    effects(&mut m, Command::OpenExport);
+    effects(&mut m, Command::Export(ExportCommand::CloseExport));
+    effects(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(dialog(&m).title, "歌");
     // …and not for another one.
-    effects(&mut m, Command::CloseExport);
+    effects(&mut m, Command::Export(ExportCommand::CloseExport));
     effects(&mut m, Command::NewSong);
     let asked = m
         .view()
@@ -138,21 +142,21 @@ fn the_title_is_the_songs_name_until_typed_and_goes_with_the_song() {
             answer: meloet_protocol::SongAnswer::DontSave,
         },
     );
-    effects(&mut m, Command::OpenExport);
+    effects(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(dialog(&m).title, m.view().song.name);
 }
 
 #[test]
 fn the_artist_is_kept_with_the_settings() {
     let mut m = song(Settings::default());
-    effects(&mut m, Command::OpenExport);
+    effects(&mut m, Command::Export(ExportCommand::OpenExport));
     let said = effects(
         &mut m,
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Artist {
                 artist: "わたし".into(),
             },
-        },
+        }),
     );
     let saved: Vec<&Settings> = (said.iter())
         .filter_map(|e| match e {
@@ -166,20 +170,20 @@ fn the_artist_is_kept_with_the_settings() {
     // The same again is not saved again.
     let again = effects(
         &mut m,
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Artist {
                 artist: "わたし".into(),
             },
-        },
+        }),
     );
     assert!(!again.iter().any(|e| matches!(e, Effect::SaveSettings(_))));
     // Without the dialog nothing changes.
-    effects(&mut m, Command::CloseExport);
+    effects(&mut m, Command::Export(ExportCommand::CloseExport));
     let closed = effects(
         &mut m,
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Artist { artist: "x".into() },
-        },
+        }),
     );
     assert!(!closed.iter().any(|e| matches!(e, Effect::SaveSettings(_))));
 
@@ -188,14 +192,14 @@ fn the_artist_is_kept_with_the_settings() {
         ..Settings::default()
     };
     let mut m = song(settings);
-    effects(&mut m, Command::OpenExport);
+    effects(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(dialog(&m).artist, "わたし");
 }
 
 #[test]
 fn a_picture_is_chosen_in_the_pcs_window_and_one_that_cannot_be_used_is_told() {
     let mut m = song(Settings::default());
-    effects(&mut m, Command::OpenExport);
+    effects(&mut m, Command::Export(ExportCommand::OpenExport));
     // A wav holds no picture: the row cannot be used.
     assert!(set(&mut m, ExportChange::ChoosePicture).is_empty());
     set(
@@ -267,7 +271,7 @@ fn a_picture_is_chosen_in_the_pcs_window_and_one_that_cannot_be_used_is_told() {
 #[test]
 fn the_export_takes_the_information_and_a_wav_leaves_the_picture_out() {
     let mut m = song(Settings::default());
-    let asked = asks(effects(&mut m, Command::OpenExport));
+    let asked = asks(effects(&mut m, Command::Export(ExportCommand::OpenExport)));
     counted(&mut m, &asked);
     set(
         &mut m,
@@ -302,7 +306,7 @@ fn the_export_takes_the_information_and_a_wav_leaves_the_picture_out() {
     // A wav: the picture stays chosen, and is not written.
     assert_eq!(dialog(&m).picture.as_deref(), Some("表紙.png"));
     assert!(!dialog(&m).picture_usable);
-    let started = asks(effects(&mut m, Command::StartExport));
+    let started = asks(effects(&mut m, Command::Export(ExportCommand::StartExport)));
     assert_eq!(
         target(&started).info,
         SongInfo {
@@ -313,7 +317,7 @@ fn the_export_takes_the_information_and_a_wav_leaves_the_picture_out() {
     );
 
     let mut m = song(Settings::default());
-    let asked = asks(effects(&mut m, Command::OpenExport));
+    let asked = asks(effects(&mut m, Command::Export(ExportCommand::OpenExport)));
     counted(&mut m, &asked);
     set(
         &mut m,
@@ -326,7 +330,7 @@ fn the_export_takes_the_information_and_a_wav_leaves_the_picture_out() {
         &mut m,
         ExportNews::PicturePicked(Some(("/p/表紙.png".into(), Ok(png.clone())))),
     );
-    let started = asks(effects(&mut m, Command::StartExport));
+    let started = asks(effects(&mut m, Command::Export(ExportCommand::StartExport)));
     let name = m.view().song.name;
     assert_eq!(
         target(&started).info,

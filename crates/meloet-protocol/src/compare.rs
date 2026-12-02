@@ -1,6 +1,7 @@
 //! 「聞きくらべ」, an insert heard in and out in turn at the same loudness
-//! (`Command::CompareInsert`, `SetCompareIn`, `SetCompareMatch`, `EndCompare`). Listening only:
-//! the song, the history and the export never change, and nothing is a step or is saved.
+//! (`EffectsCommand::CompareInsert`, `SetCompareIn`, `SetCompareMatch`, `EndCompare`).
+//! Listening only: the song, the history and the export never change, and nothing is a step
+//! or is saved.
 
 use serde::{Deserialize, Serialize};
 
@@ -41,7 +42,7 @@ mod tests {
     use serde_json::json;
 
     use super::CompareView;
-    use crate::{Command, InsertRef, StripRef};
+    use crate::{Command, EffectsCommand, InsertRef, StripRef};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -58,18 +59,21 @@ mod tests {
             slot: 1,
         };
         both_ways(
-            Command::CompareInsert { insert },
+            Command::Effects(EffectsCommand::CompareInsert { insert }),
             json!({"type": "compareInsert", "insert": {"strip": {"kind": "track", "id": 2}, "slot": 1}}),
         );
         both_ways(
-            Command::SetCompareIn { heard_in: false },
+            Command::Effects(EffectsCommand::SetCompareIn { heard_in: false }),
             json!({"type": "setCompareIn", "heardIn": false}),
         );
         both_ways(
-            Command::SetCompareMatch { on: true },
+            Command::Effects(EffectsCommand::SetCompareMatch { on: true }),
             json!({"type": "setCompareMatch", "on": true}),
         );
-        both_ways(Command::EndCompare, json!({"type": "endCompare"}));
+        both_ways(
+            Command::Effects(EffectsCommand::EndCompare),
+            json!({"type": "endCompare"}),
+        );
         both_ways(
             CompareView {
                 insert,

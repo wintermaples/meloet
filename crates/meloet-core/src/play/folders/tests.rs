@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use meloet_model::folders::MAX_FOLDERS;
 use meloet_model::{InstrumentRef, Song, StripId, Track, TrackColor, TrackId};
-use meloet_protocol::{Command, EffectKind, InsertRef, StepName, StripRef};
+use meloet_protocol::{
+    Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, StepName, StripRef,
+};
 
 use crate::export::told::Told;
 use crate::feed::{EngineOp, StripSeat};
@@ -236,7 +238,7 @@ fn the_solo_of_a_folder_is_the_solo_of_its_tracks() {
     });
     assert_eq!(silent, Some(vec![2]));
     // One of them off: the folder's S is off, and pressing it solos both again.
-    cmd(m, Command::ToggleSolo { track: 2 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 2 }));
     assert!(!m.view().song.folders[0].soloed);
     cmd(m, Command::ToggleFolderSolo { folder: f });
     assert!(m.view().song.folders[0].soloed);
@@ -253,11 +255,11 @@ fn the_bus_has_a_strip_of_its_own() {
     let strip = StripRef::Folder { id: f };
     cmd(
         m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip,
             db: Some(-6.0),
             commit: true,
-        },
+        }),
     );
     assert_eq!(last_step(m), Some(StepName::SetGain));
     assert_eq!(m.view().song.folders[0].gain_db, Some(-6.0));
@@ -290,9 +292,9 @@ fn the_bus_has_a_strip_of_its_own() {
     )));
     let effects = cmd(
         m,
-        Command::ToggleBypass {
+        Command::Effects(EffectsCommand::ToggleBypass {
             insert: InsertRef { strip, slot: 0 },
-        },
+        }),
     );
     assert!(ops(&effects).into_iter().any(|op| matches!(
         op,

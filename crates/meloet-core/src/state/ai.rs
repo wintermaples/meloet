@@ -409,7 +409,9 @@ impl Model {
                 let said_before = self.notice.take();
                 let was = (self.play.changes(), self.play.session_switches());
                 match command {
-                    meloet_protocol::Command::ToggleMute { track } => {
+                    meloet_protocol::Command::Mixer(
+                        meloet_protocol::MixerCommand::ToggleMute { track },
+                    ) => {
                         self.play.ai_toggle_mute(track, effects);
                     }
                     // Vocal clips are joined once a file is written, which the link does not
@@ -959,7 +961,7 @@ mod rule_tests;
 #[cfg(test)]
 mod tests {
     use meloet_model::Note;
-    use meloet_protocol::{AiLinkView, AiPort, Command, StripRef};
+    use meloet_protocol::{AiLinkView, AiPort, Command, MixerCommand, StripRef};
 
     use crate::ai::rule::testing::{add_marker, write_track};
     use crate::ai::{AiAnswer, AiAsk, AiBusy, AiRefusal};
@@ -1096,20 +1098,20 @@ mod tests {
         for command in [
             Command::SaveSong,
             Command::DeleteSelected,
-            Command::SetGain {
+            Command::Mixer(MixerCommand::SetGain {
                 strip: StripRef::Track { id: track },
                 db: Some(-3.0),
                 commit: false,
-            },
+            }),
         ] {
             let answer = ask(m, AiAsk::Screen(command));
             assert!(matches!(answer, AiAnswer::Refused(AiRefusal::Cannot(_))));
         }
-        let gain = Command::SetGain {
+        let gain = Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Track { id: track },
             db: Some(-3.0),
             commit: true,
-        };
+        });
         let AiAnswer::Done(done) = ask(m, AiAsk::Screen(gain.clone())) else {
             panic!("set")
         };

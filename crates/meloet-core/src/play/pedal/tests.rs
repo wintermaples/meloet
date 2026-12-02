@@ -3,7 +3,7 @@ use meloet_model::edit::{NewTake, add_recording};
 use meloet_model::notes::song_controls;
 use meloet_model::song::{CC_SUSTAIN, ControlPoint, ControlValue};
 use meloet_model::{Chord, ChordQuality, ClipId, Note};
-use meloet_protocol::{Command, PedalSpotKind, StepName};
+use meloet_protocol::{Command, PedalSpotKind, StepName, TimelineCommand};
 
 use super::super::tests::{cmd, ready};
 use crate::state::Model;
@@ -204,7 +204,10 @@ fn the_list_follows_the_chord_lane() {
     // played at the bar's head any more.
     let id = m.view().timeline.chords.chords[1].id;
     let tick = BAR + 2 * Q;
-    cmd(&mut m, Command::MoveChord { id, tick });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::MoveChord { id, tick }),
+    );
     let spots = m.view().piano_roll.pedal.spots;
     assert_eq!(spots.iter().map(|s| s.at).collect::<Vec<_>>(), [2 * BAR]);
     cmd(&mut m, Command::Undo);

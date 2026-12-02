@@ -156,7 +156,7 @@ fn the_note_commands() {
 #[test]
 fn the_other_commands() {
     let plain = [
-        (Command::PlayExported, "playExported"),
+        (Command::Export(ExportCommand::PlayExported), "playExported"),
         (Command::ClearRecent, "clearRecent"),
         (Command::OpenUserGuide, "openUserGuide"),
         (Command::OpenReleasePage, "openReleasePage"),
@@ -186,11 +186,11 @@ fn the_other_commands() {
         json!({"type": "setCheckUpdates", "on": false}),
     );
     both_ways(
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Loudness {
                 loudness: ExportLoudness::Match,
             },
-        },
+        }),
         json!({"type": "setExport", "change": {"kind": "loudness", "loudness": "match"}}),
     );
     both_ways(

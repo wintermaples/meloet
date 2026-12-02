@@ -5,6 +5,7 @@
 use meloet_protocol::{Arp, CompPiece, Language, StretchChange, TickSpan};
 
 use super::*;
+use meloet_protocol::TimelineCommand;
 
 fn fresh() -> Model {
     Model::new(Settings::default())
@@ -26,12 +27,12 @@ fn intents_with_old_ids_are_taken_and_change_nothing() {
     assert_eq!(before.workspace.language, Language::Ja);
     assert_eq!(before.audio_work.bounce, None);
     let commands = [
-        Command::DuplicateSection { marker: 99 },
-        Command::DeleteSection { marker: 99 },
-        Command::InsertSpace {
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: 99 }),
+        Command::Timeline(TimelineCommand::DeleteSection { marker: 99 }),
+        Command::Timeline(TimelineCommand::InsertSpace {
             marker: 99,
             bars: 4,
-        },
+        }),
         Command::BounceToAudio { clips: vec![99] },
         Command::BounceTrack { track },
         Command::CancelBounce,

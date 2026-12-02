@@ -1,7 +1,7 @@
 //! A batch of the AI link: one step, or nothing. And what "no change" is.
 
 use meloet_model::{Doc, Note, TrackId};
-use meloet_protocol::{Command, SendBus, StripRef, TimelineRef};
+use meloet_protocol::{Command, MixerCommand, SendBus, StripRef, TimelineCommand, TimelineRef};
 
 use crate::ai::rule::testing::{add_marker, create_clip, delete_clips, set_tempo, write_clip};
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
@@ -75,11 +75,11 @@ fn clip_at(m: &Model, tick: u64) -> u32 {
 }
 
 fn gain(track: u32, db: f32) -> Command {
-    Command::SetGain {
+    Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Track { id: track },
         db: Some(db),
         commit: true,
-    }
+    })
 }
 
 fn rename(track: u32, name: &str) -> Command {
@@ -122,20 +122,23 @@ fn mix_and_write(m: &mut Model) -> u32 {
     let t = track(m);
     done(m, AiAsk::Begin { batch: 7 });
     done(m, screen(7, rename(t, "ベース")));
-    done(m, screen(7, Command::ToggleMute { track: t }));
+    done(
+        m,
+        screen(7, Command::Mixer(MixerCommand::ToggleMute { track: t })),
+    );
     done(m, screen(7, gain(t, -6.0)));
-    let pan = Command::SetPan {
+    let pan = Command::Mixer(MixerCommand::SetPan {
         strip: StripRef::Track { id: t },
         pan: -30,
         commit: true,
-    };
+    });
     done(m, screen(7, pan));
-    let send = Command::SetSend {
+    let send = Command::Mixer(MixerCommand::SetSend {
         track: t,
         bus: SendBus::A,
         db: Some(-12.0),
         commit: true,
-    };
+    });
     done(m, screen(7, send));
     done(m, in_batch(7, create_clip(1, 0)));
     let clip = clip_at(m, 0);
@@ -362,7 +365,7 @@ fn a_change_that_did_not_wait_ends_the_batch_where_it_is() {
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, gain(t, -3.0)));
     done(m, screen(1, rename(t, "a")));
-    past(m, Command::ToggleMute { track: t });
+    past(m, Command::Mixer(MixerCommand::ToggleMute { track: t }));
     assert_eq!(counts(m), (3, 0));
     let now = doc(m);
     assert_eq!(refused(m, screen(1, rename(t, "b"))), AiRefusal::BatchLost);
@@ -378,7 +381,7 @@ fn a_change_that_did_not_wait_ends_the_batch_where_it_is() {
     done(m, AiAsk::Begin { batch: 2 });
     done(m, screen(2, gain(t, -4.0)));
     done(m, screen(2, rename(t, "d")));
-    past(m, Command::ToggleMute { track: t });
+    past(m, Command::Mixer(MixerCommand::ToggleMute { track: t }));
     let closed = done(m, AiAsk::Commit { batch: 2 });
     assert_eq!(closed.step, None);
     assert_eq!(counts(m), (7, 0));
@@ -461,7 +464,10 @@ fn solo_and_the_loop_switch_go_back_with_the_batch() {
     };
     assert_eq!(session(m), (false, false));
     done(m, AiAsk::Begin { batch: 1 });
-    let solo = done(m, screen(1, Command::ToggleSolo { track: t }));
+    let solo = done(
+        m,
+        screen(1, Command::Mixer(MixerCommand::ToggleSolo { track: t })),
+    );
     assert_eq!(solo.step, None);
     let looped = Command::SetLoop {
         from_bar: 1,
@@ -475,12 +481,18 @@ fn solo_and_the_loop_switch_go_back_with_the_batch() {
 
     // With no step at all.
     done(m, AiAsk::Begin { batch: 2 });
-    done(m, screen(2, Command::ToggleSolo { track: t }));
+    done(
+        m,
+        screen(2, Command::Mixer(MixerCommand::ToggleSolo { track: t })),
+    );
     done(m, AiAsk::Rollback { batch: 2 });
     assert_eq!(session(m), (false, false));
     // Kept by a batch that is closed.
     done(m, AiAsk::Begin { batch: 3 });
-    done(m, screen(3, Command::ToggleSolo { track: t }));
+    done(
+        m,
+        screen(3, Command::Mixer(MixerCommand::ToggleSolo { track: t })),
+    );
     let closed = done(m, AiAsk::Commit { batch: 3 });
     assert_eq!(closed.step, None);
     assert_eq!(session(m), (false, true));
@@ -492,10 +504,10 @@ fn what_the_person_does_waits_for_the_batch_and_is_served_in_order_after_it() {
     let t = track(m);
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, gain(t, -3.0)));
-    assert!(person(m, Command::ToggleMute { track: t }).is_empty());
+    assert!(person(m, Command::Mixer(MixerCommand::ToggleMute { track: t })).is_empty());
     done(m, screen(1, rename(t, "a")));
     person(m, rename(t, "p"));
-    person(m, Command::ToggleSolo { track: t });
+    person(m, Command::Mixer(MixerCommand::ToggleSolo { track: t }));
     assert_eq!(counts(m), (2, 0), "only the batch's steps so far");
     assert!(!doc(m).tracks[0].muted);
     assert_eq!(m.held_counts(), (3, 0));
@@ -544,7 +556,7 @@ fn after_a_batch_taken_back_what_waited_meets_the_song_as_it_was() {
     done(m, screen(1, Command::DeleteTrack { track: t }));
     assert!(doc(m).tracks.iter().all(|track| track.id.0 != t));
     // On the track the batch has deleted.
-    person(m, Command::ToggleMute { track: t });
+    person(m, Command::Mixer(MixerCommand::ToggleMute { track: t }));
     person(m, gain(t, -9.0));
     done(m, AiAsk::Rollback { batch: 1 });
     assert_eq!(doc(m), before);
@@ -623,7 +635,7 @@ fn a_batch_left_open_is_closed_and_taken_back_and_what_waited_is_served() {
     m.set_now(2_500_000, None);
     done(m, screen(1, rename(t, "a")));
     assert_eq!(m.wake_at_us(), Some(4_500_000), "counted from its last ask");
-    person(m, Command::ToggleMute { track: t });
+    person(m, Command::Mixer(MixerCommand::ToggleMute { track: t }));
     assert_eq!(
         refused(m, AiAsk::Screen(rename(t, "b"))),
         AiRefusal::BatchOpen
@@ -669,7 +681,7 @@ fn meloet_asked_to_end_takes_the_batch_back_first() {
     let before = doc(m);
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, gain(t, -3.0)));
-    person(m, Command::ToggleSolo { track: t });
+    person(m, Command::Mixer(MixerCommand::ToggleSolo { track: t }));
     let effects = m.handle(Input::CloseRequested);
     assert!(!effects.contains(&Effect::Exit));
     assert_eq!(doc(m), before, "taken back at once");
@@ -712,11 +724,11 @@ fn more_waiting_than_can_wait_closes_the_batch_and_nothing_is_let_go() {
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, rename(t, "a")));
     for _ in 0..super::HELD {
-        person(m, Command::ToggleSolo { track: t });
+        person(m, Command::Mixer(MixerCommand::ToggleSolo { track: t }));
     }
     assert_eq!(counts(m), (1, 0));
     assert_eq!(m.take_held(), None);
-    person(m, Command::ToggleMute { track: t });
+    person(m, Command::Mixer(MixerCommand::ToggleMute { track: t }));
     assert_eq!(doc(m), before, "taken back");
     assert_eq!(serve(m).0, super::HELD + 1);
     assert!(doc(m).tracks[0].muted);
@@ -805,17 +817,17 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
         gain(t, -3.0),
         rename(t, &name),
         Command::MoveTrack { track: t, to: 0 },
-        Command::SetPan {
+        Command::Mixer(MixerCommand::SetPan {
             strip: StripRef::Track { id: t },
             pan: 0,
             commit: true,
-        },
-        Command::SetMeterChange {
+        }),
+        Command::Timeline(TimelineCommand::SetMeterChange {
             bar: 0,
             num: 4,
             den: 4,
-        },
-        Command::SetTempoRamp { tick: 0, on: false },
+        }),
+        Command::Timeline(TimelineCommand::SetTempoRamp { tick: 0, on: false }),
     ] {
         assert_eq!(screen(m, same.clone()), AiRefusal::Unchanged, "{same:?}");
     }
@@ -825,11 +837,11 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
     assert_eq!(screen(m, gain(none, -3.0)), AiRefusal::NoSuchTrack(none));
     assert_eq!(screen(m, rename(none, "x")), AiRefusal::NoSuchTrack(none));
     assert_eq!(
-        screen(m, Command::ToggleMute { track: none }),
+        screen(m, Command::Mixer(MixerCommand::ToggleMute { track: none })),
         AiRefusal::NoSuchTrack(none)
     );
     assert_eq!(
-        screen(m, Command::ToggleSolo { track: none }),
+        screen(m, Command::Mixer(MixerCommand::ToggleSolo { track: none })),
         AiRefusal::NoSuchTrack(none)
     );
     assert_eq!(
@@ -843,20 +855,20 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
     };
     assert_eq!(screen(m, join), AiRefusal::NoSuchClip(998));
     for wrong in [
-        Command::DeleteTimeline {
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: marker(999),
-        },
-        Command::RenameMarker {
+        }),
+        Command::Timeline(TimelineCommand::RenameMarker {
             id: 999,
             name: "x".into(),
-        },
-        Command::MoveMarker { id: 999, tick: 0 },
-        Command::DeleteTimeline {
+        }),
+        Command::Timeline(TimelineCommand::MoveMarker { id: 999, tick: 0 }),
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::TempoPoint { tick: 1920 },
-        },
-        Command::DeleteTimeline {
+        }),
+        Command::Timeline(TimelineCommand::DeleteTimeline {
             target: TimelineRef::MeterChange { bar: 5 },
-        },
+        }),
         // Not an intent of the AI link.
         Command::SaveSong,
         Command::DeleteSelected,

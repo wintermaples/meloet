@@ -87,7 +87,7 @@ pub struct LaneRef {
     pub target: AutoTarget,
 }
 
-/// 「曲の終わりにフェードアウトをつける…」 (`Command::AddFadeOut`): the bars its box starts
+/// 「曲の終わりにフェードアウトをつける…」 (`AutomationCommand::AddFadeOut`): the bars its box starts
 /// at, and the most it takes (from 1).
 pub const FADE_OUT_BARS_DEFAULT: u32 = 4;
 pub const FADE_OUT_BARS_MAX: u32 = 16;
@@ -152,9 +152,9 @@ pub struct LaneView {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AutomationView {
-    /// The folded lanes (`Command::FoldLane`).
+    /// The folded lanes (`AutomationCommand::FoldLane`).
     pub folded: Vec<LaneRef>,
-    /// The lanes whose 「● 書く」 is on (`Command::SetLaneWrite`). Stopping takes every
+    /// The lanes whose 「● 書く」 is on (`AutomationCommand::SetLaneWrite`). Stopping takes every
     /// lane out, and so does a lane coming to rest.
     pub armed: Vec<LaneRef>,
     /// The lanes written right now: the hand is on the knob while the song plays. The

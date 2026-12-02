@@ -19,7 +19,7 @@ track: number,
  */
 sound: SoundName, 
 /**
- * 「明るさ」「立ち上がり」「のび」「ゆれ」 (`Command::SetSoundKnob`). `None` for an SF2
+ * 「明るさ」「立ち上がり」「のび」「ゆれ」 (`EffectsCommand::SetSoundKnob`). `None` for an SF2
  * preset: no parameters.
  */
 knobs: SoundKnobsView | null, };

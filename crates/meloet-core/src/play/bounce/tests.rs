@@ -203,7 +203,7 @@ fn a_tail_that_rings_on_is_in_the_audio_up_to_ten_seconds() {
 /// The step mutes the keys track for real: a mute lane of it that plays the track rests.
 #[test]
 fn the_keys_track_is_silent_after_the_step_under_its_mute_lane() {
-    use meloet_protocol::{Command, LaneHome};
+    use meloet_protocol::{AutomationCommand, Command, LaneHome};
 
     use crate::feed::EngineOp;
     use crate::play::tests::{cmd, ready};
@@ -211,7 +211,10 @@ fn the_keys_track_is_silent_after_the_step_under_its_mute_lane() {
     let m = &mut ready();
     let home = LaneHome::Track { track: 1 };
     let target = meloet_protocol::AutoTarget::Mute;
-    cmd(m, Command::AddLane { home, target });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddLane { home, target }),
+    );
     let view = m.view();
     let lane = (view.song.tracks[0].lanes.iter())
         .find(|l| l.target == target)
@@ -219,11 +222,11 @@ fn the_keys_track_is_silent_after_the_step_under_its_mute_lane() {
         .lane_id;
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.0),
-        },
+        }),
     );
     let seat = m.play().seats.of(TrackId(1)).unwrap();
     let audio = NewAudio {
@@ -282,14 +285,17 @@ fn the_new_track_and_its_file_follow_the_language_of_the_names() {
 /// back, redo moves it again, and so does a jump over more than one step.
 #[test]
 fn the_solo_goes_with_the_sound() {
-    use meloet_protocol::Command;
+    use meloet_protocol::{Command, MixerCommand, TimelineCommand};
 
     use crate::play::tests::{cmd, ready};
     use crate::state::Model;
 
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
-    cmd(m, Command::ToggleSolo { track: 1 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 1 }));
     let audio = |n: u8| NewAudio {
         uid: [n; 16],
         file: format!("ピアノ（音） {n}.wav"),
@@ -343,7 +349,7 @@ fn the_solo_goes_with_the_sound() {
     assert_eq!(soloed(m), [first]);
 
     // Only a solo that is still where the step put it goes back.
-    cmd(m, Command::ToggleSolo { track: first });
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: first }));
     cmd(m, Command::Undo);
     cmd(m, Command::Undo);
     assert_eq!(soloed(m), Vec::<u32>::new());

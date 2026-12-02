@@ -11,7 +11,7 @@ export type SelectedInsert = { insert: InsertRef, effect: EffectKind,
  */
 values: Array<number>, 
 /**
- * The chosen row (`Command::SelectParam`).
+ * The chosen row (`EffectsCommand::SelectParam`).
  */
 row: number | null, 
 /**

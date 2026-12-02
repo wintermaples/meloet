@@ -3,9 +3,9 @@
 use std::path::PathBuf;
 
 use meloet_protocol::{
-    Command, EXPORT_WAVE_BARS, ExportChange, ExportCheck, ExportFailure, ExportFormat,
-    ExportLoudness, ExportRange, ExportRunView, ExportSolo, ExportTail, ExportView, RecordFormat,
-    StatusMessage, TickSpan, TrackRef,
+    Command, EXPORT_WAVE_BARS, ExportChange, ExportCheck, ExportCommand, ExportFailure,
+    ExportFormat, ExportLoudness, ExportRange, ExportRunView, ExportSolo, ExportTail, ExportView,
+    MixerCommand, RecordFormat, StatusMessage, TickSpan, TrackRef,
 };
 
 use super::{ExportAsk, ExportDirs, ExportJob, ExportNews, ExportTarget};
@@ -32,7 +32,7 @@ fn asks(effects: Vec<Effect>) -> Vec<ExportAsk> {
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {
-    cmd(m, Command::SetExport { change })
+    cmd(m, Command::Export(ExportCommand::SetExport { change }))
 }
 
 /// A song with one clip of four bars on its first track, and nowhere to save it yet.
@@ -82,7 +82,7 @@ fn counted(job: u64, percent: u8, peak_db: Option<f32>, done: bool) -> ExportNew
 fn opening_the_dialog_starts_the_check_and_closing_it_throws_the_job_away() {
     let mut m = song();
     assert_eq!(export(&m), ExportView::default());
-    let asked = cmd(&mut m, Command::OpenExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let job = the_job(&asked);
     assert_eq!((job.span.start(), job.span.end()), (0, 4 * BAR));
     assert!(!job.per_track && !job.realtime);
@@ -123,7 +123,7 @@ fn opening_the_dialog_starts_the_check_and_closing_it_throws_the_job_away() {
     assert_eq!(m.view().song.undo_count, 1);
 
     // A second open does nothing.
-    assert!(cmd(&mut m, Command::OpenExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::OpenExport)).is_empty());
 
     assert!(news(&mut m, counted(id, 38, Some(-3.5), false)).is_empty());
     let dialog = export(&m).dialog.unwrap();
@@ -141,7 +141,7 @@ fn opening_the_dialog_starts_the_check_and_closing_it_throws_the_job_away() {
     assert!(dialog.can_export);
 
     assert_eq!(
-        cmd(&mut m, Command::CloseExport),
+        cmd(&mut m, Command::Export(ExportCommand::CloseExport)),
         [ExportAsk::Drop { job: id }]
     );
     assert_eq!(export(&m), ExportView::default());
@@ -154,7 +154,7 @@ fn opening_the_dialog_starts_the_check_and_closing_it_throws_the_job_away() {
 #[test]
 fn only_what_changes_the_audio_starts_the_check_anew() {
     let mut m = song();
-    let first = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let first = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     news(&mut m, counted(first, 100, Some(0.5), true));
     let check = |m: &Model| export(m).dialog.unwrap().check;
     assert_eq!(
@@ -270,8 +270,8 @@ fn only_what_changes_the_audio_starts_the_check_anew() {
     assert_eq!(export(&m).dialog.unwrap().range, ExportRange::Tracks);
 
     // What was chosen is there again the next time.
-    cmd(&mut m, Command::CloseExport);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let dialog = export(&m).dialog.unwrap();
     assert_eq!(dialog.range, ExportRange::Tracks);
     assert_eq!(dialog.format, ExportFormat::Flac);
@@ -288,7 +288,7 @@ fn the_loop_is_a_range_once_the_song_has_one() {
         to_bar: 3,
     }));
     let looped = m.view().song.loop_range.unwrap();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(export(&m).dialog.unwrap().loop_range, Some(looped));
     let asked = set(
         &mut m,
@@ -309,9 +309,9 @@ fn the_loop_is_a_range_once_the_song_has_one() {
 #[test]
 fn the_place_is_chosen_in_the_pcs_window() {
     let mut m = song();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let name = m.view().song.name;
-    let asked = cmd(&mut m, Command::ChooseExportPlace);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace));
     assert_eq!(
         asked,
         [ExportAsk::PickPlace {
@@ -321,14 +321,17 @@ fn the_place_is_chosen_in_the_pcs_window() {
         }]
     );
     // The window is up: a second press asks for no second one.
-    assert!(cmd(&mut m, Command::ChooseExportPlace).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace)).is_empty());
     // Put away: nothing changes, and it can be asked for again.
     news(&mut m, ExportNews::PlacePicked(None));
     assert_eq!(
         export(&m).dialog.unwrap().place,
         format!("~/音楽/{name}.wav")
     );
-    assert_eq!(cmd(&mut m, Command::ChooseExportPlace).len(), 1);
+    assert_eq!(
+        cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace)).len(),
+        1
+    );
     let picked = PathBuf::from("/home/me/デスクトップ/できた.wav");
     assert!(news(&mut m, ExportNews::PlacePicked(Some(picked))).is_empty());
     assert_eq!(
@@ -351,9 +354,12 @@ fn the_place_is_chosen_in_the_pcs_window() {
 #[test]
 fn a_name_typed_keeps_its_dots_and_only_the_formats_ending_is_taken_off() {
     let mut m = song();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let mut pick = |typed: &str| {
-        assert_eq!(cmd(&mut m, Command::ChooseExportPlace).len(), 1);
+        assert_eq!(
+            cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace)).len(),
+            1
+        );
         let picked = PathBuf::from("/home/me/デスクトップ").join(typed);
         assert!(news(&mut m, ExportNews::PlacePicked(Some(picked))).is_empty());
         export(&m).dialog.unwrap().place
@@ -371,7 +377,7 @@ fn the_window_comes_again_to_ask_about_the_file_really_written() {
     let dir = crate::settings::temp_dir("export-ask-again");
     std::fs::write(dir.join("デモ v1.2.wav"), b"").unwrap();
     let mut m = song();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let first = export(&m).dialog.unwrap().place;
     let again = ExportAsk::PickPlace {
         folder: Some(dir.clone()),
@@ -380,15 +386,18 @@ fn the_window_comes_again_to_ask_about_the_file_really_written() {
     };
     // The window asked about 「デモ v1.2」 and 「デモ v1.2.WAV」, which are not there.
     for typed in ["デモ v1.2", "デモ v1.2.WAV"] {
-        cmd(&mut m, Command::ChooseExportPlace);
+        cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace));
         let asked = news(&mut m, ExportNews::PlacePicked(Some(dir.join(typed))));
         assert_eq!(asked, std::slice::from_ref(&again), "{typed}");
         assert_eq!(export(&m).dialog.unwrap().place, first, "not taken yet");
-        assert!(cmd(&mut m, Command::ChooseExportPlace).is_empty(), "shown");
+        assert!(
+            cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace)).is_empty(),
+            "shown"
+        );
         assert!(news(&mut m, ExportNews::PlacePicked(None)).is_empty());
         assert_eq!(export(&m).dialog.unwrap().place, first, "put away");
     }
-    cmd(&mut m, Command::ChooseExportPlace);
+    cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace));
     news(&mut m, ExportNews::PlacePicked(Some(dir.join("デモ v1.2"))));
     let file = dir.join("デモ v1.2.wav");
     assert!(news(&mut m, ExportNews::PlacePicked(Some(file.clone()))).is_empty());
@@ -402,16 +411,16 @@ fn the_window_comes_again_to_ask_about_the_file_really_written() {
 #[test]
 fn an_export_runs_in_the_status_line_and_ends() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     // Nothing is known of the job yet.
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert!(export(&m).dialog.is_some());
 
     news(&mut m, counted(job, 40, Some(-6.0), false));
     let name = m.view().song.name;
     let path = PathBuf::from(format!("/home/me/音楽/{name}.wav"));
     assert_eq!(
-        cmd(&mut m, Command::StartExport),
+        cmd(&mut m, Command::Export(ExportCommand::StartExport)),
         [ExportAsk::Finish {
             job,
             target: ExportTarget {
@@ -445,7 +454,7 @@ fn an_export_runs_in_the_status_line_and_ends() {
         Some(StatusMessage::ExportDialogOpen)
     );
     // While it runs the dialog does not open, and the keys and the song go on.
-    assert!(cmd(&mut m, Command::OpenExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::OpenExport)).is_empty());
     assert_eq!(export(&m), running(40, Some(4), false));
 
     news(&mut m, ExportNews::MustBeRealtime { job });
@@ -479,26 +488,32 @@ fn an_export_runs_in_the_status_line_and_ends() {
     assert_eq!(export(&m), done);
 
     // 「フォルダをひらく」 shows the file and leaves the line and the dialog 「書き出しました」.
-    let effects = m.handle(Input::Command(Command::ShowExported));
+    let effects = m.handle(Input::Command(Command::Export(ExportCommand::ShowExported)));
     assert_eq!(effects, [Effect::ShowFile(path.clone())]);
     assert_eq!(export(&m), done);
     // 「PC のプレーヤーで聞く」 opens the file and leaves them too.
-    let effects = m.handle(Input::Command(Command::PlayExported));
+    let effects = m.handle(Input::Command(Command::Export(ExportCommand::PlayExported)));
     assert_eq!(effects, [Effect::OpenFile(path.clone())]);
     assert_eq!(export(&m), done);
     // The next thing the person does puts the line away.
     m.handle(Input::Command(Command::ToggleMetronome));
     assert_eq!(export(&m), ExportView::default());
-    assert!(m.handle(Input::Command(Command::ShowExported)).is_empty());
-    assert!(m.handle(Input::Command(Command::PlayExported)).is_empty());
+    assert!(
+        m.handle(Input::Command(Command::Export(ExportCommand::ShowExported)))
+            .is_empty()
+    );
+    assert!(
+        m.handle(Input::Command(Command::Export(ExportCommand::PlayExported)))
+            .is_empty()
+    );
 }
 
 #[test]
 fn the_dialog_of_a_finished_export_closes_with_close_export() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     news(&mut m, counted(job, 100, Some(-6.0), true));
-    cmd(&mut m, Command::StartExport);
+    cmd(&mut m, Command::Export(ExportCommand::StartExport));
     news(
         &mut m,
         ExportNews::Finished {
@@ -509,21 +524,21 @@ fn the_dialog_of_a_finished_export_closes_with_close_export() {
     );
     assert!(matches!(export(&m).run, Some(ExportRunView::Done { .. })));
     // 「閉じる」 and Esc: the export dialog is not open, so nothing else happens.
-    assert!(cmd(&mut m, Command::CloseExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::CloseExport)).is_empty());
     assert_eq!(export(&m), ExportView::default());
 }
 
 #[test]
 fn a_chosen_real_time_export_is_not_said_to_be_a_plugins() {
     let mut m = song();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let asked = set(&mut m, ExportChange::Realtime { on: true });
     let [ExportAsk::Drop { .. }, ExportAsk::Render(job)] = &asked[..] else {
         panic!("{asked:?}");
     };
     let job = job.id;
     news(&mut m, counted(job, 100, Some(-6.0), true));
-    cmd(&mut m, Command::StartExport);
+    cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let said = |m: &Model| match export(m).run {
         Some(ExportRunView::Running {
             realtime,
@@ -540,7 +555,7 @@ fn a_chosen_real_time_export_is_not_said_to_be_a_plugins() {
 #[test]
 fn an_export_is_cancelled_or_fails() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     news(&mut m, counted(job, 100, None, true));
     assert_eq!(
         export(&m).dialog.unwrap().check,
@@ -552,9 +567,9 @@ fn an_export_is_cancelled_or_fails() {
             true_peak_db: None,
         }
     );
-    cmd(&mut m, Command::StartExport);
+    cmd(&mut m, Command::Export(ExportCommand::StartExport));
     assert_eq!(
-        cmd(&mut m, Command::CancelExport),
+        cmd(&mut m, Command::Export(ExportCommand::CancelExport)),
         [ExportAsk::Drop { job }]
     );
     assert_eq!(export(&m).run, Some(ExportRunView::Cancelled));
@@ -568,10 +583,10 @@ fn an_export_is_cancelled_or_fails() {
         },
     );
     assert_eq!(export(&m).run, Some(ExportRunView::Cancelled));
-    assert!(cmd(&mut m, Command::CancelExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::CancelExport)).is_empty());
 
     // The check fails: the dialog says so and cannot export.
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     assert_eq!(export(&m).run, None);
     let plugin = ExportFailure::Plugin {
         name: "Surge XT".into(),
@@ -586,14 +601,14 @@ fn an_export_is_cancelled_or_fails() {
     let dialog = export(&m).dialog.unwrap();
     assert_eq!(dialog.check, ExportCheck::Failed { reason: plugin });
     assert!(!dialog.can_export);
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert!(export(&m).dialog.is_some());
 
     // The run fails.
-    cmd(&mut m, Command::CloseExport);
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     news(&mut m, counted(job, 10, Some(-12.0), false));
-    cmd(&mut m, Command::StartExport);
+    cmd(&mut m, Command::Export(ExportCommand::StartExport));
     news(
         &mut m,
         ExportNews::Failed {
@@ -612,13 +627,13 @@ fn an_export_is_cancelled_or_fails() {
 #[test]
 fn an_empty_song_has_nothing_to_export() {
     let mut m = Model::new(Settings::default());
-    assert!(cmd(&mut m, Command::OpenExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::OpenExport)).is_empty());
     let dialog = export(&m).dialog.unwrap();
     assert_eq!(dialog.span, TickSpan { start: 0, end: 0 });
     assert_eq!(dialog.check, ExportCheck::Waiting);
     assert!(!dialog.can_export);
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
-    assert!(cmd(&mut m, Command::CloseExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::CloseExport)).is_empty());
     assert_eq!(export(&m), ExportView::default());
 }
 
@@ -629,16 +644,16 @@ fn the_check_names_the_soloed_tracks_and_the_job_stays() {
     cmd(&mut m, Command::AddVocalTrack);
     let tracks = m.view().song.tracks.clone();
     assert_eq!(tracks.len(), 3);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(export(&m).dialog.unwrap().solo, None);
 
     // Soloing is not in what is written: no new job.
     assert!(
         cmd(
             &mut m,
-            Command::ToggleSolo {
+            Command::Mixer(MixerCommand::ToggleSolo {
                 track: tracks[2].id
-            }
+            })
         )
         .is_empty()
     );
@@ -656,9 +671,9 @@ fn the_check_names_the_soloed_tracks_and_the_job_stays() {
     assert!(
         cmd(
             &mut m,
-            Command::ToggleSolo {
+            Command::Mixer(MixerCommand::ToggleSolo {
                 track: tracks[1].id
-            }
+            })
         )
         .is_empty()
     );
@@ -674,15 +689,15 @@ fn the_check_names_the_soloed_tracks_and_the_job_stays() {
     );
     cmd(
         &mut m,
-        Command::ToggleSolo {
+        Command::Mixer(MixerCommand::ToggleSolo {
             track: tracks[1].id,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::ToggleSolo {
+        Command::Mixer(MixerCommand::ToggleSolo {
             track: tracks[2].id,
-        },
+        }),
     );
     assert_eq!(solo(&m), None);
 }
@@ -718,7 +733,7 @@ fn near(a: Option<f32>, b: f32) -> bool {
 #[test]
 fn matching_is_chosen_while_the_check_counts_and_the_dialog_says_what_it_does() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     let dialog = export(&m).dialog.unwrap();
     assert_eq!(dialog.loudness, ExportLoudness::AsIs);
     // Until the job is done it is not known that the song cannot be matched.
@@ -771,7 +786,7 @@ fn matching_is_chosen_while_the_check_counts_and_the_dialog_says_what_it_does() 
     );
     assert!(near(Some(result.lufs), -14.0));
 
-    let asked = cmd(&mut m, Command::StartExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::Finish { target, .. }] = &asked[..] else {
         panic!("{asked:?}");
     };
@@ -794,14 +809,14 @@ fn matching_is_chosen_while_the_check_counts_and_the_dialog_says_what_it_does() 
     }
 
     // The choice is there again the next time.
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(export(&m).dialog.unwrap().loudness, ExportLoudness::Match);
 }
 
 #[test]
 fn a_song_near_silence_and_one_file_for_each_track_are_not_matched() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     loudness(&mut m, ExportLoudness::Match);
     news(&mut m, measured(job, Some(-80.0), None, Some(-79.0)));
     let dialog = export(&m).dialog.unwrap();
@@ -812,7 +827,7 @@ fn a_song_near_silence_and_one_file_for_each_track_are_not_matched() {
     loudness(&mut m, ExportLoudness::AsIs);
     loudness(&mut m, ExportLoudness::Match);
     assert_eq!(export(&m).dialog.unwrap().loudness, ExportLoudness::AsIs);
-    let asked = cmd(&mut m, Command::StartExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::Finish { target, .. }] = &asked[..] else {
         panic!("{asked:?}");
     };
@@ -820,7 +835,7 @@ fn a_song_near_silence_and_one_file_for_each_track_are_not_matched() {
 
     // 「トラックごと」 is for mixing later: never matched, whatever was chosen before.
     let mut m = song();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     loudness(&mut m, ExportLoudness::Match);
     let asked = set(
         &mut m,
@@ -837,7 +852,7 @@ fn a_song_near_silence_and_one_file_for_each_track_are_not_matched() {
     assert!(!dialog.can_match);
     assert_eq!(dialog.loudness, ExportLoudness::AsIs);
     assert_eq!(dialog.loudness_result, None);
-    let asked = cmd(&mut m, Command::StartExport);
+    let asked = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::Finish { target, .. }] = &asked[..] else {
         panic!("{asked:?}");
     };
@@ -859,12 +874,15 @@ fn a_song_near_silence_and_one_file_for_each_track_are_not_matched() {
         })
     ));
     // The files of 「トラックごと」 are not played: the button is off.
-    assert!(cmd(&mut m, Command::PlayExported).is_empty());
-    assert!(m.handle(Input::Command(Command::PlayExported)).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::PlayExported)).is_empty());
+    assert!(
+        m.handle(Input::Command(Command::Export(ExportCommand::PlayExported)))
+            .is_empty()
+    );
     assert!(export(&m).run.is_some());
 
     // Back to the whole song: what was chosen is there again.
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     set(
         &mut m,
         ExportChange::Range {
@@ -879,7 +897,7 @@ fn a_song_near_silence_and_one_file_for_each_track_are_not_matched() {
 #[test]
 fn a_matched_file_does_not_clip_and_its_gain_can_be_down() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     news(&mut m, measured(job, Some(0.5), Some(-9.0), Some(0.8)));
     let clips = |m: &Model| match export(m).dialog.unwrap().check {
         ExportCheck::Done { clips, over, .. } => (clips, over),
@@ -901,7 +919,7 @@ fn a_matched_file_does_not_clip_and_its_gain_can_be_down() {
 #[test]
 fn an_mp3_clips_whatever_bits_were_kept_for_wav() {
     let mut m = song();
-    let job = the_job(&cmd(&mut m, Command::OpenExport)).id;
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
     news(&mut m, counted(job, 100, Some(0.5), true));
     let clips = |m: &Model| match export(m).dialog.unwrap().check {
         ExportCheck::Done { clips, .. } => clips,

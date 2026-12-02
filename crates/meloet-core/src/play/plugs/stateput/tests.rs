@@ -1,5 +1,5 @@
 use meloet_model::{PluginPlace, StepKind, TrackId};
-use meloet_protocol::Command;
+use meloet_protocol::{Command, EffectsCommand};
 
 use super::*;
 use crate::ai::{AiAnswer, AiAsk};
@@ -316,7 +316,7 @@ fn a_put_waits_for_a_visit_to_be_its_own_step_and_the_panel_reads_the_plugin_aga
         PluginPlace::Instrument(t) => t.0,
         PluginPlace::Insert(..) => unreachable!(),
     };
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     let table = r.selected().table;
     r.said(surge, PluginSaid::WindowEntered);

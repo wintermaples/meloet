@@ -34,10 +34,10 @@ use meloet_export::info::{ExportPicture, PictureProblem, SongInfo};
 use meloet_model::{Channel, Doc, TickRange, TrackId};
 use meloet_protocol::{
     Command, EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, ExportChange,
-    ExportCheck, ExportDialogView, ExportFailure, ExportFormat, ExportLoudness, ExportMaster,
-    ExportMidiTracks, ExportRange, ExportReplace, ExportRunView, ExportSolo, ExportStoppedPlugin,
-    ExportTail, ExportView, PluginSlotRef, PluginWindowKind, RecordFormat, StatusMessage, TickSpan,
-    TrackRef,
+    ExportCheck, ExportCommand, ExportDialogView, ExportFailure, ExportFormat, ExportLoudness,
+    ExportMaster, ExportMidiTracks, ExportRange, ExportReplace, ExportRunView, ExportSolo,
+    ExportStoppedPlugin, ExportTail, ExportView, PluginSlotRef, PluginWindowKind, RecordFormat,
+    StatusMessage, TickSpan, TrackRef,
 };
 use midi::MidiOut;
 
@@ -536,16 +536,16 @@ impl Exporting {
 
     /// Before a command is done: a run that has ended is shown until the person does the
     /// next thing, and with it the dialog 「書き出しました」, which the screen closes
-    /// with `Command::CloseExport`. `Command::ShowExported` and `Command::PlayExported` are
-    /// about that run and leave it.
+    /// with `ExportCommand::CloseExport`. `ExportCommand::ShowExported` and
+    /// `ExportCommand::PlayExported` are about that run and leave it.
     pub fn saw_command(&mut self, command: &Command) {
         let stays = matches!(
             command,
             Command::SetViewport { .. }
                 | Command::Audition { .. }
                 | Command::AuditionOff
-                | Command::ShowExported
-                | Command::PlayExported
+                | Command::Export(ExportCommand::ShowExported)
+                | Command::Export(ExportCommand::PlayExported)
         );
         if !stays && matches!(self.run, Some(Run::Ended(..))) {
             self.run = None;
@@ -562,15 +562,15 @@ impl Exporting {
         &self.artist
     }
 
-    /// The export's commands; any other does nothing.
-    pub fn command(&mut self, command: &Command, scene: &Scene, asks: &mut Vec<ExportAsk>) {
+    /// The export's commands (`ShowExported` and `PlayExported` are done by the model).
+    pub fn command(&mut self, command: &ExportCommand, scene: &Scene, asks: &mut Vec<ExportAsk>) {
         match command {
-            Command::OpenExport | Command::OpenHandoff | Command::OpenPack => {
+            ExportCommand::OpenExport | ExportCommand::OpenHandoff | ExportCommand::OpenPack => {
                 if self.dialog.is_none() && !self.running() && !scene.busy {
-                    if *command == Command::OpenHandoff && scene.tracks() > 0 {
+                    if *command == ExportCommand::OpenHandoff && scene.tracks() > 0 {
                         self.range = ExportRange::Handoff;
                     }
-                    if *command == Command::OpenPack && scene.tracks() > 0 {
+                    if *command == ExportCommand::OpenPack && scene.tracks() > 0 {
                         self.range = ExportRange::Pack;
                     }
                     if self.range == ExportRange::Loop && scene.loop_span().is_none() {
@@ -598,12 +598,14 @@ impl Exporting {
                     });
                 }
             }
-            Command::CloseExport => match self.dialog.as_mut().filter(|d| !d.replace.is_empty()) {
-                Some(dialog) => dialog.replace.clear(),
-                None => self.close(asks),
-            },
-            Command::SetExport { change } => self.set(change.clone(), scene, asks),
-            Command::ChooseExportPlace => {
+            ExportCommand::CloseExport => {
+                match self.dialog.as_mut().filter(|d| !d.replace.is_empty()) {
+                    Some(dialog) => dialog.replace.clear(),
+                    None => self.close(asks),
+                }
+            }
+            ExportCommand::SetExport { change } => self.set(change.clone(), scene, asks),
+            ExportCommand::ChooseExportPlace => {
                 let per_track = self.range == ExportRange::Tracks;
                 let (folder, name) = (self.folder_for(scene), self.file_name(scene));
                 if let Some(dialog) = self.dialog.as_mut().filter(|d| !d.picking) {
@@ -616,8 +618,8 @@ impl Exporting {
                     });
                 }
             }
-            Command::StartExport => self.start(scene, asks),
-            Command::CancelExport => {
+            ExportCommand::StartExport => self.start(scene, asks),
+            ExportCommand::CancelExport => {
                 if let Some(Run::Going {
                     job,
                     target,
@@ -630,7 +632,7 @@ impl Exporting {
                     self.run = Some(Run::Ended(ExportRunView::Cancelled, None));
                 }
             }
-            _ => {}
+            ExportCommand::ShowExported | ExportCommand::PlayExported => {}
         }
     }
 

@@ -57,7 +57,7 @@ fn the_problems() {
 
 #[test]
 fn the_changes() {
-    let set = |change: ExportChange| Command::SetExport { change };
+    let set = |change: ExportChange| Command::Export(ExportCommand::SetExport { change });
     both_ways(
         set(ExportChange::MidiTracks {
             tracks: ExportMidiTracks::Numbers,

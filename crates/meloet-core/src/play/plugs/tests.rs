@@ -2,8 +2,9 @@ use std::collections::{BTreeSet, HashMap};
 
 use meloet_model::{Doc, InstrumentRef, StepKind, StripId, TrackId};
 use meloet_protocol::{
-    Band, Command, EffectKind, EffectRef, InsertRef, InstrumentKind, ParamRef, PluginSlotRef,
-    SelectedParams, SendBus, ShelfMode, SoundRef, StripRef,
+    Band, Command, EffectKind, EffectRef, EffectsCommand, InsertRef, InstrumentKind, MixerCommand,
+    ParamRef, PluginSlotRef, PluginsCommand, SelectedParams, SendBus, ShelfMode, SoundRef,
+    StripRef,
 };
 use meloet_soundfiles::sf2store::Sf2Key;
 
@@ -399,7 +400,12 @@ fn settle(m: &mut Model, mini: &mut Mini, ctx: &str) {
         let said = PluginSaid::WindowLeft;
         go(m, mini, Input::PluginSaid { ticket, said }, ctx);
     }
-    go(m, mini, Input::Command(Command::CancelMixPreview), ctx);
+    go(
+        m,
+        mini,
+        Input::Command(Command::Mixer(MixerCommand::CancelMixPreview)),
+        ctx,
+    );
     hear(m, mini, usize::MAX, ctx);
 }
 
@@ -531,7 +537,7 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     commands.push(Command::ShelfChooseEffect { effect });
                     commands.push(Command::ShelfConfirm);
                 }
-                6 => commands.push(Command::RemoveEffect { insert }),
+                6 => commands.push(Command::Effects(EffectsCommand::RemoveEffect { insert })),
                 7 => commands.push(Command::DeleteTrack { track }),
                 8..=10 => commands.push(Command::Undo),
                 11 => commands.push(Command::Redo),
@@ -550,8 +556,8 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         go(m, mini, Input::PluginStopped { ticket }, &ctx);
                     }
                 }
-                15 => commands.push(Command::ReloadPlugin { slot }),
-                16 => commands.push(Command::RemovePlugin { slot }),
+                15 => commands.push(Command::Plugins(PluginsCommand::ReloadPlugin { slot })),
+                16 => commands.push(Command::Plugins(PluginsCommand::RemovePlugin { slot })),
                 17 => {
                     for key in std::mem::take(&mut mini.sf2_asked) {
                         go(m, mini, Input::Sf2Loaded(key), &ctx);
@@ -565,11 +571,13 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                 }),
                 // 「トラックを複製」, also while the person is in a window of the track.
                 19 => commands.push(Command::DuplicateTrack { track }),
-                20..=22 => commands.push(Command::ToggleBypass { insert: held }),
-                23..=25 => commands.push(Command::MoveInsert {
+                20..=22 => commands.push(Command::Effects(EffectsCommand::ToggleBypass {
+                    insert: held,
+                })),
+                23..=25 => commands.push(Command::Effects(EffectsCommand::MoveInsert {
                     insert: held,
                     to: rng.below(5) as u8,
-                }),
+                })),
                 26 => {
                     let insert = held;
                     let mode = ShelfMode::ReplaceEffect {
@@ -587,7 +595,7 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     // Now and then the slot moves before Enter.
                     if rng.below(3) == 0 {
                         let to = rng.below(4) as u8;
-                        commands.push(Command::MoveInsert { insert, to });
+                        commands.push(Command::Effects(EffectsCommand::MoveInsert { insert, to }));
                     }
                     commands.push(Command::ShelfConfirm);
                 }
@@ -599,12 +607,12 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         param: rng.below(8) as u32,
                     };
                     let text = rng.of(&texts).to_owned();
-                    commands.push(Command::TypeParam { param, text });
+                    commands.push(Command::Effects(EffectsCommand::TypeParam { param, text }));
                 }
                 28 => commands.push(match rng.below(3) {
-                    0 => Command::SelectInstrument { track },
-                    1 => Command::SelectInsert { insert: None },
-                    _ => Command::SelectInsert { insert: Some(held) },
+                    0 => Command::Effects(EffectsCommand::SelectInstrument { track }),
+                    1 => Command::Effects(EffectsCommand::SelectInsert { insert: None }),
+                    _ => Command::Effects(EffectsCommand::SelectInsert { insert: Some(held) }),
                 }),
                 30..=32 => {
                     // The keyboard comes to the window of a plugin of the song.
@@ -667,11 +675,13 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         let slot = Play::slot_ref(place);
                         let select = match slot {
                             PluginSlotRef::Instrument { track } => {
-                                Command::SelectInstrument { track }
+                                Command::Effects(EffectsCommand::SelectInstrument { track })
                             }
-                            PluginSlotRef::Insert { insert } => Command::SelectInsert {
-                                insert: Some(insert),
-                            },
+                            PluginSlotRef::Insert { insert } => {
+                                Command::Effects(EffectsCommand::SelectInsert {
+                                    insert: Some(insert),
+                                })
+                            }
                         };
                         go(m, mini, Input::Command(select), &ctx);
                         if rng.below(4) > 0 {
@@ -684,21 +694,24 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                         let param = rng.below(4) as u32;
                         let end = rng.below(8);
                         for n in 0..=rng.below(4) {
-                            commands.push(Command::SetPluginParam {
+                            commands.push(Command::Effects(EffectsCommand::SetPluginParam {
                                 slot,
                                 table,
                                 param,
                                 value: rng.below(11) as f64 / 10.0,
                                 commit: n == 0 && end < 5,
-                            });
+                            }));
                         }
                         commands.reverse();
                         match end {
-                            5 => commands.push(Command::CancelMixPreview),
+                            5 => commands.push(Command::Mixer(MixerCommand::CancelMixPreview)),
                             6 => {
                                 let param = ParamRef::Plugin { slot, table, param };
                                 let text = rng.of(&["40", "250 %", "x"]).to_owned();
-                                commands.push(Command::TypeParam { param, text });
+                                commands.push(Command::Effects(EffectsCommand::TypeParam {
+                                    param,
+                                    text,
+                                }));
                             }
                             _ => {}
                         }
@@ -707,10 +720,14 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                 43 | 44 => {
                     // A window is asked for and comes up, now or never.
                     commands.push(match rng.below(4) {
-                        0 => Command::RaisePluginWindows,
-                        1 => Command::OpenPluginWindow { slot: None },
-                        2 => Command::ClosePluginWindow { slot: Some(slot) },
-                        _ => Command::OpenPluginWindow { slot: Some(slot) },
+                        0 => Command::Plugins(PluginsCommand::RaisePluginWindows),
+                        1 => Command::Plugins(PluginsCommand::OpenPluginWindow { slot: None }),
+                        2 => {
+                            Command::Plugins(PluginsCommand::ClosePluginWindow { slot: Some(slot) })
+                        }
+                        _ => {
+                            Command::Plugins(PluginsCommand::OpenPluginWindow { slot: Some(slot) })
+                        }
                     });
                     if rng.below(3) > 0 && !mini.window_asked.is_empty() {
                         let at = rng.below(mini.window_asked.len() as u64) as usize;
@@ -724,11 +741,11 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     }
                 }
                 _ => {
-                    let fader = Command::SetGain {
+                    let fader = Command::Mixer(MixerCommand::SetGain {
                         strip,
                         db: Some(-(rng.below(12) as f32)),
                         commit: true,
-                    };
+                    });
                     commands.push(fader);
                 }
             }
@@ -736,14 +753,16 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                 let before = m.view();
                 let replaces = matches!(before.shelf.mode, ShelfMode::ReplaceEffect { .. });
                 let count = match command {
-                    Command::ToggleBypass { .. } => &mut passed,
-                    Command::MoveInsert { .. } => &mut moved,
-                    Command::TypeParam { .. } => &mut typed,
+                    Command::Effects(EffectsCommand::ToggleBypass { .. }) => &mut passed,
+                    Command::Effects(EffectsCommand::MoveInsert { .. }) => &mut moved,
+                    Command::Effects(EffectsCommand::TypeParam { .. }) => &mut typed,
                     Command::ShelfConfirm if replaces => &mut replaced,
                     _ => &mut other,
                 };
                 // A window meloet closes takes the person out of it.
-                if let Command::ClosePluginWindow { slot: Some(slot) } = command {
+                if let Command::Plugins(PluginsCommand::ClosePluginWindow { slot: Some(slot) }) =
+                    command
+                {
                     let place = Play::slot_place(slot);
                     let closed = mini.of_song(m).into_iter().find(|(p, _)| *p == place);
                     mini.visited.retain(|t| Some(*t) != closed.map(|(_, t)| t));
@@ -886,7 +905,7 @@ fn a_stopped_plugin_is_loaded_again_at_the_rate_the_stream_runs_at_now() {
     let (surge, _, slot) = r.surge();
     r.go(Input::PluginStopped { ticket: surge });
     assert!(loads(&rate(&mut r, 44_100)).is_empty(), "it waits");
-    let effects = r.cmd(Command::ReloadPlugin { slot });
+    let effects = r.cmd(Command::Plugins(PluginsCommand::ReloadPlugin { slot }));
     let reload = Effect::ReloadPlugin {
         ticket: surge,
         sample_rate: 44_100,
@@ -971,7 +990,7 @@ fn loading_again_a_plugin_this_pc_no_longer_has_leaves_the_sine_wave() {
     // It is taken off the PC, and a scan says so.
     r.m.play_mut().set_known_plugins(Vec::new());
 
-    let effects = r.cmd(Command::ReloadPlugin { slot });
+    let effects = r.cmd(Command::Plugins(PluginsCommand::ReloadPlugin { slot }));
     assert!(loads(&effects).is_empty());
     let silent = (engine_ops(&effects).into_iter()).any(|op| {
         matches!(
@@ -1017,7 +1036,10 @@ fn a_copy_gets_a_state_only_where_the_plugin_that_said_it_is() {
     r.cmd(Command::DuplicateTrack { track });
     let strip = StripRef::Track { id: track };
     let insert = InsertRef { strip, slot: 1 };
-    r.cmd(Command::MoveInsert { insert, to: 0 });
+    r.cmd(Command::Effects(EffectsCommand::MoveInsert {
+        insert,
+        to: 0,
+    }));
     r.settle();
     let doc = &r.m.play().song().doc;
     assert_eq!(doc.tracks.len(), 2, "copied");

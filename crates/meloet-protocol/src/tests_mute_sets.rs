@@ -20,29 +20,29 @@ where
 #[test]
 fn the_commands_of_mute_sets() {
     both_ways(
-        Command::SaveMuteSet {
+        Command::Mixer(MixerCommand::SaveMuteSet {
             name: "サビ".into(),
             overwrite: false,
-        },
+        }),
         json!({"type": "saveMuteSet", "name": "サビ", "overwrite": false}),
     );
     both_ways(
-        Command::RecallMuteSet {
+        Command::Mixer(MixerCommand::RecallMuteSet {
             name: "サビ".into(),
-        },
+        }),
         json!({"type": "recallMuteSet", "name": "サビ"}),
     );
     both_ways(
-        Command::DeleteMuteSet {
+        Command::Mixer(MixerCommand::DeleteMuteSet {
             name: "サビ".into(),
-        },
+        }),
         json!({"type": "deleteMuteSet", "name": "サビ"}),
     );
     both_ways(
-        Command::RenameMuteSet {
+        Command::Mixer(MixerCommand::RenameMuteSet {
             name: "サビ".into(),
             to: "大サビ".into(),
-        },
+        }),
         json!({"type": "renameMuteSet", "name": "サビ", "to": "大サビ"}),
     );
 }

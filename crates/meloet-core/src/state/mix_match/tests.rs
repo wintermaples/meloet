@@ -2,7 +2,7 @@
 //! are run by the export's thread, and what they measure comes back to the rules.
 
 use meloet_model::{Doc, Gain, Song, StripId, mixer};
-use meloet_protocol::{Command, MixFrom, MixLevelState, MixMatchOver, StripRef};
+use meloet_protocol::{Command, MixFrom, MixLevelState, MixMatchOver, MixerCommand, StripRef};
 
 use crate::export::fixture::{self, Place};
 use crate::exporting::{ExportAsk, ExportJob, ExportNews};
@@ -56,18 +56,18 @@ fn rig(place: &Place) -> (Model, Doc) {
     place.files_of(&m.play().song().doc);
     cmd(
         &mut m,
-        Command::SaveMixSnapshot {
+        Command::Mixer(MixerCommand::SaveMixSnapshot {
             name: "前".into(),
             overwrite: false,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Master,
             db: Some(-4.4),
             commit: true,
-        },
+        }),
     );
     let doc = m.play().song().doc.clone();
     (m, doc)
@@ -79,7 +79,10 @@ fn two_mixes_apart_by_a_known_gain_are_heard_within_0_1_db() {
     let (mut m, before) = rig(&place);
     let undo = m.view().song.undo_count;
     let from = MixFrom::Snapshot { name: "前".into() };
-    let first = one_job(&cmd(&mut m, Command::ListenMix { from }));
+    let first = one_job(&cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ListenMix { from }),
+    ));
     let own = render(&place, first);
     let second = one_job(&m.handle(Input::Export(own.clone())));
     let then = render(&place, second);
@@ -101,11 +104,14 @@ fn two_mixes_apart_by_a_known_gain_are_heard_within_0_1_db() {
     let heard = f64::from(then) + trim;
     assert!((heard - f64::from(own)).abs() < 0.1, "{heard} {own}");
     // 「今」 is the quieter: as it is.
-    cmd(&mut m, Command::SetListenMixThen { then: false });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetListenMixThen { then: false }),
+    );
     assert_eq!(m.play().listen_now().trim, None);
 
     // Nothing of the song changed, and leaving takes the trim away.
-    cmd(&mut m, Command::EndListenMix);
+    cmd(&mut m, Command::Mixer(MixerCommand::EndListenMix));
     assert_eq!(m.play().listen_now().trim, None);
     assert_eq!(m.play().song().doc, before);
     assert_eq!(m.view().song.undo_count, undo);
@@ -117,7 +123,7 @@ fn a_stretch_with_no_sound_brings_nothing_down() {
     let (mut m, _) = rig(&place);
     let m = &mut m;
     let from = MixFrom::Snapshot { name: "前".into() };
-    cmd(m, Command::ListenMix { from });
+    cmd(m, Command::Mixer(MixerCommand::ListenMix { from }));
     // Bars 9 to 11: after the last clip of the song.
     cmd(
         m,
@@ -128,9 +134,9 @@ fn a_stretch_with_no_sound_brings_nothing_down() {
     );
     let job = one_job(&cmd(
         m,
-        Command::MeasureListenMix {
+        Command::Mixer(MixerCommand::MeasureListenMix {
             over: MixMatchOver::Loop,
-        },
+        }),
     ));
     let news = render(&place, job);
     assert_eq!(lufs(&news), None);

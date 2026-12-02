@@ -5,8 +5,9 @@
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_model::{Doc, Gain, Note, StripId, TrackId, mixer};
 use meloet_protocol::{
-    Command, EffectKind, EffectRef, HistoryRow, InsertRef, MacroNo, MacroOn, QuantizeAlign,
-    SelectMode, SendBus, ShelfMode, StatusMessage, StepName, StripRef,
+    Command, EffectKind, EffectRef, EffectsCommand, HistoryRow, InsertRef, MacroNo, MacroOn,
+    MixerCommand, QuantizeAlign, SelectMode, SendBus, ShelfMode, StatusMessage, StepName, StripRef,
+    TimelineCommand,
 };
 
 use crate::macros::Macros;
@@ -400,29 +401,29 @@ fn mix_steps(m: &mut Model) -> Vec<u64> {
     let mut steps = Vec::new();
     cmd(
         m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: T1,
             db: Some(-9.0),
             commit: false,
-        },
+        }),
     );
     cmd(
         m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: T1,
             db: Some(-6.0),
             commit: true,
-        },
+        }),
     );
     steps.push(last_row(m).step);
     cmd(
         m,
-        Command::SetSend {
+        Command::Mixer(MixerCommand::SetSend {
             track: 1,
             bus: SendBus::A,
             db: Some(-12.0),
             commit: true,
-        },
+        }),
     );
     steps.push(last_row(m).step);
     let mode = ShelfMode::InsertEffect { strip: T1, slot: 0 };
@@ -436,13 +437,13 @@ fn mix_steps(m: &mut Model) -> Vec<u64> {
     steps.push(last_row(m).step);
     cmd(
         m,
-        Command::SetParam {
+        Command::Effects(EffectsCommand::SetParam {
             insert: InsertRef { strip: T1, slot: 0 },
             effect: EffectKind::Compressor,
             param: 0,
             value: -30.0,
             commit: true,
-        },
+        }),
     );
     steps.push(last_row(m).step);
     assert_eq!(steps.len(), 4);
@@ -606,23 +607,26 @@ fn deleting_a_macro_is_written_and_takes_its_key_along() {
 fn an_intent_handled_through_a_drag_is_noted_once_it_is_decided() {
     let m = &mut ready();
     open_song(m, song_of(1));
-    let heard = Command::SetPan {
+    let heard = Command::Mixer(MixerCommand::SetPan {
         strip: T1,
         pan: 20,
         commit: false,
-    };
+    });
     cmd(m, heard);
     assert_eq!(undo_count(m), 0);
-    let decided = Command::SetPan {
+    let decided = Command::Mixer(MixerCommand::SetPan {
         strip: T1,
         pan: 30,
         commit: true,
-    };
+    });
     cmd(m, decided);
     assert_eq!(undo_count(m), 1);
     assert_eq!(last_row(m).no_macro, None);
     // A marker is a place of this song.
     let name = "サビ".to_owned();
-    cmd(m, Command::AddMarker { name, tick: None });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::AddMarker { name, tick: None }),
+    );
     assert_eq!(last_row(m).no_macro, Some(MacroNo::OnlyHere));
 }

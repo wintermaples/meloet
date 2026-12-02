@@ -2,6 +2,6 @@
 
 /**
  * The sends and the returns they go to. A and B are always there; C to H once added
- * (`Command::AddReturn`), each keeping its letter until taken away.
+ * (`MixerCommand::AddReturn`), each keeping its letter until taken away.
  */
 export type SendBus = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h";

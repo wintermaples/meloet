@@ -15,7 +15,7 @@ chords: Array<ChordView>,
  */
 keys: Array<KeyChangeView>, 
 /**
- * The tracks set to 「コードについて行く」 (`Command::SetFollowChords`), in the order of
+ * The tracks set to 「コードについて行く」 (`TimelineCommand::SetFollowChords`), in the order of
  * id; only tracks the song has.
  */
 followers: Array<number>, };

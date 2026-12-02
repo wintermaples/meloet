@@ -439,7 +439,7 @@ fn another_call_waits_for_the_batch_and_so_does_the_person() {
         AiAnswer::Done(_)
     ));
     let track = song(&r).song.doc.tracks[0].id.0;
-    let mute = meloet_protocol::Command::ToggleMute { track };
+    let mute = meloet_protocol::Command::Mixer(meloet_protocol::MixerCommand::ToggleMute { track });
     std::thread::scope(|scope| {
         let person = scope.spawn(|| r.core.send(mute.clone()));
         std::thread::sleep(std::time::Duration::from_millis(100));

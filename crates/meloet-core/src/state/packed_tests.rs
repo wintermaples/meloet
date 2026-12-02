@@ -7,8 +7,8 @@ use std::sync::Arc;
 use meloet_model::freeze::baked_audio_id;
 use meloet_model::{AudioSource, Baked, Song, TrackId};
 use meloet_protocol::{
-    Command, ExportFormat, ExportRange, ExportRunView, FreezeState, RecordFormat, ShelfMode,
-    StandIn, StandInWhy, StepName,
+    Command, ExportCommand, ExportFormat, ExportRange, ExportRunView, FreezeState, RecordFormat,
+    ShelfMode, StandIn, StandInWhy, StepName,
 };
 
 use crate::audiofiles::keeper::{AudioNews, SourceState};
@@ -126,7 +126,7 @@ fn bakes(effects: &[Effect]) -> bool {
 fn the_menu_opens_the_dialog_and_the_pack_renders_the_sound_of_each_track_with_a_plugin() {
     let (mut m, surge) = with_surge();
     let before = steps(&m);
-    let effects = cmd(&mut m, Command::OpenPack);
+    let effects = cmd(&mut m, Command::Export(ExportCommand::OpenPack));
     let job = the_job(&effects);
     // The plugin track alone, as its baked sound is made; the track with no clip is not in it.
     assert!(job.per_track);
@@ -164,7 +164,7 @@ fn the_menu_opens_the_dialog_and_the_pack_renders_the_sound_of_each_track_with_a
         true_peak_db: None,
         done: true,
     }));
-    let effects = cmd(&mut m, Command::StartExport);
+    let effects = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::FinishPack { job, target, pack }] = asks(&effects)[..] else {
         panic!("{effects:?}");
     };

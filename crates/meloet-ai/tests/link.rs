@@ -1106,7 +1106,7 @@ fn the_export_writes_over_a_file_only_when_asked() {
 /// the first flips it, the second changes nothing.
 #[test]
 fn a_toggle_for_a_state_ends_in_that_state() {
-    use meloet_protocol::{Command, InsertRef, StripRef};
+    use meloet_protocol::{Command, EffectsCommand, InsertRef, MixerCommand, StripRef};
     let r = running("toggles");
     let mut c = Client::start(&r.socket);
     ok(
@@ -1123,9 +1123,9 @@ fn a_toggle_for_a_state_ends_in_that_state() {
         slot: 0,
     };
     let commands = [
-        Command::ToggleMute { track },
-        Command::ToggleSolo { track },
-        Command::ToggleBypass { insert },
+        Command::Mixer(MixerCommand::ToggleMute { track }),
+        Command::Mixer(MixerCommand::ToggleSolo { track }),
+        Command::Effects(EffectsCommand::ToggleBypass { insert }),
         Command::ToggleLoop,
     ];
     let state = || {
@@ -1329,10 +1329,12 @@ fn an_audio_file_comes_in_and_its_clip_is_changed() {
 fn a_rename_of_the_marker_the_person_just_made_says_it_changed() {
     let r = running("fresh");
     let mut c = Client::start(&r.socket);
-    r.core.send(meloet_protocol::Command::AddMarker {
-        name: "A".into(),
-        tick: Some(0),
-    });
+    r.core.send(meloet_protocol::Command::Timeline(
+        meloet_protocol::TimelineCommand::AddMarker {
+            name: "A".into(),
+            tick: Some(0),
+        },
+    ));
     wait_for("the marker", || steps(&r) == 1);
     let marker = ok(&mut c, "song_overview", json!({}))["markers"][0]["id"].clone();
     let said = ok(

@@ -119,7 +119,7 @@ impl Play {
         }
     }
 
-    /// `Command::ListenMix`. False when `from` names nothing.
+    /// `MixerCommand::ListenMix`. False when `from` names nothing.
     pub fn listen_mix(&mut self, from: MixFrom) -> bool {
         let from = match from {
             MixFrom::Step { index, step } => Source::Step {
@@ -204,7 +204,7 @@ impl Play {
         })
     }
 
-    /// `Command::ApplyMix`: one step of everything the mix changes, or of `strip` only. The
+    /// `MixerCommand::ApplyMix`: one step of everything the mix changes, or of `strip` only. The
     /// hearing ends when the step is made.
     pub fn apply_mix(&mut self, from: MixFrom, strip: Option<StripRef>, effects: &mut Vec<Effect>) {
         if self.busy() {
@@ -241,7 +241,7 @@ impl Play {
             .collect()
     }
 
-    /// `Command::SaveMixSnapshot`. Like the mute sets, nothing while counting in or
+    /// `MixerCommand::SaveMixSnapshot`. Like the mute sets, nothing while counting in or
     /// recording, and nothing (with no status line) when it does not fit.
     pub fn save_mix_snapshot(&mut self, name: &str, overwrite: bool, effects: &mut Vec<Effect>) {
         if !self.busy() {
@@ -250,7 +250,7 @@ impl Play {
         }
     }
 
-    /// `Command::DeleteMixSnapshot`.
+    /// `MixerCommand::DeleteMixSnapshot`.
     pub fn delete_mix_snapshot(&mut self, name: &str, effects: &mut Vec<Effect>) {
         if !self.busy() {
             let edit = mix_snapshots::delete_mix_snapshot(self.doc(), name);
@@ -258,7 +258,7 @@ impl Play {
         }
     }
 
-    /// `Command::RenameMixSnapshot`. A snapshot that is heard is heard on under its new name.
+    /// `MixerCommand::RenameMixSnapshot`. A snapshot that is heard is heard on under its new name.
     pub fn rename_mix_snapshot(&mut self, name: &str, to: &str, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;

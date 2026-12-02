@@ -8,7 +8,8 @@ use meloet_model::effects::{EffectKind as ModelEffect, dynamic_eq, eq4};
 use meloet_model::{Doc, InstrumentRef, Language, Note, Song, TICKS_PER_QUARTER, TrackId, edit};
 use meloet_protocol::{
     CLASH_ABSENT, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_NOBODY, ClashFix, ClashState, Command,
-    EffectKind, InsertRef, SelectedParams, ShelfMode, StatusMessage, StepName, StripRef,
+    EffectKind, EffectsCommand, ExportCommand, InsertRef, MixerCommand, SelectedParams, ShelfMode,
+    StatusMessage, StepName, StripRef,
 };
 
 use super::CLASH_JOBS;
@@ -140,7 +141,11 @@ fn measured(m: &mut Model, job: u64, clash: Option<ClashFound>) {
 /// The song with A's map measured.
 fn ready_map() -> (Model, Tracks) {
     let (mut m, t) = song();
-    let job = jobs(&cmd(&mut m, Command::ShowClash { track: t.a.0 }))[0].id;
+    let job = jobs(&cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    ))[0]
+        .id;
     measured(&mut m, job, Some(found()));
     (m, t)
 }
@@ -148,7 +153,10 @@ fn ready_map() -> (Model, Tracks) {
 #[test]
 fn the_chosen_track_and_those_that_sound_with_it_are_rendered_alone() {
     let (mut m, t) = song();
-    let effects = cmd(&mut m, Command::ShowClash { track: t.a.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    );
     let jobs = jobs(&effects);
     assert_eq!(jobs.len(), 1);
     let job = &jobs[0];
@@ -212,18 +220,29 @@ fn the_chosen_track_and_those_that_sound_with_it_are_rendered_alone() {
 #[test]
 fn a_failed_rendering_says_so_and_a_track_alone_has_nothing() {
     let (mut m, t) = song();
-    let job = jobs(&cmd(&mut m, Command::ShowClash { track: t.a.0 }))[0].id;
+    let job = jobs(&cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    ))[0]
+        .id;
     m.handle(Input::Export(ExportNews::Failed {
         job,
         reason: meloet_protocol::ExportFailure::CannotWrite,
     }));
     assert_eq!(m.view().clash.unwrap().state, ClashState::Failed);
     // A map that does not fit what was asked counts as failed too.
-    let job = jobs(&cmd(&mut m, Command::ShowClash { track: t.a.0 }))[0].id;
+    let job = jobs(&cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    ))[0]
+        .id;
     measured(&mut m, job, None);
     assert_eq!(m.view().clash.unwrap().state, ClashState::Failed);
 
-    let effects = cmd(&mut m, Command::ShowClash { track: t.later.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.later.0 }),
+    );
     assert!(jobs(&effects).is_empty());
     let view = m.view().clash.unwrap();
     assert_eq!((view.track, view.state), (t.later.0, ClashState::Nothing));
@@ -232,8 +251,15 @@ fn a_failed_rendering_says_so_and_a_track_alone_has_nothing() {
 #[test]
 fn closing_or_asking_again_gives_the_job_up() {
     let (mut m, t) = song();
-    let first = jobs(&cmd(&mut m, Command::ShowClash { track: t.a.0 }))[0].id;
-    let effects = cmd(&mut m, Command::ShowClash { track: t.b.0 });
+    let first = jobs(&cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    ))[0]
+        .id;
+    let effects = cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.b.0 }),
+    );
     assert_eq!(dropped(&effects), [first]);
     let second = jobs(&effects)[0].id;
     assert_ne!(first, second);
@@ -243,19 +269,22 @@ fn closing_or_asking_again_gives_the_job_up() {
         m.view().clash.unwrap().state,
         ClashState::Measuring { percent: 0 }
     );
-    let effects = cmd(&mut m, Command::CloseClash);
+    let effects = cmd(&mut m, Command::Mixer(MixerCommand::CloseClash));
     assert_eq!(dropped(&effects), [second]);
     assert_eq!(m.view().clash, None);
     // A ready map has no job to give up.
     let (mut m, _) = ready_map();
-    assert!(dropped(&cmd(&mut m, Command::CloseClash)).is_empty());
+    assert!(dropped(&cmd(&mut m, Command::Mixer(MixerCommand::CloseClash))).is_empty());
     assert_eq!(m.view().clash, None);
 }
 
 #[test]
 fn the_map_says_when_the_song_changed_and_goes_with_the_song_or_the_track() {
     let (mut m, t) = ready_map();
-    cmd(&mut m, Command::ToggleMute { track: t.b.0 });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ToggleMute { track: t.b.0 }),
+    );
     assert!(m.view().clash.unwrap().stale);
     cmd(&mut m, Command::Undo);
     assert!(!m.view().clash.unwrap().stale);
@@ -270,8 +299,11 @@ fn the_map_says_when_the_song_changed_and_goes_with_the_song_or_the_track() {
 #[test]
 fn not_while_the_export_renders() {
     let (mut m, t) = song();
-    cmd(&mut m, Command::OpenExport);
-    let effects = cmd(&mut m, Command::ShowClash { track: t.a.0 });
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
+    let effects = cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    );
     assert!(jobs(&effects).is_empty());
     // The open dialog is what the status line says over it.
     assert_eq!(m.notice, Some(StatusMessage::BounceBusy));
@@ -288,11 +320,11 @@ fn a_cut_puts_an_eq_with_the_band_or_a_band_in_the_eq_there_is() {
     let before = steps(&m);
     cmd(
         &mut m,
-        Command::FixClash {
+        Command::Mixer(MixerCommand::FixClash {
             partner: t.b.0,
             band: 1,
             fix: ClashFix::Cut,
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 1);
     assert_eq!(last_step(&m), StepName::AddEffect);
@@ -321,11 +353,11 @@ fn a_cut_puts_an_eq_with_the_band_or_a_band_in_the_eq_there_is() {
     // Again: a band of the same EQ.
     cmd(
         &mut m,
-        Command::FixClash {
+        Command::Mixer(MixerCommand::FixClash {
             partner: t.b.0,
             band: 2,
             fix: ClashFix::Cut,
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 2);
     assert_eq!(last_step(&m), StepName::AddEqBand { band: 5 });
@@ -344,11 +376,11 @@ fn a_duck_listens_to_the_chosen_track() {
     let before = steps(&m);
     cmd(
         &mut m,
-        Command::FixClash {
+        Command::Mixer(MixerCommand::FixClash {
             partner: t.b.0,
             band: 1,
             fix: ClashFix::Duck,
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 1);
     assert_eq!(last_step(&m), StepName::AddEffect);
@@ -396,13 +428,18 @@ fn a_duck_that_would_go_round_or_no_room_is_said_and_nothing_changes() {
         slot: 0,
     };
     let source = Some(t.b.0);
-    cmd(&mut m, Command::SetKey { insert, source });
+    cmd(
+        &mut m,
+        Command::Effects(EffectsCommand::SetKey { insert, source }),
+    );
     assert_eq!(insert_of(&m, t.a, 0).unwrap().key, Some(t.b));
     let before = steps(&m);
-    let fix = |fix| Command::FixClash {
-        partner: t.b.0,
-        band: 1,
-        fix,
+    let fix = |fix| {
+        Command::Mixer(MixerCommand::FixClash {
+            partner: t.b.0,
+            band: 1,
+            fix,
+        })
     };
     cmd(&mut m, fix(ClashFix::Duck));
     assert_eq!(steps(&m), before);
@@ -427,11 +464,16 @@ fn a_duck_that_would_go_round_or_no_room_is_said_and_nothing_changes() {
 #[test]
 fn a_fix_needs_a_ready_map_and_a_track_it_compared() {
     let (mut m, t) = song();
-    cmd(&mut m, Command::ShowClash { track: t.a.0 });
-    let fix = |partner: TrackId| Command::FixClash {
-        partner: partner.0,
-        band: 1,
-        fix: ClashFix::Cut,
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: t.a.0 }),
+    );
+    let fix = |partner: TrackId| {
+        Command::Mixer(MixerCommand::FixClash {
+            partner: partner.0,
+            band: 1,
+            fix: ClashFix::Cut,
+        })
     };
     cmd(&mut m, fix(t.b));
     assert_eq!(steps(&m), 0);
@@ -440,11 +482,11 @@ fn a_fix_needs_a_ready_map_and_a_track_it_compared() {
     cmd(&mut m, fix(t.muted));
     cmd(
         &mut m,
-        Command::FixClash {
+        Command::Mixer(MixerCommand::FixClash {
             partner: t.b.0,
             band: 4,
             fix: ClashFix::Cut,
-        },
+        }),
     );
     assert_eq!(steps(&m), before);
 }
@@ -466,7 +508,11 @@ fn many_tracks_are_cut_to_those_that_sound_with_it_the_longest() {
     }
     song.doc = doc;
     m.play_mut().replace_song(song, false, &mut Vec::new());
-    let job = jobs(&cmd(&mut m, Command::ShowClash { track: a.0 })).remove(0);
+    let job = jobs(&cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ShowClash { track: a.0 }),
+    ))
+    .remove(0);
     let alone = &job.measure.as_ref().unwrap().alone;
     assert_eq!(alone.len(), 32);
     assert_eq!(alone[0], a);

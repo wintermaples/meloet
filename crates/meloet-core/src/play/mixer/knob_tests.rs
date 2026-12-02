@@ -7,8 +7,9 @@ use meloet_model::{
     BuiltinInstrument, InstrumentRef, Song, SoundKnobs, Track, TrackColor, TrackId,
 };
 use meloet_protocol::{
-    AutoTarget, Command, InstrumentKind, LaneHome, LaneName, SelectedParams, SoundKnob,
-    SoundKnobsView, StatusMessage, StepName, StepWhat, TrackRef,
+    AutoTarget, AutomationCommand, Command, EffectsCommand, InstrumentKind, LaneHome, LaneName,
+    MixerCommand, SelectedParams, SoundKnob, SoundKnobsView, StatusMessage, StepName, StepWhat,
+    TrackRef,
 };
 
 use super::Preview;
@@ -58,13 +59,13 @@ fn knob(
     value: f32,
     commit: bool,
 ) -> Command {
-    Command::SetSoundKnob {
+    Command::Effects(EffectsCommand::SetSoundKnob {
         track,
         instrument,
         knob,
         value,
         commit,
-    }
+    })
 }
 
 fn piano(k: SoundKnob, value: f32, commit: bool) -> Command {
@@ -95,7 +96,10 @@ fn undo_count(m: &Model) -> u32 {
 fn the_panel_shows_the_knobs_of_a_sound_and_a_row_can_be_chosen() {
     let m = &mut ready();
     two_sounds(m);
-    cmd(m, Command::SelectInstrument { track: PIANO });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: PIANO }),
+    );
     assert!(
         !matches!(status(m), Some(StatusMessage::NoParams { .. })),
         "a sound with knobs has parameters"
@@ -108,7 +112,10 @@ fn the_panel_shows_the_knobs_of_a_sound_and_a_row_can_be_chosen() {
             row: None,
         })
     );
-    cmd(m, Command::SelectParam { param: Some(3) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(3) }),
+    );
     assert_eq!(shown(m).unwrap().row, Some(3));
     assert_eq!(
         status(m),
@@ -121,13 +128,22 @@ fn the_panel_shows_the_knobs_of_a_sound_and_a_row_can_be_chosen() {
             knob: SoundKnob::Vibrato,
         })
     );
-    cmd(m, Command::SelectParam { param: Some(4) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(4) }),
+    );
     assert_eq!(shown(m).unwrap().row, None);
 
-    cmd(m, Command::SelectInstrument { track: KIT });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: KIT }),
+    );
     let kit = shown(m).unwrap();
     assert_eq!(kit.usable, [true, false, true, false], "a drum kit");
-    cmd(m, Command::SelectParam { param: Some(1) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(1) }),
+    );
     assert_eq!(shown(m).unwrap().row, None, "a row that is not used");
 }
 
@@ -135,7 +151,10 @@ fn the_panel_shows_the_knobs_of_a_sound_and_a_row_can_be_chosen() {
 fn a_drag_is_heard_and_is_one_step_when_let_go_and_esc_goes_back() {
     let m = &mut ready();
     two_sounds(m);
-    cmd(m, Command::SelectInstrument { track: PIANO });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: PIANO }),
+    );
     let seat = m.play().track_seats()[0].unwrap();
     let before = m.view();
     for value in [40.0, 30.0, 25.0] {
@@ -182,7 +201,7 @@ fn a_drag_is_heard_and_is_one_step_when_let_go_and_esc_goes_back() {
     assert_eq!(shown(m).unwrap().values[0], 25.0);
 
     cmd(m, piano(SoundKnob::Vibrato, 70.0, false));
-    let effects = cmd(m, Command::CancelMixPreview);
+    let effects = cmd(m, Command::Mixer(MixerCommand::CancelMixPreview));
     assert_eq!(knob_ops(&effects), [(seat, [25.0, 50.0, 50.0, 0.0])]);
     assert_eq!(undo_count(m), 1, "Esc is no step");
 
@@ -236,7 +255,10 @@ fn a_lane_moves_a_knob_and_rests_when_the_knob_is_set_by_hand() {
     two_sounds(m);
     let home = LaneHome::Track { track: PIANO };
     let target = AutoTarget::Instrument { param: 3 };
-    cmd(m, Command::AddLane { home, target });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddLane { home, target }),
+    );
     let lane = &m.view().song.tracks[0].lanes[0];
     assert_eq!(
         lane.name,
@@ -247,20 +269,20 @@ fn a_lane_moves_a_knob_and_rests_when_the_knob_is_set_by_hand() {
     let lane_id = lane.lane_id;
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: lane_id,
             tick: 0,
             value: Some(0.2),
-        },
+        }),
     );
     let lane_id = m.view().song.tracks[0].lanes[0].lane_id;
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: lane_id,
             tick: 7680,
             value: Some(0.8),
-        },
+        }),
     );
     let steps = undo_count(m);
     let effects = cmd(m, piano(SoundKnob::Vibrato, 30.0, false));

@@ -6,7 +6,8 @@
 use meloet_model::mix_snapshots::{Mix, mix_diff};
 use meloet_model::{Doc, Gain, TickRange};
 use meloet_protocol::{
-    BarSpan, Command, ExportTail, MixFrom, MixLevelState, MixLevelView, MixMatchOver, StripRef,
+    BarSpan, Command, ExportTail, MixFrom, MixLevelState, MixLevelView, MixMatchOver, MixerCommand,
+    StripRef, TimelineCommand,
 };
 
 use meloet_model::record::HeldControls;
@@ -38,11 +39,11 @@ fn cmd(m: &mut Model, e: &mut FakeEngine, command: impl Into<Command>) -> Vec<Ef
 }
 
 fn gain(m: &mut Model, e: &mut FakeEngine, strip: StripRef, db: f32) {
-    let command = Command::SetGain {
+    let command = Command::Mixer(MixerCommand::SetGain {
         strip,
         db: Some(db),
         commit: true,
-    };
+    });
     cmd(m, e, command);
 }
 
@@ -140,7 +141,7 @@ fn trims(effects: &[Effect]) -> Vec<Gain> {
 /// `then` (LUFS).
 fn measure(m: &mut Model, e: &mut FakeEngine, own: Option<f32>, then: Option<f32>) {
     let from = step(m, 1);
-    let first = one_job(&cmd(m, e, Command::ListenMix { from }));
+    let first = one_job(&cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from })));
     let second = jobs(&go(m, e, measured(first.id, own)));
     if let Some(second) = second.first() {
         go(m, e, measured(second.id, then));
@@ -153,7 +154,11 @@ fn the_two_mixes_are_measured_in_turn_and_the_louder_comes_down_while_heard() {
     let before = song(m);
     let from = step(m, 1);
 
-    let effects = cmd(m, e, Command::ListenMix { from: from.clone() });
+    let effects = cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+    );
     let first = one_job(&effects);
     // The song as it is, over 8 bars from the head of the bar the play line is in; for its
     // loudness only, with no tail.
@@ -198,19 +203,35 @@ fn the_two_mixes_are_measured_in_turn_and_the_louder_comes_down_while_heard() {
     assert_eq!(e.trim, Gain::from_db(-2.5));
 
     // 「今」 is the quieter: nothing comes down.
-    cmd(m, e, Command::SetListenMixThen { then: false });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixThen { then: false }),
+    );
     assert_eq!(e.trim, Gain::UNITY);
-    cmd(m, e, Command::SetListenMixThen { then: true });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixThen { then: true }),
+    );
     assert_eq!(e.trim, Gain::from_db(-2.5));
     // 「音量をそろえる」 off: as they are; the number is still shown.
-    cmd(m, e, Command::SetListenMixMatch { on: false });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixMatch { on: false }),
+    );
     assert_eq!(e.trim, Gain::UNITY);
     assert_eq!((level(m).matched, level(m).louder_db), (false, Some(2.5)));
-    cmd(m, e, Command::SetListenMixMatch { on: true });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixMatch { on: true }),
+    );
     assert_eq!(e.trim, Gain::from_db(-2.5));
 
     // Leaving puts the sound back; the song and its history are as they were.
-    let effects = cmd(m, e, Command::EndListenMix);
+    let effects = cmd(m, e, Command::Mixer(MixerCommand::EndListenMix));
     assert_eq!(trims(&effects), [Gain::UNITY]);
     assert_eq!(e.trim, Gain::UNITY);
     assert_eq!(song(m), before);
@@ -221,9 +242,9 @@ fn the_two_mixes_are_measured_in_turn_and_the_louder_comes_down_while_heard() {
         jobs(&cmd(
             m,
             e,
-            Command::MeasureListenMix {
+            Command::Mixer(MixerCommand::MeasureListenMix {
                 over: MixMatchOver::Song
-            }
+            })
         ))
         .is_empty()
     );
@@ -235,7 +256,11 @@ fn the_songs_own_mix_when_louder_comes_down_while_it_is_heard() {
     measure(m, e, Some(-14.0), Some(-20.34));
     assert_eq!(level(m).louder_db, Some(-6.3));
     assert_eq!(e.trim, Gain::UNITY);
-    cmd(m, e, Command::SetListenMixThen { then: false });
+    cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::SetListenMixThen { then: false }),
+    );
     assert_eq!(e.trim, Gain::from_db(-6.3));
 }
 
@@ -252,7 +277,7 @@ fn silence_or_a_failed_rendering_brings_nothing_down() {
     // The song's own mix silent over the stretch: the mix heard is not rendered.
     let (m, e, _) = &mut rig();
     let from = step(m, 1);
-    let first = one_job(&cmd(m, e, Command::ListenMix { from }));
+    let first = one_job(&cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from })));
     assert!(jobs(&go(m, e, measured(first.id, None))).is_empty());
     assert_eq!(level(m).state, MixLevelState::Silent);
     assert_eq!((level(m).louder_db, e.trim), (None, Gain::UNITY));
@@ -270,9 +295,9 @@ fn silence_or_a_failed_rendering_brings_nothing_down() {
     let job = one_job(&cmd(
         m,
         e,
-        Command::MeasureListenMix {
+        Command::Mixer(MixerCommand::MeasureListenMix {
             over: MixMatchOver::Here,
-        },
+        }),
     ))
     .id;
     // The number and the gain stay while it is measured anew.
@@ -314,9 +339,9 @@ fn a_change_of_the_song_measures_anew_and_an_earlier_number_is_not_taken() {
     let effects = cmd(
         m,
         e,
-        Command::MeasureListenMix {
+        Command::Mixer(MixerCommand::MeasureListenMix {
             over: MixMatchOver::Loop,
-        },
+        }),
     );
     assert_eq!(dropped(&effects), [again.id]);
     let looped = one_job(&effects);
@@ -336,19 +361,19 @@ fn a_change_of_the_song_measures_anew_and_an_earlier_number_is_not_taken() {
     let running = one_job(&cmd(
         m,
         e,
-        Command::MeasureListenMix {
+        Command::Mixer(MixerCommand::MeasureListenMix {
             over: MixMatchOver::Here,
-        },
+        }),
     ))
     .id;
     let effects = cmd(
         m,
         e,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: T1,
             db: Some(-1.0),
             commit: true,
-        },
+        }),
     );
     assert!(m.view().workspace.mix_listen.is_none());
     assert_eq!(dropped(&effects), [running]);
@@ -368,10 +393,14 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
     );
     assert!(m.view().song.loop_on);
     let from = step(m, 1);
-    let job = one_job(&cmd(m, e, Command::ListenMix { from: from.clone() }));
+    let job = one_job(&cmd(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ListenMix { from: from.clone() }),
+    ));
     assert_eq!(job.span, TickRange::new(BAR, 3 * BAR).unwrap());
     assert_eq!(level(m).over, MixMatchOver::Loop);
-    cmd(m, e, Command::EndListenMix);
+    cmd(m, e, Command::Mixer(MixerCommand::EndListenMix));
 
     cmd(m, e, Command::ToggleLoop);
     cmd(
@@ -381,7 +410,7 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
             tick: 5 * BAR + 700,
         },
     );
-    let job = one_job(&cmd(m, e, Command::ListenMix { from }));
+    let job = one_job(&cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from })));
     assert_eq!(job.span, TickRange::new(5 * BAR, 13 * BAR).unwrap());
     assert_eq!(level(m).bars, Some(BarSpan { from: 6, to: 14 }));
 
@@ -389,9 +418,9 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
     let effects = cmd(
         m,
         e,
-        Command::MeasureListenMix {
+        Command::Mixer(MixerCommand::MeasureListenMix {
             over: MixMatchOver::Song,
-        },
+        }),
     );
     assert_eq!(dropped(&effects), [job.id]);
     assert!(jobs(&effects).is_empty());
@@ -401,26 +430,26 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
     cmd(
         m,
         e,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "A".into(),
             tick: Some(2 * BAR),
-        },
+        }),
     );
     cmd(
         m,
         e,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "B".into(),
             tick: Some(6 * BAR),
-        },
+        }),
     );
     let marker = m.view().timeline.markers[0].id;
     let job = one_job(&cmd(
         m,
         e,
-        Command::MeasureListenMix {
+        Command::Mixer(MixerCommand::MeasureListenMix {
             over: MixMatchOver::Section { marker },
-        },
+        }),
     ));
     assert_eq!(job.span, TickRange::new(2 * BAR, 6 * BAR).unwrap());
 }
@@ -429,9 +458,16 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
 fn the_mix_that_is_the_songs_is_not_measured_and_nothing_starts_while_recording() {
     let (m, e, _) = &mut rig();
     let now = step(m, 2);
-    assert!(jobs(&cmd(m, e, Command::ListenMix { from: now })).is_empty());
+    assert!(
+        jobs(&cmd(
+            m,
+            e,
+            Command::Mixer(MixerCommand::ListenMix { from: now })
+        ))
+        .is_empty()
+    );
     assert_eq!(level(m).state, MixLevelState::Idle);
-    cmd(m, e, Command::EndListenMix);
+    cmd(m, e, Command::Mixer(MixerCommand::EndListenMix));
 
     cmd(m, e, Command::SetCountIn { bars: 0 });
     cmd(m, e, Command::Record);
@@ -446,7 +482,7 @@ fn the_mix_that_is_the_songs_is_not_measured_and_nothing_starts_while_recording(
     );
     assert!(m.play().busy());
     let from = step(m, 1);
-    assert!(jobs(&cmd(m, e, Command::ListenMix { from })).is_empty());
+    assert!(jobs(&cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }))).is_empty());
     assert_eq!(level(m).state, MixLevelState::Measuring { percent: 0 });
     cmd(m, e, Command::Record);
     let stopped = RecordReport::Stopped {

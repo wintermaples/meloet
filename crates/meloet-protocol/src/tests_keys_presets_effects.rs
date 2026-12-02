@@ -64,38 +64,38 @@ fn the_presets() {
         slot: 1,
     };
     both_ways(
-        Command::ApplyPreset {
+        Command::Effects(EffectsCommand::ApplyPreset {
             insert,
             preset: PresetRef::Factory {
                 id: "vocalEven".into(),
             },
-        },
+        }),
         json!({"type": "applyPreset", "insert": {"strip": {"kind": "track", "id": 7}, "slot": 1},
                "preset": {"kind": "factory", "id": "vocalEven"}}),
     );
     both_ways(
-        Command::ApplyPreset {
+        Command::Effects(EffectsCommand::ApplyPreset {
             insert,
             preset: PresetRef::User {
                 name: "いつものピアノ".into(),
             },
-        },
+        }),
         json!({"type": "applyPreset", "insert": {"strip": {"kind": "track", "id": 7}, "slot": 1},
                "preset": {"kind": "user", "name": "いつものピアノ"}}),
     );
     both_ways(
-        Command::SavePreset {
+        Command::Effects(EffectsCommand::SavePreset {
             insert,
             name: "いつものピアノ".into(),
-        },
+        }),
         json!({"type": "savePreset", "insert": {"strip": {"kind": "track", "id": 7}, "slot": 1},
                "name": "いつものピアノ"}),
     );
     both_ways(
-        Command::DeletePreset {
+        Command::Effects(EffectsCommand::DeletePreset {
             effect: EffectKind::Compressor,
             name: "いつものピアノ".into(),
-        },
+        }),
         json!({"type": "deletePreset", "effect": "compressor", "name": "いつものピアノ"}),
     );
     assert_eq!((PRESET_NAME_MAX, PRESETS_PER_EFFECT), (40, 100));
@@ -145,10 +145,13 @@ fn three_more_effects() {
 #[test]
 fn too_loud() {
     both_ways(
-        Command::LowerAllTracks { db: 6.0 },
+        Command::Mixer(MixerCommand::LowerAllTracks { db: 6.0 }),
         json!({"type": "lowerAllTracks", "db": 6.0}),
     );
-    both_ways(Command::DismissTooLoud, json!({"type": "dismissTooLoud"}));
+    both_ways(
+        Command::Mixer(MixerCommand::DismissTooLoud),
+        json!({"type": "dismissTooLoud"}),
+    );
 }
 
 #[test]
@@ -187,7 +190,7 @@ fn mp3_and_the_songs_information() {
     ];
     for (change, want) in changes {
         both_ways(
-            Command::SetExport { change },
+            Command::Export(ExportCommand::SetExport { change }),
             json!({"type": "setExport", "change": want}),
         );
     }

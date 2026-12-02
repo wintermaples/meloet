@@ -13,7 +13,8 @@ use meloet_core::{Core, CoreOptions, ShellRequest, settings};
 use meloet_plugin::scan::{BundleRecord, BundleStamp, StopReason, StoppedEntry};
 use meloet_plugin::{PluginFormat, ScanCache};
 use meloet_protocol::{
-    AppState, Command, PluginsView, ScanStopReason, ScanView, StatusMessage, StoppedPluginView,
+    AppState, Command, PluginsCommand, PluginsView, ScanStopReason, ScanView, StatusMessage,
+    StoppedPluginView,
 };
 
 use plughost::{hosts_running, temp_dir, wait_for};
@@ -193,7 +194,7 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
         quiet.status.message,
         Some(StatusMessage::PluginsFound { .. })
     ));
-    core.send(Command::RescanPlugins);
+    core.send(Command::Plugins(PluginsCommand::RescanPlugins));
     let done = state_when(&core, "the scan ends again", |s| {
         matches!(s.plugins.scan, ScanView::Finished { .. })
     });
@@ -259,11 +260,13 @@ fn trying_a_stopped_plugin_again() {
         4,
         "unchanged bundles are not read at start"
     );
-    core.send(Command::OpenScanStopped);
+    core.send(Command::Plugins(PluginsCommand::OpenScanStopped));
 
-    let retry = |path: &Path, id: Option<&str>| Command::RetryStoppedPlugin {
-        path: path.display().to_string(),
-        id: id.map(str::to_owned),
+    let retry = |path: &Path, id: Option<&str>| {
+        Command::Plugins(PluginsCommand::RetryStoppedPlugin {
+            path: path.display().to_string(),
+            id: id.map(str::to_owned),
+        })
     };
     let said = |core: &Core, message: StatusMessage| {
         state_when(core, &format!("{message:?}"), |s| {
@@ -347,7 +350,7 @@ fn a_place_is_added_and_removed() {
     }));
 
     // The window is put away: nothing changes.
-    core.send(Command::AddPluginPlace);
+    core.send(Command::Plugins(PluginsCommand::AddPluginPlace));
     let request = requests.recv_timeout(PATIENCE).unwrap();
     assert!(
         matches!(request, ShellRequest::PickPluginPlace { .. }),
@@ -356,7 +359,7 @@ fn a_place_is_added_and_removed() {
     core.plugin_place_picked(None);
     assert_eq!(core.snapshot().state.plugins.places.len(), 2);
 
-    core.send(Command::AddPluginPlace);
+    core.send(Command::Plugins(PluginsCommand::AddPluginPlace));
     requests.recv_timeout(PATIENCE).unwrap();
     core.plugin_place_picked(Some(extra.clone()));
     let state = state_when(&core, "the place's plugins are told", |s| {
@@ -378,9 +381,9 @@ fn a_place_is_added_and_removed() {
     let core = Core::start(options(&root));
     let state = core.snapshot().state;
     assert_eq!(state.plugins.places.len(), 3);
-    core.send(Command::RemovePluginPlace {
+    core.send(Command::Plugins(PluginsCommand::RemovePluginPlace {
         path: extra.display().to_string(),
-    });
+    }));
     let state = core.snapshot().state;
     assert_eq!(state.plugins.places.len(), 2);
     assert!(state.plugins.stopped.is_empty());

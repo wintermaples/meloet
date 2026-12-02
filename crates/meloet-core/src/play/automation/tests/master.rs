@@ -2,8 +2,9 @@
 
 use meloet_model::{LaneHome as Home, StepKind, StripId};
 use meloet_protocol::{
-    AutoTarget, BarSpan, Command, FADE_OUT_BARS_MAX, IndexRange, LaneHome, LanePoints, LaneRef,
-    StatusMessage, StepName, StepPlace, StepWhat, StripRef, TransportState,
+    AutoTarget, AutomationCommand, BarSpan, Command, ExportCommand, FADE_OUT_BARS_MAX, IndexRange,
+    LaneHome, LanePoints, LaneRef, MixerCommand, StatusMessage, StepName, StepPlace, StepWhat,
+    StripRef, TimelineCommand, TransportState,
 };
 
 use super::{BAR, Q, VOLUME, last_step, play_at, steps};
@@ -22,11 +23,11 @@ fn master_ref() -> LaneRef {
 }
 
 fn gain(db: f32, commit: bool) -> Command {
-    Command::SetGain {
+    Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Master,
         db: Some(db),
         commit,
-    }
+    })
 }
 
 fn lane(m: &Model) -> meloet_protocol::LaneView {
@@ -72,20 +73,20 @@ fn holds(effects: &[Effect]) -> Vec<bool> {
 fn with_lane(m: &mut Model) {
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     for tick in [0, 8 * BAR] {
         let lane = lane(m).lane_id;
         cmd(
             m,
-            Command::AddAutoPoint {
+            Command::Automation(AutomationCommand::AddAutoPoint {
                 lane,
                 tick,
                 value: Some(0.5),
-            },
+            }),
         );
     }
 }
@@ -105,17 +106,20 @@ fn the_master_takes_a_lane_of_its_volume_and_no_other() {
     let before = steps(m).len();
     for target in [AutoTarget::Pan, AutoTarget::Mute] {
         let home = MASTER;
-        cmd(m, Command::AddLane { home, target });
+        cmd(
+            m,
+            Command::Automation(AutomationCommand::AddLane { home, target }),
+        );
     }
     assert!(m.view().song.master.lanes.is_empty());
     assert_eq!(steps(m).len(), before);
 
     let effects = cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     assert!(sent(&effects).is_empty(), "no point: nothing moves");
     assert_eq!(
@@ -142,20 +146,20 @@ fn the_master_takes_a_lane_of_its_volume_and_no_other() {
     // A second one unfolds the lane, which is no step.
     cmd(
         m,
-        Command::FoldLane {
+        Command::Automation(AutomationCommand::FoldLane {
             home: MASTER,
             target: VOLUME,
             folded: true,
-        },
+        }),
     );
     assert_eq!(m.view().automation.folded, [master_ref()]);
     let count = steps(m).len();
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     assert!(m.view().automation.folded.is_empty());
     assert_eq!(steps(m).len(), count);
@@ -168,19 +172,19 @@ fn points_of_the_masters_lane_are_steps_the_engine_hears_and_undo_brings_the_sel
     let m = &mut ready();
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     let first = lane(m).lane_id;
     let effects = cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: first,
             tick: 0,
             value: Some(0.5),
-        },
+        }),
     );
     assert_eq!(sent(&effects), [vec![(0, 0.5)]]);
     let second = lane(m).lane_id;
@@ -189,20 +193,20 @@ fn points_of_the_masters_lane_are_steps_the_engine_hears_and_undo_brings_the_sel
     let count = steps(m).len();
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: first,
             tick: BAR,
             value: Some(0.1),
-        },
+        }),
     );
     assert_eq!(steps(m).len(), count);
     let effects = cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: second,
             tick: BAR,
             value: Some(0.25),
-        },
+        }),
     );
     assert_eq!(sent(&effects), [vec![(0, 0.5), (BAR, 0.25)]]);
     let selected = |m: &Model| m.view().automation.selected;
@@ -213,19 +217,22 @@ fn points_of_the_masters_lane_are_steps_the_engine_hears_and_undo_brings_the_sel
     let before_move = selected(m);
     cmd(
         m,
-        Command::MoveAutoPoints {
+        Command::Automation(AutomationCommand::MoveAutoPoints {
             lane: lane(m).lane_id,
             points: vec![1],
             d_tick: BAR as i64,
             d_value: 0.25,
-        },
+        }),
     );
     assert_eq!(points(m), [(0, 0.5), (2 * BAR, 0.5)]);
     let row = m.history_rows(1, 100).pop().unwrap();
     assert_eq!(row.name, StepName::MoveAutoPoints);
     assert_eq!(row.place, Some(StepPlace::Master));
     // A step that leaves the points tells the engine nothing of them.
-    let effects = cmd(m, Command::SetTempo { bpm: 90.0 });
+    let effects = cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
     assert!(sent(&effects).is_empty());
     cmd(m, Command::Undo);
     let effects = cmd(m, Command::Undo);
@@ -234,10 +241,10 @@ fn points_of_the_masters_lane_are_steps_the_engine_hears_and_undo_brings_the_sel
     cmd(m, Command::Redo);
     cmd(
         m,
-        Command::DeleteAutoPoints {
+        Command::Automation(AutomationCommand::DeleteAutoPoints {
             lane: lane(m).lane_id,
             points: vec![0, 1],
-        },
+        }),
     );
     assert!(points(m).is_empty());
     assert_eq!(selected(m), None);
@@ -249,19 +256,19 @@ fn a_deleted_lane_leaves_the_masters_fader_where_the_line_was() {
     with_lane(m);
     cmd(
         m,
-        Command::MoveAutoPoints {
+        Command::Automation(AutomationCommand::MoveAutoPoints {
             lane: lane(m).lane_id,
             points: vec![0, 1],
             d_tick: 0,
             d_value: 0.1,
-        },
+        }),
     );
     let effects = cmd(
         m,
-        Command::DeleteLane {
+        Command::Automation(AutomationCommand::DeleteLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     assert_eq!(sent(&effects), [vec![]]);
     assert_eq!(master_gain(m), Some(-6.0));
@@ -307,20 +314,20 @@ fn a_hand_on_the_masters_fader_rests_its_lane_with_the_value_in_one_step() {
     // 「● 書く」 is not for a lane at rest.
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: MASTER,
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     assert!(m.view().automation.armed.is_empty());
     // 「もどす」 is a step.
     let effects = cmd(
         m,
-        Command::RestoreLane {
+        Command::Automation(AutomationCommand::RestoreLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     assert_eq!(sent(&effects), [vec![(0, 0.5), (8 * BAR, 0.5)]]);
     assert!(!lane(m).resting);
@@ -349,18 +356,18 @@ fn esc_and_a_typed_value_on_the_masters_fader() {
     with_lane(m);
     let before = steps(m).len();
     cmd(m, gain(-6.0, false));
-    let effects = cmd(m, Command::CancelMixPreview);
+    let effects = cmd(m, Command::Mixer(MixerCommand::CancelMixPreview));
     assert_eq!(holds(&effects), [false]);
     assert_eq!(steps(m).len(), before);
     assert!(!lane(m).resting);
     // Typed while writing: the lane rests.
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: MASTER,
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     assert_eq!(m.view().automation.armed, [master_ref()]);
     cmd(m, Command::PlayStop);
@@ -377,11 +384,11 @@ fn writing_on_the_masters_fader_is_one_step_where_it_was_heard() {
     with_lane(m);
     cmd(
         m,
-        Command::SetLaneWrite {
+        Command::Automation(AutomationCommand::SetLaneWrite {
             home: MASTER,
             target: VOLUME,
             on: true,
-        },
+        }),
     );
     cmd(m, Command::PlayStop);
     play_at(m, 1_000, (2 * Q) as f64);
@@ -449,7 +456,10 @@ fn a_fade_out_is_one_step_at_the_songs_end() {
     let m = &mut with_clip();
     let before = steps(m).len();
     let fader = meloet_model::Gain::UNITY.position();
-    let effects = cmd(m, Command::AddFadeOut { bars: 2 });
+    let effects = cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
     assert_eq!(steps(m).len(), before + 1);
     assert_eq!(points(m), [(2 * BAR, fader), (4 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(2 * BAR, fader), (4 * BAR, 0.0)]]);
@@ -464,23 +474,32 @@ fn a_fade_out_is_one_step_at_the_songs_end() {
         }
     );
     // The same again is no step.
-    cmd(m, Command::AddFadeOut { bars: 2 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
     assert_eq!(steps(m).len(), before + 1);
-    let effects = cmd(m, Command::AddFadeOut { bars: 1 });
+    let effects = cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 1 }),
+    );
     // A shorter one starts from the fader's value, not on the line of the fade that is there.
     assert_eq!(points(m), [(3 * BAR, fader), (4 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(3 * BAR, fader), (4 * BAR, 0.0)]]);
     cmd(
         m,
-        Command::AddFadeOut {
+        Command::Automation(AutomationCommand::AddFadeOut {
             bars: FADE_OUT_BARS_MAX,
-        },
+        }),
     );
     assert_eq!(points(m), [(0, fader), (4 * BAR, 0.0)]);
     assert_eq!(steps(m).len(), before + 3);
     // Only 1 to 16 bars.
     for bars in [0, FADE_OUT_BARS_MAX + 1, u32::MAX] {
-        cmd(m, Command::AddFadeOut { bars });
+        cmd(
+            m,
+            Command::Automation(AutomationCommand::AddFadeOut { bars }),
+        );
         assert_eq!(steps(m).len(), before + 3);
     }
     // Undo, three times, takes the lane away again; each brings back the lane as it was.
@@ -505,13 +524,16 @@ fn a_fade_out_is_one_step_at_the_songs_end() {
 #[test]
 fn a_fade_out_ends_where_the_whole_song_is_exported_to() {
     let exported = |m: &mut Model| {
-        cmd(m, Command::OpenExport);
+        cmd(m, Command::Export(ExportCommand::OpenExport));
         let span = m.view().export.dialog.expect("the dialog").span;
-        cmd(m, Command::CloseExport);
+        cmd(m, Command::Export(ExportCommand::CloseExport));
         span.end
     };
     let m = &mut with_clip();
-    cmd(m, Command::AddFadeOut { bars: 2 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
     assert_eq!(points(m).last(), Some(&(4 * BAR, 0.0)));
     assert_eq!(exported(m), 4 * BAR);
 
@@ -528,11 +550,17 @@ fn a_fade_out_ends_where_the_whole_song_is_exported_to() {
     let end = m.view().song.tracks[0].clips[0].end;
     assert_eq!(end, 3 * BAR + Q, "inside bar 4");
     let fader = meloet_model::Gain::UNITY.position();
-    cmd(m, Command::AddFadeOut { bars: 2 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
     assert_eq!(points(m), [(BAR + Q, fader), (end, 0.0)]);
     assert_eq!(exported(m), end);
     // Longer than the song: from its head.
-    cmd(m, Command::AddFadeOut { bars: 4 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 4 }),
+    );
     assert_eq!(points(m), [(0, fader), (end, 0.0)]);
 }
 
@@ -540,16 +568,19 @@ fn a_fade_out_ends_where_the_whole_song_is_exported_to() {
 fn a_fade_out_again_over_points_drawn_by_hand_is_one_step() {
     let m = &mut with_clip();
     let fader = meloet_model::Gain::UNITY.position();
-    cmd(m, Command::AddFadeOut { bars: 2 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
     for (tick, value) in [(BAR, 0.5), (2 * BAR + 2 * Q, 0.7)] {
         let lane = lane(m).lane_id;
         cmd(
             m,
-            Command::AddAutoPoint {
+            Command::Automation(AutomationCommand::AddAutoPoint {
                 lane,
                 tick,
                 value: Some(value),
-            },
+            }),
         );
     }
     let half = 2 * BAR + 2 * Q;
@@ -557,7 +588,10 @@ fn a_fade_out_again_over_points_drawn_by_hand_is_one_step() {
     assert_eq!(points(m), drawn);
     let before = steps(m).len();
     // A longer one: the point before its start stays, the ones from it on go.
-    let effects = cmd(m, Command::AddFadeOut { bars: 3 });
+    let effects = cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 3 }),
+    );
     assert_eq!(points(m), [(BAR, 0.5), (4 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(BAR, 0.5), (4 * BAR, 0.0)]]);
     assert_eq!(steps(m).len(), before + 1);
@@ -575,7 +609,10 @@ fn a_fade_out_again_over_points_drawn_by_hand_is_one_step() {
         (3 * BAR, 0.7),
         (4 * BAR, 0.0),
     ];
-    let effects = cmd(m, Command::AddFadeOut { bars: 1 });
+    let effects = cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 1 }),
+    );
     assert_eq!(points(m), shorter);
     assert_eq!(sent(&effects), [shorter.to_vec()]);
     assert_eq!(steps(m).len(), before + 1);
@@ -589,7 +626,10 @@ fn a_fade_out_again_over_points_drawn_by_hand_is_one_step() {
 fn a_fade_out_needs_a_clip_and_a_song_that_is_not_recording() {
     let m = &mut ready();
     let before = steps(m).len();
-    let effects = cmd(m, Command::AddFadeOut { bars: 4 });
+    let effects = cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 4 }),
+    );
     assert_eq!(status(m), Some(StatusMessage::FadeOutNoClips));
     assert!(sent(&effects).is_empty());
     assert_eq!(steps(m).len(), before);
@@ -600,7 +640,10 @@ fn a_fade_out_needs_a_clip_and_a_song_that_is_not_recording() {
     cmd(m, Command::Record);
     crate::play::tests::started(m);
     let before = steps(m).len();
-    cmd(m, Command::AddFadeOut { bars: 4 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 4 }),
+    );
     assert_eq!(steps(m).len(), before);
     assert!(m.view().song.master.lanes.is_empty());
 }
@@ -610,7 +653,10 @@ fn a_fade_out_starts_where_the_master_sounds_and_wakes_a_lane_at_rest() {
     let m = &mut with_clip();
     // The fader by hand at −6 dB: the fade starts there.
     cmd(m, gain(-6.0, true));
-    cmd(m, Command::AddFadeOut { bars: 1 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 1 }),
+    );
     assert_eq!(points(m), [(3 * BAR, 0.6), (4 * BAR, 0.0)]);
     assert_eq!(
         master_gain(m),
@@ -621,7 +667,10 @@ fn a_fade_out_starts_where_the_master_sounds_and_wakes_a_lane_at_rest() {
     cmd(m, gain(0.0, false));
     cmd(m, gain(0.0, true));
     assert!(lane(m).resting);
-    let effects = cmd(m, Command::AddFadeOut { bars: 2 });
+    let effects = cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
     assert!(!lane(m).resting);
     assert_eq!(points(m), [(2 * BAR, 0.8), (4 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(2 * BAR, 0.8), (4 * BAR, 0.0)]]);
@@ -631,25 +680,34 @@ fn a_fade_out_starts_where_the_master_sounds_and_wakes_a_lane_at_rest() {
     assert_eq!(points(m), [(3 * BAR, 0.6), (4 * BAR, 0.0)]);
     // A lane that moves, with the fade on it: from the value before that fade.
     cmd(m, Command::Redo);
-    cmd(m, Command::AddFadeOut { bars: 1 });
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 1 }),
+    );
     assert_eq!(points(m), [(3 * BAR, 0.8), (4 * BAR, 0.0)]);
 }
 
 #[test]
 fn empty_bars_put_into_the_song_move_the_fade_with_its_end() {
     let m = &mut with_clip();
-    cmd(m, Command::AddFadeOut { bars: 2 });
     cmd(
         m,
-        Command::AddMarker {
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::AddMarker {
             name: "サビ".into(),
             tick: Some(BAR),
-        },
+        }),
     );
     let marker = m.view().timeline.renaming.unwrap();
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     let before = lane(m).lane_id;
-    let effects = cmd(m, Command::InsertSpace { marker, bars: 4 });
+    let effects = cmd(
+        m,
+        Command::Timeline(TimelineCommand::InsertSpace { marker, bars: 4 }),
+    );
     let fader = meloet_model::Gain::UNITY.position();
     assert_eq!(points(m), [(6 * BAR, fader), (8 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(6 * BAR, fader), (8 * BAR, 0.0)]]);
@@ -663,14 +721,17 @@ fn empty_bars_put_into_the_song_move_the_fade_with_its_end() {
 #[test]
 fn the_song_keeps_the_masters_lane_and_its_fold_through_the_file() {
     let m = &mut with_clip();
-    cmd(m, Command::AddFadeOut { bars: 2 });
     cmd(
         m,
-        Command::FoldLane {
+        Command::Automation(AutomationCommand::AddFadeOut { bars: 2 }),
+    );
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::FoldLane {
             home: MASTER,
             target: VOLUME,
             folded: true,
-        },
+        }),
     );
     let song = m.play().song().clone();
     assert!(song.session.master_lane_folded);
@@ -688,10 +749,10 @@ fn the_song_keeps_the_masters_lane_and_its_fold_through_the_file() {
     // A fold that names a master's lane the song does not have is skipped.
     cmd(
         m,
-        Command::DeleteLane {
+        Command::Automation(AutomationCommand::DeleteLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     assert!(m.view().automation.folded.is_empty());
     let mut song = m.play().song().clone();
@@ -714,13 +775,13 @@ fn a_new_stream_is_told_the_masters_lane_and_the_hand_on_it() {
     assert_eq!(holds(&effects), [true]);
     // The engine is the same one from stream to stream: a lane that went while none ran
     // is taken from it by the next.
-    cmd(m, Command::CancelMixPreview);
+    cmd(m, Command::Mixer(MixerCommand::CancelMixPreview));
     cmd(
         m,
-        Command::DeleteLane {
+        Command::Automation(AutomationCommand::DeleteLane {
             home: MASTER,
             target: VOLUME,
-        },
+        }),
     );
     let mut effects = Vec::new();
     m.play_mut().stream_opened(&mut effects);

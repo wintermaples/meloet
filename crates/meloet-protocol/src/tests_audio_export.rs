@@ -279,16 +279,31 @@ fn the_run_json_shape() {
 
 #[test]
 fn the_commands_json_shape() {
-    both_ways(Command::OpenExport, json!({"type": "openExport"}));
-    both_ways(Command::CloseExport, json!({"type": "closeExport"}));
     both_ways(
-        Command::ChooseExportPlace,
+        Command::Export(ExportCommand::OpenExport),
+        json!({"type": "openExport"}),
+    );
+    both_ways(
+        Command::Export(ExportCommand::CloseExport),
+        json!({"type": "closeExport"}),
+    );
+    both_ways(
+        Command::Export(ExportCommand::ChooseExportPlace),
         json!({"type": "chooseExportPlace"}),
     );
-    both_ways(Command::StartExport, json!({"type": "startExport"}));
-    both_ways(Command::CancelExport, json!({"type": "cancelExport"}));
-    both_ways(Command::ShowExported, json!({"type": "showExported"}));
-    let set = |change| Command::SetExport { change };
+    both_ways(
+        Command::Export(ExportCommand::StartExport),
+        json!({"type": "startExport"}),
+    );
+    both_ways(
+        Command::Export(ExportCommand::CancelExport),
+        json!({"type": "cancelExport"}),
+    );
+    both_ways(
+        Command::Export(ExportCommand::ShowExported),
+        json!({"type": "showExported"}),
+    );
+    let set = |change| Command::Export(ExportCommand::SetExport { change });
     both_ways(
         set(ExportChange::Range {
             range: ExportRange::Loop,

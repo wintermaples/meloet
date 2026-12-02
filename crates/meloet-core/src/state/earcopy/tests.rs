@@ -8,7 +8,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     Command, EAR_SPEED_START, EarCopyView, EarFocus, EarNoteView, EarSource, EarSourceView,
-    EarState, TransportState,
+    EarState, MixerCommand, TransportState,
 };
 use meloet_sound::material::MaterialSound;
 use meloet_stretch::{EarNote, Focus};
@@ -446,7 +446,7 @@ fn the_reference_comes_first_and_is_heard_as_loud_as_the_toggle_hears_it() {
             to_bar: 3,
         },
     );
-    cmd(&mut m, Command::ChooseReference);
+    cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference));
     let place = std::path::PathBuf::from("/home/someone/音楽/好きな曲.flac");
     let effects = m.handle(Input::ReferencePicked(Some(place)));
     let ticket = effects
@@ -514,7 +514,7 @@ fn the_reference_measured_anew_is_made_again_at_its_new_gain() {
             to_bar: 3,
         },
     );
-    cmd(&mut m, Command::ChooseReference);
+    cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference));
     let place = std::path::PathBuf::from("/home/someone/音楽/好きな曲.flac");
     let effects = m.handle(Input::ReferencePicked(Some(place)));
     let ticket = effects

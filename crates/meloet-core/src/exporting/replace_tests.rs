@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::Song;
 use meloet_protocol::{
-    Command, ExportChange, ExportFormat, ExportRange, ExportReplace, ExportRunView,
+    Command, ExportChange, ExportCommand, ExportFormat, ExportRange, ExportReplace, ExportRunView,
 };
 use meloet_smf::test_help::song;
 
@@ -32,7 +32,7 @@ fn news(m: &mut Model, news: ExportNews) -> Vec<ExportAsk> {
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {
-    cmd(m, Command::SetExport { change })
+    cmd(m, Command::Export(ExportCommand::SetExport { change }))
 }
 
 /// The song of the MIDI tests (「ピアノ」, 「ドラム」, 「ボーカル」, 「ベース」, 「空」),
@@ -75,7 +75,7 @@ fn done(m: &mut Model, job: u64) {
 
 /// Opens the dialog and lets its check end; the job's id.
 fn open(m: &mut Model) -> u64 {
-    let opened = cmd(m, Command::OpenExport);
+    let opened = cmd(m, Command::Export(ExportCommand::OpenExport));
     let [ExportAsk::Render(job)] = &opened[..] else {
         panic!("{opened:?}");
     };
@@ -104,7 +104,10 @@ fn goes(asks: &[ExportAsk], path: &Path) -> u64 {
 }
 
 fn picked(m: &mut Model, path: PathBuf) {
-    assert_eq!(cmd(m, Command::ChooseExportPlace).len(), 1);
+    assert_eq!(
+        cmd(m, Command::Export(ExportCommand::ChooseExportPlace)).len(),
+        1
+    );
     assert!(news(m, ExportNews::PlacePicked(Some(path))).is_empty());
 }
 
@@ -116,7 +119,13 @@ fn an_earlier_export_in_the_usual_place_is_asked_about_first() {
 
     // Nothing is there: no question.
     let job = open(&mut m);
-    assert_eq!(goes(&cmd(&mut m, Command::StartExport), &file), job);
+    assert_eq!(
+        goes(
+            &cmd(&mut m, Command::Export(ExportCommand::StartExport)),
+            &file
+        ),
+        job
+    );
     std::fs::write(&file, b"earlier").unwrap();
     news(
         &mut m,
@@ -129,17 +138,20 @@ fn an_earlier_export_in_the_usual_place_is_asked_about_first() {
 
     // The same name again: the dialog stays and asks; nothing is written.
     open(&mut m);
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "テストの曲.wav"));
     assert!(m.view().export.dialog.unwrap().can_export);
     assert_eq!(m.view().export.run, None);
     // 「やめる」 and Esc: back to the dialog, its job kept.
-    assert!(cmd(&mut m, Command::CloseExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::CloseExport)).is_empty());
     assert_eq!(replace(&m), None);
     // Asked again, 「このまま書き出す」 writes over it.
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "テストの曲.wav"));
-    goes(&cmd(&mut m, Command::StartExport), &file);
+    goes(
+        &cmd(&mut m, Command::Export(ExportCommand::StartExport)),
+        &file,
+    );
     assert!(m.view().export.dialog.is_none());
     assert_eq!(std::fs::read(&file).unwrap(), b"earlier");
 }
@@ -159,13 +171,16 @@ fn the_file_the_save_window_asked_about_is_not_asked_about_again_but_another_is(
     // Another format writes another file: that one is asked about.
     let flac = ExportFormat::Flac;
     set(&mut m, ExportChange::Format { format: flac });
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "a.flac"));
     // A choice takes the question away.
     let wav = ExportFormat::Wav;
     set(&mut m, ExportChange::Format { format: wav });
     assert_eq!(replace(&m), None);
-    let job = goes(&cmd(&mut m, Command::StartExport), &there.join("a.wav"));
+    let job = goes(
+        &cmd(&mut m, Command::Export(ExportCommand::StartExport)),
+        &there.join("a.wav"),
+    );
     news(
         &mut m,
         ExportNews::Finished {
@@ -176,19 +191,19 @@ fn the_file_the_save_window_asked_about_is_not_asked_about_again_but_another_is(
     );
     // The next export of it is asked about: the window asked only once.
     open(&mut m);
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "a.wav"));
 
     // A file that comes after its place was picked is asked about.
     picked(&mut m, there.join("b.wav"));
     assert_eq!(replace(&m), None, "picking takes the question away");
     std::fs::write(there.join("b.wav"), b"").unwrap();
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "b.wav"));
     // So is one the window asked about while it was not there yet.
     picked(&mut m, there.join("c.wav"));
     std::fs::write(there.join("c.wav"), b"").unwrap();
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "c.wav"));
 }
 
@@ -214,15 +229,21 @@ fn each_track_asks_about_its_files_there_already_and_about_those_that_came_meanw
     };
     let job = job.id;
     done(&mut m, job);
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(2, "ドラム.wav"));
     // One more came while it asked: it asks again.
     std::fs::write(folder.join("ベース.wav"), b"").unwrap();
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(3, "ドラム.wav"));
     // One went: what is left was asked about.
     std::fs::remove_file(folder.join("ドラム.wav")).unwrap();
-    assert_eq!(goes(&cmd(&mut m, Command::StartExport), &folder), job);
+    assert_eq!(
+        goes(
+            &cmd(&mut m, Command::Export(ExportCommand::StartExport)),
+            &folder
+        ),
+        job
+    );
 }
 
 #[test]
@@ -231,18 +252,18 @@ fn midi_asks_too_and_a_second_press_writes_nothing_more() {
     let mut m = opened(&root);
     let file = root.join("曲").join("テストの曲.mid");
     std::fs::write(&file, b"").unwrap();
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let midi = ExportFormat::Midi;
     set(&mut m, ExportChange::Format { format: midi });
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert_eq!(replace(&m), asked(1, "テストの曲.mid"));
-    let started = cmd(&mut m, Command::StartExport);
+    let started = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::WriteMidi { files, .. }] = &started[..] else {
         panic!("{started:?}");
     };
     assert_eq!(files[0].path, file);
     // A fast second press: the dialog has closed, nothing more is written.
-    assert!(cmd(&mut m, Command::StartExport).is_empty());
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
     assert!(matches!(
         m.view().export.run,
         Some(ExportRunView::Running { percent: 0, .. })
@@ -255,9 +276,12 @@ fn a_cancel_that_comes_once_the_files_are_in_place_takes_them_away() {
     let mut m = opened(&root);
     let file = root.join("曲").join("テストの曲.wav");
     open(&mut m);
-    let job = goes(&cmd(&mut m, Command::StartExport), &file);
+    let job = goes(
+        &cmd(&mut m, Command::Export(ExportCommand::StartExport)),
+        &file,
+    );
     assert_eq!(
-        cmd(&mut m, Command::CancelExport),
+        cmd(&mut m, Command::Export(ExportCommand::CancelExport)),
         [ExportAsk::Drop { job }]
     );
     // The job had moved its file and said so before it heard of the cancel.

@@ -17,6 +17,10 @@ use crate::catalog::tests::{COMP_LV2, DRUMS_LV2, SURGE_LV2, SURGE_VST3, scanned}
 use crate::feed::{Spot, StripSeat};
 use crate::play::tests::{cmd, event, off, on, ready, report, started, status};
 use crate::play::{AUDITION_SEAT, RecordReport};
+use meloet_protocol::EffectsCommand;
+use meloet_protocol::MixerCommand;
+use meloet_protocol::PluginsCommand;
+use meloet_protocol::TimelineCommand;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
@@ -369,15 +373,18 @@ fn a_plugin_effect_goes_into_a_slot_is_loaded_and_comes_out_again() {
     let place = PluginPlace::Insert(StripId::Track(TrackId(track)), 1);
     assert_eq!(m.plugin_tickets(), [(place, ticket)]);
     // A fader moves nothing of it.
-    let fader = Command::SetGain {
+    let fader = Command::Mixer(MixerCommand::SetGain {
         strip,
         db: Some(-6.0),
         commit: true,
-    };
+    });
     assert!(loads(&cmd(&mut m, fader)).is_empty());
 
     // "外す": the engine is told to empty the slot, and hands the plugin back.
-    let effects = cmd(&mut m, Command::RemoveEffect { insert });
+    let effects = cmd(
+        &mut m,
+        Command::Effects(EffectsCommand::RemoveEffect { insert }),
+    );
     let emptied = EngineOp::Insert {
         strip: StripSeat::Track(seat),
         slot: 1,
@@ -435,7 +442,10 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
 
     // The instrument of a track: only a plugin has parameters. Its window opens, so the
     // panel stays as it is.
-    cmd(m, Command::SelectInstrument { track });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track }),
+    );
     let selected = selected_plugin(m);
     assert_eq!(selected.slot, surge);
     assert_eq!(selected.window, PluginWindowKind::Opens);
@@ -446,7 +456,10 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     assert!(!params_in_front(m));
     assert_eq!(m.view().song.undo_count, 1, "selecting is no step");
     let other = m.view().song.tracks.len() as u32 + 90;
-    cmd(m, Command::SelectInstrument { track: other });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectInstrument { track: other }),
+    );
     assert_eq!(selected_plugin(m).slot, surge, "no such track: it stays");
 
     // A plugin whose window meloet does not open yet, in a slot: selected as it goes in,
@@ -470,9 +483,9 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     loaded(m, ticket);
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(0)),
-        },
+        }),
     );
     assert_eq!(selected_plugin(m).window, PluginWindowKind::NotYet);
     assert!(params_in_front(m));
@@ -483,11 +496,17 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
             name: "ZamComp".into(),
         })
     );
-    cmd(m, Command::SelectParam { param: Some(3) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::SelectParam { param: Some(3) }),
+    );
     assert_eq!(selected_plugin(m).row, None, "its rows are not made yet");
 
     // Passed by: the engine is told, and nothing is loaded.
-    let effects = cmd(m, Command::ToggleBypass { insert: at(0) });
+    let effects = cmd(
+        m,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: at(0) }),
+    );
     let strip_seat = StripSeat::Track(seat);
     assert_eq!(
         ops(&effects),
@@ -511,10 +530,10 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     // Moved: the engine moves what it has, the book and the selection follow.
     let effects = cmd(
         m,
-        Command::MoveInsert {
+        Command::Effects(EffectsCommand::MoveInsert {
             insert: at(0),
             to: 2,
-        },
+        }),
     );
     assert_eq!(
         ops(&effects),
@@ -564,7 +583,10 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     cmd(m, mixer.clone());
     m.handle(Input::PluginStopped { ticket });
     let steps = m.view().song.undo_count;
-    cmd(m, Command::ToggleBypass { insert: at(2) });
+    cmd(
+        m,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: at(2) }),
+    );
     assert_eq!(m.view().song.undo_count, steps);
     // What stopped is said until it is loaded again or removed.
     assert!(matches!(
@@ -588,9 +610,9 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     cmd(m, mixer);
     cmd(
         m,
-        Command::ReloadPlugin {
+        Command::Plugins(PluginsCommand::ReloadPlugin {
             slot: PluginSlotRef::Insert { insert: at(2) },
-        },
+        }),
     );
     loaded(m, ticket);
 
@@ -685,10 +707,20 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
         slot,
     };
     assert!(
-        cmd(&mut m, Command::ReloadPlugin { slot }).is_empty(),
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::ReloadPlugin { slot })
+        )
+        .is_empty(),
         "nothing stopped"
     );
-    assert!(cmd(&mut m, Command::RemovePlugin { slot }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::RemovePlugin { slot })
+        )
+        .is_empty()
+    );
 
     cmd(&mut m, Command::SetCountIn { bars: 0 });
     cmd(&mut m, Command::Record);
@@ -703,7 +735,13 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
     assert_eq!(status(&m), Some(stopped.clone()), "said while recording");
     assert_eq!(plugin_state(&m, 0), Some(PluginState::Stopped));
     // An instrument is not changed under a recording.
-    assert!(cmd(&mut m, Command::RemovePlugin { slot }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::RemovePlugin { slot })
+        )
+        .is_empty()
+    );
 
     event(&mut m, off(60), 20, Q as f64, 0);
     let heard = Heard {
@@ -731,14 +769,29 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
         ticket,
         sample_rate: 48_000,
     };
-    assert_eq!(cmd(&mut m, Command::ReloadPlugin { slot }), [reload]);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::ReloadPlugin { slot })
+        ),
+        [reload]
+    );
     assert_eq!(status(&m), Some(stopped.clone()));
-    assert!(cmd(&mut m, Command::ReloadPlugin { slot }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::ReloadPlugin { slot })
+        )
+        .is_empty()
+    );
     m.handle(Input::PluginUnreadable { ticket });
     assert_eq!(status(&m), Some(stopped), "it did not come back");
 
     // "外す": the track sounds as a sine, its take stays, and it is one step.
-    let effects = cmd(&mut m, Command::RemovePlugin { slot });
+    let effects = cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::RemovePlugin { slot }),
+    );
     assert!(matches!(
         &ops(&effects)[..],
         [
@@ -766,7 +819,13 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
         view.status.message,
         Some(StatusMessage::InstrumentPluginRemoved { track })
     );
-    assert!(cmd(&mut m, Command::RemovePlugin { slot }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::RemovePlugin { slot })
+        )
+        .is_empty()
+    );
     // Undo brings the plugin back, loaded anew.
     let again = one_load(&cmd(&mut m, Command::Undo));
     assert_ne!(again, ticket);
@@ -782,7 +841,10 @@ fn a_plugin_loaded_again_is_stopped_no_more() {
         status(&m),
         Some(StatusMessage::PluginStopped { .. })
     ));
-    cmd(&mut m, Command::ReloadPlugin { slot });
+    cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::ReloadPlugin { slot }),
+    );
     assert_eq!(plugin_state(&m, 0), Some(PluginState::Loading));
     let effects = loaded(&mut m, ticket);
     let spot = Spot::Seat(seat);
@@ -792,7 +854,13 @@ fn a_plugin_loaded_again_is_stopped_no_more() {
         status(&m),
         Some(StatusMessage::PluginStopped { .. })
     ));
-    assert!(cmd(&mut m, Command::ReloadPlugin { slot }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Plugins(PluginsCommand::ReloadPlugin { slot })
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -803,7 +871,10 @@ fn a_window_just_opened_is_said_until_its_plugin_stops() {
         ticket,
         said: editor,
     });
-    cmd(&mut m, Command::OpenPluginWindow { slot: Some(slot) });
+    cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::OpenPluginWindow { slot: Some(slot) }),
+    );
     let said = PluginSaid::WindowOpened {
         width: 320,
         height: 200,
@@ -1007,7 +1078,10 @@ fn a_plugin_of_the_song_that_does_not_load_sounds_as_the_sine_wave() {
     let slot = PluginSlotRef::Instrument {
         track: view.song.tracks[1].id,
     };
-    let effects = cmd(&mut m, Command::ReloadPlugin { slot });
+    let effects = cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::ReloadPlugin { slot }),
+    );
     let again = one_load(&effects);
     assert!(matches!(
         &ops(&effects)[..],
@@ -1357,7 +1431,11 @@ fn stars_and_the_format_of_a_row_are_settings() {
     assert!(m.view().shelf.favorite_effects.contains(&chorus));
 
     let key = SURGE_LV2.to_owned();
-    let shelf = saved(&cmd(&mut m, Command::UsePluginFormat { key })).unwrap();
+    let shelf = saved(&cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::UsePluginFormat { key }),
+    ))
+    .unwrap();
     assert_eq!(shelf.plugin_formats, [SURGE_LV2]);
     assert_eq!(m.view().library.plugins[1].key, SURGE_LV2);
     assert_eq!(m.view().shelf.favorite_sounds[3], plugin(SURGE_LV2));
@@ -1379,7 +1457,10 @@ fn what_changes_while_a_save_goes_on_is_not_saved() {
     assert_eq!(m.plugin_tickets().len(), 1);
     assert_eq!(m.plugin_tickets()[0].1, ticket);
     // The plugins are asked for their states meanwhile; the song goes on changing.
-    cmd(&mut m, Command::SetTempo { bpm: 90.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
+    );
     m.handle(Input::SongSaved {
         path: "/songs/曲/曲.meloet".into(),
         name: "曲".into(),

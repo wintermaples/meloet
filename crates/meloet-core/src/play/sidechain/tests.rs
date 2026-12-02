@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_model::{Insert, InsertId, InstrumentRef, Song, Track, TrackColor, TrackId};
-use meloet_protocol::{Command, InsertRef, KeyChoice, SelectedParams, StepName, StripRef};
+use meloet_protocol::{
+    Command, EffectsCommand, InsertRef, KeyChoice, MixerCommand, SelectedParams, StepName, StripRef,
+};
 
 use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready, started};
@@ -58,7 +60,7 @@ fn at(track: u32, slot: u8) -> InsertRef {
 }
 
 fn set_key(insert: InsertRef, source: Option<u32>) -> Command {
-    Command::SetKey { insert, source }
+    Command::Effects(EffectsCommand::SetKey { insert, source })
 }
 
 fn ops(effects: &[Effect]) -> Vec<EngineOp> {
@@ -128,9 +130,9 @@ fn the_list_has_every_other_track_and_those_that_would_make_a_loop_are_not_usabl
     keyed_song(m);
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(1, 0)),
-        },
+        }),
     );
     let usable = |track, usable| KeyChoice { track, usable };
     assert_eq!(choices(m), Some(vec![usable(2, true), usable(3, true)]));
@@ -147,9 +149,9 @@ fn the_list_has_every_other_track_and_those_that_would_make_a_loop_are_not_usabl
     // Not for a reverb, a return or the master.
     cmd(
         m,
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(at(1, 2)),
-        },
+        }),
     );
     assert_eq!(choices(m), None);
     cmd(m, set_key(at(1, 2), Some(2)));
@@ -181,7 +183,7 @@ fn a_track_solo_silences_is_heard_by_the_keys_and_a_muted_one_is_not() {
     keyed_song(m);
     cmd(m, set_key(at(2, 0), Some(1)));
     // Solo on 2: 1 is only for the keys, 3 is silent.
-    let effects = cmd(m, Command::ToggleSolo { track: 2 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 2 }));
     assert_eq!(key_only(&effects), Some(vec![0]));
     let silent = ops(&effects).into_iter().rev().find_map(|op| match op {
         EngineOp::SilentTracks { tracks } => Some(tracks),
@@ -192,11 +194,11 @@ fn a_track_solo_silences_is_heard_by_the_keys_and_a_muted_one_is_not() {
     let effects = cmd(m, set_key(at(1, 1), Some(3)));
     assert_eq!(key_only(&effects), Some(vec![0, 2]));
     // A muted track feeds no key.
-    let effects = cmd(m, Command::ToggleMute { track: 1 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert_eq!(key_only(&effects), Some(vec![]));
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     // No solo: nothing is only for the keys.
-    let effects = cmd(m, Command::ToggleSolo { track: 2 });
+    let effects = cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 2 }));
     assert_eq!(key_only(&effects), Some(vec![]));
 }
 

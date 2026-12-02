@@ -4,7 +4,8 @@
 use std::path::PathBuf;
 
 use meloet_protocol::{
-    Command, EXPORT_MP3_KBPS, ExportChange, ExportFormat, ExportRunView, RecordFormat,
+    Command, EXPORT_MP3_KBPS, ExportChange, ExportCommand, ExportFormat, ExportRunView,
+    RecordFormat,
 };
 
 use super::{ExportAsk, ExportDirs, ExportNews, mp3_rate};
@@ -25,7 +26,7 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<ExportAsk> {
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {
-    cmd(m, Command::SetExport { change })
+    cmd(m, Command::Export(ExportCommand::SetExport { change }))
 }
 
 /// A song with one clip, played at `rate`.
@@ -64,7 +65,7 @@ fn another_rate_gives_the_mp3_rate_of_its_family() {
 #[test]
 fn mp3_has_its_bitrates_and_two_rates_and_keeps_the_bits_of_the_others() {
     let mut m = song(96_000);
-    let opened = cmd(&mut m, Command::OpenExport);
+    let opened = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     set(
         &mut m,
         ExportChange::Bits {
@@ -146,7 +147,7 @@ fn mp3_has_its_bitrates_and_two_rates_and_keeps_the_bits_of_the_others() {
         true_peak_db: None,
         done: true,
     }));
-    let started = cmd(&mut m, Command::StartExport);
+    let started = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::Finish { target, .. }] = &started[..] else {
         panic!("not one finish: {started:?}");
     };
@@ -169,7 +170,7 @@ fn mp3_has_its_bitrates_and_two_rates_and_keeps_the_bits_of_the_others() {
 #[test]
 fn a_wav_or_a_flac_has_no_bitrate_when_done() {
     let mut m = song(48_000);
-    let opened = cmd(&mut m, Command::OpenExport);
+    let opened = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let Some(ExportAsk::Render(job)) = opened.first() else {
         panic!("no job");
     };
@@ -185,7 +186,7 @@ fn a_wav_or_a_flac_has_no_bitrate_when_done() {
         true_peak_db: None,
         done: true,
     }));
-    let started = cmd(&mut m, Command::StartExport);
+    let started = cmd(&mut m, Command::Export(ExportCommand::StartExport));
     let [ExportAsk::Finish { target, .. }] = &started[..] else {
         panic!("not one finish");
     };

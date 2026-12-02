@@ -5,6 +5,7 @@ use meloet_model::MonitorFx;
 use meloet_protocol::{MonitorEffects, SongFile};
 
 use super::*;
+use meloet_protocol::MixerCommand;
 
 fn set(m: &mut Model, id: u32, reverb: u8, brightness_db: f32, commit: bool) -> Vec<Effect> {
     let effects = MonitorEffects {
@@ -80,7 +81,10 @@ fn a_drag_is_only_heard_and_the_release_is_kept_in_the_song_with_no_step() {
     assert_eq!(kept(&m, id), Some(want));
 
     // A step and its undo leave it alone, as they do 「モニター」.
-    cmd(&mut m, Command::ToggleMute { track: id });
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ToggleMute { track: id }),
+    );
     assert_eq!(m.view().song.undo_count, undo + 1);
     cmd(&mut m, Command::Undo);
     assert_eq!(kept(&m, id), Some(want));

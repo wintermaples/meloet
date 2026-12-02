@@ -1,6 +1,6 @@
 use meloet_midi::Button;
 use meloet_model::Gain;
-use meloet_protocol::{Command, TransportState};
+use meloet_protocol::{Command, MixerCommand, TransportState};
 
 use super::Heard;
 use crate::play::mix::tests::three_tracks;
@@ -241,11 +241,11 @@ fn a_level_set_elsewhere_must_be_reached_again() {
     tick(m, 500_000);
     cmd(
         m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: meloet_protocol::StripRef::Track { id: 1 },
             db: Some(-24.0),
             commit: true,
-        },
+        }),
     );
     fader(m, 600_000, 100);
     assert!(m.play().mix_previews().is_empty(), "-24 dB is at 20 %");

@@ -5,8 +5,8 @@ import type { ParamValue } from "./ParamValue";
  * Values of the table the panel shows that changed, on the messages Channel: at most 30
  * messages a second, each with only the parameters that changed since the one before, and
  * only for the table of `ParamsView::selected`. Whatever moved them: the plugin's window,
- * `Command::SetPluginParam` (also with `commit: false`, so that the text of a dragged
- * value follows), `Command::TypeParam`, the plugin itself.
+ * `EffectsCommand::SetPluginParam` (also with `commit: false`, so that the text of a dragged
+ * value follows), `EffectsCommand::TypeParam`, the plugin itself.
  *
  * `seq` goes up by one with every message of a table, from `ParamTable::seq`. The screen
  * drops messages of another table and those not above the `seq` it has, and fetches the

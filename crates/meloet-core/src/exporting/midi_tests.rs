@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::{Song, TickRange, TrackId};
 use meloet_protocol::{
-    Command, ExportChange, ExportCheck, ExportFailure, ExportFormat, ExportMidiProblem,
-    ExportMidiTrack, ExportMidiTracks, ExportRange, ExportRunView, RecordFormat,
+    Command, ExportChange, ExportCheck, ExportCommand, ExportFailure, ExportFormat,
+    ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportRunView, RecordFormat,
 };
 use meloet_smf::smf;
 use meloet_smf::test_help::{BAR, Parts, song};
@@ -30,7 +30,7 @@ fn asks(effects: Vec<Effect>) -> Vec<ExportAsk> {
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {
-    asks(cmd(m, Command::SetExport { change }))
+    asks(cmd(m, Command::Export(ExportCommand::SetExport { change })))
 }
 
 fn dialog(m: &Model) -> meloet_protocol::ExportDialogView {
@@ -53,7 +53,7 @@ fn midi_is_the_last_format_and_keeps_the_choices_of_audio_and_its_own() {
             velocity: 100,
         },
     );
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let d = dialog(&m);
     assert_eq!(d.formats.last(), Some(&ExportFormat::Midi));
     assert_eq!(
@@ -94,8 +94,8 @@ fn midi_is_the_last_format_and_keeps_the_choices_of_audio_and_its_own() {
         },
     );
     // Kept while meloet runs, as the other choices.
-    cmd(&mut m, Command::CloseExport);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let d = dialog(&m);
     assert_eq!(d.format, ExportFormat::Midi);
     assert_eq!(
@@ -172,7 +172,7 @@ fn id(t: TrackId) -> u32 {
 fn under_midi_nothing_is_measured_and_export_can_be_pressed_at_once() {
     let root = temp_dir("midi-check");
     let (mut m, _) = opened(&root);
-    let opened = asks(cmd(&mut m, Command::OpenExport));
+    let opened = asks(cmd(&mut m, Command::Export(ExportCommand::OpenExport)));
     let [ExportAsk::Render(job)] = &opened[..] else {
         panic!("{opened:?}");
     };
@@ -202,9 +202,9 @@ fn under_midi_nothing_is_measured_and_export_can_be_pressed_at_once() {
     assert!(matches!(&again[..], [ExportAsk::Render(j)] if j.id > job));
     assert!(!dialog(&m).can_export);
     midi_format(&mut m);
-    cmd(&mut m, Command::CloseExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
     // A dialog opened under MIDI starts nothing.
-    assert!(asks(cmd(&mut m, Command::OpenExport)).is_empty());
+    assert!(asks(cmd(&mut m, Command::Export(ExportCommand::OpenExport))).is_empty());
     assert!(dialog(&m).can_export);
 }
 
@@ -212,7 +212,7 @@ fn under_midi_nothing_is_measured_and_export_can_be_pressed_at_once() {
 fn what_each_choice_takes_and_why_it_cannot_be_written() {
     let root = temp_dir("midi-taken");
     let (mut m, parts) = opened(&root);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     midi_format(&mut m);
     let d = dialog(&m);
     // 「ぜんぶ」 passes the vocal track by without a word.
@@ -258,8 +258,8 @@ fn what_each_choice_takes_and_why_it_cannot_be_written() {
     let d = dialog(&m);
     assert_eq!(d.midi_problem, Some(ExportMidiProblem::NoTrack));
     assert!(d.midi_taken.is_empty() && !d.can_export);
-    cmd(&mut m, Command::CloseExport);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(dialog(&m).midi_tracks, ExportMidiTracks::All);
 
     set(
@@ -329,7 +329,7 @@ fn what_each_choice_takes_and_why_it_cannot_be_written() {
 /// 「書き出す」 under MIDI: one ask to write, the dialog closed, and what the run says once
 /// the worker has written the files.
 fn started(m: &mut Model) -> (u64, Vec<midi::MidiOut>) {
-    let started = asks(cmd(m, Command::StartExport));
+    let started = asks(cmd(m, Command::Export(ExportCommand::StartExport)));
     let [ExportAsk::WriteMidi { job, files }] = &started[..] else {
         panic!("{started:?}");
     };
@@ -351,7 +351,7 @@ fn written(m: &mut Model, job: u64, files: &[midi::MidiOut]) -> ExportRunView {
 fn export_writes_one_file_of_the_tracks_taken_at_once() {
     let root = temp_dir("midi-one");
     let (mut m, _) = opened(&root);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     midi_format(&mut m);
     let (job, files) = started(&mut m);
     let path = root.join("曲").join("テストの曲.mid");
@@ -394,14 +394,14 @@ fn export_writes_one_file_of_the_tracks_taken_at_once() {
     assert!(read.tracks[2].notes.iter().all(|n| n.channel == 9));
 
     // 「フォルダをひらく」 shows the file; there is nothing to play.
-    let shown = cmd(&mut m, Command::ShowExported);
+    let shown = cmd(&mut m, Command::Export(ExportCommand::ShowExported));
     assert!(shown.contains(&Effect::ShowFile(path.clone())), "{shown:?}");
-    let played = cmd(&mut m, Command::PlayExported);
+    let played = cmd(&mut m, Command::Export(ExportCommand::PlayExported));
     assert!(!played.iter().any(|e| matches!(e, Effect::OpenFile(_))));
     assert_eq!(m.view().song.undo_count, 0);
 
     // The loop: its two bars, the notes cut at its end.
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     set(
         &mut m,
         ExportChange::Range {
@@ -409,7 +409,7 @@ fn export_writes_one_file_of_the_tracks_taken_at_once() {
         },
     );
     // The file is there now: 「書き出す」 asks first, and pressed again writes over it.
-    assert!(asks(cmd(&mut m, Command::StartExport)).is_empty());
+    assert!(asks(cmd(&mut m, Command::Export(ExportCommand::StartExport))).is_empty());
     assert!(dialog(&m).replace.is_some());
     let (job, files) = started(&mut m);
     let run = written(&mut m, job, &files);
@@ -436,7 +436,7 @@ fn per_track_writes_a_file_for_each_track_named_after_it() {
             name: "ピアノ".into(),
         },
     );
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     midi_format(&mut m);
     set(
         &mut m,
@@ -492,7 +492,7 @@ fn per_track_writes_a_file_for_each_track_named_after_it() {
         assert_eq!(read.tracks[1].name.as_deref(), Some(name));
         assert_eq!(read.tracks[1].notes.len(), notes, "{path:?}");
     }
-    let shown = cmd(&mut m, Command::ShowExported);
+    let shown = cmd(&mut m, Command::Export(ExportCommand::ShowExported));
     assert!(shown.contains(&Effect::ShowFile(paths[0].clone())));
 }
 
@@ -500,7 +500,7 @@ fn per_track_writes_a_file_for_each_track_named_after_it() {
 fn a_file_that_cannot_be_written_fails_as_audio_does_and_leaves_nothing() {
     let root = temp_dir("midi-fails");
     let (mut m, _) = opened(&root);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     midi_format(&mut m);
     set(
         &mut m,
@@ -525,7 +525,7 @@ fn a_file_that_cannot_be_written_fails_as_audio_does_and_leaves_nothing() {
     );
     assert!(m.view().export.dialog.is_none());
     // A news of another job does nothing.
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     m.handle(Input::Export(midi::write(job + 100, &[])));
     assert!(m.view().export.run.is_none());
 }

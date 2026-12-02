@@ -9,8 +9,8 @@ use meloet_model::{
     AutoTarget, Channel, ClipGain, Doc, Gain, PluginPlace, PluginRef, StripId, mixer, set_clip_gain,
 };
 use meloet_protocol::{
-    Command, ExportChange, ExportFailure, ExportFormat, ExportMaster, ExportRange, ExportTail,
-    PluginWindowKind, StripRef,
+    AutomationCommand, Command, ExportChange, ExportCommand, ExportFailure, ExportFormat,
+    ExportMaster, ExportRange, ExportTail, MixerCommand, PluginWindowKind, StripRef,
 };
 
 use super::fixture::{BAR, Place, Run, loud, song as fixture_song};
@@ -33,7 +33,7 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<ExportAsk> {
 
 fn master(m: &mut Model, master: ExportMaster) -> Vec<ExportAsk> {
     let change = ExportChange::Master { master };
-    cmd(m, Command::SetExport { change })
+    cmd(m, Command::Export(ExportCommand::SetExport { change }))
 }
 
 /// The job that replaces the one before.
@@ -61,14 +61,16 @@ fn each_tracks_file_leaves_the_master_out_at_first_and_the_choice_stays() {
         key: 60,
         velocity: 100,
     }));
-    m.handle(Input::Command(Command::SetGain {
+    m.handle(Input::Command(Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Master,
         db: Some(-6.0),
         commit: true,
-    }));
-    m.handle(Input::Command(Command::AddFadeOut { bars: 1 }));
+    })));
+    m.handle(Input::Command(Command::Automation(
+        AutomationCommand::AddFadeOut { bars: 1 },
+    )));
 
-    let opened = cmd(&mut m, Command::OpenExport);
+    let opened = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let [ExportAsk::Render(song)] = &opened[..] else {
         panic!("not one job: {opened:?}");
     };
@@ -82,11 +84,11 @@ fn each_tracks_file_leaves_the_master_out_at_first_and_the_choice_stays() {
 
     let tracks = cmd(
         &mut m,
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Range {
                 range: ExportRange::Tracks,
             },
-        },
+        }),
     );
     let without = next_job(&tracks, song.id);
     assert!(without.per_track);
@@ -105,8 +107,8 @@ fn each_tracks_file_leaves_the_master_out_at_first_and_the_choice_stays() {
 
     // Not a step, and kept while meloet runs.
     assert_eq!(m.view().song.undo_count, 3);
-    cmd(&mut m, Command::CloseExport);
-    let again = cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::CloseExport));
+    let again = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let [ExportAsk::Render(again)] = &again[..] else {
         panic!("not one job: {again:?}");
     };
@@ -117,21 +119,21 @@ fn each_tracks_file_leaves_the_master_out_at_first_and_the_choice_stays() {
     // Under MIDI nothing is rendered, and the choice stays for the audio formats.
     let midi = cmd(
         &mut m,
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Format {
                 format: ExportFormat::Midi,
             },
-        },
+        }),
     );
     assert_eq!(midi, [ExportAsk::Drop { job: again.id }]);
     assert!(master(&mut m, ExportMaster::Without).is_empty());
     let wav = cmd(
         &mut m,
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Format {
                 format: ExportFormat::Wav,
             },
-        },
+        }),
     );
     let [ExportAsk::Render(wav)] = &wav[..] else {
         panic!("not one job: {wav:?}");

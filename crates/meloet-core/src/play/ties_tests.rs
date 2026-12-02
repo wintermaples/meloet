@@ -3,8 +3,8 @@
 use meloet_model::Gain;
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_protocol::{
-    AutoTarget, Command, KnobTarget, LaneHome, LaneName, SendBus, StatusMessage, StepName,
-    StepWhat, StripName, StripRef, TransportState,
+    AutoTarget, AutomationCommand, Command, KnobTarget, LaneHome, LaneName, SendBus, StatusMessage,
+    StepName, StepWhat, StripName, StripRef, TransportState,
 };
 
 use crate::play::Preview;
@@ -303,19 +303,19 @@ fn a_knob_on_a_lane_rests_it_as_the_drag_does() {
     let home = LaneHome::Track { track: 2 };
     cmd(
         m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home,
             target: AutoTarget::Volume,
-        },
+        }),
     );
     let lane = m.view().song.tracks[1].lanes[0].lane_id;
     cmd(
         m,
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane,
             tick: 0,
             value: Some(0.2),
-        },
+        }),
     );
     tie(m, TRACK_2, 0, 21);
     let steps = undo_count(m);

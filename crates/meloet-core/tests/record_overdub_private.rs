@@ -14,7 +14,7 @@ use std::time::Duration;
 use meloet_core::{Core, CoreOptions};
 use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, monotonic_us};
-use meloet_protocol::{Command, TakeNotes, TransportState};
+use meloet_protocol::{Command, TakeNotes, TimelineCommand, TransportState};
 use record_timing::{Reading, reading, wait_until};
 
 const BPM: f64 = 120.0;
@@ -90,7 +90,7 @@ fn overdub_over_a_loop_adds_each_pass_as_one_step() {
     record_timing::wait_for(&core, "the keyboard is seen", Duration::from_secs(3), |s| {
         s.keyboards.list.iter().any(|k| k.name == name)
     });
-    core.send(Command::SetTempo { bpm: BPM });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: BPM }));
     core.send(Command::SetCountIn { bars: 1 });
     core.send(Command::SetLoop {
         from_bar: 2,

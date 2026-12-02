@@ -12,7 +12,10 @@ use meloet_model::{
     MarkerId, Meter, Pan, PluginPlace, PluginRef, StripId, Tempo, TrackId, arrange, mixer,
     timeline as timeline_edit,
 };
-use meloet_protocol::{ClipField, Command, LaneHome, PluginState, TimelineRef};
+use meloet_protocol::{
+    AutomationCommand, ClipField, Command, EffectsCommand, LaneHome, MixerCommand, PluginState,
+    TimelineCommand, TimelineRef,
+};
 
 use super::automation::model_target;
 use super::mixer::strip_id;
@@ -67,12 +70,16 @@ impl Play {
         let doc = self.doc();
         let session = &self.song.session;
         match command {
-            Command::ToggleMute { track } => doc.track(TrackId(*track)).map(|t| t.muted),
-            Command::ToggleReturnMute { bus } => doc.returns.get(bus_of(*bus)).map(|r| r.muted),
-            Command::ToggleSolo { track } => {
+            Command::Mixer(MixerCommand::ToggleMute { track }) => {
+                doc.track(TrackId(*track)).map(|t| t.muted)
+            }
+            Command::Mixer(MixerCommand::ToggleReturnMute { bus }) => {
+                doc.returns.get(bus_of(*bus)).map(|r| r.muted)
+            }
+            Command::Mixer(MixerCommand::ToggleSolo { track }) => {
                 (doc.track(TrackId(*track))).map(|_| session.soloed.contains(&TrackId(*track)))
             }
-            Command::ToggleBypass { insert } => {
+            Command::Effects(EffectsCommand::ToggleBypass { insert }) => {
                 let slot = usize::from(insert.slot);
                 doc.insert(strip_id(insert.strip), slot).map(|i| i.bypassed)
             }
@@ -99,22 +106,22 @@ impl Play {
         let meter = |num: u8, den: u8| Meter::new(num, den).ok_or(EditError::BadNote);
         // `Ok`: the edit can be made, and yet the intent did not make it.
         let tried: Result<(), EditError> = match command {
-            C::SetGain { strip, db, .. } => {
+            C::Mixer(MixerCommand::SetGain { strip, db, .. }) => {
                 mixer::set_gain(doc, strip_id(*strip), gain_of(*db)).map(drop)
             }
-            C::SetPan { strip, pan, .. } => {
+            C::Mixer(MixerCommand::SetPan { strip, pan, .. }) => {
                 mixer::set_pan(doc, strip_id(*strip), Pan::new(*pan)).map(drop)
             }
-            C::SetSend { track, bus, db, .. } => {
+            C::Mixer(MixerCommand::SetSend { track, bus, db, .. }) => {
                 mixer::set_send(doc, TrackId(*track), bus_of(*bus), gain_of(*db)).map(drop)
             }
-            C::SetParam {
+            C::Effects(EffectsCommand::SetParam {
                 insert,
                 effect,
                 param,
                 value,
                 ..
-            } => {
+            }) => {
                 let (strip, slot) = slot_of(insert);
                 let kind = model_effect(*effect);
                 let Some(value) = kind.clamp(*param, *value) else {
@@ -122,16 +129,18 @@ impl Play {
                 };
                 mixer::set_param(doc, strip, slot, kind, *param, value).map(drop)
             }
-            C::ToggleMute { track } => edit::toggle_mute(doc, TrackId(*track)).map(drop),
-            C::ToggleSolo { track } => match doc.track(TrackId(*track)) {
+            C::Mixer(MixerCommand::ToggleMute { track }) => {
+                edit::toggle_mute(doc, TrackId(*track)).map(drop)
+            }
+            C::Mixer(MixerCommand::ToggleSolo { track }) => match doc.track(TrackId(*track)) {
                 Some(_) => Ok(()),
                 None => Err(EditError::NoSuchTrack(TrackId(*track))),
             },
-            C::RemoveEffect { insert } => {
+            C::Effects(EffectsCommand::RemoveEffect { insert }) => {
                 let (strip, slot) = slot_of(insert);
                 mixer::remove_effect(doc, strip, slot).map(drop)
             }
-            C::ToggleBypass { insert } => {
+            C::Effects(EffectsCommand::ToggleBypass { insert }) => {
                 let (strip, slot) = slot_of(insert);
                 let place = PluginPlace::Insert(strip, slot);
                 let plugin = (doc.insert(strip, slot)).is_some_and(|i| i.plugin_ref().is_some());
@@ -140,24 +149,26 @@ impl Play {
                 }
                 mixer::toggle_bypass(doc, strip, slot).map(drop)
             }
-            C::MoveInsert { insert, to } => {
+            C::Effects(EffectsCommand::MoveInsert { insert, to }) => {
                 let (strip, slot) = slot_of(insert);
                 mixer::move_insert(doc, strip, slot, usize::from(*to)).map(drop)
             }
             // The meter in force at the play line, which is there.
-            C::SetMeter { num, den } => meter(*num, *den).and(Err(EditError::Unchanged)),
-            C::AddMeterChange { bar, num, den } => meter(*num, *den)
+            C::Timeline(TimelineCommand::SetMeter { num, den }) => {
+                meter(*num, *den).and(Err(EditError::Unchanged))
+            }
+            C::Timeline(TimelineCommand::AddMeterChange { bar, num, den }) => meter(*num, *den)
                 .and_then(|m| timeline_edit::add_meter_change(doc, *bar, m).map(drop)),
-            C::SetMeterChange { bar, num, den } => {
+            C::Timeline(TimelineCommand::SetMeterChange { bar, num, den }) => {
                 meter(*num, *den).and_then(|m| timeline_edit::set_meter_at(doc, *bar, m).map(drop))
             }
-            C::MoveMeterChange { bar: 0, .. } => {
+            C::Timeline(TimelineCommand::MoveMeterChange { bar: 0, .. }) => {
                 return cannot("the meter of bar 1 does not move; set it with set_meter");
             }
-            C::MoveMeterChange { bar, to_bar } => {
+            C::Timeline(TimelineCommand::MoveMeterChange { bar, to_bar }) => {
                 timeline_edit::move_meter_change(doc, *bar, (*to_bar).max(1)).map(drop)
             }
-            C::MoveTempoPoint { tick, bpm, .. } => {
+            C::Timeline(TimelineCommand::MoveTempoPoint { tick, bpm, .. }) => {
                 let points = &doc.timeline.tempo_points;
                 if Tempo::from_bpm(*bpm).is_none() {
                     return AiRefusal::BadTempo;
@@ -167,10 +178,10 @@ impl Play {
                     false => Err(EditError::NoSuchPoint),
                 }
             }
-            C::SetTempoRamp { tick, on } => {
+            C::Timeline(TimelineCommand::SetTempoRamp { tick, on }) => {
                 timeline_edit::set_tempo_ramp(doc, *tick, *on).map(drop)
             }
-            C::DeleteTimeline { target } => match *target {
+            C::Timeline(TimelineCommand::DeleteTimeline { target }) => match *target {
                 TimelineRef::TempoPoint { tick } => timeline_edit::delete_tempo_point(doc, tick),
                 TimelineRef::MeterChange { bar } => timeline_edit::delete_meter_change(doc, bar),
                 TimelineRef::Marker { id } => timeline_edit::delete_marker(doc, MarkerId(id)),
@@ -185,10 +196,10 @@ impl Play {
                 }
             }
             .map(drop),
-            C::RenameMarker { id, name } => {
+            C::Timeline(TimelineCommand::RenameMarker { id, name }) => {
                 timeline_edit::rename_marker(doc, MarkerId(*id), name).map(drop)
             }
-            C::MoveMarker { id, tick } => {
+            C::Timeline(TimelineCommand::MoveMarker { id, tick }) => {
                 timeline_edit::move_marker(doc, MarkerId(*id), self.snapped(*tick)).map(drop)
             }
             // The range is the loop's range already, and the loop is on.
@@ -272,10 +283,10 @@ impl Play {
                 // A value that is no number, or the value the clip has.
                 Some(_) => Err(EditError::Unchanged),
             },
-            C::AddLane {
+            C::Automation(AutomationCommand::AddLane {
                 home: LaneHome::Track { track },
                 target,
-            } => {
+            }) => {
                 let (track, target) = (TrackId(*track), model_target(*target));
                 match doc.track(track) {
                     None => Err(EditError::NoSuchTrack(track)),
@@ -284,10 +295,10 @@ impl Play {
                     Some(_) => auto_edit::add_lane(doc, track, target, false).map(drop),
                 }
             }
-            C::DeleteLane {
+            C::Automation(AutomationCommand::DeleteLane {
                 home: LaneHome::Track { track },
                 target,
-            } => auto_edit::delete_lane(doc, TrackId(*track), model_target(*target)).map(drop),
+            }) => auto_edit::delete_lane(doc, TrackId(*track), model_target(*target)).map(drop),
             _ => return self.why_not_by_kind(command, said),
         };
         match tried {
@@ -300,15 +311,15 @@ impl Play {
                 cannot("that does not fit the kind of the clip or the track (keys or vocal)")
             }
             Err(EditError::NoSuchInsert) => match command {
-                C::SetParam { .. } => {
+                C::Effects(EffectsCommand::SetParam { .. }) => {
                     cannot("that slot does not hold that effect, or it has no such parameter")
                 }
-                C::AddLane { .. } => cannot(
+                C::Automation(AutomationCommand::AddLane { .. }) => cannot(
                     "the track cannot have a lane for that: a vocal track has no instrument, \
                      a built-in sound does not use every knob, and an insert lane needs an \
                      effect in that slot with that parameter",
                 ),
-                C::DeleteLane { .. } => AiRefusal::NoSuchLane,
+                C::Automation(AutomationCommand::DeleteLane { .. }) => AiRefusal::NoSuchLane,
                 _ => AiRefusal::SlotEmpty,
             },
             Err(e) => refusal(e),
@@ -330,11 +341,14 @@ impl Play {
             return AiRefusal::Said(said);
         }
         let why = match command {
-            C::AddLyric { .. } => "no line was written: the text is empty, or that bar has a line",
-            C::SetLyric { .. } | C::MoveLyric { .. } => {
+            C::Timeline(TimelineCommand::AddLyric { .. }) => {
+                "no line was written: the text is empty, or that bar has a line"
+            }
+            C::Timeline(TimelineCommand::SetLyric { .. })
+            | C::Timeline(TimelineCommand::MoveLyric { .. }) => {
                 "there is no such lyric line, or it is like that already; call get_lyrics"
             }
-            C::PasteLyrics { .. } => {
+            C::Timeline(TimelineCommand::PasteLyrics { .. }) => {
                 "no line was written: the text has no line, or it would \
                 go past the end of the song meloet can hold"
             }
@@ -347,11 +361,12 @@ impl Play {
             }
             C::PlaceTrack { .. } => "the track cannot go there",
             C::ToggleFolderSolo { .. } => "there is no such folder; call get_mixer",
-            C::SetKey { .. } => {
+            C::Effects(EffectsCommand::SetKey { .. }) => {
                 "only a compressor or a gate of a track can listen to another \
                 track, and not to a track whose sound comes back to it"
             }
-            C::SetVoicePreset { .. } | C::SetVoiceStrength { .. } => {
+            C::Mixer(MixerCommand::SetVoicePreset { .. })
+            | C::Mixer(MixerCommand::SetVoiceStrength { .. }) => {
                 "only a vocal track has a voice preset, and 「強さ」 needs a preset chosen"
             }
             C::TogglePunch | C::SetPunchRange { .. } => "the punch range was not set",
@@ -372,38 +387,52 @@ impl Play {
                 "no harmony was made: the voice is not found yet (call \
                 get_voice), the clip shows another take, or it is a clip of 「いいとこ取り」"
             }
-            C::AddChord { .. } | C::AddKeyChange { .. } => {
+            C::Timeline(TimelineCommand::AddChord { .. })
+            | C::Timeline(TimelineCommand::AddKeyChange { .. }) => {
                 "that place has one already, or it is past the end of the song"
             }
-            C::SetChord { id, chord } => match self.doc().chord_mark(ChordId(*id)) {
-                Some(c) if super::chords::chord_view(c.chord) == *chord => {
-                    return AiRefusal::Unchanged;
+            C::Timeline(TimelineCommand::SetChord { id, chord }) => {
+                match self.doc().chord_mark(ChordId(*id)) {
+                    Some(c) if super::chords::chord_view(c.chord) == *chord => {
+                        return AiRefusal::Unchanged;
+                    }
+                    _ => "there is no such chord; call get_chords",
                 }
-                _ => "there is no such chord; call get_chords",
-            },
-            C::MoveChord { .. } => "there is no such chord; call get_chords",
-            C::SetKeyChange { .. } => "there is no such key change; call get_chords",
-            C::ReadChords { .. } => "only a keys track that is not drums can be read",
-            C::SetFollowChords { .. } => "only a keys track that is not drums follows the chords",
-            C::AddReturn => "the song has as many returns as it can",
-            C::RemoveReturn { .. } => {
+            }
+            C::Timeline(TimelineCommand::MoveChord { .. }) => {
+                "there is no such chord; call get_chords"
+            }
+            C::Timeline(TimelineCommand::SetKeyChange { .. }) => {
+                "there is no such key change; call get_chords"
+            }
+            C::Timeline(TimelineCommand::ReadChords { .. }) => {
+                "only a keys track that is not drums can be read"
+            }
+            C::Timeline(TimelineCommand::SetFollowChords { .. }) => {
+                "only a keys track that is not drums follows the chords"
+            }
+            C::Mixer(MixerCommand::AddReturn) => "the song has as many returns as it can",
+            C::Mixer(MixerCommand::RemoveReturn { .. }) => {
                 "returns A and B stay; the others go only when the song \
                 has them"
             }
-            C::SetSendPre { .. } => "there is no such track or return",
-            C::SetTrackOutput { .. } | C::SetFolderOutput { .. } => {
+            C::Mixer(MixerCommand::SetSendPre { .. }) => "there is no such track or return",
+            C::Mixer(MixerCommand::SetTrackOutput { .. })
+            | C::Mixer(MixerCommand::SetFolderOutput { .. }) => {
                 "there is no such track or folder, or the sound would come back to itself"
             }
-            C::SetAutoCurve { .. } => "a lane of steps, and the last point, have no curve",
-            C::InsertAutoShape { .. } => {
+            C::Automation(AutomationCommand::SetAutoCurve { .. }) => {
+                "a lane of steps, and the last point, have no curve"
+            }
+            C::Automation(AutomationCommand::InsertAutoShape { .. }) => {
                 "the shape does not fit: too short, too many turns, or \
                 on a lane of steps only 「stairs」"
             }
-            C::DuplicateSection { .. }
-            | C::DeleteSection { .. }
-            | C::InsertSpace { .. }
-            | C::MoveSection { .. }
-            | C::ReorderSections { .. } => {
+            C::Timeline(TimelineCommand::DuplicateSection { .. })
+            | C::Timeline(TimelineCommand::DeleteSection { .. })
+            | C::Timeline(TimelineCommand::InsertSpace { .. })
+            | C::Timeline(TimelineCommand::MoveSection { .. })
+            | C::Timeline(TimelineCommand::ReorderSections { .. }) => {
                 "the sections must start and end at heads of bars (call get_sections), and the \
                  song must not get longer than meloet can hold"
             }
@@ -424,13 +453,19 @@ impl Play {
             _ => None,
         };
         let lane = match command {
-            C::SetGain { strip, .. } => track_of(strip_id(*strip)).map(|t| (t, AutoTarget::Volume)),
-            C::SetPan { strip, .. } => track_of(strip_id(*strip)).map(|t| (t, AutoTarget::Pan)),
-            C::SetSend { track, bus, .. } => {
+            C::Mixer(MixerCommand::SetGain { strip, .. }) => {
+                track_of(strip_id(*strip)).map(|t| (t, AutoTarget::Volume))
+            }
+            C::Mixer(MixerCommand::SetPan { strip, .. }) => {
+                track_of(strip_id(*strip)).map(|t| (t, AutoTarget::Pan))
+            }
+            C::Mixer(MixerCommand::SetSend { track, bus, .. }) => {
                 Some((TrackId(*track), AutoTarget::Send(bus_of(*bus))))
             }
-            C::ToggleMute { track } => Some((TrackId(*track), AutoTarget::Mute)),
-            C::SetParam { insert, param, .. } => {
+            C::Mixer(MixerCommand::ToggleMute { track }) => {
+                Some((TrackId(*track), AutoTarget::Mute))
+            }
+            C::Effects(EffectsCommand::SetParam { insert, param, .. }) => {
                 let strip = strip_id(insert.strip);
                 let id = doc.insert(strip, usize::from(insert.slot)).map(|i| i.id);
                 track_of(strip).zip(id).map(|(t, insert)| {

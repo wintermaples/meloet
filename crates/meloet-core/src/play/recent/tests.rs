@@ -1,6 +1,7 @@
 use meloet_model::record::RecEventKind;
 use meloet_protocol::{
-    ClipView, Command, StatusMessage, StepName, StepWhat, TakeNotes, TransportState,
+    ClipView, Command, StatusMessage, StepName, StepWhat, TakeNotes, TimelineCommand,
+    TransportState,
 };
 
 use super::super::RecordReport;
@@ -18,7 +19,10 @@ const S: u64 = 1_000_000;
 /// Ready to play at 120 in 4/4, with nothing played yet.
 fn at_120() -> Model {
     let mut m = ready();
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     m
 }
 
@@ -225,7 +229,10 @@ fn after_two_bars_with_no_key_and_no_pedal_held_the_next_key_starts_anew() {
 
     // The time is that of two bars at the tempo of the play line now.
     let mut m = at_120();
-    cmd(&mut m, Command::SetTempo { bpm: 60.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 60.0 }),
+    );
     played(
         &mut m,
         &[

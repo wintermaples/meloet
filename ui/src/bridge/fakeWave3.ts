@@ -1,5 +1,4 @@
-// The fake's part of protocol 33. Until each feature is built, the fake takes its intents
-// and changes nothing, as Rust does (`// round12 stub: <ID>`).
+// The fake's part of protocol 33: intents the fake takes without changing anything, as Rust does.
 import type { FakeState } from "./fake";
 import { ARP_OCTAVES_MAX, INSTRUMENT_GROUPS, LANGUAGES, SOUND_KNOB_DEFAULTS, SOUND_KNOBS } from "./types";
 import type { Arp, Change, Command, HistoryRow, InstrumentKind, Language, SelectedParams, SoundKnobsView, StatusMessage } from "./types";

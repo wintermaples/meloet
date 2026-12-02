@@ -65,7 +65,7 @@ BOARDS = {
     "pianoRollGhost": None,
     "pianoRollGhostMenu": None,
     "pianoRollGhostFolded": None,
-    # Round 12, E1: sounding notes lit while playing, and the View menu with its check.
+    # E1: sounding notes lit while playing, and the View menu with its check.
     "pianoRollGlow": None,
     "pianoRollGlowMenu": None,
     "mixer": "F4-Mixer",
@@ -97,14 +97,14 @@ BOARDS = {
     "ccLanes": "R3-Lanes",
     "ccOtherMenu": "A-PianoRoll",
     "inspectorBulk": "A-PianoRoll",
-    # Round 13 W5: 「ノートを加工する」 (the spec has no board for it).
+    # W5: 「ノートを加工する」 (the spec has no board for it).
     "r13W5": None,
-    # Round 14 E1: 「型」 of the quantize panel, and its list (the spec has no board for it).
+    # E1: 「型」 of the quantize panel, and its list (the spec has no board for it).
     "r14E1": None,
     "r14E1Menu": None,
-    # Round 14 E11: 「クセを残す」 and 「タイミングのクセ」 of the quantize panel (the spec has no board for it).
+    # E11: 「クセを残す」 and 「タイミングのクセ」 of the quantize panel (the spec has no board for it).
     "r14E11": None,
-    # Round 14 O2: 「ペダルのにごり取り」 opened (the spec has no board for it).
+    # O2: 「ペダルのにごり取り」 opened (the spec has no board for it).
     "r14O2": None,
     "r14O2Box": None,
     "ccList": "R5-Lists",
@@ -124,17 +124,17 @@ BOARDS = {
     "trackRename": "R6-Tracks",
     "trackDrag": "R6-Tracks",
     "trackColorMenu": "R6-Tracks",
-    # Round 12, A3.
+    # A3.
     "trackDuplicated": None,
     "tooManyTracks": None,
-    # Round 14: many tracks, playing (for measuring the screen).
+    # Many tracks, playing (for measuring the screen).
     "manyTracks64": None,
     "manyTracks128": None,
     "manyTracks1024": None,
     "keepPlayedReady": None,
     "nothingToKeep": None,
     "typedKeys": None,
-    # Round 13 W4: 「1 音ずつ」 on in the piano roll tool row.
+    # W4: 「1 音ずつ」 on in the piano roll tool row.
     "r13W4": None,
     "typedKeysSettings": None,
     "arpOn": None,
@@ -145,15 +145,15 @@ BOARDS = {
     "about": "R7-About",
     "aboutLicenses": "R7-AboutLicense",
     "aboutPart": "R7-AboutLicense",
-    # The key list (round 12 G1; no mock board).
+    # The key list (G1; no mock board).
     "keyList": None,
     "keyListFiltered": None,
-    # Round 14 F2: keys set in the key list (no mock board).
+    # F2: keys set in the key list (no mock board).
     "r14Keys": None,
     "r14KeysWaiting": None,
     "r14KeysTaken": None,
     "r14KeysOthers": None,
-    # Round 14 F1: the command palette (no mock board).
+    # F1: the command palette (no mock board).
     "r14Palette": None,
     "r14PaletteTyped": None,
     # The parameters panel and the effects in the shelf.
@@ -240,7 +240,7 @@ BOARDS = {
     "history5000": None,
     # The answers to 92 (F7-Answers92, R11-Answers92).
     "laneScale": "F7-Answers92",
-    # Round 13, V4: 「パンチ」 and the red range on the ruler (no board).
+    # V4: 「パンチ」 and the red range on the ruler (no board).
     "r13V4": None,
     "answers92": "F7-Answers92",
     "historyLatest": "R11-Answers92",
@@ -259,7 +259,7 @@ BOARDS = {
     "vocalTooLoud": None,
     "vocalRec": "F7-VocalRec",
     "twoRec": "F7-TwoRec",
-    # Round 13 V9: the tuner in the input meter (no mock).
+    # V9: the tuner in the input meter (no mock).
     "r13V9": None,
     "settingsAdv7": "F7-SettingsAdv",
     "latency": "F7-Latency",
@@ -276,49 +276,49 @@ BOARDS = {
     "audioMissing": "F7-AudioMissing",
     "audioLoading": None,
     "audioKinds": "R11-Audio",
-    # 「ノーマライズ」 and 「逆にする」 (round 12, A9).
+    # 「ノーマライズ」 and 「逆にする」 (A9).
     "audioNormalized": None,
     "menuAudioClip": None,
-    # 「いいとこ取り」 (round 12, A8): the clip alone, its band open, and a drag over a take's row.
+    # 「いいとこ取り」 (A8): the clip alone, its band open, and a drag over a take's row.
     "compTakes": None,
     "r13V5": None,
     "r13V5Smooth": None,
-    # Round 14 R4: the timing of a sung line (a blob moved in time, 「主旋律」 chosen, a blob pressed).
+    # R4: the timing of a sung line (a blob moved in time, 「主旋律」 chosen, a blob pressed).
     "r14R4": None,
-    # Round 14 R2: the list of 「ハモリを作る…」 open in the piano roll's panel of a vocal clip.
+    # R2: the list of 「ハモリを作る…」 open in the piano roll's panel of a vocal clip.
     "r14R2": None,
-    # Round 14 R8: keys takes compared note by note (take 2 against take 4), the row alone, and the list of 「真ん中をとる…」.
+    # R8: keys takes compared note by note (take 2 against take 4), the row alone, and the list of 「真ん中をとる…」.
     "r14R8": None,
     "r14R8Off": None,
     "r14R8Median": None,
     "r14R8Pick": None,
     "r14R8Taken": None,
-    # Round 14 R9: 「歌い直しリスト」 open over the piano roll of a vocal clip with the guide's notes behind it; the guide line
+    # R9: 「歌い直しリスト」 open over the piano roll of a vocal clip with the guide's notes behind it; the guide line
     # while the song plays.
     "r14R9": None,
     "r14R9Line": None,
-    # Round 14 N1: the take table of 「歌 1」 (no mock), and while the voices are looked for.
+    # N1: the take table of 「歌 1」 (no mock), and while the voices are looked for.
     "r14N1": None,
     "r14N1Listening": None,
     "compBand": None,
     "compDrag": None,
-    # 「音のクリップにする」 (round 12, A7).
+    # 「音のクリップにする」 (A7).
     "bouncing": None,
     "bounced": None,
     "menuTrackBounce": None,
-    # Repeating clips (round 12, A1; the spec's mock is not a board).
+    # Repeating clips (A1; the spec's mock is not a board).
     "arrangeRepeatHover": None,
     "arrangeRepeatDrag": None,
     "arrangeRepeatBox": None,
     "arrangeRepeated": None,
-    # Whole sections (round 12, A2; the spec's mock is not a board).
+    # Whole sections (A2; the spec's mock is not a board).
     "sections": None,
     "songTooLong": None,
     "menuMarker": None,
     "menuMarkerOffBars": None,
     "menuMarkerEmpty": None,
     "sectionSpaceBox": None,
-    # The master's lane and the fade-out (round 12, M5; the spec's mock is not a board).
+    # The master's lane and the fade-out (M5; the spec's mock is not a board).
     "masterFade": None,
     "masterFadeFolded": None,
     "masterFadeWriting": None,
@@ -336,11 +336,11 @@ BOARDS = {
     "stretch": "F7-Stretch",
     "stretchRendering": "F7-Stretch",
     "stretchPitch": None,
-    # 「音程を寄せる」 (round 12, M7; the spec has no board for it).
+    # 「音程を寄せる」 (M7; the spec has no board for it).
     "stretchTune": None,
     "stretchTuneUnusable": None,
     "stretchNoTempo": None,
-    # Round 14 E3 warp (the spec has no board for it).
+    # E3 warp (the spec has no board for it).
     "warp": None,
     "warpListening": None,
     "warpSnapped": None,
@@ -354,13 +354,13 @@ BOARDS = {
     "exportStopped": "F-Export",
     "exportAdvanced": None,
     "exportCheckFailed": None,
-    # 「音の大きさ」 of the export (round 12 F1; the spec's mock is not a board).
+    # 「音の大きさ」 of the export (F1; the spec's mock is not a board).
     "exportLoudness": None,
     "exportLoudnessLimited": None,
     "exportLoudnessQuieter": None,
     "exportLoudnessCounting": None,
     "exportLoudnessSilent": None,
-    # 「曲の情報」 and mp3 of the export (round 12 F2; the spec has no mock).
+    # 「曲の情報」 and mp3 of the export (F2; the spec has no mock).
     "exportSongInfo": None,
     "exportSongInfoWav": None,
     "exportPictureUnreadable": None,
@@ -377,7 +377,7 @@ BOARDS = {
     "exportReplaceTracks": None,
     "exportReplaceClips": None,
     "exportReplaceMidi": None,
-    # 「マスター」 of 「トラックごと」 (round 13 P4; the spec has no mock).
+    # 「マスター」 of 「トラックごと」 (P4; the spec has no mock).
     "r13P4": None,
     # Two or more clips, the check before export.
     "multiClip": "F8-MultiClip",
@@ -393,58 +393,58 @@ BOARDS = {
     "exportDone": "F7-Exporting",
     "exportCancelled": None,
     "exportFailed": None,
-    # Round 12 R3: the metronome ▾ window (no mock board).
+    # R3: the metronome ▾ window (no mock board).
     "metronomeWindow": None,
-    # Round 12 M1: 「プリセット ▾」, its list, the name box; a gate whose values are not a preset's (the mock is in the spec).
+    # M1: 「プリセット ▾」, its list, the name box; a gate whose values are not a preset's (the mock is in the spec).
     "presets": None,
     "presetsMenu": None,
     "presetsSaving": None,
     "presetsNone": None,
-    # Round 13 P11: the plugins kept with their settings in the shelf's 「お気に入り」, and the small window of 「設定ごとお気に入りに…」.
+    # P11: the plugins kept with their settings in the shelf's 「お気に入り」, and the small window of 「設定ごとお気に入りに…」.
     "r13P11": None,
     # The menu of a category heading and its name box over the heading (no mock).
     "r13P11CategoryMenu": None,
     "r13P11CategoryName": None,
-    # Round 12 M2: 「音が大きすぎます」 with the limiter and without (the mock is in the same file).
+    # M2: 「音が大きすぎます」 with the limiter and without (the mock is in the same file).
     "tooLoudLimiter": None,
     "tooLoudOver": None,
-    # Round 12 E7: the bars of the master's sound left of 「マスター」, and with them off (the mock is in the same file).
+    # E7: the bars of the master's sound left of 「マスター」, and with them off (the mock is in the same file).
     "spectrum": None,
     "spectrumOff": None,
     # The bars at bars 10 and 100 (the position readout grows by one and two characters).
     "spectrumBar10": None,
     "spectrumBar100": None,
-    # Round 13 P3: 「参考曲」 on while the song plays, and its ▾ (the proposal page is not a board).
+    # P3: 「参考曲」 on while the song plays, and its ▾ (the proposal page is not a board).
     "r13P3": None,
     "r13P3Menu": None,
-    # Round 12 M3: 「仕上げのメーター」 right of the master strip; with 「モノで聞く」 on; stopped with nothing heard (the mock is in the same file).
+    # M3: 「仕上げのメーター」 right of the master strip; with 「モノで聞く」 on; stopped with nothing heard (the mock is in the same file).
     "finishMeters": None,
     "finishMetersMono": None,
     "finishMetersSilent": None,
-    # Round 12 M6: the parameters of the gate, the de-esser and the saturation (no mock).
+    # M6: the parameters of the gate, the de-esser and the saturation (no mock).
     "paramsGate": None,
     "paramsDeEsser": None,
     "paramsSaturation": None,
-    # Round 14 M3: the parameters of the multiband compressor and the dynamic EQ (no mock).
+    # M3: the parameters of the multiband compressor and the dynamic EQ (no mock).
     "paramsMultiband": None,
     "paramsDynamicEq": None,
-    # Round 13 P2: 「何の音で下げるか」 at the head of a compressor's parameters, and its list (no mock).
+    # P2: 「何の音で下げるか」 at the head of a compressor's parameters, and its list (no mock).
     "r13P2": None,
     "r13P2Menu": None,
-    # Round 13 P1: folders in the arrange (one open, one folded with its clips thin) and their bus strips in the mixer (no mock).
+    # P1: folders in the arrange (one open, one folded with its clips thin) and their bus strips in the mixer (no mock).
     "r13P1": None,
     "r13P1Mixer": None,
-    # Round 14 M1: returns C and D, sends before the fader, 「出し先」 of tracks and folders, and its list open (no mock).
+    # M1: returns C and D, sends before the fader, 「出し先」 of tracks and folders, and its list open (no mock).
     "r14M1Mixer": None,
     "r14M1OutMenu": None,
-    # Round 12 E3: the knobs of a built-in sound, and of a drum kit with two rows disabled (no mock).
+    # E3: the knobs of a built-in sound, and of a drum kit with two rows disabled (no mock).
     "paramsSoundKnobs": None,
     "paramsSoundDrums": None,
-    # Round 12, the owner's answers (no mock): three mute sets, as many as a song holds, and the history rows of mute
+    # The owner's answers (no mock): three mute sets, as many as a song holds, and the history rows of mute
     # sets and of a batch of the AI link.
     "mixerMuteSets": None,
     "mixerMuteSetsFull": None,
-    # Round 13 P5 (no mock): three keyboard knobs, 「つまみ：3 つ ▾」 and its list, the right-click of a fader, waiting for a knob, a knob tied.
+    # P5 (no mock): three keyboard knobs, 「つまみ：3 つ ▾」 and its list, the right-click of a fader, waiting for a knob, a knob tied.
     "r13P5": None,
     "r13P5List": None,
     "r13P5Menu": None,
@@ -459,49 +459,49 @@ BOARDS = {
     "menuTrackMuteSets": None,
     "menuTrackMuteSetsSaving": None,
     "historyMuteSets": None,
-    # Round 13 V1: the lyrics lane and the strip under the input meter while playing; a line's text box; 「歌詞を貼る…」.
+    # V1: the lyrics lane and the strip under the input meter while playing; a line's text box; 「歌詞を貼る…」.
     "r13V1": None,
     "r13V1Edit": None,
     "r13V1Paste": None,
-    # Round 13 V3: 「声の音 ▾」 and 「強さ」 on the vocal tracks of the mixer, and the list opened.
+    # V3: 「声の音 ▾」 and 「強さ」 on the vocal tracks of the mixer, and the list opened.
     "r13V3": None,
     "r13V3Menu": None,
-    # Round 14 E7: the 「コード」 lane with the piano roll lighting the chord's rows; the chord box of a chord; the scale list of a key change.
+    # E7: the 「コード」 lane with the piano roll lighting the chord's rows; the chord box of a chord; the scale list of a key change.
     "r14E7": None,
     "r14E7Roll": None,
     "r14E7Picker": None,
     "r14E7Key": None,
-    # Round 14 K1: the section lane; 「並べかえの試し聞き」 opened and while it plays; a box that waits for the end of the bar.
+    # K1: the section lane; 「並べかえの試し聞き」 opened and while it plays; a box that waits for the end of the bar.
     "r14K1": None,
     "r14K1Order": None,
     "r14K1Heard": None,
     "r14K1Jump": None,
-    # Round 14 M12: the clash map of 「2 ベース」, while measured, after the song changed, and a cell's menu.
+    # M12: the clash map of 「2 ベース」, while measured, after the song changed, and a cell's menu.
     "r14M12": None,
     "r14M12Measuring": None,
     "r14M12Stale": None,
     "r14M12Menu": None,
-    # Round 14 N7: 「AI の手伝いの記録」 open, and the marks of the piano roll once its switch is on and the box closed (no mock).
+    # N7: 「AI の手伝いの記録」 open, and the marks of the piano roll once its switch is on and the box closed (no mock).
     "r14N7": None,
     "r14N7Marks": None,
-    # Round 14 E4: a sound of the song's audio on every key and in slices (its panel, the drum rows), the shelf's 「この曲の音色」,
+    # E4: a sound of the song's audio on every key and in slices (its panel, the drum rows), the shelf's 「この曲の音色」,
     # and 「音色にする ▸」 of a vocal clip's right-click menu.
     "r14E4Keys": None,
     "r14E4Slices": None,
     "r14E4Shelf": None,
     "r14E4Menu": None,
-    # Round 14 F3: 「雛形から新しい曲 ▸」 of 「ファイル」, 「残した並びを入れる ▸」 of an insert slot, the name box of 「エフェクトの並びを残す…」.
+    # F3: 「雛形から新しい曲 ▸」 of 「ファイル」, 「残した並びを入れる ▸」 of an insert slot, the name box of 「エフェクトの並びを残す…」.
     "r14F3Menu": None,
     "r14F3Chain": None,
     "r14F3Name": None,
-    # Round 14 F5: the history band while 「型にする」 is on (two rows picked, the rows that cannot be), and 「型を行う ▸」 of 「編集」.
+    # F5: the history band while 「型にする」 is on (two rows picked, the rows that cannot be), and 「型を行う ▸」 of 「編集」.
     "r14F5Pick": None,
     "r14F5Menu": None,
-    # Round 14 AI4: the status line after 「AI に見せる」, 「編集」 with its two rows, and the note box.
+    # AI4: the status line after 「AI に見せる」, 「編集」 with its two rows, and the note box.
     "r14AI4": None,
     "r14AI4Menu": None,
     "r14AI4Box": None,
-    # Round 14 X2: an outside device's settings in the parameters panel (and pulled out), the shelf's 「外の機械」, and
+    # X2: an outside device's settings in the parameters panel (and pulled out), the shelf's 「外の機械」, and
     # 「MIDI クロックを送る」 of the advanced settings.
     "r14X2": None,
     "r14X2Missing": None,
@@ -509,7 +509,7 @@ BOARDS = {
     "r14X2Clock": None,
 }
 # Double-clicks the Vel cell of a row of the note list and types into the field (R3-Lanes: "96|" and "200").
-# Round 14 F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
+# F1: Ctrl Shift P opens the command palette; then %s is typed in its box.
 PALETTE = """
 document.dispatchEvent(new KeyboardEvent("keydown", { key: "P", code: "KeyP", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 300));
@@ -525,7 +525,7 @@ input.value = "%s";
 input.dispatchEvent(new Event("input", { bubbles: true }));
 """
 
-# Round 14 F2: presses the key button of the operation %s in the key list, then the key %s (code %s) on it.
+# F2: presses the key button of the operation %s in the key list, then the key %s (code %s) on it.
 PRESS_KEY_ON = """
 await new Promise((r) => setTimeout(r, 100));
 const key = document.querySelector('[data-test="keylist-key"][data-id="%s"]');
@@ -619,7 +619,7 @@ await new Promise((r) => setTimeout(r, 800));
 """
 
 
-# Round 13 P11: right-clicks the first insert slot of 「5 Surge XT」 and presses 「設定ごとお気に入りに…」 (the small window opens there).
+# P11: right-clicks the first insert slot of 「5 Surge XT」 and presses 「設定ごとお気に入りに…」 (the small window opens there).
 KEEP_FAVORITE = """
 const slot = document.querySelectorAll('[data-test="mixer-strip"]')[4].querySelector('[data-test="mixer-insert"][data-slot="0"]');
 const r = slot.getBoundingClientRect();
@@ -630,14 +630,14 @@ await new Promise((r) => setTimeout(r, 300));
 """
 
 
-# Round 14 F3: right-clicks the first insert slot of the first track strip.
+# F3: right-clicks the first insert slot of the first track strip.
 CONTEXT_FIRST_INSERT = """
 const slot = document.querySelectorAll('[data-test="mixer-strip"]')[0].querySelector('[data-test="mixer-insert"][data-slot="0"]');
 const r = slot.getBoundingClientRect();
 slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 8, clientY: r.top + 8 }));
 await new Promise((r) => setTimeout(r, 100));
 """
-# Round 14 F3: presses 「エフェクトの並びを残す…」 of the first insert slot of the second track strip (its compressor).
+# F3: presses 「エフェクトの並びを残す…」 of the first insert slot of the second track strip (its compressor).
 KEEP_CHAIN = """
 const slot = document.querySelectorAll('[data-test="mixer-strip"]')[1].querySelector('[data-test="mixer-insert"][data-slot="0"]');
 const r = slot.getBoundingClientRect();
@@ -674,7 +674,7 @@ const r = label.getBoundingClientRect();
 document.querySelector(".lanes").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 4, clientY: r.top + 4 }));
 """
 
-# Round 13 V5: presses 「歌 テイク 1」 in the arrange (the clip and its track are chosen), then E (the piano roll opens on its voice).
+# V5: presses 「歌 テイク 1」 in the arrange (the clip and its track are chosen), then E (the piano roll opens on its voice).
 PRESS_VOCAL_CLIP = """
 const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("歌 テイク 1"));
 const r = label.getBoundingClientRect();
@@ -688,7 +688,7 @@ document.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE", bu
 await new Promise((r) => setTimeout(r, 500));
 """
 
-# Round 14 R4: presses the blob of the scene r14R4 whose head was moved (the fourth of the voice), so it is chosen.
+# R4: presses the blob of the scene r14R4 whose head was moved (the fourth of the voice), so it is chosen.
 PRESS_BLOB = """
 const area = document.querySelector(".notes > .area");
 const r = area.getBoundingClientRect();
@@ -698,7 +698,7 @@ for (const type of ["pointerdown", "pointerup"]) {
 await new Promise((r) => setTimeout(r, 300));
 """
 
-# Round 14 R8: presses the white frame of the scene r14R8 at C5 (a note only take 4 has), so it is picked; then the given lines.
+# R8: presses the white frame of the scene r14R8 at C5 (a note only take 4 has), so it is picked; then the given lines.
 PRESS_COMING = """
 const area = document.querySelector(".notes > .area");
 const r = area.getBoundingClientRect();
@@ -770,8 +770,8 @@ await new Promise((r) => setTimeout(r, 300));
 """
 
 
-# Round 13 P5: right-clicks the fader of the third strip.
-# Presses the clash map's low band under the start of the clip 「ベース サビ」 (round 14 M12).
+# P5: right-clicks the fader of the third strip.
+# Presses the clash map's low band under the start of the clip 「ベース サビ」 (M12).
 PRESS_CLASH_CELL = """
 const label = [...document.querySelectorAll(".labels > .clip-label")].find((l) => l.textContent.includes("ベース サビ"));
 const strip = document.querySelector('[data-test="clash-strip"]').getBoundingClientRect();
@@ -787,7 +787,7 @@ await new Promise((r) => setTimeout(r, 100));
 """
 
 
-# Right-clicks the marker of that name in the scene sections (round 12 A2), then runs what follows: nothing (the menu
+# Right-clicks the marker of that name in the scene sections (A2), then runs what follows: nothing (the menu
 # stays open) or a press on a row. MARKER_ROW is the row with that text, for a "mouse:" step (a disabled row shows
 # its reason under the pointer).
 CONTEXT_MARKER = """
@@ -809,7 +809,7 @@ await new Promise((r) => setTimeout(r, 300));
 """
 
 
-# Opens 「編集」 and presses 「曲の終わりにフェードアウトをつける…」 (round 12 M5), then runs what follows: nothing (the box
+# Opens 「編集」 and presses 「曲の終わりにフェードアウトをつける…」 (M5), then runs what follows: nothing (the box
 # stays open), or what is typed into it and Enter.
 FADE_BOX = """
 document.querySelector('[data-menu="1"]').click();
@@ -831,9 +831,9 @@ await new Promise((r) => setTimeout(r, 400));
 """
 
 
-# Round 13 V1: double-clicks the line 「ほら いま」 and types into its box; right-clicks the lane right of the last line, presses
+# V1: double-clicks the line 「ほら いま」 and types into its box; right-clicks the lane right of the last line, presses
 # 「歌詞を貼る…」 and types three lines into the box.
-# Round 14 E7: double-clicks the second chord (or key change) of the 「コード」 lane.
+# E7: double-clicks the second chord (or key change) of the 「コード」 lane.
 OPEN_LANE_ITEM = """
 const item = document.querySelectorAll('[data-test="%s"]')[1];
 item.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -892,7 +892,7 @@ ev("pointermove", r.top + 10);
 ev("pointermove", r.top + 20 - r.height * 2.4);
 """
 
-# Right-clicks the header of track 1 (its menu has 「このトラックを音にする」, round 12 A7).
+# Right-clicks the header of track 1 (its menu has 「このトラックを音にする」, A7).
 CONTEXT_TRACK_HEAD = """
 const head = document.querySelectorAll('[data-test="track-head"]')[0];
 const r = head.getBoundingClientRect();
@@ -998,7 +998,7 @@ const row = document.querySelector('[data-test="history-list"] .row[data-index="
 row.dispatchEvent(new PointerEvent("%s", { bubbles: true, button: 0 }));
 """
 
-# Types a name into the name box of the mute sets (B-97-3).
+# Types a name into the name box of the mute sets.
 TYPE_MUTE_SET = """
 const field = document.querySelector('[data-test="mute-set-name"]');
 field.value = "%s";
@@ -1036,12 +1036,12 @@ def hover_row(label, x):
 # One that starts with "mouse:" is an expression for an element: the real pointer goes to its middle (CSS :hover).
 # Several selectors (a tuple) are clicked one after another.
 CLICKS = {
-    # Round 14 M1: 「出し先」 of the folder 「リズム」 opened (「うわもの」 marked, itself disabled).
+    # M1: 「出し先」 of the folder 「リズム」 opened (「うわもの」 marked, itself disabled).
     "r14M1OutMenu": ("r14M1Mixer", '[data-strip="folder-901"] [data-test="mixer-out"]'),
     "songMenu": ("saved", '[data-test="transport-song"]'),
     "countInMenu": ("empty", '[data-test="transport-count-in"]'),
     "arrangeZoomIn": ("loop", '[aria-label="横に拡大"]'),
-    # Two steps in: 1 beat is as wide as the gap between bar numbers, so beat lines show (B-61).
+    # Two steps in: 1 beat is as wide as the gap between bar numbers, so beat lines show.
     "arrangeZoomBeats": ("loop", ('[aria-label="横に拡大"]', '[aria-label="横に拡大"]')),
     "scaleMenu": ("pianoRoll", '[data-test="inspector-scale"]'),
     "noteListTyping": ("pianoRoll", "js:" + TYPE_IN_LIST % (2, "96")),
@@ -1051,13 +1051,13 @@ CLICKS = {
     "ccOtherMenu": ("pianoRollCc", '[data-test="pr-cc-other"]'),
     # Opens 「長さをそろえる」 and 「ベロシティをまとめて変える」 (the rows that change many notes at once).
     "inspectorBulk": ("pianoRoll", ('[data-test="inspector-same-length"]', '[data-test="inspector-velocity-all"]')),
-    # Round 13 W5: 「ノートを加工する」 opened.
+    # W5: 「ノートを加工する」 opened.
     "r13W5": ("r13W5", '[data-test="inspector-shape-notes"]'),
-    # Round 14 E1: the list of 「型」 opened.
+    # E1: the list of 「型」 opened.
     "r14E1Menu": ("r14E1", '[data-test="quantize-groove"]'),
-    # Round 14 O2: the box and the frames on the sustain lane.
+    # O2: the box and the frames on the sustain lane.
     "r14O2Box": ("r14O2", '[data-test="pr-pedal-open"]'),
-    # P6 (round 12): the list of 「進行から並べる ▾」.
+    # P6: the list of 「進行から並べる ▾」.
     "progressionMenu": ("pianoRoll", '[data-test="pr-progression-open"]'),
     # 「CC の一覧」 opened (R5-Lists).
     "ccList": ("pianoRollCc", '[data-test="pr-cc-list"]'),
@@ -1078,19 +1078,19 @@ CLICKS = {
     "compBand": ("compTakes", "js:" + COMP_BAND % ""),
     "compDrag": ("compTakes", "js:" + COMP_BAND % COMP_DRAG),
     "menuTrackBounce": ("muted", "js:" + CONTEXT_TRACK_HEAD),
-    # Round 12 A1: the pointer on the repeat handle, the handle dragged by 2 copies of 3 bars, the box, and its answer.
+    # A1: the pointer on the repeat handle, the handle dragged by 2 copies of 3 bars, the box, and its answer.
     "arrangeRepeatHover": ("arrangeTrimmed", repeat_handle(0)),
     "arrangeRepeatDrag": ("arrangeTrimmed", repeat_handle(384)),
     "arrangeRepeatBox": ("arrangeTrimmed", "js:" + REPEAT_BOX % ""),
     "arrangeRepeated": ("arrangeTrimmed", "js:" + REPEAT_BOX % PRESS_ENTER_IN_REPEAT_BOX),
-    # Round 12 A2: the menu of a marker whose section can be used, of one off the bars and of the last one (the
+    # A2: the menu of a marker whose section can be used, of one off the bars and of the last one (the
     # pointer on a disabled row), the box of 「この前に空きを入れる…」, and what the fake answers to the three rows.
-    # Round 12 M5: 「編集」 with the row of the fade-out, its box on the ruler at the song's end, the fade the fake puts
+    # M5: 「編集」 with the row of the fade-out, its box on the ruler at the song's end, the fade the fake puts
     # on the master (4 bars), and a longer one typed over it (99 goes to 16, and the status line says so).
     "menuEditFade": ("muted", '[data-menu="1"]'),
     "fadeOutBox": ("muted", "js:" + FADE_BOX % ""),
     "fadeOutAdded": ("muted", "js:" + FADE_BOX % (ENTER_IN_FADE_BOX % "")),
-    # B-97-3, B-97-5 (the owner's answers): 「ミュートのセット ▾」 at the head of the mixer band opened, its 「名前を変える ▸」,
+    # The owner's answers: 「ミュートのセット ▾」 at the head of the mixer band opened, its 「名前を変える ▸」,
     # the name box of 「いまのミュートを残す…」 with a new name and with a name taken (written over), the rename box with
     # the name of another set (refused), the list of a song with 64 sets with the pointer on the disabled save row, and
     # 「トラック ▸ ミュートのセット ▸」 of the menu bar.
@@ -1120,7 +1120,7 @@ CLICKS = {
     "pianoRollNoNotesScrolled": ("pianoRollNoNotes", "js:" + WHEEL_ROLL % 160),
     # F4-ShelfSample: the ▶ of the grand piano pressed.
     "shelfSample": ("shelfNewTrack", '[data-row="grandPiano"] [data-test="shelf-sample"]'),
-    # P4 (round 12): 「パターン ▾」 of the piano roll opened on a drum track; on 「1 ピアノ」 it is 「使えない」 (the pointer on it
+    # P4: 「パターン ▾」 of the piano roll opened on a drum track; on 「1 ピアノ」 it is 「使えない」 (the pointer on it
     # shows the tip).
     "patternMenu": ("patternMenu", '[data-test="pr-pattern-open"]'),
     "r13P5List": ("r13P5", '[data-test="knob-ties"]'),
@@ -1157,7 +1157,7 @@ CLICKS = {
     # Help ▸ the key list, and the same with 「ループ」 typed in its filter box.
     "keyList": ("tracks6", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]')),
     "keyListFiltered": ("tracks6", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]', "js:" + TYPE_KEY_FILTER % "ループ")),
-    # Round 14 F2: the key list with keys set; a row waiting for its key; a key in use refused; 「そのほかの操作」.
+    # F2: the key list with keys set; a row waiting for its key; a key in use refused; 「そのほかの操作」.
     "r14Keys": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]')),
     "r14KeysWaiting": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]',
                                          "js:" + TYPE_KEY_FILTER % "帯", '[data-test="keylist-key"][data-id="menu.history"]')),
@@ -1166,7 +1166,7 @@ CLICKS = {
     "r14KeysOthers": ("r14Shortcuts", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="0"]', "js:" + TYPE_KEY_FILTER % "そのほか")),
     "r14Palette": ("tracks6", "js:" + PALETTE % ""),
     "r14PaletteTyped": ("tracks6", "js:" + PALETTE % "べー"),
-    # 「meloet について」 with the line of a newer version (round 12, D1).
+    # 「meloet について」 with the line of a newer version (D1).
     "aboutNewVersion": ("newVersion", ('[data-menu="6"]', '[data-test="menubar-list"] [data-row="3"]')),
     "settingsAdv": ("settings", '[data-test="settings-advanced"]'),
     "settingsMoved": ("settings", drag_dialog('[data-test="settings-dialog"]', -200, -40)),
@@ -1214,12 +1214,12 @@ CLICKS = {
     "r13P11": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + KEEP_FAVORITE)),
     "r13P11CategoryMenu": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + CATEGORY_MENU)),
     "r13P11CategoryName": ("r13P11", ('[data-test="shelf-favorites"]', "js:" + CATEGORY_NAME)),
-    # P2 (round 12): 「ほかのトラックも見る」 on, then its list of tracks (the label shows at 1920x1080 100 %). Folded: where the label does not fit
+    # P2: 「ほかのトラックも見る」 on, then its list of tracks (the label shows at 1920x1080 100 %). Folded: where the label does not fit
     # (1280x800), only the ▾ is left and the switch is the first row of its list.
     "pianoRollGhost": ("pianoRollGhost", '[data-test="pr-ghost"]'),
     "pianoRollGhostMenu": ("pianoRollGhost", ('[data-test="pr-ghost"]', '[data-test="pr-ghost-menu"]')),
     "pianoRollGhostFolded": ("pianoRollGhost", ('[data-test="pr-ghost-menu"]', '[data-test="pr-ghost-tracks"] [data-row="0"]')),
-    # E1 (round 12): 表示 opened, with 「鳴っている音を光らせる」 checked at its end.
+    # E1: 表示 opened, with 「鳴っている音を光らせる」 checked at its end.
     "pianoRollGlowMenu": ("pianoRollGlow", '[data-menu="2"]'),
     # The row under the pointer highlighted (user): over the note area on E4, on the clap row of the drums, and the
     # real pointer on 「D」 of the key column. Every row has its letter at the row height of 12; at 8 only the C rows do.
@@ -1228,7 +1228,7 @@ CLICKS = {
     "pianoRollKeyHover": ("pianoRoll", 'mouse:document.querySelector(\'.key-name[data-key="62"]\')'),
     "pianoRollRows8": ("pianoRoll", '[data-test="pr-row-zoom-out"]'),
     "r13V3Menu": ("r13V3", '[data-test="mixer-voice-button"]'),
-    # Round 14 X3: the shelf's 「素材」 with no folder yet.
+    # X3: the shelf's 「素材」 with no folder yet.
     "shelfMaterialsEmpty": ("shelfMaterialsEmpty", '[data-test="shelf-materials"]'),
     "r14E4Menu": ("r14E4Clip", ("js:" + CONTEXT_AUDIO_CLIP, MARKER_ROW % "音色にする")),
     "r14E4Shelf": ("r14E4Shelf", "js:" + FOLD_SHELF % '["pianoKeys", "guitar", "bass", "drums", "padStrings", "wind", "synth"]'),
@@ -1293,7 +1293,7 @@ ONLY = {
     "missingPack": [(1280, 800, 100)],
     "missingSf2": [(1280, 800, 100)],
     "missingPlugin": [(1280, 800, 100)],
-    # Round 14: 1024 tracks take long to open in a headless Chrome; one size is enough.
+    # 1024 tracks take long to open in a headless Chrome; one size is enough.
     "tooManyTracks": [(1280, 800, 100)],
     "manyTracks64": [(1280, 800, 100)],
     "manyTracks128": [(1280, 800, 100)],

@@ -84,5 +84,5 @@ The full list of tools (latency, long recording, screenshots, mocks, plugins, ex
 - [`docs/design/mock/`](../design/mock/): the screen mocks. When a mock and the spec do not agree, the spec is right.
 - [`install-check.md`](install-check.md): the steps to test the deb on a real PC.
 - [`apt-repo.md`](apt-repo.md): the apt repository (the signing key, `scripts/make-apt-repo.sh`, GitHub Pages, and what a user writes).
-- [`ai-tools.md`](ai-tools.md): the MCP tools of the AI link, with the arguments and answers of those added or changed in round 11.
+- [`ai-tools.md`](ai-tools.md): the MCP tools of the AI link, with their arguments and answers.
 - [`docs/user/README.ja.md`](../user/README.ja.md): the detailed guide for users (Japanese).

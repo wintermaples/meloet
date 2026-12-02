@@ -24,9 +24,9 @@ Rust -> JS depends on where in the frame the keys come. Keys at an exact even st
 about one place (marked in the summary); a real player's come anywhere.
 
 Callback -> DAC is what meloet read from the output for each key. When it is exactly one buffer
-(one quantum), the summary marks it: in round 7 two runs read one quantum for every key where the
+(one quantum), the summary marks it: some runs read one quantum for every key where the
 others read two, and whether the sound
-was early or only the number was is not known yet.
+was early or only the number was is not known.
 """
 import argparse, bisect, json, math, os, sys, time
 

@@ -4,7 +4,7 @@
 usage: python3 -I tools/measure/long_record_summary.py DIR
 
 Reads DIR/watch.json, DIR/vkeys.json and DIR/playback.wav and prints Markdown.
-Bounds (homework 3 of round 2): WebKitWebProcess under 600 MB for the whole run, and no second
+Bounds: WebKitWebProcess under 600 MB for the whole run, and no second
 with a new xrun that is also a second with GC work.
 """
 import array, json, math, os, sys, wave

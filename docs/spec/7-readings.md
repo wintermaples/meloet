@@ -2,11 +2,11 @@
 
 This chapter is about the places where chapters 1–6 say nothing, and the places where their text can be read in more than one way. In each place the developers decided, and the screen works that way now. This chapter is part of the spec, the same as chapters 1–6. When it does not agree with chapters 1–6, chapters 1–6 are right (when you find such a place, fix this chapter).
 
-The headings keep their numbers (A-1, A-2, …), because comments in the code point to them by number. Rows that no longer apply were left out.
+The headings keep their numbers (A-1, A-2, …), because comments in the code point to them by number. Rows that do not apply are left out.
 
 In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock picture; "the owner's decision" was decided by the owner; "the developers' decision" and "the developers' reading" were decided by the developers where the spec and the mocks say nothing or can be read in two ways.
 
-## A-1 Mock fixes (round 1)
+## A-1 Mock fixes
 
 | Where | Decision | Basis |
 |---|---|---|
@@ -36,9 +36,9 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Two or more keyboards | The rule that widens the name field for a name over 8 characters counts the whole 「名前 +N」. Hovering shows all the names joined with 「 ・ 」. 「入口:」 on the status line shows the name of one keyboard only | the developers' decision |
 | Black keys with an even width (the thin keys at 125 %) | They cannot sit on the middle of a line, so the extra 1 dot goes on the right | the developers' decision |
 | A lower band that does not fit even alone | Its lowest height is its toolbar, 32 | the developers' decision |
-| A field of `settings.json` that does not read (another type) | That field takes its default; the other fields are kept, and so is the rest at the next save. A file that is not JSON, or of another version, still gives the defaults | decided by the lead, 2026-11-25, bug sweep CORE-FILES |
+| A field of `settings.json` that does not read (another type) | That field takes its default; the other fields are kept, and so is the rest at the next save. A file that is not JSON, or of another version, still gives the defaults | decided by the lead |
 
-## A-4 Round 2 (recording, transport, arrange)
+## A-4 Recording, transport, arrange
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -54,11 +54,11 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Count-in bars, recorded clip names, first save | — | When the count-in is 「なし」, the button value is 「なし」. A recorded clip gets the track name (「ピアノ」). The first save does not ask: it goes to 「はじめての曲/はじめての曲.meloet」 in the PC's Music folder (「はじめての曲 2」 if that name is already used) | the owner's decision |
 | Loop 「5–9」 | The accent band on the ruler of Main | From the start of bar 5 to the start of bar 9 (the numbers of the bar lines) | the developers' reading of the mock |
 | Behaviour around recording (where play and record start, the last half beat of the count-in, not playing the earlier takes of the track being recorded, a recording with no notes, take switching that goes round, actions not taken during the count-in and recording, and so on) | — | Chapters 10, 12 and 13 of [`docs/architecture.md`](../architecture.md) | the developers' decision |
-| A pedal, bend or other controller move that comes late for an ended loop pass | — | It is the value the pass going on starts with (the head of its take) and makes no point at the tick it came with; with no pass going on yet, the next pass starts from it. A pedal let go late does not leave the next pass with the pedal down | decided by the lead, 2026-11-25 |
-| 「自動で残してある 1 つ前の状態」 after a save with nothing changed | Spec 6 (the song file is broken): 「自動で残してある 1 つ前の状態からなら開けます」 | A save whose file would be the same bytes as the song file there leaves `.prev` as it is, so it stays the state before the last change. The song is still saved and shows as saved. | the owner's decision (user), bug sweep CORE-FILES |
-| A long song name and its folder | — | A name over 200 bytes (66 Japanese characters) is cut to 200 bytes between two characters for the song's folder and file, and the song's name follows, as it does for 「 2」. A song file whose name is already longer still saves: the names of its temporary files and of `.prev` are cut to fit. | decided by the lead, 2026-11-25, bug sweep CORE-FILES |
+| A pedal, bend or other controller move that comes late for an ended loop pass | — | It is the value the pass going on starts with (the head of its take) and makes no point at the tick it came with; with no pass going on yet, the next pass starts from it. A pedal let go late does not leave the next pass with the pedal down | decided by the lead |
+| 「自動で残してある 1 つ前の状態」 after a save with nothing changed | Spec 6 (the song file is broken): 「自動で残してある 1 つ前の状態からなら開けます」 | A save whose file would be the same bytes as the song file there leaves `.prev` as it is, so it stays the state before the last change. The song is still saved and shows as saved. | the owner's decision (user) |
+| A long song name and its folder | — | A name over 200 bytes (66 Japanese characters) is cut to 200 bytes between two characters for the song's folder and file, and the song's name follows, as it does for 「 2」. A song file whose name is already longer still saves: the names of its temporary files and of `.prev` are cut to fit. | decided by the lead |
 
-## A-5 Round 3 (piano roll and clips)
+## A-5 Piano roll and clips
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -70,7 +70,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | − ＋ on the toolbar of the piano roll | Spec 3: − ＋ on the toolbar, no picture | Before the grid (the same order as the heading row of the arrange in R3-Arrange) | mock R3-Arrange |
 | A list that goes outside the window | — | Moved inside the window | the developers' decision |
 
-## A-6 Round 3, part 0 (states of parts)
+## A-6 States of parts
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -78,7 +78,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Pressed and hover of band tabs, vertical headings, open band headings, CC tabs and list rows | The button rules of spec 2 | These parts have no border, so the border is drawn 1px inside. Hover of band tabs and vertical headings is text gray.10 only | the developers' reading |
 | Keyboard focus where the box around cuts the edge | Spec 2: a 1px gray.10 line, 1px outside | For band tabs, vertical headings, panel headings, CC tabs, list rows and − ＋ of the arrange, the outside would be cut, so the line is drawn 1px inside | the developers' reading |
 | Hover of the tempo and time signature numbers | Spec 2: hover = border gray.8 | A 1px border is laid around the digits, so the size and place of the reading do not change (the text is already gray.10) | the developers' reading |
-| Hover of numbers and names that open an input box (`NumberField`, and every number that a double click types: mixer, params panel, track heads, tempo and time signature, note and CC lists, percent sliders, metronome, latency in settings; and the track and marker names) | Spec 2: hover = border gray.8 | Also lays gray.0 at 30 % over the part's own background (`m-typable`), so the place to type stands out. Not while the number cannot be typed | the owner, 2026-11-25 |
+| Hover of numbers and names that open an input box (`NumberField`, and every number that a double click types: mixer, params panel, track heads, tempo and time signature, note and CC lists, percent sliders, metronome, latency in settings; and the track and marker names) | Spec 2: hover = border gray.8 | Also lays gray.0 at 30 % over the part's own background (`m-typable`), so the place to type stands out. Not while the number cannot be typed | the owner |
 | Keys of the strength and swing bars | Spec 4: 「パラメータの中: 値を動かす ・ 細かく動かす ← → ・ Shift ← →」, no amounts | Reached with Tab. ← → move by 10 %, Shift ← → by 1 %. Each press sends once | the parameter form of spec 4 |
 | Hover and moving of the strength and swing bars | Spec 2 parameter row: hover, moving (row background gray.4, left 2px accent) | Hover: a gray.8 border inside the row and the label gray.10. Moving: row background gray.4 and an accent line.mark on the left | spec 2 |
 | Place of the mark of the band that keys go to, in the arrange | Spec 2: for the arrange, its heading row | Only the top edge of the 「アレンジ − ＋ グリッド」 row in the left column. With the shrunk overview, the top edge of the 「アレンジ 全体」 panel. When the piano roll is not open, the mark is always on the arrange | the developers' reading |
@@ -86,7 +86,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Where term tips go | Spec 5: a term that appears for the first time | On a term inside a text, only on that word: 「ノート」 in 「ノートの一覧」 and 「選んだノート」, 「ノート」 in the band tab 「ノート 23」, 「テイク」 on the switch tag, 「CC」 in 「そのほかの CC」, 「アレンジ」 in 「アレンジ 全体」. 「トラック」 on the track name in the track head, 「dB」 on the master and track values, 「MIDI」 on the 「MIDI の入口」 label of the sound settings | the developers' reading |
 | Place of the scale ▾ list | Spec 2: opens just below or above the thing pressed | Just below or above, on the side with more room, as high as fits (the content scrolls), the same as the scale list in the panel on the right | the panel on the right |
 
-## A-7 Round 3, part 1 (piano roll)
+## A-7 Piano roll
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -103,7 +103,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | What is read out of range | — | Velocity: negative numbers and decimals (rounded half up). Position: bar 0 and negative numbers, beat 0 and beats above the top number, ticks of one beat or more. Note names: C10, C-2 and so on. None of these is made 「こわれた」 | the developers' reading |
 | 「かけなおす」 with 「始まりだけ」 after a length was changed by hand | Spec 3 | 「始まりだけ」 moves only the start (from the recorded position); the length is the one the note has now, so a length changed by hand is kept. 「始まりと終わり」 still takes both ends from the recorded note, and 「もとの位置へ戻す」 still puts back the recorded start and length | user |
 
-## A-8 Round 3, part 1 (arrange, transport, input meter)
+## A-8 Arrange, transport, input meter
 
 | Where | Decision | Basis |
 |---|---|---|
@@ -120,9 +120,9 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Input meter with no keyboard | 「ベロシティ」 and 「固定」 are shown. The reading only while fixed is on (the fixed value). No bar. This differs from mock F-Connect1 | the developers' reading (velocity lock can be used with no keyboard) |
 | ↑ ↓ in the field of the fixed value | By 1; with Shift, by 10. It does not go outside 1–127 | the tempo field |
 | Position input box | 10 characters wide. Readable forms: bar[.beat[.tick]]. Spaces around the dots and full-width characters are fine | the developers' decision |
-| 「貼りつけ」 over a track of the other kind | Disabled when the first clip kept (the earliest, the one that goes on the track pasted onto) is of the other kind than that track: keys clips go on keyboard tracks, audio clips on vocal tracks. The same for the right-click on an empty place (the track pressed), on a clip (the track selected once the right-click arrives), Mod V and 「編集 ▸ 貼りつけ」 (the selected track). The core tells the kind (`ArrangeView::clipboard_kind`, protocol 39). The other clips of a group kept from several tracks stay Rust's call. | decided by the lead, 2026-11-25, bug sweep VERIFY-UI |
+| 「貼りつけ」 over a track of the other kind | Disabled when the first clip kept (the earliest, the one that goes on the track pasted onto) is of the other kind than that track: keys clips go on keyboard tracks, audio clips on vocal tracks. The same for the right-click on an empty place (the track pressed), on a clip (the track selected once the right-click arrives), Mod V and 「編集 ▸ 貼りつけ」 (the selected track). The core tells the kind (`ArrangeView::clipboard_kind`, protocol 39). The other clips of a group kept from several tracks stay Rust's call. | decided by the lead |
 
-## A-9 Round 3, part 1 (menu bar and context menus)
+## A-9 Menu bar and context menus
 
 | Where | Decision | Basis |
 |---|---|---|
@@ -134,10 +134,10 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | An on mark in a disabled row | Mark border gray.5, dot inside gray.7 | spec 2 (disabled) |
 | Stacking order | Lists (menu bar, context menu) are above dialogs and below term tips | the lists before |
 | Space | When text is not being typed, both the press and the release of Space are stopped (a button with focus is not pressed) | the table of spec 4 |
-| Esc and Enter on 「くわしい設定」 (the sound settings' second page) | Esc goes back to the first page (as 「◂ 音の設定」); Enter is the bright button 「閉じる」. The first page as before: Esc closes it, Enter is 「これで決まり」. | decided by the owner, 2026-11-25 (bug sweep, later list UI-SHELL #1, #2) |
-| Keys while a dialog is in front | The keys that act on the chosen parts behind the dialog do nothing: one letter (with Shift too), digits, arrows (Alt ← → too), Delete, F2, and Mod A, X, C, V, D, J, R. Still working: Esc and the dialog's Enter, Space (play / stop), Home, F10, and the other Mod keys (new, open, save, save as, export, sound settings, quit, undo, redo, zoom, the screen scale, 「キーで弾く」), which are rows of the menu bar that stays usable. Keys a part inside the dialog takes are its own. | spec 4 says nothing of dialogs; the developers' reading of the lead's rule (bug sweep, later list FIX-fix-ui-keys #1, 2026-11-25) |
+| Esc and Enter on 「くわしい設定」 (the sound settings' second page) | Esc goes back to the first page (as 「◂ 音の設定」); Enter is the bright button 「閉じる」. The first page as before: Esc closes it, Enter is 「これで決まり」. | decided by the owner |
+| Keys while a dialog is in front | The keys that act on the chosen parts behind the dialog do nothing: one letter (with Shift too), digits, arrows (Alt ← → too), Delete, F2, and Mod A, X, C, V, D, J, R. Still working: Esc and the dialog's Enter, Space (play / stop), Home, F10, and the other Mod keys (new, open, save, save as, export, sound settings, quit, undo, redo, zoom, the screen scale, 「キーで弾く」), which are rows of the menu bar that stays usable. Keys a part inside the dialog takes are its own. | spec 4 says nothing of dialogs; the developers' reading of the lead's rule |
 
-## A-10 Version 5 of the design
+## A-10 The song line, piano roll lists and menus
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -154,7 +154,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Inside the list, place of the child | R5-Menus | space.1 above and below inside the list. The child is right next to the parent, with no space.1, and its first row lines up with the parent row | R5-Menus |
 | Width of the scale child list with 「この画面には入りません」 | R5-Menus: width 220, shown on hover | The width of the text is kept from the start, so when some scale does not fit, it is wider than 220 (about 311 at 100 %). The width does not change on hover | the developers' reading |
 
-## A-11 Version 6 of the design (before round 4)
+## A-11 Shelf and record-arm texts
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -165,9 +165,9 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | M, S, ● on returns and the master | The mocks draw them on every strip. The spec gives no meaning | Only M of the returns can be used (it silences that return; saved in the song; one step). S and ● of the returns, and M, S, ● of the master are disabled | the owner's decision |
 | Parameters of EQ, compressor, chorus, limiter | Spec 3 has only reverb and delay | The table in 19-3 of [`docs/architecture.md`](../architecture.md) | the owner's decision |
 | Key of the mid tom in the built-in kits | Spec 3 gives only the piece names. GM has 2 keys for a mid tom, 47 and 48 | 47 (high 50, low 45) | the developers' decision |
-| Name of key 47 in the built-in kits | Spec 3 called it 「ミッドタム」; the GM table of spec 3 calls 47 「ミッドタム 2」 | 「ミッドタム 2」 (B-96-3); the spec's list of the 12 rows was changed with it. The AI link's key names follow (`play/keynames.rs`); English "Mid tom 2" | user |
+| Name of key 47 in the built-in kits | Spec 3 called it 「ミッドタム」; the GM table of spec 3 calls 47 「ミッドタム 2」 | 「ミッドタム 2」; the spec's list of the 12 rows says the same. The AI link's key names follow (`play/keynames.rs`); English "Mid tom 2" | user |
 
-## A-12 Round 4, part 1 (tracks and the shelf)
+## A-12 Tracks and the shelf
 
 | Where | Decision | Basis |
 |---|---|---|
@@ -187,9 +187,9 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Record button during audition | The mock keeps the red ring. Recording cannot be done during audition, so it is disabled | spec 3 (recording cannot be done) |
 | 「ためし弾き ・ （名前）」 in the input meter | Mock F4-ShelfReplace breaks it into 2 lines. It stays 1 line; if it does not fit, 「…」 | spec 1 (it is never removed) |
 | Instrument name in the heading during the audition of a replace | The name of the instrument being tried, in accent (「…」 if it does not fit) | mock F4-ShelfReplace |
-| The selected track when a step takes it away | The track now at its place (the one that was below it), or the last track when there is none, as 「トラックを消す」 does: the undo of 「トラックを足す」 or 「トラックを複製」, a history jump. | decided by the lead, 2026-11-25, bug sweep (later list) |
+| The selected track when a step takes it away | The track now at its place (the one that was below it), or the last track when there is none, as 「トラックを消す」 does: the undo of 「トラックを足す」 or 「トラックを複製」, a history jump. | decided by the lead |
 
-## A-13 Round 4, part 2 (drum piano roll, 「meloet について」)
+## A-13 Drum piano roll, 「meloet について」
 
 | Where | Decision | Basis |
 |---|---|---|
@@ -200,7 +200,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Draw tool for drums | One grid cell. Moving right while held does not change the length | spec 3 |
 | Where there is no clip | If the instrument of the selected track is a drum kit, the drum rows are shown | the developers' reading (drawing makes a clip on that track) |
 | Typing 「音」 for drums | Both piece names and note names are read. The piece name is shown | the developers' reading |
-| Third sentence of the F-Empty hint | 「トラックを増やすには左下の「＋ 鍵盤のトラック」か「＋ 歌のトラック」」 is shown (the button names of spec 3, 93-1). It is not shown during recording and count-in | the hint rules of spec 3; the sentence user (B-96-2) |
+| Third sentence of the F-Empty hint | 「トラックを増やすには左下の「＋ 鍵盤のトラック」か「＋ 歌のトラック」」 is shown (the button names of spec 3, 93-1). It is not shown during recording and count-in | the hint rules of spec 3; the sentence user |
 | Who holds 「meloet について」 | Only the screen (a read-only dialog that touches neither the song nor the sound). Esc comes after menus and before the core's back. While another dialog is open, the menu bar is disabled | the developers' reading |
 | Version | The version in `crates/meloet-app/Cargo.toml`. The mock's 「（例）」 is not shown | spec 3 (counted and put in at build time) |
 | Version on a component row | The full version (1.0.228), because a crate with the same name can be in with 2 versions | the developers' reading |
@@ -211,7 +211,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Each time the second page is entered | The search text, headings and rows go back to the first form (all folded) | the developers' reading, spec 3 |
 | Counting components | Only what goes into the program (`cargo tree -p meloet-app -e normal,no-proc-macro`; for the screen, the npm packages in the vite bundle). The full license texts are made by `npm run build` into `ui/dist/licenses/texts.json` and read when the second page opens (not in the repository). The list and `NOTICE` are in the repository, and `licenses/check.mjs` checks that they are not old | `cargo metadata` alone also brings in about 60 components that are not in the program |
 
-## A-14 Round 4, part 3 (mixer)
+## A-14 Mixer
 
 | Where | Decision | Basis |
 |---|---|---|
@@ -231,14 +231,14 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Digits of parameter values | s: 2 decimals; dB, oct and 「: 1」: 1; ms, Hz and %: 0 (the ms of 「おさえるまで」 has 1, the Hz of 「ゆれの速さ」 has 2). Minus is 「−」; only ranges that also have minus values put 「+」 on plus values | the examples of spec 3, the table in architecture 19-3 |
 | Scale of parameter bars | Hz is always logarithmic. Times are logarithmic only when the range is 50 times or more; other values are straight | the developers' reading (the knob positions in the mock are example pictures) |
 
-## A-15 Version 8 of the design (before round 5)
+## A-15 Built-in sounds from FluidR3
 
 | Where | Decision | Basis |
 |---|---|---|
 | Sources of 「エレキギター」, 「ひずんだギター」 and 「ブラシキット」 | 「エレキギター」 is GM 28 of FluidR3 (Electric Guitar (clean)), 「ひずんだギター」 is GM 31 (Distortion Guitar). The other sounds are the GM sounds of their names. 「ブラシキット」 is preset 40 (Brush) in bank 128 of the drums | the developers' decision (checked by the owner's ears) |
 | Rows of 「ブラシキット」 | The same 12 sounds as 「スタジオキット」 and 「エレクトロキット」 (the pack has only those 12 keys). The piano roll rows are the same | the developers' decision (the built-in kits match) |
 
-## A-16 Round 5, first part and part 0 (sounds, plugins, SF2)
+## A-16 Sounds, plugins, SF2
 
 | Where | Spec or mock | Decision | Basis |
 |---|---|---|---|
@@ -258,7 +258,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | 「ミックスは、はじめ 30 %。」 | F5-ShelfFx (a plugin reverb) | Shown when a reverb or a delay (for plugins, those whose kind is 「リバーブ」 or 「ディレイ」) is put on a track or the master | the developers' reading |
 | Buttons when a plugin stops | Spec 6: 「もう一度読みこむ / 外す」 below the shelf, in the insert slot and on the status line | A box with a red border below the shelf (the form of A-Mixer), and the right-click menu of the insert. The status line has only the text (it can hold only one button) | the developers' reading |
 
-## A-17 Plugin windows, parameters and inserts (round 5, part 3, first pass)
+## A-17 Plugin windows, parameters and inserts
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -288,7 +288,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Text that is not a number, typed in the plugin panel (spec 3, 86-6) | For VST3, it is read only when it is the same as a text that the plugin shows itself (step names, On, Off). Note names for Surge XT (「c4」) are treated as not readable (JUCE plugins answer even to text they cannot read, so meloet cannot tell). | the developers' decision |
 | 「決める」 of a plugin tried on the shelf (spec 3, Y14, Y15) | The one step of 「決める」 holds the plugin as it sounds then: what was changed in its window while it was tried goes into the song with the new track (or the replaced instrument), so the sound, the song, undo and the recovery file agree; redo brings the track back with it. Nothing changed: the song has it "as it starts". If the plugin does not answer (it stopped), the track is made without it, with no text. If another step comes before the plugin answers (a few ms), what was changed becomes a step of its own, 「（プラグイン）の窓で変えた所」, after it. | user; the step after another one is the developers' decision |
 
-## A-18 The params panel and the mixer on the screen (round 5, part 3, second pass)
+## A-18 The params panel and the mixer on the screen
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -316,18 +316,18 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The panel after undo | While the panel shows the same item in the same slot (the slot and `PluginView.key`), the search text, the open groups and the scroll stay, even if the row numbers change. Until the new table comes, the earlier table is shown. If a table with different groups (names and counts) comes, only the folding goes back to the start. | the developers' decision |
 | The font of names in status line texts | The name holes (`{name}`, `{strip}`, `{track}`, `{effect}`, `{plugin}`, `{param}`, `{target}`, `{order}`) use the same font as the text around them. Number, value and key holes stay in the digit font. Older texts (「1 ピアノ へ録音」) follow the same rule. | mock F5-MixerBypass, F-ParamNoWindow, F-ParamFew |
 
-## A-19 Version 9 of the design (before round 6)
+## A-19 Automation texts, typing the tempo, returns and the master
 
 | Where | Rule | Basis |
 |---|---|---|
 | 「1 ピアノ と 4 パッド の音量は、オートメーションで動いています」 (only in mock F6-MixerAuto) | The mock wording (`mock:F6-MixerAuto`). Said once when the mixer opens, only when a volume band is moving some track (not resting). If the summary of bypassed and stopped slots (spec 3, 90) is shown, that comes first and this text is not shown. | the developers' decision |
 | Typing the tempo or time signature in the transport, in a song with changes | It changes the value of the point in effect at the play line (the start of the song if there is none). Inside a ramp, the point at the start of that ramp. The status line says which point was changed. | the developers' decision (spec 3: 92-11 to 92-16 stay) |
-| Automation of returns A and B and the master | No bands (bands are only under tracks). The 「オートメーションに書く」 mark of return and master inserts has the disabled look. Changed in round 12 (M5, A-29): the master has one lane, of its volume; the returns, the master's pan and the master's inserts still have none. | the developers' decision; round 12: the owner's request (user) |
+| Automation of returns A and B and the master | No bands (bands are only under tracks). The 「オートメーションに書く」 mark of return and master inserts has the disabled look. The master has one lane, of its volume (M5, A-29); the returns, the master's pan and the master's inserts have none. | the developers' decision; the master's lane: the owner's request (user) |
 | Removing or replacing an effect that has bands, replacing an instrument that has bands | The parameter bands of that slot (or instrument) go away in the same step (undo brings them back). A replaced effect gets a new `InsertId`, so its bands are not kept even for the same kind. Volume, pan, send and mute bands belong to the track and stay (architecture 21-5). | the developers' decision (spec 3, 92-19) |
 | "The end of the song" for the last marker (spec 3, Y18) | The end of the last clip, rounded up to the start of a bar. If no clip is after the marker, 4 bars from the marker (the same length as turning on the loop when there is no range). | the developers' decision |
 | Choosing a tempo point that is not a ramp, or a time signature flag | 「5 小節目の変更をえらんでいます ・ 120.00」, 「9 小節目の変更をえらんでいます ・ 3/4」 (after the first half of the spec 6 ramp text; `builder`). | the developers' decision |
 
-### The shelf, SF2 and missing things (round 6, part 0-2)
+### The shelf, SF2 and missing things
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -343,7 +343,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Groups inside 「最初から入っているもの」 | They start folded. The groups inside are indented one step, the same as the SF2 families. | mock F5-PluginLoading, the developers' reading |
 | After 「〜」 in the keyboard knob text (「MIDI CC 0\|0 〜 15\|129」) | The last name loses its front part, up to the last space of the first name. | spec 3 (the form) |
 
-## A-20 Tempo and time signature changes, markers (round 6, part 1)
+## A-20 Tempo and time signature changes, markers
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -357,10 +357,10 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Pressing outside the name box | The box closes and the name does not change. | the developers' reading (the comment in the protocol) |
 | 「96.00 ・ 4/4」 on the folded row | The values at the play line. | spec 3 |
 | Horizontal zoom of the arrange | The px of one bar is counted with a bar of the time signature at the start of the song (a 3/4 bar is 3/4 of the width of a 4/4 bar). | positions are straight in ticks |
-| Deleting the last tempo point when the point before it ramps | The ramp of the point before it (of the head when no point is left) is cleared in the same step; undo brings the point and the ramp back. A point added after it later is then not ramped into without the person asking. | decided by the lead, 2026-11-25 |
-| A press on a marker while counting in or recording | Nothing: the marker is not selected and the play line stays, as a click on the ruler then. | decided by the lead, 2026-11-25, bug sweep (later list) |
+| Deleting the last tempo point when the point before it ramps | The ramp of the point before it (of the head when no point is left) is cleared in the same step; undo brings the point and the ramp back. A point added after it later is then not ramped into without the person asking. | decided by the lead |
+| A press on a marker while counting in or recording | Nothing: the marker is not selected and the play line stays, as a click on the ruler then. | decided by the lead |
 
-## A-21 Automation (round 6, part 2)
+## A-21 Automation
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -374,9 +374,9 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The step when moving by hand puts a band to rest | The value and the rest go into one step such as 「音量を変える」 (the rest goes only into the song of that step). If the value does not change, it is 1 step 「オートメーションを休ませる」. | architecture 21-11 |
 | Moving by hand a band with no points | It does not rest (the band moves nothing). It can be written with 「● 書く」. | the developers' reading |
 | Values when a band is deleted | Volume, pan, send, mute and built-in effects stop at the value at the play line. A plugin keeps the value that the band sent last. | the developers' reading |
-| The M of a track head under a mute lane | Shows what the mixer's M shows: while the lane moves, its value at the play line; while it rests or a hand holds it, the mute set by hand. | decided by the lead, 2026-11-25, bug sweep (after CORE-PLAY-B-002) |
+| The M of a track head under a mute lane | Shows what the mixer's M shows: while the lane moves, its value at the play line; while it rests or a hand holds it, the mute set by hand. | decided by the lead |
 
-## A-22 The undo history band (round 6, part 3)
+## A-22 The undo history band
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -386,15 +386,15 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Esc while the band has focus | Folds the history band, even when the shelf is open. | spec 4 (read before the Esc order of spec 3) |
 | When all steps are undone | ↑ chooses step 1. Home has no row to choose. From the band, you cannot go to 「0 手目」. | the developers' reading |
 
-## A-23 Versions 10 and 11 of the design (before round 7)
+## A-23 Band rows, count-in squares and mp3
 
 | Where | Rule | Basis |
 |---|---|---|
 | 「▸ パン」「▸ プラグインのパラメータ」 in the band table of spec 3 and in the Y16 rule | Read as the 20-A row 「＋ 帯を足す ▾」, which is newer. | spec 3 (20-A) |
 | The squares during the count-in | As many as the metronome clicks in one bar (6/8 has 2, 9/8 has 3, 12/8 has 4, 5/8 has 5, 4/4 has 4). The squares light with the clicks; with 2 clicks and 6 squares, some squares would never light. | the developers' decision (spec 3: 94-2 stays) |
-| mp3 in export | Shown since round 12 F2, made with `rusty_mp3` 1.2.2 (Apache-2.0, pure Rust). The owner takes it as it sounds (user) and drops the pink-noise part of the F2 acceptance conditions: at 192 kbps pink noise comes back 14.4 dB (44100 Hz) and 13.4 dB (48000 Hz) below the source, not 20 dB (LAME 3.101 gives 13.7 and 12.8 dB on the same signal); a 1 kHz tone comes back more than 60 dB below. The other conditions (the length, odd signals and cancel) hold. The format lists of F8-ExportCheck, F8-ExportClip and R12-Fit show mp3 as drawn. (Before round 12: never shown, because there was no mp3 encoder that is not LGPL, except one that was very new.) | the owner's decision (C-11), user and user |
+| mp3 in export | Shown (F2), made with `rusty_mp3` 1.2.2 (Apache-2.0, pure Rust). The owner takes it as it sounds (user) and drops the pink-noise part of the F2 acceptance conditions: at 192 kbps pink noise comes back 14.4 dB (44100 Hz) and 13.4 dB (48000 Hz) below the source, not 20 dB (LAME 3.101 gives 13.7 and 12.8 dB on the same signal); a 1 kHz tone comes back more than 60 dB below. The other conditions (the length, odd signals and cancel) hold. The format lists of F8-ExportCheck, F8-ExportClip and R12-Fit show mp3 as drawn. | the owner's decision (C-11), user and user |
 
-## A-24 Version 12 of the design (before round 8)
+## A-24 The owner's choices 35–45 and the sound pack
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -410,12 +410,12 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The bottom end of the clip gain line (spec 3, 39-B) | The range stays −60 to +12 dB (93-4). The line does not go below the −60 place of the fader scale; 「−∞」 is only the name of the bottom of the scale. | the developers' decision |
 | Numbers in "the developers' provisional decisions stay" (spec 3) that also got a text in spec 6 or 41-A (94-27, 36, 44, 46, 51, 53, 75) | The behavior stays; the text is the one in spec 6 or 41-A. | the developers' reading |
 | The slim input meter split into left and right (the spec 3 example, and R12-Meters, have no track name and no monitor) | The current form, with the track name, stays (spec 3 says that the developers' form stays). | the developers' reading |
-| Texts made by the developers in round 7 (`builder`) for questions B-94-19, B-94-81 and B-94-86 | 「測った数 ・ 12.4 ms」 (spec 3, 94-19), the export status line without 「残り 約 …」 while the time left is not known, and 「実時間で書き出しています（3:02）。」 (spec 6, "Exporting", "Exporting in real time") are now in the body. The owner approved them on 2026-11-24; their tags in `ui/src/text/ja.ts` stay `builder`. | the owner's decision (user) |
-| Texts when a recording or a file cannot be written (`msg.vocalsNotRecorded`, `msg.vocalsNotRecordedKeys`, `msg.recordingStoppedDisk`, `msg.recordingStoppedFileFull`, `msg.audioNotCopied`, `builder`) | Spec 6 has no text for these. The files of the vocal tracks cannot be made as a recording starts: 「歌を録れません。作業の場所に書けません。」 (English "Cannot record the vocal. Cannot write to the work place."), said at once, over the recording; a recording with keys goes on with them and says 「歌を録れません。作業の場所に書けません。鍵盤はこのまま録ります。」 ("… The keyboard is still being recorded."), one of vocal tracks alone is stopped. A recording stopped because the disk refused a write: 「ディスクに書けなくなったので、録音を止めました。録れた所までは残しています。」 ("The disk could not be written to, so recording stopped. What was recorded so far is kept."); because a file reached the size a wav file can have: 「音のファイルがいちばん大きい所まで来たので、録音を止めました。録れた所までは残しています。」 ("The audio file reached its largest size, so recording stopped. …"); both said once the take is in. A file that reads and could not be copied into the work place (brought in, or found with 「さがす…」): 「「{file}」を入れられませんでした。作業の場所に書けません。」 ("Could not bring in “{file}”. Cannot write to the work place."). Where the words come from: 「作業の場所に書けません」 `msg.bounceFailedWrite`; 「録音を止めました。録れた所までは残しています。」 `msg.inputLost` (spec 6); 「…ので、録音を止めました」 `msg.recordingStoppedAudioSystem` (spec 6); 「歌」 for what a vocal track records, as `recovery.vocalKept` and `msg.diskTooSlow` (spec 6; the lead's draft said 「声」); 「鍵盤」 as `msg.recordingKeysAndVocal` (spec 6); 「録れ…」 as 「録れた所」; 「ディスク」 as `msg.diskTooSlow`; 「音のファイル」 as `msg.diskTooSlow` and `msg.audioFilesMissing` (spec 6; the lead's draft said 「ファイル」); 「入れる」 as `msg.audioImported` (spec 6). | decided by the lead, 2026-11-25, bug sweep CORE-AUDIO-003, CORE-AUDIO-004, CORE-AUDIO-005 |
-| The question after 「戻さない」 (`SongDialogKind::DeleteRecovery`; `msg.deleteRecoveryFile`, `button.keepRecoveryFile`, `button.deleteRecoveryFile`, `songDialog.deleteRecovery`, `builder`) | Right after 「戻さない」 (which makes its step and its status line text as before), a song dialog asks 「なおすためのファイルも消しますか？ 消すと、meloet が急に止まったあとに、すてた変更は戻りません。」 ("Delete the recovery file too? If you delete it, the changes you dropped will not come back after meloet stops suddenly."), with 「残す」 ("Keep", Esc) and the bright 「消す」 ("Delete", Enter) at the right end. The heading is the song name, as the other song dialogs; the status line names it 「なおすためのファイル」 ("Recovery file", the term of spec 5) and says 「戻さない」's text again once it is answered. 「消す」 removes the file; undo still brings the changes back, and they are written to a new file as any other change. The question is not a step. An undo back to the saved song asks nothing and leaves the file. | decided by the owner (the question), 2026-11-25, bug sweep CORE-STATE (later list); the words and the dialog name by the lead |
-| Files left out when audio files are brought in (`msg.audioSkipped`, `builder`) | Spec 6 has no text for it. When some of the files chosen or let go of over the window do not read and the others are brought in (`StatusMessage::AudioImported` with `skipped` above 0), the text of 「入れました」 is followed by 「{skipped} 個は読めませんでした。」 (English "{skipped} file could not be read." / "{skipped} files could not be read."): 「ドラム.wav を入れました（6 歌 ・ 5. 1. 0000）。2 個は読めませんでした。」. With none left out the text is as it was. | decided by the owner (the person is told how many were left out) and by the lead (the text), 2026-11-25, bug sweep, later list PROTO |
+| Texts made by the developers (`builder`) | 「測った数 ・ 12.4 ms」 (spec 3, 94-19), the export status line without 「残り 約 …」 while the time left is not known, and 「実時間で書き出しています（3:02）。」 (spec 6, "Exporting", "Exporting in real time") are in the body. The owner approved them; their tags in `ui/src/text/ja.ts` stay `builder`. | the owner's decision (user) |
+| Texts when a recording or a file cannot be written (`msg.vocalsNotRecorded`, `msg.vocalsNotRecordedKeys`, `msg.recordingStoppedDisk`, `msg.recordingStoppedFileFull`, `msg.audioNotCopied`, `builder`) | Spec 6 has no text for these. The files of the vocal tracks cannot be made as a recording starts: 「歌を録れません。作業の場所に書けません。」 (English "Cannot record the vocal. Cannot write to the work place."), said at once, over the recording; a recording with keys goes on with them and says 「歌を録れません。作業の場所に書けません。鍵盤はこのまま録ります。」 ("… The keyboard is still being recorded."), one of vocal tracks alone is stopped. A recording stopped because the disk refused a write: 「ディスクに書けなくなったので、録音を止めました。録れた所までは残しています。」 ("The disk could not be written to, so recording stopped. What was recorded so far is kept."); because a file reached the size a wav file can have: 「音のファイルがいちばん大きい所まで来たので、録音を止めました。録れた所までは残しています。」 ("The audio file reached its largest size, so recording stopped. …"); both said once the take is in. A file that reads and could not be copied into the work place (brought in, or found with 「さがす…」): 「「{file}」を入れられませんでした。作業の場所に書けません。」 ("Could not bring in “{file}”. Cannot write to the work place."). Where the words come from: 「作業の場所に書けません」 `msg.bounceFailedWrite`; 「録音を止めました。録れた所までは残しています。」 `msg.inputLost` (spec 6); 「…ので、録音を止めました」 `msg.recordingStoppedAudioSystem` (spec 6); 「歌」 for what a vocal track records, as `recovery.vocalKept` and `msg.diskTooSlow` (spec 6; the lead's draft said 「声」); 「鍵盤」 as `msg.recordingKeysAndVocal` (spec 6); 「録れ…」 as 「録れた所」; 「ディスク」 as `msg.diskTooSlow`; 「音のファイル」 as `msg.diskTooSlow` and `msg.audioFilesMissing` (spec 6; the lead's draft said 「ファイル」); 「入れる」 as `msg.audioImported` (spec 6). | decided by the lead |
+| The question after 「戻さない」 (`SongDialogKind::DeleteRecovery`; `msg.deleteRecoveryFile`, `button.keepRecoveryFile`, `button.deleteRecoveryFile`, `songDialog.deleteRecovery`, `builder`) | Right after 「戻さない」 (which makes its step and its status line text as before), a song dialog asks 「なおすためのファイルも消しますか？ 消すと、meloet が急に止まったあとに、すてた変更は戻りません。」 ("Delete the recovery file too? If you delete it, the changes you dropped will not come back after meloet stops suddenly."), with 「残す」 ("Keep", Esc) and the bright 「消す」 ("Delete", Enter) at the right end. The heading is the song name, as the other song dialogs; the status line names it 「なおすためのファイル」 ("Recovery file", the term of spec 5) and says 「戻さない」's text again once it is answered. 「消す」 removes the file; undo still brings the changes back, and they are written to a new file as any other change. The question is not a step. An undo back to the saved song asks nothing and leaves the file. | decided by the owner (the question); the words and the dialog name by the lead |
+| Files left out when audio files are brought in (`msg.audioSkipped`, `builder`) | Spec 6 has no text for it. When some of the files chosen or let go of over the window do not read and the others are brought in (`StatusMessage::AudioImported` with `skipped` above 0), the text of 「入れました」 is followed by 「{skipped} 個は読めませんでした。」 (English "{skipped} file could not be read." / "{skipped} files could not be read."): 「ドラム.wav を入れました（6 歌 ・ 5. 1. 0000）。2 個は読めませんでした。」. With none left out the text is as it was. | decided by the owner (the person is told how many were left out) and by the lead (the text) |
 
-## A-25 Pasting notes (round 10)
+## A-25 Pasting notes
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -423,7 +423,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Mod V and 「編集 ▸ 貼りつけ」 | Paste what was copied or cut last. If that was notes and the piano roll is open with a clip shown, the notes go into that clip even when the keys point at the arrange. If it was clips, clips are pasted as before. The 「貼りつけ」 of a context menu pastes the kind of the place that was pressed. | the developers' reading |
 | Where Mod V puts notes | At the play line (snapped to the grid) when the play line is inside the shown clip; otherwise at the start of that clip. | the developers' reading |
 
-## A-26 Keyboard buttons and the fader (round 10)
+## A-26 Keyboard buttons and the fader
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -432,10 +432,10 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The fader when it moves on another track before resting | The step of the earlier track is made first. | the developers' reading |
 | Two keyboards with faders | Their fader values are not kept apart; picking up is shared. | the developers' provisional form |
 | Picking up on a track with automation | The fader is compared with the volume set by hand, not with the value the automation plays. | the developers' provisional form |
-| The second and later ports of a device | Every port after the lowest one is a button port, also on a sound card with two MIDI inputs: notes 86–100 there work as buttons, other notes are not used (before round 10 those ports were not read at all). | the developers' reading |
-| A keyboard pulled out while the song plays | Only what the keyboards held is let go: their keys and their pedal on the track the keys sound on, with the bend and the modulation back to rest. The song's own notes keep sounding, on that track and on every other. | the owner's decision, 2026-11-25 |
+| The second and later ports of a device | Every port after the lowest one is a button port, also on a sound card with two MIDI inputs: notes 86–100 there work as buttons, other notes are not used. | the developers' reading |
+| A keyboard pulled out while the song plays | Only what the keyboards held is let go: their keys and their pedal on the track the keys sound on, with the bend and the modulation back to rest. The song's own notes keep sounding, on that track and on every other. | the owner's decision |
 
-## A-27 Details of the round 10 mocks (round 10)
+## A-27 Details of the P10 mocks
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -449,35 +449,35 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | 「AI とつなぐ」 | No status line text and no 「切る」 button: turning it off closes the port and cuts the AI. How to set up the AI app (starting `meloet-mcp`) is told in the user guide, not on this screen. Remembered as a meloet setting, not in the song. | the developers' decision |
 | Chord help on a drum track | The ▾ of the draw tool and the chord table are disabled in the drum piano roll. | the developers' decision |
 | Overdub in loop recording | Every pass that has notes is one undoable step 「録音」, so its notes sound from the next pass on, and undo takes away the last pass. | the developers' decision |
-| Lines of the CC lanes (themes) | The CC lanes use the same line names as the piano roll (bar `color.line.bar`, beat `color.line.beat`, fine `color.line.grid`), one step stronger than the mock R3-Lanes, so lines read the same in every lane and theme. | the developers' decision (the owner chose line-only names, 2026-11-23) |
+| Lines of the CC lanes (themes) | The CC lanes use the same line names as the piano roll (bar `color.line.bar`, beat `color.line.beat`, fine `color.line.grid`), one step stronger than the mock R3-Lanes, so lines read the same in every lane and theme. | the developers' decision (the owner chose line-only names) |
 | Off borders of M / S / ● (themes) | Spec 2 says "normal border gray.6", spec 1's Contrast table puts the M, S, ● toggles on gray.5. The toggles keep gray.5, so accent and rec stay 3:1 against the off border after gray.6 got stronger in the dark themes. | the developers' reading |
 | Lines under track rows (themes) | `color.line.thin`, not `color.line.row`: they were gray.5, and line.row would make them weaker than before. | the developers' decision |
 
-## A-28 The AI link (round 11)
+## A-28 The AI link
 
 | Where | Rule | Basis |
 |---|---|---|
-| Key names of an LV2 plugin (midnam) | Read when the plugin is loaded, when its state is restored, and when the plugin says they changed (the midnam update feature is offered; DrumGizmo names its keys only once its kit is read, after the load). The plugin host tells them to the core unasked; the AI link's `get_key_names` and the drum piano roll read the same kept names. A plugin instrument that names at least one key gets the drum piano roll, its named keys as rows in the order of an SF2 kit's rows (the owner, 2026-11-25). | the owner's decision, 2026-11-25 (architecture 24-16 E) |
+| Key names of an LV2 plugin (midnam) | Read when the plugin is loaded, when its state is restored, and when the plugin says they changed (the midnam update feature is offered; DrumGizmo names its keys only once its kit is read, after the load). The plugin host tells them to the core unasked; the AI link's `get_key_names` and the drum piano roll read the same kept names. A plugin instrument that names at least one key gets the drum piano roll, its named keys as rows in the order of an SF2 kit's rows. | the owner's decision (architecture 24-16 E) |
 | Measuring a muted track with `ignore_mute` | Only the mute button is ignored, for the track measured alone; a moving mute lane is still followed, and the mix keeps the song's mutes. The song does not change. | the developers' decision (architecture 24-16 D) |
 | A recalled mute set and a moving mute lane | When a recall changes the mute of a track that has a moving mute lane, the lane is rested in the same step, as pressing M does; tracks whose mute does not change keep their lane as it is. | the developers' decision (architecture 24-16 F) |
 | Solo in a mute set | A set remembers solo and a recall sets it, but solo is not part of the step (as solo is never a step): undo does not bring the old solo back. | the developers' decision (architecture 24-16 F) |
 | The history row of a whole plugin state put by the AI link (`set_plugin_state`, `set_plugin_state_text`, `load_preset`, the Surge XT tools) | One step with the row 「プラグインの窓」 (`StepKind::PluginWindow`), as a change made in the plugin's window; no new wording. | the developers' decision (architecture 24-16 G); decided by the owner as it is (user) |
 | The history row of several parameters of one plugin set at once by the AI link (`set_params`) | One step with the row of the first parameter (`SetPluginParam`); the model has no step name for "several parameters". | the developers' decision (architecture 24-16 H); decided by the owner as it is (user) |
-| `set_mute` by the AI link while the song plays with 「● 書く」 on and the mute lane armed | Does what the person's mute button does then (a point in the lane, the track's own mute unchanged); the answer says so (`wrote_mute_lane: true`, `muted`) instead of a plain "Done". | the lead's decision (2026-11-25) |
+| `set_mute` by the AI link while the song plays with 「● 書く」 on and the mute lane armed | Does what the person's mute button does then (a point in the lane, the track's own mute unchanged); the answer says so (`wrote_mute_lane: true`, `muted`) instead of a plain "Done". | the lead's decision |
 
-## A-29 Round 12 (the owner's request of 2026-11-23)
+## A-29 Playing, editing, mixing and export tools (the owner's request)
 
-The rules are in spec 3, "Rules added in round 12"; how each is built is architecture chapter 25 (25-4 to 25-35). Below: what the developers decided where the request said nothing, what they changed from it and why, and every text they made up. Wording with the source `builder:<date>` was approved by the owner on 2026-11-24 (the tags in `ui/src/text/ja.ts` stay `builder:<date>`); everything else new is `user` from the request. In "Basis", "the lead" is the developers' lead.
+The rules are in spec 3, "Playing, editing, mixing and export tools"; how each is built is architecture chapter 25 (25-4 to 25-35). Below: what the developers decided where the request said nothing, what they changed from it and why, and every text they made up. Wording with the source `builder` was approved by the owner (the tags in `ui/src/text/ja.ts` stay `builder`); everything else is `user` from the request. In "Basis", "the lead" is the developers' lead.
 
-### How the round was run
+### Rules shared by the features
 
 | Where | Rule | Basis |
 |---|---|---|
-| Protocol versions | The request planned one bump per wave (31, 32, 33, 34). Waves 3 and 4 share 33 (the shapes of both were made in one pass), so the features of the round end at protocol 33; the owner's answers after them made it 34 (A-30). | the developers' decision (the lead, 2026-11-24) |
+| Protocol versions | The request planned one bump per wave (31, 32, 33, 34). Waves 3 and 4 share 33 (the shapes of both were made in one pass), so the features of the round end at protocol 33; the owner's answers after them made it 34 (A-30). | the developers' decision (the lead) |
 | Documents during the round | Each feature helper wrote a notes file (`docs/round12/<ID>.md`) instead of editing the shared documents; one document helper merged them at the end (this table, spec 3, architecture 25, progress, the READMEs). The notes files were then deleted (the history has them). | the developers' decision (the lead) |
-| Measurements | Speed and latency were measured once, after the last merge, on a quiet PC, not per feature (helpers built in parallel and the PC was not quiet). Three results at the edge were accepted by the owner and stay as measured: P2's scrolling (+2.3 ms at p95 over a pass mark of 2 ms; zoom +2.0), M3's whole-window paints with the mixer open and every strip sounding (8 of 91, 1 of 90 before), and the export 0.7 to 1.0 s longer from F1's loudness check. | the developers' decision (the lead, 2026-11-24); the three results accepted by the owner (user) |
-| A new control in a full row (P2, R1; also R2, E2, E7) | A control added in this round never pushes out a part the spec and the mocks already show: it takes only room that is left, and it is the first thing to hide. So at 1280 px wide the label of 「ほかのトラックも見る」 and the button 「さっきのを残す」 are hidden (the feature stays reachable: the ▾ list, Shift R and the menu). Pictures at 1280 × 800 stay as before round 12. | the developers' decision (the lead, 2026-11-24); for P2 and R1 decided by the owner as it is (user) |
-| `ebur128` and FTZ (F1, M3) | Accepted: the crate sets FTZ only inside its own call, on threads that are not the audio thread (the export job, the analysis thread), and restores it; architecture 19-2 has the exception. | the developers' decision (the lead, 2026-11-24) |
+| Measurements | Speed and latency were measured once, after the last merge, on a quiet PC, not per feature (helpers built in parallel and the PC was not quiet). Three results at the edge were accepted by the owner and stay as measured: P2's scrolling (+2.3 ms at p95 over a pass mark of 2 ms; zoom +2.0), M3's whole-window paints with the mixer open and every strip sounding (8 of 91, 1 of 90 before), and the export 0.7 to 1.0 s longer from F1's loudness check. | the developers' decision (the lead); the three results accepted by the owner (user) |
+| A new control in a full row (P2, R1; also R2, E2, E7) | A control added for these features never pushes out a part the spec and the mocks already show: it takes only room that is left, and it is the first thing to hide. So at 1280 px wide the label of 「ほかのトラックも見る」 and the button 「さっきのを残す」 are hidden (the feature stays reachable: the ▾ list, Shift R and the menu). Pictures at 1280 × 800 stay as they were without these controls. | the developers' decision (the lead); for P2 and R1 decided by the owner as it is (user) |
+| `ebur128` and FTZ (F1, M3) | Accepted: the crate sets FTZ only inside its own call, on threads that are not the audio thread (the export job, the analysis thread), and restores it; architecture 19-2 has the exception. | the developers' decision (the lead) |
 | The line for the release skill (D2) | The D2 helper was refused permission to edit `.claude/skills/bump-version/SKILL.md`, so its line was not added. For the owner to add, before step 8: "If the owner asked for the AppImage too (a trial, `docs/development/appimage.md`): `MELOET_DOCKER_SG=1 scripts/build-appimage.sh` makes `target/appimage/meloet_X.Y.Z_amd64.AppImage`. The script changes its name in the docs together with the deb's." (`scripts/bump-version.sh` already changes the AppImage's name.) | the developers' note |
 | Order of the new rows of 「表示」 | E1 and E7 each put their row last; merged, the menu ends 「テーマ ▸」, 「鳴っている音を光らせる」, 「音の動きを見せる」, with no separator. | the developers' decision |
 
@@ -491,7 +491,7 @@ The rules are in spec 3, "Rules added in round 12"; how each is built is archite
 | Q | Listed as 「クオンタイズをかけなおす」 as in the request's picture; the menu row stays 「クオンタイズ」. | the request's picture |
 | The link and the filter box | The link is accent text in the foot, not a button; the filter box is a row of its own under the heading (as About's second page), not in the heading. | the developers' decision |
 | Wording made up (`keyList.*`, `builder`), rows of the key list | 「ひとつ戻る ／ 閉じる」, 「メニューバーへ」, 「次のボタンや欄へ ／ 前へ」, 「トラック ／ クリップの名前を変える」, 「道具：選ぶ ／ 書く ／ 消す」, 「ノートを半音 ／ 1 オクターブ動かす」, 「ノートをグリッド 1 つ動かす」, 「ノートの一覧：欄に打ちこむ ／ 右の欄へ」, 「複製しながら動かす」, 「グリッドに合わせずに動かす」, 「ドラッグをやめて元に戻す」, 「マーカーを足す」, 「次のマーカーへ ／ 前のマーカーへ」, 「マーカーの名前を変える」, 「選んだ点 ／ マーカーを消す」, 「テンポ ／ 拍子の箱で 1 ／ 10 ずつ変える」, 「棚：上 ／ 下の行を選ぶ」, 「棚：選んだ音を入れる」, 「棚：サンプルを鳴らす ／ 止める」, 「棚：お気に入りの印」, 「履歴：上 ／ 下の行を選ぶ」, 「履歴：いまのステップへ」, 「履歴：ここまで戻す」, 「選んだインサートをとばす ／ 戻す」, 「選んだインサートを外す」, 「フェーダー ／ センドを動かす（細かく）」, 「パンを動かす（大きく）」, 「フェーダー ／ パン ／ センドを最初の値に戻す」, 「フェーダー ／ パン ／ センドに値を打ちこむ」, 「パラメータ：上 ／ 下の行を選ぶ」, 「パラメータ：値を動かす（細かく）」, 「パラメータ：値を打ちこむ」, 「パラメータ：さがす箱へ」 (33 rows). Other rows reuse the menu wording. | builder; approved by the owner (user) |
-| Rows added in the bug sweep (`keyList.metronome`, `keyList.closeExported`, `builder`) | Spec 4 lists two key rows the table lacked. 「再生と録音」: 「メトロノーム：音量を動かす ／ テンポを手拍子で」 (English "Metronome: move the volume / tap the tempo"), keys 「← → ／ Space Enter」. 「曲とファイル」: 「「書き出しました」を閉じる」 (English "Close “Exported”"), keys 「Esc ／ Enter」. Where the words come from: 「メトロノーム」 `menu.metronome`; 「音量」 `metronome.volume`; 「…を動かす」 the verb of `keyList.fader`; 「テンポを手拍子で」 `metronome.tapRow` (the owner's wording of that row); the 「名前：…」 form of `keyList.shelfSample`; 「書き出しました」 `exported.title`; 「閉じる」 `button.close` (spec 6) and `keyList.back`; spec 4 itself ("Close 「書き出しました」"). | decided by the lead, 2026-11-25, bug sweep UI-SHELL-008 |
+| Two more rows (`keyList.metronome`, `keyList.closeExported`, `builder`) | Spec 4 lists two key rows the table lacked. 「再生と録音」: 「メトロノーム：音量を動かす ／ テンポを手拍子で」 (English "Metronome: move the volume / tap the tempo"), keys 「← → ／ Space Enter」. 「曲とファイル」: 「「書き出しました」を閉じる」 (English "Close “Exported”"), keys 「Esc ／ Enter」. Where the words come from: 「メトロノーム」 `menu.metronome`; 「音量」 `metronome.volume`; 「…を動かす」 the verb of `keyList.fader`; 「テンポを手拍子で」 `metronome.tapRow` (the owner's wording of that row); the 「名前：…」 form of `keyList.shelfSample`; 「書き出しました」 `exported.title`; 「閉じる」 `button.close` (spec 6) and `keyList.back`; spec 4 itself ("Close 「書き出しました」"). | decided by the lead |
 
 ### A3 Duplicating a track
 
@@ -501,7 +501,7 @@ The rules are in spec 3, "Rules added in round 12"; how each is built is archite
 | ● of a vocal copy | "Not copied" is read as "the source's ● does not carry over"; the copy gets its ● because it is selected (24-C). A source that was armed stays armed, so R records the same input to both. | the developers' reading |
 | Monitor, mute sets | The monitor is not copied (session only). The copy is in no mute set, as any track added later. | the developers' decision |
 | Plugin state | The plugins are asked for their state first and the copy gets it in the same step (the request said to copy the state object); reason: architecture 25-6. A plugin that is loading, failed, stopped or missing: the copy has the song's state. | the developers' decision (changed from the request) |
-| The menu row at 1024 tracks | Usable; core answers on the status line. Every way of adding a track says `TooManyTracks` (B-98-27, user): 「トラックを複製」, 「音のクリップにする」, 「パターンを置く」, the shelf's new track (the row stays auditioned, so a track can be deleted and the row confirmed), 「＋ 歌のトラック」, audio files brought in onto a new track (nothing goes in; over a vocal track they still go in), and the AI link's tracks (the AI gets its refusal and the status line says it too). | user; the details the developers' decision |
+| The menu row at 1024 tracks | Usable; core answers on the status line. Every way of adding a track says `TooManyTracks` (user): 「トラックを複製」, 「音のクリップにする」, 「パターンを置く」, the shelf's new track (the row stays auditioned, so a track can be deleted and the row confirmed), 「＋ 歌のトラック」, audio files brought in onto a new track (nothing goes in; over a vocal track they still go in), and the AI link's tracks (the AI gets its refusal and the status line says it too). | user; the details the developers' decision |
 | Wording | 「トラックは 1024 本までなので、これ以上足せません。」 (`msg.tooManyTracks`, status line). The number was 64 (user: 1024). | builder |
 
 ### A5 Recently opened songs
@@ -526,21 +526,21 @@ The rules are in spec 3, "Rules added in round 12"; how each is built is archite
 
 ### P1 Scale highlight and nine scales
 
-The switch 「色をつける」 and its rows below were taken away on 2026-11-24 (see "Decided on 2026-11-24 (piano roll, top band)" at the end).
+The switch 「色をつける」 and its rows below are gone (see "Piano roll and top band" at the end).
 
 | Where | Rule | Basis |
 |---|---|---|
 | The toolbar toggle | The text says 「色」 (the mock shows 「色をつける」; the text wins); its screen-reader name is 「色をつける」. It sits right after the scale ▾ (the toolbar has no separate 「固定」 button; the lock is the 「スケール固定 …」 button). | the request's text |
 | Drum tracks | No new wording: 「色」 reuses the tip 「ドラムには音階がないので、スケール固定は使えません。」 and the right panel 「使えない」. No tip of its own. | the developers' decision; decided by the owner as it is (user) |
 | The menu bar | 「スケール固定 ▸」 lists the nine kinds but has no 「色をつける」 row (the request names only the toolbar and the right panel). | the request's text; decided by the owner as it is (user) |
-| Pictures | 「色をつける」 is on at first, so every picture with the lock off now shows the rows outside C major in `row.out`; scenes compared with mocks drawn before round 12 (F-PRPlay, F-PRRec, F-PREmpty …) differ there. | the request ("on at first") |
+| Pictures | 「色をつける」 is on at first, so every picture with the lock off now shows the rows outside C major in `row.out`; scenes compared with older mocks (F-PRPlay, F-PRRec, F-PREmpty …) differ there. | the request ("on at first") |
 
 ### P3 Velocity and length tools
 
 | Where | Rule | Basis |
 |---|---|---|
 | First values of 「だんだん」 | 40 and 110 (the request's picture; the text gives none). | the request's picture |
-| Out of range | Put at the nearest end, and the status line says so for every box (`ValueField::Percent`, `Amount`, `Velocity`), as the other number boxes do. A text that does not read (empty too) keeps the box red and the status line says 「…は数字で打ちます。もとの … のままです。」 with the value last used (B-98-22). | user |
+| Out of range | Put at the nearest end, and the status line says so for every box (`ValueField::Percent`, `Amount`, `Velocity`), as the other number boxes do. A text that does not read (empty too) keeps the box red and the status line says 「…は数字で打ちます。もとの … のままです。」 with the value last used. | user |
 | Box values | Kept while the panel is shown (tool settings, not of the selection); not saved. The notices are said also when no note changed, with no step (as 「そろえる」). | the developers' decision |
 | Wording (status line) | 「{count} ノートのベロシティに {percent} % をかけました。」, 「{count} ノートのベロシティを {from} から {to} へだんだん変えました。」, 「{count} ノートのベロシティを ± {amount} でばらつかせました。」, 「{count} ノートを次の音までのばしました。」 | builder |
 
@@ -548,12 +548,12 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 
 | Where | Rule | Basis |
 |---|---|---|
-| Which major the degrees are read in | Minor, harmonic minor and melodic minor in their relative major (+3). **Dorian and Mixolydian in the major scale with the same notes** (Dorian +10, Mixolydian +5): reading them by "minor-like +3 / major-like +0" gave D Dorian a B♭ chord and G Mixolydian chords of D major, outside the scale. Pentatonics and blues through their parent. | the developers' decision (the lead, 2026-11-23, reading 「平行調」) |
+| Which major the degrees are read in | Minor, harmonic minor and melodic minor in their relative major (+3). **Dorian and Mixolydian in the major scale with the same notes** (Dorian +10, Mixolydian +5): reading them by "minor-like +3 / major-like +0" gave D Dorian a B♭ chord and G Mixolydian chords of D major, outside the scale. Pentatonics and blues through their parent. | the developers' decision (the lead, reading 「平行調」) |
 | The clip's first bar | When the clip does not start on a bar line: the first bar whose head is inside the clip (no growth to the front). | the developers' reading |
 | No clip shown | The chords go from the play line's bar onto the play-target track (as the write tool does). | the developers' decision |
 | Chords left out | Not said on the status line (「書けませんでした」 would be wrong when some were written). | the developers' decision |
 | Sounds and names | ▶ plays at C4..B4 (as the chord row), placing is at C3..B3 (the request). Chord names as the chord row's. The chosen row starts at 「王道」 each time. The play line is the position of the last state (not the moving line while playing). | the developers' decision |
-| The rows (builder) | Degrees in the major key (`b` a lowered degree; `M7` major seventh, `7` seventh, `m7` minor seventh, `°` diminished). 「定番」: 「王道」 IV V iii vi, 「カノン」 I V vi iii IV I IV V, 「小室」 vi IV V I, 「循環」 I vi ii V (was I vi IV V; the Japanese 循環コード is 1-6-2-5), 「ポップ」 I V vi IV, 「切ない」 vi V IV V. 「ほかにも」: 「50 年代」 I vi IV V, 「マイナーから」 vi IV I V, 「のぼって着地」 IV V vi I, 「逆循環」 ii V I vi, 「スリーコード」 I IV V IV, 「5 度めぐり」 I IV vii° iii vi ii V I. 「セブンス」: 「王道（セブンス）」 IVM7 V7 iiim7 vim7, 「丸サ」 IVM7 III7 vim7 I7, 「ツー ・ ファイブ ・ ワン」 iim7 V7 IM7 IM7, 「循環（セブンス）」 IM7 vim7 iim7 V7, 「12 小節ブルース」 I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 I7. 「ロック ・ マイナー」: 「ロックの ♭VII」 I bVII IV I, 「♭VI ・ ♭VII ・ I」 I bVI bVII I, 「アンダルシア」 vi V IV III, 「マイナーの 5 度」 vi ii V I. Chord names: 「FM7」, 「E7」, 「Am7」 as the chord shapes of the draw tool. | the developers' decision (user: the developers choose, the owner checks after) |
+| The rows (builder) | Degrees in the major key (`b` a lowered degree; `M7` major seventh, `7` seventh, `m7` minor seventh, `°` diminished). 「定番」: 「王道」 IV V iii vi, 「カノン」 I V vi iii IV I IV V, 「小室」 vi IV V I, 「循環」 I vi ii V (the Japanese 循環コード is 1-6-2-5), 「ポップ」 I V vi IV, 「切ない」 vi V IV V. 「ほかにも」: 「50 年代」 I vi IV V, 「マイナーから」 vi IV I V, 「のぼって着地」 IV V vi I, 「逆循環」 ii V I vi, 「スリーコード」 I IV V IV, 「5 度めぐり」 I IV vii° iii vi ii V I. 「セブンス」: 「王道（セブンス）」 IVM7 V7 iiim7 vim7, 「丸サ」 IVM7 III7 vim7 I7, 「ツー ・ ファイブ ・ ワン」 iim7 V7 IM7 IM7, 「循環（セブンス）」 IM7 vim7 iim7 V7, 「12 小節ブルース」 I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 I7. 「ロック ・ マイナー」: 「ロックの ♭VII」 I bVII IV I, 「♭VI ・ ♭VII ・ I」 I bVI bVII I, 「アンダルシア」 vi V IV III, 「マイナーの 5 度」 vi ii V I. Chord names: 「FM7」, 「E7」, 「Am7」 as the chord shapes of the draw tool. | the developers' decision (user: the developers choose, the owner checks after) |
 | 「コモン・トーン」 (user) | The root: one note from C3 to B3. Above it, all the chord's notes (3 or 4) in close position (less than an octave from lowest to highest), the lowest between G3 and G4 and above the root note. The first chord: the voicing whose lowest note is nearest to C4 (a tie: the lower). Each next chord: the voicing with the least movement, the sum of semitones over the voices paired in order from the bottom (between 3 and 4 notes, the pairing that costs least, each voice used); a tie: the lowest note nearer to C4, then the lower. Notes shared with the chord before stay when the window allows (they cost nothing). The window keeps a long progression from drifting. | the research (Berklee, Tymoczko, tonal.js); the numbers the developers' decision |
 | ▶ with 「コモン・トーン」 | Plays the placed notes, root included. | the developers' decision |
 
@@ -564,7 +564,7 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | "The range the shown take uses" | The frames the clip plays from its start to its end (not the whole take); a cut or trimmed clip is measured and reversed only where it sounds. Normalize measures the file's samples, not what pitch, stretch or fades make of them. | the developers' reading |
 | Silent and limited together | When one normalize has both, the status line says the silent one. | the developers' decision |
 | A take whose tempo changes, on a clip that does not follow | Its backwards take has no tempo (「—」). | the developers' decision |
-| Files that cannot be read or written | The rows are not disabled for a clip whose file is missing (Rust passes it over). A file that cannot be read, or a reverse that cannot be written, leaves that clip as it is and the status line says so (`clipWorkFailed`), before the silent / limited / tempo lines; the other clips of the same press are done. A clip that changed meanwhile is not counted. A reverse also fails (and is counted) for a clip that plays only silence past the file's end, or a decoded file whose rate is not the song's (B-98-29). | user; the details the developers' decision |
+| Files that cannot be read or written | The rows are not disabled for a clip whose file is missing (Rust passes it over). A file that cannot be read, or a reverse that cannot be written, leaves that clip as it is and the status line says so (`clipWorkFailed`), before the silent / limited / tempo lines; the other clips of the same press are done. A clip that changed meanwhile is not counted. A reverse also fails (and is counted) for a clip that plays only silence past the file's end, or a decoded file whose rate is not the song's. | user; the details the developers' decision |
 | mp3, ogg, flac | Reversed into a 32-bit float wav; a wav keeps its own kind of samples. | the developers' decision |
 | With a comp | Both rows are disabled with a reason, and Rust passes such a clip by (see A8). | the developers' decision (A8) |
 | Wording (status line) | 「{count} つのクリップは、いちばん大きい音を −1.0 dB にできませんでした（クリップの音量は −60 〜 +12 dB まで）。」, 「{count} つのクリップは音がないので、そのままにしました。」, 「{count} つのクリップは、もとの音のテンポが途中で変わるので、「曲のテンポについていく」をオフにしました。」 | builder |
@@ -581,7 +581,7 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | Clipping lines with matching | With 「公開先に合わせる」 in force there are no clipping lines (the file is at −1 dBTP or lower); the peak line still shows the peak as it plays. | the developers' decision |
 | `Done`'s numbers | The measured numbers plus the gain, not measured again after a rate conversion (a few tenths of a dB off at another rate). | the developers' decision |
 | Wording | 「ここまでの大きさ {lufs} LUFS ・ トゥルーピーク {peak} dBTP」 (the check while counting), 「合わせると {db} dB 小さくなります」 (the request gives only the louder sentence). | builder |
-| Writing over files that are there already | 「書き出す」 asks first, whatever the way the name came: the usual place and the song's name, a format changed after the place was picked, a file that came after picking, each file of 「トラックごと」, MIDI too. The dialog stays; the question is a `color.rec` line at the end of 「書き出す前のたしかめ」 (under MIDI, alone where that part would be), and the button becomes 「このまま書き出す」, not bright, as for clipping. 「このまま書き出す」 and Enter write over; 「やめる」, Esc and also 「閉じる」 take only the question away; any choice or 「えらぶ…」 takes it away too. One file is named, two or more are counted. The file the PC's save window asked about when it was picked is not asked about again, for the next 「書き出す」 only. When it clips too, the check is seen first (it is there before the press), then the question. | the owner's decision (2026-11-25); the form decided by the lead, 2026-11-25, bug sweep CORE-EXPORT-3; 「閉じる」 and "the next only" the developers' reading |
+| Writing over files that are there already | 「書き出す」 asks first, whatever the way the name came: the usual place and the song's name, a format changed after the place was picked, a file that came after picking, each file of 「トラックごと」, MIDI too. The dialog stays; the question is a `color.rec` line at the end of 「書き出す前のたしかめ」 (under MIDI, alone where that part would be), and the button becomes 「このまま書き出す」, not bright, as for clipping. 「このまま書き出す」 and Enter write over; 「やめる」, Esc and also 「閉じる」 take only the question away; any choice or 「えらぶ…」 takes it away too. One file is named, two or more are counted. The file the PC's save window asked about when it was picked is not asked about again, for the next 「書き出す」 only. When it clips too, the check is seen first (it is there before the press), then the question. | the owner's decision; the form decided by the lead; 「閉じる」 and "the next only" the developers' reading |
 | Wording | 「「{file}」はもうあります。上書きします。」 "“{file}” is already there. It will be replaced."; 「同じ名前のファイルが {count} 個もうあります。上書きします。」 "{count} files with the same names are already there. They will be replaced." Made from 「「{name}」はもうあります」 and 「上書き」. | builder |
 
 ### E9 「書き出しました」
@@ -600,7 +600,7 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | 「止まっているとき」 | The song is not moving: playing also waits, not only the count-in and recording. | the developers' reading; decided by the owner as it is (user) |
 | "At most once a run" | It stays while stopped until 「あとで」 or 「ページをひらく」, or until the song is started after it was shown; it does not come back in that run. | the developers' reading |
 | Once a day | 24 hours since the last look (as the sound pack's catalog look), not the calendar day. | the developers' decision |
-| Turning it off | Hides what was found; an answer that comes while off is kept; on again later in the run shows it again (in 「meloet について」, and in the status line unless it was put away), or looks once if it has not looked yet. With the development hooks nothing is remembered. | the developers' decision; what was found is kept for the run, decided by the lead, 2026-11-25 (bug sweep CORE-STATE, later list) |
+| Turning it off | Hides what was found; an answer that comes while off is kept; on again later in the run shows it again (in 「meloet について」, and in the status line unless it was put away), or looks once if it has not looked yet. With the development hooks nothing is remembered. | the developers' decision; what was found is kept for the run, decided by the lead |
 | Order in the status line | After every notice, before 「鍵盤をさがしています」 and the keyboard / chooser lines (else a person without a keyboard would never see it). | the developers' decision |
 | 「meloet について」 | The line sits under 「バージョン」 in the value column with an empty label, gray.10, no button. | the developers' decision |
 | Wording | 「オン」, 「オフ」 of the settings row (the words of 「AI とつなぐ」). | the developers' decision (user tag, the neighbours' words) |
@@ -614,10 +614,10 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | "Nothing held" | Keys and CC 64 (≥ 64 is down); two bars at the tempo and meter of the play line when the key arrives. | the developers' reading |
 | The head of a phrase | A phrase starts at a key press; controller values before it are written at the head of the take (a pedal pressed before the first chord holds it). Overflow drops whole notes from the old side. | the developers' decision |
 | The clip's end, overdub, unplugging | The bar line at or after the end. 「重ねる」 is read when the button is pressed. Keys held when the keyboard is pulled out end at that moment. | the developers' decision |
-| The button | Lit while something can be kept, `aria-disabled` otherwise, no key shown on it. A click while disabled sends nothing; Shift R always sends (so 「残せる演奏がありません」 can be said). It hides first (see "How the round was run"). | the developers' decision |
+| The button | Lit while something can be kept, `aria-disabled` otherwise, no key shown on it. A click while disabled sends nothing; Shift R always sends (so 「残せる演奏がありません」 can be said). It hides first (see "Rules shared by the features"). | the developers' decision |
 | Not built | The request picture's status line 「さっき弾いた 2 小節ぶん（ノート 14）を残せます」: the text does not ask for it and there is no shape for it. | the request's text |
 | Shift R | No clash (a test that pinned "Shift R does nothing" now checks Shift L). | the developers' check |
-| Keys while the shelf auditions | Not in the phrase (they sound another instrument): a key pressed then closes the phrase and starts none; letting go of a key held from before still goes in. | decided by the lead, 2026-11-25, bug sweep (later list) |
+| Keys while the shelf auditions | Not in the phrase (they sound another instrument): a key pressed then closes the phrase and starts none; letting go of a key held from before still goes in. | decided by the lead |
 
 ### R2 Playing with the PC keyboard
 
@@ -628,7 +628,7 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | The 「音が出ました」 hint | Not put away by the PC keyboard's keys (they are a keyboard). | the developers' reading |
 | Input method | `isComposing` keys and keys whose `key` is `Process` are neither notes nor shortcuts, and their default is left to the input method. | the developers' decision |
 | Notices, time limit, names | A typed key does not put a notice away (a MIDI key does not either); the switch does. Times older than 250 ms are taken as now. Rust sends the PC keyboard with an empty name; the screen names it 「パソコンのキーボード」. | the developers' decision |
-| Where the switch is | Right of the keyboard's name (the request's picture), only in room left over (see "How the round was run"). | the developers' decision; decided by the owner as it is (user) |
+| Where the switch is | Right of the keyboard's name (the request's picture), only in room left over (see "Rules shared by the features"). | the developers' decision; decided by the owner as it is (user) |
 | The menu row | The last row of 「再生」, with Mod K and a check while on. | the developers' decision |
 | Not built from the request's picture | 「Z ／ X で上下 ・ Esc でやめる」 next to the octave, the line under the keys and the picture of the 13 keys (the status line says the same; the text asks only for the switch and the octave). | the request's text |
 | Turned on with no output chosen | The output chooser comes up (it counts as a keyboard); keys do not sound until an output is open. | the developers' reading |
@@ -652,13 +652,13 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | Drum rows | The square lights while its note sounds (the note's own length). | the developers' decision |
 | Mute, count-in, recording, drags | Only the mute button and solo count (a mute lane is not read). Not lit in the count-in. Nothing lights while the clip being recorded is shown; recording on another track lights the shown clip. Not lit while notes are dragged. | the developers' reading |
 | The box and the cap | The lit box is the note area's full height (chapter 7 rule), and the cap is a width (15 % of the window's area over the note area's height) with a two-frame change, in place of the request's "32 notes at most": the cost is set by the width, not by the count. Reasoned, not measured; the cap stays. | the developers' decision; accepted by the owner (user) |
-| The box stays put (after measuring, 2026-11-24) | The canvas box is not as wide as the lit notes: a new one leaves one to two steps of 32 px to their right and stays while they stay inside it, so most changes only draw the canvas again (no layout, no new size, fewer changed rectangles). Not visible. The lit notes and the cap are as above; the count is not narrowed, and the setting stays on at first (measurements, "E1 after the fix"). | the developers' decision |
+| The box stays put (after measuring) | The canvas box is not as wide as the lit notes: a new one leaves one to two steps of 32 px to their right and stays while they stay inside it, so most changes only draw the canvas again (no layout, no new size, fewer changed rectangles). Not visible. The lit notes and the cap are as above; the count is not narrowed, and the setting stays on at first (measurements, "E1 after the fix"). | the developers' decision |
 | The menu row's place | Last in 「表示」 (now followed by E7's row). | the developers' decision |
-| The measuring tool | `tools/measure/webkit-damage.sh` stops gdb only at paints (B-98-33); the old way is `--per-rect`. Without the changed rectangles a whole-window paint is read as one painted rectangle of 500 000 px or more (`--whole-px`; about half of 1280 × 800, a quarter of 1920 × 1080). | user; the size the developers' decision |
+| The measuring tool | `tools/measure/webkit-damage.sh` stops gdb only at paints; `--per-rect` stops at every rectangle. Without the changed rectangles a whole-window paint is read as one painted rectangle of 500 000 px or more (`--whole-px`; about half of 1280 × 800, a quarter of 1920 × 1080). | user; the size the developers' decision |
 
 ### P4 Drum patterns
 
-The patterns moved from the shelf into the piano roll on 2026-11-28 (user).
+The patterns are in the piano roll, not on the shelf (user).
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -711,7 +711,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Gate 「戻る速さ」 | The time to fall 60 dB, at a steady rate in dB (a smaller 「下げる量」 is reached sooner). The 30 ms count from the last frame above the closing level, not only from the opening. Opening is a straight line of the gain in 1 ms. | the developers' reading |
 | De-esser | Built as a moving high shelf, not two bands added back (no bump below; untouched when idle). 「周波数」 is the shelf's middle: a sound at the frequency gets half the cut in dB; the full cut is about an octave and a half above (heard by the owner, good as it is, user). Attack 1 ms and release 50 ms fixed; left and right linked. | the developers' decision |
 | Saturation 「ひずみ」 | The lift of quiet sound in dB, the curve bending around −18 dBFS (heard by the owner, good as it is, user). 「ひずみ」 0 dB is exactly clean. 「明るさ」 20000 Hz is off (fading in between 18 and 20 kHz). 「出る大きさ」 is the last step, after the mix. | the developers' decision |
-| Value texts | dB with one place, Hz and ms with none (the existing rule). The scene `presetsNone` is now a gate whose values are not a preset. | the developers' decision |
+| Value texts | dB with one place, Hz and ms with none (the existing rule). The scene `presetsNone` is a gate whose values are not a preset. | the developers' decision |
 | The AI link | The text of the insert tool's `effect` argument names the nine effects; no new tool. | the developers' decision |
 | Wording (preset names) | 「雑音を消す」, 「余韻を短く切る」, 「サ行をやわらかく」, 「サ行をしっかりおさえる」, 「あたたかく」, 「荒くひずませる」. | builder; approved by the owner (user) |
 
@@ -747,9 +747,9 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Count-in, punch-in | The arpeggio sounds through the count-in on the grid that leads to the start; nothing of it is recorded before the start. Starting a recording while playing: the note sounding then is not in the take. | the developers' decision |
 | Order, shapes | Notes sorted by pitch over all octaves, each once. 「上下」 does not say the top and bottom twice; 「ばらばら」 never says one note twice in a row (a fixed seed that runs on; it is recorded as notes). | the developers' decision |
 | Keys that come and go | The step count runs on; a change is heard from the next step. A short step before a bar line ends at the bar line. A rate change is taken at the next step of the new grid. A 17th key is left out. With hold, a key after all were let go replaces the chord. Octaves out of range are brought into 1..3. | the developers' decision |
-| The mixer strip | A row of its own under the heading on every strip (tracks, returns, master), `size.row` with the gap (32); 「アルペジオ」 fills it only while on and can only turn it off; the name keeps the heading's whole width. At the smallest mixer height (516) the strips scroll by those 32 px; they start at the bottom, and scrolling up shows the headings and 「モノで聞く」. | user (B-98-6, the owner accepted the scroll) |
+| The mixer strip | A row of its own under the heading on every strip (tracks, returns, master), `size.row` with the gap (32); 「アルペジオ」 fills it only while on and can only turn it off; the name keeps the heading's whole width. At the smallest mixer height (516) the strips scroll by those 32 px; they start at the bottom, and scrolling up shows the headings and 「モノで聞く」. | user (the owner accepted the scroll) |
 | The input meter | Takes left-over room before 「キーで弾く」 (it is offered the room first; when it does not fit, 「キーで弾く」, which is narrower, may still fit: at 1280 × 800 at 100 % with the thick meter the arpeggio button needs 89 + 20 px and only 「キーで弾く」 (69 + 20) fits). While counting in or recording the button is shown disabled. | the developers' decision |
-| 「再生 ▸ アルペジオ」 | The way in where the button has no room (1280 × 800 at 125 %): an on / off row after 「キーで弾く」, the same on / off of the same track with the same intent, disabled in the same cases (shared code: `ui/src/components/arpTarget.ts`); no key, so not in the key list. Drum tracks are keys tracks and can have the arpeggio (as the button). English "Arpeggio". | user (B-98-6, the lead's proposal chosen by the owner) |
+| 「再生 ▸ アルペジオ」 | The way in where the button has no room (1280 × 800 at 125 %): an on / off row after 「キーで弾く」, the same on / off of the same track with the same intent, disabled in the same cases (shared code: `ui/src/components/arpTarget.ts`); no key, so not in the key list. Drum tracks are keys tracks and can have the arpeggio (as the button). English "Arpeggio". | user (the lead's proposal chosen by the owner) |
 | Wording | 「アルペジオの設定」 (the screen-reader name of ▾ and of the window). | builder |
 
 ### E3 The knobs of a built-in sound
@@ -759,7 +759,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | 「のび」 of a drum kit | Read as "how long a hit rings": electro kit, the decays × 1/4 to × 4; sampled kits, only shorter below 50 % and no change at 50 % and above (a recording cannot ring longer than it was recorded). Heard by the owner, good as it is. | the developers' reading; decided by the owner as it is (user) |
 | 「立ち上がり」, 「のび」, 「ゆれ」 | 「立ち上がり」 above 50 % adds up to 400 ms, at 0 % one frame; a sound whose own attack is 0 does not change below 50 %. 「のび」 changes the release of voices let go (the piano's release and pedal sounds are not changed). 「ゆれ」 starts at the note's pitch going up, up to 50 cents. | the developers' decision |
 | Typing | "35", "35 %", "35%" are read; a text with no number sends nothing and says nothing. 「音源を入れかえる…」 stays under the four rows. | the developers' decision |
-| The scene `paramsSound` | Left as it was (a grand piano with no knobs, which Rust no longer sends); it still pictures the panel an SF2 preset gets. | the developers' decision |
+| The scene `paramsSound` | Left as it was (a grand piano with no knobs, which Rust does not send); it still pictures the panel an SF2 preset gets. | the developers' decision |
 | Wording | 「{track} ・ 「{knob}」をえらんでいます」 (status line), 「{track} ・ {knob} {from} → {to} %」 (history row). | builder |
 
 ### E7 The picture of the sound
@@ -769,7 +769,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | The FFT | The FFT meloet already had (it allocates only when made), not `realfft`: no new crate. | the request ("use the FFT there is when it allocates only when made") |
 | When it works | No reader, the setting off, or a silent window: no FFT. When the screen hides the bars for lack of room the analysis still runs (core does not know the width; no new shape for it). | the developers' reading; accepted by the owner (user) |
 | A band's level | The power in the band, so a full-scale sine reads 0 dB in its band; narrow low bands read at their middle (a sine there reads −1.8 dB). The fall is in sound time; frames the ring dropped restart the bands from silence. | the developers' decision |
-| Sizes | The gap to 「マスター」 is space.1 (space.2 did not fit at 1280 × 800 100 %); one device pixel of ground at the right of each band (the width: "Decided on 2026-11-24 (piano roll, top band)"); the height is the master's whole box. The bars may show while 「さっきのを残す」 or the song name is hidden, when the room left is enough. | the developers' decision |
+| Sizes | The gap to 「マスター」 is space.1 (space.2 did not fit at 1280 × 800 100 %); one device pixel of ground at the right of each band (the width: "Piano roll and top band"); the height is the master's whole box. The bars may show while 「さっきのを残す」 or the song name is hidden, when the room left is enough. | the developers' decision |
 
 ### M3 Finishing meters
 
@@ -804,7 +804,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Refusals | While the export dialog is open the status line says the dialog is open (so 「書き出しか…」 is not seen then). The AI link's export and measuring are refused while bouncing. A file that comes too late is removed from the work place. | the developers' decision |
 | Progress | A status line message with a button (as 「音を作っています」), not the export's bar; the percent is the range's, 99 until the step. `clip_doc` of the AI link was not widened; `bounce_doc` is its own. | the developers' decision |
 | Wording (status line) | 「{track} に音のクリップを置きました。もとのトラックはミュートしました。」, 「音にするのをやめました。」, 「音にできませんでした。{plugin} が止まりました。」, 「音にできませんでした。作業の場所に書けません。」, 「もとのトラックがなくなったので、できた音はすてました。」, 「書き出しか「音にする」の途中なので、終わってからもう一度ためしてください。」, 「このトラックにはクリップがありません。」, 「音にしているあいだは書き出せません。終わってからひらいてください。」 | builder |
-| Solo | The solo goes with the sound: a soloed keys track gives its solo to the new track in the same step (muted, it would leave nothing heard). Undo gives it back and redo moves it again, when it is still where it was left. The one step that moves a solo (A-28: solo is no step). | decided by the lead, 2026-11-25, bug sweep (later list) |
+| Solo | The solo goes with the sound: a soloed keys track gives its solo to the new track in the same step (muted, it would leave nothing heard). Undo gives it back and redo moves it again, when it is still where it was left. The one step that moves a solo (A-28: solo is no step). | decided by the lead |
 
 ### M5 The master's lane and the fade-out
 
@@ -852,7 +852,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Children's environment | `GTK_THEME` is removed for children (the gtk hook always sets it); `xdg-open` gets the cleaned environment too. | the developers' decision |
 | `--mcp` | Not limited to the AppImage (harmless for the deb). | the developers' decision |
 | A relative song argument | Read from `OWD`; without it a relative path did not open. | the developers' decision |
-| Not done | The LGPL source offer and the patched WebKit library (B-98-2): stopped rather than ship something unclear; nothing is published. | the request ("stop rather than ship something unclear") |
+| Not done | The LGPL source offer and the patched WebKit library: stopped rather than ship something unclear; nothing is published. | the request ("stop rather than ship something unclear") |
 
 ### D4 English wording
 
@@ -865,14 +865,14 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | PC file window titles | "Open", "Choose a folder", "Save as", "Export", "Choose a folder to export to". The window's own GTK words (cancel, open, home …) follow the PC's language, not meloet's setting (with a Japanese PC and English chosen, the title is "Open" and the buttons 「キャンセル」「開く」). | the developers' translation; approved by the owner (user); the GTK words decided by the owner as it is (user) |
 | Joints | 「 ・ 」 → " · ", 「、」 → ", ", two sentences one after the other get a space; 「（…の帯も消えました）」 goes before the first "." as before the first 「。」. | the developers' decision |
 | Numbers | A text whose noun follows a number has a form for 1 and one for any other number (`n(by, one, other)` in en.ts); Japanese is unchanged. | the request |
-| Range mark and brackets | 「1〜127」 → "1–127" and 「6 歌（入口 1）」 → "6 Vocal (In 1)", as en.ts writes them; also the range of a plugin parameter, which the core joins in the language it holds. The form for 1 is also taken for a signed 「−1」 (as for 「+1」). | the developers' decision (bug sweep UI-TEXT-003, UI-TEXT-004, 2026-11-25) |
-| The name of a track turned into audio | 「（元の名前）（音）」 → "(name) (audio)": "Piano (audio)", "Piano (audio) 2" when taken. Songs already saved keep their names. | decided by the lead, 2026-11-25, bug sweep UI-TEXT-006 |
-| Two numbers in one text | Each noun takes its own form: "+1 semitone 0 cents", "+2 semitones +1 cent" (`clipParams.pitchValue`, `msg.pitchDragging`; a pair of pairs in en.ts). Japanese is unchanged. | decided by the lead, 2026-11-25 (bug sweep, later list UI-TEXT #3) |
+| Range mark and brackets | 「1〜127」 → "1–127" and 「6 歌（入口 1）」 → "6 Vocal (In 1)", as en.ts writes them; also the range of a plugin parameter, which the core joins in the language it holds. The form for 1 is also taken for a signed 「−1」 (as for 「+1」). | the developers' decision |
+| The name of a track turned into audio | 「（元の名前）（音）」 → "(name) (audio)": "Piano (audio)", "Piano (audio) 2" when taken. Songs already saved keep their names. | decided by the lead |
+| Two numbers in one text | Each noun takes its own form: "+1 semitone 0 cents", "+2 semitones +1 cent" (`clipParams.pitchValue`, `msg.pitchDragging`; a pair of pairs in en.ts). Japanese is unchanged. | decided by the lead |
 | The English table | All the English of `ui/src/text/en.ts` (1535 texts, 99 step names, 107 terms; for example いいとこ取り "Comping", 音程を寄せる "Pull to scale", さっきのを残す "Keep last", はじめての曲 "My first song", 「止」 "■", the short forms "Instr." and "Sel.") was translated by the developers following `glossary.md`. | the developers' translation; approved by the owner (user) |
 | Who gives way in English (1280 × 800) | The rules of E7 and R2 as they are: the song name in the transport does not fold to 「▾」 in English, so the spectrum (E7) is not shown in most scenes, and the input meter shows the modulation, so the "PC keys" switch (R2) has no room in five scenes (also while on). In Japanese both are shown. | the developers' decision; decided by the owner as it is (user) |
 | Term tips | Looked up by the Japanese word as before; in English a name shown in English (drum names, …) finds its term too. Explanations that said "also called 「ハイカット」" where the English word is that name now leave it out. | the developers' decision |
 | Shortened to fit (a page 853 wide) | 「アレンジ 全体」 "Arrange · all"; 「公開の目安は…」 "Target …"; 「センド B の戻り」 "Send B return"; 「出口 ・ …」 (mixer) "Out · …"; 「もとの位置へ戻す」 (quantize panel) "Put back"; 「新しい版をたしかめる」 "Check for updates"; 「いま … ・ 点 5」 "Now … · 5 pts"; 「録った音の位置」 "Recorded position"; 「次の音までのばす」 "Stretch to next"; 「さがす枠を空にすると…」 "Clear the search to go back to the groups"; the output chooser's help; 「鍵盤を USB でつなぐと…」 "Plug in a USB keyboard and it shows here. Or write with the mouse."; 「音源 202」 (shelf tab) "Instr. 202"; 「選択 80 83」 (velocity band) "Sel. 80 83"; 「止」 (stopped insert) "■". | the developers' decision (the request: reword, do not widen) |
-| Shortened to fit (1280×800 at 100 %) | 「音源 ・ …」 (mixer) "Instr. · …", so some of the sound's name shows on a 108 px strip (as 「音源 ・ サイ…」 does; "Instrument · …" showed none of it) (B-98-35). | user |
+| Shortened to fit (1280×800 at 100 %) | 「音源 ・ …」 (mixer) "Instr. · …", so some of the sound's name shows on a 108 px strip (as 「音源 ・ サイ…」 does; "Instrument · …" shows none of it). | user |
 | shoot_ui.py | `--lang=en` adds `&lang=en`, names the files `-en`, puts no mock beside them, and turns the Japanese words the clicks look for into the English ones (`EN_WORDS`). | the developers' decision |
 
 ### Scales and the smallest window (user)
@@ -882,7 +882,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Scales | 100 % and 125 % only; 150 % is gone. Its key Mod Alt 3 is free and not given to anything else. A settings file that holds 150 (meloet 0.3.x) is read as 125; any other unknown scale as 100. | user |
 | The smallest window | 1024×640 at 100 % and 1280×800 at 125 % (1024×640 times the scale); it was 853×448 times the scale. A scale whose smallest window does not fit the screen cannot be chosen, as before. | user |
 | What must fit | Everything fits in 1280×800 at 100 % and at 125 % (a page of 1024×640), and in the smallest window 1024×640 at 100 %. | user |
-| Rules for narrower or lower pages | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed; the ones still reached at a page of 1024×640 stay (the next table). | user (B-98-38) |
+| Rules for narrower or lower pages | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed; the ones still reached at a page of 1024×640 stay (the next table). | user |
 
 ### Pages that cannot be reached (B-98-38)
 
@@ -899,7 +899,7 @@ Each was checked at a page of 1024×640 (1024×640 at 100 % and 1280×800 at 125
 | The export dialog scrolling inside (spec 3, R11-Fit) | Kept. At a page 640 high the contents are taller than the room with 「くわしく」 open. | the developers' check |
 | The scenes `vocalFit` and `exportFit` and the 853×448 pictures of `tools/design/shoot_ui.py` | Removed. They were made only for a page of 853×448. The same forms in the smallest window are in `vocalTrack`, `vocalRec`, `twoRec`, `exportAdvanced` and the other scenes shot at 1280×800 at 125 %; `audioNormalized` and `bouncing` are shot at 1280×800 at 125 % instead. | the developers' decision |
 
-## A-30 After the features: the owner's answers (2026-11-24)
+## A-30 The owner's answers: mute sets, the batch row and more
 
 How the owner's answers to the open questions are built is architecture 25-37.
 
@@ -932,16 +932,16 @@ How the owner's answers to the open questions are built is architecture 25-37.
 
 | Where | Rule | Basis |
 |---|---|---|
-| The AppImage (B-98-2) | No AppImage is made or published; meloet ships as the deb. | user |
-| The N of 「まとめて変える（N 個）」 (B-98-37) | N is the number of operations that changed the song; a batch with one change keeps that step's own name. | the developers' decision, chosen by the owner (user) |
-| Pages that cannot be reached (B-98-38) | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed, each after a check at 1024×640 (what went and what stays: "Pages that cannot be reached" above). | the lead's proposal, chosen by the owner (user) |
+| The AppImage | No AppImage is made or published; meloet ships as the deb. | user |
+| The N of 「まとめて変える（N 個）」 | N is the number of operations that changed the song; a batch with one change keeps that step's own name. | the developers' decision, chosen by the owner (user) |
+| Pages that cannot be reached | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed, each after a check at 1024×640 (what went and what stays: "Pages that cannot be reached" above). | the lead's proposal, chosen by the owner (user) |
 | The arpeggio on drum tracks | 「再生 ▸ アルペジオ」 and the input meter's button work on drum tracks too (neither the button nor core ever refused them). | decided by the owner as it is (user) |
 
-### Decided on 2026-11-24 (piano roll, top band)
+### Piano roll and top band
 
 | Where | Rule | Basis |
 |---|---|---|
-| Scale colors | The rows outside the scale are `color.row.out` exactly while scale lock is on. The toolbar's 「色」 and the right panel's 「色をつける」 row are gone, on drum tracks too, with their wording (`pr.scaleHighlight`, `inspector.highlight`). The song file and the promise keep `highlight` (no new versions); the screen no longer reads it and sends back the value it got. | user |
+| Scale colors | The rows outside the scale are `color.row.out` exactly while scale lock is on. The toolbar's 「色」 and the right panel's 「色をつける」 row are gone, on drum tracks too, with their wording (`pr.scaleHighlight`, `inspector.highlight`). The song file and the promise keep `highlight` (no new versions); the screen does not read it and sends back the value it got. | user |
 | Rows that cannot be written | No diagonal lines: `color.row.out` alone. `color.row.hatch` and `part.row.hatch` are gone from every theme, and so is the hatch program of the WebGL renderer (nothing else drew hatches). | user |
 | Bar lines | Two screen dots wide (two `line.hair`; the second dot to the right of where the one-dot line was) in the piano roll note area, the drum rows, the CC lanes and the arrange; beat and fine grid lines stay one dot. The velocity lane has no grid lines. The colors are unchanged. A note or drum square that starts on a bar line covers the line's second dot (they start one dot right of the line, as before). The mocks draw every line 1 px. | user |
 | The chord ▾ | The ▾ right of 「書く」 has the on color only while the draw tool is chosen and a chord shape is chosen (the request wrote 「置く」; the tool is 「書く」 on the screen). The chord name stays on 「書く」 with every tool. | user |
@@ -950,7 +950,7 @@ How the owner's answers to the open questions are built is architecture 25-37.
 | The position's width | The position (「小節 . 拍 . ティック」) in the transport keeps at least the width of its text with a 3-digit bar (`min-width` in `ch`; the number font is monospace). A bar of 4 digits, or a beat of 2 digits (a time signature over 9), still widens it. The time beside it is always 「00:00:00.000」 wide (hours of 2 digits), so it needs no reserve. | user (reserve 3 bar digits); the rest the developers' reading |
 | The piano roll's band tab | 「ノート 23」 (Main, F-Empty …) becomes the same track name (the folded band's head): the track of the clip the piano roll shows, else the track of 「弾くと鳴る先」, else nothing. Wording gone: `band.noteCount`. | user; which track is the developers' reading (the same as the toolbar) |
 
-### Decided on 2026-11-25 (piano roll rows)
+### Piano roll rows
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -961,7 +961,7 @@ How the owner's answers to the open questions are built is architecture 25-37.
 | Letters on the key column | Every row carries its letter, black keys with a sharp (C, C#, D, D#, E, F, F#, G, G#, A, A#, B; never a flat). The C rows keep the octave as before (「C3」); the other rows have no number. Drum tracks keep their piece names. Spec 3 (the vertical zoom) was changed to say so. | user |
 | Low rows | Every letter only where a row is at least as tall as the label's text size (`text.s`: 12 at 100 %, 15 at 125 %): at the row heights 12, 16, 20 and 24. At 8 only the C rows, as before. | the developers' decision |
 
-### Decided on 2026-11-24 (themes)
+### Themes
 
 The owner looked at the pictures and approved these forms as built (user): the on button as an accent fill with dark text, the selected note as a gray.10 face with an accent frame, the velocity lane of mintLight, the band tab of the piano roll showing the track name, and the spectrum 72 wide.
 
@@ -976,13 +976,13 @@ The owner chose candidate 「B」 of three for all six themes, renamed pink and 
 | Track colors and rec | Where a track color would look like the accent it takes another hue (track.5 apricot in pinkDark, track.4 blue in pinkLight, track.5 blue in mintLight); in the light themes there is no orange (it turns brown). rec leans a little to orange in the sakura themes. | the developers' decision |
 | The mic meter ground | gray.4 in the dark themes (candidate B had a value one step below; made equal so the rule of spec 1 stays). | the developers' decision |
 
-### Decided on 2026-11-24 (takes)
+### Takes
 
 | Where | Rule | Basis |
 |---|---|---|
 | The take switch tag with no room above | Spec 2 puts the switch tag just above the chosen clip. When there is no room above it inside the lanes (the first track row, or a row scrolled to the top edge), the tag shows right below the clip instead, so it is not hidden under the rows above the lanes (the owner reported it could not be seen on track 1). | the developers' reading (user) |
 
-## A-31 MIDI export (the owner's request of 2026-11-24)
+## A-31 MIDI export (the owner's request)
 
 Spec 3, "MIDI export". The owner chose the form (「形」 has 「MIDI」, the row 「入れるトラック」), what 「選んでいるトラック」 means, that muted tracks are in, and that only the status line tells when it is done. The texts below are the developers'.
 
@@ -1006,22 +1006,22 @@ Spec 3, "MIDI export". The owner chose the form (「形」 has 「MIDI」, the r
 | Which tracks are drums | Built-in drum kits and SF2 drum kits (bank 128, the GM drum family) are written on channel 10; plugins on channel 1. The AI link's `export_midi` writes the same. | user |
 | A song with no clip | MIDI can still be written: the first track and empty tracks. | user |
 
-### Plugins that are both (2026-11-28)
+### Plugins that are both
 
 | Where | Rule | Basis |
 |---|---|---|
 | Why | Pianoteq 9 showed only as an effect: its VST3 says `Instrument` and `Fx`, and its LV2 class is `lv2:JucePlugin_LV2PluginClass` (a JUCE name left unexpanded). | the owner's question (user) |
 | Both lists | A VST3 with `Instrument` and `Fx` in its sub-categories. An LV2 whose classes give no instrument and no known effect class, with a MIDI input, at least one audio output and more audio outputs than inputs. Such a plugin is in the instrument list and in the effect list; it is one entry of the scan, used either way. LV2 MIDI tools (no audio out) and effects that take MIDI for control (as many outputs as inputs) stay effects. An LV2 of unknown class with a MIDI input, no audio input and an audio output stays an instrument only (the older rule comes first). | user; the LV2 condition the developers' decision |
 
-## A-32 Round 13 (the owner's request of 2026-11-29)
+## A-32 Singing, step input, folders and plugin favorites (the owner's request)
 
-The rules are in spec 3, "Rules added in round 13"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder`, the owner checks them after; the step names are `user`). Points marked "(asked: as it is, user)" were put to the owner, who kept them as built. In "Basis", "the lead" is the developers' lead.
+The rules are in spec 3, "Singing, step input, folders and plugin favorites"; how each is built is architecture chapter 26. Below: what the developers decided where the spec said nothing, what they read into it, and every text they made up (`builder`, the owner checks them after; the step names are `user`). Points marked "(asked: as it is, user)" were put to the owner, who kept them as built. In "Basis", "the lead" is the developers' lead.
 
-### How the round was run
+### Rules shared by the features
 
 | Where | Rule | Basis |
 |---|---|---|
-| Protocol and telemetry | One bump for the whole round: protocol 41, telemetry 6 (V9's tuner bytes in the mic meters, P3's reference bands after them behind flag bit 3). The song file stays 7, as spec 3 says. | the developers' decision (the lead) |
+| Protocol and telemetry | Protocol 41, telemetry 6 (V9's tuner bytes in the mic meters, P3's reference bands after them behind flag bit 3). The song file stays 7, as spec 3 says. | the developers' decision (the lead) |
 | Shapes and features | Each feature helper made its own shapes and its feature together, in its own worktree, and kept notes for the lead; the lead merged them one by one and wrote these documents at the end. | the developers' decision (the lead) |
 | Not checked | Nothing was tried in the real app by hand or by ear; no real microphone or keyboard was used. `tools/measure/webkit-damage.sh` was not run for V1, V9 and P3. | the developers' note |
 
@@ -1048,7 +1048,7 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Where | Rule | Basis |
 |---|---|---|
 | Where in the path | Right after the voice input, before the track's inserts and clips; the recording ring is not touched. | the developers' decision |
-| Plugins | The monitored voice still goes through the track's inserts (plugins too) as before, so the list's line was changed to 「録音には入りません。聞こえる声だけにかかります」 (user). | the developers' note |
+| Plugins | The monitored voice still goes through the track's inserts (plugins too), so the list's line says 「録音には入りません。聞こえる声だけにかかります」 (user). | the developers' note |
 | The reverb | A fixed room: decay 1.8 s, size 70 %, predelay 25 ms, high cut 6 kHz, low cut 250 Hz, width 100 %. The dry voice is kept and the wet sound added at %/100 × 2 (10 % is −22 dB under the voice, 100 % −2 dB). | the developers' decision |
 | 「明るさ」 | A high shelf at 4 kHz, Q 0.707. | the developers' decision |
 | Keys and steps of the values | 1 % and 0.1 dB a step; ← → change and keep each step; a double-click types a value. | the developers' decision |
@@ -1260,11 +1260,11 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | The double click | On either border of the lower bands: every open lower band to its automatic height. On the panel's border: the automatic width. | the developers' decision |
 | Heights | A chosen height may be more than the spec's largest (the undo history, 248 smallest and largest, could not change otherwise), never less than its smallest, and never more than fits with the arrange at 40 and the other band at its smallest. | the developers' reading of user |
 | Widths | From `size.shelf` up to where the arrange keeps 680 (1024 − 24 − 320: its width in the smallest window with a panel open). | the developers' reading of user |
-| Known limit | While the lyrics strip is shown (round 13 V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. | the developers' note |
+| Known limit | While the lyrics strip is shown (V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. | the developers' note |
 
-## A-33 Round 14 (the owner's request of 2026-11-29)
+## A-33 Tools for intermediate and advanced users (the owner's request)
 
-Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)". The owner answered B-103 and B-104 (user, through the answer form): every reading and text marked "(to ask)" below is kept as built, so they now count as decided.
+Readings and texts the developers made up for these features. Each item has its own table below; texts not decided by the owner are marked "(to ask)". The owner kept every reading and text marked "(to ask)" below as built (user), so they count as decided.
 
 ### F1 The command palette
 
@@ -1340,7 +1340,7 @@ Texts (`builder`, all "(to ask)"):
 | Where the lane is | Right under the ruler, above the 「歌詞」 lane, as chord charts put chords above the words; with the chord lane hidden, the 「歌詞」 lane stays right under the ruler. A row of `size.row`, counted as a row of the arrange as the lyrics lane is. | user |
 | A chord's span | Until the next chord; the last one until the end of the bar where the last clip ends, at least to the end of its own bar. It is worked out each time, never kept. | the developers' decision |
 | Where a chord goes | A written chord goes to the head of the beat (Rust floors to it); a moved one to the grid as drawn (beats, else bars), as a lyric line. A key change goes to the head of the bar. | the developers' decision |
-| The kinds | The nine the piano roll knows (major, m, 7, M7, m7, sus4, dim, aug) and sus2, m7(♭5), dim7, add9. No slash chords (on-bass) and no sixth chords this round: C E G A reads as Am7. | the developers' decision (to ask) |
+| The kinds | The nine the piano roll knows (major, m, 7, M7, m7, sus4, dim, aug) and sus2, m7(♭5), dim7, add9. No slash chords (on-bass) and no sixth chords: C E G A reads as Am7. | the developers' decision (to ask) |
 | Names | As the piano roll's chords (「Dm」「E7」「FM7」「Am7」), the root with sharps. Typed names also take flats, ♭ ♯, full-width letters, 「maj7」「△7」「min」「-」「°」「ø」「+」「sus」「add2」. | the developers' decision |
 | The key of a place | The last key change at it or before; else the piano roll's scale while it is locked; else none (the box then lists no 調の和音). | the developers' decision |
 | Hearing a chord | Pressing a chord of the box sounds it (root in C4–B4, the fixed velocity or 100) on the selected track while held, through 「試し弾き」 (`Command::Audition`); no step. Letting go over it writes it; moving off it before letting go writes nothing. | the developers' reading of 「押している間だけその場で聞ける」 |
@@ -1356,11 +1356,11 @@ Texts (`builder`, all "(to ask)"):
 
 ### Tracks (1024)
 
-No new text: the one of A3 now says 1024 (user: 1024; the row of B-98-27 above).
+No new text: the one of A3 says 1024 (user).
 
 | What | Reading | Source |
 |---|---|---|
-| A song file of more than 1024 tracks | Does not open; it reads as broken (as one of more than 64 did). A song of 65 to 1024 tracks reads as broken in meloet of round 13 and before; the file's version stays 7. | the developers' decision |
+| A song file of more than 1024 tracks | Does not open; it reads as broken. An older meloet reads a song of more than 64 tracks as broken; the file's version stays 7. | the developers' decision |
 | The AI link's lists of tracks | `render_audio`, `measure_mix`, `analyze_bands` and `export_midi` take 1 to 1024 tracks (they took 1 to 64, the most a song had). | the developers' reading of user |
 | "Slower" past 128 tracks | Nothing is left out or shown otherwise past 128; it takes longer. One thing shows: with more than 160 meters in the track heads or the mixer, a meter that scrolls into view may come a frame or two late (only the meters in view are measured). | the developers' decision |
 
@@ -1407,7 +1407,7 @@ Texts (`builder`, all "(to ask)"):
 | 「頭を拍に寄せる」 | Over what the clip sounds; the clip's two ends are held, so a clip cut in two (S) still meets its other half. The grid counts from the song's head. Markers inside the clip are replaced; those outside stay. The stronger onset wins a line. | the developers' decision |
 | Follow | Warp does not turn 「曲のテンポについていく」 on. The markers say "this audio sounds when that frame would have sounded", so they follow whatever the clip does: ticks for a following clip, seconds for one that does not. | the developers' decision |
 | 「テンポの見立て」 | Shown only while 「音の頭を見せる」 is on (the onsets are looked for then). Bringing a file in does not set its tempo by itself (it stays 「—」): 「さがす」 takes the guess. | the developers' reading of the card («テンポの分からないファイルは、頭の並びからテンポを推す») |
-| 「作り方」 | (Changed by R4, below.) A warped clip that is tuned or fixed: with 「声向き（PSOLA）」 the voice's own engine makes the pitch and the stretcher lays the warp over it; with 「なめらか（Stretch）」 the stretcher makes both. | the developers' decision |
+| 「作り方」 | (See also R4, below.) A warped clip that is tuned or fixed: with 「声向き（PSOLA）」 the voice's own engine makes the pitch and the stretcher lays the warp over it; with 「なめらか（Stretch）」 the stretcher makes both. | the developers' decision |
 | Other takes | Warp is of the shown take. A clip of 「いいとこ取り」 can be warped take by take; the waveform shows the warp of the shown take only. 「逆にする」 makes a new file without the markers, as it does with the pitch fixes. | the developers' decision |
 | Wording from the card | 「ワープ」 (`clipParams.groupWarp`), 「頭を拍に寄せる」 (`clipParams.snapOnsets`, and the step), 「テンポの見立て」 (`clipParams.tempoGuess`), 「音の頭」 (`clipParams.onsets`). | user (the proposal card E3) |
 | Wording (to ask) | 「音の頭を見せる」 (`clipParams.warpShow`), 「{count} 個」 (`clipParams.onsetsCount`), 「さがしています」 (`clipParams.onsetsListening`), 「ワープを消す」 (`clipParams.clearWarp`, and the step), 「{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}」 (`msg.warpDragging`), the step 「音の頭を動かす」 (`warpAudio`). | builder |
@@ -1465,7 +1465,7 @@ The card: 「いまのリターンは A と B の 2 本だけ。これを 8 本�
 | "Before the fader" | After the track's inserts and before its fader and pan (the pan is with the fader, as A-11 has the send after both). A lane of the fader does not move it either. | the developers' reading of the card |
 | Mute, solo and a send before the fader | Mute stops the track's clips, so nothing is sent; a track that solo silences sends nothing, before the fader or after. | the developers' decision (to ask: some mixers let a send before the fader through a mute) |
 | Changing where a send is taken while it sounds | One way goes over into the other in 20 ms, as a value does. | CLAUDE.md (values move over 20 ms) |
-| What "a bus" is | The bus of a folder (round 13 P1). There is no bus without a folder: a folder of one track is one. | the card (「別のフォルダ（バス）」) |
+| What "a bus" is | The bus of a folder (P1 of A-32). There is no bus without a folder: a folder of one track is one. | the card (「別のフォルダ（バス）」) |
 | A track's 「出し先」 | By itself the bus of its folder, else the master. A choice is kept only when it differs from that, so a track sent "to its own folder" follows its folder again. Choosing does not move the track's row or change which folder it is in (the folder's M and fold still take it). | the developers' decision |
 | A folder's 「出し先」 | The master, or another folder's bus; never round in a loop. A track cannot make a loop (nothing goes into a track), a return goes only to the master, and what a compressor listens to is a track after its fader, never a bus: so only the buses can go round. | the developers' decision |
 | A folder that goes | The choices that named it are let go of in the same step. | the developers' decision |
@@ -1474,7 +1474,7 @@ The card: 「いまのリターンは A と B の 2 本だけ。これを 8 本�
 | Mute sets | A set keeps the M of returns A and B only, as its file shape has it. | the developers' decision (later work) |
 | While counting in or recording | Returns are not added or deleted and no output is changed (as folders); where a send is taken can be changed (as its amount). | the developers' decision |
 | The meters of the returns after B | In the telemetry after the folders' peaks, their count in the byte that was empty after the limiter's reduction; with the two returns the message is the one of before, so the telemetry is still version 6. | the developers' decision (to ask the lead: or version 7) |
-| The song file | Version 7: `mixer.returns` gains `"c"`…`"h"`, a track's `sends` gains `"c"`…`"h"` (left out at −∞) and the track has `sendsPre` (a list of letters) and `output` (`"master"` or a folder's id); a folder has `output` (a folder's id). All left out at their default. A meloet of round 13 opens such a song with its two returns and drops the rest when it saves. | CLAUDE.md (version 7, fields left out at the default) |
+| The song file | Version 7: `mixer.returns` gains `"c"`…`"h"`, a track's `sends` gains `"c"`…`"h"` (left out at −∞) and the track has `sendsPre` (a list of letters) and `output` (`"master"` or a folder's id); a folder has `output` (a folder's id). All left out at their default. An older meloet opens such a song with its two returns and drops the rest when it saves. | CLAUDE.md (version 7, fields left out at the default) |
 | Wording from the card | 「フェーダーの前から送る」 (`mixer.sendPre`, step `sendBeforeFader`), 「フェーダーの後から送る」 (`mixer.sendPost`, step `sendAfterFader`); 「出し先」 as a word. | user (the proposal card M1) |
 | Wording (to ask) | 「出し先 ・ {name}」 (`mixer.outTo`, the tip and the name read aloud), 「→ {name}」 (`mixer.outToShort`, the row), 「音がひとまわりして戻ってくるので選べません」 (`mixer.outLoop`), 「リターンを足す」 (`mixer.addReturn`, step `addReturn`), 「＋」 (`mixer.addReturnShort`), 「このリターンを消す」 (`mixer.removeReturn`), 「リターンを消す」 (step `removeReturn`), 「リターンは {max} 本までです」 (`mixer.returnsFull`), 「A と B は消せません」 (`mixer.returnStays`), 「出し先を変える」 (step `setOutput`), 「音がひとまわりして戻ってくるので、出し先は変えませんでした」 (`msg.outputLoop`), 「リターンは {max} 本までなので、これ以上足せません」 (`msg.tooManyReturns`), 「{track} ・ センド {bus}」 (`history.sendOf`), 「{strip} → {to}」 (`history.output`). | builder |
 | Looks (to ask) | The letter of a send taken before the fader: `color.accent.ink` with a hair line under it. 「＋」 after the returns: a button (spec 2) of `size.row` in a narrow column of the returns' gray. 「出し先」: the look of the instrument slot of a strip. No new color or size. | the developers' decision |
@@ -1489,13 +1489,13 @@ The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ�
 | How many bands | The multiband compressor has three (the card). The dynamic EQ has three bells, each free over a wide range. | the card; the developers' decision for the dynamic EQ |
 | The rows of the multiband compressor | Two borders, one 「おさえるまで」 and 「もどるまで」 for all bands, and 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」 for each band: the compressor's rows and ranges. As it is new: −18 dB, 2 : 1 (the compressor has 4 : 1; three bands at 4 : 1 change the tone much more than one compressor does). | the developers' decision (to ask) |
 | The rows of the dynamic EQ | 「高さ」 and 「幅」 as the EQ's peaks, 「しきい値」 as the de-esser, and one signed row 「上げ下げ」 −18.0–+6.0 dB per band, as the EQ's gain: below 0 the band goes down by what is over the threshold, at most the amount (the de-esser's rule); above 0 it goes up the same way, at most 6 dB. Not a second row for raising: one row cannot ask for both at once, and its sign reads as the EQ's does (「−6.0 dB」, 「+6.0 dB」). Attack 3 ms and release 80 ms are fixed, as the de-esser's are, the same up and down. Without a key a band watches the sound that comes into it, not what it made, so raising does not feed itself. | the developers' decision (to ask) |
-| Down and up | The card says 「下げる」 only; the owner wants it to raise too, up to +6 dB. The 6 dB is the most of one band; bands set on one place add up. | user (B-101) |
+| Down and up | The card says 「下げる」 only; the owner wants it to raise too, up to +6 dB. The 6 dB is the most of one band; bands set on one place add up. | user |
 | Songs and presets of before | A song or a person's preset saved while the row was 「下げる量」 (`lowReduction`, `midReduction`, `highReduction`, 0–18 dB, down) opens with the same cut: the value is negated into `lowGain` and so on; an automation lane on it keeps its cuts (each point is put where the same cut is on the new bar) and a folded one stays folded; written back by the new names. A MIDI learn tie names its parameter by number, so it stays on the same row and moves 「上げ下げ」 along its whole bar (the knob's low end is now the most cut, where it was no cut). The song file stays at version 7. | the developers' decision |
 | As it is new | The dynamic EQ moves nothing (「上げ下げ」 0 dB on every band), as the EQ is flat when new. The multiband compressor works at once, as the compressor does. | the developers' decision (to ask) |
 | The key in bands | Each band listens to the key in its own range, not to the whole key. | the developers' decision |
 | Presets | None (the card asks for none). 「プリセット ▾」 shows only 「自分で残したもの」. | the card |
 | Wording from the card | 「マルチバンドコンプ」 (`effect.multiband`), 「ダイナミック EQ」 (`effect.dynamicEq`). | user (the proposal card M3) |
-| Wording (to ask) | 「低と中の境目」 (`param.multiband.lowSplit`), 「中と高の境目」 (`param.multiband.highSplit`), the band heading 「中の音」 (`param.multiband.group.mid`, `param.dynamicEq.group.mid`). The other rows and headings reuse words the owner gave for the EQ (「低い音」, 「高い音」, 「高さ」, 「幅」, and 「上げ下げ」 for the dynamic EQ's amount, `param.dynamicEq.lowGain` and so on, which was 「下げる量」 before it could raise), the compressor (「おさえるまで」, 「もどるまで」, 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」) and the de-esser (「しきい値」), under new keys. 「何の音で下げるか」 (round 13 P2) stays as it is, also for a band that goes up with a key. | builder |
+| Wording (to ask) | 「低と中の境目」 (`param.multiband.lowSplit`), 「中と高の境目」 (`param.multiband.highSplit`), the band heading 「中の音」 (`param.multiband.group.mid`, `param.dynamicEq.group.mid`). The other rows and headings reuse words the owner gave for the EQ (「低い音」, 「高い音」, 「高さ」, 「幅」, and 「上げ下げ」 for the dynamic EQ's amount, `param.dynamicEq.lowGain` and so on, not 「下げる量」, because it can raise), the compressor (「おさえるまで」, 「もどるまで」, 「おさえはじめ」, 「おさえる強さ」, 「持ち上げ」) and the de-esser (「しきい値」), under new keys. 「何の音で下げるか」 (P2 of A-32) stays as it is, also for a band that goes up with a key. | builder |
 | The shelf's count | 「エフェクト 11」 where it was 9 (the mocks show 9). | follows from the card |
 | Not done | Attack and release per band; a band that moves when the sound is under the threshold; a meter of how far each band is held down or raised (the strip's reduction is the band lowered the most, a raised band counts 0); presets. The AI link needs nothing new (the insert tool takes `multiband` and `dynamicEq`, and lists the rows by their names). | — |
 
@@ -1512,8 +1512,8 @@ The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ�
 | What holds | Only heads hold: of the blob before the first moved frame and of the blob after the last. The end of a blob is not held, so a blob beside a moved one shares the stretch with the silence next to it. A blob that touches the next one takes that one's head along when it is dragged as a whole. The ends of the take do not hold (E3's dragged onset holds them). | the developers' decision |
 | 「頭を拍に寄せる」 | Of the chosen blobs only (E3's is of every onset of the clip). The grid is the piano roll's, counted from the song's head. | the developers' decision |
 | 「主旋律にそろえる」: which blob to which | By nearest head with the order kept: the pairs keep the order of both voices, no two share a partner, none is further apart than 150 ms, and of those the matching with the least distance in sum is taken (a head with no partner counts 150 ms). Not by lyric line: a sung line need not have lyrics. The lead is another vocal track; its clips under the shown clip (the first four), each with its shown take, heard where its own warp puts it. | the developers' decision |
-| The original place | The `color.gray.7` border is where the blob was sung (in the file), in pitch and in time. While blobs are dragged to the side, where they were before the drag is a `color.gray.7` border too, as CLAUDE.md asks for the place before a drag. The two are told apart by when they show: during the drag a dragged blob has only the border of where it was before the drag (its border of where it was sung is left out), and once it is let go only the border of where it was sung. For a blob that was never moved the two are the same place. A blob that is not dragged keeps its border of where it was sung (also one that the drag stretches beside a dragged one). The pitch drag of V5 (up or down) keeps its `color.accent.ink` border, as spec 2 has for selected notes. | user (B-101: gray.7); the developers' decision (when each shows) |
-| 「作り方」 of a clip moved in time | Changes E3's reading: a warped clip that is tuned or fixed is no longer always the stretcher's. With 「声向き（PSOLA）」 the voice's own engine makes the pitch and the stretcher only the time; 「声向き（PSOLA）」 stays usable. | the developers' decision |
+| The original place | The `color.gray.7` border is where the blob was sung (in the file), in pitch and in time. While blobs are dragged to the side, where they were before the drag is a `color.gray.7` border too, as CLAUDE.md asks for the place before a drag. The two are told apart by when they show: during the drag a dragged blob has only the border of where it was before the drag (its border of where it was sung is left out), and once it is let go only the border of where it was sung. For a blob that was never moved the two are the same place. A blob that is not dragged keeps its border of where it was sung (also one that the drag stretches beside a dragged one). The pitch drag of V5 (up or down) keeps its `color.accent.ink` border, as spec 2 has for selected notes. | user (gray.7); the developers' decision (when each shows) |
+| 「作り方」 of a clip moved in time | Overrides E3's reading: a warped clip that is tuned or fixed is not always the stretcher's. With 「声向き（PSOLA）」 the voice's own engine makes the pitch and the stretcher only the time; 「声向き（PSOLA）」 stays usable. | the developers' decision |
 | Wording from the card | 「頭を拍に寄せる」 (`voice.snapHeads`, and the step `snapVoice`), 「主旋律にそろえる」 (`voice.align`, and the step `alignVoice`), 「{ms} ms おそい」 (`voice.headLate`). | user (the proposal card R4) |
 | Wording (to ask) | 「{ms} ms はやい」 (`voice.headEarly`), 「拍の上」 (`voice.headOn`), 「頭」 (`voice.head`), 「主旋律」 (`voice.lead`), 「なし」 (`voice.leadNone`), 「主旋律の声の高さを調べています」 (`voice.leadListening`), 「主旋律のトラックの、この場所の歌が読めません」 (`voice.leadUnreadable`), 「{ms} ms」 (`voice.timeReading`, beside the pointer), 「左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります」 (`voice.hintTime`), the step 「歌のタイミングを動かす」 (`moveVoiceTime`). | builder |
 | Not done | The lead's blobs are not drawn; the dotted line of the card's mock at the place on the beat; a lead that is another take of the same track; lyric lines in the matching; a status line for a button that moved nothing; the key list; the AI link; the blobs of the takes of 「いいとこ取り」 that are not shown. | — |
@@ -1523,7 +1523,7 @@ The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ�
 
 | What | Reading | Source |
 |---|---|---|
-| Which tracks | Keys tracks only. A vocal track with heavy inserts is not frozen in this round (its clips already go through the same reader the baked sound uses). | the developers' decision (to ask) |
+| Which tracks | Keys tracks only. A vocal track with heavy inserts is not frozen (its clips already go through the same reader the baked sound uses). | the developers' decision (to ask) |
 | When the step is made | At the press, before the baked sound exists; the track sounds live until it does. So the ❄ answers at once, and a long render never holds the song. | the developers' decision |
 | What stays live | Fader, pan, sends, output, mute, solo and their lanes (the card: 「フェーダー・パン・センドはフリーズ中も動かせる」). The mute lane is played over the baked sound: a mute cuts it in 10 ms where a live instrument would ring out. | the card; the developers' decision for the lanes |
 | Lanes of the inserts and of the sound | Baked in, and locked with the rest of the sound while frozen. | the developers' decision |
@@ -1533,8 +1533,8 @@ The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ�
 | A compared slot (M11) | 「聞きくらべる…」 does nothing for a slot of a frozen track, and freezing a track closes the box of one of its slots: the slots do not run. | the developers' decision |
 | Standing in for the PC | "Cannot keep up" is three xruns within 10 seconds while the song moves; a track is "not touched for a while" after 20 seconds without a change to its sound, and is baked only while the song stands still. Standing in ends by a touch, never by itself. | the developers' decision (to ask) |
 | Standing in for a plugin | While one of the track's plugins is stopped, did not load, or is being loaded. A plugin this PC does not have is not stood in for unless the track is frozen (X7 may widen this). | the developers' decision (to ask) |
-| The song never changes by itself | Standing in is no step and is not saved; the ❄ shows it and the status line says it. The one step meloet makes by itself is 「フリーズをとく」 for a baked file that is lost, as the round's rule asks, and it is said and can be undone. | the developers' decision |
-| The song file | Version 7: `song.frozen` (track ids) and `session.baked` (for frozen tracks: track, key, file, uid, frames, rate, channels, bits, start). Both left out when no track is frozen. A meloet of round 13 opens such a song with the tracks live and drops both when it saves. | the developers' decision |
+| The song never changes by itself | Standing in is no step and is not saved; the ❄ shows it and the status line says it. The one step meloet makes by itself is 「フリーズをとく」 for a baked file that is lost, as the rule of M7 asks, and it is said and can be undone. | the developers' decision |
+| The song file | Version 7: `song.frozen` (track ids) and `session.baked` (for frozen tracks: track, key, file, uid, frames, rate, channels, bits, start). Both left out when no track is frozen. An older meloet opens such a song with the tracks live and drops both when it saves. | the developers' decision |
 | Wording from the card | 「❄」 (`arrange.freezeShort`), 「フリーズ」 (`arrange.freeze`, step `freeze`). | user (the proposal card M7) |
 | Wording (to ask) | 「フリーズをとく」 (step `unfreeze`); the tips 「フリーズ ・ このトラックを音にして、プラグインを止めます」 (`freeze.tip.off`), 「フリーズ中 ・ もう一度押すと元に戻り、ノートを直せます」 (`freeze.tip.frozen`), 「音にしています… {percent}% ・ できるまでは今のまま鳴ります」 (`freeze.tip.preparing`), 「音にするのを待っています ・ できるまでは今のまま鳴ります」 (`freeze.tip.waiting`), 「PC が追いつかないので、音にしたもので鳴らしています ・ 押すとプラグインに戻します」 (`freeze.tip.standInOverload`), 「プラグインが止まっているので、音にしたもので鳴らしています」 (`freeze.tip.standInPlugin`), 「クリップがないのでフリーズできません」 (`freeze.blocked.nothing`), 「ほかのトラックの音で動くエフェクトがあるのでフリーズできません」 (`freeze.blocked.keyed`); the status lines 「{track} はフリーズ中なので変えられません ・ ❄ をもう一度押すと直せます」 (`msg.frozenTrack`), 「{track} を音にできなかったので、プラグインのまま鳴らしています」 (`msg.freezeFailed`), 「音にしたファイルが見つからないので、{count} 本のフリーズをときました」 (`msg.frozenLost`), 「PC が追いつかないので、{count} 本を音にしたもので鳴らしています ・ トラックの ❄ を押すと戻ります」 (`msg.stoodInOverload`), 「プラグインが止まったので、{count} 本を音にしたもので鳴らしています」 (`msg.stoodInPlugin`); the file name 「（トラック名）（フリーズ） N.wav」. | builder |
 | Looks (to ask) | ❄ is a toggle of the track head (spec 2), lit as 「M」 is while frozen; while the baked sound stands in by itself it is not lit and has `color.accent.ink` on its border and mark. No new color or size. | the developers' decision |
@@ -1549,7 +1549,7 @@ The card: 「棚に「素材」の段を足す。自分で選んだフォルダ�
 |---|---|---|
 | Where the list is | A third switch 「素材 N」 in the shelf's heading, after 「エフェクト N」 (the card's picture has tabs 「音色 ・ プラグイン ・ 素材」; the shelf has two switches with counts, so a third one of the same kind). It fits the heading at 1280 × 800 at 100 % and 125 %. Opening the shelf shows the instruments as before, the materials while one is chosen. | the developers' reading of the card |
 | 「いくつでも」 folders | At most 32, so that a list of folders never grows without end; at most 5000 files listed over all of them, at most 12 folders deep, at most 200 000 entries of folders read in one folder (a folder as large as a disk ends there). Folders whose names start with a dot and links to folders are passed over. | the developers' decision |
-| The folders and the stars | Settings of this PC (`settings.json`: `material_folders`, `material_stars`, each a full place), not of the song, not steps. They go in the settings file: they name places on this PC, as the places to look for plugins in do, which the settings file has; the round 13 rule leaves out only what names a device (the output, the input) and the sound pack's fetch. A star stays with its file's place when its folder is taken off and comes back with it. | the developers' decision (to ask) |
+| The folders and the stars | Settings of this PC (`settings.json`: `material_folders`, `material_stars`, each a full place), not of the song, not steps. They go in the settings file: they name places on this PC, as the places to look for plugins in do, which the settings file has; the rule of the settings file (spec 3) leaves out only what names a device (the output, the input) and the sound pack's fetch. A star stays with its file's place when its folder is taken off and comes back with it. | the developers' decision (to ask) |
 | When the folders are looked through | After the screen's greeting at start, when a folder is added, and with 「さがしなおす」; never while nobody added a folder. No watch of the folders: files added later show after 「さがしなおす」 or the next start. | the developers' decision |
 | A tempo in the name | 「120bpm」, 「120 BPM」, 「bpm120」, 「BPM_120」 (40 to 300) as written. A plain number (「loop_96_Am」, 60 to 200, two or three digits) only when the file is two beats or more long at it and within 2 % of a whole number of beats, so that 「kick_100」 or 「take_120」 of a short hit is not a tempo. | the developers' decision |
 | A key in the name | A part (between spaces, `_`, `-`, brackets) that is a capital A to G, with #, b, ♯ or ♭, and m, min, minor, maj, major or M; the last one. Small letters (「am」) are words, not keys. Shown as meloet names notes, with sharps (「Bbm」 is 「A#m」), as the piano roll does. The key is only shown; nothing is transposed (the card asks for none). | the developers' decision |
@@ -1576,7 +1576,7 @@ The card: 「音のクリップの中に、音量の線（点）を書ける。�
 | What | Reading | Source |
 |---|---|---|
 | Which line | The clip's gain line of 39-B with points: one accent line, the clip's 「音量」 plus the line's gain, on the fader's scale. Not a second line. The card's mock draws the line in the accent, the gain line's color. | the developers' reading of the card |
-| Where it lives | On the clip (a take never changes), in ticks from its start; the song file has `clips[i].level` as `[[tick, centi-dB], …]`, left out when there is none (still version 7; a meloet of round 13 drops it when it saves). | the developers' decision |
+| Where it lives | On the clip (a take never changes), in ticks from its start; the song file has `clips[i].level` as `[[tick, centi-dB], …]`, left out when there is none (still version 7; an older meloet drops it when it saves). | the developers' decision |
 | A cut, a trim, a recording over it, 「逆にする」 | Each half keeps its part, cut at the edge with the value the line had there; a trimmed edge cuts it there and the points outside go (they do not come back when the edge is pulled out again; undo does); a recording over clips joins their lines (a clip without one counts as 0 dB), as 「いいとこ取り」 is joined; 「逆にする」 turns it round. Points stay on their ticks when the song's tempo changes, as fades do. | the developers' decision (to ask) |
 | What the words are | The lyric lines (V1) say where a line begins, not where its words are; the blobs of 「音程を直す」 end at every change of note, also in the middle of a held word, and leave out the consonants. So a word is a stretch of the voice between two rests (60 ms or more, 30 dB under the loud parts of the take), measured K-weighted every 10 ms; the line moves only in the rests, never inside a sound. A long legato phrase with no rest is one word. | the developers' decision (to ask; the lead's request named the lyrics and the blobs) |
 | A word's loudness | The mean K-weighted power of its 10 ms parts within 10 dB of its loudest (a long soft ending does not make a loud word quiet), as LUFS of one block. Measured on the take's file as it is (before the pitch, the inserts and the clip's volume). | the developers' decision |
@@ -1952,7 +1952,7 @@ The card: 「もう録ってあるキーのクリップの上で、まちがえ�
 
 | What | Reading | Source |
 |---|---|---|
-| Which clip, which takes | The card says 「歌を何回か録ったあと」. A comp belongs to one clip (round 12), so the table is of one vocal clip, and its columns are all the takes of that clip, the oldest first (the band 「いいとこ取り」 shows the newest 8; the table scrolls). | the developers' decision |
+| Which clip, which takes | The card says 「歌を何回か録ったあと」. A comp belongs to one clip, so the table is of one vocal clip, and its columns are all the takes of that clip, the oldest first (the band 「いいとこ取り」 shows the newest 8; the table scrolls). | the developers' decision |
 | Rows | The lyric lines that reach into the clip; what is before the first line belongs to its row, the last row reaches the clip's end. No line there: phrases, split where every take is silent for 600 ms or more, in the middle of the silence. | the developers' decision (the card: 「歌詞がなければ、無音で区切ったフレーズ」) |
 | Silence | The sung words R5 and R9 already find in a take (`Voice::words`, 10 ms steps), not the peaks files: one measure for the marks and the cuts, in the take's own time (through its warp and tempo). | the developers' decision |
 | The cut | One cut for all takes at each line's start, moved to the nearest place where the fewest takes sing, within 500 ms before and 150 ms after the start and at most half of the line on that side; words count 30 ms longer at both ends; of two places as near, the earlier. It does not depend on which takes are chosen, so a cell always means the same ticks. | the developers' decision |
@@ -2140,31 +2140,31 @@ The card: 「曲、音のファイル、SF2、プラグインの状態を 1 つ�
 
 ### Rendering tracks on several CPU cores (B-105)
 
-The owner's answers to B-105 (user). Nothing of it is on the screen or in the mocks. How it is built: architecture 27-41.
+The owner's answers (user). Nothing of it is on the screen or in the mocks. How it is built: architecture 27-41.
 
 | What | Reading | Source |
 |---|---|---|
-| On or off | On by default ("auto"): the workers take part only while the tracks' work is over 25 % of a block, and stop after 1 s under 15 %. | user (B-105 1) |
-| How many threads | Auto: physical cores − 2, at least 1, at most 8, the audio thread among them. | user (B-105 2) |
-| Where it is set | Only in the settings file (`render_threads`: auto, `off`, or a number); no part on the screen yet. | user (B-105 3) |
+| On or off | On by default ("auto"): the workers take part only while the tracks' work is over 25 % of a block, and stop after 1 s under 15 %. | user |
+| How many threads | Auto: physical cores − 2, at least 1, at most 8, the audio thread among them. | user |
+| Where it is set | Only in the settings file (`render_threads`: auto, `off`, or a number); no part on the screen yet. | user |
 | The settings file of 「設定を書き出す…」 | `render_threads` is left out: it belongs to this PC's CPU, as the output and the input do. | the developers' decision |
-| On the screen | No new display; the engine load is shown as before. When rtkit refuses a worker, it is only logged and fewer workers are used. | user (B-105 5, 10) |
-| The sound | Changes once, very slightly: each track is cut at its own points, so lane steps and once-per-call changes fall on other frames (event times do not move). After that, the sound is the same bit for bit with any number of workers. | user (B-105 6) |
-| Export | Uses workers too (the same sound, faster). | user (B-105 8) |
+| On the screen | No new display; the engine load is shown as before. When rtkit refuses a worker, it is only logged and fewer workers are used. | user |
+| The sound | Changes once, very slightly: each track is cut at its own points, so lane steps and once-per-call changes fall on other frames (event times do not move). After that, the sound is the same bit for bit with any number of workers. | user |
+| Export | Uses workers too (the same sound, faster). | user |
 
 ### meloet's own title bar (B-106)
 
-The owner's answers to B-106 (user): meloet draws its own title bar, in the menu bar's row. Nothing of it is in the spec or the mocks. How it is built: architecture 7, "Own title bar".
+The owner's answers (user): meloet draws its own title bar, in the menu bar's row. Nothing of it is in the spec or the mocks. How it is built: architecture 7, "Own title bar".
 
 | What | Reading | Source |
 |---|---|---|
-| The row | The menu bar's row is also the window's title bar: the names at the left as before (space.1 before them), the window's title in the middle of the empty part, the three buttons at the right end with no space after them. The row stays `size.menubar` high; the window has no other frame. | user (B-106 2) |
-| The title | 「<song name> — meloet」, with 「● 」 first while the song has unsaved changes (the same as 「変更あり」 in the transport); a song never saved and not changed has no mark. The name is the one the transport shows (「はじめての曲」 for a new song). A long name is cut with 「…」 before the buttons. The window's own title (task bar, Alt+Tab) is the same text. The song's name also stays in the transport. | user (B-106 3) |
+| The row | The menu bar's row is also the window's title bar: the names at the left as before (space.1 before them), the window's title in the middle of the empty part, the three buttons at the right end with no space after them. The row stays `size.menubar` high; the window has no other frame. | user |
+| The title | 「<song name> — meloet」, with 「● 」 first while the song has unsaved changes (the same as 「変更あり」 in the transport); a song never saved and not changed has no mark. The name is the one the transport shows (「はじめての曲」 for a new song). A long name is cut with 「…」 before the buttons. The window's own title (task bar, Alt+Tab) is the same text. The song's name also stays in the transport. | user |
 | Looks | Only the menu bar's colours and sizes: the title in gray.9; each button 2 × `size.menubar` wide and the row high, with a 10 px line icon (`part.button.icon`; one hair line in the text colour, as the window mark) — a line, a square, two squares while maximized, a cross; hover and press: background gray.4 and icon gray.10, as an open name. 「閉じる」 has no red. | the developers' reading of user |
-| Words | 「最小化」「最大化」「閉じる」, and 「元に戻す」 in place of 「最大化」 while maximized: each button's name for screen readers and its tip (shown after 0.6 s, as other tips). | user (B-106) |
-| Moving | A press on the empty part moves the window (the desktop moves it while the button is held); the second press of a double press maximizes it or puts it back. The names, the buttons, other mouse buttons and a third press do not. A press there closes an open menu, as a press outside does. | user (B-106); the developers' reading |
+| Words | 「最小化」「最大化」「閉じる」, and 「元に戻す」 in place of 「最大化」 while maximized: each button's name for screen readers and its tip (shown after 0.6 s, as other tips). | user |
+| Moving | A press on the empty part moves the window (the desktop moves it while the button is held); the second press of a double press maximizes it or puts it back. The names, the buttons, other mouse buttons and a third press do not. A press there closes an open menu, as a press outside does. | user; the developers' reading |
 | Resizing | At the window's own edges, 5 px inside, as Tauri gives every window without a frame; not while maximized. Nothing on the page. | the developers' decision |
 | Keys | The three buttons are not in the Tab order, so F10, the arrows, Esc and Tab work as before; the desktop's own window keys stay as they are. | the developers' reading |
-| Closing | 「閉じる」 is the desktop's close: unsaved changes are asked about as before. | user (B-106) |
-| Cannot connect | The screen shown when the page cannot reach the core has the same row at its top: the title 「meloet」 (no song), no menu names, the three buttons. Its 「閉じる」 ends meloet at once (there is no song on the screen to ask about). | user (B-106 4); the developers' reading |
+| Closing | 「閉じる」 is the desktop's close: unsaved changes are asked about as before. | user |
+| Cannot connect | The screen shown when the page cannot reach the core has the same row at its top: the title 「meloet」 (no song), no menu names, the three buttons. Its 「閉じる」 ends meloet at once (there is no song on the screen to ask about). | user; the developers' reading |
 | Not done | The desktop's double-press setting (always maximize); right press for the window menu. | — |

@@ -1,4 +1,4 @@
-//! 「AI の手伝いの記録」 and the note beside an export (round 14 N7; docs/architecture.md
+//! 「AI の手伝いの記録」 and the note beside an export (docs/architecture.md
 //! 27-40). Neither is part of the song: the record's box is open or not, and the switch of
 //! the export dialog is kept while meloet runs.
 

@@ -1,4 +1,4 @@
-//! Round 14 E12, the ear-copy desk, on the core thread's side: the thread that reads a part
+//! The ear-copy desk, on the core thread's side: the thread that reads a part
 //! of the song, finds its notes and makes it heard slower (`crate::earcopy::make`), and the
 //! part put on the engine's sample seat. An export's engine is never told of it.
 

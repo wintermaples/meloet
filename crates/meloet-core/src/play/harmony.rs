@@ -1,4 +1,4 @@
-//! 「ハモリを作る」 (round 14, R2): the intent that makes a second voice of the shown vocal
+//! 「ハモリを作る」: the intent that makes a second voice of the shown vocal
 //! clip on a new vocal track. The rules: `meloet_model::audio::harmony`; the blobs:
 //! `crate::voice`; how it sounds: `made::plan_take`, as any fixed take.
 

@@ -1,13 +1,13 @@
-//! Round 14 M11: a listen-only other state (docs/architecture.md 27-9). While one is on, the
+//! A listen-only other state (docs/architecture.md 27-9). While one is on, the
 //! engine hears the mixer as the state changes it, over the song's values and under the drags
 //! (`mixsync.rs`). The song, its history, what the screen is shown of the song and an export
 //! never see it; nothing of it is a step or is saved. Leaving it is telling the engine the
 //! song's values again: `sync_mix` sends what differs, so the sound is where the song has it.
 //!
 //! One state at a time, held by what put it on ([`Listening`]): putting another on ends it, and
-//! so do another song and what it names going away. M11 compares one insert in and out at the
-//! same loudness (`compare.rs`); a step's mix (M10), an AI's proposal (AI3) and another order of
-//! sections (K1) are to be arms of their own.
+//! so do another song and what it names going away. 「聞きくらべ」 compares one insert in and
+//! out at the same loudness (`compare.rs`); a step's mix, an AI's proposal and another order of
+//! sections are arms of their own.
 
 use meloet_model::{Bus, Doc, Gain, InsertId, Pan, StripId, TrackId};
 
@@ -24,7 +24,6 @@ pub struct Listen {
     pub changes: Vec<ListenChange>,
     /// The one insert heard in and out in turn, at most one.
     pub slot: Option<ListenSlot>,
-    // round 14 M10
     /// A gain on what comes out of the master's inserts (the louder of two mixes brought
     /// down); `None`: none.
     pub trim: Option<Gain>,
@@ -40,7 +39,6 @@ pub enum ListenChange {
     Bypass(StripId, InsertId, bool),
     /// A parameter of an effect of meloet heard at this value (its own unit).
     Param(StripId, InsertId, u32, f32),
-    // round 14 M10
     /// The send heard as taken before the fader (`true`) or after it.
     SendPre(TrackId, Bus, bool),
 }
@@ -106,14 +104,14 @@ impl Listen {
 /// What has an other state on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Listening {
-    /// M11 「聞きくらべ」.
+    /// 「聞きくらべ」.
     Compare(Compare),
-    /// M10 「ミックスだけこの時にして聞く」 (`mix_listen.rs`).
+    /// 「ミックスだけこの時にして聞く」 (`mix_listen.rs`).
     Mix(MixListen),
-    /// K1 「並べかえの試し聞き」: the engine plays another order of the song
+    /// 「並べかえの試し聞き」: the engine plays another order of the song
     /// (`sections.rs`). The mixer is the song's.
     Sections(super::sections::SectionsHeard),
-    /// AI3: the song with parts of an AI's proposal (`proposal.rs`).
+    /// The song with parts of an AI's proposal (`proposal.rs`).
     Proposal(super::proposal::ProposalHeard),
     /// For tests of the seam: these, as they are.
     #[cfg(test)]

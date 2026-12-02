@@ -41,7 +41,6 @@ pub(crate) struct Sounds {
     /// The last fetch found the pack broken (spec 3, 45-A: only then a new song starts with
     /// the sine wave).
     pub broken: bool,
-    // round 14 E4
     /// The pieces of the song's audio its own sounds are made of: in memory (with their
     /// onsets), on their way there, and those whose file is not there or does not read.
     pub pieces_loaded: Vec<(
@@ -145,7 +144,7 @@ impl Instrument for Silent {
 /// An SF2 preset goes the same way with the samples of its file. A plugin is not made here:
 /// until it is loaded and put on the seat (`EngineOp::Plug`) its seat is silent. A plugin
 /// this PC does not have never comes here; the rules ask for the sine wave in its place.
-/// A sound that comes with meloet has its knobs (round 12, E3); an SF2 preset has none.
+/// A sound that comes with meloet has its knobs; an SF2 preset has none.
 /// A sound of the song's audio goes as an SF2 preset, with the bank made of its piece; so
 /// does an SFZ file, with the bank of its samples.
 pub(crate) fn make(instrument: &InstrumentRef, samples: Samples) -> Box<dyn Instrument> {

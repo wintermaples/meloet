@@ -1,4 +1,4 @@
-//! 「パンチ」 and 「録音の範囲」 in the song file (round 13, V4).
+//! 「パンチ」 and 「録音の範囲」 in the song file.
 
 use meloet_model::{Song, TickRange};
 

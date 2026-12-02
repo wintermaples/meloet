@@ -1,4 +1,4 @@
-//! Round 14 E12, 「耳コピ」, as the rules see it: the desk open or not, what it listens to,
+//! 「耳コピ」, as the rules see it: the desk open or not, what it listens to,
 //! its speed and focus, what was found and made for which part of the song, and what the
 //! sample seat plays of it. Nothing of it is a step or is saved; the screen writes a note it
 //! shows with `AddNote`.

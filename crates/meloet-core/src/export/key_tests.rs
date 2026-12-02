@@ -1,4 +1,4 @@
-//! Round 13 P2 in the export: a compressor that hears another track sounds as it does while
+//! In the export: a compressor that hears another track sounds as it does while
 //! playing, in the whole song and in each file of 「トラックごと」 (the track it hears plays on
 //! for it, unheard).
 

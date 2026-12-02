@@ -1,4 +1,4 @@
-//! Round 14 M11 「聞きくらべ」 (spec 3, docs/architecture.md 27-9): one insert heard in and out
+//! 「聞きくらべ」 (spec 3, docs/architecture.md 27-9): one insert heard in and out
 //! in turn, the louder of the two brought down to the loudness of the other, and how much
 //! louder the insert made the sound. Listening only, on the seam of `listen.rs`.
 //!
@@ -145,7 +145,7 @@ impl Play {
             return false;
         };
         let id = held.id;
-        // The slots of a frozen track do not run (round 14 M7): there is nothing to compare.
+        // The slots of a frozen track do not run: there is nothing to compare.
         if matches!(strip, StripId::Track(track) if self.doc().is_frozen(track)) {
             return false;
         }

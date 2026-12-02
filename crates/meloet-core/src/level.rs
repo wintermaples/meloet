@@ -1,4 +1,4 @@
-//! 「大きさをそろえる」 (round 14, R5; docs/architecture.md 27-16): the sung words of a
+//! 「大きさをそろえる」 (docs/architecture.md 27-16): the sung words of a
 //! take's audio and how loud each is, and the line that evens them.
 //!
 //! A word is a stretch of the voice between two pauses: the audio is K-weighted (as

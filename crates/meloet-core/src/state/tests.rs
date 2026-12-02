@@ -1192,7 +1192,7 @@ fn a_theme_is_a_setting_and_not_a_step() {
     assert_eq!(m.view().workspace.theme, Theme::Light);
 }
 
-/// E1 「表示 ▸ 鳴っている音を光らせる」: a meloet setting like the theme, on at first, taken while
+/// 「表示 ▸ 鳴っている音を光らせる」: a meloet setting like the theme, on at first, taken while
 /// recording too, never a step.
 #[test]
 fn the_note_glow_is_a_setting_and_not_a_step() {
@@ -2074,8 +2074,8 @@ fn the_user_guide_opens_in_the_browser_and_the_state_stays() {
     );
 }
 
-/// Protocol 32 (round 12, wave 2): every new intent is taken, and until its feature is built
-/// it changes nothing, as an intent with an old id.
+/// Protocol 32: these intents are taken and change nothing here, as an
+/// intent with an old id.
 #[test]
 fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
     use meloet_protocol::PresetsView;
@@ -2091,7 +2091,7 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
             &before.piano_roll.pattern_sample
         ),
         (crate::patterns::all().len(), &None),
-        "the patterns of the piano roll (P4)"
+        "the patterns of the piano roll"
     );
     let commands = [
         // Played by the service; nothing for the rules.
@@ -2132,8 +2132,8 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
     assert_eq!(*m.settings(), settings);
 }
 
-/// Protocol 31 (round 12, wave 1): every new intent is taken, and until its feature is built
-/// it changes nothing, as an intent with an old id.
+/// Protocol 31: these intents are taken and change nothing here, as an
+/// intent with an old id.
 #[test]
 fn the_commands_of_round_12_are_taken_and_change_nothing_yet() {
     use meloet_protocol::{ClickSound, ClickWhen};

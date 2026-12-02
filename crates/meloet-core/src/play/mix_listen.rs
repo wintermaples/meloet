@@ -1,5 +1,5 @@
-//! Round 14 M10 (spec 3, docs/architecture.md 27-18): mix snapshots, and the song heard with
-//! the mix of a step of its history or of a snapshot. An arm of the listen-only state of
+//! Mix snapshots, and the song heard with the mix of a step of its history or of a snapshot
+//! (spec 3, docs/architecture.md 27-18). An arm of the listen-only state of
 //! `listen.rs`: the song, its history and an export never see what is heard.
 //!
 //! What a mix means for the song is `meloet_model::mix_snapshots::mix_diff`, for hearing it

@@ -1,4 +1,4 @@
-//! Round 14 R1 in the song file (still version 7): `"session": {"keysFrom": [{"track": 3,
+//! In the song file (still version 7): `"session": {"keysFrom": [{"track": 3,
 //! "keyboard": "Keystation 49 MK3:MIDI 1"}]}`, the keyboard each keys track takes
 //! (`meloet_midi::Keyboard::id`). A track that takes every keyboard has no entry, and the
 //! field is left out when no track has one; an entry that is not understood, names no keys

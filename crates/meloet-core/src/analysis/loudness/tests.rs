@@ -1,4 +1,4 @@
-//! M3: the meters of 「仕上げのメーター」 on known signals, against the export's measuring, and
+//! The meters of 「仕上げのメーター」 on known signals, against the export's measuring, and
 //! the rule of what a play measures.
 
 use super::*;

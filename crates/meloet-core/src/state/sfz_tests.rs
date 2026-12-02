@@ -1,4 +1,4 @@
-//! SFZ files through the rules (round 14, X6): added from the window or by dropping them, on
+//! SFZ files through the rules: added from the window or by dropping them, on
 //! the shelf, on tracks, read, not read, and missing from a song.
 
 use std::path::PathBuf;

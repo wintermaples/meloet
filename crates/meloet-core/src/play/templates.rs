@@ -1,4 +1,4 @@
-//! Round 14 F3, templates (docs/architecture.md 27-24), as the song sees them. Keeping and
+//! Templates (docs/architecture.md 27-24), as the song sees them. Keeping and
 //! deleting change only the PC's templates; adding a track from one and putting a chain into
 //! a strip are one step each. Plugins are kept with the states the song has for them (the
 //! state a window changed is the song's once the visit ends).

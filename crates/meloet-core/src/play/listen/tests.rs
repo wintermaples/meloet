@@ -1,5 +1,5 @@
-//! Round 14 M11, the seam: another mix heard over the song's, under the drags, and the song's
-//! again once it is left. What M10, AI3 and K1 are to use.
+//! The seam: another mix heard over the song's, under the drags, and the song's
+//! again once it is left. What the other arms use.
 
 use meloet_model::effects::compressor;
 use meloet_model::{Bus, Gain, InsertId, Pan, StripId, TrackId};

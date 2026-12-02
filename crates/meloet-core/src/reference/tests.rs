@@ -1,4 +1,4 @@
-//! Round 13 P3: making the reference ready, with wav files the test writes.
+//! Making the reference ready, with wav files the test writes.
 
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};

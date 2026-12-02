@@ -1,6 +1,6 @@
-//! Round 14 M11 「聞きくらべ」: the loudness of what goes into the insert slot being compared and
+//! 「聞きくらべ」: the loudness of what goes into the insert slot being compared and
 //! of what comes out of its effect, over the same frames, by ITU-R BS.1770-4 through `ebur128`
-//! (as the finishing meters, M3): integrated and gated, from when the slot last changed (the
+//! (as the finishing meters): integrated and gated, from when the slot last changed (the
 //! compare ring carries another number then). The difference is read once both have had
 //! [`COMPARE_MEASURE_S`] of sound over the gates; silence is under the absolute gate and counts
 //! for nothing, so a pause neither moves the number nor brings it sooner.

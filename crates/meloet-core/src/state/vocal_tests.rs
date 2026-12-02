@@ -1296,14 +1296,12 @@ fn an_input_that_goes_away_stops_the_recording_and_says_so() {
     assert!(!matches!(status(&m), Some(StatusMessage::InputLost { .. })));
 }
 
-// round 13 V4
 #[path = "vocal_monitor_tests.rs"]
 mod monitor;
 mod punch;
-// round 14 R1
 mod r14_r1;
 
-/// Round 14 R9: a vocal recording on a song with lyric lines opens 「歌い直しリスト」 of its
+/// A vocal recording on a song with lyric lines opens 「歌い直しリスト」 of its
 /// track; without lines it does not.
 #[test]
 fn a_vocal_recording_opens_the_retake_list_when_the_song_has_lyrics() {

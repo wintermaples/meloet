@@ -1,4 +1,4 @@
-//! Round 14 M10, the whole-mix level match with real renderings: the jobs the rules ask for
+//! The whole-mix level match with real renderings: the jobs the rules ask for
 //! are run by the export's thread, and what they measure comes back to the rules.
 
 use meloet_model::{Doc, Gain, Song, StripId, mixer};

@@ -75,7 +75,7 @@ impl Play {
         self.audio.making = jobs;
     }
 
-    /// Round 14 E12: the audio of the clip `clip` is being made or waits to be.
+    /// The audio of the clip `clip` is being made or waits to be.
     pub fn audio_being_made(&self, clip: u32) -> bool {
         self.audio.making.iter().any(|j| j.clip == clip)
     }
@@ -389,7 +389,7 @@ impl Play {
                 .iter()
                 .filter(|c| self.clips_sel.contains(&c.id))
             {
-                // A keys clip among them (B-95-8).
+                // A keys clip among them.
                 shapes.push(*clip.takes.shape()?);
                 clips.push(clip.id.0);
                 if tracks.last() != Some(&track.id.0) {
@@ -578,7 +578,7 @@ impl Play {
     }
 
     /// As [`Play::import_audio`], each file with the tempo it was played at, when it has one
-    /// (round 14 X3: its clip follows the song's tempo).
+    /// (its clip follows the song's tempo).
     pub fn import_audio_with(
         &mut self,
         files: Vec<(ImportedAudio, Option<meloet_model::Tempo>)>,

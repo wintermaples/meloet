@@ -1,4 +1,4 @@
-//! F1: the true peak and the gain of 「公開先に合わせる」.
+//! The true peak and the gain of 「公開先に合わせる」.
 
 use super::*;
 

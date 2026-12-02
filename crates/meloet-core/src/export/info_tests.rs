@@ -1,4 +1,4 @@
-//! 「曲の情報」 of the export (round 12 F2) through the whole of the rules, and in the files a
+//! 「曲の情報」 of the export through the whole of the rules, and in the files a
 //! job writes.
 
 use std::path::PathBuf;

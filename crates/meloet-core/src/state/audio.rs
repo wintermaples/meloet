@@ -23,9 +23,9 @@ struct Target {
     track: Option<u32>,
     tick: u64,
     mode: DropMode,
-    /// Round 14 X3: the tempo the files were played at; their clips then follow the song's.
+    /// The tempo the files were played at; their clips then follow the song's.
     tempo: Option<meloet_model::Tempo>,
-    /// Round 14 E4: the file becomes a sound laid out so, and no clip.
+    /// The file becomes a sound laid out so, and no clip.
     sampler: Option<SamplerLayout>,
 }
 
@@ -44,7 +44,7 @@ enum Picking {
     Import { track: Option<u32> },
     /// 「さがす…」 for this file of the audio table.
     Find { audio: u32 },
-    /// 「音のファイルから作る…」 of the shelf (round 14, E4).
+    /// 「音のファイルから作る…」 of the shelf.
     Sampler { layout: SamplerLayout },
 }
 
@@ -142,7 +142,7 @@ impl Model {
         effects.push(Effect::PickAudio { many: true });
     }
 
-    /// 「音のファイルから作る…」 (round 14, E4): one file, which becomes a sound once it is
+    /// 「音のファイルから作る…」: one file, which becomes a sound once it is
     /// brought in and read.
     pub(super) fn make_sampler_from_file(
         &mut self,
@@ -253,7 +253,7 @@ impl Model {
         }
     }
 
-    /// Round 14 X3: a material of the shelf goes in as a file let go of over the arrange
+    /// A material of the shelf goes in as a file let go of over the arrange
     /// does, on the vocal track `track` (`None`: the selected one when it is a vocal track,
     /// else a new one, for `at_line`; a new one otherwise) from `tick`, following the song's
     /// tempo when it has a `tempo`.
@@ -431,7 +431,7 @@ impl Model {
                 // Files for a song that is gone stay out.
                 let before = self.play.undo_count();
                 if bringing.serial == serial {
-                    // Round 14 N7: a file the AI link asked for is its step.
+                    // A file the AI link asked for is its step.
                     let author = match self.ai_brings(bringing.ticket) {
                         true => meloet_model::Author::Ai,
                         false => meloet_model::Author::Person,
@@ -453,7 +453,7 @@ impl Model {
         }
         let rate = self.open.as_ref().map(|open| open.sample_rate);
         self.play.set_audio_rate(rate);
-        // With the baked sounds (M7): their files are watched as well.
+        // With the baked sounds: their files are watched as well.
         let table = self.play.all_audio();
         let before = self.audio.watched.as_ref();
         if before

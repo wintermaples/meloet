@@ -1,4 +1,4 @@
-//! Folders (spec 3, round 13 P1): the intents, what the screen is shown of them, and which bus
+//! Folders (spec 3): the intents, what the screen is shown of them, and which bus
 //! of the engine each folder has. Every change of the song here is one step and none happens
 //! while counting in or recording, but for the M of a folder's strip (as a return's) and what
 //! is no step (folding, solo).

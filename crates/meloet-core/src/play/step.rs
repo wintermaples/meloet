@@ -1,4 +1,4 @@
-//! W4 「1 音ずつ」 (step input): while it is on and the song stands still, each key pressed on
+//! 「1 音ずつ」 (step input): while it is on and the song stands still, each key pressed on
 //! a keyboard writes a note at the play line, one grid step long, at the velocity played. The
 //! keys held together are one chord and one step 「ノートを書く」: the first key makes the step,
 //! the next ones amend it. When all are let go, the play line moves one step on.

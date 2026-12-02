@@ -148,7 +148,7 @@ fn unknown_parameters_are_skipped_missing_ones_left_out_and_values_brought_into_
     assert_eq!(load(&dir), presets);
 }
 
-/// Round 14 M3: a dynamic EQ preset kept before its bands could raise has its 「下げる量」 as
+/// A dynamic EQ preset kept before its bands could raise has its 「下げる量」 as
 /// the same cut, and is written back by the names of now.
 #[test]
 fn an_old_dynamic_eq_reduction_is_the_same_cut() {

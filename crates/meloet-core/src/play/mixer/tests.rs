@@ -1022,7 +1022,7 @@ fn a_sound_with_no_parameters_is_selected_and_the_panel_and_the_status_line_say_
     assert_eq!(selected.track, 1);
     assert!(matches!(selected.sound, SoundName::Builtin { .. }));
     assert!(params_in_front(m));
-    // Round 12 E3: a sound that comes with meloet has its four knobs, and a row of them can
+    // A sound that comes with meloet has its four knobs, and a row of them can
     // be chosen; only an SF2 preset has no parameters (`knob_tests.rs`).
     assert_ne!(
         status(m),

@@ -1,4 +1,4 @@
-//! R2 「キーで弾く」 in the rules: the PC keyboard is a keyboard of the list while it is on.
+//! 「キーで弾く」 in the rules: the PC keyboard is a keyboard of the list while it is on.
 
 use meloet_midi::Keyboard;
 use meloet_protocol::{ChooserView, Command, StatusMessage, TYPED_KEYBOARD_ID};

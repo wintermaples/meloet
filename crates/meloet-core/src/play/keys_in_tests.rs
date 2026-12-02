@@ -1,4 +1,4 @@
-//! Round 14 R1: several keys tracks recorded at once (`play/keys_in.rs`).
+//! Several keys tracks recorded at once (`play/keys_in.rs`).
 
 use meloet_engine::ROUTE_TARGET;
 use meloet_model::ControlValue;

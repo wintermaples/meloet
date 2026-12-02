@@ -1,4 +1,4 @@
-//! Round 14: removing sounds added later (docs/architecture.md 27-26).
+//! Removing sounds added later (docs/architecture.md 27-26).
 
 use meloet_protocol::{AddedFileRef, MissingView, ShelfMode, SoundRef, StandIn, UnaddAskView};
 
@@ -227,7 +227,7 @@ fn the_sound_tried_from_the_file_ends_when_it_is_removed() {
     assert_eq!(m.view().shelf.selected_sound, None);
 }
 
-// ---- SFZ (round 14, X6) ----
+// ---- SFZ ----
 
 const KEYS: &str = "Upright.sfz";
 

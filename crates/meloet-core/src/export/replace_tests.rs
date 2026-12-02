@@ -1,5 +1,5 @@
-//! 「書き出す」 asks before it writes over files that are there already (the owner,
-//! 2026-11-25), a second press under MIDI writes nothing more, and the files of a run
+//! 「書き出す」 asks before it writes over files that are there already (the owner's
+//! decision), a second press under MIDI writes nothing more, and the files of a run
 //! cancelled once they were in place are taken away.
 
 use std::path::{Path, PathBuf};

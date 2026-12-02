@@ -369,7 +369,7 @@ fn a_fetch_brings_every_part_in_its_order_and_puts_it_in_place() {
     );
     let told = rig.fetch(1);
     assert_eq!(last(&told), &PackNews::Done { round: 1 });
-    // The common part, then the urgent ones of B-95-1: the grand piano before the kit.
+    // The common part, then the urgent ones: the grand piano before the kit.
     assert_eq!(
         Rig::installed(&told),
         [None, Some(B::GrandPiano), Some(B::StudioKit)]

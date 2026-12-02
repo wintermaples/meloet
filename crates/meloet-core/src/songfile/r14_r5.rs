@@ -1,4 +1,4 @@
-//! The volume line of a vocal clip in the song file (round 14, R5): `clips[i].level` as
+//! The volume line of a vocal clip in the song file: `clips[i].level` as
 //! `[[tick, centi-dB], …]`, ticks from the clip's start. Left out for a clip without a
 //! line, so the file stays version 7; a meloet from before this drops the line when it
 //! saves.

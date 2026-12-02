@@ -1,4 +1,4 @@
-//! Round 13 V3 in the song file (`r13_v3`): 「声の音」, 「強さ」 and the marks of the inserts a
+//! In the song file (`r13_v3`): 「声の音」, 「強さ」 and the marks of the inserts a
 //! voice preset put come back; a song without them is written as before; what is not
 //! understood reads as 「なし」 or 60 %.
 

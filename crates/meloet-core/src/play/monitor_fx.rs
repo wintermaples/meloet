@@ -1,4 +1,4 @@
-//! 「効果 ▾」 of a vocal track (spec 3, round 13 V2): 「リバーブ」 and 「明るさ」 of what is heard
+//! 「効果 ▾」 of a vocal track (spec 3): 「リバーブ」 and 「明るさ」 of what is heard
 //! through its 「モニター」. Kept in the song's `Session`, so it is no step; a drag's values only
 //! reach the sound (`Play::monitor_preview`), and the song takes the value on its release.
 

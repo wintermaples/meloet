@@ -265,7 +265,7 @@ fn the_thread_hears_the_input_and_lets_go_of_it_when_it_closes() {
     assert_eq!(readings.tuner(), None);
 }
 
-/// Round 14 R9: the first reading of a new note is stamped with about the time the note came
+/// The first reading of a new note is stamped with about the time the note came
 /// in, on the clock the input's blocks are stamped with, less `x_us`.
 #[test]
 fn a_reading_is_stamped_with_when_its_voice_was_sung() {

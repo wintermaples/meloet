@@ -1,4 +1,4 @@
-//! 「フリーズ」 (round 14 M7, docs/architecture.md 27-11) as far as it touches the song and
+//! 「フリーズ」 (docs/architecture.md 27-11) as far as it touches the song and
 //! what the engine is told.
 //!
 //! One rule says what a track sounds from: its baked sound is heard only while that sound
@@ -167,7 +167,7 @@ impl Play {
 
     /// The baked sound of `track` came in a pack and is the sound of the track as it is now,
     /// and its file is not known to be lost (it may still be read in at the engine's rate):
-    /// it is not made again (round 14 X7).
+    /// it is not made again.
     pub fn packed_holds(&mut self, track: TrackId) -> bool {
         if !self.baked(track).is_some_and(|b| b.insured) {
             return false;
@@ -261,7 +261,7 @@ impl Play {
         all
     }
 
-    /// A plugin of `track` is not on this PC (round 14 X7).
+    /// A plugin of `track` is not on this PC.
     fn plugin_missing(&self, track: &Track) -> bool {
         (plugin_places(track).into_iter())
             .any(|place| self.plugin_state(place) == PluginState::Missing)
@@ -505,7 +505,7 @@ impl Play {
         }
         // What its plugins are set to now is what comes back when it thaws: they are asked
         // first, as a duplicate asks them. Not for a track whose sound came in a pack: what
-        // the song has is what that sound was made with (round 14 X7).
+        // the song has is what that sound was made with.
         if !self.packed_holds(id) && self.ask_copy_states(id, effects) {
             self.freeze.asked = Some(id);
             return None;

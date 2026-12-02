@@ -1,4 +1,4 @@
-//! The clash map (round 14 M12; docs/architecture.md 27-27) as the song sees it: what to
+//! The clash map (docs/architecture.md 27-27) as the song sees it: what to
 //! render and where the bars are, and the fixes, each one step of an edit that is there
 //! already. The measuring itself is in `state/clash.rs` and `export/analysis/clash.rs`.
 

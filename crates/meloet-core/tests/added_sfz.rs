@@ -1,4 +1,4 @@
-//! SFZ files through the whole core (round 14, X6): added from the PC's window, copied into
+//! SFZ files through the whole core: added from the PC's window, copied into
 //! meloet's folder with their samples, tried, put on a track, and found again after a start.
 
 mod plughost;

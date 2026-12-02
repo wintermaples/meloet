@@ -28,10 +28,10 @@ pub(super) struct StepNotes {
     /// The solo a `StepKind::Bounce` moved from the keys track to the new one: undo moves
     /// it back, redo again.
     solo_moves: HashMap<u64, (TrackId, TrackId)>,
-    /// Round 14 F5: of a step one intent of the screen made, that intent as a step of a
+    /// Of a step one intent of the screen made, that intent as a step of a
     /// macro; `None` when it cannot be done to another selection (`play/macros.rs`).
     pub(super) acts: HashMap<u64, Option<crate::macros::Act>>,
-    /// Round 14 F5: of a step that is the run of a macro, the macro's name and how many of
+    /// Of a step that is the run of a macro, the macro's name and how many of
     /// its steps changed something.
     pub(super) macros: HashMap<u64, (String, u32)>,
 }
@@ -79,7 +79,7 @@ impl Around<'_> {
             })
     }
 
-    /// A2: the section of `marker`, named by the marker as it was before the step (or after
+    /// The section of `marker`, named by the marker as it was before the step (or after
     /// it, for one the step made).
     fn section(&self, marker: meloet_model::MarkerId, bars: u32) -> StepWhat {
         let name = (self.before.marker(marker)).or_else(|| self.after.marker(marker));
@@ -147,7 +147,7 @@ impl Around<'_> {
         }
     }
 
-    /// The tie of a keyboard knob as `doc` has it (round 13 P5).
+    /// The tie of a keyboard knob as `doc` has it.
     fn knob(&self, doc: &Doc, channel: u8, cc: u8) -> StepWhat {
         let tie = doc.knob_tie(channel, cc);
         match tie.and_then(|tie| super::ties::tie_name(doc, tie, |_, _| None)) {
@@ -415,7 +415,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         LaneHome::Master => Some(StepPlace::Master),
     };
     match row.kind {
-        // Round 12, wave 2.
         StepKind::KeepPlayed { track, clip, .. } => (
             StepName::KeepPlayed,
             match a.after.clip(clip) {
@@ -1196,7 +1195,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
         ),
         StepKind::Recovered => (StepName::Recovered, StepWhat::None, None),
         StepKind::DiscardRecovered => (StepName::DiscardRecovered, StepWhat::None, None),
-        // Round 12, waves 3 and 4.
         StepKind::SetArp { track } => (
             StepName::SetArp,
             StepWhat::Track {
@@ -1320,7 +1318,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             on_track(track),
         ),
-        // round 13 V1
         StepKind::WriteLyric { lyric } => (
             StepName::WriteLyric,
             named(lyric_text(a.after, lyric)),
@@ -1349,7 +1346,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::Lines { count: count(n) },
             arrange,
         ),
-        // round 13 P5
         StepKind::AssignKnob { channel, cc } => {
             (StepName::AssignKnob, a.knob(a.after, channel, cc), mixer)
         }
@@ -1442,7 +1438,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             mixer,
         ),
-        // round 14 X1
         StepKind::ImportMidi { notes, .. } => (
             StepName::ImportMidi,
             StepWhat::Notes {
@@ -1450,7 +1445,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
-        // round 14 E7
         StepKind::WriteChord { chord } => {
             (StepName::WriteChord, chord_what(a.after, chord), arrange)
         }
@@ -1512,7 +1506,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             on_track(track),
         ),
-        // round 14 M1
         StepKind::AddReturn { bus } => (
             StepName::AddReturn,
             StepWhat::Strip {
@@ -1569,7 +1562,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
-        // round 14 R5
         StepKind::AddLevelPoint { clip } => (
             StepName::AddLevelPoint,
             named(a.after.clip(clip).map(|(_, c)| c.name.clone())),
@@ -1602,7 +1594,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             on_track(track),
         ),
-        // round 14 E4
         StepKind::MakeSampler { track } => (
             StepName::MakeSampler,
             StepWhat::Track {
@@ -1624,7 +1615,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
-        // round 14 M10
         StepKind::SaveMixSnapshot { index } => (
             StepName::SaveMixSnapshot,
             named(snapshot_name(a.after, index)),
@@ -1657,7 +1647,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             strip.and_then(|s| a.strip_place(s)).or(mixer),
         ),
-        // round 14 M5
         StepKind::MoveEqBand { strip, band, .. } => (
             StepName::MoveEqBand { band: band as u8 },
             StepWhat::None,
@@ -1673,7 +1662,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             a.strip_place(strip),
         ),
-        // round 14 F3
         StepKind::AddTrackFromTemplate { track } => (
             StepName::AddTrackFromTemplate,
             StepWhat::Track {
@@ -1688,7 +1676,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             a.strip_place(strip),
         ),
-        // round 14 R8
         StepKind::TakeFromTake { clip, count: n } => {
             (StepName::TakeFromTake, notes(clip, n), piano_roll)
         }
@@ -1702,7 +1689,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             a.clip_track(clip),
         ),
-        // round 14 N2
         StepKind::Replay { track, clip } => (
             StepName::Replay,
             match a.after.clip(clip) {
@@ -1713,7 +1699,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             on_track(track),
         ),
-        // round 14 E1
         StepKind::ExtractGroove { index } => (
             StepName::ExtractGroove,
             named(groove_name(a.after, index)),
@@ -1731,9 +1716,7 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             },
             arrange,
         ),
-        // round 14 O2
         StepKind::FixPedal { .. } => (StepName::FixPedal, StepWhat::None, piano_roll),
-        // round 14 AI3
         StepKind::AcceptProposal { parts, .. } => (
             StepName::AcceptProposal {
                 count: count(parts),
@@ -1741,7 +1724,6 @@ pub(crate) fn step_text(row: &StepRow) -> (StepName, StepWhat, Option<StepPlace>
             StepWhat::None,
             None,
         ),
-        // round 14 X2
         StepKind::SetOutside { track } => (
             StepName::SetOutside,
             StepWhat::Track {

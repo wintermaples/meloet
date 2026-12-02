@@ -1,4 +1,4 @@
-//! Clips named, cut at a place, joined, and made empty on an empty place (spec 3, round 10).
+//! Clips named, cut at a place, joined, and made empty on an empty place (spec 3).
 
 use meloet_model::arrange;
 use meloet_model::notes;

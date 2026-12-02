@@ -1,4 +1,4 @@
-//! Round 14 E12: the rules of 「耳コピ」.
+//! The rules of 「耳コピ」.
 
 use std::sync::Arc;
 

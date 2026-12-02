@@ -1,7 +1,5 @@
-//! What the song holds of round 12, waves 3 and 4 (protocol 33), as the screen sees it: the
-//! arpeggio (E2), the master's lanes (M5), sections (A2), comps and the takes of a vocal clip
-//! (A8), 「音程を寄せる」 (M7). The features change these; until they are built nothing does
-//! (`// round12 stub: <ID>`).
+//! Parts of the song as the screen sees them (protocol 33): the arpeggio, the master's lanes,
+//! sections, comps and the takes of a vocal clip, 「音程を寄せる」.
 
 use meloet_model::sections::{self, Section};
 use meloet_model::song::Clip;

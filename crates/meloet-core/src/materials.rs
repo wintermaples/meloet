@@ -1,4 +1,4 @@
-//! Round 14 X3, the materials of the shelf, off the core thread (docs/architecture.md 27-13):
+//! The materials of the shelf, off the core thread (docs/architecture.md 27-13):
 //! looking through the person's folders for audio files (the thread `meloet-materials`),
 //! the tempo and the key a file's name gives, and a trial made ready (the thread
 //! `meloet-material`): the head of the file read, brought to the engine's rate and, when it

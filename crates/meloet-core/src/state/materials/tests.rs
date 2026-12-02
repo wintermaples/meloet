@@ -1,4 +1,4 @@
-//! Round 14 X3: the rules of the shelf's materials.
+//! The rules of the shelf's materials.
 
 use meloet_model::{ImportedAudio, NewAudio};
 use meloet_protocol::{Command, ShelfMode};

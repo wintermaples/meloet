@@ -1,4 +1,4 @@
-//! M3 「仕上げのメーター」: 「モノで聞く」, only for listening, and what the analysis thread is
+//! 「仕上げのメーター」: 「モノで聞く」, only for listening, and what the analysis thread is
 //! asked to work.
 
 use super::tests::{HP_NODE, playing};

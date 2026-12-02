@@ -128,7 +128,7 @@ impl std::fmt::Debug for ExportSeats {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExportPluginError {
-    /// Not given any more: it was the answer while songs with plugins could not be exported.
+    /// Never given: songs with plugins can be exported.
     NotYet,
     /// A process could not be started. The message is for the log.
     Start(String),

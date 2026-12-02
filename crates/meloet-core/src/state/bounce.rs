@@ -1,5 +1,5 @@
-//! 「音のクリップにする」 and 「このトラックを音にする」 (round 12, A7) as the rules see them, and
-//! 「クリップをつなげる」 of vocal clips (round 13, user), which goes the same way.
+//! 「音のクリップにする」 and 「このトラックを音にする」 as the rules see them, and
+//! 「クリップをつなげる」 of vocal clips (the owner's decision), which goes the same way.
 //! One at a time, a job of the export (with ids of its own) renders the track alone (or the
 //! clips alone) into a file of the work place; the thread that reads audio files in gives
 //! the file its name and its peaks; then the step is made, once the song may change, if the
@@ -26,7 +26,7 @@ use crate::play::join::{JOIN_BITS, join_doc};
 pub(crate) const BOUNCE_JOBS: u64 = 1 << 47;
 /// Where the AI link's jobs start (`service/export.rs`).
 const AI_JOBS: u64 = 1 << 48;
-/// The jobs that make the baked sound of a track (round 14 M7) start here, among the ones
+/// The jobs that make the baked sound of a track start here, among the ones
 /// above: they render with the states the song has for its plugins, not with what the
 /// plugins say now, so that the baked sound is the sound of what its key is the key of.
 pub(crate) const BAKE_JOBS: u64 = BOUNCE_JOBS + (1 << 46);
@@ -55,7 +55,7 @@ pub(super) enum Purpose {
     Bounce(BounceRange),
     /// 「クリップをつなげる」 of vocal clips.
     Join(AudioJoin),
-    /// The baked sound of a track (round 14 M7, `state/freeze.rs`).
+    /// The baked sound of a track (`state/freeze.rs`).
     Bake(Baking),
 }
 

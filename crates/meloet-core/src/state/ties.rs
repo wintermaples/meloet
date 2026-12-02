@@ -1,4 +1,4 @@
-//! Keyboard knobs in the model (round 13 P5): waiting for a knob to tie, and the values of
+//! Keyboard knobs in the model: waiting for a knob to tie, and the values of
 //! tied knobs. A value is heard at once, as a drag's (`commit: false`), and is a step once
 //! every tied knob has rested for `REST_US`, one step for each knob that moved. The steps
 //! wait for each other so that no step comes while a knob still moves: a step ends every

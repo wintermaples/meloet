@@ -1,10 +1,10 @@
-//! The keyboard knobs in the song file (round 13 P5, still version 7): `"knobTies"` in the
+//! The keyboard knobs in the song file (still version 7): `"knobTies"` in the
 //! song, left out when there are none, in the order they were tied:
 //!
 //! `{"channel": 0, "cc": 21, "target": {"kind": "volume", "track": 2}}`
 //!
 //! `channel` 0..=15, `cc` 0..=119. The target's strip is `"track": <id>`, `"return": "a"`,
-//! `"master": true` or `"folder": <id>` (round 13 P1), and its kind `"volume"`, `"pan"`,
+//! `"master": true` or `"folder": <id>`, and its kind `"volume"`, `"pan"`,
 //! `"send"` (a track's, with `"bus"`), `"insert"` (with the insert's id as `"insert"` and the
 //! `"param"`, as a lane names them) or `"instrument"` (a track's, with `"param"`).
 //!

@@ -1,4 +1,4 @@
-//! 「弾き直し」 (round 14 N2): what is played over a keys clip replaces only the old notes it
+//! 「弾き直し」: what is played over a keys clip replaces only the old notes it
 //! replays (`meloet_model::record::replay` has the rule).
 //!
 //! Three ways in, one rule: a recording with 「弾き直し」 on (each pass of a loop, as with

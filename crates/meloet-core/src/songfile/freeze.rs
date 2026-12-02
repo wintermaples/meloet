@@ -1,11 +1,11 @@
-//! Round 14 M7 in the song file (still version 7): `"song": {"frozen": [3, 5]}`, the ids of
+//! In the song file (still version 7): `"song": {"frozen": [3, 5]}`, the ids of
 //! the frozen tracks, and `"session": {"baked": [{"track": 3, "key": "9c…" (32 hex
 //! digits), "file": "ベース（フリーズ） 12.wav", "uid": "0f…", "frames": 480000, "rate": 48000,
 //! "channels": 2, "bits": 32, "start": 7680}]}`, the baked sounds of the frozen tracks: the
 //! key of what each was made from, its file in the song's audio folder, and the tick its
 //! first frame sounds at. Both are left out when no track is frozen. The baked sound of a
 //! track that is not frozen is not saved (it is made again by itself), unless it came in a
-//! pack (round 14 X7): `"insured": true`, left out when false. An entry that is not
+//! pack: `"insured": true`, left out when false. An entry that is not
 //! understood, or names no keys track of the song, is skipped; a frozen track with no entry
 //! sounds through its instrument until its baked sound is made again.
 

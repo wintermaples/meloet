@@ -1,4 +1,4 @@
-//! 「ノーマライズ」 and 「逆にする」 of vocal clips (round 12, A9), as far as they change the
+//! 「ノーマライズ」 and 「逆にする」 of vocal clips, as far as they change the
 //! song: which frames the clips play when they are asked for, and the one step made of what
 //! the thread that reads audio files in answers. That answer comes later; a clip that plays
 //! other frames by then is left as it is.

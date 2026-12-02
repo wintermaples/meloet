@@ -1,4 +1,4 @@
-//! Round 14 X2 in the song file (still version 7): a track's instrument
+//! In the song file (still version 7): a track's instrument
 //! `{"kind": "outside", "port": "reface DX:reface DX MIDI 1", "name": "reface DX",
 //! "channel": 9, "earlyMs": 12}`. `channel` and `earlyMs` are left out at 0. A meloet from
 //! before this takes the track for the sine wave; one without a port reads as the sine wave

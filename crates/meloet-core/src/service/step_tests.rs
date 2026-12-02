@@ -1,4 +1,4 @@
-//! W4 「1 音ずつ」: the keys played reach the core thread while it is on.
+//! 「1 音ずつ」: the keys played reach the core thread while it is on.
 
 use meloet_protocol::TakeNotes;
 

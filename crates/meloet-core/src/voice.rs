@@ -1,4 +1,4 @@
-//! The voice of a vocal take as the piano roll shows it (round 13, V5): the pitch of its
+//! The voice of a vocal take as the piano roll shows it: the pitch of its
 //! audio, cut into blobs, and the take's fixes laid over them.
 //!
 //! The pitch is looked for on a thread of its own ([`listen`], asked for by
@@ -53,7 +53,6 @@ pub struct Voice {
     pub source_rate: u32,
     pub track: PitchTrack,
     pub blobs: Vec<Blob>,
-    // round 14 R9
     /// Where the audio was clipped ([`CLIP_RUN`] samples in a row at [`CLIP_LEVEL`] or
     /// louder), in frames of the file at its own rate, in order.
     pub clipped: Vec<u64>,
@@ -62,7 +61,7 @@ pub struct Voice {
     pub words: Vec<(u64, u64)>,
 }
 
-/// A sample this loud or louder is at the top of what the input takes (round 14 R9).
+/// A sample this loud or louder is at the top of what the input takes.
 pub const CLIP_LEVEL: f32 = 0.999;
 /// So many such samples in a row on one channel are a clipped place.
 pub const CLIP_RUN: u32 = 3;
@@ -188,7 +187,7 @@ pub fn listen(store: &dyn PcmStore, ask: &VoiceAsk, cancel: &AtomicBool) -> Voic
     }
 }
 
-/// What [`listen`] finds in the samples beside the pitch (round 14 R9): the clipped places and
+/// What [`listen`] finds in the samples beside the pitch: the clipped places and
 /// the loudness every 10 ms, of the frames `from..to` only (the reads begin a little before
 /// and end a little after).
 struct Scan {

@@ -1,10 +1,10 @@
-//! A folder of files written the safe way (round 14 X4; docs/architecture.md 27-35), and the
+//! A folder of files written the safe way (docs/architecture.md 27-35), and the
 //! room a disk has for them. What goes in is written into a work folder beside the folder
 //! asked for, on the same disk, and synced; only then is it put in place: renamed to the
 //! folder's name when nothing (or an empty folder) has that name, else moved file by file over
 //! the files of the same names, the other files left as they were. A folder given up on the
 //! way (dropped before [`OutFolder::finish`], or an error) leaves nothing where the person
-//! looks. The hand-off package writes its folder through this, the pack of X7 too.
+//! looks. The hand-off package writes its folder through this, the pack too.
 
 use std::fs;
 use std::io::{self, Write};

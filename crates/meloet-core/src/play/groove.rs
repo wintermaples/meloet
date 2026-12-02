@@ -1,4 +1,4 @@
-//! Grooves (round 14, E1): 「型」 of the quantize panel, 「ノリを取り出す」 and 「ノリの親」.
+//! Grooves: 「型」 of the quantize panel, 「ノリを取り出す」 and 「ノリの親」.
 //! What a groove is and how a quantize uses it: `meloet_model::groove`,
 //! `meloet_model::quantize`.
 //!

@@ -1,4 +1,4 @@
-//! Round 14 X6 in the song file (still version 7): a track's instrument
+//! In the song file (still version 7): a track's instrument
 //! `{"kind": "sfz", "file": "Upright.sfz", "sha256": "<hex>", "name": "Upright", "kit": true}`;
 //! `kit` is left out when false. As for an SF2 preset, the file's name ties the song to the
 //! file, and it is kept as it was read whether or not this PC has it. A meloet from before

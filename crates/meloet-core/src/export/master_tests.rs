@@ -1,4 +1,4 @@
-//! Round 13 P4: 「マスター」 of 「トラックごと」. 「通さない」 renders each track with a
+//! 「マスター」 of 「トラックごと」. 「通さない」 renders each track with a
 //! master that does nothing; 「通す」 renders it through the master, as before.
 
 use std::path::PathBuf;

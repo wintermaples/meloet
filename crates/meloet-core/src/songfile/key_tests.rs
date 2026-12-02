@@ -1,4 +1,4 @@
-//! Round 13 P2 in the song file: 「何の音で下げるか」 of a compressor or a gate comes back, is
+//! In the song file: 「何の音で下げるか」 of a compressor or a gate comes back, is
 //! left out for 「このトラック」, and one that cannot be is dropped when read.
 
 use serde_json::Value;
@@ -38,7 +38,7 @@ fn what_a_compressor_hears_comes_back_and_its_own_sound_is_left_out() {
     let back = decode(&bytes).unwrap();
     assert_eq!(back, song);
     assert_eq!(encode(&back), bytes, "and is written the same again");
-    // A song without it is as it was before round 13.
+    // A song without it.
     let plain = Song::new_default();
     assert!(
         !String::from_utf8(encode(&plain))

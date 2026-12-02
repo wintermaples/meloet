@@ -1,5 +1,5 @@
-//! Round 14 E11: 「クセを残す」 of the quantize panel and 「タイミングのクセ」 (spec 3, round
-//! 14 E11; docs/architecture.md 27-31). The setting is one of the quantize settings of the
+//! 「クセを残す」 of the quantize panel and 「タイミングのクセ」 (spec 3;
+//! docs/architecture.md 27-31). The setting is one of the quantize settings of the
 //! session; the quantize itself is `meloet_model::quantize`, which reads it there.
 
 use meloet_model::quantize::habit::HABIT_MIN_HITS;

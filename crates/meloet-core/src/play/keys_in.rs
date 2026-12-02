@@ -1,4 +1,4 @@
-//! Round 14 R1: several keys tracks record at once, each the keyboard it takes.
+//! Several keys tracks record at once, each the keyboard it takes.
 //!
 //! The keys target sounds and records as before, with all of its rules (the notes shown
 //! while recording, 「重ねる」 pass by pass, the arpeggio). The other keys tracks with a ●

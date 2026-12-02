@@ -1,4 +1,4 @@
-//! Round 14 X2: a track whose sound is an outside device, chosen on the shelf, its channel
+//! A track whose sound is an outside device, chosen on the shelf, its channel
 //! and 「早めに出す」 one step, kept in the song, and 「外の音を録る準備」.
 
 use std::sync::Arc;

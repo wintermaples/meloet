@@ -1,4 +1,4 @@
-//! mp3 in the rules of the export (round 12 F2): its bitrates, its two rates, no bits, and
+//! mp3 in the rules of the export: its bitrates, its two rates, no bits, and
 //! the bitrate in 「書き出しました」.
 
 use std::path::PathBuf;

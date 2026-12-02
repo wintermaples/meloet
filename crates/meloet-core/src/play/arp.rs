@@ -1,4 +1,4 @@
-//! 「アルペジオ」 of a keys track (round 12, E2): the settings are part of the song, one step
+//! 「アルペジオ」 of a keys track: the settings are part of the song, one step
 //! for each change. The engine runs it (`meloet_engine`, `engine/arp.rs`) and is told with
 //! the mixer (`EngineOp::Arp`, `mixsync.rs`); what it plays comes back as the notes played
 //! (`RecordReport::Event`, `Played::Key`), so a recording and 「さっきのを残す」 hold its notes.

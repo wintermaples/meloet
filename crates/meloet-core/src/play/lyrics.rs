@@ -1,4 +1,4 @@
-//! The 「歌詞」 lane (round 13 V1): the lines, and the commands that change them. Each change
+//! The 「歌詞」 lane: the lines, and the commands that change them. Each change
 //! to the song is one step, and none happens while counting in or recording. Writing, fixing
 //! and moving a line select it, as a part of the step; deleting is `delete_timeline`.
 

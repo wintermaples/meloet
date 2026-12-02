@@ -225,7 +225,6 @@ pub(crate) enum Sf2Done {
     /// `Err`: the name of the file that was not added.
     Added(Result<Sf2Info, String>),
     Loaded(Sf2Key, Result<Arc<SampleBank>, Sf2Error>),
-    // round 14 X6
     /// `Err`: the name of the SFZ file that was not added, and why.
     SfzAdded(Result<SfzInfo, (String, SfzProblem)>),
     /// The samples of an added SFZ file did not read; a load that did is `Loaded`.
@@ -235,7 +234,7 @@ pub(crate) enum Sf2Done {
 enum Job {
     Add(PathBuf),
     Load(Sf2Key, u32),
-    /// Round 14: delete the copy of this name (and its hash note; for an SFZ file, its
+    /// Delete the copy of this name (and its hash note; for an SFZ file, its
     /// folder). Not answered.
     Remove(String),
     AddSfz(PathBuf),
@@ -248,7 +247,7 @@ pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
 pub(crate) struct Sf2Store {
     dir: Option<PathBuf>,
     files: Vec<Sf2Info>,
-    /// The SFZ files added (round 14, X6), in the order of their names.
+    /// The SFZ files added, in the order of their names.
     sfz: Vec<SfzInfo>,
     banks: Vec<(Sf2Key, Arc<SampleBank>)>,
     done: Option<Done>,
@@ -286,7 +285,7 @@ impl Sf2Store {
         (self.files.iter().any(|f| f.file == file)).then(|| dir.join(file))
     }
 
-    /// The folder of the copy of the added SFZ file of this name (round 14 X7).
+    /// The folder of the copy of the added SFZ file of this name.
     pub fn sfz_folder_of(&self, file: &str) -> Option<PathBuf> {
         let dir = self.dir.as_ref()?;
         (self.sfz.iter().any(|f| f.file == file)).then(|| sfzstore::dir(dir).join(file))
@@ -333,7 +332,7 @@ impl Sf2Store {
         self.files.sort_by(|a, b| a.file.cmp(&b.file));
     }
 
-    /// Round 14: the file of this name (SF2 or SFZ) is removed. It is listed no more and its
+    /// The file of this name (SF2 or SFZ) is removed. It is listed no more and its
     /// samples are let go now; the copy in the folder is deleted off this thread, after the
     /// jobs sent before. The file it was copied from is not touched.
     pub fn remove(&mut self, file: &str) {

@@ -1,4 +1,4 @@
-//! Round 14 M10 in the song file: mix snapshots come back as they were, a song with none is
+//! In the song file: mix snapshots come back as they were, a song with none is
 //! written as before, and what a snapshot may not hold is left out when read.
 
 use serde_json::{Value, json};

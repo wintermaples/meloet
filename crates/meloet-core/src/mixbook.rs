@@ -20,10 +20,10 @@ struct Strip {
     /// 「アルペジオ」 of the track on the seat: not the mixer's, but the engine keeps it with
     /// the seat as it keeps the strip.
     arp: Option<Arp>,
-    /// The seat each slot hears in place of its own sound (round 13 P2).
+    /// The seat each slot hears in place of its own sound.
     keys: [Option<usize>; INSERT_SLOTS],
-    /// The bus of the folder the track on the seat goes to (round 13 P1); for the bus of a
-    /// folder, the bus it goes to (round 14 M1).
+    /// The bus of the folder the track on the seat goes to; for the bus of a
+    /// folder, the bus it goes to.
     folder: Option<usize>,
 }
 
@@ -31,12 +31,12 @@ struct Strip {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct MixBook {
     strips: BTreeMap<StripSeat, Strip>,
-    /// Round 14 M11: the slot heard in and out in turn (`EngineOp::ListenSlot`, never one
+    /// The slot heard in and out in turn (`EngineOp::ListenSlot`, never one
     /// with no slot).
     listen: Option<EngineOp>,
-    /// Round 14 M5: the slot whose sound goes to the watch ring, and its number.
+    /// The slot whose sound goes to the watch ring, and its number.
     watch: Option<((StripSeat, usize), u32)>,
-    /// Round 14 M10: the gain after the master's inserts, when it is not 0 dB.
+    /// The gain after the master's inserts, when it is not 0 dB.
     trim: Option<Gain>,
 }
 

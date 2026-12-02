@@ -1,4 +1,4 @@
-//! Round 14: removing sounds added later, as the rules see it (docs/architecture.md 27-26).
+//! Removing sounds added later, as the rules see it (docs/architecture.md 27-26).
 //! An added file is a setting of the PC: removing it is no step, and the song is not
 //! changed. A song that uses it goes on as one whose file is not found.
 //!

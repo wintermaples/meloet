@@ -1,5 +1,5 @@
 //! What 「ノーマライズ」 and 「逆にする」 read and write, on the thread that reads audio files
-//! in (round 12, A9): the loudest sample of the frames a clip plays, and a new file of those
+//! in: the loudest sample of the frames a clip plays, and a new file of those
 //! frames backwards in the work place, with its peaks. The file a clip plays is only read.
 
 use std::fs::{self, File};

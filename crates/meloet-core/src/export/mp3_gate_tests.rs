@@ -1,4 +1,4 @@
-//! What a written mp3 is (round 12 F2; spec of round 12, F2 「受け入れ条件」): read back with
+//! What a written mp3 is (the spec's 「受け入れ条件」): read back with
 //! symphonia, as meloet reads audio files, it is (1) as long as what was given, (2) at
 //! 192 kbps 20 dB or more closer to a 1 kHz tone than the tone is loud, and no farther from
 //! pink noise than the owner accepts, and (3) whole from its first frame to its last whatever

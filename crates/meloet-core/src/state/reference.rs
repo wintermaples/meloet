@@ -1,4 +1,4 @@
-//! Round 13 P3, 「参考曲」, as the rules see it: the place the song keeps, the file made ready
+//! 「参考曲」, as the rules see it: the place the song keeps, the file made ready
 //! for the rate of the open stream (`crate::reference`), the toggle, and the gain that makes
 //! the reference as loud as the song. None of it is a step.
 //!
@@ -291,7 +291,7 @@ impl Model {
         }
     }
 
-    /// Round 14 E12: the reference made ready for the stream that is open, and the factor that
+    /// The reference made ready for the stream that is open, and the factor that
     /// makes it as loud as the song (as the toggle hears it).
     pub(super) fn reference_for_ear(&self) -> Option<(&Prepared, f32)> {
         let prepared = self.reference_prepared().filter(|_| self.open.is_some())?;

@@ -1,4 +1,4 @@
-//! Round 14 F5 through the rules, with made histories: which steps can be part of a macro,
+//! Through the rules, with made histories: which steps can be part of a macro,
 //! what a macro does to another selection, that a run is one step, and what happens when a
 //! step changes nothing.
 

@@ -1,4 +1,4 @@
-//! SFZ files as the rules see them (round 14, X6; docs/architecture.md 27-25): the PC's
+//! SFZ files as the rules see them (docs/architecture.md 27-25): the PC's
 //! window, the copy into meloet, and a file whose samples do not read.
 
 use meloet_protocol::{ShelfMode, StatusMessage};

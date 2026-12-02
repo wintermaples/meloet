@@ -1,5 +1,5 @@
-//! F1 「音の大きさ」: the true peak of what an export writes, and the one gain that brings a
-//! file to the loudness the publishing sites play at (spec 3, round 12; docs/architecture.md 25).
+//! 「音の大きさ」: the true peak of what an export writes, and the one gain that brings a
+//! file to the loudness the publishing sites play at (spec 3; docs/architecture.md 25).
 //! The loudness itself is [`super::analysis::Listener`]'s.
 
 use ebur128::{EbuR128, Mode};

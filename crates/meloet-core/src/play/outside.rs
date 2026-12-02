@@ -1,4 +1,4 @@
-//! Round 14 X2: a keys track whose sound is an outside device (architecture 27-28).
+//! A keys track whose sound is an outside device (architecture 27-28).
 
 use meloet_model::{TrackId, add_outside_return, set_outside};
 use meloet_protocol::StatusMessage;

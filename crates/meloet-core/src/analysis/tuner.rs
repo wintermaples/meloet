@@ -1,4 +1,4 @@
-//! The tuner (round 13 V9): the pitch of what comes into the vocal track the input meter
+//! The tuner: the pitch of what comes into the vocal track the input meter
 //! shows, read from the input's own ring ([`meloet_engine::InputTap::take_tuner`]), which the
 //! input callback fills only while the tuner listens.
 //!
@@ -49,7 +49,6 @@ pub struct Tuner {
     since: usize,
     idle: u32,
     reading: TunerReading,
-    // round 14 R9
     /// When the voice of `reading` was sung, against the song as it was heard: microseconds
     /// on the clock of the output's `playback` times, less [`Tuner::set_x_us`].
     heard_us: Option<f64>,
@@ -92,13 +91,13 @@ impl Tuner {
         }
     }
 
-    /// Round 14 R9: how much later than when it was captured the input is heard as sung (the
+    /// How much later than when it was captured the input is heard as sung (the
     /// latency of the recording's placing, `HeardLine::x_us`).
     pub fn set_x_us(&mut self, x_us: i64) {
         self.x_us = x_us as f64;
     }
 
-    /// Round 14 R9: when the voice of the last reading was sung (see `heard_us`); `None`
+    /// When the voice of the last reading was sung (see `heard_us`); `None`
     /// before the first.
     pub fn heard_us(&self) -> Option<f64> {
         self.heard_us

@@ -1,4 +1,4 @@
-//! Round 13 P1 in the export: the tracks of a folder go through its bus, in the whole song and
+//! In the export: the tracks of a folder go through its bus, in the whole song and
 //! in each file of 「トラックごと」.
 
 use meloet_model::folders::group_tracks;

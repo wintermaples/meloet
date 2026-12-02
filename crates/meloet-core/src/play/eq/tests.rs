@@ -1,4 +1,4 @@
-//! Round 14 M5, the drawn EQ through the rules: a band dragged is heard and is one step on
+//! The drawn EQ through the rules: a band dragged is heard and is one step on
 //! release, bands 5 to 8 come and go, and the slot whose sound is watched follows the panel.
 
 use meloet_model::effects::eq4;

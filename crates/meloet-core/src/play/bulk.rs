@@ -1,5 +1,5 @@
-//! 「割合」 「だんだん」 「ばらつき」 and 「次の音までのばす」 of the 「選んだノート」 panel
-//! (round 12, P3). Each is one step on the picked notes of the shown take, as
+//! 「割合」 「だんだん」 「ばらつき」 and 「次の音までのばす」 of the 「選んだノート」 panel.
+//! Each is one step on the picked notes of the shown take, as
 //! `match_velocity` is.
 
 use std::collections::BTreeSet;
@@ -66,7 +66,7 @@ impl Play {
             .map(|count| StatusMessage::NotesLegato { count })
     }
 
-    /// 「ノートを加工する」 (round 13, W5). Says nothing in the status line; the step's name is
+    /// 「ノートを加工する」. Says nothing in the status line; the step's name is
     /// in 「操作の記録」.
     pub fn shape_notes(
         &mut self,

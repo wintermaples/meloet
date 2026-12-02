@@ -1,4 +1,4 @@
-//! 「設定ごとお気に入りに…」 (round 13, P11): plugins kept with their whole state, which the
+//! 「設定ごとお気に入りに…」: plugins kept with their whole state, which the
 //! shelf's 「お気に入り」 lists under category headings. `plugin-favorites.json` next to the
 //! settings: they belong to the PC, not to a song, and keeping, renaming, moving or removing
 //! one, or renaming a category, is no step.

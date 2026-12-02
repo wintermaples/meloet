@@ -1,4 +1,4 @@
-//! Round 13 P3, 「参考曲」: the reference file made ready to be heard, off the core thread
+//! 「参考曲」: the reference file made ready to be heard, off the core thread
 //! (the thread `meloet-reference`). It is read as audio clips are (`audiofiles::decode`,
 //! `resample`): a wav at the engine's rate with one or two channels is played from where it
 //! is; anything else is decoded and brought to the rate once, into the cache

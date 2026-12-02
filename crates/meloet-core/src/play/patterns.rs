@@ -1,4 +1,4 @@
-//! The piano roll's 「パターン ▾」 (P4): a drum pattern is heard once with ▶ and its notes are
+//! The piano roll's 「パターン ▾」: a drum pattern is heard once with ▶ and its notes are
 //! written into the drum rows with 「置く」 (Enter).
 
 use std::collections::BTreeSet;

@@ -1,4 +1,4 @@
-//! The clash map of round 14 M12 (docs/architecture.md 27-27): how much of one track's sound
+//! The clash map (docs/architecture.md 27-27): how much of one track's sound
 //! the other tracks cover, slice by slice and band by band, from the octave band powers of
 //! the windows each track was heard in alone (`Spectrum` with its windows kept).
 //!

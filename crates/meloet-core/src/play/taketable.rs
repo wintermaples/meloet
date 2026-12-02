@@ -1,4 +1,4 @@
-//! The take table (round 14 N1; docs/architecture.md 27-33): 「歌詞の行 × テイク」 of a vocal
+//! The take table (docs/architecture.md 27-33): 「歌詞の行 × テイク」 of a vocal
 //! clip. The table and what is heard of it are neither a step nor part of the song; a cell
 //! is chosen with `Command::SetComp` (`comp.rs`).
 //!

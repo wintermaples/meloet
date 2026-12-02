@@ -11,7 +11,7 @@ use meloet_protocol::{
     StripRef,
 };
 
-use crate::ai::rule::testing::write_track as write;
+use crate::ai::rule::testing::{add_marker, set_tempo, write_track as write};
 use crate::ai::{AiAnswer, AiAsk, AiRefusal, ProposalEnd};
 use crate::feed::EngineOp;
 use crate::instruments;
@@ -192,14 +192,8 @@ fn mixed_batch() -> Vec<AiAsk> {
         write(1, vec![note(960, 67)]),
         write(2, vec![note(0, 36), note(BAR, 38)]),
         fader(T1, -6.0),
-        AiAsk::SetTempo {
-            tick: 0,
-            bpm: 120.0,
-        },
-        AiAsk::AddMarker {
-            tick: BAR,
-            name: "サビ".into(),
-        },
+        set_tempo(120.0),
+        add_marker(BAR, "サビ"),
     ]
 }
 
@@ -444,10 +438,7 @@ fn what_is_taken_is_marked_as_the_ais_and_what_is_not_taken_leaves_no_mark() {
         write(1, vec![new(960, 67)]),
         write(2, vec![new(0, 36)]),
         fader(T1, -6.0),
-        AiAsk::SetTempo {
-            tick: 0,
-            bpm: 120.0,
-        },
+        set_tempo(120.0),
     ]);
     // Waiting, a proposal marks nothing in the song.
     assert_eq!(r.doc(), song);

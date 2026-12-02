@@ -3,7 +3,7 @@
 use meloet_model::{Doc, Note, TrackId};
 use meloet_protocol::{Command, SendBus, StripRef, TimelineRef};
 
-use crate::ai::rule::testing::write_clip;
+use crate::ai::rule::testing::{add_marker, create_clip, delete_clips, set_tempo, write_clip};
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model, PluginSaid, StateAsk};
@@ -65,6 +65,13 @@ fn counts(m: &Model) -> (u32, u32) {
 
 fn track(m: &Model) -> u32 {
     doc(m).tracks[0].id.0
+}
+
+/// The clip of the first track that starts at `tick`.
+fn clip_at(m: &Model, tick: u64) -> u32 {
+    let doc = doc(m);
+    let clip = doc.tracks[0].clips.iter().find(|c| c.start == tick);
+    clip.expect("a clip there").id.0
 }
 
 fn gain(track: u32, db: f32) -> Command {
@@ -130,8 +137,8 @@ fn mix_and_write(m: &mut Model) -> u32 {
         commit: true,
     };
     done(m, screen(7, send));
-    let made = done(m, in_batch(7, AiAsk::CreateClip { track: 1, tick: 0 }));
-    let clip = made.clip.expect("the clip made");
+    done(m, in_batch(7, create_clip(1, 0)));
+    let clip = clip_at(m, 0);
     done(
         m,
         in_batch(7, write_clip(clip, vec![note(0, 60), note(480, 64)])),
@@ -142,7 +149,7 @@ fn mix_and_write(m: &mut Model) -> u32 {
 #[test]
 fn a_batch_is_one_step_and_undo_and_redo_go_over_all_of_it() {
     let m = &mut Model::new(Settings::default());
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 90.0 });
+    done(m, set_tempo(90.0));
     let before = doc(m);
     let clip = mix_and_write(m);
     assert_eq!(
@@ -198,8 +205,8 @@ fn a_batch_is_one_step_and_undo_and_redo_go_over_all_of_it() {
 #[test]
 fn a_batch_taken_back_leaves_no_trace() {
     let m = &mut Model::new(Settings::default());
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 90.0 });
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 95.0 });
+    done(m, set_tempo(90.0));
+    done(m, set_tempo(95.0));
     let name = doc(m).name;
     m.play.saved_as(name);
     assert!(!m.ai_song().unsaved);
@@ -236,8 +243,8 @@ fn a_batch_taken_back_leaves_no_trace() {
 #[test]
 fn the_step_that_could_be_redone_can_be_redone_after_a_batch_taken_back() {
     let m = &mut Model::new(Settings::default());
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 90.0 });
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 95.0 });
+    done(m, set_tempo(90.0));
+    done(m, set_tempo(95.0));
     let end = doc(m);
     done(m, AiAsk::Undo);
     let before = doc(m);
@@ -415,25 +422,15 @@ fn a_change_that_did_not_wait_ends_the_batch_where_it_is() {
 #[test]
 fn undoing_a_batch_brings_back_what_was_selected_before_it() {
     let m = &mut Model::new(Settings::default());
-    let a = done(m, AiAsk::CreateClip { track: 1, tick: 0 })
-        .clip
-        .unwrap();
+    done(m, create_clip(1, 0));
+    let a = clip_at(m, 0);
     m.handle(Input::Command(Command::SelectClip { clip: Some(a) }));
     assert_eq!(m.view().arrange.selected_clips, [a]);
 
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, gain(track(m), -3.0)));
-    done(m, in_batch(1, AiAsk::DeleteClips { clips: vec![a] }));
-    done(
-        m,
-        in_batch(
-            1,
-            AiAsk::AddMarker {
-                tick: 0,
-                name: "A".into(),
-            },
-        ),
-    );
+    done(m, in_batch(1, delete_clips(vec![a])));
+    done(m, in_batch(1, add_marker(0, "A")));
     assert!(m.view().arrange.selected_clips.is_empty());
     done(m, AiAsk::Commit { batch: 1 });
     assert!(m.view().arrange.selected_clips.is_empty());
@@ -448,7 +445,7 @@ fn undoing_a_batch_brings_back_what_was_selected_before_it() {
 
     // Taken back: selected as before it, too.
     done(m, AiAsk::Begin { batch: 2 });
-    done(m, in_batch(2, AiAsk::DeleteClips { clips: vec![a] }));
+    done(m, in_batch(2, delete_clips(vec![a])));
     assert!(m.view().arrange.selected_clips.is_empty());
     done(m, AiAsk::Rollback { batch: 2 });
     assert_eq!(m.view().arrange.selected_clips, [a]);
@@ -540,7 +537,7 @@ fn what_the_person_does_waits_for_the_batch_and_is_served_in_order_after_it() {
 fn after_a_batch_taken_back_what_waited_meets_the_song_as_it_was() {
     let m = &mut Model::new(Settings::default());
     let t = track(m);
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 90.0 });
+    done(m, set_tempo(90.0));
     let before = doc(m);
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, rename(t, "a")));
@@ -565,7 +562,7 @@ fn after_a_batch_taken_back_what_waited_meets_the_song_as_it_was() {
 #[test]
 fn the_persons_undo_during_a_batch_takes_back_the_whole_batch_afterwards() {
     let m = &mut Model::new(Settings::default());
-    done(m, AiAsk::SetTempo { tick: 0, bpm: 90.0 });
+    done(m, set_tempo(90.0));
     let before = doc(m);
     mix_and_write(m);
     person(m, Command::Undo);
@@ -872,27 +869,14 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
     }
 
     // A clip cut on its edge, and clips that cannot be joined.
-    let a = done(m, AiAsk::CreateClip { track: 1, tick: 0 })
-        .clip
-        .unwrap();
+    done(m, create_clip(1, 0));
+    let a = clip_at(m, 0);
     let split = Command::SplitClipAt { clip: a, tick: 0 };
     assert!(matches!(screen(m, split), AiRefusal::Cannot(_)));
-    let b = done(
-        m,
-        AiAsk::CreateClip {
-            track: 1,
-            tick: 1920 * 4 * 8,
-        },
-    );
-    let far = done(
-        m,
-        AiAsk::CreateClip {
-            track: 1,
-            tick: 1920 * 4 * 16,
-        },
-    );
+    done(m, create_clip(1, 1920 * 4 * 8));
+    done(m, create_clip(1, 1920 * 4 * 16));
     let join = Command::JoinClips {
-        clips: vec![a, far.clip.unwrap()],
+        clips: vec![a, clip_at(m, 1920 * 4 * 16)],
     };
     assert!(matches!(screen(m, join), AiRefusal::Cannot(_)));
     // Onto another clip.
@@ -903,7 +887,6 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
         copy: false,
     };
     assert_eq!(screen(m, onto), AiRefusal::Overlap);
-    assert!(b.clip.is_some());
     assert_eq!(m.ai_song().undo_count, 4);
 }
 

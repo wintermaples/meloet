@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{Tools, at_or_tick, done, done_value, failed, name_ok, path_ok, track_of};
+use crate::rules::clips;
 use crate::trackref::TrackRef;
 
 /// Clips one call takes.
@@ -235,7 +236,7 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
         check!(clips_ok(&a.clips));
-        Ok(self.write(AiAsk::DeleteClips { clips: a.clips }).await)
+        Ok(self.write(clips::delete(a.clips)).await)
     }
 
     /// Moves clips along and to other tracks, together, as one undo step. Nothing moves when
@@ -341,10 +342,7 @@ impl Tools {
             return Ok(failed("takes are numbered from 1"));
         }
         Ok(self
-            .write(AiAsk::SwitchTake {
-                clip: a.clip,
-                index: a.take - 1,
-            })
+            .write_rule(clips::switch_take(a.clip, a.take - 1))
             .await)
     }
 

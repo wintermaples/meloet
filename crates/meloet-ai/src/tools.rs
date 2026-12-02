@@ -50,6 +50,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::rules::notes::AiPlace;
+use crate::rules::{clips, timeline};
 use meloet_core::ai::{
     AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiOutcome, AiRefusal, AiSong,
 };
@@ -869,18 +870,18 @@ impl Tools {
         let map = TempoMap::new(&read.song.doc.timeline);
         let tick = check!(place(&map, &args.at));
         let track = check!(number_of(&read, args.track));
-        let ask = match (args.bars, &args.end) {
-            (None, None) => AiAsk::CreateClip { track, tick },
+        let rule = match (args.bars, &args.end) {
+            (None, None) => clips::create(track, tick),
             (Some(bars), None) if (1..=MAX_BAR).contains(&u64::from(bars)) => {
                 let end = map.tick_of_bar(map.meter_at(tick).bar + u64::from(bars));
-                AiAsk::CreateClipTo { track, tick, end }
+                clips::create_to(track, tick, end)
             }
             (None, Some(end)) => {
                 let end = check!(place(&map, end));
                 if end <= map.meter_at(tick).bar_tick {
                     return Ok(failed("`end` must be after the head of the bar of `at`"));
                 }
-                AiAsk::CreateClipTo { track, tick, end }
+                clips::create_to(track, tick, end)
             }
             _ => {
                 return Ok(failed(format!(
@@ -888,7 +889,7 @@ impl Tools {
                 )));
             }
         };
-        let (d, mut value) = check!(self.put(ask, &map).await);
+        let (d, mut value) = check!(self.put(rule, &map).await);
         let made = check!(self.read().await);
         let clip = (made.song.doc.tracks.iter())
             .flat_map(|t| t.clips.iter())
@@ -914,12 +915,7 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
         let name = check!(name_ok(&args.name));
-        Ok(self
-            .write(AiAsk::RenameClip {
-                clip: args.clip,
-                name,
-            })
-            .await)
+        Ok(self.write_rule(clips::rename(args.clip, name)).await)
     }
 
     /// Sets the tempo from a place on (a tempo change there, or the song's start tempo), as
@@ -946,12 +942,7 @@ impl Tools {
                 check!(place(&TempoMap::new(&read.song.doc.timeline), at))
             }
         };
-        Ok(self
-            .write(AiAsk::SetTempo {
-                tick,
-                bpm: args.bpm,
-            })
-            .await)
+        Ok(self.write(timeline::set_tempo(tick, args.bpm)).await)
     }
 
     /// Adds a marker, as one undo step.
@@ -970,7 +961,7 @@ impl Tools {
         let name = check!(name_ok(&args.name));
         let read = check!(self.read().await);
         let tick = check!(place(&TempoMap::new(&read.song.doc.timeline), &args.at));
-        Ok(self.write(AiAsk::AddMarker { tick, name }).await)
+        Ok(self.write(timeline::add_marker(tick, name)).await)
     }
 
     /// Adds a keys track below the last one with a built-in sound, an instrument plugin or

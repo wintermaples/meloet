@@ -6,7 +6,7 @@ use meloet_engine::BlockTiming;
 use meloet_midi::Keyboard;
 use meloet_model::playback::{PlayEvent, PlayKind};
 use meloet_protocol::{Band, InstrumentKind, ServerMessage, ShelfMode, StatusMessage, Theme};
-use meloet_sounds::Samples;
+use meloet_soundfiles::Samples;
 
 use super::*;
 
@@ -1347,12 +1347,12 @@ struct SoundRig {
 
 impl SoundRig {
     fn new(label: &str, instruments: &[BuiltinInstrument]) -> SoundRig {
-        let dir = meloet_sounds::test_help::tiny_pack(label, instruments);
+        let dir = meloet_soundfiles::test_help::tiny_pack(label, instruments);
         let (tx, read) = channel();
         let done = move |instrument, bank| {
             let _ = tx.send((instrument, bank));
         };
-        let library = Library::open(meloet_sounds::read_pinned(&dir), Box::new(done));
+        let library = Library::open(meloet_soundfiles::read_pinned(&dir), Box::new(done));
         let mut model = Model::new(Settings::default()).with_sounds(library.installed());
         let parts = Engine::new(EngineConfig {
             max_tracks: MAX_TRACKS,
@@ -1504,7 +1504,7 @@ fn a_song_from_a_pc_with_more_sounds_plays_as_the_sine_wave() {
 #[test]
 fn the_core_reads_the_sounds_off_its_thread_and_says_when_a_row_is_ready() {
     use BuiltinInstrument as B;
-    let dir = meloet_sounds::test_help::tiny_pack("core", &[B::GrandPiano, B::StudioKit]);
+    let dir = meloet_soundfiles::test_help::tiny_pack("core", &[B::GrandPiano, B::StudioKit]);
     std::fs::write(dir.join("studioKit/instrument.json"), "not json").unwrap();
     let core = Core::start(CoreOptions {
         sounds_dir: Some(dir.clone()),

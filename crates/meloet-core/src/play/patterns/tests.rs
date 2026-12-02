@@ -406,7 +406,7 @@ fn on_an_sf2_kit_the_keys_it_does_not_have_are_left_out_and_counted() {
         None => {
             let sample = m.view().piano_roll.pattern_sample.unwrap();
             assert_eq!((&sample.id, sample.playing), (&p.id, None));
-            let key = meloet_sounds::sf2store::Sf2Key {
+            let key = meloet_soundfiles::sf2store::Sf2Key {
                 file: crate::state::added_tests::TINY.into(),
                 bank: 128,
                 program: 0,

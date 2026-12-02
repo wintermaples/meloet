@@ -15,7 +15,7 @@ use std::thread::JoinHandle;
 
 use meloet_model::SamplerRef;
 use meloet_sound::sampler::{OwnAudio, SampleBank};
-use meloet_sounds::Samples;
+use meloet_soundfiles::Samples;
 
 use crate::audiofiles::AudioStore;
 use crate::audiofiles::decode::Decoder;
@@ -207,7 +207,7 @@ impl SamplerStore {
             .retain(|(s, _)| PieceKey::of(s) != *key);
     }
 
-    /// As [`meloet_sounds::Library::held`].
+    /// As [`meloet_soundfiles::Library::held`].
     #[cfg(feature = "dev-hooks")]
     pub fn held(&self) -> Vec<(String, usize, usize)> {
         (self.banks.borrow().iter())

@@ -1,5 +1,5 @@
 [package]
-name = "meloet-sounds"
+name = "meloet-soundfiles"
 version = "0.7.0"
 edition.workspace = true
 license.workspace = true

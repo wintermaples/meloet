@@ -16,9 +16,9 @@ use meloet_model::{
 use meloet_plugin::wire::KeyName;
 use meloet_sound::sampler::SampleBank;
 use meloet_sound::sf2::Sf2File;
-use meloet_sounds::Library;
-use meloet_sounds::sf2store::Sf2Store;
-use meloet_sounds::{Samples, sampled};
+use meloet_soundfiles::Library;
+use meloet_soundfiles::sf2store::Sf2Store;
+use meloet_soundfiles::{Samples, sampled};
 
 use super::Play;
 use crate::ai::{AiAnswer, AiKey, AiKeyMap, AiKeyNote, AiKeySource, AiRefusal};

@@ -254,7 +254,7 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     assert_eq!(sf2_hashes(&path), [hash.clone(), hash.clone()]);
     drop(core);
     // The hash was noted beside the copy, for the starts after.
-    let listed = meloet_sounds::sf2store::list(&root.join("sf2"));
+    let listed = meloet_soundfiles::sf2store::list(&root.join("sf2"));
     assert_eq!(listed[0].sha256, hash);
 
     // The next start has the file, and the song opens with its presets.

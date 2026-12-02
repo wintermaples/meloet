@@ -2414,7 +2414,7 @@ dependencies = [
  "meloet-smf",
  "meloet-songfile",
  "meloet-sound",
- "meloet-sounds",
+ "meloet-soundfiles",
  "meloet-stretch",
  "rubato",
  "serde",
@@ -2555,7 +2555,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "meloet-sounds"
+name = "meloet-soundfiles"
 version = "0.7.0"
 dependencies = [
  "meloet-model",

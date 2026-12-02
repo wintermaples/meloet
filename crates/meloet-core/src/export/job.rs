@@ -24,7 +24,7 @@ use meloet_export::tags;
 use meloet_export::wave::WaveBars;
 use meloet_model::{Doc, InstrumentRef, PluginPlace, TickRange, TrackId};
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportFailure, ExportFormat, ExportLoudness, ExportTail};
-use meloet_sounds::Samples;
+use meloet_soundfiles::Samples;
 
 use super::pack;
 use super::render::{ExportEngine, Plugs};

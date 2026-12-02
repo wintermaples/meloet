@@ -6,7 +6,7 @@ use std::sync::Arc;
 use meloet_model::song::{Doc, Note};
 use meloet_model::{BuiltinInstrument, InstrumentRef, Language, NewTake, edit};
 use meloet_sound::sampler::SampleBank;
-use meloet_sounds::Samples;
+use meloet_soundfiles::Samples;
 
 use super::fixture::{BLOCK, Place, RATE};
 use super::render::{ExportEngine, Plugs};

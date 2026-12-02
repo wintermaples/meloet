@@ -2,7 +2,7 @@
 //! window, the copy into meloet, and a file whose samples do not read.
 
 use meloet_protocol::{ShelfMode, StatusMessage};
-use meloet_sounds::sfzstore::SfzInfo;
+use meloet_soundfiles::sfzstore::SfzInfo;
 
 use super::{Effect, Input, Model};
 use crate::layout::SidePanel;

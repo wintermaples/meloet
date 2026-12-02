@@ -59,7 +59,7 @@ fn tone_wav() -> Vec<u8> {
     bytes
 }
 
-const TEMP_PREFIX: &str = "meloet-sounds-test-";
+const TEMP_PREFIX: &str = "meloet-soundfiles-test-";
 
 /// An empty folder under the system's temporary folder. It is removed when the test's thread
 /// ends (each test has a thread of its own), passed or failed.

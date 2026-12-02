@@ -5,7 +5,7 @@ use meloet_protocol::{
     Band, Command, EffectKind, EffectRef, InsertRef, InstrumentKind, ParamRef, PluginSlotRef,
     SelectedParams, SendBus, ShelfMode, SoundRef, StripRef,
 };
-use meloet_sounds::sf2store::Sf2Key;
+use meloet_soundfiles::sf2store::Sf2Key;
 
 use super::*;
 use crate::ai::AiAsk;

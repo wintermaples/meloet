@@ -9,7 +9,7 @@ use std::sync::Arc;
 use meloet_model::mixer::new_track_sends;
 use meloet_model::{BuiltinInstrument, InstrumentGroup, InstrumentRef, Song};
 use meloet_protocol::{InstrumentKind, StatusMessage};
-use meloet_sounds::sf2store::Sf2Key;
+use meloet_soundfiles::sf2store::Sf2Key;
 
 use super::Play;
 use super::seats::{AUDITION_SEAT, Seats};
@@ -171,7 +171,7 @@ impl Play {
 
     /// None of the sounds that need the sound pack can sound: the pack is not found.
     pub fn pack_missing(&self) -> bool {
-        !(self.sounds.available().into_iter()).any(meloet_sounds::sampled)
+        !(self.sounds.available().into_iter()).any(meloet_soundfiles::sampled)
     }
 
     /// The presets the added SF2 files have. Told at the start.

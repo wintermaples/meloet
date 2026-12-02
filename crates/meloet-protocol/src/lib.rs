@@ -18,6 +18,7 @@ mod bounce;
 mod chords;
 mod clash;
 mod click;
+mod command;
 mod comp;
 mod compare;
 mod curves;
@@ -119,6 +120,9 @@ pub use clash::{
     ClashView,
 };
 pub use click::{CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, ClickSound, ClickWhen};
+pub use command::{
+    AutomationCommand, EffectsCommand, ExportCommand, MixerCommand, PluginsCommand, TimelineCommand,
+};
 pub use comp::{AudioTakeView, COMP_ROWS_MAX, CompPiece, TUNE_STRENGTH_MAX, TuneView};
 pub use compare::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
 pub use curves::{
@@ -304,131 +308,6 @@ pub enum Command {
     Locate {
         tick: u64,
     },
-    /// The tempo typed into the transport. Quarter notes a minute as typed; Rust keeps 0.01 steps.
-    /// It changes the tempo in force where the play line is: the tempo point at or before it
-    /// (inside a ramp, the point the ramp starts from), the head's tempo when there is none.
-    /// With tempo points in the song the status line says `StatusMessage::TempoPointSet`.
-    SetTempo {
-        bpm: f64,
-    },
-    /// The meter typed into the transport: of the meter change in force where the play line
-    /// is, the head's when there is none. With meter changes in the song the status line says
-    /// `StatusMessage::MeterChangeSet`.
-    SetMeter {
-        num: u8,
-        den: u8,
-    },
-    // Tempo points are named by their tick and meter changes by their bar (from 0); 0 is the
-    // song's head (`timeline.rs`). A command that names a place with nothing at it does
-    // nothing. Each command that changes the song is one step.
-    //
-    // The screen snaps what it sends (tempo points and markers to the heads of beats); core
-    // snaps the same way again, to the nearest head of a beat, the later one on a tie.
-    /// ▸ and ▾ of the row "テンポ ・ 拍子の変更" of the arrange view (`TimelineView::open`).
-    /// No step.
-    SetTimelineOpen {
-        open: bool,
-    },
-    /// A double click on the tempo row. `bpm` is the tempo of the line there, which the
-    /// screen reads from its map. A point already at `tick` gets `bpm`; tick 0 is
-    /// the head's tempo. The new point is selected.
-    AddTempoPoint {
-        tick: u64,
-        bpm: f64,
-    },
-    /// A drag of a tempo point, or a value typed on it: where it is and what it says when
-    /// the drag ends; either may be as before. The head (`tick` 0) only takes `bpm`. A point
-    /// that lands on another one takes its place (the other one goes). The point's ramp
-    /// stays. Selected afterwards.
-    MoveTempoPoint {
-        tick: u64,
-        to_tick: u64,
-        bpm: f64,
-    },
-    /// "次の点まで、だんだん" of a tempo point's right-click menu. `tick` 0: from the head.
-    SetTempoRamp {
-        tick: u64,
-        on: bool,
-    },
-    /// A double click on the meter row: a flag at the head of `bar`. A flag already there, and
-    /// bar 0 (the head's meter), get the meter. `num` 1..=12 and `den` 2, 4, 8 or 16; other
-    /// values do nothing. The new flag is selected.
-    AddMeterChange {
-        bar: u32,
-        num: u8,
-        den: u8,
-    },
-    /// A drag of a flag. Bar 0 does not move. A flag that lands on another one takes its place.
-    MoveMeterChange {
-        bar: u32,
-        to_bar: u32,
-    },
-    /// A meter typed on a flag (`bar` 0: the head's).
-    SetMeterChange {
-        bar: u32,
-        num: u8,
-        den: u8,
-    },
-    /// A press on a tempo point, a flag or a marker's name tag in a way that does not go
-    /// there (the right click), and a press on nothing (`None`). A thing that is not there
-    /// selects nothing. For a tempo point and a flag the status line says
-    /// `StatusMessage::TempoRampSelected`, `TempoPointSelected` or `MeterChangeSelected`.
-    SelectTimeline {
-        target: Option<TimelineRef>,
-    },
-    /// Delete on the selected thing, "消す" of the right-click menus. The head does not go.
-    DeleteTimeline {
-        target: TimelineRef,
-    },
-    /// K: a marker where the play line is (where it is heard, while playing), snapped to the
-    /// nearest head of a beat. `name` is "マーカー 4" in the screen's words, the number being
-    /// the song's markers with this one. The marker is selected and its name field is open
-    /// (`TimelineView::renaming`); the status line says `StatusMessage::MarkerAdded`. Markers
-    /// may share a tick.
-    ///
-    /// `tick`: `None` for K. `Some` for a double click on an empty place of the marker row and
-    /// 「ここにマーカーを足す」 of its right-click menu: the marker goes there, snapped by Rust
-    /// to the nearest head of a beat; otherwise as K.
-    AddMarker {
-        name: String,
-        tick: Option<u64>,
-    },
-    /// A double click on a marker, F2 on the selected one, "名前を変える": opens its name
-    /// field (`TimelineView::renaming`) and selects it. No step.
-    OpenMarkerName {
-        id: u32,
-    },
-    /// Enter in the name field. Spaces around the name are left out. An empty name, or one of
-    /// spaces only, or the same name, keeps the old name and is no step. Closes the field
-    /// when it is this marker's.
-    RenameMarker {
-        id: u32,
-        name: String,
-    },
-    /// Esc in the name field, and the field losing the focus. The name stays as it was (for
-    /// a marker just added: the name it was added with).
-    CloseMarkerName,
-    /// A drag of a marker.
-    MoveMarker {
-        id: u32,
-        tick: u64,
-    },
-    /// A press on a marker: selects it and goes to its tick as `Locate` does. No step.
-    GoToMarker {
-        id: u32,
-    },
-    /// Alt → and Alt ←: to the first marker after the play line (`forward`), or the last one
-    /// before it. Nothing when there is none. Selects the marker it goes to, as a press on it
-    /// does. No step.
-    StepMarker {
-        forward: bool,
-    },
-    /// "ここから次のマーカーまでをループに": the loop's range becomes this marker's tick to the
-    /// next marker's that is later (the song's end after the last marker, docs/architecture.md
-    /// 21-12), which is one step, and the loop is turned on, which is none.
-    LoopFromMarker {
-        id: u32,
-    },
     /// 0, 1 or 2.
     SetCountIn {
         bars: u8,
@@ -461,19 +340,6 @@ pub enum Command {
     SelectTrack {
         track: u32,
         from_arm: bool,
-    },
-    /// M, and Shift M on the selected track. Mute is part of the song: saved, and one step
-    /// that undo takes back. A muted track is silent when the song plays (and while recording),
-    /// but keys played on it still sound: mute is only about what the song plays. A muted
-    /// track stays silent when it is soloed too.
-    ToggleMute {
-        track: u32,
-    },
-    /// S, and Shift S on the selected track. Solo is only for listening: not saved, not a
-    /// step. Any number of tracks may be soloed; while one is, the song plays only the soloed
-    /// tracks. Keys played sound on the selected track all the same.
-    ToggleSolo {
-        track: u32,
     },
     // The four below change the song: each is one step that undo takes back, and none does
     // anything while counting in or recording.
@@ -571,158 +437,6 @@ pub enum Command {
         instrument: InstrumentKind,
     },
     StopSample,
-    // The mixer. A strip is named by `StripRef`, an insert slot by `InsertRef`.
-    //
-    // Fader, pan, send and parameter each come with `commit`, because a drag must be heard
-    // while it goes on and still be one step:
-    // - `commit: false` (every move of a drag): only the sound changes. The song does not,
-    //   nothing is a step, and no state comes back; the screen shows the value it drags.
-    //   Rust keeps the value as a "preview" of that one fader, pan, send or parameter.
-    // - `commit: true` (the button let go, a value typed, a key step): the song gets the
-    //   value as one step, and the preview of that control is over. A value the song has
-    //   already is no step.
-    // - `CancelMixPreview` (Esc during the drag): every preview is over and the sound is
-    //   back at the song's values.
-    // The keys (spec 3, 86-7: ↑ ↓ ← →, Home on a fader, pan or send that has the focus) use
-    // the same two: every key step is sent with `commit: false`, and the screen sends the
-    // value once more with `commit: true` when no key was pressed for 1 second after the last
-    // one was let go, or the focus leaves. So the run of key steps is one step.
-    // A preview is also over when the song changes under it (a step, undo, redo, another
-    // song). All of this works while counting in or recording too, as do `ToggleReturnMute`,
-    // `RemoveEffect` and the mute of a track: none of them moves where a take is recorded.
-    // Values out of range are brought into range by Rust.
-    /// The fader of a strip. `db`: `None` is −∞; below −60 becomes −∞, above +6 becomes +6
-    /// (spec 2 「メーターとフェーダーの目盛」). Rust keeps 0.01 steps.
-    SetGain {
-        strip: StripRef,
-        db: Option<f32>,
-        commit: bool,
-    },
-    /// The pan knob: -100 (all left) to 100 (all right), 0 the middle ("L 20" is -20). The
-    /// master has one too (mock F4-Mixer).
-    SetPan {
-        strip: StripRef,
-        pan: i32,
-        commit: bool,
-    },
-    /// How much of a track goes to a return, taken after its fader and pan or before them
-    /// (`SetSendPre`). `db` as in `SetGain`. Nothing for a return the song does not have.
-    SetSend {
-        track: u32,
-        bus: SendBus,
-        db: Option<f32>,
-        commit: bool,
-    },
-    /// A parameter of an effect that comes with meloet, in an insert slot (a plugin's:
-    /// `SetPluginParam`). `effect` is the effect the screen shows
-    /// there and `param` the parameter's place in its table (`EFFECT_PARAMS`); when the slot
-    /// holds another effect by now, or none, the command is dropped. `value` is in the
-    /// parameter's own unit: a step is its number from 0, a switch 0 or 1.
-    SetParam {
-        insert: InsertRef,
-        effect: EffectKind,
-        param: u32,
-        value: f32,
-        commit: bool,
-    },
-    /// Esc while a fader, pan, send or parameter is dragged (see above).
-    CancelMixPreview,
-    /// The M of a return strip: the return is silent, or sounds again. Part of the song (one
-    /// step, saved), as the mute of a track is. The S and ● of a return, and M, S and ● of
-    /// the master, do nothing and have no command (spec 7 A-11).
-    ToggleReturnMute {
-        bus: SendBus,
-    },
-    /// Takes the effect out of its slot, as one step. The slots below stay where they are.
-    /// When it was the selected one, nothing is selected afterwards. 「外す」 of the slot's
-    /// right-click menu, and Delete on the selected slot. A plugin goes the same way (its
-    /// window closes). The status line says `StatusMessage::EffectRemoved`.
-    RemoveEffect {
-        insert: InsertRef,
-    },
-    /// A click on an insert slot that holds an effect or a plugin: it becomes the selected
-    /// one (`ParamsView::selected`). `None`, or a slot that is empty: nothing is selected
-    /// (the panel stays as it is). Not a step, and it works while recording too. An empty
-    /// slot ("空き ＋") opens the shelf instead: `OpenShelf` with `ShelfMode::InsertEffect`.
-    ///
-    /// What comes with it (spec 3 「パラメータ」): for an effect that comes with meloet, and
-    /// for a plugin whose `PluginWindowKind` is `NotYet` or `None`, the parameters panel
-    /// (`Band::Params`) opens, in front; for `NotYet` the status line says
-    /// `StatusMessage::PluginWindowNotYet`. For a plugin whose window opens, the window opens
-    /// as `OpenPluginWindow` does (it comes to the front when it is open already) and the
-    /// panel stays as it is. A plugin that is not `PluginState::Ready` is selected and
-    /// nothing else happens.
-    SelectInsert {
-        insert: Option<InsertRef>,
-    },
-    /// A click on the instrument slot of a track whose sound is a plugin: the plugin becomes
-    /// the selected one (`SelectedParams::Plugin` with `PluginSlotRef::Instrument`), with
-    /// its window or the panel as for `SelectInsert`. A click on the sound's name in a track's
-    /// header sends it too. For a sound that comes with meloet or a preset of an SF2 file the
-    /// panel opens, in front, and says that there are no parameters (`SelectedParams::Sound`),
-    /// and so does the status line (`StatusMessage::NoParams`; spec 3, 19-A). Nothing for a
-    /// track that is gone and for a vocal track.
-    SelectInstrument {
-        track: u32,
-    },
-    /// A row of the parameters panel is chosen (a click, ↑ ↓): `SelectedInsert::row` or
-    /// `SelectedPlugin::row`. `param` is the parameter's place in the effect's table for an
-    /// effect that comes with meloet, `ParamRow::id` for a plugin, and the
-    /// knob's place in `SoundKnob::ALL` for a sound that comes with meloet
-    /// (`SoundKnobsView::row`). The status line then says `StatusMessage::ParamSelected`,
-    /// `StatusMessage::PluginParamSelected` or `StatusMessage::SoundKnobSelected`. `None`, or a
-    /// number the effect has no parameter for: no row.
-    SelectParam {
-        param: Option<u32>,
-    },
-    /// A parameter of the selected plugin, moved in the parameters panel. `table` is the
-    /// table the screen shows (`SelectedPlugin::table`) and `param` a `ParamRow::id` of it;
-    /// when the plugin at `slot` has another table by now, or `slot` holds no plugin that is
-    /// `PluginState::Ready`, the command is dropped. `value` is 0.0..=1.0 (`ParamRow::value`;
-    /// a step as n / (steps − 1), a switch 0 or 1). `commit` as for `SetParam`: with `false`
-    /// only the plugin hears the value, with `true` the song gets it as one step, and
-    /// `CancelMixPreview` puts the plugin back at the song's value. Either way the value and
-    /// its text come back in a `ParamValues` message.
-    ///
-    /// While the plugin's window is open, a `commit: true` first makes a step of what was
-    /// changed in the window until then (spec 3, Y15), then its own.
-    SetPluginParam {
-        slot: PluginSlotRef,
-        table: u32,
-        param: u32,
-        value: f64,
-        commit: bool,
-    },
-    /// Enter in the value field of a row of the parameters panel (spec 3, 86-6): `text` as
-    /// typed, with or without the unit. For an effect that comes with meloet Rust reads the
-    /// number in it ("4" is 4 : 1); for a plugin the plugin reads it. The value is set as one
-    /// step. A value past an end of the range is put at that end, and the status line says
-    /// `StatusMessage::ParamClamped`. A text that does not read as a value changes nothing,
-    /// and the status line says `StatusMessage::ParamRejected`. A stale `param` is dropped as
-    /// for `SetParam` and `SetPluginParam`. For a plugin the value is set, and the status
-    /// line speaks, once the plugin has read the text: a moment after the command.
-    TypeParam {
-        param: ParamRef,
-        text: String,
-    },
-    /// 「とばす」 and 「もどす」 (spec 3, 13-A, 86-1): the mark at the left of a slot, B on the
-    /// selected slot, 「とばす」 in the head of the parameters panel and in the right-click
-    /// menu. Flips `InsertView::bypassed`, as one step, saved with the song. Nothing for an
-    /// empty slot, and nothing for a plugin that is `PluginState::Stopped`. It works while
-    /// counting in or recording too. The status line says `StatusMessage::EffectBypassed`.
-    ToggleBypass {
-        insert: InsertRef,
-    },
-    /// A drag of a slot inside its strip, 「上へ動かす」 and 「下へ動かす」 (spec 3, 86-2), as
-    /// one step. `to`: the place of the slot among the four as they are afterwards, from 0;
-    /// past the end is the end. The slots between move by one, empty ones too, as tracks do
-    /// for `MoveTrack` (「上へ動かす」 is `to: slot − 1`). The selected insert and the open
-    /// windows stay with their effects. Nothing for an empty slot, or when `to` is where it
-    /// is. The status line says `StatusMessage::InsertsReordered`.
-    MoveInsert {
-        insert: InsertRef,
-        to: u8,
-    },
     /// `ShelfMode::InsertEffect`: a click on a row of the shelf's effects, ↑ ↓. The row
     /// becomes `ShelfView::chosen_effect`. There is nothing to audition: the effect is in
     /// the song only after `ShelfConfirm`. `None`: no row.
@@ -1077,50 +791,6 @@ pub enum Command {
     DiscardRecovered,
     /// "ファイルの場所をひらく" on the hint about a recovery file that did not read.
     ShowRecoveryFile,
-    /// "もう一度スキャン" (right of the shelf's heading 「あとから入れたもの」, and under the plugin
-    /// places): every bundle of every place is looked at again. Plugins that stopped a scan
-    /// before are passed over (spec 3 Y13); `RetryStoppedPlugin` tries one of them again.
-    /// While it runs, `PluginsView::scan` counts; does nothing while a counted scan runs.
-    RescanPlugins,
-    /// "もう一度ためす" on a row of the dialog 「スキャンで止まったプラグイン」: that one plugin
-    /// (or that whole bundle) is scanned again. `path` and `id` are `StoppedPluginView::path`
-    /// and `StoppedPluginView::id`. The row is `retrying` until it is done; then it is gone
-    /// (the plugin is in the shelf) or back as it was, and the status line says
-    /// `ScanRetryAdded` or `ScanRetryStopped`.
-    RetryStoppedPlugin {
-        path: String,
-        id: Option<String>,
-    },
-    /// "場所を足す…": Rust shows the PC's window for choosing a folder. The folder joins
-    /// `PluginsView::places` and it alone is scanned. Cancelling the window, or choosing a
-    /// folder that is in the list already, changes nothing.
-    AddPluginPlace,
-    /// "外す" on a place the person added (`PluginPlaceView::added`); `path` is
-    /// `PluginPlaceView::path`. Its plugins leave the shelf. A usual place stays.
-    RemovePluginPlace {
-        path: String,
-    },
-    /// "止まった 4 個を見る": puts up the dialog 「スキャンで止まったプラグイン」
-    /// (`PluginsView::stopped_open`).
-    OpenScanStopped,
-    /// "閉じる" and Esc on that dialog.
-    CloseScanStopped,
-    /// "プラグインの場所…" on that dialog: closes it and opens the sound settings with the
-    /// advanced part and 「プラグインの場所」 unfolded.
-    OpenPluginPlaces,
-    /// The ▾ of 「プラグインの場所」 in the advanced part of the sound settings.
-    TogglePluginPlaces,
-    /// "もう一度読みこむ" for a plugin that stopped (spec 6 「プラグインが止まった」): its host
-    /// process is started again and the plugin gets back the state it had. Not used before
-    /// plugins can be put on a track.
-    ReloadPlugin {
-        slot: PluginSlotRef,
-    },
-    /// "外す" for a plugin that stopped: takes it out of its slot, as one step. Not used before
-    /// plugins can be put on a track.
-    RemovePlugin {
-        slot: PluginSlotRef,
-    },
     // 「あとから入れたもの」: SF2 presets and plugins in the shelf. The four below
     // do for any sound or effect what `ShelfSelect`, `PlaySample`, `ToggleFavorite` and
     // `ShelfSelectEffect` do for the ones that come with meloet; with a `Builtin` they are
@@ -1159,40 +829,6 @@ pub enum Command {
     ShelfChooseEffect {
         effect: Option<EffectRef>,
     },
-    /// "＋1" on a plugin's row, then one of its formats: the row uses `key`
-    /// (`PluginFormatView::key`) from now on. A meloet setting. What the song already holds
-    /// stays in the format it was put in with. A key no row has does nothing.
-    UsePluginFormat {
-        key: String,
-    },
-    /// 「窓をひらく」, 「窓を前に出す」, and a row of the list above 「窓 N」: the plugin's own
-    /// window opens, or comes to the front when it is open already (`WindowsView::list`).
-    /// `None`: of the plugin the shelf auditions (`ShelfView::selected_sound`), which sits in
-    /// no slot of the song yet; nothing while it is still read or when the row is no plugin.
-    /// `Some`: of a plugin of the song; nothing for a slot that holds no plugin, one that is
-    /// not `PluginState::Ready`, or one whose `PluginWindowKind` is not `Opens`.
-    ///
-    /// When the window is not up 0.2 s later, the status line says
-    /// `StatusMessage::PluginWindowOpening` until it is; when it is up and does not fit the
-    /// screen, `StatusMessage::PluginWindowLarge`.
-    ///
-    /// What was changed in the window becomes one step when the person comes back to meloet
-    /// (the window closed, or another window got the keys), if the plugin's state differs
-    /// from the one it had when the window got the keys (spec 3, Y15). Nothing of that is
-    /// in the contract: `SongView::undo_count` goes up by one.
-    OpenPluginWindow {
-        slot: Option<PluginSlotRef>,
-    },
-    /// Closes the window of the plugin at `slot` (`PluginWindowView::slot`), as its own close
-    /// button does: what was changed in it becomes a step first. Nothing when it has no
-    /// window open. No part of the screen sends this (user: a window is closed
-    /// with its own button, and when its plugin leaves the song).
-    ClosePluginWindow {
-        slot: Option<PluginSlotRef>,
-    },
-    /// 「ぜんぶ前に出す」 at the bottom of the list above 「窓 N」: every window of
-    /// `WindowsView::list` comes in front of meloet's window, in the order of the list.
-    RaisePluginWindows,
     /// 「SF2 を足す…」 (the heading 「あとから入れたもの」, and the notice of an SF2 file that is
     /// not found): Rust shows the PC's window for choosing a file. The file is copied into
     /// meloet, joins `LibraryView::sf2` as `opened_sf2`, and the shelf opens on its
@@ -1210,78 +846,6 @@ pub enum Command {
     /// it is emptied. Not while counting in or recording.
     RemoveMissing {
         missing: MissingRef,
-    },
-    // Automation (spec 3 Y16, docs/architecture.md 21-5 to 21-11). A lane is named
-    // by its home (a track, or the master) and target; points by
-    // `LaneView::lane_id` and their places in the lane,
-    // and a command with a `lane` that is no lane's id now does nothing. Moving a fader or a
-    // parameter by hand stays what it was (`SetGain`, `SetParam`, …): Rust makes it rest the
-    // lane, or write into it while 「● 書く」 is on and the song plays.
-    /// 「▸ パン」 of the row under the track's header, and the mark at the right of a row of
-    /// the parameters panel: makes the lane, empty and unfolded, as one step. When the track
-    /// has the lane already it is unfolded, which is no step. Nothing for a target the track
-    /// does not have (no such insert, an instrument that is no plugin; a
-    /// sound that comes with meloet has `Instrument { param }` for each knob it uses,
-    /// `SoundKnobsView::usable`). The master
-    /// (`LaneHome::Master`) has a lane of `AutoTarget::Volume` only: for another
-    /// target nothing happens. The master's row at the foot of the arrange is there while
-    /// `MasterView::lanes` is not empty.
-    AddLane {
-        home: LaneHome,
-        target: AutoTarget,
-    },
-    /// 「帯を消す」: the lane goes with its points, as one step.
-    DeleteLane {
-        home: LaneHome,
-        target: AutoTarget,
-    },
-    /// ▾ and ▸ of a lane's header. No step.
-    FoldLane {
-        home: LaneHome,
-        target: AutoTarget,
-        folded: bool,
-    },
-    /// A press on an empty place of the lane. Rust brings `tick` to the grid. `value`:
-    /// 0.0..=1.0; without it the value of the line at `tick`. A point that is at that tick
-    /// already gets the value. One step; the new point is selected.
-    AddAutoPoint {
-        lane: u32,
-        tick: u64,
-        value: Option<f32>,
-    },
-    /// One drag of points, as one step: each goes `d_tick` ticks along and `d_value` up, the
-    /// group stopping together at the song's start and at 0 and 1. A point that was not
-    /// dragged and has the tick of a dragged one afterwards is gone. The moved points are
-    /// selected.
-    MoveAutoPoints {
-        lane: u32,
-        points: Vec<u32>,
-        d_tick: i64,
-        d_value: f32,
-    },
-    /// Two presses on a point, or Delete with points selected. One step.
-    DeleteAutoPoints {
-        lane: u32,
-        points: Vec<u32>,
-    },
-    /// A press on a point, a drag from an empty place around points; empty: nothing is
-    /// selected. No step.
-    SelectAutoPoints {
-        lane: u32,
-        points: Vec<u32>,
-    },
-    /// 「● 書く」 of a lane's header (spec 3, 16-B). No step, not saved; nothing for a lane
-    /// that rests.
-    SetLaneWrite {
-        home: LaneHome,
-        target: AutoTarget,
-        on: bool,
-    },
-    /// 「もどす」 of a resting lane, in its header and under the fader: the lane moves its
-    /// target again. One step.
-    RestoreLane {
-        home: LaneHome,
-        target: AutoTarget,
     },
     /// 「ここまで戻す」 and Enter on a row of the history band (spec 3, Y19): row `index`
     /// becomes 「いまここ」, by undoing or redoing as many steps as it takes. `step` is the
@@ -1499,36 +1063,6 @@ pub enum Command {
     FindSourceTempo {
         clip: u32,
     },
-    // Writing the song out (protocol 26; spec 3, 34-B; docs/architecture.md 22-20). None of
-    // these is a step: the song does not change.
-    /// 「書き出し…」 of the menu 「ファイル」 and Mod Shift E: the dialog opens
-    /// (`ExportView::dialog`) with what was chosen last in this run, and Rust starts on
-    /// 「書き出す前のたしかめ」. Not while counting in or recording, and not while an export
-    /// runs.
-    OpenExport,
-    /// 「閉じる」, 「やめる」 and Esc in the dialog: it closes, and what the check wrote so
-    /// far is thrown away. While the dialog asks before writing over files
-    /// (`ExportDialogView::replace`), only the question goes and the dialog stays.
-    CloseExport,
-    /// A choice of the dialog.
-    SetExport {
-        change: ExportChange,
-    },
-    /// 「えらぶ…」: Rust shows the PC's window for saving a file (for 「トラックごと」 the one
-    /// for choosing a folder). `ExportDialogView::place` follows.
-    ChooseExportPlace,
-    /// 「書き出す」, 「このまま書き出す」 and Enter in the dialog: it closes and the export
-    /// runs (`ExportView::run`); what the check wrote already is kept and used. Only with
-    /// `ExportDialogView::can_export`. When files it would write are there already, the
-    /// dialog stays and asks first (`ExportDialogView::replace`); sent again while it asks,
-    /// it writes over them.
-    StartExport,
-    /// 「やめる」 of the status line: the export stops and what it wrote is taken away
-    /// (`ExportRunView::Cancelled`).
-    CancelExport,
-    /// 「フォルダをひらく」: the PC's file manager shows what the last export wrote. Only
-    /// with `ExportRunView::Done`.
-    ShowExported,
     // Protocol 27 (spec 3, 39-B, 40-A, Y26, 43-B, 44-A, 45-A; docs/architecture.md
     // 23-7).
     /// The end of a drag of the volume line of one of two or more selected vocal clips
@@ -1619,9 +1153,6 @@ pub enum Command {
         take: Option<u32>,
         notes: Vec<NoteAt>,
     },
-    /// 「PC のプレーヤーで聞く」: the PC opens the file the last export wrote with its own
-    /// player. Only with `ExportRunView::Done` of one file.
-    PlayExported,
     /// 「トラックを複製」 of a track header's right-click menu: a copy of the track right
     /// below it, selected. One step (「トラックを複製」).
     DuplicateTrack {
@@ -1722,36 +1253,6 @@ pub enum Command {
         clips: Vec<u32>,
         count: u32,
     },
-    /// A row of 「プリセット ▾」 of a built-in effect: every parameter of the insert takes
-    /// the preset's value, but those a lane moves (not resting), which stay; then
-    /// `StatusMessage::PresetLanesKept`. One step (「プリセットを使う」). Nothing for a slot
-    /// that holds no built-in effect or a preset it does not have.
-    ApplyPreset {
-        insert: InsertRef,
-        preset: PresetRef,
-    },
-    /// 「いまの設定を残す…」 and Enter: the insert's values are kept under `name` (at most
-    /// `PRESET_NAME_MAX` characters) with the PC, for its kind of effect. The same name is
-    /// written over (`StatusMessage::PresetOverwritten`); past `PRESETS_PER_EFFECT`, nothing
-    /// (`StatusMessage::TooManyPresets`). Not part of the song, and not a step.
-    SavePreset {
-        insert: InsertRef,
-        name: String,
-    },
-    /// 「消す」 on a row of 「自分で残したもの」. Not a step.
-    DeletePreset {
-        effect: EffectKind,
-        name: String,
-    },
-    /// 「全部のトラックを 6 dB 下げる」: the fader of every track (not the returns, not the
-    /// master) `db` (> 0) lower; one at −∞ stays, none goes below −60 dB. A track whose
-    /// volume a lane moves (not resting) gets every point of the lane lowered instead. One
-    /// step (「全部のトラックを下げる」). The notice goes until the next play.
-    LowerAllTracks {
-        db: f32,
-    },
-    /// 「閉じる」 on `StatusMessage::TooLoud`: not again until the next play.
-    DismissTooLoud,
     // Protocol 33. As before: each of them that changes the song is
     // one step, and does nothing while counting in or recording.
     /// 「アルペジオ」 of the input band (on the keys target), its small window, and the mark
@@ -1761,20 +1262,6 @@ pub enum Command {
     SetArp {
         track: u32,
         arp: Arp,
-    },
-    /// A knob of a sound that comes with meloet (`SelectedSound::knobs`), as the mixer's
-    /// knobs: a drag sends `commit: false` (only the sound changes, at most one a frame) and
-    /// `commit: true` when let go (one step, 「音のつまみを変える」); a value typed (a double
-    /// click on the number) is sent with `commit: true` and put into 0..=100 by Rust;
-    /// `CancelMixPreview` (Esc) ends the preview. `instrument` is the sound the screen shows:
-    /// when the track has another sound by now, the command is dropped. Nothing for a knob
-    /// the sound does not use (`SoundKnobsView::usable`).
-    SetSoundKnob {
-        track: u32,
-        instrument: InstrumentKind,
-        knob: SoundKnob,
-        value: f32,
-        commit: bool,
     },
     /// 「表示 ▸ 音の動きを見せる」 (`WorkspaceView::spectrum`). A meloet setting
     /// (settings.json), not part of the song, and not a step.
@@ -1786,28 +1273,6 @@ pub enum Command {
     /// export, and off at start. Not a step.
     SetMonoListen {
         on: bool,
-    },
-    /// 「この区間をすぐ後ろに複製」 of a marker's menu: the section of `marker`
-    /// (`MarkerView::section`) is copied right after itself (the clips cut at its ends; new
-    /// clips sharing the takes, the lane points, tempo points, meter changes and markers), and
-    /// what was after it moves back. One step (「区間を複製」). Only with
-    /// `SectionUse::Usable`; nothing past the song's limit (`StatusMessage::SongTooLong`).
-    /// The selection is let go, and the play line stays.
-    DuplicateSection {
-        marker: u32,
-    },
-    /// 「この区間を消して詰める」: everything of the section goes (its marker too) and what
-    /// was after it comes forward. One step (「区間を消して詰める」); otherwise as
-    /// `DuplicateSection`.
-    DeleteSection {
-        marker: u32,
-    },
-    /// 「この前に空きを入れる…」 and Enter in its box: everything from the marker's tick on
-    /// (the marker too) moves back by `bars` bars of the meter there, 1..=
-    /// `INSERT_SPACE_BARS_MAX`. One step (「空きを入れる」); otherwise as `DuplicateSection`.
-    InsertSpace {
-        marker: u32,
-        bars: u32,
     },
     /// 「音のクリップにする」 of the right-click menu of keys clips: the track of `clips`
     /// sounds alone, through its instrument and inserts (fader 0 dB, pan in the middle, no
@@ -1833,16 +1298,6 @@ pub enum Command {
     /// 「やめる」 of the status line while bouncing: the job stops, what it made is thrown
     /// away (`StatusMessage::BounceCancelled`).
     CancelBounce,
-    /// 「編集 ▸ 曲の終わりにフェードアウトをつける…」 and Enter in its box: on the master's
-    /// volume lane (made when there is none), a point at `bars` bars (1..=`FADE_OUT_BARS_MAX`)
-    /// before the song's end (the latest clip end, up to the head of a bar; the song's head
-    /// when it is shorter) with the master's volume there as it sounds now (the lane's value
-    /// when the lane moves, else the fader), and one at the end at the bottom (−∞), a
-    /// straight line between; points after that start go, and a lane that rests moves again.
-    /// One step (「フェードアウトをつける」). With no clip: `StatusMessage::FadeOutNoClips`.
-    AddFadeOut {
-        bars: u32,
-    },
     /// The end of a drag over a take's row of the band 「いいとこ取り」: the clip's comp
     /// becomes `pieces` (`ClipView::comp`), one step (「いいとこ取り」). `span` is the clip's
     /// start and end as the screen drew the band: when the clip has another start or end by
@@ -1865,39 +1320,6 @@ pub enum Command {
     SetLanguage {
         language: Language,
     },
-    // Protocol 34: mute sets
-    // in the menu at the head of the mixer band. A set is named by its name
-    // (`SongView::mute_sets`). Each does nothing while counting in or recording, and nothing
-    // for a name the song has no set of; no status line says why.
-    /// Keeps the mutes of every track and of the two returns, and which tracks are soloed,
-    /// as the set `name` (the spaces at its ends taken off; 1 to `MUTE_SET_NAME_MAX`
-    /// characters, no control characters). A set of that name is written over only with
-    /// `overwrite`, in its place; a new one goes last. One step (「ミュートのセットを保存する」).
-    /// Nothing for a name that is no name, a name taken without `overwrite`, a new set past
-    /// `MUTE_SETS_MAX`, or a set that holds this already.
-    SaveMuteSet {
-        name: String,
-        overwrite: bool,
-    },
-    /// The tracks the set names and the returns are muted as it says, as one step
-    /// (「ミュートのセットを呼び出す」), and those tracks are soloed as it says (no step: undo
-    /// leaves the solo). Tracks deleted since are skipped; tracks added since stay as they
-    /// are; a mute lane that moves a mute that changes rests, as with M. No step when the
-    /// mutes are as the set says (`MuteSetView::as_now`).
-    RecallMuteSet {
-        name: String,
-    },
-    /// One step (「ミュートのセットを消す」); the mutes stay as they are.
-    DeleteMuteSet {
-        name: String,
-    },
-    /// The set keeps its place and gets the name `to` (as `SaveMuteSet`'s `name`). One step
-    /// (「ミュートのセットの名前を変える」). Nothing for a name that is no name, the name it
-    /// has, or the name of another set.
-    RenameMuteSet {
-        name: String,
-        to: String,
-    },
     /// 「ノートを加工する」 of the right panel: `shape` on the notes (indexes in `take`, the
     /// shown take) as one step; the notes stay selected. Starts stay inside the clip (a note
     /// already outside only cannot go further out). Nothing while counting in or recording,
@@ -1919,35 +1341,6 @@ pub enum Command {
         start: u64,
         end: u64,
     },
-    // The 「歌詞」 lane. Each that changes the song is one step and does nothing
-    // while counting in or recording; `AddLyric`, `SetLyric` and `MoveLyric` select the line
-    // (`TimelineRef::Lyric`, as a part of the step). A text is kept as `LyricView::text` says
-    // (cut at `LYRIC_CHARS_MAX` characters); one with nothing in it does nothing.
-    /// Enter in the box of a double click on an empty place of the lane: a new line at the
-    /// head of the bar `tick` is in (「歌詞を書く」). Nothing when that tick has a line.
-    AddLyric {
-        tick: u64,
-        text: String,
-    },
-    /// Enter in the box of a double click on a line (「歌詞を直す」). Nothing for the text it
-    /// has.
-    SetLyric {
-        id: u32,
-        text: String,
-    },
-    /// The end of a drag of a line, at `tick` as the screen snapped it to the grid
-    /// (「歌詞を動かす」). A line that was at `tick` goes.
-    MoveLyric {
-        id: u32,
-        tick: u64,
-    },
-    /// 「歌詞を貼る…」 of the lane's right-click menu: each line of `text` that is not empty goes
-    /// one bar apart from the head of the bar `tick` is in, one step (「歌詞を貼る」); lines at
-    /// those ticks go. Nothing past the song's limit (`StatusMessage::SongTooLong`).
-    PasteLyrics {
-        tick: u64,
-        text: String,
-    },
     /// 「表示 ▸ 歌詞の帯」 (`WorkspaceView::lyrics_lane`). A meloet setting, not a step.
     SetLyricsLane {
         on: bool,
@@ -1956,46 +1349,6 @@ pub enum Command {
     /// step.
     SetLyricsBig {
         on: bool,
-    },
-    // Plugins kept with their settings as favorites (`LibraryView::favorites`).
-    // They belong to the PC, not to the song: none of these is a step, and each works while
-    // counting in and recording.
-    /// 「残す」 of 「設定ごとお気に入りに…」 (the right-click menu of a plugin in an insert
-    /// slot or an instrument slot): the plugin is asked for its whole state, which is kept
-    /// as a favorite of the role of the slot with `name` (the spaces at its ends taken off,
-    /// at most `PLUGIN_FAVORITE_NAME_MAX` characters) under `category` (`None`:
-    /// 「カテゴリなし」; a name not made yet makes it), then
-    /// `StatusMessage::PluginFavoriteKept`. A plugin that cannot say (not loaded, stopped)
-    /// is kept with the state the song has for it. Nothing for a slot that holds no plugin
-    /// or a name that is no name.
-    KeepPluginFavorite {
-        slot: PluginSlotRef,
-        name: String,
-        category: Option<String>,
-    },
-    /// A favorite's row of the shelf, as `ShelfSelectSound` (the instruments) or
-    /// `ShelfChooseEffect` (the effects) does with its plugin: the plugin is loaded and has
-    /// the kept state before it sounds; `ShelfView::picked_favorite` names the row while it
-    /// is the chosen one. Enter then makes the track, replaces the instrument or fills the
-    /// slot as for a plugin. Nothing for one this PC does not have
-    /// (`PluginFavoriteView::there`) or of the list the shelf does not choose from now.
-    ShelfChooseFavorite {
-        id: u32,
-    },
-    /// 「名前を変える」 of a favorite's row, `name` as for `KeepPluginFavorite`.
-    RenamePluginFavorite {
-        id: u32,
-        name: String,
-    },
-    /// 「カテゴリを変える ▸」 of a favorite's row: `None` is 「カテゴリなし」, a name not made
-    /// yet makes it. A category left with no favorite is gone.
-    SetPluginFavoriteCategory {
-        id: u32,
-        category: Option<String>,
-    },
-    /// 「消す」 of a favorite's row.
-    DeletePluginFavorite {
-        id: u32,
     },
     /// 「音程を直す」: the blobs of the shown take of the vocal clip `clip` that start at the
     /// file frames `blobs` (`VoiceBlob::from`) are moved, put on keys, made flat or brought
@@ -2070,45 +1423,6 @@ pub enum Command {
         channel: u8,
         cc: u8,
     },
-    /// 「何の音で下げるか」 of the compressor or the gate in `insert` of a track: the sound of
-    /// track `source` (`TrackView::id`) after its fader, or its own (`None`, 「このトラック」),
-    /// as one step (「下げる音を変える」). Nothing while counting in or recording, for another
-    /// effect, a return or the master, or a track that is not one of
-    /// `SelectedInsert::key_choices` that is `usable`.
-    SetKey {
-        insert: InsertRef,
-        source: Option<u32>,
-    },
-    /// 「参考曲を選ぶ…」: the PC's open window for a wav, flac, mp3 or ogg file; the one chosen
-    /// becomes the song's reference (only its place is kept). Not a step.
-    ChooseReference,
-    /// 「外す」: the song has no reference any more. Not a step.
-    RemoveReference,
-    /// The 「参考曲」 toggle: while the song plays, what is heard is the reference instead of
-    /// the song. Nothing for `on` unless `ReferenceView::state` is `Ready`. Not a step, not kept.
-    SetReference {
-        on: bool,
-    },
-    /// 「声の音 ▾」 of a vocal track's strip: the inserts a voice preset put go, and with
-    /// `preset` its chain of built-in effects goes into the first slots, at the track's 「強さ」
-    /// (`VOICE_STRENGTH_DEFAULT` when none was chosen), the person's inserts after it in their
-    /// order; `None` is 「なし」. One step (「声の音を選ぶ」). When the chain and the person's
-    /// inserts do not fit: `StatusMessage::VoiceNoRoom`. Nothing for a keys track, when it is so
-    /// already, and while counting in or recording.
-    SetVoicePreset {
-        track: u32,
-        preset: Option<VoicePresetId>,
-    },
-    /// 「強さ」 of the chosen preset, 0..=`VOICE_STRENGTH_MAX` percent, as the mixer's drags
-    /// (`commit` as in `SetGain`; Esc: `CancelMixPreview`): the parameters of the preset's
-    /// inserts move as `meloet_model::voice` scales them, but one changed by hand and one a
-    /// lane moves. Release is one step (「声の音の強さを変える」). Nothing with no preset
-    /// chosen, for a keys track, and while counting in or recording.
-    SetVoiceStrength {
-        track: u32,
-        strength: u8,
-        commit: bool,
-    },
     /// 「フォルダにまとめる」 (a track's right-click): the tracks (`TrackView::id`, at least
     /// one) go into a new folder, right above the first of them; the others come up to right
     /// below it, in their order. One step. Nothing while counting in or recording, for a
@@ -2153,15 +1467,6 @@ pub enum Command {
     ToggleFolderSolo {
         folder: u32,
     },
-    /// 「カテゴリの名前を変える」 of a category heading of the shelf's 「お気に入り」 (not
-    /// 「カテゴリなし」): `to` as a category of `KeepPluginFavorite`. A name another category
-    /// has joins the two, the favorites of `from` going to the end of that one. Nothing for
-    /// a name that is no name, the name it has, or a category that is not there. Not a
-    /// step; works while counting in and recording.
-    RenamePluginFavoriteCategory {
-        from: String,
-        to: String,
-    },
     /// 「設定を書き出す…」 at the bottom of the settings window: the PC's save window, then
     /// the PC's settings go into that JSON file: all of them but the output and the input
     /// chosen, the latencies measured with them and the sound pack's fetch, with the plugin
@@ -2201,99 +1506,6 @@ pub enum Command {
     },
     /// 「やめる」 or Esc on `WorkspaceView::midi_ask` (`Command::Back` too): nothing goes in.
     CancelMidiImport,
-    /// A drag of the middle of the line between two points up or down, or a row of the
-    /// list on it: the line from the point `point` (its place in the lane, from 0) to the
-    /// next one goes as `curve` says. One step (`StepName::SetAutoCurve`); the points stay
-    /// selected as they were. Nothing for the last point, for a lane of steps, for the
-    /// curve the line has, and for a lane number that is no lane's now.
-    SetAutoCurve {
-        lane: u32,
-        point: u32,
-        curve: AutoCurve,
-    },
-    /// 「形を入れる」: `shape` from the tick `start` up to `end`, which it does not reach, a
-    /// turn every `rate` ticks (not looked at for `ramp`), between the places `from` and `to`
-    /// (0..=1). The points there go, and at both ends the line goes back to where it was, as
-    /// after 「● 書く」. One step (`StepName::InsertAutoShape`); the shape's points are
-    /// selected. Nothing for a stretch shorter than two ticks, a turn shorter than
-    /// `SHAPE_RATE_MIN` ticks, more than `SHAPE_TURNS_MAX` turns, and on a lane of steps
-    /// any shape but `stairs`.
-    InsertAutoShape {
-        lane: u32,
-        shape: AutoShape,
-        start: u64,
-        end: u64,
-        rate: u64,
-        from: f32,
-        to: f32,
-    },
-    /// A drag of selected points with Alt: their values go to `factor` times as far from
-    /// the place `pivot` as they were, the group stopping together at 0 and 1; a factor
-    /// below 0 is 0. One step (`StepName::ScaleAutoPoints`); the points stay selected.
-    ScaleAutoPoints {
-        lane: u32,
-        points: Vec<u32>,
-        pivot: f32,
-        factor: f32,
-    },
-    // The 「コード」 lane. Each that changes the song is one step and does nothing
-    // while counting in or recording; adding, changing and moving select the chord or the key
-    // change (`TimelineRef::Chord`, `TimelineRef::KeyChange`), as a part of the step.
-    /// A new chord at the head of the beat `tick` is in (「コードを書く」). Nothing when that
-    /// tick has a chord. The tracks that follow the chords stay as they are.
-    AddChord {
-        tick: u64,
-        chord: ChordName,
-    },
-    /// Another chord in place of `id` (「コードを変える」). The notes of the tracks that follow
-    /// the chords under it move to the new chord, in the same step (spec 3).
-    SetChord {
-        id: u32,
-        chord: ChordName,
-    },
-    /// The end of a drag of a chord, at `tick` as the screen snapped it (「コードを動かす」). A
-    /// chord that was at `tick` goes; the following tracks' notes whose chord changed move.
-    /// Deleting a chord (`DeleteTimeline`) moves them too.
-    MoveChord {
-        id: u32,
-        tick: u64,
-    },
-    /// A key change at the head of the bar `tick` is in (「転調を置く」). Nothing when that tick
-    /// has one.
-    AddKeyChange {
-        tick: u64,
-        key: KeyName,
-    },
-    /// 「転調を変える」.
-    SetKeyChange {
-        id: u32,
-        key: KeyName,
-    },
-    /// The end of a drag of a key change (「転調を動かす」).
-    MoveKeyChange {
-        id: u32,
-        tick: u64,
-    },
-    /// 「ノートから読む」: the chords of the notes of `track` (a keys track that is not drums)
-    /// into the lane, over the bars its notes are in (「ノートからコードを読む」).
-    /// `StatusMessage::NoChordsRead` when no chord comes out.
-    ReadChords {
-        track: u32,
-    },
-    /// 「並べる」 of 「進行から並べる ▾」: the notes as `AddNotesAt` writes them, and `chords` into
-    /// the lane from the first bar to the end of the last one, one step (「進行を並べる」).
-    /// The tracks that follow the chords stay as they are.
-    PlaceProgression {
-        take: Option<u32>,
-        notes: Vec<NoteAt>,
-        chords: Vec<ChordAt>,
-    },
-    /// 「コードについて行く」 of a track's menu: one step. Only a keys track that is not drums
-    /// can be set on.
-    SetFollowChords {
-        track: u32,
-        on: bool,
-    },
     /// 「表示 ▸ コードの帯」 (`WorkspaceView::chords_lane`). A meloet setting, not a step.
     SetChordsLane {
         on: bool,
@@ -2351,56 +1563,6 @@ pub enum Command {
     SetKeysFrom {
         track: u32,
         keyboard: Option<String>,
-    },
-    // 「聞きくらべ」 (spec 3; `WorkspaceView::compare`). Listening
-    // only: none of these is a step, changes the song or the export, or is saved. They work
-    // while counting in and recording too.
-    /// 「聞きくらべる」 of the slot's right-click menu: the box opens for this insert, in place
-    /// of one open for another. Nothing for an empty slot, and for a plugin that is stopped or
-    /// not on this PC.
-    CompareInsert {
-        insert: InsertRef,
-    },
-    /// 「入れる」 (`true`) or 「切る」 of the box. 「切る」 passes the insert by with its delay
-    /// kept, so nothing moves in time; the two go over in 10 ms.
-    SetCompareIn {
-        heard_in: bool,
-    },
-    /// 「音量をそろえる」 of the box (on at first).
-    SetCompareMatch {
-        on: bool,
-    },
-    /// The box closes (its ✕, Esc in the turn of `Back`): the sound is the song's again.
-    EndCompare,
-    /// 「リターンを足す」: a new return on the first free letter (C to H), at 0 dB, in the
-    /// middle, with no effects; one step. `StatusMessage::TooManyReturns` at `MAX_RETURNS`.
-    AddReturn,
-    /// 「リターンを消す」: the return goes with its effects, and every track's send to it and
-    /// the lanes of those sends with it; one step. Nothing for A and B, which stay, and for
-    /// a return the song does not have.
-    RemoveReturn {
-        bus: SendBus,
-    },
-    /// 「フェーダーの前から送る」 (`pre`) and 「フェーダーの後から送る」: where the send of
-    /// `track` to `bus` is taken, before the track's fader and pan (after its inserts) or
-    /// after them; one step.
-    SetSendPre {
-        track: u32,
-        bus: SendBus,
-        pre: bool,
-    },
-    /// 「出し先」 of a track: where its sound goes after its fader, pan and sends; one step
-    /// (「出し先を変える」). The rows of the arrange do not change: the track stays in its
-    /// folder, or in none.
-    SetTrackOutput {
-        track: u32,
-        to: OutputRef,
-    },
-    /// 「出し先」 of a folder's bus. A way that would bring the bus its own sound back is
-    /// refused (`StatusMessage::OutputLoop`; `FolderView::output_blocked` lists them).
-    SetFolderOutput {
-        folder: u32,
-        to: OutputRef,
     },
     // `crate::voice_time`: the timing of a vocal clip's voice. Each of the three
     // that move is one step and gives the clip a take with a new id over the same audio and
@@ -2569,118 +1731,6 @@ pub enum Command {
         take: u32,
         kind: HarmonyKind,
     },
-    // Mix snapshots, and hearing an old mix (`crate::mix_snapshots`).
-    /// 「今のミックスを残す…」: the song's mix now is kept as the snapshot `name` (the spaces
-    /// at its ends taken off; not empty, at most `MIX_SNAPSHOT_NAME_MAX` characters). One
-    /// step. A snapshot of that name is written over only with `overwrite`; nothing when the
-    /// name is taken and it is not, when the song has `MIX_SNAPSHOTS_MAX` snapshots, and when
-    /// the snapshot would be as it is. Not while counting in or recording, as the next two.
-    SaveMixSnapshot {
-        name: String,
-        overwrite: bool,
-    },
-    /// One step.
-    DeleteMixSnapshot {
-        name: String,
-    },
-    /// The snapshot keeps its place and gets the name `to`. One step; nothing when another
-    /// snapshot has that name.
-    RenameMixSnapshot {
-        name: String,
-        to: String,
-    },
-    /// 「ミックスだけこの時にして聞く」 of a row of the history band, and 「聞く」 of a snapshot:
-    /// the song as it is now is heard with that mix (`WorkspaceView::mix_listen`), in place
-    /// of what was heard (an open 「聞きくらべ」 closes). Listening only: no step, nothing
-    /// saved. Nothing when `from` names nothing.
-    ListenMix {
-        from: MixFrom,
-    },
-    /// 「この時」 (`true`) and 「今」 of the box, while a mix is heard.
-    SetListenMixThen {
-        then: bool,
-    },
-    /// 「やめる」: the song's own mix is heard again.
-    EndListenMix,
-    /// 「この時のミックスにする」: the mix becomes the song's, as one step
-    /// (`StepName::ApplyMix`), and what it makes is what `ListenMix` of it lets hear. With
-    /// `strip` only that strip (「選んだトラックだけ」). Hearing a mix ends. Nothing when `from`
-    /// names nothing or the song is as the mix says already; not while counting in or
-    /// recording.
-    ApplyMix {
-        from: MixFrom,
-        strip: Option<StripRef>,
-    },
-    // The section lane (`TimelineView::sections`). Not while counting in or
-    // recording.
-    /// A box of the lane dragged: the section of `marker` goes to the head of the section
-    /// of `before` (`None`: after the last box) with everything it holds on every track,
-    /// and what was between moves over. `copy` (Alt): a copy goes there and the section
-    /// stays. One step (「セクションを動かす」「セクションを複製」). Nothing when an end is
-    /// not the head of a bar (`SectionBoxView::bars`) or nothing would move.
-    MoveSection {
-        marker: u32,
-        before: Option<u32>,
-        copy: bool,
-    },
-    /// 「この順にする」: the song becomes what is before the first box, the boxes of `order`
-    /// (one may come more than once; one left out goes) and what is after the last box. One
-    /// step (「セクションを並べかえる」). Nothing for the order the song has, for an empty
-    /// one, for more than `SECTION_ORDER_MAX`, or while a box cannot be moved.
-    ReorderSections {
-        order: Vec<u32>,
-    },
-    /// The color of a box, 1..=5; `None`: none of its own. One step.
-    SetSectionColor {
-        marker: u32,
-        color: Option<u8>,
-    },
-    /// A box pressed while the song plays: at the end of the bar that plays, the song goes
-    /// on from the head of the box (`SectionLaneView::jump` until then). Stopped, the
-    /// position goes there at once. Not a step.
-    JumpToSection {
-        marker: u32,
-    },
-    /// 「並べかえの試し聞き」: the song is heard as `ReorderSections` with `order` would make
-    /// it, from the head of entry `from`, and plays. Nothing of the song changes
-    /// (`SectionLaneView::heard`); it ends with `EndHearSections`, when the song stops, and
-    /// with any change of the song.
-    HearSections {
-        order: Vec<u32>,
-        from: u32,
-    },
-    /// Ends 「並べかえの試し聞き」: the song stops and is where it was.
-    EndHearSections,
-    // The drawn view of the built-in EQ (`eq`). Each is dropped when the
-    // slot holds no built-in EQ by now.
-    /// A band dragged in the drawn view (its 「高さ」 and 「上げ下げ」), or its 「幅」 turned with
-    /// the wheel. `commit` as for `SetParam`: `false` only the sound has the values (at most
-    /// one a frame), `true` the song gets them as one step 「EQ の帯域を動かす」, and
-    /// `CancelMixPreview` puts the sound back. `width` counts for the peaks only, `gain` not
-    /// while the band cuts (it keeps its value). Values out of range are brought into range.
-    /// Nothing for a band past `EQ_BANDS`, or one of bands 5 to 8 not in use.
-    SetEqBand {
-        insert: InsertRef,
-        band: u8,
-        freq: f32,
-        gain: f32,
-        width: f32,
-        commit: bool,
-    },
-    /// 「＋ 帯域」, or a double click on the drawn view: the first of bands 5 to 8 not in use
-    /// is put in use, at `at` (its 「高さ」 in Hz and 「上げ下げ」 in dB) or at its own default
-    /// place, its 「幅」 the default; one step 「EQ の帯域を足す」. It becomes the chosen row
-    /// (its 「高さ」). Nothing when all eight are in use.
-    AddEqBand {
-        insert: InsertRef,
-        at: Option<[f32; 2]>,
-    },
-    /// 「帯域を外す」: band 5 to 8 (4 to 7 here) is not used any more; its values stay. One
-    /// step 「EQ の帯域を外す」.
-    RemoveEqBand {
-        insert: InsertRef,
-        band: u8,
-    },
     /// 「スペクトル」 of the drawn view (`WorkspaceView::eq_spectrum`). Not a step; kept in the
     /// settings.
     SetEqSpectrum {
@@ -2792,39 +1842,6 @@ pub enum Command {
     /// takes it off. One step.
     SetGrooveParent {
         track: Option<u32>,
-    },
-    // The whole-mix level match (`mix_match`). Each does nothing while no mix
-    // is heard. Not steps.
-    /// 「音量をそろえる」 of the mix heard (`MixLevelView::matched`).
-    SetListenMixMatch {
-        on: bool,
-    },
-    /// The two mixes are measured anew over `over` (`MixLevelView::over`), also when it is
-    /// the stretch measured already.
-    MeasureListenMix {
-        over: MixMatchOver,
-    },
-    /// 「ぶつかりを見る」 of a track (`TrackView::id`): its clash map is measured (again) off
-    /// the core thread, as the export renders, each track alone (`AppState::clash`). A map
-    /// being measured is given up. Not a step; nothing changes in the song. Nothing while
-    /// counting in or recording, or for a track that is gone; while the export or a bounce
-    /// renders the status line says `StatusMessage::BounceBusy`.
-    ShowClash {
-        track: u32,
-    },
-    /// The map goes away (its measuring is given up). Not a step.
-    CloseClash,
-    /// A fix of the map: on track `partner` (one of `ClashView::partners`), in band `band`
-    /// (from 0, low), at `ClashPartnerView::hz` of that band. `Cut`: a band of its first
-    /// built-in EQ (one step 「EQ の帯域を足す」), or a new EQ in its first empty slot with
-    /// that band (one step 「エフェクトを入れる」). `Duck`: a new dynamic EQ in its first empty
-    /// slot that listens to the chosen track (one step 「エフェクトを入れる」). The effect then
-    /// becomes the selected insert, as `SelectInsert`. Nothing while the map is not `Ready`,
-    /// while counting in or recording, or for a track the map did not compare.
-    FixClash {
-        partner: u32,
-        band: u8,
-        fix: ClashFix,
     },
     // The guide for singing and 「歌い直しリスト」 (`retake`). None is a step.
     /// 「お手本」 (`WorkspaceView::sing_guide`): not part of the song, kept while it is open.
@@ -2973,10 +1990,6 @@ pub enum Command {
     PrepareOutsideRecording {
         track: u32,
     },
-    /// 「ファイル ▸ ほかのソフトへ渡す…」: `OpenExport` with 「範囲」 set to
-    /// `ExportRange::Handoff` (`crate::handoff`). Not while counting in or recording, and not
-    /// while an export runs.
-    OpenHandoff,
     /// 「AI に見せる」: core keeps what is selected now, with `note` (the spaces at the ends
     /// taken off, cut at `AI_NOTE_MAX` characters), for the AI link to read
     /// (`crate::ai_point`), in place of what it kept before; the status line says
@@ -3020,9 +2033,18 @@ pub enum Command {
     SetAiNoteOnExport {
         on: bool,
     },
-    /// 「ファイル ▸ 箱に詰める…」: `OpenExport` with 「範囲」 set to `ExportRange::Pack`
-    /// (`crate::export_pack`), as `OpenHandoff`.
-    OpenPack,
+    #[serde(untagged)]
+    Export(ExportCommand),
+    #[serde(untagged)]
+    Automation(AutomationCommand),
+    #[serde(untagged)]
+    Timeline(TimelineCommand),
+    #[serde(untagged)]
+    Mixer(MixerCommand),
+    #[serde(untagged)]
+    Effects(EffectsCommand),
+    #[serde(untagged)]
+    Plugins(PluginsCommand),
 }
 
 /// A note of `Command::AddNotesAt`. `start` is a song position.
@@ -3211,7 +2233,7 @@ pub enum StripRef {
 }
 
 /// The sends and the returns they go to. A and B are always there; C to H once added
-/// (`Command::AddReturn`), each keeping its letter until taken away.
+/// (`MixerCommand::AddReturn`), each keeping its letter until taken away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -3707,10 +2729,10 @@ pub struct TrackView {
     /// What Home puts the sends at (spec 3, 86-7): the amounts a new track with this sound
     /// starts with.
     pub send_defaults: [Option<f32>; MAX_RETURNS],
-    /// The sends taken before the fader and pan (`Command::SetSendPre`), as `sends`.
+    /// The sends taken before the fader and pan (`MixerCommand::SetSendPre`), as `sends`.
     pub sends_pre: [bool; MAX_RETURNS],
     /// Where the sound goes after the fader: the bus of its folder or the master, unless
-    /// the person chose (`Command::SetTrackOutput`).
+    /// the person chose (`MixerCommand::SetTrackOutput`).
     pub output: OutputRef,
     pub slots: SlotsView,
     /// Saved with the song (`ToggleMute`).
@@ -3788,7 +2810,7 @@ pub struct ParamsView {
     /// `None`: nothing is selected (also after the effect is taken out, its track deleted,
     /// or an undo took it away): the panel says "ミキサーでインサートの枠をえらぶと、ここに
     /// パラメータが出ます。" (spec 3, 86-5), which needs nothing from Rust. The selection stays
-    /// with its effect when inserts are moved (`Command::MoveInsert`).
+    /// with its effect when inserts are moved (`EffectsCommand::MoveInsert`).
     pub selected: Option<SelectedParams>,
     /// 「まとめて変える」 (spec 3, 40-A): two or more clips are selected and every one is a
     /// vocal clip. `selected` is `None` then. An insert or an instrument selected afterwards
@@ -3805,7 +2827,7 @@ pub struct SelectedInsert {
     /// One for each parameter of the effect's table (`EFFECT_PARAMS`), in its order, as the
     /// song has them. A preview (`commit: false`) is not in here.
     pub values: Vec<f32>,
-    /// The chosen row (`Command::SelectParam`).
+    /// The chosen row (`EffectsCommand::SelectParam`).
     pub row: Option<u32>,
     /// The preset whose values the insert has now: 「プリセット ▾」 shows its name.
     pub preset: Option<PresetRef>,
@@ -4083,7 +3105,7 @@ pub enum ShelfMode {
     /// "（トラック）のインサート（番号）を入れかえる" (spec 3, 86-3), from 「入れかえる…」: Enter
     /// puts the chosen effect in place of the one this slot holds. When the slot is empty by
     /// now or its strip is gone, the mode is `NewTrack` again; when its effect is moved
-    /// (`Command::MoveInsert`), `slot` follows it.
+    /// (`EffectsCommand::MoveInsert`), `slot` follows it.
     ReplaceEffect { strip: StripRef, slot: u8 },
 }
 
@@ -4337,9 +3359,9 @@ pub struct WorkspaceView {
     /// The keys the person set (`Command::SetShortcut`), by id; ids this meloet's screen does
     /// not know (a newer meloet's) are among them.
     pub shortcuts: Vec<Shortcut>,
-    /// The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
+    /// The box 「聞きくらべ」, while it is open (`EffectsCommand::CompareInsert`).
     pub compare: Option<CompareView>,
-    /// A mix is heard in place of the song's (`Command::ListenMix`).
+    /// A mix is heard in place of the song's (`MixerCommand::ListenMix`).
     pub mix_listen: Option<MixListenView>,
     /// 「スペクトル」 of the drawn EQ: the sound that comes out of the EQ is drawn behind its
     /// line (`Telemetry::eq_spectrum`).
@@ -4880,7 +3902,7 @@ pub enum StatusMessage {
         plugin: String,
         param: String,
     },
-    /// `Command::TypeParam` put the value at an end of its range (spec 6 「打ちこんだ値が
+    /// `EffectsCommand::TypeParam` put the value at an end of its range (spec 6 「打ちこんだ値が
     /// はみ出した」): "レシオは 1〜20 なので、20 : 1 にしました。"
     ParamClamped {
         to: ParamEnd,
@@ -4961,7 +3983,7 @@ pub enum StatusMessage {
         bypassed: Vec<NamedInsert>,
         stopped: Vec<NamedInsert>,
     },
-    /// `Command::TypeParam` with a text that does not read as a value (spec 6 「数字として
+    /// `EffectsCommand::TypeParam` with a text that does not read as a value (spec 6 「数字として
     /// 読めない」): "しきい値は数字で打ちます。もとの −24.0 dB のままです。" The screen names the
     /// parameter from `param` (its table for an effect that comes with meloet, the plugin's
     /// `ParamTable` row otherwise). `kept`: for an effect that comes with meloet the value
@@ -5020,7 +4042,7 @@ pub enum StatusMessage {
     },
     /// The first scan, or `RescanPlugins`, is over: "スキャンが終わりました ・ 667 個を棚に入れ
     /// ました。4 個は調べている途中で止まったので、入れていません。meloet と曲は無事です。" with
-    /// the button "止まった 4 個を見る" (`Command::OpenScanStopped`). The numbers of
+    /// the button "止まった 4 個を見る" (`PluginsCommand::OpenScanStopped`). The numbers of
     /// `ScanView::Finished`.
     ScanFinished {
         added: u32,
@@ -5040,8 +4062,8 @@ pub enum StatusMessage {
     ScanStoppedOpen,
     /// A plugin's host process answered no more (spec 6 「プラグインが止まった」): "（名前）が
     /// 止まりました ・ （トラック）。曲のほかの部分は動いています。音はこの枠をとばして流して
-    /// います。パラメータの値は残っています。" with "もう一度読みこむ" (`Command::ReloadPlugin`)
-    /// and "外す" (`Command::RemovePlugin`). The screen names the strip from `slot`.
+    /// います。パラメータの値は残っています。" with "もう一度読みこむ" (`PluginsCommand::ReloadPlugin`)
+    /// and "外す" (`PluginsCommand::RemovePlugin`). The screen names the strip from `slot`.
     PluginStopped {
         name: String,
         slot: PluginSlotRef,
@@ -5454,15 +4476,15 @@ pub enum StatusMessage {
     TypedKeysOn,
     /// `Command::AddPattern` where a bar is not 4/4: 「4/4 のところにだけ置けます」.
     PatternNeedsFourFour,
-    /// `Command::SavePreset` wrote over the preset of that name.
+    /// `EffectsCommand::SavePreset` wrote over the preset of that name.
     PresetOverwritten {
         name: String,
     },
-    /// `Command::ApplyPreset` left `count` parameters as they were: lanes move them.
+    /// `EffectsCommand::ApplyPreset` left `count` parameters as they were: lanes move them.
     PresetLanesKept {
         count: u32,
     },
-    /// `Command::SavePreset` with `PRESETS_PER_EFFECT` presets of that effect already:
+    /// `EffectsCommand::SavePreset` with `PRESETS_PER_EFFECT` presets of that effect already:
     /// nothing was kept.
     TooManyPresets {
         effect: EffectKind,
@@ -5472,8 +4494,8 @@ pub enum StatusMessage {
     /// (`by_db`: the mean reduction of the master's limiter over the last 4 s); without,
     /// 「音が大きすぎます。マスターが 2.1 dB 越えています」 (`by_db`: the largest overshoot of
     /// 0 dBFS). `lower_db` is `by_db` rounded up into 1..=12, for the button
-    /// 「全部のトラックを 6 dB 下げる」 (`Command::LowerAllTracks`); and 「閉じる」
-    /// (`Command::DismissTooLoud`).
+    /// 「全部のトラックを 6 dB 下げる」 (`MixerCommand::LowerAllTracks`); and 「閉じる」
+    /// (`MixerCommand::DismissTooLoud`).
     TooLoud {
         by_db: f32,
         lower_db: u8,
@@ -5524,7 +4546,7 @@ pub enum StatusMessage {
     BounceBusy,
     /// `Command::BounceTrack` on a track with no clip.
     NothingToBounce,
-    /// `Command::OpenExport` while a bounce runs: the dialog does not open.
+    /// `ExportCommand::OpenExport` while a bounce runs: the dialog does not open.
     ExportWaitsForBounce,
     /// 「● 書く」 of the master's lane is on and the song plays, as `AutomationWriting`.
     MasterAutomationWriting,
@@ -5532,7 +4554,7 @@ pub enum StatusMessage {
     MasterAutomationRested,
     /// 「もどす」 of the master's lane, as `AutomationRestored`.
     MasterAutomationRestored,
-    /// `Command::AddFadeOut` in a song with no clip: there is no end to fade to.
+    /// `AutomationCommand::AddFadeOut` in a song with no clip: there is no end to fade to.
     FadeOutNoClips,
     // Protocol 38.
     /// The files of the vocal tracks could not be made as a recording started: "歌を録れません。
@@ -5558,7 +4580,7 @@ pub enum StatusMessage {
     PatternKeysMissing {
         count: u32,
     },
-    /// `Command::KeepPluginFavorite` kept the plugin: 「「（名前）」をお気に入りに残しました」.
+    /// `PluginsCommand::KeepPluginFavorite` kept the plugin: 「「（名前）」をお気に入りに残しました」.
     PluginFavoriteKept {
         name: String,
     },
@@ -5582,7 +4604,7 @@ pub enum StatusMessage {
     ReferenceUnreadable {
         file: String,
     },
-    /// `Command::SetVoicePreset`: the chain and the person's inserts do not fit in the slots;
+    /// `MixerCommand::SetVoicePreset`: the chain and the person's inserts do not fit in the slots;
     /// `free` more slots are to be emptied. Nothing changed.
     VoiceNoRoom {
         free: u8,
@@ -5618,7 +4640,7 @@ pub enum StatusMessage {
     },
     /// MIDI files and no audio files are held over the window (`FileDropView::midi`).
     MidiDragging,
-    /// `Command::ReadChords` found no chord in the track's notes.
+    /// `TimelineCommand::ReadChords` found no chord in the track's notes.
     NoChordsRead,
     /// Two or more MIDI files and no audio or SF2 files are held over the
     /// window; letting go puts nothing in (user).
@@ -5633,10 +4655,10 @@ pub enum StatusMessage {
     RecordingTracks {
         count: u32,
     },
-    /// `Command::SetFolderOutput`: the bus would get its own sound back, so its output stays
+    /// `MixerCommand::SetFolderOutput`: the bus would get its own sound back, so its output stays
     /// as it was.
     OutputLoop,
-    /// `Command::AddReturn`: the song has `MAX_RETURNS` returns already.
+    /// `MixerCommand::AddReturn`: the song has `MAX_RETURNS` returns already.
     TooManyReturns,
     /// `Command::SetFrozen` with `on` on a track that cannot be frozen.
     FreezeBlocked {
@@ -5716,18 +4738,18 @@ pub enum StatusMessage {
     GrooveNotTaken {
         why: GrooveRefused,
     },
-    /// `Command::FixClash` made its step on `track`, at `hz`.
+    /// `MixerCommand::FixClash` made its step on `track`, at `hz`.
     ClashFixed {
         track: String,
         fix: ClashFix,
         hz: u32,
     },
-    /// `Command::FixClash`: `track` has no empty insert slot (and for a cut no built-in EQ
+    /// `MixerCommand::FixClash`: `track` has no empty insert slot (and for a cut no built-in EQ
     /// with a band to spare). Nothing changed.
     ClashNoSlot {
         track: String,
     },
-    /// `Command::FixClash` with `ClashFix::Duck`: `track` cannot listen to the chosen track
+    /// `MixerCommand::FixClash` with `ClashFix::Duck`: `track` cannot listen to the chosen track
     /// (the chosen one listens to it already, or through others). Nothing changed.
     ClashCannotDuck {
         track: String,

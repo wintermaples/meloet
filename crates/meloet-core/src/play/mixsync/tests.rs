@@ -1,8 +1,8 @@
 use meloet_model::effects::{EffectKind as ModelEffect, delay, limiter, reverb};
 use meloet_model::{Bus, Gain, Insert, InsertId, Pan, Song, StripId, TrackId};
 use meloet_protocol::{
-    Command, EffectKind, InsertRef, InstrumentKind, SendBus, ShelfMode, SongAnswer, StripRef,
-    TransportState,
+    Command, EffectKind, EffectsCommand, InsertRef, InstrumentKind, MixerCommand, SendBus,
+    ShelfMode, SongAnswer, StripRef, TransportState,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -48,7 +48,7 @@ fn go(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) -> Ve
 
 fn gain(strip: StripRef, db: f32, commit: bool) -> Command {
     let db = Some(db);
-    Command::SetGain { strip, db, commit }
+    Command::Mixer(MixerCommand::SetGain { strip, db, commit })
 }
 
 fn at(strip: StripRef, slot: u8) -> InsertRef {
@@ -135,25 +135,29 @@ fn a_drag_is_heard_at_every_move_and_only_on_its_strip() {
     // Esc: the sound is the song's again.
     go(m, e, gain(A, -12.0, false));
     go(m, e, gain(MASTER, 3.0, false));
-    let ops = go(m, e, Command::CancelMixPreview);
+    let ops = go(m, e, Command::Mixer(MixerCommand::CancelMixPreview));
     assert_eq!(ops.len(), 2, "{ops:?}");
     assert_eq!(e.strip(m, SA).gain, Gain::UNITY);
 
     // Pan and sends, on a track the song plays while it is muted too.
-    go(m, e, Command::ToggleMute { track: 2 });
-    let pan = |pan, commit| Command::SetPan {
-        strip: T2,
-        pan,
-        commit,
+    go(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
+    let pan = |pan, commit| {
+        Command::Mixer(MixerCommand::SetPan {
+            strip: T2,
+            pan,
+            commit,
+        })
     };
     go(m, e, pan(-40, false));
     assert_eq!(e.strip(m, S2).pan, Pan::new(-40));
     go(m, e, pan(-50, true));
-    let send = |db, commit| Command::SetSend {
-        track: 2,
-        bus: SendBus::B,
-        db,
-        commit,
+    let send = |db, commit| {
+        Command::Mixer(MixerCommand::SetSend {
+            track: 2,
+            bus: SendBus::B,
+            db,
+            commit,
+        })
     };
     let ops = go(m, e, send(Some(-20.0), false));
     assert_eq!(
@@ -179,12 +183,14 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
     assert_eq!(reverb.1.kind(), Some(ModelEffect::Reverb));
 
     // Parameters go to the effect that is there.
-    let decay = |value, commit| Command::SetParam {
-        insert: at(A, 0),
-        effect: EffectKind::Reverb,
-        param: reverb::DECAY,
-        value,
-        commit,
+    let decay = |value, commit| {
+        Command::Effects(EffectsCommand::SetParam {
+            insert: at(A, 0),
+            effect: EffectKind::Reverb,
+            param: reverb::DECAY,
+            value,
+            commit,
+        })
     };
     let ops = go(m, e, decay(4.0, false));
     assert_eq!(
@@ -202,15 +208,23 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
         e.strip(m, SA).inserts[0].as_ref().unwrap().1.value(0),
         Some(10.0)
     );
-    go(m, e, Command::CancelMixPreview);
+    go(m, e, Command::Mixer(MixerCommand::CancelMixPreview));
     go(m, e, gain(A, -3.0, true));
-    go(m, e, Command::ToggleReturnMute { bus: SendBus::A });
+    go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::A }),
+    );
     assert_eq!(
         e.strip(m, SA).gain,
         Gain::SILENT,
         "a muted return is silent"
     );
-    go(m, e, Command::ToggleReturnMute { bus: SendBus::A });
+    go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::A }),
+    );
     assert_eq!(e.strip(m, SA).gain, db(-3.0));
     for _ in 0..4 {
         go(m, e, Command::Undo);
@@ -243,7 +257,11 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
     assert_eq!(e.effects_made, made + 3);
 
     // Out, back with undo (a new one), out again with redo.
-    let ops = go(m, e, Command::RemoveEffect { insert: at(T1, 2) });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(T1, 2) }),
+    );
     assert_eq!(
         ops,
         [EngineOp::Insert {
@@ -292,8 +310,8 @@ fn a_fader_does_not_send_the_notes_again() {
     e.take(&cmd(m, Command::PlayStop));
     for command in [
         gain(T1, -3.0, true),
-        Command::ToggleReturnMute { bus: SendBus::B },
-        Command::RemoveEffect { insert: at(A, 0) },
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::B }),
+        Command::Effects(EffectsCommand::RemoveEffect { insert: at(A, 0) }),
         Command::Undo,
     ] {
         let ops = go(m, e, command);
@@ -391,14 +409,24 @@ fn the_engine_hears_the_mixer_while_recording() {
     assert_eq!(go(m, e, gain(T1, -4.0, false)).len(), 1);
     assert!(go(m, e, gain(T1, -4.0, true)).is_empty());
     assert_eq!(
-        go(m, e, Command::ToggleReturnMute { bus: SendBus::A }).len(),
+        go(
+            m,
+            e,
+            Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::A })
+        )
+        .len(),
         1
     );
     assert_eq!(
-        go(m, e, Command::RemoveEffect { insert: at(A, 0) }).len(),
+        go(
+            m,
+            e,
+            Command::Effects(EffectsCommand::RemoveEffect { insert: at(A, 0) })
+        )
+        .len(),
         1
     );
-    let ops = go(m, e, Command::ToggleMute { track: 2 });
+    let ops = go(m, e, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
     assert_eq!(ops, [EngineOp::SilentTracks { tracks: vec![1] }]);
     assert_eq!(m.view().transport.state, TransportState::Recording);
     assert_eq!(m.view().song.undo_count, 4);
@@ -421,22 +449,30 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
     };
     let moved = |from, to| EngineOp::MoveInsert { strip, from, to };
 
-    let ops = go(m, e, Command::ToggleBypass { insert: at(T1, 0) });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: at(T1, 0) }),
+    );
     assert_eq!(ops, [bypass(0, true)]);
     let insert = at(T1, 0);
-    let ops = go(m, e, Command::MoveInsert { insert, to: 2 });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 2 }),
+    );
     assert_eq!(ops, [moved(0, 2)], "the mark goes along in the engine");
     assert_eq!(e.strip(m, S1).inserts[2], Some(eq.clone()), "the same one");
     assert_eq!(e.strip(m, S1).bypassed, [false, false, true, false]);
 
     // A parameter of the moved one goes to where it is now.
-    let low = Command::SetParam {
+    let low = Command::Effects(EffectsCommand::SetParam {
         insert: at(T1, 2),
         effect: EffectKind::Eq4,
         param: 1,
         value: 6.0,
         commit: true,
-    };
+    });
     let ops = go(m, e, low);
     assert_eq!(
         ops,
@@ -485,7 +521,11 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
     // While a control is dragged, a move ends the preview and takes the effect as it is.
     go(m, e, gain(T1, -3.0, false));
     let insert = at(T1, 0);
-    let ops = go(m, e, Command::MoveInsert { insert, to: 3 });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 3 }),
+    );
     assert!(ops.contains(&moved(0, 3)), "{ops:?}");
     assert_eq!(e.strip(m, S1).gain, Gain::UNITY);
 }
@@ -497,10 +537,22 @@ fn what_is_passed_by_and_the_order_come_back_from_the_file_and_for_a_new_engine(
     go(m, e, Command::ShelfConfirm);
     add(m, e, T2, 1, EffectKind::Chorus);
     go(m, e, Command::ShelfConfirm);
-    go(m, e, Command::ToggleBypass { insert: at(T2, 0) });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: at(T2, 0) }),
+    );
     let insert = at(T2, 0);
-    go(m, e, Command::MoveInsert { insert, to: 3 });
-    go(m, e, Command::ToggleBypass { insert: at(A, 0) });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 3 }),
+    );
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::ToggleBypass { insert: at(A, 0) }),
+    );
     let made = e.effects_made;
     let before = m.view().song;
 

@@ -1,6 +1,6 @@
 //! 「声の音 ▾」 of a vocal track's strip: a preset puts a chain of built-in effects
 //! into the inserts (`meloet_model::voice`), and 「強さ」 scales how much it does
-//! (`Command::SetVoicePreset`, `Command::SetVoiceStrength`). The screen gets the list as
+//! (`MixerCommand::SetVoicePreset`, `MixerCommand::SetVoiceStrength`). The screen gets the list as
 //! `VOICE_PRESETS` (`ui/src/bridge/generated/voice.ts`) and names a preset `voice.preset.<id>`.
 
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{Command, StatusMessage, StepName, StepWhat, TrackRef};
+    use crate::{Command, MixerCommand, StatusMessage, StepName, StepWhat, TrackRef};
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -72,25 +72,25 @@ mod tests {
     #[test]
     fn the_shapes_of_voice_presets() {
         both_ways(
-            Command::SetVoicePreset {
+            Command::Mixer(MixerCommand::SetVoicePreset {
                 track: 6,
                 preset: Some(VoicePresetId::Hall),
-            },
+            }),
             json!({"type": "setVoicePreset", "track": 6, "preset": "hall"}),
         );
         both_ways(
-            Command::SetVoicePreset {
+            Command::Mixer(MixerCommand::SetVoicePreset {
                 track: 6,
                 preset: None,
-            },
+            }),
             json!({"type": "setVoicePreset", "track": 6, "preset": null}),
         );
         both_ways(
-            Command::SetVoiceStrength {
+            Command::Mixer(MixerCommand::SetVoiceStrength {
                 track: 6,
                 strength: 80,
                 commit: false,
-            },
+            }),
             json!({"type": "setVoiceStrength", "track": 6, "strength": 80, "commit": false}),
         );
         both_ways(

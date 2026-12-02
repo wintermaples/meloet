@@ -3,7 +3,7 @@
 
 use meloet_model::effects::compressor;
 use meloet_model::{Bus, Gain, InsertId, Pan, StripId, TrackId};
-use meloet_protocol::{Command, EffectKind, ShelfMode, StripRef};
+use meloet_protocol::{Command, EffectKind, MixerCommand, ShelfMode, StripRef};
 
 use super::{Listen, ListenChange, Listening};
 use crate::feed::{EngineOp, StripSeat};
@@ -96,11 +96,11 @@ fn another_mix_is_heard_over_the_song_and_leaving_it_puts_the_song_back() {
     assert_eq!(ops.len(), 4, "{ops:?}");
 
     // A drag goes over it, and Esc goes back to it.
-    let drag = Command::SetGain {
+    let drag = Command::Mixer(MixerCommand::SetGain {
         strip: T1,
         db: Some(-3.0),
         commit: false,
-    };
+    });
     let ops = go(m, e, Input::Command(drag));
     assert_eq!(
         ops,
@@ -110,7 +110,11 @@ fn another_mix_is_heard_over_the_song_and_leaving_it_puts_the_song_back() {
             pan: Pan::new(30),
         }]
     );
-    go(m, e, Input::Command(Command::CancelMixPreview));
+    go(
+        m,
+        e,
+        Input::Command(Command::Mixer(MixerCommand::CancelMixPreview)),
+    );
     assert_eq!(m.play().song().doc, song);
     assert_eq!(m.view().song.undo_count, steps);
 

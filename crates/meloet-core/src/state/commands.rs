@@ -2,6 +2,12 @@
 
 use super::*;
 
+mod automation;
+mod effects;
+mod mixer;
+mod plugins;
+mod timeline;
+
 impl Model {
     /// What every intent does first, whatever it is, in this order.
     fn before_command(&mut self, command: &Command) {
@@ -32,6 +38,12 @@ impl Model {
         self.before_command(&command);
         let can_play = self.open.is_some() && !self.measuring();
         match command {
+            Command::Export(c) => self.export_command(c, effects),
+            Command::Automation(c) => self.automation_command(c, effects),
+            Command::Timeline(c) => self.timeline_command(c, can_play, effects),
+            Command::Mixer(c) => self.mixer_command(c, effects),
+            Command::Effects(c) => self.effects_command(c, effects),
+            Command::Plugins(c) => self.plugins_command(c, effects),
             Command::KeepPlayed => self.notice = self.play.keep_played(effects),
             Command::TypedKeys { on } => self.set_typed_keys(on),
             // Played by the service before it comes here (`service/typed.rs`).
@@ -59,22 +71,6 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
-            Command::ApplyPreset { insert, preset } => {
-                self.notice = self.play.apply_preset(insert, &preset, effects);
-            }
-            Command::SavePreset { insert, name } => {
-                self.notice = self.play.save_preset(insert, &name, effects);
-            }
-            Command::DeletePreset { effect, name } => {
-                self.play.delete_preset(effect, &name, effects);
-            }
-            Command::LowerAllTracks { db } => {
-                if !self.play.busy() {
-                    self.play.lower_all_tracks(db, effects);
-                    self.too_loud = None;
-                }
-            }
-            Command::DismissTooLoud => self.too_loud = None,
             Command::SetViewport { width, height } => {
                 if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
                     self.viewport = (width, height);
@@ -238,37 +234,6 @@ impl Model {
             }
             Command::GoToStart => self.play.go_to_start(effects),
             Command::Locate { tick } => self.play.locate(tick, effects),
-            Command::SetTempo { bpm } => self.say(|p| p.set_tempo(bpm, effects)),
-            Command::SetMeter { num, den } => self.say(|p| p.set_meter(num, den, effects)),
-            Command::SetTimelineOpen { open } => self.play.set_timeline_open(open),
-            Command::AddTempoPoint { tick, bpm } => {
-                self.say(|p| p.add_tempo_point(tick, bpm, effects));
-            }
-            Command::MoveTempoPoint { tick, to_tick, bpm } => {
-                self.say(|p| p.move_tempo_point(tick, to_tick, bpm, effects));
-            }
-            Command::SetTempoRamp { tick, on } => self.play.set_tempo_ramp(tick, on, effects),
-            Command::AddMeterChange { bar, num, den } => {
-                self.say(|p| p.add_meter_change(bar, num, den, effects));
-            }
-            Command::MoveMeterChange { bar, to_bar } => {
-                self.say(|p| p.move_meter_change(bar, to_bar, effects));
-            }
-            Command::SetMeterChange { bar, num, den } => {
-                self.say(|p| p.set_meter_change(bar, num, den, effects));
-            }
-            Command::SelectTimeline { target } => self.say(|p| p.select_timeline(target)),
-            Command::DeleteTimeline { target } => self.play.delete_timeline(target, effects),
-            Command::AddMarker { name, tick } => {
-                self.say(|p| p.add_marker(&name, tick, effects));
-            }
-            Command::OpenMarkerName { id } => self.play.open_marker_name(id),
-            Command::RenameMarker { id, name } => self.play.rename_marker(id, &name, effects),
-            Command::CloseMarkerName => self.play.close_marker_name(),
-            Command::MoveMarker { id, tick } => self.play.move_marker(id, tick, effects),
-            Command::GoToMarker { id } => self.play.go_to_marker(id, effects),
-            Command::StepMarker { forward } => self.play.step_marker(forward, effects),
-            Command::LoopFromMarker { id } => self.play.loop_from_marker(id, effects),
             Command::SetCountIn { bars } => {
                 if self.play.set_count_in(bars) {
                     effects.push(Effect::SaveSettings(self.settings()));
@@ -341,45 +306,6 @@ impl Model {
                 if self.bands.side_is_open(SidePanel::Shelf) {
                     self.play.shelf_select_effect(effect);
                 }
-            }
-            Command::SetGain { strip, db, commit } => {
-                self.play.set_gain(strip, db, commit, effects);
-            }
-            Command::SetPan { strip, pan, commit } => {
-                self.play.set_pan(strip, pan, commit, effects);
-            }
-            Command::SetSend {
-                track,
-                bus,
-                db,
-                commit,
-            } => self.play.set_send(track, bus, db, commit, effects),
-            Command::SetParam {
-                insert,
-                effect,
-                param,
-                value,
-                commit,
-            } => self
-                .play
-                .set_param(insert, effect, param, value, commit, effects),
-            Command::CancelMixPreview => self.play.cancel_mix_preview(effects),
-            Command::ToggleReturnMute { bus } => self.play.toggle_return_mute(bus, effects),
-            Command::RemoveEffect { insert } => {
-                self.notice = self.play.remove_effect(insert, effects);
-            }
-            Command::ToggleBypass { insert } => {
-                self.notice = self.play.toggle_bypass(insert, effects);
-            }
-            Command::MoveInsert { insert, to } => {
-                self.notice = self.play.move_insert(insert, to, effects);
-            }
-            Command::TypeParam { param, text } => {
-                self.notice = self.play.type_param(param, &text, effects);
-            }
-            Command::SelectInsert { insert } => {
-                let selecting = self.play.select_insert(insert);
-                self.selected(selecting, effects);
             }
             // Vocal tracks, the input and the latency (`state/vocal.rs`).
             Command::AddVocalTrack => {
@@ -457,16 +383,6 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
-            Command::OpenExport
-            | Command::OpenHandoff
-            | Command::OpenPack
-            | Command::CloseExport
-            | Command::SetExport { .. }
-            | Command::ChooseExportPlace
-            | Command::StartExport
-            | Command::CancelExport
-            | Command::ShowExported
-            | Command::PlayExported => self.export_command(command, effects),
             Command::ShiftClipGains { clips, by_db } => {
                 (self.play).set_clip_gains(&clips, ClipGains::By(by_db), effects);
             }
@@ -490,11 +406,6 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
-            Command::SelectInstrument { track } => {
-                let selecting = self.play.select_instrument(track);
-                self.selected(selecting, effects);
-            }
-            Command::SelectParam { param } => self.play.select_param(param),
             Command::ShelfCancel => {
                 self.play.end_audition(effects);
                 self.play.forget_unreadable();
@@ -522,8 +433,6 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
-            Command::ToggleMute { track } => self.play.toggle_mute(track, effects),
-            Command::ToggleSolo { track } => self.play.toggle_solo(track),
             Command::SetOverdub { on } => {
                 if self.play.overdub() != on {
                     self.play.set_overdub(on);
@@ -552,60 +461,6 @@ impl Model {
             Command::StepTake { delta } => self.notice = self.play.step_take(delta, effects),
             Command::DeleteTake { clip } => self.play.delete_take(clip, effects),
             Command::DeleteOtherTakes { clip } => self.play.delete_other_takes(clip, effects),
-            Command::AddLane { home, target } => self.play.add_lane(home, target, effects),
-            Command::DeleteLane { home, target } => {
-                self.play.delete_lane(home, target, effects);
-            }
-            Command::FoldLane {
-                home,
-                target,
-                folded,
-            } => self.play.fold_lane(home, target, folded),
-            Command::AddAutoPoint { lane, tick, value } => {
-                self.play.add_auto_point(lane, tick, value, effects);
-            }
-            Command::MoveAutoPoints {
-                lane,
-                points,
-                d_tick,
-                d_value,
-            } => self
-                .play
-                .move_auto_points(lane, &points, d_tick, d_value, effects),
-            Command::DeleteAutoPoints { lane, points } => {
-                self.play.delete_auto_points(lane, &points, effects);
-            }
-            Command::SetAutoCurve { lane, point, curve } => {
-                self.play.set_auto_curve(lane, point, curve, effects);
-            }
-            Command::InsertAutoShape {
-                lane,
-                shape,
-                start,
-                end,
-                rate,
-                from,
-                to,
-            } => self
-                .play
-                .insert_auto_shape(lane, shape, (start, end), rate, (from, to), effects),
-            Command::ScaleAutoPoints {
-                lane,
-                points,
-                pivot,
-                factor,
-            } => self
-                .play
-                .scale_auto_points(lane, &points, pivot, factor, effects),
-            Command::SelectAutoPoints { lane, points } => {
-                self.play.select_auto_points(lane, points);
-            }
-            Command::SetLaneWrite { home, target, on } => {
-                self.play.set_lane_write(home, target, on);
-            }
-            Command::RestoreLane { home, target } => {
-                self.say(|p| p.restore_lane(home, target, effects));
-            }
             Command::HistoryJump { index, step } => {
                 self.commit_knobs(effects);
                 self.notice = self.play.history_jump(index, step, effects);
@@ -790,42 +645,6 @@ impl Model {
             }
             Command::DiscardRecovered => self.discard_recovered(effects),
             Command::ShowRecoveryFile => self.show_recovery_file(effects),
-            Command::RescanPlugins => self.plugins.rescan(effects),
-            Command::RetryStoppedPlugin { path, id } => self.plugins.retry(&path, id, effects),
-            Command::AddPluginPlace => effects.push(Effect::PickPluginPlace),
-            Command::RemovePluginPlace { path } => {
-                if self.plugins.remove_place(&path, self.now_us, effects) {
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::OpenScanStopped => self.plugins.open_stopped(),
-            Command::CloseScanStopped => {
-                self.plugins.close_stopped();
-            }
-            Command::OpenPluginPlaces => {
-                self.plugins.close_stopped();
-                self.plugins.unfold_places();
-                match &mut self.dialog {
-                    Some(dialog) => dialog.advanced_open = true,
-                    None => {
-                        self.dialog = Some(SettingsDialogView {
-                            draft_output: self.chosen.clone(),
-                            advanced_open: true,
-                        });
-                    }
-                }
-            }
-            Command::TogglePluginPlaces => self.plugins.toggle_places(),
-            Command::ReloadPlugin { slot } => self.play.reload_plugin(slot, effects),
-            // The engine hands the plugin back when the step takes it out of the song, and
-            // it is let go of then.
-            Command::RemovePlugin { slot } => {
-                if self.play.plugin_is_down(slot)
-                    && let Some(n) = self.play.remove_plugin(slot, effects)
-                {
-                    self.notice = Some(n);
-                }
-            }
             Command::ShelfSelectSound { sound } => match sound {
                 Some(SoundRef::Builtin { instrument }) => {
                     let instrument = Some(instrument);
@@ -916,11 +735,6 @@ impl Model {
                 }
                 None => return self.command(Command::ShelfSelectEffect { effect: None }, effects),
             },
-            Command::UsePluginFormat { key } => {
-                if self.catalog.use_format(&key) {
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
             Command::AddSf2 => {
                 if !self.play.busy() {
                     effects.push(Effect::PickSf2);
@@ -959,18 +773,6 @@ impl Model {
                     self.play.remove_missing(missing, effects);
                 }
             }
-            Command::OpenPluginWindow { slot } => self.play.open_plugin_window(slot, effects),
-            Command::ClosePluginWindow { slot } => self.play.close_plugin_window(slot, effects),
-            Command::RaisePluginWindows => self.play.raise_plugin_windows(effects),
-            Command::SetPluginParam {
-                slot,
-                table,
-                param,
-                value,
-                commit,
-            } => self
-                .play
-                .set_plugin_param(slot, table, param, value, commit, effects),
             Command::SetClick {
                 volume_db,
                 sound,
@@ -1046,14 +848,6 @@ impl Model {
 
             Command::SetArp { track, arp } => self.play.set_arp(track, arp, effects),
 
-            Command::SetSoundKnob {
-                track,
-                instrument,
-                knob,
-                value,
-                commit,
-            } => (self.play).set_sound_knob(track, instrument, knob, value, commit, effects),
-
             Command::SetSpectrum { on } if on == self.spectrum => {}
             Command::SetSpectrum { on } => {
                 self.spectrum = on;
@@ -1069,39 +863,9 @@ impl Model {
                 }
             }
 
-            Command::DuplicateSection { marker } => {
-                self.say(|p| p.duplicate_section(marker, effects));
-            }
-            Command::DeleteSection { marker } => {
-                self.say(|p| p.delete_section(marker, effects));
-            }
-            Command::InsertSpace { marker, bars } => {
-                self.say(|p| p.insert_space(marker, bars, effects));
-            }
-            Command::MoveSection {
-                marker,
-                before,
-                copy,
-            } => self.say(|p| p.move_section(marker, before, copy, effects)),
-            Command::ReorderSections { order } => {
-                self.say(|p| p.reorder_sections(&order, effects));
-            }
-            Command::SetSectionColor { marker, color } => {
-                self.play.set_section_color(marker, color, effects);
-            }
-            Command::JumpToSection { marker } => self.play.jump_to_section(marker, effects),
-            Command::HearSections { order, from } => {
-                self.say(|p| p.hear_sections(&order, from, can_play, effects));
-            }
-            Command::EndHearSections => self.play.end_hear_sections(effects),
-
             Command::BounceToAudio { clips } => self.bounce_clips(&clips, effects),
             Command::BounceTrack { track } => self.bounce_whole_track(track, effects),
             Command::CancelBounce => self.cancel_bounce(effects),
-
-            Command::AddFadeOut { bars } => {
-                self.say(|p| p.add_fade_out(bars, effects));
-            }
 
             Command::SetComp { clip, span, pieces } => {
                 self.play.set_comp(clip, span, &pieces, effects);
@@ -1126,19 +890,6 @@ impl Model {
                 }
             }
 
-            Command::SaveMuteSet { name, overwrite } => {
-                self.play.save_mute_set(&name, overwrite, effects)
-            }
-            Command::RecallMuteSet { name } => self.play.recall_mute_set(&name, effects),
-            Command::DeleteMuteSet { name } => self.play.delete_mute_set(&name, effects),
-            Command::RenameMuteSet { name, to } => self.play.rename_mute_set(&name, &to, effects),
-
-            Command::AddLyric { tick, text } => self.play.add_lyric(tick, &text, effects),
-            Command::SetLyric { id, text } => self.play.set_lyric(id, &text, effects),
-            Command::MoveLyric { id, tick } => self.play.move_lyric(id, tick, effects),
-            Command::PasteLyrics { tick, text } => {
-                self.say(|p| p.paste_lyrics(tick, &text, effects));
-            }
             Command::SetLyricsLane { on } if on == self.lyrics.lane => {}
             Command::SetLyricsLane { on } => {
                 self.lyrics.lane = on;
@@ -1149,33 +900,6 @@ impl Model {
                 self.lyrics.big = on;
                 effects.push(Effect::SaveSettings(self.settings()));
             }
-            Command::KeepPluginFavorite {
-                slot,
-                name,
-                category,
-            } => {
-                let category = category.as_deref();
-                self.notice = self.play.keep_favorite(slot, &name, category, effects);
-            }
-            Command::ShelfChooseFavorite { id } => {
-                if self.bands.side_is_open(SidePanel::Shelf) {
-                    let favorite = self.play.plugin_favorites().get(id);
-                    let plugin = favorite.and_then(|f| {
-                        let found = self.catalog.plugin(&f.plugin.key, f.role)?;
-                        Some(Arc::new(found.plugin.with_state(f.plugin.state.clone())))
-                    });
-                    if let Some(plugin) = plugin {
-                        self.play.shelf_choose_favorite(id, plugin, effects);
-                    }
-                }
-            }
-            Command::RenamePluginFavorite { id, name } => {
-                self.play.rename_favorite(id, &name, effects);
-            }
-            Command::SetPluginFavoriteCategory { id, category } => {
-                (self.play).set_favorite_category(id, category.as_deref(), effects);
-            }
-            Command::DeletePluginFavorite { id } => self.play.delete_favorite(id, effects),
             Command::SetTuner { on } if on == self.tuner => {}
             Command::SetTuner { on } => {
                 self.tuner = on;
@@ -1188,20 +912,6 @@ impl Model {
             Command::RemoveKnobTie { channel, cc } => {
                 self.play.remove_knob_tie(channel, cc, effects);
             }
-            Command::SetKey { insert, source } => self.play.set_key(insert, source, effects),
-            Command::ChooseReference => self.choose_reference(effects),
-            Command::RemoveReference => self.remove_reference(),
-            Command::SetReference { on } => self.set_reference_on(on),
-            Command::SetVoicePreset { track, preset } => {
-                self.say(|p| p.set_voice_preset(track, preset, effects));
-            }
-            Command::SetVoiceStrength {
-                track,
-                strength,
-                commit,
-            } => self
-                .play
-                .set_voice_strength(track, strength, commit, effects),
             Command::GroupTracks { tracks } => self.play.group_tracks(&tracks, effects),
             Command::UngroupFolder { folder } => self.play.ungroup_folder(folder, effects),
             Command::PlaceTrack { track, to, folder } => {
@@ -1213,9 +923,6 @@ impl Model {
             Command::FoldFolder { folder, folded } => self.play.fold_folder(folder, folded),
             Command::ToggleFolderMute { folder } => self.play.toggle_folder_mute(folder, effects),
             Command::ToggleFolderSolo { folder } => self.play.toggle_folder_solo(folder),
-            Command::RenamePluginFavoriteCategory { from, to } => {
-                (self.play).rename_favorite_category(&from, &to, effects);
-            }
             Command::ExportSettings => self.export_settings(effects),
             Command::ImportSettings => self.import_settings(effects),
             Command::ImportMidi => self.import_midi(effects),
@@ -1233,21 +940,6 @@ impl Model {
                 if changed {
                     effects.push(Effect::SaveSettings(self.settings()));
                 }
-            }
-            Command::AddChord { tick, chord } => self.play.add_chord(tick, chord, effects),
-            Command::SetChord { id, chord } => self.play.set_chord(id, chord, effects),
-            Command::MoveChord { id, tick } => self.play.move_chord(id, tick, effects),
-            Command::AddKeyChange { tick, key } => self.play.add_key_change(tick, key, effects),
-            Command::SetKeyChange { id, key } => self.play.set_key_change(id, key, effects),
-            Command::MoveKeyChange { id, tick } => self.play.move_key_change(id, tick, effects),
-            Command::ReadChords { track } => self.say(|p| p.read_chords(track, effects)),
-            Command::PlaceProgression {
-                take,
-                notes,
-                chords,
-            } => self.say(|p| p.place_progression(take, &notes, &chords, effects)),
-            Command::SetFollowChords { track, on } => {
-                self.play.set_follow_chords(track, on, effects);
             }
             Command::SetChordsLane { on } if on == self.chords_lane => {}
             Command::SetChordsLane { on } => {
@@ -1293,31 +985,6 @@ impl Model {
                 self.play.align_voice_blobs(clip, take, &blobs, effects)
             }
             Command::SetVoiceLead { track } => self.play.set_voice_lead(track),
-            Command::CompareInsert { insert } => {
-                self.play.compare_insert(insert);
-            }
-            Command::SetCompareIn { heard_in } => self.play.set_compare_in(heard_in),
-            Command::SetCompareMatch { on } => self.play.set_compare_match(on),
-            Command::EndCompare => {
-                self.play.end_compare();
-            }
-            Command::SaveMixSnapshot { name, overwrite } => {
-                self.play.save_mix_snapshot(&name, overwrite, effects);
-            }
-            Command::DeleteMixSnapshot { name } => self.play.delete_mix_snapshot(&name, effects),
-            Command::RenameMixSnapshot { name, to } => {
-                self.play.rename_mix_snapshot(&name, &to, effects);
-            }
-            Command::ListenMix { from } => {
-                self.play.listen_mix(from);
-            }
-            Command::SetListenMixThen { then } => self.play.set_listen_mix_then(then),
-            Command::EndListenMix => {
-                self.play.end_listen_mix();
-            }
-            Command::ApplyMix { from, strip } => self.play.apply_mix(from, strip, effects),
-            Command::SetListenMixMatch { on } => self.play.set_listen_mix_match(on),
-            Command::MeasureListenMix { over } => self.play.measure_listen_mix(over),
             Command::HearProposal { proposal, parts } => {
                 self.play.hear_proposal(proposal, &parts);
             }
@@ -1338,19 +1005,8 @@ impl Model {
                 }
             }
             Command::ReplayPlayed => self.notice = self.play.replay_played(effects),
-            Command::AddReturn => self.say(|p| p.add_return(effects)),
-            Command::RemoveReturn { bus } => self.play.remove_return(bus, effects),
-            Command::SetSendPre { track, bus, pre } => {
-                self.play.set_send_pre(track, bus, pre, effects);
-            }
-            Command::SetTrackOutput { track, to } => {
-                self.play.set_track_output(track, to, effects);
-            }
             Command::SetFrozen { track, on } => self.set_frozen(track, on, effects),
             Command::EndStandIn { track } => self.play.end_stand_in(track),
-            Command::SetFolderOutput { folder, to } => {
-                self.say(|p| p.set_folder_output(folder, to, effects));
-            }
             Command::AddMaterialFolder => self.add_material_folder(effects),
             Command::RemoveMaterialFolder { folder } => {
                 self.remove_material_folder(folder, effects);
@@ -1391,21 +1047,6 @@ impl Model {
             }
             Command::MakeHarmony { clip, take, kind } => {
                 self.say(|p| p.make_harmony(clip, take, kind, effects));
-            }
-            Command::SetEqBand {
-                insert,
-                band,
-                freq,
-                gain,
-                width,
-                commit,
-            } => {
-                let at = meloet_model::mixer::eq::EqBandAt { freq, gain, width };
-                self.play.set_eq_band(insert, band, at, commit, effects);
-            }
-            Command::AddEqBand { insert, at } => self.play.add_eq_band(insert, at, effects),
-            Command::RemoveEqBand { insert, band } => {
-                self.play.remove_eq_band(insert, band, effects);
             }
             Command::SetEqSpectrum { on } => {
                 if on != self.eq_spectrum {
@@ -1448,11 +1089,6 @@ impl Model {
             Command::OpenAiRecord => self.open_ai_record(),
             Command::CloseAiRecord => self.close_ai_record(),
             Command::SetAiNoteOnExport { on } => self.set_ai_note_on_export(on),
-            Command::ShowClash { track } => self.show_clash(track, effects),
-            Command::CloseClash => self.close_clash(effects),
-            Command::FixClash { partner, band, fix } => {
-                self.fix_clash(partner, band, fix, effects);
-            }
             Command::SetSingGuide { guide } => self.play.set_sing_guide(guide),
             Command::OpenRetakeList { track } => self.play.open_retake_list(track),
             Command::CloseRetakeList => self.play.close_retake_list(),

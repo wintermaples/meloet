@@ -3,6 +3,6 @@
 /**
  * The section of a marker: from it to the next marker that is later, or after
  * the last one to the song's end (the latest clip end, up to the head of a bar), as
- * `Command::LoopFromMarker` takes it.
+ * `TimelineCommand::LoopFromMarker` takes it.
  */
 export type SectionUse = "usable" | "notOnBars" | "empty";

@@ -22,8 +22,8 @@ use meloet_core::{Core, CoreOptions};
 use meloet_model::notes::{self, WriteAt};
 use meloet_model::{Made, Note};
 use meloet_protocol::{
-    AppState, Command, ExportChange, ExportFormat, ExportRunView, PluginState, ScaleMode,
-    SoundView, StatusMessage,
+    AppState, Command, ExportChange, ExportCommand, ExportFormat, ExportRunView, PluginState,
+    ScaleMode, SoundView, StatusMessage,
 };
 
 use font::{Font, Inst, KEY_RANGE, Preset, SAMPLE_ID, Smp, flat, range};
@@ -388,13 +388,13 @@ fn a_plugin_that_names_its_keys_is_exported_on_the_drum_channel() {
     });
     assert!(!matches!(saved, AiAnswer::Refused(_)), "{saved:?}");
     let song = wait_for(PATIENCE, || core.ai_song()?.file).expect("the song saved");
-    core.send(Command::OpenExport);
-    core.send(Command::SetExport {
+    core.send(Command::Export(ExportCommand::OpenExport));
+    core.send(Command::Export(ExportCommand::SetExport {
         change: ExportChange::Format {
             format: ExportFormat::Midi,
         },
-    });
-    core.send(Command::StartExport);
+    }));
+    core.send(Command::Export(ExportCommand::StartExport));
     let state = state_when(&core, "the export", |s| {
         matches!(s.export.run, Some(ExportRunView::Done { .. }))
     });

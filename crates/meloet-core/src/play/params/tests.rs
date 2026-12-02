@@ -1,6 +1,7 @@
 use meloet_model::{PluginPlace, StepKind, TrackId};
 use meloet_protocol::{
-    AutoTarget, Band, Command, InsertRef, LaneName, PluginWindowKind, StepName, StepWhat, StripRef,
+    AutoTarget, AutomationCommand, Band, Command, EffectsCommand, InsertRef, LaneName,
+    MixerCommand, PluginWindowKind, PluginsCommand, StepName, StepWhat, StripRef, TimelineCommand,
 };
 
 use super::*;
@@ -20,13 +21,13 @@ fn carried(values: &ParamValues) -> Vec<(u32, Option<f64>, Option<&str>)> {
 
 fn set(r: &mut Rig, slot: PluginSlotRef, param: u32, value: f64, commit: bool) {
     let table = r.selected().table.expect("a table");
-    r.cmd(Command::SetPluginParam {
+    r.cmd(Command::Effects(EffectsCommand::SetPluginParam {
         slot,
         table,
         param,
         value,
         commit,
-    });
+    }));
 }
 
 #[test]
@@ -35,7 +36,7 @@ fn the_list_is_a_table_with_a_number_and_a_new_one_when_it_may_have_changed() {
     let (surge, track, slot) = r.surge();
 
     // Selected: the list is asked for, and the panel has no table until it has come.
-    let effects = r.cmd(Command::SelectInstrument { track });
+    let effects = r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     let ask = PluginAsk::Params { ask: 1 };
     assert!(effects.contains(&Effect::AskPlugin { ticket: surge, ask }));
     let selected = r.selected();
@@ -70,7 +71,7 @@ fn the_list_is_a_table_with_a_number_and_a_new_one_when_it_may_have_changed() {
     assert_eq!(r.m.plugin_params(2), None, "not the table the panel shows");
 
     // Selected again while it is selected: the same table.
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     assert_eq!(r.selected().table, Some(1));
     // Another plugin, and back: new tables. One that does not sound yet has none.
@@ -83,7 +84,7 @@ fn the_list_is_a_table_with_a_number_and_a_new_one_when_it_may_have_changed() {
     assert_eq!(r.selected().slot, PluginSlotRef::Insert { insert });
     assert_eq!(r.selected().table, Some(2));
     assert_eq!(r.m.plugin_params(1), None);
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     assert_eq!(r.selected().table, None);
     r.settle();
     assert_eq!(r.selected().table, Some(3));
@@ -110,12 +111,14 @@ fn the_list_is_a_table_with_a_number_and_a_new_one_when_it_may_have_changed() {
         r.host.answers.is_empty(),
         "a stopped plugin is asked nothing"
     );
-    r.cmd(Command::ReloadPlugin { slot });
+    r.cmd(Command::Plugins(PluginsCommand::ReloadPlugin { slot }));
     r.go(Input::PluginLoaded { ticket: surge });
     r.settle();
     assert_eq!(r.selected().table, Some(5));
     // Nothing selected: no table.
-    r.cmd(Command::SelectInsert { insert: None });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     assert_eq!(r.m.view().params.selected, None);
     assert_eq!(r.m.plugin_params(5), None);
 }
@@ -125,7 +128,7 @@ fn parameters_that_only_take_a_keyboards_knobs_are_apart_and_not_counted() {
     let mut r = Rig::new();
     r.host.knobs = 4;
     let (_, track, _) = r.surge();
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
 
     let selected = r.selected();
@@ -149,9 +152,9 @@ fn parameters_that_only_take_a_keyboards_knobs_are_apart_and_not_counted() {
     );
 
     // One found by searching can be chosen like any row.
-    r.cmd(Command::SelectParam {
+    r.cmd(Command::Effects(EffectsCommand::SelectParam {
         param: Some(KNOB + 2),
-    });
+    }));
     assert_eq!(r.selected().row, Some(KNOB + 2));
 }
 
@@ -159,7 +162,7 @@ fn parameters_that_only_take_a_keyboards_knobs_are_apart_and_not_counted() {
 fn values_go_to_the_screen_only_as_they_change_and_thirty_times_a_second_at_most() {
     let mut r = Rig::new();
     let (surge, track, slot) = r.surge();
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     r.pass(1_000_000);
 
@@ -207,7 +210,9 @@ fn values_go_to_the_screen_only_as_they_change_and_thirty_times_a_second_at_most
     assert_eq!(sent, [[(MODE, Some(1.0), Some("Odd"))]]);
     // Of a plugin the panel does not show, nothing is sent.
     r.host.values.clear();
-    r.cmd(Command::SelectInsert { insert: None });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     let turned = r.host.turn(surge, LEVEL, 0.3);
     r.go(turned);
     r.pass(VALUES_EVERY_US);
@@ -219,7 +224,7 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
     let mut r = Rig::new();
     let (surge, track, slot) = r.surge();
     let place = PluginPlace::Instrument(TrackId(track));
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     let steps = r.undo_count();
 
@@ -231,7 +236,7 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
     assert_eq!(r.host.plugins[&surge], [0.8, 0.0, 0.0]);
     assert_eq!(r.undo_count(), steps);
     // Esc: the plugin has the value from before the drag.
-    r.cmd(Command::CancelMixPreview);
+    r.cmd(Command::Mixer(MixerCommand::CancelMixPreview));
     r.settle();
     assert_eq!(r.host.plugins[&surge], FRESH);
     assert_eq!(r.undo_count(), steps);
@@ -279,13 +284,13 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
     // does not have, or for a plugin that is not the selected one, is dropped.
     let now = r.selected().table.unwrap();
     for (table, param) in [(now - 1, LEVEL), (now, 77)] {
-        r.cmd(Command::SetPluginParam {
+        r.cmd(Command::Effects(EffectsCommand::SetPluginParam {
             slot,
             table,
             param,
             value: 0.1,
             commit: true,
-        });
+        }));
     }
     let other = PluginSlotRef::Instrument { track: track + 50 };
     set(&mut r, other, LEVEL, 0.1, true);
@@ -297,7 +302,7 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
     set(&mut r, slot, MODE, 1.0, false);
     r.settle();
     assert_eq!(r.host.plugins[&surge], [0.8, 1.0, 0.0]);
-    r.cmd(Command::SetTempo { bpm: 97.0 });
+    r.cmd(Command::Timeline(TimelineCommand::SetTempo { bpm: 97.0 }));
     r.settle();
     assert_eq!(r.host.plugins[&surge], [0.8, 0.0, 0.0]);
 }
@@ -306,7 +311,7 @@ fn a_row_dragged_is_heard_let_go_is_one_step_and_esc_puts_the_value_back() {
 fn the_range_of_a_clamped_plugin_value_is_joined_in_the_language_of_the_page() {
     let mut r = Rig::new();
     let (_, track, slot) = r.surge();
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.cmd(Command::SetLanguage {
         language: meloet_protocol::Language::En,
     });
@@ -318,7 +323,7 @@ fn the_range_of_a_clamped_plugin_value_is_joined_in_the_language_of_the_page() {
         param: LEVEL,
     };
     let text = "140".to_owned();
-    r.cmd(Command::TypeParam { param, text });
+    r.cmd(Command::Effects(EffectsCommand::TypeParam { param, text }));
     r.settle();
     let end = ParamEnd::Plugin {
         name: "Level".into(),
@@ -332,14 +337,14 @@ fn the_range_of_a_clamped_plugin_value_is_joined_in_the_language_of_the_page() {
 fn a_typed_value_is_read_by_the_plugin_and_a_row_is_chosen_by_the_plugins_number() {
     let mut r = Rig::new();
     let (surge, track, slot) = r.surge();
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     r.settle();
     let steps = r.undo_count();
     let typed = |r: &mut Rig, param: u32, text: &str| {
         let table = r.selected().table.unwrap();
         let param = ParamRef::Plugin { slot, table, param };
         let text = text.to_owned();
-        r.cmd(Command::TypeParam { param, text });
+        r.cmd(Command::Effects(EffectsCommand::TypeParam { param, text }));
         r.settle();
     };
 
@@ -376,7 +381,9 @@ fn a_typed_value_is_read_by_the_plugin_and_a_row_is_chosen_by_the_plugins_number
     let rejected = StatusMessage::ParamRejected { param, kept };
     assert_eq!(status(&r.m), Some(rejected));
     // The next thing the person does puts the sentence away.
-    r.cmd(Command::SelectParam { param: None });
+    r.cmd(Command::Effects(EffectsCommand::SelectParam {
+        param: None,
+    }));
     assert!(!matches!(
         status(&r.m),
         Some(StatusMessage::ParamRejected { .. })
@@ -385,7 +392,9 @@ fn a_typed_value_is_read_by_the_plugin_and_a_row_is_chosen_by_the_plugins_number
     // A row is chosen by the plugin's own number for it; the status line names it while
     // the panel is open.
     r.cmd(Command::ToggleBand { band: Band::Params });
-    r.cmd(Command::SelectParam { param: Some(MODE) });
+    r.cmd(Command::Effects(EffectsCommand::SelectParam {
+        param: Some(MODE),
+    }));
     assert_eq!(r.selected().row, Some(MODE));
     assert_eq!(
         status(&r.m),
@@ -396,10 +405,14 @@ fn a_typed_value_is_read_by_the_plugin_and_a_row_is_chosen_by_the_plugins_number
             param: "Mode".into(),
         })
     );
-    r.cmd(Command::SelectParam { param: Some(77) });
+    r.cmd(Command::Effects(EffectsCommand::SelectParam {
+        param: Some(77),
+    }));
     assert_eq!(r.selected().row, None);
     // The row stays over a new table that still has it.
-    r.cmd(Command::SelectParam { param: Some(LOUD) });
+    r.cmd(Command::Effects(EffectsCommand::SelectParam {
+        param: Some(LOUD),
+    }));
     r.said(surge, PluginSaid::ParamsChanged);
     r.settle();
     assert_eq!(r.selected().row, Some(LOUD));
@@ -409,7 +422,7 @@ fn a_typed_value_is_read_by_the_plugin_and_a_row_is_chosen_by_the_plugins_number
 fn a_value_the_plugin_does_not_tell_has_no_position() {
     let mut r = Rig::new();
     let (surge, track, slot) = r.surge();
-    let effects = r.cmd(Command::SelectInstrument { track });
+    let effects = r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     let asked = effects.iter().find_map(|e| match e {
         Effect::AskPlugin {
             ask: PluginAsk::Params { ask },
@@ -429,7 +442,7 @@ fn a_value_the_plugin_does_not_tell_has_no_position() {
     // Dragged and given up: there is no value to put back, so nothing is.
     set(&mut r, slot, LEVEL, 0.9, false);
     r.settle();
-    r.cmd(Command::CancelMixPreview);
+    r.cmd(Command::Mixer(MixerCommand::CancelMixPreview));
     r.settle();
     assert_eq!(r.host.plugins[&surge][0], 0.9);
     r.pass(VALUES_EVERY_US);
@@ -463,14 +476,16 @@ fn the_plugin_the_panel_shows_is_watched_and_its_lanes_are_the_rows_written() {
     let (surge, track, _) = r.surge();
     let comp = r.effect(track, 0, COMP_VST3);
     let insert = r.m.view().song.tracks[0].slots[0].as_ref().unwrap().id;
-    r.cmd(Command::SelectInsert { insert: None });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     r.settle();
     r.host.watches.clear();
     let lane = |r: &mut Rig, target| {
-        r.cmd(Command::AddLane {
+        r.cmd(Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track },
             target,
-        })
+        }))
     };
 
     // Nothing is watched while the panel shows no plugin, lanes or not.
@@ -478,7 +493,7 @@ fn the_plugin_the_panel_shows_is_watched_and_its_lanes_are_the_rows_written() {
     r.settle();
     assert!(r.host.watches.is_empty());
 
-    r.cmd(Command::SelectInstrument { track });
+    r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
     assert_eq!(r.host.watches, [(surge, true)]);
     assert_eq!(r.selected().automated, [] as [u32; 0], "no table yet");
     r.settle();
@@ -515,11 +530,15 @@ fn the_plugin_the_panel_shows_is_watched_and_its_lanes_are_the_rows_written() {
         strip: StripRef::Track { id: track },
         slot: 0,
     };
-    r.cmd(Command::SelectInsert { insert: Some(slot) });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: Some(slot),
+    }));
     r.settle();
     assert_eq!(r.host.watches[1..], [(surge, false), (comp, true)]);
     assert_eq!(r.selected().automated, [LOUD]);
-    r.cmd(Command::SelectInsert { insert: None });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     assert_eq!(r.host.watches[3..], [(comp, false)]);
 }
 
@@ -529,20 +548,24 @@ fn the_names_of_the_lanes_parameters_come_whatever_the_panel_shows() {
     let (surge, track, _) = r.surge();
     r.effect(track, 0, COMP_VST3);
     let insert = r.m.view().song.tracks[0].slots[0].as_ref().unwrap().id;
-    r.cmd(Command::SelectInsert { insert: None });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     r.settle();
     let lane = |r: &mut Rig, target| {
-        r.cmd(Command::AddLane {
+        r.cmd(Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track },
             target,
-        })
+        }))
     };
 
     // The panel shows nothing: the plugin is asked for its list, once.
     let effects = lane(&mut r, AutoTarget::Instrument { param: MODE });
     assert_eq!(names_asks(&effects), [surge]);
     assert_eq!(lane_names(&r), [None]);
-    let effects = r.cmd(Command::SelectInsert { insert: None });
+    let effects = r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     assert!(names_asks(&effects).is_empty());
     r.settle();
     assert_eq!(lane_names(&r), [Some("Mode".to_owned())]);
@@ -554,7 +577,9 @@ fn the_names_of_the_lanes_parameters_come_whatever_the_panel_shows() {
         strip: StripRef::Track { id: track },
         slot: 0,
     };
-    r.cmd(Command::SelectInsert { insert: Some(slot) });
+    r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: Some(slot),
+    }));
     r.settle();
     let table = r.selected().table;
     let effects = lane(
@@ -577,15 +602,17 @@ fn the_names_of_the_lanes_parameters_come_whatever_the_panel_shows() {
     assert_eq!(names_asks(&effects), [surge]);
     r.settle();
     assert_eq!(lane_names(&r)[3], None);
-    let effects = r.cmd(Command::SelectInsert { insert: None });
+    let effects = r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     assert!(names_asks(&effects).is_empty());
 
     // The rows of the history name the parameter too, also of a lane that is gone.
     let target = AutoTarget::Instrument { param: MODE };
-    r.cmd(Command::DeleteLane {
+    r.cmd(Command::Automation(AutomationCommand::DeleteLane {
         home: meloet_protocol::LaneHome::Track { track },
         target,
-    });
+    }));
     let rows = r.m.history_rows(1, 99);
     let named: Vec<(StepName, Option<String>)> = (rows.into_iter())
         .filter_map(|row| match row.what {

@@ -1,6 +1,7 @@
 use meloet_model::MAX_TICK;
 use meloet_protocol::{
-    Command, SectionUse, SelectMode, StatusMessage, StepName, StepWhat, TimelineRef,
+    Command, SectionUse, SelectMode, StatusMessage, StepName, StepWhat, TimelineCommand,
+    TimelineRef,
 };
 
 use super::super::StepKind;
@@ -30,13 +31,13 @@ fn spans(m: &Model) -> Vec<(u64, u64)> {
 fn mark(m: &mut Model, tick: u64, name: &str) -> u32 {
     cmd(
         m,
-        Command::AddMarker {
+        Command::Timeline(TimelineCommand::AddMarker {
             name: name.into(),
             tick: Some(tick),
-        },
+        }),
     );
     let id = m.view().timeline.renaming.unwrap();
-    cmd(m, Command::CloseMarkerName);
+    cmd(m, Command::Timeline(TimelineCommand::CloseMarkerName));
     id
 }
 
@@ -88,12 +89,15 @@ fn a_section_is_copied_right_after_it_as_one_step() {
     );
     cmd(
         &mut m,
-        Command::SelectTimeline {
+        Command::Timeline(TimelineCommand::SelectTimeline {
             target: Some(TimelineRef::Marker { id: a }),
-        },
+        }),
     );
     let before = (m.play().song().doc.clone(), steps(&m));
-    let o = cmd(&mut m, Command::DuplicateSection { marker: a });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: a }),
+    );
     assert_eq!(steps(&m), before.1 + 1);
     assert_eq!(
         spans(&m),
@@ -165,7 +169,10 @@ fn a_section_is_copied_right_after_it_as_one_step() {
 fn a_section_goes_and_what_follows_comes_up() {
     let (mut m, a, b) = song();
     let before = m.play().song().doc.clone();
-    cmd(&mut m, Command::DeleteSection { marker: a });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DeleteSection { marker: a }),
+    );
     assert_eq!(spans(&m), [(0, 2 * BAR)]);
     assert_eq!(markers(&m), [(0, "A メロ".into(), SectionUse::Usable)]);
     assert_eq!(m.view().transport.position, BAR);
@@ -182,9 +189,9 @@ fn a_section_goes_and_what_follows_comes_up() {
     // The marker is gone: its id does nothing any more.
     let now = (m.play().song().doc.clone(), steps(&m));
     for command in [
-        Command::DeleteSection { marker: a },
-        Command::DuplicateSection { marker: a },
-        Command::InsertSpace { marker: a, bars: 4 },
+        Command::Timeline(TimelineCommand::DeleteSection { marker: a }),
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: a }),
+        Command::Timeline(TimelineCommand::InsertSpace { marker: a, bars: 4 }),
     ] {
         let o = cmd(&mut m, command);
         assert!(o.iter().all(|e| !matches!(e, Effect::Engine(_))));
@@ -200,7 +207,10 @@ fn a_section_goes_and_what_follows_comes_up() {
         before
     );
     // The last section, up to the song's end.
-    cmd(&mut m, Command::DeleteSection { marker: b });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DeleteSection { marker: b }),
+    );
     assert_eq!(spans(&m), [(0, 2 * BAR)]);
     assert_eq!(markers(&m), [(0, "イントロ".into(), SectionUse::Usable)]);
 }
@@ -210,10 +220,10 @@ fn empty_bars_go_in_before_a_marker() {
     let (mut m, _, b) = song();
     cmd(
         &mut m,
-        Command::AddTempoPoint {
+        Command::Timeline(TimelineCommand::AddTempoPoint {
             tick: 3 * BAR,
             bpm: 140.0,
-        },
+        }),
     );
     cmd(
         &mut m,
@@ -222,7 +232,10 @@ fn empty_bars_go_in_before_a_marker() {
             to_bar: 4,
         },
     );
-    let o = cmd(&mut m, Command::InsertSpace { marker: b, bars: 4 });
+    let o = cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::InsertSpace { marker: b, bars: 4 }),
+    );
     assert_eq!(spans(&m), [(0, 2 * BAR), (6 * BAR, 8 * BAR)]);
     assert_eq!(
         markers(&m),
@@ -256,15 +269,18 @@ fn empty_bars_go_in_before_a_marker() {
     // Only 1 to 64 bars.
     let now = steps(&m);
     for bars in [0, 65, u32::MAX] {
-        cmd(&mut m, Command::InsertSpace { marker: b, bars });
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::InsertSpace { marker: b, bars }),
+        );
         assert_eq!(steps(&m), now);
     }
     cmd(
         &mut m,
-        Command::InsertSpace {
+        Command::Timeline(TimelineCommand::InsertSpace {
             marker: b,
             bars: 64,
-        },
+        }),
     );
     assert_eq!(steps(&m), now + 1);
     assert_eq!(markers(&m)[1].0, 70 * BAR);
@@ -289,16 +305,19 @@ fn a_section_that_can_not_be_used_does_nothing() {
     let now = (m.play().song().doc.clone(), steps(&m));
     for marker in [b, off, end] {
         for command in [
-            Command::DuplicateSection { marker },
-            Command::DeleteSection { marker },
-            Command::InsertSpace { marker, bars: 4 },
+            Command::Timeline(TimelineCommand::DuplicateSection { marker }),
+            Command::Timeline(TimelineCommand::DeleteSection { marker }),
+            Command::Timeline(TimelineCommand::InsertSpace { marker, bars: 4 }),
         ] {
             cmd(&mut m, command);
             assert_eq!((m.play().song().doc.clone(), steps(&m)), now);
             assert_ne!(status(&m), Some(StatusMessage::SongTooLong));
         }
     }
-    cmd(&mut m, Command::DuplicateSection { marker: a });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: a }),
+    );
     assert_eq!(steps(&m), now.1 + 1);
 }
 
@@ -308,9 +327,9 @@ fn nothing_while_counting_in_or_recording() {
     let now = (m.play().song().doc.clone(), steps(&m));
     let commands = |marker: u32| {
         [
-            Command::DuplicateSection { marker },
-            Command::DeleteSection { marker },
-            Command::InsertSpace { marker, bars: 4 },
+            Command::Timeline(TimelineCommand::DuplicateSection { marker }),
+            Command::Timeline(TimelineCommand::DeleteSection { marker }),
+            Command::Timeline(TimelineCommand::InsertSpace { marker, bars: 4 }),
         ]
     };
     cmd(&mut m, Command::SetCountIn { bars: 1 });
@@ -335,19 +354,25 @@ fn a_song_that_would_get_too_long_says_so_and_stays() {
     assert_eq!(markers(&m)[2].2, SectionUse::Usable);
     let now = (m.play().song().doc.clone(), steps(&m));
     for command in [
-        Command::InsertSpace {
+        Command::Timeline(TimelineCommand::InsertSpace {
             marker: last,
             bars: 1,
-        },
-        Command::DuplicateSection { marker: last },
+        }),
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: last }),
     ] {
-        cmd(&mut m, Command::SelectTimeline { target: None });
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
+        );
         let o = cmd(&mut m, command);
         assert_eq!(status(&m), Some(StatusMessage::SongTooLong));
         assert!(o.iter().all(|e| !matches!(e, Effect::Engine(_))));
         assert_eq!((m.play().song().doc.clone(), steps(&m)), now);
     }
-    cmd(&mut m, Command::DeleteSection { marker: last });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DeleteSection { marker: last }),
+    );
     assert_eq!(steps(&m), now.1 + 1);
     assert_ne!(status(&m), Some(StatusMessage::SongTooLong));
 }

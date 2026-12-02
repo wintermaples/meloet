@@ -6,6 +6,8 @@ use meloet_protocol::{
 };
 
 use super::*;
+use meloet_protocol::ExportCommand;
+use meloet_protocol::PluginsCommand;
 
 const HP: &str = "card:analog-output-headphones";
 pub(super) const HP_NODE: &str = "alsa_output.card.analog-stereo";
@@ -1922,10 +1924,10 @@ fn the_shelf_commands_for_any_sound_do_what_the_ones_for_meloet_s_sounds_do() {
             },
         },
         Command::ShelfChooseEffect { effect: None },
-        Command::UsePluginFormat {
+        Command::Plugins(PluginsCommand::UsePluginFormat {
             key: "vst3:00".into(),
-        },
-        Command::OpenPluginWindow { slot: None },
+        }),
+        Command::Plugins(PluginsCommand::OpenPluginWindow { slot: None }),
         Command::CancelFileDrop,
         Command::RemoveMissing {
             missing: MissingRef::Sf2 {
@@ -2126,7 +2128,7 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
     };
     let mut m = Model::new(settings.clone());
     assert!(!m.view().workspace.note_glow);
-    cmd(&mut m, Command::OpenExport);
+    cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(m.view().export.dialog.expect("the dialog").artist, "わたし");
     assert_eq!(*m.settings(), settings);
 }
@@ -2170,7 +2172,7 @@ fn the_commands_of_round_12_are_taken_and_change_nothing_yet() {
             take: 99,
             notes: vec![0, 1],
         },
-        Command::PlayExported,
+        Command::Export(ExportCommand::PlayExported),
         Command::OpenRecent { id: 1 },
         Command::ClearRecent,
         Command::NormalizeClips { clips: vec![1] },

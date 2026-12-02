@@ -28,7 +28,9 @@ use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions};
 use meloet_model::TempoMap;
-use meloet_protocol::{AppState, Command, LatencyMeasure, TrackKindView, TransportState};
+use meloet_protocol::{
+    AppState, Command, LatencyMeasure, TimelineCommand, TrackKindView, TransportState,
+};
 use record_timing::{map_of, wait_for};
 
 const RATE: f64 = 48_000.0;
@@ -132,42 +134,42 @@ struct Plan {
 /// from bar 13; 150 from bar 14, going down to 90 at bar 16 (as `record_timing_private`).
 fn set_changing_timeline(core: &Core) {
     use Command as C;
-    core.send(C::SetTempo { bpm: 96.0 });
+    core.send(C::Timeline(TimelineCommand::SetTempo { bpm: 96.0 }));
     for command in [
-        C::AddTempoPoint {
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 16 * Q,
             bpm: 104.0,
-        },
-        C::AddTempoPoint {
+        }),
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 32 * Q,
             bpm: 120.0,
-        },
-        C::SetTempoRamp {
+        }),
+        C::Timeline(TimelineCommand::SetTempoRamp {
             tick: 16 * Q,
             on: true,
-        },
-        C::AddMeterChange {
+        }),
+        C::Timeline(TimelineCommand::AddMeterChange {
             bar: 8,
             num: 3,
             den: 4,
-        },
-        C::AddMeterChange {
+        }),
+        C::Timeline(TimelineCommand::AddMeterChange {
             bar: 12,
             num: 6,
             den: 8,
-        },
-        C::AddTempoPoint {
+        }),
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 47 * Q,
             bpm: 150.0,
-        },
-        C::AddTempoPoint {
+        }),
+        C::Timeline(TimelineCommand::AddTempoPoint {
             tick: 53 * Q,
             bpm: 90.0,
-        },
-        C::SetTempoRamp {
+        }),
+        C::Timeline(TimelineCommand::SetTempoRamp {
             tick: 47 * Q,
             on: true,
-        },
+        }),
     ] {
         core.send(command);
     }
@@ -391,15 +393,15 @@ fn record(root: &Path, quantum: u32, plan: &Plan, x_us: Option<i32>, tag: &str) 
     }
     match plan.shape {
         Shape::Tempo(bpm) => {
-            core.send(Command::SetTempo { bpm });
+            core.send(Command::Timeline(TimelineCommand::SetTempo { bpm }));
         }
         Shape::Meter(bpm, num, den) => {
-            core.send(Command::SetTempo { bpm });
-            core.send(Command::SetMeter { num, den });
+            core.send(Command::Timeline(TimelineCommand::SetTempo { bpm }));
+            core.send(Command::Timeline(TimelineCommand::SetMeter { num, den }));
         }
         Shape::Map => set_changing_timeline(&core),
         Shape::Loop => {
-            core.send(Command::SetTempo { bpm: 120.0 });
+            core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
             core.send(Command::SetLoop {
                 from_bar: 2,
                 to_bar: 4,

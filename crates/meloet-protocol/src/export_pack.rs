@@ -1,7 +1,7 @@
 //! The pack and the sounding insurance (「箱詰めと「鳴る保険」」;
 //! docs/architecture.md 27-36).
 //!
-//! 「ファイル ▸ 箱に詰める…」 (`Command::OpenPack`) opens the export dialog with 「範囲」 at
+//! 「ファイル ▸ 箱に詰める…」 (`ExportCommand::OpenPack`) opens the export dialog with 「範囲」 at
 //! `ExportRange::Pack`. The dialog's check renders the baked sound of each keys
 //! track with a plugin, as 「トラックごと」 renders a track, with the states the plugins have
 //! now; 「書き出す」 writes one new folder (`ExportDialogView::place`, ending in "/") with the
@@ -39,7 +39,8 @@ mod tests {
 
     use super::*;
     use crate::{
-        Command, ExportChange, ExportRange, FreezeState, FreezeView, StandInWhy, StatusMessage,
+        Command, ExportChange, ExportCommand, ExportRange, FreezeState, FreezeView, StandInWhy,
+        StatusMessage,
     };
 
     fn both_ways<T>(v: T, json: serde_json::Value)
@@ -53,13 +54,16 @@ mod tests {
     #[test]
     fn the_shapes() {
         both_ways(ExportRange::Pack, json!("pack"));
-        both_ways(Command::OpenPack, json!({"type": "openPack"}));
         both_ways(
-            Command::SetExport {
+            Command::Export(ExportCommand::OpenPack),
+            json!({"type": "openPack"}),
+        );
+        both_ways(
+            Command::Export(ExportCommand::SetExport {
                 change: ExportChange::Range {
                     range: ExportRange::Pack,
                 },
-            },
+            }),
             json!({"type": "setExport", "change": {"kind": "range", "range": "pack"}}),
         );
         both_ways(

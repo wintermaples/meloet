@@ -4,6 +4,6 @@ import type { InsertRef } from "./InsertRef";
 import type { PluginSlotRef } from "./PluginSlotRef";
 
 /**
- * A parameter a value is typed into (`Command::TypeParam`).
+ * A parameter a value is typed into (`EffectsCommand::TypeParam`).
  */
 export type ParamRef = { "kind": "builtin", insert: InsertRef, effect: EffectKind, param: number, } | { "kind": "plugin", slot: PluginSlotRef, table: number, param: number, };

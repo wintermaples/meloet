@@ -1,6 +1,7 @@
 use meloet_model::{Bus, Gain, OutTo};
 use meloet_protocol::{
-    Command, OutputName, OutputRef, SendBus, StatusMessage, StepName, StepWhat, StripName, StripRef,
+    Command, MixerCommand, OutputName, OutputRef, SendBus, StatusMessage, StepName, StepWhat,
+    StripName, StripRef,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -50,12 +51,12 @@ fn letters(m: &Model) -> Vec<SendBus> {
 }
 
 fn send(track: u32, bus: SendBus, db: f32) -> Command {
-    Command::SetSend {
+    Command::Mixer(MixerCommand::SetSend {
         track,
         bus,
         db: Some(db),
         commit: true,
-    }
+    })
 }
 
 fn folder_ids(m: &Model) -> Vec<u32> {
@@ -72,7 +73,7 @@ fn a_return_is_added_and_taken_away_as_one_step_each() {
     let (m, e) = (&mut m, &mut e);
     assert_eq!(letters(m), [SendBus::A, SendBus::B]);
     let before = steps(m);
-    go(m, e, Command::AddReturn);
+    go(m, e, Command::Mixer(MixerCommand::AddReturn));
     assert_eq!(steps(m), before + 1);
     assert_eq!(letters(m), [SendBus::A, SendBus::B, SendBus::C]);
     let strip = StripName::Return { bus: SendBus::C };
@@ -89,11 +90,11 @@ fn a_return_is_added_and_taken_away_as_one_step_each() {
     assert!(matches!(&ops[..], [EngineOp::Sends { seat: 1, sends, .. }]
         if sends[Bus::C.index()] == Gain::from_db(-6.0)));
     assert_eq!(m.view().song.tracks[1].sends[2], Some(-6.0));
-    let gain = Command::SetGain {
+    let gain = Command::Mixer(MixerCommand::SetGain {
         strip: StripRef::Return { bus: SendBus::C },
         db: Some(-3.0),
         commit: true,
-    };
+    });
     let ops = go(m, e, gain);
     assert!(matches!(
         ops[..],
@@ -105,7 +106,11 @@ fn a_return_is_added_and_taken_away_as_one_step_each() {
 
     // Taken away: the strip and the send go in the one step, and come back with undo.
     let before = steps(m);
-    let ops = go(m, e, Command::RemoveReturn { bus: SendBus::C });
+    let ops = go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::RemoveReturn { bus: SendBus::C }),
+    );
     assert_eq!(steps(m), before + 1);
     assert_eq!(last_row(m).0, StepName::RemoveReturn);
     assert_eq!(letters(m), [SendBus::A, SendBus::B]);
@@ -124,17 +129,25 @@ fn a_return_is_added_and_taken_away_as_one_step_each() {
 
     // A and B stay; a return that is not there takes nothing.
     let before = steps(m);
-    go(m, e, Command::RemoveReturn { bus: SendBus::A });
-    go(m, e, Command::RemoveReturn { bus: SendBus::F });
+    go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::RemoveReturn { bus: SendBus::A }),
+    );
+    go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::RemoveReturn { bus: SendBus::F }),
+    );
     go(m, e, send(2, SendBus::F, -6.0));
-    let preview = Command::SetSend {
+    let preview = Command::Mixer(MixerCommand::SetSend {
         track: 2,
         bus: SendBus::F,
         db: Some(0.0),
         commit: false,
-    };
+    });
     assert!(go(m, e, preview).is_empty(), "not even heard");
-    let mute = Command::ToggleReturnMute { bus: SendBus::F };
+    let mute = Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::F });
     go(m, e, mute);
     assert_eq!(steps(m), before);
     assert_eq!(letters(m), [SendBus::A, SendBus::B]);
@@ -145,17 +158,21 @@ fn the_ninth_return_is_refused_with_a_word() {
     let (mut m, mut e) = rig();
     let (m, e) = (&mut m, &mut e);
     for _ in 0..6 {
-        go(m, e, Command::AddReturn);
+        go(m, e, Command::Mixer(MixerCommand::AddReturn));
         assert_ne!(status(m), Some(StatusMessage::TooManyReturns));
     }
     assert_eq!(letters(m).len(), 8);
     let before = steps(m);
-    go(m, e, Command::AddReturn);
+    go(m, e, Command::Mixer(MixerCommand::AddReturn));
     assert_eq!(steps(m), before);
     assert_eq!(status(m), Some(StatusMessage::TooManyReturns));
     // A letter given back is the next one given out.
-    go(m, e, Command::RemoveReturn { bus: SendBus::D });
-    go(m, e, Command::AddReturn);
+    go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::RemoveReturn { bus: SendBus::D }),
+    );
+    go(m, e, Command::Mixer(MixerCommand::AddReturn));
     assert_eq!(letters(m)[3], SendBus::D);
     // A new engine is told all eight.
     FakeEngine::new(m).check(m, "a new engine");
@@ -165,10 +182,12 @@ fn the_ninth_return_is_refused_with_a_word() {
 fn a_send_goes_before_the_fader_as_one_step() {
     let (mut m, mut e) = rig();
     let (m, e) = (&mut m, &mut e);
-    let pre = |on: bool| Command::SetSendPre {
-        track: 2,
-        bus: SendBus::B,
-        pre: on,
+    let pre = |on: bool| {
+        Command::Mixer(MixerCommand::SetSendPre {
+            track: 2,
+            bus: SendBus::B,
+            pre: on,
+        })
     };
     let before = steps(m);
     let ops = go(m, e, pre(true));
@@ -205,7 +224,8 @@ fn a_track_goes_where_the_person_put_it() {
 
     // Track 3 into the folder's bus: its row stays where it is.
     let before = steps(m);
-    let set = |track: u32, to: OutputRef| Command::SetTrackOutput { track, to };
+    let set =
+        |track: u32, to: OutputRef| Command::Mixer(MixerCommand::SetTrackOutput { track, to });
     let ops = go(m, e, set(3, to_folder(f)));
     assert_eq!(steps(m), before + 1);
     assert!(matches!(
@@ -260,7 +280,8 @@ fn a_bus_goes_into_another_and_a_ring_is_refused_with_a_word() {
         );
     }
     let f = folder_ids(m);
-    let set = |folder: u32, to: OutputRef| Command::SetFolderOutput { folder, to };
+    let set =
+        |folder: u32, to: OutputRef| Command::Mixer(MixerCommand::SetFolderOutput { folder, to });
     let view = |m: &Model, at: usize| {
         let folder = &m.view().song.folders[at];
         (folder.output, folder.output_blocked.clone())
@@ -306,13 +327,13 @@ fn a_bus_goes_into_another_and_a_ring_is_refused_with_a_word() {
     started(m);
     let before = steps(m);
     cmd(m, set(f[0], OutputRef::Master));
-    cmd(m, Command::AddReturn);
+    cmd(m, Command::Mixer(MixerCommand::AddReturn));
     cmd(
         m,
-        Command::SetTrackOutput {
+        Command::Mixer(MixerCommand::SetTrackOutput {
             track: 1,
             to: to_folder(f[2]),
-        },
+        }),
     );
     assert_eq!(steps(m), before);
 }
@@ -333,7 +354,8 @@ fn a_chain_turned_around_in_one_jump_is_told_without_a_ring() {
         );
     }
     let f = folder_ids(m);
-    let set = |folder: u32, to: OutputRef| Command::SetFolderOutput { folder, to };
+    let set =
+        |folder: u32, to: OutputRef| Command::Mixer(MixerCommand::SetFolderOutput { folder, to });
     go(m, e, set(f[0], to_folder(f[1])));
     go(m, e, set(f[1], to_folder(f[2])));
     let chained = steps(m);
@@ -363,7 +385,7 @@ fn jump(m: &Model, index: u32) -> Command {
 fn a_return_that_goes_takes_its_effect_and_what_was_chosen_on_it() {
     let (mut m, mut e) = rig();
     let (m, e) = (&mut m, &mut e);
-    go(m, e, Command::AddReturn);
+    go(m, e, Command::Mixer(MixerCommand::AddReturn));
     let strip = StripRef::Return { bus: SendBus::C };
     let mode = meloet_protocol::ShelfMode::InsertEffect { strip, slot: 1 };
     go(m, e, Command::OpenShelf { mode });
@@ -378,7 +400,11 @@ fn a_return_that_goes_takes_its_effect_and_what_was_chosen_on_it() {
     );
 
     // The return goes: the engine's strip is a new one, and nothing is chosen.
-    go(m, e, Command::RemoveReturn { bus: SendBus::C });
+    go(
+        m,
+        e,
+        Command::Mixer(MixerCommand::RemoveReturn { bus: SendBus::C }),
+    );
     assert_eq!(slots(m), None);
     assert_eq!(m.view().params.selected, None);
     assert!(
@@ -476,28 +502,28 @@ fn random_routing_with_undo_redo_and_jumps_keeps_the_engine_with_the_song() {
             let action = rng.below(12) as usize;
             let before = steps(m);
             let command = match action {
-                0 => Command::AddReturn,
-                1 => Command::RemoveReturn { bus: bus(&mut rng) },
+                0 => Command::Mixer(MixerCommand::AddReturn),
+                1 => Command::Mixer(MixerCommand::RemoveReturn { bus: bus(&mut rng) }),
                 2 => send(track(&mut rng), bus(&mut rng), -12.0 + rng.below(12) as f32),
-                3 => Command::SetSendPre {
+                3 => Command::Mixer(MixerCommand::SetSendPre {
                     track: track(&mut rng),
                     bus: bus(&mut rng),
                     pre: rng.below(2) == 0,
-                },
+                }),
                 4 => Command::GroupTracks {
                     tracks: vec![track(&mut rng)],
                 },
                 5 => Command::UngroupFolder {
                     folder: folder(&mut rng),
                 },
-                6 => Command::SetTrackOutput {
+                6 => Command::Mixer(MixerCommand::SetTrackOutput {
                     track: track(&mut rng),
                     to: to(&mut rng),
-                },
-                7 | 8 => Command::SetFolderOutput {
+                }),
+                7 | 8 => Command::Mixer(MixerCommand::SetFolderOutput {
                     folder: folder(&mut rng),
                     to: to(&mut rng),
-                },
+                }),
                 9 => Command::Undo,
                 10 => Command::Redo,
                 _ => {
@@ -545,15 +571,22 @@ fn the_book_tells_a_new_engine_the_sends_and_the_ways_of_the_buses() {
         );
     }
     let f = folder_ids(m);
-    let pre = Command::SetSendPre {
+    let pre = Command::Mixer(MixerCommand::SetSendPre {
         track: 1,
         bus: SendBus::A,
         pre: true,
-    };
+    });
     note(book, go(m, e, pre));
     for (folder, to) in [(f[2], f[1]), (f[1], f[0])] {
         let to = to_folder(to);
-        note(book, go(m, e, Command::SetFolderOutput { folder, to }));
+        note(
+            book,
+            go(
+                m,
+                e,
+                Command::Mixer(MixerCommand::SetFolderOutput { folder, to }),
+            ),
+        );
     }
     let ops = book.ops();
     let outs: Vec<_> = (ops.iter())

@@ -15,8 +15,8 @@
 use std::path::Path;
 
 use meloet_protocol::{
-    ClipField, Command, EffectRef, MACRO_NAME_MAX, MACRO_STEPS_MAX, MacroOn, MacroView, MacrosView,
-    StripRef,
+    AutomationCommand, ClipField, Command, EffectRef, EffectsCommand, MACRO_NAME_MAX,
+    MACRO_STEPS_MAX, MacroOn, MacroView, MacrosView, MixerCommand, StripRef, TimelineCommand,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -85,15 +85,16 @@ pub type Slots = Vec<(StripRef, u8, u8)>;
 fn strip_named(command: &Command) -> Option<StripRef> {
     use Command as C;
     match command {
-        C::SetGain { strip, .. } | C::SetPan { strip, .. } => Some(*strip),
-        C::SetParam { insert, .. }
-        | C::RemoveEffect { insert }
-        | C::ToggleBypass { insert }
-        | C::MoveInsert { insert, .. }
-        | C::ApplyPreset { insert, .. }
-        | C::SetEqBand { insert, .. }
-        | C::AddEqBand { insert, .. }
-        | C::RemoveEqBand { insert, .. } => Some(insert.strip),
+        C::Mixer(MixerCommand::SetGain { strip, .. })
+        | C::Mixer(MixerCommand::SetPan { strip, .. }) => Some(*strip),
+        C::Effects(EffectsCommand::SetParam { insert, .. })
+        | C::Effects(EffectsCommand::RemoveEffect { insert })
+        | C::Effects(EffectsCommand::ToggleBypass { insert })
+        | C::Effects(EffectsCommand::MoveInsert { insert, .. })
+        | C::Effects(EffectsCommand::ApplyPreset { insert, .. })
+        | C::Effects(EffectsCommand::SetEqBand { insert, .. })
+        | C::Effects(EffectsCommand::AddEqBand { insert, .. })
+        | C::Effects(EffectsCommand::RemoveEqBand { insert, .. }) => Some(insert.strip),
         _ => None,
     }
 }
@@ -142,22 +143,22 @@ pub fn on_of(command: &Command) -> Option<On> {
         | C::SetPitchMethod { .. } => On::EachClip,
         C::RenameTrack { .. }
         | C::SetTrackColor { .. }
-        | C::ToggleMute { .. }
+        | C::Mixer(MixerCommand::ToggleMute { .. })
         | C::DuplicateTrack { .. }
         | C::DeleteTrack { .. }
-        | C::SetSend { .. }
-        | C::SetSendPre { .. }
+        | C::Mixer(MixerCommand::SetSend { .. })
+        | C::Mixer(MixerCommand::SetSendPre { .. })
         | C::SetArp { .. }
-        | C::SetSoundKnob { .. }
-        | C::SetVoicePreset { .. }
-        | C::SetVoiceStrength { .. }
+        | C::Effects(EffectsCommand::SetSoundKnob { .. })
+        | C::Mixer(MixerCommand::SetVoicePreset { .. })
+        | C::Mixer(MixerCommand::SetVoiceStrength { .. })
         | C::SetMonitorEffects { .. }
-        | C::SetFollowChords { .. } => On::Track,
-        C::SetTempo { .. }
-        | C::SetMeter { .. }
-        | C::LowerAllTracks { .. }
-        | C::AddFadeOut { .. }
-        | C::AddReturn
+        | C::Timeline(TimelineCommand::SetFollowChords { .. }) => On::Track,
+        C::Timeline(TimelineCommand::SetTempo { .. })
+        | C::Timeline(TimelineCommand::SetMeter { .. })
+        | C::Mixer(MixerCommand::LowerAllTracks { .. })
+        | C::Automation(AutomationCommand::AddFadeOut { .. })
+        | C::Mixer(MixerCommand::AddReturn)
         | C::AddVocalTrack => On::Song,
         other => match strip_named(other)? {
             // A folder is a thing of one song.

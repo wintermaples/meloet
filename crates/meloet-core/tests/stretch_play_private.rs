@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions};
 use meloet_protocol::{
-    AppState, AudioJobKind, Command, StretchChange, TrackKindView, TransportState,
+    AppState, AudioJobKind, Command, StretchChange, TimelineCommand, TrackKindView, TransportState,
 };
 use record_timing::wait_for;
 
@@ -189,7 +189,7 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
     wait_for(&core, "the output runs", Duration::from_secs(10), |s| {
         s.audio.running && s.audio.actual_frames == Some(buffer)
     });
-    core.send(Command::SetTempo { bpm: 120.0 });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
     core.send(Command::AddVocalTrack);
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open
@@ -219,7 +219,7 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
 
     // The song slows down to 96. The clip follows: its audio is made.
     core.send(Command::ToggleMetronome);
-    core.send(Command::SetTempo { bpm: 96.0 });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 96.0 }));
     wait_for(
         &core,
         "the audio is being made",
@@ -259,7 +259,7 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
 
     // Back at 120 the first clip is where it was recorded and plays its file. The second,
     // recorded at 96, is the one that is stretched now: one more file.
-    core.send(Command::SetTempo { bpm: 120.0 });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
     wait_for(
         &core,
         "the second clip is being made",

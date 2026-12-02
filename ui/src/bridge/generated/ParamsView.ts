@@ -14,7 +14,7 @@ export type ParamsView = {
  * `None`: nothing is selected (also after the effect is taken out, its track deleted,
  * or an undo took it away): the panel says "ミキサーでインサートの枠をえらぶと、ここに
  * パラメータが出ます。" (spec 3, 86-5), which needs nothing from Rust. The selection stays
- * with its effect when inserts are moved (`Command::MoveInsert`).
+ * with its effect when inserts are moved (`EffectsCommand::MoveInsert`).
  */
 selected: SelectedParams | null, 
 /**

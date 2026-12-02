@@ -5,6 +5,7 @@ use super::*;
 use crate::play::tests::{report, started};
 use crate::play::{Heard, RecordReport};
 use crate::state::Input;
+use meloet_protocol::TimelineCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -14,7 +15,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 fn model() -> Model {
     let mut m = crate::play::tests::ready().with_cache_dir(Some("/cache/meloet".into()));
     cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     m
 }
 

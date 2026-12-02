@@ -6,7 +6,7 @@ use meloet_model::drums::DrumPiece;
 use meloet_plugin::wire::KeyName;
 use meloet_protocol::{
     Band, ClipView, Command, ShelfMode, StatusMessage, StepName, StepPlace, TakeNotes,
-    TransportState,
+    TimelineCommand, TransportState,
 };
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument};
@@ -284,11 +284,11 @@ fn only_where_every_bar_it_covers_is_four_four() {
     let m = &mut m;
     cmd(
         m,
-        Command::AddMeterChange {
+        Command::Timeline(TimelineCommand::AddMeterChange {
             bar: 2,
             num: 3,
             den: 4,
-        },
+        }),
     );
     let n = steps(m);
     let two = long(2);
@@ -500,7 +500,10 @@ fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
     let electro = add(m, AiInstrument::Builtin(B::ElectroKit));
     m.handle(Input::SoundLoaded(B::ElectroKit));
     let piano = m.view().song.tracks[0].id;
-    cmd(m, Command::SetTempo { bpm: 60.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 60.0 }),
+    );
     m.set_now(1_000_000, None);
     let played = |effects: &[Effect]| {
         ops(effects).into_iter().find_map(|op| match op {

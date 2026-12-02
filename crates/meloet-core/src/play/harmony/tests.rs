@@ -7,7 +7,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     ChordName, ChordQuality, Command, HarmonyKind, PitchFix, ScaleMode, StatusMessage, StepName,
-    StepWhat,
+    StepWhat, TimelineCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -213,7 +213,10 @@ fn the_fixes_of_the_lead_and_the_chords_count() {
         root: 7,
         quality: ChordQuality::Major,
     };
-    cmd(&mut m, Command::AddChord { tick: 0, chord });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::AddChord { tick: 0, chord }),
+    );
     let before = steps(&m);
     // The take the screen knew is not shown any more: nothing.
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
@@ -402,7 +405,10 @@ fn a_harmony_made_as_a_signal_is_heard_on_its_keys_at_the_moments_of_the_lead() 
     for (tick, root) in [(0, 0), (BAR, 7)] {
         let quality = ChordQuality::Major;
         let chord = ChordName { root, quality };
-        cmd(&mut m, Command::AddChord { tick, chord });
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::AddChord { tick, chord }),
+        );
     }
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
     let take = made(&m).active_audio().unwrap().take.clone();

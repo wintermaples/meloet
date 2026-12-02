@@ -28,7 +28,7 @@ pub struct ReferenceView {
     /// The file's name (without its folder); `None` while the song has no reference.
     pub file: Option<String>,
     pub state: ReferenceState,
-    /// The toggle (`Command::SetReference`). Only while `state` is `Ready`; off with a new
+    /// The toggle (`MixerCommand::SetReference`). Only while `state` is `Ready`; off with a new
     /// or another song.
     pub on: bool,
     /// What the reference is turned up (+) or down by to be as loud as the song, in dB with
@@ -52,21 +52,21 @@ impl Default for ReferenceView {
 mod tests {
     use serde_json::json;
 
-    use crate::{Command, SPECTRUM_BANDS, StatusMessage, Telemetry};
+    use crate::{Command, MixerCommand, SPECTRUM_BANDS, StatusMessage, Telemetry};
 
     #[test]
     fn the_intents_and_the_lines_have_their_shape() {
         let to = |c: &Command| serde_json::to_value(c).unwrap();
         assert_eq!(
-            to(&Command::ChooseReference),
+            to(&Command::Mixer(MixerCommand::ChooseReference)),
             json!({"type": "chooseReference"})
         );
         assert_eq!(
-            to(&Command::RemoveReference),
+            to(&Command::Mixer(MixerCommand::RemoveReference)),
             json!({"type": "removeReference"})
         );
         assert_eq!(
-            to(&Command::SetReference { on: true }),
+            to(&Command::Mixer(MixerCommand::SetReference { on: true })),
             json!({"type": "setReference", "on": true})
         );
         let line = StatusMessage::ReferenceMatched {

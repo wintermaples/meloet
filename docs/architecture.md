@@ -112,7 +112,7 @@ flowchart LR
 
 ## 3. The contract between Rust and the screen
 
-The contract is **version 42** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`). The wire of the intents is held by `crates/meloet-protocol/src/tests_command_wire.rs`: every member of the TS union `Command`, sorted, equals `crates/meloet-protocol/tests/fixtures/command-wire.txt` (no intent name twice), and about 50 intents read and are written back as the screen sends them. Changing an intent changes the contract: raise `PROTOCOL_VERSION` and write the new list in the same change.
+The contract is **version 42** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`). The wire of the intents is held by `crates/meloet-protocol/src/tests_command_wire.rs`: every member of the TS union `Command`, sorted, equals `crates/meloet-protocol/tests/fixtures/command-wire.txt` (no intent name twice), and about 50 intents read and are written back as the screen sends them. Changing an intent changes the contract: raise `PROTOCOL_VERSION` and write the new list in the same change. The intents of a feature are an enum of its own in `crates/meloet-protocol/src/command/<feature>.rs` (`MixerCommand` …), held by `Command` as an untagged variant, so the JSON and the TS union are the flat ones (`Command.ts` is the union of `MixerCommand.ts` and the others); `From<FCommand> for Command` is in `command.rs`. An intent's name lives in one enum only. Core does a feature's intents in `Model::<feature>_command` (`state/commands/<feature>.rs`; export's is `export_command` in `state/export.rs`), reached by one arm of `command_now`.
 
 ### 3-1. Steps
 

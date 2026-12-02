@@ -1,7 +1,7 @@
 //! The hand-off package (「ほかの DAW へ渡すひと組を書き出す」;
 //! docs/architecture.md 27-35).
 //!
-//! 「ファイル ▸ ほかのソフトへ渡す…」 (`Command::OpenHandoff`) opens the export dialog with
+//! 「ファイル ▸ ほかのソフトへ渡す…」 (`ExportCommand::OpenHandoff`) opens the export dialog with
 //! 「範囲」 at `ExportRange::Handoff`. The dialog's check renders each track as
 //! 「トラックごと」 does (its 「マスター」 choice too); 「書き出す」 writes one new folder
 //! (`ExportDialogView::place`, ending in "/"): a wav of each track from the head of the song,
@@ -18,7 +18,7 @@
 mod tests {
     use serde_json::json;
 
-    use crate::{Command, ExportChange, ExportFailure, ExportRange};
+    use crate::{Command, ExportChange, ExportCommand, ExportFailure, ExportRange};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -35,13 +35,16 @@ mod tests {
             ExportFailure::NoRoom { need_mb: 1200 },
             json!({"kind": "noRoom", "needMb": 1200}),
         );
-        both_ways(Command::OpenHandoff, json!({"type": "openHandoff"}));
         both_ways(
-            Command::SetExport {
+            Command::Export(ExportCommand::OpenHandoff),
+            json!({"type": "openHandoff"}),
+        );
+        both_ways(
+            Command::Export(ExportCommand::SetExport {
                 change: ExportChange::Range {
                     range: ExportRange::Handoff,
                 },
-            },
+            }),
             json!({"type": "setExport", "change": {"kind": "range", "range": "handoff"}}),
         );
     }

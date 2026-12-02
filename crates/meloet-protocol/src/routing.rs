@@ -45,38 +45,41 @@ mod tests {
 
     use super::*;
     use crate::{
-        Command, SPECTRUM_BANDS, SendBus, StatusMessage, StepName, StepWhat, StripName, Telemetry,
-        TrackRef,
+        Command, MixerCommand, SPECTRUM_BANDS, SendBus, StatusMessage, StepName, StepWhat,
+        StripName, Telemetry, TrackRef,
     };
 
     #[test]
     fn the_commands_of_sends_and_buses_have_these_shapes() {
         let cases = [
-            (Command::AddReturn, json!({"type": "addReturn"})),
             (
-                Command::RemoveReturn { bus: SendBus::C },
+                Command::Mixer(MixerCommand::AddReturn),
+                json!({"type": "addReturn"}),
+            ),
+            (
+                Command::Mixer(MixerCommand::RemoveReturn { bus: SendBus::C }),
                 json!({"type": "removeReturn", "bus": "c"}),
             ),
             (
-                Command::SetSendPre {
+                Command::Mixer(MixerCommand::SetSendPre {
                     track: 3,
                     bus: SendBus::H,
                     pre: true,
-                },
+                }),
                 json!({"type": "setSendPre", "track": 3, "bus": "h", "pre": true}),
             ),
             (
-                Command::SetTrackOutput {
+                Command::Mixer(MixerCommand::SetTrackOutput {
                     track: 3,
                     to: OutputRef::Folder { id: 9 },
-                },
+                }),
                 json!({"type": "setTrackOutput", "track": 3, "to": {"kind": "folder", "id": 9}}),
             ),
             (
-                Command::SetFolderOutput {
+                Command::Mixer(MixerCommand::SetFolderOutput {
                     folder: 9,
                     to: OutputRef::Master,
-                },
+                }),
                 json!({"type": "setFolderOutput", "folder": 9, "to": {"kind": "master"}}),
             ),
         ];

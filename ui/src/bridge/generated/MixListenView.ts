@@ -4,9 +4,9 @@ import type { MixLevelView } from "./MixLevelView";
 
 /**
  * A mix is being heard in place of the song's (`WorkspaceView::mix_listen`). It ends with
- * `Command::EndListenMix`, `Command::ApplyMix`, `Back`, another song, when the song's own mix
- * changes (a fader moved, a step undone that had moved one), and when what `from` names is
- * gone.
+ * `MixerCommand::EndListenMix`, `MixerCommand::ApplyMix`, `Back`, another song, when the
+ * song's own mix changes (a fader moved, a step undone that had moved one), and when what
+ * `from` names is gone.
  */
 export type MixListenView = { from: MixFrom, 
 /**

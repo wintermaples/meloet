@@ -2,7 +2,7 @@
 //! arrange's 「コード」 lane (`TimelineView::chords`), the tracks that follow the chords
 //! (「コードについて行く」), 「ノートから読む」 and 「進行から並べる」 into the lane. Chords and key
 //! changes are named by their ids; one picked is `TimelineRef::Chord` or `KeyChange`, and
-//! `Command::DeleteTimeline` takes it away.
+//! `TimelineCommand::DeleteTimeline` takes it away.
 
 use serde::{Deserialize, Serialize};
 
@@ -107,12 +107,12 @@ pub struct ChordLaneView {
     pub chords: Vec<ChordView>,
     /// In the order of `tick`.
     pub keys: Vec<KeyChangeView>,
-    /// The tracks set to 「コードについて行く」 (`Command::SetFollowChords`), in the order of
+    /// The tracks set to 「コードについて行く」 (`TimelineCommand::SetFollowChords`), in the order of
     /// id; only tracks the song has.
     pub followers: Vec<u32>,
 }
 
-/// A chord of `Command::PlaceProgression`.
+/// A chord of `TimelineCommand::PlaceProgression`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -126,7 +126,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{Command, NoteAt, StatusMessage, StepName, StepWhat, TimelineRef};
+    use crate::{Command, NoteAt, StatusMessage, StepName, StepWhat, TimelineCommand, TimelineRef};
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -148,50 +148,50 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::AddChord {
+            Command::Timeline(TimelineCommand::AddChord {
                 tick: 7680,
                 chord: AM7,
-            },
+            }),
             json!({"type": "addChord", "tick": 7680, "chord": {"root": 9, "quality": "minorSeventh"}}),
         );
         both_ways(
-            Command::SetChord {
+            Command::Timeline(TimelineCommand::SetChord {
                 id: 9,
                 chord: ChordName {
                     root: 0,
                     quality: ChordQuality::HalfDim,
                 },
-            },
+            }),
             json!({"type": "setChord", "id": 9, "chord": {"root": 0, "quality": "halfDim"}}),
         );
         both_ways(
-            Command::MoveChord { id: 9, tick: 1920 },
+            Command::Timeline(TimelineCommand::MoveChord { id: 9, tick: 1920 }),
             json!({"type": "moveChord", "id": 9, "tick": 1920}),
         );
         both_ways(
-            Command::AddKeyChange {
+            Command::Timeline(TimelineCommand::AddKeyChange {
                 tick: 0,
                 key: G_MAJOR,
-            },
+            }),
             json!({"type": "addKeyChange", "tick": 0, "key": {"root": 7, "mode": "major"}}),
         );
         both_ways(
-            Command::SetKeyChange {
+            Command::Timeline(TimelineCommand::SetKeyChange {
                 id: 4,
                 key: G_MAJOR,
-            },
+            }),
             json!({"type": "setKeyChange", "id": 4, "key": {"root": 7, "mode": "major"}}),
         );
         both_ways(
-            Command::MoveKeyChange { id: 4, tick: 7680 },
+            Command::Timeline(TimelineCommand::MoveKeyChange { id: 4, tick: 7680 }),
             json!({"type": "moveKeyChange", "id": 4, "tick": 7680}),
         );
         both_ways(
-            Command::ReadChords { track: 3 },
+            Command::Timeline(TimelineCommand::ReadChords { track: 3 }),
             json!({"type": "readChords", "track": 3}),
         );
         both_ways(
-            Command::PlaceProgression {
+            Command::Timeline(TimelineCommand::PlaceProgression {
                 take: Some(12),
                 notes: vec![NoteAt {
                     start: 0,
@@ -206,13 +206,13 @@ mod tests {
                         quality: ChordQuality::Major,
                     },
                 }],
-            },
+            }),
             json!({"type": "placeProgression", "take": 12,
                 "notes": [{"start": 0, "length": 7680, "key": 53, "velocity": 100}],
                 "chords": [{"tick": 0, "chord": {"root": 5, "quality": "major"}}]}),
         );
         both_ways(
-            Command::SetFollowChords { track: 3, on: true },
+            Command::Timeline(TimelineCommand::SetFollowChords { track: 3, on: true }),
             json!({"type": "setFollowChords", "track": 3, "on": true}),
         );
         both_ways(
@@ -220,15 +220,15 @@ mod tests {
             json!({"type": "setChordsLane", "on": true}),
         );
         both_ways(
-            Command::DeleteTimeline {
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: TimelineRef::Chord { id: 9 },
-            },
+            }),
             json!({"type": "deleteTimeline", "target": {"kind": "chord", "id": 9}}),
         );
         both_ways(
-            Command::DeleteTimeline {
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: TimelineRef::KeyChange { id: 4 },
-            },
+            }),
             json!({"type": "deleteTimeline", "target": {"kind": "keyChange", "id": 4}}),
         );
     }

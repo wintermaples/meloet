@@ -51,7 +51,7 @@ pub struct PluginFavoriteView {
 mod tests {
     use serde_json::json;
 
-    use crate::{Command, InsertRef, PluginSlotRef, StatusMessage, StripRef};
+    use crate::{Command, InsertRef, PluginSlotRef, PluginsCommand, StatusMessage, StripRef};
 
     use super::*;
 
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::KeepPluginFavorite {
+            Command::Plugins(PluginsCommand::KeepPluginFavorite {
                 slot: PluginSlotRef::Insert {
                     insert: InsertRef {
                         strip: StripRef::Track { id: 2 },
@@ -75,7 +75,7 @@ mod tests {
                 },
                 name: "ZamComp ・ 1".into(),
                 category: Some("歌".into()),
-            },
+            }),
             json!({
                 "type": "keepPluginFavorite",
                 "slot": {"kind": "insert", "insert": {"strip": {"kind": "track", "id": 2}, "slot": 1}},
@@ -84,11 +84,11 @@ mod tests {
             }),
         );
         both_ways(
-            Command::KeepPluginFavorite {
+            Command::Plugins(PluginsCommand::KeepPluginFavorite {
                 slot: PluginSlotRef::Instrument { track: 3 },
                 name: "Surge XT ・ 2".into(),
                 category: None,
-            },
+            }),
             json!({
                 "type": "keepPluginFavorite",
                 "slot": {"kind": "instrument", "track": 3},
@@ -97,32 +97,32 @@ mod tests {
             }),
         );
         both_ways(
-            Command::ShelfChooseFavorite { id: 4 },
+            Command::Plugins(PluginsCommand::ShelfChooseFavorite { id: 4 }),
             json!({"type": "shelfChooseFavorite", "id": 4}),
         );
         both_ways(
-            Command::RenamePluginFavorite {
+            Command::Plugins(PluginsCommand::RenamePluginFavorite {
                 id: 4,
                 name: "太いベース".into(),
-            },
+            }),
             json!({"type": "renamePluginFavorite", "id": 4, "name": "太いベース"}),
         );
         both_ways(
-            Command::SetPluginFavoriteCategory {
+            Command::Plugins(PluginsCommand::SetPluginFavoriteCategory {
                 id: 4,
                 category: None,
-            },
+            }),
             json!({"type": "setPluginFavoriteCategory", "id": 4, "category": null}),
         );
         both_ways(
-            Command::DeletePluginFavorite { id: 4 },
+            Command::Plugins(PluginsCommand::DeletePluginFavorite { id: 4 }),
             json!({"type": "deletePluginFavorite", "id": 4}),
         );
         both_ways(
-            Command::RenamePluginFavoriteCategory {
+            Command::Plugins(PluginsCommand::RenamePluginFavoriteCategory {
                 from: "ベース".into(),
                 to: "低い音".into(),
-            },
+            }),
             json!({"type": "renamePluginFavoriteCategory", "from": "ベース", "to": "低い音"}),
         );
     }

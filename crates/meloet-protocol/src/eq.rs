@@ -24,7 +24,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, EffectKind, InsertRef, StepName, StripRef};
+    use crate::{Command, EffectKind, EffectsCommand, InsertRef, StepName, StripRef};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -42,38 +42,38 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetEqBand {
+            Command::Effects(EffectsCommand::SetEqBand {
                 insert: INSERT,
                 band: 2,
                 freq: 2400.0,
                 gain: -4.5,
                 width: 1.25,
                 commit: false,
-            },
+            }),
             json!({"type": "setEqBand", "insert": {"strip": {"kind": "track", "id": 3}, "slot": 1},
                 "band": 2, "freq": 2400.0, "gain": -4.5, "width": 1.25, "commit": false}),
         );
         both_ways(
-            Command::AddEqBand {
+            Command::Effects(EffectsCommand::AddEqBand {
                 insert: INSERT,
                 at: Some([300.0, 3.0]),
-            },
+            }),
             json!({"type": "addEqBand", "insert": {"strip": {"kind": "track", "id": 3}, "slot": 1},
                 "at": [300.0, 3.0]}),
         );
         both_ways(
-            Command::AddEqBand {
+            Command::Effects(EffectsCommand::AddEqBand {
                 insert: INSERT,
                 at: None,
-            },
+            }),
             json!({"type": "addEqBand", "insert": {"strip": {"kind": "track", "id": 3}, "slot": 1},
                 "at": null}),
         );
         both_ways(
-            Command::RemoveEqBand {
+            Command::Effects(EffectsCommand::RemoveEqBand {
                 insert: INSERT,
                 band: 5,
-            },
+            }),
             json!({"type": "removeEqBand", "insert": {"strip": {"kind": "track", "id": 3}, "slot": 1},
                 "band": 5}),
         );

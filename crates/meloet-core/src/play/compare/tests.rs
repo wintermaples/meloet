@@ -4,7 +4,8 @@
 use meloet_model::Gain;
 use meloet_model::effects::compressor;
 use meloet_protocol::{
-    Band, Command, CompareView, EffectKind, InsertRef, ShelfMode, SongAnswer, StripRef,
+    Band, Command, CompareView, EffectKind, EffectsCommand, InsertRef, ShelfMode, SongAnswer,
+    StripRef,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -105,7 +106,11 @@ fn the_insert_is_heard_in_and_out_at_the_same_loudness_and_the_song_never_change
     let seat = (StripSeat::Track(0), 0);
 
     // Opened: as the song has it, nothing passed by, nothing brought down yet.
-    let ops = go(m, e, Command::CompareInsert { insert: at(T1, 0) });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 0) }),
+    );
     let first = serial(e);
     assert_eq!(ops, [listen_slot(seat, false, 0.0, 0.0, first)]);
     let view = compare(m).expect("open");
@@ -121,7 +126,11 @@ fn the_insert_is_heard_in_and_out_at_the_same_loudness_and_the_song_never_change
     );
 
     // 「切る」, then the number: the louder side (the compressor's, +1.8) comes down.
-    let ops = go(m, e, Command::SetCompareIn { heard_in: false });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::SetCompareIn { heard_in: false }),
+    );
     assert_eq!(ops, [listen_slot(seat, true, 0.0, 0.0, first)]);
     let ops = measured(m, e, 1.84);
     assert_eq!(ops, [listen_slot(seat, true, -1.8, 0.0, first)]);
@@ -131,9 +140,17 @@ fn the_insert_is_heard_in_and_out_at_the_same_loudness_and_the_song_never_change
     assert!(measured(m, e, 1.81).is_empty());
 
     // 「音量をそろえる」 off: both as they are; on again.
-    let ops = go(m, e, Command::SetCompareMatch { on: false });
+    let ops = go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::SetCompareMatch { on: false }),
+    );
     assert_eq!(ops, [listen_slot(seat, true, 0.0, 0.0, first)]);
-    go(m, e, Command::SetCompareMatch { on: true });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::SetCompareMatch { on: true }),
+    );
     // Quieter with the insert: the sound passing by comes down instead.
     let ops = measured(m, e, -3.0);
     assert_eq!(ops, [listen_slot(seat, true, 0.0, -3.0, first)]);
@@ -143,7 +160,7 @@ fn the_insert_is_heard_in_and_out_at_the_same_loudness_and_the_song_never_change
     assert_eq!(compare(m).and_then(|v| v.louder_db), Some(40.0));
 
     // Closed: the engine hears the song again.
-    let ops = go(m, e, Command::EndCompare);
+    let ops = go(m, e, Command::Effects(EffectsCommand::EndCompare));
     assert_eq!(
         ops,
         [EngineOp::ListenSlot {
@@ -159,7 +176,7 @@ fn the_insert_is_heard_in_and_out_at_the_same_loudness_and_the_song_never_change
     assert_eq!(m.play().song().doc, song);
     assert_eq!(m.view().song.undo_count, steps);
     assert_eq!(m.view().song.file, file);
-    assert!(go(m, e, Command::EndCompare).is_empty());
+    assert!(go(m, e, Command::Effects(EffectsCommand::EndCompare)).is_empty());
 }
 
 #[test]
@@ -169,9 +186,9 @@ fn a_passed_by_insert_is_compared_with_its_delay_counted_and_follows_its_bypass(
     go(
         m,
         e,
-        Command::ToggleBypass {
+        Command::Effects(EffectsCommand::ToggleBypass {
             insert: at(MASTER, 1),
-        },
+        }),
     );
     let seat = (StripSeat::Master, 1);
 
@@ -179,9 +196,9 @@ fn a_passed_by_insert_is_compared_with_its_delay_counted_and_follows_its_bypass(
     let ops = go(
         m,
         e,
-        Command::CompareInsert {
+        Command::Effects(EffectsCommand::CompareInsert {
             insert: at(MASTER, 1),
-        },
+        }),
     );
     let first = serial(e);
     assert_eq!(
@@ -200,23 +217,23 @@ fn a_passed_by_insert_is_compared_with_its_delay_counted_and_follows_its_bypass(
     let ops = go(
         m,
         e,
-        Command::ToggleBypass {
+        Command::Effects(EffectsCommand::ToggleBypass {
             insert: at(MASTER, 1),
-        },
+        }),
     );
     assert_eq!(ops, [listen_slot(seat, false, 0.0, 0.0, first)]);
     assert_eq!(compare(m).map(|v| v.heard_in), Some(true));
     go(
         m,
         e,
-        Command::ToggleBypass {
+        Command::Effects(EffectsCommand::ToggleBypass {
             insert: at(MASTER, 1),
-        },
+        }),
     );
     assert_eq!(compare(m).map(|v| v.heard_in), Some(false));
 
     // Closed: 「とばす」 as the song has it.
-    let ops = go(m, e, Command::EndCompare);
+    let ops = go(m, e, Command::Effects(EffectsCommand::EndCompare));
     assert_eq!(ops.len(), 2);
     assert!(ops.contains(&EngineOp::Bypass {
         strip: StripSeat::Master,
@@ -229,17 +246,23 @@ fn a_passed_by_insert_is_compared_with_its_delay_counted_and_follows_its_bypass(
 fn a_change_of_the_insert_is_measured_anew_and_an_old_number_is_not_taken() {
     let (m, e) = &mut rig();
     add(m, e, T1, 2, EffectKind::Compressor);
-    go(m, e, Command::CompareInsert { insert: at(T1, 2) });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 2) }),
+    );
     let first = serial(e);
     measured(m, e, 2.0);
 
     // A drag of one of its values: measured anew while it goes on, the number kept.
-    let param = |value: f32, commit: bool| Command::SetParam {
-        insert: at(T1, 2),
-        effect: EffectKind::Compressor,
-        param: compressor::THRESHOLD,
-        value,
-        commit,
+    let param = |value: f32, commit: bool| {
+        Command::Effects(EffectsCommand::SetParam {
+            insert: at(T1, 2),
+            effect: EffectKind::Compressor,
+            param: compressor::THRESHOLD,
+            value,
+            commit,
+        })
     };
     go(m, e, param(-30.0, false));
     let second = serial(e);
@@ -284,10 +307,10 @@ fn a_change_of_the_insert_is_measured_anew_and_an_old_number_is_not_taken() {
     go(
         m,
         e,
-        Command::MoveInsert {
+        Command::Effects(EffectsCommand::MoveInsert {
             insert: at(T1, 2),
             to: 0,
-        },
+        }),
     );
     assert_eq!(compare(m).map(|v| v.insert), Some(at(T1, 0)));
     let fourth = serial(e);
@@ -312,14 +335,18 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
     let (m, e) = &mut rig();
     add(m, e, T1, 1, EffectKind::Compressor);
     add(m, e, MASTER, 2, EffectKind::Compressor);
-    go(m, e, Command::CompareInsert { insert: at(T1, 1) });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 1) }),
+    );
     // Another insert: in its place.
     go(
         m,
         e,
-        Command::CompareInsert {
+        Command::Effects(EffectsCommand::CompareInsert {
             insert: at(MASTER, 2),
-        },
+        }),
     );
     assert_eq!(compare(m).map(|v| v.insert), Some(at(MASTER, 2)));
     assert!(matches!(
@@ -334,9 +361,9 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
         go(
             m,
             e,
-            Command::CompareInsert {
+            Command::Effects(EffectsCommand::CompareInsert {
                 insert: at(MASTER, 2)
-            }
+            })
         )
         .is_empty()
     );
@@ -345,9 +372,9 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
         go(
             m,
             e,
-            Command::CompareInsert {
+            Command::Effects(EffectsCommand::CompareInsert {
                 insert: at(MASTER, 3)
-            }
+            })
         )
         .is_empty()
     );
@@ -356,9 +383,9 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
     go(
         m,
         e,
-        Command::RemoveEffect {
+        Command::Effects(EffectsCommand::RemoveEffect {
             insert: at(MASTER, 2),
-        },
+        }),
     );
     assert_eq!(compare(m), None);
     assert!(e.listen.is_none());
@@ -370,7 +397,11 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
     );
 
     // A track that goes takes the comparison of its insert along.
-    go(m, e, Command::CompareInsert { insert: at(T1, 1) });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 1) }),
+    );
     go(m, e, Command::DeleteTrack { track: 1 });
     assert_eq!(compare(m), None);
 
@@ -378,9 +409,9 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
     go(
         m,
         e,
-        Command::CompareInsert {
+        Command::Effects(EffectsCommand::CompareInsert {
             insert: at(MASTER, 2),
-        },
+        }),
     );
     assert!(compare(m).is_some());
     let mut effects = cmd(m, Command::NewSong);
@@ -402,7 +433,11 @@ fn esc_closes_the_box_in_its_turn() {
     let (m, e) = &mut rig();
     add(m, e, T1, 0, EffectKind::Compressor);
     go(m, e, Command::ToggleBand { band: Band::Mixer });
-    go(m, e, Command::CompareInsert { insert: at(T1, 0) });
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 0) }),
+    );
     let bands = m.view().workspace.layout.lower.clone();
     go(m, e, Command::Back);
     assert_eq!(compare(m), None);

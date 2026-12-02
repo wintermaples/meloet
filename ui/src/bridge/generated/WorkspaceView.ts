@@ -91,11 +91,11 @@ chordsLane: boolean,
  */
 shortcuts: Array<Shortcut>, 
 /**
- * The box 「聞きくらべ」, while it is open (`Command::CompareInsert`).
+ * The box 「聞きくらべ」, while it is open (`EffectsCommand::CompareInsert`).
  */
 compare: CompareView | null, 
 /**
- * A mix is heard in place of the song's (`Command::ListenMix`).
+ * A mix is heard in place of the song's (`MixerCommand::ListenMix`).
  */
 mixListen: MixListenView | null, 
 /**

@@ -5,7 +5,8 @@ use meloet_core::ai::{AiAsk, AiEffect};
 use meloet_model::effects::EffectKind;
 use meloet_model::{Bus, Channel, Insert, InsertId, StripId};
 use meloet_protocol::{
-    Command, EffectKind as ScreenEffect, InsertRef, PluginKindView, SendBus, StripRef,
+    Command, EffectKind as ScreenEffect, EffectsCommand, InsertRef, MixerCommand, PluginKindView,
+    SendBus, StripRef,
 };
 use rmcp::model::CallToolResult;
 use rmcp::{
@@ -488,11 +489,11 @@ impl Tools {
         let read = check!(self.read().await);
         let strip = strip_ref(check!(strip_of(&read, args.track, args.bus)));
         Ok(self
-            .screen(Command::SetGain {
+            .screen(Command::Mixer(MixerCommand::SetGain {
                 strip,
                 db,
                 commit: true,
-            })
+            }))
             .await)
     }
 
@@ -515,11 +516,11 @@ impl Tools {
         let read = check!(self.read().await);
         let strip = strip_ref(check!(strip_of(&read, args.track, args.bus)));
         Ok(self
-            .screen(Command::SetPan {
+            .screen(Command::Mixer(MixerCommand::SetPan {
                 strip,
                 pan: args.pan,
                 commit: true,
-            })
+            }))
             .await)
     }
 
@@ -544,12 +545,12 @@ impl Tools {
         check!(return_of(&read, bus));
         let bus = send;
         Ok(self
-            .screen(Command::SetSend {
+            .screen(Command::Mixer(MixerCommand::SetSend {
                 track,
                 bus,
                 db,
                 commit: true,
-            })
+            }))
             .await)
     }
 
@@ -571,13 +572,13 @@ impl Tools {
         let (muted, command) = match check!(strip_of(&read, args.track, args.bus)) {
             StripId::Track(id) => {
                 let t = doc.track(id).is_some_and(|t| t.muted);
-                (t, Command::ToggleMute { track: id.0 })
+                (t, Command::Mixer(MixerCommand::ToggleMute { track: id.0 }))
             }
             StripId::Return(bus) => {
                 let send = send_bus(bus);
                 (
                     doc.returns.get(bus).is_some_and(|r| r.muted),
-                    Command::ToggleReturnMute { bus: send },
+                    Command::Mixer(MixerCommand::ToggleReturnMute { bus: send }),
                 )
             }
             StripId::Master => return Ok(failed("the master has no mute")),
@@ -589,7 +590,7 @@ impl Tools {
         if muted == args.on {
             return Ok(self.no_change().await);
         }
-        let Command::ToggleMute { track } = command else {
+        let Command::Mixer(MixerCommand::ToggleMute { track }) = command else {
             return Ok(self.screen_when(command, args.on).await);
         };
         let ask = AiAsk::ScreenWhen {
@@ -636,7 +637,10 @@ impl Tools {
         let (now, command) = match (args.track, &args.folder) {
             (Some(track), None) => {
                 let id = check!(track_of(&read, track)).id;
-                (soloed.contains(&id), Command::ToggleSolo { track: id.0 })
+                (
+                    soloed.contains(&id),
+                    Command::Mixer(MixerCommand::ToggleSolo { track: id.0 }),
+                )
             }
             (None, Some(folder)) => {
                 let f = check!(super::folders::folder_of(&read, folder));
@@ -705,7 +709,9 @@ impl Tools {
             strip: strip_ref(strip),
             slot: slot as u8,
         };
-        Ok(self.screen(Command::RemoveEffect { insert }).await)
+        Ok(self
+            .screen(Command::Effects(EffectsCommand::RemoveEffect { insert }))
+            .await)
     }
 
     /// Moves an effect to another insert slot (the others shift), as one undo step.
@@ -729,10 +735,10 @@ impl Tools {
             slot: slot as u8,
         };
         Ok(self
-            .screen(Command::MoveInsert {
+            .screen(Command::Effects(EffectsCommand::MoveInsert {
                 insert,
                 to: to as u8,
-            })
+            }))
             .await)
     }
 
@@ -764,7 +770,10 @@ impl Tools {
             slot: slot as u8,
         };
         Ok(self
-            .screen_when(Command::ToggleBypass { insert }, args.on)
+            .screen_when(
+                Command::Effects(EffectsCommand::ToggleBypass { insert }),
+                args.on,
+            )
             .await)
     }
 }

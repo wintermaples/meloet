@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
-use meloet_protocol::{AppState, ClipView, Command, SongAnswer, SongFile, StepName};
+use meloet_protocol::{
+    AppState, ClipView, Command, SongAnswer, SongFile, StepName, TimelineCommand,
+};
 
 use plughost::{temp_dir, wait_for};
 
@@ -111,7 +113,7 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     });
 
     let (core, pick) = start(&root);
-    core.send(Command::SetTempo { bpm: 120.0 });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
     pick.lock().unwrap().audio = vec![wav.clone()];
     core.send(Command::ImportAudio { track: None });
     let state = state_when(&core, "the file is in", |s| the_clip(s).is_some());

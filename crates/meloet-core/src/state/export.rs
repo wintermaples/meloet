@@ -1,7 +1,7 @@
 //! The export as the rest of the rules see it: what [`crate::exporting::Exporting`] is told of
 //! the song, and where its asks go.
 
-use meloet_protocol::{Command, ExportStoppedPlugin, ExportView, TrackRef};
+use meloet_protocol::{ExportCommand, ExportStoppedPlugin, ExportView, TrackRef};
 
 use super::{Effect, Model};
 use crate::exporting::{ExportDirs, ExportNews, Scene};
@@ -43,8 +43,8 @@ impl Model {
     /// opened for it. Each keys track with a plugin and a clip is rendered when its plugins can
     /// render here, or else gets the baked sound the song has of it when that is the track's
     /// sound as it is, or else gets none (as one with an effect that listens to another track).
-    fn plan_pack(&mut self, command: Option<&Command>) {
-        let wanted = self.export.packing() || matches!(command, Some(Command::OpenPack));
+    fn plan_pack(&mut self, command: Option<&ExportCommand>) {
+        let wanted = self.export.packing() || matches!(command, Some(ExportCommand::OpenPack));
         if !wanted {
             self.pack_plan = None;
             return;
@@ -129,12 +129,12 @@ impl Model {
         self.export.view(&self.export_scene())
     }
 
-    pub(super) fn export_command(&mut self, command: Command, effects: &mut Vec<Effect>) {
-        if let (Command::ShowExported, Some(path)) = (&command, self.export.exported()) {
+    pub(super) fn export_command(&mut self, command: ExportCommand, effects: &mut Vec<Effect>) {
+        if let (ExportCommand::ShowExported, Some(path)) = (&command, self.export.exported()) {
             effects.push(Effect::ShowFile(path.to_path_buf()));
             return;
         }
-        if let (Command::PlayExported, Some(path)) = (&command, self.export.played()) {
+        if let (ExportCommand::PlayExported, Some(path)) = (&command, self.export.played()) {
             effects.push(Effect::OpenFile(path.to_path_buf()));
             return;
         }
@@ -142,7 +142,7 @@ impl Model {
         // gives way.
         let opens = matches!(
             command,
-            Command::OpenExport | Command::OpenHandoff | Command::OpenPack
+            ExportCommand::OpenExport | ExportCommand::OpenHandoff | ExportCommand::OpenPack
         );
         if opens {
             self.drop_bake();

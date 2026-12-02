@@ -18,7 +18,8 @@ use meloet_core::audiofiles::wav::WavPcm;
 use meloet_core::pcm::PcmFile;
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, Command, ExportChange, ExportCheck, ExportRunView, ExportTail, RecordFormat,
+    AppState, Command, ExportChange, ExportCheck, ExportCommand, ExportRunView, ExportTail,
+    RecordFormat,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -141,7 +142,7 @@ fn check_done(state: &AppState) -> Option<Option<f32>> {
 }
 
 fn set(core: &Core, change: ExportChange) {
-    core.send(Command::SetExport { change });
+    core.send(Command::Export(ExportCommand::SetExport { change }));
 }
 
 fn folders(dir: &Path) -> usize {
@@ -167,13 +168,13 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
     let (core, pick) = start(&root);
 
     // An empty song has nothing to check.
-    core.send(Command::OpenExport);
+    core.send(Command::Export(ExportCommand::OpenExport));
     let state = state_when(&core, "the dialog is open", |s| s.export.dialog.is_some());
     assert_eq!(
         state.export.dialog.as_ref().unwrap().check,
         ExportCheck::Waiting
     );
-    core.send(Command::CloseExport);
+    core.send(Command::Export(ExportCommand::CloseExport));
     state_when(&core, "the dialog is closed", |s| s.export.dialog.is_none());
 
     pick.lock().unwrap().audio = vec![wav];
@@ -184,7 +185,7 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
 
     // The dialog opens: the song is rendered into the work place, and the check says how
     // loud it is. A sine at half scale, and the master's limiter leaves it alone.
-    core.send(Command::OpenExport);
+    core.send(Command::Export(ExportCommand::OpenExport));
     let state = state_when(&core, "the check is done", |s| check_done(s).is_some());
     let peak = check_done(&state).unwrap().expect("the song sounds");
     assert!((peak - -6.0).abs() < 0.5, "{peak} dB");
@@ -223,7 +224,7 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
 
     // The PC's window gives the place, and 「書き出す」 writes the file there.
     pick.lock().unwrap().place = Some(out.join("できた.wav"));
-    core.send(Command::ChooseExportPlace);
+    core.send(Command::Export(ExportCommand::ChooseExportPlace));
     state_when(&core, "the place is chosen", |s| {
         (s.export.dialog.as_ref()).is_some_and(|d| d.place.ends_with("out/できた.wav"))
     });
@@ -233,7 +234,7 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
         assert!(!windows.asked[0].2, "a file, not a folder");
         assert!(windows.asked[0].1.ends_with(".wav"));
     }
-    core.send(Command::StartExport);
+    core.send(Command::Export(ExportCommand::StartExport));
     let state = state_when(&core, "the export is done", |s| {
         matches!(s.export.run, Some(ExportRunView::Done { .. }))
     });
@@ -269,28 +270,28 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
     wait_for(PATIENCE, || (folders(&work) == 0).then_some(())).expect("the work place is empty");
 
     // 「フォルダをひらく」 shows the file in the PC's file manager.
-    core.send(Command::ShowExported);
+    core.send(Command::Export(ExportCommand::ShowExported));
     wait_for(PATIENCE, || {
         (pick.lock().unwrap().shown == [written.clone()]).then_some(())
     })
     .expect("the file is shown");
 
     // At the speed it plays the run takes two seconds: 「やめる」 in the middle.
-    core.send(Command::OpenExport);
+    core.send(Command::Export(ExportCommand::OpenExport));
     set(&core, ExportChange::Realtime { on: true });
     pick.lock().unwrap().place = Some(out.join("やめた.wav"));
-    core.send(Command::ChooseExportPlace);
+    core.send(Command::Export(ExportCommand::ChooseExportPlace));
     state_when(&core, "the check counts", |s| {
         s.export.dialog.as_ref().is_some_and(|d| d.can_export)
     });
-    core.send(Command::StartExport);
+    core.send(Command::Export(ExportCommand::StartExport));
     state_when(&core, "the export runs", |s| {
         matches!(
             s.export.run,
             Some(ExportRunView::Running { realtime: true, .. })
         )
     });
-    core.send(Command::CancelExport);
+    core.send(Command::Export(ExportCommand::CancelExport));
     state_when(&core, "the export is given up", |s| {
         s.export.run == Some(ExportRunView::Cancelled)
     });
@@ -358,7 +359,7 @@ fn how_fast_a_song_is_exported() {
         .sum::<usize>();
 
     for tail in [ExportTail::Off, ExportTail::UntilSilent] {
-        core.send(Command::OpenExport);
+        core.send(Command::Export(ExportCommand::OpenExport));
         set(&core, ExportChange::Tail { tail });
         let began = std::time::Instant::now();
         // The job for this tail: the one before it (the tail the dialog had) is dropped.
@@ -390,7 +391,7 @@ fn how_fast_a_song_is_exported() {
                 seconds / took
             );
         }
-        core.send(Command::CloseExport);
+        core.send(Command::Export(ExportCommand::CloseExport));
         state_when(&core, "the dialog is closed", |s| s.export.dialog.is_none());
     }
     core.stop();

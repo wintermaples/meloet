@@ -151,14 +151,14 @@ impl Play {
         }
     }
 
-    /// `Command::SetListenMixMatch`.
+    /// `MixerCommand::SetListenMixMatch`.
     pub fn set_listen_mix_match(&mut self, on: bool) {
         if let Some(level) = self.heard_level_mut() {
             level.matched = on;
         }
     }
 
-    /// `Command::MeasureListenMix`.
+    /// `MixerCommand::MeasureListenMix`.
     pub fn measure_listen_mix(&mut self, over: MixMatchOver) {
         let here = self.bar_head(self.play_line());
         let Some(level) = self.heard_level_mut() else {

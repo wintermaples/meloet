@@ -28,7 +28,7 @@ table: number | null,
  */
 count: number, 
 /**
- * The chosen row, by `ParamRow::id` (`Command::SelectParam`).
+ * The chosen row, by `ParamRow::id` (`EffectsCommand::SelectParam`).
  */
 row: number | null, 
 /**

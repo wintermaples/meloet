@@ -18,11 +18,11 @@ fn the_master_of_a_per_track_export() {
     both_ways(ExportMaster::Without, json!("without"));
     both_ways(ExportMaster::Through, json!("through"));
     both_ways(
-        Command::SetExport {
+        Command::Export(ExportCommand::SetExport {
             change: ExportChange::Master {
                 master: ExportMaster::Through,
             },
-        },
+        }),
         json!({"type": "setExport", "change": {"kind": "master", "master": "through"}}),
     );
 }

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use meloet_core::ai::{AiAnswer, AiAsk, AiParam, AiParams, AiParamsSet, AiSetEnd, AiSong};
 use meloet_model::effects::{EffectKind, ParamShape, ParamSpec, Unit};
 use meloet_model::{AutoTarget, Insert, PluginPlace, StripId};
-use meloet_protocol::{Command, InsertRef, PluginKindView};
+use meloet_protocol::{Command, EffectsCommand, InsertRef, PluginKindView};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -821,13 +821,13 @@ impl Tools {
                         strip: strip_ref(strip),
                         slot: slot as u8,
                     };
-                    let command = Command::SetParam {
+                    let command = Command::Effects(EffectsCommand::SetParam {
                         insert,
                         effect: screen_effect(kind),
                         param: index,
                         value,
                         commit: true,
-                    };
+                    });
                     let result = self.screen(command).await;
                     let (Some(said), false) =
                         (&result.structured_content, result.is_error == Some(true))

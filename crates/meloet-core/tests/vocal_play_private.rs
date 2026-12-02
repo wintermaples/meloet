@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 use meloet_core::pcm::{PcmFile, PcmStore};
 use meloet_core::{Core, CoreOptions};
-use meloet_protocol::{AppState, Command, TrackKindView, TransportState};
+use meloet_protocol::{AppState, Command, TimelineCommand, TrackKindView, TransportState};
 use record_timing::wait_for;
 
 /// 120: a beat is half a second, 24000 frames.
@@ -212,7 +212,7 @@ fn play_what_was_recorded(
     wait_for(&core, "the output runs", Duration::from_secs(10), |s| {
         s.audio.running && s.audio.actual_frames == Some(buffer)
     });
-    core.send(Command::SetTempo { bpm: 120.0 });
+    core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
     core.send(Command::AddVocalTrack);
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open

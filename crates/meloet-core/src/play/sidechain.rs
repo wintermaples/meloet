@@ -10,7 +10,7 @@ use super::mixer::strip_id;
 use crate::state::Effect;
 
 impl Play {
-    /// `Command::SetKey`: one step, not while counting in or recording.
+    /// `EffectsCommand::SetKey`: one step, not while counting in or recording.
     pub fn set_key(&mut self, insert: InsertRef, source: Option<u32>, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;

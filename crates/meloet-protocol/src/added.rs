@@ -254,7 +254,7 @@ pub struct PluginRowView {
     pub vendor: String,
     pub kind: PluginKindView,
     /// The format the row uses, and what commands name the row by. Of `formats` it is the
-    /// one the person chose (`Command::UsePluginFormat`); else the one the song already
+    /// one the person chose (`PluginsCommand::UsePluginFormat`); else the one the song already
     /// uses, else the first that opens a window, else the first of VST3, LV2.
     pub key: String,
     /// Every format the row comes in, the one used among them, in the order VST3, LV2. With
@@ -397,8 +397,8 @@ pub enum MissingView {
         tracks: u32,
     },
     /// "前はここにありました: （場所）。曲の中の設定は残しています。" under a row for the
-    /// plugin, with 「場所をさがす」 (`Command::AddPluginPlace`), 「もう一度スキャン」
-    /// (`Command::RescanPlugins`) and 「曲から外す」.
+    /// plugin, with 「場所をさがす」 (`PluginsCommand::AddPluginPlace`), 「もう一度スキャン」
+    /// (`PluginsCommand::RescanPlugins`) and 「曲から外す」.
     Plugin {
         key: String,
         name: String,

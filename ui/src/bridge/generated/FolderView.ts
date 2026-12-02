@@ -35,7 +35,7 @@ soloed: boolean,
 gainDb: number | null, pan: number, slots: [InsertView | null, InsertView | null, InsertView | null, InsertView | null], 
 /**
  * Where the bus goes after its fader: the master, or the bus of another folder
- * (`Command::SetFolderOutput`).
+ * (`MixerCommand::SetFolderOutput`).
  */
 output: OutputRef, 
 /**

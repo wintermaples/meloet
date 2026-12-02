@@ -4,8 +4,8 @@ use meloet_model::effects::{EffectKind as ModelEffect, eq4};
 use meloet_model::voice::{self, VoicePreset};
 use meloet_model::{Language, Song, StepKind, StripId, TrackId, edit, mixer};
 use meloet_protocol::{
-    Command, EffectKind, InsertEffectView, InsertRef, StatusMessage, StepName, StepWhat, StripRef,
-    VoicePresetId, VoicePresetView,
+    Command, EffectKind, EffectsCommand, InsertEffectView, InsertRef, MixerCommand, StatusMessage,
+    StepName, StepWhat, StripRef, VoicePresetId, VoicePresetView,
 };
 
 use crate::feed::EngineOp;
@@ -61,17 +61,20 @@ fn effects_of(m: &Model, track: u32) -> Vec<Option<EffectKind>> {
 }
 
 fn choose(m: &mut Model, track: u32, preset: Option<VoicePresetId>) -> Vec<Effect> {
-    cmd(m, Command::SetVoicePreset { track, preset })
+    cmd(
+        m,
+        Command::Mixer(MixerCommand::SetVoicePreset { track, preset }),
+    )
 }
 
 fn strength(m: &mut Model, track: u32, strength: u8, commit: bool) -> Vec<Effect> {
     cmd(
         m,
-        Command::SetVoiceStrength {
+        Command::Mixer(MixerCommand::SetVoiceStrength {
             track,
             strength,
             commit,
-        },
+        }),
     )
 }
 
@@ -179,13 +182,13 @@ fn a_hand_change_is_shown() {
     };
     cmd(
         m,
-        Command::SetParam {
+        Command::Effects(EffectsCommand::SetParam {
             insert,
             effect: EffectKind::Eq4,
             param: eq4::HIGH_GAIN,
             value: 6.0,
             commit: true,
-        },
+        }),
     );
     assert!(voice_of(m, v).changed);
     cmd(m, Command::Undo);
@@ -209,7 +212,7 @@ fn a_drag_of_the_strength_is_heard_and_one_step_on_release() {
     assert_eq!(voice_of(m, v).strength, 60);
 
     // Esc: the engine hears the song's values again.
-    let back = params(&cmd(m, Command::CancelMixPreview));
+    let back = params(&cmd(m, Command::Mixer(MixerCommand::CancelMixPreview)));
     assert!(back.contains(&(0, eq4::LOW_GAIN, before)), "{back:?}");
 
     strength(m, v, 20, false);

@@ -1,7 +1,7 @@
 //! Time: meter changes, tempo changes, markers and the loop.
 
 use meloet_model::{Meter, TempoMap};
-use meloet_protocol::{Command, TimelineRef};
+use meloet_protocol::{Command, TimelineCommand, TimelineRef};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -120,8 +120,8 @@ impl Tools {
         let bar = a.bar - 1;
         let there = bar == 0 || (read.song.doc.timeline.meter_changes.iter()).any(|c| c.bar == bar);
         let command = match there {
-            true => Command::SetMeterChange { bar, num, den },
-            false => Command::AddMeterChange { bar, num, den },
+            true => Command::Timeline(TimelineCommand::SetMeterChange { bar, num, den }),
+            false => Command::Timeline(TimelineCommand::AddMeterChange { bar, num, den }),
         };
         Ok(self.screen(command).await)
     }
@@ -145,7 +145,11 @@ impl Tools {
             ));
         }
         let target = TimelineRef::MeterChange { bar: a.bar - 1 };
-        Ok(self.screen(Command::DeleteTimeline { target }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::DeleteTimeline {
+                target,
+            }))
+            .await)
     }
 
     /// Deletes a tempo change, as one undo step.
@@ -170,7 +174,11 @@ impl Tools {
             ));
         }
         let target = TimelineRef::TempoPoint { tick };
-        Ok(self.screen(Command::DeleteTimeline { target }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::DeleteTimeline {
+                target,
+            }))
+            .await)
     }
 
     /// Makes the tempo move smoothly from a tempo change (or the start) to the next one, or
@@ -193,7 +201,12 @@ impl Tools {
             (None, None) => 0,
             (at, tick) => check!(at_or_tick(&map, at.as_deref(), tick)),
         };
-        Ok(self.screen(Command::SetTempoRamp { tick, on: a.on }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::SetTempoRamp {
+                tick,
+                on: a.on,
+            }))
+            .await)
     }
 
     /// Moves a marker, as one undo step.
@@ -213,7 +226,10 @@ impl Tools {
         let map = TempoMap::new(&read.song.doc.timeline);
         let tick = check!(at_or_tick(&map, a.at.as_deref(), a.tick));
         Ok(self
-            .screen(Command::MoveMarker { id: a.marker, tick })
+            .screen(Command::Timeline(TimelineCommand::MoveMarker {
+                id: a.marker,
+                tick,
+            }))
             .await)
     }
 
@@ -232,7 +248,10 @@ impl Tools {
         check!(self.allowed());
         let name = check!(name_ok(&a.name));
         Ok(self
-            .screen(Command::RenameMarker { id: a.marker, name })
+            .screen(Command::Timeline(TimelineCommand::RenameMarker {
+                id: a.marker,
+                name,
+            }))
             .await)
     }
 
@@ -250,7 +269,11 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
         let target = TimelineRef::Marker { id: a.marker };
-        Ok(self.screen(Command::DeleteTimeline { target }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::DeleteTimeline {
+                target,
+            }))
+            .await)
     }
 
     /// Sets the loop's bars and turns the loop on. A new range is one undo step.

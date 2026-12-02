@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use meloet_model::{PluginRef, roll};
 use meloet_protocol::{
-    Command, EffectRef, INSERT_SLOTS, MacroNo, MacroOn, QuantizeAlign, StatusMessage, StripRef,
+    Command, EffectRef, EffectsCommand, INSERT_SLOTS, MacroNo, MacroOn, MixerCommand,
+    QuantizeAlign, StatusMessage, StripRef,
 };
 
 use super::Play;
@@ -34,14 +35,14 @@ fn only_heard(command: &Command) -> bool {
     use Command as C;
     matches!(
         command,
-        C::SetGain { commit: false, .. }
-            | C::SetPan { commit: false, .. }
-            | C::SetSend { commit: false, .. }
-            | C::SetParam { commit: false, .. }
-            | C::SetPluginParam { commit: false, .. }
-            | C::SetEqBand { commit: false, .. }
-            | C::SetSoundKnob { commit: false, .. }
-            | C::SetVoiceStrength { commit: false, .. }
+        C::Mixer(MixerCommand::SetGain { commit: false, .. })
+            | C::Mixer(MixerCommand::SetPan { commit: false, .. })
+            | C::Mixer(MixerCommand::SetSend { commit: false, .. })
+            | C::Effects(EffectsCommand::SetParam { commit: false, .. })
+            | C::Effects(EffectsCommand::SetPluginParam { commit: false, .. })
+            | C::Effects(EffectsCommand::SetEqBand { commit: false, .. })
+            | C::Effects(EffectsCommand::SetSoundKnob { commit: false, .. })
+            | C::Mixer(MixerCommand::SetVoiceStrength { commit: false, .. })
             | C::SetMonitorEffects { commit: false, .. }
             | C::SetClick { commit: false, .. }
     )

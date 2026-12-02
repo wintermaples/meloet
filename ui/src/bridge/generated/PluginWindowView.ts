@@ -4,7 +4,7 @@ import type { PluginSlotRef } from "./PluginSlotRef";
 /**
  * A row of the list above 「窓 N」: the mark, `name`, and where the plugin sits, which the
  * screen names from `slot` ("1 ピアノ ・ 音源", "A リバーブ ・ インサート 1"). A click on the row
- * is `Command::OpenPluginWindow` with `slot`.
+ * is `PluginsCommand::OpenPluginWindow` with `slot`.
  */
 export type PluginWindowView = { 
 /**

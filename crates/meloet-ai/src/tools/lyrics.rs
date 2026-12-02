@@ -3,7 +3,7 @@
 
 use meloet_model::lyrics::{LAST_LINE_BARS, lyric_text};
 use meloet_model::{LyricId, TempoMap};
-use meloet_protocol::{Command, TimelineRef};
+use meloet_protocol::{Command, TimelineCommand, TimelineRef};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -152,7 +152,10 @@ impl Tools {
                 l.text
             )));
         }
-        let d = check!(self.ask_screen(Command::AddLyric { tick, text }).await);
+        let d = check!(
+            self.ask_screen(Command::Timeline(TimelineCommand::AddLyric { tick, text }))
+                .await
+        );
         let after = check!(self.read().await);
         let mut value = done_value(&d);
         let made = after.song.doc.lyrics.iter().find(|l| l.tick == head);
@@ -186,7 +189,12 @@ impl Tools {
         if line.text == text {
             return Ok(self.no_change().await);
         }
-        Ok(self.screen(Command::SetLyric { id: a.id, text }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::SetLyric {
+                id: a.id,
+                text,
+            }))
+            .await)
     }
 
     /// Moves a lyric line to another place, as one undo step. A line that was there goes.
@@ -211,7 +219,12 @@ impl Tools {
         if line.tick == tick {
             return Ok(self.no_change().await);
         }
-        Ok(self.screen(Command::MoveLyric { id: a.id, tick }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::MoveLyric {
+                id: a.id,
+                tick,
+            }))
+            .await)
     }
 
     /// Deletes a lyric line, as one undo step.
@@ -232,7 +245,11 @@ impl Tools {
             return Ok(no_line(a.id));
         }
         let target = TimelineRef::Lyric { id: a.id };
-        Ok(self.screen(Command::DeleteTimeline { target }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::DeleteTimeline {
+                target,
+            }))
+            .await)
     }
 
     /// Writes many lyric lines as one undo step: each line of `text` that is not empty goes
@@ -263,7 +280,13 @@ impl Tools {
         let head = map.meter_at(tick).bar_tick;
         let end = map.tick_of_bar(map.meter_at(head).bar + lines as u64);
         let text = a.text;
-        let d = check!(self.ask_screen(Command::PasteLyrics { tick, text }).await);
+        let d = check!(
+            self.ask_screen(Command::Timeline(TimelineCommand::PasteLyrics {
+                tick,
+                text
+            }))
+            .await
+        );
         let after = check!(self.read().await);
         let mut value = done_value(&d);
         value["lines"] = json!(lyrics_value(&after, head, end));

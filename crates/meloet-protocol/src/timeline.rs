@@ -84,7 +84,7 @@ pub struct MarkerView {
 
 /// The section of a marker: from it to the next marker that is later, or after
 /// the last one to the song's end (the latest clip end, up to the head of a bar), as
-/// `Command::LoopFromMarker` takes it.
+/// `TimelineCommand::LoopFromMarker` takes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -98,7 +98,7 @@ pub enum SectionUse {
     Empty,
 }
 
-/// 「この前に空きを入れる…」 (`Command::InsertSpace`): the bars its box starts at, and the
+/// 「この前に空きを入れる…」 (`TimelineCommand::InsertSpace`): the bars its box starts at, and the
 /// most it takes (from 1).
 pub const INSERT_SPACE_BARS_DEFAULT: u32 = 4;
 pub const INSERT_SPACE_BARS_MAX: u32 = 64;

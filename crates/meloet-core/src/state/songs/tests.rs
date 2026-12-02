@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::{Song, TakeId};
 use meloet_protocol::{
-    Command, SongAnswer, SongDialogKind, SongDialogView, SongFile, StatusMessage, TransportState,
+    Command, MixerCommand, SongAnswer, SongDialogKind, SongDialogView, SongFile, StatusMessage,
+    TimelineCommand, TransportState,
 };
 
 use crate::feed::EngineOp;
@@ -162,7 +163,10 @@ fn busy_song(m: &mut Model) {
     );
     cmd(m, Command::SelectClip { clip: Some(1) });
     cmd(m, Command::StepTake { delta: -1 });
-    cmd(m, Command::SetTempo { bpm: 120.5 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.5 }),
+    );
 }
 
 #[test]
@@ -276,7 +280,10 @@ fn a_taken_name_gets_a_number_and_undo_keeps_it() {
     let w = &mut World::new("flow-name");
     fs::create_dir_all(w.songs.join("はじめての曲")).unwrap();
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.cmd(m, Command::SaveSong);
     assert_eq!(m.view().song.name, "はじめての曲 2");
     assert_eq!(
@@ -298,14 +305,20 @@ fn a_taken_name_gets_a_number_and_undo_keeps_it() {
 fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
     let w = &mut World::new("flow-save-as");
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.cmd(m, Command::SaveSong);
     let first = w.songs.join("はじめての曲/はじめての曲.meloet");
     assert_eq!(m.song_path(), Some(first.as_path()));
 
     let other = temp_dir("flow-save-as-other");
     w.pick_save_as = Some(other.join("夏の曲"));
-    cmd(m, Command::SetTempo { bpm: 110.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 110.0 }),
+    );
     w.cmd(m, Command::SaveSongAs);
     let path = other.join("夏の曲/夏の曲.meloet");
     assert_eq!(m.song_path(), Some(path.as_path()));
@@ -324,7 +337,10 @@ fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
     );
 
     // Mod S from now on: the new file.
-    cmd(m, Command::SetTempo { bpm: 120.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
+    );
     w.cmd(m, Command::SaveSong);
     assert_eq!(
         meloet_songfile::read(&path)
@@ -351,7 +367,10 @@ fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
 fn save_as_put_away_changes_nothing_and_waits_while_recording() {
     let w = &mut World::new("flow-save-as-cancel");
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     let effects = w.cmd(m, Command::SaveSongAs);
     assert_eq!(w.windows, ["save as"]);
     assert!(effects.is_empty());
@@ -399,8 +418,8 @@ fn save_as_that_cannot_be_written_keeps_the_name_for_the_folder_picked() {
 fn mute_is_saved_and_solo_is_not() {
     let w = &mut World::new("flow-mute");
     let m = &mut ready();
-    cmd(m, Command::ToggleMute { track: 1 });
-    cmd(m, Command::ToggleSolo { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 1 }));
     w.cmd(m, Command::SaveSong);
     let path = w.songs.join("はじめての曲/はじめての曲.meloet");
     w.cmd(m, Command::NewSong);
@@ -423,7 +442,10 @@ fn a_place_that_cannot_be_written_asks_for_another() {
         return; // root
     }
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.cmd(m, Command::SaveSong);
     assert_eq!(kind(m), Some(SongDialogKind::CannotSave));
     assert_eq!(dialog(m).unwrap().title, "はじめての曲");
@@ -482,7 +504,10 @@ fn a_broken_file_offers_the_copy_before() {
     assert_eq!(m.view().song.name, "曲");
     assert_eq!(m.view().timeline.tempo_bpm, 96.0, "the copy before");
     assert_eq!(file(m), SongFile::Changed, "the file still needs writing");
-    cmd(m, Command::SetTempo { bpm: 97.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 97.0 }),
+    );
     cmd(m, Command::Undo);
     assert_eq!(file(m), SongFile::Changed);
 
@@ -534,7 +559,10 @@ fn a_file_from_a_newer_meloet_counts_as_broken() {
 fn opening_asks_first_and_cancel_keeps_everything() {
     let w = &mut World::new("flow-open-ask");
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.cmd(m, Command::OpenSong);
     let d = dialog(m).unwrap();
     assert_eq!(
@@ -567,7 +595,10 @@ fn opening_asks_first_and_cancel_keeps_everything() {
 fn a_new_song_asks_first() {
     let w = &mut World::new("flow-new");
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.cmd(m, Command::NewSong);
     assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
     w.answer(m, SongAnswer::Save);
@@ -596,7 +627,10 @@ fn quit_is_closing_the_window() {
 
     let w = &mut World::new("flow-quit");
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.input(m, Input::Command(Command::Quit));
     assert!(!w.exited);
     assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
@@ -611,7 +645,10 @@ fn closing_with_changes_asks() {
     ] {
         let w = &mut World::new("flow-close");
         let m = &mut ready();
-        cmd(m, Command::SetTempo { bpm: 100.0 });
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+        );
         w.input(m, Input::CloseRequested);
         assert!(!w.exited);
         assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
@@ -641,7 +678,10 @@ fn closing_when_the_save_fails_does_not_end() {
         return;
     }
     let m = &mut ready();
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.input(m, Input::CloseRequested);
     w.answer(m, SongAnswer::Save);
     assert_eq!(kind(m), Some(SongDialogKind::CannotSave));
@@ -702,7 +742,10 @@ fn closing_while_recording_stops_and_keeps_the_take_first() {
 
 /// Mod S on a changed song; the save is written by the caller with what is returned.
 fn start_saving(m: &mut Model) -> Effect {
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     let effects = cmd(m, Command::SaveSong);
     let save = effects
         .into_iter()
@@ -736,7 +779,10 @@ fn closing_while_a_save_is_written_closes_once_it_has_answered() {
     let m = &mut ready();
     let save = start_saving(m);
     w.input(m, Input::CloseRequested);
-    cmd(m, Command::SetTempo { bpm: 110.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 110.0 }),
+    );
     let answer = written(w, save);
     w.input(m, answer);
     assert!(!w.exited);
@@ -902,7 +948,10 @@ fn the_serial_goes_up_with_each_song_put_in_and_not_with_undo() {
     w.pick_file = Some(path);
     w.cmd(m, Command::OpenSong);
     assert_eq!(serial(m), first + 2);
-    cmd(m, Command::SetTempo { bpm: 97.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 97.0 }),
+    );
     cmd(m, Command::Undo);
     assert_eq!(serial(m), first + 2);
 
@@ -969,7 +1018,10 @@ fn a_handed_file_waits_for_the_screen_and_opens_with_no_window() {
     );
 
     // The page loaded again: nothing is opened again.
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.input(m, Input::ScreenUp);
     assert_eq!(m.view().timeline.tempo_bpm, 100.0);
 }
@@ -980,7 +1032,10 @@ fn a_handed_file_asks_first_about_unsaved_changes() {
     let path = write_two_versions(&w.songs);
     let m = &mut ready();
     w.input(m, Input::ScreenUp);
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
 
     w.input(m, Input::OpenGiven(path.clone()));
     let d = dialog(m).unwrap();
@@ -1029,7 +1084,10 @@ fn the_song_open_now_is_left_as_it_is() {
     let m = &mut ready();
     w.input(m, Input::ScreenUp);
     w.input(m, Input::OpenGiven(path.clone()));
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.input(m, Input::OpenGiven(path));
     assert_eq!(dialog(m), None);
     assert_eq!(m.view().timeline.tempo_bpm, 100.0);
@@ -1042,7 +1100,10 @@ fn a_handed_file_takes_the_place_of_a_dialog_up_now() {
     let path = write_two_versions(&w.songs);
     let m = &mut ready();
     w.input(m, Input::ScreenUp);
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
     w.cmd(m, Command::NewSong);
     let first = dialog(m).unwrap();
     w.input(m, Input::OpenGiven(path.clone()));
@@ -1106,7 +1167,10 @@ fn a_recent_row_opens_its_song_asking_first_and_an_unknown_id_does_nothing() {
     let m = &mut ready().with_song_places(None, vec![other.clone(), path.clone()]);
     w.input(m, Input::ScreenUp);
     let ids = recent_ids(m);
-    cmd(m, Command::SetTempo { bpm: 100.0 });
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
+    );
 
     w.cmd(m, Command::OpenRecent { id: ids[1] });
     let d = dialog(m).unwrap();

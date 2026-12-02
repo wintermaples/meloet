@@ -9,6 +9,9 @@ use meloet_protocol::{Band, InstrumentKind, ServerMessage, ShelfMode, StatusMess
 use meloet_soundfiles::Samples;
 
 use super::*;
+use meloet_protocol::EffectsCommand;
+use meloet_protocol::MixerCommand;
+use meloet_protocol::TimelineCommand;
 
 fn keyboard() -> Keyboard {
     Keyboard {
@@ -377,10 +380,10 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
     assert!(note.exists(), "the recovery file was not written");
 
     std::fs::remove_dir(&blocker).unwrap();
-    core.send(Command::AddMarker {
+    core.send(Command::Timeline(TimelineCommand::AddMarker {
         name: "m".into(),
         tick: Some(0),
-    });
+    }));
     assert!(core.pc_ending(Duration::from_secs(5)));
     let until = Instant::now() + Duration::from_secs(5);
     while note.exists() {
@@ -1250,41 +1253,47 @@ fn the_real_engine_has_the_songs_mixer_without_a_stream_and_when_made_anew() {
     // A new song: the piano sends to return A, where the reverb is.
     let [a, b] = returns(&mut rig);
     assert!(a > 0.001 && b == 0.0, "{a} {b}");
-    rig.send(Command::ToggleReturnMute { bus: SendBus::A });
+    rig.send(Command::Mixer(MixerCommand::ToggleReturnMute {
+        bus: SendBus::A,
+    }));
     assert_eq!(returns(&mut rig), [0.0, 0.0]);
-    rig.send(Command::ToggleReturnMute { bus: SendBus::A });
+    rig.send(Command::Mixer(MixerCommand::ToggleReturnMute {
+        bus: SendBus::A,
+    }));
     // A drag is heard before it is a step.
     for commit in [false, true] {
-        rig.send(Command::SetSend {
+        rig.send(Command::Mixer(MixerCommand::SetSend {
             track: 1,
             bus: SendBus::B,
             db: Some(-6.0),
             commit,
-        });
+        }));
         let [a, b] = returns(&mut rig);
         assert!(a > 0.001 && b > 0.001, "{a} {b}");
     }
 
     // The master's limiter comes after its fader: +6 dB on the fader does not pass the
     // ceiling.
-    let limiter = |param, value| Command::SetParam {
-        insert: InsertRef {
-            strip: StripRef::Master,
-            slot: 0,
-        },
-        effect: EffectKind::Limiter,
-        param,
-        value,
-        commit: true,
+    let limiter = |param, value| {
+        Command::Effects(EffectsCommand::SetParam {
+            insert: InsertRef {
+                strip: StripRef::Master,
+                slot: 0,
+            },
+            effect: EffectKind::Limiter,
+            param,
+            value,
+            commit: true,
+        })
     };
     rig.send(limiter(limiter::CEILING, -12.0));
     rig.send(limiter(limiter::GAIN, 12.0));
     for strip in [StripRef::Master, StripRef::Track { id: 1 }] {
-        rig.send(Command::SetGain {
+        rig.send(Command::Mixer(MixerCommand::SetGain {
             strip,
             db: Some(6.0),
             commit: true,
-        });
+        }));
     }
     let ceiling = 10f32.powf(-12.0 / 20.0);
     let master = |rig: &mut SeatRig| {
@@ -1299,11 +1308,11 @@ fn the_real_engine_has_the_songs_mixer_without_a_stream_and_when_made_anew() {
 
     // The engine is lost with a stream: the next one gets the mixer from the book.
     rig.audio.engine = None;
-    rig.send(Command::SetPan {
+    rig.send(Command::Mixer(MixerCommand::SetPan {
         strip: StripRef::Track { id: 1 },
         pan: 100,
         commit: true,
-    });
+    }));
     let (engine, feed) = rig.audio.handle.rebuild();
     rig.audio.engine = Some(engine);
     rig.midi = feed;

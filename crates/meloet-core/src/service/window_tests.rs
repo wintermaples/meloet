@@ -21,6 +21,11 @@ use meloet_protocol::{
 use super::plug_tests::{PATIENCE, SURGE_BUNDLE, options, plughost, plugin_of, state_when};
 use super::*;
 use crate::plugins::hosts::wait;
+use meloet_protocol::AutomationCommand;
+use meloet_protocol::EffectsCommand;
+use meloet_protocol::MixerCommand;
+use meloet_protocol::PluginsCommand;
+use meloet_protocol::TimelineCommand;
 use plughost::wait_for;
 use x11::X;
 
@@ -216,7 +221,7 @@ fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core
     let id = core.track_plugin(1);
 
     // Selected: it has no window, so the panel comes to the front, with its table.
-    core.send(Command::SelectInstrument { track });
+    core.send(Command::Effects(EffectsCommand::SelectInstrument { track }));
     let table = table_when(&core, None);
     let state = core.snapshot().state;
     assert_eq!(state.workspace.layout.right_front, Some(Band::Params));
@@ -238,13 +243,13 @@ fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core
     // got the values with the plugin's texts, no more than 30 times a second.
     let steps = core.undo_count();
     let set = |table: u32, value: f64, commit: bool| {
-        core.send(Command::SetPluginParam {
+        core.send(Command::Effects(EffectsCommand::SetPluginParam {
             slot,
             table,
             param: LEVEL,
             value,
             commit,
-        });
+        }));
     };
     for n in 1..=100 {
         set(table, 0.5 + f64::from(n) * 0.002, false);
@@ -283,7 +288,7 @@ fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core
     // Esc during a drag: the value from before it.
     set(table, 0.2, false);
     core.value_when(id, LEVEL, 0.2, "dragged");
-    core.send(Command::CancelMixPreview);
+    core.send(Command::Mixer(MixerCommand::CancelMixPreview));
     core.value_when(id, LEVEL, 0.8, "given up");
     assert_eq!(core.undo_count(), steps + 1);
 
@@ -296,7 +301,7 @@ fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core
             param: LEVEL,
         };
         let text = text.to_owned();
-        core.send(Command::TypeParam { param, text });
+        core.send(Command::Effects(EffectsCommand::TypeParam { param, text }));
     };
     typed("30 %");
     core.steps_when(steps + 2, "the typed value is a step");
@@ -329,7 +334,9 @@ fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core
     assert_eq!(core.undo_count(), steps + 3);
 
     // A row is chosen by the plugin's number for it.
-    core.send(Command::SelectParam { param: Some(LEVEL) });
+    core.send(Command::Effects(EffectsCommand::SelectParam {
+        param: Some(LEVEL),
+    }));
     let state = core.snapshot().state;
     assert_eq!(selected(&state).unwrap().row, Some(LEVEL));
     drop(core);
@@ -361,7 +368,7 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     let track = core.plugin_track(&fake_key("window"));
     let slot = PluginSlotRef::Instrument { track };
     let id = core.track_plugin(1);
-    core.send(Command::SelectInstrument { track });
+    core.send(Command::Effects(EffectsCommand::SelectInstrument { track }));
     let state = state_when(&core, "the window is up", |s| !s.windows.list.is_empty());
     assert_eq!(state.windows.list, [window_row(slot, "Fake window")]);
     let one = StatusMessage::PluginWindowOpen {
@@ -423,13 +430,13 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     core.visit_when(true);
     core.turn(id, LEVEL, 0.6);
     core.hand(track);
-    core.send(Command::SetPluginParam {
+    core.send(Command::Effects(EffectsCommand::SetPluginParam {
         slot,
         table,
         param: LEVEL,
         value: 0.9,
         commit: true,
-    });
+    }));
     core.steps_when(steps + 3, "two steps");
     let made = core.peek(|w| w.model.play().steps());
     let kinds: Vec<bool> = (made[made.len() - 2..].iter())
@@ -449,7 +456,9 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     let knob_track = core.plugin_track(&fake_key("knob"));
     let knob_slot = PluginSlotRef::Instrument { track: knob_track };
     lock(&seen).clear();
-    core.send(Command::SelectInstrument { track: knob_track });
+    core.send(Command::Effects(EffectsCommand::SelectInstrument {
+        track: knob_track,
+    }));
     let state = state_when(&core, "the knob's window", |s| !s.windows.list.is_empty());
     assert_eq!(state.windows.list, [window_row(knob_slot, "Fake knob")]);
     let knob = core.track_plugin(2);
@@ -463,7 +472,9 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     check_values(&lock(&seen), knob_table);
 
     // A second window: both are listed in the order they came up, and said.
-    core.send(Command::OpenPluginWindow { slot: Some(slot) });
+    core.send(Command::Plugins(PluginsCommand::OpenPluginWindow {
+        slot: Some(slot),
+    }));
     let state = state_when(&core, "two windows", |s| s.windows.list.len() == 2);
     let rows = [
         window_row(knob_slot, "Fake knob"),
@@ -472,7 +483,7 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     assert_eq!(state.windows.list, rows);
     let two = StatusMessage::PluginWindowsOpen { count: 2 };
     assert_eq!(state.status.message, Some(two.clone()));
-    core.send(Command::RaisePluginWindows);
+    core.send(Command::Plugins(PluginsCommand::RaisePluginWindows));
 
     // The track is deleted: its window is gone from the list and from the screen.
     core.send(Command::DeleteTrack { track });
@@ -484,7 +495,9 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
     let slow_track = core.plugin_track(&fake_key("slowwindow"));
     let slow = PluginSlotRef::Instrument { track: slow_track };
     let asked = Instant::now();
-    core.send(Command::SelectInstrument { track: slow_track });
+    core.send(Command::Effects(EffectsCommand::SelectInstrument {
+        track: slow_track,
+    }));
     let opening = StatusMessage::PluginWindowOpening {
         name: "Fake slowwindow".into(),
         slot: Some(slow),
@@ -517,9 +530,9 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
         let kind = meloet_protocol::PluginWindowKind::NotYet;
         selected(s).is_some_and(|p| p.slot == not_yet && p.window == kind && p.table.is_some())
     });
-    core.send(Command::SelectInsert {
+    core.send(Command::Effects(EffectsCommand::SelectInsert {
         insert: Some(insert),
-    });
+    }));
     let state = core.snapshot().state;
     assert_eq!(state.workspace.layout.right_front, Some(Band::Params));
     assert!(matches!(
@@ -579,7 +592,7 @@ fn surge_xt_a_visit_to_its_window_is_one_step_and_undo_puts_it_back() {
 
     // The name of the instrument is pressed: selected, and the window opens.
     let asked = Instant::now();
-    core.send(Command::SelectInstrument { track });
+    core.send(Command::Effects(EffectsCommand::SelectInstrument { track }));
     let state = state_when(&core, "Surge XT's window", |s| !s.windows.list.is_empty());
     let row = &state.windows.list[0];
     eprintln!("the window is up after {:?}: {row:?}", asked.elapsed());
@@ -706,7 +719,7 @@ fn surge_xt_a_jump_over_visits_to_its_window_puts_the_state_of_the_row_back() {
     let key = key.key.clone();
     let track = core.plugin_track(&key);
     let id = core.track_plugin(1);
-    core.send(Command::SelectInstrument { track });
+    core.send(Command::Effects(EffectsCommand::SelectInstrument { track }));
     state_when(&core, "Surge XT's window", |s| !s.windows.list.is_empty());
     let pid = core.window_pid(&key);
     let window = x.wait(pid, "Surge XT", true).expect("on the screen");
@@ -738,16 +751,16 @@ fn surge_xt_a_jump_over_visits_to_its_window_puts_the_state_of_the_row_back() {
     };
     let other = |n: u32| {
         let steps = core.undo_count();
-        core.send(Command::SetTempo {
+        core.send(Command::Timeline(TimelineCommand::SetTempo {
             bpm: 100.0 + f64::from(n),
-        });
+        }));
         let strip = StripRef::Track { id: track };
         let db = Some(-(n as f32));
-        core.send(Command::SetGain {
+        core.send(Command::Mixer(MixerCommand::SetGain {
             strip,
             db,
             commit: true,
-        });
+        }));
         core.steps_when(steps + 2, "two steps of other things");
     };
     let start = core.undo_count();
@@ -925,7 +938,9 @@ fn lanes_move_the_plugins(core: &Core, seen: &Seen, keys: [&str; 2], params: [&'
         })
     };
     let state = state_when(core, "the effect is read", ready);
-    core.send(Command::SelectInsert { insert: None });
+    core.send(Command::Effects(EffectsCommand::SelectInsert {
+        insert: None,
+    }));
     let index = state.song.tracks.len() - 1;
     let insert = state.song.tracks[index].slots[0].as_ref().unwrap().id;
     let of_track = meloet_model::TrackId(track);
@@ -945,18 +960,18 @@ fn lanes_move_the_plugins(core: &Core, seen: &Seen, keys: [&str; 2], params: [&'
     let lines = [[0.2f32, 0.8], [0.9, 0.3]];
     let lanes = |s: &AppState| s.song.tracks[index].lanes.clone();
     for (target, line) in targets.into_iter().zip(lines) {
-        core.send(Command::AddLane {
+        core.send(Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track },
             target,
-        });
+        }));
         for (tick, value) in [(0, line[0]), (LANE_END, line[1])] {
             let all = lanes(&core.snapshot().state);
             let lane = all.iter().find(|l| l.target == target).expect("the lane");
-            core.send(Command::AddAutoPoint {
+            core.send(Command::Automation(AutomationCommand::AddAutoPoint {
                 lane: lane.lane_id,
                 tick,
                 value: Some(value),
-            });
+            }));
         }
     }
     let on_line = |n: usize, part: f32| f64::from(lines[n][0] + (lines[n][1] - lines[n][0]) * part);
@@ -1016,10 +1031,10 @@ fn lanes_move_the_plugins(core: &Core, seen: &Seen, keys: [&str; 2], params: [&'
     // the lane gives the plugin it shows, with the plugin's texts, and nothing of the other
     // plugin.
     let slots = [
-        Command::SelectInstrument { track },
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInstrument { track }),
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(InsertRef { strip, slot: 0 }),
-        },
+        }),
     ];
     let mut table = None;
     for n in [1, 0] {

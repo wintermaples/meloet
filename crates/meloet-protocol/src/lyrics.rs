@@ -1,7 +1,7 @@
 //! The lyrics lane (spec 3): lines of text at ticks in the arrange's 「歌詞」 lane
 //! (`TimelineView::lyrics`), and the strip under the input meter that shows the line being
 //! sung while playing (`LayoutView::lyrics_strip`). A line is named by its id; one picked is
-//! `TimelineRef::Lyric`, and `Command::DeleteTimeline` takes it away (「歌詞を消す」).
+//! `TimelineRef::Lyric`, and `TimelineCommand::DeleteTimeline` takes it away (「歌詞を消す」).
 
 use serde::{Deserialize, Serialize};
 
@@ -27,7 +27,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{Command, StepName, StepWhat, TimelineRef};
+    use crate::{Command, StepName, StepWhat, TimelineCommand, TimelineRef};
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -40,28 +40,28 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::AddLyric {
+            Command::Timeline(TimelineCommand::AddLyric {
                 tick: 7680,
                 text: "あしたのそらへ".into(),
-            },
+            }),
             json!({"type": "addLyric", "tick": 7680, "text": "あしたのそらへ"}),
         );
         both_ways(
-            Command::SetLyric {
+            Command::Timeline(TimelineCommand::SetLyric {
                 id: 9,
                 text: "ほら いま".into(),
-            },
+            }),
             json!({"type": "setLyric", "id": 9, "text": "ほら いま"}),
         );
         both_ways(
-            Command::MoveLyric { id: 9, tick: 1920 },
+            Command::Timeline(TimelineCommand::MoveLyric { id: 9, tick: 1920 }),
             json!({"type": "moveLyric", "id": 9, "tick": 1920}),
         );
         both_ways(
-            Command::PasteLyrics {
+            Command::Timeline(TimelineCommand::PasteLyrics {
                 tick: 0,
                 text: "いち\nに".into(),
-            },
+            }),
             json!({"type": "pasteLyrics", "tick": 0, "text": "いち\nに"}),
         );
         both_ways(
@@ -73,9 +73,9 @@ mod tests {
             json!({"type": "setLyricsBig", "on": false}),
         );
         both_ways(
-            Command::DeleteTimeline {
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: TimelineRef::Lyric { id: 9 },
-            },
+            }),
             json!({"type": "deleteTimeline", "target": {"kind": "lyric", "id": 9}}),
         );
     }

@@ -2,7 +2,10 @@ use std::collections::BTreeSet;
 
 use meloet_model::effects::EffectKind;
 use meloet_model::{Bus, ClipEdge, InsertId, MarkerId};
-use meloet_protocol::{Command, SendBus, SendBus as ProtocolBus, StripRef};
+use meloet_protocol::{
+    AutomationCommand, Command, MixerCommand, SendBus, SendBus as ProtocolBus, StripRef,
+    TimelineCommand,
+};
 
 use super::*;
 use crate::play::tests::{cmd, ready};
@@ -665,24 +668,27 @@ fn the_history_section_counts_and_the_rows_say_what_each_step_did() {
     assert!(m.history_rows(1, 100).is_empty());
     assert_eq!(m.lane(1), None);
 
-    cmd(&mut m, Command::SetTempo { bpm: 120.0 });
     cmd(
         &mut m,
-        Command::SetGain {
-            strip: StripRef::Track { id: 1 },
-            db: Some(-12.0),
-            commit: true,
-        },
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
     );
     cmd(
         &mut m,
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
+            strip: StripRef::Track { id: 1 },
+            db: Some(-12.0),
+            commit: true,
+        }),
+    );
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Return {
                 bus: ProtocolBus::A,
             },
             db: None,
             commit: true,
-        },
+        }),
     );
     let h = m.view().history;
     assert_eq!((h.total, h.redo, h.current), (3, 0, 3));
@@ -740,7 +746,10 @@ fn the_history_section_counts_and_the_rows_say_what_each_step_did() {
     assert!(m.history_rows(4, 9).is_empty());
 
     // A new step takes the place of the undone ones.
-    cmd(&mut m, Command::SetMeter { num: 3, den: 4 });
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetMeter { num: 3, den: 4 }),
+    );
     let now = m.view().history;
     assert_eq!((now.total, now.redo, now.current), (2, 0, 2));
     let new = m.history_rows(1, 100);
@@ -775,10 +784,10 @@ fn the_history_section_counts_and_the_rows_say_what_each_step_did() {
     );
     cmd(
         &mut m,
-        Command::AddLane {
+        Command::Automation(AutomationCommand::AddLane {
             home: meloet_protocol::LaneHome::Track { track: 1 },
             target: meloet_protocol::AutoTarget::Volume,
-        },
+        }),
     );
     let after = m.view();
     assert_eq!(after.history.total, before.history.total + 1);

@@ -3,7 +3,8 @@
 
 use meloet_model::{Curve, CurveKind, TempoMap, TrackId};
 use meloet_protocol::{
-    AutoCurve, AutoShape, Command, CurveKind as ScreenKind, SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
+    AutoCurve, AutoShape, AutomationCommand, Command, CurveKind as ScreenKind, SHAPE_RATE_MIN,
+    SHAPE_TURNS_MAX,
 };
 use rmcp::model::CallToolResult;
 use rmcp::{
@@ -149,11 +150,11 @@ impl Tools {
             },
             amount: a.amount,
         };
-        let command = Command::SetAutoCurve {
+        let command = Command::Automation(AutomationCommand::SetAutoCurve {
             lane,
             point: a.point,
             curve,
-        };
+        });
         Ok(self.screen(command).await)
     }
 
@@ -212,7 +213,7 @@ impl Tools {
             ShapeKindArg::Stairs => AutoShape::Stairs,
             ShapeKindArg::Ramp => AutoShape::Ramp,
         };
-        let command = Command::InsertAutoShape {
+        let command = Command::Automation(AutomationCommand::InsertAutoShape {
             lane: lane.id.0,
             shape,
             start,
@@ -220,7 +221,7 @@ impl Tools {
             rate,
             from: a.low,
             to: a.high,
-        };
+        });
         let d = check!(self.ask_screen(command).await);
         let after = check!(self.read().await);
         let mut value = done_value(&d);

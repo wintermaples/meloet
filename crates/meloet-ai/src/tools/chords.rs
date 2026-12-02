@@ -6,7 +6,7 @@ use meloet_core::ai::{AiAsk, AiSong};
 use meloet_model::chords::{ChordQuality, can_follow, chord_spans};
 use meloet_model::{ChordId, KeyChangeId, ScaleMode, TempoMap, TrackId};
 use meloet_protocol as p;
-use meloet_protocol::{Command, TimelineRef};
+use meloet_protocol::{Command, TimelineCommand, TimelineRef};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -363,8 +363,8 @@ impl Tools {
                     {
                         return None;
                     }
-                    Some(c) => Command::SetChord { id: c.id.0, chord },
-                    None => Command::AddChord { tick, chord },
+                    Some(c) => Command::Timeline(TimelineCommand::SetChord { id: c.id.0, chord }),
+                    None => Command::Timeline(TimelineCommand::AddChord { tick, chord }),
                 };
                 Some(AiAsk::Screen(screen))
             })
@@ -411,7 +411,12 @@ impl Tools {
         if c.tick == tick {
             return Ok(self.no_change().await);
         }
-        Ok(self.screen(Command::MoveChord { id: a.id, tick }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::MoveChord {
+                id: a.id,
+                tick,
+            }))
+            .await)
     }
 
     /// Deletes chords (by id, or those starting in a range), all as ONE undo step. The notes
@@ -458,9 +463,9 @@ impl Tools {
         }
         let asks = (ids.iter())
             .map(|&id| {
-                AiAsk::Screen(Command::DeleteTimeline {
+                AiAsk::Screen(Command::Timeline(TimelineCommand::DeleteTimeline {
                     target: TimelineRef::Chord { id },
-                })
+                }))
             })
             .collect();
         let (d, changed) = check!(self.as_one_step("delete the chords", asks).await);
@@ -496,8 +501,8 @@ impl Tools {
             Some(k) if k.key.root() == key.root && Some(k.key.mode) == model_mode(key.mode) => {
                 return Ok(self.no_change().await);
             }
-            Some(k) => Command::SetKeyChange { id: k.id.0, key },
-            None => Command::AddKeyChange { tick, key },
+            Some(k) => Command::Timeline(TimelineCommand::SetKeyChange { id: k.id.0, key }),
+            None => Command::Timeline(TimelineCommand::AddKeyChange { tick, key }),
         };
         let d = check!(self.ask_screen(command).await);
         let after = check!(self.read().await);
@@ -530,7 +535,11 @@ impl Tools {
             )));
         }
         let target = TimelineRef::KeyChange { id: a.id };
-        Ok(self.screen(Command::DeleteTimeline { target }).await)
+        Ok(self
+            .screen(Command::Timeline(TimelineCommand::DeleteTimeline {
+                target,
+            }))
+            .await)
     }
 
     /// Reads the chords of a keys track's notes into the chord lane, over the bars its notes
@@ -554,7 +563,12 @@ impl Tools {
                 "chords are read only from a keys track that is not drums",
             ));
         }
-        let d = check!(self.ask_screen(Command::ReadChords { track: t.id.0 }).await);
+        let d = check!(
+            self.ask_screen(Command::Timeline(TimelineCommand::ReadChords {
+                track: t.id.0
+            }))
+            .await
+        );
         let after = check!(self.read().await);
         let mut value = done_value(&d);
         value["chords"] = chords_value(&after, 0, u64::MAX)["chords"].clone();
@@ -586,10 +600,10 @@ impl Tools {
                 "only a keys track that is not drums can follow the chords",
             ));
         }
-        let command = Command::SetFollowChords {
+        let command = Command::Timeline(TimelineCommand::SetFollowChords {
             track: t.id.0,
             on: a.on,
-        };
+        });
         Ok(self.screen(command).await)
     }
 }

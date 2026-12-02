@@ -23,7 +23,8 @@ use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, MidiOptions, monotonic_us};
 use meloet_model::{Meter, MeterChange, Tempo, TempoMap, TempoPoint, Timeline};
 use meloet_protocol::{
-    AppState, Command, TakeNotes, Telemetry, TimelineView, TransportReading, TransportState,
+    AppState, Command, TakeNotes, Telemetry, TimelineCommand, TimelineView, TransportReading,
+    TransportState,
 };
 
 pub const TICKS_PER_BEAT: f64 = meloet_model::TICKS_PER_QUARTER as f64;
@@ -426,7 +427,7 @@ fn take(
     };
     core.send(Command::GoToStart);
     if let Some(bpm) = run.bpm {
-        core.send(Command::SetTempo { bpm });
+        core.send(Command::Timeline(TimelineCommand::SetTempo { bpm }));
     }
     let state = core.snapshot().state;
     if let Some(bpm) = run.bpm {

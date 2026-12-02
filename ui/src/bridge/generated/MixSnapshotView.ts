@@ -5,6 +5,6 @@
  */
 export type MixSnapshotView = { name: string, 
 /**
- * Hearing it would change nothing: `Command::ApplyMix` of it would make no step.
+ * Hearing it would change nothing: `MixerCommand::ApplyMix` of it would make no step.
  */
 asNow: boolean, };

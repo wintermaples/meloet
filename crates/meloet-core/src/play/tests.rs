@@ -2,7 +2,9 @@ use meloet_devices::{Availability, ClockSettings, DevicesPicture, Endpoint, Link
 use meloet_midi::Keyboard;
 use meloet_model::record::RecEventKind;
 use meloet_model::{InstrumentRef, Meter, Tempo, Timeline};
-use meloet_protocol::{Command, SelectMode, StatusMessage, TakeNotes, TransportState};
+use meloet_protocol::{
+    Command, SelectMode, StatusMessage, TakeNotes, TimelineCommand, TransportState,
+};
 
 use super::*;
 use crate::settings::Settings;
@@ -543,7 +545,13 @@ fn record_counts_in_then_records() {
     assert_eq!((rec.track, rec.from, rec.take, rec.lap), (1, 0, 1, 0));
     assert_eq!(status(m), Some(StatusMessage::CountingIn { beats: 4 }));
     // Undo, tempo and the loop wait.
-    assert!(ops(&cmd(m, Command::SetTempo { bpm: 120.0 })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 })
+        ))
+        .is_empty()
+    );
     assert!(ops(&cmd(m, Command::ToggleLoop)).is_empty());
 
     hear(m, 1, 12.0, TransportState::Recording, 0);
@@ -1302,13 +1310,46 @@ fn undo_waits_while_recording() {
 #[test]
 fn tempo_and_meter_in_range_are_steps() {
     let m = &mut ready();
-    assert!(cmd(m, Command::SetTempo { bpm: 29.99 }).is_empty());
-    assert!(cmd(m, Command::SetTempo { bpm: 300.01 }).is_empty());
-    assert!(cmd(m, Command::SetTempo { bpm: f64::NAN }).is_empty());
-    assert!(cmd(m, Command::SetMeter { num: 13, den: 4 }).is_empty());
-    assert!(cmd(m, Command::SetMeter { num: 3, den: 3 }).is_empty());
+    assert!(
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 29.99 })
+        )
+        .is_empty()
+    );
+    assert!(
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 300.01 })
+        )
+        .is_empty()
+    );
+    assert!(
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetTempo { bpm: f64::NAN })
+        )
+        .is_empty()
+    );
+    assert!(
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetMeter { num: 13, den: 4 })
+        )
+        .is_empty()
+    );
+    assert!(
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetMeter { num: 3, den: 3 })
+        )
+        .is_empty()
+    );
     assert_eq!(
-        ops(&cmd(m, Command::SetTempo { bpm: 120.004 })),
+        ops(&cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 120.004 })
+        )),
         [EngineOp::Timeline {
             timeline: Arc::new(Timeline::new(
                 Tempo::from_centi(12_000).unwrap(),
@@ -1318,7 +1359,10 @@ fn tempo_and_meter_in_range_are_steps() {
     );
     assert_eq!(m.view().timeline.tempo_bpm, 120.0);
     assert_eq!(
-        ops(&cmd(m, Command::SetMeter { num: 6, den: 8 })),
+        ops(&cmd(
+            m,
+            Command::Timeline(TimelineCommand::SetMeter { num: 6, den: 8 })
+        )),
         [EngineOp::Timeline {
             timeline: Arc::new(Timeline::new(
                 Tempo::from_centi(12_000).unwrap(),

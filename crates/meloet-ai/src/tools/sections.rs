@@ -10,7 +10,7 @@ use meloet_model::sections::{
     ORDER_MAX, Section, section_boxes, section_move, section_of, song_end,
 };
 use meloet_model::{MarkerId, TempoMap};
-use meloet_protocol::{Command, INSERT_SPACE_BARS_MAX};
+use meloet_protocol::{Command, INSERT_SPACE_BARS_MAX, TimelineCommand};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -226,11 +226,11 @@ impl Tools {
                 ));
             }
         }
-        let command = Command::MoveSection {
+        let command = Command::Timeline(TimelineCommand::MoveSection {
             marker: marker.0,
             before: before.map(|m| m.0),
             copy: a.copy,
-        };
+        });
         Ok(self.sections_step(command).await)
     }
 
@@ -278,7 +278,11 @@ impl Tools {
         if order == boxes.iter().map(|b| b.marker.0).collect::<Vec<_>>() {
             return Ok(self.no_change().await);
         }
-        Ok(self.sections_step(Command::ReorderSections { order }).await)
+        Ok(self
+            .sections_step(Command::Timeline(TimelineCommand::ReorderSections {
+                order,
+            }))
+            .await)
     }
 
     /// Copies a section right after itself (what was after it moves back), as one undo step.
@@ -298,7 +302,9 @@ impl Tools {
         let marker = check!(marker_of(&read, &a.section));
         check!(usable(&read, marker));
         Ok(self
-            .sections_step(Command::DuplicateSection { marker: marker.0 })
+            .sections_step(Command::Timeline(TimelineCommand::DuplicateSection {
+                marker: marker.0,
+            }))
             .await)
     }
 
@@ -320,7 +326,9 @@ impl Tools {
         let marker = check!(marker_of(&read, &a.section));
         check!(usable(&read, marker));
         Ok(self
-            .sections_step(Command::DeleteSection { marker: marker.0 })
+            .sections_step(Command::Timeline(TimelineCommand::DeleteSection {
+                marker: marker.0,
+            }))
             .await)
     }
 
@@ -344,10 +352,10 @@ impl Tools {
         let read = check!(self.read().await);
         let marker = check!(marker_of(&read, &a.section));
         check!(usable(&read, marker));
-        let command = Command::InsertSpace {
+        let command = Command::Timeline(TimelineCommand::InsertSpace {
             marker: marker.0,
             bars: a.bars,
-        };
+        });
         Ok(self.sections_step(command).await)
     }
 }

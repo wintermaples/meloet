@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use meloet_core::ai::{AiAnswer, AiAsk, AiRefusal, AiSong, AiVoice, AiVoiceState};
 use meloet_model::voice::VoicePreset;
 use meloet_model::{ClipId, TempoMap, Track};
-use meloet_protocol::{Command, HarmonyKind, PitchFix, PitchMethod, VoicePresetId};
+use meloet_protocol::{Command, HarmonyKind, MixerCommand, PitchFix, PitchMethod, VoicePresetId};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -312,10 +312,10 @@ impl Tools {
         if t.voice.map(|c| c.preset) == model {
             return Ok(self.no_change().await);
         }
-        let command = Command::SetVoicePreset {
+        let command = Command::Mixer(MixerCommand::SetVoicePreset {
             track: t.id.0,
             preset,
-        };
+        });
         Ok(self.screen(command).await)
     }
 
@@ -346,11 +346,11 @@ impl Tools {
         if choice.strength == a.percent {
             return Ok(self.no_change().await);
         }
-        let command = Command::SetVoiceStrength {
+        let command = Command::Mixer(MixerCommand::SetVoiceStrength {
             track: t.id.0,
             strength: a.percent,
             commit: true,
-        };
+        });
         Ok(self.screen(command).await)
     }
 

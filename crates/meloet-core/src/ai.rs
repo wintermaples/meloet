@@ -17,7 +17,10 @@ use meloet_model::{
     BuiltinInstrument, InstrumentRef, OutputChange, PluginPlace, PluginRef, Song, StripId,
     TickRange, TrackId,
 };
-use meloet_protocol::{Command, ExportFormat, HistoryRow, LibraryView, RecordFormat};
+use meloet_protocol::{
+    AutomationCommand, Command, EffectsCommand, ExportFormat, HistoryRow, LibraryView,
+    MixerCommand, RecordFormat, TimelineCommand,
+};
 
 pub use crate::exporting::{OutputLevel as AiOutputLevel, PassLevels, capture_longest_s};
 pub use crate::plugins::hosts::{OutputSet, PresetAsk, PresetInfo, PresetSaid};
@@ -238,25 +241,25 @@ pub fn screen_allowed(command: &Command) -> bool {
     use Command as C;
     matches!(
         command,
-        C::SetGain { commit: true, .. }
-            | C::SetPan { commit: true, .. }
-            | C::SetSend { commit: true, .. }
-            | C::SetParam { commit: true, .. }
-            | C::ToggleMute { .. }
-            | C::ToggleSolo { .. }
-            | C::ToggleReturnMute { .. }
-            | C::RemoveEffect { .. }
-            | C::ToggleBypass { .. }
-            | C::MoveInsert { .. }
-            | C::SetMeter { .. }
-            | C::AddMeterChange { .. }
-            | C::SetMeterChange { .. }
-            | C::MoveMeterChange { .. }
-            | C::MoveTempoPoint { .. }
-            | C::SetTempoRamp { .. }
-            | C::DeleteTimeline { .. }
-            | C::RenameMarker { .. }
-            | C::MoveMarker { .. }
+        C::Mixer(MixerCommand::SetGain { commit: true, .. })
+            | C::Mixer(MixerCommand::SetPan { commit: true, .. })
+            | C::Mixer(MixerCommand::SetSend { commit: true, .. })
+            | C::Effects(EffectsCommand::SetParam { commit: true, .. })
+            | C::Mixer(MixerCommand::ToggleMute { .. })
+            | C::Mixer(MixerCommand::ToggleSolo { .. })
+            | C::Mixer(MixerCommand::ToggleReturnMute { .. })
+            | C::Effects(EffectsCommand::RemoveEffect { .. })
+            | C::Effects(EffectsCommand::ToggleBypass { .. })
+            | C::Effects(EffectsCommand::MoveInsert { .. })
+            | C::Timeline(TimelineCommand::SetMeter { .. })
+            | C::Timeline(TimelineCommand::AddMeterChange { .. })
+            | C::Timeline(TimelineCommand::SetMeterChange { .. })
+            | C::Timeline(TimelineCommand::MoveMeterChange { .. })
+            | C::Timeline(TimelineCommand::MoveTempoPoint { .. })
+            | C::Timeline(TimelineCommand::SetTempoRamp { .. })
+            | C::Timeline(TimelineCommand::DeleteTimeline { .. })
+            | C::Timeline(TimelineCommand::RenameMarker { .. })
+            | C::Timeline(TimelineCommand::MoveMarker { .. })
             | C::SetLoop { .. }
             | C::ToggleLoop
             | C::DeleteTrack { .. }
@@ -269,45 +272,45 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::JoinClips { .. }
             | C::SetClipField { .. }
             | C::SetClipStretch { .. }
-            | C::AddLane { .. }
-            | C::DeleteLane { .. }
-            | C::AddLyric { .. }
-            | C::SetLyric { .. }
-            | C::MoveLyric { .. }
-            | C::PasteLyrics { .. }
+            | C::Automation(AutomationCommand::AddLane { .. })
+            | C::Automation(AutomationCommand::DeleteLane { .. })
+            | C::Timeline(TimelineCommand::AddLyric { .. })
+            | C::Timeline(TimelineCommand::SetLyric { .. })
+            | C::Timeline(TimelineCommand::MoveLyric { .. })
+            | C::Timeline(TimelineCommand::PasteLyrics { .. })
             | C::GroupTracks { .. }
             | C::UngroupFolder { .. }
             | C::PlaceTrack { .. }
             | C::RenameFolder { .. }
             | C::ToggleFolderMute { .. }
             | C::ToggleFolderSolo { .. }
-            | C::SetKey { .. }
-            | C::SetVoicePreset { .. }
-            | C::SetVoiceStrength { commit: true, .. }
+            | C::Effects(EffectsCommand::SetKey { .. })
+            | C::Mixer(MixerCommand::SetVoicePreset { .. })
+            | C::Mixer(MixerCommand::SetVoiceStrength { commit: true, .. })
             | C::TogglePunch
             | C::SetPunchRange { .. }
             | C::FixPitch { .. }
             | C::SetPitchMethod { .. }
             | C::MakeHarmony { .. }
-            | C::AddChord { .. }
-            | C::SetChord { .. }
-            | C::MoveChord { .. }
-            | C::AddKeyChange { .. }
-            | C::SetKeyChange { .. }
-            | C::ReadChords { .. }
-            | C::SetFollowChords { .. }
-            | C::AddReturn
-            | C::RemoveReturn { .. }
-            | C::SetSendPre { .. }
-            | C::SetTrackOutput { .. }
-            | C::SetFolderOutput { .. }
-            | C::SetAutoCurve { .. }
-            | C::InsertAutoShape { .. }
-            | C::DuplicateSection { .. }
-            | C::DeleteSection { .. }
-            | C::InsertSpace { .. }
-            | C::MoveSection { .. }
-            | C::ReorderSections { .. }
+            | C::Timeline(TimelineCommand::AddChord { .. })
+            | C::Timeline(TimelineCommand::SetChord { .. })
+            | C::Timeline(TimelineCommand::MoveChord { .. })
+            | C::Timeline(TimelineCommand::AddKeyChange { .. })
+            | C::Timeline(TimelineCommand::SetKeyChange { .. })
+            | C::Timeline(TimelineCommand::ReadChords { .. })
+            | C::Timeline(TimelineCommand::SetFollowChords { .. })
+            | C::Mixer(MixerCommand::AddReturn)
+            | C::Mixer(MixerCommand::RemoveReturn { .. })
+            | C::Mixer(MixerCommand::SetSendPre { .. })
+            | C::Mixer(MixerCommand::SetTrackOutput { .. })
+            | C::Mixer(MixerCommand::SetFolderOutput { .. })
+            | C::Automation(AutomationCommand::SetAutoCurve { .. })
+            | C::Automation(AutomationCommand::InsertAutoShape { .. })
+            | C::Timeline(TimelineCommand::DuplicateSection { .. })
+            | C::Timeline(TimelineCommand::DeleteSection { .. })
+            | C::Timeline(TimelineCommand::InsertSpace { .. })
+            | C::Timeline(TimelineCommand::MoveSection { .. })
+            | C::Timeline(TimelineCommand::ReorderSections { .. })
             | C::ExtractGroove { .. }
             | C::DeleteGroove { .. }
             | C::SetGrooveParent { .. }
@@ -348,7 +351,10 @@ pub fn batchable(ask: &AiAsk) -> bool {
 
 /// Intents of [`screen_allowed`] that are no step.
 pub(crate) fn screen_no_step(command: &Command) -> bool {
-    matches!(command, Command::ToggleSolo { .. } | Command::ToggleLoop)
+    matches!(
+        command,
+        Command::Mixer(MixerCommand::ToggleSolo { .. }) | Command::ToggleLoop
+    )
 }
 
 /// A sound a track can have, as the AI names it.

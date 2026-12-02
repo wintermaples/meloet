@@ -1,4 +1,4 @@
-use meloet_protocol::{Command, HistoryRow, SendBus, StepName, StepPlace, StepWhat};
+use meloet_protocol::{Command, HistoryRow, MixerCommand, SendBus, StepName, StepPlace, StepWhat};
 
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
 use crate::feed::EngineOp;
@@ -63,16 +63,19 @@ fn saving_and_switching_sets_are_one_step_each_and_undo_takes_them_back() {
     let steps = m.ai_song().undo_count;
 
     // 「爽快」: track 2 muted, track 3 soloed. 「クール」: tracks 1 and 3 muted, return B muted.
-    cmd(m, Command::ToggleMute { track: 2 });
-    cmd(m, Command::ToggleSolo { track: 3 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 3 }));
     let (d, _) = done(m, save("爽快", false));
     assert_eq!(d.undo_count, steps + 2);
     assert_eq!(named(&d.step), row(StepName::SaveMuteSet, "爽快"));
-    cmd(m, Command::ToggleSolo { track: 3 });
-    cmd(m, Command::ToggleMute { track: 2 });
-    cmd(m, Command::ToggleMute { track: 1 });
-    cmd(m, Command::ToggleMute { track: 3 });
-    cmd(m, Command::ToggleReturnMute { bus: SendBus::B });
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 3 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 3 }));
+    cmd(
+        m,
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::B }),
+    );
     let (d, _) = done(m, save("クール", false));
     assert_eq!(d.undo_count, steps + 7);
     let cool = m.ai_song().song;
@@ -182,17 +185,17 @@ fn a_song_opened_or_saved_heads_the_recent_list() {
 }
 
 fn screen_save(name: &str) -> Command {
-    Command::SaveMuteSet {
+    Command::Mixer(MixerCommand::SaveMuteSet {
         name: name.into(),
         overwrite: false,
-    }
+    })
 }
 
 fn screen_rename(name: &str, to: &str) -> Command {
-    Command::RenameMuteSet {
+    Command::Mixer(MixerCommand::RenameMuteSet {
         name: name.into(),
         to: to.into(),
-    }
+    })
 }
 
 /// `SongView::mute_sets`: the names and whether each is as the song is now.
@@ -226,17 +229,17 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
     assert!(sets(m).is_empty());
     let start = current(m);
 
-    cmd(m, Command::ToggleMute { track: 2 });
-    cmd(m, Command::ToggleSolo { track: 3 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 3 }));
     cmd(m, screen_save(" 爽快 "));
     assert_eq!(current(m), start + 2);
     assert_eq!(last_row(m), row(StepName::SaveMuteSet, "爽快"));
     assert_eq!(sets(m), [set("爽快", true)]);
     // The solo is part of the set.
-    cmd(m, Command::ToggleSolo { track: 3 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: 3 }));
     assert_eq!(sets(m), [set("爽快", false)]);
-    cmd(m, Command::ToggleMute { track: 2 });
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 2 }));
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     cmd(m, screen_save("クール"));
     assert_eq!(sets(m), [set("爽快", false), set("クール", true)]);
     let before = current(m);
@@ -245,10 +248,10 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
     for command in [
         screen_save("爽快"),
         screen_save("  "),
-        Command::SaveMuteSet {
+        Command::Mixer(MixerCommand::SaveMuteSet {
             name: "クール".into(),
             overwrite: true,
-        },
+        }),
     ] {
         cmd(m, command.clone());
         assert_eq!(current(m), before, "{command:?}");
@@ -256,9 +259,9 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
 
     cmd(
         m,
-        Command::RecallMuteSet {
+        Command::Mixer(MixerCommand::RecallMuteSet {
             name: "爽快".into(),
-        },
+        }),
     );
     assert_eq!(current(m), before + 1);
     assert_eq!(last_row(m), row(StepName::RecallMuteSet, "爽快"));
@@ -267,9 +270,9 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
     // As it is already: no step.
     cmd(
         m,
-        Command::RecallMuteSet {
+        Command::Mixer(MixerCommand::RecallMuteSet {
             name: "爽快".into(),
-        },
+        }),
     );
     assert_eq!(current(m), before + 1);
 
@@ -293,12 +296,12 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
         screen_rename("サビ", "クール"),
         screen_rename("サビ", " サビ"),
         screen_rename("サビ", "\t"),
-        Command::RecallMuteSet {
+        Command::Mixer(MixerCommand::RecallMuteSet {
             name: "爽快".into(),
-        },
-        Command::DeleteMuteSet {
+        }),
+        Command::Mixer(MixerCommand::DeleteMuteSet {
             name: "爽快".into(),
-        },
+        }),
     ] {
         cmd(m, command.clone());
         assert_eq!(current(m), before + 2, "{command:?}");
@@ -306,9 +309,9 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
 
     cmd(
         m,
-        Command::DeleteMuteSet {
+        Command::Mixer(MixerCommand::DeleteMuteSet {
             name: "クール".into(),
-        },
+        }),
     );
     assert_eq!(current(m), before + 3);
     assert_eq!(last_row(m), row(StepName::DeleteMuteSet, "クール"));
@@ -333,15 +336,15 @@ fn the_screen_changes_no_set_while_recording() {
     let m = &mut ready();
     three_tracks(m);
     cmd(m, screen_save("A"));
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     let before = (m.ai_song().song.doc.mute_sets.clone(), current(m));
     cmd(m, Command::Record);
     assert!(m.play().busy());
     for command in [
         screen_save("B"),
-        Command::RecallMuteSet { name: "A".into() },
+        Command::Mixer(MixerCommand::RecallMuteSet { name: "A".into() }),
         screen_rename("A", "C"),
-        Command::DeleteMuteSet { name: "A".into() },
+        Command::Mixer(MixerCommand::DeleteMuteSet { name: "A".into() }),
     ] {
         cmd(m, command.clone());
         let now = (m.ai_song().song.doc.mute_sets.clone(), current(m));
@@ -362,7 +365,7 @@ fn the_ai_renames_a_set_by_the_rule_of_a_save() {
     let m = &mut ready();
     three_tracks(m);
     done(m, save("A", false));
-    cmd(m, Command::ToggleMute { track: 1 });
+    cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     done(m, save("B", false));
     let steps = m.ai_song().undo_count;
 

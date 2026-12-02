@@ -2,6 +2,6 @@
 import type { ChordName } from "./ChordName";
 
 /**
- * A chord of `Command::PlaceProgression`.
+ * A chord of `TimelineCommand::PlaceProgression`.
  */
 export type ChordAt = { tick: number, chord: ChordName, };

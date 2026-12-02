@@ -979,75 +979,75 @@ fn mixer_command_json_shape() {
         assert_eq!(serde_json::from_value::<Command>(want).unwrap(), c);
     };
     shape(
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Track { id: 4 },
             db: Some(-3.0),
             commit: false,
-        },
+        }),
         json!({"type": "setGain", "strip": {"kind": "track", "id": 4}, "db": -3.0, "commit": false}),
     );
     shape(
-        Command::SetGain {
+        Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Master,
             db: None,
             commit: true,
-        },
+        }),
         json!({"type": "setGain", "strip": {"kind": "master"}, "db": null, "commit": true}),
     );
     shape(
-        Command::SetPan {
+        Command::Mixer(MixerCommand::SetPan {
             strip: a,
             pan: -20,
             commit: true,
-        },
+        }),
         json!({"type": "setPan", "strip": {"kind": "return", "bus": "a"}, "pan": -20, "commit": true}),
     );
     shape(
-        Command::SetSend {
+        Command::Mixer(MixerCommand::SetSend {
             track: 5,
             bus: SendBus::B,
             db: Some(-18.0),
             commit: true,
-        },
+        }),
         json!({"type": "setSend", "track": 5, "bus": "b", "db": -18.0, "commit": true}),
     );
     let insert = InsertRef { strip: a, slot: 0 };
     let insert_json = json!({"strip": {"kind": "return", "bus": "a"}, "slot": 0});
     shape(
-        Command::SetParam {
+        Command::Effects(EffectsCommand::SetParam {
             insert,
             effect: EffectKind::Reverb,
             param: 0,
             value: 2.5,
             commit: false,
-        },
+        }),
         json!({"type": "setParam", "insert": insert_json, "effect": "reverb", "param": 0,
                "value": 2.5, "commit": false}),
     );
     shape(
-        Command::CancelMixPreview,
+        Command::Mixer(MixerCommand::CancelMixPreview),
         json!({"type": "cancelMixPreview"}),
     );
     shape(
-        Command::ToggleReturnMute { bus: SendBus::B },
+        Command::Mixer(MixerCommand::ToggleReturnMute { bus: SendBus::B }),
         json!({"type": "toggleReturnMute", "bus": "b"}),
     );
     shape(
-        Command::RemoveEffect { insert },
+        Command::Effects(EffectsCommand::RemoveEffect { insert }),
         json!({"type": "removeEffect", "insert": insert_json}),
     );
     shape(
-        Command::SelectInsert {
+        Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(insert),
-        },
+        }),
         json!({"type": "selectInsert", "insert": insert_json}),
     );
     shape(
-        Command::SelectInsert { insert: None },
+        Command::Effects(EffectsCommand::SelectInsert { insert: None }),
         json!({"type": "selectInsert", "insert": null}),
     );
     shape(
-        Command::SelectParam { param: Some(3) },
+        Command::Effects(EffectsCommand::SelectParam { param: Some(3) }),
         json!({"type": "selectParam", "param": 3}),
     );
     shape(
@@ -1128,11 +1128,11 @@ fn command_json_shape() {
             json!({"type": "locate", "tick": 4 * BAR}),
         ),
         (
-            Command::SetTempo { bpm: 96.5 },
+            Command::Timeline(TimelineCommand::SetTempo { bpm: 96.5 }),
             json!({"type": "setTempo", "bpm": 96.5}),
         ),
         (
-            Command::SetMeter { num: 6, den: 8 },
+            Command::Timeline(TimelineCommand::SetMeter { num: 6, den: 8 }),
             json!({"type": "setMeter", "num": 6, "den": 8}),
         ),
         (
@@ -1507,11 +1507,11 @@ fn piano_roll_command_json_shape() {
             json!({"type": "selectTrack", "track": 2, "fromArm": true}),
         ),
         (
-            Command::ToggleMute { track: 2 },
+            Command::Mixer(MixerCommand::ToggleMute { track: 2 }),
             json!({"type": "toggleMute", "track": 2}),
         ),
         (
-            Command::ToggleSolo { track: 2 },
+            Command::Mixer(MixerCommand::ToggleSolo { track: 2 }),
             json!({"type": "toggleSolo", "track": 2}),
         ),
         (
@@ -2324,19 +2324,19 @@ fn added_things_json_shape() {
             json!({"type": "shelfChooseEffect", "effect": null}),
         ),
         (
-            Command::UsePluginFormat {
+            Command::Plugins(PluginsCommand::UsePluginFormat {
                 key: SURGE_VST3.into(),
-            },
+            }),
             json!({"type": "usePluginFormat", "key": SURGE_VST3}),
         ),
         (
-            Command::OpenPluginWindow { slot: None },
+            Command::Plugins(PluginsCommand::OpenPluginWindow { slot: None }),
             json!({"type": "openPluginWindow", "slot": null}),
         ),
         (
-            Command::OpenPluginWindow {
+            Command::Plugins(PluginsCommand::OpenPluginWindow {
                 slot: Some(PluginSlotRef::Instrument { track: 5 }),
-            },
+            }),
             json!({"type": "openPluginWindow", "slot": {"kind": "instrument", "track": 5}}),
         ),
         (Command::AddSf2, json!({"type": "addSf2"})),
@@ -2734,47 +2734,56 @@ fn plugins_json_shape() {
         );
     }
     for (command, json) in [
-        (Command::RescanPlugins, json!({"type": "rescanPlugins"})),
         (
-            Command::RetryStoppedPlugin {
+            Command::Plugins(PluginsCommand::RescanPlugins),
+            json!({"type": "rescanPlugins"}),
+        ),
+        (
+            Command::Plugins(PluginsCommand::RetryStoppedPlugin {
                 path: "/usr/lib/lv2/granfog.lv2".into(),
                 id: Some("urn:granfog:fog".into()),
-            },
+            }),
             json!({"type": "retryStoppedPlugin", "path": "/usr/lib/lv2/granfog.lv2", "id": "urn:granfog:fog"}),
         ),
         (
-            Command::RetryStoppedPlugin {
+            Command::Plugins(PluginsCommand::RetryStoppedPlugin {
                 path: "/home/me/.vst3/OldChorus.vst3".into(),
                 id: None,
-            },
+            }),
             json!({"type": "retryStoppedPlugin", "path": "/home/me/.vst3/OldChorus.vst3", "id": null}),
         ),
-        (Command::AddPluginPlace, json!({"type": "addPluginPlace"})),
         (
-            Command::RemovePluginPlace {
+            Command::Plugins(PluginsCommand::AddPluginPlace),
+            json!({"type": "addPluginPlace"}),
+        ),
+        (
+            Command::Plugins(PluginsCommand::RemovePluginPlace {
                 path: "/opt/surge-xt/lib/vst3".into(),
-            },
+            }),
             json!({"type": "removePluginPlace", "path": "/opt/surge-xt/lib/vst3"}),
         ),
-        (Command::OpenScanStopped, json!({"type": "openScanStopped"})),
         (
-            Command::CloseScanStopped,
+            Command::Plugins(PluginsCommand::OpenScanStopped),
+            json!({"type": "openScanStopped"}),
+        ),
+        (
+            Command::Plugins(PluginsCommand::CloseScanStopped),
             json!({"type": "closeScanStopped"}),
         ),
         (
-            Command::OpenPluginPlaces,
+            Command::Plugins(PluginsCommand::OpenPluginPlaces),
             json!({"type": "openPluginPlaces"}),
         ),
         (
-            Command::TogglePluginPlaces,
+            Command::Plugins(PluginsCommand::TogglePluginPlaces),
             json!({"type": "togglePluginPlaces"}),
         ),
         (
-            Command::ReloadPlugin { slot: instrument },
+            Command::Plugins(PluginsCommand::ReloadPlugin { slot: instrument }),
             json!({"type": "reloadPlugin", "slot": {"kind": "instrument", "track": 5}}),
         ),
         (
-            Command::RemovePlugin { slot: insert },
+            Command::Plugins(PluginsCommand::RemovePlugin { slot: insert }),
             json!({"type": "removePlugin", "slot": insert_json}),
         ),
     ] {
@@ -2796,29 +2805,29 @@ fn windows_and_plugin_params_json_shape() {
         assert_eq!(serde_json::from_value::<Command>(json).unwrap(), command);
     };
     both(
-        Command::SelectInstrument { track: 7 },
+        Command::Effects(EffectsCommand::SelectInstrument { track: 7 }),
         json!({"type": "selectInstrument", "track": 7}),
     );
     both(
-        Command::SetPluginParam {
+        Command::Effects(EffectsCommand::SetPluginParam {
             slot: surge,
             table: 3,
             param: 1024,
             value: 0.5,
             commit: false,
-        },
+        }),
         json!({"type": "setPluginParam", "slot": {"kind": "instrument", "track": 7},
                "table": 3, "param": 1024, "value": 0.5, "commit": false}),
     );
     both(
-        Command::TypeParam {
+        Command::Effects(EffectsCommand::TypeParam {
             param: ParamRef::Builtin {
                 insert,
                 effect: EffectKind::Compressor,
                 param: 1,
             },
             text: "40".into(),
-        },
+        }),
         json!({"type": "typeParam",
                "param": {"kind": "builtin",
                          "insert": {"strip": {"kind": "track", "id": 8}, "slot": 0},
@@ -2826,35 +2835,35 @@ fn windows_and_plugin_params_json_shape() {
                "text": "40"}),
     );
     both(
-        Command::TypeParam {
+        Command::Effects(EffectsCommand::TypeParam {
             param: ParamRef::Plugin {
                 slot: surge,
                 table: 3,
                 param: 1024,
             },
             text: "440 Hz".into(),
-        },
+        }),
         json!({"type": "typeParam",
                "param": {"kind": "plugin", "slot": {"kind": "instrument", "track": 7},
                          "table": 3, "param": 1024},
                "text": "440 Hz"}),
     );
     both(
-        Command::ToggleBypass { insert },
+        Command::Effects(EffectsCommand::ToggleBypass { insert }),
         json!({"type": "toggleBypass",
                "insert": {"strip": {"kind": "track", "id": 8}, "slot": 0}}),
     );
     both(
-        Command::MoveInsert { insert, to: 3 },
+        Command::Effects(EffectsCommand::MoveInsert { insert, to: 3 }),
         json!({"type": "moveInsert",
                "insert": {"strip": {"kind": "track", "id": 8}, "slot": 0}, "to": 3}),
     );
     both(
-        Command::ClosePluginWindow { slot: None },
+        Command::Plugins(PluginsCommand::ClosePluginWindow { slot: None }),
         json!({"type": "closePluginWindow", "slot": null}),
     );
     both(
-        Command::RaisePluginWindows,
+        Command::Plugins(PluginsCommand::RaisePluginWindows),
         json!({"type": "raisePluginWindows"}),
     );
     both(
@@ -3140,101 +3149,104 @@ fn windows_and_plugin_params_json_shape() {
 fn timeline_json_shape() {
     let commands = [
         (
-            Command::SetTimelineOpen { open: true },
+            Command::Timeline(TimelineCommand::SetTimelineOpen { open: true }),
             json!({"type": "setTimelineOpen", "open": true}),
         ),
         (
-            Command::AddTempoPoint {
+            Command::Timeline(TimelineCommand::AddTempoPoint {
                 tick: 4 * BAR,
                 bpm: 104.0,
-            },
+            }),
             json!({"type": "addTempoPoint", "tick": 4 * BAR, "bpm": 104.0}),
         ),
         (
-            Command::MoveTempoPoint {
+            Command::Timeline(TimelineCommand::MoveTempoPoint {
                 tick: 4 * BAR,
                 to_tick: 4 * BAR + Q,
                 bpm: 104.5,
-            },
+            }),
             json!({"type": "moveTempoPoint", "tick": 4 * BAR, "toTick": 4 * BAR + Q,
                    "bpm": 104.5}),
         ),
         (
-            Command::SetTempoRamp { tick: 0, on: true },
+            Command::Timeline(TimelineCommand::SetTempoRamp { tick: 0, on: true }),
             json!({"type": "setTempoRamp", "tick": 0, "on": true}),
         ),
         (
-            Command::AddMeterChange {
+            Command::Timeline(TimelineCommand::AddMeterChange {
                 bar: 8,
                 num: 3,
                 den: 4,
-            },
+            }),
             json!({"type": "addMeterChange", "bar": 8, "num": 3, "den": 4}),
         ),
         (
-            Command::MoveMeterChange { bar: 8, to_bar: 10 },
+            Command::Timeline(TimelineCommand::MoveMeterChange { bar: 8, to_bar: 10 }),
             json!({"type": "moveMeterChange", "bar": 8, "toBar": 10}),
         ),
         (
-            Command::SetMeterChange {
+            Command::Timeline(TimelineCommand::SetMeterChange {
                 bar: 0,
                 num: 6,
                 den: 8,
-            },
+            }),
             json!({"type": "setMeterChange", "bar": 0, "num": 6, "den": 8}),
         ),
         (
-            Command::SelectTimeline {
+            Command::Timeline(TimelineCommand::SelectTimeline {
                 target: Some(TimelineRef::TempoPoint { tick: 4 * BAR }),
-            },
+            }),
             json!({"type": "selectTimeline", "target": {"kind": "tempoPoint", "tick": 4 * BAR}}),
         ),
         (
-            Command::SelectTimeline { target: None },
+            Command::Timeline(TimelineCommand::SelectTimeline { target: None }),
             json!({"type": "selectTimeline", "target": null}),
         ),
         (
-            Command::DeleteTimeline {
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: TimelineRef::MeterChange { bar: 8 },
-            },
+            }),
             json!({"type": "deleteTimeline", "target": {"kind": "meterChange", "bar": 8}}),
         ),
         (
-            Command::AddMarker {
+            Command::Timeline(TimelineCommand::AddMarker {
                 name: "マーカー 4".into(),
                 tick: None,
-            },
+            }),
             json!({"type": "addMarker", "name": "マーカー 4", "tick": null}),
         ),
         (
-            Command::OpenMarkerName { id: 2 },
+            Command::Timeline(TimelineCommand::OpenMarkerName { id: 2 }),
             json!({"type": "openMarkerName", "id": 2}),
         ),
         (
-            Command::RenameMarker {
+            Command::Timeline(TimelineCommand::RenameMarker {
                 id: 2,
                 name: "Aメロ ・ 1 回目".into(),
-            },
+            }),
             json!({"type": "renameMarker", "id": 2, "name": "Aメロ ・ 1 回目"}),
         ),
-        (Command::CloseMarkerName, json!({"type": "closeMarkerName"})),
         (
-            Command::MoveMarker {
+            Command::Timeline(TimelineCommand::CloseMarkerName),
+            json!({"type": "closeMarkerName"}),
+        ),
+        (
+            Command::Timeline(TimelineCommand::MoveMarker {
                 id: 2,
                 tick: 5 * BAR,
-            },
+            }),
             json!({"type": "moveMarker", "id": 2, "tick": 5 * BAR}),
         ),
         (
-            Command::GoToMarker { id: 2 },
+            Command::Timeline(TimelineCommand::GoToMarker { id: 2 }),
             json!({"type": "goToMarker", "id": 2}),
         ),
         (
-            Command::StepMarker { forward: false },
+            Command::Timeline(TimelineCommand::StepMarker { forward: false }),
             json!({"type": "stepMarker", "forward": false}),
         ),
         (
-            Command::LoopFromMarker { id: 2 },
+            Command::Timeline(TimelineCommand::LoopFromMarker { id: 2 }),
             json!({"type": "loopFromMarker", "id": 2}),
         ),
     ];
@@ -3960,82 +3972,82 @@ fn automation_and_history_command_json_shape() {
     let volume = AutoTarget::Volume;
     let cases = [
         (
-            Command::AddLane {
+            Command::Automation(AutomationCommand::AddLane {
                 home: LaneHome::Track { track: 7 },
                 target: AutoTarget::Pan,
-            },
+            }),
             json!({"type": "addLane", "home": {"kind": "track", "track": 7}, "target": {"kind": "pan"}}),
         ),
         (
-            Command::DeleteLane {
+            Command::Automation(AutomationCommand::DeleteLane {
                 home: LaneHome::Track { track: 7 },
                 target: volume,
-            },
+            }),
             json!({"type": "deleteLane", "home": {"kind": "track", "track": 7}, "target": {"kind": "volume"}}),
         ),
         (
-            Command::FoldLane {
+            Command::Automation(AutomationCommand::FoldLane {
                 home: LaneHome::Track { track: 7 },
                 target: volume,
                 folded: true,
-            },
+            }),
             json!({"type": "foldLane", "home": {"kind": "track", "track": 7}, "target": {"kind": "volume"},
                    "folded": true}),
         ),
         (
-            Command::AddAutoPoint {
+            Command::Automation(AutomationCommand::AddAutoPoint {
                 lane: 31,
                 tick: 19 * Q,
                 value: None,
-            },
+            }),
             json!({"type": "addAutoPoint", "lane": 31, "tick": 19 * Q, "value": null}),
         ),
         (
-            Command::AddAutoPoint {
+            Command::Automation(AutomationCommand::AddAutoPoint {
                 lane: 31,
                 tick: 19 * Q,
                 value: Some(0.5),
-            },
+            }),
             json!({"type": "addAutoPoint", "lane": 31, "tick": 19 * Q, "value": 0.5}),
         ),
         (
-            Command::MoveAutoPoints {
+            Command::Automation(AutomationCommand::MoveAutoPoints {
                 lane: 31,
                 points: vec![1, 2, 3],
                 d_tick: -(Q as i64),
                 d_value: 0.25,
-            },
+            }),
             json!({"type": "moveAutoPoints", "lane": 31, "points": [1, 2, 3], "dTick": -(Q as i64),
                    "dValue": 0.25}),
         ),
         (
-            Command::DeleteAutoPoints {
+            Command::Automation(AutomationCommand::DeleteAutoPoints {
                 lane: 31,
                 points: vec![2],
-            },
+            }),
             json!({"type": "deleteAutoPoints", "lane": 31, "points": [2]}),
         ),
         (
-            Command::SelectAutoPoints {
+            Command::Automation(AutomationCommand::SelectAutoPoints {
                 lane: 31,
                 points: vec![],
-            },
+            }),
             json!({"type": "selectAutoPoints", "lane": 31, "points": []}),
         ),
         (
-            Command::SetLaneWrite {
+            Command::Automation(AutomationCommand::SetLaneWrite {
                 home: LaneHome::Track { track: 7 },
                 target: volume,
                 on: true,
-            },
+            }),
             json!({"type": "setLaneWrite", "home": {"kind": "track", "track": 7}, "target": {"kind": "volume"},
                    "on": true}),
         ),
         (
-            Command::RestoreLane {
+            Command::Automation(AutomationCommand::RestoreLane {
                 home: LaneHome::Track { track: 7 },
                 target: AutoTarget::Send { bus: SendBus::A },
-            },
+            }),
             json!({"type": "restoreLane", "home": {"kind": "track", "track": 7},
                    "target": {"kind": "send", "bus": "a"}}),
         ),
@@ -4055,11 +4067,11 @@ fn automation_and_history_command_json_shape() {
     assert_eq!(
         serde_json::from_value::<Command>(json!({"type": "addAutoPoint", "lane": 31, "tick": 0}))
             .unwrap(),
-        Command::AddAutoPoint {
+        Command::Automation(AutomationCommand::AddAutoPoint {
             lane: 31,
             tick: 0,
             value: None
-        }
+        })
     );
 }
 

@@ -8,6 +8,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     Command, GuideChoice, RetakeLate, RetakeOff, RetakeState, RetakeView, SingGuideView,
+    TimelineCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -287,19 +288,19 @@ fn a_song_without_lyrics_or_a_track_that_sings_none_says_so() {
     {
         cmd(
             &mut m,
-            Command::DeleteTimeline {
+            Command::Timeline(TimelineCommand::DeleteTimeline {
                 target: meloet_protocol::TimelineRef::Lyric { id },
-            },
+            }),
         );
     }
     cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
     assert_eq!(listed(&m).state, RetakeState::NoLyrics);
     cmd(
         &mut m,
-        Command::AddLyric {
+        Command::Timeline(TimelineCommand::AddLyric {
             tick: 20 * BAR,
             text: "あとで".into(),
-        },
+        }),
     );
     assert_eq!(listed(&m).state, RetakeState::NothingSung);
 }

@@ -9,11 +9,11 @@ import type { WritingLane } from "./WritingLane";
  */
 export type AutomationView = { 
 /**
- * The folded lanes (`Command::FoldLane`).
+ * The folded lanes (`AutomationCommand::FoldLane`).
  */
 folded: Array<LaneRef>, 
 /**
- * The lanes whose 「● 書く」 is on (`Command::SetLaneWrite`). Stopping takes every
+ * The lanes whose 「● 書く」 is on (`AutomationCommand::SetLaneWrite`). Stopping takes every
  * lane out, and so does a lane coming to rest.
  */
 armed: Array<LaneRef>, 

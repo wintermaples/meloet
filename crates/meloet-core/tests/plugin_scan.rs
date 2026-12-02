@@ -100,7 +100,9 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
     // The child that hangs is there until its time is up: it runs at the lowest priority.
     let nice = wait_for(PATIENCE, || {
         let hang = root.join("lv2/hang.lv2");
-        hosts_running(&hang).first().and_then(|&pid| nice_of(pid))
+        // A new child is seen for a moment before it has lowered itself.
+        let nice = hosts_running(&hang).first().and_then(|&pid| nice_of(pid));
+        nice.filter(|&n| n == 19)
     });
     assert_eq!(nice, Some(19));
     let done = state_when(&core, "the scan ends", |s| {

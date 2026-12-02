@@ -6,8 +6,8 @@ use crate::play::tests::{report, started};
 use crate::play::{Heard, RecordReport};
 use crate::state::Input;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// A model with a stream open at 48 kHz, at 120 a minute.

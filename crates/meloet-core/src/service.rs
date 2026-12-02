@@ -861,14 +861,15 @@ impl Core {
 
     /// Applies an intent and waits until it is done. Returns the rev after it (unchanged when
     /// nothing changed).
-    pub fn send(&self, command: Command) -> u64 {
-        self.input(Input::Command(command))
+    pub fn send(&self, command: impl Into<Command>) -> u64 {
+        self.input(Input::Command(command.into()))
     }
 
     /// Applies an intent without waiting: for what must not keep the screen waiting, as the
     /// keys of the PC keyboard. Intents posted and sent are taken in the order they come.
-    pub fn post(&self, command: Command) {
-        let _ = self.tx.send(Msg::Input(Input::Command(command), None));
+    pub fn post(&self, command: impl Into<Command>) {
+        let input = Input::Command(command.into());
+        let _ = self.tx.send(Msg::Input(input, None));
     }
 
     /// What the screen the window is on can give to the inside of the window, in logical px.

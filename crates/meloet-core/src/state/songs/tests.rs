@@ -81,7 +81,7 @@ impl World {
         rest
     }
 
-    fn cmd(&mut self, m: &mut Model, command: Command) -> Vec<Effect> {
+    fn cmd(&mut self, m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
         let effects = cmd(m, command);
         self.run(m, effects)
     }

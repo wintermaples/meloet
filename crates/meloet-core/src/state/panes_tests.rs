@@ -6,8 +6,8 @@ use meloet_protocol::BandSize;
 use super::*;
 use crate::layout::PaneSizes;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn sizes(sizes: &[(Band, Option<f32>)]) -> Command {

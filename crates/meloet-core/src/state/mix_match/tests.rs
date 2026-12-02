@@ -9,8 +9,8 @@ use crate::exporting::{ExportAsk, ExportJob, ExportNews};
 use crate::play::tests::{open_song, ready};
 use crate::state::{Effect, Input, Model};
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn jobs(effects: &[Effect]) -> Vec<ExportJob> {

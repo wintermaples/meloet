@@ -5,8 +5,8 @@ use meloet_devices::Endpoint;
 use meloet_engine::{ProbeVerdict, judge_probes};
 use meloet_model::TrackId;
 use meloet_protocol::{
-    Command, InputsView, LATENCY_CLICKS, LatencyDialogView, LatencyFailure, LatencyMeasure,
-    LatencySource, LatencyView, StatusMessage,
+    InputsView, LATENCY_CLICKS, LatencyDialogView, LatencyFailure, LatencyMeasure, LatencySource,
+    LatencyView, RecordFormat, StatusMessage,
 };
 
 use super::{Effect, Model, endpoint_view};
@@ -318,144 +318,148 @@ impl Model {
         effects.push(Effect::LatencyListen(false));
     }
 
-    /// The commands of protocol 23 about vocal tracks, the input and the latency. Returns
-    /// the command back when it is not one of them.
-    pub(super) fn vocal_command(
-        &mut self,
-        command: Command,
-        effects: &mut Vec<Effect>,
-    ) -> Option<Command> {
-        let busy = self.play.busy();
-        match command {
-            Command::AddVocalTrack => {
-                let has_input = self.has_input();
-                self.notice = self.play.add_vocal_track(has_input, effects);
-            }
-            Command::SetVocalInput { track, input } => {
-                self.play
-                    .set_vocal_input(track, super::model_vocal_input(input), effects);
-            }
-            Command::ToggleVocalArm { track } => {
-                let has_input = self.has_input();
-                self.notice = self.play.toggle_vocal_arm(track, has_input);
-            }
-            Command::ToggleKeysArm { track } => self.notice = self.play.toggle_keys_arm(track),
-            Command::SetKeysFrom { track, keyboard } => self.play.set_keys_from(track, keyboard),
-            Command::SetMonitorEffects {
-                track,
-                effects,
-                commit,
-            } => self.play.set_monitor_effects(track, effects, commit),
-            Command::ToggleMonitor { track } => {
-                if self.play.toggle_monitor(track) == Some(true) && !self.monitor_said {
-                    self.monitor_said = true;
-                    self.notice = Some(StatusMessage::MonitorFirstOn {
-                        latency_ms: self.monitor_latency_ms(),
-                    });
-                }
-            }
-            Command::SettingsSelectInput { input } => {
-                let known = (input.as_ref())
-                    .is_none_or(|id| self.inputs().any(|e| &e.id == id && e.unusable().is_none()));
-                if !busy && known && self.sound.input != input {
-                    self.sound.input = input;
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::SettingsSetBuffer { frames } => {
-                if !busy && BUFFER_CHOICES.contains(&frames) && self.sound.buffer != frames {
-                    self.sound.buffer = frames;
-                    self.reopen_output(effects);
-                }
-            }
-            Command::SettingsSetSampleRate { hz } => {
-                if !busy && SAMPLE_RATE_CHOICES.contains(&hz) && self.sound.sample_rate != hz {
-                    self.sound.sample_rate = hz;
-                    self.reopen_output(effects);
-                }
-            }
-            Command::SettingsSetRecordFormat { format } => {
-                if !busy && self.sound.record_format != format {
-                    self.sound.record_format = format;
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::SettingsSetManualLatency { ms } => {
-                let us = ms
-                    .filter(|ms| !ms.is_nan())
-                    .map(|ms| (ms.clamp(0.0, 500.0) * 1_000.0).round() as u32)
-                    .map(|us| us.min(MANUAL_LATENCY_MAX_US));
-                if !busy && self.sound.manual_latency_us != us {
-                    self.sound.manual_latency_us = us;
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::OpenLatencyMeasure => {
-                if !self.play.is_moving() && self.latency.is_none() {
-                    self.latency = Some(LatencyDialog::default());
-                }
-            }
-            Command::StartLatencyMeasure => {
-                let ready = self.open_input().is_some();
-                let moving = self.play.is_moving();
-                if let Some(dialog) = self.latency.as_mut().filter(|d| !d.measuring && !moving) {
-                    dialog.answers.clear();
-                    if ready {
-                        dialog.measuring = true;
-                        dialog.measure = None;
-                        effects.push(Effect::LatencyListen(true));
-                        effects.push(Effect::LatencyClick);
-                    } else {
-                        dialog.measure = Some(Measured::Failed(LatencyFailure::NoInput));
-                    }
-                }
-            }
-            Command::StopLatencyMeasure => {
-                if let Some(dialog) = self.latency.as_mut().filter(|d| d.measuring) {
-                    dialog.measuring = false;
-                    dialog.measure = None;
-                    dialog.answers.clear();
-                    effects.push(Effect::LatencyListen(false));
-                }
-            }
-            Command::UseMeasuredLatency => {
-                let done = (self.latency.as_ref()).and_then(|d| match (d.measuring, d.measure) {
-                    (false, Some(Measured::Done { x_us })) => Some(x_us),
-                    _ => None,
-                });
-                let key = (self.chosen.clone())
-                    .zip(self.chosen_input().map(|e| e.id.clone()))
-                    .zip(self.open.as_ref().map(|o| o.sample_rate));
-                if let (Some(x_us), Some(((output, input), sample_rate))) = (done, key) {
-                    self.sound.keep_measured(MeasuredLatency {
-                        output,
-                        input,
-                        sample_rate,
-                        x_us: x_us.round() as i32,
-                        at_ms: meloet_songfile::recovery::now_ms(),
-                    });
-                    effects.push(Effect::SaveSettings(self.settings()));
-                    self.latency = None;
-                }
-            }
-            Command::CloseLatencyMeasure => {
-                if self.latency.take().is_some_and(|d| d.measuring) {
-                    effects.push(Effect::LatencyListen(false));
-                }
-            }
-            Command::ToggleBand {
-                band: meloet_protocol::Band::PianoRoll,
-            } if self.play.selected_vocal().is_some()
-                && !self
-                    .bands
-                    .bottom_is_open(crate::layout::BottomBand::PianoRoll) =>
-            {
-                self.play.show_selected_vocal();
-                self.toggle_band(meloet_protocol::Band::PianoRoll);
-            }
-            other => return Some(other),
+    /// `Command::ToggleMonitor`: the first time a monitor is turned on, the status line says
+    /// how late the voice comes back.
+    pub(super) fn toggle_monitor(&mut self, track: u32) {
+        if self.play.toggle_monitor(track) == Some(true) && !self.monitor_said {
+            self.monitor_said = true;
+            self.notice = Some(StatusMessage::MonitorFirstOn {
+                latency_ms: self.monitor_latency_ms(),
+            });
         }
-        None
+    }
+
+    /// `Command::SettingsSelectInput`.
+    pub(super) fn settings_select_input(
+        &mut self,
+        input: Option<String>,
+        effects: &mut Vec<Effect>,
+    ) {
+        let busy = self.play.busy();
+        let known = (input.as_ref())
+            .is_none_or(|id| self.inputs().any(|e| &e.id == id && e.unusable().is_none()));
+        if !busy && known && self.sound.input != input {
+            self.sound.input = input;
+            effects.push(Effect::SaveSettings(self.settings()));
+        }
+    }
+
+    /// `Command::SettingsSetBuffer`.
+    pub(super) fn settings_set_buffer(&mut self, frames: u32, effects: &mut Vec<Effect>) {
+        let busy = self.play.busy();
+        if !busy && BUFFER_CHOICES.contains(&frames) && self.sound.buffer != frames {
+            self.sound.buffer = frames;
+            self.reopen_output(effects);
+        }
+    }
+
+    /// `Command::SettingsSetSampleRate`.
+    pub(super) fn settings_set_sample_rate(&mut self, hz: u32, effects: &mut Vec<Effect>) {
+        let busy = self.play.busy();
+        if !busy && SAMPLE_RATE_CHOICES.contains(&hz) && self.sound.sample_rate != hz {
+            self.sound.sample_rate = hz;
+            self.reopen_output(effects);
+        }
+    }
+
+    /// `Command::SettingsSetRecordFormat`.
+    pub(super) fn settings_set_record_format(
+        &mut self,
+        format: RecordFormat,
+        effects: &mut Vec<Effect>,
+    ) {
+        let busy = self.play.busy();
+        if !busy && self.sound.record_format != format {
+            self.sound.record_format = format;
+            effects.push(Effect::SaveSettings(self.settings()));
+        }
+    }
+
+    /// `Command::SettingsSetManualLatency`.
+    pub(super) fn settings_set_manual_latency(
+        &mut self,
+        ms: Option<f32>,
+        effects: &mut Vec<Effect>,
+    ) {
+        let busy = self.play.busy();
+        let us = ms
+            .filter(|ms| !ms.is_nan())
+            .map(|ms| (ms.clamp(0.0, 500.0) * 1_000.0).round() as u32)
+            .map(|us| us.min(MANUAL_LATENCY_MAX_US));
+        if !busy && self.sound.manual_latency_us != us {
+            self.sound.manual_latency_us = us;
+            effects.push(Effect::SaveSettings(self.settings()));
+        }
+    }
+
+    /// `Command::OpenLatencyMeasure`.
+    pub(super) fn open_latency_measure(&mut self) {
+        if !self.play.is_moving() && self.latency.is_none() {
+            self.latency = Some(LatencyDialog::default());
+        }
+    }
+
+    /// `Command::StartLatencyMeasure`.
+    pub(super) fn start_latency_measure(&mut self, effects: &mut Vec<Effect>) {
+        let ready = self.open_input().is_some();
+        let moving = self.play.is_moving();
+        if let Some(dialog) = self.latency.as_mut().filter(|d| !d.measuring && !moving) {
+            dialog.answers.clear();
+            if ready {
+                dialog.measuring = true;
+                dialog.measure = None;
+                effects.push(Effect::LatencyListen(true));
+                effects.push(Effect::LatencyClick);
+            } else {
+                dialog.measure = Some(Measured::Failed(LatencyFailure::NoInput));
+            }
+        }
+    }
+
+    /// `Command::StopLatencyMeasure`.
+    pub(super) fn stop_latency_measure(&mut self, effects: &mut Vec<Effect>) {
+        if let Some(dialog) = self.latency.as_mut().filter(|d| d.measuring) {
+            dialog.measuring = false;
+            dialog.measure = None;
+            dialog.answers.clear();
+            effects.push(Effect::LatencyListen(false));
+        }
+    }
+
+    /// `Command::UseMeasuredLatency`.
+    pub(super) fn use_measured_latency(&mut self, effects: &mut Vec<Effect>) {
+        let done = (self.latency.as_ref()).and_then(|d| match (d.measuring, d.measure) {
+            (false, Some(Measured::Done { x_us })) => Some(x_us),
+            _ => None,
+        });
+        let key = (self.chosen.clone())
+            .zip(self.chosen_input().map(|e| e.id.clone()))
+            .zip(self.open.as_ref().map(|o| o.sample_rate));
+        if let (Some(x_us), Some(((output, input), sample_rate))) = (done, key) {
+            self.sound.keep_measured(MeasuredLatency {
+                output,
+                input,
+                sample_rate,
+                x_us: x_us.round() as i32,
+                at_ms: meloet_songfile::recovery::now_ms(),
+            });
+            effects.push(Effect::SaveSettings(self.settings()));
+            self.latency = None;
+        }
+    }
+
+    /// `Command::CloseLatencyMeasure`.
+    pub(super) fn close_latency_measure(&mut self, effects: &mut Vec<Effect>) {
+        if self.latency.take().is_some_and(|d| d.measuring) {
+            effects.push(Effect::LatencyListen(false));
+        }
+    }
+
+    /// `Command::ToggleBand` of the piano roll while a vocal track is selected and the piano
+    /// roll is closed: it opens on one of that track's clips.
+    pub(super) fn opens_on_vocal(&self) -> bool {
+        self.play.selected_vocal().is_some()
+            && !(self.bands).bottom_is_open(crate::layout::BottomBand::PianoRoll)
     }
 
     /// The buffer or the rate asked for changed: the stream is opened anew with them.

@@ -34,8 +34,8 @@ fn go(m: &mut Model, engine: &mut FakeEngine, input: Input) -> Vec<Effect> {
     effects
 }
 
-fn command(m: &mut Model, engine: &mut FakeEngine, command: Command) -> Vec<Effect> {
-    go(m, engine, Input::Command(command))
+fn command(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) -> Vec<Effect> {
+    go(m, engine, Input::Command(command.into()))
 }
 
 fn select(instrument: InstrumentKind) -> Command {

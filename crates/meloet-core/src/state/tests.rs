@@ -91,8 +91,8 @@ fn remembering(output: &str) -> Model {
     })
 }
 
-fn cmd(model: &mut Model, command: Command) -> Vec<Effect> {
-    model.handle(Input::Command(command))
+fn cmd(model: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    model.handle(Input::Command(command.into()))
 }
 
 fn open(node: &str) -> Effect {

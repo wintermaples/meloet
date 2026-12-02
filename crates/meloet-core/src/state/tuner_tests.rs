@@ -26,8 +26,8 @@ fn endpoint(id: &str, node: &str, channels: u8) -> Endpoint {
     }
 }
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 /// The output open, a stereo microphone, and a vocal track (selected, ●) with its input open.

@@ -251,8 +251,8 @@ impl Rig {
         effects
     }
 
-    pub fn cmd(&mut self, command: Command) -> Vec<Effect> {
-        self.go(Input::Command(command))
+    pub fn cmd(&mut self, command: impl Into<Command>) -> Vec<Effect> {
+        self.go(Input::Command(command.into()))
     }
 
     pub fn said(&mut self, ticket: u64, said: PluginSaid) -> Vec<Effect> {

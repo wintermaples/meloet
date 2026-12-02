@@ -242,8 +242,7 @@ pub fn note_path(shown: &Path, several: bool, language: Language) -> PathBuf {
 pub fn write_note(path: &Path, text: &str) -> std::io::Result<()> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let temporary = path.with_file_name(format!(".{name}.tmp"));
-    std::fs::write(&temporary, text)?;
-    std::fs::rename(&temporary, path)
+    meloet_os::fs::write_whole_via(path, &temporary, text.as_bytes())
 }
 
 #[cfg(test)]

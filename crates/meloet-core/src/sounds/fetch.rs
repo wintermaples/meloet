@@ -212,19 +212,9 @@ impl Disk {
     }
 }
 
-/// `$XDG_DATA_HOME/meloet/sounds` when that is an absolute path, else
-/// `~/.local/share/meloet/sounds` (the base directory specification ignores a relative one).
-pub fn data_root(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
-    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let data = set("XDG_DATA_HOME").filter(|p| p.is_absolute());
-    let data = data.or_else(|| {
-        Some(
-            set("HOME")
-                .filter(|h| h.is_absolute())?
-                .join(".local/share"),
-        )
-    });
-    Some(data?.join("meloet").join("sounds"))
+/// `sounds` in meloet's data folder.
+pub fn data_root() -> Option<PathBuf> {
+    Some(meloet_os::dirs::data_dir()?.join("sounds"))
 }
 
 /// The place shown to the person: the home folder as `~`.
@@ -478,13 +468,12 @@ impl Worker {
         self.stopped.load(Relaxed) >= round
     }
 
-    fn free_bytes(&self) -> io::Result<u64> {
+    fn free_bytes(&self) -> Option<u64> {
         #[cfg(test)]
         if let Some(free) = self.options.hooks.free {
-            return Ok(free);
+            return Some(free);
         }
-        let s = rustix::fs::statvfs(&self.options.disk.root)?;
-        Ok(s.f_bavail.saturating_mul(s.f_frsize))
+        meloet_os::fs::free_bytes(&self.options.disk.root)
     }
 
     fn disk_full(&self, meter: &Meter) -> PackFailure {
@@ -511,7 +500,7 @@ impl Worker {
         let parts: Vec<Part> = disk.to_fetch(&self.catalog).into_iter().cloned().collect();
         meter.largest = parts.iter().map(|p| p.bytes).max().unwrap_or(0);
         match self.free_bytes() {
-            Ok(free) if free < meter.needed() => {
+            Some(free) if free < meter.needed() => {
                 let failure = PackFailure::DiskFull {
                     needed_bytes: meter.needed(),
                     free_bytes: free,
@@ -866,11 +855,5 @@ pub fn start_catalog(root: &Path, built_in: &str, trust: &Trust) -> Option<Catal
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let temporary = path.with_extension("tmp");
-    let mut file = File::create(&temporary)?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&temporary, path)?;
-    path.parent().map_or(Ok(()), crate::songfile::sync_dir)
+    meloet_os::fs::write_whole_via(path, &path.with_extension("tmp"), bytes)
 }

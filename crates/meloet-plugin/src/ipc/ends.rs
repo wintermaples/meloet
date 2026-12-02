@@ -4,8 +4,11 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering::{Acquire, Relaxed, SeqCst};
 
+use meloet_os::clock::monotonic_ns;
+use meloet_os::futex;
+
 use super::ring::{Place, Reader, Writer};
-use super::{FromPlugin, Mapping, RawEvent, ToPlugin, Transport, futex};
+use super::{FromPlugin, Mapping, RawEvent, ToPlugin, Transport};
 
 fn to_plugin_place(map: &Mapping, base: usize) -> Place<'_> {
     let words = map.slot_words(base);
@@ -187,7 +190,7 @@ impl EngineEnd {
     fn signs(&self) -> (Option<u32>, u32) {
         let words = self.map.slot_words(self.base);
         let held = (words.taken.load(Acquire) == self.seq).then(|| {
-            let now_ms = (futex::monotonic_ns() / 1_000_000) as u32;
+            let now_ms = (monotonic_ns() / 1_000_000) as u32;
             // A time from the future is a host that writes nonsense: held for no time.
             let held = now_ms.wrapping_sub(words.taken_ms.load(Acquire));
             if held > u32::MAX / 2 { 0 } else { held }
@@ -235,7 +238,7 @@ impl EngineEnd {
         let dead = match held {
             Some(held_ms) => held_ms >= HANG_MS,
             None => {
-                let now_ms = (futex::monotonic_ns() / 1_000_000) as u32;
+                let now_ms = (monotonic_ns() / 1_000_000) as u32;
                 progress == self.seen_progress && !self.map.inside_a_plugin(now_ms, HANG_MS)
             }
         };
@@ -299,7 +302,7 @@ impl EngineEnd {
         }
     }
 
-    /// Sleeps until the block is answered or `deadline_ns` ([`futex::monotonic_ns`]). True
+    /// Sleeps until the block is answered or `deadline_ns` ([`monotonic_ns`]). True
     /// when the output is there to read.
     pub fn wait(&mut self, deadline_ns: u64) -> bool {
         if self.stopped() || !self.pending {
@@ -331,9 +334,9 @@ impl EngineEnd {
         }
         let words = self.map.slot_words(self.base);
         let seq = self.seq;
-        let mut still = (self.signs().1, futex::monotonic_ns());
+        let mut still = (self.signs().1, monotonic_ns());
         loop {
-            let now = futex::monotonic_ns();
+            let now = monotonic_ns();
             let look = now + u64::from(LOOK_MS) * 1_000_000;
             if futex::wait_until(&words.done, &words.engine_waiting, look, |done| done == seq) {
                 self.pending = false;
@@ -449,7 +452,7 @@ impl PluginEnd {
         self.current = request;
         words
             .taken_ms
-            .store((futex::monotonic_ns() / 1_000_000) as u32, SeqCst);
+            .store((monotonic_ns() / 1_000_000) as u32, SeqCst);
         words.taken.store(request, SeqCst);
         self.map.header().progress.fetch_add(1, SeqCst);
         let max = self.map.geometry().max_frames;
@@ -564,7 +567,7 @@ mod tests {
     const SOON: u64 = 2_000_000_000;
 
     fn deadline() -> u64 {
-        futex::monotonic_ns() + SOON
+        monotonic_ns() + SOON
     }
 
     /// A plugin's end on another thread: doubles the input, echoes each note as a parameter.
@@ -680,16 +683,16 @@ mod tests {
         // Nobody is at the plugin's end.
         assert!(engine.begin(64));
         engine.submit();
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!engine.wait(began + 5_000_000));
-        assert!(futex::monotonic_ns() - began >= 5_000_000);
+        assert!(monotonic_ns() - began >= 5_000_000);
         assert!(!engine.stopped());
         // The next block cannot ask anything yet, and waits for the missing answer once more.
         assert!(!engine.begin(64));
         assert!(engine.overdue() && !engine.stopped());
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!engine.await_overdue(began + 5_000_000));
-        assert!(futex::monotonic_ns() - began >= 5_000_000);
+        assert!(monotonic_ns() - began >= 5_000_000);
         assert!(engine.stopped() && !engine.overdue());
         // Every slot of the mapping stops with it, without a wait of its own.
         let mut other = EngineEnd::new(map.clone(), 1).unwrap();
@@ -698,9 +701,9 @@ mod tests {
         let request = map.slot_words(engine.base).request.load(SeqCst);
         engine.submit();
         assert_eq!(map.slot_words(engine.base).request.load(SeqCst), request);
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!engine.wait(began + SOON));
-        assert!(futex::monotonic_ns() - began < SOON / 2);
+        assert!(monotonic_ns() - began < SOON / 2);
         assert!(!engine.begin(64));
     }
 
@@ -711,7 +714,7 @@ mod tests {
         let mut other = EngineEnd::new(map.clone(), 1).unwrap();
         let mut plugin = PluginEnd::new(map.clone(), 0).unwrap();
         let mut busy = PluginEnd::new(map.clone(), 1).unwrap();
-        let soon = || futex::monotonic_ns() + 3_000_000;
+        let soon = || monotonic_ns() + 3_000_000;
         assert!(waiting.begin(8));
         waiting.submit();
         assert!(!waiting.wait(soon()));
@@ -721,7 +724,7 @@ mod tests {
             other.submit();
             assert!(busy.take_request().is_some());
             busy.finish();
-            assert!(other.wait(futex::monotonic_ns() + SOON));
+            assert!(other.wait(monotonic_ns() + SOON));
             assert!(!waiting.begin(8));
             assert!(!waiting.await_overdue(soon()));
             assert!(waiting.overdue() && !waiting.stopped());
@@ -733,20 +736,20 @@ mod tests {
         assert!(!waiting.await_overdue(soon()));
         assert!(!waiting.stopped());
         plugin.finish();
-        assert!(waiting.await_overdue(futex::monotonic_ns() + SOON));
+        assert!(waiting.await_overdue(monotonic_ns() + SOON));
         assert!(waiting.begin(8));
         // A request a thread holds for many blocks is a plugin with slow work in its block
         // (reading a patch): late, not stopped. Blocks of 20 ms here: held for 20 ms at the
         // first time limit, for 40 at the second. The blocks after that do not sleep for it.
         waiting.submit();
         assert!(plugin.take_request().is_some());
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!waiting.wait(began + 20_000_000));
         assert!(!waiting.await_overdue(began + 40_000_000));
         assert!(!waiting.stopped());
-        let asked = futex::monotonic_ns();
+        let asked = monotonic_ns();
         assert!(!waiting.await_overdue(began + 60_000_000));
-        assert!(futex::monotonic_ns() - asked < 5_000_000);
+        assert!(monotonic_ns() - asked < 5_000_000);
         assert!(waiting.overdue() && !waiting.stopped() && !waiting.begin(8));
         plugin.finish();
         assert!(waiting.await_overdue(began + 80_000_000));
@@ -754,7 +757,7 @@ mod tests {
         // Held for longer than any plugin may take for a block: a plugin that hangs.
         waiting.submit();
         assert!(plugin.take_request().is_some());
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!waiting.wait(began + 20_000_000));
         assert!(!waiting.await_overdue(began + 40_000_000));
         assert!(!waiting.stopped());
@@ -774,13 +777,13 @@ mod tests {
         assert!(engine.begin(32));
         engine.submit();
         assert!(plugin.take_request().is_some());
-        let missed = futex::monotonic_ns() + block;
+        let missed = monotonic_ns() + block;
         assert!(!engine.wait(missed));
         // Held for a millisecond at most: less than a block and a half.
         let taken = &map.slot_words(engine.base).taken_ms;
-        taken.store((futex::monotonic_ns() / 1_000_000) as u32, SeqCst);
+        taken.store((monotonic_ns() / 1_000_000) as u32, SeqCst);
         assert!(!engine.await_overdue(missed + block));
-        assert!(futex::monotonic_ns() >= missed + block);
+        assert!(monotonic_ns() >= missed + block);
         assert!(!engine.stopped());
     }
 
@@ -790,7 +793,7 @@ mod tests {
         let mut waiting = EngineEnd::new(map.clone(), 0).unwrap();
         let mut other = EngineEnd::new(map.clone(), 1).unwrap();
         let mut busy = PluginEnd::new(map.clone(), 1).unwrap();
-        let soon = || futex::monotonic_ns() + 3_000_000;
+        let soon = || monotonic_ns() + 3_000_000;
         // Every thread of the host is inside the other slot's plugin: nothing is taken or
         // answered for many blocks, and this slot's request waits its turn.
         assert!(other.begin(8));
@@ -836,9 +839,9 @@ mod tests {
             assert!(engine.begin(8));
             engine.write_input(0, &[round as f32; 8]);
             engine.submit();
-            let began = futex::monotonic_ns();
+            let began = monotonic_ns();
             assert!(engine.wait_through());
-            assert!(futex::monotonic_ns() - began >= 290_000_000);
+            assert!(monotonic_ns() - began >= 290_000_000);
             let mut out = [0.0f32; 8];
             engine.read_output(0, &mut out);
             assert_eq!(out, [round as f32 * 2.0; 8]);
@@ -859,9 +862,9 @@ mod tests {
         // As if the thread had held the request for all of `HANG_MS` but 0.2 s.
         let taken = &map.slot_words(engine.base).taken_ms;
         taken.store(taken.load(SeqCst).wrapping_sub(HANG_MS - 200), SeqCst);
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!engine.wait_through());
-        let waited_ms = (futex::monotonic_ns() - began) / 1_000_000;
+        let waited_ms = (monotonic_ns() - began) / 1_000_000;
         assert!((190..1_000).contains(&waited_ms), "{waited_ms} ms");
         assert!(engine.stopped() && other.stopped());
         assert!(!engine.begin(8) && !engine.wait_through());
@@ -879,9 +882,9 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
             marker.mark_stopped();
         });
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!engine.wait_through());
-        assert!(futex::monotonic_ns() - began < 1_000_000_000);
+        assert!(monotonic_ns() - began < 1_000_000_000);
         assert!(engine.stopped());
         mark.join().unwrap();
 
@@ -890,9 +893,9 @@ mod tests {
         let mut engine = EngineEnd::new(map, 0).unwrap();
         assert!(engine.begin(8));
         engine.submit();
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         assert!(!engine.wait_through());
-        let waited_ms = (futex::monotonic_ns() - began) / 1_000_000;
+        let waited_ms = (monotonic_ns() - began) / 1_000_000;
         assert!(waited_ms >= u64::from(HANG_MS) && waited_ms < u64::from(HANG_MS) + 1_000);
         assert!(engine.stopped());
     }
@@ -905,7 +908,7 @@ mod tests {
         assert!(engine.begin(8));
         engine.write_input(0, &[1.0; 8]);
         engine.submit();
-        assert!(!engine.wait(futex::monotonic_ns() + 1_000_000));
+        assert!(!engine.wait(monotonic_ns() + 1_000_000));
         // The answer comes after the block's deadline, before the next block.
         assert_eq!(
             plugin.take_request(),
@@ -1039,9 +1042,9 @@ mod tests {
         let map = Arc::new(Mapping::create(geometry()).unwrap());
         let bell = Bell::new(map.clone());
         let seen = bell.count();
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         bell.wait(seen, 10_000_000);
-        assert!(futex::monotonic_ns() - began >= 10_000_000);
+        assert!(monotonic_ns() - began >= 10_000_000);
 
         let theirs = map.clone();
         let ringer = std::thread::spawn(move || {
@@ -1050,9 +1053,9 @@ mod tests {
             }
             Bell::new(theirs).ring();
         });
-        let began = futex::monotonic_ns();
+        let began = monotonic_ns();
         bell.wait(seen, 10 * SOON);
-        assert!(futex::monotonic_ns() - began < SOON);
+        assert!(monotonic_ns() - began < SOON);
         assert_ne!(bell.count(), seen);
         ringer.join().unwrap();
     }

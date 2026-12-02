@@ -10,7 +10,6 @@
 //! plugin kept as it starts. Only the state is kept: the settings of a plugin instrument's
 //! output sets belong to its track.
 
-use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -279,13 +278,7 @@ pub fn save(dir: &Path, favorites: &PluginFavorites) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_value(favorites)?).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, dir.join(FILE_NAME))?;
-    crate::songfile::sync_dir(dir)
+    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 /// The file's content, `version` among it.

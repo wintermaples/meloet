@@ -172,7 +172,7 @@ impl PackStarted {
             instruments: catalog.instruments().collect(),
             outlook: disk.outlook(&catalog),
             pack_bytes: catalog.bytes(),
-            place: sounds::fetch::shown(&options.root, dirs::home_dir().as_deref()),
+            place: sounds::fetch::shown(&options.root, meloet_os::dirs::home_dir().as_deref()),
         };
         let found = disk.instruments(&catalog);
         let mut fetch = sounds::fetch::Options::new(disk, state_dir);
@@ -280,7 +280,7 @@ impl CoreOptions {
             updates: crate::updates::Options::from_env(settings::config_dir()),
             plugins: PluginOptions::from_env(),
             sf2_dir: sf2store::dir(),
-            cache_dir: dirs::cache_dir().map(|d| d.join("meloet")),
+            cache_dir: meloet_os::dirs::cache_dir(),
             pc_language: crate::language::of_pc(),
         }
     }
@@ -617,8 +617,8 @@ impl Core {
             .with_sfz(sf2.sfz_files().to_vec())
             .with_cache_dir(options.cache_dir.clone())
             .with_export_dirs(crate::export::ExportDirs {
-                home: dirs::home_dir(),
-                usual: dirs::audio_dir(),
+                home: meloet_os::dirs::home_dir(),
+                usual: meloet_os::dirs::music_dir(),
             })
             .with_song_places(
                 options.songs_dir.clone(),
@@ -3834,7 +3834,7 @@ impl Worker {
                         }
                     }
                     Effect::PickPluginPlace => {
-                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let folder = meloet_os::dirs::home_dir().filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickPluginPlace { folder }) {
                             inputs.push_back(Input::PluginPlacePicked(None));
                         }
@@ -3917,7 +3917,7 @@ impl Worker {
                         }
                     }
                     Effect::PickSf2 => {
-                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let folder = meloet_os::dirs::home_dir().filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickSf2 { folder }) {
                             inputs.push_back(Input::Sf2Picked(None));
                         }
@@ -3931,7 +3931,7 @@ impl Worker {
                         }
                     }
                     Effect::PickSfz => {
-                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let folder = meloet_os::dirs::home_dir().filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickSfz { folder }) {
                             inputs.push_back(Input::SfzPicked(None));
                         }
@@ -3946,8 +3946,9 @@ impl Worker {
                         }
                     }
                     Effect::PickAudio { many } => {
-                        let folder =
-                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        let folder = (meloet_os::dirs::music_dir()
+                            .or_else(meloet_os::dirs::home_dir))
+                        .filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickAudio { folder, many }) {
                             inputs.push_back(Input::AudioPicked(Vec::new()));
                         }
@@ -4034,8 +4035,9 @@ impl Worker {
                         }
                     }
                     Effect::PickReference => {
-                        let folder =
-                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        let folder = (meloet_os::dirs::music_dir()
+                            .or_else(meloet_os::dirs::home_dir))
+                        .filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickReference { folder }) {
                             inputs.push_back(Input::ReferencePicked(None));
                         }
@@ -4049,14 +4051,14 @@ impl Worker {
                         self.audio.command(EngineCommand::SetReference { on, gain });
                     }
                     Effect::PickSettingsExport => {
-                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let folder = meloet_os::dirs::home_dir().filter(|d| d.is_dir());
                         let name = crate::settings_file::FILE_NAME.to_owned();
                         if !self.ask_shell(ShellRequest::PickSettingsExport { folder, name }) {
                             inputs.push_back(Input::SettingsExportPicked(None));
                         }
                     }
                     Effect::PickSettingsImport => {
-                        let folder = dirs::home_dir().filter(|d| d.is_dir());
+                        let folder = meloet_os::dirs::home_dir().filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickSettingsImport { folder }) {
                             inputs.push_back(Input::SettingsImportPicked(None));
                         }
@@ -4073,8 +4075,9 @@ impl Worker {
                         inputs.push_back(Input::SettingsFileRead(file));
                     }
                     Effect::PickMidi => {
-                        let folder =
-                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        let folder = (meloet_os::dirs::music_dir()
+                            .or_else(meloet_os::dirs::home_dir))
+                        .filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickMidi { folder }) {
                             inputs.push_back(Input::MidiPicked(None));
                         }
@@ -4091,8 +4094,9 @@ impl Worker {
                         });
                     }
                     Effect::PickMaterialFolder => {
-                        let folder =
-                            (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
+                        let folder = (meloet_os::dirs::music_dir()
+                            .or_else(meloet_os::dirs::home_dir))
+                        .filter(|d| d.is_dir());
                         if !self.ask_shell(ShellRequest::PickMaterialFolder { folder }) {
                             inputs.push_back(Input::MaterialFolderPicked(None));
                         }

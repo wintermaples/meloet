@@ -32,8 +32,8 @@ use crate::rt;
 use crate::stream::{STREAM_CHANNELS, StreamReader, StreamWant, want_ring};
 use crate::transport::{Click, ClickSound, Lane, Sequence, TrackSet};
 use meloet_model::{Arp, AutoTarget, Beat, Meter, TICKS_PER_QUARTER, Tempo, TempoMap, Timeline};
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::Transport as PluginTransport;
-use meloet_plugin::ipc::futex::monotonic_ns;
 
 mod arp;
 use arp::ArpPlayer;
@@ -70,16 +70,8 @@ const WANTS_PER_TRACK: usize = 4;
 /// Ticks per second for one quarter note per minute.
 const TICKS_PER_S_PER_BPM: f64 = TICKS_PER_QUARTER as f64 / 60.0;
 
-/// Microseconds on `CLOCK_MONOTONIC`: the clock of [`MidiIn::t_us`] and of [`BlockTiming`].
-pub fn monotonic_us() -> u64 {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `ts` is a valid, writable timespec.
-    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
-    ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1_000
-}
+/// Microseconds on meloet's one clock: the clock of [`MidiIn::t_us`] and of [`BlockTiming`].
+pub use meloet_os::clock::monotonic_us;
 
 /// Control side to audio thread.
 pub enum EngineCommand {
@@ -2784,7 +2776,7 @@ impl Engine {
         // them together.
         let wait_ns = (block_s * PLUGIN_WAIT_SHARE * 1e9) as u64;
         self.plugin_block
-            .set_deadline(meloet_plugin::ipc::futex::monotonic_ns().saturating_add(wait_ns));
+            .set_deadline(meloet_os::clock::monotonic_ns().saturating_add(wait_ns));
 
         self.block_frame = self.stream_frame;
         self.read_commands(timing);

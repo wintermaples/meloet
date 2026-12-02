@@ -5,7 +5,7 @@
 pub mod import;
 pub mod smf;
 
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use meloet_model::{
@@ -155,18 +155,7 @@ pub fn midi_file(
 pub fn write_beside(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut beside = path.as_os_str().to_owned();
     beside.push(format!(".{}.tmp", std::process::id()));
-    let beside = PathBuf::from(beside);
-    let written = (|| {
-        let mut file = std::fs::File::create(&beside)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&beside, path)
-    })();
-    if written.is_err() {
-        let _ = std::fs::remove_file(&beside);
-    }
-    written
+    meloet_os::fs::write_whole_via(path, &PathBuf::from(beside), bytes)
 }
 
 fn is_drums(track: &Track) -> bool {

@@ -59,7 +59,7 @@ impl PluginOptions {
         }
         Some(PluginOptions {
             host_exe,
-            cache_dir: scan::cache_dir(var),
+            cache_dir: scan::cache_dir(),
             usual_places: scan::default_places(var),
             scan_timeout: Duration::from_secs(scan::SCAN_TIMEOUT_S),
             child_env: Vec::new(),

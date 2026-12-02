@@ -65,7 +65,6 @@
 //! changes under a process's feet is only ever wrong sound.
 
 mod ends;
-pub mod futex;
 mod ring;
 
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};

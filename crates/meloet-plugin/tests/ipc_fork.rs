@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{Bell, EngineEnd, FromPlugin, Geometry, Mapping, PluginEnd, ToPlugin};
 
 const GEOMETRY: Geometry = Geometry {

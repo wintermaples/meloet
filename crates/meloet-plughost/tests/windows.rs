@@ -205,7 +205,7 @@ fn a_knob_turned_in_the_window_reaches_the_sound_and_is_told_thirty_times_a_seco
             _ => 0,
         })
         .collect();
-    let now_us = meloet_plugin::ipc::futex::monotonic_ns() / 1000;
+    let now_us = meloet_os::clock::monotonic_ns() / 1000;
     assert!(times.windows(2).all(|w| w[0] <= w[1]), "{times:?}");
     assert!(times[0] + 10_000_000 > now_us && *times.last().unwrap() <= now_us);
     let moves = &params[1..params.len() - 1];

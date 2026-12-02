@@ -33,8 +33,7 @@ pub fn write_report(dir: &Path, name: &str, text: &str) -> Result<(), String> {
 fn write_whole(dir: &Path, name: &str, text: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let temporary = dir.join(format!(".{name}.tmp"));
-    std::fs::write(&temporary, text)?;
-    std::fs::rename(&temporary, dir.join(name))
+    meloet_os::fs::write_whole_via(&dir.join(name), &temporary, text.as_bytes())
 }
 
 /// Writes what the engine saw of each plugin process to `plugins.json`: the blocks that got no

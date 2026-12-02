@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 
@@ -57,19 +57,10 @@ impl Bound {
 
 /// The folder, made 0700 when it is not there, and narrowed to 0700 when it is ours.
 fn prepare_dir(dir: &Path, uid: u32) -> Result<(), OpenError> {
-    match fs::DirBuilder::new().mode(0o700).create(dir) {
-        Ok(()) => {}
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
-        Err(e) => return Err(e.into()),
+    match meloet_os::fs::private_dir(dir, uid)? {
+        true => Ok(()),
+        false => Err(OpenError::NotOurs(dir.to_path_buf())),
     }
-    let meta = fs::symlink_metadata(dir)?;
-    if !meta.is_dir() || meta.uid() != uid {
-        return Err(OpenError::NotOurs(dir.to_path_buf()));
-    }
-    if meta.mode() & 0o777 != 0o700 {
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
-    }
-    Ok(())
 }
 
 /// A socket left by a meloet that ended without taking it away is removed, but only when

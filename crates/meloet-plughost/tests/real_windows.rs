@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use common::x11::X;
 use common::{GEOMETRY, Host, note_off, note_on};
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, ToPlugin};
 use meloet_plugin::wire::{EditorOpen, Notice, ParamInfo, ParamShape, Reply, Request, TextValue};
 use meloet_plugin::{EditorKind, PluginKey};

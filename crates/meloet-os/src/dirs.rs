@@ -1,0 +1,46 @@
+//! meloet's folders on this PC. On Linux they follow the XDG base directory specification:
+//! `$XDG_CONFIG_HOME/meloet` (else `~/.config/meloet`), `$XDG_DATA_HOME/meloet` (else
+//! `~/.local/share/meloet`), `$XDG_CACHE_HOME/meloet` (else `~/.cache/meloet`),
+//! `$XDG_STATE_HOME/meloet` (else `~/.local/state/meloet`). A variable that is not an
+//! absolute path is passed over, and a folder is never a relative path: it would move with
+//! the current folder. `None`: this PC gives no such folder (no home folder, or an OS that is
+//! not supported yet).
+
+use std::path::PathBuf;
+
+/// meloet's settings.
+pub fn config_dir() -> Option<PathBuf> {
+    crate::imp::dirs::config_dir()
+}
+
+/// What meloet keeps for the person and does not make again: the sound pack, copies of
+/// sound files.
+pub fn data_dir() -> Option<PathBuf> {
+    crate::imp::dirs::data_dir()
+}
+
+/// What can be made again: the plugin scan, the peaks of audio files.
+pub fn cache_dir() -> Option<PathBuf> {
+    crate::imp::dirs::cache_dir()
+}
+
+/// What outlives a run but is no setting: the recovery file.
+pub fn state_dir() -> Option<PathBuf> {
+    crate::imp::dirs::state_dir()
+}
+
+/// The PC's folder for the running programs of this user (`$XDG_RUNTIME_DIR` on Linux), not
+/// a folder of meloet's own: meloet's sockets go in its `meloet` folder.
+pub fn runtime_dir() -> Option<PathBuf> {
+    crate::imp::dirs::runtime_dir()
+}
+
+/// The person's home folder.
+pub fn home_dir() -> Option<PathBuf> {
+    crate::imp::dirs::home_dir()
+}
+
+/// The person's music folder, as the desktop names it.
+pub fn music_dir() -> Option<PathBuf> {
+    crate::imp::dirs::music_dir()
+}

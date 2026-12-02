@@ -1,6 +1,5 @@
 //! The Tauri shell: hands commands and Channels across, and owns no state.
 
-mod clock;
 mod core_handle;
 #[cfg(feature = "dev-hooks")]
 mod devhooks;
@@ -72,7 +71,7 @@ fn hello(protocol_version: u32, core: State<'_, Core>) -> HelloReply {
     HelloReply {
         protocol_version: PROTOCOL_VERSION,
         ok: protocol_version == PROTOCOL_VERSION,
-        mono_us: clock::mono_us(),
+        mono_us: meloet_os::clock::monotonic_us(),
         language,
     }
 }
@@ -132,7 +131,7 @@ fn post(command: Command, core: State<'_, Core>) {
 
 #[tauri::command]
 fn clock() -> u64 {
-    clock::mono_us()
+    meloet_os::clock::monotonic_us()
 }
 
 /// Development only: whether `MELOET_MEASURE_DIR` is set.

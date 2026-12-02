@@ -178,24 +178,12 @@ fn problem_of(e: &SfzError) -> SfzProblem {
     }
 }
 
-/// The free bytes of the disk `dir` is on (or would be on).
-fn free_bytes(dir: &Path) -> Option<u64> {
-    let mut at = Some(dir);
-    while let Some(place) = at {
-        if let Ok(s) = rustix::fs::statvfs(place) {
-            return Some(s.f_bavail.saturating_mul(s.f_frsize));
-        }
-        at = place.parent();
-    }
-    None
-}
-
 /// Copies the SFZ file at `source`, what it includes and its sample files into `dir`, and
 /// tells what it holds. The text is read first: a file with no region whose sample is there
 /// is not copied. Whenever this stops, `dir` holds the copy of that name as it was before, or
 /// the new one whole: the new one is made beside it and put in its place.
 pub fn add(dir: &Path, source: &Path) -> Result<SfzInfo, SfzProblem> {
-    add_with(dir, source, free_bytes(dir))
+    add_with(dir, source, meloet_os::fs::free_bytes(dir))
 }
 
 fn add_with(dir: &Path, source: &Path, free: Option<u64>) -> Result<SfzInfo, SfzProblem> {
@@ -261,8 +249,7 @@ fn add_with(dir: &Path, source: &Path, free: Option<u64>) -> Result<SfzInfo, Sfz
         }
         std::fs::rename(&temporary, &target)?;
         let _ = std::fs::remove_dir_all(&aside);
-        #[cfg(unix)]
-        std::fs::File::open(dir)?.sync_all()?;
+        meloet_os::fs::sync_dir(dir)?;
         Ok(())
     })();
     if let Err(e) = copied {

@@ -1,20 +1,12 @@
-//! Sleeping on a word of the shared memory until the other process changes it.
+//! Sleeping on a word of memory until another thread or process changes it.
 //!
-//! The futex is shared (no `FUTEX_PRIVATE_FLAG`): the two sides are different processes. Every
-//! sleep has a time limit, as a futex does not say that the other side died.
+//! The futex is shared (no `FUTEX_PRIVATE_FLAG`): the word may be in memory two processes
+//! share. Every sleep has a time limit, as a futex does not say that the other side died.
+//! Nothing here takes memory; the waits are the only calls that sleep.
 
 use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
-/// CLOCK_MONOTONIC, the clock the futex's time limit runs on.
-pub fn monotonic_ns() -> u64 {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `ts` is a valid, writable timespec.
-    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
-    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
-}
+use crate::clock::monotonic_ns;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wait {
@@ -23,54 +15,21 @@ pub enum Wait {
     /// The word was not `expected` any more, so there was nothing to sleep for.
     NotEqual,
     TimedOut,
+    /// Woken for another reason (a signal). Where this OS has no futex yet, every wait
+    /// returns this at once.
     Interrupted,
 }
 
-/// Sleeps while the word holds `expected`, for `timeout_ns` at most. Does not allocate.
+/// Sleeps while the word holds `expected`, for `timeout_ns` at most.
+#[inline]
 pub fn wait(word: &AtomicU32, expected: u32, timeout_ns: u64) -> Wait {
-    let ts = libc::timespec {
-        tv_sec: (timeout_ns / 1_000_000_000) as libc::time_t,
-        tv_nsec: (timeout_ns % 1_000_000_000) as libc::c_long,
-    };
-    // SAFETY: the word is a live, aligned u32 for the whole call and `ts` is a valid timespec.
-    // FUTEX_WAIT reads the word and sleeps; it writes nothing.
-    let r = unsafe {
-        libc::syscall(
-            libc::SYS_futex,
-            word.as_ptr(),
-            libc::FUTEX_WAIT,
-            expected,
-            &ts as *const libc::timespec,
-            0usize,
-            0u32,
-        )
-    };
-    if r == 0 {
-        return Wait::Woken;
-    }
-    // SAFETY: errno of this thread, set by the call above.
-    match unsafe { *libc::__errno_location() } {
-        libc::EAGAIN => Wait::NotEqual,
-        libc::ETIMEDOUT => Wait::TimedOut,
-        _ => Wait::Interrupted,
-    }
+    crate::imp::futex::wait(word, expected, timeout_ns)
 }
 
 /// Wakes up to `count` sleepers on the word; how many were woken.
+#[inline]
 pub fn wake(word: &AtomicU32, count: u32) -> usize {
-    // SAFETY: the word is a live, aligned u32; FUTEX_WAKE only uses its address.
-    let r = unsafe {
-        libc::syscall(
-            libc::SYS_futex,
-            word.as_ptr(),
-            libc::FUTEX_WAKE,
-            count.min(i32::MAX as u32),
-            0usize,
-            0usize,
-            0u32,
-        )
-    };
-    r.max(0) as usize
+    crate::imp::futex::wake(word, count)
 }
 
 /// Sleeps until `ready(word)` or the deadline ([`monotonic_ns`]); false at the deadline.
@@ -110,7 +69,7 @@ pub fn store_and_wake(word: &AtomicU32, value: u32, sleeping: &AtomicU32) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
     use std::sync::Arc;

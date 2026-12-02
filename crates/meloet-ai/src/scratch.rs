@@ -5,7 +5,7 @@
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
@@ -38,20 +38,11 @@ impl Scratch {
     /// user, not a symlink; it is narrowed to 0700.
     pub fn dir(&self) -> io::Result<PathBuf> {
         let dir = self.path();
-        match fs::DirBuilder::new().mode(0o700).create(&dir) {
-            Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(e),
-        }
-        let meta = fs::symlink_metadata(&dir)?;
-        if !meta.file_type().is_dir() || meta.uid() != self.uid {
+        if !meloet_os::fs::private_dir(&dir, self.uid)? {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{} is not a folder of this user", dir.display()),
             ));
-        }
-        if meta.mode() & 0o777 != 0o700 {
-            fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
         }
         Ok(dir)
     }
@@ -127,6 +118,7 @@ fn local_time() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     fn temp(name: &str) -> PathBuf {
         let dir =

@@ -275,9 +275,7 @@ fn sync_tree(dir: &Path) {
 }
 
 fn sync_dir(dir: &Path) {
-    if let Ok(dir) = fs::File::open(dir) {
-        let _ = dir.sync_all();
-    }
+    let _ = meloet_os::fs::sync_dir(dir);
 }
 
 /// Work folders in `parent` whose meloet is gone.
@@ -293,22 +291,10 @@ fn remove_left(parent: &Path) {
         let Some(pid) = middle.split('-').next().and_then(|p| p.parse::<u32>().ok()) else {
             continue;
         };
-        if pid != std::process::id() && !Path::new(&format!("/proc/{pid}")).exists() {
+        if pid != std::process::id() && meloet_os::process::is_gone(pid) {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
-}
-
-/// The free bytes of the disk `dir` is on, or would be on once made.
-pub fn free_bytes(dir: &Path) -> Option<u64> {
-    let mut at = Some(dir);
-    while let Some(place) = at {
-        if let Ok(s) = rustix::fs::statvfs(place) {
-            return Some(s.f_bavail.saturating_mul(s.f_frsize));
-        }
-        at = place.parent();
-    }
-    None
 }
 
 /// Whether `a` and `b` are, or would be, on one disk.

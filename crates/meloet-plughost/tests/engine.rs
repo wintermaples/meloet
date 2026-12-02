@@ -33,6 +33,7 @@ fn engine(tracks: usize) -> EngineParts {
         sample_rate: 48_000,
         max_frames: FRAMES,
         max_tracks: tracks,
+        ..EngineConfig::default()
     });
     parts.engine.prepare(48_000);
     parts

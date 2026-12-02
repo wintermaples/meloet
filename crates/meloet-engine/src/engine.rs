@@ -15,6 +15,7 @@ use crate::automation::{AutoClock, AutoSet, HOLDS, MIX_STEP};
 use crate::clipplay::{ClipPlayer, StreamCtx, StreamNow, StreamPlace};
 use crate::clips::ClipTable;
 use crate::clock::{HeardPosition, Segment, TransportClock, TransportState, heard};
+use crate::crew::{Crew, CrewPriority, MOST_WORKERS};
 use crate::effect::{Effect, EffectContext};
 use crate::input::{InputFeed, MAX_INPUT_CHANNELS};
 use crate::instrument::{Instrument, InstrumentEvent};
@@ -699,6 +700,9 @@ pub struct EngineConfig {
     /// `max_tracks`): a place for an instrument that is tried out before it is on a track of
     /// the song. It takes every command a track takes and has a strip like the others.
     pub max_tracks: usize,
+    /// Real-time threads beside the audio thread that render tracks ([`crate::crew`]; at most
+    /// [`crate::crew::MOST_WORKERS`]). 0: the audio thread alone, and no thread is started.
+    pub workers: usize,
 }
 
 impl Default for EngineConfig {
@@ -707,6 +711,7 @@ impl Default for EngineConfig {
             sample_rate: 48_000,
             max_frames: 1024,
             max_tracks: 64,
+            workers: 0,
         }
     }
 }
@@ -2062,6 +2067,9 @@ pub struct Engine {
     /// and the slots that silence would not change (docs/architecture.md 27-1). Off only in
     /// tests that compare.
     skip_silence: bool,
+    /// The workers of [`EngineConfig::workers`], none when it is 0.
+    #[expect(dead_code, reason = "no track is handed to the crew yet")]
+    crew: Option<Crew<()>>,
 }
 
 impl Engine {
@@ -2071,6 +2079,7 @@ impl Engine {
             sample_rate: config.sample_rate.max(1),
             max_frames: config.max_frames.max(1),
             max_tracks: config.max_tracks.clamp(1, MAX_TRACKS),
+            workers: config.workers.min(MOST_WORKERS),
         };
         let meters = Arc::new(EngineMeters::new(&config));
         Engine::assemble(config, meters, Arc::new(PluginBlock::default()))
@@ -2188,6 +2197,8 @@ impl Engine {
             watch_strip: None,
             clock_out: ClockOut::new(clock_out_tx),
             skip_silence: true,
+            crew: (config.workers > 0)
+                .then(|| Crew::new(config.workers, CrewPriority::RealTime, || ())),
         };
         let handle = EngineHandle {
             commands: command_tx,
@@ -2214,6 +2225,7 @@ impl Engine {
             max_frames: config.max_frames,
             plugin_block,
             clock_out: Some(clock_out_rx),
+            workers: config.workers,
         };
         EngineParts {
             engine,
@@ -5012,6 +5024,8 @@ pub struct EngineHandle {
     plugin_block: Arc<PluginBlock>,
     // round 14 X2
     clock_out: Option<OutsideReader>,
+    /// [`EngineConfig::workers`], for [`EngineHandle::rebuild`].
+    workers: usize,
 }
 
 // A command that does not fit is given back whole, to be sent again. Boxing the large ones (a
@@ -5354,6 +5368,7 @@ impl EngineHandle {
             sample_rate: self.meters.sample_rate(),
             max_frames: self.max_frames,
             max_tracks: self.meters.track_count(),
+            workers: self.workers,
         };
         let mut parts = Engine::assemble(config, self.meters.clone(), self.plugin_block.clone());
         // The new engine has map 0 again, but the numbers given out go on: a reader that

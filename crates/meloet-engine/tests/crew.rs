@@ -1,0 +1,500 @@
+//! The crew alone (`meloet_engine::crew`): every job once, random timing, workers that sleep,
+//! a late job, borrowed data, the allocation guard, the stop, the priority; and, ignored, its
+//! times (`cargo test --release -p meloet-engine --features dev-hooks --test crew --
+//! --ignored --nocapture`).
+#![allow(clippy::disallowed_methods)]
+
+mod common;
+
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::*};
+use std::thread::ThreadId;
+use std::time::{Duration, Instant};
+
+use meloet_engine::crew::{Crew, CrewPriority, Ran};
+use meloet_plugin::ipc::futex::monotonic_ns;
+
+struct Scratch {
+    owner: Option<ThreadId>,
+    jobs: u64,
+    buf: Box<[f32]>,
+}
+
+impl Scratch {
+    fn new() -> Scratch {
+        Scratch {
+            owner: None,
+            jobs: 0,
+            buf: vec![0.0; 1024].into_boxed_slice(),
+        }
+    }
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n.max(1) as u64) as usize
+    }
+}
+
+/// The job numbers 0..256 in a shuffled order.
+fn shuffled(rng: &mut Rng) -> Vec<u16> {
+    let mut all: Vec<u16> = (0..256).collect();
+    for i in (1..all.len()).rev() {
+        all.swap(i, rng.below(i + 1));
+    }
+    all
+}
+
+fn spin_ns(ns: u64) {
+    if ns == 0 {
+        return;
+    }
+    let until = monotonic_ns() + ns;
+    while monotonic_ns() < until {
+        std::hint::spin_loop();
+    }
+}
+
+fn on_worker() -> bool {
+    std::thread::current()
+        .name()
+        .is_some_and(|name| name.starts_with("meloet-crew-"))
+}
+
+/// What the jobs of a batch did.
+struct Book {
+    live: AtomicU64,
+    hits: Vec<AtomicU32>,
+    calls: AtomicU64,
+    wrong: AtomicU64,
+}
+
+impl Book {
+    fn new() -> Book {
+        Book {
+            live: AtomicU64::new(0),
+            hits: (0..256).map(|_| AtomicU32::new(0)).collect(),
+            calls: AtomicU64::new(0),
+            wrong: AtomicU64::new(0),
+        }
+    }
+
+    /// Runs batch `number` (never 0) and checks that every job of it ran once, inside it, with
+    /// a scratch only its own thread uses. Each job spins `work(job)` ns.
+    #[allow(clippy::too_many_arguments)]
+    fn batch(
+        &self,
+        crew: &mut Crew<Scratch>,
+        number: u64,
+        jobs: &[u16],
+        wake: usize,
+        own: &mut Scratch,
+        deadline_ns: u64,
+        work: &(dyn Fn(usize) -> u64 + Sync),
+    ) -> Ran {
+        self.live.store(number, SeqCst);
+        let ran = crew.run(
+            jobs,
+            &[],
+            wake,
+            own,
+            deadline_ns,
+            &|job, s: &mut Scratch| {
+                if self.live.load(SeqCst) != number {
+                    self.wrong.fetch_add(1, SeqCst);
+                }
+                let me = std::thread::current().id();
+                if *s.owner.get_or_insert(me) != me {
+                    self.wrong.fetch_add(1, SeqCst);
+                }
+                self.hits[job].fetch_add(1, SeqCst);
+                self.calls.fetch_add(1, SeqCst);
+                s.jobs += 1;
+                spin_ns(work(job));
+            },
+        );
+        self.live.store(0, SeqCst);
+        assert_eq!(self.wrong.load(SeqCst), 0, "batch {number}");
+        assert_eq!(
+            self.calls.swap(0, SeqCst),
+            jobs.len() as u64,
+            "batch {number}"
+        );
+        for &job in jobs {
+            assert_eq!(
+                self.hits[job as usize].swap(0, SeqCst),
+                1,
+                "job {job} of {number}"
+            );
+        }
+        assert!(ran.mine <= jobs.len());
+        ran
+    }
+}
+
+#[test]
+fn every_job_runs_once_with_0_1_and_7_workers() {
+    for workers in [0, 1, 7] {
+        let mut crew = Crew::new(workers, CrewPriority::Normal, Scratch::new);
+        assert_eq!((crew.workers(), crew.fit()), (workers, workers));
+        let book = Book::new();
+        let mut own = Scratch::new();
+        let mut rng = Rng(0x5eed + workers as u64);
+        let order = shuffled(&mut rng);
+        for number in 1..=100_000u64 {
+            let count = [0, 1, 40][number as usize % 3];
+            let from = rng.below(order.len() - count + 1);
+            let wake = rng.below(workers + 1);
+            book.batch(
+                &mut crew,
+                number,
+                &order[from..from + count],
+                wake,
+                &mut own,
+                u64::MAX,
+                &|_| 0,
+            );
+        }
+        let totals = crew.totals();
+        assert_eq!(totals.batches, 66_667);
+        if workers > 0 {
+            assert!(totals.jobs_on_workers > 0, "the workers never took a job");
+        }
+    }
+}
+
+#[cfg(feature = "dev-hooks")]
+#[test]
+fn random_timing_loses_and_repeats_no_job() {
+    const COUNTS: [usize; 8] = [0, 1, 2, 3, 5, 8, 40, 256];
+    for seed in 1..=8u64 {
+        let mut crew = Crew::new(7, CrewPriority::Normal, Scratch::new);
+        crew.set_jitter(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let book = Book::new();
+        let mut own = Scratch::new();
+        let mut rng = Rng(seed * 7919);
+        let order = shuffled(&mut rng);
+        let salt = rng.next();
+        for number in 1..=2_000u64 {
+            let count = COUNTS[rng.below(COUNTS.len())];
+            let from = rng.below(order.len() - count + 1);
+            let wake = rng.below(8);
+            // Now and then a pause long enough for the workers to go to sleep.
+            if rng.below(40) == 0 {
+                std::thread::sleep(Duration::from_micros(300));
+            }
+            let deadline = match rng.below(3) {
+                0 => u64::MAX,
+                1 => 0,
+                _ => monotonic_ns() + rng.below(2_000_000) as u64,
+            };
+            let work = |job: usize| {
+                let x = (job as u64 ^ number ^ salt).wrapping_mul(0x2545_f491_4f6c_dd1d);
+                if x.is_multiple_of(8) {
+                    (x >> 40) % 50_000
+                } else {
+                    0
+                }
+            };
+            book.batch(
+                &mut crew,
+                number,
+                &order[from..from + count],
+                wake,
+                &mut own,
+                deadline,
+                &work,
+            );
+        }
+    }
+}
+
+#[test]
+fn workers_asleep_and_not_woken_leave_every_job_to_the_caller() {
+    let mut crew = Crew::new(7, CrewPriority::Normal, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(5);
+    while crew.sleeping() < 7 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(crew.sleeping(), 7);
+    std::thread::sleep(Duration::from_millis(5));
+    let book = Book::new();
+    let mut own = Scratch::new();
+    let jobs: Vec<u16> = (0..40).collect();
+    for number in 1..=20 {
+        let ran = book.batch(&mut crew, number, &jobs, 0, &mut own, u64::MAX, &|_| 0);
+        assert_eq!((ran.mine, ran.woken, ran.waited_ns), (40, 0, 0));
+    }
+    assert_eq!(own.jobs, 800);
+    assert_eq!(crew.sleeping(), 7);
+}
+
+#[test]
+fn a_late_job_on_a_worker_is_waited_for() {
+    let mut crew = Crew::new(3, CrewPriority::Normal, Scratch::new);
+    let late_began = AtomicBool::new(false);
+    let late_ended = AtomicBool::new(false);
+    let mut own = Scratch::new();
+    let began = Instant::now();
+    let ran = crew.run(
+        &[0, 1, 2, 3],
+        &[],
+        3,
+        &mut own,
+        monotonic_ns() + 1_000_000,
+        &|_, _| {
+            if on_worker() {
+                if !late_began.swap(true, SeqCst) {
+                    std::thread::sleep(Duration::from_millis(20));
+                    late_ended.store(true, SeqCst);
+                }
+            } else {
+                // Leaves jobs to the workers until one of them is late.
+                let until = Instant::now() + Duration::from_secs(2);
+                while !late_began.load(SeqCst) && Instant::now() < until {
+                    std::hint::spin_loop();
+                }
+            }
+        },
+    );
+    assert!(
+        late_ended.load(SeqCst),
+        "run returned before the late job ended"
+    );
+    assert!(began.elapsed() >= Duration::from_millis(20));
+    assert!(ran.waited_ns >= 15_000_000, "{ran:?}");
+    assert_eq!(crew.totals().waited_ns, ran.waited_ns);
+}
+
+#[test]
+fn a_batch_borrows_data_only_while_it_runs() {
+    let mut crew = Crew::new(3, CrewPriority::Normal, Scratch::new);
+    let mut own = Scratch::new();
+    let jobs: Vec<u16> = (0..64).collect();
+    let mut sums = vec![0u64; 64];
+    for round in 0..2_000u64 {
+        let cells: Vec<AtomicU64> = (0..64).map(|_| AtomicU64::new(0)).collect();
+        let local = [round; 64];
+        crew.run(&jobs, &[0], 3, &mut own, u64::MAX, &|job, _| {
+            cells[job].fetch_add(local[job] + 1, SeqCst);
+        });
+        // The borrows ended with `run`: `cells` can be taken apart here.
+        for (sum, cell) in sums.iter_mut().zip(cells) {
+            *sum += cell.into_inner();
+        }
+    }
+    let one = (0..2_000u64).map(|r| r + 1).sum::<u64>();
+    assert_eq!(sums[0], 2 * one, "job 0 is in the batch and pinned");
+    assert!(sums[1..].iter().all(|&sum| sum == one));
+}
+
+#[test]
+fn nothing_is_allocated_or_freed_while_batches_run() {
+    let mut crew = Crew::new(7, CrewPriority::Normal, Scratch::new);
+    let mut own = Scratch::new();
+    let jobs: Vec<u16> = (0..96).collect();
+    let mut rng = Rng(77);
+    let before = common::audio_block_counts();
+    {
+        let _block = meloet_engine::rt::enter();
+        for round in 0..3_000u64 {
+            let count = rng.below(jobs.len() + 1);
+            if round % 100 == 0 {
+                // Workers go to sleep, and are woken.
+                std::thread::sleep(Duration::from_micros(300));
+            }
+            crew.run(
+                &jobs[..count],
+                &[0],
+                rng.below(8),
+                &mut own,
+                monotonic_ns() + 500_000,
+                &|job, s: &mut Scratch| {
+                    s.buf[job] += 1.0;
+                    if job % 17 == 3 {
+                        spin_ns(200_000);
+                    }
+                },
+            );
+        }
+    }
+    assert_eq!(common::audio_block_counts(), before);
+    assert!(crew.totals().jobs_on_workers > 0);
+}
+
+fn all_ended(ids: &[i32]) -> bool {
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        if ids
+            .iter()
+            .all(|id| !std::path::Path::new(&format!("/proc/self/task/{id}")).exists())
+        {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    false
+}
+
+#[test]
+fn workers_end_when_the_crew_is_dropped_while_they_sleep() {
+    let crew = Crew::new(4, CrewPriority::Normal, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(5);
+    while crew.sleeping() < 4 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(crew.sleeping(), 4);
+    let ids = crew.thread_ids();
+    assert!(ids.iter().all(|&id| id > 0));
+    drop(crew);
+    assert!(all_ended(&ids));
+}
+
+#[test]
+fn workers_end_when_the_crew_is_dropped_while_they_spin() {
+    let mut crew = Crew::new(4, CrewPriority::Normal, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(5);
+    while crew.sleeping() < 4 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let mut own = Scratch::new();
+    let jobs: Vec<u16> = (0..64).collect();
+    let worker_began = AtomicBool::new(false);
+    let ran = crew.run(&jobs, &[], 4, &mut own, u64::MAX, &|_, _| {
+        if on_worker() {
+            worker_began.store(true, SeqCst);
+        } else {
+            let until = Instant::now() + Duration::from_secs(2);
+            while !worker_began.load(SeqCst) && Instant::now() < until {
+                std::hint::spin_loop();
+            }
+        }
+        spin_ns(20_000);
+    });
+    assert!(ran.mine < 64, "no worker took part");
+    let ids = crew.thread_ids();
+    // Within the spin after the batch.
+    drop(crew);
+    assert!(all_ended(&ids));
+}
+
+#[test]
+fn workers_run_at_the_audio_threads_real_time_priority() {
+    if std::env::var("MELOET_ENGINE_RT").is_ok_and(|v| v == "off") {
+        eprintln!("MELOET_ENGINE_RT=off: not tried");
+        return;
+    }
+    let crew = Crew::new(3, CrewPriority::RealTime, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(20);
+    while !crew.settled() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(crew.settled());
+    if crew.fit() == 0 {
+        eprintln!("this PC gave no real-time priority; no worker is used");
+        return;
+    }
+    assert_eq!(crew.fit(), 3);
+    for id in crew.thread_ids() {
+        let mut param = libc::sched_param { sched_priority: 0 };
+        // SAFETY: plain calls; `param` is written by the second.
+        let policy = unsafe {
+            let policy = libc::sched_getscheduler(id);
+            libc::sched_getparam(id, &mut param);
+            policy & !libc::SCHED_RESET_ON_FORK
+        };
+        assert_eq!((policy, param.sched_priority), (libc::SCHED_FIFO, 20));
+    }
+}
+
+fn median_p99(mut ns: Vec<u64>) -> (f64, f64) {
+    ns.sort_unstable();
+    let at = |q: f64| ns[((ns.len() - 1) as f64 * q).round() as usize] as f64 / 1000.0;
+    (at(0.5), at(0.99))
+}
+
+#[test]
+#[ignore = "times; run in release with --nocapture"]
+fn times() {
+    const WORKERS: usize = 5;
+    const ROUNDS: usize = 2_000;
+    let mut crew = Crew::new(WORKERS, CrewPriority::RealTime, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(20);
+    while !crew.settled() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let fit = crew.fit();
+    // As the audio thread: a caller below the workers waits whenever one spins on its CPU.
+    let param = libc::sched_param { sched_priority: 20 };
+    // SAFETY: a plain call on this thread; `param` lives through it.
+    let raised = unsafe {
+        libc::sched_setscheduler(0, libc::SCHED_FIFO | libc::SCHED_RESET_ON_FORK, &param) == 0
+    };
+    println!("workers {WORKERS}, fit (real-time) {fit}, caller at SCHED_FIFO 20: {raised}");
+    let mut own = Scratch::new();
+    let jobs: Vec<u16> = (0..8).collect();
+    let first = AtomicU64::new(u64::MAX);
+    // The caller's jobs wait (up to 2 ms) until a worker has begun one, so the time measured
+    // is the worker's.
+    let job = |_: usize, _: &mut Scratch| {
+        if on_worker() {
+            first.fetch_min(monotonic_ns(), SeqCst);
+        } else {
+            let until = monotonic_ns() + 2_000_000;
+            while first.load(SeqCst) == u64::MAX && monotonic_ns() < until {
+                std::hint::spin_loop();
+            }
+        }
+    };
+    let mut asleep = Vec::with_capacity(ROUNDS);
+    let mut spinning = Vec::with_capacity(ROUNDS);
+    for _ in 0..ROUNDS {
+        std::thread::sleep(Duration::from_millis(2));
+        first.store(u64::MAX, SeqCst);
+        let t0 = monotonic_ns();
+        crew.run(&jobs, &[], WORKERS, &mut own, u64::MAX, &job);
+        asleep.push(first.load(SeqCst).saturating_sub(t0));
+        // The workers spin after that batch.
+        first.store(u64::MAX, SeqCst);
+        let t0 = monotonic_ns();
+        crew.run(&jobs, &[], WORKERS, &mut own, u64::MAX, &job);
+        spinning.push(first.load(SeqCst).saturating_sub(t0));
+    }
+    let (m, p) = median_p99(asleep);
+    println!("publish -> first claim by a sleeping worker: median {m:.1} us, p99 {p:.1} us");
+    let (m, p) = median_p99(spinning);
+    println!("publish -> first claim by a spinning worker: median {m:.1} us, p99 {p:.1} us");
+
+    let empty = |_: usize, _: &mut Scratch| {};
+    let mut cost = |count: usize, wake: usize, pause: bool| {
+        let mut ns = Vec::with_capacity(ROUNDS);
+        for _ in 0..ROUNDS {
+            if pause {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            let t0 = monotonic_ns();
+            crew.run(&jobs[..count], &[], wake, &mut own, u64::MAX, &empty);
+            ns.push(monotonic_ns() - t0);
+        }
+        median_p99(ns)
+    };
+    for (what, count, wake, pause) in [
+        ("0 jobs", 0, 0, false),
+        ("1 empty job, workers asleep, none woken", 1, 0, true),
+        ("8 empty jobs, workers asleep, all woken", 8, WORKERS, true),
+        ("8 empty jobs, workers spinning", 8, WORKERS, false),
+    ] {
+        let (m, p) = cost(count, wake, pause);
+        println!("run() of {what}: median {m:.2} us, p99 {p:.2} us");
+    }
+}

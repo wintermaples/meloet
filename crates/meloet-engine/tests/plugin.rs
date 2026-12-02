@@ -167,6 +167,7 @@ fn a_plugin_sits_where_an_instrument_and_an_effect_go() {
         sample_rate: 48_000,
         max_frames: 256,
         max_tracks: 2,
+        ..EngineConfig::default()
     });
     engine.prepare(48_000);
     let block = handle.plugin_block().clone();

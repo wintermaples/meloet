@@ -10,6 +10,7 @@ mod automation;
 mod clipplay;
 mod clips;
 mod clock;
+pub mod crew;
 mod effect;
 mod engine;
 mod input;

@@ -11,7 +11,8 @@ use meloet_protocol::{
     StripRef,
 };
 
-use crate::ai::{AiAnswer, AiAsk, AiPlace, AiRefusal, ProposalEnd};
+use crate::ai::rule::testing::write_track as write;
+use crate::ai::{AiAnswer, AiAsk, AiRefusal, ProposalEnd};
 use crate::feed::EngineOp;
 use crate::instruments;
 use crate::play::listen::Listening;
@@ -142,13 +143,6 @@ fn note(start: u64, key: u8) -> Note {
         key,
         velocity: 90,
         from: None,
-    }
-}
-
-fn write(track: u32, notes: Vec<Note>) -> AiAsk {
-    AiAsk::WriteNotes {
-        at: AiPlace::Track(track),
-        notes,
     }
 }
 

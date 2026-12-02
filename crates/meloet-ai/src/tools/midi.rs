@@ -5,7 +5,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use meloet_core::ai::{AiAsk, AiNote, AiPlace, AiRefusal, AiSong};
+use meloet_core::ai::{AiRefusal, AiSong};
 use meloet_model::{ClipId, TICKS_PER_QUARTER, TempoMap};
 use meloet_smf::import::{self, read_path as read_file};
 use meloet_smf::midi_file;
@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use super::notes::notes_line;
 use super::{MAX_TRACKS, Tools, at_or_tick, closing, done, failed, path_ok, refusal_text};
+use crate::rules::notes::{self as rules, AiNote, AiPlace};
 use crate::song::{self, Place};
 use crate::trackref::{TrackRef, id_text};
 
@@ -380,11 +381,8 @@ impl Tools {
             })
             .collect();
         let asked = notes.len();
-        let ask = AiAsk::PutNotes {
-            at: AiPlace::Track(track),
-            notes,
-        };
-        let (d, mut value) = check!(self.put(ask, &map, &read).await);
+        let rule = rules::put(AiPlace::Track(track), notes);
+        let (n, mut value) = check!(self.put_notes(rule, &map, &read).await);
         // The tracks were told by `list_only`; the answer of an import stays small.
         listing["tracks"] = Value::Null;
         value["file"] = listing;
@@ -392,7 +390,7 @@ impl Tools {
         value["origin"] = song::place(&map, origin);
         value["hanging_notes"] = json!(hanging);
         value["tempo_and_meter_applied"] = json!(false);
-        let mut line = format!("Imported: of {asked} notes, {}", notes_line(&d, &value));
+        let mut line = format!("Imported: of {asked} notes, {}", notes_line(&n, &value));
         if hanging > 0 {
             line.push_str(&format!(
                 " {hanging} notes never ended in the file: they end where their track ends."

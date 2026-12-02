@@ -2,9 +2,7 @@
 
 use std::borrow::Cow;
 
-use meloet_core::ai::{
-    AiAnswer, AiAsk, AiDone, AiNoteEdit, AiNoteWhy, AiPick, AiPlace, AiRefusal, AiShift, AiSong,
-};
+use meloet_core::ai::{AiAnswer, AiAsk, AiDone, AiNoteWhy, AiRefusal, AiSong};
 use meloet_model::{ClipEdge, Grid, Note, NoteField, QuantizeAlign, QuantizeSettings, TempoMap};
 use rmcp::model::CallToolResult;
 use rmcp::{
@@ -15,8 +13,13 @@ use serde_json::{Value, json};
 
 use super::{
     MAX_LENGTH, MAX_NOTES, NoteArgs, Tools, closing, done, done_value, failed, refusal_text,
+    written,
 };
 use crate::MAX_BAR;
+use crate::rules::Told;
+use crate::rules::notes::{
+    self as rules, AiNoteEdit, AiNotesDone, AiPick, AiPlace, AiShift, Wrote,
+};
 use crate::song::{self, Place};
 use crate::trackref::{TrackRef, id_of};
 
@@ -177,13 +180,10 @@ fn span(map: &TempoMap, (start, end): (u64, u64)) -> Value {
     json!({ "start": song::place(map, start), "end": song::place(map, end) })
 }
 
-/// What a write answers: the step, and for notes where they went, which were left out and
+/// What a write of notes answers: the step, where the notes went, which were left out and
 /// which were cut. `read` is the song as read before the write, for the track's id.
-pub(super) fn notes_value(map: &TempoMap, d: &AiDone, read: &AiSong) -> Value {
+fn notes_value(map: &TempoMap, d: &AiDone, n: &AiNotesDone, read: &AiSong) -> Value {
     let mut value = done_value(d);
-    let Some(n) = &d.notes else {
-        return value;
-    };
     let mut clip = span(map, n.now);
     clip["id"] = json!(n.clip);
     clip["track"] = json!(n.track);
@@ -232,10 +232,7 @@ pub(super) fn notes_value(map: &TempoMap, d: &AiDone, read: &AiSong) -> Value {
 }
 
 /// One line on a write of notes, for the text of the answer.
-pub(super) fn notes_line(d: &AiDone, value: &Value) -> String {
-    let Some(n) = &d.notes else {
-        return String::new();
-    };
+pub(super) fn notes_line(n: &AiNotesDone, value: &Value) -> String {
     let at = |v: &Value| v["at"].as_str().unwrap_or("?").to_owned();
     let place = &value["clip_place"];
     let mut line = format!(
@@ -445,21 +442,74 @@ impl Tools {
         if let Err(result) = picked(&notes) {
             return result;
         }
-        self.write(AiAsk::EditNotes { take, notes, edit }).await
+        self.write_rule(rules::edit(take, notes, edit)).await
     }
 
-    /// A write whose answer names places: the step, and for notes where they went and
-    /// which were left out.
+    /// The answer to the ask of a rule over notes. When it is done, it names the clip and
+    /// the take the rule told of.
+    async fn rule_answer(
+        &self,
+        (ask, told): (AiAsk, Told<Wrote>),
+    ) -> Result<(AiAnswer, Option<Box<AiNotesDone>>), CallToolResult> {
+        let mut answer = self.answer(ask).await?;
+        let mut notes = None;
+        if let AiAnswer::Done(d) = &mut answer
+            && let Some(wrote) = told.take()
+        {
+            d.clip = Some(wrote.clip);
+            d.take = wrote.take;
+            notes = wrote.notes;
+        }
+        Ok((answer, notes))
+    }
+
+    /// `Tools::ask` of a rule over notes.
+    pub(super) async fn ask_rule(
+        &self,
+        rule: (AiAsk, Told<Wrote>),
+    ) -> Result<AiDone, CallToolResult> {
+        let what = rule.0.name();
+        let (answer, _) = self.rule_answer(rule).await?;
+        self.done_of(what, answer).await
+    }
+
+    /// `Tools::write` of a rule over notes.
+    pub(super) async fn write_rule(&self, rule: (AiAsk, Told<Wrote>)) -> CallToolResult {
+        let what = rule.0.name();
+        written(what, self.ask_rule(rule).await)
+    }
+
+    /// A write of notes: what became of them, and the answer with the step and the places.
+    pub(super) async fn put_notes(
+        &self,
+        rule: (AiAsk, Told<Wrote>),
+        map: &TempoMap,
+        read: &AiSong,
+    ) -> Result<(AiNotesDone, Value), CallToolResult> {
+        let what = rule.0.name();
+        match self.rule_answer(rule).await? {
+            (AiAnswer::Done(d), Some(n)) => {
+                let value = notes_value(map, &d, &n, read);
+                Ok((*n, value))
+            }
+            (AiAnswer::Refused(r), _) => Err(failed(format!(
+                "Could not {what}: {}.",
+                refused_text(map, &r)
+            ))),
+            _ => Err(closing()),
+        }
+    }
+
+    /// A write whose refusal names places.
     pub(super) async fn put(
         &self,
         ask: AiAsk,
         map: &TempoMap,
-        read: &AiSong,
     ) -> Result<(AiDone, Value), CallToolResult> {
         let what = ask.name();
         match self.answer(ask).await? {
             AiAnswer::Done(d) => {
-                let value = notes_value(map, &d, read);
+                let value = done_value(&d);
                 Ok((*d, value))
             }
             AiAnswer::Refused(r) => Err(failed(format!(
@@ -566,16 +616,9 @@ impl Tools {
                 ));
             }
         };
-        let ask = AiAsk::CopyNotes {
-            clip: a.clip,
-            take: a.take,
-            pick,
-            to,
-            shift,
-            transpose,
-        };
-        let (d, value) = check!(self.put(ask, &map, &read).await);
-        let line = notes_line(&d, &value);
+        let rule = rules::copy(a.clip, a.take, pick, to, shift, transpose);
+        let (n, value) = check!(self.put_notes(rule, &map, &read).await);
+        let line = notes_line(&n, &value);
         Ok(done(format!("Copied: {line}\n{value}"), value))
     }
 

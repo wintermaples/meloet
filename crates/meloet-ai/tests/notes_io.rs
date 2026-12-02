@@ -9,7 +9,8 @@ use common::*;
 use std::path::Path;
 use std::time::Instant;
 
-use meloet_core::ai::{AiAnswer, AiAsk, AiNote, AiPlace};
+use meloet_ai::rules::notes::{self as note_rules, AiNote, AiPlace};
+use meloet_core::ai::AiAnswer;
 use meloet_model::ClipId;
 use serde_json::{Value, json};
 
@@ -924,17 +925,14 @@ fn fifty_thousand_notes_are_one_step() {
             velocity: 1 + (i % 127) as u8,
         })
         .collect();
-    let ask = AiAsk::PutNotes {
-        at: AiPlace::Track(1),
-        notes,
-    };
+    let (ask, told) = note_rules::put(AiPlace::Track(1), notes);
     let started = Instant::now();
     let answer = r.core.ai(ask);
     let took = started.elapsed();
-    let AiAnswer::Done(done) = answer else {
+    let AiAnswer::Done(_) = answer else {
         panic!("{answer:?}");
     };
-    let told = done.notes.unwrap();
+    let told = told.take().and_then(|wrote| wrote.notes).unwrap();
     assert_eq!((told.written, told.not_written_count), (50_000, 0));
     assert_eq!(steps(&r), before.undo_count + 1);
     let started = Instant::now();

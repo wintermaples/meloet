@@ -14,11 +14,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use meloet_core::ai::{
-    AiAnswer, AiAsk, AiInstrument, AiNote, AiPlace, AiRefusal, KeyMap, KeyMapNote, KeyNameSource,
+    AiAnswer, AiAsk, AiInstrument, AiRefusal, KeyMap, KeyMapNote, KeyNameSource, Rule, refusal,
 };
 use meloet_core::play::keynames::read_sf2;
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
+use meloet_model::notes::{self, WriteAt};
+use meloet_model::{Made, Note};
 use meloet_protocol::{
     AppState, Command, ExportChange, ExportFormat, ExportRunView, PluginState, ScaleMode,
     SoundView, StatusMessage,
@@ -331,17 +333,21 @@ fn a_plugin_that_names_its_keys_is_exported_on_the_drum_channel() {
     });
     assert!(state.song.tracks[kit as usize - 1].key_names.is_none());
     for track in [drums, kit] {
-        let put = core.ai(AiAsk::PutNotes {
-            at: AiPlace::Track(track),
-            notes: vec![AiNote {
+        let put = core.ai(AiAsk::Rule(Rule::new("put in the notes", move |view| {
+            let note = Note {
                 start: 0,
                 length: 480,
                 key: 36,
                 velocity: 100,
-            }],
-        });
+                from: None,
+                made: Made::New,
+            };
+            let at = WriteAt::Track(view.doc.tracks[track as usize - 1].id);
+            let edited = notes::write_notes(view.doc, at, &[note]);
+            Ok(edited.map_err(refusal)?.edit)
+        })));
         assert!(
-            matches!(&put, AiAnswer::Done(d) if d.notes.is_some()),
+            matches!(&put, AiAnswer::Done(d) if d.step.is_some()),
             "{put:?}"
         );
     }

@@ -7,7 +7,8 @@ use meloet_model::made::{Made, Thing};
 use meloet_model::{Doc, Note, StripId, TrackId};
 use meloet_protocol::{AiCounts, Command, StripRef};
 
-use crate::ai::{AiAnswer, AiAsk, AiDone, AiPlace};
+use crate::ai::rule::testing::write_track;
+use crate::ai::{AiAnswer, AiAsk, AiDone};
 use crate::exporting::{ExportAsk, ExportDirs, ExportNews};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};
@@ -52,22 +53,15 @@ fn take(m: &Model) -> u32 {
     doc(m).tracks[0].clips[0].active_take_id().0
 }
 
-fn write(at: AiPlace, notes: Vec<Note>) -> AiAsk {
-    AiAsk::WriteNotes { at, notes }
-}
-
 #[test]
 fn asks_of_the_ai_link_and_intents_of_the_screen_on_one_song() {
     let m = &mut Model::new(Settings::default());
-    let wrote = done(
+    done(
         m,
-        write(
-            AiPlace::Track(1),
-            vec![note(0, 60), note(480, 64), note(960, 67)],
-        ),
+        write_track(1, vec![note(0, 60), note(480, 64), note(960, 67)]),
     );
     assert_eq!(marks(m), [(60, Ai), (64, Ai), (67, Ai)]);
-    let clip = wrote.clip.expect("a clip");
+    let clip = doc(m).tracks[0].clips[0].id.0;
     cmd(m, Command::OpenPianoRoll { track: 1 });
 
     // The person moves one note and writes one.
@@ -153,8 +147,8 @@ fn a_batch_of_the_ai_link_is_one_step_of_the_ai_links() {
         ask: Box::new(ask),
     };
     done(m, AiAsk::Begin { batch: 3 });
-    done(m, in_batch(write(AiPlace::Track(1), vec![note(480, 64)])));
-    done(m, in_batch(write(AiPlace::Track(1), vec![note(960, 67)])));
+    done(m, in_batch(write_track(1, vec![note(480, 64)])));
+    done(m, in_batch(write_track(1, vec![note(960, 67)])));
     let closed = done(m, AiAsk::Commit { batch: 3 });
     assert_eq!(closed.undo_count, 2);
     assert_eq!(marks(m), [(60, Person), (64, Ai), (67, Ai)]);
@@ -167,10 +161,7 @@ fn a_batch_of_the_ai_link_is_one_step_of_the_ai_links() {
 #[test]
 fn the_box_shows_the_record_while_it_is_open() {
     let m = &mut Model::new(Settings::default());
-    done(
-        m,
-        write(AiPlace::Track(1), vec![note(0, 60), note(480, 64)]),
-    );
+    done(m, write_track(1, vec![note(0, 60), note(480, 64)]));
     assert_eq!(m.view().ai_help.record, None);
     cmd(m, Command::OpenAiRecord);
     let record = m.view().ai_help.record.expect("the record");
@@ -260,7 +251,7 @@ fn the_note_is_written_beside_an_export_only_while_the_switch_is_on() {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    done(m, write(AiPlace::Track(1), vec![note(0, 60)]));
+    done(m, write_track(1, vec![note(0, 60)]));
     assert!(!m.view().ai_help.note_on_export);
     assert_eq!(notes_of(&export(m)), []);
 

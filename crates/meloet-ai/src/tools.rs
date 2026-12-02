@@ -49,8 +49,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::rules::notes::AiPlace;
 use meloet_core::ai::{
-    AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiOutcome, AiPlace, AiRefusal, AiSong,
+    AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiOutcome, AiRefusal, AiSong,
 };
 use meloet_model::{BuiltinInstrument, TempoMap, Track};
 use meloet_plugin::presets::PresetDirs;
@@ -479,6 +480,17 @@ fn done_value(d: &AiDone) -> Value {
     })
 }
 
+/// The answer of a tool that only writes.
+fn written(what: &str, asked: Result<AiDone, CallToolResult>) -> CallToolResult {
+    match asked {
+        Ok(d) => {
+            let value = done_value(&d);
+            done(format!("Done: {what}.\n{value}"), value)
+        }
+        Err(result) => result,
+    }
+}
+
 /// A place given as "bar.beat.tick" or as ticks, one of them.
 fn at_or_tick(map: &TempoMap, at: Option<&str>, tick: Option<u64>) -> Result<u64, CallToolResult> {
     let tick = match (at, tick) {
@@ -584,7 +596,13 @@ impl Tools {
 
     async fn ask(&self, ask: AiAsk) -> Result<AiDone, CallToolResult> {
         let what = ask.name();
-        match self.answer(ask).await? {
+        let answer = self.answer(ask).await?;
+        self.done_of(what, answer).await
+    }
+
+    /// What the answer to a write is for a tool: done, or the tool's answer that it is not.
+    async fn done_of(&self, what: &str, answer: AiAnswer) -> Result<AiDone, CallToolResult> {
+        match answer {
             AiAnswer::Done(d) => Ok(*d),
             AiAnswer::Refused(AiRefusal::Unchanged) => Err(self.no_change().await),
             AiAnswer::Refused(AiRefusal::Unsaved) => Err(failed(UNSAVED)),
@@ -608,13 +626,7 @@ impl Tools {
 
     async fn write(&self, ask: AiAsk) -> CallToolResult {
         let what = ask.name();
-        match self.ask(ask).await {
-            Ok(d) => {
-                let value = done_value(&d);
-                done(format!("Done: {what}.\n{value}"), value)
-            }
-            Err(result) => result,
-        }
+        written(what, self.ask(ask).await)
     }
 
     /// One of the screen's intents, as one step.
@@ -807,8 +819,9 @@ impl Tools {
         };
         let notes = check!(notes::notes_in(&map, &args.notes, origin));
         let asked = notes.len();
-        let (d, value) = check!(self.put(AiAsk::WriteNotes { at, notes }, &map, &read).await);
-        let line = notes::notes_line(&d, &value);
+        let rule = crate::rules::notes::write(at, notes);
+        let (n, value) = check!(self.put_notes(rule, &map, &read).await);
+        let line = notes::notes_line(&n, &value);
         Ok(done(
             format!("Done: write notes. Of {asked} notes, {line}\n{value}"),
             value,
@@ -832,12 +845,8 @@ impl Tools {
         if args.notes.is_empty() || args.notes.len() > MAX_NOTES {
             return Ok(failed(format!("give 1 to {MAX_NOTES} note indexes")));
         }
-        Ok(self
-            .write(AiAsk::DeleteNotes {
-                take: args.take,
-                notes: args.notes,
-            })
-            .await)
+        let rule = crate::rules::notes::delete(args.take, args.notes);
+        Ok(self.write_rule(rule).await)
     }
 
     /// Makes an empty keys clip from the head of a bar, named after its track, as one undo
@@ -879,7 +888,7 @@ impl Tools {
                 )));
             }
         };
-        let (d, mut value) = check!(self.put(ask, &map, &read).await);
+        let (d, mut value) = check!(self.put(ask, &map).await);
         let made = check!(self.read().await);
         let clip = (made.song.doc.tracks.iter())
             .flat_map(|t| t.clips.iter())

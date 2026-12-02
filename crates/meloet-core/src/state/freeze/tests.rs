@@ -698,3 +698,42 @@ fn a_song_opened_with_a_frozen_track_does_not_load_its_plugins() {
     assert_eq!(state_of(&other, 1), FreezeState::Frozen);
     assert!(loads(&tick(&mut other, 900 * SECOND)).is_empty());
 }
+
+#[test]
+fn a_rule_that_would_change_the_sound_of_a_frozen_track_makes_no_step() {
+    use crate::ai::{AiAnswer, AiAsk, AiRefusal};
+
+    let (mut m, _) = frozen();
+    let before = steps(&m);
+    let note = meloet_model::Note {
+        start: 0,
+        length: 480,
+        key: 60,
+        velocity: 90,
+        from: None,
+        made: meloet_model::Made::New,
+    };
+    m.handle(Input::Ai(crate::ai::rule::testing::write_track(
+        1,
+        vec![note],
+    )));
+    // As for an ask core knows.
+    assert_eq!(
+        m.take_ai_answer(),
+        Some(AiAnswer::Refused(AiRefusal::Unchanged))
+    );
+    m.handle(Input::Ai(AiAsk::CreateClip {
+        track: 1,
+        tick: 8 * BAR,
+    }));
+    assert_eq!(
+        m.take_ai_answer(),
+        Some(AiAnswer::Refused(AiRefusal::Unchanged))
+    );
+    assert_eq!(steps(&m), before);
+    let track = TrackRef {
+        number: 1,
+        name: "ピアノ".to_owned(),
+    };
+    assert_eq!(status(&m), Some(StatusMessage::FrozenTrack { track }));
+}

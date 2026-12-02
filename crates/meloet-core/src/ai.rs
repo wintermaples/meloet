@@ -1,7 +1,8 @@
 //! What the AI link (the crate `meloet-ai`, its socket and its MCP tools) asks of the core,
 //! and what it gets back (docs/architecture.md 24-11). Every write is one undoable step with
 //! a step name the history band already has. Some are the screen's own intents
-//! ([`AiAsk::Screen`]); they come through `Input::Ai` all the same.
+//! ([`AiAsk::Screen`]) and some are rules of the asker's own ([`AiAsk::Rule`]); they come
+//! through `Input::Ai` all the same.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -10,63 +11,23 @@ pub use meloet_analysis::hearing::{
     Band as AiBand, BandLayout as AiBandLayout, BandLevel as AiBandLevel, Gathered as AiAnalysis,
     Overlap as AiOverlap, PartLevels as AiLoudness, Section as AiSection, Shared as AiShared,
 };
+use meloet_model::edit::EditError;
 use meloet_model::effects::EffectKind;
 use meloet_model::{
-    AutoPoint, AutoTarget, BuiltinInstrument, ClipEdge, InstrumentRef, Note, NoteField,
-    OutputChange, PluginPlace, PluginRef, QuantizeSettings, Song, StripId, TickRange, TrackId,
+    AutoPoint, AutoTarget, BuiltinInstrument, InstrumentRef, OutputChange, PluginPlace, PluginRef,
+    Song, StripId, TickRange, TrackId,
 };
 use meloet_protocol::{Command, ExportFormat, HistoryRow, LibraryView, RecordFormat};
 
 pub use crate::exporting::{OutputLevel as AiOutputLevel, PassLevels, capture_longest_s};
 pub use crate::plugins::hosts::{OutputSet, PresetAsk, PresetInfo, PresetSaid};
 
+pub(crate) mod rule;
+pub use rule::{Rule, RuleView};
+
 /// Called on the core thread with the switch 「AI とつなぐ」, once when it is set and again
 /// whenever the switch changes. Must not wait.
 pub type AiSwitch = Box<dyn Fn(bool) + Send>;
-
-/// Where written notes go.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiPlace {
-    /// The track of this number (from 1, as the arrange shows it): the clip that holds the
-    /// earliest start, or else a new clip.
-    Track(u32),
-    /// This keys clip; it grows when the notes go past it.
-    Clip(u32),
-}
-
-/// A note to put in, before it is known to fit: it may start before the song or after its
-/// end, and its key may be off the keyboard (a file brought in, a moved copy).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AiNote {
-    pub start: i64,
-    pub length: u64,
-    pub key: i32,
-    pub velocity: u8,
-}
-
-/// Which notes of a clip's shown take to copy. Only notes that sound (those that start
-/// inside the clip) are copied, as long as they sound.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AiPick {
-    All,
-    /// Indexes in the take.
-    Notes(Vec<u32>),
-    /// Notes that start in `[from, to)`.
-    Range {
-        from: u64,
-        to: u64,
-    },
-}
-
-/// How far copied notes move.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiShift {
-    Ticks(i64),
-    /// Whole bars, counted from the bar of the earliest copied note.
-    Bars(i64),
-    /// The clip's start (the range's `from` for [`AiPick::Range`]) goes to this tick.
-    To(u64),
-}
 
 /// Why a note was not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,58 +41,8 @@ pub enum AiNoteWhy {
     OutsideSourceClip,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AiNoteNot {
-    /// The note's index in the ask (for a copy: in the take copied from).
-    pub index: u32,
-    pub note: AiNote,
-    pub why: AiNoteWhy,
-}
-
-/// A note written shorter than asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AiNoteCut {
-    pub index: u32,
-    pub note: AiNote,
-    /// The length it got.
-    pub length: u64,
-    /// At the end of the clip made for the write; else at the end of the song.
-    pub at_clip_end: bool,
-}
-
-/// At most this many notes are listed in [`AiNotesDone::not_written`] and in `cut`.
-pub const MAX_TOLD: usize = 200;
-
-/// What a write of notes did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AiNotesDone {
-    pub clip: u32,
-    /// The clip's track, as its number from 1.
-    pub track: u32,
-    pub clip_made: bool,
-    /// The clip's start and end before the write; `None` for a clip made.
-    pub was: Option<(u64, u64)>,
-    pub now: (u64, u64),
-    pub written: u32,
-    /// The first [`MAX_TOLD`]; `not_written_count` is how many there are.
-    pub not_written: Vec<AiNoteNot>,
-    pub not_written_count: u32,
-    pub cut: Vec<AiNoteCut>,
-    pub cut_count: u32,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum AiAsk {
-    /// Song positions; `from` is ignored.
-    WriteNotes {
-        at: AiPlace,
-        notes: Vec<Note>,
-    },
-    /// Indexes in the take, which must be the take a clip shows now.
-    DeleteNotes {
-        take: u32,
-        notes: Vec<u32>,
-    },
     /// `track` is a number from 1.
     CreateClip {
         track: u32,
@@ -142,23 +53,6 @@ pub enum AiAsk {
         track: u32,
         tick: u64,
         end: u64,
-    },
-    /// Many notes as one step. Those that cannot be written are told in the answer. Into a
-    /// track: the clip that holds the earliest start, or a new clip as long as the notes
-    /// need. Refused when a clip of the track is in the way.
-    PutNotes {
-        at: AiPlace,
-        notes: Vec<AiNote>,
-    },
-    /// Notes of the take `clip` shows into another place, as [`AiAsk::PutNotes`]. `take`:
-    /// refused when the clip shows another take now.
-    CopyNotes {
-        clip: u32,
-        take: Option<u32>,
-        pick: AiPick,
-        to: AiPlace,
-        shift: AiShift,
-        transpose: i32,
     },
     RenameClip {
         clip: u32,
@@ -223,12 +117,6 @@ pub enum AiAsk {
     ScreenWhen {
         command: Command,
         on: bool,
-    },
-    /// Notes of the take a clip shows now, by their indexes in it.
-    EditNotes {
-        take: u32,
-        notes: Vec<u32>,
-        edit: AiNoteEdit,
     },
     DeleteClips {
         clips: Vec<u32>,
@@ -390,6 +278,9 @@ pub enum AiAsk {
     Voice {
         clip: u32,
     },
+    /// A write that is a rule of the asker's own: run when its turn comes, and its edit made
+    /// one step. `Unchanged` when the edit is not taken.
+    Rule(Rule),
 }
 
 /// The screen's intents an AI may send through [`AiAsk::Screen`]: each changes the song as
@@ -512,32 +403,6 @@ pub(crate) fn screen_no_step(command: &Command) -> bool {
     matches!(command, Command::ToggleSolo { .. } | Command::ToggleLoop)
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum AiNoteEdit {
-    Move {
-        ticks: i64,
-        keys: i32,
-        copy: bool,
-    },
-    Resize {
-        edge: ClipEdge,
-        ticks: i64,
-    },
-    Velocity {
-        delta: i32,
-    },
-    /// Each picked note gets the value.
-    Set {
-        field: NoteField,
-        value: i64,
-    },
-    Quantize(QuantizeSettings),
-    /// Back to where they were played.
-    Unquantize,
-    /// 「ノートを加工する」.
-    Shape(meloet_protocol::NoteShape),
-}
-
 /// A sound a track can have, as the AI names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AiInstrument {
@@ -562,7 +427,6 @@ impl AiAsk {
     pub fn name(&self) -> &'static str {
         match self {
             AiAsk::Screen(_) | AiAsk::ScreenWhen { .. } => "change the song",
-            AiAsk::EditNotes { .. } => "edit notes",
             AiAsk::DeleteClips { .. } => "delete clips",
             AiAsk::SwitchTake { .. } => "switch the take",
             AiAsk::SetInstrument { .. } => "set the instrument",
@@ -596,12 +460,8 @@ impl AiAsk {
             AiAsk::ImportAudio { .. } => "import audio",
             AiAsk::SetPluginOutput { .. } => "set the plugin's output",
             AiAsk::Voice { .. } => "read the voice",
-            AiAsk::WriteNotes { .. } => "write notes",
-            AiAsk::DeleteNotes { .. } => "delete notes",
             AiAsk::CreateClip { .. } => "create a clip",
             AiAsk::CreateClipTo { .. } => "create a clip",
-            AiAsk::PutNotes { .. } => "put in the notes",
-            AiAsk::CopyNotes { .. } => "copy notes",
             AiAsk::RenameClip { .. } => "rename a clip",
             AiAsk::SetTempo { .. } => "set the tempo",
             AiAsk::AddMarker { .. } => "add a marker",
@@ -614,6 +474,7 @@ impl AiAsk {
             AiAsk::Proposals => "read the proposals",
             AiAsk::Undo => "undo",
             AiAsk::Pointed => "read what the person points at",
+            AiAsk::Rule(rule) => rule.name(),
         }
     }
 }
@@ -851,8 +712,6 @@ pub struct AiDone {
     pub clip: Option<u32>,
     /// The take that clip shows afterwards.
     pub take: Option<u32>,
-    /// For a write of notes: where they went and which were left out.
-    pub notes: Option<Box<AiNotesDone>>,
     /// The track added, as its number from 1.
     pub track: Option<u32>,
     /// The ask goes on: its outcome comes under this ticket in [`AiSong::outcomes`]; with
@@ -1002,6 +861,28 @@ pub enum AiRefusal {
         sets: u32,
         longest_s: f64,
     },
+}
+
+/// What the model said of an edit it did not make, as the AI link is told.
+pub fn refusal(e: EditError) -> AiRefusal {
+    match e {
+        EditError::NoSuchTrack(t) => AiRefusal::NoSuchTrack(t.0),
+        EditError::NoSuchClip(c) => AiRefusal::NoSuchClip(c.0),
+        EditError::NoSuchNote(i) => AiRefusal::NoSuchNote(i as u32),
+        EditError::NotKeys | EditError::WrongKind => AiRefusal::NotKeys,
+        EditError::Overlap => AiRefusal::Overlap,
+        EditError::OffTheSong | EditError::OutOfClip => AiRefusal::OffTheSong,
+        EditError::BadNote => AiRefusal::BadNote,
+        EditError::NoSuchInsert => AiRefusal::SlotEmpty,
+        EditError::SlotTaken => AiRefusal::SlotTaken,
+        EditError::NoSuchPlugin => AiRefusal::NoSuchPlugin,
+        EditError::NoSuchPoint => AiRefusal::NoSuchPoint,
+        EditError::Unchanged => AiRefusal::Unchanged,
+        EditError::NoSuchReturn => {
+            AiRefusal::Cannot("the song has no such return; get_mixer lists them".to_owned())
+        }
+        e => AiRefusal::Cannot(format!("meloet could not do it ({e:?})")),
+    }
 }
 
 /// A range to render and measure, through the export's own engine.

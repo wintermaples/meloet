@@ -3,7 +3,8 @@
 use meloet_model::{Doc, Note, TrackId};
 use meloet_protocol::{Command, SendBus, StripRef, TimelineRef};
 
-use crate::ai::{AiAnswer, AiAsk, AiDone, AiPlace, AiRefusal};
+use crate::ai::rule::testing::write_clip;
+use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model, PluginSaid, StateAsk};
 
@@ -131,17 +132,10 @@ fn mix_and_write(m: &mut Model) -> u32 {
     done(m, screen(7, send));
     let made = done(m, in_batch(7, AiAsk::CreateClip { track: 1, tick: 0 }));
     let clip = made.clip.expect("the clip made");
-    let wrote = done(
+    done(
         m,
-        in_batch(
-            7,
-            AiAsk::WriteNotes {
-                at: AiPlace::Clip(clip),
-                notes: vec![note(0, 60), note(480, 64)],
-            },
-        ),
+        in_batch(7, write_clip(clip, vec![note(0, 60), note(480, 64)])),
     );
-    assert_eq!(wrote.clip, Some(clip));
     clip
 }
 

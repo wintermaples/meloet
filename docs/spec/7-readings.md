@@ -1282,7 +1282,7 @@ Texts (`builder`, all "(to ask)"):
 | Box of a held MIDI file | 「落とした小節から、新しい鍵盤のトラックに入れます。」 | developers (to ask) |
 | Status line | 「{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。」, 「{file} は MIDI のファイルとして読めませんでした。」, 「{file} にはノートがありません。」, 「{file} はノートが多すぎます（{max} まで）。」, 「MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます」 | developers (to ask) |
 | When to ask | Only when taking the file's tempo and meter would change the song's timeline (a file with no tempo is 120 in 4/4, as the standard says) | developers |
-| Program to sound | A small table (`gm_instrument` in crates/meloet-core/src/midi/import.rs): pianos, mallets, organs, guitars, basses, strings, pads, brass, reeds and pipes, synth leads to the nearest built-in sound; 47 and 113 to 127 to the grand piano | developers |
+| Program to sound | A small table (`gm_instrument` in crates/meloet-smf/src/import.rs): pianos, mallets, organs, guitars, basses, strings, pads, brass, reeds and pipes, synth leads to the nearest built-in sound; 47 and 113 to 127 to the grand piano | developers |
 | Several MIDI files dropped | None is read (each would ask its own question); while they are held no frame shows and the box has the gray.8 border of a file that cannot be added. Text 「MIDI のファイルは 1 つずつ落としてください」 (status line, `msg.midiMany`) and the same with 「。」 in the box (`drop.midiMany`) | user (nothing goes in); the text: developers, builder (to ask) |
 | MIDI and audio files dropped together | The audio files go in as they do alone, one MIDI file at the bar of the same place (two or more MIDI files: none); the box and the line speak only of the audio files | developers |
 

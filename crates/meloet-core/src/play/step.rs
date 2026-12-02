@@ -39,7 +39,7 @@ struct Written {
     clip: ClipId,
     clip_made: bool,
     count: usize,
-    /// The song and its version just after the step ([`Play::ai_place`]).
+    /// The song and its version just after the step ([`Play::song_place`]).
     place: (u32, u64),
 }
 
@@ -161,7 +161,7 @@ impl Play {
         velocity: u8,
         effects: &mut Vec<Effect>,
     ) -> Option<StatusMessage> {
-        let amend = chord.written.filter(|w| w.place == self.ai_place());
+        let amend = chord.written.filter(|w| w.place == self.song_place());
         let at = match amend {
             Some(w) => WriteAt::Clip(w.clip),
             None => self.step_target()?,
@@ -212,7 +212,7 @@ impl Play {
                 }
                 chord.written = Some(Written {
                     count,
-                    place: self.ai_place(),
+                    place: self.song_place(),
                     ..before
                 });
             }
@@ -224,7 +224,7 @@ impl Play {
                     clip: w.clip,
                     clip_made: made,
                     count: 1,
-                    place: self.ai_place(),
+                    place: self.song_place(),
                 });
             }
         }
@@ -237,7 +237,7 @@ impl Play {
         let Some(chord) = self.step.chord.take() else {
             return;
         };
-        let ours = chord.written.is_some_and(|w| w.place == self.ai_place());
+        let ours = chord.written.is_some_and(|w| w.place == self.song_place());
         if ours && !self.is_moving() && self.play_line() == chord.start {
             self.locate(chord.end, effects);
         }

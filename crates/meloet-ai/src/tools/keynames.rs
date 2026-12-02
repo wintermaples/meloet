@@ -1,6 +1,6 @@
 //! Which key of a track's sound is which drum (`get_key_names`).
 
-use meloet_core::ai::{AiAnswer, AiAsk, AiKey, AiKeyMap, AiKeyNote, AiKeySource};
+use meloet_core::ai::{AiAnswer, AiAsk, KeyEntry, KeyMap, KeyMapNote, KeyNameSource};
 use meloet_core::play::keynames::read_sf2;
 use rmcp::model::CallToolResult;
 use rmcp::{
@@ -19,61 +19,61 @@ pub struct KeyNamesArgs {
     pub track: TrackRef,
 }
 
-fn source_name(source: AiKeySource) -> &'static str {
+fn source_name(source: KeyNameSource) -> &'static str {
     match source {
-        AiKeySource::Builtin => "builtin",
-        AiKeySource::Sf2SampleName => "sf2_sample_name",
-        AiKeySource::Lv2Midnam => "lv2_midnam",
-        AiKeySource::GeneralMidiGuess => "general_midi_guess",
-        AiKeySource::None => "none",
+        KeyNameSource::Builtin => "builtin",
+        KeyNameSource::Sf2SampleName => "sf2_sample_name",
+        KeyNameSource::Lv2Midnam => "lv2_midnam",
+        KeyNameSource::GeneralMidiGuess => "general_midi_guess",
+        KeyNameSource::None => "none",
     }
 }
 
-fn source_text(map: &AiKeyMap) -> &'static str {
+fn source_text(map: &KeyMap) -> &'static str {
     match map.source {
-        AiKeySource::Builtin => {
+        KeyNameSource::Builtin => {
             "meloet's own kit: the names are the rows its drum piano roll shows (in Japanese, as \
              the person sees them)."
         }
-        AiKeySource::Sf2SampleName => {
+        KeyNameSource::Sf2SampleName => {
             "An SF2 file has no names for its keys: these names are the names of the samples \
              each key plays, which usually say the drum."
         }
-        AiKeySource::Lv2Midnam => "The names are the plugin's own (its MIDNAM note names).",
-        AiKeySource::GeneralMidiGuess => {
+        KeyNameSource::Lv2Midnam => "The names are the plugin's own (its MIDNAM note names).",
+        KeyNameSource::GeneralMidiGuess => {
             "Nothing in this sound names its keys: these are only the usual General MIDI drum \
              layout (the names meloet's drum piano roll shows for SF2 kits), and this sound may \
              put its drums elsewhere. Listen with render_note to be sure."
         }
-        AiKeySource::None if map.kit => "This sound does not name its keys.",
-        AiKeySource::None => {
+        KeyNameSource::None if map.kit => "This sound does not name its keys.",
+        KeyNameSource::None => {
             "Not a drum kit: its keys play one sound at different pitches, so they have no names."
         }
     }
 }
 
-fn note_text(note: AiKeyNote) -> &'static str {
+fn note_text(note: KeyMapNote) -> &'static str {
     match note {
-        AiKeyNote::NotInstalled => {
+        KeyMapNote::NotInstalled => {
             "The sound pack on this PC does not have this instrument: the track plays a sine \
              wave in its place."
         }
-        AiKeyNote::NotRead => {
+        KeyMapNote::NotRead => {
             "Its samples are not in memory yet; the track is silent until they are read."
         }
-        AiKeyNote::SampleNames => {
+        KeyMapNote::SampleNames => {
             "Several samples on one key (layers) are joined with \" / \"; the mark of a stereo \
              half (L, R) is left out."
         }
-        AiKeyNote::Sf2Unreadable => "The SF2 file could not be read just now.",
-        AiKeyNote::Sf2Missing => {
+        KeyMapNote::Sf2Unreadable => "The SF2 file could not be read just now.",
+        KeyMapNote::Sf2Missing => {
             "No SF2 file added on this PC has this preset: the track plays a sine wave in its \
              place."
         }
     }
 }
 
-fn key_value(k: &AiKey) -> Value {
+fn key_value(k: &KeyEntry) -> Value {
     let mut value = json!({
         "key": k.key,
         "note": key_name(k.key),
@@ -125,7 +125,7 @@ impl Tools {
             };
         }
         let mut notes = vec![source_text(&map).to_owned()];
-        if map.source == AiKeySource::Sf2SampleName && !map.certain {
+        if map.source == KeyNameSource::Sf2SampleName && !map.certain {
             notes.push(
                 "Keys whose source is general_midi_guess have no sample of their own and are \
                  named by the General MIDI layout, as a guess."

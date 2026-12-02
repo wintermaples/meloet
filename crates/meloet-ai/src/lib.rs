@@ -11,6 +11,7 @@ mod windows;
 #[cfg(windows)]
 use windows as os;
 
+mod heard;
 mod port;
 mod scratch;
 mod song;

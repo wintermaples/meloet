@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use meloet_model::{InstrumentRef, PluginChange, PluginPlace};
+use meloet_model::{Author, InstrumentRef, PluginChange, PluginPlace};
 
 use super::{Phase, Want};
 use crate::ai::{AiOutcome, AiPluginState, AiPutEnd, AiRefusal, AiState, AiStatePut};
@@ -34,7 +34,7 @@ const ENDS_KEPT: usize = 32;
 type Said = (Option<Arc<[u8]>>, u64);
 
 #[derive(Debug, Default)]
-pub(super) struct AiStates {
+pub(super) struct StatePuts {
     /// What plugins said for the AI link, by their tickets, and when it came.
     said: HashMap<u64, Said>,
     /// The plugins asked for their state for the AI link, and when.
@@ -52,7 +52,7 @@ pub(super) struct AiStates {
     from_song: Vec<u64>,
 }
 
-impl AiStates {
+impl StatePuts {
     /// A state is on its way into the plugin of this ticket.
     pub(super) fn putting_into(&self, ticket: u64) -> bool {
         self.putting.iter().any(|p| p.ticket == ticket)
@@ -64,7 +64,7 @@ impl AiStates {
 struct Putting {
     ticket: u64,
     /// The AI link's ticket.
-    ai: u64,
+    asker: u64,
     /// `Plug::puts` when it was sent: a state put back after it (undo, redo) overtakes it.
     puts: u32,
     place: PluginPlace,
@@ -72,7 +72,7 @@ struct Putting {
 
 impl Play {
     /// The ticket of the plugin at `place`, when it is loaded and sounds.
-    fn ai_plug(&self, place: PluginPlace) -> Result<u64, AiRefusal> {
+    fn loaded_ticket(&self, place: PluginPlace) -> Result<u64, AiRefusal> {
         self.doc().plugin(place).ok_or(AiRefusal::NoSuchPlugin)?;
         (self.plugin_tickets().into_iter())
             .find(|(p, _)| *p == place)
@@ -82,17 +82,18 @@ impl Play {
 
     /// The AI link reads the whole state of the plugin at `place`: what the plugin said since
     /// it was asked, or the plugin is asked now.
-    pub(crate) fn ai_plugin_state(
+    pub(crate) fn read_plugin_state(
         &mut self,
         place: PluginPlace,
         effects: &mut Vec<Effect>,
     ) -> Result<AiState, AiRefusal> {
-        let ticket = self.ai_plug(place)?;
+        let ticket = self.loaded_ticket(place)?;
         let now = self.now_us;
-        let ai = &mut self.plugs.ai;
-        ai.said
+        let state_puts = &mut self.plugs.state_puts;
+        state_puts
+            .said
             .retain(|_, (_, at)| now.saturating_sub(*at) <= KEEP_US);
-        if let Some((state, _)) = ai.said.remove(&ticket) {
+        if let Some((state, _)) = state_puts.said.remove(&ticket) {
             let bytes = state.ok_or(AiRefusal::PluginNotLoaded)?;
             let plugin = self.doc().plugin(place).ok_or(AiRefusal::NoSuchPlugin)?;
             return Ok(AiState::Got(AiPluginState {
@@ -100,39 +101,41 @@ impl Play {
                 bytes,
             }));
         }
-        ai.asked
+        state_puts
+            .asked
             .retain(|(_, at)| now.saturating_sub(*at) < ASK_AGAIN_US);
-        if !ai.asked.iter().any(|(t, _)| *t == ticket) {
-            ai.asked.push((ticket, now));
+        if !state_puts.asked.iter().any(|(t, _)| *t == ticket) {
+            state_puts.asked.push((ticket, now));
             effects.push(Effect::AskPlugin {
                 ticket,
-                ask: PluginAsk::State(StateAsk::Ai),
+                ask: PluginAsk::State(StateAsk::Read),
             });
         }
         Ok(AiState::Waiting)
     }
 
     /// The plugin said its state for the AI link.
-    pub(in crate::play) fn ai_state_said(&mut self, ticket: u64, state: Option<Arc<[u8]>>) {
+    pub(in crate::play) fn state_read_said(&mut self, ticket: u64, state: Option<Arc<[u8]>>) {
         let now = self.now_us;
-        let ai = &mut self.plugs.ai;
-        ai.asked.retain(|(t, _)| *t != ticket);
-        ai.said
+        let state_puts = &mut self.plugs.state_puts;
+        state_puts.asked.retain(|(t, _)| *t != ticket);
+        state_puts
+            .said
             .retain(|_, (_, at)| now.saturating_sub(*at) <= KEEP_US);
-        ai.said.insert(ticket, (state, now));
+        state_puts.said.insert(ticket, (state, now));
     }
 
-    /// The AI link puts a whole state into the plugin at `place`, under its ticket `ai`. The
+    /// The AI link puts a whole state into the plugin at `place`, under its ticket `asker`. The
     /// step comes when the plugin has taken it.
-    pub(crate) fn ai_put_plugin_state(
+    pub(crate) fn put_plugin_state(
         &mut self,
         place: PluginPlace,
         state: Arc<[u8]>,
-        ai: u64,
+        asker: u64,
         effects: &mut Vec<Effect>,
     ) -> Result<(), AiRefusal> {
-        let ticket = self.ai_plug(place)?;
-        if self.plugs.ai.putting.iter().any(|p| p.ticket == ticket) {
+        let ticket = self.loaded_ticket(place)?;
+        if (self.plugs.state_puts.putting.iter()).any(|p| p.ticket == ticket) {
             return Err(AiRefusal::PluginBusy);
         }
         let plug = self.plugs.of(ticket).ok_or(AiRefusal::PluginNotLoaded)?;
@@ -149,9 +152,9 @@ impl Play {
         self.want_base(ticket, effects);
         let visiting = self.end_visit(ticket, effects);
         let puts = self.plugs.of(ticket).map_or(0, |plug| plug.puts);
-        self.plugs.ai.putting.push(Putting {
+        self.plugs.state_puts.putting.push(Putting {
             ticket,
-            ai,
+            asker,
             puts,
             place,
         });
@@ -167,19 +170,19 @@ impl Play {
     }
 
     /// The plugin took a state the AI link put into it, refused it, or its process is gone.
-    pub(in crate::play) fn ai_state_put(
+    pub(in crate::play) fn state_put_said(
         &mut self,
         ticket: u64,
         put: Result<Arc<[u8]>, HostError>,
         effects: &mut Vec<Effect>,
     ) {
-        let putting = &mut self.plugs.ai.putting;
+        let putting = &mut self.plugs.state_puts.putting;
         let Some(at) = putting.iter().position(|p| p.ticket == ticket) else {
             return;
         };
         let going = putting.remove(at);
         let end = match put {
-            Ok(now) => self.ai_state_taken(&going, now, effects),
+            Ok(now) => self.put_state_taken(&going, now, effects),
             Err(HostError::Refused(why)) => {
                 self.put_song_state_back(ticket, effects);
                 AiPutEnd::Refused(why)
@@ -215,23 +218,23 @@ impl Play {
                 "the plugin could not take the state ({why}); no step was made"
             )),
         };
-        self.plugs.ai.ended.push((going.ai, outcome));
+        self.plugs.state_puts.ended.push((going.asker, outcome));
         let undo_count = self.undo_count();
-        let ends = &mut self.plugs.ai.ends;
+        let ends = &mut self.plugs.state_puts.ends;
         if ends.len() == ENDS_KEPT {
             ends.remove(0);
         }
-        ends.push((going.ai, AiStatePut { end, undo_count }));
+        ends.push((going.asker, AiStatePut { end, undo_count }));
     }
 
-    /// How the AI link's put of `ai` ended, or `Waiting` while the plugin takes it.
-    pub(crate) fn ai_state_put_end(&self, ai: u64) -> Result<AiState, AiRefusal> {
-        let ai_states = &self.plugs.ai;
-        if ai_states.putting.iter().any(|p| p.ai == ai) {
+    /// How the AI link's put of `asker` ended, or `Waiting` while the plugin takes it.
+    pub(crate) fn state_put_end(&self, asker: u64) -> Result<AiState, AiRefusal> {
+        let state_puts = &self.plugs.state_puts;
+        if state_puts.putting.iter().any(|p| p.asker == asker) {
             return Ok(AiState::Waiting);
         }
-        (ai_states.ends.iter())
-            .find(|(t, _)| *t == ai)
+        (state_puts.ends.iter())
+            .find(|(t, _)| *t == asker)
             .map(|(_, put)| AiState::Put(put.clone()))
             .ok_or_else(|| AiRefusal::Cannot("that put of a state is not known any more".into()))
     }
@@ -239,7 +242,7 @@ impl Play {
     /// The step of a state the plugin took: what the plugin says its state is since, as for
     /// every step of a plugin. A plugin that passed over what it was given says the state it
     /// had, which is no step.
-    fn ai_state_taken(
+    fn put_state_taken(
         &mut self,
         going: &Putting,
         now: Arc<[u8]>,
@@ -269,7 +272,7 @@ impl Play {
                     plug.plugin = now;
                 }
                 let steps = self.undo_count();
-                self.by_ai(|play| play.apply_own(edit, effects));
+                self.by(Author::Ai, |play| play.apply_own(edit, effects));
                 match self.undo_count() {
                     now if now > steps => {
                         AiPutEnd::Step(self.history_rows(now, now).pop().map(Box::new))
@@ -326,19 +329,19 @@ impl Play {
         };
         let (key, spot) = (plug.plugin.key.clone(), plug.spot);
         if from_song {
-            self.plugs.ai.from_song.push(ticket);
+            self.plugs.state_puts.from_song.push(ticket);
         }
-        self.plugs.ai.revive = Some((key, self.now_us + REVIVE_US));
+        self.plugs.state_puts.revive = Some((key, self.now_us + REVIVE_US));
         self.reload_at(spot, effects);
     }
 
     /// A plugin of the song was told as stopped.
     pub(super) fn revive_stopped(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
-        let Some((key, until)) = &self.plugs.ai.revive else {
+        let Some((key, until)) = &self.plugs.state_puts.revive else {
             return;
         };
         if self.now_us > *until {
-            self.plugs.ai.revive = None;
+            self.plugs.state_puts.revive = None;
             return;
         }
         let spot = (self.plugs.of(ticket))
@@ -355,7 +358,7 @@ impl Play {
             return;
         };
         let ticket = plug.ticket;
-        let from_song = &mut self.plugs.ai.from_song;
+        let from_song = &mut self.plugs.state_puts.from_song;
         if let Some(at) = from_song.iter().position(|t| *t == ticket) {
             from_song.remove(at);
             self.load_from_song(spot, effects);
@@ -392,8 +395,8 @@ impl Play {
     }
 
     /// How the puts of the AI link ended since this was last asked, under its tickets.
-    pub(crate) fn take_ai_puts_ended(&mut self) -> Vec<(u64, AiOutcome)> {
-        std::mem::take(&mut self.plugs.ai.ended)
+    pub(crate) fn take_puts_ended(&mut self) -> Vec<(u64, AiOutcome)> {
+        std::mem::take(&mut self.plugs.state_puts.ended)
     }
 }
 

@@ -1797,6 +1797,26 @@ fn lane_plugin(doc: &Doc, track: TrackId, target: ModelTarget) -> Option<(&str, 
 }
 
 impl Play {
+    /// The steps made inside `f` are `author`'s: what they make or change is marked as
+    /// theirs (`meloet_model::made`). Every way a change of the AI link, or one the person
+    /// accepts from it, becomes a step goes through here, with `Author::Ai`.
+    pub(crate) fn by<R>(
+        &mut self,
+        author: meloet_model::Author,
+        f: impl FnOnce(&mut Play) -> R,
+    ) -> R {
+        let was = self.history.author();
+        self.history.set_author(author);
+        let out = f(self);
+        self.history.set_author(was);
+        out
+    }
+
+    /// Whose the steps made from now on are; [`Play::by`] where a closure will do.
+    pub(crate) fn set_author(&mut self, author: meloet_model::Author) {
+        self.history.set_author(author);
+    }
+
     pub fn history_view(&self) -> HistoryView {
         let (undone, redo) = (self.history.undo_count(), self.history.redo_count());
         let total = undone + redo;

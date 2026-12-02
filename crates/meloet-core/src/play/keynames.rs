@@ -21,7 +21,7 @@ use meloet_soundfiles::sf2store::Sf2Store;
 use meloet_soundfiles::{Samples, sampled};
 
 use super::Play;
-use crate::ai::{AiAnswer, AiKey, AiKeyMap, AiKeyNote, AiKeySource, AiRefusal};
+use crate::ai::{AiAnswer, AiRefusal, KeyEntry, KeyMap, KeyMapNote, KeyNameSource};
 use crate::catalog::Catalog;
 
 /// The names of the rows of meloet's own kits as the drum piano roll shows them
@@ -112,11 +112,11 @@ fn range_of(keys: &[u8]) -> Option<(u8, u8)> {
     Some((*keys.first()?, *keys.last()?))
 }
 
-fn map_of(sound: InstrumentRef, kit: bool) -> AiKeyMap {
-    AiKeyMap {
+fn map_of(sound: InstrumentRef, kit: bool) -> KeyMap {
+    KeyMap {
         sound,
         kit,
-        source: AiKeySource::None,
+        source: KeyNameSource::None,
         certain: true,
         keys: Vec::new(),
         range: None,
@@ -126,39 +126,35 @@ fn map_of(sound: InstrumentRef, kit: bool) -> AiKeyMap {
 }
 
 /// A key named by General MIDI's layout, if it names it.
-fn guessed(key: u8, sounds: Option<bool>) -> AiKey {
+fn guessed(key: u8, sounds: Option<bool>) -> KeyEntry {
     let name = gm_name(key);
-    AiKey {
+    KeyEntry {
         key,
         name: name.map(str::to_owned),
         id: None,
         sounds,
         source: match name {
-            Some(_) => AiKeySource::GeneralMidiGuess,
-            None => AiKeySource::None,
+            Some(_) => KeyNameSource::GeneralMidiGuess,
+            None => KeyNameSource::None,
         },
     }
 }
 
 /// General MIDI's drum names on the keys that sound, or on every key it names.
-fn guess(map: &mut AiKeyMap, sounding: Option<&[u8]>) {
+fn guess(map: &mut KeyMap, sounding: Option<&[u8]>) {
     map.keys = match sounding {
         Some(keys) => keys.iter().map(|&key| guessed(key, Some(true))).collect(),
         None => (GM_FIRST..GM_FIRST + GM_NAMES.len() as u8)
             .map(|key| guessed(key, None))
             .collect(),
     };
-    map.source = AiKeySource::GeneralMidiGuess;
+    map.source = KeyNameSource::GeneralMidiGuess;
     map.certain = false;
 }
 
 impl Play {
     /// What each key of the sound of track `track` (a number from 1) is.
-    pub(crate) fn ai_key_names(
-        &self,
-        track: u32,
-        catalog: &Catalog,
-    ) -> Result<AiKeyMap, AiRefusal> {
+    pub(crate) fn key_map(&self, track: u32, catalog: &Catalog) -> Result<KeyMap, AiRefusal> {
         let t = (track.checked_sub(1))
             .and_then(|i| self.doc().tracks.get(i as usize))
             .ok_or(AiRefusal::NoSuchTrack(track))?;
@@ -192,28 +188,28 @@ impl Play {
             .ok_or(AiRefusal::PluginNotLoaded)
     }
 
-    fn builtin_keys(&self, b: BuiltinInstrument) -> AiKeyMap {
+    fn builtin_keys(&self, b: BuiltinInstrument) -> KeyMap {
         let kit = b.group() == InstrumentGroup::Drums;
         let mut map = map_of(InstrumentRef::Builtin(b), kit);
         let computed = !sampled(b);
         if !computed && !self.sounds.installed.contains(&b) {
-            map.notes.push(AiKeyNote::NotInstalled);
+            map.notes.push(KeyMapNote::NotInstalled);
         } else if !computed && !self.sounds.loaded.contains(&b) {
-            map.notes.push(AiKeyNote::NotRead);
+            map.notes.push(KeyMapNote::NotRead);
         }
         if kit {
             let mut pieces = DrumPiece::ROWS;
             pieces.sort_by_key(|p| p.note());
             map.keys = (pieces.iter())
-                .map(|&piece| AiKey {
+                .map(|&piece| KeyEntry {
                     key: piece.note(),
                     name: Some(kit_name(piece).to_owned()),
                     id: Some(piece.id()),
                     sounds: computed.then_some(true),
-                    source: AiKeySource::Builtin,
+                    source: KeyNameSource::Builtin,
                 })
                 .collect();
-            map.source = AiKeySource::Builtin;
+            map.source = KeyNameSource::Builtin;
             if computed {
                 map.range = range_of(&pieces.map(DrumPiece::note));
             }
@@ -225,7 +221,7 @@ impl Play {
 }
 
 /// A sound of the song's audio: every key, or a slice on each key from C1 up, unnamed.
-fn sampler_keys(sampler: &Arc<meloet_model::SamplerRef>) -> AiKeyMap {
+fn sampler_keys(sampler: &Arc<meloet_model::SamplerRef>) -> KeyMap {
     let rows = sampler.drum_rows();
     let mut map = map_of(InstrumentRef::Sampler(sampler.clone()), rows.is_some());
     match rows {
@@ -233,12 +229,12 @@ fn sampler_keys(sampler: &Arc<meloet_model::SamplerRef>) -> AiKeyMap {
             keys.sort_unstable();
             map.range = range_of(&keys);
             map.keys = (keys.into_iter())
-                .map(|key| AiKey {
+                .map(|key| KeyEntry {
                     key,
                     name: None,
                     id: None,
                     sounds: Some(true),
-                    source: AiKeySource::None,
+                    source: KeyNameSource::None,
                 })
                 .collect();
         }
@@ -247,12 +243,12 @@ fn sampler_keys(sampler: &Arc<meloet_model::SamplerRef>) -> AiKeyMap {
     map
 }
 
-fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> AiKeyMap {
+fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> KeyMap {
     let kit = preset.family() == GmFamily::DrumKit;
     let mut map = map_of(InstrumentRef::Sf2(preset.clone()), kit);
     match catalog.sf2_preset(&preset.file, preset.bank, preset.program) {
         None => {
-            map.notes.push(AiKeyNote::Sf2Missing);
+            map.notes.push(KeyMapNote::Sf2Missing);
             if kit {
                 guess(&mut map, None);
             }
@@ -270,7 +266,7 @@ fn sf2_keys(preset: &Arc<Sf2Ref>, catalog: &Catalog) -> AiKeyMap {
 
 /// An SFZ file: a kit's keys named after General MIDI, as an SF2 kit's before
 /// its file is read; the range of its regions.
-fn sfz_keys(sfz: &Arc<meloet_model::SfzRef>, catalog: &Catalog) -> AiKeyMap {
+fn sfz_keys(sfz: &Arc<meloet_model::SfzRef>, catalog: &Catalog) -> KeyMap {
     let mut map = map_of(InstrumentRef::Sfz(sfz.clone()), sfz.kit);
     let keys = catalog.sfz(&sfz.file).map(|info| info.keys.clone());
     if sfz.kit {
@@ -285,19 +281,19 @@ fn sfz_keys(sfz: &Arc<meloet_model::SfzRef>, catalog: &Catalog) -> AiKeyMap {
 /// A plugin that names keys (`names`, as `plugs::keys::cleaned` leaves them) is taken as a
 /// kit (its keys are different sounds); one that names none is a kit when it was scanned as a
 /// drum instrument, and is then guessed.
-fn plugin_keys(sound: InstrumentRef, names: &[KeyName], drums: bool) -> AiKeyMap {
+fn plugin_keys(sound: InstrumentRef, names: &[KeyName], drums: bool) -> KeyMap {
     let mut map = map_of(sound, drums || !names.is_empty());
     if !names.is_empty() {
         map.keys = (names.iter())
-            .map(|n| AiKey {
+            .map(|n| KeyEntry {
                 key: n.key,
                 name: Some(n.name.clone()),
                 id: None,
                 sounds: None,
-                source: AiKeySource::Lv2Midnam,
+                source: KeyNameSource::Lv2Midnam,
             })
             .collect();
-        map.source = AiKeySource::Lv2Midnam;
+        map.source = KeyNameSource::Lv2Midnam;
     } else if drums {
         guess(&mut map, None);
     }
@@ -326,7 +322,7 @@ pub(crate) fn heard(answer: AiAnswer, sounds: &Library, sf2: &Sf2Store) -> AiAns
 }
 
 /// What a bank sounds on: its range, and for a kit which of its keys sound.
-fn sounding(map: &mut AiKeyMap, bank: &SampleBank) {
+fn sounding(map: &mut KeyMap, bank: &SampleBank) {
     let keys = bank.keys();
     map.range = range_of(&keys);
     if !map.kit {
@@ -337,12 +333,12 @@ fn sounding(map: &mut AiKeyMap, bank: &SampleBank) {
     }
     for &key in &keys {
         if !map.keys.iter().any(|k| k.key == key) {
-            map.keys.push(AiKey {
+            map.keys.push(KeyEntry {
                 key,
                 name: None,
                 id: None,
                 sounds: Some(true),
-                source: AiKeySource::None,
+                source: KeyNameSource::None,
             });
         }
     }
@@ -352,14 +348,14 @@ fn sounding(map: &mut AiKeyMap, bank: &SampleBank) {
 /// Off the core thread (it reads a file): the zones of the SF2 preset of `map` from its file.
 /// A kit's keys get the names of the samples they play, in place of the guess; an instrument
 /// gets the keys it plays. When the file cannot be read now, the map stays with a note.
-pub fn read_sf2(map: &mut AiKeyMap) {
+pub fn read_sf2(map: &mut KeyMap) {
     let (Some(path), InstrumentRef::Sf2(preset)) = (map.sf2_path.take(), &map.sound) else {
         return;
     };
     let zones = Sf2File::open(&path)
         .and_then(|file| file.key_names(preset.bank, u16::from(preset.program)));
     let Ok(zones) = zones else {
-        map.notes.push(AiKeyNote::Sf2Unreadable);
+        map.notes.push(KeyMapNote::Sf2Unreadable);
         return;
     };
     map.range = range_of(&zones.iter().map(|(key, _)| *key).collect::<Vec<u8>>());
@@ -368,29 +364,29 @@ pub fn read_sf2(map: &mut AiKeyMap) {
     }
     map.keys = (zones.into_iter())
         .map(|(key, name)| match name {
-            Some(name) => AiKey {
+            Some(name) => KeyEntry {
                 key,
                 name: Some(name),
                 id: None,
                 sounds: Some(true),
-                source: AiKeySource::Sf2SampleName,
+                source: KeyNameSource::Sf2SampleName,
             },
             None => guessed(key, Some(true)),
         })
         .collect();
     let has = |source| map.keys.iter().any(|k| k.source == source);
     let (named, guessed) = (
-        has(AiKeySource::Sf2SampleName),
-        has(AiKeySource::GeneralMidiGuess),
+        has(KeyNameSource::Sf2SampleName),
+        has(KeyNameSource::GeneralMidiGuess),
     );
     map.source = match (named, guessed) {
-        (true, _) => AiKeySource::Sf2SampleName,
-        (false, true) => AiKeySource::GeneralMidiGuess,
-        (false, false) => AiKeySource::None,
+        (true, _) => KeyNameSource::Sf2SampleName,
+        (false, true) => KeyNameSource::GeneralMidiGuess,
+        (false, false) => KeyNameSource::None,
     };
     map.certain = !guessed;
     if named {
-        map.notes.push(AiKeyNote::SampleNames);
+        map.notes.push(KeyMapNote::SampleNames);
     }
 }
 

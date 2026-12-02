@@ -168,7 +168,7 @@ while True:
 /// its plugins can be loaded again (docs/architecture.md 20-10).
 #[test]
 fn a_process_whose_answer_cannot_be_read_is_killed_and_told_as_stopped() {
-    let dir = plughost::temp_dir("broken-answer");
+    let dir = meloet_testkit::temp_dir("broken-answer");
     let exe = dir.join("broken-host");
     std::fs::write(&exe, BROKEN_HOST).unwrap();
     std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -250,7 +250,7 @@ while True:
 /// plugin's state is read back after it, which the stop here prevents.
 #[test]
 fn a_reload_is_at_the_rate_asked_for_and_without_a_state_tried_and_never_read_back() {
-    let dir = plughost::temp_dir("reload-rate-state");
+    let dir = meloet_testkit::temp_dir("reload-rate-state");
     let exe = dir.join("logging-host");
     std::fs::write(&exe, LOGGING_HOST).unwrap();
     std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();

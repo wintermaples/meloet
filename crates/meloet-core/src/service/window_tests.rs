@@ -218,7 +218,7 @@ impl Core {
 
 #[test]
 fn a_plugins_parameters_are_listed_dragged_typed_and_taken_back_through_the_core() {
-    let root = plughost::temp_dir("plug-params");
+    let root = meloet_testkit::temp_dir("plug-params");
     let core = Core::start(options(&root));
     let seen = watch_values(&core);
     state_when(&core, "the scan", |s| s.library.plugins.len() == 2);
@@ -362,7 +362,7 @@ fn window_row(slot: PluginSlotRef, name: &str) -> PluginWindowView {
 #[test]
 #[ignore = "needs an X display"]
 fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
-    let root = plughost::temp_dir("plug-windows");
+    let root = meloet_testkit::temp_dir("plug-windows");
     know_window_fakes(&root);
     let core = Core::start(options(&root));
     let seen = watch_values(&core);
@@ -564,7 +564,7 @@ fn windows_open_are_listed_and_a_visit_is_one_step_through_the_core() {
 #[ignore = "needs an X display and Surge XT (VST3)"]
 fn surge_xt_a_visit_to_its_window_is_one_step_and_undo_puts_it_back() {
     assert!(Path::new(SURGE_BUNDLE).is_dir(), "no {SURGE_BUNDLE}");
-    let root = plughost::temp_dir("plug-surge-window");
+    let root = meloet_testkit::temp_dir("plug-surge-window");
     std::fs::create_dir_all(root.join("vst3")).unwrap();
     std::os::unix::fs::symlink(SURGE_BUNDLE, root.join("vst3/Surge XT.vst3")).unwrap();
     let core = Core::start(CoreOptions {
@@ -700,7 +700,7 @@ fn surge_xt_a_visit_to_its_window_is_one_step_and_undo_puts_it_back() {
 #[ignore = "needs an X display and Surge XT (VST3)"]
 fn surge_xt_a_jump_over_visits_to_its_window_puts_the_state_of_the_row_back() {
     assert!(Path::new(SURGE_BUNDLE).is_dir(), "no {SURGE_BUNDLE}");
-    let root = plughost::temp_dir("plug-surge-jump");
+    let root = meloet_testkit::temp_dir("plug-surge-jump");
     std::fs::create_dir_all(root.join("vst3")).unwrap();
     std::os::unix::fs::symlink(SURGE_BUNDLE, root.join("vst3/Surge XT.vst3")).unwrap();
     let core = Core::start(CoreOptions {
@@ -1098,7 +1098,7 @@ fn lanes_move_the_plugins(core: &Core, seen: &Seen, keys: [&str; 2], params: [&'
 
 #[test]
 fn lanes_move_the_parameters_of_plugins_through_the_core() {
-    let root = plughost::temp_dir("plug-lanes");
+    let root = meloet_testkit::temp_dir("plug-lanes");
     let effect = PluginKind::Effect(EffectCategory::Other);
     know_fakes(&root, "gain", &[("gain", effect)]);
     let core = Core::start(options(&root));
@@ -1114,7 +1114,7 @@ fn lanes_move_the_parameters_of_plugins_through_the_core() {
 /// The real Surge XT with the real ZamComp behind it, both of one format.
 fn real_lanes(format: &str) {
     let bundles = ["Surge XT", "ZamComp"].map(|name| format!("/usr/lib/{format}/{name}.{format}"));
-    let root = plughost::temp_dir("plug-real-lanes");
+    let root = meloet_testkit::temp_dir("plug-real-lanes");
     // A place with nothing but the two: the scan of every plugin of this PC takes a minute.
     std::fs::create_dir_all(root.join(format)).unwrap();
     for bundle in &bundles {

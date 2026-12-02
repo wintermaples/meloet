@@ -23,3 +23,7 @@ rusty_mp3 = { version = "=1.2.2", default-features = false }
 # 「曲の情報」: ID3v2 in mp3, Vorbis comments in flac, RIFF INFO in wav. With its default feature
 # (flate2): 0.25.5 does not build without it.
 lofty = { version = "=0.25.5" }
+
+[dev-dependencies]
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }

@@ -50,14 +50,6 @@ pub fn exe() -> PathBuf {
     .clone()
 }
 
-/// A folder under the system's temporary folder, empty.
-pub fn temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("meloet-core-{label}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a temporary folder");
-    dir
-}
-
 /// The pids of the `meloet-plughost` processes whose command line names `marker`.
 pub fn hosts_running(marker: &Path) -> Vec<u32> {
     let marker = marker.to_string_lossy();

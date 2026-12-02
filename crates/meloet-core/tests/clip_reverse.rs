@@ -15,7 +15,8 @@ use meloet_protocol::{
     TimelineCommand,
 };
 
-use plughost::{temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::wait_for;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const RATE: u32 = 48_000;
@@ -69,25 +70,7 @@ fn the_clip(state: &AppState) -> Option<ClipView> {
 
 /// A wav of 24-bit samples, mono: a quiet sine with one loud sample.
 fn write_wav(path: &Path, sample: impl Fn(usize) -> f32) {
-    let data = FRAMES * 3;
-    let mut out = Vec::new();
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data as u32).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&RATE.to_le_bytes());
-    out.extend_from_slice(&(RATE * 3).to_le_bytes());
-    out.extend_from_slice(&3u16.to_le_bytes());
-    out.extend_from_slice(&24u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&(data as u32).to_le_bytes());
-    for i in 0..FRAMES {
-        let v = (sample(i) * 8_388_607.0).round() as i32;
-        out.extend_from_slice(&v.to_le_bytes()[..3]);
-    }
-    std::fs::write(path, out).unwrap();
+    meloet_testkit::write_wav(path, RATE, 1, 24, FRAMES, |i, _| sample(i));
 }
 
 /// The samples of a 24-bit mono wav, as numbers.

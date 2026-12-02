@@ -1,13 +1,6 @@
-#![allow(
-    clippy::disallowed_methods,
-    reason = "the test thread is the control side; it may sleep"
-)]
-
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-
 use meloet_engine::{BlockTiming, Engine, EngineConfig, EngineParts, InputEnds, input_ends};
 use meloet_model::{Meter, Tempo, Timeline};
+use meloet_testkit::{temp_dir as scratch, wait_until};
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::formats::TrackType;
 use symphonia::core::formats::probe::Hint;
@@ -16,18 +9,6 @@ use symphonia::core::io::MediaSourceStream;
 use super::*;
 
 const RATE: u32 = 48_000;
-
-fn scratch(name: &str) -> PathBuf {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "meloet-vocalrec-{}-{}-{name}",
-        std::process::id(),
-        NEXT.fetch_add(1, Relaxed)
-    ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 /// The file as symphonia 0.6.1 reads it: (rate, channels, interleaved samples).
 fn decode(path: &Path) -> (u32, usize, Vec<f32>) {
@@ -217,14 +198,6 @@ impl Out {
         };
         self.parts.engine.process(&mut [0.0; BLOCK * 2], timing);
         self.frames += BLOCK as u64;
-    }
-}
-
-fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(5);
-    while !done() {
-        assert!(Instant::now() < until, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(2));
     }
 }
 
@@ -425,7 +398,7 @@ fn what_the_latency_measurement_hears_is_kept_in_memory() {
     writer.set_input(Some((record, meters.clone())));
     assert!(writer.captured().blocks.is_empty());
     writer.capture(true);
-    wait_for("the switch", || meters.recording());
+    wait_until("the switch", Duration::from_secs(5), || meters.recording());
     let samples = wave(512, 2);
     tap.block(&samples[..512], 1_000, 1_100);
     tap.block(&samples[512..], 2_000, 2_100);
@@ -446,7 +419,7 @@ fn what_the_latency_measurement_hears_is_kept_in_memory() {
             .collect::<Vec<_>>()
     );
     writer.capture(false);
-    wait_for("the switch", || !meters.recording());
+    wait_until("the switch", Duration::from_secs(5), || !meters.recording());
     assert!(writer.captured().blocks.is_empty());
 }
 

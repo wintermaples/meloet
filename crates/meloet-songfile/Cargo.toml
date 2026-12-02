@@ -18,3 +18,7 @@ meloet-model = { workspace = true }
 meloet-os = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }

@@ -22,7 +22,8 @@ use meloet_protocol::{
     ExportTail, RecordFormat, SongCommand,
 };
 
-use plughost::{temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::wait_for;
 
 static ALLOCS: AtomicU64 = AtomicU64::new(0);
 static FREES: AtomicU64 = AtomicU64::new(0);
@@ -113,25 +114,9 @@ fn state_when(core: &Core, what: &str, done: impl Fn(&AppState) -> bool) -> AppS
 
 /// Two seconds at 48000 Hz, 16 bits, mono: a 300 Hz sine at half scale.
 fn write_wav(path: &Path) {
-    let frames = 96_000u32;
-    let mut out = Vec::new();
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + 2 * frames).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&48_000u32.to_le_bytes());
-    out.extend_from_slice(&96_000u32.to_le_bytes());
-    out.extend_from_slice(&2u16.to_le_bytes());
-    out.extend_from_slice(&16u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&(2 * frames).to_le_bytes());
-    for i in 0..frames {
-        let s = (std::f32::consts::TAU * 300.0 * i as f32 / 48_000.0).sin() * 0.5;
-        out.extend_from_slice(&((s * 32_767.0) as i16).to_le_bytes());
-    }
-    std::fs::write(path, out).unwrap();
+    meloet_testkit::write_wav(path, 48_000, 1, 16, 96_000, |i, _| {
+        (std::f32::consts::TAU * 300.0 * i as f32 / 48_000.0).sin() * 0.5
+    });
 }
 
 fn check_done(state: &AppState) -> Option<Option<f32>> {

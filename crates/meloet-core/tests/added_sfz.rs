@@ -12,7 +12,8 @@ use meloet_protocol::{
     AppState, Command, ShelfCommand, ShelfMode, SoundRef, SoundView, StatusMessage,
 };
 
-use plughost::{temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::wait_for;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 

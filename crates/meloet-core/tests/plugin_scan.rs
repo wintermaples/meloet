@@ -17,7 +17,8 @@ use meloet_protocol::{
     StoppedPluginView,
 };
 
-use plughost::{hosts_running, temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::{hosts_running, wait_for};
 
 /// Long enough for a child to start on a busy PC, short enough for the test.
 const TIMEOUT: Duration = Duration::from_millis(1500);

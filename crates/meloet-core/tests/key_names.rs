@@ -27,7 +27,8 @@ use meloet_protocol::{
 };
 
 use font::{Font, Inst, KEY_RANGE, Preset, SAMPLE_ID, Smp, flat, range};
-use plughost::{temp_dir, wait_for};
+use meloet_testkit::temp_dir;
+use plughost::wait_for;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const DRUMS: &str = "lv2:urn:meloet:fake:drums";

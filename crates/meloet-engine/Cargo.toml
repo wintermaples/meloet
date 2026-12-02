@@ -21,6 +21,8 @@ rtrb.workspace = true
 
 [dev-dependencies]
 meloet-engine = { path = ".", features = ["rt-check"] }
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 libc.workspace = true

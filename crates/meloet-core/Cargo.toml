@@ -54,6 +54,8 @@ meloet-songfile = { workspace = true, features = ["test-help"] }
 meloet-soundfiles = { workspace = true, features = ["test-help"] }
 # The export's tests read 「曲の情報」 back from the files.
 lofty = { version = "=0.25.5" }
+# The test helpers several crates share.
+meloet-testkit = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The tests look at the plugin windows as a person's desktop has them.

@@ -23,7 +23,7 @@ modules = [
     "added", "ai", "aihelp", "audiofiles", "catalog", "earcopy", "instruments",
     "level", "made", "maker", "materials", "measure", "onsets", "plugin_favorites", "presets",
     "readahead", "reference", "samplerstore", "settings", "settings_file",
-    "sf2store", "sfzstore", "sounds", "templates", "vocalrec", "voice",
+    "templates", "vocalrec", "voice",
 ]
 
 # The pure rules: `Model` (state) and the song side of it, `Play`.
@@ -50,7 +50,3 @@ remove = "The rules hold the export's dialog state and asks (export::{Exporting,
 [[cycle]]
 edges = ["export -> service"]
 remove = "export/render.rs uses service::{auto_lanes, sequence_event} and export/pack.rs service::with_plugin_state: move the three below export and service."
-
-[[cycle]]
-edges = ["sfzstore -> sf2store"]
-remove = "sfzstore is the SFZ half of the store of added sample files and keys its samples by sf2store::Sf2Key: move Sf2Key below both, or lift the two together."

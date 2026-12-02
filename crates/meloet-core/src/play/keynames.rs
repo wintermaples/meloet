@@ -16,13 +16,13 @@ use meloet_model::{
 use meloet_plugin::wire::KeyName;
 use meloet_sound::sampler::SampleBank;
 use meloet_sound::sf2::Sf2File;
+use meloet_sounds::Library;
+use meloet_sounds::sf2store::Sf2Store;
+use meloet_sounds::{Samples, sampled};
 
 use super::Play;
 use crate::ai::{AiAnswer, AiKey, AiKeyMap, AiKeyNote, AiKeySource, AiRefusal};
 use crate::catalog::Catalog;
-use crate::sf2store::Sf2Store;
-use crate::sounds::Library;
-use crate::sounds::{Samples, sampled};
 
 /// The names of the rows of meloet's own kits as the drum piano roll shows them
 /// (`ui/src/text/ja.ts`, `drum.*`), by the model's id of the drum.

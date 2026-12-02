@@ -19,9 +19,9 @@ use ureq::tls::{RootCerts, TlsConfig};
 use super::catalog::{self, COMMON_ID, Catalog, Part, Trust};
 
 /// Room kept free beside what the files take, so that the PC is not left with a full disk.
-pub const ROOM_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const ROOM_BYTES: u64 = 64 * 1024 * 1024;
 /// The online catalog is looked at no more often than this.
-pub const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// Progress is told no more often than this (the screen gets at most 4 a second).
 const TELL_EVERY: Duration = Duration::from_millis(250);
 /// `remaining_s` is told once the fetch has run this long.
@@ -66,7 +66,7 @@ pub struct Disk {
 }
 
 impl Disk {
-    pub fn dir(&self, part: &Part) -> PathBuf {
+    pub(crate) fn dir(&self, part: &Part) -> PathBuf {
         self.root.join(&part.id).join(&part.version)
     }
 
@@ -78,7 +78,7 @@ impl Disk {
         }
     }
 
-    pub fn part_file(&self, part: &Part) -> PathBuf {
+    pub(crate) fn part_file(&self, part: &Part) -> PathBuf {
         self.root.join(format!("{}.part", part.file))
     }
 
@@ -86,7 +86,7 @@ impl Disk {
         self.dir(part).join(Disk::marker(&part.id)).is_file()
     }
 
-    pub fn has(&self, part: &Part) -> bool {
+    pub(crate) fn has(&self, part: &Part) -> bool {
         self.covered.contains(&part.id) || self.here(part)
     }
 
@@ -114,7 +114,7 @@ impl Disk {
     /// is here, else another one (until the new one is fetched).
     pub fn instruments(&self, catalog: &Catalog) -> Vec<(BuiltinInstrument, PathBuf)> {
         BuiltinInstrument::all()
-            .filter(|b| crate::sounds::sampled(*b))
+            .filter(|b| crate::sampled(*b))
             .filter(|b| !self.covered.iter().any(|c| c == b.name()))
             .filter_map(|b| {
                 let version = catalog.part_of(b).map(|p| p.version.as_str());
@@ -158,7 +158,7 @@ impl Disk {
 
     /// What a fetch takes, in its order: the common part, then the urgent
     /// instruments of Y2 the pack has, then the order of the shelf.
-    pub fn to_fetch<'a>(&self, catalog: &'a Catalog) -> Vec<&'a Part> {
+    pub(crate) fn to_fetch<'a>(&self, catalog: &'a Catalog) -> Vec<&'a Part> {
         use BuiltinInstrument as B;
         const URGENT: [B; 6] = [
             B::GrandPiano,
@@ -213,7 +213,7 @@ impl Disk {
 }
 
 /// `sounds` in meloet's data folder.
-pub fn data_root() -> Option<PathBuf> {
+pub(crate) fn data_root() -> Option<PathBuf> {
     Some(meloet_os::dirs::data_dir()?.join("sounds"))
 }
 

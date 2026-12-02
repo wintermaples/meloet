@@ -329,7 +329,7 @@ pub fn song_bytes(
 
 /// Where the SFZ file of a pack's copy is: its folder holds the note of meloet's copy.
 pub fn sfz_in(folder: &Path) -> Option<PathBuf> {
-    crate::sfzstore::sfz_of_copy(folder)
+    meloet_sounds::sfzstore::sfz_of_copy(folder)
 }
 
 fn readme_name(language: Language) -> &'static str {

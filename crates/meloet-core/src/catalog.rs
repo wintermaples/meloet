@@ -16,11 +16,11 @@ use meloet_protocol::{
     PluginInstrumentCategory, PluginKindView, PluginRowView, PluginWindowKind, SFZ_SKIPPED_SHOWN,
     Sf2FileView, Sf2PresetView, SfzView, SoundRef,
 };
+use meloet_sounds::sf2store::{Sf2Info, Sf2Preset};
+use meloet_sounds::sfzstore::SfzInfo;
 
 use crate::added::family;
 use crate::settings::ShelfSettings;
-use crate::sf2store::{Sf2Info, Sf2Preset};
-use crate::sfzstore::SfzInfo;
 
 /// One format of a row.
 #[derive(Debug, Clone, PartialEq, Eq)]

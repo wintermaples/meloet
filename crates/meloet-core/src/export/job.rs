@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use meloet_analysis::hearing::{self, Heard, Listener, TruePeak};
 use meloet_model::{Doc, InstrumentRef, PluginPlace, TickRange, TrackId};
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportFailure, ExportFormat, ExportLoudness, ExportTail};
+use meloet_sounds::Samples;
 
 use super::loudness;
 use super::outfolder::{self, FolderFile, FolderProblem, OutFolder};
@@ -40,7 +41,6 @@ use crate::plugins::export::{
     ExportPlugin, ExportPluginError, ExportSeats, ExportWant, export_seats,
 };
 use crate::plugins::hosts::{HostError, HostOptions, capture_frames_max};
-use crate::sounds::Samples;
 
 /// 「書き出す前のたしかめ」 hears how far the job is this often at most.
 const TELL_EVERY: Duration = Duration::from_millis(250);

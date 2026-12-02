@@ -2,10 +2,10 @@
 //! window, the copy into meloet, and a file whose samples do not read.
 
 use meloet_protocol::{ShelfMode, StatusMessage};
+use meloet_sounds::sfzstore::SfzInfo;
 
 use super::{Effect, Input, Model};
 use crate::layout::SidePanel;
-use crate::sfzstore::SfzInfo;
 
 impl Model {
     pub(super) fn sfz_input(&mut self, input: Input, effects: &mut Vec<Effect>) {

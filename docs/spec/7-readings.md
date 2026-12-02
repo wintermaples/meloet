@@ -843,13 +843,6 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | The rows | The strength is a dragged number (`line.mark` per percent; the protocol comment says "bar"); the scale row has no label of its own; the group count went from 4 to 5. `tune_usable`: a vocal clip of one take sounding, whose file is found; there is no "kind of audio", so the tip is the only warning. Strength 0 is allowed even when not usable. | the developers' decision |
 | Wording | 「音程を寄せる {percent} %（ドラッグ中）」 (status line while dragging; in the form of 「音の高さ …（ドラッグ中）」). | builder |
 
-
-| Where | Rule | Basis |
-|---|---|---|
-| Children's environment | `GTK_THEME` is removed for children (the gtk hook always sets it); `xdg-open` gets the cleaned environment too. | the developers' decision |
-| A relative song argument | Read from `OWD`; without it a relative path did not open. | the developers' decision |
-| Not done | The LGPL source offer and the patched WebKit library: stopped rather than ship something unclear; nothing is published. | the request ("stop rather than ship something unclear") |
-
 ### D4 English wording
 
 | Where | Rule | Basis |

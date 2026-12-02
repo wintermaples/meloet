@@ -11,15 +11,18 @@ use meloet_model::effects::EffectKind;
 use meloet_model::history::{Mark, StepKind};
 use meloet_model::notes::{self, CutAt, NotesEdited, WriteAt, WriteTold};
 use meloet_model::{
-    AutoPoint, AutoTarget, ClipGain, ClipId, FadeEnd, Gain, INSERT_SLOTS, InstrumentRef, MarkerId,
-    Meter, Note, Pan, PluginPlace, PluginRef, StripId, TakeId, Tempo, TempoMap, TrackId, arrange,
-    mixer, quantize, timeline as timeline_edit,
+    AutoPoint, AutoTarget, ChordId, ClipGain, ClipId, Doc, FadeEnd, FolderId, Gain, INSERT_SLOTS,
+    InstrumentRef, MarkerId, Meter, Note, Pan, PluginPlace, PluginRef, StripId, TakeId, Tempo,
+    TempoMap, TrackId, arrange, mixer, quantize, timeline as timeline_edit,
 };
-use meloet_protocol::{ClipField, Command, LaneHome, PluginState, TimelineRef};
+use meloet_protocol::{
+    ClipField, Command, LaneHome, NoteShape, PluginState, StrumFrom, TimelineRef,
+};
 
 use super::automation::model_target;
 use super::history::StepNotes;
 use super::mixer::strip_id;
+use super::voice::key_of;
 use super::{MAX_TRACKS, Play, Sel};
 use crate::ai::{
     AiNote, AiNoteCut, AiNoteEdit, AiNoteNot, AiNoteWhy, AiNotesDone, AiPick, AiPlace, AiRefusal,
@@ -127,6 +130,29 @@ fn cannot(why: &str) -> AiRefusal {
     AiRefusal::Cannot(why.to_owned())
 }
 
+/// `Command::ShapeNotes` on the notes `picked` of `clip`'s shown take, as the piano roll's
+/// right panel does it on the clip it shows.
+fn shaped(
+    doc: &Doc,
+    clip: ClipId,
+    picked: &[usize],
+    shape: NoteShape,
+) -> Result<NotesEdited, EditError> {
+    match shape {
+        NoteShape::Strum { ms, from } => {
+            let from = match from {
+                StrumFrom::Top => notes::StrumFrom::Top,
+                StrumFrom::Bottom => notes::StrumFrom::Bottom,
+            };
+            notes::strum(doc, clip, picked, ms, from)
+        }
+        NoteShape::Jitter { ms, seed } => notes::jitter_starts(doc, clip, picked, ms, seed),
+        NoteShape::Transpose { semitones } => notes::transpose(doc, clip, picked, semitones),
+        NoteShape::Mirror => notes::mirror_keys(doc, clip, picked),
+        NoteShape::Reverse => notes::reverse_starts(doc, clip, picked),
+    }
+}
+
 use super::mixer::bus_of;
 
 fn gain_of(db: Option<f32>) -> Gain {
@@ -182,7 +208,13 @@ impl Play {
                 doc.insert(strip_id(insert.strip), slot).map(|i| i.bypassed)
             }
             Command::ToggleLoop => Some(session.loop_on),
-            _ => self.ai1_switch(command),
+            Command::ToggleFolderMute { folder } => doc.folder(FolderId(*folder)).map(|f| f.muted),
+            Command::ToggleFolderSolo { folder } => {
+                let f = doc.folder(FolderId(*folder))?;
+                Some(f.tracks.iter().all(|t| session.soloed.contains(t)))
+            }
+            Command::TogglePunch => Some(session.punch_on),
+            _ => None,
         }
     }
 
@@ -475,7 +507,7 @@ impl Play {
                 home: LaneHome::Track { track },
                 target,
             } => auto_edit::delete_lane(doc, TrackId(*track), model_target(*target)).map(drop),
-            _ => return self.ai1_why_not(command, said),
+            _ => return self.why_not_by_kind(command, said),
         };
         match tried {
             Err(EditError::NoSuchPoint) => cannot(
@@ -506,6 +538,100 @@ impl Play {
                 None => cannot("meloet did not do it"),
             },
         }
+    }
+
+    /// Why an intent the AI link may send did nothing, by its kind, where
+    /// `ai_why_not` cannot tell by trying it. What the line said wins; the link checks
+    /// most of these before it sends.
+    fn why_not_by_kind(&self, command: &Command, said: Option<String>) -> AiRefusal {
+        use Command as C;
+        if let Some(said) = said {
+            return AiRefusal::Said(said);
+        }
+        let why = match command {
+            C::AddLyric { .. } => "no line was written: the text is empty, or that bar has a line",
+            C::SetLyric { .. } | C::MoveLyric { .. } => {
+                "there is no such lyric line, or it is like that already; call get_lyrics"
+            }
+            C::PasteLyrics { .. } => {
+                "no line was written: the text has no line, or it would \
+                go past the end of the song meloet can hold"
+            }
+            C::GroupTracks { .. } => {
+                "a track is in a folder already, the song has as many \
+                folders as it can, or there is no such track"
+            }
+            C::UngroupFolder { .. } | C::RenameFolder { .. } | C::ToggleFolderMute { .. } => {
+                "there is no such folder, or it is like that already; call get_mixer"
+            }
+            C::PlaceTrack { .. } => "the track cannot go there",
+            C::ToggleFolderSolo { .. } => "there is no such folder; call get_mixer",
+            C::SetKey { .. } => {
+                "only a compressor or a gate of a track can listen to another \
+                track, and not to a track whose sound comes back to it"
+            }
+            C::SetVoicePreset { .. } | C::SetVoiceStrength { .. } => {
+                "only a vocal track has a voice preset, and 「強さ」 needs a preset chosen"
+            }
+            C::TogglePunch | C::SetPunchRange { .. } => "the punch range was not set",
+            C::FixPitch { clip, take, .. } => {
+                let found = (self.doc().clip(ClipId(*clip)))
+                    .and_then(|(_, c)| c.active_audio().map(|t| t.take.clone()));
+                match found {
+                    None => return AiRefusal::NoSuchClip(*clip),
+                    Some(t) if t.id.0 != *take => return AiRefusal::NoSuchTake(*take),
+                    Some(t) if self.voice.get(&key_of(&t)).is_none() => {
+                        "the voice of the clip is not found yet; call get_voice first"
+                    }
+                    Some(_) => return AiRefusal::Unchanged,
+                }
+            }
+            C::SetPitchMethod { .. } => "only a vocal clip has a pitch method",
+            C::MakeHarmony { .. } => {
+                "no harmony was made: the voice is not found yet (call \
+                get_voice), the clip shows another take, or it is a clip of 「いいとこ取り」"
+            }
+            C::AddChord { .. } | C::AddKeyChange { .. } => {
+                "that place has one already, or it is past the end of the song"
+            }
+            C::SetChord { id, chord } => match self.doc().chord_mark(ChordId(*id)) {
+                Some(c) if super::chords::chord_view(c.chord) == *chord => {
+                    return AiRefusal::Unchanged;
+                }
+                _ => "there is no such chord; call get_chords",
+            },
+            C::MoveChord { .. } => "there is no such chord; call get_chords",
+            C::SetKeyChange { .. } => "there is no such key change; call get_chords",
+            C::ReadChords { .. } => "only a keys track that is not drums can be read",
+            C::SetFollowChords { .. } => "only a keys track that is not drums follows the chords",
+            C::AddReturn => "the song has as many returns as it can",
+            C::RemoveReturn { .. } => {
+                "returns A and B stay; the others go only when the song \
+                has them"
+            }
+            C::SetSendPre { .. } => "there is no such track or return",
+            C::SetTrackOutput { .. } | C::SetFolderOutput { .. } => {
+                "there is no such track or folder, or the sound would come back to itself"
+            }
+            C::SetAutoCurve { .. } => "a lane of steps, and the last point, have no curve",
+            C::InsertAutoShape { .. } => {
+                "the shape does not fit: too short, too many turns, or \
+                on a lane of steps only 「stairs」"
+            }
+            C::DuplicateSection { .. }
+            | C::DeleteSection { .. }
+            | C::InsertSpace { .. }
+            | C::MoveSection { .. }
+            | C::ReorderSections { .. } => {
+                "the sections must start and end at heads of bars (call get_sections), and the \
+                 song must not get longer than meloet can hold"
+            }
+            C::ExtractGroove { .. } => "no groove was taken from the clip",
+            C::DeleteGroove { .. } => "there is no such groove; call list_grooves",
+            C::SetGrooveParent { .. } => "there is no such track",
+            _ => "an AI may not send that intent",
+        };
+        cannot(why)
     }
 
     /// The control the intent sets has an automation lane.
@@ -1033,7 +1159,7 @@ impl Play {
                 quantize::quantize(doc, clip, &picked, settings).map(|(e, _)| e)
             }
             AiNoteEdit::Unquantize => quantize::unquantize(doc, clip, &picked),
-            AiNoteEdit::Shape(shape) => super::ai_round14::shaped(doc, clip, &picked, shape),
+            AiNoteEdit::Shape(shape) => shaped(doc, clip, &picked, shape),
         };
         self.apply(edited.map_err(refusal)?.edit, effects);
         Ok(AiWrote {

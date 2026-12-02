@@ -4585,7 +4585,7 @@ fn song_view(
                     soloed: play.is_soloed(t.id),
                     lanes: play.lanes_of(t.id),
                     clips: play.clips_of(t.id),
-                    arp: crate::play::wave3::arp_view(&t.arp),
+                    arp: crate::play::arp::arp_view(&t.arp),
                     monitor_effects: play.monitor_effects_view(t.id),
                     voice: crate::play::voice_preset::voice_view(t),
                     keys_in: play.keys_in_view(t.id),
@@ -4686,6 +4686,8 @@ mod panes_tests;
 #[cfg(test)]
 mod plugin_tests;
 #[cfg(test)]
+mod settings_and_old_ids_tests;
+#[cfg(test)]
 mod sfz_tests;
 #[cfg(test)]
 mod shortcuts_tests;
@@ -4703,5 +4705,3 @@ mod typed_tests;
 mod unadd_tests;
 #[cfg(test)]
 mod vocal_tests;
-#[cfg(test)]
-mod wave3_tests;

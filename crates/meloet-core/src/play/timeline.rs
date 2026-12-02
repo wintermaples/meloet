@@ -95,7 +95,7 @@ impl Play {
                     meter_den: c.meter.den(),
                 })
                 .collect(),
-            markers: (doc.markers.iter().zip(super::wave3::sections(doc)))
+            markers: (doc.markers.iter().zip(super::sections::section_uses(doc)))
                 .map(|(m, section)| MarkerView {
                     id: m.id.0,
                     tick: m.tick,

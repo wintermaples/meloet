@@ -1,5 +1,6 @@
-//! Protocol 33: these intents are taken and change nothing here, as an
-//! intent with an old id.
+//! Intents of sections, bounce, comps and the tune that name nothing there, and the language
+//! set to what it is, are taken and change nothing, as an intent with an old id; the spectrum
+//! and the language are settings.
 
 use meloet_protocol::{Arp, CompPiece, Language, StretchChange, TickSpan};
 
@@ -14,7 +15,7 @@ fn cmd(model: &mut Model, command: Command) -> Vec<Effect> {
 }
 
 #[test]
-fn the_commands_of_round_12_waves_3_and_4_are_taken_and_change_nothing_yet() {
+fn intents_with_old_ids_are_taken_and_change_nothing() {
     let mut m = fresh();
     let before = m.view();
     let track = before.song.tracks[0].id;

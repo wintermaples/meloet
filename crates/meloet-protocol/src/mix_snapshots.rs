@@ -59,7 +59,7 @@ pub struct MixListenView {
     pub passed: u32,
     /// Effects the mix had that the song does not have now: they cannot be heard.
     pub lost: u32,
-    /// Its loudness against the song's own mix (`r14_m10_match`).
+    /// Its loudness against the song's own mix (`mix_match`).
     pub level: crate::MixLevelView,
 }
 

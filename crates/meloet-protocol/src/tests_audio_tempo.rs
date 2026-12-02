@@ -82,7 +82,7 @@ fn a_clip_that_follows_json_shape() {
 }
 
 #[test]
-fn command_25_json_shape() {
+fn follow_tempo_commands_json_shape() {
     let stretch = |change| Command::SetClipStretch { clip: 9, change };
     for (command, json) in [
         (
@@ -142,7 +142,7 @@ fn command_25_json_shape() {
 }
 
 #[test]
-fn status_and_steps_25_json_shape() {
+fn follow_tempo_status_and_steps_json_shape() {
     both_ways(
         StatusMessage::SourceTempoFound {
             name: "ドラム".to_owned(),

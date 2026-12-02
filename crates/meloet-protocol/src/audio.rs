@@ -82,9 +82,9 @@ pub struct AudioClipView {
     /// too), for the rows of the band 「いいとこ取り」.
     pub takes: Vec<AudioTakeView>,
     /// The warp markers of the shown take, in the order of `src`; none for
-    /// audio that is not warped (`crate::r14_e3`).
+    /// audio that is not warped (`crate::warp`).
     pub warp: Vec<crate::WarpMarkerView>,
-    /// The clip's volume line (`crate::r14_r5`); none for no line.
+    /// The clip's volume line (`crate::level`); none for no line.
     pub level: Vec<crate::LevelPointView>,
 }
 

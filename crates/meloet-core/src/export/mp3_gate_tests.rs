@@ -598,14 +598,14 @@ fn an_mp3_says_its_title_artist_and_picture_and_still_plays_as_long() {
 }
 
 /// A file for the owner's ear: the song of the export's tests at 192 kbps, and the same as a
-/// 24-bit wav beside it, in `target/r12-f2-ear/` of the working tree.
+/// 24-bit wav beside it, in `target/mp3-ear/` of the working tree.
 #[test]
 #[ignore = "writes files for listening"]
 fn files_for_the_ear() {
     let place = Place::new("export-mp3-ear");
     let (doc, _) = song();
     place.files_of(&doc);
-    let ear = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/r12-f2-ear");
+    let ear = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/mp3-ear");
     std::fs::create_dir_all(&ear).unwrap();
     for (id, (name, format, kbps)) in [
         ("test-song-192k.mp3", ExportFormat::Mp3, 192),

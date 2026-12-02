@@ -9,7 +9,7 @@
 //! send's length (spec 2 「メーターとフェーダーの目盛」; 0 is −∞), `(pan + 100) / 200`, the
 //! bar of a parameter in the parameters panel, a step as n / (steps − 1), a switch and the
 //! mute 0 or 1. Between two points the value goes over ticks in a straight line, or as the
-//! curve of the first of them says (`crate::r14_e2`); in a lane with `step` it
+//! curve of the first of them says (`crate::curves`); in a lane with `step` it
 //! stays at the point before. Before the first point it is the first point's value, after
 //! the last the last's.
 
@@ -17,7 +17,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::r14_e2::{CurveKind, LaneCurve};
+use crate::curves::{CurveKind, LaneCurve};
 use crate::{EffectKind, IndexRange, SendBus, SoundKnob};
 
 /// What a lane moves. The returns have no lanes, and the master only one of `Volume`.

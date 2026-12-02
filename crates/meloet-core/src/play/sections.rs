@@ -13,11 +13,11 @@
 use std::sync::Arc;
 
 use meloet_model::edit::{Edit, EditError};
-use meloet_model::sections::{self, Placed};
-use meloet_model::{Doc, MarkerId, StepKind, TICKS_PER_QUARTER, TrackColor};
+use meloet_model::sections::{self, Placed, Section};
+use meloet_model::{Doc, MarkerId, StepKind, TICKS_PER_QUARTER, TempoMap, TrackColor};
 use meloet_protocol::{
     HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
-    SectionsHeardView, StatusMessage, TransportState,
+    SectionUse, SectionsHeardView, StatusMessage, TransportState,
 };
 
 use super::listen::Listening;
@@ -363,6 +363,21 @@ impl Play {
         }
         self.song.doc = song;
     }
+}
+
+/// `MarkerView::section` of each marker, in the order of `Doc::markers`: from the marker to
+/// the next one that is later, after the last one to the latest clip end up to the head of
+/// a bar.
+pub(crate) fn section_uses(doc: &Doc) -> Vec<SectionUse> {
+    let map = TempoMap::new(&doc.timeline);
+    let end = sections::song_end(doc, &map);
+    (doc.markers.iter())
+        .map(|m| match sections::section_from(doc, &map, m.tick, end) {
+            Section::Usable { .. } => SectionUse::Usable,
+            Section::NotOnBars => SectionUse::NotOnBars,
+            Section::Empty => SectionUse::Empty,
+        })
+        .collect()
 }
 
 #[cfg(test)]

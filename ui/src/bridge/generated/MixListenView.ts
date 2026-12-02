@@ -26,6 +26,6 @@ passed: number,
  */
 lost: number, 
 /**
- * Its loudness against the song's own mix (`r14_m10_match`).
+ * Its loudness against the song's own mix (`mix_match`).
  */
 level: MixLevelView, };

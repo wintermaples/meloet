@@ -1,0 +1,1448 @@
+# The operations of the screen (written by ui/tests/ops.pin.test.ts; read its head before changing this file).
+# Keys: Linux and Windows | Mac. Columns are separated by tabs.
+
+## the command palette, scene empty
+menu.newSong	新しい曲	where=ファイル	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+menu.openSong	ひらく…	where=ファイル	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+menu.save	保存	where=ファイル	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+menu.saveAs	名前をつけて保存…	where=ファイル	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+menu.keepTemplate	雛形として残す…	where=ファイル	key=-	action=-	usable
+menu.importAudio	音のファイルを入れる…	where=ファイル	key=-	action=-	usable
+menu.importMidi	MIDI を読みこむ…	where=ファイル	key=-	action=-	usable
+menu.export	書き出し…	where=ファイル	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+menu.handoff	ほかのソフトへ渡す…	where=ファイル	key=-	action=-	usable
+menu.pack	箱に詰める…	where=ファイル	key=-	action=-	usable
+menu.aiRecord	AI の手伝いの記録…	where=ファイル	key=-	action=-	usable
+menu.audioSettings	音の設定…	where=ファイル	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+menu.quit	meloet を終わる	where=ファイル	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+menu.undo	取り消す	where=編集	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	disabled
+menu.redo	やりなおす	where=編集	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+menu.cut	切り取り	where=編集	key=Ctrl X | Cmd X	action={"kind":"cut"}	disabled
+menu.copy	コピー	where=編集	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
+menu.paste	貼りつけ	where=編集	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
+menu.duplicate	複製	where=編集	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
+menu.repeatClips	くり返す…	where=編集	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+menu.delete	消す	where=編集	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
+menu.selectAll	ぜんぶ選ぶ	where=編集	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	disabled
+menu.splitClip	クリップを切る	where=編集	key=S | S	action={"kind":"splitClips"}	usable
+menu.joinClips	クリップをつなげる	where=編集	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+menu.makeMacro	履歴から型にする…	where=編集	key=-	action=-	disabled
+menu.pointForAi	AI に見せる…	where=編集	key=-	action=-	disabled
+menu.clearAiPoint	AI に見せるのをやめる	where=編集	key=-	action=-	disabled
+menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	usable
+menu.goArrange	アレンジへ	where=表示	key=A | A	action={"kind":"arrange"}	usable
+menu.pianoRoll	ピアノロール	where=表示	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
+menu.mixer	ミキサー	where=表示	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
+menu.history	取り消しの履歴	where=表示	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+menu.shelf	棚	where=表示	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+menu.params	パラメータ	where=表示	key=U | U	action={"kind":"toggleBand","band":"params"}	usable unchecked
+menu.zoomIn	横に拡大	where=表示	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+menu.zoomOut	横に縮小	where=表示	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+menu.zoomRowsIn	縦に拡大	where=表示	key=-	action=-	disabled
+menu.zoomRowsOut	縦に縮小	where=表示	key=-	action=-	disabled
+menu.scale/0	拡大率 ▸ 100 %	where=表示	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+menu.scale/1	拡大率 ▸ 125 %	where=表示	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+menu.theme/0	テーマ ▸ ダーク	where=表示	key=-	action=-	usable checked
+menu.theme/1	テーマ ▸ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/2	テーマ ▸ 桜 ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/3	テーマ ▸ 桜 ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/4	テーマ ▸ ライム ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/5	テーマ ▸ ライム ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.language/0	ことば / Language ▸ 日本語	where=表示	key=-	action=-	usable checked
+menu.language/1	ことば / Language ▸ English	where=表示	key=-	action=-	usable unchecked
+menu.lyricsLane	歌詞の帯	where=表示	key=-	action=-	usable unchecked
+menu.lyricsBig	再生中に歌詞を大きく出す	where=表示	key=-	action=-	usable checked
+menu.chordsLane	コードの帯	where=表示	key=-	action=-	usable unchecked
+menu.noteGlow	鳴っている音を光らせる	where=表示	key=-	action=-	usable checked
+menu.spectrum	音の動きを見せる	where=表示	key=-	action=-	usable checked
+menu.playStart	再生	where=再生	key=Space | Space	action=-	usable
+menu.stop	停止	where=再生	key=Space | Space	action=-	disabled
+menu.record	録音	where=再生	key=R | R	action={"kind":"record"}	usable
+menu.keepPlayed	さっきの演奏を残す	where=再生	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+replay.putPlayed	さっきのを、弾き直しとして入れる	where=再生	key=-	action=-	disabled
+menu.toStart	先頭へ	where=再生	key=Home | Home	action={"kind":"toStart"}	usable
+menu.loop	ループ	where=再生	key=L | L	action={"kind":"loop"}	usable unchecked
+menu.metronome	メトロノーム	where=再生	key=C | C	action={"kind":"metronome"}	usable unchecked
+menu.countIn/0	カウントイン ▸ なし	where=再生	key=-	action=-	usable unchecked
+menu.countIn/1	カウントイン ▸ 1 小節	where=再生	key=-	action=-	usable checked
+menu.countIn/2	カウントイン ▸ 2 小節	where=再生	key=-	action=-	usable unchecked
+menu.typedKeys	キーで弾く	where=再生	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+menu.arp	アルペジオ	where=再生	key=-	action=-	usable unchecked
+menu.tools/0	道具 ▸ 選ぶ	where=ノート	key=1 | 1	action=-	disabled checked
+menu.tools/1	道具 ▸ 書く	where=ノート	key=2 | 2	action=-	disabled unchecked
+menu.tools/2	道具 ▸ 消す	where=ノート	key=3 | 3	action=-	disabled unchecked
+menu.quantize	クオンタイズ	where=ノート	key=Q | Q	action={"kind":"quantize"}	disabled
+menu.unquantize	もとの位置へ戻す	where=ノート	key=-	action=-	disabled
+menu.grid/0	グリッド ▸ 1 小節	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/1	グリッド ▸ 1/2	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/2	グリッド ▸ 1/4	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/3	グリッド ▸ 1/8	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/4	グリッド ▸ 1/16	where=ノート	key=-	action=-	disabled checked
+menu.grid/5	グリッド ▸ 1/32	where=ノート	key=-	action=-	disabled unchecked
+menu.triplet	三連符	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/0	スケール固定 ▸ オン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/1	スケール固定 ▸ オフ	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/3	スケール固定 ▸ メジャー	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/4	スケール固定 ▸ マイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/5	スケール固定 ▸ ハーモニックマイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/6	スケール固定 ▸ メロディックマイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/7	スケール固定 ▸ メジャーペンタトニック	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/8	スケール固定 ▸ マイナーペンタトニック	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/9	スケール固定 ▸ ブルース	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/10	スケール固定 ▸ ドリアン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/11	スケール固定 ▸ ミクソリディアン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/13	スケール固定 ▸ C	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/14	スケール固定 ▸ C#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/15	スケール固定 ▸ D	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/16	スケール固定 ▸ D#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/17	スケール固定 ▸ E	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/18	スケール固定 ▸ F	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/19	スケール固定 ▸ F#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/20	スケール固定 ▸ G	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/21	スケール固定 ▸ G#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/22	スケール固定 ▸ A	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/23	スケール固定 ▸ A#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	disabled unchecked
+menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
+menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
+menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
+menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
+menu.deleteOtherTakes	このテイク以外を消す	where=トラック	key=-	action=-	disabled
+menu.addKeysTrack	鍵盤のトラックを足す…	where=トラック	key=-	action=-	usable
+menu.addVocalTrack	歌のトラックを足す	where=トラック	key=-	action=-	usable
+menu.renameTrack	名前を変える	where=トラック	key=F2 | F2	action=-	usable
+menu.trackColor/0	色 ▸ 色 1	where=トラック	key=-	action=-	usable checked
+menu.trackColor/1	色 ▸ 色 2	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/2	色 ▸ 色 3	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/3	色 ▸ 色 4	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/4	色 ▸ 色 5	where=トラック	key=-	action=-	usable unchecked
+menu.moveTrackUp	上へ動かす	where=トラック	key=-	action=-	disabled
+menu.moveTrackDown	下へ動かす	where=トラック	key=-	action=-	disabled
+menu.deleteTrack	トラックを消す	where=トラック	key=-	action=-	usable
+menu.keyList	キーの一覧	where=ヘルプ	key=-	action=-	usable
+menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
+menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
+menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
+menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
+menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
+menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
+menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
+menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
+menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
+menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
+menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	disabled
+menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
+menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
+menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	disabled
+keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
+palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
+palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
+keys.renameTrack	トラック ／ クリップの名前を変える	where=アレンジ	key=F2 | F2	action={"kind":"renameTrack"}	usable
+keys.bypass	選んだインサートをとばす ／ 戻す	where=ミキサー	key=B | B	action={"kind":"bypass"}	disabled
+keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"menuBar"}	usable
+
+## the menu bar, scene empty
+[menu.file] ファイル
+  menu.newSong	新しい曲	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+  menu.openSong	ひらく…	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+  menu.recentSongs	最近ひらいた曲	key=-	action=-	usable
+    menu.recentSongs/0	まだありません	key=-	action=-	disabled
+  menu.save	保存	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+  menu.saveAs	名前をつけて保存…	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+  menu.newSongFromTemplate	雛形から新しい曲	key=-	action=-	usable
+    menu.newSongFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.keepTemplate	雛形として残す…	key=-	action=-	usable
+  menu.deleteTemplate	雛形を消す	key=-	action=-	usable
+    menu.deleteTemplate/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.importAudio	音のファイルを入れる…	key=-	action=-	usable
+  menu.importMidi	MIDI を読みこむ…	key=-	action=-	usable
+  menu.export	書き出し…	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+  menu.handoff	ほかのソフトへ渡す…	key=-	action=-	usable
+  menu.pack	箱に詰める…	key=-	action=-	usable
+  menu.aiRecord	AI の手伝いの記録…	key=-	action=-	usable
+  menu.audioSettings	音の設定…	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+  ---
+  menu.quit	meloet を終わる	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+[menu.edit] 編集
+  menu.undo	取り消す	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	disabled
+  menu.redo	やりなおす	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+  ---
+  menu.cut	切り取り	key=Ctrl X | Cmd X	action={"kind":"cut"}	disabled
+  menu.copy	コピー	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
+  menu.paste	貼りつけ	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
+  menu.duplicate	複製	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
+  menu.repeatClips	くり返す…	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+  menu.delete	消す	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
+  ---
+  menu.selectAll	ぜんぶ選ぶ	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	disabled
+  menu.splitClip	クリップを切る	key=S | S	action={"kind":"splitClips"}	usable
+  menu.joinClips	クリップをつなげる	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+  ---
+  menu.macros	型を行う	key=-	action=-	usable
+    menu.macros/0	まだありません	key=-	action=-	disabled
+  menu.makeMacro	履歴から型にする…	key=-	action=-	disabled
+  menu.deleteMacro	型を消す	key=-	action=-	usable
+    menu.deleteMacro/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.pointForAi	AI に見せる…	key=-	action=-	disabled
+  menu.clearAiPoint	AI に見せるのをやめる	key=-	action=-	disabled
+  ---
+  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	usable
+[menu.view] 表示
+  menu.goArrange	アレンジへ	key=A | A	action={"kind":"arrange"}	usable
+  menu.pianoRoll	ピアノロール	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
+  menu.mixer	ミキサー	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
+  menu.history	取り消しの履歴	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+  menu.shelf	棚	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+  menu.params	パラメータ	key=U | U	action={"kind":"toggleBand","band":"params"}	usable unchecked
+  menu.palette	名前でさがして実行…	key=Ctrl Shift P | Cmd Shift P	action={"kind":"palette"}	usable
+  ---
+  menu.zoomIn	横に拡大	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+  menu.zoomOut	横に縮小	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+  menu.zoomRowsIn	縦に拡大	key=-	action=-	disabled
+  menu.zoomRowsOut	縦に縮小	key=-	action=-	disabled
+  ---
+  menu.scale	拡大率	key=-	action=-	usable
+    menu.scale/0	100 %	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+    menu.scale/1	125 %	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+  menu.theme	テーマ	key=-	action=-	usable
+    menu.theme/0	ダーク	key=-	action=-	usable checked
+    menu.theme/1	ライト	key=-	action=-	usable unchecked
+    menu.theme/2	桜 ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/3	桜 ・ ライト	key=-	action=-	usable unchecked
+    menu.theme/4	ライム ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/5	ライム ・ ライト	key=-	action=-	usable unchecked
+  menu.language	ことば / Language	key=-	action=-	usable
+    menu.language/0	日本語	key=-	action=-	usable checked
+    menu.language/1	English	key=-	action=-	usable unchecked
+  menu.lyricsLane	歌詞の帯	key=-	action=-	usable unchecked
+  menu.lyricsBig	再生中に歌詞を大きく出す	key=-	action=-	usable checked
+  menu.chordsLane	コードの帯	key=-	action=-	usable unchecked
+  menu.noteGlow	鳴っている音を光らせる	key=-	action=-	usable checked
+  menu.spectrum	音の動きを見せる	key=-	action=-	usable checked
+[menu.play] 再生
+  menu.playStart	再生	key=Space | Space	action=-	usable
+  menu.stop	停止	key=Space | Space	action=-	disabled
+  menu.record	録音	key=R | R	action={"kind":"record"}	usable
+  menu.keepPlayed	さっきの演奏を残す	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+  replay.putPlayed	さっきのを、弾き直しとして入れる	key=-	action=-	disabled
+  menu.toStart	先頭へ	key=Home | Home	action={"kind":"toStart"}	usable
+  menu.loop	ループ	key=L | L	action={"kind":"loop"}	usable unchecked
+  menu.metronome	メトロノーム	key=C | C	action={"kind":"metronome"}	usable unchecked
+  menu.countIn	カウントイン	key=-	action=-	usable
+    menu.countIn/0	なし	key=-	action=-	usable unchecked
+    menu.countIn/1	1 小節	key=-	action=-	usable checked
+    menu.countIn/2	2 小節	key=-	action=-	usable unchecked
+  menu.typedKeys	キーで弾く	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+  menu.arp	アルペジオ	key=-	action=-	usable unchecked
+[menu.notes] ノート
+  menu.tools	道具	key=-	action=-	disabled
+    menu.tools/0	選ぶ	key=1 | 1	action=-	disabled checked
+    menu.tools/1	書く	key=2 | 2	action=-	disabled unchecked
+    menu.tools/2	消す	key=3 | 3	action=-	disabled unchecked
+  menu.quantize	クオンタイズ	key=Q | Q	action={"kind":"quantize"}	disabled
+  menu.unquantize	もとの位置へ戻す	key=-	action=-	disabled
+  menu.grid	グリッド	key=-	action=-	disabled
+    menu.grid/0	1 小節	key=-	action=-	disabled unchecked
+    menu.grid/1	1/2	key=-	action=-	disabled unchecked
+    menu.grid/2	1/4	key=-	action=-	disabled unchecked
+    menu.grid/3	1/8	key=-	action=-	disabled unchecked
+    menu.grid/4	1/16	key=-	action=-	disabled checked
+    menu.grid/5	1/32	key=-	action=-	disabled unchecked
+  menu.triplet	三連符	key=-	action=-	disabled unchecked
+  menu.scaleLock	スケール固定	key=-	action=-	disabled unchecked
+    menu.scaleLock/0	オン	key=-	action=-	disabled unchecked
+    menu.scaleLock/1	オフ	key=-	action=-	disabled checked
+    # 種類
+    menu.scaleLock/3	メジャー	key=-	action=-	disabled checked
+    menu.scaleLock/4	マイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/5	ハーモニックマイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/6	メロディックマイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/7	メジャーペンタトニック	key=-	action=-	disabled unchecked
+    menu.scaleLock/8	マイナーペンタトニック	key=-	action=-	disabled unchecked
+    menu.scaleLock/9	ブルース	key=-	action=-	disabled unchecked
+    menu.scaleLock/10	ドリアン	key=-	action=-	disabled unchecked
+    menu.scaleLock/11	ミクソリディアン	key=-	action=-	disabled unchecked
+    # 主音
+    menu.scaleLock/13	C	key=-	action=-	disabled checked
+    menu.scaleLock/14	C#	key=-	action=-	disabled unchecked
+    menu.scaleLock/15	D	key=-	action=-	disabled unchecked
+    menu.scaleLock/16	D#	key=-	action=-	disabled unchecked
+    menu.scaleLock/17	E	key=-	action=-	disabled unchecked
+    menu.scaleLock/18	F	key=-	action=-	disabled unchecked
+    menu.scaleLock/19	F#	key=-	action=-	disabled unchecked
+    menu.scaleLock/20	G	key=-	action=-	disabled unchecked
+    menu.scaleLock/21	G#	key=-	action=-	disabled unchecked
+    menu.scaleLock/22	A	key=-	action=-	disabled unchecked
+    menu.scaleLock/23	A#	key=-	action=-	disabled unchecked
+    menu.scaleLock/24	B	key=-	action=-	disabled unchecked
+[menu.track] トラック
+  menu.mute	ミュート	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
+  menu.solo	ソロ	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+  menu.arm	録音待機	key=-	action=-	usable checked
+  menu.muteSets	ミュートのセット	key=-	action=-	usable
+    menu.muteSets/0	いまのミュートを残す…	key=-	action=-	usable
+  menu.mixSnapshots	残したミックス	key=-	action=-	usable
+    menu.mixSnapshots/0	今のミックスを残す…	key=-	action=-	usable
+  ---
+  menu.nextTake	次のテイク	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+  menu.prevTake	前のテイク	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+  menu.deleteTake	テイクを消す	key=-	action=-	disabled
+  menu.deleteOtherTakes	このテイク以外を消す	key=-	action=-	disabled
+  ---
+  menu.addKeysTrack	鍵盤のトラックを足す…	key=-	action=-	usable
+  menu.addVocalTrack	歌のトラックを足す	key=-	action=-	usable
+  menu.addTrackFromTemplate	雛形からトラックを足す	key=-	action=-	usable
+    menu.addTrackFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.renameTrack	名前を変える	key=F2 | F2	action=-	usable
+  menu.trackColor	色	key=-	action=-	usable
+    menu.trackColor/0	色 1	key=-	action=-	usable checked
+    menu.trackColor/1	色 2	key=-	action=-	usable unchecked
+    menu.trackColor/2	色 3	key=-	action=-	usable unchecked
+    menu.trackColor/3	色 4	key=-	action=-	usable unchecked
+    menu.trackColor/4	色 5	key=-	action=-	usable unchecked
+  menu.moveTrackUp	上へ動かす	key=-	action=-	disabled
+  menu.moveTrackDown	下へ動かす	key=-	action=-	disabled
+  ---
+  menu.deleteTrack	トラックを消す	key=-	action=-	usable
+[menu.help] ヘルプ
+  menu.keyList	キーの一覧	key=-	action=-	usable
+  menu.userGuide	使い方をひらく	key=-	action=-	usable
+  ---
+  menu.about	meloet について	key=-	action=-	usable
+
+## the command palette, scene arrangeSelect
+menu.newSong	新しい曲	where=ファイル	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+menu.openSong	ひらく…	where=ファイル	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+menu.save	保存	where=ファイル	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+menu.saveAs	名前をつけて保存…	where=ファイル	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+menu.keepTemplate	雛形として残す…	where=ファイル	key=-	action=-	usable
+menu.importAudio	音のファイルを入れる…	where=ファイル	key=-	action=-	usable
+menu.importMidi	MIDI を読みこむ…	where=ファイル	key=-	action=-	usable
+menu.export	書き出し…	where=ファイル	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+menu.handoff	ほかのソフトへ渡す…	where=ファイル	key=-	action=-	usable
+menu.pack	箱に詰める…	where=ファイル	key=-	action=-	usable
+menu.aiRecord	AI の手伝いの記録…	where=ファイル	key=-	action=-	usable
+menu.audioSettings	音の設定…	where=ファイル	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+menu.quit	meloet を終わる	where=ファイル	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+menu.undo	取り消す	where=編集	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	usable
+menu.redo	やりなおす	where=編集	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+menu.cut	切り取り	where=編集	key=Ctrl X | Cmd X	action={"kind":"cut"}	usable
+menu.copy	コピー	where=編集	key=Ctrl C | Cmd C	action={"kind":"copy"}	usable
+menu.paste	貼りつけ	where=編集	key=Ctrl V | Cmd V	action={"kind":"paste"}	usable
+menu.duplicate	複製	where=編集	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	usable
+menu.repeatClips	くり返す…	where=編集	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	usable
+menu.delete	消す	where=編集	key=Delete | Delete	action={"kind":"deleteSelected"}	usable
+menu.selectAll	ぜんぶ選ぶ	where=編集	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
+menu.splitClip	クリップを切る	where=編集	key=S | S	action={"kind":"splitClips"}	usable
+menu.joinClips	クリップをつなげる	where=編集	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+menu.makeMacro	履歴から型にする…	where=編集	key=-	action=-	usable
+menu.pointForAi	AI に見せる…	where=編集	key=-	action=-	disabled
+menu.clearAiPoint	AI に見せるのをやめる	where=編集	key=-	action=-	disabled
+menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	usable
+menu.goArrange	アレンジへ	where=表示	key=A | A	action={"kind":"arrange"}	usable
+menu.pianoRoll	ピアノロール	where=表示	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
+menu.mixer	ミキサー	where=表示	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
+menu.history	取り消しの履歴	where=表示	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+menu.shelf	棚	where=表示	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+menu.params	パラメータ	where=表示	key=U | U	action={"kind":"toggleBand","band":"params"}	usable unchecked
+menu.zoomIn	横に拡大	where=表示	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+menu.zoomOut	横に縮小	where=表示	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+menu.zoomRowsIn	縦に拡大	where=表示	key=-	action=-	disabled
+menu.zoomRowsOut	縦に縮小	where=表示	key=-	action=-	disabled
+menu.scale/0	拡大率 ▸ 100 %	where=表示	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+menu.scale/1	拡大率 ▸ 125 %	where=表示	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+menu.theme/0	テーマ ▸ ダーク	where=表示	key=-	action=-	usable checked
+menu.theme/1	テーマ ▸ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/2	テーマ ▸ 桜 ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/3	テーマ ▸ 桜 ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/4	テーマ ▸ ライム ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/5	テーマ ▸ ライム ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.language/0	ことば / Language ▸ 日本語	where=表示	key=-	action=-	usable checked
+menu.language/1	ことば / Language ▸ English	where=表示	key=-	action=-	usable unchecked
+menu.lyricsLane	歌詞の帯	where=表示	key=-	action=-	usable unchecked
+menu.lyricsBig	再生中に歌詞を大きく出す	where=表示	key=-	action=-	usable checked
+menu.chordsLane	コードの帯	where=表示	key=-	action=-	usable unchecked
+menu.noteGlow	鳴っている音を光らせる	where=表示	key=-	action=-	usable checked
+menu.spectrum	音の動きを見せる	where=表示	key=-	action=-	usable checked
+menu.playStart	再生	where=再生	key=Space | Space	action=-	usable
+menu.stop	停止	where=再生	key=Space | Space	action=-	disabled
+menu.record	録音	where=再生	key=R | R	action={"kind":"record"}	usable
+menu.keepPlayed	さっきの演奏を残す	where=再生	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+replay.putPlayed	さっきのを、弾き直しとして入れる	where=再生	key=-	action=-	disabled
+menu.toStart	先頭へ	where=再生	key=Home | Home	action={"kind":"toStart"}	usable
+menu.loop	ループ	where=再生	key=L | L	action={"kind":"loop"}	usable unchecked
+menu.metronome	メトロノーム	where=再生	key=C | C	action={"kind":"metronome"}	usable unchecked
+menu.countIn/0	カウントイン ▸ なし	where=再生	key=-	action=-	usable unchecked
+menu.countIn/1	カウントイン ▸ 1 小節	where=再生	key=-	action=-	usable checked
+menu.countIn/2	カウントイン ▸ 2 小節	where=再生	key=-	action=-	usable unchecked
+menu.typedKeys	キーで弾く	where=再生	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+menu.arp	アルペジオ	where=再生	key=-	action=-	usable unchecked
+menu.tools/0	道具 ▸ 選ぶ	where=ノート	key=1 | 1	action=-	disabled checked
+menu.tools/1	道具 ▸ 書く	where=ノート	key=2 | 2	action=-	disabled unchecked
+menu.tools/2	道具 ▸ 消す	where=ノート	key=3 | 3	action=-	disabled unchecked
+menu.quantize	クオンタイズ	where=ノート	key=Q | Q	action={"kind":"quantize"}	disabled
+menu.unquantize	もとの位置へ戻す	where=ノート	key=-	action=-	disabled
+menu.grid/0	グリッド ▸ 1 小節	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/1	グリッド ▸ 1/2	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/2	グリッド ▸ 1/4	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/3	グリッド ▸ 1/8	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/4	グリッド ▸ 1/16	where=ノート	key=-	action=-	disabled checked
+menu.grid/5	グリッド ▸ 1/32	where=ノート	key=-	action=-	disabled unchecked
+menu.triplet	三連符	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/0	スケール固定 ▸ オン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/1	スケール固定 ▸ オフ	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/3	スケール固定 ▸ メジャー	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/4	スケール固定 ▸ マイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/5	スケール固定 ▸ ハーモニックマイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/6	スケール固定 ▸ メロディックマイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/7	スケール固定 ▸ メジャーペンタトニック	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/8	スケール固定 ▸ マイナーペンタトニック	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/9	スケール固定 ▸ ブルース	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/10	スケール固定 ▸ ドリアン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/11	スケール固定 ▸ ミクソリディアン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/13	スケール固定 ▸ C	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/14	スケール固定 ▸ C#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/15	スケール固定 ▸ D	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/16	スケール固定 ▸ D#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/17	スケール固定 ▸ E	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/18	スケール固定 ▸ F	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/19	スケール固定 ▸ F#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/20	スケール固定 ▸ G	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/21	スケール固定 ▸ G#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/22	スケール固定 ▸ A	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/23	スケール固定 ▸ A#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	disabled unchecked
+menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable checked
+menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
+menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
+menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
+menu.deleteOtherTakes	このテイク以外を消す	where=トラック	key=-	action=-	disabled
+menu.addKeysTrack	鍵盤のトラックを足す…	where=トラック	key=-	action=-	usable
+menu.addVocalTrack	歌のトラックを足す	where=トラック	key=-	action=-	usable
+menu.renameTrack	名前を変える	where=トラック	key=F2 | F2	action=-	usable
+menu.trackColor/0	色 ▸ 色 1	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/1	色 ▸ 色 2	where=トラック	key=-	action=-	usable checked
+menu.trackColor/2	色 ▸ 色 3	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/3	色 ▸ 色 4	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/4	色 ▸ 色 5	where=トラック	key=-	action=-	usable unchecked
+menu.moveTrackUp	上へ動かす	where=トラック	key=-	action=-	usable
+menu.moveTrackDown	下へ動かす	where=トラック	key=-	action=-	usable
+menu.deleteTrack	トラックを消す	where=トラック	key=-	action=-	usable
+menu.keyList	キーの一覧	where=ヘルプ	key=-	action=-	usable
+menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
+menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
+menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
+menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
+menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
+menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
+menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
+menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
+menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
+menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
+menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	usable
+menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
+menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
+menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	disabled
+keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
+palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
+palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
+keys.renameTrack	トラック ／ クリップの名前を変える	where=アレンジ	key=F2 | F2	action={"kind":"renameTrack"}	usable
+keys.bypass	選んだインサートをとばす ／ 戻す	where=ミキサー	key=B | B	action={"kind":"bypass"}	disabled
+keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"menuBar"}	usable
+
+## the menu bar, scene arrangeSelect
+[menu.file] ファイル
+  menu.newSong	新しい曲	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+  menu.openSong	ひらく…	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+  menu.recentSongs	最近ひらいた曲	key=-	action=-	usable
+    menu.recentSongs/0	まだありません	key=-	action=-	disabled
+  menu.save	保存	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+  menu.saveAs	名前をつけて保存…	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+  menu.newSongFromTemplate	雛形から新しい曲	key=-	action=-	usable
+    menu.newSongFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.keepTemplate	雛形として残す…	key=-	action=-	usable
+  menu.deleteTemplate	雛形を消す	key=-	action=-	usable
+    menu.deleteTemplate/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.importAudio	音のファイルを入れる…	key=-	action=-	usable
+  menu.importMidi	MIDI を読みこむ…	key=-	action=-	usable
+  menu.export	書き出し…	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+  menu.handoff	ほかのソフトへ渡す…	key=-	action=-	usable
+  menu.pack	箱に詰める…	key=-	action=-	usable
+  menu.aiRecord	AI の手伝いの記録…	key=-	action=-	usable
+  menu.audioSettings	音の設定…	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+  ---
+  menu.quit	meloet を終わる	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+[menu.edit] 編集
+  menu.undo	取り消す	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	usable
+  menu.redo	やりなおす	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+  ---
+  menu.cut	切り取り	key=Ctrl X | Cmd X	action={"kind":"cut"}	usable
+  menu.copy	コピー	key=Ctrl C | Cmd C	action={"kind":"copy"}	usable
+  menu.paste	貼りつけ	key=Ctrl V | Cmd V	action={"kind":"paste"}	usable
+  menu.duplicate	複製	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	usable
+  menu.repeatClips	くり返す…	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	usable
+  menu.delete	消す	key=Delete | Delete	action={"kind":"deleteSelected"}	usable
+  ---
+  menu.selectAll	ぜんぶ選ぶ	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
+  menu.splitClip	クリップを切る	key=S | S	action={"kind":"splitClips"}	usable
+  menu.joinClips	クリップをつなげる	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+  ---
+  menu.macros	型を行う	key=-	action=-	usable
+    menu.macros/0	まだありません	key=-	action=-	disabled
+  menu.makeMacro	履歴から型にする…	key=-	action=-	usable
+  menu.deleteMacro	型を消す	key=-	action=-	usable
+    menu.deleteMacro/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.pointForAi	AI に見せる…	key=-	action=-	disabled
+  menu.clearAiPoint	AI に見せるのをやめる	key=-	action=-	disabled
+  ---
+  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	usable
+[menu.view] 表示
+  menu.goArrange	アレンジへ	key=A | A	action={"kind":"arrange"}	usable
+  menu.pianoRoll	ピアノロール	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
+  menu.mixer	ミキサー	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
+  menu.history	取り消しの履歴	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+  menu.shelf	棚	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+  menu.params	パラメータ	key=U | U	action={"kind":"toggleBand","band":"params"}	usable unchecked
+  menu.palette	名前でさがして実行…	key=Ctrl Shift P | Cmd Shift P	action={"kind":"palette"}	usable
+  ---
+  menu.zoomIn	横に拡大	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+  menu.zoomOut	横に縮小	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+  menu.zoomRowsIn	縦に拡大	key=-	action=-	disabled
+  menu.zoomRowsOut	縦に縮小	key=-	action=-	disabled
+  ---
+  menu.scale	拡大率	key=-	action=-	usable
+    menu.scale/0	100 %	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+    menu.scale/1	125 %	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+  menu.theme	テーマ	key=-	action=-	usable
+    menu.theme/0	ダーク	key=-	action=-	usable checked
+    menu.theme/1	ライト	key=-	action=-	usable unchecked
+    menu.theme/2	桜 ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/3	桜 ・ ライト	key=-	action=-	usable unchecked
+    menu.theme/4	ライム ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/5	ライム ・ ライト	key=-	action=-	usable unchecked
+  menu.language	ことば / Language	key=-	action=-	usable
+    menu.language/0	日本語	key=-	action=-	usable checked
+    menu.language/1	English	key=-	action=-	usable unchecked
+  menu.lyricsLane	歌詞の帯	key=-	action=-	usable unchecked
+  menu.lyricsBig	再生中に歌詞を大きく出す	key=-	action=-	usable checked
+  menu.chordsLane	コードの帯	key=-	action=-	usable unchecked
+  menu.noteGlow	鳴っている音を光らせる	key=-	action=-	usable checked
+  menu.spectrum	音の動きを見せる	key=-	action=-	usable checked
+[menu.play] 再生
+  menu.playStart	再生	key=Space | Space	action=-	usable
+  menu.stop	停止	key=Space | Space	action=-	disabled
+  menu.record	録音	key=R | R	action={"kind":"record"}	usable
+  menu.keepPlayed	さっきの演奏を残す	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+  replay.putPlayed	さっきのを、弾き直しとして入れる	key=-	action=-	disabled
+  menu.toStart	先頭へ	key=Home | Home	action={"kind":"toStart"}	usable
+  menu.loop	ループ	key=L | L	action={"kind":"loop"}	usable unchecked
+  menu.metronome	メトロノーム	key=C | C	action={"kind":"metronome"}	usable unchecked
+  menu.countIn	カウントイン	key=-	action=-	usable
+    menu.countIn/0	なし	key=-	action=-	usable unchecked
+    menu.countIn/1	1 小節	key=-	action=-	usable checked
+    menu.countIn/2	2 小節	key=-	action=-	usable unchecked
+  menu.typedKeys	キーで弾く	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+  menu.arp	アルペジオ	key=-	action=-	usable unchecked
+[menu.notes] ノート
+  menu.tools	道具	key=-	action=-	disabled
+    menu.tools/0	選ぶ	key=1 | 1	action=-	disabled checked
+    menu.tools/1	書く	key=2 | 2	action=-	disabled unchecked
+    menu.tools/2	消す	key=3 | 3	action=-	disabled unchecked
+  menu.quantize	クオンタイズ	key=Q | Q	action={"kind":"quantize"}	disabled
+  menu.unquantize	もとの位置へ戻す	key=-	action=-	disabled
+  menu.grid	グリッド	key=-	action=-	disabled
+    menu.grid/0	1 小節	key=-	action=-	disabled unchecked
+    menu.grid/1	1/2	key=-	action=-	disabled unchecked
+    menu.grid/2	1/4	key=-	action=-	disabled unchecked
+    menu.grid/3	1/8	key=-	action=-	disabled unchecked
+    menu.grid/4	1/16	key=-	action=-	disabled checked
+    menu.grid/5	1/32	key=-	action=-	disabled unchecked
+  menu.triplet	三連符	key=-	action=-	disabled unchecked
+  menu.scaleLock	スケール固定	key=-	action=-	disabled unchecked
+    menu.scaleLock/0	オン	key=-	action=-	disabled unchecked
+    menu.scaleLock/1	オフ	key=-	action=-	disabled checked
+    # 種類
+    menu.scaleLock/3	メジャー	key=-	action=-	disabled checked
+    menu.scaleLock/4	マイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/5	ハーモニックマイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/6	メロディックマイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/7	メジャーペンタトニック	key=-	action=-	disabled unchecked
+    menu.scaleLock/8	マイナーペンタトニック	key=-	action=-	disabled unchecked
+    menu.scaleLock/9	ブルース	key=-	action=-	disabled unchecked
+    menu.scaleLock/10	ドリアン	key=-	action=-	disabled unchecked
+    menu.scaleLock/11	ミクソリディアン	key=-	action=-	disabled unchecked
+    # 主音
+    menu.scaleLock/13	C	key=-	action=-	disabled checked
+    menu.scaleLock/14	C#	key=-	action=-	disabled unchecked
+    menu.scaleLock/15	D	key=-	action=-	disabled unchecked
+    menu.scaleLock/16	D#	key=-	action=-	disabled unchecked
+    menu.scaleLock/17	E	key=-	action=-	disabled unchecked
+    menu.scaleLock/18	F	key=-	action=-	disabled unchecked
+    menu.scaleLock/19	F#	key=-	action=-	disabled unchecked
+    menu.scaleLock/20	G	key=-	action=-	disabled unchecked
+    menu.scaleLock/21	G#	key=-	action=-	disabled unchecked
+    menu.scaleLock/22	A	key=-	action=-	disabled unchecked
+    menu.scaleLock/23	A#	key=-	action=-	disabled unchecked
+    menu.scaleLock/24	B	key=-	action=-	disabled unchecked
+[menu.track] トラック
+  menu.mute	ミュート	key=Shift M | Shift M	action={"kind":"trackMute"}	usable checked
+  menu.solo	ソロ	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+  menu.arm	録音待機	key=-	action=-	usable checked
+  menu.muteSets	ミュートのセット	key=-	action=-	usable
+    menu.muteSets/0	いまのミュートを残す…	key=-	action=-	usable
+  menu.mixSnapshots	残したミックス	key=-	action=-	usable
+    menu.mixSnapshots/0	今のミックスを残す…	key=-	action=-	usable
+  ---
+  menu.nextTake	次のテイク	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+  menu.prevTake	前のテイク	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+  menu.deleteTake	テイクを消す	key=-	action=-	disabled
+  menu.deleteOtherTakes	このテイク以外を消す	key=-	action=-	disabled
+  ---
+  menu.addKeysTrack	鍵盤のトラックを足す…	key=-	action=-	usable
+  menu.addVocalTrack	歌のトラックを足す	key=-	action=-	usable
+  menu.addTrackFromTemplate	雛形からトラックを足す	key=-	action=-	usable
+    menu.addTrackFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.renameTrack	名前を変える	key=F2 | F2	action=-	usable
+  menu.trackColor	色	key=-	action=-	usable
+    menu.trackColor/0	色 1	key=-	action=-	usable unchecked
+    menu.trackColor/1	色 2	key=-	action=-	usable checked
+    menu.trackColor/2	色 3	key=-	action=-	usable unchecked
+    menu.trackColor/3	色 4	key=-	action=-	usable unchecked
+    menu.trackColor/4	色 5	key=-	action=-	usable unchecked
+  menu.moveTrackUp	上へ動かす	key=-	action=-	usable
+  menu.moveTrackDown	下へ動かす	key=-	action=-	usable
+  ---
+  menu.deleteTrack	トラックを消す	key=-	action=-	usable
+[menu.help] ヘルプ
+  menu.keyList	キーの一覧	key=-	action=-	usable
+  menu.userGuide	使い方をひらく	key=-	action=-	usable
+  ---
+  menu.about	meloet について	key=-	action=-	usable
+
+## the command palette, scene pianoRoll
+menu.newSong	新しい曲	where=ファイル	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+menu.openSong	ひらく…	where=ファイル	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+menu.save	保存	where=ファイル	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+menu.saveAs	名前をつけて保存…	where=ファイル	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+menu.keepTemplate	雛形として残す…	where=ファイル	key=-	action=-	usable
+menu.importAudio	音のファイルを入れる…	where=ファイル	key=-	action=-	usable
+menu.importMidi	MIDI を読みこむ…	where=ファイル	key=-	action=-	usable
+menu.export	書き出し…	where=ファイル	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+menu.handoff	ほかのソフトへ渡す…	where=ファイル	key=-	action=-	usable
+menu.pack	箱に詰める…	where=ファイル	key=-	action=-	usable
+menu.aiRecord	AI の手伝いの記録…	where=ファイル	key=-	action=-	usable
+menu.audioSettings	音の設定…	where=ファイル	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+menu.quit	meloet を終わる	where=ファイル	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+menu.undo	取り消す	where=編集	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	usable
+menu.redo	やりなおす	where=編集	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+menu.cut	切り取り	where=編集	key=Ctrl X | Cmd X	action={"kind":"cut"}	disabled
+menu.copy	コピー	where=編集	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
+menu.paste	貼りつけ	where=編集	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
+menu.duplicate	複製	where=編集	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
+menu.repeatClips	くり返す…	where=編集	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+menu.delete	消す	where=編集	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
+menu.selectAll	ぜんぶ選ぶ	where=編集	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
+menu.splitClip	クリップを切る	where=編集	key=S | S	action={"kind":"splitClips"}	usable
+menu.joinClips	クリップをつなげる	where=編集	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+menu.makeMacro	履歴から型にする…	where=編集	key=-	action=-	usable
+menu.pointForAi	AI に見せる…	where=編集	key=-	action=-	disabled
+menu.clearAiPoint	AI に見せるのをやめる	where=編集	key=-	action=-	disabled
+menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	disabled
+menu.goArrange	アレンジへ	where=表示	key=A | A	action={"kind":"arrange"}	usable
+menu.pianoRoll	ピアノロール	where=表示	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable checked
+menu.mixer	ミキサー	where=表示	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
+menu.history	取り消しの履歴	where=表示	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+menu.shelf	棚	where=表示	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+menu.params	パラメータ	where=表示	key=U | U	action={"kind":"toggleBand","band":"params"}	usable unchecked
+menu.zoomIn	横に拡大	where=表示	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+menu.zoomOut	横に縮小	where=表示	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+menu.zoomRowsIn	縦に拡大	where=表示	key=-	action=-	usable
+menu.zoomRowsOut	縦に縮小	where=表示	key=-	action=-	usable
+menu.scale/0	拡大率 ▸ 100 %	where=表示	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+menu.scale/1	拡大率 ▸ 125 %	where=表示	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+menu.theme/0	テーマ ▸ ダーク	where=表示	key=-	action=-	usable checked
+menu.theme/1	テーマ ▸ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/2	テーマ ▸ 桜 ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/3	テーマ ▸ 桜 ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/4	テーマ ▸ ライム ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/5	テーマ ▸ ライム ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.language/0	ことば / Language ▸ 日本語	where=表示	key=-	action=-	usable checked
+menu.language/1	ことば / Language ▸ English	where=表示	key=-	action=-	usable unchecked
+menu.lyricsLane	歌詞の帯	where=表示	key=-	action=-	usable unchecked
+menu.lyricsBig	再生中に歌詞を大きく出す	where=表示	key=-	action=-	usable checked
+menu.chordsLane	コードの帯	where=表示	key=-	action=-	usable unchecked
+menu.noteGlow	鳴っている音を光らせる	where=表示	key=-	action=-	usable checked
+menu.spectrum	音の動きを見せる	where=表示	key=-	action=-	usable checked
+menu.playStart	再生	where=再生	key=Space | Space	action=-	usable
+menu.stop	停止	where=再生	key=Space | Space	action=-	disabled
+menu.record	録音	where=再生	key=R | R	action={"kind":"record"}	usable
+menu.keepPlayed	さっきの演奏を残す	where=再生	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+replay.putPlayed	さっきのを、弾き直しとして入れる	where=再生	key=-	action=-	disabled
+menu.toStart	先頭へ	where=再生	key=Home | Home	action={"kind":"toStart"}	usable
+menu.loop	ループ	where=再生	key=L | L	action={"kind":"loop"}	usable unchecked
+menu.metronome	メトロノーム	where=再生	key=C | C	action={"kind":"metronome"}	usable unchecked
+menu.countIn/0	カウントイン ▸ なし	where=再生	key=-	action=-	usable unchecked
+menu.countIn/1	カウントイン ▸ 1 小節	where=再生	key=-	action=-	usable checked
+menu.countIn/2	カウントイン ▸ 2 小節	where=再生	key=-	action=-	usable unchecked
+menu.typedKeys	キーで弾く	where=再生	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+menu.arp	アルペジオ	where=再生	key=-	action=-	usable unchecked
+menu.tools/0	道具 ▸ 選ぶ	where=ノート	key=1 | 1	action=-	usable checked
+menu.tools/1	道具 ▸ 書く	where=ノート	key=2 | 2	action=-	usable unchecked
+menu.tools/2	道具 ▸ 消す	where=ノート	key=3 | 3	action=-	usable unchecked
+menu.quantize	クオンタイズ	where=ノート	key=Q | Q	action={"kind":"quantize"}	disabled
+menu.unquantize	もとの位置へ戻す	where=ノート	key=-	action=-	disabled
+menu.grid/0	グリッド ▸ 1 小節	where=ノート	key=-	action=-	usable unchecked
+menu.grid/1	グリッド ▸ 1/2	where=ノート	key=-	action=-	usable unchecked
+menu.grid/2	グリッド ▸ 1/4	where=ノート	key=-	action=-	usable unchecked
+menu.grid/3	グリッド ▸ 1/8	where=ノート	key=-	action=-	usable unchecked
+menu.grid/4	グリッド ▸ 1/16	where=ノート	key=-	action=-	usable checked
+menu.grid/5	グリッド ▸ 1/32	where=ノート	key=-	action=-	usable unchecked
+menu.triplet	三連符	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/0	スケール固定 ▸ オン	where=ノート	key=-	action=-	usable checked
+menu.scaleLock/1	スケール固定 ▸ オフ	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/3	スケール固定 ▸ メジャー	where=ノート	key=-	action=-	usable checked
+menu.scaleLock/4	スケール固定 ▸ マイナー	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/5	スケール固定 ▸ ハーモニックマイナー	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/6	スケール固定 ▸ メロディックマイナー	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/7	スケール固定 ▸ メジャーペンタトニック	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/8	スケール固定 ▸ マイナーペンタトニック	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/9	スケール固定 ▸ ブルース	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/10	スケール固定 ▸ ドリアン	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/11	スケール固定 ▸ ミクソリディアン	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/13	スケール固定 ▸ C	where=ノート	key=-	action=-	usable checked
+menu.scaleLock/14	スケール固定 ▸ C#	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/15	スケール固定 ▸ D	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/16	スケール固定 ▸ D#	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/17	スケール固定 ▸ E	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/18	スケール固定 ▸ F	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/19	スケール固定 ▸ F#	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/20	スケール固定 ▸ G	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/21	スケール固定 ▸ G#	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/22	スケール固定 ▸ A	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/23	スケール固定 ▸ A#	where=ノート	key=-	action=-	usable unchecked
+menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	usable unchecked
+menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
+menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
+menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
+menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
+menu.deleteOtherTakes	このテイク以外を消す	where=トラック	key=-	action=-	disabled
+menu.addKeysTrack	鍵盤のトラックを足す…	where=トラック	key=-	action=-	usable
+menu.addVocalTrack	歌のトラックを足す	where=トラック	key=-	action=-	usable
+menu.renameTrack	名前を変える	where=トラック	key=F2 | F2	action=-	usable
+menu.trackColor/0	色 ▸ 色 1	where=トラック	key=-	action=-	usable checked
+menu.trackColor/1	色 ▸ 色 2	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/2	色 ▸ 色 3	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/3	色 ▸ 色 4	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/4	色 ▸ 色 5	where=トラック	key=-	action=-	usable unchecked
+menu.moveTrackUp	上へ動かす	where=トラック	key=-	action=-	disabled
+menu.moveTrackDown	下へ動かす	where=トラック	key=-	action=-	disabled
+menu.deleteTrack	トラックを消す	where=トラック	key=-	action=-	usable
+menu.keyList	キーの一覧	where=ヘルプ	key=-	action=-	usable
+menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
+menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
+menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
+menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
+menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
+menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
+menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
+menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
+menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
+menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
+menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	usable
+menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
+menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
+menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	usable
+keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
+palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
+palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
+keys.renameTrack	トラック ／ クリップの名前を変える	where=アレンジ	key=F2 | F2	action={"kind":"renameTrack"}	usable
+keys.bypass	選んだインサートをとばす ／ 戻す	where=ミキサー	key=B | B	action={"kind":"bypass"}	disabled
+keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"menuBar"}	usable
+
+## the menu bar, scene pianoRoll
+[menu.file] ファイル
+  menu.newSong	新しい曲	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+  menu.openSong	ひらく…	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+  menu.recentSongs	最近ひらいた曲	key=-	action=-	usable
+    menu.recentSongs/0	まだありません	key=-	action=-	disabled
+  menu.save	保存	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+  menu.saveAs	名前をつけて保存…	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+  menu.newSongFromTemplate	雛形から新しい曲	key=-	action=-	usable
+    menu.newSongFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.keepTemplate	雛形として残す…	key=-	action=-	usable
+  menu.deleteTemplate	雛形を消す	key=-	action=-	usable
+    menu.deleteTemplate/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.importAudio	音のファイルを入れる…	key=-	action=-	usable
+  menu.importMidi	MIDI を読みこむ…	key=-	action=-	usable
+  menu.export	書き出し…	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+  menu.handoff	ほかのソフトへ渡す…	key=-	action=-	usable
+  menu.pack	箱に詰める…	key=-	action=-	usable
+  menu.aiRecord	AI の手伝いの記録…	key=-	action=-	usable
+  menu.audioSettings	音の設定…	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+  ---
+  menu.quit	meloet を終わる	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+[menu.edit] 編集
+  menu.undo	取り消す	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	usable
+  menu.redo	やりなおす	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+  ---
+  menu.cut	切り取り	key=Ctrl X | Cmd X	action={"kind":"cut"}	disabled
+  menu.copy	コピー	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
+  menu.paste	貼りつけ	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
+  menu.duplicate	複製	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
+  menu.repeatClips	くり返す…	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+  menu.delete	消す	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
+  ---
+  menu.selectAll	ぜんぶ選ぶ	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
+  menu.splitClip	クリップを切る	key=S | S	action={"kind":"splitClips"}	usable
+  menu.joinClips	クリップをつなげる	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+  ---
+  menu.macros	型を行う	key=-	action=-	usable
+    menu.macros/0	まだありません	key=-	action=-	disabled
+  menu.makeMacro	履歴から型にする…	key=-	action=-	usable
+  menu.deleteMacro	型を消す	key=-	action=-	usable
+    menu.deleteMacro/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.pointForAi	AI に見せる…	key=-	action=-	disabled
+  menu.clearAiPoint	AI に見せるのをやめる	key=-	action=-	disabled
+  ---
+  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	disabled
+[menu.view] 表示
+  menu.goArrange	アレンジへ	key=A | A	action={"kind":"arrange"}	usable
+  menu.pianoRoll	ピアノロール	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable checked
+  menu.mixer	ミキサー	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
+  menu.history	取り消しの履歴	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+  menu.shelf	棚	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+  menu.params	パラメータ	key=U | U	action={"kind":"toggleBand","band":"params"}	usable unchecked
+  menu.palette	名前でさがして実行…	key=Ctrl Shift P | Cmd Shift P	action={"kind":"palette"}	usable
+  ---
+  menu.zoomIn	横に拡大	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+  menu.zoomOut	横に縮小	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+  menu.zoomRowsIn	縦に拡大	key=-	action=-	usable
+  menu.zoomRowsOut	縦に縮小	key=-	action=-	usable
+  ---
+  menu.scale	拡大率	key=-	action=-	usable
+    menu.scale/0	100 %	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+    menu.scale/1	125 %	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+  menu.theme	テーマ	key=-	action=-	usable
+    menu.theme/0	ダーク	key=-	action=-	usable checked
+    menu.theme/1	ライト	key=-	action=-	usable unchecked
+    menu.theme/2	桜 ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/3	桜 ・ ライト	key=-	action=-	usable unchecked
+    menu.theme/4	ライム ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/5	ライム ・ ライト	key=-	action=-	usable unchecked
+  menu.language	ことば / Language	key=-	action=-	usable
+    menu.language/0	日本語	key=-	action=-	usable checked
+    menu.language/1	English	key=-	action=-	usable unchecked
+  menu.lyricsLane	歌詞の帯	key=-	action=-	usable unchecked
+  menu.lyricsBig	再生中に歌詞を大きく出す	key=-	action=-	usable checked
+  menu.chordsLane	コードの帯	key=-	action=-	usable unchecked
+  menu.noteGlow	鳴っている音を光らせる	key=-	action=-	usable checked
+  menu.spectrum	音の動きを見せる	key=-	action=-	usable checked
+[menu.play] 再生
+  menu.playStart	再生	key=Space | Space	action=-	usable
+  menu.stop	停止	key=Space | Space	action=-	disabled
+  menu.record	録音	key=R | R	action={"kind":"record"}	usable
+  menu.keepPlayed	さっきの演奏を残す	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+  replay.putPlayed	さっきのを、弾き直しとして入れる	key=-	action=-	disabled
+  menu.toStart	先頭へ	key=Home | Home	action={"kind":"toStart"}	usable
+  menu.loop	ループ	key=L | L	action={"kind":"loop"}	usable unchecked
+  menu.metronome	メトロノーム	key=C | C	action={"kind":"metronome"}	usable unchecked
+  menu.countIn	カウントイン	key=-	action=-	usable
+    menu.countIn/0	なし	key=-	action=-	usable unchecked
+    menu.countIn/1	1 小節	key=-	action=-	usable checked
+    menu.countIn/2	2 小節	key=-	action=-	usable unchecked
+  menu.typedKeys	キーで弾く	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+  menu.arp	アルペジオ	key=-	action=-	usable unchecked
+[menu.notes] ノート
+  menu.tools	道具	key=-	action=-	usable
+    menu.tools/0	選ぶ	key=1 | 1	action=-	usable checked
+    menu.tools/1	書く	key=2 | 2	action=-	usable unchecked
+    menu.tools/2	消す	key=3 | 3	action=-	usable unchecked
+  menu.quantize	クオンタイズ	key=Q | Q	action={"kind":"quantize"}	disabled
+  menu.unquantize	もとの位置へ戻す	key=-	action=-	disabled
+  menu.grid	グリッド	key=-	action=-	usable
+    menu.grid/0	1 小節	key=-	action=-	usable unchecked
+    menu.grid/1	1/2	key=-	action=-	usable unchecked
+    menu.grid/2	1/4	key=-	action=-	usable unchecked
+    menu.grid/3	1/8	key=-	action=-	usable unchecked
+    menu.grid/4	1/16	key=-	action=-	usable checked
+    menu.grid/5	1/32	key=-	action=-	usable unchecked
+  menu.triplet	三連符	key=-	action=-	usable unchecked
+  menu.scaleLock	スケール固定	key=-	action=-	usable checked
+    menu.scaleLock/0	オン	key=-	action=-	usable checked
+    menu.scaleLock/1	オフ	key=-	action=-	usable unchecked
+    # 種類
+    menu.scaleLock/3	メジャー	key=-	action=-	usable checked
+    menu.scaleLock/4	マイナー	key=-	action=-	usable unchecked
+    menu.scaleLock/5	ハーモニックマイナー	key=-	action=-	usable unchecked
+    menu.scaleLock/6	メロディックマイナー	key=-	action=-	usable unchecked
+    menu.scaleLock/7	メジャーペンタトニック	key=-	action=-	usable unchecked
+    menu.scaleLock/8	マイナーペンタトニック	key=-	action=-	usable unchecked
+    menu.scaleLock/9	ブルース	key=-	action=-	usable unchecked
+    menu.scaleLock/10	ドリアン	key=-	action=-	usable unchecked
+    menu.scaleLock/11	ミクソリディアン	key=-	action=-	usable unchecked
+    # 主音
+    menu.scaleLock/13	C	key=-	action=-	usable checked
+    menu.scaleLock/14	C#	key=-	action=-	usable unchecked
+    menu.scaleLock/15	D	key=-	action=-	usable unchecked
+    menu.scaleLock/16	D#	key=-	action=-	usable unchecked
+    menu.scaleLock/17	E	key=-	action=-	usable unchecked
+    menu.scaleLock/18	F	key=-	action=-	usable unchecked
+    menu.scaleLock/19	F#	key=-	action=-	usable unchecked
+    menu.scaleLock/20	G	key=-	action=-	usable unchecked
+    menu.scaleLock/21	G#	key=-	action=-	usable unchecked
+    menu.scaleLock/22	A	key=-	action=-	usable unchecked
+    menu.scaleLock/23	A#	key=-	action=-	usable unchecked
+    menu.scaleLock/24	B	key=-	action=-	usable unchecked
+[menu.track] トラック
+  menu.mute	ミュート	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
+  menu.solo	ソロ	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+  menu.arm	録音待機	key=-	action=-	usable checked
+  menu.muteSets	ミュートのセット	key=-	action=-	usable
+    menu.muteSets/0	いまのミュートを残す…	key=-	action=-	usable
+  menu.mixSnapshots	残したミックス	key=-	action=-	usable
+    menu.mixSnapshots/0	今のミックスを残す…	key=-	action=-	usable
+  ---
+  menu.nextTake	次のテイク	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+  menu.prevTake	前のテイク	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+  menu.deleteTake	テイクを消す	key=-	action=-	disabled
+  menu.deleteOtherTakes	このテイク以外を消す	key=-	action=-	disabled
+  ---
+  menu.addKeysTrack	鍵盤のトラックを足す…	key=-	action=-	usable
+  menu.addVocalTrack	歌のトラックを足す	key=-	action=-	usable
+  menu.addTrackFromTemplate	雛形からトラックを足す	key=-	action=-	usable
+    menu.addTrackFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.renameTrack	名前を変える	key=F2 | F2	action=-	usable
+  menu.trackColor	色	key=-	action=-	usable
+    menu.trackColor/0	色 1	key=-	action=-	usable checked
+    menu.trackColor/1	色 2	key=-	action=-	usable unchecked
+    menu.trackColor/2	色 3	key=-	action=-	usable unchecked
+    menu.trackColor/3	色 4	key=-	action=-	usable unchecked
+    menu.trackColor/4	色 5	key=-	action=-	usable unchecked
+  menu.moveTrackUp	上へ動かす	key=-	action=-	disabled
+  menu.moveTrackDown	下へ動かす	key=-	action=-	disabled
+  ---
+  menu.deleteTrack	トラックを消す	key=-	action=-	usable
+[menu.help] ヘルプ
+  menu.keyList	キーの一覧	key=-	action=-	usable
+  menu.userGuide	使い方をひらく	key=-	action=-	usable
+  ---
+  menu.about	meloet について	key=-	action=-	usable
+
+## the command palette, scene mixer
+menu.newSong	新しい曲	where=ファイル	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+menu.openSong	ひらく…	where=ファイル	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+menu.save	保存	where=ファイル	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+menu.saveAs	名前をつけて保存…	where=ファイル	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+menu.keepTemplate	雛形として残す…	where=ファイル	key=-	action=-	usable
+menu.importAudio	音のファイルを入れる…	where=ファイル	key=-	action=-	usable
+menu.importMidi	MIDI を読みこむ…	where=ファイル	key=-	action=-	usable
+menu.export	書き出し…	where=ファイル	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+menu.handoff	ほかのソフトへ渡す…	where=ファイル	key=-	action=-	usable
+menu.pack	箱に詰める…	where=ファイル	key=-	action=-	usable
+menu.aiRecord	AI の手伝いの記録…	where=ファイル	key=-	action=-	usable
+menu.audioSettings	音の設定…	where=ファイル	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+menu.quit	meloet を終わる	where=ファイル	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+menu.undo	取り消す	where=編集	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	usable
+menu.redo	やりなおす	where=編集	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+menu.cut	切り取り	where=編集	key=Ctrl X | Cmd X	action={"kind":"cut"}	disabled
+menu.copy	コピー	where=編集	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
+menu.paste	貼りつけ	where=編集	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
+menu.duplicate	複製	where=編集	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
+menu.repeatClips	くり返す…	where=編集	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+menu.delete	消す	where=編集	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
+menu.selectAll	ぜんぶ選ぶ	where=編集	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
+menu.splitClip	クリップを切る	where=編集	key=S | S	action={"kind":"splitClips"}	usable
+menu.joinClips	クリップをつなげる	where=編集	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+menu.makeMacro	履歴から型にする…	where=編集	key=-	action=-	usable
+menu.pointForAi	AI に見せる…	where=編集	key=-	action=-	disabled
+menu.clearAiPoint	AI に見せるのをやめる	where=編集	key=-	action=-	disabled
+menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	disabled
+menu.goArrange	アレンジへ	where=表示	key=A | A	action={"kind":"arrange"}	usable
+menu.pianoRoll	ピアノロール	where=表示	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
+menu.mixer	ミキサー	where=表示	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable checked
+menu.history	取り消しの履歴	where=表示	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+menu.shelf	棚	where=表示	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+menu.params	パラメータ	where=表示	key=U | U	action={"kind":"toggleBand","band":"params"}	usable checked
+menu.zoomIn	横に拡大	where=表示	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+menu.zoomOut	横に縮小	where=表示	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+menu.zoomRowsIn	縦に拡大	where=表示	key=-	action=-	disabled
+menu.zoomRowsOut	縦に縮小	where=表示	key=-	action=-	disabled
+menu.scale/0	拡大率 ▸ 100 %	where=表示	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+menu.scale/1	拡大率 ▸ 125 %	where=表示	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+menu.theme/0	テーマ ▸ ダーク	where=表示	key=-	action=-	usable checked
+menu.theme/1	テーマ ▸ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/2	テーマ ▸ 桜 ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/3	テーマ ▸ 桜 ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.theme/4	テーマ ▸ ライム ・ ダーク	where=表示	key=-	action=-	usable unchecked
+menu.theme/5	テーマ ▸ ライム ・ ライト	where=表示	key=-	action=-	usable unchecked
+menu.language/0	ことば / Language ▸ 日本語	where=表示	key=-	action=-	usable checked
+menu.language/1	ことば / Language ▸ English	where=表示	key=-	action=-	usable unchecked
+menu.lyricsLane	歌詞の帯	where=表示	key=-	action=-	usable unchecked
+menu.lyricsBig	再生中に歌詞を大きく出す	where=表示	key=-	action=-	usable checked
+menu.chordsLane	コードの帯	where=表示	key=-	action=-	usable unchecked
+menu.noteGlow	鳴っている音を光らせる	where=表示	key=-	action=-	usable checked
+menu.spectrum	音の動きを見せる	where=表示	key=-	action=-	usable checked
+menu.playStart	再生	where=再生	key=Space | Space	action=-	disabled
+menu.stop	停止	where=再生	key=Space | Space	action=-	usable
+menu.record	録音	where=再生	key=R | R	action={"kind":"record"}	usable
+menu.keepPlayed	さっきの演奏を残す	where=再生	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+replay.putPlayed	さっきのを、弾き直しとして入れる	where=再生	key=-	action=-	disabled
+menu.toStart	先頭へ	where=再生	key=Home | Home	action={"kind":"toStart"}	usable
+menu.loop	ループ	where=再生	key=L | L	action={"kind":"loop"}	usable checked
+menu.metronome	メトロノーム	where=再生	key=C | C	action={"kind":"metronome"}	usable unchecked
+menu.countIn/0	カウントイン ▸ なし	where=再生	key=-	action=-	usable unchecked
+menu.countIn/1	カウントイン ▸ 1 小節	where=再生	key=-	action=-	usable checked
+menu.countIn/2	カウントイン ▸ 2 小節	where=再生	key=-	action=-	usable unchecked
+menu.typedKeys	キーで弾く	where=再生	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+menu.arp	アルペジオ	where=再生	key=-	action=-	usable unchecked
+menu.tools/0	道具 ▸ 選ぶ	where=ノート	key=1 | 1	action=-	disabled checked
+menu.tools/1	道具 ▸ 書く	where=ノート	key=2 | 2	action=-	disabled unchecked
+menu.tools/2	道具 ▸ 消す	where=ノート	key=3 | 3	action=-	disabled unchecked
+menu.quantize	クオンタイズ	where=ノート	key=Q | Q	action={"kind":"quantize"}	disabled
+menu.unquantize	もとの位置へ戻す	where=ノート	key=-	action=-	disabled
+menu.grid/0	グリッド ▸ 1 小節	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/1	グリッド ▸ 1/2	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/2	グリッド ▸ 1/4	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/3	グリッド ▸ 1/8	where=ノート	key=-	action=-	disabled unchecked
+menu.grid/4	グリッド ▸ 1/16	where=ノート	key=-	action=-	disabled checked
+menu.grid/5	グリッド ▸ 1/32	where=ノート	key=-	action=-	disabled unchecked
+menu.triplet	三連符	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/0	スケール固定 ▸ オン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/1	スケール固定 ▸ オフ	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/3	スケール固定 ▸ メジャー	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/4	スケール固定 ▸ マイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/5	スケール固定 ▸ ハーモニックマイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/6	スケール固定 ▸ メロディックマイナー	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/7	スケール固定 ▸ メジャーペンタトニック	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/8	スケール固定 ▸ マイナーペンタトニック	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/9	スケール固定 ▸ ブルース	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/10	スケール固定 ▸ ドリアン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/11	スケール固定 ▸ ミクソリディアン	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/13	スケール固定 ▸ C	where=ノート	key=-	action=-	disabled checked
+menu.scaleLock/14	スケール固定 ▸ C#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/15	スケール固定 ▸ D	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/16	スケール固定 ▸ D#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/17	スケール固定 ▸ E	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/18	スケール固定 ▸ F	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/19	スケール固定 ▸ F#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/20	スケール固定 ▸ G	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/21	スケール固定 ▸ G#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/22	スケール固定 ▸ A	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/23	スケール固定 ▸ A#	where=ノート	key=-	action=-	disabled unchecked
+menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	disabled unchecked
+menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
+menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
+menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
+menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
+menu.deleteOtherTakes	このテイク以外を消す	where=トラック	key=-	action=-	disabled
+menu.addKeysTrack	鍵盤のトラックを足す…	where=トラック	key=-	action=-	usable
+menu.addVocalTrack	歌のトラックを足す	where=トラック	key=-	action=-	usable
+menu.renameTrack	名前を変える	where=トラック	key=F2 | F2	action=-	usable
+menu.trackColor/0	色 ▸ 色 1	where=トラック	key=-	action=-	usable checked
+menu.trackColor/1	色 ▸ 色 2	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/2	色 ▸ 色 3	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/3	色 ▸ 色 4	where=トラック	key=-	action=-	usable unchecked
+menu.trackColor/4	色 ▸ 色 5	where=トラック	key=-	action=-	usable unchecked
+menu.moveTrackUp	上へ動かす	where=トラック	key=-	action=-	disabled
+menu.moveTrackDown	下へ動かす	where=トラック	key=-	action=-	usable
+menu.deleteTrack	トラックを消す	where=トラック	key=-	action=-	usable
+menu.keyList	キーの一覧	where=ヘルプ	key=-	action=-	usable
+menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
+menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
+menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
+menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
+menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
+menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
+menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
+menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
+menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
+menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
+menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	disabled
+menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
+menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
+menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	disabled
+keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
+palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
+palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
+keys.renameTrack	トラック ／ クリップの名前を変える	where=アレンジ	key=F2 | F2	action={"kind":"renameTrack"}	usable
+keys.bypass	選んだインサートをとばす ／ 戻す	where=ミキサー	key=B | B	action={"kind":"bypass"}	usable
+keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"menuBar"}	usable
+
+## the menu bar, scene mixer
+[menu.file] ファイル
+  menu.newSong	新しい曲	key=Ctrl N | Cmd N	action={"kind":"newSong"}	usable
+  menu.openSong	ひらく…	key=Ctrl O | Cmd O	action={"kind":"openSong"}	usable
+  menu.recentSongs	最近ひらいた曲	key=-	action=-	usable
+    menu.recentSongs/0	まだありません	key=-	action=-	disabled
+  menu.save	保存	key=Ctrl S | Cmd S	action={"kind":"saveSong"}	usable
+  menu.saveAs	名前をつけて保存…	key=Ctrl Shift S | Cmd Shift S	action={"kind":"saveSongAs"}	usable
+  menu.newSongFromTemplate	雛形から新しい曲	key=-	action=-	usable
+    menu.newSongFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.keepTemplate	雛形として残す…	key=-	action=-	usable
+  menu.deleteTemplate	雛形を消す	key=-	action=-	usable
+    menu.deleteTemplate/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.importAudio	音のファイルを入れる…	key=-	action=-	usable
+  menu.importMidi	MIDI を読みこむ…	key=-	action=-	usable
+  menu.export	書き出し…	key=Ctrl Shift E | Cmd Shift E	action={"kind":"export"}	usable
+  menu.handoff	ほかのソフトへ渡す…	key=-	action=-	usable
+  menu.pack	箱に詰める…	key=-	action=-	usable
+  menu.aiRecord	AI の手伝いの記録…	key=-	action=-	usable
+  menu.audioSettings	音の設定…	key=Ctrl , | Cmd ,	action={"kind":"audioSettings"}	usable
+  ---
+  menu.quit	meloet を終わる	key=Ctrl Q | Cmd Q	action={"kind":"quit"}	usable
+[menu.edit] 編集
+  menu.undo	取り消す	key=Ctrl Z | Cmd Z	action={"kind":"undo"}	usable
+  menu.redo	やりなおす	key=Ctrl Shift Z | Cmd Shift Z	action={"kind":"redo"}	disabled
+  ---
+  menu.cut	切り取り	key=Ctrl X | Cmd X	action={"kind":"cut"}	disabled
+  menu.copy	コピー	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
+  menu.paste	貼りつけ	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
+  menu.duplicate	複製	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
+  menu.repeatClips	くり返す…	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+  menu.delete	消す	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
+  ---
+  menu.selectAll	ぜんぶ選ぶ	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
+  menu.splitClip	クリップを切る	key=S | S	action={"kind":"splitClips"}	usable
+  menu.joinClips	クリップをつなげる	key=Ctrl J | Cmd J	action={"kind":"joinClips"}	disabled
+  ---
+  menu.macros	型を行う	key=-	action=-	usable
+    menu.macros/0	まだありません	key=-	action=-	disabled
+  menu.makeMacro	履歴から型にする…	key=-	action=-	usable
+  menu.deleteMacro	型を消す	key=-	action=-	usable
+    menu.deleteMacro/0	まだありません	key=-	action=-	disabled
+  ---
+  menu.pointForAi	AI に見せる…	key=-	action=-	disabled
+  menu.clearAiPoint	AI に見せるのをやめる	key=-	action=-	disabled
+  ---
+  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	disabled
+[menu.view] 表示
+  menu.goArrange	アレンジへ	key=A | A	action={"kind":"arrange"}	usable
+  menu.pianoRoll	ピアノロール	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
+  menu.mixer	ミキサー	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable checked
+  menu.history	取り消しの履歴	key=H | H	action={"kind":"toggleBand","band":"history"}	usable unchecked
+  menu.shelf	棚	key=P | P	action={"kind":"toggleBand","band":"shelf"}	usable unchecked
+  menu.params	パラメータ	key=U | U	action={"kind":"toggleBand","band":"params"}	usable checked
+  menu.palette	名前でさがして実行…	key=Ctrl Shift P | Cmd Shift P	action={"kind":"palette"}	usable
+  ---
+  menu.zoomIn	横に拡大	key=Ctrl + | Cmd +	action={"kind":"zoom","delta":1}	usable
+  menu.zoomOut	横に縮小	key=Ctrl − | Cmd −	action={"kind":"zoom","delta":-1}	usable
+  menu.zoomRowsIn	縦に拡大	key=-	action=-	disabled
+  menu.zoomRowsOut	縦に縮小	key=-	action=-	disabled
+  ---
+  menu.scale	拡大率	key=-	action=-	usable
+    menu.scale/0	100 %	key=Ctrl Alt 1 | Cmd Option 1	action=-	usable checked
+    menu.scale/1	125 %	key=Ctrl Alt 2 | Cmd Option 2	action=-	usable unchecked
+  menu.theme	テーマ	key=-	action=-	usable
+    menu.theme/0	ダーク	key=-	action=-	usable checked
+    menu.theme/1	ライト	key=-	action=-	usable unchecked
+    menu.theme/2	桜 ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/3	桜 ・ ライト	key=-	action=-	usable unchecked
+    menu.theme/4	ライム ・ ダーク	key=-	action=-	usable unchecked
+    menu.theme/5	ライム ・ ライト	key=-	action=-	usable unchecked
+  menu.language	ことば / Language	key=-	action=-	usable
+    menu.language/0	日本語	key=-	action=-	usable checked
+    menu.language/1	English	key=-	action=-	usable unchecked
+  menu.lyricsLane	歌詞の帯	key=-	action=-	usable unchecked
+  menu.lyricsBig	再生中に歌詞を大きく出す	key=-	action=-	usable checked
+  menu.chordsLane	コードの帯	key=-	action=-	usable unchecked
+  menu.noteGlow	鳴っている音を光らせる	key=-	action=-	usable checked
+  menu.spectrum	音の動きを見せる	key=-	action=-	usable checked
+[menu.play] 再生
+  menu.playStart	再生	key=Space | Space	action=-	disabled
+  menu.stop	停止	key=Space | Space	action=-	usable
+  menu.record	録音	key=R | R	action={"kind":"record"}	usable
+  menu.keepPlayed	さっきの演奏を残す	key=Shift R | Shift R	action={"kind":"keepPlayed"}	disabled
+  replay.putPlayed	さっきのを、弾き直しとして入れる	key=-	action=-	disabled
+  menu.toStart	先頭へ	key=Home | Home	action={"kind":"toStart"}	usable
+  menu.loop	ループ	key=L | L	action={"kind":"loop"}	usable checked
+  menu.metronome	メトロノーム	key=C | C	action={"kind":"metronome"}	usable unchecked
+  menu.countIn	カウントイン	key=-	action=-	usable
+    menu.countIn/0	なし	key=-	action=-	usable unchecked
+    menu.countIn/1	1 小節	key=-	action=-	usable checked
+    menu.countIn/2	2 小節	key=-	action=-	usable unchecked
+  menu.typedKeys	キーで弾く	key=Ctrl K | Cmd K	action={"kind":"typedKeys"}	usable unchecked
+  menu.arp	アルペジオ	key=-	action=-	usable unchecked
+[menu.notes] ノート
+  menu.tools	道具	key=-	action=-	disabled
+    menu.tools/0	選ぶ	key=1 | 1	action=-	disabled checked
+    menu.tools/1	書く	key=2 | 2	action=-	disabled unchecked
+    menu.tools/2	消す	key=3 | 3	action=-	disabled unchecked
+  menu.quantize	クオンタイズ	key=Q | Q	action={"kind":"quantize"}	disabled
+  menu.unquantize	もとの位置へ戻す	key=-	action=-	disabled
+  menu.grid	グリッド	key=-	action=-	disabled
+    menu.grid/0	1 小節	key=-	action=-	disabled unchecked
+    menu.grid/1	1/2	key=-	action=-	disabled unchecked
+    menu.grid/2	1/4	key=-	action=-	disabled unchecked
+    menu.grid/3	1/8	key=-	action=-	disabled unchecked
+    menu.grid/4	1/16	key=-	action=-	disabled checked
+    menu.grid/5	1/32	key=-	action=-	disabled unchecked
+  menu.triplet	三連符	key=-	action=-	disabled unchecked
+  menu.scaleLock	スケール固定	key=-	action=-	disabled unchecked
+    menu.scaleLock/0	オン	key=-	action=-	disabled unchecked
+    menu.scaleLock/1	オフ	key=-	action=-	disabled checked
+    # 種類
+    menu.scaleLock/3	メジャー	key=-	action=-	disabled checked
+    menu.scaleLock/4	マイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/5	ハーモニックマイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/6	メロディックマイナー	key=-	action=-	disabled unchecked
+    menu.scaleLock/7	メジャーペンタトニック	key=-	action=-	disabled unchecked
+    menu.scaleLock/8	マイナーペンタトニック	key=-	action=-	disabled unchecked
+    menu.scaleLock/9	ブルース	key=-	action=-	disabled unchecked
+    menu.scaleLock/10	ドリアン	key=-	action=-	disabled unchecked
+    menu.scaleLock/11	ミクソリディアン	key=-	action=-	disabled unchecked
+    # 主音
+    menu.scaleLock/13	C	key=-	action=-	disabled checked
+    menu.scaleLock/14	C#	key=-	action=-	disabled unchecked
+    menu.scaleLock/15	D	key=-	action=-	disabled unchecked
+    menu.scaleLock/16	D#	key=-	action=-	disabled unchecked
+    menu.scaleLock/17	E	key=-	action=-	disabled unchecked
+    menu.scaleLock/18	F	key=-	action=-	disabled unchecked
+    menu.scaleLock/19	F#	key=-	action=-	disabled unchecked
+    menu.scaleLock/20	G	key=-	action=-	disabled unchecked
+    menu.scaleLock/21	G#	key=-	action=-	disabled unchecked
+    menu.scaleLock/22	A	key=-	action=-	disabled unchecked
+    menu.scaleLock/23	A#	key=-	action=-	disabled unchecked
+    menu.scaleLock/24	B	key=-	action=-	disabled unchecked
+[menu.track] トラック
+  menu.mute	ミュート	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
+  menu.solo	ソロ	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
+  menu.arm	録音待機	key=-	action=-	usable checked
+  menu.muteSets	ミュートのセット	key=-	action=-	usable
+    menu.muteSets/0	いまのミュートを残す…	key=-	action=-	usable
+  menu.mixSnapshots	残したミックス	key=-	action=-	usable
+    menu.mixSnapshots/0	今のミックスを残す…	key=-	action=-	usable
+  ---
+  menu.nextTake	次のテイク	key=T | T	action={"kind":"stepTake","delta":1}	disabled
+  menu.prevTake	前のテイク	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
+  menu.deleteTake	テイクを消す	key=-	action=-	disabled
+  menu.deleteOtherTakes	このテイク以外を消す	key=-	action=-	disabled
+  ---
+  menu.addKeysTrack	鍵盤のトラックを足す…	key=-	action=-	usable
+  menu.addVocalTrack	歌のトラックを足す	key=-	action=-	usable
+  menu.addTrackFromTemplate	雛形からトラックを足す	key=-	action=-	usable
+    menu.addTrackFromTemplate/0	まだありません	key=-	action=-	disabled
+  menu.renameTrack	名前を変える	key=F2 | F2	action=-	usable
+  menu.trackColor	色	key=-	action=-	usable
+    menu.trackColor/0	色 1	key=-	action=-	usable checked
+    menu.trackColor/1	色 2	key=-	action=-	usable unchecked
+    menu.trackColor/2	色 3	key=-	action=-	usable unchecked
+    menu.trackColor/3	色 4	key=-	action=-	usable unchecked
+    menu.trackColor/4	色 5	key=-	action=-	usable unchecked
+  menu.moveTrackUp	上へ動かす	key=-	action=-	disabled
+  menu.moveTrackDown	下へ動かす	key=-	action=-	usable
+  ---
+  menu.deleteTrack	トラックを消す	key=-	action=-	usable
+[menu.help] ヘルプ
+  menu.keyList	キーの一覧	key=-	action=-	usable
+  menu.userGuide	使い方をひらく	key=-	action=-	usable
+  ---
+  menu.about	meloet について	key=-	action=-	usable
+
+## the key list
+[file] 曲とファイル
+  新しい曲	key=Ctrl N | Cmd N	id=menu.newSong
+  ひらく…	key=Ctrl O | Cmd O	id=menu.openSong
+  保存	key=Ctrl S | Cmd S	id=menu.save
+  名前をつけて保存…	key=Ctrl Shift S | Cmd Shift S	id=menu.saveAs
+  書き出し…	key=Ctrl Shift E | Cmd Shift E	id=menu.export
+  音の設定…	key=Ctrl , | Cmd ,	id=menu.audioSettings
+  取り消す	key=Ctrl Z | Cmd Z	id=menu.undo
+  やりなおす	key=Ctrl Shift Z | Cmd Shift Z	id=menu.redo
+  meloet を終わる	key=Ctrl Q | Cmd Q	id=menu.quit
+  「書き出しました」を閉じる	key=Esc ／ Enter | Esc ／ Enter	id=-
+[play] 再生と録音
+  再生 ／ 止める	key=Space | Space	id=-
+  録音	key=R | R	id=menu.record
+  さっきのを残す	key=Shift R | Shift R	id=menu.keepPlayed
+  キーで弾く	key=Ctrl K | Cmd K	id=menu.typedKeys
+  先頭へ	key=Home | Home	id=menu.toStart
+  ループ	key=L | L	id=menu.loop
+  メトロノーム	key=C | C	id=menu.metronome
+  メトロノーム：音量を動かす ／ テンポを手拍子で	key=← → ／ Space Enter | ← → ／ Space Enter	id=-
+[bands] 帯
+  アレンジへ	key=A | A	id=menu.goArrange
+  ピアノロール	key=E | E	id=menu.pianoRoll
+  ミキサー	key=M | M	id=menu.mixer
+  取り消しの履歴	key=H | H	id=menu.history
+  棚	key=P | P	id=menu.shelf
+  パラメータ	key=U | U	id=menu.params
+  ひとつ戻る ／ 閉じる	key=Esc | Esc	id=-
+  棚：上 ／ 下の行を選ぶ	key=↑ ↓ | ↑ ↓	id=-
+  棚：選んだ音を入れる	key=Enter | Enter	id=-
+  棚：サンプルを鳴らす ／ 止める	key=Space | Space	id=-
+  棚：お気に入りの印	key=F | F	id=-
+  履歴：上 ／ 下の行を選ぶ	key=↑ ↓ | ↑ ↓	id=-
+  履歴：いまのステップへ	key=Home | Home	id=-
+  履歴：ここまで戻す	key=Enter | Enter	id=-
+[arrange] アレンジ
+  クリップを切る	key=S | S	id=menu.splitClip
+  クリップをつなげる	key=Ctrl J | Cmd J	id=menu.joinClips
+  クリップをくり返す	key=Ctrl R | Cmd R	id=menu.repeatClips
+  次のテイク	key=T | T	id=menu.nextTake
+  前のテイク	key=Shift T | Shift T	id=menu.prevTake
+  ミュート	key=Shift M | Shift M	id=menu.mute
+  ソロ	key=Shift S | Shift S	id=menu.solo
+  トラック ／ クリップの名前を変える	key=F2 | F2	id=keys.renameTrack
+  切り取り	key=Ctrl X | Cmd X	id=menu.cut
+  コピー	key=Ctrl C | Cmd C	id=menu.copy
+  貼りつけ	key=Ctrl V | Cmd V	id=menu.paste
+  複製	key=Ctrl D | Cmd D	id=menu.duplicate
+  ぜんぶ選ぶ	key=Ctrl A | Cmd A	id=menu.selectAll
+  消す	key=Delete | Delete	id=menu.delete
+  マーカーを足す	key=K | K	id=-
+  次のマーカーへ ／ 前のマーカーへ	key=Alt → ／ Alt ← | Option → ／ Option ←	id=-
+  マーカーの名前を変える	key=F2 | F2	id=-
+  選んだ点 ／ マーカーを消す	key=Delete | Delete	id=-
+  テンポ ／ 拍子の箱で 1 ／ 10 ずつ変える	key=↑ ↓ ／ Shift ↑ ↓ | ↑ ↓ ／ Shift ↑ ↓	id=-
+  複製しながら動かす	key=Alt ＋ ドラッグ | Option ＋ ドラッグ	id=-
+  グリッドに合わせずに動かす	key=Shift ＋ ドラッグ | Shift ＋ ドラッグ	id=-
+  ドラッグをやめて元に戻す	key=Esc | Esc	id=-
+[pianoRoll] ピアノロール
+  道具：選ぶ ／ 書く ／ 消す	key=1 ／ 2 ／ 3 | 1 ／ 2 ／ 3	id=-
+  ノートを半音 ／ 1 オクターブ動かす	key=↑ ↓ ／ Shift ↑ ↓ | ↑ ↓ ／ Shift ↑ ↓	id=-
+  ノートをグリッド 1 つ動かす	key=← → | ← →	id=-
+  クオンタイズをかけなおす	key=Q | Q	id=menu.quantize
+  切り取り	key=Ctrl X | Cmd X	id=menu.cut
+  コピー	key=Ctrl C | Cmd C	id=menu.copy
+  貼りつけ	key=Ctrl V | Cmd V	id=menu.paste
+  複製	key=Ctrl D | Cmd D	id=menu.duplicate
+  ぜんぶ選ぶ	key=Ctrl A | Cmd A	id=menu.selectAll
+  消す	key=Delete | Delete	id=menu.delete
+  ノートの一覧：欄に打ちこむ ／ 右の欄へ	key=Enter ／ Tab | Enter ／ Tab	id=-
+[mixer] ミキサー
+  選んだインサートをとばす ／ 戻す	key=B | B	id=keys.bypass
+  選んだインサートを外す	key=Delete | Delete	id=-
+  フェーダー ／ センドを動かす（細かく）	key=↑ ↓ ／ Shift ↑ ↓ | ↑ ↓ ／ Shift ↑ ↓	id=-
+  パンを動かす（大きく）	key=← → ／ Shift ← → | ← → ／ Shift ← →	id=-
+  フェーダー ／ パン ／ センドを最初の値に戻す	key=Home | Home	id=-
+  フェーダー ／ パン ／ センドに値を打ちこむ	key=Enter | Enter	id=-
+  パラメータ：上 ／ 下の行を選ぶ	key=↑ ↓ | ↑ ↓	id=-
+  パラメータ：値を動かす（細かく）	key=← → ／ Shift ← → | ← → ／ Shift ← →	id=-
+  パラメータ：値を打ちこむ	key=Enter | Enter	id=-
+  パラメータ：さがす箱へ	key=Ctrl F | Cmd F	id=-
+[view] 表示
+  横に拡大	key=Ctrl + | Cmd +	id=menu.zoomIn
+  横に縮小	key=Ctrl − | Cmd −	id=menu.zoomOut
+  拡大率	key=Ctrl Alt 1 ／ 2 | Cmd Option 1 ／ 2	id=-
+  メニューバーへ	key=F10 | F10	id=keys.menuBar
+  名前でさがして実行…	key=Ctrl Shift P | Cmd Shift P	id=-
+  縦に拡大 ／ 縦に縮小	key=Ctrl Shift ＋ ホイール | Cmd Shift ＋ ホイール	id=-
+  次のボタンや欄へ ／ 前へ	key=Tab ／ Shift Tab | Tab ／ Shift Tab	id=-
+[others] そのほかの操作
+  雛形として残す…	key=-	id=menu.keepTemplate	where=ファイル
+  音のファイルを入れる…	key=-	id=menu.importAudio	where=ファイル
+  MIDI を読みこむ…	key=-	id=menu.importMidi	where=ファイル
+  ほかのソフトへ渡す…	key=-	id=menu.handoff	where=ファイル
+  箱に詰める…	key=-	id=menu.pack	where=ファイル
+  AI の手伝いの記録…	key=-	id=menu.aiRecord	where=ファイル
+  履歴から型にする…	key=-	id=menu.makeMacro	where=編集
+  AI に見せる…	key=-	id=menu.pointForAi	where=編集
+  AI に見せるのをやめる	key=-	id=menu.clearAiPoint	where=編集
+  曲の終わりにフェードアウトをつける…	key=-	id=menu.fadeOut	where=編集
+  縦に拡大	key=-	id=menu.zoomRowsIn	where=表示
+  縦に縮小	key=-	id=menu.zoomRowsOut	where=表示
+  テーマ ▸ ダーク	key=-	id=menu.theme/0	where=表示
+  テーマ ▸ ライト	key=-	id=menu.theme/1	where=表示
+  テーマ ▸ 桜 ・ ダーク	key=-	id=menu.theme/2	where=表示
+  テーマ ▸ 桜 ・ ライト	key=-	id=menu.theme/3	where=表示
+  テーマ ▸ ライム ・ ダーク	key=-	id=menu.theme/4	where=表示
+  テーマ ▸ ライム ・ ライト	key=-	id=menu.theme/5	where=表示
+  ことば / Language ▸ 日本語	key=-	id=menu.language/0	where=表示
+  ことば / Language ▸ English	key=-	id=menu.language/1	where=表示
+  歌詞の帯	key=-	id=menu.lyricsLane	where=表示
+  再生中に歌詞を大きく出す	key=-	id=menu.lyricsBig	where=表示
+  コードの帯	key=-	id=menu.chordsLane	where=表示
+  鳴っている音を光らせる	key=-	id=menu.noteGlow	where=表示
+  音の動きを見せる	key=-	id=menu.spectrum	where=表示
+  さっきのを、弾き直しとして入れる	key=-	id=replay.putPlayed	where=再生
+  カウントイン ▸ なし	key=-	id=menu.countIn/0	where=再生
+  カウントイン ▸ 1 小節	key=-	id=menu.countIn/1	where=再生
+  カウントイン ▸ 2 小節	key=-	id=menu.countIn/2	where=再生
+  アルペジオ	key=-	id=menu.arp	where=再生
+  もとの位置へ戻す	key=-	id=menu.unquantize	where=ノート
+  グリッド ▸ 1 小節	key=-	id=menu.grid/0	where=ノート
+  グリッド ▸ 1/2	key=-	id=menu.grid/1	where=ノート
+  グリッド ▸ 1/4	key=-	id=menu.grid/2	where=ノート
+  グリッド ▸ 1/8	key=-	id=menu.grid/3	where=ノート
+  グリッド ▸ 1/16	key=-	id=menu.grid/4	where=ノート
+  グリッド ▸ 1/32	key=-	id=menu.grid/5	where=ノート
+  三連符	key=-	id=menu.triplet	where=ノート
+  スケール固定 ▸ オン	key=-	id=menu.scaleLock/0	where=ノート
+  スケール固定 ▸ オフ	key=-	id=menu.scaleLock/1	where=ノート
+  スケール固定 ▸ メジャー	key=-	id=menu.scaleLock/3	where=ノート
+  スケール固定 ▸ マイナー	key=-	id=menu.scaleLock/4	where=ノート
+  スケール固定 ▸ ハーモニックマイナー	key=-	id=menu.scaleLock/5	where=ノート
+  スケール固定 ▸ メロディックマイナー	key=-	id=menu.scaleLock/6	where=ノート
+  スケール固定 ▸ メジャーペンタトニック	key=-	id=menu.scaleLock/7	where=ノート
+  スケール固定 ▸ マイナーペンタトニック	key=-	id=menu.scaleLock/8	where=ノート
+  スケール固定 ▸ ブルース	key=-	id=menu.scaleLock/9	where=ノート
+  スケール固定 ▸ ドリアン	key=-	id=menu.scaleLock/10	where=ノート
+  スケール固定 ▸ ミクソリディアン	key=-	id=menu.scaleLock/11	where=ノート
+  スケール固定 ▸ C	key=-	id=menu.scaleLock/13	where=ノート
+  スケール固定 ▸ C#	key=-	id=menu.scaleLock/14	where=ノート
+  スケール固定 ▸ D	key=-	id=menu.scaleLock/15	where=ノート
+  スケール固定 ▸ D#	key=-	id=menu.scaleLock/16	where=ノート
+  スケール固定 ▸ E	key=-	id=menu.scaleLock/17	where=ノート
+  スケール固定 ▸ F	key=-	id=menu.scaleLock/18	where=ノート
+  スケール固定 ▸ F#	key=-	id=menu.scaleLock/19	where=ノート
+  スケール固定 ▸ G	key=-	id=menu.scaleLock/20	where=ノート
+  スケール固定 ▸ G#	key=-	id=menu.scaleLock/21	where=ノート
+  スケール固定 ▸ A	key=-	id=menu.scaleLock/22	where=ノート
+  スケール固定 ▸ A#	key=-	id=menu.scaleLock/23	where=ノート
+  スケール固定 ▸ B	key=-	id=menu.scaleLock/24	where=ノート
+  録音待機	key=-	id=menu.arm	where=トラック
+  残したミックス ▸ 今のミックスを残す…	key=-	id=menu.mixSnapshots/0	where=トラック
+  テイクを消す	key=-	id=menu.deleteTake	where=トラック
+  このテイク以外を消す	key=-	id=menu.deleteOtherTakes	where=トラック
+  鍵盤のトラックを足す…	key=-	id=menu.addKeysTrack	where=トラック
+  歌のトラックを足す	key=-	id=menu.addVocalTrack	where=トラック
+  色 ▸ 色 1	key=-	id=menu.trackColor/0	where=トラック
+  色 ▸ 色 2	key=-	id=menu.trackColor/1	where=トラック
+  色 ▸ 色 3	key=-	id=menu.trackColor/2	where=トラック
+  色 ▸ 色 4	key=-	id=menu.trackColor/3	where=トラック
+  色 ▸ 色 5	key=-	id=menu.trackColor/4	where=トラック
+  上へ動かす	key=-	id=menu.moveTrackUp	where=トラック
+  下へ動かす	key=-	id=menu.moveTrackDown	where=トラック
+  トラックを消す	key=-	id=menu.deleteTrack	where=トラック
+  キーの一覧	key=-	id=menu.keyList	where=ヘルプ
+  使い方をひらく	key=-	id=menu.userGuide	where=ヘルプ
+  meloet について	key=-	id=menu.about	where=ヘルプ
+  ほかのトラックといっしょに録る	key=-	id=menu.armAlso	where=選んだトラック
+  受ける鍵盤 ▸ すべての鍵盤	key=-	id=menu.keysFrom/0	where=選んだトラック
+  受ける鍵盤 ▸ Keystation 49 MK3	key=-	id=menu.keysFrom/1	where=選んだトラック
+  このトラックを音にする	key=-	id=menu.bounceTrack	where=選んだトラック
+  トラックを複製	key=-	id=menu.duplicateTrack	where=選んだトラック
+  フォルダにまとめる	key=-	id=menu.groupTracks	where=選んだトラック
+  コードについて行く	key=-	id=menu.followChords	where=選んだトラック
+  ノリの親にする	key=-	id=menu.grooveParent	where=選んだトラック
+  ぶつかり地図を見る	key=-	id=menu.showClash	where=選んだトラック
+  逆にする	key=-	id=menu.reverse	where=選んだクリップ
+  ノーマライズ	key=-	id=menu.normalize	where=選んだクリップ
+  音のクリップにする	key=-	id=menu.bounceClips	where=選んだクリップ

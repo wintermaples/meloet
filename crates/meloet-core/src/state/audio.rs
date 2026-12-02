@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use meloet_model::{AudioSource, ImportPlan, NewAudio, PlayedFrames, TrackId};
 use meloet_protocol::{
-    AudioClipState, Command, DropMode, EffectsCommand, MissingAudioView, ParamsView, SamplerLayout,
-    SelectedClip, SelectedParams, StatusMessage,
+    ArrangeCommand, AudioClipState, AudioCommand, Command, DropMode, EffectsCommand,
+    MissingAudioView, ParamsView, SamplerLayout, SelectedClip, SelectedParams, StatusMessage,
 };
 
 use super::{Effect, Model};
@@ -110,15 +110,15 @@ impl Model {
     /// Before a command is done: which of the two the parameters panel shows.
     pub(super) fn audio_saw_command(&mut self, command: &Command) {
         match command {
-            Command::SelectClip { .. }
-            | Command::SelectClips { .. }
-            | Command::SelectAllClips
-            | Command::SplitClips
-            | Command::SplitClipAt { .. }
-            | Command::JoinClips { .. }
-            | Command::CreateClip { .. }
-            | Command::DropAudio { .. }
-            | Command::ImportAudio { .. } => self.audio.clip_panel = true,
+            Command::Arrange(ArrangeCommand::SelectClip { .. })
+            | Command::Arrange(ArrangeCommand::SelectClips { .. })
+            | Command::Arrange(ArrangeCommand::SelectAllClips)
+            | Command::Arrange(ArrangeCommand::SplitClips)
+            | Command::Arrange(ArrangeCommand::SplitClipAt { .. })
+            | Command::Arrange(ArrangeCommand::JoinClips { .. })
+            | Command::Arrange(ArrangeCommand::CreateClip { .. })
+            | Command::Audio(AudioCommand::DropAudio { .. })
+            | Command::Audio(AudioCommand::ImportAudio { .. }) => self.audio.clip_panel = true,
             Command::Effects(EffectsCommand::SelectInsert { .. })
             | Command::Effects(EffectsCommand::SelectInstrument { .. }) => {
                 self.audio.clip_panel = false;

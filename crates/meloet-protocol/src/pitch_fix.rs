@@ -3,7 +3,7 @@
 //! When the piano roll shows a vocal clip, `PianoRollView::voice` names its shown take; once
 //! the pitch of the take's audio is found (`VoiceState::Ready`) the screen fetches the
 //! [`VoicePitch`] binary with the `voice_pitch` invoke. A take never changes, and fixing a
-//! note gives the clip a take with a new id (`Command::FixPitch`), so the screen keeps the
+//! note gives the clip a take with a new id (`AudioCommand::FixPitch`), so the screen keeps the
 //! binary by the take's id, as it keeps the notes of a keys take.
 
 use std::fmt;
@@ -25,17 +25,17 @@ pub const FIX_FINE_CENTS: i16 = 1;
 pub struct VoiceView {
     /// `ClipView::id`.
     pub clip: u32,
-    /// The shown take (`ClipView::take_id`): what `voice_pitch` and `Command::FixPitch` take.
+    /// The shown take (`ClipView::take_id`): what `voice_pitch` and `AudioCommand::FixPitch` take.
     pub take: u32,
     pub state: VoiceState,
-    /// 「作り方」 as the clip has it (`Command::SetPitchMethod`).
+    /// 「作り方」 as the clip has it (`AudioCommand::SetPitchMethod`).
     pub method: PitchMethod,
     /// The voice's own engine can make the pitch of the clip as it is now: it plays its file at
     /// the file's own speed, and, moved as a whole, keeps 「声の感じを保つ」 on. `false`:
     /// 「声向き（PSOLA）」 is disabled, and the stretcher makes it whatever `method` says.
     pub psola: bool,
     /// 「主旋律」, the track the chosen blobs are aligned to
-    /// (`Command::SetVoiceLead`); `None` for none.
+    /// (`AudioCommand::SetVoiceLead`); `None` for none.
     pub lead: Option<crate::VoiceLeadView>,
 }
 
@@ -51,7 +51,7 @@ pub enum VoiceState {
     Unreadable,
 }
 
-/// What `Command::FixPitch` does to the named blobs.
+/// What `AudioCommand::FixPitch` does to the named blobs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -83,7 +83,7 @@ pub const VOICE_BLOB_LEN: usize = 24;
 /// (`AudioClipView::sample_rate`), counted from the file's start.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VoiceBlob {
-    /// The frames `from..to`. `from` names the blob in `Command::FixPitch`.
+    /// The frames `from..to`. `from` names the blob in `AudioCommand::FixPitch`.
     pub from: u64,
     pub to: u64,
     /// The mean pitch as it was sung: a MIDI note number with its fraction. NaN for a fixed
@@ -227,16 +227,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{AudioCommand, Command, StepName};
 
     #[test]
     fn the_command_and_the_view() {
-        let command = Command::FixPitch {
+        let command = Command::Audio(AudioCommand::FixPitch {
             clip: 7,
             take: 41,
             blobs: vec![4800, 96_000],
             change: PitchFix::Move { cents: -100 },
-        };
+        });
         assert_eq!(
             serde_json::to_value(&command).unwrap(),
             json!({"type": "fixPitch", "clip": 7, "take": 41, "blobs": [4800, 96000],

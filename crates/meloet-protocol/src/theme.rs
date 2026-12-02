@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// `WorkspaceView::theme` (`Command::SetTheme`). A meloet setting (settings.json), not part of
-/// the song, and not a step.
+/// `WorkspaceView::theme` (`WorkspaceCommand::SetTheme`). A meloet setting (settings.json), not
+/// part of the song, and not a step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

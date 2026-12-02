@@ -5,8 +5,10 @@ use meloet_protocol::{DropMode, Event, StepName, StepWhat};
 use meloet_smf::smf::{Smf, SmfNote, SmfTrack};
 
 use super::*;
+use meloet_protocol::AudioCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 const BAR: u64 = 7_680;
 
@@ -145,7 +147,7 @@ fn esc_or_cancel_brings_nothing_in() {
     let mut m = Model::new(Settings::default());
     read(&mut m, 0, Some(file(None)));
     assert!(m.view().workspace.midi_ask.is_some());
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(m.view().workspace.midi_ask, None);
     read(&mut m, 0, Some(file(None)));
     cmd(&mut m, Command::Song(SongCommand::CancelMidiImport));
@@ -203,12 +205,12 @@ fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
     };
     let effects = cmd(
         &mut m,
-        Command::DropAudio {
+        Command::Audio(AudioCommand::DropAudio {
             drop: *drop,
             track: None,
             tick: 2 * BAR + 1920,
             mode: DropMode::InRow,
-        },
+        }),
     );
     assert_eq!(
         effects,
@@ -262,12 +264,12 @@ fn audio_dropped_with_several_midi_files_still_goes_in() {
     };
     let effects = cmd(
         &mut m,
-        Command::DropAudio {
+        Command::Audio(AudioCommand::DropAudio {
             drop: *drop,
             track: None,
             tick: 0,
             mode: DropMode::InRow,
-        },
+        }),
     );
     assert!(!effects.iter().any(|e| matches!(e, Effect::ReadMidi { .. })));
     assert!(

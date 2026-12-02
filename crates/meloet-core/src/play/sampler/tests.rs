@@ -6,8 +6,8 @@ use meloet_model::{
     TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, SamplerFormView, SamplerKeysView, SamplerLayout, SelectedParams, ShelfMode,
-    SongCommand, SoundRef, SoundView, StatusMessage, StepName,
+    Command, SamplerFormView, SamplerKeysView, SamplerLayout, SelectedParams, ShelfCommand,
+    ShelfMode, SongCommand, SoundRef, SoundView, StatusMessage, StepName,
 };
 
 use super::super::tests::{cmd, ready};
@@ -124,7 +124,10 @@ fn made(m: &Model) -> (TrackId, Arc<meloet_model::SamplerRef>) {
 /// `MakeSampler` of the clip, its piece read with these onsets.
 fn make(layout: SamplerLayout, facts: PieceFacts) -> (Model, Vec<Effect>) {
     let mut m = song();
-    let effects = cmd(&mut m, Command::MakeSampler { clip: CLIP, layout });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::MakeSampler { clip: CLIP, layout }),
+    );
     assert_eq!(loads(&effects), [key()], "the piece is asked for");
     assert_eq!(steps(&m), 0, "nothing is made before it is read");
     let effects = m.handle(Input::PieceLoaded(key(), facts));
@@ -213,10 +216,10 @@ fn audio_that_does_not_read_makes_no_sound() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::MakeSampler {
+        Command::Shelf(ShelfCommand::MakeSampler {
             clip: CLIP,
             layout: SamplerLayout::Keys,
-        },
+        }),
     );
     m.handle(Input::PieceUnreadable(key()));
     assert_eq!(steps(&m), 0);
@@ -229,10 +232,10 @@ fn audio_that_does_not_read_makes_no_sound() {
     // A keys clip, or one that is not there, is no sound.
     let effects = cmd(
         &mut m,
-        Command::MakeSampler {
+        Command::Shelf(ShelfCommand::MakeSampler {
             clip: 9_999,
             layout: SamplerLayout::Keys,
-        },
+        }),
     );
     assert!(loads(&effects).is_empty());
 }
@@ -244,10 +247,10 @@ fn the_layout_and_the_values_change_every_track_of_the_sound() {
     let (track, sound) = made(&m);
     cmd(
         &mut m,
-        Command::SetSamplerLayout {
+        Command::Shelf(ShelfCommand::SetSamplerLayout {
             track: track.0,
             layout: SamplerLayout::Onsets,
-        },
+        }),
     );
     assert_eq!(steps(&m), 2);
     assert_eq!(m.history_rows(2, 2)[0].name, StepName::SetSampler);
@@ -267,25 +270,25 @@ fn the_layout_and_the_values_change_every_track_of_the_sound() {
     };
     cmd(
         &mut m,
-        Command::SetSamplerKeys {
+        Command::Shelf(ShelfCommand::SetSamplerKeys {
             track: track.0,
             keys,
-        },
+        }),
     );
     assert_eq!(steps(&m), 2);
     cmd(
         &mut m,
-        Command::SetSamplerLayout {
+        Command::Shelf(ShelfCommand::SetSamplerLayout {
             track: track.0,
             layout: SamplerLayout::Keys,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::SetSamplerKeys {
+        Command::Shelf(ShelfCommand::SetSamplerKeys {
             track: track.0,
             keys,
-        },
+        }),
     );
     assert_eq!(steps(&m), 4);
     let (_, now) = made(&m);
@@ -310,22 +313,22 @@ fn the_shelf_lists_and_auditions_the_songs_sounds() {
     let first = m.play().song().doc.tracks[0].id;
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::Replace { track: first.0 },
-        },
+        }),
     );
     let id = sound.id.0;
     cmd(
         &mut m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(SoundRef::Sampler { id }),
-        },
+        }),
     );
     let view = m.view();
     assert_eq!(view.shelf.samplers.len(), 1);
     assert_eq!(view.shelf.samplers[0].id, id);
     assert_eq!(view.shelf.selected_sound, Some(SoundRef::Sampler { id }));
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let doc = &m.play().song().doc;
     assert_eq!(
         doc.track(first).unwrap().instrument,
@@ -354,10 +357,10 @@ fn a_second_sound_of_a_piece_in_memory_is_made_at_once() {
     let (mut m, _) = make(SamplerLayout::Keys, facts(&[(0, 1.0), (50_000, 0.5)], None));
     let effects = cmd(
         &mut m,
-        Command::MakeSampler {
+        Command::Shelf(ShelfCommand::MakeSampler {
             clip: CLIP,
             layout: SamplerLayout::Onsets,
-        },
+        }),
     );
     assert!(loads(&effects).is_empty(), "nothing is read again");
     assert_eq!(steps(&m), 2);
@@ -375,9 +378,9 @@ fn a_file_brought_in_becomes_a_sound_and_goes_into_the_audio_table() {
     let mut m = song();
     let effects = cmd(
         &mut m,
-        Command::MakeSamplerFromFile {
+        Command::Shelf(ShelfCommand::MakeSamplerFromFile {
             layout: SamplerLayout::Onsets,
-        },
+        }),
     );
     assert!(
         effects

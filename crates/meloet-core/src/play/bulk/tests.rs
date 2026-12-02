@@ -1,4 +1,4 @@
-use meloet_protocol::{Command, IndexRange, SongCommand, StatusMessage, TakeNotes};
+use meloet_protocol::{Command, IndexRange, NotesCommand, SongCommand, StatusMessage, TakeNotes};
 
 use crate::play::tests::{cmd, ready, record_once, status};
 use crate::state::Model;
@@ -28,11 +28,11 @@ fn three_notes() -> Model {
     let take = shown_take(&m);
     cmd(
         &mut m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take,
             notes: vec![0, 1],
             mode: meloet_protocol::SelectMode::Replace,
-        },
+        }),
     );
     m
 }
@@ -44,27 +44,27 @@ fn each_tool_is_one_step_keeps_the_selection_and_undoes() {
     let take = shown_take(m);
     let steps = m.view().song.undo_count;
     let tools = [
-        Command::ScaleVelocity {
+        Command::Notes(NotesCommand::ScaleVelocity {
             take,
             notes: vec![0, 1],
             percent: 50,
-        },
-        Command::RampVelocity {
+        }),
+        Command::Notes(NotesCommand::RampVelocity {
             take,
             notes: vec![0, 1],
             from: 20,
             to: 120,
-        },
-        Command::RandomVelocity {
+        }),
+        Command::Notes(NotesCommand::RandomVelocity {
             take,
             notes: vec![0, 1],
             amount: 32,
             seed: 7,
-        },
-        Command::Legato {
+        }),
+        Command::Notes(NotesCommand::Legato {
             take,
             notes: vec![0, 1],
-        },
+        }),
     ];
     // Undo brings the take back, so each command is of the shown take.
     for tool in tools {
@@ -95,11 +95,11 @@ fn what_the_status_line_says() {
     let take = shown_take(m);
     cmd(
         m,
-        Command::ScaleVelocity {
+        Command::Notes(NotesCommand::ScaleVelocity {
             take,
             notes: vec![1, 0, 1],
             percent: 1000,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -115,11 +115,11 @@ fn what_the_status_line_says() {
     // Nothing changes (all at 127): said, but no step.
     cmd(
         m,
-        Command::ScaleVelocity {
+        Command::Notes(NotesCommand::ScaleVelocity {
             take,
             notes: vec![0, 1],
             percent: 200,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps);
     assert_eq!(
@@ -131,12 +131,12 @@ fn what_the_status_line_says() {
     );
     cmd(
         m,
-        Command::RampVelocity {
+        Command::Notes(NotesCommand::RampVelocity {
             take,
             notes: vec![0, 1, 2],
             from: 0,
             to: 200,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -149,12 +149,12 @@ fn what_the_status_line_says() {
     let take = shown_take(m);
     cmd(
         m,
-        Command::RandomVelocity {
+        Command::Notes(NotesCommand::RandomVelocity {
             take,
             notes: vec![0],
             amount: 0,
             seed: 3,
-        },
+        }),
     );
     assert!(matches!(
         status(m),
@@ -166,10 +166,10 @@ fn what_the_status_line_says() {
     let take = shown_take(m);
     cmd(
         m,
-        Command::Legato {
+        Command::Notes(NotesCommand::Legato {
             take,
             notes: vec![0, 1, 2],
-        },
+        }),
     );
     assert_eq!(status(m), Some(StatusMessage::NotesLegato { count: 3 }));
     let n = notes(m).notes;
@@ -184,27 +184,27 @@ fn an_old_take_or_no_notes_does_nothing() {
     let steps = m.view().song.undo_count;
     cmd(
         m,
-        Command::Legato {
+        Command::Notes(NotesCommand::Legato {
             take: take + 1000,
             notes: vec![0, 1],
-        },
+        }),
     );
     cmd(
         m,
-        Command::ScaleVelocity {
+        Command::Notes(NotesCommand::ScaleVelocity {
             take,
             notes: vec![],
             percent: 50,
-        },
+        }),
     );
     cmd(
         m,
-        Command::RampVelocity {
+        Command::Notes(NotesCommand::RampVelocity {
             take,
             notes: vec![9],
             from: 1,
             to: 2,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps);
     assert!(!matches!(
@@ -233,11 +233,11 @@ fn each_shaping_is_one_step_keeps_the_selection_and_undoes() {
     for shape in shapes {
         cmd(
             m,
-            Command::ShapeNotes {
+            Command::Notes(NotesCommand::ShapeNotes {
                 take,
                 notes: vec![0, 1],
                 shape,
-            },
+            }),
         );
         assert_eq!(m.view().song.undo_count, steps + 1, "{shape:?}");
         assert_ne!(shown_take(m), take, "a new take");
@@ -254,32 +254,32 @@ fn each_shaping_is_one_step_keeps_the_selection_and_undoes() {
     // Two notes a quarter apart are no chord: nothing to strum, no step.
     cmd(
         m,
-        Command::ShapeNotes {
+        Command::Notes(NotesCommand::ShapeNotes {
             take,
             notes: vec![0, 1],
             shape: NoteShape::Strum {
                 ms: 30,
                 from: StrumFrom::Top,
             },
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps);
     // Nothing picked, or an old take: nothing.
     cmd(
         m,
-        Command::ShapeNotes {
+        Command::Notes(NotesCommand::ShapeNotes {
             take,
             notes: vec![],
             shape: NoteShape::Mirror,
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShapeNotes {
+        Command::Notes(NotesCommand::ShapeNotes {
             take: take + 1000,
             notes: vec![0, 1],
             shape: NoteShape::Mirror,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps);
 }

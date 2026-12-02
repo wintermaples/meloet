@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use meloet_model::Doc;
 use meloet_protocol::{
-    BarSpan, Command, MarkerView, MeterChangeView, SongCommand, TempoPointView, TickSpan,
-    TimelineCommand, TimelineRef, TimelineView, TransportCommand, TransportState,
+    ArrangeCommand, BarSpan, Command, MarkerView, MeterChangeView, SongCommand, TempoPointView,
+    TickSpan, TimelineCommand, TimelineRef, TimelineView, TransportCommand, TransportState,
 };
 
 use super::super::tests::{cmd, hear, ready, record_once, started, status};
@@ -1157,14 +1157,17 @@ fn a_paste_lands_on_the_bar_of_the_meter_there() {
             den: 4,
         }),
     );
-    cmd(m, Command::CopyClips { clips: vec![clip] });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::CopyClips { clips: vec![clip] }),
+    );
     cmd(
         m,
         Command::Transport(TransportCommand::Locate {
             tick: 2 * BAR + 3 * Q + 60,
         }),
     );
-    cmd(m, Command::PasteClips { to: None });
+    cmd(m, Command::Arrange(ArrangeCommand::PasteClips { to: None }));
     let clips = m.view().song.tracks[0].clips.clone();
     assert_eq!(clips.len(), 2);
     assert_eq!(clips[1].start, 2 * BAR + 3 * Q);

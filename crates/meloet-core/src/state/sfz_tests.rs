@@ -14,6 +14,7 @@ use super::added_tests::rigged;
 use super::*;
 use crate::play::AUDITION_SEAT;
 use crate::play::tests::{cmd, status};
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::TracksCommand;
 
 const KIT: &str = "Room Kit.sfz";
@@ -49,7 +50,10 @@ fn ops(effects: &[Effect]) -> Vec<EngineOp> {
 #[test]
 fn an_sfz_file_is_added_from_the_window_and_listed() {
     let mut m = rigged();
-    assert_eq!(cmd(&mut m, Command::AddSfz), [Effect::PickSfz]);
+    assert_eq!(
+        cmd(&mut m, Command::Shelf(ShelfCommand::AddSfz)),
+        [Effect::PickSfz]
+    );
     assert!(m.handle(Input::SfzPicked(None)).is_empty());
     let path = PathBuf::from("/home/me/Upright/Upright.sfz");
     assert_eq!(
@@ -130,16 +134,16 @@ fn an_sfz_file_on_a_track_is_read_and_a_kit_has_its_rows() {
     let mut m = rigged().with_sfz(vec![info(KIT, true), info(KEYS, false)]);
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     let key = Sf2Key::sfz(KIT);
     let effects = cmd(
         &mut m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sfz(KIT)),
-        },
+        }),
     );
     assert!(
         effects.contains(&Effect::LoadSf2(key.clone())),
@@ -160,7 +164,7 @@ fn an_sfz_file_on_a_track_is_read_and_a_kit_has_its_rows() {
         [EngineOp::Instrument { seat: AUDITION_SEAT, instrument: InstrumentRef::Sfz(s) }]
             if &*s.sha256 == "cd34" && s.kit
     ));
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let view = m.view();
     let track = &view.song.tracks[1];
     assert_eq!(track.name, "Room Kit");
@@ -204,17 +208,17 @@ fn a_song_with_an_sfz_file_this_pc_does_not_have() {
         .with_sfz(vec![info(KEYS, false)]);
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sfz(KEYS)),
-        },
+        }),
     );
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     m.handle(Input::SfzUnplayable {
         key: Sf2Key::sfz(KEYS),
         problem: SfzProblem::NoSamples,

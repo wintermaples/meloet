@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use meloet_protocol::{
     Command, ExportChange, ExportCheck, ExportCommand, ExportFailure, ExportFormat, ExportRange,
-    ExportReplace, ExportRunView, TracksCommand,
+    ExportReplace, ExportRunView, NotesCommand, TracksCommand,
 };
 
 use crate::exporting::{ExportAsk, ExportDirs, ExportJob, ExportNews};
@@ -58,13 +58,13 @@ fn song() -> Model {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    m.handle(Input::Command(Command::AddNote {
+    m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 480,
         key: 60,
         velocity: 100,
-    }));
+    })));
     m.handle(Input::Command(Command::Tracks(
         TracksCommand::AddVocalTrack,
     )));

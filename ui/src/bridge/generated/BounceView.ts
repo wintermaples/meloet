@@ -3,7 +3,7 @@ import type { TrackRef } from "./TrackRef";
 
 /**
  * The job that makes the audio (`AudioWorkView::bounce`): the status line says 「音にしています…
- * 40 %」 with 「やめる」 (`Command::CancelBounce`). One at a time.
+ * 40 %」 with 「やめる」 (`AudioCommand::CancelBounce`). One at a time.
  */
 export type BounceView = { 
 /**

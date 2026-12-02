@@ -1,6 +1,6 @@
 //! The take table (docs/architecture.md 27-33): 「歌詞の行 × テイク」 of a vocal
 //! clip. The table and what is heard of it are neither a step nor part of the song; a cell
-//! is chosen with `Command::SetComp` (`comp.rs`).
+//! is chosen with `AudioCommand::SetComp` (`comp.rs`).
 //!
 //! The rules of the rows, the cuts and the take a row is filled with are
 //! `meloet_model::audio::comp::table`; the marks of a cell are those of 「歌い直しリスト」
@@ -129,7 +129,7 @@ impl Play {
         })
     }
 
-    /// `Command::OpenTakeTable`: of a vocal clip of two takes or more.
+    /// `ArrangeCommand::OpenTakeTable`: of a vocal clip of two takes or more.
     pub fn open_take_table(&mut self, clip: u32) {
         let id = ClipId(clip);
         let fits = (self.doc().clip(id)).is_some_and(|(_, c)| c.takes.vocal().len() >= 2);
@@ -139,7 +139,7 @@ impl Play {
         }
     }
 
-    /// `Command::CloseTakeTable`, and Esc: what is heard stops. False when no table was
+    /// `ArrangeCommand::CloseTakeTable`, and Esc: what is heard stops. False when no table was
     /// open.
     pub fn close_take_table(&mut self, effects: &mut Vec<Effect>) -> bool {
         if self.table.open.take().is_none() {
@@ -367,7 +367,7 @@ impl Play {
         }
     }
 
-    /// `Command::HearTakeLine`. The rules of what is heard are at the top of this module.
+    /// `ArrangeCommand::HearTakeLine`. The rules of what is heard are at the top of this module.
     pub fn hear_take_line(
         &mut self,
         clip: u32,

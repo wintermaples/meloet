@@ -41,7 +41,7 @@ fn chosen_of(
 }
 
 impl Play {
-    /// `Command::SetVoiceLead`.
+    /// `AudioCommand::SetVoiceLead`.
     pub fn set_voice_lead(&mut self, track: Option<u32>) {
         let vocal = |id: u32| {
             (self.doc().track(TrackId(id)))
@@ -117,7 +117,7 @@ impl Play {
         Some((c, shown, self.voice.get(&key_of(shown))?))
     }
 
-    /// `Command::MoveVoiceBlobs`.
+    /// `AudioCommand::MoveVoiceBlobs`.
     #[allow(clippy::too_many_arguments)]
     pub fn move_voice_blobs(
         &mut self,
@@ -169,7 +169,7 @@ impl Play {
         }
     }
 
-    /// `Command::SnapVoiceBlobs`.
+    /// `AudioCommand::SnapVoiceBlobs`.
     pub fn snap_voice_blobs(
         &mut self,
         clip: u32,
@@ -231,7 +231,7 @@ impl Play {
         Some(heads)
     }
 
-    /// `Command::AlignVoiceBlobs`.
+    /// `AudioCommand::AlignVoiceBlobs`.
     pub fn align_voice_blobs(
         &mut self,
         clip: u32,

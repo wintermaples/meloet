@@ -7,8 +7,8 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, GuideChoice, RetakeLate, RetakeOff, RetakeState, RetakeView, SingGuideView,
-    TimelineCommand, TracksCommand, TransportCommand,
+    AudioCommand, Command, GuideChoice, RetakeLate, RetakeOff, RetakeState, RetakeView,
+    SingGuideView, TimelineCommand, TracksCommand, TransportCommand, WorkspaceCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -172,7 +172,7 @@ fn engine(effects: &[Effect]) -> Vec<EngineOp> {
 fn the_guide_is_automatic_at_first_and_a_chosen_track_must_play_keys() {
     let (mut m, _) = song();
     // As after any input.
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     let undo = m.view().song.undo_count;
     let file = m.view().song.file;
     assert_eq!(
@@ -184,16 +184,22 @@ fn the_guide_is_automatic_at_first_and_a_chosen_track_must_play_keys() {
     );
     cmd(
         &mut m,
-        Command::SetSingGuide {
+        Command::Audio(AudioCommand::SetSingGuide {
             guide: GuideChoice::Off,
-        },
+        }),
     );
     assert_eq!(m.view().workspace.sing_guide.track, None);
     let vocal = GuideChoice::Track { track: VOCAL };
-    cmd(&mut m, Command::SetSingGuide { guide: vocal });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetSingGuide { guide: vocal }),
+    );
     assert_eq!(m.view().workspace.sing_guide.choice, GuideChoice::Off);
     let piano = GuideChoice::Track { track: PIANO };
-    cmd(&mut m, Command::SetSingGuide { guide: piano });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetSingGuide { guide: piano }),
+    );
     assert_eq!(
         m.view().workspace.sing_guide,
         SingGuideView {
@@ -209,7 +215,10 @@ fn the_guide_is_automatic_at_first_and_a_chosen_track_must_play_keys() {
 fn the_list_asks_for_the_voice_then_lists_the_lines_with_something_found() {
     let (mut m, [first, second]) = song();
     assert_eq!(m.view().workspace.retake, None);
-    let effects = cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: VOCAL }),
+    );
     let asked = effects
         .iter()
         .any(|e| matches!(e, Effect::ListenVoice(a) if a.key == key()));
@@ -252,7 +261,7 @@ fn the_list_asks_for_the_voice_then_lists_the_lines_with_something_found() {
     assert_eq!((b.line, b.start, b.end, b.bar), (second, BAR, 5 * BAR, 2));
     assert_eq!((b.off, b.late, b.clipped), (None, None, 1));
 
-    cmd(&mut m, Command::CloseRetakeList);
+    cmd(&mut m, Command::Audio(AudioCommand::CloseRetakeList));
     assert_eq!(m.view().workspace.retake, None);
 }
 
@@ -261,11 +270,14 @@ fn without_a_guide_only_clipped_places_are_listed() {
     let (mut m, [_, second]) = song();
     cmd(
         &mut m,
-        Command::SetSingGuide {
+        Command::Audio(AudioCommand::SetSingGuide {
             guide: GuideChoice::Off,
-        },
+        }),
     );
-    cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: VOCAL }),
+    );
     heard(&mut m);
     let list = listed(&m);
     assert_eq!(list.rows.len(), 1);
@@ -275,7 +287,10 @@ fn without_a_guide_only_clipped_places_are_listed() {
 #[test]
 fn a_song_without_lyrics_or_a_track_that_sings_none_says_so() {
     let (mut m, _) = song();
-    cmd(&mut m, Command::OpenRetakeList { track: PIANO });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: PIANO }),
+    );
     assert_eq!(m.view().workspace.retake, None, "a keys track has no list");
     for id in m
         .play()
@@ -293,7 +308,10 @@ fn a_song_without_lyrics_or_a_track_that_sings_none_says_so() {
             }),
         );
     }
-    cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: VOCAL }),
+    );
     assert_eq!(listed(&m).state, RetakeState::NoLyrics);
     cmd(
         &mut m,
@@ -308,15 +326,18 @@ fn a_song_without_lyrics_or_a_track_that_sings_none_says_so() {
 #[test]
 fn a_line_pressed_takes_the_punch_range_and_plays_from_the_bar_before() {
     let (mut m, [first, second]) = song();
-    cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: VOCAL }),
+    );
     heard(&mut m);
     let undo = m.view().song.undo_count;
     let effects = cmd(
         &mut m,
-        Command::RetakeLine {
+        Command::Audio(AudioCommand::RetakeLine {
             line: second,
             record: false,
-        },
+        }),
     );
     let session = &m.play().song().session;
     assert!(session.punch_on);
@@ -334,10 +355,10 @@ fn a_line_pressed_takes_the_punch_range_and_plays_from_the_bar_before() {
     // While it plays, 「ここを録り直す」 stops it and records from the bar before.
     let effects = cmd(
         &mut m,
-        Command::RetakeLine {
+        Command::Audio(AudioCommand::RetakeLine {
             line: first,
             record: true,
-        },
+        }),
     );
     let ops = engine(&effects);
     assert!(
@@ -356,10 +377,10 @@ fn a_line_pressed_takes_the_punch_range_and_plays_from_the_bar_before() {
     // Nothing while recording.
     let effects = cmd(
         &mut m,
-        Command::RetakeLine {
+        Command::Audio(AudioCommand::RetakeLine {
             line: second,
             record: false,
-        },
+        }),
     );
     assert!(engine(&effects).is_empty());
     let range = m.play().song().session.punch_range;
@@ -369,14 +390,17 @@ fn a_line_pressed_takes_the_punch_range_and_plays_from_the_bar_before() {
 #[test]
 fn a_line_not_on_the_list_does_nothing() {
     let (mut m, [first, _]) = song();
-    cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: VOCAL }),
+    );
     // Still listening: no rows.
     let effects = cmd(
         &mut m,
-        Command::RetakeLine {
+        Command::Audio(AudioCommand::RetakeLine {
             line: first,
             record: false,
-        },
+        }),
     );
     assert!(engine(&effects).is_empty());
     assert_eq!(m.play().song().session.punch_range, None);
@@ -397,7 +421,10 @@ fn the_pitch_is_listened_to_for_the_guide_line_while_the_roll_is_open_and_the_so
     assert_eq!(listened(&m), None, "the piano roll is closed");
     cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let band = meloet_protocol::Band::PianoRoll;
-    cmd(&mut m, Command::ToggleBand { band });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band }),
+    );
     assert_eq!(listened(&m), None, "stopped");
     cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(listened(&m), Some(VOCAL));
@@ -411,15 +438,18 @@ fn another_song_closes_the_list_and_puts_the_guide_back_to_auto() {
     let (mut m, _) = song();
     cmd(
         &mut m,
-        Command::SetSingGuide {
+        Command::Audio(AudioCommand::SetSingGuide {
             guide: GuideChoice::Off,
-        },
+        }),
     );
-    cmd(&mut m, Command::OpenRetakeList { track: VOCAL });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::OpenRetakeList { track: VOCAL }),
+    );
     assert!(m.view().workspace.retake.is_some());
     let same = m.play().song().clone();
     m.play_mut().replace_song(same, false, &mut Vec::new());
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(m.view().workspace.retake, None);
     assert_eq!(m.view().workspace.sing_guide.choice, GuideChoice::Auto);
 }

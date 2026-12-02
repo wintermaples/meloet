@@ -7,6 +7,7 @@ use super::tests::playing;
 use super::*;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -43,9 +44,9 @@ fn choosing_is_kept_in_the_settings_and_names_what_is_made_from_then_on() {
     let before = m.view();
     let effects = cmd(
         &mut m,
-        Command::SetLanguage {
+        Command::Workspace(WorkspaceCommand::SetLanguage {
             language: Language::En,
-        },
+        }),
     );
     let [Effect::SaveSettings(saved)] = &effects[..] else {
         panic!("{effects:?}");
@@ -58,9 +59,9 @@ fn choosing_is_kept_in_the_settings_and_names_what_is_made_from_then_on() {
     assert_eq!(
         cmd(
             &mut m,
-            Command::SetLanguage {
+            Command::Workspace(WorkspaceCommand::SetLanguage {
                 language: Language::En
-            }
+            })
         ),
         []
     );
@@ -75,9 +76,9 @@ fn it_cannot_be_changed_while_counting_in_or_recording() {
     let mut m = playing();
     cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
-    let command = Command::SetLanguage {
+    let command = Command::Workspace(WorkspaceCommand::SetLanguage {
         language: Language::En,
-    };
+    });
     assert_eq!(cmd(&mut m, command), []);
     assert_eq!(m.view().workspace.language, Language::Ja);
 }

@@ -149,9 +149,9 @@ pub enum StepName {
     DiscardRecovered,
     /// `TracksCommand::SetVocalInput`.
     SetVocalInput,
-    /// S (`Command::SplitClips`).
+    /// S (`ArrangeCommand::SplitClips`).
     SplitClips,
-    /// Audio files brought in (`Command::ImportAudio`, `Command::DropAudio`).
+    /// Audio files brought in (`AudioCommand::ImportAudio`, `AudioCommand::DropAudio`).
     ImportAudio,
     /// The volume of a vocal clip.
     SetClipGain,
@@ -160,38 +160,38 @@ pub enum StepName {
     /// 「曲のテンポについていく」 of a vocal clip (`StretchChange::Follow`).
     SetClipFollow,
     /// 「この音のテンポ」 of a vocal clip, typed (`StretchChange::SourceBpm`) or found
-    /// (`Command::FindSourceTempo`).
+    /// (`AudioCommand::FindSourceTempo`).
     SetSourceTempo,
     /// 「音の高さ」 of a vocal clip: semitones, cents, 「声の感じを保つ」.
     SetClipPitch,
     // Protocol 28.
-    /// `Command::RenameClip`.
+    /// `ArrangeCommand::RenameClip`.
     RenameClip,
-    /// `Command::JoinClips`.
+    /// `ArrangeCommand::JoinClips`.
     JoinClips,
-    /// An empty clip made (`Command::CreateClip`); 「（何を）」 the clip's name.
+    /// An empty clip made (`ArrangeCommand::CreateClip`); 「（何を）」 the clip's name.
     WriteClip,
     // Protocol 31.
-    /// `Command::ScaleVelocity`.
+    /// `NotesCommand::ScaleVelocity`.
     ScaleVelocity,
-    /// `Command::RampVelocity`.
+    /// `NotesCommand::RampVelocity`.
     RampVelocity,
-    /// `Command::RandomVelocity`.
+    /// `NotesCommand::RandomVelocity`.
     RandomVelocity,
-    /// `Command::Legato`.
+    /// `NotesCommand::Legato`.
     Legato,
     /// `TracksCommand::DuplicateTrack`.
     DuplicateTrack,
-    /// `Command::NormalizeClips`.
+    /// `AudioCommand::NormalizeClips`.
     NormalizeClips,
-    /// `Command::ReverseClips`.
+    /// `AudioCommand::ReverseClips`.
     ReverseClips,
     // Protocol 32.
     /// `TransportCommand::KeepPlayed`.
     KeepPlayed,
-    /// `Command::AddPattern`.
+    /// `NotesCommand::AddPattern`.
     PlacePattern,
-    /// `Command::RepeatClips`.
+    /// `ArrangeCommand::RepeatClips`.
     RepeatClips,
     /// `EffectsCommand::ApplyPreset`.
     ApplyPreset,
@@ -208,13 +208,13 @@ pub enum StepName {
     DeleteSection,
     /// `TimelineCommand::InsertSpace`.
     InsertSpace,
-    /// `Command::BounceToAudio` and `Command::BounceTrack`.
+    /// `AudioCommand::BounceToAudio` and `AudioCommand::BounceTrack`.
     Bounce,
     /// `AutomationCommand::AddFadeOut`.
     AddFadeOut,
-    /// `Command::SetComp`.
+    /// `AudioCommand::SetComp`.
     SetComp,
-    /// `Command::ClearComp`.
+    /// `AudioCommand::ClearComp`.
     ClearComp,
     /// `StretchChange::TuneStrength` and `StretchChange::TuneScale`.
     SetClipTune,
@@ -254,9 +254,9 @@ pub enum StepName {
     DeleteLyric,
     /// `TimelineCommand::PasteLyrics`.
     PasteLyrics,
-    /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
+    /// `AudioCommand::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
     FixPitch,
-    /// `Command::SetPitchMethod`, 「音程の作り方を変える」; 「（何を）」 the clip's name.
+    /// `AudioCommand::SetPitchMethod`, 「音程の作り方を変える」; 「（何を）」 the clip's name.
     SetPitchMethod,
     /// `KeysCommand::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
     AssignKnob,
@@ -317,11 +317,11 @@ pub enum StepName {
     /// `TimelineCommand::SetFollowChords` off.
     UnfollowChords,
     // 「（何を）」 the clip's name.
-    /// `Command::MoveWarpMarker`, 「音の頭を動かす」.
+    /// `AudioCommand::MoveWarpMarker`, 「音の頭を動かす」.
     WarpAudio,
-    /// `Command::SnapOnsets`, 「頭を拍に寄せる」.
+    /// `AudioCommand::SnapOnsets`, 「頭を拍に寄せる」.
     SnapOnsets,
-    /// `Command::ClearWarp`, 「ワープを消す」.
+    /// `AudioCommand::ClearWarp`, 「ワープを消す」.
     ClearWarp,
     /// `MixerCommand::AddReturn`: 「（何を）」 the return (`StepWhat::Strip`).
     AddReturn,
@@ -336,34 +336,34 @@ pub enum StepName {
     /// it goes now (`StepWhat::Output`).
     SetOutput,
     // 「（何を）」 the clip's name.
-    /// `Command::MoveVoiceBlobs`, 「歌のタイミングを動かす」.
+    /// `AudioCommand::MoveVoiceBlobs`, 「歌のタイミングを動かす」.
     MoveVoiceTime,
-    /// `Command::SnapVoiceBlobs`, 「歌の頭を拍に寄せる」.
+    /// `AudioCommand::SnapVoiceBlobs`, 「歌の頭を拍に寄せる」.
     SnapVoice,
-    /// `Command::AlignVoiceBlobs`, 「主旋律にそろえる」.
+    /// `AudioCommand::AlignVoiceBlobs`, 「主旋律にそろえる」.
     AlignVoice,
     /// `TracksCommand::SetFrozen` with `on`: 「（何を）」 the track (`StepWhat::Track`).
     Freeze,
     /// `TracksCommand::SetFrozen` without `on`, as `Freeze`.
     Unfreeze,
     // 「（何を）」 the clip's name; for `EvenLevel` into the lane, the track.
-    /// `Command::AddLevelPoint`.
+    /// `AudioCommand::AddLevelPoint`.
     AddLevelPoint,
-    /// `Command::MoveLevelPoint`.
+    /// `AudioCommand::MoveLevelPoint`.
     MoveLevelPoint,
-    /// `Command::DeleteLevelPoint`.
+    /// `AudioCommand::DeleteLevelPoint`.
     DeleteLevelPoint,
-    /// `Command::ClearLevel`.
+    /// `AudioCommand::ClearLevel`.
     ClearLevel,
-    /// `Command::EvenLevel`, 「大きさをそろえる」.
+    /// `AudioCommand::EvenLevel`, 「大きさをそろえる」.
     EvenLevel,
     // 「（何を）」 the track (`StepWhat::Track`).
-    /// `Command::MakeSampler`, `Command::MakeSamplerFromFile`, 「音色にする」.
+    /// `ShelfCommand::MakeSampler`, `ShelfCommand::MakeSamplerFromFile`, 「音色にする」.
     MakeSampler,
-    /// `Command::SetSamplerLayout`, `Command::SetSamplerKeys`, 「音色を変える」.
+    /// `ShelfCommand::SetSamplerLayout`, `ShelfCommand::SetSamplerKeys`, 「音色を変える」.
     SetSampler,
     // 「（何を）」 the new track (`StepWhat::Track`).
-    /// `Command::MakeHarmony`, 「ハモリを作る」.
+    /// `AudioCommand::MakeHarmony`, 「ハモリを作る」.
     MakeHarmony,
     /// `MixerCommand::SaveMixSnapshot`; 「（何を）」 the snapshot's name.
     SaveMixSnapshot,
@@ -403,15 +403,15 @@ pub enum StepName {
     PutEffectChain,
     // 「（何を）」 for the first the count of notes (`StepWhat::Notes`), for the
     // second the new take's number (`StepWhat::Take`).
-    /// `Command::TakeFromTake`, 「ほかのテイクからもらう」.
+    /// `NotesCommand::TakeFromTake`, 「ほかのテイクからもらう」.
     TakeFromTake,
-    /// `Command::MedianTake`, 「テイクの真ん中をとる」.
+    /// `NotesCommand::MedianTake`, 「テイクの真ん中をとる」.
     MedianTake,
-    /// `Command::ExtractGroove`; 「（何を）」 the groove's name.
+    /// `NotesCommand::ExtractGroove`; 「（何を）」 the groove's name.
     ExtractGroove,
-    /// `Command::DeleteGroove`; 「（何を）」 the groove's name.
+    /// `NotesCommand::DeleteGroove`; 「（何を）」 the groove's name.
     DeleteGroove,
-    /// `Command::SetGrooveParent`: the track got the mark (`on`) or lost it; 「（何を）」
+    /// `NotesCommand::SetGrooveParent`: the track got the mark (`on`) or lost it; 「（何を）」
     /// the track.
     SetGrooveParent {
         on: bool,
@@ -425,7 +425,7 @@ pub enum StepName {
     /// 「弾き直し」: a recording with 「弾き直し」 on, or `TransportCommand::ReplayPlayed`; 「（何を）」
     /// the take's number.
     Replay,
-    /// `Command::FixPedal`, 「ペダルのにごり取り」.
+    /// `NotesCommand::FixPedal`, 「ペダルのにごり取り」.
     FixPedal,
     /// `KeysCommand::SetOutside`, 「外の機械の設定を変える」.
     SetOutside,

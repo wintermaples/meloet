@@ -120,8 +120,8 @@ pub enum AudioClipState {
 }
 
 /// The group 「のび縮み ・ 音の高さ」 of the panel 「選んだクリップ」, as the song has it (spec
-/// 3, 28-A and Y22), and the marks beside the clip's name. `Command::SetClipStretch` and
-/// `Command::FindSourceTempo` change it.
+/// 3, 28-A and Y22), and the marks beside the clip's name. `AudioCommand::SetClipStretch` and
+/// `AudioCommand::FindSourceTempo` change it.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -159,12 +159,12 @@ pub struct SelectedClip {
     /// `ClipView::id`.
     pub clip: u32,
     /// The clip's file is not found (`AudioClipState::Missing`): the notice with 「さがす…」
-    /// (`Command::FindAudio`) and 「曲から外す」 (`TracksCommand::RemoveMissing`) in place of the
+    /// (`AudioCommand::FindAudio`) and 「曲から外す」 (`TracksCommand::RemoveMissing`) in place of the
     /// groups.
     pub missing: Option<MissingAudioView>,
     /// The row 「音程を寄せる」 can be used; `false` shows it disabled.
     pub tune_usable: bool,
-    /// `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
+    /// `Some` while 「ワープ」 is on (`AudioCommand::ShowWarp`) and the file is there.
     pub warp: Option<crate::WarpView>,
     /// 「大きさをそろえる」 is at work for this clip.
     pub leveling: Option<crate::LevelingView>,
@@ -173,8 +173,8 @@ pub struct SelectedClip {
 /// The panel 「選んだクリップ」 for two or more vocal clips (spec 3, 40-A; `ParamsView::clips`):
 /// "3 クリップを選んでいます", the names of their tracks, and the group 「まとめて変える」.
 /// A value is `None` when the clips do not all have the same one: the field shows 「—」.
-/// Typing into it gives every clip the value (`Command::SetClipGains`,
-/// `Command::SetClipsStretch`).
+/// Typing into it gives every clip the value (`AudioCommand::SetClipGains`,
+/// `AudioCommand::SetClipsStretch`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -217,11 +217,11 @@ pub struct MissingAudioView {
 pub struct AudioWorkView {
     /// In the order they were started. A job is gone when it is done.
     pub jobs: Vec<AudioJob>,
-    /// The keys being turned into audio (`Command::BounceToAudio`,
-    /// `Command::BounceTrack`); `None` when none is.
+    /// The keys being turned into audio (`AudioCommand::BounceToAudio`,
+    /// `AudioCommand::BounceTrack`); `None` when none is.
     pub bounce: Option<BounceView>,
     /// 「つなげています…」 on the status line: vocal clips are being joined into one file
-    /// (`Command::JoinClips`); the step is made once it is written.
+    /// (`ArrangeCommand::JoinClips`); the step is made once it is written.
     pub joining: bool,
 }
 
@@ -252,7 +252,7 @@ pub enum AudioJobKind {
     Rendering,
 }
 
-/// What `Command::SetClipField` sets.
+/// What `AudioCommand::SetClipField` sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -268,7 +268,7 @@ pub enum ClipField {
     FadeOut,
 }
 
-/// What `Command::SetClipStretch` changes: one row of the group 「のび縮み ・ 音の高さ」. A
+/// What `AudioCommand::SetClipStretch` changes: one row of the group 「のび縮み ・ 音の高さ」. A
 /// number outside its range is put into it; one that is not a number does nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -301,11 +301,11 @@ pub enum StretchChange {
     /// inside 0..=`TUNE_STRENGTH_MAX`, sent when the drag of the bar ends (the screen alone
     /// moves while it goes on). From 0 the clip takes the song's scale (`PianoRollView::scale`)
     /// with it; to 0 the scale it kept goes (`StretchView::tune` is `None`). One step
-    /// (`StepName::SetClipTune`). In `Command::SetClipsStretch` it does nothing.
+    /// (`StepName::SetClipTune`). In `AudioCommand::SetClipsStretch` it does nothing.
     TuneStrength { percent: f64 },
     /// 「いまのスケールにする」: the clip takes the song's scale now. Nothing at strength 0,
     /// or when it has that scale already. One step (`StepName::SetClipTune`). In
-    /// `Command::SetClipsStretch` it does nothing.
+    /// `AudioCommand::SetClipsStretch` it does nothing.
     TuneScale,
 }
 

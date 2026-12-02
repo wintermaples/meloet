@@ -47,7 +47,7 @@ impl PatternGroup {
     ];
 }
 
-/// The pattern the ▶ plays (`Command::PlayPattern`), as `SoundSampleView` for a sound.
+/// The pattern the ▶ plays (`NotesCommand::PlayPattern`), as `SoundSampleView` for a sound.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

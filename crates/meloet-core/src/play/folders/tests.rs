@@ -4,8 +4,8 @@ use std::sync::Arc;
 use meloet_model::folders::MAX_FOLDERS;
 use meloet_model::{InstrumentRef, Song, StripId, Track, TrackColor, TrackId};
 use meloet_protocol::{
-    Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, SongCommand, StepName, StripRef,
-    TracksCommand, TransportCommand,
+    Command, EffectKind, EffectsCommand, InsertRef, MixerCommand, ShelfCommand, SongCommand,
+    StepName, StripRef, TracksCommand, TransportCommand,
 };
 
 use crate::export::told::Told;
@@ -306,17 +306,17 @@ fn the_bus_has_a_strip_of_its_own() {
     // An effect from the shelf into its first slot.
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: meloet_protocol::ShelfMode::InsertEffect { strip, slot: 0 },
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShelfSelectEffect {
+        Command::Shelf(ShelfCommand::ShelfSelectEffect {
             effect: Some(EffectKind::Compressor),
-        },
+        }),
     );
-    let effects = cmd(m, Command::ShelfConfirm);
+    let effects = cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(
         m.view().song.folders[0].slots[0].is_some(),
         "{:?}",

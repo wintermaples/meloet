@@ -15,6 +15,7 @@ use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
 use meloet_protocol::TracksCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 const OUT: &str = "card:out";
 const OUT_NODE: &str = "alsa_output.card";
@@ -315,9 +316,9 @@ fn no_input_is_said_and_shown() {
     assert_eq!(m.view().inputs.chosen.as_deref(), Some(MIC));
     let effects = cmd(
         &mut m,
-        Command::SettingsSelectInput {
+        Command::Workspace(WorkspaceCommand::SettingsSelectInput {
             input: Some("card:line".into()),
-        },
+        }),
     );
     assert!(
         matches!(&effects[..], [Effect::SaveSettings(s)] if s.sound.input.as_deref() == Some("card:line"))
@@ -328,9 +329,9 @@ fn no_input_is_said_and_shown() {
     assert!(
         cmd(
             &mut m,
-            Command::SettingsSelectInput {
+            Command::Workspace(WorkspaceCommand::SettingsSelectInput {
                 input: Some("nothing".into())
-            }
+            })
         )
         .is_empty()
     );
@@ -417,9 +418,9 @@ fn the_piano_roll_opens_on_a_vocal_track_and_the_mic_can_be_too_loud() {
     let shown = m.view().arrange.piano_roll_clip;
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     assert_ne!(status(&m), Some(StatusMessage::VocalHasNoPianoRoll));
     let lower = m.view().workspace.layout.lower;
@@ -431,9 +432,9 @@ fn the_piano_roll_opens_on_a_vocal_track_and_the_mic_can_be_too_loud() {
     assert_eq!(m.view().arrange.piano_roll_clip, shown);
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     assert!(m.view().workspace.layout.lower.is_empty());
     m.handle(Input::MicClipped);
@@ -447,9 +448,9 @@ fn the_piano_roll_opens_on_a_vocal_track_and_the_mic_can_be_too_loud() {
     );
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     assert_eq!(m.view().workspace.layout.lower.len(), 1);
     let _ = id;
@@ -498,9 +499,9 @@ fn the_keys_and_the_voice_are_recorded_together_as_one_step() {
     let (mut m, id) = with_vocal(2);
     cmd(
         &mut m,
-        Command::SettingsSetRecordFormat {
+        Command::Workspace(WorkspaceCommand::SettingsSetRecordFormat {
             format: RecordFormat::Bits32,
-        },
+        }),
     );
     assert!(m.view().transport.can_record);
     let undo = m.view().song.undo_count;
@@ -902,7 +903,10 @@ fn the_advanced_sound_settings_are_kept_and_the_stream_is_opened_anew() {
     assert_eq!(audio.buffer_choices, [64, 128, 256, 512, 1024]);
     assert_eq!(audio.record_format, RecordFormat::Bits24);
 
-    let effects = cmd(&mut m, Command::SettingsSetBuffer { frames: 128 });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSetBuffer { frames: 128 }),
+    );
     assert!(matches!(&effects[0], Effect::SaveSettings(s) if s.sound.buffer == 128));
     assert!(effects.contains(&Effect::CloseInput));
     assert!(effects.contains(&Effect::OpenOutput {
@@ -924,18 +928,39 @@ fn the_advanced_sound_settings_are_kept_and_the_stream_is_opened_anew() {
     m.handle(Input::AudioFrames(Some(256)));
     assert_eq!(m.view().audio.actual_frames, Some(256));
 
-    assert!(cmd(&mut m, Command::SettingsSetBuffer { frames: 100 }).is_empty());
-    assert!(cmd(&mut m, Command::SettingsSetBuffer { frames: 128 }).is_empty());
-    let effects = cmd(&mut m, Command::SettingsSetSampleRate { hz: 44_100 });
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SettingsSetBuffer { frames: 100 })
+        )
+        .is_empty()
+    );
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SettingsSetBuffer { frames: 128 })
+        )
+        .is_empty()
+    );
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSetSampleRate { hz: 44_100 }),
+    );
     assert!(matches!(&effects[0], Effect::SaveSettings(s) if s.sound.sample_rate == 44_100));
     assert_eq!(m.view().audio.requested_sample_rate, 44_100);
-    assert!(cmd(&mut m, Command::SettingsSetSampleRate { hz: 12_345 }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SettingsSetSampleRate { hz: 12_345 })
+        )
+        .is_empty()
+    );
 
     let effects = cmd(
         &mut m,
-        Command::SettingsSetRecordFormat {
+        Command::Workspace(WorkspaceCommand::SettingsSetRecordFormat {
             format: RecordFormat::Bits16,
-        },
+        }),
     );
     assert!(
         matches!(&effects[..], [Effect::SaveSettings(s)] if s.sound.record_format == RecordFormat::Bits16)
@@ -963,13 +988,19 @@ fn the_latency_is_what_the_pc_says_until_it_is_measured_or_typed() {
     assert_eq!(m.latency_x_us(), 0);
 
     // The dialog: five clicks, their middle, and 「この数を使う」.
-    cmd(&mut m, Command::OpenLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenLatencyMeasure),
+    );
     assert_eq!(status(&m), Some(StatusMessage::LatencyMeasureOpen));
     assert_eq!(
         m.view().workspace.latency_dialog.map(|d| d.measure),
         Some(LatencyMeasure::Idle)
     );
-    let effects = cmd(&mut m, Command::StartLatencyMeasure);
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
     assert_eq!(effects, [Effect::LatencyListen(true), Effect::LatencyClick]);
     assert!(!m.view().transport.can_record);
     assert!(
@@ -995,7 +1026,10 @@ fn the_latency_is_what_the_pc_says_until_it_is_measured_or_typed() {
         m.view().workspace.latency_dialog.map(|d| d.measure),
         Some(LatencyMeasure::Done { measured_ms: 12.4 })
     );
-    let effects = cmd(&mut m, Command::UseMeasuredLatency);
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::UseMeasuredLatency),
+    );
     let [Effect::SaveSettings(saved)] = &effects[..] else {
         panic!("{effects:?}");
     };
@@ -1029,29 +1063,41 @@ fn the_latency_is_what_the_pc_says_until_it_is_measured_or_typed() {
     // A typed number is used before the measured one; it is the whole round trip.
     let effects = cmd(
         &mut m,
-        Command::SettingsSetManualLatency { ms: Some(900.0) },
+        Command::Workspace(WorkspaceCommand::SettingsSetManualLatency { ms: Some(900.0) }),
     );
     assert!(
         matches!(&effects[..], [Effect::SaveSettings(s)] if s.sound.manual_latency_us == Some(500_000))
     );
-    cmd(&mut m, Command::SettingsSetManualLatency { ms: Some(10.0) });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSetManualLatency { ms: Some(10.0) }),
+    );
     let latency = m.view().audio.latency;
     assert_eq!(
         (latency.used, latency.used_ms),
         (LatencySource::Manual, Some(10.0))
     );
     assert_eq!(m.latency_x_us(), 2_000);
-    cmd(&mut m, Command::SettingsSetManualLatency { ms: None });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSetManualLatency { ms: None }),
+    );
     assert_eq!(m.view().audio.latency.used, LatencySource::Measured);
 }
 
 #[test]
 fn a_measurement_that_cannot_be_trusted_says_why() {
     let (mut m, _) = with_vocal(2);
-    cmd(&mut m, Command::OpenLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenLatencyMeasure),
+    );
     let measure = |m: &Model| m.view().workspace.latency_dialog.map(|d| d.measure);
 
-    cmd(&mut m, Command::StartLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
     for _ in 0..5 {
         m.handle(Input::LatencyAnswer { x_us: None });
     }
@@ -1061,9 +1107,18 @@ fn a_measurement_that_cannot_be_trusted_says_why() {
             reason: LatencyFailure::TooQuiet
         })
     );
-    assert!(cmd(&mut m, Command::UseMeasuredLatency).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::UseMeasuredLatency)
+        )
+        .is_empty()
+    );
 
-    cmd(&mut m, Command::StartLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
     for x in [1_000.0, 1_000.0, 1_100.0, 1_000.0, 900.0] {
         m.handle(Input::LatencyAnswer { x_us: Some(x) });
     }
@@ -1075,10 +1130,16 @@ fn a_measurement_that_cannot_be_trusted_says_why() {
     );
 
     // 「やめる」 while measuring, and closing while measuring.
-    cmd(&mut m, Command::StartLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
     m.handle(Input::LatencyAnswer { x_us: Some(1.0) });
     assert_eq!(
-        cmd(&mut m, Command::StopLatencyMeasure),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::StopLatencyMeasure)
+        ),
         [Effect::LatencyListen(false)]
     );
     assert_eq!(measure(&m), Some(LatencyMeasure::Idle));
@@ -1087,17 +1148,29 @@ fn a_measurement_that_cannot_be_trusted_says_why() {
             .is_empty(),
         "a late answer"
     );
-    cmd(&mut m, Command::StartLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
     assert_eq!(
-        cmd(&mut m, Command::CloseLatencyMeasure),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::CloseLatencyMeasure)
+        ),
         [Effect::LatencyListen(false)]
     );
     assert_eq!(measure(&m), None);
 
     // The dialog alone opens the input; with none there is nothing to measure with.
     let mut m = running(vec![]);
-    cmd(&mut m, Command::OpenLatencyMeasure);
-    cmd(&mut m, Command::StartLatencyMeasure);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenLatencyMeasure),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
     assert_eq!(
         measure(&m),
         Some(LatencyMeasure::Failed {
@@ -1105,14 +1178,20 @@ fn a_measurement_that_cannot_be_trusted_says_why() {
         })
     );
     let mut m = running(vec![mic(1)]);
-    let effects = cmd(&mut m, Command::OpenLatencyMeasure);
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenLatencyMeasure),
+    );
     assert!(
         effects
             .iter()
             .any(|e| matches!(e, Effect::OpenInput { .. })),
         "{effects:?}"
     );
-    let effects = cmd(&mut m, Command::CloseLatencyMeasure);
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::CloseLatencyMeasure),
+    );
     assert!(effects.contains(&Effect::CloseInput));
 }
 

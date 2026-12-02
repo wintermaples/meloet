@@ -27,7 +27,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{Command, StepName, StepWhat, TimelineCommand, TimelineRef};
+    use crate::{Command, StepName, StepWhat, TimelineCommand, TimelineRef, WorkspaceCommand};
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -65,11 +65,11 @@ mod tests {
             json!({"type": "pasteLyrics", "tick": 0, "text": "いち\nに"}),
         );
         both_ways(
-            Command::SetLyricsLane { on: true },
+            Command::Workspace(WorkspaceCommand::SetLyricsLane { on: true }),
             json!({"type": "setLyricsLane", "on": true}),
         );
         both_ways(
-            Command::SetLyricsBig { on: false },
+            Command::Workspace(WorkspaceCommand::SetLyricsBig { on: false }),
             json!({"type": "setLyricsBig", "on": false}),
         );
         both_ways(

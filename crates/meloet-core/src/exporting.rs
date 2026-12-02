@@ -36,8 +36,8 @@ use meloet_protocol::{
     Command, EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, ExportChange,
     ExportCheck, ExportCommand, ExportDialogView, ExportFailure, ExportFormat, ExportLoudness,
     ExportMaster, ExportMidiTracks, ExportRange, ExportReplace, ExportRunView, ExportSolo,
-    ExportStoppedPlugin, ExportTail, ExportView, PluginSlotRef, PluginWindowKind, RecordFormat,
-    StatusMessage, TickSpan, TrackRef,
+    ExportStoppedPlugin, ExportTail, ExportView, NotesCommand, PluginSlotRef, PluginWindowKind,
+    RecordFormat, StatusMessage, TickSpan, TrackRef, WorkspaceCommand,
 };
 use midi::MidiOut;
 
@@ -541,9 +541,9 @@ impl Exporting {
     pub fn saw_command(&mut self, command: &Command) {
         let stays = matches!(
             command,
-            Command::SetViewport { .. }
-                | Command::Audition { .. }
-                | Command::AuditionOff
+            Command::Workspace(WorkspaceCommand::SetViewport { .. })
+                | Command::Notes(NotesCommand::Audition { .. })
+                | Command::Notes(NotesCommand::AuditionOff)
                 | Command::Export(ExportCommand::ShowExported)
                 | Command::Export(ExportCommand::PlayExported)
         );

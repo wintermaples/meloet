@@ -89,7 +89,7 @@ impl Model {
         })
     }
 
-    /// `Command::EvenLevel`.
+    /// `AudioCommand::EvenLevel`.
     pub(super) fn even_level(&mut self, clip: u32, ask: EvenLevelAsk, effects: &mut Vec<Effect>) {
         if self.play.busy() || self.level.now.is_some() {
             return;

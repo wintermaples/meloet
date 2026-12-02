@@ -6,12 +6,17 @@ use meloet_protocol::{
 };
 
 use super::*;
+use meloet_protocol::ArrangeCommand;
+use meloet_protocol::AudioCommand;
 use meloet_protocol::ExportCommand;
 use meloet_protocol::KeysCommand;
+use meloet_protocol::NotesCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TracksCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 const HP: &str = "card:analog-output-headphones";
 pub(super) const HP_NODE: &str = "alsa_output.card.analog-stereo";
@@ -129,10 +134,13 @@ pub(super) fn playing() -> Model {
     let mut m = fresh();
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(usual());
-    cmd(&mut m, Command::ChooserConfirm);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm));
     opened(&mut m, HP_NODE, 48_000);
     // Takes away the notice that the output was chosen.
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     m
 }
 
@@ -400,7 +408,7 @@ fn chooser_highlight_waits_for_the_outputs() {
         m.view().workspace.chooser,
         Some(ChooserView { highlighted: None })
     );
-    assert!(cmd(&mut m, Command::ChooserConfirm).is_empty());
+    assert!(cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm)).is_empty());
     m.handle(usual());
     assert_eq!(
         m.view().workspace.chooser.unwrap().highlighted.as_deref(),
@@ -415,23 +423,38 @@ fn chooser_move_skips_what_cannot_be_chosen() {
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(usual());
 
-    cmd(&mut m, Command::ChooserMove { delta: 1 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserMove { delta: 1 }),
+    );
     assert_eq!(highlighted(&m), USB);
-    cmd(&mut m, Command::ChooserMove { delta: 1 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserMove { delta: 1 }),
+    );
     assert_eq!(highlighted(&m), USB);
-    cmd(&mut m, Command::ChooserMove { delta: -1 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserMove { delta: -1 }),
+    );
     assert_eq!(highlighted(&m), HP);
-    cmd(&mut m, Command::ChooserMove { delta: -1 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserMove { delta: -1 }),
+    );
     assert_eq!(highlighted(&m), HP);
 
     cmd(
         &mut m,
-        Command::ChooserSelect {
+        Command::Workspace(WorkspaceCommand::ChooserSelect {
             output: HDMI.into(),
-        },
+        }),
     );
     assert_eq!(highlighted(&m), HP);
-    cmd(&mut m, Command::ChooserSelect { output: USB.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserSelect { output: USB.into() }),
+    );
     assert_eq!(highlighted(&m), USB);
 
     // The highlighted output stops being choosable: back to the top one.
@@ -444,9 +467,12 @@ fn chooser_confirm_chooses_saves_and_opens() {
     let mut m = fresh();
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(usual());
-    cmd(&mut m, Command::ChooserMove { delta: 1 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserMove { delta: 1 }),
+    );
 
-    let effects = cmd(&mut m, Command::ChooserConfirm);
+    let effects = cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm));
     assert_eq!(
         effects,
         [
@@ -473,7 +499,7 @@ fn chooser_confirm_chooses_saves_and_opens() {
     assert_eq!(audio.actual_frames, None);
     assert_eq!(audio.latency_ms, None);
 
-    assert!(cmd(&mut m, Command::ChooserConfirm).is_empty());
+    assert!(cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm)).is_empty());
 }
 
 #[test]
@@ -485,25 +511,37 @@ fn test_tone_opens_the_output_without_choosing_it() {
     assert!(
         cmd(
             &mut m,
-            Command::TestTone {
+            Command::Workspace(WorkspaceCommand::TestTone {
                 output: HDMI.into()
-            }
+            })
         )
         .is_empty()
     );
-    assert!(cmd(&mut m, Command::TestTone { output: "?".into() }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::TestTone { output: "?".into() })
+        )
+        .is_empty()
+    );
 
-    let effects = cmd(&mut m, Command::TestTone { output: USB.into() });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: USB.into() }),
+    );
     assert_eq!(effects, [open(USB_NODE), Effect::TestTone]);
     assert_eq!(m.view().outputs.chosen, None);
     opened(&mut m, USB_NODE, 48_000);
 
     // Already open there: only the tone.
-    let effects = cmd(&mut m, Command::TestTone { output: USB.into() });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: USB.into() }),
+    );
     assert_eq!(effects, [Effect::TestTone]);
 
     // Deciding on another output moves the stream.
-    let effects = cmd(&mut m, Command::ChooserConfirm);
+    let effects = cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm));
     assert_eq!(effects.last(), Some(&open(HP_NODE)));
 }
 
@@ -512,7 +550,10 @@ fn a_tested_output_is_let_go_when_the_chooser_goes_away() {
     let mut m = fresh();
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(usual());
-    cmd(&mut m, Command::TestTone { output: USB.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: USB.into() }),
+    );
     opened(&mut m, USB_NODE, 48_000);
 
     let effects = m.handle(Input::KeyboardRemoved { id: "kb1".into() });
@@ -618,7 +659,10 @@ fn settings_dialog() {
     let mut m = playing();
     let dialog = |m: &Model| m.view().workspace.settings;
 
-    cmd(&mut m, Command::OpenSettings { advanced: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
     assert_eq!(
         dialog(&m),
         Some(SettingsDialogView {
@@ -627,33 +671,48 @@ fn settings_dialog() {
         })
     );
     assert_eq!(status(&m), Some(StatusMessage::SettingsOpen));
-    cmd(&mut m, Command::SettingsToggleAdvanced);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsToggleAdvanced),
+    );
     assert!(dialog(&m).unwrap().advanced_open);
-    cmd(&mut m, Command::SettingsToggleAdvanced);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsToggleAdvanced),
+    );
     assert!(!dialog(&m).unwrap().advanced_open);
-    cmd(&mut m, Command::OpenSettings { advanced: true });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: true }),
+    );
     assert!(dialog(&m).unwrap().advanced_open);
 
     // Only what can be chosen.
     cmd(
         &mut m,
-        Command::SettingsSelectOutput {
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput {
             output: LINE.into(),
-        },
+        }),
     );
     assert_eq!(dialog(&m).unwrap().draft_output.as_deref(), Some(HP));
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
     assert_eq!(dialog(&m).unwrap().draft_output.as_deref(), Some(USB));
     assert_eq!(m.view().outputs.chosen.as_deref(), Some(HP));
 
     // Cancel: nothing changed.
-    assert!(cmd(&mut m, Command::SettingsCancel).is_empty());
+    assert!(cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsCancel)).is_empty());
     assert_eq!(dialog(&m), None);
     assert_eq!(m.view().outputs.chosen.as_deref(), Some(HP));
     assert_eq!(status(&m), idle());
 
     // Opens with the advanced part.
-    cmd(&mut m, Command::OpenSettings { advanced: true });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: true }),
+    );
     assert_eq!(
         dialog(&m),
         Some(SettingsDialogView {
@@ -663,8 +722,11 @@ fn settings_dialog() {
     );
 
     // Apply: chosen, saved, reopened, closed.
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
-    let effects = cmd(&mut m, Command::SettingsApply);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
+    let effects = cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsApply));
     assert_eq!(
         effects,
         [
@@ -682,15 +744,24 @@ fn settings_dialog() {
 
     // Apply without a change does nothing but close.
     opened(&mut m, USB_NODE, 48_000);
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    assert!(cmd(&mut m, Command::SettingsApply).is_empty());
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    assert!(cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsApply)).is_empty());
     assert_eq!(dialog(&m), None);
     assert!(m.view().audio.running);
 
     // Commands for the dialog do nothing while it is closed.
-    cmd(&mut m, Command::SettingsSelectOutput { output: HP.into() });
-    cmd(&mut m, Command::SettingsToggleAdvanced);
-    assert!(cmd(&mut m, Command::SettingsApply).is_empty());
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: HP.into() }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsToggleAdvanced),
+    );
+    assert!(cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsApply)).is_empty());
     assert_eq!(dialog(&m), None);
     assert_eq!(m.view().outputs.chosen.as_deref(), Some(USB));
 }
@@ -700,27 +771,42 @@ fn back_closes_the_dialog_first_and_leaves_the_chooser() {
     let mut m = playing();
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
 
-    assert!(cmd(&mut m, Command::Back).is_empty());
+    assert!(cmd(&mut m, Command::Workspace(WorkspaceCommand::Back)).is_empty());
     let view = m.view();
     assert_eq!(view.workspace.settings, None);
     assert_eq!(view.outputs.chosen.as_deref(), Some(HP));
     assert_eq!(view.workspace.layout.lower.len(), 1);
 
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert!(m.view().workspace.layout.lower.is_empty());
 
     // On 「くわしい設定」 Esc goes back to the first page and keeps the draft; the next Esc closes.
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
-    cmd(&mut m, Command::SettingsToggleAdvanced);
-    cmd(&mut m, Command::Back);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsToggleAdvanced),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     let settings = m.view().workspace.settings;
     assert_eq!(
         settings,
@@ -729,34 +815,55 @@ fn back_closes_the_dialog_first_and_leaves_the_chooser() {
             advanced_open: false
         })
     );
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(m.view().workspace.settings, None);
     assert_eq!(m.view().outputs.chosen.as_deref(), Some(HP));
 
     let mut m = fresh();
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(usual());
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert!(m.view().workspace.chooser.is_some());
 }
 
 #[test]
 fn a_tone_in_the_dialog_goes_back_to_the_chosen_output_on_cancel() {
     let mut m = playing();
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
-    let effects = cmd(&mut m, Command::TestTone { output: USB.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: USB.into() }),
+    );
     assert_eq!(effects, [open(USB_NODE), Effect::TestTone]);
     opened(&mut m, USB_NODE, 48_000);
     assert_eq!(m.view().outputs.chosen.as_deref(), Some(HP));
 
-    assert_eq!(cmd(&mut m, Command::SettingsCancel), [open(HP_NODE)]);
+    assert_eq!(
+        cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsCancel)),
+        [open(HP_NODE)]
+    );
 
     // Outside the chooser and the dialog a tone never moves the stream.
     opened(&mut m, HP_NODE, 48_000);
-    assert!(cmd(&mut m, Command::TestTone { output: USB.into() }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::TestTone { output: USB.into() })
+        )
+        .is_empty()
+    );
     assert_eq!(
-        cmd(&mut m, Command::TestTone { output: HP.into() }),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::TestTone { output: HP.into() })
+        ),
         [Effect::TestTone]
     );
 }
@@ -832,7 +939,7 @@ fn buffer_fixed_is_said_when_a_song_opens_and_when_the_size_changes() {
     // A resize leaves it; the next thing the user does takes it away. The right end stays.
     viewport(&mut m, 1300.0, 820.0);
     assert_eq!(fixed_at(&m), Some(1024));
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(status(&m), idle());
     assert_eq!(right_end(&m), (Some(1024), 256));
 
@@ -842,9 +949,15 @@ fn buffer_fixed_is_said_when_a_song_opens_and_when_the_size_changes() {
     assert_eq!(status(&m), idle());
 
     // Nor on another output that runs at the same size.
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
-    cmd(&mut m, Command::SettingsApply);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsApply));
     opened(&mut m, USB_NODE, 48_000);
     m.handle(Input::AudioFrames(Some(1024)));
     assert_eq!(status(&m), idle());
@@ -856,7 +969,7 @@ fn buffer_fixed_is_said_when_a_song_opens_and_when_the_size_changes() {
     assert_eq!(fixed_at(&m), Some(2048));
 
     // Opening a song says it again, right away while the size is known.
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     m.handle(Input::SongOpened);
     assert_eq!(fixed_at(&m), Some(2048));
 
@@ -875,15 +988,21 @@ fn buffer_fixed_is_said_when_a_song_opens_and_when_the_size_changes() {
     let mut m = fresh();
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(picture(outputs(), Some(1024)));
-    cmd(&mut m, Command::TestTone { output: USB.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: USB.into() }),
+    );
     opened(&mut m, USB_NODE, 48_000);
     m.handle(Input::AudioFrames(Some(1024)));
     assert!(matches!(
         status(&m),
         Some(StatusMessage::KeyboardFound { .. })
     ));
-    cmd(&mut m, Command::ChooserSelect { output: HP.into() });
-    cmd(&mut m, Command::ChooserConfirm);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ChooserSelect { output: HP.into() }),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm));
     opened(&mut m, HP_NODE, 48_000);
     m.handle(Input::AudioFrames(Some(1024)));
     assert_eq!(fixed_at(&m), Some(1024));
@@ -904,9 +1023,15 @@ fn measured_latency_is_the_mean_of_the_last_16() {
     assert_eq!(m.view().audio.latency_ms, Some(15.0));
 
     // A new stream starts its own average.
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
-    cmd(&mut m, Command::SettingsApply);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsApply));
     m.handle(Input::LatencySample { ms: 99.0 });
     assert_eq!(m.view().audio.latency_ms, None, "not open yet");
     opened(&mut m, USB_NODE, 48_000);
@@ -937,12 +1062,15 @@ fn status_table_in_order() {
     );
 
     // 1 wins over everything.
-    cmd(&mut m, Command::OpenSettings { advanced: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
     assert_eq!(status(&m), Some(SettingsOpen));
-    cmd(&mut m, Command::SettingsCancel);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsCancel));
 
     m.handle(Input::KeyboardAdded(keyboard(1)));
-    cmd(&mut m, Command::ChooserConfirm);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm));
     opened(&mut m, HP_NODE, 48_000);
     assert_eq!(
         status(&m),
@@ -969,11 +1097,14 @@ fn status_table_in_order() {
             output: "アナログヘッドフォン".into()
         })
     );
-    cmd(&mut m, Command::OpenSettings { advanced: true });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: true }),
+    );
     assert_eq!(status(&m), Some(SettingsOpen));
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(status(&m), Some(SettingsOpen));
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert!(matches!(status(&m), Some(OutputMissing { .. })));
 
     // 3 over 5 and 6.
@@ -995,16 +1126,19 @@ fn sound_came_out_once_after_the_chooser_decided() {
     let mut m = fresh();
     m.handle(Input::KeyboardAdded(keyboard(1)));
     m.handle(usual());
-    cmd(&mut m, Command::TestTone { output: HP.into() });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: HP.into() }),
+    );
     opened(&mut m, HP_NODE, 48_000);
 
     // Sound before the decision (the test tone) does not count.
     assert!(!m.wants_sound());
     m.handle(Input::SoundHeard);
     assert_eq!(hint(&m), None);
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
 
-    cmd(&mut m, Command::ChooserConfirm);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::ChooserConfirm));
     assert!(m.wants_sound());
     assert_eq!(hint(&m), Some(Hint::EmptyArrange));
     m.handle(Input::SoundHeard);
@@ -1012,12 +1146,12 @@ fn sound_came_out_once_after_the_chooser_decided() {
     assert!(!m.wants_sound());
 
     // The empty arrange hint comes back behind it, until it is put away too.
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(hint(&m), Some(Hint::EmptyArrange));
     m.handle(Input::SoundHeard);
     assert_eq!(hint(&m), Some(Hint::EmptyArrange));
     assert!(!m.wants_sound());
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(hint(&m), None);
 }
 
@@ -1031,9 +1165,15 @@ fn an_output_remembered_from_before_gives_no_hint() {
     assert_eq!(m.view().workspace.hint, Some(Hint::EmptyArrange));
 
     // Nor does a change in the settings dialog: only the chooser arms it.
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::SettingsSelectOutput { output: USB.into() });
-    cmd(&mut m, Command::SettingsApply);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectOutput { output: USB.into() }),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsApply));
     assert_eq!(m.view().outputs.chosen.as_deref(), Some(USB));
     assert!(!m.wants_sound());
 }
@@ -1049,9 +1189,9 @@ fn bands_and_the_scale() {
 
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     let l = layout(&m);
     assert_eq!(l.meter, MeterSize::Slim);
@@ -1066,26 +1206,35 @@ fn bands_and_the_scale() {
     );
     assert!(l.show_back_hint);
 
-    cmd(&mut m, Command::ToggleBand { band: Band::Shelf });
-    cmd(&mut m, Command::ToggleBand { band: Band::Params });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
+    );
     let l = layout(&m);
     assert_eq!(l.right_open, [Band::Shelf, Band::Params]);
     assert_eq!(l.right_front, Some(Band::Params));
 
-    cmd(&mut m, Command::GoArrange);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::GoArrange));
     let l = layout(&m);
     assert!(l.lower.is_empty());
     assert_eq!(l.right_front, Some(Band::Params));
 
-    cmd(&mut m, Command::ToggleBand { band: Band::Mixer });
-    cmd(&mut m, Command::Back);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer }),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(layout(&m).right_open, [Band::Shelf]);
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert!(layout(&m).right_open.is_empty());
     assert_eq!(layout(&m).lower[0].band, Band::Mixer);
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert!(layout(&m).lower.is_empty());
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(layout(&m), layout(&fresh()));
 }
 
@@ -1093,7 +1242,10 @@ fn bands_and_the_scale() {
 fn viewport_is_css_px_and_the_rules_work_at_100_percent() {
     let mut m = fresh();
     // 1200 CSS px at 125 % is 960 at 100 %.
-    let effects = cmd(&mut m, Command::SetScale { percent: 125 });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetScale { percent: 125 }),
+    );
     assert_eq!(
         effects,
         [Effect::SaveSettings(Box::new(Settings {
@@ -1105,12 +1257,15 @@ fn viewport_is_css_px_and_the_rules_work_at_100_percent() {
     );
     cmd(
         &mut m,
-        Command::SetViewport {
+        Command::Workspace(WorkspaceCommand::SetViewport {
             width: 1600.0,
             height: 1200.0,
-        },
+        }),
     );
-    cmd(&mut m, Command::ToggleBand { band: Band::Mixer });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer }),
+    );
     let ws = m.view().workspace;
     assert_eq!(
         (ws.scale, ws.viewport_width, ws.viewport_height),
@@ -1125,10 +1280,10 @@ fn viewport_is_css_px_and_the_rules_work_at_100_percent() {
 
     cmd(
         &mut m,
-        Command::SetViewport {
+        Command::Workspace(WorkspaceCommand::SetViewport {
             width: 1600.0,
             height: 900.0,
-        },
+        }),
     );
     let l = m.view().workspace.layout;
     assert_eq!(l.meter, MeterSize::Slim);
@@ -1140,11 +1295,26 @@ fn viewport_is_css_px_and_the_rules_work_at_100_percent() {
 
     // Other scales and broken sizes are ignored.
     for percent in [0, 99, 110, 150, 200] {
-        assert!(cmd(&mut m, Command::SetScale { percent }).is_empty());
+        assert!(
+            cmd(
+                &mut m,
+                Command::Workspace(WorkspaceCommand::SetScale { percent })
+            )
+            .is_empty()
+        );
     }
-    assert!(cmd(&mut m, Command::SetScale { percent: 125 }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetScale { percent: 125 })
+        )
+        .is_empty()
+    );
     for (width, height) in [(0.0, 800.0), (1280.0, -1.0), (f32::NAN, 800.0)] {
-        cmd(&mut m, Command::SetViewport { width, height });
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetViewport { width, height }),
+        );
     }
     let ws = m.view().workspace;
     assert_eq!(
@@ -1153,7 +1323,11 @@ fn viewport_is_css_px_and_the_rules_work_at_100_percent() {
     );
 
     assert_eq!(
-        cmd(&mut m, Command::SetScale { percent: 100 }).len(),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetScale { percent: 100 })
+        )
+        .len(),
         1,
         "saved"
     );
@@ -1165,15 +1339,19 @@ fn a_theme_is_a_setting_and_not_a_step() {
     let mut m = fresh();
     assert_eq!(m.view().workspace.theme, Theme::Dark);
     assert!(
-        cmd(&mut m, Command::SetTheme { theme: Theme::Dark }).is_empty(),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetTheme { theme: Theme::Dark })
+        )
+        .is_empty(),
         "the same theme"
     );
     let before = m.view();
     let effects = cmd(
         &mut m,
-        Command::SetTheme {
+        Command::Workspace(WorkspaceCommand::SetTheme {
             theme: Theme::MintDark,
-        },
+        }),
     );
     assert_eq!(
         effects,
@@ -1204,11 +1382,18 @@ fn the_note_glow_is_a_setting_and_not_a_step() {
     let mut m = fresh();
     assert!(m.view().workspace.note_glow);
     assert!(
-        cmd(&mut m, Command::SetNoteGlow { on: true }).is_empty(),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetNoteGlow { on: true })
+        )
+        .is_empty(),
         "already on"
     );
     let before = m.view();
-    let effects = cmd(&mut m, Command::SetNoteGlow { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetNoteGlow { on: false }),
+    );
     assert_eq!(
         effects,
         [Effect::SaveSettings(Box::new(Settings {
@@ -1227,7 +1412,10 @@ fn the_note_glow_is_a_setting_and_not_a_step() {
     let mut m = playing();
     cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
-    let effects = cmd(&mut m, Command::SetNoteGlow { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetNoteGlow { on: false }),
+    );
     assert!(matches!(effects.as_slice(), [Effect::SaveSettings(s)] if !s.note_glow));
     assert!(!m.view().workspace.note_glow);
 }
@@ -1238,9 +1426,9 @@ fn arrange_lower_than_one_track_row_is_drawn_as_the_overview() {
     // The piano roll grows up to 760 before the arrange view does (with the slim meter, 144 more).
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     let l = m.view().workspace.layout;
     assert_eq!(l.arrange_height, 40.0);
@@ -1249,10 +1437,10 @@ fn arrange_lower_than_one_track_row_is_drawn_as_the_overview() {
     for (height, arrange, overview) in [(1039.0, 135.0, true), (1040.0, 136.0, false)] {
         cmd(
             &mut m,
-            Command::SetViewport {
+            Command::Workspace(WorkspaceCommand::SetViewport {
                 width: 1280.0,
                 height,
-            },
+            }),
         );
         let l = m.view().workspace.layout;
         assert_eq!(l.arrange_height, arrange);
@@ -1287,11 +1475,14 @@ fn the_render_threads_are_kept_when_the_settings_are_saved() {
 }
 
 fn viewport(m: &mut Model, width: f32, height: f32) -> Vec<Effect> {
-    cmd(m, Command::SetViewport { width, height })
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::SetViewport { width, height }),
+    )
 }
 
 fn toggle(m: &mut Model, band: Band) {
-    cmd(m, Command::ToggleBand { band });
+    cmd(m, Command::Workspace(WorkspaceCommand::ToggleBand { band }));
 }
 
 fn screen(m: &mut Model, width: f32, height: f32) -> Vec<Effect> {
@@ -1348,7 +1539,7 @@ fn opening_a_band_that_does_not_fit_beside_the_other_says_so() {
             folded: Band::Mixer,
         })
     );
-    cmd(&mut m, Command::GoArrange);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::GoArrange));
     assert_eq!(status(&m), idle());
 }
 
@@ -1367,7 +1558,10 @@ fn a_third_band_folds_the_oldest_and_says_so() {
             folded: Band::Mixer,
         })
     );
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(status(&m), idle());
 
     // The third band pushes out the oldest, and the second one still does not fit beside it.
@@ -1414,10 +1608,13 @@ fn a_notice_waits_behind_the_device_lines_and_goes_before_the_rest() {
     viewport(&mut m, 1280.0, 1080.0);
     toggle(&mut m, Band::Mixer);
     toggle(&mut m, Band::PianoRoll);
-    cmd(&mut m, Command::OpenSettings { advanced: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
     viewport(&mut m, 1280.0, 800.0);
     assert_eq!(status(&m), Some(SettingsOpen));
-    cmd(&mut m, Command::SettingsCancel);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsCancel));
     assert_eq!(status(&m), idle());
 }
 
@@ -1452,7 +1649,13 @@ fn a_scale_that_does_not_fit_is_not_taken() {
     viewport(&mut m, 1100.0, 640.0);
     assert_eq!(status(&m), idle());
 
-    assert!(cmd(&mut m, Command::SetScale { percent: 125 }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetScale { percent: 125 })
+        )
+        .is_empty()
+    );
     assert_eq!(m.view().workspace.scale, 100);
     assert_eq!(
         status(&m),
@@ -1462,7 +1665,13 @@ fn a_scale_that_does_not_fit_is_not_taken() {
         })
     );
     // Choosing the zoom that is on is nothing new, but it is something the user did.
-    assert!(cmd(&mut m, Command::SetScale { percent: 100 }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetScale { percent: 100 })
+        )
+        .is_empty()
+    );
     assert_eq!(status(&m), idle());
 }
 
@@ -1470,7 +1679,14 @@ fn a_scale_that_does_not_fit_is_not_taken() {
 fn a_new_scale_grows_a_window_that_is_too_small_for_it() {
     let mut m = playing();
     viewport(&mut m, 1024.0, 900.0);
-    assert_eq!(cmd(&mut m, Command::SetScale { percent: 125 }).len(), 1);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetScale { percent: 125 })
+        )
+        .len(),
+        1
+    );
     let ws = m.view().workspace;
     // Only the width was too small: 1280x800 is the smallest window at 125 %.
     assert_eq!((ws.viewport_width, ws.viewport_height), (1280.0, 900.0));
@@ -1487,7 +1703,14 @@ fn a_new_scale_grows_a_window_that_is_too_small_for_it() {
 
     // Big enough already: no notice.
     let mut m = playing();
-    assert_eq!(cmd(&mut m, Command::SetScale { percent: 125 }).len(), 1);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetScale { percent: 125 })
+        )
+        .len(),
+        1
+    );
     assert_eq!(status(&m), idle());
     let ws = m.view().workspace;
     assert_eq!((ws.viewport_width, ws.viewport_height), (1280.0, 800.0));
@@ -1505,7 +1728,10 @@ fn a_grown_window_is_laid_out_at_its_new_size() {
         before.arrange_height,
         640.0 - 24.0 - 48.0 - 24.0 - 248.0 - 24.0 - 24.0
     );
-    cmd(&mut m, Command::SetScale { percent: 125 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetScale { percent: 125 }),
+    );
     let ws = m.view().workspace;
     assert_eq!((ws.viewport_width, ws.viewport_height), (1280.0, 800.0));
     assert_eq!(ws.layout, before);
@@ -1518,7 +1744,10 @@ fn a_higher_scale_that_folds_a_band_says_the_scale_did_it() {
     toggle(&mut m, Band::PianoRoll);
     toggle(&mut m, Band::History);
     assert_eq!(open_bands(&m), [Band::PianoRoll, Band::History]);
-    cmd(&mut m, Command::SetScale { percent: 125 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetScale { percent: 125 }),
+    );
     assert_eq!(open_bands(&m), [Band::History]);
     let folded = Some(StatusMessage::BandFoldedScale {
         scale: 125,
@@ -1534,7 +1763,10 @@ fn a_higher_scale_that_folds_a_band_says_the_scale_did_it() {
     viewport(&mut m, 1024.0, 724.0);
     toggle(&mut m, Band::PianoRoll);
     toggle(&mut m, Band::History);
-    cmd(&mut m, Command::SetScale { percent: 125 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetScale { percent: 125 }),
+    );
     assert_eq!(m.view().workspace.viewport_width, 1280.0);
     assert_eq!(
         status(&m),
@@ -1545,7 +1777,10 @@ fn a_higher_scale_that_folds_a_band_says_the_scale_did_it() {
     );
 
     // Back to 100 %: nothing opens again.
-    cmd(&mut m, Command::SetScale { percent: 100 });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetScale { percent: 100 }),
+    );
     assert_eq!(open_bands(&m), [Band::History]);
     assert_eq!(status(&m), idle());
 }
@@ -1605,7 +1840,7 @@ fn pipewire_lost_closes_says_so_and_opens_again_with_the_next_picture() {
     // The stream's own report comes after it was closed: nothing more to do.
     assert!(m.handle(Input::AudioLost).is_empty());
     // A user action does not hide it: it is not a notice.
-    cmd(&mut m, Command::GoArrange);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::GoArrange));
     assert_eq!(status(&m), Some(StatusMessage::AudioSystemStopped));
 
     assert_eq!(m.handle(usual()), [open(HP_NODE)]);
@@ -1641,7 +1876,10 @@ fn a_stream_that_ends_by_itself_is_opened_again_a_few_times() {
     });
     assert_eq!(status(&m), missing);
     // It is not a notice: the next thing the user does leaves it.
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(status(&m), missing);
     assert_eq!(m.handle(usual()), [open(HP_NODE)]);
     assert_eq!(status(&m), idle());
@@ -1681,9 +1919,15 @@ fn a_stream_that_fails_to_open_again_four_times_says_the_output_went_away() {
     assert_eq!(status(&m), missing);
     assert!(!m.view().audio.running);
     // A test tone on it in the settings tries again and takes the sentence away.
-    cmd(&mut m, Command::OpenSettings { advanced: false });
-    cmd(&mut m, Command::TestTone { output: HP.into() });
-    cmd(&mut m, Command::SettingsCancel);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::TestTone { output: HP.into() }),
+    );
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::SettingsCancel));
     assert_ne!(status(&m), missing);
 }
 
@@ -1698,17 +1942,20 @@ fn a_refused_value_is_said_until_the_next_thing_the_user_does() {
     });
     let effects = cmd(
         &mut m,
-        Command::RejectValue {
+        Command::Workspace(WorkspaceCommand::RejectValue {
             field: ValueField::Tempo,
             kept: "96.00".into(),
             range: None,
-        },
+        }),
     );
     assert!(effects.is_empty(), "{effects:?}");
     assert_eq!(status(&m), refused);
     viewport(&mut m, 1280.0, 900.0);
     assert_eq!(status(&m), refused);
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(status(&m), idle());
 }
 
@@ -1793,7 +2040,10 @@ fn status_order_of_the_stopped_systems() {
     assert!(matches!(status(&m), Some(OutputMissing { .. })));
     m.handle(Input::AudioSystemLost);
     assert_eq!(status(&m), Some(AudioSystemStopped));
-    cmd(&mut m, Command::OpenSettings { advanced: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenSettings { advanced: false }),
+    );
     assert_eq!(status(&m), Some(SettingsOpen));
 }
 
@@ -1854,7 +2104,10 @@ fn the_shelf_starts_closed_with_the_two_favorites_and_a_star_is_a_setting() {
         }
     );
     let star = |m: &mut Model, instrument| {
-        let effects = cmd(m, Command::ToggleFavorite { instrument });
+        let effects = cmd(
+            m,
+            Command::Shelf(ShelfCommand::ToggleFavorite { instrument }),
+        );
         let saved = effects.iter().find_map(|e| match e {
             Effect::SaveSettings(s) => Some(s.favorites.clone()),
             _ => None,
@@ -1887,15 +2140,18 @@ fn the_shelf_commands_for_any_sound_do_what_the_ones_for_meloet_s_sounds_do() {
     let mut m = fresh();
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     let bass = SoundRef::Builtin {
         instrument: InstrumentKind::SynthBass,
     };
     let sound = Some(bass.clone());
-    cmd(&mut m, Command::ShelfSelectSound { sound });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelectSound { sound }),
+    );
     let shelf = m.view().shelf;
     assert_eq!(shelf.selected(), Some(InstrumentKind::SynthBass));
     assert_eq!(shelf.selected_sound, Some(bass.clone()));
@@ -1904,10 +2160,16 @@ fn the_shelf_commands_for_any_sound_do_what_the_ones_for_meloet_s_sounds_do() {
         key: "lv2:https://surge-synthesizer.github.io/lv2/surge-xt".into(),
     };
     let sound = Some(surge.clone());
-    cmd(&mut m, Command::ShelfSelectSound { sound });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelectSound { sound }),
+    );
     assert_eq!(m.view().shelf.selected_sound, None);
     let sound = bass.clone();
-    cmd(&mut m, Command::ToggleFavoriteSound { sound });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ToggleFavoriteSound { sound }),
+    );
     assert!(m.view().shelf.favorite_sounds.contains(&bass));
     assert!(
         m.view()
@@ -1918,21 +2180,21 @@ fn the_shelf_commands_for_any_sound_do_what_the_ones_for_meloet_s_sounds_do() {
     // What the shelf does not have, and what is not made yet, changes nothing.
     let before = m.view();
     for command in [
-        Command::ToggleFavoriteSound {
+        Command::Shelf(ShelfCommand::ToggleFavoriteSound {
             sound: surge.clone(),
-        },
-        Command::PlaySampleOf { sound: surge },
-        Command::ToggleFavoriteEffect {
+        }),
+        Command::Shelf(ShelfCommand::PlaySampleOf { sound: surge }),
+        Command::Shelf(ShelfCommand::ToggleFavoriteEffect {
             effect: EffectRef::Plugin {
                 key: "lv2:urn:not:there".into(),
             },
-        },
-        Command::ShelfChooseEffect { effect: None },
+        }),
+        Command::Shelf(ShelfCommand::ShelfChooseEffect { effect: None }),
         Command::Plugins(PluginsCommand::UsePluginFormat {
             key: "vst3:00".into(),
         }),
         Command::Plugins(PluginsCommand::OpenPluginWindow { slot: None }),
-        Command::CancelFileDrop,
+        Command::Workspace(WorkspaceCommand::CancelFileDrop),
         Command::Tracks(TracksCommand::RemoveMissing {
             missing: MissingRef::Sf2 {
                 file: "Old Keys.sf2".into(),
@@ -2066,7 +2328,7 @@ fn the_user_guide_opens_in_the_browser_and_the_state_stays() {
     let mut m = fresh();
     let before = m.view();
     assert_eq!(
-        cmd(&mut m, Command::OpenUserGuide),
+        cmd(&mut m, Command::Workspace(WorkspaceCommand::OpenUserGuide)),
         [Effect::OpenUrl(super::USER_GUIDE_URL.to_string())]
     );
     assert!(super::USER_GUIDE_URL.starts_with("https://"));
@@ -2074,7 +2336,7 @@ fn the_user_guide_opens_in_the_browser_and_the_state_stays() {
     // In English, the English guide.
     let mut m = fresh().with_pc_language(meloet_protocol::Language::En);
     assert_eq!(
-        cmd(&mut m, Command::OpenUserGuide),
+        cmd(&mut m, Command::Workspace(WorkspaceCommand::OpenUserGuide)),
         [Effect::OpenUrl(super::USER_GUIDE_URL_EN.to_string())]
     );
 }
@@ -2105,19 +2367,19 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
             down: true,
             t_us: 1_000,
         }),
-        Command::PlayPattern {
+        Command::Notes(NotesCommand::PlayPattern {
             id: "eightBeat".into(),
             track: None,
-        },
-        Command::AddPattern {
+        }),
+        Command::Notes(NotesCommand::AddPattern {
             take: None,
             id: "eightBeat".into(),
             start: 0,
-        },
-        Command::RepeatClips {
+        }),
+        Command::Arrange(ArrangeCommand::RepeatClips {
             clips: vec![99],
             count: 3,
-        },
+        }),
     ];
     for command in commands {
         assert_eq!(cmd(&mut m, command.clone()), [], "{command:?}");
@@ -2155,34 +2417,34 @@ fn the_commands_of_round_12_are_taken_and_change_nothing_yet() {
     assert!(before.recent.is_empty());
     assert_eq!(before.updates, UpdatesView::default());
     let commands = [
-        Command::ScaleVelocity {
+        Command::Notes(NotesCommand::ScaleVelocity {
             take: 99,
             notes: vec![0],
             percent: 120,
-        },
-        Command::RampVelocity {
+        }),
+        Command::Notes(NotesCommand::RampVelocity {
             take: 99,
             notes: vec![0, 1],
             from: 40,
             to: 110,
-        },
-        Command::RandomVelocity {
+        }),
+        Command::Notes(NotesCommand::RandomVelocity {
             take: 99,
             notes: vec![0],
             amount: 8,
             seed: 7,
-        },
-        Command::Legato {
+        }),
+        Command::Notes(NotesCommand::Legato {
             take: 99,
             notes: vec![0, 1],
-        },
+        }),
         Command::Export(ExportCommand::PlayExported),
         Command::Song(SongCommand::OpenRecent { id: 1 }),
         Command::Song(SongCommand::ClearRecent),
-        Command::NormalizeClips { clips: vec![1] },
-        Command::ReverseClips { clips: vec![1] },
-        Command::OpenReleasePage,
-        Command::DismissNewVersion,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![1] }),
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![1] }),
+        Command::Workspace(WorkspaceCommand::OpenReleasePage),
+        Command::Workspace(WorkspaceCommand::DismissNewVersion),
     ];
     for command in commands {
         assert_eq!(cmd(&mut m, command.clone()), [], "{command:?}");

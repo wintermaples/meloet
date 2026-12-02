@@ -1,8 +1,8 @@
 use crate::seen::*;
 use meloet_model::{BuiltinInstrument as B, InstrumentRef, Song};
 use meloet_protocol::{
-    Band, Command, InstrumentKind, ScaleMode, ShelfMode, SongCommand, StatusMessage, TracksCommand,
-    TransportCommand,
+    Band, Command, InstrumentKind, NotesCommand, ScaleMode, ShelfCommand, ShelfMode, SongCommand,
+    StatusMessage, TracksCommand, TransportCommand, WorkspaceCommand,
 };
 
 use crate::feed::EngineOp;
@@ -42,13 +42,13 @@ fn command(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) 
 }
 
 fn select(instrument: InstrumentKind) -> Command {
-    Command::ShelfSelect {
+    Command::Shelf(ShelfCommand::ShelfSelect {
         instrument: Some(instrument),
-    }
+    })
 }
 
 fn open(mode: ShelfMode) -> Command {
-    Command::OpenShelf { mode }
+    Command::Shelf(ShelfCommand::OpenShelf { mode })
 }
 
 /// The effects about samples and the ops about instruments and the sample, in their order.
@@ -133,7 +133,7 @@ fn the_sounds_of_the_song_are_read_at_the_start_and_its_seats_made_again_with_th
     assert_eq!(m.view().shelf.loading(), None);
     // Entered: the piano is in no track and no row any more, and is let go of.
     assert_eq!(
-        sound(&command(m, e, Command::ShelfConfirm)),
+        sound(&command(m, e, Command::Shelf(ShelfCommand::ShelfConfirm))),
         [
             Effect::Engine(EngineOp::EndTrial {
                 seat: 0,
@@ -219,7 +219,7 @@ fn a_row_whose_samples_are_not_read_says_so_and_another_row_puts_it_away() {
     // Entered while read: the track has it. Closing the shelf lets go of the row before.
     command(m, e, select(Organ));
     assert_eq!(m.view().shelf.loading(), Some(Organ));
-    let effects = command(m, e, Command::ShelfConfirm);
+    let effects = command(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(
         sound(&effects),
         [Effect::Engine(EngineOp::MoveInstrument {
@@ -233,7 +233,11 @@ fn a_row_whose_samples_are_not_read_says_so_and_another_row_puts_it_away() {
         "the new track's seat"
     );
     assert_eq!(
-        sound(&command(m, e, Command::ToggleBand { band: Band::Shelf })),
+        sound(&command(
+            m,
+            e,
+            Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf })
+        )),
         [Effect::DropSound(B::StudioKit)]
     );
 }
@@ -282,7 +286,7 @@ fn the_tracks_own_instrument_is_made_again_under_a_trial() {
         ]
     );
     assert_eq!(e.sounding(0), Some(Sine));
-    command(m, e, Command::ShelfCancel);
+    command(m, e, Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(e.sounding(0), Some(GrandPiano));
 
     // The track's own instrument as the row, read while it is tried: once each.
@@ -304,7 +308,7 @@ fn the_tracks_own_instrument_is_made_again_under_a_trial() {
 }
 
 fn play_sample(instrument: InstrumentKind) -> Command {
-    Command::PlaySample { instrument }
+    Command::Shelf(ShelfCommand::PlaySample { instrument })
 }
 
 fn sample_op(instrument: B) -> Effect {
@@ -363,11 +367,17 @@ fn a_sample_plays_stops_and_ends_by_itself() {
         Some(StatusMessage::AuditionNewTrack { instrument: Sine })
     );
     assert_eq!(m.view().shelf.sample(), playing(ElectroKit, 2_000_000));
-    command(m, e, Command::ShelfCancel);
+    command(m, e, Command::Shelf(ShelfCommand::ShelfCancel));
 
-    assert_eq!(sound(&command(m, e, Command::StopSample)), [STOP]);
+    assert_eq!(
+        sound(&command(m, e, Command::Shelf(ShelfCommand::StopSample))),
+        [STOP]
+    );
     assert_eq!(m.view().shelf.sample(), None);
-    assert_eq!(sound(&command(m, e, Command::StopSample)), []);
+    assert_eq!(
+        sound(&command(m, e, Command::Shelf(ShelfCommand::StopSample))),
+        []
+    );
 
     // It ends by itself after its two bars and the tail.
     command(m, e, play_sample(Sine));
@@ -384,7 +394,11 @@ fn a_sample_plays_stops_and_ends_by_itself() {
     // Closing the shelf stops it.
     command(m, e, play_sample(Sine));
     assert_eq!(
-        sound(&command(m, e, Command::ToggleBand { band: Band::Shelf })),
+        sound(&command(
+            m,
+            e,
+            Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf })
+        )),
         [STOP]
     );
     assert_eq!(m.view().shelf.sample(), None);
@@ -432,7 +446,7 @@ fn a_sample_waits_for_its_samples_and_nothing_plays_without_an_output() {
         ]
     );
     assert_eq!(
-        sound(&command(m, e, Command::StopSample)),
+        sound(&command(m, e, Command::Shelf(ShelfCommand::StopSample))),
         [Effect::DropSound(B::StudioKit)]
     );
     assert_eq!(
@@ -454,19 +468,21 @@ fn the_scale_lock_does_not_hold_on_a_drum_track() {
     command(
         m,
         e,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 0,
             mode: ScaleMode::Major,
             lock: true,
             highlight: true,
-        },
+        }),
     );
-    let write = |key: u8| Command::AddNote {
-        take: None,
-        start: 0,
-        length: Q / 4,
-        key,
-        velocity: 100,
+    let write = |key: u8| {
+        Command::Notes(NotesCommand::AddNote {
+            take: None,
+            start: 0,
+            length: Q / 4,
+            key,
+            velocity: 100,
+        })
     };
     // The piano: C# is not in C major.
     command(m, e, write(37));
@@ -483,7 +499,7 @@ fn the_scale_lock_does_not_hold_on_a_drum_track() {
     // A drum kit: key 37 is its side stick.
     command(m, e, open(ShelfMode::NewTrack));
     command(m, e, select(ElectroKit));
-    command(m, e, Command::ShelfConfirm);
+    command(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(m.view().song.undo_count, 1);
     command(m, e, write(37));
     assert_eq!(m.view().song.undo_count, 2, "written");
@@ -492,13 +508,13 @@ fn the_scale_lock_does_not_hold_on_a_drum_track() {
     command(
         m,
         e,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take),
             start: Q / 2,
             length: Q / 4,
             key: 39,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, 3);
 }
@@ -533,13 +549,13 @@ fn a_key_on_a_track_whose_samples_are_not_read_says_so_until_they_are() {
     let auditioning = Some(StatusMessage::AuditionNewTrack { instrument: Organ });
     assert_eq!(status(m), auditioning);
     // Entered before they are read: the new track is the one the keys play, silent still.
-    command(m, e, Command::ShelfConfirm);
+    command(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert!(m.wants_loading_key());
     // The keys column of the piano roll counts as a key.
-    let keys = Command::Audition {
+    let keys = Command::Notes(NotesCommand::Audition {
         keys: vec![60],
         velocity: 100,
-    };
+    });
     command(m, e, keys.clone());
     assert_eq!(status(m), loading(Organ));
     // Another track, whose instrument sounds: nothing to say, with a key or without.

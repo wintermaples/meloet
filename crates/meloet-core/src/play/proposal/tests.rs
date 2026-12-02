@@ -8,7 +8,8 @@ use meloet_model::proposal::{PartKey, PartKind, PartOf};
 use meloet_model::{Doc, Gain, Note, StripId, TrackId};
 use meloet_protocol::{
     AiCommand, Command, EffectKind, EffectsCommand, MixLevelState, MixerCommand, ProposalPartKind,
-    ProposalsView, ShelfMode, SongCommand, StepName, StripRef, TransportCommand,
+    ProposalsView, ShelfCommand, ShelfMode, SongCommand, StepName, StripRef, TransportCommand,
+    WorkspaceCommand,
 };
 
 use crate::ai::rule::testing::{add_marker, set_tempo, write_track as write};
@@ -174,10 +175,10 @@ fn rig() -> Rig {
         AiAnswer::Done(_)
     ));
     let mode = ShelfMode::InsertEffect { strip: T1, slot: 0 };
-    r.cmd(Command::OpenShelf { mode });
+    r.cmd(Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(EffectKind::Compressor);
-    r.cmd(Command::ShelfSelectEffect { effect });
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }));
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(r.steps(), 2);
     // Everything of what plays, as a stream that opens is told it.
     let mut effects = Vec::new();
@@ -357,7 +358,7 @@ fn esc_ends_the_hearing_and_keeps_the_proposal() {
         proposal: id,
         parts: vec![0, 1],
     }));
-    r.cmd(Command::Back);
+    r.cmd(Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(r.told, home);
     let view = r.proposals().expect("it still waits");
     assert_eq!(view.heard, None);

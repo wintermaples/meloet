@@ -318,3 +318,90 @@ fn command_json_round_trips() {
         );
     }
 }
+
+/// `Command` is read by the feature whose enum has the intent's `type`, found in the names serde
+/// reads in each feature's enum: those must be every name of the wire, each in one feature only.
+#[test]
+fn every_intent_name_is_in_one_feature() {
+    let features = command::feature_names();
+    for (feature, names) in &features {
+        assert!(!names.is_empty(), "{feature} reads no name");
+    }
+    let mut all: Vec<&str> = features
+        .iter()
+        .flat_map(|(_, names)| names.iter().copied())
+        .collect();
+    let count = all.len();
+    all.sort_unstable();
+    all.dedup();
+    assert_eq!(all.len(), count, "a name is in two features");
+    let mut wire: Vec<&str> = (MEMBERS.lines())
+        .filter(|l| !l.is_empty())
+        .map(intent_name)
+        .collect();
+    wire.sort_unstable();
+    assert_eq!(all, wire);
+}
+
+fn read_text(text: &str) -> Result<Command, String> {
+    serde_json::from_str(text).map_err(|e| e.to_string())
+}
+
+fn read_value(text: &str) -> Result<Command, String> {
+    let value: serde_json::Value = serde_json::from_str(text).unwrap();
+    serde_json::from_value(value).map_err(|e| e.to_string())
+}
+
+/// An intent is found by its `type` wherever the key stands, and one that does not read says
+/// what is wrong: from text (`MELOET_PIPE`) and from a `serde_json::Value` (the screen's `send`,
+/// macros). Text adds where in the line.
+#[test]
+fn an_intent_that_does_not_read_says_why() {
+    let gain = r#"{"type":"setGain","strip":{"kind":"master"},"db":null,"commit":true}"#;
+    let last = r#"{"strip":{"kind":"master"},"db":null,"commit":true,"type":"setGain"}"#;
+    let set_gain = Command::Mixer(MixerCommand::SetGain {
+        strip: StripRef::Master,
+        db: None,
+        commit: true,
+    });
+    for read in [read_text as fn(&str) -> Result<Command, String>, read_value] {
+        assert_eq!(read(gain), Ok(set_gain.clone()));
+        assert_eq!(read(last), Ok(set_gain.clone()));
+
+        let unknown =
+            read(r#"{"type":"setGian","strip":{"kind":"master"},"db":null,"commit":true}"#);
+        let unknown = unknown.unwrap_err();
+        assert!(
+            unknown.starts_with("no intent is named `setGian`"),
+            "{unknown}"
+        );
+
+        let short = read(r#"{"type":"setGain","strip":{"kind":"master"},"db":null}"#);
+        let short = short.unwrap_err();
+        assert!(
+            short.starts_with("`setGain`: ") && short.contains("`commit`"),
+            "{short}"
+        );
+
+        let wrong = read(r#"{"type":"setGain","strip":{"kind":"master"},"db":"-6","commit":true}"#);
+        let wrong = wrong.unwrap_err();
+        assert!(
+            wrong.starts_with("`setGain`: ") && wrong.contains("\"-6\""),
+            "{wrong}"
+        );
+
+        for text in [
+            r#"{"strip":{"kind":"master"}}"#,
+            r#""playStop""#,
+            r#"{"type":true}"#,
+            r#"{"type":7}"#,
+        ] {
+            let none = read(text).unwrap_err();
+            assert!(none.starts_with("not an intent: "), "{text}: {none}");
+        }
+    }
+    assert_eq!(
+        read_value(r#"{"type":"setGian"}"#),
+        Err("no intent is named `setGian`".to_owned())
+    );
+}

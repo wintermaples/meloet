@@ -79,7 +79,7 @@ impl Model {
         }
     }
 
-    /// `Command::RemoveAddedFile`.
+    /// `ShelfCommand::RemoveAddedFile`.
     pub(super) fn remove_added(&mut self, file: AddedFileRef, effects: &mut Vec<Effect>) {
         if !self.has_added(&file) || self.not_now(&file) {
             return;
@@ -92,7 +92,7 @@ impl Model {
         }
     }
 
-    /// `Command::ConfirmRemoveAddedFile`.
+    /// `ShelfCommand::ConfirmRemoveAddedFile`.
     pub(super) fn confirm_remove_added(&mut self, file: AddedFileRef, effects: &mut Vec<Effect>) {
         if self.unadd.asking.as_ref() != Some(&file) || self.not_now(&file) {
             return;
@@ -103,7 +103,7 @@ impl Model {
         }
     }
 
-    /// `Command::CancelRemoveAddedFile`, and the first turn of `Back`. Whether the dialog
+    /// `ShelfCommand::CancelRemoveAddedFile`, and the first turn of `Back`. Whether the dialog
     /// was up.
     pub(super) fn cancel_remove_added(&mut self) -> bool {
         self.unadd.asking.take().is_some()

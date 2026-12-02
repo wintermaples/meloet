@@ -38,7 +38,7 @@ pub struct MaterialsView {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MaterialFolderView {
-    /// What `Command::RemoveMaterialFolder` and `MaterialView::folder` name.
+    /// What `ShelfCommand::RemoveMaterialFolder` and `MaterialView::folder` name.
     pub id: u32,
     /// The folder as shown, the home folder written as "~".
     pub shown_path: String,
@@ -67,7 +67,7 @@ pub struct MaterialView {
     pub tempo_guessed: bool,
     /// The key in its name (「Am」, 「F#」).
     pub key: Option<MaterialKey>,
-    /// The star of the shelf (`Command::ToggleMaterialStar`).
+    /// The star of the shelf (`ShelfCommand::ToggleMaterialStar`).
     pub star: bool,
 }
 
@@ -105,7 +105,7 @@ pub enum MaterialTrial {
     Unreadable,
 }
 
-/// Where `Command::PlaceMaterial` puts the clip: on the vocal track `track` (`None`: a new
+/// Where `ShelfCommand::PlaceMaterial` puts the clip: on the vocal track `track` (`None`: a new
 /// vocal track) from `tick`, as a drop of an audio file does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -120,7 +120,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StatusMessage};
+    use crate::{Command, ShelfCommand, StatusMessage};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -133,42 +133,48 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::AddMaterialFolder,
+            Command::Shelf(ShelfCommand::AddMaterialFolder),
             json!({"type": "addMaterialFolder"}),
         );
         both_ways(
-            Command::RemoveMaterialFolder { folder: 2 },
+            Command::Shelf(ShelfCommand::RemoveMaterialFolder { folder: 2 }),
             json!({"type": "removeMaterialFolder", "folder": 2}),
         );
-        both_ways(Command::RescanMaterials, json!({"type": "rescanMaterials"}));
         both_ways(
-            Command::SelectMaterial { material: Some(7) },
+            Command::Shelf(ShelfCommand::RescanMaterials),
+            json!({"type": "rescanMaterials"}),
+        );
+        both_ways(
+            Command::Shelf(ShelfCommand::SelectMaterial { material: Some(7) }),
             json!({"type": "selectMaterial", "material": 7}),
         );
         both_ways(
-            Command::SelectMaterial { material: None },
+            Command::Shelf(ShelfCommand::SelectMaterial { material: None }),
             json!({"type": "selectMaterial", "material": null}),
         );
-        both_ways(Command::StopMaterial, json!({"type": "stopMaterial"}));
         both_ways(
-            Command::PlaceMaterial {
+            Command::Shelf(ShelfCommand::StopMaterial),
+            json!({"type": "stopMaterial"}),
+        );
+        both_ways(
+            Command::Shelf(ShelfCommand::PlaceMaterial {
                 material: 7,
                 at: Some(MaterialPlace {
                     track: None,
                     tick: 7_680,
                 }),
-            },
+            }),
             json!({"type": "placeMaterial", "material": 7, "at": {"track": null, "tick": 7680}}),
         );
         both_ways(
-            Command::PlaceMaterial {
+            Command::Shelf(ShelfCommand::PlaceMaterial {
                 material: 7,
                 at: None,
-            },
+            }),
             json!({"type": "placeMaterial", "material": 7, "at": null}),
         );
         both_ways(
-            Command::ToggleMaterialStar { material: 3 },
+            Command::Shelf(ShelfCommand::ToggleMaterialStar { material: 3 }),
             json!({"type": "toggleMaterialStar", "material": 3}),
         );
         both_ways(

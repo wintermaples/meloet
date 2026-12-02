@@ -101,17 +101,17 @@ fn the_knobs_of_a_built_in_sound() {
 #[test]
 fn the_spectrum_mono_and_language_switches() {
     both_ways(
-        Command::SetSpectrum { on: false },
+        Command::Workspace(WorkspaceCommand::SetSpectrum { on: false }),
         json!({"type": "setSpectrum", "on": false}),
     );
     both_ways(
-        Command::SetMonoListen { on: true },
+        Command::Workspace(WorkspaceCommand::SetMonoListen { on: true }),
         json!({"type": "setMonoListen", "on": true}),
     );
     both_ways(
-        Command::SetLanguage {
+        Command::Workspace(WorkspaceCommand::SetLanguage {
             language: Language::En,
-        },
+        }),
         json!({"type": "setLanguage", "language": "en"}),
     );
     assert_eq!(to_json(&Language::ALL), json!(["ja", "en"]));
@@ -166,14 +166,17 @@ fn sections() {
 #[test]
 fn keys_made_audio() {
     both_ways(
-        Command::BounceToAudio { clips: vec![4, 9] },
+        Command::Audio(AudioCommand::BounceToAudio { clips: vec![4, 9] }),
         json!({"type": "bounceToAudio", "clips": [4, 9]}),
     );
     both_ways(
-        Command::BounceTrack { track: 7 },
+        Command::Audio(AudioCommand::BounceTrack { track: 7 }),
         json!({"type": "bounceTrack", "track": 7}),
     );
-    both_ways(Command::CancelBounce, json!({"type": "cancelBounce"}));
+    both_ways(
+        Command::Audio(AudioCommand::CancelBounce),
+        json!({"type": "cancelBounce"}),
+    );
     both_ways(
         AudioWorkView {
             jobs: Vec::new(),
@@ -232,19 +235,19 @@ fn comps() {
         },
     ];
     both_ways(
-        Command::SetComp {
+        Command::Audio(AudioCommand::SetComp {
             clip: 9,
             span: TickSpan {
                 start: 7680,
                 end: 23_040,
             },
             pieces: pieces.clone(),
-        },
+        }),
         json!({"type": "setComp", "clip": 9, "span": {"start": 7680, "end": 23040},
                "pieces": [{"from": 0, "take": 31}, {"from": 3840, "take": 33}]}),
     );
     both_ways(
-        Command::ClearComp { clip: 9 },
+        Command::Audio(AudioCommand::ClearComp { clip: 9 }),
         json!({"type": "clearComp", "clip": 9}),
     );
     both_ways(
@@ -267,18 +270,18 @@ fn comps() {
 #[test]
 fn tuning_a_vocal_clip() {
     both_ways(
-        Command::SetClipStretch {
+        Command::Audio(AudioCommand::SetClipStretch {
             clip: 9,
             change: StretchChange::TuneStrength { percent: 60.0 },
-        },
+        }),
         json!({"type": "setClipStretch", "clip": 9,
                "change": {"kind": "tuneStrength", "percent": 60.0}}),
     );
     both_ways(
-        Command::SetClipStretch {
+        Command::Audio(AudioCommand::SetClipStretch {
             clip: 9,
             change: StretchChange::TuneScale,
-        },
+        }),
         json!({"type": "setClipStretch", "clip": 9, "change": {"kind": "tuneScale"}}),
     );
     both_ways(

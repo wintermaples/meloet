@@ -3,8 +3,8 @@ use meloet_midi::Keyboard;
 use meloet_model::record::RecEventKind;
 use meloet_model::{InstrumentRef, Meter, Tempo, Timeline};
 use meloet_protocol::{
-    Command, SelectMode, SongCommand, StatusMessage, TakeNotes, TimelineCommand, TracksCommand,
-    TransportCommand, TransportState,
+    ArrangeCommand, Command, NotesCommand, SelectMode, SongCommand, StatusMessage, TakeNotes,
+    TimelineCommand, TracksCommand, TransportCommand, TransportState,
 };
 
 use super::*;
@@ -959,7 +959,10 @@ fn pipewire_going_away_keeps_what_was_recorded() {
         Some(StatusMessage::RecordingStoppedAudioSystem { take: 1 })
     );
     // The next thing done takes the notice away; the stopped system is said again.
-    cmd(m, Command::SelectClip { clip: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(status(m), Some(StatusMessage::AudioSystemStopped));
 }
 
@@ -1039,7 +1042,7 @@ fn the_piano_roll_section_follows_the_shown_take() {
     assert_eq!(take.origin, None);
     assert!(take.notes.iter().all(|n| n.from.is_none()));
 
-    cmd(m, Command::StepTake { delta: 1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
     let shown = m.view().song.tracks[0].clips[0].take_id;
     assert_ne!(shown, c.take_id);
     assert_eq!(m.view().piano_roll.take, Some(shown));
@@ -1048,18 +1051,18 @@ fn the_piano_roll_section_follows_the_shown_take() {
     let before = m.view();
     cmd(
         m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take: shown,
             notes: vec![0],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     cmd(
         m,
-        Command::SetGrid {
+        Command::Notes(NotesCommand::SetGrid {
             division: 8,
             triplet: true,
-        },
+        }),
     );
     let after = m.view().piano_roll;
     assert_eq!(after.selected_notes, [IndexRange { start: 0, end: 1 }]);
@@ -1085,7 +1088,7 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     assert_eq!((c.take, c.takes), (3, 3));
     assert_eq!(m.view().arrange.selected_clip, Some(c.id));
 
-    let effects = cmd(m, Command::StepTake { delta: 1 });
+    let effects = cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
     assert!(matches!(
         &ops(&effects)[..],
         [EngineOp::Sequence { track: 0, .. }]
@@ -1104,7 +1107,10 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
             takes: 3
         })
     );
-    let last_step = ops(&cmd(m, Command::StepTake { delta: -1 }));
+    let last_step = ops(&cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake { delta: -1 }),
+    ));
     assert_eq!(m.view().song.tracks[0].clips[0].take, 3);
     assert_eq!(m.view().song.note_count, 2);
 
@@ -1121,7 +1127,7 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     assert_eq!(ops(&forth), last_step, "the engine plays the same again");
 
     // Delete: one step, the selection goes; undo brings the clip back, selected again.
-    let effects = cmd(m, Command::DeleteSelected);
+    let effects = cmd(m, Command::Arrange(ArrangeCommand::DeleteSelected));
     assert_eq!(
         ops(&effects),
         [EngineOp::Sequence {
@@ -1138,7 +1144,10 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     assert_eq!(m.view().arrange.selected_clip, Some(c.id));
 
     // Undoing the first recording takes the clip away, and the selection with it.
-    cmd(m, Command::SelectClip { clip: Some(c.id) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(c.id) }),
+    );
     for _ in 0..10 {
         cmd(m, Command::Song(SongCommand::Undo));
     }
@@ -1155,7 +1164,7 @@ fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
         cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
-    cmd(m, Command::StepTake { delta: -1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
     let ids = |m: &Model| {
         let c = &m.play().song().doc.tracks[0].clips[0];
         (
@@ -1168,7 +1177,10 @@ fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
     assert_eq!((shown, c.take, c.takes), (1, 2, 3));
     let before = m.view();
 
-    let effects = cmd(m, Command::DeleteTake { clip: c.id });
+    let effects = cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteTake { clip: c.id }),
+    );
     assert!(matches!(
         &ops(&effects)[..],
         [EngineOp::Sequence { track: 0, .. }]
@@ -1199,11 +1211,26 @@ fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
     assert_eq!(m.view().song.tracks, after_delete.song.tracks);
 
     // The first take: the next one shows. Then one take is left, and nothing happens.
-    cmd(m, Command::DeleteTake { clip: c.id });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteTake { clip: c.id }),
+    );
     assert_eq!(ids(m), (vec![all[2]], 0));
     let one = m.view();
-    assert!(ops(&cmd(m, Command::DeleteTake { clip: c.id })).is_empty());
-    assert!(ops(&cmd(m, Command::DeleteTake { clip: 999 })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteTake { clip: c.id })
+        ))
+        .is_empty()
+    );
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteTake { clip: 999 })
+        ))
+        .is_empty()
+    );
     assert_eq!(m.view().song, one.song);
 }
 
@@ -1222,7 +1249,13 @@ fn deleting_a_take_waits_while_recording_and_counting_in() {
     cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     let before = m.view().song;
-    assert!(ops(&cmd(m, Command::DeleteTake { clip })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteTake { clip })
+        ))
+        .is_empty()
+    );
     assert_eq!(m.view().song, before);
 
     let m = &mut ready();
@@ -1237,7 +1270,13 @@ fn deleting_a_take_waits_while_recording_and_counting_in() {
     cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = m.view().song;
-    assert!(ops(&cmd(m, Command::DeleteTake { clip })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteTake { clip })
+        ))
+        .is_empty()
+    );
     assert_eq!(m.view().song, before);
 }
 
@@ -1249,7 +1288,7 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
         cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
-    cmd(m, Command::StepTake { delta: -1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
     let ids = |m: &Model| {
         let c = &m.play().song().doc.tracks[0].clips[0];
         (
@@ -1262,17 +1301,20 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
     assert_eq!((shown, c.take, c.takes), (1, 2, 3));
     cmd(
         m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take: all[1],
             notes: vec![0],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     let before = m.view();
     assert_eq!(before.arrange.selected_clip, Some(c.id));
     assert_eq!(before.piano_roll.selected_notes.len(), 1);
 
-    cmd(m, Command::DeleteOtherTakes { clip: c.id });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: c.id }),
+    );
     assert_eq!(ids(m), (vec![all[1]], 0), "the shown take is the only one");
     let v = m.view();
     let after = v.song.tracks[0].clips[0].clone();
@@ -1316,8 +1358,20 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
     assert_eq!(m.view().song.tracks, after_delete.song.tracks);
 
     let one = m.view();
-    assert!(ops(&cmd(m, Command::DeleteOtherTakes { clip: c.id })).is_empty());
-    assert!(ops(&cmd(m, Command::DeleteOtherTakes { clip: 999 })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: c.id })
+        ))
+        .is_empty()
+    );
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: 999 })
+        ))
+        .is_empty()
+    );
     assert_eq!(m.view().song, one.song);
 }
 
@@ -1336,7 +1390,13 @@ fn deleting_the_other_takes_waits_while_recording_and_counting_in() {
     cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     let before = m.view().song;
-    assert!(ops(&cmd(m, Command::DeleteOtherTakes { clip })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip })
+        ))
+        .is_empty()
+    );
     assert_eq!(m.view().song, before);
 
     let m = &mut ready();
@@ -1351,7 +1411,13 @@ fn deleting_the_other_takes_waits_while_recording_and_counting_in() {
     cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = m.view().song;
-    assert!(ops(&cmd(m, Command::DeleteOtherTakes { clip })).is_empty());
+    assert!(
+        ops(&cmd(
+            m,
+            Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip })
+        ))
+        .is_empty()
+    );
     assert_eq!(m.view().song, before);
 }
 
@@ -1362,7 +1428,7 @@ fn undo_waits_while_recording() {
     cmd(m, Command::Transport(TransportCommand::Record));
     assert!(ops(&cmd(m, Command::Song(SongCommand::Undo))).is_empty());
     assert_eq!(m.view().song.undo_count, 1);
-    assert!(ops(&cmd(m, Command::DeleteSelected)).is_empty());
+    assert!(ops(&cmd(m, Command::Arrange(ArrangeCommand::DeleteSelected))).is_empty());
 }
 
 #[test]
@@ -1505,7 +1571,10 @@ fn the_status_line_at_rest() {
         m.view().workspace.hint,
         Some(meloet_protocol::Hint::EmptyArrange)
     );
-    cmd(m, Command::SelectClip { clip: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(
         status(m),
         Some(StatusMessage::Summary {
@@ -1538,7 +1607,7 @@ fn the_status_line_at_rest() {
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
     assert_eq!(status(m), None, "a clip is selected and the loop is off");
     assert_eq!(m.view().workspace.hint, None, "a clip came");
-    cmd(m, Command::DeleteSelected);
+    cmd(m, Command::Arrange(ArrangeCommand::DeleteSelected));
     assert_eq!(m.view().workspace.hint, None, "not again for this song");
     cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(status(m), None, "playing");

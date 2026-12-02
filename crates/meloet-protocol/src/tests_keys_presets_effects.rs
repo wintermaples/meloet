@@ -38,7 +38,7 @@ fn the_commands_of_the_keys() {
         json!({"type": "typedKey", "note": 60, "down": true, "tUs": 123_456_789}),
     );
     both_ways(
-        Command::SetNoteGlow { on: false },
+        Command::Workspace(WorkspaceCommand::SetNoteGlow { on: false }),
         json!({"type": "setNoteGlow", "on": false}),
     );
     assert_eq!((TYPED_KEYBOARD_ID, TYPED_KEY_VELOCITY), ("typedKeys", 100));
@@ -51,10 +51,10 @@ fn the_commands_of_the_keys() {
 #[test]
 fn repeating_clips() {
     both_ways(
-        Command::RepeatClips {
+        Command::Arrange(ArrangeCommand::RepeatClips {
             clips: vec![4, 9],
             count: 3,
-        },
+        }),
         json!({"type": "repeatClips", "clips": [4, 9], "count": 3}),
     );
     assert_eq!((REPEAT_COUNT_DEFAULT, REPEAT_COUNT_MAX), (3, 99));

@@ -13,8 +13,9 @@ use meloet_model::{
     timeline as timeline_edit,
 };
 use meloet_protocol::{
-    AutomationCommand, ClipField, Command, EffectsCommand, LaneHome, MixerCommand, PluginState,
-    TimelineCommand, TimelineRef, TracksCommand, TransportCommand,
+    ArrangeCommand, AudioCommand, AutomationCommand, ClipField, Command, EffectsCommand, LaneHome,
+    MixerCommand, NotesCommand, PluginState, TimelineCommand, TimelineRef, TracksCommand,
+    TransportCommand,
 };
 
 use super::automation::model_target;
@@ -222,16 +223,18 @@ impl Play {
             C::Tracks(TracksCommand::AddVocalTrack) => {
                 edit::add_vocal_track(doc, None, self.names).map(drop)
             }
-            C::MoveClips {
+            C::Arrange(ArrangeCommand::MoveClips {
                 clips,
                 ticks,
                 tracks,
                 copy,
-            } => arrange::move_clips(doc, &Self::clip_ids(clips), *ticks, *tracks, *copy).map(drop),
-            C::DuplicateClips { clips } => {
+            }) => {
+                arrange::move_clips(doc, &Self::clip_ids(clips), *ticks, *tracks, *copy).map(drop)
+            }
+            C::Arrange(ArrangeCommand::DuplicateClips { clips }) => {
                 arrange::duplicate_clips(doc, &Self::clip_ids(clips)).map(drop)
             }
-            C::SplitClipAt { clip, tick } => {
+            C::Arrange(ArrangeCommand::SplitClipAt { clip, tick }) => {
                 if doc.clip(ClipId(*clip)).is_none() {
                     return AiRefusal::NoSuchClip(*clip);
                 }
@@ -242,7 +245,7 @@ impl Play {
                     tried => tried.map(drop),
                 }
             }
-            C::JoinClips { clips } => {
+            C::Arrange(ArrangeCommand::JoinClips { clips }) => {
                 if let Some(&gone) = clips.iter().find(|&&c| doc.clip(ClipId(c)).is_none()) {
                     return AiRefusal::NoSuchClip(gone);
                 }
@@ -256,7 +259,7 @@ impl Play {
                     tried => tried.map(drop),
                 }
             }
-            C::SetClipField { clip, field, value } => {
+            C::Audio(AudioCommand::SetClipField { clip, field, value }) => {
                 let id = ClipId(*clip);
                 let Some((_, c)) = doc.clip(id) else {
                     return AiRefusal::NoSuchClip(*clip);
@@ -283,7 +286,7 @@ impl Play {
                     }
                 }
             }
-            C::SetClipStretch { clip, .. } => match doc.clip(ClipId(*clip)) {
+            C::Audio(AudioCommand::SetClipStretch { clip, .. }) => match doc.clip(ClipId(*clip)) {
                 None => return AiRefusal::NoSuchClip(*clip),
                 Some((_, c)) if c.is_keys() => Err(EditError::WrongKind),
                 // A value that is no number, or the value the clip has.
@@ -381,7 +384,7 @@ impl Play {
             }
             C::Transport(TransportCommand::TogglePunch)
             | C::Transport(TransportCommand::SetPunchRange { .. }) => "the punch range was not set",
-            C::FixPitch { clip, take, .. } => {
+            C::Audio(AudioCommand::FixPitch { clip, take, .. }) => {
                 let found = (self.doc().clip(ClipId(*clip)))
                     .and_then(|(_, c)| c.active_audio().map(|t| t.take.clone()));
                 match found {
@@ -393,8 +396,8 @@ impl Play {
                     Some(_) => return AiRefusal::Unchanged,
                 }
             }
-            C::SetPitchMethod { .. } => "only a vocal clip has a pitch method",
-            C::MakeHarmony { .. } => {
+            C::Audio(AudioCommand::SetPitchMethod { .. }) => "only a vocal clip has a pitch method",
+            C::Audio(AudioCommand::MakeHarmony { .. }) => {
                 "no harmony was made: the voice is not found yet (call \
                 get_voice), the clip shows another take, or it is a clip of 「いいとこ取り」"
             }
@@ -447,9 +450,11 @@ impl Play {
                 "the sections must start and end at heads of bars (call get_sections), and the \
                  song must not get longer than meloet can hold"
             }
-            C::ExtractGroove { .. } => "no groove was taken from the clip",
-            C::DeleteGroove { .. } => "there is no such groove; call list_grooves",
-            C::SetGrooveParent { .. } => "there is no such track",
+            C::Notes(NotesCommand::ExtractGroove { .. }) => "no groove was taken from the clip",
+            C::Notes(NotesCommand::DeleteGroove { .. }) => {
+                "there is no such groove; call list_grooves"
+            }
+            C::Notes(NotesCommand::SetGrooveParent { .. }) => "there is no such track",
             _ => "an AI may not send that intent",
         };
         cannot(why)

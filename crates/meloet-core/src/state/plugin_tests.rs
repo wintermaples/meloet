@@ -7,7 +7,9 @@ use meloet_protocol::{PluginFormat, PluginPlaceView, ScanStopReason, ScanView, S
 use super::*;
 use crate::play::tests::{cmd, ready, status};
 use crate::plugins::ScanWhat;
+use meloet_protocol::ArrangeCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn usual() -> Vec<PathBuf> {
     vec!["/p/lv2".into(), "/p/vst3".into()]
@@ -202,7 +204,10 @@ fn the_first_scan_counts_and_says_what_it_put_on_the_shelf() {
             },
         ]
     );
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_ne!(
         status(&m),
         Some(StatusMessage::ScanFinished {
@@ -498,7 +503,7 @@ fn the_dialog_and_the_places_heading() {
     cmd(&mut m, Command::Plugins(PluginsCommand::OpenScanStopped));
     assert!(m.view().plugins.stopped_open);
     assert_eq!(status(&m), Some(StatusMessage::ScanStoppedOpen));
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert!(!m.view().plugins.stopped_open, "Esc closes it");
 
     cmd(&mut m, Command::Plugins(PluginsCommand::TogglePluginPlaces));

@@ -5,8 +5,9 @@ use meloet_model::InstrumentRef;
 use meloet_model::drums::DrumPiece;
 use meloet_plugin::wire::KeyName;
 use meloet_protocol::{
-    Band, ClipView, Command, ShelfMode, SongCommand, StatusMessage, StepName, StepPlace, TakeNotes,
-    TimelineCommand, TracksCommand, TransportCommand, TransportState,
+    ArrangeCommand, Band, ClipView, Command, NotesCommand, ShelfCommand, ShelfMode, SongCommand,
+    StatusMessage, StepName, StepPlace, TakeNotes, TimelineCommand, TracksCommand,
+    TransportCommand, TransportState, WorkspaceCommand,
 };
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument};
@@ -62,11 +63,11 @@ fn kit_song() -> (Model, u32) {
 fn put(m: &mut Model, take: Option<u32>, id: &str, start: u64) -> Vec<Effect> {
     cmd(
         m,
-        Command::AddPattern {
+        Command::Notes(NotesCommand::AddPattern {
             take,
             id: id.into(),
             start,
-        },
+        }),
     )
 }
 
@@ -149,10 +150,10 @@ fn into_the_shown_clip_as_one_step_and_the_play_line_goes_after_it() {
     let m = &mut m;
     cmd(
         m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: kit,
             tick: 0,
-        },
+        }),
     );
     let clip = clips_of(m, kit)[0].clone();
     assert_eq!((clip.start, clip.end), (0, 4 * BAR));
@@ -162,13 +163,13 @@ fn into_the_shown_clip_as_one_step_and_the_play_line_goes_after_it() {
     let there = (BAR + first.at, first.piece.note(), 100, 90);
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: shown(m),
             start: there.0,
             length: there.2,
             key: there.1,
             velocity: there.3,
-        },
+        }),
     );
     let n = steps(m);
     let effects = put(m, shown(m), &p.id, BAR);
@@ -228,25 +229,25 @@ fn the_clip_grows_by_bars_and_nothing_goes_from_where_the_next_clip_is_hit() {
     let m = &mut m;
     cmd(
         m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: kit,
             tick: 0,
-        },
+        }),
     );
     cmd(
         m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: kit,
             tick: 6 * BAR + Q,
-        },
+        }),
     );
     let clips = clips_of(m, kit);
     assert_eq!((clips[0].end, clips[1].start), (4 * BAR, 6 * BAR));
     cmd(
         m,
-        Command::SelectClip {
+        Command::Arrange(ArrangeCommand::SelectClip {
             clip: Some(clips[0].id),
-        },
+        }),
     );
     // Right after the clip: it grows by a bar.
     let one = long(1);
@@ -322,10 +323,10 @@ fn nothing_off_the_drum_rows_while_counting_in_or_for_an_old_take() {
     assert_eq!(steps(m), n);
     cmd(
         m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: kit,
             tick: 0,
-        },
+        }),
     );
     let take = shown(m).unwrap();
     let n = steps(m);
@@ -348,18 +349,21 @@ fn on_an_sf2_kit_the_keys_it_does_not_have_are_left_out_and_counted() {
     let m = &mut m;
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sf2(128, 0)),
-        },
+        }),
     );
-    cmd(m, Command::ShelfConfirm);
-    cmd(m, Command::ToggleBand { band: Band::Shelf });
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+    );
     let view = m.view();
     let kit = view.song.tracks[1].id;
     assert_eq!(view.song.play_target, Some(kit));
@@ -393,10 +397,10 @@ fn on_an_sf2_kit_the_keys_it_does_not_have_are_left_out_and_counted() {
     m.set_now(1_000_000, None);
     let effects = cmd(
         m,
-        Command::PlayPattern {
+        Command::Notes(NotesCommand::PlayPattern {
             id: p.id.clone(),
             track: Some(kit),
-        },
+        }),
     );
     let played = |effects: &[Effect]| {
         ops(effects).into_iter().find_map(|op| match op {
@@ -427,7 +431,10 @@ fn on_a_plugin_only_the_keys_it_names_and_with_none_of_them_nothing() {
         host: FakeHost::default(),
     };
     let (ticket, track, _) = r.surge();
-    cmd(&mut r.m, Command::ToggleBand { band: Band::Shelf });
+    cmd(
+        &mut r.m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf }),
+    );
     let name = |key: u8| KeyName {
         key,
         name: format!("Key {key}"),
@@ -475,10 +482,10 @@ fn on_a_plugin_only_the_keys_it_names_and_with_none_of_them_nothing() {
     // ▶ on a plugin plays the studio kit.
     let effects = cmd(
         &mut r.m,
-        Command::PlayPattern {
+        Command::Notes(NotesCommand::PlayPattern {
             id: p.id.clone(),
             track: Some(track),
-        },
+        }),
     );
     let effects = match ops(&effects)
         .iter()
@@ -517,10 +524,10 @@ fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
     let play = |m: &mut Model, id: &str, track: Option<u32>| {
         cmd(
             m,
-            Command::PlayPattern {
+            Command::Notes(NotesCommand::PlayPattern {
                 id: id.into(),
                 track,
-            },
+            }),
         )
     };
     // The piano is no kit: the studio kit, read first.
@@ -567,7 +574,10 @@ fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
     // With the kit of a drum track; StopSample stops it.
     let (kit, _) = played(&play(m, "shuffle", Some(electro))).unwrap();
     assert_eq!(kit, InstrumentRef::Builtin(B::ElectroKit));
-    assert_eq!(ops(&cmd(m, Command::StopSample)), [EngineOp::StopSample]);
+    assert_eq!(
+        ops(&cmd(m, Command::Shelf(ShelfCommand::StopSample))),
+        [EngineOp::StopSample]
+    );
     assert_eq!(m.view().piano_roll.pattern_sample, None);
     // An old id: nothing.
     assert!(ops(&play(m, "nope", Some(electro))).is_empty());
@@ -576,23 +586,26 @@ fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
     // With the shelf open, a sound's ▶ in place of the pattern: one sample at a time.
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     play(m, "shuffle", Some(electro));
     assert!(m.view().piano_roll.pattern_sample.is_some());
     cmd(
         m,
-        Command::PlaySample {
+        Command::Shelf(ShelfCommand::PlaySample {
             instrument: meloet_protocol::InstrumentKind::ElectroKit,
-        },
+        }),
     );
     assert_eq!(m.view().piano_roll.pattern_sample, None);
     assert!(m.view().shelf.sound_sample.is_some());
     // Closing the shelf stops the sound's sample.
     assert_eq!(
-        ops(&cmd(m, Command::ToggleBand { band: Band::Shelf })),
+        ops(&cmd(
+            m,
+            Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Shelf })
+        )),
         [EngineOp::StopSample]
     );
 }

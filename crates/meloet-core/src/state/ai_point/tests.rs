@@ -1,6 +1,8 @@
 //! Through the rules: what a point keeps, that it is no step, and when it goes.
 
-use meloet_protocol::{AiCommand, AiPointView, Command, SelectMode, SongCommand, StatusMessage};
+use meloet_protocol::{
+    AiCommand, AiPointView, Command, NotesCommand, SelectMode, SongCommand, StatusMessage,
+};
 
 use crate::ai::{AiAnswer, AiAsk};
 use crate::ai_point::AiPointed;
@@ -36,11 +38,11 @@ fn select_notes(m: &mut Model, notes: &[u32]) {
     let take = m.view().piano_roll.take.expect("a take shown");
     cmd(
         m,
-        Command::SelectNotes {
+        Command::Notes(NotesCommand::SelectNotes {
             take,
             notes: notes.to_vec(),
             mode: SelectMode::Replace,
-        },
+        }),
     );
 }
 

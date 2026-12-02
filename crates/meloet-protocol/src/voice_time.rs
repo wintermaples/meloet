@@ -15,7 +15,7 @@ use crate::VoiceState;
 /// milliseconds.
 pub const ALIGN_REACH_MS: u32 = 150;
 
-/// What of the chosen blobs `Command::MoveVoiceBlobs` moves.
+/// What of the chosen blobs `AudioCommand::MoveVoiceBlobs` moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -29,7 +29,7 @@ pub enum BlobPart {
 }
 
 /// `VoiceView::lead`: the track whose voice is the lead for 「主旋律にそろえる」
-/// (`Command::SetVoiceLead`).
+/// (`AudioCommand::SetVoiceLead`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -37,7 +37,7 @@ pub struct VoiceLeadView {
     /// `TrackView::id`.
     pub track: u32,
     /// Of the lead's clips under the shown clip: `ready` when the voice of each is found
-    /// (`Command::AlignVoiceBlobs` works), `unreadable` when one cannot be read or there
+    /// (`AudioCommand::AlignVoiceBlobs` works), `unreadable` when one cannot be read or there
     /// is none.
     pub state: VoiceState,
 }
@@ -47,7 +47,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{AudioCommand, Command, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -60,41 +60,41 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::MoveVoiceBlobs {
+            Command::Audio(AudioCommand::MoveVoiceBlobs {
                 clip: 31,
                 take: 40,
                 blobs: vec![4800, 96_000],
                 part: BlobPart::Whole,
                 anchor: 4800,
                 tick: 9600.5,
-            },
+            }),
             json!({"type": "moveVoiceBlobs", "clip": 31, "take": 40, "blobs": [4800, 96000],
                    "part": "whole", "anchor": 4800, "tick": 9600.5}),
         );
         both_ways(
-            Command::SnapVoiceBlobs {
+            Command::Audio(AudioCommand::SnapVoiceBlobs {
                 clip: 31,
                 take: 40,
                 blobs: vec![4800],
                 grid: 480,
-            },
+            }),
             json!({"type": "snapVoiceBlobs", "clip": 31, "take": 40, "blobs": [4800],
                    "grid": 480}),
         );
         both_ways(
-            Command::AlignVoiceBlobs {
+            Command::Audio(AudioCommand::AlignVoiceBlobs {
                 clip: 31,
                 take: 40,
                 blobs: vec![4800],
-            },
+            }),
             json!({"type": "alignVoiceBlobs", "clip": 31, "take": 40, "blobs": [4800]}),
         );
         both_ways(
-            Command::SetVoiceLead { track: Some(3) },
+            Command::Audio(AudioCommand::SetVoiceLead { track: Some(3) }),
             json!({"type": "setVoiceLead", "track": 3}),
         );
         both_ways(
-            Command::SetVoiceLead { track: None },
+            Command::Audio(AudioCommand::SetVoiceLead { track: None }),
             json!({"type": "setVoiceLead", "track": null}),
         );
         both_ways(BlobPart::Head, json!("head"));

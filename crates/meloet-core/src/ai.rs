@@ -18,8 +18,9 @@ use meloet_model::{
     TickRange, TrackId,
 };
 use meloet_protocol::{
-    AutomationCommand, Command, EffectsCommand, ExportFormat, HistoryRow, LibraryView,
-    MixerCommand, RecordFormat, TimelineCommand, TracksCommand, TransportCommand,
+    ArrangeCommand, AudioCommand, AutomationCommand, Command, EffectsCommand, ExportFormat,
+    HistoryRow, LibraryView, MixerCommand, NotesCommand, RecordFormat, TimelineCommand,
+    TracksCommand, TransportCommand,
 };
 
 pub use crate::exporting::{OutputLevel as AiOutputLevel, PassLevels, capture_longest_s};
@@ -266,12 +267,12 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::Tracks(TracksCommand::RenameTrack { .. })
             | C::Tracks(TracksCommand::MoveTrack { .. })
             | C::Tracks(TracksCommand::AddVocalTrack)
-            | C::MoveClips { copy: false, .. }
-            | C::DuplicateClips { .. }
-            | C::SplitClipAt { .. }
-            | C::JoinClips { .. }
-            | C::SetClipField { .. }
-            | C::SetClipStretch { .. }
+            | C::Arrange(ArrangeCommand::MoveClips { copy: false, .. })
+            | C::Arrange(ArrangeCommand::DuplicateClips { .. })
+            | C::Arrange(ArrangeCommand::SplitClipAt { .. })
+            | C::Arrange(ArrangeCommand::JoinClips { .. })
+            | C::Audio(AudioCommand::SetClipField { .. })
+            | C::Audio(AudioCommand::SetClipStretch { .. })
             | C::Automation(AutomationCommand::AddLane { .. })
             | C::Automation(AutomationCommand::DeleteLane { .. })
             | C::Timeline(TimelineCommand::AddLyric { .. })
@@ -289,9 +290,9 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::Mixer(MixerCommand::SetVoiceStrength { commit: true, .. })
             | C::Transport(TransportCommand::TogglePunch)
             | C::Transport(TransportCommand::SetPunchRange { .. })
-            | C::FixPitch { .. }
-            | C::SetPitchMethod { .. }
-            | C::MakeHarmony { .. }
+            | C::Audio(AudioCommand::FixPitch { .. })
+            | C::Audio(AudioCommand::SetPitchMethod { .. })
+            | C::Audio(AudioCommand::MakeHarmony { .. })
             | C::Timeline(TimelineCommand::AddChord { .. })
             | C::Timeline(TimelineCommand::SetChord { .. })
             | C::Timeline(TimelineCommand::MoveChord { .. })
@@ -311,9 +312,9 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::Timeline(TimelineCommand::InsertSpace { .. })
             | C::Timeline(TimelineCommand::MoveSection { .. })
             | C::Timeline(TimelineCommand::ReorderSections { .. })
-            | C::ExtractGroove { .. }
-            | C::DeleteGroove { .. }
-            | C::SetGrooveParent { .. }
+            | C::Notes(NotesCommand::ExtractGroove { .. })
+            | C::Notes(NotesCommand::DeleteGroove { .. })
+            | C::Notes(NotesCommand::SetGrooveParent { .. })
     )
 }
 
@@ -960,7 +961,7 @@ pub struct AiVoice {
 /// A blob of [`AiVoice`]: `VoiceBlob`, with where it sounds in the song.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AiBlob {
-    /// Frames of the file at its own rate; `from` names the blob in `Command::FixPitch`.
+    /// Frames of the file at its own rate; `from` names the blob in `AudioCommand::FixPitch`.
     pub from: u64,
     pub to: u64,
     /// Ticks of the song where it starts and ends sounding.

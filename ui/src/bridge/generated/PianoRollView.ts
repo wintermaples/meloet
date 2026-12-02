@@ -43,7 +43,7 @@ clipboardNotes: number,
  */
 patterns: Array<PatternView>, 
 /**
- * The pattern the ▶ plays (`Command::PlayPattern`); `None` again when it ends.
+ * The pattern the ▶ plays (`NotesCommand::PlayPattern`); `None` again when it ends.
  */
 patternSample: PatternSampleView | null, 
 /**
@@ -51,11 +51,11 @@ patternSample: PatternSampleView | null,
  */
 voice: VoiceView | null, 
 /**
- * 「1 音ずつ」 is on (`Command::SetStepInput`).
+ * 「1 音ずつ」 is on (`NotesCommand::SetStepInput`).
  */
 stepInput: boolean, 
 /**
- * The take the shown take is compared with (`Command::CompareTake`), and what differs.
+ * The take the shown take is compared with (`NotesCommand::CompareTake`), and what differs.
  */
 compare: TakeCompareView | null, 
 /**
@@ -76,6 +76,6 @@ replay: ReplayView | null,
  */
 pedal: PedalFixView, 
 /**
- * The ear-copy desk (`Command::SetEarCopy`), while it is open.
+ * The ear-copy desk (`NotesCommand::SetEarCopy`), while it is open.
  */
 ear: EarCopyView | null, };

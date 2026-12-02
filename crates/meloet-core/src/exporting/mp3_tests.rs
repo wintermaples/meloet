@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use meloet_protocol::{
     Command, EXPORT_MP3_KBPS, ExportChange, ExportCommand, ExportFormat, ExportRunView,
-    RecordFormat,
+    NotesCommand, RecordFormat,
 };
 
 use super::{ExportAsk, ExportDirs, ExportNews, mp3_rate};
@@ -42,13 +42,13 @@ fn song(rate: u32) -> Model {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    m.handle(Input::Command(Command::AddNote {
+    m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 480,
         key: 60,
         velocity: 100,
-    }));
+    })));
     m
 }
 

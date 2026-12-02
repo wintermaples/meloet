@@ -11,7 +11,7 @@ use super::{Play, indexes};
 use crate::state::Effect;
 
 impl Play {
-    /// `Command::CompareTake`. `true` when what the piano roll shows changed.
+    /// `NotesCommand::CompareTake`. `true` when what the piano roll shows changed.
     pub fn compare_take(&mut self, clip: u32, number: Option<u32>) -> bool {
         let before = self.take_compare;
         self.take_compare = number.and_then(|number| {
@@ -56,7 +56,7 @@ impl Play {
         })
     }
 
-    /// `Command::TakeFromTake`.
+    /// `NotesCommand::TakeFromTake`.
     pub fn take_from_take(
         &mut self,
         take: u32,
@@ -73,7 +73,7 @@ impl Play {
         self.apply_notes(edited, effects);
     }
 
-    /// `Command::MedianTake`.
+    /// `NotesCommand::MedianTake`.
     pub fn median_take(&mut self, take: u32, numbers: &[u32], effects: &mut Vec<Effect>) {
         let Some(clip) = self.aimed(take) else {
             return;

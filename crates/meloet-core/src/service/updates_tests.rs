@@ -5,7 +5,7 @@ use std::net::TcpListener;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
-use meloet_protocol::{Command, StatusMessage};
+use meloet_protocol::{Command, StatusMessage, WorkspaceCommand};
 
 use super::*;
 
@@ -55,7 +55,7 @@ fn the_page_up_looks_and_the_release_page_goes_to_the_shell() {
         state.status.message,
         Some(StatusMessage::NewVersion { ref version }) if version == "99.0.0"
     ));
-    core.send(Command::OpenReleasePage);
+    core.send(Command::Workspace(WorkspaceCommand::OpenReleasePage));
     assert_eq!(
         asked.recv_timeout(Duration::from_secs(2)).unwrap(),
         ShellRequest::OpenUrl {

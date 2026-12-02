@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use meloet_protocol::{
     Command, EXPORT_WAVE_BARS, ExportChange, ExportCheck, ExportCommand, ExportFailure,
     ExportFormat, ExportLoudness, ExportRange, ExportRunView, ExportSolo, ExportTail, ExportView,
-    MixerCommand, RecordFormat, StatusMessage, TickSpan, TrackRef, TracksCommand, TransportCommand,
+    MixerCommand, NotesCommand, RecordFormat, StatusMessage, TickSpan, TrackRef, TracksCommand,
+    TransportCommand,
 };
 
 use super::{ExportAsk, ExportDirs, ExportJob, ExportNews, ExportTarget};
@@ -41,13 +42,13 @@ fn song() -> Model {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    m.handle(Input::Command(Command::AddNote {
+    m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 480,
         key: 60,
         velocity: 100,
-    }));
+    })));
     assert_eq!(m.view().song.tracks[0].clips.len(), 1);
     m
 }

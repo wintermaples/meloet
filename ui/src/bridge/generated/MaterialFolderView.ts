@@ -2,7 +2,7 @@
 
 export type MaterialFolderView = { 
 /**
- * What `Command::RemoveMaterialFolder` and `MaterialView::folder` name.
+ * What `ShelfCommand::RemoveMaterialFolder` and `MaterialView::folder` name.
  */
 id: number, 
 /**

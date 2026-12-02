@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use meloet_model::{Doc, ImportedAudio, NewAudio};
 use meloet_protocol::{
-    ClipField, Command, ExportFailure, SongCommand, StatusMessage, StepName, TimelineCommand,
-    TrackView, TracksCommand, TransportCommand,
+    ArrangeCommand, AudioCommand, ClipField, Command, ExportFailure, SongCommand, StatusMessage,
+    StepName, TimelineCommand, TrackView, TracksCommand, TransportCommand, WorkspaceCommand,
 };
 
 use super::*;
@@ -34,7 +34,10 @@ fn model() -> (Model, u32, [u32; 3]) {
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
     );
-    cmd(&mut m, Command::ImportAudio { track: None });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ImportAudio { track: None }),
+    );
     let names = ["あ.wav", "い.wav", "う.wav"];
     let paths = names.iter().map(|n| PathBuf::from("/in").join(n)).collect();
     let effects = m.handle(Input::AudioPicked(paths));
@@ -66,12 +69,12 @@ fn model() -> (Model, u32, [u32; 3]) {
     let [a, b, c] = clips[..] else {
         panic!("three clips: {clips:?}")
     };
-    let moved = Command::MoveClips {
+    let moved = Command::Arrange(ArrangeCommand::MoveClips {
         clips: vec![c],
         ticks: BAR as i64,
         tracks: 0,
         copy: false,
-    };
+    });
     cmd(&mut m, moved);
     let spans: Vec<(u64, u64)> = vocal(&m).clips.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(spans, [(0, BAR), (BAR, 2 * BAR), (3 * BAR, 4 * BAR)]);
@@ -128,9 +131,9 @@ fn asked(effects: &[Effect]) -> Option<&BounceAsk> {
 fn join(m: &mut Model, clips: &[u32]) -> BounceAsk {
     let effects = cmd(
         m,
-        Command::JoinClips {
+        Command::Arrange(ArrangeCommand::JoinClips {
             clips: clips.to_vec(),
-        },
+        }),
     );
     asked(&effects).expect("a job is asked for").clone()
 }
@@ -202,7 +205,10 @@ fn vocal_clips_are_one_once_the_file_is_written_and_undo_and_redo_go_back_and_fo
     let (mut m, track, [a, b, c]) = model();
     // The file is 32-bit floats, whatever 「録音の形」 is.
     let format = RecordFormat::Bits16;
-    cmd(&mut m, Command::SettingsSetRecordFormat { format });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSetRecordFormat { format }),
+    );
     assert_eq!(m.view().audio.record_format, format);
     let before = steps(&m);
     let was = doc(&m);
@@ -277,7 +283,10 @@ fn vocal_clips_are_one_once_the_file_is_written_and_undo_and_redo_go_back_and_fo
 #[test]
 fn nothing_is_joined_with_one_clip_a_clip_between_keys_among_them_or_while_recording() {
     let (mut m, _, [a, b, c]) = model();
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     let keys = m.view().song.tracks[0].clips[0].id;
     let before = steps(&m);
     for clips in [
@@ -287,7 +296,10 @@ fn nothing_is_joined_with_one_clip_a_clip_between_keys_among_them_or_while_recor
         vec![keys, a],
         vec![a, 9_999],
     ] {
-        let effects = cmd(&mut m, Command::JoinClips { clips });
+        let effects = cmd(
+            &mut m,
+            Command::Arrange(ArrangeCommand::JoinClips { clips }),
+        );
         assert!(asked(&effects).is_none());
         assert!(!joining(&m));
         assert_eq!(status(&m), None);
@@ -296,7 +308,10 @@ fn nothing_is_joined_with_one_clip_a_clip_between_keys_among_them_or_while_recor
 
     cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
-    let effects = cmd(&mut m, Command::JoinClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] }),
+    );
     assert!(asked(&effects).is_none() && !joining(&m));
     let heard = Heard {
         tick: 1_000.0,
@@ -314,30 +329,51 @@ fn nothing_is_joined_with_one_clip_a_clip_between_keys_among_them_or_while_recor
         },
     );
     assert!(!m.play.busy());
-    assert!(asked(&cmd(&mut m, Command::JoinClips { clips: vec![a, b] })).is_some());
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] })
+        ))
+        .is_some()
+    );
 }
 
 #[test]
 fn one_render_of_a_second_engine_at_a_time() {
     let (mut m, _, [a, b, c]) = model();
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     let keys = m.view().song.tracks[0].clips[0].id;
-    let effects = cmd(&mut m, Command::BounceToAudio { clips: vec![keys] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::BounceToAudio { clips: vec![keys] }),
+    );
     assert!(asked(&effects).is_some());
-    let effects = cmd(&mut m, Command::JoinClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] }),
+    );
     assert!(asked(&effects).is_none());
     assert_eq!(status(&m), Some(StatusMessage::BounceBusy));
     assert!(!joining(&m));
-    cmd(&mut m, Command::CancelBounce);
+    cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
 
     join(&mut m, &[b, c]);
-    let effects = cmd(&mut m, Command::JoinClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] }),
+    );
     assert!(asked(&effects).is_none());
     assert_eq!(status(&m), Some(StatusMessage::BounceBusy));
-    let effects = cmd(&mut m, Command::BounceToAudio { clips: vec![keys] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::BounceToAudio { clips: vec![keys] }),
+    );
     assert!(asked(&effects).is_none());
     // 「やめる」 is of 「音にしています…」 only.
-    cmd(&mut m, Command::CancelBounce);
+    cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
     assert!(joining(&m));
 }
 
@@ -352,7 +388,10 @@ fn a_file_that_is_not_found_or_cannot_be_written_leaves_the_clips_as_they_are() 
         serial,
         states: vec![([2; 16], SourceState::Missing)],
     }));
-    let effects = cmd(&mut m, Command::JoinClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::JoinClips { clips: vec![a, b] }),
+    );
     assert!(asked(&effects).is_none());
     assert_eq!(status(&m), Some(StatusMessage::ClipWorkFailed { count: 2 }));
     m.handle(Input::Audio(AudioNews::States {
@@ -394,11 +433,11 @@ fn a_file_that_is_not_found_or_cannot_be_written_leaves_the_clips_as_they_are() 
 fn clips_that_changed_meanwhile_keep_the_song_as_it_is_and_the_file_goes() {
     let (mut m, _, [a, b, c]) = model();
     let job = join(&mut m, &[b, c]).job.id;
-    let quieter = Command::SetClipField {
+    let quieter = Command::Audio(AudioCommand::SetClipField {
         clip: c,
         field: ClipField::GainDb,
         value: -3.0,
-    };
+    });
     cmd(&mut m, quieter);
     let before = steps(&m);
     let was = doc(&m);
@@ -413,12 +452,12 @@ fn clips_that_changed_meanwhile_keep_the_song_as_it_is_and_the_file_goes() {
     let job = join(&mut m, &[a, b]).job.id;
     cmd(
         &mut m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![a],
             mode: meloet_protocol::SelectMode::Replace,
-        },
+        }),
     );
-    cmd(&mut m, Command::DeleteSelected);
+    cmd(&mut m, Command::Arrange(ArrangeCommand::DeleteSelected));
     let effects = written(&mut m, job, "歌 21.wav", 2);
     assert_eq!(dropped(&effects), ["歌 21.wav"]);
     assert_eq!(newest(&m), StepName::DeleteClips);
@@ -457,9 +496,9 @@ fn the_ai_link_joins_no_vocal_clips() {
 
     let (mut m, _, [a, b, _]) = model();
     let before = steps(&m);
-    let effects = m.handle(Input::Ai(AiAsk::Screen(Command::JoinClips {
-        clips: vec![a, b],
-    })));
+    let effects = m.handle(Input::Ai(AiAsk::Screen(Command::Arrange(
+        ArrangeCommand::JoinClips { clips: vec![a, b] },
+    ))));
     assert!(asked(&effects).is_none());
     assert!(!joining(&m));
     let answer = m.take_ai_answer().expect("an answer");

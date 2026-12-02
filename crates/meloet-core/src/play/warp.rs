@@ -104,7 +104,7 @@ pub(super) fn markers_view(take: &AudioTake) -> Vec<WarpMarkerView> {
 }
 
 impl Play {
-    /// `Command::ShowWarp`.
+    /// `AudioCommand::ShowWarp`.
     pub fn show_warp(&mut self, on: bool) {
         self.warp.shown = on;
     }
@@ -146,7 +146,7 @@ impl Play {
     }
 
     /// The tempo the onsets of the shown take of `clip` suggest, when they were looked for
-    /// (`Command::FindSourceTempo`).
+    /// (`AudioCommand::FindSourceTempo`).
     pub(super) fn onsets_tempo(&self, clip: ClipId) -> Option<f64> {
         let (_, c) = self.doc().clip(clip)?;
         self.warp.get(&key_of(&c.active_audio()?.take))?.tempo
@@ -237,7 +237,7 @@ impl Play {
         Some((c, shown, self.warp.get(&key_of(shown))?))
     }
 
-    /// `Command::MoveWarpMarker`.
+    /// `AudioCommand::MoveWarpMarker`.
     pub fn move_warp_marker(
         &mut self,
         clip: u32,
@@ -269,7 +269,7 @@ impl Play {
         }
     }
 
-    /// `Command::SnapOnsets`.
+    /// `AudioCommand::SnapOnsets`.
     pub fn snap_onsets(&mut self, clip: u32, take: u32, grid: u64, effects: &mut Vec<Effect>) {
         if grid == 0 || grid > GRID_MOST {
             return;
@@ -300,7 +300,7 @@ impl Play {
         }
     }
 
-    /// `Command::ClearWarp`.
+    /// `AudioCommand::ClearWarp`.
     pub fn clear_warp(&mut self, clip: u32, take: u32, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;

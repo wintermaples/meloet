@@ -14,8 +14,8 @@ use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, AudioClipState, ClipView, Command, MissingRef, Peaks, SelectMode, SelectedParams,
-    SongAnswer, SongCommand, SongFile, StatusMessage, TracksCommand,
+    AppState, ArrangeCommand, AudioClipState, AudioCommand, ClipView, Command, MissingRef, Peaks,
+    SelectMode, SelectedParams, SongAnswer, SongCommand, SongFile, StatusMessage, TracksCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -124,7 +124,7 @@ fn import(core: &Core, pick: &Pick, files: Vec<PathBuf>, count: usize) -> AppSta
     let before = clips(&core.snapshot().state).len();
 
     pick.lock().unwrap().audio = files;
-    core.send(Command::ImportAudio { track: None });
+    core.send(Command::Audio(AudioCommand::ImportAudio { track: None }));
     state_when(core, "the files are in the song", |s| {
         clips(s).len() == before + count
     })
@@ -301,10 +301,10 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
     );
     let missing = clips(&state)[0].clone();
     let audio = missing.audio.as_ref().unwrap().audio;
-    core.send(Command::SelectClips {
+    core.send(Command::Arrange(ArrangeCommand::SelectClips {
         clips: vec![missing.id],
         mode: SelectMode::Replace,
-    });
+    }));
     let state = state_when(&core, "the panel shows the clip", |s| {
         s.params.selected.is_some()
     });
@@ -319,12 +319,12 @@ fn audio_goes_from_the_work_place_into_the_song_folder_and_comes_back() {
 
     // 「さがす…」 with a file that is not that audio, then with the one that is.
     pick.lock().unwrap().audio = vec![wav.clone()];
-    core.send(Command::FindAudio { audio });
+    core.send(Command::Audio(AudioCommand::FindAudio { audio }));
     state_when(&core, "the wrong file is said", |s| {
         matches!(&s.status.message, Some(StatusMessage::AudioFoundMismatch))
     });
     pick.lock().unwrap().audio = vec![copy_dir.join(AUDIO).join("click.mp3")];
-    core.send(Command::FindAudio { audio });
+    core.send(Command::Audio(AudioCommand::FindAudio { audio }));
     let state = state_when(&core, "the file is found", |s| {
         states(s)
             .iter()
@@ -398,11 +398,11 @@ fn delete_clip_of(core: &Core, file: &str) -> AppState {
     let clip = (clips(&state).into_iter())
         .find(|c| c.audio.as_ref().is_some_and(|a| a.file == file))
         .expect("a clip plays the file");
-    core.send(Command::SelectClips {
+    core.send(Command::Arrange(ArrangeCommand::SelectClips {
         clips: vec![clip.id],
         mode: SelectMode::Replace,
-    });
-    core.send(Command::DeleteSelected);
+    }));
+    core.send(Command::Arrange(ArrangeCommand::DeleteSelected));
     state_when(core, "the clip is deleted", |s| {
         clips(s).len() == before - 1
     })

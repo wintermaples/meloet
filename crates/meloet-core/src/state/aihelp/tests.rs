@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use meloet_model::made::{Made, Thing};
 use meloet_model::{Doc, Note, StripId, TrackId};
 use meloet_protocol::{
-    AiCommand, AiCounts, Command, ExportCommand, MixerCommand, SongCommand, StripRef,
+    AiCommand, AiCounts, ArrangeCommand, Command, ExportCommand, MixerCommand, NotesCommand,
+    SongCommand, StripRef,
 };
 
 use crate::ai::rule::testing::write_track;
@@ -64,28 +65,31 @@ fn asks_of_the_ai_link_and_intents_of_the_screen_on_one_song() {
     );
     assert_eq!(marks(m), [(60, Ai), (64, Ai), (67, Ai)]);
     let clip = doc(m).tracks[0].clips[0].id.0;
-    cmd(m, Command::OpenPianoRoll { track: 1 });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::OpenPianoRoll { track: 1 }),
+    );
 
     // The person moves one note and writes one.
     cmd(
         m,
-        Command::MoveNotes {
+        Command::Notes(NotesCommand::MoveNotes {
             take: take(m),
             notes: vec![1],
             ticks: 0,
             keys: 1,
             copy: false,
-        },
+        }),
     );
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take(m)),
             start: 1440,
             length: 480,
             key: 72,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(marks(m), [(60, Ai), (65, AiEdited), (67, Ai), (72, Person)]);
     assert_eq!(
@@ -122,13 +126,13 @@ fn asks_of_the_ai_link_and_intents_of_the_screen_on_one_song() {
     // What the person does after an ask is the person's again.
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(take(m)),
             start: 3840,
             length: 480,
             key: 50,
             velocity: 100,
-        },
+        }),
     );
     assert!(marks(m).contains(&(50, Person)));
 }
@@ -138,13 +142,13 @@ fn a_batch_of_the_ai_link_is_one_step_of_the_ai_links() {
     let m = &mut Model::new(Settings::default());
     cmd(
         m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: None,
             start: 0,
             length: 480,
             key: 60,
             velocity: 100,
-        },
+        }),
     );
     let in_batch = |ask: AiAsk| AiAsk::InBatch {
         batch: 3,
@@ -179,16 +183,19 @@ fn the_box_shows_the_record_while_it_is_open() {
     assert_eq!((record.tracks.len(), record.tracks[0].notes), (1, notes));
     assert!(record.text.contains("演奏：AI の助けを使いました"));
     // It follows the song.
-    cmd(m, Command::OpenPianoRoll { track: 1 });
     cmd(
         m,
-        Command::MoveNotes {
+        Command::Arrange(ArrangeCommand::OpenPianoRoll { track: 1 }),
+    );
+    cmd(
+        m,
+        Command::Notes(NotesCommand::MoveNotes {
             take: take(m),
             notes: vec![0],
             ticks: 0,
             keys: 2,
             copy: false,
-        },
+        }),
     );
     let record = m.view().ai_help.record.expect("the record");
     assert_eq!((record.notes.ai, record.notes.ai_edited), (1, 1));

@@ -24,11 +24,11 @@ pub const RECENT_SHOWN: usize = 10;
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatesView {
-    /// The switch (`Command::SetCheckUpdates`). A meloet setting, on until the person turns
-    /// it off; while off meloet does not ask the internet.
+    /// The switch (`WorkspaceCommand::SetCheckUpdates`). A meloet setting, on until the person
+    /// turns it off; while off meloet does not ask the internet.
     pub check: bool,
     /// A version newer than this meloet was found ("0.4.0"): 「meloet について」 says so.
-    /// `Command::DismissNewVersion` does not take it away.
+    /// `WorkspaceCommand::DismissNewVersion` does not take it away.
     pub new_version: Option<String>,
 }
 

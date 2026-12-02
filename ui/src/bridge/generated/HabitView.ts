@@ -6,7 +6,7 @@ import type { HabitChartView } from "./HabitChartView";
  */
 export type HabitView = { 
 /**
- * What the next `Command::Quantize` does.
+ * What the next `NotesCommand::Quantize` does.
  */
 keep: boolean, 
 /**

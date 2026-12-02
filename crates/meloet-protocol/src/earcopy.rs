@@ -3,7 +3,7 @@
 //! The part of the song under the loop's range, of the reference or of a vocal track's audio
 //! clips, is heard slower with its pitch kept, with all of its sound or only the low or the
 //! middle part, and the notes found in it are shown in the piano roll at their places in the
-//! song. A press on one writes it as a note (`Command::AddNote`, one step). Listening only:
+//! song. A press on one writes it as a note (`NotesCommand::AddNote`, one step). Listening only:
 //! the desk changes nothing in the song, nothing of it is a step or is saved.
 
 use serde::{Deserialize, Serialize};
@@ -116,7 +116,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Command;
+    use crate::{Command, NotesCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -129,33 +129,33 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetEarCopy { on: true },
+            Command::Notes(NotesCommand::SetEarCopy { on: true }),
             json!({"type": "setEarCopy", "on": true}),
         );
         both_ways(
-            Command::SetEarSource {
+            Command::Notes(NotesCommand::SetEarSource {
                 source: EarSource::Reference,
-            },
+            }),
             json!({"type": "setEarSource", "source": {"kind": "reference"}}),
         );
         both_ways(
-            Command::SetEarSource {
+            Command::Notes(NotesCommand::SetEarSource {
                 source: EarSource::Track { id: 4 },
-            },
+            }),
             json!({"type": "setEarSource", "source": {"kind": "track", "id": 4}}),
         );
         both_ways(
-            Command::SetEarSpeed { percent: 60 },
+            Command::Notes(NotesCommand::SetEarSpeed { percent: 60 }),
             json!({"type": "setEarSpeed", "percent": 60}),
         );
         both_ways(
-            Command::SetEarFocus {
+            Command::Notes(NotesCommand::SetEarFocus {
                 focus: EarFocus::Low,
-            },
+            }),
             json!({"type": "setEarFocus", "focus": "low"}),
         );
         both_ways(
-            Command::PlayEarCopy { on: false },
+            Command::Notes(NotesCommand::PlayEarCopy { on: false }),
             json!({"type": "playEarCopy", "on": false}),
         );
     }

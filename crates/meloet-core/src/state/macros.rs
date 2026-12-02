@@ -3,7 +3,7 @@
 //! as the intents of the screen they were, aimed at what is selected then, and the steps
 //! they make become one (as a batch of the AI link does).
 
-use meloet_protocol::{Command, EffectRef, StatusMessage};
+use meloet_protocol::{Command, EffectRef, NotesCommand, StatusMessage};
 
 use super::{Effect, Model};
 use crate::macros::{Act, Slots, aim, aim_strip};
@@ -64,7 +64,10 @@ impl Model {
                         let panel = self.play.quantize_command();
                         self.command_now(settings.clone(), effects);
                         let notes = target.notes.clone();
-                        self.command_now(Command::Quantize { take, notes }, effects);
+                        self.command_now(
+                            Command::Notes(NotesCommand::Quantize { take, notes }),
+                            effects,
+                        );
                         self.command_now(panel, effects);
                     }
                 }

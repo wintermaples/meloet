@@ -4,8 +4,8 @@
 use meloet_model::Gain;
 use meloet_model::effects::compressor;
 use meloet_protocol::{
-    Band, Command, CompareView, EffectKind, EffectsCommand, InsertRef, ShelfMode, SongAnswer,
-    SongCommand, StripRef, TracksCommand,
+    Band, Command, CompareView, EffectKind, EffectsCommand, InsertRef, ShelfCommand, ShelfMode,
+    SongAnswer, SongCommand, StripRef, TracksCommand, WorkspaceCommand,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -52,15 +52,15 @@ fn at(strip: StripRef, slot: u8) -> InsertRef {
 
 fn add(m: &mut Model, e: &mut FakeEngine, strip: StripRef, slot: u8, effect: EffectKind) {
     let mode = ShelfMode::InsertEffect { strip, slot };
-    go(m, e, Command::OpenShelf { mode });
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     go(
         m,
         e,
-        Command::ShelfSelectEffect {
+        Command::Shelf(ShelfCommand::ShelfSelectEffect {
             effect: Some(effect),
-        },
+        }),
     );
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
 }
 
 fn compare(m: &Model) -> Option<CompareView> {
@@ -436,14 +436,18 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
 fn esc_closes_the_box_in_its_turn() {
     let (m, e) = &mut rig();
     add(m, e, T1, 0, EffectKind::Compressor);
-    go(m, e, Command::ToggleBand { band: Band::Mixer });
+    go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer }),
+    );
     go(
         m,
         e,
         Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 0) }),
     );
     let bands = m.view().workspace.layout.lower.clone();
-    go(m, e, Command::Back);
+    go(m, e, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(compare(m), None);
     assert_eq!(m.view().workspace.layout.lower, bands, "the box first");
 }

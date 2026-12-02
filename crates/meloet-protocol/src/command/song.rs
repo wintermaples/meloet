@@ -71,7 +71,7 @@ pub enum SongCommand {
         ask: u32,
         take_timeline: bool,
     },
-    /// 「やめる」 or Esc on `WorkspaceView::midi_ask` (`Command::Back` too): nothing goes in.
+    /// 「やめる」 or Esc on `WorkspaceView::midi_ask` (`WorkspaceCommand::Back` too): nothing goes in.
     CancelMidiImport,
     /// 「雛形から新しい曲 ▸」: as `NewSong` (asking first about what is unsaved), the new song
     /// being the template's.

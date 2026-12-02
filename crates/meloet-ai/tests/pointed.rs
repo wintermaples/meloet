@@ -5,7 +5,10 @@
 mod common;
 use common::*;
 
-use meloet_protocol::{AiCommand, Command, EffectsCommand, InsertRef, SelectMode, StripRef};
+use meloet_protocol::{
+    AiCommand, ArrangeCommand, Command, EffectsCommand, InsertRef, NotesCommand, SelectMode,
+    StripRef,
+};
 use serde_json::json;
 
 /// Until the core has done what was sent before (the link and the screen go to the same
@@ -40,12 +43,14 @@ fn the_ai_reads_what_the_person_pointed_at_and_nothing_is_a_step() {
     let steps_before = steps(&r);
 
     // The person: the clip, two of its notes, the compressor's second row.
-    r.core.send(Command::SelectClip { clip: Some(clip) });
-    r.core.send(Command::SelectNotes {
+    r.core.send(Command::Arrange(ArrangeCommand::SelectClip {
+        clip: Some(clip),
+    }));
+    r.core.send(Command::Notes(NotesCommand::SelectNotes {
         take,
         notes: vec![1, 2],
         mode: SelectMode::Replace,
-    });
+    }));
     let track = r.core.ai_song().unwrap().song.doc.tracks[0].id.0;
     r.core.send(Command::Effects(EffectsCommand::SelectInsert {
         insert: Some(InsertRef {

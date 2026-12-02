@@ -3,8 +3,8 @@ use meloet_model::edit::{NewTake, add_recording, add_track};
 use meloet_model::notes::song_notes;
 use meloet_model::{ClipId, FileClock, InstrumentRef, Language, NewAudio, Note, TempoMap, TrackId};
 use meloet_protocol::{
-    Command, GrooveChoice, GrooveRefused, SongCommand, StatusMessage, StepName, StepWhat,
-    TracksCommand, TransportCommand, TransportState,
+    ArrangeCommand, Command, GrooveChoice, GrooveRefused, NotesCommand, SongCommand, StatusMessage,
+    StepName, StepWhat, TracksCommand, TransportCommand, TransportState,
 };
 
 use super::super::tests::{cmd, ready};
@@ -136,10 +136,10 @@ fn found(frames: Vec<u64>) -> OnsetsDone {
 fn choose(m: &mut Model, choice: GrooveChoice) {
     cmd(
         m,
-        Command::SetGroove {
+        Command::Notes(NotesCommand::SetGroove {
             choice,
             velocity: false,
-        },
+        }),
     );
 }
 
@@ -166,10 +166,10 @@ fn the_panel_lists_the_grooves_and_takes_only_a_choice_that_names_one() {
     };
     cmd(
         &mut m,
-        Command::SetGroove {
+        Command::Notes(NotesCommand::SetGroove {
             choice: swing.clone(),
             velocity: true,
-        },
+        }),
     );
     let g = m.view().piano_roll.grooves;
     assert_eq!((g.choice.clone(), g.velocity), (swing.clone(), true));
@@ -188,13 +188,13 @@ fn the_panel_lists_the_grooves_and_takes_only_a_choice_that_names_one() {
     let take = shown_take(&m);
     cmd(
         &mut m,
-        Command::SetQuantize {
+        Command::Notes(NotesCommand::SetQuantize {
             division: 16,
             triplet: false,
             strength: 100,
             swing: 0,
             align: meloet_protocol::QuantizeAlign::Start,
-        },
+        }),
     );
     assert_eq!(
         m.view().piano_roll.grooves.choice,
@@ -203,10 +203,10 @@ fn the_panel_lists_the_grooves_and_takes_only_a_choice_that_names_one() {
     );
     cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     assert!(matches!(
@@ -226,7 +226,10 @@ fn a_groove_taken_out_of_a_keys_clip_is_one_step_and_the_chosen_one() {
         bass_clip,
         ..
     } = song();
-    cmd(&mut m, Command::ExtractGroove { clip: drum_clip.0 });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: drum_clip.0 }),
+    );
     assert_eq!(steps(&m), 1);
     let g = m.view().piano_roll.grooves;
     let name = m.play().song().doc.clip(drum_clip).unwrap().1.name.clone();
@@ -246,16 +249,19 @@ fn a_groove_taken_out_of_a_keys_clip_is_one_step_and_the_chosen_one() {
     let take = shown_take(&m);
     cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     );
     assert_eq!(starts(&m, bass_clip), [70, 2 * Q]);
     assert_eq!(steps(&m), 2);
 
     // Again from the same clip: another groove, with a number.
-    cmd(&mut m, Command::ExtractGroove { clip: drum_clip.0 });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: drum_clip.0 }),
+    );
     let g = m.view().piano_roll.grooves;
     assert_eq!(g.stored[1].name, format!("{name} 2"));
     assert_eq!(g.choice, GrooveChoice::Stored { id: g.stored[1].id });
@@ -266,9 +272,12 @@ fn a_groove_taken_out_of_a_keys_clip_is_one_step_and_the_chosen_one() {
     assert_eq!(g.choice, GrooveChoice::Grid);
 
     // Deleting is a step; an id that names none does nothing.
-    cmd(&mut m, Command::DeleteGroove { id: 9_999 });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::DeleteGroove { id: 9_999 }),
+    );
     assert_eq!(steps(&m), 2);
-    cmd(&mut m, Command::DeleteGroove { id });
+    cmd(&mut m, Command::Notes(NotesCommand::DeleteGroove { id }));
     assert_eq!(steps(&m), 3);
     assert!(m.view().piano_roll.grooves.stored.is_empty());
     let row = m.history_rows(3, 3).pop().unwrap();
@@ -281,18 +290,24 @@ fn a_groove_taken_out_of_a_keys_clip_is_one_step_and_the_chosen_one() {
 #[test]
 fn a_clip_with_nothing_in_it_and_a_clip_that_is_none() {
     let Made { mut m, bass, .. } = song();
-    cmd(&mut m, Command::ExtractGroove { clip: 9_999 });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: 9_999 }),
+    );
     assert_eq!(status(&m), None);
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: bass.0,
             tick: 4 * BAR,
-        },
+        }),
     );
     let empty = m.view().song.tracks[1].clips.last().unwrap().id;
     let before = steps(&m);
-    cmd(&mut m, Command::ExtractGroove { clip: empty });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: empty }),
+    );
     assert_eq!(steps(&m), before);
     assert_eq!(
         status(&m),
@@ -313,9 +328,9 @@ fn the_parent_is_a_step_and_the_bass_follows_it() {
     } = song();
     cmd(
         &mut m,
-        Command::SetGrooveParent {
+        Command::Notes(NotesCommand::SetGrooveParent {
             track: Some(drums.0),
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     assert_eq!(m.view().piano_roll.grooves.parent, Some(drums.0));
@@ -325,11 +340,14 @@ fn the_parent_is_a_step_and_the_bass_follows_it() {
     // The same again, and a track that is none: nothing.
     cmd(
         &mut m,
-        Command::SetGrooveParent {
+        Command::Notes(NotesCommand::SetGrooveParent {
             track: Some(drums.0),
-        },
+        }),
     );
-    cmd(&mut m, Command::SetGrooveParent { track: Some(9_999) });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetGrooveParent { track: Some(9_999) }),
+    );
     assert_eq!(steps(&m), 1);
 
     choose(&mut m, GrooveChoice::Parent);
@@ -337,10 +355,10 @@ fn the_parent_is_a_step_and_the_bass_follows_it() {
     let take = shown_take(&m);
     let effects = cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     );
     assert!(
         asks(&effects).is_empty(),
@@ -356,12 +374,15 @@ fn the_parent_is_a_step_and_the_bass_follows_it() {
     // Another track takes the mark; the mark taken off names the track that lost it.
     cmd(
         &mut m,
-        Command::SetGrooveParent {
+        Command::Notes(NotesCommand::SetGrooveParent {
             track: Some(bass.0),
-        },
+        }),
     );
     assert_eq!(m.view().piano_roll.grooves.parent, Some(bass.0));
-    cmd(&mut m, Command::SetGrooveParent { track: None });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetGrooveParent { track: None }),
+    );
     let g = m.view().piano_roll.grooves;
     assert_eq!((g.parent, g.choice), (None, GrooveChoice::Grid));
     let row = m.history_rows(4, 4).pop().unwrap();
@@ -383,7 +404,10 @@ fn a_groove_of_audio_waits_for_the_onsets() {
     let Made {
         mut m, loop_clip, ..
     } = song();
-    let effects = cmd(&mut m, Command::ExtractGroove { clip: loop_clip.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: loop_clip.0 }),
+    );
     let asked = asks(&effects);
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].key.uid, [5; 16]);
@@ -419,7 +443,10 @@ fn a_groove_of_audio_waits_for_the_onsets() {
     ));
 
     // Once more: the onsets are here, so it is done at once.
-    let effects = cmd(&mut m, Command::ExtractGroove { clip: loop_clip.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: loop_clip.0 }),
+    );
     assert!(asks(&effects).is_empty());
     assert_eq!(steps(&m), 2);
 }
@@ -429,7 +456,11 @@ fn audio_with_no_sound_or_that_does_not_read() {
     let Made {
         mut m, loop_clip, ..
     } = song();
-    let key = asks(&cmd(&mut m, Command::ExtractGroove { clip: loop_clip.0 }))[0].key;
+    let key = asks(&cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: loop_clip.0 }),
+    ))[0]
+        .key;
     m.handle(Input::OnsetsListened {
         key,
         done: OnsetsDone::Unreadable,
@@ -438,14 +469,21 @@ fn audio_with_no_sound_or_that_does_not_read() {
     assert_eq!(status(&m), refused(GrooveRefused::Unreadable));
     assert_eq!(steps(&m), 0);
     // Not asked for again, and said again.
-    let effects = cmd(&mut m, Command::ExtractGroove { clip: loop_clip.0 });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: loop_clip.0 }),
+    );
     assert!(asks(&effects).is_empty());
     assert_eq!(status(&m), refused(GrooveRefused::Unreadable));
 
     let Made {
         mut m, loop_clip, ..
     } = song();
-    let key = asks(&cmd(&mut m, Command::ExtractGroove { clip: loop_clip.0 }))[0].key;
+    let key = asks(&cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: loop_clip.0 }),
+    ))[0]
+        .key;
     m.handle(Input::OnsetsListened {
         key,
         done: found(Vec::new()),
@@ -459,7 +497,11 @@ fn a_job_given_up_is_asked_for_again_and_one_whose_take_is_gone_is_dropped() {
     let Made {
         mut m, loop_clip, ..
     } = song();
-    let key = asks(&cmd(&mut m, Command::ExtractGroove { clip: loop_clip.0 }))[0].key;
+    let key = asks(&cmd(
+        &mut m,
+        Command::Notes(NotesCommand::ExtractGroove { clip: loop_clip.0 }),
+    ))[0]
+        .key;
     // The listening was given up (something else was asked for): asked again.
     let effects = m.handle(Input::OnsetsListened {
         key,
@@ -469,11 +511,11 @@ fn a_job_given_up_is_asked_for_again_and_one_whose_take_is_gone_is_dropped() {
     // The clip is deleted meanwhile: the answer does nothing.
     cmd(
         &mut m,
-        Command::SelectClip {
+        Command::Arrange(ArrangeCommand::SelectClip {
             clip: Some(loop_clip.0),
-        },
+        }),
     );
-    cmd(&mut m, Command::DeleteSelected);
+    cmd(&mut m, Command::Arrange(ArrangeCommand::DeleteSelected));
     let before = steps(&m);
     m.handle(Input::OnsetsListened {
         key,
@@ -498,18 +540,18 @@ fn notes_follow_a_parent_of_audio_once_it_is_heard() {
     } = song();
     cmd(
         &mut m,
-        Command::SetGrooveParent {
+        Command::Notes(NotesCommand::SetGrooveParent {
             track: Some(guitar.0),
-        },
+        }),
     );
     choose(&mut m, GrooveChoice::Parent);
     let take = shown_take(&m);
     let effects = cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![0],
-        },
+        }),
     );
     let asked = asks(&effects);
     assert_eq!(asked.len(), 1);
@@ -539,10 +581,10 @@ fn notes_follow_a_parent_of_audio_once_it_is_heard() {
     let take = shown_take(&m);
     let effects = cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     );
     assert!(asks(&effects).is_empty());
     assert_eq!(starts(&m, bass_clip), [55, 2 * Q - 200]);
@@ -560,28 +602,28 @@ fn a_quantize_that_waits_is_for_the_take_it_named() {
     } = song();
     cmd(
         &mut m,
-        Command::SetGrooveParent {
+        Command::Notes(NotesCommand::SetGrooveParent {
             track: Some(guitar.0),
-        },
+        }),
     );
     choose(&mut m, GrooveChoice::Parent);
     let take = shown_take(&m);
     let key = asks(&cmd(
         &mut m,
-        Command::Quantize {
+        Command::Notes(NotesCommand::Quantize {
             take,
             notes: vec![],
-        },
+        }),
     ))[0]
         .key;
     // The take is edited before the answer: the old id does nothing.
     cmd(
         &mut m,
-        Command::ChangeVelocity {
+        Command::Notes(NotesCommand::ChangeVelocity {
             take,
             notes: vec![0],
             delta: 3,
-        },
+        }),
     );
     assert_ne!(shown_take(&m), take);
     let before = steps(&m);
@@ -610,12 +652,15 @@ fn nothing_while_recording() {
     );
     cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
-    cmd(&mut m, Command::ExtractGroove { clip: drum_clip.0 });
     cmd(
         &mut m,
-        Command::SetGrooveParent {
+        Command::Notes(NotesCommand::ExtractGroove { clip: drum_clip.0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetGrooveParent {
             track: Some(drums.0),
-        },
+        }),
     );
     let g = m.view().piano_roll.grooves;
     assert!(g.stored.is_empty() && g.parent.is_none());

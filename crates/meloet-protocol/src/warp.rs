@@ -9,7 +9,7 @@
 //! as `meloet_model::WarpMap`).
 //!
 //! The markers are the song's (`AudioClipView::warp`). The onsets are found in the audio
-//! when 「ワープ」 is on (`Command::ShowWarp`) and come with the panel 「選んだクリップ」
+//! when 「ワープ」 is on (`AudioCommand::ShowWarp`) and come with the panel 「選んだクリップ」
 //! (`SelectedClip::warp`).
 
 use serde::{Deserialize, Serialize};
@@ -44,17 +44,17 @@ pub enum OnsetsState {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WarpView {
-    /// The shown take (`ClipView::take_id`): what `Command::MoveWarpMarker`,
-    /// `Command::SnapOnsets` and `Command::ClearWarp` take.
+    /// The shown take (`ClipView::take_id`): what `AudioCommand::MoveWarpMarker`,
+    /// `AudioCommand::SnapOnsets` and `AudioCommand::ClearWarp` take.
     pub take: u32,
     pub state: OnsetsState,
     /// The onsets of the take's audio, in frames of the file at its own rate, in order;
-    /// none until `state` is `ready`. `Command::MoveWarpMarker` names an onset by its frame.
+    /// none until `state` is `ready`. `AudioCommand::MoveWarpMarker` names an onset by its frame.
     pub onsets: Vec<u64>,
     /// 「テンポの見立て 92.40」: the tempo the spacing of the onsets suggests, in hundredths
     /// of a quarter note a minute, of "twice as fast" and "half as fast" the one nearer the
     /// song's tempo. `None` while the onsets are not there and where they keep no beat.
-    /// 「さがす」 (`Command::FindSourceTempo`) takes it.
+    /// 「さがす」 (`AudioCommand::FindSourceTempo`) takes it.
     pub tempo_guess_centi: Option<u32>,
 }
 
@@ -63,7 +63,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{AudioCommand, Command, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -141,29 +141,29 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::ShowWarp { on: true },
+            Command::Audio(AudioCommand::ShowWarp { on: true }),
             json!({"type": "showWarp", "on": true}),
         );
         both_ways(
-            Command::MoveWarpMarker {
+            Command::Audio(AudioCommand::MoveWarpMarker {
                 clip: 31,
                 take: 40,
                 onset: 48_000,
                 tick: 9600.5,
-            },
+            }),
             json!({"type": "moveWarpMarker", "clip": 31, "take": 40, "onset": 48000,
                    "tick": 9600.5}),
         );
         both_ways(
-            Command::SnapOnsets {
+            Command::Audio(AudioCommand::SnapOnsets {
                 clip: 31,
                 take: 40,
                 grid: 960,
-            },
+            }),
             json!({"type": "snapOnsets", "clip": 31, "take": 40, "grid": 960}),
         );
         both_ways(
-            Command::ClearWarp { clip: 31, take: 40 },
+            Command::Audio(AudioCommand::ClearWarp { clip: 31, take: 40 }),
             json!({"type": "clearWarp", "clip": 31, "take": 40}),
         );
     }

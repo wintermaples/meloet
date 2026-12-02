@@ -19,7 +19,7 @@ where
 #[test]
 fn the_new_commands() {
     both_ways(
-        Command::OpenPianoRoll { track: 3 },
+        Command::Arrange(ArrangeCommand::OpenPianoRoll { track: 3 }),
         json!({"type": "openPianoRoll", "track": 3}),
     );
     both_ways(

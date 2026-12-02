@@ -1,6 +1,6 @@
 //! SFZ files (「SFZ の音色を読む」; docs/architecture.md 27-25).
 //!
-//! An SFZ file is text with the sample files beside it. 「SFZ を足す…」 (`Command::AddSfz`)
+//! An SFZ file is text with the sample files beside it. 「SFZ を足す…」 (`ShelfCommand::AddSfz`)
 //! copies the file and the samples it names into meloet, as an SF2 file is copied, and the
 //! shelf lists it under 「あとから入れたもの」 (`LibraryView::sfz`). A track plays it as
 //! `SoundView::Sfz`; a song names it by its file name. What the file says and this meloet does
@@ -63,8 +63,8 @@ mod tests {
 
     use super::*;
     use crate::{
-        Command, FileDropView, LibraryView, MissingRef, MissingView, SoundName, SoundRef,
-        SoundView, StandIn, StatusMessage,
+        Command, FileDropView, LibraryView, MissingRef, MissingView, ShelfCommand, SoundName,
+        SoundRef, SoundView, StandIn, StatusMessage,
     };
 
     fn both_ways<T>(v: T, json: serde_json::Value)
@@ -142,7 +142,10 @@ mod tests {
 
     #[test]
     fn the_commands_and_the_messages() {
-        both_ways(Command::AddSfz, json!({"type": "addSfz"}));
+        both_ways(
+            Command::Shelf(ShelfCommand::AddSfz),
+            json!({"type": "addSfz"}),
+        );
         both_ways(
             StatusMessage::SfzAdded {
                 file: "Kit.sfz".into(),

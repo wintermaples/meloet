@@ -38,8 +38,6 @@ pub enum TransportCommand {
     /// of the loop, instead of making new takes; vocal tracks record takes all the same. A
     /// meloet setting (settings.json), not part of the song, and not a step.
     SetOverdub { on: bool },
-    // Protocol 31. Each of them that changes the song is one step, and does nothing while
-    // counting in or recording.
     /// The small window of 「メトロノーム ▾」: the values given change, the others stay.
     /// `volume_db` is put into `CLICK_VOLUME_MIN_DB..=CLICK_VOLUME_MAX_DB`. With
     /// `commit: false` (a drag of the volume, at most one a frame) only the click heard
@@ -51,8 +49,6 @@ pub enum TransportCommand {
         when: Option<ClickWhen>,
         commit: bool,
     },
-    // Protocol 32. As for protocol 31: each of them that changes the song is
-    // one step, and does nothing while counting in or recording.
     /// 「さっきのを残す」, Shift R and 「再生 ▸ さっきの演奏を残す」: what was played on the
     /// keys target track while not recording (`TransportView::can_keep_played`) becomes a
     /// clip there, put in as a recording is (with 「重ねる」 as an overdub), and selected; the

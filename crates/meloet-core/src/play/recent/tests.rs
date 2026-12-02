@@ -1,7 +1,7 @@
 use meloet_model::record::RecEventKind;
 use meloet_protocol::{
-    ClipView, Command, SongCommand, StatusMessage, StepName, StepWhat, TakeNotes, TimelineCommand,
-    TracksCommand, TransportCommand, TransportState,
+    ArrangeCommand, ClipView, Command, ShelfCommand, SongCommand, StatusMessage, StepName,
+    StepWhat, TakeNotes, TimelineCommand, TracksCommand, TransportCommand, TransportState,
 };
 
 use super::super::RecordReport;
@@ -403,7 +403,10 @@ fn each_time_round_the_loop_is_a_take_and_all_of_them_one_step() {
         last_row(&m),
         (StepName::KeepPlayed, StepWhat::Take { number: 2 })
     );
-    cmd(&mut m, Command::StepTake { delta: -1 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::StepTake { delta: -1 }),
+    );
     let first = clips(&m)[0].clone();
     assert_eq!(
         notes(&m, &first),
@@ -575,10 +578,10 @@ fn a_clip_made_on_another_track_takes_the_keys_there_and_forgets_the_phrase() {
     assert!(can_keep(&m));
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: copy,
             tick: 4 * BAR,
-        },
+        }),
     );
     assert_eq!(m.view().song.play_target, Some(copy));
     assert!(!can_keep(&m));
@@ -743,9 +746,12 @@ fn keys_played_while_the_shelf_auditions_are_not_kept() {
     // Down before the audition, let go during it.
     played(&mut m, &[still(0, 10 * S, on(60))]);
     let mode = ShelfMode::NewTrack;
-    cmd(&mut m, Command::OpenShelf { mode });
+    cmd(&mut m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let instrument = Some(InstrumentKind::SynthBass);
-    cmd(&mut m, Command::ShelfSelect { instrument });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelect { instrument }),
+    );
     assert!(m.play().auditioning());
     played(
         &mut m,
@@ -755,7 +761,7 @@ fn keys_played_while_the_shelf_auditions_are_not_kept() {
             still(0, 10 * S + 750_000, off(64)),
         ],
     );
-    cmd(&mut m, Command::ShelfCancel);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfCancel));
     assert!(!m.play().auditioning());
     // The phrase from before the audition is there to keep, without the key of the audition.
     assert!(can_keep(&m));

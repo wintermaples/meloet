@@ -5,7 +5,10 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, FileClock, TakeId, TrackColor, TrackId,
     TrackKind, WarpMarker,
 };
-use meloet_protocol::{BlobPart, Command, SongCommand, StepName, VoiceLeadView, VoiceState};
+use meloet_protocol::{
+    ArrangeCommand, AudioCommand, BlobPart, Command, SongCommand, StepName, VoiceLeadView,
+    VoiceState,
+};
 use meloet_stretch::PitchTrack;
 
 use super::super::tests::{cmd, ready};
@@ -134,7 +137,10 @@ fn asks(effects: &[Effect]) -> Vec<VoiceAsk> {
 /// The song with the double's clip in the piano roll and its voice found.
 fn shown() -> Model {
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let done = VoiceDone::Found(voice());
     m.handle(Input::VoiceListened { key: KEY, done });
     m
@@ -173,14 +179,14 @@ fn tick_of(m: &Model, frame: u64) -> f64 {
 fn drag(m: &mut Model, take: u32, blobs: &[u64], part: BlobPart, anchor: u64, tick: f64) {
     cmd(
         m,
-        Command::MoveVoiceBlobs {
+        Command::Audio(AudioCommand::MoveVoiceBlobs {
             clip: CLIP,
             take,
             blobs: blobs.to_vec(),
             part,
             anchor,
             tick,
-        },
+        }),
     );
 }
 
@@ -262,7 +268,10 @@ fn what_is_no_drag() {
     assert_eq!((steps(&m), take(&m)), (0, TAKE));
     // A voice that is not found yet.
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     drag(&mut m, TAKE, &[A], BlobPart::Whole, A, to);
     assert_eq!(steps(&m), 0);
 }
@@ -275,12 +284,12 @@ fn the_heads_of_the_chosen_blobs_go_to_the_beat_in_one_step() {
     assert_eq!(tick_of(&m, 7500), (Q / 4) as f64);
     cmd(
         &mut m,
-        Command::SnapVoiceBlobs {
+        Command::Audio(AudioCommand::SnapVoiceBlobs {
             clip: CLIP,
             take: TAKE,
             blobs: vec![A, B],
             grid: Q / 4,
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     assert_eq!(last_step(&m), StepName::SnapVoice);
@@ -290,24 +299,24 @@ fn the_heads_of_the_chosen_blobs_go_to_the_beat_in_one_step() {
     let now = take(&m);
     cmd(
         &mut m,
-        Command::SnapVoiceBlobs {
+        Command::Audio(AudioCommand::SnapVoiceBlobs {
             clip: CLIP,
             take: now,
             blobs: vec![A, B],
             grid: Q / 4,
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     // No grid, and one that is too wide.
     for grid in [0, 17 * Q] {
         cmd(
             &mut m,
-            Command::SnapVoiceBlobs {
+            Command::Audio(AudioCommand::SnapVoiceBlobs {
                 clip: CLIP,
                 take: now,
                 blobs: vec![A],
                 grid,
-            },
+            }),
         );
     }
     assert_eq!(steps(&m), 1);
@@ -316,20 +325,26 @@ fn the_heads_of_the_chosen_blobs_go_to_the_beat_in_one_step() {
 #[test]
 fn the_lead_is_a_vocal_track_and_its_voice_is_asked_for_after_the_shown_one() {
     let mut m = song();
-    let effects = cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     assert_eq!(asks(&effects).len(), 1);
     assert_eq!(lead(&m), None);
     // A keys track is no lead.
     let keys = m.view().song.tracks[0].id;
-    cmd(&mut m, Command::SetVoiceLead { track: Some(keys) });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetVoiceLead { track: Some(keys) }),
+    );
     assert_eq!(lead(&m), None);
 
     // The shown clip's own voice is still being looked for: the lead waits.
     let effects = cmd(
         &mut m,
-        Command::SetVoiceLead {
+        Command::Audio(AudioCommand::SetVoiceLead {
             track: Some(LEAD_TRACK),
-        },
+        }),
     );
     assert_eq!(asks(&effects), []);
     let listening = VoiceLeadView {
@@ -356,9 +371,15 @@ fn the_lead_is_a_vocal_track_and_its_voice_is_asked_for_after_the_shown_one() {
     assert_eq!(m.view().piano_roll.voice.unwrap().state, VoiceState::Ready);
 
     // The clip's own track is no lead for it; none takes it away.
-    cmd(&mut m, Command::SetVoiceLead { track: Some(3) });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetVoiceLead { track: Some(3) }),
+    );
     assert_eq!(lead(&m), None);
-    cmd(&mut m, Command::SetVoiceLead { track: None });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetVoiceLead { track: None }),
+    );
     assert_eq!(lead(&m), None);
 }
 
@@ -367,9 +388,9 @@ fn a_lead_whose_audio_does_not_read_is_unreadable() {
     let mut m = shown();
     let effects = cmd(
         &mut m,
-        Command::SetVoiceLead {
+        Command::Audio(AudioCommand::SetVoiceLead {
             track: Some(LEAD_TRACK),
-        },
+        }),
     );
     assert_eq!(asks(&effects).len(), 1);
     let done = VoiceDone::Unreadable;
@@ -381,11 +402,11 @@ fn a_lead_whose_audio_does_not_read_is_unreadable() {
     assert_eq!(lead(&m).unwrap().state, VoiceState::Unreadable);
     cmd(
         &mut m,
-        Command::AlignVoiceBlobs {
+        Command::Audio(AudioCommand::AlignVoiceBlobs {
             clip: CLIP,
             take: TAKE,
             blobs: vec![A, B],
-        },
+        }),
     );
     assert_eq!(steps(&m), 0);
 }
@@ -395,9 +416,9 @@ fn with_lead(lead: Voice) -> Model {
     let mut m = shown();
     cmd(
         &mut m,
-        Command::SetVoiceLead {
+        Command::Audio(AudioCommand::SetVoiceLead {
             track: Some(LEAD_TRACK),
-        },
+        }),
     );
     let done = VoiceDone::Found(lead);
     m.handle(Input::VoiceListened {
@@ -414,11 +435,11 @@ fn the_chosen_heads_go_to_the_heads_of_the_lead_in_one_step() {
     let align = |m: &mut Model, take: u32, blobs: &[u64]| {
         cmd(
             m,
-            Command::AlignVoiceBlobs {
+            Command::Audio(AudioCommand::AlignVoiceBlobs {
                 clip: CLIP,
                 take,
                 blobs: blobs.to_vec(),
-            },
+            }),
         );
     };
     align(&mut m, TAKE, &[A, B]);
@@ -443,11 +464,11 @@ fn a_head_with_no_head_of_the_lead_near_it_stays() {
     let mut m = with_lead(voice_at(26, 130));
     cmd(
         &mut m,
-        Command::AlignVoiceBlobs {
+        Command::Audio(AudioCommand::AlignVoiceBlobs {
             clip: CLIP,
             take: TAKE,
             blobs: vec![A, B],
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     assert_eq!(warp(&m), [(A_END, A_END + 2880), (B, B)]);
@@ -459,42 +480,45 @@ fn the_lead_is_heard_where_its_own_warp_puts_it() {
     // The same notes at the same places: nothing to align.
     cmd(
         &mut m,
-        Command::AlignVoiceBlobs {
+        Command::Audio(AudioCommand::AlignVoiceBlobs {
             clip: CLIP,
             take: TAKE,
             blobs: vec![A, B],
-        },
+        }),
     );
     assert_eq!(steps(&m), 0);
     // The lead's first note is moved 1 200 frames later (as a step of its own).
     cmd(
         &mut m,
-        Command::SelectClip {
+        Command::Arrange(ArrangeCommand::SelectClip {
             clip: Some(LEAD_CLIP),
-        },
+        }),
     );
     let lead_take = take(&m);
     let to = tick_of(&m, A + 1200);
     cmd(
         &mut m,
-        Command::MoveVoiceBlobs {
+        Command::Audio(AudioCommand::MoveVoiceBlobs {
             clip: LEAD_CLIP,
             take: lead_take,
             blobs: vec![A],
             part: BlobPart::Whole,
             anchor: A,
             tick: to,
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
     cmd(
         &mut m,
-        Command::AlignVoiceBlobs {
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::AlignVoiceBlobs {
             clip: CLIP,
             take: TAKE,
             blobs: vec![A, B],
-        },
+        }),
     );
     assert_eq!(steps(&m), 2);
     assert_eq!(warp(&m), [(A_END, A_END + 1200), (B, B)]);

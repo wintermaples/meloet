@@ -389,7 +389,7 @@ pub enum InsertEffectView {
 )]
 pub enum MissingView {
     /// "曲で使っている FluidR3_GM.sf2 が見つかりません。2 本のトラックはサイン波で鳴らして
-    /// います。" with 「SF2 を足す…」 (`Command::AddSf2`) and 「曲から外す」
+    /// います。" with 「SF2 を足す…」 (`ShelfCommand::AddSf2`) and 「曲から外す」
     /// (`TracksCommand::RemoveMissing`).
     Sf2 {
         file: String,
@@ -412,7 +412,7 @@ pub enum MissingView {
         shown_path: Option<String>,
     },
     /// "曲で使っている Upright.sfz が見つかりません。…" as for an SF2 file, with 「SFZ を足す…」
-    /// (`Command::AddSfz`) and 「曲から外す」.
+    /// (`ShelfCommand::AddSfz`) and 「曲から外す」.
     Sfz { file: String, tracks: u32 },
 }
 
@@ -441,7 +441,7 @@ pub enum MissingRef {
     },
 }
 
-/// A sample of the shelf (`Command::PlaySampleOf`).
+/// A sample of the shelf (`ShelfCommand::PlaySampleOf`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -508,7 +508,7 @@ pub struct FileDropView {
     pub audio: u32,
     /// How many of them are standard MIDI files (.mid, .midi). With exactly one the pointer's
     /// place comes as `Event::FileDrag` as for audio files, and it goes in as new keys tracks
-    /// at the bar it is let go of (`Command::DropAudio` says where; its `track` and `mode` do
+    /// at the bar it is let go of (`AudioCommand::DropAudio` says where; its `track` and `mode` do
     /// not matter to it). Two or more go nowhere (user).
     #[serde(default)]
     pub midi: u32,

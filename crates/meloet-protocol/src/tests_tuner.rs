@@ -11,11 +11,11 @@ fn to_json<T: serde::Serialize>(v: &T) -> Value {
 
 #[test]
 fn the_switch() {
-    let on = Command::SetTuner { on: true };
+    let on = Command::Workspace(WorkspaceCommand::SetTuner { on: true });
     assert_eq!(to_json(&on), json!({"type": "setTuner", "on": true}));
     assert_eq!(
         serde_json::from_value::<Command>(json!({"type": "setTuner", "on": false})).unwrap(),
-        Command::SetTuner { on: false }
+        Command::Workspace(WorkspaceCommand::SetTuner { on: false })
     );
     let state = to_json(&tests::sample_state());
     assert_eq!(state["workspace"]["tuner"], json!(false));

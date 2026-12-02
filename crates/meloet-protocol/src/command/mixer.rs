@@ -75,8 +75,7 @@ pub enum MixerCommand {
     LowerAllTracks { db: f32 },
     /// 「閉じる」 on `StatusMessage::TooLoud`: not again until the next play.
     DismissTooLoud,
-    // Protocol 34: mute sets
-    // in the menu at the head of the mixer band. A set is named by its name
+    // Mute sets, in the menu at the head of the mixer band. A set is named by its name
     // (`SongView::mute_sets`). Each does nothing while counting in or recording, and nothing
     // for a name the song has no set of; no status line says why.
     /// Keeps the mutes of every track and of the two returns, and which tracks are soloed,

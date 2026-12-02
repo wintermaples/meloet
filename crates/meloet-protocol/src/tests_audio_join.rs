@@ -25,7 +25,9 @@ fn joining_is_said_in_audio_work() {
     let state = to_json(&tests::sample_state());
     assert_eq!(state["audioWork"]["joining"], json!(false));
     assert_eq!(
-        to_json(&Command::JoinClips { clips: vec![4, 9] }),
+        to_json(&Command::Arrange(ArrangeCommand::JoinClips {
+            clips: vec![4, 9]
+        })),
         json!({"type": "joinClips", "clips": [4, 9]})
     );
 }

@@ -4,8 +4,8 @@ use meloet_model::{PluginPlace, StepKind, TrackId};
 use meloet_plugin::wire::{ParamInfo, ParamNow, ParamShape, TextValue};
 use meloet_protocol::{
     Command, EffectRef, EffectsCommand, InsertRef, ParamValues, PluginSlotRef, PluginWindowKind,
-    PluginWindowView, PluginsCommand, SelectedParams, ShelfMode, SongCommand, StripRef,
-    TracksCommand,
+    PluginWindowView, PluginsCommand, SelectedParams, ShelfCommand, ShelfMode, SongCommand,
+    StripRef, TracksCommand, WorkspaceCommand,
 };
 
 use super::*;
@@ -288,26 +288,26 @@ impl Rig {
     /// The first track sounds with Surge XT. Returns the ticket, the track and the slot.
     pub fn surge(&mut self) -> (u64, u32, PluginSlotRef) {
         let track = self.m.view().song.tracks[0].id;
-        self.cmd(Command::OpenShelf {
+        self.cmd(Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::Replace { track },
-        });
+        }));
         let sound = Some(plugin(SURGE_VST3));
-        let effects = self.cmd(Command::ShelfSelectSound { sound });
+        let effects = self.cmd(Command::Shelf(ShelfCommand::ShelfSelectSound { sound }));
         let ticket = self.loaded(&effects);
-        self.cmd(Command::ShelfConfirm);
+        self.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
         (ticket, track, PluginSlotRef::Instrument { track })
     }
 
     /// A plugin effect in a slot of the track's strip, loaded. Returns its ticket.
     pub fn effect(&mut self, track: u32, slot: u8, key: &str) -> u64 {
         let strip = StripRef::Track { id: track };
-        self.cmd(Command::OpenShelf {
+        self.cmd(Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::InsertEffect { strip, slot },
-        });
-        self.cmd(Command::ShelfChooseEffect {
+        }));
+        self.cmd(Command::Shelf(ShelfCommand::ShelfChooseEffect {
             effect: Some(EffectRef::Plugin { key: key.into() }),
-        });
-        let effects = self.cmd(Command::ShelfConfirm);
+        }));
+        let effects = self.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
         self.loaded(&effects)
     }
 
@@ -495,7 +495,7 @@ fn a_window_that_fails_one_meloet_does_not_open_and_the_one_of_a_tried_row() {
     ));
     assert!(r.windows().is_empty());
     // A window that was not asked for is not said.
-    r.cmd(Command::Back);
+    r.cmd(Command::Workspace(WorkspaceCommand::Back));
     r.said(surge, PluginSaid::WindowFailed);
     assert_ne!(status(&r.m), Some(failed));
 
@@ -530,9 +530,9 @@ fn a_window_that_fails_one_meloet_does_not_open_and_the_one_of_a_tried_row() {
     let _ = comp;
 
     // The row the shelf auditions sits in no slot; with Enter its window is its track's.
-    r.cmd(Command::OpenShelf {
+    r.cmd(Command::Shelf(ShelfCommand::OpenShelf {
         mode: ShelfMode::NewTrack,
-    });
+    }));
     assert!(
         asks(&r.cmd(Command::Plugins(PluginsCommand::OpenPluginWindow {
             slot: None
@@ -540,7 +540,7 @@ fn a_window_that_fails_one_meloet_does_not_open_and_the_one_of_a_tried_row() {
         .is_empty()
     );
     let sound = Some(plugin(SURGE_LV2));
-    let effects = r.cmd(Command::ShelfSelectSound { sound });
+    let effects = r.cmd(Command::Shelf(ShelfCommand::ShelfSelectSound { sound }));
     assert!(
         asks(&r.cmd(Command::Plugins(PluginsCommand::OpenPluginWindow {
             slot: None
@@ -562,7 +562,7 @@ fn a_window_that_fails_one_meloet_does_not_open_and_the_one_of_a_tried_row() {
     r.said(tried, PluginSaid::WindowLeft);
     r.settle();
     assert_eq!(r.undo_count(), steps);
-    r.cmd(Command::ShelfConfirm);
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
     let new = r.m.view().song.tracks.last().unwrap().id;
     let slot = Some(PluginSlotRef::Instrument { track: new });
     assert_eq!(r.windows(), [row(slot, "Surge XT", (912, 569), false)]);

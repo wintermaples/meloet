@@ -1,6 +1,6 @@
 use meloet_protocol::{
     Command, SongCommand, StepName, StepWhat, TimelineCommand, TimelineRef, TransportCommand,
-    TransportState,
+    TransportState, WorkspaceCommand,
 };
 
 use super::super::tests::{cmd, hear, ready, status};
@@ -216,10 +216,16 @@ fn the_lane_and_the_strip_follow_the_settings_and_the_transport() {
     let m = &mut ready();
     let layout = |m: &Model| m.view().workspace.layout;
     assert!(!layout(m).lyrics_lane);
-    cmd(m, Command::SetLyricsLane { on: true });
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::SetLyricsLane { on: true }),
+    );
     assert!(layout(m).lyrics_lane);
     assert!(m.view().workspace.lyrics_lane);
-    cmd(m, Command::SetLyricsLane { on: false });
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::SetLyricsLane { on: false }),
+    );
     add(m, 0, "いち");
     assert!(layout(m).lyrics_lane, "the song has a line");
     assert!(!layout(m).lyrics_strip, "not while stopped");
@@ -229,7 +235,10 @@ fn the_lane_and_the_strip_follow_the_settings_and_the_transport() {
     assert_eq!(m.view().transport.state, TransportState::Playing);
     assert!(layout(m).lyrics_strip);
     assert_eq!(layout(m).arrange_height, height - 24.0);
-    cmd(m, Command::SetLyricsBig { on: false });
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::SetLyricsBig { on: false }),
+    );
     assert!(!m.view().workspace.lyrics_big);
     assert!(!layout(m).lyrics_strip);
     assert_eq!(layout(m).arrange_height, height);

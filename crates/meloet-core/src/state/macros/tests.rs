@@ -5,9 +5,10 @@
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_model::{Doc, Gain, Note, StripId, TrackId, mixer};
 use meloet_protocol::{
-    Command, EffectKind, EffectRef, EffectsCommand, HistoryRow, InsertRef, MacroNo, MacroOn,
-    MixerCommand, QuantizeAlign, SelectMode, SendBus, ShelfMode, SongCommand, StatusMessage,
-    StepName, StripRef, TimelineCommand, TracksCommand, TransportCommand,
+    ArrangeCommand, Command, EffectKind, EffectRef, EffectsCommand, HistoryRow, InsertRef, MacroNo,
+    MacroOn, MixerCommand, NotesCommand, QuantizeAlign, SelectMode, SendBus, ShelfCommand,
+    ShelfMode, SongCommand, StatusMessage, StepName, StripRef, TimelineCommand, TracksCommand,
+    TransportCommand, WorkspaceCommand,
 };
 
 use crate::macros::Macros;
@@ -46,11 +47,11 @@ fn take(m: &Model) -> u32 {
 }
 
 fn select(m: &mut Model, picked: &[u32]) {
-    let command = Command::SelectNotes {
+    let command = Command::Notes(NotesCommand::SelectNotes {
         take: take(m),
         notes: picked.to_vec(),
         mode: SelectMode::Replace,
-    };
+    });
     cmd(m, command);
 }
 
@@ -92,20 +93,20 @@ fn run(m: &mut Model, name: &str) -> Vec<Effect> {
 /// Copies the selected notes an octave up, then makes the copies 20 softer: two steps.
 /// Returns their numbers.
 fn octave_up_and_softer(m: &mut Model) -> [u64; 2] {
-    let command = Command::MoveNotes {
+    let command = Command::Notes(NotesCommand::MoveNotes {
         take: take(m),
         notes: selected(m),
         ticks: 0,
         keys: 12,
         copy: true,
-    };
+    });
     cmd(m, command);
     let copied = last_row(m).step;
-    let command = Command::ChangeVelocity {
+    let command = Command::Notes(NotesCommand::ChangeVelocity {
         take: take(m),
         notes: selected(m),
         delta: -20,
-    };
+    });
     cmd(m, command);
     [copied, last_row(m).step]
 }
@@ -128,13 +129,13 @@ fn a_row_says_whether_its_step_can_be_part_of_a_macro() {
     let m = &mut recorded();
     select(m, &[0]);
     octave_up_and_softer(m);
-    let command = Command::AddNote {
+    let command = Command::Notes(NotesCommand::AddNote {
         take: Some(take(m)),
         start: 10,
         length: 10,
         key: 72,
         velocity: 100,
-    };
+    });
     cmd(m, command);
     let rows = rows(m);
     assert_eq!(rows.len(), 4);
@@ -154,10 +155,10 @@ fn a_row_says_whether_its_step_can_be_part_of_a_macro() {
     cmd(m, Command::Song(SongCommand::Undo));
     cmd(m, Command::Song(SongCommand::Undo));
     select(m, &[1]);
-    let command = Command::DeleteNotes {
+    let command = Command::Notes(NotesCommand::DeleteNotes {
         take: take(m),
         notes: vec![1],
-    };
+    });
     cmd(m, command);
     let rows = self::rows(m);
     assert_eq!(rows.len(), 2);
@@ -212,10 +213,10 @@ fn nothing_is_kept_of_steps_that_cannot_be_or_are_gone() {
     // A step undone and dropped by a new one is gone.
     cmd(m, Command::Song(SongCommand::Undo));
     select(m, &[1]);
-    let command = Command::DeleteNotes {
+    let command = Command::Notes(NotesCommand::DeleteNotes {
         take: take(m),
         notes: vec![1],
-    };
+    });
     cmd(m, command);
     assert!(saved(&keep(m, &steps[1..], "b")).is_none());
     assert_eq!(status(m), not_kept(None));
@@ -275,7 +276,7 @@ fn a_macro_needs_what_it_is_done_to() {
     let m = &mut with_macro();
     let before = doc(m).clone();
     let done = undo_count(m);
-    cmd(m, Command::ClearNoteSelection);
+    cmd(m, Command::Notes(NotesCommand::ClearNoteSelection));
     run(m, "重ねる");
     let needs = StatusMessage::MacroNeeds {
         name: "重ねる".into(),
@@ -299,20 +300,20 @@ fn a_macro_needs_what_it_is_done_to() {
 fn a_step_that_changes_nothing_is_passed_over_and_said() {
     let m = &mut recorded();
     select(m, &[0, 1]);
-    let command = Command::MatchVelocity {
+    let command = Command::Notes(NotesCommand::MatchVelocity {
         take: take(m),
         notes: vec![0, 1],
         value: 90,
-    };
+    });
     cmd(m, command);
     let first = last_row(m).step;
-    let command = Command::MoveNotes {
+    let command = Command::Notes(NotesCommand::MoveNotes {
         take: take(m),
         notes: vec![0, 1],
         ticks: 0,
         keys: 2,
         copy: false,
-    };
+    });
     cmd(m, command);
     keep(m, &[first, last_row(m).step], "そろえて上げる");
     // The two notes have the velocity 90 already: only the second step changes them.
@@ -337,11 +338,11 @@ fn a_step_that_changes_nothing_is_passed_over_and_said() {
 fn when_no_step_changes_anything_no_step_is_made() {
     let m = &mut recorded();
     select(m, &[0]);
-    let command = Command::MatchVelocity {
+    let command = Command::Notes(NotesCommand::MatchVelocity {
         take: take(m),
         notes: vec![0],
         value: 90,
-    };
+    });
     cmd(m, command);
     keep(m, &[last_row(m).step], "90");
     let done = undo_count(m);
@@ -357,29 +358,31 @@ fn when_no_step_changes_anything_no_step_is_made() {
 #[test]
 fn quantize_is_done_with_the_settings_it_was_made_with() {
     let m = &mut recorded();
-    let set = |division, strength| Command::SetQuantize {
-        division,
-        triplet: false,
-        strength,
-        swing: 0,
-        align: QuantizeAlign::Start,
+    let set = |division, strength| {
+        Command::Notes(NotesCommand::SetQuantize {
+            division,
+            triplet: false,
+            strength,
+            swing: 0,
+            align: QuantizeAlign::Start,
+        })
     };
     // Notes 1 and 2 start on beats; move them off the grid first.
     select(m, &[1, 2]);
-    let command = Command::MoveNotes {
+    let command = Command::Notes(NotesCommand::MoveNotes {
         take: take(m),
         notes: vec![1, 2],
         ticks: 50,
         keys: 0,
         copy: false,
-    };
+    });
     cmd(m, command);
     cmd(m, set(4, 100));
     select(m, &[1]);
-    let command = Command::Quantize {
+    let command = Command::Notes(NotesCommand::Quantize {
         take: take(m),
         notes: vec![1],
-    };
+    });
     cmd(m, command);
     assert_eq!(last_row(m).name, StepName::Quantize);
     assert_eq!(notes(m)[1].start, Q);
@@ -427,12 +430,15 @@ fn mix_steps(m: &mut Model) -> Vec<u64> {
     );
     steps.push(last_row(m).step);
     let mode = ShelfMode::InsertEffect { strip: T1, slot: 0 };
-    cmd(m, Command::OpenShelf { mode });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(EffectRef::Builtin {
         effect: EffectKind::Compressor,
     });
-    cmd(m, Command::ShelfChooseEffect { effect });
-    cmd(m, Command::ShelfConfirm);
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::ShelfChooseEffect { effect }),
+    );
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(last_row(m).name, StepName::AddEffect);
     steps.push(last_row(m).step);
     cmd(
@@ -550,24 +556,30 @@ fn when_the_strip_has_no_free_slot_the_macro_is_taken_back() {
 fn a_clip_macro_goes_on_with_the_copy_it_made() {
     let m = &mut recorded();
     let clip = m.view().arrange.selected_clips[0];
-    let command = Command::MoveClips {
+    let command = Command::Arrange(ArrangeCommand::MoveClips {
         clips: vec![clip],
         ticks: 8 * Q as i64,
         tracks: 0,
         copy: true,
-    };
+    });
     cmd(m, command);
     let copied = last_row(m).step;
     let copy = m.view().arrange.selected_clips[0];
     assert_ne!(copy, clip);
     let name = "くり返し".to_owned();
-    cmd(m, Command::RenameClip { clip: copy, name });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::RenameClip { clip: copy, name }),
+    );
     keep(m, &[copied, last_row(m).step], "後ろに写す");
     assert_eq!(m.view().library.macros.list[0].needs, vec![MacroOn::Clips]);
     cmd(m, Command::Song(SongCommand::Undo));
     cmd(m, Command::Song(SongCommand::Undo));
     let before = doc(m).clone();
-    cmd(m, Command::SelectClip { clip: Some(clip) });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(clip) }),
+    );
     run(m, "後ろに写す");
     let clips = &doc(m).tracks[0].clips;
     assert_eq!(clips.len(), 2);
@@ -576,7 +588,10 @@ fn a_clip_macro_goes_on_with_the_copy_it_made() {
     assert_eq!(clips[1].start, clips[0].start + 8 * Q);
     assert_eq!(undo_count(m), 2);
     // No clip selected: nothing.
-    cmd(m, Command::SelectClip { clip: None });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     run(m, "後ろに写す");
     let needs = StatusMessage::MacroNeeds {
         name: "後ろに写す".into(),
@@ -591,7 +606,10 @@ fn deleting_a_macro_is_written_and_takes_its_key_along() {
     let m = &mut with_macro();
     let id = "macro:重ねる".to_owned();
     let key = Some("Mod+Alt+K".to_owned());
-    cmd(m, Command::SetShortcut { id, key });
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::SetShortcut { id, key }),
+    );
     assert_eq!(m.view().workspace.shortcuts.len(), 1);
     let name = "重ねる".to_owned();
     let effects = cmd(

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::TrackRef;
 
 /// The job that makes the audio (`AudioWorkView::bounce`): the status line says 「音にしています…
-/// 40 %」 with 「やめる」 (`Command::CancelBounce`). One at a time.
+/// 40 %」 with 「やめる」 (`AudioCommand::CancelBounce`). One at a time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

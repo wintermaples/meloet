@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use meloet_core::ai::{AiAnswer, AiAsk, AiRefusal, AiSong, AiVoice, AiVoiceState};
 use meloet_model::voice::VoicePreset;
 use meloet_model::{ClipId, TempoMap, Track};
-use meloet_protocol::{Command, HarmonyKind, MixerCommand, PitchFix, PitchMethod, VoicePresetId};
+use meloet_protocol::{
+    AudioCommand, Command, HarmonyKind, MixerCommand, PitchFix, PitchMethod, VoicePresetId,
+};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -468,12 +470,12 @@ impl Tools {
         if blobs.is_empty() {
             return Ok(failed("no blob of the clip starts in that range"));
         }
-        let command = Command::FixPitch {
+        let command = Command::Audio(AudioCommand::FixPitch {
             clip: a.clip,
             take,
             blobs: blobs.clone(),
             change,
-        };
+        });
         let d = check!(self.ask_screen(command).await);
         let mut value = done_value(&d);
         if voice.is_some()
@@ -524,10 +526,10 @@ impl Tools {
             return Ok(self.no_change().await);
         }
         Ok(self
-            .screen(Command::SetPitchMethod {
+            .screen(Command::Audio(AudioCommand::SetPitchMethod {
                 clip: a.clip,
                 method,
-            })
+            }))
             .await)
     }
 
@@ -559,11 +561,11 @@ impl Tools {
         };
         let before = check!(self.read().await);
         let ids: Vec<_> = before.song.doc.tracks.iter().map(|t| t.id).collect();
-        let command = Command::MakeHarmony {
+        let command = Command::Audio(AudioCommand::MakeHarmony {
             clip: a.clip,
             take,
             kind,
-        };
+        });
         let d = check!(self.ask_screen(command).await);
         let after = check!(self.read().await);
         let mut value = done_value(&d);

@@ -6,8 +6,9 @@ use meloet_model::{
     TrackKind,
 };
 use meloet_protocol::{
-    Band, Command, PitchFix, PitchMethod, SelectMode, SongCommand, StatusMessage, StepName,
-    StretchChange, TracksCommand, TransportCommand, VoicePitch, VoiceState, VoiceView,
+    ArrangeCommand, AudioCommand, Band, Command, PitchFix, PitchMethod, SelectMode, SongCommand,
+    StatusMessage, StepName, StretchChange, TracksCommand, TransportCommand, VoicePitch,
+    VoiceState, VoiceView, WorkspaceCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -113,7 +114,10 @@ fn shown() -> Model {
 
 fn shown_with(voice: Voice) -> Model {
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let done = VoiceDone::Found(voice);
     m.handle(Input::VoiceListened { key: KEY, done });
     m
@@ -141,12 +145,12 @@ fn steps(m: &Model) -> u32 {
 fn fix(m: &mut Model, take: u32, blobs: &[u64], change: PitchFix) -> Vec<Effect> {
     cmd(
         m,
-        Command::FixPitch {
+        Command::Audio(AudioCommand::FixPitch {
             clip: CLIP,
             take,
             blobs: blobs.to_vec(),
             change,
-        },
+        }),
     )
 }
 
@@ -156,7 +160,10 @@ fn the_voice_of_the_shown_vocal_clip_is_asked_for_once_and_then_is_there() {
     // A keys clip, or no clip, in the piano roll: no voice.
     assert_eq!(view(&m), None);
 
-    let effects = cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     assert_eq!(
         asks(&effects),
         [VoiceAsk {
@@ -193,8 +200,14 @@ fn the_voice_of_the_shown_vocal_clip_is_asked_for_once_and_then_is_there() {
     assert_eq!(m.voice_pitch(999), None);
 
     // Shown again later, it is still here.
-    cmd(&mut m, Command::SelectClip { clip: None });
-    let effects = cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     assert!(asks(&effects).is_empty());
     assert_eq!(view(&m).unwrap().state, VoiceState::Ready);
 }
@@ -202,7 +215,10 @@ fn the_voice_of_the_shown_vocal_clip_is_asked_for_once_and_then_is_there() {
 #[test]
 fn audio_that_does_not_read_is_not_asked_for_again_until_the_files_change() {
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let done = VoiceDone::Unreadable;
     let effects = m.handle(Input::VoiceListened { key: KEY, done });
     assert!(asks(&effects).is_empty());
@@ -211,7 +227,10 @@ fn audio_that_does_not_read_is_not_asked_for_again_until_the_files_change() {
 
     // Given up for another one: asked for again when it is wanted.
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     let done = VoiceDone::GivenUp;
     let effects = m.handle(Input::VoiceListened { key: KEY, done });
     assert_eq!(asks(&effects).len(), 1);
@@ -247,12 +266,12 @@ fn moving_a_blob_is_one_step_with_a_new_take_and_undo_brings_the_old_one_back() 
     fix(&mut m, new, &[12_345], PitchFix::Move { cents: 100 });
     cmd(
         &mut m,
-        Command::FixPitch {
+        Command::Audio(AudioCommand::FixPitch {
             clip: 999,
             take: new,
             blobs: vec![FIRST],
             change: PitchFix::Move { cents: 100 },
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
 
@@ -317,12 +336,18 @@ fn flattening_and_bringing_to_the_scale() {
     // The clip two semitones up: the voice sounds at 61.7 and 64.4, nearest to D and E.
     let mut m = shown();
     let change = StretchChange::Semitones { semitones: 2.0 };
-    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetClipStretch { clip: CLIP, change }),
+    );
     fix(&mut m, TAKE, &[FIRST, SECOND], PitchFix::ToScale);
     assert_eq!(fixes(&m), [(FIRST, 30, 0), (SECOND, -40, 0)]);
     let mut m = shown();
     let change = StretchChange::Semitones { semitones: 1.0 };
-    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetClipStretch { clip: CLIP, change }),
+    );
     // 60.7 is nearest to D♭'s neighbours C (−70) and D (+130): C. 63.4 to E (+60).
     fix(&mut m, TAKE, &[FIRST, SECOND], PitchFix::ToScale);
     assert_eq!(fixes(&m), [(FIRST, -70, 0), (SECOND, 60, 0)]);
@@ -378,9 +403,15 @@ fn a_drag_puts_each_blob_on_a_key_then_moves_it_by_rows() {
     // to E). A row down: C and D♯.
     let mut m = shown();
     let change = StretchChange::Semitones { semitones: 1.0 };
-    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetClipStretch { clip: CLIP, change }),
+    );
     let change = StretchChange::Cents { cents: 30.0 };
-    cmd(&mut m, Command::SetClipStretch { clip: CLIP, change });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SetClipStretch { clip: CLIP, change }),
+    );
     fix(
         &mut m,
         TAKE,
@@ -419,7 +450,10 @@ fn nothing_is_fixed_while_recording() {
 }
 
 fn method(m: &mut Model, method: PitchMethod) -> Vec<Effect> {
-    cmd(m, Command::SetPitchMethod { clip: CLIP, method })
+    cmd(
+        m,
+        Command::Audio(AudioCommand::SetPitchMethod { clip: CLIP, method }),
+    )
 }
 
 /// What the clip's shape says of 「作り方」.
@@ -472,10 +506,10 @@ fn the_method_is_not_changed_while_recording_nor_for_a_clip_that_is_not_there() 
     let mut m = shown();
     cmd(
         &mut m,
-        Command::SetPitchMethod {
+        Command::Audio(AudioCommand::SetPitchMethod {
             clip: 999,
             method: PitchMethod::Stretch,
-        },
+        }),
     );
     assert_eq!(steps(&m), 0);
     cmd(&mut m, Command::Transport(TransportCommand::Record));
@@ -488,7 +522,10 @@ fn the_method_is_not_changed_while_recording_nor_for_a_clip_that_is_not_there() 
 fn psola_cannot_be_used_for_a_clip_stretched_in_time_nor_moved_without_its_character() {
     let mut m = shown();
     let stretch = |m: &mut Model, change: StretchChange| {
-        cmd(m, Command::SetClipStretch { clip: CLIP, change });
+        cmd(
+            m,
+            Command::Audio(AudioCommand::SetClipStretch { clip: CLIP, change }),
+        );
     };
     // Moved as a whole with 「声の感じを保つ」 on: the voice's engine still.
     stretch(&mut m, StretchChange::Semitones { semitones: 2.0 });
@@ -529,9 +566,9 @@ fn three_clips() -> Model {
 fn toggle_roll(m: &mut Model) -> Vec<Effect> {
     cmd(
         m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     )
 }
 
@@ -582,7 +619,10 @@ fn e_on_a_vocal_track_shows_its_chosen_clip_else_the_one_under_the_play_line_els
     toggle_roll(&mut m);
 
     // A chosen clip comes first: the one clicked, else the first of those in a box.
-    cmd(&mut m, Command::SelectClip { clip: Some(35) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(35) }),
+    );
     cmd(
         &mut m,
         Command::Transport(TransportCommand::Locate { tick: 5 * BAR }),
@@ -592,10 +632,10 @@ fn e_on_a_vocal_track_shows_its_chosen_clip_else_the_one_under_the_play_line_els
     toggle_roll(&mut m);
     cmd(
         &mut m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![35, 34],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     assert_eq!(m.view().arrange.selected_clip, None);
     cmd(
@@ -622,7 +662,10 @@ fn a_vocal_clip_chosen_while_the_piano_roll_is_open_is_shown_there() {
     assert!(roll_open(&m));
     assert_eq!(view(&m), None);
 
-    let effects = cmd(&mut m, Command::SelectClip { clip: Some(35) });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(35) }),
+    );
     assert!(roll_open(&m));
     assert_eq!(roll_clip(&m), Some(35));
     assert_eq!(asks(&effects).len(), 1);

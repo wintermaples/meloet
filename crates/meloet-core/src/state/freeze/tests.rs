@@ -2,9 +2,10 @@ use std::path::PathBuf;
 
 use meloet_model::NewAudio;
 use meloet_protocol::{
-    Command, ExportFailure, FreezeBlocked, FreezeState, MixerCommand, PluginState, PluginsCommand,
-    RecordFormat, ShelfMode, SongCommand, StandInWhy, StatusMessage, StepName, StripRef,
-    TimelineCommand, TrackRef, TrackView, TracksCommand, TransportCommand,
+    ArrangeCommand, AudioCommand, Command, ExportFailure, FreezeBlocked, FreezeState, MixerCommand,
+    PluginState, PluginsCommand, RecordFormat, ShelfCommand, ShelfMode, SongCommand, StandInWhy,
+    StatusMessage, StepName, StripRef, TimelineCommand, TrackRef, TrackView, TracksCommand,
+    TransportCommand,
 };
 
 use super::*;
@@ -35,7 +36,10 @@ fn model() -> Model {
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
     );
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     m
 }
 
@@ -229,10 +233,10 @@ fn what_would_change_the_sound_of_a_frozen_track_is_refused_and_the_strip_stays_
     };
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: 1,
             tick: 8 * BAR,
-        },
+        }),
     );
     assert_eq!(steps(&m), before, "nothing changed");
     assert_eq!(status(&m), Some(StatusMessage::FrozenTrack { track }));
@@ -359,7 +363,10 @@ fn what_a_person_asks_of_the_second_engine_comes_before_a_baked_sound() {
         Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
     );
     let bake = asked(&effects).unwrap().job.id;
-    let effects = cmd(&mut m, Command::BounceTrack { track: 1 });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    );
     let dropped = effects
         .iter()
         .any(|e| matches!(e, Effect::Export(ExportAsk::Drop { job }) if *job == bake));
@@ -376,7 +383,7 @@ fn what_a_person_asks_of_the_second_engine_comes_before_a_baked_sound() {
     assert!(m.play().baked(TrackId(1)).is_none());
     assert!(asked(&effects).is_none(), "the bounce still runs");
     // Once the bounce is over, the baked sound is asked for again.
-    let effects = cmd(&mut m, Command::CancelBounce);
+    let effects = cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
     assert!(asked(&effects).is_some_and(|ask| is_bake_job(ask.job.id)));
 }
 
@@ -414,18 +421,21 @@ fn with_plugin() -> (Model, u64) {
     );
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
-    let select = Command::ShelfSelectSound {
+    let select = Command::Shelf(ShelfCommand::ShelfSelectSound {
         sound: Some(plugin(SURGE_VST3)),
-    };
+    });
     let ticket = loads(&cmd(&mut m, select))[0].0;
     m.handle(Input::PluginLoaded { ticket });
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let track = tracks(&m)[1].id;
-    cmd(&mut m, Command::CreateClip { track, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track, tick: 0 }),
+    );
     assert_eq!(tracks(&m)[1].stand_in, None);
     (m, ticket)
 }
@@ -453,10 +463,10 @@ fn a_track_with_plugins_left_alone_is_baked_while_the_song_stands_still() {
     let track = second(&m);
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track,
             tick: 16 * BAR,
-        },
+        }),
     );
     assert!(asked(&tick(&mut m, start + SECOND)).is_none());
     assert!(asked(&tick(&mut m, start + IDLE_US - 1)).is_none());
@@ -478,10 +488,10 @@ fn a_track_with_plugins_left_alone_is_baked_while_the_song_stands_still() {
     let track = second(&m);
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track,
             tick: 8 * BAR,
-        },
+        }),
     );
     let touched = start + 3 * IDLE_US;
     assert!(asked(&tick(&mut m, touched + IDLE_US - 1)).is_none());

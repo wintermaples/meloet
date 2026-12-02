@@ -12,11 +12,11 @@ export type VoiceView = {
  */
 clip: number, 
 /**
- * The shown take (`ClipView::take_id`): what `voice_pitch` and `Command::FixPitch` take.
+ * The shown take (`ClipView::take_id`): what `voice_pitch` and `AudioCommand::FixPitch` take.
  */
 take: number, state: VoiceState, 
 /**
- * 「作り方」 as the clip has it (`Command::SetPitchMethod`).
+ * 「作り方」 as the clip has it (`AudioCommand::SetPitchMethod`).
  */
 method: PitchMethod, 
 /**
@@ -27,6 +27,6 @@ method: PitchMethod,
 psola: boolean, 
 /**
  * 「主旋律」, the track the chosen blobs are aligned to
- * (`Command::SetVoiceLead`); `None` for none.
+ * (`AudioCommand::SetVoiceLead`); `None` for none.
  */
 lead: VoiceLeadView | null, };

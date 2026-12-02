@@ -1,7 +1,7 @@
 //! The rules of the shelf's materials.
 
 use meloet_model::{ImportedAudio, NewAudio};
-use meloet_protocol::{Command, ShelfMode, TransportCommand};
+use meloet_protocol::{Command, ShelfCommand, ShelfMode, TransportCommand, WorkspaceCommand};
 
 use super::*;
 use crate::audiofiles::keeper::{AudioNews, Brought};
@@ -35,12 +35,12 @@ fn model() -> Model {
     );
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     assert_eq!(
-        cmd(&mut m, Command::AddMaterialFolder),
+        cmd(&mut m, Command::Shelf(ShelfCommand::AddMaterialFolder)),
         [Effect::PickMaterialFolder]
     );
     let effects = m.handle(Input::MaterialFolderPicked(Some(folder())));
@@ -144,7 +144,10 @@ fn the_list_is_in_the_order_of_places_with_what_the_names_say() {
 fn a_row_chosen_sounds_at_the_song_s_tempo_and_again_at_once() {
     let mut m = model();
     let id = id_of(&m, "ループ/kickloop_120bpm.wav");
-    let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
     let (ticket, ask) = asked(&effects).expect("a trial is made ready");
     assert_eq!(ask.path, folder().join("ループ/kickloop_120bpm.wav"));
     assert_eq!(ask.rate, 48_000);
@@ -164,11 +167,14 @@ fn a_row_chosen_sounds_at_the_song_s_tempo_and_again_at_once() {
     assert!(Arc::ptr_eq(&played(&effects).unwrap(), &made));
     assert_eq!(state(&m), Some(MaterialTrial::Playing));
     // ■: it stops, the row stays chosen.
-    let effects = cmd(&mut m, Command::StopMaterial);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::StopMaterial));
     assert!(effects.contains(&Effect::Engine(crate::feed::EngineOp::StopSample)));
     assert_eq!(state(&m), Some(MaterialTrial::Stopped));
     // Chosen again: what was made sounds at once.
-    let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
     assert!(asked(&effects).is_none());
     assert!(Arc::ptr_eq(&played(&effects).unwrap(), &made));
     assert_eq!(m.play().undo_count(), 0);
@@ -178,7 +184,10 @@ fn a_row_chosen_sounds_at_the_song_s_tempo_and_again_at_once() {
 fn a_trial_is_over_after_its_length_and_ends_when_the_shelf_closes() {
     let mut m = model();
     let id = id_of(&m, "kick_tight_01.wav");
-    let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
     let (ticket, ask) = asked(&effects).unwrap();
     assert!(ask.guess, "a name without a tempo: the onsets are asked");
     m.handle(Input::MaterialTrial(MaterialTrialNews {
@@ -197,14 +206,17 @@ fn a_trial_is_over_after_its_length_and_ends_when_the_shelf_closes() {
     m.handle(Input::Tick);
     assert_eq!(state(&m), Some(MaterialTrial::Stopped));
     // The onsets kept no beat: it stays a one-shot, and is not asked again.
-    let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
     assert!(asked(&effects).is_none_or(|(_, ask)| !ask.guess));
 
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: meloet_protocol::Band::Shelf,
-        },
+        }),
     );
     assert_eq!(m.view().shelf.material, None);
 }
@@ -213,7 +225,10 @@ fn a_trial_is_over_after_its_length_and_ends_when_the_shelf_closes() {
 fn a_file_that_does_not_read_says_so() {
     let mut m = model();
     let id = id_of(&m, "groove.wav");
-    let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
     let (ticket, _) = asked(&effects).unwrap();
     m.handle(Input::MaterialTrial(MaterialTrialNews {
         ticket,
@@ -232,7 +247,10 @@ fn a_file_that_does_not_read_says_so() {
 fn a_star_is_a_setting_of_the_pc() {
     let mut m = model();
     let id = id_of(&m, "groove.wav");
-    let effects = cmd(&mut m, Command::ToggleMaterialStar { material: id });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ToggleMaterialStar { material: id }),
+    );
     let saved = effects.iter().find_map(|e| match e {
         Effect::SaveSettings(s) => Some(s.materials.stars.clone()),
         _ => None,
@@ -245,7 +263,10 @@ fn a_star_is_a_setting_of_the_pc() {
             .iter()
             .any(|i| i.id == id && i.star)
     );
-    cmd(&mut m, Command::ToggleMaterialStar { material: id });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ToggleMaterialStar { material: id }),
+    );
     assert!(m.view().materials.items.iter().all(|i| !i.star));
     assert_eq!(m.play().undo_count(), 0);
 }
@@ -282,10 +303,10 @@ fn a_loop_placed_follows_the_song_s_tempo_as_one_step() {
     };
     let effects = cmd(
         &mut m,
-        Command::PlaceMaterial {
+        Command::Shelf(ShelfCommand::PlaceMaterial {
             material: id,
             at: Some(at),
-        },
+        }),
     );
     let (ticket, paths) = bring_asked(&effects).expect("the file is copied in");
     assert_eq!(paths, [folder().join("ループ/kickloop_120bpm.wav")]);
@@ -315,10 +336,10 @@ fn a_loop_without_a_tempo_waits_for_its_onsets_before_it_is_placed() {
     let id = id_of(&m, "groove.wav");
     let effects = cmd(
         &mut m,
-        Command::PlaceMaterial {
+        Command::Shelf(ShelfCommand::PlaceMaterial {
             material: id,
             at: None,
-        },
+        }),
     );
     assert!(bring_asked(&effects).is_none());
     let (ticket, ask) = asked(&effects).expect("the onsets are looked for");
@@ -349,13 +370,19 @@ fn nothing_while_recording() {
     let id = id_of(&m, "groove.wav");
     cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
-    assert!(asked(&cmd(&mut m, Command::SelectMaterial { material: Some(id) })).is_none());
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) })
+        ))
+        .is_none()
+    );
     let effects = cmd(
         &mut m,
-        Command::PlaceMaterial {
+        Command::Shelf(ShelfCommand::PlaceMaterial {
             material: id,
             at: None,
-        },
+        }),
     );
     assert!(bring_asked(&effects).is_none() && asked(&effects).is_none());
 }
@@ -363,7 +390,7 @@ fn nothing_while_recording() {
 #[test]
 fn a_folder_taken_off_takes_its_materials_and_a_new_look_replaces_what_was_found() {
     let mut m = model();
-    let effects = cmd(&mut m, Command::RescanMaterials);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::RescanMaterials));
     let ticket = effects
         .iter()
         .find_map(|e| match e {
@@ -385,7 +412,10 @@ fn a_folder_taken_off_takes_its_materials_and_a_new_look_replaces_what_was_found
     assert_eq!(view.items.len(), 1);
     assert!(view.cut);
     let folder_id = view.folders[0].id;
-    let effects = cmd(&mut m, Command::RemoveMaterialFolder { folder: folder_id });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::RemoveMaterialFolder { folder: folder_id }),
+    );
     assert!(
         effects
             .iter()
@@ -424,7 +454,7 @@ fn the_folders_and_stars_are_kept_and_looked_through_after_the_greeting() {
 #[test]
 fn a_plain_number_is_read_as_a_tempo_once_the_length_is_known() {
     let mut m = model();
-    let effects = cmd(&mut m, Command::RescanMaterials);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::RescanMaterials));
     let ticket = effects
         .iter()
         .find_map(|e| match e {
@@ -452,7 +482,10 @@ fn a_plain_number_is_read_as_a_tempo_once_the_length_is_known() {
             .unwrap()
     };
     assert_eq!((item(&m).tempo_centi, item(&m).length_ms), (None, None));
-    let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
     let (ticket, ask) = asked(&effects).unwrap();
     assert!(ask.guess);
     m.handle(Input::MaterialTrial(MaterialTrialNews {

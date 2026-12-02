@@ -25,9 +25,9 @@ use crate::state::Effect;
 /// An intent that waits for onsets.
 #[derive(Debug, Clone, PartialEq)]
 enum Job {
-    /// `Command::ExtractGroove` of a vocal clip that showed `take`.
+    /// `NotesCommand::ExtractGroove` of a vocal clip that showed `take`.
     Extract { clip: ClipId, take: TakeId },
-    /// `Command::Quantize` toward a parent with vocal clips.
+    /// `NotesCommand::Quantize` toward a parent with vocal clips.
     Quantize { take: u32, picked: Vec<u32> },
 }
 
@@ -76,7 +76,7 @@ impl Play {
         }
     }
 
-    /// `Command::SetGroove`.
+    /// `NotesCommand::SetGroove`.
     pub fn set_groove(&mut self, choice: GrooveChoice, velocity: bool) {
         let choice = match choice {
             GrooveChoice::Grid => Some(Choice::Grid),
@@ -91,7 +91,7 @@ impl Play {
         *q = q.with_groove(choice, velocity);
     }
 
-    /// `Command::SetGrooveParent`.
+    /// `NotesCommand::SetGrooveParent`.
     pub fn set_groove_parent(&mut self, track: Option<u32>, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;
@@ -101,7 +101,7 @@ impl Play {
         }
     }
 
-    /// `Command::DeleteGroove`.
+    /// `NotesCommand::DeleteGroove`.
     pub fn delete_groove(&mut self, id: u32, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;
@@ -111,7 +111,7 @@ impl Play {
         }
     }
 
-    /// `Command::ExtractGroove`. A keys clip is done at once; a vocal clip waits for its
+    /// `NotesCommand::ExtractGroove`. A keys clip is done at once; a vocal clip waits for its
     /// onsets ([`Play::groove_follow`]).
     pub fn extract_groove(&mut self, clip: u32, effects: &mut Vec<Effect>) {
         if self.busy() {

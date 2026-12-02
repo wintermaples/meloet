@@ -2848,7 +2848,7 @@ impl Play {
         if let Some(grid) = roll::Grid::new(s.division, s.triplet)
             && let Some(q) = roll::QuantizeSettings::new(grid, s.strength, s.swing, align)
         {
-            // 「型」 and 「クセを残す」 are set apart (`Command::SetGroove`, `SetKeepHabit`).
+            // 「型」 and 「クセを残す」 are set apart (`NotesCommand::SetGroove`, `SetKeepHabit`).
             let had = self.song.session.roll.quantize;
             self.song.session.roll.quantize = q
                 .with_groove(had.groove, had.groove_velocity)

@@ -7,8 +7,9 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, EAR_SPEED_START, EarCopyView, EarFocus, EarNoteView, EarSource, EarSourceView,
-    EarState, MixerCommand, TransportCommand, TransportState,
+    ArrangeCommand, Command, EAR_SPEED_START, EarCopyView, EarFocus, EarNoteView, EarSource,
+    EarSourceView, EarState, MixerCommand, NotesCommand, ShelfCommand, TransportCommand,
+    TransportState, WorkspaceCommand,
 };
 use meloet_sound::material::MaterialSound;
 use meloet_stretch::{EarNote, Focus};
@@ -83,9 +84,9 @@ fn song() -> Model {
 fn roll(m: &mut Model) {
     cmd(
         m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: meloet_protocol::Band::PianoRoll,
-        },
+        }),
     );
 }
 
@@ -147,7 +148,10 @@ fn open() -> (Model, u64, EarAsk) {
             to_bar: 3,
         }),
     );
-    let effects = cmd(&mut m, Command::SetEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
     let (ticket, ask) = ask_of(&effects);
     (m, ticket, ask)
 }
@@ -162,7 +166,10 @@ fn the_desk_opens_with_no_step_and_says_what_it_lacks() {
     let mut m = ready();
     roll(&mut m);
     assert_eq!(m.view().piano_roll.ear, None);
-    let effects = cmd(&mut m, Command::SetEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
     assert!(asks(&effects).is_empty());
     let view = ear(&m);
     assert_eq!(view.state, EarState::NoSource);
@@ -174,7 +181,10 @@ fn the_desk_opens_with_no_step_and_says_what_it_lacks() {
     );
 
     let mut m = song();
-    cmd(&mut m, Command::SetEarCopy { on: true });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
     let view = ear(&m);
     assert_eq!(view.state, EarState::NoRange);
     assert_eq!(view.source, Some(EarSource::Track { id: VOCAL }));
@@ -194,7 +204,10 @@ fn the_desk_opens_with_no_step_and_says_what_it_lacks() {
         }),
     );
     assert_eq!(ear(&m).state, EarState::TooLong);
-    cmd(&mut m, Command::SetEarCopy { on: false });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: false }),
+    );
     assert_eq!(m.view().piano_roll.ear, None);
     assert_eq!(m.play().undo_count(), 1, "the loop's step only");
 }
@@ -239,11 +252,23 @@ fn the_part_is_the_loops_range_and_its_notes_are_shown_at_their_ticks() {
         }]
     );
     // Nothing changed: nothing asked again.
-    assert!(asks(&cmd(&mut m, Command::SetEarSpeed { percent: 60 })).is_empty());
+    assert!(
+        asks(&cmd(
+            &mut m,
+            Command::Notes(NotesCommand::SetEarSpeed { percent: 60 })
+        ))
+        .is_empty()
+    );
     assert_eq!(ear(&m).speed, 60);
-    cmd(&mut m, Command::SetEarSpeed { percent: 20 });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarSpeed { percent: 20 }),
+    );
     assert_eq!(ear(&m).speed, 50);
-    cmd(&mut m, Command::SetEarSpeed { percent: 200 });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarSpeed { percent: 200 }),
+    );
     assert_eq!(ear(&m).speed, 100);
     assert_eq!(m.play().undo_count(), 1, "the loop's step only");
 }
@@ -252,7 +277,10 @@ fn the_part_is_the_loops_range_and_its_notes_are_shown_at_their_ticks() {
 fn heard_slower_on_the_sample_seat_and_the_speed_only_makes_the_sound_again() {
     let (mut m, ticket, _) = open();
     found(&mut m, ticket, Vec::new(), None);
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     let (ticket, ask) = ask_of(&effects);
     assert!(!ask.find, "the notes are there");
     assert_eq!(ask.speed, Some(EAR_SPEED_START));
@@ -275,7 +303,10 @@ fn heard_slower_on_the_sample_seat_and_the_speed_only_makes_the_sound_again() {
     let serial = view.serial;
 
     // Another speed: what plays stops until the part is made at it.
-    let effects = cmd(&mut m, Command::SetEarSpeed { percent: 50 });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarSpeed { percent: 50 }),
+    );
     assert!(stopped(&effects));
     let (ticket, ask) = ask_of(&effects);
     assert_eq!((ask.find, ask.speed), (false, Some(50)));
@@ -292,9 +323,9 @@ fn heard_slower_on_the_sample_seat_and_the_speed_only_makes_the_sound_again() {
     // Another focus: the notes are looked for again, and the sound made again.
     let effects = cmd(
         &mut m,
-        Command::SetEarFocus {
+        Command::Notes(NotesCommand::SetEarFocus {
             focus: EarFocus::Low,
-        },
+        }),
     );
     let (_, ask) = ask_of(&effects);
     assert_eq!(
@@ -304,7 +335,10 @@ fn heard_slower_on_the_sample_seat_and_the_speed_only_makes_the_sound_again() {
     assert_eq!(ear(&m).state, EarState::Finding);
 
     // ■.
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: false }),
+    );
     assert!(!ear(&m).playing);
     assert!(!stopped(&effects), "nothing was on the seat");
     assert_eq!(m.play().undo_count(), 1);
@@ -314,7 +348,10 @@ fn heard_slower_on_the_sample_seat_and_the_speed_only_makes_the_sound_again() {
 fn the_song_starting_a_sample_or_closing_the_desk_stops_what_it_plays() {
     let (mut m, ticket, _) = open();
     found(&mut m, ticket, Vec::new(), None);
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     let (ticket, _) = ask_of(&effects);
     m.handle(Input::EarCopy(EarNews {
         ticket,
@@ -330,64 +367,88 @@ fn the_song_starting_a_sample_or_closing_the_desk_stops_what_it_plays() {
     assert!(!ear(&m).playing);
     assert_ne!(m.view().transport.state, TransportState::Stopped);
     // Not while the song moves.
-    cmd(&mut m, Command::PlayEarCopy { on: true });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(!ear(&m).playing);
     cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
 
     // The sound made is kept: heard again at once.
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(played(&effects).is_some());
     assert!(asks(&effects).is_empty());
 
     // A sample of the shelf takes the seat.
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: meloet_protocol::ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::PlaySample {
+        Command::Shelf(ShelfCommand::PlaySample {
             instrument: meloet_protocol::InstrumentKind::SynthLead,
-        },
+        }),
     );
     assert!(m.play().sample_playing());
     assert!(!ear(&m).playing);
     // ▶ again puts the sample away.
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(stopped(&effects) && played(&effects).is_some());
     assert!(!m.play().sample_playing());
 
     // The piano roll closing: the desk is not shown and stops; it is there again when the
     // piano roll opens.
     assert!(ear(&m).playing);
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(played(&effects).is_none(), "it plays already");
     let effects = {
         let mut effects = Vec::new();
         effects.extend(cmd(
             &mut m,
-            Command::ToggleBand {
+            Command::Workspace(WorkspaceCommand::ToggleBand {
                 band: meloet_protocol::Band::PianoRoll,
-            },
+            }),
         ));
         effects
     };
     assert!(stopped(&effects));
     assert_eq!(m.view().piano_roll.ear, None);
-    cmd(&mut m, Command::PlayEarCopy { on: true });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     roll(&mut m);
     assert!(!ear(&m).playing);
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(played(&effects).is_some());
 
     // Closing the desk.
-    let effects = cmd(&mut m, Command::SetEarCopy { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: false }),
+    );
     assert!(stopped(&effects));
     assert_eq!(m.view().piano_roll.ear, None);
     // Open again: the notes are still there; nothing plays.
-    let effects = cmd(&mut m, Command::SetEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
     assert!(asks(&effects).is_empty());
     assert!(!ear(&m).playing);
     assert_eq!(ear(&m).state, EarState::Ready);
@@ -408,13 +469,22 @@ fn the_audio_changing_under_the_part_finds_again_and_gives_up_the_work_before() 
     assert!(second > ticket);
     assert_eq!(ask.from, (seconds_at(&m, BAR) * 48_000.0).round() as u64);
     // Closing gives up what is looked for.
-    let effects = cmd(&mut m, Command::SetEarCopy { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: false }),
+    );
     assert_eq!(asks(&effects).len(), 1);
     assert!(asks(&effects)[0].1.is_none());
     // The track's clip gone: nothing over the part, which is silence to look at.
-    cmd(&mut m, Command::SetEarCopy { on: true });
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
-    let effects = cmd(&mut m, Command::DeleteSelected);
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
+    let effects = cmd(&mut m, Command::Arrange(ArrangeCommand::DeleteSelected));
     if let [(_, Some(ask))] = &asks(&effects)[..] {
         assert_eq!(ask.from_audio, EarFrom::Clips(Vec::new()));
     } else {
@@ -431,7 +501,10 @@ fn audio_that_does_not_read_is_said_and_not_asked_for_again() {
     }));
     assert!(asks(&effects).is_empty());
     assert_eq!(ear(&m).state, EarState::Unreadable);
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(asks(&effects).is_empty());
     assert!(!ear(&m).playing);
 }
@@ -456,7 +529,10 @@ fn the_reference_comes_first_and_is_heard_as_loud_as_the_toggle_hears_it() {
             _ => None,
         })
         .unwrap();
-    let effects = cmd(&mut m, Command::SetEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
     assert!(asks(&effects).is_empty(), "the reference is not ready");
     assert_eq!(ear(&m).state, EarState::Finding);
     assert_eq!(ear(&m).source, Some(EarSource::Reference));
@@ -488,18 +564,18 @@ fn the_reference_comes_first_and_is_heard_as_loud_as_the_toggle_hears_it() {
     // The track chosen instead.
     let effects = cmd(
         &mut m,
-        Command::SetEarSource {
+        Command::Notes(NotesCommand::SetEarSource {
             source: EarSource::Track { id: VOCAL },
-        },
+        }),
     );
     let (_, ask) = ask_of(&effects);
     assert!(matches!(ask.from_audio, EarFrom::Clips(_)));
     // A track that is not a vocal track of the song is passed over.
     cmd(
         &mut m,
-        Command::SetEarSource {
+        Command::Notes(NotesCommand::SetEarSource {
             source: EarSource::Track { id: 999 },
-        },
+        }),
     );
     assert_eq!(ear(&m).source, Some(EarSource::Track { id: VOCAL }));
 }
@@ -524,7 +600,10 @@ fn the_reference_measured_anew_is_made_again_at_its_new_gain() {
             _ => None,
         })
         .unwrap();
-    cmd(&mut m, Command::SetEarCopy { on: true });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetEarCopy { on: true }),
+    );
     let effects = m.handle(Input::Reference(ReferenceNews::Ready {
         ticket,
         prepared: Prepared {
@@ -538,7 +617,10 @@ fn the_reference_measured_anew_is_made_again_at_its_new_gain() {
     }));
     let (ticket, _) = ask_of(&effects);
     found(&mut m, ticket, Vec::new(), None);
-    let (ticket, first) = ask_of(&cmd(&mut m, Command::PlayEarCopy { on: true }));
+    let (ticket, first) = ask_of(&cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    ));
     let effects = m.handle(Input::EarCopy(EarNews {
         ticket,
         result: Ok(EarMade {
@@ -566,18 +648,21 @@ fn the_reference_measured_anew_is_made_again_at_its_new_gain() {
 fn a_sample_started_while_the_part_is_made_wins() {
     let (mut m, ticket, _) = open();
     found(&mut m, ticket, Vec::new(), None);
-    let (ticket, _) = ask_of(&cmd(&mut m, Command::PlayEarCopy { on: true }));
+    let (ticket, _) = ask_of(&cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    ));
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: meloet_protocol::ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::PlaySample {
+        Command::Shelf(ShelfCommand::PlaySample {
             instrument: meloet_protocol::InstrumentKind::SynthLead,
-        },
+        }),
     );
     assert!(!ear(&m).playing);
     let effects = m.handle(Input::EarCopy(EarNews {
@@ -590,7 +675,10 @@ fn a_sample_started_while_the_part_is_made_wins() {
     assert!(played(&effects).is_none() && !stopped(&effects));
     assert!(m.play().sample_playing());
     // ▶ pressed while the sample plays: the desk wins.
-    let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Notes(NotesCommand::PlayEarCopy { on: true }),
+    );
     assert!(played(&effects).is_some() && stopped(&effects));
 }
 
@@ -634,13 +722,13 @@ fn a_note_written_from_the_desk_is_one_step() {
     let before = m.play().undo_count();
     cmd(
         &mut m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: None,
             start: note.start,
             length: note.end - note.start,
             key: (f64::from(note.cents) / 100.0).round() as u8,
             velocity: 100,
-        },
+        }),
     );
     assert_eq!(m.play().undo_count(), before + 1);
     // The desk did not change: the notes found stay.

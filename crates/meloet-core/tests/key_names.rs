@@ -22,8 +22,8 @@ use meloet_core::{Core, CoreOptions};
 use meloet_model::notes::{self, WriteAt};
 use meloet_model::{Made, Note};
 use meloet_protocol::{
-    AppState, Command, ExportChange, ExportCommand, ExportFormat, ExportRunView, PluginState,
-    ScaleMode, SoundView, StatusMessage, TracksCommand,
+    AppState, Command, ExportChange, ExportCommand, ExportFormat, ExportRunView, NotesCommand,
+    PluginState, ScaleMode, SoundView, StatusMessage, TracksCommand,
 };
 
 use font::{Font, Inst, KEY_RANGE, Preset, SAMPLE_ID, Smp, flat, range};
@@ -277,24 +277,24 @@ fn a_plugin_that_names_its_keys_writes_keys_outside_the_locked_scale() {
     });
     let id = |track: u32| state.song.tracks[track as usize - 1].id;
     // C# major: 38 (the snare) is outside it.
-    core.send(Command::SetMusicalScale {
+    core.send(Command::Notes(NotesCommand::SetMusicalScale {
         root: 1,
         mode: ScaleMode::Major,
         lock: true,
         highlight: true,
-    });
+    }));
     let write = |track: u32| {
         core.send(Command::Tracks(TracksCommand::SelectTrack {
             track: id(track),
             from_arm: false,
         }));
-        core.send(Command::AddNote {
+        core.send(Command::Notes(NotesCommand::AddNote {
             take: None,
             start: 0,
             length: 480,
             key: 38,
             velocity: 100,
-        });
+        }));
         let state = core.snapshot().state;
         let clips = state.song.tracks[track as usize - 1].clips.len();
         (state.status.message, clips)
@@ -434,11 +434,11 @@ fn a_pattern_goes_on_a_plugin_that_names_its_keys() {
             track: id(track),
             from_arm: false,
         }));
-        core.send(Command::AddPattern {
+        core.send(Command::Notes(NotesCommand::AddPattern {
             take: None,
             id: "eightBeat".into(),
             start: 0,
-        });
+        }));
         core.snapshot().state
     };
 

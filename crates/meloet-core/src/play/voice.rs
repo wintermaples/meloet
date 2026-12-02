@@ -26,7 +26,7 @@ pub(super) struct VoiceBook {
     pub(super) asked: Option<VoiceKey>,
     /// The audio of this one could not be read; not asked again until the files change.
     failed: Option<VoiceKey>,
-    /// 「主旋律」 (`Command::SetVoiceLead`). Not part of the song.
+    /// 「主旋律」 (`AudioCommand::SetVoiceLead`). Not part of the song.
     pub(super) lead: Option<TrackId>,
 }
 
@@ -198,7 +198,7 @@ impl Play {
         Some(voice.encode(take.take.id.0, &take.take.fixes))
     }
 
-    /// `Command::FixPitch`.
+    /// `AudioCommand::FixPitch`.
     pub fn fix_pitch(
         &mut self,
         clip: u32,
@@ -251,7 +251,7 @@ impl Play {
         }
     }
 
-    /// `Command::SetPitchMethod`.
+    /// `AudioCommand::SetPitchMethod`.
     pub fn set_pitch_method(&mut self, clip: u32, method: PitchMethod, effects: &mut Vec<Effect>) {
         if self.busy() {
             return;

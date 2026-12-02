@@ -163,7 +163,7 @@ pub struct Measuring {
     pub capture: Option<TrackId>,
     /// The clash map of one track of `alone` against the others (docs/architecture.md 27-27),
     /// answered in [`ExportNews::Measured::clash`].
-    pub clash: Option<crate::hearing::clash::ClashAsk>,
+    pub clash: Option<meloet_analysis::hearing::clash::ClashAsk>,
 }
 
 /// Where a rendered job goes, and as what.
@@ -239,7 +239,7 @@ pub enum ExportNews {
         /// none. When the capture could not begin, nothing is rendered and `passes` is empty.
         captured: Option<Result<Vec<crate::ai::AiOutputLevel>, crate::ai::AiRefusal>>,
         /// With [`Measuring::clash`].
-        clash: Option<Box<crate::hearing::clash::ClashFound>>,
+        clash: Option<Box<meloet_analysis::hearing::clash::ClashFound>>,
     },
 }
 

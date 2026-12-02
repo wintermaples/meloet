@@ -2362,6 +2362,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "meloet-analysis"
+version = "0.7.0"
+dependencies = [
+ "ebur128",
+ "meloet-engine",
+ "meloet-model",
+ "meloet-protocol",
+ "meloet-stretch",
+]
+
+[[package]]
 name = "meloet-app"
 version = "0.7.0"
 dependencies = [
@@ -2387,6 +2398,7 @@ dependencies = [
  "ebur128",
  "flacenc",
  "lofty",
+ "meloet-analysis",
  "meloet-core",
  "meloet-devices",
  "meloet-engine",

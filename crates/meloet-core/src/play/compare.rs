@@ -5,7 +5,7 @@
 //! The two are measured at once on the sound itself: what goes into the slot and what comes
 //! out of its effect, whichever is heard (the effect runs while it is passed by). The analysis
 //! thread works out the integrated loudness (BS.1770, gated) of both from when the insert last
-//! changed (`crate::analysis::compare`); once both have had `COMPARE_MEASURE_S` of sound over
+//! changed (`meloet_analysis::live::compare`); once both have had `COMPARE_MEASURE_S` of sound over
 //! the gates, the difference comes here (`Input::CompareLoudness`) and keeps coming as it
 //! settles. Silence is under the gates: it counts for nothing, the number does not move, and
 //! the gains stay where they were (none before the first number).

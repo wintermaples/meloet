@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use meloet_analysis::live::{Analysis, Readings};
 use meloet_devices::{DeviceWatcher, DevicesError, DevicesEvent};
 use meloet_engine::{
     AudioOutput, Chord, Engine, EngineCommand, EngineConfig, EngineHandle, EngineMeters,
@@ -40,7 +41,6 @@ use crate::ai::{
     AiAnswer, AiAsk, AiLevels, AiMeasure, AiOutputLevels, AiOutputsMeasure, AiRefusal, AiRender,
     AiRendered, AiSong, AiSwitch,
 };
-use crate::analysis::{Analysis, Readings};
 use crate::audiofiles::keeper::AudioNews;
 use crate::audiofiles::{AudioStore, Settling};
 use crate::export::{ExportAsk, ExportNews};

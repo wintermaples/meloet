@@ -228,7 +228,7 @@ enum Msg {
 }
 
 /// The thread, from its start to its end (with the owner: dropping this stops it).
-pub(crate) struct Analysis {
+pub struct Analysis {
     tx: Sender<Msg>,
     thread: Option<JoinHandle<()>>,
     readings: Arc<Readings>,

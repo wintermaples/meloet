@@ -2,8 +2,7 @@
 //! the rule of what a play measures.
 
 use super::*;
-use crate::export::loudness::TruePeak;
-use crate::hearing::Listener;
+use crate::hearing::{Listener, TruePeak};
 
 const RATE: u32 = 48_000;
 

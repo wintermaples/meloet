@@ -9,7 +9,7 @@ use meloet_protocol::CLASH_BANDS;
 
 use super::{SILENT_BAND, window_frames};
 
-/// The octave bands of `AiBandLayout::Octave` (31.5 Hz to 16 kHz) that make each band of the
+/// The octave bands of `BandLayout::Octave` (31.5 Hz to 16 kHz) that make each band of the
 /// map.
 pub(crate) const OCTAVES_OF: [std::ops::Range<usize>; CLASH_BANDS] = [0..3, 3..5, 5..7, 7..10];
 const OCTAVES: usize = 10;
@@ -127,7 +127,7 @@ fn median(values: &mut [f64]) -> Option<f64> {
 
 /// The map. `windows[i]`: the octave band powers (`OCTAVES` a window) of the rendering of
 /// `alone[i]`, every window of the range.
-pub(crate) fn clash(windows: &[&[f64]], ask: &ClashAsk, rate: u32) -> ClashFound {
+pub fn clash(windows: &[&[f64]], ask: &ClashAsk, rate: u32) -> ClashFound {
     let slices = ask.cuts.len() + 1;
     let partners: Vec<usize> = (0..windows.len()).filter(|&i| i != ask.chosen).collect();
     let count = (windows.iter())

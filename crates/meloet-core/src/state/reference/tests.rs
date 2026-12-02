@@ -2,13 +2,13 @@
 
 use std::path::PathBuf;
 
+use meloet_analysis::live::Wants;
 use meloet_model::Song;
 use meloet_protocol::Command;
 
 use super::super::tests::{HP_NODE, playing};
 use super::super::{Effect, Input, Model};
 use super::*;
-use crate::analysis::Wants;
 
 fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
     m.handle(Input::Command(command))

@@ -8,7 +8,7 @@ use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use meloet_core::analysis::spectrum::{HOP_FRAMES, Spectrum};
+use meloet_analysis::live::spectrum::{HOP_FRAMES, Spectrum};
 
 struct Counting;
 

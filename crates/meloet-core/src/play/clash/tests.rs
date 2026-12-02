@@ -149,12 +149,12 @@ fn no_clip_or_nobody_with_it_means_nothing_to_render() {
 /// down by 4 dB.
 #[test]
 fn the_duck_threshold_is_the_level_the_bell_hears() {
+    use meloet_analysis::hearing::clash::{ClashAsk, clash};
+    use meloet_analysis::hearing::{Listener, bands};
     use meloet_engine::EffectContext;
     use meloet_model::effects::dynamic_eq as d;
 
     use crate::ai::AiBandLayout;
-    use crate::hearing::clash::{ClashAsk, clash};
-    use crate::hearing::{Listener, bands};
 
     let rate = 48_000.0f32;
     let hz = 251.19f32;

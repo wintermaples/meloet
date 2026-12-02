@@ -1,4 +1,4 @@
-//! Round 14 M1, sends and buses (spec 3): up to eight returns (`SendBus` A to H; A and B are
+//! Sends and buses (spec 3): up to eight returns (`SendBus` A to H; A and B are
 //! always there), each send taken before or after the track's fader, and the output of a
 //! track or of a folder's bus chosen between the master and the bus of a folder.
 

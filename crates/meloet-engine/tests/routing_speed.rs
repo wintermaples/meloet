@@ -1,4 +1,4 @@
-//! How long one block takes with many tracks, the eight returns and the buses (round 14 M1).
+//! How long one block takes with many tracks, the eight returns and the buses.
 //! Run in release, on a quiet PC:
 //! `cargo test --release -p meloet-engine --test routing_speed -- --ignored --nocapture`
 

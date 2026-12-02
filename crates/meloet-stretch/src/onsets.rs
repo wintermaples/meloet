@@ -1,4 +1,4 @@
-//! Onsets: where the sounds of a piece of audio begin (round 14, E3), and the tempo their
+//! Onsets: where the sounds of a piece of audio begin, and the tempo their
 //! spacing suggests.
 //!
 //! The audio is mixed to one channel and split into three bands (below 200 Hz, 200 Hz to
@@ -11,7 +11,7 @@
 //! looked for in steps of 1 ms: the first one where the audio leaves the level it had
 //! before.
 //!
-//! Nothing here knows clips or songs: warp (E3) uses it for its markers, and anything that
+//! Nothing here knows clips or songs: warp uses it for its markers, and anything that
 //! cuts audio at its hits can use the same list.
 
 use std::sync::atomic::{AtomicBool, Ordering};

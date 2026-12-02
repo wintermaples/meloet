@@ -210,9 +210,9 @@ fn before_the_head_the_head_goes_on_without_a_ramp() {
     );
 }
 
-/// `Transport::frames_between` of `crates/meloet-engine/src/engine.rs` as it was before the
-/// tempo map: positions are ticks × `scale`, with `scale` = 6000 × sample rate, and one frame
-/// moves the position by `step` = tempo in hundredths × ticks per quarter note.
+/// `Transport::frames_between` of `crates/meloet-engine/src/engine.rs` at one fixed tempo,
+/// without the tempo map: positions are ticks × `scale`, with `scale` = 6000 × sample rate,
+/// and one frame moves the position by `step` = tempo in hundredths × ticks per quarter note.
 fn frames_between(from: i128, to: i128, step: i128) -> i128 {
     let gap = to - from;
     if gap <= 0 { 0 } else { (gap + step - 1) / step }

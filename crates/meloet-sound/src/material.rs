@@ -1,4 +1,4 @@
-//! Round 14 X3: the trial of a material of the shelf (a loop or a one-shot of the person's
+//! The trial of a material of the shelf (a loop or a one-shot of the person's
 //! own folders), played once on the engine's sample seat. The core reads the file, brings it
 //! to the engine's rate and to the song's tempo on a thread of its own; this only plays what
 //! it made, from its first frame to its last.
@@ -70,7 +70,7 @@ impl Instrument for MaterialPlayer {
     }
 }
 
-/// Plays a [`MaterialSound`] again and again from its head (round 14 E12, the ear-copy
+/// Plays a [`MaterialSound`] again and again from its head (the ear-copy
 /// desk), until it is reset. Keys and controllers are passed over.
 pub struct MaterialLoop {
     sound: Arc<MaterialSound>,

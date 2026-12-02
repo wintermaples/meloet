@@ -100,7 +100,7 @@ lanes: Array<LaneView>,
  */
 clips: Array<ClipView>, 
 /**
- * Round 12 E2 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
+ * 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
  */
 arp: Arp, 
 /**

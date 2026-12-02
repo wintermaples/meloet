@@ -1,4 +1,4 @@
-//! Round 14 F2: the keys the person set for operations in 「キーの一覧」
+//! The keys the person set for operations in 「キーの一覧」
 //! (`Command::SetShortcut`, `Command::ResetShortcuts`, `WorkspaceView::shortcuts`).
 //!
 //! An operation is named by the command palette's id (`ui/src/components/palette/operations.ts`);

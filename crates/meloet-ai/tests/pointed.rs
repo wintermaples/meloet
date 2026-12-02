@@ -1,4 +1,4 @@
-//! 「AI に見せる」 (round 14 AI4) through the AI link's socket: the person points in meloet,
+//! 「AI に見せる」 through the AI link's socket: the person points in meloet,
 //! the AI reads it with get_pointed.
 
 mod common;

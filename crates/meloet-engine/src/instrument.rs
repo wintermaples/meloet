@@ -159,7 +159,6 @@ pub trait Instrument: Send {
     fn asks_ahead(&self) -> bool {
         false
     }
-    // round 14 X2
     /// [`Instrument::ask`] with the time (CLOCK_MONOTONIC µs) at which an instrument whose
     /// sound is made outside meloet is to be told the events that came before it, so that
     /// its sound reaches the ear with the song's: the events of the stretch heard through the

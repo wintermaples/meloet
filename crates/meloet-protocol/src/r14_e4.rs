@@ -1,4 +1,4 @@
-//! Sounds made of the song's own audio (round 14 E4, 「音を切って鍵盤で鳴らす」;
+//! Sounds made of the song's own audio (「音を切って鍵盤で鳴らす」;
 //! docs/architecture.md 27-12).
 //!
 //! A sound is a piece of an audio file of the song (a vocal clip's, or a file brought in for

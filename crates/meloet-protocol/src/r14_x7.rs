@@ -1,8 +1,8 @@
-//! The pack and the sounding insurance (round 14 X7, 「箱詰めと「鳴る保険」」;
+//! The pack and the sounding insurance (「箱詰めと「鳴る保険」」;
 //! docs/architecture.md 27-36).
 //!
 //! 「ファイル ▸ 箱に詰める…」 (`Command::OpenPack`) opens the export dialog with 「範囲」 at
-//! `ExportRange::Pack`. The dialog's check renders the baked sound (round 14 M7) of each keys
+//! `ExportRange::Pack`. The dialog's check renders the baked sound of each keys
 //! track with a plugin, as 「トラックごと」 renders a track, with the states the plugins have
 //! now; 「書き出す」 writes one new folder (`ExportDialogView::place`, ending in "/") with the
 //! song file, its audio files, the SF2 and SFZ files it uses, and those baked sounds, named

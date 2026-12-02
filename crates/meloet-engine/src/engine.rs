@@ -37,15 +37,12 @@ use meloet_plugin::ipc::futex::monotonic_ns;
 
 mod arp;
 use arp::ArpPlayer;
-// round 14 M1
 mod routing;
 use routing::{BusRoutes, Route};
-// round 13 P3
 mod reference;
 use reference::Reference;
 pub use reference::{REFERENCE_GAIN_MAX, REFERENCE_SEAT};
 
-// round 14 X2
 mod clockout;
 use clockout::{ClockOut, Stretch};
 
@@ -317,7 +314,7 @@ pub enum EngineCommand {
     SetMetronome {
         on: bool,
     },
-    /// 「モノで聞く」 (round 12 M3): what comes out of the master's inserts is left and right
+    /// 「モノで聞く」: what comes out of the master's inserts is left and right
     /// mixed into one, the same on both sides, before the master's meter and the analysis
     /// ring; it moves there and back over [`RAMP_S`]. Only for listening: an export's engine is
     /// never told.
@@ -378,7 +375,6 @@ pub enum EngineCommand {
         track: usize,
         arp: Arp,
     },
-    // round 13 V2
     /// Use [`EngineHandle::set_voice_effects`]. What the track's voice goes through before it
     /// is heard (`None`: nothing), in place of what it went through before, which comes back
     /// on the effects' retired ring. Only the voice: never the vocal clips, nor the recording.
@@ -386,14 +382,12 @@ pub enum EngineCommand {
         track: usize,
         effects: Option<Box<dyn Effect>>,
     },
-    // round 13 V2
     /// A value of the track's voice effects ([`Effect::set_param`]). Nothing when it has none.
     SetVoiceEffectParam {
         track: usize,
         index: u32,
         value: f32,
     },
-    // round 13 P2
     /// 「何の音で下げるか」: the effect in insert `slot` of `track` hears the sound of track
     /// `source` after its fader and pan, over the same frames, in place of the sound it works
     /// on ([`crate::Effect::process_keyed`]); `None`: its own sound. The engine renders
@@ -413,7 +407,6 @@ pub enum EngineCommand {
     SetKeyOnlyTracks {
         tracks: TrackSet,
     },
-    // round 13 P3
     /// 「参考曲」: while `on` and the song plays (not counting in, not recording), what comes
     /// out is the reference on [`REFERENCE_SEAT`] instead of the song, going over in 10 ms; the
     /// song goes on under it, and its meters stay the song's. `gain` is linear (at most
@@ -423,7 +416,6 @@ pub enum EngineCommand {
         on: bool,
         gain: f32,
     },
-    // round 13 P1
     /// Where the track's sound goes after its fader, pan and sends: the bus of a folder
     /// (0..[`FOLDER_BUSES`]), or the master (`None`). The sends stay as they are. The way
     /// before fades into the new one over [`FADE_S`]. The buses are summed after every
@@ -438,7 +430,6 @@ pub enum EngineCommand {
     ClearFolder {
         folder: usize,
     },
-    // round 14 M11
     /// The insert slot heard in and out in turn, at the same loudness (`None`: none is; at
     /// most one in the engine, and the one before goes back to plain). Only for listening: an
     /// export's engine is never told.
@@ -458,7 +449,6 @@ pub enum EngineCommand {
         passed: f32,
         serial: u32,
     },
-    // round 14 M1
     /// Where the bus of a folder goes after its fader and pan: the bus of another folder, or
     /// the master (`None`). The way before fades into the new one over [`FADE_S`]. A bus is
     /// rendered after every bus that goes to it, in the same block. A way that would bring
@@ -467,7 +457,6 @@ pub enum EngineCommand {
         folder: usize,
         to: Option<usize>,
     },
-    // round 14 M7
     /// 「フリーズ」: while `on`, the track's clips ([`EngineCommand::SetClips`]) are its baked
     /// sound, the sound it gave after its slots. They stand for its instrument and its slots,
     /// which are not run, and come in right after the slots; fader, pan, sends, key, meter
@@ -482,7 +471,6 @@ pub enum EngineCommand {
         track: usize,
         on: bool,
     },
-    // round 14 X3
     /// Use [`EngineHandle::play_sample_on_beat`]. As `PlaySample`, but while the transport
     /// moves (count-in too) the instrument waits and goes on the sample seat at the next beat
     /// of the metronome's grid, whether the metronome sounds or not; the song stopping lets it
@@ -491,7 +479,6 @@ pub enum EngineCommand {
     PlaySampleOnBeat {
         instrument: Box<dyn Instrument>,
     },
-    // round 14 K1
     /// While the song plays: at the first frame at or past `at` the song goes on from `to`,
     /// as a `Locate` done on that frame (the notes that sound are let go, the vocal clips
     /// come in again after their fade, and the run of the transport ends there). One jump
@@ -502,7 +489,6 @@ pub enum EngineCommand {
         at: u64,
         to: u64,
     },
-    // round 14 M5
     /// The insert slot whose sound, as it comes out of the slot, goes to the watch ring of
     /// [`AnalysisReader`] under `serial` ([`AnalysisReader::watch_serial`]): the built-in EQ
     /// whose drawn view is open. `None`: none (at most one in the engine). The mark belongs to
@@ -512,7 +498,6 @@ pub enum EngineCommand {
         at: Option<(MixStrip, usize)>,
         serial: u32,
     },
-    // round 14 M10
     /// A gain (linear) on what comes out of the master's inserts, before 「モノで聞く」, the
     /// master's meter, the analysis ring and the output: the louder of two mixes heard in turn
     /// brought down to the other. It moves there over [`RAMP_S`]; at 1.0 and steady nothing is
@@ -520,7 +505,6 @@ pub enum EngineCommand {
     SetListenTrim {
         gain: f32,
     },
-    // round 14 X2
     /// The MIDI clock goes into the ring of [`EngineHandle::take_clock_out`] while `on`
     /// (`crate::outside`). Turned off while the song moves, a Stop goes first.
     SetMidiClock {
@@ -839,7 +823,7 @@ impl EngineMeters {
     }
 
     /// Left and right peak of the bus of a folder since the last call, after its fader and
-    /// pan (round 13 P1).
+    /// pan.
     pub fn take_folder_peak(&self, folder: usize) -> [f32; 2] {
         self.folders
             .get(folder)
@@ -1092,7 +1076,7 @@ struct Track {
     clips: ClipPlayer,
     /// 「アルペジオ」 of the track; it runs while the track is the play target.
     arp: Arp,
-    /// Round 13 V2: what the voice goes through before it is heard (`SetVoiceEffects`); the
+    /// What the voice goes through before it is heard (`SetVoiceEffects`); the
     /// vocal clips and the recording never do.
     voice_fx: Option<Box<dyn Effect>>,
     /// 1: what the track gives goes to the master and the returns; 0: only the keys hear it
@@ -2265,7 +2249,7 @@ pub struct Engine {
     returns_fed: u8,
     /// The returns that were rendered in the last piece: they were sent to, or hold effects.
     returns_live: u8,
-    /// The buses of folders (round 13 P1), and what goes to them over the piece.
+    /// The buses of folders, and what goes to them over the piece.
     buses: Box<[Strip]>,
     bus_sums: Box<[[Box<[f32]>; 2]]>,
     /// Where each bus goes, and the order they are rendered in.
@@ -2334,19 +2318,14 @@ pub struct Engine {
     /// What goes out is cut to ±1.0 (0 dB), to spare ears and speakers.
     clamp_out: bool,
     mono: Mono,
-    // round 13 P3
     reference: Reference,
-    // round 14 M11
     /// What the compared slot needs; and the strip it is on.
     listen: ListenAid,
     listen_strip: Option<MixStrip>,
-    // round 14 M10
     /// [`EngineCommand::SetListenTrim`].
     listen_trim: Ramp,
-    // round 14 M5
     /// The strip of the watched slot.
     watch_strip: Option<MixStrip>,
-    // round 14 X2
     clock_out: ClockOut,
     /// A track that gives nothing in a stretch skips what would only multiply or add zeros,
     /// and the slots that silence would not change (docs/architecture.md 27-1). Off only in
@@ -4802,7 +4781,7 @@ impl Engine {
     }
 }
 
-/// The lane of the master's fader (round 12, M5). The master's strip is not cut into
+/// The lane of the master's fader. The master's strip is not cut into
 /// stretches, so the ticks its lane is read at are kept from each stretch of the piece
 /// ([`MasterAuto::mark`]) until the strip comes ([`MasterAuto::level`]): the same steps, the
 /// same line and the same slope as a track's fader ([`Job::level`]).
@@ -4889,7 +4868,7 @@ impl MasterAuto {
     }
 }
 
-/// Round 14 M10: the listen-only gain on what comes out of the master's inserts.
+/// The listen-only gain on what comes out of the master's inserts.
 fn trim(gain: &mut Ramp, left: &mut [f32], right: &mut [f32]) {
     if gain.steady() && gain.now() == 1.0 {
         return;
@@ -5572,7 +5551,7 @@ impl Job<'_> {
             track.strip.inserts(&mut io, auto, quiet)
         };
         if baked {
-            // The baked sound stands for the instrument and the slots (M7).
+            // The baked sound stands for the instrument and the slots.
             let (baked_l, baked_r) = (&mut old_l[..frames], &mut old_r[..frames]);
             baked_l.fill(0.0);
             baked_r.fill(0.0);
@@ -5947,7 +5926,6 @@ pub struct EngineHandle {
     meters: Arc<EngineMeters>,
     max_frames: usize,
     plugin_block: Arc<PluginBlock>,
-    // round 14 X2
     clock_out: Option<OutsideReader>,
     /// [`EngineConfig::workers`] and [`EngineConfig::worker_priority`], for
     /// [`EngineHandle::rebuild`].
@@ -5998,7 +5976,7 @@ impl EngineHandle {
         self.waiting.len()
     }
 
-    /// The ring of the PC keyboard (R2): its keys are played as the MIDI thread's are, and
+    /// The ring of the PC keyboard: its keys are played as the MIDI thread's are, and
     /// read with them in the order of their `t_us`, which must not go back. Only the thread
     /// that owns this handle pushes into it; [`EngineHandle::rebuild`] makes a new one.
     pub fn typed_in(&mut self) -> &mut MidiFeed {
@@ -6066,8 +6044,8 @@ impl EngineHandle {
         })
     }
 
-    /// What the voice of the vocal track on `track` goes through before it is heard (round 13
-    /// V2), prepared here for the stream's rate; the one before comes back through
+    /// What the voice of the vocal track on `track` goes through before it is heard,
+    /// prepared here for the stream's rate; the one before comes back through
     /// [`EngineHandle::take_retired_effect`].
     pub fn set_voice_effects(
         &mut self,

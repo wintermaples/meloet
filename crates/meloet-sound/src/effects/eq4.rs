@@ -1,4 +1,4 @@
-//! EQ: low shelf, two peaks, high shelf, and (round 14 M5) four more peaks while in use, and a
+//! EQ: low shelf, two peaks, high shelf, and four more peaks while in use, and a
 //! cut in place of each shelf. Design: Andrew Simper's linear trapezoidal state variable filter
 //! (cytomic.com, "SvfLinearTrapOptimised2"); width to Q as in RBJ's cookbook; the cuts are
 //! Butterworth. What it does at each frequency is `meloet_model::effects::eq_curve`, the line
@@ -197,7 +197,7 @@ impl CutFilter {
     }
 }
 
-/// Round 14 M5: 「低い音を切る」 (a high-pass) or 「高い音を切る」 (a low-pass) of a band. Turning it
+/// 「低い音を切る」 (a high-pass) or 「高い音を切る」 (a low-pass) of a band. Turning it
 /// on or off fades it in or out over [`FADE_S`]; another slope fades from the cut as it was
 /// into the new one over the same time. Not run at all while off.
 struct Cut {
@@ -330,7 +330,7 @@ impl Cut {
     }
 }
 
-/// Round 14 M5: bands 5 to 8, peaks that are heard only while in use. One not in use goes to
+/// Bands 5 to 8, peaks that are heard only while in use. One not in use goes to
 /// 0 dB over [`SMOOTH_S`] and is then not run at all; put in use, it comes in from 0 dB where it
 /// was put, with no sweep.
 struct Extra {
@@ -396,7 +396,6 @@ pub struct Eq4 {
     fade_frames: u32,
     fresh: bool,
     bands: [Band; 4],
-    // round 14 M5
     /// The gains set on the low and the high band; the shelf of a band that cuts is at 0 dB.
     shelf_gain: [f32; 2],
     /// Of the low band, of the high band.
@@ -569,7 +568,7 @@ impl Effect for Eq4 {
 mod tests {
     use super::*;
 
-    /// The EQ as it was before round 14 M5: its four bands in a row.
+    /// The EQ with only its first four bands, in a row.
     struct Before {
         bands: [Band; 4],
         fresh: bool,
@@ -607,7 +606,7 @@ mod tests {
         }
     }
 
-    /// A song of before round 14 sounds the same, to the bit: its new rows are at their
+    /// An older song sounds the same, to the bit: its later rows are at their
     /// defaults, and a band or a cut that is not heard is not run.
     #[test]
     fn the_first_ten_rows_sound_as_before() {

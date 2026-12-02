@@ -280,7 +280,7 @@ pub fn rename_marker(doc: &Doc, id: MarkerId, name: &str) -> Result<Edit, EditEr
     ))
 }
 
-/// The color of the marker's box in the section lane (round 14 K1); `None`: none of its own.
+/// The color of the marker's box in the section lane; `None`: none of its own.
 pub fn set_marker_color(
     doc: &Doc,
     id: MarkerId,

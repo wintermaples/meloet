@@ -2218,7 +2218,7 @@ fn keys_outside_a_recording_leave_room_for_what_a_recording_says() {
     assert!((3000..4096).contains(&kept), "{kept}");
 }
 
-/// R2: the PC keyboard's ring is read with the MIDI ring in the order the keys were played,
+/// The PC keyboard's ring is read with the MIDI ring in the order the keys were played,
 /// both sound on the play target, and only the MIDI keyboard's keys say how late their sound
 /// was (the PC keyboard's time comes from the screen).
 #[test]
@@ -2240,8 +2240,8 @@ fn the_pc_keyboards_keys_sound_with_the_midi_keys_in_the_order_they_were_played(
     assert_eq!(timed, [next_us - 3_000, next_us - 1_000]);
 }
 
-/// R2: a key of the PC keyboard reaches the engine some ms after it was played (the screen,
-/// the core thread). Recorded, and played outside a recording (R1), it still takes the
+/// A key of the PC keyboard reaches the engine some ms after it was played (the screen,
+/// the core thread). Recorded, and played outside a recording, it still takes the
 /// position that was heard when it was played.
 #[test]
 fn the_pc_keyboards_keys_take_the_position_heard_when_played_though_they_come_late() {
@@ -2299,7 +2299,7 @@ fn the_pc_keyboards_keys_take_the_position_heard_when_played_though_they_come_la
     }
 }
 
-// ---- round 14 K1: a jump that waits for its tick ----
+// ---- A jump that waits for its tick ----
 
 /// The song goes on from the other place on the very frame it reaches the jump's tick: what
 /// sounds is let go, the controls of the new place are chased, and the heard position and

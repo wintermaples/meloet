@@ -1,4 +1,4 @@
-//! 「ノーマライズ」 and 「逆にする」 of vocal clips (round 12, A9): which frames of its file a
+//! 「ノーマライズ」 and 「逆にする」 of vocal clips: which frames of its file a
 //! clip plays, the volume that brings the loudest of them to −1.0 dBFS, and the take that
 //! plays them backwards. The samples are read and written outside this crate; the file a
 //! clip plays is never changed.

@@ -17,7 +17,7 @@ pub const SAVE_AS_TITLE: &str = "名前をつけて保存";
 // Spec 3 「PC の保存の窓の題（94-79）」.
 pub const EXPORT_TITLE: &str = "書き出す";
 pub const EXPORT_FOLDER_TITLE: &str = "書き出すフォルダをえらぶ";
-// The same titles when the screen is English (round 12, D4).
+// The same titles when the screen is English.
 pub const OPEN_TITLE_EN: &str = "Open";
 pub const FOLDER_TITLE_EN: &str = "Choose a folder";
 pub const SAVE_AS_TITLE_EN: &str = "Save as";
@@ -72,12 +72,10 @@ pub enum Pick {
     },
     /// The folder window again, for where the files of 「トラックごと」 go.
     ExportFolder,
-    /// The open window again, for the picture of an export's 「曲の情報」 (round 12 F2).
+    /// The open window again, for the picture of an export's 「曲の情報」.
     Picture,
-    // round 13 P3
     /// The open window again, for the file of 「参考曲」: one of the audio files that read.
     Reference,
-    // round 13 settings file
     /// The save window again, for 「設定を書き出す…」. The file is written over, so the
     /// window asks.
     SettingsExport {
@@ -85,13 +83,10 @@ pub enum Pick {
     },
     /// The open window again, for 「設定を読み込む…」: the `.json` files.
     SettingsImport,
-    // round 14 X1
     /// The open window again, for 「MIDI を読みこむ…」: the `.mid` and `.midi` files.
     Midi,
-    // round 14 X3
     /// The folder window again, for a folder of the shelf's materials (the same title).
     MaterialFolder,
-    // round 14 X6
     /// The open window again, for an SFZ file to add to the shelf.
     Sfz,
 }
@@ -190,7 +185,7 @@ mod imp {
             dialog.add_filter(filter);
         }
         if pick == Pick::Sf2 {
-            // Only SF2 files, and SFZ files (round 14, X6), can be chosen, whatever case their ending is
+            // Only SF2 files, and SFZ files, can be chosen, whatever case their ending is
             // written in.
             let filter = gtk::FileFilter::new();
             for pattern in patterns(&[SF2_EXTENSION, SFZ_EXTENSION]) {
@@ -219,7 +214,7 @@ mod imp {
             dialog.set_select_multiple(many);
         }
         if pick == Pick::Reference {
-            // wav, flac, mp3 and ogg (spec 3, P3 of round 13): the audio files that read.
+            // wav, flac, mp3 and ogg (spec 3): the audio files that read.
             let endings = meloet_protocol::AUDIO_EXTENSIONS;
             let filter = gtk::FileFilter::new();
             for pattern in patterns(&endings) {

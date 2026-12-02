@@ -1,4 +1,4 @@
-//! Round 14 M5: the steps the drawn view of the built-in EQ makes. Each changes several rows
+//! The steps the drawn view of the built-in EQ makes. Each changes several rows
 //! of one band at once and is one step; a row is brought into its range as `Insert::set` does.
 
 use crate::edit::{Edit, EditError};

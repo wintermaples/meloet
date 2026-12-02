@@ -1,4 +1,4 @@
-//! 「コードについて行く」 (round 14, E7): when a chord of the lane is changed, moved or deleted,
+//! 「コードについて行く」: when a chord of the lane is changed, moved or deleted,
 //! the notes of the following tracks whose chord changed move to the new chord, in the same
 //! step.
 //!

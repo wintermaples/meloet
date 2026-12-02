@@ -191,8 +191,8 @@ pub fn import_audio(
     import_audio_with(doc, files, plan, tick, language)
 }
 
-/// As [`import_audio`], each file with the tempo it was played at when it has one (round 14
-/// X3, a material of the shelf): its take has that one tempo all along, and its clip follows
+/// As [`import_audio`], each file with the tempo it was played at when it has one (a
+/// material of the shelf): its take has that one tempo all along, and its clip follows
 /// the song's tempo (`AudioShape::follow` on) and is as long as the audio at its own tempo.
 pub fn import_audio_with(
     doc: &Doc,

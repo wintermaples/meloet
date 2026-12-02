@@ -15,7 +15,7 @@ values: Array<number>,
  */
 row: number | null, 
 /**
- * M1 the preset whose values the insert has now: 「プリセット ▾」 shows its name.
+ * The preset whose values the insert has now: 「プリセット ▾」 shows its name.
  */
 preset: PresetRef | null, 
 /**

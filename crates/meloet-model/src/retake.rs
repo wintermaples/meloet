@@ -1,4 +1,4 @@
-//! 「歌い直しリスト」 (round 14 R9; docs/architecture.md 27-21): what a sung take does wrong,
+//! 「歌い直しリスト」 (docs/architecture.md 27-21): what a sung take does wrong,
 //! lyric line by lyric line, against the guide melody of a keys track.
 //!
 //! Pure: the caller places what was sung in the song's ticks ([`Sung`]: the pitch points,
@@ -19,7 +19,7 @@
 //! - **Clipped places**: the clipped places in the line, those less than [`CLIP_SPOT_MS`]
 //!   after the one before counted with it.
 //!
-//! Without a guide only the clipped places are found. N1 (the take table) calls
+//! Without a guide only the clipped places are found. The take table calls
 //! [`line_marks`] once for each take.
 
 use crate::instrument::InstrumentGroup;

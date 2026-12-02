@@ -1,6 +1,5 @@
-//! The shapes protocol 34 added (round 12 after the features, the owner's answers of
-//! 2026-11-24): mute sets on the screen (B-97-3, B-97-5), their step names (B-97-2), and the
-//! step name of a batch of the AI link (B-97-1).
+//! The shapes protocol 34 added: mute sets on the screen, their step names, and the step
+//! name of a batch of the AI link.
 
 use serde_json::{Value, json};
 

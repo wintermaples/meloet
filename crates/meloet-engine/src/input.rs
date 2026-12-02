@@ -46,7 +46,7 @@ pub const RECORD_RING_SECONDS: f64 = 4.0;
 /// How much the monitor ring holds. The output takes a block out every cycle; more than a
 /// few blocks waiting only means the output stopped.
 pub const MONITOR_RING_SECONDS: f64 = 0.5;
-/// How much the tuner's ring holds (round 13 V9): its reader takes what waits every 10 ms.
+/// How much the tuner's ring holds: its reader takes what waits every 10 ms.
 pub const TUNER_RING_SECONDS: f64 = 0.5;
 
 /// One call of the input callback, as a reader finds it in a ring.
@@ -252,7 +252,7 @@ impl InputMeters {
     }
 
     /// Whether the callback feeds the tuner's ring ([`InputTap::take_tuner`]): while the
-    /// tuner listens (round 13 V9). Off, the ring stays empty.
+    /// tuner listens. Off, the ring stays empty.
     pub fn set_tuning(&self, on: bool) {
         self.tuning.store(on, Relaxed);
     }
@@ -387,7 +387,7 @@ impl InputTap {
         }
     }
 
-    /// The reader of the tuner's ring (round 13 V9), once, before the tap goes into the
+    /// The reader of the tuner's ring, once, before the tap goes into the
     /// callback. The callback feeds it only while [`InputMeters::set_tuning`] is on.
     pub fn take_tuner(&mut self) -> Option<InputRingReader> {
         self.tuner_reader.take()
@@ -583,7 +583,7 @@ impl RunningInput {
         self.record.take()
     }
 
-    /// The tuner ring's reader, once: it goes to the analysis thread (round 13 V9).
+    /// The tuner ring's reader, once: it goes to the analysis thread.
     pub fn take_tuner(&mut self) -> Option<InputRingReader> {
         self.tuner.take()
     }

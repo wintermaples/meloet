@@ -19,7 +19,7 @@ pub fn take_notes(id: u32, core: State<'_, Arc<dyn CoreHandle>>) -> Result<Respo
         .ok_or_else(|| format!("no take {id}"))
 }
 
-/// The voice binary of a vocal take (round 13, V5): its pitch and its blobs. An error while
+/// The voice binary of a vocal take: its pitch and its blobs. An error while
 /// the pitch is not found yet (`VoiceState::Ready` says when it is) and for a take that is
 /// not in the song now.
 #[tauri::command]

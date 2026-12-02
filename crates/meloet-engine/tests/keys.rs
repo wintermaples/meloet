@@ -1,4 +1,4 @@
-//! 「何の音で下げるか」 (round 13 P2): a slot of a track hears another track's sound after its
+//! 「何の音で下げるか」: a slot of a track hears another track's sound after its
 //! fader, over the same frames, whatever the seats of the two (docs/architecture.md 19-11).
 //! The instruments and effects here are arithmetic, so that every sample can be said in
 //! advance.

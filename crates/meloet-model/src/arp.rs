@@ -1,4 +1,4 @@
-//! The arpeggio of a keys track (round 12, E2): the keys held on it play one at a time, in
+//! The arpeggio of a keys track: the keys held on it play one at a time, in
 //! the order of `shape`, every `rate`. Only the settings live here; they are part of the song.
 //! The default is off, and a track with it off sounds as before.
 

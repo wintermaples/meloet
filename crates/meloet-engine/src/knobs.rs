@@ -1,4 +1,4 @@
-//! The knobs of a sound that comes with meloet (round 12, E3): what 「立ち上がり」, 「のび」 and
+//! The knobs of a sound that comes with meloet: what 「立ち上がり」, 「のび」 and
 //! 「ゆれ」 do to the voices of an instrument. 「明るさ」 is a filter around the instrument
 //! (`meloet_sound::knobs`). A knob is a place 0..=1 (percent / 100), as a lane has it; its
 //! number is its place in the parameters panel ([`KNOB_BRIGHTNESS`] …).

@@ -10,23 +10,23 @@ use crate::{PluginSlotRef, RecordFormat, TickSpan, TrackRef};
 /// 「しっぽ」 is written until the sound is gone, and at most this long after the range ends.
 pub const EXPORT_TAIL_MAX_S: u32 = 10;
 
-/// F1 「公開先に合わせる」: the loudness the whole file is brought to…
+/// 「公開先に合わせる」: the loudness the whole file is brought to…
 pub const EXPORT_MATCH_LUFS: f32 = -14.0;
 /// …unless its true peak would go over this.
 pub const EXPORT_MATCH_TRUE_PEAK_DB: f32 = -1.0;
-/// F1: a song quieter than this (or whose loudness cannot be measured) cannot be matched.
+/// A song quieter than this (or whose loudness cannot be measured) cannot be matched.
 pub const EXPORT_MATCH_QUIETEST_LUFS: f32 = -70.0;
 
-/// E9: how many bars `ExportRunView::Done::wave` has.
+/// How many bars `ExportRunView::Done::wave` has.
 pub const EXPORT_WAVE_BARS: usize = 200;
 
-/// F2 「ビットレート」 of mp3, kbit/s, always constant, in the order of the list…
+/// 「ビットレート」 of mp3, kbit/s, always constant, in the order of the list…
 pub const EXPORT_MP3_KBPS: [u16; 4] = [128, 192, 256, 320];
 /// …and the one chosen at first.
 pub const EXPORT_MP3_DEFAULT_KBPS: u16 = 192;
-/// F2: the sample rates an mp3 is written at.
+/// The sample rates an mp3 is written at.
 pub const EXPORT_MP3_SAMPLE_RATES: [u32; 2] = [44_100, 48_000];
-/// F2 「絵」 of 「曲の情報」: a png or a jpg of at most this many bytes (5 MiB).
+/// 「絵」 of 「曲の情報」: a png or a jpg of at most this many bytes (5 MiB).
 pub const EXPORT_PICTURE_MAX_BYTES: u64 = 5 * 1024 * 1024;
 
 /// `AppState::export`. Nothing of it changes 60 times a second: the numbers of the check and
@@ -88,28 +88,28 @@ pub struct ExportDialogView {
     /// Protocol 39: 「書き出す」 found files of this export there already, and asks before
     /// writing over them. `None`: no question.
     pub replace: Option<ExportReplace>,
-    /// F1 「音の大きさ」. Kept as long as the format is.
+    /// 「音の大きさ」. Kept as long as the format is.
     pub loudness: ExportLoudness,
-    /// F1 「公開先に合わせる」 can be chosen: not for 「トラックごと」, nor for a song whose
+    /// 「公開先に合わせる」 can be chosen: not for 「トラックごと」, nor for a song whose
     /// loudness cannot be measured or is below `EXPORT_MATCH_QUIETEST_LUFS`. While it cannot,
     /// what is written is as with `ExportLoudness::AsIs`.
     pub can_match: bool,
-    /// F1 the line under the check: what 「公開先に合わせる」 does to this export. `Some` only
+    /// The line under the check: what 「公開先に合わせる」 does to this export. `Some` only
     /// once the check is `Done` and `can_match`.
     pub loudness_result: Option<ExportLoudnessResult>,
-    /// F2 「ビットレート」 (in place of 「ビット」 while `format` is mp3), one of
+    /// 「ビットレート」 (in place of 「ビット」 while `format` is mp3), one of
     /// `mp3_kbps_choices`.
     pub mp3_kbps: u16,
-    /// F2: `EXPORT_MP3_KBPS`, or empty while mp3 cannot be written.
+    /// `EXPORT_MP3_KBPS`, or empty while mp3 cannot be written.
     pub mp3_kbps_choices: Vec<u16>,
-    /// F2 「曲の情報」 「題名」: the song's name at first. For 「トラックごと」 each file is
+    /// 「曲の情報」 「題名」: the song's name at first. For 「トラックごと」 each file is
     /// titled 「題名 - トラックの名前」.
     pub title: String,
-    /// F2 「作者」, kept with the PC's settings.
+    /// 「作者」, kept with the PC's settings.
     pub artist: String,
-    /// F2 「絵」: the name of the picture chosen (without its folder); Rust keeps the path.
+    /// 「絵」: the name of the picture chosen (without its folder); Rust keeps the path.
     pub picture: Option<String>,
-    /// F2 the row 「絵」 can be used: not for wav, which holds no picture, nor for MIDI.
+    /// The row 「絵」 can be used: not for wav, which holds no picture, nor for MIDI.
     pub picture_usable: bool,
     /// 「入れるトラック」, shown only under `ExportFormat::Midi`. Kept while meloet runs.
     pub midi_tracks: ExportMidiTracks,
@@ -132,11 +132,9 @@ pub struct ExportDialogView {
     /// Why the choice of 「入れるトラック」 cannot be written, in `color.rec`. While `Some`,
     /// `can_export` is false. Only under `ExportFormat::Midi`.
     pub midi_problem: Option<ExportMidiProblem>,
-    // round 13 P4
     /// 「マスター」, shown only for 「トラックごと」 of an audio format. Kept while meloet runs,
     /// whatever `range` and `format` are.
     pub master: ExportMaster,
-    // round 14 X7
     /// With `ExportRange::Pack`: what its folder gets. Left out otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
@@ -159,7 +157,7 @@ pub struct ExportReplace {
     pub file: String,
 }
 
-/// F1 「音の大きさ」.
+/// 「音の大きさ」.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -172,7 +170,7 @@ pub enum ExportLoudness {
     Match,
 }
 
-/// F1: "合わせると 4.6 dB 大きくなります", or at the true-peak limit "−1 dBTP を越えないよう、
+/// "合わせると 4.6 dB 大きくなります", or at the true-peak limit "−1 dBTP を越えないよう、
 /// −15.2 LUFS になります".
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -197,14 +195,12 @@ pub enum ExportRange {
     Loop,
     /// 「トラックごと」: a file for each track, named as the track.
     Tracks,
-    // round 14 X4
     /// 「ほかのソフトへ渡す」 (`crate::r14_x4`): one new folder for another app, with a wav of
     /// each track from the head of the song, all of one length, the MIDI of the keys tracks,
     /// the tempo map, the lyrics and the list of the tracks. Over the whole song; the format
     /// is always wav (`ExportDialogView::format` says `Wav` while it is chosen, and the one
     /// chosen for the other ranges is kept). Usable when `ExportDialogView::tracks` is not 0.
     Handoff,
-    // round 14 X7
     /// 「箱に詰める」 (`crate::r14_x7`): one new folder with the song, its audio, its SF2 and
     /// SFZ files and the baked sound of each keys track with a plugin. The baked sounds are
     /// wav files of 32-bit floats at the rate the audio runs at, until silent, so `format`,
@@ -219,7 +215,7 @@ pub enum ExportFormat {
     #[default]
     Wav,
     Flac,
-    /// F2 (protocol 32): stereo, a constant bitrate (`ExportDialogView::mp3_kbps`), at one of
+    /// Stereo, a constant bitrate (`ExportDialogView::mp3_kbps`), at one of
     /// `EXPORT_MP3_SAMPLE_RATES`. Not in `ExportDialogView::formats` while this meloet
     /// cannot write it.
     Mp3,
@@ -336,7 +332,7 @@ pub enum ExportCheck {
         peak_db: Option<f32>,
         clips: bool,
         over: u32,
-        /// F1, as in `Done`, of what is written so far.
+        /// As in `Done`, of what is written so far.
         lufs: Option<f32>,
         true_peak_db: Option<f32>,
     },
@@ -352,10 +348,10 @@ pub enum ExportCheck {
         peak_db: Option<f32>,
         clips: bool,
         over: u32,
-        /// F1 「曲ぜんたいの大きさ −18.6 LUFS」: integrated loudness (ITU-R BS.1770) of the
+        /// 「曲ぜんたいの大きさ −18.6 LUFS」: integrated loudness (ITU-R BS.1770) of the
         /// range, the tail not counted. `None` when it cannot be measured (silence).
         lufs: Option<f32>,
-        /// F1 「トゥルーピーク −3.2 dBTP」: the tail counted. `None` for silence.
+        /// 「トゥルーピーク −3.2 dBTP」: the tail counted. `None` for silence.
         true_peak_db: Option<f32>,
     },
     /// The range cannot be written: `can_export` is false.
@@ -394,7 +390,6 @@ pub enum ExportFailure {
     Plugin { name: String },
     /// The file cannot be written: the disk is full, or the place does not take it.
     CannotWrite,
-    // round 14 X4
     /// The disk has too little room for what is to be written (`crate::r14_x4`): `need_mb`
     /// more megabytes (MiB) are needed. Looked at before the audio is rendered and before the
     /// files are written.
@@ -445,16 +440,17 @@ pub enum ExportRunView {
         length_s: u32,
         sample_rate: u32,
         bits: RecordFormat,
-        /// E9 the dialog 「書き出しました」: the file's waveform as `EXPORT_WAVE_BARS` bars, each
+        /// The dialog 「書き出しました」: the file's waveform as `EXPORT_WAVE_BARS` bars, each
         /// the largest absolute sample of its part, 0..=255. Empty for 「トラックごと」
         /// (`ExportRange::Tracks`), however many files that wrote (one track too), for
         /// `ExportRange::Handoff`, and for MIDI.
         wave: Vec<u8>,
-        /// E9 the loudness and the true peak of the file as written (after F1's gain).
+        /// The loudness and the true peak of the file as written (after the gain of
+        /// 「公開先に合わせる」).
         /// `None` for several files, for silence, and for MIDI.
         lufs: Option<f32>,
         true_peak_db: Option<f32>,
-        /// F2: an mp3 was written at this bitrate (E9 shows it in place of `bits`).
+        /// An mp3 was written at this bitrate (「書き出しました」 shows it in place of `bits`).
         mp3_kbps: Option<u16>,
         /// Protocol 36: MIDI was written, this many of the song's tracks (the first track of
         /// the tempos and the meters not counted). Of one file the tracks in it:
@@ -505,28 +501,28 @@ pub enum ExportChange {
     Realtime {
         on: bool,
     },
-    /// F1 「そのまま」 / 「公開先に合わせる」. `Match` while not `ExportDialogView::can_match`
+    /// 「そのまま」 / 「公開先に合わせる」. `Match` while not `ExportDialogView::can_match`
     /// does nothing.
     Loudness {
         loudness: ExportLoudness,
     },
-    /// F2 one of `ExportDialogView::mp3_kbps_choices`.
+    /// One of `ExportDialogView::mp3_kbps_choices`.
     Mp3Kbps {
         kbps: u16,
     },
-    /// F2 「題名」 as typed.
+    /// 「題名」 as typed.
     Title {
         title: String,
     },
-    /// F2 「作者」 as typed; kept with the PC's settings.
+    /// 「作者」 as typed; kept with the PC's settings.
     Artist {
         artist: String,
     },
-    /// F2 「えらぶ…」 of 「絵」: Rust shows the PC's window for a png or a jpg. Cancelling it
+    /// 「えらぶ…」 of 「絵」: Rust shows the PC's window for a png or a jpg. Cancelling it
     /// changes nothing; a picture that cannot be used says so
     /// (`StatusMessage::ExportPictureTooLarge`, `ExportPictureUnreadable`).
     ChoosePicture,
-    /// F2: no picture.
+    /// No picture.
     RemovePicture,
     /// Protocol 36 「入れるトラック」. `Selected` while not
     /// `ExportDialogView::midi_selected_usable` does nothing.
@@ -538,7 +534,6 @@ pub enum ExportChange {
     MidiNumbers {
         text: String,
     },
-    // round 13 P4
     /// 「マスター」 「通さない」 / 「通す」. Taken whatever `ExportDialogView::range` is; only
     /// 「トラックごと」 of an audio format is written another way.
     Master {
@@ -546,7 +541,6 @@ pub enum ExportChange {
     },
 }
 
-// round 13 P4
 /// 「マスター」 of 「トラックごと」 (an audio format): whether each track's file goes through
 /// the master.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

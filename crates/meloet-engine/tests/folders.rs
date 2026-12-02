@@ -1,4 +1,4 @@
-//! The buses of folders (round 13 P1): tracks that go to a folder are summed into its bus,
+//! The buses of folders: tracks that go to a folder are summed into its bus,
 //! which goes through its inserts, fader and pan to the master in the same block; their sends
 //! stay where they were. The instruments and effects here are arithmetic, so that every
 //! sample can be said in advance.

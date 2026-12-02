@@ -29,7 +29,7 @@ pub trait CoreHandle: Send + Sync + 'static {
 
     /// The take binary of a take in the song now.
     fn take_notes(&self, id: u32) -> Option<Vec<u8>>;
-    /// The voice binary of a vocal take (round 13, V5).
+    /// The voice binary of a vocal take.
     fn voice_pitch(&self, take: u32) -> Option<Vec<u8>>;
 
     /// The point binary of an automation lane in the song now.
@@ -71,7 +71,6 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The answer of the PC's open window for an SF2 file. Does not wait.
     fn sf2_picked(&self, path: Option<PathBuf>);
 
-    // round 14 X6
     /// The answer of the PC's open window for an SFZ file. Does not wait.
     fn sfz_picked(&self, path: Option<PathBuf>);
 
@@ -81,18 +80,15 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// The answer of the PC's open window for the picture of an export. Does not wait.
     fn export_picture_picked(&self, path: Option<PathBuf>);
 
-    // round 13 P3
     /// The answer of the PC's open window for the file of 「参考曲」. Does not wait.
     fn reference_picked(&self, path: Option<PathBuf>);
 
-    // round 13 settings file
     /// The answer of the PC's save window for 「設定を書き出す…」. Does not wait.
     fn settings_export_picked(&self, path: Option<PathBuf>);
 
     /// The answer of the PC's open window for 「設定を読み込む…」. Does not wait.
     fn settings_import_picked(&self, path: Option<PathBuf>);
 
-    // round 14 X1
     /// The answer of the PC's open window for 「MIDI を読みこむ…」. Does not wait.
     fn midi_picked(&self, path: Option<PathBuf>);
 
@@ -117,7 +113,6 @@ pub trait CoreHandle: Send + Sync + 'static {
     /// written in time (or there was nothing to write).
     fn pc_ending(&self, timeout: Duration) -> bool;
 
-    // round 14 X3
     /// The answer of the PC's folder window for a folder of the shelf's materials. Does not
     /// wait.
     fn material_folder_picked(&self, path: Option<PathBuf>);

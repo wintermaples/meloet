@@ -1,4 +1,4 @@
-//! Round 14: removing sounds added later (user; docs/architecture.md 27-26).
+//! Removing sounds added later (user; docs/architecture.md 27-26).
 //!
 //! An added file is a sound file meloet keeps a copy of in its own folder (an SF2 file, or an
 //! SFZ file with its samples).
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 pub enum AddedFileRef {
     /// `Sf2FileView::file`.
     Sf2 { file: String },
-    /// `SfzView::file` (round 14 X6).
+    /// `SfzView::file`.
     Sfz { file: String },
 }
 

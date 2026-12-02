@@ -1,4 +1,4 @@
-//! Lyric lines along the song (round 13, V1): a text at a tick, which lasts until the next
+//! Lyric lines along the song: a text at a tick, which lasts until the next
 //! line (the last one [`LAST_LINE_BARS`] bars). A tick has one line at most. Each change is
 //! one step.
 

@@ -1,4 +1,4 @@
-//! The audio thread's rule for a sound made of the song's own audio (round 14, E4): its keys,
+//! The audio thread's rule for a sound made of the song's own audio: its keys,
 //! loops, envelopes and slices never allocate or free. One test only, so nothing else runs in
 //! this binary while the counts are taken.
 

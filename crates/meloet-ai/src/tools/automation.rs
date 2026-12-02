@@ -28,7 +28,7 @@ pub enum TargetKind {
     /// A parameter of an insert effect (`slot`, and `param`: a built-in effect's index or a
     /// plugin's id).
     Insert,
-    // Round 14 M1: the sends to the returns a song has beside A and B.
+    // The sends to the returns a song has beside A and B.
     SendC,
     SendD,
     SendE,
@@ -258,7 +258,7 @@ impl Tools {
                         let mut point = json!({ "index": i, "tick": p.tick,
                             "at": song::at(&map, p.tick), "value": p.value,
                             "means": shown(track, lane.target, p.value) });
-                        // Round 14 E2: how the line goes on to the next point.
+                        // How the line goes on to the next point.
                         if !p.curve.is_line() {
                             point["curve"] = super::curves::curve_value(p.curve);
                         }

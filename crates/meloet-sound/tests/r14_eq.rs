@@ -1,4 +1,4 @@
-//! Round 14 M5: the EQ with its cuts and bands 5 to 8 sounds as the drawn view's line says
+//! The EQ with its cuts and bands 5 to 8 sounds as the drawn view's line says
 //! (`meloet_model::effects::eq_curve`), and its switches do not click.
 
 mod support;

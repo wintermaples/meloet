@@ -1,7 +1,6 @@
-//! P4 drum patterns of the piano roll's 「パターン ▾」 (protocol 32, in the piano roll since
-//! 40). A pattern is notes only (no sound files); the data is `tools/patterns/drums.json`,
-//! built into meloet. The screen names a pattern `pattern.<id>` and a group
-//! `pattern.group.<group>`.
+//! Drum patterns of the piano roll's 「パターン ▾」 (protocol 32). A pattern is notes only (no
+//! sound files); the data is `tools/patterns/drums.json`, built into meloet. The screen names a
+//! pattern `pattern.<id>` and a group `pattern.group.<group>`.
 
 use serde::{Deserialize, Serialize};
 

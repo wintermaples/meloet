@@ -76,7 +76,7 @@ impl ClipRegion {
     }
 }
 
-/// One point of the volume line inside a clip (round 14, R5) as the engine has it: a song
+/// One point of the volume line inside a clip as the engine has it: a song
 /// frame and the line's gain there in dB. Between two points the line goes straight in dB;
 /// before the first and after the last it keeps their values.
 #[derive(Clone, Copy, Debug, PartialEq)]

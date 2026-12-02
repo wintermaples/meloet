@@ -57,26 +57,22 @@ pub enum EditError {
     /// A clip of notes would go on a vocal track, or a clip of audio on a keys track.
     WrongKind,
     /// A keyboard knob that moves nothing, a number that is no knob's, or a target the song
-    /// does not have (round 13 P5).
+    /// does not have.
     NoSuchKnob,
-    // round 13 P1
     /// No folder of that id.
     NoSuchFolder,
     /// The song has [`crate::folders::MAX_FOLDERS`] folders already.
     TooManyFolders,
-    // round 14 E2
     /// A curve on a lane of steps.
     BadCurve,
     /// A shape that cannot be put in: see [`crate::automation::insert_shape`].
     BadShape,
-    // round 14 M1
     /// No return of that letter.
     NoSuchReturn,
     /// The song has [`crate::mixer::MAX_RETURNS`] returns already.
     TooManyReturns,
     /// The bus of a folder would get its own sound back.
     OutputLoop,
-    // round 14 E4
     /// A sound of the song's audio whose piece or form cannot be played
     /// ([`crate::sampler::SamplerRef::is_valid`]).
     BadSampler,
@@ -164,7 +160,7 @@ pub fn add_recording(
 }
 
 /// As [`add_recording`] for a recording with 「パンチ」, whose takes fill the place recorded
-/// (spec 3, V4): a clip that reaches over an edge of that place is first cut there
+/// (spec 3): a clip that reaches over an edge of that place is first cut there
 /// ([`crate::arrange::split_clips`]), so only what lies inside is merged with the takes and
 /// the clips outside stay as they are.
 pub fn add_punch_recording(
@@ -296,7 +292,7 @@ pub fn switch_take(doc: &Doc, clip: ClipId, index: usize) -> Result<Edit, EditEr
     let mut clips = track.clips.clone();
     clips[ci] = Arc::new(Clip {
         active: index,
-        // The take sounds whole (round 12, A8).
+        // The take sounds whole.
         comp: Vec::new(),
         ..Clip::clone(old)
     });
@@ -762,7 +758,7 @@ impl Duplicated {
     }
 }
 
-/// 「トラックを複製」 (round 12, A3): a copy of `track` right below it. The copy has every
+/// 「トラックを複製」: a copy of `track` right below it. The copy has every
 /// field of the track as it is, its color too, but a name of its own (`copy_name`) and new
 /// ids: its own (as [`add_track`] gives one), and those of its clips (which share the takes),
 /// its inserts and its lanes, whose targets name the copy's inserts.
@@ -847,7 +843,7 @@ pub fn set_instrument(
 }
 
 /// The track with another instrument. The lanes of the old one's parameters go, unless both
-/// are the same plugin; the knobs of the sound start again (round 12, E3).
+/// are the same plugin; the knobs of the sound start again.
 pub(crate) fn with_instrument(t: &Track, instrument: InstrumentRef) -> Track {
     let same_plugin = match (&t.instrument, &instrument) {
         (InstrumentRef::Plugin(a), InstrumentRef::Plugin(b)) => a.key == b.key,

@@ -1,4 +1,4 @@
-//! Round 14 X1: MIDI files brought in from the screen (`Command::ImportMidi`, a MIDI file
+//! MIDI files brought in from the screen (`Command::ImportMidi`, a MIDI file
 //! dropped on the window) and the question about the file's tempo and meter.
 
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-//! The tools of round 14 AI1 that hear audio, through the AI link's socket: the voice of a
+//! The tools that hear audio, through the AI link's socket: the voice of a
 //! vocal clip and 「音程を直す」, the pitch method, 「ハモリを作る」, and the song compared with a
 //! reference file.
 

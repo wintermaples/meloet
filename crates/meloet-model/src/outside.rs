@@ -1,4 +1,4 @@
-//! A track whose sound is an outside device (round 14 X2): its notes, controllers and bend go
+//! A track whose sound is an outside device: its notes, controllers and bend go
 //! to a port of the PC's MIDI (an outside synth, a sound module), and nothing sounds inside.
 
 use std::sync::Arc;

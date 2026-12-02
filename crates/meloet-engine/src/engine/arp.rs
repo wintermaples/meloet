@@ -1,4 +1,4 @@
-//! The arpeggio of the track the keyboards play (round 12, E2).
+//! The arpeggio of the track the keyboards play.
 //!
 //! The keys held on a track whose arpeggio is on do not sound: they make the pattern, and
 //! the pattern's notes sound one at a time, each at the very frame of its step.

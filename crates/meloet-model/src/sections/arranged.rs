@@ -1,4 +1,4 @@
-//! Round 14 K1: the sections of the song put in another order (docs/architecture.md 27-19).
+//! The sections of the song put in another order (docs/architecture.md 27-19).
 //!
 //! A section is what [`section_from`] says of a marker: from the marker to the next later
 //! one, or to the song's end. The lane shows one box for every tick that has markers (the

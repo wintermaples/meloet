@@ -1,4 +1,4 @@
-//! Folders (round 13 P1) for the AI link: tracks put together under a folder row, whose bus
+//! Folders for the AI link: tracks put together under a folder row, whose bus
 //! strip sits between them and the master. The mixer's tools name a folder's strip by
 //! `bus: {"folder": …}`; these make, undo, rename and fill folders.
 

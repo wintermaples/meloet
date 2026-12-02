@@ -1,4 +1,4 @@
-//! Round 13 P3, the reference track: 「参考曲」 in the top band. The song keeps only the place
+//! The reference track: 「参考曲」 in the top band. The song keeps only the place
 //! of the file; what is heard of it is made as loud as the song, and it is never exported
 //! or recorded.
 

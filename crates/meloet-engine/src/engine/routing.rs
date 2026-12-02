@@ -1,5 +1,5 @@
 //! Where the sound of a track or of a folder's bus goes after its strip, and the order the
-//! buses are rendered in (round 13 P1, round 14 M1).
+//! buses are rendered in.
 //!
 //! A track goes to the master or to a bus. A bus goes to the master or to another bus, and
 //! is rendered after every bus that goes to it, so what it is given in a piece is whole

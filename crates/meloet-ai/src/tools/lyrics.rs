@@ -1,4 +1,4 @@
-//! The 「歌詞」 lane (round 13 V1) for the AI link: lyric lines at places of the song, one at a
+//! The 「歌詞」 lane for the AI link: lyric lines at places of the song, one at a
 //! tick, each up to 80 characters.
 
 use meloet_model::lyrics::{LAST_LINE_BARS, lyric_text};

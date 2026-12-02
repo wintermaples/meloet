@@ -1,4 +1,4 @@
-//! The 「コード」 lane (round 14, E7): chord names at ticks, the key changes of the song, and
+//! The 「コード」 lane: chord names at ticks, the key changes of the song, and
 //! the tracks that follow the chords (「コードについて行く」). A chord lasts until the next one;
 //! the last one until the song's end, at least to the end of its own bar ([`last_chord_end`]).
 //! A key lasts from its change until the next one. A tick has one chord and one key change at

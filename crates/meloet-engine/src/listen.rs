@@ -1,4 +1,4 @@
-//! Round 14 M11: what the insert slot being compared needs beside its own marks (the gains
+//! What the insert slot being compared needs beside its own marks (the gains
 //! and 「切る」 are the slot's, `crate::mixer`): the delay that keeps the sound around it in
 //! time while it is heard passed by, and the ring its sound in and out is measured from. One
 //! for the whole engine: one slot is compared at a time. Only for listening: an export's
@@ -56,7 +56,7 @@ impl ListenDelay {
 }
 
 /// Handed to every strip's slots; only the compared one uses `delay` and `tap`, only the
-/// watched one (round 14 M5) `watch`.
+/// watched one `watch`.
 pub(crate) struct ListenAid {
     pub delay: ListenDelay,
     pub tap: CompareWriter,

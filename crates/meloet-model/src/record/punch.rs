@@ -1,4 +1,4 @@
-//! 「パンチ」: of a recording, only what was played inside 「録音の範囲」 is kept (spec 3, V4).
+//! 「パンチ」: of a recording, only what was played inside 「録音の範囲」 is kept (spec 3).
 //!
 //! A take of the recording is made to fill its place: from the range's start, or from the
 //! take's own start when it began inside the range, to the range's end.

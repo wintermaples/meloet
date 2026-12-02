@@ -1,4 +1,4 @@
-//! Sending to a port of the real ALSA sequencer (round 14 X2). Where it cannot be opened they
+//! Sending to a port of the real ALSA sequencer. Where it cannot be opened they
 //! pass without checking anything and say so on stderr.
 
 use std::collections::VecDeque;

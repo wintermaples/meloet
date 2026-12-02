@@ -1,4 +1,4 @@
-//! Whole sections of the song (round 12, A2): a copy of a section right after it, a section
+//! Whole sections of the song: a copy of a section right after it, a section
 //! taken out with what follows pulled up, and empty bars put in.
 //!
 //! All three are one rule, [`Splice`]: the new song is the old one up to `keep`, then `gap`
@@ -358,7 +358,7 @@ fn splice_lyrics(lyrics: &[Lyric], cut: Splice, ids: &mut Ids) -> Result<Vec<Lyr
     Ok(out)
 }
 
-/// As the lyric lines (round 14 E7), for the chords and the key changes. At the seam, the
+/// As the lyric lines, for the chords and the key changes. At the seam, the
 /// chord (and the key) sounding where the right side starts is put there when nothing starts
 /// there and the left side ends on another one, so the right side keeps what it had.
 fn splice_chord_lane(lane: &ChordLane, cut: Splice, ids: &mut Ids) -> Result<ChordLane, EditError> {

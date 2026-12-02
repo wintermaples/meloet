@@ -1,4 +1,4 @@
-//! Round 13, V5: fixing a sung pitch note by note (spec 3, "Rules added in round 13").
+//! Fixing a sung pitch note by note (spec 3).
 //!
 //! When the piano roll shows a vocal clip, `PianoRollView::voice` names its shown take; once
 //! the pitch of the take's audio is found (`VoiceState::Ready`) the screen fetches the
@@ -34,7 +34,7 @@ pub struct VoiceView {
     /// the file's own speed, and, moved as a whole, keeps 「声の感じを保つ」 on. `false`:
     /// 「声向き（PSOLA）」 is disabled, and the stretcher makes it whatever `method` says.
     pub psola: bool,
-    /// Round 14 R4: 「主旋律」, the track the chosen blobs are aligned to
+    /// 「主旋律」, the track the chosen blobs are aligned to
     /// (`Command::SetVoiceLead`); `None` for none.
     pub lead: Option<crate::VoiceLeadView>,
 }
@@ -328,7 +328,7 @@ mod tests {
         assert_eq!(VoicePitch::default().encode().len(), VOICE_HEADER_LEN);
     }
 
-    /// Writes `ui/src/bridge/generated/r13v5.ts`: the numbers of round 13 V5.
+    /// Writes `ui/src/bridge/generated/r13v5.ts`: the numbers of fixing a sung pitch.
     #[test]
     fn export_voice_numbers() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

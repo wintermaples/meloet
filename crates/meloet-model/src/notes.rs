@@ -10,7 +10,7 @@
 //! grows (never shrinks) to hold them, and its offset follows.
 //!
 //! Notes written, moved or resized out of the clip make the clip grow by whole bars, as the same
-//! step (B-82): back to the head of the bar with the earliest start, on to the end of the bar
+//! step: back to the head of the bar with the earliest start, on to the end of the bar
 //! with the latest end. Not before the song's start; not over another clip of the track, which
 //! does nothing and says [`EditError::Overlap`]. Pasted notes do the same. The other edits keep
 //! notes inside the clip.
@@ -649,7 +649,7 @@ pub fn delete_notes(
 }
 
 /// Puts `notes` (from [`clipboard`]) in the clip with the earliest at `at`. The clip grows by
-/// bars to hold them (B-82); notes past the song's end are left out, and those running past it
+/// bars to hold them; notes past the song's end are left out, and those running past it
 /// are cut there.
 pub fn paste_notes(
     doc: &Doc,

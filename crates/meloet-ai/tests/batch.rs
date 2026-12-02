@@ -500,7 +500,6 @@ fn another_call_waits_for_the_batch_and_so_does_the_person() {
     ok(&mut c, "set_volume", json!({ "track": 1, "db": -5 }));
 }
 
-// Round 14 AI3.
 #[test]
 fn a_proposal_changes_nothing_until_the_person_takes_parts_of_it() {
     use meloet_protocol::Command;

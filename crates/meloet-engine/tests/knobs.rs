@@ -1,4 +1,4 @@
-//! The knobs of a sound that comes with meloet (round 12, E3) as the engine hands them over:
+//! The knobs of a sound that comes with meloet as the engine hands them over:
 //! the hand's values kept for the seat, a lane that plays a knob in their place, the one
 //! tried out on the seat left alone, and an instrument put on the seat taking them.
 

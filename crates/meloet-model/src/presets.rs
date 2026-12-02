@@ -1,5 +1,5 @@
-//! The presets that come with meloet for the built-in effects (round 12, M1:
-//! 「はじめから入っているもの」). A preset names the values it sets; a parameter it does not
+//! The presets that come with meloet for the built-in effects
+//! (「はじめから入っているもの」). A preset names the values it sets; a parameter it does not
 //! name takes its default. The screen gets the table as `FACTORY_PRESETS`
 //! (`ui/src/bridge/generated/presets.ts`) and names a preset `preset.<effect>.<id>`.
 
@@ -160,7 +160,7 @@ const COMPRESSOR: [FactoryPreset; 5] = [
             ("makeup", 2.0),
         ],
     ),
-    // round 13 P2: fast and deep, for 「何の音で下げるか」 set to a kick.
+    // Fast and deep, for 「何の音で下げるか」 set to a kick.
     preset(
         "kickDuck",
         &[

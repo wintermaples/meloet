@@ -27,7 +27,7 @@ pub struct TakeNote {
     /// The index of the note of the origin take this one was made from; `None` for a note
     /// added by hand, or in a take with no origin.
     pub from: Option<u32>,
-    /// Round 14 N7: who made it, one of `crate::MADE_PERSON` and the others.
+    /// Who made it, one of `crate::MADE_PERSON` and the others.
     pub made: u8,
 }
 

@@ -79,16 +79,16 @@ gainDb: number, state: AudioClipState, stretch: StretchView,
  */
 sourceTempo: SourceTempoView | null, 
 /**
- * Round 12 A8: every take of the clip, in the order of the clip's takes (the shown one
+ * Every take of the clip, in the order of the clip's takes (the shown one
  * too), for the rows of the band 「いいとこ取り」.
  */
 takes: Array<AudioTakeView>, 
 /**
- * Round 14 E3: the warp markers of the shown take, in the order of `src`; none for
+ * The warp markers of the shown take, in the order of `src`; none for
  * audio that is not warped (`crate::r14_e3`).
  */
 warp: Array<WarpMarkerView>, 
 /**
- * Round 14 R5: the clip's volume line (`crate::r14_r5`); none for no line.
+ * The clip's volume line (`crate::r14_r5`); none for no line.
  */
 level: Array<LevelPointView>, };

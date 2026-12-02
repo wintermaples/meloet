@@ -50,7 +50,6 @@ pub struct HistoryRow {
     pub what: StepWhat,
     /// `None`: the row names no place (the steps of the recovery file, mock F-Recover2).
     pub place: Option<StepPlace>,
-    // round 14 F5
     /// Why the step cannot be part of a macro; `None` (left out) when it can.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
@@ -172,54 +171,54 @@ pub enum StepName {
     JoinClips,
     /// An empty clip made (`Command::CreateClip`); 「（何を）」 the clip's name.
     WriteClip,
-    // Protocol 31 (round 12).
-    /// P3 `Command::ScaleVelocity`.
+    // Protocol 31.
+    /// `Command::ScaleVelocity`.
     ScaleVelocity,
-    /// P3 `Command::RampVelocity`.
+    /// `Command::RampVelocity`.
     RampVelocity,
-    /// P3 `Command::RandomVelocity`.
+    /// `Command::RandomVelocity`.
     RandomVelocity,
-    /// P3 `Command::Legato`.
+    /// `Command::Legato`.
     Legato,
-    /// A3 `Command::DuplicateTrack`.
+    /// `Command::DuplicateTrack`.
     DuplicateTrack,
-    /// A9 `Command::NormalizeClips`.
+    /// `Command::NormalizeClips`.
     NormalizeClips,
-    /// A9 `Command::ReverseClips`.
+    /// `Command::ReverseClips`.
     ReverseClips,
-    // Protocol 32 (round 12, wave 2).
-    /// R1 `Command::KeepPlayed`.
+    // Protocol 32.
+    /// `Command::KeepPlayed`.
     KeepPlayed,
-    /// P4 `Command::AddPattern`.
+    /// `Command::AddPattern`.
     PlacePattern,
-    /// A1 `Command::RepeatClips`.
+    /// `Command::RepeatClips`.
     RepeatClips,
-    /// M1 `Command::ApplyPreset`.
+    /// `Command::ApplyPreset`.
     ApplyPreset,
-    /// M2 `Command::LowerAllTracks`.
+    /// `Command::LowerAllTracks`.
     LowerAll,
-    // Protocol 33 (round 12, waves 3 and 4).
-    /// E2 `Command::SetArp`.
+    // Protocol 33.
+    /// `Command::SetArp`.
     SetArp,
-    /// E3 `Command::SetSoundKnob`.
+    /// `Command::SetSoundKnob`.
     SetSoundKnob,
-    /// A2 `Command::DuplicateSection`.
+    /// `Command::DuplicateSection`.
     DuplicateSection,
-    /// A2 `Command::DeleteSection`.
+    /// `Command::DeleteSection`.
     DeleteSection,
-    /// A2 `Command::InsertSpace`.
+    /// `Command::InsertSpace`.
     InsertSpace,
-    /// A7 `Command::BounceToAudio` and `Command::BounceTrack`.
+    /// `Command::BounceToAudio` and `Command::BounceTrack`.
     Bounce,
-    /// M5 `Command::AddFadeOut`.
+    /// `Command::AddFadeOut`.
     AddFadeOut,
-    /// A8 `Command::SetComp`.
+    /// `Command::SetComp`.
     SetComp,
-    /// A8 `Command::ClearComp`.
+    /// `Command::ClearComp`.
     ClearComp,
-    /// M7 `StretchChange::TuneStrength` and `StretchChange::TuneScale`.
+    /// `StretchChange::TuneStrength` and `StretchChange::TuneScale`.
     SetClipTune,
-    // Protocol 34 (round 12, the owner's answers of 2026-11-24).
+    // Protocol 34.
     /// `Command::SaveMuteSet` and the AI link's `save_mute_set`; 「（何を）」 the set's name.
     SaveMuteSet,
     /// `Command::RecallMuteSet`; 「（何を）」 the set's name.
@@ -233,7 +232,6 @@ pub enum StepName {
     Batch {
         count: u32,
     },
-    // round 13 W5
     /// `NoteShape::Strum`.
     Strum,
     /// `NoteShape::Jitter`.
@@ -244,7 +242,7 @@ pub enum StepName {
     MirrorKeys,
     /// `NoteShape::Reverse`.
     ReverseStarts,
-    // round 13 V1: the 「歌詞」 lane. 「（何を）」 the line's text (`StepWhat::Name`, and
+    // The 「歌詞」 lane. 「（何を）」 the line's text (`StepWhat::Name`, and
     // `Renamed` for `EditLyric`); for `PasteLyrics` how many lines (`StepWhat::Lines`).
     /// `Command::AddLyric`.
     WriteLyric,
@@ -256,27 +254,20 @@ pub enum StepName {
     DeleteLyric,
     /// `Command::PasteLyrics`.
     PasteLyrics,
-    // round 13 V5
     /// `Command::FixPitch`, 「音程を直す」; 「（何を）」 the clip's name.
     FixPitch,
-    // round 13 「作り方」 (user)
     /// `Command::SetPitchMethod`, 「音程の作り方を変える」; 「（何を）」 the clip's name.
     SetPitchMethod,
-    // round 13 P5
     /// `Command::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
     AssignKnob,
-    // round 13 P5
     /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
     RemoveKnob,
-    // round 13 P2
     /// `Command::SetKey`: 「下げる音を変える」, at the insert's track.
     SetKey,
-    // round 13 V3
     /// `Command::SetVoicePreset`.
     SetVoicePreset,
     /// `Command::SetVoiceStrength`.
     SetVoiceStrength,
-    // round 13 P1
     /// `Command::GroupTracks`: 「フォルダにまとめる」; 「（何を）」 the folder and how many
     /// tracks (`StepWhat::Folder`).
     GroupTracks,
@@ -290,17 +281,15 @@ pub enum StepName {
     /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
     /// after.
     RenameFolder,
-    // round 14 X1
     /// `Command::ImportMidi`, a MIDI file dropped: 「MIDI を読みこむ」; 「（何を）」 the notes.
     ImportMidi,
-    // round 14 E2
     /// `Command::SetAutoCurve`: 「（何を）」 the lane.
     SetAutoCurve,
     /// `Command::InsertAutoShape`: 「（何を）」 the lane.
     InsertAutoShape,
     /// `Command::ScaleAutoPoints`: 「（何を）」 the lane and how many points.
     ScaleAutoPoints,
-    // round 14 E7: the 「コード」 lane. 「（何を）」 the chord (`StepWhat::Chord`, and
+    // The 「コード」 lane. 「（何を）」 the chord (`StepWhat::Chord`, and
     // `ChordChange` for `ChangeChord`), the key (`Key`, `KeyChange`), how many chords
     // (`Chords`) or the track.
     /// `Command::AddChord`.
@@ -327,14 +316,13 @@ pub enum StepName {
     FollowChords,
     /// `Command::SetFollowChords` off.
     UnfollowChords,
-    // round 14 E3: 「（何を）」 the clip's name.
+    // 「（何を）」 the clip's name.
     /// `Command::MoveWarpMarker`, 「音の頭を動かす」.
     WarpAudio,
     /// `Command::SnapOnsets`, 「頭を拍に寄せる」.
     SnapOnsets,
     /// `Command::ClearWarp`, 「ワープを消す」.
     ClearWarp,
-    // round 14 M1
     /// `Command::AddReturn`: 「（何を）」 the return (`StepWhat::Strip`).
     AddReturn,
     /// `Command::RemoveReturn`, as `AddReturn`.
@@ -347,19 +335,18 @@ pub enum StepName {
     /// `Command::SetTrackOutput`, `Command::SetFolderOutput`: 「（何を）」 the strip and where
     /// it goes now (`StepWhat::Output`).
     SetOutput,
-    // round 14 R4: 「（何を）」 the clip's name.
+    // 「（何を）」 the clip's name.
     /// `Command::MoveVoiceBlobs`, 「歌のタイミングを動かす」.
     MoveVoiceTime,
     /// `Command::SnapVoiceBlobs`, 「歌の頭を拍に寄せる」.
     SnapVoice,
     /// `Command::AlignVoiceBlobs`, 「主旋律にそろえる」.
     AlignVoice,
-    // round 14 M7
     /// `Command::SetFrozen` with `on`: 「（何を）」 the track (`StepWhat::Track`).
     Freeze,
     /// `Command::SetFrozen` without `on`, as `Freeze`.
     Unfreeze,
-    // round 14 R5: 「（何を）」 the clip's name; for `EvenLevel` into the lane, the track.
+    // 「（何を）」 the clip's name; for `EvenLevel` into the lane, the track.
     /// `Command::AddLevelPoint`.
     AddLevelPoint,
     /// `Command::MoveLevelPoint`.
@@ -370,15 +357,14 @@ pub enum StepName {
     ClearLevel,
     /// `Command::EvenLevel`, 「大きさをそろえる」.
     EvenLevel,
-    // round 14 E4: 「（何を）」 the track (`StepWhat::Track`).
+    // 「（何を）」 the track (`StepWhat::Track`).
     /// `Command::MakeSampler`, `Command::MakeSamplerFromFile`, 「音色にする」.
     MakeSampler,
     /// `Command::SetSamplerLayout`, `Command::SetSamplerKeys`, 「音色を変える」.
     SetSampler,
-    // round 14 R2: 「（何を）」 the new track (`StepWhat::Track`).
+    // 「（何を）」 the new track (`StepWhat::Track`).
     /// `Command::MakeHarmony`, 「ハモリを作る」.
     MakeHarmony,
-    // round 14 M10
     /// `Command::SaveMixSnapshot`; 「（何を）」 the snapshot's name.
     SaveMixSnapshot,
     /// `Command::DeleteMixSnapshot`; 「（何を）」 the snapshot's name.
@@ -388,7 +374,7 @@ pub enum StepName {
     /// `Command::ApplyMix`, 「この時のミックスにする」; 「（何を）」 the snapshot's name, or the
     /// strip when it was only one, or nothing.
     ApplyMix,
-    // round 14 K1: 「（何を）」 the section (`StepWhat::Section`), but for `ReorderSections`.
+    // 「（何を）」 the section (`StepWhat::Section`), but for `ReorderSections`.
     /// `Command::MoveSection`.
     MoveSection,
     /// `Command::MoveSection` with `copy`.
@@ -397,7 +383,7 @@ pub enum StepName {
     ReorderSections,
     /// `Command::SetSectionColor`.
     SetSectionColor,
-    // round 14 M5: a band of the built-in EQ, 0 to 7 (「帯域 1」 to 「帯域 8」); at the insert's
+    // A band of the built-in EQ, 0 to 7 (「帯域 1」 to 「帯域 8」); at the insert's
     // strip.
     /// `Command::SetEqBand`, 「EQ の帯域を動かす」.
     MoveEqBand {
@@ -411,18 +397,16 @@ pub enum StepName {
     RemoveEqBand {
         band: u8,
     },
-    // round 14 F3
     /// `Command::AddTrackFromTemplate`, 「雛形からトラックを足す」; 「（何を）」 the track.
     AddTrackFromTemplate,
     /// `Command::PutEffectChain`, 「エフェクトの並びを入れる」; 「（何を）」 the strip.
     PutEffectChain,
-    // round 14 R8: 「（何を）」 for the first the count of notes (`StepWhat::Notes`), for the
+    // 「（何を）」 for the first the count of notes (`StepWhat::Notes`), for the
     // second the new take's number (`StepWhat::Take`).
     /// `Command::TakeFromTake`, 「ほかのテイクからもらう」.
     TakeFromTake,
     /// `Command::MedianTake`, 「テイクの真ん中をとる」.
     MedianTake,
-    // round 14 E1
     /// `Command::ExtractGroove`; 「（何を）」 the groove's name.
     ExtractGroove,
     /// `Command::DeleteGroove`; 「（何を）」 the groove's name.
@@ -432,24 +416,19 @@ pub enum StepName {
     SetGrooveParent {
         on: bool,
     },
-    // round 14 F5
     /// `Command::RunMacro`: the macro `name` made `count` steps, which are this one.
     /// Nothing follows the name, and the row names no place.
     RunMacro {
         name: String,
         count: u32,
     },
-    // round 14 N2
     /// 「弾き直し」: a recording with 「弾き直し」 on, or `Command::ReplayPlayed`; 「（何を）」
     /// the take's number.
     Replay,
-    // round 14 O2
     /// `Command::FixPedal`, 「ペダルのにごり取り」.
     FixPedal,
-    // round 14 X2
     /// `Command::SetOutside`, 「外の機械の設定を変える」.
     SetOutside,
-    // round 14 AI3
     /// `Command::AcceptProposal`, 「AI の案をもらう（N 個）」: `count` parts of a proposal went
     /// into the song.
     AcceptProposal {
@@ -1026,31 +1005,28 @@ pub enum StepWhat {
         from_db: f32,
         to_db: f32,
     },
-    // Protocol 33 (round 12).
-    /// E3 `StepName::SetSoundKnob`: a knob of `track`, percent before and after.
+    // Protocol 33.
+    /// `StepName::SetSoundKnob`: a knob of `track`, percent before and after.
     SoundKnob {
         track: TrackRef,
         knob: SoundKnob,
         from: f32,
         to: f32,
     },
-    /// A2 the steps on a section: the name of its marker, and how many bars (the section's
+    /// The steps on a section: the name of its marker, and how many bars (the section's
     /// length; for `StepName::InsertSpace` the bars put in).
     Section {
         name: String,
         bars: u32,
     },
-    // round 13 V1
     /// `StepName::PasteLyrics`: how many lines were put in.
     Lines {
         count: u32,
     },
-    // round 13 P5
     /// 「CC 21 → 2 歌 の音量」 (`StepName::AssignKnob`, `StepName::RemoveKnob`).
     Knob {
         tie: KnobTieName,
     },
-    // round 13 V3
     /// `StepName::SetVoicePreset`: "6 歌 ・ くっきり"; `None` is 「なし」.
     Voice {
         track: TrackRef,
@@ -1062,7 +1038,6 @@ pub enum StepWhat {
         from: u8,
         to: u8,
     },
-    // round 13 P1
     /// "ドラム ・ 3 トラック": a folder and how many tracks it got (`StepName::GroupTracks`);
     /// `count` 0 for `StepName::UngroupFolder`, which says only the folder.
     Folder {
@@ -1074,7 +1049,6 @@ pub enum StepWhat {
         track: TrackRef,
         folder: FolderRef,
     },
-    // round 14 E7
     /// "Am7".
     Chord {
         chord: crate::ChordName,
@@ -1097,7 +1071,6 @@ pub enum StepWhat {
     Chords {
         count: u32,
     },
-    // round 14 M1
     /// "3 ベース ・ センド C": a send of a track (`StepName::SendBeforeFader`,
     /// `SendAfterFader`).
     SendOf {
@@ -1132,7 +1105,6 @@ pub enum StripName {
     Track { track: TrackRef },
     Return { bus: SendBus },
     Master,
-    // round 13 P1
     Folder { folder: FolderRef },
 }
 
@@ -1156,6 +1128,6 @@ pub enum StepPlace {
     PluginWindow {
         strip: StripName,
     },
-    /// Round 12 M5: the master's lane, at the foot of the arrange ("マスター").
+    /// The master's lane, at the foot of the arrange ("マスター").
     Master,
 }

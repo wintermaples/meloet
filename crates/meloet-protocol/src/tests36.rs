@@ -1,4 +1,4 @@
-//! The shapes protocol 36 added (the owner, 2026-11-24): MIDI export from the dialog
+//! The shapes protocol 36 added (the owner's request): MIDI export from the dialog
 //! 「書き出し」 (spec 3 "MIDI export", spec 7 A-31).
 
 use serde_json::{Value, json};

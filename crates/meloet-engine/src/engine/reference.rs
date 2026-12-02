@@ -1,5 +1,5 @@
-//! Round 13 P3, the reference track: a file heard in place of the song while the song plays,
-//! made as loud as the song (docs/spec/3-bands.md, P3). Its audio comes as a vocal track's
+//! The reference track: a file heard in place of the song while the song plays,
+//! made as loud as the song (docs/spec/3-bands.md). Its audio comes as a vocal track's
 //! does, on a ring of its own that the read-ahead thread fills ([`REFERENCE_SEAT`]), with one
 //! clip from the song's head. The song goes on being rendered under it, so going back to the
 //! song is at once. Only for listening: an export's engine is never told of it.

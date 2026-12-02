@@ -1,4 +1,4 @@
-//! Round 14 AI3: the AI's proposals (spec 3, round 14 AI3; docs/architecture.md 27-38). A
+//! The AI's proposals (spec 3; docs/architecture.md 27-38). A
 //! batch an AI sends as a proposal changes nothing: meloet keeps the song it would make, and
 //! lists the **parts** it differs from the song in (the notes of one track, the mix of one
 //! strip, the effects of one strip, the tempo …; `WorkspaceView::proposals`).

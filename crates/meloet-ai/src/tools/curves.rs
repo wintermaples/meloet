@@ -1,4 +1,4 @@
-//! Automation curves and shapes (round 14 E2) for the AI link: how the line goes from a point
+//! Automation curves and shapes for the AI link: how the line goes from a point
 //! to the next, and shapes (wave, saw, stairs, ramp) written into a stretch of a lane.
 
 use meloet_model::{Curve, CurveKind, TempoMap, TrackId};

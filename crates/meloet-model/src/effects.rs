@@ -1,6 +1,6 @@
 //! The built-in effects and their parameter tables (spec chapter 3 for reverb and delay,
-//! docs/architecture.md 19-3 for the other four, the round 12 spec M6 for gate, de-esser and
-//! saturation).
+//! docs/architecture.md 19-3 for the other four, docs/spec/7-readings.md for gate, de-esser
+//! and saturation).
 //!
 //! A parameter is addressed by its position in its effect's table; the same number goes to the
 //! effect on the audio thread. A value is an `f32` in the parameter's own unit. The names here
@@ -19,9 +19,9 @@ pub enum EffectKind {
     Gate,
     DeEsser,
     Saturation,
-    /// Round 14 M3: 「マルチバンドコンプ」.
+    /// 「マルチバンドコンプ」.
     Multiband,
-    /// Round 14 M3: 「ダイナミック EQ」.
+    /// 「ダイナミック EQ」.
     DynamicEq,
 }
 
@@ -224,9 +224,9 @@ pub mod eq4 {
     pub const HIGH_MID_WIDTH: u32 = 7;
     pub const HIGH_FREQ: u32 = 8;
     pub const HIGH_GAIN: u32 = 9;
-    // round 14 M5: the cuts of the low and the high band, and four more peaks. Left out of the
+    // The cuts of the low and the high band, and four more peaks. Left out of the
     // song file at their defaults (`EffectKind::left_out_at_default`).
-    /// The rows the EQ had before round 14.
+    /// The EQ's first rows; older songs and presets have only these.
     pub const FIRST_PARAMS: u32 = 10;
     /// 「低い音を切る」: the low band cuts below its 「高さ」 in place of its shelf.
     pub const LOW_CUT: u32 = 10;
@@ -500,7 +500,7 @@ const EQ4: [ParamSpec; 30] = [
     band("band8", "band8Width", Unit::Octaves, 0.2, 4.0, 1.0),
 ];
 
-/// Round 14 M5: the steps of a cut's 「傾き」 as written to the song file.
+/// The steps of a cut's 「傾き」 as written to the song file.
 const SLOPE_NAMES: [&str; 4] = ["db12", "db24", "db36", "db48"];
 
 const fn band_switch(group: &'static str, name: &'static str) -> ParamSpec {
@@ -628,8 +628,7 @@ const DYNAMIC_EQ: [ParamSpec; 12] = [
     band("high", "highGain", Unit::Db, -18.0, 6.0, 0.0),
 ];
 
-/// The dynamic EQ's 「下げる量」 as round 14 first had it (0 to 18 dB down), in songs and presets
-/// of that time.
+/// The dynamic EQ's 「下げる量」 of older songs and presets (0 to 18 dB down).
 const DYNAMIC_EQ_OLD: [ParamSpec; 3] = [
     band("low", "lowReduction", Unit::Db, 0.0, 18.0, 0.0),
     band("mid", "midReduction", Unit::Db, 0.0, 18.0, 0.0),
@@ -744,15 +743,14 @@ impl EffectKind {
         self.param(index).map(|p| p.clamp(value))
     }
 
-    // round 14 M5
     /// Whether the song file leaves the parameter out while it has its default: the EQ's rows
-    /// of round 14, so that a song made without them is written as before.
+    /// after `FIRST_PARAMS`, so that a song made without them keeps the older shape.
     pub fn left_out_at_default(self, index: u32) -> bool {
         self == EffectKind::Eq4 && index >= eq4::FIRST_PARAMS
     }
 
     /// Whether the effect can listen to another track to know how far to bring the sound down
-    /// (「何の音で下げるか」, spec 3, round 13 P2).
+    /// (「何の音で下げるか」, spec 3).
     pub fn takes_key(self) -> bool {
         matches!(
             self,
@@ -841,7 +839,8 @@ mod tests {
         assert_eq!(at(EffectKind::Saturation, saturation::OUTPUT), "output");
     }
 
-    /// The table of the round 12 spec M6: names in the song file, ranges and defaults.
+    /// The table of gate, de-esser and saturation in the spec: names in the song file, ranges
+    /// and defaults.
     #[test]
     fn the_three_of_round_12() {
         let row = |kind: EffectKind| {
@@ -885,7 +884,7 @@ mod tests {
         );
     }
 
-    /// Round 14 M3: the bands' positions and the names in the song file.
+    /// The bands' positions and the names in the song file.
     #[test]
     fn the_two_of_round_14() {
         let names = |kind: EffectKind| kind.params().iter().map(|p| p.name).collect::<Vec<_>>();
@@ -963,7 +962,7 @@ mod tests {
         assert!(!EffectKind::Eq4.takes_key() && !EffectKind::DeEsser.takes_key());
     }
 
-    /// Round 14 M5: the EQ's new rows come after its first ten, so songs and presets of before
+    /// The EQ's new rows come after its first ten, so songs and presets of before
     /// keep their places, and they do nothing at their defaults.
     #[test]
     fn the_rows_of_the_drawn_eq() {

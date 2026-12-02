@@ -1,4 +1,4 @@
-//! Round 13 P2, 「何の音で下げるか」 (the sidechain of the compressor and the gate).
+//! 「何の音で下げるか」 (the sidechain of the compressor and the gate).
 
 use serde::{Deserialize, Serialize};
 

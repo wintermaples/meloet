@@ -1,8 +1,7 @@
-//! The shapes protocol 31 added (round 12, wave 1): the metronome's settings (R3), nine kinds
-//! of scale and 「色をつける」 (P1), the velocity and length tools (P3), notes of several
-//! starts (P6), the dialog 「書き出しました」 (E9), 「トラックを複製」 (A3), the songs opened
-//! lately (A5), 「ノーマライズ」 and 「逆にする」 (A9), the loudness of an export (F1), the user
-//! guide (G1) and the check for a new version (D1).
+//! The shapes protocol 31 added: the metronome's settings, nine kinds of scale and
+//! 「色をつける」, the velocity and length tools, notes of several starts, the dialog
+//! 「書き出しました」, 「トラックを複製」, the songs opened lately, 「ノーマライズ」 and
+//! 「逆にする」, the loudness of an export, the user guide and the check for a new version.
 
 use serde_json::{Value, json};
 

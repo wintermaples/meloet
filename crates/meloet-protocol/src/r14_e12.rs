@@ -1,4 +1,4 @@
-//! Round 14 E12: 「耳コピ」, the ear-copy desk of the piano roll (docs/architecture.md 27-32).
+//! 「耳コピ」, the ear-copy desk of the piano roll (docs/architecture.md 27-32).
 //!
 //! The part of the song under the loop's range, of the reference or of a vocal track's audio
 //! clips, is heard slower with its pitch kept, with all of its sound or only the low or the
@@ -21,7 +21,7 @@ pub const EAR_MOST_S: u32 = 30;
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum EarSource {
-    /// 「参考曲」 (round 13 P3): its file from the song's head, as the toggle plays it.
+    /// 「参考曲」: its file from the song's head, as the toggle plays it.
     Reference,
     /// The audio clips of a vocal track (`TrackView::id`), as the song plays them, before its
     /// fader and effects.

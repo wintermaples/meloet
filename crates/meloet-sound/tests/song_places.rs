@@ -276,7 +276,7 @@ fn the_song_sounds_the_same_from_the_head_twice_and_from_the_middle() {
     assert_eq!(common::audio_block_counts(), before);
 }
 
-/// The same with every knob turned (round 12, E3), set through the engine as the core sets
+/// The same with every knob turned, set through the engine as the core sets
 /// them: the filter, the attack and release, and the vibrato that starts with each voice.
 #[test]
 fn turned_knobs_sound_the_same_from_the_head_twice_and_from_the_middle() {

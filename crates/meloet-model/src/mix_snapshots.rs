@@ -1,4 +1,4 @@
-//! Round 14 M10: the mix of a song, apart from the song (docs/architecture.md 27-18; the table
+//! The mix of a song, apart from the song (docs/architecture.md 27-18; the table
 //! of what a mix is: docs/spec/7-readings.md, A-33 M10).
 //!
 //! A [`Mix`] is what the strips were set to: the fader and the pan of every strip, the sends of

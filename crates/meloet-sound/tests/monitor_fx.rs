@@ -1,4 +1,4 @@
-//! 「効果 ▾」 of a vocal track (round 13 V2): what is heard through 「モニター」 gets the reverb
+//! 「効果 ▾」 of a vocal track: what is heard through 「モニター」 gets the reverb
 //! and the shelf, the recording does not, and at 0 % and 0.0 dB the monitor is as it was.
 
 mod support;

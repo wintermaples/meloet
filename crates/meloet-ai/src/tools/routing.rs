@@ -1,6 +1,6 @@
-//! Where sound goes, for the AI link (round 14 AI1): the returns C to H and where a send is
-//! taken (round 14 M1), where a track or a folder's bus goes (M1), and what a compressor or
-//! a gate listens to (round 13 P2, 「何の音で下げるか」).
+//! Where sound goes, for the AI link: the returns C to H and where a send is
+//! taken, where a track or a folder's bus goes, and what a compressor or
+//! a gate listens to (「何の音で下げるか」).
 
 use meloet_core::ai::AiSong;
 use meloet_model::mixer::{can_listen, track_output};

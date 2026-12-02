@@ -1,4 +1,4 @@
-//! Round 13 P1, folders: tracks under a folder row in the arrange, and a bus strip of the
+//! Folders: tracks under a folder row in the arrange, and a bus strip of the
 //! mixer that their sound goes through to the master.
 
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,6 @@ pub struct FolderView {
     pub gain_db: Option<f32>,
     pub pan: i8,
     pub slots: SlotsView,
-    // round 14 M1
     /// Where the bus goes after its fader: the master, or the bus of another folder
     /// (`Command::SetFolderOutput`).
     pub output: OutputRef,

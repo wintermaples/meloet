@@ -30,15 +30,15 @@ import type { WorkspaceView } from "./WorkspaceView";
 
 export type AppState = { song: SongView, timeline: TimelineView, automation: AutomationView, history: HistoryView, transport: TransportView, arrange: ArrangeView, pianoRoll: PianoRollView, workspace: WorkspaceView, shelf: ShelfView, library: LibraryView, params: ParamsView, plugins: PluginsView, windows: WindowsView, keyboards: KeyboardsView, outputs: OutputsView, inputs: InputsView, audio: AudioView, audioWork: AudioWorkView, export: ExportView, sounds: SoundsView, aiLink: AiLinkView, 
 /**
- * A5: 「最近ひらいた曲 ▸」, newest first, at most `RECENT_SHOWN`. Not part of the song.
+ * 「最近ひらいた曲 ▸」, newest first, at most `RECENT_SHOWN`. Not part of the song.
  */
 recent: Array<RecentSong>, 
 /**
- * D1: 「新しい版をたしかめる」 and the version it found.
+ * 「新しい版をたしかめる」 and the version it found.
  */
 updates: UpdatesView, 
 /**
- * M1: 「自分で残したもの」 of the presets. Not part of the song.
+ * 「自分で残したもの」 of the presets. Not part of the song.
  */
 presets: PresetsView, status: StatusView, 
 /**

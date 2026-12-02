@@ -1,4 +1,4 @@
-//! An instrument outside meloet (round 14 X2): its events come out of a ring with the time
+//! An instrument outside meloet: its events come out of a ring with the time
 //! they are to be sent, early by its `early`, and the MIDI clock follows the song.
 
 mod common;

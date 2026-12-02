@@ -8,7 +8,7 @@ export type MarkerView = {
  */
 id: number, tick: number, name: string, 
 /**
- * Round 12 A2: whether the rows 「この区間をすぐ後ろに複製」「この区間を消して詰める」
+ * Whether the rows 「この区間をすぐ後ろに複製」「この区間を消して詰める」
  * 「この前に空きを入れる…」 of its menu can be used.
  */
 section: SectionUse, };

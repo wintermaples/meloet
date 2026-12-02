@@ -368,7 +368,7 @@ pub struct QuantizeArgs {
     /// Bring the notes' ends to the grid too (default: only their starts).
     #[serde(default)]
     pub ends: bool,
-    /// Round 14 E1: pull toward a groove in place of the grid: a built-in one, "stored:<id>",
+    /// Pull toward a groove in place of the grid: a built-in one, "stored:<id>",
     /// or "parent" (the notes of the 「ノリの親」 track), from list_grooves. Swing is then
     /// not used.
     #[serde(default)]

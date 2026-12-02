@@ -33,8 +33,8 @@ const SHORTEST_RUN: usize = 3;
 const LOWPASS_HALF: usize = 6;
 
 /// Where the detector looks: the lowest and the highest pitch, the rate it works at, its
-/// integration window and how sure it must be. [`VOICE`] is the one of a sung voice; round 14
-/// E12 also looks lower, for a bass line.
+/// integration window and how sure it must be. [`VOICE`] is the one of a sung voice; the ear-copy
+/// desk also looks lower, for a bass line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PitchRange {
     pub low_hz: f64,

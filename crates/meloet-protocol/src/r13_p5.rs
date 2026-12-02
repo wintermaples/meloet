@@ -1,4 +1,4 @@
-//! Keyboard knobs (round 13 P5, spec 3 "Rules added in round 13"): a control change of a
+//! Keyboard knobs (spec 3): a control change of a
 //! keyboard, by its channel and number, tied to a fader, a pan, a send or a parameter.
 //!
 //! 「鍵盤のつまみで動かす」 sends `Command::LearnKnob`; the first control change that comes is

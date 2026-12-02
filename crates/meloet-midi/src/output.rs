@@ -1,4 +1,4 @@
-//! Sending to devices outside meloet (round 14 X2): the notes of a track whose sound is an
+//! Sending to devices outside meloet: the notes of a track whose sound is an
 //! outside synth, and the MIDI clock.
 //!
 //! [`MidiOutput::start`] joins the sequencer as "meloet" with one port, "out", and owns one

@@ -1,4 +1,4 @@
-//! The arpeggio of a keys track (protocol 33, round 12 E2): 「アルペジオ」 of the input band,
+//! The arpeggio of a keys track (protocol 33): 「アルペジオ」 of the input band,
 //! its small window, and the mark above 「音源」 on the mixer strip.
 
 use serde::{Deserialize, Serialize};

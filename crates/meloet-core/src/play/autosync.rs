@@ -11,26 +11,9 @@ use std::collections::HashMap;
 use meloet_model::effects::EffectKind;
 use meloet_model::{AutoTarget, Curve, InstrumentRef, Lane, LaneHome, Track};
 
-use super::{EngineOp, Play, StripSeat};
+use super::Play;
+use crate::feed::{EngineOp, SeatLane, StripSeat};
 use crate::state::Effect;
-
-/// One lane of a track as the engine plays it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SeatLane {
-    pub target: AutoTarget,
-    /// The value stays at the point before until the next one.
-    pub step: bool,
-    /// Tick and place (0..=1), ticks rising.
-    pub points: Vec<(u64, f32)>,
-    /// How the line leaves each point (docs/architecture.md 27-4): one for each point, or
-    /// none at all when every line is straight.
-    pub curves: Vec<Curve>,
-    /// For a parameter of an insert: the slot it is in now.
-    pub slot: usize,
-    /// For a parameter of an insert that comes with meloet: its kind, whose table gives the
-    /// values. `None` for a plugin.
-    pub effect: Option<EffectKind>,
-}
 
 /// What tells two sets of lanes apart without their points: the lane's number changes
 /// whenever its points do.

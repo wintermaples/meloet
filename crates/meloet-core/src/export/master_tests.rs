@@ -14,8 +14,10 @@ use meloet_protocol::{
 };
 
 use super::fixture::{BAR, Place, Run, loud, song as fixture_song};
-use super::told::{KnownPlugins, Told};
-use super::{ExportAsk, ExportDirs, ExportJob, ExportNews, without_master};
+use super::told::Told;
+use crate::exporting::{
+    ExportAsk, ExportDirs, ExportJob, ExportNews, KnownPlugins, without_master,
+};
 use crate::plugins::hosts::{DEFAULT_GEOMETRY, HostOptions};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};

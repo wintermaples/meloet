@@ -15,16 +15,16 @@ use meloet_model::{
     InstrumentGroup, InstrumentRef, PluginChange, PluginOutputs, PluginPlace, PluginRef, StripId,
     TrackId,
 };
-use meloet_plugin::PluginRole;
 use meloet_plugin::wire::KeyName;
 use meloet_protocol::{InsertRef, PluginSlotRef, PluginState, PluginWindowKind, StatusMessage};
 
+use super::Play;
 use super::mixer::{strip_id, strip_ref};
 use super::seats::AUDITION_SEAT;
 use super::shelf::Mode;
 use super::sounds::Sample;
-use super::{EngineOp, Play, StripSeat};
 use crate::added::sound_ref;
+use crate::feed::{EngineOp, Spot, StripSeat};
 use crate::plugins::hosts::OutputSet;
 use crate::state::{Effect, PluginAsk, StateAsk};
 
@@ -36,28 +36,6 @@ pub(super) use copies::CopyStates;
 
 /// The sample rate of the engine before any stream told another.
 const START_RATE: u32 = 48_000;
-
-/// A place in the engine a plugin can be in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Spot {
-    /// The seat's own instrument. The audition seat is one of these.
-    Seat(usize),
-    /// The instrument tried on the seat, over its own.
-    Trial(usize),
-    Insert(StripSeat, usize),
-    /// The seat of the shelf's sample (▶).
-    Sample,
-}
-
-impl Spot {
-    /// What a plugin is loaded as here, whatever the scan says it is.
-    pub fn role(self) -> PluginRole {
-        match self {
-            Spot::Seat(_) | Spot::Trial(_) | Spot::Sample => PluginRole::Instrument,
-            Spot::Insert(..) => PluginRole::Effect,
-        }
-    }
-}
 
 /// The state a plugin is loaded with.
 #[derive(Debug, Clone, PartialEq, Eq)]

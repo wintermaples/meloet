@@ -17,7 +17,7 @@ use crate::ai::{
     AiOutputsMeasure, AiRefusal, AiRender, AiRenderWhat, AiSong, batchable, capture_longest_s,
     screen_allowed, screen_no_step,
 };
-use crate::export::{ExportJob, ExportTarget, Measuring};
+use crate::exporting::{ExportJob, ExportTarget, Measuring};
 use crate::play::ai::{AiMark, AiPoints, AiPut, AiWrote};
 use crate::play::proposal::NoProposal;
 use meloet_protocol::PROPOSALS_MAX;
@@ -1037,7 +1037,7 @@ impl Model {
         let files: Vec<std::path::PathBuf> = if per_track {
             let mut taken = Vec::new();
             for t in &doc.tracks {
-                let name = crate::export::job::free_name(&t.name, ask.format.extension(), &taken);
+                let name = crate::exporting::free_name(&t.name, ask.format.extension(), &taken);
                 taken.push(name);
             }
             taken.iter().map(|n| ask.to.join(n)).collect()
@@ -1069,7 +1069,7 @@ impl Model {
             loudness: ExportLoudness::AsIs,
             mp3_kbps: meloet_protocol::EXPORT_MP3_DEFAULT_KBPS,
             // The AI link's files carry no 「曲の情報」.
-            info: crate::export::tags::SongInfo::default(),
+            info: crate::exporting::info::SongInfo::default(),
         };
         Ok((job, target))
     }

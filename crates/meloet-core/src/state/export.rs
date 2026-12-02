@@ -1,15 +1,15 @@
-//! The export as the rest of the rules see it: what [`crate::export::Exporting`] is told of
+//! The export as the rest of the rules see it: what [`crate::exporting::Exporting`] is told of
 //! the song, and where its asks go.
 
 use meloet_protocol::{Command, ExportStoppedPlugin, ExportView, TrackRef};
 
 use super::{Effect, Model};
-use crate::export::{ExportDirs, ExportNews, Scene};
+use crate::exporting::{ExportDirs, ExportNews, Scene};
 
 impl Model {
     pub fn with_export_dirs(mut self, dirs: ExportDirs) -> Model {
         let artist = self.export.artist().to_owned();
-        self.export = crate::export::Exporting::new(dirs).with_artist(artist);
+        self.export = crate::exporting::Exporting::new(dirs).with_artist(artist);
         self
     }
 
@@ -78,8 +78,8 @@ impl Model {
             }
         }
         let mut plan =
-            crate::export::pack::PackPlan::new(self.play.song(), renders, copies, unbaked);
-        let (sf2, sfz) = crate::export::pack::sound_files(&doc);
+            crate::exporting::pack::PackPlan::new(self.play.song(), renders, copies, unbaked);
+        let (sf2, sfz) = crate::exporting::pack::sound_files(&doc);
         let has_sf2 = |f: &String| self.catalog.sf2_files().any(|have| have == f);
         let has_sfz = |f: &String| self.catalog.sfz(f).is_some();
         plan.sounds = (sf2.iter().filter(|f| has_sf2(f)).count()
@@ -91,7 +91,7 @@ impl Model {
     /// does not have and its folder holds (「SF2」, 「SFZ」) are added as if the person added
     /// them, and its tracks are tied to them once they are. Returns their names.
     pub(super) fn add_packed_sounds(&mut self, effects: &mut Vec<Effect>) -> Vec<String> {
-        use crate::export::pack;
+        use crate::exporting::pack;
         let Some(dir) = (self.files.path.as_deref())
             .and_then(std::path::Path::parent)
             .map(std::path::Path::to_path_buf)
@@ -121,7 +121,7 @@ impl Model {
 
     /// The plugins this PC has, as the rules of a song are told them: an export tells
     /// its own copy of the rules the same.
-    pub(crate) fn known_plugins(&self) -> crate::export::told::KnownPlugins {
+    pub(crate) fn known_plugins(&self) -> crate::exporting::KnownPlugins {
         self.catalog.bundles()
     }
 

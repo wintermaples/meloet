@@ -63,7 +63,8 @@ mod tests {
     };
     use meloet_model::{MonitorFx, VocalInput};
 
-    use super::super::{Audio, EngineOp, Library, MAX_TRACKS, Sf2Store, VoiceSpec};
+    use super::super::{Audio, Library, MAX_TRACKS, Sf2Store};
+    use crate::feed::{EngineOp, VoiceSpec};
 
     const BLOCK: usize = 256;
 

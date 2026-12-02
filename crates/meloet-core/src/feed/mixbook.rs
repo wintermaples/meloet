@@ -7,7 +7,7 @@ use meloet_model::mixer::{move_slot, moved_slot};
 use meloet_model::{Arp, Gain, INSERT_SLOTS, Insert, Inserts, Pan, Sends, SendsPre, SoundKnobs};
 use meloet_sound::effects;
 
-use crate::play::{EngineOp, StripSeat};
+use super::{EngineOp, StripSeat};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 struct Strip {

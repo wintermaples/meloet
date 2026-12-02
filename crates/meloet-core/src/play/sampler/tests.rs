@@ -11,7 +11,7 @@ use meloet_protocol::{
 };
 
 use super::super::tests::{cmd, ready};
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::samplerstore::{PieceFacts, PieceKey};
 use crate::state::{Effect, Input, Model};
 

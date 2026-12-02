@@ -3,8 +3,9 @@ use meloet_protocol::{
     Command, SectionUse, SelectMode, StatusMessage, StepName, StepWhat, TimelineRef,
 };
 
+use super::super::StepKind;
 use super::super::tests::{cmd, ready, record_once, started, status};
-use super::super::{EngineOp, StepKind};
+use crate::feed::EngineOp;
 use crate::state::{Effect, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;

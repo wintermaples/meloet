@@ -12,7 +12,7 @@ use meloet_protocol::{
 use meloet_stretch::PitchTrack;
 
 use super::super::tests::{cmd, ready};
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::state::{Effect, Input, Model};
 use crate::voice::{Voice, VoiceDone, VoiceKey};
 

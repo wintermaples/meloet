@@ -8,8 +8,8 @@ use meloet_protocol::{ExportFailure, ExportFormat, ExportLoudness, ExportTail, R
 
 use super::{Ask, Package, package};
 use crate::export::fixture::{BAR, Place, RATE, Run, read_wav, song};
-use crate::export::job::{Finish, FolderOut, passes_bytes};
-use crate::export::{ExportNews, ExportTarget, without_master};
+use crate::export::job::passes_bytes;
+use crate::exporting::{ExportNews, ExportTarget, Finish, FolderOut, without_master};
 use crate::midi::smf;
 
 fn target(path: PathBuf) -> ExportTarget {

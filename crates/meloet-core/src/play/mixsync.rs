@@ -12,12 +12,13 @@ use meloet_model::{
     Pan, PluginPlace, PluginRef, Return, Sends, SendsPre, SoundKnobs, StripId, Track,
 };
 
+use super::Play;
 use super::listen::Listen;
 use super::mixer::Preview;
-use super::plugs::{Spot, Want};
+use super::plugs::Want;
 use super::seats::AUDITION_SEAT;
 use super::shelf::Mode;
-use super::{EngineOp, Play, StripSeat};
+use crate::feed::{EngineOp, Spot, StripSeat};
 use crate::state::Effect;
 
 /// What the engine was told about one strip. A new one is the engine's strip before it is

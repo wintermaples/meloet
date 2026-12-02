@@ -6,11 +6,11 @@ use meloet_model::{Bus, Gain, InsertId, Pan, StripId, TrackId};
 use meloet_protocol::{Command, EffectKind, ShelfMode, StripRef};
 
 use super::{Listen, ListenChange, Listening};
+use crate::feed::{EngineOp, StripSeat};
 use crate::instruments;
 use crate::play::mix::tests::three_tracks;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::ready;
-use crate::play::{EngineOp, StripSeat};
 use crate::state::{Effect, Input, Model};
 
 const T1: StripRef = StripRef::Track { id: 1 };

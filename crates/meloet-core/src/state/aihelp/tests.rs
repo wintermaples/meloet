@@ -8,7 +8,7 @@ use meloet_model::{Doc, Note, StripId, TrackId};
 use meloet_protocol::{AiCounts, Command, StripRef};
 
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiPlace};
-use crate::export::{ExportAsk, ExportDirs, ExportNews};
+use crate::exporting::{ExportAsk, ExportDirs, ExportNews};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};
 

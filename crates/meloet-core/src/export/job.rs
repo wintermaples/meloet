@@ -20,19 +20,21 @@ use meloet_analysis::hearing::{self, Heard, Listener, TruePeak};
 use meloet_model::{Doc, InstrumentRef, PluginPlace, TickRange, TrackId};
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportFailure, ExportFormat, ExportLoudness, ExportTail};
 
-use super::loudness;
-use super::outfolder::{self, FolderFile, FolderProblem, OutFolder};
+use super::outfolder::{self, FolderProblem, OutFolder};
 use super::pack;
 use super::render::{ExportEngine, Plugs};
 use super::sink::{self, SinkSpec};
 use super::tags;
-use super::told::{KnownPlugins, Told};
+use super::told::Told;
 use super::wave::WaveBars;
-use super::{ExportJob, ExportNews, ExportTarget};
-use crate::ai::{AiOutputLevel, AiRefusal, PassLevels, capture_longest_s};
 use crate::audiofiles::resample::Resample;
 use crate::audiofiles::wav::{CacheWav, WavPcm};
 use crate::audiofiles::{AudioStore, Playable};
+use crate::exporting::folder::FolderFile;
+use crate::exporting::{
+    CaptureProblem, ExportJob, ExportNews, ExportTarget, Finish, FolderOut, KnownPlugins,
+    OutputLevel, PassLevels, capture_longest_s, free_name, loudness,
+};
 use crate::made::MadeKey;
 use crate::maker::make_now;
 use crate::pcm::PcmFile;
@@ -78,40 +80,6 @@ pub struct Setup {
     pub maker_waiting: Option<Arc<AtomicUsize>>,
     /// A folder for this job alone. It is removed when the job ends.
     pub work: PathBuf,
-}
-
-/// Where a rendered job goes (or into a folder with other files).
-#[derive(Debug, Clone, PartialEq)]
-pub enum Finish {
-    Files(ExportTarget),
-    Folder(ExportTarget, Box<FolderOut>),
-}
-
-impl From<ExportTarget> for Finish {
-    fn from(target: ExportTarget) -> Finish {
-        Finish::Files(target)
-    }
-}
-
-/// A folder a job of 「トラックごと」 is written into, with files that are not rendered
-/// (the hand-off package, the pack). `target.path` of its
-/// [`Finish::Folder`] is the folder.
-#[derive(Debug, Clone, PartialEq)]
-pub struct FolderOut {
-    /// The folder in it the rendered files go into ("" for the folder itself).
-    pub rendered_dir: String,
-    /// The name of each rendered file, in the order of the renderings; a rendering without
-    /// one is named as 「トラックごと」 names it.
-    pub rendered_names: Vec<String>,
-    /// Every rendered file as long as the longest, the rest silence: they all start at the
-    /// range's start and end together.
-    pub same_length: bool,
-    pub files: Vec<FolderFile>,
-    /// The folder has files, and the person said to write into it (`outfolder::There::Files`).
-    pub into_files: bool,
-    /// A pack: the renderings go in as they are (not brought into the form of the target),
-    /// and this song file is written after every other file.
-    pub pack: Option<Box<super::pack::PackSong>>,
 }
 
 /// The core's end of a job. Dropping it gives the job up.
@@ -184,9 +152,9 @@ enum Ended {
     /// Given up; nothing is said.
     Dropped,
     Failed(ExportFailure),
-    /// The output sets of [`crate::export::Measuring::capture`] cannot be kept: the job
+    /// The output sets of [`crate::exporting::Measuring::capture`] cannot be kept: the job
     /// answers that, with nothing measured.
-    Refused(AiRefusal),
+    Refused(CaptureProblem),
 }
 
 impl From<io::Error> for Ended {
@@ -550,26 +518,8 @@ fn room_for_passes(setup: &Setup) -> Result<(), Ended> {
     }
 }
 
-/// `<name>.<ending>`, with what a file name cannot hold taken out, and a number after it
-/// when a track before has the same name.
-pub(crate) fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
-    let clean: String = track
-        .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
-        .collect();
-    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
-    let clean = if clean.is_empty() { "_" } else { clean };
-    let mut name = format!("{clean}.{ending}");
-    let mut n = 1;
-    while taken.contains(&name) {
-        n += 1;
-        name = format!("{clean} {n}.{ending}");
-    }
-    name
-}
-
 /// Renders the job into the work place. A target that comes meanwhile is kept in `target`,
-/// what [`crate::export::Measuring::capture`] measured in `captured`.
+/// what [`crate::exporting::Measuring::capture`] measured in `captured`.
 fn render(
     setup: &Setup,
     targets: &Receiver<Finish>,
@@ -577,7 +527,7 @@ fn render(
     tell: &dyn Fn(ExportNews),
     (target, captured): (
         &mut Option<Finish>,
-        &mut Option<Result<Vec<AiOutputLevel>, AiRefusal>>,
+        &mut Option<Result<Vec<OutputLevel>, CaptureProblem>>,
     ),
     said: &mut Said,
 ) -> Result<Vec<Rendered>, Ended> {
@@ -760,17 +710,17 @@ fn start_capture(
 ) -> Result<(), Ended> {
     let head = engine.master_latency() as u64;
     let frames = range_frames(engine, job.span) + head;
-    let sets = (seats.output_sets(place)).ok_or(Ended::Refused(AiRefusal::PluginNotLoaded))?;
+    let sets = (seats.output_sets(place)).ok_or(Ended::Refused(CaptureProblem::NotLoaded))?;
     if frames > capture_frames_max(sets.len()) {
         let rate = f64::from(job.sample_rate.max(1));
         let longest_s = capture_longest_s(sets.len(), job.sample_rate) - head as f64 / rate;
-        return Err(Ended::Refused(AiRefusal::CaptureTooLong {
+        return Err(Ended::Refused(CaptureProblem::TooLong {
             sets: sets.len() as u32,
             longest_s: longest_s.max(0.0),
         }));
     }
     seats.capture(place, frames).map_err(|e| {
-        Ended::Refused(AiRefusal::Cannot(format!(
+        Ended::Refused(CaptureProblem::Cannot(format!(
             "the plugin host could not keep the sound of the outputs ({e})"
         )))
     })
@@ -785,14 +735,14 @@ fn output_levels(
     place: PluginPlace,
     rate: u32,
     range: u64,
-) -> Result<Vec<AiOutputLevel>, AiRefusal> {
+) -> Result<Vec<OutputLevel>, CaptureProblem> {
     let sounds = seats.captured(place).map_err(|e| {
-        AiRefusal::Cannot(format!(
+        CaptureProblem::Cannot(format!(
             "the plugin host did not give the sound of the outputs ({e})"
         ))
     })?;
     Ok((seats.output_sets(place).unwrap_or_default().iter())
-        .map(|set| AiOutputLevel {
+        .map(|set| OutputLevel {
             set: set.clone(),
             levels: (sounds.iter())
                 .find(|s| s.id == set.id)

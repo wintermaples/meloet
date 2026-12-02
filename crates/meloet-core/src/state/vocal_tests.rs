@@ -92,7 +92,7 @@ fn vocal(m: &Model, id: u32) -> TrackKindView {
     view.song.tracks.iter().find(|t| t.id == id).unwrap().kind
 }
 
-fn voices(effects: &[Effect]) -> Vec<(usize, Option<crate::play::VoiceSpec>)> {
+fn voices(effects: &[Effect]) -> Vec<(usize, Option<crate::feed::VoiceSpec>)> {
     (effects.iter())
         .filter_map(|e| match e {
             Effect::Engine(EngineOp::Voice { seat, voice }) => Some((*seat, *voice)),

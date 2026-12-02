@@ -8,8 +8,8 @@ use meloet_protocol::{ExportFormat, ExportLoudness, ExportTail};
 use super::*;
 use crate::audiofiles::bounced::adopt;
 use crate::export::fixture::{Place, RATE, Run, read_wav, song};
-use crate::export::tags::SongInfo;
-use crate::export::{ExportJob, ExportNews, ExportTarget};
+use crate::exporting::info::SongInfo;
+use crate::exporting::{ExportJob, ExportNews, ExportTarget};
 use crate::pcm::feed_clip;
 
 fn render(place: &Place, id: u64, doc: &Doc, span: TickRange) -> Run {

@@ -4,7 +4,8 @@
 use meloet_protocol::{ClickSound, ClickWhen};
 
 use super::*;
-use crate::play::{EngineOp, Play};
+use crate::feed::EngineOp;
+use crate::play::Play;
 use crate::settings::ClickSettings;
 
 fn fresh() -> Model {
@@ -212,7 +213,7 @@ fn the_engine_gets_a_gain_and_the_sound() {
             sound,
             gain,
             recording_only,
-        } = crate::service::click_command(settings)
+        } = crate::feed::click_command(settings)
         else {
             panic!("not SetClick");
         };

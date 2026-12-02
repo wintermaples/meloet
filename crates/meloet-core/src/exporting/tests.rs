@@ -421,7 +421,7 @@ fn an_export_runs_in_the_status_line_and_ends() {
                 bits: RecordFormat::Bits24,
                 loudness: ExportLoudness::AsIs,
                 mp3_kbps: meloet_protocol::EXPORT_MP3_DEFAULT_KBPS,
-                info: super::tags::SongInfo {
+                info: super::info::SongInfo {
                     title: name.clone(),
                     ..Default::default()
                 },
@@ -624,14 +624,14 @@ fn an_empty_song_has_nothing_to_export() {
 
 #[test]
 fn a_sink_is_not_made_where_nothing_can_be_written() {
-    let spec = super::sink::SinkSpec {
+    let spec = crate::export::sink::SinkSpec {
         format: ExportFormat::Wav,
         sample_rate: 48_000,
         channels: 2,
         bits: RecordFormat::Bits24,
         mp3_kbps: meloet_protocol::EXPORT_MP3_DEFAULT_KBPS,
     };
-    let made = super::sink::create(&PathBuf::from("/nowhere/a.wav"), spec);
+    let made = crate::export::sink::create(&PathBuf::from("/nowhere/a.wav"), spec);
     assert_eq!(
         made.err().map(|e| e.kind()),
         Some(std::io::ErrorKind::NotFound)

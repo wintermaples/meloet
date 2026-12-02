@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, channel};
 use meloet_devices::{Availability, DevicesPicture, Endpoint, LinkKind};
 use meloet_engine::BlockTiming;
 use meloet_midi::Keyboard;
+use meloet_model::playback::{PlayEvent, PlayKind};
 use meloet_protocol::{Band, InstrumentKind, ServerMessage, ShelfMode, StatusMessage, Theme};
 
 use super::*;
@@ -1327,7 +1328,7 @@ fn the_real_engine_has_the_songs_mixer_without_a_stream_and_when_made_anew() {
             op,
             EngineOp::Sends { .. }
                 | EngineOp::Strip {
-                    strip: crate::play::StripSeat::Track(_),
+                    strip: crate::feed::StripSeat::Track(_),
                     ..
                 }
         )),
@@ -1635,7 +1636,7 @@ fn no_command_is_lost_when_every_track_is_told_in_one_burst() {
             events,
         });
     }
-    let lane = || crate::play::SeatLane {
+    let lane = || crate::feed::SeatLane {
         target: meloet_model::AutoTarget::Volume,
         step: false,
         points: vec![(0, 0.5)],

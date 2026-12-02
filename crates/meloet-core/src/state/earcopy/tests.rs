@@ -15,7 +15,7 @@ use meloet_stretch::{EarNote, Focus};
 
 use super::super::{Effect, Input, Model};
 use crate::earcopy::{EarAsk, EarFrom, EarMade, EarNews, EarProblem};
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready};
 use crate::reference::{Prepared, ReferenceNews, factor, match_gain_db};
 

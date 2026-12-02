@@ -16,8 +16,9 @@ use meloet_protocol::{
 };
 
 use crate::catalog::tests::{COMP_LV2, SURGE_VST3};
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready, started, status};
-use crate::play::{EngineOp, MAX_TRACKS, PlugState};
+use crate::play::{MAX_TRACKS, PlugState};
 use crate::state::added_tests::{loads, rigged};
 use crate::state::{Effect, Input, Model, PluginAsk, PluginSaid, StateAsk};
 
@@ -172,7 +173,7 @@ fn a_copy_is_one_step_right_below_the_track_and_selected() {
             .any(|op| matches!(op, EngineOp::Instrument { seat: s, .. } if *s == seat))
     );
     assert!(told.iter().any(|op| matches!(op, EngineOp::Sequence { track, events } if *track == seat && !events.is_empty())));
-    assert!(told.iter().any(|op| matches!(op, EngineOp::Strip { strip: crate::play::StripSeat::Track(s), .. } if *s == seat)));
+    assert!(told.iter().any(|op| matches!(op, EngineOp::Strip { strip: crate::feed::StripSeat::Track(s), .. } if *s == seat)));
 
     // Undo takes it away, seat and all; redo brings it back as it was.
     let effects = cmd(m, Command::Undo);

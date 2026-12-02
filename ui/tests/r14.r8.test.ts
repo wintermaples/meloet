@@ -409,8 +409,8 @@ describe("the wording", () => {
     expect(keys.slice(0, 4).map((k) => [texts[k].text, texts[k].source])).toEqual([
       ["こちらをもらう", "user:2026-11-29"],
       ["真ん中をとる…", "user:2026-11-29"],
-      ["テイク {take} とくらべる", "builder:2026-12-01"],
-      ["違う音 {count} 個", "builder:2026-12-01"],
+      ["テイク {take} とくらべる", "user:2026-12-02"],
+      ["違う音 {count} 個", "user:2026-12-02"],
     ]);
     expect(stepNames.takeFromTake.text).toBe("ほかのテイクからもらう");
     expect(stepNames.medianTake.text).toBe("テイクの真ん中をとる");

@@ -1264,7 +1264,7 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 
 ## A-33 Round 14 (the owner's request of 2026-11-29)
 
-Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)".
+Readings and texts the developers made up for round 14. Each item has its own table below; texts not decided by the owner are marked "(to ask)". The owner answered B-103 and B-104 (user:2026-12-02, through the answer form): every reading and text marked "(to ask)" below is kept as built, so they now count as decided.
 
 ### F1 The command palette
 

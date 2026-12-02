@@ -6,8 +6,6 @@ mod core_handle;
 mod devhooks;
 mod frame;
 mod logind;
-#[cfg(target_os = "linux")]
-mod mcp;
 mod pcwindow;
 #[cfg(target_os = "linux")]
 mod single;
@@ -518,8 +516,6 @@ fn to_front(window: &WebviewWindow, token: Option<String>) {
 }
 
 fn main() {
-    #[cfg(target_os = "linux")]
-    mcp::become_bridge_if_asked();
     set_jsc_options();
     clear_mp3_tuning();
     #[cfg(feature = "dev-hooks")]

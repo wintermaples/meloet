@@ -467,7 +467,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 
 ## A-29 Playing, editing, mixing and export tools (the owner's request)
 
-The rules are in spec 3, "Playing, editing, mixing and export tools"; how each is built is architecture chapter 25 (25-4 to 25-35). Below: what the developers decided where the request said nothing, what they changed from it and why, and every text they made up. Wording with the source `builder` was approved by the owner (the tags in `ui/src/text/ja.ts` stay `builder`); everything else is `user` from the request. In "Basis", "the lead" is the developers' lead.
+The rules are in spec 3, "Playing, editing, mixing and export tools"; how each is built is architecture chapter 25 (25-4 to 25-36). Below: what the developers decided where the request said nothing, what they changed from it and why, and every text they made up. Wording with the source `builder` was approved by the owner (the tags in `ui/src/text/ja.ts` stay `builder`); everything else is `user` from the request. In "Basis", "the lead" is the developers' lead.
 
 ### Rules shared by the features
 
@@ -477,7 +477,6 @@ The rules are in spec 3, "Playing, editing, mixing and export tools"; how each i
 | Measurements | Speed and latency were measured once, after the last merge, on a quiet PC, not per feature (helpers built in parallel and the PC was not quiet). Three results at the edge were accepted by the owner and stay as measured: P2's scrolling (+2.3 ms at p95 over a pass mark of 2 ms; zoom +2.0), M3's whole-window paints with the mixer open and every strip sounding (8 of 91, 1 of 90 before), and the export 0.7 to 1.0 s longer from F1's loudness check. | the developers' decision (the lead); the three results accepted by the owner (user) |
 | A new control in a full row (P2, R1; also R2, E2, E7) | A control added for these features never pushes out a part the spec and the mocks already show: it takes only room that is left, and it is the first thing to hide. So at 1280 px wide the label of 「ほかのトラックも見る」 and the button 「さっきのを残す」 are hidden (the feature stays reachable: the ▾ list, Shift R and the menu). Pictures at 1280 × 800 stay as they were without these controls. | the developers' decision (the lead); for P2 and R1 decided by the owner as it is (user) |
 | `ebur128` and FTZ (F1, M3) | Accepted: the crate sets FTZ only inside its own call, on threads that are not the audio thread (the export job, the analysis thread), and restores it; architecture 19-2 has the exception. | the developers' decision (the lead) |
-| The line for the release skill (D2) | The D2 helper was refused permission to edit `.claude/skills/bump-version/SKILL.md`, so its line was not added. For the owner to add, before step 8: "If the owner asked for the AppImage too (a trial, `docs/development/appimage.md`): `MELOET_DOCKER_SG=1 scripts/build-appimage.sh` makes `target/appimage/meloet_X.Y.Z_amd64.AppImage`. The script changes its name in the docs together with the deb's." (`scripts/bump-version.sh` already changes the AppImage's name.) | the developers' note |
 | Order of the new rows of 「表示」 | E1 and E7 each put their row last; merged, the menu ends 「テーマ ▸」, 「鳴っている音を光らせる」, 「音の動きを見せる」, with no separator. | the developers' decision |
 
 ### G1 The key list and the user guide
@@ -844,12 +843,10 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | The rows | The strength is a dragged number (`line.mark` per percent; the protocol comment says "bar"); the scale row has no label of its own; the group count went from 4 to 5. `tune_usable`: a vocal clip of one take sounding, whose file is found; there is no "kind of audio", so the tip is the only warning. Strength 0 is allowed even when not usable. | the developers' decision |
 | Wording | 「音程を寄せる {percent} %（ドラッグ中）」 (status line while dragging; in the form of 「音の高さ …（ドラッグ中）」). | builder |
 
-### D2 AppImage
 
 | Where | Rule | Basis |
 |---|---|---|
 | Children's environment | `GTK_THEME` is removed for children (the gtk hook always sets it); `xdg-open` gets the cleaned environment too. | the developers' decision |
-| `--mcp` | Not limited to the AppImage (harmless for the deb). | the developers' decision |
 | A relative song argument | Read from `OWD`; without it a relative path did not open. | the developers' decision |
 | Not done | The LGPL source offer and the patched WebKit library: stopped rather than ship something unclear; nothing is published. | the request ("stop rather than ship something unclear") |
 
@@ -931,7 +928,6 @@ How the owner's answers to the open questions are built is architecture 25-37.
 
 | Where | Rule | Basis |
 |---|---|---|
-| The AppImage | No AppImage is made or published; meloet ships as the deb. | user |
 | The N of 「まとめて変える（N 個）」 | N is the number of operations that changed the song; a batch with one change keeps that step's own name. | the developers' decision, chosen by the owner (user) |
 | Pages that cannot be reached | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed, each after a check at 1024×640 (what went and what stays: "Pages that cannot be reached" above). | the lead's proposal, chosen by the owner (user) |
 | The arpeggio on drum tracks | 「再生 ▸ アルペジオ」 and the input meter's button work on drum tracks too (neither the button nor core ever refused them). | decided by the owner as it is (user) |

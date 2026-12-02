@@ -1,5 +1,5 @@
 //! Surge XT's patch inside meloet's plugin states (the plugin host's containers, see
-//! `tools/plugstate/readable.rs`).
+//! meloet-ai's `tools/plugstate/readable.rs`).
 //!
 //! - VST3: the component's state is the patch chunk, then JUCE's trailer: 8 zero bytes, the
 //!   bytes of a value tree, their count (u64, little endian), `JUCEPrivateData`. Surge XT

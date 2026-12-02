@@ -1,14 +1,11 @@
 //! Presets of plugins: what a source of presets gives and takes. The tools are in
-//! `tools/presets.rs`; a source reads files or asks the plugin, and in the end a preset is
-//! a state put into the plugin (`Tools::put_plugin_state`).
+//! meloet-ai's `tools/presets.rs`; a source reads files or asks the plugin, and in the end a
+//! preset is a state put into the plugin (`Tools::put_plugin_state`).
 
 pub mod lv2;
 pub mod vst3;
 
 use std::path::{Path, PathBuf};
-
-/// Characters of a preset's name or category.
-pub const MAX_NAME: usize = 64;
 
 /// The folders presets are looked for in and written to. Made once, from the environment,
 /// or by a test that points them at folders of its own.
@@ -27,7 +24,7 @@ pub struct PresetDirs {
 impl PresetDirs {
     /// Where the VST3 SDK and lilv look on this OS (`LV2_PATH` as meloet's scan reads it).
     pub fn from_env() -> PresetDirs {
-        crate::os::places::preset_dirs()
+        crate::os::presets::preset_dirs()
     }
 
     /// Only the person's folders, under `home`, as `from_env` makes them.
@@ -39,26 +36,6 @@ impl PresetDirs {
             lv2_shared: Vec::new(),
         }
     }
-}
-
-/// A name a preset is saved under, or its category: 1 to [`MAX_NAME`] characters, no path
-/// separators and no control characters, not only dots. Spaces at the ends are cut.
-pub fn name_ok(what: &str, name: &str) -> Result<String, String> {
-    let name = name.trim();
-    let count = name.chars().count();
-    if count == 0
-        || count > MAX_NAME
-        || name
-            .chars()
-            .any(|c| c.is_control() || c == '/' || c == '\\')
-        || name.chars().all(|c| c == '.')
-    {
-        return Err(format!(
-            "a preset's {what} is 1 to {MAX_NAME} characters, with no / or \\ and no control \
-             characters"
-        ));
-    }
-    Ok(name.to_owned())
 }
 
 /// Whether `path` is under `root` with no symbolic link between them (`root` itself may be

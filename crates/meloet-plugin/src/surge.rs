@@ -4,16 +4,16 @@
 mod chunk;
 mod fxp;
 mod juce64;
-pub(crate) mod patch;
+pub mod patch;
 pub mod presets;
-pub(crate) mod sources;
+pub mod sources;
 mod state;
 mod xml;
 
 use meloet_model::PluginRef;
 
 pub use crate::presets::{Preset, PresetError};
-pub(crate) use state::Format;
+pub use state::Format;
 
 /// Surge XT's keys as this PC's scan gives them (Surge XT 1.3.4): the synth only, not
 /// "Surge XT Effects".
@@ -27,7 +27,7 @@ pub fn is_surge(plugin: &PluginRef) -> bool {
 }
 
 /// The format of a plugin of Surge XT, or why it is none.
-pub(crate) fn format_of(plugin: &PluginRef) -> Result<Format, String> {
+pub fn format_of(plugin: &PluginRef) -> Result<Format, String> {
     match Format::of_key(&plugin.key) {
         Some(format) if is_surge(plugin) => Ok(format),
         _ => Err(format!(
@@ -38,7 +38,7 @@ pub(crate) fn format_of(plugin: &PluginRef) -> Result<Format, String> {
 }
 
 /// The patch XML inside a state of Surge XT.
-pub(crate) fn xml_of(format: Format, state: &[u8]) -> Result<String, String> {
+pub fn xml_of(format: Format, state: &[u8]) -> Result<String, String> {
     let bytes = state::chunk_of(format, state)?;
     Ok(chunk::parse(&bytes)?.text()?.to_owned())
 }
@@ -46,7 +46,7 @@ pub(crate) fn xml_of(format: Format, state: &[u8]) -> Result<String, String> {
 /// The state with `xml` as its patch: `xml` must be a patch (well-formed XML whose root is
 /// `<patch>` with `<parameters>`); the embedded wavetables and the rest of the state are
 /// kept.
-pub(crate) fn with_xml(format: Format, state: &[u8], xml: &str) -> Result<Vec<u8>, String> {
+pub fn with_xml(format: Format, state: &[u8], xml: &str) -> Result<Vec<u8>, String> {
     patch::Patch::parse(xml)?;
     let bytes = state::chunk_of(format, state)?;
     let chunk = chunk::parse(&bytes)?;
@@ -59,7 +59,7 @@ pub(crate) fn with_xml(format: Format, state: &[u8], xml: &str) -> Result<Vec<u8
 /// host makes an LV2 one from the URI `…/surge-xt:<name>` (an FNV-1a hash with the top
 /// bit, `crates/meloet-plughost/src/linux/lv2.rs` `patch_id`; another id when two
 /// collide, which this does not follow).
-pub(crate) fn param_id(format: Format, name: &str) -> u32 {
+pub fn param_id(format: Format, name: &str) -> u32 {
     match format {
         Format::Vst3 => {
             let hash = (name.chars()).fold(0u32, |h, c| h.wrapping_mul(31).wrapping_add(c as u32));

@@ -1,6 +1,19 @@
+use std::fs::{File, OpenOptions};
+use std::io;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::presets::PresetDirs;
+
+/// A new file to write, which others may read but not change (0644). An error when anything
+/// is at `path`.
+pub(crate) fn create_shared(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .open(path)
+}
 
 /// Where the VST3 SDK and lilv look (`LV2_PATH` as meloet's scan reads it).
 pub(crate) fn preset_dirs() -> PresetDirs {

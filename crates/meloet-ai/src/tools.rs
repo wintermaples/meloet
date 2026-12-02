@@ -53,6 +53,7 @@ use meloet_core::ai::{
     AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiOutcome, AiPlace, AiRefusal, AiSong,
 };
 use meloet_model::{BuiltinInstrument, TempoMap, Track};
+use meloet_plugin::presets::PresetDirs;
 use meloet_protocol::Command;
 use rmcp::model::{
     CallToolResult, ContentBlock, Implementation, RequestMetaObject, ServerCapabilities,
@@ -67,7 +68,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::presets::PresetDirs;
 use crate::scratch::Scratch;
 use crate::song::{self, parse_at};
 use crate::trackref::{self, TrackRef};

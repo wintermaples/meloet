@@ -1,11 +1,6 @@
-use std::fs::{File, Metadata, OpenOptions};
+use std::fs::{File, Metadata};
 use std::io;
 use std::path::Path;
-
-/// A new file to write, made as the OS makes files. An error when anything is at `path`.
-pub(crate) fn create_shared(path: &Path) -> io::Result<File> {
-    OpenOptions::new().write(true).create_new(true).open(path)
-}
 
 pub(crate) fn create_private(_: &Path) -> io::Result<File> {
     Err(meloet_os::unsupported())

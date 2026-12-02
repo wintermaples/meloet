@@ -37,11 +37,11 @@ pub struct Roots {
 
 impl Roots {
     /// As Surge XT finds them: its data and its folder for the person where this OS has them
-    /// (`crate::os::places::surge`); the person's patches in `Patches` of the folder
+    /// (`crate::os::presets::surge`); the person's patches in `Patches` of the folder
     /// `userDataPath` of Surge XT's own settings in that folder, else of that folder. `None`:
     /// where they are is not known on this OS.
     pub fn from_env() -> Option<Roots> {
-        let (data, default) = crate::os::places::surge()?;
+        let (data, default) = crate::os::presets::surge()?;
         let settings = std::fs::read_to_string(default.join("SurgeXTUserDefaults.xml")).ok();
         let user = settings
             .as_deref()
@@ -355,7 +355,7 @@ fn write_new(folder: &Path, file: &Path, bytes: &[u8], overwrite: bool) -> std::
             .map_or(0, |d| d.as_nanos())
     ));
     let written = (|| {
-        let mut out = crate::os::files::create_shared(&temp)?;
+        let mut out = crate::os::presets::create_shared(&temp)?;
         out.write_all(bytes)?;
         out.sync_all()?;
         match overwrite {

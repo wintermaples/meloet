@@ -4,16 +4,6 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 use std::time::SystemTime;
 
-/// A new file to write, which others may read but not change (0644). An error when anything
-/// is at `path`.
-pub(crate) fn create_shared(path: &Path) -> io::Result<File> {
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o644)
-        .open(path)
-}
-
 /// A new file to write, which only this user may read (0600). An error when anything is at
 /// `path`.
 pub(crate) fn create_private(path: &Path) -> io::Result<File> {

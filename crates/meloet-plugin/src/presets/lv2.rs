@@ -1,13 +1,12 @@
 //! LV2 presets (`pset:Preset`). lilv,
-//! which reads and writes them, is in the plugin host (`meloet_core::ai::PresetAsk`); here are
+//! which reads and writes them, is in the plugin host (meloet-core's `ai::PresetAsk`); here are
 //! the bundles of presets to hand it, and where a preset of the person is written. These read
 //! folders: call them on the blocking pool.
 
 use std::path::{Path, PathBuf};
 
-use meloet_core::ai::PresetInfo;
-
 use super::{Preset, PresetDirs};
+use crate::wire::PresetInfo;
 
 /// Ids of these presets start with this and a colon; the rest is the preset's URI.
 pub const SOURCE: &str = "lv2";

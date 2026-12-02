@@ -2350,6 +2350,7 @@ dependencies = [
  "meloet-core",
  "meloet-model",
  "meloet-os",
+ "meloet-plugin",
  "meloet-protocol",
  "rmcp",
  "schemars 1.2.3",
@@ -2478,6 +2479,7 @@ name = "meloet-plugin"
 version = "0.7.0"
 dependencies = [
  "libc",
+ "meloet-model",
  "meloet-os",
  "serde",
  "serde_json",

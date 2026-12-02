@@ -6,11 +6,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use meloet_model::edit;
 use meloet_model::made::Made;
-use meloet_model::{ClipId, Doc, Note, TrackId};
+use meloet_model::{BuiltinInstrument, ClipId, Doc, Note, TrackId};
 use meloet_protocol::Command;
 
 use crate::ai::rule::testing::{write_clip, write_track};
-use crate::ai::{AiAnswer, AiAsk, AiBusy, AiDone, AiRefusal, Rule, refusal};
+use crate::ai::{AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiRefusal, Rule, refusal};
 use crate::settings::Settings;
 use crate::state::{Input, Model};
 
@@ -236,11 +236,10 @@ fn a_rule_while_recording_is_refused() {
     );
     assert_eq!(refused(m, counted(&runs, 60)), AiRefusal::Busy(busy));
     // The same refusal as an ask core knows.
-    let marker = AiAsk::AddMarker {
-        tick: 0,
-        name: "A".into(),
+    let added = AiAsk::AddTrack {
+        instrument: AiInstrument::Builtin(BuiltinInstrument::GrandPiano),
     };
-    assert_eq!(refused(m, marker), AiRefusal::Busy(busy));
+    assert_eq!(refused(m, added), AiRefusal::Busy(busy));
     assert_eq!(m.ai_song().undo_count, 0);
     assert_eq!(runs.load(Ordering::Relaxed), 0);
 }

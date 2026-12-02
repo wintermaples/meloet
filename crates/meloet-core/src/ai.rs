@@ -14,8 +14,8 @@ pub use meloet_analysis::hearing::{
 use meloet_model::edit::EditError;
 use meloet_model::effects::EffectKind;
 use meloet_model::{
-    AutoPoint, AutoTarget, BuiltinInstrument, InstrumentRef, OutputChange, PluginPlace, PluginRef,
-    Song, StripId, TickRange, TrackId,
+    BuiltinInstrument, InstrumentRef, OutputChange, PluginPlace, PluginRef, Song, StripId,
+    TickRange, TrackId,
 };
 use meloet_protocol::{Command, ExportFormat, HistoryRow, LibraryView, RecordFormat};
 
@@ -43,31 +43,6 @@ pub enum AiNoteWhy {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AiAsk {
-    /// `track` is a number from 1.
-    CreateClip {
-        track: u32,
-        tick: u64,
-    },
-    /// [`AiAsk::CreateClip`] up to `end`, which is brought on to the head of a bar.
-    CreateClipTo {
-        track: u32,
-        tick: u64,
-        end: u64,
-    },
-    RenameClip {
-        clip: u32,
-        name: String,
-    },
-    /// The tempo from `tick` (snapped to the nearest beat) on; 0 is the song's head.
-    SetTempo {
-        tick: u64,
-        bpm: f64,
-    },
-    /// `tick` is snapped to the nearest beat.
-    AddMarker {
-        tick: u64,
-        name: String,
-    },
     /// A keys track below the last one.
     AddTrack {
         instrument: AiInstrument,
@@ -118,14 +93,6 @@ pub enum AiAsk {
         command: Command,
         on: bool,
     },
-    DeleteClips {
-        clips: Vec<u32>,
-    },
-    /// The take of number `index` (from 0) of the clip.
-    SwitchTake {
-        clip: u32,
-        index: u32,
-    },
     /// `track` by id. A vocal track has no instrument.
     SetInstrument {
         track: u32,
@@ -143,25 +110,6 @@ pub enum AiAsk {
         slot: usize,
         effect: AiEffect,
         replace: bool,
-    },
-    /// Points (0..=1) into the lane of `target` on track `track` (id), as one step; a point
-    /// at the tick of one there takes its place.
-    WriteAutomation {
-        track: u32,
-        target: AutoTarget,
-        points: Vec<AutoPoint>,
-    },
-    MoveAutomation {
-        track: u32,
-        target: AutoTarget,
-        points: Vec<u32>,
-        ticks: i64,
-        value: f32,
-    },
-    DeleteAutomation {
-        track: u32,
-        target: AutoTarget,
-        points: Vec<u32>,
     },
     /// A parameter of a plugin (`value` 0..=1). The step comes once the plugin has said its
     /// state: the answer is `pending`.
@@ -427,14 +375,9 @@ impl AiAsk {
     pub fn name(&self) -> &'static str {
         match self {
             AiAsk::Screen(_) | AiAsk::ScreenWhen { .. } => "change the song",
-            AiAsk::DeleteClips { .. } => "delete clips",
-            AiAsk::SwitchTake { .. } => "switch the take",
             AiAsk::SetInstrument { .. } => "set the instrument",
             AiAsk::KeyNames { .. } => "read the names of the keys",
             AiAsk::PutEffect { .. } => "put in the effect",
-            AiAsk::WriteAutomation { .. } => "write automation",
-            AiAsk::MoveAutomation { .. } => "move automation points",
-            AiAsk::DeleteAutomation { .. } => "delete automation points",
             AiAsk::SetPluginParam { .. } => "set the plugin parameter",
             AiAsk::SetPluginParams { .. } => "set the plugin parameters",
             AiAsk::ParamsSet { .. } => "learn how the parameters were set",
@@ -460,11 +403,6 @@ impl AiAsk {
             AiAsk::ImportAudio { .. } => "import audio",
             AiAsk::SetPluginOutput { .. } => "set the plugin's output",
             AiAsk::Voice { .. } => "read the voice",
-            AiAsk::CreateClip { .. } => "create a clip",
-            AiAsk::CreateClipTo { .. } => "create a clip",
-            AiAsk::RenameClip { .. } => "rename a clip",
-            AiAsk::SetTempo { .. } => "set the tempo",
-            AiAsk::AddMarker { .. } => "add a marker",
             AiAsk::AddTrack { .. } => "add a track",
             AiAsk::Begin { .. } => "start the batch",
             AiAsk::InBatch { ask, .. } => ask.name(),

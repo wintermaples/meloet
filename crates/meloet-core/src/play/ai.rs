@@ -5,13 +5,12 @@
 use std::sync::Arc;
 
 use meloet_model::automation as auto_edit;
-use meloet_model::edit::{self, EditError, MAX_TICK};
+use meloet_model::edit::{self, EditError};
 use meloet_model::effects::EffectKind;
-use meloet_model::notes;
 use meloet_model::{
-    AutoPoint, AutoTarget, ChordId, ClipGain, ClipId, FadeEnd, FolderId, Gain, INSERT_SLOTS,
-    InstrumentRef, MarkerId, Meter, Pan, PluginPlace, PluginRef, StripId, Tempo, TempoMap, TrackId,
-    arrange, mixer, timeline as timeline_edit,
+    AutoTarget, ChordId, ClipGain, ClipId, FadeEnd, FolderId, Gain, INSERT_SLOTS, InstrumentRef,
+    MarkerId, Meter, Pan, PluginPlace, PluginRef, StripId, Tempo, TrackId, arrange, mixer,
+    timeline as timeline_edit,
 };
 use meloet_protocol::{ClipField, Command, LaneHome, PluginState, TimelineRef};
 
@@ -29,21 +28,9 @@ pub(crate) enum AiPut {
     Plugin(Arc<PluginRef>),
 }
 
-/// Which change of the points of a lane.
-pub(crate) enum AiPoints {
-    Put(Vec<AutoPoint>),
-    Move {
-        picked: Vec<u32>,
-        ticks: i64,
-        value: f32,
-    },
-    Delete(Vec<u32>),
-}
-
-/// What a write left: the clip it was about and the track added.
+/// What a write left: the track added.
 #[derive(Debug, Default)]
 pub(crate) struct AiWrote {
-    pub clip: Option<ClipId>,
     pub track: Option<TrackId>,
 }
 
@@ -456,145 +443,6 @@ impl Play {
         lane.is_some_and(|(track, target)| self.lane_at((track.into(), target)).is_some())
     }
 
-    /// The id of the track of number `number` (from 1).
-    fn track_numbered(&self, number: u32) -> Result<TrackId, AiRefusal> {
-        let index = number
-            .checked_sub(1)
-            .ok_or(AiRefusal::NoSuchTrack(number))?;
-        (self.doc().tracks.get(index as usize))
-            .map(|t| t.id)
-            .ok_or(AiRefusal::NoSuchTrack(number))
-    }
-
-    /// Refuses, naming the clip, when a clip of `track` holds `tick` or starts after it
-    /// before `end`.
-    fn ai_free(&self, track: TrackId, tick: u64, end: u64) -> Result<(), AiRefusal> {
-        let t = (self.doc().track(track)).ok_or(AiRefusal::NoSuchTrack(track.0))?;
-        if t.kind.is_vocal() {
-            return Err(AiRefusal::NotKeys);
-        }
-        let in_the_way = (t.clips.iter()).find(|c| c.start < end.max(tick + 1) && tick < c.end);
-        match in_the_way {
-            Some(c) => Err(AiRefusal::OverlapsClip {
-                clip: c.id.0,
-                start: c.start,
-                end: c.end,
-            }),
-            None => Ok(()),
-        }
-    }
-
-    pub(crate) fn ai_create_clip(
-        &mut self,
-        track: u32,
-        tick: u64,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let track = self.track_numbered(track)?;
-        self.ai_free(track, tick, tick)?;
-        let (e, clip) = notes::create_clip(self.doc(), track, tick).map_err(refusal)?;
-        self.apply(e, effects);
-        Ok(AiWrote {
-            clip: Some(clip),
-            track: None,
-        })
-    }
-
-    /// A clip from the head of the bar of `tick` to the first head of a bar at `end` or
-    /// after it.
-    pub(crate) fn ai_create_clip_to(
-        &mut self,
-        track: u32,
-        tick: u64,
-        end: u64,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let track = self.track_numbered(track)?;
-        if tick >= MAX_TICK || end > MAX_TICK {
-            return Err(AiRefusal::OffTheSong);
-        }
-        if end <= tick {
-            return Err(AiRefusal::Unchanged);
-        }
-        let end = TempoMap::new(&self.doc().timeline)
-            .bar_at_or_after(end)
-            .min(MAX_TICK);
-        self.ai_free(track, tick, end)?;
-        let (e, clip) = notes::create_clip_to(self.doc(), track, tick, end).map_err(refusal)?;
-        self.apply(e, effects);
-        Ok(AiWrote {
-            clip: Some(clip),
-            track: None,
-        })
-    }
-
-    pub(crate) fn ai_rename_clip(
-        &mut self,
-        clip: u32,
-        name: &str,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let e = arrange::rename_clip(self.doc(), ClipId(clip), name).map_err(refusal)?;
-        self.apply(e, effects);
-        Ok(AiWrote {
-            clip: Some(ClipId(clip)),
-            track: None,
-        })
-    }
-
-    pub(crate) fn ai_set_tempo(
-        &mut self,
-        tick: u64,
-        bpm: f64,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let tempo = Tempo::from_bpm(bpm).ok_or(AiRefusal::BadTempo)?;
-        let tick = self.snapped(tick);
-        let e = timeline_edit::add_tempo_point(self.doc(), tick, tempo).map_err(refusal)?;
-        self.apply(e, effects);
-        Ok(AiWrote::default())
-    }
-
-    pub(crate) fn ai_add_marker(
-        &mut self,
-        tick: u64,
-        name: &str,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let tick = self.snapped(tick);
-        let (e, _) = timeline_edit::add_marker(self.doc(), tick, name).map_err(refusal)?;
-        self.apply(e, effects);
-        Ok(AiWrote::default())
-    }
-
-    pub(crate) fn ai_delete_clips(
-        &mut self,
-        clips: &[u32],
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let ids: Vec<ClipId> = clips.iter().map(|&c| ClipId(c)).collect();
-        let e = edit::delete_clips(self.doc(), &ids, false).map_err(refusal)?;
-        self.apply(e, effects);
-        Ok(AiWrote::default())
-    }
-
-    pub(crate) fn ai_switch_take(
-        &mut self,
-        clip: u32,
-        index: u32,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let e = match edit::switch_take(self.doc(), ClipId(clip), index as usize) {
-            Err(EditError::NoSuchTake(_)) => return Err(AiRefusal::NoSuchTake(index)),
-            e => e.map_err(refusal)?,
-        };
-        self.apply(e, effects);
-        Ok(AiWrote {
-            clip: Some(ClipId(clip)),
-            track: None,
-        })
-    }
-
     pub(crate) fn ai_set_instrument(
         &mut self,
         track: TrackId,
@@ -643,40 +491,6 @@ impl Play {
         Ok(AiWrote::default())
     }
 
-    pub(crate) fn ai_points(
-        &mut self,
-        track: TrackId,
-        target: AutoTarget,
-        change: AiPoints,
-        effects: &mut Vec<Effect>,
-    ) -> Result<AiWrote, AiRefusal> {
-        let t = (self.doc().track(track)).ok_or(AiRefusal::NoSuchTrack(track.0))?;
-        let lane = t.lane(target).ok_or(AiRefusal::NoSuchLane)?.id;
-        let picked = |p: &[u32]| p.iter().map(|&i| i as usize).collect::<Vec<_>>();
-        let doc = self.doc();
-        let point = |e: EditError| match e {
-            EditError::NoSuchPoint => AiRefusal::NoSuchPoint,
-            e => refusal(e),
-        };
-        let e = match change {
-            AiPoints::Put(points) => auto_edit::put_points(doc, track, target, &points)
-                .map(|(e, _)| e)
-                .map_err(refusal)?,
-            AiPoints::Move {
-                picked: p,
-                ticks,
-                value,
-            } => auto_edit::move_points(doc, lane, &picked(&p), ticks, value)
-                .map(|(e, _, _)| e)
-                .map_err(point)?,
-            AiPoints::Delete(p) => auto_edit::delete_points(doc, lane, &picked(&p))
-                .map(|(e, _)| e)
-                .map_err(point)?,
-        };
-        self.apply(e, effects);
-        Ok(AiWrote::default())
-    }
-
     /// One output set of the track's instrument plugin. While the plugin is not loaded any id
     /// goes; once it is, one of its sets or one the song keeps a setting of (to change or
     /// reset what was kept for a set it no longer has).
@@ -717,9 +531,6 @@ impl Play {
         let (e, id) =
             edit::add_track(self.doc(), below, instrument, self.names).map_err(refusal)?;
         self.apply(e, effects);
-        Ok(AiWrote {
-            clip: None,
-            track: Some(id),
-        })
+        Ok(AiWrote { track: Some(id) })
     }
 }

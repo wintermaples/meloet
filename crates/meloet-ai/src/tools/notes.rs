@@ -16,10 +16,8 @@ use super::{
     written,
 };
 use crate::MAX_BAR;
-use crate::rules::Told;
-use crate::rules::notes::{
-    self as rules, AiNoteEdit, AiNotesDone, AiPick, AiPlace, AiShift, Wrote,
-};
+use crate::rules::notes::{self as rules, AiNoteEdit, AiNotesDone, AiPick, AiPlace, AiShift};
+use crate::rules::{Told, Wrote};
 use crate::song::{self, Place};
 use crate::trackref::{TrackRef, id_of};
 
@@ -445,7 +443,7 @@ impl Tools {
         self.write_rule(rules::edit(take, notes, edit)).await
     }
 
-    /// The answer to the ask of a rule over notes. When it is done, it names the clip and
+    /// The answer to the ask of a rule over a clip. When it is done, it names the clip and
     /// the take the rule told of.
     async fn rule_answer(
         &self,
@@ -463,7 +461,7 @@ impl Tools {
         Ok((answer, notes))
     }
 
-    /// `Tools::ask` of a rule over notes.
+    /// `Tools::ask` of a rule over a clip.
     pub(super) async fn ask_rule(
         &self,
         rule: (AiAsk, Told<Wrote>),
@@ -473,7 +471,7 @@ impl Tools {
         self.done_of(what, answer).await
     }
 
-    /// `Tools::write` of a rule over notes.
+    /// `Tools::write` of a rule over a clip.
     pub(super) async fn write_rule(&self, rule: (AiAsk, Told<Wrote>)) -> CallToolResult {
         let what = rule.0.name();
         written(what, self.ask_rule(rule).await)
@@ -500,14 +498,14 @@ impl Tools {
         }
     }
 
-    /// A write whose refusal names places.
+    /// A rule over a clip whose refusal names places.
     pub(super) async fn put(
         &self,
-        ask: AiAsk,
+        rule: (AiAsk, Told<Wrote>),
         map: &TempoMap,
     ) -> Result<(AiDone, Value), CallToolResult> {
-        let what = ask.name();
-        match self.answer(ask).await? {
+        let what = rule.0.name();
+        match self.rule_answer(rule).await?.0 {
             AiAnswer::Done(d) => {
                 let value = done_value(&d);
                 Ok((*d, value))

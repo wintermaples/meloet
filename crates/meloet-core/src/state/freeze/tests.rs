@@ -701,7 +701,7 @@ fn a_song_opened_with_a_frozen_track_does_not_load_its_plugins() {
 
 #[test]
 fn a_rule_that_would_change_the_sound_of_a_frozen_track_makes_no_step() {
-    use crate::ai::{AiAnswer, AiAsk, AiRefusal};
+    use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiRefusal};
 
     let (mut m, _) = frozen();
     let before = steps(&m);
@@ -722,9 +722,9 @@ fn a_rule_that_would_change_the_sound_of_a_frozen_track_makes_no_step() {
         m.take_ai_answer(),
         Some(AiAnswer::Refused(AiRefusal::Unchanged))
     );
-    m.handle(Input::Ai(AiAsk::CreateClip {
+    m.handle(Input::Ai(AiAsk::SetInstrument {
         track: 1,
-        tick: 8 * BAR,
+        instrument: AiInstrument::Builtin(meloet_model::BuiltinInstrument::SynthBass),
     }));
     assert_eq!(
         m.take_ai_answer(),

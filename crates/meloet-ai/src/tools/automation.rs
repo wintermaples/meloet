@@ -1,6 +1,6 @@
 //! Automation: the lanes of a track and their points.
 
-use meloet_core::ai::{AiAsk, AiSong};
+use meloet_core::ai::AiSong;
 use meloet_model::{AutoPoint, AutoTarget, Bus, Gain, Pan, StripId, TempoMap};
 use meloet_protocol::{AutoTarget as ScreenTarget, Command, LaneHome, SendBus};
 use rmcp::model::CallToolResult;
@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::mixer::{insert_id, slot_of};
 use super::{MAX_NOTES, Tools, at_or_tick, done, failed, track_of};
+use crate::rules::automation as rules;
 use crate::song;
 use crate::trackref::{TrackRef, id_text};
 
@@ -349,13 +350,7 @@ impl Tools {
             let tick = check!(at_or_tick(&map, p.at.as_deref(), p.tick));
             points.push(AutoPoint::new(tick, p.value));
         }
-        Ok(self
-            .write(AiAsk::WriteAutomation {
-                track,
-                target,
-                points,
-            })
-            .await)
+        Ok(self.write(rules::write(track, target, points)).await)
     }
 
     /// Moves points of a lane along and up or down, as one undo step.
@@ -378,16 +373,9 @@ impl Tools {
         }
         let read = check!(self.read().await);
         let (track, target, _) = check!(target_of(&read, a.track, a.target, a.slot, a.param));
+        let ticks = (a.ticks).clamp(-(crate::MAX_TICK as i64), crate::MAX_TICK as i64);
         Ok(self
-            .write(AiAsk::MoveAutomation {
-                track,
-                target,
-                points: a.points,
-                ticks: a
-                    .ticks
-                    .clamp(-(crate::MAX_TICK as i64), crate::MAX_TICK as i64),
-                value: a.value,
-            })
+            .write(rules::move_points(track, target, a.points, ticks, a.value))
             .await)
     }
 
@@ -409,12 +397,6 @@ impl Tools {
         }
         let read = check!(self.read().await);
         let (track, target, _) = check!(target_of(&read, a.track, a.target, a.slot, a.param));
-        Ok(self
-            .write(AiAsk::DeleteAutomation {
-                track,
-                target,
-                points: a.points,
-            })
-            .await)
+        Ok(self.write(rules::delete(track, target, a.points)).await)
     }
 }

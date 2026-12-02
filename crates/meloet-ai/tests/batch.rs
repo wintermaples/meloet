@@ -409,6 +409,7 @@ fn a_batch_is_one_call_however_long_and_no_change_inside_it_is_no_failure() {
 
 #[test]
 fn another_call_waits_for_the_batch_and_so_does_the_person() {
+    use meloet_ai::rules::timeline::set_tempo;
     use meloet_core::ai::{AiAnswer, AiAsk, AiRefusal};
     let r = running("batch-others");
     let mut c = Client::start(&r.socket);
@@ -447,7 +448,7 @@ fn another_call_waits_for_the_batch_and_so_does_the_person() {
         for bpm in [90.0, 91.0] {
             let ask = AiAsk::InBatch {
                 batch: u64::MAX,
-                ask: Box::new(AiAsk::SetTempo { tick: 0, bpm }),
+                ask: Box::new(set_tempo(0, bpm)),
             };
             assert!(matches!(r.core.ai(ask), AiAnswer::Done(_)));
         }
@@ -476,7 +477,7 @@ fn another_call_waits_for_the_batch_and_so_does_the_person() {
     ));
     let ask = AiAsk::InBatch {
         batch: left,
-        ask: Box::new(AiAsk::SetTempo { tick: 0, bpm: 70.0 }),
+        ask: Box::new(set_tempo(0, 70.0)),
     };
     assert!(matches!(r.core.ai(ask), AiAnswer::Done(_)));
     let began = std::time::Instant::now();

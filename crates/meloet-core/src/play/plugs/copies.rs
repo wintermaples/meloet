@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use meloet_model::{PluginPlace, StripId, TrackId};
 
-use super::{Phase, Play, Spot, StripSeat};
+use super::{Phase, Play};
+use crate::feed::{Spot, StripSeat};
 use crate::state::{Effect, PluginAsk, StateAsk};
 
 #[derive(Debug, Default)]

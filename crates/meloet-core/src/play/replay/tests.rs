@@ -6,7 +6,8 @@ use meloet_protocol::{
 
 use super::super::recent::{HeldNow, Played, PlayedAt};
 use super::super::tests::{cmd, event, off, on, ready, record_once, report, started, status};
-use super::super::{EngineOp, Heard, RecordReport};
+use super::super::{Heard, RecordReport};
+use crate::feed::EngineOp;
 use crate::state::{Effect, Input, Model};
 
 const Q: f64 = TICKS_PER_QUARTER as f64;

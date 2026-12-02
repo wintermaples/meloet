@@ -8,8 +8,8 @@ use meloet_protocol::{
     Command, CompPiece, SelectMode, SelectedParams, StepName, StretchChange, TickSpan,
 };
 
-use super::super::EngineOp;
 use super::super::tests::{cmd, ready};
+use crate::feed::EngineOp;
 use crate::state::{Effect, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;

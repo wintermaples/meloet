@@ -7,8 +7,9 @@ use meloet_protocol::{
 };
 
 use super::super::tests::{cmd, hear, ready, record_once, started, status};
-use super::super::{EngineOp, Heard, StepKind};
+use super::super::{Heard, StepKind};
 use super::*;
+use crate::feed::EngineOp;
 use crate::state::Model;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;

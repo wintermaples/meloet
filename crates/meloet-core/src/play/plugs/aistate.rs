@@ -13,9 +13,10 @@ use std::sync::Arc;
 
 use meloet_model::{InstrumentRef, PluginChange, PluginPlace};
 
-use super::{Phase, Spot, Want};
+use super::{Phase, Want};
 use crate::ai::{AiOutcome, AiPluginState, AiPutEnd, AiRefusal, AiState, AiStatePut};
-use crate::play::{EngineOp, Play};
+use crate::feed::{EngineOp, Spot};
+use crate::play::Play;
 use crate::plugins::hosts::HostError;
 use crate::state::{Effect, PluginAsk, StateAsk};
 

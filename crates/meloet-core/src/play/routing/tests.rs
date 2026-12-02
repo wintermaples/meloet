@@ -3,11 +3,11 @@ use meloet_protocol::{
     Command, OutputName, OutputRef, SendBus, StatusMessage, StepName, StepWhat, StripName, StripRef,
 };
 
+use crate::feed::{EngineOp, StripSeat};
 use crate::instruments;
 use crate::play::mix::tests::three_tracks;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::{cmd, ready, started, status};
-use crate::play::{EngineOp, StripSeat};
 use crate::seen::StripSeen;
 use crate::state::{Effect, Model};
 
@@ -524,8 +524,8 @@ fn random_routing_with_undo_redo_and_jumps_keeps_the_engine_with_the_song() {
 fn the_book_tells_a_new_engine_the_sends_and_the_ways_of_the_buses() {
     let (mut m, mut e) = rig();
     let (m, e) = (&mut m, &mut e);
-    let book = &mut crate::mixbook::MixBook::default();
-    fn note(book: &mut crate::mixbook::MixBook, ops: Vec<EngineOp>) {
+    let book = &mut crate::feed::mixbook::MixBook::default();
+    fn note(book: &mut crate::feed::mixbook::MixBook, ops: Vec<EngineOp>) {
         for op in &ops {
             book.note(op);
         }
@@ -565,7 +565,7 @@ fn the_book_tells_a_new_engine_the_sends_and_the_ways_of_the_buses() {
     );
     // Each becomes a command of the engine.
     for op in outs {
-        assert!(crate::mixbook::command(op).is_some());
+        assert!(crate::feed::mixbook::command(op).is_some());
     }
     // A folder that goes takes its way out of the book.
     note(book, go(m, e, Command::UngroupFolder { folder: f[2] }));

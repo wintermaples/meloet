@@ -162,7 +162,7 @@ fn a_row_chosen_sounds_at_the_song_s_tempo_and_again_at_once() {
     assert_eq!(state(&m), Some(MaterialTrial::Playing));
     // ■: it stops, the row stays chosen.
     let effects = cmd(&mut m, Command::StopMaterial);
-    assert!(effects.contains(&Effect::Engine(crate::play::EngineOp::StopSample)));
+    assert!(effects.contains(&Effect::Engine(crate::feed::EngineOp::StopSample)));
     assert_eq!(state(&m), Some(MaterialTrial::Stopped));
     // Chosen again: what was made sounds at once.
     let effects = cmd(&mut m, Command::SelectMaterial { material: Some(id) });

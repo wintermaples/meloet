@@ -1,7 +1,7 @@
 use meloet_devices::{Availability, ClockSettings, DevicesPicture, Endpoint, LinkKind};
 use meloet_midi::Keyboard;
 use meloet_model::record::RecEventKind;
-use meloet_model::{Meter, Tempo};
+use meloet_model::{InstrumentRef, Meter, Tempo, Timeline};
 use meloet_protocol::{Command, SelectMode, StatusMessage, TakeNotes, TransportState};
 
 use super::*;

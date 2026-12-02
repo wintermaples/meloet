@@ -9,8 +9,8 @@ use meloet_protocol::{
     Command, FreezeBlocked, ShelfMode, SoundRef, SoundView, StatusMessage, StepName,
 };
 
-use super::super::EngineOp;
 use super::super::tests::{cmd, ready};
+use crate::feed::EngineOp;
 use crate::state::{Effect, Input, Model};
 
 const PORT: &str = "reface DX:reface DX MIDI 1";

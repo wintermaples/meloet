@@ -9,7 +9,7 @@ use meloet_midi::{MidiEvent, MidiOutput, OutDest, OutEvent, OutItem, OutPort, Ou
 use meloet_model::{InstrumentRef, OutsideRef};
 
 use super::Audio;
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 
 /// The sending side, while the sequencer could be opened.
 #[derive(Default)]

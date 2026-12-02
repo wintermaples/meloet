@@ -7,8 +7,8 @@ use meloet_protocol::{ExportFormat, ExportLoudness, ExportTail, RecordFormat};
 use super::*;
 use crate::audiofiles::bounced::adopt;
 use crate::export::fixture::{BAR, Place, RATE, Run, read_wav, song};
-use crate::export::tags::SongInfo;
-use crate::export::{ExportJob, ExportNews, ExportTarget};
+use crate::exporting::info::SongInfo;
+use crate::exporting::{ExportJob, ExportNews, ExportTarget};
 
 fn render(place: &Place, id: u64, doc: &Doc, span: (u64, u64), tail: ExportTail) -> Run {
     let job = ExportJob {
@@ -205,7 +205,7 @@ fn a_tail_that_rings_on_is_in_the_audio_up_to_ten_seconds() {
 fn the_keys_track_is_silent_after_the_step_under_its_mute_lane() {
     use meloet_protocol::{Command, LaneHome};
 
-    use crate::play::EngineOp;
+    use crate::feed::EngineOp;
     use crate::play::tests::{cmd, ready};
 
     let m = &mut ready();

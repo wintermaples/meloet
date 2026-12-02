@@ -7,7 +7,7 @@ use meloet_protocol::{
 use meloet_songfile::ReadError;
 
 use super::{BAR, Q, VOLUME, lane_id, last_step, points, steps};
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready};
 use crate::state::{Effect, Model};
 

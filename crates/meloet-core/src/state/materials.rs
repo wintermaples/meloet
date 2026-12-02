@@ -472,7 +472,7 @@ impl Model {
     /// The trial that sounds stops.
     fn end_material_trial(&mut self, effects: &mut Vec<Effect>) {
         if matches!(self.materials.trial, TrialState::Playing { .. }) {
-            effects.push(Effect::Engine(crate::play::EngineOp::StopSample));
+            effects.push(Effect::Engine(crate::feed::EngineOp::StopSample));
         }
         if !matches!(
             self.materials.trial,

@@ -11,11 +11,11 @@ use meloet_model::{BuiltinInstrument, InstrumentGroup, InstrumentRef, Song};
 use meloet_protocol::{InstrumentKind, StatusMessage};
 use meloet_sounds::sf2store::Sf2Key;
 
-use super::plugs::Spot;
+use super::Play;
 use super::seats::{AUDITION_SEAT, Seats};
 use super::shelf::Mode;
-use super::{EngineOp, Play};
 use crate::added::sound_name;
+use crate::feed::{EngineOp, Spot};
 use crate::instruments;
 use crate::samplerstore::PieceKey;
 use crate::state::Effect;

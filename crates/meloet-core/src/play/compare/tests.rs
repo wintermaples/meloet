@@ -7,11 +7,11 @@ use meloet_protocol::{
     Band, Command, CompareView, EffectKind, InsertRef, ShelfMode, SongAnswer, StripRef,
 };
 
+use crate::feed::{EngineOp, StripSeat};
 use crate::instruments;
 use crate::play::mix::tests::three_tracks;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::{cmd, ready};
-use crate::play::{EngineOp, StripSeat};
 use crate::state::{Effect, Input, Model};
 
 const T1: StripRef = StripRef::Track { id: 1 };
@@ -411,7 +411,7 @@ fn esc_closes_the_box_in_its_turn() {
 
 #[test]
 fn an_engine_made_anew_is_told_the_slot_heard_in_and_out_where_it_is_now() {
-    let mut book = crate::mixbook::MixBook::default();
+    let mut book = crate::feed::mixbook::MixBook::default();
     let seat = StripSeat::Track(2);
     let heard = listen_slot((seat, 3), true, -1.5, 0.0, 7);
     assert!(book.note(&heard));
@@ -422,7 +422,7 @@ fn an_engine_made_anew_is_told_the_slot_heard_in_and_out_where_it_is_now() {
         to: 0,
     });
     assert_eq!(book.ops(), [listen_slot((seat, 0), true, -1.5, 0.0, 7)]);
-    let command = crate::mixbook::command(&book.ops()[0]);
+    let command = crate::feed::mixbook::command(&book.ops()[0]);
     assert!(matches!(
         command,
         Some(meloet_engine::EngineCommand::SetListenSlot {

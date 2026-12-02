@@ -5,7 +5,7 @@ use meloet_model::{Doc, Gain, Song, StripId, mixer};
 use meloet_protocol::{Command, MixFrom, MixLevelState, MixMatchOver, StripRef};
 
 use crate::export::fixture::{self, Place};
-use crate::export::{ExportAsk, ExportJob, ExportNews};
+use crate::exporting::{ExportAsk, ExportJob, ExportNews};
 use crate::play::tests::{open_song, ready};
 use crate::state::{Effect, Input, Model};
 

@@ -71,11 +71,12 @@ use crate::audiofiles::keeper::AudioNews;
 use crate::catalog::Catalog;
 use crate::instruments;
 
+use crate::feed::EngineOp;
 use crate::layout::{self, Bands, BottomBand, FoldWhy, SidePanel, WindowSize};
 use crate::play::mixer::gain_view;
 use crate::play::{
-    ClipGains, Cut, EngineOp, Heard, HeardRun, HeldNow, OpenInput, Play, Played, PlugState,
-    RecordReport, VocalFileAsk, keys,
+    ClipGains, Cut, Heard, HeardRun, HeldNow, OpenInput, Play, Played, PlugState, RecordReport,
+    VocalFileAsk, keys,
 };
 use crate::plugins::{ScanJob, ScanNews};
 use crate::settings::{SCALES, Settings, SoundSettings};
@@ -372,7 +373,7 @@ pub enum Input {
         done: crate::onsets::OnsetsDone,
     },
     /// From the export's worker and from the shell: the answers to [`Effect::Export`].
-    Export(crate::export::ExportNews),
+    Export(crate::exporting::ExportNews),
     /// The answer to [`Effect::Bounce`] when the AI link's export runs: the job did not start.
     BounceBusy {
         job: u64,
@@ -844,7 +845,7 @@ pub enum Effect {
     /// The song is let go of: empty the work place of audio (docs/architecture.md 22-4).
     ClearWorkAudio,
     /// For the export's worker and its window for a place. Answer with [`Input::Export`].
-    Export(crate::export::ExportAsk),
+    Export(crate::exporting::ExportAsk),
     /// 「音のクリップにする」 and 「クリップをつなげる」 of vocal clips:
     /// render the job into a file of the work place, as the export renders and writes a
     /// file; its news come as [`Input::Export`].
@@ -1084,7 +1085,7 @@ pub struct Model {
     bounce: bounce::BounceSide,
     /// When baked sounds are made and stand in.
     freeze: freeze::FreezeBaker,
-    export: crate::export::Exporting,
+    export: crate::exporting::Exporting,
     pack: pack::PackSide,
     ai: ai::AiSide,
     /// 「新しい版をたしかめる」: a meloet setting.
@@ -1121,7 +1122,7 @@ pub struct Model {
     outside: outside::OutsideSide,
     ai_point: ai_point::PointSide,
     /// What 「箱に詰める」 would make of the song now, while the export dialog is at it.
-    pack_plan: Option<crate::export::pack::PackPlan>,
+    pack_plan: Option<crate::exporting::pack::PackPlan>,
     /// Kept as read, for the file: the engine takes it only at start.
     render_threads: crate::render_threads::RenderThreads,
 }
@@ -1249,7 +1250,8 @@ impl Model {
             audio: audio::AudioSide::default(),
             bounce: bounce::BounceSide::default(),
             freeze: freeze::FreezeBaker::default(),
-            export: crate::export::Exporting::default().with_artist(settings.export_artist.clone()),
+            export: crate::exporting::Exporting::default()
+                .with_artist(settings.export_artist.clone()),
             pack: pack::PackSide::new(settings.pack_fetch),
             ai: ai::AiSide::new(settings.ai_link),
             check_updates: settings.check_updates,

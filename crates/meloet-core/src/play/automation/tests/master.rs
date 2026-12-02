@@ -7,7 +7,7 @@ use meloet_protocol::{
 };
 
 use super::{BAR, Q, VOLUME, last_step, play_at, steps};
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, hear, ready, record_once, status};
 use crate::state::{Effect, Model};
 

@@ -11,8 +11,8 @@ use meloet_protocol::{
 
 use super::fixture::{BAR, Place, RATE, song as fixture_song};
 use super::tags::tests::picture;
-use super::tags::{PictureKind, PictureProblem, SongInfo};
-use super::{ExportAsk, ExportDirs, ExportNews, ExportTarget};
+use crate::exporting::info::{PictureKind, PictureProblem, SongInfo};
+use crate::exporting::{ExportAsk, ExportDirs, ExportNews, ExportTarget};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};
 

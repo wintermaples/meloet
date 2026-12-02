@@ -12,7 +12,7 @@ use meloet_protocol::{
 };
 
 use super::CLASH_JOBS;
-use crate::export::{ExportAsk, ExportJob, ExportNews};
+use crate::exporting::{ExportAsk, ExportJob, ExportNews};
 use crate::play::tests::{cmd, ready, status};
 use crate::state::{Effect, Input, Model};
 

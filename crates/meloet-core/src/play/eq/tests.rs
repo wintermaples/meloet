@@ -6,11 +6,11 @@ use meloet_protocol::{
     Band, Command, EffectKind, InsertRef, SelectedParams, ShelfMode, StepName, StripRef,
 };
 
+use crate::feed::{EngineOp, StripSeat};
 use crate::instruments;
 use crate::play::mix::tests::three_tracks;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::ready;
-use crate::play::{EngineOp, StripSeat};
 use crate::state::{Effect, Input, Model};
 
 const T1: StripRef = StripRef::Track { id: 1 };
@@ -250,7 +250,7 @@ fn the_watched_slot_follows_the_panel_and_its_spectrum() {
 
 #[test]
 fn an_engine_made_anew_is_told_the_watched_slot_where_it_is_now() {
-    let mut book = crate::mixbook::MixBook::default();
+    let mut book = crate::feed::mixbook::MixBook::default();
     let seat = StripSeat::Track(2);
     let op = EngineOp::WatchSlot {
         at: Some((seat, 3)),
@@ -269,7 +269,7 @@ fn an_engine_made_anew_is_told_the_watched_slot_where_it_is_now() {
     };
     assert_eq!(book.ops(), std::slice::from_ref(&moved));
     assert!(matches!(
-        crate::mixbook::command(&moved),
+        crate::feed::mixbook::command(&moved),
         Some(meloet_engine::EngineCommand::SetWatchSlot {
             at: Some((meloet_engine::MixStrip::Track(2), 1)),
             serial: 5,

@@ -11,11 +11,12 @@ use meloet_protocol::{
 use super::{AUDITION_SEAT, MAX_TRACKS};
 use crate::added::builtin_or_sine;
 use crate::convert::effect_kind;
+use crate::feed::{EngineOp, StripSeat};
 use crate::instruments;
+use crate::play::Preview;
 use crate::play::mix::tests::three_tracks;
 use crate::play::mixer::strip_ref;
 use crate::play::tests::{cmd, ready, record_once};
-use crate::play::{EngineOp, Preview, StripSeat};
 use crate::state::{Effect, Input, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;

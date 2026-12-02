@@ -100,7 +100,7 @@ type Told = (meloet_model::AutoTarget, Vec<(u64, f32)>);
 
 /// What the engine is told of the lanes of track 1: the lanes of each set sent.
 fn sent_lanes(effects: &[crate::state::Effect]) -> Vec<Vec<Told>> {
-    use crate::play::EngineOp;
+    use crate::feed::EngineOp;
     (effects.iter())
         .filter_map(|e| match e {
             crate::state::Effect::Engine(EngineOp::Automation { lanes, .. }) => {
@@ -112,7 +112,7 @@ fn sent_lanes(effects: &[crate::state::Effect]) -> Vec<Vec<Told>> {
 }
 
 fn silent(effects: &[crate::state::Effect]) -> Vec<Vec<usize>> {
-    use crate::play::EngineOp;
+    use crate::feed::EngineOp;
     (effects.iter())
         .filter_map(|e| match e {
             crate::state::Effect::Engine(EngineOp::SilentTracks { tracks }) => Some(tracks.clone()),
@@ -518,7 +518,7 @@ fn esc_lets_the_lane_move_again_with_no_step() {
 /// the old line never plays in between.
 #[test]
 fn the_lanes_of_the_step_come_before_the_hand_lets_go() {
-    use crate::play::EngineOp;
+    use crate::feed::EngineOp;
     use crate::state::Effect;
     let order = |effects: &[Effect]| -> Vec<&str> {
         (effects.iter())
@@ -1015,8 +1015,9 @@ mod plugins {
     use meloet_model::{AutoTarget as Target, PluginPlace, StepKind, TrackId};
     use meloet_protocol::{AutoTarget, Command, LaneRef, LaneView, TransportState};
 
+    use crate::feed::EngineOp;
+    use crate::play::Heard;
     use crate::play::windows::tests::{FRESH, LEVEL, MODE, Rig};
-    use crate::play::{EngineOp, Heard};
     use crate::state::{Effect, PluginSaid};
 
     use super::Q;
@@ -1080,7 +1081,7 @@ mod plugins {
             .collect()
     }
 
-    fn automation(effects: &[Effect]) -> Vec<Vec<crate::play::SeatLane>> {
+    fn automation(effects: &[Effect]) -> Vec<Vec<crate::feed::SeatLane>> {
         (effects.iter())
             .filter_map(|e| match e {
                 Effect::Engine(EngineOp::Automation { lanes, .. }) => Some(lanes.clone()),

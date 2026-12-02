@@ -9,8 +9,8 @@ use meloet_protocol::{
 use super::*;
 use crate::audiofiles::keeper::{AudioNews, SourceState};
 use crate::catalog::tests::SURGE_VST3;
-use crate::export::{ExportAsk, ExportNews};
-use crate::play::EngineOp;
+use crate::exporting::{ExportAsk, ExportNews};
+use crate::feed::EngineOp;
 use crate::play::freeze::UNLOAD_AFTER_US;
 use crate::play::tests::ready;
 use crate::state::added_tests::{loads, plugin, rigged};

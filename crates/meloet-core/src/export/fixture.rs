@@ -16,9 +16,9 @@ use meloet_model::{
 use meloet_protocol::ExportTail;
 
 use super::job::{self, JobHandle, Setup};
-use super::{ExportJob, ExportNews};
 use crate::audiofiles::AudioStore;
 use crate::audiofiles::wav::{CacheWav, WavPcm};
+use crate::exporting::{ExportJob, ExportNews};
 use crate::pcm::PcmFile;
 use crate::settings::temp_dir;
 

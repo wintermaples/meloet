@@ -15,44 +15,26 @@ use std::sync::Arc;
 
 use meloet_model::freeze::{
     FreezeNo, baked_clip, can_bake, can_freeze, freeze_track, same_sound, same_sound_track,
-    sound_doc, unfreeze_track,
+    unfreeze_track,
 };
 use meloet_model::{
-    AudioSource, BakeKey, Baked, Doc, Edit, InstrumentRef, PluginChange, PluginPlace, Song,
-    StepKind, StripId, Timeline, Track, TrackId,
+    AudioSource, BakeKey, Baked, Edit, InstrumentRef, PluginChange, PluginPlace, StepKind, StripId,
+    Timeline, Track, TrackId,
 };
 use meloet_protocol::{
     AudioClipState, FreezeBlocked, FreezeState, FreezeView, PluginState, StandInWhy, StatusMessage,
 };
-use sha2::{Digest, Sha256};
 
+use super::Play;
 use super::plugs::CopyStates;
 use super::seats::AUDITION_SEAT;
-use super::{EngineOp, Play};
+use crate::bakekey::bake_key;
+use crate::feed::EngineOp;
 use crate::state::Effect;
 
 /// How long a frozen track has sounded from its baked sound before its plugins are let go
 /// of: the engine goes over to the baked sound within this, once the audio is read.
 pub const UNLOAD_AFTER_US: u64 = 1_000_000;
-
-/// What goes into a key before the song: another number when meloet renders the same song
-/// to another sound.
-const KEY_RULES: &[u8] = b"meloet baked sound 1";
-
-/// The key of the baked sound of `track` as the song is now: of the track's sound alone
-/// ([`sound_doc`]), written as a song file is. `None` for a track the song does not have.
-pub fn bake_key(doc: &Doc, track: TrackId) -> Option<BakeKey> {
-    let song = Song {
-        doc: sound_doc(doc, track)?,
-        session: Song::new_default().session,
-    };
-    let mut hash = Sha256::new();
-    hash.update(KEY_RULES);
-    hash.update(meloet_songfile::encode(&song));
-    let mut key = [0u8; 16];
-    key.copy_from_slice(&hash.finalize()[..16]);
-    Some(BakeKey(key))
-}
 
 /// What the engine was told of the baked sound of the track on a seat.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -431,7 +413,7 @@ impl Play {
         if !matches!(track.instrument, InstrumentRef::Plugin(_)) {
             return;
         }
-        self.drop_plug(super::Spot::Seat(seat), effects);
+        self.drop_plug(crate::feed::Spot::Seat(seat), effects);
         effects.push(Effect::Engine(EngineOp::Instrument {
             seat,
             instrument: self.engine_instrument(&track.instrument),
@@ -695,6 +677,3 @@ impl Play {
         self.plug_rate()
     }
 }
-
-#[cfg(test)]
-mod tests;

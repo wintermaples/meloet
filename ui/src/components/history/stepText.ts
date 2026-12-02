@@ -57,7 +57,7 @@ export function laneNameText(name: LaneName): string {
   }
 }
 
-/** A keyboard knob and what it moves (「CC 21 → 2 歌 の音量」; round 13 P5). The channel is named when it is not the first. */
+/** A keyboard knob and what it moves (「CC 21 → 2 歌 の音量」). The channel is named when it is not the first. */
 export function knobTieText(tie: KnobTieName, ctx: StepContext): string {
   const cc = tie.channel === 0 ? t("knob.cc", { cc: tie.cc }) : t("knob.ccChannel", { cc: tie.cc, channel: tie.channel + 1 });
   return t("knob.tie", { cc, strip: stripText(tie.strip, ctx), what: laneNameText(tie.what) });
@@ -76,18 +76,15 @@ export function stepNameText(name: StepName): string {
     case "pluginWindow":
       return fill(text, { name: name.plugin });
     case "batch":
-    // round 14 AI3
     case "acceptProposal":
       return fill(text, { count: name.count });
-    // round 14 F5
     case "runMacro":
       return fill(text, { name: name.name, count: name.count });
-    // round 14 M5: the band numbered from 1.
+    // The band numbered from 1.
     case "moveEqBand":
     case "addEqBand":
     case "removeEqBand":
       return fill(text, { effect: t("effect.eq4"), band: name.band + 1 });
-    // round 14 E1
     case "setGrooveParent":
       return name.on ? text : t("history.grooveParentOff");
     default:

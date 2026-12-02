@@ -1,4 +1,4 @@
-<!-- P3 (round 13): 「参考曲」 in the top band, a toggle with its ▾ (「参考曲を選ぶ…」, 「外す」), in the form of 「メトロノーム」 and its ▾.
+<!-- 「参考曲」 in the top band, a toggle with its ▾ (「参考曲を選ぶ…」, 「外す」), in the form of 「メトロノーム」 and its ▾.
      The toggle is usable only while the reference is ready; the ▾ always. Only intents are sent; core decides. -->
 <script lang="ts">
   import type { Command, ReferenceView } from "../bridge";

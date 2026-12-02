@@ -1,4 +1,4 @@
-//! Round 14 M3 in the song file: the multiband compressor and the dynamic EQ are written by
+//! In the song file: the multiband compressor and the dynamic EQ are written by
 //! their names with their values and what they hear, and the file stays at version 7.
 
 use serde_json::Value;

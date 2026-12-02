@@ -14,7 +14,7 @@ pub const SIZE_OVERVIEW: f64 = 40.0;
 /// Ruler 72 + one track 64: from this height on the arrange view shows track rows.
 pub const ARRANGE_ROWS: f64 = 136.0;
 pub const SIZE_LANE: f64 = 48.0;
-/// `size.row`: the 「歌詞」 lane of the arrange (round 13, V1).
+/// `size.row`: the 「歌詞」 lane of the arrange.
 pub const SIZE_ROW: f64 = 24.0;
 /// Tools 32 + chord row 24 + ruler 20 + 10 rows 120 + velocity 72 + CC row 24.
 pub const PIANO_ROLL_MIN: f64 = 292.0;
@@ -39,10 +39,10 @@ pub const MAX_BOTTOM_OPEN: usize = 2;
 /// `size.tab.v`: the vertical headings of the right rail, there whatever is open.
 pub const SIZE_TAB_V: f64 = 24.0;
 /// A dragged right panel leaves the arrange (and the lower bands) the width they have in the
-/// smallest window with a panel open (user:2026-11-29).
+/// smallest window with a panel open (user).
 pub const WORK_MIN_WIDTH: f64 = MIN_WINDOW.width - SIZE_TAB_V - SIZE_SHELF;
 
-/// The sizes the person chose by dragging a border (user:2026-11-29), px at 100 %; `None` is
+/// The sizes the person chose by dragging a border (user), px at 100 %; `None` is
 /// the automatic size. They are wishes: [`Bands::layout_for`] gives no more than fits. Kept in
 /// the settings under these names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -187,12 +187,12 @@ pub struct Layout {
     pub side_open: Vec<SidePanel>,
     /// Show "Esc ・ ひとつ戻る…" at the right end of the band row.
     pub show_back_hint: bool,
-    /// Round 13 V1: the 「歌詞」 lane is under the ruler.
+    /// The 「歌詞」 lane is under the ruler.
     pub lyrics_lane: bool,
-    /// Round 13 V1: the strip of the line being sung is under the input meter, its
+    /// The strip of the line being sung is under the input meter, its
     /// `size.meter.slim` taken out of the arrange view and the bottom bands.
     pub lyrics_strip: bool,
-    /// Round 14 E7: the 「コード」 lane is in the arrange.
+    /// The 「コード」 lane is in the arrange.
     pub chords_lane: bool,
 }
 
@@ -201,13 +201,13 @@ pub struct Layout {
 pub struct Extras {
     /// The tempo band is open in the arrange view, a lane above the first track row.
     pub timeline_open: bool,
-    /// Round 13 V1: the 「歌詞」 lane, a row under the ruler.
+    /// The 「歌詞」 lane, a row under the ruler.
     pub lyrics_lane: bool,
-    /// Round 13 V1: the strip of the line being sung is wanted under the input meter.
+    /// The strip of the line being sung is wanted under the input meter.
     pub lyrics_strip: bool,
-    /// Round 14 E7: the 「コード」 lane, a row of the arrange.
+    /// The 「コード」 lane, a row of the arrange.
     pub chords_lane: bool,
-    /// Round 14 K1: the section lane, a row of the arrange.
+    /// The section lane, a row of the arrange.
     pub sections_lane: bool,
 }
 
@@ -383,7 +383,7 @@ impl Bands {
         })
     }
 
-    /// As [`Bands::layout_with`], with the lyrics of round 13 V1. The strip under the input
+    /// As [`Bands::layout_with`], with the lyrics. The strip under the input
     /// meter comes only where its height comes out of the arrange view and the bottom bands
     /// with every band at its smallest or more and the arrange view in the same form (track
     /// rows stay rows), so it never folds a band or turns the arrange into the overview.
@@ -767,7 +767,7 @@ mod tests {
         b
     }
 
-    /// Spec "ピアノロールの縦の足し算", with the menu row (B-59): the note area is the piano roll
+    /// Spec "ピアノロールの縦の足し算", with the menu row: the note area is the piano roll
     /// minus tools 32, chord row 24, ruler 20, velocity 72 and CC row 24.
     #[test]
     fn piano_roll_note_area_matches_spec_table() {
@@ -1102,7 +1102,7 @@ mod tests {
         l.arrange_height + l.bottom.iter().map(|b| b.height).sum::<f64>()
     }
 
-    /// Round 13 V1: the strip's 24 come out of the arrange and the bands, at 1280 × 800 with
+    /// The strip's 24 come out of the arrange and the bands, at 1280 × 800 with
     /// every band that opens there, and the lane is counted in the arrange's rows.
     #[test]
     fn the_lyrics_strip_fits_1280_by_800() {
@@ -1197,7 +1197,7 @@ mod tests {
         assert!(b.layout_for(chords).chords_lane);
     }
 
-    // ---- Chosen sizes (user:2026-11-29) ----
+    // ---- Chosen sizes (user) ----
 
     fn choose_height(b: &mut Bands, band: BottomBand, height: f64) -> bool {
         b.choose(band.into(), Some(height))

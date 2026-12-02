@@ -1,4 +1,4 @@
-//! Round 13 P4: 「マスター」 of a 「トラックごと」 export, 「通さない」 or 「通す」.
+//! 「マスター」 of a 「トラックごと」 export, 「通さない」 or 「通す」.
 
 use serde_json::{Value, json};
 

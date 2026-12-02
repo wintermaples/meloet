@@ -1,11 +1,11 @@
-//! 「お手本」 and 「歌い直しリスト」 (round 14 R9; docs/architecture.md 27-21): which keys track
+//! 「お手本」 and 「歌い直しリスト」 (docs/architecture.md 27-21): which keys track
 //! is the guide melody, and the lyric lines a vocal track should sing again. Neither is a step
 //! or part of the song.
 //!
 //! The rules of a line are `meloet_model::retake`; this places what a take sang in the song
-//! ([`sung_of`], which N1's take table uses too) and keeps the voices the list needs. The
-//! voices are found as V5's are (`Effect::ListenVoice`, one at a time, after the shown clip's
-//! and the lead's), and kept here while the list is open, however many clips the track has.
+//! ([`sung_of`], which the take table uses too) and keeps the voices the list needs. The
+//! voices are found as those of 「音程を直す」 are (`Effect::ListenVoice`, one at a time,
+//! after the shown clip's and the lead's), and kept here while the list is open, however many clips the track has.
 
 use std::sync::Arc;
 

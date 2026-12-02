@@ -1,4 +1,4 @@
-//! 「ことば / Language」 before the person chose one (round 12, D4): the PC's language.
+//! 「ことば / Language」 before the person chose one: the PC's language.
 
 use meloet_protocol::Language;
 

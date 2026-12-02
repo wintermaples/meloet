@@ -1,4 +1,4 @@
-//! Round 14 K1: sections moved, copied and put in another order.
+//! Sections moved, copied and put in another order.
 
 use super::*;
 use crate::chords::{Chord, ChordQuality, SongKey, add_chord, add_key_change, chord_at, key_at};

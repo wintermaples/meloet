@@ -479,7 +479,7 @@ mod tests {
         PluginKind::Both { instrument, effect }
     }
 
-    // Spec 3, 14-A, "Except (user:2026-11-28)".
+    // Spec 3, 14-A, "Except (user)".
     #[test]
     fn a_vst3_that_says_instrument_and_fx_is_both() {
         // Pianoteq 9's moduleinfo.json.

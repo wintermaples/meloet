@@ -1,4 +1,4 @@
-//! 「効果 ▾」 of a vocal track (round 13 V2): kept in the song with no step, heard while it is
+//! 「効果 ▾」 of a vocal track: kept in the song with no step, heard while it is
 //! dragged, only while 「モニター」 is on, and taken while recording.
 
 use meloet_model::MonitorFx;

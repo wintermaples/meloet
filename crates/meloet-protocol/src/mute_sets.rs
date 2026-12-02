@@ -1,5 +1,5 @@
-//! Mute sets on the screen (protocol 34, round 12 after the features; the owner's answers of
-//! 2026-11-24, B-97-3 and B-97-5): the mutes of the tracks and the returns, and which tracks
+//! Mute sets on the screen (protocol 34; the owner's
+//! answers): the mutes of the tracks and the returns, and which tracks
 //! are soloed, kept in the song under a name (`meloet_model::mute_sets`). The menu at the head
 //! of the mixer band lists them (`SongView::mute_sets`) and sends `Command::SaveMuteSet`,
 //! `RecallMuteSet`, `DeleteMuteSet` and `RenameMuteSet`. Sets are named by their name: a song

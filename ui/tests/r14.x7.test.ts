@@ -1,4 +1,4 @@
-// Round 14 X7: 「箱詰めと「鳴る保険」」. The row of 「ファイル」, the export dialog at its fifth range (no 「形」, 「音の大きさ」, 「マスター」
+// 「箱詰めと「鳴る保険」」. The row of 「ファイル」, the export dialog at its fifth range (no 「形」, 「音の大きさ」, 「マスター」
 // nor 「くわしく」; lines of what the folder gets), the question about a folder with files, the run that ended, and the ❄ of a track whose
 // baked sound came in a pack. The rules are Rust's (crates/meloet-core/src/export.rs, export/pack.rs, play/freeze.rs).
 import { flushSync, mount, unmount, type Component } from "svelte";

@@ -1,4 +1,4 @@
-// Round 14 AI3: what the screen keeps of the box of an AI's proposals: which proposal was looked at last, and which parts of
+// What the screen keeps of the box of an AI's proposals: which proposal was looked at last, and which parts of
 // each are chosen (all of them at first). Core keeps the proposals; the chosen parts go along with each intent.
 
 import type { ProposalView, ProposalsView } from "../../bridge";

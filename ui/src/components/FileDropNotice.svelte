@@ -3,7 +3,7 @@
      For a file that cannot be added, the box border and the name are gray.8 and the text is 「SF2 のファイルではないので、足せません。」.
      For many files, the name part is 「3 つのファイル ・ SF2 は 2 つ」 (spec 3 89-10).
      Audio files (spec 3 29-A, 30-C, "Files that can be read"; mock F7-AudioDrop): for 2 or more, the box splits into 240 left and right (left 「別々のトラックに」, right 「1 本にならべる」),
-     and the side the pointer is on (left or right half of the window; B-94-21) gets an accent border and gray.4 bg. With SF2 mixed in: 「SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ」.
+     and the side the pointer is on (left or right half of the window) gets an accent border and gray.4 bg. With SF2 mixed in: 「SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ」.
      For one file, under the name, where it goes when dropped (spec 6 "Dragging in one audio file": onto a vocal track, or a new vocal track).
      Rust receives the files (it asks the PC). The screen only shows this; it cannot be pressed (it does not block what is under it). Esc is in keys/attach.ts. -->
 <script lang="ts">

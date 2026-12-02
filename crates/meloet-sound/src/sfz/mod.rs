@@ -1,5 +1,5 @@
 //! Reads an SFZ file the person brings (text with the sample files beside it) and turns it
-//! into a [`SampleBank`] (round 14, X6; docs/architecture.md 27-25). Never called on the
+//! into a [`SampleBank`] (docs/architecture.md 27-25). Never called on the
 //! audio thread.
 //!
 //! Followed: `<control>` (`default_path`, `note_offset`, `octave_offset`, `set_ccN`),

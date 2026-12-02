@@ -1,6 +1,6 @@
-//! Timing of a sung line (round 14 R4; docs/architecture.md 27-15).
+//! Timing of a sung line (docs/architecture.md 27-15).
 //!
-//! In the piano roll of a vocal clip (round 13 V5) the blobs of the voice also move left
+//! In the piano roll of a vocal clip the blobs of the voice also move left
 //! and right. There is no second map of time: every move makes warp markers on the take
 //! (`AudioClipView::warp`, `crate::r14_e3`), at the edges of blobs, so a blob of the file
 //! frames `from..to` is heard from the tick whose `clipFrameAt` is `atOf(from)`. The screen

@@ -1,4 +1,4 @@
-// Round 14 X3: the shelf's 「素材」 — the list (folders, rows, what a row says), the keys of the shelf in it, a row held and let go of
+// The shelf's 「素材」 — the list (folders, rows, what a row says), the keys of the shelf in it, a row held and let go of
 // over the arrange, the shelf part itself, and the fake's side.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

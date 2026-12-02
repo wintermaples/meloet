@@ -1,4 +1,4 @@
-// Round 12, A8: 「いいとこ取り」 of a vocal clip on the screen: the pieces a drag makes, the band under the track (opened
+// 「いいとこ取り」 of a vocal clip on the screen: the pieces a drag makes, the band under the track (opened
 // from the clip's menu), the drag over a take's row (the screen first, one setComp on release, Esc), 「もとに戻す」, and
 // what the fake does with the intents.
 import { flushSync, mount, unmount, type Component } from "svelte";
@@ -396,7 +396,7 @@ describe("the fake (one step each, Rust's rules)", () => {
   const [A, B, D] = [COMP_CLIP + 1, COMP_CLIP + 2, COMP_CLIP + 3];
   const span = { start: 4 * BAR, end: 8 * BAR };
 
-  it("the scene compTakes: three takes, the third shown, and the comp of the round's mock", async () => {
+  it("the scene compTakes: three takes, the third shown, and the comp of the mock", async () => {
     const { now } = await opened();
     const clip = clipOf(await now());
     expect([clip.take, clip.takes, clip.takeId, clip.audio!.takes.map((x) => x.takeId)]).toEqual([3, 3, D, [A, B, D]]);

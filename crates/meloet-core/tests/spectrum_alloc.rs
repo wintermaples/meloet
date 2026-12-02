@@ -1,4 +1,4 @@
-//! The bands of E7 are worked on the analysis thread every 10 ms: once made, they take no
+//! The bands of 「音の動きを見せる」 are worked on the analysis thread every 10 ms: once made, they take no
 //! memory however many frames come. In its own test binary because it counts with the global
 //! allocator.
 

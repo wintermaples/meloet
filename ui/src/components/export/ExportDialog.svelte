@@ -1,7 +1,7 @@
-<!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mock F7-Export, F-Export, F8-ExportCheck, F8-ExportClip, R11-Fit; round 12 F1).
-     Range, format, 「マスター」 of 「トラックごと」 (round 13 P4), loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
-     「ほかのソフトへ渡す」 (round 14 X4) is a fourth range: wav into a new folder, so 「形」 and 「音の大きさ」 are not shown and a line says what the folder gets.
-     「箱に詰める」 (round 14 X7) is a fifth: the song and what it needs into a new folder, so 「マスター」 and 「くわしく」 are not shown either.
+<!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mock F7-Export, F-Export, F8-ExportCheck, F8-ExportClip, R11-Fit).
+     Range, format, 「マスター」 of 「トラックごと」, loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
+     「ほかのソフトへ渡す」 is a fourth range: wav into a new folder, so 「形」 and 「音の大きさ」 are not shown and a line says what the folder gets.
+     「箱に詰める」 is a fifth: the song and what it needs into a new folder, so 「マスター」 and 「くわしく」 are not shown either.
      When 「書き出す」 finds its files there already, Rust keeps the dialog and asks in the place of the check, with 「このまま書き出す」 (protocol 39).
      The content is a copy of Rust's export.dialog; the screen only sends intents.
      When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (R11-Fit). -->
@@ -132,7 +132,7 @@
       run: () => set({ kind: "tail", tail }),
     }));
 
-  // 「題名」, 「作者」 (round 12 F2) and the numbers of 「番号で」: what is typed stays on the screen and is sent once, when the box is left or Enter is pressed. Esc puts back what Rust has.
+  // 「題名」, 「作者」 and the numbers of 「番号で」: what is typed stays on the screen and is sent once, when the box is left or Enter is pressed. Esc puts back what Rust has.
   type TextField = "title" | "artist" | "midiNumbers";
   let drafts = $state<Record<TextField, string | null>>({ title: null, artist: null, midiNumbers: null });
   function commitText(field: TextField): void {
@@ -151,7 +151,6 @@
     if (e.key === "Escape") drafts[field] = null;
     (e.currentTarget as HTMLInputElement).blur();
   }
-  // Round 14 N7
   const aiNote = $derived(current.state?.aiHelp.noteOnExport ?? false);
 </script>
 
@@ -204,7 +203,7 @@
         {/if}
 
         {#if !midi && (dialog.range === "tracks" || handoff)}
-          <!-- 「マスター」 (round 13 P4): whether each track's file goes through the master. -->
+          <!-- 「マスター」: whether each track's file goes through the master. -->
           <section data-test="export-master">
             <span class="label">{t("export.master")}</span>
             <div class="choices">
@@ -253,7 +252,7 @@
             {/if}
           </section>
         {:else if !folderRange}
-          <!-- 「音の大きさ」 (round 12 F1): 「公開先に合わせる」 cannot be chosen for 「トラックごと」 nor for a song near silence. -->
+          <!-- 「音の大きさ」: 「公開先に合わせる」 cannot be chosen for 「トラックごと」 nor for a song near silence. -->
           <section data-test="export-loudness">
             <span class="label">{t("export.loudness")}</span>
             <div class="line">
@@ -377,7 +376,7 @@
                   <span>{t("export.realtime")}</span>
                 </button>
               </div>
-              <!-- Round 14 N7: the note on the use of AI, written beside what the export writes. -->
+              <!-- The note on the use of AI, written beside what the export writes. -->
               <div class="row">
                 <button
                   type="button"
@@ -391,7 +390,7 @@
                   <span>{t("export.aiNote")}</span>
                 </button>
               </div>
-              <!-- 「曲の情報」 (round 12 F2): a wav holds no picture, so its row is there but cannot be used. -->
+              <!-- 「曲の情報」: a wav holds no picture, so its row is there but cannot be used. -->
               <div class="sub label" data-test="export-song-info">{t("export.songInfo")}</div>
               {#each TEXT_FIELDS as [field, name] (field)}
                 <div class="row">

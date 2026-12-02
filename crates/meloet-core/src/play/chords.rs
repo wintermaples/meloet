@@ -1,4 +1,4 @@
-//! The 「コード」 lane (round 14 E7): chords, key changes, the tracks that follow the chords,
+//! The 「コード」 lane: chords, key changes, the tracks that follow the chords,
 //! 「ノートから読む」 and 「進行から並べる」 into the lane. Each change to the song is one step,
 //! and none happens while counting in or recording. Writing, changing and moving select the
 //! chord or the key change, as a part of the step; deleting is `delete_timeline`.

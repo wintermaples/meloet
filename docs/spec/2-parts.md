@@ -2,14 +2,14 @@
 
 Every part shows its states by the same rules. The samples below are real size.
 
-“accent” in this chapter: as text, a line, a border or a small mark (a dot, a point, a 2px mark) it is `color.accent.ink`; as a fill (the face of an on button or toggle, notes and drum squares, pressed keys) it is `color.accent`, with an accent.ink border, frame or mark, and text on it in `color.accent.fg` (user:2026-11-24; spec 1 “Themes”, “Contrast”).
+“accent” in this chapter: as text, a line, a border or a small mark (a dot, a point, a 2px mark) it is `color.accent.ink`; as a fill (the face of an on button or toggle, notes and drum squares, pressed keys) it is `color.accent`, with an accent.ink border, frame or mark, and text on it in `color.accent.fg` (user; spec 1 “Themes”, “Contrast”).
 
 | State | Rule |
 |---|---|
 | Normal | bg gray.4, border gray.6, text gray.9 |
 | Hover | border gray.8, text gray.10 |
 | Pressed | bg gray.2, border gray.8 |
-| On | bg accent, border accent.ink, text accent.fg (user:2026-11-24; before: border and text accent) |
+| On | bg accent, border accent.ink, text accent.fg (user) |
 | Disabled | border gray.5, text gray.7, cannot be pressed |
 | Keyboard focus | a 1px gray.10 line, 1px outside |
 | Broken | border and text rec |
@@ -29,7 +29,7 @@ Every part shows its states by the same rules. The samples below are real size.
 | Pan knob | A circle of diameter 24. gray.8 border, 1px gray.10 needle. Only this and the record button are round | normal / hover (border gray.10) / moving (needle accent) / disabled / keyboard |
 | Record button | A circle of diameter 12 inside the button. When stopped, a rec ring; while recording and during count-in, filled with rec | normal / hover / recording / count-in / disabled (no armed track) |
 | Meter | Horizontal 4px; vertical, 2 bars 6px wide. Up to −3 dB (70 % of the length) is meter.ok, above that meter.hot. Scale marks: see “Scale marks of meters and faders” below. The meter in a track head is also 2 horizontal bars of 4px. Background meter.ground. No blur and no gradients | moving / stopped (empty) / clipping (meter.clip 2px at the top end for 2 seconds) |
-| Note | Height 11. A 2px gray.10 at the left end. The face is accent, as strong as the velocity: half of it over gray.1 (up to 69) / three quarters (70 to 89) / all of it (90 and up), with a 1px accent.ink frame inside its edge (user:2026-11-24; before: gray.8 / gray.9 / gray.10) | normal / selected (face gray.10, the same accent.ink frame; user:2026-11-24, before: face accent) / original position (during a drag, or 「そろえる前の位置」. Selected notes get an accent border, others a gray.7 border. Both are drawn above the notes) / outside the scale (rows you cannot write in are row.out, with nothing more on them; user:2026-11-24) |
+| Note | Height 11. A 2px gray.10 at the left end. The face is accent, as strong as the velocity: half of it over gray.1 (up to 69) / three quarters (70 to 89) / all of it (90 and up), with a 1px accent.ink frame inside its edge (user; before: gray.8 / gray.9 / gray.10) | normal / selected (face gray.10, the same accent.ink frame; user, before: face accent) / original position (during a drag, or 「そろえる前の位置」. Selected notes get an accent border, others a gray.7 border. Both are drawn above the notes) / outside the scale (rows you cannot write in are row.out, with nothing more on them; user) |
 | Clip | Face gray.4, border gray.6, top edge 2px in the track color | normal / selected (border and top edge accent) / recording (border, top edge and content rec) / moving (gray.7 border at the original place) |
 | Term tip | Width 248, padding 8, background gray.10, text gray.0. No shadow. Shows when the mouse stays still for 0.6 seconds | shown / hidden |
 | Choice mark (in settings) | A 12×12 square border; when chosen, a 6×6 accent inside. Not round | normal / chosen / disabled / keyboard |
@@ -47,7 +47,7 @@ Every part shows its states by the same rules. The samples below are real size.
 | Reading in place | Height 20, background gray.0, 1px gray.8 border, 6 on left and right. Text in the digit face of text.s (gray.10). Shown only while dragging, 6 away to the upper left of the cursor. At the edge of the screen, moved inward. The same value is also shown in the status line | shown / hidden |
 | List | Width 220 (the scale list is 320). Background gray.3, border gray.8. Rows are 24 high, with a choice mark, a name, a key. Heading rows are 「hd」. Opens just below or above the thing pressed. Closes with Esc or by pressing outside | open / closed |
 | Song ▾ | A 28×24 button. Shows where the song name was hidden. On hover, 「曲 ・ （曲の名前）」. When pressed, a list of song names | same as a button |
-| Metronome ▾ | A button 20 wide. When the count-in button is hidden, it sticks to the right of the metronome button with no gap. When pressed, a list with metronome on and off and count-in 「なし / 1 小節 / 2 小節」 (changed in round 12, R3: always right of the metronome button, and it opens a small window; see spec 3 "Rules added in round 12") | same as a button. When the metronome is on, the ▾ also has the on color |
+| Metronome ▾ | A button 20 wide, always right of the metronome button with no gap. When pressed, it opens a small window with metronome on and off and, while the count-in button is hidden, count-in 「なし / 1 小節 / 2 小節」 (R3; see spec 3 "Playing, editing, mixing and export tools") | same as a button. When the metronome is on, the ▾ also has the on color |
 | Menu bar | Height 24, background gray.1, a line.thin line below. From the left: 「ファイル」「編集」「表示」「再生」「ノート」「トラック」「ヘルプ」 (text.s, 8 on left and right). The pictures up to version 5 have no 「ヘルプ」, but from version 6 it is at the right end. When pressed, a 「一覧」 (List) opens just below. The open name has background gray.4, text gray.10 | normal / hover / open / keyboard (F10 goes to the first name) |
 | List row: added forms | A row with ▸ children has ▸ at its right end. The children open to the right (the same 「一覧」 (List)). Dividers are 1px line.thin with 4 above and below. Heading rows are 「hd」. Rows that cannot work yet are 「使えない」 (disabled) (name and key text gray.7, cannot be pressed) | same as a list row |
 | Context menu | Opens the 「一覧」 (List) of chapter 2 where pressed. The content is in chapter 3. At the edge of the screen, moved inward | open / closed |
@@ -63,7 +63,7 @@ Every part shows its states by the same rules. The samples below are real size.
 | Row to the second page of a dialog | Height 32, 16 on left and right, a line.thin line below. The name on the left (text.s gray.10), a short summary of the content on the right (gray.8) and ▸. When pressed, the same dialog changes its content to the second page, and 「◂ （1 段目の名前）」 shows on the left of the heading | normal / hover / focus |
 | Drum hit square | A note in the drum piano roll. The width is one grid cell − 2 (at least 6); the height is the row height − 8. The color is the same as notes | normal / selected / hover |
 | Notice while a file is dragged in | An accent 2px inside the window edge. In the middle, a box 400 wide (background gray.3, border accent 1px, padding 16) with the file name (text.l, weight 600), what happens when it is dropped, and how to cancel. New part: until now there was no place to drop a file on the window | can add / cannot add (border and name gray.8, and the text becomes 「SF2 のファイルではないので、足せません。」) |
-| Notice of missing things | A box with a 2px gray.8 line on the left (padding 8, 12), shown above the shelf list or below a missing row. The same box as the 「見つからないプラグイン」 box of the earlier version, used also for sound packs and SF2 | text only / text and button |
+| Notice of missing things | A box with a 2px gray.8 line on the left (padding 8, 12), shown above the shelf list or below a missing row. The same box for missing plugins, sound packs and SF2 | text only / text and button |
 | Track name input box | The name place of the track head turns into an input box in place (background gray.0, border gray.10, weight 600) | same as an input box |
 | Track reorder mark | The head being dragged is lifted with a 1px accent border; a 2px accent horizontal line where it goes in | moving / none |
 | Color list row | A row of the 「一覧」 (List) of chapter 2, with a choice mark, a 24×12 color sample, and 「色 1」 to 「色 5」 | same as a list row |

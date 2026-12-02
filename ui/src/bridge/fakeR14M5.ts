@@ -1,4 +1,4 @@
-// The fake's part of round 14 M5, the drawn EQ: a band let go of, a band put in use or out of it, and 「スペクトル」, as Rust does
+// The fake's part of the drawn EQ: a band let go of, a band put in use or out of it, and 「スペクトル」, as Rust does
 // them to the panel's values. A preview (commit: false) changes nothing: the fake has no sound. No history rows.
 import { EFFECT_PARAMS } from "./generated/effects";
 import { EQ_SPECTRUM_BANDS } from "./generated/r14m5";

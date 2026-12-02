@@ -1,4 +1,4 @@
-//! Round 14 M5: how much the built-in EQ (`EffectKind::Eq4`) raises or lowers each frequency,
+//! How much the built-in EQ (`EffectKind::Eq4`) raises or lowers each frequency,
 //! once its values have moved where they go: the line of the drawn view, and the check of the
 //! effect on the audio thread (`meloet-sound`, `effects/eq4.rs`), which must sound as drawn.
 //!

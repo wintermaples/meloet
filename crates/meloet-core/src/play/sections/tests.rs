@@ -1,4 +1,4 @@
-//! Round 14 K1: the section lane's commands, the jump, and another order heard in place of
+//! The section lane's commands, the jump, and another order heard in place of
 //! the song.
 
 use std::collections::BTreeMap;

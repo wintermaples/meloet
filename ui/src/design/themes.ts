@@ -1,4 +1,4 @@
-// The color sets of the themes (the owner's request, user:2026-11-23; made again, user:2026-11-24).
+// The color sets of the themes (the owner's request, user; made again, user).
 // Every theme gives a value to every color name of docs/spec/1-tokens.md; "dark" is the spec's own
 // table. The values of the other themes, and the contrast minimum they meet, are in that file too.
 

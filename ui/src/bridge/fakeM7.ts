@@ -1,4 +1,4 @@
-// The fake's part of round 14 M7, 「フリーズ」: the ❄ of the keys tracks as Rust shows it. The fake bakes nothing: a track frozen here is
+// The fake's part of 「フリーズ」: the ❄ of the keys tracks as Rust shows it. The fake bakes nothing: a track frozen here is
 // frozen at once, and nothing stands in by itself.
 import type { FakeState } from "./fake";
 import type { Change, Command, FreezeView } from "./types";

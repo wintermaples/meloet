@@ -16,7 +16,7 @@ const scene = (name: string): AppState => fakeScene(name)!.state;
 const BAR = 4 * TPQ;
 
 describe("shape of protocol 20", () => {
-  it("version is 23 (after 22). A new song's timeline has only the tempo and time signature at the song start. song no longer has tempo or time signature", () => {
+  it("version is 23 (after 22). A new song's timeline has only the tempo and time signature at the song start. song has no tempo or time signature", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(26);
     const s = fakeState();
     expect(s.timeline).toEqual({
@@ -163,7 +163,7 @@ describe("status line text", () => {
     );
   });
 
-  it("temporary text (B-92): a slowing ramp, a point that is not a ramp, a time signature flag, a point changed by tapping in the transport", () => {
+  it("temporary text: a slowing ramp, a point that is not a ramp, a time signature flag, a point changed by tapping in the transport", () => {
     expect(says({ id: "tempoRampSelected", bar: 9, beat: 1, tempoBpm: 120, toBar: 13, toBeat: 3, toTempoBpm: 96 })).toBe(
       "9 小節目の変更をえらんでいます ・ 120.00 から 13 小節目の 3 拍目の 96.00 へ、だんだん遅く",
     );

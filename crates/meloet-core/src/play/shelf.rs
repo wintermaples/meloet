@@ -64,8 +64,7 @@ pub(super) struct Shelf {
     pub(super) effect: Option<Chosen>,
     /// The plugin selected last did not load.
     pub(super) unreadable: Option<SoundRef>,
-    /// The favorite with settings chosen last, and its plugin as it was tried or chosen
-    /// (round 13, P11).
+    /// The favorite with settings chosen last, and its plugin as it was tried or chosen.
     pub(super) favorite: Option<(u32, Arc<PluginRef>)>,
 }
 
@@ -450,8 +449,7 @@ impl Play {
 
     /// `favorites`: the starred instruments of meloet, a setting. `stars`: the other starred
     /// sounds, and the starred effects. `library`: what the shelf has of SF2 files and
-    /// plugins; `home`: the home folder, shown as "~". `material`: the material chosen
-    /// (round 14 X3).
+    /// plugins; `home`: the home folder, shown as "~". `material`: the material chosen.
     pub fn shelf_view(
         &self,
         favorites: Vec<InstrumentKind>,

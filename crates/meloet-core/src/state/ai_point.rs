@@ -1,4 +1,4 @@
-//! 「AI に見せる」 (round 14 AI4; docs/architecture.md 27-39): the latest point, kept until
+//! 「AI に見せる」 (docs/architecture.md 27-39): the latest point, kept until
 //! the person points again or clears it, or another song takes the place of this one.
 
 use meloet_protocol::{AI_NOTE_MAX, AiPointView, StatusMessage};

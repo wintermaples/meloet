@@ -1,4 +1,4 @@
-//! 「ノーマライズ」 and 「逆にする」 of a vocal clip through the whole core (round 12, A9): the
+//! 「ノーマライズ」 and 「逆にする」 of a vocal clip through the whole core: the
 //! thread that reads audio files measures and writes, the step is made when it answers, the
 //! file the clip played is never changed, and a save keeps the backwards take. No device:
 //! nothing sounds here.

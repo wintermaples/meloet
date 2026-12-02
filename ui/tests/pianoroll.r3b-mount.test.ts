@@ -57,7 +57,7 @@ function show(component: Component<any>): void {
 const pointer = (el: Element, type: string, init: PointerEventInit) =>
   el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, ...init }));
 
-describe("vertical − ＋ (B-63)", () => {
+describe("vertical − ＋", () => {
   it("at the left corner of the ruler. One step per press. Cannot be pressed at the end steps", async () => {
     await scene("pianoRoll");
     show(Roll);
@@ -92,7 +92,7 @@ describe("vertical − ＋ (B-63)", () => {
   });
 });
 
-describe("pressing the left key column plays (B-62)", () => {
+describe("pressing the left key column plays", () => {
   it("only while pressed. Sliding switches to the next key, release stops. Velocity 100", async () => {
     await scene("pianoRoll");
     show(Roll);
@@ -121,7 +121,7 @@ describe("pressing the left key column plays (B-62)", () => {
   });
 });
 
-describe("piano roll ruler (B-61)", () => {
+describe("piano roll ruler", () => {
   it("pressing locates (snaps to the grid; Shift does not snap)", async () => {
     const { s } = await scene("pianoRoll");
     show(Roll);
@@ -163,7 +163,7 @@ describe("piano roll ruler (B-61)", () => {
   });
 });
 
-describe("context menu (B-60)", () => {
+describe("context menu", () => {
   it("empty part of the note area: paste, select all. No WebKit menu", async () => {
     await scene("pianoRoll", (s) => (s.pianoRoll.clipboardNotes = 2));
     show(Roll);
@@ -177,7 +177,7 @@ describe("context menu (B-60)", () => {
   });
 });
 
-describe("changing velocity for many notes (B-67)", () => {
+describe("changing velocity for many notes", () => {
   it("opening shows the 「ベロシティ」 input box and 「そろえる」. Empty if values differ. Enter or the button sends matchVelocity", async () => {
     const { take } = await scene("pianoRoll");
     show(NoteInspector);

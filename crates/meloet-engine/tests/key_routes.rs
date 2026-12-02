@@ -1,4 +1,4 @@
-//! Round 14 R1: several tracks sound and record keyboards at once, each the keyboard it takes
+//! Several tracks sound and record keyboards at once, each the keyboard it takes
 //! (`EngineCommand::SetKeyRoutes`). No device.
 
 mod common;

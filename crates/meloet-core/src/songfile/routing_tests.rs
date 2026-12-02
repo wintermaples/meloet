@@ -1,4 +1,4 @@
-//! Round 14 M1 in the song file: the returns after B, sends to them and sends before the
+//! In the song file: the returns after B, sends to them and sends before the
 //! fader, and the outputs come back; a song with none of them is written as before, an old
 //! song with its two sends opens as it was, and what cannot be is mended when read.
 
@@ -124,7 +124,7 @@ fn a_song_with_the_two_returns_is_written_as_before() {
 
 #[test]
 fn an_old_song_with_its_two_sends_opens_as_it_was() {
-    // As a meloet before round 14 wrote it: no field of M1 anywhere.
+    // No field of the sends and returns anywhere, as an older meloet wrote it.
     let (song, t, _) = routed();
     let mut v: Value = serde_json::from_slice(&encode(&song)).unwrap();
     let returns = v["song"]["mixer"]["returns"].as_object_mut().unwrap();

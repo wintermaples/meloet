@@ -1,4 +1,4 @@
-//! Round 14 O2: 「ペダルのにごり取り」 (spec 3, round 14 O2; docs/architecture.md 27-34).
+//! 「ペダルのにごり取り」 (spec 3; docs/architecture.md 27-34).
 //!
 //! In the shown take of a keys clip, the places where a chord changes and notes of the chord
 //! before still ring by the sustain pedal alone, and the move of that pedal change to the

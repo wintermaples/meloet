@@ -1,4 +1,4 @@
-<!-- The time side of the clash map (round 14 M12; arrange/clash.ts): under the chosen track's row, a cell for each bar and band, drawn as
+<!-- The time side of the clash map (arrange/clash.ts): under the chosen track's row, a cell for each bar and band, drawn as
      rectangles of one slot of the arrange's arrangeLanes region (no new region). A press or a right click on a cell opens its menu: what it
      says, then the fixes. Resting on a cell shows the same words as a tip. -->
 <script lang="ts">

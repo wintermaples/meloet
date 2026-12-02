@@ -1,4 +1,4 @@
-// The fake's part of round 14 M11 「聞きくらべ」: the box opens, closes and takes its presses as Rust's does. The fake hears no sound:
+// The fake's part of 「聞きくらべ」: the box opens, closes and takes its presses as Rust's does. The fake hears no sound:
 // it never measures, so the number only comes from a scene. Nothing here is a step.
 import type { FakeState } from "./fake";
 import type { Change, Command, CompareView, InsertRef, SongView } from "./types";

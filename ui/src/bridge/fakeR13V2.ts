@@ -1,4 +1,4 @@
-// The fake's part of round 13 V2: 「効果 ▾」 of a vocal track, as Rust takes it. Not a step: the song keeps the values (and has
+// The fake's part of 「効果 ▾」 of a vocal track, as Rust takes it. Not a step: the song keeps the values (and has
 // changes to save then). A drag (commit: false) changes only the sound, which the fake has none of.
 import type { FakeState } from "./fake";
 import { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./types";

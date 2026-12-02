@@ -28,18 +28,15 @@ pub enum SoundRef {
     Plugin {
         key: String,
     },
-    // round 14 E4
     /// A sound of the song's own audio, by `SamplerView::id`. Never starred: it belongs to
     /// the song, not to the PC.
     Sampler {
         id: u32,
     },
-    // round 14 X6
     /// `file` is `SfzView::file`.
     Sfz {
         file: String,
     },
-    // round 14 X2
     /// An outside device, by `OutPortView::id`. Never starred: it is not on every PC.
     Outside {
         port: String,
@@ -205,14 +202,11 @@ pub struct LibraryView {
     /// The sound pack that comes with meloet is not found (spec 3, 85): the shelf says so
     /// above its instruments, and `ShelfView::available` holds only what needs no pack.
     pub pack_missing: bool,
-    // round 13 P11
     /// The plugins kept with their settings, for the shelf's 「お気に入り」.
     pub favorites: crate::PluginFavoritesView,
-    // round 14 F3
     /// The templates kept on this PC.
     #[serde(default)]
     pub templates: crate::TemplatesView,
-    // round 14 X6
     /// The SFZ files added, in the order of their names: one heading 「SFZ」 after the SF2
     /// files, a row for each.
     #[serde(default)]
@@ -220,7 +214,6 @@ pub struct LibraryView {
     /// The SFZ file added last since meloet started: the heading 「SFZ」 is unfolded.
     #[serde(default)]
     pub opened_sfz: Option<String>,
-    // round 14 F5
     /// The macros kept on this PC.
     #[serde(default)]
     pub macros: crate::MacrosView,
@@ -298,16 +291,13 @@ pub enum SoundView {
         family: GmFamily,
     },
     Plugin(PluginView),
-    // round 14 E4
     Sampler(crate::SamplerView),
-    // round 14 X6
     /// As the song has it, also when the file is not found.
     Sfz {
         file: String,
         name: String,
         kit: bool,
     },
-    // round 14 X2
     Outside(crate::OutsideView),
 }
 
@@ -352,7 +342,6 @@ pub enum StandIn {
     PluginMissing,
     /// The plugin is there and did not load (spec 3, 89-12).
     PluginUnreadable,
-    // round 14 X6
     /// The SFZ file is not found, or it did not read.
     SfzMissing,
 }
@@ -370,7 +359,6 @@ pub struct InsertView {
     /// 「とばす」 (spec 3, 13-A): the mark at the left of the slot is empty and the name
     /// gray.7. Saved with the song.
     pub bypassed: bool,
-    // round 13 P2
     /// 「何の音で下げるか」: the track (`TrackView::id`) whose sound after its fader the
     /// compressor or the gate hears to know how far to bring the sound down. `None`: its own
     /// sound, 「このトラック」. Saved with the song.
@@ -423,7 +411,6 @@ pub enum MissingView {
         /// say.
         shown_path: Option<String>,
     },
-    // round 14 X6
     /// "曲で使っている Upright.sfz が見つかりません。…" as for an SF2 file, with 「SFZ を足す…」
     /// (`Command::AddSfz`) and 「曲から外す」.
     Sfz { file: String, tracks: u32 },
@@ -449,7 +436,6 @@ pub enum MissingRef {
     Audio {
         audio: u32,
     },
-    // round 14 X6
     Sfz {
         file: String,
     },
@@ -491,13 +477,10 @@ pub enum SoundName {
     Sf2 { name: String, file: String },
     /// "Surge XT".
     Plugin { name: String },
-    // round 14 E4
     /// The sound's own name (`SamplerView::name`).
     Sampler { name: String },
-    // round 14 X6
     /// "Upright ・ Upright.sfz".
     Sfz { name: String, file: String },
-    // round 14 X2
     /// The outside device's name.
     Outside { name: String },
 }
@@ -522,14 +505,13 @@ pub struct FileDropView {
     /// they would go, and `name` is the first audio file ("ドラム キック.wav ほか 7"). 2 or
     /// more: the box is the two halves of 30-C. With `sf2` above 0 as well the box says
     /// "SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ" (spec 3 「読めるファイル」).
-    pub audio: u32, // round 14 X1
+    pub audio: u32,
     /// How many of them are standard MIDI files (.mid, .midi). With exactly one the pointer's
     /// place comes as `Event::FileDrag` as for audio files, and it goes in as new keys tracks
     /// at the bar it is let go of (`Command::DropAudio` says where; its `track` and `mode` do
-    /// not matter to it). Two or more go nowhere (user:2026-11-29).
+    /// not matter to it). Two or more go nowhere (user).
     #[serde(default)]
     pub midi: u32,
-    // round 14 X6
     /// How many of them are SFZ files (.sfz): they go to the shelf, as SF2 files do.
     #[serde(default)]
     pub sfz: u32,

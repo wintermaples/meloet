@@ -1,4 +1,4 @@
-//! 「音のクリップにする」 (round 12, A7): the audio a keys track was turned into goes into the
+//! 「音のクリップにする」: the audio a keys track was turned into goes into the
 //! song, as one step. The audio itself is made outside this crate.
 
 use std::sync::Arc;

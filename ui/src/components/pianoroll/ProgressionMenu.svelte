@@ -1,4 +1,4 @@
-<!-- The list of 「進行から並べる ▾」 (round 12, P6; the picture in the spec). Rows under headings that fold; a row: ▶ (plays the
+<!-- The list of 「進行から並べる ▾」 (the picture in the spec). Rows under headings that fold; a row: ▶ (plays the
      chords), the name, the chords in the scale. ↑ ↓ or a press choose a row; Enter or 「並べる」 puts the chosen one, voiced as
      「並べ方」 says. On Esc or a press outside, the opener closes it. -->
 <script lang="ts">

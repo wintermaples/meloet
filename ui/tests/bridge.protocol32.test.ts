@@ -1,4 +1,4 @@
-// Protocol 32 (round 12, wave 2): the shapes only. The behaviour comes with each feature; here the fake takes the new intents and changes nothing.
+// Protocol 32: the shapes only. The behaviour comes with each feature; here the fake takes the new intents and changes nothing.
 import { describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import {
@@ -63,13 +63,13 @@ describe("shape of protocol 32", () => {
   it("five more step names, each with its text", () => {
     for (const kind of ["keepPlayed", "placePattern", "repeatClips", "applyPreset", "lowerAll"] as const) {
       expect(STEP_NAME_KINDS).toContain(kind);
-      expect(stepNames[kind].source).toBe("user:2026-11-23");
+      expect(stepNames[kind].source).toBe("user");
     }
     expect(stepNames.lowerAll.text).toBe("全部のトラックを下げる");
   });
 });
 
-describe("telemetry version 5 (6 from round 13)", () => {
+describe("telemetry versions 5 and 6", () => {
   it("the fake writes the readings of the master's analysis and the screen reads them; none is null", () => {
     expect([TELEMETRY_VERSION, TELEMETRY_HEADER_LEN, SPECTRUM_BANDS]).toEqual([6, 124, 24]);
     const spectrum = Array.from({ length: 24 }, (_, i) => i * 10);

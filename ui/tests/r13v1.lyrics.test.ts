@@ -1,4 +1,4 @@
-// Round 13 V1: the lines in time (components/lyrics.ts).
+// The lines in time (components/lyrics.ts).
 import { describe, expect, it } from "vitest";
 import type { LyricView } from "../src/bridge";
 import { characters, lineEnd, lyricsAt } from "../src/components/lyrics";

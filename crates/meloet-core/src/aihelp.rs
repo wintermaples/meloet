@@ -1,5 +1,5 @@
-//! The AI help record as the screen, the AI link and an export are given it (round 14 N7;
-//! docs/architecture.md 27-40): the counts of `meloet_model::made::record`, and the note on
+//! The AI help record as the screen, the AI link and an export are given it
+//! (docs/architecture.md 27-40): the counts of `meloet_model::made::record`, and the note on
 //! the use of AI made of them. The note is in the language of the screen, as the files of the
 //! hand-off package are; its parts follow the roles the places a song is published at ask
 //! about: lyrics, vocals, performance, production.

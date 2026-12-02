@@ -1,4 +1,4 @@
-//! The settings file (round 13, user:2026-11-29): `Command::ExportSettings`,
+//! The settings file (user): `Command::ExportSettings`,
 //! `Command::ImportSettings` and their notices.
 
 use serde_json::json;

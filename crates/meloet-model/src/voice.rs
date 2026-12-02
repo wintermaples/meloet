@@ -1,4 +1,4 @@
-//! 「声の音 ▾」 of a vocal track (round 13, V3): a preset puts a chain of built-in effects into
+//! 「声の音 ▾」 of a vocal track: a preset puts a chain of built-in effects into
 //! the inserts, before the person's own, and 「強さ」 scales how much the chain does. The inserts
 //! a preset put carry a mark (`Insert::voice`), so that another preset replaces only them.
 //!

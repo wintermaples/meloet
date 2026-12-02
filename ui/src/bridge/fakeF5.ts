@@ -1,4 +1,4 @@
-// Round 14 F5 for the fake: macros as Rust's `play/macros.rs` keeps them, for as long as the page lives (the fake keeps only their
+// For the fake: macros as Rust's `play/macros.rs` keeps them, for as long as the page lives (the fake keeps only their
 // names, how many steps and what they need). Keeping and deleting are no steps. Running one changes nothing in the fake's song: the
 // status line says it ran.
 
@@ -17,7 +17,7 @@ export function fakeMacro(state: FakeState, name: string, steps: number, needs: 
   state.library.macros = { list: [...state.library.macros.list.filter((m) => m.name !== name), { name, steps, needs }] };
 }
 
-/** The intents of F5. null: not one of them. */
+/** The intents of macros. null: not one of them. */
 export function reduceMacros(state: FakeState, command: Command): Change[] | null {
   let view: MacrosView = state.library.macros;
   let notice: StatusMessage | null = null;

@@ -1,4 +1,4 @@
-// Round 12 M5: the master's lane (of its volume) in the arrange and the mixer, 「編集 ▸ 曲の終わりにフェードアウトをつける…」
+// The master's lane (of its volume) in the arrange and the mixer, 「編集 ▸ 曲の終わりにフェードアウトをつける…」
 // with its box of bars, the status lines, and the fake's copy of the fade-out rule.
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

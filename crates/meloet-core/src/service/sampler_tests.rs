@@ -1,4 +1,4 @@
-//! Round 14 E4 through the core thread's side: a clip made into a sound is read on its
+//! Through the core thread's side: a clip made into a sound is read on its
 //! thread, put on its seat and sounds when a key is played; a change of its form sounds at
 //! once, from the piece in memory.
 

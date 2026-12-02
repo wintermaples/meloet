@@ -16,7 +16,7 @@ export interface Box {
   y1: number;
 }
 export const HAIR = 1;
-/** Bar lines are two hair lines wide (user:2026-11-24). */
+/** Bar lines are two hair lines wide (user). */
 export const BAR_LINE = 2 * HAIR;
 
 /** A small size at the app's scale (spec 1: multiply, round, .5 goes up), in device pixels. */
@@ -133,7 +133,7 @@ export function paintMeter(
 /**
  * Standing bars on the ground, one per band (0..255 is the box's height), sharing the box's width; the last device pixel of
  * each band's share is left as ground, so the bars stay apart. `color`: every bar in it; else SPECTRUM.bars by band.
- * `reference` (P3): the reference's bands, each a mark of two device pixels as wide as its bar, its top at its level.
+ * `reference`: the reference's bands, each a mark of two device pixels as wide as its bar, its top at its level.
  */
 export function paintSpectrum(out: Batch, box: Box, bands: Uint8Array, color?: ColorName, reference: Uint8Array | null = null): void {
   const { x0, y0, x1, y1 } = box;
@@ -155,7 +155,7 @@ export function paintSpectrum(out: Batch, box: Box, bands: Uint8Array, color?: C
 }
 
 /**
- * M3: a loudness (LUFS) as one bar growing to the right on the ground, on the meters' scale (spec 2 "Scale marks of meters and
+ * A loudness (LUFS) as one bar growing to the right on the ground, on the meters' scale (spec 2 "Scale marks of meters and
  * faders"): meter.ok, then meter.hot past where a meter turns hot. `null`: silence, the ground alone.
  */
 export function paintLoudness(out: Batch, box: Box, lufs: number | null): void {

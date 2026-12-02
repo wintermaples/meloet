@@ -1,4 +1,4 @@
-// Protocol 35 (the owner, 2026-11-24): 「このテイク以外を消す」 in the right-click menu of a clip, its step name, and the
+// Protocol 35 (the owner): 「このテイク以外を消す」 in the right-click menu of a clip, its step name, and the
 // fake's copy of the intent.
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command, HistoryRow } from "../src/bridge";
@@ -19,8 +19,8 @@ describe("shape of protocol 35", () => {
 
   it("the step name and the menu row, in Japanese and in English", () => {
     expect(STEP_NAME_KINDS).toContain("deleteOtherTakes");
-    expect(stepNames.deleteOtherTakes).toMatchObject({ text: "このテイク以外を消す", source: "user:2026-11-24" });
-    expect(texts["menu.deleteOtherTakes"]).toMatchObject({ text: "このテイク以外を消す", source: "user:2026-11-24" });
+    expect(stepNames.deleteOtherTakes).toMatchObject({ text: "このテイク以外を消す", source: "user" });
+    expect(texts["menu.deleteOtherTakes"]).toMatchObject({ text: "このテイク以外を消す", source: "user" });
     const row: HistoryRow = { index: 3, step: 7, name: { kind: "deleteOtherTakes" }, what: { kind: "take", number: 2 }, place: null };
     const ctx = fakeScene("compTakes")!.state;
     expect(historyRowText(row, ctx)).toBe("「このテイク以外を消す」・ テイク 2");

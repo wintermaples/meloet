@@ -33,14 +33,14 @@ describe("spec 5 (Term tips)", () => {
     expect(terms.filter((x) => x.source === "spec:5").map((x) => [x.term, x.description])).toEqual(specTerms);
   });
 
-  it("terms outside the spec are only the 5 from the round 10 proposal mocks (text as in the mocks). 「仮の音」 became 「サイン波」 (spec 3)", () => {
+  it("terms outside the spec are only the 5 from the proposal mocks (text as in the mocks). 「仮の音」 became 「サイン波」 (spec 3)", () => {
     const outside = terms.filter((x) => x.source !== "spec:5");
     expect(outside.map((x) => [x.term, x.source])).toEqual([
-      ["重ねる", "user:2026-11-23"],
-      ["和音のスタンプ", "user:2026-11-23"],
-      ["根音", "user:2026-11-23"],
-      ["調の和音", "user:2026-11-23"],
-      ["AI とつなぐ", "user:2026-11-23"],
+      ["重ねる", "user"],
+      ["和音のスタンプ", "user"],
+      ["根音", "user"],
+      ["調の和音", "user"],
+      ["AI とつなぐ", "user"],
     ]);
     const mocks = ["P10-Overdub", "P10-ChordStamp", "P10-ChordTable", "P10-AiLink"]
       .map((b) => readRepoFile(`docs/design/proposals/${b}.dc.html`))
@@ -166,16 +166,16 @@ describe("text from mock is written as it is on that board", () => {
 });
 
 describe("source form", () => {
-  it("every text is one of spec:<chapter>, mock:<board>, user:<date>, draft:<date>, builder:<date>", () => {
-    for (const [k, e] of entries) expect(e.source, k).toMatch(/^(spec:\d|mock:[\w-]+|(user|draft|builder):\d{4}-\d{2}-\d{2})$/);
+  it("every text is one of spec:<chapter>, mock:<board>, user, draft, builder", () => {
+    for (const [k, e] of entries) expect(e.source, k).toMatch(/^(spec:\d|mock:[\w-]+|user|draft|builder)$/);
   });
 
-  it("draft: text is only the proposal for the sound pack's 「手を加えたこと」 (before the owner checks it)", () => {
-    expect(entries.filter(([, e]) => e.source.startsWith("draft:")).every(([k]) => k.startsWith("about.changes."))).toBe(true);
+  it("draft text is only the proposal for the sound pack's 「手を加えたこと」 (before the owner checks it)", () => {
+    expect(entries.filter(([, e]) => e.source === "draft").every(([k]) => k.startsWith("about.changes."))).toBe(true);
   });
 });
 
-describe("the English table (round 12 D4: Japanese is the source, English follows it)", () => {
+describe("the English table (Japanese is the source, English follows it)", () => {
   const holes = (text: string) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!))].sort();
   const forms = (e: EnText): string[] => (typeof e === "string" ? [e] : [...forms(e.one), ...forms(e.other)]);
 

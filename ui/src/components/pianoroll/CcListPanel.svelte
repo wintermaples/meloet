@@ -1,4 +1,4 @@
-<!-- The content of the open 「CC の一覧」 (spec 3 "Rules added in version 5 (after round 3)", mock R5-Lists). The heading (「▾ CC の一覧 17」) is drawn by the band part (PianoRoll.svelte).
+<!-- The content of the open 「CC の一覧」 (spec 3, mock R5-Lists). The heading (「▾ CC の一覧 17」) is drawn by the band part (PianoRoll.svelte).
      A row of column headings (position, value), and per kind a heading (pressing folds it) and rows of that kind's points (in position order). Headings and points are rows of the same height;
      as in the note list, only the visible rows are made, and they scroll vertically with the same scroll bar.
      Pressing a row selects that point (Shift adds; selectControls). Pressing a field twice, or Enter on a row, turns that field into an 「入力の枠」 (the same typing as the note list).

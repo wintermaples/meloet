@@ -48,7 +48,7 @@ export function transportParts(available: number, widths: TransportWidths, stubs
 }
 
 /**
- * The transport with 「重ねる」 (round 10, 7 A-27: it hides before 「ループ」, which never hides). It hides only when
+ * The transport with 「重ねる」 (7 A-27: it hides before 「ループ」, which never hides). It hides only when
  * nothing else is left to hide. overdub is the width it adds (with the gap before it).
  */
 export function transportWithOverdub(
@@ -64,7 +64,7 @@ export function transportWithOverdub(
 }
 
 /**
- * The transport with 「さっきのを残す」 too (round 12, R1): it is the first thing to hide, so that nothing that was
+ * The transport with 「さっきのを残す」 too: it is the first thing to hide, so that nothing that was
  * there before it gives way to it. keep is the width it adds (with the gap before it).
  */
 export function transportWithKeep(
@@ -80,7 +80,7 @@ export function transportWithKeep(
 }
 
 /**
- * The transport with the bars of the master's sound (round 12, E7): they come only into the room left when everything else is
+ * The transport with the bars of the master's sound: they come only into the room left when everything else is
  * as it would be without them, so they never push anything out. spectrum is the width they add (with the gap before them);
  * null while they are off.
  */
@@ -110,7 +110,7 @@ export function toolbarParts(available: number, widths: { base: number } & Recor
 }
 
 /**
- * The tool row with the label 「ほかのトラックも見る」 (round 12 P2): it hides first, so it never pushes out what the row showed before
+ * The tool row with the label 「ほかのトラックも見る」: it hides first, so it never pushes out what the row showed before
  * (its ▾ stays, and the switch moves into the ▾'s list); then the keys and the clip text as before. ghost is the width the label adds
  * (with the gap before it).
  */
@@ -124,7 +124,7 @@ export function toolbarWithGhost(
 }
 
 /**
- * The tool row with the label of 「パターン ▾」 too (round 12 P4): it hides before everything else, leaving a ▾ of its own, so
+ * The tool row with the label of 「パターン ▾」 too: it hides before everything else, leaving a ▾ of its own, so
  * it never pushes out what the row showed before. widths.base has that ▾; pattern is the width the label adds.
  */
 export function toolbarWithPattern(

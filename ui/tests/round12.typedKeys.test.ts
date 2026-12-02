@@ -1,4 +1,4 @@
-// R2 「キーで弾く」: the PC keyboard plays notes. The key map, what stays a shortcut, repeats, typing, Esc and Mod K, letting
+// 「キーで弾く」: the PC keyboard plays notes. The key map, what stays a shortcut, repeats, typing, Esc and Mod K, letting
 // go (the window, the octave, the switch), the input meter, the status line, the settings, the menu row, the fake.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,7 +72,7 @@ beforeEach(() => {
   app.reset();
 });
 
-describe("the wording of R2", () => {
+describe("the wording of 「キーで弾く」", () => {
   it("is the spec's", () => {
     expect(t("input.typedKeys")).toBe("キーで弾く");
     expect(t("input.typedKeyboard")).toBe("パソコンのキーボード");

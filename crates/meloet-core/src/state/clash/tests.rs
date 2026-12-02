@@ -1,4 +1,4 @@
-//! Round 14 M12, the clash map through the rules: what is rendered, the percent, the map, and
+//! The clash map through the rules: what is rendered, the percent, the map, and
 //! the fixes as one step each.
 
 use std::sync::Arc;

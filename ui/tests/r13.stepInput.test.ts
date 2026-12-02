@@ -1,4 +1,4 @@
-// Round 13 W4, 「1 音ずつ」: the toggle after the tools of the piano roll tool row (only while stopped), ← → for the play line while it is
+// 「1 音ずつ」: the toggle after the tools of the piano roll tool row (only while stopped), ← → for the play line while it is
 // on, the fake's answers, and the status line text.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

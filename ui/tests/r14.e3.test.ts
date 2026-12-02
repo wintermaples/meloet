@@ -1,4 +1,4 @@
-// Round 14 E3, warp (docs/architecture.md 27-6): the screen's arithmetic against Rust's table, where the onsets are drawn,
+// Warp (docs/architecture.md 27-6): the screen's arithmetic against Rust's table, where the onsets are drawn,
 // the wave of a warped clip, the fake, the group 「ワープ」 of the panel, and a dragged onset.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-// Round 14 O2, 「ペダルのにごり取り」: which spots 「強さ」 shows, the words of a row, the frames on the sustain lane, the
+// 「ペダルのにごり取り」: which spots 「強さ」 shows, the words of a row, the frames on the sustain lane, the
 // command of 「直す」, the box, the fake and the texts.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

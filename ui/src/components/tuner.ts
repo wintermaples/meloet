@@ -1,4 +1,4 @@
-// 「チューナー」 of the input meter (round 13 V9): the text of the reading and the place of its bar. Pure functions.
+// 「チューナー」 of the input meter: the text of the reading and the place of its bar. Pure functions.
 import type { MicPitch } from "../bridge";
 import { t } from "../text";
 import { noteName } from "./meterFormat";

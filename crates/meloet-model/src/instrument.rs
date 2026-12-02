@@ -11,13 +11,10 @@ pub enum InstrumentRef {
     Builtin(BuiltinInstrument),
     Plugin(Arc<PluginRef>),
     Sf2(Arc<Sf2Ref>),
-    // round 14 E4
     /// A sound made of the song's own audio.
     Sampler(Arc<crate::sampler::SamplerRef>),
-    // round 14 X6
     /// An SFZ file the person added.
     Sfz(Arc<SfzRef>),
-    // round 14 X2
     /// A device outside meloet, told the notes through the PC's MIDI.
     Outside(Arc<crate::outside::OutsideRef>),
 }
@@ -252,7 +249,6 @@ impl Sf2Ref {
     }
 }
 
-// round 14 X6
 /// An SFZ file the person added (docs/architecture.md 27-25). As for SF2, the file's name
 /// ties the song to it: a file of that name added later is taken for it.
 #[derive(Debug, Clone, PartialEq, Eq)]

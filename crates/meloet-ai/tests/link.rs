@@ -595,7 +595,7 @@ fn the_mixer_and_its_effects_are_steps() {
     assert_eq!(t["inserts"][0]["effect"], "compressor");
     assert_eq!(mixer["master"]["volume_db"], Value::Null);
     assert_eq!(mixer["returns"][0]["muted"], true);
-    // Round 14 M1: the returns by their names, where each send is taken, and where a track
+    // The returns by their names, where each send is taken, and where a track
     // goes; a return the song does not have takes nothing.
     assert_eq!(mixer["returns"][0]["bus"], "return_a");
     assert_eq!(mixer["returns"].as_array().unwrap().len(), 2);

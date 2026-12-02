@@ -1,4 +1,4 @@
-// Round 14 X2 for the fake: a keys track whose sound is an outside device, its channel and 「早めに出す」 one step, the MIDI
+// For the fake: a keys track whose sound is an outside device, its channel and 「早めに出す」 one step, the MIDI
 // clock's port (a setting, not a step), and 「外の音を録る準備」 (a vocal track below with its ● on, one step 「トラックを足す」),
 // by Rust's rules (`play/outside.rs`, `state/outside.rs`). Nothing is sent anywhere and the fake has no undo.
 

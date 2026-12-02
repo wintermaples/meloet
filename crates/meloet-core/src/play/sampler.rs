@@ -1,5 +1,5 @@
-//! Sounds of the song's own audio, as the rules make and change them (round 14, E4;
-//! docs/architecture.md 27-12). A sound is made once its piece is read (the step needs the
+//! Sounds of the song's own audio, as the rules make and change them
+//! (docs/architecture.md 27-12). A sound is made once its piece is read (the step needs the
 //! onsets to cut it, and a piece that does not read makes no sound): what is asked waits in
 //! [`SamplerSide::making`], whose pieces `sync_sounds` asks for.
 

@@ -1,8 +1,8 @@
 <!-- The row of the chords of the key, under the tool row (mock P10-ChordTable, option A). 24 high.
      With the scale fixed, a button for each chord of the key: pressing one sounds it while held and makes it the chord of
-     the draw tool. Otherwise the row says how to get them. Disabled on drums and on a vocal clip (round 13 V5), which have no chords to write.
-     With the scale fixed, 「進行から並べる ▾」 at the right end opens the list of progressions (round 12, P6). 「並べる」 also puts the chords
-     into the 「コード」 lane, in the same step (round 14 E7). -->
+     the draw tool. Otherwise the row says how to get them. Disabled on drums and on a vocal clip, which have no chords to write.
+     With the scale fixed, 「進行から並べる ▾」 at the right end opens the list of progressions. 「並べる」 also puts the chords
+     into the 「コード」 lane, in the same step. -->
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { menuOpened } from "../../lib/menu";

@@ -1,4 +1,4 @@
-// The fake's side of round 14 K1, the section lane: the boxes as Rust gives them (one for every tick with a marker that has something
+// The fake's side of the section lane: the boxes as Rust gives them (one for every tick with a marker that has something
 // after it), the color of a box, a box pressed (the position when stopped, a jump that waits while playing) and 「並べかえの試し聞き」
 // (what is heard as Rust says it, and the transport playing). The fake moves nothing: a box dragged and 「この順にする」 make no step
 // here, and nothing is heard.

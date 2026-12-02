@@ -7,10 +7,10 @@ import { materialModel, stepMaterial, type MaterialModel } from "./materials/mat
 import { headingOpen, rowIs, shelfModel, stepRow, type ShelfList, type ShelfModel, type ShelfRow } from "./shelfList";
 import { sameSound } from "./sounds";
 
-/** What the shelf list shows: the instruments, the effects, or the materials (round 14 X3). */
+/** What the shelf list shows: the instruments, the effects, or the materials. */
 export type ShelfPage = ShelfList | "materials";
 
-/** The id of the track whose name is being typed (`TrackView::id`), and the tracks chosen with Shift + a press on their heads (round 13 P1; empty: only the selected one). */
+/** The id of the track whose name is being typed (`TrackView::id`), and the tracks chosen with Shift + a press on their heads (empty: only the selected one). */
 export const trackEdit = $state({ renaming: null as number | null, chosen: [] as number[] });
 
 export function startRename(track: number): void {
@@ -29,11 +29,11 @@ export const shelfUi = $state({
   keys: false,
   /** What the shelf list shows (the 「音源 N」 / 「エフェクト 6」 / 「素材 N」 toggle in the heading). When the shelf mode changes, it goes back to that mode's list (Shelf.svelte). */
   view: "instruments" as ShelfPage,
-  /** Round 14 X3: the folder headings of the materials folded (false) or opened again. */
+  /** The folder headings of the materials folded (false) or opened again. */
   materialsOpen: {} as Record<string, boolean>,
 });
 
-/** Round 14 X3: the materials as the shelf shows them now. */
+/** The materials as the shelf shows them now. */
 export function currentMaterials(state: AppState): MaterialModel {
   return materialModel(state.materials, { query: shelfUi.query, favoritesOnly: shelfUi.favoritesOnly, open: shelfUi.materialsOpen });
 }
@@ -172,7 +172,7 @@ export function shelfHasPick(state: AppState): boolean {
 }
 
 /**
- * Round 14 X3: Space and the ▶ / ■ of the chosen row: ■ while it sounds or is being made ready; ▶ plays it again from its start.
+ * Space and the ▶ / ■ of the chosen row: ■ while it sounds or is being made ready; ▶ plays it again from its start.
  * `material`: the row of the ▶ (none: the chosen one).
  */
 export function materialPlayCommand(state: AppState, material?: number): Command | null {

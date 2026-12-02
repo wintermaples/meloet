@@ -540,7 +540,7 @@ fn only_other_audio_in_the_same_places_is_laid_over() {
     assert!(!only_audio_differs(&old, &old[..1]));
 }
 
-/// Round 14 R4: the pitch and the timing of one sung line fixed together.
+/// The pitch and the timing of one sung line fixed together.
 #[test]
 fn a_fixed_take_that_is_warped_is_made_by_the_voices_engine_and_then_warped() {
     use meloet_model::{

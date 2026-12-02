@@ -1,4 +1,4 @@
-// Bending a line of an automation lane, and the stretch a shape goes into (round 14 E2; docs/architecture.md 27-4). Does not know the DOM.
+// Bending a line of an automation lane, and the stretch a shape goes into (docs/architecture.md 27-4). Does not know the DOM.
 // While dragging, only the screen moves first, and one intent is sent on release (as the points in autoGeom.ts).
 
 import type { AutoShape } from "../../bridge";

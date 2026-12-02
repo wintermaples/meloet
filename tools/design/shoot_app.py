@@ -15,8 +15,8 @@ state with scan="first" an empty one (the scan runs from the beginning, with its
 others share <target>/shoot/cache, which holds the record of one whole scan (made by a run of
 its own when it is not there yet), so nothing of the scan shows.
 Every start also gets its own MELOET_SF2_DIR: empty, or for a state with sf2=True
-<target>/shoot/sf2 with a copy of this PC's FluidR3_GM.sf2. The states of round 5 step 2 need
-Surge XT and ZamComp (VST3) among the plugins of this PC; those of step 3 also Dragonfly Hall
+<target>/shoot/sf2 with a copy of this PC's FluidR3_GM.sf2. Some states need
+Surge XT and ZamComp (VST3) among the plugins of this PC; some also Dragonfly Hall
 Reverb and abGate (LV2), and DISPLAY (an X screen) for the plugin windows, which come up for real.
 Out: target/shots/app/<state>-<w>x<h>-<scale>.png and target/shots/compare/ (app on
 the left, mock on the right, laid out as in shoot_ui.py). --compare-small makes compare sheets

@@ -843,7 +843,6 @@ fn lowering_every_track_is_one_step_that_leaves_returns_and_master() {
     assert_eq!(lower_all_tracks(&silent, 6.0), Err(EditError::Unchanged));
 }
 
-// round 14 X6
 #[test]
 fn an_sfz_track_is_named_sends_as_its_group_and_can_be_taken_out() {
     use crate::{InstrumentGroup, Kept, SfzRef};

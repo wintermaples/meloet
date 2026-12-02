@@ -1,4 +1,4 @@
-// The dialog 「書き出しました」 when an export is done (round 12 E9).
+// The dialog 「書き出しました」 when an export is done.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";

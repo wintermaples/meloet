@@ -1,5 +1,5 @@
 //! 「設定ごとお気に入りに…」 of a plugin in a slot, and the rows of the shelf that bring it
-//! back (round 13, P11). Keeping asks the plugin for the state it has now (what its window
+//! back. Keeping asks the plugin for the state it has now (what its window
 //! changed may not be in the song yet); one that cannot say is kept with the song's state.
 //! Choosing a row is choosing the plugin's own row with the kept state: the plugin is loaded
 //! with it, so the state is in before the plugin sounds. Nothing here changes the song.

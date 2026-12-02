@@ -89,7 +89,7 @@ describe("row order", () => {
     expect(off[0]!.covers).toEqual([param("delay", "intervalStep"), param("delay", "intervalMs")]);
   });
 
-  it("EQ is under 4 headings (round 14 M5: with the cut of the low and the high band; bands 5 to 8 only while in use)", () => {
+  it("EQ is under 4 headings (with the cut of the low and the high band; bands 5 to 8 only while in use)", () => {
     const groups = allRows("eq4", []);
     expect(groups.map((g) => [g.name, g.rows.map((r) => r.name)])).toEqual([
       ["低い音", ["高さ", "上げ下げ", "低い音を落とす", "傾き"]],
@@ -243,7 +243,7 @@ describe("params panel (mock F4-Mixer)", () => {
     ]);
   });
 
-  it("UI-PARITY-011: with the focus on the list, ← → and Shift ← → move the chosen row's value and go no further", () => {
+  it("with the focus on the list, ← → and Shift ← → move the chosen row's value and go no further", () => {
     show(RightRail, scene("mixer"));
     const list = q("[data-test=params-list] .list")!;
     list.focus();
@@ -266,7 +266,7 @@ describe("params panel (mock F4-Mixer)", () => {
     expect(reached).toEqual([]);
   });
 
-  it("UI-PARITY-012: ↑ ↓ bring the chosen row into view", () => {
+  it("↑ ↓ bring the chosen row into view", () => {
     const into = vi.fn();
     const was = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = into;
@@ -283,7 +283,7 @@ describe("params panel (mock F4-Mixer)", () => {
     }
   });
 
-  it("UI-PARITY-015: after Enter or Esc in the typing box, ↑ ↓ choose rows again", async () => {
+  it("after Enter or Esc in the typing box, ↑ ↓ choose rows again", async () => {
     show(RightRail, scene("mixer"));
     const list = q("[data-test=params-list] .list")!;
     list.focus();
@@ -329,7 +329,7 @@ describe("params panel (mock F4-Mixer)", () => {
   });
 });
 
-describe("gate, de-esser and saturation (round 12 M6)", () => {
+describe("gate, de-esser and saturation", () => {
   it("the names, the rows and the values as they are new", () => {
     const rows = () => qa("[data-test=param-row]").map(text);
     show(RightRail, scene("paramsGate"));

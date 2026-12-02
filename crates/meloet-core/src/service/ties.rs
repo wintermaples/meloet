@@ -1,4 +1,4 @@
-//! The keyboard knobs on the MIDI thread (round 13 P5): which control changes are tied, or
+//! The keyboard knobs on the MIDI thread: which control changes are tied, or
 //! wanted for a tie, and the newest value of each for the core thread. Only atomics: the MIDI
 //! thread never waits, and many turns of a knob while the core is busy are one `Msg::Knobs`.
 //!

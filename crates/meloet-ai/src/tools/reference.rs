@@ -1,4 +1,4 @@
-//! 「参考曲」 (round 13 P3) for the AI link: the song's mix and a reference file, measured
+//! 「参考曲」 for the AI link: the song's mix and a reference file, measured
 //! side by side (loudness, peak, and how the energy spreads over frequency bands). Nothing
 //! of the song changes.
 

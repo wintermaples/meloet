@@ -1,4 +1,4 @@
-//! The audio thread's rule for an instrument read from an SFZ file (round 14, X6): stereo
+//! The audio thread's rule for an instrument read from an SFZ file: stereo
 //! files, layers, loops, envelopes, release sounds, turns and off groups never allocate or
 //! free. One test only, so nothing else runs in this binary while the counts are taken.
 

@@ -124,7 +124,7 @@ pub struct MusicalScale {
     pub mode: ScaleMode,
     /// Only keys of the scale can be written.
     pub lock: bool,
-    /// Kept in the song file; the screen no longer shows or changes it (the rows outside the
+    /// Kept in the song file; the screen does not show or change it (the rows outside the
     /// scale are shown apart only while the scale is locked).
     pub highlight: bool,
 }
@@ -175,11 +175,11 @@ pub struct QuantizeSettings {
     /// Percent, 0..=100.
     swing: u8,
     pub align: QuantizeAlign,
-    /// Round 14 E1, 「型」: what the notes are pulled toward in place of the grid.
+    /// 「型」: what the notes are pulled toward in place of the grid.
     pub groove: GrooveChoice,
     /// With a groove: the velocities are pulled toward it too, by the strength.
     pub groove_velocity: bool,
-    /// Round 14 E11, 「クセを残す」: a note stays as far from its target as the habit of its
+    /// 「クセを残す」: a note stays as far from its target as the habit of its
     /// cell says (`quantize::habit`); only the rest of its error is put right.
     pub keep_habit: bool,
 }

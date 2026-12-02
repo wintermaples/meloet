@@ -1,4 +1,4 @@
-// Round 13 (user:2026-11-29): 「作り方」 of the pitch of a vocal clip in the right panel of 「音程を直す」: 「声向き（PSOLA）」 (at first) or
+// 「作り方」 of the pitch of a vocal clip in the right panel of 「音程を直す」: 「声向き（PSOLA）」 (at first) or
 // 「なめらか（Stretch）」, one step 「音程の作り方を変える」. While the voice's own engine cannot be used for the clip (stretched in time, or
 // moved as a whole with 「声の感じを保つ」 off) the row shows 「なめらか（Stretch）」 and 「声向き（PSOLA）」 is disabled.
 import { flushSync, mount, unmount } from "svelte";
@@ -24,10 +24,10 @@ const vocalTrack = (s: AppState) => s.song.tracks.find((t) => t.kind.kind === "v
 
 describe("the words", () => {
   it("are the owner's, in Japanese and in English", () => {
-    expect(texts["voice.method"]).toMatchObject({ text: "作り方", source: "user:2026-11-29" });
-    expect(texts["voice.methodPsola"]).toMatchObject({ text: "声向き（PSOLA）", source: "user:2026-11-29" });
-    expect(texts["voice.methodStretch"]).toMatchObject({ text: "なめらか（Stretch）", source: "user:2026-11-29" });
-    expect(stepNames.setPitchMethod).toMatchObject({ text: "音程の作り方を変える", source: "user:2026-11-29" });
+    expect(texts["voice.method"]).toMatchObject({ text: "作り方", source: "user" });
+    expect(texts["voice.methodPsola"]).toMatchObject({ text: "声向き（PSOLA）", source: "user" });
+    expect(texts["voice.methodStretch"]).toMatchObject({ text: "なめらか（Stretch）", source: "user" });
+    expect(stepNames.setPitchMethod).toMatchObject({ text: "音程の作り方を変える", source: "user" });
     expect([enTexts["voice.method"], enTexts["voice.methodPsola"], enTexts["voice.methodStretch"]]).toEqual(["Method", "Voice (PSOLA)", "Smooth (Stretch)"]);
     expect(enStepNames.setPitchMethod).toBe("Change the pitch method");
   });

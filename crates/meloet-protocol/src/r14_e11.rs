@@ -1,4 +1,4 @@
-//! Round 14 E11: a quantize that keeps the player's habit (spec 3, round 14 E11;
+//! A quantize that keeps the player's habit (spec 3;
 //! docs/architecture.md 27-31).
 //!
 //! 「クセを残す」 of the quantize panel (`PianoRollView::habit`, `Command::SetKeepHabit`) makes

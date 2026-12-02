@@ -1,4 +1,4 @@
-// Round 14 R1: several tracks recorded at once. The ● of the keys tracks (the keys target's until one is set by hand, a switch each
+// Several tracks recorded at once. The ● of the keys tracks (the keys target's until one is set by hand, a switch each
 // from then on), 「受ける鍵盤」 of a keys track, the track head, the menus, the status line and the fake's side.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

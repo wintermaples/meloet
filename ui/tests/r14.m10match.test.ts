@@ -1,4 +1,4 @@
-// Round 14 M10, the loudness of two whole mixes matched (user:2026-12-01): 「音量をそろえる」 and 「範囲」 of the box while a mix is
+// The loudness of two whole mixes matched (user): 「音量をそろえる」 and 「範囲」 of the box while a mix is
 // heard, the line of the result and the thin line under it, the list of 「範囲」, and the fake. Listening only: no intent here is a step.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

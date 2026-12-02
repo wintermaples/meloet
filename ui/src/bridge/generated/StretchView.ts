@@ -37,6 +37,6 @@ cents: number,
  */
 keepFormant: boolean, 
 /**
- * Round 12 M7 「音程を寄せる」; `None` at strength 0.
+ * 「音程を寄せる」; `None` at strength 0.
  */
 tune: TuneView | null, };

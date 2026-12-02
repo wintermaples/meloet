@@ -48,7 +48,7 @@
 
   // Fitting across: measure the shown parts and the hideable parts in a hidden copy (ruler), and hide in the order of spec 1.
   const COVER: GlSlot = { kind: "cover" };
-  // P3: with the reference's marks while its toggle is on.
+  // With the reference's marks while its toggle is on.
   const SPECTRUM: GlSlot = { kind: "spectrum", reference: true };
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
@@ -62,7 +62,7 @@
     keepPlayed: true,
     spectrum: false,
   });
-  // The bars of the master's sound (round 12 E7): 「表示 ▸ 音の動きを見せる」, and only in room nothing else needs.
+  // The bars of the master's sound: 「表示 ▸ 音の動きを見せる」, and only in room nothing else needs.
   const spectrumOn = $derived(current.state!.workspace.spectrum);
   const spectrumShown = $derived(spectrumOn && parts.spectrum);
 
@@ -91,7 +91,7 @@
     const shownKeys = parts.keys ? keys : 0;
     // The spacer (m-spacer) takes the rest of the width, so its width is not counted, only the gaps on both sides.
     const widths = fixed.reduce((sum, el) => sum + (el.classList.contains("m-spacer") ? 0 : el.offsetWidth), 0);
-    // 「重ねる」 and 「弾き直し」 (round 14 N2) come and go together.
+    // 「重ねる」 and 「弾き直し」 come and go together.
     const overdub = w("overdub") + w("replay") + 2 * metrics.px("space.1");
     const keep = w("keepPlayed") + metrics.px("space.1");
     // The bars are inside the master's box, space.1 before the master's column (so they fit at 1280 × 800, 100 %).
@@ -216,7 +216,7 @@
     { value: 1, label: t("transport.countInBars", { bars: 1 }) },
     { value: 2, label: t("transport.countInBars", { bars: 2 }) },
   ]);
-  // The metronome ▾ (round 12 R3): always there. Its window has the count-in too while the count-in button is hidden.
+  // The metronome ▾: always there. Its window has the count-in too while the count-in button is hidden.
   const metronomeLabel = $derived(parts.countIn ? t("transport.metronome") : t("transport.metronomeMenu"));
   const countInValue = $derived(
     transport.countInBars === 0 ? t("transport.countInNone") : t("transport.countInBars", { bars: transport.countInBars }),
@@ -402,7 +402,7 @@
       use:term={"ループ"}
       onclick={() => send({ type: "toggleLoop" })}>{t("transport.loop")}{@render key(3)}</button
     >
-    <!-- V4 (round 13): right of 「ループ」 (spec 3), so 「重ねる」 comes after it. Never hides, as 「ループ」; no key. -->
+    <!-- Right of 「ループ」 (spec 3), so 「重ねる」 comes after it. Never hides, as 「ループ」; no key. -->
     <button
       class="m-btn"
       class:on={song.punchOn}
@@ -420,7 +420,7 @@
         use:term={"重ねる"}
         onclick={() => send({ type: "setOverdub", on: !transport.overdub })}>{t("transport.overdub")}</button
       >
-      <!-- Round 14 N2: next to 「重ねる」, and hidden with it; only one of the two is on. -->
+      <!-- Next to 「重ねる」, and hidden with it; only one of the two is on. -->
       <button
         class="m-btn"
         class:on={transport.replay.on}
@@ -430,7 +430,7 @@
       >
     {/if}
     {#if parts.keepPlayed}
-      <!-- Accent while something waits to be kept (the picture of spec R1); no key on it, as 「重ねる」. -->
+      <!-- Accent while something waits to be kept (the picture of the spec); no key on it, as 「重ねる」. -->
       <button
         class="m-btn"
         class:on={transport.canKeepPlayed}
@@ -751,7 +751,7 @@
   .master.narrow .master-col {
     width: var(--mock-transport-master-narrow);
   }
-  /* E7: 24 bars in part.spectrum.width, as tall as the master's box. */
+  /* 24 bars in part.spectrum.width, as tall as the master's box. */
   .spectrum {
     width: var(--part-spectrum-width);
     flex-shrink: 0;

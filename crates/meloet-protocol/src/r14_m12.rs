@@ -1,4 +1,4 @@
-//! Round 14 M12: the clash map (「ぶつかり地図」, spec 3 round 14 M12; docs/architecture.md
+//! The clash map (「ぶつかり地図」, spec 3; docs/architecture.md
 //! 27-27). For one chosen track, bar by bar and in four bands, how much of its sound other
 //! tracks cover, and which. It is measured off the core thread through the export's engine
 //! (each track rendered alone), never changes the song, and is not saved. Its own section

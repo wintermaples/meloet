@@ -1,4 +1,4 @@
-// Warp of an audio clip (round 14 E3; docs/architecture.md 27-6): where its audio is at a tick with the markers, and
+// Warp of an audio clip (docs/architecture.md 27-6): where its audio is at a tick with the markers, and
 // where its onsets are drawn. The map of the markers itself is `ui/src/time/warpMap.ts`. Knows neither the DOM nor Tauri.
 //
 // `clipFrameAt` (follow.ts) knows "the frame that would sound with no warp" at a tick; warp is laid over it.

@@ -1,4 +1,4 @@
-<!-- A row of a sound of the song's audio (round 14 E4), of the form of a parameter row (ParamRow): the name, a bar or a square
+<!-- A row of a sound of the song's audio, of the form of a parameter row (ParamRow): the name, a bar or a square
      switch, the value. While the bar is dragged only the screen moves (the old place is a gray.7 border); letting go sends
      one step, and Esc puts it back (cancelDrag in pianoroll/view.svelte.ts). ← → move it by `step` (Shift: `fine`), each
      press one step. Nothing sounds while dragging: the sound is made anew from its piece once the step is in. -->

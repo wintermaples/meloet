@@ -1,4 +1,4 @@
-//! The shapes protocol 39 added (bug sweep, 2026-11-25): the song dialog that asks, right
+//! The shapes protocol 39 added: the song dialog that asks, right
 //! after "戻さない", whether the recovery file goes too; the export dialog asks before it
 //! writes over files that are there already; the kind of the clips the clipboard holds.
 

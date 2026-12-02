@@ -635,7 +635,7 @@ fn a_save_keeps_the_one_before_and_only_a_good_one() {
     let _ = fs::remove_dir_all(dir);
 }
 
-/// The owner (2026-11-25): a save with nothing changed keeps the `.prev` there.
+/// The owner's decision: a save with nothing changed keeps the `.prev` there.
 #[test]
 fn a_save_of_the_same_bytes_keeps_the_one_before() {
     let dir = temp_dir("songfile-same");
@@ -1275,7 +1275,7 @@ fn effects_and_parameters_that_are_not_known_do_not_cost_the_song() {
     assert_eq!(song.doc.tracks, want.doc.tracks);
 }
 
-/// Round 12 M6: the three effects are written by their names (the song file stays at 7) and
+/// The three effects are written by their names (the song file stays at 7) and
 /// come back with their values.
 #[test]
 fn gate_de_esser_and_saturation_come_back() {

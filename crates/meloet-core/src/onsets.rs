@@ -1,4 +1,4 @@
-//! The onsets of a vocal take (round 14, E3): where the sounds of its audio begin, and the
+//! The onsets of a vocal take: where the sounds of its audio begin, and the
 //! tempo their spacing suggests.
 //!
 //! They are looked for on a thread of its own ([`listen`], asked for by

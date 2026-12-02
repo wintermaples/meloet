@@ -1,4 +1,4 @@
-//! The volume line inside a vocal clip (round 14, R5; docs/architecture.md 27-16): points of
+//! The volume line inside a vocal clip (docs/architecture.md 27-16): points of
 //! a gain in dB along the clip, which the clip's audio is multiplied by on top of its volume
 //! and its fades.
 //!

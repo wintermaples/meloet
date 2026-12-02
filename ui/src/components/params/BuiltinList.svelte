@@ -1,8 +1,8 @@
 <!-- The parameter list of a built-in effect (mocks F4-Mixer, R6-Delay). Those with a heading are in groups; only rows left by the search box.
-     Above it, 「プリセット ▾」 (round 12 M1): the name of the preset the values are, on in the accent, or 「プリセット ▾」; it opens PresetMenu.
-     A compressor or a gate on a track has 「何の音で下げるか」 (KeyRow, round 13 P2) at the head of the list.
+     Above it, 「プリセット ▾」: the name of the preset the values are, on in the accent, or 「プリセット ▾」; it opens PresetMenu.
+     A compressor or a gate on a track has 「何の音で下げるか」 (KeyRow) at the head of the list.
      ↑ ↓ choose a row. Enter: the typing box for a smooth value, the list of steps for a stepped value, a toggle for on/off (spec 3 (86-6)).
-     Round 14 M5: the EQ has 「スペクトル」 and 「＋ 帯域」 on the left of 「プリセット ▾」 (EqButtons) and its drawn view (EqGraph) between
+     The EQ has 「スペクトル」 and 「＋ 帯域」 on the left of 「プリセット ▾」 (EqButtons) and its drawn view (EqGraph) between
      that row and the list; a row that does nothing now is shown disabled. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -189,7 +189,7 @@
   .list {
     outline: none;
   }
-  /* 「プリセット ▾」 (round 12 M1), on the right of a row above the list. */
+  /* 「プリセット ▾」, on the right of a row above the list. */
   .presets {
     height: var(--size-row);
     flex-shrink: 0;

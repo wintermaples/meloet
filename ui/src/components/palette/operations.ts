@@ -1,8 +1,8 @@
-// The table of the command palette (round 14 F1). One list of operations made from what the menu bar shows (menus.ts), the
+// The table of the command palette. One list of operations made from what the menu bar shows (menus.ts), the
 // right-click menus of the selected track and the chosen clip, and the keys of the key list (keyList.ts) that are in no menu.
 // Each runs the same way as its menu row or key, so the palette sends the same intents. Does not know the DOM.
 //
-// For shortcuts the person sets (F2) and macros (F5): `id` stays the same between runs and versions (the text key of the row's
+// For shortcuts the person sets and macros: `id` stays the same between runs and versions (the text key of the row's
 // name; a child row adds `/` and its place), `action` is the key's intent when the row goes the same way as a key, `key` is the
 // key written now, and `run` does it.
 
@@ -29,7 +29,7 @@ export interface Operation {
   names: string[];
   /** Thin text after the name: the menu, or the part it acts on. */
   where?: string;
-  /** The key written on the right (as in the menus): the one set in 「キーの一覧」 (round 14 F2), else the default. */
+  /** The key written on the right (as in the menus): the one set in 「キーの一覧」, else the default. */
   key?: string;
   /** The default key as written (spec 4). */
   defaultKey?: string;
@@ -139,7 +139,7 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
     deps.send({ type: "bounceToAudio", clips: [...chosen] }),
   );
 
-  // Round 14 F5: each macro, by its name (not by its place in 「型を行う ▸」, which changes).
+  // Each macro, by its name (not by its place in 「型を行う ▸」, which changes).
   for (const op of macroOperations(state, busy, deps.send, fold)) add(op);
 
   // Markers at the play line (the keys K and Alt ← →, taken by the timeline).

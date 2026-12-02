@@ -1,4 +1,4 @@
-//! Round 13 V3, 「声の音 ▾」 of a vocal track's strip: a preset puts a chain of built-in effects
+//! 「声の音 ▾」 of a vocal track's strip: a preset puts a chain of built-in effects
 //! into the inserts (`meloet_model::voice`), and 「強さ」 scales how much it does
 //! (`Command::SetVoicePreset`, `Command::SetVoiceStrength`). The screen gets the list as
 //! `VOICE_PRESETS` (`ui/src/bridge/generated/voice.ts`) and names a preset `voice.preset.<id>`.

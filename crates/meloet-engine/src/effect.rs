@@ -87,7 +87,7 @@ pub trait Effect: Send {
     fn reduction_db(&self) -> f32 {
         0.0
     }
-    /// A limiter: what the master's limiter holds down is read from these only (round 12, M2).
+    /// A limiter: what the master's limiter holds down is read from these only.
     fn is_limiter(&self) -> bool {
         false
     }
@@ -101,7 +101,7 @@ pub trait Effect: Send {
         false
     }
     /// As `process`, for an effect that is to hear another sound than the one it works on to
-    /// know how far to bring it down (a key: 「何の音で下げるか」, round 13 P2). `key_l` and
+    /// know how far to bring it down (a key: 「何の音で下げるか」). `key_l` and
     /// `key_r` are as long as `left` and always finite. An effect with no use for a key
     /// works on its own sound, as `process` does.
     fn process_keyed(

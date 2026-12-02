@@ -99,7 +99,7 @@
     tracks.forEach((track, row) => {
       for (const clip of track.clips) {
         if (!selected.has(clip.id) || clip.audio === null || clip.audio.state === "missing") continue;
-        // Round 14 R5: a clip whose line has points draws it in WebGL, and LevelLine.svelte takes its presses.
+        // A clip whose line has points draws it in WebGL, and LevelLine.svelte takes its presses.
         if (hasLevel(clip, now)) continue;
         const p = partOf(clip, row, now);
         if (p?.line) out.push(p);

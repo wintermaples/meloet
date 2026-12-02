@@ -1,4 +1,4 @@
-// 「進行から並べる ▾」 (round 12, P6): where the chords go, the notes to send, and the ▶ that plays a progression. No DOM.
+// 「進行から並べる ▾」: where the chords go, the notes to send, and the ▶ that plays a progression. No DOM.
 
 import type { ChordAt, Command, NoteAt } from "../../bridge";
 import { barAt } from "../../time/bars";
@@ -30,7 +30,7 @@ export function progressionNotes(chords: readonly Chord[], first: number, map: T
   });
 }
 
-/** The chords of the 「コード」 lane that 「並べる」 puts with the notes (round 14 E7): each at the head of its bar. */
+/** The chords of the 「コード」 lane that 「並べる」 puts with the notes: each at the head of its bar. */
 export function progressionLane(chords: readonly Chord[], first: number, map: TempoMap): ChordAt[] {
   return chords.map((c, i) => ({ tick: barAt(map, first + i + 1).head, chord: { root: c.root, quality: c.quality } }));
 }

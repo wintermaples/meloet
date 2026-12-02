@@ -1,4 +1,4 @@
-<!-- The box of 「曲の終わりにフェードアウトをつける…」 (round 12 M5): digits on the bar ruler, ending at the song's end, with the look of
+<!-- The box of 「曲の終わりにフェードアウトをつける…」: digits on the bar ruler, ending at the song's end, with the look of
      the repeat box. 4 at first and chosen; Enter sends one addFadeOut (a number outside 1 to 16 goes to the nearer end and the status line
      says so), Esc or a press outside closes it, ↑ ↓ change it by 1 (10 with Shift). While it is open the status line says what Enter does. -->
 <script lang="ts">

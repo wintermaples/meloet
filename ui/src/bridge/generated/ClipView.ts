@@ -22,7 +22,7 @@ takeOffset: number, noteCount: number,
  */
 audio: AudioClipView | null, 
 /**
- * Round 12 A8 「いいとこ取り」 of a vocal clip, every piece; empty when it has none (and
+ * 「いいとこ取り」 of a vocal clip, every piece; empty when it has none (and
  * always for a clip of notes). While it is not empty the pieces sound, not `take` alone,
  * and 「テイクを消す」 is disabled.
  */

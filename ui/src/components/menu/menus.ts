@@ -30,7 +30,7 @@ import { aiPointUsable, openAiPointBox } from "../aiPoint/aiPoint.svelte";
 export interface ListRow {
   kind: "row";
   label: string;
-  /** The text key of the label, when the row has one: the command palette's id of the row (round 14 F1). */
+  /** The text key of the label, when the row has one: the command palette's id of the row. */
   id?: TextKey;
   /** The intent of the row's key, when it goes the same way as a key (the command palette shows and keeps it). */
   action?: KeyAction;
@@ -78,7 +78,7 @@ export function keyNames(platform: Platform) {
   };
 }
 
-/** Round 14 N7: 「AI の手伝いの記録…」 opens while no dialog is in front. */
+/** 「AI の手伝いの記録…」 opens while no dialog is in front. */
 function aiRecordUsable(state: AppState): boolean {
   const w = state.workspace;
   return (
@@ -152,21 +152,21 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     plain("menu.recentSongs", true, undefined, { sub: recentRows(state, keyActionUsable({ kind: "openSong" }, look), send) }),
     act("menu.save", { kind: "saveSong" }, k.mod(t("key.saveSong"))),
     act("menu.saveAs", { kind: "saveSongAs" }, k.modShift(t("key.saveSong"))),
-    // Round 14 F3: 「雛形から新しい曲 ▸」 goes as 「新しい曲」 (core asks first about what is unsaved); keeping and deleting are no steps.
+    // 「雛形から新しい曲 ▸」 goes as 「新しい曲」 (core asks first about what is unsaved); keeping and deleting are no steps.
     plain("menu.newSongFromTemplate", true, undefined, { sub: newSongRows(state, keyActionUsable({ kind: "newSong" }, look), deps.send) }),
     plain("menu.keepTemplate", true, () => openTemplateBox({ kind: "song" }, state.song.name, belowMenuBar())),
     plain("menu.deleteTemplate", true, undefined, { sub: deleteRows(state, deps.send) }),
     { kind: "separator" },
     // At the play line of the selected vocal track, or a new vocal track if none (spec 3 29-A; Rust decides).
     plain("menu.importAudio", !busy, () => deps.send({ type: "importAudio", track: vocalTarget(state) })),
-    // round 14 X1: new keys tracks from bar 1 (Rust decides, and asks about the file's tempo).
+    // New keys tracks from bar 1 (Rust decides, and asks about the file's tempo).
     plain("menu.importMidi", !busy, () => deps.send({ type: "importMidi" })),
     act("menu.export", { kind: "export" }, k.modShift(t("key.export"))),
-    // round 14 X4: the export dialog with 「範囲」 at 「ほかのソフトへ渡す」, when 「書き出し…」 can open.
+    // The export dialog with 「範囲」 at 「ほかのソフトへ渡す」, when 「書き出し…」 can open.
     plain("menu.handoff", keyActionUsable({ kind: "export" }, look) && state.song.tracks.length > 0, () => deps.send({ type: "openHandoff" })),
-    // round 14 X7: the same dialog at 「箱に詰める」.
+    // The same dialog at 「箱に詰める」.
     plain("menu.pack", keyActionUsable({ kind: "export" }, look) && state.song.tracks.length > 0, () => deps.send({ type: "openPack" })),
-    // round 14 N7: read only; not over another dialog (so the Esc order stays single).
+    // Read only; not over another dialog (so the Esc order stays single).
     plain("menu.aiRecord", aiRecordUsable(state), () => deps.send({ type: "openAiRecord" })),
     act("menu.audioSettings", { kind: "audioSettings" }, k.mod(t("key.audioSettings"))),
     { kind: "separator" },
@@ -191,7 +191,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.splitClip", { kind: "splitClips" }, t("key.split")),
     act("menu.joinClips", { kind: "joinClips" }, k.mod(t("key.join"))),
     { kind: "separator" },
-    // Round 14 F5: macros made from the history. 「履歴から型にする…」 opens the history band with its picker on.
+    // Macros made from the history. 「履歴から型にする…」 opens the history band with its picker on.
     plain("menu.macros", true, undefined, { sub: macroRunRows(state, busy, deps.send) }),
     plain("menu.makeMacro", state.history.total > 0, () => {
       if (!state.workspace.layout.lower.some((l) => l.band === "history")) deps.send({ type: "toggleBand", band: "history" });
@@ -199,11 +199,11 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     }),
     plain("menu.deleteMacro", true, undefined, { sub: macroDeleteRows(state, deps.send) }),
     { kind: "separator" },
-    // Round 14 AI4: no steps; only while the AI link is on. The box opens under the menu bar.
+    // No steps; only while the AI link is on. The box opens under the menu bar.
     plain("menu.pointForAi", aiPointUsable(state), () => openAiPointBox(state, belowMenuBar()), { hint: aiHint }),
     plain("menu.clearAiPoint", aiPointUsable(state) && state.workspace.aiPoint !== null, send({ type: "clearAiPoint" }), { hint: aiHint }),
     { kind: "separator" },
-    // Round 12 M5: opens the box of bars on the ruler at the song's end; not in the arrange's overview, where the ruler is not the song's.
+    // Opens the box of bars on the ruler at the song's end; not in the arrange's overview, where the ruler is not the song's.
     plain("menu.fadeOut", !busy && !state.workspace.layout.arrangeOverview, openFadeBox),
   ];
 
@@ -219,7 +219,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.history", { kind: "toggleBand", band: "history" }, t("key.history"), { checked: bandOpen("history") }),
     act("menu.shelf", { kind: "toggleBand", band: "shelf" }, t("key.shelf"), { checked: bandOpen("shelf") }),
     act("menu.params", { kind: "toggleBand", band: "params" }, t("key.params"), { checked: bandOpen("params") }),
-    // Round 14 F1 (user:2026-11-29): with the band rows, so 「表示」 keeps its two separators (mock R5-Menus).
+    // With the band rows, so 「表示」 keeps its two separators (mock R5-Menus).
     act("menu.palette", { kind: "palette" }, k.modShift(t("key.palette"))),
     { kind: "separator" },
     act("menu.zoomIn", { kind: "zoom", delta: 1 }, k.mod(t("key.zoomIn"))),
@@ -237,17 +237,17 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     plain("menu.theme", true, undefined, {
       sub: THEME_IDS.map((id) => choice(t(`theme.${id}`), id === state.workspace.theme, true, send({ type: "setTheme", theme: id }))),
     }),
-    // Round 12 D4: choosing loads the page again in that language (not while counting in or recording).
+    // Choosing loads the page again in that language (not while counting in or recording).
     plain("menu.language", !busy, undefined, {
       sub: LANGUAGES.map((l) => choice(t(`language.${l}`), l === state.workspace.language, !busy, send({ type: "setLanguage", language: l }))),
     }),
-    // Round 13 V1: settings, not steps; usable while recording. Before E1 and E7, which stays last.
+    // Settings, not steps; usable while recording. Before the note glow and the spectrum, which stays last.
     plain("menu.lyricsLane", true, send({ type: "setLyricsLane", on: !state.workspace.lyricsLane }), { checked: state.workspace.lyricsLane }),
     plain("menu.lyricsBig", true, send({ type: "setLyricsBig", on: !state.workspace.lyricsBig }), { checked: state.workspace.lyricsBig }),
-    // Round 14 E7: a setting, not a step.
+    // A setting, not a step.
     plain("menu.chordsLane", true, send({ type: "setChordsLane", on: !state.workspace.chordsLane }), { checked: state.workspace.chordsLane }),
     plain("menu.noteGlow", true, send({ type: "setNoteGlow", on: !state.workspace.noteGlow }), { checked: state.workspace.noteGlow }),
-    // Round 12 E7: the bars left of 「マスター」 in the top band.
+    // The bars left of 「マスター」 in the top band.
     plain("menu.spectrum", true, send({ type: "setSpectrum", on: !state.workspace.spectrum }), { checked: state.workspace.spectrum }),
   ];
 
@@ -273,7 +273,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
       ),
     }),
     act("menu.typedKeys", { kind: "typedKeys" }, k.mod(t("key.playByKeys")), { checked: state.keyboards.typedKeys }),
-    // E2: the same as 「アルペジオ」 of the input meter, which has no room in small windows.
+    // The same as 「アルペジオ」 of the input meter, which has no room in small windows.
     plain(
       "menu.arp",
       arpToggle(state) !== null,
@@ -320,7 +320,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
         choice(t("inspector.on"), scaleOf.lock, prOpen, send({ type: "setMusicalScale", root: scaleOf.root, mode: scaleOf.mode, lock: true, highlight: scaleOf.highlight })),
         choice(t("inspector.off"), !scaleOf.lock, prOpen, send({ type: "setMusicalScale", root: scaleOf.root, mode: scaleOf.mode, lock: false, highlight: scaleOf.highlight })),
         { kind: "heading", label: t("scale.kind") },
-        // Choosing a scale turns it on (B-65, the same as the ▾ in the tool row).
+        // Choosing a scale turns it on (the same as the ▾ in the tool row).
         ...SCALE_MODES.map((mode) =>
           choice(
             scaleModeName(mode),
@@ -346,24 +346,23 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
     act("menu.mute", { kind: "trackMute" }, k.shift(t("key.mute")), { checked: target?.muted ?? false }),
     act("menu.solo", { kind: "trackSolo" }, k.shift(t("key.solo")), { checked: target?.soloed ?? false }),
     // Record arm is always on the selected track (spec 3). The ● of a vocal track toggles on and off (24-C).
-    // Round 14 R1: once a ● of a keys track was set by hand, this row is the switch of the selected track's.
+    // Once a ● of a keys track was set by hand, this row is the switch of the selected track's.
     plain("menu.arm", target !== null && !busy, () => target && deps.send(armCommand(state.song, target, false)), {
       checked: target !== null && armOn(state.song, target),
     }),
-    // B-97-3: the list of 「ミュートのセット ▾」 at the head of the mixer band, which has no room in small windows.
+    // The list of 「ミュートのセット ▾」 at the head of the mixer band, which has no room in small windows.
     plain("menu.muteSets", true, undefined, { sub: listEntries(muteSetEntries(state, deps.send, null)) }),
-    // Round 14 M10: the list of 「残したミックス ▾」, likewise.
+    // The list of 「残したミックス ▾」, likewise.
     plain("menu.mixSnapshots", true, undefined, { sub: listEntries(mixSnapshotEntries(state, deps.send, null)) }),
     { kind: "separator" },
     act("menu.nextTake", { kind: "stepTake", delta: 1 }, t("key.take"), { usable: canStepTake }),
     act("menu.prevTake", { kind: "stepTake", delta: -1 }, k.shift(t("key.take")), { usable: canStepTake }),
-    // Not while the clip has 「いいとこ取り」 (round 12, A8): its pieces name the takes.
+    // Not while the clip has 「いいとこ取り」: its pieces name the takes.
     plain("menu.deleteTake", canStepTake && clip.comp.length === 0, () => clip && deps.send({ type: "deleteTake", clip: clip.id })),
     plain("menu.deleteOtherTakes", canStepTake && clip.comp.length === 0, () => clip && deps.send({ type: "deleteOtherTakes", clip: clip.id })),
     { kind: "separator" },
     plain("menu.addKeysTrack", !busy, () => deps.send(openShelf({ kind: "newTrack" }))),
     plain("menu.addVocalTrack", !busy, () => deps.send({ type: "addVocalTrack" })),
-    // Round 14 F3
     plain("menu.addTrackFromTemplate", !busy, undefined, { sub: addTrackRows(state, busy, deps.send) }),
     ...listEntries([edits.rename, edits.color, edits.up, edits.down, { kind: "separator" }, edits.remove]),
   ];
@@ -385,7 +384,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
   }));
 }
 
-/** Round 14 F2: the keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, operations.ts). */
+/** The keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, operations.ts). */
 function withSetKeys(entries: ListEntry[], set: Map<string, string>, platform: Platform, parent: string | null): ListEntry[] {
   return entries.map((e, i) => {
     if (e.kind !== "row") return e;

@@ -1,4 +1,4 @@
-//! Round 14 N7: the AI help record (「AI の手伝いの記録」, spec 3 round 14 N7;
+//! The AI help record (「AI の手伝いの記録」, spec 3;
 //! docs/architecture.md 27-40). The song keeps who made what: every note, and the clips,
 //! lyric lines, automation lanes, effects and single values of the mixer, the sounds and the
 //! tempo. A change that comes through the AI link is marked as its; a change by the person at

@@ -1,4 +1,4 @@
-//! R3, 「メトロノーム ▾」: the click's volume, sound and when it sounds. A meloet setting, not
+//! 「メトロノーム ▾」: the click's volume, sound and when it sounds. A meloet setting, not
 //! part of the song.
 
 use meloet_protocol::{ClickSound, ClickWhen};

@@ -1,4 +1,4 @@
-// The key list dialog and the link to the user guide (round 12 G1).
+// The key list dialog and the link to the user guide.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
@@ -79,7 +79,7 @@ describe("the table (keyList.ts)", () => {
     expect(find("次のマーカーへ ／ 前のマーカーへ", mac)[0]!.keys).toBe("Option → ／ Option ←");
     expect(find("再生 ／ 止める")[0]).toMatchObject({ group: "play", keys: "Space" });
     expect(find("クオンタイズをかけなおす")[0]).toMatchObject({ group: "pianoRoll", keys: "Q" });
-    // Round 14 F2: one row each, so that each key can be set.
+    // One row each, so that each key can be set.
     expect(find("次のテイク")[0]!.keys).toBe("T");
     expect(find("前のテイク")[0]!.keys).toBe("Shift T");
     expect(find("横に拡大")[0]!.keys).toBe("Ctrl +");
@@ -89,13 +89,13 @@ describe("the table (keyList.ts)", () => {
     expect(find("コピー").map((r) => r.group)).toEqual(["arrange", "pianoRoll"]);
   });
 
-  it("the keys of round 12 wave 2 are listed (Shift R, Mod K, Mod R)", () => {
+  it("the keys to keep what was just played, to play with the PC keyboard and to repeat clips are listed (Shift R, Mod K, Mod R)", () => {
     expect(find("さっきのを残す")[0]).toMatchObject({ group: "play", keys: "Shift R" });
     expect(find("キーで弾く")[0]).toMatchObject({ group: "play", keys: "Ctrl K" });
     expect(find("クリップをくり返す")[0]).toMatchObject({ group: "arrange", keys: "Ctrl R" });
   });
 
-  it("UI-SHELL-008: the metronome window's keys and Enter of 「書き出しました」 are listed (spec 4)", () => {
+  it("the metronome window's keys and Enter of 「書き出しました」 are listed (spec 4)", () => {
     expect(find("メトロノーム：音量を動かす ／ テンポを手拍子で")[0]).toMatchObject({ group: "play", keys: "← → ／ Space Enter" });
     expect(find("「書き出しました」を閉じる")[0]).toMatchObject({ group: "file", keys: "Esc ／ Enter" });
     expect(keyListGroups(linux, "手拍子").flatMap((g) => g.rows.map((r) => r.label))).toEqual(["メトロノーム：音量を動かす ／ テンポを手拍子で"]);

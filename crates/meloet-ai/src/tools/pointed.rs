@@ -1,4 +1,4 @@
-//! 「AI に見せる」 (round 14 AI4; docs/architecture.md 27-39): what the person pointed at in
+//! 「AI に見せる」 (docs/architecture.md 27-39): what the person pointed at in
 //! meloet, for "this part" in what they write to the AI.
 
 use meloet_core::ai::{AiAnswer, AiAsk, AiSong};

@@ -1,4 +1,4 @@
-//! What a written mp3 is (round 12 F2; spec of round 12, F2 「受け入れ条件」): read back with
+//! What a written mp3 is (the spec's 「受け入れ条件」): read back with
 //! symphonia, as meloet reads audio files, it is (1) as long as what was given, (2) at
 //! 192 kbps 20 dB or more closer to a 1 kHz tone than the tone is loud, and no farther from
 //! pink noise than the owner accepts, and (3) whole from its first frame to its last whatever
@@ -293,7 +293,7 @@ fn gate_one_a_song_exported_as_mp3_is_as_long_as_it_plays_at_44100_and_48000() {
     }
 }
 
-/// The residual of pink noise at 192 kbps the owner accepts (user:2026-11-24): it comes back
+/// The residual of pink noise at 192 kbps the owner accepts (user): it comes back
 /// 14.4 dB (44100 Hz) and 13.4 dB (48000 Hz) below, not the 20 dB of a tone; LAME 3.101 is
 /// about the same on it. The numbers are printed; the test fails only when they get worse.
 const PINK_ACCEPTED_DB: f64 = -13.0;

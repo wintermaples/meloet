@@ -1,4 +1,4 @@
-// The fake's part of round 14 X1, MIDI files brought in. The fake reads no file: 「MIDI を読みこむ…」 puts up the question of a
+// The fake's part of MIDI files brought in. The fake reads no file: 「MIDI を読みこむ…」 puts up the question of a
 // sample file, and its answer only says on the status line what Rust would have brought in (no tracks are made here).
 import type { FakeState } from "./fake";
 import type { Change, Command, FileDropView, MidiAskView } from "./types";

@@ -1,6 +1,6 @@
-//! The master's sound for an analysis thread (round 12: the spectrum of E7, the loudness of
-//! M3), taken after the master's inserts and before the test tone, the latency click and the
-//! metronome. Only for listening: nothing here changes what comes out.
+//! The master's sound for an analysis thread (the spectrum, the loudness of the finishing
+//! meters), taken after the master's inserts and before the test tone, the latency click and
+//! the metronome. Only for listening: nothing here changes what comes out.
 //!
 //! The ring is made with the engine; the audio thread writes into it only while the reader has
 //! been taken ([`crate::EngineHandle::take_analysis`]) and not dropped, so an engine nobody
@@ -31,10 +31,8 @@ struct Shared {
     playing: AtomicBool,
     /// Times the song started to be heard playing.
     plays: AtomicU32,
-    // round 14 M11
     /// The number of what the compare ring carries now ([`CompareWriter::set_serial`]).
     compare_serial: AtomicU32,
-    // round 14 M5
     /// The number of the slot the watch ring carries now ([`WatchWriter::set_serial`]).
     watch_serial: AtomicU32,
 }
@@ -42,7 +40,7 @@ struct Shared {
 /// The audio thread's end.
 pub(crate) struct AnalysisTap {
     ring: Producer<[f32; 2]>,
-    /// Round 13 P3: the reference as it is heard, while its toggle is on.
+    /// The reference as it is heard, while its toggle is on.
     reference: Producer<[f32; 2]>,
     shared: Arc<Shared>,
     playing: bool,
@@ -58,7 +56,7 @@ pub struct AnalysisReader {
     shared: Arc<Shared>,
 }
 
-/// Round 14 M11: the audio thread's end of the compare ring. The insert slot being compared
+/// The audio thread's end of the compare ring. The insert slot being compared
 /// writes what goes into it and what comes out of it, frame by frame: left in, right in,
 /// left out, right out. Written only while the reader is taken; a piece that does not fit is
 /// dropped whole (a loudness measured over seconds does not miss it).
@@ -67,7 +65,7 @@ pub(crate) struct CompareWriter {
     shared: Arc<Shared>,
 }
 
-/// Round 14 M5: the audio thread's end of the watch ring. The one insert slot of the engine
+/// The audio thread's end of the watch ring. The one insert slot of the engine
 /// that is watched (the built-in EQ whose drawn view is open) writes what comes out of it, left
 /// and right. Written only while the reader is taken; a piece that does not fit is dropped
 /// whole (the spectrum it is for only misses a moment).
@@ -185,7 +183,7 @@ impl AnalysisTap {
         }
     }
 
-    /// On the audio thread, once a piece while the reference's toggle is on (round 13 P3):
+    /// On the audio thread, once a piece while the reference's toggle is on:
     /// the reference as it is heard. A piece that does not fit is dropped; the bars of the
     /// reference only fall a little later.
     pub fn write_reference(&mut self, left: &[f32], right: &[f32]) {
@@ -235,7 +233,7 @@ impl AnalysisReader {
         frames
     }
 
-    /// As [`AnalysisReader::read`], for the reference's ring (round 13 P3).
+    /// As [`AnalysisReader::read`], for the reference's ring.
     pub fn read_reference(&mut self, mut take: impl FnMut(&[[f32; 2]])) -> usize {
         let Ok(chunk) = self.reference.read_chunk(self.reference.slots()) else {
             return 0;
@@ -251,7 +249,6 @@ impl AnalysisReader {
         frames
     }
 
-    // round 14 M11
     /// The number of what the compare ring carries ([`CompareWriter::set_serial`]). Read
     /// before [`AnalysisReader::read_compare`]: what the ring holds when it changes is of what
     /// was compared before, or of the same thing before it changed.
@@ -260,7 +257,7 @@ impl AnalysisReader {
     }
 
     /// As [`AnalysisReader::read`], for the compare ring: left in, right in, left out, right
-    /// out of the insert slot being compared (round 14 M11).
+    /// out of the insert slot being compared.
     pub fn read_compare(&mut self, mut take: impl FnMut(&[[f32; 4]])) -> usize {
         let Ok(chunk) = self.compare.read_chunk(self.compare.slots()) else {
             return 0;
@@ -276,7 +273,6 @@ impl AnalysisReader {
         frames
     }
 
-    // round 14 M5
     /// The number of the slot the watch ring carries ([`WatchWriter::set_serial`]); 0: none is
     /// watched. Read before [`AnalysisReader::read_watch`], as `compare_serial`.
     pub fn watch_serial(&self) -> u32 {

@@ -1,5 +1,5 @@
 <!-- The right side of the undo history band's heading row, after the name (mock F-History): the step count, the current step, and the undo and redo buttons.
-     Round 14 F5: 「型にする」 turns the row into the picker's (how many rows are picked, the name field, 「残す」 and 「やめる」); Enter in the field keeps, Esc ends. -->
+     「型にする」 turns the row into the picker's (how many rows are picked, the name field, 「残す」 and 「やめる」); Enter in the field keeps, Esc ends. -->
 <script lang="ts">
   import { MACRO_NAME_MAX } from "../../bridge";
   import { platformOf } from "../../keys/keys";

@@ -1,4 +1,4 @@
-// 「パターン ▾」 of the piano roll (round 12, P4): the rows under their headings, where 「置く」 puts the chosen one, and the
+// 「パターン ▾」 of the piano roll: the rows under their headings, where 「置く」 puts the chosen one, and the
 // intents of ▶ and 「置く」. Pure functions that do not know the DOM.
 
 import { PATTERN_GROUPS, type ClipView, type Command, type PatternGroup, type PatternSampleView, type PatternView } from "../../bridge";

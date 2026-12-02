@@ -1,4 +1,4 @@
-//! The volume line of a vocal clip (round 14, R5; docs/architecture.md 27-16): the intents
+//! The volume line of a vocal clip (docs/architecture.md 27-16): the intents
 //! that put, move and take away its points, and the steps 「大きさをそろえる」 makes once
 //! the words are measured (`state/level.rs`).
 

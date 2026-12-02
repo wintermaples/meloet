@@ -21,7 +21,7 @@ import { srcAt, type Marker } from "./warp";
  */
 export interface WaveTiming extends FollowClip {
   source: TempoMap | null;
-  /** Round 14 E3: the warp markers of the take (`AudioClipView.warp`); left out or empty for audio that is not warped. */
+  /** The warp markers of the take (`AudioClipView.warp`); left out or empty for audio that is not warped. */
   warp?: readonly Marker[];
 }
 
@@ -84,7 +84,7 @@ export interface WavePart {
 }
 
 /**
- * What the wave of a clip is made of: the shown take all along, or with 「いいとこ取り」 (round 12, A8) each piece from
+ * What the wave of a clip is made of: the shown take all along, or with 「いいとこ取り」 each piece from
  * its own take, so the clip shows what it plays. A piece whose take's file is not found has no wave.
  */
 export function waveParts(clip: ClipView, drag: AudioDragValue | null = null): WavePart[] {

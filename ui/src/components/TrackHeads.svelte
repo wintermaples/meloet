@@ -1,5 +1,5 @@
 <!-- The column of track heads (mock R7-Arrange6, R6-Tracks, F7-VocalTrack) and, at the bottom, 「＋ 鍵盤のトラック」 「＋ 歌のトラック」. Placed inside the arrange head box (the trackMeters slot).
-     A press selects the track (B-70). Pressing the name twice, F2, or 「名前を変える」 in the context menu turns the name into an input box in place (spec 2).
+     A press selects the track. Pressing the name twice, F2, or 「名前を変える」 in the context menu turns the name into an input box in place (spec 2).
      Dragging a head up or down reorders (spec 2 "Track reorder mark"): only the screen moves first, and one MoveTrack is sent on release.
      If it moved less than space.1, it was a plain press (select). Esc cancels first in the key order (cancelDrag in pianoroll/view.svelte.ts).
      Pressing the instrument name chooses that instrument (params panel; 19-A). Replacing is 「音源を入れかえる…」 in the context menu and the button in the panel.
@@ -8,7 +8,7 @@
      While the ● is on, the level bars show the incoming sound (mics in the meters).
      「帯」 to the left of M on the first line (spec 2 "「帯」 button in the head", spec 3 (94-9, 36-B), mock F8-FirstLane): a press opens the list to add a band.
      While open, it is accent. The name area gets that much (24) narrower, and a name that does not fit ends in 「…」.
-     Round 13 P1: a folder's row (▾ / ▸ and its name) is right above its first track; its tracks' heads have a gray.2 edge on the left. Folded,
+     A folder's row (▾ / ▸ and its name) is right above its first track; its tracks' heads have a gray.2 edge on the left. Folded,
      its tracks have no heads. Shift + a press on a head chooses it too (or takes it out of what is chosen): 「フォルダにまとめる」 takes the
      chosen tracks. A head dragged onto a folder's row or between its tracks goes into it; above its row or below its last track, out of it. -->
 <script lang="ts">
@@ -52,7 +52,7 @@
   const shelf = $derived(current.state!.shelf);
   const transport = $derived(current.state!.transport);
   const busy = $derived(transport.state === "recording" || transport.state === "countIn");
-  /** Round 13 P1: the tracks that have heads (not those of a folded folder) and the folders' rows. */
+  /** The tracks that have heads (not those of a folded folder) and the folders' rows. */
   const folderLay = $derived(folderLayout(song.tracks, song.folders));
   const rowTracks = $derived(folderLay.shown);
 
@@ -132,13 +132,13 @@
    */
   let { reordering = $bindable(false), near = null }: { reordering?: boolean; near?: { from: number; to: number } | null } = $props();
   const trackH = $derived(metrics.px("size.track"));
-  /** The master standing in as the owner of its lane (round 12 M5); null while it has none. */
+  /** The master standing in as the owner of its lane; null while it has none. */
   const master = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
   /** Track rows and the automation bands under them (the same order as the time side; automation/autoGeom.ts). */
-  /** The band 「いいとこ取り」 that is open (round 12, A8), as on the time side. */
+  /** The band 「いいとこ取り」 that is open, as on the time side. */
   const comp = $derived(openCompOf(current.state!));
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);
-  /** Round 14 M12: the clash map, as on the time side. */
+  /** The clash map, as on the time side. */
   const clash = $derived(current.state!.clash);
   const clashStrip = $derived(clash ? { track: clash.track, height: metrics.px("size.row") } : null);
   const rows = $derived(
@@ -245,14 +245,14 @@
     if (drag) return;
     const select = song.playTarget !== track.id && !busy;
     if (select) send({ type: "selectTrack", track: track.id, fromArm: false });
-    // Selecting a keys track gives it the ● only while none was set by hand (round 14 R1).
+    // Selecting a keys track gives it the ● only while none was set by hand.
     const armed = track.kind.kind === "keys" ? armOn(track) || (select && !armsByHand(song)) : select;
     if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
     const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
     openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
   }
 
-  // ---- Folders (round 13 P1) ----
+  // ---- Folders ----
 
   let folderField = $state<HTMLInputElement>();
   let renamingFolder = $state<number | null>(null);
@@ -315,7 +315,7 @@
   }
 
   /**
-   * The ● of a keyboard track is where playing sounds (SongView.keysTarget) until one is set by hand (round 14 R1: Shift and a press, or
+   * The ● of a keyboard track is where playing sounds (SongView.keysTarget) until one is set by hand (Shift and a press, or
    * 「ほかのトラックといっしょに録る」); the ● of a vocal track is the one set on it.
    */
   const armOn = (track: TrackView) => armLit(song, track);
@@ -323,7 +323,7 @@
     send(armCommand(song, track, also));
   }
 
-  /** The list of 「受ける鍵盤」 (round 14 R1), right under the button, as the input list of a vocal track. */
+  /** The list of 「受ける鍵盤」, right under the button, as the input list of a vocal track. */
   function openKeysFrom(e: MouseEvent, track: TrackView): void {
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -432,7 +432,7 @@
             data-test="track-lanes"
             onclick={(e) => !busy && openLaneAdd(e.currentTarget, track, busy, true)}>{t("arrange.laneShort")}</button
           >
-          <!-- Round 14 M7: lit while frozen; an outline while the baked sound stands in by itself. -->
+          <!-- Lit while frozen; an outline while the baked sound stands in by itself. -->
           {#if freezeButton(track, busy)}
             {@const freeze = freezeButton(track, busy)!}
             <button
@@ -629,7 +629,7 @@
     border-bottom: var(--line-hair) solid var(--color-line-thin);
     background: var(--color-gray-3);
   }
-  /* The selected track (B-70): the same background as the selected row of a list. */
+  /* The selected track: the same background as the selected row of a list. */
   .track-head.selected {
     background: var(--color-gray-4);
   }
@@ -640,7 +640,7 @@
     outline-offset: calc(-1 * var(--line-hair));
   }
   /* Where it goes: a horizontal accent line.mark, over the border between heads. */
-  /* The master's row with its lane folded (round 12 M5): the height of a 「＋ 帯を足す ▾」 row, the same as on the time side. */
+  /* The master's row with its lane folded: the height of a 「＋ 帯を足す ▾」 row, the same as on the time side. */
   .master-folded {
     height: var(--size-row);
     display: flex;
@@ -656,7 +656,7 @@
     gap: var(--space-1);
     min-width: 0;
   }
-  /* Round 13 P1: a folder's row, as the master's folded row; and the left edge of the heads of its tracks. */
+  /* A folder's row, as the master's folded row; and the left edge of the heads of its tracks. */
   .folder-head {
     height: var(--size-row);
     display: flex;
@@ -795,7 +795,7 @@
     background: var(--color-gray-1);
     color: var(--color-rec);
   }
-  /* ❄ while the baked sound stands in by itself (round 14 M7): not on, so the accent is on the border and the mark only. */
+  /* ❄ while the baked sound stands in by itself: not on, so the accent is on the border and the mark only. */
   .tog.freeze.stand-in {
     border-color: var(--color-accent-ink);
     color: var(--color-accent-ink);
@@ -812,7 +812,7 @@
   .instrument.no-input {
     color: var(--color-gray-8);
   }
-  /* The keyboard a keys track takes (round 14 R1): after the sound's name, cut before the name is; gray.8 while it is not plugged in. */
+  /* The keyboard a keys track takes: after the sound's name, cut before the name is; gray.8 while it is not plugged in. */
   .keys-from {
     flex: 0 1 auto;
     min-width: 0;

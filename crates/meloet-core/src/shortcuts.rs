@@ -1,4 +1,4 @@
-//! Round 14 F2: the keys the person set for operations, kept in `settings.json` (and so in the
+//! The keys the person set for operations, kept in `settings.json` (and so in the
 //! settings file) as `"shortcuts": {"<id>": "<key>", …}`.
 //!
 //! Ids and keys are the screen's text (`meloet_protocol::Shortcut`); this keeps one key to

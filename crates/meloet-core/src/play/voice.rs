@@ -1,4 +1,4 @@
-//! 「音程を直す」 (round 13, V5): the voice of the vocal clip the piano roll shows, and the
+//! 「音程を直す」: the voice of the vocal clip the piano roll shows, and the
 //! intent that moves its blobs. What a fix is: `meloet_model::audio::fix`; what is found in
 //! the audio: `crate::voice`; how it sounds: `made::plan_take`.
 
@@ -15,7 +15,7 @@ use crate::state::Effect;
 use crate::voice::{Voice, VoiceAsk, VoiceDone, VoiceKey};
 
 /// How many voices are kept: going back and forth between a few clips asks for nothing,
-/// and the shown clip's voice stays beside those of the lead's clips under it (round 14 R4).
+/// and the shown clip's voice stays beside those of the lead's clips under it.
 const KEPT: usize = 4 + super::voice_time::LEAD_CLIPS_MOST;
 
 /// The voices found so far and the one being looked for.
@@ -26,7 +26,7 @@ pub(super) struct VoiceBook {
     pub(super) asked: Option<VoiceKey>,
     /// The audio of this one could not be read; not asked again until the files change.
     failed: Option<VoiceKey>,
-    /// 「主旋律」 (round 14 R4, `Command::SetVoiceLead`). Not part of the song.
+    /// 「主旋律」 (`Command::SetVoiceLead`). Not part of the song.
     pub(super) lead: Option<TrackId>,
 }
 
@@ -44,7 +44,7 @@ impl VoiceBook {
         self.failed = None;
     }
 
-    /// The voice of `key` is the newest kept (round 14 AI1): the AI link is about to use it.
+    /// The voice of `key` is the newest kept: the AI link is about to use it.
     pub(super) fn touch(&mut self, key: &VoiceKey) {
         if let Some(at) = self.ready.iter().position(|(k, _)| k == key) {
             let kept = self.ready.remove(at);

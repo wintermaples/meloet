@@ -1,4 +1,4 @@
-// The map the warp markers of an audio clip make, and a dragged marker (round 14 E3; docs/architecture.md 27-6).
+// The map the warp markers of an audio clip make, and a dragged marker (docs/architecture.md 27-6).
 // Same arithmetic and same answers as `WarpMap` and `warp_moved` in crates/meloet-model/src/audio/warp.rs (matches
 // ui/tests/fixtures/warp-table.json; ui/tests/r14.e3.test.ts). Numbers only: knows neither clips nor the DOM.
 //

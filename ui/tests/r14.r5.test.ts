@@ -1,4 +1,4 @@
-// Round 14 R5, the volume line inside a vocal clip and 「大きさをそろえる」 (docs/architecture.md 27-16): the screen's line against
+// The volume line inside a vocal clip and 「大きさをそろえる」 (docs/architecture.md 27-16): the screen's line against
 // Rust's table, where it is drawn and held, the fake, the group 「音量の線」 of the panel, and the gestures in the arrange.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

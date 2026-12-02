@@ -1,4 +1,4 @@
-//! Folders (spec 3, round 13 P1): tracks put together under a folder row in the arrange, and
+//! Folders (spec 3): tracks put together under a folder row in the arrange, and
 //! a bus strip in the mixer that their sound goes through on its way to the master.
 //!
 //! The song keeps one order of tracks. A folder names its tracks in that order, and they sit
@@ -30,7 +30,7 @@ pub struct Folder {
     pub channel: Channel,
     /// Its tracks do not play, and the bus is silent. Saved with the song.
     pub muted: bool,
-    /// The folder whose bus this bus goes to (round 14 M1); `None`: the master. Never itself,
+    /// The folder whose bus this bus goes to; `None`: the master. Never itself,
     /// and never round in a loop ([`crate::mixer::set_folder_output`]).
     pub output: Option<FolderId>,
 }

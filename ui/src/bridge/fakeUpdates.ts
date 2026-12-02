@@ -1,4 +1,4 @@
-// The fake's side of 「新しい版をたしかめる」 (round 12, D1). The fake never looks on the net: scenes put a found
+// The fake's side of 「新しい版をたしかめる」. The fake never looks on the net: scenes put a found
 // version in `updates.newVersion` and the status line's `newVersion`.
 
 import type { FakeState } from "./fake";

@@ -1,4 +1,4 @@
-// Folders in the arrange (spec 3, round 13 P1). Pure functions that do not know the DOM.
+// Folders in the arrange (spec 3). Pure functions that do not know the DOM.
 // A folder's row (size.row) is right above its first track; folded (▸), its tracks have no rows and the row shows their clips thin.
 // x is as in arrangeGeom: "px from the song start − horizontal scroll"; y is px from the top of the track rows.
 

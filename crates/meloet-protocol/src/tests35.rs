@@ -1,4 +1,4 @@
-//! The shapes protocol 35 added (the owner, 2026-11-24): 「このテイク以外を消す」 in the
+//! The shapes protocol 35 added (the owner's request): 「このテイク以外を消す」 in the
 //! right-click menu of a clip, and its step name.
 
 use serde_json::{Value, json};

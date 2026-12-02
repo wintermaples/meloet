@@ -3,8 +3,8 @@
      While playing, the lines and the tip of the recording clip move on every frame of the WebGL side (everyGlFrame).
      A clip drag (mock R3-Arrange) leaves the original place on the big face with a gray.7 border and draws the moving clips in a small slot (recordingClip;
      there is no drag while recording, so it is never used at the same time as the tip of a recording clip). A plain move only moves the box with transform.
-     Any number of selected clips move together. The context menu is B-60.
-     The repeat handle (round 12 A1) draws the frames of the copies in the same small slot; 「くり返す…」 opens a box of digits at the end of the clips. -->
+     Any number of selected clips move together.
+     The repeat handle draws the frames of the copies in the same small slot; 「くり返す…」 opens a box of digits at the end of the clips. -->
 <script lang="ts">
   import { onDestroy, onMount, tick as nextTick, untrack, type Snippet } from "svelte";
   import {
@@ -104,9 +104,9 @@
   /** All selected clips (spec 2 "Selected clip": accent border and top edge). */
   const selectedSet = $derived(new Set(current.state!.arrange.selectedClips));
   const layout = $derived(current.state!.workspace.layout);
-  /** Round 14 K1: the section lane is there while the song has a section. */
+  /** The section lane is there while the song has a section. */
   const sectionsLane = $derived(timeline.sections.boxes.length > 0);
-  /** Whether keys go to the arrange (B-72; always the arrange when the piano roll is not open). */
+  /** Whether keys go to the arrange (always the arrange when the piano roll is not open). */
   const keysHere = $derived(prView.focus === "arrange" || !layout.lower.some((l) => l.band === "pianoRoll"));
   const height = $derived(metrics.scaled(shownRows(layout).arrange));
 
@@ -149,16 +149,16 @@
   const gridBeats = $derived(G.beatsShown(barPx, perBar, ticksPerBeat({ num: timeline.meterNum, den: timeline.meterDen }), metrics.px("mock.arrange.bar") / 2));
   const viewWidth = $derived(layout.arrangeOverview ? overviewWidth : timeWidth);
   const view: G.View = $derived({ pxPerTick, scrollX: scrollTick * pxPerTick, width: viewWidth });
-  /** The band 「いいとこ取り」 that is open (round 12, A8; comp/), under its track's row. */
+  /** The band 「いいとこ取り」 that is open (comp/), under its track's row. */
   const comp = $derived(openCompOf(current.state!));
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);
   /** Track rows and the automation bands under them (the same order as the head side; automation/autoGeom.ts). */
-  /** The master standing in as the owner of its lane (round 12 M5): the row 「マスター」 at the foot. Null while it has none. */
+  /** The master standing in as the owner of its lane: the row 「マスター」 at the foot. Null while it has none. */
   const masterLanes = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
-  /** Round 13 P1: the tracks that have rows (not those of a folded folder) and the folders' rows. */
+  /** The tracks that have rows (not those of a folded folder) and the folders' rows. */
   const folderLay = $derived(folderLayout(song.tracks, song.folders));
   const rowTracks = $derived(folderLay.shown);
-  /** Round 14 M12: the clash map, a strip of size.row right under its track's row. */
+  /** The clash map, a strip of size.row right under its track's row. */
   const clash = $derived(current.state!.clash);
   const clashStrip = $derived(clash ? { track: clash.track, height: metrics.px("size.row") } : null);
   const rows = $derived(
@@ -269,13 +269,13 @@
     }
     G.paintClip(rects, v, dims, box, G.clipColorsFor(colors, track.muted), [], { range: null });
     handleRects(handles, v, dims, box, W.waveClipOf(clip, drag)!, handleSize);
-    // Round 14 E3: the onsets of the clip of the panel while 「ワープ」 is on.
+    // The onsets of the clip of the panel while 「ワープ」 is on.
     const warp = warpOf(clip);
     if (warp) {
       const markers = drag?.clip === clip.id && drag.warp ? drag.warp : clip.audio!.warp;
       markRects(handles, waveArea(dims, box), clipOnsetMarks(map, v, clip, warp.onsets, markers, warpUi.grid), dims.hair);
     }
-    // Round 14 R5: the volume line of a chosen clip that has points.
+    // The volume line of a chosen clip that has points.
     if (selectedSet.has(clip.id)) levelRects(handles, v, dims, box, clip, drag, handleSize);
     return true;
   }
@@ -344,7 +344,7 @@
   /**
    * Vocal tracks being recorded (spec 3 (24-C): every clip being recorded is rec colored; mock F7-VocalRec, F7-TwoRec).
    * The waveform is in protocol 24, so for now it is a rec clip without content. Like keyboards, finished bars go on the big face and the growing tip (up to 2 bars) on recordingClip.
-   * The keys tracks recorded beside the keys target (round 14 R1) are drawn the same way, with no waveform.
+   * The keys tracks recorded beside the keys target are drawn the same way, with no waveform.
    */
   const recKeys = $derived(transport.state === "recording" ? transport.recordingKeys : []);
   const recVocals = $derived(transport.state === "recording" ? [...transport.recordingVocals, ...alsoKeysClips(recKeys)] : []);
@@ -1323,7 +1323,7 @@
     if (headsView) headsView.scrollTop = y;
   });
   const rowsScroll = (y: number) => (scrollY = Math.max(0, Math.min(y, maxScrollY)));
-  // The command palette's jump (round 14 F1): the least scroll that shows the whole row. A track in a folded folder has no row.
+  // The command palette's jump: the least scroll that shows the whole row. A track in a folded folder has no row.
   $effect(() => {
     const id = reveal.track;
     if (id === null) return;
@@ -1419,7 +1419,7 @@
       if (rev === before && !drag) preview = null;
     });
   }
-  /** Snap to the lines visible on the ruler (B-61): beats if beat lines are visible, usually bars, numbered bars when thinned. */
+  /** Snap to the lines visible on the ruler: beats if beat lines are visible, usually bars, numbered bars when thinned. */
   function rulerLine(at: number): number {
     if (gridBeats) return snapToStep(map, at, 0);
     const every = barLabelEvery;
@@ -1448,7 +1448,7 @@
     const r = lanesBox!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
-  /** The repeat handle (round 12 A1): space.3 wide at the right end of the name strip; none on a clip too narrow for the take tag. */
+  /** The repeat handle: space.3 wide at the right end of the name strip; none on a clip too narrow for the take tag. */
   const repeatGrip = $derived({ width: metrics.px("space.3"), minClip: tagMin });
   /** The fade handles of an audio clip come before the repeat handle (AudioClipHandles takes their press first). */
   function onFadeHandle(hit: CD.ClipHit, p: { x: number; y: number }): boolean {
@@ -1478,7 +1478,7 @@
   /** The ends of a drag over the band 「いいとこ取り」 (and a lyric line, a chord or a key change moved) go to the grid lines in view: beats when they are drawn, else bars. */
   const compSnap = (tick: number) => (gridBeats ? nearestBeatTick(map, tick) : nearestBarTick(map, tick));
 
-  /** Press in an empty place and move to select by a box (B-71). x0, y0 are the pressed place; add is Shift. */
+  /** Press in an empty place and move to select by a box. x0, y0 are the pressed place; add is Shift. */
   let boxSel = $state<{ x0: number; y0: number; x: number; y: number; moved: boolean; add: boolean } | null>(null);
   const boxFrame = $derived(
     boxSel?.moved
@@ -1604,7 +1604,7 @@
     return null;
   });
 
-  // ---- The box of 「くり返す…」 (round 12 A1): at the end of the block, on the name strip of the clip it sits on ----
+  // ---- The box of 「くり返す…」: at the end of the block, on the name strip of the clip it sits on ----
 
   let repeatW = $state(0);
   const repeating = $derived.by(() => {
@@ -1669,7 +1669,7 @@
     e.stopPropagation();
   }
 
-  // ---- Context menu (B-60). Right-clicking something not selected selects only it, then opens ----
+  // ---- Context menu. Right-clicking something not selected selects only it, then opens ----
 
   const platform = platformOf(navigator);
   const modKey = (letter: string) => `${platform === "mac" ? t("key.cmd") : t("key.ctrl")} ${letter}`;
@@ -1691,7 +1691,7 @@
       if (!pianoRollOpen) send({ type: "toggleBand", band: "pianoRoll" });
     };
     const cutAt = splitTick(clip, rulerLine(at));
-    // A clip with 「いいとこ取り」 (round 12, A8) keeps its takes, and is neither turned round nor measured: it plays parts of several takes.
+    // A clip with 「いいとこ取り」 keeps its takes, and is neither turned round nor measured: it plays parts of several takes.
     const comped = clip.comp.length > 0;
     const whileComp = comped ? t("comp.notWhileComp") : undefined;
     // With the take rows of an audio clip: the band opens under the track; pressing it for the clip whose band is open closes it.
@@ -1703,7 +1703,7 @@
             checked: compBand.clip === clip.id,
             hint: compable(clip) ? undefined : t("comp.needsTakes"),
           },
-          // Round 14 N1: the take table of the clip; pressing it for the clip whose table is open closes it.
+          // The take table of the clip; pressing it for the clip whose table is open closes it.
           {
             ...menuRow("takeTable.open", compable(clip), () => send(tableOpen ? { type: "closeTakeTable" } : { type: "openTakeTable", clip: clip.id })),
             checked: tableOpen,
@@ -1719,7 +1719,7 @@
           { ...menuRow("menu.normalize", change && !comped, () => send({ type: "normalizeClips", clips: chosen() })), hint: whileComp },
         ]
       : [];
-    // Round 14 E4: what the clip sounds becomes a sound of a new keys track; above the rows that stay at the bottom.
+    // What the clip sounds becomes a sound of a new keys track; above the rows that stay at the bottom.
     const samplerRows: MenuEntry[] = clip.audio
       ? [
           { kind: "separator" },
@@ -1730,11 +1730,11 @@
           },
         ]
       : [];
-    // At the bottom of a keys clip's menu (round 12, A7); Rust takes the keys clips among the chosen, of one track.
+    // At the bottom of a keys clip's menu; Rust takes the keys clips among the chosen, of one track.
     const keysRows: MenuEntry[] = keys
       ? [{ kind: "separator" }, menuRow("menu.bounceClips", change && bounceable(song.tracks, ids), () => send({ type: "bounceToAudio", clips: chosen() }))]
       : [];
-    // Round 14 E1: of the pressed clip, keys or audio; one step once the audio is heard.
+    // Of the pressed clip, keys or audio; one step once the audio is heard.
     const grooveRows: MenuEntry[] = [{ kind: "separator" }, menuRow("menu.extractGroove", change, () => send({ type: "extractGroove", clip: clip.id }))];
     return [
       ...(keys ? ([menuRow("menu.openInPianoRoll", true, open, t("key.pianoRoll")), { kind: "separator" }] satisfies MenuEntry[]) : []),
@@ -1748,7 +1748,7 @@
       menuRow("menu.splitHere", change && cutAt !== null, () => cutAt !== null && send({ type: "splitClipAt", clip: clip.id, tick: cutAt })),
       menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join"))),
       menuRow("menu.renameClip", change, () => startClipRename(clip.id), t("key.renameTrack")),
-      // Round 14 AI4: no step, so usable while recording too.
+      // No step, so usable while recording too.
       aiPointMenuRow(current.state!, menuAt, send),
       { kind: "separator" },
       menuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
@@ -1764,8 +1764,8 @@
   }
 
   /**
-   * Double press (spec 3, round 10): on a clip's name strip, the name box; on the wave of an audio clip, that track's row
-   * to 160 and back (B-94-23); on an empty place of a keyboard track, a new clip there (Rust snaps it to the bar).
+   * Double press (spec 3): on a clip's name strip, the name box; on the wave of an audio clip, that track's row
+   * to 160 and back; on an empty place of a keyboard track, a new clip there (Rust snaps it to the bar).
    * An empty place of a vocal track does nothing.
    */
   function lanesDouble(e: MouseEvent): void {
@@ -1891,7 +1891,7 @@
         </span>
         <span class="m-lbl" use:term={"グリッド"}>{t("arrange.grid")} <span class="m-num m-hi">{gridText(0, false)}</span></span>
       </div>
-      <!-- Round 14 K1: the section lane, above 「コード」 (to ask), while the song has a section. -->
+      <!-- The section lane, above 「コード」, while the song has a section. -->
       {#if sectionsLane}
         <div class="row" data-test="sections-head">
           <span class="m-lbl">{t("arrange.sections")}</span>
@@ -1907,7 +1907,7 @@
           >
         </div>
       {/if}
-      <!-- Round 14 E7: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29). -->
+      <!-- 「コード」 right under the ruler, 「歌詞」 under it (user). -->
       {#if layout.chordsLane}
         <div class="row" data-test="chords-head"><span class="m-lbl">{t("arrange.chords")}</span></div>
       {/if}
@@ -2284,7 +2284,7 @@
     background: var(--color-gray-3);
     border-bottom: var(--line-hair) solid var(--color-gray-6);
   }
-  /* The mark of the band keys go to (B-72): a full-width accent line.mark on the heading row and the top edge of the ruler. Drawn on top without changing the height. */
+  /* The mark of the band keys go to: a full-width accent line.mark on the heading row and the top edge of the ruler. Drawn on top without changing the height. */
   .focus-mark {
     position: absolute;
     left: 0;
@@ -2441,7 +2441,7 @@
     height: var(--size-track);
     border-bottom: var(--line-hair) solid var(--color-line-thin);
   }
-  /* Round 13 P1: the time side of a folder's row; folded, its tracks' clips are drawn thin in it (the big face). */
+  /* The time side of a folder's row; folded, its tracks' clips are drawn thin in it (the big face). */
   .folder-row {
     height: var(--size-row);
     border-bottom: var(--line-hair) solid var(--color-line-thin);
@@ -2565,7 +2565,7 @@
     color: var(--color-gray-10);
     outline: none;
   }
-  /* ⟳ on the repeat handle (round 12 A1), over the end of the name line. */
+  /* ⟳ on the repeat handle, over the end of the name line. */
   .repeat-mark {
     position: absolute;
     display: flex;

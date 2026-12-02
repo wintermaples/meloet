@@ -110,7 +110,7 @@ describe("folding the velocity band (spec 3 band table「ベロシティ」, the
   });
 });
 
-describe("mark of the band keys go to (B-72)", () => {
+describe("mark of the band keys go to", () => {
   it("when keys go to the piano roll, the top edge of the toolbar. When they go to the arrange, the arrange heading row", () => {
     const state = fakeScene("pianoRoll")!.state;
     showRoll(state);
@@ -135,7 +135,7 @@ describe("mark of the band keys go to (B-72)", () => {
   });
 });
 
-describe("keys on buttons (B-73)", () => {
+describe("keys on buttons", () => {
   const ready = (edit: (s: AppState) => void = () => {}) =>
     app.stateWith((s) => {
       s.transport.canPlay = true;
@@ -162,7 +162,7 @@ describe("keys on buttons (B-73)", () => {
   });
 });
 
-describe("pressing an open band's heading folds it (B-74)", () => {
+describe("pressing an open band's heading folds it", () => {
   it("「▾ ピアノロール」is toggleBand pianoRoll", () => {
     showRoll();
     click('[data-test="pr-fold"]');
@@ -196,7 +196,7 @@ describe("pressing an open band's heading folds it (B-74)", () => {
   });
 });
 
-describe("scale lock ▾ (B-65)", () => {
+describe("scale lock ▾", () => {
   it("▾ to the right of the button. Opens the list of scales; choosing sends setMusicalScale with lock: true", async () => {
     showRoll();
     const lock = q('[data-test="pr-scale-lock"]')!;
@@ -277,7 +277,7 @@ describe("strength and swing bars are reached with Tab and move with ← → (sp
 });
 
 describe("term tips (spec 5)", () => {
-  it("band tabs: the names arrange, piano roll and mixer; the piano roll tab has the track name, with no term (user:2026-11-24)", () => {
+  it("band tabs: the names arrange, piano roll and mixer; the piano roll tab has the track name, with no term (user)", () => {
     // jsdom has no width, so give a width that fits the count.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1280);
     const s = app.stateWith(() => {});

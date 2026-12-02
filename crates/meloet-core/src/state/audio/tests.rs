@@ -1270,7 +1270,7 @@ fn two_or_more_vocal_clips_change_together_as_one_step() {
         },
     );
     assert!(panel(&m).is_some());
-    // A keys clip among them: not this panel (B-95-8); one clip: the panel of one clip.
+    // A keys clip among them: not this panel; one clip: the panel of one clip.
     cmd(
         &mut m,
         Command::SelectClips {
@@ -1320,7 +1320,7 @@ fn audio_the_disk_did_not_give_in_time_is_said_once_until_the_song_stops() {
     assert_eq!(status(&m), Some(StatusMessage::DiskTooSlow));
 }
 
-/// Round 12 A2: a section with an audio clip over its end is copied; the engine is told the clips of the seat again,
+/// A section with an audio clip over its end is copied; the engine is told the clips of the seat again,
 /// and every clip plays the audio the one clip did.
 #[test]
 fn a_copied_section_cuts_an_audio_clip_and_tells_the_engine_its_clips() {

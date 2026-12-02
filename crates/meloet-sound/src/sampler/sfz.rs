@@ -1,4 +1,4 @@
-//! A bank of the regions of an SFZ file (round 14, X6; docs/architecture.md 27-25). Built off
+//! A bank of the regions of an SFZ file (docs/architecture.md 27-25). Built off
 //! the audio thread by `crate::sfz`, which reads the text and the files.
 //!
 //! Every region goes the way of a SoundFont zone (a [`Shape`]: the volume envelope, the pan,

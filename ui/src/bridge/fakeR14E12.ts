@@ -1,4 +1,4 @@
-// The fake's ear-copy desk (round 14 E12): `setEarCopy`, `setEarSource`, `setEarSpeed`, `setEarFocus` and `playEarCopy`. Nothing is
+// The fake's ear-copy desk: `setEarCopy`, `setEarSource`, `setEarSpeed`, `setEarFocus` and `playEarCopy`. Nothing is
 // listened to: the notes "found" are a bass line under the low focus and a melody otherwise, from the head of the loop's range, as Rust
 // would show them for the scene's made-up part. Not steps (as in Rust); `addNote` from the desk is the fake's own write.
 

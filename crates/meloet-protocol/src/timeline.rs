@@ -38,13 +38,10 @@ pub struct TimelineView {
     /// The row "テンポ ・ 拍子の変更" of the arrange view is open (`SetTimelineOpen`). Not a
     /// part of the song; closed after a start, a new song and an open.
     pub open: bool,
-    // round 13 V1
     /// The lyric lines, in the order of `tick`. Not in the audio export.
     pub lyrics: Vec<crate::LyricView>,
-    // round 14 E7
     /// The 「コード」 lane.
     pub chords: crate::ChordLaneView,
-    // round 14 K1
     /// The section lane.
     pub sections: crate::SectionLaneView,
 }
@@ -80,12 +77,12 @@ pub struct MarkerView {
     pub id: u32,
     pub tick: u64,
     pub name: String,
-    /// Round 12 A2: whether the rows 「この区間をすぐ後ろに複製」「この区間を消して詰める」
+    /// Whether the rows 「この区間をすぐ後ろに複製」「この区間を消して詰める」
     /// 「この前に空きを入れる…」 of its menu can be used.
     pub section: SectionUse,
 }
 
-/// The section of a marker (round 12 A2): from it to the next marker that is later, or after
+/// The section of a marker: from it to the next marker that is later, or after
 /// the last one to the song's end (the latest clip end, up to the head of a bar), as
 /// `Command::LoopFromMarker` takes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,7 +98,7 @@ pub enum SectionUse {
     Empty,
 }
 
-/// A2 「この前に空きを入れる…」 (`Command::InsertSpace`): the bars its box starts at, and the
+/// 「この前に空きを入れる…」 (`Command::InsertSpace`): the bars its box starts at, and the
 /// most it takes (from 1).
 pub const INSERT_SPACE_BARS_DEFAULT: u32 = 4;
 pub const INSERT_SPACE_BARS_MAX: u32 = 64;
@@ -121,10 +118,8 @@ pub enum TimelineRef {
     MeterChange { bar: u32 },
     /// `MarkerView::id`.
     Marker { id: u32 },
-    // round 13 V1
     /// `LyricView::id`.
     Lyric { id: u32 },
-    // round 14 E7
     /// `ChordView::id`.
     Chord { id: u32 },
     /// `KeyChangeView::id`.

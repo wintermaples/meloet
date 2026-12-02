@@ -1,4 +1,4 @@
-//! A bank made of a piece of the song's own audio (round 14, E4; docs/architecture.md 27-12):
+//! A bank made of a piece of the song's own audio (docs/architecture.md 27-12):
 //! one sound on every key, or slices on keys from `FIRST_SLICE_KEY` up. Built off the audio
 //! thread from the piece in memory; every change of the form builds a new bank.
 //!

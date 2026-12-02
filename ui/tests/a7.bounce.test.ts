@@ -1,4 +1,4 @@
-// Round 12, A7: 「音のクリップにする」 and 「このトラックを音にする」 on the screen: the rows of the keys clip's and the keys track
+// 「音のクリップにする」 and 「このトラックを音にする」 on the screen: the rows of the keys clip's and the keys track
 // head's right-click menus, what the fake does with them (one step, as Rust once the file is ready), and the status line.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -132,7 +132,7 @@ describe("「このトラックを音にする」 in the right-click menu of a k
     const sent: Command[] = [];
     const list = menu(s, 1, sent);
     const at = list.findIndex((r) => r.label === "menu.bounceTrack");
-    // The record arm's rows end with 「受ける鍵盤 ▸」 (round 14 R1).
+    // The record arm's rows end with 「受ける鍵盤 ▸」.
     expect(list.slice(at - 3, at).map((r) => r.label)).toEqual(["menu.arm", "menu.armAlso", "menu.keysFrom"]);
     expect(list[at + 1]!.label).toBe("menu.renameTrack");
     expect(list[at]!.usable).toBe(true);

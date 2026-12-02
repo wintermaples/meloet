@@ -1,6 +1,6 @@
-// The fake's 「音程を直す」 (round 13, V5): a made-up voice for a vocal take (`voice_pitch`), and `fixPitch` as one step
+// The fake's 「音程を直す」: a made-up voice for a vocal take (`voice_pitch`), and `fixPitch` as one step
 // with Rust's rules: the blobs are named by where they start, the fixed take gets a new id over the same audio, a blob
-// with no move and no flattening has no fix. 「作り方」 (user:2026-11-29): `setPitchMethod` as one step, kept by clip.
+// with no move and no flattening has no fix. 「作り方」 (user): `setPitchMethod` as one step, kept by clip.
 
 import type { FakeState } from "./fake";
 import { FIX_CENTS_MAX } from "./generated/r13v5";
@@ -120,7 +120,7 @@ export function fakeVoiceView(song: SongView, arrange: ArrangeView): VoiceView |
   return { clip: clip.id, take: clip.takeId, state: "ready", method, psola, lead };
 }
 
-/** The blobs of the take `take` (round 14 R4, fakeR4.ts); null for a take the fake has no voice of. */
+/** The blobs of the take `take` (fakeR4.ts); null for a take the fake has no voice of. */
 export function fakeVoiceBlobs(take: number): VoiceBlob[] | null {
   return voiceOf(take)?.blobs ?? null;
 }
@@ -133,7 +133,7 @@ export function fakeVoiceRetake(old: number, least: number): number {
   return take;
 }
 
-/** 「主旋律」 (round 14 R4, `setVoiceLead`): a track id, or none. Not part of the song. */
+/** 「主旋律」 (`setVoiceLead`): a track id, or none. Not part of the song. */
 let lead: number | null = null;
 
 export function fakeSetVoiceLead(track: number | null): void {

@@ -1,4 +1,4 @@
-// R9's live line in the note area (docs/architecture.md 27-21): while the song plays, each new pitch reading is drawn on the
+// The guide's live line in the note area (docs/architecture.md 27-21): while the song plays, each new pitch reading is drawn on the
 // pianoRollLive canvas in a box no wider than one column of the note area, and the points before that column are on the
 // pianoRoll canvas, which is asked to draw again only when a reading starts a new column, not with every reading (WebKit
 // repaints a canvas whole each time it is shown: docs/architecture.md 7).

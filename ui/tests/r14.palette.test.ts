@@ -1,4 +1,4 @@
-// The command palette (round 14 F1): the key, the table, the search, the recent list, the jumps and the box.
+// The command palette: the key, the table, the search, the recent list, the jumps and the box.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
@@ -49,7 +49,7 @@ describe("the key (spec 4)", () => {
     expect(ACTION_ROWS.palette[0]!.group).toBe("view");
   });
 
-  it("「表示」 has its row with the key; the row opens it (user:2026-11-29)", () => {
+  it("「表示」 has its row with the key; the row opens it (user)", () => {
     const state = fakeState();
     const view = topMenus(state, depsOf(state), "other")[2]!.entries;
     const r = view.find((e) => e.kind === "row" && e.id === "menu.palette");

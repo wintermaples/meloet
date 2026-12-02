@@ -1,4 +1,4 @@
-// The fake's part of round 14 AI3, the proposals of an AI. The fake has no AI: a scene puts proposals in
+// The fake's part of the proposals of an AI. The fake has no AI: a scene puts proposals in
 // `workspace.proposals`. Hearing changes nothing but `proposals.heard` (the loudness is made up as the mix box's);
 // 「曲に入れる」 is one step that closes every proposal and changes nothing else of the fake's song.
 

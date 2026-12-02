@@ -1,4 +1,4 @@
-// Round 14 R8, keys takes compared note by note (docs/architecture.md 27-22): the notes that go and come (noteDiff.ts) in the picture
+// Keys takes compared note by note (docs/architecture.md 27-22): the notes that go and come (noteDiff.ts) in the picture
 // and under the pointer, the intents, the row of the takes, the fake's steps, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -407,10 +407,10 @@ describe("the wording", () => {
       expect(enTexts[k], k).toBeTruthy();
     }
     expect(keys.slice(0, 4).map((k) => [texts[k].text, texts[k].source])).toEqual([
-      ["こちらをもらう", "user:2026-11-29"],
-      ["真ん中をとる…", "user:2026-11-29"],
-      ["テイク {take} とくらべる", "user:2026-12-02"],
-      ["違う音 {count} 個", "user:2026-12-02"],
+      ["こちらをもらう", "user"],
+      ["真ん中をとる…", "user"],
+      ["テイク {take} とくらべる", "user"],
+      ["違う音 {count} 個", "user"],
     ]);
     expect(stepNames.takeFromTake.text).toBe("ほかのテイクからもらう");
     expect(stepNames.medianTake.text).toBe("テイクの真ん中をとる");

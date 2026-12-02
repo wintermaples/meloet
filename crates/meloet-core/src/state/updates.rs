@@ -1,4 +1,4 @@
-//! 「新しい版をたしかめる」 (round 12, D1): when the look goes out, what it found, and the
+//! 「新しい版をたしかめる」: when the look goes out, what it found, and the
 //! status line's 「新しい版 X.Y.Z があります」.
 
 use super::{Effect, Model, StatusMessage, UpdatesView};

@@ -1,4 +1,4 @@
-//! Bringing a standard MIDI file into the song (round 14 X1; docs/architecture.md 27-5).
+//! Bringing a standard MIDI file into the song (docs/architecture.md 27-5).
 //! The screen's 「MIDI を読みこむ」 makes a keys track for each part of the file; the AI
 //! link's `import_midi` puts notes into a track it names. Both read the file with
 //! [`read_path`] and place its notes with [`placed`].

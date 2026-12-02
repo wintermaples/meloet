@@ -1,4 +1,4 @@
-//! Round 14 R1: two keyboards from the MIDI thread's sink to the engine and back as what a
+//! Two keyboards from the MIDI thread's sink to the engine and back as what a
 //! recording is told (`service/sources.rs`). No device.
 
 use std::sync::mpsc::{self, Sender, channel};

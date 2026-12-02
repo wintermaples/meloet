@@ -368,7 +368,7 @@ describe("picture (paint.ts)", () => {
     expect(rects.some((x) => x[1] === 12 * 36 && x[2] === 696)).toBe(false);
   });
 
-  it("the fine grid lines (line.grid) are seen on both drum rows in every theme (lines are not checked by kind any more, user:2026-11-24); no row.out, even with scale lock on", () => {
+  it("the fine grid lines (line.grid) are seen on both drum rows in every theme (lines are not checked by kind any more, user); no row.out, even with scale lock on", () => {
     const lum = (hex: string) =>
       hexToRgb(hex)
         .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))

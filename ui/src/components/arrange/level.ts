@@ -1,4 +1,4 @@
-// Round 14 R5: the volume line inside a vocal clip (docs/architecture.md 27-16; spec 3 "Rules added in round 14", R5).
+// The volume line inside a vocal clip (docs/architecture.md 27-16; spec 3).
 // The line is the clip gain line (accent, the scale of the fader) with points: at each place it is the clip's volume plus
 // the line's gain there. Between two points the line goes straight in dB (as `meloet_model::level_db_at`); before the first
 // and after the last it keeps their values. Pure functions that know neither the DOM nor WebGL.

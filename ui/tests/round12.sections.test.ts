@@ -1,4 +1,4 @@
-// Round 12 A2, whole sections: the three rows of a marker's right-click menu (and why they are disabled), the box of
+// Whole sections: the three rows of a marker's right-click menu (and why they are disabled), the box of
 // 「この前に空きを入れる…」, the row of the history band, and the fake's copy of the splice.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

@@ -13,7 +13,7 @@ export type AudioWorkView = {
  */
 jobs: Array<AudioJob>, 
 /**
- * Round 12 A7: the keys being turned into audio (`Command::BounceToAudio`,
+ * The keys being turned into audio (`Command::BounceToAudio`,
  * `Command::BounceTrack`); `None` when none is.
  */
 bounce: BounceView | null, 

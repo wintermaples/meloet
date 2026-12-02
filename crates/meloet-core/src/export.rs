@@ -38,7 +38,6 @@ mod mp3_gate_tests;
 mod mp3_tests;
 mod numbers;
 pub mod outfolder;
-// round 14 X7
 pub(crate) mod pack;
 pub(crate) mod render;
 #[cfg(test)]
@@ -88,7 +87,7 @@ pub enum ExportAsk {
         name: String,
         folder_only: bool,
     },
-    /// F2 「絵」 「えらぶ…」: the PC's open window for a png or a jpg, starting in `folder`.
+    /// 「絵」 「えらぶ…」: the PC's open window for a png or a jpg, starting in `folder`.
     /// Answer with [`ExportNews::PicturePicked`], the file read with [`tags::read_picture`].
     PickPicture { folder: Option<PathBuf> },
     /// 「書き出す」 under MIDI: write the files at once with [`midi::write`], and answer
@@ -97,7 +96,6 @@ pub enum ExportAsk {
     /// A run was cancelled after its files were in place: take them away. Nothing is
     /// answered. A folder among them goes only when nothing is left in it.
     Remove { files: Vec<PathBuf> },
-    // round 14 X4
     /// 「書き出す」 of 「ほかのソフトへ渡す」: once the job is rendered, write it into the
     /// folder `target.path` with the other files of `out` ([`job::Finish::Folder`]). Answer
     /// as [`ExportAsk::Finish`] is answered; `files` of [`ExportNews::Finished`] are every
@@ -107,7 +105,6 @@ pub enum ExportAsk {
         target: ExportTarget,
         out: Box<job::FolderOut>,
     },
-    // round 14 X7
     /// 「書き出す」 of 「箱に詰める」: as `FinishInFolder`, with the files of the folder found
     /// first ([`pack::folder_out`]): the song's audio, its SF2 and SFZ files.
     FinishPack {
@@ -156,7 +153,6 @@ pub struct Measuring {
     /// instrument plugin keeps the sound of each of its output sets alone, and their levels
     /// are answered too (docs/architecture.md 20-15).
     pub capture: Option<TrackId>,
-    // round 14 M12
     /// The clash map of one track of `alone` against the others (docs/architecture.md 27-27),
     /// answered in [`ExportNews::Measured::clash`].
     pub clash: Option<analysis::clash::ClashAsk>,
@@ -171,12 +167,12 @@ pub struct ExportTarget {
     pub format: ExportFormat,
     pub sample_rate: u32,
     pub bits: RecordFormat,
-    /// F1: with `Match` the job brings the file to the loudness of [`loudness::match_gain`],
+    /// With `Match` the job brings the file to the loudness of [`loudness::match_gain`],
     /// when the loudness it measured can be matched.
     pub loudness: ExportLoudness,
-    /// F2: the bitrate of an mp3; not looked at for the other formats.
+    /// The bitrate of an mp3; not looked at for the other formats.
     pub mp3_kbps: u16,
-    /// F2 「曲の情報」 written into every file; for 「トラックごと」 titled
+    /// 「曲の情報」 written into every file; for 「トラックごと」 titled
     /// [`SongInfo::for_track`].
     pub info: SongInfo,
 }
@@ -201,7 +197,7 @@ pub enum ExportNews {
         length_s: u32,
         /// How long the rest takes, when there is something to guess from.
         remaining_s: Option<u32>,
-        /// F1, of a job that renders one file and does not measure: the integrated loudness
+        /// Of a job that renders one file and does not measure: the integrated loudness
         /// of the range so far, and the true peak of the file so far, the tail counted. `None`
         /// for the others, and for silence.
         lufs: Option<f32>,
@@ -217,7 +213,7 @@ pub enum ExportNews {
     Finished {
         job: u64,
         files: Vec<PathBuf>,
-        /// E9: the waveform of the one file, as [`ExportRunView::Done::wave`]; empty for
+        /// The waveform of the one file, as [`ExportRunView::Done::wave`]; empty for
         /// 「トラックごと」.
         wave: Vec<u8>,
     },
@@ -258,11 +254,9 @@ pub struct Scene<'a> {
     pub selected: Option<TrackId>,
     /// `Play::plugin_kits`: written on channel 10 by a MIDI export.
     pub plugin_kits: Vec<TrackId>,
-    // round 14 X4
     /// The language of the screen, which the files of 「ほかのソフトへ渡す」 are named and
     /// written in.
     pub names: meloet_model::Language,
-    // round 14 X7
     /// What a pack of the song would be, while the dialog is at 「箱に詰める」.
     pub pack: Option<&'a pack::PackPlan>,
 }
@@ -349,7 +343,7 @@ struct Dialog {
     /// The file that would be written for the name typed, which is there already and is not
     /// the one the window asked about: the window is shown again with it.
     again: Option<PathBuf>,
-    /// F2: the window for 「絵」 is shown.
+    /// The window for 「絵」 is shown.
     picking_picture: bool,
     /// Files of the last 「書き出す」 that are there already: the dialog asks before writing
     /// over them (`ExportDialogView::replace`). Empty: no question.
@@ -379,11 +373,11 @@ pub struct Exporting {
     // The choices stay for as long as meloet runs.
     range: ExportRange,
     format: ExportFormat,
-    /// F2 「作者」, a meloet setting.
+    /// 「作者」, a meloet setting.
     artist: String,
-    /// F2 「ビットレート」 of mp3.
+    /// 「ビットレート」 of mp3.
     mp3_kbps: u16,
-    /// F2 「題名」 as typed; `None`: the song's name. With the picture, it belongs to the
+    /// 「題名」 as typed; `None`: the song's name. With the picture, it belongs to the
     /// song of `info_serial` and goes when another song is opened.
     title: Option<String>,
     picture: Option<ExportPicture>,
@@ -412,18 +406,16 @@ pub struct Exporting {
     /// 「入れるトラック」 of MIDI, and the text of its number field as last sent.
     midi_tracks: ExportMidiTracks,
     midi_numbers: String,
-    /// Round 13 P4 「マスター」 of 「トラックごと」.
+    /// 「マスター」 of 「トラックごと」.
     master: ExportMaster,
     dialog: Option<Dialog>,
     run: Option<Run>,
     last_job: u64,
-    // round 14 X4
     /// The name of the folder of 「ほかのソフトへ渡す」 as chosen with 「えらぶ…」; `None`:
     /// [`handoff::folder_name`]. It belongs to the song of `info_serial`.
     handoff_name: Option<String>,
     /// The folder the run cancelled last went into: the folders in it go too, when empty.
     cancelled_folder: Option<PathBuf>,
-    // round 14 X7
     /// As `handoff_name`, for 「箱に詰める」.
     pack_name: Option<String>,
 }
@@ -473,7 +465,7 @@ impl Exporting {
         self.dialog.is_some()
     }
 
-    /// The dialog is open at 「箱に詰める」 (round 14 X7).
+    /// The dialog is open at 「箱に詰める」.
     pub fn packing(&self) -> bool {
         self.dialog.is_some() && self.range == ExportRange::Pack
     }
@@ -483,7 +475,7 @@ impl Exporting {
     }
 
     /// Before a command is done: a run that has ended is shown until the person does the
-    /// next thing, and with it the dialog 「書き出しました」 (E9), which the screen closes
+    /// next thing, and with it the dialog 「書き出しました」, which the screen closes
     /// with `Command::CloseExport`. `Command::ShowExported` and `Command::PlayExported` are
     /// about that run and leave it.
     pub fn saw_command(&mut self, command: &Command) {
@@ -500,7 +492,7 @@ impl Exporting {
         }
     }
 
-    /// F2: 「作者」 as the settings keep it.
+    /// 「作者」 as the settings keep it.
     pub fn with_artist(mut self, artist: String) -> Exporting {
         self.artist = artist;
         self
@@ -598,7 +590,6 @@ impl Exporting {
         }
     }
 
-    // round 14 N7
     /// A run that is done: what [`Exporting::exported`] shows, and whether it wrote more
     /// than one file.
     pub fn note_place(&self) -> Option<(PathBuf, bool)> {
@@ -1223,7 +1214,7 @@ impl Exporting {
         let per_track = self.per_track();
         if self.range == ExportRange::Pack {
             // The whole song is packed; the baked sounds are rendered from the first clip of
-            // their tracks to the last, each until it is silent, as M7 bakes them, through
+            // their tracks to the last, each until it is silent, as 「フリーズ」 does, through
             // nothing after their inserts. A song with nothing to render still has a job, which
             // renders nothing.
             let span = match scene.pack.and_then(|p| p.span()) {
@@ -1275,7 +1266,7 @@ impl Exporting {
         choices
     }
 
-    /// F2 「題名」: as typed, or else the song's name.
+    /// 「題名」: as typed, or else the song's name.
     fn title<'a>(&'a self, scene: &'a Scene) -> &'a str {
         self.title.as_deref().unwrap_or(&scene.doc.name)
     }
@@ -1374,7 +1365,7 @@ impl Exporting {
         }
     }
 
-    /// F2: a wav and a MIDI file hold no picture.
+    /// A wav and a MIDI file hold no picture.
     fn picture_usable(&self) -> bool {
         matches!(self.format(), ExportFormat::Flac | ExportFormat::Mp3)
     }
@@ -1510,7 +1501,7 @@ impl Exporting {
     }
 }
 
-/// F2: an mp3 is written at 44100 or 48000 Hz; another rate gives the one of its family
+/// An mp3 is written at 44100 or 48000 Hz; another rate gives the one of its family
 /// (88200 → 44100, 96000 → 48000, 32000 → 48000).
 fn mp3_rate(rate: u32) -> u32 {
     match rate {
@@ -1520,7 +1511,7 @@ fn mp3_rate(rate: u32) -> u32 {
     }
 }
 
-/// The song with a master that does nothing (round 13 P4, 「通さない」): no inserts, so no
+/// The song with a master that does nothing (「通さない」): no inserts, so no
 /// plugin of the master is loaded and its delay is not cut from the head; the fader at 0 dB
 /// and the pan in the middle, which the engine passes through as they are; no lane, so no
 /// fade-out.

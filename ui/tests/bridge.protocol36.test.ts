@@ -1,4 +1,4 @@
-// Protocol 36 (the owner, 2026-11-24): MIDI export from the dialog 「書き出し」 (spec 3 "MIDI export", spec 7 A-31). The
+// Protocol 36 (the owner): MIDI export from the dialog 「書き出し」 (spec 3 "MIDI export", spec 7 A-31). The
 // shapes, the fake's reading of 「1-3, 5」, its scenes and its copy of the two intents.
 import { describe, expect, it } from "vitest";
 import type { Command, ExportChange, ExportDialogView, ExportMidiProblem, ExportRunView } from "../src/bridge";

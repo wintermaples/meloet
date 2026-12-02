@@ -1,4 +1,4 @@
-// Screen: 「曲の情報」 of the export (round 12 F2): 「題名」 and 「作者」 typed and sent once, 「絵」 with 「えらぶ…」 and
+// Screen: 「曲の情報」 of the export: 「題名」 and 「作者」 typed and sent once, 「絵」 with 「えらぶ…」 and
 // 「はずす」 (not for a wav), and the status lines of a picture that cannot be used. The fake follows Rust's rules
 // (crates/meloet-core/src/export.rs).
 import { flushSync, mount, unmount, type Component } from "svelte";
@@ -53,7 +53,7 @@ const typeInto = (input: HTMLInputElement, value: string) => {
   flushSync();
 };
 
-describe("「曲の情報」 in 「くわしく」 (round 12 F2)", () => {
+describe("「曲の情報」 in 「くわしく」", () => {
   it("exportSongInfo: after 「実時間で書き出す」, 「題名」 is the song's name, 「作者」, and 「絵」 with its name", () => {
     show(ExportDialog, scene("exportSongInfo"));
     expect(text(q('[data-test="export-song-info"]'))).toBe("曲の情報");
@@ -119,7 +119,7 @@ describe("「曲の情報」 in 「くわしく」 (round 12 F2)", () => {
   });
 });
 
-describe("the status lines of a picture that is not taken (round 12 F2)", () => {
+describe("the status lines of a picture that is not taken", () => {
   const said = (message: StatusMessage) => {
     show(
       StatusLine,
@@ -138,7 +138,7 @@ describe("the status lines of a picture that is not taken (round 12 F2)", () => 
   });
 });
 
-describe("the fake as Rust's rules (round 12 F2)", () => {
+describe("the fake as Rust's rules", () => {
   const dialogAfter = (s: FakeState, ...commands: Command[]) => {
     for (const command of commands) {
       const changes = reduceExport(s, command) ?? [];

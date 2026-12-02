@@ -1,4 +1,4 @@
-//! Round 14 E11, the habit of a player: the part of the timing error that comes back at the
+//! The habit of a player: the part of the timing error that comes back at the
 //! same place of every bar (always a little late on 2 and 4), apart from the error of one
 //! note. A quantize that keeps the habit pulls a note toward `target + habit of its cell`,
 //! so only the one-off part is put right.

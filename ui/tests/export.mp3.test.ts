@@ -1,4 +1,4 @@
-// Screen: mp3 in the export (round 12 F2): 「ビットレート」 in place of 「ビット」 in 「くわしく」, 44100 and 48000 Hz only,
+// Screen: mp3 in the export: 「ビットレート」 in place of 「ビット」 in 「くわしく」, 44100 and 48000 Hz only,
 // and the bitrate in 「書き出しました」 and in the status line. The fake follows Rust's rules (crates/meloet-core/src/export.rs).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,7 +41,7 @@ function show(component: Component<any>, state: AppState): void {
 const q = <T extends HTMLElement = HTMLElement>(sel: string) => target.querySelector<T>(sel);
 const rows = () => (contextMenu.open?.entries ?? []).filter((e): e is MenuRow => e.kind === "row");
 
-describe("mp3 in the export dialog (round 12 F2)", () => {
+describe("mp3 in the export dialog", () => {
   it("exportMp3: 「ビットレート」 in place of 「ビット」, the four bitrates, 44100 and 48000 Hz", () => {
     show(ExportDialog, scene("exportMp3"));
     expect(q('[data-test="export-format-mp3"]')!.classList.contains("on")).toBe(true);
@@ -76,7 +76,7 @@ describe("mp3 in the export dialog (round 12 F2)", () => {
   });
 });
 
-describe("the fake as Rust's rules (round 12 F2, mp3)", () => {
+describe("the fake as Rust's rules (mp3)", () => {
   const dialogAfter = (s: FakeState, ...commands: Command[]) => {
     for (const command of commands) {
       const changes = reduceExport(s, command) ?? [];

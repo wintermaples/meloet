@@ -1,4 +1,4 @@
-//! The SFZ files the person added (round 14, X6; docs/architecture.md 27-25): each is copied
+//! The SFZ files the person added (docs/architecture.md 27-25): each is copied
 //! with the files it includes and the sample files it names into a folder of its own, so a
 //! song keeps sounding when the originals move. The thread of [`crate::sf2store`] does the
 //! copying and the reading.
@@ -99,7 +99,7 @@ fn read_note(folder: &Path) -> Option<Note> {
     inside.then_some(note)
 }
 
-/// The SFZ file of the copy in `folder`, by the note beside it (round 14 X7: a pack holds
+/// The SFZ file of the copy in `folder`, by the note beside it (a pack holds
 /// such copies).
 pub(crate) fn sfz_of_copy(folder: &Path) -> Option<PathBuf> {
     let note = read_note(folder)?;

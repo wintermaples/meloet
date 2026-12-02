@@ -1,4 +1,4 @@
-<!-- The list of 「パターン ▾」 (round 12, P4), in the form of the list of 「進行から並べる ▾」. Rows under headings that fold;
+<!-- The list of 「パターン ▾」, in the form of the list of 「進行から並べる ▾」. Rows under headings that fold;
      a row: ▶ (plays the pattern; it does not choose the row), the name, how many bars. ↑ ↓ or a press choose a row; Space plays
      or stops the chosen one; Enter or 「置く」 puts it, and the list stays open with the row still chosen. On Esc or a press
      outside, the opener closes it. -->

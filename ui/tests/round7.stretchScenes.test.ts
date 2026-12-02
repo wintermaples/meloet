@@ -123,7 +123,7 @@ describe("the 4 rows of stretch and pitch (protocol 25 scenes)", () => {
     expect(app.sent).toHaveLength(1);
   });
 
-  it("pitch: semitones and cents typed separately (also reads −, +). Rust clamps out of range to the ends (same as B-94-29)", () => {
+  it("pitch: semitones and cents typed separately (also reads −, +). Rust clamps out of range to the ends", () => {
     panel(scene("stretch"));
     type("semitones", "−3");
     type("cents", "+60");

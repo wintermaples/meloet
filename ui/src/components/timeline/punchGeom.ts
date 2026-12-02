@@ -1,4 +1,4 @@
-// 「録音の範囲」 on the arrange ruler (spec 3, V4): what a press begins and the range a drag gives. Pure functions with no DOM.
+// 「録音の範囲」 on the arrange ruler (spec 3): what a press begins and the range a drag gives. Pure functions with no DOM.
 
 /** `[start, end)` in ticks. */
 export interface Span {

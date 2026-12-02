@@ -1,4 +1,4 @@
-//! What is heard of a vocal track through 「モニター」 (spec 3, round 13 V2): 「明るさ」, a high
+//! What is heard of a vocal track through 「モニター」 (spec 3): 「明るさ」, a high
 //! shelf (the EQ's band), then 「リバーブ」, the built-in reverb laid on top of the voice.
 //! Neither delays the voice. At 0 % and 0.0 dB, once the values have got there, the sound
 //! goes through as it came, to the bit, and nothing is worked out.

@@ -1,4 +1,4 @@
-//! Round 14 M1 in the export: the returns after B, the sends taken before the fader and the
+//! In the export: the returns after B, the sends taken before the fader and the
 //! buses that go into other buses sound in a file as they do when the song plays, in the
 //! whole song and in each file of 「トラックごと」.
 

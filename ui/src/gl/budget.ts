@@ -42,7 +42,7 @@ export const REGIONS = {
   mixerMeters: { opaque: false },
   /** Sound settings: the level beside the test tone and the keyboard that lights (rows of text lie between them). */
   settings: { opaque: false },
-  /** Round 14 M5, params panel: the drawn EQ (its line and points, and the sound behind them). Up to 60 Hz while there is sound. */
+  /** Params panel: the drawn EQ (its line and points, and the sound behind them). Up to 60 Hz while there is sound. */
   eqGraph: { opaque: false },
 } as const satisfies Record<string, { opaque: boolean }>;
 
@@ -59,7 +59,7 @@ export const SHOWN_WITH: Partial<Record<RegionName, RegionName>> = { mixerMeters
 
 /**
  * How often a region may be shown, in Hz. The mixer's meters are always drawn at 30 Hz, with any number of tracks
- * (user:2026-11-20: nobody needs to read a meter at 60 Hz). The keys, the play line, the master meter and the
+ * (user: nobody needs to read a meter at 60 Hz). The keys, the play line, the master meter and the
  * meters of the track heads stay at 60 Hz.
  *
  * A region at 30 Hz is shown as two parts, left and right, one each frame (engine.ts, `Tile`): one canvas over all

@@ -1,4 +1,4 @@
-// Round 14 R9, the guide for singing and 「歌い直しリスト」 (docs/architecture.md 27-21): the words of the list, the guide line's
+// The guide for singing and 「歌い直しリスト」 (docs/architecture.md 27-21): the words of the list, the guide line's
 // points and picture, the box, the panel's rows, the fake, and the age of a pitch in the telemetry.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

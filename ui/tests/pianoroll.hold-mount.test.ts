@@ -1,6 +1,6 @@
-// The mounted note area while something is held or the song moves on: no page turn under a held pointer (UI-ARRANGE-004), a drag
-// dropped when another take is shown (UI-ROLL-003), no edit started while recording or counting in (UI-ROLL-008, UI-ARRANGE-013),
-// and the fit on opening for a clip of another song with the same id (UI-ROLL-007).
+// The mounted note area while something is held or the song moves on: no page turn under a held pointer, a drag
+// dropped when another take is shown, no edit started while recording or counting in,
+// and the fit on opening for a clip of another song with the same id.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TakeNotes } from "../src/bridge";
@@ -67,7 +67,7 @@ const pointer = (el: Element, type: string, init: PointerEventInit) =>
 const playingAt = (tick: number) =>
   app.setTelemetry(app.telemetryWith({ position: { tick, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } }));
 
-describe("while playing, a held pointer is not paged away from (UI-ARRANGE-004)", () => {
+describe("while playing, a held pointer is not paged away from", () => {
   it("no page turn while a pointer is held in the piano roll; paging goes on at the first frame after release", async () => {
     await open((s) => (s.transport = { ...s.transport, state: "playing" }));
     expect(prView.follow).toBe(true);
@@ -82,7 +82,7 @@ describe("while playing, a held pointer is not paged away from (UI-ARRANGE-004)"
   });
 });
 
-describe("a drag of the take shown at the press (UI-ROLL-003)", () => {
+describe("a drag of the take shown at the press", () => {
   it("is dropped when another take is shown before release: nothing is written into the new take", async () => {
     const { take } = await open();
     prView.tool = "draw";
@@ -94,7 +94,7 @@ describe("a drag of the take shown at the press (UI-ROLL-003)", () => {
   });
 });
 
-describe("while counting in or recording (UI-ROLL-008, UI-ARRANGE-013)", () => {
+describe("while counting in or recording", () => {
   it("the draw tool writes nothing and plays nothing", async () => {
     await open((s) => (s.transport = { ...s.transport, state: "countIn" }));
     prView.tool = "draw";
@@ -117,7 +117,7 @@ describe("while counting in or recording (UI-ROLL-008, UI-ARRANGE-013)", () => {
   });
 });
 
-describe("opening a clip of another song with the same id (UI-ROLL-007)", () => {
+describe("opening a clip of another song with the same id", () => {
   it("fits again (zoom and scroll to the clip); the same song's clip keeps the view", async () => {
     const { s, take } = await open();
     const fitted = { scrollTick: prView.scrollTick, quarterPx: prView.quarterPx };

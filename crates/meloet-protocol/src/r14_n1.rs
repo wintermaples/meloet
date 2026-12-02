@@ -1,4 +1,4 @@
-//! Round 14 N1: the take table, 「歌詞の行 × テイク」 of a vocal clip (docs/architecture.md
+//! The take table, 「歌詞の行 × テイク」 of a vocal clip (docs/architecture.md
 //! 27-33; `WorkspaceView::take_table`, `Command::OpenTakeTable`, `CloseTakeTable`,
 //! `HearTakeLine`).
 //!

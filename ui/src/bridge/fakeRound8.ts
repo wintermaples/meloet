@@ -1,4 +1,4 @@
-// The fake's side of protocol 27 (round 8, docs/architecture.md 23-7): the sound pack and its fetch, several vocal
+// The fake's side of protocol 27 (docs/architecture.md 23-7): the sound pack and its fetch, several vocal
 // clips selected, the soloed tracks of the export dialog. The scenes are in fake.ts.
 
 import { INSTRUMENT_GROUPS } from "./generated/instruments";
@@ -22,7 +22,7 @@ type AppState = FakeState;
 const SHELF_ORDER: InstrumentKind[] = INSTRUMENT_GROUPS.flatMap((g) => [...g.instruments]);
 /** Made by computing: they sound without the pack (`meloet_core::instruments::sampled`). */
 const COMPUTED: InstrumentKind[] = ["synthBass", "electroKit", "warmPad", "synthLead", "sine"];
-/** Design-notes B-95-1: the urgent ones of Y2 the pack has, then the shelf's order. */
+/** The urgent ones of Y2 the pack has, then the shelf's order. */
 const URGENT: InstrumentKind[] = ["grandPiano", "studioKit", "fingerBass", "strings", "electricPiano", "organ"];
 export const FETCH_ORDER: InstrumentKind[] = [
   ...URGENT,

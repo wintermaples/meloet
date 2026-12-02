@@ -1,4 +1,4 @@
-//! The metronome's settings (protocol 31; round 12 R3): 「メトロノーム ▾」. Kept with the PC's
+//! The metronome's settings (protocol 31): 「メトロノーム ▾」. Kept with the PC's
 //! settings, not with the song, and never in an export.
 
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-// Round 14 X4: 「ほかのソフトへ渡す」. The row of 「ファイル」, the export dialog at its fourth range (no 「形」 nor 「音の大きさ」, a line
+// 「ほかのソフトへ渡す」. The row of 「ファイル」, the export dialog at its fourth range (no 「形」 nor 「音の大きさ」, a line
 // of what the folder gets, 「マスター」, the folder as the place), the question about a folder with files, a disk without room, and the
 // run that ended. The rules are Rust's (crates/meloet-core/src/export.rs); the screen sends intents.
 import { flushSync, mount, unmount, type Component } from "svelte";

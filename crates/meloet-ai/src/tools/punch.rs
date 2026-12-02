@@ -1,4 +1,4 @@
-//! 「パンチ」 (round 13 V4) for the AI link: a recording range apart from the loop, inside which
+//! 「パンチ」 for the AI link: a recording range apart from the loop, inside which
 //! alone what is played or sung is recorded. The song keeps it, but it is no undo step.
 
 use meloet_core::ai::AiSong;

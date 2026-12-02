@@ -1,4 +1,4 @@
-//! SFZ files (round 14 X6, 「SFZ の音色を読む」; docs/architecture.md 27-25).
+//! SFZ files (「SFZ の音色を読む」; docs/architecture.md 27-25).
 //!
 //! An SFZ file is text with the sample files beside it. 「SFZ を足す…」 (`Command::AddSfz`)
 //! copies the file and the samples it names into meloet, as an SF2 file is copied, and the

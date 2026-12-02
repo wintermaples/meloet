@@ -1,4 +1,4 @@
-// The fake's part of round 14 O2, 「ペダルのにごり取り」. The fake finds nothing by itself: the scene `r14O2` has the three
+// The fake's part of 「ペダルのにごり取り」. The fake finds nothing by itself: the scene `r14O2` has the three
 // spots of the proposal card's picture and one that fingers left, and 「直す」 takes the spots it names off the list.
 
 import type { Command, PedalFixView, PedalSpotView } from "./types";

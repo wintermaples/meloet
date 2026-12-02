@@ -1,5 +1,5 @@
 // Right-click on an automation lane (spec 3 (Y16) 「右クリックの「帯を消す」で、点ごと消す（取り消せる 1 手）」).
-// Round 14 E2: above it, how the line under the pointer goes (「線の曲がり方」), and the shapes for the stretch chosen by a box
+// Above it, how the line under the pointer goes (「線の曲がり方」), and the shapes for the stretch chosen by a box
 // (「形を入れる」, 「形の速さ」). docs/architecture.md 27-4.
 
 import type { AutoShape, LaneView } from "../../bridge";

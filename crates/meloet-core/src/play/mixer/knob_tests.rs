@@ -1,4 +1,4 @@
-//! The knobs of a sound that comes with meloet (round 12, E3) in the parameters panel.
+//! The knobs of a sound that comes with meloet in the parameters panel.
 
 use std::path::PathBuf;
 use std::sync::Arc;

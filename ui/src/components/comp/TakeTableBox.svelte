@@ -1,4 +1,4 @@
-<!-- Round 14 N1, the take table while it is open (`WorkspaceView.takeTable`): 「歌詞の行 × テイク」 of a vocal clip. A row is a lyric
+<!-- The take table while it is open (`WorkspaceView.takeTable`): 「歌詞の行 × テイク」 of a vocal clip. A row is a lyric
      line (a phrase when no line reaches into the clip), a column a take; the accent cell is the take the row plays. Pressing a
      cell, or reaching it with an arrow key, hears that row in that take (hearTakeLine: listening only). Enter chooses it
      (setComp with the row laid over what the clip plays: one step) and goes on to the next row, which is heard; a double click

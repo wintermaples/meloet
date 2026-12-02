@@ -106,7 +106,6 @@ struct Places {
     redone: Vec<[u8; 16]>,
     /// How many times [`AudioStore::drop_cache`] was called.
     drops: u64,
-    // round 13 P3
     /// The reference's audio at the engine's rate (`crate::reference::Prepared`): its uid,
     /// which no audio of the song has, and the wav it is read from.
     reference: Option<([u8; 16], PathBuf)>,
@@ -484,7 +483,7 @@ impl AudioStore {
 }
 
 impl AudioStore {
-    /// Round 13 P3: the reference's audio, for the read-ahead thread; `None`: no reference.
+    /// The reference's audio, for the read-ahead thread; `None`: no reference.
     pub fn set_reference(&self, reference: Option<([u8; 16], PathBuf)>) {
         self.lock().reference = reference;
         self.touch();

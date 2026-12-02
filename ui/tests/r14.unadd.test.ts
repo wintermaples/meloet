@@ -1,4 +1,4 @@
-// Round 14: removing sounds added later. 「（名前）を外す」 on the right-click menu of an added file's heading in the shelf and of the
+// Removing sounds added later. 「（名前）を外す」 on the right-click menu of an added file's heading in the shelf and of the
 // rows under it, the dialog Rust puts up when the open song uses the file, its keys, the status line, and the fake's answers.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -163,7 +163,7 @@ describe("after removing", () => {
   });
 });
 
-describe("SFZ files (round 14 X6)", () => {
+describe("SFZ files", () => {
   const kit = { kind: "sfz", file: "Room Kit.sfz" } as const;
 
   it("an SFZ file's row has 「（ファイル名）を外す」; the heading 「SFZ」 holds many files and has none", () => {

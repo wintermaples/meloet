@@ -1,4 +1,4 @@
-// Round 13 V1: the 「歌詞」 lane of the arrange, its boxes and drag, the strip under the input meter, and the fake's side.
+// The 「歌詞」 lane of the arrange, its boxes and drag, the strip under the input meter, and the fake's side.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";

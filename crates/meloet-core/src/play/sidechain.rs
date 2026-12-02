@@ -1,4 +1,4 @@
-//! 「何の音で下げるか」 (spec 3, round 13 P2): what the compressor or the gate of a track hears
+//! 「何の音で下げるか」 (spec 3): what the compressor or the gate of a track hears
 //! to know how far to bring its sound down. The rules are in `meloet_model::mixer::keys`;
 //! the engine hears of it in `mixsync.rs`, and of the tracks only the keys hear in `mix.rs`.
 

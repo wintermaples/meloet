@@ -1,4 +1,4 @@
-<!-- The row of the takes, under the row of the chords (round 14 R8; the sample of the proposal card R8). 24 high. Only for a clip of notes with two takes or more.
+<!-- The row of the takes, under the row of the chords (the sample of the proposal card). 24 high. Only for a clip of notes with two takes or more.
      「テイク N とくらべる」 draws take N over the shown take (Roll, noteDiff.ts) and its ▾ chooses N; 「こちらをもらう」 puts the picked notes of
      take N into the shown take (one step); 「真ん中をとる…」 opens the list of the takes to make the middle take from; at the right, how many notes differ. -->
 <script lang="ts">

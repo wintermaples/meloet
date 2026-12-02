@@ -1,4 +1,4 @@
-//! A key (「何の音で下げるか」, round 13 P2): the compressor and the gate hear another sound
+//! A key (「何の音で下げるか」): the compressor and the gate hear another sound
 //! than the one they work on.
 
 mod support;

@@ -1,4 +1,4 @@
-//! Keyboard knobs (round 13 P5): a control change of a keyboard, by its channel and number,
+//! Keyboard knobs: a control change of a keyboard, by its channel and number,
 //! tied to a fader, a pan, a send or a parameter of the song.
 //!
 //! A tie names its target by ids (a track, an insert, a parameter's number), so that undo,

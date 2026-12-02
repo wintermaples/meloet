@@ -1,4 +1,4 @@
-//! The tools of 「ノートを加工する」 (round 13, W5) on the picked notes: 「ストラム」, 「ゆれ」,
+//! The tools of 「ノートを加工する」 on the picked notes: 「ストラム」, 「ゆれ」,
 //! 「移調」, 「上下を反対に」 and 「後ろから」. Each is one step that keeps the picked notes
 //! selected; no change at all is [`EditError::Unchanged`].
 //!

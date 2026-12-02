@@ -1,4 +1,4 @@
-// Round 14 M1 for the fake: returns added and taken away, sends before or after the fader, and the outputs of tracks and folders,
+// For the fake: returns added and taken away, sends before or after the fader, and the outputs of tracks and folders,
 // by Rust's rules (`crates/meloet-model/src/mixer/routing.rs`). Each change is one step. The fake has no undo and nothing sounds.
 
 import type { FakeState } from "./fake";

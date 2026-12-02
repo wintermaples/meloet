@@ -200,7 +200,7 @@ pub enum AiAsk {
     Rollback {
         batch: u64,
     },
-    /// Round 14 AI3: closes the batch as a proposal. What it did is taken back, as with
+    /// Closes the batch as a proposal. What it did is taken back, as with
     /// [`AiAsk::Rollback`], and the song it had made waits for the person to hear it and to
     /// take parts of it; `ticket` of the answer is the proposal's id ([`AiAsk::Proposals`]
     /// tells what became of it). `Unchanged` when the batch left the song as it was;
@@ -377,11 +377,9 @@ pub enum AiAsk {
         output: String,
         change: OutputChange,
     },
-    // round 14 AI4
     /// What the person pointed at with 「AI に見せる」 ([`AiAnswer::Pointed`]). Not a write.
     Pointed,
-    // round 14 AI1
-    /// The voice of the take the vocal clip `clip` shows (round 13 V5): answered with
+    /// The voice of the take the vocal clip `clip` shows: answered with
     /// [`AiAnswer::Voice`]. While it is not found yet it is asked for, and the answer says
     /// `Listening`. Not a write, and not in a batch.
     Voice {
@@ -429,7 +427,6 @@ pub fn screen_allowed(command: &Command) -> bool {
             | C::SetClipStretch { .. }
             | C::AddLane { .. }
             | C::DeleteLane { .. }
-            // round 14 AI1
             | C::AddLyric { .. }
             | C::SetLyric { .. }
             | C::MoveLyric { .. }
@@ -532,8 +529,7 @@ pub enum AiNoteEdit {
     Quantize(QuantizeSettings),
     /// Back to where they were played.
     Unquantize,
-    // round 14 AI1
-    /// 「ノートを加工する」 (round 13 W5).
+    /// 「ノートを加工する」.
     Shape(meloet_protocol::NoteShape),
 }
 
@@ -870,13 +866,11 @@ pub enum AiAnswer {
     State(AiState),
     Preset(PresetSaid),
     Refused(AiRefusal),
-    // round 14 AI4
     /// `None`: nothing is pointed at.
     Pointed(Option<Box<crate::ai_point::AiPointed>>),
-    /// Round 14 AI3: those that ended (a few are kept), the oldest first, then those that
+    /// Those that ended (a few are kept), the oldest first, then those that
     /// wait.
     Proposals(Vec<AiProposal>),
-    // round 14 AI1
     Voice(Box<AiVoice>),
 }
 
@@ -1211,7 +1205,6 @@ pub struct AiAnalysis {
     pub sections: Vec<AiSection>,
 }
 
-// round 14 AI1
 pub mod heard;
 
 /// How far the voice of a take is found ([`AiAsk::Voice`]).
@@ -1224,7 +1217,7 @@ pub enum AiVoiceState {
     Unreadable,
 }
 
-/// The voice of the take a vocal clip shows, as the piano roll shows it (round 13 V5).
+/// The voice of the take a vocal clip shows, as the piano roll shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AiVoice {
     pub clip: u32,

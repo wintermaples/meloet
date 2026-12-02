@@ -1,4 +1,4 @@
-<!-- The row of 「弾き直し」, under the row of the takes (round 14 N2; the sample of the proposal card N2). 24 high. Only while what was just
+<!-- The row of 「弾き直し」, under the row of the takes (the sample of the proposal card). 24 high. Only while what was just
      played along with the song would replace notes of the clip shown: the roll draws the notes that would go as faint notes and the played
      notes as frames (Roll, noteDiff.ts), and 「さっきのを、弾き直しとして入れる」 puts them in (one step). -->
 <script lang="ts">

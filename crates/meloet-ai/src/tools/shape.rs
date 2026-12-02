@@ -1,4 +1,4 @@
-//! 「ノートを加工する」 (round 13 W5) for the AI link: strum, timing shake, transpose, upside down
+//! 「ノートを加工する」 for the AI link: strum, timing shake, transpose, upside down
 //! and backwards on notes of a take.
 
 use meloet_model::TakeId;

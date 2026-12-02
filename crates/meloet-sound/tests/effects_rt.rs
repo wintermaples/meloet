@@ -12,13 +12,13 @@ use support::*;
 #[test]
 fn processing_and_parameter_changes_do_not_allocate() {
     let mut effects: Vec<_> = EffectKind::ALL.into_iter().map(prepared).collect();
-    // A dynamic EQ whose three bands are up (round 14 M3, 「上げ下げ」 above 0).
+    // A dynamic EQ whose three bands are up (「上げ下げ」 above 0).
     let mut raising = prepared(EffectKind::DynamicEq);
     for band in 0..3 {
         raising.set_param(dynamic_eq::of(band, dynamic_eq::THRESHOLD), -60.0);
         raising.set_param(dynamic_eq::of(band, dynamic_eq::GAIN), 6.0);
     }
-    // Round 14 M5: an EQ with all eight bands and both cuts.
+    // An EQ with all eight bands and both cuts.
     let mut full_eq = prepared(EffectKind::Eq4);
     for e in 0..eq4::EXTRA_COUNT {
         full_eq.set_param(eq4::extra(e, eq4::ON), 1.0);

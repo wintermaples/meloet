@@ -1,4 +1,4 @@
-//! Round 14 AI4 through the rules: what a point keeps, that it is no step, and when it goes.
+//! Through the rules: what a point keeps, that it is no step, and when it goes.
 
 use meloet_protocol::{AiPointView, Command, SelectMode, StatusMessage};
 

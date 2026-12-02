@@ -1,4 +1,4 @@
-//! 「音程を直す」 of a vocal clip (round 13, V5): the fixes of its shown take.
+//! 「音程を直す」 of a vocal clip: the fixes of its shown take.
 //!
 //! A take never changes, so a change of the fixes gives the clip a take with a new id in the
 //! same place, over the same audio and the same range of it, as `set_source_tempo` does.

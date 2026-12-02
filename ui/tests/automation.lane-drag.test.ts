@@ -98,7 +98,7 @@ function withLaneId(s: AppState, id: number): AppState {
   return next;
 }
 
-describe("moving a point of an open lane (UI-ARRANGE-001)", () => {
+describe("moving a point of an open lane", () => {
   it("after release, the moved look stays on the old points until the new lane's points arrive; no error, and not moved twice", async () => {
     const state = fakeScene("autoMove")!.state;
     app.setState(state);
@@ -172,7 +172,7 @@ describe("the fake bridge moves points as Rust does", () => {
   });
 });
 
-describe("the reading of a lane is on the status line too (UI-PARITY-001)", () => {
+describe("the reading of a lane is on the status line too", () => {
   it("moving a point, and holding an empty place, put the in-place reading's text on the status line; release and Esc take it away", async () => {
     app.setState(fakeScene("autoMove")!.state);
     mounted = mount(Arrange, { target });

@@ -1,4 +1,4 @@
-//! M2 「音が大きすぎます」: the notice the telemetry thread's finding makes, and
+//! 「音が大きすぎます」: the notice the telemetry thread's finding makes, and
 //! 「全部のトラックを N dB 下げる」.
 
 use super::tests::playing;

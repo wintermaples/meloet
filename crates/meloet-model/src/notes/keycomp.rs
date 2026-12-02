@@ -1,4 +1,4 @@
-//! Keys takes of one clip compared note by note (round 14, R8): which notes two takes share,
+//! Keys takes of one clip compared note by note: which notes two takes share,
 //! 「こちらをもらう」 ([`take_from`]) and 「真ん中をとる」 ([`median_take`]).
 //!
 //! Only notes that start inside the clip count, at their song positions (each take has its

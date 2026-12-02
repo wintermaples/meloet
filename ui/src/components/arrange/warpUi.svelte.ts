@@ -1,4 +1,4 @@
-// What the panel 「選んだクリップ」 and the arrange share about warp (round 14 E3): the grid of 「頭を拍に寄せる」. The panel
+// What the panel 「選んだクリップ」 and the arrange share about warp: the grid of 「頭を拍に寄せる」. The panel
 // chooses it; the arrange colors the onsets by it and makes a dragged onset stick to its lines. Not part of the song.
 
 import { TICKS_PER_QUARTER } from "../../time/ticks";

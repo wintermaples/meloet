@@ -1,4 +1,4 @@
-// P3 (round 13) 「参考曲」: the toggle and its ▾ in the top band, the reference's marks over the bars, the telemetry's bars of
+// 「参考曲」: the toggle and its ▾ in the top band, the reference's marks over the bars, the telemetry's bars of
 // the reference, the status line, and the fake's answer.
 import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";

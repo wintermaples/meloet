@@ -1,4 +1,4 @@
-// Round 13 P1: folders. Their rows in the arrange (▾ / ▸, the name, the thin clips of a folded one), where a dragged head lands,
+// Folders. Their rows in the arrange (▾ / ▸, the name, the thin clips of a folded one), where a dragged head lands,
 // 「フォルダにまとめる」 in a track's right-click, the bus strips of the mixer and their meters, and the fake's copy of Rust's rules.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

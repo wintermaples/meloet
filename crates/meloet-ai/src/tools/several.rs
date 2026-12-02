@@ -1,4 +1,4 @@
-//! Round 14 AI1: what the tools of the new features share. A screen's intent asked as the
+//! What several tools share. A screen's intent asked as the
 //! AI's step, and several asks made one step as `batch` makes them (the core's batch:
 //! begin, the asks, commit; taken back when one is refused).
 

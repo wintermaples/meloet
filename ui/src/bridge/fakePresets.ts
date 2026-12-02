@@ -1,4 +1,4 @@
-// Round 12 M1 for the fake: 「プリセット ▾」 of an effect that comes with meloet, as Rust's `play/presets.rs` and
+// For the fake: 「プリセット ▾」 of an effect that comes with meloet, as Rust's `play/presets.rs` and
 // `crates/meloet-core/src/presets.rs` (the fake keeps 「自分で残したもの」 for as long as the page lives, not in a file).
 import { EFFECT_KINDS, EFFECT_PARAMS, FACTORY_PRESETS, PRESET_NAME_MAX, PRESETS_PER_EFFECT } from "./types";
 import type { AppState, Command, EffectKind, PresetRef, PresetsView, SelectedInsert, StatusMessage } from "./types";
@@ -48,7 +48,7 @@ export function presetOf(effect: EffectKind, values: readonly number[], presets:
 }
 
 /**
- * The three intents of M1 on the selected insert (`sel`, changed in place). The fake has no lanes on effect parameters
+ * The three preset intents on the selected insert (`sel`, changed in place). The fake has no lanes on effect parameters
  * that move, so nothing is kept back. null: not one of them.
  */
 export function reducePresets(

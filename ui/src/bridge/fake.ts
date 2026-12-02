@@ -196,14 +196,14 @@ const METER_FULL = 52;
 const METER_SLIM = 24;
 const OVERVIEW = 40;
 const ARRANGE_ROWS = 136;
-/** size.row: the 「歌詞」 lane (round 13 V1). */
+/** size.row: the 「歌詞」 lane. */
 const ROW = 24;
 const SMALLEST: Partial<Record<Band, number>> = { pianoRoll: 292, mixer: 516, history: 248 };
 const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, history: 248 };
 const BAND_TOOLS = 32;
 const MAX_BOTTOM_OPEN = 2;
 const MIN_WINDOW = { width: 1024, height: 640 };
-/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user:2026-11-29). */
+/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user). */
 const SHELF = 320;
 const TAB_V = 24;
 const WORK_MIN_WIDTH = MIN_WINDOW.width - TAB_V - SHELF;
@@ -315,7 +315,7 @@ export class FakeBands {
     if (this.side.pop() === undefined) this.bottom.pop();
   }
 
-  /** Round 13 V1: the lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
+  /** The lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
   layout(
     extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean; sectionsLane?: boolean } = { lyricsLane: false, lyricsStrip: false },
   ): LayoutView {
@@ -472,7 +472,7 @@ export function fakePlugins(): PluginsView {
   };
 }
 
-// The rows of the mock F5-ScanStopped. Its third row is a CLAP plugin (~/.clap/TapeWobble.clap); CLAP is not read in round 5
+// The rows of the mock F5-ScanStopped. Its third row is a CLAP plugin (~/.clap/TapeWobble.clap); CLAP is not read
 // (docs/architecture.md 20-9), so that row is an LV2 bundle here. Tape Wobble is a whole bundle that could not be read (id null);
 // the others are one plugin each of their bundles.
 const stoppedPlugin = (
@@ -593,7 +593,7 @@ function giveInsertIds(song: SongView): SongView {
 
 function settleSong(song: SongView): SongView {
   const strip = <T extends { inserts: Inserts; slots: Slots }>(s: T): T => ({ ...s, slots: settleSlots(s.inserts, s.slots) });
-  // The keys go to the selected track, or while a vocal track is selected stay on the keys track they were on (B-94-1).
+  // The keys go to the selected track, or while a vocal track is selected stay on the keys track they were on.
   const keys = (id: number | null) => song.tracks.find((t) => t.id === id && t.kind.kind === "keys")?.id ?? null;
   return giveInsertIds({
     ...song,
@@ -856,19 +856,19 @@ export interface FakeMeters {
   mics?: MicMeter[];
   /** Where the listener is when the scene starts. It moves by `ticksPerUs`; scenes that stand for a mock use 0. */
   position?: TransportReading;
-  /** M2: dB, in 0.1 steps. */
+  /** dB, in 0.1 steps. */
   masterReductionDb?: number;
-  /** E7: 24 bands, 0..255 each. */
+  /** 24 bands, 0..255 each. */
   spectrum?: number[];
-  /** M3; none: null. */
+  /** 「仕上げのメーター」; none: null. */
   lufsShort?: number | null;
   lufsIntegrated?: number | null;
   truePeakDb?: number | null;
-  /** P3 (round 13): the reference's 24 bands, while its toggle is on. */
+  /** The reference's 24 bands, while its toggle is on. */
   referenceSpectrum?: number[];
-  /** Round 13 P1: the folders' buses, in the order of `SongView.folders`. */
+  /** The folders' buses, in the order of `SongView.folders`. */
   folders?: [number, number][];
-  /** Round 14 M5: the sound behind the drawn EQ, `EQ_SPECTRUM_BANDS` bands, 0..255 each. */
+  /** The sound behind the drawn EQ, `EQ_SPECTRUM_BANDS` bands, 0..255 each. */
   eqSpectrum?: number[];
 }
 
@@ -1194,7 +1194,7 @@ for (const t of [phrase(14, 4, 21, 6), phrase(15, 4, 19, 7)]) FAKE_TAKES.set(t.i
 const NO_NOTES_TAKE = 16;
 FAKE_TAKES.set(NO_NOTES_TAKE, { id: NO_NOTES_TAKE, length: 4 * BAR, notes: [] });
 
-/** The quantized take of A-PianoRoll with G4 written at 5.1.000, after the clip's end (B-82): the clip grew to bar 5. */
+/** The quantized take of A-PianoRoll with G4 written at 5.1.000, after the clip's end: the clip grew to bar 5. */
 const GROWN_TAKE = 18;
 FAKE_TAKES.set(GROWN_TAKE, {
   ...FAKE_TAKES.get(QUANTIZED_TAKE)!,
@@ -1372,7 +1372,7 @@ export const SCENES: Record<string, SceneDef> = {
   twoKeyboards: { setup: twoKeyboards, meters: QUIET },
   longName: { setup: (s) => (ready(s), withKeyboard(s, "Arturia KeyLab Essential 61 mk3 MIDI 1")), meters: QUIET },
   pianoRoll: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
-  // Round 13 W5: 「ノートを加工する」 (shot with the heading opened, tools/design/shoot_ui.py).
+  // 「ノートを加工する」 (shot with the heading opened, tools/design/shoot_ui.py).
   r13W5: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
   // The same at a window of 1280x720: open it in a window of that size.
   pianoRoll720: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET },
@@ -1397,7 +1397,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll"],
     meters: PIANO_ROLL_PLAYING,
   },
-  // Round 12 E1 (no mock board): F-PRPlay playing at 1.3.240, where C3 G3 and C5 sound (E4 and G4 have just ended) and light in the track's color.
+  // No mock board: F-PRPlay playing at 1.3.240, where C3 G3 and C5 sound (E4 and G4 have just ended) and light in the track's color.
   pianoRollGlow: {
     setup(s) {
       aMelody(s, [14, QUANTIZED_TAKE, 15]);
@@ -1443,7 +1443,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll"],
     meters: QUIET,
   },
-  // Not from a mock (B-82): A-PianoRoll after G4 was written at 5.1.000; the clip grew to bars 1–5, the note is selected.
+  // Not from a mock: A-PianoRoll after G4 was written at 5.1.000; the clip grew to bars 1–5, the note is selected.
   pianoRollGrown: {
     setup(s) {
       pianoRollSong(s);
@@ -1458,7 +1458,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll"],
     meters: QUIET,
   },
-  // Not from a mock (B-82): the write tool after the clip, where it cannot grow over the next clip.
+  // Not from a mock: the write tool after the clip, where it cannot grow over the next clip.
   notesNotWritten: {
     setup: pianoRollSong,
     bands: ["pianoRoll"],
@@ -1599,7 +1599,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["history"],
     meters: QUIET,
   },
-  // Not from a mock: right after 「戻さない」, whether the recovery file goes too (builder:2026-11-25).
+  // Not from a mock: right after 「戻さない」, whether the recovery file goes too (builder).
   deleteRecovery: {
     setup(s) {
       changedSong(s);
@@ -1650,7 +1650,7 @@ export const SCENES: Record<string, SceneDef> = {
     meters: QUIET,
   },
   // R9-Scan: 「音の設定 ▸ くわしい設定 ▸ プラグインの場所」, with the two places of the mock added by hand. The mock also
-  // lists ~/.clap and /usr/lib/clap; CLAP is not read in round 5, so they are not here.
+  // lists ~/.clap and /usr/lib/clap; CLAP is not read, so they are not here.
   pluginPlaces: {
     setup(s) {
       settings(s);
@@ -1754,7 +1754,7 @@ export const SCENES: Record<string, SceneDef> = {
     },
     meters: QUIET,
   },
-  // B-106 3: the title of the menu bar's row with unsaved changes (「● <name> — meloet」), and with a long name cut before the buttons.
+  // The title of the menu bar's row with unsaved changes (「● <name> — meloet」), and with a long name cut before the buttons.
   titleChanged: { setup: changedSong, meters: QUIET },
   titleLong: {
     setup(s) {
@@ -1763,9 +1763,9 @@ export const SCENES: Record<string, SceneDef> = {
     },
     meters: QUIET,
   },
-  // B-106 4: the screen shown when the core cannot be reached (the fake answers the greeting with another protocol).
+  // The screen shown when the core cannot be reached (the fake answers the greeting with another protocol).
   connectFailed: { setup: ready, meters: QUIET, refuse: true },
-  // A5: 「ファイル ▸ 最近ひらいた曲 ▸」 with songs in it (shoot_ui.py menuRecent).
+  // 「ファイル ▸ 最近ひらいた曲 ▸」 with songs in it (shoot_ui.py menuRecent).
   recentSongs: {
     setup(s) {
       changedSong(s);
@@ -1825,10 +1825,10 @@ export const SCENES: Record<string, SceneDef> = {
     },
     meters: QUIET,
   },
-  // Not from a mock (B-70, B-71): three tracks; the bass is selected (it is where the keys play) and muted, the drums
+  // Not from a mock: three tracks; the bass is selected (it is where the keys play) and muted, the drums
   // soloed. 「Aメロ」 of the piano and 「ベース A」 are selected together, 「ベース A」 clicked last. One clip is ready to paste.
   arrangeSelect: { setup: arrangeSelect, meters: QUIET },
-  // Not from a mock (B-66): 「ベロシティ固定」 is on at 100.
+  // Not from a mock: 「ベロシティ固定」 is on at 100.
   velocityFixed: {
     setup(s) {
       ready(s);
@@ -1836,7 +1836,7 @@ export const SCENES: Record<string, SceneDef> = {
     },
     meters: { ...QUIET, velocity: 100 },
   },
-  // Not from a mock (B-68, B-67): the piano roll after a velocity out of range was typed, and after 「そろえる」.
+  // Not from a mock: the piano roll after a velocity out of range was typed, and after 「そろえる」.
   valueClamped: {
     setup: pianoRollSong,
     bands: ["pianoRoll"],
@@ -1860,7 +1860,7 @@ export const SCENES: Record<string, SceneDef> = {
     after: (s) => (s.status.message = { id: "lengthMatched", count: 3, value: TPQ / 2 }),
     meters: QUIET,
   },
-  // Not from a mock (B-68): a part of a position put in its range.
+  // Not from a mock: a part of a position put in its range.
   positionClamped: {
     setup: ready,
     after: (s) => (s.status.message = { id: "valueClamped", field: "beat", value: "3. 4. 000", range: "1〜4" }),
@@ -1871,7 +1871,7 @@ export const SCENES: Record<string, SceneDef> = {
     after: (s) => (s.status.message = { id: "valueClamped", field: "bar", value: "1. 1. 000", range: null }),
     meters: QUIET,
   },
-  // Not from a mock (B-71): clips that would overlap other clips were not put there.
+  // Not from a mock: clips that would overlap other clips were not put there.
   clipsNotMoved: {
     setup: arrangeSelect,
     after: (s) => (s.status.message = { id: "clipsNotMoved" }),
@@ -1907,7 +1907,7 @@ function arrangeSelect(s: AppState): void {
   s.status.message = { id: "summary", loopBars: null, nothingSelected: false, notes: null };
 }
 
-// Round 4. The song of the mock R7-Arrange6: six tracks, each with its instrument; 「2 ベース」 selected. The ids are
+// The song of the mock R7-Arrange6: six tracks, each with its instrument; 「2 ベース」 selected. The ids are
 // not the numbers (11 to 16), as after tracks were added and moved: a command must carry the id.
 const BAND_TRACKS: { name: string; instrument: InstrumentKind; gainDb: number; clips: [string, number, number][] }[] = [
   { name: "ピアノ", instrument: "grandPiano", gainDb: -4.8, clips: [["イントロ", 1, 5], ["サビ", 13, 17]] },
@@ -1971,7 +1971,7 @@ function shelfSong(s: AppState, shelf: Partial<ShelfView>): void {
 }
 
 // R7-Arrange6: the ● of 「2 ベース」 was pressed, so it is the selected track now.
-// Round 12 P1: A-PianoRoll in D blues with scale lock on (rows outside in row.out).
+// A-PianoRoll in D blues with scale lock on (rows outside in row.out).
 SCENES.scaleLocked = {
   setup(s) {
     pianoRollSong(s);
@@ -1981,7 +1981,7 @@ SCENES.scaleLocked = {
   meters: QUIET,
 };
 
-// Round 12 P2: F-WidePR (「1 ピアノ」 in the piano roll) for 「ほかのトラックも見る」, which the shot turns on (screen-only state).
+// F-WidePR (「1 ピアノ」 in the piano roll) for 「ほかのトラックも見る」, which the shot turns on (screen-only state).
 // 「3 ドラム」 is a kit and 「5 ボーカル」 sings, so the list offers 「2 ベース」 and 「4 パッド」. The bass has one more clip, bars 2–4
 // with its first bar trimmed off (take offset −1 bar): its notes line up by the offset, and those of the trimmed bar are not drawn.
 const GHOST_BASS_TAKE = 56;
@@ -2009,7 +2009,7 @@ SCENES.tracks6 = {
   after: (s) => (s.status.message = { id: "armMoved", track: { number: 2, name: "ベース" } }),
   meters: QUIET,
 };
-// A3: 「トラックを複製」 on 「2 ベース」: the copy 「3 ベース 3」 (「ベース 2」 is taken) right below it, with its clips, selected.
+// 「トラックを複製」 on 「2 ベース」: the copy 「3 ベース 3」 (「ベース 2」 is taken) right below it, with its clips, selected.
 SCENES.trackDuplicated = {
   setup(s) {
     bandSong(s);
@@ -2018,7 +2018,7 @@ SCENES.trackDuplicated = {
   },
   meters: QUIET,
 };
-// R1: something was played while stopped: 「さっきのを残す」 can be pressed.
+// Something was played while stopped: 「さっきのを残す」 can be pressed.
 SCENES.keepPlayedReady = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
@@ -2026,7 +2026,7 @@ SCENES.keepPlayedReady = {
   },
   meters: QUIET,
 };
-// R2: 「キーで弾く」 on and played: 「パソコンのキーボード」 (with 「+1」) in the input meter, the octave, the status line.
+// 「キーで弾く」 on and played: 「パソコンのキーボード」 (with 「+1」) in the input meter, the octave, the status line.
 SCENES.typedKeys = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
@@ -2035,7 +2035,7 @@ SCENES.typedKeys = {
   },
   meters: { ...QUIET, keys: [48, 52, 55], velocity: 100 },
 };
-// R2: the sound settings while 「キーで弾く」 is on: 「パソコンのキーボード」 in the list of keyboards.
+// The sound settings while 「キーで弾く」 is on: 「パソコンのキーボード」 in the list of keyboards.
 SCENES.typedKeysSettings = {
   setup(s) {
     settings(s);
@@ -2043,7 +2043,7 @@ SCENES.typedKeysSettings = {
   },
   meters: QUIET,
 };
-// R1: Shift R with nothing played.
+// Shift R with nothing played.
 SCENES.nothingToKeep = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 4));
@@ -2051,7 +2051,7 @@ SCENES.nothingToKeep = {
   after: (s) => (s.status.message = { id: "nothingToKeep" }),
   meters: QUIET,
 };
-// A3: 「トラックを複製」 in a song of 1024 tracks.
+// 「トラックを複製」 in a song of 1024 tracks.
 SCENES.tooManyTracks = {
   setup(s) {
     bandSong(s, Array.from({ length: MAX_TRACKS }, (_, i) => ({ ...BAND_TRACKS[i % BAND_TRACKS.length]!, name: `トラック ${i + 1}`, clips: [] })));
@@ -2060,7 +2060,7 @@ SCENES.tooManyTracks = {
   after: (s) => (s.status.message = { id: "tooManyTracks" }),
   meters: QUIET,
 };
-// Round 14: songs of 64, 128 and 1024 tracks of the band's clips, playing, every meter lit, the mixer open; for measuring the
+// Songs of 64, 128 and 1024 tracks of the band's clips, playing, every meter lit, the mixer open; for measuring the
 // screen (?measure=1 keeps the frame profile).
 function manyTracks(n: number): SceneDef {
   return {
@@ -2161,7 +2161,7 @@ SCENES.paramsDelay = {
   bands: ["mixer", "params"],
   meters: QUIET,
 };
-// Round 12 M1 (the mock of the spec): the compressor of track 2 has the values of 「歌をそろえる」, and the PC keeps
+// The mock of the spec: the compressor of track 2 has the values of 「歌をそろえる」, and the PC keeps
 // 「いつものピアノ」. shoot_ui.py opens 「プリセット ▾」 (presetsMenu) and 「いまの設定を残す…」 (presetsSaving).
 SCENES.presets = {
   setup(s) {
@@ -2175,7 +2175,7 @@ SCENES.presets = {
   bands: ["mixer", "params"],
   meters: QUIET,
 };
-// Round 12 M1: a gate with its values as it is new, which are not a preset's: 「プリセット ▾」.
+// A gate with its values as it is new, which are not a preset's: 「プリセット ▾」.
 SCENES.presetsNone = {
   setup(s) {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
@@ -2187,7 +2187,7 @@ SCENES.presetsNone = {
   bands: ["mixer", "params"],
   meters: QUIET,
 };
-// Round 12 M6 (no mock): the gate, the de-esser and the saturation in the first slot of track 1, as they are new.
+// No mock: the gate, the de-esser and the saturation in the first slot of track 1, as they are new.
 const newEffectScene = (effect: EffectKind): SceneDef => ({
   setup(s) {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
@@ -2199,7 +2199,7 @@ const newEffectScene = (effect: EffectKind): SceneDef => ({
   bands: ["mixer", "params"],
   meters: QUIET,
 });
-// Round 13 P2 (no mock): 「何の音で下げるか」 of the compressor of 2 ベース, which hears 3 ドラム, with 「キックでへこませる」; the gate
+// No mock: 「何の音で下げるか」 of the compressor of 2 ベース, which hears 3 ドラム, with 「キックでへこませる」; the gate
 // of 4 パッド hears 2 ベース, so 4 is disabled in the list of 2. shoot_ui.py opens the list (r13P2Menu).
 SCENES.r13P2 = {
   setup(s) {
@@ -2219,7 +2219,7 @@ SCENES.r13P2 = {
   bands: ["mixer", "params"],
   meters: QUIET,
 };
-// Round 13 P1 (no mock): 「リズム」 holds 2 ベース and 3 ドラム (open; its bus has a compressor and is 3 dB down); 「うわもの」 holds
+// No mock: 「リズム」 holds 2 ベース and 3 ドラム (open; its bus has a compressor and is 3 dB down); 「うわもの」 holds
 // 4 パッド and 5 シンセ, folded: its row shows their clips thin. The mixer has the two bus strips left of the returns, with meters.
 function r13P1Song(s: AppState): void {
     mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
@@ -2235,7 +2235,7 @@ function r13P1Song(s: AppState): void {
 const R13P1_METERS: FakeMeters = { ...MIXER_METERS, folders: [[dbfs(-6), dbfs(-7.5)], [dbfs(-14), dbfs(-15)]] };
 SCENES.r13P1 = { setup: r13P1Song, bands: [], meters: R13P1_METERS };
 SCENES.r13P1Mixer = { setup: r13P1Song, bands: ["mixer"], meters: R13P1_METERS };
-// Round 14 M1 (no mock): the song of r13P1 with returns C and D, sends to them (one before the fader), 「リズム」 into 「うわもの」 and 「1 ピアノ」 into 「リズム」.
+// No mock: the song of r13P1 with returns C and D, sends to them (one before the fader), 「リズム」 into 「うわもの」 and 「1 ピアノ」 into 「リズム」.
 const R14M1_METERS: FakeMeters = {
   ...R13P1_METERS,
   returns: [...MIXER_METERS.returns!, [dbfs(-18), dbfs(-20)], [dbfs(-9), dbfs(-10.5)]],
@@ -2251,10 +2251,10 @@ SCENES.r14M1Mixer = {
 SCENES.paramsGate = newEffectScene("gate");
 SCENES.paramsDeEsser = newEffectScene("deEsser");
 SCENES.paramsSaturation = newEffectScene("saturation");
-// Round 14 M3 (no mock): the multiband compressor and the dynamic EQ in the first slot of track 1, as they are new.
+// No mock: the multiband compressor and the dynamic EQ in the first slot of track 1, as they are new.
 SCENES.paramsMultiband = newEffectScene("multiband");
 SCENES.paramsDynamicEq = newEffectScene("dynamicEq");
-// Round 12, the owner's answers (B-97-3; no mock): the mixer band, its song with three mute sets for the menu at the
+// The owner's answers (no mock): the mixer band, its song with three mute sets for the menu at the
 // head of the band. 「シンセなし」 is as the song is now (「5 シンセ」 is muted); the others are not.
 function mixerWithSets(s: AppState): void {
   mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
@@ -2369,7 +2369,7 @@ SCENES.pianoRoll10kPlay = {
   meters: { ...QUIET, position: { tick: 0, ticksPerUs: (96 * TPQ) / 60e6, state: "playing", countInBeatsLeft: 0, lap: 0 } },
 };
 
-// ---- round 5, step 2: 「あとから入れたもの」 (protocol 17) ----
+// ---- 「あとから入れたもの」 (protocol 17) ----
 
 const SURGE = lv2Key("Surge XT");
 const SURGE_SOUND: SoundRef = { kind: "plugin", key: SURGE };
@@ -2515,7 +2515,7 @@ SCENES.shelfPlugins = {
   bands: ["shelf"],
   meters: QUIET,
 };
-// Round 14 X3 (no mock; the proposal card's picture): the materials of two folders, the loop of 120 chosen and sounding.
+// No mock; the proposal card's picture: the materials of two folders, the loop of 120 chosen and sounding.
 SCENES.shelfMaterials = {
   setup(s) {
     shelfSong(s, { material: { material: 14, state: "playing" } });
@@ -2524,7 +2524,7 @@ SCENES.shelfMaterials = {
   bands: ["shelf"],
   meters: QUIET,
 };
-// Round 14 X3: no folder yet (the list is chosen by a press on 「素材 0」).
+// No folder yet (the list is chosen by a press on 「素材 0」).
 SCENES.shelfMaterialsEmpty = {
   setup(s) {
     shelfSong(s, {});
@@ -2552,7 +2552,7 @@ SCENES.pluginAudition = {
   after: (s) => (s.status.message = { id: "auditionNewTrackSound", sound: { kind: "plugin", name: "Surge XT" } }),
   meters: { ...QUIET, ...playingKeys },
 };
-// Round 13 P11 (no mock in the repository): the plugins kept with their settings, before the starred rows of 「お気に入り」, under
+// No mock in the repository: the plugins kept with their settings, before the starred rows of 「お気に入り」, under
 // their category headings in the order made and 「カテゴリなし」 last; 「古いシンセ」 is of a plugin this PC does not have. 「太いベース」 is
 // tried for a new track. tools/design/shoot_ui.py presses 「お気に入り」 (the screen keeps it) and opens 「設定ごとお気に入りに…」 of
 // 「Calf Reverb」 in the first slot of 「5 Surge XT」.
@@ -2630,7 +2630,7 @@ SCENES.missingSf2 = {
   after: (s) => (s.status.message = { id: "sf2Missing", file: FLUID, tracks: 2 }),
   meters: QUIET,
 };
-// Not from a mock (round 14, removing sounds added later): two tracks use presets of FluidR3_GM.sf2, and 「FluidR3_GM.sf2 を外す」 was chosen:
+// Not from a mock: two tracks use presets of FluidR3_GM.sf2, and 「FluidR3_GM.sf2 を外す」 was chosen:
 // the dialog names them. unaddRemoved: after 「外す」.
 function unaddSong(s: AppState): void {
   bandSong(s, BAND_TRACKS.slice(0, 4));
@@ -2748,7 +2748,7 @@ function blackPearl(s: FakeState, named: boolean): void {
     drumKeys: named ? SF2_KIT_ROWS.filter((k) => BLACK_PEARL_NAMES.some((n) => n.key === k)) : null,
   });
 }
-// Not from a mock (the owner, 2026-11-25): 「3 ドラム」 sounds with the LV2 plugin Black Pearl, which names its keys; the rows
+// Not from a mock (the owner): 「3 ドラム」 sounds with the LV2 plugin Black Pearl, which names its keys; the rows
 // are those keys in the order of an SF2 kit, with the plugin's names.
 SCENES.drumRollPlugin = {
   ...SCENES.drumRoll!,
@@ -2765,7 +2765,7 @@ SCENES.drumRollPluginUnnamed = {
     blackPearl(s, false);
   },
 };
-// P4 (round 12): 「パターン ▾」 of the piano roll on 「3 ドラム」 (tools/design/shoot_ui.py opens the list, a screen-only state).
+// 「パターン ▾」 of the piano roll on 「3 ドラム」 (tools/design/shoot_ui.py opens the list, a screen-only state).
 // The play line is at bar 3 of the clip; the ▶ of 「16 ビート」 plays.
 SCENES.patternMenu = {
   ...SCENES.drumRoll!,
@@ -2775,7 +2775,7 @@ SCENES.patternMenu = {
     s.transport.position = 2 * BAR;
   },
 };
-// Round 13 W4: 「1 音ずつ」 on in A-PianoRoll, with a chord held, the grid at 1/8 triplets; the clip has two takes, so the
+// 「1 音ずつ」 on in A-PianoRoll, with a chord held, the grid at 1/8 triplets; the clip has two takes, so the
 // tool row also carries the take switch (the widest row of a keys clip).
 SCENES.r13W4 = {
   ...SCENES.pianoRoll!,
@@ -2788,7 +2788,7 @@ SCENES.r13W4 = {
   meters: { ...QUIET, keys: [62, 65, 69], velocity: 90 },
 };
 
-// Round 13 P5: the mixer, its song with three keyboard knobs (「つまみ：3 つ ▾」 at the right end of the input meter): the volume of
+// The mixer, its song with three keyboard knobs (「つまみ：3 つ ▾」 at the right end of the input meter): the volume of
 // 「2 ベース」 as in the spec's example, the mix of return A's reverb, and the master's fader on the second channel.
 function knobsSong(s: AppState): void {
   mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
@@ -2820,7 +2820,7 @@ SCENES.r13P5Tied = {
   after: (s) => (s.status.message = { id: "knobTied", tie: s.song.knobTies[0]!.name }),
 };
 
-// P4: the same on the SF2 kit, after 「置く」 left out the notes on keys the kit does not have.
+// The same on the SF2 kit, after 「置く」 left out the notes on keys the kit does not have.
 SCENES.patternKeysMissing = {
   ...SCENES.drumRollSf2!,
   setup(s) {
@@ -2871,7 +2871,7 @@ export function fakeHistoryRows(rows: readonly HistoryRow[], total: number, from
   return out;
 }
 
-// ---- round 5, step 3: plugin windows, a plugin in the parameters panel, what is left of 86 (protocol 18) ----
+// ---- Plugin windows, a plugin in the parameters panel, what is left of 86 (protocol 18) ----
 
 const SURGE_VST3: PluginView = { key: vst3Key("Surge XT"), name: "Surge XT", format: "vst3", state: "ready" };
 const trackStrip = (number: number): StripRef => ({ kind: "track", id: BAND_TRACK_ID + number });
@@ -2896,7 +2896,7 @@ function windowSong(s: AppState): void {
   Object.assign(vocal, { name: "ボーカル", inserts: ["eq4", "compressor", null, null], sends: sendsOf(-9, -18), gainDb: -3.2 });
   Object.assign(s.song.returns[0]!, { inserts: noInserts(), slots: [pluginSlot("Dragonfly Reverb"), null, null, null] });
   s.song.returns[1]!.gainDb = -2;
-  // The shelf knows the plugins of the song: the return takes the kind of its plugin as its name (「A リバーブ」, user:2026-11-19).
+  // The shelf knows the plugins of the song: the return takes the kind of its plugin as its name (「A リバーブ」, user).
   const effect = (category: PluginEffectCategory) => ({ role: "effect", category }) as const;
   s.library = {
     ...emptyLibrary(),
@@ -3045,7 +3045,7 @@ SCENES.windowUndo = {
   meters: QUIET,
 };
 
-// ---- round 6, step 1: tempo and meter changes, markers (protocol 20) ----
+// ---- Tempo and meter changes, markers (protocol 20) ----
 
 const MARKERS: TimelineView["markers"] = [
   { id: 1, tick: 0, name: "イントロ", section: "usable" as const },
@@ -3121,7 +3121,7 @@ SCENES.markerAdded = {
   meters: QUIET,
 };
 
-// Round 12 A2 (no mock board): the markers of R10-Markers and two more, so that every state of a section is there.
+// No mock board: the markers of R10-Markers and two more, so that every state of a section is there.
 // 「イントロ」 (bars 1–4) can be used; 「Aメロ」 ends at 「ブリッジ」, which is inside bar 7, so neither can; 「サビ」
 // (bars 10–16) can; 「おわり」, at the song's end, has nothing after it.
 SCENES.sections = {
@@ -3141,7 +3141,7 @@ SCENES.sections = {
   meters: QUIET,
 };
 
-// Round 12 A2: a section step that would make the song longer than it can be did nothing.
+// A section step that would make the song longer than it can be did nothing.
 SCENES.songTooLong = {
   setup: (s) => SCENES.sections!.setup(s),
   after: (s) => (s.status.message = { id: "songTooLong" }),
@@ -3181,14 +3181,14 @@ SCENES.pianoRollMarkers = {
   meters: QUIET,
 };
 
-// ---- round 6, steps 2 and 3: automation and the history band (protocol 21) ----
+// ---- Automation and the history band (protocol 21) ----
 
 /** The points of a lane: `[tick, value]`, the value the place of the knob (0..1). */
 interface FakeLane {
   id: number;
   step: boolean;
   points: [number, number][];
-  /** Round 14 E2: the curve of the line that leaves the point of that place, `[kind (0 bend, 1 s), amount in steps]`. */
+  /** The curve of the line that leaves the point of that place, `[kind (0 bend, 1 s), amount in steps]`. */
   curves?: Record<number, [number, number]>;
 }
 
@@ -3321,7 +3321,7 @@ SCENES.mixerRest = {
   meters: autoMeters("9.2.000"),
 };
 
-// Round 12 M5 (the spec's mock is not a board): the master's lane, of its volume.
+// The spec's mock is not a board: the master's lane, of its volume.
 const MASTER_LANE: LaneRef = { home: { kind: "master" }, target: VOLUME };
 /** The master's volume in the song of F6-Mixer*: flat at 0 dB, then down from bar 9 to −12 dB at bar 13 (−6 dB at 11.1.000). */
 const MASTER_VOLUME = fakeLane(521, [["1.1.000", 0.8], ["9.1.000", 0.8], ["13.1.000", 0.4]]);
@@ -3399,7 +3399,7 @@ SCENES.autoAdd = { setup: (s) => autoEditSong(s, EDIT_VOLUME_ADDED, [{ start: 3,
 SCENES.autoMove = { setup: (s) => autoEditSong(s, EDIT_VOLUME, [{ start: 1, end: 2 }]), meters: QUIET };
 // R10-AutoEdit, 「囲んでえらんだ」: three points are selected.
 SCENES.autoBox = { setup: (s) => autoEditSong(s, EDIT_VOLUME, [{ start: 1, end: 4 }]), meters: QUIET };
-// Round 14 E2: the same lane with its lines bent: a slow start, an S, a fast start.
+// The same lane with its lines bent: a slow start, an S, a fast start.
 SCENES.autoCurves = {
   setup(s) {
     const lane: FakeLane = { ...EDIT_VOLUME, id: 530, curves: { 0: [0, 26000], 1: [1, 22000], 2: [0, -26000] } };
@@ -3494,7 +3494,7 @@ SCENES.history5000 = {
   meters: QUIET,
   history: FIRST_STEPS,
 };
-// Round 12, the owner's answers (B-97-1, B-97-2; no mock): the rows of mute sets and of a batch of the AI link.
+// The owner's answers (no mock): the rows of mute sets and of a batch of the AI link.
 SCENES.historyMuteSets = {
   setup(s) {
     bandSong(s, BAND_TRACKS.slice(0, 5));
@@ -3512,7 +3512,7 @@ SCENES.historyMuteSets = {
   ],
 };
 
-// ---- round 7, step 0-2: the answers to 92 (spec 11th edition, F7-Answers92 and R11-Answers92) ----
+// ---- The answers to 92 (F7-Answers92 and R11-Answers92) ----
 
 /** F7-Answers92 and Opt7-LaneScale: the volume of 「1 ピアノ」 moves only between −9.0 and −3.0 dB (5 points, −4.8 dB at bar 5). */
 const ANSWERS_VOLUME = fakeLane(520, [["1.1.000", 0.64], ["5.1.000", 0.64], ["6.1.000", 0.7], ["7.3.000", 0.66], ["9.1.000", 0.5]]);
@@ -3572,7 +3572,7 @@ function reduceRound6(state: AppState, command: Command, rows: readonly HistoryR
   const automation = structuredClone(state.automation);
   const song = structuredClone(state.song);
   let message: StatusMessage | null = null;
-  /** The track of a lane's home, or the master (round 12 M5: it has a lane of its volume only). */
+  /** The track of a lane's home, or the master (it has a lane of its volume only). */
   const homeOf = (lane: LaneRef) => (lane.home.kind === "master" ? song.master : song.tracks.find((t) => lane.home.kind === "track" && t.id === lane.home.track));
   const found = (lane: LaneRef) => {
     const track = homeOf(lane);
@@ -3675,7 +3675,7 @@ function reduceRound6(state: AppState, command: Command, rows: readonly HistoryR
       step();
       break;
     }
-    // Round 14 E2: the line bent under a new lane id, as `auto::set_curve` in Rust does. The amount is kept in steps.
+    // The line bent under a new lane id, as `auto::set_curve` in Rust does. The amount is kept in steps.
     case "setAutoCurve": {
       const home = [...song.tracks, song.master].find((t) => t.lanes.some((l) => l.laneId === command.lane));
       const old = FAKE_LANES.get(command.lane);
@@ -3697,7 +3697,7 @@ function reduceRound6(state: AppState, command: Command, rows: readonly HistoryR
     case "insertAutoShape":
     case "scaleAutoPoints":
       return [];
-    // Round 12 M5: the points of the master's lane are made anew under a new id, as Rust does; no row of the history.
+    // The points of the master's lane are made anew under a new id, as Rust does; no row of the history.
     case "addFadeOut": {
       if (state.transport.state === "recording" || state.transport.state === "countIn") return [];
       const lane: LaneRef = { home: { kind: "master" }, target: { kind: "volume" } };
@@ -3766,7 +3766,7 @@ function themeFromUrl(): Theme | null {
   return THEME_IDS.find((id) => id === asked) ?? null;
 }
 
-// ---- round 7, step 2: vocal tracks, the input and the latency (protocol 23) ----
+// ---- Vocal tracks, the input and the latency (protocol 23) ----
 // The states of the mocks F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency and F7-SettingsAdv. The
 // fake answers none of the new commands yet.
 
@@ -3789,7 +3789,7 @@ const micAt = (db: number, clipped = false): MicMeter => ({ track: VOCAL_TRACK_I
 
 /**
  * The five keys tracks of the band and 「6 歌」 below them, with a USB microphone of two channels as the input.
- * The keys stay on 「1 ピアノ」, the keys track selected last (B-94-1; the mocks say 「弾くと鳴る先 6 歌」).
+ * The keys stay on 「1 ピアノ」, the keys track selected last (the mocks say 「弾くと鳴る先 6 歌」).
  */
 function vocalSong(s: AppState, vocal: { armed: boolean; monitor: boolean; selected: boolean; inputReady?: boolean }): void {
   bandSong(s, BAND_TRACKS.slice(0, 5));
@@ -3847,7 +3847,7 @@ SCENES.vocalMonitorOn = {
   meters: { ...QUIET, mics: [micAt(-18)] },
 };
 
-// Round 13 V1 (not from a mock; the proposal's picture): the vocal track while the song plays, four lyric lines in the lane under the
+// Not from a mock; the proposal's picture: the vocal track while the song plays, four lyric lines in the lane under the
 // ruler, the second chosen; the strip under the input meter shows it with its first characters lit, and the next line on the right.
 SCENES.r13V1 = {
   setup(s) {
@@ -3865,7 +3865,7 @@ SCENES.r13V1 = {
   meters: { ...QUIET, mics: [micAt(-20)], position: { tick: 2 * BAR + BAR, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
 };
 
-// Round 13 V2: 「モニター」 on, and 「効果 ▾」 right of it holding 「リバーブ」 30 % and 「明るさ」 +1.5 dB (shoot_ui.py r13V2Window opens its window).
+// 「モニター」 on, and 「効果 ▾」 right of it holding 「リバーブ」 30 % and 「明るさ」 +1.5 dB (shoot_ui.py r13V2Window opens its window).
 SCENES.r13V2 = {
   setup(s) {
     vocalSong(s, { armed: true, monitor: true, selected: true });
@@ -3926,7 +3926,7 @@ SCENES.twoRec = {
 };
 
 /**
- * Round 14 R1: two keyboards plugged in. 「1 ピアノ」 and 「3 ベース」 have their ● set by hand and take one keyboard each; 「2 …」 takes a
+ * Two keyboards plugged in. 「1 ピアノ」 and 「3 ベース」 have their ● set by hand and take one keyboard each; 「2 …」 takes a
  * keyboard that is not plugged in; 「6 歌」 has its ●.
  */
 function twoKeyboardsArmed(s: AppState): number {
@@ -3937,7 +3937,7 @@ function twoKeyboardsArmed(s: AppState): number {
   fakeKeysIn(s.song, s.keyboards.list, [piano!.id, third!.id], { [piano!.id]: first!.id, [other!.id]: "KeyLab 61", [third!.id]: second!.id });
   return third!.id;
 }
-// Round 14 M7: 「1 ピアノ」 frozen, 「2 …」 frozen with its baked sound still being made, the baked sound of 「3 …」 standing in for the PC,
+// 「1 ピアノ」 frozen, 「2 …」 frozen with its baked sound still being made, the baked sound of 「3 …」 standing in for the PC,
 // the others not frozen.
 SCENES.r14M7 = {
   setup(s) {
@@ -3952,7 +3952,7 @@ SCENES.r14M7 = {
   },
   meters: QUIET,
 };
-// Round 14 X7: a song opened from its pack on a PC without one of its plugins: the baked sound the pack brought stands in for
+// A song opened from its pack on a PC without one of its plugins: the baked sound the pack brought stands in for
 // 「1 ピアノ」 (not the sine wave), and 「3 …」 can be frozen with the one it brought.
 SCENES.r14X7StandIn = {
   setup(s) {
@@ -3966,9 +3966,9 @@ SCENES.r14X7StandIn = {
   },
   meters: QUIET,
 };
-// Round 14 R1: three tracks wait for R.
+// Three tracks wait for R.
 SCENES.r14R1 = { setup: (s) => void twoKeyboardsArmed(s), meters: QUIET };
-// Round 14 R1: recording to the three of them at once (the proposal card's 「3 本に録っています」).
+// Recording to the three of them at once (the proposal card's 「3 本に録っています」).
 SCENES.r14R1Rec = {
   setup(s) {
     const third = twoKeyboardsArmed(s);
@@ -3988,7 +3988,7 @@ SCENES.r14R1Rec = {
   },
 };
 
-// Round 13 V9: F7-VocalRec with 「チューナー」 on: the voice is a little sharp of A4 (「A4 +12」).
+// F7-VocalRec with 「チューナー」 on: the voice is a little sharp of A4 (「A4 +12」).
 SCENES.r13V9 = {
   setup(s) {
     vocalSong(s, { armed: true, monitor: true, selected: true });
@@ -4077,7 +4077,7 @@ SCENES.paramsSound = {
   meters: QUIET,
 };
 
-// Round 12 E3: the knobs of the piano, three of them turned, 「明るさ」 chosen.
+// The knobs of the piano, three of them turned, 「明るさ」 chosen.
 SCENES.paramsSoundKnobs = {
   setup(s) {
     bandSong(s);
@@ -4089,7 +4089,7 @@ SCENES.paramsSoundKnobs = {
     (s.status.message = { id: "soundKnobSelected", loopBars: null, track: { number: 1, name: "ピアノ" }, knob: "brightness" }),
   meters: QUIET,
 };
-// Round 12 E3: a drum kit uses only 「明るさ」 and 「のび」; the other two rows are disabled.
+// A drum kit uses only 「明るさ」 and 「のび」; the other two rows are disabled.
 SCENES.paramsSoundDrums = {
   setup(s) {
     bandSong(s);
@@ -4112,7 +4112,7 @@ const HARMONY: FakeAudio = { id: 61, file: "ハモり.wav", sampleRate: 48000, b
 const LONG_MP3: FakeAudio = { id: 62, file: "ドラム.mp3", sampleRate: 44100, bits: null, channels: 2, frames: 180 * 44100, growingTo: 72 * 44100 };
 const DRUMS_WAV: FakeAudio = { id: 63, file: "ドラム.wav", sampleRate: 44100, bits: 16, channels: 2, frames: 5 * 44100 };
 /** What the `peaks` invoke of the fake knows, by the file's number in the audio table. */
-/** The three takes of 「歌 1」 in `compTakes` (round 12, A8): four bars each, one file a take. */
+/** The three takes of 「歌 1」 in `compTakes`: four bars each, one file a take. */
 const COMP_TAKES: FakeAudio[] = [66, 67, 68].map((id) => ({ ...TAKE_1, id, file: `歌 ${id}.wav` }));
 export const FAKE_AUDIO = new Map<number, FakeAudio>(
   [RECORDING_AUDIO, TAKE_1, HARMONY, LONG_MP3, DRUMS_WAV, { ...TAKE_1, id: 64, missing: true }, { ...HARMONY, id: 65, missing: true }, ...COMP_TAKES].map((a) => [a.id, a]),
@@ -4172,7 +4172,7 @@ SCENES.audioDrop = audioDrop("ドラム キック.wav", 8, 0, 520, 385);
 SCENES.audioDropRight = audioDrop("ドラム キック.wav", 8, 0, 760, 385);
 // An SF2 file among them: 「SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ」.
 SCENES.audioDropMixed = audioDrop("ドラム キック.wav", 4, 1, 520, 385);
-// Round 14 X1: one MIDI file over a keys track: the frame is on a new row, from the head of the bar under the pointer.
+// One MIDI file over a keys track: the frame is on a new row, from the head of the bar under the pointer.
 SCENES.midiDrop = {
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: false });
@@ -4183,7 +4183,7 @@ SCENES.midiDrop = {
   meters: QUIET,
   events: [{ type: "fileDrag", x: 640, y: 385 }],
 };
-// Round 14 F2: keys the person set (Save, the mixer, 「MIDI を読みこむ…」, a newer meloet's), for the key list.
+// Keys the person set (Save, the mixer, 「MIDI を読みこむ…」, a newer meloet's), for the key list.
 SCENES.r14Shortcuts = {
   setup(s) {
     bandSong(s);
@@ -4197,7 +4197,7 @@ SCENES.r14Shortcuts = {
   },
   meters: QUIET,
 };
-// Round 14 X1: the question about the file's tempo and time signature.
+// The question about the file's tempo and time signature.
 SCENES.midiAsk = {
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: false });
@@ -4206,7 +4206,7 @@ SCENES.midiAsk = {
   },
   meters: QUIET,
 };
-// Round 14 X1: what the status line says once the file went in.
+// What the status line says once the file went in.
 SCENES.midiImported = {
   setup(s) {
     vocalSong(s, { armed: false, monitor: false, selected: false });
@@ -4275,7 +4275,7 @@ SCENES.audioKinds = {
 
 /** The clip of `compTakes`; its takes have the three ids after it. */
 export const COMP_CLIP = 90;
-// Round 12, A8: 「歌 1」 over bars 5–8 with three takes and 「いいとこ取り」: take 1, then take 3, then take 2 (the mock of the
+// 「歌 1」 over bars 5–8 with three takes and 「いいとこ取り」: take 1, then take 3, then take 2 (the mock of the
 // round's spec). The clip shows take 3. The band under the track is the screen's own (opened from the clip's menu).
 SCENES.compTakes = {
   setup(s) {
@@ -4299,7 +4299,7 @@ SCENES.compTakes = {
 
 /** The clip of `r13V5`; its take has the id after it. */
 const VOICE_CLIP = 96;
-// Round 13, V5: 「歌 テイク 1」 over bars 5–8 of 「6 歌」, not chosen yet, the piano roll closed. The shot r13V5 of
+// 「歌 テイク 1」 over bars 5–8 of 「6 歌」, not chosen yet, the piano roll closed. The shot r13V5 of
 // shoot_ui.py presses the clip and then E, so the piano roll opens on it through the fake's own rules: its voice as blobs
 // on the key rows with the measured pitch as a line. The third blob was moved down a semitone and the fifth made flat by
 // 60 %. Which blobs are chosen is the screen's own.
@@ -4317,7 +4317,7 @@ SCENES.r13V5 = {
   meters: QUIET,
 };
 
-// Round 13 (user:2026-11-29): r13V5 with the clip stretched to the song's tempo (it was played at 120, the song is at 96), so the
+// r13V5 with the clip stretched to the song's tempo (it was played at 120, the song is at 96), so the
 // voice's own engine cannot be used for it. The shot r13V5Smooth opens 「作り方」: 「なめらか（Stretch）」 chosen, 「声向き（PSOLA）」
 // disabled.
 SCENES.r13V5Smooth = {
@@ -4328,7 +4328,7 @@ SCENES.r13V5Smooth = {
   meters: QUIET,
 };
 
-// Round 14 R4: r13V5 with a second vocal track 「7 歌 2」 that is chosen as 「主旋律」, and the head of the fourth blob moved
+// r13V5 with a second vocal track 「7 歌 2」 that is chosen as 「主旋律」, and the head of the fourth blob moved
 // 50 ms later (the gray.7 border is where it was sung). The shot presses the clip and E as r13V5 does, then that blob.
 SCENES.r14R4 = {
   setup(s) {
@@ -4342,7 +4342,7 @@ SCENES.r14R4 = {
   meters: QUIET,
 };
 
-// Round 14 R9: r13V5 with lyric lines on bars 5 to 8, the melody the voice sings in tune on 「5 シンセ」 over bars 5–8 (the
+// r13V5 with lyric lines on bars 5 to 8, the melody the voice sings in tune on 「5 シンセ」 over bars 5–8 (the
 // guide 「自動」 picks), and 「歌い直しリスト」 of 「6 歌」 open as Rust would list it (the card's three lines). The shot presses the
 // clip and E as r13V5 does: the guide's notes are drawn faintly behind the blobs.
 function retakeSong(s: AppState): void {
@@ -4377,7 +4377,7 @@ SCENES.r14R9 = {
   },
   meters: QUIET,
 };
-// Round 14 R9: the guide line while the song plays: the piano roll on the clip of r13V5 (the shot presses it and E), the
+// The guide line while the song plays: the piano roll on the clip of r13V5 (the shot presses it and E), the
 // listener moving from bar 5 and the input singing D4 −20 cents, heard 60 ms before each message.
 SCENES.r14R9Line = {
   setup(s) {
@@ -4391,7 +4391,7 @@ SCENES.r14R9Line = {
   },
 };
 
-// Round 14 N1: compTakes with three lyric lines over the clip (bars 5–8) and its take table open as Rust would give it:
+// compTakes with three lyric lines over the clip (bars 5–8) and its take table open as Rust would give it:
 // the rows cut a little before bars 6 and 7, the marks of the card's sample, and the second row heard in take 3.
 // r14N1Listening: the table while the voices of the takes are still looked for.
 SCENES.r14N1 = {
@@ -4422,7 +4422,7 @@ SCENES.r14N1Listening = {
   meters: QUIET,
 };
 
-// Round 12, A9: 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
+// 「ノーマライズ」 of the right clip, which is too quiet to reach −1.0 dB (+12.0 dB, as far as it goes).
 SCENES.audioNormalized = {
   setup(s) {
     audioEditSong(s);
@@ -4434,7 +4434,7 @@ SCENES.audioNormalized = {
   meters: QUIET,
 };
 
-// Round 12, A7: 「このトラックを音にする」 of 「1 ピアノ」 while it runs (「音にしています… 40 %」 with 「やめる」), and its step: 「ピアノ（音）」
+// 「このトラックを音にする」 of 「1 ピアノ」 while it runs (「音にしています… 40 %」 with 「やめる」), and its step: 「ピアノ（音）」
 // right below with the audio, the piano muted.
 SCENES.bouncing = {
   setup(s) {
@@ -4490,7 +4490,7 @@ SCENES.stretchPitch = {
   bands: ["params"],
   meters: QUIET,
 };
-// Round 12, M7 「音程を寄せる」: tuned by 60 % toward A minor, the scale the clip took, while the song is in C major
+// 「音程を寄せる」: tuned by 60 % toward A minor, the scale the clip took, while the song is in C major
 // now (「いまのスケールにする」 can be pressed).
 SCENES.stretchTune = {
   setup(s) {
@@ -4516,7 +4516,7 @@ SCENES.stretchNoTempo = {
   bands: ["params"],
   meters: QUIET,
 };
-// Round 14 E3 「ワープ」: a file brought in with 「ワープ」 on. Its onsets are drawn over the clip: on the eighth-note grid
+// 「ワープ」: a file brought in with 「ワープ」 on. Its onsets are drawn over the clip: on the eighth-note grid
 // in accent, off it in gray.10.
 function warpSong(s: AppState): void {
   stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
@@ -4550,7 +4550,7 @@ SCENES.warpSnapped = {
   bands: ["params"],
   meters: QUIET,
 };
-// Round 14 R5 「音量の線」: the chosen clip's volume line after 「大きさをそろえる」 (a made-up word every half note), in its tall
+// 「音量の線」: the chosen clip's volume line after 「大きさをそろえる」 (a made-up word every half note), in its tall
 // row: the line goes up for the quiet words and down for the loud ones, and its points are squares on it.
 function levelSong(s: AppState): void {
   stretchSong(s, "歌 テイク 1", fakeAudioClip(TAKE_1, { gainDb: -3 }));
@@ -4612,13 +4612,13 @@ SCENES.stretchRamp = {
   meters: QUIET,
 };
 
-// ---- round 7, step 5: writing the song out (protocol 26) ----
+// ---- Writing the song out (protocol 26) ----
 // The states of the mocks F7-Export and F7-Exporting. The numbers of a check or of a run
 // move only when a scene sets them.
 
 /**
  * The dialog of F7-Export for the song of the band: the check is done, nothing clips, no plugin has stopped.
- * 「音の大きさ」 (round 12 F1) follows the check and the range as Rust has it; `over` gives only the choice. So does
+ * 「音の大きさ」 follows the check and the range as Rust has it; `over` gives only the choice. So does
  * 「入れるトラック」 of MIDI (protocol 36): what it takes follows the song and `midiTracks`, `midiNumbers`.
  */
 function fakeExportDialog(song: SongView, over: Partial<ExportDialogView> = {}): ExportDialogView {
@@ -4662,7 +4662,7 @@ function fakeExportDialog(song: SongView, over: Partial<ExportDialogView> = {}):
     master: "without",
     ...over,
   };
-  // Round 12 F2: a wav holds no picture, nor does a MIDI file.
+  // A wav holds no picture, nor does a MIDI file.
   return { ...d, pictureUsable: holdsPicture(d.format), ...fakeLoudnessOf(d.check, d.range, d.loudness), ...fakeMidiOf(song, d) };
 }
 
@@ -4708,7 +4708,7 @@ SCENES.exportAdvanced = exportDialogScene({
 });
 // The check could not run: a plugin did not load for the export.
 SCENES.exportCheckFailed = exportDialogScene({ check: { state: "failed", reason: { kind: "plugin", name: "Surge XT" } }, canExport: false });
-// Round 12 F1 「音の大きさ」: 「公開先に合わせる」 makes a quiet song 4.6 dB louder.
+// 「音の大きさ」: 「公開先に合わせる」 makes a quiet song 4.6 dB louder.
 SCENES.exportLoudness = exportDialogScene({ check: { state: "done", peakDb: -6.8, clips: false, over: 0, lufs: -18.6, truePeakDb: -6.0 }, loudness: "match" });
 // The true peak stops it: 「−1 dBTP を越えないよう、−15.2 LUFS になります」.
 SCENES.exportLoudnessLimited = exportDialogScene({ check: { state: "done", peakDb: -3.4, clips: false, over: 0, lufs: -17.4, truePeakDb: -3.2 }, loudness: "match" });
@@ -4718,7 +4718,7 @@ SCENES.exportLoudnessQuieter = exportDialogScene({ check: { state: "done", peakD
 SCENES.exportLoudnessCounting = exportDialogScene({ check: { state: "counting", percent: 38, peakDb: -3.5, clips: false, over: 0, lufs: -19.0, truePeakDb: -3.1 }, loudness: "match" });
 // A song near silence: 「公開先に合わせる」 cannot be chosen.
 SCENES.exportLoudnessSilent = exportDialogScene({ check: { state: "done", peakDb: null, clips: false, over: 0, lufs: null, truePeakDb: null } });
-// Round 12 F2 「曲の情報」 in 「くわしく」: a flac with its title, artist and picture.
+// 「曲の情報」 in 「くわしく」: a flac with its title, artist and picture.
 const songInfoFlac: Partial<ExportDialogView> = {
   format: "flac",
   place: "~/音楽/はじめての曲.flac",
@@ -4756,7 +4756,7 @@ SCENES.exportReplaceClips = exportDialogScene({
   replace: { count: 1, file: "はじめての曲.wav" },
 });
 
-// Round 13 P4: 「トラックごと」 with 「マスター」 「通さない」. A track alone goes over 0 dB, and the hint points at the track faders.
+// 「トラックごと」 with 「マスター」 「通さない」. A track alone goes over 0 dB, and the hint points at the track faders.
 SCENES.r13P4 = exportDialogScene({
   range: "tracks",
   place: "~/音楽/",
@@ -4829,7 +4829,7 @@ const EXPORTED_FILE = "はじめての曲.wav";
 SCENES.exporting = exportingScene({ state: "running", percent: 46, file: EXPORTED_FILE, remainingS: 40, realtime: false, realtimeForced: false, lengthS: 182 });
 // Spec 6 「実時間で書き出している」: 「速く書き出せないプラグインがあるので、実時間で書き出します（3:02）。」
 SCENES.exportingRealtime = exportingScene({ state: "running", percent: 12, file: EXPORTED_FILE, remainingS: 160, realtime: true, realtimeForced: true, lengthS: 182 });
-/** A made-up song for 「書き出しました」 (round 12 E9): a quiet start, two louder parts, and the tail dying away. */
+/** A made-up song for 「書き出しました」: a quiet start, two louder parts, and the tail dying away. */
 export function fakeExportWave(): number[] {
   return Array.from({ length: EXPORT_WAVE_BARS }, (_, i) => {
     const x = i / EXPORT_WAVE_BARS;
@@ -4838,7 +4838,7 @@ export function fakeExportWave(): number[] {
     return Math.max(0, Math.min(255, Math.round(255 * shape * beat)));
   });
 }
-// Spec 6 「書き出した」 and 「書き出しが終わった」, with 「フォルダをひらく」; and the dialog 「書き出しました」 (round 12 E9).
+// Spec 6 「書き出した」 and 「書き出しが終わった」, with 「フォルダをひらく」; and the dialog 「書き出しました」.
 SCENES.exportDone = exportingScene({
   state: "done",
   file: EXPORTED_FILE,
@@ -4868,7 +4868,7 @@ SCENES.exportDoneTracks = exportingScene({
   truePeakDb: null,
   midiTracks: null,
 });
-// An mp3 (round 12 F2): 「3 分 2 秒 ・ 48000 Hz ・ 192 kbps」.
+// An mp3: 「3 分 2 秒 ・ 48000 Hz ・ 192 kbps」.
 SCENES.exportDoneMp3 = exportingScene({
   state: "done",
   file: "はじめての曲.mp3",
@@ -4917,7 +4917,7 @@ SCENES.exportDoneMidiTracks = exportingScene({
 SCENES.exportCancelled = exportingScene({ state: "cancelled" });
 SCENES.exportFailed = exportingScene({ state: "failed", reason: { kind: "cannotWrite" } });
 
-// Round 14 X4 「ほかのソフトへ渡す」: the dialog at the hand-off, its question about a folder with files, a disk without room, and
+// 「ほかのソフトへ渡す」: the dialog at the hand-off, its question about a folder with files, a disk without room, and
 // the run that ended (「9 つのファイル」, the folder).
 const handoffScene = (over: Partial<ExportDialogView> = {}): SceneDef => ({
   setup(s) {
@@ -4947,7 +4947,7 @@ SCENES.exportDoneHandoff = exportingScene({
 });
 SCENES.exportFailedNoRoom = exportingScene({ state: "failed", reason: { kind: "noRoom", needMb: 1200 } });
 
-// Round 14 X7 「箱に詰める」: the dialog at the pack (one track with plugins that gets no baked sound), and the run that ended.
+// 「箱に詰める」: the dialog at the pack (one track with plugins that gets no baked sound), and the run that ended.
 const boxScene = (over: Partial<ExportDialogView> = {}): SceneDef => ({
   setup(s) {
     exportDialogScene().setup(s);
@@ -4974,7 +4974,7 @@ SCENES.exportDonePack = exportingScene({
   midiTracks: null,
 });
 
-// ---- round 8 (protocol 27): the sound pack, several vocal clips, the check and the solo of the export ----
+// ---- The sound pack, several vocal clips, the check and the solo of the export ----
 // The states of the mocks F8-PackAsk, F8-PackGet, F8-PackFail, F8-PackSettings, F8-MultiClip, F8-ExportCheck and
 // F8-ExportClip. A scene's fetch stands still; 「取りにいく」 starts one that moves.
 
@@ -5015,7 +5015,7 @@ SCENES.packSettings = {
 // Spec 6 「音の素材 ・ 新しい包み」: said once at a start.
 SCENES.packNew = packScene((s) => (s.sounds.newPackBytes = 12 * MB), { id: "newPack", bytes: 12 * MB });
 
-// ---- round 10 (protocol 29): the row 「AI とつなぐ」 of the advanced sound settings (P10-AiLink, option B) ----
+// ---- The row 「AI とつなぐ」 of the advanced sound settings (P10-AiLink, option B) ----
 const aiLinkScene = (aiLink: AppState["aiLink"]): SceneDef => ({
   setup(s) {
     settingsAdv7(s);
@@ -5028,7 +5028,7 @@ SCENES.aiLinkOff = aiLinkScene({ on: false, port: "closed" });
 SCENES.aiLinkWaiting = aiLinkScene({ on: true, port: "waiting" });
 SCENES.aiLinkConnected = aiLinkScene({ on: true, port: "connected" });
 
-// ---- round 12 (D1): 「新しい版をたしかめる」 ----
+// ---- 「新しい版をたしかめる」 ----
 const NEW_VERSION = "0.4.0";
 // The look found a newer version: the status line says so while stopped (「meloet について」 has the same line: the shot aboutNewVersion).
 SCENES.newVersion = {
@@ -5048,7 +5048,7 @@ SCENES.checkUpdatesOff = {
   meters: QUIET,
   scrollToEnd: true,
 };
-// ---- round 12 R3: the metronome on, −12 dB, 「ピッ」, 「録音のときだけ」 (the mock of the spec). The window opens from the ▾ (shoot_ui.py metronomeWindow).
+// ---- The metronome on, −12 dB, 「ピッ」, 「録音のときだけ」 (the mock of the spec). The window opens from the ▾ (shoot_ui.py metronomeWindow).
 SCENES.metronome = {
   setup(s) {
     ready(s);
@@ -5056,7 +5056,7 @@ SCENES.metronome = {
   },
   meters: QUIET,
 };
-// ---- round 12 E2: the arpeggio of 「1 ピアノ」 (the track the keyboards play) on: 「アルペジオ」 lit in the input meter and in the
+// ---- The arpeggio of 「1 ピアノ」 (the track the keyboards play) on: 「アルペジオ」 lit in the input meter and in the
 // heading of its strip. arpSettings: other values, for the ▾ window (shoot_ui.py arpWindow opens it).
 const arpScene = (arp: Partial<Arp>, bands: Band[]): SceneDef => ({
   setup(s) {
@@ -5068,7 +5068,7 @@ const arpScene = (arp: Partial<Arp>, bands: Band[]): SceneDef => ({
 });
 SCENES.arpOn = arpScene({}, ["mixer"]);
 SCENES.arpSettings = arpScene({ shape: "upDown", rate: "eighth", triplet: true, octaves: 2, hold: true }, ["mixer"]);
-// ---- round 13 V3: 「声の音 ▾」 above the inserts of the vocal tracks, the mixer open. 「6 歌」 has 「くっきり」 at 60 %, 「7 コーラス」
+// ---- 「声の音 ▾」 above the inserts of the vocal tracks, the mixer open. 「6 歌」 has 「くっきり」 at 60 %, 「7 コーラス」
 // 「やさしく」 at 75 % changed by hand after it (the name is cut, whole on hover), 「8 歌 3」 nothing yet; every strip keeps the two
 // rows, empty on the keys tracks, the returns and the master. r13V3Menu (shoot_ui.py) opens the list of 「6 歌」.
 SCENES.r13V3 = {
@@ -5088,7 +5088,7 @@ SCENES.r13V3 = {
   bands: ["mixer"],
   meters: { ...QUIET, mics: [micAt(-24)] },
 };
-// ---- round 12 M2: 「音が大きすぎます」 while the band plays. With the master's limiter holding the sound down (the mock),
+// ---- 「音が大きすぎます」 while the band plays. With the master's limiter holding the sound down (the mock),
 // and with the limiter passed by, the master going over 0 dB.
 const tooLoudScene = (limiter: boolean): SceneDef => ({
   setup(s) {
@@ -5108,7 +5108,7 @@ const tooLoudScene = (limiter: boolean): SceneDef => ({
 });
 SCENES.tooLoudLimiter = tooLoudScene(true);
 SCENES.tooLoudOver = tooLoudScene(false);
-// ---- round 12 E7: the bars of the master's sound left of 「マスター」 while the band plays (the mock of the spec), and with
+// ---- The bars of the master's sound left of 「マスター」 while the band plays (the mock of the spec), and with
 // 「表示 ▸ 音の動きを見せる」 off. The bars are the scene's master as a song would sound (`fakeSpectrum`).
 const spectrumScene = (on: boolean, at = "9.1.000"): SceneDef => ({
   setup(s) {
@@ -5123,7 +5123,7 @@ SCENES.spectrumOff = spectrumScene(false);
 // The same at bars 10 and 100, where the position readout is one and two characters longer.
 SCENES.spectrumBar10 = spectrumScene(true, "10.1.000");
 SCENES.spectrumBar100 = spectrumScene(true, "100.1.000");
-// ---- round 13 P3: 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
+// ---- 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
 // status line. shoot_ui.py r13P3Menu opens its ▾.
 SCENES.r13P3 = {
   setup(s) {
@@ -5141,7 +5141,7 @@ SCENES.r13P3 = {
     position: playingAt("9.1.000"),
   },
 };
-// ---- round 12 M3: 「仕上げのメーター」 right of the master strip while the band plays (the numbers of the spec's picture); with
+// ---- 「仕上げのメーター」 right of the master strip while the band plays (the numbers of the spec's picture); with
 // 「モノで聞く」 on; and stopped with nothing heard yet (「−∞」).
 const finishScene = (how: "playing" | "mono" | "silent"): SceneDef => ({
   setup(s) {
@@ -5165,7 +5165,7 @@ SCENES.finishMeters = finishScene("playing");
 SCENES.finishMetersMono = finishScene("mono");
 SCENES.finishMetersSilent = finishScene("silent");
 
-// V4 (round 13): 「パンチ」 on in the transport, and the red 「録音の範囲」 (bars 6–8) under the loop bar (bars 5–9) on the ruler.
+// 「パンチ」 on in the transport, and the red 「録音の範囲」 (bars 6–8) under the loop bar (bars 5–9) on the ruler.
 SCENES.r13V4 = {
   setup(s) {
     SCENES.loop!.setup!(s);
@@ -5213,7 +5213,7 @@ SCENES.exportCheck = checkScene({ state: "counting", percent: 38, peakDb: -3.5, 
 // F8-ExportClip: 「0 dB をこえる所が 3 か所あります（いちばん大きい所 +1.2 dB）。音が割れます。」
 SCENES.exportClip = checkScene({ state: "done", peakDb: 1.2, clips: true, over: 3, lufs: null, truePeakDb: null }, false);
 
-// Round 14 E7 (not from a mock; the proposal's picture): the 「コード」 lane under the ruler with C, Am, F and G7 a bar each and D from
+// Not from a mock; the proposal's picture: the 「コード」 lane under the ruler with C, Am, F and G7 a bar each and D from
 // bar 5, the key C major at the head and a key change to D major at bar 5; Am chosen; the piano follows the chords. r14E7Roll: the piano
 // roll shows the clip 「イントロ」, the rows of the chord sounding there lit.
 function chordLaneSong(s: AppState): void {
@@ -5237,7 +5237,7 @@ function chordLaneSong(s: AppState): void {
 }
 SCENES.r14E7 = { setup: chordLaneSong, meters: QUIET };
 SCENES.r14E7Roll = { setup: chordLaneSong, bands: ["pianoRoll"], meters: QUIET };
-// Both lanes: 「コード」 right under the ruler, 「歌詞」 under it (user:2026-11-29).
+// Both lanes: 「コード」 right under the ruler, 「歌詞」 under it (user).
 SCENES.r14E7Lyrics = {
   setup(s) {
     chordLaneSong(s);
@@ -5248,7 +5248,7 @@ SCENES.r14E7Lyrics = {
   },
   meters: QUIET,
 };
-// Round 14 M11 (the box of the proposal card): 「聞きくらべ」 of the compressor of 2, chosen in the panel; `heardIn`, `louderDb` and
+// The box of the proposal card: 「聞きくらべ」 of the compressor of 2, chosen in the panel; `heardIn`, `louderDb` and
 // `measuring` as the scene says (the fake measures nothing).
 function compareScene(heardIn: boolean, louderDb: number | null, measuring: boolean): SceneDef {
   return {
@@ -5267,7 +5267,7 @@ function compareScene(heardIn: boolean, louderDb: number | null, measuring: bool
 SCENES.r14M11 = compareScene(false, 1.8, false);
 SCENES.r14M11Measuring = compareScene(true, null, true);
 SCENES.r14M11Quieter = compareScene(true, -1.2, false);
-// Round 14 M5 (the proposal card's sample): the EQ of 2 ベース, its low cut at 24 dB/oct, 「帯域 3」 chosen at 2.4 kHz −4.5 dB,
+// The proposal card's sample: the EQ of 2 ベース, its low cut at 24 dB/oct, 「帯域 3」 chosen at 2.4 kHz −4.5 dB,
 // band 5 in use, over the sound that comes out of it while the song plays. `spectrum`: 「スペクトル」 on.
 function eqScene(spectrum: boolean, plain: boolean): SceneDef {
   return {
@@ -5307,7 +5307,7 @@ function eqScene(spectrum: boolean, plain: boolean): SceneDef {
 SCENES.r14M5 = eqScene(true, false);
 SCENES.r14M5New = eqScene(false, true);
 
-// Round 14 K1 (the proposal card's picture): the section lane over the markers of R10-Markers, 「サビ」 and 「Aメロ」 with colors.
+// The proposal card's picture: the section lane over the markers of R10-Markers, 「サビ」 and 「Aメロ」 with colors.
 // `r14K1Heard`: 「並べかえの試し聞き」 plays 「サビ → Aメロ → サビ」, the second box sounding. `r14K1Jump`: 「サビ」 was pressed
 // while the song plays, and waits for the end of the bar.
 function sectionsScene(more: (s: AppState) => void = () => {}): SceneDef {
@@ -5321,7 +5321,7 @@ function sectionsScene(more: (s: AppState) => void = () => {}): SceneDef {
     meters: QUIET,
   };
 }
-// Round 14 E11: the quantize panel with 「クセを残す」 on and 「タイミングのクセ」 under it.
+// The quantize panel with 「クセを残す」 on and 「タイミングのクセ」 under it.
 SCENES.r14E11 = {
   setup: (s) => {
     pianoRollSong(s);
@@ -5330,7 +5330,7 @@ SCENES.r14E11 = {
   bands: ["pianoRoll"],
   meters: QUIET,
 };
-// Round 14 O2: 「ペダルのにごり取り」; the take's pedal has four spots (two late, one pressed again too early, one left by fingers).
+// 「ペダルのにごり取り」; the take's pedal has four spots (two late, one pressed again too early, one left by fingers).
 SCENES.r14O2 = {
   setup: (s) => {
     pianoRollSong(s);
@@ -5339,7 +5339,7 @@ SCENES.r14O2 = {
   bands: ["pianoRoll"],
   meters: QUIET,
 };
-// Round 14 E1: the quantize panel with a groove taken out of a clip chosen, 「強さも寄せる」 on, and a track the 「ノリの親」.
+// The quantize panel with a groove taken out of a clip chosen, 「強さも寄せる」 on, and a track the 「ノリの親」.
 SCENES.r14E1 = {
   setup: (s) => {
     pianoRollSong(s);
@@ -5376,7 +5376,7 @@ SCENES.r14K1Jump = {
   meters: { ...QUIET, position: { tick: 6 * BAR + TPQ, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
 };
 
-// Round 14 E4: 「ドラム」 of the vocal track made into a sound on the track below it, selected, its panel open.
+// 「ドラム」 of the vocal track made into a sound on the track below it, selected, its panel open.
 function samplerSong(s: AppState, form: "keys" | "slices"): FakeTrack {
   stretchSong(s, "ドラム", fakeAudioClip(DRUMS_WAV, fakeStretch(null, FAKE_SONG_BPM)));
   const frames = 4 * FAKE_SAMPLER_RATE;
@@ -5420,7 +5420,7 @@ SCENES.r14E4Shelf = {
   bands: ["shelf"],
   meters: QUIET,
 };
-// Round 14 X2 (no mock): the first track's sound is an outside device, selected, its settings in the parameters panel.
+// No mock: the first track's sound is an outside device, selected, its settings in the parameters panel.
 function outsideSong(s: AppState, connected = true): FakeTrack {
   s.audio.midiOuts = FAKE_OUT_PORTS.filter((p) => connected || p !== FAKE_OUT_PORTS[0]);
   s.audio.midiClock = { port: FAKE_OUT_PORTS[1]!.id, name: FAKE_OUT_PORTS[1]!.name, connected: true };
@@ -5456,7 +5456,7 @@ SCENES.r14X2Shelf = {
   meters: QUIET,
 };
 
-// Round 14 M10 (no mock): the mixer band with two kept mixes, 「サビ用」 as the song's mix is now.
+// No mock: the mixer band with two kept mixes, 「サビ用」 as the song's mix is now.
 function mixSnapshotSong(s: AppState): void {
   mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
   s.params = { selected: null, clips: null };
@@ -5468,7 +5468,7 @@ function mixSnapshotSong(s: AppState): void {
 }
 SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
 
-// Round 14 R8 (the sample of the proposal card): the clip 「Aメロ」 has four takes of one phrase and shows take 2 in the piano roll.
+// The sample of the proposal card: the clip 「Aメロ」 has four takes of one phrase and shows take 2 in the piano roll.
 // `r14R8`: compared with take 4. `r14R8Off`: the row of the takes with nothing compared.
 for (const take of r8Takes()) FAKE_TAKES.set(take.id, take);
 function keysTakesSong(s: AppState, compared: boolean): void {
@@ -5487,7 +5487,7 @@ const R8_METERS: FakeMeters = { ...QUIET, position: { tick: 4 * BAR, ticksPerUs:
 SCENES.r14R8 = { setup: (s) => keysTakesSong(s, true), bands: ["pianoRoll"], meters: R8_METERS };
 SCENES.r14R8Off = { setup: (s) => keysTakesSong(s, false), bands: ["pianoRoll"], meters: R8_METERS };
 
-// Round 14 N2 (the sample of the proposal card): the clip 「サビ」 of two bars shows its one take in the piano roll; the right hand of bar 6
+// The sample of the proposal card: the clip 「サビ」 of two bars shows its one take in the piano roll; the right hand of bar 6
 // was played again along with the song, and waits. `r14N2`: 「弾き直し」 is on and the notes that would go are shown. `r14N2Off`: nothing waits.
 function replaySong(s: AppState, waiting: boolean): void {
   ready(s);
@@ -5533,7 +5533,7 @@ SCENES.r14M10Measuring = {
     s.workspace.mixListen = { ...listen, level: { ...fakeMixLevel(s, { kind: "here" }), louderDb: null, state: { kind: "measuring", percent: 40 } } };
   },
 };
-// Round 14 AI3 (the sample of the proposal card): two proposals of an AI wait. `r14AI3`: nothing heard yet. `r14AI3Heard`: the
+// The sample of the proposal card: two proposals of an AI wait. `r14AI3`: nothing heard yet. `r14AI3Heard`: the
 // first is heard while the song plays, without its last part. `r14AI3Stale`: the song changed since they were made.
 SCENES.r14AI3 = {
   setup(s) {
@@ -5560,7 +5560,7 @@ SCENES.r14AI3Stale = {
     s.workspace.proposals = { ...s.workspace.proposals!, stale: true };
   },
 };
-// Round 14 X6 (no mock): two SFZ files were added; the kit is on a track, and its sound is chosen in the parameters panel.
+// No mock: two SFZ files were added; the kit is on a track, and its sound is chosen in the parameters panel.
 const SFZ_KIT = "Room Kit.sfz";
 function sfzSong(s: AppState): void {
   bandSong(s, BAND_TRACKS.slice(0, 4));
@@ -5608,7 +5608,7 @@ SCENES.r14X6Drop = {
   after: (s) => (s.status.message = { id: "sfzDragging" }),
   meters: QUIET,
 };
-// Round 14, removing sounds added later (no mock): 「Room Kit.sfz を外す」 was chosen and the kit is on a track.
+// No mock: 「Room Kit.sfz を外す」 was chosen and the kit is on a track.
 SCENES.r14UnaddSfzAsk = {
   setup(s) {
     sfzSong(s);
@@ -5626,7 +5626,7 @@ SCENES.r14M10History = {
     s.workspace.mixListen = fakeMixListen(s, { kind: "step", index: 10, step: 10 });
   },
 };
-// Round 14 F3 (no mock): the mixer with templates of every kind kept. tools/design/shoot_ui.py opens 「雛形から新しい曲 ▸」, the
+// No mock: the mixer with templates of every kind kept. tools/design/shoot_ui.py opens 「雛形から新しい曲 ▸」, the
 // 「残した並びを入れる ▸」 of an insert slot, and the name box of a track's 「雛形として残す…」.
 SCENES.r14F3 = {
   ...SCENES.mixer!,
@@ -5640,7 +5640,7 @@ SCENES.r14F3 = {
     fakeTemplate(s, "ドラムのバス", "chain", 2);
   },
 };
-// Round 14 M12 (no mock; the proposal card): the six tracks of R7-Arrange6, the clash map of 「2 ベース」 under its row.
+// No mock; the proposal card: the six tracks of R7-Arrange6, the clash map of 「2 ベース」 under its row.
 SCENES.r14M12 = {
   setup(s) {
     bandSong(s);
@@ -5663,7 +5663,7 @@ SCENES.r14M12Stale = {
   },
   meters: QUIET,
 };
-// Round 14 F5 (no mock): the history band with macros kept. The rows a recording made cannot be part of a macro, nor the marker
+// No mock: the history band with macros kept. The rows a recording made cannot be part of a macro, nor the marker
 // and the loop (places of this song); row 12 is the run of a macro. tools/design/shoot_ui.py turns 「型にする」 on and picks rows,
 // and opens 「型を行う ▸」 of 「編集」.
 SCENES.r14F5 = {
@@ -5680,7 +5680,7 @@ SCENES.r14F5 = {
     return r;
   }),
 };
-// Round 14 AI4 (no mock): the piano roll with notes selected, the AI link connected, and what was just shown to the AI (the status
+// No mock: the piano roll with notes selected, the AI link connected, and what was just shown to the AI (the status
 // line and the note kept). tools/design/shoot_ui.py opens 「編集」 and its 「AI に見せる…」 box.
 SCENES.r14AI4 = {
   ...SCENES.pianoRoll!,
@@ -5693,7 +5693,7 @@ SCENES.r14AI4 = {
     s.status.message = { id: "pointedForAi" };
   },
 };
-// Round 14 E12 (no mock): the ear-copy desk open on the clip 「ベース」 of a keys track, listening to the reference with the low focus;
+// No mock: the ear-copy desk open on the clip 「ベース」 of a keys track, listening to the reference with the low focus;
 // the loop's range is bars 1–3 and the first two notes found are written. `r14E12Playing`: the part heard at 75 %. `r14E12NoRange`: the
 // song has no loop range.
 const E12_TAKE = 980;
@@ -5725,7 +5725,7 @@ function earSong(s: AppState, playing: boolean, range: boolean): void {
 SCENES.r14E12 = { setup: (s) => earSong(s, false, true), bands: ["pianoRoll"], meters: QUIET };
 SCENES.r14E12Playing = { setup: (s) => earSong(s, true, true), bands: ["pianoRoll"], meters: QUIET };
 SCENES.r14E12NoRange = { setup: (s) => earSong(s, false, false), bands: ["pianoRoll"], meters: QUIET };
-// Round 14 N7 (no mock; the proposal card): the six tracks of R7-Arrange6 with 「AI の手伝いの記録」 open.
+// No mock; the proposal card: the six tracks of R7-Arrange6 with 「AI の手伝いの記録」 open.
 SCENES.r14N7 = {
   setup(s) {
     bandSong(s);
@@ -5764,9 +5764,9 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
     case "openPack":
       if (view.dialog || view.run?.state === "running" || busy) return [];
       view.dialog = fakeExportDialog(state.song, { canExport: state.song.tracks.some((t) => t.clips.length > 0) });
-      // Round 14 X4: 「ほかのソフトへ渡す…」 opens it at the hand-off.
+      // 「ほかのソフトへ渡す…」 opens it at the hand-off.
       if (command.type === "openHandoff" && state.song.tracks.length > 0) Object.assign(view.dialog, fakeHandoffOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
-      // Round 14 X7: 「箱に詰める…」 opens it at the pack.
+      // 「箱に詰める…」 opens it at the pack.
       if (command.type === "openPack" && state.song.tracks.length > 0) Object.assign(view.dialog, fakePackOf(state.song, view.dialog, fakeExportFolder(view.dialog)));
       view.run = null;
       message = { id: "exportDialogOpen" };
@@ -5797,7 +5797,7 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
         if ((c.range === "handoff" || c.range === "pack") && state.song.tracks.length === 0) return [];
         d.range = c.range;
         d.span = c.range === "loop" ? d.loopRange! : fakeExportDialog(state.song).span;
-        // Round 12 F1: one file for each track has no loudness, and is not matched.
+        // One file for each track has no loudness, and is not matched.
         const base = fakeExportDialog(state.song).check;
         const measured = c.range !== "tracks" && c.range !== "handoff" && c.range !== "pack" && base.state === "done" ? base : { lufs: null, truePeakDb: null };
         if (d.check.state === "done" || d.check.state === "counting") d.check = { ...d.check, lufs: measured.lufs, truePeakDb: measured.truePeakDb };
@@ -5810,7 +5810,7 @@ export function reduceExport(state: AppState, command: Command): Change[] | null
         }
         d.format = c.format;
         d.bitsChoices = [...EXPORT_FORMATS.find((f) => f.format === c.format)!.bits];
-        // Round 12 F2: mp3 (and MIDI) have no bits (the ones chosen stay); mp3 is written at 44100 or 48000 Hz
+        // mp3 (and MIDI) have no bits (the ones chosen stay); mp3 is written at 44100 or 48000 Hz
         // (EXPORT_MP3_SAMPLE_RATES of Rust).
         if (d.bitsChoices.length > 0 && !d.bitsChoices.includes(d.bits)) d.bits = "bits24";
         d.sampleRateChoices = c.format === "mp3" ? [44100, 48000] : [44100, 48000, 88200, 96000];
@@ -6004,7 +6004,7 @@ export function reduceAudio(state: AppState, command: Command): Change[] | null 
   }
 }
 
-/** What the fake remembers between the commands of round 7. */
+/** What the fake remembers between the vocal commands. */
 export interface FakeVocalMemo {
   /** 「モニター」 was turned on once (the status line says how it sounds only the first time). */
   monitorSaid: boolean;
@@ -6525,7 +6525,7 @@ export function reduceClips(
       const end = command.edge === "end" ? Math.max(Math.min(clip.end + command.ticks, after), clip.start + 1) : clip.end;
       if (start === clip.start && end === clip.end) return null;
       const shift = start - clip.start;
-      // Every take stays where it is in the song, and 「いいとこ取り」 is cut to the clip (round 12, A8).
+      // Every take stays where it is in the song, and 「いいとこ取り」 is cut to the clip.
       const audio = clip.audio && { ...clip.audio, takes: clip.audio.takes.map((x) => ({ ...x, takeOffset: x.takeOffset - shift })) };
       clips[at] = { ...clip, start, end, takeOffset: clip.takeOffset - shift, audio, comp: fakeCompWindow(clip.comp, shift, end - start) };
       return done();
@@ -6578,7 +6578,7 @@ export function reduceClips(
       const items = clipboard.clips.map(({ row, at, clip }) => ({ row: top + row, start: to.tick + at, clip }));
       return place(items, true, [], { id: "clipsNotPasted" });
     }
-    // Round 12 A1: `count` copies of the block (the earliest start to the latest end), all or nothing.
+    // `count` copies of the block (the earliest start to the latest end), all or nothing.
     case "repeatClips": {
       const ids = inOrder(command.clips);
       if (ids.length === 0 || command.count < 1 || command.count > REPEAT_COUNT_MAX) return null;
@@ -6623,9 +6623,9 @@ const SAMPLE_US = 4_000_000;
 /** Whether the shelf has the sound: one that comes with meloet, a preset of a file that was added, or a plugin in one of its formats. */
 function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   if (sound.kind === "builtin") return true;
-  // Round 14 E4: a sound of the song is the song's (fakeR14E4.ts).
+  // A sound of the song is the song's (fakeR14E4.ts).
   if (sound.kind === "sampler") return false;
-  // Round 14 X2: an outside device of the fake's PC (fakeR14X2.ts).
+  // An outside device of the fake's PC (fakeR14X2.ts).
   if (sound.kind === "outside") return FAKE_OUT_PORTS.some((p) => p.id === sound.port);
   if (sound.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && r.formats.some((f) => f.key === sound.key));
   if (sound.kind === "sfz") return library.sfz.some((f) => f.file === sound.file);
@@ -6802,7 +6802,7 @@ export function reduceTracks(
       break;
     }
     case "duplicateTrack": {
-      // A3: right below, everything but the solo, the ●'s own state and the monitor; new ids, the takes shared.
+      // Right below, everything but the solo, the ●'s own state and the monitor; new ids, the takes shared.
       const i = at(command.track);
       if (i < 0 || !change) return null;
       if (song.tracks.length >= MAX_TRACKS) {
@@ -7059,7 +7059,7 @@ export function reduceMixer(
       if (strip && "pan" in strip && command.commit) strip.pan = Math.max(-100, Math.min(100, Math.round(command.pan)));
       break;
     }
-    // M2: every track's fader `db` lower, −∞ staying and none below −60 dB; refused while counting in or recording. A
+    // Every track's fader `db` lower, −∞ staying and none below −60 dB; refused while counting in or recording. A
     // track whose volume lane moves keeps its fader (Rust lowers the lane's points, which the fake does not hold).
     case "lowerAllTracks": {
       if (!(command.db > 0) || state.transport.state === "countIn" || state.transport.state === "recording") break;
@@ -7137,7 +7137,7 @@ export function reduceMixer(
         selectPlugin(slot, plugin);
         break;
       }
-      // 19-A: a sound of an SF2 file has no parameters; the panel says so. One that comes with meloet has its knobs (E3).
+      // 19-A: a sound of an SF2 file has no parameters; the panel says so. One that comes with meloet has its knobs.
       const t = song.tracks.find((x) => x.id === command.track);
       if (!t || t.kind.kind !== "keys" || t.standIn) break;
       if (t.sound.kind === "plugin") break;
@@ -7249,16 +7249,13 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   /** The clip the piano roll opened on, when it opened while a vocal track was selected. */
   let rollShows: number | undefined;
   reducePianoRoll(pianoRoll, command);
-  // round 14 E1
   pianoRoll.grooves = reduceGrooves(
     pianoRoll.grooves,
     command,
     (clip) => state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === clip)?.name ?? null,
     state.song.tracks.map((t) => t.id),
   );
-  // round 14 E11
   pianoRoll.habit = reduceHabit(pianoRoll.habit, command, pianoRoll.take !== null);
-  // round 14 O2
   pianoRoll.pedal = reducePedal(pianoRoll.pedal, command, pianoRoll.take);
   const tracks = reduceTracks(state, bands, command, nowUs);
   if (tracks) transport.canRecord = tracks.canRecord;
@@ -7309,7 +7306,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
       else if (!rollWasOpen) rollShows = vocalRollClip(state);
       break;
     }
-    // Round 13 W4: only while stopped. The fake writes no notes; the arrows go to the grid lines of 4/4.
+    // Only while stopped. The fake writes no notes; the arrows go to the grid lines of 4/4.
     case "setStepInput":
       if (transport.state === "stopped") pianoRoll.stepInput = command.on;
       break;
@@ -7348,13 +7345,13 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     case "legato":
       if (command.take === pianoRoll.take && command.notes.length > 0) notice = { id: "notesLegato", count: command.notes.length };
       break;
-    // W5: Rust shapes the notes; the fake leaves them and says nothing, as Rust says nothing.
+    // Rust shapes the notes; the fake leaves them and says nothing, as Rust says nothing.
     case "shapeNotes":
       break;
     case "setVelocityFixed":
       keyboards.velocityFixed = { on: command.on, value: Math.min(127, Math.max(1, command.value)) };
       break;
-    // R3: only what is kept shows; the fake makes no sound.
+    // Only what is kept shows; the fake makes no sound.
     case "setClick":
       if (!command.commit) break;
       if (command.volumeDb !== null && Number.isFinite(command.volumeDb))
@@ -7378,7 +7375,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     case "goArrange":
       bands.goArrange();
       break;
-    // Round 13 (user:2026-11-29): a setting, not a step.
+    // A setting, not a step.
     case "setBandSizes":
       for (const { band, size } of command.sizes) bands.choose(band, size);
       break;
@@ -7483,7 +7480,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     if (JSON.stringify(song) !== JSON.stringify(state.song)) changes.push({ section: "song", value: song });
   }
   for (const c of changes) if (c.section === "song") song = c.value = settleSong(c.value as SongView);
-  // Round 12 M1: 「プリセット ▾」, and the name it shows.
+  // 「プリセット ▾」, and the name it shows.
   const params = mixer?.params ?? structuredClone(state.params);
   const sel = params.selected?.kind === "builtin" ? params.selected : null;
   const presetsDone = reducePresets(state.presets, sel, transport.state === "recording" || transport.state === "countIn", command);
@@ -7514,7 +7511,7 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   if (JSON.stringify(plugins) !== JSON.stringify(state.plugins)) changes.push({ section: "plugins", value: plugins });
   // The fake has no song files: 「最近ひらいた曲 ▸」 opens nothing; 「一覧を消す」 empties the list.
   if (command.type === "clearRecent" && state.recent.length > 0) changes.push({ section: "recent", value: [] });
-  // M2: 「閉じる」 and 「下げる」 put 「音が大きすぎます」 away (下げる not while counting in or recording, when it is not shown).
+  // 「閉じる」 and 「下げる」 put 「音が大きすぎます」 away (下げる not while counting in or recording, when it is not shown).
   const busy = state.transport.state === "countIn" || state.transport.state === "recording";
   const tooLoudGone =
     state.status.message?.id === "tooLoud" && (command.type === "dismissTooLoud" || (command.type === "lowerAllTracks" && !busy));
@@ -7676,7 +7673,7 @@ export function createFakeTransport(initial?: AppState): Transport {
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;
       const songNow = (changes.find((c) => c.section === "song")?.value ?? state.song) as SongView;
-      // Round 13 V5: the voice of the vocal clip the piano roll shows, whatever made it the one shown.
+      // The voice of the vocal clip the piano roll shows, whatever made it the one shown.
       const rollNow = (changes.find((c) => c.section === "pianoRoll")?.value ?? state.pianoRoll) as PianoRollView;
       const voiceNow = fakeVoiceView(songNow, arranged);
       if (JSON.stringify(voiceNow) !== JSON.stringify(rollNow.voice)) {
@@ -7692,7 +7689,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         if (at >= 0) changes.splice(at, 1);
         changes.push({ section: "params", value: params });
       }
-      // Round 14 N1: the take each row of the open table plays follows the clip's comp.
+      // The take each row of the open table plays follows the clip's comp.
       const workspaceNow = (changes.find((c) => c.section === "workspace")?.value ?? state.workspace) as AppState["workspace"];
       const tableNow = fakeTableFollows(workspaceNow.takeTable, songNow);
       if (tableNow !== workspaceNow.takeTable) {
@@ -7727,10 +7724,10 @@ export function createFakeTransport(initial?: AppState): Transport {
           changes.push({ section: "status", value: { message: said } });
         }
       }
-      // Round 13 V1: the lyrics lane and strip follow the lines, the settings and the transport.
+      // The lyrics lane and strip follow the lines, the settings and the transport.
       const after = { ...state } as AppState;
       for (const c of changes) (after as Record<string, unknown>)[c.section] = c.value;
-      // Round 14 K1: the boxes of the section lane follow the markers and the clips.
+      // The boxes of the section lane follow the markers and the clips.
       const boxed = withSectionBoxes(after);
       if (JSON.stringify(boxed) !== JSON.stringify(after.timeline.sections)) {
         after.timeline = { ...after.timeline, sections: boxed };

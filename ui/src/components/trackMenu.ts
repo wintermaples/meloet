@@ -1,4 +1,4 @@
-// The rows that change tracks (spec 3 "Rules added in version 6", Y5). Used by the context menu of the track head and the 「トラック」 menu.
+// The rows that change tracks (spec 3). Used by the context menu of the track head and the 「トラック」 menu.
 // While recording and during count-in, core does not take them, so they are disabled.
 
 import { VOCAL_INPUTS, type AppState, type Command, type TrackView, type VocalInput } from "../bridge";
@@ -58,7 +58,7 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
  * The context menu of a track head (mock R6-Tracks): mute, solo, arm / (vocal tracks: 「音のファイルを入れる…」, keys tracks:
  * 「このトラックを音にする」 /) rename, duplicate, color ▸, up, down / delete track.
  * selected: the arm mark (for a keyboard track, where playing sounds; for a vocal track, selected). The menu opens after selecting the track, so pass the state after selecting.
- * chosen: the tracks 「フォルダにまとめる」 takes (round 13 P1), in their order; usable when none of them is in a folder and the song has fewer than 16.
+ * chosen: the tracks 「フォルダにまとめる」 takes, in their order; usable when none of them is in a folder and the song has fewer than 16.
  */
 export function trackContextMenu(
   state: AppState,
@@ -90,7 +90,7 @@ export function trackContextMenu(
       ? // The ● of a vocal track is set and cleared on its own, even when not selected (spec 3 (24-C)). Selecting sets it.
         { kind: "row", label: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
       : { kind: "row", label: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
-    // Round 14 R1: keys tracks only.
+    // Keys tracks only.
     ...keysInRows(track, state.keyboards.list, songBusy(state), send),
     { kind: "separator" },
     // Vocal tracks only: put a sound file at the playhead on that track (spec 3 (29-A)).
@@ -100,21 +100,21 @@ export function trackContextMenu(
           { kind: "separator" },
         ] satisfies MenuEntry[])
       : ([
-          // A7: in the same place, keys tracks only. A track with no clip, another job running or 1024 tracks: core says so
+          // In the same place, keys tracks only. A track with no clip, another job running or 1024 tracks: core says so
           // on the status line.
           { kind: "row", label: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
           { kind: "separator" },
-          // P11: a plugin instrument kept with its settings, as from the mixer's instrument slot.
+          // A plugin instrument kept with its settings, as from the mixer's instrument slot.
           ...pluginKeepRows(track, at),
         ] satisfies MenuEntry[])),
     rows.rename,
-    // A3: only here, with no key. At 1024 tracks core says so on the status line.
+    // Only here, with no key. At 1024 tracks core says so on the status line.
     { kind: "row", label: "menu.duplicateTrack", usable: !songBusy(state), run: () => send({ type: "duplicateTrack", track: track.id }) },
     rows.color,
     rows.up,
     rows.down,
     { kind: "row", label: "menu.groupTracks", usable: groupable, run: () => send({ type: "groupTracks", tracks: [...chosen] }) },
-    // Round 14 E7: one step; keys tracks that are not drums.
+    // One step; keys tracks that are not drums.
     ...(track.kind.kind === "keys" && !trackDrums(track)
       ? ([
           {
@@ -126,14 +126,14 @@ export function trackContextMenu(
           },
         ] satisfies MenuEntry[])
       : []),
-    // Round 14 F3: no step, so usable while recording too. The box opens where the menu was opened.
+    // No step, so usable while recording too. The box opens where the menu was opened.
     {
       kind: "row",
       label: "menu.keepTemplate",
       usable: true,
       run: () => openTemplateBox({ kind: "track", track: track.id }, track.name, at ?? { x: 0, y: 0 }),
     },
-    // Round 14 E1: one track of the song; one step.
+    // One track of the song; one step.
     {
       kind: "row",
       label: "menu.grooveParent",
@@ -141,9 +141,8 @@ export function trackContextMenu(
       checked: grooveParent,
       run: () => send({ type: "setGrooveParent", track: grooveParent ? null : track.id }),
     },
-    // Round 14 M12.
     clashMenuRow(state.clash, track, songBusy(state), send),
-    // Round 14 AI4: this track becomes the selected one first, so that core reads it.
+    // This track becomes the selected one first, so that core reads it.
     aiPointMenuRow(state, at ?? { x: 0, y: 0 }, send, state.song.playTarget === track.id ? null : { type: "selectTrack", track: track.id, fromArm: false }),
     { kind: "separator" },
     rows.remove,

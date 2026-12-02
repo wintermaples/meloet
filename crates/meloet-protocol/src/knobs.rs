@@ -1,4 +1,4 @@
-//! The four knobs of a built-in sound (protocol 33, round 12 E3): rows of the parameters panel
+//! The four knobs of a built-in sound (protocol 33): rows of the parameters panel
 //! in the shape of a built-in effect's, when the selected instrument is a sound of meloet.
 
 use serde::{Deserialize, Serialize};

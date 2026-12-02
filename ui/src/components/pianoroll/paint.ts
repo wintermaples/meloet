@@ -1,7 +1,7 @@
 // WebGL pictures of the piano roll (lists of rectangles). Does not know the DOM. Coordinates are screen pixels of the region's canvas (box is the slot's box).
 // Notes follow spec 2 "Note": height 11, a 2px gray.10 at the left end, an accent face as strong as the velocity with an accent.ink frame, gray.10 when selected,
 // the position before aligning only as a gray.7 border (accent for selected notes), rows that cannot be written row.out.
-// Rows, keys and the grid lines have colors of their own (spec 1, user:2026-11-23). Bar lines are BAR_LINE wide, the other lines HAIR.
+// Rows, keys and the grid lines have colors of their own (spec 1, user). Bar lines are BAR_LINE wide, the other lines HAIR.
 // The original position while dragging is an accent border. Both borders are drawn after the notes so notes do not hide them.
 
 import type { ControlKind, LiveNote, MusicalScale } from "../../bridge";
@@ -61,15 +61,15 @@ export interface RollPicture {
   ghosts?: GhostPicture | null;
   /** The key of the highlighted row (the row under the pointer, or where a dragged note lies), or none. */
   row?: number | null;
-  /** Round 14 E7: the chords of the 「コード」 lane; the rows of each one's notes are lit over its span. */
+  /** The chords of the 「コード」 lane; the rows of each one's notes are lit over its span. */
   chords?: readonly ChordRows[] | null;
-  /** Round 14 R8: notes of the shown take that go (drawn faint) and notes that come (frames over the notes); noteDiff.ts. */
+  /** Notes of the shown take that go (drawn faint) and notes that come (frames over the notes); noteDiff.ts. */
   diff?: NoteDiff | null;
   /** The picked notes that come (`NoteDiff.ids`). */
   picked?: ReadonlySet<number> | null;
-  /** Round 14 E12: the notes the ear-copy desk found, under the notes (ear.ts). */
+  /** The notes the ear-copy desk found, under the notes (ear.ts). */
   ear?: EarPicture | null;
-  /** Round 14 N7: 「ピアノロールに印を出す」 is on: the notes the AI link had a hand in get a small mark (`TakeNotes.mades`). */
+  /** 「ピアノロールに印を出す」 is on: the notes the AI link had a hand in get a small mark (`TakeNotes.mades`). */
   made?: boolean;
 }
 
@@ -79,7 +79,7 @@ const FRAME: ColorName = "color.gray.7";
 export const ROW_HIGHLIGHT: ColorName = "color.gray.5";
 /** The highlighted row of the drum name column, whose rows are gray.5 already (its name is gray.10 there). */
 export const DRUM_NAME_HIGHLIGHT: ColorName = "color.gray.6";
-/** The ground of a row whose note is in the chord sounding there (round 14 E7): lighter than the rows, darker than the highlighted one. */
+/** The ground of a row whose note is in the chord sounding there: lighter than the rows, darker than the highlighted one. */
 export const CHORD_ROW: ColorName = "color.gray.4";
 
 /**
@@ -187,7 +187,7 @@ function lookFill(look: NoteLook): Rgb {
 }
 
 /**
- * Round 14 N7: the mark of a note the AI link had a hand in, a square twice the note's edge wide in the upper right corner inside the
+ * The mark of a note the AI link had a hand in, a square twice the note's edge wide in the upper right corner inside the
  * frame: gray.10 for a note as the AI link wrote it, gray.7 for one both changed; accent.ink on a selected note, whose face is gray.10.
  * Not on a face too narrow or too low to hold it clear of the edge.
  */
@@ -207,7 +207,7 @@ function face(out: Batch, x0: number, y0: number, x1: number, y1: number, look: 
   if (typeof look === "number" || look === "selected") frame(out, x0, y0, x1, y1, "color.accent.ink");
 }
 
-/** The face and frame of an ordinary note that goes (round 14 R8): its colors at the strength of `goingColor`. */
+/** The face and frame of an ordinary note that goes: its colors at the strength of `goingColor`. */
 function goingFace(out: Batch, x0: number, y0: number, x1: number, y1: number, velocity: number): void {
   out.rect(x0, y0, x1, y1, goingColor(lookFill(velocity)));
   const c = goingColor(rgb("color.accent.ink"));

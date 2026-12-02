@@ -13,9 +13,9 @@ export function dialogInFront(state: AppState): FrontDialog | null {
   if (about.open) return "about";
   if (keyList.open) return "keyList";
   if (state.plugins.stoppedOpen) return "scanStopped";
-  // Round 14: core's Back puts away the question about removing an added file right after the scan's list.
+  // Core's Back puts away the question about removing an added file right after the scan's list.
   if (state.shelf.unadd.ask !== null) return "unadd";
-  // Round 14 X1: core's Back puts it away right after the scan's list.
+  // Core's Back puts it away right after the scan's list.
   if (ws.midiAsk !== null) return "midiAsk";
   if (ws.songDialog !== null) return "song";
   if (state.export.dialog !== null) return "export";

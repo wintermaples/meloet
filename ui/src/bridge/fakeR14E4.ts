@@ -1,4 +1,4 @@
-// Round 14 E4 for the fake: a vocal clip made into a sound of the song (on a new keys track right below its track), and the
+// For the fake: a vocal clip made into a sound of the song (on a new keys track right below its track), and the
 // sound's layout and values changed for every track that plays it, each one step, by Rust's rules (`play/sampler.rs`). The
 // fake reads no audio: the onsets of a clip are every half beat of it, and the beats are none (「拍で切る」 cuts at the onsets
 // and says so). It has no PC window, so 「音のファイルから作る…」 does nothing. Nothing sounds and the fake has no undo.

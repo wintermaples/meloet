@@ -1,4 +1,4 @@
-// Round 12 M1: 「プリセット ▾」 of a built-in effect, its list, keeping and removing, the fake's copy of Rust, and the wording.
+// 「プリセット ▾」 of a built-in effect, its list, keeping and removing, the fake's copy of Rust, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SelectedInsert } from "../src/bridge";
@@ -173,7 +173,7 @@ describe("「プリセット ▾」 in the params panel", () => {
     expect(all("preset-factory").every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
   });
 
-  it("UI-MIX-004: Esc closes the list wherever the focus is; in the name box the first Esc puts the row back", () => {
+  it("Esc closes the list wherever the focus is; in the name box the first Esc puts the row back", () => {
     show(scene("presets"));
     const deps: KeyDeps = { state: () => app.current.state, send: app.send, nav: { platform: "Linux" } };
     const on = (ev: KeyboardEvent) => handleKeydown(ev, deps);

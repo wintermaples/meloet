@@ -98,7 +98,7 @@ function pianoRollKey(
   deps: KeyDeps,
   toPianoRoll: boolean,
 ): Command | null | undefined {
-  // 「1 音ずつ」 (round 13 W4): ← → move the play line one grid step, wherever the keys go (it is on only with the piano roll open).
+  // 「1 音ずつ」: ← → move the play line one grid step, wherever the keys go (it is on only with the piano roll open).
   if (action.kind === "nudge" && action.keys === 0 && state.pianoRoll.stepInput) return { type: "stepPlayLine", forward: action.steps > 0 };
   let key: PianoRollKey;
   switch (action.kind) {
@@ -238,7 +238,7 @@ function command(action: KeyAction, state: AppState): Command | null {
       if (picked === "none") return null;
       return picked ?? { type: "deleteSelected" };
     }
-    // When keys go to the arrange (B-71). Mod D duplicates right after the chosen clips.
+    // When keys go to the arrange. Mod D duplicates right after the chosen clips.
     case "duplicate":
       return clips.length === 0 || busy
         ? null
@@ -265,7 +265,7 @@ function command(action: KeyAction, state: AppState): Command | null {
       return busy ? null : { type: "saveSong" };
     case "saveSongAs":
       return busy ? null : { type: "saveSongAs" };
-    // Does not open during count-in, recording or export (B-94-74).
+    // Does not open during count-in, recording or export.
     case "export":
       return busy || state.export.dialog !== null || state.export.run?.state === "running" ? null : { type: "openExport" };
     case "quit":
@@ -274,7 +274,7 @@ function command(action: KeyAction, state: AppState): Command | null {
       return { type: "undo" };
     case "redo":
       return { type: "redo" };
-    // Mute is an undo step that changes the song; solo is a toggle only for listening (B-70). Mute is accepted while recording too (A-14).
+    // Mute is an undo step that changes the song; solo is a toggle only for listening. Mute is accepted while recording too (A-14).
     case "trackMute":
       return track === null ? null : { type: "toggleMute", track };
     case "trackSolo":
@@ -289,7 +289,7 @@ function command(action: KeyAction, state: AppState): Command | null {
       return shelfFavoriteCommand(state);
     // When an insert is chosen and the mixer or the params panel is shown (spec 4: "Does not work (one letter; mixer)").
     case "historyConfirm":
-      // Round 14 F5: while 「型にする」 is on, Enter picks the chosen row and nothing is sent.
+      // While 「型にする」 is on, Enter picks the chosen row and nothing is sent.
       if (macroPick.on) {
         const chosen = selectedRow(state.history);
         if (chosen !== null) toggleMacroRow(historyRowBook().row(chosen));
@@ -340,7 +340,7 @@ function renameTrackTarget(state: AppState): number | null {
     : track;
 }
 
-/** F2: with a clip chosen, that clip's name; with only a track chosen, the track's name (spec 4, round 10). */
+/** With a clip chosen, that clip's name; with only a track chosen, the track's name (spec 4). */
 function renameTarget(state: AppState): { kind: "clip" | "track"; id: number } | null {
   if (songBusy(state)) return null;
   const clip = renameClipTarget(state);
@@ -418,7 +418,7 @@ function typedDeps(deps: KeyDeps): TypedDeps {
   };
 }
 
-/** Esc while 「キーで弾く」 is on turns it off (after a drag and the menus, before going back; spec R2). */
+/** Esc while 「キーで弾く」 is on turns it off (after a drag and the menus, before going back; spec 4). */
 function typedKeysOff(state: AppState, deps: KeyDeps): boolean {
   if (!state.keyboards.typedKeys) return false;
   runKeyAction({ kind: "typedKeys" }, deps);
@@ -492,7 +492,7 @@ function closeMenus(): boolean {
     return true;
   }
   if (closeMenuBar() || closeContextMenu()) return true;
-  // Round 14 K1: the box of 「並べかえの試し聞き」, and what is heard with it.
+  // The box of 「並べかえの試し聞き」, and what is heard with it.
   if (sectionOrderBack()) return true;
   if (menuVisible()) {
     closeMenu();
@@ -508,7 +508,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
   if (!state || ev.isComposing || MODIFIERS.has(ev.key)) return;
   const typing = isTyping(doc);
 
-  // While 「キーで弾く」 is on, letters and digits are the PC keyboard's, before any shortcut (spec R2). They are a
+  // While 「キーで弾く」 is on, letters and digits are the PC keyboard's, before any shortcut. They are a
   // keyboard, so they leave the 「音が出ました」 hint.
   if (!state.keyboards.typedKeys) forgetTyped();
   else if (!typing && typedKeyDown(ev, typedDeps(deps))) return;
@@ -560,7 +560,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     }
   }
 
-  // Round 14 F2: a key the person set runs its operation; a default key whose operation was given another key does nothing.
+  // A key the person set runs its operation; a default key whose operation was given another key does nothing.
   const platform = platformOf(deps.nav ?? navigator);
   const shortcuts = state.workspace.shortcuts;
   let table: readonly Operation[] | null = null;
@@ -591,11 +591,11 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       ev.preventDefault();
       deps.send({ type: "closeScanStopped" });
     } else if (plainEnter && front === "unadd" && state.shelf.unadd.ask) {
-      // Round 14: the bright button 「外す」.
+      // The bright button 「外す」.
       ev.preventDefault();
       deps.send({ type: "confirmRemoveAddedFile", file: state.shelf.unadd.ask.file });
     } else if (plainEnter && front === "midiAsk" && state.workspace.midiAsk) {
-      // Round 14 X1: the bright button 「入れる」.
+      // The bright button 「入れる」.
       ev.preventDefault();
       deps.send({ type: "answerMidiImport", ask: state.workspace.midiAsk.id, takeTimeline: true });
     } else if (plainEnter && front === "song" && state.workspace.songDialog) {
@@ -611,7 +611,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
       ev.preventDefault();
       if (state.export.dialog.canExport) deps.send({ type: "startExport" });
     } else if (plainEnter && front === "exported") {
-      // 「書き出しました」: the bright button 「閉じる」 (round 12 E9).
+      // 「書き出しました」: the bright button 「閉じる」.
       ev.preventDefault();
       deps.send({ type: "closeExport" });
     } else if (plainEnter && front === "settings" && state.workspace.settings) {
@@ -673,7 +673,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
 
 /**
  * The keyup of Space. Buttons are pressed on keyup (WebKit and Firefox), so it is stopped here too when not typing.
- * With deps, a key of the PC keyboard is let go (R2).
+ * With deps, a key of the PC keyboard is let go.
  */
 export function handleKeyup(ev: KeyboardEvent, doc: Document = document, deps?: KeyDeps): void {
   if (deps) typedKeyUp(ev, typedDeps(deps));
@@ -715,7 +715,7 @@ export function attachKeys(deps: KeyDeps): () => void {
   const onKey = (ev: KeyboardEvent) => handleKeydown(ev, deps);
   const onKeyup = (ev: KeyboardEvent) => handleKeyup(ev, doc, deps);
   const onPointer = (ev: PointerEvent) => handlePointerdown(deps, ev.target);
-  // The keyup of a held key may never come once the window is not in front (R2): its notes are let go now.
+  // The keyup of a held key may never come once the window is not in front: its notes are let go now.
   const onLeave = () => letGoTyped(typedDeps(deps));
   const onVisibility = () => {
     if (doc.visibilityState === "hidden") onLeave();

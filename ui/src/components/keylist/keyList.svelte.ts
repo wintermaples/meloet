@@ -1,4 +1,4 @@
-// Whether the 「キーの一覧」 dialog (round 12 G1) is open, and what is typed and folded in it. Only the screen holds it,
+// Whether the 「キーの一覧」 dialog is open, and what is typed and folded in it. Only the screen holds it,
 // like 「meloet について」: it touches neither the song nor the sound. keys/attach.ts calls keyListBack() in the Esc order.
 
 import type { ShownGroupId } from "../../keys/keyList";
@@ -7,7 +7,7 @@ export const keyList = $state({
   open: false,
   query: "",
   folded: [] as ShownGroupId[],
-  /** Round 14 F2: the id of the operation waiting for its new key. */
+  /** The id of the operation waiting for its new key. */
   editing: null as string | null,
   /** Why the last key could not be set, on the row of that operation. */
   notice: null as { id: string; text: string } | null,

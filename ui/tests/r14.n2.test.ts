@@ -1,4 +1,4 @@
-// Round 14 N2, 「弾き直し」 (docs/architecture.md 27-30): the notes that go and come as Rust says them (noteDiff.ts), the last word on the
+// 「弾き直し」 (docs/architecture.md 27-30): the notes that go and come as Rust says them (noteDiff.ts), the last word on the
 // notes a recording replaces (replayGoing.ts), the row and the transport button, the menu, the fake's step, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -245,8 +245,8 @@ describe("the fake", () => {
 
 describe("the wording", () => {
   it("is in both languages, the card's words as they are", () => {
-    expect([texts["transport.replay"].text, texts["transport.replay"].source]).toEqual(["弾き直し", "user:2026-11-29"]);
-    expect([texts["replay.putPlayed"].text, texts["replay.putPlayed"].source]).toEqual(["さっきのを、弾き直しとして入れる", "user:2026-11-29"]);
+    expect([texts["transport.replay"].text, texts["transport.replay"].source]).toEqual(["弾き直し", "user"]);
+    expect([texts["replay.putPlayed"].text, texts["replay.putPlayed"].source]).toEqual(["さっきのを、弾き直しとして入れる", "user"]);
     expect(enTexts["transport.replay"]).toBeTruthy();
     expect(enTexts["replay.putPlayed"]).toBeTruthy();
     expect(stepNames.replay.text).toBe("弾き直し");

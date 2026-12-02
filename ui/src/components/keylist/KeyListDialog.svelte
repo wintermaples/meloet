@@ -1,6 +1,6 @@
-<!-- The key list (round 12 G1): the keys of spec 4 by group, a filter box on top, and the link to the user guide.
+<!-- The key list: the keys of spec 4 by group, a filter box on top, and the link to the user guide.
      Built like 「meloet について」 (spec 2 "Dialog"). Only the screen holds it (keyList.svelte.ts).
-     Round 14 F2: the key of a row that is one operation is a button; pressed, the next key pressed becomes that operation's key
+     The key of a row that is one operation is a button; pressed, the next key pressed becomes that operation's key
      (Esc gives up), unless another operation has it. Rust keeps the keys (WorkspaceView.shortcuts). -->
 <script lang="ts">
   import { movableDialog } from "../../lib/dialogMove";

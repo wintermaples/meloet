@@ -59,7 +59,7 @@ const settle = async () => {
 };
 
 describe("toolbar", () => {
-  it("right of the title, only the track name (user:2026-11-24), also with notes selected", () => {
+  it("right of the title, only the track name (user), also with notes selected", () => {
     show(scene());
     expect(text(q("[data-test=pr-info]"))).toBe("ピアノ");
     expect(q("[data-test=pr-info]")!.children).toHaveLength(0);
@@ -75,7 +75,7 @@ describe("toolbar", () => {
     expect(app.sent).toEqual([{ type: "stepTake", delta: -1 }]);
   });
 
-  it("◂ ▸ switch the take of the shown clip: when the arrange chose another clip or none, the shown one is chosen first (UI-ROLL-001)", () => {
+  it("◂ ▸ switch the take of the shown clip: when the arrange chose another clip or none, the shown one is chosen first", () => {
     const s = scene();
     const clip = s.song.tracks[0]!.clips[0]!;
     s.song.tracks[0]!.clips[0] = { ...clip, take: 2, takes: 3 };
@@ -89,7 +89,7 @@ describe("toolbar", () => {
     ]);
   });
 
-  it("◂ ▸ cannot be used while counting in or recording, as the menu's 「次のテイク」「前のテイク」 (UI-ROLL-001)", () => {
+  it("◂ ▸ cannot be used while counting in or recording, as the menu's 「次のテイク」「前のテイク」", () => {
     const s = scene();
     s.song.tracks[0]!.clips[0] = { ...s.song.tracks[0]!.clips[0]!, take: 2, takes: 3 };
     s.transport = { ...s.transport, state: "countIn" };
@@ -140,7 +140,7 @@ describe("toolbar", () => {
 });
 
 describe("where there is no clip (mock F-PREmpty, spec 3 and 6)", () => {
-  it("the toolbar has the name of the track of 「弾くと鳴る先」 (user:2026-11-24). Two hint sentences at the top left of the note area (「2」is Mono)", async () => {
+  it("the toolbar has the name of the track of 「弾くと鳴る先」 (user). Two hint sentences at the top left of the note area (「2」is Mono)", async () => {
     show(fakeScene("pianoRollEmpty")!.state);
     await settle();
     expect(text(q("[data-test=pr-info]"))).toBe("ピアノ");

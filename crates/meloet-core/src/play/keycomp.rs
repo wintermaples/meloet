@@ -1,4 +1,4 @@
-//! Keys takes compared note by note (round 14, R8): the take the piano roll compares the
+//! Keys takes compared note by note: the take the piano roll compares the
 //! shown take with, 「こちらをもらう」 and 「真ん中をとる」. The rules:
 //! `meloet_model::notes::keycomp`.
 

@@ -1,4 +1,4 @@
-// The section lane (spec 3, round 14 K1). No DOM: where a dragged box may go, the intent of a drag, the row of 「並べかえの試し聞き」
+// The section lane (spec 3). No DOM: where a dragged box may go, the intent of a drag, the row of 「並べかえの試し聞き」
 // and where the play line is while another order is heard. The rules of the sections themselves are Rust's (meloet-model
 // sections/arranged.rs).
 

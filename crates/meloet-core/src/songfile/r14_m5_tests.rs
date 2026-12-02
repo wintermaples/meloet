@@ -1,4 +1,4 @@
-//! Round 14 M5 in the song file: the EQ's cuts and bands 5 to 8 are written by their names
+//! In the song file: the EQ's cuts and bands 5 to 8 are written by their names
 //! only when they are not at their defaults, so an EQ of before is written as before, and the
 //! file stays at version 7.
 

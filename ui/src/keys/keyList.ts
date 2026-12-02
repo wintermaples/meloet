@@ -1,4 +1,4 @@
-// The table of the key list dialog (round 12 G1): docs/spec/4-keys.md as (group, wording, keys).
+// The table of the key list dialog: docs/spec/4-keys.md as (group, wording, keys).
 // Every KeyAction kind has an entry, so a key added to keys.ts without a row here fails the type check.
 // Does not know the DOM.
 
@@ -13,7 +13,7 @@ export type KeyNames = ReturnType<typeof keyNames>;
 
 export const KEY_GROUPS = ["file", "play", "bands", "arrange", "pianoRoll", "mixer", "view"] as const;
 export type KeyGroup = (typeof KEY_GROUPS)[number];
-/** The groups of the dialog: spec 4's, then (round 14 F2) the operations that are on no row of spec 4. */
+/** The groups of the dialog: spec 4's, then the operations that are on no row of spec 4. */
 export type ShownGroupId = KeyGroup | "others";
 
 export interface KeyRow {
@@ -21,7 +21,7 @@ export interface KeyRow {
   /** Several keys are shown joined with 「 ／ 」. */
   label: TextKey | readonly TextKey[];
   keys: (k: KeyNames) => string;
-  /** The command palette's id of the one operation the row is (operations.ts): its key can be set (round 14 F2). */
+  /** The command palette's id of the one operation the row is (operations.ts): its key can be set. */
   id?: string;
 }
 
@@ -136,7 +136,7 @@ export const OTHER_ROWS: readonly KeyRow[] = [
 export interface ShownRow {
   label: string;
   keys: string;
-  /** Round 14 F2: the operation whose key the row sets (only when the dialog can set keys). */
+  /** The operation whose key the row sets (only when the dialog can set keys). */
   op?: Operation;
   /** A key the person set is shown (「はじめに戻す」 is offered). */
   set?: boolean;
@@ -149,7 +149,7 @@ export interface ShownGroup {
   rows: ShownRow[];
 }
 
-/** What the dialog needs to set keys (round 14 F2): the command palette's table and the keys set. */
+/** What the dialog needs to set keys: the command palette's table and the keys set. */
 export interface KeyEditing {
   ops: readonly Operation[];
   shortcuts: readonly Shortcut[];

@@ -3,19 +3,19 @@
      With 「ほかのトラックも見る」 on, the notes of other tracks are drawn on that canvas too, under the shown clip's notes (ghosts.ts).
      The keyboard column is one small canvas (pianoRollKeys), lit by held keys and sounding notes.
      Notes being dragged, and notes growing while recording, are one small canvas around only them (pianoRollLive). If they only move, they are moved with transform.
-     While playing, the sounding notes of the shown clip are lit in the track's color on that same canvas (round 12 E1, glow.ts), drawn again only when the set changes, in a box that stays put while they stay inside it.
+     While playing, the sounding notes of the shown clip are lit in the track's color on that same canvas (glow.ts), drawn again only when the set changes, in a box that stays put while they stay inside it.
      The pianoRollLive box goes from the top left of the note area to the bottom edge of the CC lanes (CC lane drags go on the same canvas).
      The play line, the box for choosing, and text are HTML.
      The highlighted row (the row under the pointer, or where a dragged note lies) is the row's ground on the pianoRoll and pianoRollKeys canvases,
      and an HTML box in the name field; all three change only when the row does.
      The row height is the vertical zoom step (prView.rowPx). The note height is row − 1. The vertical − ＋ is in the corner left of the ruler.
-     Pressing the keyboard column on the left plays only while held (B-62; audition.ts). Pressing the ruler sets the play position; dragging sets the loop range (B-61).
-     Right-click opens a list (B-60; drawn by App's ContextMenu).
+     Pressing the keyboard column on the left plays only while held (audition.ts). Pressing the ruler sets the play position; dragging sets the loop range.
+     Right-click opens a list (drawn by App's ContextMenu).
      On a drum track, the rows are only the kit's 12 sounds (the key column shows drum piece names, width part.drum.keys), and notes are hit squares (drums.ts, drum in geom.ts).
      The velocity lane folds with 「▾ ベロシティ」 (the band table in spec 3; it opens with 「▸ ベロシティ」 in the CC tab row). The folded height goes to the note area.
      Even when folded, the region (pianoRoll) box stays, so the WebGL context is not made again.
-     For a vocal clip the note area shows its voice (round 13, V5; voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas.
-     Round 14 R9: for a vocal clip the notes of 「お手本」 (WorkspaceView.singGuide) are drawn faintly as the other tracks' notes are; while
+     For a vocal clip the note area shows its voice (voice.ts, voicePaint.ts): blobs and the pitch line, on the pianoRoll canvas.
+     For a vocal clip the notes of 「お手本」 (WorkspaceView.singGuide) are drawn faintly as the other tracks' notes are; while
      the song plays or records, the pitch of what comes in is a line on the pianoRollLive canvas (guideLine.ts). -->
 <script lang="ts">
   import { aiMarks } from "../airecord/aiMarks.svelte";
@@ -169,7 +169,7 @@
   const selectedRanges = $derived(n && !liveMode && pr.take === n.take.id ? pr.selectedNotes : []);
   const selFlags = $derived(n ? G.selectionFlags(G.noteCount(n), selectedRanges) : null);
 
-  // ---- Notes of other tracks (「ほかのトラックも見る」, round 12 P2; ghosts.ts). Only the clips in a window three widths wide; their takes are fetched once ----
+  // ---- Notes of other tracks (「ほかのトラックも見る」; ghosts.ts). Only the clips in a window three widths wide; their takes are fetched once ----
 
   const ghostTrack = $derived(shownTrackId(shown.clip, shown.track, song.keysTarget));
   const ghostAt = $derived(ghostWindowIndex(prView.scrollTick, ppt, areaW));
@@ -196,7 +196,7 @@
   let ghostMade = new Map<number, G.Shown>();
   let ghostList: readonly G.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
-  /** Round 14 R9: the guide's track, for a vocal clip; its notes are drawn as the other tracks' are. */
+  /** The guide's track, for a vocal clip; its notes are drawn as the other tracks' are. */
   const guideTrack = $derived.by(() => {
     const id = current.state?.workspace.singGuide.track ?? null;
     return voice.view !== null && !liveMode && id !== null ? (song.tracks.find((tr) => tr.id === id) ?? null) : null;
@@ -219,7 +219,7 @@
     return ghostList;
   });
 
-  // ---- 「テイク N とくらべる」 (round 14 R8; noteDiff.ts): the other take is fetched once, the pairing is Rust's (`pianoRoll.compare`) ----
+  // ---- 「テイク N とくらべる」 (noteDiff.ts): the other take is fetched once, the pairing is Rust's (`pianoRoll.compare`) ----
 
   const diff = $derived.by((): NoteDiff | null => {
     void ghostVersion;
@@ -258,7 +258,7 @@
   });
   const held = $derived(live ? live.filter((l) => l.length === null) : []);
 
-  // ---- 「弾き直し」 (round 14 N2): the notes that go, as Rust says them: for what was just played (`pianoRoll.replay`), and while recording ----
+  // ---- 「弾き直し」: the notes that go, as Rust says them: for what was just played (`pianoRoll.replay`), and while recording ----
 
   const replayRec = $derived(liveMode && rec !== null && rec.overdub && transport.replay.on);
   let goingVersion = $state(0);
@@ -280,7 +280,7 @@
   let pendingReplied = $state(false);
   let lastSent: Promise<unknown> | null = null;
 
-  // ---- Sound the screen plays (B-62): the keyboard column, pressing or moving notes, ↑ ↓, the draw tool ----
+  // ---- Sound the screen plays: the keyboard column, pressing or moving notes, ↑ ↓, the draw tool ----
 
   /** The keys the screen is playing (lit in the keyboard column). */
   let heard: readonly number[] = [];
@@ -372,10 +372,10 @@
     });
   });
 
-  // ---- The voice of a vocal clip (round 13, V5): its blobs are chosen and dragged here, and no note is written ----
+  // ---- The voice of a vocal clip: its blobs are chosen and dragged here, and no note is written ----
 
   const voiceMode = $derived(voice.view !== null && !liveMode);
-  /** Round 14 E12: the notes the ear-copy desk found, on the rows of keys (not over a voice, drum rows or what is being recorded). */
+  /** The notes the ear-copy desk found, on the rows of keys (not over a voice, drum rows or what is being recorded). */
   const earNotes = $derived(pr.ear && !drums && !voiceMode && !liveMode ? pr.ear.notes : null);
   let voiceVersion = $state(0);
   const voiceDrag = new VoiceDrag({
@@ -556,7 +556,7 @@
     pending = null;
     const p = at(e);
     clearShadow();
-    // A note that comes (round 14 R8) is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
+    // A note that comes is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
     // A press on a note of the shown take alone lets go of them, as it does of the other selected notes.
     if (where === "notes" && diff && !busy && prView.tool === "select") {
       const mods = modsOf(e);
@@ -569,7 +569,7 @@
       }
       if (!more && G.hitNote(n, g, p.x, p.y, 0)) setPickedComing(pr, []);
     }
-    // Round 14 E12: a press on a note the ear-copy desk found, where no note of the shown take is, writes it (one step).
+    // A press on a note the ear-copy desk found, where no note of the shown take is, writes it (one step).
     if (where === "notes" && earNotes && !busy && prView.tool !== "erase" && !G.hitNote(n, g, p.x, p.y, 0)) {
       const found = earNoteAt(earNotes, g, p.x, p.y);
       const command = found && earWriteCommand(found, n?.take.id ?? null, fixedOr100(app));
@@ -627,7 +627,7 @@
     }
     if (!drag.drag) return;
     const was = drag.drag;
-    // The box picks the notes that come too (round 14 R8); a press on nothing lets go of them.
+    // The box picks the notes that come too; a press on nothing lets go of them.
     if (diff && was.kind === "box") {
       const inBox = was.press.moved ? comingInBox(diff, g, was.press.x, was.press.y, was.x, was.y) : [];
       setPickedComing(pr, was.add ? [...pickedIds, ...inBox] : inBox);
@@ -720,7 +720,7 @@
   // ---- On open: scroll to the clip's start, zoom so it fits, and set the height so the notes are visible ----
 
   let fitKeysFor: number | null = null;
-  /** The position (ticks) written where there was no clip. The clip made by that answer was not opened, so the visible range stays as it is (B-52). */
+  /** The position (ticks) written where there was no clip. The clip made by that answer was not opened, so the visible range stays as it is. */
   let madeAt: number | null = null;
   function awaitMadeClip(start: number, sent: Promise<number | null>): void {
     madeAt = start;
@@ -955,7 +955,7 @@
     ty: number;
   }
   let nowTick = $state(0);
-  // ---- The guide line (round 14 R9; guideLine.ts): the points of this pass, added in the frame loop. The newest column's
+  // ---- The guide line (guideLine.ts): the points of this pass, added in the frame loop. The newest column's
   // points are drawn on the live canvas, the ones before on the roll's own canvas ----
   let trail = emptyTrail();
   let trailVersion = $state(0);
@@ -1111,7 +1111,7 @@
     untrack(() => redraw("live"));
   });
 
-  // ---- Sounding notes light up (round 12 E1, glow.ts). Worked out each frame from the play position; the box and picture change only with the set ----
+  // ---- Sounding notes light up (glow.ts). Worked out each frame from the play position; the box and picture change only with the set ----
 
   /** The notes sounding now (indexes in soundFor's take), lit or not. The keyboard column lights their keys. */
   let soundFor: G.Shown | null = null;
@@ -1248,7 +1248,7 @@
     line.style.visibility = px < 0 || px / dpr >= areaW ? "hidden" : "";
   }
 
-  // Round 14 E12: the line of the part the ear-copy desk plays, while it is heard (the song stands still then). It moves by the
+  // The line of the part the ear-copy desk plays, while it is heard (the song stands still then). It moves by the
   // screen's clock from when a new `serial` came, as the play line does between telemetry readings.
   let earLine = $state<HTMLElement | null>(null);
   let earSince: { serial: number; at: number } | null = null;
@@ -1484,7 +1484,7 @@
   // Esc: cancels the loop range drag and goes back to the previous range (spec 4).
   onMount(() => onDragCancel(rulerCancel));
 
-  // ---- Context menu (B-60): on a note, and on an empty place in the note area ----
+  // ---- Context menu: on a note, and on an empty place in the note area ----
 
   function contextMenu(e: MouseEvent): void {
     e.preventDefault();
@@ -1526,7 +1526,7 @@
       },
       actions,
     );
-    // Round 14 AI4: on a note.
+    // On a note.
     if (hit && notes && current.state) entries.push({ kind: "separator" }, aiPointMenuRow(current.state, { x: e.clientX, y: e.clientY }, send));
     closeContextMenu();
     openContextMenu(e.clientX, e.clientY, entries);

@@ -1,10 +1,10 @@
-<!-- The content of the mixer band (mock F4-Mixer): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters, round 12 M3). Scrolls sideways; when the band is low, only the strips
+<!-- The content of the mixer band (mock F4-Mixer): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters). Scrolls sideways; when the band is low, only the strips
      scroll up and down (spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts). Keeps the position from the bottom when the height changes.
      Meters are one surface in this box's WebGL region mixerMeters (docs/architecture.md 19-5). With more than 10 tracks, at 30 Hz, the left and right halves are drawn one frame each (gl/engine.ts, architecture 7).
-     Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user:2026-11-19).
+     Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user).
      A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)).
-     Round 13 P1: each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return).
-     Round 14 M1: one return strip for each return of the song (A and B always, up to H), a 「＋」 after them that adds one, and the list of a return's
+     Each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return).
+     One return strip for each return of the song (A and B always, up to H), a 「＋」 after them that adds one, and the list of a return's
      heading that adds or takes away; every track has a send row for each return; with a folder in the song, tracks and folders have 「出し先」. -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -56,7 +56,7 @@
 
   // ---- Automation (docs/architecture.md 21-8: the screen works out the value itself from the lane points and the play line) ----
 
-  /** Round 13 V3: with a vocal track every strip keeps the row of 「声の音 ▾」, and with a preset chosen on one the row of 「強さ」, so the rows stay level. */
+  /** With a vocal track every strip keeps the row of 「声の音 ▾」, and with a preset chosen on one the row of 「強さ」, so the rows stay level. */
   const voiceRows = $derived(!song.tracks.some((tr) => tr.voice !== null) ? 0 : song.tracks.some((tr) => tr.voice?.preset != null) ? 2 : 1);
   /** If any track has a volume lane, every strip shows the row under the value. */
   const autoRow = $derived(song.master.lanes.length > 0 || song.tracks.some((tr) => laneOf(tr, { kind: "volume" }) !== undefined));
@@ -78,7 +78,7 @@
   }
   /** Returns have no lanes (A-19, item 7). Only the row under the value is shown, to keep the heights equal. */
   const noAuto = $derived<StripAuto>({ gain: null, pan: null, sends: [], row: autoRow, restore: null });
-  /** The master has a lane of its volume only (round 12 M5): the fader follows it as a track's does, and the mark by the value makes it. */
+  /** The master has a lane of its volume only: the fader follows it as a track's does, and the mark by the value makes it. */
   const master = $derived(masterOwner(song.master));
   const masterAuto = $derived.by((): StripAuto => {
     const volume = laneOf(master, { kind: "volume" });
@@ -116,7 +116,7 @@
   const buses = $derived(song.returns.map((r) => r.bus));
   const returnsFull = $derived(song.returns.length >= MAX_RETURNS);
 
-  // ---- 「出し先」 (round 14 M1): shown while the song has a folder, the only thing beside the master a strip can go to ----
+  // ---- 「出し先」: shown while the song has a folder, the only thing beside the master a strip can go to ----
   const outRow = $derived(song.folders.length > 0);
   function outOf(now: OutputRef, blocked: readonly number[], command: (to: OutputRef) => Parameters<typeof send>[0]) {
     const name = outName(song, now);

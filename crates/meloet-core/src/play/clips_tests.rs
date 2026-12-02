@@ -1,4 +1,4 @@
-//! Clips named, cut at a place, joined and made on an empty place; the chord stamp (round 10).
+//! Clips named, cut at a place, joined and made on an empty place; the chord stamp.
 
 use meloet_model::song::{Clip, ClipTake, ClipTakes, Track};
 use meloet_model::{AudioId, AudioShape, AudioSource, AudioTake, TrackColor, TrackKind};

@@ -1,5 +1,5 @@
-// Mute sets on the screen (B-97-3, B-97-5): 「ミュートのセット ▾」 at the head of the mixer band, its list, the name box, the row of
-// 「トラック」; and 「再生 ▸ アルペジオ」 (B-98-6), the same on / off as the input meter's button.
+// Mute sets on the screen: 「ミュートのセット ▾」 at the head of the mixer band, its list, the name box, the row of
+// 「トラック」; and 「再生 ▸ アルペジオ」, the same on / off as the input meter's button.
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";

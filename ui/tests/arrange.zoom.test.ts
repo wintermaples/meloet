@@ -264,7 +264,7 @@ describe("the overview's「見えている範囲の枠」", () => {
   });
 });
 
-describe("scrolling the track rows up and down (temporary form, user:2026-11-20)", () => {
+describe("scrolling the track rows up and down (temporary form, user)", () => {
   /** 6 tracks (row height 64 × 6 = 384). The visible height is 39, from the beforeAll above. */
   const six = (target = 100) =>
     app.stateWith((s) => {

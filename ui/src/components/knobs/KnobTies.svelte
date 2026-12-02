@@ -1,4 +1,4 @@
-<!-- 「つまみ：3 つ ▾」 at the right end of the input meter (round 13 P5; spec 3 keeps this place for MIDI mapping). Shown only while the song has
+<!-- 「つまみ：3 つ ▾」 at the right end of the input meter (spec 3 keeps this place for MIDI mapping). Shown only while the song has
      keyboard knobs. The ▾ list has one row per knob, 「CC 21 → 2 歌 の音量」, with 「外す」 (RemoveKnobTie, one step; not while counting in or
      recording). Only the screen holds "open", as the arpeggio window: Esc, a press outside and another menu close it.
      `measuring`: the copy in the input meter's ruler, for its width. -->

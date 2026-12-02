@@ -1,4 +1,4 @@
-// The menu bar and the context menu (B-60), F10 and arrows, Esc order, new keys, Space.
+// The menu bar and the context menu, F10 and arrows, Esc order, new keys, Space.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { windowFrame, type AppState, type ClipView, type Command } from "../src/bridge";
@@ -57,7 +57,7 @@ afterEach(() => {
   if (menuVisible()) closeMenu();
 });
 
-describe("menu contents (B-59)", () => {
+describe("menu contents", () => {
   it("7 menus, row names, and keys on the right of rows (Linux / Windows)", () => {
     const menus = topMenus(withClip(), depsOf(withClip(), []), "other");
     expect(menus.map((m) => m.label)).toEqual(["ファイル", "編集", "表示", "再生", "ノート", "トラック", "ヘルプ"]);
@@ -68,18 +68,14 @@ describe("menu contents (B-59)", () => {
       "最近ひらいた曲 ▸",
       "保存 Ctrl S",
       "名前をつけて保存… Ctrl Shift S",
-      // Round 14 F3.
       "雛形から新しい曲 ▸",
       "雛形として残す…",
       "雛形を消す ▸",
       "音のファイルを入れる…",
       "MIDI を読みこむ…",
       "書き出し… Ctrl Shift E",
-      // Round 14 X4.
       "ほかのソフトへ渡す…",
-      // Round 14 X7.
       "箱に詰める…",
-      // Round 14 N7.
       "AI の手伝いの記録…",
       "音の設定… Ctrl ,",
       "meloet を終わる Ctrl Q",
@@ -96,11 +92,9 @@ describe("menu contents (B-59)", () => {
       "ぜんぶ選ぶ Ctrl A",
       "クリップを切る S",
       "クリップをつなげる Ctrl J",
-      // Round 14 F5.
       "型を行う ▸",
       "履歴から型にする…",
       "型を消す ▸",
-      // Round 14 AI4.
       "AI に見せる…",
       "AI に見せるのをやめる",
       "曲の終わりにフェードアウトをつける…",
@@ -140,7 +134,7 @@ describe("menu contents (B-59)", () => {
       "アルペジオ",
     ]);
     expect(keyed(4)).toEqual(["道具 ▸", "クオンタイズ Q", "もとの位置へ戻す", "グリッド ▸", "三連符", "スケール固定 ▸"]);
-    // The spec 3 order. Delete take (B-82) is after the previous take.
+    // The spec 3 order. Delete take is after the previous take.
     expect(keyed(5)).toEqual([
       "ミュート Shift M",
       "ソロ Shift S",
@@ -160,7 +154,7 @@ describe("menu contents (B-59)", () => {
       "下へ動かす",
       "トラックを消す",
     ]);
-    // Round 12 G1: the key list and the user guide, a separator, about meloet.
+    // The key list and the user guide, a separator, about meloet.
     expect(keyed(6)).toEqual(["キーの一覧", "使い方をひらく", "meloet について"]);
     expect(menus[6]!.entries.map((e) => e.kind)).toEqual(["row", "row", "separator", "row"]);
   });
@@ -178,8 +172,8 @@ describe("menu contents (B-59)", () => {
     expect(row(view, "アレンジへ").checked).toBeUndefined();
     expect(row(view, "ピアノロール").checked).toBe(s.workspace.layout.lower.some((l) => l.band === "pianoRoll"));
     expect(row(view, "ミキサー").checked).toBe(false);
-    // 「編集」 has a third one, before the fade-out of round 12 M5, a fourth, before the macros of round 14 F5, and a fifth, before
-    // 「AI に見せる…」 of round 14 AI4.
+    // 「編集」 has a third one, before the fade-out, a fourth, before the macros, and a fifth, before
+    // 「AI に見せる…」.
     for (const i of [0, 1, 2]) expect(menus[i]!.entries.filter((e) => e.kind === "separator")).toHaveLength(i === 1 ? 5 : 2);
   });
 
@@ -264,7 +258,7 @@ describe("menu contents (B-59)", () => {
     const s = withClip((s) => (s.arrange.clipboardClips = 1));
     const menus = topMenus(s, depsOf(s, []), "other");
     // Joining clips needs 2 or more keyboard clips chosen on the same track.
-    // The song has no step yet: there is nothing to make a macro of (round 14 F5). The AI link is off (round 14 AI4).
+    // The song has no step yet: there is nothing to make a macro of. The AI link is off.
     expect(Object.values(usableOf(menus[1]!.entries))).toEqual([true, false, true, true, true, true, true, true, true, true, false, true, false, true, false, false, true]);
     expect(usableOf(menus[3]!.entries)).toMatchObject({ 再生: true, 停止: false, 録音: true });
   });
@@ -418,7 +412,7 @@ describe("menu contents (B-59)", () => {
   });
 });
 
-describe("new keys (chapter 4 and B-59, 70, 71)", () => {
+describe("new keys (chapter 4)", () => {
   it("Mod Shift S, Mod Q, F10, Shift M / Shift S (no effect while typing; the owner's decision)", () => {
     expect(keyAction(k("S", { ctrl: true, shift: true }), false, "other")).toEqual({ kind: "saveSongAs" });
     expect(keyAction(k("q", { ctrl: true }), true, "other")).toEqual({ kind: "quit" });
@@ -690,7 +684,7 @@ describe("menu bar (mount)", () => {
   });
 });
 
-describe("the menu bar's row is the window's title bar (B-106)", () => {
+describe("the menu bar's row is the window's title bar", () => {
   let mounted: Record<string, unknown> | null = null;
   let tell: (maximized: boolean) => void = () => {};
   const frame = windowFrame();
@@ -810,7 +804,7 @@ describe("menu bar mounted in the app's box (its list moves to body)", () => {
     document.body.innerHTML = "";
   });
 
-  it("UI-SHELL-004: ↑ ↓ ← → used in the list do not move the selected notes of the piano roll", async () => {
+  it("↑ ↓ ← → used in the list do not move the selected notes of the piano roll", async () => {
     const s = withClip((s) => {
       prOpen(s);
       s.pianoRoll = { ...s.pianoRoll, take: 7, selectedNotes: [{ start: 0, end: 1 }], grid: { division: 16, triplet: false } };
@@ -843,7 +837,7 @@ describe("menu bar mounted in the app's box (its list moves to body)", () => {
   });
 });
 
-describe("「消す」 in the menu bar goes the same way as Delete (UI-PARITY-003)", () => {
+describe("「消す」 in the menu bar goes the same way as Delete", () => {
   afterEach(() => pickClips());
 
   it("a marker pressed after a chosen clip: the row deletes the marker, not the clip", () => {

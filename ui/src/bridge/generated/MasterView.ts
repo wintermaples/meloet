@@ -11,7 +11,7 @@ export type MasterView = { gainDb: number | null,
  */
 pan: number, slots: [InsertView | null, InsertView | null, InsertView | null, InsertView | null], 
 /**
- * Round 12 M5: the master's lanes, of its volume only (`LaneHome::Master`). While there
+ * The master's lanes, of its volume only (`LaneHome::Master`). While there
  * is one, the arrange has the row 「マスター」 at the foot of the tracks.
  */
 lanes: Array<LaneView>, };

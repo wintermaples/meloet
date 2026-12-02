@@ -4,6 +4,6 @@ import type { ScaleMode } from "./ScaleMode";
 /**
  * `root` 0..=11 is C..B. `lock`: "スケール固定 ・ オン", only keys of the scale can be written, and
  * the rows outside the scale are `color.row.out`. `highlight`: on in a new song and in a song from
- * before it; kept in the song and the promise, but no longer shown or changed by the screen.
+ * before it; kept in the song and the promise, but not shown or changed by the screen.
  */
 export type MusicalScale = { root: number, mode: ScaleMode, lock: boolean, highlight: boolean, };

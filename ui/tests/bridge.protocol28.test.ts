@@ -37,8 +37,8 @@ describe("shape of protocol 28", () => {
 
   it("three new step names. The text follows the owner's decision and the spec", () => {
     expect(STEP_NAME_KINDS).toEqual(expect.arrayContaining(["renameClip", "joinClips", "writeClip"]));
-    expect(stepNames.renameClip).toEqual({ text: "クリップの名前を変える", source: "user:2026-11-23" });
-    expect(stepNames.joinClips).toEqual({ text: "クリップをつなげる", source: "user:2026-11-23" });
+    expect(stepNames.renameClip).toEqual({ text: "クリップの名前を変える", source: "user" });
+    expect(stepNames.joinClips).toEqual({ text: "クリップをつなげる", source: "user" });
     expect(stepNames.writeClip).toEqual({ text: "クリップを書く", source: "spec:3" });
   });
 });

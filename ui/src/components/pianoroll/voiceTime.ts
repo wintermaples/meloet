@@ -1,4 +1,4 @@
-// The timing of a sung line (round 14 R4; docs/architecture.md 27-15): what a drag of blobs left or right does to the
+// The timing of a sung line (docs/architecture.md 27-15): what a drag of blobs left or right does to the
 // warp markers of the take. Same arithmetic and same answers as `warp_shifted`, `blobs_shifted` and `warp_tidied` of
 // crates/meloet-model/src/audio/timing.rs and warp.rs (matches ui/tests/fixtures/voice-time-table.json;
 // ui/tests/r14.r4.test.ts). Numbers only: knows neither clips nor the DOM.

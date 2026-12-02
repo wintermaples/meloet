@@ -32,7 +32,7 @@ function drag(ids: number[], from: [number, number], to: [number, number], mods 
   return { d, command: CD.clipDragCommand(d, t) };
 }
 
-describe("move together (B-71)", () => {
+describe("move together", () => {
   it("groupOf is in track order, then start order. Missing clips are dropped", () => {
     expect(CD.groupOf(tracks(), [41, 1, 999, 3]).map((g) => [g.clip.id, g.row])).toEqual([
       [1, 0],

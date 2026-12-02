@@ -1,4 +1,4 @@
-// Round 12 P1: the 9 kinds of scale. The screen's table against Rust's, the row colors (only with scale lock, user:2026-11-24),
+// The 9 kinds of scale. The screen's table against Rust's, the row colors (only with scale lock, user),
 // the chords of the key (5- and 6-note scales list their parent's), names, and the toolbar and right panel.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,7 +110,7 @@ const rowColors = (out: Batch) =>
     .slice(1, 1 + G.rowsShown(GEOM))
     .map((r) => r.slice(4, 7).join());
 
-describe("the scale's colors in the note area (only with scale lock; user:2026-11-24)", () => {
+describe("the scale's colors in the note area (only with scale lock; user)", () => {
   const D_BLUES = { root: 2, mode: "blues", lock: false, highlight: true } as const;
   const keys = Array.from({ length: G.rowsShown(GEOM) }, (_, r) => GEOM.topKey - r);
   const plain = keys.map((k) => f32(colors[isBlack(k) ? "color.row.black" : "color.row.white"]));
@@ -163,7 +163,7 @@ function show(component: Component, scale: MusicalScale): AppState {
 }
 
 describe("the toolbar's scale lock and ▾", () => {
-  it("no 「色」 button (user:2026-11-24); scale lock sends highlight back as it came", () => {
+  it("no 「色」 button (user); scale lock sends highlight back as it came", () => {
     show(Toolbar, { root: 2, mode: "blues", lock: false, highlight: true });
     expect(q("[data-test=pr-scale-highlight]")).toBeNull();
     expect(text(q("[data-test=pr-scale-lock]"))).toBe("スケール固定 D ブルース");
@@ -187,7 +187,7 @@ describe("the toolbar's scale lock and ▾", () => {
 });
 
 describe("the right panel's 「スケール」", () => {
-  it("no 「色をつける」 row (user:2026-11-24); 「固定」 sends highlight back as it came", () => {
+  it("no 「色をつける」 row (user); 「固定」 sends highlight back as it came", () => {
     show(NoteInspector, { root: 9, mode: "minorPentatonic", lock: true, highlight: true });
     expect(q("[data-test=inspector-highlight]")).toBeNull();
     expect(text(q("[data-test=inspector-scale]"))).toBe("A マイナーペンタトニック");

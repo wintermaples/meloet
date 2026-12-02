@@ -1,4 +1,4 @@
-<!-- Round 14 O2, 「ペダルのにごり取り」 while it is open (pedalFix.open): how many spots, 「強さ」, a row for each spot (the
+<!-- 「ペダルのにごり取り」 while it is open (pedalFix.open): how many spots, 「強さ」, a row for each spot (the
      place, what was found, 「聞く」, 「直しから外す」) and 「直す」. 「聞く」 goes a quarter note before the chord and plays the
      take as it is now. 「直す」 sends fixPedal for the rows left in: one step, a new take. The look of RetakeBox; it stands
      fixed at the right, just above the row of bands and the status line. Rust finds the spots (PianoRollView.pedal). -->

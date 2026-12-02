@@ -36,9 +36,9 @@ export interface MeterFitInput {
   sustain?: number;
   /** Width of each sentence when a hint is shown at the right end. rest includes all the sentences. */
   sentences?: readonly number[];
-  /** Widths of 「キーで弾く」 and then of its octave, each with the gap before (R2). rest includes them. */
+  /** Widths of 「キーで弾く」 and then of its octave, each with the gap before. rest includes them. */
   typed?: readonly number[];
-  /** Width of 「アルペジオ」 with its ▾ and the gap before (E2). rest includes it. */
+  /** Width of 「アルペジオ」 with its ▾ and the gap before. rest includes it. */
   arp?: number;
 }
 
@@ -55,9 +55,9 @@ export interface MeterFit {
   sustain: boolean;
   /** How many hint sentences to show from the front. The first stays; if it does not fit, the screen cuts its end with 「…」. */
   sentences: number;
-  /** How many of `typed` to show, from the front (R2): only in the room the rest leaves. */
+  /** How many of `typed` to show, from the front: only in the room the rest leaves. */
   typed: number;
-  /** Show 「アルペジオ」 and its ▾ (E2): only in the room left, before `typed` takes any. */
+  /** Show 「アルペジオ」 and its ▾: only in the room left, before `typed` takes any. */
   arp: boolean;
 }
 
@@ -81,7 +81,7 @@ export function nameWidthPx(name: NameWidth, scale: Scale): number {
  * When full with a hint at the right end: modulation → pitch bend → narrow keys → hint sentences from the 2nd on → sustain.
  * A name or hint that still does not fit is cut with 「…」.
  * 「キーで弾く」 and its octave came after these rules: they are fitted as if they were not there, and shown only in the room
- * left (R2), so they never push out what the spec shows. 「アルペジオ」 (E2) is fitted the same way, before them.
+ * left, so they never push out what the spec shows. 「アルペジオ」 is fitted the same way, before them.
  */
 export function meterFit(input: MeterFitInput): MeterFit {
   const { meter, scale, available, pitchBend, modulation } = input;

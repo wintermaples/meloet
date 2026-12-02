@@ -1,17 +1,17 @@
 <!-- The chosen clip (spec 2 "Selected clip", spec 3 93-4 and Y22; mocks F7-AudioEdit, F7-AudioMissing). The content of the params panel.
      At the top, the name and 「選んだクリップ」, and the file line (「6 歌 ・ 歌 テイク 1.wav ・ 48000 Hz ・ 24 ビット」; with a different
      sample rate, 「44100 Hz（曲に合わせて鳴らします）」). The group 「クリップ」 (position, length, gain, fade). Pressing a value twice gives
-     the typing box (Enter sends one SetClipField; Rust quietly brings values out of range inside; B-94-29).
+     the typing box (Enter sends one SetClipField; Rust quietly brings values out of range inside).
      The group 「のび縮み ・ 音の高さ」 (spec 3 "Stretch", "Pitch"; mock F7-Stretch): on/off is a 12×12 square mark (the same as the
      parameter row) that sends SetClipStretch. The source tempo is typed after pressing twice; when it is 「—」, 「さがす」
      (FindSourceTempo). Pitch has semitones and cents apart, dragged up and down (one step on release) or typed after pressing
-     twice. 「音程を寄せる」 (round 12, M7): the strength in percent, dragged or typed like the pitch, and under it the scale
+     twice. 「音程を寄せる」: the strength in percent, dragged or typed like the pitch, and under it the scale
      the clip is brought toward (its own, or at strength 0 the song's) with 「いまのスケールにする」. Both rows are shown
      disabled when `tuneUsable` is false.
-     The group 「ワープ」 (round 14 E3): the switch 「音の頭を見せる」 (ShowWarp: the onsets of the clip are looked for and
+     The group 「ワープ」: the switch 「音の頭を見せる」 (ShowWarp: the onsets of the clip are looked for and
      drawn over it in the arrange, where they are dragged); with it on, how many were found, 「テンポの見立て」, the grid and
      「頭を拍に寄せる」 (SnapOnsets), and 「ワープを消す」 (ClearWarp).
-     The group 「音量の線」 (round 14 R5): how many points the clip's volume line has and 「線を消す」 (ClearLevel);
+     The group 「音量の線」: how many points the clip's volume line has and 「線を消す」 (ClearLevel);
      「大きさをそろえる」 (EvenLevel) with what it is doing; its settings 「強さ」, 「上げ下げの上限」, 「目標」 (pressed twice to
      type; empty is 「まんなか」) and 「書く先」, which are the screen's own (levelUi.svelte.ts).
      While the sound is being made, a progress bar above the panel (`rendering` of audioWork).
@@ -160,7 +160,7 @@
     reading: pitchReading(semitones, cents),
   });
 
-  // ---- 「音程を寄せる」 (round 12, M7) ----
+  // ---- 「音程を寄せる」 ----
   const tuneStrength = $derived(stretch?.tune?.strength ?? 0);
   /** The scale the clip keeps; at strength 0 it keeps none, and the song's is where it would go. */
   const tuneScale = $derived(stretch?.tune ?? app.pianoRoll.scale);
@@ -195,7 +195,7 @@
     if (field === "cents" && v !== s.cents) setStretch({ kind: "cents", cents: v });
   }
 
-  // ---- 「ワープ」 (round 14 E3) ----
+  // ---- 「ワープ」 ----
   const warp = $derived(sel.warp);
   const onsetsText = $derived(
     warp === null ? "" : warp.state === "ready" ? t("clipParams.onsetsCount", { count: warp.onsets.length }) : warp.state === "listening" ? t("clipParams.onsetsListening") : t("params.unknownValue"),
@@ -203,7 +203,7 @@
   const guessText = $derived(warp?.tempoGuessCenti == null ? t("params.unknownValue") : tempoText(warp.tempoGuessCenti / 100));
   const warpReady = $derived(!busy && warp?.state === "ready");
 
-  // ---- 「音量の線」 and 「大きさをそろえる」 (round 14 R5) ----
+  // ---- 「音量の線」 and 「大きさをそろえる」 ----
   const leveling = $derived(sel.leveling);
   const levelCount = $derived(
     clip?.audio && clip.audio.level.length > 0 ? t("clipParams.levelPointCount", { count: clip.audio.level.length }) : t("clipParams.levelNone"),

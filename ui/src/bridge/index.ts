@@ -66,17 +66,11 @@ export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./types"
 export { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./types";
 export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./types";
 export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./types";
-// round 14 E4
 export { FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS } from "./types";
-// round 14 F3
 export { TEMPLATE_NAME_MAX } from "./types";
-// round 14 R9
 export { RETAKE_LATE_MS, RETAKE_OFF_CENTS } from "./types";
-// round 14 F5
 export { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "./types";
-// round 14 E12
 export { EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START } from "./types";
-// round 14 AI4
 export { AI_NOTE_MAX } from "./types";
 export { levelFor, type LevelPeaks } from "./peaks";
 export { keyIsDown, positionAt, SPECTRUM_BANDS, type MicMeter, type MicPitch, type Telemetry, type TransportReading } from "./telemetry";
@@ -112,7 +106,7 @@ async function languageOf(transport: Transport): Promise<Language> {
 }
 
 /**
- * The language of the page (docs/architecture.md 25, D4), from the greeting: Japanese when the greeting fails (connect()
+ * The language of the page (docs/architecture.md 25), from the greeting: Japanese when the greeting fails (connect()
  * then says why). It stays until the page is loaded again.
  */
 export function pageLanguage(): Promise<Language> {
@@ -172,7 +166,7 @@ export async function connect(handlers: Handlers): Promise<Connection> {
           peakStore.clear();
           newSong = true;
         }
-        // The take the piano roll compares with (round 14 R8) is drawn too.
+        // The take the piano roll compares with is drawn too.
         const compared = state.pianoRoll.compare?.other;
         takes.keepOnly(compared === undefined ? songTakeIds(song) : [...songTakeIds(song), compared]);
         lanes.keepOnly(songLaneIds(song));
@@ -208,7 +202,7 @@ export function takeNotes(id: number): Promise<TakeNotes> {
   return takes.get(id);
 }
 
-/** The voice of a vocal take (round 13, V5), fetched once and kept by the take's id. Rejects while its pitch is not found. */
+/** The voice of a vocal take, fetched once and kept by the take's id. Rejects while its pitch is not found. */
 export function voicePitch(take: number): Promise<Voice> {
   return voices.get(take);
 }
@@ -265,7 +259,7 @@ export function liveNotes(): LiveNotesBook {
   return book;
 }
 
-/** Round 14 N2: the notes the recording going on replaces so far. */
+/** The notes the recording going on replaces so far. */
 export function replayGoing(): ReplayGoingBook {
   return going;
 }
@@ -318,7 +312,7 @@ export function uiScript(): Promise<string | null> {
   return inTauri() ? tauriUiScript() : fakeUiScript();
 }
 
-/** The window around the page (B-106). Does not need connect(). */
+/** The window around the page. Does not need connect(). */
 export interface WindowFrame {
   minimize(): Promise<void>;
   /** Maximizes the window, or puts a maximized one back. */

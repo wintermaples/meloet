@@ -26,7 +26,7 @@ method: PitchMethod,
  */
 psola: boolean, 
 /**
- * Round 14 R4: 「主旋律」, the track the chosen blobs are aligned to
+ * 「主旋律」, the track the chosen blobs are aligned to
  * (`Command::SetVoiceLead`); `None` for none.
  */
 lead: VoiceLeadView | null, };

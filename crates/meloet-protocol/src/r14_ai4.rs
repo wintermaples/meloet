@@ -1,4 +1,4 @@
-//! 「AI に見せる」 (round 14 AI4; docs/architecture.md 27-39): the person points at what is
+//! 「AI に見せる」 (docs/architecture.md 27-39): the person points at what is
 //! selected, so that their AI app can read it (the AI link's `get_pointed`) and they can
 //! write "this part" there. `Command::PointForAi` makes core keep, as they are at that moment,
 //! the selected track, clips and notes, what the parameters panel shows, the play line, the

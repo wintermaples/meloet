@@ -465,7 +465,7 @@ fn a_warped_clip_has_audio_made_for_it_and_the_markers_are_in_its_key() {
     ));
     // The voice's own engine keeps the file's speed: alone it is not for a warped clip, and
     // a clip that is only warped has no pitch for it to make. 「声向き（PSOLA）」 can still be
-    // chosen: with a fix it makes the notes and the warp is laid over them (round 14 R4).
+    // chosen: with a fix it makes the notes and the warp is laid over them.
     assert_eq!(plan.voice_frame(), None);
     assert!(!plan.voice_then_warp());
     let (_, clip) = m.play().song().doc.clip(ClipId(CLIP)).unwrap();

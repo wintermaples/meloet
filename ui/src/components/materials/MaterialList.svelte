@@ -1,4 +1,4 @@
-<!-- Round 14 X3: the 「素材」 list of the shelf (spec 3, round 14 X3; the proposal card's picture). The person's folders, each a heading
+<!-- The 「素材」 list of the shelf (spec 3; the proposal card's picture). The person's folders, each a heading
      (open at first, folded and opened by a press, right-click 「さがしなおす」「棚から外す」), and their loops and one-shots: star, ▶ / ■,
      the file's name and on the right 「0.4 秒」 or 「2 小節 ・ 120 → 96」 (and the key). A press chooses a row and it sounds at the
      song's tempo (Rust: SelectMaterial); held and moved, it is placed on the arrange where it is let go of (materialDrag.svelte.ts).

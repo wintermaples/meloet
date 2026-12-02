@@ -1,4 +1,4 @@
-<!-- The box of 「並べかえの試し聞き」 (spec 3, round 14 K1): the sections in a small row, each a box with its name and 「×2」 when it
+<!-- The box of 「並べかえの試し聞き」 (spec 3): the sections in a small row, each a box with its name and 「×2」 when it
      comes twice. A press chooses a box; the buttons move it, repeat it and take it out, and the names under the row put a section in
      after it. 「聞く」 plays the song in that order from the chosen box without changing it (the box that sounds is lit; 「止める」 ends
      it); 「この順にする」 makes it the song, as one step. The row itself is the screen's: nothing of it is kept. A press outside does not

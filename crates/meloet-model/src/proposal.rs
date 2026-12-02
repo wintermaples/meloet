@@ -1,4 +1,4 @@
-//! Round 14 AI3 (docs/architecture.md 27-38): a proposal is another `Doc` made from the song
+//! (docs/architecture.md 27-38): a proposal is another `Doc` made from the song
 //! (`to`, made from `base`), and the person takes parts of it. This module says what the
 //! parts are ([`parts`]), and what the song is with some of them taken ([`take`]); taking is
 //! one step ([`accept`]).

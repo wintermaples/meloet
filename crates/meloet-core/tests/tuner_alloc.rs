@@ -1,4 +1,4 @@
-//! The tuner (round 13 V9) is worked on the analysis thread every 10 ms: once it listens, it
+//! The tuner is worked on the analysis thread every 10 ms: once it listens, it
 //! takes no memory however many blocks come, lost ones too. In its own test binary because it
 //! counts with the global allocator.
 

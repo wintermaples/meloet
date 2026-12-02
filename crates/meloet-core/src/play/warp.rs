@@ -1,4 +1,4 @@
-//! Warp (round 14, E3): the onsets of the vocal clip of the panel 「選んだクリップ」 while
+//! Warp: the onsets of the vocal clip of the panel 「選んだクリップ」 while
 //! 「ワープ」 is on, and the intents that move its markers. What a marker is:
 //! `meloet_model::audio::warp`; what is found in the audio: `crate::onsets`; how it sounds:
 //! `made::plan_take`.
@@ -178,7 +178,7 @@ impl Play {
         effects.push(Effect::ListenOnsets(ask));
     }
 
-    /// The onsets of `take` for a use other than 「ワープ」 (round 14 E1): what was found, or
+    /// The onsets of `take` for a use other than 「ワープ」: what was found, or
     /// asked for now when nothing else is being listened to (one thread listens, and a new
     /// ask gives the one before up).
     pub(super) fn onsets_for(&mut self, take: &AudioTake, effects: &mut Vec<Effect>) -> OnsetsOf {

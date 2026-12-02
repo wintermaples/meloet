@@ -1,4 +1,4 @@
-// Round 14 R2, 「ハモリを作る」 (docs/architecture.md 27-20): the fake's step, the panel's button and list, and the wording.
+// 「ハモリを作る」 (docs/architecture.md 27-20): the fake's step, the panel's button and list, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
@@ -168,11 +168,11 @@ describe("the wording", () => {
       expect(enTexts[k], k).toBeTruthy();
     }
     expect(keys.map((k) => [texts[k].text, texts[k].source])).toEqual([
-      ["ハモリを作る…", "user:2026-11-29"],
-      ["3 度上", "user:2026-11-29"],
-      ["3 度下", "user:2026-11-29"],
-      ["オクターブ上", "user:2026-12-02"],
-      ["オクターブ下", "user:2026-12-02"],
+      ["ハモリを作る…", "user"],
+      ["3 度上", "user"],
+      ["3 度下", "user"],
+      ["オクターブ上", "user"],
+      ["オクターブ下", "user"],
     ]);
     expect(stepNames.makeHarmony.text).toBe("ハモリを作る");
     expect(enStepNames.makeHarmony).toBe("Make a harmony");

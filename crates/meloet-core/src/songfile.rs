@@ -25,7 +25,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub const FORMAT: &str = "meloet-song";
-/// The shape this meloet writes. 7 (round 12) has the fields of round 12, which a meloet of
+/// The shape this meloet writes. 7 has fields that a meloet of
 /// version 6 would drop without a word when it saves; it reads every field of 6 the same way.
 pub const VERSION: u32 = 7;
 /// The oldest shape this meloet reads. 6: 1920 ticks to a quarter note, and the tempo is
@@ -100,7 +100,7 @@ struct DocFile {
     /// it. A set that is not understood is skipped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     mute_sets: Vec<serde_json::Value>,
-    /// Round 13 V1 (`lyrics`), left out when the song has no lines.
+    /// The lyric lines (`lyrics`), left out when the song has no lines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     lyrics: Vec<serde_json::Value>,
     #[serde(default, rename = "loop")]
@@ -117,35 +117,34 @@ struct DocFile {
     /// The audio table: every audio file a take of the song plays.
     #[serde(default)]
     audio: Vec<AudioFile>,
-    // round 13 P5
     /// The keyboard knobs (`ties.rs`), left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     knob_ties: Vec<serde_json::Value>,
-    /// Round 13 P1 (`folders`), left out when there are none.
+    /// The folders (`folders`), left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     folders: Vec<serde_json::Value>,
-    /// Round 14 E7 (`chords.rs`), left out when the lane is empty.
+    /// The chords (`chords.rs`), left out when the lane is empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     chords: Option<serde_json::Value>,
-    /// Round 14 M7 (`freeze.rs`): the ids of the frozen tracks, left out when there are none.
+    /// The ids of the frozen tracks (`freeze.rs`), left out when there are none.
     #[serde(
         default,
         deserialize_with = "or_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     frozen: Vec<u32>,
-    /// Round 14 M10 (`r14_m10.rs`): the mix snapshots, left out when there are none.
+    /// The mix snapshots (`r14_m10.rs`), left out when there are none.
     #[serde(
         default,
         deserialize_with = "or_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     mix_snapshots: Vec<serde_json::Value>,
-    /// Round 14 E1 (`r14_e1.rs`): the kept grooves and 「ノリの親」, left out when there are
+    /// The kept grooves and 「ノリの親」 (`r14_e1.rs`), left out when there are
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     grooves: Option<serde_json::Value>,
-    /// Round 14 N7 (`r14_n7.rs`): who made what, left out when all is the person's.
+    /// Who made what (`r14_n7.rs`), left out when all is the person's.
     #[serde(
         default,
         deserialize_with = "or_empty",
@@ -214,11 +213,11 @@ struct AudioTakeFile {
     frames: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sync: Option<SyncFile>,
-    /// 「音程を直す」 (round 13, V5): `[from, to, cents, flatten]` for each fixed note, the
+    /// 「音程を直す」: `[from, to, cents, flatten]` for each fixed note, the
     /// frames of the file at its own rate. Left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fixes: Vec<(u64, u64, i16, u8)>,
-    /// Warp (round 14, E3): `[src, at]` for each marker, frames of the file at its own
+    /// Warp: `[src, at]` for each marker, frames of the file at its own
     /// rate. Left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     warp: Vec<(u64, u64)>,
@@ -246,14 +245,14 @@ struct ShapeFile {
     semitones: i8,
     cents: i8,
     keep_formant: bool,
-    /// Round 12 M7 (`wave3`).
+    /// See `wave3`.
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
     tune: Option<wave3::TuneFile>,
-    /// 「作り方」 (round 13, user:2026-11-29): `"stretch"`; left out at 「声向き（PSOLA）」, and
+    /// 「作り方」 (the owner's decision): `"stretch"`; left out at 「声向き（PSOLA）」, and
     /// read as it when it is not understood.
     #[serde(
         default,
@@ -295,7 +294,7 @@ struct MarkerFile {
     id: u32,
     tick: u64,
     name: String,
-    /// Round 14 K1: the color of its box in the section lane, 1..=5. Left out with none.
+    /// The color of its box in the section lane, 1..=5. Left out with none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     color: Option<u8>,
 }
@@ -395,7 +394,7 @@ struct TrackFile {
     /// Missing or not understood: nothing is sent.
     #[serde(default, deserialize_with = "or_default")]
     sends: Option<SendsFile>,
-    /// Round 14 M1 (`routing`): the sends taken before the fader, and where the track goes.
+    /// The sends taken before the fader, and where the track goes (`routing`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sends_pre: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -414,7 +413,7 @@ struct TrackFile {
     /// once the inserts have their ids.
     #[serde(default)]
     automation: Vec<serde_json::Value>,
-    /// Round 12 E2 and E3 (`wave3`).
+    /// See `wave3`.
     #[serde(
         default,
         deserialize_with = "or_default",
@@ -427,7 +426,7 @@ struct TrackFile {
         skip_serializing_if = "Option::is_none"
     )]
     knobs: Option<wave3::KnobsFile>,
-    /// Round 13 V3 (`r13_v3`).
+    /// See `r13_v3`.
     #[serde(
         default,
         deserialize_with = "or_default",
@@ -442,7 +441,7 @@ struct TrackFile {
 /// own number) and `{"kind": "insert", "insert": 7, "param": "threshold" | 12}` (the insert's
 /// id; the parameter's name for an effect of meloet, the plugin's own number for a plugin).
 /// The points are `[tick, value]`, the value the place of the knob, 0..=1. A lane's id is
-/// not written: it is given when the song is read. `curves` (round 14 E2; left out when
+/// not written: it is given when the song is read. `curves` (left out when
 /// every line is straight) has the lines that are bent, in the order of the points:
 /// `{"at": 0, "amount": 0.5}` bends the line that leaves the point 0, `"s": true` makes it
 /// an S (docs/architecture.md 27-4).
@@ -537,7 +536,7 @@ struct SendsFile {
     a: Option<f64>,
     #[serde(default)]
     b: Option<f64>,
-    // Round 14 M1: the returns after B, left out at −∞.
+    // The returns after B, left out at −∞.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     c: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -602,7 +601,7 @@ struct InsertFile {
         skip_serializing_if = "is_false"
     )]
     bypassed: bool,
-    /// Round 13 P2 「何の音で下げるか」: the id of the track the compressor or the gate hears.
+    /// 「何の音で下げるか」: the id of the track the compressor or the gate hears.
     /// Left out for 「このトラック」; one that cannot be is dropped when read
     /// (`mixer::drop_bad_keys`).
     #[serde(
@@ -611,7 +610,7 @@ struct InsertFile {
         skip_serializing_if = "Option::is_none"
     )]
     key: Option<u32>,
-    /// Round 13 V3: a voice preset put it there (`r13_v3`). As `bypassed`.
+    /// A voice preset put it there (`r13_v3`). As `bypassed`.
     #[serde(
         default,
         deserialize_with = "bool_or_false",
@@ -690,7 +689,7 @@ struct MixerFile {
 struct ReturnsFile {
     a: ReturnFile,
     b: ReturnFile,
-    // Round 14 M1: the returns that were added. One that is not understood is not there.
+    // The returns that were added. One that is not understood is not there.
     #[serde(
         default,
         deserialize_with = "or_default",
@@ -753,7 +752,7 @@ struct MasterFile {
     pan: i64,
     #[serde(default)]
     inserts: Vec<SlotFile>,
-    /// Round 12 M5: the lanes of the master's volume (`wave3`).
+    /// The lanes of the master's volume (`wave3`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     automation: Vec<serde_json::Value>,
 }
@@ -793,7 +792,7 @@ fn slots_file(inserts: &Inserts) -> Vec<SlotFile> {
                 None => SlotFile::Other(serde_json::Value::Null),
             },
             (Some(insert), Some(kind)) => {
-                // Round 14 M5: the EQ's later rows only when they are not at their defaults.
+                // The EQ's later rows only when they are not at their defaults.
                 let params = (kind.params().iter().zip(insert.values()).enumerate())
                     .filter(|&(i, (spec, &v))| {
                         !(kind.left_out_at_default(i as u32) && v == spec.default)
@@ -1212,15 +1211,11 @@ fn instrument_of(file: InstrumentFile, audio: &HashMap<u32, Arc<AudioSource>>) -
     known.unwrap_or(InstrumentRef::SINE)
 }
 
-// round 14 R1
 mod keys_in;
 mod monitor;
-// round 14 E4
-mod sampler;
-// round 14 X6
-mod sfz;
-// round 14 X2
 mod outside;
+mod sampler;
+mod sfz;
 
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
 pub(crate) mod base64 {
@@ -1286,14 +1281,14 @@ struct ClipFile {
     /// On a vocal clip, whose takes are then ids of `audioTakes`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shape: Option<ShapeFile>,
-    /// Round 12 A8 (`wave3`).
+    /// See `wave3`.
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
     comp: Option<Vec<(u64, usize)>>,
-    /// Round 14 R5 (`r14_r5`).
+    /// See `r14_r5`.
     #[serde(
         default,
         deserialize_with = "or_default",
@@ -1322,7 +1317,7 @@ struct TakeFile {
     /// A quantized take: the recorded take it was made from, and how it was quantized.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<OriginFile>,
-    /// Round 14 N7 (`r14_n7.rs`): the notes that are not the person's alone.
+    /// The notes that are not the person's alone (`r14_n7.rs`).
     #[serde(
         default,
         deserialize_with = "or_empty",
@@ -1351,10 +1346,10 @@ struct OriginFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
-    /// Round 14 E1 (`r14_e1.rs`): left out for the grid.
+    /// Left out for the grid (`r14_e1.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     groove: Option<serde_json::Value>,
-    /// Round 14 E11: the quantize kept the habit. Left out when it did not.
+    /// The quantize kept the habit. Left out when it did not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     habit: bool,
 }
@@ -1391,7 +1386,7 @@ struct SessionFile {
     /// master's. One that is not understood, or names no lane, is skipped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     folded_lanes: Vec<serde_json::Value>,
-    /// 「パンチ」 (round 13, V4). Left out while off.
+    /// 「パンチ」. Left out while off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     punch_on: bool,
     /// 「録音の範囲」, in ticks. Left out when there is none; one that is not
@@ -1402,13 +1397,12 @@ struct SessionFile {
         skip_serializing_if = "Option::is_none"
     )]
     punch: Option<SpanFile>,
-    /// Round 13 V2 (`monitor.rs`).
+    /// See `monitor.rs`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     monitor_effects: Vec<serde_json::Value>,
-    /// Round 14 R1 (`keys_in.rs`).
+    /// See `keys_in.rs`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     keys_from: Vec<serde_json::Value>,
-    // round 13 P3
     /// 「参考曲」: the whole path of its file on the PC. Left out without one; one that is not
     /// a whole path, or not text, is skipped.
     #[serde(
@@ -1417,14 +1411,14 @@ struct SessionFile {
         skip_serializing_if = "Option::is_none"
     )]
     reference: Option<String>,
-    /// Round 13 P1: the ids of the folders folded (`folders`).
+    /// The ids of the folders folded (`folders`).
     #[serde(
         default,
         deserialize_with = "or_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     folded_folders: Vec<u32>,
-    /// Round 14 M7 (`freeze.rs`): the baked sounds of the frozen tracks.
+    /// The baked sounds of the frozen tracks (`freeze.rs`).
     #[serde(
         default,
         deserialize_with = "or_empty",
@@ -1514,10 +1508,10 @@ struct QuantizeFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
-    /// Round 14 E1 (`r14_e1.rs`): 「型」, left out for the grid.
+    /// 「型」 (`r14_e1.rs`), left out for the grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     groove: Option<serde_json::Value>,
-    /// Round 14 E11: 「クセを残す」, left out when off.
+    /// 「クセを残す」, left out when off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     habit: bool,
 }
@@ -1839,7 +1833,7 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
 }
 
 /// The audio files of the table that a take of a clip plays, shown or not, or that a sound
-/// of a track is made of (round 14, E4), in the order of the table: what a song file names,
+/// of a track is made of, in the order of the table: what a song file names,
 /// and what a save puts into the song's folder
 /// (docs/architecture.md 22-4, 22-18 A2). The table of an open song may hold more: files of
 /// clips that were deleted, which an undo brings back.
@@ -2331,7 +2325,7 @@ fn to_song(file: SongFile) -> Option<Song> {
             || other_id(id)
     };
     give_insert_ids(&mut doc, taken)?;
-    // round 14 E4: no id given out from now on is a sound's.
+    // No id given out from now on is a sound's.
     let sounds = (doc.tracks.iter()).filter_map(|t| match &t.instrument {
         InstrumentRef::Sampler(s) => Some(s.id.0),
         _ => None,
@@ -2573,7 +2567,7 @@ pub fn save_new_with(
     unreachable!("u32 names run out")
 }
 
-/// The name of the file of a song named `song`, as the first save names it (round 14 X7).
+/// The name of the file of a song named `song`, as the first save names it.
 pub(crate) fn file_name_for(song: &str) -> String {
     format!("{}.{EXTENSION}", folder_name(song))
 }
@@ -2632,8 +2626,24 @@ mod punch_tests;
 mod r13_v3;
 #[cfg(test)]
 mod r13_v3_tests;
+mod r14_e1;
+#[cfg(test)]
+mod r14_e11_tests;
+#[cfg(test)]
+mod r14_e1_tests;
+mod r14_m10;
+#[cfg(test)]
+mod r14_m10_tests;
 #[cfg(test)]
 mod r14_m3_tests;
+#[cfg(test)]
+mod r14_m5_tests;
+mod r14_n7;
+#[cfg(test)]
+mod r14_n7_tests;
+mod r14_r5;
+#[cfg(test)]
+mod r14_r5_tests;
 mod routing;
 #[cfg(test)]
 mod routing_tests;
@@ -2645,24 +2655,3 @@ mod vocal_tests;
 mod wave3;
 #[cfg(test)]
 mod wave3_tests;
-// round 14 R5
-mod r14_m10;
-#[cfg(test)]
-mod r14_m10_tests;
-// round 14 E1
-mod r14_e1;
-#[cfg(test)]
-mod r14_e1_tests;
-// round 14 E11
-#[cfg(test)]
-mod r14_e11_tests;
-mod r14_r5;
-// round 14 N7
-mod r14_n7;
-#[cfg(test)]
-mod r14_n7_tests;
-// round 14 M5
-#[cfg(test)]
-mod r14_m5_tests;
-#[cfg(test)]
-mod r14_r5_tests;

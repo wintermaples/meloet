@@ -1,15 +1,15 @@
-//! The fields of round 12, waves 3 and 4, in the song file (still version 7): each is left out
+//! Fields of the song file (still version 7): each is left out
 //! when it holds the default, and a song without them reads with the defaults, which sound as
 //! before. A meloet of version 7 that does not know a field skips it.
 //!
 //! - track `"arp": {"on": true, "shape": "upDown", "rate": 16, "triplet": false,
-//!   "octaves": 2, "hold": false}` (E2): `rate` is steps to a whole note (4, 8, 16, 32).
-//! - track `"knobs": {"brightness": 62.5, "attack": 50, "release": 50, "vibrato": 0}` (E3):
+//!   "octaves": 2, "hold": false}`: `rate` is steps to a whole note (4, 8, 16, 32).
+//! - track `"knobs": {"brightness": 62.5, "attack": 50, "release": 50, "vibrato": 0}`:
 //!   percent; a knob left out is at its default.
-//! - vocal clip `"comp": [[0, 2], [3840, 0]]` (A8): `[ticks from the clip's start, the take's
+//! - vocal clip `"comp": [[0, 2], [3840, 0]]`: `[ticks from the clip's start, the take's
 //!   place in "takes"]`.
-//! - vocal clip `"shape": {…, "tune": {"root": 9, "mode": "minor", "strength": 60}}` (M7).
-//! - `"mixer": {"master": {…, "automation": [lane]}}` (M5): lanes as a track's, of
+//! - vocal clip `"shape": {…, "tune": {"root": 9, "mode": "minor", "strength": 60}}`.
+//! - `"mixer": {"master": {…, "automation": [lane]}}`: lanes as a track's, of
 //!   `{"kind": "volume"}` only.
 //!
 //! What is not understood reads as the default (an arpeggio, a knob, a comp, a tune); a lane

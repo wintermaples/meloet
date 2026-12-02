@@ -1,4 +1,4 @@
-// The fake's volume line of a vocal clip (round 14 R5): what the five commands do to the fake state. The points follow
+// The fake's volume line of a vocal clip: what the five commands do to the fake state. The points follow
 // Rust's rules (`meloet_model::audio::level`); 「大きさをそろえる」 has no audio to measure in the fake, so it lays out
 // made-up words (a word every half note, sung louder and softer by turns) and evens them at once, into the clip only.
 

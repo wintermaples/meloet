@@ -1,4 +1,4 @@
-//! Round 14 K1: the section lane of the arrange (`TimelineView::sections`,
+//! The section lane of the arrange (`TimelineView::sections`,
 //! `Command::MoveSection`, `ReorderSections`, `SetSectionColor`, `JumpToSection`,
 //! `HearSections`, `EndHearSections`).
 //!

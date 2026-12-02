@@ -97,7 +97,7 @@ describe("hint in the input meter band (spec 3 43-B, 44-A)", () => {
     expect(app.sent).toEqual([{ type: "fetchPack" }, { type: "packLater" }]);
   });
 
-  it("while a hint of flows 1 to 4 is shown, asking waits (no keyboard, no output yet). 「音が出ました」 in the arrange does not wait (B-95-12)", () => {
+  it("while a hint of flows 1 to 4 is shown, asking waits (no keyboard, no output yet). 「音が出ました」 in the arrange does not wait", () => {
     const base = scene("packAsk");
     expect(flowHintUp(base)).toBe(false);
     const noKeys = structuredClone(base);
@@ -273,7 +273,7 @@ describe("「まだの音色」 rows on the shelf (spec 2, spec 3 45-A, mock F8-
   });
 });
 
-describe("「音の素材」 in sound settings ▸ advanced settings (spec 3, mock F8-PackSettings, B-95-7)", () => {
+describe("「音の素材」 in sound settings ▸ advanced settings (spec 3, mock F8-PackSettings)", () => {
   it("「まだ 12 / 31」 and 「取りにいく」, with the location below", () => {
     const s = scene("packSettings");
     show(SettingsDialog, s);

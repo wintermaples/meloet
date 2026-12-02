@@ -35,7 +35,7 @@ export interface Transport {
   clock(): Promise<number>;
   /** The take binary (docs/architecture.md 3-4). */
   takeNotes(id: number): Promise<ArrayBuffer>;
-  /** The voice binary of a vocal take (round 13, V5). Rejects while its pitch is not found (`VoiceView.state`). */
+  /** The voice binary of a vocal take. Rejects while its pitch is not found (`VoiceView.state`). */
   voicePitch(take: number): Promise<ArrayBuffer>;
   /** The points of a lane (`LaneView.laneId`), binary. Rejects when `laneId` is no lane's. */
   lane(laneId: number): Promise<ArrayBuffer>;
@@ -58,7 +58,7 @@ export interface Handlers {
   onEvent?(event: Event): void;
   /** Notes of the recording going on, in Channel order. */
   onLiveNotes?(notes: LiveNotes): void;
-  /** Round 14 N2: the notes a recording with 「弾き直し」 replaces so far. */
+  /** The notes a recording with 「弾き直し」 replaces so far. */
   onReplayGoing?(going: ReplayGoing): void;
   /** Values of the plugin in the parameters panel that changed, in Channel order. */
   onParamValues?(values: ParamValues): void;

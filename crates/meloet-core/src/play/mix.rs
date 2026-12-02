@@ -102,7 +102,7 @@ impl Play {
         }
     }
 
-    /// The seats of the tracks only the keys hear (round 13 P2), in order of seat: solo
+    /// The seats of the tracks only the keys hear, in order of seat: solo
     /// silences them (not mute), and a track that is heard listens to them, or to a track
     /// that listens to them. Their song plays on for the keys, so a track soloed sounds as
     /// it does in the whole song, and so does each file of 「トラックごと」.

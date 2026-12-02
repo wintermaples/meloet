@@ -1,5 +1,5 @@
-//! The analysis thread (round 12): the master's sound as it is heard, read from the engine's
-//! ring ([`AnalysisReader`]), for the telemetry's 24 bands (E7) and loudness (M3). Only for
+//! The analysis thread: the master's sound as it is heard, read from the engine's
+//! ring ([`AnalysisReader`]), for the telemetry's 24 bands and loudness. Only for
 //! listening: an export has no such thread and its engine writes no ring.
 //!
 //! The thread is the core's, at the usual priority. It wakes every [`ANALYSIS_TICK`], takes
@@ -11,11 +11,11 @@
 //! 「音の動きを見せる」 is on or the mixer is open, the loudness ([`loudness`]) while the mixer
 //! is open. What is not worked reads 0 (the bands) or none (the loudness).
 //!
-//! The thread also works the tuner ([`tuner`], round 13 V9) from a ring of the PC's input
+//! The thread also works the tuner ([`tuner`]) from a ring of the PC's input
 //! ([`Analysis::set_input`]), while 「チューナー」 is on and a vocal track is shown; and the
-//! loudness of the insert slot being compared ([`compare`], round 14 M11), from the engine's
+//! loudness of the insert slot being compared ([`compare`]), from the engine's
 //! compare ring, whenever a slot is compared (the engine writes nothing otherwise); and the
-//! bands of what comes out of the watched slot (round 14 M5, the sound behind the drawn EQ),
+//! bands of what comes out of the watched slot (the sound behind the drawn EQ),
 //! from the engine's watch ring, whenever a slot is watched.
 
 use std::sync::Arc;
@@ -48,11 +48,11 @@ pub const ANALYSIS_TICK: Duration = Duration::from_millis(10);
 /// by the time: longer than a block of the largest quantum the PC may force (8192 at 44.1 kHz).
 const STALLED_WAKES: u32 = 20;
 
-/// Round 13 P3: how much of a play is measured before its loudness is what a reference is
+/// How much of a play is measured before its loudness is what a reference is
 /// made as loud as.
 const SONG_LUFS_AFTER_S: u32 = 3;
 
-/// Round 14 M5: frames of one FFT of the sound behind the drawn EQ: 85 ms at 48 kHz, so that
+/// Frames of one FFT of the sound behind the drawn EQ: 85 ms at 48 kHz, so that
 /// two low notes a few Hz apart read apart (a bin is 11.7 Hz).
 const EQ_FFT_FRAMES: usize = 4096;
 
@@ -66,16 +66,13 @@ pub struct Readings {
     frames: AtomicU64,
     /// The tuner's reading ([`tuner_word`]).
     tuner: AtomicU64,
-    // round 13 P3
     /// The bars of the reference as it is heard, while they are worked.
     reference: [AtomicU8; SPECTRUM_BANDS],
     reference_on: AtomicBool,
     /// `lufs_integrated` once [`SONG_LUFS_AFTER_S`] of the play were measured.
     song_lufs: AtomicI16,
-    // round 14 M11
     /// The compared slot's difference ([`compare_word`]).
     compare: AtomicU64,
-    // round 14 M5
     /// The bands of what comes out of the watched slot, while one is watched.
     eq: [AtomicU8; EQ_SPECTRUM_BANDS],
     eq_on: AtomicBool,
@@ -101,22 +98,22 @@ impl Default for Readings {
 }
 
 impl Readings {
-    /// The 24 bands, low to high, each −72..0 dB as 0..255 (E7).
+    /// The 24 bands, low to high, each −72..0 dB as 0..255.
     pub fn spectrum(&self) -> [u8; SPECTRUM_BANDS] {
         std::array::from_fn(|band| self.spectrum[band].load(Relaxed))
     }
 
-    /// Short-term loudness, 0.01 LU; `TELEMETRY_NO_VALUE`: none (M3).
+    /// Short-term loudness, 0.01 LU; `TELEMETRY_NO_VALUE`: none.
     pub fn lufs_short(&self) -> i16 {
         self.lufs_short.load(Relaxed)
     }
 
-    /// Integrated loudness since the play started, 0.01 LU (M3).
+    /// Integrated loudness since the play started, 0.01 LU.
     pub fn lufs_integrated(&self) -> i16 {
         self.lufs_integrated.load(Relaxed)
     }
 
-    /// True peak since the play started, 0.01 dBTP (M3).
+    /// True peak since the play started, 0.01 dBTP.
     pub fn true_peak(&self) -> i16 {
         self.true_peak.load(Relaxed)
     }
@@ -125,12 +122,12 @@ impl Readings {
         self.frames.load(Relaxed)
     }
 
-    /// Round 13 V9: the track the tuner listens to and the pitch it hears there.
+    /// The track the tuner listens to and the pitch it hears there.
     pub fn tuner(&self) -> TunerReading {
         tuner_reading(self.tuner.load(Relaxed))
     }
 
-    /// Round 14 R9: the tuner's reading with how long before `now_us` (on the clock of the
+    /// The tuner's reading with how long before `now_us` (on the clock of the
     /// output's `playback` times) its voice was sung, in ms; `None` for that when not known
     /// or 255 ms or more.
     pub fn tuner_heard(&self, now_us: u64) -> (TunerReading, Option<u8>) {
@@ -143,25 +140,25 @@ impl Readings {
         (reading, ago)
     }
 
-    /// Round 13 P3: the reference's 24 bands as `spectrum`, while they are worked.
+    /// The reference's 24 bands as `spectrum`, while they are worked.
     pub fn reference_spectrum(&self) -> Option<[u8; SPECTRUM_BANDS]> {
         (self.reference_on.load(Relaxed))
             .then(|| std::array::from_fn(|band| self.reference[band].load(Relaxed)))
     }
 
-    /// Round 13 P3: the integrated loudness of the play going on in 0.01 LU, once
+    /// The integrated loudness of the play going on in 0.01 LU, once
     /// [`SONG_LUFS_AFTER_S`] of it were measured; `TELEMETRY_NO_VALUE` before.
     pub fn song_lufs(&self) -> i16 {
         self.song_lufs.load(Relaxed)
     }
 
-    /// Round 14 M5: the bands of what comes out of the watched slot (the built-in EQ whose
+    /// The bands of what comes out of the watched slot (the built-in EQ whose
     /// drawn view is open), as `spectrum`, while a slot is watched.
     pub fn eq_spectrum(&self) -> Option<[u8; EQ_SPECTRUM_BANDS]> {
         (self.eq_on.load(Relaxed)).then(|| std::array::from_fn(|band| self.eq[band].load(Relaxed)))
     }
 
-    /// Round 14 M11: the number the compared slot is measured under, and how much louder it
+    /// The number the compared slot is measured under, and how much louder it
     /// makes the sound in 0.01 dB, once it is measured.
     pub fn compare(&self) -> Option<(u32, i16)> {
         let word = self.compare.load(Relaxed);
@@ -175,12 +172,12 @@ fn compare_word(serial: u32, hundredths: i16) -> u64 {
     1 << 63 | u64::from(hundredths as u16) << 32 | u64::from(serial)
 }
 
-/// Bits of the millisecond a reading was sung at (round 14 R9): it is read within 8 s.
+/// Bits of the millisecond a reading was sung at: it is read within 8 s.
 const STAMP_MASK: u64 = (1 << 13) - 1;
 
 /// A reading of the tuner in one word, so that the track and its pitch are read together:
 /// bit 63 a track is listened to, bits 0..32 its id, bit 62 a pitch was found, bits 32..40
-/// the note, bits 40..48 the cents; round 14 R9: bit 61 bits 48..61 hold the millisecond
+/// the note, bits 40..48 the cents; bit 61 bits 48..61 hold the millisecond
 /// (of `heard_us`, on the clock of the output's `playback` times) its voice was sung at.
 fn tuner_word(reading: TunerReading, heard_us: Option<f64>) -> u64 {
     let Some((track, pitch)) = reading else {
@@ -209,17 +206,15 @@ fn tuner_reading(word: u64) -> TunerReading {
 /// What the screen shows of the analysis: only that is worked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Wants {
-    /// The 24 bands: 「音の動きを見せる」 (E7), or the mixer's 「仕上げのメーター」 (M3).
+    /// The 24 bands: 「音の動きを見せる」, or the mixer's 「仕上げのメーター」.
     pub spectrum: bool,
     /// The loudness and the true peak: 「仕上げのメーター」, and a reference that can be heard
-    /// (round 13 P3: it is made as loud as the song).
+    /// (it is made as loud as the song).
     pub loudness: bool,
     /// The pitch of what comes into this vocal track, from these channels: 「チューナー」.
     pub tuner: Option<(TrackId, VocalInput)>,
-    // round 13 P3
     /// The reference's bands: its toggle is on and 「音の動きを見せる」 is.
     pub reference: bool,
-    // round 14 R9
     /// How much later than captured the input is heard as sung (`HeardLine::x_us`): the
     /// tuner's readings are placed with it.
     pub tuner_x_us: i64,
@@ -313,19 +308,16 @@ struct Side {
     /// Wakes in a row that found no frames.
     idle: u32,
     tuner: Tuner,
-    // round 13 P3
     reference: Spectrum,
     reference_on: bool,
     /// Frames of the play going on fed to the loudness.
     play_fed: usize,
-    // round 14 M11
     /// Made with the first slot compared.
     compare: Option<CompareMeter>,
     /// `AnalysisReader::compare_serial` as last seen.
     compare_serial: u32,
     /// Frames fed to `compare` since its reading was written.
     compare_unread: usize,
-    // round 14 M5
     eq: Spectrum<EQ_SPECTRUM_BANDS>,
     /// `AnalysisReader::watch_serial` as last seen; 0: no slot is watched.
     watch_serial: u32,
@@ -431,7 +423,7 @@ impl Side {
         self.write_eq();
     }
 
-    /// Takes what is in the watch ring (round 14 M5). `heard`: the frames the master's ring
+    /// Takes what is in the watch ring. `heard`: the frames the master's ring
     /// gave at this wake; when the watched slot gave none of them (its strip was not run, as
     /// a silent track's is not), its bars fall by that time.
     fn pump_watch(&mut self, heard: usize) {

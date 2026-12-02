@@ -1,4 +1,4 @@
-// Round 12, A9: 「逆にする」 and 「ノーマライズ」 of audio clips on the screen: the two rows at the bottom of an audio clip's
+// 「逆にする」 and 「ノーマライズ」 of audio clips on the screen: the two rows at the bottom of an audio clip's
 // menu, what the fake does with them (one step each, as Rust once its audio thread answers), and what the status line says.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

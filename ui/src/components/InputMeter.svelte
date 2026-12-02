@@ -56,12 +56,12 @@
   const others = $derived(keyboard ? app!.keyboards.list.length - 1 : 0);
   const more = $derived(others > 0 ? t("meter.otherKeyboards", { count: others }) : "");
   const allNames = $derived(app?.keyboards.list.map(keyboardName).join(STATUS_JOIN) ?? "");
-  // R2 「キーで弾く」: the switch right of the name, and the octave of the A key while it is on.
+  // 「キーで弾く」: the switch right of the name, and the octave of the A key while it is on.
   const typedOn = $derived(app?.keyboards.typedKeys ?? false);
   function toggleTyped(): void {
     switchTypedKeys(!typedOn, { send, post, clockOffsetUs });
   }
-  // E2: the arpeggio of the track the keyboards play. Not for a vocal track; nothing can be changed while counting in or recording.
+  // The arpeggio of the track the keyboards play. Not for a vocal track; nothing can be changed while counting in or recording.
   const arpTrack = $derived(app ? arpTarget(app) : null);
   const arpUsable = $derived(app ? arpToggle(app) !== null : false);
   function toggleArp(): void {
@@ -124,7 +124,7 @@
     const rec = app.transport.recording;
     const recTrack = rec && app.song.tracks.find((x) => x.id === rec.track);
     if (rec && recTrack) return { kind: "target" as const, track: recTrack, take: rec.take };
-    // The play target is where the keyboard goes (while a vocal track is selected, the last selected keyboard track; B-94-1).
+    // The play target is where the keyboard goes (while a vocal track is selected, the last selected keyboard track).
     const track = app.song.tracks.find((x) => x.id === app.song.keysTarget);
     return track ? { kind: "target" as const, track, take: null } : { kind: "none" as const };
   });
@@ -209,7 +209,7 @@
     }),
   );
 
-  // Fixed velocity (B-66). While on, the reading is the fixed value and can be typed when clicked (1 to 127; out of range goes to the nearer end and is told in the status line).
+  // Fixed velocity. While on, the reading is the fixed value and can be typed when clicked (1 to 127; out of range goes to the nearer end and is told in the status line).
   const fixed = $derived(app?.keyboards.velocityFixed ?? { on: false, value: 100 });
   function toggleFixed(): void {
     send({ type: "setVelocityFixed", on: !fixed.on, value: fixed.value });
@@ -329,9 +329,9 @@
   /**
    * Split form: whether the uncut widths fit in each half box. If not, hide 「弾くと鳴る先」, then the 「モニター」 text, then the keyboard picture
    * (keyboard name up to 88), in that order, and stop when both halves fit.
-   * 「チューナー」 (round 13 V9) is fitted after that, only in the room the right half has left: while it is on, the 「モニター」 text gives it
+   * 「チューナー」 is fitted after that, only in the room the right half has left: while it is on, the 「モニター」 text gives it
    * its room first (it is the first thing the right half hides); where its reading still does not fit, only its switch shows.
-   * 「効果 ▾」 (round 13 V2) is fitted as if it were not there and shown only in the room the 「チューナー」 has left (as 「アルペジオ」 in
+   * 「効果 ▾」 is fitted as if it were not there and shown only in the room the 「チューナー」 has left (as 「アルペジオ」 in
    * the full form).
    */
   function measureSplit(): void {

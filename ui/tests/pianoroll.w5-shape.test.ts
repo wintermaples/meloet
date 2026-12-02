@@ -1,4 +1,4 @@
-// W5 (round 13): 「ノートを加工する」 of the piano roll's right panel.
+// 「ノートを加工する」 of the piano roll's right panel.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, NoteShape, TakeNotes } from "../src/bridge";

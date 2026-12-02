@@ -1,4 +1,4 @@
-//! Templates (round 14 F3; docs/architecture.md 27-24): a track, an effect chain or a whole
+//! Templates (docs/architecture.md 27-24): a track, an effect chain or a whole
 //! song kept under a name on the PC (`templates.json` next to the settings), to add again
 //! later. They belong to the PC, not to a song: keeping or deleting one is no step. Adding a
 //! track from one, or putting a chain into a strip, is one step; a new song from one is a new
@@ -159,7 +159,7 @@ mod tests {
         assert!(all.contains(&StepName::PutEffectChain));
     }
 
-    /// Writes `ui/src/bridge/generated/templates.ts`: the number F3 added.
+    /// Writes `ui/src/bridge/generated/templates.ts`: the number of templates.
     #[test]
     fn export_template_numbers() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

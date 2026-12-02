@@ -1,4 +1,4 @@
-// Round 14 N7 (no mock; the proposal card): the AI help record of the fake. The fake keeps no marks of who made what: the record is
+// No mock; the proposal card: the AI help record of the fake. The fake keeps no marks of who made what: the record is
 // made up from the tracks, with the numbers of the card's picture on the first and the third track.
 
 import type { AiCounts, AiRecordView, Change, Command } from "./types";

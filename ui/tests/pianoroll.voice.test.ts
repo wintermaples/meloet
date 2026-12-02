@@ -1,4 +1,4 @@
-// 「音程を直す」 (round 13, V5): the voice binary, where the voice is laid in the song, and the mouse over its blobs.
+// 「音程を直す」: the voice binary, where the voice is laid in the song, and the mouse over its blobs.
 
 import { describe, expect, it } from "vitest";
 import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../src/bridge/fakeAudio";

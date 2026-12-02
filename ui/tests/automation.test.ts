@@ -254,7 +254,7 @@ describe("arrange bands (mocks F6-AutoRec / F6-AutoRest)", () => {
     // The clip of track 2 is below 64 + 48 + 24.
     expect(tops.some((y) => y >= 136)).toBe(true);
   });
-  it("the band context menu has 「帯を消す」, below the rows of round 14 E2 (the line's curve, the shapes)", () => {
+  it("the band context menu has 「帯を消す」, below the rows of the line's curve and the shapes", () => {
     show(Arrange, scene("autoRec"));
     q("[data-test=auto-lane]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     flushSync();

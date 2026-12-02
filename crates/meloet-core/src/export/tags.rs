@@ -1,4 +1,4 @@
-//! 「曲の情報」 of an export (round 12 F2): the title, the artist and the picture, written
+//! 「曲の情報」 of an export: the title, the artist and the picture, written
 //! into a finished file of the work place before it is moved (lofty 0.25.5). An mp3 holds
 //! an ID3v2 tag, a flac Vorbis comments and a picture block, a wav a RIFF INFO list (the
 //! title and the artist: a wav holds no picture).

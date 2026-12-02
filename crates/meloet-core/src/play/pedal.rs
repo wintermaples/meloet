@@ -1,4 +1,4 @@
-//! Round 14 O2: 「ペダルのにごり取り」 (spec 3, round 14 O2; docs/architecture.md 27-34). The
+//! 「ペダルのにごり取り」 (spec 3; docs/architecture.md 27-34). The
 //! rules are `meloet_model::controls::pedal`; here the list for the screen and the one step.
 
 use std::sync::Arc;

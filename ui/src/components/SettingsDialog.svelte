@@ -139,7 +139,7 @@
     }));
   }
   const bits = $derived(RECORD_FORMATS.find((f) => f.format === audio?.recordFormat)?.bits ?? 24);
-  // Round 14 X2: 「MIDI クロックを送る」, a port of the PC's MIDI or none.
+  // 「MIDI クロックを送る」, a port of the PC's MIDI or none.
   function clockRows(): MenuEntry[] {
     const clock = audio!.midiClock;
     const ports: MenuEntry[] = audio!.midiOuts.map((p) => ({
@@ -384,7 +384,7 @@
                 {/if}
               </div>
               <div class="note ai-note" data-test="settings-ai-note">{t("settings.aiLinkNote")}<br />{t("settings.aiLinkCan")}</div>
-              <!-- 「新しい版をたしかめる」 (round 12, D1): the same choice mark as 「AI とつなぐ」. -->
+              <!-- 「新しい版をたしかめる」: the same choice mark as 「AI とつなぐ」. -->
               <div class="row" data-test="settings-updates">
                 <span class="strong name">{t("settings.checkUpdates")}</span>
                 <button

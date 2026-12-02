@@ -1,4 +1,4 @@
-//! The drum patterns of the piano roll's 「パターン ▾」 (round 12, P4): notes only, written by us in
+//! The drum patterns of the piano roll's 「パターン ▾」: notes only, written by us in
 //! `tools/patterns/drums.json` and built into meloet. A note names a sound of the kit
 //! ([`DrumPiece`]), so it sits on the same key in the three kits of meloet and in an SF2 kit.
 

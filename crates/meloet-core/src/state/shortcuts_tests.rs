@@ -1,4 +1,4 @@
-//! Round 14 F2: the keys set in 「キーの一覧」, a meloet setting, not a step.
+//! The keys set in 「キーの一覧」, a meloet setting, not a step.
 
 use meloet_protocol::Shortcut;
 

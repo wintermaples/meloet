@@ -1,4 +1,4 @@
-// Round 14 F5: macros made from the history (spec 3, "Rules added in round 14"). Picking rows, the heading row while picking, the
+// Macros made from the history (spec 3). Picking rows, the heading row while picking, the
 // menu rows, the palette's rows (which can take a key), the texts and the fake.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

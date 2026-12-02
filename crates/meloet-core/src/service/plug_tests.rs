@@ -469,7 +469,7 @@ fn the_scan_waits_for_the_screen() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// 「トラックを複製」 (round 12, A3) with the fake plugins: the copy's instrument and effect
+/// 「トラックを複製」 with the fake plugins: the copy's instrument and effect
 /// start from what the track's have now, which the song does not have yet; undo lets go of
 /// them in their processes.
 #[test]

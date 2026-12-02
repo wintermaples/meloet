@@ -1,4 +1,4 @@
-// Round 14 M10, mix snapshots on the screen: the list of 「残したミックス ▾」 at the head of the mixer band (and of
+// Mix snapshots on the screen: the list of 「残したミックス ▾」 at the head of the mixer band (and of
 // 「トラック ▸ 残したミックス ▸」), and the name box that saving and renaming open (MuteSetBox.svelte with `mixSnapshotBoxUse`).
 // Core keeps the snapshots; the screen keeps only whether the box is open, and does not send what core would refuse.
 

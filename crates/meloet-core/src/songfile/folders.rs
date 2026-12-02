@@ -1,4 +1,4 @@
-//! Round 13 P1 in the song file: the folders, and which of them are folded. Both are left out
+//! In the song file: the folders, and which of them are folded. Both are left out
 //! when there are none, so a song without folders is written as before; a meloet of version 7
 //! that does not know them skips them, and the song opens with its tracks unfolded.
 //!
@@ -31,7 +31,7 @@ struct FolderFile {
     muted: bool,
     #[serde(default)]
     inserts: Vec<SlotFile>,
-    /// Round 14 M1: the folder whose bus this one goes to; left out for the master.
+    /// The folder whose bus this one goes to; left out for the master.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     output: Option<u32>,
 }

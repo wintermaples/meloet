@@ -1,11 +1,11 @@
-// The voice of a vocal clip on the note area's canvas (round 13, V5; no region of its own): the blobs as notes on
+// The voice of a vocal clip on the note area's canvas (no region of its own): the blobs as notes on
 // the key rows, and the pitch as a thin gray.8 line. Does not know the DOM. Coordinates are screen pixels of the
 // region's canvas, as in paint.ts.
 // A blob is a note at its pitch: in the middle of a key's row when it is on the note, between two rows when it is not.
 // A chosen blob is gray.10, as a chosen note. Where a moved blob was sung is a gray.7 border, as the position of a
 // note before aligning; while blobs are dragged up or down, where they were is an accent border, as for notes.
 // The line is the pitch as it will sound: inside a blob, with the blob's move and with its wobble flattened.
-// Round 14 R4: a blob is drawn where the take's warp markers put it; the gray.7 border is where it was sung, in pitch
+// A blob is drawn where the take's warp markers put it; the gray.7 border is where it was sung, in pitch
 // and in time. While blobs are dragged to the side, `layout` is the voice placed with the drag's markers and `before`
 // the voice as it is: where the dragged blobs were before the drag is the gray.7 border, and their border of where
 // they were sung is left out until the drag ends, so one gray.7 border belongs to each dragged blob.

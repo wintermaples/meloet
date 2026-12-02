@@ -1,4 +1,4 @@
-<!-- Round 14 M10, the box while a mix is heard in place of the song's (`WorkspaceView.mixListen`): the title, 「この時」「今」 and
+<!-- The box while a mix is heard in place of the song's (`WorkspaceView.mixListen`): the title, 「この時」「今」 and
      「音量をそろえる」, 「範囲」 with its list (where the two mixes are measured), the line of the result (「この時のミックスだと +1.8 dB
      大きくなっていました」) and a thin line under it, the notes that apply, and 「この時のミックスにする」「選んだトラックだけ」「やめる」. The
      look of CompareBox.svelte. It stands fixed in the middle just above the row of bands and the status line. Rust keeps all of it; a

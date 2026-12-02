@@ -1,4 +1,4 @@
-//! 「声の音 ▾」 of a vocal track's strip (round 13, V3; `meloet_model::voice`). Choosing is one
+//! 「声の音 ▾」 of a vocal track's strip (`meloet_model::voice`). Choosing is one
 //! step; a drag of 「強さ」 is heard as previews of the chain's parameters (`Preview::Param`, so
 //! `mixsync.rs` sends them as any drag's) and is one step on release.
 

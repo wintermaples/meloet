@@ -1,4 +1,4 @@
-//! Keyboard knobs (round 13 P5): tying and untying them, the ties as the screen names them,
+//! Keyboard knobs: tying and untying them, the ties as the screen names them,
 //! and what a knob at a value asks for. The rest time and the learning are the model's
 //! (`state/ties.rs`); the MIDI side is `service/ties.rs`.
 

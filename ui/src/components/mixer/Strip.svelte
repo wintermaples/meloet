@@ -61,7 +61,7 @@
     sends: { track: number; buses: readonly SendBus[]; dbs: Sends; homes: Sends; pre: SendsPre } | null;
     /** How many send rows every strip keeps, so that the rows below stay level: one for each return of the song. */
     sendRows?: number;
-    /** Round 14 M1 「出し先」: a track's and a folder's. `outRow`: every strip keeps the row (the song has a folder to go to). */
+    /** 「出し先」: a track's and a folder's. `outRow`: every strip keeps the row (the song has a folder to go to). */
     out?: { text: string; label: string; usable: boolean; open: (e: MouseEvent) => void } | null;
     outRow?: boolean;
     /** The right-click of the heading (a return's: add and take away). */
@@ -73,11 +73,11 @@
     solo: Toggle;
     arm: Toggle;
     auto?: StripAuto | null;
-    /** Tracks only (E2): the keyboards' arpeggio. Shown in its row only while on; a press turns it off. */
+    /** Tracks only: the keyboards' arpeggio. Shown in its row only while on; a press turns it off. */
     arp?: Toggle | null;
     /** The newest value while a lane moves the volume (only for the fader value text; changes every frame). undefined when not moving. */
     live?: { gainDb?: number | null };
-    /** Round 13 V3: 「声の音 ▾」 of a vocal track, and the rows every strip keeps for it above the inserts (0 to 2). */
+    /** 「声の音 ▾」 of a vocal track, and the rows every strip keeps for it above the inserts (0 to 2). */
     voice?: VoicePresetView | null;
     voiceRows?: number;
   }

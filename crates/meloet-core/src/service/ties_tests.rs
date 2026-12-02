@@ -1,4 +1,4 @@
-//! Round 13 P5 on the MIDI thread: a tied control change, and the one that ties, reach
+//! On the MIDI thread: a tied control change, and the one that ties, reach
 //! neither the instrument, nor a recording, nor the held pedals, nor the screen.
 
 use std::sync::mpsc::{Sender, channel};

@@ -1,4 +1,4 @@
-//! 「ノートから読む」 (round 14, E7): the chords of a keys track's notes, into the lane, one
+//! 「ノートから読む」: the chords of a keys track's notes, into the lane, one
 //! step.
 //!
 //! - The notes are those of the clips' shown takes, cut at the clips' ends. They are read from

@@ -11,7 +11,7 @@ export const RETURN_B_CHANNEL = 4;
 /** Track i (in the order of the telemetry). */
 export const trackChannel = (i: number) => FIXED_CHANNELS + 2 * i;
 
-/** The levels on the screen, by channel. The inputs of the vocal tracks (`Telemetry.mics`) follow the tracks, the folders' buses (round 13 P1) follow them, and the returns after B (round 14 M1) come last. */
+/** The levels on the screen, by channel. The inputs of the vocal tracks (`Telemetry.mics`) follow the tracks, the folders' buses follow them, and the returns after B come last. */
 export class Levels {
   private micTracks: readonly number[] = [];
   private micFrom = FIXED_CHANNELS;

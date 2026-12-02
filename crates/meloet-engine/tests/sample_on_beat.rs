@@ -1,4 +1,4 @@
-//! Round 14 X3: a sample that waits for the next beat of the metronome's grid while the song
+//! A sample that waits for the next beat of the metronome's grid while the song
 //! moves (`EngineCommand::PlaySampleOnBeat`), without a device.
 
 mod common;

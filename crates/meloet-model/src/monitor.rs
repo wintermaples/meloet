@@ -1,4 +1,4 @@
-//! 「効果 ▾」 of the input meter (spec 3, round 13 V2): what is heard of a vocal track through
+//! 「効果 ▾」 of the input meter (spec 3): what is heard of a vocal track through
 //! 「モニター」 gets 「リバーブ」 and 「明るさ」. The recording never does. Kept per vocal track
 //! in the song's `Session`: changing it is not a step.
 

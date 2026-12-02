@@ -37,7 +37,7 @@
 
   const pr = $derived(current.state!.pianoRoll);
   const noteTotal = $derived(shown.clip?.noteCount ?? 0);
-  /** For a vocal clip the right panel is about the chosen blobs of its voice (round 13, V5). */
+  /** For a vocal clip the right panel is about the chosen blobs of its voice. */
   const selectedCount = $derived(voice.view ? voice.chosen.length : G.indexesOf(pr.selectedNotes).length);
   const cc = $derived(G.ccCounts(shown.take));
 
@@ -76,7 +76,7 @@
   }
   const mark = (tag: LaneTag) => (isOpen(tag) ? "▾" : "▸");
 
-  // Round 14 O2: 「にごり 3」 after 「サステイン」, only while the shown take has such a spot at all. It opens the box, and
+  // 「にごり 3」 after 「サステイン」, only while the shown take has such a spot at all. It opens the box, and
   // the sustain lane with it (the spots are framed there).
   const pedalSpots = $derived(shown.take && pr.take === shown.take.id ? pr.pedal : null);
   const pedalCount = $derived(pedalSpots ? shownSpots(pedalSpots, pedalFix.strength).length : 0);

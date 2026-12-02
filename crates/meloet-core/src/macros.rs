@@ -1,4 +1,4 @@
-//! Round 14 F5, macros made from the history (docs/architecture.md 27-29).
+//! Macros made from the history (docs/architecture.md 27-29).
 //!
 //! A step of the history is the song before it, not something that can be done again. So
 //! core keeps, beside each step that one intent of the screen made, that intent

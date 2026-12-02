@@ -1,4 +1,4 @@
-//! Curves and shapes of automation (round 14 E2; docs/architecture.md 27-4).
+//! Curves and shapes of automation (docs/architecture.md 27-4).
 //!
 //! The line from a point to the next one goes as the curve of the first of them says:
 //! `value = a + (b − a) · shape(share)`, `share` the part of the ticks done, 0..=1. With

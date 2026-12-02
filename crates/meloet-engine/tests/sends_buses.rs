@@ -1,4 +1,4 @@
-//! Sends and buses (round 14 M1): up to eight returns, sends taken before or after the
+//! Sends and buses: up to eight returns, sends taken before or after the
 //! fader, and buses that go into other buses, each rendered after the buses that go to it,
 //! in the same block. The instruments and effects here are arithmetic, so that every sample
 //! can be said in advance.

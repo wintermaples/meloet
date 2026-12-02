@@ -1,5 +1,5 @@
-//! The loudness of the master as it is heard, for 「仕上げのメーター」 (round 12 M3), by
-//! ITU-R BS.1770-4 through `ebur128` (the crate the export's true peak uses, F1):
+//! The loudness of the master as it is heard, for 「仕上げのメーター」, by
+//! ITU-R BS.1770-4 through `ebur128` (the crate the export's true peak uses):
 //!
 //! - the short-term loudness (3 s) of whatever is heard, the song or keys played while stopped;
 //! - the integrated loudness (gated) and the true peak of what was heard since the song last

@@ -1,4 +1,4 @@
-// The fake's side of 「キーで弾く」 (round 12, R2): the switch as Rust takes it, and the keys told back at once as a
+// The fake's side of 「キーで弾く」: the switch as Rust takes it, and the keys told back at once as a
 // keyboard's are. The fake makes no sound.
 
 import { TYPED_KEYBOARD_ID, type AppState, type Change, type Command, type Event, type KeyboardView, type KeyboardsView, type StatusMessage } from "./types";

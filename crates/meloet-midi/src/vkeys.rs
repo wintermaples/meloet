@@ -10,7 +10,7 @@ use alsa::seq::{EvCtrl, EvNote, Event, EventType, PortCap, PortType, Seq};
 use crate::{MidiError, MidiEvent, OutEvent, monotonic_us};
 
 /// A virtual synth: a sequencer client with one port anyone may write to, which keeps what it
-/// is sent and when (round 14 X2). For tests and measurements; meloet sends to it when it
+/// is sent and when. For tests and measurements; meloet sends to it when it
 /// takes virtual clients ([`crate::MidiOptions::accept_virtual`]).
 pub struct VirtualSynth {
     seq: Seq,

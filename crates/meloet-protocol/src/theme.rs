@@ -1,4 +1,4 @@
-//! The color themes (protocol 30; the owner's request, user:2026-11-23): 「表示 ▸ テーマ ▸」.
+//! The color themes (protocol 30; the owner's request, user): 「表示 ▸ テーマ ▸」.
 //! Rust only keeps which one is chosen; the colors of each are the screen's
 //! (`ui/src/design/themes.ts`, whose `THEME_IDS` are the JSON names here).
 

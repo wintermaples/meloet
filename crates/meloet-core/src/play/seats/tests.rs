@@ -82,7 +82,7 @@ impl Strip {
 }
 
 /// What a strip is to sound like: the song's values, what a listen-only state hears in their
-/// place (round 14 M11), and the previews.
+/// place, and the previews.
 fn wanted(m: &Model, id: StripId, channel: &Channel, sends: Sends, muted: bool) -> StripValues {
     let (mut gain, mut pan, mut sends) = (channel.gain, channel.pan, sends);
     let mut inserts = channel.inserts.clone();
@@ -144,9 +144,9 @@ pub(crate) struct FakeEngine {
     made: u32,
     /// Effects made or put away.
     pub effects_made: u32,
-    /// Round 14 M11: the slot heard in and out (`EngineOp::ListenSlot`, one with a slot).
+    /// The slot heard in and out (`EngineOp::ListenSlot`, one with a slot).
     pub listen: Option<EngineOp>,
-    /// Round 14 M10: the gain after the master's inserts (`EngineOp::ListenTrim`).
+    /// The gain after the master's inserts (`EngineOp::ListenTrim`).
     pub trim: Gain,
 }
 

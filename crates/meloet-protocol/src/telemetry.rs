@@ -10,10 +10,10 @@ pub const TELEMETRY_VERSION: u8 = 6;
 pub const TELEMETRY_HEADER_LEN: usize = 124;
 /// The value of `lufs_short`, `lufs_integrated` and `true_peak` when there is none.
 pub const TELEMETRY_NO_VALUE: i16 = i16::MIN;
-/// E7: the bars of `Telemetry::spectrum`, low to high.
+/// The bars of `Telemetry::spectrum`, low to high.
 pub const SPECTRUM_BANDS: usize = 24;
 /// One mic meter: the track's id, the peak left and right, the flags, the tuner's note and
-/// cents, and how long ago the voice of that pitch was sung (round 14 R9).
+/// cents, and how long ago the voice of that pitch was sung.
 pub const TELEMETRY_MIC_LEN: usize = 16;
 
 const MIC_FLAG_CLIPPED: u8 = 1 << 0;
@@ -23,9 +23,7 @@ const MIC_FLAG_PITCH: u8 = 1 << 2;
 const FLAG_RUNNING: u8 = 1 << 0;
 const FLAG_MASTER_CLIPPED: u8 = 1 << 1;
 const FLAG_POSITION: u8 = 1 << 2;
-// round 13 P3
 const FLAG_REFERENCE: u8 = 1 << 3;
-// round 14 M5
 const FLAG_EQ_SPECTRUM: u8 = 1 << 4;
 
 /// What the listener hears at the send time. The screen goes on from it with `ticks_per_us`
@@ -77,11 +75,10 @@ pub struct MicMeter {
     pub clipped: bool,
     /// The track records two channels (「入口 1 ・ 2 ・ ステレオ」).
     pub stereo: bool,
-    /// Round 13 V9: what the tuner hears on this track's input. Only on the track the input
-    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) or, round 14 R9, while
+    /// What the tuner hears on this track's input. Only on the track the input
+    /// meter shows, while 「チューナー」 is on (`WorkspaceView::tuner`) or while
     /// the piano roll is open and the song plays or records; and a pitch is found.
     pub pitch: Option<MicPitch>,
-    // round 14 R9
     /// How long before this message the voice of `pitch` was sung, against the song as it was
     /// heard then, in ms (`None`: not known; the byte after the cents, 255). The point is
     /// drawn at `position.tick − pitch_ago_ms × 1000 × position.ticks_per_us`.
@@ -141,34 +138,31 @@ pub struct Telemetry {
     /// The vocal tracks whose input is metered now (selected, or with the ● on), in the
     /// order of the tracks. Empty while the input is not open.
     pub mics: Vec<MicMeter>,
-    /// M2: how far the master's limiter holds the sound down, in 0.1 dB (25.5 dB at most),
+    /// How far the master's limiter holds the sound down, in 0.1 dB (25.5 dB at most),
     /// the most since the last send. 0 when it does not, or there is no limiter.
     pub master_reduction: u8,
-    /// E7: the master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB
+    /// The master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB
     /// as 0..=255, falling 30 dB a second. All 0 when silent.
     pub spectrum: [u8; SPECTRUM_BANDS],
-    /// M3 「いまの大きさ」: LUFS of the last 3 s, in 0.01 LU. `TELEMETRY_NO_VALUE` when there
+    /// 「いまの大きさ」: LUFS of the last 3 s, in 0.01 LU. `TELEMETRY_NO_VALUE` when there
     /// is none (silence, nothing measured yet).
     pub lufs_short: i16,
-    /// M3 「曲ぜんたい」: LUFS since the play started, in 0.01 LU, or `TELEMETRY_NO_VALUE`.
+    /// 「曲ぜんたい」: LUFS since the play started, in 0.01 LU, or `TELEMETRY_NO_VALUE`.
     pub lufs_integrated: i16,
-    /// M3 「トゥルーピーク」: the highest since the play started, in 0.01 dBTP, or
+    /// 「トゥルーピーク」: the highest since the play started, in 0.01 dBTP, or
     /// `TELEMETRY_NO_VALUE`.
     pub true_peak: i16,
-    // round 13 P3
-    /// P3: the reference as it is heard, as `spectrum`, while the 「参考曲」 toggle is on and the
+    /// The reference as it is heard, as `spectrum`, while the 「参考曲」 toggle is on and the
     /// bars are shown; `None` otherwise. Its 24 bytes come last, after the folder peaks, and a
     /// flag says they are there.
     pub reference_spectrum: Option<[u8; SPECTRUM_BANDS]>,
-    /// Round 13 P1: the bus of each folder, after its fader and pan, in the order of
+    /// The bus of each folder, after its fader and pan, in the order of
     /// `SongView::folders`; left, right, as `master_peak`.
     pub folder_peaks: Vec<[f32; 2]>,
-    // round 14 M1
     /// The returns after B, C first, up to the last one the song has (a letter with no
     /// return in between reads 0); left, right, as `return_peaks`. At most six. Their count
     /// is the byte after `master_reduction`, and they come after the folder peaks.
     pub more_return_peaks: Vec<[f32; 2]>,
-    // round 14 M5
     /// The sound that comes out of the built-in EQ the parameters panel shows, low to high:
     /// `EQ_SPECTRUM_BANDS` bands from `EQ_SPECTRUM_LOWEST_HZ` to `EQ_SPECTRUM_HIGHEST_HZ`, as
     /// `spectrum` (−72..0 dB as 0..=255, falling 30 dB a second), while the panel shows one

@@ -1,4 +1,4 @@
-// Round 14 AI4 for the fake: 「AI に見せる」 keeps only the note (what core keeps beside it is read by the AI link, which the
+// For the fake: 「AI に見せる」 keeps only the note (what core keeps beside it is read by the AI link, which the
 // fake has not), by Rust's rules (`state/ai_point.rs`): not while the AI link is off, the spaces at the ends taken off. No step.
 
 import type { FakeState } from "./fake";

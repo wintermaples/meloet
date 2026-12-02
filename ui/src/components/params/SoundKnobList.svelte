@@ -1,4 +1,4 @@
-<!-- The four rows of a sound that comes with meloet (round 12 E3): 「明るさ」「立ち上がり」「のび」「ゆれ」, rows of the same form as a
+<!-- The four rows of a sound that comes with meloet: 「明るさ」「立ち上がり」「のび」「ゆれ」, rows of the same form as a
      built-in effect's (ParamRow). A knob the sound does not use (a drum kit's 「立ち上がり」 and 「ゆれ」) is shown disabled.
      ↑ ↓ choose a row among the usable ones; Enter gives the typing box. The mark on the right adds the knob's lane. -->
 <script lang="ts">

@@ -1,4 +1,4 @@
-// The fake's part of round 14 E1, grooves. The fake keeps no grooves: `pianoRoll.grooves` holds the names and the choice, and
+// The fake's part of grooves. The fake keeps no grooves: `pianoRoll.grooves` holds the names and the choice, and
 // a quantize moves the notes as before (the fake does not know a groove's cells).
 
 import { GROOVES_MAX, type Command, type GroovesView } from "./types";

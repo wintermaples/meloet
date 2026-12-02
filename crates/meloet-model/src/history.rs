@@ -452,7 +452,7 @@ pub enum StepKind {
         audio: AudioId,
         clips: u32,
     },
-    /// 「割合」 of 「ベロシティをまとめて変える」 (round 12, P3).
+    /// 「割合」 of 「ベロシティをまとめて変える」.
     ScaleVelocity {
         clip: ClipId,
         count: usize,
@@ -472,12 +472,12 @@ pub enum StepKind {
         clip: ClipId,
         count: usize,
     },
-    /// 「トラックを複製」 (round 12, A3): `track` is the copy, which the `Doc` after the step
+    /// 「トラックを複製」: `track` is the copy, which the `Doc` after the step
     /// has.
     DuplicateTrack {
         track: TrackId,
     },
-    /// 「ノーマライズ」 of `count` vocal clips (round 12, A9).
+    /// 「ノーマライズ」 of `count` vocal clips.
     NormalizeClips {
         count: usize,
     },
@@ -485,7 +485,7 @@ pub enum StepKind {
     ReverseClips {
         count: usize,
     },
-    /// 「さっきの演奏を残す」 (round 12, R1): as `Record`, from what was played while not
+    /// 「さっきの演奏を残す」: as `Record`, from what was played while not
     /// recording.
     KeepPlayed {
         track: TrackId,
@@ -493,78 +493,78 @@ pub enum StepKind {
         /// Takes added.
         takes: usize,
     },
-    /// 「パターンを置く」 (round 12, P4): `clip` on `track`, which the `Doc` after the step has
+    /// 「パターンを置く」: `clip` on `track`, which the `Doc` after the step has
     /// (the clip may be new with it).
     PlacePattern {
         track: TrackId,
         clip: ClipId,
     },
-    /// 「クリップをくり返す」 (round 12, A1): `count` clips made.
+    /// 「クリップをくり返す」: `count` clips made.
     RepeatClips {
         count: usize,
     },
-    /// 「プリセットを使う」 (round 12, M1) on an insert of a built-in effect.
+    /// 「プリセットを使う」 on an insert of a built-in effect.
     ApplyPreset {
         strip: StripId,
         slot: usize,
         kind: EffectKind,
     },
-    /// 「全部のトラックを下げる」 (round 12, M2): `count` tracks were lowered.
+    /// 「全部のトラックを下げる」: `count` tracks were lowered.
     LowerAll {
         count: usize,
     },
-    /// 「アルペジオを変える」 (round 12, E2).
+    /// 「アルペジオを変える」.
     SetArp {
         track: TrackId,
     },
-    /// 「音のつまみを変える」 (round 12, E3): the values are in the `Doc`s around the step.
+    /// 「音のつまみを変える」: the values are in the `Doc`s around the step.
     SetSoundKnob {
         track: TrackId,
         knob: SoundKnob,
     },
-    /// 「区間を複製」 (round 12, A2): the section of `marker`, which the `Doc` before the step
+    /// 「区間を複製」: the section of `marker`, which the `Doc` before the step
     /// has, `bars` long.
     DuplicateSection {
         marker: MarkerId,
         bars: u32,
     },
-    /// 「区間を消して詰める」 (round 12, A2): as `DuplicateSection`.
+    /// 「区間を消して詰める」: as `DuplicateSection`.
     DeleteSection {
         marker: MarkerId,
         bars: u32,
     },
-    /// 「空きを入れる」 (round 12, A2): `bars` before `marker`.
+    /// 「空きを入れる」: `bars` before `marker`.
     InsertSpace {
         marker: MarkerId,
         bars: u32,
     },
-    /// 「音のクリップにする」 (round 12, A7): `track` is the new vocal track, which the `Doc`
+    /// 「音のクリップにする」: `track` is the new vocal track, which the `Doc`
     /// after the step has.
     Bounce {
         track: TrackId,
     },
-    /// 「フェードアウトをつける」 (round 12, M5): over `range` of the master's volume.
+    /// 「フェードアウトをつける」: over `range` of the master's volume.
     AddFadeOut {
         range: TickRange,
     },
-    /// 「いいとこ取り」 (round 12, A8).
+    /// 「いいとこ取り」.
     SetComp {
         clip: ClipId,
     },
-    /// 「いいとこ取りを外す」 (round 12, A8).
+    /// 「いいとこ取りを外す」.
     ClearComp {
         clip: ClipId,
     },
-    /// 「音程を寄せる」 of a vocal clip (round 12, M7): its strength or its scale.
+    /// 「音程を寄せる」 of a vocal clip: its strength or its scale.
     SetClipTune {
         clip: ClipId,
     },
-    /// 「音程を直す」 of a vocal clip (round 13, V5): the clip shows a new take with the same
+    /// 「音程を直す」 of a vocal clip: the clip shows a new take with the same
     /// audio and other fixes. The `Doc` before the step has the old take.
     FixPitch {
         clip: ClipId,
     },
-    /// 「音程の作り方を変える」 (round 13, user:2026-11-29): 「作り方」 of a vocal clip.
+    /// 「音程の作り方を変える」 (user): 「作り方」 of a vocal clip.
     SetPitchMethod {
         clip: ClipId,
     },
@@ -573,8 +573,7 @@ pub enum StepKind {
     SetPluginOutput {
         track: TrackId,
     },
-    // round 13 W5
-    /// 「ストラム」 of 「ノートを加工する」 (round 13, W5).
+    /// 「ストラム」 of 「ノートを加工する」.
     Strum {
         clip: ClipId,
         count: usize,
@@ -599,7 +598,6 @@ pub enum StepKind {
         clip: ClipId,
         count: usize,
     },
-    // round 13 V1
     /// 「歌詞を書く」: the `Doc` after the step has the line, for its text.
     WriteLyric {
         lyric: LyricId,
@@ -620,7 +618,6 @@ pub enum StepKind {
     PasteLyrics {
         count: usize,
     },
-    // round 13 P5
     /// 「つまみを割り当てる」: the tie is in the `Doc` after the step.
     AssignKnob {
         channel: u8,
@@ -631,22 +628,20 @@ pub enum StepKind {
         channel: u8,
         cc: u8,
     },
-    // round 13 P2
     /// 「下げる音を変える」: what the compressor or the gate in `slot` of the track listens to
     /// ([`crate::Insert::key`]).
     SetKey {
         track: TrackId,
         slot: usize,
     },
-    /// 「声の音を選ぶ」 (round 13, V3): the choices are in the `Doc`s around the step.
+    /// 「声の音を選ぶ」: the choices are in the `Doc`s around the step.
     SetVoicePreset {
         track: TrackId,
     },
-    /// 「声の音の強さを変える」 (round 13, V3).
+    /// 「声の音の強さを変える」.
     SetVoiceStrength {
         track: TrackId,
     },
-    // round 13 P1
     /// 「フォルダにまとめる」: `count` tracks into the new folder.
     GroupTracks {
         folder: FolderId,
@@ -674,13 +669,13 @@ pub enum StepKind {
     MuteFolder {
         folder: FolderId,
         muted: bool,
-    }, // round 14 X1
+    },
     /// 「MIDI を読みこむ」: `tracks` keys tracks made, holding `notes` notes; the song's tempo
     /// and meter may have changed too.
     ImportMidi {
         tracks: usize,
         notes: usize,
-    }, // round 14 E2
+    },
     /// The line between two points bent, or made straight again.
     SetAutoCurve {
         home: LaneHome,
@@ -697,7 +692,7 @@ pub enum StepKind {
         target: AutoTarget,
         count: usize,
     },
-    // round 14 E7: the 「コード」 lane. For the chords, the `Doc` after the step has the chord
+    // The 「コード」 lane. For the chords, the `Doc` after the step has the chord
     // (for `DeleteChord` the one before); `ChangeChord`, `MoveChord` and `DeleteChord` also
     // move the notes of the tracks that follow the chords.
     /// 「コードを書く」.
@@ -748,7 +743,6 @@ pub enum StepKind {
         track: TrackId,
         on: bool,
     },
-    // round 14 E3
     /// A warp marker of a vocal clip is dragged: the clip shows a new take with the same
     /// audio and other markers. The `Doc` before the step has the old take.
     WarpAudio {
@@ -762,7 +756,6 @@ pub enum StepKind {
     ClearWarp {
         clip: ClipId,
     },
-    // round 14 M1
     /// 「リターンを足す」.
     AddReturn {
         bus: Bus,
@@ -787,7 +780,6 @@ pub enum StepKind {
         folder: FolderId,
         to: OutTo,
     },
-    // round 14 R4
     /// Blobs of a vocal clip's voice are dragged left or right, or made longer or shorter:
     /// the clip shows a new take with the same audio and other warp markers.
     MoveVoiceTime {
@@ -801,7 +793,6 @@ pub enum StepKind {
     AlignVoice {
         clip: ClipId,
     },
-    // round 14 M7
     /// 「フリーズ」.
     Freeze {
         track: TrackId,
@@ -810,7 +801,6 @@ pub enum StepKind {
     Unfreeze {
         track: TrackId,
     },
-    // round 14 R5
     /// A point put on the volume line of a vocal clip (`audio::level`).
     AddLevelPoint {
         clip: ClipId,
@@ -835,7 +825,6 @@ pub enum StepKind {
     EvenLevelVolume {
         track: TrackId,
     },
-    // round 14 E4
     /// 「音色にする」: a new track that plays a sound of the song's audio.
     MakeSampler {
         track: TrackId,
@@ -844,12 +833,10 @@ pub enum StepKind {
     SetSampler {
         track: TrackId,
     },
-    // round 14 R2
     /// 「ハモリを作る」: a new vocal track with a second voice of a vocal clip.
     MakeHarmony {
         track: TrackId,
     },
-    // round 14 M10
     /// A mix snapshot kept, new or written over: `index` in the `Doc` after the step.
     SaveMixSnapshot {
         index: usize,
@@ -870,7 +857,6 @@ pub enum StepKind {
         snapshot: Option<usize>,
         strip: Option<StripId>,
     },
-    // round 14 K1
     /// A box of the section lane dragged to another place: the section of `marker`, which
     /// the `Doc` before and after the step has, `bars` long.
     MoveSection {
@@ -890,7 +876,7 @@ pub enum StepKind {
     SetSectionColor {
         marker: MarkerId,
     },
-    // round 14 M5: a band of the built-in EQ in `slot` of `strip`, 0 to 7 (band 1 to 8).
+    // A band of the built-in EQ in `slot` of `strip`, 0 to 7 (band 1 to 8).
     /// A band dragged in the drawn view, or its 「幅」 turned with the wheel.
     MoveEqBand {
         strip: StripId,
@@ -909,7 +895,6 @@ pub enum StepKind {
         slot: usize,
         band: u32,
     },
-    // round 14 F3
     /// A track added from a track template (`crate::templates`).
     AddTrackFromTemplate {
         track: TrackId,
@@ -918,7 +903,6 @@ pub enum StepKind {
     PutEffectChain {
         strip: StripId,
     },
-    // round 14 R8
     /// 「こちらをもらう」: `count` notes of the shown take of `clip` came from another of its
     /// takes, or went as that take has none there.
     TakeFromTake {
@@ -930,7 +914,6 @@ pub enum StepKind {
         clip: ClipId,
         takes: usize,
     },
-    // round 14 E1
     /// 「ノリを取り出す」: a groove kept in the song, at `index` in the `Doc` after the step.
     ExtractGroove {
         index: usize,
@@ -944,25 +927,21 @@ pub enum StepKind {
         track: TrackId,
         on: bool,
     },
-    // round 14 N2
     /// 「弾き直し」: what was played went into the shown take of `clip` in place of the old
     /// notes it replays; no take added.
     Replay {
         track: TrackId,
         clip: ClipId,
     },
-    // round 14 O2
     /// 「ペダルのにごり取り」: the pedal changes of `count` places of `clip` moved.
     FixPedal {
         clip: ClipId,
         count: usize,
     },
-    // round 14 X2
     /// The channel or the time early of the outside device of `track`.
     SetOutside {
         track: TrackId,
     },
-    // round 14 AI3
     /// 「えらんだ分を曲に入れる」: `parts` of the `of` parts of an AI's proposal went into the
     /// song (`crate::proposal`).
     AcceptProposal {

@@ -1,4 +1,4 @@
-//! 「フリーズ」 (round 14 M7, docs/architecture.md 27-11): a keys track marked frozen sounds
+//! 「フリーズ」 (docs/architecture.md 27-11): a keys track marked frozen sounds
 //! from its baked sound, the audio it gave through its instrument and its inserts, with
 //! its plugins stopped. The mark is in the `Doc` (a step); the baked sounds are kept beside
 //! it in the `Session`, each under the key of what it was baked from, and are used only
@@ -31,7 +31,6 @@ pub struct Baked {
     pub source: Arc<AudioSource>,
     /// The tick its first frame sounds at.
     pub start: u64,
-    // round 14 X7
     /// It came in a pack (「箱詰め」), as the sound of the track for a PC without its
     /// plugins: saves keep it, and it stands for the track at any rate.
     pub insured: bool,
@@ -53,7 +52,6 @@ pub enum FreezeNo {
     /// One of its inserts listens to another track, which the baked sound cannot.
     Keyed,
     Already,
-    // round 14 X2
     /// Its sound is an outside device: none of it is in meloet to bake.
     Outside,
 }

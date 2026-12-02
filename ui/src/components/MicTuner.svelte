@@ -1,4 +1,4 @@
-<!-- 「チューナー」 of the input meter's right part (spec 3, round 13 V9): the switch (accent while on), and while on the nearest
+<!-- 「チューナー」 of the input meter's right part (spec 3): the switch (accent while on), and while on the nearest
      note and cents of the input (「A4 +12」, 「—」 with no pitch) with a bar from −50 to +50 cents beside it, the two in a box as
      wide as the velocity reading and its bar (mock.input-meter.velocity). In the full meter the reading is under the switch;
      in the slim one beside it. The reading and its bar change about 20 times a second while a voice comes in: they are under

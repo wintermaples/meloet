@@ -1,4 +1,4 @@
-// P6 (round 12): 「進行から並べる ▾」 of the chord row. The chord names of each progression, the headings, 「並べ方」 (the
+// 「進行から並べる ▾」 of the chord row. The chord names of each progression, the headings, 「並べ方」 (the
 // voicings of 「コモン・トーン」), the bar heads (also over a meter change), the notes sent, ▶, and the fake's clip growing.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

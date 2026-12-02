@@ -1,4 +1,4 @@
-//! 「ノートを加工する」 of the piano roll's right panel (round 13, W5): `Command::ShapeNotes`.
+//! 「ノートを加工する」 of the piano roll's right panel: `Command::ShapeNotes`.
 
 use serde::{Deserialize, Serialize};
 

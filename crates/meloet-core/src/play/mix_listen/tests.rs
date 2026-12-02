@@ -1,4 +1,4 @@
-//! Round 14 M10: the mix of a step or of a snapshot heard over the song, the song and its
+//! The mix of a step or of a snapshot heard over the song, the song and its
 //! history as they were, the song's own mix back when it is left, and applied as one step
 //! that sounds as what was heard.
 

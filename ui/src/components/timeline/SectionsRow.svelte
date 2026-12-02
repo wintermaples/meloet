@@ -1,4 +1,4 @@
-<!-- The section lane of the arrange (spec 3, round 14 K1): a box for every section, with the name and the color of its marker.
+<!-- The section lane of the arrange (spec 3): a box for every section, with the name and the color of its marker.
      Holding a box and moving sideways moves the whole section, on every track, to the place between two boxes that the dotted line shows
      (one intent on release; a gray.7 border at the original place; Esc puts it back); with Alt it is a copy. A press without a move sends
      the song there: at the end of the bar while it plays (the box waits with an accent border), at once when stopped. A box whose ends are

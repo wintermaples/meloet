@@ -1,4 +1,4 @@
-//! 「自分で残したもの」 of the effects that come with meloet (round 12, M1): `presets.json` next
+//! 「自分で残したもの」 of the effects that come with meloet: `presets.json` next
 //! to the settings. They belong to the PC, not to a song, and keeping or removing one is no
 //! step.
 //!

@@ -1,4 +1,4 @@
-// Chord help in the piano roll (spec 3, "Rules added in round 10"; mocks P10-ChordStamp and option A of P10-ChordTable).
+// Chord help in the piano roll (spec 3; mocks P10-ChordStamp and option A of P10-ChordTable).
 // No DOM. The draw tool has one choice: a chord shape (the pressed row is the root) or a chord of the key (the root is
 // the nearest row with that note name). The last one chosen wins.
 
@@ -156,9 +156,9 @@ export function auditionKeys(root: number, quality: ChordQuality): number[] {
   return SHAPE_STEPS[quality].map((s) => 60 + root + s);
 }
 
-// ---- 「進行から並べる」 (round 12, P6) ----
+// ---- 「進行から並べる」 ----
 
-/** The scale whose chords a 5- or 6-note scale shows (P1): major pentatonic → major; minor pentatonic and blues → minor; 7-note scales → themselves. */
+/** The scale whose chords a 5- or 6-note scale shows: major pentatonic → major; minor pentatonic and blues → minor; 7-note scales → themselves. */
 export function parentScale(mode: ScaleMode): ScaleMode {
   if (mode === "majorPentatonic") return "major";
   if (mode === "minorPentatonic" || mode === "blues") return "minor";

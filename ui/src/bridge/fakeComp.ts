@@ -1,4 +1,4 @@
-// The fake's 「いいとこ取り」 (round 12, A8): `setComp` and `clearComp` as one step each, with Rust's rules for a
+// The fake's 「いいとこ取り」: `setComp` and `clearComp` as one step each, with Rust's rules for a
 // list of pieces (`meloet_model::comp_is_valid`), and what the other commands do to a clip that has a comp.
 
 import type { FakeAudio } from "./fakeAudio";

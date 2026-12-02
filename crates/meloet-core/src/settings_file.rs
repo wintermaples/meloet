@@ -1,9 +1,9 @@
-//! 「設定を書き出す…」 and 「設定を読み込む…」 of the settings window (round 13, user:2026-11-29):
+//! 「設定を書き出す…」 and 「設定を読み込む…」 of the settings window (the owner's decision):
 //! the PC's settings in a file the person keeps where they like, to take them to another PC.
 //!
 //! The file: `{"meloet": "settings", "version": 1, "settings": {…}, "pluginFavorites": {…},
 //! "presets": {…}, "templates": {…}}`. Each of the four is what `settings.json`,
-//! `plugin-favorites.json`, `presets.json` and `templates.json` (round 14 F3) hold, without
+//! `plugin-favorites.json`, `presets.json` and `templates.json` hold, without
 //! their `version`. `settings` leaves out what names a device of
 //! this PC (the output and the input chosen, and the latencies measured with them, and the
 //! threads that render the tracks) and the sound pack's fetch. A field this meloet does not know (one a newer meloet wrote) is not
@@ -46,9 +46,7 @@ pub struct SettingsFile {
     pub settings: Option<Settings>,
     pub plugin_favorites: Option<PluginFavorites>,
     pub presets: Option<UserPresets>,
-    // round 14 F3
     pub templates: Option<Templates>,
-    // round 14 F5
     pub macros: Option<Macros>,
 }
 

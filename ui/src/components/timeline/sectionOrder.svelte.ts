@@ -1,4 +1,4 @@
-// The row of 「並べかえの試し聞き」 (round 14 K1): only the screen holds it. The song changes with 「この順にする」 alone.
+// The row of 「並べかえの試し聞き」: only the screen holds it. The song changes with 「この順にする」 alone.
 
 import type { SectionBoxView } from "../../bridge";
 import { current, send } from "../../state/app.svelte";

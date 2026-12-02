@@ -219,7 +219,7 @@ pub struct KeptVocals {
 /// A sound with no parameters in the parameters panel (spec 3, 19-A): one that comes with
 /// meloet ("最初から入っている") or a preset of an SF2 file ("SF2"). The panel says "この音色
 /// には、動かせるパラメータがありません。" and offers 「音源を入れかえる…」
-/// (`Command::OpenShelf` with `ShelfMode::Replace`). From round 12 (E3) a sound that comes
+/// (`Command::OpenShelf` with `ShelfMode::Replace`). A sound that comes
 /// with meloet has the four rows of `knobs` instead.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -229,7 +229,7 @@ pub struct SelectedSound {
     pub track: u32,
     /// `SoundName::Builtin` or `SoundName::Sf2`, never a plugin.
     pub sound: SoundName,
-    /// E3 「明るさ」「立ち上がり」「のび」「ゆれ」 (`Command::SetSoundKnob`). `None` for an SF2
+    /// 「明るさ」「立ち上がり」「のび」「ゆれ」 (`Command::SetSoundKnob`). `None` for an SF2
     /// preset: no parameters.
     pub knobs: Option<SoundKnobsView>,
 }

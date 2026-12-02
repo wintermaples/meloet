@@ -1,4 +1,4 @@
-// Round 14: removing sounds added later (docs/architecture.md 27-26). The right-click menu of an added file's heading in the shelf and of the rows
+// Removing sounds added later (docs/architecture.md 27-26). The right-click menu of an added file's heading in the shelf and of the rows
 // under it, and the words of the dialog Rust puts up when the open song uses the file. Rust decides whether it can be removed now
 // (`UnaddView::notNow`) and whether to ask; the screen only shows it and sends the intent.
 import type { AddedFileRef, AppState, Command, SoundRef, UnaddView } from "../bridge";

@@ -1,8 +1,8 @@
-<!-- The name box of 「いまのミュートを残す…」 and 「名前を変える ▸」 of the mute sets (B-97-3, B-97-5): the list closes and a frame of the
+<!-- The name box of 「いまのミュートを残す…」 and 「名前を変える ▸」 of the mute sets: the list closes and a frame of the
      list's look with one name field opens where it was (the look of the track and marker name fields). Enter sends one intent when it
      can be done; while it is open the status line says what Enter does or why it cannot (a name taken by another set). Esc or a press
      outside closes it without sending; so do counting in, recording, and the set being renamed going away. One in App for each `use`
-     (also the mix snapshots, round 14 M10). -->
+      (also the mix snapshots). -->
 <script lang="ts">
   import { tick } from "svelte";
   import { menuOpened } from "../../lib/menu";

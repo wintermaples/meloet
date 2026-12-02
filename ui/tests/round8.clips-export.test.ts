@@ -1,5 +1,5 @@
 // Screen part: the clip gain line scale and dragging many (39-B), the panel for 2 or more chosen (40-A),
-// checking before export (41-A) and solo (42-C), new text when latency cannot be measured (spec 6, version 12). Fake scenes multiClip / exportCheck / exportClip.
+// checking before export (41-A) and solo (42-C), new text when latency cannot be measured (spec 6). Fake scenes multiClip / exportCheck / exportClip.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SelectedClips } from "../src/bridge";
@@ -280,7 +280,7 @@ describe("checking before export (spec 3 (41-A, 42-C), mocks F8-ExportCheck / F8
   });
 });
 
-describe("latency cannot be measured (spec 6, version 12)", () => {
+describe("latency cannot be measured (spec 6)", () => {
   const failed = (reason: "tooQuiet" | "unsteady" | "noInput") => {
     const s = scene("latencyFailed");
     s.workspace.latencyDialog = { measure: { state: "failed", reason } };

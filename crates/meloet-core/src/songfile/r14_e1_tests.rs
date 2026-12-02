@@ -1,4 +1,4 @@
-//! Round 14 E1 in the song file: the kept grooves, the parent and the 「型」 of a quantize
+//! In the song file: the kept grooves, the parent and the 「型」 of a quantize
 //! come back as they were, a song with none is written as before, and what cannot be is
 //! left out when read.
 

@@ -1,4 +1,4 @@
-// Round 14 F3 for the fake: templates as Rust's `play/templates.rs` keeps them, for as long as the page lives (the fake keeps only
+// For the fake: templates as Rust's `play/templates.rs` keeps them, for as long as the page lives (the fake keeps only
 // their names and kinds). Keeping and deleting are no steps. Adding a track, putting a chain and a new song from a template do
 // nothing in the fake.
 
@@ -37,7 +37,7 @@ function stripEffects(state: FakeState, strip: StripRef): number | null {
   return slots ? slots.filter((s) => s !== null).length : null;
 }
 
-/** The intents of F3. null: not one of them. */
+/** The intents of templates. null: not one of them. */
 export function reduceTemplates(state: FakeState, command: Command): Change[] | null {
   let view = state.library.templates;
   let notice: StatusMessage | null = null;

@@ -1,7 +1,6 @@
-//! The shapes protocol 33 added (round 12, waves 3 and 4): the arpeggio (E2), the knobs of a
-//! built-in sound (E3), the spectrum's switch (E7), 「モノで聞く」 (M3), sections (A2), keys
-//! made audio (A7), the master's volume lane and the fade-out (M5), 「いいとこ取り」 (A8),
-//! 「音程を寄せる」 (M7) and the language (D4).
+//! The shapes protocol 33 added: the arpeggio, the knobs of a built-in sound, the
+//! spectrum's switch, 「モノで聞く」, sections, keys made audio, the master's volume lane and
+//! the fade-out, 「いいとこ取り」, 「音程を寄せる」 and the language.
 
 use serde_json::{Value, json};
 

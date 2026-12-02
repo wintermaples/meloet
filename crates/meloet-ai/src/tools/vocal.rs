@@ -1,6 +1,5 @@
-//! Vocal tracks for the AI link (round 14 AI1): 「声の音 ▾」 presets (round 13 V3), the voice
-//! of a vocal clip as note blobs and 「音程を直す」 (V5), its pitch method, and 「ハモリを作る」
-//! (round 14 R2).
+//! Vocal tracks for the AI link: 「声の音 ▾」 presets, the voice
+//! of a vocal clip as note blobs and 「音程を直す」, its pitch method, and 「ハモリを作る」.
 
 use std::time::{Duration, Instant};
 

@@ -1,4 +1,4 @@
-//! Timing of a sung line (round 14, R4): the intents that move the blobs of the shown
+//! Timing of a sung line: the intents that move the blobs of the shown
 //! vocal clip's voice left and right, put their heads on the beat, and align them to the
 //! voice of another track. What a move is: `meloet_model::audio::timing` (warp markers at
 //! the edges of blobs); the blobs: `crate::voice`; how it sounds: `made::plan_take`.

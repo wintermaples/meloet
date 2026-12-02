@@ -1,4 +1,4 @@
-// Sends and returns by their letter (round 14 M1): a song has returns A and B always and C to H once added.
+// Sends and returns by their letter: a song has returns A and B always and C to H once added.
 // `TrackView.sends`, `sendDefaults` and `sendsPre` are by the place of the letter; `SongView.returns` lists the returns the song has.
 
 import type { ReturnView, SendBus, SongView, TrackView } from "./types";

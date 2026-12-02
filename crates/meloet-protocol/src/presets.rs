@@ -1,6 +1,5 @@
-//! M1 presets of the effects that come with meloet (protocol 32, round 12; the round's spec
-//! calls itself round 11). 「はじめから入っているもの」 are a table of the model
-//! (`meloet_model::presets`), written for the screen as `FACTORY_PRESETS`
+//! Presets of the effects that come with meloet (protocol 32). 「はじめから入っているもの」
+//! are a table of the model (`meloet_model::presets`), written for the screen as `FACTORY_PRESETS`
 //! (`ui/src/bridge/generated/presets.ts`); the screen names them `preset.<effect>.<id>`.
 //! 「自分で残したもの」 belong to the PC (`presets.json` next to the settings), not to a song.
 

@@ -1,4 +1,4 @@
-// The fake's warp (round 14 E3): made-up onsets of a clip, and what the four warp commands do to the fake state.
+// The fake's warp: made-up onsets of a clip, and what the four warp commands do to the fake state.
 // The onsets are not found in audio (the fake has none): they are eighth notes of the song's tempo, some a little off.
 // A dragged marker uses the screen's own arithmetic (`warpMoved`), which is Rust's; 「頭を拍に寄せる」 is simpler than
 // Rust's (it takes the onsets in order and leaves out one that does not fit; Rust takes the stronger first). Ticks and

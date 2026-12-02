@@ -1,4 +1,4 @@
-//! Warp of a vocal clip (round 14, E3; docs/architecture.md 27-6): the markers of its shown
+//! Warp of a vocal clip (docs/architecture.md 27-6): the markers of its shown
 //! take, the map they make, and the edits that change them.
 //!
 //! A marker `{src, at}` says that the audio of file frame `src` sounds at the moment file

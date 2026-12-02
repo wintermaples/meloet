@@ -1,4 +1,4 @@
-//! The drawn view of the built-in EQ (round 14 M5; docs/architecture.md 27-17).
+//! The drawn view of the built-in EQ (docs/architecture.md 27-17).
 //!
 //! The EQ (`EffectKind::Eq4`) has eight bands, numbered 0 to 7 here (「帯域 1」 to 「帯域 8」):
 //! 0 「低い音」 (a shelf, or a cut with its slope), 1 「中の低い音」 and 2 「中の高い音」 (peaks),

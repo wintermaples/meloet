@@ -1,4 +1,4 @@
-// 88 to 91 of design version 9: new status line text, dialog names in song dialogs, a single window, the 「サイン波で代わり」 text, right-click on the instrument name.
+// 88 to 91 of the design: new status line text, dialog names in song dialogs, a single window, the 「サイン波で代わり」 text, right-click on the instrument name.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../src/bridge";
@@ -41,7 +41,7 @@ function show(state: AppState, component: Component<any>): void {
 const q = (sel: string) => target.querySelector<HTMLElement>(sel);
 const qa = (sel: string) => [...target.querySelectorAll<HTMLElement>(sel)];
 
-describe("status line (spec 6 text of version 9)", () => {
+describe("status line (spec 6 text)", () => {
   const says = (message: StatusMessage, base = scene("tracks6")) => {
     base.status.message = message;
     show(base, StatusLine);

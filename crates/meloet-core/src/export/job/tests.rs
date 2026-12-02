@@ -959,7 +959,7 @@ fn a_job_measures_its_file_and_matches_it_and_one_for_each_track_does_not() {
     assert_eq!(files, std::slice::from_ref(&path));
     let file = read_wav(&path);
     assert_eq!(file.len(), floats.len());
-    // E9: the waveform is of the file as written, the gain on.
+    // The waveform is of the file as written, the gain on.
     let bars = meloet_protocol::EXPORT_WAVE_BARS;
     assert_eq!(wave.len(), bars);
     let frames = file.len() / 2;

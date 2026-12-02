@@ -33,7 +33,7 @@ export function dropPlaceAt(pageX: number, pageY: number, mode: DropMode): DropP
 
 let area: (() => DOMRect | null) | null = null;
 
-/** Round 14 X3: the arrange part registers the box of its visible clip area. Call the returned function to remove it. */
+/** The arrange part registers the box of its visible clip area. Call the returned function to remove it. */
 export function setDropArea(next: () => DOMRect | null): () => void {
   area = next;
   return () => {
@@ -52,12 +52,12 @@ export function dropModeFor(audio: number, pageX: number, windowWidth: number): 
   return audio >= 2 ? dropModeAt(pageX, windowWidth) : "inRow";
 }
 
-/** Round 14 X1: where a MIDI file let go of at `tick` goes: a new track row from the head of that bar, as Rust takes it. */
+/** Where a MIDI file let go of at `tick` goes: a new track row from the head of that bar, as Rust takes it. */
 export function midiDropTarget(map: TempoMap, tick: number, rows: number): DropTarget {
   return { track: null, row: rows, tick: map.meterAt(Math.max(0, tick)).barTick };
 }
 
-/** Whether the held files get the gray.7 frame: audio files, or exactly one MIDI file (two or more go nowhere; user:2026-11-29). */
+/** Whether the held files get the gray.7 frame: audio files, or exactly one MIDI file (two or more go nowhere; user). */
 export function dropFramed(drop: FileDropView): boolean {
   return drop.audio > 0 || drop.midi === 1;
 }

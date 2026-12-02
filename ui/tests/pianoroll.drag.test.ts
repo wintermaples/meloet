@@ -242,7 +242,7 @@ describe("velocity band", () => {
   });
 });
 
-describe("the draw tool while the song plays (UI-ROLL-009)", () => {
+describe("the draw tool while the song plays", () => {
   it("writes the note but does not sound it (only when stopped, as pressing a note)", () => {
     tool = "draw";
     auditionOn = false;
@@ -253,7 +253,7 @@ describe("the draw tool while the song plays (UI-ROLL-009)", () => {
   });
 });
 
-describe("a drag keeps the take of the press (UI-ROLL-003)", () => {
+describe("a drag keeps the take of the press", () => {
   // The take after an undo: the same notes without D4, so index 1 is E4 there.
   const other = G.shownOf(
     take(
@@ -293,7 +293,7 @@ describe("a drag keeps the take of the press (UI-ROLL-003)", () => {
   });
 });
 
-describe("while recording or counting in (UI-ROLL-008)", () => {
+describe("while recording or counting in", () => {
   beforeEach(() => (busy = true));
 
   it("pressing a note only selects it: nothing moves, nothing is sent on release", () => {

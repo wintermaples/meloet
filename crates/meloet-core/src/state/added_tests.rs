@@ -1468,7 +1468,7 @@ fn roles(effects: &[Effect]) -> Vec<(String, meloet_plugin::PluginRole)> {
         .collect()
 }
 
-// Spec 3, 14-A, "Except (user:2026-11-28)".
+// Spec 3, 14-A, "Except (user)".
 #[test]
 fn a_plugin_of_both_lists_is_loaded_as_an_instrument_on_a_track_and_as_an_effect_in_a_slot() {
     use crate::ai::{AiAnswer, AiAsk, AiEffect, AiInstrument};

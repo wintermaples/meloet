@@ -92,11 +92,11 @@ const FLUSH_TICK: Duration = Duration::from_millis(2);
 /// -60 dBFS.
 const SOUND_THRESHOLD: f32 = 0.001;
 const LOAD_STEP: u16 = 10;
-/// Round 13 P3: the song's loudness goes to the core thread when it moved by this much (0.01
+/// The song's loudness goes to the core thread when it moved by this much (0.01
 /// LU) and the last went at least this long ago.
 const SONG_LUFS_STEP: u16 = 5;
 const SONG_LUFS_EVERY: Duration = Duration::from_millis(500);
-/// Round 14 M11: as those, for how much louder the compared insert makes the sound (0.01 dB).
+/// As those, for how much louder the compared insert makes the sound (0.01 dB).
 const COMPARE_STEP: u16 = 5;
 const COMPARE_EVERY: Duration = Duration::from_millis(250);
 /// A key-to-sound time above this is a key that waited for a stream, not a measurement.
@@ -138,7 +138,7 @@ pub struct CoreOptions {
     /// nothing is kept; only plain wav files at the rate of the stream sound, and no
     /// waveform is drawn.
     pub cache_dir: Option<PathBuf>,
-    /// The PC's language: the screen's while the person chose none (round 12, D4).
+    /// The PC's language: the screen's while the person chose none.
     pub pc_language: meloet_protocol::Language,
 }
 
@@ -229,18 +229,16 @@ pub enum ShellRequest {
         name: String,
         folder_only: bool,
     },
-    /// The PC's open window for a png or a jpg, the picture of an export's 「曲の情報」
-    /// (round 12 F2), starting in `folder`. Answer with [`Core::export_picture_picked`].
+    /// The PC's open window for a png or a jpg, the picture of an export's 「曲の情報」,
+    /// starting in `folder`. Answer with [`Core::export_picture_picked`].
     PickExportPicture { folder: Option<PathBuf> },
-    /// Open this address (`https://` only) in the PC's browser (round 12, G1 and D1).
+    /// Open this address (`https://` only) in the PC's browser.
     OpenUrl { url: String },
-    /// Open this file with the PC's own app for it (round 12, E9 「PC のプレーヤーで聞く」).
+    /// Open this file with the PC's own app for it (「PC のプレーヤーで聞く」).
     OpenFile { path: PathBuf },
-    // round 13 P3
     /// The PC's open window for the reference (wav, flac, mp3, ogg), starting in `folder`.
     /// Answer with [`Core::reference_picked`].
     PickReference { folder: Option<PathBuf> },
-    // round 13 settings file
     /// The PC's save window for a settings file, starting in `folder` with `name` filled in
     /// (what is there is written over, so the window asks). Answer with
     /// [`Core::settings_export_picked`].
@@ -251,15 +249,12 @@ pub enum ShellRequest {
     /// The PC's open window for a settings file (`.json`), starting in `folder`. Answer with
     /// [`Core::settings_import_picked`].
     PickSettingsImport { folder: Option<PathBuf> },
-    // round 14 X1
     /// The PC's open window for a standard MIDI file (`.mid`, `.midi`), starting in
     /// `folder`. Answer with [`Core::midi_picked`].
     PickMidi { folder: Option<PathBuf> },
-    // round 14 X3
     /// The PC's folder window for a folder of the shelf's materials, starting in `folder`.
     /// Answer with [`Core::material_folder_picked`].
     PickMaterialFolder { folder: Option<PathBuf> },
-    // round 14 X6
     /// The PC's open window for an SFZ file, starting in `folder`. Answer with
     /// [`Core::sfz_picked`].
     PickSfz { folder: Option<PathBuf> },
@@ -331,7 +326,6 @@ enum Msg {
     },
     /// The MIDI thread moved a keyboard's fader; the newest value is in `Shared::fader`.
     Fader,
-    // round 13 P5
     /// The MIDI thread saw a knob turned; what came is in `Shared::knobs`.
     Knobs,
     /// The MIDI thread ended by itself.
@@ -347,7 +341,7 @@ enum Msg {
     Voice(crate::voice::VoiceKey, crate::voice::VoiceDone),
     /// From a thread that looked for the onsets of a take.
     Onsets(crate::onsets::OnsetKey, crate::onsets::OnsetsDone),
-    /// From a thread that found the sung words of a take (round 14, R5).
+    /// From a thread that found the sung words of a take.
     Level(crate::level::LevelKey, crate::level::LevelDone),
     Lane(u32, Sender<Option<Vec<u8>>>),
     MadeCounts(Sender<MadeCounts>),
@@ -411,7 +405,6 @@ enum Msg {
     AiDrop(u64),
     AiSwitch(AiSwitch),
     Stop,
-    // round 14 E4
     /// From the thread that reads the pieces of the song's own sounds.
     Piece(
         crate::samplerstore::PieceKey,
@@ -423,7 +416,7 @@ enum Msg {
 /// thread reads.
 #[derive(Default)]
 struct Held {
-    /// Round 14 R1: the keyboards by number, and what each holds of the controllers.
+    /// The keyboards by number, and what each holds of the controllers.
     sources: sources::KeySources,
     keys_low: AtomicU64,
     keys_high: AtomicU64,
@@ -507,9 +500,9 @@ struct StreamFacts {
     /// The engine's track of each track of the song, in the order of the song: the meters go
     /// to the screen in that order. Only the core thread and the telemetry thread lock it.
     track_seats: Mutex<Vec<Option<usize>>>,
-    /// The engine's bus of each folder of the song (round 13 P1), as `track_seats`.
+    /// The engine's bus of each folder of the song, as `track_seats`.
     folder_seats: Mutex<Vec<Option<usize>>>,
-    /// How many returns after B the meters go to the screen for (round 14 M1): up to the
+    /// How many returns after B the meters go to the screen for: up to the
     /// last one the song has.
     returns_past_b: std::sync::atomic::AtomicU8,
     /// The core thread wants one `SoundHeard`.
@@ -537,13 +530,12 @@ struct Shared {
     /// The open input's meters and the vocal tracks they are read for. The core thread
     /// writes it, the telemetry thread reads it.
     mics: Mutex<Option<input::MicFacts>>,
-    /// The PC keyboard was played (R2) or turned off since the MIDI thread last said which
+    /// The PC keyboard was played or turned off since the MIDI thread last said which
     /// keyboard is played: it says so at its next key, even of the same keyboard.
     typed_played: AtomicBool,
-    /// 「1 音ずつ」 is on (W4): every key played is also said to the core thread
+    /// 「1 音ずつ」 is on: every key played is also said to the core thread
     /// ([`Input::StepKey`]). The core thread writes it.
     step_input: AtomicBool,
-    // round 13 P5
     /// The keyboard knobs: the core thread writes which are tied, the MIDI thread their
     /// values.
     knobs: ties::KnobWatch,
@@ -871,7 +863,7 @@ impl Core {
     }
 
     /// Applies an intent without waiting: for what must not keep the screen waiting, as the
-    /// keys of the PC keyboard (R2). Intents posted and sent are taken in the order they come.
+    /// keys of the PC keyboard. Intents posted and sent are taken in the order they come.
     pub fn post(&self, command: Command) {
         let _ = self.tx.send(Msg::Input(Input::Command(command), None));
     }
@@ -1617,7 +1609,7 @@ fn play_key(
 /// [`Shared::fader`] when no value waits.
 const NO_FADER: u16 = u16::MAX;
 
-/// A NoteOn at the fixed velocity (B-66), when there is one (`fixed` 1..=127; 0: not fixed).
+/// A NoteOn at the fixed velocity, when there is one (`fixed` 1..=127; 0: not fixed).
 /// Done first on the MIDI thread, so the sound, the recording, the meter and the screen all get
 /// the same value.
 fn fixed(event: MidiEvent, fixed: u8) -> MidiEvent {
@@ -1680,23 +1672,22 @@ struct Audio {
     sounds: Library,
     /// The same for the presets of the added SF2 files.
     sf2: Sf2Store,
-    /// Round 14 E4: the same for the sounds of the song's audio; `None` until
+    /// The same for the sounds of the song's audio; `None` until
     /// `with_samplers` (a test without one has them silent).
     samplers: Option<SamplerStore>,
     /// The frames and the rate asked of the PC (the advanced sound settings).
     wish_frames: u32,
     wish_rate: u32,
-    /// Round 14 R1: which keyboards sound where, for the same as `seats`.
+    /// Which keyboards sound where, for the same as `seats`.
     key_routes: meloet_engine::KeyRoutes,
     /// The seats that sound the input, for the same as `seats`.
     voices: Vec<(usize, VoiceSpec)>,
-    /// Round 14 M7: the seats told `EngineOp::Frozen`, and whether on, for the same.
+    /// The seats told `EngineOp::Frozen`, and whether on, for the same.
     frozen: Vec<(usize, bool)>,
-    /// Round 13 V2: the seats whose voice has its effects in the engine (`service/voicefx.rs`).
+    /// The seats whose voice has its effects in the engine (`service/voicefx.rs`).
     voice_fx: Vec<usize>,
     /// The vocal clips of the seats, for every stream that opens and every map that comes.
     clips: Vec<SeatClips>,
-    // round 13 P3
     /// The reference's ring is in the engine and the thread, for the stream that runs.
     reference_live: bool,
     /// The song's audio table as last told.
@@ -1724,7 +1715,6 @@ struct Audio {
     /// (`Audio::open_by_hand`).
     #[cfg(test)]
     by_hand: Option<u32>,
-    // round 14 X2
     outside: outside::OutsideOut,
 }
 
@@ -2765,11 +2755,11 @@ struct Worker {
     keeper: Option<crate::audiofiles::keeper::Keeper>,
     /// The song and the folder of its file that `audio_store` was last told.
     song_told: Option<(u32, Option<PathBuf>)>,
-    /// Set to give up the pitch that is being looked for (round 13, V5).
+    /// Set to give up the pitch that is being looked for.
     voice_stop: Option<Arc<AtomicBool>>,
     /// Where the thread that looks for it answers.
     voice_tx: Sender<Msg>,
-    /// Set to give up the onsets that are being looked for (round 14, E3).
+    /// Set to give up the onsets that are being looked for.
     onsets_stop: Option<Arc<AtomicBool>>,
     /// The jobs of the export, each on its thread.
     exports: export::Exports,
@@ -2784,14 +2774,11 @@ struct Worker {
     /// Who waits for the rev of an intent that waits for a batch of the AI link, with the
     /// intent's number among those that ever waited.
     held_replies: VecDeque<(u64, mpsc::Sender<u64>)>,
-    /// What the PC keyboard holds (R2).
+    /// What the PC keyboard holds.
     typed: typed::TypedHands,
-    // round 13 P3
     /// The ticket of the reference being made ready; the thread of an older one gives up.
     reference_ticket: Arc<std::sync::atomic::AtomicU64>,
-    // round 14 X3
     material_tickets: materials::MaterialTickets,
-    // round 14 E12
     /// Set when the part the ear-copy desk's thread works on is no longer wanted.
     ear_stop: Option<Arc<AtomicBool>>,
 }
@@ -3565,7 +3552,7 @@ impl Worker {
         }
     }
 
-    /// [`Effect::ListenLevel`] (round 14, R5): the words of a take's audio are found on a
+    /// [`Effect::ListenLevel`]: the words of a take's audio are found on a
     /// thread of its own, which answers with [`Msg::Level`]. Nothing gives it up: it reads
     /// one take once.
     fn listen_level(&mut self, ask: crate::level::LevelFileAsk) {
@@ -3807,7 +3794,6 @@ impl Worker {
                     Effect::OpenFile(path) => {
                         self.ask_shell(ShellRequest::OpenFile { path });
                     }
-                    // round 14 N7
                     Effect::WriteAiNote {
                         shown,
                         several,
@@ -4047,7 +4033,6 @@ impl Worker {
                             }
                         }
                     }
-                    // round 13 P3
                     Effect::PickReference => {
                         let folder =
                             (dirs::audio_dir().or_else(dirs::home_dir)).filter(|d| d.is_dir());
@@ -4855,7 +4840,7 @@ fn telemetry_loop(
             more_return_peaks: (return_peaks.iter().skip(2).take(past_b).copied()).collect(),
             eq_spectrum: readings.eq_spectrum(),
         };
-        // round 13 P3: what a reference is made as loud as, now and then.
+        // What a reference is made as loud as, now and then.
         let lufs = readings.song_lufs();
         if lufs != TELEMETRY_NO_VALUE
             && song_lufs_told.is_none_or(|(told, at): (i16, Instant)| {
@@ -4866,7 +4851,7 @@ fn telemetry_loop(
             let said = Input::SongLoudness(f32::from(lufs) / 100.0);
             let _ = tx.send(Msg::Input(said, None));
         }
-        // round 14 M11: how much louder the compared insert makes the sound, as it settles.
+        // How much louder the compared insert makes the sound, as it settles.
         if let Some((serial, louder)) = readings.compare()
             && compare_told.is_none_or(|(told, by, at): (u32, i16, Instant)| {
                 told != serial
@@ -4934,7 +4919,6 @@ mod bounce;
 #[cfg(test)]
 mod bounce_tests;
 mod crewlog;
-// round 14 E12
 mod earcopy;
 #[cfg(test)]
 mod earcopy_tests;
@@ -4943,19 +4927,15 @@ mod export;
 mod export_tests;
 mod input;
 mod keys;
-// round 14 X3
+#[cfg(test)]
+mod keys_in_tests;
 mod materials;
-// round 14 X2
 mod outside;
 #[cfg(test)]
 mod plug_tests;
 mod reference;
-// round 14 R1
-#[cfg(test)]
-mod keys_in_tests;
 #[cfg(test)]
 mod reference_tests;
-// round 14 E4
 #[cfg(test)]
 mod sampler_tests;
 #[cfg(test)]

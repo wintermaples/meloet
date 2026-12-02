@@ -50,19 +50,20 @@ place: string,
  */
 lengthS: number, sampleRate: number, bits: RecordFormat, 
 /**
- * E9 the dialog 「書き出しました」: the file's waveform as `EXPORT_WAVE_BARS` bars, each
+ * The dialog 「書き出しました」: the file's waveform as `EXPORT_WAVE_BARS` bars, each
  * the largest absolute sample of its part, 0..=255. Empty for 「トラックごと」
  * (`ExportRange::Tracks`), however many files that wrote (one track too), for
  * `ExportRange::Handoff`, and for MIDI.
  */
 wave: Array<number>, 
 /**
- * E9 the loudness and the true peak of the file as written (after F1's gain).
+ * The loudness and the true peak of the file as written (after the gain of
+ * 「公開先に合わせる」).
  * `None` for several files, for silence, and for MIDI.
  */
 lufs: number | null, truePeakDb: number | null, 
 /**
- * F2: an mp3 was written at this bitrate (E9 shows it in place of `bits`).
+ * An mp3 was written at this bitrate (「書き出しました」 shows it in place of `bits`).
  */
 mp3Kbps: number | null, 
 /**

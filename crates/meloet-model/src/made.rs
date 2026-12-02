@@ -1,4 +1,4 @@
-//! Who made what (round 14 N7, 「AI の手伝いの記録」; docs/architecture.md 27-40).
+//! Who made what (「AI の手伝いの記録」; docs/architecture.md 27-40).
 //!
 //! Every note carries a [`Made`]. The other things the record follows ([`Thing`]) are in the
 //! song's [`MadeBook`], which holds only what is not the person's alone. Both are in the

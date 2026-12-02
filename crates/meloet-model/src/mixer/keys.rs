@@ -1,4 +1,4 @@
-//! 「何の音で下げるか」 (spec 3, round 13 P2): the compressor or the gate of a track may listen
+//! 「何の音で下げるか」 (spec 3): the compressor or the gate of a track may listen
 //! to another track's sound after its fader, in place of its own, to know how far to bring
 //! its own sound down. A track can never listen to a track whose sound depends on its own:
 //! the engine renders the track it listens to first, in the same block.

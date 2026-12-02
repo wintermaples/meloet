@@ -120,7 +120,6 @@ pub fn sound_name(instrument: &InstrumentRef) -> String {
         },
         InstrumentRef::Sfz(s) if s.kit => format!("sfz: {} ({}, a drum kit)", s.name, s.file),
         InstrumentRef::Sfz(s) => format!("sfz: {} ({})", s.name, s.file),
-        // round 14 X2
         InstrumentRef::Outside(o) => format!(
             "outside device: {} (MIDI port {}, channel {}, {} ms early; meloet makes no sound of it)",
             o.name,
@@ -169,7 +168,6 @@ fn track_value(read: &AiSong, number: usize, track: &Track, soloed: bool) -> Val
         "muted": track.muted,
         "soloed": soloed,
         "volume_db": track.channel.gain.db(),
-        // Round 14 AI1.
         "folder": folder.map(|f| json!({ "id": f.id.0, "name": f.name })),
     })
 }
@@ -254,7 +252,7 @@ pub fn overview(read: &AiSong) -> Value {
         "sample_rate": read.sample_rate,
         "tracks": tracks,
         "clips": clips,
-        // Round 14 AI1: 「パンチ」, and how many lyric lines and chords the song has.
+        // 「パンチ」, and how many lyric lines and chords the song has.
         "punch": crate::tools::punch_value(read),
         "lyric_lines": doc.lyrics.len(),
         "chords": doc.chords.chords.len(),

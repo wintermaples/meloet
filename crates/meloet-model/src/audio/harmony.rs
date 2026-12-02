@@ -1,9 +1,9 @@
-//! 「ハモリを作る」 (round 14, R2; docs/architecture.md 27-20): from a vocal clip, a second
+//! 「ハモリを作る」 (docs/architecture.md 27-20): from a vocal clip, a second
 //! voice on a new vocal track right below, a third above, a third below or an octave away.
 //!
 //! The file is not copied and no take changes: the new clip holds one take with a new id
 //! over the same audio and the same range of it as the clip's shown take, with the same warp
-//! markers, so it sounds at the same moments. Its pitch is a fix per blob (round 13, V5),
+//! markers, so it sounds at the same moments. Its pitch is a fix per blob,
 //! so every note of it can be fixed by hand afterwards.
 //!
 //! The rules of a third, for each blob of the voice as the piano roll shows it:
@@ -12,7 +12,7 @@
 //!   semitones and cents and the blob's own fix). A blob between two keys (more than
 //!   [`BETWEEN_CENTS`] from the nearest) takes the other one when only that one is a note of
 //!   the chord or of the scale there.
-//! - **Where**: the chord is the one of the chord lane (round 14, E7) that sounds for the
+//! - **Where**: the chord is the one of the chord lane that sounds for the
 //!   most of the blob (of two as long, the earlier; none when most of it has no chord): a
 //!   sung note that comes in early belongs to the chord it is held over. The scale is the
 //!   lane's key where that chord starts under the blob, else the one given (the piano

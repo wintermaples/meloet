@@ -1,4 +1,4 @@
-// Round 14 M3: the multiband compressor and the dynamic EQ in the params panel: their tables, names, bands, values, and
+// The multiband compressor and the dynamic EQ in the params panel: their tables, names, bands, values, and
 // 「何の音で下げるか」 at the head (the fake's copy of Rust's `takes_key`).
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-//! Round 13 V1, the lyrics lane (spec 3): lines of text at ticks in the arrange's 「歌詞」 lane
+//! The lyrics lane (spec 3): lines of text at ticks in the arrange's 「歌詞」 lane
 //! (`TimelineView::lyrics`), and the strip under the input meter that shows the line being
 //! sung while playing (`LayoutView::lyrics_strip`). A line is named by its id; one picked is
 //! `TimelineRef::Lyric`, and `Command::DeleteTimeline` takes it away (「歌詞を消す」).

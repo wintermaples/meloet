@@ -12,7 +12,7 @@ import { curveShape } from "./curve";
 
 /**
  * The value on the line. Before the first point, the first point; after the last point, the last point. Stepped: the nearest point at or before the position. Null if there are no points.
- * Between two points the line goes as the curve of the first of them says (round 14 E2, curve.ts), straight when it has none.
+ * Between two points the line goes as the curve of the first of them says (curve.ts), straight when it has none.
  */
 export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step" | "kinds" | "amounts">, tick: number): number | null {
   const n = p.ticks.length;
@@ -50,7 +50,7 @@ export const targetKey = (target: AutoTarget): string => {
 export const sameTarget = (a: AutoTarget, b: AutoTarget) => targetKey(a) === targetKey(b);
 export const laneKey = (track: number, target: AutoTarget) => `${track}/${targetKey(target)}`;
 /**
- * The number that stands for the master where the screen names the home of lanes by a track's id (round 12 M5: the master
+ * The number that stands for the master where the screen names the home of lanes by a track's id (the master
  * has one lane, of its volume). No track has it: ids from Rust are not negative.
  */
 export const MASTER_HOME = -1;

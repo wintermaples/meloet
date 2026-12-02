@@ -246,7 +246,7 @@ fn what_goes_over_0_db_is_exported_as_it_is_and_cut_as_it_plays() {
     );
 }
 
-/// Round 12 E3: the knobs of the lead and of the kit turned, and a lane on the lead's
+/// The knobs of the lead and of the kit turned, and a lane on the lead's
 /// 「明るさ」. Played from the head twice, and exported: no frame differs. The master has no
 /// limiter here: once a limiter has held the sound down, its gain comes back to just under 1
 /// and stays there, so a second play would differ from the first in the last bits.
@@ -311,7 +311,7 @@ fn turned_knobs_are_exported_as_they_play() {
     );
 }
 
-/// A fade-out on the master (round 12, M5): the file is what plays, sample for sample; up to
+/// A fade-out on the master: the file is what plays, sample for sample; up to
 /// the fade it is the song without one; the fader goes down its line; the song ends in
 /// silence, and so the tail is over at once.
 #[test]

@@ -1,4 +1,4 @@
-//! A track whose sound is made outside meloet (round 14 X2): its events go into a ring that
+//! A track whose sound is made outside meloet: its events go into a ring that
 //! another thread reads and sends to a MIDI port at the times written with them.
 
 use rtrb::{Consumer, Producer, RingBuffer};

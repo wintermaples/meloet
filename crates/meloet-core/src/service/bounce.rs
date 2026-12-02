@@ -1,4 +1,4 @@
-//! 「音のクリップにする」 (round 12, A7) on the core thread: the job is a job of the export
+//! 「音のクリップにする」 on the core thread: the job is a job of the export
 //! whose file goes into the work place under a name of its own.
 
 use meloet_protocol::{ExportFailure, ExportFormat, ExportLoudness};

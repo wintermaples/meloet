@@ -1,4 +1,4 @@
-//! R2 「キーで弾く」: while it is on, the PC keyboard is one more keyboard of the list, after the
+//! 「キーで弾く」: while it is on, the PC keyboard is one more keyboard of the list, after the
 //! ones plugged in (as if plugged in last). Its keys never come here: the service plays them
 //! (`service/typed.rs`), and says `Input::KeyboardPlayed` when it becomes the one played last.
 
@@ -45,7 +45,7 @@ impl Model {
         self.keyboards.iter().chain(&self.typed)
     }
 
-    /// Round 14 R1: the name of the keyboard each keys track takes, and whether it is
+    /// The name of the keyboard each keys track takes, and whether it is
     /// plugged in (`KeysInView`). The PC keyboard is not one a track can take.
     pub(super) fn with_keyboards(
         &self,

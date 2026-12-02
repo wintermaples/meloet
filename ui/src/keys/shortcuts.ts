@@ -1,4 +1,4 @@
-// Keys the person sets for operations (round 14 F2). spec 4 is the table of the default keys; a key set in 「キーの一覧」 takes the
+// Keys the person sets for operations. spec 4 is the table of the default keys; a key set in 「キーの一覧」 takes the
 // place of the operation's default key, which then does nothing. Rust keeps the keys (WorkspaceView.shortcuts, a meloet setting);
 // which keys are free is decided here, since the default keys live in keys.ts. Does not know the DOM.
 //
@@ -181,7 +181,7 @@ function takenBy(id: string, chord: string, ops: readonly Operation[], set: Map<
   return t("keyList.taken", { name: row ? labelOf(row) : chordText(chord, platform) });
 }
 
-/** Whether `op` can take `chord` (spec 3, round 14 F2: a key another operation has is refused and the list says which). */
+/** Whether `op` can take `chord` (spec 3; a key another operation has is refused and the list says which). */
 export function checkChord(op: Operation, chord: string | null, ops: readonly Operation[], list: readonly Shortcut[], platform: Platform): Check {
   if (chord === null || !partsOf(chord) || !settable(op)) return { ok: false, why: t("keyList.notAllowed") };
   const set = shortcutMap(list);

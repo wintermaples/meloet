@@ -1,4 +1,4 @@
-// The screen's wording in English (round 12, D4). Japanese (ja.ts) is the source: this table has the same keys and the
+// The screen's wording in English. Japanese (ja.ts) is the source: this table has the same keys and the
 // same {holes}, and follows it. A text that changes with a number may be a pair: the form for 1 and the form for any other
 // number, chosen by the value of the hole `by`. A text with two such numbers is a pair of pairs.
 
@@ -1971,7 +1971,6 @@ export const enTexts: Record<TextKey, EnText> = {
   "keyList.taken": "Used by “{name}”",
   "keyList.takenOther": "Used by another action",
   "keyList.notAllowed": "This key cannot be used",
-  // round 14 R1 (to ask)
   "menu.armAlso": "Record together with other tracks",
   "menu.keysFrom": "Keyboard to take",
   "keysIn.all": "All keyboards",

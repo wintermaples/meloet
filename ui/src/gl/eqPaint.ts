@@ -1,4 +1,4 @@
-// Round 14 M5: the drawn EQ as rectangles (docs/architecture.md 27-17). No WebGL and no DOM here.
+// The drawn EQ as rectangles (docs/architecture.md 27-17). No WebGL and no DOM here.
 //
 // On the meter's ground: the sound that comes out of the EQ (the telemetry's `eqSpectrum`) as a filled shape in gray.5 with a
 // line of track.2 on its top, the lines at 50 Hz … 10 kHz and at ±12 dB, the 0 dB line, the EQ's line in the accent, and

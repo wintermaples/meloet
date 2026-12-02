@@ -195,7 +195,6 @@ impl Catalog {
         }
     }
 
-    // round 14: removing sounds added later
     /// The names of the added files, in the order of the shelf.
     pub fn sf2_files(&self) -> impl Iterator<Item = &str> {
         self.sf2.iter().map(|f| f.file.as_str())
@@ -212,7 +211,7 @@ impl Catalog {
         stars.len() != before
     }
 
-    // ---- SFZ (round 14, X6) ----
+    // ---- SFZ ----
 
     pub fn set_sfz(&mut self, files: Vec<SfzInfo>) {
         self.sfz = files;
@@ -241,7 +240,7 @@ impl Catalog {
         self.sfz.iter().map(|f| f.file.as_str())
     }
 
-    /// The file was removed (round 14): as [`Catalog::sf2_removed`].
+    /// The file was removed: as [`Catalog::sf2_removed`].
     pub fn sfz_removed(&mut self, file: &str) -> bool {
         self.sfz.retain(|f| f.file != file);
         self.opened_sfz.take_if(|f| f == file);

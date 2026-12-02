@@ -1,4 +1,4 @@
-// Round 13 V2: 「効果 ▾」 right of 「モニター」 in the input meter, its window (「リバーブ」, 「明るさ」 and the line), its numbers, the
+// 「効果 ▾」 right of 「モニター」 in the input meter, its window (「リバーブ」, 「明るさ」 and the line), its numbers, the
 // fit of the meter, and the fake.
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

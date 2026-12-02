@@ -886,7 +886,7 @@ fn resting_step(
     Ok(Edit { doc: new, step })
 }
 
-/// 「フェードアウトをつける」 (round 12, M5): the master's volume goes in a straight line
+/// 「フェードアウトをつける」: the master's volume goes in a straight line
 /// down to the bottom at the end of the last clip ([`crate::sections::last_clip_end`],
 /// where the export's 「曲ぜんぶ」 ends), over the length of the `bars` bars before the bar
 /// that end is in (from the song's head when the song is shorter). Points before the
@@ -967,7 +967,7 @@ fn old_fade(lane: &Lane, start: u64) -> Option<AutoPoint> {
     (foot.value == 0.0 && head.tick < start).then_some(head)
 }
 
-/// 「大きさをそろえる」 into the volume lane of `track` (round 14, R5; `audio::level`): over
+/// 「大きさをそろえる」 into the volume lane of `track` (`audio::level`): over
 /// `range`, the lane's line becomes the line it has (the fader's value where it has no
 /// points) raised or lowered by `changes` (ticks of the song in order, and dB each;
 /// straight between, held before the first and after the last). Its own points inside

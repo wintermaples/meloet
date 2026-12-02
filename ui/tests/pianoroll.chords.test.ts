@@ -1,4 +1,4 @@
-// Chord help in the piano roll (spec 3 "Rules added in round 10", A-27; mocks P10-ChordStamp and P10-ChordTable A):
+// Chord help in the piano roll (spec 3, A-27; mocks P10-ChordStamp and P10-ChordTable A):
 // the shapes and their keys, the chords of a key, the root from the pressed row, what is sent, drums, and the height.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -134,14 +134,14 @@ describe("chords of the key (mock P10-ChordTable A)", () => {
     expect(pickName(dm)).toBe("Dm");
   });
 
-  it("term tips are as the mock writes them (user:2026-11-23)", () => {
+  it("term tips are as the mock writes them (user)", () => {
     for (const [word, board] of [
       ["和音のスタンプ", "P10-ChordStamp"],
       ["根音", "P10-ChordStamp"],
       ["調の和音", "P10-ChordTable"],
     ] as const) {
       const found = findTerm(word)!;
-      expect(found.source).toBe("user:2026-11-23");
+      expect(found.source).toBe("user");
       expect(proposal(board)).toContain(`${found.term}${TERM_SEPARATOR}${found.description}`);
     }
     expect(proposal("P10-ChordTable")).toContain(t("pr.keyChordsOff"));

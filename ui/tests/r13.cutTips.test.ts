@@ -1,4 +1,4 @@
-// Every text that can be cut shows its whole text in the tip box (owner, user:2026-11-29): text cut off with no 「…」
+// Every text that can be cut shows its whole text in the tip box (owner, user): text cut off with no 「…」
 // (data-cut-off), text the code shortened with 「…」 (data-cut-whole), a drum row's own tip, names inside a disabled row,
 // and the notes over audio clips that let the pointer through.
 // jsdom has no layout, so the tests set scrollWidth / clientWidth and boxes by hand.

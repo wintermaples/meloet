@@ -1,4 +1,4 @@
-<!-- 「仕上げのメーター」 (round 12 M3): right of the master strip, two strips wide, there while the mixer band is open.
+<!-- 「仕上げのメーター」: right of the master strip, two strips wide, there while the mixer band is open.
      From the top: its name and 「モノで聞く」; then, level with the master's meter, 「いまの大きさ」 and its bar, 「曲ぜんたい」, 「トゥルーピーク」
      and the 24 bars of the master's sound (E7's bands, color.meter.ok); under them 「低い音 ← → 高い音」; at the bottom 「公開の目安は …」.
      The two bars are slots of the mixerMeters region. Level with the strips' meters the region's surface does not grow taller, and the

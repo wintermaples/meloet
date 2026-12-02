@@ -1,4 +1,4 @@
-// Round 13 V5: the piano roll opens on a vocal track too (E, the band's tab, the menu; spec 3), on the track's chosen clip, else its
+// The piano roll opens on a vocal track too (E, the band's tab, the menu; spec 3), on the track's chosen clip, else its
 // clip under the play line, else its first one, as the fake has Rust's rule. On a vocal clip the parts of the piano roll that write
 // notes are 「使えない」.
 import { flushSync, mount, unmount, type Component } from "svelte";

@@ -1,4 +1,4 @@
-// 「音が大きすぎます」 (round 12, M2): the status line with 「全部のトラックを N dB 下げる」 and 「閉じる」, and the fake's
+// 「音が大きすぎます」: the status line with 「全部のトラックを N dB 下げる」 and 「閉じる」, and the fake's
 // copy of the core's intents.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,7 +47,7 @@ async function opened(state: FakeState) {
   return { send };
 }
 
-describe("wording (user:2026-11-23)", () => {
+describe("wording (user)", () => {
   it("is the spec's, with the spec's numbers", () => {
     expect(t("msg.tooLoudLimiter", { db: "6" })).toBe("音が大きすぎます。リミッターがずっと 6 dB おさえています");
     expect(t("msg.tooLoudOver", { db: "2.1" })).toBe("音が大きすぎます。マスターが 2.1 dB 越えています");

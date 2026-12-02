@@ -298,7 +298,7 @@ describe("insert slots", () => {
       ["params.bypass", true, "B", false],
       ["insert.compare", true, null, null],
       "-",
-      // Round 14 F3: no chain kept yet.
+      // No chain kept yet.
       ["insert.keepChain", true, null, null],
       ["insert.putChain", false, null, null],
       "-",

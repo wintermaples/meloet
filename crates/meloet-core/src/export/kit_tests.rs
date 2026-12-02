@@ -126,7 +126,7 @@ fn left_with(place: &Place, bank: &Arc<SampleBank>, doc: &Doc, workers: usize) -
     (out, engine.crew_batches())
 }
 
-/// An export on several threads gives the samples of an export on one (B-105).
+/// An export on several threads gives the samples of an export on one.
 #[test]
 fn an_export_with_workers_is_the_export_without() {
     let place = Place::new("kit-workers");

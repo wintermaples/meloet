@@ -1,4 +1,4 @@
-// The window's title (B-106 3): the song's name and meloet, with ● while the song has unsaved changes.
+// The window's title: the song's name and meloet, with ● while the song has unsaved changes.
 import type { SongView } from "../../bridge";
 import { t } from "../../text";
 

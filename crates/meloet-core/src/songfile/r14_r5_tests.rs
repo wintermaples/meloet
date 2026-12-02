@@ -1,4 +1,4 @@
-//! Round 14 R5: the volume line of a vocal clip in the song file.
+//! The volume line of a vocal clip in the song file.
 
 use serde_json::{Value, json};
 

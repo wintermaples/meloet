@@ -1,4 +1,4 @@
-// The fake's timing of a sung line (round 14 R4): `moveVoiceBlobs`, `snapVoiceBlobs` and `alignVoiceBlobs` as one step
+// The fake's timing of a sung line: `moveVoiceBlobs`, `snapVoiceBlobs` and `alignVoiceBlobs` as one step
 // each, with a new take id over the same voice and other warp markers, and `setVoiceLead` (not a step).
 // A drag uses the screen's own arithmetic (voiceTime.ts), as Rust uses the model's. 「頭を拍に寄せる」 and 「主旋律に
 // そろえる」 are rough: each chosen head goes as far as it fits, the blob with it where it does not touch the next one. The
@@ -33,7 +33,7 @@ export function fakeHeadMoved(take: number, index: number, frames: number): Mark
   return warpTidied(blobsShifted([], spans, [index], "head", frames)?.markers ?? []);
 }
 
-/** The commands of round 14 R4. `null`: not one of them. */
+/** The commands of the timing of a sung line. `null`: not one of them. */
 export function reduceVoiceTime(state: FakeState, command: Command): Change[] | null {
   if (command.type === "setVoiceLead") {
     const track = state.song.tracks.find((t) => t.id === command.track);

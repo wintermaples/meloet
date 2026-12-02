@@ -1,4 +1,4 @@
-// Round 14 M1: sends and buses. A return strip and a send row for each return of the song, the switch that takes a send before the fader,
+// Sends and buses. A return strip and a send row for each return of the song, the switch that takes a send before the fader,
 // 「出し先」 of tracks and folders (a way that would bring the sound back cannot be chosen), the meters of the returns after B, the words
 // of the steps, and the fake's copy of Rust's rules.
 import { flushSync, mount, unmount, type Component } from "svelte";

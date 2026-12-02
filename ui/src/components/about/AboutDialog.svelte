@@ -27,7 +27,7 @@
   const searching = $derived(about.query.trim() !== "");
   /** Location of the sound pack (spec 3, the place to fetch the sound pack later: shown inside the 「音の素材」 heading). */
   const soundsPlace = $derived(current.state?.sounds.place ?? null);
-  /** A newer version that 「新しい版をたしかめる」 found (round 12, D1). */
+  /** A newer version that 「新しい版をたしかめる」 found. */
   const newVersion = $derived(current.state?.updates.newVersion ?? null);
   const sounds = $derived(soundsMatching(list.sounds, about.query));
   const fonts = $derived(fontsMatching(list.fonts, about.query));

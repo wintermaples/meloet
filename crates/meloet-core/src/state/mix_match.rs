@@ -1,4 +1,4 @@
-//! Round 14 M10, the whole-mix level match as the rules run it (docs/architecture.md 27-18):
+//! The whole-mix level match as the rules run it (docs/architecture.md 27-18):
 //! the measurement the mix heard waits for (`Play::mix_measure_wanted`) is two jobs of the
 //! export, one after the other, that render the stretch with the song's own mix and then with
 //! the mix heard, and measure their integrated loudness (no file is kept, nothing sounds). One

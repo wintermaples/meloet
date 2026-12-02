@@ -1,4 +1,4 @@
-// Round 13 V3: 「声の音 ▾」 and 「強さ」 of a vocal track's strip, the fake's copy of Rust's chain, the history rows and the wording.
+// 「声の音 ▾」 and 「強さ」 of a vocal track's strip, the fake's copy of Rust's chain, the history rows and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, HistoryRow, VoicePresetId } from "../src/bridge";

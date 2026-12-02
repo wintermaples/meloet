@@ -1,6 +1,6 @@
-//! The master's sound from low to high (E7): 24 bands on a log scale from 40 Hz to 16 kHz, each
-//! −72..0 dB as 0..255, for the bars left of 「マスター」 in the top band. Round 14 M5 reads the
-//! sound behind the drawn EQ the same way, in more bands over a wider range with longer FFTs
+//! The master's sound from low to high: 24 bands on a log scale from 40 Hz to 16 kHz, each
+//! −72..0 dB as 0..255, for the bars left of 「マスター」 in the top band. The sound behind the
+//! drawn EQ is read the same way, in more bands over a wider range with longer FFTs
 //! ([`Spectrum::with`]).
 //!
 //! 2048-point FFTs of the frames with a Hann window, one every 1024 frames. A band's level is

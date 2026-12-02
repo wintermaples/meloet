@@ -1,5 +1,5 @@
-//! Round 14 M10, the loudness of two whole mixes matched (spec 3 M10; docs/architecture.md
-//! 27-18; user:2026-12-01). The two cannot be measured at the same place of the song at once,
+//! The loudness of two whole mixes matched (spec 3 M10; docs/architecture.md
+//! 27-18; user). The two cannot be measured at the same place of the song at once,
 //! so the song is rendered over one stretch twice, with its own mix and with the mix heard,
 //! by the export's thread (faster than it plays, with no sound), and the integrated loudness
 //! of each (BS.1770, gated) is measured at the master (`crate::state::mix_match` runs the
@@ -82,7 +82,6 @@ impl Play {
     fn heard_level(&self) -> Option<&MixLevel> {
         match self.listening()? {
             Listening::Mix(listen) => Some(&listen.level),
-            // round 14 AI3
             Listening::Proposal(heard) => Some(&heard.level),
             _ => None,
         }

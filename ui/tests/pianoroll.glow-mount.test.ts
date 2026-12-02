@@ -1,4 +1,4 @@
-// 「鳴っている音を光らせる」 in the note area (round 12 E1): while playing, the sounding notes of the shown clip are painted in the track's
+// 「鳴っている音を光らせる」 in the note area: while playing, the sounding notes of the shown clip are painted in the track's
 // color on the small pianoRollLive canvas (the `.glow-box` slot), whose box is as tall as the note area and starts at the lit notes. The
 // slot is asked to draw again only when the set changes, never every frame, and the box stays put while the lit notes stay inside it.
 // Off with the setting, on a muted track, and when stopped.

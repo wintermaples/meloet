@@ -247,7 +247,7 @@ describe("ruler drag → command (the owner's decision: the loop is a ruler drag
     });
   });
 
-  it("locate on a press snaps to the lines shown on the ruler (B-61): the nearer bar start, beats when zoomed in", () => {
+  it("locate on a press snaps to the lines shown on the ruler: the nearer bar start, beats when zoomed in", () => {
     const d = G.startRulerDrag(v, 256, BAR, null, 8);
     // 300 px is 300 / 64 bars. With bar steps, the nearer of the start of bar 5 (4 * BAR) and the start of bar 6 (5 * BAR).
     expect(G.rulerCommand(d, v, 300, 300, BAR, 4, BAR)).toEqual({ type: "locate", tick: 5 * BAR });
@@ -265,7 +265,7 @@ describe("ruler drag → command (the owner's decision: the loop is a ruler drag
     expect(G.rulerStep(192, 3 * TPQ, TPQ / 2, 1, 32)).toBe(TPQ / 2);
   });
 
-  it("beat lines are drawn under the same condition as the ruler snapping to beats (B-61)", () => {
+  it("beat lines are drawn under the same condition as the ruler snapping to beats", () => {
     for (const [barPx, perBar, perBeat] of [[127, BAR, TPQ], [128, BAR, TPQ], [64, BAR, TPQ], [191, 3 * TPQ, TPQ / 2], [192, 3 * TPQ, TPQ / 2]]) {
       expect(G.beatsShown(barPx, perBar, perBeat, 32)).toBe(G.rulerStep(barPx, perBar, perBeat, 1, 32) === perBeat);
     }

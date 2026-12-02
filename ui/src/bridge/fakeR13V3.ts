@@ -1,4 +1,4 @@
-// Round 13 V3 for the fake: 「声の音 ▾」 and 「強さ」 of a vocal track, as Rust's `meloet_model::voice` puts the chain into the
+// For the fake: 「声の音 ▾」 and 「強さ」 of a vocal track, as Rust's `meloet_model::voice` puts the chain into the
 // inserts (the chain's effects from VOICE_PRESETS; the fake keeps no values of a track's inserts, so nothing is ever
 // 「変えてあります」 here unless a scene says so). The fake keeps which slots a preset put in `voiceSlots`, next to the
 // contract's fields.

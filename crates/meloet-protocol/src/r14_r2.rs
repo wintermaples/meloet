@@ -1,8 +1,8 @@
-//! 「ハモリを作る」 (round 14 R2; docs/architecture.md 27-20).
+//! 「ハモリを作る」 (docs/architecture.md 27-20).
 //!
-//! From the vocal clip the piano roll shows (round 13 V5), a second voice on a new vocal
+//! From the vocal clip the piano roll shows, a second voice on a new vocal
 //! track right below: the same audio at the same moments, each blob of the voice moved to the
-//! note of the chord (round 14 E7) or of the scale a third away, or the whole clip moved by
+//! note of the chord or of the scale a third away, or the whole clip moved by
 //! an octave. The rules are `meloet_model::audio::harmony`.
 
 use serde::{Deserialize, Serialize};

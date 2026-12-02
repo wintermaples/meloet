@@ -1,4 +1,4 @@
-<!-- 「録音の範囲」 on the arrange ruler (spec 3, V4): a red bar under the loop bar, shown while 「パンチ」 is on.
+<!-- 「録音の範囲」 on the arrange ruler (spec 3): a red bar under the loop bar, shown while 「パンチ」 is on.
      In the ruler's lower half, Alt + drag draws a range and a drag of an edge changes it, both to the lines the ruler snaps to
      (Shift: no snapping). Only the screen moves while dragging, with a gray.7 border at the old place; one intent on release; Esc cancels.
      It lives inside the ruler and takes its presses before the ruler does (the loop drag and the play line never see them). -->

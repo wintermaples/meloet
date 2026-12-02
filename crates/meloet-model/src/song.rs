@@ -40,7 +40,6 @@ pub struct Note {
     pub length: u64,
     pub key: u8,
     pub velocity: u8,
-    // round 14 N7
     /// Who made it (`crate::made`). A note made from another keeps its mark; one that comes
     /// from no other note starts as [`Made::New`].
     pub made: Made,
@@ -249,10 +248,10 @@ pub struct Clip {
     pub takes: ClipTakes,
     /// The take shown and played.
     pub active: usize,
-    /// 「いいとこ取り」 of a vocal clip (round 12, A8), in the order of `from`: which take
+    /// 「いいとこ取り」 of a vocal clip, in the order of `from`: which take
     /// sounds where. Empty: `active` sounds all along (always for a keys clip).
     pub comp: Vec<CompPiece>,
-    /// The volume line inside a vocal clip (round 14, R5); none for a keys clip.
+    /// The volume line inside a vocal clip; none for a keys clip.
     pub level: ClipLevel,
 }
 
@@ -339,7 +338,7 @@ pub struct Track {
     /// The fader, the pan and the inserts.
     pub channel: Channel,
     pub sends: Sends,
-    /// The sends taken before the fader and pan (round 14 M1).
+    /// The sends taken before the fader and pan.
     pub sends_pre: SendsPre,
     /// Where the sound goes after the fader when the person chose it; `None`: the bus of the
     /// folder the track is in, else the master ([`mixer::track_output`]).
@@ -350,11 +349,11 @@ pub struct Track {
     pub clips: Vec<Arc<Clip>>,
     /// The automation lanes, in the order they were added; one for a target at most.
     pub automation: Vec<Arc<Lane>>,
-    /// 「アルペジオ」 (round 12, E2).
+    /// 「アルペジオ」.
     pub arp: Arp,
-    /// The knobs of a built-in sound (round 12, E3). Another sound starts them again.
+    /// The knobs of a built-in sound. Another sound starts them again.
     pub knobs: SoundKnobs,
-    /// 「声の音」 of a vocal track (round 13, V3); `None` is 「なし」, and always so on a keys
+    /// 「声の音」 of a vocal track; `None` is 「なし」, and always so on a keys
     /// track.
     pub voice: Option<VoiceChoice>,
 }
@@ -368,7 +367,6 @@ pub struct Marker {
     pub id: MarkerId,
     pub tick: u64,
     pub name: String,
-    // round 14 K1
     /// The color of its box in the section lane; `None`: no color of its own.
     pub color: Option<crate::TrackColor>,
 }
@@ -384,7 +382,7 @@ pub struct Doc {
     pub markers: Arc<Vec<Marker>>,
     /// In the order they were made.
     pub mute_sets: Arc<Vec<MuteSet>>,
-    /// Round 13 V1: the lyric lines, in the order of tick, one at a tick at most.
+    /// The lyric lines, in the order of tick, one at a tick at most.
     pub lyrics: Arc<Vec<Lyric>>,
     /// The loop's range; whether the loop is on is in the `Session`.
     pub loop_range: Option<TickRange>,
@@ -392,31 +390,24 @@ pub struct Doc {
     /// The returns: A and B always, C to H once added.
     pub returns: Returns,
     pub master: Arc<Channel>,
-    /// The master's automation lanes (round 12, M5): of its volume only.
+    /// The master's automation lanes: of its volume only.
     pub master_lanes: Vec<Arc<Lane>>,
     /// The audio table: every audio file a take of the song plays, in the order of id.
     pub audio: Arc<Vec<Arc<AudioSource>>>,
     /// The next clip, take, marker, insert or audio id to give out.
     pub next_id: u32,
-    // round 13 P5
     /// The keyboard knobs, in the order they were tied (`ties`).
     pub knob_ties: Arc<Vec<KnobTie>>,
-    // round 13 P1
     /// The folders, in the order of their rows (that of their first tracks).
     pub folders: Vec<Arc<Folder>>,
-    // round 14 E7
     /// The 「コード」 lane: chords, key changes and the tracks that follow the chords.
     pub chords: Arc<ChordLane>,
-    // round 14 M7
     /// The tracks marked frozen (`crate::freeze`).
     pub frozen: Arc<BTreeSet<TrackId>>,
-    // round 14 M10
     /// The mixes kept under a name, in the order they were made (`crate::mix_snapshots`).
     pub mix_snapshots: Arc<Vec<MixSnapshot>>,
-    // round 14 E1
     /// The grooves kept in the song and the track marked 「ノリの親」 (`crate::groove`).
     pub grooves: Arc<GrooveBook>,
-    // round 14 N7
     /// What the AI link made or changed, besides the notes, which carry their own marks
     /// (`crate::made`).
     pub made: Arc<MadeBook>,
@@ -476,7 +467,7 @@ impl Doc {
         self.tracks.iter().find(|t| t.id == id)
     }
 
-    /// 「フリーズ」 is on for the track (round 14 M7).
+    /// 「フリーズ」 is on for the track.
     pub fn is_frozen(&self, id: TrackId) -> bool {
         self.frozen.contains(&id) && self.track(id).is_some()
     }
@@ -508,7 +499,7 @@ pub struct Session {
     /// The selected track. When it is a keys track, where the keys sound and where their
     /// recording goes ([`Song::keys_target`]). `None` only in a song with no tracks.
     pub play_target: Option<TrackId>,
-    /// The keys track that was selected last before a vocal track was (B-94-1). Not saved.
+    /// The keys track that was selected last before a vocal track was. Not saved.
     pub last_keys: Option<TrackId>,
     /// The vocal tracks whose ● is on (spec 3, 24-C): R records to all of them, and to
     /// the keys target. Not saved.
@@ -518,7 +509,7 @@ pub struct Session {
     pub monitored: BTreeSet<TrackId>,
     /// The range is in the `Doc`: changing it is a step.
     pub loop_on: bool,
-    /// 「パンチ」 (spec 3, V4): a recording keeps only what is played or sung inside
+    /// 「パンチ」 (spec 3): a recording keeps only what is played or sung inside
     /// `punch_range`. Saved with the song; changing it is no step.
     pub punch_on: bool,
     /// 「録音の範囲」. Kept while 「パンチ」 is off.
@@ -530,21 +521,17 @@ pub struct Session {
     pub folded_lanes: Vec<(TrackId, AutoTarget)>,
     /// The master's lane is folded. Saved with the song.
     pub master_lane_folded: bool,
-    /// 「効果 ▾」 of the vocal tracks that have one on (round 13 V2). Saved with the song. A
+    /// 「効果 ▾」 of the vocal tracks that have one on. Saved with the song. A
     /// track deleted keeps its entry, so that undo brings the track back with it.
     pub monitor_fx: BTreeMap<TrackId, MonitorFx>,
-    // round 13 P3
     /// 「参考曲」: where its file is on the PC (never copied into the song's folder). Saved
     /// with the song; changing it is no step.
     pub reference: Option<std::path::PathBuf>,
-    // round 13 P1
     /// The folders folded (▸): their tracks are not shown. Saved with the song; an id of a
     /// folder the song does not have does nothing.
     pub folded_folders: BTreeSet<FolderId>,
-    // round 14 R1
     /// The keys tracks that record together, and the keyboard each one takes.
     pub keys_in: crate::keys_in::KeysIn,
-    // round 14 M7
     /// The baked sounds of tracks, one for a track at most (`crate::freeze`). Saved with the
     /// song; no step.
     pub baked: Vec<crate::freeze::Baked>,
@@ -558,7 +545,7 @@ pub struct Song {
 
 impl Song {
     /// The keys track the keys sound on and R records the keys to: the selected track, or
-    /// while a vocal track is selected the keys track selected last (B-94-1). `None` when
+    /// while a vocal track is selected the keys track selected last. `None` when
     /// that leaves none.
     pub fn keys_target(&self) -> Option<TrackId> {
         let keys = |id: TrackId| {

@@ -931,7 +931,7 @@ impl Play {
                 let current = plug.is_some_and(|plug| plug.puts == puts);
                 if current {
                     self.visit_goes_on_from(ticket, &state);
-                    // Round 14 N7: the state after a set of the AI link is its step.
+                    // The state after a set of the AI link is its step.
                     let change = PluginChange::Param(param);
                     match ai {
                         Some(_) => self.by_ai(|p| p.plugin_changed(ticket, state, change, effects)),

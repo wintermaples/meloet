@@ -52,7 +52,7 @@ export function soundViewName(sound: SoundView): string {
 
 /**
  * The instrument name of a shelf row. Things not in the shelf show the key. `samplers`: the song's own sounds (`ShelfView.samplers`);
- * `outs`: the ports of the PC's MIDI (`AudioView.midiOuts`, round 14 X2).
+ * `outs`: the ports of the PC's MIDI (`AudioView.midiOuts`).
  */
 export function soundRefName(sound: SoundRef, library: LibraryView, samplers: readonly SamplerView[] = [], outs: readonly OutPortView[] = []): string {
   if (sound.kind === "builtin") return t(`instrument.${sound.instrument}`);

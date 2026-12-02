@@ -32,7 +32,7 @@ export const tauriMeasureReport = (name: string, json: string) => invoke<void>("
 /** Development only: the screen's input script (MELOET_UI_SCRIPT), or null. */
 export const tauriUiScript = () => invoke<string | null>("ui_script");
 
-/** The window around the page (B-106): the shell's commands behind the buttons and the title of the menu bar's row. */
+/** The window around the page: the shell's commands behind the buttons and the title of the menu bar's row. */
 export const tauriWindowFrame = {
   minimize: () => invoke<void>("window_minimize"),
   toggleMaximize: () => invoke<void>("window_toggle_maximize"),

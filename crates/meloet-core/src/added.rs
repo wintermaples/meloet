@@ -100,7 +100,7 @@ pub(crate) fn sound_view(
     }
 }
 
-/// An outside device as the screen has it (round 14, X2): the port's name while it is there.
+/// An outside device as the screen has it: the port's name while it is there.
 pub(crate) fn outside_view(
     o: &meloet_model::OutsideRef,
     ports: &[meloet_midi::OutPort],
@@ -115,7 +115,7 @@ pub(crate) fn outside_view(
     }
 }
 
-/// A sound of the song's audio as the screen has it (round 14, E4).
+/// A sound of the song's audio as the screen has it.
 pub(crate) fn sampler_view(s: &meloet_model::SamplerRef) -> SamplerView {
     use meloet_model::{SamplerForm, SliceBy};
     SamplerView {

@@ -115,7 +115,7 @@
     if (e.button === 0 && timeline.selected?.kind === "marker") send({ type: "selectTimeline", target: null });
   }
 
-  // An empty place of the row (spec 3 Y18, round 10): a marker there, named as K names it. Rust snaps it to the beat.
+  // An empty place of the row (spec 3 Y18): a marker there, named as K names it. Rust snaps it to the beat.
   const tickAt = (e: MouseEvent) => Math.max(0, Math.round(xToTick(view, xOf(e))));
   function addAt(tick: number): void {
     pickTimeline();
@@ -137,7 +137,7 @@
     if (drag) return;
     pickTimeline();
     if (selectedId !== m.id) send({ type: "selectTimeline", target: { kind: "marker", id: m.id } });
-    // The rows of a whole section (round 12 A2): only when both ends of the section are heads of bars.
+    // The rows of a whole section: only when both ends of the section are heads of bars.
     const section = !busy && m.section === "usable";
     const hint = busy || m.section === "usable" ? undefined : t(m.section === "empty" ? "timeline.sectionEmpty" : "timeline.sectionNotOnBars");
     openContextMenu(e.clientX, e.clientY, [
@@ -186,7 +186,7 @@
     if (timeline.renaming === id) send({ type: "closeMarkerName" });
   }
 
-  // ---- The box of 「この前に空きを入れる…」 (round 12 A2): digits at the marker, the look of the repeat box ----
+  // ---- The box of 「この前に空きを入れる…」: digits at the marker, the look of the repeat box ----
 
   let spaceW = $state(0);
   const spacing = $derived.by(() => {

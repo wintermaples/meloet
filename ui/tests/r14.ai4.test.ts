@@ -1,4 +1,4 @@
-// Round 14 AI4: 「AI に見せる…」. The rows of 「編集」, of the right-click menus and of the command palette, usable only while the AI
+// 「AI に見せる…」. The rows of 「編集」, of the right-click menus and of the command palette, usable only while the AI
 // link is on; the note box (Enter sends `pointForAi`, Esc sends nothing); the fake by Rust's rules (state/ai_point.rs).
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-// The fake's side of round 13 V1, the lyrics lane: the lines as Rust keeps them (each change one step with its history row, refused while
+// The fake's side of the lyrics lane: the lines as Rust keeps them (each change one step with its history row, refused while
 // counting in or recording), the two settings of 「表示」, and what the layout says of the lane and the strip. The fake has no undo.
 
 import type { FakeState } from "./fake";

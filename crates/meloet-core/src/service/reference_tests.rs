@@ -1,4 +1,4 @@
-//! Round 13 P3 on the playing side, all of it but the device: a file made ready by
+//! On the playing side, all of it but the device: a file made ready by
 //! `crate::reference::prepare`, the store that opens it, the read-ahead thread that fills
 //! its ring, and the engine that plays it in place of the song. The test stands in for the
 //! stream and calls the engine's blocks.

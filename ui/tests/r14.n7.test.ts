@@ -1,4 +1,4 @@
-// Round 14 N7: 「AI の手伝いの記録」. The lines of the box, its row in 「ファイル」, Esc, the marks of the piano roll, the note's
+// 「AI の手伝いの記録」. The lines of the box, its row in 「ファイル」, Esc, the marks of the piano roll, the note's
 // switch in the export dialog, and the byte of the take binary. Who made what is Rust's (crates/meloet-model/src/made.rs).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-// SFZ files (round 14 X6): the wording of the status line and of the shelf rows. Pure functions that do not know the DOM.
+// SFZ files: the wording of the status line and of the shelf rows. Pure functions that do not know the DOM.
 
 import type { SfzProblem, SfzView, StatusMessage } from "../bridge";
 import { LIST_COMMA, STATUS_JOIN, t, type TextKey } from "../text";

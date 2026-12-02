@@ -1,4 +1,4 @@
-// 「ほかのトラックも見る ▾」 in the piano roll tool row (round 12 P2): pressing turns it on (screen-only state, kept in view.svelte.ts),
+// 「ほかのトラックも見る ▾」 in the piano roll tool row: pressing turns it on (screen-only state, kept in view.svelte.ts),
 // the ▾ lists the key tracks that are not drums other than the one shown, all on at first; a row takes a track off or puts it back and the
 // list stays open. On a drum track both are 「使えない」. With no other track to show, the ▾ is 「使えない」.
 // The note area (Roll) fetches the shown takes of the clips in a window three widths wide and draws their notes in gray.6.

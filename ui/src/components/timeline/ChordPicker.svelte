@@ -1,4 +1,4 @@
-<!-- The box that writes or changes a chord of the 「コード」 lane (spec 3 E7, round 14): under the lane where it was opened. A field for a
+<!-- The box that writes or changes a chord of the 「コード」 lane (spec 3 E7): under the lane where it was opened. A field for a
      typed name (Enter keeps it), the chords of the key at that place (調の和音) and the kinds on the root. Pressing a chord sounds it on the
      selected track while it is held (only to hear it: no step); letting go over it writes it (one intent). Esc or a press outside closes
      it. The look of the lyrics paste box. -->

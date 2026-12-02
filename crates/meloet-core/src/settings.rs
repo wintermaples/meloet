@@ -26,23 +26,23 @@ pub struct Settings {
     pub scale: u16,
     /// 「表示 ▸ テーマ ▸」 (`Command::SetTheme`).
     pub theme: Theme,
-    /// 「表示 ▸ 鳴っている音を光らせる」 (round 12, E1; `Command::SetNoteGlow`).
+    /// 「表示 ▸ 鳴っている音を光らせる」 (`Command::SetNoteGlow`).
     pub note_glow: bool,
-    /// 「作者」 of 「曲の情報」 of the export (round 12, F2).
+    /// 「作者」 of 「曲の情報」 of the export.
     pub export_artist: String,
-    /// 「表示 ▸ 音の動きを見せる」 (round 12, E7; `Command::SetSpectrum`).
+    /// 「表示 ▸ 音の動きを見せる」 (`Command::SetSpectrum`).
     pub spectrum: bool,
-    /// Round 13 V1: 「表示 ▸ 歌詞の帯」 and 「表示 ▸ 再生中に歌詞を大きく出す」.
+    /// 「表示 ▸ 歌詞の帯」 and 「表示 ▸ 再生中に歌詞を大きく出す」.
     pub lyrics: LyricsSettings,
-    /// 「ことば / Language」 (round 12, D4; `Command::SetLanguage`). `None`: not chosen yet, the
+    /// 「ことば / Language」 (`Command::SetLanguage`). `None`: not chosen yet, the
     /// PC's language decides.
     pub language: Option<Language>,
     pub metronome: bool,
-    /// 「メトロノーム ▾」 (round 12, R3; `Command::SetClick`).
+    /// 「メトロノーム ▾」 (`Command::SetClick`).
     pub click: ClickSettings,
     /// 0, 1 or 2.
     pub count_in_bars: u8,
-    /// "ベロシティ固定" (B-66): every key played sounds and is recorded at `fixed_velocity`.
+    /// "ベロシティ固定": every key played sounds and is recorded at `fixed_velocity`.
     pub velocity_fixed: bool,
     /// 1..=127, kept while off.
     pub fixed_velocity: u8,
@@ -50,7 +50,7 @@ pub struct Settings {
     pub overdub: bool,
     /// 「AI とつなぐ」 of the advanced settings (`Command::SetAiLink`).
     pub ai_link: bool,
-    /// 「新しい版をたしかめる」 (round 12, D1; `Command::SetCheckUpdates`).
+    /// 「新しい版をたしかめる」 (`Command::SetCheckUpdates`).
     pub check_updates: bool,
     /// The starred instruments of the shelf.
     pub favorites: Vec<BuiltinInstrument>,
@@ -61,21 +61,21 @@ pub struct Settings {
     /// 「取りにいく」 was answered for the sound pack and its fetch is not over: the next start
     /// goes on with it. 「あとで」 and 「やめる」 take it back, so the next start asks again.
     pub pack_fetch: bool,
-    /// 「チューナー」 of the input meter (round 13, V9; `Command::SetTuner`).
+    /// 「チューナー」 of the input meter (`Command::SetTuner`).
     pub tuner: bool,
-    /// The sizes chosen by dragging borders (user:2026-11-29; `Command::SetBandSizes`).
+    /// The sizes chosen by dragging borders (user; `Command::SetBandSizes`).
     pub panes: crate::layout::PaneSizes,
-    /// 「表示 ▸ コードの帯」 (round 14, E7; `Command::SetChordsLane`).
+    /// 「表示 ▸ コードの帯」 (`Command::SetChordsLane`).
     pub chords_lane: bool,
-    /// The keys set in 「キーの一覧」 (round 14, F2; `Command::SetShortcut`).
+    /// The keys set in 「キーの一覧」 (`Command::SetShortcut`).
     pub shortcuts: crate::shortcuts::Shortcuts,
-    /// The materials of the shelf (round 14, X3).
+    /// The materials of the shelf.
     pub materials: MaterialSettings,
-    /// 「スペクトル」 of the drawn EQ (round 14, M5; `Command::SetEqSpectrum`).
+    /// 「スペクトル」 of the drawn EQ (`Command::SetEqSpectrum`).
     pub eq_spectrum: bool,
-    /// Where the MIDI clock goes (round 14, X2; `Command::SetMidiClock`).
+    /// Where the MIDI clock goes (`Command::SetMidiClock`).
     pub midi_clock: Option<MidiClockSetting>,
-    /// The threads that render the tracks (B-105; only in the file, not on the screen).
+    /// The threads that render the tracks (only in the file, not on the screen).
     pub render_threads: crate::render_threads::RenderThreads,
 }
 
@@ -88,7 +88,7 @@ pub struct MidiClockSetting {
 }
 
 /// The folders of the shelf's materials, in the order they were added, and the starred
-/// files, each by its place on this PC (round 14, X3). Both go into the settings file, as
+/// files, each by its place on this PC. Both go into the settings file, as
 /// the places to look for plugins in do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MaterialSettings {
@@ -96,7 +96,7 @@ pub struct MaterialSettings {
     pub stars: Vec<PathBuf>,
 }
 
-/// The metronome's settings (round 12, R3). They belong to the PC, not to a song.
+/// The metronome's settings. They belong to the PC, not to a song.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClickSettings {
     /// `CLICK_VOLUME_MIN_DB..=CLICK_VOLUME_MAX_DB`; 0 is the click as it always was.
@@ -209,7 +209,6 @@ impl Default for ShelfSettings {
 
 pub const DEFAULT_COUNT_IN_BARS: u8 = 1;
 
-/// Round 13 V1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LyricsSettings {
     /// 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane even in a song with no lines.
@@ -364,7 +363,6 @@ struct OnDisk {
     /// Missing: on. Written only when off.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     eq_spectrum: bool,
-    // round 14 X6
     /// The starred SFZ files, by their file names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     favorite_sfz: Vec<String>,
@@ -1053,7 +1051,7 @@ mod tests {
         }
     }
 
-    /// Round 12 E7 and D4: missing, the spectrum is on and no language is chosen; a language
+    /// Missing, the spectrum is on and no language is chosen; a language
     /// this meloet does not know is not chosen either.
     #[test]
     fn the_spectrum_and_the_language_read_back() {
@@ -1087,7 +1085,7 @@ mod tests {
         }
     }
 
-    /// Round 13 V1: missing, the lane is off and the big lyrics on.
+    /// Missing, the lane is off and the big lyrics on.
     #[test]
     fn the_lyrics_settings_read_back() {
         let dir = temp_dir("lyrics");
@@ -1108,7 +1106,7 @@ mod tests {
         }
     }
 
-    /// B-105: missing is auto and auto is not written; `"off"` and numbers read back.
+    /// Missing is auto and auto is not written; `"off"` and numbers read back.
     #[test]
     fn the_render_threads_read_back() {
         use crate::render_threads::RenderThreads;
@@ -1153,7 +1151,7 @@ mod tests {
         }
     }
 
-    /// Round 14 E7: missing, the lane is off.
+    /// Missing, the lane is off.
     #[test]
     fn the_chords_lane_setting_reads_back() {
         let dir = temp_dir("chords");
@@ -1271,7 +1269,7 @@ mod tests {
         assert_eq!(load(&dir).sound.measured_for("o", "i", 48_000), Some(-3000));
     }
 
-    /// The lead (2026-11-25): a field of another type takes its default, the others stay,
+    /// A field of another type takes its default, the others stay,
     /// and the next save keeps them.
     #[test]
     fn a_field_that_does_not_read_takes_its_default_alone() {

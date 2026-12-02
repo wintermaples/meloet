@@ -1,4 +1,4 @@
-// The fake's 「ノーマライズ」 and 「逆にする」 (round 12, A9): one step each, as Rust makes it once its audio thread has
+// The fake's 「ノーマライズ」 and 「逆にする」: one step each, as Rust makes it once its audio thread has
 // read or written the files. The fake answers at once, from the peaks of its made-up files, over the frames of the
 // shown take.
 
@@ -45,7 +45,7 @@ export function reduceA9(state: FakeState, command: Command, files: Map<number, 
     for (const clip of track.clips) {
       const audio = clip.audio;
       const file = audio ? files.get(audio.audio) : undefined;
-      // A clip with 「いいとこ取り」 plays parts of several takes: passed by (round 12, A8).
+      // A clip with 「いいとこ取り」 plays parts of several takes: passed by.
       if (!audio || !file || audio.state === "missing" || !command.clips.includes(clip.id) || clip.comp.length > 0) continue;
       const [from, to] = [audio.firstFrame, Math.min(audio.firstFrame + audio.frames, file.frames)];
       if (command.type === "normalizeClips") {

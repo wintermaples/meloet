@@ -448,7 +448,7 @@ fn a_track_that_is_not_there_or_no_id_left() {
     assert_eq!(duplicate_track(&full, T1), Err(EditError::OutOfIds));
 }
 
-/// Round 12 (E2, E3, A8, M7): what a track holds of waves 3 and 4 names no id, and the copy
+/// The arpeggio, the knobs, a comp and a tune name no id, and the copy
 /// has it as it is.
 #[test]
 fn the_arpeggio_the_knobs_a_comp_and_a_tune_are_copied() {

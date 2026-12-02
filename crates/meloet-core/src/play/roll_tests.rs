@@ -1102,7 +1102,7 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys() {
             highlight: true,
         },
     );
-    // The audition sounds every key (B-62); writing is what the lock keeps on its keys.
+    // The audition sounds every key; writing is what the lock keeps on its keys.
     assert!(
         cmd(
             m,
@@ -1963,7 +1963,7 @@ fn clip_range(p: &Play) -> (u64, u64) {
     (c.start, c.end)
 }
 
-/// B-82: written, moved or resized out of the clip, the clip grows by bars as the same step.
+/// Written, moved or resized out of the clip, the clip grows by bars as the same step.
 #[test]
 fn notes_out_of_the_clip_grow_it_in_one_step() {
     let mut p = two_notes();

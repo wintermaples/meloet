@@ -1,4 +1,4 @@
-// Text cut with "…" anywhere on the page shows its whole text in the term tip box (owner 2026-11-23).
+// Text cut with "…" anywhere on the page shows its whole text in the term tip box (the owner).
 // jsdom has no layout, so the tests set scrollWidth / clientWidth and the text-overflow by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { selectedKeysFull, selectedKeysText } from "../src/components/pianoroll/drums";

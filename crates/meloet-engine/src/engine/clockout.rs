@@ -1,4 +1,4 @@
-//! The MIDI clock to outside devices (round 14 X2): 24 clocks a quarter note while the song
+//! The MIDI clock to outside devices: 24 clocks a quarter note while the song
 //! plays or records (not while counting in), with the song position and Continue (Start from
 //! the head) when it starts or jumps, and Stop when it stops. Worked out for every stretch
 //! from the tempo map, so a clock lands on its frame without cutting the stretches.

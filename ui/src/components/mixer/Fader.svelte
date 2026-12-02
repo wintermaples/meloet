@@ -11,7 +11,7 @@
 
   /** Strip owns the drag (so the fader value text below can also show the value while moving). */
   /** auto: automation is moving it (accent handle border; spec 2 "Handle moved by automation"). */
-  /** strip: whose fader it is, for 「鍵盤のつまみで動かす」 of the right-click (round 13 P5). */
+  /** strip: whose fader it is, for 「鍵盤のつまみで動かす」 of the right-click. */
   let { control: c, auto = false, strip }: { control: MixControl<number | null>; auto?: boolean; strip: StripRef } = $props();
 
   const top = (frac: number) => `${(1 - frac) * 100}%`;

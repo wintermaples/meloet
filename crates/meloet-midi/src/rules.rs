@@ -49,7 +49,7 @@ pub(crate) fn keyboard_ports(
 const SYSTEM_CLIENT: i32 = 0;
 const THROUGH_CLIENT: i32 = 14;
 
-/// Whether meloet may send to a port (round 14 X2): anyone may write to it, and its client is
+/// Whether meloet may send to a port: anyone may write to it, and its client is
 /// not the system, not the kernel's "Midi Through" loop and not one of meloet's own. A virtual
 /// test client counts by the same options as a virtual keyboard.
 pub(crate) fn out_port_wanted(

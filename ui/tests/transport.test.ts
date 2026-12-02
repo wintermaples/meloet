@@ -312,7 +312,7 @@ describe("when there is not enough width (spec 1 (1), spec 2 (Song ▾, Metronom
       // The group of buttons is wider by 「さっきのを残す」 while that is in it, as in a real page.
       if (this.classList.contains("buttons") && this.querySelector('[data-test="transport-keep-played"]'))
         return part(undefined) + part("keepPlayed") + metrics.px("space.1");
-      // The master's box is wider by the bars of its sound (E7) while they are in it.
+      // The master's box is wider by the bars of its sound while they are in it.
       if (this.classList.contains("master") && this.querySelector('[data-test="transport-spectrum"]'))
         return part(undefined) + part("spectrum") + metrics.px("space.1");
       return part(this.dataset.part);
@@ -378,7 +378,7 @@ describe("when there is not enough width (spec 1 (1), spec 2 (Song ▾, Metronom
     expect(tipView.value?.term).toBe("dB");
   });
 
-  it("the metronome ▾ is always there, right of the metronome button. When the metronome is on, the ▾ is on too (R3)", () => {
+  it("the metronome ▾ is always there, right of the metronome button. When the metronome is on, the ▾ is on too", () => {
     widths(1920, () => 10);
     show(Transport, ready((s) => (s.transport.metronome = true)));
     expect(q('[data-test="transport-count-in"]')).not.toBeNull();
@@ -551,7 +551,7 @@ describe("typing tempo and time signature", () => {
     expect(input.classList.contains("broken")).toBe(false);
   });
 
-  it("a number outside the range is set to the nearest end, then clampValue (B-68). Decimals are rounded to 2 places", async () => {
+  it("a number outside the range is set to the nearest end, then clampValue. Decimals are rounded to 2 places", async () => {
     show(Transport, ready());
     for (const [typed, bpm, said] of [
       ["29.99", 30, "30.00"],
@@ -604,7 +604,7 @@ describe("typing tempo and time signature", () => {
     expect(app.sent.at(-1)).toEqual({ type: "setMeter", num: 6, den: 8 });
   });
 
-  it("time signature outside the range: top 1 to 12, bottom the nearest of 2, 4, 8, 16 (B-68)", async () => {
+  it("time signature outside the range: top 1 to 12, bottom the nearest of 2, 4, 8, 16", async () => {
     show(Transport, ready());
     for (const [typed, num, den, said] of [
       ["13/4", 12, 4, { field: "meterNum", value: "12" }],
@@ -627,7 +627,7 @@ describe("typing tempo and time signature", () => {
     }
   });
 
-  it("position 「1. 1. 0000」 is an input box too (B-61). 「5」「5.2」「5.2.0960」 send locate, ↑ ↓ are not used, Esc cancels", async () => {
+  it("position 「1. 1. 0000」 is an input box too. 「5」「5.2」「5.2.0960」 send locate, ↑ ↓ are not used, Esc cancels", async () => {
     show(Transport, ready());
     const openPos = async () => {
       q<HTMLButtonElement>(`button[data-test="transport-position"]`)!.click();
@@ -662,7 +662,7 @@ describe("typing tempo and time signature", () => {
     expect(app.sent.at(-1)).toEqual({ type: "rejectValue", field: "playPosition", kept: "1. 1. 0000", range: null });
   });
 
-  it("position outside the range: bar, beat and tick are each rounded, and only the biggest unit is mentioned (B-68)", async () => {
+  it("position outside the range: bar, beat and tick are each rounded, and only the biggest unit is mentioned", async () => {
     show(Transport, ready());
     for (const [typed, tick_, said] of [
       ["3.7", 2 * BAR + 3 * TPQ, { field: "beat", value: "3. 4. 0000", range: "1〜4" }],

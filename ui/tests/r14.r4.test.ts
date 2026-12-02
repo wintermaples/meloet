@@ -1,4 +1,4 @@
-// Round 14 R4, the timing of a sung line (docs/architecture.md 27-15): the screen's arithmetic against Rust's table, the
+// The timing of a sung line (docs/architecture.md 27-15): the screen's arithmetic against Rust's table, the
 // voice laid where the warp markers put it, a drag of blobs to the side, the fake, the panel, and the wording.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -451,9 +451,9 @@ describe("the wording", () => {
       expect(enTexts[k], k).toBeTruthy();
     }
     expect([texts["voice.snapHeads"], texts["voice.align"], texts["voice.headLate"]].map((e) => [e.text, e.source])).toEqual([
-      ["頭を拍に寄せる", "user:2026-11-29"],
-      ["主旋律にそろえる", "user:2026-11-29"],
-      ["{ms} ms おそい", "user:2026-11-29"],
+      ["頭を拍に寄せる", "user"],
+      ["主旋律にそろえる", "user"],
+      ["{ms} ms おそい", "user"],
     ]);
     for (const k of ["moveVoiceTime", "snapVoice", "alignVoice"] as const) {
       expect(stepNames[k].text.length).toBeGreaterThan(0);

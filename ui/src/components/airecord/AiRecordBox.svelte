@@ -1,4 +1,4 @@
-<!-- Round 14 N7: 「AI の手伝いの記録」 (no mock; the proposal card). Read only: a row for each track with the share the person made alone,
+<!-- 「AI の手伝いの記録」 (no mock; the proposal card). Read only: a row for each track with the share the person made alone,
      the lyrics, the mixer and the settings, and the note an export can write. The frame is the MIDI question's (spec 2 "Dialog").
      Esc and 「閉じる」 close it (keys/attach.ts, aiRecordBack). -->
 <script lang="ts">

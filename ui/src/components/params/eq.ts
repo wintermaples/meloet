@@ -1,4 +1,4 @@
-// Round 14 M5: the drawn view of the built-in EQ (docs/architecture.md 27-17). Pure functions that do not know the DOM.
+// The drawn view of the built-in EQ (docs/architecture.md 27-17). Pure functions that do not know the DOM.
 // The bands and their rows are `meloet_model::effects::eq4::band`; the line is `meloet_model::effects::eq_curve`, checked against
 // the table Rust writes (ui/tests/fixtures/eq-curve-table.json), so what is drawn is what is heard.
 

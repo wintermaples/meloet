@@ -2,7 +2,7 @@
 
 /**
  * The sounds that come with meloet (spec 3 「最初から入っている音色をふやす」（84）), in the
- * order of the shelf. `Sine` is what used to be the placeholder sound; `Organ` is the pipe
+ * order of the shelf. `Sine` is the plain sine wave; `Organ` is the pipe
  * organ, which songs from before 84 call 「オルガン」.
  */
 export type InstrumentKind = "grandPiano" | "electricPiano" | "organDrawbar" | "organPercussive" | "organRock" | "organ" | "organQuiet" | "organChurch" | "organReed" | "vibraphone" | "marimba" | "guitarNylon" | "guitarSteel" | "guitarElectric" | "guitarDistortion" | "fingerBass" | "pickBass" | "woodBass" | "synthBass" | "studioKit" | "electroKit" | "brushKit" | "strings" | "pizzicato" | "warmPad" | "trumpet" | "brassSection" | "altoSax" | "flute" | "synthLead" | "sine";

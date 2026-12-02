@@ -172,7 +172,7 @@ describe("input meter band (split left and right; spec 2, spec 3 (31-C), mocks F
     expect(q('[data-test="meter-mic-half"]')).toBeNull();
   });
 
-  it("the play target is where keys go (keysTarget; 「1 ピアノ」 even with the vocal chosen; B-94-1). 「—」 if none", () => {
+  it("the play target is where keys go (keysTarget; 「1 ピアノ」 even with the vocal chosen). 「—」 if none", () => {
     show(InputMeter, scene("vocalTrack"));
     expect(text(q('[data-test="meter-target"]'))).toBe("1 ピアノ");
     unmount(mounted!);
@@ -439,7 +439,7 @@ describe("fake answers (protocol 23 intents)", () => {
     );
     await transport.send({ type: "selectInstrument", track: before.song.tracks[0]!.id });
     expect(state.params.selected).toMatchObject({ kind: "sound", track: before.song.tracks[0]!.id });
-    // Round 12 E3: a sound that comes with meloet has its four knobs; only an SF2 preset has no parameters.
+    // A sound that comes with meloet has its four knobs; only an SF2 preset has no parameters.
     expect(state.params.selected).toMatchObject({ knobs: { usable: [true, true, true, true] } });
     expect(state.status.message?.id).not.toBe("noParams");
   });

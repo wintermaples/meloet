@@ -1,4 +1,4 @@
-//! Round 14 X2 on the audio side: an outside device's instrument is a ring the engine writes
+//! On the audio side: an outside device's instrument is a ring the engine writes
 //! and the MIDI output thread reads; the engine's clock ring goes to the same thread.
 
 use meloet_engine::{

@@ -232,7 +232,7 @@ describe("press: choose a clip, record arm", () => {
   });
 });
 
-describe("selected track (B-70)", () => {
+describe("selected track", () => {
   it("the playTarget head is selected (bg gray.4). Pressing and releasing a head sends selectTrack; not over M, S, ● or for the selected track", () => {
     show(three());
     const heads = qa("[data-test=track-head]");
@@ -245,7 +245,7 @@ describe("selected track (B-70)", () => {
   });
 });
 
-describe("select and move many clips (B-71)", () => {
+describe("select and move many clips", () => {
   it("all selected clips have the selected tab. The take switch tab is only for selectedClip", () => {
     show(three([3, 41], 41));
     expect(qa(".take-tag.selected").length).toBe(1);
@@ -345,7 +345,7 @@ describe("ruler (the owner's decision: the loop is a drag on the ruler)", () => 
     }
   });
 
-  it("a plain press sends locate. Snaps to the lines shown on the ruler (bars by default); with Shift it does not snap (B-61)", () => {
+  it("a plain press sends locate. Snaps to the lines shown on the ruler (bars by default); with Shift it does not snap", () => {
     show(takes());
     const ruler = q(".ruler.bars")!;
     pointer(ruler, "pointerdown", 300);
@@ -383,7 +383,7 @@ describe("ruler (the owner's decision: the loop is a drag on the ruler)", () => 
   });
 });
 
-describe("context menu (B-60)", () => {
+describe("context menu", () => {
   const ctx = (el: HTMLElement, x: number, y: number, more: MouseEventInit = {}) => {
     const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2, ...more });
     el.dispatchEvent(ev);
@@ -445,9 +445,9 @@ describe("context menu (B-60)", () => {
       { type: "stepTake", delta: -1 },
       { type: "deleteTake", clip: 3 },
       { type: "deleteOtherTakes", clip: 3 },
-      // 「ノリを取り出す」 (round 14 E1): of the right-clicked clip.
+      // 「ノリを取り出す」: of the right-clicked clip.
       { type: "extractGroove", clip: 3 },
-      // 「音のクリップにする」 (A7; clips of two tracks: disabled, and Rust does nothing with them).
+      // 「音のクリップにする」 (clips of two tracks: disabled, and Rust does nothing with them).
       { type: "bounceToAudio", clips: [3, 41] },
     ]);
   });
@@ -513,7 +513,6 @@ describe("context menu (B-60)", () => {
       ["menu.mute", "Shift M", true, false],
       ["menu.solo", "Shift S", true, false],
       ["menu.arm", undefined, true, true],
-      // Round 14 R1.
       ["menu.armAlso", undefined, true, false],
       ["menu.keysFrom", undefined, true, undefined],
       ["menu.bounceTrack", undefined, true, undefined],
@@ -524,12 +523,10 @@ describe("context menu (B-60)", () => {
       ["menu.moveTrackDown", undefined, true, undefined],
       ["menu.groupTracks", undefined, true, undefined],
       ["menu.followChords", undefined, true, false],
-      // Round 14 F3.
       ["menu.keepTemplate", undefined, true, undefined],
       ["menu.grooveParent", undefined, true, false],
-      // Round 14 M12.
       ["menu.showClash", undefined, true, false],
-      // Round 14 AI4: the AI link is off.
+      // The AI link is off.
       ["menu.pointForAi", undefined, false, undefined],
       ["menu.deleteTrack", undefined, true, undefined],
     ]);
@@ -560,7 +557,7 @@ describe("context menu (B-60)", () => {
   });
 });
 
-describe("mark of the band that keys go to (B-72)", () => {
+describe("mark of the band that keys go to", () => {
   it("across the whole head row and ruler (one, just below the band's box)", () => {
     show(takes());
     const mark = q("[data-test=arrange-focus-mark]")!;

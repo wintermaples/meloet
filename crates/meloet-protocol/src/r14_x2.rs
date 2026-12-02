@@ -1,4 +1,4 @@
-//! Round 14 X2: 「外の機械」, a keys track whose sound is an outside device. Its notes,
+//! 「外の機械」, a keys track whose sound is an outside device. Its notes,
 //! controllers and bend go to a port of the PC's MIDI (`SoundView::Outside`, chosen on the
 //! shelf as `SoundRef::Outside`), early by its 「早めに出す」 (`Command::SetOutside`, one step
 //! 「外の機械の設定を変える」). The MIDI clock goes to a port of the PC's choosing

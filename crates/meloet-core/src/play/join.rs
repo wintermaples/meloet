@@ -1,4 +1,4 @@
-//! 「クリップをつなげる」 of vocal clips (round 13, user:2026-11-29), as far as it touches the
+//! 「クリップをつなげる」 of vocal clips (the owner's decision), as far as it touches the
 //! song: which clips are joined, the song the export's engine renders their sound from, and
 //! the one step made of the file once it is in the work place (`state/bounce.rs` runs it).
 

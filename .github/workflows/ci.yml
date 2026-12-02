@@ -83,7 +83,7 @@ jobs:
       - name: scripts/check-all.sh
         run: scripts/check-all.sh
 
-  # The crates that already build for Windows (meloet-os and what needs no OS).
+  # Every crate but meloet-app builds for Windows.
   windows-check:
     runs-on: windows-latest
     timeout-minutes: 30

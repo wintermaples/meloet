@@ -57,7 +57,7 @@ pub(crate) fn with_xml(format: Format, state: &[u8], xml: &str) -> Result<Vec<u8
 /// The id of a patch parameter (`a_lfo0_rate`) in the plugin's list of parameters: JUCE
 /// makes the VST3 id from the parameter's own name (a 31-bit string hash); meloet's plugin
 /// host makes an LV2 one from the URI `…/surge-xt:<name>` (an FNV-1a hash with the top
-/// bit, `crates/meloet-plughost/src/formats/lv2.rs` `patch_id`; another id when two
+/// bit, `crates/meloet-plughost/src/linux/lv2.rs` `patch_id`; another id when two
 /// collide, which this does not follow).
 pub(crate) fn param_id(format: Format, name: &str) -> u32 {
     match format {

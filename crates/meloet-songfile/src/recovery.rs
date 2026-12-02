@@ -1,6 +1,6 @@
 //! The recovery file ("なおすためのファイル", spec 3): the song with its unsaved changes, written
 //! when the PC ends and a little after the song changes, so that the next start can bring it
-//! back. It wraps the song file's shape ([`crate::songfile`]) without changing it:
+//! back. It wraps the song file's shape ([`crate`]) without changing it:
 //!
 //! ```json
 //! {"format": "meloet-recovery", "version": 3, "writtenMs": 1794750060000, "cause": "pcEnding",
@@ -19,16 +19,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use meloet_model::Song;
 use meloet_os::fs::sync_dir;
-use meloet_protocol::RecoveryCause;
 use serde::{Deserialize, Serialize};
 
-use crate::songfile;
-
-pub const FORMAT: &str = "meloet-recovery";
+pub(crate) const FORMAT: &str = "meloet-recovery";
 /// The shape this meloet writes. 3: the song inside is a song file of version 7.
-pub const VERSION: u32 = 3;
+pub(crate) const VERSION: u32 = 3;
 /// The oldest shape this meloet reads. 2: the song inside is a song file of version 6.
-pub const OLDEST_VERSION: u32 = 2;
+pub(crate) const OLDEST_VERSION: u32 = 2;
 pub const FILE_NAME: &str = "recovery.json";
 
 /// `$MELOET_STATE_DIR`, else meloet's state folder ([`meloet_os::dirs::state_dir`]).
@@ -40,9 +37,10 @@ pub fn dir() -> Option<PathBuf> {
     meloet_os::dirs::state_dir()
 }
 
+/// Why the file was written: the PC was ending, or a little after the song changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum Cause {
+pub enum Cause {
     PcEnding,
     Sudden,
 }
@@ -70,7 +68,7 @@ pub struct Recovered {
     pub song: Song,
     /// The song's file; `None` for a song never saved.
     pub path: Option<PathBuf>,
-    pub cause: RecoveryCause,
+    pub cause: Cause,
     pub written_ms: u64,
 }
 
@@ -80,21 +78,18 @@ pub struct Unread {
     pub path: Option<PathBuf>,
 }
 
-pub fn encode(song: &Song, path: Option<&Path>, cause: RecoveryCause, written_ms: u64) -> Vec<u8> {
+pub fn encode(song: &Song, path: Option<&Path>, cause: Cause, written_ms: u64) -> Vec<u8> {
     let head = Head {
         format: FORMAT.into(),
         version: VERSION,
         written_ms,
-        cause: match cause {
-            RecoveryCause::PcEnding => Cause::PcEnding,
-            RecoveryCause::Sudden => Cause::Sudden,
-        },
+        cause,
         // A path that is not UTF-8 cannot be written back as it is: the song counts as never
         // saved, and its first save makes a new folder.
         path: path.and_then(Path::to_str).map(str::to_owned),
     };
     let mut bytes = serde_json::to_vec(&head).expect("the head always serializes");
-    let song = songfile::encode(song);
+    let song = crate::encode(song);
     let song = song.strip_suffix(b"\n").unwrap_or(&song);
     bytes.pop();
     bytes.extend_from_slice(b",\"song\":");
@@ -103,7 +98,7 @@ pub fn encode(song: &Song, path: Option<&Path>, cause: RecoveryCause, written_ms
     bytes
 }
 
-pub fn decode(bytes: &[u8]) -> Result<Recovered, Unread> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<Recovered, Unread> {
     let head_path = |head: &Head| head.path.as_ref().map(PathBuf::from);
     let Ok(whole) = serde_json::from_slice::<Whole>(bytes) else {
         // Unknown fields are skipped, the song too: only the head has to be right.
@@ -122,17 +117,14 @@ pub fn decode(bytes: &[u8]) -> Result<Recovered, Unread> {
     }
     let song = serde_json::to_vec(&whole.song)
         .ok()
-        .and_then(|b| songfile::decode(&b).ok());
+        .and_then(|b| crate::decode(&b).ok());
     let Some(song) = song else {
         return Err(Unread { path });
     };
     Ok(Recovered {
         song,
         path,
-        cause: match head.cause {
-            Cause::PcEnding => RecoveryCause::PcEnding,
-            Cause::Sudden => RecoveryCause::Sudden,
-        },
+        cause: head.cause,
         written_ms: head.written_ms,
     })
 }
@@ -240,7 +232,7 @@ enum Job {
     Write {
         song: Box<Song>,
         path: Option<PathBuf>,
-        cause: RecoveryCause,
+        cause: Cause,
         /// Told once the file is written (or failed to be).
         done: Vec<Sender<()>>,
         /// Told only when the file is written; let go of when it is not.
@@ -276,7 +268,7 @@ impl Writer {
         &self,
         song: Box<Song>,
         path: Option<PathBuf>,
-        cause: RecoveryCause,
+        cause: Cause,
         done: Vec<Sender<()>>,
         written: Vec<Sender<()>>,
     ) {

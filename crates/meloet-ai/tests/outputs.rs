@@ -345,7 +345,7 @@ fn missing_kit(name: &str) -> (Running, Client) {
     let r = running(name);
     let mut c = Client::start(&r.socket);
     let path = r.socket.parent().unwrap().join("kit.meloet");
-    meloet_core::songfile::save(&path, &kit_song()).unwrap();
+    meloet_songfile::save(&path, &kit_song()).unwrap();
     ok(
         &mut c,
         "open_song",

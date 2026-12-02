@@ -1,6 +1,6 @@
 //! New song, open, save, and asking before the song is let go (closing, a new song, opening
 //! another). The files themselves are read and written by the core thread
-//! ([`crate::songfile`]); the windows to pick them are the shell's.
+//! ([`meloet_songfile`]); the windows to pick them are the shell's.
 
 use std::path::{Path, PathBuf};
 
@@ -660,7 +660,7 @@ impl Model {
 fn split_save_as(path: &Path) -> Option<(PathBuf, String)> {
     let folder = path.parent().filter(|d| !d.as_os_str().is_empty())?;
     let name = path.file_name()?.to_string_lossy();
-    let suffix = format!(".{}", crate::songfile::EXTENSION);
+    let suffix = format!(".{}", meloet_songfile::EXTENSION);
     let name = name.strip_suffix(&suffix).unwrap_or(&name).trim();
     (!name.is_empty()).then(|| (folder.to_path_buf(), name.to_owned()))
 }

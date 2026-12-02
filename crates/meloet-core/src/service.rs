@@ -33,6 +33,7 @@ use meloet_protocol::{
     Command, Event, HistoryRow, LiveNotesSnapshot, ParamTable, PluginWindowKind, Snapshot,
     TELEMETRY_NO_VALUE, Telemetry, TransportReading, TransportState,
 };
+use meloet_songfile::recovery;
 use meloet_sound::phrases::{self, PhrasePlayer};
 use meloet_sound::sampler::{LoadError, SampleBank};
 
@@ -64,11 +65,9 @@ use crate::plugins::housed::{HousedEffect, HousedInstrument, Which};
 use crate::plugins::scanner::Scanner;
 use crate::plugins::{PluginOptions, ScanJob, ScanNews};
 use crate::readahead::ReadAhead;
-use crate::recovery;
 use crate::samplerstore::SamplerStore;
 use crate::settings::{self, Settings};
 use crate::sf2store::{self, Sf2Done, Sf2Store};
-use crate::songfile;
 use crate::sounds::fetch::{Fetcher, PackNews};
 use crate::sounds::{self, Library};
 use crate::state::{
@@ -273,7 +272,7 @@ impl CoreOptions {
             midi: Some(MidiOptions::from_env()),
             devices: true,
             audio: true,
-            songs_dir: songfile::songs_dir(),
+            songs_dir: meloet_songfile::songs_dir(),
             state_dir: recovery::dir(),
             sounds_dir: sounds::pinned_dir(),
             pack: sounds::PackOptions::from_env(),
@@ -3760,7 +3759,13 @@ impl Worker {
                             self.input.kept_note = input::KeptNote::Writing(rx);
                         }
                         match &self.recovery {
-                            Some(writer) => writer.write(song, path, cause, done, written),
+                            Some(writer) => writer.write(
+                                song,
+                                path,
+                                crate::state::cause_file(cause),
+                                done,
+                                written,
+                            ),
                             None => {
                                 for d in done {
                                     let _ = d.send(());
@@ -4366,7 +4371,7 @@ impl Worker {
         };
         let store = self.audio_store.clone();
         let side = self.plugins.as_ref().filter(|_| !asked.is_empty());
-        if side.is_none() && songfile::saved_audio(&song).is_empty() {
+        if side.is_none() && meloet_songfile::saved_audio(&song).is_empty() {
             return Some(save_song(
                 songs_dir.as_deref(),
                 &song,
@@ -4482,7 +4487,7 @@ pub(crate) fn save_song(
 ) -> Input {
     // Only what a clip plays, and the baked sounds a save keeps: the audio of deleted
     // clips stays in the work place.
-    let names: Vec<String> = (songfile::saved_audio(song).iter())
+    let names: Vec<String> = (meloet_songfile::saved_audio(song).iter())
         .map(|a| a.file.clone())
         .collect();
     let saved = match to {
@@ -4490,12 +4495,12 @@ pub(crate) fn save_song(
             let dir = path.parent().filter(|d| !d.as_os_str().is_empty());
             store
                 .settle(dir.unwrap_or(Path::new(".")), &names, tell)
-                .and_then(|()| songfile::save(&path, song))
+                .and_then(|()| meloet_songfile::save(&path, song))
                 .map(|()| (path, song.doc.name.clone()))
         }
         SaveTo::NewFolder(folder) => match folder.as_deref().or(songs_dir) {
             Some(folder) => {
-                songfile::save_new_with(folder, song, |dir| store.settle(dir, &names, tell))
+                meloet_songfile::save_new_with(folder, song, |dir| store.settle(dir, &names, tell))
             }
             None => Err(std::io::Error::other("no songs folder")),
         },
@@ -4512,11 +4517,11 @@ pub(crate) fn save_song(
 /// Does [`Effect::ReadSong`] and gives its answer.
 pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
     let from = if previous {
-        songfile::previous_path(&path)
+        meloet_songfile::previous_path(&path)
     } else {
         path.clone()
     };
-    match songfile::read(&from) {
+    match meloet_songfile::read(&from) {
         Ok(song) => Input::SongRead {
             path,
             song: Box::new(song),
@@ -4524,7 +4529,8 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
         },
         Err(e) => {
             eprintln!("meloet: cannot read {}: {e:?}", from.display());
-            let previous = !previous && songfile::read(&songfile::previous_path(&path)).is_ok();
+            let previous =
+                !previous && meloet_songfile::read(&meloet_songfile::previous_path(&path)).is_ok();
             Input::SongUnreadable { path, previous }
         }
     }
@@ -4533,7 +4539,7 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
 /// Reads the recovery file in `dir`, and the song's file it names.
 pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Option<RecoveryStart> {
     let read_saved = |path: &Path| {
-        songfile::read(path)
+        meloet_songfile::read(path)
             .inspect_err(|e| eprintln!("meloet: cannot read {}: {e:?}", path.display()))
             .ok()
             .map(Box::new)
@@ -4556,7 +4562,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
             recovery::Found::Read(Box::new(recovery::Recovered {
                 song,
                 path,
-                cause: meloet_protocol::RecoveryCause::Sudden,
+                cause: recovery::Cause::Sudden,
                 written_ms: recovery::now_ms(),
             }))
         }
@@ -4577,7 +4583,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
                 saved: r.path.as_deref().and_then(read_saved),
                 song: Box::new(song),
                 path: r.path,
-                cause: r.cause,
+                cause: crate::state::cause_view(r.cause),
                 written_ms: r.written_ms,
                 vocals,
             }

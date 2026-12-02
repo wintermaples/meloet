@@ -19,10 +19,10 @@ use meloet_protocol::{
     PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView,
     PluginFavoritesView, PluginRole as RoleView,
 };
+use meloet_songfile::base64;
 use serde::{Deserialize, Serialize};
 
 use crate::added::format_of;
-use crate::songfile::base64;
 
 const FILE_NAME: &str = "plugin-favorites.json";
 pub(crate) const VERSION: u32 = 1;

@@ -10,7 +10,6 @@ use crate::play::mix::tests::three_tracks;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::{cmd, ready, record_once, started};
 use crate::play::{AUDITION_SEAT, EngineOp, StripSeat};
-use crate::songfile;
 use crate::state::{Effect, Input, Model};
 
 const T1: StripRef = StripRef::Track { id: 1 };
@@ -358,7 +357,7 @@ fn another_song_sends_what_differs_and_keeps_the_effects_that_stay() {
     let delay = e.strip(m, SB).inserts[0].clone().unwrap();
 
     // The same song from its file, with one value changed.
-    let mut song = songfile::decode(&songfile::encode(m.play().song())).unwrap();
+    let mut song = meloet_songfile::decode(&meloet_songfile::encode(m.play().song())).unwrap();
     let mut master = (*song.doc.master).clone();
     master.inserts[0]
         .as_mut()
@@ -504,7 +503,7 @@ fn what_is_passed_by_and_the_order_come_back_from_the_file_and_for_a_new_engine(
     let before = m.view().song;
 
     // Saved and read: the same song, and the engine keeps what it has.
-    let song = songfile::decode(&songfile::encode(m.play().song())).unwrap();
+    let song = meloet_songfile::decode(&meloet_songfile::encode(m.play().song())).unwrap();
     let passed = |song: &Song, strip, slot| song.doc.insert(strip, slot).unwrap().bypassed;
     assert!(passed(&song, S2, 3) && passed(&song, SA, 0) && !passed(&song, S2, 0));
     assert_eq!(

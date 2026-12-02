@@ -84,6 +84,7 @@ use plugins::Plugins;
 
 pub use pack::{PackAsk, PackStart};
 pub use recovery::{QUIET_US, RecoveryStart};
+pub(crate) use recovery::{cause_file, cause_view};
 
 /// The buffer size meloet asks for. What really runs is `AudioView::actual_frames`.
 pub const REQUESTED_FRAMES: u32 = crate::settings::DEFAULT_BUFFER;

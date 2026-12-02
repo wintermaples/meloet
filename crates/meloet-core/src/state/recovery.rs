@@ -1,11 +1,12 @@
 //! When the recovery file is written and removed, and what the start does with one (spec 3:
-//! "なおすためのファイル"). The file itself is written by [`crate::recovery`] on a thread of
-//! its own.
+//! "なおすためのファイル"). The file itself is written by [`meloet_songfile::recovery`] on a
+//! thread of its own.
 
 use std::path::PathBuf;
 
 use meloet_model::{Doc, Song};
 use meloet_protocol::{KeptVocals, RecoveryCause, RecoveryView, StatusMessage};
+use meloet_songfile::recovery::Cause;
 
 use super::{Effect, Model};
 
@@ -34,6 +35,22 @@ pub enum RecoveryStart {
         /// The song last saved, from the file the recovery file named, when that reads.
         saved: Option<(PathBuf, Box<Song>)>,
     },
+}
+
+/// The recovery file's cause as the screen names it.
+pub(crate) fn cause_view(cause: Cause) -> RecoveryCause {
+    match cause {
+        Cause::PcEnding => RecoveryCause::PcEnding,
+        Cause::Sudden => RecoveryCause::Sudden,
+    }
+}
+
+/// The cause as the recovery file writes it.
+pub(crate) fn cause_file(cause: RecoveryCause) -> Cause {
+    match cause {
+        RecoveryCause::PcEnding => Cause::PcEnding,
+        RecoveryCause::Sudden => Cause::Sudden,
+    }
 }
 
 #[derive(Debug, Default)]

@@ -21,6 +21,9 @@ sha2 = { workspace = true }
 tokio = { version = "1.54.1", features = ["rt", "net", "sync", "time", "macros"] }
 tokio-util = "0.7.20"
 
+[dev-dependencies]
+meloet-songfile = { workspace = true }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 # The PC's own time in the names of rendered files (localtime_r).
 libc = { workspace = true }

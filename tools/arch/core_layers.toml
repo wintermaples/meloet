@@ -11,7 +11,7 @@ name = "leaf"
 alone = true
 modules = [
     "ai_point", "convert", "hearing", "hub", "language", "layout", "macros", "midi", "patterns",
-    "pcm", "peaks", "plugins", "recent", "render_threads", "shortcuts", "songfile", "tooloud",
+    "pcm", "peaks", "plugins", "recent", "render_threads", "shortcuts", "tooloud",
     "updates",
 ]
 
@@ -22,7 +22,7 @@ name = "library"
 modules = [
     "added", "ai", "aihelp", "analysis", "audiofiles", "catalog", "earcopy", "instruments",
     "level", "made", "maker", "materials", "measure", "onsets", "plugin_favorites", "presets",
-    "readahead", "recovery", "reference", "samplerstore", "settings", "settings_file",
+    "readahead", "reference", "samplerstore", "settings", "settings_file",
     "sf2store", "sfzstore", "sounds", "templates", "vocalrec", "voice",
 ]
 

@@ -239,7 +239,7 @@ fn a_song_with_an_outside_track_reads_back() {
         ..OutsideRef::new(PORT, "reface DX")
     }));
     song.doc.tracks[0] = Arc::new(t);
-    let bytes = crate::songfile::encode(&song);
-    let read = crate::songfile::decode(&bytes).unwrap();
+    let bytes = meloet_songfile::encode(&song);
+    let read = meloet_songfile::decode(&bytes).unwrap();
     assert_eq!(read.doc.tracks[0].instrument, song.doc.tracks[0].instrument);
 }

@@ -25,6 +25,7 @@ meloet-ai = { workspace = true }
 meloet-core = { workspace = true }
 meloet-os = { workspace = true }
 meloet-protocol = { workspace = true }
+meloet-songfile = { workspace = true }
 serde_json = { workspace = true }
 tauri = { workspace = true }
 

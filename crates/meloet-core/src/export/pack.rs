@@ -86,7 +86,7 @@ impl PackPlan {
 
     /// `ExportDialogView::pack`.
     pub fn view(&self) -> ExportPackView {
-        let audio = crate::songfile::saved_audio(&self.song).len() as u32;
+        let audio = meloet_songfile::saved_audio(&self.song).len() as u32;
         ExportPackView {
             audio: audio - self.copies.min(audio),
             sounds: self.sounds,
@@ -143,7 +143,7 @@ fn suffix(language: Language) -> &'static str {
 /// The names of the baked sounds rendered for `renders`, in its order: 「ピアノ（箱詰め）.wav」,
 /// none the name of an audio file the song keeps.
 pub fn render_names(song: &Song, renders: &[TrackId], language: Language) -> Vec<String> {
-    let mut taken: Vec<String> = (crate::songfile::saved_audio(song).iter())
+    let mut taken: Vec<String> = (meloet_songfile::saved_audio(song).iter())
         .map(|a| a.file.clone())
         .collect();
     let mut names = Vec::new();
@@ -212,7 +212,7 @@ pub struct Finding<'a> {
 /// over.
 pub fn folder_out(ask: PackAsk, find: &Finding) -> FolderOut {
     let mut files = Vec::new();
-    for audio in crate::songfile::saved_audio(&ask.song) {
+    for audio in meloet_songfile::saved_audio(&ask.song) {
         if let Some(from) = (find.audio)(&audio.file) {
             let path = format!("{SONG_AUDIO}/{}", audio.file);
             if !files.iter().any(|f: &FolderFile| f.path() == path) {
@@ -235,7 +235,7 @@ pub fn folder_out(ask: PackAsk, find: &Finding) -> FolderOut {
             }
         }
     }
-    let song_file = crate::songfile::file_name_for(&ask.song.doc.name);
+    let song_file = meloet_songfile::file_name_for(&ask.song.doc.name);
     let audio_dir = format!("{SONG_AUDIO}/");
     let shown = Shown {
         song: &ask.song.doc.name,
@@ -324,7 +324,7 @@ pub fn song_bytes(
             insured: true,
         });
     }
-    crate::songfile::encode(&song)
+    meloet_songfile::encode(&song)
 }
 
 /// Where the SFZ file of a pack's copy is: its folder holds the note of meloet's copy.

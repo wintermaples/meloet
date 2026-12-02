@@ -122,9 +122,9 @@ mod tests {
     use meloet_model::{TICKS_PER_QUARTER, TrackId, edit};
     use serde_json::{Value, json};
 
-    use super::super::vocal_tests::vocal_song;
     use super::super::{decode, encode};
     use super::*;
+    use crate::test_help::vocal_song;
 
     const KEYS: TrackId = TrackId(1);
     const VOCAL: TrackId = TrackId(40);

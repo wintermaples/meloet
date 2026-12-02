@@ -301,7 +301,7 @@ impl Worker {
                 .append(true)
                 .open(dir.join("vocal-faults.log"));
             if let Ok(mut file) = file {
-                let _ = writeln!(file, "{} {line}", crate::recovery::now_ms());
+                let _ = writeln!(file, "{} {line}", meloet_songfile::recovery::now_ms());
             }
         }
     }
@@ -711,7 +711,7 @@ pub(super) fn keep_vocals(
         hash.update(b"meloet kept audio");
         hash.update(file.file.as_bytes());
         hash.update(info.frames.to_le_bytes());
-        hash.update(crate::recovery::now_ms().to_le_bytes());
+        hash.update(meloet_songfile::recovery::now_ms().to_le_bytes());
         let mut uid = [0u8; 16];
         uid.copy_from_slice(&hash.finalize()[..16]);
         until = until.max(end);

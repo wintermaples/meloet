@@ -4724,6 +4724,7 @@ fn telemetry_loop(
     let mut callbacks_seen = meters.callbacks();
     let mut song_lufs_told = None;
     let mut compare_told = None;
+    let mut crew_log = crewlog::CrewLog::default();
 
     while !shared.stop.load(Relaxed) {
         let stream = &shared.stream;
@@ -4879,6 +4880,13 @@ fn telemetry_loop(
             };
             let _ = tx.send(Msg::Input(said, None));
         }
+        if let Some(line) = crew_log.read(
+            Instant::now(),
+            meters.crew_backoffs(),
+            meters.crew_pause_s(),
+        ) {
+            eprintln!("{line}");
+        }
         let fresh = hub.take_telemetry_fresh();
         if fresh || !last.as_ref().is_some_and(|l| l.same_readings(&now)) {
             now.encode_into(&mut bytes);
@@ -4925,6 +4933,7 @@ fn steady_load(open: bool, permille: u32, last: Option<&Telemetry>) -> u16 {
 mod bounce;
 #[cfg(test)]
 mod bounce_tests;
+mod crewlog;
 // round 14 E12
 mod earcopy;
 #[cfg(test)]

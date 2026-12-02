@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::{Doc, Language, TempoMap, sections};
 use meloet_protocol::{ExportFailure, ExportFormat, ExportLoudness, ExportTail, RecordFormat};
+use meloet_smf::smf;
 
 use super::{Ask, Package, package};
 use crate::export::fixture::{BAR, Place, RATE, Run, read_wav, song};
 use crate::export::job::passes_bytes;
 use crate::exporting::{ExportNews, ExportTarget, Finish, FolderOut, without_master};
-use crate::midi::smf;
 
 fn target(path: PathBuf) -> ExportTarget {
     ExportTarget {

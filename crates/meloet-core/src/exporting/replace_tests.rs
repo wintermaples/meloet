@@ -8,9 +8,9 @@ use meloet_model::Song;
 use meloet_protocol::{
     Command, ExportChange, ExportFormat, ExportRange, ExportReplace, ExportRunView,
 };
+use meloet_smf::test_help::song;
 
 use super::{ExportAsk, ExportDirs, ExportNews};
-use crate::midi::tests::song;
 use crate::settings::{Settings, temp_dir};
 use crate::state::{Effect, Input, Model};
 

@@ -1,6 +1,6 @@
 //! MIDI in the rules of the export (protocol 36; spec 3 "MIDI export", spec 7 A-31): what
 //! 「入れるトラック」 takes of the song, and the files 「書き出す」 writes at once through
-//! the writer the AI link's `export_midi` uses ([`crate::midi`]).
+//! the writer the AI link's `export_midi` uses ([`meloet_smf`]).
 
 use std::path::{Path, PathBuf};
 
@@ -8,10 +8,10 @@ use meloet_model::{Doc, TICKS_PER_QUARTER, TempoMap, TrackId};
 use meloet_protocol::{
     ExportFailure, ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, TickSpan,
 };
+use meloet_smf::MidiTooLong;
 
 use super::numbers::{self, Numbers};
 use super::{ExportNews, Scene};
-use crate::midi::{self, MidiTooLong};
 
 /// What 「入れるトラック」 takes of the song as it is now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,7 +76,7 @@ pub struct MidiOut {
 /// The files of a MIDI export of `span`, at 1920 ticks a quarter note: one at `place` with
 /// every track of `places`; with `per_track` one in the folder `place` for each of them,
 /// named as its track, with the first track of the tempos and the meters. `kits` as in
-/// [`midi::midi_file`].
+/// [`meloet_smf::midi_file`].
 pub(crate) fn files(
     doc: &Doc,
     places: &[usize],
@@ -87,8 +87,8 @@ pub(crate) fn files(
 ) -> Result<Vec<MidiOut>, MidiTooLong> {
     let division = TICKS_PER_QUARTER as u16;
     let bytes = |places: &[usize]| {
-        let made = midi::midi_file(doc, places, kits, None, span.start, span.end, division)?;
-        Ok(midi::smf::write(&made.file))
+        let made = meloet_smf::midi_file(doc, places, kits, None, span.start, span.end, division)?;
+        Ok(meloet_smf::smf::write(&made.file))
     };
     if !per_track {
         return Ok(vec![MidiOut {
@@ -124,8 +124,8 @@ pub(crate) fn write(job: u64, files: &[MidiOut]) -> ExportNews {
     let mut written = Vec::new();
     for file in files {
         let dir = file.path.parent().unwrap_or(Path::new(""));
-        let done =
-            std::fs::create_dir_all(dir).and_then(|()| midi::write_beside(&file.path, &file.bytes));
+        let done = std::fs::create_dir_all(dir)
+            .and_then(|()| meloet_smf::write_beside(&file.path, &file.bytes));
         if let Err(e) = done {
             eprintln!("meloet: {} is not written: {e}", file.path.display());
             for path in &written {

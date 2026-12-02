@@ -20,6 +20,7 @@ meloet-model = { workspace = true }
 meloet-os = { workspace = true }
 meloet-plugin = { workspace = true }
 meloet-protocol = { workspace = true }
+meloet-smf = { workspace = true }
 meloet-songfile = { workspace = true }
 meloet-sound = { workspace = true }
 meloet-sounds = { workspace = true }
@@ -50,6 +51,8 @@ lofty = { version = "=0.25.5" }
 meloet-core = { path = ".", features = ["dev-hooks"] }
 # The export's engine is watched for memory taken in its blocks, as the playing one is.
 meloet-engine = { workspace = true, features = ["rt-check"] }
+# The song the MIDI export's tests build on (`meloet_smf::test_help`).
+meloet-smf = { workspace = true, features = ["test-help"] }
 # Songs the tests build on, from the song file's own tests (`meloet_songfile::test_help`).
 meloet-songfile = { workspace = true, features = ["test-help"] }
 # The small sound pack the tests build on (`meloet_sounds::test_help`).

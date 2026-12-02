@@ -2,9 +2,9 @@
 //! tempo and meter.
 
 use meloet_protocol::{DropMode, Event, StepName, StepWhat};
+use meloet_smf::smf::{Smf, SmfNote, SmfTrack};
 
 use super::*;
-use crate::midi::smf::{Smf, SmfNote, SmfTrack};
 
 const BAR: u64 = 7_680;
 

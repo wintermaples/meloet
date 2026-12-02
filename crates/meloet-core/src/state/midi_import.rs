@@ -5,9 +5,9 @@ use std::path::PathBuf;
 
 use meloet_model::TempoMap;
 use meloet_protocol::{MidiAskView, StatusMessage};
+use meloet_smf::smf::Smf;
 
 use super::{Effect, Model};
-use crate::midi::smf::Smf;
 
 /// A file read and held while the question is up.
 #[derive(Debug)]

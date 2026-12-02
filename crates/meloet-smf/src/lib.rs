@@ -1,6 +1,9 @@
-//! Standard MIDI files: the reader and the writer ([`smf`]), and the song, or a part of it,
-//! as a file of format 1. The export dialog (spec 3 "MIDI export") and the AI link's
-//! `export_midi` write the same file (docs/architecture.md 25-39).
+//! Standard MIDI files: the reader and the writer ([`smf`]), the song, or a part of it, as a
+//! file of format 1, and a file brought into the song ([`import`]). The export dialog (spec 3
+//! "MIDI export") and the AI link's `export_midi` write the same file (docs/architecture.md
+//! 25-39). Not here: what the dialog or an import intent takes and answers (the rules in
+//! `meloet-core`). Not to be mixed up with `meloet-midi`, which is the ALSA sequencer
+//! (keyboards plugged in).
 
 pub mod import;
 pub mod smf;
@@ -226,5 +229,7 @@ fn tempo_steps(timeline: &Timeline, map: &TempoMap, from: u64, to: u64) -> Vec<(
     steps
 }
 
+#[cfg(any(test, feature = "test-help"))]
+pub mod test_help;
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

@@ -10,8 +10,8 @@ use meloet_model::{Doc, InstrumentRef};
 use meloet_sounds::Samples;
 
 use super::{Input, Msg, ShellRequest, Worker};
-use crate::export::job::{self, Finish, JobHandle, LiveState, Setup};
-use crate::export::{ExportAsk, ExportJob, ExportNews};
+use crate::export::job::{self, JobHandle, LiveState, Setup};
+use crate::exporting::{ExportAsk, ExportJob, ExportNews, Finish};
 use meloet_protocol::ExportFailure;
 
 /// How long a job waits for the samples of the song's instruments to be read before it
@@ -147,7 +147,7 @@ impl Worker {
             }
             // A few small files, here and now: the run is done before the screen hears of it.
             ExportAsk::WriteMidi { job, files } => {
-                Some(Input::Export(crate::export::midi::write(job, &files)))
+                Some(Input::Export(crate::exporting::midi::write(job, &files)))
             }
             ExportAsk::Remove { files } => {
                 for file in files {

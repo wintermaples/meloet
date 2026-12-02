@@ -597,7 +597,8 @@ fn repeat_is_refused_while_recording_and_past_the_song_end_is_an_overlap() {
 /// paste takes the file out again.
 #[test]
 fn a_vocal_clip_pasted_after_its_import_was_undone_keeps_its_file() {
-    use crate::play::{EngineOp, Play};
+    use crate::feed::EngineOp;
+    use crate::play::Play;
     use crate::state::Effect;
     use meloet_model::{ImportPlan, ImportedAudio, NewAudio};
     use meloet_protocol::ClipSpot;

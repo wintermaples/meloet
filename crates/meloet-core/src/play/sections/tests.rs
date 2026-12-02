@@ -9,7 +9,7 @@ use meloet_protocol::{
     StepWhat, TransportState,
 };
 
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::listen::Listening;
 use crate::play::tests::{cmd, hear, ready, record_once};
 use crate::state::{Effect, Input, Model};

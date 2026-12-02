@@ -232,7 +232,7 @@ fn moving_a_blob_is_one_step_with_a_new_take_and_undo_brings_the_old_one_back() 
     assert!(asks(&effects).is_empty());
     assert_eq!(view(&m).unwrap().state, VoiceState::Ready);
     assert!(
-        (effects.iter()).any(|e| matches!(e, Effect::Engine(crate::play::EngineOp::Clips { .. })))
+        (effects.iter()).any(|e| matches!(e, Effect::Engine(crate::feed::EngineOp::Clips { .. })))
     );
     let got = VoicePitch::decode(&m.voice_pitch(new).unwrap()).unwrap();
     assert_eq!((got.blobs[0].cents, got.blobs[1].cents), (0, -100));
@@ -463,7 +463,7 @@ fn the_method_is_one_step_and_undo_brings_it_back() {
     let effects = method(&mut m, PitchMethod::Stretch);
     assert_eq!((steps(&m), take(&m)), (2, fixed));
     assert!(
-        (effects.iter()).any(|e| matches!(e, Effect::Engine(crate::play::EngineOp::Clips { .. })))
+        (effects.iter()).any(|e| matches!(e, Effect::Engine(crate::feed::EngineOp::Clips { .. })))
     );
 }
 

@@ -14,7 +14,8 @@ use meloet_stretch::PitchTrack;
 
 use super::super::tests::{cmd, ready};
 use super::HEARD_TAIL;
-use crate::play::{EngineOp, Heard};
+use crate::feed::EngineOp;
+use crate::play::Heard;
 use crate::state::{Effect, Input, Model};
 use crate::voice::{Voice, VoiceDone, VoiceKey};
 

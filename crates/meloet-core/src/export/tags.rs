@@ -6,63 +6,13 @@
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use std::sync::Arc;
 
 use lofty::config::WriteOptions;
 use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
 use lofty::tag::{Accessor, Tag, TagExt, TagType};
 use meloet_protocol::{EXPORT_PICTURE_MAX_BYTES, ExportFormat};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PictureKind {
-    Png,
-    Jpeg,
-}
-
-/// A picture chosen for 「絵」, as it was read when it was chosen.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExportPicture {
-    /// The file's name without its folder: what the dialog shows.
-    pub name: String,
-    pub kind: PictureKind,
-    pub data: Arc<[u8]>,
-}
-
-/// Why a picture that was chosen is not taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PictureProblem {
-    /// More than `EXPORT_PICTURE_MAX_BYTES`.
-    TooLarge,
-    /// Not a png or a jpg whose head reads, or the file does not read.
-    Unreadable,
-}
-
-/// What the files of an export say of themselves. Empty text is not written.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SongInfo {
-    pub title: String,
-    pub artist: String,
-    pub picture: Option<ExportPicture>,
-}
-
-impl SongInfo {
-    /// For the file of one track of 「トラックごと」: 「題名 - トラックの名前」.
-    pub fn for_track(&self, track: &str) -> SongInfo {
-        let title = match (self.title.trim(), track.trim()) {
-            ("", track) => track.to_owned(),
-            (title, "") => title.to_owned(),
-            (title, track) => format!("{title} - {track}"),
-        };
-        SongInfo {
-            title,
-            ..self.clone()
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.title.trim().is_empty() && self.artist.trim().is_empty() && self.picture.is_none()
-    }
-}
+use crate::exporting::info::{ExportPicture, PictureKind, PictureProblem, SongInfo};
 
 /// Reads the picture at `path` for 「絵」: a png or a jpg of at most
 /// `EXPORT_PICTURE_MAX_BYTES`. It reads up to that many bytes: not on a thread that must

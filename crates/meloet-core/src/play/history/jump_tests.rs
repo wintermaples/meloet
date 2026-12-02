@@ -14,8 +14,7 @@ use meloet_protocol::{
 
 use super::*;
 use crate::catalog::tests::{COMP_LV2, COMP_VST3, SURGE_LV2, SURGE_VST3};
-use crate::play::EngineOp;
-use crate::play::autosync::SeatLane;
+use crate::feed::{EngineOp, SeatLane};
 use crate::play::plugs::tests::{Mini, Rng, filled_slots, held};
 use crate::play::tests::{cmd, ready};
 use crate::play::windows::tests::Rig;

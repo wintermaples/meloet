@@ -5,11 +5,12 @@ use meloet_protocol::{
     TransportState,
 };
 
+use crate::feed::{EngineOp, StripSeat};
 use crate::instruments;
+use crate::play::AUDITION_SEAT;
 use crate::play::mix::tests::three_tracks;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::{cmd, ready, record_once, started};
-use crate::play::{AUDITION_SEAT, EngineOp, StripSeat};
 use crate::state::{Effect, Input, Model};
 
 const T1: StripRef = StripRef::Track { id: 1 };
@@ -534,7 +535,7 @@ fn what_is_passed_by_and_the_order_come_back_from_the_file_and_for_a_new_engine(
             .count(),
         2
     );
-    let mut book = crate::mixbook::MixBook::default();
+    let mut book = crate::feed::mixbook::MixBook::default();
     for op in &ops {
         book.note(op);
     }

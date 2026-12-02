@@ -2,7 +2,7 @@ use crate::seen::*;
 use meloet_model::{BuiltinInstrument as B, InstrumentRef, Song};
 use meloet_protocol::{Band, Command, InstrumentKind, ScaleMode, ShelfMode, StatusMessage};
 
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::seats::AUDITION_SEAT;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::{cmd, ready, status};

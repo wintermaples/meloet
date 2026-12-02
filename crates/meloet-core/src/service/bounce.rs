@@ -4,8 +4,8 @@
 use meloet_protocol::{ExportFailure, ExportFormat, ExportLoudness};
 
 use super::{Input, Worker};
-use crate::export::tags::SongInfo;
-use crate::export::{ExportAsk, ExportNews, ExportTarget};
+use crate::exporting::info::SongInfo;
+use crate::exporting::{ExportAsk, ExportNews, ExportTarget};
 use crate::state::BounceAsk;
 
 impl Worker {

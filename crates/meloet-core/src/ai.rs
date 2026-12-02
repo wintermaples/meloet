@@ -17,6 +17,7 @@ use meloet_model::{
 };
 use meloet_protocol::{Command, ExportFormat, HistoryRow, LibraryView, RecordFormat};
 
+pub use crate::exporting::{OutputLevel as AiOutputLevel, PassLevels, capture_longest_s};
 pub use crate::plugins::hosts::{OutputSet, PresetAsk, PresetInfo, PresetSaid};
 
 /// Called on the core thread with the switch 「AI とつなぐ」, once when it is set and again
@@ -1038,15 +1039,6 @@ pub struct AiOutputsMeasure {
     pub track: u32,
 }
 
-/// One output set as [`AiOutputsMeasure`] measured it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AiOutputLevel {
-    /// As the plugin of the export said it.
-    pub set: OutputSet,
-    /// `None`: the plugin host kept nothing of it.
-    pub levels: Option<PassLevels>,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct AiOutputLevels {
     pub sample_rate: u32,
@@ -1054,12 +1046,6 @@ pub struct AiOutputLevels {
     pub track: (u32, String),
     /// The sets the plugin of the export said it has, in its order.
     pub sets: Vec<AiOutputLevel>,
-}
-
-/// The longest range in seconds the plugin host keeps the sound of `sets` output sets of,
-/// at `rate`.
-pub fn capture_longest_s(sets: usize, rate: u32) -> f64 {
-    crate::plugins::hosts::capture_frames_max(sets) as f64 / f64::from(rate.max(1))
 }
 
 /// What to render into files, through the export's own engine.
@@ -1106,22 +1092,6 @@ pub struct AiRendered {
     pub seconds: f64,
     /// The largest sample in dBFS; `None`: silence.
     pub peak_db: Option<f32>,
-}
-
-/// The levels of one rendering, stereo, from the range's start to its end (no tail).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct PassLevels {
-    /// The largest sample, before the output's clip; 1.0 is 0 dBFS.
-    pub peak: f32,
-    /// Over both channels.
-    pub rms: f32,
-    /// Places over 0 dB, as 「書き出す前のたしかめ」 counts them.
-    pub over: u32,
-    pub frames: u64,
-    /// Integrated loudness in LUFS (ITU-R BS.1770-4, gated); `None`: too short or silent.
-    pub lufs: Option<f32>,
-    /// The loudest 3 s (short-term loudness) in LUFS.
-    pub lufs_short_max: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

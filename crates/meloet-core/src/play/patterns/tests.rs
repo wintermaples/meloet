@@ -10,8 +10,8 @@ use meloet_protocol::{
 };
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument};
+use crate::feed::EngineOp;
 use crate::patterns::{self, Pattern};
-use crate::play::EngineOp;
 use crate::play::tests::{cmd, ready, status};
 use crate::play::windows::tests::{FakeHost, Rig};
 use crate::state::added_tests::{rigged, sf2, tiny};

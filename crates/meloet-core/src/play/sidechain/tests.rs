@@ -5,7 +5,7 @@ use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_model::{Insert, InsertId, InstrumentRef, Song, Track, TrackColor, TrackId};
 use meloet_protocol::{Command, InsertRef, KeyChoice, SelectedParams, StepName, StripRef};
 
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready, started};
 use crate::state::{Effect, Input, Model};
 

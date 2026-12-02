@@ -22,8 +22,8 @@ use meloet_stretch::Focus;
 
 use super::{Effect, Model};
 use crate::earcopy::{EarAsk, EarFrom, EarNews, EarProblem};
+use crate::feed::EngineOp;
 use crate::layout::BottomBand;
-use crate::play::EngineOp;
 
 /// What the notes and the sound of a part are made from.
 #[derive(Debug, Clone, PartialEq)]

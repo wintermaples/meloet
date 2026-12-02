@@ -9,7 +9,7 @@ use crate::effects::{EffectKind, delay, reverb};
 use crate::folders::{Folder, FolderId};
 use crate::history::StepKind;
 use crate::instrument::{InstrumentGroup, PluginRef};
-use crate::song::{Doc, Track};
+use crate::song::{Doc, Song, Track};
 use crate::{InstrumentRef, TrackId};
 
 /// The insert slots of a strip (mock F4-Mixer).
@@ -1026,6 +1026,20 @@ pub fn set_plugin_state(
             PluginChange::Param(param) => StepKind::SetPluginParam { place, param },
         },
     })
+}
+
+/// The song with `state` as the state of the plugin at `place`: what a save writes. The
+/// song itself keeps the state it knows.
+pub fn with_plugin_state(song: &mut Song, place: PluginPlace, state: Vec<u8>) {
+    let Some(key) = song.doc.plugin(place).map(|p| p.key.clone()) else {
+        return;
+    };
+    if state.is_empty() {
+        return;
+    }
+    if let Ok(edit) = set_plugin_state(&song.doc, place, &key, state.into(), PluginChange::Window) {
+        song.doc = edit.doc;
+    }
 }
 
 /// 「全部のトラックを下げる」: every track `db` (> 0) lower, as one step. A

@@ -3,9 +3,10 @@ use meloet_protocol::{
     ClipView, Command, StatusMessage, StepName, StepWhat, TakeNotes, TransportState,
 };
 
+use super::super::RecordReport;
 use super::super::tests::{cmd, event, hear, off, on, ready, record_once, report, started, status};
-use super::super::{EngineOp, RecordReport};
 use super::*;
+use crate::feed::EngineOp;
 use crate::state::{Effect, Input, Model};
 
 const Q: u64 = TICKS_PER_QUARTER;

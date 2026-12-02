@@ -4,12 +4,13 @@ use meloet_protocol::{
     Band, Command, InstrumentKind, ShelfMode, StatusMessage, TrackRef, TransportState,
 };
 
+use crate::feed::EngineOp;
 use crate::instruments;
+use crate::play::Play;
 use crate::play::mix::tests::three_tracks;
 use crate::play::seats::AUDITION_SEAT;
 use crate::play::seats::tests::FakeEngine;
 use crate::play::tests::{cmd, ready, status};
-use crate::play::{EngineOp, Play};
 use crate::state::{Effect, Input, Model};
 
 use InstrumentKind::{ElectricPiano, GrandPiano, Organ, Sine, SynthBass};

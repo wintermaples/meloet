@@ -9,7 +9,8 @@ use meloet_model::drums::gm_kit_rows;
 use meloet_model::{InstrumentRef, TrackId};
 use meloet_plugin::wire::KeyName;
 
-use super::{Play, Spot};
+use super::Play;
+use crate::feed::Spot;
 
 /// The keys of `names` a keyboard can play that have a name, lowest first: none over 127, no
 /// name that is only blanks, the name trimmed, one name for a key (the first given).

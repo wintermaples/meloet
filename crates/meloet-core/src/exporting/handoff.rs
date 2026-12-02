@@ -11,8 +11,8 @@ use meloet_model::{
 };
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportTail, RecordFormat};
 
-use super::job::free_name;
-use super::outfolder::FolderFile;
+use super::folder::FolderFile;
+use super::free_name;
 use crate::midi::{self, smf};
 
 /// The colors of the tracks as the dark theme draws them (spec 1, `color.track.1` to `5`).

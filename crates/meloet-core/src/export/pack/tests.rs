@@ -1,14 +1,15 @@
 use std::sync::Arc;
 
-use meloet_model::freeze::{baked_audio_id, freeze_track};
+use meloet_model::freeze::{baked_audio_id, freeze_track, sound_track};
 use meloet_model::{
     AudioSource, AutoTarget, BakeKey, Baked, Doc, Gain, InstrumentRef, Language, NewTake,
-    OutputSetting, PluginOutputs, PluginRef, Song, StripId, TICKS_PER_QUARTER, TrackId, automation,
-    edit, mixer,
+    OutputSetting, PluginOutputs, PluginRef, Song, StripId, TICKS_PER_QUARTER, TickRange, TrackId,
+    automation, edit, mixer,
 };
 use meloet_songfile::{decode, encode};
 
 use super::*;
+use crate::exporting::pack::{PackPlan, PackRender, folder_name, render_doc, render_names};
 
 const BAR: u64 = 4 * TICKS_PER_QUARTER;
 
@@ -103,7 +104,7 @@ fn the_key_of_a_track_with_plugins_is_the_same_after_the_song_file() {
     // And the state is in it: another state, another key.
     let place = PluginPlace::Instrument(second);
     let mut other = song.clone();
-    crate::service::with_plugin_state(&mut other, place, vec![4, 5, 6]);
+    meloet_model::mixer::with_plugin_state(&mut other, place, vec![4, 5, 6]);
     assert_ne!(bake_key(&other.doc, second), bake_key(&song.doc, second));
 }
 

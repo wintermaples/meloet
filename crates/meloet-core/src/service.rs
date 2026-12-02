@@ -17,16 +17,14 @@ use meloet_devices::{DeviceWatcher, DevicesError, DevicesEvent};
 use meloet_engine::{
     AudioOutput, Chord, Engine, EngineCommand, EngineConfig, EngineHandle, EngineMeters,
     Instrument, InstrumentEvent, LatencyRecord, MidiFeed, MidiIn, OutputTarget, Recorded,
-    RunningOutput, Sequence, SequenceEvent, TrackSet, TransportClock, monotonic_us, stream_ring,
+    RunningOutput, Sequence, TrackSet, TransportClock, monotonic_us, stream_ring,
 };
 use meloet_midi::{MidiEvent, MidiInput, MidiMessage, MidiOptions, MidiOutput, MidiSink};
 use meloet_model::TempoMap;
-use meloet_model::mixer::set_plugin_state;
-use meloet_model::playback::{PlayEvent, PlayKind};
+use meloet_model::mixer::with_plugin_state;
 use meloet_model::record::{HeldControls, RecEventKind};
 use meloet_model::{
-    BuiltinInstrument, ControlValue, InstrumentGroup, InstrumentRef, PluginChange, PluginOutputs,
-    PluginPlace, Song,
+    BuiltinInstrument, InstrumentGroup, InstrumentRef, PluginOutputs, PluginPlace, Song,
 };
 use meloet_plugin::wire::Notice;
 use meloet_plugin::{PluginKey, PluginRole, ScanCache};
@@ -47,18 +45,18 @@ use crate::ai::{
 };
 use crate::audiofiles::keeper::AudioNews;
 use crate::audiofiles::{AudioStore, Settling};
-use crate::export::{ExportAsk, ExportNews};
+use crate::exporting::{CaptureProblem, ExportAsk, ExportNews};
+use crate::feed::mixbook::{self, MixBook};
+use crate::feed::{EngineOp, Spot, VoiceSpec, auto_lanes, click_command, sequence_event};
 use crate::hub::{Hub, MessageSink, TelemetrySink};
 use crate::instruments;
 use crate::made::{MadeKey, MadePlan, only_audio_differs, seat_audio};
 use crate::maker::{MadeNews, Maker};
 #[cfg(feature = "dev-hooks")]
 use crate::measure::{self, KeyToSound, MemoryLog, PluginLog};
-use crate::mixbook::{self, MixBook};
 use crate::pcm::{FeedClip, PcmStore};
 use crate::play::{
-    AUDITION_SEAT, EngineOp, Heard, HeardRun, HeldNow, MAX_TRACKS, Played, PlayedAt, PlugState,
-    RecordReport, Spot, VoiceSpec,
+    AUDITION_SEAT, Heard, HeardRun, HeldNow, MAX_TRACKS, Played, PlayedAt, PlugState, RecordReport,
 };
 use crate::plugins::hosts::{
     DEFAULT_GEOMETRY, EditorKind, HostError, HostNews, HostOptions, Hosts, LoadSpec, Loaded,
@@ -618,7 +616,7 @@ impl Core {
             .with_sf2(sf2.files().to_vec())
             .with_sfz(sf2.sfz_files().to_vec())
             .with_cache_dir(options.cache_dir.clone())
-            .with_export_dirs(crate::export::ExportDirs {
+            .with_export_dirs(crate::exporting::ExportDirs {
                 home: meloet_os::dirs::home_dir(),
                 usual: meloet_os::dirs::music_dir(),
             })
@@ -990,7 +988,7 @@ impl Core {
 
     /// The answer to [`ShellRequest::PickExportPlace`]. Does not wait.
     pub fn export_place_picked(&self, path: Option<PathBuf>) {
-        let news = crate::export::ExportNews::PlacePicked(path);
+        let news = crate::exporting::ExportNews::PlacePicked(path);
         let _ = self.tx.send(Msg::Input(Input::Export(news), None));
     }
 
@@ -999,7 +997,7 @@ impl Core {
     pub fn export_picture_picked(&self, path: Option<PathBuf>) {
         let tx = self.tx.clone();
         let tell = move |picked| {
-            let news = crate::export::ExportNews::PicturePicked(picked);
+            let news = crate::exporting::ExportNews::PicturePicked(picked);
             let _ = tx.send(Msg::Input(Input::Export(news), None));
         };
         let Some(path) = path else {
@@ -1017,7 +1015,7 @@ impl Core {
             });
         if let Err(e) = read {
             eprintln!("meloet: cannot start reading the picture: {e}");
-            let unread = Err(crate::export::tags::PictureProblem::Unreadable);
+            let unread = Err(crate::exporting::info::PictureProblem::Unreadable);
             tell(Some((path, unread)));
         }
     }
@@ -1247,7 +1245,9 @@ impl Core {
             match news.recv_timeout(Duration::from_millis(100)) {
                 Ok(ExportNews::Counted { percent, .. }) => progress(percent),
                 Ok(ExportNews::Measured { captured, .. }) => {
-                    let sets = captured.ok_or(AiRefusal::Closing)??;
+                    let sets = captured
+                        .ok_or(AiRefusal::Closing)?
+                        .map_err(capture_refusal)?;
                     let (number, name, _) = job.tracks.into_iter().next().unwrap_or_default();
                     return Ok(AiOutputLevels {
                         sample_rate: job.sample_rate,
@@ -1558,6 +1558,17 @@ enum DevicesState {
         attempt: u32,
         at: Instant,
     },
+}
+
+/// What the AI link is told when the output sets of a track could not be measured.
+fn capture_refusal(problem: CaptureProblem) -> AiRefusal {
+    match problem {
+        CaptureProblem::NotLoaded => AiRefusal::PluginNotLoaded,
+        CaptureProblem::TooLong { sets, longest_s } => {
+            AiRefusal::CaptureTooLong { sets, longest_s }
+        }
+        CaptureProblem::Cannot(why) => AiRefusal::Cannot(why),
+    }
 }
 
 /// A key, pedal or bend to the instruments of the tracks that take keyboard `source` (so to
@@ -2244,7 +2255,7 @@ impl Audio {
     /// `EngineOp::Plug` for an effect.
     fn plug_effect(
         &mut self,
-        strip: crate::play::StripSeat,
+        strip: crate::feed::StripSeat,
         slot: usize,
         plugin: Box<dyn meloet_engine::Effect>,
     ) {
@@ -2566,19 +2577,6 @@ fn source_names(sources: &[Arc<meloet_model::AudioSource>]) -> Vec<([u8; 16], St
     sources.iter().map(|s| (s.uid, s.file.clone())).collect()
 }
 
-pub(crate) fn click_command(settings: crate::settings::ClickSettings) -> EngineCommand {
-    use meloet_protocol::{ClickSound, ClickWhen};
-    EngineCommand::SetClick {
-        sound: match settings.sound {
-            ClickSound::Beep => meloet_engine::ClickSound::Beep,
-            ClickSound::Tick => meloet_engine::ClickSound::Tick,
-            ClickSound::Cowbell => meloet_engine::ClickSound::Cowbell,
-        },
-        gain: 10f32.powf(settings.volume_db / 20.0),
-        recording_only: settings.when == ClickWhen::RecordingOnly,
-    }
-}
-
 fn voice_command(seat: usize, voice: Option<VoiceSpec>) -> EngineCommand {
     EngineCommand::SetVoice {
         track: seat,
@@ -2590,40 +2588,6 @@ fn voice_command(seat: usize, voice: Option<VoiceSpec>) -> EngineCommand {
                 on: v.on,
             }
         }),
-    }
-}
-
-/// The lanes of a track as the engine takes them.
-pub(crate) fn auto_lanes(lanes: Vec<crate::play::SeatLane>) -> Vec<meloet_engine::AutoLane> {
-    (lanes.into_iter())
-        .map(|lane| meloet_engine::AutoLane {
-            target: lane.target,
-            step: lane.step,
-            points: lane.points,
-            curves: lane.curves,
-            slot: lane.slot,
-            effect: lane.effect,
-        })
-        .collect()
-}
-
-pub(crate) fn sequence_event(e: PlayEvent) -> SequenceEvent {
-    SequenceEvent {
-        tick: e.tick,
-        event: match e.kind {
-            PlayKind::NoteOn { key, velocity } => InstrumentEvent::NoteOn {
-                note: key,
-                velocity,
-            },
-            PlayKind::NoteOff { key } => InstrumentEvent::NoteOff { note: key },
-            PlayKind::Control(ControlValue::Cc { number, value }) => InstrumentEvent::Control {
-                controller: number,
-                value,
-            },
-            PlayKind::Control(ControlValue::PitchBend(value)) => {
-                InstrumentEvent::PitchBend { value }
-            }
-        },
     }
 }
 
@@ -4462,20 +4426,6 @@ fn first_folder(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathB
     (folder.filter(|d| d.is_dir()))
         .or(songs_dir.filter(|d| d.is_dir()))
         .map(Path::to_path_buf)
-}
-
-/// The song with `state` as the state of the plugin at `place`: what a save writes. The
-/// song itself keeps the state it knows.
-pub(crate) fn with_plugin_state(song: &mut Song, place: PluginPlace, state: Vec<u8>) {
-    let Some(key) = song.doc.plugin(place).map(|p| p.key.clone()) else {
-        return;
-    };
-    if state.is_empty() {
-        return;
-    }
-    if let Ok(edit) = set_plugin_state(&song.doc, place, &key, state.into(), PluginChange::Window) {
-        song.doc = edit.doc;
-    }
 }
 
 /// Does [`Effect::SaveSong`] and gives its answer. The audio the song names is put into

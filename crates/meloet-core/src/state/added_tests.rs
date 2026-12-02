@@ -14,8 +14,9 @@ use meloet_sounds::sf2store::Sf2Preset;
 
 use super::*;
 use crate::catalog::tests::{COMP_LV2, DRUMS_LV2, SURGE_LV2, SURGE_VST3, scanned};
+use crate::feed::{Spot, StripSeat};
 use crate::play::tests::{cmd, event, off, on, ready, report, started, status};
-use crate::play::{AUDITION_SEAT, RecordReport, Spot, StripSeat};
+use crate::play::{AUDITION_SEAT, RecordReport};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 

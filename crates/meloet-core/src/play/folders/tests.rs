@@ -6,8 +6,8 @@ use meloet_model::{InstrumentRef, Song, StripId, Track, TrackColor, TrackId};
 use meloet_protocol::{Command, EffectKind, InsertRef, StepName, StripRef};
 
 use crate::export::told::Told;
+use crate::feed::{EngineOp, StripSeat};
 use crate::play::tests::{cmd, ready, started};
-use crate::play::{EngineOp, StripSeat};
 use crate::state::{Effect, Input, Model};
 
 /// Tracks 1 to `n` (seats 0 to n − 1), opened as if read from a file.

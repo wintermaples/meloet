@@ -13,7 +13,8 @@ use meloet_model::record::{HeldControls, RecEvent, Recorded, Recorder};
 use meloet_model::{ClipId, Doc, KeysArmError, TickRange, TrackId};
 use meloet_protocol::{KeysInView, KeysRecordingView, StatusMessage};
 
-use super::{EngineOp, Play, Rec};
+use super::{Play, Rec};
+use crate::feed::EngineOp;
 use crate::state::Effect;
 
 /// A keys track other than the keys target that a recording goes to.

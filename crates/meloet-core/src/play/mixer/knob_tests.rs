@@ -12,7 +12,7 @@ use meloet_protocol::{
 };
 
 use super::Preview;
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready, status};
 use crate::state::{Effect, Input, Model};
 

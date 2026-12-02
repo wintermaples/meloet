@@ -6,7 +6,7 @@ use std::path::Path;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    AudioShape, ClipId, FileClock, MonitorFx, NewAudio, TempoMap, TrackId, TrackKind, VocalInput,
+    AudioShape, ClipId, FileClock, NewAudio, TempoMap, TrackId, TrackKind, VocalInput,
     VocalRecording, edit,
 };
 use meloet_protocol::{
@@ -15,7 +15,8 @@ use meloet_protocol::{
 };
 use sha2::{Digest, Sha256};
 
-use super::{Cut, EngineOp, Play, Rec};
+use super::{Cut, Play, Rec};
+use crate::feed::{EngineOp, VoiceSpec};
 use crate::state::{Effect, vocal_input_view};
 use crate::vocalrec::{self, Marks, NoteFile, RecNote, Written};
 
@@ -77,16 +78,6 @@ pub(super) fn audio_clip_view(
 pub struct OpenInput {
     pub channels: u16,
     pub sample_rate: u32,
-}
-
-/// What a vocal track sounds in the engine (`EngineOp::Voice`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct VoiceSpec {
-    pub input: VocalInput,
-    /// The ● and the monitor are on, and the input has the channels.
-    pub on: bool,
-    /// What the voice goes through before it is heard.
-    pub fx: MonitorFx,
 }
 
 /// A file a recording asks the disk writer for.

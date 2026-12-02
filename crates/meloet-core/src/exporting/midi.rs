@@ -100,7 +100,7 @@ pub(crate) fn files(
     let mut taken = Vec::new();
     let mut out = Vec::new();
     for &i in places {
-        let name = super::job::free_name(&doc.tracks[i].name, ending, &taken);
+        let name = super::free_name(&doc.tracks[i].name, ending, &taken);
         taken.push(name.clone());
         out.push(MidiOut {
             path: place.join(name),

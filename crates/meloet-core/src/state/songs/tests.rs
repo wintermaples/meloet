@@ -6,10 +6,11 @@ use meloet_protocol::{
     Command, SongAnswer, SongDialogKind, SongDialogView, SongFile, StatusMessage, TransportState,
 };
 
+use crate::feed::EngineOp;
 use crate::play::tests::{
     cmd, event, new_song_without_pack, off, on, ready, record_once, report, started, status,
 };
-use crate::play::{EngineOp, Heard, RecordReport};
+use crate::play::{Heard, RecordReport};
 use crate::service::{read_song, save_song};
 use crate::settings::temp_dir;
 use crate::state::{Effect, Input, Model};

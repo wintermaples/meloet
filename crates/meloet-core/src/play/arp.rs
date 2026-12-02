@@ -75,7 +75,8 @@ mod tests {
 
     use super::super::recent::{HeldNow, Played};
     use super::super::tests::{cmd, event, off, on, ready, report, started};
-    use super::super::{EngineOp, Heard, RecordReport};
+    use super::super::{Heard, RecordReport};
+    use crate::feed::EngineOp;
     use crate::state::{Effect, Input, Model};
 
     const S: u64 = 1_000_000;

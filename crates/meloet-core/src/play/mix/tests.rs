@@ -4,7 +4,7 @@ use std::sync::Arc;
 use meloet_model::{InstrumentRef, Song, Track, TrackColor, TrackId};
 use meloet_protocol::{Command, SongFile, TransportState};
 
-use crate::play::EngineOp;
+use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready, started};
 use crate::state::{Effect, Input, Model};
 

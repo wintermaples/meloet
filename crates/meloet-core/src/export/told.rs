@@ -11,13 +11,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use meloet_model::{Doc, PluginOutputs, PluginPlace, Song, TrackId};
-use meloet_protocol::{PluginSlotRef, PluginWindowKind};
+use meloet_protocol::PluginSlotRef;
 
-use crate::play::{EngineOp, Play, PlugState};
+use crate::exporting::KnownPlugins;
+use crate::feed::EngineOp;
+use crate::play::{Play, PlugState};
 use crate::state::Effect;
-
-/// The plugins this PC has, as the rules are told them (`Catalog::bundles`).
-pub type KnownPlugins = Vec<(Arc<str>, PathBuf, PluginWindowKind)>;
 
 /// A plugin of the song that sounds in the export.
 #[derive(Debug, Clone, PartialEq, Eq)]

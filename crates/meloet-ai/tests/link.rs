@@ -963,8 +963,9 @@ fn a_note_is_rendered_into_the_private_folder() {
     // Turning the link off takes the files away.
     r.core
         .send(meloet_protocol::Command::SetAiLink { on: false });
-    wait_for("the files gone", || !file.exists());
-    assert!(std::fs::read_dir(&private).unwrap().next().is_none());
+    wait_for("the files gone", || {
+        std::fs::read_dir(&private).unwrap().next().is_none()
+    });
 }
 
 #[test]

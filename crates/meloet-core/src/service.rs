@@ -611,7 +611,7 @@ impl Core {
             Sf2Store::open(options.sf2_dir.clone(), Box::new(done))
         };
         let wishes = (settings.sound.buffer, settings.sound.sample_rate);
-        let _workers = crate::render_threads::chosen(settings.render_threads);
+        let workers = crate::render_threads::chosen(settings.render_threads);
         let mut model = Model::new(settings)
             .with_pc_language(options.pc_language)
             .with_sounds(library.installed());
@@ -685,6 +685,7 @@ impl Core {
         let parts = Engine::new(EngineConfig {
             sample_rate: 48_000,
             max_tracks: MAX_TRACKS,
+            workers,
             ..EngineConfig::default()
         });
         let shared = Arc::new(Shared {

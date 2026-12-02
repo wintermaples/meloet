@@ -6,6 +6,9 @@
 //! `cargo test --release -p meloet-sound --test tracks_speed -- --ignored --nocapture`
 //! With `MELOET_PACK=<the folder of a sound pack>` the sampled sounds are the pack's; without
 //! it they are the computed ones in their place. `MELOET_TRACKS=64,1024`: other track counts.
+//! `MELOET_WORKERS=0,5`: each count of tracks with these numbers of workers beside the thread
+//! of the test (at the priority they start with, as that thread is; they take part when the
+//! engine finds the tracks' work large enough, as in a stream).
 
 mod support;
 
@@ -13,6 +16,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
+use meloet_engine::crew::CrewPriority;
 use meloet_engine::{
     BlockTiming, Engine, EngineCommand, EngineConfig, EngineParts, Instrument, InstrumentEvent,
     MAX_TRACKS, MixStrip, Sequence, SequenceEvent,
@@ -130,12 +134,13 @@ fn send(parts: &mut EngineParts, command: EngineCommand) {
     }
 }
 
-fn song(tracks: usize, sounds: &Sounds) -> EngineParts {
+fn song(tracks: usize, sounds: &Sounds, workers: usize) -> EngineParts {
     let mut parts = Engine::new(EngineConfig {
         sample_rate: SR as u32,
         max_frames: 1024,
         max_tracks: MAX_TRACKS,
-        ..EngineConfig::default()
+        workers,
+        worker_priority: CrewPriority::Normal,
     });
     let mut out = [0.0f32; BLOCK * 2];
     let tempo = Tempo::from_centi(9600).unwrap();
@@ -239,15 +244,35 @@ fn time_per_block() {
         "stretches a block while playing: of the song, and of a track (the mean over the tracks)"
     );
     println!(
-        "{:>6} {:>8} {:>8} {:>8} {:>8} {:>8} {:>8} {:>9} {:>9}",
-        "tracks", "stopped", "median", "p99", "playing", "median", "p99", "stretches", "a track"
+        "threads: those the tracks of the last block were rendered on; waited: how long the \
+         thread of the test waited for workers a block, in % of the block"
     );
+    println!(
+        "{:>6} {:>7} {:>8} {:>8} {:>8} {:>8} {:>8} {:>8} {:>9} {:>9} {:>7} {:>7}",
+        "tracks",
+        "workers",
+        "stopped",
+        "median",
+        "p99",
+        "playing",
+        "median",
+        "p99",
+        "stretches",
+        "a track",
+        "threads",
+        "waited"
+    );
+    let workers: Vec<usize> = match std::env::var("MELOET_WORKERS") {
+        Ok(list) => list.split(',').filter_map(|n| n.parse().ok()).collect(),
+        Err(_) => vec![0],
+    };
     let counts: Vec<usize> = match std::env::var("MELOET_TRACKS") {
         Ok(list) => list.split(',').filter_map(|n| n.parse().ok()).collect(),
         Err(_) => vec![16, 64, 128, 1024],
     };
-    for tracks in counts {
-        let mut parts = song(tracks, &sounds);
+    let runs = (counts.iter()).flat_map(|tracks| workers.iter().map(move |w| (*tracks, *w)));
+    for (tracks, workers) in runs {
+        let mut parts = song(tracks, &sounds, workers);
         // Past the fades of what was just put in.
         time(&mut parts, 2000);
         let stopped = time(&mut parts, 2000);
@@ -256,7 +281,11 @@ fn time_per_block() {
         let blocks = if tracks > 256 { 400 } else { 2000 };
         let meters = parts.handle.meters().clone();
         let before = (meters.stretches(), meters.track_stretches());
+        let waited = meters.crew_waited_ns();
         let playing = time(&mut parts, blocks);
+        let waited = (meters.crew_waited_ns() - waited) as f64 / 1e3 / blocks as f64;
+        let waited = waited / block_us * 100.0;
+        let threads = meters.crew_threads();
         let stretches = (meters.stretches() - before.0) as f64 / blocks as f64;
         // The audition seat is cut with the tracks.
         let a_track =
@@ -266,7 +295,8 @@ fn time_per_block() {
         };
         let pct = |us: f64| us / block_us * 100.0;
         println!(
-            "{tracks:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {stretches:>9.2} {a_track:>9.2}",
+            "{tracks:>6} {workers:>7} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {stretches:>9.2} \
+             {a_track:>9.2} {threads:>7} {waited:>7.2}",
             pct(a),
             pct(b),
             pct(c),

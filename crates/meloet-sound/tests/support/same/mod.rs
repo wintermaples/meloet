@@ -16,6 +16,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
+use meloet_engine::crew::CrewPriority;
 use meloet_engine::{
     AnalysisReader, AutoLane, BlockTiming, ClipRegion, ClipTable, Effect, Engine, EngineCommand,
     EngineConfig, EngineParts, InputFeed, InputTap, Instrument, MidiIn, MixStrip, Sequence,
@@ -97,6 +98,9 @@ pub struct Run {
     pub plan: &'static Plan,
     /// Threads besides the audio thread that render tracks.
     pub workers: usize,
+    /// Not 0: the threads spin or yield for random times as they hand out the tracks (only
+    /// when the engine is built with its `dev-hooks`).
+    pub jitter: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,17 +109,20 @@ pub enum Mode {
     Export,
 }
 
-/// The engine of a run.
+/// The engine of a run. With workers they take part in every block, at the priority they
+/// start with, so that all of them can at once.
 fn engine(run: &Run) -> EngineParts {
-    assert_eq!(
-        run.workers, 0,
-        "this engine renders on its audio thread only: workers must be 0"
-    );
-    Engine::new(EngineConfig {
+    let mut parts = Engine::new(EngineConfig {
         sample_rate: RATE,
         max_frames: run.plan.max_frames,
+        workers: run.workers,
+        worker_priority: CrewPriority::Normal,
         ..EngineConfig::default()
-    })
+    });
+    assert_eq!(parts.engine.crew_fit(), run.workers);
+    parts.engine.crew_always();
+    parts.engine.crew_jitter(run.jitter);
+    parts
 }
 
 pub fn render(song: &Song, run: &Run, kit: &Kit) -> Take {

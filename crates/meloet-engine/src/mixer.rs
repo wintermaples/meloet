@@ -8,7 +8,6 @@ use rtrb::Producer;
 use crate::automation::{AutoClock, AutoSet, EFFECT_STEP};
 use crate::effect::{Effect, EffectContext};
 use crate::listen::ListenAid;
-use crate::transport::TrackSet;
 
 /// The insert slots of a strip. Sound goes through them from the first to the last.
 pub const INSERT_SLOTS: usize = 4;
@@ -312,7 +311,7 @@ impl Slot {
             && !self.compared
             && !self.watched
             && self.trim.plain()
-            && self.key.is_none_or(|key| !keys.written.contains(key))
+            && self.key.is_none_or(|key| !keys.hears(key))
             && self.effect.as_ref().is_none_or(|effect| effect.resting())
     }
 
@@ -444,10 +443,9 @@ fn run(
 /// the slots that hear one of them are to have them (「何の音で下げるか」, round 13 P2).
 #[derive(Clone, Copy)]
 pub(crate) struct Keys<'a> {
-    /// Left and right of each track, over the piece.
-    pub bufs: &'a [[Box<[f32]>; 2]],
-    /// The tracks whose sound in `bufs` the slots of this strip hear now.
-    pub written: TrackSet,
+    /// The tracks whose sound the slots of this strip hear now, each with its left and right
+    /// over the piece.
+    pub heard: &'a [(usize, [&'a [f32]; 2])],
     /// What a slot hears of any other track.
     pub silence: &'a [f32],
     /// Where the sound of the `Io` begins in the piece.
@@ -457,8 +455,7 @@ pub(crate) struct Keys<'a> {
 impl Keys<'static> {
     /// For a strip whose slots hear only their own sound.
     pub const NONE: Keys<'static> = Keys {
-        bufs: &[],
-        written: TrackSet::EMPTY,
+        heard: &[],
         silence: &[],
         from: 0,
     };
@@ -469,11 +466,17 @@ impl<'a> Keys<'a> {
     fn of(&self, key: Option<usize>, frames: usize) -> Option<[&'a [f32]; 2]> {
         let track = key?;
         let span = self.from..self.from + frames;
-        let side = |at: usize| match self.bufs.get(track) {
-            Some(bufs) if self.written.contains(track) => bufs[at].get(span.clone()),
-            _ => self.silence.get(..frames),
-        };
-        Some([side(0)?, side(1)?])
+        match self.heard.iter().find(|(heard, _)| *heard == track) {
+            Some((_, [left, right])) => Some([left.get(span.clone())?, right.get(span)?]),
+            None => {
+                let silence = self.silence.get(..frames)?;
+                Some([silence, silence])
+            }
+        }
+    }
+
+    fn hears(&self, track: usize) -> bool {
+        self.heard.iter().any(|(heard, _)| *heard == track)
     }
 
     fn at(self, from: usize) -> Keys<'a> {

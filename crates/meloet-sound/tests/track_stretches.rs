@@ -13,23 +13,21 @@ fn plans() -> impl Iterator<Item = Run> {
     // One size of block, sizes in turn, blocks of 7 frames, pieces shorter than a block.
     (PLANS.iter())
         .filter(|plan| ["b256", "mixed", "b7", "pieces"].contains(&plan.name))
-        .map(|plan| Run { plan, workers: 0 })
+        .map(|plan| Run {
+            plan,
+            workers: 0,
+            jitter: 0,
+        })
 }
 
 /// A track with an EQ, a compressor, a delay that follows the tempo and lanes on its fader,
 /// its pan and the delay: the same with a silent track beside it that plays nothing, that
 /// plays many notes, or that a solo keeps from playing, at one tempo and through a ramp.
-#[test]
-fn a_track_sounds_the_same_whatever_plays_beside_it() {
-    let kit = Kit::new();
+fn a_track_sounds_the_same_whatever_plays_beside_it(kit: &Kit) {
     for [one, other] in same::songs::beside() {
         for run in plans() {
             let name = format!("{} and {} ({})", one.name, other.name, run.plan.name);
-            let report = compare(
-                &name,
-                &render(&one, &run, &kit),
-                &render(&other, &run, &kit),
-            );
+            let report = compare(&name, &render(&one, &run, kit), &render(&other, &run, kit));
             assert!(report.same(), "{report}");
         }
     }
@@ -49,9 +47,7 @@ fn the_keys() -> Song {
 
 /// The jobs of the tracks run level after level (each track after the tracks its slots
 /// hear): that gives the sound of running them in the order the tracks are summed in.
-#[test]
-fn the_levels_of_the_keys_change_nothing() {
-    let kit = Kit::new();
+fn the_levels_of_the_keys_change_nothing(kit: &Kit) {
     let by_levels = the_keys();
     let in_order = Song {
         play: keys_in_order,
@@ -61,9 +57,17 @@ fn the_levels_of_the_keys_change_nothing() {
         let name = format!("keys ({})", run.plan.name);
         let report = compare(
             &name,
-            &render(&by_levels, &run, &kit),
-            &render(&in_order, &run, &kit),
+            &render(&by_levels, &run, kit),
+            &render(&in_order, &run, kit),
         );
         assert!(report.same(), "{report}");
     }
+}
+
+/// One test: the songs' sample files are made once, in one place.
+#[test]
+fn tracks_are_cut_at_their_own_points() {
+    let kit = Kit::new();
+    a_track_sounds_the_same_whatever_plays_beside_it(&kit);
+    the_levels_of_the_keys_change_nothing(&kit);
 }

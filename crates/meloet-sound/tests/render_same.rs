@@ -11,6 +11,9 @@
 //! - `check:<dir>`: compares with the takes in `<dir>` and fails where any part;
 //! - `diff:<dir>`: as `check`, and only reports (where a change is meant to change the sound);
 //! - `workers:<n>,<n>,...`: renders with each number of workers and compares with the first.
+//!   The workers take part in every block. `MELOET_SAME_JITTER=<seed>` (with the engine's
+//!   `dev-hooks`: `--features meloet-engine/dev-hooks`) makes the threads spin and yield for
+//!   random times as they hand out the tracks.
 //!
 //! `MELOET_SAME_SONGS=mixer,band64` and `MELOET_SAME_PLANS=mixed,b7` choose; `MELOET_SAME_JOBS`
 //! is how many render at once (4). Takes hold what the PC's libm gives for `sin` and `exp`:
@@ -87,7 +90,15 @@ fn timed(song: &Song, run: &Run, kit: &Kit) -> (Take, f64) {
 
 fn job(task: &Task, song: &Song, plan: &'static Plan, kit: &Kit) -> Outcome {
     let name = format!("{}/{}", song.name, plan.name);
-    let run = |workers| Run { plan, workers };
+    let jitter = match std::env::var("MELOET_SAME_JITTER") {
+        Ok(seed) => seed.parse().expect("MELOET_SAME_JITTER: a number"),
+        Err(_) => 0,
+    };
+    let run = |workers| Run {
+        plan,
+        workers,
+        jitter: if workers > 0 { jitter } else { 0 },
+    };
     let compared = |reports: Vec<same::Report>, took: String| {
         let same = reports.iter().all(|r| r.same());
         let out_max = reports.iter().map(|r| r.out_max()).fold(0.0, f64::max);

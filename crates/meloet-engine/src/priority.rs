@@ -11,9 +11,10 @@
 //! The crew's workers ([`crate::crew`]) get the same priority, one after another
 //! ([`raise_in_turn`]). Through rtkit the process gets a soft `RLIMIT_RTTIME` below the hard
 //! one, and a SIGXCPU handler: a real-time thread that runs past the soft limit without
-//! sleeping makes the kernel send SIGXCPU, and the handler drops the workers to a normal
-//! priority (the crew then leaves them out) instead of the default action, which ends the
-//! process. Past the hard limit the kernel sends SIGKILL, as before.
+//! sleeping makes the kernel send SIGXCPU, and the handler drops the workers and the stream's
+//! own thread to a normal priority (the crew then leaves the workers out, and the stream may
+//! be late where it was on time) instead of the default action, which ends the process. Past
+//! the hard limit the kernel sends SIGKILL, as before.
 
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -32,6 +33,16 @@ const LOOK: Duration = Duration::from_millis(10);
 pub(crate) struct ThreadNote {
     thread: Arc<AtomicI32>,
     noted: bool,
+}
+
+impl Drop for ThreadNote {
+    fn drop(&mut self) {
+        // The callback is gone, and its thread goes with the stream.
+        let id = self.thread.load(Ordering::Acquire);
+        if id != 0 {
+            unseat(id);
+        }
+    }
 }
 
 impl ThreadNote {
@@ -61,7 +72,14 @@ pub(crate) fn ask_for(what: &'static str) -> ThreadNote {
                     return;
                 }
                 if id != 0 {
-                    report(what, raise(id));
+                    // Seated first, for the SIGXCPU handler; without a seat it is raised all
+                    // the same.
+                    let seated = seat(id);
+                    let got = raise(id);
+                    if seated && (got.is_err() || Arc::strong_count(&seen) == 1) {
+                        unseat(id);
+                    }
+                    report(what, got);
                     return;
                 }
                 // The helper's own thread, never the stream's.
@@ -213,8 +231,8 @@ fn by_rtkit(id: libc::pid_t) -> Result<u32, String> {
     Ok(priority)
 }
 
-/// Seats for the SIGXCPU handler: the workers of every crew of the process that run at a
-/// real-time priority, by thread id (0 = free).
+/// Seats for the SIGXCPU handler: the threads of the streams and the workers of every crew
+/// of the process that run at a real-time priority, by thread id (0 = free).
 const SEATS: usize = 128;
 static SEATED: [AtomicI32; SEATS] = [const { AtomicI32::new(0) }; SEATS];
 /// How often the handler ran.
@@ -328,6 +346,37 @@ mod tests {
             // A PC that gives no real-time priority runs the thread as it was.
             None => eprintln!("this PC gave no real-time priority; the thread ran as it was"),
         }
+    }
+
+    /// The stream's thread has a seat for the SIGXCPU handler while it runs at a real-time
+    /// priority, and gives it back when the callback is gone.
+    #[test]
+    fn the_thread_of_a_stream_is_seated_while_it_is_raised() {
+        let seated = |id: libc::pid_t| SEATED.iter().any(|s| s.load(Ordering::SeqCst) == id);
+        let mut note = ask_for("test");
+        let callback = std::thread::spawn(move || {
+            note.note();
+            // SAFETY: a plain call.
+            let me = unsafe { libc::gettid() };
+            let mut raised = false;
+            for _ in 0..200 {
+                if policy(me).0 == libc::SCHED_FIFO {
+                    raised = true;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let was = seated(me);
+            drop(note);
+            (me, raised, was, seated(me))
+        });
+        let (id, raised, was, after) = callback.join().unwrap();
+        if raised {
+            assert!(was, "thread {id} was raised without a seat");
+        } else {
+            eprintln!("this PC gave no real-time priority; the thread ran as it was");
+        }
+        assert!(!after, "thread {id} kept its seat");
     }
 
     #[test]

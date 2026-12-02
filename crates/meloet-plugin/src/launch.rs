@@ -24,16 +24,78 @@
 //! [`crate::wire::ScanOutput`], one plugin after another and passing over the ids `--skip`
 //! names, and ends after `Done` or `Broken`.
 
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use crate::ipc::Mapping;
 use crate::key::PluginFormat;
+use crate::os;
 
 /// The argument of `host` that makes the process one for an export.
 pub const OFFLINE: &str = "--offline";
+
+/// What this process was handed by its parent ([`take_stdio`]); on Linux a file descriptor.
+pub struct Handle(pub(crate) os::launch::Handle);
+
+/// A socket between meloet and a host process: the control socket, or the one a scan
+/// writes to. Bytes each way, in order.
+pub struct Channel(pub(crate) os::launch::Channel);
+
+impl Channel {
+    /// Both ends of a new channel.
+    pub fn pair() -> io::Result<(Channel, Channel)> {
+        let (a, b) = os::launch::pair()?;
+        Ok((Channel(a), Channel(b)))
+    }
+
+    /// How long a read waits; `None` waits for ever.
+    pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+        os::launch::set_read_timeout(&self.0, timeout)
+    }
+
+    /// Takes what has arrived, without waiting: 0 when the other end closed, an error of the
+    /// kind [`io::ErrorKind::WouldBlock`] when nothing has arrived.
+    pub fn read_now(&self, buf: &mut [u8]) -> io::Result<usize> {
+        os::launch::read_now(&self.0, buf)
+    }
+}
+
+impl Read for Channel {
+    #[inline]
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        os::launch::read(&mut self.0, buf)
+    }
+}
+
+impl Write for Channel {
+    #[inline]
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        os::launch::write(&mut self.0, buf)
+    }
+
+    #[inline]
+    fn flush(&mut self) -> io::Result<()> {
+        os::launch::flush(&mut self.0)
+    }
+}
+
+/// The control socket a host process was handed.
+impl From<Handle> for Channel {
+    fn from(handle: Handle) -> Channel {
+        Channel(os::launch::channel_from(handle.0))
+    }
+}
+
+/// The socket a scan was handed, written as a file.
+impl From<Handle> for File {
+    fn from(handle: Handle) -> File {
+        os::launch::file_from(handle.0)
+    }
+}
 
 fn base(exe: &Path, mode: &str) -> Command {
     let mut command = Command::new(exe);
@@ -45,16 +107,10 @@ fn base(exe: &Path, mode: &str) -> Command {
     command
 }
 
-/// A copy of `fd` for the child's standard input, output or error. The command owns it:
-/// drop the command once the child is spawned, or a socket handed over never reads as closed.
-fn hand(fd: BorrowedFd<'_>) -> std::io::Result<Stdio> {
-    Ok(Stdio::from(fd.try_clone_to_owned()?))
-}
-
-fn finish(mut command: Command, log: Option<BorrowedFd<'_>>) -> std::io::Result<Command> {
+fn finish(mut command: Command, log: Option<&File>) -> io::Result<Command> {
     command.arg("--parent").arg(std::process::id().to_string());
     if let Some(log) = log {
-        command.arg("--log").stderr(hand(log)?);
+        command.arg("--log").stderr(os::launch::hand_file(log)?);
     }
     Ok(command)
 }
@@ -62,6 +118,10 @@ fn finish(mut command: Command, log: Option<BorrowedFd<'_>>) -> std::io::Result<
 /// The command for a host process. Spawn it from a thread that lives as long as the child
 /// may: the child asks to be killed when the thread that spawned it ends
 /// ([`die_with_parent`]).
+///
+/// The command owns copies of `control`, `memory` and `log` for the child's standard input,
+/// output and error: drop the command once the child is spawned, or a socket handed over
+/// never reads as closed.
 ///
 /// `log`: where the process's standard output and standard error go (what plugins print);
 /// `None` is `/dev/null`.
@@ -71,16 +131,18 @@ fn finish(mut command: Command, log: Option<BorrowedFd<'_>>) -> std::io::Result<
 /// priority, before the first message.
 pub fn host_command(
     exe: &Path,
-    control: BorrowedFd<'_>,
-    memory: BorrowedFd<'_>,
-    log: Option<BorrowedFd<'_>>,
+    control: &Channel,
+    memory: &Mapping,
+    log: Option<&File>,
     offline: bool,
-) -> std::io::Result<Command> {
+) -> io::Result<Command> {
     let mut command = base(exe, "host");
     if offline {
         command.arg(OFFLINE);
     }
-    command.stdin(hand(control)?).stdout(hand(memory)?);
+    command
+        .stdin(os::launch::hand_channel(&control.0)?)
+        .stdout(memory.hand()?);
     finish(command, log)
 }
 
@@ -91,22 +153,22 @@ pub fn scan_command(
     format: PluginFormat,
     bundle: &Path,
     skip: &[String],
-    out: BorrowedFd<'_>,
-    log: Option<BorrowedFd<'_>>,
-) -> std::io::Result<Command> {
+    out: &Channel,
+    log: Option<&File>,
+) -> io::Result<Command> {
     let mut command = base(exe, "scan");
     command.arg(format.prefix()).arg(bundle);
     for id in skip {
         command.arg("--skip").arg(id);
     }
-    command.stdout(hand(out)?);
+    command.stdout(os::launch::hand_channel(&out.0)?);
     finish(command, log)
 }
 
 /// Starts `command`, one child at a time in all of meloet. Under LLDB (CodeLLDB 1.12.3 in
 /// VS Code) meloet stayed stopped for good when the scan's threads started children at the
 /// same moment; gdb and no debugger were fine. A start takes about a millisecond.
-pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
+pub fn spawn(command: &mut Command) -> io::Result<Child> {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     command.spawn()
@@ -124,67 +186,39 @@ pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
 /// thread, and for the threads and processes it starts from now on. A process calls it before
 /// it starts a thread.
 pub fn low_priority() {
-    // SAFETY: a plain system call.
-    unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, 19) };
+    os::launch::low_priority()
 }
 
-/// Waits until `fd` has something to read, or its other end closed. False when `timeout`
-/// passed first.
-pub fn wait_readable(fd: BorrowedFd<'_>, timeout: Duration) -> bool {
-    let mut poll = libc::pollfd {
-        fd: fd.as_raw_fd(),
-        events: libc::POLLIN,
-        revents: 0,
-    };
-    let ms = timeout.as_millis().min(i32::MAX as u128) as libc::c_int;
-    // SAFETY: one valid pollfd.
-    unsafe { libc::poll(&mut poll, 1, ms) > 0 }
+/// Waits until `channel` has something to read, or its other end closed. False when
+/// `timeout` passed first.
+pub fn wait_readable(channel: &Channel, timeout: Duration) -> bool {
+    os::launch::wait_readable(&channel.0, timeout)
 }
 
 /// A handle on a child process that stays the same process whatever happens to its pid.
 /// Open it before the child is waited for.
-pub struct PidFd(OwnedFd);
+pub struct PidFd(os::launch::PidFd);
 
 impl PidFd {
-    pub fn open(pid: u32) -> std::io::Result<PidFd> {
-        // SAFETY: a plain system call; the descriptor it returns is ours alone. It is
-        // close-on-exec by itself.
-        let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid as libc::pid_t, 0) };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        // SAFETY: just opened, owned by nothing else.
-        Ok(PidFd(unsafe { OwnedFd::from_raw_fd(fd as RawFd) }))
+    pub fn open(pid: u32) -> io::Result<PidFd> {
+        os::launch::PidFd::open(pid).map(PidFd)
     }
 
     /// Whether the process has ended, waiting up to `timeout` for it.
     pub fn exited(&self, timeout: Duration) -> bool {
-        wait_readable(self.0.as_fd(), timeout)
+        self.0.exited(timeout)
     }
 
     /// SIGKILL. An error when the process is gone already.
-    pub fn kill(&self) -> std::io::Result<()> {
-        // SAFETY: a plain system call on a descriptor this owns.
-        let done = unsafe {
-            libc::syscall(
-                libc::SYS_pidfd_send_signal,
-                self.0.as_raw_fd(),
-                libc::SIGKILL,
-                std::ptr::null::<libc::siginfo_t>(),
-                0,
-            )
-        };
-        if done < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        Ok(())
+    pub fn kill(&self) -> io::Result<()> {
+        self.0.kill()
     }
 }
 
 /// What the parent handed over as standard input and standard output.
 pub struct Handed {
-    pub input: Option<OwnedFd>,
-    pub output: Option<OwnedFd>,
+    pub input: Option<Handle>,
+    pub output: Option<Handle>,
 }
 
 /// In the child, first of all: takes the descriptors the parent handed over as the standard
@@ -192,67 +226,17 @@ pub struct Handed {
 /// standard error unless `log`, which sends both to what came as standard error. Whatever a
 /// plugin prints ends up there and nowhere else.
 pub fn take_stdio(log: bool) -> Handed {
-    // SAFETY: plain descriptor calls; a failure leaves the descriptor as it was. The copies
-    // are above 2, close-on-exec and owned by nothing else.
-    unsafe {
-        let take = |fd: RawFd| {
-            let copy = libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 3);
-            (copy >= 0).then(|| OwnedFd::from_raw_fd(copy))
-        };
-        let handed = Handed {
-            input: take(0),
-            output: take(1),
-        };
-        let null = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR | libc::O_CLOEXEC);
-        if null >= 0 {
-            libc::dup2(null, 0);
-        }
-        let out = if log { 2 } else { null };
-        if out >= 0 {
-            libc::dup2(out, 1);
-            libc::dup2(out, 2);
-        }
-        if null > 2 {
-            libc::close(null);
-        }
-        handed
-    }
+    os::launch::take_stdio(log)
 }
 
-/// Whether `fd` is a socket.
-pub fn is_socket(fd: BorrowedFd<'_>) -> bool {
-    // SAFETY: fstat fills the zeroed struct or fails.
-    unsafe {
-        let mut stat: libc::stat = std::mem::zeroed();
-        libc::fstat(fd.as_raw_fd(), &mut stat) == 0 && stat.st_mode & libc::S_IFMT == libc::S_IFSOCK
-    }
+/// Whether `handle` is a socket.
+pub fn is_socket(handle: &Handle) -> bool {
+    os::launch::is_socket(&handle.0)
 }
 
 /// In the child: be killed when the thread that started this process ends, so no host process
 /// is left behind by a meloet that crashed. Ends the process at once if the parent is already
 /// gone (it went before this call).
 pub fn die_with_parent(parent: Option<u32>) {
-    // SAFETY: plain calls.
-    unsafe {
-        libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
-        if parent.is_some_and(|pid| libc::getppid() as u32 != pid) {
-            libc::_exit(0);
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn a_low_priority_is_the_calling_threads_and_of_what_it_starts() {
-        // SAFETY: a plain system call.
-        let nice = || unsafe { libc::getpriority(libc::PRIO_PROCESS, 0) };
-        let before = nice();
-        let lowered = std::thread::spawn(move || {
-            super::low_priority();
-            (nice(), std::thread::spawn(nice).join().unwrap())
-        });
-        assert_eq!(lowered.join().unwrap(), (19, 19));
-        assert_eq!(nice(), before);
-    }
+    os::launch::die_with_parent(parent)
 }

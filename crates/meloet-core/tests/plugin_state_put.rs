@@ -2,6 +2,7 @@
 //! and what a plugin is loaded again with: the plugin processes as `Hosts` drives them (the
 //! real `meloet-plughost` with its fake plugins, and stand-in processes). Every process is gone
 //! when its test ends.
+#![cfg(target_os = "linux")]
 
 mod plughost;
 

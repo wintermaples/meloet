@@ -9,15 +9,24 @@ mod lines;
 mod place;
 mod stub;
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as os;
+
 use std::collections::HashMap;
 use std::io::{BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
 use lines::{Line, MAX_LINE, read_line};
+use os::Stream;
 use place::Place;
 
 type Out = Arc<Mutex<std::io::Stdout>>;
@@ -48,7 +57,7 @@ struct Shared {
 }
 
 struct Link {
-    sock: UnixStream,
+    sock: Stream,
     shared: Arc<Shared>,
 }
 
@@ -78,7 +87,7 @@ impl Link {
 }
 
 /// Copies meloet's lines to stdout until it hangs up; then answers what it left unanswered.
-fn pump(sock: &UnixStream, at: String, out: Out, shared: Arc<Shared>) -> std::io::Result<()> {
+fn pump(sock: &Stream, at: String, out: Out, shared: Arc<Shared>) -> std::io::Result<()> {
     let mut reader = BufReader::new(sock.try_clone()?);
     std::thread::Builder::new()
         .name("meloet-mcp-socket".into())
@@ -144,7 +153,7 @@ fn connect(places: &[Place], out: &Out, greeting: &Greeting) -> Result<Link, Str
     let mut tried = Vec::new();
     for place in places {
         let at = format!("{} (from {})", place.path.display(), place.from);
-        match UnixStream::connect(&place.path) {
+        match os::connect(&place.path) {
             Ok(sock) => {
                 return greet(sock, &at, out, greeting).map_err(|e| {
                     let line = format!("{at}: connected, then {:?}: {e}", e.kind());
@@ -161,7 +170,7 @@ fn connect(places: &[Place], out: &Out, greeting: &Greeting) -> Result<Link, Str
     Err(place::report("connecting", &tried))
 }
 
-fn greet(sock: UnixStream, at: &str, out: &Out, greeting: &Greeting) -> std::io::Result<Link> {
+fn greet(sock: Stream, at: &str, out: &Out, greeting: &Greeting) -> std::io::Result<Link> {
     let shared = Arc::new(Shared::default());
     shared.alive.store(true, Ordering::SeqCst);
     let mut link = Link { sock, shared };

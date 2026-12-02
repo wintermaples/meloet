@@ -1,6 +1,7 @@
 //! What meloet asks of the operating system that several crates share: the clock every
 //! process agrees on, sleeping on a word of memory, writing a file whole, meloet's folders,
-//! whether a process is still there, and a real-time priority for a thread.
+//! whether a process is still there, a real-time priority for a thread, the user this process
+//! runs as, and the file of a local socket.
 //!
 //! The modules here are the same on every OS. The work is done in `linux/` or `windows/`, and
 //! only the one of the OS being built is compiled. What an OS does not have yet answers
@@ -26,6 +27,8 @@ pub mod fs;
 pub mod futex;
 pub mod process;
 pub mod rt;
+pub mod socket;
+pub mod user;
 
 /// The error of what this OS does not have (yet).
 pub fn unsupported() -> std::io::Error {

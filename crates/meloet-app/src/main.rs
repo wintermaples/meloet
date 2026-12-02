@@ -4,12 +4,18 @@ mod core_handle;
 #[cfg(feature = "dev-hooks")]
 mod devhooks;
 mod frame;
-mod logind;
 mod pcwindow;
-#[cfg(target_os = "linux")]
 mod single;
 mod takes;
-mod webprocess;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as os;
 
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -32,28 +38,6 @@ type Core = Arc<dyn CoreHandle>;
 /// How long the PC's ending waits for the recovery file. The session ends the programs 5 s
 /// after SIGTERM (systemd's `TimeoutStopSec` for app scopes); this leaves time to end.
 const ENDING_WAIT: Duration = Duration::from_secs(3);
-
-/// JavaScriptCore options for the page, as the environment WebKitWebProcess inherits.
-/// WebKitGTK collects the page in idle time with young-only (Eden) collections only, and in
-/// one long-lived page at 60 Hz the full collection almost never comes: what each frame held
-/// for a moment piles up in the old space (+0.7..0.8 MB/s of RSS while playing or recording).
-/// Without generations every one of those idle collections is full: about 3 a second, mostly
-/// 1..3 ms each.
-/// The page is drawn without the compositor: with it, a key waits for the compositor's next
-/// frame (8..10 ms more to the screen at p50) and an open mixer costs more. A value set from outside wins, to compare.
-const JSC_OPTIONS: &[(&str, &str)] = &[
-    ("JSC_useGenerationalGC", "0"),
-    ("WEBKIT_DISABLE_COMPOSITING_MODE", "1"),
-];
-
-fn set_jsc_options() {
-    for (name, value) in JSC_OPTIONS {
-        if std::env::var_os(name).is_none() {
-            // SAFETY: called first in main, before any thread exists.
-            unsafe { std::env::set_var(name, value) };
-        }
-    }
-}
 
 /// Takes the mp3 encoder's tuning knobs out of the environment, so that an exported mp3 is
 /// the same whatever the person's environment holds.
@@ -181,30 +165,6 @@ fn content_size(window: &WebviewWindow) -> Option<LogicalSize<f64>> {
     (size.width > 1.0 && size.height > 1.0).then_some(size)
 }
 
-/// What the window's own size counts besides its inside, in logical px: the title bar and the
-/// shadows where GTK draws them itself (Wayland), nothing where the window manager does.
-/// `None` before the window is on the screen. Only on the main thread.
-#[cfg(target_os = "linux")]
-fn decorations(window: &WebviewWindow) -> Option<(f64, f64)> {
-    use gtk::prelude::WidgetExt;
-
-    // Both are allocations of the same layout pass, so they agree even in the middle of a drag;
-    // the size of the newest configure event may be one pass ahead of the webview.
-    let whole = window.gtk_window().ok()?;
-    let inside = content_size(window)?;
-    let (width, height) = (
-        f64::from(whole.allocated_width()),
-        f64::from(whole.allocated_height()),
-    );
-    (width >= inside.width && height >= inside.height)
-        .then_some((width - inside.width, height - inside.height))
-}
-
-#[cfg(not(target_os = "linux"))]
-fn decorations(_: &WebviewWindow) -> Option<(f64, f64)> {
-    Some((0.0, 0.0))
-}
-
 /// Keeps the inside of the window from getting smaller than the smallest window at the zoom.
 #[derive(Default)]
 struct SmallestSize {
@@ -219,7 +179,7 @@ impl SmallestSize {
     fn apply(&self, window: &WebviewWindow) {
         let scale = self.scale.load(Relaxed);
         // Not known yet: start without, and come back when the window is on the screen.
-        let around = decorations(window).unwrap_or((0.0, 0.0));
+        let around = os::window::decorations(window).unwrap_or((0.0, 0.0));
         let mut applied = self.applied.lock().unwrap_or_else(|e| e.into_inner());
         if *applied == Some((scale, around)) {
             return;
@@ -443,7 +403,6 @@ fn start_ai_link(core: &Arc<meloet_core::Core>) {
 
 /// Becomes the only meloet of this user, or hands the song file to the one that runs and ends
 /// here, before anything two would fight over is started.
-#[cfg(target_os = "linux")]
 fn first_or_hand_over() -> (Option<single::First>, Option<std::path::PathBuf>) {
     let handed = single::Handed::from_start();
     let runtime = meloet_ai::Options::from_env().runtime_dir;
@@ -462,7 +421,6 @@ fn first_or_hand_over() -> (Option<single::First>, Option<std::path::PathBuf>) {
 }
 
 /// What a later meloet handed over: the song is opened, and the window comes to the front.
-#[cfg(target_os = "linux")]
 fn listen_for_later(
     first: &single::First,
     core: Weak<dyn CoreHandle>,
@@ -480,7 +438,7 @@ fn listen_for_later(
             core.open_given(song);
         }
         if let Some(window) = window.get() {
-            to_front(window, handed.token);
+            os::window::to_front(window, handed.token);
         }
     });
     if let Err(e) = listened {
@@ -488,38 +446,11 @@ fn listen_for_later(
     }
 }
 
-#[cfg(target_os = "linux")]
-fn to_front(window: &WebviewWindow, token: Option<String>) {
-    use gtk::prelude::GtkWindowExt;
-
-    let on_main = window.clone();
-    let asked = window.run_on_main_thread(move || {
-        let _ = on_main.unminimize();
-        match on_main.gtk_window() {
-            Ok(gtk_window) => {
-                // The token the desktop gave the later meloet: without it, a Wayland desktop
-                // may only say that meloet wants attention.
-                if let Some(token) = &token {
-                    gtk_window.set_startup_id(token);
-                }
-                gtk_window.present();
-            }
-            Err(_) => {
-                let _ = on_main.set_focus();
-            }
-        }
-    });
-    if let Err(e) = asked {
-        eprintln!("meloet: cannot bring the window to the front: {e}");
-    }
-}
-
 fn main() {
-    set_jsc_options();
+    os::webprocess::set_env();
     clear_mp3_tuning();
     #[cfg(feature = "dev-hooks")]
     devhooks::read_env();
-    #[cfg(target_os = "linux")]
     let (first, song) = first_or_hand_over();
     let core = Arc::new(meloet_core::Core::start(
         meloet_core::CoreOptions::from_env(),
@@ -528,14 +459,11 @@ fn main() {
     let shell_side: Core = core.clone();
     let window_side = shell_side.clone();
     let main_window: Arc<OnceLock<WebviewWindow>> = Arc::default();
-    #[cfg(target_os = "linux")]
-    {
-        if let Some(song) = song {
-            shell_side.open_given(song);
-        }
-        if let Some(first) = &first {
-            listen_for_later(first, Arc::downgrade(&shell_side), main_window.clone());
-        }
+    if let Some(song) = song {
+        shell_side.open_given(song);
+    }
+    if let Some(first) = &first {
+        listen_for_later(first, Arc::downgrade(&shell_side), main_window.clone());
     }
     tauri::Builder::default()
         .manage(shell_side)
@@ -575,7 +503,7 @@ fn main() {
                 follow_screen(&window_side, &window);
                 #[cfg(feature = "dev-hooks")]
                 devhooks::apply_window_size(&window);
-                webprocess::watch(&window);
+                os::webprocess::watch(&window);
                 let (app_handle, shell_window) = (app.handle().clone(), window.clone());
                 let weak = Arc::downgrade(&window_side);
                 window_side.set_shell(Box::new(move |request| {
@@ -619,8 +547,8 @@ fn main() {
                     }
                 });
             }
-            webprocess::exit_on_signals(app.handle(), window_side.clone());
-            logind::watch(Arc::downgrade(&window_side));
+            os::webprocess::exit_on_signals(app.handle(), window_side.clone());
+            os::logind::watch(Arc::downgrade(&window_side));
             Ok(())
         })
         .on_page_load(|_webview, payload| {
@@ -634,9 +562,8 @@ fn main() {
         .expect("failed to run meloet")
         .run(move |_app, event| {
             if let RunEvent::Exit = event {
-                webprocess::end();
+                os::webprocess::end();
                 core.stop();
-                #[cfg(target_os = "linux")]
                 if let Some(first) = &first {
                     first.remove_socket();
                 }

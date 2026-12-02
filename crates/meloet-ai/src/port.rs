@@ -3,9 +3,11 @@
 
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+
+use meloet_os::socket::SocketFile;
+
+use crate::os::port::Socket;
 
 pub const DIR: &str = "meloet";
 pub const SOCKET: &str = "ai.sock";
@@ -38,23 +40,6 @@ impl From<io::Error> for OpenError {
     }
 }
 
-/// The socket's file, and how to know it is still this one's.
-#[derive(Debug)]
-pub struct Bound {
-    pub path: PathBuf,
-    id: (u64, u64),
-}
-
-impl Bound {
-    /// Takes the socket's file away, unless another socket has its name now.
-    pub fn remove(&self) {
-        let ours = fs::symlink_metadata(&self.path).is_ok_and(|m| (m.dev(), m.ino()) == self.id);
-        if ours {
-            let _ = fs::remove_file(&self.path);
-        }
-    }
-}
-
 /// The folder, made 0700 when it is not there, and narrowed to 0700 when it is ours.
 fn prepare_dir(dir: &Path, uid: u32) -> Result<(), OpenError> {
     match meloet_os::fs::private_dir(dir, uid)? {
@@ -66,8 +51,8 @@ fn prepare_dir(dir: &Path, uid: u32) -> Result<(), OpenError> {
 /// A socket left by a meloet that ended without taking it away is removed, but only when
 /// nobody answers on it.
 fn clear_stale(path: &Path) -> Result<(), OpenError> {
-    match UnixStream::connect(path) {
-        Ok(_) => Err(OpenError::InUse),
+    match crate::os::port::connect(path) {
+        Ok(()) => Err(OpenError::InUse),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
         Err(e) if e.kind() == ErrorKind::ConnectionRefused => {
             eprintln!("meloet: removing the AI socket left at {}", path.display());
@@ -78,33 +63,36 @@ fn clear_stale(path: &Path) -> Result<(), OpenError> {
     }
 }
 
-/// Binds `<runtime>/meloet/ai.sock`. The umask is not touched (it is the whole process's):
-/// the socket is narrowed to 0600 right after it is made, and until then the 0700 folder
-/// keeps everyone else out.
-pub fn open(runtime: Option<&Path>, uid: u32) -> Result<(UnixListener, Bound), OpenError> {
+/// Binds `<runtime>/meloet/ai.sock`, only for this user and not blocking.
+pub fn open(runtime: Option<&Path>, uid: u32) -> Result<(Socket, SocketFile), OpenError> {
     let runtime = runtime.ok_or(OpenError::NoPlace)?;
     let dir = runtime.join(DIR);
     prepare_dir(&dir, uid)?;
     let path = dir.join(SOCKET);
     clear_stale(&path)?;
-    let listener = UnixListener::bind(&path)?;
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
-    listener.set_nonblocking(true)?;
-    let meta = fs::symlink_metadata(&path)?;
-    let bound = Bound {
-        path,
-        id: (meta.dev(), meta.ino()),
-    };
-    Ok((listener, bound))
+    let socket = crate::os::port::bind(&path)?;
+    let bound = SocketFile::of(&path)?;
+    Ok((socket, bound))
 }
 
 pub fn my_uid() -> u32 {
-    // SAFETY: geteuid takes nothing and cannot fail.
-    unsafe { libc::geteuid() }
+    meloet_os::user::id()
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn no_place_no_socket() {
+        assert!(matches!(open(None, my_uid()), Err(OpenError::NoPlace)));
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
@@ -123,9 +111,9 @@ mod tests {
         let runtime = scratch("modes");
         let (_listener, bound) = open(Some(&runtime), my_uid()).unwrap();
         assert_eq!(mode(&runtime.join(DIR)), 0o700);
-        assert_eq!(mode(&bound.path), 0o600);
+        assert_eq!(mode(bound.path()), 0o600);
         bound.remove();
-        assert!(!bound.path.exists());
+        assert!(!bound.path().exists());
 
         // A folder that is there and too open is narrowed.
         fs::set_permissions(runtime.join(DIR), fs::Permissions::from_mode(0o755)).unwrap();
@@ -133,11 +121,6 @@ mod tests {
         assert_eq!(mode(&runtime.join(DIR)), 0o700);
         bound.remove();
         let _ = fs::remove_dir_all(runtime);
-    }
-
-    #[test]
-    fn no_place_no_socket() {
-        assert!(matches!(open(None, my_uid()), Err(OpenError::NoPlace)));
     }
 
     #[test]
@@ -174,14 +157,14 @@ mod tests {
         ));
         // The first one ends without taking its file away.
         drop(listener);
-        assert!(first.path.exists());
+        assert!(first.path().exists());
         // A second name keeps the old file's inode in use, so the new file cannot get the same one.
-        fs::hard_link(&first.path, runtime.join("kept")).unwrap();
+        fs::hard_link(first.path(), runtime.join("kept")).unwrap();
         let (_listener, again) = open(Some(&runtime), my_uid()).unwrap();
-        assert_eq!(mode(&again.path), 0o600);
+        assert_eq!(mode(again.path()), 0o600);
         // The first one's `remove` does not take the new file.
         first.remove();
-        assert!(again.path.exists());
+        assert!(again.path().exists());
         again.remove();
         let _ = fs::remove_dir_all(runtime);
     }

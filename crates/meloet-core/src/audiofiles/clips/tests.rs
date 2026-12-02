@@ -327,6 +327,7 @@ fn the_keeper_measures_and_reverses_in_the_order_asked() {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_file_that_cannot_be_read_or_a_place_that_cannot_be_written_gives_nothing() {
     use std::os::unix::fs::PermissionsExt;

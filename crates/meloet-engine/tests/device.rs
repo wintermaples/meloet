@@ -2,6 +2,8 @@
 //!
 //! The sink is `MELOET_TEST_OUTPUT` (a node.name) or else the first `Audio/Sink` that
 //! `pw-cli ls Node` lists. They make a short, quiet sound.
+
+#![cfg(target_os = "linux")]
 #![allow(
     clippy::disallowed_methods,
     reason = "the test thread is the control side; it may sleep"

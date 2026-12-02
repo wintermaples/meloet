@@ -556,7 +556,8 @@ impl Bell {
     }
 }
 
-#[cfg(test)]
+// The ends meet in shared memory, which only Linux has here.
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::super::tests::geometry;
     use super::super::{MAX_LATENCY_FRAMES, block_flags};

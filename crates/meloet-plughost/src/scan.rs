@@ -4,9 +4,9 @@
 //! knows which plugin it was and keeps the ones written before.
 
 use std::fs::File;
-use std::os::fd::OwnedFd;
 use std::path::Path;
 
+use meloet_plugin::launch::Handle;
 use meloet_plugin::wire::{ScanOutput, WireError, write_frame};
 use meloet_plugin::{PluginFormat, PluginInfo};
 
@@ -69,7 +69,7 @@ pub fn scan(
 }
 
 /// The process's exit code.
-pub fn run(format: PluginFormat, bundle: &Path, skip: &[String], out: OwnedFd) -> i32 {
+pub fn run(format: PluginFormat, bundle: &Path, skip: &[String], out: Handle) -> i32 {
     match scan(format, bundle, skip, &mut File::from(out)) {
         Ok(()) => 0,
         Err(e) => {

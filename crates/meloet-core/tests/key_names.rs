@@ -2,6 +2,7 @@
 //! of `TrackView`) through the whole core: plugins in the real `meloet-plughost` with its fake
 //! `drums` bundle (one names its keys, one does not) and `slowkit` (it names them later), and
 //! SF2 presets of a little file in meloet's SF2 folder, read off the core thread.
+#![cfg(target_os = "linux")]
 
 #[allow(dead_code)]
 #[path = "../../meloet-sound/tests/support/sf2.rs"]

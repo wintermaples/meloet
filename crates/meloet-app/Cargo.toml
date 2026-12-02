@@ -21,7 +21,6 @@ custom-protocol = ["tauri/custom-protocol"]
 dev-hooks = ["meloet-core/dev-hooks", "dep:cairo-rs"]
 
 [dependencies]
-libc = { workspace = true }
 meloet-ai = { workspace = true }
 meloet-core = { workspace = true }
 meloet-os = { workspace = true }
@@ -37,6 +36,8 @@ cairo-rs = { version = "0.18", features = ["png"], optional = true }
 dbus = "0.9.12"
 gio = "0.18"
 gtk = "0.18"
+# The lock of one meloet per user (flock), the peer of its socket, the signals of the PC's ending.
+libc = { workspace = true }
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
 
 [build-dependencies]

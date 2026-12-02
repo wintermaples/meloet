@@ -149,6 +149,7 @@ mod tests {
         assert!(!mentions(prefixed, "urn:other:ZamComp"));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn bundles_of_presets_are_found_but_not_plugins_or_links() {
         let home = temp("bundles");

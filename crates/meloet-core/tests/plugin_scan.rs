@@ -1,5 +1,6 @@
 //! The scan for plugins through the whole core, with the real `meloet-plughost` and its fake
 //! bundles (`found`, `empty`, `broken`, `segv`, `hang`, `mixed`) in temporary places.
+#![cfg(target_os = "linux")]
 
 mod plughost;
 

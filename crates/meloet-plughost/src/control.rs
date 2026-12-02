@@ -4,7 +4,7 @@
 //! The process ends when the socket closes: meloet is gone, or it let this process go.
 //!
 //! The thread sleeps in `poll`, never in a read: on the socket, on the X11 connection of the
-//! windows, and on what the plugins asked to have watched (`formats::runloop`), for no longer
+//! windows, and on what the plugins asked to have watched (`os::main_loop`), for no longer
 //! than a tick while a plugin is loaded, so that every plugin is looked after many times a
 //! second ([`Controller::poll`]). The audio threads (`crate::rt`) never wait for this thread:
 //! a plugin whose window hangs still sounds.
@@ -14,19 +14,19 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::Write;
-use std::os::fd::{AsRawFd, OwnedFd};
-use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use meloet_plugin::ipc::{Mapping, PluginEnd};
+use meloet_plugin::launch::{Channel, Handle};
 use meloet_plugin::wire::{
     EditorOpen, FromHost, MAX_BLOB_LEN, MAX_TEXT_LEN, Notice, ParamNow, Reply, Request, TextValue,
     ToHost, WIRE_VERSION, WireError, read_frame, write_frame,
 };
 
 use crate::formats::outputs::Capture;
-use crate::formats::{self, Activation, Controller, Said, half_width, past_the_end, runloop};
+use crate::formats::{self, Activation, Controller, Said, half_width, past_the_end};
+use crate::os::main_loop::{self, MainLoop};
 use crate::rt::{self, Moved, SlotRun};
 use crate::window::{Display, FocusAt, WindowEvent};
 
@@ -962,14 +962,14 @@ impl Host {
         }
     }
 
-    /// How long the thread may sleep.
-    fn nap(&self) -> i32 {
+    /// How long the thread may sleep; `None`: until something happens.
+    fn nap(&self) -> Option<Duration> {
         let mut nap = (self.slots.iter().any(Option::is_some)).then_some(TICK);
         let mut sooner = |other: Duration| nap = Some(nap.map_or(other, |nap| nap.min(other)));
         if self.tops.iter().any(Option::is_some) {
             sooner(IDLE.saturating_sub(self.idled.elapsed()));
         }
-        if let Some(timer) = runloop::next_timer() {
+        if let Some(timer) = main_loop::next_timer() {
             sooner(timer);
         }
         if !self.asked.is_empty() || !self.notices.is_empty() {
@@ -984,8 +984,7 @@ impl Host {
         {
             sooner(LET_GO.saturating_sub(last.elapsed()));
         }
-        // Rounded up: a nap cut short by a millisecond would spin until the time has come.
-        nap.map_or(-1, |nap| nap.as_micros().div_ceil(1000) as i32)
+        nap
     }
 }
 
@@ -1023,26 +1022,16 @@ struct Inbox {
 
 impl Inbox {
     /// Takes what is there without waiting.
-    fn fill(&mut self, socket: &UnixStream) -> Result<(), WireError> {
+    fn fill(&mut self, socket: &Channel) -> Result<(), WireError> {
         let mut chunk = [0u8; 64 * 1024];
         loop {
-            // SAFETY: `chunk` is writable for its whole length.
-            let n = unsafe {
-                libc::recv(
-                    socket.as_raw_fd(),
-                    chunk.as_mut_ptr().cast(),
-                    chunk.len(),
-                    libc::MSG_DONTWAIT,
-                )
-            };
-            match n {
-                0 => {
+            match socket.read_now(&mut chunk) {
+                Ok(0) => {
                     self.closed = true;
                     return Ok(());
                 }
-                n if n > 0 => self.bytes.extend_from_slice(&chunk[..n as usize]),
-                _ => {
-                    let e = std::io::Error::last_os_error();
+                Ok(n) => self.bytes.extend_from_slice(&chunk[..n]),
+                Err(e) => {
                     return match e.kind() {
                         std::io::ErrorKind::WouldBlock => Ok(()),
                         std::io::ErrorKind::Interrupted => continue,
@@ -1088,7 +1077,7 @@ fn answer(to: &mut impl Write, id: u64, reply: Reply, blob: &[u8]) -> Result<(),
 }
 
 /// Writes what the plugins did by themselves since the last call.
-fn tell(host: &mut Host, writer: &mut UnixStream) -> Result<(), WireError> {
+fn tell(host: &mut Host, writer: &mut Channel) -> Result<(), WireError> {
     for notice in host.notices.drain(..) {
         write_frame(writer, &FromHost::Notice { notice }, &[])?;
     }
@@ -1096,7 +1085,7 @@ fn tell(host: &mut Host, writer: &mut UnixStream) -> Result<(), WireError> {
 }
 
 /// Runs until meloet says `Quit` or the socket closes. The process's exit code.
-pub fn run(control: UnixStream, memory: OwnedFd, offline: bool) -> i32 {
+pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
     let map = match Mapping::attach(memory) {
         Ok(map) => Arc::new(map),
         Err(e) => {
@@ -1137,29 +1126,10 @@ pub fn run(control: UnixStream, memory: OwnedFd, offline: bool) -> i32 {
     let mut inbox = Inbox::default();
     let mut said = Vec::new();
     let mut events = Vec::new();
-    let mut polled: Vec<libc::pollfd> = Vec::new();
+    let mut main_loop = MainLoop::default();
     let code = 'run: loop {
-        polled.clear();
-        let watch = |fd| libc::pollfd {
-            fd,
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        polled.push(watch(writer.as_raw_fd()));
-        if let Some(display) = &host.display {
-            polled.push(watch(display.fd()));
-        }
-        let own = polled.len();
-        runloop::watched(&mut polled);
-        // SAFETY: `polled` holds that many valid pollfds.
-        unsafe {
-            libc::poll(
-                polled.as_mut_ptr(),
-                polled.len() as libc::nfds_t,
-                host.nap(),
-            )
-        };
-        if polled[0].revents != 0
+        let nap = host.nap();
+        if main_loop.sleep(&writer, host.display.as_ref(), nap)
             && let Err(e) = inbox.fill(&writer)
         {
             eprintln!("meloet-plughost: {e}");
@@ -1188,7 +1158,7 @@ pub fn run(control: UnixStream, memory: OwnedFd, offline: bool) -> i32 {
             break 0;
         }
         host.open_asked();
-        runloop::turn(&polled[own..]);
+        main_loop.turn();
         host.window_events(&mut events);
         host.idle();
         host.look_after(&mut said);
@@ -1211,7 +1181,8 @@ pub fn run(control: UnixStream, memory: OwnedFd, offline: bool) -> i32 {
     code
 }
 
-#[cfg(test)]
+// A host needs shared memory, which only Linux has here.
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;

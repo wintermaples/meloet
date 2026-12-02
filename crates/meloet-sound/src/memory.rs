@@ -23,11 +23,7 @@ pub fn freed_bytes() -> usize {
 /// on the audio thread.
 pub fn give_back() {
     FREED.store(0, Relaxed);
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    // SAFETY: malloc_trim takes no pointers and is safe to call from any thread.
-    unsafe {
-        libc::malloc_trim(0);
-    }
+    crate::imp::memory::trim();
 }
 
 /// What malloc holds, in bytes (`mallinfo2`): in use, free inside its arenas, and mapped
@@ -41,16 +37,11 @@ pub struct MallocCounts {
 
 /// `None` where malloc is not glibc's. Walks every arena: for measurements only.
 pub fn malloc_counts() -> Option<MallocCounts> {
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    {
-        // SAFETY: mallinfo2 takes nothing and returns a plain struct.
-        let info = unsafe { libc::mallinfo2() };
-        Some(MallocCounts {
-            in_use: info.uordblks + info.hblkhd,
-            free: info.fordblks,
-            mapped: info.hblkhd,
-        })
-    }
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-    None
+    crate::imp::memory::malloc_counts()
+}
+
+/// The memory of this process that is in RAM now (`VmRSS`), in bytes; `None` where the OS
+/// does not say. For measurements only.
+pub fn resident_bytes() -> Option<u64> {
+    crate::imp::memory::resident_bytes()
 }

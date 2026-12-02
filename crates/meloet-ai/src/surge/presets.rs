@@ -6,7 +6,6 @@
 //! `surge:user/<path>`, the path of the `.fxp` file under its root.
 
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -37,78 +36,23 @@ pub struct Roots {
 }
 
 impl Roots {
-    /// As Surge XT 1.3.4 finds them on Linux (as its sources and sst-plugininfra's say): its
-    /// data in
-    /// `$SURGE_DATA_HOME` (or `$PIPELINE_OVERRIDE_DATA_HOME`), else the first folder of
-    /// `<data home>/Surge XT`, `<data home>/surge-xt`, `/usr/share/surge-xt`; the person's
-    /// patches in `Patches` of the folder `userDataPath` of Surge XT's own settings, else of
-    /// `<documents>/Surge XT`. Surge XT's own search beside its binary (`SurgeXTData`) is
-    /// not followed.
-    pub fn from_env() -> Roots {
-        let var = |name: &str| {
-            std::env::var_os(name)
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-        };
-        let home = var("HOME").unwrap_or_else(|| PathBuf::from("/"));
-        let data = var("SURGE_DATA_HOME")
-            .or_else(|| var("PIPELINE_OVERRIDE_DATA_HOME"))
-            .or_else(|| {
-                let share = var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
-                [share.join("Surge XT"), share.join("surge-xt")]
-                    .into_iter()
-                    .find(|d| d.is_dir())
-            })
-            .unwrap_or_else(|| PathBuf::from("/usr/share/surge-xt"));
-        let config = var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
-        let dirs = std::fs::read_to_string(config.join("user-dirs.dirs")).ok();
-        let default = user_data(&home, dirs.as_deref());
+    /// As Surge XT finds them: its data and its folder for the person where this OS has them
+    /// (`crate::os::places::surge`); the person's patches in `Patches` of the folder
+    /// `userDataPath` of Surge XT's own settings in that folder, else of that folder. `None`:
+    /// where they are is not known on this OS.
+    pub fn from_env() -> Option<Roots> {
+        let (data, default) = crate::os::places::surge()?;
         let settings = std::fs::read_to_string(default.join("SurgeXTUserDefaults.xml")).ok();
         let user = settings
             .as_deref()
             .and_then(user_data_path)
             .unwrap_or(default);
-        Roots {
+        Some(Roots {
             factory: data.join("patches_factory"),
             third_party: data.join("patches_3rdparty"),
             user: user.join("Patches"),
-        }
+        })
     }
-}
-
-/// Surge XT's own folder for the person, before its settings may name another: in the
-/// documents folder of `user-dirs.dirs`, else `~/.Surge XT` or `~/Documents/Surge XT` when
-/// there, else in `~/Documents` when that is there, else `~/.Surge XT`.
-fn user_data(home: &Path, dirs: Option<&str>) -> PathBuf {
-    const NAME: &str = "Surge XT";
-    if let Some(docs) = dirs.and_then(|text| documents_of(text, home)) {
-        return docs.join(NAME);
-    }
-    let hidden = home.join(format!(".{NAME}"));
-    let documents = home.join("Documents");
-    if hidden.is_dir() {
-        hidden
-    } else if documents.join(NAME).is_dir() || documents.is_dir() {
-        documents.join(NAME)
-    } else {
-        hidden
-    }
-}
-
-/// `XDG_DOCUMENTS_DIR="…"` of a `user-dirs.dirs` file, `$HOME` at its start replaced.
-fn documents_of(text: &str, home: &Path) -> Option<PathBuf> {
-    let line = text
-        .lines()
-        .map(|l| l.trim_start_matches([' ', '\t']))
-        .find_map(|l| l.strip_prefix("XDG_DOCUMENTS_DIR"))?;
-    let value = line.trim_start_matches([' ', '\t']).strip_prefix('=')?;
-    let value = value.trim_start_matches([' ', '\t']).strip_prefix('"')?;
-    let value = &value[..value.find('"')?];
-    let path = match value.strip_prefix("$HOME") {
-        Some(rest) => PathBuf::from(format!("{}{rest}", home.display())),
-        None => PathBuf::from(value),
-    };
-    (!value.is_empty() && path.is_absolute()).then_some(path)
 }
 
 /// The folder `<default key="userDataPath" value="…" type="1"/>` of Surge XT's settings
@@ -137,20 +81,23 @@ pub fn set_roots(roots: Option<Roots>) {
     *ROOTS.write().unwrap_or_else(|e| e.into_inner()) = roots;
 }
 
-fn roots() -> Roots {
-    (ROOTS.read().unwrap_or_else(|e| e.into_inner()).clone()).unwrap_or_else(Roots::from_env)
+fn roots() -> Option<Roots> {
+    (ROOTS.read().unwrap_or_else(|e| e.into_inner()).clone()).or_else(Roots::from_env)
 }
 
-/// The patches Surge XT would list, ids starting with `surge:`. `None`: the plugin is not
-/// Surge XT.
+/// The patches Surge XT would list, ids starting with `surge:`; none where they are is not
+/// known. `None`: the plugin is not Surge XT.
 pub fn list(plugin: &PluginRef) -> Option<Vec<Preset>> {
-    list_in(&roots(), plugin)
+    match roots() {
+        Some(roots) => list_in(&roots, plugin),
+        None => format_of(plugin).ok().map(|_| Vec::new()),
+    }
 }
 
 /// The state to put into the plugin to load the patch `id`: `state` is the plugin's state
 /// now (meloet's container of its format), which the answer keeps but for the patch.
 pub fn load(plugin: &PluginRef, id: &str, state: &[u8]) -> Result<Vec<u8>, PresetError> {
-    load_in(&roots(), plugin, id, state)
+    load_in(&roots().ok_or(PresetError::NoSuch)?, plugin, id, state)
 }
 
 /// Writes the patch inside `state` as a patch of the person, named `name` in the folder
@@ -163,7 +110,10 @@ pub fn save(
     category: Option<&str>,
     overwrite: bool,
 ) -> Result<Preset, PresetError> {
-    save_in(&roots(), plugin, state, name, category, overwrite)
+    let roots = roots().ok_or_else(|| {
+        PresetError::Other("where Surge XT keeps the person's patches is not known here".into())
+    })?;
+    save_in(&roots, plugin, state, name, category, overwrite)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -405,11 +355,7 @@ fn write_new(folder: &Path, file: &Path, bytes: &[u8], overwrite: bool) -> std::
             .map_or(0, |d| d.as_nanos())
     ));
     let written = (|| {
-        let mut out = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o644)
-            .open(&temp)?;
+        let mut out = crate::os::files::create_shared(&temp)?;
         out.write_all(bytes)?;
         out.sync_all()?;
         match overwrite {
@@ -424,7 +370,7 @@ fn write_new(folder: &Path, file: &Path, bytes: &[u8], overwrite: bool) -> std::
     meloet_os::fs::sync_dir(folder)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::super::chunk::tests::made;
     use super::super::state::tests::{lv2_state, vst3_state};
@@ -635,7 +581,7 @@ mod tests {
         let dir = temp("real");
         let roots = Roots {
             user: dir.join("Patches"),
-            ..Roots::from_env()
+            ..Roots::from_env().expect("Surge XT's folders on this OS")
         };
         let plugin = surge("vst3");
         let started = std::time::Instant::now();
@@ -672,35 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn the_persons_folder_is_found_as_surge_xt_finds_it() {
-        let home = Path::new("/home/x");
-        let text =
-            "# c\nXDG_DESKTOP_DIR=\"$HOME/Desktop\"\n  XDG_DOCUMENTS_DIR=\"$HOME/ドキュメント\"\n";
-        assert_eq!(
-            documents_of(text, home),
-            Some(PathBuf::from("/home/x/ドキュメント"))
-        );
-        assert_eq!(
-            user_data(home, Some(text)),
-            PathBuf::from("/home/x/ドキュメント/Surge XT")
-        );
-        assert_eq!(
-            documents_of("XDG_DOCUMENTS_DIR=\"/data/docs\"", home),
-            Some(PathBuf::from("/data/docs"))
-        );
-        for bad in [
-            "XDG_DOCUMENTS_DIR=docs",
-            "XDG_DOCUMENTS_DIR=\"docs\"",
-            "XDG_DOCUMENTS_DIR=\"\"",
-            "",
-        ] {
-            assert_eq!(documents_of(bad, home), None, "{bad}");
-        }
-        let dir = temp("home");
-        std::fs::create_dir_all(dir.join("Documents")).unwrap();
-        assert_eq!(user_data(&dir, None), dir.join("Documents/Surge XT"));
-        std::fs::create_dir_all(dir.join(".Surge XT")).unwrap();
-        assert_eq!(user_data(&dir, None), dir.join(".Surge XT"));
+    fn surge_xts_settings_may_name_the_persons_folder() {
         let settings = "<?xml version=\"1.0\" ?><defaults version=\"1\"><default key=\"lastPatchPath\" \
             value=\"/a\" type=\"1\"/><default key=\"userDataPath\" value=\"/mnt/Surge Data\" type=\"1\"/></defaults>";
         assert_eq!(

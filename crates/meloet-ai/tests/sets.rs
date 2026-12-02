@@ -1,4 +1,5 @@
 //! Mute sets and the list of songs, through the AI link's socket.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

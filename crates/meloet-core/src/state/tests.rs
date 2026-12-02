@@ -74,8 +74,7 @@ fn keyboard(n: i32) -> Keyboard {
         id: format!("kb{n}"),
         name: format!("Keystation {n}"),
         port_name: "MIDI 1".into(),
-        client: 20 + n,
-        port: 0,
+        address: format!("{}:0", 20 + n),
     }
 }
 

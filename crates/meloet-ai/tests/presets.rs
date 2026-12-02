@@ -5,6 +5,7 @@
 //!
 //! The ignored test at the end tries the real plugins of this PC (ZamComp LV2 and VST3,
 //! ZynAddSubFX's presets): `cargo test -p meloet-ai --test presets -- --ignored --nocapture`.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

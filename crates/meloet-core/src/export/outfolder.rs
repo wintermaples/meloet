@@ -299,12 +299,11 @@ fn remove_left(parent: &Path) {
 
 /// Whether `a` and `b` are, or would be, on one disk.
 pub fn same_disk(a: &Path, b: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
     let disk = |path: &Path| {
         let mut at = Some(path);
         while let Some(place) = at {
             if let Ok(m) = fs::metadata(place) {
-                return Some(m.dev());
+                return super::os::disk(&m);
             }
             at = place.parent();
         }

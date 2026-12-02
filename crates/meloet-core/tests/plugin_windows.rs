@@ -1,6 +1,7 @@
 //! Plugin windows and parameter lists through `Hosts`, with the real `meloet-plughost` and
 //! its fake plugins. The tests that put a window on the screen need an X display and are
 //! ignored by default (`scripts/check-all.sh --devices`).
+#![cfg(target_os = "linux")]
 
 mod plughost;
 

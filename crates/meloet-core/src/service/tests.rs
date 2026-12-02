@@ -14,8 +14,7 @@ fn keyboard() -> Keyboard {
         id: "Keystation 49 MK3:MIDI 1".into(),
         name: "Keystation 49 MK3".into(),
         port_name: "MIDI 1".into(),
-        client: 28,
-        port: 0,
+        address: "28:0".into(),
     }
 }
 

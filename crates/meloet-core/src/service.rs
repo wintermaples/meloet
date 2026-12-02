@@ -4936,6 +4936,7 @@ mod keys_in_tests;
 mod materials;
 mod outside;
 #[cfg(test)]
+#[cfg(target_os = "linux")]
 mod plug_tests;
 mod reference;
 #[cfg(test)]
@@ -4959,4 +4960,5 @@ mod typed_tests;
 mod updates_tests;
 mod voicefx;
 #[cfg(test)]
+#[cfg(target_os = "linux")]
 mod window_tests;

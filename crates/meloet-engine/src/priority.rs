@@ -20,7 +20,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::Duration;
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 pub(crate) use meloet_os::rt::guard_rttime;
 use meloet_os::rt::{self, Ask, Tid, seat};
 pub(crate) use meloet_os::rt::{drops, unseat};
@@ -177,7 +177,8 @@ fn by_rtkit(id: Tid) -> Result<u32, String> {
     rt::by_rtkit(id, ASK).map_err(|e| e.to_string())
 }
 
-#[cfg(test)]
+/// They look at the thread's scheduling through the OS.
+#[cfg(all(test, target_os = "linux"))]
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;

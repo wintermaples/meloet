@@ -645,6 +645,7 @@ fn measuring(alone: Vec<TrackId>, ignore_mute: bool) -> Measuring {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_muted_track_is_measured_alone_as_if_it_sounded_and_the_mix_keeps_it_muted() {
     let place = Place::new("export-measure-mute");
@@ -673,6 +674,7 @@ fn a_muted_track_is_measured_alone_as_if_it_sounded_and_the_mix_keeps_it_muted()
     assert!(ignored[1].lufs.is_some() && kept[1].lufs.is_none());
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_job_that_measures_bands_and_sections_answers_for_every_rendering() {
     let place = Place::new("export-measure-bands");
@@ -708,6 +710,7 @@ fn a_job_that_measures_bands_and_sections_answers_for_every_rendering() {
     assert!(analysis.sections.iter().all(|s| s.passes.len() == 4));
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_job_that_measures_a_clash_map_answers_it_for_each_slice() {
     use crate::hearing::clash::ClashAsk;

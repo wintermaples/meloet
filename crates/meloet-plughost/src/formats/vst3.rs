@@ -11,12 +11,9 @@
 //! last plugin goes.
 
 mod com;
-pub mod runloop;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::ffi::{CString, c_void};
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -42,8 +39,8 @@ use vst3::Steinberg::Vst::{
 use vst3::Steinberg::{
     FUnknown, IBStream, IPlugFrame, IPlugView, IPlugViewTrait, IPluginBaseTrait, IPluginFactory,
     IPluginFactory2, IPluginFactory2Trait, IPluginFactory3, IPluginFactory3Trait,
-    IPluginFactoryTrait, PClassInfo, PClassInfo2, PClassInfoW, PFactoryInfo, TUID, ViewRect,
-    kNotImplemented, kPlatformTypeX11EmbedWindowID, kResultOk, kResultTrue,
+    IPluginFactoryTrait, PClassInfo, PClassInfo2, PClassInfoW, PFactoryInfo, TUID, ViewRect, int32,
+    kNotImplemented, kResultOk, kResultTrue, uint32,
 };
 use vst3::{ComPtr, ComWrapper, Interface};
 
@@ -53,7 +50,7 @@ use super::{
     Activation, Candidate, Controller, GATE_WAIT, Gate, Loaded, Opened, ProcessBlock, Processor,
     Read, Said, judge_typed,
 };
-use crate::rtcheck;
+use crate::{os, rtcheck};
 
 const AUDIO_MODULE_CLASS: &str = "Audio Module Class";
 /// Events of one block that reach the plugin; a block with more loses the rest.
@@ -87,45 +84,12 @@ thread_local! {
     static MODULES: RefCell<HashMap<PathBuf, Rc<Module>>> = RefCell::new(HashMap::new());
 }
 
-fn library(bundle: &Path) -> Result<PathBuf, String> {
-    let stem = bundle.file_stem().ok_or("a bundle without a name")?;
-    let mut file = stem.to_os_string();
-    file.push(".so");
-    Ok(bundle
-        .join("Contents")
-        .join(format!("{}-linux", std::env::consts::ARCH))
-        .join(file))
-}
-
 fn open(bundle: &Path) -> Result<Module, String> {
-    let path = library(bundle)?;
-    let c_path = CString::new(path.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
     // SAFETY: loading a plugin's library runs its code; that is what this process is for.
-    // The symbols are the ones VST3 names, with the signatures VST3 gives them.
+    // The factory is the library's own.
     unsafe {
-        let handle = libc::dlopen(c_path.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL);
-        if handle.is_null() {
-            let why = libc::dlerror();
-            let why = if why.is_null() {
-                String::new()
-            } else {
-                std::ffi::CStr::from_ptr(why).to_string_lossy().into_owned()
-            };
-            return Err(format!("dlopen {}: {why}", path.display()));
-        }
-        let entry = libc::dlsym(handle, c"ModuleEntry".as_ptr());
-        if !entry.is_null() {
-            let entry: unsafe extern "C" fn(*mut c_void) -> bool = std::mem::transmute(entry);
-            if !entry(handle) {
-                return Err("ModuleEntry said no".into());
-            }
-        }
-        let get = libc::dlsym(handle, c"GetPluginFactory".as_ptr());
-        if get.is_null() {
-            return Err("no GetPluginFactory".into());
-        }
-        let get: unsafe extern "system" fn() -> *mut IPluginFactory = std::mem::transmute(get);
-        let factory = ComPtr::from_raw(get()).ok_or("GetPluginFactory gave nothing")?;
+        let factory =
+            ComPtr::from_raw(os::vst3::factory(bundle)?).ok_or("GetPluginFactory gave nothing")?;
         let host = ComWrapper::new(HostApp);
         if let (Some(factory3), Some(context)) = (
             factory.cast::<IPluginFactory3>(),
@@ -360,7 +324,7 @@ impl Instance {
     fn buses(&self, direction: i32) -> Vec<(String, i32)> {
         // SAFETY: plain questions to the component; `info` is filled by it.
         unsafe {
-            let audio = MediaTypes_::kAudio as i32;
+            let audio = MediaTypes_::kAudio as int32;
             (0..self.component.getBusCount(audio, direction))
                 .map(|index| {
                     let mut info: BusInfo = std::mem::zeroed();
@@ -382,8 +346,8 @@ impl Instance {
             match ComPtr::from_raw(controller.createView(c"editor".as_ptr())) {
                 None => EditorKind::None,
                 Some(view) => {
-                    if view.isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) == kResultTrue {
-                        EditorKind::X11
+                    if os::vst3::embeds(&view) {
+                        os::vst3::EMBEDDED
                     } else {
                         EditorKind::Unsupported
                     }
@@ -448,8 +412,8 @@ pub fn probe(bundle: &Path, id: &str) -> Result<PluginInfo, String> {
         version: class.version.clone(),
         kind: PluginKind::from_vst3(&[class.sub_categories.as_str()]),
         editor: instance.editor(),
-        audio_inputs: main(BusDirections_::kInput as i32),
-        audio_outputs: main(BusDirections_::kOutput as i32),
+        audio_inputs: main(BusDirections_::kInput as int32),
+        audio_outputs: main(BusDirections_::kOutput as int32),
     };
     Ok(info)
 }
@@ -458,9 +422,9 @@ pub fn probe(bundle: &Path, id: &str) -> Result<PluginInfo, String> {
 /// every block: both, because plugins read it in either place (JUCE's wrapper in both).
 fn process_mode(offline: bool) -> i32 {
     if offline {
-        ProcessModes_::kOffline as i32
+        ProcessModes_::kOffline as int32
     } else {
-        ProcessModes_::kRealtime as i32
+        ProcessModes_::kRealtime as int32
     }
 }
 
@@ -538,10 +502,10 @@ pub fn load(
     let module = module(bundle)?;
     let class = find(&module, key.id())?;
     let instance = Instance::create(&module, &class.cid)?;
-    let (audio, event) = (MediaTypes_::kAudio as i32, MediaTypes_::kEvent as i32);
+    let (audio, event) = (MediaTypes_::kAudio as int32, MediaTypes_::kEvent as int32);
     let (input, output) = (
-        BusDirections_::kInput as i32,
-        BusDirections_::kOutput as i32,
+        BusDirections_::kInput as int32,
+        BusDirections_::kOutput as int32,
     );
     let in_buses = instance.buses(input);
     let out_buses = instance.buses(output);
@@ -615,7 +579,7 @@ pub fn load(
         }
         let mut setup = ProcessSetup {
             processMode: process_mode(activation.offline),
-            symbolicSampleSize: SymbolicSampleSizes_::kSample32 as i32,
+            symbolicSampleSize: SymbolicSampleSizes_::kSample32 as int32,
             maxSamplesPerBlock: activation.max_frames as i32,
             sampleRate: activation.sample_rate,
         };
@@ -905,7 +869,8 @@ fn context(transport: &Transport, sample_rate: f64, frames_run: i64) -> ProcessC
         context.cycleStartMusic = number(transport.loop_start_quarters);
         context.cycleEndMusic = number(transport.loop_end_quarters);
     }
-    context.state = state;
+    // The flags are a C enum: unsigned on Linux, signed on Windows.
+    context.state = state as uint32;
     context.sampleRate = sample_rate;
     context.projectTimeSamples = transport.position_frames;
     context.continousTimeSamples = frames_run;
@@ -1055,7 +1020,7 @@ impl Processor for Vst3Processor {
         self.frames_run = self.frames_run.wrapping_add(frames as i64);
         let mut data = ProcessData {
             processMode: self.mode,
-            symbolicSampleSize: SymbolicSampleSizes_::kSample32 as i32,
+            symbolicSampleSize: SymbolicSampleSizes_::kSample32 as int32,
             numSamples: frames as i32,
             numInputs: self.in_buses.len() as i32,
             numOutputs: self.out_buses.len() as i32,
@@ -1314,7 +1279,10 @@ impl Vst3Controller {
         let instance = self.instance.clone();
         let before = instance.buses_on.load(Relaxed);
         let claim = (instance.gate.claim(GATE_WAIT)).ok_or("the plugin is not let go of")?;
-        let (audio, output) = (MediaTypes_::kAudio as i32, BusDirections_::kOutput as i32);
+        let (audio, output) = (
+            MediaTypes_::kAudio as int32,
+            BusDirections_::kOutput as int32,
+        );
         // SAFETY: the audio thread is out of the plugin for as long as the claim is held; the
         // calls leave the processing state and come back to it in the order VST3 gives.
         unsafe {
@@ -1555,15 +1523,12 @@ impl Controller for Vst3Controller {
         unsafe {
             let view = ComPtr::from_raw(controller.createView(c"editor".as_ptr()))
                 .ok_or("the plugin has no view")?;
-            if view.isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) != kResultTrue {
-                return Err("the view does not go into an X11 window".into());
+            if !os::vst3::embeds(&view) {
+                return Err(os::vst3::NOT_EMBEDDED.into());
             }
             let frame = ComWrapper::new(Frame::default());
             view.setFrame(raw::<_, IPlugFrame>(&frame));
-            let attached = view.attached(
-                parent as usize as *mut c_void,
-                kPlatformTypeX11EmbedWindowID,
-            );
+            let attached = os::vst3::attach(&view, parent);
             if attached != kResultOk {
                 view.setFrame(std::ptr::null_mut());
                 return Err(format!("attached failed ({attached})"));
@@ -1714,8 +1679,8 @@ mod tests {
 
     #[test]
     fn an_export_is_told_as_offline() {
-        assert_eq!(process_mode(true), ProcessModes_::kOffline as i32);
-        assert_eq!(process_mode(false), ProcessModes_::kRealtime as i32);
+        assert_eq!(process_mode(true), ProcessModes_::kOffline as int32);
+        assert_eq!(process_mode(false), ProcessModes_::kRealtime as int32);
     }
 
     fn buses(list: &[(&str, i32)]) -> Vec<(String, i32)> {

@@ -1,6 +1,7 @@
 //! The tools that hear audio, through the AI link's socket: the voice of a
 //! vocal clip and 「音程を直す」, the pitch method, 「ハモリを作る」, and the song compared with a
 //! reference file.
+#![cfg(target_os = "linux")]
 
 mod common;
 use common::*;

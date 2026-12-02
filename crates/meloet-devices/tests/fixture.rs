@@ -1,6 +1,8 @@
 //! Builds the picture from a trimmed `pw-dump` of the development PC, without touching PipeWire.
 //! Each Route goes JSON -> pod bytes -> `route_from_pod_bytes`, the same reader the watcher uses.
 
+#![cfg(target_os = "linux")]
+
 use std::io::Cursor;
 
 use meloet_devices::{

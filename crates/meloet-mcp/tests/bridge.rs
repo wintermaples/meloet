@@ -1,6 +1,7 @@
 //! `meloet-mcp` as an AI app starts it: on its own while meloet is away, then copying to a
 //! meloet that comes later (here a pretend one of a few lines), and on its own again when
 //! that one goes.
+#![cfg(target_os = "linux")]
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;

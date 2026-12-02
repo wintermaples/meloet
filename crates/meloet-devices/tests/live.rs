@@ -1,5 +1,7 @@
 //! Needs a running PipeWire. Run with `cargo test -p meloet-devices -- --ignored`.
 
+#![cfg(target_os = "linux")]
+
 use std::{
     process::Command,
     sync::mpsc,

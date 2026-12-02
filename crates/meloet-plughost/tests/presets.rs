@@ -2,6 +2,7 @@
 //! (ignored by default; one that is not installed is said and passed over): ZamComp's three
 //! presets in its own bundle, ZynAddSubFX's 1149 in a bundle of presets, and a preset written
 //! and read back.
+#![cfg(target_os = "linux")]
 
 mod common;
 

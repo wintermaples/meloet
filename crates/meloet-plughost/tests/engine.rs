@@ -7,6 +7,7 @@
 //!   plugins, so this runs everywhere.
 //! - `measure_…`: block times with Surge XT on 16 tracks and a compressor on each, for
 //!   measuring. Ignored, and does nothing unless `MELOET_MEASURE` is set.
+#![cfg(target_os = "linux")]
 
 mod common;
 

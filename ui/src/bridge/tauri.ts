@@ -37,6 +37,8 @@ export const tauriWindowFrame = {
   minimize: () => invoke<void>("window_minimize"),
   toggleMaximize: () => invoke<void>("window_toggle_maximize"),
   close: () => invoke<void>("window_close"),
+  quit: () => invoke<void>("window_quit"),
+  setTitle: (title: string) => invoke<void>("window_set_title", { title }),
   startMove: () => invoke<void>("window_start_move"),
   watch: (onMaximized: (maximized: boolean) => void) =>
     invoke<void>("window_watch", { maximized: new Channel<boolean>(onMaximized) }),

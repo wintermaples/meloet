@@ -2479,6 +2479,8 @@ export const enTexts: Record<TextKey, EnText> = {
   "freeze.tip.offPacked": "Freeze · play the audio the song came with, and stop the plugins",
   "msg.stoodInMissing": "Plugins are missing, so {count} tracks play the audio the song came with",
   "window.title": "meloet",
+  "window.songTitle": "{song} — meloet",
+  "window.songTitleChanged": "● {song} — meloet",
   "window.minimize": "Minimize",
   "window.maximize": "Maximize",
   "window.restore": "Restore",

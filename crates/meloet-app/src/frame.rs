@@ -9,8 +9,8 @@
 
 use std::sync::Mutex;
 
-use tauri::WebviewWindow;
 use tauri::ipc::Channel;
+use tauri::{AppHandle, WebviewWindow};
 
 /// The newest page's channel for "the window is maximized now". A page loaded again replaces it.
 static MAXIMIZED: Mutex<Option<Channel<bool>>> = Mutex::new(None);
@@ -53,6 +53,22 @@ pub fn window_toggle_maximize(window: WebviewWindow) {
 pub fn window_close(window: WebviewWindow) {
     if let Err(e) = window.close() {
         eprintln!("meloet: cannot close the window: {e}");
+    }
+}
+
+/// Ends meloet at once, without the core: the page's close while the core cannot be reached
+/// (there is no song on the screen to ask about).
+#[tauri::command]
+pub fn window_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// The window's title for the task bar and the desktop's window list, the same as the title in
+/// the menu bar's row.
+#[tauri::command]
+pub fn window_set_title(window: WebviewWindow, title: String) {
+    if let Err(e) = window.set_title(&title) {
+        eprintln!("meloet: cannot set the window's title: {e}");
     }
 }
 

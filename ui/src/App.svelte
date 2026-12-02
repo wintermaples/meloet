@@ -34,6 +34,7 @@
   import AiPointBox from "./components/aiPoint/AiPointBox.svelte";
   import CompareBox from "./components/mixer/CompareBox.svelte";
   import MenuBar from "./components/menu/MenuBar.svelte";
+  import TitleBar from "./components/menu/TitleBar.svelte";
   import { metrics, watchDevicePixelRatio } from "./components/metrics.svelte";
   import OutputChooser from "./components/OutputChooser.svelte";
   import PaneBorder from "./components/PaneBorder.svelte";
@@ -54,6 +55,7 @@
   import { attachKeys } from "./keys/attach";
   import Tip from "./lib/Tip.svelte";
   import { current, post, send, start } from "./state/app.svelte";
+  import { t } from "./text";
 
   const state = $derived(current.state);
 
@@ -167,7 +169,11 @@
   {/if}
   {#if state.workspace.fileDrop}<FileDropNotice drop={state.workspace.fileDrop} />{/if}
 {:else if current.failure}
-  <pre class="failure">{current.failure}</pre>
+  <!-- The core cannot be reached: the window's row alone, so the window can still be moved and closed (closing ends meloet). -->
+  <div class="app" data-test="failure-screen">
+    <TitleBar title={t("window.title")} quit />
+    <pre class="failure">{current.failure}</pre>
+  </div>
 {/if}
 {#if palette.open && current.state}<Palette />{/if}
 <ContextMenu />
@@ -216,6 +222,9 @@
     pointer-events: none;
   }
   .failure {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
     margin: var(--space-4);
     color: var(--color-gray-10);
     white-space: pre-wrap;

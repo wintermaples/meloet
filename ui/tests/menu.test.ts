@@ -701,7 +701,7 @@ describe("the menu bar's row is the window's title bar (B-106)", () => {
       tell = on;
       on(false);
     });
-    for (const name of ["minimize", "toggleMaximize", "close", "startMove"] as const) vi.spyOn(frame, name);
+    for (const name of ["minimize", "toggleMaximize", "close", "quit", "startMove", "setTitle"] as const) vi.spyOn(frame, name);
     mounted = mount(MenuBar, { target: document.body });
     flushSync();
   });
@@ -723,7 +723,7 @@ describe("the menu bar's row is the window's title bar (B-106)", () => {
   it("the names stay the menu bar's own; the title is the window's; the three buttons are not in the Tab order", () => {
     const names = [...document.querySelectorAll('[data-test="menubar"] button')].map((b) => b.textContent);
     expect(names).toEqual(["ファイル", "編集", "表示", "再生", "ノート", "トラック", "ヘルプ"]);
-    expect(title().textContent).toBe("meloet");
+    expect(title().textContent).toBe("はじめての曲 — meloet");
     expect(["minimize", "maximize", "close"].map((n) => button(n).getAttribute("aria-label"))).toEqual(["最小化", "最大化", "閉じる"]);
     expect(["minimize", "maximize", "close"].map((n) => button(n).tabIndex)).toEqual([-1, -1, -1]);
     expect(frame.watch).toHaveBeenCalledTimes(1);
@@ -736,7 +736,35 @@ describe("the menu bar's row is the window's title bar (B-106)", () => {
     expect(frame.minimize).toHaveBeenCalledTimes(1);
     expect(frame.toggleMaximize).toHaveBeenCalledTimes(1);
     expect(frame.close).toHaveBeenCalledTimes(1);
+    expect(frame.quit).not.toHaveBeenCalled();
     expect(app.sent).toEqual([]);
+  });
+
+  it("the title is the song's name and meloet, with ● while unsaved; the window's own title follows only when it changes", () => {
+    expect(frame.setTitle).toHaveBeenLastCalledWith("はじめての曲 — meloet");
+    expect(frame.setTitle).toHaveBeenCalledTimes(1);
+    // Another state with the same name and file (a step undone, the playhead moving) does not set it again.
+    app.setState(withClip((s) => (s.song.undoCount = 3)));
+    flushSync();
+    expect(frame.setTitle).toHaveBeenCalledTimes(1);
+    app.setState(withClip((s) => (s.song.file = "changed")));
+    flushSync();
+    expect(title().textContent).toBe("● はじめての曲 — meloet");
+    expect(frame.setTitle).toHaveBeenLastCalledWith("● はじめての曲 — meloet");
+    app.setState(withClip((s) => Object.assign(s.song, { name: "夏のうた", file: "saved" })));
+    flushSync();
+    expect(title().textContent).toBe("夏のうた — meloet");
+    expect(frame.setTitle).toHaveBeenLastCalledWith("夏のうた — meloet");
+    expect(frame.setTitle).toHaveBeenCalledTimes(3);
+  });
+
+  it("a long name stays whole in the text (cut with an ellipsis by the style) and the buttons stay in the row", () => {
+    const long = "とても長い名前の曲".repeat(20);
+    app.setState(withClip((s) => (s.song.name = long)));
+    flushSync();
+    expect(title().textContent).toBe(`${long} — meloet`);
+    expect(title().firstElementChild!.classList.contains("title-text")).toBe(true);
+    expect(["minimize", "maximize", "close"].every((n) => button(n).parentElement!.classList.contains("frame"))).toBe(true);
   });
 
   it("a maximized window shows 「元に戻す」, and 「最大化」 again when put back", () => {

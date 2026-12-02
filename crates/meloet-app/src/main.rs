@@ -569,6 +569,8 @@ fn main() {
             frame::window_minimize,
             frame::window_toggle_maximize,
             frame::window_close,
+            frame::window_quit,
+            frame::window_set_title,
             frame::window_start_move
         ])
         .setup(move |app| {

@@ -154,12 +154,20 @@ impl VirtualKeyboard {
     /// Sends to whoever is subscribed (nobody is fine) and returns the time just before sending.
     /// A `NoteOn` with velocity 0 goes out as it is, like a real keyboard would send it.
     pub fn send(&self, event: MidiEvent) -> Result<u64, MidiError> {
+        self.send_timed(event).map(|(before, _)| before)
+    }
+
+    /// [`VirtualKeyboard::send`], returning the times just before and just after sending. The
+    /// event is in the receiver's queue when the call returns, so a key the receiver stamps
+    /// later than the second time was late on the receiver's side.
+    pub fn send_timed(&self, event: MidiEvent) -> Result<(u64, u64), MidiError> {
         self.send_from(self.port, 0, event)
     }
 
     /// [`VirtualKeyboard::send`] on the MIDI channel `channel` (0..=15) in place of the first.
     pub fn send_on(&self, channel: u8, event: MidiEvent) -> Result<u64, MidiError> {
         self.send_from(self.port, channel & 0x0f, event)
+            .map(|(before, _)| before)
     }
 
     /// Sends `event` from the button port. Errors when the keyboard was opened without one.
@@ -168,7 +176,7 @@ impl VirtualKeyboard {
             doing: "send from the button port",
             source: std::io::Error::other("the virtual keyboard has no button port"),
         })?;
-        self.send_from(port, 0, event)
+        self.send_from(port, 0, event).map(|(before, _)| before)
     }
 
     /// Presses and lets go of the Mackie Control button of `note` (94 is play) on the button
@@ -182,7 +190,7 @@ impl VirtualKeyboard {
         Ok(t_us)
     }
 
-    fn send_from(&self, port: i32, channel: u8, event: MidiEvent) -> Result<u64, MidiError> {
+    fn send_from(&self, port: i32, channel: u8, event: MidiEvent) -> Result<(u64, u64), MidiError> {
         let note = |note, velocity| EvNote {
             channel,
             note,
@@ -221,6 +229,6 @@ impl VirtualKeyboard {
         self.seq
             .event_output_direct(&mut ev)
             .map_err(MidiError::alsa("send the event"))?;
-        Ok(t_us)
+        Ok((t_us, monotonic_us()))
     }
 }

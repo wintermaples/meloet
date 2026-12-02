@@ -160,6 +160,8 @@ pub struct Press {
     pub target_us: f64,
     /// When the virtual keyboard sent it, minus `target_us`.
     pub send_late_us: f64,
+    /// From just before the send to just after it: the key was in meloet's queue by then.
+    pub send_took_us: f64,
     /// Where the listener was when the key was sent, as (tick, the map's seconds): by the
     /// newest reading 2 ms before the send (2 to 19 ms old), and by the first one two blocks
     /// after it, when the block the key was stamped on is surely in the clock. The two differ
@@ -247,6 +249,19 @@ impl Outcome {
         self.presses.iter().filter(|p| p.map_moved()).count()
     }
 
+    /// How late the receiver stamped the key, in ms: recorded minus where the listener was
+    /// when the send had returned. More than the rounding to whole ticks (half a tick) means
+    /// the lateness came after the key was in meloet's queue.
+    pub fn receiver_late_ms(&self) -> Vec<f64> {
+        self.presses
+            .iter()
+            .filter_map(|p| {
+                let s = p.recorded_s?;
+                Some((s - p.heard_at_send().1) * 1000.0 - p.send_took_us / 1000.0)
+            })
+            .collect()
+    }
+
     /// Presses whose two readings around the send disagree: judged on either.
     pub fn moved_at_press(&self) -> usize {
         let apart = |p: &&Press| (p.heard_around_send[0].0 - p.heard_around_send[1].0).abs();
@@ -271,7 +286,7 @@ impl Outcome {
             .iter()
             .map(|p| {
                 format!(
-                    r#"{{"beat":{},"expectedTick":{:.4},"recordedTick":{},"errorMs":{},"ticksPerMs":{:.5},"targetUs":{:.1},"sendLateUs":{:.1},"heardAtSend":{:.4},"heardAround":[{:.4},{:.4}],"heardLater":{:.4}}}"#,
+                    r#"{{"beat":{},"expectedTick":{:.4},"recordedTick":{},"errorMs":{},"ticksPerMs":{:.5},"targetUs":{:.1},"sendLateUs":{:.1},"sendTookUs":{:.1},"heardAtSend":{:.4},"heardAround":[{:.4},{:.4}],"heardLater":{:.4}}}"#,
                     p.beat,
                     p.expected_tick,
                     p.recorded_tick
@@ -283,6 +298,7 @@ impl Outcome {
                     p.ticks_per_ms,
                     p.target_us,
                     p.send_late_us,
+                    p.send_took_us,
                     p.heard_at_send().0,
                     p.heard_around_send[0].0,
                     p.heard_around_send[1].0,
@@ -471,8 +487,8 @@ fn take(
         wait_until(target_us - 2_000.0);
         let before = reading(latest).expect("a reading");
         wait_until(target_us);
-        let sent = keys
-            .send(MidiEvent::NoteOn {
+        let (sent, sent_by) = keys
+            .send_timed(MidiEvent::NoteOn {
                 note: NOTE,
                 velocity: VELOCITY,
             })
@@ -501,6 +517,7 @@ fn take(
             planned_at_send: map.tick_at(expected_s + send_late_us / 1e6),
             target_us,
             send_late_us,
+            send_took_us: (sent_by - sent) as f64,
             heard_around_send: [heard_by(&before), heard_by(&next)],
             heard_later: heard_by(&after).0,
             recorded_tick: None,

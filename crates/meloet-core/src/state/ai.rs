@@ -19,7 +19,7 @@ use crate::ai::{
     screen_allowed, screen_no_step,
 };
 use crate::exporting::{ExportJob, ExportTarget, Measuring};
-use crate::play::ai::{AiPoints, AiPut, AiWrote};
+use crate::play::ai::{AiPut, AiWrote};
 use crate::play::proposal::NoProposal;
 use meloet_protocol::PROPOSALS_MAX;
 use meloet_protocol::{ExportLoudness, ExportTail};
@@ -370,13 +370,6 @@ impl Model {
                 self.play.run_rule(&rule, effects)?;
                 AiWrote::default()
             }
-            AiAsk::CreateClip { track, tick } => self.play.ai_create_clip(track, tick, effects)?,
-            AiAsk::CreateClipTo { track, tick, end } => {
-                (self.play).ai_create_clip_to(track, tick, end, effects)?
-            }
-            AiAsk::RenameClip { clip, name } => self.play.ai_rename_clip(clip, &name, effects)?,
-            AiAsk::SetTempo { tick, bpm } => self.play.ai_set_tempo(tick, bpm, effects)?,
-            AiAsk::AddMarker { tick, name } => self.play.ai_add_marker(tick, &name, effects)?,
             AiAsk::AddTrack { instrument } => {
                 let instrument = self.ai_instrument(instrument)?;
                 let added = self.play.ai_add_track(instrument, effects);
@@ -442,8 +435,6 @@ impl Model {
                 }
                 AiWrote::default()
             }
-            AiAsk::DeleteClips { clips } => self.play.ai_delete_clips(&clips, effects)?,
-            AiAsk::SwitchTake { clip, index } => self.play.ai_switch_take(clip, index, effects)?,
             AiAsk::SetInstrument { track, instrument } => {
                 let instrument = self.ai_instrument(instrument)?;
                 (self.play).ai_set_instrument(TrackId(track), instrument, effects)?
@@ -464,39 +455,6 @@ impl Model {
                 };
                 self.play
                     .ai_put_effect(strip, slot, put, replace, effects)?
-            }
-            AiAsk::WriteAutomation {
-                track,
-                target,
-                points,
-            } => {
-                let change = AiPoints::Put(points);
-                self.play
-                    .ai_points(TrackId(track), target, change, effects)?
-            }
-            AiAsk::MoveAutomation {
-                track,
-                target,
-                points,
-                ticks,
-                value,
-            } => {
-                let change = AiPoints::Move {
-                    picked: points,
-                    ticks,
-                    value,
-                };
-                self.play
-                    .ai_points(TrackId(track), target, change, effects)?
-            }
-            AiAsk::DeleteAutomation {
-                track,
-                target,
-                points,
-            } => {
-                let change = AiPoints::Delete(points);
-                self.play
-                    .ai_points(TrackId(track), target, change, effects)?
             }
             AiAsk::SetPluginParam {
                 place,
@@ -631,10 +589,6 @@ impl Model {
             return Err(AiRefusal::Unchanged);
         }
         let doc = &self.play.song().doc;
-        let take = (wrote.clip)
-            .and_then(|c| doc.clip(c))
-            .filter(|(_, c)| c.is_keys())
-            .map(|(_, c)| c.active_take_id().0);
         let track = (wrote.track)
             .and_then(|id| doc.tracks.iter().position(|t| t.id == id))
             .map(|i| i as u32 + 1);
@@ -643,8 +597,8 @@ impl Model {
                 .then(|| self.play.history_rows(undo_count, undo_count).pop())
                 .flatten(),
             undo_count,
-            clip: wrote.clip.map(|c| c.0),
-            take,
+            clip: None,
+            take: None,
             track,
             ticket,
             pending: false,
@@ -1007,7 +961,7 @@ mod tests {
     use meloet_model::Note;
     use meloet_protocol::{AiLinkView, AiPort, Command, StripRef};
 
-    use crate::ai::rule::testing::write_track;
+    use crate::ai::rule::testing::{add_marker, write_track};
     use crate::ai::{AiAnswer, AiAsk, AiBusy, AiRefusal};
     use crate::settings::Settings;
     use crate::state::{Effect, Input, Model};
@@ -1130,13 +1084,7 @@ mod tests {
             matches!(busy, Some(AiBusy::CountingIn | AiBusy::Recording)),
             "{busy:?}"
         );
-        let answer = ask(
-            m,
-            AiAsk::AddMarker {
-                tick: 0,
-                name: "A".into(),
-            },
-        );
+        let answer = ask(m, add_marker(0, "A"));
         assert_eq!(answer, AiAnswer::Refused(AiRefusal::Busy(busy.unwrap())));
         assert_eq!(m.ai_song().undo_count, 0);
     }

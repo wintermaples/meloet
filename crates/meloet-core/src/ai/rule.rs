@@ -73,7 +73,7 @@ impl PartialEq for Rule {
 #[cfg(test)]
 pub(crate) mod testing {
     use meloet_model::notes::{self, WriteAt};
-    use meloet_model::{ClipId, Note};
+    use meloet_model::{ClipId, Note, Tempo, timeline};
 
     use super::Rule;
     use crate::ai::{AiAsk, AiRefusal, refusal};
@@ -92,6 +92,39 @@ pub(crate) mod testing {
         AiAsk::Rule(Rule::new("write notes", move |view| {
             let edited = notes::write_notes(view.doc, WriteAt::Clip(ClipId(clip)), &notes);
             Ok(edited.map_err(refusal)?.edit)
+        }))
+    }
+
+    /// An empty clip on the track of number `track` (from 1), as the model makes it.
+    pub(crate) fn create_clip(track: u32, tick: u64) -> AiAsk {
+        AiAsk::Rule(Rule::new("create a clip", move |view| {
+            let t =
+                (view.doc.tracks.get(track as usize - 1)).ok_or(AiRefusal::NoSuchTrack(track))?;
+            let (edit, _) = notes::create_clip(view.doc, t.id, tick).map_err(refusal)?;
+            Ok(edit)
+        }))
+    }
+
+    /// The tempo of the song's head.
+    pub(crate) fn set_tempo(bpm: f64) -> AiAsk {
+        AiAsk::Rule(Rule::new("set the tempo", move |view| {
+            let tempo = Tempo::from_bpm(bpm).ok_or(AiRefusal::BadTempo)?;
+            timeline::set_tempo_at(view.doc, 0, tempo).map_err(refusal)
+        }))
+    }
+
+    pub(crate) fn add_marker(tick: u64, name: &str) -> AiAsk {
+        let name = name.to_owned();
+        AiAsk::Rule(Rule::new("add a marker", move |view| {
+            let (edit, _) = timeline::add_marker(view.doc, tick, &name).map_err(refusal)?;
+            Ok(edit)
+        }))
+    }
+
+    pub(crate) fn delete_clips(clips: Vec<u32>) -> AiAsk {
+        AiAsk::Rule(Rule::new("delete clips", move |view| {
+            let ids: Vec<ClipId> = clips.iter().map(|&c| ClipId(c)).collect();
+            meloet_model::edit::delete_clips(view.doc, &ids, false).map_err(refusal)
         }))
     }
 }

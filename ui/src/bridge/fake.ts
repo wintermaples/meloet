@@ -883,6 +883,8 @@ interface Scene {
   history: HistoryRow[];
   /** Sent on the messages Channel once the screen listens (where files are held over the window). */
   events: Event[];
+  /** The greeting is refused, so the screen shows that it cannot connect. */
+  refuse?: boolean;
 }
 
 interface SceneDef {
@@ -901,6 +903,7 @@ interface SceneDef {
   /** The rows of the history band, oldest first. */
   history?: HistoryRow[];
   events?: Event[];
+  refuse?: boolean;
 }
 
 const dbfs = (db: number) => 10 ** (db / 20);
@@ -1751,6 +1754,17 @@ export const SCENES: Record<string, SceneDef> = {
     },
     meters: QUIET,
   },
+  // B-106 3: the title of the menu bar's row with unsaved changes (「● <name> — meloet」), and with a long name cut before the buttons.
+  titleChanged: { setup: changedSong, meters: QUIET },
+  titleLong: {
+    setup(s) {
+      changedSong(s);
+      s.song.name = "夏の終わりに書きはじめて冬になってもまだ終わらない、とても長い名前の曲（その二・弾きなおし）".repeat(2);
+    },
+    meters: QUIET,
+  },
+  // B-106 4: the screen shown when the core cannot be reached (the fake answers the greeting with another protocol).
+  connectFailed: { setup: ready, meters: QUIET, refuse: true },
   // A5: 「ファイル ▸ 最近ひらいた曲 ▸」 with songs in it (shoot_ui.py menuRecent).
   recentSongs: {
     setup(s) {
@@ -2839,7 +2853,7 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   state.shelf = settleShelf(state.shelf);
   state.history = historyOf(state.song);
   const meters = { ...def.meters, spectrum: def.meters.spectrum ?? fakeSpectrum(def.meters.master) };
-  return { state, bands, meters, scrollToEnd: def.scrollToEnd, live: def.live ?? NO_LIVE, history: def.history ?? [], events: def.events ?? [] };
+  return { state, bands, meters, scrollToEnd: def.scrollToEnd, live: def.live ?? NO_LIVE, history: def.history ?? [], events: def.events ?? [], refuse: def.refuse };
 }
 
 /** The section `history` of the fake: the counts of the song; a row's `step` is its `index`. */
@@ -7565,6 +7579,7 @@ export function createFakeTransport(initial?: AppState): Transport {
 
   return {
     async hello(protocolVersion) {
+      if (scene?.refuse) return { protocolVersion: PROTOCOL_VERSION - 1, ok: false, monoUs: nowUs(), language: state.workspace.language };
       return { protocolVersion: PROTOCOL_VERSION, ok: protocolVersion === PROTOCOL_VERSION, monoUs: nowUs(), language: state.workspace.language };
     },
     async subscribe(onMessage, onTelemetry) {

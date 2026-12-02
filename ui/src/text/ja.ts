@@ -4375,8 +4375,10 @@ export const texts = {
   "freeze.tip.offPacked": e("フリーズ ・ 入っていた音で鳴らして、プラグインを止めます", "builder:2026-12-02"),
   // round 14 X7 (to ask): the status line, in the form of 「msg.stoodInPlugin」.
   "msg.stoodInMissing": e("プラグインが見つからないので、{count} 本を入っていた音で鳴らしています", "builder:2026-12-02", { count: "1" }),
-  // B-106: the menu bar's row holds the window's title (the title the window has, tauri.conf.json) and its buttons.
+  // B-106: the menu bar's row holds the window's title and its buttons. window.title alone is the title with no song.
   "window.title": e("meloet", "user:2026-12-02"),
+  "window.songTitle": e("{song} — meloet", "user:2026-12-02", { song: "はじめての曲" }),
+  "window.songTitleChanged": e("● {song} — meloet", "user:2026-12-02", { song: "はじめての曲" }),
   "window.minimize": e("最小化", "user:2026-12-02"),
   "window.maximize": e("最大化", "user:2026-12-02"),
   "window.restore": e("元に戻す", "user:2026-12-02"),

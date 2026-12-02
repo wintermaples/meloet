@@ -325,6 +325,10 @@ export interface WindowFrame {
   toggleMaximize(): Promise<void>;
   /** As the desktop closes it: the core asks about unsaved changes first. */
   close(): Promise<void>;
+  /** Ends meloet at once, without asking the core: only where the core cannot be reached. */
+  quit(): Promise<void>;
+  /** The window's own title (the task bar, the desktop's window list). */
+  setTitle(title: string): Promise<void>;
   /** Only while the mouse button is down: the desktop moves the window until it is let go. */
   startMove(): Promise<void>;
   /** Calls back with whether the window is maximized, now and at every change; the last page to ask is told. */
@@ -336,6 +340,8 @@ const noWindowFrame: WindowFrame = {
   minimize: async () => {},
   toggleMaximize: async () => {},
   close: async () => {},
+  quit: async () => {},
+  setTitle: async () => {},
   startMove: async () => {},
   watch: async (onMaximized) => onMaximized(false),
 };

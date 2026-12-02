@@ -135,3 +135,6 @@ Asked after the title bar was built (2026-12-02):
 6. The `meloet-midi` input thread is not real-time and stamps the time it reads an event, so its late wake-ups go into a key's place: look into it and fix? [yes]
 
 Answers (user:2026-12-02): 3 with ●; 4 yes; 5 no (do not lock; R1 may fail now and then on this PC, write it down); 6 yes, look into it and fix.
+7. Fix the key time with the ALSA sequencer's own real-time stamps (a queue on the input port; fall back to the read time when no queue can be had)? Queue tick: the default 1000 Hz or 6250 Hz? [yes, 1000 Hz]
+
+Answer (user:2026-12-02): 7 as recommended (sequencer stamps, 1000 Hz).

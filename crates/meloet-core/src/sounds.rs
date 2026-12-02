@@ -15,13 +15,30 @@ use std::thread::JoinHandle;
 use meloet_model::BuiltinInstrument;
 use meloet_sound::sampler::{LoadError, SampleBank, load_instrument, read_pack};
 
-use crate::instruments::Samples;
-
 pub mod catalog;
 pub mod fetch;
 #[cfg(test)]
 mod fetch_tests;
 mod untar;
+
+/// Whether the instrument sounds with samples of the sound pack. The others are computed and
+/// are always there.
+pub(crate) fn sampled(instrument: BuiltinInstrument) -> bool {
+    use BuiltinInstrument as B;
+    !matches!(
+        instrument,
+        B::SynthBass | B::ElectroKit | B::WarmPad | B::SynthLead | B::Sine
+    )
+}
+
+/// The samples of an instrument, as far as they are there when it is made.
+#[derive(Clone)]
+pub(crate) enum Samples {
+    Ready(Arc<SampleBank>),
+    /// The pack has them, and they are not in memory (yet).
+    NotRead,
+    NotInstalled,
+}
 
 /// A pack in one folder (what `tools/sounds/build.py` writes) that is used in place of the
 /// fetched one: `$MELOET_SOUNDS_DIR` (development and tests), else `sounds/` beside the
@@ -61,7 +78,7 @@ pub fn read_pinned(dir: &Path) -> Vec<(BuiltinInstrument, PathBuf)> {
     match read_pack(dir) {
         Ok(pack) => (pack.instruments.into_iter())
             .filter_map(|(name, json)| Some((BuiltinInstrument::from_name(&name)?, json)))
-            .filter(|(instrument, _)| crate::instruments::sampled(*instrument))
+            .filter(|(instrument, _)| sampled(*instrument))
             .collect(),
         Err(e) => {
             eprintln!("meloet: no sound pack: {e}");

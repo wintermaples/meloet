@@ -73,6 +73,9 @@ impl Note {
     }
 }
 
+/// A song has at most this many tracks: the seats of the engine (user).
+pub const MAX_TRACKS: usize = 1024;
+
 pub const CC_MODULATION: u8 = 1;
 pub const CC_SUSTAIN: u8 = 64;
 

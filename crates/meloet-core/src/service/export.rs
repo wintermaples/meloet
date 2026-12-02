@@ -11,7 +11,7 @@ use meloet_model::{Doc, InstrumentRef};
 use super::{Input, Msg, ShellRequest, Worker};
 use crate::export::job::{self, Finish, JobHandle, LiveState, Setup};
 use crate::export::{ExportAsk, ExportJob, ExportNews};
-use crate::instruments::Samples;
+use crate::sounds::Samples;
 use meloet_protocol::ExportFailure;
 
 /// How long a job waits for the samples of the song's instruments to be read before it

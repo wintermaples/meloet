@@ -1,5 +1,5 @@
 //! Files that are always whole, folders whose changes reach the disk, the free room of a disk,
-//! and folders only this user may enter.
+//! folders only this user may enter, and names cut to fit a file name.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -65,6 +65,20 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
 /// (a link is not followed) or belongs to another user; it is left as it is.
 pub fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     crate::imp::fs::private_dir(dir, uid)
+}
+
+/// The bytes of a file name that a name made from a track's name may take: a file name holds
+/// 255, and a number, an id and an ending go after it.
+pub const NAME_BYTES: usize = 200;
+
+/// `name` cut to at most [`NAME_BYTES`] bytes, between two characters, with no space or dot
+/// left at its end.
+pub fn cut_name(name: &str) -> &str {
+    let mut end = name.len().min(NAME_BYTES);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    name[..end].trim_end().trim_end_matches('.')
 }
 
 #[cfg(test)]

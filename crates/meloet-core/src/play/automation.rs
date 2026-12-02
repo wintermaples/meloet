@@ -27,8 +27,8 @@ use meloet_protocol::{
     WritingLane,
 };
 
-use super::mixer::effect_kind;
 use super::{Heard, Play, index_ranges};
+use crate::convert::effect_kind;
 use crate::state::{Effect, PluginAsk};
 
 /// The `ask` of a list of parameters that is asked for the names of the lanes' parameters,

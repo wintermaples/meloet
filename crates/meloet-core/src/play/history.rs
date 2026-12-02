@@ -14,8 +14,9 @@ use meloet_protocol::{
 };
 
 use super::Play;
-use super::mixer::{effect_kind, effect_name, gain_view};
+use super::mixer::{effect_name, gain_view};
 use crate::added::sound_name;
+use crate::convert::effect_kind;
 use crate::state::Effect;
 
 /// What a row says that neither the step nor the `Doc`s around it hold, by the number of the

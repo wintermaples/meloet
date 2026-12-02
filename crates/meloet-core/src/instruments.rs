@@ -1,26 +1,15 @@
 //! The instruments of the model as the screen names them, which of them this PC can sound,
 //! and the one place where they are made.
 
-use std::sync::Arc;
-
 use meloet_engine::{Instrument, InstrumentEvent, PlaceholderSynth};
 use meloet_model::{BuiltinInstrument, InstrumentRef};
 use meloet_protocol::InstrumentKind;
 use meloet_sound::knobs::Knobbed;
-use meloet_sound::sampler::{SampleBank, Sampler};
+use meloet_sound::sampler::Sampler;
 use meloet_sound::synth::{ElectroKit, PolySynth};
 
 use crate::sf2store::Sf2Key;
-
-/// Whether the instrument sounds with samples of the sound pack. The others are computed and
-/// are always there.
-pub(crate) fn sampled(instrument: BuiltinInstrument) -> bool {
-    use BuiltinInstrument as B;
-    !matches!(
-        instrument,
-        B::SynthBass | B::ElectroKit | B::WarmPad | B::SynthLead | B::Sine
-    )
-}
+use crate::sounds::{Samples, sampled};
 
 /// What the rules know about the samples: which sampled instruments the pack on this PC has,
 /// and which of those are in memory or on their way there. The samples themselves are with
@@ -112,15 +101,6 @@ impl Sounds {
             .filter(|i| self.fetchable.contains(i) && !available.contains(i))
             .collect()
     }
-}
-
-/// The samples of an instrument, as far as they are there when it is made.
-#[derive(Clone)]
-pub(crate) enum Samples {
-    Ready(Arc<SampleBank>),
-    /// The pack has them, and they are not in memory (yet).
-    NotRead,
-    NotInstalled,
 }
 
 /// Sounds nothing: on a seat until the samples of its instrument are read.

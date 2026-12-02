@@ -171,7 +171,7 @@ impl Play {
 
     /// None of the sounds that need the sound pack can sound: the pack is not found.
     pub fn pack_missing(&self) -> bool {
-        !(self.sounds.available().into_iter()).any(instruments::sampled)
+        !(self.sounds.available().into_iter()).any(crate::sounds::sampled)
     }
 
     /// The presets the added SF2 files have. Told at the start.

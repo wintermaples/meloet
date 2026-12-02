@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 
 use super::{Audio, Shared, Worker, lock};
 use crate::analysis::tuner::TunerInput;
-use crate::audiofiles::AudioStore;
+use crate::audiofiles::{self, AudioStore};
 use crate::peaks::{PeaksPlace, SharedPeaks};
 use crate::play::VocalFileAsk;
 use crate::state::{Delays, Input};
@@ -214,7 +214,7 @@ impl Worker {
             .input
             .state_dir
             .as_deref()
-            .map(vocalrec::work_audio_dir)
+            .map(audiofiles::work_audio_dir)
         else {
             return Input::VocalsNotStarted;
         };
@@ -379,7 +379,7 @@ impl Worker {
             .input
             .state_dir
             .as_deref()
-            .map(vocalrec::work_audio_dir)
+            .map(audiofiles::work_audio_dir)
         else {
             return;
         };
@@ -667,7 +667,7 @@ pub(super) fn keep_vocals(
     doc: &mut Doc,
     names: meloet_model::Language,
 ) -> Option<KeptVocals> {
-    let dir = vocalrec::work_audio_dir(state_dir);
+    let dir = audiofiles::work_audio_dir(state_dir);
     let map = TempoMap::new(&doc.timeline);
     let mut until = 0u64;
     let mut recordings = Vec::new();

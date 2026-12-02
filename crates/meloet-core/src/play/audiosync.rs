@@ -3,18 +3,16 @@
 //!
 //! The rules send the clips of a seat as the song has them ([`EngineOp::Clips`]), whenever
 //! they change. What the engine and the thread need is counted in frames, so it is made
-//! where the stream's sample rate and the engine's map are known ([`clip_tables`], called
-//! by the core's audio side): the table of the engine (where each clip is, its fades, its
+//! where the stream's sample rate and the engine's map are known ([`crate::pcm::clip_tables`],
+//! called by the core's audio side): the table of the engine (where each clip is, its fades, its
 //! volume) and the clips as the thread feeds them (which frames of which file).
 
 use std::sync::Arc;
 
-use meloet_engine::{ClipRegion, ClipTable, LevelFrame, song_frame};
 use meloet_model::song::Clip;
-use meloet_model::{Doc, TempoMap, Track};
+use meloet_model::{Doc, Track};
 
 use super::{EngineOp, Play};
-use crate::pcm::{FeedClip, feed_clip, feed_pieces};
 use crate::state::Effect;
 
 /// The vocal clips of a track.
@@ -28,80 +26,6 @@ pub(super) fn audio_clips_of(clips: &[Arc<Clip>]) -> Vec<Arc<Clip>> {
         .filter(|c| c.active_audio().is_some())
         .cloned()
         .collect()
-}
-
-/// The table of the engine and the clips of the read-ahead thread for the vocal clips of
-/// one track, at `sample_rate` on `map`. A clip that starts before the one before it ends
-/// (the song never has one) is left out of both.
-pub fn clip_tables(
-    map: &TempoMap,
-    sample_rate: u32,
-    clips: &[Arc<Clip>],
-) -> (ClipTable, Vec<FeedClip>) {
-    let (table, feeds, _) = clip_tables_of(map, sample_rate, clips);
-    (table, feeds)
-}
-
-/// The clip one of the read-ahead thread's clips was made of, and which of its takes.
-pub type FedTake = (Arc<Clip>, usize);
-
-/// As [`clip_tables`], with the clip each of the thread's clips was made of, and which of
-/// its takes. A clip with 「いいとこ取り」 is one clip in the table and its pieces for the
-/// thread (`pcm::feed_pieces`).
-pub fn clip_tables_of(
-    map: &TempoMap,
-    sample_rate: u32,
-    clips: &[Arc<Clip>],
-) -> (ClipTable, Vec<FeedClip>, Vec<FedTake>) {
-    let mut both: Vec<(ClipRegion, Arc<Clip>)> = (clips.iter())
-        .filter_map(|clip| {
-            feed_clip(map, sample_rate, clip)?;
-            let shape = clip.takes.shape()?;
-            let region = ClipRegion::of(
-                map,
-                f64::from(sample_rate),
-                clip.start,
-                clip.end,
-                shape.fade_in,
-                shape.fade_out,
-                shape.gain.db(),
-            );
-            Some((region, Arc::clone(clip)))
-        })
-        .collect();
-    both.sort_by_key(|(region, _)| region.start);
-    let mut end = 0;
-    both.retain(|(region, _)| {
-        let fits = region.start >= end && region.end > region.start;
-        if fits {
-            end = region.end;
-        }
-        fits
-    });
-    let rate = f64::from(sample_rate);
-    let lined: Vec<(ClipRegion, Vec<LevelFrame>)> = (both.iter())
-        .map(|(region, clip)| {
-            let line = (clip.level.points().iter())
-                .map(|p| LevelFrame {
-                    frame: song_frame(map, (clip.start + p.tick) as f64, rate),
-                    db: p.gain.db() as f32,
-                })
-                .collect();
-            (*region, line)
-        })
-        .collect();
-    let clips: Vec<Arc<Clip>> = both.into_iter().map(|(_, clip)| clip).collect();
-    let (feeds, kept) = (clips.iter())
-        .flat_map(|clip| {
-            (feed_pieces(map, sample_rate, clip).into_iter())
-                .map(move |(feed, take)| (feed, (Arc::clone(clip), take)))
-        })
-        .unzip();
-    (
-        ClipTable::with_lines(lined).unwrap_or_default(),
-        feeds,
-        kept,
-    )
 }
 
 impl Play {
@@ -152,12 +76,14 @@ impl Play {
 
 #[cfg(test)]
 mod tests {
+    use meloet_engine::ClipTable;
     use meloet_model::song::{ClipId, ClipTake, ClipTakes, TakeId};
     use meloet_model::{
-        AudioId, AudioShape, AudioSource, AudioTake, ClipGain, Meter, Tempo, Timeline,
+        AudioId, AudioShape, AudioSource, AudioTake, ClipGain, Meter, Tempo, TempoMap, Timeline,
     };
 
     use super::*;
+    use crate::pcm::clip_tables;
 
     fn clip(id: u32, start: u64, end: u64, shape: AudioShape) -> Arc<Clip> {
         let source = Arc::new(AudioSource {

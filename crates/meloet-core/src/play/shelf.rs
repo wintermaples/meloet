@@ -12,7 +12,8 @@ use meloet_protocol::{
     ShelfView, SoundRef, SoundSampleView, StatusMessage,
 };
 
-use super::mixer::{effect_kind, effect_name, model_effect, strip_id, strip_ref};
+use super::mixer::{effect_name, strip_id, strip_ref};
+use crate::convert::{effect_kind, model_effect};
 
 use super::plugs::{Spot, Want};
 use super::seats::{AUDITION_SEAT, MAX_TRACKS};

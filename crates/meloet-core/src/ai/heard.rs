@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::ai::{AiBand, AiBandLayout, AiBandLevel};
 use crate::audiofiles::decode::Decoder;
-use crate::export::analysis::{Listener, bands};
+use crate::hearing::{Listener, bands};
 
 /// What [`hear_file`] heard.
 #[derive(Debug, Clone, PartialEq)]

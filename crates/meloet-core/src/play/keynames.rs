@@ -20,9 +20,9 @@ use meloet_sound::sf2::Sf2File;
 use super::Play;
 use crate::ai::{AiAnswer, AiKey, AiKeyMap, AiKeyNote, AiKeySource, AiRefusal};
 use crate::catalog::Catalog;
-use crate::instruments::{Samples, sampled};
 use crate::sf2store::Sf2Store;
 use crate::sounds::Library;
+use crate::sounds::{Samples, sampled};
 
 /// The names of the rows of meloet's own kits as the drum piano roll shows them
 /// (`ui/src/text/ja.ts`, `drum.*`), by the model's id of the drum.

@@ -10,7 +10,7 @@ use meloet_sound::sampler::SampleBank;
 use super::fixture::{BLOCK, Place, RATE};
 use super::render::{ExportEngine, Plugs};
 use super::told::Told;
-use crate::instruments::Samples;
+use crate::sounds::Samples;
 
 const CRASH: u8 = 49;
 const SIXTEENTH: u64 = 480;

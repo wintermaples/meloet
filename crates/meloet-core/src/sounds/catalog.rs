@@ -147,7 +147,7 @@ pub fn check(text: &str, trust: &Trust) -> Result<Catalog, String> {
         }
         if p.id != COMMON_ID {
             match BuiltinInstrument::from_name(&p.id) {
-                Some(b) if crate::instruments::sampled(b) => {}
+                Some(b) if crate::sounds::sampled(b) => {}
                 _ => return bad("not an instrument with samples"),
             }
         }

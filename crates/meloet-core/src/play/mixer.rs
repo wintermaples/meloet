@@ -24,6 +24,7 @@ use super::Play;
 use super::automation::{LaneKey, LetGo};
 use super::wave3::{knob_view, model_knob};
 use crate::added::{slots_view, sound_name};
+use crate::convert::{effect_kind, model_effect};
 use crate::instruments::kind_of;
 use crate::state::Effect;
 
@@ -200,38 +201,6 @@ pub(crate) fn bus_of(bus: SendBus) -> Bus {
 
 pub(crate) fn send_bus(bus: Bus) -> SendBus {
     BUSES[bus.index()].0
-}
-
-pub(crate) fn model_effect(kind: EffectKind) -> ModelEffect {
-    match kind {
-        EffectKind::Eq4 => ModelEffect::Eq4,
-        EffectKind::Compressor => ModelEffect::Compressor,
-        EffectKind::Reverb => ModelEffect::Reverb,
-        EffectKind::Delay => ModelEffect::Delay,
-        EffectKind::Chorus => ModelEffect::Chorus,
-        EffectKind::Limiter => ModelEffect::Limiter,
-        EffectKind::Gate => ModelEffect::Gate,
-        EffectKind::DeEsser => ModelEffect::DeEsser,
-        EffectKind::Saturation => ModelEffect::Saturation,
-        EffectKind::Multiband => ModelEffect::Multiband,
-        EffectKind::DynamicEq => ModelEffect::DynamicEq,
-    }
-}
-
-pub(crate) fn effect_kind(kind: ModelEffect) -> EffectKind {
-    match kind {
-        ModelEffect::Eq4 => EffectKind::Eq4,
-        ModelEffect::Compressor => EffectKind::Compressor,
-        ModelEffect::Reverb => EffectKind::Reverb,
-        ModelEffect::Delay => EffectKind::Delay,
-        ModelEffect::Chorus => EffectKind::Chorus,
-        ModelEffect::Limiter => EffectKind::Limiter,
-        ModelEffect::Gate => EffectKind::Gate,
-        ModelEffect::DeEsser => EffectKind::DeEsser,
-        ModelEffect::Saturation => EffectKind::Saturation,
-        ModelEffect::Multiband => EffectKind::Multiband,
-        ModelEffect::DynamicEq => EffectKind::DynamicEq,
-    }
 }
 
 fn gain_of(db: Option<f32>) -> Gain {

@@ -33,12 +33,19 @@ use meloet_os::fs::sync_dir;
 use meloet_protocol::AUDIO_EXTENSIONS;
 use sha2::{Digest, Sha256};
 
-use crate::maker::PART_LEFT;
 use crate::pcm::{PcmFile, PcmStore};
-use crate::vocalrec::work_audio_dir;
 
 /// The folder of a song's audio, beside the song's file.
 pub const SONG_AUDIO: &str = "音";
+/// Under the state directory: where recorded audio is written first.
+pub const WORK_AUDIO: &str = "work/音";
+/// A file that is being written (`….part`) and was not touched for this long was left
+/// behind by a meloet that ended in the middle.
+pub(crate) const PART_LEFT: Duration = Duration::from_secs(600);
+
+pub fn work_audio_dir(state_dir: &Path) -> PathBuf {
+    state_dir.join(WORK_AUDIO)
+}
 
 /// [`AudioStore::settle`] says how far it is this often at most, and not before.
 const SETTLING_EVERY: Duration = Duration::from_millis(250);

@@ -20,6 +20,8 @@ scripts/check-all.sh --devices   # also the tests that need a keyboard, PipeWire
 scripts/check-all.sh --release   # also scripts/check-release.sh: no development hooks in the shipped build (slow)
 ```
 
+`scripts/check-all.sh` also checks the layers of `meloet-core` (`docs/architecture.md` chapter 1): `python3 -I tools/arch/core_graph.py --check` fails when a module uses one of a layer above it or a new cycle of modules appears. The layers and the cycles that remain are in `tools/arch/core_layers.toml`; `python3 -I tools/arch/core_graph.py edges A B` shows the lines that make module `A` use module `B`.
+
 ## Licenses of the parts
 
 The code is under MIT or Apache-2.0. Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`; it checks the licenses of the parts and of the sound material (only CC0, CC BY or MIT).

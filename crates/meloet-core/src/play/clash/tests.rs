@@ -153,8 +153,8 @@ fn the_duck_threshold_is_the_level_the_bell_hears() {
     use meloet_model::effects::dynamic_eq as d;
 
     use crate::ai::AiBandLayout;
-    use crate::export::analysis::clash::{ClashAsk, clash};
-    use crate::export::analysis::{Listener, bands};
+    use crate::hearing::clash::{ClashAsk, clash};
+    use crate::hearing::{Listener, bands};
 
     let rate = 48_000.0f32;
     let hz = 251.19f32;

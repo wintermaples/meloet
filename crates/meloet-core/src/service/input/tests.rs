@@ -153,7 +153,7 @@ fn a_recording_never_takes_a_name_the_song_has() {
     let song = root.join("曲");
     std::fs::create_dir_all(song.join(SONG_AUDIO)).unwrap();
     store.set_song_dir(Some(song.clone()));
-    let work = vocalrec::work_audio_dir(&root.join("state"));
+    let work = crate::audiofiles::work_audio_dir(&root.join("state"));
     std::fs::create_dir_all(&work).unwrap();
     let ask = |audio: u32| VocalFileAsk {
         audio,

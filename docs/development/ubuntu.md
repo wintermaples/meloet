@@ -55,5 +55,5 @@ sudo apt install ./target/deb/meloet_0.7.0_amd64.deb
 - `scripts/build-deb.sh` builds in an Ubuntu 24.04 container (`packaging/Dockerfile`). It copies the files git knows (committed, changed, and new files that are not ignored) to `target/deb-work/src` and builds `-p meloet-app`, `-p meloet-plughost` and `-p meloet-mcp` only, with the default features.
 - `MELOET_DOCKER_SG=1` runs docker through `sg docker` (for a user who is in the docker group only for the moment). Leave it out if you can run `docker` directly.
 - The tauri-cli is `@tauri-apps/cli` in the devDependencies of `ui`. `meloet-plughost` and `meloet-mcp` are added as `bundle.externalBin` only while the deb is built, and go to `/usr/bin/` in the deb. They are not written in `tauri.conf.json`: there, a normal `cargo build` would overwrite `target/*/meloet-plughost` with an old copy.
-- The steps to test the deb on a real PC are in [`docs/install-check.md`](../install-check.md).
+- The steps to test the deb on a real PC are in [`install-check.md`](install-check.md).
 - To raise the version everywhere it is written, use `scripts/bump-version.sh X.Y.Z`.

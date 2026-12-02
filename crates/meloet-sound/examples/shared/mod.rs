@@ -1,6 +1,5 @@
-//! What the listening examples share: rendering a sample phrase (`meloet_sound::phrases`)
-//! through an instrument, and writing a WAV file.
-#![allow(dead_code)]
+//! Rendering notes through an instrument and writing a WAV file, for `render_pack`; the
+//! sample phrases come from `meloet_sound::phrases`.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -11,15 +10,6 @@ pub use meloet_sound::phrases::*;
 
 pub const RATE: u32 = 48_000;
 const BLOCK: usize = 64;
-
-/// A phrase at one velocity, and 2 s more for the sound to die away.
-pub fn render(inst: &mut dyn Instrument, phrase: &Phrase) -> Vec<[f32; 2]> {
-    let notes: Vec<_> = phrase
-        .iter()
-        .map(|&(start, length, key)| (start, length, key, VELOCITY))
-        .collect();
-    render_notes(inst, &notes, PHRASE_S + TAIL_S)
-}
 
 /// Notes as (start in seconds, length in seconds, key, velocity), rendered for `total_s`.
 pub fn render_notes(

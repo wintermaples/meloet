@@ -31,7 +31,6 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 - Every operation that changes the song is one undo step (`meloet_model::History`); a take never changes once made; intents point at a take by id and index, and an old id does nothing (chapter 16).
 - Positions are ticks (a quarter note = 1920); a recorded key goes where it was heard (chapters 11 and 12).
 - Do not change PC-wide settings. Do not write from memory: read the installed version's source or docs for fast-moving parts, and say what you read.
-- Do not delete, change or copy `spikes/`.
 - Comments only where the intent is hard to see, in English. Do not write why something changed or its history.
 - No sudo. If it is needed, write the command and the reason in the report and stop.
 - Do not commit. The lead checks and commits.

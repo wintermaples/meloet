@@ -3,7 +3,7 @@
      While playing, the lines and the tip of the recording clip move on every frame of the WebGL side (everyGlFrame).
      A clip drag (mock R3-Arrange) leaves the original place on the big face with a gray.7 border and draws the moving clips in a small slot (recordingClip;
      there is no drag while recording, so it is never used at the same time as the tip of a recording clip). A plain move only moves the box with transform.
-     Any number of selected clips move together (docs/history/design-notes.ja.md B-71). The context menu is B-60.
+     Any number of selected clips move together. The context menu is B-60.
      The repeat handle (round 12 A1) draws the frames of the copies in the same small slot; 「くり返す…」 opens a box of digits at the end of the clips. -->
 <script lang="ts">
   import { onDestroy, onMount, tick as nextTick, untrack, type Snippet } from "svelte";
@@ -1189,7 +1189,7 @@
   }
   let now = $state("");
 
-  /** While playing, written at most 10 times a second (writing every frame cuts the playhead rectangle and adds redraw rectangles; docs/history/measurements/2026-11-20-round6-step1.md (5)). */
+  /** While playing, written at most 10 times a second (writing every frame cuts the playhead rectangle and adds redraw rectangles). */
   const NOW_EVERY_MS = 100;
   let nowAt = -Infinity;
   function showNow(tick: number): void {

@@ -1,4 +1,4 @@
-// Fixed velocity on the input meter (docs/history/design-notes.ja.md B-66), and Esc while dragging a scroll bar (spec 4).
+// Fixed velocity on the input meter, and Esc while dragging a scroll bar (spec 4).
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../src/bridge";

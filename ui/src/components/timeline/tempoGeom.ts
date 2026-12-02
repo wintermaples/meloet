@@ -38,7 +38,7 @@ export function flags(t: Pick<TimelineView, "meterNum" | "meterDen" | "meterChan
   ];
 }
 
-/** The number of changes: the number of places (ticks) where something changes. A tempo point and a time signature flag at the same place count as 1 (docs/history/design-notes.ja.md B-92). */
+/** The number of changes: the number of places (ticks) where something changes. A tempo point and a time signature flag at the same place count as 1. */
 export function changeCount(t: Pick<TimelineView, "tempoPoints" | "meterChanges">, map: TempoMap): number {
   const at = new Set<number>(t.tempoPoints.map((p) => p.tick));
   for (const c of t.meterChanges) at.add(map.tickOfBar(c.bar));

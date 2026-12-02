@@ -2,7 +2,7 @@
      Heading (▾ shelf, the instruments N / effects N toggle, P), the text of the current mode, the search box, all / favorites, the list (shelfList.ts).
      The list goes built-in → added later (SF2 files → plugin kinds). Even with hundreds of rows, only the visible rows are made.
      The query, favorites only and folded headings are kept only by the screen (tracks.svelte.ts). Choosing a row, put in, cancel, star and sample are intents to core.
-     In a shelf opened from 「空き ＋」 (insertEffect), press an effect row or choose with ↑ ↓, then put it in with Enter or 「入れる」. Effects in the instrument mode are view only (docs/history/design-notes.ja.md A-14).
+     In a shelf opened from 「空き ＋」 (insertEffect), press an effect row or choose with ↑ ↓, then put it in with Enter or 「入れる」. Effects in the instrument mode are view only (spec 7 A-14).
      A shelf opened from 「入れかえる…」 in the context menu (replaceEffect; spec 3 (86-3), mock R9-Inserts) has the same form: the current row shows 「いまのエフェクト」, and the box has the replace text and 「入れかえる」.
      A box under the chosen row (audition, loading, cannot load, put in the insert). When the row of the effect to put in is not visible, at the bottom of the list.
      While scanning, the scan strip sits right under the 「あとから入れたもの」 heading (Y13). Stopped plugins get a box with a red border under the shelf (spec 6 "a plugin stopped").

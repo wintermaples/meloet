@@ -53,7 +53,6 @@ function walk(nm) {
   }
 }
 walk(join(root, "ui", "node_modules"));
-for (const s of readdirSync(join(root, "spikes"))) walk(join(root, "spikes", s, "ui", "node_modules"));
 const seen = new Map();
 for (const r of npmRows) seen.set(`${r.name}@${r.version}`, r);
 const npmList = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));

@@ -1,4 +1,4 @@
-//! LV2 presets (`pset:Preset`; docs/research/2026-11-23-plugin-presets-state.md Q9). lilv,
+//! LV2 presets (`pset:Preset`). lilv,
 //! which reads and writes them, is in the plugin host (`meloet_core::ai::PresetAsk`); here are
 //! the bundles of presets to hand it, and where a preset of the person is written. These read
 //! folders: call them on the blocking pool.

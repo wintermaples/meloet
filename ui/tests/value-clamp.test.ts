@@ -1,4 +1,4 @@
-// Out-of-range values (docs/history/design-notes.ja.md B-68): set to the nearest end and build the ClampValue content. Unreadable gives null.
+// Out-of-range values: set to the nearest end and build the ClampValue content. Unreadable gives null.
 import { describe, expect, it } from "vitest";
 import { nearestDen, readMeter, readPosition, readScaled, readTempo, readVelocity } from "../src/components/valueClamp";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

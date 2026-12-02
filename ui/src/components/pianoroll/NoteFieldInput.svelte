@@ -1,7 +1,7 @@
 <!-- The 「入力の枠」 of a note field (spec 2, spec 3 "Note list", 「ノートの一覧で値を打ちこむ」 in mock R3-Lanes).
      While typing, the border is gray.10; an unusable value is "broken" (border and text rec). Enter decides, Esc cancels, Tab goes to the next field (Shift Tab to the previous),
      ↑ ↓ step by 1 (10 with Shift; 12 semitones in the note field). Enter or Tab with something that cannot be read as a number calls onreject (nothing is decided).
-     A number out of range is set to the nearest end and decided (docs/history/design-notes.ja.md B-68; what was rounded goes in clamped). Pressing outside the box cancels.
+     A number out of range is set to the nearest end and decided. Pressing outside the box cancels.
      The text being typed (draft) is kept by the parent (so it is not lost when the list row goes out of view and is made again). -->
 <script lang="ts">
   import { onMount } from "svelte";

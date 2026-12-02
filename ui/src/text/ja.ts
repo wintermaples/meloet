@@ -1,7 +1,7 @@
 // All screen text lives here, in Japanese: the source. en.ts follows it key by key; the screen reads both through index.ts.
 // Sources: spec:<chapter> (docs/spec/<chapter>-*.md), mock:<board> (docs/design/mock/<board>.dc.html), user:<date> (the owner's decision),
 // draft:<date> (the developers' proposal for text that is in neither the spec nor the mocks; check with the owner, then make it user: or mock:).
-// builder:<date> (text the developers decided for now where the spec has none; sent back to the design in B of docs/history/design-notes.ja.md).
+// builder:<date> (text the developers decided for now where the spec has none; kept until the design gives the text).
 // {name} is a hole for a value. example holds the example values written in the source; the tests fill them in and compare with the source.
 
 import type { StepName } from "../bridge/generated/StepName";
@@ -609,10 +609,10 @@ export const texts = {
     "SF2 のファイルではないので、足せません。",
   ),
   "sf2.notSf2Dragging": s6("Dragging in a non-SF2 file", "SF2 ではないファイルを持ってきています（足せません）"),
-  // The file name part of the box in the middle of the window. With no SF2, only the first part (docs/history/design-notes.ja.md A-19).
+  // The file name part of the box in the middle of the window. With no SF2, only the first part (spec 7 A-19).
   "sf2.manyFiles": s6("Dragging in many files", "{files} つのファイル ・ SF2 は {sf2} つ", { files: "3", sf2: "2" }),
   "sf2.manyFilesNoSf2": s6("Dragging in many files", "{files} つのファイル", { files: "3" }, "part"),
-  // The two sentences of 「SF2 をいくつも足した」. When one SF2 was added, only the second sentence after sf2.added (docs/history/design-notes.ja.md A-19).
+  // The two sentences of 「SF2 をいくつも足した」. When one SF2 was added, only the second sentence after sf2.added (spec 7 A-19).
   "sf2.addedMany": s6(
     "Many SF2 files added",
     "SF2 を {count} つ足しました（{file} ほか {others} つ）。",
@@ -844,7 +844,7 @@ export const texts = {
   ),
 
   // [Windows and parameters] Text found only in the mocks.
-  // 「（名前）」 in the spec 6 window text is the place and the plugin name (with a space after; docs/history/design-notes.ja.md A-17).
+  // 「（名前）」 in the spec 6 window text is the place and the plugin name (with a space after; spec 7 A-17).
   "status.windowPlace": e("{strip} ・ {name}", "mock:F-ParamMany", {
     strip: "1 ピアノ",
     name: "Surge XT",
@@ -977,7 +977,7 @@ export const texts = {
     "{track} の音源を外しました。サイン波で鳴らします。取り消せます（{undoKey}）",
     { track: "5 Surge XT", undoKey: "Mod Z" },
   ),
-  // With 0 stopped plugins, only the first half of the spec 6 text (docs/history/design-notes.ja.md A-16).
+  // With 0 stopped plugins, only the first half of the spec 6 text (spec 7 A-16).
   "msg.scanDoneNone": s6(
     "Scan finished",
     "スキャンが終わりました ・ {added} 個を棚に入れました。",
@@ -1030,7 +1030,7 @@ export const texts = {
   "value.strumRange": e("5〜200", "builder:2026-11-29"),
   "value.jitter": e("ゆれ", "spec:3"),
   "value.jitterRange": e("1〜50", "builder:2026-11-29"),
-  // Bar, beat and tick of the position (design-notes item 68, docs/history/design-notes.ja.md). The beat and tick ranges change with the time signature, so they come with the message.
+  // Bar, beat and tick of the position. The beat and tick ranges change with the time signature, so they come with the message.
   "value.bar": e("小節", "user:2026-11-18"),
   "value.beat": e("拍", "user:2026-11-18"),
   "value.tick": e("ティック", "user:2026-11-18"),
@@ -1095,7 +1095,7 @@ export const texts = {
   "key.openSong": e("O", "spec:4"),
   "key.saveSong": e("S", "spec:4"),
   "key.undo": e("Z", "spec:4"),
-  // How scale keys are written (docs/history/design-notes.ja.md A-2: 「Ctrl Alt 1」 on Linux and Windows, 「Cmd Option 1」 on Mac)
+  // How scale keys are written (spec 7 A-2: 「Ctrl Alt 1」 on Linux and Windows, 「Cmd Option 1」 on Mac)
   "key.ctrl": e("Ctrl", "spec:4"),
   "key.cmd": e("Cmd", "spec:4"),
   "key.alt": e("Alt", "spec:4"),
@@ -2288,7 +2288,7 @@ export const texts = {
   "pr.switchOn": s6("Reading of an on/off CC", "踏む", undefined, "part"),
   // Rows of the 「そのほかの CC」 list, and the band name for the chosen number.
   "pr.ccNumber": e("CC {number}", "user:2026-11-15", { number: "7" }),
-  // Menu bar and context menus (the owner's decision; docs/history/design-notes.ja.md B-59, 60). Context menus use the same row names.
+  // Menu bar and context menus (the owner's decision). Context menus use the same row names.
   "menu.file": e("ファイル", "user:2026-11-18"),
   "menu.edit": e("編集", "user:2026-11-18"),
   "menu.view": e("表示", "user:2026-11-18"),
@@ -2475,14 +2475,14 @@ export const texts = {
   // Column headings of the opened 「CC の一覧」 (the position is note.position).
   "ccList.value": e("値", "mock:R5-Lists"),
   // [Arrange, transport, input meter]
-  // Something unreadable was typed in the play position field (design-notes item 61). The play position has no upper end, so the range text form is not used.
+  // Something unreadable was typed in the play position field. The play position has no upper end, so the range text form is not used.
   "msg.playPositionRejected": s6(
     "Not readable as a position",
     "位置は「5」「5.2」「5.2.240」の形で打ちます。もとの {kept} のままです。",
     { kept: "1. 1. 000" },
   ),
 
-  // [Tempo and time signature changes, markers] (spec 3 (Y17, Y18), spec 6. Provisional text: docs/history/design-notes.ja.md B-92)
+  // [Tempo and time signature changes, markers] (spec 3 (Y17, Y18), spec 6. Provisional text)
   "msg.tempoRampSelected": s6(
     "Tempo ramp chosen",
     "{place}の変更をえらんでいます ・ {tempo} から {toPlace}の {toTempo} へ、だんだん{direction}",
@@ -2523,7 +2523,7 @@ export const texts = {
   // Context menu of a time signature flag (spec 3 (92-17)).
   "menu.typeMeter": e("拍子を打ちこむ…", "spec:3"),
 
-  // [Automation, undo history] (spec 3 (Y16, Y19), spec 6. Provisional text: docs/history/design-notes.ja.md B-92)
+  // [Automation, undo history] (spec 3 (Y16, Y19), spec 6. Provisional text)
   // Status line. For a step with no 「（何を）」, the brackets are left out too (Bare).
   "msg.undone": s6("Undone", "「{name}」を取り消しました（{what}）。やりなおすには {redoKey}", {
     name: "ノートを動かす",
@@ -2642,7 +2642,7 @@ export const texts = {
   // Step name when the plugin did not give a parameter name.
   "history.pluginParam": e("{plugin}のパラメータを変える", "builder:2026-11-20", { plugin: "Surge XT " }),
   // 「どこで」 on the right of the row. Others are band.arrange, band.pianoRoll, band.mixer and track.label.
-  // 「（何を）」 of a window step (spec 3 (94-6)). The right column stays history.placePluginWindow (docs/history/design-notes.ja.md B-95-3).
+  // 「（何を）」 of a window step (spec 3 (94-6)). The right column stays history.placePluginWindow.
   "history.pluginWindowWhat": e("プラグインの窓", "spec:3"),
   "history.placePluginWindow": e("{strip} ・ プラグインの窓", "spec:6", { strip: "5 Surge XT" }),
   // Band heading row (spec 3 (Y19, 92-9), spec 6).
@@ -3137,7 +3137,7 @@ export const texts = {
   "key.join": e("J", "spec:4"),
   "key.mute": e("M", "spec:4"),
   "key.solo": e("S", "spec:4"),
-  // Mod Q quits meloet (not in the spec 4 table; docs/history/design-notes.ja.md B-59).
+  // Mod Q quits meloet (not in the spec 4 table).
   "key.quit": e("Q", "user:2026-11-18"),
 
   // [Track heads and shelf screens]
@@ -4391,8 +4391,8 @@ export type TextKey = keyof typeof texts;
  * The 「手の名前」 (step names) of the undo history (spec 3 (Y19)). One for each kind of step name in the protocol (kind of StepName).
  * spec:3 is how the step name list in spec 3 says it (「CC の点を書く ・ 動かす ・ 消す」 is opened up as 「CC の点を動かす」 and so on.
  * 「録音（テイク）」 in the list is 「録音」. 「クリップを … 切る」 is S (cut at the play line; spec 3 "a fix to the mock"), and
- * cut (Mod X) is 「クリップを切り取る」 for now (docs/history/design-notes.ja.md B-94-7)).
- * Provisional names added to the list in version 11 (92-7) are also spec:3. Names not in the list are builder: (docs/history/design-notes.ja.md B-92).
+ * cut (Mod X) is 「クリップを切り取る」 for now).
+ * Provisional names added to the list in version 11 (92-7) are also spec:3. Names not in the list are builder:.
  */
 export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   writeNote: e("ノートを書く", "spec:3"),

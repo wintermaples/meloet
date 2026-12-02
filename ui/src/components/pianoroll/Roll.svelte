@@ -8,7 +8,7 @@
      The play line, the box for choosing, and text are HTML.
      The highlighted row (the row under the pointer, or where a dragged note lies) is the row's ground on the pianoRoll and pianoRollKeys canvases,
      and an HTML box in the name field; all three change only when the row does.
-     The row height is the vertical zoom step (prView.rowPx, docs/history/design-notes.ja.md B-63). The note height is row − 1. The vertical − ＋ is in the corner left of the ruler.
+     The row height is the vertical zoom step (prView.rowPx). The note height is row − 1. The vertical − ＋ is in the corner left of the ruler.
      Pressing the keyboard column on the left plays only while held (B-62; audition.ts). Pressing the ruler sets the play position; dragging sets the loop range (B-61).
      Right-click opens a list (B-60; drawn by App's ContextMenu).
      On a drum track, the rows are only the kit's 12 sounds (the key column shows drum piece names, width part.drum.keys), and notes are hit squares (drums.ts, drum in geom.ts).

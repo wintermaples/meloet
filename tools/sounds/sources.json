@@ -5,7 +5,7 @@
     "use: which files we take (paths relative to the source root; '*' and '**' are glob patterns), or, for Naked Drums whose file names do not say which drum they are, an SFZ selection that tools/sounds/sfz_select.py resolves.",
     "attribution: what a credit needs (CC BY 3.0 4(b) / CC BY 4.0 3(a)): creator, title, source URI, license URI. CC0 entries keep a credit too, because the authors ask for one (not required).",
     "license_copies: the license and readme texts that came with the source, copied without change.",
-    "Checked on 2026-11-18. Findings: docs/history/measurements/2026-11-18-round4-sources.md."
+    "license_note: what the texts inside the source say, quoted, where they say more than the license id (texts not copied, other texts that disagree)."
   ],
   "sources": [
     {
@@ -20,6 +20,7 @@
         "bytes": 741757374
       },
       "license": "CC-BY-3.0",
+      "license_note": "FreePats readme.txt: 'Creative Commons Attribution 3.0', author Alexander Holm; the FreePats page says CC BY 3.0 too.",
       "attribution": {
         "creator": "Alexander Holm",
         "title": "Salamander Grand Piano V3",
@@ -78,6 +79,7 @@
         "how": "git clone --filter=blob:none --no-checkout; git sparse-checkout set --no-cone '/*' '!/Wilkinson Audio/Naked Drums/Samples/'; checkout; then add the files that use.select prints (sparse-checkout add --stdin, one '/'-prefixed path per line)"
       },
       "license": "CC-BY-4.0",
+      "license_note": "README.md: CC BY 4.0 International; LICENSE is the full CC BY 4.0 text; the SFZ files start with '© Wilkinson Audio 2016'.",
       "attribution": {
         "creator": "Wilkinson Audio",
         "title": "Naked Drums",
@@ -174,6 +176,7 @@
         "release_zip": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses/releases/download/v1.002/Black_And_Blue_Basses_1002.zip (962 MB, whole instrument, not fetched)"
       },
       "license": "CC0-1.0",
+      "license_note": "license: the full CC0 1.0 text. The manual (a PDF, not copied): 'This is free and open-source, with a CC 0 license.' 'Recorded, edited, programmed and even photographed by Drogomir Smolken.' An old article that says CC BY 3.0 disagrees; the texts inside the source are taken.",
       "attribution": {
         "creator": "Karoryfer Samples (Drogomir Smolken)",
         "title": "Black And Blue Basses",
@@ -256,7 +259,7 @@
         "note": "The same bytes as /usr/share/sounds/sf2/FluidR3_GM.sf2 of Ubuntu's fluid-soundfont-gm (sha256 checked 2026-11-18). README and COPYING are fetched from the same folder."
       },
       "license": "MIT",
-      "license_note": "README: 'I hereby release Fluid under the MIT license, as described in COPYING.' COPYING: the MIT text, Copyright (c) 2000-2002, 2008 Frank Wen. The INFO chunk of the file says 'Licensed under the MIT License.' Where each recording came from is not listed per instrument (docs/history/research/fluidr3-gm.md).",
+      "license_note": "README: 'I hereby release Fluid under the MIT license, as described in COPYING.' COPYING: the MIT text, Copyright (c) 2000-2002, 2008 Frank Wen. The INFO chunk of the file says 'Licensed under the MIT License.' Where each recording came from is not listed per instrument: the README says only that the samples are edited public samples, mostly the author's own recordings, and those of helpers he names; Debian took the font into main on that README.",
       "attribution": {
         "creator": "Frank Wen",
         "title": "Fluid (R3) SoundFont",

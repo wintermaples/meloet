@@ -7,8 +7,7 @@
 //! locks or blocks without a time limit.
 //!
 //! Workers spin a while after a batch, then sleep on a futex until the next one. A real-time
-//! thread that never sleeps is stopped by the kernel once it passes `RLIMIT_RTTIME`
-//! (docs/research/2026-12-02-rlimit-rttime.md); only a real sleep and wake-up starts its count
+//! thread that never sleeps is stopped by the kernel once it passes `RLIMIT_RTTIME`; only a real sleep and wake-up starts its count
 //! again, so a worker kept busy without a pause naps for a moment now and then.
 //!
 //! # What makes sharing sound

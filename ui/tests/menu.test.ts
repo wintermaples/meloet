@@ -1,4 +1,4 @@
-// The menu bar (docs/history/design-notes.ja.md B-59) and the context menu (B-60), F10 and arrows, Esc order, new keys, Space.
+// The menu bar and the context menu (B-60), F10 and arrows, Esc order, new keys, Space.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { windowFrame, type AppState, type ClipView, type Command } from "../src/bridge";

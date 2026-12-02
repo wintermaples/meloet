@@ -1,4 +1,4 @@
-<!-- Context menu (docs/history/design-notes.ja.md B-60). Only one in App. The right-clicked part calls openContextMenu, and this draws it.
+<!-- Context menu. Only one in App. The right-clicked part calls openContextMenu, and this draws it.
      Opens where pressed in the form of the 「一覧」 (List) of spec 2 (shifted inside if it goes outside the window). A row press closes, then acts. A press outside or Esc closes.
      The WebKit menu is never shown. Right click on a text box (input, textarea) gives cut, copy, paste, select all. -->
 <script lang="ts">

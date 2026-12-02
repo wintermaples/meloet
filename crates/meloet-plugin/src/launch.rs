@@ -218,8 +218,8 @@ pub fn wait_readable(fd: BorrowedFd<'_>, timeout: Duration) -> bool {
     unsafe { libc::poll(&mut poll, 1, ms) > 0 }
 }
 
-/// A handle on a child process that stays the same process whatever happens to its pid
-/// (docs/history/research/plugin-ipc.md). Open it before the child is waited for.
+/// A handle on a child process that stays the same process whatever happens to its pid.
+/// Open it before the child is waited for.
 pub struct PidFd(OwnedFd);
 
 impl PidFd {

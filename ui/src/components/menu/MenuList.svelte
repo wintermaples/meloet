@@ -216,7 +216,7 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-  /* Hover, pressed, child open (the same as the list row in docs/history/design-notes.ja.md A-6). */
+  /* Hover, pressed, child open (the same as the list row in spec 7 A-6). */
   .row:hover:not(:disabled),
   .row.expanded {
     box-shadow: inset 0 0 0 var(--line-hair) var(--color-gray-8);

@@ -46,7 +46,7 @@ const SIZE_UNKNOWN: (u32, u32) = (640, 480);
 const SHOW_WAIT: Duration = Duration::from_millis(500);
 /// A parameter the plugin changes with no word of the person taking hold of it (no VST3
 /// `beginEdit`, no LV2 `ui:touch`, a `patch` parameter) is let go this long after its last
-/// change (docs/history/research/automation-lv2.md).
+/// change (LV2's `ui:touch` names only control ports, and Surge XT's window never calls it).
 const LET_GO: Duration = Duration::from_millis(500);
 /// How long a state waits for a block to take the values set before it: two of the longest
 /// blocks the engine asks for (1024 frames at 44.1 kHz) and more.

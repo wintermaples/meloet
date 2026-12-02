@@ -1,4 +1,4 @@
-// Context menu (docs/history/design-notes.ja.md B-60). The right-clicked part calls openContextMenu, and the single
+// Context menu. The right-clicked part calls openContextMenu, and the single
 // ContextMenu.svelte in App draws it. The form is the 「一覧」 (List) of spec 2 (keys on the right of rows). The WebKit menu is never shown.
 // When something not selected is right-clicked, the part selects only it before calling. Right click opens the list with every tool.
 // Insert and instrument slots are not selected (selecting opens the plugin window). The rows act on that slot.

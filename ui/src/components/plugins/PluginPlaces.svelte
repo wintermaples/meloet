@@ -1,6 +1,6 @@
 <!-- Sound settings ▸ advanced settings ▸ plugin locations (spec 2 "Plugin location row", spec 3 Y13, mock R9-Scan).
      Folds by the heading (▾ ▸ and a count). Default locations are gray.8 with 「ふつうの場所」, added locations gray.10 with 「外す」.
-     The protocol does not send CLAP locations (docs/history/design-notes.ja.md A-16). -->
+     The protocol does not send CLAP locations (spec 7 A-16). -->
 <script lang="ts">
   import type { PluginsView } from "../../bridge";
   import { send } from "../../state/app.svelte";

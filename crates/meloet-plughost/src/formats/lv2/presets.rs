@@ -1,4 +1,4 @@
-//! LV2 presets (`pset:Preset`, docs/research/2026-11-23-plugin-presets-state.md Q9): listed
+//! LV2 presets (`pset:Preset`): listed
 //! from the plugin's own bundle and from bundles that only describe presets, turned into a
 //! state of meloet's form without touching the instance, and written the way jalv writes
 //! them (`lilv_state_save`).

@@ -1,5 +1,5 @@
 // Screen: the export dialog, 「くわしく」, progress and 「やめる」 in the status line, 「フォルダをひらく」, menu and keys
-// (spec 3 (34-B), spec 2 (Export progress), spec 6, mock F7-Export, F7-Exporting, F-Export, R11-Fit, docs/history/design-notes.ja.md B-94-69 to 75).
+// (spec 3 (34-B), spec 2 (Export progress), spec 6, mock F7-Export, F7-Exporting, F-Export, R11-Fit).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, ExportDialogView, ExportView } from "../src/bridge";

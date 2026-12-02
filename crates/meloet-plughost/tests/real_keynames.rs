@@ -28,8 +28,7 @@ const SURGE_LV2: (&str, &str) = (
     "/usr/lib/lv2/Surge XT.lv2",
 );
 
-/// Black Pearl's names as avldrums 0.7.3 writes them (`mn_drums` with kit 0;
-/// docs/research/2026-11-23-plugin-presets-state.md, Q10).
+/// Black Pearl's names as avldrums 0.7.3 writes them (`mn_drums` with kit 0).
 const BLACK_PEARL_NAMES: [(u8, &str); 26] = [
     (36, "Kick Drum"),
     (37, "Snare Sidestick"),

@@ -1,5 +1,5 @@
 <!-- The input meter (the input meter row of the table in spec 3; mock F-Connect1, 2, 3, F-Empty, F-MeterLongName, Opt-Meter 1-B).
-     The 「固定」 switch is right of the velocity reading (docs/history/design-notes.ja.md B-66). It is never removed at any width, and shows even with no keyboard.
+     The 「固定」 switch is right of the velocity reading. It is never removed at any width, and shows even with no keyboard.
      When there is a vocal track with ●, or a selected vocal track, it takes the split form (spec 2 "Input meter band (split left and right)", spec 3 31-C,
      mock F7-VocalTrack, R11-Fit, R12-Meters): the keyboard meter on the left (pedals and such hidden), the mic meter on the right. When narrow, hide 「弾くと鳴る先」,
      then the 「モニター」 text, then the keyboard picture, and cut the keyboard name at 88 with 「…」 (spec 3 94-16, 37-A). 「固定」 and the held notes stay.

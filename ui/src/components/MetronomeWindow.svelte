@@ -1,4 +1,4 @@
-<!-- The small window of the metronome ▾ (round 12 R3; the mock in docs/history/round12-spec.ja.html). Rows: the metronome on and off, 「音量」,
+<!-- The small window of the metronome ▾ (round 12 R3; no mock board). Rows: the metronome on and off, 「音量」,
      「音」, 「鳴らすとき」 and 「テンポを手拍子で」; while the count-in button is hidden, the count-in too (it was in the ▾ list before).
      「音量」 is the bar of a parameter row (spec 2): it jumps to the press and moves while held. Only the sound changes while moving
      (SetClick commit: false, at most once a frame) and the release keeps it (commit: true); the setting is a gray.7 frame meanwhile, and Esc

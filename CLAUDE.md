@@ -104,12 +104,11 @@ docs/
   spec/            the design spec, the source of truth (README.md, chapters 1-6, 7-readings.md, glossary.md; checked by tools/design/spec_check.py)
   design/mock/     copies of the mocks
   architecture.md  the structure and the reasons
-  install-check.md steps to install and try on a real PC
-  development/     for developers: setup, run, checks, the dev sound pack, development hooks, building the deb (README.md for every OS, ubuntu.md)
+  development/     for developers: setup, run, checks, the dev sound pack, development hooks, building the deb (README.md for every OS, ubuntu.md), the steps to install and try the deb on a real PC (install-check.md)
   user/            documents for users (README.ja.md)
 tools/sounds/      makes the sound packs (URLs and sha256 in sources.json, build.py, the SF2 reader sf2.py, split.py that splits by sound, the built-in catalog catalog.json)
 tools/patterns/    the drum patterns of the shelf (drums.json, built in)
-packaging/         the container that builds the deb we ship (Dockerfile. Used by scripts/build-deb.sh); appimage/ for the AppImage trial (scripts/build-appimage.sh)
+packaging/         the container that builds the deb we ship (Dockerfile. Used by scripts/build-deb.sh)
 licenses/          the license watcher (check.mjs) and copies of the material licenses
 vendor/livi/       livi 0.9.0 with one function added (instantiate_with_features, for the LV2 midnam update feature); raise it by hand
 ```
@@ -124,12 +123,11 @@ scripts/check-all.sh --release   # plus: no development hooks left in the shippe
 tools/measure/build-dev.sh [--keep-ui]  # before measuring: build release with the development hooks (feature dev-hooks + MELOET_DEV_HOOKS=1). With only `cargo build --release -p meloet-app`, MELOET_* does not work
 cargo test --features dev-hooks  # Rust tests (check-all uses this form. They pass without the feature too, but the devhooks tests do not run)
 MELOET_DOCKER_SG=1 scripts/build-deb.sh  # build the deb we ship in an Ubuntu 24.04 container (target/deb/. Needs the docker group)
-MELOET_DOCKER_SG=1 scripts/build-appimage.sh  # build the AppImage trial in the same container (target/appimage/; not to be published until the owner decides, docs/development/appimage.md)
 MELOET_APT_KEY_ID=<key id> scripts/make-apt-repo.sh <deb> <output dir>  # make or add to the apt repository (docs/development/apt-repo.md; publishing is the owner's)
 scripts/bump-version.sh X.Y.Z    # raise the app version everywhere and check nothing still says the old one (the skill .claude/skills/bump-version has the whole release steps)
 python3 -I tools/design/render_mocks.py target/mock-png   # mocks to PNG
 python3 -I tools/design/shoot_ui.py <output> [--jobs=N] [--theme=a,b|all] [--build] <scene>  # fake scenes side by side with mocks (N at a time, default 8; builds ui/ only when it changed)
-python3 -I tools/design/shoot_app.py <state>                # take pictures of the real app (docs/screenshots/)
+python3 -I tools/design/shoot_app.py <state>                # take pictures of the real app (target/shots/app/)
 tools/measure/latency.sh --state stopped|playing|recording  # key → screen, key → sound
 tools/measure/latency.sh --pattern mixed --piano-roll      # chords and fast keys, with the piano roll open
 tools/measure/record-timing.sh private                      # error of recorded positions (our own PipeWire)

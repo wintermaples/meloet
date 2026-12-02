@@ -1,4 +1,4 @@
-//! VST3 preset files (`.vstpreset`; docs/research/2026-11-23-plugin-presets-state.md Q8): the
+//! VST3 preset files (`.vstpreset`): the
 //! person's in `$HOME/.vst3/presets/<vendor>/<plugin>/`, and those that came with plugins in
 //! the same place under `/usr/share/vst3/presets` and `/usr/local/share/vst3/presets`. A
 //! folder below the plugin's is a category. These read and write files: call them on the

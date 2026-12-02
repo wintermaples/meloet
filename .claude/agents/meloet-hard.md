@@ -14,7 +14,7 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 ## Read first
 
 - `CLAUDE.md` of the repository, and the files the request names.
-- The structure and the reasons: `docs/architecture.md`. The design spec: `docs/spec/`. The first study: `docs/history/report.md`.
+- The structure and the reasons: `docs/architecture.md`. The design spec: `docs/spec/`.
 
 ## Rules
 
@@ -29,7 +29,6 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 - Large faces are WebGL; no Canvas 2D for them. The screen runs at 60 Hz.
 - Plugins run in `meloet-plughost`; follow `docs/architecture.md` chapter 20.
 - Do not write from memory. For fast-moving parts (Tauri, cpal, alsa, pipewire, Svelte, rmcp …) read the installed version's source (`~/.cargo/registry/src/`, `ui/node_modules/`) or docs first, and say what you read in the report.
-- Do not delete, change or copy `spikes/`. Bring over only what was learned.
 - Comments only where the intent is hard to see, in English. Do not write why something changed or its history.
 - No sudo. If it is needed, write the command and the reason in the report and stop.
 - Do not commit. The lead checks and commits.

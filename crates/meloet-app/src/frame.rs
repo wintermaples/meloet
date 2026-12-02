@@ -3,7 +3,7 @@
 //!
 //! With the title bar GTK draws, every focus change made GTK draw the bar's icons again through
 //! glycin, which forks the whole meloet process: with about 1 GB of sounds loaded the sound
-//! stopped for about 20 ms (`docs/measurements/2026-12-03-multicore.md` section 4). The resize
+//! stopped for about 20 ms. The resize
 //! edges of an undecorated window come from tauri-runtime-wry 2.12.3
 //! (`undecorated_resizing.rs`: 5 px inside the window's edges, not while maximized).
 

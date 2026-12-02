@@ -1,4 +1,4 @@
-// The open menu of the menu bar (docs/history/design-notes.ja.md B-59). Only the screen holds it. Read by the key handler (F10) and MenuBar.svelte.
+// The open menu of the menu bar. Only the screen holds it. Read by the key handler (F10) and MenuBar.svelte.
 
 export const menuBar = $state({
   /** Index of the open menu (File 0 to Track 5). null means closed. */

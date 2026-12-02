@@ -113,7 +113,7 @@ describe("step names (spec 3 (Y19))", () => {
     expect(mockScreenText("F-Recover2")).toContain(filled(stepNames.recovered));
   });
 
-  it("temporary names of steps not in the list (builder; returned to the design in docs/history/design-notes.ja.md B-92). The other temporary names went into the chapter 3 list in version 11 (92-7)", () => {
+  it("temporary names of steps not in the list (builder). The other temporary names went into the chapter 3 list in version 11 (92-7)", () => {
     expect(Object.fromEntries(names.filter(([, e]) => e.source.startsWith("builder:")).map(([kind, e]) => [kind, e.text]))).toEqual({
       clearComp: "いいとこ取りを外す",
       cutClips: "クリップを切り取る",

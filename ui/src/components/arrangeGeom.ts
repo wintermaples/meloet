@@ -401,7 +401,7 @@ export function dragRange(drag: RulerDrag, v: View, x: number, perBar: BarGrid):
 }
 
 /**
- * The step of lines that a ruler press snaps to (docs/history/design-notes.ja.md B-61, the lines visible on the ruler). When zoomed out and numbers are thinned,
+ * The step of lines that a ruler press snaps to. When zoomed out and numbers are thinned,
  * every numbered bar; usually 1 bar. When zoomed in so that a beat is minGap px or more (the same as the gap between numbers), beats.
  */
 export function rulerStep(barPx: number, perBar: number, perBeat: number, labelEvery: number, minGap: number): number {

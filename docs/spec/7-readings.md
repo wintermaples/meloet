@@ -2,7 +2,7 @@
 
 This chapter is about the places where chapters 1–6 say nothing, and the places where their text can be read in more than one way. In each place the developers decided, and the screen works that way now. This chapter is part of the spec, the same as chapters 1–6. When it does not agree with chapters 1–6, chapters 1–6 are right (when you find such a place, fix this chapter).
 
-The original records are in [`docs/history/design-notes.ja.md`](../history/design-notes.ja.md) (in Japanese). The headings keep the numbers of that file (A-1, A-2, …), because comments in the code point to them by number. Rows that no longer apply were left out; the old file still has them.
+The headings keep their numbers (A-1, A-2, …), because comments in the code point to them by number. Rows that no longer apply were left out.
 
 In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock picture; "the owner's decision" was decided by the owner; "the developers' decision" and "the developers' reading" were decided by the developers where the spec and the mocks say nothing or can be read in two ways.
 
@@ -475,7 +475,7 @@ The rules are in spec 3, "Rules added in round 12"; how each is built is archite
 |---|---|---|
 | Protocol versions | The request planned one bump per wave (31, 32, 33, 34). Waves 3 and 4 share 33 (the shapes of both were made in one pass), so the features of the round end at protocol 33; the owner's answers after them made it 34 (A-30). | the developers' decision (the lead, 2026-11-24) |
 | Documents during the round | Each feature helper wrote a notes file (`docs/round12/<ID>.md`) instead of editing the shared documents; one document helper merged them at the end (this table, spec 3, architecture 25, progress, the READMEs). The notes files were then deleted (the history has them). | the developers' decision (the lead) |
-| Measurements | Speed and latency were measured once, after the last merge, on a quiet PC, not per feature (helpers built in parallel and the PC was not quiet). Results: `docs/measurements/2026-11-24-round12.md`. Three results at the edge were accepted by the owner and stay as measured: P2's scrolling (+2.3 ms at p95 over a pass mark of 2 ms; zoom +2.0), M3's whole-window paints with the mixer open and every strip sounding (8 of 91, 1 of 90 before), and the export 0.7 to 1.0 s longer from F1's loudness check. | the developers' decision (the lead, 2026-11-24); the three results accepted by the owner (user:2026-11-24) |
+| Measurements | Speed and latency were measured once, after the last merge, on a quiet PC, not per feature (helpers built in parallel and the PC was not quiet). Three results at the edge were accepted by the owner and stay as measured: P2's scrolling (+2.3 ms at p95 over a pass mark of 2 ms; zoom +2.0), M3's whole-window paints with the mixer open and every strip sounding (8 of 91, 1 of 90 before), and the export 0.7 to 1.0 s longer from F1's loudness check. | the developers' decision (the lead, 2026-11-24); the three results accepted by the owner (user:2026-11-24) |
 | A new control in a full row (P2, R1; also R2, E2, E7) | A control added in this round never pushes out a part the spec and the mocks already show: it takes only room that is left, and it is the first thing to hide. So at 1280 px wide the label of 「ほかのトラックも見る」 and the button 「さっきのを残す」 are hidden (the feature stays reachable: the ▾ list, Shift R and the menu). Pictures at 1280 × 800 stay as before round 12. | the developers' decision (the lead, 2026-11-24); for P2 and R1 decided by the owner as it is (user:2026-11-24) |
 | `ebur128` and FTZ (F1, M3) | Accepted: the crate sets FTZ only inside its own call, on threads that are not the audio thread (the export job, the analysis thread), and restores it; architecture 19-2 has the exception. | the developers' decision (the lead, 2026-11-24) |
 | The line for the release skill (D2) | The D2 helper was refused permission to edit `.claude/skills/bump-version/SKILL.md`, so its line was not added. For the owner to add, before step 8: "If the owner asked for the AppImage too (a trial, `docs/development/appimage.md`): `MELOET_DOCKER_SG=1 scripts/build-appimage.sh` makes `target/appimage/meloet_X.Y.Z_amd64.AppImage`. The script changes its name in the docs together with the deb's." (`scripts/bump-version.sh` already changes the AppImage's name.) | the developers' note |
@@ -553,7 +553,7 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 | No clip shown | The chords go from the play line's bar onto the play-target track (as the write tool does). | the developers' decision |
 | Chords left out | Not said on the status line (「書けませんでした」 would be wrong when some were written). | the developers' decision |
 | Sounds and names | ▶ plays at C4..B4 (as the chord row), placing is at C3..B3 (the request). Chord names as the chord row's. The chosen row starts at 「王道」 each time. The play line is the position of the last state (not the moving line while playing). | the developers' decision |
-| The rows (builder:2026-11-28) | Degrees in the major key (`b` a lowered degree; `M7` major seventh, `7` seventh, `m7` minor seventh, `°` diminished). 「定番」: 「王道」 IV V iii vi, 「カノン」 I V vi iii IV I IV V, 「小室」 vi IV V I, 「循環」 I vi ii V (was I vi IV V; the Japanese 循環コード is 1-6-2-5), 「ポップ」 I V vi IV, 「切ない」 vi V IV V. 「ほかにも」: 「50 年代」 I vi IV V, 「マイナーから」 vi IV I V, 「のぼって着地」 IV V vi I, 「逆循環」 ii V I vi, 「スリーコード」 I IV V IV, 「5 度めぐり」 I IV vii° iii vi ii V I. 「セブンス」: 「王道（セブンス）」 IVM7 V7 iiim7 vim7, 「丸サ」 IVM7 III7 vim7 I7, 「ツー ・ ファイブ ・ ワン」 iim7 V7 IM7 IM7, 「循環（セブンス）」 IM7 vim7 iim7 V7, 「12 小節ブルース」 I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 I7. 「ロック ・ マイナー」: 「ロックの ♭VII」 I bVII IV I, 「♭VI ・ ♭VII ・ I」 I bVI bVII I, 「アンダルシア」 vi V IV III, 「マイナーの 5 度」 vi ii V I. Chord names: 「FM7」, 「E7」, 「Am7」 as the chord shapes of the draw tool. Research: `docs/research/2026-11-28-chord-progressions.md`. | the developers' decision (user:2026-11-28: the developers choose, the owner checks after) |
+| The rows (builder:2026-11-28) | Degrees in the major key (`b` a lowered degree; `M7` major seventh, `7` seventh, `m7` minor seventh, `°` diminished). 「定番」: 「王道」 IV V iii vi, 「カノン」 I V vi iii IV I IV V, 「小室」 vi IV V I, 「循環」 I vi ii V (was I vi IV V; the Japanese 循環コード is 1-6-2-5), 「ポップ」 I V vi IV, 「切ない」 vi V IV V. 「ほかにも」: 「50 年代」 I vi IV V, 「マイナーから」 vi IV I V, 「のぼって着地」 IV V vi I, 「逆循環」 ii V I vi, 「スリーコード」 I IV V IV, 「5 度めぐり」 I IV vii° iii vi ii V I. 「セブンス」: 「王道（セブンス）」 IVM7 V7 iiim7 vim7, 「丸サ」 IVM7 III7 vim7 I7, 「ツー ・ ファイブ ・ ワン」 iim7 V7 IM7 IM7, 「循環（セブンス）」 IM7 vim7 iim7 V7, 「12 小節ブルース」 I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 I7. 「ロック ・ マイナー」: 「ロックの ♭VII」 I bVII IV I, 「♭VI ・ ♭VII ・ I」 I bVI bVII I, 「アンダルシア」 vi V IV III, 「マイナーの 5 度」 vi ii V I. Chord names: 「FM7」, 「E7」, 「Am7」 as the chord shapes of the draw tool. | the developers' decision (user:2026-11-28: the developers choose, the owner checks after) |
 | 「コモン・トーン」 (user:2026-11-28) | The root: one note from C3 to B3. Above it, all the chord's notes (3 or 4) in close position (less than an octave from lowest to highest), the lowest between G3 and G4 and above the root note. The first chord: the voicing whose lowest note is nearest to C4 (a tie: the lower). Each next chord: the voicing with the least movement, the sum of semitones over the voices paired in order from the bottom (between 3 and 4 notes, the pairing that costs least, each voice used); a tie: the lowest note nearer to C4, then the lower. Notes shared with the chord before stay when the window allows (they cost nothing). The window keeps a long progression from drifting. | the research (Berklee, Tymoczko, tonal.js); the numbers the developers' decision |
 | ▶ with 「コモン・トーン」 | Plays the placed notes, root included. | the developers' decision |
 
@@ -658,7 +658,7 @@ The switch 「色をつける」 and its rows below were taken away on 2026-11-2
 
 ### P4 Drum patterns
 
-The patterns moved from the shelf into the piano roll on 2026-11-28 (user:2026-11-28). Research: `docs/research/2026-11-28-drum-patterns.md`.
+The patterns moved from the shelf into the piano roll on 2026-11-28 (user:2026-11-28).
 
 | Where | Rule | Basis |
 |---|---|---|
@@ -901,7 +901,7 @@ Each was checked at a page of 1024×640 (1024×640 at 100 % and 1280×800 at 125
 
 ## A-30 After the features: the owner's answers (2026-11-24)
 
-The owner's answers to the open questions are in `docs/history/round12-answers-brief.md`; how they are built is architecture 25-37.
+How the owner's answers to the open questions are built is architecture 25-37.
 
 ### Mute sets and the batch row (B-97-1, B-97-2, B-97-3, B-97-5)
 
@@ -932,7 +932,7 @@ The owner's answers to the open questions are in `docs/history/round12-answers-b
 
 | Where | Rule | Basis |
 |---|---|---|
-| The AppImage (B-98-2) | No AppImage is made or published for now; meloet ships as the deb. The trial script (`scripts/build-appimage.sh`, `packaging/appimage/`) stays in the repository, unused. The study behind it: `docs/research/2026-11-24-appimage-lgpl.md`. | user:2026-11-24 |
+| The AppImage (B-98-2) | No AppImage is made or published; meloet ships as the deb. | user:2026-11-24 |
 | The N of 「まとめて変える（N 個）」 (B-98-37) | N is the number of operations that changed the song; a batch with one change keeps that step's own name. | the developers' decision, chosen by the owner (user:2026-11-24) |
 | Pages that cannot be reached (B-98-38) | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed, each after a check at 1024×640 (what went and what stays: "Pages that cannot be reached" above). | the lead's proposal, chosen by the owner (user:2026-11-24) |
 | The arpeggio on drum tracks | 「再生 ▸ アルペジオ」 and the input meter's button work on drum tracks too (neither the button nor core ever refused them). | decided by the owner as it is (user:2026-11-24) |
@@ -941,7 +941,7 @@ The owner's answers to the open questions are in `docs/history/round12-answers-b
 
 | Where | Rule | Basis |
 |---|---|---|
-| Scale colors | The rows outside the scale are `color.row.out` exactly while scale lock is on. The toolbar's 「色」 and the right panel's 「色をつける」 row are gone, on drum tracks too, with their wording (`pr.scaleHighlight`, `inspector.highlight`). The song file and the promise keep `highlight` (no new versions); the screen no longer reads it and sends back the value it got. The mock of P1 (docs/history/round12-spec.ja.html) still shows the switch. | user:2026-11-24 |
+| Scale colors | The rows outside the scale are `color.row.out` exactly while scale lock is on. The toolbar's 「色」 and the right panel's 「色をつける」 row are gone, on drum tracks too, with their wording (`pr.scaleHighlight`, `inspector.highlight`). The song file and the promise keep `highlight` (no new versions); the screen no longer reads it and sends back the value it got. | user:2026-11-24 |
 | Rows that cannot be written | No diagonal lines: `color.row.out` alone. `color.row.hatch` and `part.row.hatch` are gone from every theme, and so is the hatch program of the WebGL renderer (nothing else drew hatches). | user:2026-11-24 |
 | Bar lines | Two screen dots wide (two `line.hair`; the second dot to the right of where the one-dot line was) in the piano roll note area, the drum rows, the CC lanes and the arrange; beat and fine grid lines stay one dot. The velocity lane has no grid lines. The colors are unchanged. A note or drum square that starts on a bar line covers the line's second dot (they start one dot right of the line, as before). The mocks draw every line 1 px. | user:2026-11-24 |
 | The chord ▾ | The ▾ right of 「書く」 has the on color only while the draw tool is chosen and a chord shape is chosen (the request wrote 「置く」; the tool is 「書く」 on the screen). The chord name stays on 「書く」 with every tool. | user:2026-11-24 |
@@ -1177,7 +1177,7 @@ The rules are in spec 3, "Rules added in round 13"; how each is built is archite
 | Where | Rule | Basis |
 |---|---|---|
 | What is heard | The other track's sound after its fader and pan (as sends take it), the louder of left and right; no delay. | the developers' reading |
-| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to B-70 of `docs/history/design-notes.ja.md` (played notes sound under mute and solo). (asked: as it is, user:2026-11-29) | the developers' decision |
+| Muted and soloed-away tracks | A muted track gives no key. A track that solo silences still gives its key: it runs silently (20 ms ramps). Its played keys are then not heard either, an exception to the rule that played notes sound under mute and solo. (asked: as it is, user:2026-11-29) | the developers' decision |
 | Loops | A track whose sound already depends on this one is gray in the list with a tip. A song file with a loop keeps the upper track's key. | the developers' decision |
 | Where the row is | Only on track inserts (not the returns or the master). Hidden by the parameter search when it does not match. Replacing the effect resets the key; moving the slot keeps it; deleting the source track resets it in the same step. | the developers' decision |
 | The button | 「{name} ▾」; accent when another track is chosen. | the developers' decision |

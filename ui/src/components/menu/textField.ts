@@ -1,4 +1,4 @@
-// Context menu of text boxes (docs/history/design-notes.ja.md B-60): cut, copy, paste, select all.
+// Context menu of text boxes: cut, copy, paste, select all.
 // Paste is disabled. In WebKitGTK 2.52, execCommand("paste") does nothing and returns false unless the shell (Tauri's enable_clipboard_access)
 // allows it. queryCommandEnabled("paste") still returns true, so it cannot tell. Mod V inside the box works.
 

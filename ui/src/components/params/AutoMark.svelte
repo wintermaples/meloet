@@ -1,7 +1,7 @@
 <!-- The "write automation" mark at the right of a parameter row (spec 2 "Parameter row", spec 3 Y16, 20×20).
      Pressing it adds, under the track, a band that writes the movement (opens it if folded). Rows with a band are accent
      (writing automation). Inserts of returns A and B and of the master make no band, so they are disabled
-     (docs/history/design-notes.ja.md A-19, item 7). -->
+     (spec 7 A-19, item 7). -->
 <script lang="ts">
   import { t } from "../../text";
 

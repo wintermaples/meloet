@@ -1,6 +1,6 @@
 // Typing in the note list and the 「選んだノート」 panel (spec 3, "Note list"). Pure functions that do not know the DOM.
 // Reading and writing field text, the allowed ranges, the step for ↑ ↓, and the intents to send (SetNotesField, RejectValue, ClampValue).
-// If it reads as a number but is out of range, it is set to the nearest end and decided (docs/history/design-notes.ja.md B-68). Only what cannot be read is "broken".
+// If it reads as a number but is out of range, it is set to the nearest end and decided. Only what cannot be read is "broken".
 
 import type { ClipView, Command, NoteField, TakeNotes, ValueField } from "../../bridge";
 import { noteLengthText, notePositionText, rangeText } from "../format";

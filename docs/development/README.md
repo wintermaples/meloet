@@ -20,7 +20,7 @@ scripts/check-all.sh --devices   # also the tests that need a keyboard, PipeWire
 scripts/check-all.sh --release   # also scripts/check-release.sh: no development hooks in the shipped build (slow)
 ```
 
-`scripts/check-all.sh` also checks the layers of `meloet-core` (`docs/architecture.md` chapter 1): `python3 -I tools/arch/core_graph.py --check` fails when a module uses one of a layer above it or a new cycle of modules appears. The layers and the cycles that remain are in `tools/arch/core_layers.toml`; `python3 -I tools/arch/core_graph.py edges A B` shows the lines that make module `A` use module `B`.
+`scripts/check-all.sh` also checks the layers of `meloet-core` (`docs/architecture.md` chapter 1): `python3 -I tools/arch/core_graph.py --check` fails when a module uses one of a layer above it or a new cycle of modules appears. The layers and the cycle that remains are in `tools/arch/core_layers.toml`; `python3 -I tools/arch/core_graph.py edges A B` shows the lines that make module `A` use module `B`.
 
 Every crate but `meloet-app` must also build for Windows (OS-specific code lives in `linux/` and `windows/` folders, `docs/architecture.md` chapter 1). CI checks it on Windows:
 

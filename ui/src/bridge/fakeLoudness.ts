@@ -1,4 +1,4 @@
-// For the fake: what 「公開先に合わせる」 does, as Rust's `match_gain` (crates/meloet-core/src/export/loudness.rs).
+// For the fake: what 「公開先に合わせる」 does, as Rust's `match_gain` (crates/meloet-core/src/exporting/loudness.rs).
 import { EXPORT_MATCH_LUFS, EXPORT_MATCH_QUIETEST_LUFS, EXPORT_MATCH_TRUE_PEAK_DB, type ExportCheck, type ExportDialogView, type ExportLoudnessResult } from "./types";
 
 /** The gain to −14 LUFS, or less so that the true peak stays at −1 dBTP. null: not measured, or quieter than −70 LUFS. */

@@ -31,7 +31,7 @@ export function lastingHintUp(app: AppState): boolean {
 
 /**
  * Hints that end if you wait (the output chooser and no output yet). The output chooser shows only with a keyboard, so no output yet without a keyboard is not counted.
- * 「音が出ました」 and the empty arrange show inside the arrange and stay until a clip is made, so do not wait for them (docs/history/design-notes.ja.md B-95-12).
+ * 「音が出ました」 and the empty arrange show inside the arrange and stay until a clip is made, so do not wait for them.
  */
 function passingHintUp(app: AppState): boolean {
   if (app.workspace.chooser !== null) return true;

@@ -1,6 +1,6 @@
 // The mouse on arrange clips (spec 3 "Rules for round 3", the arrange clip part; spec 4; mock R3-Arrange). Does not know the DOM.
 // Press → move → release. While moving, only the look changes; on release, exactly one MoveClips, TrimClip or RepeatClips is sent (architecture 17).
-// Moving and repeating take all selected clips together (docs/history/design-notes.ja.md B-71). Trimming or extending an edge is only for the one grabbed clip.
+// Moving and repeating take all selected clips together. Trimming or extending an edge is only for the one grabbed clip.
 // Coordinates are the same as arrangeGeom.ts (x from the left edge of the visible part, y from the top of the track rows, CSS px).
 
 import { REPEAT_COUNT_MAX, type ClipEdge, type ClipView, type Command, type TrackView } from "../bridge";

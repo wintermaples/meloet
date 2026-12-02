@@ -168,7 +168,7 @@ describe("params panel (mock F4-Mixer)", () => {
     expect(qa("[data-test=param-row]").map((r) => r.classList.contains("selected"))).toEqual([true, false, false, false, false, false, false]);
     // the 「この子は窓を持ちません。」 row is not shown (spec 3 (Y8)).
     expect(target.textContent).not.toContain("窓を持ちません");
-    // the mark for writing to automation can be pressed on a track insert (on returns and the master it is disabled. docs/history/design-notes.ja.md A-19 item 7).
+    // the mark for writing to automation can be pressed on a track insert (on returns and the master it is disabled. spec 7 A-19 item 7).
     expect(qa("[data-test=param-row] button[aria-label=オートメーションに書く]").length).toBe(7);
   });
 

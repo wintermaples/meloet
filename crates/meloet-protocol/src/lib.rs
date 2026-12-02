@@ -656,7 +656,7 @@ pub enum Command {
     CancelMixPreview,
     /// The M of a return strip: the return is silent, or sounds again. Part of the song (one
     /// step, saved), as the mute of a track is. The S and ● of a return, and M, S and ● of
-    /// the master, do nothing and have no command (docs/history/design-notes.ja.md A-11).
+    /// the master, do nothing and have no command (spec 7 A-11).
     ToggleReturnMute {
         bus: SendBus,
     },
@@ -1055,7 +1055,7 @@ pub enum Command {
         notes: Vec<u32>,
         value: u8,
     },
-    /// "そろえる" of the length panel, and Enter in its field (docs/history/design-notes.ja.md C-6 51): every note
+    /// "そろえる" of the length panel, and Enter in its field: every note
     /// to `value` ticks, as one step, each kept inside its clip as `SetNotesField` does. The
     /// status line says "3 ノートの長さを 0.240 にそろえました。" (`StatusMessage::LengthMatched`).
     /// A clamped value: `ClampValue` after this one, as for `MatchVelocity`.
@@ -1593,8 +1593,7 @@ pub enum Command {
     /// 「やめる」 while fetching: the fetch stops (`Idle`); what came is kept and the next
     /// `FetchPack` goes on from there. Not a step.
     StopPackFetch,
-    // Protocol 31 (round 12, wave 1; docs/history/round12-spec.ja.html, which calls itself
-    // round 11). Each of them that changes the song is one step, and does nothing while
+    // Protocol 31 (round 12, wave 1). Each of them that changes the song is one step, and does nothing while
     // counting in or recording.
     /// R3, the small window of 「メトロノーム ▾」: the values given change, the others stay.
     /// `volume_db` is put into `CLICK_VOLUME_MIN_DB..=CLICK_VOLUME_MAX_DB`. With
@@ -3228,7 +3227,7 @@ pub enum ValueField {
     Bar,
     Beat,
     Tick,
-    /// The value of a point in the CC list (docs/history/design-notes.ja.md C-6 50), with its `range`
+    /// The value of a point in the CC list, with its `range`
     /// ("0〜127", "−8192〜+8191").
     ControlValue,
     /// Round 12 P3 (protocol 32): 「割合」 of 「ベロシティをまとめて変える」, 10..=300 %

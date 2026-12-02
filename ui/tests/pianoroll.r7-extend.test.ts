@@ -1,4 +1,4 @@
-// Writing and moving outside the clip (docs/history/design-notes.ja.md B-82): the screen sends intents without stopping outside the clip, and Rust does the extending.
+// Writing and moving outside the clip: the screen sends intents without stopping outside the clip, and Rust does the extending.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Command, IndexRange } from "../src/bridge";
 import { fakeScene, fakeState } from "../src/bridge/fake";

@@ -1,33 +1,7 @@
 [workspace]
 resolver = "3"
-members = [
-    "crates/*",
-    "spikes/s1-render/src-tauri",
-    "spikes/plugins/core",
-    "spikes/plugins/vst3",
-    "spikes/plugins/lv2",
-    "spikes/plugins/probe",
-    "spikes/plugins/ipcbench",
-    "spikes/s4-latency/src-tauri",
-    "spikes/sample-load",
-]
+members = ["crates/*"]
 exclude = ["vendor/livi"]
-# `cargo build` / `cargo test` at the root touch only the product crates. The spikes stay buildable with -p.
-default-members = [
-    "crates/meloet-model",
-    "crates/meloet-protocol",
-    "crates/meloet-engine",
-    "crates/meloet-midi",
-    "crates/meloet-devices",
-    "crates/meloet-sound",
-    "crates/meloet-stretch",
-    "crates/meloet-plugin",
-    "crates/meloet-plughost",
-    "crates/meloet-core",
-    "crates/meloet-ai",
-    "crates/meloet-mcp",
-    "crates/meloet-app",
-]
 
 [workspace.package]
 edition = "2024"
@@ -45,7 +19,7 @@ meloet-core = { path = "crates/meloet-core" }
 meloet-ai = { path = "crates/meloet-ai" }
 meloet-plugin = { path = "crates/meloet-plugin" }
 meloet-stretch = { path = "crates/meloet-stretch" }
-# Same versions the spikes were measured with (docs/history/report.md 9).
+# The `=` pins are the versions the audio and plugin paths were measured with; raise them only after measuring again.
 alsa = "=0.11.0"
 cpal = { version = "=0.18.2", default-features = false, features = ["pipewire"] }
 dbus = "0.9.12"

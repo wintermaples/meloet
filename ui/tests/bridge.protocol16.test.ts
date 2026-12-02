@@ -61,7 +61,7 @@ describe("protocol 16 fake scenes", () => {
     expect(s.workspace.settings).toMatchObject({ advancedOpen: true });
     expect(s.plugins.placesOpen).toBe(true);
     const mock = mockScreenText("R9-Scan");
-    // /usr/local/lib/vst3 is not in the mock (added as a usual VST3 place; docs/history/research/plugin-formats.md section 8).
+    // /usr/local/lib/vst3 is not in the mock (added as a usual VST3 place).
     for (const p of s.plugins.places.filter((x) => x.shownPath !== "/usr/local/lib/vst3")) expect(mock, p.shownPath).toContain(p.shownPath);
     expect(s.plugins.places.filter((p) => p.added).map((p) => p.shownPath)).toEqual(["~/音楽/プラグイン", "/opt/surge-xt/lib/vst3"]);
     expect(s.plugins.places.some((p) => p.path.includes("clap"))).toBe(false);

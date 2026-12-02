@@ -25,8 +25,7 @@ pub struct PresetDirs {
 }
 
 impl PresetDirs {
-    /// Where the VST3 SDK and lilv look (docs/research/2026-11-23-plugin-presets-state.md
-    /// Q8, Q9; `LV2_PATH` as meloet's scan reads it).
+    /// Where the VST3 SDK and lilv look (`LV2_PATH` as meloet's scan reads it).
     pub fn from_env() -> PresetDirs {
         let home = (std::env::var_os("HOME"))
             .filter(|h| !h.is_empty())

@@ -1,6 +1,6 @@
 <!-- A reading that becomes an input box (spec 2) when the number is pressed. Enter decides, Esc cancels, ↑ ↓ step by 1 (10 with Shift; only fields with step).
      A value that cannot be read as a number gets the broken border and cannot be decided (spec 3). Enter on it tells reject (the status line says it; spec 6).
-     parse reads numbers out of range, and commit decides them as the nearest end (docs/history/design-notes.ja.md B-68).
+     parse reads numbers out of range, and commit decides them as the nearest end.
      A press outside the box cancels. -->
 <script lang="ts" generics="T">
   import { tick } from "svelte";

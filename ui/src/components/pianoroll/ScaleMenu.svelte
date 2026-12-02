@@ -98,7 +98,7 @@
     white-space: nowrap;
   }
   /* Hover (spec 2: border gray.8, text gray.10), pressed (bg gray.2, border gray.8). The border is drawn inside the row,
-     so it does not mix with the 「選んだ行」 (background gray.4, a line.mark accent on the left) (docs/history/design-notes.ja.md A-6). */
+     so it does not mix with the 「選んだ行」 (background gray.4, a line.mark accent on the left) (spec 7 A-6). */
   .row:hover:not(:disabled) {
     box-shadow: inset 0 0 0 var(--line-hair) var(--color-gray-8);
   }

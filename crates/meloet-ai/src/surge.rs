@@ -1,5 +1,5 @@
 //! Surge XT: its patch inside a plugin state, its patch files (.fxp) as presets, and its
-//! modulation routing (docs/research/2026-11-23-plugin-presets-state.md).
+//! modulation routing.
 
 mod chunk;
 mod fxp;

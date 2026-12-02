@@ -1,4 +1,4 @@
-// DOM-free rules for docs/history/design-notes.ja.md B-60, 62, 63, 66, 68, 69:
+// DOM-free rules of the piano roll:
 // vertical zoom row counts and steps, the left edge of notes, playing or not, rounding out-of-range values, the context menu items.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command, IndexRange } from "../src/bridge";

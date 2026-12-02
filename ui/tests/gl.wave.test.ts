@@ -413,7 +413,7 @@ describe("renderer and waveforms", () => {
 
   it("alignY of the drawn EQ: its surface grows up over the rows above the view to the track meters' top, never below its box; the meters stay in theirs", () => {
     const { frame } = fakePage();
-    // The heights of docs/measurements/2026-12-02-round14-real.md section 3 (b): meters 221..372, the view 248..392.
+    // The heights measured in the real app: meters 221..372, the view 248..392.
     const heads = region(box(new DOMRect(0, 96, 220, 276)), "trackMeters");
     slot(box(new DOMRect(12, 221, 199, 6), heads), { kind: "meter", source: { track: 1 }, gap: 1 });
     slot(box(new DOMRect(12, 365, 199, 11), heads), { kind: "meter", source: { track: 3 }, gap: 1 });

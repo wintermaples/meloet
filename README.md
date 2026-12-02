@@ -6,7 +6,7 @@
 
 <p align="center">English | <a href="README.ja.md">日本語</a></p>
 
-<p align="center"><img src="docs/screenshots/app/readmeApp-1280x800-100.png" width="800" alt="meloet: the arrange and the piano roll of a song with six tracks"></p>
+<p align="center"><img src="docs/images/readme-app.png" width="800" alt="meloet: the arrange and the piano roll of a song with six tracks"></p>
 
 ## Overview
 

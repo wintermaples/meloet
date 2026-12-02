@@ -31,7 +31,7 @@ step cargo test -p meloet-protocol
   step npm test
   step npm run build
 )
-# Only the product crates; spikes/ is kept as it was written.
+# Only the product crates (vendor/livi is kept as it came).
 product=(); for d in crates/*/; do product+=(-p "$(basename "$d")"); done
 step cargo fmt --check "${product[@]}"
 # The tests reach the development hooks (docs/architecture.md 23-11); the second clippy looks at

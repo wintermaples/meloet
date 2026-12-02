@@ -293,7 +293,7 @@
     if (menu === "countIn" && (counting || !parts.countIn)) closeMenu();
   });
 
-  /** The command that sets the value. When an out-of-range value was clamped, also ask for it to be told in the status line (docs/history/design-notes.ja.md B-68). */
+  /** The command that sets the value. When an out-of-range value was clamped, also ask for it to be told in the status line. */
   function commitClamped(command: Command, clamp: ClampNote | null): void {
     send(command);
     if (clamp) send({ type: "clampValue", ...clamp });

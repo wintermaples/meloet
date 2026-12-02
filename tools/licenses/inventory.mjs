@@ -63,7 +63,7 @@ function cargoMetadata(root, target) {
 
 /**
  * name@version of the crates in a `cargo build -p <binary>` of each of BINARIES for this target. cargo tree,
- * not the resolve of cargo metadata: the resolve joins the features of every workspace member (spikes, dev
+ * not the resolve of cargo metadata: the resolve joins the features of every workspace member (their dev
  * and build dependencies), and lists about 60 crates more than the binaries have.
  */
 function builtCrates(root, target) {

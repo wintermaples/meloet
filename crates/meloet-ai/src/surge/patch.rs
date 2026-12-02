@@ -1,5 +1,5 @@
 //! Surge XT's patch XML: its parameters, their modulation routings, and edits that change
-//! only the bytes they mean (docs/research/2026-11-23-plugin-presets-state.md Q4).
+//! only the bytes they mean.
 //!
 //! `<patch revision=…>` holds `<parameters>`, one element a parameter named by Surge's own
 //! name (`a_pitch`, `a_lfo0_rate`, `fx1_type` …) with `type` (0 a whole number, 2 a float),

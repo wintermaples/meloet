@@ -62,7 +62,7 @@ export interface ArrangeRows {
 
 /**
  * Tracks that show the 「＋ 帯を足す ▾」 row: only tracks that have lanes (mock F7-Answers92 and F6-AutoRec 2 to 5 have no row).
- * Where to add a gain or pan lane to a track with no lanes yet is in neither the spec nor the mock (to be sent back in docs/history/design-notes.ja.md B).
+ * Where to add a gain or pan lane to a track with no lanes yet is in neither the spec nor the mock (left open for the design).
  */
 export const showsAddRow = (track: TrackView) => track.lanes.length > 0;
 

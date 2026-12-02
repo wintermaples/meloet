@@ -1,4 +1,4 @@
-// Plays sound from the piano roll (docs/history/design-notes.ja.md B-62). Does not know the DOM.
+// Plays sound from the piano roll. Does not know the DOM.
 // Rust plays it (audition). The screen times how long, and sends an empty audition to stop.
 // The keys being played light up in the keyboard column (Rust does not send audition keys back as Event::Note, so the screen lights them itself).
 

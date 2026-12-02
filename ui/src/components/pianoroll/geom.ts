@@ -121,7 +121,7 @@ export interface Hit {
   note: number;
   /** The 6px at the edge (where the length is changed). */
   edge: boolean;
-  /** The left edge (where the start is moved; docs/history/design-notes.ja.md B-69). Only when hitNote is called with startEdge. */
+  /** The left edge (where the start is moved). Only when hitNote is called with startEdge. */
   start?: true;
 }
 
@@ -372,7 +372,7 @@ export function resizeDelta(n: Shown, notes: readonly number[], grab: number, dx
 }
 
 /**
- * The amount to move the start so the start of the grabbed note snaps to the grid (the end does not move; + makes it shorter; docs/history/design-notes.ja.md B-69).
+ * The amount to move the start so the start of the grabbed note snaps to the grid (the end does not move; + makes it shorter).
  * No note gets shorter than 1 tick (when snapping, the grabbed note does not get shorter than one grid step), and none goes before the start of the song.
  */
 export function resizeStartDelta(n: Shown, notes: readonly number[], grab: number, dxTicks: number, step: number | null, grid?: Snapper): number {

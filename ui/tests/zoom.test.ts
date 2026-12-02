@@ -93,7 +93,7 @@ describe("scale list", () => {
     expect(qa('[data-test="zoom-unfit"]')).toEqual([]);
   });
 
-  it("key text: 「Ctrl Alt 1」 on Linux and Windows, 「Cmd Option 1」 on Mac (docs/history/design-notes.ja.md A-2)", () => {
+  it("key text: 「Ctrl Alt 1」 on Linux and Windows, 「Cmd Option 1」 on Mac (spec 7 A-2)", () => {
     app.setState(zoomState());
     mounted = mount(ZoomMenu, { target, props: { scale: 100, unfit: [125], platform: "other", onpick: () => {} } });
     flushSync();

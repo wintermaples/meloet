@@ -133,7 +133,7 @@
   const insertStrip = (i: InsertRef) => stripName(app.song, i.strip, app.library);
   /** 「2 ベース の コンプレッサー 」 (with a space at the end). */
   const insertTarget = (i: InsertRef, e: EffectName) => t("status.insertTarget", { strip: insertStrip(i), effect: effectName(e) });
-  /** The 「（名前）」 of the window texts in spec 6: the place and the plugin name, with a space at the end. Only the name for a plugin being tried in the shelf (docs/history/design-notes.ja.md A-17). */
+  /** The 「（名前）」 of the window texts in spec 6: the place and the plugin name, with a space at the end. Only the name for a plugin being tried in the shelf (spec 7 A-17). */
   const windowName = (name: string, slot: PluginSlotRef | null) => spaced(slot ? t("status.windowPlace", { strip: slotName(slot), name }) : name);
   /** A name given by the plugin gets a space before the following 「は」 or 「の」 (「Surge XT の」). */
   const spaced = (name: string) => (textLanguage() === "en" ? name : `${name} `);
@@ -563,7 +563,7 @@
         return plain("sf2.dragging");
       case "notSf2Dragging":
         return plain("sf2.notSf2Dragging");
-      // 「音色 128 ・ ドラムのキット 9」 does not end with 「。」, so it is joined to the not-added text with 「 ・ 」 (docs/history/design-notes.ja.md A-19).
+      // 「音色 128 ・ ドラムのキット 9」 does not end with 「。」, so it is joined to the not-added text with 「 ・ 」 (spec 7 A-19).
       case "sf2Added":
         return { parts: joined(textParts("sf2.added", { file: m.file, count: m.presets, kits: m.kits }), skippedParts(m.skipped)), strong: [], button: null };
       case "sf2AddedMany":

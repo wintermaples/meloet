@@ -1,4 +1,4 @@
-// Text of the export dialog and the progress in the status line (spec 3 34-B, spec 6; mock F7-Export, F7-Exporting, F-Export; docs/history/design-notes.ja.md B-94-69 to 75).
+// Text of the export dialog and the progress in the status line (spec 3 34-B, spec 6; mock F7-Export, F7-Exporting, F-Export).
 // Pure functions that do not know the DOM.
 import { EXPORT_MATCH_LUFS, EXPORT_MATCH_TRUE_PEAK_DB, EXPORT_TAIL_MAX_S, RECORD_FORMATS, type ExportCheck, type ExportDialogView, type ExportFailure, type ExportLoudnessResult, type ExportMidiProblem, type ExportMidiTrack, type ExportReplace, type ExportRunView, type ExportSolo, type RecordFormat } from "../../bridge";
 import { t, type TextKey } from "../../text";
@@ -120,7 +120,7 @@ export type CheckShown = LoudnessShown & Partial<Pick<ExportDialogView, "range" 
 /**
  * The lines of 「書き出す前のたしかめ」 (spec 3 41-A, spec 6 "Before export"): the peak, then the loudness (round 12 F1).
  * The clipping sentence only when the current format would clip (`clips`).
- * The count of places over is `over` (how it is counted: docs/history/design-notes.ja.md B-95-2); for 「トラックごと」 those of every file
+ * The count of places over is `over` (a run of samples over 0 dB is one place; 100 ms not over ends it); for 「トラックごと」 those of every file
  * together, and the peak is the largest of them.
  */
 export function checkLines(check: ExportCheck, d: CheckShown | null = null): CheckLine[] {

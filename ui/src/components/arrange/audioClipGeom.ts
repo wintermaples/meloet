@@ -40,7 +40,7 @@ export function waveArea(d: LaneDims, box: Box): WaveArea {
 
 // ---- Gain line (1px accent. Drag up and down for −60 to +12 dB) ----
 // The scale is the same as the mixer fader (spec 2 "Scale marks of meters and faders", spec 3 (39-B)): from the bottom up to 0 dB as in the table,
-// and straight in dB from 0 dB (20 % from the top) to +12 at the top. The bottom is the −∞ position, but the value does not go below −60 (docs/history/design-notes.ja.md A-24, item 12).
+// and straight in dB from 0 dB (20 % from the top) to +12 at the top. The bottom is the −∞ position, but the value does not go below −60 (spec 7 A-24, item 12).
 
 const ZERO_FRAC = dbToFrac(0);
 

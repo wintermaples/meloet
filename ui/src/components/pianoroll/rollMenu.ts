@@ -1,4 +1,4 @@
-// The content of the context menu of the note area (docs/history/design-notes.ja.md B-60). Does not know the DOM.
+// The content of the context menu of the note area. Does not know the DOM.
 // On a note: 「切り取り」「コピー」「貼りつけ」「複製」「消す」 / 「クオンタイズ」「もとの位置へ戻す」.
 // On an empty place: 「貼りつけ」 (to the pressed place snapped to the grid), 「ぜんぶ選ぶ」. The keys on the right of rows are written the same way as band tabs (Mod is Ctrl on Linux).
 

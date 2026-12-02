@@ -1,4 +1,4 @@
-// Out-of-range values in number fields (docs/history/design-notes.ja.md B-68). If it reads as a number, set it to the nearer end; if not, null (the "broken" border).
+// Out-of-range values in number fields. If it reads as a number, set it to the nearer end; if not, null (the "broken" border).
 // When clamped, also returns the contents of the ClampValue to send (field, value, range). Pure functions with no DOM.
 
 import type { ValueField } from "../bridge";

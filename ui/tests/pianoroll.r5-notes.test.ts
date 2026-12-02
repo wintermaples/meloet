@@ -1,4 +1,4 @@
-// 「選んだノート」 and the list in version 5 (docs/history/design-notes.ja.md C-6 50, 51, 58, 67): match length, apply / apply again,
+// 「選んだノート」 and the list in version 5: match length, apply / apply again,
 // Shift 12 in the sound field, the opened 「CC の一覧」.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

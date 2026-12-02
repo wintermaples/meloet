@@ -1,4 +1,4 @@
-<!-- The order of the screen (spec 3), from the top: menu bar (docs/history/design-notes.ja.md B-59), transport, input meter,
+<!-- The order of the screen (spec 3), from the top: menu bar, transport, input meter,
      the strip of the line being sung (round 13 V1, while playing), arrange, the open lower bands, band tab row, status line. On the right, the open panels and their vertical headings.
      Stacking order: the parts of the screen (WebGL surfaces inside their own boxes) < hints and the output chooser (20)
      < dialogs (30) < lists (menu bar, context menu; 40) < term tips. -->

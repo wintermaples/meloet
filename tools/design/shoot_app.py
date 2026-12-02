@@ -18,7 +18,7 @@ Every start also gets its own MELOET_SF2_DIR: empty, or for a state with sf2=Tru
 <target>/shoot/sf2 with a copy of this PC's FluidR3_GM.sf2. The states of round 5 step 2 need
 Surge XT and ZamComp (VST3) among the plugins of this PC; those of step 3 also Dragonfly Hall
 Reverb and abGate (LV2), and DISPLAY (an X screen) for the plugin windows, which come up for real.
-Out: docs/screenshots/app/<state>-<w>x<h>-<scale>.png and docs/screenshots/compare/ (app on
+Out: target/shots/app/<state>-<w>x<h>-<scale>.png and target/shots/compare/ (app on
 the left, mock on the right, laid out as in shoot_ui.py). --compare-small makes compare sheets
 only for 100 % (to keep the PNGs small). --only 1280x800-100 shoots that one size and scale.
 """
@@ -31,7 +31,7 @@ target = os.environ.get("CARGO_TARGET_DIR") or os.path.join(root, "target")
 target = os.path.join(root, target) if not os.path.isabs(target) else target
 app_bin = os.path.join(target, "release", "meloet")
 vkeys_bin = os.path.join(target, "release", "meloet-vkeys")
-out = os.path.join(root, "docs", "screenshots")
+out = os.path.join(root, "target", "shots")
 
 SIZES = [(1280, 800), (1920, 1080)]
 SCALES = [100, 125]

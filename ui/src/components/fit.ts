@@ -5,7 +5,7 @@ import { line, space, text } from "../design/tokens";
 
 /**
  * The order of hiding (spec 1 (1)). The keys at the right end of buttons (spec 4 "Keys are shown small at the right end of band tabs and buttons")
- * are hidden before that (docs/history/design-notes.ja.md B-73).
+ * are hidden before that.
  */
 const TRANSPORT_ORDER = ["keys", "songName", "load", "countIn", "positionLabels"] as const;
 export type TransportPart = (typeof TRANSPORT_ORDER)[number];

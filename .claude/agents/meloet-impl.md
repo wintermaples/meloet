@@ -29,7 +29,6 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 - One-letter keys do not work while text is being typed; Esc, Enter and keys with Mod do.
 - Large faces (piano roll, clips, meters) are WebGL. No Canvas 2D for large faces. Text and small parts are plain HTML.
 - Do not write from memory. For fast-moving parts (Tauri, Svelte, Vite …) read the docs or the source of the installed version (`ui/node_modules/`, `~/.cargo/registry/src/`) first, and say what you read in the report.
-- Do not delete, change or copy `spikes/`.
 - Comments only where the intent is hard to see, in English. Do not write why something changed or its history.
 - No sudo. If it is needed, write the command and the reason in the report and stop.
 - Do not change PC-wide settings (such as PipeWire's quantum).

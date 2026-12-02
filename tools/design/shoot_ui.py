@@ -393,7 +393,7 @@ BOARDS = {
     "exportDone": "F7-Exporting",
     "exportCancelled": None,
     "exportFailed": None,
-    # Round 12 R3: the metronome ▾ window (the mock is in docs/history/round12-spec.ja.html, not a board).
+    # Round 12 R3: the metronome ▾ window (no mock board).
     "metronomeWindow": None,
     # Round 12 M1: 「プリセット ▾」, its list, the name box; a gate whose values are not a preset's (the mock is in the spec).
     "presets": None,

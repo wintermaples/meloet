@@ -6,7 +6,7 @@
 //!   the second block, and the engine and the other host process go on. With the fake
 //!   plugins, so this runs everywhere.
 //! - `measure_…`: block times with Surge XT on 16 tracks and a compressor on each, for
-//!   docs/measurements. Ignored, and does nothing unless `MELOET_MEASURE` is set.
+//!   measuring. Ignored, and does nothing unless `MELOET_MEASURE` is set.
 
 mod common;
 

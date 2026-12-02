@@ -1,4 +1,4 @@
-// Rules for moving many selected clips together (docs/history/design-notes.ja.md B-71, arrangeDrag.ts), and box select.
+// Rules for moving many selected clips together (arrangeDrag.ts), and box select.
 import { describe, expect, it } from "vitest";
 import { NO_SENDS_PRE, sendsOf } from "../src/bridge/sends";
 import type { ClipView, TrackView } from "../src/bridge";

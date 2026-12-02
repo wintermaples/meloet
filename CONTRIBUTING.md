@@ -36,6 +36,8 @@ These may live on a work branch while the work goes on, but must be removed befo
 - listening notes
 - documents an AI wrote for itself
 
+`scripts/check-main-clean.sh` fails while any of `spikes/`, `docs/bugs/`, `docs/history/`, `docs/measurements/`, `docs/research/`, `docs/screenshots/`, `docs/progress.md` or `docs/spec/open-questions.md` is tracked; GitHub Actions runs it first.
+
 What stays:
 
 - product code and its tests

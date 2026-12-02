@@ -1,4 +1,4 @@
-// Mounts and checks fixes from docs/history/design-notes.ja.md B-64, 65, 72–75: folding the velocity band, the mark of the band keys go to,
+// Mounts and checks: folding the velocity band, the mark of the band keys go to,
 // keys on buttons, folding by an open band's heading, the scale lock ▾, Esc while dragging the loop range and the overview frame, keys for the strength and swing bars, term tips.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

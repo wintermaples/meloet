@@ -6,7 +6,7 @@
 
 <p align="center"><a href="README.md">English</a> | 日本語</p>
 
-<p align="center"><img src="docs/screenshots/app/readmeApp-1280x800-100.png" width="800" alt="meloet の画面: 6 トラックの曲のアレンジとピアノロール"></p>
+<p align="center"><img src="docs/images/readme-app.png" width="800" alt="meloet の画面: 6 トラックの曲のアレンジとピアノロール"></p>
 
 ## 概要
 

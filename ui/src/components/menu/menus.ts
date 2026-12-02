@@ -1,4 +1,4 @@
-// Content of the menu bar (docs/history/design-notes.ja.md B-59). Does not know the DOM. Rows with a key go the same way as the key (runKeyAction in keys/attach.ts).
+// Content of the menu bar. Does not know the DOM. Rows with a key go the same way as the key (runKeyAction in keys/attach.ts).
 
 import { LANGUAGES, SCALE_MODES, type AppState, type Band, type Command } from "../../bridge";
 import { THEME_IDS } from "../../design/themes";
@@ -65,7 +65,7 @@ export interface TopMenu {
 
 export const TOP_MENUS: readonly TextKey[] = ["menu.file", "menu.edit", "menu.view", "menu.play", "menu.notes", "menu.track", "menu.help"];
 
-/** How keys are written (「Ctrl Shift S」「Cmd ,」「Shift M」). Mac uses Cmd and Option (docs/history/design-notes.ja.md A-2). */
+/** How keys are written (「Ctrl Shift S」「Cmd ,」「Shift M」). Mac uses Cmd and Option (spec 7 A-2). */
 export function keyNames(platform: Platform) {
   const mod = platform === "mac" ? t("key.cmd") : t("key.ctrl");
   const alt = platform === "mac" ? t("key.option") : t("key.alt");

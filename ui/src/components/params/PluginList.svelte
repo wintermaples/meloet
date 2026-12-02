@@ -175,7 +175,7 @@
 
   const automated = $derived(new Set(sel.automated));
 
-  // Bands go only under tracks (the marks of return and master inserts are disabled; docs/history/design-notes.ja.md A-19, item 7).
+  // Bands go only under tracks (the marks of return and master inserts are disabled; spec 7 A-19, item 7).
   const markTrack = $derived.by((): number | null => {
     const s = sel.slot;
     if (s.kind === "instrument") return s.track;

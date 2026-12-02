@@ -1,5 +1,5 @@
 ## Blocks of the input as cpal gave them on a PipeWire daemon of its own, 48 kHz, 20 s
-## (crates/meloet-engine/tests/input_gaps_private.rs, 2026-11-21): "frames capture_us" a line.
+## "frames capture_us" a line.
 ## quiet-64, busy-256: the first blocks of a quiet PC at 64 frames and of a busy one at 256.
 ## busy-64-*: pieces of one run of a busy PC at 64 frames (blocks 840-1139, 1620-1899,
 ## 14640-14689, 10880-10939).

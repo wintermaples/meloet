@@ -1,4 +1,4 @@
-<!-- The small window of the arpeggio ▾ in the input meter (round 12 E2; the mock in docs/history/round12-spec.ja.html). Rows: the arpeggio on and off,
+<!-- The small window of the arpeggio ▾ in the input meter (round 12 E2; no mock board). Rows: the arpeggio on and off,
      「形」, 「速さ」 with 「三連符」, 「オクターブ」, 「指を離しても続ける」 and the hint. Every press sends one SetArp with the whole new setting
      (one step each); settings can be changed while it is off. Nothing can be pressed while counting in or recording. -->
 <script lang="ts">

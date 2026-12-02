@@ -598,6 +598,7 @@ fn the_engine_tells_a_track_its_stretch_and_the_master_the_piece() {
         sample_rate: 48_000,
         max_frames: 256,
         max_tracks: 2,
+        ..EngineConfig::default()
     });
     engine.prepare(48_000);
     let block = handle.plugin_block().clone();

@@ -92,6 +92,8 @@ Readings in [chapter 7](7-readings.md), A-33; how each is built is architecture 
 - **E12**: the toggle between 「三連符」 and the scale lock; the range is the loop range (30 s at most); speeds 100–50 %; focus 300 Hz / 200 Hz–3 kHz.
 - **Removing added sounds**: a single plugin cannot be hidden from the shelf (only its whole place) — wanted? 「外す」 is right-click only; names shown as file names (「Upright.sfz を外す」).
 
+Answers (user:2026-12-02, through the answer form): every point as built. O2 patents: the owner had a professional look at them (US 12437737 B2 = JP 特許第7327497号, US 12249305 B2 = JP 特許第7103106号, numbers from Google Patents, not checked in J-PlatPat): no problem, it may be released as it is (「専門家の判断で問題なしとのことなので、そのままリリースしてよい」).
+
 ## B-104: round 14, X7 and wave 5 (2026-12-02)
 
 Readings in [chapter 7](7-readings.md), A-33; architecture 27-36 to 27-40. Made-up texts are `builder:2026-12-02` "(to ask)". The default answer is what was built.
@@ -101,6 +103,8 @@ Readings in [chapter 7](7-readings.md), A-33; architecture 27-36 to 27-40. Made-
 - **N7 AI help record**: a fourth mark 「自分が作って AI が直した」 besides the card's three. A single value belongs to whoever set it last (AI then person = both). Notes the AI copies count as the AI's. The disclosure is a text file beside the export, not audio tags. The box is in the File menu after 「箱に詰める…」.
 - **AI4 point for the AI**: a snapshot of the selection (not live), only the latest one; no mark on screen of what is shown.
 - **AI1 tools**: 44 tools (144 in all). Not made: warp, vocal timing (R4), clip level (R5), choosing the reference file.
+
+Answers (user:2026-12-02, through the answer form): every point as built.
 
 ## B-105: rendering tracks on several CPU cores (2026-12-02)
 

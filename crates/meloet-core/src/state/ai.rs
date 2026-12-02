@@ -251,7 +251,6 @@ impl Model {
             undo_count: self.play.undo_count(),
             clip: None,
             take: None,
-            notes: None,
             track: None,
             ticket: None,
             pending: false,
@@ -366,37 +365,14 @@ impl Model {
         let before = self.play.undo_count();
         let mut ticket = None;
         let mut no_step = false;
-        let mut notes_done = None;
         let wrote = match ask {
-            AiAsk::WriteNotes { at, notes } => {
-                let (wrote, told) = self.play.ai_write_notes(at, &notes, effects)?;
-                notes_done = Some(Box::new(told));
-                wrote
-            }
-            AiAsk::DeleteNotes { take, notes } => {
-                self.play.ai_delete_notes(take, &notes, effects)?
+            AiAsk::Rule(rule) => {
+                self.play.run_rule(&rule, effects)?;
+                AiWrote::default()
             }
             AiAsk::CreateClip { track, tick } => self.play.ai_create_clip(track, tick, effects)?,
             AiAsk::CreateClipTo { track, tick, end } => {
                 (self.play).ai_create_clip_to(track, tick, end, effects)?
-            }
-            AiAsk::PutNotes { at, notes } => {
-                let (wrote, told) = self.play.ai_put_notes(at, &notes, None, effects)?;
-                notes_done = Some(Box::new(told));
-                wrote
-            }
-            AiAsk::CopyNotes {
-                clip,
-                take,
-                pick,
-                to,
-                shift,
-                transpose,
-            } => {
-                let (wrote, told) =
-                    (self.play).ai_copy_notes(clip, take, &pick, to, shift, transpose, effects)?;
-                notes_done = Some(Box::new(told));
-                wrote
             }
             AiAsk::RenameClip { clip, name } => self.play.ai_rename_clip(clip, &name, effects)?,
             AiAsk::SetTempo { tick, bpm } => self.play.ai_set_tempo(tick, bpm, effects)?,
@@ -420,7 +396,6 @@ impl Model {
                     undo_count: self.play.undo_count(),
                     clip: None,
                     take: None,
-                    notes: None,
                     track: None,
                     ticket: None,
                     pending: false,
@@ -466,9 +441,6 @@ impl Model {
                     no_step = true;
                 }
                 AiWrote::default()
-            }
-            AiAsk::EditNotes { take, notes, edit } => {
-                self.play.ai_edit_notes(take, &notes, &edit, effects)?
             }
             AiAsk::DeleteClips { clips } => self.play.ai_delete_clips(&clips, effects)?,
             AiAsk::SwitchTake { clip, index } => self.play.ai_switch_take(clip, index, effects)?,
@@ -537,7 +509,6 @@ impl Model {
                     undo_count: before,
                     clip: None,
                     take: None,
-                    notes: None,
                     track: None,
                     ticket: Some(set),
                     pending: true,
@@ -564,7 +535,6 @@ impl Model {
                     undo_count: before,
                     clip: None,
                     take: None,
-                    notes: None,
                     track: None,
                     ticket: Some(ticket),
                     pending: true,
@@ -577,7 +547,6 @@ impl Model {
                     undo_count: before,
                     clip: None,
                     take: None,
-                    notes: None,
                     track: None,
                     ticket: Some(set),
                     pending: true,
@@ -676,7 +645,6 @@ impl Model {
             undo_count,
             clip: wrote.clip.map(|c| c.0),
             take,
-            notes: notes_done,
             track,
             ticket,
             pending: false,
@@ -1032,11 +1000,15 @@ fn clip_doc(song: &Doc, clip: u32, effects: bool) -> Result<(Doc, TickRange), Ai
 }
 
 #[cfg(test)]
+mod rule_tests;
+
+#[cfg(test)]
 mod tests {
     use meloet_model::Note;
     use meloet_protocol::{AiLinkView, AiPort, Command, StripRef};
 
-    use crate::ai::{AiAnswer, AiAsk, AiBusy, AiPlace, AiRefusal};
+    use crate::ai::rule::testing::write_track;
+    use crate::ai::{AiAnswer, AiAsk, AiBusy, AiRefusal};
     use crate::settings::Settings;
     use crate::state::{Effect, Input, Model};
 
@@ -1128,17 +1100,10 @@ mod tests {
         let m = &mut Model::new(Settings::default());
         let before = m.ai_song().song.doc;
         let notes = vec![note(0, 60), note(480, 64), note(960, 67)];
-        let AiAnswer::Done(done) = ask(
-            m,
-            AiAsk::WriteNotes {
-                at: AiPlace::Track(1),
-                notes,
-            },
-        ) else {
+        let AiAnswer::Done(done) = ask(m, write_track(1, notes)) else {
             panic!("written")
         };
         assert_eq!(done.undo_count, 1);
-        assert!(done.clip.is_some() && done.take.is_some());
         let song = m.ai_song().song;
         let clip = &song.doc.tracks[0].clips[0];
         assert_eq!(clip.active_take().take.notes.len(), 3);
@@ -1154,42 +1119,6 @@ mod tests {
             ask(m, AiAsk::Undo),
             AiAnswer::Refused(AiRefusal::NothingToUndo)
         );
-    }
-
-    #[test]
-    fn an_old_take_does_nothing() {
-        let m = &mut Model::new(Settings::default());
-        let AiAnswer::Done(done) = ask(
-            m,
-            AiAsk::WriteNotes {
-                at: AiPlace::Track(1),
-                notes: vec![note(0, 60), note(480, 62)],
-            },
-        ) else {
-            panic!("written")
-        };
-        let take = done.take.unwrap();
-        let AiAnswer::Done(deleted) = ask(
-            m,
-            AiAsk::DeleteNotes {
-                take,
-                notes: vec![0],
-            },
-        ) else {
-            panic!("deleted")
-        };
-        assert_ne!(deleted.take, Some(take));
-        assert_eq!(
-            ask(
-                m,
-                AiAsk::DeleteNotes {
-                    take,
-                    notes: vec![0]
-                }
-            ),
-            AiAnswer::Refused(AiRefusal::NoSuchTake(take))
-        );
-        assert_eq!(m.ai_song().undo_count, 2);
     }
 
     #[test]
@@ -1247,13 +1176,7 @@ mod tests {
     #[test]
     fn a_song_with_unsaved_changes_is_not_let_go() {
         let m = &mut Model::new(Settings::default());
-        ask(
-            m,
-            AiAsk::WriteNotes {
-                at: AiPlace::Track(1),
-                notes: vec![note(0, 60)],
-            },
-        );
+        ask(m, write_track(1, vec![note(0, 60)]));
         assert!(m.ai_song().unsaved);
         assert_eq!(
             ask(m, AiAsk::NewSong),

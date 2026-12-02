@@ -11,7 +11,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{MAX_NOTES, Tools, done, done_value, failed, refusal_text};
-use meloet_core::ai::{AiAsk, AiNoteEdit, AiRefusal};
+use crate::rules::notes::{self as rules, AiNoteEdit};
+use meloet_core::ai::AiRefusal;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -123,12 +124,8 @@ impl Tools {
             None => (0..count).collect(),
         };
         let clip_id = clip.id;
-        let ask = AiAsk::EditNotes {
-            take: a.take,
-            notes,
-            edit: AiNoteEdit::Shape(shape),
-        };
-        let d = check!(self.ask(ask).await);
+        let rule = rules::edit(a.take, notes, AiNoteEdit::Shape(shape));
+        let d = check!(self.ask_rule(rule).await);
         let after = check!(self.read().await);
         let mut value = done_value(&d);
         let now = after

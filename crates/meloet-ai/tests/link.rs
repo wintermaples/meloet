@@ -344,7 +344,6 @@ impl Meloet for LaneTakesMute {
             undo_count: 1,
             clip: None,
             take: None,
-            notes: None,
             track: None,
             ticket: None,
             pending: false,

@@ -13,6 +13,7 @@ use windows as os;
 
 mod heard;
 mod port;
+pub mod rules;
 mod scratch;
 mod song;
 mod tools;

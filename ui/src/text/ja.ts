@@ -1494,38 +1494,38 @@ export const texts = {
   "effect.multiband": e("マルチバンドコンプ", "user:2026-11-29"),
   "effect.dynamicEq": e("ダイナミック EQ", "user:2026-11-29"),
   // round 14 M3 (to ask): the rows of the two. The bands and their rows take the words of the EQ, the compressor and the de-esser.
-  "param.multiband.lowSplit": e("低と中の境目", "builder:2026-11-29"),
-  "param.multiband.highSplit": e("中と高の境目", "builder:2026-11-29"),
-  "param.multiband.attack": e("おさえるまで", "builder:2026-11-29"),
-  "param.multiband.release": e("もどるまで", "builder:2026-11-29"),
-  "param.multiband.group.low": e("低い音", "builder:2026-11-29"),
-  "param.multiband.group.mid": e("中の音", "builder:2026-11-29"),
-  "param.multiband.group.high": e("高い音", "builder:2026-11-29"),
-  "param.multiband.lowThreshold": e("おさえはじめ", "builder:2026-11-29"),
-  "param.multiband.lowRatio": e("おさえる強さ", "builder:2026-11-29"),
-  "param.multiband.lowMakeup": e("持ち上げ", "builder:2026-11-29"),
-  "param.multiband.midThreshold": e("おさえはじめ", "builder:2026-11-29"),
-  "param.multiband.midRatio": e("おさえる強さ", "builder:2026-11-29"),
-  "param.multiband.midMakeup": e("持ち上げ", "builder:2026-11-29"),
-  "param.multiband.highThreshold": e("おさえはじめ", "builder:2026-11-29"),
-  "param.multiband.highRatio": e("おさえる強さ", "builder:2026-11-29"),
-  "param.multiband.highMakeup": e("持ち上げ", "builder:2026-11-29"),
-  "param.dynamicEq.group.low": e("低い音", "builder:2026-11-29"),
-  "param.dynamicEq.group.mid": e("中の音", "builder:2026-11-29"),
-  "param.dynamicEq.group.high": e("高い音", "builder:2026-11-29"),
-  "param.dynamicEq.lowFreq": e("高さ", "builder:2026-11-29"),
-  "param.dynamicEq.lowWidth": e("幅", "builder:2026-11-29"),
-  "param.dynamicEq.lowThreshold": e("しきい値", "builder:2026-11-29"),
+  "param.multiband.lowSplit": e("低と中の境目", "user:2026-12-02"),
+  "param.multiband.highSplit": e("中と高の境目", "user:2026-12-02"),
+  "param.multiband.attack": e("おさえるまで", "user:2026-12-02"),
+  "param.multiband.release": e("もどるまで", "user:2026-12-02"),
+  "param.multiband.group.low": e("低い音", "user:2026-12-02"),
+  "param.multiband.group.mid": e("中の音", "user:2026-12-02"),
+  "param.multiband.group.high": e("高い音", "user:2026-12-02"),
+  "param.multiband.lowThreshold": e("おさえはじめ", "user:2026-12-02"),
+  "param.multiband.lowRatio": e("おさえる強さ", "user:2026-12-02"),
+  "param.multiband.lowMakeup": e("持ち上げ", "user:2026-12-02"),
+  "param.multiband.midThreshold": e("おさえはじめ", "user:2026-12-02"),
+  "param.multiband.midRatio": e("おさえる強さ", "user:2026-12-02"),
+  "param.multiband.midMakeup": e("持ち上げ", "user:2026-12-02"),
+  "param.multiband.highThreshold": e("おさえはじめ", "user:2026-12-02"),
+  "param.multiband.highRatio": e("おさえる強さ", "user:2026-12-02"),
+  "param.multiband.highMakeup": e("持ち上げ", "user:2026-12-02"),
+  "param.dynamicEq.group.low": e("低い音", "user:2026-12-02"),
+  "param.dynamicEq.group.mid": e("中の音", "user:2026-12-02"),
+  "param.dynamicEq.group.high": e("高い音", "user:2026-12-02"),
+  "param.dynamicEq.lowFreq": e("高さ", "user:2026-12-02"),
+  "param.dynamicEq.lowWidth": e("幅", "user:2026-12-02"),
+  "param.dynamicEq.lowThreshold": e("しきい値", "user:2026-12-02"),
   // round 14 M3 (to ask): a band goes down or up (at most +6 dB, user:2026-11-29), so its amount takes the EQ's 「上げ下げ」.
-  "param.dynamicEq.lowGain": e("上げ下げ", "builder:2026-11-29"),
-  "param.dynamicEq.midFreq": e("高さ", "builder:2026-11-29"),
-  "param.dynamicEq.midWidth": e("幅", "builder:2026-11-29"),
-  "param.dynamicEq.midThreshold": e("しきい値", "builder:2026-11-29"),
-  "param.dynamicEq.midGain": e("上げ下げ", "builder:2026-11-29"),
-  "param.dynamicEq.highFreq": e("高さ", "builder:2026-11-29"),
-  "param.dynamicEq.highWidth": e("幅", "builder:2026-11-29"),
-  "param.dynamicEq.highThreshold": e("しきい値", "builder:2026-11-29"),
-  "param.dynamicEq.highGain": e("上げ下げ", "builder:2026-11-29"),
+  "param.dynamicEq.lowGain": e("上げ下げ", "user:2026-12-02"),
+  "param.dynamicEq.midFreq": e("高さ", "user:2026-12-02"),
+  "param.dynamicEq.midWidth": e("幅", "user:2026-12-02"),
+  "param.dynamicEq.midThreshold": e("しきい値", "user:2026-12-02"),
+  "param.dynamicEq.midGain": e("上げ下げ", "user:2026-12-02"),
+  "param.dynamicEq.highFreq": e("高さ", "user:2026-12-02"),
+  "param.dynamicEq.highWidth": e("幅", "user:2026-12-02"),
+  "param.dynamicEq.highThreshold": e("しきい値", "user:2026-12-02"),
+  "param.dynamicEq.highGain": e("上げ下げ", "user:2026-12-02"),
   // 「プリセット ▾」 at the head of the parameter list of a built-in effect (round 12 M1). preset.named: the name of the preset whose values the insert has.
   "preset.button": e("プリセット ▾", "user:2026-11-23"),
   "preset.named": e("{name} ▾", "builder:2026-11-24", { name: "歌をそろえる" }),
@@ -1640,21 +1640,21 @@ export const texts = {
   "mixer.sendPre": e("フェーダーの前から送る", "user:2026-11-29"),
   "mixer.sendPost": e("フェーダーの後から送る", "user:2026-11-29"),
   // round 14 M1 (to ask)
-  "mixer.outTo": e("出し先 ・ {name}", "builder:2026-11-29", { name: "マスター" }),
+  "mixer.outTo": e("出し先 ・ {name}", "user:2026-12-02", { name: "マスター" }),
   // round 14 M1 (to ask): the same in the narrow row of a strip.
-  "mixer.outToShort": e("→ {name}", "builder:2026-11-29", { name: "マスター" }),
+  "mixer.outToShort": e("→ {name}", "user:2026-12-02", { name: "マスター" }),
   // round 14 M1 (to ask)
-  "mixer.outLoop": e("音がひとまわりして戻ってくるので選べません", "builder:2026-11-29"),
+  "mixer.outLoop": e("音がひとまわりして戻ってくるので選べません", "user:2026-12-02"),
   // round 14 M1 (to ask)
-  "mixer.addReturn": e("リターンを足す", "builder:2026-11-29"),
+  "mixer.addReturn": e("リターンを足す", "user:2026-12-02"),
   // round 14 M1 (to ask)
-  "mixer.addReturnShort": e("＋", "builder:2026-11-29"),
+  "mixer.addReturnShort": e("＋", "user:2026-12-02"),
   // round 14 M1 (to ask)
-  "mixer.removeReturn": e("このリターンを消す", "builder:2026-11-29"),
+  "mixer.removeReturn": e("このリターンを消す", "user:2026-12-02"),
   // round 14 M1 (to ask)
-  "mixer.returnsFull": e("リターンは {max} 本までです", "builder:2026-11-29", { max: "8" }),
+  "mixer.returnsFull": e("リターンは {max} 本までです", "user:2026-12-02", { max: "8" }),
   // round 14 M1 (to ask)
-  "mixer.returnStays": e("A と B は消せません", "builder:2026-11-29"),
+  "mixer.returnStays": e("A と B は消せません", "user:2026-12-02"),
   "mixer.db": e("dB", "mock:F4-Mixer"),
   // Round 13 V3: 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
   // 「強さ」 under it while a preset is chosen (the value with param.value.percent).
@@ -2134,18 +2134,18 @@ export const texts = {
   "pr.keyChordMajorSeventh": e("{root}M7", "builder:2026-11-28", { root: "F" }),
   "pr.keyChordMinorSeventh": e("{root}m7", "builder:2026-11-28", { root: "A" }),
   // round 14 E7 (to ask): the kinds of the 「コード」 lane the piano roll does not name, and the lane's chord box.
-  "chords.sus4": e("{root}sus4", "builder:2026-11-29", { root: "G" }),
-  "chords.sus2": e("{root}sus2", "builder:2026-11-29", { root: "D" }),
-  "chords.halfDim": e("{root}m7(♭5)", "builder:2026-11-29", { root: "B" }),
-  "chords.dimSeventh": e("{root}dim7", "builder:2026-11-29", { root: "C#" }),
-  "chords.add9": e("{root}add9", "builder:2026-11-29", { root: "F" }),
-  "chords.keyMark": e("調 {key}", "builder:2026-11-29", { key: "G メジャー" }),
-  "chords.name": e("コード名", "builder:2026-11-29"),
-  "chords.typeHint": e("Am7 など", "builder:2026-11-29"),
-  "chords.unread": e("このコード名は読めません", "builder:2026-11-29"),
-  "chords.noKey": e("転調を置くか、スケール固定をオンにすると、その調の和音がならびます。", "builder:2026-11-29"),
-  "chords.shapes": e("ほかの形", "builder:2026-11-29"),
-  "chords.pickHint": e("押しているあいだ鳴ります ・ はなすと、そのコードになります", "builder:2026-11-29"),
+  "chords.sus4": e("{root}sus4", "user:2026-12-02", { root: "G" }),
+  "chords.sus2": e("{root}sus2", "user:2026-12-02", { root: "D" }),
+  "chords.halfDim": e("{root}m7(♭5)", "user:2026-12-02", { root: "B" }),
+  "chords.dimSeventh": e("{root}dim7", "user:2026-12-02", { root: "C#" }),
+  "chords.add9": e("{root}add9", "user:2026-12-02", { root: "F" }),
+  "chords.keyMark": e("調 {key}", "user:2026-12-02", { key: "G メジャー" }),
+  "chords.name": e("コード名", "user:2026-12-02"),
+  "chords.typeHint": e("Am7 など", "user:2026-12-02"),
+  "chords.unread": e("このコード名は読めません", "user:2026-12-02"),
+  "chords.noKey": e("転調を置くか、スケール固定をオンにすると、その調の和音がならびます。", "user:2026-12-02"),
+  "chords.shapes": e("ほかの形", "user:2026-12-02"),
+  "chords.pickHint": e("押しているあいだ鳴ります ・ はなすと、そのコードになります", "user:2026-12-02"),
   // P6 (round 12): 「進行から並べる ▾」 at the right end of the chord row. The separator and the bottom line are those of the spec's picture.
   "pr.progressionOpen": e("進行から並べる ▾", "user:2026-11-23"),
   "pr.progressionPlace": e("並べる", "user:2026-11-23"),
@@ -2190,20 +2190,20 @@ export const texts = {
   "takes.takeThese": e("こちらをもらう", "user:2026-11-29"),
   "takes.median": e("真ん中をとる…", "user:2026-11-29"),
   // round 14 R8 (to ask): the first two and the tip of the second are the words of the card's sample.
-  "takes.compare": e("テイク {take} とくらべる", "builder:2026-12-01", { take: "4" }),
-  "takes.differ": e("違う音 {count} 個", "builder:2026-12-01", { count: "5" }),
+  "takes.compare": e("テイク {take} とくらべる", "user:2026-12-02", { take: "4" }),
+  "takes.differ": e("違う音 {count} 個", "user:2026-12-02", { count: "5" }),
   "takes.differTip": e(
     "白い枠はテイク {take} にしかない音、点線は位置がずれた音、うすい音は今のテイクにしかない音です。",
-    "builder:2026-12-01",
+    "user:2026-12-02",
     { take: "4" },
   ),
-  "takes.compareWith": e("くらべるテイク", "builder:2026-12-01"),
+  "takes.compareWith": e("くらべるテイク", "user:2026-12-02"),
   "takes.takeTheseTip": e(
     "くらべているテイクの音を、選んだところだけ今のテイクに入れます。ノートか白い枠を選ぶと使えます。",
-    "builder:2026-12-01",
+    "user:2026-12-02",
   ),
-  "takes.medianHeading": e("真ん中をとるテイク", "builder:2026-12-01"),
-  "takes.medianMake": e("{count} 個のテイクから作る", "builder:2026-12-01", { count: "3" }),
+  "takes.medianHeading": e("真ん中をとるテイク", "user:2026-12-02"),
+  "takes.medianMake": e("{count} 個のテイクから作る", "user:2026-12-02", { count: "3" }),
   "pr.noteList": e("ノートの一覧", "mock:A-PianoRoll"),
   "pr.selectedNotes": e("選んだノート", "mock:A-PianoRoll"),
   // Round 13, V5: the voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
@@ -2224,22 +2224,22 @@ export const texts = {
   "voice.align": e("主旋律にそろえる", "user:2026-11-29"),
   "voice.headLate": e("{ms} ms おそい", "user:2026-11-29", { ms: "28" }),
   // round 14 R4 (to ask)
-  "voice.headEarly": e("{ms} ms はやい", "builder:2026-11-29", { ms: "28" }),
-  "voice.headOn": e("拍の上", "builder:2026-11-29"),
-  "voice.head": e("頭", "builder:2026-11-29"),
-  "voice.lead": e("主旋律", "builder:2026-11-29"),
-  "voice.leadNone": e("なし", "builder:2026-11-29"),
-  "voice.leadListening": e("主旋律の声の高さを調べています", "builder:2026-11-29"),
-  "voice.leadUnreadable": e("主旋律のトラックの、この場所の歌が読めません", "builder:2026-11-29"),
-  "voice.timeReading": e("{ms} ms", "builder:2026-11-29", { ms: "+28" }),
-  "voice.hintTime": e("左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります", "builder:2026-11-29"),
+  "voice.headEarly": e("{ms} ms はやい", "user:2026-12-02", { ms: "28" }),
+  "voice.headOn": e("拍の上", "user:2026-12-02"),
+  "voice.head": e("頭", "user:2026-12-02"),
+  "voice.lead": e("主旋律", "user:2026-12-02"),
+  "voice.leadNone": e("なし", "user:2026-12-02"),
+  "voice.leadListening": e("主旋律の声の高さを調べています", "user:2026-12-02"),
+  "voice.leadUnreadable": e("主旋律のトラックの、この場所の歌が読めません", "user:2026-12-02"),
+  "voice.timeReading": e("{ms} ms", "user:2026-12-02", { ms: "+28" }),
+  "voice.hintTime": e("左右に引くとタイミングが動きます（Shift を押しながらだと拍の線に寄りません）。端を引くと長さが変わります", "user:2026-12-02"),
   // round 14 R2: the words of the proposal card the owner chose.
   "voice.harmony": e("ハモリを作る…", "user:2026-11-29"),
   "voice.harmonyThirdAbove": e("3 度上", "user:2026-11-29"),
   "voice.harmonyThirdBelow": e("3 度下", "user:2026-11-29"),
   // round 14 R2 (to ask)
-  "voice.harmonyOctaveAbove": e("オクターブ上", "builder:2026-12-01"),
-  "voice.harmonyOctaveBelow": e("オクターブ下", "builder:2026-12-01"),
+  "voice.harmonyOctaveAbove": e("オクターブ上", "user:2026-12-02"),
+  "voice.harmonyOctaveBelow": e("オクターブ下", "user:2026-12-02"),
   "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
   "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
   "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
@@ -2373,10 +2373,10 @@ export const texts = {
   "menu.pasteLyrics": e("歌詞を貼る…", "user:2026-11-29"),
   "menu.editLyric": e("歌詞を直す", "builder:2026-11-29"),
   // round 14 E7 (to ask), but 「ノートから読む」 and 「コードについて行く」, which are the proposal card's.
-  "menu.writeChord": e("コードを書く…", "builder:2026-11-29"),
-  "menu.changeChord": e("コードを変える…", "builder:2026-11-29"),
-  "menu.addKeyChange": e("転調を置く…", "builder:2026-11-29"),
-  "menu.changeKeyChange": e("転調を変える…", "builder:2026-11-29"),
+  "menu.writeChord": e("コードを書く…", "user:2026-12-02"),
+  "menu.changeChord": e("コードを変える…", "user:2026-12-02"),
+  "menu.addKeyChange": e("転調を置く…", "user:2026-12-02"),
+  "menu.changeKeyChange": e("転調を変える…", "user:2026-12-02"),
   "menu.readChords": e("ノートから読む", "user:2026-11-29"),
   "menu.followChords": e("コードについて行く", "user:2026-11-29"),
   "lyrics.pasteHint": e("1 行ずつ、1 小節ごとに並べます。空の行はとばします。", "builder:2026-11-29"),
@@ -2582,22 +2582,22 @@ export const texts = {
   "lane.readAdd": e("{position} ・ {value}", "mock:R10-AutoEdit", { position: "5. 3. 000", value: "−8.4 dB" }),
   "lane.readMove": e("{delta} ・ {from} → {to}", "mock:R10-AutoEdit", { delta: "+0. 1. 000", from: "−2.1", to: "−0.6 dB" }),
   // round 14 E2 (to ask): the list of a right click on a lane: how the line under the pointer goes, and the shapes put into the stretch chosen by a box.
-  "lane.curve": e("線の曲がり方", "builder:2026-11-29"),
-  "lane.curve.line": e("まっすぐ", "builder:2026-11-29"),
-  "lane.curve.slow": e("ゆっくり始まる", "builder:2026-11-29"),
-  "lane.curve.fast": e("速く始まる", "builder:2026-11-29"),
-  "lane.curve.s": e("S 字", "builder:2026-11-29"),
-  "lane.shape": e("形を入れる", "builder:2026-11-29"),
-  "lane.shape.wave": e("波", "builder:2026-11-29"),
-  "lane.shape.saw": e("のこぎり", "builder:2026-11-29"),
-  "lane.shape.stairs": e("階段", "builder:2026-11-29"),
-  "lane.shape.ramp": e("だんだん", "builder:2026-11-29"),
-  "lane.shapeNoRange": e("先に、形を入れる範囲を囲んでえらびます", "builder:2026-11-29"),
-  "lane.shapeRate": e("形の速さ", "builder:2026-11-29"),
-  "lane.shapeRateValue": e("1/{division}", "builder:2026-11-29", { division: "4" }),
+  "lane.curve": e("線の曲がり方", "user:2026-12-02"),
+  "lane.curve.line": e("まっすぐ", "user:2026-12-02"),
+  "lane.curve.slow": e("ゆっくり始まる", "user:2026-12-02"),
+  "lane.curve.fast": e("速く始まる", "user:2026-12-02"),
+  "lane.curve.s": e("S 字", "user:2026-12-02"),
+  "lane.shape": e("形を入れる", "user:2026-12-02"),
+  "lane.shape.wave": e("波", "user:2026-12-02"),
+  "lane.shape.saw": e("のこぎり", "user:2026-12-02"),
+  "lane.shape.stairs": e("階段", "user:2026-12-02"),
+  "lane.shape.ramp": e("だんだん", "user:2026-12-02"),
+  "lane.shapeNoRange": e("先に、形を入れる範囲を囲んでえらびます", "user:2026-12-02"),
+  "lane.shapeRate": e("形の速さ", "user:2026-12-02"),
+  "lane.shapeRateValue": e("1/{division}", "user:2026-12-02", { division: "4" }),
   // round 14 E2 (to ask): the reading while a line is bent, and while points are scaled with Alt.
-  "lane.readCurve": e("曲がり {value}", "builder:2026-11-29", { value: "40 %" }),
-  "lane.readScale": e("のび縮み {value}", "builder:2026-11-29", { value: "150 %" }),
+  "lane.readCurve": e("曲がり {value}", "user:2026-12-02", { value: "40 %" }),
+  "lane.readScale": e("のび縮み {value}", "user:2026-12-02", { value: "150 %" }),
   // Under the mixer fader value (spec 2 "Handle moved by automation"). Resting is lane.restingBare and lane.restore.
   "mixer.automation": e("オートメーション", "spec:2"),
   // The history row 「「（手の名前）」・ （何を）」 and the forms of 「（何を）」. Step names are in stepNames below.
@@ -2626,14 +2626,14 @@ export const texts = {
   "history.section": e("{name} ・ {bars} 小節", "builder:2026-11-24", { name: "A メロ", bars: "8" }),
   "history.lines": e("{count} 行", "builder:2026-11-29", { count: "12" }),
   // round 14 E7 (to ask)
-  "history.chords": e("{count} コード", "builder:2026-11-29", { count: "4" }),
+  "history.chords": e("{count} コード", "user:2026-12-02", { count: "4" }),
   // Round 13 P1: 「（何を）」 of 「フォルダにまとめる」 and of 「フォルダに入れる」 「フォルダから出す」.
   "history.folder": e("{folder} ・ {count} トラック", "builder:2026-11-29", { folder: "ドラム", count: "3" }),
   "history.trackFolder": e("{track} ・ {folder}", "builder:2026-11-29", { track: "3 ベース", folder: "ドラム" }),
   // round 14 M1 (to ask)
-  "history.sendOf": e("{track} ・ センド {bus}", "builder:2026-11-29", { track: "3 ベース", bus: "C" }),
+  "history.sendOf": e("{track} ・ センド {bus}", "user:2026-12-02", { track: "3 ベース", bus: "C" }),
   // round 14 M1 (to ask)
-  "history.output": e("{strip} → {to}", "builder:2026-11-29", { strip: "3 ベース", to: "ドラム" }),
+  "history.output": e("{strip} → {to}", "user:2026-12-02", { strip: "3 ベース", to: "ドラム" }),
   "history.soundReplaced": e("{track} ・ {from} → {to}", "spec:3", { track: "1 ピアノ", from: "グランドピアノ", to: "オルガン" }),
   // Input list of a vocal track (spec 3, the vocal track head).
   "vocal.input.mono1": e("入口 1 ・ モノ", "spec:3"),
@@ -2777,11 +2777,11 @@ export const texts = {
   "clipParams.tempoGuess": e("テンポの見立て", "user:2026-11-29"),
   "clipParams.onsets": e("音の頭", "user:2026-11-29"),
   // round 14 E3 (to ask)
-  "clipParams.warpShow": e("音の頭を見せる", "builder:2026-11-29"),
-  "clipParams.onsetsCount": e("{count} 個", "builder:2026-11-29", { count: "12" }),
-  "clipParams.onsetsListening": e("さがしています", "builder:2026-11-29"),
-  "clipParams.clearWarp": e("ワープを消す", "builder:2026-11-29"),
-  "msg.warpDragging": e("{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}", "builder:2026-11-29", {
+  "clipParams.warpShow": e("音の頭を見せる", "user:2026-12-02"),
+  "clipParams.onsetsCount": e("{count} 個", "user:2026-12-02", { count: "12" }),
+  "clipParams.onsetsListening": e("さがしています", "user:2026-12-02"),
+  "clipParams.clearWarp": e("ワープを消す", "user:2026-12-02"),
+  "msg.warpDragging": e("{clip} の音の頭 {position}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}", "user:2026-12-02", {
     clip: "ギター テイク 2",
     position: "3. 2. 0000",
     cancelKey: "Esc",
@@ -2990,11 +2990,11 @@ export const texts = {
   "msg.settingsImported": e("設定を読み込みました", "user:2026-11-29"),
   "msg.settingsUnreadable": e("設定のファイルを読めませんでした", "user:2026-11-29"),
   // round 14 E7 (to ask)
-  "msg.noChordsRead": e("ノートからコードが読めませんでした", "builder:2026-11-29"),
+  "msg.noChordsRead": e("ノートからコードが読めませんでした", "user:2026-12-02"),
   // round 14 M1 (to ask)
-  "msg.outputLoop": e("音がひとまわりして戻ってくるので、出し先は変えませんでした", "builder:2026-11-29"),
+  "msg.outputLoop": e("音がひとまわりして戻ってくるので、出し先は変えませんでした", "user:2026-12-02"),
   // round 14 M1 (to ask)
-  "msg.tooManyReturns": e("リターンは {max} 本までなので、これ以上足せません", "builder:2026-11-29", { max: "8" }),
+  "msg.tooManyReturns": e("リターンは {max} 本までなので、これ以上足せません", "user:2026-12-02", { max: "8" }),
   "msg.settingsNotExported": e("設定を書き出せませんでした", "user:2026-11-29"),
   // Measuring latency (mock F7-Latency).
   "latency.title": e("遅れを測る", "mock:F7-Latency"),
@@ -3369,38 +3369,38 @@ export const texts = {
   // round 14 X1: the menu row is the card's (the owner chose it); the rest is made up (to ask).
   "menu.importMidi": e("MIDI を読みこむ…", "user:2026-11-29"),
   // round 14 X1 (to ask)
-  "midiAsk.title": e("テンポと拍子", "builder:2026-11-29"),
+  "midiAsk.title": e("テンポと拍子", "user:2026-12-02"),
   // round 14 X1 (to ask)
-  "midiAsk.body": e("{file} のテンポと拍子を、曲に入れますか？", "builder:2026-11-29", { file: "ドラム.mid" }),
+  "midiAsk.body": e("{file} のテンポと拍子を、曲に入れますか？", "user:2026-12-02", { file: "ドラム.mid" }),
   // round 14 X1 (to ask)
-  "midiAsk.file": e("ファイル　{bpm} ・ {meter}", "builder:2026-11-29", { bpm: "100.00", meter: "3/4" }),
+  "midiAsk.file": e("ファイル　{bpm} ・ {meter}", "user:2026-12-02", { bpm: "100.00", meter: "3/4" }),
   // round 14 X1 (to ask)
-  "midiAsk.song": e("曲　{bpm} ・ {meter}", "builder:2026-11-29", { bpm: "96.00", meter: "4/4" }),
+  "midiAsk.song": e("曲　{bpm} ・ {meter}", "user:2026-12-02", { bpm: "96.00", meter: "4/4" }),
   // round 14 X1 (to ask)
-  "midiAsk.changes": e("ファイルの中で {count} 回変わります", "builder:2026-11-29", { count: "2" }),
+  "midiAsk.changes": e("ファイルの中で {count} 回変わります", "user:2026-12-02", { count: "2" }),
   // round 14 X1 (to ask)
-  "midiAsk.take": e("入れる", "builder:2026-11-29"),
+  "midiAsk.take": e("入れる", "user:2026-12-02"),
   // round 14 X1 (to ask)
-  "midiAsk.keep": e("入れない", "builder:2026-11-29"),
+  "midiAsk.keep": e("入れない", "user:2026-12-02"),
   // round 14 X1 (to ask)
-  "msg.midiImported": e("{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。", "builder:2026-11-29", {
+  "msg.midiImported": e("{file} を {tracks} 本の鍵盤のトラックに読みこみました（{notes} ノート）。", "user:2026-12-02", {
     file: "ドラム.mid",
     tracks: "3",
     notes: "812",
   }),
   // round 14 X1 (to ask)
-  "msg.midiUnreadable": e("{file} は MIDI のファイルとして読めませんでした。", "builder:2026-11-29", { file: "ドラム.mid" }),
+  "msg.midiUnreadable": e("{file} は MIDI のファイルとして読めませんでした。", "user:2026-12-02", { file: "ドラム.mid" }),
   // round 14 X1 (to ask)
-  "msg.midiNoNotes": e("{file} にはノートがありません。", "builder:2026-11-29", { file: "ドラム.mid" }),
+  "msg.midiNoNotes": e("{file} にはノートがありません。", "user:2026-12-02", { file: "ドラム.mid" }),
   // round 14 X1 (to ask)
-  "msg.midiTooManyNotes": e("{file} はノートが多すぎます（{max} まで）。", "builder:2026-11-29", { file: "ドラム.mid", max: "50000" }),
+  "msg.midiTooManyNotes": e("{file} はノートが多すぎます（{max} まで）。", "user:2026-12-02", { file: "ドラム.mid", max: "50000" }),
   // round 14 X1 (to ask)
-  "msg.midiDragging": e("MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます", "builder:2026-11-29"),
+  "msg.midiDragging": e("MIDI のファイルを持ってきています ・ 落とすと、枠の小節から新しい鍵盤のトラックに入れます", "user:2026-12-02"),
   // round 14 X1 (to ask): under the name in the box of a MIDI file held over the window.
-  "drop.midiSay": e("落とした小節から、新しい鍵盤のトラックに入れます。", "builder:2026-11-29"),
+  "drop.midiSay": e("落とした小節から、新しい鍵盤のトラックに入れます。", "user:2026-12-02"),
   // round 14 X1 (to ask): two or more MIDI files held go nowhere (user:2026-11-29); the status line and the box.
-  "msg.midiMany": e("MIDI のファイルは 1 つずつ落としてください", "builder:2026-11-29"),
-  "drop.midiMany": e("MIDI のファイルは 1 つずつ落としてください。", "builder:2026-11-29"),
+  "msg.midiMany": e("MIDI のファイルは 1 つずつ落としてください", "user:2026-12-02"),
+  "drop.midiMany": e("MIDI のファイルは 1 つずつ落としてください。", "user:2026-12-02"),
   "export.midiNoTrack": e("入れるトラックがありません", "builder:2026-11-24"),
   // 「書き出す」 asks before it writes over files that are there already (the owner, 2026-11-25), from 「「{name}」はもうあります」 and 「上書き」.
   // One file by its name; two or more (「トラックごと」) by their count.
@@ -3452,71 +3452,71 @@ export const texts = {
   // Short, at the end of the status line left while recording during export (spec 3 (94-84)).
   "status.exportShort": s6("Recording while exporting", "書き出し {percent} %", { percent: "46" }, "part"),
   // round 14 F1 (to ask): the command palette.
-  "key.palette": e("P", "builder:2026-11-29"),
-  "menu.palette": e("名前でさがして実行…", "builder:2026-11-29"),
-  "palette.search": e("操作やトラック、マーカーの名前…", "builder:2026-11-29"),
-  "palette.none": e("見つかりません", "builder:2026-11-29"),
-  "palette.toTrack": e("→ トラック「{name}」へ飛ぶ", "builder:2026-11-29", { name: "3 ノイズ" }),
-  "palette.toMarker": e("→ マーカー「{name}」へ飛ぶ", "builder:2026-11-29", { name: "サビ" }),
-  "palette.nextMarker": e("次のマーカーへ", "builder:2026-11-29"),
-  "palette.prevMarker": e("前のマーカーへ", "builder:2026-11-29"),
-  "palette.whereClip": e("選んだクリップ", "builder:2026-11-29"),
-  "palette.whereTrack": e("選んだトラック", "builder:2026-11-29"),
+  "key.palette": e("P", "user:2026-12-02"),
+  "menu.palette": e("名前でさがして実行…", "user:2026-12-02"),
+  "palette.search": e("操作やトラック、マーカーの名前…", "user:2026-12-02"),
+  "palette.none": e("見つかりません", "user:2026-12-02"),
+  "palette.toTrack": e("→ トラック「{name}」へ飛ぶ", "user:2026-12-02", { name: "3 ノイズ" }),
+  "palette.toMarker": e("→ マーカー「{name}」へ飛ぶ", "user:2026-12-02", { name: "サビ" }),
+  "palette.nextMarker": e("次のマーカーへ", "user:2026-12-02"),
+  "palette.prevMarker": e("前のマーカーへ", "user:2026-12-02"),
+  "palette.whereClip": e("選んだクリップ", "user:2026-12-02"),
+  "palette.whereTrack": e("選んだトラック", "user:2026-12-02"),
   // round 14 F2 (to ask): keys set in 「キーの一覧」. 「はじめに戻す」 is the word of the proposal card the owner chose.
-  "keyList.group.others": e("そのほかの操作", "builder:2026-11-29"),
-  "keyList.setKey": e("押してから、新しいキーを押します", "builder:2026-11-29"),
-  "keyList.pressKey": e("新しいキーを押してください", "builder:2026-11-29"),
-  "keyList.noKey": e("キーなし", "builder:2026-11-29"),
-  "keyList.reset": e("はじめに戻す", "builder:2026-11-29"),
-  "keyList.resetAll": e("すべてはじめに戻す", "builder:2026-11-29"),
-  "keyList.taken": e("「{name}」で使われています", "builder:2026-11-29", { name: "ミキサー" }),
-  "keyList.takenOther": e("ほかの操作で使われています", "builder:2026-11-29"),
-  "keyList.notAllowed": e("このキーは使えません", "builder:2026-11-29"),
+  "keyList.group.others": e("そのほかの操作", "user:2026-12-02"),
+  "keyList.setKey": e("押してから、新しいキーを押します", "user:2026-12-02"),
+  "keyList.pressKey": e("新しいキーを押してください", "user:2026-12-02"),
+  "keyList.noKey": e("キーなし", "user:2026-12-02"),
+  "keyList.reset": e("はじめに戻す", "user:2026-12-02"),
+  "keyList.resetAll": e("すべてはじめに戻す", "user:2026-12-02"),
+  "keyList.taken": e("「{name}」で使われています", "user:2026-12-02", { name: "ミキサー" }),
+  "keyList.takenOther": e("ほかの操作で使われています", "user:2026-12-02"),
+  "keyList.notAllowed": e("このキーは使えません", "user:2026-12-02"),
   // round 14 R1 (to ask): several tracks recorded at once. 「{count} 本に録っています」 is the proposal card's.
-  "menu.armAlso": e("ほかのトラックといっしょに録る", "builder:2026-11-29"),
+  "menu.armAlso": e("ほかのトラックといっしょに録る", "user:2026-12-02"),
   // round 14 R1 (to ask)
-  "menu.keysFrom": e("受ける鍵盤", "builder:2026-11-29"),
+  "menu.keysFrom": e("受ける鍵盤", "user:2026-12-02"),
   // round 14 R1 (to ask)
-  "keysIn.all": e("すべての鍵盤", "builder:2026-11-29"),
+  "keysIn.all": e("すべての鍵盤", "user:2026-12-02"),
   // round 14 R1 (to ask): a keyboard's name as a row of the list.
-  "keysIn.keyboard": e("{keyboard}", "builder:2026-11-29", { keyboard: "Keystation 49 MK3" }),
+  "keysIn.keyboard": e("{keyboard}", "user:2026-12-02", { keyboard: "Keystation 49 MK3" }),
   // round 14 R1 (to ask): the keyboard a track takes is not plugged in.
-  "keysIn.missing": e("{keyboard}（つながっていません）", "builder:2026-11-29", { keyboard: "Keystation 49 MK3" }),
+  "keysIn.missing": e("{keyboard}（つながっていません）", "user:2026-12-02", { keyboard: "Keystation 49 MK3" }),
   // round 14 R1 (to ask): the head of a keys track, as 「入口 1 ・ モノ ▾」 of a vocal track.
-  "keysIn.choose": e("{keyboard} ▾", "builder:2026-11-29", { keyboard: "すべての鍵盤" }),
+  "keysIn.choose": e("{keyboard} ▾", "user:2026-12-02", { keyboard: "すべての鍵盤" }),
   // round 14 R1 (to ask)
-  "msg.tooManyArmedKeys": e("いっしょに録れる鍵盤のトラックは {max} 本までです。", "builder:2026-11-29", { max: "8" }),
+  "msg.tooManyArmedKeys": e("いっしょに録れる鍵盤のトラックは {max} 本までです。", "user:2026-12-02", { max: "8" }),
   // round 14 R1 (to ask): after the tag 「● 録音中」 on the left of the status line.
-  "msg.recordingTracks": e("{count} 本に録っています ・ 止めるには {stopKey}", "builder:2026-11-29", { count: "3", stopKey: "Space" }),
+  "msg.recordingTracks": e("{count} 本に録っています ・ 止めるには {stopKey}", "user:2026-12-02", { count: "3", stopKey: "Space" }),
   // round 14 M7: the mark and the word of the proposal card the owner chose.
   "arrange.freezeShort": e("❄", "user:2026-11-29"),
   "arrange.freeze": e("フリーズ", "user:2026-11-29"),
   // round 14 M7 (to ask)
-  "freeze.tip.off": e("フリーズ ・ このトラックを音にして、プラグインを止めます", "builder:2026-11-29"),
+  "freeze.tip.off": e("フリーズ ・ このトラックを音にして、プラグインを止めます", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "freeze.tip.frozen": e("フリーズ中 ・ もう一度押すと元に戻り、ノートを直せます", "builder:2026-11-29"),
+  "freeze.tip.frozen": e("フリーズ中 ・ もう一度押すと元に戻り、ノートを直せます", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "freeze.tip.preparing": e("音にしています… {percent}% ・ できるまでは今のまま鳴ります", "builder:2026-11-29", { percent: "40" }),
+  "freeze.tip.preparing": e("音にしています… {percent}% ・ できるまでは今のまま鳴ります", "user:2026-12-02", { percent: "40" }),
   // round 14 M7 (to ask)
-  "freeze.tip.waiting": e("音にするのを待っています ・ できるまでは今のまま鳴ります", "builder:2026-11-29"),
+  "freeze.tip.waiting": e("音にするのを待っています ・ できるまでは今のまま鳴ります", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "freeze.tip.standInOverload": e("PC が追いつかないので、音にしたもので鳴らしています ・ 押すとプラグインに戻します", "builder:2026-11-29"),
+  "freeze.tip.standInOverload": e("PC が追いつかないので、音にしたもので鳴らしています ・ 押すとプラグインに戻します", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "freeze.tip.standInPlugin": e("プラグインが止まっているので、音にしたもので鳴らしています", "builder:2026-11-29"),
+  "freeze.tip.standInPlugin": e("プラグインが止まっているので、音にしたもので鳴らしています", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "freeze.blocked.nothing": e("クリップがないのでフリーズできません", "builder:2026-11-29"),
+  "freeze.blocked.nothing": e("クリップがないのでフリーズできません", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "freeze.blocked.keyed": e("ほかのトラックの音で動くエフェクトがあるのでフリーズできません", "builder:2026-11-29"),
+  "freeze.blocked.keyed": e("ほかのトラックの音で動くエフェクトがあるのでフリーズできません", "user:2026-12-02"),
   // round 14 M7 (to ask)
-  "msg.frozenTrack": e("{track} はフリーズ中なので変えられません ・ ❄ をもう一度押すと直せます", "builder:2026-11-29", { track: "2 ベース" }),
+  "msg.frozenTrack": e("{track} はフリーズ中なので変えられません ・ ❄ をもう一度押すと直せます", "user:2026-12-02", { track: "2 ベース" }),
   // round 14 M7 (to ask)
-  "msg.freezeFailed": e("{track} を音にできなかったので、プラグインのまま鳴らしています", "builder:2026-11-29", { track: "2 ベース" }),
+  "msg.freezeFailed": e("{track} を音にできなかったので、プラグインのまま鳴らしています", "user:2026-12-02", { track: "2 ベース" }),
   // round 14 M7 (to ask)
-  "msg.frozenLost": e("音にしたファイルが見つからないので、{count} 本のフリーズをときました", "builder:2026-11-29", { count: "1" }),
+  "msg.frozenLost": e("音にしたファイルが見つからないので、{count} 本のフリーズをときました", "user:2026-12-02", { count: "1" }),
   // round 14 M7 (to ask)
-  "msg.stoodInOverload": e("PC が追いつかないので、{count} 本を音にしたもので鳴らしています ・ トラックの ❄ を押すと戻ります", "builder:2026-11-29", { count: "2" }),
+  "msg.stoodInOverload": e("PC が追いつかないので、{count} 本を音にしたもので鳴らしています ・ トラックの ❄ を押すと戻ります", "user:2026-12-02", { count: "2" }),
   // round 14 M7 (to ask)
-  "msg.stoodInPlugin": e("プラグインが止まったので、{count} 本を音にしたもので鳴らしています", "builder:2026-11-29", { count: "1" }),
+  "msg.stoodInPlugin": e("プラグインが止まったので、{count} 本を音にしたもので鳴らしています", "user:2026-12-02", { count: "1" }),
   // round 14 M11: the words of the proposal card's box the owner chose.
   "compare.title": e("聞きくらべ（聞くだけ。曲と書き出しは変わりません）", "user:2026-11-29"),
   "compare.in": e("入れる", "user:2026-11-29"),
@@ -3527,17 +3527,17 @@ export const texts = {
   "compare.note": e("そろえて聞くと、ちがいは音の質だけになります", "user:2026-11-29"),
   "compare.heardOut": e("切って聞いています", "user:2026-11-29"),
   // round 14 M11 (to ask)
-  "compare.quieter": e("小さくなっていました", "builder:2026-11-29"),
+  "compare.quieter": e("小さくなっていました", "user:2026-12-02"),
   // round 14 M11 (to ask)
-  "compare.same": e("入れても大きさは変わりませんでした", "builder:2026-11-29"),
+  "compare.same": e("入れても大きさは変わりませんでした", "user:2026-12-02"),
   // round 14 M11 (to ask)
-  "compare.measuring": e("大きさをはかっています。音が 3 秒ほど出ると出ます", "builder:2026-11-29"),
+  "compare.measuring": e("大きさをはかっています。音が 3 秒ほど出ると出ます", "user:2026-12-02"),
   // round 14 M11 (to ask)
-  "compare.measuringAgain": e("変わったので、はかりなおしています", "builder:2026-11-29"),
+  "compare.measuringAgain": e("変わったので、はかりなおしています", "user:2026-12-02"),
   // round 14 M11 (to ask)
-  "compare.heardIn": e("入れて聞いています", "builder:2026-11-29"),
+  "compare.heardIn": e("入れて聞いています", "user:2026-12-02"),
   // round 14 M11 (to ask): the row of an insert slot's right-click menu.
-  "insert.compare": e("聞きくらべる…", "builder:2026-11-29"),
+  "insert.compare": e("聞きくらべる…", "user:2026-12-02"),
   // round 14 X3: the words of the proposal card's picture the owner chose (「素材」, 「128 個」, 「0.4 秒」, 「2 小節」, the line under the list).
   "shelf.materialCount": e("素材 {count}", "user:2026-11-29", { count: "128" }),
   "material.count": e("{count} 個", "user:2026-11-29", { count: "128" }),
@@ -3545,210 +3545,210 @@ export const texts = {
   "material.bars": e("{bars} 小節", "user:2026-11-29", { bars: "2" }),
   "material.hint": e("↑ ↓ で選ぶと鳴る。ループは曲のテンポに合わせて鳴る。Enter で再生線の所に置く。", "user:2026-11-29"),
   // round 14 X3 (to ask): the card's 「120 → 96 に合わせる」 without 「に合わせる」, which leaves the file's name no room in a row of the shelf.
-  "material.fit": e("{from} → {to}", "builder:2026-11-29", { from: "120", to: "96" }),
+  "material.fit": e("{from} → {to}", "user:2026-12-02", { from: "120", to: "96" }),
   // round 14 X3 (to ask)
-  "material.section": e("自分のフォルダ", "builder:2026-11-29"),
+  "material.section": e("自分のフォルダ", "user:2026-12-02"),
   // round 14 X3 (to ask)
-  "material.addFolder": e("フォルダを足す…", "builder:2026-11-29"),
+  "material.addFolder": e("フォルダを足す…", "user:2026-12-02"),
   // round 14 X3 (to ask)
-  "material.empty": e("ループやワンショットの入ったフォルダを足すと、中の音がここにならびます。", "builder:2026-11-29"),
+  "material.empty": e("ループやワンショットの入ったフォルダを足すと、中の音がここにならびます。", "user:2026-12-02"),
   // round 14 X3 (to ask)
-  "material.scanning": e("フォルダの中をさがしています…", "builder:2026-11-29"),
+  "material.scanning": e("フォルダの中をさがしています…", "user:2026-12-02"),
   // round 14 X3 (to ask)
-  "material.cut": e("多すぎるので、はじめの {max} 個だけをならべています", "builder:2026-11-29", { max: "5000" }),
+  "material.cut": e("多すぎるので、はじめの {max} 個だけをならべています", "user:2026-12-02", { max: "5000" }),
   // round 14 X3 (to ask): on a folder's heading in place of the count.
-  "material.missing": e("見つかりません", "builder:2026-11-29"),
+  "material.missing": e("見つかりません", "user:2026-12-02"),
   // round 14 X3 (to ask): the right-click menu of a folder's heading.
-  "material.rescan": e("さがしなおす", "builder:2026-11-29"),
+  "material.rescan": e("さがしなおす", "user:2026-12-02"),
   // round 14 X3 (to ask)
-  "material.remove": e("棚から外す", "builder:2026-11-29"),
+  "material.remove": e("棚から外す", "user:2026-12-02"),
   // round 14 X3 (to ask): the ▶ of a row.
-  "material.play": e("試し聞き", "builder:2026-11-29"),
+  "material.play": e("試し聞き", "user:2026-12-02"),
   // round 14 X3 (to ask): a row whose file does not read.
-  "material.unreadable": e("鳴らせません", "builder:2026-11-29"),
+  "material.unreadable": e("鳴らせません", "user:2026-12-02"),
   // round 14 X3 (to ask): the tip of a tempo read from the onsets.
-  "material.guessed": e("名前にテンポがないので、音の頭の間かくから見立てました", "builder:2026-11-29"),
+  "material.guessed": e("名前にテンポがないので、音の頭の間かくから見立てました", "user:2026-12-02"),
   // round 14 X3 (to ask): the search box and the keys in the bar while the list shows the materials.
-  "material.searchLabel": e("名前 ・ フォルダ", "builder:2026-11-29"),
-  "material.keys": e("試し聞き {playKey} ・ 印 {favoriteKey}", "builder:2026-11-29", { playKey: "Space", favoriteKey: "F" }),
+  "material.searchLabel": e("名前 ・ フォルダ", "user:2026-12-02"),
+  "material.keys": e("試し聞き {playKey} ・ 印 {favoriteKey}", "user:2026-12-02", { playKey: "Space", favoriteKey: "F" }),
   // round 14 X3 (to ask)
-  "msg.materialUnreadable": e("{file} を鳴らせませんでした", "builder:2026-11-29", { file: "kick_808_long.wav" }),
+  "msg.materialUnreadable": e("{file} を鳴らせませんでした", "user:2026-12-02", { file: "kick_808_long.wav" }),
   // round 14 X3 (to ask)
-  "msg.tooManyMaterialFolders": e("素材のフォルダは {max} 個までです", "builder:2026-11-29", { max: "32" }),
+  "msg.tooManyMaterialFolders": e("素材のフォルダは {max} 個までです", "user:2026-12-02", { max: "32" }),
   // round 14 R5: the words of the proposal card the owner chose (its title, its mock: 「大きさをそろえる」「強さ」, and 「音量の線」).
   "clipParams.groupLevel": e("音量の線", "user:2026-11-29"),
   "clipParams.evenLevel": e("大きさをそろえる", "user:2026-11-29"),
   "clipParams.levelStrength": e("強さ", "user:2026-11-29"),
   // round 14 R5 (to ask)
-  "clipParams.levelPoints": e("点", "builder:2026-11-29"),
-  "clipParams.levelPointCount": e("{count} 個", "builder:2026-11-29", { count: "12" }),
-  "clipParams.levelNone": e("なし", "builder:2026-11-29"),
-  "clipParams.levelClear": e("線を消す", "builder:2026-11-29"),
+  "clipParams.levelPoints": e("点", "user:2026-12-02"),
+  "clipParams.levelPointCount": e("{count} 個", "user:2026-12-02", { count: "12" }),
+  "clipParams.levelNone": e("なし", "user:2026-12-02"),
+  "clipParams.levelClear": e("線を消す", "user:2026-12-02"),
   "clipParams.levelTip": e(
     "Alt を押しながら線を押すと、そこに点を足せます。点はドラッグで動かし、2 回押すと消えます。",
-    "builder:2026-11-29",
+    "user:2026-12-02",
   ),
-  "clipParams.levelMost": e("上げ下げの上限", "builder:2026-11-29"),
-  "clipParams.levelMostValue": e("± {value} dB", "builder:2026-11-29", { value: "6.0" }),
-  "clipParams.levelTarget": e("目標", "builder:2026-11-29"),
-  "clipParams.levelTargetMiddle": e("まんなか", "builder:2026-11-29"),
-  "clipParams.levelTargetOver": e("伴奏より {value}", "builder:2026-11-29", { value: "+3.0 dB" }),
-  "clipParams.levelInto": e("書く先", "builder:2026-11-29"),
-  "clipParams.levelIntoClip": e("クリップ", "builder:2026-11-29"),
-  "clipParams.levelIntoTrack": e("トラックの音量", "builder:2026-11-29"),
+  "clipParams.levelMost": e("上げ下げの上限", "user:2026-12-02"),
+  "clipParams.levelMostValue": e("± {value} dB", "user:2026-12-02", { value: "6.0" }),
+  "clipParams.levelTarget": e("目標", "user:2026-12-02"),
+  "clipParams.levelTargetMiddle": e("まんなか", "user:2026-12-02"),
+  "clipParams.levelTargetOver": e("伴奏より {value}", "user:2026-12-02", { value: "+3.0 dB" }),
+  "clipParams.levelInto": e("書く先", "user:2026-12-02"),
+  "clipParams.levelIntoClip": e("クリップ", "user:2026-12-02"),
+  "clipParams.levelIntoTrack": e("トラックの音量", "user:2026-12-02"),
   "clipParams.levelIntoTip": e(
     "「トラックの音量」は、このクリップの所の音量のオートメーションに書きます。まわりの伴奏の大きさもはかって、歌がいつも同じくらい前に出るようにします。",
-    "builder:2026-11-29",
+    "user:2026-12-02",
   ),
-  "clipParams.levelListening": e("言葉をはかっています", "builder:2026-11-29"),
-  "clipParams.levelAccompaniment": e("伴奏をはかっています {percent} %", "builder:2026-11-29", { percent: "40" }),
-  "msg.levelPointDragging": e("{clip} の音量の点 {value}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}", "builder:2026-11-29", {
+  "clipParams.levelListening": e("言葉をはかっています", "user:2026-12-02"),
+  "clipParams.levelAccompaniment": e("伴奏をはかっています {percent} %", "user:2026-12-02", { percent: "40" }),
+  "msg.levelPointDragging": e("{clip} の音量の点 {value}（ドラッグ中）・ 離すと決まります ・ やめるには {cancelKey}", "user:2026-12-02", {
     clip: "歌 テイク 1",
     value: "+2.5 dB",
     cancelKey: "Esc",
   }),
-  "msg.levelEvened": e("{clip} の {words} 個の言葉の大きさをそろえました", "builder:2026-11-29", { clip: "歌 テイク 1", words: "24" }),
-  "msg.levelNoWords": e("{clip} には歌の言葉が見つからなかったので、そのままにしました", "builder:2026-11-29", { clip: "歌 テイク 1" }),
-  "msg.levelFailed": e("{clip} の音を読めなかったので、大きさをそろえられませんでした", "builder:2026-11-29", { clip: "歌 テイク 1" }),
+  "msg.levelEvened": e("{clip} の {words} 個の言葉の大きさをそろえました", "user:2026-12-02", { clip: "歌 テイク 1", words: "24" }),
+  "msg.levelNoWords": e("{clip} には歌の言葉が見つからなかったので、そのままにしました", "user:2026-12-02", { clip: "歌 テイク 1" }),
+  "msg.levelFailed": e("{clip} の音を読めなかったので、大きさをそろえられませんでした", "user:2026-12-02", { clip: "歌 テイク 1" }),
   // round 14 E4 (to ask): the rows of a vocal clip's right-click menu.
-  "menu.makeSampler": e("音色にする", "builder:2026-11-29"),
+  "menu.makeSampler": e("音色にする", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.layoutKeys": e("鍵盤に並べる", "builder:2026-11-29"),
+  "sampler.layoutKeys": e("鍵盤に並べる", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.layoutOnsets": e("音の頭で切る", "builder:2026-11-29"),
+  "sampler.layoutOnsets": e("音の頭で切る", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.layoutBeats": e("拍で切る", "builder:2026-11-29"),
+  "sampler.layoutBeats": e("拍で切る", "user:2026-12-02"),
   // round 14 E4 (to ask): the shelf's section of the song's own sounds, and its button.
-  "shelf.songSounds": e("この曲の音色", "builder:2026-11-29"),
+  "shelf.songSounds": e("この曲の音色", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "button.samplerFromFile": e("音のファイルから作る…", "builder:2026-11-29"),
+  "button.samplerFromFile": e("音のファイルから作る…", "user:2026-12-02"),
   // round 14 E4 (to ask): the number on the right of a shelf row of slices.
-  "shelf.sliceCount": e("{count} 切れ", "builder:2026-11-29", { count: "12" }),
+  "shelf.sliceCount": e("{count} 切れ", "user:2026-12-02", { count: "12" }),
   // round 14 E4 (to ask): the mark beside the name in the parameters panel.
-  "sampler.mark": e("曲の音から", "builder:2026-11-29"),
+  "sampler.mark": e("曲の音から", "user:2026-12-02"),
   // round 14 E4 (to ask): what the sound is made of, under the name.
-  "sampler.piece": e("{seconds} 秒の音 ・ {channels}", "builder:2026-11-29", { seconds: "1.52", channels: "ステレオ" }),
+  "sampler.piece": e("{seconds} 秒の音 ・ {channels}", "user:2026-12-02", { seconds: "1.52", channels: "ステレオ" }),
   // round 14 E4 (to ask)
-  "sampler.mono": e("モノ", "builder:2026-11-29"),
+  "sampler.mono": e("モノ", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.stereo": e("ステレオ", "builder:2026-11-29"),
+  "sampler.stereo": e("ステレオ", "user:2026-12-02"),
   // round 14 E4 (to ask): the heading of the choice of layout.
-  "sampler.layout": e("並べ方", "builder:2026-11-29"),
+  "sampler.layout": e("並べ方", "user:2026-12-02"),
   // round 14 E4 (to ask): the rows of a sound on every key.
-  "sampler.start": e("はじめ", "builder:2026-11-29"),
+  "sampler.start": e("はじめ", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.end": e("おわり", "builder:2026-11-29"),
+  "sampler.end": e("おわり", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.loop": e("ループ", "builder:2026-11-29"),
+  "sampler.loop": e("ループ", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.loopStart": e("ループのはじめ", "builder:2026-11-29"),
+  "sampler.loopStart": e("ループのはじめ", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.loopEnd": e("ループのおわり", "builder:2026-11-29"),
+  "sampler.loopEnd": e("ループのおわり", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.root": e("もとの高さ", "builder:2026-11-29"),
+  "sampler.root": e("もとの高さ", "user:2026-12-02"),
   // round 14 E4 (to ask): between the knobs' 「立ち上がり」 and 「のび」 (`knob.attack`, `knob.release`), which the panel uses too.
-  "sampler.decay": e("おちつくまで", "builder:2026-11-29"),
+  "sampler.decay": e("おちつくまで", "user:2026-12-02"),
   // round 14 E4 (to ask)
-  "sampler.sustain": e("おちつく大きさ", "builder:2026-11-29"),
+  "sampler.sustain": e("おちつく大きさ", "user:2026-12-02"),
   // round 14 E4 (to ask): the slices, under the choice of layout.
-  "sampler.slices": e("{count} 切れ ・ C1 から上の鍵盤に 1 つずつ", "builder:2026-11-29", { count: "12" }),
+  "sampler.slices": e("{count} 切れ ・ C1 から上の鍵盤に 1 つずつ", "user:2026-12-02", { count: "12" }),
   // round 14 E4 (to ask): the name of a slice's row in the drum piano roll.
-  "sampler.slice": e("切れ {number}", "builder:2026-11-29", { number: "1" }),
+  "sampler.slice": e("切れ {number}", "user:2026-12-02", { number: "1" }),
   // round 14 E4 (to ask)
-  "msg.samplerUnreadable": e("「{name}」の音が読めなかったので、音色にできませんでした", "builder:2026-11-29", { name: "ループ" }),
+  "msg.samplerUnreadable": e("「{name}」の音が読めなかったので、音色にできませんでした", "user:2026-12-02", { name: "ループ" }),
   // round 14 E4 (to ask)
-  "msg.samplerNoBeat": e("拍が見つからなかったので、音の頭で切りました", "builder:2026-11-29"),
+  "msg.samplerNoBeat": e("拍が見つからなかったので、音の頭で切りました", "user:2026-12-02"),
   // round 14 M10 (to ask)
-  "mixer.mixSnapshots": e("残したミックス ▾", "builder:2026-12-01"),
-  "menu.mixSnapshots": e("残したミックス", "builder:2026-12-01"),
-  "mixer.mixSnapshotSave": e("今のミックスを残す…", "builder:2026-12-01"),
-  "mixer.mixSnapshotListen": e("聞く", "builder:2026-12-01"),
-  "mixer.mixSnapshotApply": e("このミックスにする", "builder:2026-12-01"),
-  "mixer.mixSnapshotOverwrite": e("今のミックスで上書きする", "builder:2026-12-01"),
-  "mixer.mixSnapshotRename": e("名前を変える…", "builder:2026-12-01"),
-  "mixer.mixSnapshotDelete": e("消す", "builder:2026-12-01"),
-  "mixer.mixSnapshotsFull": e("残せるミックスは {max} 個までです", "builder:2026-12-01", { max: "32" }),
-  "mixer.mixSnapshotName": e("残すミックスの名前", "builder:2026-12-01"),
-  "history.listenMix": e("ミックスだけこの時にして聞く", "builder:2026-12-01"),
-  "history.mixHeard": e("このミックスで聞いています", "builder:2026-12-01"),
-  "mixListen.titleStep": e("{index} 手目のミックスで聞いています", "builder:2026-12-01", { index: "11" }),
-  "mixListen.titleSnapshot": e("「{name}」のミックスで聞いています", "builder:2026-12-01", { name: "サビ用" }),
-  "mixListen.then": e("この時", "builder:2026-12-01"),
-  "mixListen.now": e("今", "builder:2026-12-01"),
-  "mixListen.same": e("今のミックスと同じです", "builder:2026-12-01"),
-  "mixListen.passed": e("この時になかったエフェクト {count} 個は、とばして鳴らしています", "builder:2026-12-01", { count: "1" }),
-  "mixListen.lost": e("この時にあったエフェクト {count} 個は、今の曲にないので鳴りません", "builder:2026-12-01", { count: "2" }),
-  "mixListen.apply": e("この時のミックスにする", "builder:2026-12-01"),
-  "mixListen.applyTrack": e("選んだトラックだけ", "builder:2026-12-01"),
-  "mixListen.end": e("やめる", "builder:2026-12-01"),
+  "mixer.mixSnapshots": e("残したミックス ▾", "user:2026-12-02"),
+  "menu.mixSnapshots": e("残したミックス", "user:2026-12-02"),
+  "mixer.mixSnapshotSave": e("今のミックスを残す…", "user:2026-12-02"),
+  "mixer.mixSnapshotListen": e("聞く", "user:2026-12-02"),
+  "mixer.mixSnapshotApply": e("このミックスにする", "user:2026-12-02"),
+  "mixer.mixSnapshotOverwrite": e("今のミックスで上書きする", "user:2026-12-02"),
+  "mixer.mixSnapshotRename": e("名前を変える…", "user:2026-12-02"),
+  "mixer.mixSnapshotDelete": e("消す", "user:2026-12-02"),
+  "mixer.mixSnapshotsFull": e("残せるミックスは {max} 個までです", "user:2026-12-02", { max: "32" }),
+  "mixer.mixSnapshotName": e("残すミックスの名前", "user:2026-12-02"),
+  "history.listenMix": e("ミックスだけこの時にして聞く", "user:2026-12-02"),
+  "history.mixHeard": e("このミックスで聞いています", "user:2026-12-02"),
+  "mixListen.titleStep": e("{index} 手目のミックスで聞いています", "user:2026-12-02", { index: "11" }),
+  "mixListen.titleSnapshot": e("「{name}」のミックスで聞いています", "user:2026-12-02", { name: "サビ用" }),
+  "mixListen.then": e("この時", "user:2026-12-02"),
+  "mixListen.now": e("今", "user:2026-12-02"),
+  "mixListen.same": e("今のミックスと同じです", "user:2026-12-02"),
+  "mixListen.passed": e("この時になかったエフェクト {count} 個は、とばして鳴らしています", "user:2026-12-02", { count: "1" }),
+  "mixListen.lost": e("この時にあったエフェクト {count} 個は、今の曲にないので鳴りません", "user:2026-12-02", { count: "2" }),
+  "mixListen.apply": e("この時のミックスにする", "user:2026-12-02"),
+  "mixListen.applyTrack": e("選んだトラックだけ", "user:2026-12-02"),
+  "mixListen.end": e("やめる", "user:2026-12-02"),
   // round 14 M10 (to ask): the loudness of the two whole mixes matched (user:2026-12-01); the line reads as M11's
   // 「入れると +1.8 dB 大きくなっていました」 with 「大きくなっていました」「小さくなっていました」.
-  "mixListen.ifThen": e("この時のミックスだと", "builder:2026-12-01"),
+  "mixListen.ifThen": e("この時のミックスだと", "user:2026-12-02"),
   // round 14 M10 (to ask)
-  "mixListen.levelSame": e("この時のミックスでも、大きさは変わりませんでした", "builder:2026-12-01"),
+  "mixListen.levelSame": e("この時のミックスでも、大きさは変わりませんでした", "user:2026-12-02"),
   // round 14 M10 (to ask)
-  "mixListen.measuring": e("大きさをはかっています（{percent} %）", "builder:2026-12-01", { percent: "40" }),
+  "mixListen.measuring": e("大きさをはかっています（{percent} %）", "user:2026-12-02", { percent: "40" }),
   // round 14 M10 (to ask)
-  "mixListen.silent": e("この範囲は音が小さすぎて、くらべられませんでした", "builder:2026-12-01"),
+  "mixListen.silent": e("この範囲は音が小さすぎて、くらべられませんでした", "user:2026-12-02"),
   // round 14 M10 (to ask)
-  "mixListen.failed": e("この範囲を鳴らせなかったので、はかれませんでした", "builder:2026-12-01"),
+  "mixListen.failed": e("この範囲を鳴らせなかったので、はかれませんでした", "user:2026-12-02"),
   // round 14 M10 (to ask)
-  "mixListen.noRange": e("この範囲には何もありません", "builder:2026-12-01"),
+  "mixListen.noRange": e("この範囲には何もありません", "user:2026-12-02"),
   // round 14 M10 (to ask): a row of the list of 「範囲」.
-  "mixListen.rangeHere": e("再生位置から {bars} 小節", "builder:2026-12-01", { bars: "8" }),
+  "mixListen.rangeHere": e("再生位置から {bars} 小節", "user:2026-12-02", { bars: "8" }),
   // round 14 M10 (to ask): the button of 「範囲」 once it is chosen; bar lines as 「ループ 5〜9」.
-  "mixListen.rangeHereAt": e("再生位置から {bars} 小節（{from}〜{to}）", "builder:2026-12-01", { bars: "8", from: "5", to: "13" }),
+  "mixListen.rangeHereAt": e("再生位置から {bars} 小節（{from}〜{to}）", "user:2026-12-02", { bars: "8", from: "5", to: "13" }),
   // round 14 M10 (to ask): a box of the section lane.
-  "mixListen.rangeSection": e("{name}（{from}〜{to}）", "builder:2026-12-01", { name: "サビ", from: "17", to: "25" }),
+  "mixListen.rangeSection": e("{name}（{from}〜{to}）", "user:2026-12-02", { name: "サビ", from: "17", to: "25" }),
   // round 14 K1: the words of the proposal card the owner chose (its mock: 「セクション」; its text: 「並べかえの試し聞き」「この順にする」).
   "arrange.sections": e("セクション", "user:2026-11-29"),
   "sections.orderTitle": e("並べかえの試し聞き", "user:2026-11-29"),
   "sections.apply": e("この順にする", "user:2026-11-29"),
   "menu.sectionOrder": e("並べかえの試し聞き…", "user:2026-11-29"),
   // round 14 K1 (to ask): the button of the lane's head that opens the box.
-  "sections.order": e("並べかえ", "builder:2026-12-01"),
+  "sections.order": e("並べかえ", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.hear": e("聞く", "builder:2026-12-01"),
+  "sections.hear": e("聞く", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.stop": e("止める", "builder:2026-12-01"),
+  "sections.stop": e("止める", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.close": e("閉じる", "builder:2026-12-01"),
+  "sections.close": e("閉じる", "user:2026-12-02"),
   // round 14 K1 (to ask): how often a box of the row comes (「サビ ×2」).
-  "sections.times": e("×{count}", "builder:2026-12-01", { count: "2" }),
+  "sections.times": e("×{count}", "user:2026-12-02", { count: "2" }),
   // round 14 K1 (to ask): the buttons that act on the chosen box of the row.
-  "sections.earlier": e("前へ", "builder:2026-12-01"),
+  "sections.earlier": e("前へ", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.later": e("後ろへ", "builder:2026-12-01"),
+  "sections.later": e("後ろへ", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.fewer": e("−1 回", "builder:2026-12-01"),
+  "sections.fewer": e("−1 回", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.more": e("＋1 回", "builder:2026-12-01"),
+  "sections.more": e("＋1 回", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  "sections.remove": e("外す", "builder:2026-12-01"),
+  "sections.remove": e("外す", "user:2026-12-02"),
   // round 14 K1 (to ask): before the names of the sections that can be put into the row.
-  "sections.add": e("足す", "builder:2026-12-01"),
+  "sections.add": e("足す", "user:2026-12-02"),
   // round 14 K1 (to ask): the row under the five colors of a box's 「色 ▸」.
-  "menu.sectionNoColor": e("色なし", "builder:2026-12-01"),
+  "menu.sectionNoColor": e("色なし", "user:2026-12-02"),
   // round 14 M5 (to ask): the rows of the EQ's cuts and of bands 5 to 8. 「落とす」 as the delay's and the reverb's 「低い音を落とす」.
-  "param.eq4.lowCut": e("低い音を落とす", "builder:2026-12-01"),
+  "param.eq4.lowCut": e("低い音を落とす", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.lowSlope": e("傾き", "builder:2026-12-01"),
+  "param.eq4.lowSlope": e("傾き", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.highCut": e("高い音を落とす", "builder:2026-12-01"),
+  "param.eq4.highCut": e("高い音を落とす", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.highSlope": e("傾き", "builder:2026-12-01"),
+  "param.eq4.highSlope": e("傾き", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.step.db12": e("12 dB/oct", "builder:2026-12-01"),
+  "param.eq4.step.db12": e("12 dB/oct", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.step.db24": e("24 dB/oct", "builder:2026-12-01"),
+  "param.eq4.step.db24": e("24 dB/oct", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.step.db36": e("36 dB/oct", "builder:2026-12-01"),
+  "param.eq4.step.db36": e("36 dB/oct", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.step.db48": e("48 dB/oct", "builder:2026-12-01"),
+  "param.eq4.step.db48": e("48 dB/oct", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.group.band5": e("帯域 5", "builder:2026-12-01"),
+  "param.eq4.group.band5": e("帯域 5", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.band5On": e("使う", "builder:2026-12-01"),
+  "param.eq4.band5On": e("使う", "user:2026-12-02"),
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band5Freq": e("高さ", "user:2026-11-18"),
   // round 14 M5: as the rows of the first four bands.
@@ -3756,9 +3756,9 @@ export const texts = {
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band5Width": e("幅", "user:2026-11-18"),
   // round 14 M5 (to ask)
-  "param.eq4.group.band6": e("帯域 6", "builder:2026-12-01"),
+  "param.eq4.group.band6": e("帯域 6", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.band6On": e("使う", "builder:2026-12-01"),
+  "param.eq4.band6On": e("使う", "user:2026-12-02"),
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band6Freq": e("高さ", "user:2026-11-18"),
   // round 14 M5: as the rows of the first four bands.
@@ -3766,9 +3766,9 @@ export const texts = {
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band6Width": e("幅", "user:2026-11-18"),
   // round 14 M5 (to ask)
-  "param.eq4.group.band7": e("帯域 7", "builder:2026-12-01"),
+  "param.eq4.group.band7": e("帯域 7", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.band7On": e("使う", "builder:2026-12-01"),
+  "param.eq4.band7On": e("使う", "user:2026-12-02"),
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band7Freq": e("高さ", "user:2026-11-18"),
   // round 14 M5: as the rows of the first four bands.
@@ -3776,9 +3776,9 @@ export const texts = {
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band7Width": e("幅", "user:2026-11-18"),
   // round 14 M5 (to ask)
-  "param.eq4.group.band8": e("帯域 8", "builder:2026-12-01"),
+  "param.eq4.group.band8": e("帯域 8", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "param.eq4.band8On": e("使う", "builder:2026-12-01"),
+  "param.eq4.band8On": e("使う", "user:2026-12-02"),
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band8Freq": e("高さ", "user:2026-11-18"),
   // round 14 M5: as the rows of the first four bands.
@@ -3786,100 +3786,100 @@ export const texts = {
   // round 14 M5: as the rows of the first four bands.
   "param.eq4.band8Width": e("幅", "user:2026-11-18"),
   // round 14 M5 (to ask): the toggle over the drawn EQ, the word of the proposal card's sample.
-  "eq.spectrum": e("スペクトル", "builder:2026-12-01"),
+  "eq.spectrum": e("スペクトル", "user:2026-12-02"),
   // round 14 M5 (to ask)
-  "eq.addBand": e("＋ 帯域", "builder:2026-12-01"),
+  "eq.addBand": e("＋ 帯域", "user:2026-12-02"),
   // round 14 M5 (to ask): the chosen band over the drawn EQ, in the form of the proposal card's sample.
-  "eq.selected": e("選択：帯域 {band} ・ {freq} ・ {gain} ・ 幅 {width}", "builder:2026-12-01", { band: "3", freq: "2.4 kHz", gain: "−4.5 dB", width: "1.2" }),
+  "eq.selected": e("選択：帯域 {band} ・ {freq} ・ {gain} ・ 幅 {width}", "user:2026-12-02", { band: "3", freq: "2.4 kHz", gain: "−4.5 dB", width: "1.2" }),
   // round 14 M5 (to ask): a shelf has no width.
-  "eq.selectedShelf": e("選択：帯域 {band} ・ {freq} ・ {gain}", "builder:2026-12-01", { band: "1", freq: "100 Hz", gain: "+3.0 dB" }),
+  "eq.selectedShelf": e("選択：帯域 {band} ・ {freq} ・ {gain}", "user:2026-12-02", { band: "1", freq: "100 Hz", gain: "+3.0 dB" }),
   // round 14 M5 (to ask): a band that cuts has its slope in place of its gain.
-  "eq.selectedCut": e("選択：帯域 {band} ・ {freq} ・ {slope}", "builder:2026-12-01", { band: "1", freq: "80 Hz", slope: "24 dB/oct" }),
+  "eq.selectedCut": e("選択：帯域 {band} ・ {freq} ・ {slope}", "user:2026-12-02", { band: "1", freq: "80 Hz", slope: "24 dB/oct" }),
   // round 14 M5 (to ask)
-  "eq.hz": e("{value} Hz", "builder:2026-12-01", { value: "120" }),
+  "eq.hz": e("{value} Hz", "user:2026-12-02", { value: "120" }),
   // round 14 M5 (to ask)
-  "eq.khz": e("{value} kHz", "builder:2026-12-01", { value: "2.4" }),
+  "eq.khz": e("{value} kHz", "user:2026-12-02", { value: "2.4" }),
   // round 14 M5 (to ask): the marks under the drawn EQ (1k, 10k).
-  "eq.axisK": e("{value}k", "builder:2026-12-01", { value: "1" }),
+  "eq.axisK": e("{value}k", "user:2026-12-02", { value: "1" }),
   // round 14 M5 (to ask): over the drawn EQ while no band is chosen; from the proposal card's 「白い点をつかんで動かす」.
-  "eq.hint": e("点をつかんで動かします", "builder:2026-12-01"),
+  "eq.hint": e("点をつかんで動かします", "user:2026-12-02"),
   // round 14 M5 (to ask): the right-click menu of a band's point.
-  "eq.removeBand": e("帯域を外す", "builder:2026-12-01"),
+  "eq.removeBand": e("帯域を外す", "user:2026-12-02"),
   // round 14 M5 (to ask): what the drawn EQ is, for the screen reader and the tip.
-  "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "builder:2026-12-01"),
+  "eq.graph": e("EQ の線。点をつかんで動かし、ホイールで幅を変えます。空いた所をダブルクリックすると帯域を足します", "user:2026-12-02"),
   // round 14 removing sounds added later (to ask): the right-click menu of an added file's heading in the shelf, and of a row under it.
-  "unadd.menu": e("{name} を外す", "builder:2026-12-01", { name: "FluidR3_GM.sf2" }),
+  "unadd.menu": e("{name} を外す", "user:2026-12-02", { name: "FluidR3_GM.sf2" }),
   // round 14 removing sounds added later (to ask): the dialog put up when the open song uses the file.
-  "unadd.title": e("音源を外す", "builder:2026-12-01"),
+  "unadd.title": e("音源を外す", "user:2026-12-02"),
   // round 14 removing sounds added later (to ask)
-  "unadd.body": e("{name} を meloet から外します。meloet が持っている写しを消します。もとのファイルは消しません。", "builder:2026-12-01", { name: "FluidR3_GM.sf2" }),
+  "unadd.body": e("{name} を meloet から外します。meloet が持っている写しを消します。もとのファイルは消しません。", "user:2026-12-02", { name: "FluidR3_GM.sf2" }),
   // round 14 removing sounds added later (to ask): the tracks are 「1 ピアノ、3 ドラム」.
-  "unadd.tracks": e("いまの曲の {count} 本のトラックが使っています：{tracks}", "builder:2026-12-01", { count: "2", tracks: "1 ピアノ、3 ドラム" }),
+  "unadd.tracks": e("いまの曲の {count} 本のトラックが使っています：{tracks}", "user:2026-12-02", { count: "2", tracks: "1 ピアノ、3 ドラム" }),
   // round 14 removing sounds added later (to ask)
-  "unadd.after": e("外したあとは、サイン波で鳴らします。曲はそのままなので、もう一度足すと、もとの音で鳴ります。", "builder:2026-12-01"),
+  "unadd.after": e("外したあとは、サイン波で鳴らします。曲はそのままなので、もう一度足すと、もとの音で鳴ります。", "user:2026-12-02"),
   // round 14 removing sounds added later (to ask): the status line after removing a file no track uses.
-  "msg.addedFileRemoved": e("{name} を外しました。", "builder:2026-12-01", { name: "FluidR3_GM.sf2" }),
+  "msg.addedFileRemoved": e("{name} を外しました。", "user:2026-12-02", { name: "FluidR3_GM.sf2" }),
   // round 14 removing sounds added later (to ask): the same when tracks of the song used it.
-  "msg.addedFileRemovedTracks": e("{name} を外しました。{count} 本のトラックはサイン波で鳴らしています。", "builder:2026-12-01", { name: "FluidR3_GM.sf2", count: "2" }),
+  "msg.addedFileRemovedTracks": e("{name} を外しました。{count} 本のトラックはサイン波で鳴らしています。", "user:2026-12-02", { name: "FluidR3_GM.sf2", count: "2" }),
   // round 14 F3: the proposal card's words.
   "menu.keepTemplate": e("雛形として残す…", "user:2026-11-29"),
   // round 14 F3 (to ask)
-  "menu.newSongFromTemplate": e("雛形から新しい曲", "builder:2026-12-01"),
-  "menu.addTrackFromTemplate": e("雛形からトラックを足す", "builder:2026-12-01"),
-  "menu.deleteTemplate": e("雛形を消す", "builder:2026-12-01"),
+  "menu.newSongFromTemplate": e("雛形から新しい曲", "user:2026-12-02"),
+  "menu.addTrackFromTemplate": e("雛形からトラックを足す", "user:2026-12-02"),
+  "menu.deleteTemplate": e("雛形を消す", "user:2026-12-02"),
   // round 14 F3: the words of 「最近ひらいた曲 ▸」 with none.
   "menu.noTemplates": e("まだありません", "user:2026-11-23"),
   // round 14 F3 (to ask): from the proposal card's 「エフェクトの並び」.
-  "insert.keepChain": e("エフェクトの並びを残す…", "builder:2026-12-01"),
-  "insert.putChain": e("残した並びを入れる", "builder:2026-12-01"),
+  "insert.keepChain": e("エフェクトの並びを残す…", "user:2026-12-02"),
+  "insert.putChain": e("残した並びを入れる", "user:2026-12-02"),
   // round 14 F3 (to ask): the headings of 「雛形を消す ▸」.
-  "template.kindSong": e("曲", "builder:2026-12-01"),
-  "template.kindTrack": e("トラック", "builder:2026-12-01"),
-  "template.kindChain": e("エフェクトの並び", "builder:2026-12-01"),
+  "template.kindSong": e("曲", "user:2026-12-02"),
+  "template.kindTrack": e("トラック", "user:2026-12-02"),
+  "template.kindChain": e("エフェクトの並び", "user:2026-12-02"),
   // round 14 F3 (to ask): the name box, for the screen reader.
-  "template.nameLabel": e("雛形の名前", "builder:2026-12-01"),
+  "template.nameLabel": e("雛形の名前", "user:2026-12-02"),
   // round 14 F3 (to ask)
-  "msg.templateKept": e("「{name}」を雛形として残しました", "builder:2026-12-01", { name: "いつもの歌" }),
+  "msg.templateKept": e("「{name}」を雛形として残しました", "user:2026-12-02", { name: "いつもの歌" }),
   // round 14 F3 (to ask)
-  "msg.chainDoesNotFit": e("エフェクトの空きが {effects} つないので、並びを入れられません", "builder:2026-12-01", { effects: "3" }),
+  "msg.chainDoesNotFit": e("エフェクトの空きが {effects} つないので、並びを入れられません", "user:2026-12-02", { effects: "3" }),
   // round 14 E1: the name on the proposal card (「型 ▾」).
   "inspector.groove": e("型", "user:2026-11-29"),
   // round 14 E1 (to ask)
-  "inspector.grooveVelocity": e("強さも寄せる", "builder:2026-12-01"),
+  "inspector.grooveVelocity": e("強さも寄せる", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "inspector.grooveExtract": e("ノリを取り出す", "builder:2026-12-01"),
+  "inspector.grooveExtract": e("ノリを取り出す", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "inspector.grooveDelete": e("このノリを消す", "builder:2026-12-01"),
+  "inspector.grooveDelete": e("このノリを消す", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "groove.none": e("なし", "builder:2026-12-01"),
+  "groove.none": e("なし", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "groove.builtin.swing16Light": e("ハネる 16 分 ・ 軽め", "builder:2026-12-01"),
+  "groove.builtin.swing16Light": e("ハネる 16 分 ・ 軽め", "user:2026-12-02"),
   // round 14 E1: the names on the proposal card.
   "groove.builtin.swing16": e("ハネる 16 分", "user:2026-11-29"),
   // round 14 E1 (to ask)
-  "groove.builtin.swing16Heavy": e("ハネる 16 分 ・ 強め", "builder:2026-12-01"),
+  "groove.builtin.swing16Heavy": e("ハネる 16 分 ・ 強め", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "groove.builtin.swing8": e("ハネる 8 分", "builder:2026-12-01"),
+  "groove.builtin.swing8": e("ハネる 8 分", "user:2026-12-02"),
   "groove.builtin.laidBack": e("後ろノリ", "user:2026-11-29"),
   "groove.builtin.pushed": e("前のめり", "user:2026-11-29"),
   // round 14 E1 (to ask): the heading over the grooves taken out of clips.
-  "groove.stored": e("取り出したノリ", "builder:2026-12-01"),
+  "groove.stored": e("取り出したノリ", "user:2026-12-02"),
   // round 14 E1: the name on the proposal card.
   "groove.parent": e("ノリの親", "user:2026-11-29"),
   // round 14 E1 (to ask)
-  "menu.extractGroove": e("ノリを取り出す", "builder:2026-12-01"),
+  "menu.extractGroove": e("ノリを取り出す", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "menu.grooveParent": e("ノリの親にする", "builder:2026-12-01"),
+  "menu.grooveParent": e("ノリの親にする", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "msg.grooveTaken": e("「{name}」のノリを取り出しました", "builder:2026-12-01", { name: "ドラム" }),
+  "msg.grooveTaken": e("「{name}」のノリを取り出しました", "user:2026-12-02", { name: "ドラム" }),
   // round 14 E1 (to ask)
-  "msg.grooveNotTaken.noHits": e("ノートや音の頭が見つからなかったので、ノリを取り出せませんでした", "builder:2026-12-01"),
+  "msg.grooveNotTaken.noHits": e("ノートや音の頭が見つからなかったので、ノリを取り出せませんでした", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  "msg.grooveNotTaken.full": e("取り出したノリは {max} 個まで残せます", "builder:2026-12-01", { max: "32" }),
+  "msg.grooveNotTaken.full": e("取り出したノリは {max} 個まで残せます", "user:2026-12-02", { max: "32" }),
   // round 14 E1 (to ask)
-  "msg.grooveNotTaken.unreadable": e("音が読めなかったので、ノリを取り出せませんでした", "builder:2026-12-01"),
+  "msg.grooveNotTaken.unreadable": e("音が読めなかったので、ノリを取り出せませんでした", "user:2026-12-02"),
   // round 14 E1 (to ask): the step name when the mark is taken off (`setGrooveParent` is the name when it is put on).
-  "history.grooveParentOff": e("ノリの親をやめる", "builder:2026-12-01"),
+  "history.grooveParentOff": e("ノリの親をやめる", "user:2026-12-02"),
   // round 14 M12: the name of the proposal card the owner chose, and its four bands.
   "clash.title": e("ぶつかり地図", "user:2026-11-29"),
   "clash.band0": e("低", "user:2026-11-29"),
@@ -3887,47 +3887,47 @@ export const texts = {
   "clash.band2": e("中", "user:2026-11-29"),
   "clash.band3": e("高", "user:2026-11-29"),
   // round 14 M12 (to ask): the row of the track's right-click menu.
-  "menu.showClash": e("ぶつかり地図を見る", "builder:2026-12-01"),
+  "menu.showClash": e("ぶつかり地図を見る", "user:2026-12-02"),
   // round 14 M12 (to ask): the head of the strip after 「ぶつかり地図」.
-  "clash.measuring": e("はかっています {percent} %", "builder:2026-12-01", { percent: "40" }),
+  "clash.measuring": e("はかっています {percent} %", "user:2026-12-02", { percent: "40" }),
   // round 14 M12 (to ask)
-  "clash.compared": e("{count} 本とくらべました", "builder:2026-12-01", { count: "5" }),
+  "clash.compared": e("{count} 本とくらべました", "user:2026-12-02", { count: "5" }),
   // round 14 M12 (to ask)
-  "clash.leftOut": e("ほかの {count} 本はくらべていません", "builder:2026-12-01", { count: "3" }),
+  "clash.leftOut": e("ほかの {count} 本はくらべていません", "user:2026-12-02", { count: "3" }),
   // round 14 M12 (to ask)
-  "clash.nothing": e("いっしょに鳴るトラックがありません", "builder:2026-12-01"),
+  "clash.nothing": e("いっしょに鳴るトラックがありません", "user:2026-12-02"),
   // round 14 M12 (to ask)
-  "clash.failed": e("はかれませんでした", "builder:2026-12-01"),
+  "clash.failed": e("はかれませんでした", "user:2026-12-02"),
   // round 14 M12 (to ask)
-  "clash.stale": e("曲が変わりました", "builder:2026-12-01"),
+  "clash.stale": e("曲が変わりました", "user:2026-12-02"),
   // round 14 M12 (to ask)
-  "clash.again": e("はかり直す", "builder:2026-12-01"),
+  "clash.again": e("はかり直す", "user:2026-12-02"),
   // round 14 M12 (to ask): the tip of a cell and the head of its menu (「12 小節 ・ 中低（178 Hz〜708 Hz） ・ 62 % が隠れています ・ おもに ベース」).
-  "clash.bar": e("{bar} 小節", "builder:2026-12-01", { bar: "12" }),
+  "clash.bar": e("{bar} 小節", "user:2026-12-02", { bar: "12" }),
   // round 14 M12 (to ask)
-  "clash.bars": e("{from}〜{to} 小節", "builder:2026-12-01", { from: "12", to: "13" }),
+  "clash.bars": e("{from}〜{to} 小節", "user:2026-12-02", { from: "12", to: "13" }),
   // round 14 M12 (to ask)
-  "clash.hidden": e("{amount} % が隠れています", "builder:2026-12-01", { amount: "62" }),
+  "clash.hidden": e("{amount} % が隠れています", "user:2026-12-02", { amount: "62" }),
   // round 14 M12 (to ask)
-  "clash.mostly": e("おもに {track}", "builder:2026-12-01", { track: "ベース" }),
+  "clash.mostly": e("おもに {track}", "user:2026-12-02", { track: "ベース" }),
   // round 14 M12 (to ask)
-  "clash.mostlyTwo": e("おもに {track} と {other}", "builder:2026-12-01", { track: "ベース", other: "ドラム" }),
+  "clash.mostlyTwo": e("おもに {track} と {other}", "user:2026-12-02", { track: "ベース", other: "ドラム" }),
   // round 14 M12 (to ask)
-  "clash.silent": e("このトラックは鳴っていません", "builder:2026-12-01"),
+  "clash.silent": e("このトラックは鳴っていません", "user:2026-12-02"),
   // round 14 M12 (to ask)
-  "clash.nobody": e("隠しているトラックはありません", "builder:2026-12-01"),
+  "clash.nobody": e("隠しているトラックはありません", "user:2026-12-02"),
   // round 14 M12 (to ask): the two fixes, from the card's 「相手の EQ をここで下げる」 and 「この音でへこませる（サイドチェイン）」.
-  "clash.cut": e("{track} の EQ で {hz} を下げる", "builder:2026-12-01", { track: "ベース", hz: "251 Hz" }),
+  "clash.cut": e("{track} の EQ で {hz} を下げる", "user:2026-12-02", { track: "ベース", hz: "251 Hz" }),
   // round 14 M12 (to ask)
-  "clash.duck": e("{track} をこの音でへこませる（サイドチェイン）", "builder:2026-12-01", { track: "ベース" }),
+  "clash.duck": e("{track} をこの音でへこませる（サイドチェイン）", "user:2026-12-02", { track: "ベース" }),
   // round 14 M12 (to ask)
-  "msg.clashCut": e("{track} の EQ で {hz} のあたりを下げました", "builder:2026-12-01", { track: "ベース", hz: "251 Hz" }),
+  "msg.clashCut": e("{track} の EQ で {hz} のあたりを下げました", "user:2026-12-02", { track: "ベース", hz: "251 Hz" }),
   // round 14 M12 (to ask)
-  "msg.clashDuck": e("このトラックが鳴る間だけ、{track} の {hz} のあたりが下がるようにしました", "builder:2026-12-01", { track: "ベース", hz: "251 Hz" }),
+  "msg.clashDuck": e("このトラックが鳴る間だけ、{track} の {hz} のあたりが下がるようにしました", "user:2026-12-02", { track: "ベース", hz: "251 Hz" }),
   // round 14 M12 (to ask)
-  "msg.clashNoSlot": e("{track} にはエフェクトを入れる空きがありません", "builder:2026-12-01", { track: "ベース" }),
+  "msg.clashNoSlot": e("{track} にはエフェクトを入れる空きがありません", "user:2026-12-02", { track: "ベース" }),
   // round 14 M12 (to ask)
-  "msg.clashCannotDuck": e("音の流れが輪になるので、{track} をこの音でへこませることはできません", "builder:2026-12-01", { track: "ベース" }),
+  "msg.clashCannotDuck": e("音の流れが輪になるので、{track} をこの音でへこませることはできません", "user:2026-12-02", { track: "ベース" }),
   // round 14 R9: the words of the proposal card the owner chose (its title, its text: 「お手本」; its mock: 「歌い直しリスト ・ 2 歌」,
   // 「3 行に気になる所があります」, 「5 小節」, 「入りが 60 ms おそい」, 「音が割れた（1 か所）」, 「ここを録り直す」).
   "retake.title": e("歌い直しリスト ・ {track}", "user:2026-11-29", { track: "2 歌" }),
@@ -3939,298 +3939,298 @@ export const texts = {
   "retake.guide": e("お手本", "user:2026-11-29"),
   "retake.open": e("歌い直しリスト", "user:2026-11-29"),
   // round 14 R9 (to ask): the card's 「「とど」が 40 セント低い」 names the sung syllable, which meloet does not know; the guide's note instead.
-  "retake.offLow": e("{note} が {cents} セント低い", "builder:2026-12-01", { note: "E4", cents: "40" }),
+  "retake.offLow": e("{note} が {cents} セント低い", "user:2026-12-02", { note: "E4", cents: "40" }),
   // round 14 R9 (to ask)
-  "retake.offHigh": e("{note} が {cents} セント高い", "builder:2026-12-01", { note: "E4", cents: "40" }),
+  "retake.offHigh": e("{note} が {cents} セント高い", "user:2026-12-02", { note: "E4", cents: "40" }),
   // round 14 R9 (to ask)
-  "retake.more": e("（ほか {count} か所）", "builder:2026-12-01", { count: "2" }),
+  "retake.more": e("（ほか {count} か所）", "user:2026-12-02", { count: "2" }),
   // round 14 R9 (to ask)
-  "retake.allGood": e("歌った {count} 行に気になる所はありません", "builder:2026-12-01", { count: "8" }),
+  "retake.allGood": e("歌った {count} 行に気になる所はありません", "user:2026-12-02", { count: "8" }),
   // round 14 R9 (to ask)
-  "retake.listening": e("声をしらべています", "builder:2026-12-01"),
+  "retake.listening": e("声をしらべています", "user:2026-12-02"),
   // round 14 R9 (to ask)
-  "retake.noLyrics": e("歌詞の帯に行がないので、行ごとに分けられません", "builder:2026-12-01"),
+  "retake.noLyrics": e("歌詞の帯に行がないので、行ごとに分けられません", "user:2026-12-02"),
   // round 14 R9 (to ask)
-  "retake.nothingSung": e("歌詞のある所に、まだ歌がありません", "builder:2026-12-01"),
+  "retake.nothingSung": e("歌詞のある所に、まだ歌がありません", "user:2026-12-02"),
   // round 14 R9 (to ask)
-  "retake.noGuide": e("お手本がないので、音の割れだけを見ています", "builder:2026-12-01"),
+  "retake.noGuide": e("お手本がないので、音の割れだけを見ています", "user:2026-12-02"),
   // round 14 R9 (to ask)
-  "retake.guideAuto": e("自動", "builder:2026-12-01"),
+  "retake.guideAuto": e("自動", "user:2026-12-02"),
   // round 14 R9 (to ask)
-  "retake.guideAutoWith": e("自動（{track}）", "builder:2026-12-01", { track: "1 ピアノ" }),
+  "retake.guideAutoWith": e("自動（{track}）", "user:2026-12-02", { track: "1 ピアノ" }),
   // round 14 R9 (to ask)
-  "retake.guideOff": e("なし", "builder:2026-12-01"),
+  "retake.guideOff": e("なし", "user:2026-12-02"),
   // round 14 X6 (to ask): beside 「SF2 を足す…」, and on the notice of an SFZ file that is not found.
-  "button.addSfz": e("SFZ を足す…", "builder:2026-12-01"),
+  "button.addSfz": e("SFZ を足す…", "user:2026-12-02"),
   // round 14 X6 (to ask): the heading of the SFZ files on the shelf, and their format mark (as 「SF2」).
-  "shelf.sfzHeading": e("SFZ", "builder:2026-12-01"),
+  "shelf.sfzHeading": e("SFZ", "user:2026-12-02"),
   // round 14 X6 (to ask)
-  "shelf.sfzMark": e("SFZ", "builder:2026-12-01"),
+  "shelf.sfzMark": e("SFZ", "user:2026-12-02"),
   // round 14 X6 (to ask): on the right of the row of a drum kit.
-  "shelf.sfzKit": e("キット", "builder:2026-12-01"),
+  "shelf.sfzKit": e("キット", "user:2026-12-02"),
   // round 14 X6 (to ask): on the right of a row whose file has things meloet does not read.
-  "shelf.sfzSkipped": e("読めない書き方 {count}", "builder:2026-12-01", { count: "3" }),
+  "shelf.sfzSkipped": e("読めない書き方 {count}", "user:2026-12-02", { count: "3" }),
   // round 14 X6 (to ask): on hover over that, and in the parameters panel.
-  "sfz.skippedTip": e("この SFZ には、meloet が読まない書き方があります：{names}。そのぶん、ほかのプレーヤーとは音がちがうかもしれません。", "builder:2026-12-01", {
+  "sfz.skippedTip": e("この SFZ には、meloet が読まない書き方があります：{names}。そのぶん、ほかのプレーヤーとは音がちがうかもしれません。", "user:2026-12-02", {
     names: "cutoff、amp_velcurve_N ほか 3",
   }),
   // round 14 X6 (to ask): the end of the list above when more names are left out.
-  "sfz.skippedMore": e("{names} ほか {count}", "builder:2026-12-01", { names: "cutoff、amp_velcurve_N", count: "3" }),
+  "sfz.skippedMore": e("{names} ほか {count}", "user:2026-12-02", { names: "cutoff、amp_velcurve_N", count: "3" }),
   // round 14 X6 (to ask): regions left out (key switches, controllers, files not found), on hover over the row.
-  "sfz.leftOutTip": e("鳴らさないリージョン {count}（キースイッチやペダルで切りかわる物、見つからない音のファイル）", "builder:2026-12-01", { count: "4" }),
+  "sfz.leftOutTip": e("鳴らさないリージョン {count}（キースイッチやペダルで切りかわる物、見つからない音のファイル）", "user:2026-12-02", { count: "4" }),
   // round 14 X6 (to ask): the status line, in the form of spec 6 「SF2 を足した」.
-  "sfz.added": e("{file} を足しました。リージョン {regions}", "builder:2026-12-01", { file: "Upright.sfz", regions: "120" }),
+  "sfz.added": e("{file} を足しました。リージョン {regions}", "user:2026-12-02", { file: "Upright.sfz", regions: "120" }),
   // round 14 X6 (to ask)
-  "sfz.addedSkipped": e("{file} を足しました。リージョン {regions} ・ 読めない書き方 {skipped}", "builder:2026-12-01", {
+  "sfz.addedSkipped": e("{file} を足しました。リージョン {regions} ・ 読めない書き方 {skipped}", "user:2026-12-02", {
     file: "Upright.sfz",
     regions: "120",
     skipped: "3",
   }),
   // round 14 X6 (to ask): in the form of spec 6 「SF2 が読めない」.
-  "sfz.notSfz": e("{file} は読めませんでした。ファイルがこわれているか、SFZ ではないかもしれません。", "builder:2026-12-01", { file: "Upright.sfz" }),
+  "sfz.notSfz": e("{file} は読めませんでした。ファイルがこわれているか、SFZ ではないかもしれません。", "user:2026-12-02", { file: "Upright.sfz" }),
   // round 14 X6 (to ask)
-  "sfz.noSamples": e("{file} の音のファイルが見つかりませんでした。SFZ のファイルといっしょの場所にあるか確かめてください。", "builder:2026-12-01", { file: "Upright.sfz" }),
+  "sfz.noSamples": e("{file} の音のファイルが見つかりませんでした。SFZ のファイルといっしょの場所にあるか確かめてください。", "user:2026-12-02", { file: "Upright.sfz" }),
   // round 14 X6 (to ask)
-  "sfz.tooBig": e("{file} は大きすぎるので足せません（音は {mb} MB まで）。", "builder:2026-12-01", { file: "Upright.sfz", mb: "2048" }),
+  "sfz.tooBig": e("{file} は大きすぎるので足せません（音は {mb} MB まで）。", "user:2026-12-02", { file: "Upright.sfz", mb: "2048" }),
   // round 14 X6 (to ask)
-  "sfz.diskFull": e("ディスクがいっぱいで、{file} をうつせません（あと {mb} MB 要ります）。", "builder:2026-12-01", { file: "Upright.sfz", mb: "150" }),
+  "sfz.diskFull": e("ディスクがいっぱいで、{file} をうつせません（あと {mb} MB 要ります）。", "user:2026-12-02", { file: "Upright.sfz", mb: "150" }),
   // round 14 X6 (to ask): an added file whose samples did not read.
-  "sfz.unplayable": e("{file} の音を読みこめなかったので、サイン波で鳴らしています。", "builder:2026-12-01", { file: "Upright.sfz" }),
+  "sfz.unplayable": e("{file} の音を読みこめなかったので、サイン波で鳴らしています。", "user:2026-12-02", { file: "Upright.sfz" }),
   // round 14 X6 (to ask)
-  "sfz.unplayableTooBig": e("{file} は大きすぎて読みこめないので、サイン波で鳴らしています（音は {mb} MB まで）。", "builder:2026-12-01", {
+  "sfz.unplayableTooBig": e("{file} は大きすぎて読みこめないので、サイン波で鳴らしています（音は {mb} MB まで）。", "user:2026-12-02", {
     file: "Upright.sfz",
     mb: "2048",
   }),
   // round 14 X6 (to ask): in the form of spec 6 「SF2 が見つからない」.
-  "sfz.missing": e("曲で使っている {file} が見つかりません。{count} 本のトラックはサイン波で鳴らしています。", "builder:2026-12-01", {
+  "sfz.missing": e("曲で使っている {file} が見つかりません。{count} 本のトラックはサイン波で鳴らしています。", "user:2026-12-02", {
     file: "Upright.sfz",
     count: "2",
   }),
   // round 14 X6 (to ask): in the form of spec 6 「SF2 を持ってきている」.
-  "sfz.dragging": e("SFZ のファイルを持ってきています", "builder:2026-12-01"),
+  "sfz.dragging": e("SFZ のファイルを持ってきています", "user:2026-12-02"),
   // round 14 X6 (to ask): the box in the middle of the window.
-  "sfz.dropHere": e("ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。", "builder:2026-12-01"),
+  "sfz.dropHere": e("ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。", "user:2026-12-02"),
   // round 14 X6 (to ask)
-  "sfz.manyFiles": e("{files} つのファイル ・ SFZ は {sfz} つ", "builder:2026-12-01", { files: "3", sfz: "2" }),
+  "sfz.manyFiles": e("{files} つのファイル ・ SFZ は {sfz} つ", "user:2026-12-02", { files: "3", sfz: "2" }),
   // round 14 E11: the name on the proposal card (「タイミングのクセ」).
   "habit.title": e("タイミングのクセ", "user:2026-11-29"),
   // round 14 E11 (to ask)
-  "habit.keep": e("クセを残す", "builder:2026-12-01"),
+  "habit.keep": e("クセを残す", "user:2026-12-02"),
   // round 14 E11 (to ask)
-  "habit.late": e("遅い", "builder:2026-12-01"),
+  "habit.late": e("遅い", "user:2026-12-02"),
   // round 14 E11 (to ask)
-  "habit.early": e("早い", "builder:2026-12-01"),
+  "habit.early": e("早い", "user:2026-12-02"),
   // round 14 E11 (to ask): the cell read out under the chart. `beat` counts from 1 and may have a part (2.5).
-  "habit.place": e("{beat} 拍目 ・ {hits} 回", "builder:2026-12-01", { beat: "2", hits: "8" }),
+  "habit.place": e("{beat} 拍目 ・ {hits} 回", "user:2026-12-02", { beat: "2", hits: "8" }),
   // round 14 E11 (to ask): the quantize keeps this cell's habit.
-  "habit.kept": e("クセとして残す", "builder:2026-12-01"),
+  "habit.kept": e("クセとして残す", "user:2026-12-02"),
   // round 14 E11 (to ask): the cell has no habit; the quantize puts its notes on the line.
-  "habit.fixed": e("直す", "builder:2026-12-01"),
+  "habit.fixed": e("直す", "user:2026-12-02"),
   // round 14 E11 (to ask)
-  "habit.usual": e("いつも", "builder:2026-12-01"),
+  "habit.usual": e("いつも", "user:2026-12-02"),
   // round 14 E11 (to ask): `side` is 「遅い」 or 「早い」.
-  "habit.offset": e("{ticks} ティック（{ms} ms）{side}", "builder:2026-12-01", { ticks: "58", ms: "15", side: "遅い" }),
+  "habit.offset": e("{ticks} ティック（{ms} ms）{side}", "user:2026-12-02", { ticks: "58", ms: "15", side: "遅い" }),
   // round 14 E11 (to ask)
-  "habit.onIt": e("ぴったり", "builder:2026-12-01"),
+  "habit.onIt": e("ぴったり", "user:2026-12-02"),
   // round 14 E11: the word on the proposal card (「平均と散らばり」).
   "habit.spread": e("散らばり", "user:2026-11-29"),
   // round 14 E11 (to ask)
-  "habit.spreadValue": e("±{ticks} ティック（{ms} ms）", "builder:2026-12-01", { ticks: "12", ms: "3" }),
+  "habit.spreadValue": e("±{ticks} ティック（{ms} ms）", "user:2026-12-02", { ticks: "12", ms: "3" }),
   // round 14 E11 (to ask)
-  "habit.empty": e("ノートがないので、クセは見えません", "builder:2026-12-01"),
+  "habit.empty": e("ノートがないので、クセは見えません", "user:2026-12-02"),
   // round 14 F5: the proposal card's words.
   "history.makeMacro": e("型にする", "user:2026-11-29"),
   // round 14 F5 (to ask): the history band's heading row while steps are picked.
-  "history.macroPick": e("型にする手をえらんでください（{count} 個）", "builder:2026-12-01", { count: "2" }),
-  "history.macroName": e("型の名前", "builder:2026-12-01"),
-  "history.macroKeep": e("残す", "builder:2026-12-01"),
+  "history.macroPick": e("型にする手をえらんでください（{count} 個）", "user:2026-12-02", { count: "2" }),
+  "history.macroName": e("型の名前", "user:2026-12-02"),
+  "history.macroKeep": e("残す", "user:2026-12-02"),
   // round 14 F5 (to ask): the right end of a row that is picked, and of one that cannot be.
-  "history.macroPicked": e("型に入れる", "builder:2026-12-01"),
-  "history.noMacroNoRecord": e("型にできません（画面の操作ではない手）", "builder:2026-12-01"),
-  "history.noMacroOnlyHere": e("型にできません（この曲の場所や物への手）", "builder:2026-12-01"),
+  "history.macroPicked": e("型に入れる", "user:2026-12-02"),
+  "history.noMacroNoRecord": e("型にできません（画面の操作ではない手）", "user:2026-12-02"),
+  "history.noMacroOnlyHere": e("型にできません（この曲の場所や物への手）", "user:2026-12-02"),
   // round 14 F5 (to ask): the rows of the 「編集」 menu.
-  "menu.makeMacro": e("履歴から型にする…", "builder:2026-12-01"),
-  "menu.macros": e("型を行う", "builder:2026-12-01"),
-  "menu.deleteMacro": e("型を消す", "builder:2026-12-01"),
+  "menu.makeMacro": e("履歴から型にする…", "user:2026-12-02"),
+  "menu.macros": e("型を行う", "user:2026-12-02"),
+  "menu.deleteMacro": e("型を消す", "user:2026-12-02"),
   // round 14 F5 (to ask): a macro in the command palette and in 「キーの一覧」.
-  "palette.macro": e("型「{name}」を行う", "builder:2026-12-01", { name: "上に重ねて弱く" }),
-  "palette.whereMacro": e("型", "builder:2026-12-01"),
+  "palette.macro": e("型「{name}」を行う", "user:2026-12-02", { name: "上に重ねて弱く" }),
+  "palette.whereMacro": e("型", "user:2026-12-02"),
   // round 14 F5 (to ask)
-  "msg.macroKept": e("{steps} 個の手を、型「{name}」として残しました", "builder:2026-12-01", { steps: "2", name: "上に重ねて弱く" }),
-  "msg.macroNotKeptGone": e("型にできませんでした。えらんだ手が、もう履歴にありません", "builder:2026-12-01"),
-  "msg.macroNotKeptNoRecord": e("型にできませんでした。画面の操作ではない手が入っています", "builder:2026-12-01"),
-  "msg.macroNotKeptOnlyHere": e("型にできませんでした。この曲の場所や物への手が入っています", "builder:2026-12-01"),
-  "msg.macroNameTaken": e("「{name}」という型は、もうあります。別の名前にしてください", "builder:2026-12-01", { name: "上に重ねて弱く" }),
-  "msg.macroRan": e("型「{name}」を行いました（{steps} 個）", "builder:2026-12-01", { name: "上に重ねて弱く", steps: "2" }),
-  "msg.macroRanSome": e("型「{name}」を行いました。{steps} 個のうち {skipped} 個は、何も変えませんでした", "builder:2026-12-01", {
+  "msg.macroKept": e("{steps} 個の手を、型「{name}」として残しました", "user:2026-12-02", { steps: "2", name: "上に重ねて弱く" }),
+  "msg.macroNotKeptGone": e("型にできませんでした。えらんだ手が、もう履歴にありません", "user:2026-12-02"),
+  "msg.macroNotKeptNoRecord": e("型にできませんでした。画面の操作ではない手が入っています", "user:2026-12-02"),
+  "msg.macroNotKeptOnlyHere": e("型にできませんでした。この曲の場所や物への手が入っています", "user:2026-12-02"),
+  "msg.macroNameTaken": e("「{name}」という型は、もうあります。別の名前にしてください", "user:2026-12-02", { name: "上に重ねて弱く" }),
+  "msg.macroRan": e("型「{name}」を行いました（{steps} 個）", "user:2026-12-02", { name: "上に重ねて弱く", steps: "2" }),
+  "msg.macroRanSome": e("型「{name}」を行いました。{steps} 個のうち {skipped} 個は、何も変えませんでした", "user:2026-12-02", {
     name: "上に重ねて弱く",
     steps: "3",
     skipped: "1",
   }),
-  "msg.macroDidNothing": e("型「{name}」は、何も変えませんでした", "builder:2026-12-01", { name: "上に重ねて弱く" }),
-  "msg.macroNeedsNotes": e("型「{name}」を行うには、ノートをえらんでください", "builder:2026-12-01", { name: "上に重ねて弱く" }),
-  "msg.macroNeedsClips": e("型「{name}」を行うには、クリップをえらんでください", "builder:2026-12-01", { name: "後ろに写す" }),
-  "msg.macroNeedsTrack": e("型「{name}」を行うには、トラックをえらんでください", "builder:2026-12-01", { name: "歌の下ごしらえ" }),
-  "msg.macroStopped": e("型「{name}」の {at} 個目ができなかったので、何もしませんでした", "builder:2026-12-01", { name: "歌の下ごしらえ", at: "3" }),
+  "msg.macroDidNothing": e("型「{name}」は、何も変えませんでした", "user:2026-12-02", { name: "上に重ねて弱く" }),
+  "msg.macroNeedsNotes": e("型「{name}」を行うには、ノートをえらんでください", "user:2026-12-02", { name: "上に重ねて弱く" }),
+  "msg.macroNeedsClips": e("型「{name}」を行うには、クリップをえらんでください", "user:2026-12-02", { name: "後ろに写す" }),
+  "msg.macroNeedsTrack": e("型「{name}」を行うには、トラックをえらんでください", "user:2026-12-02", { name: "歌の下ごしらえ" }),
+  "msg.macroStopped": e("型「{name}」の {at} 個目ができなかったので、何もしませんでした", "user:2026-12-02", { name: "歌の下ごしらえ", at: "3" }),
   // round 14 N1 (to ask): the take table. The name, the keys' line, 「おすすめで埋める」, 「歌詞の行」 and the words of the marks
   // (「低い」, 「遅い」, 「割れ」, ◎ ○ △ × —, ▶) are the sample of the proposal card N1; the rest is made up.
-  "takeTable.open": e("テイク表", "builder:2026-12-01"),
+  "takeTable.open": e("テイク表", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.title": e("テイク表 ・ {track} ・ {clip}", "builder:2026-12-01", { track: "2 歌", clip: "サビ" }),
+  "takeTable.title": e("テイク表 ・ {track} ・ {clip}", "user:2026-12-02", { track: "2 歌", clip: "サビ" }),
   // round 14 N1 (to ask)
-  "takeTable.keys": e("↑ ↓ 行　← → テイク　Enter えらぶ", "builder:2026-12-01"),
+  "takeTable.keys": e("↑ ↓ 行　← → テイク　Enter えらぶ", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.fill": e("おすすめで埋める", "builder:2026-12-01"),
+  "takeTable.fill": e("おすすめで埋める", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.lines": e("歌詞の行", "builder:2026-12-01"),
+  "takeTable.lines": e("歌詞の行", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.phrases": e("フレーズ", "builder:2026-12-01"),
+  "takeTable.phrases": e("フレーズ", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.phrase": e("フレーズ {number}", "builder:2026-12-01", { number: "2" }),
+  "takeTable.phrase": e("フレーズ {number}", "user:2026-12-02", { number: "2" }),
   // round 14 N1 (to ask)
-  "takeTable.low": e("低い", "builder:2026-12-01"),
+  "takeTable.low": e("低い", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.high": e("高い", "builder:2026-12-01"),
+  "takeTable.high": e("高い", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.late": e("遅い", "builder:2026-12-01"),
+  "takeTable.late": e("遅い", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.clipped": e("割れ", "builder:2026-12-01"),
+  "takeTable.clipped": e("割れ", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.best": e("◎", "builder:2026-12-01"),
+  "takeTable.best": e("◎", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.good": e("○", "builder:2026-12-01"),
+  "takeTable.good": e("○", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.marked": e("△", "builder:2026-12-01"),
+  "takeTable.marked": e("△", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.bad": e("×", "builder:2026-12-01"),
+  "takeTable.bad": e("×", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.none": e("—", "builder:2026-12-01"),
+  "takeTable.none": e("—", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.heard": e("▶", "builder:2026-12-01"),
+  "takeTable.heard": e("▶", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.noLines": e("ここに歌詞の行がないので、無音で区切っています", "builder:2026-12-01"),
+  "takeTable.noLines": e("ここに歌詞の行がないので、無音で区切っています", "user:2026-12-02"),
   // round 14 N1 (to ask)
-  "takeTable.frozen": e("フリーズ中は、聞くことも選ぶこともできません", "builder:2026-12-01"),
+  "takeTable.frozen": e("フリーズ中は、聞くことも選ぶこともできません", "user:2026-12-02"),
   // round 14 O2: the name on the proposal card.
   "pedal.title": e("ペダルのにごり取り", "user:2026-11-29"),
   // round 14 O2 (to ask): the button after 「サステイン」 in the row of CC tabs; `count` spots at the 「強さ」 chosen.
-  "pedal.open": e("にごり {count}", "builder:2026-12-01", { count: "3" }),
+  "pedal.open": e("にごり {count}", "user:2026-12-02", { count: "3" }),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.found": e("見つけた所：{count} つ", "builder:2026-12-01", { count: "3" }),
+  "pedal.found": e("見つけた所：{count} つ", "user:2026-12-02", { count: "3" }),
   // round 14 O2 (to ask)
-  "pedal.none": e("にごる所は見つかりませんでした", "builder:2026-12-01"),
+  "pedal.none": e("にごる所は見つかりませんでした", "user:2026-12-02"),
   // round 14 O2 (to ask)
-  "pedal.strength": e("強さ", "builder:2026-12-01"),
+  "pedal.strength": e("強さ", "user:2026-12-02"),
   // round 14 O2: the proposal card's words.
   "pedal.strengthClear": e("はっきりにごる所だけ", "user:2026-11-29"),
   // round 14 O2 (to ask)
-  "pedal.strengthUsual": e("ふつう", "builder:2026-12-01"),
+  "pedal.strengthUsual": e("ふつう", "user:2026-12-02"),
   // round 14 O2: the proposal card's word.
   "pedal.strengthAll": e("全部", "user:2026-11-29"),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.place": e("{bar} 小節 {beat} 拍", "builder:2026-12-01", { bar: "5", beat: "1" }),
+  "pedal.place": e("{bar} 小節 {beat} 拍", "user:2026-12-02", { bar: "5", beat: "1" }),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.late": e("離すのが {ms} ms 遅い", "builder:2026-12-01", { ms: "180" }),
+  "pedal.late": e("離すのが {ms} ms 遅い", "user:2026-12-02", { ms: "180" }),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.earlyRepress": e("踏み直しが早い（前の音をもう一度つかんでいる）", "builder:2026-12-01"),
+  "pedal.earlyRepress": e("踏み直しが早い（前の音をもう一度つかんでいる）", "user:2026-12-02"),
   // round 14 O2 (to ask): the pedal stays down over the chord change.
-  "pedal.noChange": e("踏みかえていません", "builder:2026-12-01"),
+  "pedal.noChange": e("踏みかえていません", "user:2026-12-02"),
   // round 14 O2: the proposal card's words.
   "pedal.fingerHeld": e("ここは指で残っています", "user:2026-11-29"),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.notes": e("にごる音 {notes}", "builder:2026-12-01", { notes: "E3 G3 C4" }),
+  "pedal.notes": e("にごる音 {notes}", "user:2026-12-02", { notes: "E3 G3 C4" }),
   // round 14 O2 (to ask)
-  "pedal.fingerNotes": e("指で残っている音 {notes}", "builder:2026-12-01", { notes: "C3" }),
+  "pedal.fingerNotes": e("指で残っている音 {notes}", "user:2026-12-02", { notes: "C3" }),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.listen": e("聞く", "builder:2026-12-01"),
+  "pedal.listen": e("聞く", "user:2026-12-02"),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.exclude": e("直しから外す", "builder:2026-12-01"),
+  "pedal.exclude": e("直しから外す", "user:2026-12-02"),
   // round 14 O2 (to ask)
-  "pedal.include": e("直しに入れる", "builder:2026-12-01"),
+  "pedal.include": e("直しに入れる", "user:2026-12-02"),
   // round 14 O2 (to ask)
-  "pedal.fix": e("直す（{count} か所）", "builder:2026-12-01", { count: "2" }),
+  "pedal.fix": e("直す（{count} か所）", "user:2026-12-02", { count: "2" }),
   // round 14 O2 (to ask): the proposal card's picture.
-  "pedal.note": e("動かすのは、見つけた所のペダルだけ。弾いたままのテイクは残る。", "builder:2026-12-01"),
+  "pedal.note": e("動かすのは、見つけた所のペダルだけ。弾いたままのテイクは残る。", "user:2026-12-02"),
   // round 14 E12 (to ask): the toggle of the piano roll's toolbar (the card's 「耳コピ台」, shortened).
-  "ear.toggle": e("耳コピ", "builder:2026-12-01"),
+  "ear.toggle": e("耳コピ", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.toggleTip": e("耳コピは、鍵盤のトラックのピアノロールで使えます", "builder:2026-12-01"),
+  "ear.toggleTip": e("耳コピは、鍵盤のトラックのピアノロールで使えます", "user:2026-12-02"),
   // round 14 E12 (to ask): the ▾ of what is listened to, and the heading of its list.
-  "ear.source": e("聞く音", "builder:2026-12-01"),
+  "ear.source": e("聞く音", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.sourceReference": e("参考曲 ・ {name}", "builder:2026-12-01", { name: "好きな曲.flac" }),
+  "ear.sourceReference": e("参考曲 ・ {name}", "user:2026-12-02", { name: "好きな曲.flac" }),
   // round 14 E12 (to ask)
-  "ear.sourceNone": e("なし", "builder:2026-12-01"),
+  "ear.sourceNone": e("なし", "user:2026-12-02"),
   // round 14 E12 (to ask): ▶ and ■ of the desk.
-  "ear.play": e("ゆっくり聞く", "builder:2026-12-01"),
+  "ear.play": e("ゆっくり聞く", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.stop": e("止める", "builder:2026-12-01"),
+  "ear.stop": e("止める", "user:2026-12-02"),
   // round 14 E12 (to ask): the ▾ of the speed, and the heading of its list.
-  "ear.speed": e("速さ", "builder:2026-12-01"),
+  "ear.speed": e("速さ", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.speedValue": e("{percent} %", "builder:2026-12-01", { percent: "75" }),
+  "ear.speedValue": e("{percent} %", "user:2026-12-02", { percent: "75" }),
   // round 14 E12 (to ask): the card says 「低い所だけ聞く／真ん中だけ聞く」.
-  "ear.focusAll": e("全部聞く", "builder:2026-12-01"),
+  "ear.focusAll": e("全部聞く", "user:2026-12-02"),
   "ear.focusLow": e("低い所だけ聞く", "user:2026-11-29"),
   "ear.focusMiddle": e("真ん中だけ聞く", "user:2026-11-29"),
   // round 14 E12 (to ask)
-  "ear.focusLowTip": e("300 Hz より下だけを聞きます。ベースの音を拾うときに", "builder:2026-12-01"),
+  "ear.focusLowTip": e("300 Hz より下だけを聞きます。ベースの音を拾うときに", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.focusMiddleTip": e("200 Hz から 3 kHz までだけを聞きます。メロディを拾うときに", "builder:2026-12-01"),
+  "ear.focusMiddleTip": e("200 Hz から 3 kHz までだけを聞きます。メロディを拾うときに", "user:2026-12-02"),
   // round 14 E12 (to ask): what the desk says on its right.
-  "ear.noSource": e("参考曲か歌のトラックがあると聞けます", "builder:2026-12-01"),
+  "ear.noSource": e("参考曲か歌のトラックがあると聞けます", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.noRange": e("ルーラーをドラッグして、聞く所をループの範囲にしてください", "builder:2026-12-01"),
+  "ear.noRange": e("ルーラーをドラッグして、聞く所をループの範囲にしてください", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.tooLong": e("ループの範囲は {seconds} 秒までにしてください", "builder:2026-12-01", { seconds: "30" }),
+  "ear.tooLong": e("ループの範囲は {seconds} 秒までにしてください", "user:2026-12-02", { seconds: "30" }),
   // round 14 E12 (to ask)
-  "ear.noOutput": e("出力がないので聞けません", "builder:2026-12-01"),
+  "ear.noOutput": e("出力がないので聞けません", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.finding": e("音の高さをさがしています…", "builder:2026-12-01"),
+  "ear.finding": e("音の高さをさがしています…", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.found": e("音 {count} 個 ・ 押すとノートになります", "builder:2026-12-01", { count: "12" }),
+  "ear.found": e("音 {count} 個 ・ 押すとノートになります", "user:2026-12-02", { count: "12" }),
   // round 14 E12 (to ask)
-  "ear.nothing": e("音の高さが見つかりませんでした", "builder:2026-12-01"),
+  "ear.nothing": e("音の高さが見つかりませんでした", "user:2026-12-02"),
   // round 14 E12 (to ask)
-  "ear.unreadable": e("音のファイルが読めません", "builder:2026-12-01"),
+  "ear.unreadable": e("音のファイルが読めません", "user:2026-12-02"),
   // round 14 X2: the proposal card's word for the kind of sound.
-  "shelf.outside": e("外の機械", "builder:2026-12-01"),
+  "shelf.outside": e("外の機械", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.mark": e("外の機械", "builder:2026-12-01"),
+  "outside.mark": e("外の機械", "user:2026-12-02"),
   // round 14 X2 (to ask): as 「受ける鍵盤」 of a keyboard pulled out (R1).
-  "outside.missing": e("{name}（つながっていません）", "builder:2026-12-01", { name: "reface DX" }),
+  "outside.missing": e("{name}（つながっていません）", "user:2026-12-02", { name: "reface DX" }),
   // round 14 X2 (to ask)
-  "outside.port": e("出口", "builder:2026-12-01"),
+  "outside.port": e("出口", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.channel": e("チャンネル", "builder:2026-12-01"),
+  "outside.channel": e("チャンネル", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.channelValue": e("{channel}", "builder:2026-12-01", { channel: "1" }),
+  "outside.channelValue": e("{channel}", "user:2026-12-02", { channel: "1" }),
   // round 14 X2: the proposal card's 「出すタイミングは、出口の遅れの分だけ早める」 (to ask).
-  "outside.early": e("早めに出す", "builder:2026-12-01"),
+  "outside.early": e("早めに出す", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.earlyUnit": e("ms", "builder:2026-12-01"),
+  "outside.earlyUnit": e("ms", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.earlyValue": e("{ms} ms", "builder:2026-12-01", { ms: "12" }),
+  "outside.earlyValue": e("{ms} ms", "user:2026-12-02", { ms: "12" }),
   // round 14 X2 (to ask)
-  "outside.earlyHint": e("外の機械の音が遅れて聞こえるときは、その分だけ早めます", "builder:2026-12-01"),
+  "outside.earlyHint": e("外の機械の音が遅れて聞こえるときは、その分だけ早めます", "user:2026-12-02"),
   // round 14 X2 (to ask): the first of the two steps of the card's 「外の音を音にする」.
-  "button.prepareOutside": e("外の音を録る準備", "builder:2026-12-01"),
+  "button.prepareOutside": e("外の音を録る準備", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.prepareHint": e("下に歌のトラックを足して ● をつけます。外の機械の音を入口につないで、R で録ります", "builder:2026-12-01"),
+  "outside.prepareHint": e("下に歌のトラックを足して ● をつけます。外の機械の音を入口につないで、R で録ります", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "outside.silent": e("この音は meloet の外で鳴ります。書き出しとフリーズには入りません", "builder:2026-12-01"),
+  "outside.silent": e("この音は meloet の外で鳴ります。書き出しとフリーズには入りません", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "settings.midiClock": e("MIDI クロックを送る", "builder:2026-12-01"),
+  "settings.midiClock": e("MIDI クロックを送る", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "settings.midiClockOff": e("送らない", "builder:2026-12-01"),
+  "settings.midiClockOff": e("送らない", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "settings.midiClockPort": e("{name}", "builder:2026-12-01", { name: "TR-8S" }),
+  "settings.midiClockPort": e("{name}", "user:2026-12-02", { name: "TR-8S" }),
   // round 14 X2 (to ask)
-  "settings.midiClockNote": e("再生と録音の間、テンポと位置を外の機械に送ります", "builder:2026-12-01"),
+  "settings.midiClockNote": e("再生と録音の間、テンポと位置を外の機械に送ります", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "freeze.blocked.outside": e("外の機械の音は meloet の中にないので、フリーズできません", "builder:2026-12-01"),
+  "freeze.blocked.outside": e("外の機械の音は meloet の中にないので、フリーズできません", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  "msg.outsideRecordingReady": e("{track} に外の機械の音を録ります ・ R で録音", "builder:2026-12-01", { track: "4 reface DXの音" }),
+  "msg.outsideRecordingReady": e("{track} に外の機械の音を録ります ・ R で録音", "user:2026-12-02", { track: "4 reface DXの音" }),
   // round 14 X4: the name on the proposal card, in 「ファイル」 under 「書き出し…」.
   "menu.handoff": e("ほかのソフトへ渡す…", "user:2026-11-29"),
   // round 14 X4: the same, as the fourth choice of 「範囲」 in the export dialog.
@@ -4238,29 +4238,29 @@ export const texts = {
   // round 14 X4 (to ask): under the range, what the folder gets.
   "export.handoffWhat": e(
     "トラックごとの音 {count} 本（wav、頭をそろえて同じ長さ）、鍵盤のトラックの MIDI、テンポマップ、歌詞、トラックの一覧を、1 つの新しいフォルダに書きます。",
-    "builder:2026-12-01",
+    "user:2026-12-02",
     { count: "4" },
   ),
   // round 14 X4 (to ask): the question in the place of 「export.replaceOne」 when the folder has something in it.
-  "export.replaceFolder": e("「{file}」にはもうファイルがあります。同じ名前のファイルは上書きします。", "builder:2026-12-01", {
+  "export.replaceFolder": e("「{file}」にはもうファイルがあります。同じ名前のファイルは上書きします。", "user:2026-12-02", {
     file: "はじめての曲（渡す用）",
   }),
   // round 14 X4 (to ask): the check, when the disk has too little room for what is rendered or written.
-  "export.checkFailedRoom": e("ディスクの空きが足りません（あと {mb} MB 要ります）", "builder:2026-12-01", { mb: "1200" }),
+  "export.checkFailedRoom": e("ディスクの空きが足りません（あと {mb} MB 要ります）", "user:2026-12-02", { mb: "1200" }),
   // round 14 X4 (to ask): the status line, in the form of 「msg.exportFailedWrite」.
-  "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "builder:2026-12-01", {
+  "msg.exportFailedRoom": e("書き出せませんでした。ディスクの空きが足りません（あと {mb} MB 要ります）。", "user:2026-12-02", {
     mb: "1200",
   }),
   // round 14 AI4: the proposal card's 「AI に見せる」, with 「…」 for the box it opens (to ask).
-  "menu.pointForAi": e("AI に見せる…", "builder:2026-12-02"),
+  "menu.pointForAi": e("AI に見せる…", "user:2026-12-02"),
   // round 14 AI4 (to ask)
-  "menu.clearAiPoint": e("AI に見せるのをやめる", "builder:2026-12-02"),
+  "menu.clearAiPoint": e("AI に見せるのをやめる", "user:2026-12-02"),
   // round 14 AI4 (to ask): the hint of both rows while the AI link is off.
-  "aiPoint.needsLink": e("くわしい設定の「AI とつなぐ」をオンにすると使えます", "builder:2026-12-02"),
+  "aiPoint.needsLink": e("くわしい設定の「AI とつなぐ」をオンにすると使えます", "user:2026-12-02"),
   // round 14 AI4 (to ask): the empty field of the box (the card's 「ひとことメモ」); also its name for screen readers.
-  "aiPoint.noteLabel": e("ひとことメモ（なくてもよい）・ Enter で見せる", "builder:2026-12-02"),
+  "aiPoint.noteLabel": e("ひとことメモ（なくてもよい）・ Enter で見せる", "user:2026-12-02"),
   // round 14 AI4 (to ask)
-  "msg.pointedForAi": e("AI に見せました。AI のアプリで「ここ」と書けば伝わります", "builder:2026-12-02"),
+  "msg.pointedForAi": e("AI に見せました。AI のアプリで「ここ」と書けば伝わります", "user:2026-12-02"),
   // round 14 AI3: the words of the proposal card the owner chose (its mock).
   "proposal.title": e("AI の案が届いています", "user:2026-11-29"),
   "proposal.song": e("今の曲", "user:2026-11-29"),
@@ -4275,106 +4275,106 @@ export const texts = {
   "proposal.kindMix": e("ミックス", "user:2026-11-29"),
   "proposal.kindEffects": e("エフェクト", "user:2026-11-29"),
   // round 14 AI3 (to ask)
-  "proposal.kindClips": e("クリップ", "builder:2026-12-02"),
+  "proposal.kindClips": e("クリップ", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindSound": e("音源", "builder:2026-12-02"),
+  "proposal.kindSound": e("音源", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindName": e("名前と色", "builder:2026-12-02"),
+  "proposal.kindName": e("名前と色", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindRest": e("そのほかの設定", "builder:2026-12-02"),
+  "proposal.kindRest": e("そのほかの設定", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindNewTrack": e("新しいトラック", "builder:2026-12-02"),
+  "proposal.kindNewTrack": e("新しいトラック", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindRemovedTrack": e("トラックを消す", "builder:2026-12-02"),
+  "proposal.kindRemovedTrack": e("トラックを消す", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindTempo": e("テンポと拍子", "builder:2026-12-02"),
+  "proposal.kindTempo": e("テンポと拍子", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.kindMarkers": e("マーカー", "builder:2026-12-02"),
+  "proposal.kindMarkers": e("マーカー", "user:2026-12-02"),
   // round 14 AI3 (to ask): the order of the tracks, the folders, the loop's range and so on.
-  "proposal.kindOther": e("そのほか（並び順など）", "builder:2026-12-02"),
+  "proposal.kindOther": e("そのほか（並び順など）", "user:2026-12-02"),
   // round 14 AI3 (to ask): what a part of the whole song is of.
-  "proposal.ofSong": e("曲", "builder:2026-12-02"),
+  "proposal.ofSong": e("曲", "user:2026-12-02"),
   // round 14 AI3 (to ask): what a part holds, after its name.
-  "proposal.added": e("{count} 個ふえる", "builder:2026-12-02", { count: "24" }),
+  "proposal.added": e("{count} 個ふえる", "user:2026-12-02", { count: "24" }),
   // round 14 AI3 (to ask)
-  "proposal.removed": e("{count} 個へる", "builder:2026-12-02", { count: "3" }),
+  "proposal.removed": e("{count} 個へる", "user:2026-12-02", { count: "3" }),
   // round 14 AI3 (to ask)
-  "proposal.changed": e("{count} か所変わる", "builder:2026-12-02", { count: "2" }),
+  "proposal.changed": e("{count} か所変わる", "user:2026-12-02", { count: "2" }),
   // round 14 AI3 (to ask): a part that is only seen after it is taken.
-  "proposal.notHeard": e("聞きくらべでは鳴りません", "builder:2026-12-02"),
+  "proposal.notHeard": e("聞きくらべでは鳴りません", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.stale": e("曲が変わったので、今は使えません。取り消して元に戻すと、また使えます", "builder:2026-12-02"),
+  "proposal.stale": e("曲が変わったので、今は使えません。取り消して元に戻すと、また使えます", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.lost": e("案のエフェクト {count} 個は、今の曲にないので鳴りません", "builder:2026-12-02", { count: "1" }),
+  "proposal.lost": e("案のエフェクト {count} 個は、今の曲にないので鳴りません", "user:2026-12-02", { count: "1" }),
   // round 14 AI3 (to ask): the line of the loudness, as 「この時のミックスだと +1.8 dB 大きくなっていました」.
-  "proposal.ifThen": e("AI の案だと", "builder:2026-12-02"),
+  "proposal.ifThen": e("AI の案だと", "user:2026-12-02"),
   // round 14 AI3 (to ask)
-  "proposal.levelSame": e("AI の案でも、大きさは変わりませんでした", "builder:2026-12-02"),
+  "proposal.levelSame": e("AI の案でも、大きさは変わりませんでした", "user:2026-12-02"),
   // round 14 AI3 (to ask): drops the one proposal shown.
-  "proposal.dropOne": e("この案をやめる", "builder:2026-12-02"),
+  "proposal.dropOne": e("この案をやめる", "user:2026-12-02"),
   // round 14 N7: the name on the proposal card, in 「ファイル」 under 「ほかのソフトへ渡す…」, and the title of its box.
   "menu.aiRecord": e("AI の手伝いの記録…", "user:2026-11-29"),
   "aiRecord.title": e("AI の手伝いの記録", "user:2026-11-29"),
   // round 14 N7 (to ask): the box. The words of the card's picture where it has them.
-  "aiRecord.marks": e("ピアノロールに印を出す", "builder:2026-12-02"),
-  "aiRecord.notes": e("ノート {count} 個：{who}", "builder:2026-12-02", { count: "96", who: "自分 60、AI が書いた 24" }),
-  "aiRecord.clips": e("クリップ {count} 個：{who}", "builder:2026-12-02", { count: "3", who: "ぜんぶ自分" }),
-  "aiRecord.lyrics": e("歌詞 {count} 行：{who}", "builder:2026-12-02", { count: "12", who: "ぜんぶ自分" }),
-  "aiRecord.notesNone": e("ノートはありません", "builder:2026-12-02"),
-  "aiRecord.clipsNone": e("クリップはありません", "builder:2026-12-02"),
-  "aiRecord.lyricsNone": e("歌詞はありません", "builder:2026-12-02"),
-  "aiRecord.lyricsName": e("歌詞", "builder:2026-12-02"),
-  "aiRecord.allMine": e("ぜんぶ自分", "builder:2026-12-02"),
-  "aiRecord.mine": e("自分 {count}", "builder:2026-12-02", { count: "60" }),
-  "aiRecord.ai": e("AI が書いた {count}", "builder:2026-12-02", { count: "24" }),
-  "aiRecord.aiEdited": e("AI が書いて自分が直した {count}", "builder:2026-12-02", { count: "12" }),
-  "aiRecord.personAiEdited": e("自分が作って AI が直した {count}", "builder:2026-12-02", { count: "2" }),
-  "aiRecord.clipAi": e("AI が入れた {count}", "builder:2026-12-02", { count: "1" }),
-  "aiRecord.clipAiEdited": e("AI が入れて自分が直した {count}", "builder:2026-12-02", { count: "1" }),
-  "aiRecord.clipPersonAiEdited": e("自分が録って AI が直した {count}", "builder:2026-12-02", { count: "1" }),
-  "aiRecord.share": e("自分で作った割合 {percent} %", "builder:2026-12-02", { percent: "92" }),
-  "aiRecord.settings": e("ミキサーと設定", "builder:2026-12-02"),
-  "aiRecord.values": e("AI が決めた値 {count} 個（{what}）", "builder:2026-12-02", { count: "6", what: "EQ 4 バンド 3、コンプレッサー 2、センド 1" }),
-  "aiRecord.valueOf": e("{name} {count}", "builder:2026-12-02", { name: "センド", count: "1" }),
-  "aiRecord.valuesNone": e("AI が決めた値はありません", "builder:2026-12-02"),
-  "aiRecord.valuesEdited": e("そのうち、自分が直した値 {count} 個", "builder:2026-12-02", { count: "1" }),
-  "aiRecord.value.volume": e("音量", "builder:2026-12-02"),
-  "aiRecord.value.pan": e("パン", "builder:2026-12-02"),
-  "aiRecord.value.send": e("センド", "builder:2026-12-02"),
-  "aiRecord.value.instrument": e("音色", "builder:2026-12-02"),
-  "aiRecord.value.tempo": e("テンポ", "builder:2026-12-02"),
-  "aiRecord.value.meter": e("拍子", "builder:2026-12-02"),
-  "aiRecord.effects": e("AI が入れたエフェクト {count} 個", "builder:2026-12-02", { count: "1" }),
-  "aiRecord.lanes": e("AI が書いたオートメーション {count} 本", "builder:2026-12-02", { count: "1" }),
-  "aiRecord.noteHead": e("申告の文（書き出しと一緒に置けるテキスト）", "builder:2026-12-02"),
+  "aiRecord.marks": e("ピアノロールに印を出す", "user:2026-12-02"),
+  "aiRecord.notes": e("ノート {count} 個：{who}", "user:2026-12-02", { count: "96", who: "自分 60、AI が書いた 24" }),
+  "aiRecord.clips": e("クリップ {count} 個：{who}", "user:2026-12-02", { count: "3", who: "ぜんぶ自分" }),
+  "aiRecord.lyrics": e("歌詞 {count} 行：{who}", "user:2026-12-02", { count: "12", who: "ぜんぶ自分" }),
+  "aiRecord.notesNone": e("ノートはありません", "user:2026-12-02"),
+  "aiRecord.clipsNone": e("クリップはありません", "user:2026-12-02"),
+  "aiRecord.lyricsNone": e("歌詞はありません", "user:2026-12-02"),
+  "aiRecord.lyricsName": e("歌詞", "user:2026-12-02"),
+  "aiRecord.allMine": e("ぜんぶ自分", "user:2026-12-02"),
+  "aiRecord.mine": e("自分 {count}", "user:2026-12-02", { count: "60" }),
+  "aiRecord.ai": e("AI が書いた {count}", "user:2026-12-02", { count: "24" }),
+  "aiRecord.aiEdited": e("AI が書いて自分が直した {count}", "user:2026-12-02", { count: "12" }),
+  "aiRecord.personAiEdited": e("自分が作って AI が直した {count}", "user:2026-12-02", { count: "2" }),
+  "aiRecord.clipAi": e("AI が入れた {count}", "user:2026-12-02", { count: "1" }),
+  "aiRecord.clipAiEdited": e("AI が入れて自分が直した {count}", "user:2026-12-02", { count: "1" }),
+  "aiRecord.clipPersonAiEdited": e("自分が録って AI が直した {count}", "user:2026-12-02", { count: "1" }),
+  "aiRecord.share": e("自分で作った割合 {percent} %", "user:2026-12-02", { percent: "92" }),
+  "aiRecord.settings": e("ミキサーと設定", "user:2026-12-02"),
+  "aiRecord.values": e("AI が決めた値 {count} 個（{what}）", "user:2026-12-02", { count: "6", what: "EQ 4 バンド 3、コンプレッサー 2、センド 1" }),
+  "aiRecord.valueOf": e("{name} {count}", "user:2026-12-02", { name: "センド", count: "1" }),
+  "aiRecord.valuesNone": e("AI が決めた値はありません", "user:2026-12-02"),
+  "aiRecord.valuesEdited": e("そのうち、自分が直した値 {count} 個", "user:2026-12-02", { count: "1" }),
+  "aiRecord.value.volume": e("音量", "user:2026-12-02"),
+  "aiRecord.value.pan": e("パン", "user:2026-12-02"),
+  "aiRecord.value.send": e("センド", "user:2026-12-02"),
+  "aiRecord.value.instrument": e("音色", "user:2026-12-02"),
+  "aiRecord.value.tempo": e("テンポ", "user:2026-12-02"),
+  "aiRecord.value.meter": e("拍子", "user:2026-12-02"),
+  "aiRecord.effects": e("AI が入れたエフェクト {count} 個", "user:2026-12-02", { count: "1" }),
+  "aiRecord.lanes": e("AI が書いたオートメーション {count} 本", "user:2026-12-02", { count: "1" }),
+  "aiRecord.noteHead": e("申告の文（書き出しと一緒に置けるテキスト）", "user:2026-12-02"),
   "aiRecord.foot": e(
     "棒は「自分で作った割合」です。AI が書いた物は、自分が直しても「AI が書いて自分が直した」として残ります。",
-    "builder:2026-12-02",
+    "user:2026-12-02",
   ),
   // round 14 N7 (to ask): 「くわしく」 of the export dialog, under 「実時間で書き出す」.
-  "export.aiNote": e("AI の使い方の申告も書く", "builder:2026-12-02"),
+  "export.aiNote": e("AI の使い方の申告も書く", "user:2026-12-02"),
   // round 14 X7 (to ask): in 「ファイル」 under 「ほかのソフトへ渡す…」; the proposal card's 「箱詰め」.
-  "menu.pack": e("箱に詰める…", "builder:2026-12-02"),
+  "menu.pack": e("箱に詰める…", "user:2026-12-02"),
   // round 14 X7 (to ask): the same, as the fifth choice of 「範囲」 in the export dialog.
-  "export.rangePack": e("箱に詰める", "builder:2026-12-02"),
+  "export.rangePack": e("箱に詰める", "user:2026-12-02"),
   // round 14 X7 (to ask): under the range, what the folder gets.
   "export.packWhat": e(
     "曲と、音のファイル {audio} つ、SF2 と SFZ {sounds} つ、プラグインのトラック {baked} 本を音にしたものを、1 つの新しいフォルダにまとめます。プラグインのない PC では、そのトラックはこの音で鳴ります。",
-    "builder:2026-12-02",
+    "user:2026-12-02",
     { audio: "3", sounds: "1", baked: "2" },
   ),
   // round 14 X7 (to ask): under it, when some tracks with plugins get no baked sound.
   "export.packUnbaked": e(
     "{count} 本のトラックは音にできないので、プラグインがない PC では鳴りません（ほかのトラックの音で動くエフェクトがあるか、プラグインが止まっています）。",
-    "builder:2026-12-02",
+    "user:2026-12-02",
     { count: "1" },
   ),
   // round 14 X7 (to ask): the tip of the ❄ while the baked sound the song came with stands in for a plugin this PC does not have.
-  "freeze.tip.standInMissing": e("プラグインが見つからないので、入っていた音で鳴らしています ・ 押すとこの音でフリーズします", "builder:2026-12-02"),
+  "freeze.tip.standInMissing": e("プラグインが見つからないので、入っていた音で鳴らしています ・ 押すとこの音でフリーズします", "user:2026-12-02"),
   // round 14 X7 (to ask): the tip of the ❄ of a track whose plugin is there, when the song came with its baked sound (the card's 「入っていた音で鳴らす」).
-  "freeze.tip.offPacked": e("フリーズ ・ 入っていた音で鳴らして、プラグインを止めます", "builder:2026-12-02"),
+  "freeze.tip.offPacked": e("フリーズ ・ 入っていた音で鳴らして、プラグインを止めます", "user:2026-12-02"),
   // round 14 X7 (to ask): the status line, in the form of 「msg.stoodInPlugin」.
-  "msg.stoodInMissing": e("プラグインが見つからないので、{count} 本を入っていた音で鳴らしています", "builder:2026-12-02", { count: "1" }),
+  "msg.stoodInMissing": e("プラグインが見つからないので、{count} 本を入っていた音で鳴らしています", "user:2026-12-02", { count: "1" }),
   // B-106: the menu bar's row holds the window's title and its buttons. window.title alone is the title with no song.
   "window.title": e("meloet", "user:2026-12-02"),
   "window.songTitle": e("{song} — meloet", "user:2026-12-02", { song: "はじめての曲" }),
@@ -4526,88 +4526,88 @@ export const stepNames: Readonly<Record<StepName["kind"], Entry>> = {
   setVoicePreset: e("声の音を選ぶ", "user:2026-11-29"),
   setVoiceStrength: e("声の音の強さを変える", "user:2026-11-29"),
   // round 14 X1 (to ask)
-  importMidi: e("MIDI を読みこむ", "builder:2026-11-29"),
+  importMidi: e("MIDI を読みこむ", "user:2026-12-02"),
   // round 14 E2 (to ask)
-  setAutoCurve: e("オートメーションの線を曲げる", "builder:2026-11-29"),
-  insertAutoShape: e("オートメーションに形を入れる", "builder:2026-11-29"),
-  scaleAutoPoints: e("オートメーションの点をのび縮みさせる", "builder:2026-11-29"),
+  setAutoCurve: e("オートメーションの線を曲げる", "user:2026-12-02"),
+  insertAutoShape: e("オートメーションに形を入れる", "user:2026-12-02"),
+  scaleAutoPoints: e("オートメーションの点をのび縮みさせる", "user:2026-12-02"),
   // round 14 E7 (to ask), but 「コードについて行く」, which is the proposal card's.
-  writeChord: e("コードを書く", "builder:2026-11-29"),
-  changeChord: e("コードを変える", "builder:2026-11-29"),
-  moveChord: e("コードを動かす", "builder:2026-11-29"),
-  deleteChord: e("コードを消す", "builder:2026-11-29"),
-  readChords: e("ノートからコードを読む", "builder:2026-11-29"),
-  placeProgression: e("進行を並べる", "builder:2026-11-29"),
-  writeKeyChange: e("転調を置く", "builder:2026-11-29"),
-  changeKeyChange: e("転調を変える", "builder:2026-11-29"),
-  moveKeyChange: e("転調を動かす", "builder:2026-11-29"),
-  deleteKeyChange: e("転調を消す", "builder:2026-11-29"),
+  writeChord: e("コードを書く", "user:2026-12-02"),
+  changeChord: e("コードを変える", "user:2026-12-02"),
+  moveChord: e("コードを動かす", "user:2026-12-02"),
+  deleteChord: e("コードを消す", "user:2026-12-02"),
+  readChords: e("ノートからコードを読む", "user:2026-12-02"),
+  placeProgression: e("進行を並べる", "user:2026-12-02"),
+  writeKeyChange: e("転調を置く", "user:2026-12-02"),
+  changeKeyChange: e("転調を変える", "user:2026-12-02"),
+  moveKeyChange: e("転調を動かす", "user:2026-12-02"),
+  deleteKeyChange: e("転調を消す", "user:2026-12-02"),
   followChords: e("コードについて行く", "user:2026-11-29"),
-  unfollowChords: e("コードについて行くのをやめる", "builder:2026-11-29"),
+  unfollowChords: e("コードについて行くのをやめる", "user:2026-12-02"),
   // round 14 E3 (to ask), but 「頭を拍に寄せる」, which is the proposal card's.
-  warpAudio: e("音の頭を動かす", "builder:2026-11-29"),
+  warpAudio: e("音の頭を動かす", "user:2026-12-02"),
   snapOnsets: e("頭を拍に寄せる", "user:2026-11-29"),
-  clearWarp: e("ワープを消す", "builder:2026-11-29"),
+  clearWarp: e("ワープを消す", "user:2026-12-02"),
   // round 14 M1 (to ask), but the two of the send, which are the proposal card's.
-  addReturn: e("リターンを足す", "builder:2026-11-29"),
-  removeReturn: e("リターンを消す", "builder:2026-11-29"),
+  addReturn: e("リターンを足す", "user:2026-12-02"),
+  removeReturn: e("リターンを消す", "user:2026-12-02"),
   sendBeforeFader: e("フェーダーの前から送る", "user:2026-11-29"),
   sendAfterFader: e("フェーダーの後から送る", "user:2026-11-29"),
-  setOutput: e("出し先を変える", "builder:2026-11-29"),
+  setOutput: e("出し先を変える", "user:2026-12-02"),
   // round 14 R4 (to ask), but 「頭を拍に寄せる」 and 「主旋律にそろえる」, which are the proposal card's.
-  moveVoiceTime: e("歌のタイミングを動かす", "builder:2026-11-29"),
+  moveVoiceTime: e("歌のタイミングを動かす", "user:2026-12-02"),
   snapVoice: e("頭を拍に寄せる", "user:2026-11-29"),
   alignVoice: e("主旋律にそろえる", "user:2026-11-29"),
   // round 14 M7: the card's word, and its opposite (to ask).
   freeze: e("フリーズ", "user:2026-11-29"),
-  unfreeze: e("フリーズをとく", "builder:2026-11-29"),
+  unfreeze: e("フリーズをとく", "user:2026-12-02"),
   // round 14 R5 (to ask), but 「大きさをそろえる」, which is the proposal card's.
-  addLevelPoint: e("音量の点を書く", "builder:2026-11-29"),
-  moveLevelPoint: e("音量の点を動かす", "builder:2026-11-29"),
-  deleteLevelPoint: e("音量の点を消す", "builder:2026-11-29"),
-  clearLevel: e("音量の線を消す", "builder:2026-11-29"),
+  addLevelPoint: e("音量の点を書く", "user:2026-12-02"),
+  moveLevelPoint: e("音量の点を動かす", "user:2026-12-02"),
+  deleteLevelPoint: e("音量の点を消す", "user:2026-12-02"),
+  clearLevel: e("音量の線を消す", "user:2026-12-02"),
   evenLevel: e("大きさをそろえる", "user:2026-11-29"),
   // round 14 E4 (to ask)
-  makeSampler: e("音色にする", "builder:2026-11-29"),
-  setSampler: e("音色を変える", "builder:2026-11-29"),
+  makeSampler: e("音色にする", "user:2026-12-02"),
+  setSampler: e("音色を変える", "user:2026-12-02"),
   // round 14 R2: the name of the proposal card.
   makeHarmony: e("ハモリを作る", "user:2026-11-29"),
   // round 14 M10 (to ask)
-  saveMixSnapshot: e("ミックスを残す", "builder:2026-12-01"),
-  deleteMixSnapshot: e("残したミックスを消す", "builder:2026-12-01"),
-  renameMixSnapshot: e("残したミックスの名前を変える", "builder:2026-12-01"),
-  applyMix: e("この時のミックスにする", "builder:2026-12-01"),
+  saveMixSnapshot: e("ミックスを残す", "user:2026-12-02"),
+  deleteMixSnapshot: e("残したミックスを消す", "user:2026-12-02"),
+  renameMixSnapshot: e("残したミックスの名前を変える", "user:2026-12-02"),
+  applyMix: e("この時のミックスにする", "user:2026-12-02"),
   // round 14 K1 (to ask)
-  moveSection: e("セクションを動かす", "builder:2026-12-01"),
-  copySection: e("セクションを複製", "builder:2026-12-01"),
-  reorderSections: e("セクションを並べかえる", "builder:2026-12-01"),
-  setSectionColor: e("セクションの色を変える", "builder:2026-12-01"),
+  moveSection: e("セクションを動かす", "user:2026-12-02"),
+  copySection: e("セクションを複製", "user:2026-12-02"),
+  reorderSections: e("セクションを並べかえる", "user:2026-12-02"),
+  setSectionColor: e("セクションの色を変える", "user:2026-12-02"),
   // round 14 M5 (to ask): the band, numbered from 1, as in 「選択：帯域 3」.
-  moveEqBand: e("{effect}の「帯域 {band}」を動かす", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "3" }),
+  moveEqBand: e("{effect}の「帯域 {band}」を動かす", "user:2026-12-02", { effect: "EQ 4 バンド", band: "3" }),
   // round 14 M5 (to ask)
-  addEqBand: e("{effect}に「帯域 {band}」を足す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
+  addEqBand: e("{effect}に「帯域 {band}」を足す", "user:2026-12-02", { effect: "EQ 4 バンド", band: "5" }),
   // round 14 M5 (to ask)
-  removeEqBand: e("{effect}の「帯域 {band}」を外す", "builder:2026-12-01", { effect: "EQ 4 バンド", band: "5" }),
+  removeEqBand: e("{effect}の「帯域 {band}」を外す", "user:2026-12-02", { effect: "EQ 4 バンド", band: "5" }),
   // round 14 F3 (to ask)
-  addTrackFromTemplate: e("雛形からトラックを足す", "builder:2026-12-01"),
-  putEffectChain: e("エフェクトの並びを入れる", "builder:2026-12-01"),
+  addTrackFromTemplate: e("雛形からトラックを足す", "user:2026-12-02"),
+  putEffectChain: e("エフェクトの並びを入れる", "user:2026-12-02"),
   // round 14 R8 (to ask)
-  takeFromTake: e("ほかのテイクからもらう", "builder:2026-12-01"),
-  medianTake: e("テイクの真ん中をとる", "builder:2026-12-01"),
+  takeFromTake: e("ほかのテイクからもらう", "user:2026-12-02"),
+  medianTake: e("テイクの真ん中をとる", "user:2026-12-02"),
   // round 14 E1 (to ask)
-  extractGroove: e("ノリを取り出す", "builder:2026-12-01"),
-  deleteGroove: e("取り出したノリを消す", "builder:2026-12-01"),
-  setGrooveParent: e("ノリの親にする", "builder:2026-12-01"),
+  extractGroove: e("ノリを取り出す", "user:2026-12-02"),
+  deleteGroove: e("取り出したノリを消す", "user:2026-12-02"),
+  setGrooveParent: e("ノリの親にする", "user:2026-12-02"),
   // round 14 F5 (to ask)
-  runMacro: e("型「{name}」を行う（{count} 個）", "builder:2026-12-01", { name: "上に重ねて弱く", count: "2" }),
+  runMacro: e("型「{name}」を行う（{count} 個）", "user:2026-12-02", { name: "上に重ねて弱く", count: "2" }),
   // round 14 N2 (to ask)
-  replay: e("弾き直し", "builder:2026-12-01"),
+  replay: e("弾き直し", "user:2026-12-02"),
   // round 14 O2 (to ask)
-  fixPedal: e("ペダルのにごり取り", "builder:2026-12-01"),
+  fixPedal: e("ペダルのにごり取り", "user:2026-12-02"),
   // round 14 X2 (to ask)
-  setOutside: e("外の機械の設定を変える", "builder:2026-12-01"),
+  setOutside: e("外の機械の設定を変える", "user:2026-12-02"),
   // round 14 AI3 (to ask): as 「まとめて変える（N 個）」.
-  acceptProposal: e("AI の案をもらう（{count} 個）", "builder:2026-12-02", { count: "2" }),
+  acceptProposal: e("AI の案をもらう（{count} 個）", "user:2026-12-02", { count: "2" }),
 };
 
 export interface Term {

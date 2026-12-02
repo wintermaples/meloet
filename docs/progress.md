@@ -378,6 +378,7 @@ The owner's request of 2026-11-23 (`docs/history/round12-spec.ja.html`; it calls
 - Sound and engine
   - The master limiter's gain does not come back to exactly 1 after it has held the sound down (`gain += step × (1 − gain)` stops one step under 1 in f32, `effects/limiter.rs`), so two plays of a song that drove the limiter differ in the last bits.
   - An effect that follows the tempo (the delay with 「テンポに合わせる」) reads the tempo per rendered stretch, and stretches are cut at the next note of every track: inside a tempo ramp it sounds slightly different solo than in the mix (found by A7; up to 5e-3).
+    - Fixed (2026-12-02, multi-core step 3, `c74c3fcf`): each track is cut only at its own points and the song's, so a track sounds the same solo and in the mix (architecture 27-41, `meloet-sound/tests/track_stretches.rs`).
   - A hand-set pan under a moving volume lane jumps within 32 frames instead of 20 ms (since round 6; now also the master).
   - Knob lanes and effect lanes glide 20 ms at a jump of the play line while playing.
   - The arpeggio: `stream_gone` does not call `drop_after` (a take can be a note or two longer); the settings' measured latency counts MIDI NoteOns that the arpeggio delays; no look-ahead for tracks whose plugins delay the sound.

@@ -198,7 +198,7 @@ fn the_duck_threshold_is_the_level_the_bell_hears() {
     fx.set_param(d::of(0, d::FREQUENCY), band.hz as f32);
     fx.set_param(d::of(0, d::THRESHOLD), threshold as f32);
     fx.set_param(d::of(0, d::GAIN), -6.0);
-    let ctx = EffectContext { tempo_bpm: 120.0 };
+    let ctx = EffectContext::at_tempo(120.0);
     let (mut l, mut r) = (input.clone(), input.clone());
     for (n, (l, r)) in l.chunks_mut(1024).zip(r.chunks_mut(1024)).enumerate() {
         let k = &key[n * 1024..n * 1024 + l.len()];

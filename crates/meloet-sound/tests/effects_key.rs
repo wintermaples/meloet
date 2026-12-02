@@ -8,7 +8,7 @@ use meloet_model::effects::{EffectKind, gate};
 use support::*;
 
 fn run_keyed(fx: &mut dyn Effect, left: &mut [f32], right: &mut [f32], key: &[f32]) {
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     for ((l, r), k) in (left.chunks_mut(BLOCK))
         .zip(right.chunks_mut(BLOCK))
         .zip(key.chunks(BLOCK))
@@ -100,7 +100,7 @@ fn a_keyed_gate_opens_with_the_key_and_not_with_its_own_sound() {
 #[test]
 fn a_keyed_effect_gives_the_same_in_every_block_size() {
     let (bass, kick) = bass_and_kick(1.0);
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     for kind in [EffectKind::Compressor, EffectKind::Gate] {
         let render = |sizes: &[usize]| {
             let mut fx = meloet_sound::effects::create(kind);
@@ -132,7 +132,7 @@ fn a_keyed_effect_gives_the_same_in_every_block_size() {
 #[test]
 fn an_effect_with_no_use_for_a_key_works_on_its_own_sound() {
     let (bass, kick) = bass_and_kick(0.5);
-    let ctx = EffectContext { tempo_bpm: TEMPO };
+    let ctx = EffectContext::at_tempo(TEMPO);
     for kind in [EffectKind::Reverb, EffectKind::Limiter, EffectKind::Eq4] {
         let mut keyed = prepared(kind);
         let mut plain = prepared(kind);

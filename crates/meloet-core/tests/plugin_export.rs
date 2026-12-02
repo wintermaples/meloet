@@ -26,7 +26,7 @@ use plughost::{alive, wait_for};
 
 const RATE: u32 = 48_000;
 const FRAMES: usize = 256;
-const CTX: EffectContext = EffectContext { tempo_bpm: 120.0 };
+const CTX: EffectContext = EffectContext::at_tempo(120.0);
 const TRACK: PluginPlace = PluginPlace::Instrument(TrackId(1));
 /// The fake instrument with four output sets of the plugin host: "a" a stereo pair, "b"
 /// mono in the middle, "c" mono on the left, all three on, and "d" mono and off.

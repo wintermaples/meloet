@@ -634,7 +634,7 @@ mod tests {
             seed ^= seed << 5;
             seed as f32 / u32::MAX as f32 - 0.5
         };
-        let ctx = EffectContext { tempo_bpm: 120.0 };
+        let ctx = EffectContext::at_tempo(120.0);
         for block in 0..400 {
             if block % 37 == 5 {
                 let index = (noise().abs() * 20.0) as u32 % p::FIRST_PARAMS;
